@@ -9857,6 +9857,36 @@ def short_list_cases(tmp, dj):
        f"short list: the next firing takes its missing rows alone, not the firing that lost them, and no third one "
        f"({first}; {second} {taken}; {third}; {said})")
     nb.missing = {}
+    # --- a phone that goes away in the night and comes back
+    asked, waits = [], []
+
+    def there(*gone):
+        """resolve_device of a phone that is away at these questions (counted from 0)."""
+        def ask(*a, **k):
+            asked.append(len(asked))
+            if asked[-1] in over:
+                return None, None, [{"key": "nb", "state": "waiting", "detail": "too late: the night is over"}]
+            return (None, None, [{"key": "nb", "state": "not-ready", "detail": "not visible to adb"}]) if asked[-1] in gone else choose(*a, **k)
+        return ask
+    clock = SimpleNamespace(**{n: getattr(time, n) for n in dir(time) if not n.startswith("__")})
+    clock.sleep = waits.append
+    away = {}
+    for day, (name, gone) in enumerate({"comes back": (1, 2), "stays away": range(1, 99), "away until the end": (1,), "never there": range(99)}.items(), 13):
+        asked.clear(), waits.clear()
+        over = range(2, 99) if name == "away until the end" else ()     # its answers once the night is over: whether the phone is there is not asked
+        nb.missing = {}
+        for d in os.listdir(raw):
+            os.rename(os.path.join(raw, d), os.path.join(nb.base, f"{day}-{d}"))
+        with mock.patch.object(shutil, "rmtree", lambda *a, **k: None):
+            code, made, _ = nb.fire(monday.replace(day=day, hour=2), run_matrix=run, load_rows=lambda path=None: week(),
+                                    resolve_device=there(*gone), time=clock, **readers)
+        away[name] = code, [m for m in made if m != "anchors"], [r["verdict"] for r in nb.ledger], waits[:]
+    hour = nb.schedule["retry"]["busy_poll_minutes"] * 60
+    ok(away == {"comes back": (0, ["a", "b", "x"], ["OK"], [hour] * 2), "stays away": (5, ["a", "b", "x"], ["OK", "DEVICE"], [hour] * 2),
+                "away until the end": (5, ["a", "b", "x"], ["OK", "DEVICE"], [hour]),
+                "never there": (5, [], ["DEVICE"], [])},
+       f"short list: a phone that went away after a sitting is asked for again after the busy poll, within the busy window; one that was never "
+       f"there ends the firing; one that is away until the night is over has its line too ({away})")
     again, _ = fire(monday.replace(day=12, hour=2))
     ok(again == ["a", "b", "x"], f"short list: the next week begins with the whole plan ({again})")
 

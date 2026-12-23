@@ -7804,7 +7804,7 @@ def own_sittings(schedule, args):
 
     It stops when nothing is left (the week done, or every run left was made or given up tonight), when the line, the
     start test or the no-send window leaves no room (a ledger line names what it waited behind), when the phone is not
-    ready, after a sitting that made no payload run, and after one that ended otherwise than ok (an aborted sitting is
+    ready (one that was there at the firing's last sitting is asked for again after the busy poll), after a sitting that made no payload run, and after one that ended otherwise than ok (an aborted sitting is
     followed by one more after the abort wait, a busy preflight by another after the busy poll, both bounded). While a
     sitting by hand runs on the phone it chooses again after the busy poll, within the busy window."""
     schedule = schedule_at(schedule, getattr(args, "started_at", None) or datetime.datetime.now())
@@ -7815,7 +7815,7 @@ def own_sittings(schedule, args):
     busy_left = max(int(float(retry.get("busy_window_minutes", 120)) * 60 // max(poll, 1)), 0)
     abort_wait = retry.get("abort_retry_after_minutes", {})
     aborts_left = int(retry.get("max_attempts_per_slot", 2)) - 1
-    code, reason, retaken, made = EXIT_OK, "", False, False
+    code, reason, retaken, made, away = EXIT_OK, "", False, False, ""
     log(f"own firing of {key} (§13): one sitting per part, each in the phone's line")
     while True:
         now = datetime.datetime.now().astimezone()
@@ -7836,16 +7836,20 @@ def own_sittings(schedule, args):
             choose_unlock()
         if not k:
             e = report[0] if report else {"state": "?", "detail": "not in the schedule"}
-            if e["state"] == "busy" and busy_left > 0:
-                # a sitting by hand has the device: the phone's line is joined after it, as main()'s loop chooses again
+            if (e["state"] == "busy" or made and e["state"] == "not-ready") and busy_left > 0:
+                # a sitting by hand has the device: the phone's line is joined after it, as main()'s loop chooses again; or
+                # the phone went away in the night (a cable, adb's server): the rest of the night is still there for it
                 busy_left -= 1
-                log(f"{key} busy ({e['detail']}) — choosing again in {poll / 60:.0f} min")
+                away = e["detail"] if e["state"] == "not-ready" else ""
+                log(f"{key} {e['state']} ({e['detail']}) — choosing again in {poll / 60:.0f} min")
                 time.sleep(poll)
                 continue
             code, reason = {"not-ready": EXIT_DEVICE, "busy": EXIT_BUSY}.get(e["state"], EXIT_OK), e["detail"]
             if code == EXIT_OK:
                 reason = ("nothing pending this week" if e["state"] == "done"
                           else f"nothing to measure now: {key}: {e['detail']}")
+            if away and e["state"] == "waiting":    # the night ended while the phone was away: a person has to plug it in
+                code, reason = EXIT_DEVICE, f"{away}; {e['detail']}"
             # turned down with work left (its idle hours, its window, a night that is over): after a run it made that is this
             # firing's normal end, and stays in the log
             turned_down = e["state"] == "waiting" and not made
@@ -7855,6 +7859,7 @@ def own_sittings(schedule, args):
                         "minutes": round((time.time() - t0) / 60, 1), "attempt": 1})
             log(f"=== done: {VERDICT_NAME.get(code, code)} ({reason}) exit {code}")
             return code
+        away = ""
         open_log(k)
         weekly_done = any(e.get("weekly_done") for e in report)
         stop = False
