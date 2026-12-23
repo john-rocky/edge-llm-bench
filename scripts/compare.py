@@ -2039,6 +2039,39 @@ def print_orders(platform, task, one, another, passes="runs", regime="warm", dou
 PASSES = {"cold": "starts", "warm": "runs"}      # what a phone's number is the median of
 
 
+def planned_runs(manifest):
+    """{cell: how often a phone was to run it}. Each run is a start on an Android phone; an iPhone makes them all in one start. The plan names
+    one number of starts for every cell, or its rows do: without `runs=` the Android runner makes 3 (run_campaign.py)."""
+    cells, rows = requested_cells(manifest), {}
+    if manifest.get("starts"):
+        return dict.fromkeys(cells, manifest["starts"])
+    for row in manifest.get("rows") or []:
+        platform, runtime, model_id, task, options = render_dashboard.parse_line(row)
+        rows[render_dashboard.arm_of(platform, runtime, options), model_id, task] = options.get("runs", {"android": 3}.get(platform))
+    return {cell: int(rows[cell]) for cell in cells if rows.get(cell)}
+
+
+def lost_runs(platform, planned, arms, rows, regimes, table):
+    """What a phone's records lack beside the plan, in lines for the end of its report. arms, rows: {cell: its aggregate, its rows}, of the cells
+    with a number. table: how many rows the tables have."""
+    short, lines = [], []
+    for cell, arm in arms.items():
+        name = compare_screen.subject(cell[0], cell[2])
+        if platform == "ios" and len(rows[cell]) < planned.get(cell, 0):
+            lines.append(f"Only {len(rows[cell])} of the {planned[cell]} runs of {name} finished.")
+        elif platform == "android":
+            count = arm["cold_n"] if regimes[cell] == "cold" else len(arm["launches"])
+            # a start that built the engine's caches is in no number, and nothing is lost by it
+            built = {row["timestamp"] for row in rows[cell] if row["first_ever"] == "True"}
+            if count + len(built) < planned.get(cell, 0):
+                short.append((name, count, planned[cell]))
+        unread = sum(not row["text_check"] for row in rows[cell]) if cell[2].startswith(TEXT_TASKS) else 0
+        if unread:
+            lines.append(f"{unread} of the {len(rows[cell])} replies of {name} {'is' if unread == 1 else 'are'} not on record, so nobody checked "
+                         f"{'it' if unread == 1 else 'them'}.")
+    return compare_starts.few(short, table, told=False) + lines
+
+
 def report_phone(directory, manifest):
     """One phone sitting's table: each arm's numbers from render_leaderboard.arm_row in the regime its platform
     headlines (Android cold launches, iPhone warm runs), LiteRT-LM paired only with an arm in the same regime.
@@ -2129,10 +2162,8 @@ def report_phone(directory, manifest):
     for cell in (cell for cell in arms if cell not in missing):
         false, moved = compare_screen.doubt_lines(cell, doubted.get(cell, []))
         wrong, remarks = wrong + false, remarks + moved
-    planned = manifest.get("starts")
-    short = [(compare_screen.subject(cell[0], cell[2]), arms[cell]["cold_n"], planned) for cell in arms if cell not in missing
-             and planned and regimes[cell] == "cold" and arms[cell]["cold_n"] < planned]
-    wrong += compare_starts.few(short, len(requested), told=False)
+    planned = planned_runs(manifest)
+    wrong += lost_runs(manifest["platform"], planned, {cell: arms[cell] for cell in arms if cell not in missing}, cells, regimes, len(requested))
     wrong += [f"A start has no number: {line.removeprefix('FAIL ')}." for line in dashboard_job.campaign_notes(str(directory)).get("failures", [])]
     for line in sorted(others):
         print(line)
@@ -2143,7 +2174,7 @@ def report_phone(directory, manifest):
                          "its numbers are not a comparison")
     if missing:
         raise ValueError("incomplete comparison cells: " + ", ".join(" ".join(cell) for cell in missing))
-    return compare_screen.Checks(list(dict.fromkeys(wrong)), rough, list(dict.fromkeys(remarks)), "phone", () if planned else (
+    return compare_screen.Checks(list(dict.fromkeys(wrong)), rough, list(dict.fromkeys(remarks)), "phone", () if planned.keys() >= arms.keys() else (
         "How many starts were planned is not on record, so a start that left nothing behind is not missed here.",))
 
 

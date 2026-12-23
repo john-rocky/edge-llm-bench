@@ -4508,7 +4508,7 @@ class PhoneCompareTest(unittest.TestCase):
         self.assertRegex(output, r"\| llama\.cpp \| \S+ \| cold \| 100\.00 \| 11\.00 \(rough\) \| 3 \| 18\.18 \| 0 fail / 3 checked")
         # its three starts lie far apart: the number stands with its mark, and the last line names it
         self.assertRegex(output, r"\nEverything was measured\. (One speed is|These speeds are) rough: .*llama\.cpp on the long text, writing "
-                                 r"the answer, its starts lie 18\.2 % apart.*; run it again when the phone is quiet\. How many starts were planned is not on record, .*\n$")
+                                 r"the answer, its starts lie 18\.2 % apart.*; run it again when the phone is quiet\.\n$")
         # The Android runner stores a llama.cpp reply without checking it: a broken one is no measurement, one off the
         # question is a number in no order, and a run whose reply cannot be read is none.
         logs = sorted((folder / "app-path-android").glob("llama.cpp-long-context-*.log"))
@@ -4640,25 +4640,49 @@ class PhoneCompareTest(unittest.TestCase):
                                              "answer does not fit the time its runs took, so it is not a result.\n"), code == 2, output)
 
     def test_a_phone_s_row_with_a_start_too_few(self):
-        """The plan says three starts, and one of them left no record."""
+        """The plan's rows name no number, so the runner makes three starts. One of them leaves no record, or it built the engine's caches."""
         folder = self.phone_records()
-        manifest = json.loads((folder / "compare.json").read_text())
-        (folder / "compare.json").write_text(json.dumps(dict(manifest, starts=3)))
+        gone = folder / "app-path-android" / f"litert-lm-gpu-{compare.TASKS[0]}-2.json"
+        text = gone.read_text()
+        record = dict(json.loads(text), timestamp="2026-12-23T10:00:00Z")
+        gone.write_text(json.dumps(dict(record, metrics=dict(record["metrics"], firstEver=True))))
         rc, output, error = self.cli("--report", str(folder))
         self.assertEqual((rc, error), (0, ""), output)
         self.assertNotIn("planned", output)
-        for path in (folder / "app-path-android").glob(f"litert-lm-gpu-{compare.TASKS[0]}-2.*"):
-            path.unlink()
+        self.assertRegex(output, r"\| litert-lm-gpu \| \S+ \| cold \| 400\.00 \| \S+ \| 2 \|")
+        gone.unlink()
+        plan = json.loads((folder / "compare.json").read_text())
+        for given, last in (({}, "Not all checks passed. For LiteRT-LM (GPU) on the long text, 2 of the 3 starts count."),
+                            ({"rows": [], "starts": 3}, "Not all checks passed. For LiteRT-LM (GPU) on the long text, 2 of the 3 starts count."),
+                            ({"rows": [row + " runs=2" for row in plan["rows"]]}, "Everything was measured."),
+                            ({"rows": []}, "Everything was measured.")):
+            (folder / "compare.json").write_text(json.dumps(dict(plan, **given)))
+            rc, output, error = self.cli("--report", str(folder))
+            self.assertEqual((rc, error), (2 if last.startswith("Not") else 0, ""), output)
+            self.assertTrue(output.splitlines()[-1].startswith(last), output.splitlines()[-1])
+            self.assertIs("How many starts were planned is not on record" in output, given == {"rows": []})
+
+    def test_a_phone_s_reply_that_nobody_can_read(self):
+        """The log of one llama.cpp start is gone. Its record is there, with both speeds."""
+        folder = self.phone_records()
+        (folder / "app-path-android" / f"llama.cpp-{compare.TASKS[0]}-1.log").unlink()
         rc, output, error = self.cli("--report", str(folder))
         self.assertEqual((rc, error), (2, ""), output)
-        self.assertRegex(output.splitlines()[-1], r"^Not all checks passed\. For LiteRT-LM \(GPU\) on the long text, 2 of the 3 starts count\.")
+        self.assertIn("1 of the 3 replies of llama.cpp on the long text is not on record, so nobody checked it.", output.splitlines()[-1])
+
+    def test_an_iphone_s_run_that_left_no_record(self):
+        folder = self.iphone_records({})
+        run, *_ = sorted((folder / "device-jsonl").glob("llama.cpp_native-benchmark-*.json"))[1:]
+        run.unlink()
+        rc, output, error = self.cli("--report", str(folder))
+        self.assertEqual((rc, error), (2, ""), output)
+        self.assertRegex(output.splitlines()[-1], r"^Not all checks passed\. Only 3 of the 4 runs of llama\.cpp on its own benchmark finished\.")
 
     def test_iphone_report_refuses_wrong_token_counts_and_names_lost_launches(self):
         folder = self.iphone_records({})
         lost = "FAIL litert-lm test/toy-litert/compiled-int8 long-context-1024-gen256 round=1"
         rc, output, error = self.cli("--report", str(folder))
-        self.assertEqual((rc, error, output.splitlines()[-1]), (0, "", "All checks passed. How many starts were planned is not on "
-                                                                       "record, so a start that left nothing behind is not missed here."))
+        self.assertEqual((rc, error, output.splitlines()[-1]), (0, "", "All checks passed."))
         (folder / "FAILURES.txt").write_text(lost + "\n")
         rc, output, error = self.cli("--report", str(folder))
         self.assertEqual((rc, error), (2, ""))
