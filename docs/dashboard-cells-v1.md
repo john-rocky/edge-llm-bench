@@ -954,8 +954,8 @@ the line alone, the Qwen3 1.7B 1K cells and the protocol cells of the
 arm) keeps the line.
 
 LiteRT-LM on the NPU. One model has a bundle: this repo's own export of Qwen3
-0.6B for SM8850, run on this repo's own build of the runtime with the hardware
-KV-cache update off — three disclosures every record of the row carries
+0.6B for SM8850, run on this repo's own build of the runtime with
+`use_hw_cache_update_for_npu` off — three disclosures every record of the row carries
 (subsection "LiteRT-LM on the NPU" below). The other four models have no
 SM8850 bundle, published or exported:
 `exclude=no-sm8850-npu-bundle-published-or-exported`.
@@ -1022,8 +1022,8 @@ Command (`conditions.engineCommand`, whole):
 `--benchmark` with no synthetic token counts keeps the real prompt and prints
 BenchmarkInfo; without it this binary prints no rate (LiteRT-LM `main`
 `runtime/engine/litert_lm_lib.cc`: the reply is printed whenever
-`benchmark_prefill_tokens` is 0, BenchmarkInfo only under `--benchmark`). The
-hardware KV-cache update is off: with it on, this bundle's output is broken on
+`benchmark_prefill_tokens` is 0, BenchmarkInfo only under `--benchmark`).
+`use_hw_cache_update_for_npu` is off: with it on, this bundle's output is broken on
 the S26 (google-ai-edge/litert-torch#1290). `conditions.hwCacheUpdateForNpu`
 is the engine's own echo of that setting. The other NPU switches keep their
 defaults.
@@ -1080,7 +1080,7 @@ the HTP's ADD mis-pairs rows, google-ai-edge/litert-torch#1184); int8 weights
 (`dynamic_wi8_afp32`), calibration on 25 items rendered with the model's own
 chat template and passed unformatted (`npu_export`'s first 10 bundled sample
 prompts with thinking on, 10 short questions whose thought is written to its
-end, 2 two-turn chats, 3 prompts with thinking off; 32 decode steps after
+end, 2 two-turn chats, 3 prompts with thinking off; up to 32 decode steps after
 each: with the published metadata's template the stage's own formatting
 falls back to Gemma turn markers for this model, and a bundle calibrated on
 those broke the token after `<think>` and `</think>` on the S26), the rotary
@@ -1135,9 +1135,10 @@ decode count is set the decode ignores stop tokens (LiteRT-LM v0.19.1
 `runtime/core/session_utils.cc`, `runtime/core/session_advanced.cc`,
 `runtime/core/tasks.cc` `ShouldStop`; the output cap defaults to none). The NPU
 executor splits a prefill over the bundle's prefill signatures, so 1,024 ids
-on a bundle whose only one is `prefill_1024` are one call. The hardware
-KV-cache update keeps the build's default, on (the prompt row's off is the
-2026-08-21 build's); the other NPU switches keep theirs.
+on a bundle whose only one is `prefill_1024` are one call.
+`use_hw_cache_update_for_npu` keeps the build's default, on: LiteRT-LM's own code
+updates the KV cache on the CPU, in place of the bundle's graph for it (the prompt
+row's off is the 2026-08-21 build's); the other NPU switches keep theirs.
 
 Counts. The engine's BenchmarkInfo is the check
 (`parsers.litert_native_counts`): one prefill turn of 1,024 tokens and one
