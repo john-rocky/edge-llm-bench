@@ -1728,6 +1728,20 @@ class WeekTest(unittest.TestCase):
         self.assertRegex(told[0], r"^m1q-36 gave no number for what is new in the list: litert-lm org/Tiny .* backend=cpu \(.*\); "
                                   r"litert-lm own-broken-\w{8} org/Tiny .* backend=cpu \(.*\); litert-lm own-broken-\w{8} org/Tiny .* backend=gpu \(.*\)\.$")
 
+    def test_an_own_build_beside_a_release_without_a_number(self):
+        """Its speed says nothing alone. The text says that, in the first run too, and names the build as the settings do."""
+        folder, packed = self.fake.litert("own-tenth", 401.25, 31.75, pinned=False), io.BytesIO()
+        with tarfile.open(fileobj=packed, mode="w:gz") as tar:
+            tar.add(folder, "build")
+        self.fake.objects["builds/tenth.tar.gz"] = packed.getvalue()
+        self.settings(devices=["m1q-36"], engines=[{"label": "tenth", "archive": "gs://made-up-builds/builds/tenth.tar.gz",
+                                                  "sha256": hashlib.sha256(packed.getvalue()).hexdigest()}])
+        self.write_list([counted(LITERT.format(CPU, "tiny")) + " turns=cpu", counted(LLAMA.format("", "tiny")) + " turns=cpu"])
+        (self.fake.out / "v0.21.0.litert").write_text("no speed in here\n")
+        self.week(code=1)
+        self.assertEqual(self.lines("told.txt")[0], "m1q-36 gave no number for what is new in the list: litert-lm org/Tiny native-benchmark-1024x256 backend=cpu "
+                                                    "(it ran and printed no speed, so nothing stands beside your build tenth).")
+
     def test_a_wrong_archive_costs_its_own_rows(self):
         folder = self.fake.litert("own", 451.25, 35.75, pinned=False)
         (folder / "litert_lm_advanced_main").unlink()

@@ -419,6 +419,8 @@ class Week:
             what, build = key = same_row(row)
             if has.get(key) or any(why in words for words in told):     # measured in another of its nights, or told
                 continue
+            if own := [b.removeprefix("own-").rpartition("-")[0] for w, b in has if w == what and b.startswith("own-") and has[w, b]] if not build else []:
+                why += f", so nothing stands beside your build {' and '.join(own)}"
             if had.get(key):
                 gone.append((row, why))
             elif key not in had and "exclude" not in release.options(row) and (
