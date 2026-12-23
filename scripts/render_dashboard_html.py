@@ -44,7 +44,7 @@ from render_dashboard import (CAP_LINE, MEM_NOTE, SUMMARY_CSV, cache_mark, cap_m
                               cap_marked_text, ctx_key, grid_sections, left_out_mark, load_admission, pass_mark,
                               rel, rising_mark, same_file)
 from bench_common import KNOWN_WRONG, KNOWN_WRONG_HEAD  # noqa: E402
-from render_leaderboard import (CACHE_NOTE, CEILING_NOTE, MARK_LEGEND, SPREAD_FLAG, arm_row, beside_words, note_beside,  # noqa: E402
+from render_leaderboard import (CACHE_NOTE, CEILING_NOTE, LOGIN_NOTE, MARK_LEGEND, SPREAD_FLAG, arm_row, beside_words, note_beside,  # noqa: E402
                                 run_ended_reason, text_fail_reason, ttft_note, would_pool)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -359,6 +359,7 @@ def render(cells, bandwidth, generated, stale_days, history, open_details, head,
              f"· ⚠ {esc(CEILING_NOTE)} = every launch of the cell ran while the phone held the clock ceiling of a CPU the "
              f"engine ran on more than {CAP_LINE} below its hardware maximum: the number is the middle of those launches and stands in no order "
              f"· ⚠ {esc(CACHE_NOTE)} = the same for a cell with no other launches "
+             f"· ⚠ {esc(LOGIN_NOTE)} = the same for a cell with no other launches "
              "· ✕ left out = that many of the session's runs ended badly, were not the run the cell asks for (a crash, "
              "a timeout, other token counts, another device) or printed a reply that failed the text check, so the number is "
              "over the others, and no valid run: "

@@ -906,7 +906,7 @@ def held_back(plat, one, metric):
     """What held a number back when it was timed: [(why, what a line says of its runtime, the lead in % it needs)], [] = nothing. The better
     of two numbers may have been held back, for it is ahead all the same; the worse one never, because it could have been the better
     one (order). Each number stands by itself: a prompt that was still getting faster says nothing of the reply. Other programs are beside
-    the whole launch. A launch with a login is in no number at all (run_flags.LOGIN)."""
+    the whole launch. A launch with a login is in no number where another launch counts, and in no order where none does (cell_row)."""
     arm, a = one
     out = [(rising_reason(a, metric), "{} was still getting faster", 0)] if rising_reason(a, metric) else []
     if a["beside_cores"] is not None and a["beside_cores"] >= (BESIDE_CPU if place(plat, arm) == "CPU" else BESIDE_OTHER):
@@ -962,6 +962,8 @@ def _blocked(plat, task, one, other, metric):
         out += dict.fromkeys(x["ceiling_fell"].replace("these launches", "the launches of one side") for x in (a, b) if x.get("ceiling_fell"))
     if a.get("cache_launches") or b.get("cache_launches"):
         out.append(CACHE_NOTE.replace("these launches", "the launches of one side"))
+    if a.get("login_launches") or b.get("login_launches"):
+        out.append(LOGIN_NOTE.replace("these launches", "the launches of one side"))
     if max(a["builds"], b["builds"]) > 1:
         out.append("the launches of one side are not one build")
     out += dict.fromkeys(filter(None, (_build_lacks(plat, x) for x in (one, other))))
@@ -1539,7 +1541,7 @@ def left_out_note(a):
     """Both reasons as the leaderboard's date column carries them, with the note of a number no order is read from (cell_row)."""
     why = "; ".join(filter(None, (run_ended_reason(a), text_fail_reason(a))))
     return (f" ✕ left out: {why}" if why else "") + "".join(
-        f" ⚠ {note}, no order" for note in (a.get("ceiling_fell"), a.get("cache_launches") and CACHE_NOTE) if note)
+        f" ⚠ {note}, no order" for note in (a.get("ceiling_fell"), a.get("cache_launches") and CACHE_NOTE, a.get("login_launches") and LOGIN_NOTE) if note)
 
 
 def note_beside(words, mark=""):
@@ -1967,12 +1969,15 @@ def ceiling_note(a):
 
 # beside a number of launches that all built the engine's file cache, or were the first after an install (cell_row)
 CACHE_NOTE = "each of these launches also built the engine's file cache"
+# beside a number of launches that count but for a login (cell_row)
+LOGIN_NOTE = "somebody logged into the PC during each of these launches"
 
 
 def cell_row(rows, include_cpu_capped=False):
     """arm_row for the cell of a table, which has a number wherever launches of it exist. Where none of them counts, it is the middle of those
     that only the line of CPU_CAP_MAX_DROP_PCT holds out (a["ceiling_fell"] = the words, ceiling_note), and where there is none of them either, of those
     that built the engine's file cache (a["cache_launches"], CACHE_NOTE), but not where another launch failed: the cell says that instead.
+    Last come the launches that only a login on the PC holds out (a["login_launches"], LOGIN_NOTE).
     The note stands beside the number, and it has no order. arm_row itself keeps both out: readers that take the launches one by one ask it
     which of them count."""
     a = arm_row(rows, include_cpu_capped)
@@ -1986,6 +1991,9 @@ def cell_row(rows, include_cpu_capped=False):
         b = arm_row(these, capped)
         if _headline(rows[0], b) is not None:
             return {**b, **why, **({"ceiling_fell": ceiling_note(b)} if "ceiling_fell" in why else {})}
+    alone = [dict(r, run_flags=",".join(f for f in run_flags.row_flags(r) if f != run_flags.LOGIN)) for r in rows]
+    if any(run_flags.LOGIN in run_flags.row_flags(r) for r in rows) and _headline(rows[0], b := cell_row(alone, include_cpu_capped)) is not None:
+        return {**b, "login_launches": True}
     return a
 
 

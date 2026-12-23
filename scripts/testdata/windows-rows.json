@@ -187,7 +187,7 @@
 "results/raw/2026-11-07-windows-wait-poll-1 | litert-lm-npu | v0.19.0 | litert-community/gemma-4-E2B-it-litert-lm | gemma-4-E2B-it_intel_PTL.litertlm | short-chat | ": ["cold", 367.36, 53.245, 70.0, 2],
 "results/raw/2026-11-07-windows-wait-poll-1 | llama.cpp | b11721-win-cpu-x64 | unsloth/gemma-4-E2B-it-GGUF | gemma-4-E2B-it-Q4_K_M.gguf | short-chat | 2048": ["cold", 156.9, 37.55, null, 2],
 "results/raw/2026-11-07-windows-wait-poll-1 | llama.cpp-gpu | b11721-win-vulkan-x64 | unsloth/gemma-4-E2B-it-GGUF | gemma-4-E2B-it-Q4_K_M.gguf | short-chat | 2048": ["cold", 276.7, 158.85, null, 2],
-"results/raw/2026-11-07-windows-wait-poll-2 | litert-lm-cpu | v0.19.0 | litert-community/gemma-4-E2B-it-litert-lm | gemma-4-E2B-it.litertlm | short-chat | 2048": ["cold", null, null, null, 0],
+"results/raw/2026-11-07-windows-wait-poll-2 | litert-lm-cpu | v0.19.0 | litert-community/gemma-4-E2B-it-litert-lm | gemma-4-E2B-it.litertlm | short-chat | 2048": ["cold", 51.695, 18.08, 440.0, 2],
 "results/raw/2026-11-07-windows-wait-poll-2 | litert-lm-gpu | v0.19.0 | litert-community/gemma-4-E2B-it-litert-lm | gemma-4-E2B-it.litertlm | short-chat | 2048": ["cold", 21.62, 99.48, 940.0, 1],
 "results/raw/2026-11-07-windows-wait-poll-2 | litert-lm-npu | v0.19.0 | litert-community/gemma-4-E2B-it-litert-lm | gemma-4-E2B-it_intel_PTL.litertlm | short-chat | ": ["cold", 389.68, 53.59, 70.0, 1],
 "results/raw/2026-11-07-windows-wait-poll-2 | llama.cpp | b11721-win-cpu-x64 | unsloth/gemma-4-E2B-it-GGUF | gemma-4-E2B-it-Q4_K_M.gguf | short-chat | 2048": ["cold", 160.4, 37.5, null, 3],

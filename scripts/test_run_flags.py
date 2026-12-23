@@ -336,16 +336,41 @@ class Pool(unittest.TestCase):
                 self.assertEqual((a["cold_median"], a["cold_n"], a["text_fail_n"], a["text_fail_flags"]),
                                  (21.0, 2, 1, run_flags.said(flag)))
 
+    @staticmethod
+    def with_logins(*launches):
+        """The summary's rows of launches on the PC: (reply tok/s, the logins during it, more flags of the runner)."""
+        return [build_summary.as_csv_row(build_summary.device_row(f"{CAMPAIGN}/one.jsonl", windows(
+            n, speed, {"countedPass": 5, "iterationIndex": i, "launchID": f"launch-{n}", "protocolFlags": list(flags),
+                       "sshConnections": {"accepted": accepted, "atSeconds": [3.0] * accepted}}, coldRun=i == 1), {}, campaign=CAMPAIGN))
+                for n, (speed, accepted, *flags) in enumerate(launches) for i in range(1, 6)]
+
     def test_a_launch_with_a_login_is_in_no_number_with_any_pass(self):
-        def launch(n, speed, accepted):
-            return [windows(n, speed, {"countedPass": 5, "iterationIndex": i, "launchID": f"launch-{n}",
-                                               "sshConnections": {"accepted": accepted, "atSeconds": [3.0] * accepted}},
-                            coldRun=i == 1) for i in range(1, 6)]
-        quiet, a = (arm_row([build_summary.as_csv_row(build_summary.device_row(f"{CAMPAIGN}/one.jsonl", r, {}, campaign=CAMPAIGN))
-                             for r in launch(0, 20.0, 0) + launch(1, *second) + launch(2, 24.0, 0)]) for second in ((23.0, 0), (90.0, 1)))
+        quiet, a = (arm_row(self.with_logins((20.0, 0), second, (24.0, 0))) for second in ((23.0, 0), (90.0, 1)))
         self.assertEqual((quiet["warm"], quiet["warm_n"], quiet["cold_n"]), (23.0, 3, 3))
         self.assertEqual((a["warm"], a["warm_n"], a["cold_n"]), (22.0, 2, 2))
         self.assertIn("login-while-running", a["run_ended_flags"])
+
+    def test_a_cell_whose_launches_all_had_a_login_keeps_its_number(self):
+        """The number stands with the words beside it and in no order; one launch without a login is enough, and then it alone is the number."""
+        note, cell = render_leaderboard.LOGIN_NOTE, render_leaderboard.cell_row
+        rows = self.with_logins((20.0, 1), (23.0, 2), (24.0, 1))
+        a = cell(rows)
+        self.assertEqual((arm_row(rows)["n"], a["warm"], a["warm_n"], a["login_launches"]), (0, 23.0, 3, True))
+        self.assertEqual(render_leaderboard.left_out_note(a), f" ⚠ {note}, no order")
+        self.assertEqual(render_dashboard.cache_mark(a), f"⚠ {note}, no order")
+        other = cell(self.with_logins((40.0, 0), (41.0, 0), (42.0, 0)))
+        for metric in ("decode_tps", "prefill_tps", "ttft_ms"):
+            pair = "windows", "short-chat", ("litert-lm-cpu", a), ("llama.cpp", other), metric
+            self.assertIsNone(render_leaderboard.order(*pair))
+            self.assertIn("somebody logged into the PC during each of the launches of one side", render_leaderboard.not_ranked(*pair))
+        # a launch that failed stays out of it, and so does one that built the cache where another did not
+        self.assertEqual([cell(self.with_logins((20.0, 1), (23.0, 1), (90.0, 1, "timeout")))[k] for k in ("warm", "warm_n", "login_launches", "run_ended_flags")],
+                         [21.5, 2, True, "timeout"])
+        self.assertEqual(cell([dict(r, first_ever="True" if r["decode_tps"] == "90.0" else "") for r in
+                               self.with_logins((90.0, 0), (20.0, 1), (24.0, 1))])["warm"], 22.0)
+        one = cell(self.with_logins((20.0, 1), (23.0, 0), (24.0, 1)))
+        self.assertEqual((one["warm"], one["warm_n"], one.get("login_launches")), (23.0, 1, None))
+        self.assertIsNone(cell(self.with_logins((20.0, 1, "timeout"), (23.0, 1, "timeout")))["warm"])
 
     def test_the_cores_of_other_programs_beside_a_launch(self):
         def host(before, after, processors=16):

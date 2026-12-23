@@ -1554,7 +1554,7 @@ class HistoryPage(unittest.TestCase):
         phrases = {re.sub(r"\{[^}]*\}", "3", p) for p in re.findall(r'"([a-z][^"]{14,})"', source)}
         # without the words of one side, which the page does not show, and a part of the two notes below
         phrases = {p for p in phrases if re.search(bench_words, p)} - {"one counted pass", "the launches of one side"}
-        phrases |= {note.replace("these launches", "the launches of one side") for note in (judge.CEILING_NOTE, judge.CACHE_NOTE)}
+        phrases |= {note.replace("these launches", "the launches of one side") for note in (judge.CEILING_NOTE, judge.CACHE_NOTE, judge.LOGIN_NOTE)}
         self.assertGreater(len(phrases), 10)
         for phrase in sorted(phrases):
             self.assertNotRegex(words.shorter(phrase), bench_words)

@@ -32,7 +32,7 @@ def cells(rows):
             groups.setdefault(" | ".join(r[k] for k in CELL), []).append(r)
     out = {}
     for key, group in groups.items():
-        a = render_leaderboard.arm_row(group)
+        a = render_leaderboard.cell_row(group)
         regime = render_leaderboard.headline_regime("windows", group[0]["task"], a)
         reply, n = (a["warm"], a["warm_n"]) if regime == "warm" else (a["cold_median"], a["cold_n"])
         out[key] = [regime, *(None if v is None else round(v, 3) for v in (a["prefill"], reply, a["ttft"])), n]

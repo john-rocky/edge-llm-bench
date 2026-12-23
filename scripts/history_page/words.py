@@ -193,6 +193,7 @@ SHORTER = {   # its reasons in plain words; one that is not here is shown as it 
     "the clock's ceiling fell by more than 15 % during the launches of one side":
         "the phone lowered its CPU clock by more than 15 % during the runs of one side",
     "each of the launches of one side also built the engine's file cache": "every run of one side also built the engine's cache files",
+    "somebody logged into the PC during each of the launches of one side": "somebody logged into the PC during every run of one side",
     "not known to be measured inside one job on one phone of the lab": "not known to have run on the same phone of the lab",
     "one side has a single launch": "a single run on one side",
     "one side has a single launch, and here one launch a side gave false orders": "the program was started only once on one side, which is not enough here",

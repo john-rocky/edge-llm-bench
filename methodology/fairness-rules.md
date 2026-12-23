@@ -466,7 +466,8 @@ sign: the flag was in the record, and `render_leaderboard.arm_row` did not read 
 - On Windows a launch during which somebody logged into the PC over SSH is out too, with all its passes
   (`login-while-running`): a login starts programs of its own for some seconds. The job reads it from Windows'
   own OpenSSH log after each launch (`conditions.sshConnections`); where that log is missing the record says
-  nothing of it, and the rule does not apply.
+  nothing of it, and the rule does not apply. A cell whose launches all had one keeps its number: the middle of those
+  launches (`render_leaderboard.cell_row`), with the note "somebody logged into the PC during each of these launches", in no order.
 - `results/summary/device-runs.csv` carries the flags (`run_flags`). `arm_row` keeps a run they end
   out of every metric pool, before the text check, so a crash gives its own reason and not that of
   the empty reply it left. The same table is read by the dashboard, the regression watch, the

@@ -82,7 +82,7 @@ from render_leaderboard import (CPU_CAP_EXEMPT_ARMS, CPU_CAP_MAX_DROP_PCT,  # no
                                 counts_at_any_fall, headline_regime, rising_reason, run_ended_reason, ttft_note,
                                 would_pool)
 from validate_cells import MAC_BESIDE_RUNTIMES, parse_exclude_on, parse_line  # noqa: E402
-from render_leaderboard import (CACHE_NOTE, CEILING_NOTE, MARK_LEGEND, START_DROP, beside_mark, cell_row, headline_reply, headline_state, note_beside,  # noqa: E402
+from render_leaderboard import (CACHE_NOTE, CEILING_NOTE, LOGIN_NOTE, MARK_LEGEND, START_DROP, beside_mark, cell_row, headline_reply, headline_state, note_beside,  # noqa: E402
                                 text_fail_reason, unlike_marks)      # (same-state-rule)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -431,8 +431,9 @@ def cap_marked_text(cells):
 
 
 def cache_mark(c):
-    """The mark of a cell whose launches all built the engine's file cache (render_leaderboard.cell_row)."""
-    return f"⚠ {CACHE_NOTE}, no order" if c.get("cache_launches") else ""
+    """The mark of a cell whose launches all built the engine's file cache, or all had a login on the PC (render_leaderboard.cell_row)."""
+    notes = [note for key, note in (("cache_launches", CACHE_NOTE), ("login_launches", LOGIN_NOTE)) if c.get(key)]
+    return f"⚠ {'; '.join(notes)}, no order" if notes else ""
 
 
 def rising_mark(c):
@@ -616,8 +617,7 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
                     would = would_pool(a)
                     rec["run_ended"] = run_ended_reason(a)
                     rec["still_rising"] = rising_reason(a) if dec else ""
-                    if a.get("cache_launches"):
-                        rec["cache_launches"] = True
+                    rec.update({k: True for k in ("cache_launches", "login_launches") if a.get(k)})
                     if a["text_checked_n"]:
                         rec["text_fail"] = f"{a['text_fail_n']}/{would}"
                     if a["cpu_read_n"]:
@@ -712,6 +712,7 @@ def render_md(out_cells, cells_path, stale_days, today, include_cpu_capped=False
              "held down from the start, and then the mark says at how much of the maximum. "
              f"`⚠ {CACHE_NOTE}` = the same for a cell with no other launches: they loaded the engine in another state than "
              "a later one does. "
+             f"`⚠ {LOGIN_NOTE}` = the same for a cell with no other launches (run-ended-rule). "
              f"`◇ cpu-capped ≤{CAP_LINE} (k of N runs)` = k of the runs behind the number "
              f"ran under a shallower cap, at most {CAP_LINE} below the maximum: they count, "
              "and the number says so. `◇ cpu-capped, counted (accelerator arm), max drop D % "
