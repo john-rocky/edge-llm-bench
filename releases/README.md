@@ -168,6 +168,8 @@ without a person, then ends. It can be started at any time and twice. Its state 
    releases. A runtime gets one new version a week: while one is beside the pin for less than seven days, a newer one waits.
    Of llama.cpp that is its newest named release or, when it has named none for seven days, its newest build that is a day
    old and has its files; several come out a day. `take` names the build that comes next, and that one does not wait.
+   A version that was taken out leaves its week to one more, which may land the same day; when that one is taken out too,
+   the next waits until the week is over. After a `drop`, `beside_auto` off is what keeps the next one away.
 2. It prepares the request with `scripts/version_trigger.py`, on the page host where `ops/local-paths.json` names one.
 3. It puts the lines beside the pin onto main, in one commit, when a person approved the request or the switch
    `beside_auto` is on in this checkout's own `ops/autopilot/switch.local.json`. The switch covers less than a person

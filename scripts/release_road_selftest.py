@@ -1215,6 +1215,69 @@ def builds(w):
 NEXT = "v0.22.0"
 
 
+@case()
+def steps_at_work(w):
+    """what has begun and not ended is at work, however it ended and whatever is said of its time; a step that runs again is again"""
+    begun = "".join(f"beside: at work: {step}\n" for step in ("the lists", "the page", "the pins", "the rules", "the road"))
+    ended = ("beside: PASS in 12 s: the lists\nbeside: FAIL(1) in 3 s (2 s of processor time): the page\n"
+             "beside: FAIL(timeout: no processor time for 10 min) in 640 s (0 s of processor time): the pins\nbeside: FAIL(signal 9) in 1 s: the rules\n")
+    assert rr.at_work("base: at work: the road\n" + begun + ended) == ["base: the road", "beside: the road"]
+    assert rr.at_work(begun + ended + "beside: at work: the page\n") == ["beside: the page", "beside: the road"]
+
+
+@case()
+def another_try(w):
+    """a version that was taken out leaves its week to one more, a second one that was taken out to none; one that was replaced, or
+    that is the pin now, keeps its week"""
+    today = rr.now().date()
+    day = lambda n: f"{today - datetime.timedelta(days=n)} 12:00:00"        # noqa: E731
+
+    def turn(*versions):
+        """VERSIONS: (landed so many days ago or None, what became of each of its rounds)"""
+        known = {}
+        for n, (landed, *rounds) in enumerate(versions):
+            for m, state in enumerate(rounds):
+                rel = rr.Release(str(w.temp), "litert-lm", f"v1.{n}.0", m + 1)
+                rel.state = {"steps": {"found": {"at": day(landed or 0)}, **({} if landed is None else {"landed": {"at": day(landed)}}),
+                                       **({"dropped": {"at": day(0)}} if state == "dropped" else {})},
+                             "closed": {"dropped": "taken out: it stops", "stays": None, "out": "its android lines were taken out: it stops",
+                                        "first": "with the first round: taken out: it stops"}.get(state, state),
+                             **({"out": "android"} if state == "out" else {})}
+                known[rel.name] = rel
+        wait = rr.Road(str(w.top)).turn(known, "litert-lm")
+        return wait and (wait - today).days
+    assert turn() is None and turn((3, "stays")) == 4 and turn((7, "stays")) is None and turn((None, "stays")) == 7
+    assert turn((1, "dropped")) is None                                         # one more, at once
+    assert turn((3, "dropped"), (2, "stays")) == 5 and turn((3, "dropped"), (None, "stays")) == 7      # and that one has a week of its own
+    assert turn((3, "dropped"), (2, "dropped")) == 4                            # none before the week of the first is over
+    assert turn((7, "dropped"), (2, "dropped")) is None
+    assert turn((3, "dropped"), (3, "stays")) == 4 == turn((3, "dropped"), (3, "dropped"))        # both on one day
+    assert turn((8, "dropped"), (1, "dropped")) is None                         # another week, its first try
+    assert turn((9, "stays"), (2, "dropped")) is None
+    assert turn((2, "v1.1.0 is out")) == 5 and turn((2, "its lines are no longer on main")) == 5 and turn((2, "the pin is on v1.0.0")) == 5
+    # with several rounds: the week is free only when no line of the version is left
+    assert turn((2, "out", "stays")) == 5 and turn((2, "out", "out")) is None and turn((2, "dropped", "first")) is None
+
+
+@case()
+def another_lands(w):
+    """after a drop the next version lands by itself in the same week, and after a second drop no third one does"""
+    w.switch(beside_auto=True)
+    w.tick()
+    left = next_out(w, days=1)
+    assert "waits: one new version a week" in w.tick() and left() == 0
+    w.road("drop", NAME)
+    recorded = read(w.temp / "recorded.json")       # the builds that went out are in no registry any more
+    put(w.temp, "recorded.json", {**recorded, "litert-lm": {label: entry for label, entry in recorded["litert-lm"].items() if not label.startswith(NEW)}})
+    w.tick()
+    assert w.beside() == 0 and left() == 3
+    w.road("drop", f"litert-lm-{NEXT}")
+    w.push({"releases/index.json": json.loads(w.on_main("releases/index.json").replace("0.22.0", "0.23.0"))})
+    day = datetime.date.today() + datetime.timedelta(days=6)
+    said = w.tick()
+    assert f"litert-lm v0.23.0 waits: one new version a week, the next from {day}" in said and left() == 0, said
+
+
 def next_out(w, *platforms, days=7):
     """The release after NEW is out for PLATFORMS (none named: all), DAYS days after NEW got beside the pin."""
     first, index = vts.index_data(), json.loads(json.dumps(vts.index_data()).replace("0.21.0", "0.22.0"))
@@ -1606,8 +1669,11 @@ def program_later(w):
     """a program for the Windows list that comes after the phones' landing brings its lines and its facts in one commit of their own"""
     pc, registry = windows_list(w)
     w.switch(beside_auto=["android", "windows"])
+    put(w.top, "logs/programs.json", "cut in ha")       # a record that cannot be read holds the PC alone
     said = w.tick()
     assert (w.beside(), pc()) == (3, 0) and "went onto main" in said, said
+    assert f"the programs of litert-lm {NEW} cannot be read: JSONDecodeError" in said, said
+    (w.top / "logs/programs.json").unlink()
     assert "windows" in read(w.folder / "request/REQUEST.json")["platforms"]
     w.tick()
     second = w.top / rr.STATES_REL / f"{NAME}-round2"
@@ -1924,7 +1990,8 @@ def wish(w):
 def long_checks(w):
     """checks that take longer than one tick go on there, named, and the next tick has their end; a drop does not wait behind them"""
     import version_trigger as vt
-    assert rr.HOST_LIMIT_S > vt.STEP_TIMEOUT * (3 * (1 + vt.AGAIN) + 1)         # one step that hangs in every tree
+    limits = getattr(vt, "STEP_LIMITS", None)       # one step that hangs in every tree: how often it runs, one after another, and how long
+    assert rr.HOST_LIMIT_S > (4 * limits.wall if limits else (3 * (1 + vt.AGAIN) + 1) * vt.STEP_TIMEOUT)
     text = w.on_main(rr.WORKFLOW)
     here = text.index("      - ", text.index("    steps:\n"))
     w.push({rr.WORKFLOW: text[:here] + f"      - run: |\n          : it waits\n          for i in $(seq 3000); do [ ! -e {w.temp}/go ] || exit 0; sleep 0.2; done; exit 1\n" + text[here:]})
@@ -1974,8 +2041,12 @@ def damaged(w):
     run = next((w.temp / "here/runs").iterdir())
     (run / "END").unlink()
     (run / "pid").write_text("999999999")
+    state = w.state
+    state["run"]["since"] -= rr.HOST_LIMIT_S - 60
+    put(w.folder, "STATE.json", state)
     assert "was cut short" in w.tick(1) and not run.exists()
     assert "waits for a person's word" in w.tick()
+    assert datetime.datetime.now().timestamp() - w.state["run"]["since"] < 3600         # the one started again has its whole time
 
 
 @case()

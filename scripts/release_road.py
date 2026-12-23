@@ -111,7 +111,7 @@ ROUNDS = 4                      # how often one tick makes the patch again becau
 NIGHTS = 2                      # a phone's first nights that decide about the lines
 FOLLOW_DAYS = 21                # two weekly rounds and some days: after that the numbers are as whole as they get
 TICK_S = 3 * 3600               # one tick waits this long for a preparation; it goes on there, and the next tick finds it
-HOST_LIMIT_S = 12 * 3600        # one preparation there: a step that hangs takes its time limit in each of three trees, and again
+HOST_LIMIT_S = 15 * 3600        # one preparation there: a step that hangs takes its time limit in the three trees, and once more in each
 START_LIMIT_S = 3600            # a host that is kept quiet, or a timing run here, is waited for this long
 BEFORE_EVENING = datetime.timedelta(minutes=5)      # a push has this long to be on main before the evening step reads it
 AFTER_FIRING = datetime.timedelta(minutes=15)       # and a phone's last firing of the night this long to have taken its lists
@@ -438,7 +438,8 @@ class There(Here):
 
 def at_work(text):
     """The checks that a preparation's log has begun and not ended, each with its tree: "beside: the lists are valid"."""
-    begun, ended = (re.findall(form, text, re.M) for form in (r"^(\w+): at work: (.+)$", r"^(\w+): \S+ in \d+ s: (.+)$"))
+    begun, ended = (re.findall(form, text, re.M) for form in (
+        r"^(\w+): at work: (.+)$", r"^(\w+): (?:PASS|FAIL\(.*?\)) in \d+ s(?: \([^)]*\))?: (.+)$"))
     return [f"{tree}: {step}" for tree, step in (Counter(begun) - Counter(ended)).elements()]
 
 
@@ -556,6 +557,11 @@ class Release:
 
     def step(self, name):
         return self.state["steps"].get(name)
+
+    def went_out(self):
+        """Taken out by `drop` or for what its first nights did, on all its platforms: not replaced by a newer one, nor the pin now."""
+        closed = self.state.get("closed")
+        return bool(closed and (self.step("dropped") or self.state.get("out") or closed.startswith("with the first round: ")))
 
     @property
     def request(self):
@@ -691,10 +697,25 @@ class Road:
     def turn(self, known, runtime):
         """The first day another version of RUNTIME may go beside the pin by itself, or None when it may today. It counts from the day
         the last one got there, whoever named it: its nights would be over before they began. One that has not got there yet keeps
-        its place as long, from the day it was found."""
-        last = max((step["at"][:10] for r in known.values() if r.runtime == runtime
-                    for step in [r.step("landed") or (None if r.state.get("closed") else r.step("found"))] if step), default=None)
-        first = datetime.date.fromisoformat(last) + A_VERSION_EACH if last else datetime.date.min
+        its place as long, from the day it was found. One that was taken out leaves its week to one more; when that one is taken out
+        too, the next waits until the week of the first is over: what is wrong with both costs two tries, not one a night."""
+        there, days = {}, []
+        for r in known.values():
+            if r.runtime == runtime and r.step("landed"):
+                there.setdefault(r.version, []).append(r)
+            elif r.runtime == runtime and r.step("found") and not r.state.get("closed"):
+                days.append(r.step("found")["at"][:10])
+        spans, week, tries = [], None, 0
+        for rounds in there.values():
+            at = [r.step("landed")["at"] for r in rounds]
+            spans.append((min(at), max(at), all(r.went_out() for r in rounds)))
+        for came, last, out in sorted(spans):
+            if not week or datetime.date.fromisoformat(came[:10]) >= datetime.date.fromisoformat(week) + A_VERSION_EACH:
+                week, tries = came[:10], 0
+            tries += 1
+        if spans and (not out or tries > 1):
+            days.append(week if out else last[:10])
+        first = datetime.date.fromisoformat(max(days)) + A_VERSION_EACH if days else datetime.date.min
         return first if first > now().date() else None
 
     def llama_build(self, found, known, tip):
@@ -798,20 +819,27 @@ class Road:
             import release_programs
         except ImportError:
             return out
-        found = release_programs.programs(self.top, runtime, version)
+        def facts():        # what is wrong with the record of one machine holds that machine alone
+            try:
+                return release_programs.programs(self.top, runtime, version)
+            except Exception as e:          # noqa: BLE001
+                return dict.fromkeys(named, f"the programs of {runtime} {version} cannot be read: {type(e).__name__}: {e}")
+        found = facts()
         if "linux" in named and "linux" not in {**found, **out} and "release_programs" in self.paths:      # its publisher's listing is asked
             try:
                 said = subprocess.run([sys.executable, "-B", os.path.join(self.top, "scripts", "release_programs.py"), "linux", runtime, version],
                                       cwd=self.top, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                                       errors="replace", timeout=180)
-                found = release_programs.programs(self.top, runtime, version) if said.returncode == 0 else {**found, "linux": said.stdout.strip()[-200:]}
+                found = facts() if said.returncode == 0 else {**found, "linux": said.stdout.strip()[-200:]}
             except (OSError, subprocess.TimeoutExpired) as e:
                 found = {**found, "linux": f"no linux program of {runtime} {version}: {type(e).__name__}"}
         for platform in named:
+            if platform in out:
+                continue
             if isinstance(found.get(platform), str):
                 self.notes.append(found[platform][:300])
             elif found.get(platform):
-                out.setdefault(platform, found[platform])
+                out[platform] = found[platform]
         return out
 
     def inputs(self, rel, index, upstream):
@@ -889,6 +917,7 @@ class Road:
                 why = place.busy() if found else "it does not answer"
                 if not why:
                     place.start(run, tmp)
+                    rel.state["run"] = None     # its time counts from now, also when one of this name was cut short before
                     log(f"{rel.name}: preparing at {tip[:9]} on {place.words} (run {run})")
                     break
                 if time.monotonic() > limit:
