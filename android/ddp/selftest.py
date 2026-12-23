@@ -44,6 +44,7 @@ results/raw/2026-10-15-ddp-backend-dev/DESIGN.md).
 6. android/ddp/scrub.py: each rule on one line and what it keeps; the file form (the original copied
    once, a second scrub writing the same bytes and counts, bytes that are not UTF-8 kept); the CLI.
 """
+import collections
 import contextlib
 import copy
 import csv
@@ -421,6 +422,13 @@ def check_bench_dry_run(tmp, bin_dir):
     dry = next((json.loads(x)["summary"] for x in r.stdout.splitlines() if x.startswith('{"summary"')), {})
     ok(dry.get("project") == "$PROJECT" and dry.get("bucket") == "gs://$PROJECT-devicerun",
        f"no --project, no --bucket: the dry run's summary line shows the placeholders ({dry})")
+    with open(DASHBOARD) as f:
+        elsewhere = collections.Counter(x.split()[0] for x in f if x.strip() and not x.startswith(("#", "android ")))
+    left_out = r.stdout.count('{"skip": ') + sum(elsewhere.values())
+    ok(len(elsewhere) > 1 and dry.get("skipped") == left_out and dry.get("otherPlatforms") == dict(elsewhere)
+       and f", {left_out} row(s) skipped ({', '.join(f'{n} {name}' for name, n in sorted(elsewhere.items()))}: only android rows run "
+           "here); " in r.stdout.splitlines()[-1],
+       f"the last line counts the rows of other platforms too and says why they are left out ({r.stdout.splitlines()[-1:]})")
     ok(before == after, "the dry run rebuilt no summary")
     r2 = subprocess.run([sys.executable, os.path.join(ROOT, "bench"), "matrix", DASHBOARD, "--dry-run"],
                         env=env, capture_output=True, text=True)

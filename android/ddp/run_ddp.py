@@ -45,6 +45,7 @@ pulled (ddp/plan-<n>.json, ddp/session-<n>.json, ddp/<session>/): no network; th
 raw logs and decoded texts of the plans' cells are removed and written again (same ids and names).
 """
 import argparse
+import collections
 import datetime
 import glob
 import hashlib
@@ -506,6 +507,13 @@ def capture_names(cells):
     return names
 
 
+def other_platforms(cells_file):
+    """{platform: rows} of the rows this program does not run because they are not for Android."""
+    with open(cells_file) as fh:
+        words = [line.split("#", 1)[0].split() for line in fh]
+    return dict(sorted(collections.Counter(w[0] for w in words if w and w[0] != "android").items()))
+
+
 def plan(cells_file, device_id, campaign, args):
     """Everything up to the request bodies, with no subprocess and no network."""
     dev = device_entry(device_id)
@@ -746,7 +754,7 @@ def plan(cells_file, device_id, campaign, args):
                          "request": request_body(name, chunk, args.bucket)})
     return {"device": dict(dev, deviceId=device_id), "engineTag": tag, "campaign": campaign,
             "project": getattr(args, "project", None), "bucket": args.bucket,
-            "skips": skips, "jobs": jobs, "sessions": sessions, "wrapper": wrapper}
+            "skips": skips, "otherPlatforms": other_platforms(cells_file), "jobs": jobs, "sessions": sessions, "wrapper": wrapper}
 
 
 def read_gpu_memory(jobs):
@@ -916,6 +924,8 @@ def uploads(p):
 
 
 def print_plan(p):
+    others = p["otherPlatforms"]
+    skipped = len(p["skips"]) + sum(others.values())
     for cell, reason, key in p["skips"]:
         print(json.dumps({"skip": run_campaign.cell_id(cell), "reason": reason,
                           **({"excludeOn": key} if key else {})}))
@@ -944,7 +954,7 @@ def print_plan(p):
                       "uncached": sorted({f["name"] for f in up if f.get("uncached")})}))
     print(json.dumps({"summary": {"device": p["device"]["deviceId"], "scheduleKey": p["device"].get("scheduleKey"),
                                   "engine": p["engineTag"], "campaign": p["campaign"], "jobs": len(p["jobs"]),
-                                  "sessions": len(p["sessions"]), "skipped": len(p["skips"]),
+                                  "sessions": len(p["sessions"]), "skipped": skipped, "otherPlatforms": others,
                                   "deviceMinutes": round(sum(j["estimate"]["jobSeconds"] for j in p["jobs"]) / 60, 1),
                                   "project": p["project"], "bucket": p["bucket"],
                                   "cpucapWaitSeconds": p["device"]["cpucapWait"]}}))
@@ -963,7 +973,9 @@ def print_plan(p):
     for r in [head] + rows:
         print("  ".join(c.ljust(w) for c, w in zip(r, widths)))
     print(f"{len(p['jobs'])} job(s) in {len(p['sessions'])} session(s) on {p['device']['deviceId']}, "
-          f"{len(p['skips'])} row(s) skipped; upload candidates {len(up)} object(s), "
+          f"{skipped} row(s) skipped"
+          + (f" ({', '.join(f'{n} {name}' for name, n in others.items())}: only android rows run here)" if others else "")
+          + f"; upload candidates {len(up)} object(s), "
           f"{sum(f['bytes'] or 0 for f in up):,} bytes (existence not checked)")
 
 
