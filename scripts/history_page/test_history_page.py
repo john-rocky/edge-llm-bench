@@ -255,6 +255,34 @@ class NoticeTest(unittest.TestCase):
         self.assertEqual((lines, out["respond"]["queued"], len(notes)), ([], [], 1))
         self.assertIn("no pair of v1.4.0 and v1.5.0 on one file came of it: v1.4.0 left no number in its session, started by hand: ./bench bisect", notes[0])
 
+    def test_the_text_of_this_checkout_names_the_pair_and_the_command(self):
+        """The line comes from the weekly job's own list, so it stands under the text of this checkout's results only, and not under that of one run."""
+        self.before()
+        name = self.night("2026-10-08", "v1.5.0")
+        now = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        row = "android litert-lm litert-community/Qwen3-0.6B short-chat backend=gpu file=a.litertlm"
+        entry = {"id": "x", "device": "s26", "display": "Galaxy S26", "platform": "android", "model": "Qwen 3 0.6B", "backend": "GPU", "task": "short-chat", "engine": "v1.5.0",
+                 "cells_file": "matrices/some.cells", "line": 1, "row": row, "pair": {"older": "v1.4.0", "row": f"{row} engine-build=v1.4.0 beside=v1.4.0"}, "status": "pending",
+                 "created": now, "metrics": [{"metric": "decode_tps", "value": 75.0, "prev_value": 100.0}]}
+
+        def last(*more, results=(), **now_so):
+            self.write("logs/dashboard-job/retakes.json", json.dumps({"retakes": [dict(entry, **now_so), {"id": "y"}]}))
+            with unittest.mock.patch("records.ROOT", self.root), unittest.mock.patch.dict(os.environ), contextlib.redirect_stdout(io.StringIO()):
+                os.environ.pop("BENCH_ANDROID_BIN_DIR", None)
+                history.main(["digest", *results, *more])
+            with open(os.path.join(self.root, ".dashboard", "history", "digest.txt")) as fh:
+                return fh.read().splitlines()[-1]
+        os.makedirs(os.path.join(self.root, "android", "bin", "v1.4.0"))
+        self.assertEqual(last(), "Qwen 3 0.6B on the Galaxy S26, GPU (short chat 20/128): LiteRT-LM v1.4.0 and v1.5.0 run side by side on one model file in its next "
+                                 "session; reply speed fell by 25 % between them, and the model file was another one.")
+        slower = {"status": "done", "judged_at": now, "judged": [{"metric": "decode_tps", "said": {"word": "slower", "words": "slower than with v1.4.0", "worse": True, "beside": True}}]}
+        self.assertIn("LiteRT-LM v1.5.0 beside v1.4.0 on one model file: reply speed slower than with v1.4.0. Next: ./bench bisect matrices/some.cells:1 --good v1.4.0 "
+                      "--bad v1.5.0 --metric decode --route adb:s26 (it looks for the change behind it: first it says its plan and the minutes", last(**slower))
+        self.assertNotIn("side by side on one model file", last("--run", name))
+        self.write("logs/dashboard-job/retakes.json", "{")
+        with unittest.mock.patch("records.ROOT", self.root):
+            self.assertIn("is not known", history.side_by_side(self.root))
+
     def test_no_pair_for_a_number_that_nobody_judges(self):
         self.write("android/engine-pins.json", json.dumps({"litert-lm": {"v1.4.0": {}, "v1.5.0": {}}}))
         self.before(task="short-chat", cold=True, sha="a" * 64)

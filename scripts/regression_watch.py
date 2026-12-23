@@ -1363,6 +1363,9 @@ def fell_again(x, s, retakes, better):
     return None
 
 
+BY_HAND = "started by hand: "
+
+
 def by_hand(entry, older, newer, metrics):
     """The command with which a person has two versions measured in turns on the file of a row, or ""."""
     metric = next((m for m in metrics if m in BISECT_VERDICTS), None)
@@ -1370,7 +1373,7 @@ def by_hand(entry, older, newer, metrics):
     if (entry["platform"] != "android" or not metric or not (bisect_ref(older) and bisect_ref(newer)) or opts.get("backend") == "npu"
             or any(opts.get(k) for k in PROBE_REFUSED_OPTS)):
         return ""
-    return (f"started by hand: ./bench bisect {entry['cells_file']}:{entry['line']} --good {older} --bad {newer} "
+    return (f"{BY_HAND}./bench bisect {entry['cells_file']}:{entry['line']} --good {older} --bad {newer} "
             f"--metric {VERDICT_WORD[metric]} --route adb:{entry['device']}")
 
 
@@ -1398,6 +1401,41 @@ def judge_pair(e, s, payload, ask, now=None):
     more = f", {hand}" if hand and any(f["said"]["worse"] or f["said"]["word"] == "not decided yet" for f in found) else ""
     return (f"retake {e['id']}: {newer} beside {older} on one file: " + ", ".join(f"{VERDICT_WORD[f['metric']]} {f['said']['words']}" for f in found)
             + f" (./bench digest, measured side by side){more}")
+
+
+PLAIN = {"decode_tps": "reply speed", "prefill_tps": "prompt speed", "mem_peak_mb": "memory"}
+
+
+def open_pairs(entries, root, now=None):
+    """The pairs of versions among `entries` (retakes.json) that wait for their session, and those that found the newer version worse, or nothing
+    yet, in the last RETAKE_MAX_AGE_DAYS -> [{"id", "words", "command", "then"}], for who reads ./bench digest or the morning report. "command"
+    is for a person, those that have one come first; without one nobody has to do anything: the next session runs the pair."""
+    now, out = now or datetime.datetime.now(), []
+    for e in entries:
+        if not e.get("pair"):
+            continue
+        older, newer, command, then = e["pair"]["older"], e["engine"], "", ""
+        where = f"{e['model']} on the {e['display']}, {e['backend']} ({TASK_LABEL.get(e['task'], e['task'])}): LiteRT-LM"
+        said = ", ".join(f"{PLAIN[f['metric']]} {f['said']['words']}" for f in e.get("judged") or [])
+        if e.get("status") == "pending":
+            label, since = missing_build(root, e), parse_now(e.get("created")) or now
+            fell = " and ".join(f"{PLAIN[m['metric']]} {'fell' if m['value'] < m['prev_value'] else 'rose'} by {abs(m['value'] / m['prev_value'] - 1) * 100:.0f} %"
+                                for m in e["metrics"])
+            words = (f"{where} {older} and {newer} run side by side on one model file in its next session" + (f", so far: {said}" if said else
+                     f"; {fell} between them, and the model file was another one"))
+            if label:
+                words += f". The build {label} is not on this computer; the evening step fetches it"
+                if now - since >= datetime.timedelta(days=1):       # an evening went by
+                    words, command, then = f"{words}, and did not", get_build(root, label), "the pair runs in the next session of that phone"
+        elif e.get("status") == "done" and any(f["said"]["worse"] or f["said"]["word"] == "not decided yet" for f in e.get("judged") or []) \
+                and now - (parse_now(e.get("judged_at")) or now) < datetime.timedelta(days=RETAKE_MAX_AGE_DAYS):
+            words = f"{where} {newer} beside {older} on one model file: {said}"
+            command = by_hand(e, older, newer, [m["metric"] for m in e["metrics"]]).removeprefix(BY_HAND)
+            then = "it looks for the change behind it: first it says its plan and the minutes, then it takes the phone; with --dry-run it says them only"
+        else:
+            continue
+        out.append({"id": e["id"], "words": words, "command": command, "then": then})
+    return sorted(out, key=lambda x: not x["command"])
 
 
 def day_words(captured):

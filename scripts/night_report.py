@@ -1843,6 +1843,14 @@ def page_finding(posts, built, main_at, off=False):
     return None
 
 
+def pairs(now):
+    """([Finding], [line]) of the pairs of versions that the check for drops lined up: what a person can type, and what runs by itself."""
+    entries = (read_json(os.path.join(job.LOG_DIR, job.regression_watch.RETAKES), {}) or {}).get("retakes") or []
+    told = job.regression_watch.open_pairs(entries, ROOT, now)
+    return ([Finding(f"pair:{x['id']}", True, x["words"], look("android/README.md") if x["command"].startswith("android/README.md") else here(x["command"]),
+                     x["words"], x["then"]) for x in told if x["command"]], [x["words"] for x in told if not x["command"]])
+
+
 def other_programs(devices, rows, now, cut):
     """What works beside the phones' job and says so in lines -> (lines of the night, [Finding]):
     - ledger lines whose device is none of the schedule's (a computer with a day of its own, the road of new releases:
@@ -2264,7 +2272,8 @@ def build(schedule, now, probes, before=None, earlier=None):
     if off:
         pages.append(f"the page is switched off here ({' and '.join(off)} in ops/autopilot/switch.local.json): no post renews it until {'they are' if len(off) > 1 else 'it is'} on again")
     f = f or page_finding(posted, built, main_at, bool(off))
-    findings += [f] if f else []
+    beside, waiting_pairs = each("the pairs of versions", pairs, now, other=([], []))
+    findings += beside + ([f] if f else [])
     unread = {m[1]: (m[0], p) for p in mine for m in CPU_PART_UNREAD.finditer(p.get("note") or "")}
     findings += [Finding(f"cpu-part:{phone}", True, words, look(f"results/raw/{(p.get('dirs') or '').split(' ')[0]}/app-path-android"), phone,
                          "a llama.cpp log there has no CPUPART line above its output: android/bench/run_cell.py sampler_shell writes it")
@@ -2633,7 +2642,7 @@ def build(schedule, now, probes, before=None, earlier=None):
     silent += [f"phone:{k}" for k in plan if k in lent or held[k] and job.LINE_SCRIPT not in held[k]]
     away = {f.id.split(":", 1)[1] for f in findings if f.id.startswith("phone:")}
     silent += [i for i, ks in whose.items() if ks <= away]       # the same nights once more: the phone's own finding counts, or is left out
-    return {"since": sorted([*unsure, *(f"lent {k}" for k in lent)]), "silent": silent, "left_out": left_out, "first": first, "head": head, "parts": parts, "should": should, "ran": ran, "pages": pages, "stopped": stopped, "verdicts": verdicts, "next": nxt,
+    return {"since": sorted([*unsure, *(f"lent {k}" for k in lent)]), "silent": silent, "left_out": left_out, "first": first, "head": head, "parts": parts, "should": should, "ran": ran, "pages": pages, "stopped": stopped, "verdicts": verdicts, "next": nxt + waiting_pairs,
             "findings": findings, "counts": counts}
 
 

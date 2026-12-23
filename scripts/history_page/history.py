@@ -9,7 +9,8 @@ DIR is a results folder (default: this checkout's results/); only DIR/raw is rea
 
 page    writes one HTML file that needs no other file: DIR/page/index.html. --include puts an HTML fragment from
         another tool at its end.
-digest  writes DIR/page/digest.txt (at most five lines for a chat, one line when nothing changed) and
+digest  writes DIR/page/digest.txt (at most five lines for a chat, one line when nothing changed; for this checkout's own results one
+        more where the weekly job runs two versions side by side, or has found one of them slower) and
         DIR/page/changes.json (the changed cells for a program). Three more things are to be said now, as "said" has them, and
         have "tell": true, as the whole file then has: under "open" a fall that only a second night can decide, under "still" one
         that a second night confirms, under "back" what an earlier run said and this one does not show any more. "recovered" is
@@ -147,7 +148,24 @@ def main(argv=None):
             return stop("the comparison itself broke, and says nothing about the new version")
     said = None if args.link or args.next else as_it_said(results, args.run, subject)
     with Progress() as say:
-        return write_digest(args, compute(results, said[1]["subject"] if said else subject, args, say, set(args.run)), target, atomic_write, said)
+        return write_digest(args, compute(results, said[1]["subject"] if said else subject, args, say, set(args.run)), target, atomic_write, said,
+                            side_by_side(records.ROOT) if mine and not args.run else "")
+
+
+def side_by_side(root):
+    """One line about the pairs of versions that the weekly job of this checkout has lined up or has judged, "" when there is none."""
+    path = os.path.join(root, "logs", "dashboard-job", "retakes.json")
+    if not os.path.exists(path):
+        return ""
+    import regression_watch as watch
+    try:
+        pairs = watch.open_pairs(watch.load_state(os.path.dirname(path), watch.RETAKES), root)
+    except (watch.Config, KeyError, TypeError, ValueError) as error:
+        return f"What runs side by side next is not known: {path} cannot be read ({error.__class__.__name__}).\n"
+    if not pairs:
+        return ""
+    more = f" {len(pairs) - 1} more: ./bench night-report --print-only" if len(pairs) > 1 else ""
+    return f"{pairs[0]['words']}." + (f" Next: {pairs[0]['command']} ({pairs[0]['then']})." if pairs[0]["command"] else "") + more + "\n"
 
 
 def as_it_said(results, run, subject):
@@ -232,14 +250,14 @@ def write_page(args, data, target, atomic_write, say):
     return 0
 
 
-def write_digest(args, data, target, atomic_write, said=None):
+def write_digest(args, data, target, atomic_write, said=None, last=""):
     """said: the text and the changes that are there already (as_it_said); None = they are made from `data`."""
     import digest
     from engine_bisect_lib.digest_falls import typed
     out = os.path.abspath(args.out) if args.out else target
     os.makedirs(out, exist_ok=True)
     at = args.changes or typed(os.path.join(out, "changes.json"))
-    text, found = said or (digest.text(data, args.link, at), digest.changes(data))
+    text, found = said or (digest.text(data, args.link, at) + last, digest.changes(data))
     if args.baseline:
         below, more = digest.against(data, args.older, args.version)
         text, found = text + below, {**found, **more}
