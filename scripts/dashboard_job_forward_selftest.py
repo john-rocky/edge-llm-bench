@@ -30,11 +30,8 @@ CELLS_REL = "matrices/dashboard-text-v1.cells"
 MARK = '\nif __name__ == "__main__":\n    FROM_COMMAND_LINE = True\n'
 
 
-RECORDS = (ROOT / "results/summary/device-runs.csv").open(encoding="utf-8").readline()      # the columns alone
-
-
-def row(source):
-    return source + "," * RECORDS.count(",") + "\n"
+RUN = dict(schemaVersion=1, runtime="litert-lm-cpu", engineVersion="v1", model=dict(id="a/model", quantization="int4"), task="chat",
+           timestamp="2026-12-24T00:00:00Z", device=dict(modelIdentifier="x", systemName="Android"), metrics=dict(decodeTokensPerSecond=1.0))
 
 
 def run(*command, cwd, env=None):
@@ -54,13 +51,29 @@ def put(path, text):
     path.write_text(text, encoding="utf-8")
 
 
+def build(where):
+    rc, out = run(sys.executable, "-B", "scripts/build_summary.py", cwd=where)
+    assert rc == 0, out
+
+
+def measured(where, name):
+    """A sitting's run, a quality report and a verdict NAME, and the four files built from all that lies there, as ./bench matrix leaves them."""
+    put(where / f"results/raw/{name}/app-path-android/run1.json", json.dumps(dict(RUN, id=name)))
+    put(where / f"results/quality/{name}.json", json.dumps(dict(mode=name, results=[], n=1, ok=1)))
+    put(where / f"results/regression-reports/{name}/verdicts.json", json.dumps(dict(verdicts=[dict(cell=name)])))
+    build(where)
+
+
+def built(where):
+    return {path: (where / path).read_text(encoding="utf-8") for path in dashboard_post.BUILT}
+
+
 class World:
     def __init__(self, temp, name):
         base = temp / name
         root = base / "root"
         for folder in FOLDERS:
             shutil.copytree(ROOT / folder, root / folder, ignore=shutil.ignore_patterns("__pycache__", "local-paths.json", "switch.local.json"))
-        put(root / "results/summary/device-runs.csv", RECORDS)
         for file in FILES:
             shutil.copy(ROOT / file, root / file)
         # no evening window: the evening step ends at once, after its beginning
@@ -73,6 +86,7 @@ class World:
         assert job.count("\nENTERING_S = 10 ") == 1 and job.count(MARK) == 1
         (root / "scripts/dashboard_job.py").write_text(job.replace("\nENTERING_S = 10 ", "\nENTERING_S = 2 "), encoding="utf-8")
         git(base, "init", "-q", "-b", "main", str(root))
+        build(root)
         git(root, "add", "-A")
         git(root, "commit", "-qm", "Tree")
         self.origin, self.top, self.other = base / "origin.git", base / "top", base / "other"
@@ -239,15 +253,52 @@ def main():
                 assert e.code == 2
         case("it waits for the others of its minute first; a caller of main() is not started again")
 
-        # the summary a sitting rebuilt on disk, and main brings another one
-        put(w.other / "results/summary/device-runs.csv", RECORDS + row("from main"))
-        tip = w.push("CODE WITH RECORDS")
-        rebuilt = w.top / "results/summary/device-runs.csv"
-        rebuilt.write_text(RECORDS + row("from the sitting"))
+        # every run here builds the four files of results/summary again, and every post on main changes them
+        files = set(git(w.top, "ls-tree", "-r", "--name-only", "HEAD", "--", "results/summary").splitlines())
+        assert files == set(dashboard_post.BUILT) == {f"results/summary/{p.name}" for p in (w.top / "results/summary").iterdir()}, files
+        case("the four files are what the builder writes, and all there is in results/summary")
+
+        def posted(name, *more):
+            measured(w.other, name)
+            git(w.other, "add", "results", *more)
+            tip = w.push(f"CODE WITH {name}")
+            assert set(git(w.other, "diff", "--name-only", "HEAD~1", "--", "results/summary").splitlines()) == set(dashboard_post.BUILT)
+            return tip
+
+        def holds(*names):
+            """Both sides' runs are in the files, which are what the builder makes of what lies here."""
+            now = built(w.top)
+            assert all(name in now[path] for name in names for path in dashboard_post.BUILT if path.endswith(".csv")), now
+            build(w.top)
+            return built(w.top) == now
+        measured(w.top, "run-here")
+        for name in ("run-main-1", "run-main-2"):
+            tip, lines = posted(name), len(w.ledger())
+            assert set(git(w.top, "diff", "--name-only").splitlines()) == set(dashboard_post.BUILT)
+            out, rc = w.fire()
+            assert rc == 0 and w.head == tip and len(w.ledger()) == lines and holds("run-here", name), (out, w.ledger()[lines:])
+        case("the summary built here holds no firing back, one night after the other, and has main's runs and the ones here after it")
+        tip, lines = posted("run-main-3"), len(w.ledger())
+        git(w.top, "add", "results/summary")
+        put(w.top / "results/summary/history.csv", "another build\n")
         out, rc = w.fire()
-        assert rc == 0 and w.head == tip and rebuilt.read_text() == RECORDS + row("from the sitting"), out
-        git(w.top, "checkout", "-q", "--", "results")
-        case("the summary that a sitting rebuilt on disk is there again after the move, byte for byte")
+        assert rc == 0 and w.head == tip and len(w.ledger()) == lines and holds("run-here", "run-main-3"), (out, w.ledger()[lines:])
+        assert git(w.top, "diff", "--cached", "--name-only") == ""
+        case("nor when somebody has staged it")
+        for kind in ("raw", "quality", "regression-reports"):
+            git(w.top, "clean", "-qfd", f"results/{kind}")
+        tip = posted("run-main-4")
+        out, rc = w.fire()
+        assert rc == 0 and w.head == tip and git(w.top, "status", "--porcelain") == "", out
+        case("with no run of its own here they are main's")
+        measured(w.top, "run-here")
+        put(w.top / "results/raw/run-here/app-path-android/run2.json", json.dumps(dict(RUN, id="broken", model=[])))     # quality.csv is written by then
+        tip = posted("run-main-5")
+        out, rc = w.fire()
+        assert rc == 0 and w.head == tip and "CODE WITH run-main-5" in out and "build_summary.py failed here" in out, out
+        assert git(w.top, "diff", "--name-only", "HEAD") == ""
+        git(w.top, "clean", "-qfd", "results")
+        case("and where the builder fails too: the firing goes on")
 
         # its own error
         at, tip = w.head, w.push("CODE AFTER AN ERROR")
@@ -525,6 +576,18 @@ def main():
         out, rc = w.fire()
         assert rc == 0 and w.head == tip and whole() and "CODE BEHIND A SIGNAL" in out and len(w.ledger()) == lines, out
         case("a signal that ends the firing does not end git, which writes the rest")
+        # a run after a cut has built the summary again
+        put(w.other / "ops/slow.txt", "slow 3\n")
+        put(w.other / "matrices/newest.cells", "# newest\n")
+        tip = posted("run-main-6", "matrices/newest.cells")
+        cut(everything=True, until="matrices/newest.cells")
+        measured(w.top, "run-here")
+        out, rc = w.fire()
+        assert rc == 0 and w.head == tip and len(w.ledger()) == lines and holds("run-here", "run-main-6"), (out, w.ledger()[lines:])
+        git(w.top, "checkout", "-q", "--", "results")
+        git(w.top, "clean", "-qfd", "results")
+        assert whole()
+        case("the summary that a run built after a cut is nobody's: the move is put back, and done")
         at, tip = w.head, w.push("LAST CODE")
 
         for words, change in (("the fetch failed", lambda: git(w.top, "remote", "set-url", "origin", str(temp / "nowhere"))),

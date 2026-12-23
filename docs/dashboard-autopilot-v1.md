@@ -238,9 +238,9 @@ dashboard_post.py main()                       one at a time (logs/dashboard-job
   disk copy every `./bench matrix` rebuilds from all the dirs on disk (on 2026-11-07 the sitting's
   rebuild wrote 11 361 rows where HEAD's file had 9 201 lines, and origin's 12d46d4c changed that
   file: a plain `merge --ff-only` would have refused) is
-  set aside for the fast-forward when it is modified in the working tree only, and put back byte
-  for byte when the post then commits nothing (a commit writes the committed summary over it, as
-  before). With `push_bench` off, on a branch other than `main`, or when the fetch fails, nothing
+  set aside for the fast-forward, staged or not (its four files, `BUILT`, are never somebody's change),
+  and put back byte for byte when the post then commits nothing (a commit writes the committed summary
+  over it, as before). With `push_bench` off, on a branch other than `main`, or when the fetch fails, nothing
   is tried and the commit goes on HEAD as before.
 
 - **Bench push recovery.** If origin/main advanced and the push is refused, the post may replay

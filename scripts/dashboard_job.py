@@ -3886,13 +3886,22 @@ def bring_forward():
     branch = post.branch_of(ROOT)
     on = post.load_switch(os.path.join(ROOT, "ops", "autopilot", "switch.json"))["push_bench"]
     note, saved = post.fast_forward(ROOT, branch, on, False, entering, first=does_not_start)
-    if saved:       # the last sitting's rebuild of results/summary, as it was
-        post.put_back(ROOT, saved)
+    if saved or cut:        # they were built here: again on what main brought, with the runs that lie here and are on no main yet
+        summary_again()
     rc, out = left()
     if (rc, out) == (0, "0\n"):
         return ""
     return note or ("push_bench is off" if not on else f"it is on {branch}, which is not {post.PUSH_BRANCH} and not in "
                     "DASHBOARD_POST_FF_BRANCHES" if branch not in post.ff_branches() else f"{out.strip()} commits, the log says why")
+
+
+def summary_again():
+    """results/summary as this commit's builder writes it from what lies here; HEAD's version when it cannot."""
+    import dashboard_post as post
+    rc, out = sh([sys.executable, "-B", os.path.join(ROOT, "scripts", "build_summary.py")], timeout=300)
+    if rc != 0:
+        post.git(ROOT, "checkout", "-q", "HEAD", "--", *post.BUILT)
+        log(f"results/summary is HEAD's: build_summary.py failed here ({post.short(out[-300:], 200)})")
 
 
 def first_minute(pid):

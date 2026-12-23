@@ -116,6 +116,8 @@ PAGE_LOCK_NAME = "dashboard-post-page.lock"
 PAGE_LOCK_TIMEOUT = 1200
 PAGE_OUT_DEFAULT = "logs/dashboard-job/autopilot-page"   # cleared for every build
 SUMMARY_REL = "results/summary"
+# what scripts/build_summary.py writes there, at the end of every `./bench matrix` and in every post: never somebody's change
+BUILT = tuple(f"{SUMMARY_REL}/{name}" for name in ("README.md", "device-runs.csv", "history.csv", "quality.csv"))
 SUMMARY_CSV = "results/summary/device-runs.csv"
 SWITCH_KEYS = ("push_bench", "push_page", "publish")
 PUSH_BRANCH = "main"
@@ -1731,7 +1733,7 @@ def left_by(top, note):
     """What differs from HEAD among the paths of the move in NOTE -> ({path: is it new in the target?}, the first path that is
     somebody's or None). The move's own is a file that is the target's version, or a beginning of it (git writes straight into the
     file, so a cut leaves it half written or empty), or that is gone (git takes the old one away first). Every other one is
-    somebody's: edited since, on disk or in the index."""
+    somebody's: edited since, on disk or in the index; but not one of BUILT, which any run since has built again."""
     rc, out = git(top, "diff", "--raw", "-z", "--no-renames", "--no-abbrev", note["head"], note["target"])
     index_rc, index = git(top, "ls-files", "-s", "-z")
     if rc != 0 or index_rc != 0:
@@ -1751,7 +1753,7 @@ def left_by(top, note):
         if here == old and staged.get(path) == old:
             continue
         begun = lambda: new and new[0].startswith("100") and here[0].startswith("100") and begins(top, path, note["target"])     # noqa: E731
-        if staged.get(path) not in (old, new) or not (here in (None, old, new) or begun()):
+        if path not in BUILT and (staged.get(path) not in (old, new) or not (here in (None, old, new) or begun())):
             return found, path
         found[path] = old is None
     return found, None
@@ -1921,9 +1923,9 @@ def fast_forward(top, branch, on, dry, entering=(), first=None):
         log(f"would fast-forward {PUSH_BRANCH} {span} before the commit (origin/{PUSH_BRANCH} as last "
             f"fetched) [dry-run]")
         return None, None
-    # results/summary among the paths the fast-forward changes, modified on disk and not staged: the
+    # BUILT among the paths the fast-forward changes, other than HEAD has them on disk or in the index: the
     # rebuild a sitting's `./bench matrix` left there (copy_summary replaces it after the commit)
-    rc, out = git(top, "diff", "--name-only", "-z", head, target, "--", SUMMARY_REL)
+    rc, out = git(top, "diff", "--name-only", "-z", head, target, "--", *BUILT)
     changed = [p for p in out.split("\0") if p] if rc == 0 else []
     saved = {}
     if changed:
@@ -1931,8 +1933,7 @@ def fast_forward(top, branch, on, dry, entering=(), first=None):
         rc_s, staged = git(top, "diff", "--cached", "--name-only", "-z", head, "--", *changed)
         if rc_w != 0 or rc_s != 0:
             return no(f"git diff failed on {SUMMARY_REL} ({short(worktree if rc_w else staged, 120)})")
-        staged = {p for p in staged.split("\0") if p}
-        for rel in (p for p in worktree.split("\0") if p and p not in staged):
+        for rel in sorted({p for p in (worktree + staged).split("\0") if p}):
             path = os.path.join(top, rel)
             try:
                 with open(path, "rb") as fh:
@@ -1940,7 +1941,7 @@ def fast_forward(top, branch, on, dry, entering=(), first=None):
             except FileNotFoundError:
                 saved[rel] = None
         if saved:
-            rc, out = git(top, "checkout", "-q", "--", *saved)
+            rc, out = git(top, "checkout", "-q", head, "--", *saved)
             if rc != 0:
                 put_back(top, saved)
                 return no(f"{SUMMARY_REL} could not be set aside ({short(out, 120)})")
@@ -1952,8 +1953,7 @@ def fast_forward(top, branch, on, dry, entering=(), first=None):
                         if ln.strip() and not ln.startswith(("Please", "Aborting", "hint:")))
         return no(f"git refused it ({short(said, 200)})")
     note = f"fast-forwarded {branch} {span} before the commit"
-    log(note + (f"; {len(saved)} {SUMMARY_REL} file{'' if len(saved) == 1 else 's'} modified on disk set aside "
-                "for it (put back if nothing is committed)" if saved else ""))
+    log(note + (f"; {len(saved)} {SUMMARY_REL} file{'' if len(saved) == 1 else 's'} built here set aside for it" if saved else ""))
     return note, saved or None
 
 

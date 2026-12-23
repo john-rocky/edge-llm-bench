@@ -1384,7 +1384,10 @@ unpacked in a folder of its own, loads the schedule, the week's lists and every
 module and program a firing uses (`--starts`, a few seconds, no phone). A commit
 that does not start is not moved to, and the line names it and its error. A
 move that was cut while git wrote the files (the power) is put back by the next
-firing before anything else (`dashboard_post.mend_move`). When the move cannot
+firing before anything else (`dashboard_post.mend_move`). The four files of
+`results/summary/` are built at the end of every run and change with every post on
+main: they never hold the move back. The firing takes main's and builds them
+again, so that a sitting that is on no main yet keeps its rows. When the move cannot
 be done the firing goes on with the tree it has, and its ledger line ends with
 "the checkout stayed behind origin/main" and why; the evening step and a night
 firing with nothing left to measure, which write no line of their own, write

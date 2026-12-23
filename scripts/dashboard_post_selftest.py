@@ -683,6 +683,19 @@ def ff_cases(tmp, tools):
        and " M results/summary/device-runs.csv" in porcelain(b),
        "e: the disk summary is the sitting's rebuild again, byte for byte (modified against the new HEAD)")
 
+    print("--- (ix) e2: the disk summary staged as well: fast-forwarded and committed all the same")
+    b, r, w, raw = repo("ff-e2")
+    h0 = at(b)
+    w1 = windows_results(w)
+    s = sitting(raw, 25)
+    sh(b, sys.executable, "scripts/build_summary.py")
+    sh(b, "git", "add", "results/summary")
+    rc, out = post_in(b, s, sw_on)
+    row = last_row(b)
+    ok(rc == 0 and at(b, "HEAD~1") == w1 and remote_main(r) == at(b) and not any("results/summary" in ln for ln in porcelain(b))
+       and f"fast-forwarded main {h0[:8]}..{w1[:8]} (1 commit) before the commit" in row["note"],
+       f"e2: exit {rc}, on origin's tip before the commit, pushed, nothing of the summary left staged ({row['note'][:120]})")
+
     print("--- (ix) f: push_bench off: not tried, the commit on the HEAD it found")
     b, r, w, raw = repo("ff-f")
     h0 = at(b)
