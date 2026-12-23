@@ -132,10 +132,24 @@ class SittingFacts(unittest.TestCase):
         self.assertEqual(moved("llama.cpp", (418, 700, 30), (418, 1305, 15), task="short-chat"), [])
         self.assertEqual(moved("llama.cpp", (200, 1305, 15), (418, 1305, 15), task="short-chat"), every[:1])
 
+    def test_another_export_in_the_core_ai_folder(self):
+        line = "core-ai bundle {}: /Users/USER/x/stock main=x_static.aimodel main.hash={} asset_bytes=1 compiled=2026-10-08\n"
+        model, old, new = "core-ai/qwen3-0.6b-stock-ctx2048", "dc5a2f58c10a" + "0" * 52, "72e59b118321" + "0" * 52
+        mine, before = (sitting_facts.bundles(line.format(model, digest) * 2) for digest in (new, old))
+        self.assertEqual(sitting_facts.bundle_facts(mine, [("b", {"core-ai/other": {new}}), ("a", before)]),
+                         [("another-bundle", f"{model}: this sitting loaded the export 72e59b118321, a had dc5a2f58c10a")])
+        self.assertEqual(sitting_facts.bundle_facts(before, [("a", before), ("older", mine)]), [])      # the last sitting that has the id decides
+        self.assertEqual(sitting_facts.bundle_facts(mine, []), [])
+        both = sitting_facts.bundles(line.format(model, old) + line.format(model, new))
+        self.assertEqual(sitting_facts.bundle_facts(both, [("a", both)]),
+                         [("another-bundle", f"{model}: this sitting loaded 2 exports, 72e59b118321, dc5a2f58c10a")])
+        # the line of a folder without the hash, and the second line of Apple's own exports
+        self.assertEqual(sitting_facts.bundles(line.format(model, "n/a") + f"core-ai stock bundle {model}: compression=x sha256={old}\n"), {})
+
     def test_a_person_is_told_what_to_do(self):
         source = "".join((ROOT / "scripts" / name).read_text(encoding="utf-8") for name in ("sitting_facts.py", "session_check.py"))
         for rule in ("cell-moved", "another-device", "sitting-time", "same-pass-twice", "no-first-pass", "launches-overlap", "context-off", "launches-apart",
-                     "too-few-passes"):
+                     "too-few-passes", "another-bundle"):
             self.assertIn(f'"{rule}"', source)
             self.assertIn(rule, dashboard_post.ACTION)
 

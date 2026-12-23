@@ -1159,6 +1159,8 @@ class Check:
                 cells_error = f"cannot read cells file {cells_path}: {e}"
         for rule, detail in sitting_facts.facts(self.session, [r for _, r in recs], asked):
             self.add(rule, detail)
+        for rule, detail in sitting_facts.bundle_facts(self.bundles_of(self.name), self.bundles_before()):
+            self.add(rule, detail)
         stamps = collections.defaultdict(collections.Counter)
         beside_runtimes = {}
         unresolved_beside = set()
@@ -1606,6 +1608,28 @@ class Check:
                 self.add("prefill-drop", f"{cell} on {k[1]}, context {k[5] or 'none'}, file {sha[:12]}: "
                                          f"prefill {mine:.1f} tok/s, {drop:.1f} % below {value:.1f} in {camp} "
                                          f"(the cell's previous admitted sitting; line {PREFILL_DROP_PCT:g} %)")
+
+    def bundles_of(self, name):
+        """{Core AI model id: hashes} of a dir's session_provenance.txt; {} without the file or without such a line."""
+        key = ("bundles", self.raw, name)
+        if key not in self.ctx["hist_cache"]:
+            try:
+                with open(os.path.join(self.raw, name, "session_provenance.txt"), encoding="utf-8", errors="replace") as fh:
+                    self.ctx["hist_cache"][key] = sitting_facts.bundles(fh.read())
+            except OSError:
+                self.ctx["hist_cache"][key] = {}
+        return self.ctx["hist_cache"][key]
+
+    def bundles_before(self):
+        """[(dir, its bundles)] of the admitted sittings that started before this one, newest first; the other dir of this sitting
+        is not one of them. Nothing is read for a sitting without a Core AI bundle."""
+        if not self.bundles_of(self.name):
+            return []
+        sessions, admitted, sitting = self.ctx["sessions"](self.raw), self.ctx["admission"](self.raw), self.ctx["sitting_of"]
+        begun = (self.session or {}).get("started") or ""
+        before = sorted(((s.get("started") or "", n) for n, s in sessions.items() if admitted[n] and (s.get("started") or "") < begun
+                         and sitting(self.raw, n) != sitting(self.raw, self.name)), reverse=True)
+        return [(n, found) for _, n in before if (found := self.bundles_of(n))]
 
     def check_cell_moved(self, cell, items, when):
         """cell-moved: a Mac or iPhone cell whose reply speed, prompt speed or time to the first token is more than

@@ -896,6 +896,24 @@ def asked_cells_cases(tmp, raw, hist):
            f"asked for 2048 and four passes, {passes} passes at {context}: {r['verdict']} ({sorted(rules(r))})")
 
 
+def another_bundle_cases(tmp, raw, hist):
+    print("--- a Core AI folder with another export than the last sitting's: read from session_provenance.txt of the dirs beside it")
+    line = "core-ai bundle core-ai/toy-stock-ctx2048: /x/stock_toy main=toy.aimodel main.hash={} asset_bytes=1 compiled=2026-10-08\n"
+    old, new = "a" * 64, "b" * 64
+    for day, digest, expected in ((21, old, False), (22, old, False), (23, new, True)):
+        a = anchor_dir(raw, f"2099-01-{day}-dashboard-v1-m4max-anchor-mac")
+        p = payload_dir(raw, f"2099-01-{day}-dashboard-v1-m4max-mac", os.path.basename(a), records=cell("llama.cpp", LLAMA_MODEL, LLAMA))
+        with open(os.path.join(p, "SESSION.json")) as fh:
+            session = json.load(fh)
+        with open(os.path.join(p, "SESSION.json"), "w") as fh:
+            json.dump({**session, "started": f"2099-01-{day} 08:00:00"}, fh)
+        with open(os.path.join(p, "session_provenance.txt"), "w") as fh:
+            fh.write(line.format(digest))
+        rc, res, out = run([a, p], history=hist)
+        r = res[os.path.basename(p)]
+        ok(("another-bundle" in rules(r)) == expected, f"the export {digest[:4]} on day {day}: {r['verdict']} ({sorted(rules(r))})")
+
+
 def main():
     tmp = tempfile.mkdtemp(prefix="session-check-selftest-")
     raw = os.path.join(tmp, "results", "raw")
@@ -974,6 +992,7 @@ def main():
 
     beside_stamp_cases(tmp, raw, hist)
     asked_cells_cases(tmp, raw, hist)
+    another_bundle_cases(tmp, raw, hist)
 
     print("--- HOLD: one rule each")
     holds = {

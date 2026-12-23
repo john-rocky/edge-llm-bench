@@ -20,6 +20,9 @@ APPLE = ("mac", "ios", "iphone")
 MOVED = 1.25
 # A row's number is read from three passes after a launch's first one. A cell is asked for four in all unless its line says runs=N
 PASSES, COUNTED = 4, 3
+# session_provenance.txt (bench_matrix_mac.sh): the Core AI folder a cell loads and the hash its export gave itself. A record names
+# the model id alone.
+BUNDLE = re.compile(r"^core-ai bundle (\S+): .*?\bmain\.hash=([0-9a-f]{64})\b", re.M)
 
 
 def _time(text):
@@ -131,6 +134,27 @@ def moved(plat, task, mine, before):
     what = [("reply speed", reply)] + ([] if task == "short-chat" else [("prompt speed", "prefill"), ("time to the first token", "ttft")])
     return [(word, mine[key], before[key]) for word, key in what if mine[key] and before[key]
             and max(mine[key] / before[key], before[key] / mine[key]) > MOVED]
+
+
+def bundles(text):
+    """{Core AI model id: the hashes of the exports that a sitting's session_provenance.txt names for it}."""
+    out = collections.defaultdict(set)
+    for model, digest in BUNDLE.findall(text or ""):
+        out[model].add(digest)
+    return dict(out)
+
+
+def bundle_facts(mine, earlier):
+    """[("another-bundle", what)]. mine: bundles() of a sitting; earlier: [(name, bundles())] of the sittings before it, newest first.
+    A folder that holds another export under the same id is another model under the old one's name."""
+    out = []
+    for model, digests in sorted(mine.items()):
+        name, last = next(((name, theirs[model]) for name, theirs in earlier if model in theirs), ("", digests))
+        if len(digests) > 1:
+            out.append(("another-bundle", f"{model}: this sitting loaded {len(digests)} exports, {', '.join(sorted(d[:12] for d in digests))}"))
+        elif not digests <= last:
+            out.append(("another-bundle", f"{model}: this sitting loaded the export {min(digests)[:12]}, {name} had {', '.join(sorted(d[:12] for d in last))}"))
+    return out
 
 
 def facts(session, recs, cells=()):

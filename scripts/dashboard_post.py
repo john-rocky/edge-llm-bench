@@ -194,6 +194,8 @@ ACTION = {
     "cell-moved": "the same engine and file gave another number last time: look which processor ran it, whether the prompt came from a cache, "
                   "whether the machine was hot or busy, and measure the cell again; an allow-list line when the new number is the true one",
     "another-device": "records of another phone or Mac are in the dir: set them aside; the row's older number would stand again without a word",
+    "another-bundle": "the Core AI folder holds another export than last time under the same id: put the right one back and measure again, "
+                      "or give the new export an id of its own; an allow-list line when the row is meant to go on with the new one",
     "sitting-time": "the device's clock was wrong, or records of another day are in the dir: find out which before a number counts",
     "same-pass-twice": "one pass was imported twice: remove the second copy, or it counts as a pass of its own",
     "no-first-pass": "the first pass of a launch is not marked, so it may count: read the runner's log",
