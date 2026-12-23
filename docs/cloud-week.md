@@ -220,7 +220,6 @@ On GitHub the log hides the name of your bucket. Open `https://storage.cloud.goo
 
 ## Known on this version
 
-- On an Android phone a row counts as one with a number as soon as one of its runs printed a speed. If no run of it counts, for example because the replies have fewer tokens than asked for, the last line still says "complete", the exit code is 0 and `tell` gets no text. The page and `digest.txt` name the row; the page says why.
 - On an iPhone the long row of llama.cpp or MLX can stay without a number when the row before it is the short chat of the same runtime: the phone then ran the short chat a second time. This has happened on a real iPhone. The page names the row and the last line its job, both with the reason: "the phone ran the row before it a second time instead". `digest.txt` says so too.
 - On an iPhone, with 1,024 tokens in and 256 out, the page names no faster runtime between LiteRT-LM and another one: in the published app LiteRT-LM loads the model anew before every run, and the others do not.
 - Not every part of this has run on real phones yet:
