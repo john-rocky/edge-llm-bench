@@ -1357,11 +1357,12 @@ class Shelf:
     caches}. A run brings its files; they stay until the room is needed, then go in the order the evening step takes them
     (dashboard_job.evening_spare). `room`: the GB above the phone's floor with none of them there, None when not known."""
 
-    def __init__(self, book, key, dev, phone):
+    def __init__(self, book, key, dev, phone, more=()):
+        """`more`: cells files that are the week's for some of these nights only."""
         self.book, self.key, self.dj, self.dev, self.sizes, self.of = book, key, book.dj, dev, {}, {}
         self.anchors = book.schedule["anchors"]
         rc = self.dj.phone_runner()
-        for f in [book.schedule["anchors"], *weekly_lists(dev)]:
+        for f in dict.fromkeys([book.schedule["anchors"], *weekly_lists(dev), *more]):
             files, cached = {}, set()
             for c, repo in self.dj.part_rows(f, dev):
                 for copy in rc.cell_copies(c["model_id"], c["runtime"], c["opts"].get("file"), c["opts"].get("revision"), repo):
@@ -1446,6 +1447,15 @@ def room_on_record(dj):
 
 
 def forecast(book, key, dev, args, classes, now, nights=28, least=0):
+    """The coming nights, each with the week as it is then (dashboard_job.schedule_at): forecast_nights."""
+    standing = book.schedule
+    try:
+        return forecast_nights(book, key, args, classes, now, nights, least)
+    finally:
+        book.schedule = standing
+
+
+def forecast_nights(book, key, args, classes, now, nights, least):
     """([Night], [the weekly runs that have no room on the phone]): the coming nights, until no open cell waits for one, at
     least `least`.
     Each is counted as the job makes it: in the evening the runs that fit one after another (night_plan) get their files
@@ -1453,6 +1463,13 @@ def forecast(book, key, dev, args, classes, now, nights=28, least=0):
     end in time; what is left is the gap runs'. Every run is taken to go well and to take as long as it did before."""
     dj, known = book.dj, dict(book.known, rows=list(book.known["rows"]), session_cells=dict(book.known["session_cells"]))
     first = dj.next_firing(dj.slot_times(book.schedule, key) or dj.slot_times(book.schedule), now.astimezone())
+    standing, weeks = book.schedule, {}     # the week changes at one moment at most: {its cells files: the schedule}
+    for n in range(nights):
+        then = dj.schedule_at(standing, first.replace(tzinfo=None) + datetime.timedelta(days=n))
+        weeks.setdefault(tuple(weekly_lists(then["devices"][key])), then)
+    own = set(weekly_lists(standing["devices"][key]))
+    book.schedule = next(iter(weeks.values()))
+    dev = book.schedule["devices"][key]
     todo, waiting = [c for c in classes if c.word == GAP], [c for c in classes if c.word == WEEKLY]
     phone = None
     if book.phone and dev["platform"] == "android" and dj.android_state(dev["serial"]) == "device":
@@ -1463,12 +1480,14 @@ def forecast(book, key, dev, args, classes, now, nights=28, least=0):
             book.free[key] = week_room(book, key, dev, phone)
     if phone is None and key not in book.free and key in (kept := room_on_record(dj)):
         book.free[key] = kept[key][0]
-    out, tight = [], no_room(book, key, dev)
-    shelf = Shelf(book, key, dev, phone) if dev["platform"] == "android" else None
+    out, tight = [], set().union(*(no_room(book, key, w["devices"][key]) for w in weeks.values()))
+    shelf = Shelf(book, key, dev, phone, [f for lists in weeks for f in lists]) if dev["platform"] == "android" else None
     for n in range(nights):
         if not todo and not waiting and n >= least:
             break
         start = first.replace(tzinfo=None) + datetime.timedelta(days=n)
+        book.schedule = weeks[tuple(weekly_lists(dj.schedule_at(standing, start)["devices"][key]))]
+        dev = book.schedule["devices"][key]
         deadline, t, week = dj.release_deadline(dev, start), start, []
         rargs, retakes = retakes_left(book, key, dev, args) if n == 0 else (None, "")
         if rargs is not None:
@@ -1478,6 +1497,8 @@ def forecast(book, key, dev, args, classes, now, nights=28, least=0):
                 week.append(("retakes", "", t, end))
                 t = end
         held = {}
+        # cells that lists of these days have and no standing list: the week's while they run
+        theirs = {k: f for f in weekly_lists(dev) if f not in own for k in rows_of(f)}
 
         def gap_night(begin, evening):
             """[[Class]] the gap sittings that fit between `begin` and the end of the night; their files are sent in the
@@ -1494,7 +1515,7 @@ def forecast(book, key, dev, args, classes, now, nights=28, least=0):
                     return early
                 held_back = shelf.there - shelf.idle([p.cells for p in left], lists)
                 return "no room" if shelf.room is not None and new and shelf.used(held_back | new) > shelf.room else ""
-            tonight = [c for c in todo if c.first_day <= start.date()]
+            tonight = [c for c in todo if c.first_day <= start.date() and cell_key(c.row.cells) not in theirs]
             return sittings(book, key, dev, args, tonight, (deadline - begin).total_seconds(), fits)[0] if tonight else []
         # the week's runs left, with their seconds: a device in parts is asked part by part, the others give all at once
         runs, needs = [], {}
@@ -1561,9 +1582,10 @@ def forecast(book, key, dev, args, classes, now, nights=28, least=0):
                 t = end
         done = {f for _, f, _, _ in week}
         closes = collections.defaultdict(list)
-        for c in waiting:
-            if c.row.list in done:
-                closes[c.row.list].append(c)
+        for c in waiting + todo:
+            f = c.row.list if c.row.list in done else theirs.get(cell_key(c.row.cells))
+            if f in done and (c.word == WEEKLY or f not in own):
+                closes[f].append(c)
         for c in [c for v in closes.values() for c in v] + [c for items, _, _ in gaps for c in items]:
             c.night = start
         waiting = [c for c in waiting if c.night is None]

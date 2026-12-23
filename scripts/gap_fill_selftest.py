@@ -62,6 +62,7 @@ def small_week(tmp, key="pixel11pro"):
         fh.write("".join(r.text.replace(gf.TEXT_TASK, gf.PROTOCOL_TASK) + "\n" for r in gf.rows_of(
             "matrices/dashboard-text-v1-android-a.cells").values() if r.cells["task"] == gf.TEXT_TASK))
     schedule["devices"][key]["extra_cells"] = [{"cells": path, "tag": "native"}]
+    schedule.pop("for_now", None)
     return schedule
 
 
@@ -840,7 +841,8 @@ def case_bad_cell(tmp):
     """A cell that never leaves a record is tried on two nights, the second time alone, and costs no other cell its number."""
     print("--- a cell that fails")
     GapWeek.files = (ORT,)
-    w = GapWeek(tmp, "pixel11pro", "gapweek-bad", 232.6, ("t",), (ORT,), bad=("Qwen3-0.6B-ONNX",), not_here=("Qwen3-4B-ONNX",))
+    w = GapWeek(tmp, "pixel11pro", "gapweek-bad", 232.6, ("t",), (ORT,), bad=("Qwen3-0.6B-ONNX",), not_here=("Qwen3-4B-ONNX",),
+                light=("native",))      # the first night has time for two models
     w.week(datetime.datetime(2099, 1, 4))
     w.week(datetime.datetime(2099, 1, 11))
     tries = [(f"{b:%m-%d}", rows) for b, _, _, rows, *_ in w.gap_runs if any("Qwen3-0.6B-ONNX long" in r for r in rows)]
@@ -1170,6 +1172,30 @@ def case_page_day(tmp):
         ok(lines[-1]["reason"] == f"gap: {want}nothing run: x", f"page day: {meta}: {lines[-1]['reason']}")
 
 
+def case_changed_week(tmp):
+    """The nights ahead are planned with the week each of them has: a change for some days (schedule.json, for_now) and the
+    standing week after it."""
+    print("--- a week that is changed for some days")
+    schedule, key, path = small_week(tmp), "pixel11pro", os.path.join(tmp, "some-days.cells")
+    row = next(r for r in gf.rows_of(ORT).values() if r.cells["platform"] == "android" and not r.cells["anchor"])
+    with open(path, "w") as fh:
+        fh.write(row.text + "\n")
+    noon = datetime.datetime.combine(datetime.date.today(), datetime.time(12))
+    until = noon + datetime.timedelta(days=3)
+    schedule["for_now"] = {"until": f"{until:%Y-%m-%dT%H:%M}", "devices": {key: {"first": [
+        {"cells": path, "tag": "some-days", "expected_hours": 1, "timeout_hours": 2}]}}}
+    d = os.path.join(tmp, "changed-week")
+    with machine(d, [page_cell(schedule, key, row)]):
+        book, got = look(schedule, d)
+        nights, _ = gf.forecast(book, key, schedule["devices"][key], argparse.Namespace(only=None, release_by=None), list(got.values()),
+                                noon, least=7)
+    ran = [n.start for n in nights if any(f == path for _, f, _, _ in n.week)]
+    ok(ran and max(ran) < until <= nights[-1].start, f"changed week: its list is in the nights before {until:%m-%d %H:%M} alone ({ran})")
+    ok(not any(n.gaps for n in nights) and got[0].night == ran[0],
+       f"changed week: a cell its list has is the week's, not a gap run's ({[n.gaps for n in nights]}, {got[0].night})")
+    ok(book.schedule is schedule, "changed week: the look goes on with the schedule it was given")
+
+
 def case_sittings(tmp):
     """Which cells one night's sittings take."""
     print("--- a night's cells")
@@ -1269,9 +1295,9 @@ def case_battery(tmp):
         ok(rc.battery_room(cell, d), "battery: without the setting nothing is read and nothing waits")
 
 
-CASES = [case_derive, case_page_day, case_classes, case_jobs, case_tasks, case_monthly, case_file_tokens, case_no_test, case_records, case_sittings,
-         case_week_first, case_storage, case_battery, case_plan_form, case_bad_cell, case_long_run, case_weeks_pixel8a, case_weeks_pixel8a_24, case_weeks_pixel8a_21, case_weeks_pixel11pro,
-         case_weeks_s26_light, case_weeks_s26]
+CASES = [case_derive, case_page_day, case_classes, case_jobs, case_tasks, case_monthly, case_file_tokens, case_no_test, case_records,
+         case_changed_week, case_sittings, case_week_first, case_storage, case_battery, case_plan_form, case_bad_cell, case_long_run,
+         case_weeks_pixel8a, case_weeks_pixel8a_24, case_weeks_pixel8a_21, case_weeks_pixel11pro, case_weeks_s26_light, case_weeks_s26]
 
 
 def main():
