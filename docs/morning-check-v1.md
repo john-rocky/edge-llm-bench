@@ -59,7 +59,10 @@ count is too high.
 
 A sitting that a firing began and that still runs is neither made nor lost: the sheet says what is measured now, its runs
 count as to come, and its night is counted when it is over. The same holds for a part of a computer that waits in its timing
-queue, and for a session whose post waits for the one before it (for six hours at most).
+queue, and for a session whose post waits for the one before it (for six hours at most). After the last firing of the week a
+part that has stood in that queue for a day is not counted on any more. The turn of a computer with days of its own is judged
+when its firing has left its line or its time is over (its `release_by`, or the wait and the work the schedule gives it), and
+the last turn of a week once more in the week after.
 
 It runs the rest of the week forward with the job's own planning functions: the same order, the same measured lengths, the
 same `release_by`. It does that twice, from what is done now and from Monday with nothing done.
@@ -85,9 +88,11 @@ end or brings no result.
 
 A session that was measured, admitted and is not on main is always named, whatever the reason; when nobody has written a
 reason down, that is the finding. (A sitting run by hand from a list that is not the week's stands in the sheet only, unless
-its push was refused: whoever ran it was there.) A checkout that measures and has no `ops/autopilot/switch.local.json` (the
-file with the switches git never carries) stands before everything else: its nights look good and nothing of them leaves the
-computer. Where the owner left the push off in that file, the sheet says what stayed here and nobody is called.
+its push was refused: whoever ran it was there.) What the check before the push stopped is named each day until it is out,
+with the file that holds the words of that check; the next sitting stopped for the same cause adds its name and makes no
+second call. A checkout that measures and has no `ops/autopilot/switch.local.json` (the file with the switches git never
+carries) stands before everything else: its nights look good and nothing of them leaves the computer. Where the owner left
+the push off in that file, the sheet says what stayed here and nobody is called.
 
 The firings come from the slots of `schedule.json`: the shared one, and each phone's own where a slot names it. A phone's own
 firing is asked for from the day its launchd agent was put in place; the nights before that belong to the shared one. One
@@ -171,11 +176,12 @@ it is.
 
 It leaves a line in `morning/FAILED` and no new `morning/last.json`. The shared firing ends with `night_report.py
 --if-missed`, which makes the report when the last whole one is more than 26 hours old, so a check whose agent is not loaded,
-or that broke, is made up for the next night. The firing starts it and does not wait for it (its lines are in
-`logs/dashboard-job/morning-check.out`): as long as a firing lives, every post takes it for a sitting. A check that broke
-calls a person about itself the same morning, once. All its questions to the machine together get 25 seconds of its 55, and
-what did not answer is one line of the sheet, so a hanging `adb` does not cost the sheet. The check in turn sees a shared
-firing that never came: each watches the other. What neither sees is a computer that is off; GitHub does (next part).
+or that broke, is made up for the next night. A file that cannot be written, as on a full disk, does not stop the call. The
+firing starts it and does not wait for it (its lines are in `logs/dashboard-job/morning-check.out`): as long as a firing
+lives, every post takes it for a sitting. A check that broke calls a person about itself the same morning, once. All its
+questions to the machine together get 25 seconds of its 55, and what did not answer is one line of the sheet, so a hanging
+`adb` does not cost the sheet. The check in turn sees a shared firing that never came: each watches the other. What neither
+sees is a computer that is off; GitHub does (next part).
 
 ## From outside: is the computer alive?
 

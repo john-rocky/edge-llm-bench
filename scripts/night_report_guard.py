@@ -24,6 +24,7 @@ LOGS = os.path.join(ROOT, "logs", "dashboard-job")
 MORNING = os.path.join(LOGS, "morning")
 LIMIT_S = 120           # the check ends itself after 55 s; what is not over by now hangs where it cannot see it
 CALL_S = 20
+OWN_WORDS = re.compile(r"^night_report failed: ", re.MULTILINE)      # the check broke, and called by itself: on a full disk FAILED does not grow
 QUIET_DAYS = 7
 
 
@@ -80,9 +81,12 @@ def call(why, now):
             return False
         old = {"print": ["broken"], "at": stamp}
     state["self"] = dict(old, seen=stamp)
-    with open(f"{path}.{os.getpid()}.tmp", "w", encoding="utf-8") as fh:
-        json.dump(state, fh, indent=1)
-    os.replace(fh.name, path)
+    try:
+        with open(f"{path}.{os.getpid()}.tmp", "w", encoding="utf-8") as fh:
+            json.dump(state, fh, indent=1)
+        os.replace(fh.name, path)
+    except OSError as e:        # told all the same; the next morning tells it again
+        print(f"the note of the call was not written: {e}", file=sys.stderr)
     return True
 
 
@@ -95,12 +99,15 @@ def main(argv):
         sys.stderr.write(said)
     except subprocess.TimeoutExpired as e:
         code, said = 1, f"not over after {e.timeout:g} s"
-    if not code or size(failed) != before or "--print-only" in argv or "--at" in argv or said.startswith("usage:"):
+    if not code or size(failed) != before or OWN_WORDS.search(said) or "--print-only" in argv or "--at" in argv or said.startswith("usage:"):
         return code
     now, why = datetime.datetime.now(), reason(said)
-    os.makedirs(MORNING, exist_ok=True)
-    with open(failed, "a", encoding="utf-8") as fh:
-        fh.write(f"{now:%F %H:%M}\tdid not start: {why}\n")
+    try:
+        os.makedirs(MORNING, exist_ok=True)
+        with open(failed, "a", encoding="utf-8") as fh:
+            fh.write(f"{now:%F %H:%M}\tdid not start: {why}\n")
+    except OSError as e:
+        why += f" (and morning/FAILED was not written: {e})"
     call(why, now)
     return code
 

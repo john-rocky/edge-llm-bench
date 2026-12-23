@@ -85,6 +85,7 @@ HELD, CROWDED, NO_FIRING = "held by other work", "no turn, the firing before was
 NO_LINE = "the firing ended without a line"
 TOO_LATE = "no run left fits before the phone is given back"
 NOT_SENT = "not sent out"
+PUSH_CHECK = "the pre-push check stops it: "
 NO_START = "job does not start with it"      # its words, and its post's, for a checkout on a commit it refuses
 DIED = re.compile(r"\((exit|signal) -?\d+\): ([^;]*)")      # the line `./bench` writes for a job that ended without one of its own
 STAYED = "stayed behind origin/main"      # the job's words when it could not begin on the newest commit
@@ -475,15 +476,16 @@ def device_log_end(key, start, until):
 
 
 def queued(key, now, rows):
-    """Whether a part of a computer waits in its timing queue, or has begun and left no line yet: the last thing the shared
-    firing said of that queue, with no sitting of the computer in the ledger since."""
-    said = None
-    for d in (now - datetime.timedelta(days=1), now):
-        for t, text in stamped(os.path.join(job.LOG_DIR, f"{d:%F}-auto.log"), now):
+    """Since when a part of a computer waits in its timing queue, or has begun and left no line yet, or None: the last thing the
+    shared firing said of that queue, with no sitting of the computer in the ledger since."""
+    said = since = None
+    for n in range(7, -1, -1):
+        for t, text in stamped(os.path.join(job.LOG_DIR, f"{now - datetime.timedelta(days=n):%F}-auto.log"), now):
             if text.startswith(f"queue: {key}: ") and "would enter" not in text:
+                since = t if since is None or "entered the timing queue" in text else since
                 said = t, text
-    return bool(said and re.search(r"entered the timing queue|is in the timing queue already", said[1])
-                and not any(r["device"] == key and r["ended"] > said[0] for r in rows))
+    return since if said and said[0].date() >= now.date() - datetime.timedelta(days=1) and re.search(
+        r"entered the timing queue|is in the timing queue already", said[1]) and not any(r["device"] == key and r["ended"] > said[0] for r in rows) else None
 
 
 def too_late(key, chosen_at):
@@ -1280,6 +1282,9 @@ def held_now(schedule, now, sessions, rows, posts, probes, seen=(), top=None):
                          then="it pushes only with push_bench on in ops/autopilot/switch.local.json")
                 if switch_state(top or ROOT)[2]:
                     x.update(person=False, next="nothing: its owner left the push off in switch.local.json")
+            elif PUSH_CHECK in (post.get("note") or ""):       # its words, without what differs from day to day: one cause is one finding
+                x.update(why=f"not pushed: {PUSH_CHECK}{cause_of(post['note'].split(PUSH_CHECK, 1)[1])}", step=look(f"results/raw/{name}/REVIEW.md", top),
+                         then=f"when what stands there is answered: {here(f'python3 scripts/dashboard_post.py {raw(dirs)}', top)} (the post step tries it again once a day, while that file is there)")
             elif said.startswith("pushed"):
                 x.update(why="not pushed: its post says it was, and main does not have it",
                          step=here(f"git log --all --oneline -- results/raw/{name}", top), then="push the commit it names")
@@ -1560,17 +1565,37 @@ def standing_marks(now):
     return out
 
 
-def other_keys(schedule, now, rows):
-    """(verdicts, findings) of slots whose "only" is no phone of the schedule (a computer with a day of its own)."""
-    verdicts, out, monday = [], [], job.week_start(now)
+def turn_ends(dev, t):
+    """When a computer's own firing of `t` is over at the latest: its release_by, or the wait for its turn and the work after it."""
+    wait, work = dev.get("wait_minutes") or 0, (dev.get("measure") or {}).get("minutes")
+    return job.release_deadline(dev, t) or t + datetime.timedelta(minutes=max(LATE_START_MIN, wait + max(wait, work + 30 if work else 0)))
+
+
+def other_keys(schedule, now, rows, seen=(), placed=lambda key: None):
+    """(verdicts, findings) of slots whose "only" is no phone of the schedule (a computer with a day of its own). A turn is judged
+    when its firing has left its line or its time is over; the last turn of a week also in the week after, until that one's first,
+    unless nothing shows that there was a firing then: `placed` tells when its timer was put in place."""
+    verdicts, out, monday, week = [], [], job.week_start(now), datetime.timedelta(days=7)
+    minute, late = datetime.timedelta(minutes=1), datetime.timedelta(minutes=LATE_START_MIN)
     phones = {k for k, d in schedule["devices"].items() if d.get("platform") in job.FIRING_PLATFORMS}
     for key in dict.fromkeys(s["only"] for s in schedule.get("slots") or [] if s.get("only") and s["only"] not in phones):
-        due = slot_times(schedule, key, monday - datetime.timedelta(minutes=1), monday + datetime.timedelta(days=7, minutes=-1))
-        got = [r for r in rows if r["device"] == key and r["started"] >= monday]
-        nxt = next((t for t in due if t > now - datetime.timedelta(minutes=LATE_START_MIN)), None)
+        dev, due = schedule["devices"].get(key) or {}, slot_times(schedule, key, monday - minute, monday + week - minute)
+        mine = [r for r in rows if r["device"] == key]
+        got, last = [r for r in mine if r["started"] >= monday], [r for r in mine if monday - week <= r["started"] < monday]
+        begun = next((t for t in reversed(due) if t <= now < turn_ends(dev, t) and not any(r["started"] >= t - late for r in got)), None)
+        nxt = next((t for t in due if t > now), None)
         said = f"{got[-1]['verdict']}: {begin(got[-1]['words'], 160)}" if got else "no line at all"
-        if got and got[-1]["verdict"] == "OK":
-            verdicts.append((key, "done", f"measured {day(got[-1]['ended'])}"))
+        good = [r for r in got if r["verdict"] == "OK"]
+        ago = slot_times(schedule, key, monday - week - minute, monday - minute)
+        there = ago and (last or any(c.only == key and monday - week <= c.at < monday for c in seen) or (placed(key) or now) <= ago[-1])
+        if there and not good and now < (due or [monday + week])[0] and not any(r["verdict"] == "OK" for r in last):
+            was = f"{last[-1]['verdict']}: {begin(last[-1]['words'], 160)}" if last else "no line at all"
+            out.append(Finding(f"behind:{key}:{monday - week:%F}", True, f"{key}: last week ended and it was not measured ({was})",
+                               here(f"./bench dashboard-job auto --only {key}"), cause_of(was)))
+        if good:
+            verdicts.append((key, "done", f"measured {day(good[-1]['ended'])}"))
+        elif begun:
+            verdicts.append((key, "to come", f"its firing of {day(begun)} {begun:%H:%M} has left no line yet and has time until {turn_ends(dev, begun):%H:%M}"))
         elif nxt:
             verdicts.append((key, "to come", f"{day(nxt)} {nxt:%H:%M}" + (f" (last: {said})" if got else "")))
         elif due:
@@ -1588,7 +1613,11 @@ def ended_short(week, monday, known):
     old.since, old.probes = week.since, week.probes
     plan = old.compare(last)
     old.cost(plan)
-    return "; ".join(f"{k} {', '.join(old.tags(k)[f] for f in p['lost'])}" for k, p in plan.items() if p["lost"])
+    out = [f"{k} {', '.join(old.tags(k)[f] for f in p['lost'])}" for k, p in plan.items() if p["lost"]]
+    for k in (k for k, d in old.devices.items() if d.get("queue")):
+        left = old.left(k, (monday - datetime.timedelta(days=7)).astimezone())
+        out += [f"{k} {', '.join(left.values())}"] if left else []
+    return "; ".join(out)
 
 
 # ---------------------------------------------------------------- the findings
@@ -1845,6 +1874,8 @@ def build(schedule, now, probes, before=None, earlier=None):
                      for tag, n, words in limit_cuts(week, k)]
     # the same cause again and again, over all the phones: the first try and its retries
     failed = [(t, k, c) for k in plan for t, c, text in lost[k] if c not in (HELD, CROWDED, NO_FIRING, TOO_LATE, NO_START)]
+    failed += [(r["started"], r["device"], cause_of(r["words"])) for r in rows if (devices.get(r["device"]) or {}).get("platform") == "ddp"
+               and r["verdict"] not in ("OK", "CONFIG") and r["started"] > now - datetime.timedelta(days=7)]
     for cause, n in collections.Counter(c for _, _, c in failed).items():
         hit = sorted(x for x in failed if x[2] == cause)
         if n >= SAME_CAUSE and hit[-1][0] >= cut:
@@ -1926,7 +1957,8 @@ def build(schedule, now, probes, before=None, earlier=None):
     if any(never.values()):
         text = "; ".join(f"{k} {', '.join(v)}" for k, v in never.items() if v)
         same = isinstance(earlier, dict) and earlier.get("mark") == left_out["mark"]
-        more = [x for k, v in never.items() for x in (f"{k} {t}" for t in v) if x not in (earlier.get("lists") or [])] if same else []
+        had = collections.Counter(x.split(" ")[0] for x in earlier.get("lists") or []) if same else {}     # by number: which ones they are changes with the order
+        more = [x for k, v in never.items() if len(v) > had[k] for x in (f"{k} {t}" for t in v) if x not in (earlier.get("lists") or [])] if same else []
         findings.append(Finding("plan", bool(more), f"the week has no room for: {text} (also when no night is lost)"
                                 + (f"; the week before had room for {', '.join(more)}, with the same lists and the same hours" if more else ""),
                                 look("ops/dashboard-v1/schedule.json"), "; ".join(more), "the runs take longer than they did: shorten the lists or give the phones more hours there"))
@@ -1953,15 +1985,18 @@ def build(schedule, now, probes, before=None, earlier=None):
             verdicts.append((k, "stopped" if k in person else "to come" if due else "done", job.one_line(why, 160)))
         elif dev.get("queue"):
             todo = list(week.left(k, monday.astimezone()).values())
-            turns, taken = len(slot_times(schedule, None, now, monday + datetime.timedelta(days=7, minutes=-1))), queued(k, now, rows) or probes.running(k)
+            turns, since = len(slot_times(schedule, None, now, monday + datetime.timedelta(days=7, minutes=-1))), queued(k, now, rows)
+            # after the week's last firing one that has stood there for a day is not counted on any more
+            taken = probes.running(k) or since and (turns or now - since < datetime.timedelta(days=1))
+            still = f"; one waits in the timing queue since {day(since)} {since:%H:%M}" if since and not taken else ""
             verdicts.append((k, "done" if not todo else "behind" if len(todo) > turns + bool(taken) else "to come",
                              f"left: {', '.join(todo)}; " + ("one waits in the timing queue or runs; " if taken else "")
                              + f"{turns} firings put one part each into the timing queue" if todo else "every part"))
             if len(todo) > turns + bool(taken):
                 findings.append(Finding(f"behind:{k}:{monday:%F}", True, f"{k}: {len(todo)} parts of the week are left ({', '.join(todo)}) and {turns} "
-                                        "firings to queue them", here(f"./bench dashboard-job {k} --part {todo[0]}"), k,
+                                        f"firings to queue them{still}", here(f"./bench dashboard-job {k} --part {todo[0]}"), k,
                                         "; ".join(f"the same with --part {t}" for t in todo[1:])))
-    v, f = other_keys(schedule, now, rows)
+    v, f = other_keys(schedule, now, rows, seen, lambda k: probes.installed(job.firing_label(k)))
     verdicts, findings = verdicts + v, findings + f + release_findings(now, probes, known["rows"])
     if not any(f.id == "stayed" for f in findings):       # the job said itself why it could not move
         findings += checkout_finding(schedule, now, probes)
@@ -1989,7 +2024,8 @@ def build(schedule, now, probes, before=None, earlier=None):
                                        "no run will start" + (f", also without the {copies:.1f} GB of the job's own copies" if copies else "")),
                                     f"adb -s {dev['serial']} shell df -h /data" if dev.get("serial") else f"{NO_COMMAND}Settings, General, Storage on {k}",
                                     "under the floor", f"free space on {k}: model copies no weekly list names go first"))
-        h, by = p.get("hold") or {}, job.release_deadline(dev, a_day)
+        h = p.get("hold") or {}
+        by = job.release_deadline(dev, when(h.get("started")) or a_day)
         if job.LINE_SCRIPT in str(h.get("script")) and by and now > by + datetime.timedelta(hours=HOLD_PAST_H) and (when(h.get("started")) or now) < by:
             findings.append(Finding(f"hold:{k}", True, f"{k} is still held by the job since {h.get('started')}, {(now - by).total_seconds() / 3600:.1f} h "
                                     "after its time", f"ps -o pid,etime,args -p {h.get('pid')}", "held",
@@ -2265,6 +2301,12 @@ def read_json(path, default):
         return default
 
 
+def told_before():
+    """morning/state.json without what is no note of a call."""
+    state = read_json(os.path.join(MORNING, "state.json"), {})
+    return {i: v for i, v in state.items() if isinstance(v, dict) and {"print", "at", "seen"} <= set(v)} if isinstance(state, dict) else {}
+
+
 def write_whole(path, text):
     """The file whole or as it was."""
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -2331,8 +2373,7 @@ def main(argv=None):
         facts = build(schedule, now, probes, before, earlier)
         if before and now - before > datetime.timedelta(hours=MISSED_H):
             facts["stopped"].insert(0, f"this check itself made no report between {before:%m-%d %H:%M} and now; this one covers the time since")
-        state = read_json(os.path.join(MORNING, "state.json"), {})
-        calls, state = to_call(facts["findings"], state, now)
+        calls, state = to_call(facts["findings"], told_before(), now)
         text = render(facts, calls, state, now)
         if args.print_only:
             print(text, end="")
@@ -2342,7 +2383,7 @@ def main(argv=None):
         if calls:
             sent, words = call_out(call_text(calls, now, sentence(facts["head"], 160)))
             if not sent:    # not with the person: the next report calls again
-                state = read_json(os.path.join(MORNING, "state.json"), {})
+                state = told_before()
                 print(words, file=sys.stderr)
         write_whole(os.path.join(MORNING, "state.json"), json.dumps(state, indent=1))
         write_whole(os.path.join(MORNING, "last.json"), json.dumps({"at": now.isoformat(timespec="seconds"), "left_out": facts["left_out"], "left_out_before": earlier,
@@ -2353,16 +2394,22 @@ def main(argv=None):
         words = f"{now:%F %H:%M}\t{type(e).__name__}: {job.one_line(e, 300)}"
         print(f"night_report failed: {words}", file=sys.stderr)
         if not args.print_only:
-            os.makedirs(MORNING, exist_ok=True)
-            with open(os.path.join(MORNING, "FAILED"), "a", encoding="utf-8") as fh:
-                fh.write(words + "\n")
-            told = read_json(os.path.join(MORNING, "state.json"), {})
+            try:
+                os.makedirs(MORNING, exist_ok=True)
+                with open(os.path.join(MORNING, "FAILED"), "a", encoding="utf-8") as fh:
+                    fh.write(words + "\n")
+            except OSError as full:      # a disk with no room is what a person has to hear of
+                print(f"morning/FAILED was not written: {full}", file=sys.stderr)
+            told = told_before()
             whole = f"of {before:%m-%d %H:%M}" if before else "none yet"
             calls, state = to_call([Finding("self", True, f"the morning check itself broke, its last whole report is {whole}: {type(e).__name__}: "
                                             f"{job.one_line(e, 200)}", here("python3 scripts/night_report.py --print-only"),
                                             "broken", "it shows the error whole")], told, now)
             if calls and call_out(call_text(calls, now))[0]:
-                write_whole(os.path.join(MORNING, "state.json"), json.dumps(state, indent=1))
+                try:
+                    write_whole(os.path.join(MORNING, "state.json"), json.dumps(state, indent=1))
+                except OSError as full:      # told, and told again the next morning
+                    print(f"morning/state.json was not written: {full}", file=sys.stderr)
         return 1
     finally:
         signal.setitimer(signal.ITIMER_REAL, 0)
