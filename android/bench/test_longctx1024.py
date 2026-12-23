@@ -312,10 +312,10 @@ class AndroidLaunchContract(unittest.TestCase):
         plan = [json.loads(line) for line in output.getvalue().splitlines()]
         long = [p for p in plan if TASK in p.get("cell", "") and "beside=" not in p["cell"]]
         self.assertEqual(len(long), 9)
-        # a row beside a pinned one (beside=<tag>) runs right after it, in every round
+        # a row beside a pinned one (beside=<tag>) runs right after it, or after the row of another release beside it, in every round
         for before, p in zip(plan, plan[1:]):
             if "beside=" in p.get("cell", ""):
-                self.assertEqual(before["cell"], re.sub(r" beside=\S+", "", p["cell"]))
+                self.assertEqual(*(re.sub(r" beside=\S+", "", one["cell"]) for one in (before, p)))
         for p in long:
             self.assertIn(f"context-tokens={CTX}", p["cell"])
             if p["binary"] == "litert_lm_advanced_main":
