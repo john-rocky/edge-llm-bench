@@ -1104,14 +1104,14 @@ def week_cases(d: dict) -> None:
     words = lambda row: [w for w in row.split()[1:] if w.startswith(("litert-lm", "llama.cpp", "backend=", "file=", "pair="))]  # noqa: E731
     eq([" ".join(words(x)) for x in second["android", "lfm3-1.7b"]["rows"]], [
         "litert-lm backend=cpu file=LFM3-1.7B_mixed_int4_ekv2048.litertlm", "llama.cpp file=LFM3-1.7B-Q4_0.gguf",
-        "litert-lm backend=gpu file=LFM3-1.7B_mixed_int4_ekv2048.litertlm pair=lfm3-1.7b-files",
         "litert-lm backend=gpu file=LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm pair=lfm3-1.7b-files",
+        "litert-lm backend=gpu file=LFM3-1.7B_int4_gpu_ekv2048.litertlm pair=lfm3-1.7b-files",
         "llama.cpp backend=gpu file=LFM3-1.7B-Q4_0.gguf"],
        "week: the file for the GPU has gpu in its name, and beside it stands the older file of the pair")
     eq(sorted({f["repo"] for job in second.values() for f in job["files"] if f["runtime"] == "llama.cpp"}),
        ["bartowski/LFM3-1.7B-GGUF", "ggml-org/Qwen3.5-0.8B-GGUF"], "week: llama.cpp's files of the second jobs come from these two repositories")
     one = next(m for m in d["models"] if m["id"] == "lfm3-1.7b")
-    for ref in (one["week"]["pair"][0], one["week"]["own"]["files"][-1]):
+    for ref in (one["week"]["own"]["files"][0], one["week"]["own"]["files"][-1]):
         gone = {**one, "files": [{**f, "answers": no} if ml.ref_of(f) == ref else f for f in one["files"]]}
         eq([j["second"] for j in ml.week("android", {**d, "models": [gone]})["jobs"]], [None],
            "week: no second job while a file of it has not passed its answer check")

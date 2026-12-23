@@ -48,6 +48,11 @@
    "sha256": "309897ee0d757f68bb9026c2a18c0379bbfad7d7c4161b556b484ed129d0ade3",
    "revision": "16aa359477b209fd123c21094604c9b880524b8b"
   },
+  "LFM3-1.7B_int4_gpu_ekv2048.litertlm": {
+   "bytes": 989282304,
+   "sha256": "b78c1171786072fe6a820df196392b7823822ab6206bb8df4113051642ecf7a0",
+   "revision": "338c7bc410631ca76b3e4d9f07fc005316c037e9"
+  },
   "LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm": {
    "bytes": 1443627008,
    "sha256": "e8c6469c94b13bc713dee589ffa52dcffcd2d66dff416e8923467cbb9b718b64",

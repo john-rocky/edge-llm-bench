@@ -4348,6 +4348,26 @@
     {
      "runtime": "litert-lm",
      "repo": "litert-community/LFM3-1.7B-LiteRT",
+     "file": "LFM3-1.7B_int4_gpu_ekv2048.litertlm",
+     "revision": "338c7bc410631ca76b3e4d9f07fc005316c037e9",
+     "sha256": "b78c1171786072fe6a820df196392b7823822ab6206bb8df4113051642ecf7a0",
+     "shards": 1,
+     "bytes": 989282304,
+     "set": "w4",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "right": 4,
+       "usable": true,
+       "on": "Linux x86_64",
+       "date": "2026-12-23",
+       "record": "results/answer-check/2026-12-23/litert-lm__litert-community_LFM3-1.7B-LiteRT_LFM3-1.7B_int4_gpu_ekv2048.litertlm__cpu__2026-12-23T135127.786893.json"
+      }
+     }
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/LFM3-1.7B-LiteRT",
      "file": "LFM3-1.7B_int8_ekv2048.litertlm",
      "revision": "16aa359477b209fd123c21094604c9b880524b8b",
      "sha256": "1e8f4f1436196d410a0fc2bc267c76cd4ca0cec1911e7b2ae16808a4899ff14c",
@@ -4581,14 +4601,9 @@
    ],
    "sets": {
     "w4": {
-     "litert-lm": {
-      "missing": "no file with these bits in every group is in the model list",
-      "other_files": [
-       "litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_mixed_int4_ekv2048.litertlm (body mixed, embedding 8)",
-       "litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_mixed_int4_ekv4096.litertlm (body mixed, embedding 8)",
-       "litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm (body mixed, embedding 8)"
-      ]
-     },
+     "litert-lm": [
+      "litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int4_gpu_ekv2048.litertlm"
+     ],
      "llama.cpp": {
       "missing": "no file with these bits in every group is in the model list",
       "other_files": [
@@ -4666,16 +4681,24 @@
     "own": {
      "files": [
       "litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_mixed_int4_ekv2048.litertlm",
-      "litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm",
+      "litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int4_gpu_ekv2048.litertlm",
       "bartowski/LFM3-1.7B-GGUF/LFM3-1.7B-Q4_0.gguf"
      ],
      "note": "with each runtime's own, smaller published file, between 4 and 8 bits: the files do not store each weight group at the same number of bits"
     },
     "pair": [
-     "litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_mixed_int4_ekv2048.litertlm",
-     "litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm"
+     "litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm",
+     "litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int4_gpu_ekv2048.litertlm"
     ]
-   }
+   },
+   "follow": [
+    {
+     "ref": "litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int4_gpu_ekv2048.litertlm",
+     "on": [
+      "mac"
+     ]
+    }
+   ]
   },
   {
    "id": "hy-mt3-1.8b",

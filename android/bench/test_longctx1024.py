@@ -154,8 +154,9 @@ class CellsContract(unittest.TestCase):
             else:
                 self.assertEqual(twin.get("context-tokens"), str(CTX))
         self.assertEqual(len(twins), expected)
-        # The original 69 pairs plus three arms per added model, including excluded MLX pairs.
-        self.assertEqual(len(twins), 69 + 3 * (2 + 2 + 5))
+        # The original 69 pairs, three arms per added model, including excluded MLX pairs, and the second GPU file of LFM3-1.7B
+        # that the Mac runs beside the older one.
+        self.assertEqual(len(twins), 69 + 3 * (2 + 2 + 5) + 1)
 
     def test_weekly_rows_are_the_1024_set(self):
         weekly = {r[0] for r in pinned_rows(WEEKLY) if r[4] == TASK}
@@ -165,7 +166,7 @@ class CellsContract(unittest.TestCase):
             return row.replace("cooldown=300", "cooldown=60") if row.startswith("mac ") else row
         defined = {now(r[0])
                    for path in ONLY_1024 for r in rows(path) if r[4] == TASK}
-        for part, count in (("android-t", 6), ("ios-t", 6), ("mac-t", 6), ("mac-u", 9)):
+        for part, count in (("android-t", 6), ("ios-t", 6), ("mac-t", 7), ("mac-u", 9)):
             platform, part = part.split("-")[0], ROOT / f"matrices/dashboard-text-v1-{part}.cells"
             added = [r[0] for r in pinned_rows(part) if r[1] == platform and r[4] == TASK]
             self.assertEqual(len(added), count)

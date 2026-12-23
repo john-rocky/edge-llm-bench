@@ -16,8 +16,10 @@ mac llama.cpp bartowski/Qwen_Qwen3.5-0.8B-GGUF/Q4_K_M long-context-1024-gen256 c
 
 # --- LFM3-1.7B ---
 mac mlx-swift LiquidAI/LFM3-1.7B-MLX-4bit short-chat
+mac litert-lm litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int4_gpu_ekv2048 short-chat
 mac litert-lm litert-community/LFM3-1.7B-LiteRT/mixed_int4_gpu_ekv2048 short-chat
 mac llama.cpp LiquidAI/LFM3-1.7B-GGUF/Q4_K_M short-chat
 mac mlx-swift LiquidAI/LFM3-1.7B-MLX-4bit long-context-1024-gen256
+mac litert-lm litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int4_gpu_ekv2048 long-context-1024-gen256 context-tokens=2048
 mac litert-lm litert-community/LFM3-1.7B-LiteRT/mixed_int4_gpu_ekv2048 long-context-1024-gen256 context-tokens=2048
 mac llama.cpp LiquidAI/LFM3-1.7B-GGUF/Q4_K_M long-context-1024-gen256 context-tokens=2048

@@ -15779,6 +15779,36 @@
    }
   }
  },
+ "b78c1171786072fe6a820df196392b7823822ab6206bb8df4113051642ecf7a0": {
+  "read_from": "litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int4_gpu_ekv2048.litertlm",
+  "format": "litertlm",
+  "bpw": 4.5,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 1465909248,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "INT4 block 32": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 262144000,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "INT4 block 32": 1.0
+    }
+   }
+  }
+ },
  "b7e9f597d5f649159cbd62c67b3fcf59972313e5c58359d991770ab83369efcb": {
   "read_from": "litert-community/MiniCPM5-2B/MiniCPM5-2B_int8_v0200.litertlm",
   "format": "litertlm",

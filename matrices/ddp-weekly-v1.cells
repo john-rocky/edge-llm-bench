@@ -188,8 +188,8 @@ android llama.cpp ggml-org/Qwen3.5-0.8B-GGUF native-benchmark-1024x256 backend=g
 #   pair=: two files of this model, the older one first
 android litert-lm litert-community/LFM3-1.7B-LiteRT native-benchmark-1024x256 backend=cpu regime=warm file=LFM3-1.7B_mixed_int4_ekv2048.litertlm runs=4 cooldown=30 context-tokens=2048 turns=lfm3-1.7b-own
 android llama.cpp bartowski/LFM3-1.7B-GGUF native-benchmark-1024x256 file=LFM3-1.7B-Q4_0.gguf runs=3 cooldown=30 context-tokens=2048 turns=lfm3-1.7b-own
-android litert-lm litert-community/LFM3-1.7B-LiteRT native-benchmark-1024x256 backend=gpu engine-build=v0.21.0-pregpu regime=warm file=LFM3-1.7B_mixed_int4_ekv2048.litertlm runs=4 cooldown=30 context-tokens=2048 turns=lfm3-1.7b-own pair=lfm3-1.7b-files
 android litert-lm litert-community/LFM3-1.7B-LiteRT native-benchmark-1024x256 backend=gpu engine-build=v0.21.0-pregpu regime=warm file=LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm runs=4 cooldown=30 context-tokens=2048 turns=lfm3-1.7b-own pair=lfm3-1.7b-files
+android litert-lm litert-community/LFM3-1.7B-LiteRT native-benchmark-1024x256 backend=gpu engine-build=v0.21.0-pregpu regime=warm file=LFM3-1.7B_int4_gpu_ekv2048.litertlm runs=4 cooldown=30 context-tokens=2048 turns=lfm3-1.7b-own pair=lfm3-1.7b-files
 android llama.cpp bartowski/LFM3-1.7B-GGUF native-benchmark-1024x256 backend=gpu engine-build=b13368-snapdragon file=LFM3-1.7B-Q4_0.gguf runs=3 cooldown=30 context-tokens=2048 turns=lfm3-1.7b-own
 
 # Not in this list yet:

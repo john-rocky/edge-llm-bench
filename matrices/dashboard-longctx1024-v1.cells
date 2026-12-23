@@ -99,6 +99,7 @@ mac mlx-swift mlx-community/Qwen3.5-0.8B-MLX-4bit long-context-1024-gen256
 mac litert-lm litert-community/Qwen3.5-0.8B/mixed48_h1024 long-context-1024-gen256 context-tokens=2048
 mac llama.cpp bartowski/Qwen_Qwen3.5-0.8B-GGUF/Q4_K_M long-context-1024-gen256 context-tokens=2048
 mac mlx-swift LiquidAI/LFM3-1.7B-MLX-4bit long-context-1024-gen256
+mac litert-lm litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int4_gpu_ekv2048 long-context-1024-gen256 context-tokens=2048
 mac litert-lm litert-community/LFM3-1.7B-LiteRT/mixed_int4_gpu_ekv2048 long-context-1024-gen256 context-tokens=2048
 mac llama.cpp LiquidAI/LFM3-1.7B-GGUF/Q4_K_M long-context-1024-gen256 context-tokens=2048
 mac mlx-swift mlx-community/Qwen3.8-27B-4bit long-context-1024-gen256 cooldown=60

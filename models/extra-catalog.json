@@ -834,6 +834,17 @@
    "parameterCountB": 1.55
   },
   {
+   "id": "litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int4_gpu_ekv2048",
+   "displayName": "LFM3-1.7B (LFM3-1.7B_int4_gpu_ekv2048.litertlm)",
+   "quantization": "as the file name says (LFM3-1.7B_int4_gpu_ekv2048.litertlm)",
+   "hfRepoId": "litert-community/LFM3-1.7B-LiteRT",
+   "hfFilePatterns": [
+    "LFM3-1.7B_int4_gpu_ekv2048.litertlm"
+   ],
+   "primaryFile": "LFM3-1.7B_int4_gpu_ekv2048.litertlm",
+   "parameterCountB": 1.73
+  },
+  {
    "id": "litert-community/LFM3-VL-2B-LiteRT/LFM3-VL-2B_int4_gpu_composite_v0210",
    "displayName": "LFM3-VL-2B (LFM3-VL-2B_int4_gpu_composite_v0210.litertlm)",
    "quantization": "as the file name says (LFM3-VL-2B_int4_gpu_composite_v0210.litertlm)",
