@@ -291,10 +291,12 @@ _LOG = None
 
 def log(msg):
     line = f"[{time.strftime('%F %T')}] {msg}"
-    print(line, flush=True)
-    if _LOG:
-        _LOG.write(line + "\n")
-        _LOG.flush()
+    with contextlib.suppress(OSError, ValueError):      # a full disk costs the line, never the sitting
+        print(line, flush=True)
+    with contextlib.suppress(OSError, ValueError):
+        if _LOG:
+            _LOG.write(line + "\n")
+            _LOG.flush()
 
 
 def sh(cmd, timeout=60, env=None, cwd=ROOT):
@@ -5715,7 +5717,8 @@ def choose_unlock():
 def open_log(name):
     global _LOG
     if _LOG:
-        _LOG.close()
+        with contextlib.suppress(OSError):      # what a full disk did not take
+            _LOG.close()
     os.makedirs(LOG_DIR, exist_ok=True)
     _LOG = open(os.path.join(LOG_DIR, f"{datetime.date.today().isoformat()}-{name}.log"), "a")
 

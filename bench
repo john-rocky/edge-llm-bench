@@ -138,10 +138,16 @@ def run_firing(cmd, device):
     how = f"signal {-code}" if code < 0 else f"exit {code}"
     row = (started, time.strftime("%F %T"), device, "", "DIED", f"`dashboard-job {' '.join(cmd[2:])}` ended without a word of its own ({how}): "
            f"{last[:200]}; the checkout is on {at}", code, round((time.time() - t0) / 60, 1), 1)
-    with open(os.path.join(folder, "ledger.tsv"), "a", encoding="utf-8") as fh:
-        if fh.tell() == 0:
-            fh.write("started\tended\tdevice\tcampaign\tverdict\treason\texit\tminutes\tattempt\n")
-        fh.write("\t".join(" ".join(str(cell).split()) for cell in row) + "\n")
+    for wait in (0, 60, 240):       # the disk that ended the job may not take its line yet either
+        time.sleep(wait)
+        try:
+            with open(os.path.join(folder, "ledger.tsv"), "a", encoding="utf-8") as fh:
+                if fh.tell() == 0:
+                    fh.write("started\tended\tdevice\tcampaign\tverdict\treason\texit\tminutes\tattempt\n")
+                fh.write("\t".join(" ".join(str(cell).split()) for cell in row) + "\n")
+            break
+        except OSError as e:
+            print(f"the line of this firing is not in the ledger yet: {e}", file=sys.stderr, flush=True)
     return code
 
 

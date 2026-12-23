@@ -1393,7 +1393,8 @@ be done the firing goes on with the tree it has, and its ledger line ends with
 firing with nothing left to measure, which write no line of their own, write
 one then (EVENING, NOTHING); so does any other firing that wrote none. A post still moves the checkout untried, so that
 the results get onto main; when the job does not start with what it moved to,
-the post's ledger line says so the same morning. And a firing that ends without
+the post's ledger line says so the same morning. A log line that a full disk
+does not take is dropped and the sitting goes on. And a firing that ends without
 a word of its own (it does not start, breaks, is killed) gets its line from
 `./bench`: DIED, with its arguments, its exit, its last error and the commit of
 the checkout.

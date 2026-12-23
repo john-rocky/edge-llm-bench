@@ -7515,6 +7515,29 @@ def pause_cases(tmp, dj):
        f"on this host's own cable too, and a sitting never does ({ways})")
 
 
+def told_cases(tmp, dj):
+    """A firing that ends early (§13): the night goes on where it can, and where it cannot a line says so."""
+    print("--- a firing that ends early: it goes on where it can, and says so where it cannot")
+    D = datetime.datetime
+    nb = NightBench(tmp, dj, "told")
+    monday = next(D(2099, 1, d) for d in range(5, 12) if D(2099, 1, d).weekday() == 0)
+    night = monday + datetime.timedelta(days=2, hours=2)
+
+    # --- a disk that takes nothing costs the log its lines, never the sitting
+    def full(*_):
+        raise OSError(28, "No space left on device")
+    disk, ended = SimpleNamespace(write=full, flush=full, close=full, name="full"), []
+    for call in (lambda: dj.log("a line"), lambda: dj.open_log("told")):
+        with mock.patch.object(dj, "_LOG", disk), mock.patch.object(dj, "LOG_DIR", nb.base), contextlib.redirect_stdout(disk):
+            try:
+                call()
+            except OSError as e:
+                ended.append(str(e))
+            if dj._LOG is not disk:
+                dj._LOG.close()
+    ok(not ended, f"log: a disk that is full costs the log its lines, the sitting goes on ({ended})")
+
+
 def night_cases(tmp, dj):
     """§13 beyond the line: measured lengths from older logs, the free-space floor during a part, the no-send window
     (the job's checks and the runner's guard), the rotation keeping what tonight needs, the night list, the send limit
@@ -7816,7 +7839,7 @@ GROUPS = {
     "line": (own_firing_cases, line_cases, hold_cases),
     "side-builds": (side_build_cases,),
     "ios": (ios_gate_cases, missing_id_cases),
-    "pause": (pause_cases,),
+    "pause": (pause_cases, told_cases),
     "choice": (choice_cases, hold_estimate_cases),      # the second reads the first one's cells files
     **{f"weeks-{n + 1}": (functools.partial(whole_weeks, share=n, shares=WEEK_SHARES),) for n in range(WEEK_SHARES)},
     "nights": (part_cases, gone_list_cases, week_cases, room_cases, retake_cases, window_cases, schedule_hours_case,

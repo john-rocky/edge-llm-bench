@@ -7,6 +7,8 @@ The real command runs in a small checkout of its own whose origin is a bare repo
 import contextlib
 import csv
 import fcntl
+import importlib.machinery
+import importlib.util
 import io
 import json
 import os
@@ -17,6 +19,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from types import SimpleNamespace
 from unittest import mock
 
 import dashboard_job
@@ -405,6 +408,38 @@ def main():
         died("--once", words="(signal 15): no error was printed", code=-15, end=lambda _, firing: os.killpg(firing.pid, signal.SIGTERM), TEST_SLEEP="60")
         git(w.top, "reset", "-q", "--hard", whole)
         case("a firing that does not start, or is killed, gets its line from ./bench: the error, its arguments, the commit")
+
+        # a disk that is still full when the job has ended takes the line a minute later
+        ledger, kept, waits, lines = w.top / "logs/dashboard-job/ledger.tsv", w.top / "logs/ledger.kept", [], w.ledger()
+        ledger.rename(kept)
+        ledger.mkdir()      # nothing can be written there
+
+        def room(seconds):
+            waits.append(seconds)
+            if seconds and ledger.is_dir():
+                ledger.rmdir()
+                kept.rename(ledger)
+        loader = importlib.machinery.SourceFileLoader("bench_command", str(w.top / "bench"))
+        command = importlib.util.module_from_spec(importlib.util.spec_from_loader("bench_command", loader))
+        handlers = {n: signal.getsignal(n) for n in (signal.SIGTERM, signal.SIGHUP)}
+        said = io.TextIOWrapper(io.BytesIO())
+        try:
+            with mock.patch.dict(os.environ), mock.patch.object(sys, "path", list(sys.path)), contextlib.redirect_stdout(io.StringIO()), \
+                    contextlib.redirect_stderr(said):
+                loader.exec_module(command)
+                with mock.patch.object(command, "time", SimpleNamespace(sleep=room, time=time.time, strftime=time.strftime)):
+                    try:
+                        code = command.run_firing([sys.executable, "-c", "raise OSError(28, 'No space left')", "auto"], "s26")
+                    except OSError as e:
+                        code = e
+        finally:
+            for n, handler in handlers.items():
+                signal.signal(n, handler)
+            if ledger.is_dir():
+                room(1)
+        rows = w.ledger()[len(lines):]
+        assert code == 1 and waits == [0, 60] and len(rows) == 1 and "No space left" in rows[0]["reason"], (code, waits, rows)
+        case("a disk that is full when the job ends takes the line a minute later")
 
         # a sitting that begins while the new commit is tried
         at, tip = w.head, w.push("CODE UNDER A NEW SITTING")
