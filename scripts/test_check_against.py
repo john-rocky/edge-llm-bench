@@ -1472,6 +1472,11 @@ class Closeness(Case):
         self.assertIn("1 of 2 speeds lies within 5 % of theirs, all within 7 %.", lines[0][0])
 
 
+# started by a git hook, the tests would write into its repository; and their commits have names of their own
+for name in (*hub_history.PLACES, "GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL"):
+    os.environ.pop(name, None)
+
+
 class FakeHub(Case):
     """Repositories on the disk in place of the Hub: each large file is the small text with its sha256 that git keeps for it."""
     A, B, C = ("a" * 64, "b" * 64, "c" * 64)
@@ -1528,6 +1533,14 @@ class FileHistory(FakeHub):
         self.assertEqual(self.spans("M.LiteRTLM"), self.spans("m.litertlm"))
         self.assertEqual(self.spans("n.gguf"), [("c", "2026-05-01", None)])
         self.assertEqual(self.spans("gguf/n.gguf"), self.spans("n.gguf"))
+
+    def test_started_by_a_git_hook(self):
+        """The hook's repository has a file of the same name. The answer is that of the Hub."""
+        self.publish("acme/m", ("2026-02-01", {"m.litertlm": self.A}))
+        self.publish("somebody/own", ("2026-02-01", {"m.litertlm": self.B}))
+        own = os.path.join(self.dir, "hub", "somebody/own")
+        with mock.patch.dict(os.environ, {"GIT_DIR": os.path.join(own, ".git"), "GIT_WORK_TREE": own, "GIT_INDEX_FILE": os.path.join(own, ".git", "index")}):
+            self.assertEqual([c.sha256 for c in hub_history.Repository("acme/m").contents("m.litertlm")], [self.A])
 
     def test_one_question_for_a_repository(self):
         self.publish("acme/m", ("2026-01-01", {"a.gguf": self.A, "b.gguf": self.B}))

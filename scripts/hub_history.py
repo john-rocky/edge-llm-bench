@@ -22,6 +22,9 @@ SECONDS = 30       # for one repository
 # made on their own computer carries the time it was made, and it may have been pushed weeks later
 HUB_COMMITS = ("system@huggingface.co", "system@users.noreply.huggingface.co", "noreply@huggingface.co")
 
+# a git hook names its own repository in these, and every git that it starts would read that one
+PLACES = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES")
+
 # one content of a file: its hash, the UTC time it was public at the earliest, and the time it was gone at the latest (None: it is there
 # today, or nobody can say when it went)
 Content = collections.namedtuple("Content", "sha256 since until")
@@ -35,12 +38,16 @@ class NotFound(Exception):
     """The Hub answered, and this file cannot be found there; the text says why."""
 
 
+def environment(**more):
+    """For a git that never asks a person for a password."""
+    return {**{k: v for k, v in os.environ.items() if k not in PLACES}, "GIT_TERMINAL_PROMPT": "0", **more}
+
+
 def fetch(name, folder):
     """The history of a repository, without files over 1 KB, as a bare git repository in `folder`."""
-    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GIT_ASKPASS": "true", "LC_ALL": "C"}  # it never asks a person for a password
     try:
         done = subprocess.run(["git", "clone", "-q", "--bare", "--no-tags", "--single-branch", "--filter=blob:limit=1k", f"{HUB}/{name}", folder],
-                              env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace", timeout=SECONDS)
+                              env=environment(GIT_ASKPASS="true", LC_ALL="C"), stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace", timeout=SECONDS)
     except subprocess.TimeoutExpired:
         raise NoAnswer(f"the Hub did not answer within {SECONDS} seconds")
     except OSError as e:
@@ -72,7 +79,7 @@ class Repository:
             raise self._error
         # GIT_NO_LAZY_FETCH: what the fetch left out is no small text with a hash, and is not asked for later
         done = subprocess.run(["git", "-C", os.path.join(self._folder.name, "r"), *args], capture_output=True, text=True, errors="replace",
-                              env={**os.environ, "TZ": "UTC", "GIT_NO_LAZY_FETCH": "1", "GIT_TERMINAL_PROMPT": "0"})
+                              env=environment(TZ="UTC", GIT_NO_LAZY_FETCH="1"))
         if done.returncode:
             raise NotFound("the history of this repository cannot be read")
         return done.stdout
