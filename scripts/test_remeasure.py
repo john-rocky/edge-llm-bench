@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
 """./bench remeasure: which reasons a new sitting settles, which lines it writes, and what the list counts."""
+import contextlib
+import io
 import os
 import sys
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "history_page"))
 
+import bench_common
 import records
 import remeasure
 import render_leaderboard as judge
@@ -90,6 +94,21 @@ class Reasons(unittest.TestCase):
     def test_the_windows_file_says_how_many_passes(self):
         sitting = {"platform": "windows", "model": "m", "processor": "GPU", "freed": 1, "minutes": 3, "settles": ["x"], "cells": ["windows a"]}
         self.assertIn("--passes 4", remeasure.cells_file("PC", [sitting]))
+
+
+class NoRecords(unittest.TestCase):
+    def test_the_line_says_how_a_small_clone_gets_them(self):
+        raw = os.path.join(records.ROOT, "results", "raw")
+        with mock.patch.object(remeasure.os.path, "isdir", lambda p: p != raw), mock.patch.object(bench_common._os.path, "exists", lambda p: p != raw), \
+                mock.patch.object(bench_common, "left_out_records", lambda root, *under: {"results/raw/a/b.json"}), contextlib.redirect_stderr(io.StringIO()) as err:
+            self.assertEqual(remeasure.main([]), 2)
+        self.assertEqual(err.getvalue(), f"bench: this clone leaves out results/raw: {bench_common.GET_ALL_RECORDS}.\n")
+
+    def test_a_folder_of_ones_own(self):
+        with contextlib.redirect_stderr(io.StringIO()) as err:
+            self.assertEqual(remeasure.main(["--results", "/no-such-folder"]), 2)
+        self.assertEqual(err.getvalue(), "bench: /no-such-folder has no raw/ folder.\n")
+
 
 class TheList(unittest.TestCase):
     def test_the_stored_results_give_a_list_whose_counts_add_up(self):

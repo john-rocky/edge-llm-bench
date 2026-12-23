@@ -635,6 +635,13 @@ class CtrlCTest(unittest.TestCase):
             self.assertEqual((done.returncode, done.stdout, done.stderr),
                              (2, "", "error: there is no file matrices/no-such.cells; nothing was run\n"))
 
+    @unittest.skipIf(sys.platform == "darwin", "a Mac runs this list")
+    def test_a_list_for_an_iphone_on_another_computer_than_a_mac(self):
+        cells = str(REPO / "matrices/apple-warm-matrix.cells")
+        done = subprocess.run([sys.executable, str(REPO / "bench"), "matrix", cells], capture_output=True, text=True)
+        self.assertEqual((done.returncode, done.stderr),
+                         (2, f"error: {cells} has rows for an iPhone only, and an iPhone is measured from a Mac; nothing was run\n"))
+
     def test_a_shell_runner_ends_after_the_row_it_measures(self):
         """The engine runs under gtimeout, in a process group of its own, so the terminal's Ctrl-C does not reach it."""
         with tempfile.TemporaryDirectory() as folder:

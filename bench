@@ -295,6 +295,10 @@ def do_matrix(args):
         args.nothing = True
         return 2
     present = cells_platforms(args.cells)
+    if present == {"ios"} and sys.platform != "darwin":
+        print(f"error: {args.cells} has rows for an iPhone only, and an iPhone is measured from a Mac; nothing was run", file=sys.stderr)
+        args.nothing = True
+        return 2
     campaign = args.campaign or f"{datetime.date.today().isoformat()}-matrix"
     rc = 0
     ran = []
