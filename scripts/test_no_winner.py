@@ -25,7 +25,7 @@ class NoWinnerTest(unittest.TestCase):
         return [(one.of, one.why) for one in no_winner.beforehand(*args, **facts)]
 
     def test_nothing_is_said_where_an_engine_can_be_named(self):
-        for platform in ("mac", "linux-cpu", "windows", "android", "ios"):
+        for platform in ("mac", "linux-cpu", "windows", "ios"):
             self.assertEqual(self.whys(platform, [LITERT, LLAMA]), [])
         self.assertEqual(self.whys("linux-cpu", [dict(LITERT, fixed_context=1280), LLAMA]), [])
         self.assertEqual(self.whys("linux-cpu", [LITERT, dict(LLAMA, bytes=2e10)]), [])  # there the engines take turns
@@ -34,6 +34,7 @@ class NoWinnerTest(unittest.TestCase):
         heavy = [dict(LITERT, bytes=2e10), dict(LLAMA, bytes=2e10)]
         for platform, files, facts, why in (
                 ("linux-cpu", heavy, dict(starts=1), "one start does not show who is faster"),
+                ("android", [LITERT, LLAMA], {}, "cannot do that on an Android phone yet"),
                 ("mac", [LLAMA, MLX], {}, "it has no file with these bits"),
                 ("mac", heavy, {}, "12 GB or more heats the Mac"),
                 ("mac", [LITERT, dict(LLAMA, bytes=12e9)], {}, "12 GB or more heats the Mac"),

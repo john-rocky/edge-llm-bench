@@ -1567,6 +1567,8 @@ def plan_phone(args, data, model, screen):
     runtimes = {row.split()[1] for row, _ in kept}
     if len(runtimes) < 2:
         raise ValueError(f"{args.device}: {len(runtimes)} runtime left on this phone; at least two are needed for a comparison")
+    for line in no_winner.lines(no_winner.beforehand(platform, [file for _, file in kept])):
+        screen.say(line)
     slug = re.sub(r"[^a-z0-9.]+", "-", model["id"].lower()).strip("-.")
     suffix = f"compare-{slug}-{args.set}-{uuid.uuid4().hex[:8]}"
     plan = run_mac_matrix.comparison_root(f"{datetime.date.today()}-{suffix}-{args.device}")

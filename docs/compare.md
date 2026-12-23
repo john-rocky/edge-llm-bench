@@ -227,6 +227,9 @@ export BENCH_PHONE_SIZE_LINE=~/phone-sizes.tsv
 ./bench compare Qwen/Qwen3-0.6B --set w8 --device s26
 ```
 
+The report of an Android phone shows the speeds of both engines and names no faster one yet: llama.cpp makes a run to warm up
+first there, and LiteRT-LM does not. The command says so before it starts.
+
 The phone run starts in the background. The command prints its process id, its log file, and the `--report` command for
 the end. MLX does not run on Android, so an Android report has LiteRT-LM and llama.cpp. ExecuTorch joins them when the
 listed file and its prompt are in `models/executorch` ([executorch-arm-v1.md](executorch-arm-v1.md)); another file under the

@@ -65,6 +65,9 @@ def beforehand(platform, files=(), *, starts=compare_starts.STARTS, program=None
     if starts < compare_starts.STARTS:
         return [Unnamed("", "each engine starts once for a task, and one start does not show who is faster",
                         f"Without --quick each engine starts {compare_starts.STARTS} times.")]
+    if platform == "android":  # render_leaderboard.pass_state: the two are not timed in the same state
+        return [Unnamed("", "this command cannot do that on an Android phone yet, where llama.cpp makes a run to warm up first and LiteRT-LM "
+                            "does not", "The report shows both speeds.")]
     mine = next((file for file in files if file["runtime"] == LITERT), None)
     others = [file for file in files if file["runtime"] != LITERT]
     if files and platform == "mac" and mine is None:

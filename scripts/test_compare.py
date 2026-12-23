@@ -4367,17 +4367,25 @@ class PhoneCompareTest(unittest.TestCase):
 
     def test_a_phone_plan_for_a_reader(self):
         """No word of ours, no model that nobody asked for; and off a Mac the first line says where a phone is measured."""
-        for device, name, engines in (
+        nobody = ("No faster engine will be named for this: this command cannot do that on an Android phone yet, where llama.cpp makes a run "
+                  "to warm up first and LiteRT-LM does not. The report shows both speeds.\n")
+        for device, name, engines, said in (
                 ("s26", "s26", "  LiteRT-LM on the CPU: toy.litertlm from test/toy-litert, 2100 MB\n"
                                "  LiteRT-LM on the GPU: toy.litertlm from test/toy-litert, 2100 MB\n"
-                               "  llama.cpp on the CPU: toy.gguf from test/toy-gguf, 0 MB\n"),
+                               "  llama.cpp on the CPU: toy.gguf from test/toy-gguf, 0 MB\n", nobody),
                 ("iphone18pro", "iphone18pro", "  LiteRT-LM: toy.litertlm from test/toy-litert, 2100 MB\n  llama.cpp: toy.gguf from "
-                                               "test/toy-gguf, 0 MB\n  MLX: test/toy-mlx-8bit, 0 MB\n")):
+                                               "test/toy-gguf, 0 MB\n  MLX: test/toy-mlx-8bit, 0 MB\n", "")):
             with self.subTest(device=device):
                 rc, output, error = self.dry(device)
                 self.assertEqual((rc, error), (0, ""))
-                self.assertEqual(output, f"test/toy with 8-bit weights, on the phone {name}\n{engines}\nNothing was measured. To measure: "
-                                         f"./bench compare test/toy --set w8 --device {device}\n")
+                self.assertEqual(output, f"test/toy with 8-bit weights, on the phone {name}\n{engines}\n{said}Nothing was measured. To "
+                                         f"measure: ./bench compare test/toy --set w8 --device {device}\n")
+                process = MagicMock(return_value=4711)
+                with patch.object(compare, "submit_phone", process):  # the run itself says it before it starts
+                    rc, output, error = self.cli("test/toy", "--set", "w8", "--device", device)
+                self.assertEqual((rc, process.call_count), (0, 1), error)
+                self.assertEqual(output.partition("The measurement runs in the background")[0],
+                                 f"test/toy with 8-bit weights, on the phone {name}\n{engines}\n{said}")
         self.write_size_line(pixel11pro=2_000_000_000)
         rc, output, error = self.dry("pixel11pro")
         self.assertEqual((rc, error), (2, "compare: pixel11pro: 1 runtime left on this phone; at least two are needed for a comparison\n"))
