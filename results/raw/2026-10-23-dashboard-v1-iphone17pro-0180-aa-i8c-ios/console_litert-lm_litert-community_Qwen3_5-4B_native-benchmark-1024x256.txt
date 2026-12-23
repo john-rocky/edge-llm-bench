@@ -1,6 +1,6 @@
 YARDSTICK_NOTE litert_backend=gpu
 YARDSTICK_METAL_DEVICE name=Apple A19 Pro GPU registry_id=4294968249
-Launched application with com.daisukemajima.llmbench bundle identifier.
+Launched application with com.USER.llmbench bundle identifier.
 Waiting for the application to terminate…
 ggml_metal_device_init: testing tensor API for f16 support
 ggml_metal_library_compile_pipeline: compiling pipeline: base = 'dummy_kernel', name = 'dummy_kernel'

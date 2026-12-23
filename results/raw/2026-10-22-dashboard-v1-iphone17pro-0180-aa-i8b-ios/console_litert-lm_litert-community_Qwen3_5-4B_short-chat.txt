@@ -1,4 +1,4 @@
-Launched application with com.daisukemajima.llmbench bundle identifier.
+Launched application with com.USER.llmbench bundle identifier.
 Waiting for the application to terminate…
 YARDSTICK_NOTE litert_backend=gpu
 ggml_metal_device_init: testing tensor API for f16 support
@@ -152,7 +152,7 @@ YARDSTICK_ALL_DONE
 INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x723459c660, name=CpuAccelerator
 INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x723459c600, name=GPU Metal
 The app terminated with the exit code 0.
-Launched application with com.daisukemajima.llmbench bundle identifier.
+Launched application with com.USER.llmbench bundle identifier.
 Waiting for the application to terminate…
 YARDSTICK_NOTE litert_backend=gpu
 ggml_metal_device_init: testing tensor API for f16 support

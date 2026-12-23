@@ -1,4 +1,4 @@
-Launched application with com.daisukemajima.llmbench bundle identifier.
+Launched application with com.USER.llmbench bundle identifier.
 Waiting for the application to terminate…
 YARDSTICK_METAL_DEVICE name=Apple A19 Pro GPU registry_id=4294968201
 ggml_metal_device_init: testing tensor API for f16 support
@@ -78,7 +78,7 @@ YARDSTICK_RUN_OK run=3 cold=0 decode_tok_s=178.57 decode_tok_s_wall=177.19 ttft_
 YARDSTICK_ENERGY run=3 state=unplugged battery_delta_pct=0.0 joules=nil (run too short, or plugged in/charging)
 YARDSTICK_ALL_DONE
 The app terminated with the exit code 0.
-Launched application with com.daisukemajima.llmbench bundle identifier.
+Launched application with com.USER.llmbench bundle identifier.
 Waiting for the application to terminate…
 YARDSTICK_METAL_DEVICE name=Apple A19 Pro GPU registry_id=4294968201
 ggml_metal_device_init: testing tensor API for f16 support

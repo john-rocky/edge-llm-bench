@@ -1,4 +1,4 @@
-Launched application with com.daisukemajima.llmbench bundle identifier.
+Launched application with com.USER.llmbench bundle identifier.
 Waiting for the application to terminate…
 YARDSTICK_METAL_DEVICE name=Apple A19 Pro GPU registry_id=4294968423
 YARDSTICK_BEGIN runtime=litert-lm model=litert-community/Qwen3-0.6B task=short-chat runs=3

@@ -1,4 +1,4 @@
-Launched application with com.daisukemajima.llmbench bundle identifier.
+Launched application with com.USER.llmbench bundle identifier.
 Waiting for the application to terminate…
 YARDSTICK_NOTE litert_backend=gpu
 YARDSTICK_METAL_DEVICE name=Apple A19 Pro GPU registry_id=4294968201
@@ -151,7 +151,7 @@ YARDSTICK_ALL_DONE
 INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x70aaf5b960, name=CpuAccelerator
 INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x70aaf5b900, name=GPU Metal
 The app terminated with the exit code 0.
-Launched application with com.daisukemajima.llmbench bundle identifier.
+Launched application with com.USER.llmbench bundle identifier.
 Waiting for the application to terminate…
 YARDSTICK_NOTE litert_backend=gpu
 YARDSTICK_METAL_DEVICE name=Apple A19 Pro GPU registry_id=4294968201

@@ -8,7 +8,7 @@ App installed:
 • databaseUUID: CECA13B3-EDF8-43E0-AF35-E4079A89754B
 • databaseSequenceNumber: 2300
 • options: 
-LiteRT Benchmark     com.daisukemajima.litertbenchmark      0.1.0     1             
+LiteRT Benchmark     com.USER.litertbenchmark      0.1.0     1             
 iOS LLM Bench        com.example.CoreMLLLMChat              0.2.0     1             
 [19:44:47] sitting: 0 anchor row(s), 2 ladder row(s), 1 round(s), deadline 20:02:41
 [19:44:47] === round 1 (19:44:47)

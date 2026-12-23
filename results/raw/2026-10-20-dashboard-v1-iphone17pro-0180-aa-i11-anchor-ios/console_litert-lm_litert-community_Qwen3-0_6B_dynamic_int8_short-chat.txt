@@ -1,5 +1,5 @@
 YARDSTICK_METAL_DEVICE name=Apple A19 Pro GPU registry_id=4294968201
-Launched application with com.daisukemajima.llmbench bundle identifier.
+Launched application with com.USER.llmbench bundle identifier.
 Waiting for the application to terminate…
 ggml_metal_device_init: testing tensor API for f16 support
 YARDSTICK_BEGIN runtime=litert-lm model=litert-community/Qwen3-0.6B/dynamic_int8 task=short-chat runs=3
@@ -124,7 +124,7 @@ YARDSTICK_ALL_DONE
 INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x700959a040, name=CpuAccelerator
 INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x700959a0a0, name=GPU Metal
 The app terminated with the exit code 0.
-Launched application with com.daisukemajima.llmbench bundle identifier.
+Launched application with com.USER.llmbench bundle identifier.
 Waiting for the application to terminate…
 YARDSTICK_METAL_DEVICE name=Apple A19 Pro GPU registry_id=4294968201
 ggml_metal_device_init: testing tensor API for f16 support
