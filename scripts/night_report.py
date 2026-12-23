@@ -802,6 +802,36 @@ def run_tag(name, d):
     return (rest[len(key):] if rest.startswith(key) else rest).strip("-") or "set"
 
 
+def second_try_cut(key, sessions, monday, cut):
+    """The words for the rows of the phone's lists that were due once more this week (dashboard_job.runs_once) and whose run was
+    ended in the middle too, since `cut`: they are not tried a third time."""
+    mine = [(n, d) for n, d in sessions.items() if d.get("device_key") == key and d.get("phase") == "payload" and d["at"] >= monday]
+    out = []
+    for n, d in mine:
+        carried = d.get("carries") or []
+        if d["at"] < cut or not carried or not job.runs_once(d.get("cells") or "") or d.get("verdict") not in ("TIMEOUT", "DEVICE"):
+            continue
+        of = [run_tag(m, e) for m, e in mine if e["at"] < d["at"] and set(job.not_run.due(e, job.not_run.ONCE)) & set(carried)]
+        out.append(f"{key}: the second try of {len(carried)} row{'s' if len(carried) > 1 else ''} of {' and '.join(dict.fromkeys(of)) or 'its lists'} "
+                   f"was ended on {day(d['at'])} too ({'the time limit' if d['verdict'] == 'TIMEOUT' else 'the phone went away'}): they wait "
+                   "for next week's list")
+    return out
+
+
+def limit_cuts(week, key):
+    """[(tag, how often, words)] of the lists of the phone's week whose time limit has ended them twice or more since their last
+    whole run (hold_eta.history "stopped")."""
+    dev, lengths, out = week.today[key], job.hold_eta.history(job.LOG_DIR, key), []
+    own = {e["cells"]: float(e.get("timeout_hours", 1)) for e in dev.get("extra_cells") or []}
+    shared = float(dev.get("timeout_hours", 6)) / max(len(dev.get("split") or []), 1)
+    for f, tag in week.week_cells(key).items():
+        n, whole = lengths["stopped"].get(f"matrix|{f}", 0), lengths["rounds"].get(f"matrix|{f}")
+        if n >= 2:
+            took = f"its last whole run took {hold_eta.fmt_span(whole[0])}" if whole else "no whole run of it is on record"
+            out.append((tag, n, f"{took}, its limit is {hold_eta.fmt_span(own.get(f, shared) * 3600)}"))
+    return out
+
+
 def weekly_files(schedule):
     out = {schedule.get("cells")}
     changed = job.schedule_at(schedule, datetime.datetime.min)["devices"]       # with the lists of a change for some days
@@ -1413,6 +1443,12 @@ def build(schedule, now, probes, before=None):
                                         f"free space on {k}: model copies no weekly list names go first"))
             elif n:
                 stopped.append(f"{k} left out {words}: {why}; a person is called when it happens on {need} nights")
+    # lists that were ended in the middle, twice
+    for k in plan:
+        stopped += second_try_cut(k, sessions, monday, cut)
+        findings += [Finding(f"limit:{k}:{tag}", True, f"{k}: its time limit ended list {tag} {n} times running: {words}", look("ops/dashboard-v1/schedule.json"),
+                             f"{tag} {n}", "timeout_hours of that list, when a night has more room; else the list is split in two")
+                     for tag, n, words in limit_cuts(week, k)]
     # the same cause again and again, over all the phones: the first try and its retries
     failed = [(t, k, c) for k in plan for t, c, text in lost[k] if c not in (HELD, CROWDED, NO_FIRING, TOO_LATE, NO_START)]
     for cause, n in collections.Counter(c for _, _, c in failed).items():

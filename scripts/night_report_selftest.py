@@ -1188,6 +1188,37 @@ def passed_cases(nr):
     ok(told == [1, 2, 4, 6], f"a week lost night by night is told at 1, 2, 4 and 6 lost runs: {told}")
 
 
+def cut_list_cases(nr):
+    """A list that was ended in the middle: named when its second try was ended too, and when its limit ended it twice running."""
+    f1, once = "matrices/dashboard-text-v1-android-r1.cells", "logs/dashboard-job/rerun-2026-03-03-p1-once.cells"
+    rows = [f"android litert-lm m/r1-{n} short-chat backend=cpu file=r1.litertlm" for n in "ab"]
+    left = {"not_run": [nr.job.not_run.entry(r, r, "no-number", "no number") for r in rows]}
+    for name, verdict, want in (("the time limit", "TIMEOUT", 1), ("the phone", "DEVICE", 1), ("nothing", "COMPLETED", 0)):
+        w = Week(nr)
+        w.night(0, "r2")
+        w.session("p1", "r1", at(1, "02:10"), at(1, "05:00"), verdict="TIMEOUT", **left)
+        w.session("p1", "rerun-once", at(2, "05:40"), at(2, "07:40"), cells=once, verdict=verdict, carries=rows)
+        said = [x for x in w.facts(at(2))["stopped"] if "second try" in x]
+        later = [x for x in w.facts(at(3))["stopped"] if "second try" in x]
+        ok(len(said) == want and all("p1: the second try of 2 rows of r1 was ended on" in x and name in x for x in said) and not later,
+           f"a list that was ended in the middle, its rows once more, ended by {name}: {'in the sheet, once' if want else 'nothing said'} ({said}; {later})")
+
+    def limits(*codes):
+        """The findings after a week each of these exit codes of r1's run; a run takes 3 h, a stopped one 6."""
+        w = Week(nr)
+        for back, code in zip(range(len(codes) - 1, -1, -1), codes):
+            t = at(-7 * back, "02:00")
+            w.log("p1", t, f"$ gtimeout --kill-after=60 21600 ./bench matrix {f1} --campaign c")
+            w.log("p1", t + (6 if code == 124 else 3) * H, f"bench matrix exit {code}")
+        w.night(1, "r2")
+        return {i: x for i, x in w.calls(at(1)).items() if i.startswith("limit:")}
+    got = {name: limits(*codes) for name, codes in {"once": (0, 124), "twice": (0, 124, 124), "whole since": (124, 124, 0), "never whole": (124, 124)}.items()}
+    ok({n: list(x) for n, x in got.items()} == {"once": [], "twice": ["limit:p1:r1"], "whole since": [], "never whole": ["limit:p1:r1"]}
+       and "ended list r1 2 times running: its last whole run took 3h00m, its limit is 6h00m" in got["twice"]["limit:p1:r1"].what
+       and "no whole run of it is on record" in got["never whole"]["limit:p1:r1"].what and "schedule.json" in got["twice"]["limit:p1:r1"].step,
+       f"its own limit ended it twice running: a person, with its last length and the limit; not after one, and not after a whole run ({got})")
+
+
 def besides_cases(nr):
     w = Week(nr, files=7)
     w.night(0, "r5")
@@ -1289,7 +1320,7 @@ def main():
         sys.path[:] = [p for p in sys.path if os.path.abspath(p or ".") != HERE]
         import night_report as nr
         assert nr.ROOT == tmp == nr.job.ROOT, (nr.ROOT, nr.job.ROOT)
-        cases = (week_cases, for_now_case, firing_cases, gone_list_cases, cause_cases, main_cases, switch_cases, release_cases, program_cases, phone_cases, call_cases, job_cases, second_firing_cases, join_cases, count_cases, besides_cases, typed_cases, cloud_cases, passed_cases)
+        cases = (week_cases, for_now_case, firing_cases, gone_list_cases, cause_cases, main_cases, switch_cases, release_cases, program_cases, phone_cases, call_cases, job_cases, second_firing_cases, join_cases, count_cases, besides_cases, typed_cases, cloud_cases, passed_cases, cut_list_cases)
         for case in [c for c in cases if c.__name__ in sys.argv[1:] or not sys.argv[1:]]:
             print(f"-- {case.__name__}")
             case(nr)
