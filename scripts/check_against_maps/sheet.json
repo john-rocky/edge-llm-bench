@@ -1,0 +1,37 @@
+{
+ "about": "A plain sheet, one row per measurement. Of each list the first column name the sheet has is used; a unit may stand behind a name, as in TTFT (s).",
+ "columns": {
+  "device": ["device", "phone", "device model", "hardware"],
+  "chip": ["chip", "chipset", "soc"],
+  "model": ["model", "model name", "model id"],
+  "file": ["file", "model file", "file name", "artifact"],
+  "file_sha256": ["file sha256", "sha256", "sha 256"],
+  "revision": ["model revision", "file revision", "hub commit"],
+  "runtime": ["runtime", "engine", "framework"],
+  "version": ["version", "runtime version", "engine version", "build"],
+  "accelerator": ["accelerator", "backend", "processor", "compute unit"],
+  "task": ["task", "benchmark", "test"],
+  "prompt_tokens": ["prompt tokens", "input tokens", "prompt length", "input length", "prompt"],
+  "output_tokens": ["output tokens", "generated tokens", "output length", "gen tokens", "new tokens", "output"],
+  "run": ["run", "run number", "cold or warm", "iteration"],
+  "threads": ["threads", "n threads", "cpu threads"],
+  "bits": ["bits", "quantization", "quant", "precision"],
+  "context": ["context", "context size", "context length", "max tokens"],
+  "clock": ["clock limit", "cpu clock limit"],
+  "depth": ["depth", "tokens before the reply"],
+  "counted": ["which repetition counts"],
+  "launches": ["launches", "launches counted", "launches that count"],
+  "settings": ["settings", "speculative decoding"],
+  "date": ["date", "timestamp", "time", "measured"],
+  "session": ["session", "sitting"],
+  "decode": ["decode", "decode speed", "generation", "generation speed", "reply speed", "tg"],
+  "prefill": ["prefill", "prefill speed", "prompt speed", "prompt processing", "pp"],
+  "first_token": ["first token", "ttft", "time to first token", "first token latency"],
+  "memory": [
+   {"column": ["peak memory", "memory peak", "max memory", "memory max"], "kind": "peak"},
+   {"column": ["peak rss", "rss peak", "max rss"], "kind": "resident peak"},
+   {"column": ["rss"], "kind": "resident"},
+   {"column": ["memory", "memory use", "memory usage", "ram"]}
+  ]
+ }
+}

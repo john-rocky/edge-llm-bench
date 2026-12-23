@@ -1,0 +1,35 @@
+{
+ "about": "results/summary/device-runs.csv of this bench: one line per run. Which runs count is decided as on the bench's own tables.",
+ "counting": "bench",
+ "decimal": ".",
+ "accelerator_by_platform": {"mac": "gpu", "ios": "gpu", "android": "cpu", "windows": "cpu", "linux": "cpu"},
+ "columns": {
+  "device": "device",
+  "platform": "platform",
+  "model": "model_id",
+  "file": ["model_file"],
+  "file_sha256": ["model_sha256"],
+  "runtime": "runtime",
+  "version": "engine_version",
+  "task": "task",
+  "prompt_text": ["prompt_version"],
+  "prompt_tokens": ["prompt_tokens"],
+  "output_tokens": ["gen_tokens"],
+  "run": "cold_run",
+  "bits": ["quantization"],
+  "context": ["context_tokens"],
+  "counted": ["bench_pass"],
+  "depth": {"column": ["harness_stamp"], "pattern": "llama-bench-d(\\d+)"},
+  "date": "timestamp",
+  "session": "campaign",
+  "decode": {"column": "decode_tps", "unit": "tok/s"},
+  "prefill": {"column": "prefill_tps", "unit": "tok/s"},
+  "first_token": {"column": "ttft_ms", "unit": "ms"},
+  "memory": [
+   {"column": ["mem_footprint_median_mb"], "unit": "MB", "kind": "footprint"},
+   {"column": ["mem_resident_median_mb"], "unit": "MB", "kind": "resident"},
+   {"column": ["mem_footprint_peak_mb"], "unit": "MB", "kind": "footprint peak"},
+   {"column": ["mem_resident_peak_mb"], "unit": "MB", "kind": "resident peak"}
+  ]
+ }
+}

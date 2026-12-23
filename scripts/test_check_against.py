@@ -1,0 +1,1564 @@
+#!/usr/bin/env python3
+"""Tests of check_against.py: public sittings of this repo against each other, and small files made here.
+No device, no network. python3 scripts/test_check_against.py"""
+import contextlib
+import csv
+import glob
+import hashlib
+import html
+import io
+import json
+import os
+import re
+import shutil
+import statistics
+import subprocess
+import sys
+import tempfile
+import unittest
+from types import SimpleNamespace
+from unittest import mock
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path.insert(0, HERE)
+import check_against as ca  # noqa: E402
+from bench_common import get_records, left_out_records  # noqa: E402
+from render_leaderboard import agreement, arm_row, ceilings_alike, why_not_counted  # noqa: E402
+
+RUNS = os.path.join(ROOT, "results", "summary", "device-runs.csv")
+OLD, NEW = ("results/raw/2026-12-20-dashboard-v1-s26-t-android", "results/raw/2026-12-23-dashboard-v1-s26-t-android")
+LAB = "results/raw/2026-12-23-dashboard-v1-s26-ddp-m1q-36-android"
+NATIVE = "results/raw/2026-12-23-dashboard-v1-s26-native-t-android"   # llama-bench on the phone, two launches a run
+ALONE = "none known. Not known: device unit (neither side)"   # every condition a sheet can give is the same
+
+
+class Case(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir)
+
+    def file(self, name, text):
+        path = os.path.join(self.dir, name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8", newline="") as fh:
+            fh.write(text if isinstance(text, str) else json.dumps(text))
+        return path
+
+    def pair(self, theirs, ours, *more):
+        return self.bench(self.file("theirs.csv", SHEET + theirs), "--ours", self.file("ours.csv", SHEET + ours), *more)
+
+    def table(self, name, rows):
+        path = os.path.join(self.dir, name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8", newline="") as fh:
+            w = csv.DictWriter(fh, fieldnames=list(rows[0]))
+            w.writeheader()
+            w.writerows(rows)
+        return path
+
+    def bench(self, *argv):
+        """(exit code, stdout + stderr, the rows of --csv)."""
+        out, table = io.StringIO(), os.path.join(self.dir, "out.csv")
+        if os.path.exists(table):
+            os.remove(table)
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            code = ca.main([*map(str, argv), "--csv", table])
+        rows = []
+        if os.path.exists(table):
+            with open(table, encoding="utf-8", newline="") as fh:
+                rows = list(csv.DictReader(fh))
+        return code, out.getvalue(), rows
+
+
+def sitting(campaign):
+    with open(RUNS, encoding="utf-8", newline="") as fh:
+        return [r for r in csv.DictReader(fh) if r["campaign"] == campaign]
+
+
+SHEET = ("Device,Model,Runtime,Version,Accelerator,Prompt tokens,Output tokens,Run,Threads,File,Bits,Decode (tok/s),Prefill (tok/s),"
+         "TTFT (ms),Date,SHA256,Context,Clock limit\n")
+
+
+def line(device="Pixel 8a", model="Qwen3 0.6B", runtime="LiteRT-LM", version="0.21.0", accelerator="CPU", prompt=1024,
+         output=256, run="first", threads=4, file="a-qwen3.litertlm", bits="int8", decode=20.0, prefill=100.0, ttft=1000,
+         date="2026-12-01", sha=None, context=2048, clock=0):
+    """A row that gives every condition. Another file name is another file, unless `sha` says otherwise."""
+    sha = (hashlib.sha256(file.encode()).hexdigest() if file else "") if sha is None else sha
+    return ",".join(map(str, (device, model, runtime, version, accelerator, prompt, output, run, threads, file, bits, decode,
+                              prefill, ttft, date, sha, context, clock))) + "\n"
+
+
+# the conditions of line(), for a small file that has no column for them
+GIVEN = [x for name, value in dict(version="0.21.0", run="first", threads=4, file="a-qwen3.litertlm", bits="int8", context=2048, clock=0, output_tokens=256,
+                                   file_sha256=hashlib.sha256(b"a-qwen3.litertlm").hexdigest()).items() for x in ("--set", f"{name}={value}")]
+
+
+class Names(unittest.TestCase):
+    def test_one_model_written_in_many_ways(self):
+        for same in (("litert-community/Qwen3.5-0.8B", "Qwen 3.5 0.8B", "Qwen3.5 0.8B (Q4_K_M)",
+                      "bartowski/Qwen_Qwen3.5-0.8B-GGUF", "bartowski/Qwen_Qwen3.5-0.8B-GGUF/Q4_K_M",
+                      "/data/local/tmp/Qwen_Qwen3.5-0.8B-Q4_K_M.gguf", "mlx-community/Qwen3.5-0.8B-MLX-4bit"),
+                     ("litert-community/gemma-4-E2B-it-litert-lm", "Gemma 4 E2B", "gemma4-e2b", "gemma_4_e2b",
+                      "mlx-community/gemma-4-e2b-it-qat-OptiQ-4bit", "unsloth/gemma-4-E2B-it-GGUF"),
+                     ("litert-community/LFM3-1.7B-LiteRT/mixed_int4_ekv2048", "LFM3 1.7B", "LiquidAI/LFM3-1.7B-GGUF"),
+                     ("litert-local/Acme2.5-0.7B-wi8b64-main", "Acme 2.5 0.7B", "acme/Acme2.5-0.7B"),
+                     ("litert-community/Qwen3-0.6B/dynamic_int8", "qwen3_0_6b_mixed_int4.litertlm", "Qwen3 0.6B int8")):
+            self.assertEqual(len({ca.model_key(x) for x in same}), 1, {x: ca.model_key(x) for x in same})
+
+    def test_other_models_stay_apart(self):
+        names = ["Qwen3 0.6B", "Qwen3.5 0.8B", "Qwen3 1.7B", "Qwen3 4B", "Qwen3.5-4B", "Qwen3.5-4B-3D-Coder", "LFM3 1.7B",
+                 "LFM3-VL-2B", "LFM3-Omni-2B", "LFM2-2.6B", "LFM2-2.6B-Exp", "Gemma 4 E2B", "Gemma 4 E4B", "Gemma 3n E2B",
+                 "Qwen3-TTS-12Hz-0.6B-Base", "Qwen3-0.6B-Base", "Qwen3-ASR-0.6B", "MiniCPM5 1B", "MiniCPM5 2B",
+                 "DeepSeek-R1-Distill-Qwen-1.5B", "Qwen2.5-1.5B", "LFM2.5-1.2B", "LFM2 1.2B", "granite-4.0-350m",
+                 "granite-4.0-h-350m", "Qwen3 8B", "Qwen3 14B", "Llama 3.2 1B", "Llama 3.2 3B"]
+        self.assertEqual(len({ca.model_key(x) for x in names}), len(names), sorted(map(ca.model_key, names)))
+
+    def test_devices(self):
+        self.assertEqual({ca.device_key(x) for x in ("SM-S942Q", "SM-S942U1", "Samsung Galaxy S26", "S26", "galaxy s26", "m1q-36",
+                                                     "SM-S942U1 (DDP m1q-36)")}, {"galaxys26"})
+        self.assertEqual(ca.device_key("Mac16,9"), ca.device_key("Mac Studio (M4 Max)"))
+        self.assertEqual(ca.device_key("iPhone18,1"), ca.device_key("iPhone 17 Pro"))
+        apart = ["Galaxy S26", "Galaxy S26+", "Galaxy S26 Ultra", "Galaxy S25", "SM-S938U1", "Pixel 8", "Pixel 8a", "Pixel 11 Pro", "Pixel 11",
+                 "iPhone 17 Pro", "iPhone 17 Pro Max", "M4 Max", "Mac16,9"]
+        self.assertEqual(len({ca.device_key(x) for x in apart}), len(apart))
+
+    def test_engines(self):
+        for words, want in ((("LiteRT-LM", "GPU"), ("litert-lm", "gpu", None)), (("litert-lm-cpu-ynnpack", None), ("litert-lm", "cpu", "ynnpack")),
+                            (("llama.cpp", "Metal"), ("llama.cpp", "gpu", "metal")), (("llama.cpp-npu", None), ("llama.cpp", "npu", None)),
+                            (("ExecuTorch XNNPACK", None), ("executorch", "cpu", "xnnpack")), (("mlx-swift", None), ("mlx", "gpu", "Swift package")),
+                            (("mlx-lm", None), ("mlx", "gpu", "Python package")), (("MLX", None), ("mlx", "gpu", None)),
+                            (("llama.cpp", None), ("llama.cpp", None, None)), (("core-ai-ane", None), ("core-ai", "npu", "ane"))):
+            self.assertEqual(ca.engine_of(*words), want)
+        with self.assertRaises(ca.CannotCompare):
+            ca.engine_of("LiteRT-LM", "TPU")
+
+    def test_runs(self):
+        for word, want in (("1", "first"), ("2", "later"), ("cold", "first"), ("Warm", "later"), ("second run", "later"),
+                           ("first ever", "first-ever"), ("True", "first"), ("False", "later")):
+            self.assertEqual(ca.run_of(word), want)
+        with self.assertRaises(ca.CannotCompare):
+            ca.run_of("average")
+
+
+class Numbers(unittest.TestCase):
+    def test_decimal_mark(self):
+        self.assertEqual(ca.decimal_mark(["152,7", "2.384,6"], "f"), ",")
+        self.assertEqual(ca.decimal_mark(["152.7", "2,384"], "f"), ".")
+        self.assertEqual(ca.decimal_mark(["2,384,000"], "f"), ".")
+        for texts in (["152,7", "73.9"], ["2,384"]):
+            with self.assertRaises(ca.CannotCompare):
+                ca.decimal_mark(texts, "f")
+        self.assertEqual([ca.number(x, ",") for x in ("2.384,6", "2.384", "48,3", "2 384,6")], [2384.6, 2384, 48.3, 2384.6])
+        self.assertEqual([ca.number(x) for x in ("2,384.6", "OOM", "", None, True, "nan")], [2384.6] + [None] * 5)
+
+    def test_headers(self):
+        for header, want in (("TTFT (s)", ("ttft", "s")), ("ttft_ms", ("ttft", "ms")), ("decode_tps", ("decode", "tok/s")),
+                             ("Prefill [tok/s]", ("prefill", "tok/s")), ("Peak memory GB", ("peak memory", "GB")),
+                             ("Prompt tokens", ("prompt tokens", None)), ("TTFT (median)", ("ttft", None))):
+            self.assertEqual(ca.split_header(header), want)
+
+
+class PublicSittings(Case):
+    """Two sittings of one phone, three days apart, both in results/summary/device-runs.csv."""
+
+    def test_two_sittings_counted_again_by_other_code(self):
+        code, text, rows = self.bench(RUNS, "--where", f"campaign={OLD}", "--ours-where", f"campaign={NEW}")
+        self.assertEqual(code, 1, text)
+        self.assertNotIn("no row of ours", {r["result"] for r in rows})
+        columns = {"decode": "decode_tps", "prompt speed": "prefill_tps", "first token": "ttft_ms"}
+
+        def plain(campaign):
+            cells = {}
+            for r in sitting(campaign):
+                if arm_row([r])["n"]:
+                    cells.setdefault((r["model_id"], r["runtime"], r["task"], r["cold_run"]), []).append(r)
+            return cells
+        old, new, seen = plain(OLD), plain(NEW), 0
+        self.assertLess(set(old), set(new))   # one row of the older sitting has no run that counts
+        for (model, runtime, task, cold), theirs in old.items():
+            for label, column in columns.items():
+                a, b = ([float(r[column]) for r in side if r[column]] for side in (theirs, new[(model, runtime, task, cold)]))
+                if not a or not b:
+                    continue
+                family = "llama.cpp cpu" if runtime == "llama.cpp" else runtime.replace("-cpu", " cpu").replace("-gpu", " gpu")
+                hit, = [r for r in rows if (r["model"], r["runtime"], r["task"], r["number"]) == (model, family, task, label)
+                        and r["run"].startswith("first" if cold == "True" else "second")]
+                ma, mb = statistics.median(a), statistics.median(b)
+                far = abs(mb - ma) > 0.05 * ma
+                inside = min(b) <= ma <= max(b) and (max(b) - min(b)) <= 0.15 * mb
+                word = "agree" if not far else "close" if inside else "differ"
+                if runtime == "llama.cpp":  # between the two nights it had another version
+                    word = "not compared"
+                    self.assertEqual(hit["first_difference"], "version: b12986 theirs, b13368 ours")
+                self.assertEqual((float(hit["theirs"]), float(hit["ours"]), hit["result"]), (round(ma, 3), round(mb, 3), word), hit)
+                seen += word != "not compared"
+        self.assertEqual(seen, sum(r["number"] in columns and r["result"] != "not compared" for r in rows))
+        self.assertGreater(seen, 30)
+
+    def test_decode_is_the_number_of_the_tables(self):
+        """Where a table shows a phone's median, this program compares the same median."""
+        _, _, rows = self.bench(RUNS, "--where", f"campaign={OLD}", "--ours-where", f"campaign={NEW}")
+        cells, seen = {}, 0
+        for r in sitting(NEW):
+            cells.setdefault((r["model_id"], r["task"], "gpu" if "gpu" in r["runtime"] else "cpu"), []).append(r)
+        for (model, task, accel), runs in cells.items():
+            a = arm_row(runs)
+            hit = {r["number"]: float(r["ours"]) for r in rows if r["model"] == model and r["task"] == task
+                   and r["runtime"].endswith(accel) and r["run"].startswith("first")}
+            if hit:
+                self.assertEqual((hit["decode"], hit["prompt speed"]), (round(a["cold_median"], 3), round(a["prefill"], 3)))
+                seen += 1
+        self.assertEqual((len(cells), seen), (13, 11))   # one has no run that counts, one is not in the older sitting
+
+    def renamed(self, name, rows):
+        """The same runs as another set's: a results folder of its own, whose records carry other names."""
+        out = []
+        for r in rows:
+            new = r["source"].replace(".json", "_theirs.json")
+            path = os.path.join(self.dir, "their", new)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            if not os.path.exists(os.path.join(ROOT, r["source"])):
+                self.skipTest("the raw records are not here")
+            shutil.copy(os.path.join(ROOT, r["source"]), path)
+            out.append(dict(r, source=new))
+        return self.table(f"their/results/summary/{name}", out)
+
+    def test_planted_change(self):
+        rows = sitting(NEW)
+        code, text, got = self.bench(self.renamed("same.csv", rows), "--ours-where", f"campaign={NEW}")
+        self.assertEqual((code, {r["result"] for r in got}), (0, {"agree", "not compared"}), text)
+        for r in got:  # llama.cpp's short chats hold no command, so nobody knows their threads
+            self.assertEqual(r["result"] == "not compared", (r["runtime"], r["task"]) == ("llama.cpp cpu", "short-chat"), r)
+            self.assertEqual("threads (neither side)" in r["not_known"], r["result"] == "not compared")
+        planted = [dict(r, decode_tps=float(r["decode_tps"]) * 1.12) if r["runtime"] == "litert-lm-gpu" and "Qwen3.5" in r["model_id"]
+                   and r["task"] == "short-chat" else r for r in rows]
+        code, text, got = self.bench(self.renamed("planted.csv", planted), "--ours-where", f"campaign={NEW}")
+        self.assertEqual(code, 1, text)
+        bad = [r for r in got if r["result"] not in ("agree", "not compared")]
+        self.assertEqual([(r["model"], r["runtime"], r["task"], r["number"], r["result"], r["diff_pct"]) for r in bad],
+                         [("litert-community/Qwen3.5-0.8B", "litert-lm gpu", "short-chat", "decode", "differ", "-10.71")])
+        self.assertEqual(bad[0]["first_difference"], "none, all known ones are the same")
+
+    def test_a_measurement_is_not_compared_with_itself(self):
+        code, text, rows = self.bench(RUNS, "--where", f"campaign={NEW}", "--ours-where", f"campaign={NEW}")
+        self.assertEqual((code, {r["result"] for r in rows}), (3, {"no row of ours"}), text)
+        code, text, rows = self.bench(self.table("copy.csv", sitting(NEW)), "--ours-where", f"campaign={NEW}")
+        self.assertEqual((code, {r["result"] for r in rows}), (3, {"no row of ours"}), text)
+
+    def test_another_device_matches_nothing(self):
+        rows = [dict(r, device="Pixel 11 Pro", source=r["source"] + "x") for r in sitting(OLD)]
+        code, text, got = self.bench(self.table("other.csv", rows), "--ours-where", "device=SM-S942Q")
+        self.assertEqual((code, {r["result"] for r in got}), (3, {"no row of ours"}), text)
+        self.assertIn("ours has no Pixel 11 Pro. It has: SM-S942Q", text)
+
+    def test_the_folder_of_one_run(self):
+        """A run's folder gives the same rows as the table made from it."""
+        if not os.path.isdir(os.path.join(ROOT, NEW)):
+            self.skipTest("the raw records are not here")
+        _, _, want = self.bench(RUNS, "--where", f"campaign={OLD}", "--ours-where", f"campaign={NEW}")
+        code, text, got = self.bench(os.path.join(ROOT, OLD), "--ours", os.path.join(ROOT, NEW))
+        keep = ("device", "model", "runtime", "task", "run", "number", "theirs", "ours", "result", "first_difference")
+        self.assertEqual(sorted([r[k] for k in keep] for r in got), sorted([r[k] for k in keep] for r in want), text)
+        self.assertEqual(code, 1)
+        self.assertEqual({r["our_record"].split("/")[-2] for r in got}, {"app-path-android"})
+
+    def test_the_unit_is_known_from_the_records(self):
+        """One phone on two days is one unit; a lab phone of the same model is another."""
+        if not all(os.path.isdir(os.path.join(ROOT, d)) for d in (OLD, NEW, LAB)):
+            self.skipTest("the raw records are not here")
+        _, text, rows = self.bench(RUNS, "--where", f"campaign={OLD}", "--ours-where", f"campaign={NEW}")
+        self.assertNotIn("device unit", text)
+        self.assertIn("none, all known ones are the same", {r["first_difference"] for r in rows})
+        _, text, rows = self.bench(RUNS, "--where", f"campaign={LAB}", "--ours-where", f"campaign={NEW}")
+        compared = [r for r in rows if r["ours"]]
+        self.assertGreater(len(compared), 10)
+        for r in compared:
+            self.assertRegex(r["all_differences"], r"device unit: SM-S942U1 \(DDP m1q-36\) unit [0-9a-f]{6} theirs, SM-S942Q unit [0-9a-f]{6} ours")
+
+    def test_a_command_without_a_thread_count_is_the_engines_default(self):
+        """LiteRT-LM's records hold the command and it names no thread count; llama.cpp's says -t 4, or there is no command."""
+        if not os.path.isdir(os.path.join(ROOT, NEW)):
+            self.skipTest("the raw records are not here")
+        _, text, rows = self.bench(RUNS, "--where", f"campaign={OLD}", "--ours-where", f"campaign={NEW}")
+        self.assertEqual({(r["runtime"], r["task"]) for r in rows if "threads" in r["not_known"]}, {("llama.cpp cpu", "short-chat")})
+        cpu = {(r["runtime"], r["model_id"]): dict(r, source="x.json") for r in sitting(NEW)
+               if r["runtime"] in ("litert-lm-cpu", "llama.cpp") and r["task"].startswith("long-") and "Qwen3.5" in r["model_id"]}.values()
+        theirs = {}
+        for word in ("4", "engine default", "Default"):
+            path = self.table("their.csv", [dict(r, Threads=word) for r in cpu])
+            columns = json.load(open(os.path.join(ca.MAPS, "device-runs.json"), encoding="utf-8"))
+            columns["columns"]["threads"] = "Threads"
+            columns.pop("counting", None)
+            _, text, rows = self.bench(path, "--map", self.file("map.json", columns), "--ours-where", f"campaign={NEW}")
+            theirs[word] = {r["runtime"]: r["not_known"] + r["all_differences"] for r in rows if r["ours"]}
+        self.assertIn("threads (not clear: 4 theirs, engine default ours)", theirs["4"]["litert-lm cpu"])
+        self.assertNotIn("threads", theirs["4"]["llama.cpp cpu"])
+        for word in ("engine default", "Default"):
+            self.assertNotIn("threads", theirs[word]["litert-lm cpu"])
+            self.assertIn("threads (not clear: engine default theirs, 4 ours)", theirs[word]["llama.cpp cpu"])
+
+    def test_the_clock_limit_is_a_condition(self):
+        """A CPU's number is compared when both limits were free at the start. How far the limit fell in the run does not count,
+        and the GPU's numbers do not follow it."""
+        for runtime in ("litert-lm-cpu", "litert-lm-gpu"):
+            rows = [r for r in sitting(NEW) if r["runtime"] == runtime and r["task"].startswith("long-context")]
+            for start, want in (("0.0", "agree"), ("4.9", "agree"), ("", "CPU clock limit (not in theirs)"),
+                                ("40", "CPU clock limit: 40 % down at the start theirs, not down at the start ours")):
+                changed = [dict(r, cpu_cap_start_drop_pct=start, cpu_cap_drop_pct="58") for r in rows]
+                _, text, got = self.bench(self.renamed("clock.csv", changed), "--ours-where", f"campaign={NEW}")
+                self.assertTrue(got and all(r["ours"] for r in got), text)
+                cpu = runtime.endswith("cpu") and want != "agree"
+                self.assertEqual({r["result"] for r in got}, {"not compared" if cpu else "agree"}, text)
+                self.assertTrue(want == "agree" or want in text, text)
+                self.assertEqual("differs and does not count here: CPU clock limit" in text, runtime.endswith("gpu") and start == "40")
+
+    def test_the_old_prompt_clock(self):
+        with open(RUNS, encoding="utf-8", newline="") as fh:
+            old = next(r for r in csv.DictReader(fh) if r["runtime"] == "llama.cpp" and r["platform"] == "mac" and r["task"] == "short-chat"
+                       and r["cold_run"] == "False" and r["timestamp"] < "2026-12-05")
+        theirs = self.table("theirs.csv", [dict(old, source="x.jsonl", timestamp="2026-12-20T00:00:00Z", run_flags="")])
+        for flags, left in (("prompt-clock-early", True), ("another,prompt-clock-early", True), ("", False)):
+            if flags.startswith("another") and "run_ended_n" in arm_row([old]):
+                continue  # there a flag nobody knows leaves the whole run out
+            _, text, rows = self.bench(theirs, "--ours", self.table("ours.csv", [dict(old, run_flags=flags)]))
+            self.assertEqual("prompt speed" in [r["number"] for r in rows], not left, text)
+            self.assertIn("decode", [r["number"] for r in rows])
+            self.assertEqual("prompt speed left out: until 2026-12-05" in text, left, text)
+
+    def test_what_a_reply_says_of_our_number_stands_beside_it(self):
+        run = next(r for r in sitting(NEW) if r["runtime"] == "litert-lm-cpu" and r["task"] == "short-chat" and arm_row([r])["n"])
+        theirs = self.table("theirs.csv", [dict(run, source="x.jsonl", timestamp="2026-12-20T00:00:00Z")])
+        for change, want in (({"text_check": "MARKED:reply-repeats-itself"}, "; the reply repeats itself"),
+                             ({"run_flags": "reply-stopped-58-of-128"}, "; the reply ended after 58 tokens (limit 128)"),
+                             ({"run_flags": "reply-in-portuguese"}, "; the reply is in Portuguese, to an English question"), ({}, "")):
+            _, text, rows = self.bench(theirs, "--ours", self.table("ours.csv", [dict(run, **change)]))
+            self.assertIn("decode", [r["number"] for r in rows])
+            self.assertEqual("; the reply " in text, bool(want), text)
+            self.assertIn(want, text)
+
+
+class CloudWeek(Case):
+    """The folder a weekly run on cloud phones leaves: records in app-path-*/ and a SESSION.json."""
+
+    def record(self, i, runtime, model, decode, low, task="short-chat"):   # a long input counts under any clock limit (cpu-cap-rule)
+        return {"schemaVersion": 1, "id": f"id-{runtime}-{i}", "runtime": runtime, "engineVersion": "v0.21.0",
+                "model": {"id": model, "quantization": "int8", "file": "a_qwen3_06b.litertlm", "sha256": "ab" * 32}, "task": task,
+                "timestamp": f"2026-12-24T01:0{i}:00Z",
+                "device": {"serialSha256": "c0ffee" * 10, "modelIdentifier": "SM-S942U1", "systemName": "Android", "systemVersion": "16", "ddp": {"deviceId": "m1q-36"}},
+                "conditions": {"cpusAllowedList": "0-7", "cpuMaxFreqMHz": {"policy0": {"min": low, "start": low, "hw": 1000, "cpus": "0-7"}},
+                               "contextTokens": 2048, "protocolFlags": ["cpu-capped"] if low < 1000 else [],
+                               "engineCommand": "./engine --num_cpu_threads=6 --x"},
+                "metrics": {"promptTokensPerSecond": 500.0, "decodeTokensPerSecond": decode, "coldRun": False, "promptTokenCount": 1024,
+                            "generatedTokenCount": 256, "firstTokenLatencyMS": 2000.0, "initialThermalState": "nominal"}}
+
+    def folder(self, schema):
+        base = "week/raw/2026-12-24-cloud-week-m1q-36-android"
+        for i in range(1, 4):
+            self.file(f"{base}/app-path-android/cpu_{i}.json", self.record(i, "litert-lm-cpu", "litert-community/Qwen3-0.6B", 30.0 + i, 700))
+            self.file(f"{base}/app-path-android/gpu_{i}.json", self.record(i, "litert-lm-gpu", "litert-community/Qwen3-0.6B", 60.0 + i, 1000))
+        self.file(f"{base}/SESSION.json", {"schema": schema, "state": "partial", "rows_without_number": [
+            {"row": "android llama.cpp unsloth/Qwen3-0.6B-GGUF native-benchmark-1024x256 runs=3", "reason": "the phone never came"}]})
+        return os.path.join(self.dir, base)
+
+    def their(self, **more):
+        both = dict(device="SM-S942U1", prefill=500, ttft=2000, run="second", threads=6, sha="ab" * 32, clock=31, **more)
+        return self.file("their.csv", SHEET + line(decode=32, **both) + line(accelerator="GPU", decode=62, **both)
+                         + line(**dict(both, runtime="llama.cpp", version="b13368")))
+
+    def test_a_run_of_cloud_phones(self):
+        folder = self.folder("cloud-week-session.v1")
+        code, text, rows = self.bench(self.their(), "--ours", folder)
+        self.assertEqual(code, 0, text)
+        self.assertEqual({r["runtime"]: r["result"] for r in rows},
+                         {"litert-lm cpu": "agree", "litert-lm gpu": "agree", "llama.cpp cpu": "no row of ours"})
+        self.assertIn("the clock limit fell in 3 of 3 runs, by up to 30 %", text)
+        self.assertIn("has no number: the phone never came", text)
+        self.assertIn("not known: device unit (not in theirs)", text)
+        self.assertEqual(self.bench(self.their(), "--ours", folder, "--need-all")[0], 2)
+        # the results folder above it, once with the records alone and once with the summary build_summary.py makes
+        week = os.path.join(self.dir, "week")
+        subprocess.run([sys.executable, os.path.join(HERE, "build_summary.py"), "--raw-dir", os.path.join(week, "raw"),
+                        "--out-dir", os.path.join(week, "summary")], check=True, stdout=subprocess.DEVNULL)
+        again = self.bench(self.their(), "--ours", week)
+        self.assertEqual(again[0], 0, again[1])
+        self.assertEqual([(r["runtime"], r["ours"], r["result"], r["all_differences"]) for r in again[2]],
+                         [(r["runtime"], r["ours"], r["result"], r["all_differences"]) for r in rows])
+
+    def test_only_the_runs_of_cloud_phones_count_under_a_low_limit(self):
+        """Two runs in one results folder: the one of cloud phones keeps its rule to itself."""
+        self.folder("cloud-week-session.v1")
+        other = "week/raw/2026-12-25-own-phone-android"
+        for i in range(1, 4):
+            record = self.record(i, "litert-lm-cpu", "litert-community/Qwen3-1.7B", 30.0 + i, 700)
+            self.file(f"{other}/app-path-android/cpu_{i}.json", dict(record, id=f"own-{i}"))
+        self.file(f"{other}/SESSION.json", {"schema": "another.v1"})
+        both = dict(device="SM-S942U1", decode=32, prefill=500, ttft=2000, run="second", threads=6, sha="ab" * 32, clock=30)
+        their = self.file("t.csv", SHEET + line(**both) + line(model="Qwen3 1.7B", **both))
+        _, text, rows = self.bench(their, "--ours", os.path.join(self.dir, "week"))
+        self.assertEqual([(r["model"], r["result"]) for r in rows], [("Qwen3 0.6B", "agree")] * 3 + [("Qwen3 1.7B", "no row of ours")], text)
+
+    def test_a_low_clock_limit_elsewhere(self):
+        folder = self.folder("another.v1")
+        code, text, rows = self.bench(self.their(), "--ours", folder)
+        self.assertEqual({r["runtime"]: r["result"] for r in rows}["litert-lm cpu"], "no row of ours", text)
+        self.assertIn("3 runs: the CPU's clock limit was too low (--include-cpu-capped counts such runs)", text)
+        code, text, rows = self.bench(self.their(), "--ours", folder, "--include-cpu-capped")
+        self.assertEqual({r["runtime"]: r["result"] for r in rows}["litert-lm cpu"], "agree", text)
+
+
+class Sheets(Case):
+    def test_verdicts_at_the_edge(self):
+        for value, want in ((20.0, "agree"), (21.0, "agree"), (19.0, "agree"), (21.02, "differ"), (18.98, "differ")):
+            code, text, rows = self.pair(line(), line(decode=value))
+            self.assertEqual((rows[0]["result"], code), (want, int(want == "differ")), text)
+        self.assertIn("-5.10 %" if "-5.10 %" in text else "-5.1 %", text)
+        self.assertEqual(self.pair(line(), line(decode=21.8), "--tolerance", "10")[0], 0)
+        self.assertEqual(self.pair(line(), line(decode=21.8), "--tolerance", "first_token=10")[0], 1)
+
+    def test_close_is_inside_our_own_runs(self):
+        def nights(*speeds):
+            return "".join(line(decode=v, date=f"2026-12-0{i}") for i, v in enumerate(speeds, 1))
+        runs = nights(19, 21, 21.5)   # the newest is compared: 21.5 beside 19.5, 10 %
+        code, text, rows = self.pair(line(decode=19.5), runs)
+        self.assertEqual((code, rows[0]["result"], rows[0]["ours_low"], rows[0]["ours_high"]), (0, "close", "19.0", "21.5"), text)
+        # outside the runs, or inside runs that lie too far apart, it differs
+        self.assertEqual(self.pair(line(decode=18.9), runs)[2][0]["result"], "differ")
+        code, text, rows = self.pair(line(decode=17), nights(15, 21, 21.5))
+        self.assertEqual((code, rows[0]["result"]), (1, "differ"))
+        self.assertIn("our own repeated runs lie 30 % apart", text)
+
+    def test_other_sittings_are_repeated_runs(self):
+        older = line(decode=19, date="2026-11-20") + line(decode=21, date="2026-12-01")
+        self.assertEqual(self.pair(line(decode=19.5), older)[2][0]["result"], "close")
+        # with another version they are not
+        self.assertEqual(self.pair(line(decode=19.5), line(decode=19, date="2026-11-20", version="0.20.0")
+                                   + line(decode=21))[2][0]["result"], "differ")
+
+    def test_our_row_is_chosen_by_conditions_and_date_never_by_the_number(self):
+        ours = line(decode=20, date="2026-11-01") + line(decode=30, date="2026-12-01")
+        code, _, rows = self.pair(line(), ours)
+        self.assertEqual((code, rows[0]["ours"], rows[0]["our_date"]), (1, "30.0", "2026-12-01"))
+        ours = line(decode=30, version="0.21.0", date="2026-11-01") + line(decode=20, version="0.22.0", date="2026-12-01")
+        code, _, rows = self.pair(line(), ours)
+        self.assertEqual((code, rows[0]["ours"]), (1, "30.0"))
+        code, _, rows = self.pair(line(run="second"), line(run="first", decode=20) + line(run="second", decode=40))
+        self.assertEqual((code, rows[0]["ours"]), (1, "40.0"))
+
+    def test_first_condition_that_differs(self):
+        for change, want in (({"version": "0.20.0"}, "version: 0.21.0 theirs, 0.20.0 ours"),
+                             ({"file": "b-qwen3.litertlm"}, "file: a-qwen3.litertlm theirs, b-qwen3.litertlm ours"),
+                             ({"threads": 8}, "threads: 4 theirs, 8 ours"),
+                             ({"run": "second"}, "first or second run: first of a process theirs, second or later in a process ours"),
+                             ({"version": "0.20.0", "threads": 8, "bits": "int4", "file": "b-qwen3.litertlm"}, "version: 0.21.0 theirs, 0.20.0 ours"),
+                             ({}, ALONE)):
+            code, text, rows = self.pair(line(), line(decode=30, **change))
+            self.assertEqual((code, rows[0]["result"], rows[0]["first_difference"]), (3, "not compared", want) if change else (1, "differ", want), text)
+            self.assertEqual(rows[0]["all_differences"].count(" theirs, "), len(change))
+            self.assertEqual("several conditions differ at once" in text, len(change) > 1)
+
+    def test_equal_numbers_under_other_conditions_are_no_agreement(self):
+        for change in ({"version": "0.20.0"}, {"version": ""}, {"file": "", "bits": ""}, {"threads": ""}, {"run": ""}, {"output": ""}, {"context": ""},
+                       {"clock": ""}, {"sha": ""}):
+            code, text, rows = self.pair(line(**change), line())
+            self.assertEqual((code, {r["result"] for r in rows}), (3, {"not compared"}), (change, text))
+            self.assertIn("Nothing to compare: their one row does not have", text)
+            self.assertNotRegex(text, r"(?i)agree\b(?!ment)")
+            self.assertEqual(text.strip().splitlines()[-1], "Nothing to compare.")
+        # one row that can be compared decides, and the other is counted
+        code, text, _ = self.pair(line() + line(model="LFM3 1.7B", version="0.20.0"), line() + line(model="LFM3 1.7B"))
+        self.assertEqual((code, text.strip().splitlines()[-1]), (0, "Nothing new differs. 1 of their rows was not compared."))
+        self.assertEqual(self.pair(line() + line(model="LFM3 1.7B", version="0.20.0"), line() + line(model="LFM3 1.7B"), "--need-all")[0], 2)
+
+    def test_one_task_name_over_two_lengths(self):
+        task = [self.file(n, "Task," + SHEET + "short-chat," + line(prompt=p)) for n, p in (("t.csv", 512), ("o.csv", 20))]
+        code, text, rows = self.bench(task[0], "--ours", task[1])
+        self.assertEqual((code, rows[0]["result"], rows[0]["first_difference"]), (3, "not compared", "prompt length: 512 theirs, 20 ours"), text)
+
+    def test_what_comes_after_the_prompt_does_not_go_with_its_speed(self):
+        def with_task(text):
+            return "Task," + SHEET + "chat," + text
+        theirs = self.file("t.csv", with_task(line(output=128)))
+        ours = self.file("o.csv", with_task(line(output=512, prefill=200, decode=30)))
+        _, text, rows = self.bench(theirs, "--ours", ours)
+        first = {r["number"]: r["first_difference"] for r in rows}
+        self.assertEqual(first["decode"], "output length: 128 theirs, 512 ours")
+        self.assertEqual(first["prompt speed"], ALONE, text)
+
+    def test_what_is_not_known_is_said(self):
+        head = "Device,Model,Runtime,Accelerator,Prompt tokens,Output tokens,Decode\n"
+        code, text, rows = self.bench(self.file("t.csv", head + "Pixel 8a,Qwen3 0.6B,LiteRT-LM,CPU,1024,256,30\n"),
+                                      "--ours", self.file("o.csv", SHEET + line()))
+        self.assertEqual(code, 3)
+        self.assertEqual(rows[0]["first_difference"], "none known. Not known: version (not in theirs), file (not in theirs), "
+                         "threads (not in theirs), first or second run (not in theirs), bits (not in theirs), context size (not in theirs), "
+                         "device unit (neither side), CPU clock limit (not in theirs)")
+        # "int4" beside a recipe is not the same bits, and not other bits either
+        _, _, rows = self.pair(line(bits="int4", file=""), line(bits="Q4_K_M", file="", decode=30))
+        self.assertIn("bits (not clear: int4 theirs, Q4_K_M ours)", rows[0]["not_known"])
+        _, _, rows = self.pair(line(bits="Q4_0", file=""), line(bits="Q4_K_M", file="", decode=30))
+        self.assertEqual(rows[0]["first_difference"], "bits: Q4_0 theirs, Q4_K_M ours")
+
+    def test_which_file(self):
+        for theirs, ours, want in (("int4", "Qwen3-0.6B_mixed_int4_ekv2048.litertlm", "not known"),
+                                   ("model.gguf", "Qwen3-0.6B-Q4_K_M.gguf", "not known"),
+                                   ("wi8_afp32", "Qwen3-0.6B_mixed_int4.litertlm", "differs"),
+                                   ("Qwen3-0.6B-Q4_K_M", "unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf", "same name"),
+                                   ("Qwen3-0.6B.litertlm", "Qwen3-0.6B_mixed_int4.litertlm", "differs"),
+                                   ("Qwen3-0.6B.task", "Qwen3-0.6B.litertlm", "differs")):
+            _, _, rows = self.pair(line(file=theirs, sha=""), line(file=ours, sha=""))
+            got = "differs" if "file: " in rows[0]["all_differences"] else "same name" if "file (same name, no sha256 on either side)" in rows[0][
+                "not_known"] else "not known" if "file (" in rows[0]["not_known"] else "same"
+            self.assertEqual(got, want, (theirs, ours))
+        for theirs, ours, want in (("ab" * 32, "", "file (same name, no sha256 on ours)"), ("", "ab" * 32, "file (same name, no sha256 on theirs)"),
+                                   ("abcdef12", "ab" * 32, "file (same name, no sha256 on theirs)")):
+            self.assertIn(want, self.pair(line(sha=theirs), line(sha=ours))[2][0]["not_known"])
+        # the same bytes under two names are one file
+        self.assertEqual(self.pair(line(file="x.litertlm", sha="ab" * 32), line(sha="AB" * 32))[0], 0)
+
+    def test_a_hub_commit_says_which_bytes(self):
+        head = SHEET[:-1] + ",Model revision\n"
+        for theirs, ours, want in (("a" * 40, "a" * 40, 0), ("a" * 40, "b" * 40, 3), ("a" * 40, "", 3), ("main", "main", 3)):
+            row = line(model="litert-community/Qwen3-0.6B", sha="")[:-1]
+            code, text, _ = self.bench(self.file("t.csv", head + f"{row},{theirs}\n"), "--ours", self.file("o.csv", head + f"{row},{ours}\n"))
+            self.assertEqual(code, want, text)
+
+    def test_two_files_never_become_one_number(self):
+        """Without a column for the bits, a file's or a model's name tells its rows apart, and two rows in one place give none."""
+        head = SHEET.replace(",Bits", "")
+        def row(model, decode, file=""):
+            return line(model=model, runtime="MLX", accelerator="GPU", file=file, bits="@", decode=decode).replace(",@", "")
+        for one, other in ((("mlx-community/Qwen3-0.6B-8bit", ""), ("mlx-community/Qwen3-0.6B-4bit", "")), (("Qwen3 0.6B int8", ""), ("Qwen3 0.6B int4", "")),
+                           (("Qwen3 0.6B", "Qwen3-0.6B-Q8_0.gguf"), ("Qwen3 0.6B", "Qwen3-0.6B-Q4_K_M.gguf"))):
+            theirs = self.file("t.csv", head + row(one[0], 316.87, one[1]) + row(other[0], 383.52, other[1]))
+            _, text, rows = self.bench(theirs, "--ours", self.file("o.csv", SHEET + line(model="Qwen3 0.6B", runtime="MLX", accelerator="GPU")))
+            self.assertEqual(sorted(r["theirs"] for r in rows if r["number"] == "decode"), ["316.87", "383.52"], text)
+        self.assertEqual([ca.bits_in_name(x) for x in ("Qwen3-0.6B-UD-Q4_K_M.gguf", "a/b-4bit", "x_dynamic_wi4b32_afp32.litertlm", "Qwen3.5-0.8B_mixed48_h1024",
+                                                       "LFM3-1.7B_mixed_int4_gpu_ekv2048", "gemma-4-E2B-it.litertlm", "Qwen3-4B", "phi-F16")],
+                         ["UD-Q4_K_M", "4bit", "wi4b32", "mixed48", "mixed_int4", None, None, "F16"])
+
+    def test_the_newer_of_two_sittings_of_theirs(self):
+        old, new = line(decode=30, date="2026-12-01"), line(date="2026-12-09")
+        for theirs in (old + new, new + old):
+            code, text, rows = self.pair(theirs, line())
+            self.assertEqual((code, rows[0]["theirs"]), (0, "20.0"), text)
+            self.assertIn("Left out: 1 earlier row of theirs", text)
+
+    def test_a_zero_is_said(self):
+        for value in ("0", "0.0", "-3.5"):
+            code, text, rows = self.pair(line(decode=value), line())
+            self.assertEqual((code, [r["number"] for r in rows]), (0, ["prompt speed", "first token"]))
+            self.assertIn(f"decode: theirs says {value}, and nobody can measure that", text)
+            self.assertIn(f"theirs says {value}", rows[0]["note"])
+            code, text, _ = self.pair(line(decode=value, prefill=value, ttft=value), line())
+            self.assertEqual(code, 3, text)
+            self.assertEqual(text.count(f"theirs says {value}, and nobody can measure that"), 3, text)
+
+    def test_mlx_has_two_packages(self):
+        mlx = {"accelerator": "GPU", "version": "0.32.5", "file": "", "threads": ""}
+        _, text, rows = self.pair(line(runtime="MLX", **mlx), line(runtime="mlx-swift", **mlx))
+        self.assertIn("backend (not in theirs)", rows[0]["not_known"])
+        _, text, rows = self.pair(line(runtime="MLX (Python package)", **mlx), line(runtime="mlx-swift", **mlx))
+        self.assertEqual((rows[0]["runtime"], rows[0]["all_differences"]),
+                         ("mlx gpu (Python package)", "backend: Python package theirs, Swift package ours"))
+        ours = line(runtime="mlx-swift", **mlx) + line(runtime="mlx-lm", **dict(mlx, decode=30.0))
+        _, _, rows = self.pair(line(runtime="MLX (Swift package)", **mlx), ours)
+        self.assertEqual(rows[0]["ours"], "20.0")
+        _, _, rows = self.pair(line(runtime="MLX", **mlx), ours)
+        self.assertIn("theirs does not say which backend, and ours has several", rows[0]["note"])
+
+    def test_lengths(self):
+        self.assertEqual(self.pair(line(prompt=1024), line(prompt=1359))[0], 3)
+        self.assertEqual(self.pair(line(output=128), line(output=256))[0], 3)
+        code, text, rows = self.pair(line(prompt=1042), line())   # LiteRT-LM fills 128 tokens at a time: 1,042 take one step more
+        self.assertEqual((code, rows[0]["first_difference"]), (3, "prompt length: 1,042 theirs, 1,024 ours"))
+        code, text, rows = self.pair(line(output=255), line())
+        self.assertEqual(code, 0)
+        self.assertIn("nearly the same: output length: 255 theirs, 256 ours", text)
+        code, text, _ = self.pair(line(prompt=2048), line())
+        self.assertIn("other lengths: theirs is 2,048 in, 256 out; ours has 1,024 in, 256 out", text)
+
+    def test_several_rows_of_ours_fit(self):
+        head = "Device,Model,Runtime,Accelerator,Prompt tokens,Output tokens,Decode\n"
+        code, text, rows = self.bench(
+            self.file("t.csv", head + "Pixel 8a,Qwen3 0.6B,LiteRT-LM,CPU,1024,256,20\n"), "--ours",
+            self.file("o.csv", SHEET + line(date="2026-12-03") + line(file="b-qwen3.litertlm", bits="int4", decode=40)))
+        self.assertEqual((code, rows[0]["ours"]), (3, "20.0"))
+        self.assertIn("theirs does not say which file, bits, and ours has several; the newest of the nearest is used", rows[0]["note"])
+
+    def test_rows_that_a_column_nobody_reads_tells_apart(self):
+        """Two rows of another set are never made into one number, whichever side they are on."""
+        head, page = SHEET[:-1] + ",Fan\n", os.path.join(self.dir, "p.html")
+        two = self.file("t.csv", head + line(decode=15)[:-1] + ",off\n" + line(decode=25)[:-1] + ",on\n")
+        one = self.file("o.csv", SHEET + line())
+        for form in ((), ("--table",)):
+            code, text, rows = self.bench(two, "--ours", one, "--html", page, *form)
+            self.assertEqual((code, [(r["result"], r["theirs"]) for r in rows]), (3, [("several rows in one place", "")]), text)
+            with open(page, encoding="utf-8") as fh:
+                for shown in (text, fh.read()):
+                    self.assertIn("2 rows (lines 2, 3) have the same conditions here, so no number is taken from them. They differ in Fan: off, on", shown)
+                    self.assertIn("Columns of theirs that are not read: Fan.", shown)
+                    self.assertNotIn("20.0", shown)
+        code, text, _ = self.bench(one, "--ours", two, "--table")
+        self.assertEqual(code, 3)
+        self.assertIn("Which of our 2 rows? 2 rows (lines 2, 3)", text)
+        self.assertIn("No other column tells them apart", self.pair(line(decode=15) + line(decode=25), line())[1])
+        # one row: what the column says stands under it
+        for form in ((), ("--table",)):
+            code, text, _ = self.bench(self.file("t.csv", head + line()[:-1] + ",on\n"), "--ours", one, "--html", page, *form)
+            self.assertEqual(code, 0)
+            with open(page, encoding="utf-8") as fh:
+                self.assertTrue("not read: Fan: on" in text and "not read: Fan: on" in fh.read(), text)
+
+    def test_the_last_line_counts_what_was_not_compared(self):
+        code, text, _ = self.pair(line() + line(device="Pixel 9"), line())
+        self.assertEqual((code, text.strip().splitlines()[-1]), (0, "Nothing new differs. 1 of their rows was not compared."))
+
+    def test_one_odd_row_does_not_stop_the_others(self):
+        code, text, rows = self.pair(line() + line(accelerator="TPU") + line(run="average") + line(decode="", prefill="", ttft=""), line())
+        self.assertEqual((code, [r["result"] for r in rows][3:]), (0, ["not read"] * 3), text)
+        self.assertIn("line 3 has the accelerator 'TPU', none of cpu, gpu, npu", text)
+        self.assertIn("line 5 holds no number", text)
+        self.assertEqual(self.pair(line() + line(accelerator="TPU"), line(), "--need-all")[0], 2)
+
+    def test_a_lab_phone_is_named(self):
+        _, text, rows = self.pair(line(), line(device="Pixel 8a (DDP akita-35)"))
+        self.assertEqual(rows[0]["our_device"], "Pixel 8a (DDP akita-35)")
+        self.assertIn("ours: Pixel 8a (DDP akita-35), line 2", text)
+
+    def test_no_partner_says_what_is_missing(self):
+        for theirs, want in ((line(device="Pixel 9"), "ours has no Pixel 9. It has: Pixel 8a"),
+                             (line(model="Qwen3 0.6B Base"), "ours has no Qwen3 0.6B Base on this device. Similar names: Qwen3 0.6B"),
+                             (line(accelerator="GPU"), "with litert-lm cpu, not with litert-lm gpu")):
+            code, text, rows = self.pair(theirs, line())
+            self.assertEqual((code, rows[0]["result"]), (3, "no row of ours"))
+            self.assertIn(want, text)
+
+    def test_missing_columns(self):
+        ours = self.file("o.csv", SHEET + line())
+        sheet = self.file("t.csv", "Model,Runtime,Accelerator,Prompt tokens,Decode\nQwen3 0.6B,LiteRT-LM,CPU,1024,20\n")
+        code, text, _ = self.bench(sheet, "--ours", ours)
+        self.assertEqual(code, 2)
+        self.assertIn("has no column for the device", text)
+        self.assertIn("Its columns: Model, Runtime, Accelerator, Prompt tokens, Decode", text)
+        self.assertEqual(self.bench(sheet, "--ours", ours, "--set", "device=Pixel 8a")[0], 3)
+        self.assertEqual(self.bench(sheet, "--ours", ours, "--set", "device=Pixel 8a", *GIVEN)[0], 0)
+        m = self.file("m.json", {"columns": {"device": "Phone", "model": "Model", "runtime": "Runtime", "decode": "Decode"}})
+        code, text, _ = self.bench(sheet, "--ours", ours, "--map", m)
+        self.assertEqual(code, 2)
+        self.assertIn("has no column 'Phone', which the map gives for device", text)
+        code, text, _ = self.bench(self.file("a.csv", "Device,Model,Runtime,Decode\nPixel 8a,Qwen3 0.6B,LiteRT-LM,20\n"), "--ours", ours)
+        self.assertEqual(code, 2)
+        self.assertIn("does not say whether LiteRT-LM ran on the cpu, the gpu or the npu", text)
+
+    def test_milliseconds_and_seconds(self):
+        ours = self.file("o.csv", SHEET + line(ttft=1000))
+        head = "Device,Model,Runtime,Accelerator,Prompt tokens,Output tokens,{}\nPixel 8a,Qwen3 0.6B,LiteRT-LM,CPU,1024,256,{}\n"
+        for column, value in (("TTFT (s)", "1.02"), ("ttft_ms", "1020"), ("First token [ms]", "1020")):
+            code, text, rows = self.bench(self.file("t.csv", head.format(column, value)), "--ours", ours, *GIVEN)
+            self.assertEqual((code, rows[0]["theirs"], rows[0]["result"]), (0, "1020.0", "agree"), text)
+        code, text, _ = self.bench(self.file("t.csv", head.format("TTFT", "1.02")), "--ours", ours)
+        self.assertEqual(code, 2)
+        self.assertIn("the unit of 'TTFT' is not said", text)
+        # a wrong unit is seen, and named as one
+        code, text, _ = self.bench(self.file("t.csv", head.format("TTFT (ms)", "1.02")), "--ours", ours, *GIVEN)
+        self.assertEqual(code, 1)
+        self.assertIn("a factor of about 1,000", text)
+
+    def test_the_unit_of_a_speed(self):
+        head = "Device,Model,Runtime,Accelerator,Prompt tokens,{}\nPixel 8a,Qwen3 0.6B,LiteRT-LM,CPU,1024,{}\n"
+        ours = self.file("o.csv", SHEET + line())
+        for column, value, theirs, read_as in (("Decode (ms/token)", "50", "20.0", False), ("Decode (s/tok)", "0.05", "20.0", False),
+                                               ("Decode (tok/s)", "20", "20.0", False), ("Decode", "50", "50.0", True)):
+            for form in ((), ("--table",)):
+                code, text, rows = self.bench(self.file("t.csv", head.format(column, value)), "--ours", ours, *GIVEN, *form)
+                self.assertEqual((code, rows[0]["theirs"]), (int(read_as), theirs), text)
+                self.assertEqual("Read as: the column 'Decode' names no unit; its numbers are taken as tok/s." in text, read_as, text)
+
+    def test_memory_units_and_kinds(self):
+        head = "Device,Model,Runtime,Accelerator,Prompt tokens,Output tokens,{}\nPixel 8a,Qwen3 0.6B,LiteRT-LM,CPU,1024,256,{}\n"
+        ours = self.file("o.csv", SHEET[:-1] + ",RSS (MB)\n" + line()[:-1] + ",2048\n")
+        self.assertEqual(self.bench(self.file("t.csv", head.format("RSS (GB)", "2")), "--ours", ours, *GIVEN)[0], 0)
+        for column, kind in (("Peak RSS (MB)", "resident peak"), ("Memory (MB)", "kind not said"), ("Peak memory (MB)", "peak")):
+            for value in ("2048", "999"):
+                code, text, rows = self.bench(self.file("t.csv", head.format(column, value)), "--ours", ours, *GIVEN)
+                self.assertEqual((code, rows[0]["result"], rows[0]["theirs"]), (3, "no number in common", ""), text)
+                self.assertIn(f"memory: not the same kind of memory: {kind} theirs, resident ours", text)
+
+    def test_decimal_commas(self):
+        ours = self.file("o.csv", SHEET + line(decode=48.3, prefill=2384.6))
+        head = "Device;Model;Runtime;Accelerator;Prompt tokens;Output tokens;Decode;Prefill\n"
+        code, text, rows = self.bench(self.file("t.csv", head + "Pixel 8a;Qwen3 0.6B;LiteRT-LM;CPU;1.024;256;48,3;2.384,6\n"), "--ours", ours, *GIVEN)
+        self.assertEqual((code, [r["theirs"] for r in rows]), (0, ["48.3", "2384.6"]), text)
+        quoted = head.replace(";", ",") + 'Pixel 8a,Qwen3 0.6B,LiteRT-LM,CPU,1024,256,"48,3","2384,6"\n'
+        self.assertEqual(self.bench(self.file("t.csv", quoted), "--ours", ours, *GIVEN)[0], 0)
+        code, text, _ = self.bench(self.file("t.csv", quoted.replace('"', "")), "--ours", ours)
+        self.assertEqual(code, 2)
+        self.assertIn("is a decimal comma inside a comma-separated file?", text)
+
+    def test_one_row_per_model_with_a_block_per_runtime(self):
+        wide = self.file("wide.csv", "Model,LiteRT decode,llama decode,llama TTFT\nQwen3 0.6B,20,OOM,2\n")
+        m = self.file("m.json", {"fixed": {"device": "Pixel 8a", "accelerator": "cpu", "prompt_tokens": 1024, "output_tokens": 256},
+                                 "columns": {"model": "Model"},
+                                 "per_row": [{"fixed": {"runtime": "LiteRT-LM"}, "columns": {"decode": "LiteRT decode"}},
+                                             {"fixed": {"runtime": "llama.cpp"}, "columns": {
+                                                 "decode": "llama decode", "first_token": {"column": "llama TTFT", "unit": "s"}}}]})
+        code, text, rows = self.bench(wide, "--map", m, "--ours", self.file("o.csv", SHEET + line() + line(runtime="llama.cpp", ttft=2000)), *GIVEN)
+        self.assertEqual((code, [(r["runtime"], r["number"], r["result"]) for r in rows]),
+                         (0, [("litert-lm cpu", "decode", "agree"), ("llama.cpp cpu", "first token", "agree")]), text)
+        self.assertIn("decode: theirs says 'OOM'", text)
+
+    def test_json_and_json_lines(self):
+        ours = self.file("o.csv", SHEET + line())
+        rec = {"phone": {"name": "Pixel 8a"}, "model": "Qwen3-0.6B", "engine": "LiteRT-LM", "backend": "CPU", "prompt tokens": 1024, "decode": 20.4}
+        m = self.file("m.json", {"rows": "data", "columns": {"device": "phone.name", "model": "model", "runtime": "engine", "accelerator": "backend",
+                                                            "prompt_tokens": "prompt tokens", "decode": "decode"}})
+        self.assertEqual(self.bench(self.file("t.json", {"data": [rec]}), "--map", m, "--ours", ours, *GIVEN)[0], 0)
+        self.assertEqual(self.bench(self.file("t.jsonl", json.dumps(rec) + "\n" + json.dumps(rec) + "\n"), "--map",
+                                    m, "--ours", ours)[0], 2)  # no "data" in it
+        one, other = (json.dumps(dict(rec, device="Pixel 8a", model=m)) for m in ("Qwen3-0.6B", "LFM3 1.7B"))
+        self.assertEqual(self.bench(self.file("t.jsonl", one + "\n" + other), "--ours", ours, *GIVEN)[0], 0)
+        self.assertEqual(self.bench(self.file("t.jsonl", one + "\n" + one), "--ours", ours, *GIVEN)[0], 3)
+
+    def test_their_own_run_numbers_and_dates(self):
+        code, text, rows = self.pair(line(run=1) + line(run=2, decode=40), line() + line(run="second", decode=40))
+        self.assertEqual((code, len({r["run"] for r in rows})), (0, 2), text)
+        self.assertIn("their run 1 is read as the first run of a process", text)
+        code, text, _ = self.pair(line(date="12/1/2026", decode=30) + line(date="12/9/2026"), line())
+        self.assertEqual(code, 0, text)
+        self.assertIn("their dates are not written as YYYY-MM-DD", text)
+
+
+class LlamaBench(Case):
+    def made(self, pairs, build=13368, threads=4, **more):
+        """v is the repetition that counts: the first of a prompt test, the second of a reply test."""
+        def runs(p, v):
+            return [v, v * 0.7, v * 0.8] if p else [v * 1.4, v, v * 0.9]
+        return [{"build_commit": "abc1234", "build_number": build, "backends": "CPU", "devices": "auto", "n_gpu_layers": -1,
+                 "model_filename": "/data/local/tmp/Qwen3-0.6B-Q4_K_M.gguf", "model_type": "qwen3 0.6B Q4_K - Medium",
+                 "n_threads": threads, "n_prompt": p, "n_gen": n, "n_depth": d, "test_time": "2026-12-20T00:00:00Z",
+                 "avg_ts": statistics.mean(runs(p, v)), "samples_ts": runs(p, v), **more} for p, n, d, v in pairs]
+
+    def go(self, path, *more, ours=None, counted="prefill 1 of 5; decode 2 of 5 after 3 prompt passes", depth=0):
+        """llama-bench names no phone, no hash and no context size: --set gives them."""
+        given = ("device=Pixel 8a", "file_sha256=" + "ab" * 32, "context=2048", "clock=0")
+        ours = ours or self.file("o.csv", SHEET[:-1] + ",Which repetition counts,Depth\n" + line(
+            runtime="llama.cpp", version="b13368", run="second", bits="Q4_K_M", decode=50, sha="ab" * 32,
+            file="unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf", prefill=300, ttft="")[:-1] + f",{counted},{depth}\n")
+        return self.bench(path, *(x for g in given for x in ("--set", g)), "--ours", ours, *more)
+
+    def test_json_and_csv(self):
+        tests = self.made([(1024, 0, 0, 303.0), (0, 256, 0, 49.0)])
+        as_json = self.file("b.json", tests)
+        as_csv = self.table("b.csv", [{k: v for k, v in t.items() if k != "samples_ts"} for t in tests])
+        code, text, rows = self.go(as_json)
+        self.assertEqual((code, [(r["number"], r["theirs"], r["result"]) for r in rows]),
+                         (0, [("decode", "49.0", "agree"), ("prompt speed", "303.0", "agree")]), text)
+        self.assertIn("map llama-bench", text)
+        self.assertIn("one repetition is taken", text)
+        self.assertEqual((rows[0]["all_differences"], rows[0]["not_known"]), ("", "device unit (neither side)"), text)
+        for ours in ("prefill 1 of 5; decode 2 of 5", "prefill mean of 5; decode mean of 5"):  # the CSV holds a mean and does not say of how many
+            code, text, rows = self.go(as_csv, counted=ours)
+            self.assertEqual((code, rows[0]["result"], rows[0]["all_differences"]), (3, "not compared", ""), text)
+            self.assertIn("which repetition counts (not clear: ", rows[0]["not_known"])
+        self.assertEqual(self.go(as_csv, "--set", "counted=mean of 5", counted="mean of 5")[0], 1)  # 257 and 54 beside 300 and 50
+        for counted, depth, want in (("", 0, "which repetition counts (not in ours)"),
+                                     ("prefill 1 of 5; decode 2 of 5 after 3 prompt passes", "", "tokens before the reply (not in ours)")):
+            code, text, rows = self.go(as_json, counted=counted, depth=depth)
+            self.assertEqual((code, rows[0]["result"], rows[0]["not_known"]), (3, "not compared", f"device unit (neither side), {want}"), text)
+        code, text, _ = self.bench(as_json, "--ours", self.file("o.csv", SHEET + line()))
+        self.assertEqual(code, 2)
+        self.assertIn("--set device=", text)
+
+    def test_conditions(self):
+        path = self.file("b.json", self.made([(1024, 0, 0, 303.0), (0, 256, 1024, 40.0)], build=13000, threads=6))
+        code, text, rows = self.go(path)
+        self.assertEqual((code, rows[0]["first_difference"]), (3, "version: b13000 theirs, b13368 ours"))
+        self.assertIn("threads: 6 theirs, 4 ours", text)
+
+    def own_run(self):
+        """(a llama.cpp record of our phone, the tests that llama-bench wrote into its log)."""
+        folder = os.path.join(ROOT, NATIVE, "app-path-android")
+        for name in sorted(os.listdir(folder)):
+            if name.startswith("llama.cpp") and name.endswith(".json"):
+                with open(os.path.join(folder, name), encoding="utf-8") as fh:
+                    record = json.load(fh)
+                with open(os.path.join(folder, record["provenance"]["rawLog"]), encoding="utf-8") as fh:
+                    return record, [t for block in re.findall(r"(?ms)^\[$.*?^\]$", fh.read()) for t in json.loads(block)]
+
+    def beside_own(self, record, tests, *more, clock=0):
+        """The tests as somebody's file, one a line, beside our rows of that night."""
+        path = self.file("theirs.jsonl", "".join(json.dumps(t) + "\n" for t in tests))
+        return self.bench(path, "--ours", os.path.join(ROOT, NATIVE), "--include-cpu-capped", "--set", "device=SM-S942Q", "--set",
+                          f"clock={clock}", "--set", "file_sha256=" + record["model"]["sha256"], *more)
+
+    def test_a_windows_launch_of_five_passes(self):
+        """Our number is the page's, the middle one of passes 2 to 4, beside that of the first passes; no pass is called a first run after an install."""
+        some = sitting("results/raw/2026-11-10-windows-qos-e2b-litert")[0]
+        def table(day):
+            return self.table(f"{day}.csv", [dict(some, campaign=f"results/raw/{day}-w", source=f"{day}.jsonl", source_record=f"{at} {i}",
+                                                  timestamp=f"{day}T{at:02}:00:00Z", first_ever="", cold_run=str(i == 1), run_flags="", text_check="",
+                                                  decode_tps=str(speed), counted_pass="5", launch_pass=str(i))
+                                             for at in (1, 2, 3) for i, speed in enumerate((20, 100, 101, 102, 150), 1)])
+        _, text, _ = self.bench(table("2026-12-24"), "--ours", table("2026-12-25"))
+        self.assertEqual(re.findall(r"decode +([\d.]+) theirs +([\d.]+) ours", text), [("20.0", "20.0"), ("101.0", "101.0")], text)
+        self.assertNotIn("after an install", text)
+
+    def test_a_native_row_and_its_twin(self):
+        """A llama-bench file with every condition of our own native row stands beside it, and its number is the repetition ours is."""
+        record, tests = self.own_run()
+        prompt, reply = (t["samples_ts"] for t in tests)
+        code, text, rows = self.beside_own(record, tests)
+        self.assertEqual((code, [(r["number"], float(r["theirs"]), r["result"]) for r in rows]),
+                         (0, [("decode", round(reply[1], 3), "agree"), ("prompt speed", round(prompt[0], 3), "agree")]), text)
+        self.assertEqual({(r["all_differences"], r["not_known"]) for r in rows}, {("", "device unit (not in theirs)")}, text)
+        short = [dict(t, samples_ts=t["samples_ts"][:k], avg_ts=statistics.mean(t["samples_ts"][:k])) for t, k in zip(tests, (1, 2))]
+        self.assertEqual([r["theirs"] for r in self.beside_own(record, short)[2]], [r["theirs"] for r in rows])   # -r 1 and -r 2
+
+    def test_a_native_row_and_another_pass(self):
+        record, tests = self.own_run()
+        first = [dict(t, samples_ts=t["samples_ts"][:1], avg_ts=t["samples_ts"][0]) for t in tests]
+        no_list = [{k: v for k, v in t.items() if k != "samples_ts"} for t in tests]
+        for theirs, more, differs, unknown in (
+                (first, (), "which repetition counts: prefill 1 of 1; decode first of 1 theirs, prefill 1 of 5; decode 2 of 5 ours", ""),
+                (no_list, ("--set", "counted=mean of 5"), "which repetition counts: mean of 5 theirs, prefill 1 of 5; decode 2 of 5 ours", ""),
+                (no_list, (), "", "which repetition counts (not clear: "),
+                (tests, ("--set", "threads=6"), "threads: 6 theirs, 4 ours", ""),
+                (tests, ("--set", "context=4096"), "context size: 4,096 theirs, 1,280 ours", ""),
+                ([dict(t, n_ubatch=64) for t in tests], (), "", "settings (n_ubatch=64 theirs, not in ours)"),
+                (tests, ("--set", "settings=taskset 7c"), "", "settings (taskset 7c theirs, not in ours)"),
+                ([dict(t, n_ubatch=64) for t in tests], ("--set", "settings=taskset 7c"), "", "settings (taskset 7c n_ubatch=64 theirs, not in ours)")):
+            code, text, rows = self.beside_own(record, theirs, *more)
+            self.assertEqual((code, {r["result"] for r in rows}, {r["all_differences"] for r in rows}), (3, {"not compared"}, {differs}), text)
+            self.assertIn(unknown, rows[0]["not_known"], text)
+
+    def test_a_test_that_ran_after_others(self):
+        """The passes before it have warmed the phone, whatever they were: repetition 1 of the second test is no first pass."""
+        record, (prompt, reply) = self.own_run()
+        for tests, said in (([dict(prompt, n_prompt=512), prompt, reply], "prefill 1 of 5 after 5 other passes"),
+                            ([dict(prompt, n_threads=6), prompt, reply], "prefill 1 of 5 after 5 other passes"),
+                            ([dict(prompt, model_filename="other-1B-Q8_0.gguf"), prompt, reply], "prefill 1 of 5 after 5 other passes"),
+                            ([dict(prompt, n_gen=256), prompt, reply], "prefill 1 of 5 after 5 other passes"),
+                            ([reply, prompt], "prefill 1 of 5 after 5 other passes"),
+                            ([prompt, dict(reply, n_gen=64), reply], "decode 2 of 5 after 5 other passes"),
+                            ([prompt, dict(reply, n_depth=0), reply], "decode 2 of 5 after 5 other passes")):
+            code, text, rows = self.beside_own(record, tests)
+            self.assertEqual((code, [r for r in rows if r["result"] in ("agree", "close", "differ")]), (3, []), text)
+            self.assertTrue(any(said in r["all_differences"] for r in rows), (said, text))
+        # a prompt test with a repetition that holds no speed has run all the same, and the reply comes after no other test
+        _, text, rows = self.beside_own(record, [dict(prompt, samples_ts=[0] + prompt["samples_ts"][1:]), reply])
+        self.assertIn("prefill mean of unknown; decode 2 of 5", rows[0]["not_known"], text)
+        self.assertNotIn("other passes", text)
+        # a prompt test at a depth, before the reply test of the same command
+        self.assertEqual(self.beside_own(record, [dict(prompt, n_depth=1024), reply])[0], 3)
+
+    def test_every_option_is_named(self):
+        """An option at another value than llama-bench's own, and one that this tool has never seen, keep a row out by name."""
+        record, tests = self.own_run()
+        for change, said in ((dict(flash_attn=0), "flash_attn=0"), (dict(flash_attn=False), "flash_attn=False"), (dict(flash_attn=1), "flash_attn=1"),
+                             (dict(backends="Vulkan", n_gpu_layers=0), "n_gpu_layers=0"), (dict(n_gpu_layers=10), "n_gpu_layers=10"),
+                             (dict(load_mode="none"), "load_mode=none"), (dict(split_mode="row"), "split_mode=row"), (dict(type_k="q8_0"), "type_k=q8_0"),
+                             (dict(poll=0), "poll=0"), (dict(cpu_mask="0xf0", cpu_strict=True), "cpu_mask=0xf0 cpu_strict=True"),
+                             (dict(no_op_offload=1), "no_op_offload=1"), (dict(shiny=3), "shiny=3 (an option that is not known here)")):
+            code, text, rows = self.beside_own(record, [dict(t, **change) for t in tests])
+            self.assertEqual((code, {r["result"] for r in rows}, {r["all_differences"] for r in rows}), (3, {"not compared"}, {""}), text)
+            self.assertIn(f"settings ({said} theirs, not in ours)", rows[0]["not_known"])
+        for change in (dict(flash_attn=-1), dict(backends="OpenCL", n_gpu_layers=99, devices="none"), dict(shiny=None), dict(shiny="")):
+            self.assertEqual(self.beside_own(record, [dict(t, **change) for t in tests])[0], 0, change)
+        old = dict(build_number=8999, flash_attn=False)   # until then llama-bench left it off by itself
+        self.assertEqual([ca._bench_settings(dict(tests[0], **x)) for x in (old, dict(old, build_number=9000), dict(old, build_number=None))],
+                         [None, "flash_attn=False", "flash_attn=False"])
+
+    def test_our_own_logs_run_on_the_values_of_the_table(self):
+        """A new llama.cpp may bring an option or another value of its own: then this test names it, and the table follows."""
+        odd, seen = set(), 0
+        for path in glob.glob(os.path.join(ROOT, "results/raw/*-android/app-path-android/llama.cpp*_native-benchmark-*.log")):
+            with open(path, encoding="utf-8", errors="replace") as fh:
+                for block in re.findall(r"(?ms)^\[$.*?^\]$", fh.read()):
+                    for test in json.loads(block):
+                        seen += 1
+                        odd.add((ca._bench_settings(test), "npu" if "HTP" in str(test.get("devices")) else ""))
+        self.assertGreater(seen, 0)
+        self.assertLessEqual(odd, {(None, ""), ("n_ubatch=1024", "npu")})
+
+    def test_a_run_whose_launches_had_other_threads(self):
+        record, tests = self.own_run()
+        record["conditions"]["launches"][1]["engineCommand"] = record["conditions"]["launches"][1]["engineCommand"].replace("-t 4", "-t 6")
+        row = SimpleNamespace(record=("r.json", None), side=SimpleNamespace(roots=[self.dir]), accel="cpu", threads=None, revision=None,
+                              file_sha256="ab", context=None, chip=None, depth=1024, prompt_tokens=1024, output_tokens=256,
+                              counted="prefill 1 of 5; decode 2 of 5", settings=None)
+        record["conditions"].update(contextTokens="llama-bench-managed", ubatch="1024")
+        self.file("r.json", record)
+        ca.from_record(row)
+        self.assertEqual((row.threads, row.context, row.settings), (None, 1280, "n_ubatch=1024"))
+
+    def test_words_for_the_repetition(self):
+        ours = "prefill 1 of 5; decode 2 of 5"
+        for a, b, want in ((ours, ours, ca.SAME), (ours, "prefill 1 of 1; decode 2 of 2", ca.SAME), ("Prompt: 1 of 5; Reply: 2 of 5", ours, ca.SAME),
+                           ("prefill 1 of 5; decode 3 of 5", ours, ca.DIFFERS), (ours + " after 5 prompt passes", ours, ca.DIFFERS),
+                           ("prefill 1 of 5; decode first of 1", ours, ca.DIFFERS), ("mean of 5", ours, ca.DIFFERS),
+                           ("mean of 5", "prefill mean of 5; decode mean of 5", ca.SAME), ("mean of 5", "mean of 3", ca.DIFFERS),
+                           ("prefill 1 of 5", ours, ca.UNKNOWN), (None, ours, ca.UNKNOWN), (None, None, ca.UNKNOWN),
+                           ("mean of 5 without the first", "mean of 5", ca.UNKNOWN), ("best of 5", ours, ca.UNKNOWN),
+                           ("prefill 1 of 5 after 5 other passes; decode 2 of 5", ours, ca.DIFFERS),
+                           (ours + " after 5 prompt passes and 5 other passes", ours + " after 5 prompt passes", ca.DIFFERS),
+                           (ours + " after a pause of 5 passes", ours, ca.UNKNOWN), (ours + " after 5 prompt passes",) * 2 + (ca.SAME,),
+                           ("decode mean, no log; prefill mean, no log",) * 2 + (ca.UNKNOWN,)):
+            rows = [SimpleNamespace(counted=c, medians={("prefill", None): 1.0, ("decode", None): 1.0}) for c in (a, b)]
+            self.assertEqual(ca.status("counted", *rows), want, (a, b))
+            self.assertEqual(ca.status("counted", *rows[::-1]), want, (b, a))
+        # a phase that only one side measured is no condition
+        rows = [SimpleNamespace(counted=c, medians={(f, None): 1.0 for f in m}) for c, m in (("prefill 1 of 5", ["prefill"]), (ours, ["prefill", "decode"]))]
+        self.assertEqual(ca.status("counted", *rows), ca.SAME)
+
+    def test_the_app_has_no_repetitions(self):
+        """On the Mac and the iPhone the app times llama.cpp itself: `run` says which of its calls a row is."""
+        def row(platform, counting=True):
+            return SimpleNamespace(platform=platform, side=SimpleNamespace(counting=counting), family="llama.cpp", accel="gpu", depth=None,
+                                   task="native-benchmark-1024x256", counted=None)
+        for a, b, want in ((row("mac"), row("mac"), ""), (row("ios"), row("ios"), ""), (row("android"), row("android"), "out"),
+                           (row("mac", False), row("mac"), "out")):
+            self.assertEqual(ca.weighs("counted", a, b), want)
+
+    def test_a_number_that_found_its_partner_is_not_listed_again(self):
+        path = self.file("b.json", self.made([(1024, 0, 0, 303.0), (0, 256, 0, 49.0), (128, 0, 0, 200.0)]))
+        code, text, rows = self.go(path)
+        self.assertEqual([r["result"] for r in rows], ["agree", "agree", "no row of ours"], text)   # the prompt test of 128 tokens
+        path = self.file("b.json", self.made([(1024, 0, 0, 303.0), (0, 256, 0, 49.0), (0, 64, 0, 49.0)]))
+        self.assertEqual([r["result"] for r in self.go(path)[2]],
+                         ["agree", "agree", "no row of ours"])
+
+    def test_settings_repeats_and_joint_tests(self):
+        # two micro-batch sizes are two rows, and ours says none; the same command twice gives no number
+        path = self.file("b.json", self.made([(1024, 0, 0, 303.0)], n_ubatch=512) + self.made([(1024, 0, 0, 150.0)], n_ubatch=64))
+        code, text, rows = self.go(path)
+        self.assertEqual((code, sorted((r["theirs"], r["runtime"]) for r in rows)),
+                         (3, [("150.0", "llama.cpp cpu (n_ubatch=64)"), ("303.0", "llama.cpp cpu (n_ubatch=512)")]), text)
+        self.assertRegex(rows[0]["not_known"], r"settings \(n_ubatch=\d+ theirs, not in ours\)")
+        path = self.file("b.json", self.made([(1024, 0, 0, 303.0)]) + self.made([(1024, 0, 0, 297.0)]))
+        code, text, rows = self.go(path)
+        self.assertEqual((code, [(r["result"], r["theirs"]) for r in rows]), (3, [("no number in common", "")]), text)
+        self.assertRegex(text, r"prompt speed: theirs has 2 rows for it \(lines \d+, \d+\), so none is taken")
+        # each reply test goes with the prompt of its own depth; -pg measures neither speed
+        path = self.file("b.json", self.made([(1024, 0, 0, 303.0), (0, 256, 1024, 49.0), (128, 0, 0, 200.0), (0, 256, 128, 60.0),
+                                              (1024, 256, 0, 120.0)]))
+        code, text, rows = self.go(path, depth=1024, counted="prefill 1 of 5; decode 2 of 5")
+        self.assertEqual([(r["task"], r["result"]) for r in rows], [
+            ("native-benchmark-1024x256", "agree"), ("native-benchmark-1024x256", "agree"),
+            ("native-benchmark-128x256", "no row of ours"), ("", "not read")], text)
+
+    def test_accelerator(self):
+        for more, want in (({"devices": "GPUOpenCL", "backends": "OpenCL,HTP", "n_gpu_layers": 99}, "llama.cpp gpu (opencl)"),
+                           ({"devices": "HTP0", "backends": "OpenCL,HTP", "n_gpu_layers": 99}, "llama.cpp npu (hexagon)"),
+                           ({"backends": "MTL,BLAS", "n_gpu_layers": 99}, "llama.cpp gpu (metal)"),
+                           ({"backends": "MTL,BLAS", "n_gpu_layers": 0}, "llama.cpp cpu (n_gpu_layers=0)"),
+                           ({"backends": "MTL,BLAS", "n_gpu_layers": 0, "no_op_offload": 1}, "llama.cpp cpu"),
+                           ({"backends": "MTL,BLAS", "n_gpu_layers": 99, "devices": "none"}, "llama.cpp cpu")):
+            path = self.file("b.json", self.made([(1024, 0, 0, 303.0)], **more))
+            self.assertEqual(self.go(path)[2][0]["runtime"], want)
+
+
+class Table(Case):
+    """--table: numbers side by side only under equal conditions, else one question and no number."""
+
+    def show(self, theirs, ours, *more):
+        """(exit code, what stands under the same conditions, what cannot be compared, the page)."""
+        page = os.path.join(self.dir, "t.html")
+        code, text, _ = self.bench(self.file("t.csv", SHEET + theirs), "--ours", self.file("o.csv", SHEET + ours), "--table", "--html", page, *more)
+        with open(page, encoding="utf-8") as fh:
+            page = fh.read()
+        upper, _, lower = text.partition("CANNOT BE COMPARED")
+        return code, upper, lower, page
+
+    def test_equal_rows_above_and_one_question_for_each_other(self):
+        code, upper, lower, page = self.show(line(decode=20.5, prefill=111) + line(model="LFM3 1.7B", version="0.20.0", threads=6, decode=77.7, prefill=333),
+                                             line(decode=23.5, prefill=112) + line(model="LFM3 1.7B", decode=88.8, prefill=444))
+        self.assertEqual(code, 1)
+        self.assertEqual(upper.splitlines()[0], "2 rows of theirs: 1 beside ours, 0 complete on our side and waiting only for columns of their sheet, "
+                                                "1 need their file or build (version 1), 0 not measured by us yet.")
+        self.assertRegex(upper, r"decode, tok/s +20\.5 +23\.5\n")
+        self.assertRegex(upper, r"prompt speed, tok/s +111\.0 +112\.0\n")
+        self.assertIn("both: version 0.21.0, file a-qwen3.litertlm, threads 4, bits int8", upper)
+        self.assertIn("Same version? 0.20.0 theirs, 0.21.0 ours. 1 more condition is not the same or not known.", lower)
+        self.assertNotIn("threads", lower)
+        for word in ("differ ", "agree", "%", "77.7", "88.8", "333", "444"):
+            self.assertNotIn(word, upper.split("THE SAME")[1] + lower.split("Exit code")[0], word)
+        first, _, second = page.partition("Cannot be compared</h3>")
+        self.assertIn('<td class="n">20.5</td><td class="n">23.5</td>', first)
+        self.assertIn("Same version? 0.20.0 theirs, 0.21.0 ours.", second)
+        for word in ("77.7", "88.8", "333", "444", 'class="n"'):
+            self.assertNotIn(word, page if word[0].isdigit() else second)
+        self.assertTrue(page.isascii())
+
+    def test_every_condition_can_be_the_question(self):
+        for change, want in ((dict(version="0.20.0"), "Same version? 0.20.0 theirs, 0.21.0 ours."), (dict(version=""), "Same version? Theirs does not say, ours is 0.21.0."),
+                             (dict(file="b-qwen3-4.litertlm"), "Same file? b-qwen3-4.litertlm theirs, a-qwen3.litertlm ours."),
+                             (dict(threads=6), "Same number of threads? 6 theirs, 4 ours."), (dict(run="second"), "Same run of the process? second or later in a process theirs, first of a process ours."),
+                             (dict(threads=""), "Same number of threads? Theirs does not say, ours is 4."), (dict(run=""), "Same run of the process? Theirs does not say, ours is first of a process."),
+                             (dict(file="", bits="int4"), "Same bits? int4 theirs, int8 ours."), (dict(prompt=512), "Same prompt and output length? Other lengths: theirs is 512 in, 256 out; ours has 1,024 in, 256 out."),
+                             (dict(device="Pixel 9"), "Same device? Ours has no Pixel 9. It has: Pixel 8a."), (dict(context=""), "Same context size? Theirs does not say, ours is 2,048."),
+                             (dict(clock=""), "Same CPU clock limit? Theirs does not say, ours is not down at the start."), (dict(clock=30), "Same CPU clock limit? 30 % down at the start theirs, not down at the start ours."),
+                             (dict(sha=""), "Same file? Same name, no sha256 on theirs."), (dict(sha="0" * 64), "Same file? a-qwen3.litertlm (sha256 00000000) theirs, a-qwen3.litertlm (sha256 "),
+                             (dict(bits="int4"), "Same bits? int4 theirs, int8 ours."), (dict(prompt=1042), "Same prompt length? 1,042 theirs, 1,024 ours."), (dict(model="LFM3 1.7B"), "Same model? Ours has no LFM3 1.7B on this device."),
+                             (dict(accelerator="GPU"), "Same runtime and accelerator? Ours has this model on this device with litert-lm cpu, not with litert-lm gpu.")):
+            _, upper, lower, _ = self.show(line(**change), line())
+            self.assertIn(want, lower, change)
+            self.assertNotIn("THE SAME CONDITIONS", upper, change)
+        _, _, lower, _ = self.show(line(threads=""), line(threads=""))
+        self.assertIn("Same number of threads? Neither side says.", lower)
+
+    def test_what_another_set_can_hardly_give_stands_beside_the_row(self):
+        _, upper, lower, _ = self.show(line(device="SM-S942Q"), line(device="SM-S942Q"))
+        self.assertIn("not known: device unit (neither side)", upper)
+        self.assertEqual(lower, "")
+        gpu = dict(accelerator="GPU")   # its numbers follow neither the CPU's threads nor its clock limit
+        _, upper, lower, _ = self.show(line(threads="", clock="", **gpu), line(**gpu))
+        self.assertIn("not known: threads (not in theirs), device unit (neither side), CPU clock limit (not in theirs)", upper)
+        self.assertNotIn("Same", lower)
+
+    def test_a_name_that_two_chips_share(self):
+        """A Galaxy S26 without its model number may have another chip."""
+        for theirs, ours, want in (("Galaxy S26", "SM-S942Q", "Same chip? Galaxy S26 (chip not given) theirs, SM-S942Q (chip not given) ours."),
+                                   ("SM-S942B", "SM-S942Q", "Same chip? SM-S942B (chip not given) theirs, SM-S942Q (chip not given) ours. 1 more"),
+                                   ("Galaxy S26", "Galaxy S26", "Same chip? ")):
+            code, upper, lower, _ = self.show(line(device=theirs), line(device=ours))
+            self.assertEqual(code, 3)
+            self.assertIn(want, lower)
+        head = SHEET[:-1] + ",Chip\n"
+        for theirs, ours, code in (("SM8850", "sm8850", 0), ("Snapdragon 8 Elite Gen 5 (SM8850)", "SM8850", 0), ("Snapdragon 8 Elite Gen 5", "SM8850", 3),
+                                   ("SM8750", "SM8850", 3)):
+            rows = [self.file(n, head + line(device="Galaxy S26")[:-1] + f",{c}\n") for n, c in (("t.csv", theirs), ("o.csv", ours))]
+            self.assertEqual(self.bench(rows[0], "--ours", rows[1])[0], code, (theirs, ours))
+
+    def test_a_mistaken_unit_is_said_beside_the_numbers(self):
+        _, upper, _, _ = self.show(line(ttft=1), line(ttft=1000))
+        self.assertIn("first token: a factor of about 1,000: are both in the same unit (ms or s)?", upper)
+
+    def test_a_row_without_a_common_number(self):
+        _, _, lower, _ = self.show(line(prefill="", ttft="") + line(model="LFM3 1.7B"), line(decode="", ttft="") + line(model="LFM3 1.7B"))
+        self.assertIn("Do both sides give the same number? decode: only theirs has it.", lower)
+
+    def test_the_exit_code_is_the_reports(self):
+        for ours, want in ((line(), 0), (line(decode=40), 1), (line(device="Pixel 9"), 3), (line(version="0.20.0"), 3)):
+            code, upper, lower, _ = self.show(line(), ours)
+            self.assertEqual(code, want)
+            self.assertIn(f"Exit code {want}: ", upper + lower)
+            self.assertEqual("nothing to compare" in upper + lower, want == 3)
+            self.assertEqual("THE SAME CONDITIONS" in upper, want != 3)   # a true twin stays in the table
+
+    def test_which_repetition_counts(self):
+        head = SHEET[:-1] + ",Which repetition counts\n"
+        for runtime, theirs, ours, want in (("LiteRT-LM", "", "", 0), ("LiteRT-LM", "mean of 5", "", 3), ("LiteRT-LM", "mean of 5", "mean of 5", 0),
+                                            ("LiteRT-LM", "mean of 5", "2 of 5", 3)):
+            rows = [self.file(n, head + line(runtime=runtime)[:-1] + f",{c}\n") for n, c in (("t.csv", theirs), ("o.csv", ours))]
+            self.assertEqual(self.bench(rows[0], "--ours", rows[1], "--table")[0], want, (theirs, ours))
+        # llama-bench repeats each test: when neither side says which repetition it is, that is open
+        rows = [self.file(n, "Task," + SHEET + "native-benchmark-1024x256," + line(runtime="llama.cpp")) for n in ("t.csv", "o.csv")]
+        code, text, _ = self.bench(rows[0], "--ours", rows[1], "--table")
+        self.assertEqual(code, 3)
+        self.assertIn("Same repetition counted? Neither side says.", text)
+
+    def test_public_sittings(self):
+        if not all(os.path.isdir(os.path.join(ROOT, d)) for d in (OLD, NEW, LAB)):
+            self.skipTest("the raw records are not here")
+        _, text, rows = self.bench(RUNS, "--where", f"campaign={OLD}", "--ours-where", f"campaign={NEW}", "--table")
+        upper, _, lower = text.partition("CANNOT BE COMPARED")
+        whole = {tuple(r[k] for k in ca.TITLE) for r in rows}
+        self.assertEqual(upper.count("our record: ") + len(re.findall(r"^    \S.*\?", lower, re.M)), len(whole))
+        equal = {tuple(r[k] for k in ca.TITLE) for r in rows if r["result"] != "not compared"}
+        self.assertGreater(len(equal), 5)
+        for row in whole:
+            self.assertEqual(" | ".join(row) in upper, row in equal, row)
+        _, text, _ = self.bench(RUNS, "--where", f"campaign={LAB}", "--ours-where", f"campaign={NEW}", "--table")
+        self.assertNotIn("THE SAME CONDITIONS", text)   # a lab phone is another phone
+        self.assertIn("Same device unit? SM-S942U1 (DDP m1q-36) unit ", text)
+
+
+class Rules(unittest.TestCase):
+    """What render_leaderboard.py decides for this program."""
+
+    def test_agreement(self):
+        for args, want in (((100, 105, 105, 105), "agree"), ((100, 95, 95, 95), "agree"), ((100, 105.1, 105.1, 105.1), "differ"),
+                           ((100, 106, 99, 107), "close"), ((100, 106, 100.5, 107), "differ"), ((100, 110, 90, 111), "differ"),
+                           ((100, 106, 99, 107, 10), "agree"), ((100, 110, 90, 111, 5, 20), "close")):
+            self.assertEqual(agreement(*args), want, args)
+
+    def test_clock_ceilings(self):
+        """In percent below the maximum at the start: both free, or of one job, or held within 2 points."""
+        for args, want in ((([0, 5], [0, 0]), True), (([0, 6], [0, 0]), False), (([4, 4], [6, 6]), True), (([28.3, 28.3], [30.3, 30.3]), True),
+                           (([28.3, 28.3], [30.4, 30.4]), False), (([28.3, 34], [28.3, 34]), False), (([28.3, 34], [0, 0], True), True),
+                           ((None, [0, 0]), None), ((None, None), None), (([0, 0], None, True), None)):
+            self.assertEqual(ceilings_alike(*args), want, args)
+        with open(os.path.join(HERE, "render_leaderboard.py"), encoding="utf-8") as fh:
+            text = fh.read()
+        for name in ("START_DROP", "HELD_WITHIN"):   # one place for the rule: a second definition would win silently
+            self.assertEqual(len(re.findall(rf"^{name}\b.*=", text, re.M)), 1, name)
+
+    def test_a_run_that_counts_nowhere_says_why(self):
+        run = dict(next(r for r in sitting(NEW) if r["runtime"] == "litert-lm-cpu" and r["task"] == "short-chat" and arm_row([r])["n"]))
+        self.assertEqual(why_not_counted(run), "")
+        for change, want in (({"first_ever": "True"}, "it was the first run after an install"), ({"text_check": "FAIL:x"}, "its text check failed (x)"),
+                             ({"cpu_capped": "true", "cpu_cap_drop_pct": "15.1"}, "the CPU's clock limit was too low"),
+                             ({"backend_registered": "false"}, "it ran on another device than asked for")):
+            self.assertEqual(why_not_counted(dict(run, **change)), want)
+        self.assertEqual(why_not_counted(dict(run, cpu_capped="true", cpu_cap_drop_pct="60"), include_cpu_capped=True), "")
+
+
+class Known(Case):
+    def go(self, known, decode=30.0, *more):
+        return self.bench(self.file("t.csv", SHEET + line()), "--ours", self.file("o.csv", SHEET + line(decode=decode)),
+                          "--known", self.file("known.json", known), *more)
+
+    def entry(self, **more):
+        return {"device": "Pixel 8a", "model": "Qwen3 0.6B", "runtime": "LiteRT-LM", "accelerator": "cpu", "prompt_tokens": 1024,
+                "output_tokens": 256, "number": "decode", "diff_pct": 50, "reason": "their file has other bits", "date": "2026-12-02", **more}
+
+    def test_known_ones(self):
+        code, text, rows = self.go([self.entry()])
+        self.assertEqual((code, rows[0]["result"], rows[0]["known_reason"]), (0, "known", "their file has other bits"), text)
+        self.assertIn("reason: their file has other bits (2026-12-02)", text)
+        # it has grown, it is another number, another run, another version: new
+        for change, decode in (({}, 34.0), ({"number": "prefill"}, 30.0), ({"run": "second"}, 30.0), ({"version": "0.20.0"}, 30.0),
+                               ({"prompt_tokens": 128}, 30.0), ({"accelerator": "gpu"}, 30.0), ({"diff_pct": -50}, 30.0)):
+            self.assertEqual(self.go([self.entry(**change)], decode)[0], 1, change)
+        code, text, _ = self.go([self.entry()], 34.0)
+        self.assertIn("known at +50.0 % (their file has other bits, 2026-12-02), now +70.0 %: counted as new", text)
+        self.assertEqual(self.go([self.entry(within=25)], 34.0)[0], 0)
+
+    def test_agrees_again_and_not_seen(self):
+        code, text, rows = self.go([self.entry()], 20.0)
+        self.assertEqual((code, rows[0]["result"]), (0, "agree"))
+        self.assertIn("no longer differs (their file has other bits, 2026-12-02); take it off the list", text)
+        code, text, _ = self.go([self.entry(), self.entry(device="Pixel 9")])
+        self.assertEqual(code, 0)
+        self.assertIn("Pixel 9, Qwen3 0.6B, LiteRT-LM cpu, decode: not compared this time", text)
+
+    def test_an_entry_without_a_reason_or_date_does_not_count(self):
+        for change, lacks in (({"reason": ""}, "reason"), ({"date": "soon"}, "date as YYYY-MM-DD"), ({"diff_pct": None}, "diff_pct")):
+            code, text, _ = self.go([self.entry(**change)])
+            self.assertEqual(code, 1)
+            self.assertIn(f"is not used: it lacks {lacks}", text)
+        self.assertEqual(self.go({"a": 1})[0], 2)
+
+    def test_written_entries_need_a_reason(self):
+        new = os.path.join(self.dir, "new.json")
+        code, _, _ = self.go([], 30.0, "--write-known", new)
+        self.assertEqual(code, 1)
+        with open(new, encoding="utf-8") as fh:
+            entries = json.load(fh)
+        self.assertEqual([(e["number"], e["diff_pct"], e["reason"]) for e in entries], [("decode", 50.0, "")])
+        self.assertEqual(self.go(entries)[0], 1)
+        self.assertEqual(self.go([dict(entries[0], reason="looked at")])[0], 0)
+
+    def test_it_covers_the_conditions_it_was_written_for(self):
+        """A difference that begins under other conditions is a new one, however equal its size."""
+        path = os.path.join(self.dir, "known.json")
+        ours = self.file("o.csv", SHEET + line(decode=30) + line(threads=8, decode=30))
+        self.bench(self.file("t.csv", SHEET + line() + line(threads=8, decode=30)), "--ours", ours, "--write-known", path)
+        with open(path, encoding="utf-8") as fh:
+            entries = json.load(fh)
+        self.assertEqual([(e["threads"], e["context"], e["bits"], len(e["file_sha256"])) for e in entries], [(4, 2048, "int8", 64)])
+        self.file("known.json", [dict(e, reason="looked at") for e in entries])
+        for four, eight, code in ((20, 30, 0), (30, 20, 1), (20, 20, 1)):
+            _, text, _ = got = self.bench(self.file("t.csv", SHEET + line(decode=four) + line(threads=8, decode=eight)), "--ours", ours, "--known", path)
+            self.assertEqual(got[0], code, text)
+        for change, code in (({"context": 4096}, 1), ({"bits": "int4"}, 1), ({"file": "b-qwen3.litertlm"}, 1), ({"file_sha256": "0" * 64}, 1), ({"threads": "8"}, 1),
+                             ({"threads": "4"}, 0), ({"context": "2,048"}, 0), ({"prompt_tokens": "1,024"}, 0), ({"file": "a-qwen3.litertlm"}, 0)):
+            self.assertEqual(self.go([self.entry(**change)])[0], code, change)
+        self.assertEqual(self.go([self.entry(prompt_tokens="many")])[0], 1)
+
+    def test_new_ones_go_beside_the_old(self):
+        """The list that is read can be the one that is written: an entry somebody gave a reason stays."""
+        old, path = [self.entry(device="Pixel 9"), self.entry(diff_pct=20)], os.path.join(self.dir, "known.json")
+
+        def entries():
+            with open(path, encoding="utf-8") as fh:
+                return json.load(fh)
+        for more in (("--known", path), ()):
+            self.file("known.json", old)
+            for _ in range(2):   # the second time replaces what the first one wrote, and no reason is lost
+                code, text, _ = self.bench(self.file("t.csv", SHEET + line()), "--ours", self.file("o.csv", SHEET + line(decode=30)), *more, "--write-known", path)
+                self.assertEqual((code, entries()[:2], [(e["diff_pct"], e["reason"]) for e in entries()[2:]]), (1, old, [(50.0, "")]), text)
+        self.assertEqual(self.go([self.entry(within="2,5")])[0], 2)
+        self.file("known.json", {"a": 1})
+        self.assertEqual(self.bench(self.file("t.csv", SHEET + line()), "--ours", self.file("o.csv", SHEET + line(decode=30)), "--write-known", path)[0], 2)
+        self.assertEqual(entries(), {"a": 1})
+
+
+class Cells(Case):
+    """A cell that can be read in a wrong way is not read at all."""
+
+    def test_a_comma_that_is_no_thousands_comma(self):
+        for theirs, more, named in (({}, ("--tolerance", "2,5"), "--tolerance"), ({}, ("--tolerance", "decode=2,5"), "--tolerance"), ({}, ("--tolerance", "2,500"), "--tolerance"),
+                                    ({"clock": ""}, ("--set", "clock=2,5"), "CPU clock limit"), ({"clock": '"2,5"'}, (), "CPU clock limit"),
+                                    ({"prompt": '"1024,0"'}, (), "prompt length"), ({"context": '"2048,0"'}, (), "context size"), ({"threads": '"4,0"'}, (), "threads")):
+            code, text, rows = self.pair(line(**theirs), line(decode=24.0), *more)
+            self.assertEqual((code, rows), (2, []), (theirs, more, text))
+            self.assertRegex(text, rf"{named} '[\d,]+' has a comma.*; write [\d.]+\n")
+            self.assertNotIn("agree", text)
+        self.assertEqual(self.pair(line(prompt='"1,024"', context='"2,048"'), line())[0], 0)
+
+    def test_a_file_with_decimal_commas_has_them_everywhere(self):
+        text = (SHEET + line(clock="2,5C", decode="20,5C", prefill="100,0C")).replace("2,5C", "2|5").replace("20,5C", "20|5").replace("100,0C", "100|0")
+        path = self.file("t.csv", text.replace(",", ";").replace("|", ","))
+        single = ca.load_set(path, None, "theirs").singles[0]
+        self.assertEqual((single["clock"], single["numbers"][("decode", None)], single["prompt_tokens"]), (2.5, 20.5, 1024))
+
+    def test_a_cell_with_two_accelerators(self):
+        both = line() + line(model="LFM3 1.7B")
+        for change in ({"accelerator": "CPU+GPU"}, {"accelerator": '"GPU, CPU"'}, {"accelerator": "NPU with CPU fallback"}, {"runtime": "LiteRT-LM CPU", "accelerator": "GPU"},
+                       {"runtime": "LiteRT-LM CPU/GPU", "accelerator": ""}):
+            code, text, rows = self.pair(line(**change) + line(model="LFM3 1.7B"), both)
+            self.assertEqual((code, [r["result"] for r in rows if r["model"] != "LFM3 1.7B"]), (0, ["not read"]), text)
+            self.assertIn("names more than one accelerator", text)
+            self.assertIn("1 not read.", text.splitlines()[0])
+        for change in ({"accelerator": "CPU (XNNPACK)"}, {"runtime": "LiteRT-LM CPU"}):
+            self.assertNotIn("more than one accelerator", self.pair(line(**change), both)[1], change)
+
+    def test_what_is_written_never_takes_the_place_of_what_is_read(self):
+        text = SHEET + line()
+        with open(os.path.join(ca.MAPS, "sheet.json"), encoding="utf-8") as fh:
+            sheet = fh.read()
+        given = {"t.csv": text, "o.csv": text, "k.json": "[]", "m.json": sheet}
+        for option in ("--html", "--write-known", "--csv"):
+            for name in given if option != "--write-known" else ("t.csv", "o.csv", "m.json"):
+                t, o, k, m = (self.file(n, x) for n, x in given.items())
+                done = subprocess.run([sys.executable, ca.__file__, t, "--ours", o, "--known", k, "--map", m, option, os.path.join(self.dir, name)], capture_output=True, text=True)
+                self.assertEqual((done.returncode, done.stdout), (2, ""), done.stderr)
+                self.assertIn(f"{option} would write over", done.stderr)
+                for n, x in given.items():
+                    with open(os.path.join(self.dir, n), encoding="utf-8") as fh:
+                        self.assertEqual(fh.read(), x)
+            code, said, _ = self.bench(t, "--ours", o, "--html", os.path.join(self.dir, "none", "p.html"))
+            self.assertEqual((code, "there is no folder" in said, "Traceback" in said), (2, True, False), said)
+
+    def test_words_for_a_run_that_can_be_read_both_ways(self):
+        for word in ("warm, first run discarded", "warm (first 3 dropped)", "not the first", "2nd (1st excluded)", "after the first", "first run left out", "not warm"):
+            with self.assertRaises(ca.CannotCompare, msg=word):
+                ca.run_of(word)
+        for word, want in (("cold, first run", "first"), ("warm, after 3 runs", "later"), ("first after install", "first-ever"), ("first of a process", "first"),
+                           ("second or later in a process", "later")):
+            self.assertEqual(ca.run_of(word), want)
+        code, text, _ = self.pair(line(run='"warm, first run discarded"', decode=20), line(decode=10) + line(run="second", decode=20))
+        self.assertEqual(code, 2, text)
+
+    def test_what_a_message_asks_for_works_as_it_is_written(self):
+        """A map with that one line adds to the ready map. The message names every word it can be and picks none: the wrong one
+        puts another number of ours beside theirs."""
+        word = "warm, first run discarded"
+        ours = self.file("o.csv", SHEET + line(decode=10) + line(run="second", decode=20))
+        theirs = self.file("t.csv", SHEET + line(run=f'"{word}"', decode=20))
+        code, text, _ = self.bench(theirs, "--ours", ours)
+        self.assertEqual((code, '"words": {"run": {"' + word + '": "first" or "later"}}' in text), (2, True), text)
+        for said, want in (("later", 0), ("first", 1)):
+            code, text, _ = self.bench(theirs, "--ours", ours, "--map", self.file("m.json", {"words": {"run": {word: said}}}))
+            self.assertEqual(code, want, text)
+        for cell in ("CPU (no GPU)", "Tile 7"):
+            theirs = self.file("t.csv", SHEET + line(accelerator=cell))
+            code, text, _ = self.bench(theirs, "--ours", self.file("o.csv", SHEET + line()))
+            self.assertEqual((code, '"words": {"accelerator": {"' + cell + '": "cpu" or "gpu" or "npu"}}' in text), (2, True), text)
+            code, text, _ = self.bench(theirs, "--ours", self.file("o.csv", SHEET + line()), "--map", self.file("m.json", {"words": {"accelerator": {cell: "cpu"}}}))
+            self.assertEqual(code, 0, text)
+        theirs = self.file("t.csv", "Speeds, December, all phones, by hand\n" + SHEET + line())
+        code, text, _ = self.bench(theirs, "--ours", self.file("o.csv", SHEET + line()), "--map", self.file("m.json", {"skip_lines": 1}))
+        self.assertEqual(code, 0, text)
+
+    def test_a_point_before_three_digits_between_semicolons(self):
+        """A German sheet writes 1234 as 1.234."""
+        def sheet(**change):
+            return (SHEET + line(ttft="", **change)).replace(",", ";")
+        ours = self.file("o.csv", SHEET + line())
+        code, text, _ = self.bench(self.file("t.csv", sheet(prefill="1.234", decode="20")), "--ours", ours)
+        self.assertEqual((code, "'1.234' can be read two ways" in text), (2, True), text)
+        for change, want in ((dict(prefill="1.234", decode="20.5"), 1.234), (dict(prefill="1.234", decode="20|5"), 1234), (dict(prefill="123.4567", decode="20"), 123.4567)):
+            path = self.file("t.csv", sheet(**change).replace("|", ","))
+            self.assertEqual(ca.load_set(path, None, "theirs").singles[0]["numbers"][("prefill", None)], want)
+
+    def test_a_line_above_the_column_names(self):
+        body = (SHEET + line()).replace(",", ";")
+        code, text, _ = self.bench(self.file("t.csv", "sep=;\n" + body), "--ours", self.file("o.csv", SHEET + line()))
+        self.assertEqual((code, "line 3" in text), (0, True), text)
+        _, text, _ = self.bench(self.file("t.csv", "Speeds, December, all phones, by hand\n" + SHEET + line()), "--ours", self.file("o.csv", SHEET + line()))
+        self.assertIn("line 1 has 4 cells and line 2 has 18", text)
+        self.assertIn('"skip_lines": 1', text)
+
+
+class FirstLine(Case):
+    """The line on top: every row of theirs in one group, and the numbers add up to all of them."""
+
+    maxDiff = None
+
+    def first(self, theirs, ours, *more):
+        """The first line; the same on top of the table, of both pages and of the report."""
+        t, o, page = self.file("t.csv", SHEET + theirs), self.file("o.csv", SHEET + ours), os.path.join(self.dir, "p.html")
+        found = set()
+        for form in ((), ("--table",)):
+            _, text, _ = self.bench(t, "--ours", o, "--html", page, *form, *more)
+            with open(page, encoding="utf-8") as fh:
+                found |= {text.splitlines()[0], html.unescape(re.search("<p>(.*?)</p>", fh.read()).group(1))}
+        self.assertEqual(len(found), 1, found)
+        said = found.pop()
+        numbers = [int(x) for x in re.findall(r"(?:: |, )(\d+) [a-z]", said)]
+        self.assertEqual(int(said.split()[0]), sum(numbers), said)
+        self.assertNotIn("agree", said)
+        return said
+
+    def test_each_row_is_in_one_group(self):
+        two = dict(runtime="llama.cpp", version="b13000", accelerator="GPU")
+        said = self.first(
+            line() + line(model="Gemma 4 E2B", threads="", clock="", sha="") + line(model="Gemma 4 E4B", threads="") + line(model="LFM3 1.7B", version="0.20.0", threads=6)
+            + line(model="LFM2 1.2B", threads=6) + line(device="Pixel 9") + line(model="Qwen3 4B") + line(model="Qwen3 1.7B", decode="", prefill="")
+            + line(model="Qwen3 8B") + line(model="Qwen3 8B", decode=21) + line(model="Qwen3 14B", **two) + line(runtime=""),
+            line() + line(model="Gemma 4 E2B") + line(model="Gemma 4 E4B") + line(model="LFM3 1.7B") + line(model="LFM2 1.2B") + line(model="Qwen3 4B", threads="")
+            + line(model="Qwen3 1.7B", ttft="") + line(model="Qwen3 8B") + line(model="Qwen3 14B", **dict(two, version="b13000-snapdragon")))
+        self.assertEqual(said, "12 rows of theirs: 1 beside ours, 3 complete on our side and waiting only for columns of their sheet (threads 2, file sha256 1, "
+                               "CPU clock limit 1, kind of release file 1), 1 need their file or build (version 1), 1 not measured by us yet, "
+                               "1 measured by us under another condition (threads 1), 1 waiting for a column on our side (threads 1), "
+                               "1 without a number that both sides have, 2 with several rows under the same conditions, 1 not read.")
+
+    def test_a_length_that_our_record_leaves_out(self):
+        """The gap is ours, whatever else their sheet lacks."""
+        t, o = (self.file(n, "Task," + SHEET + "long," + line(**gone)) for n, gone in (("t.csv", dict(threads="")), ("o.csv", dict(prompt="", output=""))))
+        _, text, _ = self.bench(t, "--ours", o)
+        self.assertIn("0 complete on our side", text.splitlines()[0])
+        self.assertIn("1 waiting for a column on our side (prompt length 1, output length 1).", text.splitlines()[0])
+
+    def test_a_row_that_may_be_the_same_is_nearer_than_one_that_is_not(self):
+        said = self.first(line(), line(version="0.20.0") + line(threads="", clock="", context="", date="2026-11-01"))
+        self.assertIn("1 waiting for a column on our side (threads 1, context size 1, CPU clock limit 1)", said)
+
+
+class Builds(Case):
+    def test_one_build_and_the_kind_of_its_file(self):
+        for theirs, ours, want in (("b13000", "b13000-snapdragon", "theirs does not say which file of that build, ours is b13000-snapdragon"),
+                                   ("b13000-snapdragon", "b13000", "ours does not say which file of that build, theirs is b13000-snapdragon"),
+                                   ("13000", "b13000-snapdragon", "theirs does not say which file"), ("0.21.0", "v0.21.0-pregpu", "theirs does not say which file")):
+            code, text, rows = self.pair(line(version=theirs), line(version=ours))
+            self.assertEqual((code, rows[0]["all_differences"]), (3, ""), text)
+            self.assertIn(f"version ({want}", rows[0]["not_known"])
+        for theirs, ours, code in (("b13000-snapdragon", "b13000-snapdragon", 0), ("b13000-0123abcde", "b13000", 0), ("b13000-vulkan", "b13000-snapdragon", 3),
+                                   ("b13001", "b13000-snapdragon", 3), ("0.21.0-rc1", "0.21.0", 3), ("b13000", "b13000", 0)):
+            got, text, rows = self.pair(line(version=theirs), line(version=ours))
+            self.assertEqual((got, "version" in rows[0]["all_differences"]), (code, code == 3), text)
+        _, text, _ = self.pair(line(version="b13000"), line(version="b13000-snapdragon"), "--table")
+        self.assertIn("Same version? Theirs does not say which file of that build, ours is b13000-snapdragon.", text)
+
+
+class SeveralSets(Case):
+    """--ours more than once: the sets are read beside each other, and each row names the file it comes from."""
+
+    def rows(self, **change):
+        return [dict(r, **change) for r in sitting(NEW) if r["runtime"] == "litert-lm-gpu" and r["model_id"] == "litert-community/Qwen3-0.6B"
+                and r["task"] == "long-context-1024-gen256" and r["cold_run"] == "True" and r["decode_tps"]]
+
+    def test_a_second_set_beside_the_first(self):
+        sheet = self.file("t.csv", SHEET + line() + line(model="LFM3 1.7B", decode=30))
+        first, second = self.file("a/o.csv", SHEET + line()), self.file("b/o.csv", SHEET + line(model="LFM3 1.7B", decode=40))
+        self.assertEqual([r["result"] for r in self.bench(sheet, "--ours", first)[2]][-1], "no row of ours")
+        code, text, rows = self.bench(sheet, "--ours", first, "--ours", second)
+        self.assertEqual((code, {(r["model"], r["result"]) for r in rows if r["number"] == "decode"}), (1, {("Qwen3 0.6B", "agree"), ("LFM3 1.7B", "differ")}), text)
+        self.assertIn(f"Ours:   {first} (map sheet)\n        {second} (map sheet)\n", text)
+
+    def test_the_folder_of_a_run_beside_a_summary(self):
+        """The records are read where they are, and the row names them there. A run that both hold is one row."""
+        source = os.path.join(ROOT, NATIVE)
+        with open(os.path.join(source, "app-path-android", next(n for n in sorted(os.listdir(os.path.join(source, "app-path-android")))
+                                                                if n.startswith("llama.cpp_") and n.endswith(".json"))), encoding="utf-8") as fh:
+            record = json.load(fh)
+        run = os.path.join(self.dir, "2026-12-23-mine-android")
+        self.file("2026-12-23-mine-android/app-path-android/a.json", record)
+        theirs = self.table("t.csv", [dict(r, source="results/raw/x/a.json", campaign="x", timestamp="2026-12-22T00:00:00Z") for r in sitting(NATIVE)
+                                      if r["model_id"] == record["model"]["id"] and r["runtime"] == record["runtime"]])
+        only, both = (self.bench(theirs, *ours, "--include-cpu-capped") for ours in (("--ours", run), ("--ours", RUNS, "--ours", run)))
+        self.assertIn(os.path.join(run, "app-path-android/a.json"), {r["our_record"] for r in only[2]}, only[1])
+        self.assertTrue({r["our_record"] for r in both[2]}, both[1])
+        self.assertIn(f"        {run} (map device-runs)", both[1])
+        ours = ca.joined([ca.load_set(p, None, "ours") for p in (run, run)])
+        ca.collect_all(ours)
+        alone = ca.load_set(run, None, "ours")
+        ca.collect_all(alone)
+        self.assertEqual(len(ours.rows) + len(ours.uncounted) // 2, len(alone.rows) + len(alone.uncounted))
+
+
+class Launches(Case):
+    """Which launches a number is taken over: ours are all that count, unless theirs says that it leaves out the first."""
+
+    def runs(self):
+        return [r for r in sitting(NEW) if r["runtime"] == "litert-lm-gpu" and r["decode_tps"] and r["cold_run"] == "True"][:1]
+
+    def beside(self, speeds, *more, **change):
+        rows = [dict(r, **change) for r in self.runs()]
+        ours = self.table("o.csv", [dict(rows[0], decode_tps=v, prefill_tps=100, ttft_ms="", timestamp=f"2026-12-23T00:0{i}:00Z", source=f"results/raw/x/{i}.json",
+                                         campaign="x") for i, v in enumerate(speeds)])
+        given = self.file("t.csv", "Task," + SHEET + rows[0]["task"] + "," + line(device=rows[0]["device"], model=rows[0]["model_id"], accelerator="GPU", prompt="",
+                                                                                   output="", ttft="", run="second" if change.get("cold_run") == "False" else "first"))
+        return self.bench(given, "--ours", ours, *more)
+
+    def test_without_the_first_launch(self):
+        _, text, rows = self.beside((10, 19, 21))
+        found = next(r for r in rows if r["number"] == "decode")
+        self.assertEqual(found["ours"], "19.0", text)
+        self.assertIn("ours is the median of 3 launches; without the first it is 20.0", found["note"])
+        for words in ("without the first", "median of 2 without the first launch", "first launch left out", "skips the first"):
+            _, text, rows = self.beside((10, 19, 21), "--set", f"launches={words}")
+            found = next(r for r in rows if r["number"] == "decode")
+            self.assertEqual((found["ours"], found["ours_runs"]), ("20.0", "2"), (words, text))
+            self.assertIn("without the first launch, as theirs", text)
+            self.assertNotIn("median of 3 launches", text)
+        for words in ("3", "5 Launches"):   # how many they made says nothing about the first
+            _, text, _ = self.beside((10, 19, 21), "--set", f"launches={words}")
+            self.assertIn("ours is the median of 3 launches; without the first it is 20.0", text)
+        for words in ("all", "all 3 launches", "median of 3"):
+            _, text, rows = self.beside((10, 19, 21), "--set", f"launches={words}")
+            self.assertEqual(next(r for r in rows if r["number"] == "decode")["ours"], "19.0", text)
+            self.assertNotIn("without the first", text)
+        # two sets of this bench are counted in one way
+        same = [self.table(f"{n}.csv", [dict(r, source=f"results/raw/{n}/{i}.json", campaign=n, decode_tps=v, timestamp=f"2026-12-2{d}T00:0{i}:00Z")
+                                        for i, (r, v) in enumerate(zip(self.runs() * 3, (10, 19, 21)))]) for d, n in ((1, "x"), (2, "y"))]
+        self.assertNotIn("without the first", self.bench(same[0], "--ours", same[1])[1])
+
+    def test_when_there_is_no_such_number(self):
+        for speeds, words, said in (((19,), "without the first", "ours holds no launch after the first"), ((10, 19, 21), "best of 3", "and that is not known here")):
+            code, text, rows = self.beside(speeds, "--set", f"launches={words}")
+            self.assertEqual((code, {r["result"] for r in rows}), (3, {"no number in common"}), text)
+            self.assertIn(said, text)
+        # the later runs of our iPhone and Mac records do not say which launch they belong to; those of an Android launch have its time
+        _, text, _ = self.beside((10, 19, 21), "--set", "launches=without the first", cold_run="False", platform="ios")
+        self.assertIn("theirs leaves out the first launch, and ours does not say which of its runs that is", text)
+        self.assertNotIn("holds no launch", text)
+        _, text, _ = self.beside((10, 19, 21), "--set", "launches=without the first", cold_run="False")
+        self.assertIn("without the first launch, as theirs", text)
+
+    def test_the_first_launch_after_an_install_was_the_first(self):
+        """It counts nowhere, so the next one is not left out as well."""
+        rows = self.runs()
+        ours = self.table("o.csv", [dict(rows[0], decode_tps=v, timestamp=f"2026-12-23T00:0{i}:00Z", source=f"results/raw/x/{i}.json", campaign="x",
+                                         first_ever="" if i else "True") for i, v in enumerate((5, 10, 19, 21))])
+        s = ca.load_set(ours, None, "ours")
+        ca.collect_all(s)
+        found = {row.run: row for row in s.rows}
+        self.assertEqual(found["first"].rest[0][("decode", None)], [10, 19, 21], found)
+
+
+class OurRecords(Case):
+    """A condition that our own record leaves out, and when something else says it."""
+    def record(self):
+        folder = os.path.join(ROOT, NATIVE, "app-path-android")
+        name = next(n for n in sorted(os.listdir(folder)) if n.startswith("litert-lm-cpu_litert-community_Qwen3.5") and n.endswith(".json"))
+        with open(os.path.join(folder, name), encoding="utf-8") as fh:
+            return json.load(fh)
+
+    def test_threads_of_a_litert_row_without_a_command(self):
+        r = self.record()
+        self.assertNotIn("engineCommand", r["conditions"])
+        head = ("Device,Model,Runtime,Version,Accelerator,Task,Prompt tokens,Output tokens,Run,Threads,File,SHA256,Context size,Clock limit,"
+                "Settings,Decode (tok/s),Prefill (tok/s)\n")
+        for threads, settings, want, unknown in (("default", "", 0, ""), (4, "", 3, "threads (not clear: 4 theirs, engine default ours)"),
+                                                 ("", "", 3, "threads (not in theirs)"), ("default", "taskset f0", 3, "settings (taskset f0 theirs, not in ours)")):
+            row = (r["device"]["modelIdentifier"], r["model"]["id"], "LiteRT-LM", r["engineVersion"], "CPU", r["task"], 1024, 256, "second", threads,
+                   r["model"]["file"], r["model"]["sha256"], r["conditions"]["contextTokens"], 0, settings, r["metrics"]["decodeTokensPerSecond"],
+                   r["metrics"]["promptTokensPerSecond"])
+            code, text, rows = self.bench(self.file("t.csv", head + ",".join(map(str, row)) + "\n"), "--ours", os.path.join(ROOT, NATIVE),
+                                          "--include-cpu-capped")
+            self.assertEqual((code, rows[0]["all_differences"]), (want, ""), text)
+            self.assertIn(unknown, rows[0]["not_known"], text)
+            self.assertIn("threads: the engine's default, the runner sets none (the record holds no command)", text)
+
+    def test_only_what_is_known_of_the_runner(self):
+        """The Android runner gives LiteRT-LM no thread count; of another program nobody has said so. A mask is a setting."""
+        for harness, mask, want in (("android/bench/run_cell.py", "none", ("engine default", None)),
+                                    ("android/bench/run_cell.py", "taskset f0", ("engine default", "taskset f0")),
+                                    ("some/other/runner.py", "none", (None, None))):
+            r = self.record()
+            r["provenance"]["harness"], r["conditions"]["cpuAffinity"] = harness, mask
+            self.file("r.json", r)
+            row = SimpleNamespace(record=("r.json", None), side=SimpleNamespace(roots=[self.dir]), family="litert-lm", accel="cpu", threads=None,
+                                  revision=None, file_sha256="ab", context=2048, chip=None, depth=None, counted=None, settings=None, notes=[])
+            ca.from_record(row)
+            self.assertEqual((row.threads, row.settings), want)
+            self.assertEqual(len(row.notes), 1 if want[0] else 0)
+
+
+class SmallClone(Case):
+    """The README's small clone: a sparse checkout without results/raw."""
+    RUN = "results/raw/2026-12-23-none-android/app-path-android/a.json"
+
+    def test_the_command_gets_the_folder_and_no_other(self):
+        def git(*args, cwd=None):
+            return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout
+        full, small = os.path.join(self.dir, "full"), os.path.join(self.dir, "small")
+        for name in ("a", "b", "c"):
+            self.file(f"full/results/raw/{name}/app-path-android/x.json", "{}")
+        self.file("full/results/summary/device-runs.csv", "source\n")
+        git("init", "-q", cwd=full)
+        git("add", ".", cwd=full)
+        git("commit", "-q", "-m", "x", cwd=full)
+        git("clone", "-q", "--sparse", full, small)
+        git("sparse-checkout", "set", "--no-cone", "/*", "!/results/raw/", cwd=small)
+        self.assertEqual(len(left_out_records(small)), 3)
+        said = get_records(["results/raw/a/app-path-android/x.json", "results/raw/b"])
+        subprocess.run(re.search("`(.*)`", said).group(1), shell=True, cwd=small, check=True)
+        self.assertEqual(left_out_records(small), {"results/raw/c/app-path-android/x.json"})
+        self.assertIn("git sparse-checkout disable", get_records([f"results/raw/{i}/x.json" for i in range(4)]))
+        self.assertIn("git sparse-checkout disable", get_records(["results/raw"]))
+
+    def test_a_row_without_its_record(self):
+        row = dict(next(r for r in sitting(NEW) if r["runtime"] == "litert-lm-gpu" and r["decode_tps"] and r["cold_run"] == "True"),
+                   source=self.RUN, campaign="2026-12-23-none-android")
+        ours = self.table("results/summary/device-runs.csv", [row])
+        theirs = self.table("t.csv", [dict(row, source="results/raw/mine/a.json", campaign="mine", timestamp="2026-12-21T00:00:00Z")])
+        for left, want in (({self.RUN}, True), (set(), False)):
+            with mock.patch.object(ca, "left_out_records", lambda root: left):
+                for more in ((), ("--table",)):
+                    _, text, _ = self.bench(theirs, "--ours", ours, *more)
+                    line = "This clone leaves out the record of one row below."
+                    self.assertEqual(line in text, want, text)
+                    self.assertEqual("`git sparse-checkout add '/results/raw/2026-12-23-none-android/'`" in text, want, text)
+
+    def test_a_folder_that_is_not_there(self):
+        with mock.patch.object(ca, "left_out_records", lambda root: {self.RUN}):
+            code, text, _ = self.bench(os.path.join(ROOT, "results/raw/2026-12-23-none-android"))
+            self.assertEqual((code, "`git sparse-checkout add '/results/raw/2026-12-23-none-android/'` first" in text), (2, True), text)
+            code, text, _ = self.bench(os.path.join(ROOT, os.path.dirname(self.RUN)), "--ours", os.path.join(ROOT, "results/raw/2026-12-22-gone-android"))
+            self.assertEqual((code, text.count("2026-12-22-gone")), (2, 0), text)   # a name that is in no record is no left out folder
+            code, text, _ = self.bench(os.path.join(ROOT, "results/raw/2026-12-24-none-android"))
+            self.assertEqual((code, "sparse" in text), (2, False), text)
+        with mock.patch.object(ca, "left_out_records", lambda root: {self.RUN, self.RUN.replace("12-23", "12-20")}):
+            code, text, _ = self.bench(*(x for day in ("23", "20") for x in ([] if day == "23" else ["--ours"]) + [
+                os.path.join(ROOT, f"results/raw/2026-12-{day}-none-android")]))
+            self.assertIn("`git sparse-checkout add '/results/raw/2026-12-20-none-android/' '/results/raw/2026-12-23-none-android/'` first", text)
+
+
+class Output(Case):
+    def test_html(self):
+        out = os.path.join(self.dir, "o.html")
+        self.bench(self.file("t.csv", SHEET + line(version="<b>1</b> é") + line(device="Pixel 9")), "--ours",
+                   self.file("o.csv", SHEET + line(decode=30)), "--html", out)
+        with open(out, encoding="ascii") as fh:
+            page = fh.read()
+        self.assertEqual((page.count("<table>"), page.count("</table>"), page.count("<section"), page.count("<script")), (1, 1, 1, 0))
+        self.assertNotIn("<b>1</b>", page)
+        self.assertNotRegex(page, r"https?://|<html|<body")
+        self.assertEqual(len(re.findall(r'<tr class="(\w+)">', page)), 4)   # three numbers and the row without a partner
+        for row in re.findall(r"<tr class.*?</tr>", page, re.S):
+            self.assertEqual(sum(int(n or 1) for n in re.findall(r'<td(?:[^>]*colspan="(\d+)")?', row)), 12, row)
+
+    def test_an_error_is_never_a_disagreement(self):
+        self.assertEqual(self.bench(os.path.join(self.dir, "none.csv"))[0], 2)
+        self.assertEqual(self.bench(self.file("e.csv", ""))[0], 2)
+        self.assertEqual(self.bench(self.file("h.csv", SHEET))[0], 2)
+        self.assertEqual(self.bench(self.file("x.xlsx", "PK\x03\x04"))[0], 2)
+        self.assertEqual(self.bench(self.file("t.csv", SHEET + line()), "--map", "nosuch")[0], 2)
+        keep, ca.check = ca.check, None
+        self.addCleanup(setattr, ca, "check", keep)
+        self.assertEqual(self.bench(self.file("t.csv", SHEET + line()), "--ours", self.file("o.csv", SHEET + line()))[0], 2)
+
+    def test_through_the_command(self):
+        t, o = self.file("t.csv", SHEET + line()), self.file("o.csv", SHEET + line(decode=30))
+        done = subprocess.run([sys.executable, os.path.join(ROOT, "bench"), "check-against", t, "--ours", o], capture_output=True, text=True)
+        self.assertEqual(done.returncode, 1, done.stderr)
+        self.assertIn("Compared 1 of their 1 row, 3 numbers: 1 differs", done.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()

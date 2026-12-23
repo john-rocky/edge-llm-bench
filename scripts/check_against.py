@@ -1,0 +1,2248 @@
+#!/usr/bin/env python3
+"""check_against: do these numbers agree with another set? (docs/check-against.md)
+
+  ./bench check-against their.csv                        # against results/summary/device-runs.csv
+  ./bench check-against their.csv --map my-map.json      # the file says which column holds what
+  ./bench check-against bench.json --set device="Pixel 8a"      # llama-bench -o json names no device
+  ./bench check-against their.csv --known known.json --csv out.csv --html out.html
+  ./bench check-against their.csv --table                # both numbers side by side, only where the conditions are equal
+
+A row of theirs goes with the row of ours whose conditions are nearest, then the newest, never with the one whose numbers
+are nearest. The two are compared when the conditions of docs/check-against.md are known and the same. Then each number gets one word:
+  agree   ours lies within the tolerance of theirs (--tolerance, 5 %)
+  close   it does not, but theirs lies between the lowest and the highest of our own repeated runs
+  differ  neither
+
+A row with a condition that differs, or that one side does not give, gets no word. Both numbers stand there with the first
+such condition: a fact about the two rows, in a fixed order, and no finding about the cause.
+
+Exit code: 0 at least one number agrees and none differs, 1 something differs that is not in --known, 3 nothing to compare
+(no row under the same conditions, or every compared number is in the list of known differences), 2 a file could not be read (or --need-all and a row of
+theirs was not compared). An error of this program is 2 too, never 1.
+
+Which runs of a device-runs.csv count, when two numbers agree and which clock limits are alike is decided in
+render_leaderboard.py (why_not_counted, agreement, ceilings_alike).
+"""
+import argparse
+import csv
+import datetime
+import difflib
+import fnmatch
+import functools
+import glob
+import html
+import io
+import json
+import math
+import os
+import re
+import statistics
+import sys
+import traceback
+from collections import Counter, defaultdict
+from types import SimpleNamespace
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path.insert(0, HERE)
+from bench_common import DEVICE_DISPLAY, atomic_write, get_records, launch_rows, left_out_records  # noqa: E402
+from build_summary import as_csv_row, device_row, iter_device_records, keyed_jsonl, mark_first_ever_launches  # noqa: E402
+from parsers import llama_bench_rate  # noqa: E402  (android/bench, on the path since build_summary)
+from render_leaderboard import (PROTOCOL_TASK_PREFIX, REGIME, REPEATS_APART_PCT, SPREAD_FLAG, agreement, arm_row,  # noqa: E402
+                                ceilings_alike, fnum, why_not_counted)
+import run_flags  # noqa: E402
+
+MAPS = os.path.join(HERE, "check_against_maps")
+OURS = os.path.join(ROOT, "results", "summary", "device-runs.csv")
+MODEL_LIST = os.path.join(ROOT, "models", "tracked-models.json")
+ENGINE_DEFAULT = "engine default"   # threads of a CPU run whose command names no number
+FILE_DEFAULT = "the file's default"  # context size of a run whose command names none
+CLOCK_EARLY = "prompt-clock-early"  # the flag of a run that counts, but whose prompt speed does not
+OTHER_SITTINGS = 4  # how many more sittings of ours with the same conditions count as repeated runs
+NEAR = 2.0          # percent; a row of ours with lengths this near is looked at, and two such output lengths count as the same
+
+NUMBERS = {"decode": ("decode", "tok/s"), "prefill": ("prompt speed", "tok/s"),
+           "first_token": ("first token", "ms"), "memory": ("memory", "MB")}
+KEYS = ("device", "model", "runtime", "accelerator")
+# the order in which "the first condition that differs" is looked for
+CONDITIONS = ("chip", "version", "file", "threads", "run", "prompt_tokens", "output_tokens", "bits", "context", "unit", "clock",
+              "depth", "backend", "settings", "counted", "task", "prompt_text")
+# what makes two sittings of one side the same row; the clock limit is read, never set
+FIXED = tuple(f for f in CONDITIONS if f != "clock")
+IDENTITY = ("model", "file_sha256", "revision")  # and one file under two names, or two files under one, are two rows
+WORDS = {"chip": "chip", "version": "version", "file": "file", "threads": "threads", "run": "first or second run",
+         "prompt_tokens": "prompt length", "output_tokens": "output length", "bits": "bits", "context": "context size",
+         "depth": "tokens before the reply", "backend": "backend", "settings": "settings", "counted": "which repetition counts",
+         "task": "task", "prompt_text": "prompt text", "unit": "device unit", "clock": "CPU clock limit"}
+# conditions that come after the thing the number measures: they cannot be the first difference of that number
+AFTERWARDS = {"prefill": ("output_tokens", "depth"), "first_token": ("output_tokens", "depth")}
+RUNS = {"first-ever": "first after install", "first": "first of a process", "later": "second or later in a process"}
+FIELDS = KEYS + CONDITIONS + ("file_sha256", "revision", "platform", "date", "session", "launches")
+SAME, NEARLY, UNKNOWN, DIFFERS = range(4)
+
+
+class CannotCompare(Exception):
+    """The input cannot be read as a set of measurements; the text says what to change."""
+
+
+class TwoReadings(CannotCompare):
+    """A number that can be read in two ways. Nothing is compared then, for its other reading could make two numbers agree."""
+
+
+# ------------------------------------------------------------------------------------------------ names
+
+def _squash(text):
+    return re.sub(r"[^a-z0-9.]", "", text.lower().replace("+", "plus"))  # a Galaxy S26+ is no Galaxy S26
+
+
+@functools.lru_cache(maxsize=1)
+def device_names():
+    """{a way to write a device: its display name}, from the tables the repo already has."""
+    names = {}
+
+    def add(word, display):
+        display = re.sub(r"\s*\(DDP [^)]*\)", "", display)
+        names.setdefault(_squash(word), display)
+        names.setdefault(_squash(display), display)
+        samsung = re.match(r"(SM-[A-Z]\d{3})", word)
+        if samsung:
+            names.setdefault(_squash(samsung.group(1)), display)
+
+    for path, read in (("ops/dashboard-v1/schedule.json", lambda d: [
+            (w, e["display"]) for k, e in d["devices"].items() if isinstance(e, dict) and e.get("display")
+            for w in ([e.get("identifier")] + ([k] if e.get("platform") != "mac" else [])) if w]),
+            ("android/ddp/devices.json", lambda d: [
+                (w, e["display"]) for k, e in d.items() if isinstance(e, dict) and e.get("display")
+                for w in (k, e.get("product")) if w])):
+        try:
+            with open(os.path.join(ROOT, path), encoding="utf-8") as fh:
+                pairs = read(json.load(fh))
+        except (OSError, ValueError, KeyError, AttributeError):
+            continue  # an exported scripts folder has no such table
+        for word, display in pairs:
+            add(word, display)
+    for word, display in DEVICE_DISPLAY.items():
+        if re.match(r"(SM-|iPhone\d|iPad\d|Mac\d)", word):
+            add(word, display)
+    return names
+
+
+@functools.lru_cache(maxsize=None)
+def device_key(text):
+    """The device's name without the brand, the unit and the way it is written."""
+    names = device_names()
+    text = str(text).strip()
+    unit = re.search(r"\(DDP ([^)]*)\)", text)
+    bare = re.sub(r"\s*\(DDP [^)]*\)", "", text)
+    bare = re.sub(r"^(samsung|google|apple)\s+", "", bare, flags=re.I)
+    samsung = re.search(r"SM-[A-Z]\d{3}", bare)
+    for word in (bare, samsung.group(0) if samsung else None, unit.group(1) if unit else None):
+        if word and _squash(word) in names:
+            return _squash(names[_squash(word)])
+    return _squash(bare)
+
+
+# words in a model's name that say how a file was made, not which model it is
+_FORMAT = re.compile(r"(gguf|litert|litertlm|lm|mlx|onnx|coreai|pte|executorch|ort|it|instruct|chat|qat|ptq|optiq|ud|"
+                     r"i?q\d+|[kmsl]|[01]|xs|xl|u?int\d+|\d+bits?|bits?|w\d+\w*|wi\d+\w*|\d+da\d+w|\d+w|emb\d+|emb|head|"
+                     r"a?b?fp?\d+|mixed\w*|dynamic|quantized|gpu|cpu|npu|stock|ctx\d+|ekv\d+|et\d[\d.]*|xnnpack|main)")
+_MODEL_FILE = re.compile(r"\.(gguf|litertlm|task|tflite|pte|onnx|safetensors|mlpackage|aimodel|bin)$", re.I)
+
+
+@functools.lru_cache(maxsize=None)
+def model_key(text):
+    """The model's family, version and size: "litert-community/Qwen3.5-0.8B", "Qwen 3.5 0.8B" and
+    "Qwen_Qwen3.5-0.8B-Q4_K_M.gguf" are one model. A word this function does not know stays in the key, so that
+    "-Base", "-Coder" or "-VL" never meets the plain model."""
+    text = str(text).strip()
+    parts = [p for p in text.split("/") if p]
+    if _MODEL_FILE.search(text) or text.startswith(("/", "~", ".")):
+        text = _MODEL_FILE.sub("", parts[-1])
+    elif len(parts) > 1:
+        text = parts[1]
+    org = re.match(r"([A-Za-z][A-Za-z0-9]*)_(?=[A-Za-z]\w*[-.]?\d)", text)
+    if org and "-" in text[org.end():]:
+        text = text[org.end():]  # Org_Model-…, the way some file names carry the publisher
+    text = re.sub(r"(?<=[_-])([01])_(\d+b)(?![a-z0-9])", r"\1.\2", text.lower())  # qwen3_0_6b
+    words = [w.strip(".") for w in re.split(r"[^a-z0-9.]+", text)]
+    size = next((i for i, w in enumerate(words) if re.fullmatch(r"e?\d+(\.\d+)?[bm]", w)), -1)
+    # a format word only counts as one after the size: "LFM2 1.2B 4-bit", but never the 0 or 1 of a version before it
+    words = [w for i, w in enumerate(words) if w and (i <= size or not _FORMAT.fullmatch(w))]
+    return "".join(words)
+
+
+_BITS_IN_NAME = re.compile(r"(?<![a-z0-9])((?:ud[-_])?i?q\d+(?:_[a-z0-9]+)*|(?:mixed[-_]?)?u?int\d+|mixed\d+|wi?\d+(?:[be]\d+)?|\d+da\d+w|"
+                           r"\d+w|\d+[-_ ]?bits?|b?fp?(?:16|32))(?![a-z0-9])", re.I)
+
+
+@functools.lru_cache(maxsize=None)
+def bits_in_name(*names):
+    """What the first of these names says about the bits: "Q4_K_M", "int8", "4bit". A sheet without a column for them often
+    has it there, and two files that differ in it are two rows."""
+    hits = (_BITS_IN_NAME.search(_MODEL_FILE.sub("", str(name or ""))) for name in names)
+    return next((h.group(1) for h in hits if h), None)
+
+
+_FAMILIES = ((r"litert[-_. ]?lm", "litert-lm"), (r"llama[-_. ]?(cpp|cli|bench|server)", "llama.cpp"),
+             (r"executorch", "executorch"), (r"mlx", "mlx"), (r"core[-_ ]?ai", "core-ai"),
+             (r"onnx[-_ ]?runtime|ort[-_ ]?genai", "onnxruntime-genai"))
+_ACCELERATORS = {"cpu": ("cpu", "xnnpack", "ynnpack"),
+                 "gpu": ("gpu", "igpu", "metal", "mtl", "mtl0", "mps", "opencl", "gpuopencl", "vulkan", "vulkan0", "cuda",
+                         "cuda0", "webgpu"),
+                 "npu": ("npu", "ane", "hexagon", "htp", "htp0", "qnn")}
+_ACCELERATOR_OF = {w: a for a, words in _ACCELERATORS.items() for w in words}
+_BACKENDS = {"mtl": "metal", "mtl0": "metal", "gpuopencl": "opencl", "vulkan0": "vulkan", "cuda0": "cuda",
+             "htp": "hexagon", "htp0": "hexagon"}
+
+
+def _which(field, text, *words):
+    """The line of a map that says what a cell means, with every word it can be: which one is right, only they know."""
+    return f'say which in a map (--map), "words": {{"{field}": {{{json.dumps(text)}: {" or ".join(map(json.dumps, words))}}}}}'
+
+
+@functools.lru_cache(maxsize=None)
+def engine_of(runtime, accelerator):
+    """(runtime family, accelerator or None, backend or None) from their words for the two."""
+    low = runtime.lower()
+    family = next((name for pat, name in _FAMILIES if re.search(pat, low)), None)
+    words = re.findall(r"[a-z0-9]+", low)
+    if family is None:
+        family = "-".join(w for w in words if w not in _ACCELERATOR_OF) or low
+    said = re.findall(r"[a-z0-9]+", (accelerator or "").lower())
+    if len({_ACCELERATOR_OF[w] for w in words + said if w in _ACCELERATOR_OF}) > 1:
+        raise CannotCompare(f"names more than one accelerator ({' / '.join(x for x in (runtime, accelerator) if x)}), and a row of ours ran on one"
+                            + (f": {_which('accelerator', accelerator, *_ACCELERATORS)}" if accelerator else ""))
+    accel = next((_ACCELERATOR_OF[w] for w in said if w in _ACCELERATOR_OF), None)
+    if accelerator and accel is None:
+        raise CannotCompare(f"has the accelerator {accelerator!r}, none of cpu, gpu, npu: {_which('accelerator', accelerator, *_ACCELERATORS)}")
+    if accel is None:  # "executorch-mlx" and "MLX" run on the GPU
+        accel = next((_ACCELERATOR_OF[w] for w in words if w in _ACCELERATOR_OF), "gpu" if "mlx" in low else None)
+    backend = sorted({_BACKENDS.get(w, w) for w in words + said if w in _ACCELERATOR_OF and w not in _ACCELERATORS})
+    if family == "mlx":  # two packages, with different speeds on one file
+        backend += ["Swift package"] if "swift" in low else ["Python package"] if re.search(r"mlx[-_ ]?lm|python", low) else []
+    if family == "executorch" and "mlx" in low:
+        backend.append("mlx")
+    return family, accel, " ".join(backend) or None
+
+
+def run_of(text):
+    """first-ever, first or later: which run of its process a row is. A plain number counts from 1."""
+    low = str(text).strip().lower()
+    if re.fullmatch(r"\d+", low):
+        return "first" if int(low) == 1 else "later"
+    first = low == "true" or bool(re.search(r"\b(first|1st|cold)\b", low))
+    later = low == "false" or bool(re.search(r"\b(second|2nd|later|warm|steady)\b", low))
+    # "warm, first run discarded" and "after the first" are no first run
+    left_out = re.search(r"\b(not|no|without|except|but|after|left out|(drop|discard|exclud|skip|ignor|omit)\w*)\b", low) if first else re.search(r"\bnot\b", low)
+    if re.search(r"first.?ever|after install", low) and not re.search(r"\bnot\b", low):
+        return "first-ever"
+    if first != later and not left_out:
+        return "first" if first else "later"
+    raise CannotCompare(f"has the run {text!r}, which is not clearly a first or a later one: {_which('run', str(text), 'first', 'later')}")
+
+
+# ------------------------------------------------------------------------------------------------ numbers
+
+_NO_NUMBER = re.compile(r"\s*(|-+|–|—|n/?a|nan|none|null|not measured|x)\s*", re.I)
+
+
+def decimal_mark(texts, where, semicolons=False):
+    """"." or ",": the decimal mark of a file, from the numbers that can be read one way only. Between semicolons "1.234" can be
+    read two ways as well: that is how a sheet with decimal commas writes 1234."""
+    comma = point = unclear = None
+    for t in texts:
+        if re.fullmatch(r"[+-]?(\d+,(\d{1,2}|\d{4,})|\d{1,3}(\.\d{3})+,\d+|0,\d+)", t):
+            comma = comma or t
+        elif re.fullmatch(r"[+-]?(\d+\.(\d{1,2}|\d{4,})|\d{1,3}(,\d{3})+\.\d+|0\.\d+|\d{1,3}(,\d{3}){2,})", t):
+            point = point or t
+        elif re.fullmatch(r"[+-]?\d{1,3},\d{3}", t) or semicolons and re.fullmatch(r"[+-]?\d{1,3}\.\d{3}", t):
+            unclear = unclear or t
+    if comma and point:
+        raise CannotCompare(f"{where}: {comma!r} has a decimal comma and {point!r} a decimal point; write all the same way")
+    if unclear and not comma and not point:
+        raise CannotCompare(f'{where}: {unclear!r} can be read two ways; say "decimal": "." or "," in the map')
+    return "," if comma else "."
+
+
+def number(value, mark=".", name="the number", percent=False):
+    """A cell as a float, or None for an empty one and for a word such as "OOM". The other mark is read only where it stands before
+    each three digits, and never in a percentage."""
+    if isinstance(value, bool) or value is None:
+        return None
+    if isinstance(value, (int, float)):
+        return float(value) if math.isfinite(value) else None
+    text = re.sub(r"[\s\u00a0\u202f']", "", str(value))
+    other = "." if mark == "," else ","
+    if other in text and re.fullmatch(r"[+-]?[\d.,]+", text) and (percent or not re.fullmatch(
+            rf"[+-]?\d{{1,3}}([{other}]\d{{3}})+([{mark}]\d*)?", text)):
+        kind = "comma" if other == "," else "point"
+        where = "" if percent else " that does not stand before three digits"
+        raise TwoReadings(f"{name} {str(value)!r} has a {kind}{where}; write {text.replace(other, mark)}")
+    text = text.replace(other, "").replace(",", ".")
+    try:
+        n = float(text)
+    except ValueError:
+        return None
+    return n if math.isfinite(n) else None
+
+
+_UNITS = {
+    "speed": {"tok/s": lambda v: v, "ms/tok": lambda v: 1000 / v if v else None, "s/tok": lambda v: 1 / v if v else None},
+    "first_token": {"ms": lambda v: v, "s": lambda v: v * 1000, "us": lambda v: v / 1000, "ns": lambda v: v / 1e6},
+    # MB is 1024 x 1024 bytes here and in the phones' own tools; a set that counts in millions says MB10
+    "memory": {"MB": lambda v: v, "GB": lambda v: v * 1024, "KB": lambda v: v / 1024, "B": lambda v: v / 2 ** 20,
+               "MB10": lambda v: v * 1e6 / 2 ** 20, "GB10": lambda v: v * 1e9 / 2 ** 20}}
+_UNIT_WORDS = {"tok/s": "tok/s", "tokens/s": "tok/s", "token/s": "tok/s", "t/s": "tok/s", "tps": "tok/s",
+               "tok/sec": "tok/s", "tokens/sec": "tok/s", "tokens per second": "tok/s", "toks/s": "tok/s",
+               "ms/tok": "ms/tok", "ms/token": "ms/tok", "s/tok": "s/tok", "s/token": "s/tok",
+               "ms": "ms", "msec": "ms", "milliseconds": "ms", "s": "s", "sec": "s", "seconds": "s", "us": "us", "ns": "ns",
+               "mb": "MB", "mib": "MB", "gb": "GB", "gib": "GB", "kb": "KB", "kib": "KB", "bytes": "B", "b": "B",
+               "mb10": "MB10", "gb10": "GB10"}
+
+
+@functools.lru_cache(maxsize=None)
+def split_header(name):
+    """"TTFT (s)" -> ("ttft", "s"), "decode_tps" -> ("decode", "tok/s"), "Phone" -> ("phone", None)."""
+    low = re.sub(r"\s+", " ", str(name).strip().lower())
+    m = re.fullmatch(r"(.+?)\s*[(\[]\s*([^)\]]+?)\s*[)\]]", low)
+    if m:
+        name, unit = split_header(m.group(1))
+        return name, _UNIT_WORDS.get(m.group(2), unit)
+    for word in sorted(_UNIT_WORDS, key=len, reverse=True):
+        if re.search(r"[ _\-,]" + re.escape(word) + "$", low) and word != "b":
+            return re.sub(r"[_\-,]+", " ", low[:-len(word)]).strip(), _UNIT_WORDS[word]
+    return re.sub(r"[_\-]+", " ", low).strip(), None
+
+
+# ------------------------------------------------------------------------------------------------ reading a file
+
+def read_file(path, m):
+    """(records as dicts, each with its line number under None; the column names; whether semicolons stand between the cells) of
+    a CSV, TSV or JSON file."""
+    try:
+        with open(path, "rb") as fh:
+            data = fh.read()
+    except OSError as e:
+        raise CannotCompare(f"cannot read {path}: {e.strerror}")
+    if data[:2] == b"PK":
+        raise CannotCompare(f"{path} is a spreadsheet file: save it as CSV first")
+    try:
+        text = data.decode("utf-16" if data[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8-sig")
+    except UnicodeDecodeError:
+        raise CannotCompare(f"{path} is not UTF-8 text: save it as CSV UTF-8")
+    skipped = int(m.get("skip_lines") or 0)
+    told = re.match(r"\"?sep=(.)\"?[;,\t]*\r?\n", text) if not skipped else None  # the first line of a sheet for Excel
+    skipped += bool(told)
+    text = "".join(text.splitlines(keepends=True)[skipped:])
+    if not text.strip():
+        raise CannotCompare(f"{path} is empty")
+    if text.lstrip()[0] in "[{":
+        return (*_read_json(path, text, m), False)
+    lines = text.splitlines()
+    first = next(line for line in lines if line.strip())
+    delimiter = m.get("delimiter") or (told[1] if told else None) or max("\t;,", key=first.count)
+    reader = csv.reader(io.StringIO(text), delimiter=delimiter)
+    header, records = None, []
+    for cells in reader:
+        if not any(c.strip() for c in cells):
+            continue
+        if header is None:
+            header, header_line = [c.strip() for c in cells], reader.line_num + skipped
+            twice = [n for n, k in Counter(h for h in header if h).items() if k > 1]
+            if twice:
+                raise CannotCompare(f"{path}: two columns are called {twice[0]!r}")
+            continue
+        if len(cells) > len(header) and any(c.strip() for c in cells[len(header):]):
+            raise CannotCompare(f"{path}: line {header_line} has {len(header)} cells and line {reader.line_num + skipped} has {len(cells)}. "
+                                f'Is line {header_line} a title above the column names? Then write "skip_lines": {header_line} in a map. Or is a '
+                                "decimal comma inside a comma-separated file? Put such numbers in quotes or use ; between the cells")
+        record = dict(zip(header, (c.strip() for c in cells)))
+        record[None] = reader.line_num + skipped
+        records.append(record)
+    if not records:
+        raise CannotCompare(f"{path} has a header and no rows")
+    return records, header, delimiter == ";"
+
+
+def _read_json(path, text, m):
+    try:
+        data = json.loads(text)
+    except ValueError:
+        try:
+            data = [json.loads(line) for line in text.splitlines() if line.strip()]
+        except ValueError as e:
+            raise CannotCompare(f"{path} is not JSON: {e}")
+    for key in (m.get("rows") or "").split("."):
+        if key:
+            data = data.get(key) if isinstance(data, dict) else None
+    if isinstance(data, dict):
+        lists = [k for k, v in data.items() if isinstance(v, list) and v and isinstance(v[0], dict)]
+        if len(lists) > 1:
+            raise CannotCompare(f'{path} holds several lists ({", ".join(lists)}): name one as "rows" in the map')
+        data = data[lists[0]] if lists else [data]
+    if not isinstance(data, list) or not data or not all(isinstance(r, dict) for r in data):
+        raise CannotCompare(f"{path} holds no list of measurements")
+
+    def flat(record, prefix=""):
+        for k, v in record.items():
+            if isinstance(v, dict):
+                yield from flat(v, f"{prefix}{k}.")
+            else:
+                yield prefix + k, v
+    records = [dict(flat(r)) for r in data]
+    header = list(dict.fromkeys(k for r in records for k in r))
+    for i, r in enumerate(records, 1):
+        r[None] = i
+    return records, header
+
+
+# ------------------------------------------------------------------------------------------------ maps
+
+def load_map(name):
+    path = name if os.path.exists(name) else os.path.join(MAPS, f"{name}.json")
+    try:
+        with open(path, encoding="utf-8") as fh:
+            m = json.load(fh)
+    except OSError:
+        ready = ", ".join(sorted(f[:-5] for f in os.listdir(MAPS) if f.endswith(".json")))
+        raise CannotCompare(f"no map {name!r}: give a file, or one of the ready ones ({ready})")
+    except ValueError as e:
+        raise CannotCompare(f"the map {name} is not JSON: {e}")
+    known = {"about", "reader", "counting", "delimiter", "decimal", "skip_lines", "rows", "columns", "fixed", "words",
+             "per_row", "accelerator_by_platform"}
+    if not isinstance(m, dict) or set(m) - known:
+        odd = sorted(set(m) - known)[0] if isinstance(m, dict) else m
+        raise CannotCompare(f"the map {name} has an entry this program does not know: {odd!r}")
+    for block in [m] + (m.get("per_row") or []):
+        for field in list(block.get("columns") or {}) + list(block.get("fixed") or {}):
+            if field not in FIELDS and field not in NUMBERS:
+                raise CannotCompare(f"the map {name} names {field!r}; the names are {', '.join(FIELDS + tuple(NUMBERS))}")
+    return m
+
+
+def guess_map(header):
+    """The ready map for a file whose columns say what it is, else the one for a plain sheet."""
+    have = set(header)
+    if {"n_prompt", "n_gen", "avg_ts"} <= have:
+        return "llama-bench"
+    if {"decode_tps", "cold_run", "engine_version", "campaign"} <= have:
+        return "device-runs"
+    return "sheet"
+
+
+def resolve(m, header, path):
+    """[(field or number, column, spec)] for this file: every column a map names must be there, unless the map gives a
+    list of names to choose from."""
+    by_name = {h.lower(): h for h in header}
+    by_split = {}
+    for h in header:
+        by_split.setdefault(split_header(h)[0], h)
+    out, taken = [], set()
+    for field, specs in (m.get("columns") or {}).items():
+        for spec in specs if isinstance(specs, list) and specs and isinstance(specs[0], dict) else [specs]:
+            spec = spec if isinstance(spec, dict) else {"column": spec}
+            names = spec.get("column")
+            choice = isinstance(names, list)
+            hit = None
+            for name in names if choice else [names]:
+                hit = by_name.get(str(name).lower()) or (by_split.get(split_header(name)[0]) if choice else None)
+                # "Prompt (tok/s)" is a speed, not the column "prompt" that holds a length
+                if hit and not (choice and (hit in taken or (field not in NUMBERS and split_header(hit)[1]))):
+                    break
+                hit = None
+            if hit is None and not choice:
+                raise CannotCompare(f"{path} has no column {names!r}, which the map gives for {field}. Its columns: "
+                                    + ", ".join(map(str, header)))
+            if hit is not None:
+                taken.add(hit)
+                out.append((field, hit, spec))
+    return out
+
+
+def unit_of(field, column, spec):
+    """The function that turns a cell of `column` into this program's unit."""
+    kind = "speed" if field in ("decode", "prefill") else field
+    said = spec.get("unit") or split_header(column)[1]
+    unit = _UNIT_WORDS.get(str(said).lower(), said) if said else ("tok/s" if kind == "speed" else None)
+    if unit not in _UNITS[kind]:
+        raise CannotCompare(f"the unit of {column!r} is {'not said' if unit is None else repr(said)}: write one of "
+                            f"{', '.join(_UNITS[kind])} behind the column's name, or as \"unit\" in the map")
+    return _UNITS[kind][unit]
+
+
+# ------------------------------------------------------------------------------------------------ rows
+
+def load_set(path, map_name, side, fixed=None, where=None, capped=False):
+    """One set of measurements: rows (one per set of conditions and sitting) with a median and the runs of each number.
+    path: a file, a results folder (its summary/device-runs.csv is read) or the folder of one run (its records are)."""
+    folder, sessions, semicolons = None, [], False
+    if os.path.isdir(path):
+        folder, path = path, next((p for p in (os.path.join(path, x, "device-runs.csv") for x in
+                                               ("", "summary", "results/summary")) if os.path.exists(p)), path)
+        sessions = _sessions(folder)
+    if os.path.isdir(path):  # the folder of one run, or a raw/ folder with several
+        map_name = map_name or "device-runs"
+        m, records = load_map(map_name), _raw_records(path)
+        header = [k for k in records[0] if k is not None]
+    elif map_name:
+        m = load_map(map_name)
+        records, header, semicolons = read_file(path, m)
+    else:
+        records, header, semicolons = read_file(path, {})
+        map_name = guess_map(header)
+        m = load_map(map_name)
+    if not {"columns", "per_row", "reader"} & set(m):  # it adds to the ready map
+        m = {**load_map(guess_map(header)), **m}
+    for column, want in where or []:
+        if column not in header:
+            raise CannotCompare(f"{path} has no column {column!r} to choose rows by. Its columns: {', '.join(header)}")
+        records = [r for r in records if fnmatch.fnmatchcase(str(r.get(column) or ""), want)]
+    if not records:
+        raise CannotCompare(f"{path}: no row is left after " + ", ".join(f"{c}={w}" for c, w in where))
+    if m.get("counting") == "bench":
+        records = launch_rows(records)  # of a launch that names its passes the row that stands for it, as on the page
+    read_as = {}
+    if m.get("reader") == "llama-bench":
+        singles, unread = list(_llama_bench(records)), []
+        taken = sorted({s["counted"] for s in singles if s.get("counted") and "mean" not in s["counted"]})
+        if taken:
+            read_as["counted"] = ("of each llama-bench test one repetition is taken, the one that our own numbers are, and not the "
+                                  f"mean in avg_ts ({' / '.join(taken[:3])})")
+    else:
+        unread = [h for h in header if h]
+        singles = list(_table(records, header, m, path, fixed or {}, unread, read_as, semicolons))
+        if m.get("counting") == "bench":
+            unread = []
+    out = SimpleNamespace(path=path, map=map_name, side=side, singles=[], left_out=[], rows=[], older=0, uncounted=[],
+                          read_as=read_as)
+    out.unread = unread
+    for s in singles:
+        _name(s, m, fixed or {}, out)
+    if not out.singles and out.left_out:
+        raise CannotCompare(f"{path}: {out.left_out[0][1]}")
+    here = os.path.abspath(path)
+    # where the records named in the rows may lie: <root>/results/summary/device-runs.csv names results/raw/…, a results
+    # folder of its own (build_summary.py --raw-dir) names them from its raw/, a run's folder from itself, and what lies in
+    # this repository is named from its root
+    summary = os.path.dirname(here)
+    out.roots = [here] if os.path.isdir(here) else [os.path.dirname(os.path.dirname(summary)),
+                                                    os.path.join(os.path.dirname(summary), "raw"), summary]
+    out.roots += [ROOT] if here.startswith(ROOT + os.sep) else []
+    out.counting = m.get("counting") == "bench"
+    # a lab phone starts with its clock limit down, whatever is done; its runs count there, each row says how far
+    out.capped = capped
+    out.capped_in = {name for name, s in sessions if str(s.get("schema")).startswith("cloud-week-session")}
+    out.without = [r for _, s in sessions for r in s.get("rows_without_number") or [] if isinstance(r, dict)]
+    out.parts = [out]
+    return out
+
+
+def joined(sets):
+    """Several sets of one side as one. Each row stays with the set it was read from, and so does the way it is counted."""
+    if len(sets) == 1:
+        return sets[0]
+    every = {k: [x for s in sets for x in getattr(s, k)] for k in ("singles", "left_out", "without")}
+    return SimpleNamespace(parts=sets, side=sets[0].side, rows=[], uncounted=[], unread=list(dict.fromkeys(c for s in sets for c in s.unread)),
+                           read_as={x: x for s in sets for x in s.read_as.values()}, counting=any(s.counting for s in sets),
+                           capped=any(s.capped for s in sets), capped_in=set().union(*(s.capped_in for s in sets)), **every)
+
+
+def collect_all(data, keys=None):
+    """collect() for each part of a set; a measurement that two parts hold is one row, that of the part named first."""
+    for part in data.parts:
+        collect(part, keys)
+    if len(data.parts) > 1:
+        data.rows, data.uncounted, seen = [], [r for p in data.parts for r in p.uncounted], set()
+        for part in data.parts:
+            data.rows += [r for r in part.rows if not r.origin & seen]
+            seen |= {x for r in part.rows for x in r.origin}
+
+
+def _sessions(folder):
+    """(folder name, SESSION.json) of a run's folder, or of every run in a results folder."""
+    found = []
+    for pattern in ("", "*", "raw/*", "results/raw/*"):
+        for path in sorted(glob.glob(os.path.join(glob.escape(folder), pattern, "SESSION.json"))):
+            try:
+                with open(path, encoding="utf-8") as fh:
+                    session = json.load(fh)
+            except (OSError, ValueError):
+                continue
+            if isinstance(session, dict):
+                found.append((os.path.basename(os.path.dirname(os.path.abspath(path))), session))
+    return found
+
+
+def _raw_records(folder):
+    """The rows build_summary.py would write for the records below a folder."""
+    rows, screens = [], {}
+    for path, record, key in iter_device_records([folder], with_source_key=True):
+        row = device_row(path, record, screens, raw_dirs=[folder])
+        if row is not None:
+            row["source_record"] = key
+            rows.append({**as_csv_row(row), None: len(rows) + 1})
+    if not rows:
+        raise CannotCompare(f"{folder} holds no device-runs.csv and no record of a run")
+    mark_first_ever_launches(rows)
+    return rows
+
+
+def _table(records, header, m, path, fixed, unread, read_as, semicolons=False):
+    """The single rows; takes the columns it reads off the list `unread`, and notes in `read_as` what it took for granted."""
+    blocks = m.get("per_row") or [{}]
+    texts, plans = [], []
+    for block in blocks:
+        plan = resolve({"columns": {**(m.get("columns") or {}), **(block.get("columns") or {})}}, header, path)
+        plan = [(f, c, spec, unit_of(f, c, spec) if f in NUMBERS else None) for f, c, spec in plan]
+        plans.append((plan, {**(m.get("fixed") or {}), **(block.get("fixed") or {})}))
+        unread[:] = [h for h in unread if h not in {p[1] for p in plan}]
+        for field, column, spec, _ in plan:
+            if field in ("decode", "prefill") and not spec.get("unit") and not split_header(column)[1]:
+                read_as[column] = f"the column {column!r} names no unit; its numbers are taken as tok/s"
+        have = {p[0] for p in plan} | set(plans[-1][1]) | set(fixed)
+        for need in ("device", "model", "runtime"):
+            if need not in have and not (need == "model" and "file" in have):
+                raise CannotCompare(f"{path} has no column for the {need}. Name it in a map (--map), or give it for all "
+                                    f'rows with --set {need}="…". Its columns: {", ".join(map(str, header))}')
+        if not have & set(NUMBERS):
+            raise CannotCompare(f"{path} has no column for {', '.join(n for n, _ in NUMBERS.values())}. Its columns: "
+                                + ", ".join(map(str, header)))
+        texts += [str(r.get(c) or "").strip() for f, c, _, _ in plan if f in NUMBERS for r in records]
+    mark = m.get("decimal") or decimal_mark(texts, path, semicolons)
+    for record in records:
+        for plan, always in plans:
+            row = {"line": record[None], "source": record, "numbers": {}, "words": {}, "mark": mark, **always,
+                   "measured": {p[1] for p in plan if p[3]}}
+            for field, column, spec, convert in plan:
+                raw = record.get(column)
+                if convert:
+                    value = number(raw, mark, f"the column {column!r}, line {record[None]}:")
+                    if value is None and not _NO_NUMBER.fullmatch(str("" if raw is None else raw)):
+                        row["words"][field] = f"says {str(raw)!r}"
+                    elif value is not None and value <= 0:
+                        row["words"][field] = f"says {raw}, and nobody can measure that"
+                    elif value:
+                        row["numbers"].setdefault((field, spec.get("kind")), convert(value))
+                elif raw not in (None, ""):
+                    if spec.get("pattern"):
+                        hit = re.search(spec["pattern"], str(raw))
+                        if not hit:
+                            continue
+                        raw = hit.group(1)
+                    if row.get(field) in (None, ""):
+                        row[field] = raw
+            if not row["numbers"] and not row["words"]:
+                row["skip"] = "holds no number"
+            elif m.get("counting") == "bench" and record.get("ttft_left_out"):
+                row["words"].setdefault("first_token", f"leaves it out ({record['ttft_left_out']})")
+            yield row
+
+
+# The fields of a llama-bench test that are no option of it, and llama-bench's own values of its options. Our rows run on those
+# values, so another value is a setting of the row, and so is an option that stands in neither list.
+_BENCH_FACTS = {"model_filename", "model_type", "model_size", "model_n_params", "n_threads", "build_commit", "build_number", "backends",
+                "devices", "cpu_info", "gpu_info", "n_prompt", "n_gen", "n_depth", "test_time", "avg_ns", "stddev_ns", "avg_ts", "stddev_ts",
+                "samples_ns", "samples_ts"}
+_NO, _YES = ("false", "0"), ("true", "1")
+_BENCH_OPTIONS = {"n_batch": ("2048",), "n_ubatch": ("512",), "cpu_mask": ("0x0",), "cpu_strict": _NO, "poll": ("50",), "type_k": ("f16",),
+                  "type_v": ("f16",), "n_cpu_moe": ("0",), "split_mode": ("layer",), "main_gpu": ("0",), "tensor_split": ("0.00", "0"),
+                  "tensor_buft_overrides": ("none",), "no_kv_offload": _NO, "no_op_offload": _NO, "no_host": _NO, "embeddings": _NO,
+                  "repack": _YES, "load_mode": ("auto",), "lazy_mode": ("auto",), "use_mmap": _YES, "use_direct_io": _NO,
+                  "fit_target": ("0",), "fit_min_ctx": ("0",)}
+_FLASH_ATTN_OFF_UNTIL = 8999  # the last build whose logs here say false without the option; from b11469 on they say -1, auto
+
+
+def _bench_settings(test, several=()):
+    """What a llama-bench test was told that llama-bench does not do by itself, and the options its file tries several values of."""
+    said = {k: str(v).strip() for k, v in test.items() if v not in (None, "") and k not in _BENCH_FACTS}
+    build, layers = number(test.get("build_number")), number(test.get("n_gpu_layers"))
+    device = str(test.get("devices") or "").lower()
+    gpu = any(_ACCELERATOR_OF.get(w) in ("gpu", "npu") for w in re.findall(r"[a-z0-9]+", str(test.get("backends") or "").lower()))
+    out = []
+    for name, value in sorted(said.items()):
+        low, words = value.lower(), f"{name}={value}"
+        if name == "n_gpu_layers":  # a part of the layers there; or none, and a build with a GPU still sends it the long prompts
+            off = device == "none" or said.get("no_op_offload", "0").lower() in _YES
+            odd = 0 < (layers or 0) < 99 or layers == 0 and gpu and not off
+        elif name == "no_op_offload" and layers == 0:
+            odd = False  # nothing runs on the GPU then: a CPU run
+        elif name == "flash_attn":
+            odd = low != "-1" and not (low in _NO and build and build <= _FLASH_ATTN_OFF_UNTIL)
+        elif name in _BENCH_OPTIONS:
+            odd = low not in _BENCH_OPTIONS[name]
+        else:
+            odd, words = True, words + " (an option that is not known here)"
+        if odd or name in several:
+            out.append(words)
+    return " ".join(out) or None
+
+
+def _bench_context(prompt, output, depth):
+    """The context llama-bench makes for its larger test: it has no option for it and takes prompt + reply + depth."""
+    return max(int(prompt or 0), int(output or 0) + int(depth or 0)) or None
+
+
+def _llama_bench(records):
+    """llama-bench writes one line per test: -p 1024 is a prompt test, -n 256 a reply test. The two of one command become
+    one row, called native-benchmark-1024x256 as the bench calls the same command. Which repetition of a test is its number
+    is decided where our own records are read (parsers.llama_bench_rate, same-pass-rule)."""
+    groups = defaultdict(lambda: (defaultdict(list), defaultdict(list)))
+    result = ("n_prompt", "n_gen", "n_depth", "test_time", "avg_ns", "stddev_ns", "avg_ts", "stddev_ts", "samples_ns", "samples_ts")
+    ran = 0  # the passes that stand earlier in the file: they have warmed the device
+    for r in records:
+        get = {str(k).lower(): v for k, v in r.items() if k is not None}
+        p, n, d, speed = (number(get.get(k)) for k in ("n_prompt", "n_gen", "n_depth", "avg_ts"))
+        samples = get.get("samples_ts") if isinstance(get.get("samples_ts"), list) else []
+        passes, earlier = len(samples) or 1, ran
+        ran += passes
+        if not speed or bool(p) == bool(n):
+            yield {"line": r[None], "skip": "is a test of prompt and reply together, which measures neither" if speed else "holds no speed"}
+            continue
+        build, layers = number(get.get("build_number")), number(get.get("n_gpu_layers"))
+        name, device = os.path.basename(str(get.get("model_filename") or "")), str(get.get("devices") or "")
+        accel = next((w for w in re.findall(r"[a-z0-9]+", f"{device} {get.get('backends') or ''}".lower())
+                      if _ACCELERATOR_OF.get(w) in ("gpu", "npu")), "cpu")
+        quant = re.search(r"(?:UD-)?I?Q\d+(?:_[A-Z0-9]+)*|BF16|F16|F32", name, re.I)
+        # llama.cpp stores a download from the Hub as <publisher>_<repository>_<file>
+        hub = re.fullmatch(r"([^_]+)_(.+?-GGUF)_.+\.gguf", name, re.I)
+        row = {"model": f"{hub[1]}/{hub[2]}" if hub else name or get.get("model_type"), "file": name, "runtime": "llama.cpp",
+               "accelerator": "cpu" if layers == 0 or device.lower() == "none" else accel,
+               "version": f"b{build:.0f}" if build else get.get("build_commit"), "threads": get.get("n_threads"),
+               "bits": quant.group(0) if quant else None, "run": "later", "date": get.get("test_time")}
+        samples = samples if all(map(number, samples)) else []
+        rate, which = llama_bench_rate({"n_gen": int(n or 0), "avg_ts": speed, "samples_ts": [number(v) for v in samples]})
+        test = SimpleNamespace(row=row, line=r[None], speed=rate, which=which, repetitions=len(samples), depth=int(d or 0),
+                               passes=passes, earlier=earlier, said=get)
+        same = tuple((k, str(v)) for k, v in sorted(get.items()) if k not in result)
+        groups[same][0 if p else 1][int(p) if p else (int(n), int(d or 0))].append(test)
+    values = defaultdict(set)
+    for same in groups:
+        for k, v in same:
+            values[k].add(v)
+    for same, (prompts, replies) in groups.items():
+        first = next(t for tests in (prompts, replies) for found in tests.values() for t in found)
+        settings = _bench_settings(first.said, {k for k, v in values.items() if len(v) > 1 and k != "n_gpu_layers"})
+        for p, prompt in (prompts or {None: []}).items():
+            for (n, depth), reply in (replies or {(None, None): []}).items():
+                if p and depth and depth != p and depth in prompts:
+                    continue  # -p 128,1024 with -d 128,1024: a reply test belongs to the prompt of its own depth
+                row = {**(reply or prompt)[0].row, "prompt_tokens": p, "output_tokens": n, "depth": depth, "settings": settings, "words": {},
+                       "context": _bench_context(p, n, depth),
+                       "line": (prompt or reply)[0].line, "source": {}, "numbers": {}, "parts": set()}
+                if p and n:
+                    row["task"] = f"{PROTOCOL_TASK_PREFIX}{p}x{n}"
+                counted = []
+                for field, tests in (("prefill", prompt), ("decode", reply)):
+                    if len(tests) > 1:
+                        row["words"][field] = f"has {len(tests)} rows for it ({_lines(t.line for t in tests)}), so none is taken"
+                    elif tests and field == "prefill" and tests[0].depth:
+                        row["words"][field] = f"was measured after {tests[0].depth} other tokens, so it is not taken"
+                    elif tests:
+                        row["numbers"][(field, None)] = tests[0].speed
+                        # tests of one depth come from one command, and there the reply follows every repetition of the prompt
+                        own = [t for t in prompt if t.line < tests[0].line] if field == "decode" else []
+                        before = sum(t.repetitions for t in own if t.depth == tests[0].depth)
+                        other = tests[0].earlier - sum(t.passes for t in own)
+                        after = " and ".join(f"{k} {word} passes" for k, word in ((before, "prompt"), (other, "other")) if k)
+                        counted.append(f"{field} {tests[0].which}" + (f" after {after}" if after else ""))
+                    if tests:
+                        row["parts"].add((field, tests[0].line))
+                row["counted"] = "; ".join(counted) or None
+                yield row
+
+
+def _lines(lines):
+    lines = sorted({int(x) for x in lines})
+    few = ", ".join(map(str, lines[:6])) + (" …" if len(lines) > 6 else "")
+    return f"lines {few}" if len(lines) > 1 else f"line {few}"
+
+
+def _name(s, m, fixed, out):
+    """Gives a single row its key and its conditions, or notes why it cannot be compared."""
+    try:
+        if s.get("skip"):
+            if m.get("counting") != "bench":  # there a record without a speed is another kind of test
+                raise CannotCompare(s["skip"])
+            return
+        _key(s, m, fixed, out)
+        out.singles.append(s)
+    except TwoReadings as e:
+        raise CannotCompare(f"{out.path}, line {s['line']}: {e}")
+    except CannotCompare as e:
+        out.left_out.append((s, f"line {s['line']} {e}"))
+
+
+def _key(s, m, fixed, out):
+    words = {f: {str(k).lower(): v for k, v in w.items()} for f, w in (m.get("words") or {}).items()}
+    for field in FIELDS:
+        value = fixed.get(field, s.get(field))
+        if field == "settings" and fixed.get(field) and s.get(field):  # what a llama-bench file says stays beside what --set adds
+            value = f"{fixed[field]} {s[field]}"
+        value = None if value is None or (isinstance(value, str) and _NO_NUMBER.fullmatch(value)) else value
+        s[field] = words.get(field, {}).get(str(value).lower(), value) if value is not None else None
+    s["model"] = s["model"] or s["file"]
+    missing = [k for k in ("device", "model", "runtime") if not s[k]]
+    if missing:
+        raise CannotCompare(f'has no {missing[0]}: add a column, or --set {missing[0]}="…"')
+    family, accel, backend = engine_of(str(s["runtime"]), str(s["accelerator"]) if s["accelerator"] else None)
+    accel = accel or (m.get("accelerator_by_platform") or {}).get(s["platform"])
+    if accel is None:
+        raise CannotCompare(f"does not say whether {s['runtime']} ran on the cpu, the gpu or the npu: add a column, or "
+                            "--set accelerator=gpu")
+    s["backend"] = s["backend"] or backend
+    if re.fullmatch(r"\s*\d+(\s+(launches|runs))?\s*", str(s["launches"]), re.I):
+        s["launches"] = None  # how many they made, not which of them count
+    s["accel"], s["family"] = accel, family
+    s["key"] = (device_key(s["device"]), model_key(s["model"]), family, accel)
+    if re.fullmatch(r"\s*\d+\s*", str(s["run"])):
+        out.read_as["run"] = "their run 1 is read as the first run of a process, run 2 and up as later runs of the same process"
+    s["run"] = run_of(s["run"]) if s["run"] is not None else None
+    s["date"], s["stamp"] = date_of(s["date"], out)
+    mark = s.get("mark") or "."
+    s["clock"] = number(re.sub(r"\s*(%|percent|down)", "", str(s["clock"])), mark, WORDS["clock"], percent=True) if s["clock"] is not None else None
+    for field in ("prompt_tokens", "output_tokens", "context", "depth", "threads"):
+        value = s[field]
+        if field == "threads" and re.fullmatch(r"((engine|runtime)('s)? )?default", str(value).strip().lower()):
+            s[field] = ENGINE_DEFAULT
+            continue
+        if isinstance(value, str):  # a count: a mark before three digits is not a decimal one
+            value = re.sub(r"(?<=\d)[., \u00a0\u202f'](?=\d{3}(\D|$))", "", value)
+        if field == "context" and re.fullmatch(r"((the )?(file|bundle|model)('s)?[- ])?default", str(value).strip().lower()):
+            s[field] = FILE_DEFAULT
+            continue
+        value = number(value, mark, WORDS[field])
+        s[field] = int(value) if value is not None else None
+    s["bits"] = s["bits"] if s["bits"] not in (None, "") else bits_in_name(s["file"], s["model"])
+    s["file"] = os.path.basename(str(s["file"])) if s["file"] else None
+    for field, size in (("file_sha256", 64), ("revision", 40)):
+        text = str(s[field] or "").strip().lower()
+        if text and not re.fullmatch(rf"[0-9a-f]{{{size}}}", text):
+            out.read_as[field] = f"{text!r} is not used as a {field.replace('_', ' ')}: that has {size} hexadecimal digits"
+            text = ""
+        s[field] = text or None
+    if s["unit"] is None and re.match(r"(SM-|iPhone\d|iPad\d|Mac\d)", str(s["device"])):
+        s["unit"] = str(s["device"])
+
+
+def date_of(value, out):
+    """(the date as written, the same as text that sorts by time)."""
+    if value is None:
+        return None, ""
+    text = str(value).strip()
+    day = re.match(r"(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?!\d)", text)
+    if not day:
+        out.read_as["date"] = (f"their dates are not written as YYYY-MM-DD ({text!r}): of two sittings the later one in the "
+                               "file counts as the newer")
+        return text, ""
+    return text, "{}-{:0>2}-{:0>2}".format(*day.groups()) + text[day.end():]
+
+
+def clock_early(r):
+    """Whether the summary flags this run's prompt speed as wrong (column run_flags)."""
+    return CLOCK_EARLY in (r.get("run_flags") or "").split(",")
+
+
+@functools.lru_cache(maxsize=None)
+def passes(text):
+    """((phase, which repetition, the passes before it), …) from the words of the summary's bench_pass or of a sheet:
+    "prefill 1 of 5; decode 2 of 5 after 5 prompt passes". Words without a phase hold for both. How many repetitions
+    follow the counted one is no condition: they come after it, and our own runs of five and of two are one row. Words
+    that are not understood to their end stay as they are, with None for the passes before."""
+    out = {}
+    for part in str(text or "").lower().split(";"):
+        m = re.fullmatch(r"(?:(prefill|prompt|decode|reply)(?: speed)?:?\s+)?(.+)", part.strip())
+        if not m:
+            continue
+        read = re.fullmatch(r"(?:(first|\d+) of \d+|(?:the )?mean of (\d+))(?: after (.+) pass(?:es)?)?", m[2])
+        if read and read[3] and not re.fullmatch(r"\d+ (prompt|other)( passe?s? and \d+ other)?", read[3]):
+            read = None
+        which = (m[2], None)
+        if read:
+            which = ("1" if "first" == read[1] or read[2] == "1" else read[1] or f"mean of {read[2]}", read[3] or "0")
+        for phase in ("prefill", "decode") if not m[1] else ("prefill",) if m[1] in ("prefill", "prompt") else ("decode",):
+            out[phase] = which
+    return tuple(sorted((phase, *which) for phase, which in out.items()))
+
+
+def _as_text(value, field):
+    """One condition as text, the same for two ways to write one thing."""
+    return str(passes(value)) if field == "counted" else str(value)
+
+
+def _same(s, counting):
+    """What two rows of one set have in common when they measure the same thing. A task of this bench sets the output length,
+    and a reply may end early. The clock limit tells the rows of another set apart; in ours it is read, never set."""
+    return tuple(_as_text(s[f], f) for f in FIXED + IDENTITY if f != "output_tokens" or not (counting and s["task"])
+                 ) + (() if counting else (str(s["clock"]),))
+
+
+def _meet(row, lines, singles):
+    """Rows of another set that nothing this program reads tells apart. Their median is a number nobody measured, so none is
+    taken; row.met says which rows they are and which columns could tell them apart."""
+    lines = sorted({*lines, *row.lines})
+    row.singles = row.singles + [s for s in singles if s not in row.singles]
+    row.lines, row.values, row.medians, row.words = lines, {}, {}, {}
+    apart = {}
+    for column in dict.fromkeys(c for s in row.singles for c in s["source"] if c is not None and c not in s.get("measured", ())):
+        found = list(dict.fromkeys(str(s["source"].get(column) or "nothing")[:40] for s in row.singles))
+        if len(found) > 1:
+            apart[column] = found
+    told = "; ".join(f"{c}: {', '.join(v[:4])}" + (" …" if len(v) > 4 else "") for c, v in list(apart.items())[:4])
+    row.met = (f"{len(lines)} rows ({_lines(lines)}) have the same conditions here, so no number is taken from them. "
+               + (f"They differ in {told}" if told else "No other column tells them apart"))
+
+
+def collect(data, keys=None):
+    """Fills data.rows: the runs of ours with the same conditions and sitting become one row. Two rows of another set never
+    do: they are repeated runs only if somebody says so. keys: only these."""
+    groups = defaultdict(list)
+    for s in data.singles:
+        if keys is not None and s["key"] not in keys:
+            continue
+        s["day"] = s["stamp"][:10] or str(s["date"] or "")
+        sitting = str(s["session"] or "") or s["day"]
+        if s["session"] == "flat":  # device-runs.csv: records from before the campaign folders; the day is the sitting
+            sitting = "flat " + s["day"]
+        groups[(s["key"], sitting, s["day"], s["device"], _same(s, data.counting)) if not data.counting else
+               (s["key"], sitting, "", s["device"], _same(s, True))].append(s)
+    data.rows, data.uncounted = [], []
+    for (key, sitting, *_), runs in groups.items():
+        counted, notes = runs, []
+        if data.counting:
+            low_too = data.capped or os.path.basename(sitting) in data.capped_in
+            verdicts = [(s, why_not_counted(s["source"], low_too)) for s in runs]
+            counted = [s for s, why in verdicts if not why]
+            capped = [s["source"] for s in counted if s["source"].get("cpu_capped") == "true"]
+            falls = [v for v in (fnum(r.get("cpu_cap_drop_pct")) for r in capped) if v is not None]
+            if capped:
+                notes.append(f"the clock limit fell in {len(capped)} of {len(counted)} runs"
+                             + (f", by up to {max(falls):.0f} %" if falls else ""))
+            if len(counted) < len(runs):
+                more = len(runs) - len(counted)
+                notes.append(f"{more} more run{'s' if more > 1 else ''} did not count")
+            warm = {s["source"].get("thermal_initial") for s in counted} - {"", None, "nominal"}
+            if warm:
+                notes.append(f"the device was not cool at the start ({', '.join(sorted(warm))})")
+            notes += filter(None, [words([s["source"] for s in counted]) for words in (run_flags.told_words, run_flags.noted_words, run_flags.stopped_words)])
+            if any(clock_early(s["source"]) for s in counted):
+                notes.append("prompt speed left out: until 2026-12-05 the app stopped llama.cpp's prompt clock too early; its "
+                             "decode is a few percent too low")
+        first = runs[0]
+        row = SimpleNamespace(**{f: first[f] for f in FIELDS}, key=key, family=first["family"], accel=first["accel"],
+                              sitting=sitting, line=first["line"], notes=notes, values={}, medians={}, words={},
+                              parts=first.get("parts"), record=None, absent=None, origin=set(), side=data, serial=None, origin_text="",
+                              day=max(s["day"] for s in runs), job=None, rest=None, heat=set(), met=None, singles=[first], lines=[first["line"]],
+                              ceiling=None if first["clock"] is None else [first["clock"]] * 2, stamp=first["stamp"])
+        if len(runs) > 1 and not data.counting:
+            _meet(row, [s["line"] for s in runs], runs)
+            data.rows.append(row)
+            continue
+        if not counted:
+            why = Counter(w for _, w in verdicts)
+            row.why = "; ".join(f"{n} runs: {w}" if n > 1 else f"1 run: {w}" for w, n in why.most_common())
+            row.why += " (--include-cpu-capped counts such runs)" if any("clock limit" in w for w in why) else ""
+            data.uncounted.append(row)
+            continue
+        if data.counting:
+            row.bits = arm_row([counted[0]["source"]])["quant"].rstrip("†")
+            row.record = (counted[0]["source"].get("source"), counted[0]["source"].get("source_record"))
+            row.origin_text = " ".join(filter(None, row.record if str(row.record[0]).endswith(".jsonl") else row.record[:1]))
+            if os.path.isdir(data.path) and not str(row.record[0]).startswith("results/raw/"):
+                row.origin_text = os.path.join(data.path, row.origin_text)
+            down = [fnum(s["source"].get("cpu_cap_start_drop_pct")) for s in counted]
+            row.ceiling = None if None in down else [min(down), max(down)]
+            row.clock = statistics.median(down) if row.ceiling else None
+            row.heat = {s["source"].get("thermal_initial") or "" for s in counted}
+            row.origin = {(os.path.basename(s["source"].get("source") or ""), s["source"].get("source_record"), s["date"])
+                          for s in counted}
+        lengths = [s["output_tokens"] for s in counted if s["output_tokens"]]
+        row.output_tokens = round(statistics.median(lengths)) if lengths else None
+        row.stamp = max(s["stamp"] for s in counted)
+        for s in counted:
+            row.words.update(s["words"])
+        row.values, row.medians = _medians(counted, data)
+        # a cold run is one launch; an Android launch may hold later runs too, and they carry its time. The first launch may be
+        # one that does not count, after an install: then nothing more is left out
+        if data.counting and (row.run == "first" or first["source"].get("platform") == "android" and row.run == "later"):
+            launch = min(s["stamp"] for s in runs)
+            row.rest = _medians([s for s in counted if s["stamp"] != launch], data)
+        data.rows.append(row)
+
+
+def _medians(counted, data):
+    """({number: the value of each run}, {number: their median}) of the runs that count."""
+    values = {}
+    for s in counted:
+        for field, value in s["numbers"].items():
+            if not (field[0] == "prefill" and data.counting and clock_early(s["source"])):
+                values.setdefault(field, []).append(value)
+    return values, {field: v[0] if len(v) == 1 else statistics.median(v) for field, v in values.items()}
+
+
+_REST = re.compile(r"(?:median of (?:\d+|all) )?(?:without|not|except|but|skip(?:s|ping)?|leav(?:es|ing) out)(?: the)? first(?: (?:launch|run|one))?"
+                   r"|(?:the )?first(?: (?:launch|run|one))? (?:is )?(?:left out|excluded|skipped|dropped)")
+_EVERY = re.compile(r"(?:median of )?(?:all|every)(?: \d+)?(?: (?:launch(?:es)?|runs?))?|median(?: of \d+)?")
+
+
+def as_they_count(t, o):
+    """(our row with its numbers taken over the launches that theirs takes, why there is no such number)."""
+    said = re.sub(r"\s+", " ", str(t.launches or "").strip().lower())
+    if not said or _EVERY.fullmatch(said):
+        return o, None
+    if not _REST.fullmatch(said):
+        return o, f"theirs counts its launches as {t.launches!r}, and that is not known here"
+    if o.rest is None:
+        return o, "theirs leaves out the first launch, and ours does not say which of its runs that is"
+    if not o.rest[1]:
+        return o, "theirs leaves out the first launch, and ours holds no launch after the first"
+    return SimpleNamespace(**{**vars(o), "values": o.rest[0], "medians": o.rest[1], "notes": o.notes + ["without the first launch, as theirs"]}), None
+
+
+def newest_only(data):
+    """Leaves out the earlier numbers of a row that was measured again under the same conditions."""
+    best, data.older = {}, 0
+    for row in data.rows:
+        same = (row.key,) + _same(vars(row), data.counting)
+        other = best.get(same)
+        if other is None:
+            best[same] = row
+        elif not data.counting and row.stamp == other.stamp and (row.stamp or row.day == other.day):
+            _meet(other, row.lines, row.singles)  # two sittings, and nothing says which one is the newer
+        else:
+            data.older += 1
+            if row.stamp >= other.stamp:
+                best[same] = row
+    data.rows = sorted(best.values(), key=lambda r: r.line)
+
+
+# ------------------------------------------------------------------------------------------------ conditions
+
+@functools.lru_cache(maxsize=1)
+def _listed_files():
+    """{(repository, file, commit): sha256}, as the model list read them from the Hub."""
+    try:
+        with open(MODEL_LIST, encoding="utf-8") as fh:
+            files = [f for m in json.load(fh)["models"] for f in m["files"]]
+    except (OSError, ValueError, KeyError, TypeError):
+        return {}  # an exported scripts folder has no list
+    return {(str(f.get("repo")).lower(), os.path.basename(str(f.get("file"))).lower(), f.get("revision")): f.get("sha256")
+            for f in files if f.get("file")}
+
+
+def repository(row):
+    """"publisher/name" of a model id that has both, else None."""
+    parts = str(row.model or "").lower().split("/")
+    return "/".join(parts[:2]) if len(parts) in (2, 3) and all(parts) else None
+
+
+def from_record(row):
+    """Threads, context size, file hash, chip and phone of a row of device-runs.csv: they are in the run's record, not in the
+    table."""
+    if row.record is None:
+        return
+    source, key = row.record
+    row.record = None
+    path = next((p for p in (os.path.join(r, str(source)) for r in row.side.roots) if os.path.exists(p)), "")
+    row.absent = None if path else str(source)
+    try:
+        if path.endswith(".jsonl"):
+            record = keyed_jsonl(path).get(key) or {}
+        else:
+            with open(path, encoding="utf-8") as fh:
+                record = json.load(fh)
+    except (OSError, ValueError, TypeError):
+        return
+    cond, model = record.get("conditions") or {}, record.get("model") or {}
+    launches = cond.get("launches") if isinstance(cond.get("launches"), list) else []
+    # one command, or one for each launch: a llama-bench run has two
+    commands = [str(c["engineCommand"]) for c in (cond, *launches) if isinstance(c, dict) and c.get("engineCommand")]
+    said = [re.search(r"(?:^|\s)(?:-t|--threads|--num_threads|--num_cpu_threads|--cpu_threads)[ =](\d+)", c) for c in commands]
+    said = {int(m.group(1)) if m else ENGINE_DEFAULT for m in said if m or row.accel == "cpu"}
+    threads = number(cond.get("threads") or cond.get("cpuThreads"))
+    default = ENGINE_DEFAULT if row.accel == "cpu" and cond.get("threads") else None
+    row.threads = row.threads or (int(threads) if threads else default if not said else said.pop() if len(said) == 1 else None)
+    # the phone runner never gave LiteRT-LM a thread count, and until 2026-12-23 it left the command out of some records
+    runner = (record.get("provenance") or {}).get("harness") == "android/bench/run_cell.py"
+    if row.threads is None and not commands and runner and (row.family, row.accel) == ("litert-lm", "cpu"):
+        row.threads = ENGINE_DEFAULT
+        row.notes.append("threads: the engine's default, the runner sets none (the record holds no command)")
+    mask = re.match(r"taskset (\w+)", str(cond.get("cpuAffinity") or ""))
+    if mask and row.accel == "cpu":  # the run was kept on some of the phone's cores
+        row.settings = row.settings or mask.group(0)
+    commit = str(record.get("modelRevision") or "").lower()
+    row.revision = row.revision or (commit if re.fullmatch(r"[0-9a-f]{40}", commit) else None)
+    row.file_sha256 = (row.file_sha256 or model.get("sha256")
+                       or _listed_files().get((repository(row), str(row.file or "").lower(), row.revision)))
+    ubatch = re.match(r"\d+", str(cond.get("ubatch") or ""))
+    if row.counted and ubatch and ubatch.group(0) not in _BENCH_OPTIONS["n_ubatch"]:
+        row.settings = row.settings or f"n_ubatch={ubatch.group(0)}"
+    if row.context is None and cond.get("contextTokens") == "bundle-default":
+        row.context = FILE_DEFAULT
+    if row.context is None and cond.get("contextTokens") == "llama-bench-managed" and row.depth is not None:
+        row.context = _bench_context(row.prompt_tokens, row.output_tokens, row.depth)
+    device, lab = record.get("device"), cond.get("ddp")
+    row.job = lab.get("jobId") if isinstance(lab, dict) else None
+    if isinstance(device, dict):
+        row.serial = device.get("serialSha256")  # the records hold a hash, no serial
+        row.chip = row.chip or device.get("soc")
+
+
+@functools.lru_cache(maxsize=None)
+def _version(text, family):
+    low = str(text).strip().lower()
+    for pat, name in _FAMILIES:
+        if name == family:
+            low = re.sub(pat, "", low)
+    low = re.sub(r"^[^a-z0-9]*(?:[vb](?=\d))?", "", low.strip())
+    return re.sub(r"(\.0)+$", "", low) if re.fullmatch(r"[\d.]+", low) else low
+
+
+def _same_version(a, b, family):
+    a, b = _version(a, family), _version(b, family)
+    short, long = sorted((a, b), key=len)
+    return a == b or (re.fullmatch(r"(?=.*[a-f])[0-9a-f]{7,}", short) is not None and long.startswith(short))
+
+
+def _release(text):
+    """(version, kind): a llama.cpp build and a LiteRT-LM release have several files, and our name of one says which it is when it
+    is not the plain one, "b12345-snapdragon". The commit in "b12345-0123abcde" is no kind: a build has one commit."""
+    m = re.fullmatch(r"(b?\d+|v?[\d.]+(?=-pregpu$))-(?:[0-9a-f]{7,}|([a-z][\w-]*))", str(text or "").strip().lower())
+    return (m[1], m[2]) if m else (text, None)
+
+
+def _file_status(t, o):
+    """Only the hash of its bytes, or its repository, name and commit there, says that two files are one: publishers use the
+    same names, and some files were changed under one name."""
+    if t.file_sha256 and o.file_sha256:
+        return SAME if str(t.file_sha256).lower() == str(o.file_sha256).lower() else DIFFERS
+    by_name = _name_status(t, o)
+    commit = t.revision and t.revision == o.revision and repository(t) and repository(t) == repository(o)
+    return UNKNOWN if by_name == SAME and not commit else by_name
+
+
+def _name_status(t, o):
+    if not t.file or not o.file:
+        return UNKNOWN
+    names = [str(r.file).lower() for r in (t, o)]
+    kinds = {m.group(0) for m in map(_MODEL_FILE.search, names) if m}
+    short, long = sorted((_MODEL_FILE.sub("", n) for n in names), key=len)
+    if len(kinds) > 1:
+        return DIFFERS
+    if short == long:
+        return SAME
+    inside = re.search(r"(^|[_\-.])" + re.escape(short) + r"($|[_\-.])", long)
+    if model_key(short) == t.key[1]:  # one name may carry the publisher before it
+        return SAME if inside and long.endswith(short) else DIFFERS
+    # "model.gguf" and "int4" do not say which file it is; "wi8_afp32" beside a name without it does
+    return UNKNOWN if inside or not re.search(r"\d", short) else DIFFERS
+
+
+_SAMSUNG = re.compile(r"SM-[A-Z]\d{3}[A-Z0-9]*", re.I)
+
+
+def _chip_status(t, o):
+    """A Galaxy phone of one name is sold with two chips. Its model number says which one it has, its name does not."""
+    a, b = (_squash(str(r.chip or "")) for r in (t, o))
+    if a and b:
+        short, long = sorted((a, b), key=len)
+        code = re.compile(r"[a-z]+\d{3,}[a-z]?")  # SM8850; a name such as "Snapdragon 8 Elite" cannot be held against it
+        return SAME if short in long else DIFFERS if code.fullmatch(a) and code.fullmatch(b) else UNKNOWN
+    if not re.match(r"galaxy|sm-?[a-z]\d{3}", t.key[0]):
+        return SAME
+    models = [m.group(0).upper() if m else None for m in (_SAMSUNG.search(str(r.device)) for r in (t, o))]
+    return SAME if models[0] and models[0] == models[1] else UNKNOWN
+
+
+_COMPUTER = re.compile(r"\b(i?mac|macbook|mac\d+,\d+|m\d|laptop|desktop|pc|windows|linux|rtx|ryzen|xeon|server|core (ultra|i\d))\b", re.I)
+
+
+def phone_cpu(t, o):
+    """Whether the pair ran on a phone's CPU: there the clock limit moves a number by up to two times."""
+    platforms = {t.platform, o.platform} - {None, ""}
+    if t.accel != "cpu":
+        return False
+    return bool(platforms & {"android", "ios"}) if platforms else not any(_COMPUTER.search(str(r.device)) for r in (t, o))
+
+
+def _clock_status(t, o):
+    if t.platform == o.platform == "ios" and t.heat == o.heat == {"nominal"}:
+        return SAME  # no program can read the limit there; a cool phone is what stands in for it
+    alike = ceilings_alike(t.ceiling, o.ceiling, bool(t.job) and t.job == o.job)
+    return UNKNOWN if alike is None else SAME if alike else DIFFERS
+
+
+def _unit_status(t, o):
+    """Two phones of one model are two units; only a serial number (its hash) says that they are one."""
+    if t.serial and o.serial:
+        return SAME if t.serial == o.serial else DIFFERS
+    lab = re.compile(r"\s*\(DDP [^)]*\)")
+    a, b = (lab.sub("", str(r.unit or "")).lower() for r in (t, o))
+    if t.side.counting and o.side.counting and bool(lab.search(str(t.device))) != bool(lab.search(str(o.device))):
+        return DIFFERS
+    return DIFFERS if a and b and a != b else UNKNOWN
+
+
+@functools.lru_cache(maxsize=None)
+def _bits(text):
+    low = re.sub(r"\s+", " ", text.strip().lower()).replace(" - medium", "_m").replace(" - small", "_s")
+    gguf = re.search(r"(?:ud-)?\bi?q\d+(?:_[a-z0-9]+)+", low)
+    return gguf.group(0) if gguf else re.sub(r"[^a-z0-9.]+", " ", low).strip()
+
+
+_WIDTH = re.compile(r"(?<![a-z0-9])(?:(?:ud[-_])?i?q(\d+)|(?:u?int|wi|w)(\d+)|\d+da(\d+)w|(\d+)(?:[-_ ]?bits?|w)(?![a-z])|mixed(\d)(\d)(?!\d))")
+
+
+@functools.lru_cache(maxsize=None)
+def _widths(text):
+    """The bits of a file's weights as its label names them, in its order: "mixed: INT4 block-32, others INT8" -> (4, 8)."""
+    low = str(text).strip().lower()
+    alone = re.fullmatch(r"(?:b?fp?)?(\d+)", low)
+    found = [alone.group(1)] if alone else [w for m in _WIDTH.finditer(low) for w in m.groups() if w]
+    return tuple(dict.fromkeys(found))
+
+
+def _bits_status(a, b):
+    words, widths = [_bits(str(x)) for x in (a, b)], [_widths(x) for x in (a, b)]
+    if any(w.startswith("unrecorded") for w in words):
+        return UNKNOWN
+    if words[0] == words[1]:
+        return SAME
+    if not all(widths) or set(widths[0]) != set(widths[1]):
+        return DIFFERS if all(widths) and not set(widths[0]) & set(widths[1]) else UNKNOWN
+    if all(re.fullmatch(r"(ud-)?i?q\d+(_[a-z0-9]+)+", w) for w in words):
+        return DIFFERS  # Q4_0 and Q4_K_M are two recipes; "int4" beside one of them says how many bits, not which recipe
+    return SAME if all(re.fullmatch(r"(?:u?int|wi|w|i|q)? ?\d+(?: ?bits?)?", w) for w in words) else UNKNOWN
+
+
+def _labels_contradict(a, b):
+    """Two labels of one file that cannot both be right. "int4" may stand for a file whose first bits are 4."""
+    a, b = _widths(a), _widths(b)
+    return bool(a and b) and set(a) != set(b) and not (a[0] == b[0] and 1 in (len(a), len(b)))
+
+
+def _one_pass(a, b):
+    """Whether two numbers of one phase are the same repetition; a, b: [which, the passes before it], or None."""
+    if not a or not b:
+        return UNKNOWN
+    if a == b:  # a mean that does not say of how many repetitions is not known to be the other one
+        return UNKNOWN if "mean" in a[0] and not re.search(r"\d", a[0]) else SAME
+    return UNKNOWN if None in (a[1], b[1]) else DIFFERS
+
+
+def _counted_status(t, o):
+    """Which repetition the numbers are, for each phase whose number both sides have."""
+    phases = {"prefill": ("prefill", "first_token"), "decode": ("decode",)}
+    both = [p for p, names in phases.items() if all(any(f[0] in names for f in r.medians) for r in (t, o))] or list(phases)
+    theirs, ours = ({p: found for p, *found in passes(r.counted)} for r in (t, o))
+    return max(_one_pass(theirs.get(p), ours.get(p)) for p in both)
+
+
+def status(field, t, o):
+    """SAME, NEARLY, UNKNOWN or DIFFERS for one condition of a pair."""
+    special = {"file": _file_status, "unit": _unit_status, "chip": _chip_status, "clock": _clock_status,
+               "counted": _counted_status}.get(field)
+    if special:
+        return special(t, o)
+    a, b = getattr(t, field), getattr(o, field)
+    given = a not in (None, "") and b not in (None, "")
+    if field == "bits" and _file_status(t, o) == SAME:
+        return UNKNOWN if given and _labels_contradict(a, b) else SAME
+    if not given:
+        return UNKNOWN
+    if field == "version":
+        (a, kind), (b, other) = _release(a), _release(b)
+        return DIFFERS if not _same_version(a, b, t.family) or kind and other and kind != other else SAME if kind == other else UNKNOWN
+    if field == "bits":
+        return _bits_status(a, b)
+    if field == "output_tokens" and a != b and near(a, b):
+        return NEARLY  # of the prompt every token counts: LiteRT-LM fills 128 at a time
+    if field in ("threads", "context") and a != b and {ENGINE_DEFAULT, FILE_DEFAULT} & {a, b}:
+        return UNKNOWN
+    return SAME if str(a).strip().lower() == str(b).strip().lower() else DIFFERS
+
+
+def weighs(field, t, o):
+    """What a condition that is not known does to a pair: "out" keeps it from being compared, "beside" is named under the
+    row, "" is a condition that neither side gives and that does not matter there."""
+    a, b = (getattr(r, field) not in (None, "") for r in (t, o))
+    one, ours_twice = a != b, t.side.counting and o.side.counting
+    if field == "unit":
+        return "beside"
+    if field == "clock":
+        return "out" if phone_cpu(t, o) else "beside" if one else ""
+    if field == "threads" and t.accel != "cpu" or field in ("prompt_text", "task"):
+        return "beside" if one and field != "task" else ""
+    if field in ("backend", "settings", "depth"):
+        return "out" if one else ""
+    if field == "counted":  # llama-bench repeats each test, and its first repetition has another speed than the mean
+        bench = t.family == "llama.cpp" and any(r.depth is not None or str(r.task or "").startswith(PROTOCOL_TASK_PREFIX) for r in (t, o))
+        if ours_twice and {t.platform, o.platform} <= {"mac", "ios"}:
+            bench = False  # the app's own benchmark, no llama-bench: `run` says which of its calls a row is
+        return "out" if a or b or bench else ""
+    if field == "context" and not one and t.depth is not None and o.depth is not None:
+        return ""  # two llama-bench runs: it takes the context size from the lengths
+    if field in ("prompt_tokens", "output_tokens") and not one and ours_twice and t.task and t.task == o.task:
+        return ""  # one task of this bench is one text
+    return "out"
+
+
+def conditions(t, o):
+    """(the state of each condition, those that differ, those whose being unknown keeps the pair apart, those named beside
+    it). The pair is compared when the second and the third are empty; report, table and exit code all go by that."""
+    states = {f: status(f, t, o) for f in CONDITIONS}
+    differs = [f for f in CONDITIONS if states[f] == DIFFERS and (f != "clock" or phone_cpu(t, o))]
+    role = {f: weighs(f, t, o) for f in CONDITIONS if states[f] == UNKNOWN}
+    return states, differs, [f for f in role if role[f] == "out"], [f for f in role if role[f] == "beside"]
+
+
+def near(a, b):
+    return abs(a - b) <= NEAR / 100 * max(a, b)
+
+
+def lengths_match(t, o):
+    """The same task, or the same prompt and output length."""
+    if t.task and o.task and str(t.task).lower() == str(o.task).lower():
+        return True
+    if not t.prompt_tokens or not o.prompt_tokens:
+        # a reply test alone (llama-bench -p 0) has no prompt; the tokens before its reply stand in for one
+        if t.prompt_tokens or not t.output_tokens or not o.output_tokens or t.depth is None or not o.prompt_tokens:
+            return False
+        return near(t.output_tokens, o.output_tokens) and near(t.depth, o.prompt_tokens)
+    if not near(t.prompt_tokens, o.prompt_tokens):
+        return False
+    return not t.output_tokens or bool(o.output_tokens and near(t.output_tokens, o.output_tokens))
+
+
+def choose(t, candidates):
+    """(the row of ours whose conditions are nearest to theirs, the conditions theirs leaves out and in which other rows of
+    ours fit as well). Among equals it is the row a table shows (REGIME), then the newest. The measured numbers are not
+    looked at."""
+    from_record(t)
+    def rank(o):
+        from_record(o)
+        states, differs, out, beside = conditions(t, o)
+        plain = bool(o.backend and not t.backend)
+        shown = True
+        if t.run is None and o.run and o.platform in REGIME:
+            native = str(o.task or "").startswith(PROTOCOL_TASK_PREFIX)
+            shown = o.run == ("later" if native or REGIME[o.platform] == "warm" else "first")
+        lowered = ceilings_alike([0, 0], o.ceiling) is False  # when theirs says nothing, a free clock is the nearer guess
+        return (bool(differs or out), bool(differs), 2 * len(differs) + len(out) + len(beside), list(states.values()), plain, not shown, lowered)
+    ranked = [(rank(o), o) for o in candidates]
+    best = min(r for r, _ in ranked)
+    fit = [o for r, o in ranked if r == best]
+    chosen = max(fit, key=lambda o: o.stamp)
+    apart = [f for f in FIXED if len({str(getattr(o, f)) for o in fit}) > 1 and status(f, t, chosen) == UNKNOWN]
+    return chosen, apart
+
+
+# ------------------------------------------------------------------------------------------------ comparing
+
+def repeats(o, field, rows):
+    """(lowest, highest, how many runs and sittings) of our own repeated measurements of one number: the runs of the
+    sitting that is compared, and the medians of the newest other sittings with the same conditions."""
+    same = [r for r in rows if r is not o and r.key == o.key and field in r.medians and str(r.task) == str(o.task)]
+    for r in same:
+        from_record(r)
+    same = [r for r in same if all(_as_text(getattr(r, f), f) == _as_text(getattr(o, f), f) for f in FIXED + IDENTITY if f != "output_tokens")
+            and not (phone_cpu(r, o) and _clock_status(r, o) == DIFFERS)]
+    others = [r.medians[field] for r in sorted(same, key=lambda r: r.stamp, reverse=True)[:OTHER_SITTINGS]]
+    values = o.values[field] + others
+    return min(values), max(values), len(o.values[field]), len(others)
+
+
+def pick_memory(t, o):
+    """(the memory number both sides have, None), or (None, why there is none). A kind is resident, footprint, resident
+    peak, …: a number whose kind is not said, or only half ("peak"), stands beside none."""
+    theirs, ours = ([f[1] for f in r.medians if f[0] == "memory"] for r in (t, o))
+    both = next((k for k in theirs if k and k in ours), None)
+    if both:
+        return ("memory", both), None
+    return None, f"not the same kind of memory: {' and '.join(k or 'kind not said' for k in theirs)} theirs, " \
+                 f"{' and '.join(k or 'kind not said' for k in ours)} ours" if theirs and ours else None
+
+
+def hint(field, theirs, ours, same_tool):
+    """A factor that a mistaken unit would make; two sets written by this bench share their units."""
+    ratio = max(theirs, ours) / min(theirs, ours)
+    if same_tool:
+        return None
+    if field == "first_token" and 700 < ratio < 1400:
+        return "a factor of about 1,000: are both in the same unit (ms or s)?"
+    if field == "memory" and (min(abs(ratio - 1.0486), abs(ratio - 1.0737)) < 0.003 or 900 < ratio < 1100):
+        return "about the factor between two ways to count a MB or GB: check the unit (MB10 in the map: millions of bytes)"
+    return None
+
+
+def show(field, value):
+    if value is None:
+        return "not given"
+    if field == "run":
+        return RUNS[value]
+    return f"{value:,}" if isinstance(value, int) else str(value)
+
+
+def compare(t, o, rows, tolerance, max_spread):
+    """One pair: its conditions and, where they are all the same, a verdict for each number both sides have."""
+    rows = [r for r, why in (as_they_count(t, r) for r in rows if r is not o) if not why]
+    o, why_none = as_they_count(t, o)
+    states, differs, out, beside = conditions(t, o)
+    pair = SimpleNamespace(theirs=t, ours=o, numbers=[], only=[], differs=differs, out=out, comparable=not differs and not out,
+                           nearly=[f for f in CONDITIONS if states[f] == NEARLY],
+                           loose=[f for f in CONDITIONS if states[f] == DIFFERS and f not in differs],
+                           unknown=[f for f in CONDITIONS if f in out or f in beside])
+    if why_none:
+        pair.only.append(why_none)
+    for name in NUMBERS if not why_none else ():
+        field, why = pick_memory(t, o) if name == "memory" else ((name, None), None)
+        a, b = t.medians.get(field), o.medians.get(field)
+        if a is None or b is None:
+            said = [f"{who} {r.words[name]}" for who, r in (("theirs", t), ("ours", o))
+                    if name in r.words and not any(f[0] == name for f in r.medians)]
+            if said or any(f[0] == name for f in t.medians):
+                pair.only.append(f"{NUMBERS[name][0]}: {'; '.join(said) or why or 'only theirs has it'}")
+            continue
+        low, high, runs, others = repeats(o, field, rows)
+        width = (high - low) / b * 100
+        diff = (b / a - 1) * 100
+        verdict = agreement(a, b, low, high, tolerance[name], max_spread) if pair.comparable else "not compared"
+        same_tool = t.side.counting and o.side.counting
+        notes = [n for n in (hint(name, a, b, same_tool) if verdict in ("differ", "not compared") else None,) if n]
+        rest = o.rest[0].get(field, ()) if o.rest and not t.launches and not same_tool and runs > 2 else ()
+        if rest and value_text(statistics.median(rest)) != value_text(b):
+            notes.append(f"ours is the median of {runs} launches; without the first it is {value_text(statistics.median(rest))}")
+        if width > max_spread:
+            notes.append(f"our own repeated runs lie {width:.0f} % apart: measure ours again")
+        theirs = t.values[field]
+        if (max(theirs) - min(theirs)) / a * 100 > max_spread:
+            notes.append(f"their {len(theirs)} runs lie {(max(theirs) - min(theirs)) / a * 100:.0f} % apart")
+        first = next((f for f in pair.differs if f not in AFTERWARDS.get(name, ())), None)
+        pair.numbers.append(SimpleNamespace(name=name, theirs=a, ours=b, diff=diff, verdict=verdict, low=low, high=high,
+                                            runs=runs, others=others, notes=notes, first=first, known=None, moved=None))
+    return pair
+
+
+def said_why(t, data):
+    """What the run itself wrote about a row it planned and has no number for (SESSION.json rows_without_number)."""
+    for r in data.without:
+        words = str(r.get("row") or "").split()
+        if not any(model_key(w) == t.key[1] for w in words if "/" in w or w == t.model):
+            continue
+        for w in words:
+            family, accel, _ = engine_of(w, None)
+            if family == t.key[2] and (accel or next((_ACCELERATOR_OF.get(x[8:].lower()) for x in words
+                                                      if x.startswith("backend=")), None)) in (None, t.key[3]):
+                return f"ours planned the row {r['row']!r} and has no number: {r.get('reason')}"
+    return None
+
+
+def missing(t, data):
+    """Why a row of theirs has no row of ours, in words that say what to change."""
+    said = said_why(t, data)
+    if said:
+        t.ask = "Is there a number of ours?"
+        return said
+    dev, model, family, accel = t.key
+    t.ask = "Same device?"
+    named = {}
+    for s in data.singles:
+        named.setdefault(s["key"], s)
+    here = [k for k in named if k[0] == dev]
+    if not here:
+        have = sorted({str(s["device"]) for s in named.values()})
+        return f"ours has no {t.device}. It has: {', '.join(have[:12])}" + (" …" if len(have) > 12 else "")
+    models = {k[1]: str(named[k]["model"]) for k in here}
+    t.ask = "Same model?"
+    if model not in models:
+        like = difflib.get_close_matches(model, models, n=3, cutoff=0.6)
+        return (f"ours has no {t.model} on this device"
+                + (f". Similar names: {', '.join(models[x] for x in like)}" if like else ""))
+    engines = sorted({f"{k[2]} {k[3]}" for k in here if k[1] == model})
+    t.ask = "Same runtime and accelerator?"
+    if f"{family} {accel}" not in engines:
+        return f"ours has this model on this device with {', '.join(engines)}, not with {family} {accel}"
+
+    def lengths(r):
+        size = f"{show('n', r.prompt_tokens)} in, {show('n', r.output_tokens)} out"
+        return f"{r.task} ({size})" if r.task else size
+    empty = [r for r in data.uncounted if r.key == t.key and lengths_match(t, r)]
+    if empty:
+        t.ask, t.group = "Is there a run of ours that counts?", "uncounted"
+        last = max(empty, key=lambda r: r.day)  # the newest of them
+        return f"ours has this row ({last.day}), but none of its runs counts: {last.why}"
+    t.ask = "Same prompt and output length?"
+    have = {r.task or lengths(r): lengths(r) for r in data.rows + data.uncounted if r.key == t.key}
+    if not t.prompt_tokens:
+        return ("theirs gives no prompt length" + (f", and ours has no task {t.task!r}" if t.task else "") + ". Ours has "
+                + "; ".join(sorted(have.values())[:6]))
+    return f"other lengths: theirs is {lengths(t)}; ours has {'; '.join(sorted(have.values())[:6])}"
+
+
+# ------------------------------------------------------------------------------------------------ known disagreements
+
+_KNOWN_NEEDS = ("device", "model", "runtime", "accelerator", "number", "diff_pct", "reason", "date")
+_KNOWN_COUNTS = ("prompt_tokens", "output_tokens", "threads", "context")  # numbers, or the word "default" for the last two
+
+
+def load_known(path):
+    """The entries of --known that can be used, and a line for each that cannot."""
+    try:
+        with open(path, encoding="utf-8") as fh:
+            entries = json.load(fh)
+    except (OSError, ValueError) as e:
+        raise CannotCompare(f"cannot read the known differences in {path}: {e}")
+    if not isinstance(entries, list) or not all(isinstance(e, dict) for e in entries):
+        raise CannotCompare(f"{path} is not a list of known differences")
+    good, bad = [], []
+    for i, e in enumerate(entries, 1):
+        lacks = [k for k in _KNOWN_NEEDS if e.get(k) in (None, "")]
+        if not e.get("task") and not e.get("prompt_tokens"):
+            lacks.append("task (or prompt_tokens)")
+        try:
+            datetime.date.fromisoformat(str(e.get("date") or "2000-01-01"))
+        except ValueError:
+            lacks.append("date as YYYY-MM-DD")
+        if e.get("number") and e["number"] not in NUMBERS:
+            lacks.append("number: one of " + ", ".join(NUMBERS))
+        lacks += [f"{f} as a number" for f in _KNOWN_COUNTS[:2] if e.get(f) and number(e[f], name=f"{path}, entry {i}: {f}") is None]
+        if not lacks and number(e["diff_pct"], name=f"{path}, entry {i}: diff_pct", percent=True) is None:
+            lacks.append("diff_pct as a number")
+        if lacks:
+            bad.append(f"entry {i} of {path} is not used: it lacks {lacks[0]}")
+            continue
+        number(e.get("within"), name=f"{path}, entry {i}: within", percent=True)
+        e = dict(e)
+        for field in _KNOWN_COUNTS:
+            value = number(e.get(field), name=f"{path}, entry {i}: {field}")
+            if value is not None:
+                e[field] = int(value)
+        family, accel, _ = engine_of(str(e["runtime"]), str(e["accelerator"]))
+        good.append(SimpleNamespace(entry=e, covers=[], key=(device_key(e["device"]), model_key(e["model"]), family, accel)))
+    return good, bad
+
+
+def _covers(k, pair, n):
+    e, t = k.entry, pair.theirs
+    if k.key != t.key or e["number"] != n.name:
+        return False
+    if e.get("task") and str(e["task"]).lower() not in (str(t.task or "").lower(), str(pair.ours.task or "").lower()):
+        return False
+    for field in ("prompt_tokens", "output_tokens"):
+        have = getattr(t, field) or getattr(pair.ours, field)
+        if e.get(field) and not (have and near(int(e[field]), have)):
+            return False
+    if e.get("run") and run_of(e["run"]) != (t.run or pair.ours.run):
+        return False
+    for field in ("threads", "context", "bits", "file_sha256", "file"):
+        have = getattr(t, field) if getattr(t, field) not in (None, "") else getattr(pair.ours, field)
+        said, have = (str(x or "").strip().lower() for x in (e.get(field), have))
+        # "default" stands for "engine default" and "the file's default"
+        if said and said != have and not (said == "default" and have.endswith(" default")):
+            return False
+    return not e.get("version") or (bool(t.version) and _same_version(e["version"], t.version, t.family))
+
+
+def apply_known(pairs, known, tolerance):
+    """A known disagreement does not fail the job while it stays as large as it was when somebody looked at it."""
+    for k in known:
+        k.covers = [n for pair in pairs for n in pair.numbers if _covers(k, pair, n)]
+        was, room = number(k.entry["diff_pct"]), number(k.entry.get("within"))
+        for n in k.covers:
+            if n.verdict == "differ" and not n.known:
+                if abs(n.diff - was) <= (tolerance[n.name] if room is None else room):
+                    n.known, n.moved = k.entry, None
+                else:
+                    n.moved = (f"known at {was:+.1f} % ({k.entry['reason']}, {k.entry['date']}), now {n.diff:+.1f} %: "
+                               "counted as new")
+
+
+def add_known(path, new):
+    """Writes the new entries into the list that is there, if there is one. Of the old ones only those go that nobody gave a reason
+    and that a new entry repeats."""
+    old = []
+    if os.path.exists(path):
+        try:
+            with open(path, encoding="utf-8") as fh:
+                old = json.load(fh)
+        except (OSError, ValueError):
+            old = None
+        if not isinstance(old, list) or not all(isinstance(e, dict) for e in old):
+            raise CannotCompare(f"{path} is there and is no list of known differences; it stays as it is")
+
+    def same(e):
+        return {k: v for k, v in e.items() if k not in ("diff_pct", "date", "reason")}
+    kept = [e for e in old if e.get("reason") or same(e) not in [same(n) for n in new]]
+    with atomic_write(path, "w", encoding="utf-8") as fh:
+        json.dump(kept + new, fh, indent=1, ensure_ascii=False)
+        fh.write("\n")
+    return len(kept)
+
+
+def known_entry(pair, n, day):
+    t, o = pair.theirs, pair.ours
+    entry = {"device": str(t.device), "model": str(t.model), "runtime": t.family, "accelerator": t.accel,
+             "task": t.task or o.task, "prompt_tokens": t.prompt_tokens, "output_tokens": t.output_tokens,
+             "run": t.run, "version": t.version, "threads": t.threads, "context": t.context, "bits": t.bits, "file_sha256": t.file_sha256,
+             "file": None if t.file_sha256 else t.file, "number": n.name, "diff_pct": round(n.diff, 1), "date": day, "reason": ""}
+    return {k: v for k, v in entry.items() if v is not None}
+
+
+# ------------------------------------------------------------------------------------------------ output
+
+TITLE = ("device", "model", "runtime", "task", "run")
+
+
+def title(t):
+    engine = f"{t.family} {t.accel}" + "".join(f" ({x})" for x in (t.backend, t.settings) if x)
+    lengths = (f"{show('n', t.prompt_tokens)} in, {show('n', t.output_tokens)} out"
+               if t.prompt_tokens or t.output_tokens else "")
+    return str(t.device), str(t.model), engine, str(t.task or lengths), RUNS.get(t.run, "first or second run not given")
+
+
+def shown(row, field):
+    value = getattr(row, field)
+    if field == "unit":
+        return str(value or row.device) + (f" unit {row.serial[:6]}" if row.serial else "")
+    if field == "chip":
+        return f"{row.device} ({value or 'chip not given'})"
+    if field == "clock" and row.ceiling:
+        low, high = (round(v) for v in row.ceiling)
+        return (f"{low} to {high} % down" if low != high else f"{high} % down" if high else "not down") + " at the start"
+    text = show(field, value)
+    return text if len(text) <= 90 else text[:87] + "…"  # some recipes fill a paragraph
+
+
+def _n(count, noun):
+    return f"{count} {noun}{'' if count == 1 else 's'}"
+
+
+def sides(pair, field):
+    a, b = (shown(r, field) for r in (pair.theirs, pair.ours))
+    if field == "file" and a == b and pair.theirs.file_sha256 and pair.ours.file_sha256:  # one name, other bytes
+        a, b = (f"{r.file} (sha256 {r.file_sha256[:8]})" for r in (pair.theirs, pair.ours))
+    return f"{WORDS[field]}: {a} theirs, {b} ours"
+
+
+def guessed(pair):
+    """Theirs leaves a condition out in which several rows of ours differ: another of them could have been meant."""
+    return ("theirs does not say which " + ", ".join(WORDS[f] for f in pair.apart)
+            + ", and ours has several; the newest of the nearest is used" if pair.apart else "")
+
+
+def loose(pair):
+    """A condition that differs and is not one here: only a CPU's numbers follow the CPU's clock."""
+    return "differs and does not count here: " + "; ".join(sides(pair, f) for f in pair.loose) if pair.loose else ""
+
+
+def same_name(pair):
+    """What is missing where two files have one name and nothing says that they hold the same bytes, else None."""
+    lacks = [who for who, r in (("theirs", pair.theirs), ("ours", pair.ours)) if not r.file_sha256]
+    if "file" in pair.out and _name_status(pair.theirs, pair.ours) == SAME:
+        return f"same name, no sha256 on {'either side' if len(lacks) > 1 else lacks[0]}"
+    return None
+
+
+def same_build(pair):
+    """What is missing where two versions are one build and only one side names the kind of its file, else None."""
+    if "version" in pair.out and pair.theirs.version and pair.ours.version:
+        a, b = ("theirs", "ours") if not _release(pair.theirs.version)[1] else ("ours", "theirs")
+        return f"{a} does not say which file of that build, {b} is {getattr(pair, b).version}"
+    return None
+
+
+def not_known(pair):
+    """The conditions nobody can compare, each with the side that leaves it out."""
+    out = []
+    for field in pair.unknown:
+        a, b = (getattr(r, "serial" if field == "unit" else field) not in (None, "") for r in (pair.theirs, pair.ours))
+        who = same_name(pair) if field == "file" and same_name(pair) else same_build(pair) if field == "version" and same_build(pair) else \
+            "not clear: " + sides(pair, field).split(": ", 1)[1] if a and b or field == "chip" else (
+            "neither side" if not a and not b else "not in theirs" if b else "not in ours")
+        if field == "settings" and a != b:
+            who = f"{pair.theirs.settings or pair.ours.settings} {'theirs' if a else 'ours'}, {who}"
+        out.append(f"{WORDS[field]} ({who})")
+    return ", ".join(out)
+
+
+def value_text(v):
+    return f"{v:,.0f}" if v >= 1000 else f"{v:,.1f}" if v >= 10 else f"{v:,.2f}"
+
+
+def percent(diff, limit):
+    """One decimal; two where one would show a difference on the wrong side of the tolerance."""
+    return f"{diff:+.2f} %" if (abs(round(diff, 1)) <= limit) != (abs(diff) <= limit + 1e-9) else f"{diff:+.1f} %"
+
+
+def first_text(pair, n):
+    if n.first:
+        return sides(pair, n.first)
+    return f"none known. Not known: {not_known(pair)}" if pair.unknown else "none, all known ones are the same"
+
+
+ORDER = {"differ": 0, "known": 1, "close": 2, "agree": 3, "not compared": 4, "none": 5}
+
+
+def worst(pair):
+    if not pair.comparable:
+        return "not compared"
+    return min((("known" if n.known else n.verdict) for n in pair.numbers), key=ORDER.get, default="none")
+
+
+def summary(result):
+    """The lines on top: what was compared and how it ended."""
+    compared = [p for p in result.pairs if p.comparable and p.numbers]
+    numbers = [n for p in compared for n in p.numbers]
+    count = Counter("known" if n.known else n.verdict for n in numbers)
+    limits = sorted(set(result.tolerance.values()))
+    within = f"{limits[0]:g} %" if len(limits) == 1 else ", ".join(f"{NUMBERS[k][0]} {v:g} %"
+                                                                   for k, v in result.tolerance.items())
+    rows = len(result.pairs) + len(result.alone)
+    lines = [f"Compared {len(compared)} of their {_n(rows, 'row')}, {_n(len(numbers), 'number')}: "
+             f"{count['differ']} {'differs' if count['differ'] == 1 else 'differ'}, "
+             f"{count['known']} {'differs and is' if count['known'] == 1 else 'differ and are'} known, {count['close']} close, {count['agree']} agree (within {within})."
+             if compared else f"Nothing to compare: {'their one row does not have' if rows == 1 else f'none of their {rows} rows has'} all conditions in "
+              "common with a row of ours."]
+    apart = [p for p in result.pairs if not p.comparable]
+    if apart:
+        differ = sum(bool(p.differs) for p in apart)
+        lines.append(f"Not compared: {_n(len(apart), 'row')}, {differ} because a condition differs and {len(apart) - differ} because one is not "
+                     "known. Their numbers say nothing about agreement.")
+    if result.older:
+        lines.append(f"Left out: {_n(result.older, 'earlier row')} of theirs that {'was' if result.older == 1 else 'were'} "
+                     "measured again under the same conditions.")
+    return lines
+
+
+_FILE_OR_BUILD = ("version", "file", "bits", "backend")
+
+
+def _lacks(row, other, field):
+    """Whether a row does not say a condition that is not known. For a file only its hash says it, for a phone its chip or its
+    model number, and for a build of which the other side names the kind of file, that kind."""
+    said = {"file": row.file_sha256, "clock": row.ceiling, "chip": row.chip or _SAMSUNG.search(str(row.device)),
+            "version": _release(row.version)[1] or (None if other.version else row.version)}
+    return said.get(field, getattr(row, field)) in (None, "")
+
+
+def _column(pair, field):
+    """What a column would be called that says a condition nobody can compare yet."""
+    return "file sha256" if field == "file" else "kind of release file" if field == "version" and same_build(pair) else WORDS[field]
+
+
+def group(pair):
+    """(the group of the first line that a pair belongs to, what put it there). A gap on our side comes before one on theirs."""
+    t, o = pair.theirs, pair.ours
+    if question(pair) is None:
+        return "beside", []
+    if any(f in pair.differs for f in _FILE_OR_BUILD):
+        return "build", [WORDS[f] for f in pair.differs if f in _FILE_OR_BUILD]
+    # a setting that only theirs has is no gap in our row: ours ran without one
+    apart = pair.differs or [f for f in pair.out if f == "settings" and not o.settings]
+    if apart:
+        return "other", [WORDS[f] for f in apart]
+    for name, row, other in (("ours", o, t), ("columns", t, o)):
+        lacks = [_column(pair, f) for f in pair.out if _lacks(row, other, f)]
+        if lacks:
+            return name, lacks
+    return ("other", [WORDS[f] for f in pair.out]) if pair.out else ("number", [])
+
+
+GROUPS = {"beside": "beside ours", "columns": "complete on our side and waiting only for columns of their sheet", "build": "need their file or build",
+          "none": "not measured by us yet"}
+MORE_GROUPS = {"other": "measured by us under another condition", "ours": "waiting for a column on our side",
+               "number": "without a number that both sides have", "uncounted": "measured by us in runs that do not count",
+               "same": "the same measurement as ours", "met": "with several rows under the same conditions", "unread": "not read"}
+
+
+def first_line(result):
+    """How many rows of theirs are how far. Each row is in one group, so the numbers add up to all of them."""
+    count, names = Counter(), defaultdict(Counter)
+    for pair in result.pairs:
+        name, fields = group(pair)
+        count[name] += 1
+        names[name].update(fields)
+    for t, _ in result.alone:
+        count[t.group] += len(t.lines)
+    count["unread"] = len(result.theirs.left_out)
+    total = sum(count.values())
+    said = [f"{count[k]} {words}" + (f" ({', '.join(f'{w} {n}' for w, n in names[k].most_common())})" if names[k] else "")
+            for k, words in {**GROUPS, **MORE_GROUPS}.items() if count[k] or k in GROUPS]
+    return f"{total} row{'s' if total != 1 else ''} of theirs: {', '.join(said)}."
+
+
+def sets(result):
+    """The first line, and which two sides were read."""
+    ours = [f"{'Ours:  ' if not i else '       '} {s.path} (map {s.map})" for i, s in enumerate(result.ours.parts)]
+    return [first_line(result), f"Theirs: {result.theirs.path} (map {result.theirs.map})", *ours, ""]
+
+
+def left_out(result):
+    """What a clone without the raw records says: the rows below whose record it leaves out, and how to get those."""
+    rows = [r.absent for p in result.pairs for r in (p.theirs, p.ours) if r.absent]
+    absent = left_out_records(ROOT) if rows else ()
+    rows = [r for r in rows if r in absent]
+    many = f"the records of {len(rows)} rows below" if len(rows) > 1 else "the record of one row below"
+    return [f"This clone leaves out {many}. What only a record says counts as not known here, such as the threads and the "
+            f"file hash: {get_records(rows)}."] if rows else []
+
+
+def taken_as(result):
+    """What this program took for granted while it read the two files, and what it did not read."""
+    out = left_out(result) + [f"Read as: {x}." for x in result.theirs.read_as.values()] + [f"Read as (ours): {x}." for x in result.ours.read_as.values()]
+    return out + [f"Columns of {side.side} that are not read: {', '.join(side.unread)}." for side in (result.theirs, result.ours)
+                  if side.unread]
+
+
+def not_read_here(row):
+    """What the columns that are not read say in this row: any of them can be the reason for a difference."""
+    said = [(c, row.singles[0]["source"].get(c)) for c in row.side.unread]
+    said = [f"{c}: {str(v)[:40]}" for c, v in said if v not in (None, "")]
+    return "not read: " + ", ".join(said[:6]) + (f" and {len(said) - 6} more" if len(said) > 6 else "") if said else ""
+
+
+def not_read(result):
+    out = []
+    for side in (result.theirs, result.ours):
+        if side.left_out:
+            lines = [f"  {why}" for _, why in side.left_out]
+            out += ["", f"NOT READ ({side.side})"] + lines[:20] + ([f"  and {len(lines) - 20} more"] if len(lines) > 20 else [])
+    return out
+
+
+def text_report(result):
+    out = sets(result) + summary(result) + taken_as(result)
+    capped = [s.side for s in (result.theirs, result.ours) if s.counting and (s.capped or s.capped_in)]
+    if capped:
+        out.append(f"CPU runs under a low clock limit count too ({' and '.join(capped)}); each row says how far it was down.")
+    heads = {"differ": "DIFFER", "known": "DIFFER, KNOWN", "close": "CLOSE (inside the spread of our own repeated runs)",
+             "agree": "AGREE", "none": "NO NUMBER IN COMMON", "not compared": "NOT COMPARED: A CONDITION DIFFERS OR IS NOT KNOWN"}
+    last = None
+    for pair in sorted(result.pairs, key=lambda p: (ORDER[worst(p)], not p.differs)):
+        group = worst(pair)
+        if group != last:
+            out += ["", heads[group]]
+            last = group
+        out += ["", "  " + " | ".join(title(pair.theirs))]
+        for n in pair.numbers:
+            label, unit = NUMBERS[n.name]
+            word = "known" if n.known else n.verdict if pair.comparable else ""
+            out.append(f"    {label:<13}{value_text(n.theirs):>9} theirs {value_text(n.ours):>9} ours {unit:<6}"
+                       f"{percent(n.diff, result.tolerance[n.name]):>9}  {word}".rstrip())
+            if n.known:
+                out.append(f"      reason: {n.known['reason']} ({n.known['date']})")
+            out += [f"      {x}" for x in [n.moved] + n.notes if x]
+        out += [f"    {x}" for x in pair.only]
+        bad = [n for n in pair.numbers if n.verdict in ("differ", "not compared")]
+        said = []
+        for n in bad:
+            line = f"    first condition that differs: {first_text(pair, n)}"
+            if line not in said:
+                said.append(line)
+        if len(said) > 1:
+            said = [f"    first condition that differs, {NUMBERS[n.name][0]}: {first_text(pair, n)}" for n in bad]
+        out += said
+        rest = [f for f in pair.differs if not (bad and len(said) == 1 and f == bad[0].first)]
+        if rest:
+            out.append(f"    {'also differs' if bad else 'conditions that differ'}: " + "; ".join(sides(pair, f) for f in rest))
+        if bad and len([f for f in pair.differs if f not in AFTERWARDS.get(bad[0].name, ())]) > 1:
+            out.append("    several conditions differ at once: this pair cannot show which one matters")
+        if pair.nearly:
+            out.append("    nearly the same: " + "; ".join(sides(pair, f) for f in pair.nearly))
+        if pair.unknown and not (bad and all(n.first is None for n in bad)):
+            out.append(f"    not known: {not_known(pair)}")
+        out += [f"    {x}" for x in (loose(pair), guessed(pair), not_read_here(pair.theirs)) if x]
+        for name, row in (("theirs", pair.theirs), ("ours", pair.ours)):
+            runs = max((len(v) for v in row.values.values()), default=0)
+            line = "" if os.path.isdir(row.side.path) else f"line {row.line}, "
+            unit = f"{row.device}, " if row.side.side == "ours" and str(row.device) != str(pair.theirs.device) else ""
+            out.append(f"    {name}: {unit}{line}{runs} run{'s' if runs != 1 else ''}, {row.day or 'no date'}"
+                       + (f", {row.sitting}" if row.sitting not in ("", row.day) else "")
+                       + "".join(f"; {x}" for x in row.notes))
+    for word in dict.fromkeys(t.result for t, _ in result.alone):
+        out += ["", word.upper()] + [f"  {' | '.join(title(t))}\n    {why}" for t, why in result.alone if t.result == word]
+    out += not_read(result)
+    if result.known_lines:
+        out += ["", "THE LIST OF KNOWN DIFFERENCES"] + [f"  {x}" for x in result.known_lines]
+    return "\n".join(out) + "\n"
+
+
+CSV_FIELDS = ("result",) + TITLE + (
+    "number", "unit", "theirs", "ours", "diff_pct", "ours_low", "ours_high", "ours_runs", "ours_other_sessions",
+    "first_difference", "all_differences", "not_known", "known_reason", "known_date", "note", "their_line", "our_date",
+    "our_device", "our_version", "our_file", "our_session", "our_record")
+
+
+def csv_rows(result):
+    for pair in result.pairs:
+        t, o = pair.theirs, pair.ours
+        shared = {**dict(zip(TITLE, title(t))), "all_differences": "; ".join(sides(pair, f) for f in pair.differs),
+                  "not_known": not_known(pair), "their_line": t.line,
+                  "our_date": o.day, "our_session": o.sitting, "our_device": o.device, "our_version": o.version,
+                  "our_file": o.file, "our_record": o.origin_text}
+        for n in pair.numbers:
+            known = n.known or {}
+            yield {**shared, "result": "known" if n.known else n.verdict, "number": NUMBERS[n.name][0],
+                   "unit": NUMBERS[n.name][1], "theirs": round(n.theirs, 3), "ours": round(n.ours, 3),
+                   "diff_pct": round(n.diff, 2), "ours_low": round(n.low, 3), "ours_high": round(n.high, 3),
+                   "ours_runs": n.runs, "ours_other_sessions": n.others,
+                   "first_difference": first_text(pair, n) if n.verdict in ("differ", "not compared") else "",
+                   "known_reason": known.get("reason", ""), "known_date": known.get("date", ""),
+                   "note": "; ".join(x for x in [n.moved] + n.notes + pair.only + [loose(pair), guessed(pair), not_read_here(t)] if x)}
+        if not pair.numbers:
+            yield {**shared, "result": "no number in common", "note": "; ".join(pair.only)}
+    for t, why in result.alone:
+        yield {**dict(zip(TITLE, title(t))), "result": t.result, "note": why,
+               "their_line": t.line}
+    for s, why in result.theirs.left_out:
+        yield {"result": "not read", "note": why, "their_line": s["line"]}
+
+
+_STYLE = """<style>
+.check-against{color-scheme:light dark;font:14px/1.45 system-ui,sans-serif}
+.check-against .scroll{overflow-x:auto}
+.check-against table{border-collapse:collapse;min-width:60rem}
+.check-against th,.check-against td{padding:.35rem .6rem;text-align:left;vertical-align:top;border-bottom:1px solid #8884}
+.check-against .n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.check-against .r{font-weight:600;white-space:nowrap;border-left:4px solid #888}
+.check-against .differ .r{border-left-color:#d9730d}
+.check-against .known .r{border-left-color:#b59a5a}
+.check-against .close .r{border-left-color:#2a78d6}
+.check-against small,.check-against details{display:block;font-size:12px;opacity:.75;overflow-wrap:anywhere}
+.check-against td.w{min-width:18rem}
+.check-against th.c{text-align:center}
+.check-against h3{margin:1.4rem 0 .4rem;font-size:16px}
+</style>"""
+
+
+def record(path):
+    """The file one of our numbers comes from, behind one click: some of these names fill five lines."""
+    return f"<details><summary>our record</summary>{html.escape(str(path))}</details>" if path else ""
+
+
+def html_report(result):
+    """One section with one table, for a page to include as it is: no script, no outside file, ASCII only."""
+    def esc(x):
+        return html.escape(str(x))
+    rows = sorted(csv_rows(result), key=lambda r: ORDER.get(r["result"], len(ORDER)))
+    out = ['<section class="check-against">', _STYLE]
+    out += [f"<p>{esc(x)}</p>" for x in [first_line(result)] + summary(result) + taken_as(result) + result.known_lines]
+    out.append('<div class="scroll"><table><thead><tr>' + "".join(
+        f'<th scope="col"{c}>{h}</th>' for h, c in (
+            ("Result", ""), ("Device", ""), ("Model", ""), ("Runtime", ""), ("Task", ""), ("Run", ""), ("Number", ""),
+            ("Theirs", ' class="n"'), ("Ours", ' class="n"'), ("Difference", ' class="n"'),
+            ("First condition that differs", ""), ("Also", ""))) + "</tr></thead><tbody>")
+    names = {label: key for key, (label, _) in NUMBERS.items()}
+    for r in rows:
+        kind = r["result"] if r["result"] in ("differ", "known", "close", "agree") else "none"
+        head = f'<tr class="{kind}"><td class="r">{esc(r["result"])}</td>' + "".join(
+            f"<td>{esc(r.get(k) or '')}</td>" for k in TITLE)
+        if "theirs" not in r:
+            out.append(head + f'<td colspan="6">{esc(r.get("note") or "")}</td></tr>')
+            continue
+        limit = result.tolerance[names[r["number"]]]
+        differs = r["all_differences"]
+        also = [f"reason: {r['known_reason']} ({r['known_date']})" if r["known_reason"] else "",
+                f"conditions that differ: {differs}" if differs else "",
+                f"not known: {r['not_known']}" if r["not_known"] else "", r["note"],
+                f"ours: {r['our_date']}, {r['ours_runs']} runs"]
+        out.append(head + f'<td>{esc(r["number"])} <small>{esc(r["unit"])}</small></td>'
+                   f'<td class="n">{value_text(r["theirs"])}</td><td class="n">{value_text(r["ours"])}</td>'
+                   f'<td class="n">{esc(percent(r["diff_pct"], limit))}</td><td>{esc(r["first_difference"])}</td>'
+                   '<td class="w">' + "".join(f"<small>{esc(x)}</small>" for x in also if x) + record(r["our_record"]) + "</td></tr>")
+    out.append("</tbody></table></div></section>")
+    return "\n".join(out).encode("ascii", "xmlcharrefreplace").decode("ascii") + "\n"
+
+
+# ------------------------------------------------------------------------------------------------ the table form
+# Numbers stand side by side only where the report compares them. Every other row gives one open question and no number.
+
+SAME_WORDS = {"threads": "number of threads", "run": "run of the process", "counted": "repetition counted",
+              "depth": "number of tokens before the reply"}
+
+
+def question(pair):
+    """The first condition that keeps a pair out of the table, as a question; None when the pair may stand in it."""
+    fields = pair.differs + pair.out
+    if fields:
+        field = "chip" if "chip" in fields else fields[0]  # another chip is another device, whatever else differs
+        a, b = (shown(r, field) if field in ("chip", *pair.differs) or getattr(r, field) not in (None, "") else None
+                for r in (pair.theirs, pair.ours))
+        several = field in pair.apart and field not in pair.differs
+        special = {"file": same_name, "version": same_build}.get(field, lambda _: None)(pair)
+        said = (f"{special[0].upper()}{special[1:]}" if special else sides(pair, field).split(": ", 1)[1] if a and b else
+                "Neither side says" if not a and not b else
+                f"Theirs does not say, ours {'has several' if several else 'is ' + b}" if b else f"Ours does not say, theirs is {a}")
+        more = len(fields) - 1
+        return (f"Same {SAME_WORDS.get(field, WORDS[field])}? {said}."
+                + (f" {more} more condition{' is' if more == 1 else 's are'} not the same or not known." if more else ""))
+    if not pair.numbers:
+        return "Do both sides give the same number? " + ("; ".join(pair.only) or "They have none in common") + "."
+    return None
+
+
+def table_parts(result):
+    """(the pairs whose conditions are equal, [(row of theirs, question)] for all others), in the order of their file."""
+    equal, asked = [], []
+    for pair in result.pairs:
+        q = question(pair)
+        if q is None:
+            equal.append(pair)
+        else:
+            asked.append((pair.theirs, q))
+    asked += [(t, f"{t.ask} {why[0].upper()}{why[1:]}.") for t, why in result.alone]
+    return sorted(equal, key=lambda p: number(p.theirs.line) or 0), sorted(asked, key=lambda x: number(x[0].line) or 0)
+
+
+def beside(pair):
+    """What a reader of a row in the table has to know: what both sides ran, what is not known, where ours comes from."""
+    t, o = pair.theirs, pair.ours
+    both = [f"{WORDS[f]} {shown(o, f)}" for f in ("version", "file", "threads", "bits", "context")
+            if getattr(o, f) not in (None, "") and f not in pair.unknown]
+    runs = max((len(v) for v in o.values.values()), default=0)
+    return [x for x in ["both: " + ", ".join(both) if both else "",
+                        "nearly the same: " + "; ".join(sides(pair, f) for f in pair.nearly) if pair.nearly else "",
+                        f"not known: {not_known(pair)}" if pair.unknown else "", loose(pair), guessed(pair), not_read_here(t)]
+            + [f"{NUMBERS[n.name][0]}: {x}" for n in pair.numbers for x in n.notes] + pair.only
+            + [f"theirs: {t.day or 'no date'}" + "".join(f"; {x}" for x in t.notes),
+               f"ours: {o.day or 'no date'}, {runs} run{'s' if runs != 1 else ''}" + "".join(f"; {x}" for x in o.notes)] if x]
+
+
+def table_summary(result):
+    lines = [] if table_parts(result)[0] else ["Nothing to compare."]
+    if result.older:
+        lines.append(f"Left out: {_n(result.older, 'earlier row')} of theirs that {'was' if result.older == 1 else 'were'} "
+                     "measured again under the same conditions.")
+    return lines
+
+
+def text_table(result):
+    equal, asked = table_parts(result)
+    out = sets(result) + table_summary(result) + taken_as(result)
+    if equal:
+        out += ["", "THE SAME CONDITIONS"]
+    for pair in equal:
+        out += ["", "  " + " | ".join(title(pair.theirs)), f"    {'':<20}{'theirs':>10}{'ours':>10}"]
+        for n in pair.numbers:
+            label, unit = NUMBERS[n.name]
+            out.append(f"    {f'{label}, {unit}':<20}{value_text(n.theirs):>10}{value_text(n.ours):>10}")
+        out += [f"    {x}" for x in beside(pair) + ([f"our record: {pair.ours.origin_text}"] if pair.ours.origin_text else [])]
+    if asked:
+        out += ["", "CANNOT BE COMPARED"]
+        out += [f"  {' | '.join(title(t))}\n    {q}" for t, q in asked]
+    return "\n".join(out + not_read(result)) + "\n"
+
+
+def html_table(result):
+    """The same as one section for a page: the table, and the open questions apart from it."""
+    def esc(x):
+        return html.escape(str(x))
+
+    def head(cells):
+        return "<thead>" + "".join("<tr>" + "".join(f'<th scope="col"{a}>{h}</th>' for h, a in row) + "</tr>" for row in cells) + "</thead>"
+    equal, asked = table_parts(result)
+    names = [("Device", ""), ("Model", ""), ("Runtime", ""), ("Task", ""), ("Run", "")]
+    used = [n for n in NUMBERS if any(n == x.name for p in equal for x in p.numbers)]
+    out = ['<section class="check-against">', _STYLE] + [f"<p>{esc(x)}</p>" for x in [first_line(result)] + table_summary(result) + taken_as(result)]
+    if equal:
+        two = ' rowspan="2"'
+        out.append('<h3>The same conditions</h3><div class="scroll"><table>' + head((
+            [(h, two) for h, _ in names] + [(f"{NUMBERS[n][0].capitalize()}, {NUMBERS[n][1]}", ' colspan="2" class="c"') for n in used]
+            + [("Also", two)], [(w, ' class="n"') for _ in used for w in ("theirs", "ours")])) + "<tbody>")
+        for pair in equal:
+            have = {n.name: n for n in pair.numbers}
+            out.append("<tr>" + "".join(f"<td>{esc(x)}</td>" for x in title(pair.theirs)) + "".join(
+                f'<td class="n">{value_text(v) if v is not None else "&#8211;"}</td>' for n in used
+                for v in ((have[n].theirs, have[n].ours) if n in have else (None, None)))
+                + '<td class="w">' + "".join(f"<small>{esc(x)}</small>" for x in beside(pair)) + record(pair.ours.origin_text) + "</td></tr>")
+        out.append("</tbody></table></div>")
+    if asked:
+        out.append('<h3>Cannot be compared</h3><div class="scroll"><table>' + head([names + [("Open question", "")]]) + "<tbody>")
+        out += ["<tr>" + "".join(f"<td>{esc(x)}</td>" for x in title(t)) + f'<td class="w">{esc(q)}</td></tr>' for t, q in asked]
+        out.append("</tbody></table></div>")
+    out += [f"<p>{esc(x.strip())}</p>" for x in not_read(result) if x]
+    return "\n".join(out + ["</section>"]).encode("ascii", "xmlcharrefreplace").decode("ascii") + "\n"
+
+
+# ------------------------------------------------------------------------------------------------ the command
+
+def check(theirs, ours, tolerance, max_spread=REPEATS_APART_PCT, known=(), known_bad=()):
+    """Compares two sets made by load_set."""
+    collect(theirs)
+    newest_only(theirs)
+    collect_all(ours, {r.key for r in theirs.rows})
+    by_key = defaultdict(list)
+    same_file = {id(s) for s in ours.parts if os.path.realpath(theirs.path) == os.path.realpath(s.path)}
+    for o in ours.rows:
+        by_key[o.key].append(o)
+    result = SimpleNamespace(theirs=theirs, ours=ours, pairs=[], alone=[], tolerance=tolerance, older=theirs.older)
+    # A measurement always agrees with itself, so a sitting of theirs is not compared with a sitting of ours that holds
+    # one of the same records. The name of a sitting is no sign: two people can run the same list on the same day.
+    holder = {record: t.sitting for t in theirs.rows for record in t.origin}
+    shared = {(holder[record], o.sitting) for o in ours.rows for record in o.origin if record in holder}
+    for t in theirs.rows:
+        rows = [o for o in by_key[t.key] if not (id(o.side) in same_file and o.sitting == t.sitting) and (t.sitting, o.sitting) not in shared]
+        candidates = [o for o in rows if lengths_match(t, o)]
+        t.result, t.group = "no row of ours", "none"
+        o, apart = choose(t, candidates) if candidates and not t.met else (None, None)
+        met = [(who, r) for who, r in (("their", t), ("our", o)) if r and r.met]
+        if met:
+            t.result, t.ask, t.group = "several rows in one place", f"Which of {met[0][0]} {len(met[0][1].lines)} rows?", "met"
+            result.alone.append((t, met[0][1].met))
+        elif o:
+            result.pairs.append(compare(t, o, rows, tolerance, max_spread))
+            result.pairs[-1].apart = apart
+        elif any(lengths_match(t, o) for o in by_key[t.key]):
+            t.ask, t.group = "Is there another measurement of ours?", "same"
+            result.alone.append((t, "ours holds only the same measurement, and that is not compared with itself"))
+        else:
+            result.alone.append((t, missing(t, ours)))
+    # llama-bench: a number that found its partner in one pair of tests needs none in the others
+    used = {part for p in result.pairs for part in p.theirs.parts or ()}
+    result.alone = [(t, why) for t, why in result.alone if not (t.parts and t.parts <= used)]
+    apply_known(result.pairs, known, tolerance)
+    result.known_lines = list(known_bad)
+    for k in known:
+        e = k.entry
+        name = f"{e['device']}, {e['model']}, {e['runtime']} {e['accelerator']}, {NUMBERS[e['number']][0]}"
+        words = {n.verdict for n in k.covers} - {"not compared"}
+        if words and "differ" not in words:
+            result.known_lines.append(f"{name}: no longer differs ({e['reason']}, {e['date']}); take it off the list")
+        elif not words:
+            result.known_lines.append(f"{name}: not compared this time ({e['reason']}, {e['date']})")
+    return result
+
+
+def exit_code(result, need_all=False):
+    """0 says that something agrees and nothing differs; a set of which no row can be compared never gives it."""
+    numbers = [n for p in result.pairs for n in p.numbers]
+    if any(n.verdict == "differ" and not n.known for n in numbers):
+        return 1
+    if not any(n.verdict in ("agree", "close") for n in numbers):
+        return 3
+    whole = not result.alone and not result.theirs.left_out and all(p.comparable and p.numbers for p in result.pairs)
+    return 0 if whole or not need_all else 2
+
+
+def _pairs(items, what):
+    out = []
+    for item in items or []:
+        name, sep, value = item.partition("=")
+        if not sep or not name:
+            raise CannotCompare(f"{what} takes NAME=VALUE, not {item!r}")
+        out.append((name.strip(), value.strip()))
+    return out
+
+
+def _tolerance(items):
+    limits = dict.fromkeys(NUMBERS, SPREAD_FLAG)
+    for item in items or []:
+        name, sep, value = item.rpartition("=")
+        limit = number(value, name="--tolerance", percent=True)
+        if limit is None or limit < 0 or (sep and name not in NUMBERS):
+            raise CannotCompare(f"--tolerance takes a percentage, or one for a number: 5, or first_token=10 "
+                                f"({', '.join(NUMBERS)}); not {item!r}")
+        limits.update({name: limit} if sep else dict.fromkeys(NUMBERS, limit))
+    return limits
+
+
+def parser():
+    ap = argparse.ArgumentParser(prog="bench check-against", description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("theirs", help="the other set: a CSV, TSV or JSON file")
+    ap.add_argument("--map", help="how to read it: device-runs, llama-bench, sheet or a file (default: from its columns)")
+    ap.add_argument("--set", action="append", metavar="NAME=VALUE",
+                    help="a value for every row of theirs, e.g. device='Pixel 8a' or run=first")
+    ap.add_argument("--ours", action="append", metavar="PATH",
+                    help="our set: a file, a results folder or the folder of one run (default: results/summary/device-runs.csv). Give it "
+                         "again for another set beside the first; nothing is copied")
+    ap.add_argument("--ours-map", help="how to read ours (default: from its columns)")
+    ap.add_argument("--where", action="append", metavar="COLUMN=VALUE", help="only these rows of theirs (* matches anything)")
+    ap.add_argument("--ours-where", action="append", metavar="COLUMN=VALUE", help="only these rows of ours")
+    ap.add_argument("--tolerance", action="append", metavar="PERCENT",
+                    help="how far two numbers may lie apart and agree (default 5); first_token=10 sets one number's")
+    ap.add_argument("--max-spread", type=float, default=REPEATS_APART_PCT, metavar="PERCENT",
+                    help="repeated runs of ours further apart than this never make a difference close (default 15)")
+    ap.add_argument("--known", metavar="FILE", help="differences somebody has looked at (docs/check-against.md)")
+    ap.add_argument("--write-known", metavar="FILE", help="write the new differences in the form --known reads, without reasons; "
+                                                                "entries that are in the file already stay")
+    ap.add_argument("--need-all", action="store_true", help="exit 2 when a row of theirs was not compared")
+    ap.add_argument("--include-cpu-capped", action="store_true",
+                    help="count CPU runs of a phone whose clock limit was far down (always so for a folder of ./bench cloud-week)")
+    ap.add_argument("--table", action="store_true",
+                    help="show both numbers side by side, only for the rows that are compared; each other row gives one open "
+                         "question and no number. --html follows it; --csv and the exit code stay the same")
+    ap.add_argument("--csv", metavar="FILE", help="also write one line per number")
+    ap.add_argument("--html", metavar="FILE", help="also write one HTML section with one table")
+    return ap
+
+
+def in_this_clone(*paths):
+    """Stops with the command that gets them when a path given is one that a clone without the raw records leaves out."""
+    absent = {p: os.path.relpath(os.path.abspath(p), ROOT) for p in paths if not os.path.exists(p)}
+    left = left_out_records(ROOT) if absent else ()
+    absent = {p: x for p, x in absent.items() if any(r == x or r.startswith(x + os.sep) for r in left)}
+    if absent:
+        raise CannotCompare(f"this clone leaves out {' and '.join(absent)}: {get_records(absent.values())}")
+
+
+def run(argv):
+    args = parser().parse_args(argv)
+    tolerance = _tolerance(args.tolerance)
+    fixed = dict(_pairs(args.set, "--set"))
+    odd = sorted(set(fixed) - set(FIELDS))
+    if odd:
+        raise CannotCompare(f"--set does not know {odd[0]!r}; the names are {', '.join(FIELDS)}")
+    known, bad = load_known(args.known) if args.known else ((), ())
+    capped = args.include_cpu_capped
+    args.ours = args.ours or [OURS]
+    in_this_clone(args.theirs, *args.ours)
+    for option, path in (("--csv", args.csv), ("--html", args.html), ("--write-known", args.write_known)):
+        read = [args.theirs, *args.ours] + [p for p in (args.map, args.ours_map, args.known if option != "--write-known" else None) if p]
+        if path and not os.path.isdir(os.path.dirname(os.path.abspath(path))):
+            raise CannotCompare(f"{option}: there is no folder {os.path.dirname(os.path.abspath(path))}")
+        if path and os.path.exists(path) and any(os.path.exists(p) and os.path.samefile(p, path) for p in read):
+            raise CannotCompare(f"{option} would write over {path}, which is read here; give another name")
+    theirs = load_set(args.theirs, args.map, "theirs", fixed, _pairs(args.where, "--where"), capped)
+    ours = joined([load_set(path, args.ours_map, "ours", None, _pairs(args.ours_where, "--ours-where"), capped) for path in args.ours])
+    result = check(theirs, ours, tolerance, args.max_spread, known, bad)
+    sys.stdout.write(text_table(result) if args.table else text_report(result))
+    if args.csv:
+        with atomic_write(args.csv, "w", newline="", encoding="utf-8") as fh:
+            w = csv.DictWriter(fh, fieldnames=CSV_FIELDS, restval="")
+            w.writeheader()
+            w.writerows(csv_rows(result))
+    if args.html:
+        with atomic_write(args.html, "w", encoding="utf-8") as fh:
+            fh.write(html_table(result) if args.table else html_report(result))
+    if args.write_known:
+        day = datetime.date.today().isoformat()
+        entries = [known_entry(p, n, day) for p in result.pairs for n in p.numbers if n.verdict == "differ" and not n.known]
+        kept = add_known(args.write_known, entries)
+        print(f"\nWrote {len(entries)} entries to {args.write_known}" + (f" beside the {kept} that were there" if kept else "")
+              + ". Each needs a reason before --known accepts it.")
+    code = exit_code(result, args.need_all)
+    alone = len(result.alone) + len(result.theirs.left_out) + sum(not p.comparable or not p.numbers for p in result.pairs)
+    compared = any(p.comparable and p.numbers for p in result.pairs)
+    words = {0: "Nothing new differs.", 1: "Something differs that is not on the list of known differences.",
+             2: "Some rows of theirs were not compared.",
+             3: "No number agrees: what was compared is on the list of known differences." if compared else "Nothing to compare."}[code]
+    if args.table:
+        words = f"Exit code {code}: {words[0].lower()}{words[1:]}" + (" Without --table the report says what." if code == 1 else "")
+    print("\n" + words + (f" {alone} of their rows {'was' if alone == 1 else 'were'} not compared." if alone and code < 2 else ""))
+    return code
+
+
+def main(argv=None):
+    try:
+        return run(sys.argv[1:] if argv is None else argv)
+    except CannotCompare as e:
+        print(f"could not compare: {e}", file=sys.stderr)
+        return 2
+    except Exception:  # an exit code of 1 would read as "the numbers differ"
+        traceback.print_exc()
+        print("could not compare: this program failed", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

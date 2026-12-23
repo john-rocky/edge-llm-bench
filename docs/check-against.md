@@ -1,0 +1,219 @@
+# Compare these numbers with another set
+
+`./bench check-against` reads another set of speed numbers and compares it with the ones measured here. It says which
+numbers agree and which do not. Two numbers are compared only when the conditions listed below are known on both sides and
+the same. For every other pair it names the first condition that differs or is not known. Anything else that is not known
+stands under the row. It reads files only: no device, no network.
+Use it when you have speed numbers of your own, from a sheet or from `llama-bench`, and want to know whether they agree
+with the ones here.
+
+```bash
+./bench check-against their.csv
+```
+
+## The other set
+
+A CSV, TSV or JSON file. A sheet with one row per measurement works as it is:
+
+```
+Device,Model,Runtime,Version,Accelerator,File,SHA256,Threads,Prompt tokens,Output tokens,Context size,Run,Clock limit,Decode (tok/s),Prefill (tok/s),TTFT (s),Peak RSS (MB)
+```
+
+| Needed | Without it |
+|---|---|
+| Device, model, runtime | The command stops and lists the columns it found |
+| Accelerator: CPU, GPU or NPU | The row is not read, unless the runtime's name says it |
+| Prompt and output length, or a task name of this repository | The row finds no partner |
+| One of: decode, prompt speed, first token, memory | The command stops |
+
+These have to be there too, or the row is shown and not compared:
+
+| Condition | How to give it |
+|---|---|
+| Version of the runtime | `Version`, with the kind of file where a release has several: `b13368-snapdragon` |
+| The model file | `SHA256` of its bytes. A name is not enough: publishers use the same names, and some files changed under one name. `Model revision`, the commit on the Hugging Face Hub, works when both sides give it with the repository and the file |
+| Threads of a CPU run | `Threads`; `default` when the command names no number |
+| First or second run | `Run` |
+| Context size | `Context size` |
+| A phone's CPU: its clock limit | `Clock limit`: how many percent below its maximum the limit stood when the run started, 0 for a free one |
+| A Galaxy phone: which chip | Its model number as the device (`SM-S942Q`), or `Chip`. One name is sold with two chips |
+| llama-bench: which repetition the speeds are | `Which repetition counts`, written as `prefill 1 of 5; decode 2 of 5` or `mean of 5`, and `Tokens before the reply` |
+
+Other conditions are read when the sheet has them. The report lists the columns it did not read, with their words
+under each row. A unit stands behind the column's name, `TTFT (s)` or `ttft_ms`. A speed without one is taken as tok/s. A time or a memory number without a unit stops the command.
+Decimal commas are read when the columns are separated by `;` or the number is in quotes. A column
+`Settings` holds what else was special, such as `taskset f0`; a row where only one side has a setting is not compared.
+
+A 0 or a negative number is no measurement: the report names it and does not use it. A memory number needs its kind in the
+column's name (`RSS`, `Peak RSS`).
+
+`Run` says which run of its process a row is: `first` or `second`, `cold` or `warm`. A number is read the same way: 1 is
+the first run of a process, 2 and up are later ones. If your numbers count new processes, use `--set run=first`.
+
+Give one row per number, for example the median of your runs. When two rows have the same conditions and date, no number is
+taken from them, and the report names both. Of two dates the newer counts. Without a column for the bits, they are read from
+the file's or the model's name (`Q4_K_M`, `int8`, `4bit`).
+
+`--set` gives one value to every row. llama-bench needs it: its files name no device, no hash and no clock limit. These two
+commands measure what our llama.cpp rows measure (`native-benchmark-1024x256`):
+
+```bash
+llama-bench -m model.gguf -t 4 -p 1024 -n 0 -r 1 -o jsonl > theirs.jsonl
+llama-bench -m model.gguf -t 4 -p 0 -n 256 -d 1024 -r 2 -o jsonl >> theirs.jsonl
+./bench check-against theirs.jsonl --set device=SM-S942Q --set file_sha256=<sha256> --set clock=<percent>
+```
+
+- The tool takes the repetition that our numbers are, the first of a prompt test and the second of a reply test
+  (`methodology/fairness-rules.md`, same-pass-rule), not the mean in `avg_ts`. More repetitions do no harm. `-o csv` holds
+  only the mean, so its rows are not compared.
+- Give each file one model, one length and one thread count, the prompt first. A test that ran after others met a warm
+  device and is not compared.
+- Leave the other options alone. A row with another value (`-ub 64`, `-fa 0`) or an option that the tool does not know is
+  not compared; the report names it. `--no-warmup`, `--prio` and `--delay` do not stand in the file, so nobody sees them.
+- Our Pixel 11 Pro CPU rows run under `taskset 7c`: start both commands that way and add `--set settings="taskset 7c"`.
+
+If your columns have other names, write a map and pass it with `--map my-map.json`:
+
+```json
+{"columns": {"device": "Phone", "model": "Network", "runtime": "Engine", "accelerator": "Unit",
+             "prompt_tokens": "In", "output_tokens": "Out",
+             "decode": "Gen", "first_token": {"column": "First", "unit": "s"}},
+ "fixed": {"version": "0.21.0"}}
+```
+
+`scripts/check_against_maps/` has the ready maps; a map without `columns` adds to them. A sheet with one row per model and a block of columns for each runtime
+takes a `per_row` list: one entry per runtime, each with its own `columns` and `fixed`.
+
+`--ours` is the side of this repository: by default `results/summary/device-runs.csv`, or a results folder, or the folder
+of one run. Give it again for another set.
+
+## Which rows are compared
+
+A row of theirs is put beside a row of ours with the same device model, model, runtime and accelerator, and nearly the same
+lengths. When several fit, the one with the nearest conditions is taken, then the newest. The speeds play no part in that
+choice. The pair is compared only when all conditions above are the same on both sides:
+
+- The prompt length has to be the same number of tokens. An output length may differ by up to 2 %, and the row says so.
+- Two clock limits of a phone's CPU go together when both stood at most 5 % down at the start, or within 2 points of each
+  other, or when both numbers come from one job on a lab phone. How far the limit falls during a run does not count.
+- Two iPhone runs of this repository go together when both started cool. No program can read the limit there.
+- When one side does not say which unit of a phone it used, the row says so and is compared. So it is with the threads and the
+  clock limit of a GPU run.
+
+Our number is the median of all launches that count. If yours leave out the first launch, say so in a column `Launches`
+(`without the first`), and ours are taken the same way.
+
+Which of our runs count is decided in `scripts/render_leaderboard.py`. In a folder that
+`./bench cloud-week` wrote, CPU runs count even when the phone held its clock low, and the report says how low.
+`--include-cpu-capped` does the same for any other folder or file.
+
+The README's small clone leaves out the raw records. When a row needs one, the report prints the command that gets it.
+
+## The result
+
+The first line puts each row of theirs into one group: beside ours, waiting only for columns of their sheet, in need of their
+file or build, not measured here yet. Other groups are named when they occur.
+
+| Word | Meaning |
+|---|---|
+| `agree` | Ours lies within 5 % of theirs. `--tolerance 10` changes that, `--tolerance first_token=10` for one number |
+| `close` | It does not, but theirs lies between the lowest and the highest of our own repeated runs. If those lie more than 15 % apart, the word is not used |
+| `differ` | Neither |
+| `not compared` | A condition differs or is not known, and the first such condition is named. The numbers say nothing about agreement |
+
+LiteRT-LM on one Galaxy S26, on two nights:
+
+```bash
+./bench check-against results/raw/2026-12-20-dashboard-v1-s26-t-android --ours results/raw/2026-12-23-dashboard-v1-s26-t-android \
+  --where runtime=litert-lm-cpu --where model_id=litert-community/Qwen3.5-0.8B --where task=long-context-1024-gen256
+```
+
+```
+2 rows of theirs: 2 beside ours, 0 complete on our side and waiting only for columns of their sheet, 0 need their file or build, 0 not measured by us yet.
+…
+Compared 2 of their 2 rows, 8 numbers: 1 differs, 0 differ and are known, 0 close, 7 agree (within 5 %).
+
+DIFFER
+
+  SM-S942Q | litert-community/Qwen3.5-0.8B | litert-lm cpu | long-context-1024-gen256 | second or later in a process
+    decode            37.0 theirs      43.4 ours tok/s   +17.4 %  differ
+      their 3 runs lie 29 % apart
+    prompt speed     577.5 theirs     579.2 ours tok/s    +0.3 %  agree
+    first token      2,380 theirs     2,370 ours ms       -0.4 %  agree
+    memory           1,362 theirs     1,364 ours MB       +0.2 %  agree
+    first condition that differs: none, all known ones are the same
+    theirs: 3 runs, 2026-12-19, 2026-12-20-dashboard-v1-s26-t-android; the clock limit fell in 3 of 3 runs, by up to 44 %
+    ours: 3 runs, 2026-12-22, 2026-12-23-dashboard-v1-s26-t-android; the clock limit fell in 3 of 3 runs, by up to 39 %
+```
+
+Read the condition with care:
+
+- It is the first in a fixed order that starts with chip, version and file. The others are listed after it. It proves no
+  cause: for that, measure again with only that condition changed.
+- "Not known" lists what a side does not give. Look there when nothing differs.
+
+`--csv FILE` writes one line per number, with the record of ours. `--html FILE` writes one table for another page.
+
+## Both numbers side by side
+
+`--table` shows a number beside another only in the rows that are compared. Every other row stands below the table with one
+open question and no number:
+
+```bash
+./bench check-against results/raw/2026-12-20-dashboard-v1-s26-t-android --ours results/raw/2026-12-23-dashboard-v1-s26-t-android \
+  --where 'model_id=*Qwen3.5-0.8B*' --where task=short-chat --table
+```
+
+```
+THE SAME CONDITIONS
+
+  SM-S942Q | litert-community/Qwen3.5-0.8B | litert-lm gpu | short-chat | first of a process
+                            theirs      ours
+    decode, tok/s             81.9      85.3
+    prompt speed, tok/s      258.8     252.8
+    first token, ms          100.0     100.0
+    memory, MB               441.9     464.9
+    both: version v0.21.0, file litert-community_Qwen3.5-0.8B_Qwen3.5-0.8B_mixed48_h1024.litertlm, bits …, context size the file's default
+    theirs: 2026-12-19; 1 more run did not count
+    ours: 2026-12-22, 3 runs
+    our record: results/raw/…
+
+CANNOT BE COMPARED
+  SM-S942Q | bartowski/Qwen_Qwen3.5-0.8B-GGUF | llama.cpp cpu | short-chat | first of a process
+    Same version? b12986 theirs, b13368 ours. 1 more condition is not the same or not known.
+```
+
+With `--table`, `--html` writes this form. `--csv` and the exit code are those of the full report.
+
+## Differences you already know
+
+A difference that somebody has looked at goes into a file. It stays in the report and no
+longer fails the job:
+
+```json
+[{"device": "Pixel 8a", "model": "Qwen3 0.6B", "runtime": "LiteRT-LM", "accelerator": "CPU",
+  "task": "long-context-1024-gen256", "run": "second", "number": "decode", "diff_pct": 17.4,
+  "reason": "their phone was charging, ours was not", "date": "2026-12-23"}]
+```
+
+```bash
+./bench check-against their.csv --known known.json
+./bench check-against their.csv --write-known new.json   # adds the new ones in this form; give each a reason
+```
+
+`number` is `decode`, `prefill`, `first_token` or `memory`. An entry without a reason or a date is not used. When the
+difference moves by more than the tolerance (or the entry's `"within"`), it counts as new. When it is gone, the report says
+so. An entry with threads, file, context or bits covers only those.
+
+## In a weekly job
+
+| Exit code | Meaning |
+|---|---|
+| 0 | At least one number agrees or is close, and nothing differs beyond the list of known differences |
+| 1 | Something differs that is not in the list |
+| 2 | A file could not be read. With `--need-all`: a row of theirs was not compared |
+| 3 | Nothing to compare: no row has the same conditions on both sides. Also when every compared number is in the list |
+
+```bash
+./bench check-against their.csv --ours <results folder> --known known.json --csv check.csv --html check.html
+```

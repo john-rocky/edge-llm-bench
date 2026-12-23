@@ -1,0 +1,4 @@
+{
+ "about": "llama-bench -o csv or -o json. It names no device: add --set device=\"...\". Its prompt test and its reply test become one row.",
+ "reader": "llama-bench"
+}
