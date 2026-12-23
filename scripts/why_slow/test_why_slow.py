@@ -501,6 +501,56 @@ class Rows(unittest.TestCase):
             rows_mod.beside_runtime(record(), "executorch-xnnpack", self.table)
 
 
+class SameFolder(unittest.TestCase):
+    """`--beside llama.cpp` on a comparison's record means the other side of that comparison."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="why-folder-")
+        self.addCleanup(shutil.rmtree, self.tmp)
+        self.mine = self.put("litert.jsonl", record())
+
+    def put(self, name, rec, when="2026-12-23T01:00:00", **more):
+        path = os.path.join(self.tmp, name)
+        OnThePhone.write(path, "\n".join(json.dumps(dict(rec, timestamp=when, run=n, **more)) for n in (1, 2)) + "\n")
+        return path
+
+    def rival(self, **more):
+        return dict(record("llama.cpp", "b13368", "unsloth/Qwen3-0.6B-GGUF", "q.gguf"), **more)
+
+    def find(self, runtime="llama.cpp"):
+        return rows_mod.in_same_folder(self.mine, record(), runtime)
+
+    def test_the_other_side_of_a_comparison(self):
+        OnThePhone.write(os.path.join(self.tmp, "compare.json"), '{"files": []}')
+        OnThePhone.write(os.path.join(self.tmp, "cut.json"), '{"runtime": "llama')
+        self.assertIsNone(self.find())
+        self.put("a.jsonl", self.rival(task="native-benchmark-1024x256"), "2026-12-23T09:00:00")
+        self.put("b.jsonl", self.rival(device={"modelIdentifier": "SM-S942Q", "systemName": "Android"}), "2026-12-23T09:00:00")
+        self.put("c.jsonl", self.rival(conditions={"profiling": True}), "2026-12-23T09:00:00")
+        self.assertIsNone(self.find())
+        want = self.put("d.jsonl", self.rival())
+        self.put("e.jsonl", self.rival(), "2026-12-22T01:00:00")
+        self.put("f.jsonl", dict(self.rival(), model={"id": "unsloth/Qwen3-1.7B-GGUF"}), "2026-12-23T09:00:00")
+        self.assertEqual(self.find(), want)
+        self.assertIsNone(self.find("executorch-xnnpack"))
+
+    def test_a_model_the_repository_has_no_name_for(self):
+        self.mine = self.put("litert.jsonl", dict(record(), model={"id": "me/tiny-litert"}))
+        want = self.put("d.jsonl", dict(self.rival(), model={"id": "me/tiny-GGUF"}))
+        self.assertEqual(rows_mod.in_same_folder(self.mine, dict(record(), model={"id": "me/tiny-litert"}), "llama.cpp"), want)
+        self.put("e.jsonl", dict(self.rival(), model={"id": "me/other-GGUF"}))
+        self.assertIsNone(rows_mod.in_same_folder(self.mine, dict(record(), model={"id": "me/tiny-litert"}), "llama.cpp"))   # which one is not known
+
+    def test_the_command_takes_it(self):
+        import why
+        want, seen = self.put("d.jsonl", self.rival()), []
+        old = why.on_phone
+        self.addCleanup(setattr, why, "on_phone", old)
+        why.on_phone = lambda record, stored, name, args, all_rows, out: seen.append(args.beside)
+        self.assertEqual(why.main([self.mine, "--beside", "llama.cpp", "--beside", "v0.20.2", "--beside", "executorch-xnnpack", "--ddp", "akita-35"]), 0)
+        self.assertEqual(seen, [[want, "v0.20.2", "executorch-xnnpack"]])
+
+
 class Launches(unittest.TestCase):
     pins = {"litert-lm": {"v0.21.0": {}, "v0.20.2": {}}, "llama.cpp": {"b13368": {}}}
 

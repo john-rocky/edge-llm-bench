@@ -195,6 +195,8 @@ def profile_row(name, args, all_rows, out=None):
     """One row by name or record file -> report.build's result, or None after a dry run."""
     record, stored = rows_mod.record_of(name, all_rows)
     out = os.path.abspath(out or args.out or default_folder(record))
+    beside = [(rows_mod.ARM.match(text) and rows_mod.in_same_folder(name, record, text)) or text for text in args.beside]
+    args = argparse.Namespace(**dict(vars(args), beside=beside))
     run = on_phone if record.get("device", {}).get("systemName") == "Android" else on_this_computer
     return run(record, stored, name, args, all_rows, out)
 

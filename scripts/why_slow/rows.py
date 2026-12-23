@@ -6,6 +6,7 @@ at: the names that fit are printed and nothing runs.
 """
 import collections
 import csv
+import glob
 import json
 import os
 import re
@@ -182,6 +183,28 @@ def stored(runs):
     left = collections.Counter(why for why in map(board.why_not_counted, runs) if why)
     return dict(out, decode=a["warm"] if warm else a["cold_median"], prefill=prefill, runs=a["warm_n"] if warm else a["cold_n"],
                 regime="warm" if warm else "cold", left_out=dict(left))
+
+
+def in_same_folder(name, record, runtime):
+    """The record file of `runtime` that lies in the folder of the record file `name`, for the same task and device: a comparison
+    keeps its sides together. The newest one of the same model; of another name only when the folder has one model of that runtime."""
+    path = os.path.expanduser(name)
+    if not (os.path.isfile(path) and path.endswith((".json", ".jsonl"))):
+        return None
+    found = []
+    for other in sorted(glob.glob(os.path.join(glob.escape(os.path.dirname(os.path.abspath(path))), "*.json*"))):
+        try:
+            rec = record_of(other, [])[0]
+            same = (rec["runtime"] == runtime and rec["task"] == record["task"] and not rec.get("conditions", {}).get("profiling")
+                    and rec["device"]["modelIdentifier"] == record["device"]["modelIdentifier"])
+        except (ValueError, OSError, KeyError, IndexError, TypeError, AttributeError):   # compare.json, a table, a cut-off file
+            continue
+        if same and not os.path.samefile(other, path):
+            found.append((logical_model(rec["model"]["id"]), rec.get("timestamp", ""), other))
+    mine = [f for f in found if f[0] == logical_model(record["model"]["id"])]
+    if not mine and len({f[0] for f in found}) == 1:
+        mine = found
+    return max(mine, key=lambda f: f[1])[2] if mine else None
 
 
 def beside_runtime(record, runtime, rows):
