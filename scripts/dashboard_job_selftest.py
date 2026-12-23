@@ -9758,6 +9758,40 @@ def owed_cases(tmp, dj):
                "ABORTED": (dj.EXIT_OK, [["again-anchor", "again-a", "again-b"], ["first-anchor", "first-a"]])},
        f"owed post: the shared firing passes over a phone, or makes an aborted sitting once more: the whole part goes, once ({cut})")
 
+    # --- a host that goes off between a post's commit and its push
+    ways = {}
+    for name, on in (("push on", True), ("push off", False)):
+        nb = bench("push-" + name[5:])
+        switch = os.path.join(nb.base, "switch.json")
+        with open(switch, "w") as fh:
+            json.dump({"push_bench": on}, fh)
+
+        def pushes(nb, dirs):
+            subprocess.run(["git", "-C", nb.base, "update-ref", "refs/remotes/origin/main", "HEAD"], check=True)
+
+        def off(nb, dirs):
+            commits(nb, dirs)
+            raise KeyboardInterrupt
+        ways[name] = [fire(nb, post, SWITCH=switch, **patches)[0] for post, patches in ((off, {}), (pushes, done), (pushes, done))]
+    ok(ways == {"push on": [[whole], [whole], []], "push off": [[whole], [], []]},
+       f"owed post: one that ended between its commit and its push is made again until origin/main has the sitting; where nothing is pushed the "
+       f"commit is enough ({ways})")
+    ways = {}
+    for name, first in (("cut before its push", off), ("cut before its commit", killed)):
+        nb = bench("note-" + name[11:])
+        switch = os.path.join(nb.base, "switch.json")
+        with open(switch, "w") as fh:
+            json.dump({"push_bench": True}, fh)
+        one = fire(nb, first, SWITCH=switch)[0]
+        note = next(p for p in glob.glob(os.path.join(nb.base, "results", "raw", "*-a-android")) if os.path.isdir(p)) + "/REVIEW.md"
+        with open(note, "w") as fh:
+            fh.write("these numbers wait for me\n")
+        two = fire(nb, pushes, SWITCH=switch, **done)[0]
+        os.unlink(note)
+        ways[name] = [one, two, fire(nb, pushes, SWITCH=switch, **done)[0]]
+    ok(ways == {n: [[whole], [], [whole]] for n in ways} and len(ways) == 2,
+       f"owed post: a note of a person in one of its folders keeps the whole post back, also one whose commit is made, until the note is gone ({ways})")
+
     # --- a part that came home whole is posted, whatever became of the part after it
     faults = {"killed": None, "gone": {"not_run": [dj.not_run.entry("r", "r", "no-number", "")], "runner_exit": 1}, "limit": {"verdict": "TIMEOUT", "runner_exit": 124},
               "refused": {"admitted": False}, "launch": {"lost": "llama.cpp m/b1 short-chat rc=1"}}

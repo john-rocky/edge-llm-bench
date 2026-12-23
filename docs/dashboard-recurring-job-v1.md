@@ -1874,8 +1874,8 @@ A lab unit's sitting that was cut after it had started cloud sessions waits for 
 person, as one that was not admitted does.
 
 **A sitting that owes its post.** Before the ledger says that a sitting is done, the job notes in `logs/dashboard-job/<key>-post.json` that its post is still to
-come. The note goes when a commit holds the sitting's dirs, or a post gave them to a
-person (`REVIEW.md`). When the firing ends before its post did (a kill, a restart),
+come. The note goes when `origin/main` holds the sitting's dirs (with `push_bench` off: when a commit does), or a post gave them to a
+person (`REVIEW.md`). When the firing ends before its post did (a kill, a restart, also between the commit and its push),
 or the post gave up after 30 minutes behind other posts,
 or the sitting was cut in a later part,
 the next firing of that device posts the sitting, also when it finds nothing to

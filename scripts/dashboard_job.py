@@ -4886,8 +4886,9 @@ def post_sitting(code, dirs, dry, extra=()):
 # kill while the post waited for this machine's timing, a post that gave up behind another one) would never become public. A
 # post that gives up is not made to wait longer: a phone's firing stands still behind its post, and the next firing posts. The
 # note is written before anything says that the sitting is done, after each of its parts too: the week counts a part from its
-# SESSION.json on, and the sitting may be killed in the next one. It goes when a commit holds it or a post gave it to a person
-# (REVIEW.md). A sitting measured with --no-post gets no note: whoever ran it posts it by hand.
+# SESSION.json on, and the sitting may be killed in the next one. It goes when origin/main holds it (where nothing is pushed: a
+# commit), or while one of its folders is with a person (REVIEW.md, by a post or by hand): a restart between the commit and
+# its push leaves it on this host. A sitting measured with --no-post gets no note: whoever ran it posts it by hand.
 POST_TRIES = 3      # firings that try one sitting's post before a person has to
 
 
@@ -4905,13 +4906,17 @@ def _write_owed(key, owed):
 
 def owed_posts(key):
     """[{"dirs", "extra", "tries"}]: the sittings of this machine or phone that are home and whose post did not end."""
+    until = ["HEAD"]
+    with contextlib.suppress(ValueError):       # a switch file that cannot be read: the post says so
+        until += ["refs/remotes/origin/main"] * switches.read(SWITCH).values["push_bench"]
+
     def open_still(rel):
-        d = os.path.join(ROOT, rel)
-        return os.path.isdir(d) and not os.path.exists(os.path.join(d, "REVIEW.md")) and not subprocess.run(
-            ["git", "-C", ROOT, "ls-tree", "--name-only", "HEAD", "--", rel], capture_output=True, text=True).stdout.strip()
+        return os.path.isdir(os.path.join(ROOT, rel)) and not all(subprocess.run(
+            ["git", "-C", ROOT, "ls-tree", "--name-only", rev, "--", rel], capture_output=True, text=True).stdout.strip() for rev in until)
     try:
         with open(os.path.join(LOG_DIR, f"{key}-post.json")) as fh:
-            return [o for o in json.load(fh) if any(map(open_still, o["dirs"]))]
+            return [o for o in json.load(fh) if any(map(open_still, o["dirs"]))
+                    and not any(os.path.exists(os.path.join(ROOT, d, "REVIEW.md")) for d in o["dirs"])]
     except (OSError, ValueError):
         return []
 
