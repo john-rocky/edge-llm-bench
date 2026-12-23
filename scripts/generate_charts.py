@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generate docs/charts/*.png from the accumulation layer — never from literals.
 
-Reads results/summary/device-runs.csv and results/regression-reports/*/verdicts.json.
+Reads results/summary/device-runs.csv.
 Cell values come from render_leaderboard.arm_row — the same latest-session
 aggregation that renders LEADERBOARD.md — so a chart and the leaderboard cannot
 show two numbers for one cell. (Until 2026-08-26 charts pooled cold runs across
@@ -14,8 +14,6 @@ relieved by direct value labels on every mark). Diverging = blue/red with a
 gray near-zero band. Identity is never color-alone: every bar carries its label.
 """
 import csv
-import json
-import glob
 import os
 import sys
 
@@ -35,7 +33,6 @@ INK = "#333330"
 MUTED = "#6f6e6a"
 GRID = "#e8e7e4"
 BLUE, ORANGE, AQUA = "#2a78d6", "#eb6834", "#1baf7a"
-RED, NEUTRAL = "#e34948", "#b0afac"
 
 ARM_COLOR = {  # fixed categorical order — color follows the entity
     "litert-lm": BLUE, "litert-lm-cpu": BLUE, "litert-lm-gpu": BLUE,
@@ -84,53 +81,6 @@ def cell_num(rows, plat, rt, msub, field="cold_median"):
     c = cell(rows, plat, rt, msub)
     v = c and c[field]
     return f"{v:.1f}" if v else "—"
-
-
-def chart_regression():
-    """v0.15/v0.13-era -> v0.16.0 scored verdicts, one bar per cell (diverging)."""
-    cells = []
-    for f in sorted(glob.glob(os.path.join(ROOT, "results", "regression-reports",
-                                           "*litert-lm-v0.16.0*", "verdicts.json"))):
-        d = json.load(open(f))
-        plat = ("iPhone 17 Pro" if "ios" in os.path.basename(os.path.dirname(f))
-                else "Mac Studio M4 Max" if "mac" in os.path.basename(os.path.dirname(f))
-                else "Pixel 8a")
-        for v in d["verdicts"]:
-            if v["verdict"] not in ("OK", "IMPROVED", "REGRESSION"):
-                continue
-            delta = (v.get("anchor") or {}).get("normalized_delta_pct",
-                                                v.get("raw_delta_pct"))
-            model = v["cell"].split()[2].split("/")[-1].replace("-litert-lm", "")
-            label = f"{plat} · {model} · {v['metric'].replace('_', ' ')}"
-            cells.append((label, delta, v["verdict"]))
-    cells.sort(key=lambda c: c[1])
-    fig, ax = plt.subplots(figsize=(8.6, 0.52 * len(cells) + 1.6), dpi=200)
-    fig.patch.set_facecolor(SURFACE)
-    style_ax(ax)
-    ys = range(len(cells))
-    colors = [RED if v == "REGRESSION" else BLUE if abs(d) > 3 else NEUTRAL
-              for _, d, v in cells]
-    ax.barh(ys, [d for _, d, _ in cells], height=0.55, color=colors,
-            edgecolor=SURFACE, linewidth=2)
-    ax.axvline(0, color=MUTED, linewidth=1)
-    for y, (label, d, verdict) in zip(ys, cells):
-        # negative bars are tiny here — putting their label left of the bar
-        # collides with the y tick labels; the region right of the zero line
-        # is free, so all labels sit on the right side
-        ax.text(max(d, 0) + 0.4, y, f"{d:+.1f}%  {verdict}",
-                va="center", ha="left", fontsize=9, color=INK)
-    lo = min(d for _, d, _ in cells)
-    ax.set_xlim(min(lo * 1.5, -2.5), None)
-    ax.set_yticks(list(ys))
-    ax.set_yticklabels([c[0] for c in cells], fontsize=9, color=INK)
-    ax.set_xlabel("Change from the previous run (%)", fontsize=9, color=MUTED)
-    ax.set_title("LiteRT-LM v0.16.0 against the previous run of each measurement",
-                 fontsize=11, color=INK, loc="left", pad=12)
-    fig.tight_layout()
-    fig.savefig(os.path.join(OUT, "v0160_regression_verdicts.png"),
-                facecolor=SURFACE, bbox_inches="tight")
-    plt.close(fig)
-    return len(cells)
 
 
 def chart_pixel_demo():
@@ -412,9 +362,7 @@ def chart_demo_models_table():
 
 
 if __name__ == "__main__":
-    n1 = chart_regression()
     n2 = chart_pixel_demo()
     chart_crossarm_table()
     chart_demo_models_table()
-    print(f"wrote {OUT}: v0160_regression_verdicts.png ({n1} cells), "
-          f"pixel8a_model_demo.png ({n2} bars), crossarm_table.png")
+    print(f"wrote {OUT}: pixel8a_model_demo.png ({n2} bars), crossarm_table.png")

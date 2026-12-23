@@ -57,9 +57,7 @@ This first run costs about 0.81 dollars. A week on a Galaxy S26, an iPhone 16 Pr
 
 ## Check an engine release
 
-![Bar chart of LiteRT-LM v0.16.0 against the previous run of each measurement on a Mac Studio, a Pixel 8a and an iPhone 17 Pro. Decode on Qwen3-0.6B improved 14.2 % on the Mac, and the other five measurements moved less than 1 %.](docs/charts/v0160_regression_verdicts.png)
-
-Use the harness to check whether a new engine release changed speed on your devices, or to measure a model and keep every raw log. The chart shows that check for LiteRT-LM v0.16.0: each bar compares one measurement with its previous run.
+Use the harness to check whether a new engine release changed speed on your devices, or to measure a model and keep every raw log.
 
 This repo publishes no rankings between runtimes. Every raw record is here, so you can build a leaderboard yourself with no device. With or without the raw records, this writes `LEADERBOARD.md`, which git ignores:
 

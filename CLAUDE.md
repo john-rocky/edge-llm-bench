@@ -10,7 +10,7 @@ below produces *wrong-looking-right* numbers, which is worse than an error.
 ./bench doctor            # preflight; every FAIL prints its fix command; exit 1 on failure
 ./bench release-watch     # upstream releases vs environment.lock.json pins
 ./bench matrix  <cells>   # capture -> summary -> LEADERBOARD; exit 2 if zero cells matched
-./bench regress <cells> --engine <arm> --version <v> --baseline <sel>   # exit 1 = REGRESSION or candidate TEXT-FAIL
+./bench regress <cells> --engine <arm> --version <v> --baseline <sel>   # exit 1 = the new version crashed, failed the text check or gave no number; 10 = a number changed
 ```
 
 First-time setup and honest per-lane durations: README "Setup" (Mac ~45 min,
@@ -24,7 +24,8 @@ Android ~15 min, iPhone half a day + GUI signing, Windows ~1 h: `windows/README.
   `results/raw/<campaign>/` (a number without a stored report is not a
   measurement).
 - `results/summary/*.csv` — derived accumulation layer (regenerate, never edit).
-- `results/regression-reports/*/verdicts.json` — machine-readable verdicts.
+- `results/regression-reports/*/changes.json` — what `./bench regress --report` found,
+  machine-readable (three reports of August 2026 hold the older `verdicts.json`).
 - `environment.lock.json` / `android/engine-pins.json` — pin registry; rows
   stamp the *observed* engine (witness) which may differ from the registry.
 
@@ -36,22 +37,20 @@ Full text: `methodology/fairness-rules.md`. The six working rules:
 `budget-mode-rule` (never mix budgets/modes across arms),
 `spread-rule` (wide trial spread ⇒ throw out, re-run),
 `stored-report-rule`,
-`cpu-cap-rule` (on Android CPU arms, short-chat and every task outside the
-`long-context-` family pool only runs whose engine CPUs' clock ceiling fell
-at most 15 %, with capped runs counted and marked ◇. The line is set only in
-`render_leaderboard.CPU_CAP_MAX_DROP_PCT`. On NPU and GPU arms in
-`render_leaderboard.CPU_CAP_EXEMPT_ARMS`,
-and since 2026-12-20 on Android CPU tasks starting with `long-context-`,
-capped runs pool at any fall. The cell carries the ◇ mark, counted runs and
-deepest fall. All 30 long-context runs in the Galaxy S26 experiment on
-2026-12-20 fell past 15 %, while short chats stayed within the line.
-The explicit `--include-cpu-capped` option also admits capped runs beyond
-the line for other CPU tasks, with a warning).
+`cpu-cap-rule` (a run during which the phone lowered its CPU clock counts, marked ◇, when the
+ceiling fell at most `render_leaderboard.CPU_CAP_MAX_DROP_PCT` %, when the launch began under a
+free ceiling, when the input is 1,024 tokens or more on an Android CPU (`long-context-*`;
+`native-benchmark-*` from the releases in `render_leaderboard.PROTOCOL_CAP_FLOOR` on), and on the
+NPU and GPU arms in `render_leaderboard.CPU_CAP_EXEMPT_ARMS`. `./bench page` also counts every
+such run on a phone of a shared lab. Any other stays out of every pool;
+`python3 scripts/render_dashboard.py --include-cpu-capped` admits it with a warning. The reasons
+and the record: `methodology/fairness-rules.md` §13).
 
 ## Hard constraints for agents
 
 - **Never pool numbers across capture sessions.** Devices drift 16-25%
-  between sittings; cross-session deltas only count through session anchors.
+  between sittings; two versions measured in different sessions are only lower or higher,
+  never slower or faster (`./bench digest`).
   `render_leaderboard.arm_row` is the one aggregation — charts import it;
   do not write a second one.
 - **Generated files are generated.** LEADERBOARD.md between its markers,
@@ -67,8 +66,7 @@ the line for other CPU tasks, with a warning).
   and commit the summary with those dirs.
 - **Cross-runtime standings are not committed.** LEADERBOARD.md and the comparison
   charts (crossarm_table / demo_models_table / pixel8a_model_demo) are gitignored:
-  render them locally. Single-runtime regression charts
-  (v0160_regression_verdicts.png) are committed.
+  render them locally.
 - **Quarantined captures stay on disk.** `*.jsonl.attempt1` /
   `*.json.attempt1` / `device-jsonl-flagged/` are audit trail, not garbage.
 - **Builds**: `bootstrap.sh` then `build_yardstick_mac.sh`; derived data is
