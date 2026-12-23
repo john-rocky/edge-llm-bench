@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """From an alert to the change behind it: which release, which library, which commit.
 
-  ./bench bisect <alert id | cells file:line> [--good v0.18.0 --bad v0.19.0] --route ddp:<id> | adb:<key>
+  ./bench bisect <alert id | cells file:line | changes.json[:N]> [--good v0.18.0 --bad v0.19.0] --route ddp:<id> | adb:<key>
       [--metric prefill|decode] [--operator fully-connected] [--build-host <ssh name> --build-work DIR --build-ndk DIR]
       [--dry-run] [--go] [--replay <folder of records>]...
 
@@ -1800,7 +1800,8 @@ def dry_run(args, repo, rng, verdict, row, row_src, route, builder, campaign_dir
 
 def parse_args(argv):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("target", nargs="?", metavar="ALERT", help="an id of logs/dashboard-job/bisect-requests.json, or <cells file>:<line>")
+    ap.add_argument("target", nargs="?", metavar="ALERT",
+                    help="an id of logs/dashboard-job/bisect-requests.json, <cells file>:<line>, or <folder>/page/changes.json[:N] of ./bench digest")
     ap.add_argument("--good", help="the good version (v0.18.0), or its ref in the clone (sha, tag, branch)")
     ap.add_argument("--bad", help="the bad version or ref")
     ap.add_argument("--cells", help="a cells file")
@@ -1848,15 +1849,54 @@ def parse_args(argv):
 
 # ---------------------------------------------------------------- a slower speed
 
+METRICS = {"decode_tps": "decode", "prefill_tps": "prefill"}
+
+
+def listed_fall(path, number):
+    """(row text, where it stands, the change) of one fall in the changes.json of ./bench digest: the Nth it lists, or the only
+    one. Decided = scripts/changed.py called it: the item is among the cells, measured side by side, and slower."""
+    from engine_bisect_lib import builds
+    data = load_json(path) if os.path.isfile(path) else None
+    if not isinstance(data, dict) or data.get("schema") != "bench-changes.v1":
+        raise Stop("usage", f"{path}: not a changes.json of ./bench digest")
+    falls = [dict(c, decided=kind == "cells" and c.get("measured") == "side by side" and c.get("direction") == "slower")
+             for kind in ("cells", "open") for c in data.get(kind, ())
+             if c.get("runtime") == "LiteRT-LM" and c.get("metric") in METRICS and (c.get("change_pct") or 0) < 0]
+    listed = [f"  {n}. {c['model']}, {c['task']}, {METRICS[c['metric']]}, {c['device_name']} {c['processor']}, {c['before']['version']} -> "
+              f"{c['now']['version']}: {-c['change_pct']:.1f} % " + ("slower" if c["decided"] else "lower, not decided yet")
+              for n, c in enumerate(falls, 1)]
+    if not falls:
+        raise Stop("usage", f"{path}: no prompt or reply speed of LiteRT-LM fell")
+    if number is None and len(falls) > 1 or number is not None and not 1 <= number <= len(falls):
+        raise Stop("usage", f"{path} lists {len(falls)} falls of LiteRT-LM; name one, {path}:<number>:\n" + "\n".join(listed))
+    c = falls[(number or 1) - 1]
+    cell = c.get("cell") or {}
+    if not cell.get("row"):
+        raise Stop("usage", f"{path} does not say which row of which list this is, and it is not guessed: name it, <cells file>:<line>\n"
+                            + listed[(number or 1) - 1])
+    row = cell["row"].split("#", 1)[0].strip()
+    if row.split()[:2] != ["android", "litert-lm"]:
+        raise Stop("usage", f"only rows of LiteRT-LM on Android can be searched: {row}")
+    if c.get("own_build"):
+        raise Stop("usage", f"the newer side is a build of your own ({c['own_build']}): there is no range of releases to search")
+
+    def side(p):
+        """The label of the published build: the recorded name when it is one, else the version shown (a recorded commit)."""
+        return p["engine"] if builds.LABEL.match(p.get("engine") or "") else p["version"]
+    return row, f"{cell.get('list')}:{cell.get('line')}", {"id": f"{os.path.basename(path)}:{number or 1}", "good": side(c["before"]),
+                                                          "bad": side(c["now"]), "metric": c["metric"], "pct": c["change_pct"], "decided": c["decided"]}
+
 def alert_of(args):
     """(row text, where it stands, the request or None) of the walk's target."""
     if args.target and re.fullmatch(r".+\.cells:\d+", args.target):
         args.cells, _, args.row = args.target.rpartition(":")
+    elif args.target and (m := re.fullmatch(r"(.+\.json)(?::(\d+))?", args.target)):
+        return listed_fall(m.group(1), int(m.group(2)) if m.group(2) else None)
     elif args.target:
         entries = load_json(args.requests).get("requests", []) if os.path.isfile(args.requests) else []
         hit = next((e for e in entries if e.get("id") == args.target), None)
         if not hit:
-            raise Stop("usage", f"{args.target}: neither <cells file>:<line> nor an alert of {args.requests} "
+            raise Stop("usage", f"{args.target}: neither <cells file>:<line> nor a changes.json nor an alert of {args.requests} "
                                 f"({', '.join(e.get('id', '?') for e in entries[-6:]) or 'none there'})")
         return hit["row"].split("#", 1)[0].strip(), f"{hit['cells_file']}:{hit['line']}", hit
     if not args.cells or not args.row:
@@ -1892,12 +1932,14 @@ def walk_main(args, parts=None):
     parts = parts or {}
     text, where, alert = alert_of(args)
     spec = parse_verdict(args.verdict) if args.verdict else {}
-    metric = args.metric or spec.get("metric") or {"decode_tps": "decode", "prefill_tps": "prefill"}.get((alert or {}).get("metric"))
+    metric = args.metric or spec.get("metric") or METRICS.get((alert or {}).get("metric"))
     if not metric:
         raise Stop("usage", "--metric prefill or decode" + (f" (the alert is about {alert.get('metric')})" if alert else ""))
     good, bad = args.good or (alert or {}).get("good"), args.bad or (alert or {}).get("bad")
     if not good or not bad:
         raise Stop("usage", "--good and --bad: the version before the drop and the one that shows it")
+    if alert and (good, bad, metric) != (alert.get("good"), alert.get("bad"), METRICS.get(alert.get("metric"))):
+        alert = dict(alert, decided=False, pct=None)    # what was called is that pair and that speed, no other
     # the walk brings its own builds: the row's engine-build= only says which kind of build the alert was about
     ran = re.search(r" engine-build=(\S+)", text)
     row, opts = probe_row(re.sub(r" (engine-build|beside)=\S+", "", text), 1, args.row_option)

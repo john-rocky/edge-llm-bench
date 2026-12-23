@@ -1024,6 +1024,68 @@ def test_command(world, root):
     code, out = run("2026-01-01-x", "--campaign", "h", phone=Phone(world, slow, files=True))
     check("an alert that scripts/changed.py has not called: exit 1 before the first build", code == 1 and "not decided yet" in out
           and "BISECT_DONE status=stopped" in out, f"{code} {out[-300:]}")
+
+    def fall(metric, pct, **more):
+        side = lambda v: {"value": 1.0, "version": v, "day": "2026-01-02", "sitting": "s", "runs": 4}  # noqa: E731
+        return {"device": "X", "device_name": "Phone X", "processor": "CPU", "model": "Model 1B", "task": "long", "runtime": "LiteRT-LM", "metric": metric,
+                "direction": "slower", "before": side("v1.0.0"), "now": side("v1.3.0"), "change_pct": pct, "measured": "side by side",
+                "cell": {"list": "t.cells", "line": 9, "row": ROW}, **more}
+    found = os.path.join(root, "changes.json")
+
+    def changes(cells, still_open=(), schema="bench-changes.v1"):
+        with open(found, "w", encoding="utf-8") as fh:
+            json.dump({"schema": schema, "cells": cells, "open": still_open}, fh)
+    other = [fall("prefill_tps", -30.0, runtime="llama.cpp"), fall("decode_tps", 12.0, direction="faster"), fall("mem_peak_mb", -9.0)]
+    kept_changes = ([*other, fall("prefill_tps", -24.0), fall("decode_tps", -21.0, measured="on different days")],
+                    [fall("prefill_tps", -23.0, direction="lower"), fall("decode_tps", -8.0, direction="lower", cell=None)])
+    changes(*kept_changes)
+    code, out = run(found, phone=Phone(world, slow))
+    check("changes.json with several falls: none is picked, they are listed with their numbers, only the decided one is called slower", code == 2
+          and "lists 4 falls" in out and "1. Model 1B, long, prefill, Phone X CPU, v1.0.0 -> v1.3.0: 24.0 % slower" in out and out.count("slower") == 1
+          and out.count("lower, not decided yet") == 3 and "llama" not in out, f"{code} {out}")
+    for k, more in enumerate((("--metric", "decode"), ("--good", "v1.1.0", "--bad", "v1.2.0"))):
+        phone = Phone(world, slow, files=True, billed=True)
+        code, out = run(found + ":1", "--campaign", f"pair{k}", *more, phone=phone)
+        check(f"a fall that is called, asked with {more[0]}: another pair or speed is not decided, nothing is billed", code == 1 and phone.count == 0
+              and "not decided yet" in out, f"{code} {phone.count} {out[-600:]}")
+    code, out = run(found + ":1", "--campaign", "i", "--max-sessions", "30", phone=Phone(world, slow, files=True))
+    with open(os.path.join(raw, "i", "bisect.json"), encoding="utf-8") as fh:
+        st = json.load(fh)["case"]
+    check("changes.json:1, decided: the row, the versions, the speed and the size come from it, and the search runs to the commit", code == 0 and st["row"].startswith(ROW)
+          and (st["good"], st["bad"], st["metric"], st["alert"], st["rowSource"]) == ("v1.0.0", "v1.3.0", "prefill", "changes.json:1", "t.cells:9")
+          and abs(judge.pct(st["drop"]) + 24) < 1e-9, f"{code} {st} {out[-300:]}")
+    for n, words in ((2, "measured on different days"), (3, "still open")):
+        code, out = run(f"{found}:{n}", "--campaign", f"j{n}", phone=Phone(world, slow, files=True))
+        check(f"changes.json:{n}, {words}: not decided, exit 1 before the first build", code == 1 and "not decided yet" in out and "build own-" not in out, f"{code} {out[-300:]}")
+    changes([fall("prefill_tps", -24.0, own_build="mine")])
+    code, out = run(found, phone=Phone(world, slow))
+    check("changes.json, a build of one's own against a release: no releases to search, said", code == 2 and "build of your own (mine)" in out, f"{code} {out}")
+    changes([fall("prefill_tps", -24.0, direction="lower")])
+    check("changes.json, side by side but not called slower: not decided", eb.listed_fall(found, None)[2]["decided"] is False)
+    for engine, good in (("v1.0.0-pregpu", "v1.0.0-pregpu"), ("a" * 40, "v1.0.0"), (None, "v1.0.0")):
+        got = fall("prefill_tps", -24.0)
+        got["before"]["engine"] = engine
+        changes([got])
+        check(f"changes.json: the recorded name {(engine or 'none')[:13]} is read as {good}", eb.listed_fall(found, None)[2]["good"] == good)
+    changes(*kept_changes)
+    code, out = run(found + ":4", phone=Phone(world, slow))
+    check("changes.json without the row: said, never guessed", code == 2 and "not guessed" in out, f"{code} {out}")
+    code, out = run(found + ":5", phone=Phone(world, slow))
+    check("changes.json, a number that is not there: the list", code == 2 and "lists 4 falls" in out, f"{code} {out}")
+    changes([fall("prefill_tps", -24.0)])
+    code, out = run(found, "--dry-run", "--campaign", "k", phone=routes.Nothing("ddp:m1q-36"))
+    check("changes.json with one fall needs no number", code == 0 and "t.cells:9" in out and "not decided" not in out, f"{code} {out[-400:]}")
+    changes([], [fall("prefill_tps", -24.0)])
+    code, out = run(found, "--dry-run", "--campaign", "k", phone=routes.Nothing("ddp:m1q-36"))
+    check("--dry-run of an open change: the whole plan, and that it needs a decision or --go", code == 0 and "expected: " in out and "or with --go" in out, f"{code} {out[-400:]}")
+    changes([fall("prefill_tps", -24.0, cell={"list": "m.cells", "line": 2, "row": "mac litert-lm test/Model-1B long backend=cpu"})])
+    code, out = run(found, phone=Phone(world, slow))
+    check("changes.json, a row of a Mac: refused", code == 2 and "Android" in out, f"{code} {out}")
+    for schema, falls in (("another.v1", [fall("prefill_tps", -24.0)]), ("bench-changes.v1", other)):
+        changes(falls, schema=schema)
+        code, out = run(found, phone=Phone(world, slow))
+        check(f"changes.json {'of another form' if falls != other else 'without a fall of LiteRT-LM'}: refused with the reason", code == 2
+              and ("not a changes.json" in out or "fell" in out), f"{code} {out}")
     before = sorted(glob.glob(os.path.join(root, "**"), recursive=True))
 
     def refuse(*_a, **_k):

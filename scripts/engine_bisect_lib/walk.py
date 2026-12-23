@@ -201,7 +201,7 @@ class Walk:
         only a person's word (--go) spends anything. Records, free sessions and public source files need neither."""
         if not self.case.get("decided") and not self.case.get("go"):
             raise Halt("word", f"not decided yet, and the next step is {what}. It starts when scripts/changed.py has called the change "
-                               "or on a person's word: --go")
+                               "(give its changes.json as the target), or on a person's word: --go")
 
     # ------------------------------------------------------------ one question, one session
 

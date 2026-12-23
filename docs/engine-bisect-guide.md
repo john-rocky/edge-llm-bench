@@ -27,7 +27,8 @@ git clone --filter=blob:none --no-checkout https://github.com/google/XNNPACK ~/s
 ## Three steps
 
 **1. The plan.** Nothing is measured, built or billed. `:74` is the line of the row in the cells file; `--metric` is
-`prefill` (prompt speed) or `decode` (reply speed).
+`prefill` (prompt speed) or `decode` (reply speed). If `./bench digest` found the fall, name its file instead of the row and the
+versions: `./bench bisect <results>/page/changes.json`; with several falls it lists them, and `changes.json:2` takes the second.
 
 ```bash
 ./bench bisect matrices/dashboard-text-v1.cells:74 --good v0.18.0 --bad v0.19.0 --metric decode \

@@ -12,6 +12,8 @@ New here? [engine-bisect-guide.md](engine-bisect-guide.md) is the one page to st
 # the walk, from an alert of logs/dashboard-job/bisect-requests.json or from a row (<cells file>:<line>)
 ./bench bisect matrices/dashboard-text-v1.cells:74 --good v0.18.0 --bad v0.19.0 --metric prefill --route ddp:m1q-36 \
     --clone XNNPACK="$HOME/src/XNNPACK" --build-host builder --build-work /data/bisect --build-ndk /opt/android-ndk-r29
+# from a fall in the change file of ./bench digest: the row, the versions and the speed are read from it (:2 = the second it lists)
+./bench bisect <results>/page/changes.json:2 --route ddp:m1q-36 --dry-run
 # the same questions asked of records that are on disk already: nothing is measured or built
 ./bench bisect matrices/dashboard-text-v1.cells:74 --good v0.18.0 --bad v0.19.0 --metric prefill --replay results/raw/<campaign>
 ```
@@ -21,13 +23,16 @@ of this page.
 
 ## Decided, or not yet
 
-Whether a new version is slower is said by one rule, `scripts/changed.py`, and nowhere else. An alert of `regression_watch.py`
-or a row named by hand is not decided, and this tool then gives only its own number:
+Whether a new version is slower is said by one rule, `scripts/changed.py`, and nowhere else. A fall of a `changes.json` counts as
+decided when it stands among its `cells`, was measured side by side, and is called slower there. Any other start (an open
+change, an alert of `regression_watch.py`, a row named by hand) is not decided, and this tool then gives only its own number:
 "12.0 % lower in this session, not decided yet". `BISECT.md` and `DRAFT.md` say so too.
 
 Not decided, it goes on as far as nothing is built and nothing is billed: records on disk (`--replay`), an attached phone, the
 libraries that moved, the releases on the way. Before the first build and before any billed session it stops with exit 1. A
 person who wants it to go on says `--go`; that starts builds and sessions, it does not decide anything.
+
+`changes.json` names the row itself. If the row is missing there, the tool says so and stops: it never guesses one.
 
 ## A slower speed: the questions, cheapest first
 
