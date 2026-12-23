@@ -36,6 +36,13 @@ is better. `LEADERBOARD.md` and `DASHBOARD.md` are not in the repository: `pytho
   is no longer measured on a device (`exclude-on=` in `matrices/dashboard-text-v1.cells`) keeps its last number in
   LEADERBOARD.md and on the page of `./bench page`, with the reason beside it; DASHBOARD.md shows the reason alone. A note in
   DASHBOARD.md names a newer run whose records were set aside.
+- "ran with the file made for the GPU" beside a number of LiteRT-LM on a CPU: the page of the model names that file for the
+  GPU (`FOR_THE_GPU` in `scripts/render_leaderboard.py`). The speed is measured and keeps its order, but it is not what the
+  model does on that CPU with the right file. LFM3 1.7B ran with both files in one session (2026-12-21 and 12-22, 1K text; two
+  sessions on the Galaxy S26). In the first pass of a launch, which the tables show, it read the prompt with the GPU's file 4 %
+  faster on a Pixel 11 Pro, 31 % slower on a Pixel 8a, and 6 % faster and 11 % slower on the S26. In the second pass it was 10 to
+  28 % slower on all three. It replied 1 to 6 % slower on the Pixels and 6 to 9 % faster on the S26. Other models differ in both
+  directions. The words go away with the first run of another file.
 - `llama-bench` repeats within one launch: one repetition counts, the first that had a whole pass before it (the first for
   the prompt, the second for the reply).
 

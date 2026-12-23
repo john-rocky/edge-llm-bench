@@ -47,7 +47,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from bench_common import (COUNTED_PASSES, DEVICE_DISPLAY, LATER_GAIN, RISE_LIMIT, artifact_entry, atomic_write,  # noqa: E402
-                          bandwidth_utilization, corrected_quant, fmt_bw, launch_rows, logical_model, other_pass,
+                          bandwidth_utilization, corrected_quant, file_is, fmt_bw, launch_rows, logical_model, other_pass,
                           KNOWN_WRONG, KNOWN_WRONG_HEAD)
 from regression_rule import SPREAD_FLAG as SPREAD_FLAG  # noqa: E402
 from reasons import reason_text  # noqa: E402
@@ -217,9 +217,37 @@ def headline_state(plat, task, a):
 
 def headline_reply(plat, task, a, what="beside"):
     """What the replies behind the number a cell headlines say of it: "told", why it is in no order (run_flags.told_words),
-    "stopped" (run_flags.stopped_words), "noted" (run_flags.noted_words), or all as every table shows them "beside" it."""
+    "stopped" (run_flags.stopped_words), "noted" (_noted), or all as every table shows them "beside" it."""
     side = "warm" if _reads_warm(plat, task, a) else "cold"
     return beside_words(a, side) if what == "beside" else a[f"{side}_{what}"]
+
+
+# LiteRT-LM files that the page of their model names for the GPU (litert-community on Hugging Face, read on 2026-12-24), and that have
+# stored runs on a CPU. On a phone's CPU the replies of three of them went round in circles (MiniCPM-V-4.7-1B, MiniCPM-OCR-1.0,
+# LFM3-Omni-2B). Where the file for the CPU ran in the same session, they were slower or faster than it, by model and by phone.
+FOR_THE_GPU = (
+    "LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm", "LFM3-Omni-2B_int8_gpu.litertlm", "LFM3-VL-2B_int4_gpu_composite_v0210.litertlm",
+    "MiniCPM-OCR-1.0-VL_int8_gpu_composite_v0200.litertlm", "MiniCPM-V-4.7-1B-VL_int8_gpu_composite_v0200.litertlm",
+    "Qwen3.5-4B-3D-Coder_mixed_int4_ekv16384_gpu_composite_v0200.litertlm",
+    "Qwen3.5-4B-3D-Coder_mixed_int4_ekv32768_gpu_composite_v0200.litertlm",
+    "Xiaomi-OCR-0_int8_gpu_composite_litert-lm-0.20.1.litertlm", "granite-4.0-h-350m_int8_gpu.litertlm",
+    "G9v3-3B_int4_gpu_composite_v0200.litertlm", "Qwen3.5-2B_int8_fp16_gpu_composite_v0200.litertlm",
+    "Qwen3.5-4B_mixed_int4_fp16_gpu_composite_v0200.litertlm", "granite-4.2-3b_int4_gpu_composite_v0200.litertlm")
+# "gpu" in the name too, and yet no wrong file on a CPU: the page names it for both, or it is an export of our own without a page
+FOR_BOTH = ("Hy-MT3-1.8B_int8_gpu_composite_v0200.litertlm", "Qwen3-0.6B_dynamic_wi4b32_afp32.gpucomposites-e2.litertlm")
+
+
+def file_words(rows):
+    """What stands beside a number of LiteRT-LM on a CPU that ran a file made for the GPU (FOR_THE_GPU); "" = nothing. It is
+    tied to the runs, so it goes away with the first number from another file. The number keeps its order."""
+    wrong = [r for r in rows if r["runtime"].startswith("litert-lm-cpu") and file_is(r.get("model_file"), FOR_THE_GPU)]
+    some = f"{len(wrong)} of {len(rows)} runs " if len(wrong) < len(rows) else ""
+    return f"{some}ran with the file made for the GPU" if wrong else ""
+
+
+def _noted(rows):
+    """Words beside a number that take no order away: the language of its replies, and its file."""
+    return "; ".join(filter(None, (run_flags.noted_words(rows), file_words(rows))))
 
 
 def beside_words(a, side):
@@ -1948,7 +1976,7 @@ def arm_row(rows, include_cpu_capped=False, later=False):
         # what the replies behind the two say of them: why they are in no order, and an end before the token budget
         **{f"{side}_{what}": words([r for r in meas if r["cold_run"] == flag and fnum(r["decode_tps"])])
            for side, flag in (("warm", "False"), ("cold", "True"))
-           for what, words in (("told", run_flags.told_words), ("noted", run_flags.noted_words), ("stopped", run_flags.stopped_words))},
+           for what, words in (("told", run_flags.told_words), ("noted", _noted), ("stopped", run_flags.stopped_words))},
         # and of the program behind the one that the row headlines (OUR_BUILDS_LACK)
         **{f"{side}_build": _build_lacks(p_runs[0].get("platform"), p_runs[0]["runtime"], programs)[0] if value and (p_regime or ("warm" if wmed else "cold")) == side else ""
            for side, value in (("warm", wmed), ("cold", cmed))},

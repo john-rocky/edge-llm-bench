@@ -369,6 +369,15 @@ class PublicSittings(Case):
             self.assertIn("decode", [r["number"] for r in rows])
             self.assertEqual("prompt speed left out: until 2026-12-05" in text, left, text)
 
+    def test_a_file_made_for_the_gpu_stands_beside_our_number(self):
+        run = next(r for r in sitting(NEW) if r["runtime"] == "litert-lm-cpu" and r["task"] == "short-chat" and arm_row([r])["n"])
+        for file, said in (("LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm", True), ("LFM3-1.7B_mixed_int4_ekv2048.litertlm", False)):
+            ours = dict(run, model_file=file)
+            theirs = self.table("theirs.csv", [dict(ours, source="x.jsonl", timestamp="2026-12-20T00:00:00Z")])
+            _, text, rows = self.bench(theirs, "--ours", self.table("ours.csv", [ours]))
+            self.assertIn("decode", [r["number"] for r in rows], text)
+            self.assertEqual("ran with the file made for the GPU" in text, said, text)
+
     def test_what_a_reply_says_of_our_number_stands_beside_it(self):
         run = next(r for r in sitting(NEW) if r["runtime"] == "litert-lm-cpu" and r["task"] == "short-chat" and arm_row([r])["n"])
         theirs = self.table("theirs.csv", [dict(run, source="x.jsonl", timestamp="2026-12-20T00:00:00Z")])

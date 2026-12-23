@@ -172,6 +172,54 @@ class ArmRow(unittest.TestCase):
         self.assertEqual(a["cold_median"], 30.5)
 
 
+class FileMadeForTheGpu(unittest.TestCase):
+    """A number of LiteRT-LM on a CPU says so where the page of its model names the file for the GPU (render_leaderboard.FOR_THE_GPU)."""
+    WRONG, RIGHT = (f"litert-community_LFM3-1.7B-LiteRT_LFM3-1.7B_mixed_int4_{x}ekv2048.litertlm" for x in ("gpu_", ""))
+    SAID = "ran with the file made for the GPU"
+
+    def rows(self, file, runtime="litert-lm-cpu"):
+        return [dict(r, model_file=file) for r in session([30.0] * 3, [31.0] * 3, ["PASS"] * 3, runtime=runtime)]
+
+    def test_the_words_stand_beside_the_number(self):
+        both = "litert-community_Hy-MT3-1.8B_Hy-MT3-1.8B_int8_gpu_composite_v0200.litertlm"
+        for file, runtime, said in ((self.WRONG, "litert-lm-cpu", self.SAID), ("LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm", "litert-lm-cpu", self.SAID),
+                                    (self.WRONG, "litert-lm-cpu-xnnpack", self.SAID), (self.WRONG, "litert-lm-gpu", ""),
+                                    (self.RIGHT, "litert-lm-cpu", ""), (both, "litert-lm-cpu", ""), ("", "litert-lm-cpu", "")):
+            with self.subTest(file=file, runtime=runtime):
+                a = arm_row(self.rows(file, runtime))
+                self.assertEqual([render_leaderboard.beside_words(a, side) for side in ("cold", "warm")], [said] * 2)
+
+    def test_some_of_the_runs(self):
+        self.assertEqual(render_leaderboard.file_words(self.rows(self.WRONG)[:2] + self.rows(self.RIGHT)[:1]), "2 of 3 runs " + self.SAID)
+
+    def test_the_number_keeps_its_order(self):
+        """The words are no reason against an order: with them and without them the same is said of the number."""
+        wrong, right = (arm_row(self.rows(file)) for file in (self.WRONG, self.RIGHT))
+        for a in (wrong, right):
+            self.assertEqual((a["cold_told"], a["cold_stopped"], a["cold_median"]), ("", "", 30.0))
+            self.assertEqual(render_leaderboard.held_back("android", "long-context-1024-gen256", ("litert-lm-cpu", a), "decode_tps"), [])
+
+    def test_every_stored_file_is_known(self):
+        """A file with "gpu" in its name behind a CPU run is in one of the two lists: whoever adds one reads the model's page first."""
+        lists = render_leaderboard.FOR_THE_GPU + render_leaderboard.FOR_BOTH
+        with open(os.path.join(build_summary.ROOT, "results", "summary", "device-runs.csv"), newline="", encoding="utf-8") as fh:
+            stored = {os.path.basename(r["model_file"]) for r in csv.DictReader(fh) if r["runtime"].startswith("litert-lm-cpu")}
+        self.assertEqual({f for f in stored if "gpu" in f.lower() and not bench_common.file_is(f, lists)}, set())
+        self.assertEqual({f for f in lists if not any(bench_common.file_is(s, [f]) for s in stored)}, set(), "in the list without a stored run")
+
+    def test_no_list_runs_such_a_file_on_a_cpu(self):
+        """But the two lists of 2026-09-11 that ran one file at both places on purpose."""
+        found = set()
+        for path in pathlib.Path(build_summary.ROOT, "matrices").glob("*.cells"):
+            for line in path.read_text(encoding="utf-8").splitlines():
+                words = line.split()
+                if words[1:2] == ["litert-lm"] and "backend=cpu" in words:
+                    file = next((w[5:] for w in words if w.startswith("file=")), words[2].split("/")[-1] + ".litertlm")
+                    if any(name.endswith(os.path.basename(file)) for name in render_leaderboard.FOR_THE_GPU):
+                        found.add(path.name)
+        self.assertEqual(found, {"catalog-x13-gpu-vs-cpu-s26.cells", "catalog-x13-gpu-vs-cpu-pixel8a.cells"})
+
+
 class ModelsWithoutARow(unittest.TestCase):
     def test_one_line_names_every_listed_model_that_has_no_row(self):
         import model_list

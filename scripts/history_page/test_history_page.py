@@ -319,6 +319,20 @@ class HistoryPage(unittest.TestCase):
         patch.start()
         self.addCleanup(patch.stop)
 
+    def test_a_file_made_for_the_gpu_on_a_cpu(self):
+        """The words stand at each speed of the CPU, in the first tables and in those of the device, never at the GPU's; the first tables lose
+        them with the first run of the other file."""
+        wrong, right = (("litert-community/LFM3-1.7B-LiteRT", f"LFM3-1.7B_mixed_int4_{x}ekv2048.litertlm") for x in ("gpu_", ""))
+        for day, file, times in (("2026-10-08", wrong, (2, 6)), ("2026-10-15", right, (0, None))):    # both speeds; the two and the first token, twice
+            self.results.session(day, [("litert-lm-cpu", "v0.21.0", 40.0, 400.0, {"source": file}), ("litert-lm-gpu", "v0.21.0", 60.0, 900.0, {"source": wrong}),
+                                       ("llama.cpp", "b9000", 30.0, 300.0, {"source": ("LiquidAI/LFM3-1.7B-GGUF", "LFM3-1.7B-Q4_K_M.gguf")})])
+            page = self.page()
+            front, device = page.split('<section id="changed">')[0], re.search(r'<section id="sm-[^"]*">(.*?)</section>', page, re.S).group(1)
+            found = [[c for c in re.findall(r"<td[^>]*>(.*?)</td>", text, re.S) if "ran with the file made for the GPU" in c] for text in (front, device)]
+            for cells, count in zip(found, times):
+                self.assertIn(count, (None, len(cells)), day)
+                self.assertFalse([c for c in cells if re.search(r"\b([36]0\.0|[39]00)\b", c)], "at a number of the GPU or of llama.cpp")
+
     def test_a_number_says_what_is_known_to_hold_it_down(self):
         """Each speed of the release that is known for it, in the first tables and in those of the device, and no other number."""
         for day, phone, ort in (("2026-10-08", "SM-S942Q", "1.30.0"), ("2026-10-15", "Pixel 8a", "1.30.0"), ("2026-10-16", "Pixel 9", "1.31.0")):

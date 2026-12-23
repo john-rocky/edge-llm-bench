@@ -50,7 +50,7 @@ sys.path.insert(0, HERE)
 from bench_common import DEVICE_DISPLAY, atomic_write, get_records, launch_rows, left_out_here, left_out_records  # noqa: E402
 from build_summary import as_csv_row, device_row, iter_device_records, keyed_jsonl, mark_first_ever_launches  # noqa: E402
 from parsers import llama_bench_rate  # noqa: E402  (android/bench, on the path since build_summary)
-from render_leaderboard import (PROTOCOL_TASK_PREFIX, REGIME, REPEATS_APART_PCT, SPREAD_FLAG, agreement, arm_row,  # noqa: E402
+from render_leaderboard import (PROTOCOL_TASK_PREFIX, REGIME, REPEATS_APART_PCT, SPREAD_FLAG, agreement, arm_row, file_words,  # noqa: E402
                                 ceilings_alike, fnum, why_not_counted, place, reply_counted, sets_apart)
 import hub_history  # noqa: E402
 import measured_files  # noqa: E402
@@ -1144,7 +1144,7 @@ def collect(data, keys=None):
             warm = {s["source"].get("thermal_initial") for s in counted} - {"", None, "nominal"}
             if warm:
                 notes.append(f"the device was not cool at the start ({', '.join(sorted(warm))})")
-            notes += filter(None, [words([s["source"] for s in counted]) for words in (run_flags.told_words, run_flags.noted_words, run_flags.stopped_words)])
+            notes += filter(None, [words([s["source"] for s in counted]) for words in (run_flags.told_words, run_flags.noted_words, run_flags.stopped_words, file_words)])
             if any(clock_early(s["source"]) for s in counted):
                 notes.append("prompt speed left out: until 2026-12-05 the app stopped llama.cpp's prompt clock too early; its "
                              "decode is a few percent too low")

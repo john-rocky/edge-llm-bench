@@ -585,7 +585,8 @@ def small_cell(row, rt, metric, versions, ranks, notes, last):
     when = [version_name(point["engine"])] if point["engine"] != versions.get(rt) else []
     several = len({x["current"]["captured"] for x in row["cells"].values()}) > 1
     when += [day(point["captured"], short=True)] if several or not versions or point["sitting"] not in last else []
-    small = [", ".join(when), runs_apart(point, metric), low_words(point), *own_bits(row, line), library(line)] + (S.number_notes(point) if metric == "decode_tps" else [])
+    small = [", ".join(when), runs_apart(point, metric), low_words(point), *own_bits(row, line), library(line)] \
+        + (S.number_notes(point) if metric == "decode_tps" else [judge.file_words(point["rows"])])
     small += [load_note(point)] if metric in S.SPEEDS else []
     out = (f'<td class="{ranks[rt]}">' if rt in ranks else "<td>") + number(metric, value) + notes.no_order(row, rt, metric) + notes.faster_form(point, metric) \
         + cap_mark(point) + rank_word(ranks.get(rt)) + "".join(f"<small>{esc(t)}</small>" for t in small if t)
@@ -965,6 +966,8 @@ def cell(data, row, rt, metric, versions, notes, ranks):
         small.append(esc(apart))
     if metric in judge.SPEEDS and low_words(point):
         small.append(esc(low_words(point)))
+    if metric in judge.SPEEDS and metric != "decode_tps":       # there reply_note has these words
+        small += filter(None, [esc(judge.file_words(point["rows"]))])
     if metric == "decode_tps":
         if point["engine"] != versions.get(rt):
             small.append(esc(version_name(point["engine"])))
