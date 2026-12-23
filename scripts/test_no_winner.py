@@ -71,6 +71,22 @@ class NoWinnerTest(unittest.TestCase):
                 found = self.whys("mac", [LITERT, LLAMA], program=program)
                 self.assertEqual([of for of, _ in found], ["the engines' own benchmark"] if keeps is False else [])
 
+    def test_two_files_of_one_engine(self):
+        """An old and a new file run in the same way, so a program that loads LiteRT-LM's model again keeps nobody from naming the faster."""
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "yardstick"
+            path.write_bytes(b"\0yardstick\0")
+            facts = dict(program=mac_program.Program(path, None, "release"))
+            for one, listed in ((LITERT, LLAMA), (LLAMA, LITERT), (MLX, LITERT)):
+                pair = [dict(one, name=name) for name in ("new", "old")]
+                with self.subTest(engine=one["runtime"]):
+                    self.assertEqual(self.whys("mac", pair, **facts), [])
+                    self.assertEqual([of for of, _ in self.whys("mac", [*pair, listed], **facts)], ["the engines' own benchmark"])
+                    self.assertEqual(self.whys("mac", [pair[0], dict(pair[1], bytes=12e9)], **facts), [
+                        ("", "a model file of 12 GB or more heats the Mac, and the engines do not take turns here")])
+            self.assertEqual(self.whys("mac", [*(dict(LLAMA, name=name) for name in ("new", "old")), MLX], **facts), [])
+            self.assertEqual(len(self.whys("mac", **facts)), 1)      # for the list of models
+
     def test_heavy_as_the_report_judges_it(self):
         """For every file of the model list: the same answer as render_leaderboard's from the bits read in the file."""
         known, seen = json.loads(model_files.BITS_FILE.read_text()), set()
