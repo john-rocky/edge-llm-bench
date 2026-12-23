@@ -127,7 +127,33 @@ agent is not loaded, or that broke, is made up for the next night. The firing st
 in `logs/dashboard-job/morning-check.out`): as long as a firing lives, every post takes it for a sitting. A check that broke calls a person about itself the same
 morning, once. All its questions to the machine together get 25 seconds of its 55, and what did not answer is one line of
 the sheet, so a hanging `adb` does not cost the sheet. The check in turn sees a shared
-firing that never came: each watches the other. What neither sees is a computer that is off.
+firing that never came: each watches the other. What neither sees is a computer that is off; GitHub does (next part).
+
+## From outside: is the computer alive?
+
+GitHub looks twice a day, at 04:07 and 12:07 UTC. The workflow
+[still measuring](https://github.com/john-rocky/edge-llm-bench/actions/workflows/still-measuring.yml) reads the small file this
+computer leaves on the branch `heartbeat` (when the check last ended, whether its call to a person could be sent, when a night
+last began) and the dates of the newest records on main. It is red too when only the computer itself still brings records and no
+phone has one for a week; one phone alone is named in a warning after a week. A red run says in a sentence what is wrong and what to look at first;
+its red job is called by what is wrong ("no morning check for 48 hours"). When it is red stands at the top of
+`.github/workflows/still-measuring.yml`. Green says that the computer is alive, not that nothing waits for a person: a finding
+that has stood for days turns the look red on one day and then on every seventh, also when nobody has done anything about it.
+
+- **Whom a red run reaches.** GitHub mails the account that last changed the two `cron` lines, if the notification settings of
+  that account ask for failed workflows (Settings, Notifications, Actions). Everybody else finds the run in the Actions tab.
+  GitHub's documentation promises the status of the run in that mail, not the name of the job: the run behind it has both.
+- **Does the mail arrive?** `gh workflow run still-measuring.yml -f trial=true` is red on purpose, and GitHub mails whoever started it.
+  The scheduled runs have a road of their own (the line above): `gh variable set WATCH_PAUSED_UNTIL --body trial` turns the next
+  one red on purpose, and `gh variable delete WATCH_PAUSED_UNTIL` ends that. The red job is called "a trial of the mail".
+- **A planned pause.** Give the repository variable `WATCH_PAUSED_UNTIL` a date, at most 14 days ahead:
+  `gh variable set WATCH_PAUSED_UNTIL --body 2027-01-10`, or on GitHub under Settings, Secrets and variables, Actions, Variables.
+  Until that day old times do not count, nor does a call from before the pause; from that day on they count again by themselves.
+  Give it the day after the first night back: on the morning of that night there is no new time yet.
+  After a rest of more than a week it is red, under the name of the phones, until one of them has a new record.
+- **By hand.** `gh workflow run still-measuring.yml`, or with `-f now=2026-12-25T18:00Z` as of another time.
+- **When it stops itself.** GitHub switches the schedule of a public repository off after 60 days without activity;
+  `gh workflow enable still-measuring.yml` switches it on again.
 
 ## Seen from outside
 

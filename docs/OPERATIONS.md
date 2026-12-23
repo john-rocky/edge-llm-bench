@@ -236,6 +236,8 @@ thermal).
 
 Design, cadence, device choice, admission and rerun rules:
 `docs/dashboard-recurring-job-v1.md`. Config: `ops/dashboard-v1/schedule.json`.
+What the nights did and whether a person has to act: [the morning check](morning-check-v1.md). Whether the computer
+that measures is alive at all: [the look from outside](morning-check-v1.md#from-outside-is-the-computer-alive).
 Device ids (adb serials, the iPhone's UDID and devicectl identifier) are
 kept out of the repo's files: `schedule.json` leaves them null, and
 `scripts/device_ids.py` fills them in from

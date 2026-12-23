@@ -1,0 +1,258 @@
+name: still measuring
+run-name: ${{ (inputs.trial || vars.WATCH_PAUSED_UNTIL == 'trial') && 'still measuring (a trial of the mail)' || 'still measuring' }}
+
+# Is the computer that measures alive, and do its phones still measure? Asked from outside, because a computer that is off tells
+# nobody. It leaves a small file, heartbeat.json, on a branch of its own: {"form": 1, "check_ended": when its morning check last ended, "call_sent": whether that check could send its
+# call to a person ("Y", "N", "-" = nothing to send, "W" = sent, but the same thing has been waiting for days: it shows on one day and
+# then on every seventh, so a single look has to turn red), "night_started": when a night last began}, times like
+# 2026-12-24T08:31:07+09:00. The run is red, with a sentence that says what to look at first, when
+#   - one of the two times is older than HOURS;
+#   - no device has a new record on main for DAYS, by the records' own dates (longer than any pause a living computer makes);
+#   - no phone has one for PHONE_DAYS, although the computer has: it measures itself every day, also when every phone is gone, or when the
+#     phones answer and their nights give no number;
+#   - a call could not be sent, or nobody answers it;
+#   - the file or the records cannot be read, or a time lies ahead (a wrong clock must not look alive).
+# A single device that is silent for more than a week is named in a warning: the morning check calls a person about it.
+# A planned pause: the repository variable WATCH_PAUSED_UNTIL with a date at most 14 days ahead (Settings, Secrets and variables,
+# Actions, Variables). Until that day the first three lines do not count, nor does a call by a check older than HOURS; from that day
+# on they count again by themselves.
+# A trial, red on purpose, to see whether GitHub's mail arrives: by hand with the input `trial`, or with the word trial in that variable,
+# which turns the next scheduled run red (and every one after it, until the variable is emptied).
+# The second job is the red one. Its name says which of these it is, so that the list of runs and whatever shows a job's name say it too.
+# More: docs/morning-check-v1.md, "From outside".
+
+on:
+  schedule:   # UTC. GitHub mails a failed scheduled run to the account that last changed these lines, if that account wants such mails.
+    - cron: "7 4 * * *"
+    - cron: "7 12 * * *"
+  workflow_dispatch:
+    inputs:
+      now:
+        description: Look as of this time, for example 2026-12-25T18:00Z (empty = now)
+        default: ""
+      trial:
+        description: Red on purpose, to see whether GitHub's mail arrives
+        type: boolean
+        default: false
+
+env:
+  HEARTBEAT: heartbeat heartbeat.json   # the branch, and the file on it
+  HOURS: 48
+
+permissions:
+  contents: read
+
+jobs:
+  look:
+    name: when the computer gave its last sign
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      name: ${{ steps.look.outputs.name }}
+      red: ${{ steps.look.outputs.red }}
+    steps:
+      - name: when it gave its last sign, and which device has no new record since when
+        id: look
+        shell: python
+        env:
+          NOW: ${{ inputs.now }}
+          PAUSED_UNTIL: ${{ inputs.trial && 'trial' || vars.WATCH_PAUSED_UNTIL }}
+          TOKEN: ${{ github.token }}
+        run: |
+          import csv, datetime, http.client, io, json, os, time, urllib.request
+
+          TRIES, WAIT = 4, 30             # a read that fails is tried again after WAIT seconds
+          PHONES = ("android", "iphone")  # the platforms of the phones on the computer; a lab's phones are none of them
+          # every phone has its turn once a week, so a week without a record of any is a stop (1 of 167 looks from 1 October to 23 December 2026, in a real one)
+          PHONE_DAYS = 7
+          WAITED = 72                     # hours: with something waiting for a person, the job's name says so of the phones from here on
+          DAYS, WEEK, SPARE = 6, 7, 2     # a device with interval_days may be silent for those and SPARE days, if that is more than WEEK
+          FRESH, LONGEST_PAUSE = 24, 14   # hours, days
+          BRANCH, FILE = os.environ["HEARTBEAT"].split()
+          THERE = "on the computer that measures"
+          REPORT = f"`./bench night-report` {THERE}"
+          SHOW = f"`python3 scripts/heartbeat.py --show` {THERE}"
+          LIMIT = f"{float(os.environ['HOURS']):g} hours"
+          NEVER = "no night has reported yet"
+          UNREADABLE = (OSError, http.client.HTTPException, ValueError, LookupError, TypeError, AttributeError)
+
+          def moment(text):
+              value = datetime.datetime.fromisoformat(text.strip().replace("Z", "+00:00"))
+              return value if value.tzinfo else value.replace(tzinfo=datetime.timezone.utc)
+
+          NOW = moment(os.environ["NOW"] or datetime.datetime.now(datetime.timezone.utc).isoformat())
+
+          def older(time_, **limit):
+              return NOW - time_ > datetime.timedelta(**limit)
+
+          def since(time_):
+              hours = (NOW - time_).total_seconds() / 3600
+              return f"{time_.astimezone(datetime.timezone.utc):%Y-%m-%d %H:%M} UTC ({f'{hours:.0f} hours' if hours < 96 else f'{hours / 24:.0f} days'} ago)"
+
+          def why(error):
+              return (f"no field {error}" if isinstance(error, KeyError) else f"{type(error).__name__}: {error}")[:200]
+
+          def read(path, ref=""):
+              request = urllib.request.Request(
+                  f"{os.environ['GITHUB_API_URL']}/repos/{os.environ['GITHUB_REPOSITORY']}/contents/{path}" + (f"?ref={ref}" if ref else ""),
+                  headers={"Accept": "application/vnd.github.raw+json", "Authorization": f"Bearer {os.environ['TOKEN']}"})
+              for left in reversed(range(TRIES)):
+                  try:
+                      with urllib.request.urlopen(request, timeout=60) as answer:
+                          return answer.read().decode()
+                  except (OSError, http.client.HTTPException):
+                      if not left:
+                          raise
+                      time.sleep(WAIT)
+
+          def heartbeat():
+              """(when the morning check ended, when a night started, the letter of the call); a time is None for never"""
+              beat = json.loads(read(FILE, BRANCH))
+              if beat["form"] != 1 or beat["call_sent"] not in ("Y", "N", "-", "W"):
+                  raise ValueError(f"form {beat['form']!r}, call_sent {beat['call_sent']!r}")
+              times = [None if beat[name] == "-" else moment(beat[name]) for name in ("check_ended", "night_started")]
+              for time_ in times:
+                  if time_ and time_ - NOW > datetime.timedelta(hours=1):
+                      raise ValueError(f"{time_.isoformat()} lies ahead of {NOW.isoformat()}")
+              return *times, beat["call_sent"]
+
+          def records():
+              """[(a device that measures by itself, the time of its newest record on main or None)], by the records' own dates"""
+              schedule = json.loads(read("ops/dashboard-v1/schedule.json"))["devices"].values()
+              newest, ahead = {}, 0
+              for row in csv.DictReader(io.StringIO(read("results/summary/device-runs.csv"))):
+                  time_ = moment(row["timestamp"]) if row["timestamp"] else None
+                  if time_ and time_ > NOW:
+                      ahead += 1          # from a wrong clock: it does not count
+                  elif time_:
+                      newest[row["device"]] = max(time_, newest.get(row["device"], time_))
+              if ahead:
+                  print(f"left out: {ahead} records dated after {NOW.isoformat()}")
+              return [(device, newest.get(device["identifier"])) for device in schedule if device.get("auto") is not False]
+
+          red, paused = [], False         # red: [(what the job is called, the sentence)]
+          if os.environ["PAUSED_UNTIL"].strip().lower() == "trial":
+              red.append(("a trial of the mail", "This run is red on purpose: a trial, to see whether GitHub's mail about a red run arrives. Nothing "
+                          "is wrong because of this line. Where the repository variable WATCH_PAUSED_UNTIL holds the word trial, every look is "
+                          "red until it is emptied: `gh variable delete WATCH_PAUSED_UNTIL`."))
+          elif os.environ["PAUSED_UNTIL"].strip():
+              try:
+                  end = moment(os.environ["PAUSED_UNTIL"])
+                  if end - NOW > datetime.timedelta(days=LONGEST_PAUSE):
+                      raise ValueError(f"{end:%Y-%m-%d} is more than {LONGEST_PAUSE} days ahead")
+                  paused = end > NOW
+                  print(f"paused until {end:%Y-%m-%d %H:%M} UTC: " + ("ages do not count" if paused else "that is over, ages count again"))
+              except ValueError as error:
+                  red.append(("the planned pause does not count", f"The pause does not count ({why(error)}): write a date like 2027-01-10, at most {LONGEST_PAUSE} days ahead, into "
+                              "the repository variable WATCH_PAUSED_UNTIL, or empty it."))
+
+          last, fresh, silent, phones, late = "no device has a record on main", False, True, None, [False, False]
+          newest = None                   # the time of the newest record of all
+          try:
+              for device, time_ in (devices := records()):
+                  print(f"{device['display']}: " + (f"newest record on main {since(time_)}" if time_ else "no record on main yet"))
+                  if time_ and older(time_, days=max(WEEK, device["interval_days"] + SPARE if device.get("interval_days") else 0)):
+                      print(f"::warning title=A silent device::{device['display']} has no new record on main since {since(time_)}: first see "
+                            f"what {REPORT} says about it.")
+              known = [(time_, device["display"]) for device, time_ in devices if time_]
+              if known:
+                  newest, name = max(known)
+                  last = f"the newest record on main is from {name}, {since(newest)}"
+                  fresh, silent = not older(newest, hours=FRESH), older(newest, days=DAYS)
+                  phones = max(((time_, device["display"]) for device, time_ in devices if time_ and device["platform"] in PHONES), default=None)
+          except UNREADABLE as error:
+              last, silent = "the records on main could not be read", False
+              red.append(("the records on main could not be read",
+                          f"The records on main could not be read ({why(error)}): first open results/summary/device-runs.csv and "
+                          "ops/dashboard-v1/schedule.json on GitHub."))
+
+          try:
+              check, night, call = heartbeat()
+              ended = f"last ended {since(check)}" if check else "never ended"
+              started = f"last started {since(night)}" if night else "never started"
+              print(f"the morning check {ended}\na night {started}\na call to a person: {call}")
+              late = [not paused and (not time_ or older(time_, hours=float(os.environ["HOURS"]))) for time_ in (check, night)]
+              # a call from before the pause cannot be answered while the computer is off
+              before = paused and (not check or older(check, hours=float(os.environ["HOURS"])))
+              signless = f"no sign of life from the computer for {LIMIT}"
+              if all(late) and not check and not night:
+                  red.append((NEVER, f"No night has reported yet: {FILE} on the branch {BRANCH} holds no time; {last}. That is so until the sign "
+                              f"of life is switched on and a night has run. If it is on: first run {SHOW}."))
+              elif all(late) and fresh:
+                  red.append((f"{signless}, but new records",
+                              f"The computer that measures runs, only its sign of life does not come out: {last}, but by that sign the morning "
+                              f"check {ended} and a night {started}. First run {SHOW}: it says why. The usual cause is the sign-in: "
+                              f"`gh auth status`. If that is fine, run {REPORT}: the check that sends the sign may not load."))
+              elif all(late):
+                  red.append((signless,
+                              f"The computer that measures gives no sign of life: its morning check {ended}, a night {started}, and {last}. "
+                              "First look whether it is on, awake and signed in; if it runs, type `gh auth status` there. If that is fine, run "
+                              f"{REPORT}: the check that sends the sign may not load."))
+              elif late[0]:
+                  red.append((f"no morning check for {LIMIT}" if check else "no morning check has reported yet",
+                              f"The nights go on (one {started}), but the morning check {ended}: first run {REPORT} and see where it stops."))
+              elif late[1]:
+                  red.append((f"no night has started for {LIMIT}" if night else NEVER,
+                              f"The morning check goes on (it {ended}), but a night {started}: first run {REPORT}; its part \"Should have run\" "
+                              "names what did not start."))
+              elif silent and not paused:
+                  red.append((f"no new record for {DAYS} days",
+                              f"The computer that measures gives its signs, but no device brings new records: {last}. First run {REPORT} and see "
+                              "why the results do not reach main."))
+              if call == "N" and not before:
+                  red.append(("a call to a person could not be sent",
+                              f"The morning check needed a person and could not send its call (it {ended}): first run {REPORT} and do what it "
+                              "asks for, then repair the sending."))
+              if call == "W" and not before:
+                  quiet = phones and not paused and older(phones[0], hours=WAITED) and not older(phones[0], days=PHONE_DAYS)
+                  red.append(("something has waited for a person for days"
+                              + (f", and no phone has a new record for {(NOW - phones[0]).total_seconds() / 3600:.0f} hours" if quiet else ""),
+                              f"The morning check has called a person for days about the same thing (it {ended}): first run {REPORT} and do what "
+                              f"it asks for. {f'The newest record of a phone on main is from {phones[1]}, {since(phones[0])}. ' if quiet else ''}"
+                              "This shows on one day and then on every seventh: a green look tomorrow does not mean that it is done."))
+          except UNREADABLE as error:
+              if getattr(error, "code", None) == 404:
+                  # before the sign of life is switched on, or after somebody deleted the branch: the answer is the same
+                  still = f", and no new record for {(NOW - newest).total_seconds() / 3600:.0f} hours" if newest and older(newest, hours=float(os.environ["HOURS"])) else ""
+                  red.append((f"there is no file from the computer on the branch {BRANCH}{still}",
+                              f"There is no {FILE} on the branch {BRANCH}; {last}. Either the sign of life was never switched on, or the branch was "
+                              f"deleted. First run {SHOW}" + ("; if nobody can, the computer itself is stopped." if still else ".")))
+              else:
+                  red.append(("the sign of life could not be read",
+                              f"The sign of life of the computer that measures could not be read ({FILE} on the branch {BRANCH}: {why(error)}); "
+                              f"{last}. First open that file on GitHub, then run {SHOW}."))
+
+          # where no device brings a record or no night starts, that is the thing to look at, and said above
+          if phones and older(phones[0], days=PHONE_DAYS) and not (paused or silent or late[1]):
+              red.append((f"no phone has a new record for {PHONE_DAYS} days",
+                          f"No phone gives a number any more: the newest record of a phone on main is from {phones[1]}, {since(phones[0])}, while "
+                          f"{last}. First run {REPORT}: it says whether the phones answer. If they do not, look at what they share, the hub and its "
+                          "cable; if they do, see what it says about their nights."))
+
+          for _, sentence in red:
+              print(f"RED: {sentence}")
+          if not red:
+              print("OK: a planned pause" if paused else
+                    f"OK: the computer that measures is alive. Whether something waits for a person there, only {REPORT} says.")
+          called = "; ".join(name for name, _ in red) or ("a planned pause" if paused else "the computer that measures is alive")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as fh:
+              fh.write(f"name={called}\nred={json.dumps([sentence for _, sentence in red])}\n")
+
+  verdict:
+    name: ${{ needs.look.outputs.name || 'the look itself broke' }}
+    needs: look
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: what to look at first
+        shell: python
+        env:
+          RED: ${{ needs.look.outputs.red }}
+        run: |
+          import json, os, sys
+
+          red = json.loads(os.environ["RED"] or '["The look itself broke before it had an answer: first read the log of the job before this one."]')
+          for sentence in red:
+              print(f"::error title=Is the computer that measures alive?::{' '.join(sentence.split())}")
+          sys.exit(bool(red))

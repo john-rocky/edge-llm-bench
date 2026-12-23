@@ -264,6 +264,9 @@ jobs:
       - name: morning check (made-up weeks in a temp dir, the live answers injected; no device, no launchd, no network)
         if: ${{ !cancelled() }}
         run: python scripts/night_report_selftest.py
+      - name: the look from outside whether the computer that measures is alive (a small web server in the place of GitHub; no network)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_still_measuring.py
       - name: the sign of life of the computer that measures (a temp git repo; no network)
         if: ${{ !cancelled() }}
         run: python scripts/test_heartbeat.py
