@@ -1,0 +1,38 @@
+
+
+Loading model... 
+
+▄▄ ▄▄
+██ ██
+██ ██  ▀▀█▄ ███▄███▄  ▀▀█▄    ▄████ ████▄ ████▄
+██ ██ ▄█▀██ ██ ██ ██ ▄█▀██    ██    ██ ██ ██ ██
+██ ██ ▀█▄██ ██ ██ ██ ▀█▄██ ██ ▀████ ████▀ ████▀
+                                    ██    ██
+                                    ▀▀    ▀▀
+
+build      : b13368-7b923e60a
+model      : C:\Users\USER\models\Qwen3-4B-Q4_K_M.gguf
+ftype      : Q4_K - Medium
+modalities : text
+
+available commands:
+  /exit or Ctrl+C     stop or exit
+  /regen              regenerate the last response
+  /clear              clear the chat history
+  /read <file>        add a text file
+  /glob <pattern>     add text files using globbing pattern
+
+
+
+> Explain what on-device AI means in simple terms.
+
+[Start thinking]
+
+Okay, the user is asking me to explain what on-device AI means in simple terms. Let me start by recalling what I know about on-device AI. From what I remember, on-device AI refers to AI models that run directly on a user's device, like a smartphone or a computer, rather than relying on cloud servers. But I need to make sure I'm not mixing up any concepts here.
+
+So, the key points here are that the AI processing happens locally on the device, not on a remote server. That means the device handles the computations without sending data to the cloud. This is different from off-device AI,
+
+[ Prompt: 127.9 t/s | Generation: 23.8 t/s ]
+
+
+Exiting...

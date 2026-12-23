@@ -1,0 +1,45 @@
+
+
+Loading model... 
+
+▄▄ ▄▄
+██ ██
+██ ██  ▀▀█▄ ███▄███▄  ▀▀█▄    ▄████ ████▄ ████▄
+██ ██ ▄█▀██ ██ ██ ██ ▄█▀██    ██    ██ ██ ██ ██
+██ ██ ▀█▄██ ██ ██ ██ ▀█▄██ ██ ▀████ ████▀ ████▀
+                                    ██    ██
+                                    ▀▀    ▀▀
+
+build      : b13368-7b923e60a
+model      : C:\Users\USER\models\gemma-4-E2B-it-Q4_K_M.gguf
+ftype      : Q4_K - Medium
+modalities : text
+
+available commands:
+  /exit or Ctrl+C     stop or exit
+  /regen              regenerate the last response
+  /clear              clear the chat history
+  /read <file>        add a text file
+  /glob <pattern>     add text files using globbing pattern
+
+
+
+> Explain what on-device AI means in simple terms.
+Imagine you have a super-smart assistant, like a personal helper, that lives **right on your device** (your phone, laptop, or smart speaker) instead of needing to constantly send everything to a big computer in the cloud (like Google's servers).
+
+**On-device AI simply means running the "smart" part of the AI directly on the device where the data is created.**
+
+Here’s a breakdown using simple analogies:
+
+---
+
+### The Traditional Way (Cloud AI)
+
+Think of this like asking a very smart librarian:
+
+* **You ask a question:** "What is the weather like in London
+
+[ Prompt: 340.8 t/s | Generation: 36.8 t/s ]
+
+
+Exiting...

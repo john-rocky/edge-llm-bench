@@ -1,0 +1,96 @@
+[2026-12-23T09:36:03.6661476+09:00] job 2026-12-23-windows-igpu: 6 launches
+[2026-12-23T09:36:03.6719326+09:00] no run starts at or after 2026-12-23T02:50:00Z (-StopAt)
+[2026-12-23T09:36:03.6819052+09:00] GPU reads while a GPU run's engine runs: none (-GpuSampleSeconds 0)
+[2026-12-23T09:36:03.9557361+09:00] engine QoS: High QoS on every run's engine process (-EngineQos on)
+[2026-12-23T09:36:21.1073652+09:00] Processor Information counters loaded in 5245 ms (the job's first read)
+[2026-12-23T09:36:21.1231716+09:00] purged gemma-4-E2B-it.litertlm_1797976656_2481831936.xnnpack_cache (752 MB)
+[2026-12-23T09:36:21.1231716+09:00] purged gemma-4-E2B-it.litertlm_1797976656_2481831936_mldrift_program_cache.bin (11 MB)
+[2026-12-23T09:36:21.1231716+09:00] purged gemma-4-E2B-it.litertlm_1797976656_2481831936_mldrift_weight_cache.bin (742 MB)
+[2026-12-23T09:36:21.1390542+09:00] purged gemma-4-E4B-it.litertlm_1797980044_3486040064.xnnpack_cache (2108 MB)
+[2026-12-23T09:36:21.6628536+09:00] purged gemma-4-E4B-it.litertlm_1797980044_3486040064_mldrift_program_cache.bin (16 MB)
+[2026-12-23T09:36:21.6788170+09:00] purged gemma-4-E4B-it.litertlm_1797980044_3486040064_mldrift_weight_cache.bin (2097 MB)
+[2026-12-23T09:36:22.2652671+09:00] purged Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm_1797976193_343490560.xnnpack_cache (324 MB)
+[2026-12-23T09:36:22.2652671+09:00] purged Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm_1797976193_343490560_mldrift_program_cache.bin (3 MB)
+[2026-12-23T09:36:22.2652671+09:00] purged Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm_1797976193_343490560_mldrift_weight_cache.bin (284 MB)
+[2026-12-23T09:36:22.2813985+09:00] purged Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm_1797978877_977184032_mldrift_program_cache.bin (5 MB)
+[2026-12-23T09:36:22.2813985+09:00] purged Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm_1797978877_977184032_mldrift_weight_cache.bin (820 MB)
+[2026-12-23T09:36:22.2813985+09:00] purged Qwen3_1.7B.litertlm_1797978748_1754890240.xnnpack_cache (1649 MB)
+[2026-12-23T09:36:22.2813985+09:00] purged qwen3_4b_mixed_int4.litertlm_1797979293_2272935936.xnnpack_cache (2167 MB)
+[2026-12-23T09:36:22.2813985+09:00] purged qwen3_4b_mixed_int4.litertlm_1797979293_2272935936_mldrift_program_cache.bin (5 MB)
+[2026-12-23T09:36:22.2971612+09:00] purged qwen3_4b_mixed_int4.litertlm_1797979293_2272935936_mldrift_weight_cache.bin (1918 MB)
+[2026-12-23T09:36:35.5506225+09:00] r00_run1 GpuPreference on the tool: GpuPreference=1;
+[2026-12-23T09:36:35.5825235+09:00] r00_run1 start: C:\Users\USER\bench\engines\litert-v0.21.0\litert_lm_advanced_main_windows.exe --backend=gpu --model_path=C:\Users\USER\models\Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm --input_prompt_file=C:\Users\USER\bench\jobs\20261223-093557-508c2b\prompts\short-chat.txt --max_num_tokens=2048 --max_output_tokens=128 --num_iterations=2 --async=false --benchmark --benchmark_prefill_tokens=0 --benchmark_decode_tokens=0 --use_session=false --preferred_device_substr=Intel
+[2026-12-23T09:36:42.5745678+09:00] r00_run1 GpuPreference removed after the run: none left
+[2026-12-23T09:36:45.8172697+09:00] r00_run1 exit=0 timedOut=False elapsed=6.9 peakMB=1418 engineQos=high 0.102 s after the engine started
+[2026-12-23T09:37:27.3269754+09:00] r00_run2 GpuPreference on the tool: GpuPreference=1;
+[2026-12-23T09:37:27.3269754+09:00] r00_run2 start: C:\Users\USER\bench\engines\litert-v0.21.0\litert_lm_advanced_main_windows.exe --backend=gpu --model_path=C:\Users\USER\models\Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm --input_prompt_file=C:\Users\USER\bench\jobs\20261223-093557-508c2b\prompts\short-chat.txt --max_num_tokens=2048 --max_output_tokens=128 --num_iterations=2 --async=false --benchmark --benchmark_prefill_tokens=0 --benchmark_decode_tokens=0 --use_session=false --preferred_device_substr=Intel
+[2026-12-23T09:37:32.0473909+09:00] r00_run2 GpuPreference removed after the run: none left
+[2026-12-23T09:37:35.0321292+09:00] r00_run2 exit=0 timedOut=False elapsed=4.7 peakMB=1290 engineQos=high 0.077 s after the engine started
+[2026-12-23T09:38:16.5410304+09:00] r00_run3 GpuPreference on the tool: GpuPreference=1;
+[2026-12-23T09:38:16.5410304+09:00] r00_run3 start: C:\Users\USER\bench\engines\litert-v0.21.0\litert_lm_advanced_main_windows.exe --backend=gpu --model_path=C:\Users\USER\models\Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm --input_prompt_file=C:\Users\USER\bench\jobs\20261223-093557-508c2b\prompts\short-chat.txt --max_num_tokens=2048 --max_output_tokens=128 --num_iterations=2 --async=false --benchmark --benchmark_prefill_tokens=0 --benchmark_decode_tokens=0 --use_session=false --preferred_device_substr=Intel
+[2026-12-23T09:38:21.2661191+09:00] r00_run3 GpuPreference removed after the run: none left
+[2026-12-23T09:38:24.2404046+09:00] r00_run3 exit=0 timedOut=False elapsed=4.7 peakMB=1292 engineQos=high 0.075 s after the engine started
+[2026-12-23T09:39:05.7504907+09:00] r01_run1 GpuPreference on the tool: GpuPreference=1;
+[2026-12-23T09:39:05.7504907+09:00] r01_run1 start: C:\Users\USER\bench\engines\litert-v0.21.0\litert_lm_advanced_main_windows.exe --backend=gpu --model_path=C:\Users\USER\models\Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm --input_prompt_file=C:\Users\USER\bench\jobs\20261223-093557-508c2b\prompts\short-chat.txt --max_num_tokens=2048 --max_output_tokens=128 --num_iterations=2 --async=false --benchmark --benchmark_prefill_tokens=0 --benchmark_decode_tokens=0 --use_session=false --preferred_device_substr=Intel
+[2026-12-23T09:39:22.6859038+09:00] r01_run1 GpuPreference removed after the run: none left
+[2026-12-23T09:39:25.7441652+09:00] r01_run1 exit=0 timedOut=False elapsed=16.9 peakMB=2321 engineQos=high 0.063 s after the engine started
+[2026-12-23T09:40:07.3219515+09:00] r01_run2 GpuPreference on the tool: GpuPreference=1;
+[2026-12-23T09:40:07.3244125+09:00] r01_run2 start: C:\Users\USER\bench\engines\litert-v0.21.0\litert_lm_advanced_main_windows.exe --backend=gpu --model_path=C:\Users\USER\models\Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm --input_prompt_file=C:\Users\USER\bench\jobs\20261223-093557-508c2b\prompts\short-chat.txt --max_num_tokens=2048 --max_output_tokens=128 --num_iterations=2 --async=false --benchmark --benchmark_prefill_tokens=0 --benchmark_decode_tokens=0 --use_session=false --preferred_device_substr=Intel
+[2026-12-23T09:40:16.6458861+09:00] r01_run2 GpuPreference removed after the run: none left
+[2026-12-23T09:40:19.6468955+09:00] r01_run2 exit=0 timedOut=False elapsed=9.3 peakMB=2171 engineQos=high 0.065 s after the engine started
+[2026-12-23T09:41:06.7123648+09:00] r01_run3 GpuPreference on the tool: GpuPreference=1;
+[2026-12-23T09:41:06.7123648+09:00] r01_run3 start: C:\Users\USER\bench\engines\litert-v0.21.0\litert_lm_advanced_main_windows.exe --backend=gpu --model_path=C:\Users\USER\models\Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm --input_prompt_file=C:\Users\USER\bench\jobs\20261223-093557-508c2b\prompts\short-chat.txt --max_num_tokens=2048 --max_output_tokens=128 --num_iterations=2 --async=false --benchmark --benchmark_prefill_tokens=0 --benchmark_decode_tokens=0 --use_session=false --preferred_device_substr=Intel
+[2026-12-23T09:41:15.5158444+09:00] r01_run3 GpuPreference removed after the run: none left
+[2026-12-23T09:41:18.4782567+09:00] r01_run3 exit=0 timedOut=False elapsed=8.8 peakMB=2170 engineQos=high 0.074 s after the engine started
+[2026-12-23T09:41:59.9520076+09:00] r02_run1 GpuPreference on the tool: GpuPreference=1;
+[2026-12-23T09:41:59.9540251+09:00] r02_run1 start: C:\Users\USER\bench\engines\litert-v0.21.0\litert_lm_advanced_main_windows.exe --backend=gpu --model_path=C:\Users\USER\models\gemma-4-E2B-it.litertlm --input_prompt_file=C:\Users\USER\bench\jobs\20261223-093557-508c2b\prompts\short-chat.txt --max_num_tokens=2048 --max_output_tokens=128 --num_iterations=2 --async=false --benchmark --benchmark_prefill_tokens=0 --benchmark_decode_tokens=0 --use_session=false --preferred_device_substr=Intel
+[2026-12-23T09:42:14.8484897+09:00] r02_run1 GpuPreference removed after the run: none left
+[2026-12-23T09:42:17.8654330+09:00] r02_run1 exit=0 timedOut=False elapsed=14.9 peakMB=2549 engineQos=high 0.074 s after the engine started
+[2026-12-23T09:42:59.4056124+09:00] r02_run2 GpuPreference on the tool: GpuPreference=1;
+[2026-12-23T09:42:59.4056124+09:00] r02_run2 start: C:\Users\USER\bench\engines\litert-v0.21.0\litert_lm_advanced_main_windows.exe --backend=gpu --model_path=C:\Users\USER\models\gemma-4-E2B-it.litertlm --input_prompt_file=C:\Users\USER\bench\jobs\20261223-093557-508c2b\prompts\short-chat.txt --max_num_tokens=2048 --max_output_tokens=128 --num_iterations=2 --async=false --benchmark --benchmark_prefill_tokens=0 --benchmark_decode_tokens=0 --use_session=false --preferred_device_substr=Intel
+[2026-12-23T09:43:09.7558216+09:00] r02_run2 GpuPreference removed after the run: none left
+[2026-12-23T09:43:12.7553991+09:00] r02_run2 exit=0 timedOut=False elapsed=10.3 peakMB=2492 engineQos=high 0.085 s after the engine started
+[2026-12-23T09:43:54.2816168+09:00] r02_run3 GpuPreference on the tool: GpuPreference=1;
+[2026-12-23T09:43:54.2864300+09:00] r02_run3 start: C:\Users\USER\bench\engines\litert-v0.21.0\litert_lm_advanced_main_windows.exe --backend=gpu --model_path=C:\Users\USER\models\gemma-4-E2B-it.litertlm --input_prompt_file=C:\Users\USER\bench\jobs\20261223-093557-508c2b\prompts\short-chat.txt --max_num_tokens=2048 --max_output_tokens=128 --num_iterations=2 --async=false --benchmark --benchmark_prefill_tokens=0 --benchmark_decode_tokens=0 --use_session=false --preferred_device_substr=Intel
+[2026-12-23T09:44:04.6513261+09:00] r02_run3 GpuPreference removed after the run: none left
+[2026-12-23T09:44:07.6716065+09:00] r02_run3 exit=0 timedOut=False elapsed=10.4 peakMB=2506 engineQos=high 0.082 s after the engine started
+[2026-12-23T09:44:46.4697637+09:00] r03_run1 start: C:\Users\USER\bench\engines\litert-v0.21.0\litert_lm_advanced_main_windows.exe --backend=npu --model_path=C:\Users\USER\models\gemma-4-E2B-it_intel_PTL.litertlm --input_prompt_file=C:\Users\USER\bench\jobs\20261223-093557-508c2b\prompts\short-chat.txt --max_output_tokens=128 --async=false --benchmark --benchmark_prefill_tokens=0 --benchmark_decode_tokens=0 --litert_dispatch_lib_dir=C:\Users\USER\bench\engines\litert-v0.21.0 --num_iterations=2 --use_session=false
+[2026-12-23T09:45:00.8924872+09:00] r03_run1 exit=0 timedOut=False elapsed=11.3 peakMB=2517 engineQos=high 0.073 s after the engine started
+[2026-12-23T09:45:39.6115501+09:00] r03_run2 start: C:\Users\USER\bench\engines\litert-v0.21.0\litert_lm_advanced_main_windows.exe --backend=npu --model_path=C:\Users\USER\models\gemma-4-E2B-it_intel_PTL.litertlm --input_prompt_file=C:\Users\USER\bench\jobs\20261223-093557-508c2b\prompts\short-chat.txt --max_output_tokens=128 --async=false --benchmark --benchmark_prefill_tokens=0 --benchmark_decode_tokens=0 --litert_dispatch_lib_dir=C:\Users\USER\bench\engines\litert-v0.21.0 --num_iterations=2 --use_session=false
+[2026-12-23T09:45:49.9365347+09:00] r03_run2 exit=0 timedOut=False elapsed=7.3 peakMB=2515 engineQos=high 0.06 s after the engine started
+[2026-12-23T09:46:28.7089160+09:00] r03_run3 start: C:\Users\USER\bench\engines\litert-v0.21.0\litert_lm_advanced_main_windows.exe --backend=npu --model_path=C:\Users\USER\models\gemma-4-E2B-it_intel_PTL.litertlm --input_prompt_file=C:\Users\USER\bench\jobs\20261223-093557-508c2b\prompts\short-chat.txt --max_output_tokens=128 --async=false --benchmark --benchmark_prefill_tokens=0 --benchmark_decode_tokens=0 --litert_dispatch_lib_dir=C:\Users\USER\bench\engines\litert-v0.21.0 --num_iterations=2 --use_session=false
+[2026-12-23T09:46:39.0968181+09:00] r03_run3 exit=0 timedOut=False elapsed=7.3 peakMB=2515 engineQos=high 0.074 s after the engine started
+[2026-12-23T09:47:20.6075322+09:00] r04_run1 GpuPreference on the tool: GpuPreference=1;
+[2026-12-23T09:47:20.6075322+09:00] r04_run1 start: C:\Users\USER\bench\engines\litert-v0.21.0\litert_lm_advanced_main_windows.exe --backend=gpu --model_path=C:\Users\USER\models\qwen3_4b_mixed_int4.litertlm --input_prompt_file=C:\Users\USER\bench\jobs\20261223-093557-508c2b\prompts\short-chat.txt --max_num_tokens=2048 --max_output_tokens=128 --num_iterations=2 --async=false --benchmark --benchmark_prefill_tokens=0 --benchmark_decode_tokens=0 --use_session=false --preferred_device_substr=Intel
+[2026-12-23T09:47:45.7569381+09:00] r04_run1 GpuPreference removed after the run: none left
+[2026-12-23T09:47:48.7386381+09:00] r04_run1 exit=0 timedOut=False elapsed=25.1 peakMB=3924 engineQos=high 0.07 s after the engine started
+[2026-12-23T09:48:30.2396244+09:00] r04_run2 GpuPreference on the tool: GpuPreference=1;
+[2026-12-23T09:48:30.2396244+09:00] r04_run2 start: C:\Users\USER\bench\engines\litert-v0.21.0\litert_lm_advanced_main_windows.exe --backend=gpu --model_path=C:\Users\USER\models\qwen3_4b_mixed_int4.litertlm --input_prompt_file=C:\Users\USER\bench\jobs\20261223-093557-508c2b\prompts\short-chat.txt --max_num_tokens=2048 --max_output_tokens=128 --num_iterations=2 --async=false --benchmark --benchmark_prefill_tokens=0 --benchmark_decode_tokens=0 --use_session=false --preferred_device_substr=Intel
+[2026-12-23T09:48:47.7387384+09:00] r04_run2 GpuPreference removed after the run: none left
+[2026-12-23T09:48:50.7351432+09:00] r04_run2 exit=0 timedOut=False elapsed=17.5 peakMB=3769 engineQos=high 0.063 s after the engine started
+[2026-12-23T09:49:32.2912826+09:00] r04_run3 GpuPreference on the tool: GpuPreference=1;
+[2026-12-23T09:49:32.2933006+09:00] r04_run3 start: C:\Users\USER\bench\engines\litert-v0.21.0\litert_lm_advanced_main_windows.exe --backend=gpu --model_path=C:\Users\USER\models\qwen3_4b_mixed_int4.litertlm --input_prompt_file=C:\Users\USER\bench\jobs\20261223-093557-508c2b\prompts\short-chat.txt --max_num_tokens=2048 --max_output_tokens=128 --num_iterations=2 --async=false --benchmark --benchmark_prefill_tokens=0 --benchmark_decode_tokens=0 --use_session=false --preferred_device_substr=Intel
+[2026-12-23T09:49:49.2774113+09:00] r04_run3 GpuPreference removed after the run: none left
+[2026-12-23T09:49:52.2744791+09:00] r04_run3 exit=0 timedOut=False elapsed=17 peakMB=3770 engineQos=high 0.078 s after the engine started
+[2026-12-23T09:50:33.7685593+09:00] r05_run1 GpuPreference on the tool: GpuPreference=1;
+[2026-12-23T09:50:33.7685593+09:00] r05_run1 start: C:\Users\USER\bench\engines\litert-v0.21.0\litert_lm_advanced_main_windows.exe --backend=gpu --model_path=C:\Users\USER\models\gemma-4-E4B-it.litertlm --input_prompt_file=C:\Users\USER\bench\jobs\20261223-093557-508c2b\prompts\short-chat.txt --max_num_tokens=2048 --max_output_tokens=128 --num_iterations=2 --async=false --benchmark --benchmark_prefill_tokens=0 --benchmark_decode_tokens=0 --use_session=false --preferred_device_substr=Intel
+[2026-12-23T09:51:06.4922614+09:00] r05_run1 GpuPreference removed after the run: none left
+[2026-12-23T09:51:09.4749324+09:00] r05_run1 exit=0 timedOut=False elapsed=32.7 peakMB=4672 engineQos=high 0.073 s after the engine started
+[2026-12-23T09:51:51.7016419+09:00] r05_run2 GpuPreference on the tool: GpuPreference=1;
+[2026-12-23T09:51:51.7016419+09:00] r05_run2 start: C:\Users\USER\bench\engines\litert-v0.21.0\litert_lm_advanced_main_windows.exe --backend=gpu --model_path=C:\Users\USER\models\gemma-4-E4B-it.litertlm --input_prompt_file=C:\Users\USER\bench\jobs\20261223-093557-508c2b\prompts\short-chat.txt --max_num_tokens=2048 --max_output_tokens=128 --num_iterations=2 --async=false --benchmark --benchmark_prefill_tokens=0 --benchmark_decode_tokens=0 --use_session=false --preferred_device_substr=Intel
+[2026-12-23T09:52:13.2412415+09:00] r05_run2 GpuPreference removed after the run: none left
+[2026-12-23T09:52:16.2408252+09:00] r05_run2 exit=0 timedOut=False elapsed=21.5 peakMB=4536 engineQos=high 0.104 s after the engine started
+[2026-12-23T09:52:57.7462160+09:00] r05_run3 GpuPreference on the tool: GpuPreference=1;
+[2026-12-23T09:52:57.7462160+09:00] r05_run3 start: C:\Users\USER\bench\engines\litert-v0.21.0\litert_lm_advanced_main_windows.exe --backend=gpu --model_path=C:\Users\USER\models\gemma-4-E4B-it.litertlm --input_prompt_file=C:\Users\USER\bench\jobs\20261223-093557-508c2b\prompts\short-chat.txt --max_num_tokens=2048 --max_output_tokens=128 --num_iterations=2 --async=false --benchmark --benchmark_prefill_tokens=0 --benchmark_decode_tokens=0 --use_session=false --preferred_device_substr=Intel
+[2026-12-23T09:53:18.7478855+09:00] r05_run3 GpuPreference removed after the run: none left
+[2026-12-23T09:53:21.7713955+09:00] r05_run3 exit=0 timedOut=False elapsed=21 peakMB=4536 engineQos=high 0.041 s after the engine started
+[2026-12-23T09:53:51.7829777+09:00] purged Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm_1797978877_977184032_mldrift_program_cache.bin at the end: written under the igpu adapter
+[2026-12-23T09:53:51.9391134+09:00] purged Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm_1797978877_977184032_mldrift_weight_cache.bin at the end: written under the igpu adapter
+[2026-12-23T09:53:51.9549405+09:00] purged gemma-4-E4B-it.litertlm_1797980044_3486040064_mldrift_program_cache.bin at the end: written under the igpu adapter
+[2026-12-23T09:53:52.5405086+09:00] purged gemma-4-E4B-it.litertlm_1797980044_3486040064_mldrift_weight_cache.bin at the end: written under the igpu adapter
+[2026-12-23T09:53:52.5405086+09:00] purged Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm_1797976193_343490560_mldrift_program_cache.bin at the end: written under the igpu adapter
+[2026-12-23T09:53:52.6359880+09:00] purged Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm_1797976193_343490560_mldrift_weight_cache.bin at the end: written under the igpu adapter
+[2026-12-23T09:53:52.6518002+09:00] purged gemma-4-E2B-it.litertlm_1797976656_2481831936_mldrift_program_cache.bin at the end: written under the igpu adapter
+[2026-12-23T09:53:52.8264301+09:00] purged gemma-4-E2B-it.litertlm_1797976656_2481831936_mldrift_weight_cache.bin at the end: written under the igpu adapter
+[2026-12-23T09:53:52.8421678+09:00] purged qwen3_4b_mixed_int4.litertlm_1797979293_2272935936_mldrift_program_cache.bin at the end: written under the igpu adapter
+[2026-12-23T09:53:53.3807997+09:00] purged qwen3_4b_mixed_int4.litertlm_1797979293_2272935936_mldrift_weight_cache.bin at the end: written under the igpu adapter

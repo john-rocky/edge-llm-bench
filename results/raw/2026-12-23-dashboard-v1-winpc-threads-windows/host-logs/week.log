@@ -1,0 +1,7 @@
+[2026-12-23T16:16:12.0349182+09:00] week week-20261223-161607, pid 3696
+[2026-12-23T16:16:50.4089731+09:00] the host is free and quiet: started
+[2026-12-23T16:16:51.7570963+09:00] 1 model files read and as registered, in 1 s
+[2026-12-23T16:16:51.7887977+09:00] list: started (20261223-161607-1)
+[2026-12-23T16:26:08.5252206+09:00] list: OK
+[2026-12-23T16:26:08.5412020+09:00] mark removed: busy.txt
+[2026-12-23T16:26:08.5412020+09:00] mark removed: edge-bench-week.txt

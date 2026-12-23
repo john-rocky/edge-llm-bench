@@ -1,0 +1,32 @@
+{
+ "campaign": "results/raw/2026-12-23-dashboard-v1-winpc-threads-windows",
+ "phase": "payload",
+ "cells": "logs/dashboard-job/win-threads.cells",
+ "device_key": "winpc",
+ "device_display": "Windows laptop",
+ "device_identifier": "Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)",
+ "platform": "windows",
+ "attempt": 1,
+ "started": "2026-12-23 16:16:07",
+ "ended": "2026-12-23 16:26:12",
+ "admitted": true,
+ "verdict": "COMPLETED",
+ "anchor": null,
+ "runner_exit": 0,
+ "reason": "3 rows whole",
+ "cells_expected": 3,
+ "cells_with_records": 3,
+ "gate_deferred": [],
+ "carries": [],
+ "repeated_runs": 1,
+ "list": {
+  "cells": "logs/dashboard-job/win-threads.cells",
+  "rows": [
+   "windows litert-lm litert-community/Qwen3-0.6B native-benchmark-1024x256 backend=cpu regime=warm runs=3 file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm context-tokens=2048",
+   "windows litert-lm litert-community/Qwen3-0.6B native-benchmark-1024x256 backend=cpu regime=warm runs=3 file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm context-tokens=2048 cpu-threads=8",
+   "windows litert-lm litert-community/Qwen3-0.6B native-benchmark-1024x256 backend=cpu regime=warm runs=3 file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm context-tokens=2048 cpu-threads=16"
+  ]
+ },
+ "schema": "dashboard-job-session.v1",
+ "job": "dashboard-v1"
+}
