@@ -85,6 +85,12 @@ dashboard_post.py main()                       one at a time (logs/dashboard-job
   same sitting (`<date>-dashboard-v1-<device key>-…`): an anchor phase's other payloads, and an
   admission reference. The message names each left-out dir and what it is. A payload without its
   anchor phase still holds; so does every other finding. The job never passes it.
+- **`--page-again`** (by hand): the bench commit stands and the page failed one of its checks. After the
+  fix, posting the same dirs with this flag builds the page from HEAD, checks, pushes and publishes it as the switch
+  says. Without it a post with nothing to commit ends before the page, unless `push_bench` is on and
+  HEAD is a results commit still to be pushed.
+  HEAD must be origin/main or an unpushed results commit: a fix made in this repo is pushed first. The flag makes no
+  bench commit and queues no retake; the next sitting's post builds the page anyway.
 - **The summary is the commit's own.** `results/summary` is rebuilt by the tree's own
   `scripts/build_summary.py` in an export of HEAD + the dirs (a temp index): never from the
   checkout's disk (other sittings' uncommitted dirs) and never from the checkout's index (another

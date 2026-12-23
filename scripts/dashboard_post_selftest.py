@@ -1360,6 +1360,28 @@ def main():
     ok(rc == 1 and sh(bench, "git", "rev-parse", "HEAD~1") == h and sh(page, "git", "rev-parse", "HEAD") == page_before
        and "FAIL check_aa" in row["page"] and not row["page_commit"] and sh(page, "git", "status", "--porcelain") == "",
        f"exit {rc}: bench committed, page not, the ledger says FAIL check_aa ({row['page'][:80]})")
+    h = head()
+    rc, out = post(f1, "off")
+    ok(rc == 0 and head() == h and sh(page, "git", "rev-parse", "HEAD") == page_before,
+       f"the same dirs again: nothing to commit, the page still not built (exit {rc})")
+    rc, out = post(f1, "off", "--page-again")
+    row = ledger()[-1]
+    ok(rc == 0 and head() == h and row["bench_commit"] == h and sh(page, "git", "rev-parse", "HEAD~1") == page_before
+       and row["page_commit"] == sh(page, "git", "rev-parse", "HEAD") and "nothing written" not in row["note"]
+       and "in its tree" in sh(page, "git", "show", "-s", "--format=%s", "HEAD"),
+       f"--page-again: no bench commit, the page built from HEAD and committed (exit {rc})")
+    write(os.path.join(bench, "hand.txt"), "a fix\n")
+    sh(bench, "git", "add", "--", "hand.txt")
+    sh(bench, "git", "commit", "-q", "-m", "a fix by hand, not pushed", "--", "hand.txt")
+    h, page_now = head(), sh(page, "git", "rev-parse", "HEAD")
+    rc, out = post(f1, "off", "--page-again")
+    row = ledger()[-1]
+    ok(rc == 1 and head() == h and not row["bench_commit"] and sh(page, "git", "rev-parse", "HEAD") == page_now
+       and "is neither" in row["note"],
+       f"--page-again on a hand commit that is not on origin/main: held, no page (exit {rc})")
+    sh(bench, "git", "update-ref", "refs/heads/main", "HEAD~1", h)
+    sh(bench, "git", "rm", "-q", "--cached", "hand.txt")
+    os.remove(os.path.join(bench, "hand.txt"))
 
     print("--- --allow-subset: a sitting's dirs left out are named; a payload without its anchor still holds")
     a1 = sitting(raw, 9, payloads=("x", "y"), reference={"y": "2026-10-09-dashboard-v1-m4max-x-mac"})

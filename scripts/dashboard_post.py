@@ -869,7 +869,7 @@ def page_message(bench_sha, f, rows_old, rows_new, checks, numbers=None):
     removed = len(rows_old - rows_new)
     subject, sitting = message_subject(f, page=True)
     names = ", ".join(c for c, _, _ in checks)
-    return public_text(f"dist: the page from the bench at {bench_sha[:8]} — the {subject} {sitting} committed there; "
+    return public_text(f"dist: the page from the bench at {bench_sha[:8]} — the {subject} {sitting} {'in its tree' if f.get('page_again') else 'committed there'}; "
         f"`cells.csv` {added} rows added, {removed} removed ({len(rows_new)} rows)"
         + (f"; {numbers}" if numbers else "") + f"; checks: {names} PASS\n")
 
@@ -1724,6 +1724,8 @@ def build_page_commit(top, dirs, sw, args, row, tmp, sha, tree, facts, page_out,
             notes.append(f"page cells: {numbers}")
             log(notes[-1])
     red_note, page_equal = red_step(top, tree, page_out if repo else None, dirs, compare_only, tmp)
+    if compare_only:    # red_step's dry form: only the retake response is not written
+        red_note = red_note.replace("(dry-run: nothing written)", "(compared only: no retake queued or judged)")
     notes.append(red_note)
     log(red_note)
     page_hold = "not published (regression comparison did not establish a match)" if passed and not page_equal else ""
@@ -1772,7 +1774,7 @@ def finish_page(top, dirs, sw, args, row, tmp, sha, tree, facts, notes):
         shutil.rmtree(page_out)
     os.makedirs(page_out, exist_ok=True)
     page_sha, repo, page_hold, code = build_page_commit(
-        top, dirs, sw, args, row, tmp, sha, tree, facts, page_out, notes)
+        top, dirs, sw, args, row, tmp, sha, tree, facts, page_out, notes, compare_only=facts.get("page_again", False))
 
     def push_page(candidate, mine):
         if not candidate:
@@ -1924,7 +1926,16 @@ def post(top, dirs, sw, args, row, tmp):
                         and results_commit(top, head)):
                     sha = head
                     retrying = True
-                    facts = sitting_facts(top, dirs, results)
+                    facts = dict(sitting_facts(top, dirs, results), page_again=args.page_again)
+                    break
+                if args.page_again and not args.dry_run:
+                    unpushed = not target or git(top, "merge-base", "--is-ancestor", head, target)[0] != 0
+                    if head != target and not (unpushed and results_commit(top, head)):
+                        return hold_message(f"--page-again builds from a HEAD that is origin/{PUSH_BRANCH} or an unpushed "
+                                            f"results commit; {head[:8]} is neither (push or fast-forward it first)")
+                    sha = head
+                    retrying = True
+                    facts = dict(sitting_facts(top, dirs, results), page_again=True)
                     break
                 row["note"] = "; ".join(notes)
                 return 0
@@ -1968,7 +1979,7 @@ def post(top, dirs, sw, args, row, tmp):
     row["bench_commit"] = sha
     row["summary_lines"] = f"{lines_a} -> {lines_b}"
     if retrying:
-        log(f"retrying the push of existing bench commit {sha[:8]}")
+        log(f"{'the page again from' if facts.get('page_again') else 'retrying the push of'} existing bench commit {sha[:8]}")
     else:
         copy_summary(tree, top)
         log(f"committed {sha[:8]} on {branch}: {len(dirs)} dirs + {SUMMARY_REL} ({lines_a} -> {lines_b} lines)")
@@ -2011,6 +2022,9 @@ def main(argv=None):
     ap.add_argument("--allow-subset", action="store_true",
                     help="the dirs are part of a sitting: its other dirs stay out of this commit and "
                          "the message names them")
+    ap.add_argument("--page-again", action="store_true",
+                    help="by hand, after a page check failed and was fixed: with nothing to commit, build, check, push and "
+                         "publish the page from HEAD (no retake is queued)")
     ap.add_argument("--user", default=getpass.getuser(),
                     help="the account name the scrub replaces and the checker looks for (default: this account)")
     ap.add_argument("--page-lock-timeout", type=float, default=PAGE_LOCK_TIMEOUT,
@@ -2060,7 +2074,8 @@ def main(argv=None):
     if not args.dry_run:
         write_ledger(top, row)
         lock.close()
-    log(f"exit {code}" + (f": committed {row['bench_commit'][:8]}" if row.get("bench_commit") else "")
+    log(f"exit {code}" + (f": {'bench commit' if 'nothing to commit' in row.get('note', '') else 'committed'} "
+                               f"{row['bench_commit'][:8]}" if row.get("bench_commit") else "")
         + (f"; {row['note']}" if row.get("note") else ""))
     return code
 
