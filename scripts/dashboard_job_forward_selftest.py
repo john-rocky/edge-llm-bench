@@ -11,9 +11,11 @@ import json
 import os
 from pathlib import Path
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 from unittest import mock
 
 import dashboard_post
@@ -81,14 +83,15 @@ class World:
         git(self.other, "push", "-q", "origin", "HEAD:main")
         return git(self.other, "rev-parse", "HEAD")
 
-    def launch(self, *args):
+    def launch(self, *args, **env):
         """As launchd starts a firing: a login shell and ./bench, which stays until the job ends."""
-        return subprocess.Popen(["bash", "-lc", 'cd "$1" && shift && ./bench dashboard-job "$@"', "firing", str(self.top), *args], env=self.env,
-                                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        return subprocess.Popen(["bash", "-lc", 'cd "$1" && shift && ./bench dashboard-job "$@"', "firing", str(self.top), *args], env=dict(self.env, **env),
+                                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True)
 
-    def start(self, *args, **env):
+    def start(self, *args, new_session=False, **env):
         return subprocess.Popen([sys.executable, "-B", "scripts/dashboard_job.py", *(args or EVENING)], cwd=self.top, env=dict(self.env, **env),
-                                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+                                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                                start_new_session=new_session)
 
     def fire(self, *args, **env):
         p = self.start(*args, **env)
@@ -143,6 +146,8 @@ def main():
             outs = [p.communicate(timeout=120)[0] for p in firings]
             assert w.head == tip and all(o.count(f"CODE FOR {step[0]}") == 1 for o in outs), outs
             assert not any("stayed behind" in row["reason"] for row in w.ledger()), w.ledger()
+        assert sorted((row["device"], row["verdict"]) for row in w.ledger()) == [
+            (phone, "DEVICE") for phone in ("iphone18pro", "pixel11pro", "pixel8a", "s26")], w.ledger()     # none is plugged in here
         case("nor when launchd starts them, each under a ./bench that stays")
         late = w.top / "logs/late/bench"
         put(late, "import subprocess, sys, time\ntime.sleep(6)\n"
@@ -195,6 +200,46 @@ def main():
         out, rc = w.fire()
         assert rc == 0 and w.head == tip and len(w.ledger()) == lines + 8, out
         case("its repair is moved to at the next firing")
+
+        # the checkout is on a commit that does not start (a post or a person moved it there), or the firing is killed
+        def died(*args, words, code, end=None, **env):
+            lines = len(w.ledger())
+            firing = w.launch("auto", "--only", "s26", *args, **env)
+            if end:
+                script, pids = str(w.top / "scripts/dashboard_job.py"), []
+                limit = time.monotonic() + 100
+                while not pids:
+                    assert time.monotonic() < limit and firing.poll() is None
+                    time.sleep(0.2)
+                    pids = [int(ln.split()[0]) for ln in run("ps", "-Ao", "pid=,args=", cwd=w.top)[1].splitlines() if script in ln and "/bench " not in ln]
+                time.sleep(1)
+                end(pids[0], firing)
+            out, _ = firing.communicate(timeout=120)
+            rows = w.ledger()[lines:]
+            assert len(rows) == 1 and (rows[0]["device"], rows[0]["verdict"], rows[0]["exit"]) == ("s26", "DIED", str(code)), (rows, out)
+            at = git(w.top, "rev-parse", "--short=8", "HEAD")
+            for word in (words, "`dashboard-job auto ", "--only s26", *args, f"the checkout is on {at}"):
+                assert word in rows[0]["reason"], (word, rows, out)
+            assert not list((w.top / "logs/dashboard-job").glob(".ended.*"))
+            return out
+        whole = w.head
+        for path, change, words, code in (
+                ("scripts/regression_watch.py", lambda s: "import no_such_module\n" + s, "(exit 1): ModuleNotFoundError: No module named 'no_such_module'", 1),
+                ("ops/dashboard-v1/schedule.json", lambda s: s[:-3], "(exit 2): schedule unreadable: ", 2)):
+            file = w.top / path
+            file.write_text(change(file.read_text(encoding="utf-8")), encoding="utf-8")
+            git(w.top, "commit", "-qam", "Broken")
+            for args in (("--evening-send",), ("--once", "--no-retake")):
+                out = died(*args, words=words, code=code)
+                assert words.split(": ", 1)[1] in out       # and still in launchd's log
+            git(w.top, "reset", "-q", "--hard", whole)
+        job = w.top / "scripts/dashboard_job.py"
+        job.write_text(job.read_text(encoding="utf-8").replace(MARK, MARK + '    time.sleep(float(os.environ.get("TEST_SLEEP", 0)))\n'), encoding="utf-8")
+        git(w.top, "commit", "-qam", "Slow")
+        died("--once", words="(signal 9): no error was printed", code=-9, end=lambda pid, _: os.kill(pid, signal.SIGKILL), TEST_SLEEP="60")
+        died("--once", words="(signal 15): no error was printed", code=-15, end=lambda _, firing: os.killpg(firing.pid, signal.SIGTERM), TEST_SLEEP="60")
+        git(w.top, "reset", "-q", "--hard", whole)
+        case("a firing that does not start, or is killed, gets its line from ./bench: the error, its arguments, the commit")
 
         # a sitting that begins while the new commit is tried
         at, tip = w.head, w.push("CODE UNDER A NEW SITTING")
@@ -259,6 +304,77 @@ def main():
         git(w.top, "checkout", "-q", "--", ".")
         case("over a local change the checkout stays, and the change too")
 
+        # the week is done by the lists it has, and the checkout is stuck: that is said too, by both ways to start
+        cells.write_text(mine)
+        schedule = json.loads((w.top / "ops/dashboard-v1/schedule.json").read_text())
+        schedule["devices"]["s26"].update(auto=False)       # by hand only: nothing is pending for a firing
+        schedule["slots"] = [slot for slot in schedule["slots"] if slot.get("only") != "s26"]
+        put(temp / "done.json", json.dumps(schedule))
+        for args in (("--once",), ()):
+            lines = len(w.ledger())
+            out, rc = w.fire("auto", "--only", "s26", *args, "--no-retake", "--schedule", str(temp / "done.json"))
+            rows = w.ledger()[lines:]
+            assert rc == 0 and w.head == at and len(rows) == 1, (rc, out, rows)
+            assert (rows[0]["device"], rows[0]["verdict"], rows[0]["exit"]) == ("s26", "NOTHING", "0") and "git refused it" in rows[0]["reason"], rows
+        git(w.top, "checkout", "-q", "--", ".")
+        case("a night firing with nothing to measure says it too when its checkout stayed behind")
+
+        # the move is cut while git writes the files: matrices/ is new, scripts/ is not
+        put(w.top / ".git/info/attributes", "ops/slow.txt filter=slow\n")
+        put(w.other / "ops/slow.txt", "slow\n")
+        put(w.other / "matrices/new.cells", "# new\n")
+        git(w.other, "add", "ops/slow.txt", "matrices/new.cells")
+        tip = w.push("CODE BEHIND A CUT")
+
+        def cut(everything, until="matrices/new.cells"):
+            git(w.top, "config", "filter.slow.smudge", "sleep 6; cat")
+            firing = w.start(new_session=True)
+            end = time.monotonic() + 100
+            while not (w.top / until).exists():
+                assert time.monotonic() < end and firing.poll() is None
+                time.sleep(0.05)
+            groups = {os.getpgid(firing.pid)}
+            for line in run("ps", "-Ao", "pid=,args=", cwd=w.top)[1].splitlines():
+                pid, _, args = line.strip().partition(" ")
+                if args.startswith("git ") and " merge " in args and str(w.top) in args:
+                    groups.add(os.getpgid(int(pid)))
+            assert len(groups) == 2, groups         # git is in none of the firing's
+            for group in groups if everything else [os.getpgid(firing.pid)]:
+                os.killpg(group, signal.SIGKILL)
+            firing.communicate()
+            git(w.top, "config", "filter.slow.smudge", "cat")
+        whole = lambda: git(w.top, "status", "--porcelain") == "" and not (w.top / ".git/index.lock").exists() and not list(   # noqa: E731
+            (w.top / ".git").glob("bench-fast-forward*"))
+        cut(everything=True)
+        assert w.head == at and not whole() and "# CODE BEHIND A CUT" in cells.read_text() and (w.top / ".git/index.lock").exists()
+        git(w.top, "remote", "set-url", "origin", str(temp / "nowhere"))
+        out, rc = w.fire()
+        assert rc == 0 and w.head == at and whole() and "# CODE BEHIND A CUT" not in cells.read_text() and "CODE BEHIND A CUT" not in out, out
+        assert not (w.top / "matrices/new.cells").exists() and "the fetch failed" in w.ledger()[-1]["reason"]
+        git(w.top, "remote", "set-url", "origin", str(w.origin))
+        case("a move that was cut is put back whole by the next firing, with or without a network")
+        put(w.top / "notes.txt", "a person's\n")
+        cut(everything=True)
+        lines = len(w.ledger())
+        out, rc = w.fire()
+        assert rc == 0 and w.head == tip and git(w.top, "status", "--porcelain") == "?? notes.txt" and len(w.ledger()) == lines, out
+        (w.top / "notes.txt").unlink()
+        case("and then goes on to the new commit")
+        # a signal to the firing's own group (launchctl bootout, a shutdown): git ends what it began
+        put(w.other / "ops/slow.txt", "slow 2\n")
+        put(w.other / "matrices/newer.cells", "# newer\n")
+        git(w.other, "add", "matrices/newer.cells")
+        tip = w.push("CODE BEHIND A SIGNAL")
+        cut(everything=False, until="matrices/newer.cells")
+        end = time.monotonic() + 60
+        while w.head != tip:
+            assert time.monotonic() < end
+            time.sleep(0.1)
+        out, rc = w.fire()
+        assert rc == 0 and w.head == tip and whole() and "CODE BEHIND A SIGNAL" in out and len(w.ledger()) == lines, out
+        case("a signal that ends the firing does not end git, which writes the rest")
+        at, tip = w.head, w.push("LAST CODE")
+
         for words, change in (("the fetch failed", lambda: git(w.top, "remote", "set-url", "origin", str(temp / "nowhere"))),
                               ("push_bench is off", lambda: (w.top / "ops/autopilot/switch.json").write_text('{"push_bench": false}')),
                               ("it is on weekly, which is not main", lambda: git(w.top, "switch", "-q", "-c", "weekly"))):
@@ -269,7 +385,7 @@ def main():
             git(w.top, "checkout", "-q", "--", ".")
         case("no network, a switch that is off or a branch nobody named: the firing goes on and says which")
         out, rc = w.fire(DASHBOARD_POST_FF_BRANCHES="weekly")
-        assert rc == 0 and w.head == tip and out.count("LATER CODE") == 1, out
+        assert rc == 0 and w.head == tip and out.count("LAST CODE") == 1, out
         case("a job worktree's own branch moves when DASHBOARD_POST_FF_BRANCHES names it")
     print(f"OK {cases} cases")
 

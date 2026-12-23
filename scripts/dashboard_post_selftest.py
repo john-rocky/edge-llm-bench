@@ -318,6 +318,7 @@ def sitting(raw, n, payloads=("",), reference=None, names=False, failures=False,
 # ---------------------------------------------------------------- (ix) the fast-forward before the commit
 
 STUB_DRIVER = "import time\ntime.sleep(600)\n"
+STUB_JOB = "import sys\nsys.exit(0 if sys.argv[1:] == ['auto', '--starts'] else 'only its start is asked here')\n"
 
 
 def device_id_scrub_cases(tmp):
@@ -385,6 +386,7 @@ def checkout_tools(tmp):
         write(os.path.join(b, ".gitignore"), "/logs/\n")
         write(os.path.join(b, "README.md"), "bench\n")
         write(os.path.join(b, "scripts", "build_summary.py"), STUB_BUILD_SUMMARY)
+        write(os.path.join(b, "scripts", "dashboard_job.py"), STUB_JOB)
         sh(b, sys.executable, "scripts/build_summary.py")
         commit_paths(b, "initial", ".gitignore", "README.md", "scripts", "results/summary")
         sh(tmp, "git", "clone", "-q", "-b", "main", r, w)
@@ -542,6 +544,19 @@ def ff_cases(tmp, tools):
     ok(os.path.exists(os.path.join(b, "scripts", "run_windows_matrix.py")) and lane <= porcelain(b)
        and open(os.path.join(b, "README.md")).read() == "bench, edited by another lane\n",
        "a: origin's files in the working tree; the other lane's staged, untracked and edited files as they were")
+
+    print("--- (ix) a2: the weekly job does not start with what the post moved to: said in its line, and nothing is held")
+    for broken in (True, False):
+        b, r, w, raw = repo(f"ff-a{int(broken)}")
+        w1 = win_commit(w, "scripts: a change", {"scripts/dashboard_job.py": "import no_such_module\n"} if broken else {"scripts/other.py": "# x\n"})
+        s = sitting(raw, 28)
+        sh(b, sys.executable, "scripts/build_summary.py")
+        rc, out = post_in(b, s, sw_on)
+        row, head = last_row(b), at(b)
+        said = (f"; the checkout is on {head[:8]}, the weekly job does not start with it (exit 1): ModuleNotFoundError: "
+                "No module named 'no_such_module'; repair before tonight")
+        ok(rc == 0 and at(b, "HEAD~1") == w1 and remote_main(r) == head and row["note"].endswith(said) == broken
+           and ("does not start" in row["note"]) == broken, f"a2: exit {rc}, pushed, the note ends with ({row['note'][-150:]})")
 
     print("--- (ix) b: origin's commit changes a file the checkout holds an edit of: no fast-forward, refused as before")
     b, r, w, raw = repo("ff-b")
@@ -934,7 +949,7 @@ def page_lock_cases(tmp, tools):
                                  "--switch", sw, "--page-lock-timeout", "120"],
                                 cwd=checkout, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
 
-    def wait_for(condition, seconds=60):     # only what never comes takes that long
+    def wait_for(condition, seconds=120):        # a busy machine: a post alone takes more than 10 s there
         deadline = time.monotonic() + seconds
         while time.monotonic() < deadline:
             if condition():

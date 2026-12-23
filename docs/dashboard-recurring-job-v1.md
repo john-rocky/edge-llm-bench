@@ -1382,10 +1382,18 @@ minute take turns and do not count as sittings to each other until they are
 through. Before the checkout moves, the new commit is tried: its own code,
 unpacked in a folder of its own, loads the schedule, the week's lists and every
 module and program a firing uses (`--starts`, a few seconds, no phone). A commit
-that does not start is not moved to, and the line names it and its error. When
-the move cannot be done the firing goes on with the tree it has, and
-its ledger line ends with "the checkout stayed behind origin/main" and why; the
-evening step, which writes no line of its own, writes one then (EVENING).
+that does not start is not moved to, and the line names it and its error. A
+move that was cut while git wrote the files (the power) is put back by the next
+firing before anything else (`dashboard_post.mend_move`). When the move cannot
+be done the firing goes on with the tree it has, and its ledger line ends with
+"the checkout stayed behind origin/main" and why; the evening step and a night
+firing with nothing left to measure, which write no line of their own, write
+one then (EVENING, NOTHING). A post still moves the checkout untried, so that
+the results get onto main; when the job does not start with what it moved to,
+the post's ledger line says so the same morning. And a firing that ends without
+a word of its own (it does not start, breaks, is killed) gets its line from
+`./bench`: DIED, with its arguments, its exit, its last error and the commit of
+the checkout.
 
 Four questions come up at several steps of a sitting. Each has one answer in
 the code, and every step asks it there:

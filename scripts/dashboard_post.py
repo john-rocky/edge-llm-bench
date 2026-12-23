@@ -1647,6 +1647,129 @@ def ff_branches():
     return {PUSH_BRANCH} | {b.strip() for b in os.environ.get("DASHBOARD_POST_FF_BRANCHES", "").split(",") if b.strip()}
 
 
+def start_error(tree, args=("auto",), limit=180):
+    """Why the weekly job of this tree would not start with ARGS, "exit N): its last line", or None: it is asked to load what a
+    firing loads, no phone (scripts/dashboard_job.py --starts)."""
+    env = {k: v for k, v in os.environ.items() if k != "BENCH_JOB_ENDED"}
+    try:
+        p = subprocess.run([sys.executable, "-B", os.path.join(tree, "scripts", "dashboard_job.py"), *args, "--starts"], cwd=tree, env=env,
+                           stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace", timeout=limit)
+    except subprocess.TimeoutExpired:
+        return f"no exit): still loading after {limit} s"
+    except OSError as e:
+        return f"no exit): {type(e).__name__}"
+    if p.returncode == 0:
+        return None
+    said = p.stdout + p.stderr      # the error last
+    log(f"the weekly job of {tree} does not start:\n{said[-3000:].rstrip()}")
+    return f"exit {p.returncode}): {next((ln.strip() for ln in reversed(said.splitlines()) if ln.strip()), 'nothing said')[:160]}"
+
+
+def move_note(top):
+    """The file that lies in the git directory while a fast-forward of this checkout writes its files."""
+    rc, out = git(top, "rev-parse", "--absolute-git-dir")
+    return os.path.join(out.strip() if rc == 0 else os.path.join(top, ".git"), "bench-fast-forward.json")
+
+
+def paths_of(top, *args):
+    """The paths of a `git diff`."""
+    rc, out = git(top, "diff", "--name-only", "--no-renames", "-z", *args)
+    if rc != 0:
+        raise OSError(f"git diff failed ({short(out, 120)})")
+    return {p for p in out.split("\0") if p}
+
+
+def move(top, head, target, entering=()):
+    """The checkout from HEAD to TARGET -> git's (rc, output). Git writes the files first and moves HEAD last, so a move that is cut
+    leaves new lists under old code, and git then refuses every later one. So it runs in a session of its own, where a signal to
+    the firing's group (launchctl bootout, a shutdown) does not reach it; and against a cut that nothing withstands (the power)
+    move_note says what is under way, held (flock) by git too until it has ended: mend_move."""
+    try:
+        keep = paths_of(top, head) & paths_of(top, head, target)        # somebody's: git refuses to move over them
+        keep |= {p for p in paths_of(top, "--diff-filter=A", head, target) if os.path.lexists(os.path.join(top, p))}
+        path = move_note(top)
+        # its words go to a file: a slow git writes its progress, and a pipe whose reader is gone would end it (SIGPIPE)
+        with open(path, "w", encoding="utf-8") as fh, tempfile.TemporaryFile() as words:
+            fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            json.dump(dict(head=head, target=target, keep=sorted(keep)), fh)
+            fh.flush()
+            os.fsync(fh.fileno())
+            try:
+                p = subprocess.run(["git", "-C", top, "-c", "gc.auto=0", "-c", "maintenance.auto=false", "merge", "--ff-only",
+                                    "--no-overwrite-ignore", "--no-autostash", "-q", target], stdin=subprocess.DEVNULL, stdout=words,
+                                   stderr=words, timeout=600, env=git_env(), start_new_session=True, pass_fds=[fh.fileno()])
+                words.seek(0)
+                rc, out = p.returncode, words.read().decode("utf-8", "replace").replace("\r", "\n")
+            except subprocess.TimeoutExpired as e:
+                rc, out = 127, str(e)
+        if rc == 0:
+            os.remove(path)
+        else:       # refused before anything was written, or cut
+            out += f"\n{mend_move(top, entering) or ''}"
+        return rc, out
+    except OSError as e:
+        return 127, str(e)
+
+
+def git_works_in(top):
+    """Whether a git command runs in this checkout now (None: the process table could not be read)."""
+    try:
+        p = subprocess.run(["ps", "-Ao", "pid=,args="], capture_output=True, text=True, errors="replace", timeout=60)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    root = os.path.realpath(top)
+    for ln in p.stdout.splitlines() if p.returncode == 0 else ():
+        pid, _, args = ln.strip().partition(" ")
+        if os.path.basename(args.split(" ", 1)[0]) == "git" and (root in args or top in args or os.path.realpath(
+                process_cwd(int(pid)) or os.sep).startswith(root)):
+            return True
+    return False if p.returncode == 0 else None
+
+
+def mend_move(top, entering=()):
+    """What a cut move() left goes back to HEAD, so that the checkout is whole again and can move -> None, or why it cannot be done
+    now. Paths that were somebody's before it stay as they are."""
+    path = move_note(top)
+    if not os.path.exists(path):
+        return None
+    with open(path, "r+", encoding="utf-8") as fh:
+        try:
+            fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return "another fast-forward of this checkout is under way"
+        try:
+            note = json.load(fh)
+        except ValueError:
+            note = None                 # cut before it was whole: git had not started
+        if note and rev(top, "HEAD") == note["head"]:
+            if running_drivers(top, entering) != []:
+                return "the last fast-forward was cut, and a sitting or a campaign driver may be running on what it left"
+            rc, lock = git(top, "rev-parse", "--path-format=absolute", "--git-path", "index.lock")
+            if rc == 0 and os.path.exists(lock.strip()):
+                if git_works_in(top) is not False:
+                    return "the last fast-forward was cut, and a git command may be at work in this checkout"
+                os.remove(lock.strip())
+            ours = paths_of(top, note["head"], note["target"]) - set(note["keep"])
+            added = {p for p in paths_of(top, "--diff-filter=A", note["head"], note["target"]) & ours if os.path.lexists(os.path.join(top, p))}
+            staged = paths_of(top, "--cached", note["head"]) & ours
+            back = ((paths_of(top, note["head"]) & ours) | staged) - added
+            for args, paths in ((("rm", "-q", "--cached", "--ignore-unmatch"), staged & added), (("checkout", "-q", note["head"]), back)):
+                if paths:
+                    listed = path + ".paths"
+                    with open(listed, "w", encoding="utf-8") as out:
+                        out.write("\0".join(sorted(paths)))
+                    rc, said = git(top, "--literal-pathspecs", *args, f"--pathspec-from-file={listed}", "--pathspec-file-nul")
+                    os.remove(listed)
+                    if rc != 0:
+                        return f"the last fast-forward was cut, and what it left could not be put back ({short(said, 120)})"
+            for p in added:
+                os.remove(os.path.join(top, p))
+            if back or added:
+                log(f"a fast-forward to {note['target'][:8]} was cut: {len(back)} files put back to {note['head'][:8]}, {len(added)} new ones removed")
+        os.remove(path)
+    return None
+
+
 def fast_forward(top, branch, on, dry, entering=(), first=None):
     """Before the commit: main up to origin/main (the module docstring's ff step) -> (the ledger
     note's phrase or None, the results/summary files set aside {path: (bytes, mode), or None for a
@@ -1664,6 +1787,10 @@ def fast_forward(top, branch, on, dry, entering=(), first=None):
         log(f"fast-forward: not tried (the checkout is on {branch}, not {PUSH_BRANCH})")
         return None, None
     if not dry:
+        why = mend_move(top, entering)
+        if why:
+            log(f"fast-forward: not tried ({why})")
+            return f"no fast-forward of {PUSH_BRANCH}: {why}", None
         rc, out = git(top, "fetch", "-q", "origin", PUSH_BRANCH, timeout=300)
         if rc != 0:
             log(f"fast-forward: not tried (fetch failed: {short(out, 120)})")
@@ -1735,8 +1862,7 @@ def fast_forward(top, branch, on, dry, entering=(), first=None):
             if rc != 0:
                 put_back(top, saved)
                 return no(f"{SUMMARY_REL} could not be set aside ({short(out, 120)})")
-    rc, out = git(top, "-c", "gc.auto=0", "-c", "maintenance.auto=false", "merge", "--ff-only",
-                  "--no-overwrite-ignore", "--no-autostash", "-q", target, timeout=600)
+    rc, out = move(top, head, target, entering)
     if rc != 0:
         if saved:
             put_back(top, saved)
@@ -2223,6 +2349,7 @@ def main(argv=None):
             log(row["note"])
             return 1
     tmp = tempfile.mkdtemp(prefix="dashboard-post-")
+    before = rev(top, "HEAD")
     try:
         code = post(top, dirs, sw, args, row, tmp)
     except Usage as e:
@@ -2235,6 +2362,13 @@ def main(argv=None):
         code = 1
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+    # this post moved the checkout to what others pushed: said now when the next firing would not start with it, and nothing is held
+    after = rev(top, "HEAD")
+    if before and after and before != after and git(top, "diff", "--quiet", before, after, "--", ".", ":(exclude)results")[0] == 1:
+        why = start_error(top)
+        if why:
+            row["note"] = (row.get("note", "") + f"; the checkout is on {after[:8]}, the weekly job does not start with it ({why}; "
+                           "repair before tonight").strip("; ")
     row["ended"] = now_text()
     if not args.dry_run:
         write_ledger(top, row)

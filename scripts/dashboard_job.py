@@ -224,6 +224,7 @@ def mac_heavy_command(command):
 EXIT_OK, EXIT_CONFIG, EXIT_BUSY, EXIT_ABORTED, EXIT_DEVICE, EXIT_TIMEOUT = 0, 2, 3, 4, 5, 6
 VERDICT_NAME = {EXIT_OK: "OK", EXIT_CONFIG: "CONFIG", EXIT_BUSY: "BUSY",
                 EXIT_ABORTED: "ABORTED", EXIT_DEVICE: "DEVICE", EXIT_TIMEOUT: "TIMEOUT"}
+NOTHING = "NOTHING"     # a ledger line of a firing that measured nothing and is no failure (exit 0)
 
 
 class Busy(Exception):
@@ -3805,6 +3806,7 @@ def write_session(rel_path, payload):
 # checkout stayed behind, or ""
 FORWARD_ENV = "BENCH_JOB_BEGUN_ON"
 FROM_COMMAND_LINE = False
+ENDED_ENV = "BENCH_JOB_ENDED"   # ./bench: the file that says that this firing ended by itself
 ENTERING_S = 10     # the firings launchd starts in one minute are all at their beginning by then
 
 
@@ -3853,11 +3855,11 @@ def bring_forward():
     """The checkout to origin/main -> why it stays behind, or ""."""
     import dashboard_post as post
     rc, out = post.git(ROOT, "fetch", "-q", "origin", post.PUSH_BRANCH, timeout=120)
-    if rc != 0:
-        return f"the fetch failed ({post.short(out, 120)}), so how far is unknown"
+    unread = f"the fetch failed ({post.short(out, 120)}), so how far is unknown" if rc != 0 else ""
     left = lambda: post.git(ROOT, "rev-list", "--count", f"HEAD..refs/remotes/origin/{post.PUSH_BRANCH}")   # noqa: E731
-    if left() == (0, "0\n"):
-        return ""
+    cut = os.path.exists(post.move_note(ROOT))      # the last move did not end: mended first, whatever comes of this one
+    if not cut and (unread or left() == (0, "0\n")):
+        return unread
     time.sleep(ENTERING_S)
     while True:
         entering = set()
@@ -3874,6 +3876,10 @@ def bring_forward():
                    for pid, what in post.running_drivers(ROOT, entering) or []):
             break
         time.sleep(1)
+    if cut:
+        why = post.mend_move(ROOT, entering) or unread
+        if why or left() == (0, "0\n"):
+            return why
     branch = post.branch_of(ROOT)
     on = post.load_switch(os.path.join(ROOT, "ops", "autopilot", "switch.json"))["push_bench"]
     note, saved = post.fast_forward(ROOT, branch, on, False, entering, first=does_not_start)
@@ -3892,9 +3898,10 @@ def first_minute(pid):
     return rc == 0 and out.strip().startswith("00:")
 
 
-def does_not_start(commit):
-    """Why this command would not start on COMMIT, or None: its own code, unpacked in a folder of its own without the results,
-    loads what a firing loads (--starts). A commit that breaks the job is not moved to, and the night runs as it was."""
+def does_not_start(commit, args=None):
+    """Why this command (or the job with ARGS) would not start on COMMIT, or None: its own code, unpacked in a folder of its own
+    without the results, loads what a firing loads (--starts). A commit that breaks the job is not moved to, and the night runs
+    as it was."""
     import dashboard_post as post
     name, limit = commit[:8], 180
     with tempfile.TemporaryDirectory(prefix="bench-begin-") as folder:
@@ -3905,18 +3912,10 @@ def does_not_start(commit):
             return f"{name} could not be tried: {post.short(out, 120)}"
         try:
             subprocess.run(["tar", "-xf", tar, "-C", tree], check=True, timeout=limit, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            p = subprocess.run([sys.executable, "-B", os.path.join(tree, "scripts", "dashboard_job.py"), *sys.argv[1:], "--starts"],
-                               cwd=tree, stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace", timeout=limit)
-        except subprocess.TimeoutExpired:
-            return f"{name} was still loading after {limit} s"
-        except (OSError, subprocess.CalledProcessError) as e:
+        except (OSError, subprocess.SubprocessError) as e:
             return f"{name} could not be tried: {type(e).__name__}"
-    if p.returncode == 0:
-        return None
-    said = p.stdout + p.stderr      # the error last
-    log(f"{name}, tried before the checkout moves there:\n{said[-3000:].rstrip()}")
-    last = next((ln.strip() for ln in reversed(said.splitlines()) if ln.strip()), "nothing said")
-    return f"{name} does not start here (exit {p.returncode}): {last[:160]}"
+        why = post.start_error(tree, sys.argv[1:] if args is None else args, limit)
+    return f"{name} does not start here ({why}" if why else None
 
 
 def starts(schedule):
@@ -6313,9 +6312,9 @@ def own_firing(schedule, args):
             if code == EXIT_OK:
                 reason = ("nothing pending this week" if e["state"] == "done"
                           else f"nothing to measure now: {key}: {e['detail']}")
-            else:
+            if code != EXIT_OK or behind():     # by the lists of a checkout that stayed behind: somebody has to hear it
                 ledger({"started": started, "ended": time.strftime("%F %T"), "device": key, "campaign": "",
-                        "verdict": VERDICT_NAME.get(code, str(code)), "reason": reason, "exit": code,
+                        "verdict": VERDICT_NAME.get(code, str(code)) if code != EXIT_OK else NOTHING, "reason": reason, "exit": code,
                         "minutes": round((time.time() - t0) / 60, 1), "attempt": 1})
             log(f"=== done: {VERDICT_NAME.get(code, code)} ({reason}) exit {code}")
             return code
@@ -6492,7 +6491,8 @@ def main():
         NO_SEND = check_no_send(schedule.get("no_send_window"))
     except (OSError, ValueError) as e:
         print(f"schedule unreadable: {e}", file=sys.stderr)
-        if not args.dry_run and not args.evening_send:
+        # one line in any case: ./bench writes it for a firing that it started, else it is written here
+        if os.environ.pop(ENDED_ENV, None) is None and not args.dry_run and not args.evening_send:
             now = time.strftime("%F %T")
             ledger({"started": now, "ended": now, "device": args.only or args.device, "campaign": "",
                     "verdict": VERDICT_NAME[EXIT_CONFIG], "reason": f"schedule unreadable, the job does not start with it: {one_line(e, 300)}",
@@ -6734,11 +6734,13 @@ def main():
             continue
         break
     ended = time.strftime("%F %T")
-    # a firing that found nothing pending is the normal nightly case: log only
-    if not args.dry_run and not own_ledger and not (auto and not key and code == EXIT_OK):
+    # a firing that found nothing pending is the normal nightly case: log only, unless it read the lists of a checkout that
+    # stayed behind origin/main
+    nothing = auto and not key and code == EXIT_OK
+    if not args.dry_run and not own_ledger and (not nothing or behind()):
         # an own firing's busy or not-ready line names its phone (§12)
         ledger({"started": started, "ended": ended, "device": key or args.only or "auto", "campaign": camp or "",
-                "verdict": VERDICT_NAME.get(code, str(code)), "reason": reason,
+                "verdict": NOTHING if nothing else VERDICT_NAME.get(code, str(code)), "reason": reason,
                 "exit": code, "minutes": round((time.time() - t0) / 60, 1),
                 "attempt": attempt_no})
     log(f"=== done: {VERDICT_NAME.get(code, code)} ({reason}) exit {code}")
@@ -6759,4 +6761,8 @@ def main():
 
 if __name__ == "__main__":
     FROM_COMMAND_LINE = True
-    sys.exit(main())
+    EXIT = main()
+    if os.environ.get(ENDED_ENV):       # this firing has said how it ended, or had nothing to say
+        with open(os.environ[ENDED_ENV], "w") as ENDED:
+            ENDED.write(f"{EXIT}\n")
+    sys.exit(EXIT)

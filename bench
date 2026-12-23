@@ -58,6 +58,8 @@ import shutil
 import signal
 import subprocess
 import sys
+import tempfile
+import time
 
 if sys.version_info < (3, 9):
     sys.exit("bench needs Python 3.9 or newer and this is {}.{} ({}). On a Mac: /usr/bin/python3 ./bench ...".format(
@@ -100,6 +102,45 @@ def run(cmd, env=None):
     if env:
         e.update(env)
     return subprocess.call(cmd, env=e)
+
+
+def run_firing(cmd, device):
+    """A firing of the weekly job. The job tells how it ended in the file BENCH_JOB_ENDED names; when it ends without that (it does
+    not start, breaks, is killed) its ledger line is written here, with the last line of its errors. Nothing of scripts/ is loaded
+    for it: that may be what is broken."""
+    print(f"\n$ {' '.join(cmd)}", flush=True)
+    folder = os.path.join(ROOT, "logs", "dashboard-job")
+    os.makedirs(folder, exist_ok=True)
+    ended, started, t0 = os.path.join(folder, f".ended.{os.getpid()}"), time.strftime("%F %T"), time.time()
+    with tempfile.TemporaryFile() as errors:    # a file, not a pipe: what the job leaves running can go on writing there
+        job = subprocess.Popen(cmd, env=dict(os.environ, BENCH_JOB_ENDED=ended), stderr=errors)
+        for number in (signal.SIGTERM, signal.SIGHUP):
+            signal.signal(number, lambda n, _: job.send_signal(n))
+        code, seen, said = None, 0, b""
+        while code is None:
+            try:
+                code = job.wait(timeout=0.5)
+            except subprocess.TimeoutExpired:
+                pass
+            except KeyboardInterrupt:
+                pass        # the job has it too, and ends
+            while piece := os.pread(errors.fileno(), 1 << 20, seen):
+                sys.stderr.buffer.write(piece)
+                sys.stderr.flush()
+                seen, said = seen + len(piece), (said + piece)[-4000:]
+    if os.path.exists(ended):
+        os.remove(ended)
+        return code
+    last = next((ln.strip() for ln in reversed(said.decode("utf-8", "replace").splitlines()) if ln.strip()), "no error was printed")
+    at = subprocess.run(["git", "-C", ROOT, "rev-parse", "--short=8", "HEAD"], capture_output=True, text=True).stdout.strip() or "unknown"
+    how = f"signal {-code}" if code < 0 else f"exit {code}"
+    row = (started, time.strftime("%F %T"), device, "", "DIED", f"`dashboard-job {' '.join(cmd[2:])}` ended without a word of its own ({how}): "
+           f"{last[:200]}; the checkout is on {at}", code, round((time.time() - t0) / 60, 1), 1)
+    with open(os.path.join(folder, "ledger.tsv"), "a", encoding="utf-8") as fh:
+        if fh.tell() == 0:
+            fh.write("started\tended\tdevice\tcampaign\tverdict\treason\texit\tminutes\tattempt\n")
+        fh.write("\t".join(" ".join(str(cell).split()) for cell in row) + "\n")
+    return code
 
 
 def cells_platforms(cells_file):
@@ -440,7 +481,7 @@ def main():
         if args.evening_send:
             cmd.append("--evening-send")
 
-        return run(cmd)
+        return run_firing(cmd, args.only or "auto") if args.device == "auto" and not args.dry_run else run(cmd)
     if args.cmd == "autopilot":
         sys.stdout.reconfigure(line_buffering=True)  # the `$ cmd` line before the steps' output in a file
         cmd = [PY, os.path.join(ROOT, "scripts", "autopilot.py"), "--ddp", args.ddp]
