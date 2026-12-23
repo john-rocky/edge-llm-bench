@@ -6,6 +6,7 @@
 The real command runs in a small checkout of its own whose origin is a bare repository here; no phone, no network."""
 import contextlib
 import csv
+import fcntl
 import io
 import json
 import os
@@ -18,6 +19,7 @@ import tempfile
 import time
 from unittest import mock
 
+import dashboard_job
 import dashboard_post
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -25,6 +27,13 @@ FOLDERS = ("scripts", "android/bench", "android/ddp", "android/scripts", "ops", 
 FILES = ("android/engine-pins.json", "environment.lock.json", ".gitignore", "bench")
 EVENING = ("auto", "--only", "s26", "--evening-send")
 MARK = '\nif __name__ == "__main__":\n    FROM_COMMAND_LINE = True\n'
+
+
+RECORDS = (ROOT / "results/summary/device-runs.csv").open(encoding="utf-8").readline()      # the columns alone
+
+
+def row(source):
+    return source + "," * RECORDS.count(",") + "\n"
 
 
 def run(*command, cwd, env=None):
@@ -50,6 +59,7 @@ class World:
         root = base / "root"
         for folder in FOLDERS:
             shutil.copytree(ROOT / folder, root / folder, ignore=shutil.ignore_patterns("__pycache__", "local-paths.json"))
+        put(root / "results/summary/device-runs.csv", RECORDS)
         for file in FILES:
             shutil.copy(ROOT / file, root / file)
         # no evening window: the evening step ends at once, after its beginning
@@ -160,6 +170,84 @@ def main():
         assert w.head == tip and "CODE FOR A SLOW START" in out and "CODE FOR A SLOW START" in slow_out and not any(
             "stayed behind" in row["reason"] for row in w.ledger()), (out, slow_out, w.ledger())
         case("nor when the ./bench of one is there long before its job is")
+
+        # another fetch of this checkout at the same second: git finds the ref locked
+        tip, lines = w.push("CODE BEHIND A LOCK"), len(w.ledger())
+        locked = w.top / ".git/refs/remotes/origin/main.lock"
+        put(locked, "")
+        waits = w.start()
+        end = time.monotonic() + 60
+        while not (w.top / ".git/FETCH_HEAD").exists() or not (w.top / ".git/FETCH_HEAD").read_text():
+            assert time.monotonic() < end
+            time.sleep(0.05)
+        time.sleep(1)
+        locked.unlink()
+        assert "CODE BEHIND A LOCK" in waits.communicate(timeout=120)[0] and w.head == tip and len(w.ledger()) == lines
+        case("a fetch that met another one is tried again")
+        at, tip = w.head, w.push("CODE BEHIND A DEAD LOCK")
+        put(locked, "")
+        out, rc = w.fire()
+        locked.unlink()
+        assert rc == 0 and w.head == at and "cannot lock ref" in w.ledger()[-1]["reason"], (out, w.ledger()[-1])
+        # a firing that knows no line of its own (a machine's)
+        job = w.top / "scripts/dashboard_job.py"
+        job.write_text(job.read_text(encoding="utf-8").replace(MARK, MARK + "    main = lambda: (begin_on_main(), 0)[1]\n"), encoding="utf-8")
+        for args, device in ((("auto",), "auto"), (("auto", "--only", "windows"), "windows")):
+            lines = len(w.ledger())
+            out, rc = w.fire(*args)
+            rows = w.ledger()[lines:]
+            assert rc == 0 and w.head == at and [(r["device"], r["verdict"]) for r in rows] == [(device, "NOTHING")], (rows, out)
+            assert "the checkout stayed behind origin/main" in rows[0]["reason"]
+        git(w.top, "checkout", "-q", "--", ".")
+        case("when it goes on failing the line says so, and a firing that writes no line of its own gets that line too")
+
+        # one firing's turn after another's
+        tip = w.push("CODE FOR A TURN")
+        at = w.head
+        with open(w.top / "logs/dashboard-job/.forward.lock", "a") as turn:
+            fcntl.flock(turn, fcntl.LOCK_EX)
+            waits = w.start()
+            time.sleep(12)
+            assert waits.poll() is None and w.head == at
+        assert "CODE FOR A TURN" in waits.communicate(timeout=120)[0] and w.head == tip
+        case("a firing waits for its turn while another one is at its beginning")
+
+        # its rules in the job itself: the wait for the others of its minute comes before the move, and only the command line begins so
+        steps = []
+        with mock.patch.multiple(dashboard_post, fetch_main=lambda *_, **kw: steps.append("fetch") or (0, ""),
+                                 git=lambda _, what, *more, **kw: steps.append(what) or (0, "1\n" if what == "rev-list" else ""),
+                                 move_note=lambda _: str(temp / "none"), running_drivers=lambda *_: [], branch_of=lambda _: "main",
+                                 fast_forward=lambda *_, **kw: steps.append("move") or (None, None)), \
+                mock.patch.object(dashboard_job, "LOG_DIR", str(w.top / "logs/dashboard-job")), \
+                mock.patch.object(dashboard_job.time, "sleep", lambda seconds: steps.append(f"wait {seconds}")):
+            dashboard_job.bring_forward()
+        assert steps[:4] == ["fetch", "rev-list", f"wait {dashboard_job.ENTERING_S}", "move"] and dashboard_job.ENTERING_S >= 10, steps
+        with mock.patch.object(dashboard_job, "begin_on_main", side_effect=AssertionError("begun")), contextlib.redirect_stderr(io.StringIO()), \
+                mock.patch.object(sys, "argv", ["dashboard_job.py", "auto", "--only", "nophone"]):
+            try:
+                dashboard_job.main()
+            except SystemExit as e:
+                assert e.code == 2
+        case("it waits for the others of its minute first; a caller of main() is not started again")
+
+        # the summary a sitting rebuilt on disk, and main brings another one
+        put(w.other / "results/summary/device-runs.csv", RECORDS + row("from main"))
+        tip = w.push("CODE WITH RECORDS")
+        rebuilt = w.top / "results/summary/device-runs.csv"
+        rebuilt.write_text(RECORDS + row("from the sitting"))
+        out, rc = w.fire()
+        assert rc == 0 and w.head == tip and rebuilt.read_text() == RECORDS + row("from the sitting"), out
+        git(w.top, "checkout", "-q", "--", "results")
+        case("the summary that a sitting rebuilt on disk is there again after the move, byte for byte")
+
+        # its own error
+        at, tip = w.head, w.push("CODE AFTER AN ERROR")
+        (w.top / "logs/dashboard-job/.forward.lock").unlink()
+        (w.top / "logs/dashboard-job/.forward.lock").mkdir()
+        out, rc = w.fire()
+        assert rc == 0 and w.head == at and "evening send s26" in out and "IsADirectoryError" in w.ledger()[-1]["reason"], out
+        (w.top / "logs/dashboard-job/.forward.lock").rmdir()
+        case("an error of the beginning itself costs nothing: the firing goes on, and its line says it")
 
         # a night firing of a phone: nothing is plugged in here, so it ends at the device
         tip = w.push("NIGHT CODE")
@@ -289,10 +377,10 @@ def main():
             sitting.kill()
             sitting.wait()
         driver.unlink()
-        row = w.ledger()[-1]
+        last = w.ledger()[-1]
         assert rc == 0 and w.head == at and "LATER CODE" not in out and "evening send s26" in out, out
-        assert (row["device"], row["verdict"], row["exit"]) == ("s26", "EVENING", "0")
-        assert "the checkout stayed behind origin/main: no fast-forward of main" in row["reason"] and "a sitting or a campaign driver" in row["reason"]
+        assert (last["device"], last["verdict"], last["exit"]) == ("s26", "EVENING", "0")
+        assert "the checkout stayed behind origin/main: no fast-forward of main" in last["reason"] and "a sitting or a campaign driver" in last["reason"]
         case("under a running sitting the checkout stays, the firing goes on, and its ledger line says so")
 
         # a local change in the way

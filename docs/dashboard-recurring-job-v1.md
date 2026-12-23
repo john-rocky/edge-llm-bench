@@ -1388,7 +1388,7 @@ firing before anything else (`dashboard_post.mend_move`). When the move cannot
 be done the firing goes on with the tree it has, and its ledger line ends with
 "the checkout stayed behind origin/main" and why; the evening step and a night
 firing with nothing left to measure, which write no line of their own, write
-one then (EVENING, NOTHING). A post still moves the checkout untried, so that
+one then (EVENING, NOTHING); so does any other firing that wrote none. A post still moves the checkout untried, so that
 the results get onto main; when the job does not start with what it moved to,
 the post's ledger line says so the same morning. And a firing that ends without
 a word of its own (it does not start, breaks, is killed) gets its line from

@@ -245,6 +245,16 @@ def rev(top, name):
     return out.strip() if rc == 0 else None
 
 
+def fetch_main(top, timeout=300):
+    """`git fetch origin main` -> (rc, output). Another fetch of this checkout in the same second (a second firing, a release job)
+    makes git fail on the ref's lock, so a failure is tried once more, three seconds later; one that ran into the time limit is not."""
+    for wait in (3, 0):
+        rc, out = git(top, "fetch", "-q", "origin", PUSH_BRANCH, timeout=timeout)
+        if rc in (0, 127) or not wait:
+            return rc, out
+        time.sleep(wait)
+
+
 def git_busy(top):
     """The operation in progress in this checkout (MERGE_HEAD, rebase-merge, …), or None."""
     for name in GIT_BUSY:
@@ -1238,7 +1248,7 @@ def push(repo, sha, mine, on, what, before_push=None):
     if not sha:
         return "no commit to push"
     if on:
-        rc, out = git(repo, "fetch", "-q", "origin", PUSH_BRANCH, timeout=300)
+        rc, out = fetch_main(repo)
         if rc != 0:
             return f"push refused: fetch failed ({short(out, 120)})"
     old = rev(repo, f"refs/remotes/origin/{PUSH_BRANCH}")
@@ -1460,7 +1470,7 @@ def push_bench(top, branch, sha, tree, sw, row, notes, tmp):
             break
         # A push may race with a remote update after its fetch. Fetch again to establish
         # the new tip; an arbitrary transport/hook failure alone does not justify rewriting.
-        rc, _ = git(top, "fetch", "-q", "origin", PUSH_BRANCH)
+        rc, _ = fetch_main(top)
         target = rev(top, f"refs/remotes/origin/{PUSH_BRANCH}") if rc == 0 else None
         if not target or git(top, "merge-base", "--is-ancestor", target, sha)[0] != 1:
             break
@@ -1490,7 +1500,7 @@ def recover_page(repo, sha, require_divergent=False):
     rc, dirty = git(repo, "status", "--porcelain", "--untracked-files=no")
     if rc != 0 or dirty:
         return None, "the page checkout has uncommitted tracked changes"
-    rc, out = git(repo, "fetch", "-q", "origin", PUSH_BRANCH)
+    rc, out = fetch_main(repo)
     target = rev(repo, f"refs/remotes/origin/{PUSH_BRANCH}") if rc == 0 else None
     if not target:
         return None, "cannot fetch origin/main for page recovery"
@@ -1791,7 +1801,7 @@ def fast_forward(top, branch, on, dry, entering=(), first=None):
         if why:
             log(f"fast-forward: not tried ({why})")
             return f"no fast-forward of {PUSH_BRANCH}: {why}", None
-        rc, out = git(top, "fetch", "-q", "origin", PUSH_BRANCH, timeout=300)
+        rc, out = fetch_main(top)
         if rc != 0:
             log(f"fast-forward: not tried (fetch failed: {short(out, 120)})")
             return None, None
@@ -1950,7 +1960,7 @@ def take_page_lock(repo, timeout):
 
 def page_bench_ancestry(top, repo, commits):
     """Fetch the bench and verify the named commit of each page build being sent."""
-    rc, out = git(top, "fetch", "-q", "origin", PUSH_BRANCH, timeout=300)
+    rc, out = fetch_main(top)
     if rc != 0:
         return f"cannot fetch bench origin/main ({short(out, 120)})"
     target = rev(top, f"refs/remotes/origin/{PUSH_BRANCH}")
@@ -2018,7 +2028,7 @@ def build_page_commit(top, dirs, sw, args, row, tmp, sha, tree, facts, page_out,
                 if held not in ledger_commits(top, "page_commit"):
                     held = None    # a HEAD this step did not make is never pushed by it
                 if held:
-                    git(repo, "fetch", "-q", "origin", PUSH_BRANCH, timeout=300)
+                    fetch_main(repo)
                     rc_in, _ = git(repo, "merge-base", "--is-ancestor", held, f"refs/remotes/origin/{PUSH_BRANCH}")
                     held = None if rc_in == 0 else held    # already out: nothing held
                 if held:

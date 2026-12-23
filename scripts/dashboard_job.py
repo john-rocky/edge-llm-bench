@@ -3807,6 +3807,7 @@ def write_session(rel_path, payload):
 FORWARD_ENV = "BENCH_JOB_BEGUN_ON"
 FROM_COMMAND_LINE = False
 ENDED_ENV = "BENCH_JOB_ENDED"   # ./bench: the file that says that this firing ended by itself
+LINE_ENV = "BENCH_JOB_LINE"     # set once this firing has written a ledger line
 ENTERING_S = 10     # the firings launchd starts in one minute are all at their beginning by then
 
 
@@ -3848,13 +3849,14 @@ def begin_on_main():
     except OSError:
         pass
     os.environ[FORWARD_ENV] = " ".join(why.split())[:300]
+    os.environ.pop(LINE_ENV, None)
     os.execv(sys.executable, [sys.executable, *sys.orig_argv[1:]])
 
 
 def bring_forward():
     """The checkout to origin/main -> why it stays behind, or ""."""
     import dashboard_post as post
-    rc, out = post.git(ROOT, "fetch", "-q", "origin", post.PUSH_BRANCH, timeout=120)
+    rc, out = post.fetch_main(ROOT, timeout=120)
     unread = f"the fetch failed ({post.short(out, 120)}), so how far is unknown" if rc != 0 else ""
     left = lambda: post.git(ROOT, "rev-list", "--count", f"HEAD..refs/remotes/origin/{post.PUSH_BRANCH}")   # noqa: E731
     cut = os.path.exists(post.move_note(ROOT))      # the last move did not end: mended first, whatever comes of this one
@@ -3950,6 +3952,7 @@ def starts(schedule):
 def ledger(row):
     if behind():
         row = dict(row, reason=f"{row.get('reason', '')}; the checkout stayed behind origin/main: {behind()}")
+    os.environ[LINE_ENV] = "1"      # not a global: a machine's module writes through this file loaded a second time
     os.makedirs(LOG_DIR, exist_ok=True)
     path = os.path.join(LOG_DIR, "ledger.tsv")
     new = not os.path.exists(path)
@@ -6762,6 +6765,10 @@ def main():
 if __name__ == "__main__":
     FROM_COMMAND_LINE = True
     EXIT = main()
+    if behind() and LINE_ENV not in os.environ:     # whatever kind of firing it was, a machine's too: a stuck checkout is said
+        ledger({"started": time.strftime("%F %T"), "ended": time.strftime("%F %T"), "campaign": "", "verdict": NOTHING, "exit": EXIT,
+                "device": sys.argv[sys.argv.index("--only") + 1] if "--only" in sys.argv[:-1] else "auto",
+                "reason": f"no line of its own, exit {EXIT}", "minutes": 0, "attempt": 1})
     if os.environ.get(ENDED_ENV):       # this firing has said how it ended, or had nothing to say
         with open(os.environ[ENDED_ENV], "w") as ENDED:
             ENDED.write(f"{EXIT}\n")
