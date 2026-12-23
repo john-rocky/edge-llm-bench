@@ -113,7 +113,7 @@ long a launch takes comes from the records of the row at these versions, later f
 | 3 | the two ends of the search stopped showing the drop |
 | 4, 5 | a needed end does not build or `--max-builds`; `--max-sessions` |
 | 6, 7 | the route or the build machine refused; a time limit |
-| 8 | there is no slower version: the drop did not come back, was the state of the caches, or our own build |
+| 8 | there is no slower version: there is no drop, was the state of the caches, or our own build |
 
 # A changed answer: one commit per session
 

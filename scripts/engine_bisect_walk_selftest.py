@@ -279,11 +279,14 @@ def test_early_ends(world, root):
     res, _, made = go(world, root, Phone(world, {}, cache={"v1.0.0": "built"}, noise=0.01), drop=0.25)
     check("caches built in every launch of one version only: the run's state, not the version", res["status"] == "run-state"
           and not made.made and "caches" in res["words"], res["words"])
+    res, _, made = go(world, root, Phone(world, {}, cache={"v1.3.0": "built"}, recipe={"v1.3.0": 1.045}, noise=0.01))
+    check("the newer version is faster, the caches in two states: there is no drop, and none is explained", res["status"] == "not-reproduced"
+          and res["words"].startswith("there is no drop: v1.3.0 against v1.0.0 +") and "caches" not in res["words"] and not made.made, res["words"])
     said = []
     for k in range(1, 9):
         res, _, _ = go(world, root, Phone(world, {world.x[30]: 0.08}, seed=k), drop=0.36, limit=3)
         said.append(res["words"])
-    check("a fall of 8 % where the alert said 30 %: never 'not a slower build'", not any("not a slower build" in x for x in said), str(said))
+    check("a fall of 8 % where the alert said 30 %: never 'there is no drop'", not any("there is no drop" in x for x in said), str(said))
     res, w, _ = go(world, root, Phone(world, {world.x[30]: 0.12}, recipe={"v1.3.0": 0.75}, noise=0.015), clang={"v1.3.0": "21.0.0"})
     check("two thirds of the drop are our own build: said, and the commit of the rest is found", res["status"] == "commit"
           and res["point"]["sha"] == world.x[30] and any("most of the drop is our own build" in o for o in w.state["open"])

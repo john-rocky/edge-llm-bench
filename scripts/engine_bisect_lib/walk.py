@@ -312,6 +312,7 @@ class Walk:
     def returns(self, good, bad):
         question = "Does the drop come back in turns on one device?"
         word, d, m, seen = self.pair(question, good, bad)
+        first = word
         kinds = {k: w for k, w in seen.unlike}
         if "work" in kinds or "file" in kinds:
             raise Ended("run-state", "the two builds did not do the same work: " + "; ".join(kinds.values()))
@@ -321,21 +322,26 @@ class Walk:
             word, d2, m2, seen = self.pair("The same, with the engine's caches in one state for both", good, bad)
             if seen.unlike:
                 raise Ended("run-state", "no session with the caches in one state for both builds: " + kinds["cache"])
-            if word in ("gone", "smaller"):
+            if word in ("gone", "smaller") and first != "gone":  # the first session showed a drop, so there is one to explain
                 raise Ended("run-state", f"{'the drop' if word == 'gone' else 'most of the drop'} is the state of the engine's caches, not a "
                                          f"slower build: {kinds['cache']}. With the state alike the builds differ by {self.at_most(word, d2, m2)}",
                             stateDrop=d, sameState=[d2, m2])
             d, m = d2, m2
-        if word in ("gone", "smaller"):
-            raise Ended("not-reproduced", f"in turns on one device the two builds differ by {self.at_most(word, d, m)}: "
-                        + ("the alert is not a slower build" if word == "gone" else "whatever fall there is, it is smaller than the alert's "
-                           f"{judge.pct(self.drop):+.1f} % (more launches would show it: --turns)"))
+        if word == "gone":
+            raise Ended("not-reproduced", self.no_drop(good, bad, d, m))
+        if word == "smaller":
+            raise Ended("not-reproduced", f"in turns on one device the two builds differ by {self.at_most(word, d, m)}: whatever fall there is, it "
+                                          f"is smaller than the alert's {judge.pct(self.drop):+.1f} % (more launches would show it: --turns)")
         if word != "back":
             raise Ended("undecided", "the launches spread too much to say whether the drop comes back")
         if self.drop and d < 0.5 * self.drop:
             self.state["notes"].append(f"the fall is {judge.pct(d):+.1f} % here, the alert said {judge.pct(self.drop):+.1f} %")
         self.drop = d
         return seen
+
+    @staticmethod
+    def no_drop(good, bad, d, m):
+        return f"there is no drop: {bad['label']} against {good['label']} {judge.pct(d):+.1f} % (margin {100 * m:.1f}) in turns on one device"
 
     @staticmethod
     def at_most(word, d, m):
