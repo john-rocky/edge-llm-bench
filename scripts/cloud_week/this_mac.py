@@ -702,9 +702,11 @@ def list_for(ctx):
     for item in items:
         item.fit(compare.memory_bytes(), chosen["memory_share"])
     # from the weeks before this one, so that a run of several nights keeps its list
-    if over := cut(items, chosen, pace([one for one in sessions(Path(ctx.results) / "raw", None) if one[1]["run"] != ctx.run])):
-        # of a list of one's own every model was asked for; of the bench's list a Mac takes what its settings hold
-        ctx.less.append([not ctx.own_list, f"this-mac: {'; '.join(f'{name} is {reason}' for name, reason in over)}."])
+    over = cut(items, chosen, pace([one for one in sessions(Path(ctx.results) / "raw", None) if one[1]["run"] != ctx.run]))
+    # of a list of one's own every model was asked for; of the bench's list a Mac takes what its settings hold, and what is new
+    # to that is told once (no_more in week.py)
+    if over and not ctx.own_list:
+        ctx.less.append([True, f"this-mac: {'; '.join(f'{name} is {reason}' for name, reason in over)}."])
     return chosen, path, anchor, items, catalog
 
 

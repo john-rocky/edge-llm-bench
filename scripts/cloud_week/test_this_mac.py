@@ -831,8 +831,8 @@ class CommandTest(WeekTest):
         return path.read_text().splitlines() if path.exists() else []
 
     def test_a_model_that_the_week_cannot_hold_is_named(self):
-        """Of a list of one's own every model was asked for: the last line, the exit code and one line of the text say which is left out.
-        Of the bench's list a Mac takes what its settings hold, and only the words say it."""
+        """Of a list of one's own every model was asked for: the last line, the exit code and one line of the text say which is left out,
+        every week. Of the bench's list a Mac takes what its settings hold: the model is told once, as new in the list, and the run is complete."""
         self.size("LFM3-1.7B-Q8_0.gguf", 5)
         said = "this-mac: LFM3-1.7B is left out: 7 GB of files do not fit into what is left of the 6 GB of a week (disk_gb)"
         self.write(tell=self.tell, **{"this-mac": {"disk_gb": 6}})
@@ -840,11 +840,19 @@ class CommandTest(WeekTest):
         self.assertEqual(code, 1, line)
         self.assertIn(f"run 0001: a part is missing: {said}", line)
         self.assertEqual([one for one in self.told() if "LFM3" in one], [f"{said}."])
+        code, line = self.a_week_later()
+        self.assertEqual(code, 1, line)
+        self.assertEqual(len([one for one in self.told() if one == f"{said}."]), 2, "a list of one's own: every week")
+
+    def test_a_model_of_the_bench_list_that_a_mac_does_not_hold_is_told_once(self):
+        self.size("LFM3-1.7B-Q8_0.gguf", 5)
         self.write(tell=self.tell, new_models=False, **{"this-mac": {"disk_gb": 6}})
         with patch.object(self.week.release, "ours", lambda path: True):
-            code, line = self.a_week_later()
-        self.assertEqual(code, 0, line)
-        self.assertIn(f"run 0002: less than was asked: {said}", line)
+            for run, later in (("0001", self.command), ("0002", self.a_week_later)):
+                code, line = later()
+                self.assertEqual(code, 0, line)
+                self.assertIn(f"run {run}: complete", line)
+        self.assertEqual(len([one for one in self.told() if "lfm3" in one.lower()]), 1, self.told())
 
     def test_a_row_that_other_programs_disturb_is_named(self):
         self.write(tell=self.tell)
@@ -906,8 +914,11 @@ class CommandTest(WeekTest):
 
     def test_a_model_that_has_no_number_any_more_is_told(self):
         """Week 1 takes two nights, with a model in each. In week 2 the list has turned round, and the model of the first
-        night finds no room any more."""
-        self.write(tell=self.tell)
+        night finds no room any more. The list is the bench's here: one of one's own is named every week."""
+        ours = patch.object(self.week.release, "ours", lambda path: True)
+        ours.start()
+        self.addCleanup(ours.stop)
+        self.write(tell=self.tell, new_models=False)
         self.during = [(None, None, None)] * 3 + [(None, None, lambda: self.mac.pass_time(6 * 3600))]
         self.command()
         time.sleep(1)  # as above
@@ -915,7 +926,7 @@ class CommandTest(WeekTest):
         self.assertFalse((self.top / "told").exists(), "a row that the list itself leaves out (exclude=) is no news")
         anchor, *rows = CELLS.splitlines()
         self.cells.write_text("\n".join([anchor, *rows[3:], *rows[:3]]) + "\n")
-        self.write(**{"tell": self.tell, "this-mac": {"disk_gb": 5}})
+        self.write(tell=self.tell, new_models=False, **{"this-mac": {"disk_gb": 5}})
         self.assertIn("run 0002: complete", self.a_week_later()[1], self.printed)
         told = (self.top / "told").read_text()
         self.assertEqual(told, "this-mac gave no number for what had one before: all rows of qwen3.5-0.8b (left out: 4 GB of "
@@ -953,7 +964,7 @@ class CommandTest(WeekTest):
     def test_plan_and_download(self):
         self.assertEqual(self.command("--dry-run")[0], 0)
         self.write(**{"this-mac": {"disk_gb": 5}})
-        self.assertEqual(self.command("--dry-run")[0], 0)
+        self.assertEqual(self.command("--dry-run")[0], 1)   # of a list of one's own every model was asked for
         self.assertIn("\n  not in this week, further down in the list: LFM3-1.7B\n", self.printed)
         self.assertNotIn("LFM3-1.7B_int8", self.printed)  # one name, not a line for each of its rows
         self.write()

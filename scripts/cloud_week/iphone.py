@@ -354,18 +354,27 @@ def run(ctx, planned):
         records += [r for mine in written.values() for r in mine]
         reasons = why_not(part, written, unused, doubts, instead, output, result["reason"], lambda job=part: ctx.cloud.phone_log(job, ddp))
         numbers.update(reasons)
-        marked += [f"{row['label']} {row['model']} {row['task']}" for row in part["launches"] if not reasons[row["row"]]
-                   and any(r["conditions"]["ddp"]["gate"] != "OK" for r in written[row["launch"]])]
+        for row in part["launches"]:
+            gates = {r["conditions"]["ddp"]["gate"] for r in written[row["launch"]]} - {"OK"} if not reasons[row["row"]] else set()
+            if gates:      # the second: the model and the kind of the reason, which the week after holds against its own
+                marked.append((f"{row['label']} {row['model']} {row['task']}",
+                               {f"{row['label']} {row['model']}: {gate.partition(' ')[0]}" for gate in gates}))
         # the platform reports one launch of a job; the records say which ones ran
         result["reason"] = "; ".join(sorted({*filter(None, reasons.values()), *(f"{name} does not count: {why}" for name, why in unused.items())}))
         result["state"] = "failed" if result["reason"] else "complete"
         for log in [*output.rglob("system.log"), *output.rglob("*.ips")]:      # they name the phone; the bucket keeps them
             log.unlink()
+    kinds, said = sorted({kind for _, found in marked for kind in found}), []
     if marked:      # kept and counted, for a lab phone is not paid for a second time; whoever reads the run hears that they are
-        many = len(marked) > 1
-        planned["less"] = [*planned.get("less", ()), [False, f"{ctx.device}: {len(marked)} row{'s' * many} {'count' if many else 'counts'} although "
-                           f"the check for heat and spread did not pass {'them' if many else 'it'}: {', '.join(marked)}."]]
-    return session.finish(ctx, folder, planned, results, numbers, records, started)
+        many, rows = len(marked) > 1, ", ".join(row for row, _ in marked)
+        words = (f"{ctx.device}: {len(marked)} row{'s' * many} {'count' if many else 'counts'} although "
+                 f"the check for heat and spread did not pass {'them' if many else 'it'}: {rows}.")
+        planned["less"] = [*planned.get("less", ()), [False, words]]
+        before = read_doc(ctx.store, f"state/{ctx.earlier[0]}/device-{ctx.device}.json") if ctx.earlier else None
+        said = [words] if set(kinds) <= set((before or {}).get("marked", ())) else []
+    answer = session.finish(ctx, folder, planned, results, numbers, records, started)
+    # "said_before": sentences that stay in the log, the last line and the file, and are no message a second time
+    return {**answer, **({"marked": kinds} if kinds else {}), **({"said_before": said} if said else {})}
 
 
 def read_record(path):

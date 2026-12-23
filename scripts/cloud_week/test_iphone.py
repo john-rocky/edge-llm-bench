@@ -241,7 +241,8 @@ class IphoneTest(unittest.TestCase):
         self.assertEqual(self.phone_logs(), 0, "the records say it")
 
     def test_runs_kept_from_a_warm_phone_are_said(self):
-        """They count, for a lab phone is not paid for a second time; the last line and the command of the setting tell name them."""
+        """They count, for a lab phone is not paid for a second time; the last line and the file name them every week, and the command of the
+        setting tell gets them when the week before did not say the same."""
         self.fake.warm = ("mlx-swift",)
         (self.folder / "tell.sh").write_text('cat "$1" >> told.txt\n')
         self.settings(tell="sh tell.sh")
@@ -250,6 +251,13 @@ class IphoneTest(unittest.TestCase):
         self.assertIn(f"run 0001: less than was asked: {said[:-1]}; ", self.week().splitlines()[-1])
         self.assertEqual(self.results()[0]["less"], [said])
         self.assertEqual((self.folder / "told.txt").read_text().splitlines().count(said), 1)
+        self.fake.ahead += 7 * test_week.DAY
+        self.assertIn(f"run 0002: less than was asked: {said[:-1]}; ", self.week().splitlines()[-1])
+        self.assertEqual(self.results()[0]["less"], [said])
+        self.assertEqual((self.folder / "told.txt").read_text().count("although the check"), 1, "one fall, one message")
+        self.fake.warm, self.fake.ahead = ("mlx-swift", "llama.cpp"), self.fake.ahead + 7 * test_week.DAY
+        self.week()
+        self.assertEqual((self.folder / "told.txt").read_text().count("although the check"), 2, "another model on a warm phone is news")
 
     def test_one_runtime_ends_early_and_the_others_count(self):
         self.fake.crash = {"litert-lm": "memory"}

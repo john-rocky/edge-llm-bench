@@ -378,7 +378,8 @@ class Week:
         if self.unhooked:
             lines.append(f"The command of the setting hook failed for {', '.join(self.unhooked)}. It gets a folder once: this one is for you to repeat.")
         kind = "news" if lines or changed == "news" else "over"
-        lines += [words for words, needs in less.items() if not needs]
+        quiet = {words for d in closed for words in answers[d].get("said_before", ())}
+        lines += [words for words, needs in less.items() if not needs and words not in quiet]
         if changed:
             with open(os.path.join(self.s["results"], "page", "digest.txt")) as fh:
                 lines.append(fh.read().strip())
@@ -606,17 +607,25 @@ def unsent(store):
 
 
 def tell_again(s, log, store, runs):
-    """The texts of these runs, and of any older one, that did not go out at an earlier start, once more -> False when one still does not. That a run is
-    not finished is not sent from here: it may be over by now, and the start that still finds it open says so (Week.stuck)."""
-    good = True
-    for run in [*sorted(unsent(store) - set(runs)), *runs] if s["tell"] else ():
+    """The texts of these runs that did not go out at an earlier start, once more -> False when one still does not. Then those of older
+    runs, the newest first, up to the first that does not go out: one that the chat never takes must not end every start with exit code 1,
+    and a command that is broken is not asked for every text since. That a run is not finished is not sent from here: it may be over by
+    now, and the start that still finds it open says so (Week.stuck)."""
+    def once(run):
+        """For each text of this run that has to go out again: did it?"""
         for name, (n, again) in tries(store, run).items():
             if again and name != STUCK:
                 path = os.path.join(s["results"], "log", f"{run}-again-{name}.txt")
                 os.makedirs(os.path.dirname(path), exist_ok=True)
                 with open(path, "w") as fh:
                     fh.write(read_doc(store, f"state/{run}/tell/{name}.{n}.json")["text"])
-                good = tell(s, log, store, run, name, path) and good
+                yield tell(s, log, store, run, name, path)
+
+    if not s["tell"]:
+        return True
+    older = sorted(unsent(store) - set(runs), key=lambda run: (run.isdigit(), run), reverse=True)
+    good = all([sent for run in runs for sent in once(run)])
+    all(sent for run in older for sent in once(run))      # all() stops at the first that did not go out
     return good
 
 

@@ -2154,6 +2154,20 @@ class TellTest(unittest.TestCase):
             self.assertTrue(week.tell_again(self.s, lambda line: None, self.store, []))
         self.assertEqual((self.folder / "told.txt").read_text(), "news\n")
 
+    def test_an_old_text_that_never_goes_out_does_not_fail_the_starts_that_follow(self):
+        """It is tried at each start, and the newer ones before it go out; one older than it waits behind it."""
+        for run, text in (("0001", "first"), ("0002", "refused"), ("0003", "third")):
+            self.command("exit 7")
+            path = self.folder / "news.txt"
+            path.write_text(text + "\n")
+            self.assertFalse(week.tell(self.s, lambda line: None, self.store, run, "run", str(path)))
+        self.command('if grep -q refused "$1"; then exit 7; fi; cat "$1" >> told.txt')
+        for _ in range(2):
+            with mock.patch.object(week, "call", wraps=week.call) as called:
+                self.assertTrue(week.tell_again(self.s, lambda line: None, self.store, []))
+            self.assertLessEqual(called.call_count, 2)
+        self.assertEqual((self.folder / "told.txt").read_text(), "third\n")
+
     def test_two_starts_at_a_time_send_it_once(self):
         self.command("exit 7")
         self.assertFalse(self.tell())
