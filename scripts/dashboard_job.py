@@ -2767,6 +2767,12 @@ def run_keys(schedule, dev, args, info):
     return keys
 
 
+def forms_there(key, dev):
+    """The engines' caches on the phone, as its records and logs say (hold_eta.built_forms). night_report.known_now puts its own in the
+    place of this one: read once for all the nights it asks for."""
+    return hold_eta.built_forms(load_rows(), dev["identifier"], hold_eta.files_gone(LOG_DIR, key))
+
+
 def planned_sitting(schedule, key, dev, args, info, deadline=None, send=True, start=None):
     """hold_eta.Sitting of the runs a sitting makes (sitting_runs), each with its length: measured where the job logs
     have one, with the time its missing model copies take to send (`send`; not for a night whose copies are sent
@@ -2776,6 +2782,8 @@ def planned_sitting(schedule, key, dev, args, info, deadline=None, send=True, st
     The lines of a newer release that a run leaves out (beside_out) take no time, and a list that is too long because of them
     runs without them (beside_too_long)."""
     lengths = hold_eta.history(LOG_DIR, key, want=run_keys(schedule, dev, args, info))
+    if dev["platform"] == "android":
+        lengths["forms"] = forms_there(key, dev)
     # the device's expected_hours is the weekly set's (a part's, on a device whose set is in parts):
     # a --cells sitting (a retake) is not shared it
     budget = None if args.cells else part_budget(dev, getattr(args, "part_entry", None))

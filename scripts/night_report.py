@@ -1153,7 +1153,14 @@ def known_now():
     for f in glob.glob(os.path.join(ROOT, "results", "raw", "*", "SESSION.json")):
         read_json(f, {})
     dumb = {os.path.dirname(n) for n in UNREAD if n.startswith("results/raw/")}
-    return dict(rows=[r for r in each(RECORDS, job.load_rows, other=[]) if r["campaign"] not in dumb], admitted=(job.regression_watch.load_admission(ROOT) if dumb else job.load_admission()),
+    rows, forms = [r for r in each(RECORDS, job.load_rows, other=[]) if r["campaign"] not in dumb], {}
+
+    def forms_there(key, dev):
+        if key not in forms:
+            forms[key] = hold_eta.built_forms(rows, dev["identifier"], hold_eta.files_gone(job.LOG_DIR, key))
+        return forms[key]
+    job.forms_there = forms_there
+    return dict(rows=rows, admitted=(job.regression_watch.load_admission(ROOT) if dumb else job.load_admission()),
                 skip=job.regression_watch.retake_sitting_dirs(ROOT), session_cells=job.load_session_cells(), session_gate=job.load_session_gate())
 
 

@@ -283,16 +283,16 @@ class Nights(Bench):
         self.assertEqual(self.night(day=1)[1], reason, "the next night asks again, and nothing was held against the release")
         # too long by its pinned rows: its lines are not what keeps it, and the ledger has the length of the list as it is
         self.nb.lengths.update(launches={f"litert-lm/cpu m/{m} {t}|1": [2500.0] for m in ("a1", "a2") for t in ("short-chat", LONG)})
-        self.assertIn("a: too long for a night (~18h04m, ", self.night(day=2)[1], "24 launches, and one for each of the twins' caches")
+        self.assertIn("a: too long for a night (~19h27m, ", self.night(day=2)[1], "24 launches, and one for each of the twins' caches")
         self.assertEqual([name for name, *_ in self.runs], ["b", "x"])
 
     def test_a_run_has_the_time_its_lines_need(self):
-        # a: 12 pinned launches of 10 minutes, 12 of their twins and one for each of the two caches that the twins build in every
-        # run, so 26 twelfths of its half of the phone's 6 hours; x has none
+        # a: 12 pinned launches of 10 minutes, 12 of their twins and one for each of the four caches that the twins build in every
+        # run (two files, two contexts), so 28 twelfths of its half of the phone's 6 hours; x has none
         self.nb.lengths.update(launches={f"litert-lm/cpu m/{m} {t}|1": [600.0] for m in ("a1", "a2") for t in ("short-chat", LONG)})
         with_lines = self.night()[1]
         limits = {name: self.limits[f] / 3600 for name, f in (("a", self.a), ("x", self.x))}
-        self.assertEqual((with_lines, round(limits["a"], 1), limits["x"]), ("ok", 6.5, 1.0))
+        self.assertEqual((with_lines, round(limits["a"], 1), limits["x"]), ("ok", 7.0, 1.0))
 
     def test_a_lists_length_is_its_own(self):
         """Two lists have the same model at other bits, so rows of one name, and the second rests longer: what the first one takes
@@ -322,7 +322,7 @@ class Nights(Bench):
         self.night(day=2)
         after = plan(3)
         # 12 and 3 launches of 10 minutes, and one for each cache
-        self.assertEqual([before[f] - after[f] for f in (self.a, self.b, self.x)], [140, 40, 0])
+        self.assertEqual([before[f] - after[f] for f in (self.a, self.b, self.x)], [160, 40, 0])
 
     def test_a_phone_that_runs_the_snapdragon_file(self):
         """Its llama.cpp rows run another file of the release than the list says: every word of the job to the runner has the name of the
@@ -369,6 +369,15 @@ class Nights(Bench):
         self.nb.lengths.update(launches={f"llama.cpp/cpu m/{m} short-chat|1": [2000.0] for m in ("a1", "a2")})
         self.night(day=4)
         self.assertEqual(given()[0], (0, {name: "no-time"}))
+
+    def test_the_plan_reads_which_caches_are_there_from_the_records(self):
+        record = {"device": self.nb.dev["identifier"], "runtime": "litert-lm-cpu", "model_file": "m_a1_a1.litertlm", "engine_artifact": "e",
+                  "context_tokens": "2048"}
+        args = argparse.Namespace(cells=None, part=None, one_part=True, line=True, rerun_files={}, skip_tonight=set(), profile=False)
+        for rows, forms in (([record, dict(record, device="another")], ["litert-lm-cpu|m_a1_a1.litertlm|e|2048"]), ([], None)):
+            with self.nb.on(MONDAY, load_rows=lambda path=None, _rows=rows: _rows):
+                s = dj.planned_sitting(self.nb.schedule, "nb", self.nb.dev, args, {"window_halves": True}, send=False)
+            self.assertEqual(s.hist["forms"], forms)
 
     def test_the_night_has_one_budget_for_all_its_lists(self):
         # its launches take 460 s more: list a uses the night's 30 minutes up with the fourth, list b runs without its line

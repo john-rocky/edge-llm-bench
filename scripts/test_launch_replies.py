@@ -121,11 +121,11 @@ class Lists(unittest.TestCase):
         lengths = {f"litert-lm/cpu {Q17} short-chat|1": 204, f"litert-lm/cpu {Q17} {LONG}|1": 196, "llama.cpp unsloth/Qwen3-1.7B-GGUF short-chat|1": 134}
         whole = 60 + 3 * (204 + 196 + 134)
         added = 3 * ((84 + 120) + 120 + (14 + 120))
-        cache = 204 + 84 + 120                      # LiteRT-LM's cache goes by the context, which a short chat names now
+        cache = 0       # LiteRT-LM's goes by the context, and the short chat names the long prompt's now
         st, sitting = self.plan(text, lengths, rounds=whole)
         self.assertEqual(sitting.start_length(st), whole + added + cache)
         # after its first run with two replies the log has it all
-        st, sitting = self.plan(text, {k: v + 200 for k, v in lengths.items()}, passes=2, rounds=whole + added + cache)
+        st, sitting = self.plan(text, dict(zip(lengths, (408, 316, 268))), passes=2, rounds=whole + added + cache)
         self.assertEqual(sitting.start_length(st), whole + added + cache)
         # another list has run one of its rows since, with two replies: the older run of this list lacks no more than it did
         st, sitting = self.plan(text, lengths, rounds=whole)
@@ -163,6 +163,10 @@ class Lists(unittest.TestCase):
             self.assertEqual(sitting.run_lengths(alone)[0] - sitting._builds(alone, {}), 60 + whole / 2, more)
             self.assertEqual(sitting.beside_growth(st), sitting.start_length(st) / sitting.run_lengths(alone)[0], more)
             self.assertEqual(sitting._builds(alone, {}) * 2, caches, more)
+        # a log of one reply that had the line already: every launch it had gets its second reply once
+        beside = f"{label} beside=v9.9.9"
+        st, sitting = self.plan(rows, {f"{label}|1": 173, f"{beside}|1": 173}, rounds=60 + 6 * 173, runs={f"{label}|1": 3, f"{beside}|1": 3})
+        self.assertEqual(sitting.start_length(st) - sitting._builds(st, {}), 60 + 6 * now)
         # hours written for the pinned row, no log: the line takes as long as the row does by them
         st, sitting = self.plan(rows, {}, hours=1.0)
         self.assertEqual(sitting.start_length(st) - sitting._builds(st, {}), 2 * (3600 + 3 * (180 + 120)))
@@ -178,40 +182,42 @@ class Lists(unittest.TestCase):
                 self.assertEqual(sitting.length((label, 1), {}, st), takes, what)
 
     def test_a_cache_is_built_once(self):
-        """The launch that builds an engine's cache counts for nothing and one more is made: once for a file and a context."""
-        short = [f"litert-lm {Q17} short-chat backend=cpu", f"litert-lm {Q17} short-chat-2 backend=cpu"]
-        labels = [f"litert-lm/cpu {Q17} {task}" for task in ("short-chat", "short-chat-2")]
-        named, npu = f"litert-lm {Q17} {LONG} backend=cpu context-tokens=2048", f"litert-lm {Q17} short-chat backend=npu"
+        """The launch that builds an engine's cache counts for nothing and one more is made: once for a file and a context, whichever
+        of its rows it is. A short chat names the context of the long prompt, so the one finds the other's."""
+        short, named = f"litert-lm {Q17} short-chat backend=cpu", f"litert-lm {Q17} {LONG} backend=cpu context-tokens=2048"
+        alone, npu = f"litert-lm {E2B} short-chat backend=cpu", f"litert-lm {Q17} short-chat backend=npu"
         gpu = "llama.cpp unsloth/Qwen3-1.7B-GGUF short-chat file=x.gguf backend=gpu engine-build=b13368-snapdragon"
         cpu = "llama.cpp unsloth/Qwen3-1.7B-GGUF short-chat file=x.gguf"
-        all_labels = [*labels, f"litert-lm/cpu {Q17} {LONG}", f"litert-lm/npu {Q17} short-chat",
+        chat, long_one, other = f"litert-lm/cpu {Q17} short-chat", f"litert-lm/cpu {Q17} {LONG}", f"litert-lm/cpu {E2B} short-chat"
+        all_labels = [chat, long_one, other, f"litert-lm/npu {Q17} short-chat",
                       "llama.cpp/gpu unsloth/Qwen3-1.7B-GGUF short-chat", "llama.cpp unsloth/Qwen3-1.7B-GGUF short-chat"]
-        rows = [*short, named, npu, gpu, cpu]
+        rows = [short, named, alone, npu, gpu, cpu]
         for lengths, passes, caches in (
-                ({f"{label}|1": 200 for label in all_labels}, 1, [short]),                  # only the short chats' has a new name
+                ({f"{label}|1": 200 for label in all_labels}, 1, [[alone]]),        # a short chat's has a new name, the long prompt's not
+                ({f"{label}|1": 200 for label in all_labels if label != long_one}, 1, [[short, named], [alone]]),
                 ({f"{label}|1": 200 for label in all_labels}, 2, []),
-                ({f"{labels[1]}|1": 200}, 2, [[named], [npu], [gpu]]),                      # one of the two built it for both
-                ({f"{labels[0]}|3": 700}, 2, [[named], [npu], [gpu]])):
+                ({f"{chat}|1": 200}, 2, [[alone], [npu], [gpu]]),                   # one of the two built it for both
+                ({f"{chat}|3": 700}, 2, [[alone], [npu], [gpu]])):
             st, sitting = self.plan(rows, lengths, passes)
             want = sum(max(sitting.length((hold_eta.launch_row("android", *row.split()[:3], dict(x.split("=") for x in row.split()[3:]))[0], 1), {}, st)
                            for row in group) for group in caches)
             self.assertEqual(sitting._builds(st, {}), want, (lengths, passes))
         # a list that ran last in a log older than those the launches are read from: its own launches of then
-        for passes, row, there in ((2, short[0], True), (1, short[0], False), (1, named, True)):
+        for passes, row, there in ((2, short, True), (1, short, False), (1, named, True)):
             st, sitting = self.plan([row], {}, passes, rounds=2000)
             self.assertEqual(sitting._builds(st, {}) == 0, there, (passes, row))
         # a launch of this sitting has built it as well, once it ended
-        st, sitting = self.plan(short[:1], {f"{labels[0]}|1": 200})
+        st, sitting = self.plan([short], {f"{chat}|1": 200})
         # it is part of the list's time until its first round is through: the runner makes it in that one
         now, caches = datetime.datetime(2026, 12, 28, 2), st.caches
         with_it, st.caches = sitting.stage_split(st, now, {})[0], {}
         without, st.caches = sitting.stage_split(st, now, {})[0], caches
-        self.assertEqual(with_it - without, sitting.length((labels[0], 1), {}, st))
+        self.assertEqual(with_it - without, sitting.length((chat, 1), {}, st))
         st.rounds = 1
         self.assertEqual(sitting.stage_split(st, now, {})[0], without)
         st.rounds = 0
         at = datetime.datetime(2026, 12, 28, 2)
-        st.start, launch = at, hold_eta.Launch(labels[0], at, 1, False)
+        st.start, launch = at, hold_eta.Launch(chat, at, 1, False)
         st.launches.append(launch)
         self.assertGreater(sitting._builds(st, {}), 0)
         launch.end, launch.passes = at, 2
@@ -232,6 +238,53 @@ class Lists(unittest.TestCase):
         opts = {"backend": "cpu", "engine-build": "v9.9.9", "beside": "v9.9.9"}
         lines = [hold_eta.launch_row("android", "litert-lm", Q17, "short-chat", opts)]
         self.assertEqual(week.need(st, lines) - week.need(st), 3 * 346 + 346)
+
+    def test_the_records_say_whether_a_cache_is_there(self):
+        """A cache is of one file, one build of the engine and one context: a new pin's first night builds them all again."""
+        row, label = f"litert-lm {Q17} long-context-1024-gen256 backend=cpu context-tokens=2048", f"litert-lm/cpu {Q17} long-context-1024-gen256"
+        pins = run_cell.load_pins()
+        now = pins["litert-lm"][pins["android_pins"]["litert-lm"]]["litert_lm_advanced_main_sha256"]
+        name = Q17.split("/")[-1] + ".litertlm"
+
+        def builds(row, *records, device="S1"):
+            st, sitting = self.plan([f"{row} file={name}"], {f"{x}|1": 200 for x in (label, f"litert-lm/cpu {Q17} short-chat", f"litert-lm/gpu {Q17} short-chat")})
+            said = [dict(zip(("runtime", "model_file", "engine_artifact", "context_tokens", "device"), r)) for r in records]
+            sitting.hist["forms"] = hold_eta.built_forms(said, device)
+            return sitting._builds(st, {}) > 0
+        this = ("litert-lm-cpu", f"{Q17}_{name}".replace("/", "_"), now, "2048", "S1")
+        self.assertFalse(builds(row, this))
+        for i, other in enumerate(("litert-lm-gpu", "another.litertlm", "0" * 64, "1024", "S2")):
+            of = lambda *r: r[:i] + (other,) + r[i + 1:]  # noqa: B023,E731
+            beside = ("litert-lm-gpu", "x.litertlm", now, "2048", "S1")     # so that the phone has a record at all
+            self.assertTrue(builds(row, of(*this), beside), other)
+        self.assertFalse(builds(row, of(*this)), "a phone without a record of one: by the logs, and this row named its context before")
+        chat = f"litert-lm {Q17} short-chat backend=cpu"
+        self.assertTrue(builds(chat, this[:3] + ("", "S1"), beside), "a short chat's record from before it named its context")
+        self.assertFalse(builds(chat, this), "one context, one cache: the long prompt's launch built it")
+        a_record = dict(zip(("runtime", "model_file", "engine_artifact", "context_tokens", "device"), this))
+        for more, there in (({"task": "short-chat", "source": "litert-lm-cpu_m_short-chat__ctx2048_file0_1.json"}, True),
+                            ({"task": "short-chat", "source": "litert-lm-cpu_m_short-chat__ctx2048_file0__besidev9.9.9_1.json"}, False),
+                            ({"task": "native-benchmark-1024x256"}, False), ({"task": "endurance-30min"}, False)):
+            self.assertEqual(hold_eta.built_forms([{**a_record, **more}], "S1") is not None, there, more)
+
+    def test_a_model_file_that_went_took_its_caches_along(self):
+        """By the words of the phone's own logs, its evening step's too: the file or a cache's marker deleted, the file sent."""
+        a, b = f"{Q17}_a.litertlm".replace("/", "_"), f"{Q17}_b.litertlm".replace("/", "_")
+        at = lambda local: datetime.datetime.fromisoformat(local).astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")  # noqa: E731
+        rows = [dict(device="S1", runtime="litert-lm-cpu", model_file=f, engine_artifact="e", context_tokens="2048", timestamp=at(when))
+                for f, when in ((a, "2026-12-20 03:00:00"), (b, "2026-12-20 03:00:00"), (b, "2026-12-22 03:00:00"))]
+        both, dev = [f"litert-lm-cpu|{f}|e|2048" for f in (a, b)], "/data/local/tmp/llmbench"
+        for name, line, there in (
+                ("s26", f"[2026-12-21 16:52:28] android prune: deleted {dev}/models/{a} (614236160 bytes)", both[1:]),
+                ("s26", f"[2026-12-21 16:52:28] android prune: deleted {dev}/markers/{a}.cpu.e.ctx2048.cachebuilt (0 bytes)", both[1:]),
+                ("s26-evening", f"[2026-12-21 21:02:10] t: sent {a} (0.61 GB in 20s, 30 MB/s)", both[1:]),
+                ("s26-evening", f"[2026-12-21 21:02:10] t: sent {b} (0.61 GB in 20s, 30 MB/s)", both),       # it ran since
+                ("s26-evening", f"[2026-12-21 21:02:10] t: {a} not sent (no answer)", both),
+                ("pixel8a", f"[2026-12-21 16:52:28] android prune: deleted {dev}/models/{a} (614236160 bytes)", both)):
+            with tempfile.TemporaryDirectory() as logs:
+                with open(os.path.join(logs, f"2026-12-21-{name}.log"), "w") as fh:
+                    fh.write(line + "\n")
+                self.assertEqual(hold_eta.built_forms(rows, "S1", hold_eta.files_gone(logs, "s26")), there, line)
 
     def test_a_launch_that_built_a_cache_is_no_longer_owed(self):
         """The runner makes one more launch with it and says "run 1/2": the row has had its launch of the round."""

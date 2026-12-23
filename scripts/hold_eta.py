@@ -633,16 +633,24 @@ class Sitting:
     def _builds(self, st, own, had=None):
         """Seconds of the launches that only build an engine's cache: one for each cache that is not there yet, and it counts for
         no number, so the runner makes one more (run_cell.py). The caches of a newer release's lines go after each run. `had`:
-        the launches of the run on record that this comes on top of (Stage.owed); it built those of the lines it had."""
+        the launches of the run on record that this comes on top of (Stage.owed), when it made such launches too, which one of a
+        single reply a launch did not: it built those of the lines it had."""
         owed, beside = st.owed(), {r.label: r.beside for r in st.rows or ()}
-        uses = [(then, [label for label in labels if label in beside]) for (then, *_), labels in st.caches.items()]
+        uses = [(form, {label: then for label, then in labels.items() if label in beside}) for (*_, form), labels in st.caches.items()]
         known = {label for _, labels in uses for label in labels}
         # a line that the file does not have yet (PhoneWeek.need) builds one as its pinned row does
-        uses += [(None, [label]) for label, build in beside.items()
+        uses += [(None, {label: None}) for label, build in beside.items()
                  if build and label not in known and label.split(" beside=")[0] in known]
-        lines_in = lambda labels: had and all(had[x, 1] >= owed[x, 1] for x in labels)  # noqa: E731
-        return sum(max(self.length((label, 1), own, st) for label in labels) for then, labels in uses
-                   if labels and not (lines_in(labels) if then is None else any(self._built(label, then, st) for label in labels)))
+        forms, done = self.hist.get("forms"), {x.label for x in st.launches if x.end is not None}
+
+        def there(form, labels):
+            if None in labels.values():
+                return had and all(had[x, 1] >= owed[x, 1] for x in labels)
+            if forms and form:      # the records say it for this very file, build and context, a new pin's first night included
+                return form in forms or not done.isdisjoint(labels)
+            return any(self._built(label, then, st) for label, then in labels.items())
+        return sum(max(self.length((label, 1), own, st) for label in labels) for form, labels in uses
+                   if labels and not there(form, labels))
 
     def rest(self, label, st=None):
         """Seconds the phone rests in one launch of `label`, by the rows of its list `st`; 0 for a label it has no row of. A
@@ -818,9 +826,10 @@ class Sitting:
         for i, took in enumerate(found if st.rows else ()):
             if took:
                 had = made[i] if i < len(made) else None
-                if passes[i:i + 1] == [1]:      # each launch it had takes more now
+                once = passes[i:i + 1] == [1]
+                if once:        # each launch it had takes more now
                     took += sum(n * self._lacks(f"{key[0]}|{key[1]}", key, st) for key, n in (had or st.owed()).items())
-                found[i] = took + (self.changed_rows(st, took, had, own) if had else 0.0) + self._builds(st, own, had)
+                found[i] = took + (self.changed_rows(st, took, had, own) if had else 0.0) + self._builds(st, own, None if once else had)
         return [max(counted, s or 0.0, self.rests(st, st.owed())) for s in found or [None]]
 
     def changed_rows(self, st, took, had, own):
@@ -835,7 +844,7 @@ class Sitting:
             pinned = label.split(" beside=")[0]
             if rests and all(self._known((x, n), own) is None for x in (label, pinned) for n in (runs, 1)):
                 one = max(one, (self.rest(label, st) + self.between(label, st)) * took / rests)
-            was = one if pinned == label else self._known((label, 1), own) or one
+            was = one if pinned == label else self._known((label, 1), own, st) or one     # with all its replies, as `took` is by now
             more += owed[label, runs] * one - had[label, runs] * was
         return more - self.cut_off(st, own)
 
@@ -1033,15 +1042,65 @@ def _cooldowns(cells_path):
         return {}
 
 
+def cache_form(arm, model_file, engine_sum, context):
+    """The name of the cache a LiteRT-LM launch builds, as android/bench/run_cell.py names its marker: another file, another build
+    of the engine or another context has one of its own."""
+    return "|".join((arm, model_file, engine_sum, str(context)))
+
+
+# a line of a phone's logs (its firings' and its evening step's) after which a model file, or the marker of a cache of it, is new or gone
+FILE_GONE = re.compile(r"^\[(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)\] (?:android prune: deleted \S*/(?:models|markers)/(\S+) |\S+: sent (\S+) \()")
+
+
+def files_gone(log_dir, key, n=2 * HISTORY_LOGS):
+    """[(local time, name)] of the model files, and of the markers of their caches (named <file>.<...>), that phone `key` lost or was
+    sent anew, by its `n` newest logs: what was built from such a file before is not there any more."""
+    out = []
+    for path in sorted(glob.glob(os.path.join(log_dir, f"*-{key}.log")) + glob.glob(os.path.join(log_dir, f"*-{key}-evening.log")), reverse=True)[:n]:
+        try:
+            with open(path, errors="replace") as fh:
+                out += [(m[1], m[2] or m[3]) for m in map(FILE_GONE.match, fh) if m]
+        except OSError:
+            continue
+    return out
+
+
+def built_forms(rows, device, gone=()):
+    """The caches that launches on record have built on `device` (cache_form) and that are still there, from the summary's `rows`;
+    None when no record of the device has one: the logs' word counts then. `gone`: files_gone. Not a newer release's lines: their
+    caches lie in that build's own folder and go after each run, so the pin's own are new once it moves there. Not a forced count
+    or an endurance run: their markers name no build and no context (run_cell.py)."""
+    last = {}
+    for r in rows:
+        if (r.get("device") == device and str(r.get("runtime")).startswith("litert-lm-")
+                and r.get("model_file") and r.get("engine_artifact") and r.get("context_tokens")
+                and "__beside" not in (r.get("source") or "") and not (r.get("task") or "").startswith(("native-", "endurance-"))):
+            form = r["model_file"], cache_form(r["runtime"], r["model_file"], r["engine_artifact"], r["context_tokens"])
+            last[form] = max(last.get(form, ""), r.get("timestamp") or "")
+    if not last:
+        return None
+    lost = {f: max((at for at, name in gone if name == f or name.startswith(f + ".")), default="") for f, _ in last}
+    return sorted(form for (f, form), at in last.items() if not lost[f] or _local(at) > lost[f])
+
+
+def _local(stamp):
+    """A record's time (UTC) as the logs write theirs; "" for none."""
+    try:
+        return f"{datetime.datetime.fromisoformat(stamp.replace('Z', '+00:00')).astimezone():%Y-%m-%d %H:%M:%S}"
+    except ValueError:
+        return ""
+
+
 def phone_replies(cells_path, key):
     """What android/bench/run_cell.py does with the text rows of a cells file on the phone `key`, asked of it, so that a changed
-    number of replies or a changed rest is planned as it runs -> ({launch label: Replies}, {(whether launches had it before their
-    logs said how often they reply, a cache an engine builds in its first launch): [labels of the rows that use it]})."""
+    number of replies or a changed rest is planned as it runs -> ({launch label: Replies}, {(a cache an engine builds in its first
+    launch, its cache_form or None): {label of a row that uses it: whether its launches built it before their logs said how often
+    they reply; None for a newer release's, whose caches go after each run}})."""
     folder = os.path.join(ROOT, "android", "bench")
     if folder not in sys.path:
         sys.path.append(folder)
     import run_cell
-    replies, caches = {}, {}
+    replies, caches, pins = {}, {}, run_cell.load_pins()
     rows = [c for c in load_cells(cells_path) if c["platform"] == "android" and not c["exclude"] and not (key and key in c["exclude_on"])]
     rest = [int(c["opts"].get("cooldown", REST_S)) for c in rows if not c["anchor"]] or [REST_S]
     for c in rows:
@@ -1060,7 +1119,12 @@ def phone_replies(cells_path, key):
             there = then > 1 or runtime != "litert-lm" or backend == "npu"      # else the cache goes by the context it now names
             if "beside" in opts:
                 there = None        # its caches go after each run (dashboard_job.drop_beside_caches)
-            caches.setdefault((there, runtime, backend, opts.get("ynnpack"), opts.get("file") or c["model_id"], build, context), []).append(label)
+            form, npu = None, backend == "npu"
+            context = context or (str(run_cell.SHORT_CHAT_CONTEXT) if c["task"] == "short-chat" and not npu else None)
+            engine = pins.get(runtime, {}).get(build or pins.get("android_pins", {}).get(runtime), {}).get("litert_lm_advanced_main_sha256")
+            if engine and context and opts.get("file") and not npu:
+                form = cache_form(arm_of("android", runtime, opts), f"{c['model_id']}/{os.path.basename(opts['file'])}".replace("/", "_"), engine, context)
+            caches.setdefault((runtime, backend, opts.get("ynnpack"), opts.get("file") or c["model_id"], build, context, form), {})[label] = there
     return replies, caches
 
 
