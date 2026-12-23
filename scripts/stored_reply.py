@@ -1,0 +1,340 @@
+"""The reply a run printed, as its record keeps it, and what that reply says of the run's speed: the one rule for every
+table (the summary writes it into run_flags and text_check, and scripts/run_flags.py says what each flag does).
+
+A run gives no number, only the reason, when its reply
+
+  NO_PROMPT   answers an empty message, because the prompt never reached the model (no_prompt);
+  BROKEN      is empty, or broken characters only (broken, fragment);
+  UNCHECKED   failed a check by its beginning alone, and the record keeps no more: nobody can say whether it is any good
+              (verdict).
+
+Its number stands with the reason beside it, and no order is read from it, when its reply
+
+  REPEATS     goes round in circles (repeats);
+  OFF_TASK    never mentions what was asked (off_task);
+  NO_ANSWER   does not answer, as a person read it (READ_BY_HAND): no line of code here can tell.
+
+A coherent reply in another language than the question (language) is a word beside the number, which keeps its order.
+
+Where several engines ran the model and every one has the same reason, the model does it, and their order stands
+(render_leaderboard.settled). A run whose reply ended before its token budget keeps its speed with "the reply
+ended after 58 tokens (limit 256)" beside it, and no order is read from that speed (STOPPED, render_leaderboard.unlike). A record that keeps only the
+beginning of the reply is one nobody checked, never one that passed (NOT_WHOLE).
+
+repeats() reads the whole reply, thinking included:
+
+  1. fewer than half of its pieces of six characters are different (cell_gate.degenerate at 0.5), and
+  2. fewer than NEW_AT_THE_END of the words in the last third of its characters are new to it, numbers aside;
+
+or it ends in a passage of a quarter of its words (SAID_AGAIN) that stands in it before, word for word: a long round of which
+the token budget cut the second turn, so that lines 1 and 2 see a reply that is still half new.
+
+The second line narrows the first: it lets a repetitive healthy reply through, such as a list whose items share their
+beginning and their end, code, or a poem with a refrain, as long as each part says something new. It does not separate
+every loop from every list. A JSON array of like objects, a list of HTML links, a rhyme that grows by a line a verse and
+an answer that says its own plan again word for word still read as stuck (test_stored_reply.py); on the stored replies of
+2026-12-23 it takes no healthy one.
+"""
+import functools
+import os
+import re
+import sys
+import unicodedata
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "android", "bench"))
+from cell_gate import degenerate  # noqa: E402
+from parsers import (RE_LLAMA_BRACKET, RE_LLAMA_LOG, RE_ORTGENAI_OUTPUT, litert_reply,  # noqa: E402
+                     llama_cli_reply, text_integrity)
+import run_flags  # noqa: E402
+from run_flags import BROKEN, LANGUAGE, NO_ANSWER, NO_PROMPT, OFF_TASK, REPEATS, UNCHECKED  # noqa: E402
+
+SCAN_MAX_BYTES = 20_000_000     # content scans skip larger files
+SAMPLE, KEPT = 200, 4000        # the characters outputSample keeps: most runners' cut, and the app's longest reply
+TASKS = ("short-chat", "long-context-")     # the tasks whose reply is one text to one question
+PROMPTS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "prompts", "text")
+STOPPED, NOT_WHOLE = "reply-stopped-{}-of-{}", "reply-not-kept-whole"   # the run counts
+NEW_AT_THE_END = 0.12
+SAID_AGAIN, PASSAGE = 0.25, 20      # the share of a reply's words, and the fewest words. On the stored replies of 2026-12-23: 0.39 in the one it is for, 0.13 in the next
+RE_WORD = re.compile(r"[^\W\d_]+")
+RE_TAG = re.compile(r"<[^<>\s]*>")      # </think>, <pad>, <|im_end|>
+RE_PORTUGUESE = re.compile(r"\b(?:não|você|uma|em|são|é|inteligência)\b", re.I)      # no Spanish word among them
+RE_GLUED = re.compile(r"([A-Za-z]{2,40}?)\1{7,}")
+# a reply that starts by saying that the model cannot do what was asked
+RE_REFUSES = re.compile(r"\W*(?:I(?:'m|\u2019m| am) (?:sorry|unable)|I (?:cannot|can't|can\u2019t|can not)|as an? (?:\w+ )?language model)\b", re.I)
+RE_LITERT_LOG = re.compile(r"^└ .*\n?", re.M)     # the second line of a LiteRT log entry, on the console with the reply
+NUMBERS = frozenset(
+    "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen "
+    "nineteen twenty first second third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth thirteenth "
+    "fourteenth fifteenth sixteenth seventeenth eighteenth nineteenth twentieth".split())
+
+
+def read_text(path, limit=SCAN_MAX_BYTES):
+    """A text file's content, or None when it is binary (NUL in the first 8 KB), too big or
+    unreadable."""
+    try:
+        if os.path.getsize(path) > limit:
+            return None
+        with open(path, "rb") as fh:
+            data = fh.read()
+    except OSError:
+        return None
+    if b"\0" in data[:8192]:
+        return None
+    return data.decode("utf-8", "replace")
+
+
+def new_at_the_end(reply):
+    """The share of the words in the last third of a reply's characters that it did not use before; 0 where no word is
+    left there, only signs or numbers. Its very last word may be cut by the token budget and is left out, and so are
+    numbers: an item's number is new in a stuck list too."""
+    reply = reply.strip()
+    words = [(m.start(), m.group().lower()) for m in RE_WORD.finditer(reply)][:-1]
+    third = len(reply) * 2 // 3
+    before = {word for at, word in words if at < third}
+    end = [word for at, word in words if at >= third and word not in NUMBERS]
+    return len(set(end) - before) / len(end) if end else 0.0
+
+
+def said_again(words):
+    """How many words at the end of a reply stand earlier in it in the same order, one after the other; numbers are no words."""
+    text, low, high = f" {' '.join(words)} ", 0, len(words)
+    while low < high:       # what holds for a passage holds for its end
+        n = (low + high + 1) // 2
+        passage = f" {' '.join(words[-n:])} "
+        low, high = (n, high) if text.find(passage) < len(text) - len(passage) else (low, n - 1)
+    return low
+
+
+def repeats(reply):
+    """Whether a reply goes round in circles: the module's lines, or one word again and again ("1. [Item 1] 2. [Item 2]")."""
+    words = [word.lower() for word in RE_WORD.findall(reply)][:-1]       # the last one may be cut
+    return ((len(words) > 9 and len(set(words)) == 1) or (degenerate(reply, 0.5) and new_at_the_end(reply) < NEW_AT_THE_END)
+            or said_again(words) >= max(PASSAGE, SAID_AGAIN * len(words)))
+
+
+def latin(reply):
+    """Whether a reply is written in the prompt's letters, most of it."""
+    letters = [ch for ch in reply if ch.isalpha()]
+    return 2 * sum(map(str.isascii, letters)) > len(letters)
+
+
+READ_BY_HAND = {"I'm an AI language model, and I'm here to help you. How can I assist you today?": NO_ANSWER}
+
+
+def language(reply):
+    """The flag of a reply in one of the two other languages in which models have answered the English prompts, as a list ([] = none)."""
+    letters = [ch for ch in reply if ch.isalpha()]
+    words = {"Chinese": 2 * sum("\u4e00" <= ch <= "\u9fff" for ch in letters) > len(letters),
+             "Portuguese": len(RE_PORTUGUESE.findall(reply)) > 3}
+    return [flag for flag, name in LANGUAGE.items() if words[name]]
+
+
+def broken(reply):
+    """Whether a reply is empty or broken characters only: no word beside its tags, one sign again and again, or most of it one
+    piece of a word again and again with nothing between ("[nodeelehandlinghandlinghandling")."""
+    reply = RE_TAG.sub(" ", reply)
+    glued = max(map(len, (m[0] for m in RE_GLUED.finditer(reply))), default=0)
+    return not RE_WORD.search(reply) or len(set("".join(reply.split()))) == 1 or 2 * glued > len(reply)
+
+
+def fragment(reply):
+    """Whether a whole reply is one string without a space, as ".setVertical-align-center": no sentence, so no answer. Asked of
+    the prompt's letters only, since Chinese and Japanese have no spaces."""
+    return latin(reply) and len(RE_TAG.sub(" ", reply).split()) == 1
+
+
+@functools.lru_cache(maxsize=None)
+def prompt_words(task):
+    """How many words the prompt of a text task has (prompts/text/<task>.txt). For a long context without a file, half the tokens
+    its name says: a word of these prompts is 1.5 tokens and more. None for any other task."""
+    text, size = read_text(os.path.join(PROMPTS, f"{task}.txt")), re.match(r"long-context-(\d+)", task or "")
+    return len(re.findall(r"\w+", text)) if text is not None else int(size.group(1)) // 2 if size else None
+
+
+@functools.lru_cache(maxsize=None)
+def task_budgets():
+    """{text task: its token budget} (prompts/text/budgets.tsv)."""
+    lines = (read_text(os.path.join(PROMPTS, "budgets.tsv")) or "").splitlines()
+    return {task: int(tokens) for task, tokens in (line.split("\t") for line in lines if line.strip())}
+
+
+def no_prompt(rec):
+    """Whether the prompt did not reach the model: the engine counted no more prompt tokens than the prompt has words. A word
+    is a token at least and a full stop is one more, so the text cannot have been in there. What is counted is the chat
+    markup around an empty message."""
+    tokens, words = (rec.get("metrics") or {}).get("promptTokenCount"), prompt_words(rec.get("task"))
+    return tokens is not None and words is not None and tokens <= words
+
+
+def off_task(reply, whole=True):
+    """Whether a reply names nothing of what was asked (parsers.text_integrity's subject). Asked only of a reply in the prompt's
+    letters, since the subject is looked for in English, and of a beginning only where the model refuses: any other model can
+    name the subject later."""
+    return latin(reply) and not text_integrity(reply)["taskTerms"] and bool(whole or RE_REFUSES.match(RE_TAG.sub(" ", reply)))
+
+
+def stopped(rec):
+    """(generated tokens, token budget) of a run whose reply ended before its budget, else None. One token less is the
+    whole budget: ExecuTorch and ONNX Runtime do not count the token the prompt gives. The budget is the record's own, else
+    the task's; a record without a token count (llama-cli prints none) says nothing."""
+    made = (rec.get("metrics") or {}).get("generatedTokenCount")
+    budget = ((rec.get("parameters") or {}).get("maxTokens") or (rec.get("conditions") or {}).get("outputTokenBudget")
+              or task_budgets().get(rec.get("task")))
+    return (made, budget) if made and budget and made < budget - 1 else None
+
+
+def cut_sample(sample):
+    """Whether an outputSample may be only the beginning of the reply: it is as long as a runner cuts it, in code points
+    (the Python runners) or in the characters a reader sees (the app: a combining mark, a joiner and what it joins, a
+    skin tone or the line feed of a CR LF adds none)."""
+    seen = sum(not (unicodedata.category(ch) in ("Mn", "Me", "Mc") or ch in "\u200c\u200d" or "\U0001f3fb" <= ch <= "\U0001f3ff"
+                    or before == "\u200d" or before + ch == "\r\n")
+               for before, ch in zip(" " + sample, sample))
+    return SAMPLE in (len(sample), seen) or len(sample) >= KEPT
+
+
+def files_of(path, name):
+    """Where a file that the record at `path` names may lie: beside the record (its own path there, or its name alone),
+    or at the results/raw/ path the Mac runners write, in the tree the record lies in."""
+    base = os.path.dirname(os.path.abspath(path))
+    yield os.path.join(base, name)
+    yield os.path.join(base, os.path.basename(name))
+    mark = os.path.join("results", "raw") + os.sep
+    if mark in name and mark in base + os.sep:
+        yield os.path.join((base + os.sep).partition(mark)[0], mark, name.partition(mark)[2])
+
+
+def stored(path, rec, read=read_text):
+    """(where, reply, whole) of the reply a record's run printed; (None, None, False) when nothing keeps it. whole: up
+    to the reply's end. Read from the record's own whole copy, the text file it names, its outputSample, which most
+    runners cut, or its engine log, by the runner's own parsers."""
+    for key in ("decodedText", "response"):
+        if isinstance(rec.get(key), str):
+            return key, rec[key], True
+    prov = rec.get("provenance") or {}
+    for p in files_of(path, prov["decodedText"]) if prov.get("decodedText") else ():
+        text = read(p)
+        if text is not None:
+            return os.path.basename(p), text, True
+    sample = rec.get("outputSample")
+    if sample is not None:
+        return "outputSample", sample, not cut_sample(sample)
+    where, reply = from_log(path, rec, read) if prov.get("rawLog") else (None, None)
+    return where, reply, reply is not None
+
+
+def from_log(path, rec, read):
+    """(the engine log's name, the reply read out of it); (None, None) without a log this knows how to read."""
+    p = os.path.join(os.path.dirname(path), os.path.basename(rec["provenance"]["rawLog"]))
+    text = read(p)
+    if text is None:
+        return None, None
+    rt = rec.get("runtime") or ""
+    if rt.startswith("llama.cpp"):
+        reply = llama_reply(text)
+        return (None, None) if reply is None else (os.path.basename(p), reply)
+    if rt.startswith("onnxruntime-genai"):
+        m = RE_ORTGENAI_OUTPUT.findall(text)
+        return (os.path.basename(p), m[-1].strip()) if m else (None, None)
+    if rt.startswith("litert-lm"):
+        out = text.split("===ENGINE_OUTPUT===", 1)[-1]
+        if re.search(r"^.* Running single-turn conversation\s*$", out, re.M):
+            return os.path.basename(p), RE_LITERT_LOG.sub("", litert_reply(text))
+        return os.path.basename(p), litert_main_reply(out)
+    return None, None
+
+
+def flags(path, rec, read=read_text):
+    """The run flags a text task's record gets from its reply (the module's list), one reason at most, and its
+    language. What is left of a cut reply can still show that it repeats itself, is broken or refuses, never that it does not."""
+    if not str(rec.get("task") or "").startswith(TASKS):
+        return []
+    _, reply, whole = stored(path, rec, read)
+    known = reply is not None
+    # the first one is the cause: a model that got no prompt answers anything
+    reason = [flag for flag, hit in ((NO_PROMPT, lambda: no_prompt(rec)), (BROKEN, lambda: known and broken(reply)),
+                                     (REPEATS, lambda: known and repeats(reply)), (BROKEN, lambda: whole and fragment(reply)),
+                                     (OFF_TASK, lambda: known and not language(reply) and off_task(reply, whole)),
+                                     (NO_ANSWER, lambda: whole and READ_BY_HAND.get(reply.strip()) == NO_ANSWER)) if hit()][:1]
+    spoken = language(reply) if known and reason not in ([NO_PROMPT], [BROKEN]) else []
+    return reason + spoken + ([STOPPED.format(*stopped(rec))] if stopped(rec) else []) + ([] if whole or reason else [NOT_WHOLE])
+
+
+def run_flags_of(path, rec, read=read_text):
+    """Every flag of a run: those of its record (run_flags.flags_of) and those of its reply."""
+    found = flags(path, rec, read)
+    return list(dict.fromkeys([f for f in run_flags.flags_of(rec) if not _outdone(f, found)] + found))
+
+
+def _outdone(flag, found):
+    """Whether what the reply shows (`found`) overrules a flag of the runner's check or the session check's screen. Both count
+    words and look for the subject in English only, so a reply with words in it that repeats itself is not empty, and one
+    read here is off the question only when off_task says so. The screen, which gives reply-off-task, read no more of a reply
+    than the record keeps; the runner's check read all of it."""
+    same = run_flags.SAME.get(flag, flag)
+    return (same == BROKEN and REPEATS in found) or (same == OFF_TASK and OFF_TASK not in found
+                                                     and (NOT_WHOLE not in found or flag == OFF_TASK))
+
+
+def verdict(check, found):
+    """The summary's text_check of a run: `check`, the verdict of the runner or the screen, set right by the flags of its reply.
+    "FAIL:<reasons>" = no number; "MARKED:<reasons>" = the number stands with them beside it, in no order; "" = not checked."""
+    said = check.partition(":")[2].split(",") if check.startswith("FAIL") else []
+    reasons = {}        # one name for each: {what it means: the name it had first}
+    for flag in [f for f in said if not _outdone(f, found)] + why(found):
+        reasons.setdefault(run_flags.SAME.get(flag, flag), flag)
+    ends = [flag for flag in reasons.values() if not run_flags.counts(flag)]
+    told = [reason for reason, flag in reasons.items() if run_flags.counts(flag)]
+    if said and not reasons and NOT_WHOLE in found:
+        ends = [UNCHECKED]
+    return "FAIL:" + ",".join(ends) if ends else "MARKED:" + ",".join(told) if told else "" if said else check
+
+
+def why(found):
+    """The flags among `found` that say something against the reply: they take the number away, or every order from it."""
+    return [flag for flag in found if flag in run_flags.SAID]
+
+
+# llama-cli b8999 between its prompt echo and the reply: a spinner drawn with backspaces
+RE_SPINNER = re.compile(r"(?:[|/\\ -]\x08)+")
+RE_LLAMA_PRINT = re.compile(r"^\w+_print: ")
+
+
+def llama_reply(text):
+    """The reply llama-cli printed: after its prompt echo ("> …", the first 500 bytes and
+    " ... (truncated)" for a long prompt) and the backspace spinner that follows it, up to the
+    "[ Prompt: … ]" line, its *_print: lines (common_memory_breakdown_print) and -lv 4 log lines
+    taken out. Without the spinner, android/bench/parsers.llama_cli_reply; None without an echo (a
+    launch that never got so far)."""
+    out = text.split("===ENGINE_OUTPUT===", 1)[-1]
+    stop = RE_LLAMA_BRACKET.search(out)
+    out = out[:stop.start()] if stop else out
+    echo = re.search(r"(?m)^> ", out)
+    if not echo:
+        return None
+    spin = RE_SPINNER.search(out, echo.start())
+    if not spin:
+        # the echo of a long prompt has several lines and ends with these words; the parser cuts its first line only
+        return llama_cli_reply(text).rpartition(" ... (truncated)")[2].strip()
+    kept = [RE_LLAMA_LOG.sub("", ln) for ln in out[spin.end():].splitlines()
+            if not RE_LLAMA_PRINT.match(ln)]
+    return "\n".join(kept).strip()
+
+
+# the on-device sampler's lines run_cell.py interleaves with the engine's console
+RE_SAMPLER_LINE = re.compile(r"^(?:[A-Za-z_]+:\t.*|CPU[A-Z]+ .*|[A-Z_]+ policy\d.*)$")
+RE_ENGINE_LOG_LINE = re.compile(r"^(?:INFO|WARNING|ERROR|VERBOSE|DEBUG): .*$|^[IWEF]\d{4} \d\d:\d\d:")
+
+
+def litert_main_reply(out):
+    """The reply litert_lm_main's short-chat launch streamed: between its input_prompt line and
+    the column-zero BenchmarkInfo marker (android/bench/parsers.py module doc), the engine's and
+    the sampler's log lines taken out."""
+    start = re.search(r"^input_prompt: .*$", out, re.M)
+    body = out[start.end():] if start else out
+    stop = re.search(r"(?m)^BenchmarkInfo:\s*$", body)
+    body = body[:stop.start()] if stop else body
+    kept = [ln for ln in body.splitlines()
+            if not RE_SAMPLER_LINE.match(ln) and not RE_ENGINE_LOG_LINE.match(ln)]
+    return "\n".join(kept).strip()
