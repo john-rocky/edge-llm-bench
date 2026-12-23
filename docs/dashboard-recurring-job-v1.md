@@ -457,7 +457,7 @@ size of the files (`part_gb`, `docs/model-list.md`), small enough to go to the p
 `expected_hours` is the sum of its launches, each as long as the phone's logs show; a llama-bench row has two launches a run.
 
 The 1,024 / 256 protocol task, 1,024 tokens in and 256 out with each runtime's own benchmark and warm runs, is in every week since
-2026-12-23. Each Android phone's extra files begin with its lists (`matrices/dashboard-native-v1-android-{e2b,b1,b2}.cells`,
+2026-12-23. Each Android phone's extra files begin with its lists (`matrices/dashboard-native-v1-android-{e2b,t,b1,b2}.cells`,
 tags `-native-e2b` and so on; the two 4B ones not on the Pixel 8a, and Gemma 4 E4B with llama.cpp not on the Pixel 11 Pro, where it
 writes under one token a second after a long input), then ExecuTorch, then ONNX Runtime GenAI (not on the
 Pixel 8a, whose free space it would take from other runs), then what the phone ran before, and on the S26 last the per-model NPU and Adreno lists of the same task (`-npu1k-<model>`). The iPhone
@@ -467,8 +467,9 @@ When a night is lost, that week leaves out the runs at the end of the phone's or
 runs, the job takes its entry's `expected_hours` for it (`scripts/hold_eta.py`), so that it starts none that
 would end past `release_by`.
 
-Of the lists `t` and `a` the phones take only Gemma 4 E2B (`-native-e2b`) since the same day: the other models of the two
-run the task at the same bits on both runtimes in the tracked parts. The two files stay for runs by hand.
+Of the list `a` the phones take only Gemma 4 E2B (`-native-e2b`) since the same day: its other models run the task at the
+same bits on both runtimes in the tracked parts. The file stays for runs by hand. Of Qwen3.5 0.8B and LFM3 1.7B the tracked
+parts hold the 8-bit files alone: list `t` has their 4-bit ones and runs whole on all three phones (`-native-t`).
 
 **A week that does not hold every run** (2026-12-23). By these lengths the S26's week is a few hours over what seven
 nights hold. After the set, the entries marked `every_week` (the 1,024 / 256 lists) therefore run first, in their order,

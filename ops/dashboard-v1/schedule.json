@@ -261,6 +261,15 @@
           "_doc": "Gemma 4 E2B on the 1,024 / 256 protocol task (since 2026-12-23), its own tagged session (-native-e2b); the other models of splits t and a take the task at the same bits in the tracked parts. expected_hours 1.4: the E2B share of -native-a's estimate. min_free_gb: its two files, the CPU weight cache and the anchor's GGUF."
         },
         {
+          "cells": "matrices/dashboard-native-v1-android-t.cells",
+          "tag": "native-t",
+          "min_free_gb": 6.6,
+          "expected_hours": 2.2,
+          "timeout_hours": 4,
+          "every_week": true,
+          "_doc": "Qwen3.5 0.8B and LFM3 1.7B on the 1,024 / 256 protocol task (every week since 2026-12-23), its own tagged session (-native-t). expected_hours 2.2: its sitting of 2026-12-23, 07:06 to 09:17, block re-runs included. min_free_gb 6.6: the files of the text half t."
+        },
+        {
           "cells": "matrices/dashboard-native-v1-android-b1.cells",
           "tag": "native-b1",
           "min_free_gb": 10,
@@ -474,6 +483,15 @@
           "_doc": "Gemma 4 E2B on the 1,024 / 256 protocol task (since 2026-12-23), its own tagged session (-native-e2b); the other models of splits t and a take the task at the same bits in the tracked parts. expected_hours 1.6: its launches counted on this phone take 1.43 h. min_free_gb: its two files, the CPU weight cache and the anchor's GGUF."
         },
         {
+          "cells": "matrices/dashboard-native-v1-android-t.cells",
+          "tag": "native-t",
+          "min_free_gb": 6.6,
+          "expected_hours": 2.1,
+          "timeout_hours": 4,
+          "every_week": true,
+          "_doc": "Qwen3.5 0.8B and LFM3 1.7B on the 1,024 / 256 protocol task (every week since 2026-12-23), its own tagged session (-native-t). expected_hours 2.1: no run on this phone yet; 1.1 h for its launches and cooldowns counted without a re-run, partly at the S26's speeds, and what re-runs added on the two other phones. min_free_gb 6.6: the files of the text half t."
+        },
+        {
           "cells": "matrices/dashboard-executorch-v1-android.cells",
           "tag": "executorch",
           "min_free_gb": 6.5,
@@ -572,6 +590,15 @@
           "timeout_hours": 3,
           "every_week": true,
           "_doc": "Gemma 4 E2B on the 1,024 / 256 protocol task (since 2026-12-23), its own tagged session (-native-e2b); the other models of splits t and a take the task at the same bits in the tracked parts. expected_hours 1.4: the E2B share of -native-a's estimate. min_free_gb: its two files, the CPU weight cache and the anchor's GGUF."
+        },
+        {
+          "cells": "matrices/dashboard-native-v1-android-t.cells",
+          "tag": "native-t",
+          "min_free_gb": 6.6,
+          "expected_hours": 1.9,
+          "timeout_hours": 4,
+          "every_week": true,
+          "_doc": "Qwen3.5 0.8B and LFM3 1.7B on the 1,024 / 256 protocol task (every week since 2026-12-23), its own tagged session (-native-t). expected_hours 1.9: its sitting of 2026-12-20, 13:26 to 15:19, two block re-runs included. min_free_gb 6.6: the files of the text half t."
         },
         {
           "cells": "matrices/dashboard-native-v1-android-b1.cells",

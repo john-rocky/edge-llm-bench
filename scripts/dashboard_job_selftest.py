@@ -3152,9 +3152,9 @@ def parts_cases(tmp, dj):
 
     # the 1,024 / 256 protocol task: each phone's extra files begin with its lists, and together they carry every row of
     # the Android protocol list (less what the phone's exclude-on= drops); the tracked parts
-    # take the task for the models of lists t and a, Gemma 4 E2B apart, at the same bits on every runtime
+    # take the task for the models of list a, Gemma 4 E2B apart, at the same bits on every runtime
     protocol = payload_rows("matrices/dashboard-protocol1024-v1-android.cells")
-    for key, tags in (("s26", ["e2b", "b1", "b2"]), ("pixel8a", ["e2b"]), ("pixel11pro", ["e2b", "b1", "b2"])):
+    for key, tags in (("s26", ["e2b", "t", "b1", "b2"]), ("pixel8a", ["e2b", "t"]), ("pixel11pro", ["e2b", "t", "b1", "b2"])):
         extra = [e["cells"] for e in real["devices"][key]["extra_cells"]]
         lists, parts = extra[:len(tags)], [f for f in extra if "-tracked-v1-android-" in f]
         rows = [r for f in lists for r in payload_rows(f)]
