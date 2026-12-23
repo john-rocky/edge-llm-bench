@@ -2317,6 +2317,27 @@ class HistoryPage(unittest.TestCase):
         self.assertNotIn("No number", text)
         self.assertIn(f"{why[0].upper()}{why[1:]}.", self.page())
 
+    def test_a_note_of_the_list_hides_no_failure(self):
+        """Two rows of one model, runtime and processor: one that the list leaves out and one that is measured and stops."""
+        row = "android llama.cpp ggml-org/Qwen3-0.6B-GGUF native-benchmark-1024x256 backend=gpu "
+        note = {"row": row + "exclude=no-public-file-with-the-same-bits", "reason": "no public file with the same bits"}
+        failure = {"row": row + "file=Qwen3-0.6B-Q4_0.gguf", "reason": "the runtime stopped with an error"}
+        for run, rows in enumerate(([note, failure], [failure, note]), 1):
+            self.results.session(f"2026-12-{run + 8:02d}", [self.ours], run=f"{run:04d}", rows_without_number=rows)
+            text, changes = self.digest()
+            self.assertEqual([(m["reason"], m["never"]) for m in changes["without_number"]], [(failure["reason"], False)])
+            self.assertIn("No number for 1 row: llama.cpp", text)
+
+    def test_a_row_that_the_list_leaves_out_is_not_one_that_is_gone(self):
+        """The sitting has its own copy of the list, with a row that was never to be run."""
+        ours = "android litert-lm litert-community/Qwen3-0.6B native-benchmark-1024x256 backend=gpu file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm"
+        why = "no public file with the same bits"
+        note = "android llama.cpp ggml-org/Qwen3-0.6B-GGUF native-benchmark-1024x256 backend=gpu exclude=" + why.replace(" ", "-")
+        for run, said in enumerate(([], [{"row": note, "reason": why}]), 1):
+            name = self.results.session(f"2026-12-{run + 8:02d}", [self.ours], run=f"{run:04d}", list={"file": "week.cells"}, rows_without_number=said)
+            self.note(name, "list.cells", ours, note)
+            self.assertEqual([(m["reason"], m["never"]) for m in self.digest()[1]["without_number"]], [(why, True) for _ in said])
+
     def test_a_row_that_is_gone_is_named(self):
         """A row that left no record and no reason, by the list of its sitting or by the run before."""
         rows = ["android litert-lm litert-community/Qwen3-0.6B native-benchmark-1024x256 backend=gpu file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm",

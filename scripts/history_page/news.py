@@ -685,7 +685,8 @@ def missing(folder, lines, last):
     entry names its version: a new release that stops beside the old one must not pass as if all went well. Where no version has
     one, a release is named only if it alone was asked for that row, and a build of one's own always. A row that left no record and no
     reason is one too: nobody would see that it is gone. So is a version whose every run ended early or failed the text check. never: the
-    device cannot run it at all, or its own list says of the runtime alone, with no file and no processor, why there is nothing to run (listed: true for every task). cut: the
+    device cannot run it at all, or its list leaves the row out and says why (exclude=), the same every week; where such a row names no file
+    and no processor, it speaks of the runtime alone and so of every task (listed). A row that failed stands before such a note. cut: the
     cost limit left it out. second: it belongs to a model's second job, with each runtime's own file. label: "4-bit",
     or "(name of the file)", where the model has a number from another file in this run."""
     seen, asked, counted, files = {}, {}, collections.defaultdict(list), collections.defaultdict(dict)
@@ -715,7 +716,7 @@ def missing(folder, lines, last):
                 named = numbers or own_build(version)
                 key = (ident, f"{family} ({variant})" if variant else family, processor if one else "", model, task,
                        named and version or "", label, "" if one else why, second)    # each reason is a row of its own where the row is not known
-                if key not in seen:
+                if key not in seen or seen[key]["never"] and not (never or listed or why in NEVER):      # a failure stands before a note
                     seen[key] = dict(zip(("device", "runtime", "processor", "model", "task", "version", "label"), key), family=family, why=why,
                                      sitting=sitting, never=never or listed or why in NEVER, listed=listed, second=second, cut=why.startswith(CUT), file=os.path.basename(file))
                 if not named:
@@ -912,7 +913,7 @@ def _vanished(folder, sitting):
         return []
     if sitting in folder.planned:
         rows = [(c["arm"], c["model_id"], os.path.basename(c["opts"].get("file", "")), c["task"], c["opts"].get("beside", PINNED))
-                for c in folder.planned[sitting]]
+                for c in folder.planned[sitting] if not c["opts"].get("exclude")]      # a note of the list is never run
         why = "no record of it was found, although it was in the list"
     else:
         sessions = folder.sessions
