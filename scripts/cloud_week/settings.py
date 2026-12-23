@@ -23,7 +23,8 @@ DEFAULTS = {
     "devices": [],
     "dollars_per_week": LIMITS, "days_between_runs": 7, "dollars_per_minute": None,
     "models": 5, "new_releases": True, "new_models": True, "engines": [], "lists": {}, "hook": "", "tell": "", "page_url": "",
-    "subject": "litert-lm", "executorch": False, "gpu_memory": False,
+    "subject": "litert-lm", "executorch": False, "gpu_memory": False, "first_look": False,
+    "dollars_per_release": 5,
     "results": "cloud-week-results", THIS_MAC: {}}
 LISTS = {"android": "matrices/ddp-weekly-v1.cells", "iphone": "matrices/ddp-iphone-weekly-v1.cells",
          THIS_MAC: "matrices/mac-weekly-v1.cells"}
@@ -114,18 +115,21 @@ def load(path, dry_run=False, env=os.environ):
     need(all(number(v) and v >= 0 for v in (limit.values() if isinstance(limit, dict) else [limit]))
          and (not isinstance(limit, dict) or set(limit) == {"normal", "release"}), "dollars_per_week",
          f"a number, or {json.dumps(LIMITS)}: a week with a new release measures more")
+    need(number(s["dollars_per_release"]) and s["dollars_per_release"] >= 0, "dollars_per_release", "a number")
     need(s["dollars_per_minute"] is None or number(s["dollars_per_minute"]) and s["dollars_per_minute"] > 0, "dollars_per_minute", "a number above 0")
     need(isinstance(s["days_between_runs"], int) and s["days_between_runs"] >= 1, "days_between_runs", "a whole number of days")
     need(isinstance(s["models"], int) and s["models"] >= 1, "models", "how many models of the bench's own list a week takes, from its top")
-    need(re.fullmatch(r"[a-z0-9]{1,16}", str(s["name"])) and s["name"] != "first", "name", "1 to 16 small letters and digits, not first")
+    need(re.fullmatch(r"[a-z0-9]{1,16}", str(s["name"])) and s["name"] not in ("first", "release"), "name",
+         "1 to 16 small letters and digits, not first or release")
     for key in ("hook", "tell"):
         need(isinstance(s[key], str), key, "a command as one string, empty for none")
     need(isinstance(s["subject"], str), "subject", "the runtime the page and the text speak of, empty for none")
-    for key in ("new_releases", "new_models", "executorch", "gpu_memory"):
+    for key in ("new_releases", "new_models", "executorch", "gpu_memory", "first_look"):
         need(isinstance(s[key], bool), key, "true or false")
     need(isinstance(s["lists"], dict) and all(isinstance(v, str) and v for v in s["lists"].values()), "lists",
          f"an object: a device id or one of {', '.join(LISTS)}, and a cells file")
     need(isinstance(s[THIS_MAC], dict), THIS_MAC, "an object")
+    need(s["new_releases"] or not s["first_look"], "first_look", "needs new_releases")
     need(isinstance(s["engines"], list), "engines", "a list of builds")
     for e in s["engines"]:
         need(isinstance(e, dict) and set(e) == {"label", "archive", "sha256"} and LABEL.fullmatch(str(e["label"]))

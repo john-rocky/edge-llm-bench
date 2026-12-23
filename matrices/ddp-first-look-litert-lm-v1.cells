@@ -1,0 +1,8 @@
+# A new LiteRT-LM release on the day it is there: ./bench cloud-week with "first_look" in its settings.
+# Each row gets the new build beside it, in turns on one unit. Rows of ddp-weekly-v1.cells word for word, except turns=:
+# a week and a look are two nights of one configuration. The answers to real texts come with the week.
+# The model files, by repository, sha256 and size: ddp-first-look-litert-lm-v1.files.json.
+android litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 backend=cpu regime=warm file=gemma-4-E2B-it.litertlm runs=4 cooldown=30 context-tokens=2048 turns=large-cpu
+android litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 backend=gpu engine-build=v0.21.0-pregpu regime=warm file=gemma-4-E2B-it.litertlm runs=4 cooldown=30 context-tokens=2048 turns=large-gpu
+android litert-lm litert-community/Qwen3.5-0.8B native-benchmark-1024x256 backend=cpu regime=warm file=Qwen3.5-0.8B_dynamic_wi8_afp32.litertlm runs=4 cooldown=30 context-tokens=2048 turns=small-cpu
+android litert-lm litert-community/Qwen3.5-0.8B native-benchmark-1024x256 backend=gpu engine-build=v0.21.0-pregpu regime=warm file=Qwen3.5-0.8B_dynamic_wi8_afp32.litertlm runs=4 cooldown=30 context-tokens=2048 turns=small-gpu

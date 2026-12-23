@@ -304,7 +304,7 @@ class IphoneTest(unittest.TestCase):
         self.publish({"v0.21.0": self.apps / "bundle-v0.21.0.tar.gz", "v0.22.0": self.bundle("v0.22.0")})
         self.write([FORCED.format("litert-lm", QWEN["litert-lm"]).replace("runs=2", "runs=4")])
         (self.folder / "tell.sh").write_text('cat "$1" >> told.txt\n')
-        for name, slower, second in (("start", "next", 0), ("release", "v0.22.0", 1)):
+        for name, slower, second in (("start", "next", 0), ("version", "v0.22.0", 1)):
             with self.subTest(name):
                 self.settings(tell="sh tell.sh", name=name, results=f"results-{name}")
                 self.fake.slower = {slower: 0.8}

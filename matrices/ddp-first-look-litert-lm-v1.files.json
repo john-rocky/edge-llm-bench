@@ -1,0 +1,16 @@
+{
+ "litert-community/gemma-4-E2B-it-litert-lm": {
+  "gemma-4-E2B-it.litertlm": {
+   "bytes": 2481831936,
+   "sha256": "3bbd6af6e175fec302cf1a0ebbbf13a0dd15a446215e20abec980042d9f27415",
+   "revision": "c6a1202a829ddd234650c1adaebfa7215c935c8b"
+  }
+ },
+ "litert-community/Qwen3.5-0.8B": {
+  "Qwen3.5-0.8B_dynamic_wi8_afp32.litertlm": {
+   "bytes": 790659072,
+   "sha256": "63f10ec01fcc6b8fbe36612658593ae99c2b369cada6558f6e18b28ca01824c4",
+   "revision": "29e0c6c28418dfc282f9672fbb772c77dfac2db0"
+  }
+ }
+}

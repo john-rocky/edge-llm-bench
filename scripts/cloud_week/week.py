@@ -39,16 +39,13 @@ import zlib
 import settings
 import changed
 import cloud
+import first_look
 import release
 import run_cell
 import run_ddp
 import session
 from release import same_row
 from store import Bucket, Folder, StoreError, read_doc, write_doc
-try:
-    import first_look               # a new release starts a run of its own
-except ImportError:
-    first_look = None
 try:
     import schedule                 # starts the command every night on this computer
 except ImportError:
@@ -59,6 +56,7 @@ DAY, SLACK = 86400, 12 * 3600       # a scheduler that comes a little early does
 AGAIN_S, MORE_TRIES = 6 * 3600, 2   # a run that gave no number does not use up the week: the next tries
 LATE_S = 36 * 3600                  # a run that begins so long after its day is told as late
 MONTH = 28 * DAY                    # so often what the limit leaves out is told again
+LOOK_S = 36 * 3600                  # a look is over after this time, and none begins so short before a week
 FIRST_S = 20 * 3600                 # --first measures one phone once in this time
 DRIVERS = {"android": "android", "iphone": "iphone", settings.THIS_MAC: "this_mac"}
 CHANGED = 10                        # ./bench digest: something changed
@@ -122,7 +120,8 @@ class Context:
         # the runs before this one that measured on this device and gave numbers, the last one first
         self.earlier = [run for run, c in reversed(week.runs.items())
                         if run != week.run and device in c["devices"] and (c["end"] or {}).get("numbers")]
-        self.patient = self.store.now() - claim["epoch"] < LATE_S      # what the next call may heal stops this one
+        # what the next call may heal stops this one; a look has less time (lifetime) and goes on without it on its second day
+        self.patient = self.store.now() - claim["epoch"] < (DAY - SLACK if claim["kind"] == "release" else LATE_S)
         self.name = f"{self.date}-cloud-{week.series}-{device}" + (f"-r{week.run}" if again else "")
 
     def folder(self, platform):
@@ -135,8 +134,10 @@ class Week:
     it cannot go above."""
 
     def __init__(self, s, log, store, run, claim, lease, runs, index, dry_run=False):
-        limit = min(claim["limit"], settings.limit_of(s, bool(claim["releases"])))      # a lower one in the settings holds at once
-        self.s = {**s, "lists": claim["lists"], "dollars_per_week": limit, "dollars_per_minute": settings.price_of(s, store.now())}
+        now = s["dollars_per_release"] if claim["kind"] == "release" else settings.limit_of(s, bool(claim["releases"]))
+        limit = min(claim["limit"], now)        # a lower one in the settings holds at once
+        self.s = {**s, "lists": claim["lists"], "dollars_per_week": limit, "dollars_per_minute": settings.price_of(s, store.now()),
+                  **first_look.alone(claim)}
         self.own_price = bool(s["dollars_per_minute"])
         self.log, self.store, self.run, self.claim, self.lease = log, store, run, claim, lease
         self.runs, self.index, self.dry_run = runs, index, dry_run
@@ -151,7 +152,7 @@ class Week:
                   and abs(claim["epoch"] - c["epoch"]) < 7 * DAY - SLACK]
         paid = any(settings.in_cloud(d) for d in claim["devices"])
         self.cloud = cloud.Cloud(self.s, store, run, claim, lease, others, log) if paid else None
-        self.late = store.now() - claim["epoch"] > lifetime(s)
+        self.late = store.now() - claim["epoch"] > lifetime(s, claim)
         if self.late and self.cloud:
             self.cloud.shut = cloud.LEFT
 
@@ -347,15 +348,15 @@ class Week:
         waits for a second run or is not there, the page could not be made, the run began late or did not end in its week, or it did without
         something it was asked for, every time. A lower number that did not come back is told too, and what nobody has to do anything about, in a
         file of another name: a file *-news-* ends the job of cloud-week.yml red."""
-        began, lines = day(self.claim["epoch"]), []
+        began, lines, look = day(self.claim["epoch"]), [], self.claim["kind"] == "release"
         if self.claim.get("due") and self.claim["epoch"] - self.claim["due"] > LATE_S:
             lines.append(f"The run that was due on {day(self.claim['due'])} began on {began}.")
         if self.late:
-            lines.append(f"The run of {began} did not end in its week.")
+            lines.append(f"The run of {began} did not end in {'36 hours' if look else 'its week'}.")
         less = self.without({d: answers[d] for d in closed})
         lines += [words for words, needs in less.items() if needs]
-        before = max((c["epoch"] for c in self.runs.values() if c["epoch"] < self.claim["epoch"]), default=None)
-        if self.cloud and before and not self.own_price and any(
+        before = max((c["epoch"] for c in self.runs.values() if c["epoch"] < self.claim["epoch"] and c["kind"] != "release"), default=None)
+        if self.cloud and before and not self.own_price and not look and any(       # a look has a limit of its own
                 before < at <= self.claim["epoch"] for at in (settings.NEXT_FROM - MONTH, settings.NEXT_FROM)):
             lines.append(f"From {day(settings.NEXT_FROM)} 2027 on, this program counts {settings.NEXT_PRICE:g} dollars for a minute on a cloud phone, as Google's "
                          f"price list says, and not {settings.PRICE:g}. The limit of {self.cloud.limit:g} dollars stays and pays for fewer models then. "
@@ -421,7 +422,8 @@ class Week:
         told = [*answer.get("lost", ()), *(words for _, words in answer.get("less") or ())]
         for row, why in {r["row"]: r["reason"] for doc in now.values() for r in doc["rows_without_number"]}.items():
             what, build = key = same_row(row)
-            if has.get(key) or any(why in words for words in told):     # measured in another of its nights, or told
+            # measured in another of its nights, told already, or left out of a second look on purpose
+            if has.get(key) or any(why in words for words in told) or why == first_look.STILL:
                 continue
             if own := [b.removeprefix("own-").rpartition("-")[0] for w, b in has if w == what and b.startswith("own-") and has[w, b]] if not build else []:
                 why += f", so nothing stands beside your build {' and '.join(own)}"
@@ -433,8 +435,8 @@ class Week:
             elif why.startswith("over the limit") and (fourth and not lately.get(key) or
                                                        key in had and key not in before and why.endswith("by the estimate")):
                 left.append((row, why))
-        # a list of one's own changes by one's own hand; and what an older list lacks is told with its reason
-        if release.ours(settings.list_of(self.s, device)) and MODELS not in self.older.get(device, {}):
+        # a list of one's own changes by one's own hand, and what an older list lacks is told with its reason; two looks can be of two runtimes
+        if self.claim["kind"] != "release" and release.ours(settings.list_of(self.s, device)) and MODELS not in self.older.get(device, {}):
             here, later = {release.label_of(what) for what, _ in has}, {name for doc in now.values() for name in doc["list"].get("later", ())}
             for (what, build), number in had.items():
                 if number and not build and (name := release.label_of(what)) not in here:
@@ -500,6 +502,8 @@ class Week:
                                                              "alone": {name: tag for name, tag in newer.items()
                                                                        if not any(name in doc.get("beside", newer) for doc in there)},
                                                              "ended": round(self.store.now()),
+                                                             "dollars": self.cloud.spent() if self.cloud else 0,
+                                                             "moved": {d: a["moved"] for d, a in answers.items() if a.get("moved")},
                                                              "states": {d: a["state"] for d, a in answers.items()}})
         for words in less:
             self.log(words)
@@ -686,9 +690,10 @@ def known_runs(store, s):
     return dict(sorted(runs.items(), key=lambda one: one[1]["epoch"]))
 
 
-def lifetime(s):
-    """So many seconds after its begin a run is over: nothing more is handed in or measured for it."""
-    return max(s["days_between_runs"] * DAY - SLACK, DAY)
+def lifetime(s, claim):
+    """So many seconds after its begin a run is over: nothing more is handed in or measured for it. A look is over before the
+    week that comes after it (choose)."""
+    return LOOK_S if claim["kind"] == "release" else max(s["days_between_runs"] * DAY - SLACK, DAY)
 
 
 def day(seconds):
@@ -718,7 +723,7 @@ def choose(store, s, runs, index, first=None):
     for run, claim in runs.items():
         if claim["end"]:
             continue
-        if not paid_part_open(store, run, claim) and now - claim["epoch"] <= lifetime(s):
+        if not paid_part_open(store, run, claim) and now - claim["epoch"] <= lifetime(s, claim):
             at_night = run
         elif first and claim["devices"] != [first]:
             return None, f"run {run} is not finished: ./bench cloud-week goes on with it, --stop ends it"
@@ -732,7 +737,8 @@ def choose(store, s, runs, index, first=None):
         run = run or f"{int(max((r for r in runs if r.isdigit()), default='0')) + 1:04d}"
         claim = {"kind": kind, "started": session.iso(now), "epoch": round(now), "nonce": uuid.uuid4().hex,
                  "devices": given["devices"], "lists": given["lists"], "due": due and round(due),
-                 "limit": settings.limit_of(given, bool(releases)), "releases": releases, "newer": newer}
+                 "limit": settings.limit_of(given, bool(releases)), "releases": given.get("releases", releases), "newer": newer,
+                 "only": given.get("only")}
         if given["engines"] and (words := no_room(given, store, run, claim, runs, index)):
             raise SystemExit(words)
         if not write_doc(store, f"state/{run}/claim.json", claim):
@@ -755,7 +761,9 @@ def choose(store, s, runs, index, first=None):
     wait = AGAIN_S if again else after
     if done is None or now - done["epoch"] >= wait:
         return begin("week", s, due=None if again or not done else done["epoch"] + s["days_between_runs"] * DAY)
-    look = first_look.due(s, newer, runs) if first_look else None
+    # not in the last 36 hours before the week, which carries the release itself: a look that is still open when the week is due
+    # would keep it from beginning, and after 36 hours the next start closes a look (lifetime)
+    look = first_look.due(s, releases, runs, now) if done["epoch"] + wait - now > LOOK_S else None
     if look:
         return begin("release", look["settings"], look["run"])
     if at_night:

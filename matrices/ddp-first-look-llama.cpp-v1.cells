@@ -1,0 +1,5 @@
+# A new llama.cpp release on the day it is there: the same form as ddp-first-look-litert-lm-v1.cells.
+# CPU rows only; the new build for the GPU comes with the week.
+# The model files, by repository, sha256 and size: ddp-first-look-llama.cpp-v1.files.json.
+android llama.cpp ggml-org/gemma-4-E2B-it-GGUF native-benchmark-1024x256 file=gemma-4-E2B-it-Q4_0.gguf runs=3 cooldown=30 context-tokens=2048 turns=large-cpu
+android llama.cpp ggml-org/Qwen3.5-0.8B-GGUF native-benchmark-1024x256 file=Qwen3.5-0.8B-Q8_0.gguf runs=3 cooldown=30 context-tokens=2048 turns=small-cpu

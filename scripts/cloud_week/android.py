@@ -9,6 +9,7 @@ from types import SimpleNamespace
 
 import cloud
 import files
+import first_look
 import release
 import run_campaign
 import run_cell
@@ -59,7 +60,7 @@ def plan(ctx):
         return kept
     path = ctx.settings["lists"][ctx.device]
     rows, later, over = rows_of(path, ctx.settings["executorch"]), [], {}       # over = {model: its rows} of those the money does not pay for
-    if ctx.own_list:
+    if ctx.own_list and not ctx.settings.get("look"):      # a look has its few rows, whatever the setting models says
         rows, later = release.first_models([row for row in rows if ctx.second_jobs or not release.is_second(row)], ctx.settings["models"])
     if not rows:
         raise SystemExit(f"{path}: no Android row")
@@ -70,7 +71,7 @@ def plan(ctx):
         raise StoreError(str(waits[0]))         # the next call may get it
     args = SimpleNamespace(bin_dir=bin_dir, job_timeout=3600, jobs_per_session=1, dry_run=True, litert_only=False,
                            engine_build=None, files=listed, bucket=ctx.settings["bucket"], project=ctx.settings["project"])
-    gone = {}       # cloud.plain(row): why its file cannot be had
+    gone, look = {}, ctx.settings.get("look")       # gone = {cloud.plain(row): why its file cannot be had}
 
     def leave_out(more, why):
         """These rows, and with each the other row of its pair. The phone stops when none is left, or when what is missing is no row's file."""
@@ -87,10 +88,12 @@ def plan(ctx):
             cells = os.path.join(scratch, "list.cells")
             with open(cells, "w") as fh:
                 fh.write("".join(f"{row}\n" for row in rows if cloud.plain(row) not in gone))
-            return run_ddp.plan(cells, ctx.device, os.path.basename(ctx.folder("android")), args)
+            p = run_ddp.plan(cells, ctx.device, os.path.basename(ctx.folder("android")), args)
+            return first_look.whole(p, (ctx.settings["only"] or {}).get(ctx.device)) if look else p
         while True:
             p, pinned = jobs_of(rows), release.alone(rows)
-            alone = jobs_of(pinned) if 0 < len(pinned) < len(rows) else p      # the same jobs without the new versions
+            # the same jobs without the new versions, for a week that is short of money; a look without them says nothing
+            alone = jobs_of(pinned) if 0 < len(pinned) < len(rows) and not look else p
             if ctx.own_list:
                 cells, dollars = {}, {}         # of each model: the rows of its jobs, and what they cost
                 for job in (s["jobs"][0] for s in alone["sessions"]):
@@ -213,7 +216,11 @@ def run(ctx, planned):
     for part, result in zip(map(ctx.cloud.ran, planned["parts"]), results):
         for cell in part["session"]["jobs"][0].get("cells", part["session"]["jobs"]):
             numbers[cell["cell"]["row"]] = why_not(cell, part, result, records, ddp)
-    return session.finish(ctx, folder, planned, results, numbers, [r for _, r in records], started)
+    records = [r for _, r in records]
+    answer = session.finish(ctx, folder, planned, results, numbers, records, started)
+    if planned["beside"]:
+        answer["moved"] = first_look.moved(records, run_cell.load_pins()["android_pins"], planned["beside"])
+    return answer
 
 
 def why_not(cell, part, result, records, ddp):

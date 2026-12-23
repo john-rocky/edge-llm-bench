@@ -425,9 +425,9 @@ def prepare(lines, ctx, bin_dir):
         lines = as_pinned(lines, pins, ctx.log)
     named = {(line.split()[1], options(line)["engine-build"]) for line, now in zip(named, lines) if line != now}
     lines = on_this_phone(lines, ctx.device, pins)
-    index = ctx.index
-    versions = newer(index, pins) if ctx.settings["new_releases"] else {}
-    if ctx.settings["new_releases"]:
+    index, look = ctx.index, ctx.settings.get("look")
+    versions = dict(look) if look else newer(index, pins) if ctx.settings["new_releases"] else {}
+    if ctx.settings["new_releases"] and not look:      # a look names its release, and nothing else is asked of it
         if half := half_there(index, versions.get("litert-lm") or pins["android_pins"]["litert-lm"]):
             ctx.less.append([False, f"LiteRT-LM {half} is published with one of its two Android builds only, so this run does not measure it."])
         for runtime, build in sorted(named) if not index.get("older") else ():

@@ -34,7 +34,7 @@ MARGIN_MIN = 3               # pushing and pulling files, beside the job's own t
 TRIES = 2
 PHONE_LOG = "system.log"     # what the whole phone wrote during a job: over 100 MB for 20 minutes on an iPhone
 LEASE_S, RENEW_S = 15 * 60, 5 * 60
-STOPPED, LEFT, OVER = "stopped with --stop", "not measured in its week", "over the limit of {:g} dollars"
+STOPPED, LEFT, OVER = "stopped with --stop", "not measured in time", "over the limit of {:g} dollars"
 OVER_BEFORE = f"{OVER} by the estimate"         # a model that is not even planned (release.affordable)
 
 
@@ -204,6 +204,10 @@ class Cloud:
         self.paid += end["dollars"]
         if run == self.run:
             self.minutes += end["minutes_billed"]
+
+    def spent(self):
+        """What is gone from the limit: a job that the platform never ended counts with the most it can cost."""
+        return round(self.paid + sum(self.open.values()), 4)
 
     def most(self, job):
         """The most a job can cost: its time limit, not its estimate."""

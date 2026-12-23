@@ -193,6 +193,9 @@ jobs:
       - name: comparison with another set of numbers (sets of runs of this repository against each other, small files made by the test; no network)
         if: ${{ !cancelled() }}
         run: python scripts/test_check_against.py
+      - name: a first look at a new release on lab phones, from the day it is out to its second set of runs (stand-ins for the lab and the bucket; no account, no network)
+        if: ${{ !cancelled() }}
+        run: python scripts/cloud_week/test_first_look.py
       # end of the tests
 
   android-driver-selftest:
