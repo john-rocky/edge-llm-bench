@@ -2005,7 +2005,15 @@ class CompareTest(unittest.TestCase):
             elif in_block and line.startswith("mac "):
                 block.append(line)
         expected_onchange = [model_list.MAC_ANCHOR] + block
+        read, held = build_summary.iter_device_records, {}
+
+        def read_once(raw_dirs, *more, **options):   # four runs of the command read the same thousands of records
+            how = repr((raw_dirs, more, sorted(options.items())))
+            if how not in held:
+                held[how] = list(read(raw_dirs, *more, **options))
+            return iter(held[how])
         with patch.object(compare, "ROOT", root), patch.object(model_list, "ROOT", root), \
+                patch.object(build_summary, "iter_device_records", read_once), \
                 patch.object(model_list, "LIST", root / "models/tracked-models.json"), \
                 patch.object(model_files, "BITS_FILE", root / "models/file-bits.json"), \
                 patch.object(model_list, "compiled_ids", side_effect=FileNotFoundError), \
