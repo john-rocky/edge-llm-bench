@@ -3290,22 +3290,40 @@ class HistoryPage(unittest.TestCase):
         self.assertEqual(page.count(said), 3, said)
         self.assertEqual(page.count("Far below 100\u00a0%, it may still get faster"), 3)
 
-    def test_a_reply_speed_without_a_share_says_which_of_the_two_is_missing(self):
-        unknown = "how many bytes this model file reads for one token"
+    def test_a_speed_without_a_share_has_nothing_at_it_and_one_line_below_says_why(self):
+        nbsp = "\u00a0"
         for phone, model, said in (
-                (PHONE, "Made-Up-1B", "How many bytes this model file reads for one token is not known."),
-                (PHONE, "Qwen4-35B-A3B", "How many bytes a mixture-of-experts model reads for one token is not known."),
-                ({"modelIdentifier": "Pixel 8a", "ddp": None}, "", "The memory bandwidth of this device is not known."),
-                ({"modelIdentifier": "Pixel 8a", "ddp": None}, "Made-Up-1B",
-                 f"The memory bandwidth of this device and {unknown} are not known.")):
-            with self.subTest(said=said):
+                (PHONE, "Made-Up-1B", "The size of the model file here is not recorded"),
+                (PHONE, "Qwen4-35B-A3B", "A mixture-of-experts model reads only a part of its file for one token"),
+                ({"modelIdentifier": "Pixel 8a", "ddp": None}, "", "The memory bandwidth of this device is not known"),
+                ({"modelIdentifier": "Pixel 8a", "ddp": None}, "Made-Up-1B", "The memory bandwidth of this device is not known")):
+            with self.subTest(said=said, model=model):
                 self.setUp()
                 self.results.session("2026-12-23", [("litert-lm-gpu", "v0.21.0", 20.0, 200.0, {"model": model} if model else {})],
                                      run="0001", phone=phone)
-                page = self.page()
+                page = html.unescape(self.page()).replace(nbsp, " ")
                 self.assertIn(said, page)
-                self.assertIn('share not known<sup class="bw">a</sup>', page)
-                self.assertNotIn('class="share">bandwidth ', page)
+                self.assertNotIn('class="share"', page)
+                self.assertNotIn("<small></small>", page)
+                # no head that explains a share where no share stands
+                self.assertNotIn("Far below 100 %", page)
+
+    def test_the_line_below_a_table_counts_the_files_whose_size_is_recorded(self):
+        self.results.session("2026-12-23", [("litert-lm-cpu", "v0.21.0", 100.0, 1000.0),
+                                            ("litert-lm-cpu", "v0.21.0", 100.0, 1000.0, {"model": "Made-Up-1B"})], run="0001")
+        page = html.unescape(self.page())
+        self.assertIn("is recorded for 1 of the 2 files here; a speed of another file stands without one.", page)
+        self.assertIn('class="share">bandwidth ', page)
+
+    def test_a_helper_models_speed_has_no_share_and_is_not_counted_as_a_missing_size(self):
+        notes = page_module.Notes()
+        point = {"arm": "litert-lm-cpu-drafter-on", "model_id": FILES["litert-lm"][0], "platform": "android",
+                 "file": FILES["litert-lm"][1], "captured": "2026-12-23", "sitting": "s", "task": "short-chat",
+                 "decode_tps": 100.0, "device": "SM-S942U1 (DDP m1q-36)"}
+        with unittest.mock.patch.object(page_module, "bandwidth_utilization", return_value=None):
+            self.assertEqual(page_module.share_of_bandwidth(point, notes), "")
+        self.assertEqual(notes.share_line(), "With a helper model one pass over the file gives several tokens, "
+                                             "so those speeds say nothing of the bandwidth.")
 
 
 if __name__ == "__main__":

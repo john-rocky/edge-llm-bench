@@ -134,38 +134,42 @@ def colour(runtime):
 
 
 # The head of the reply speed, where it is shown with its share of the memory's bandwidth.
-BANDWIDTH_HEAD = ("Under each: how much of the memory's bandwidth that speed already uses (an estimate). Far below 100 %, it may still "
-                  "get faster; near 100 %, hardly with the same model file.")
-NO_SHARE = "Share of the memory's bandwidth not known"
+BANDWIDTH_HEAD = ("Under a speed: how much of the memory's bandwidth that speed already uses (an estimate). Far below 100 %, it may still "
+                  "get faster; near 100 %, hardly with the same model file and no helper model.")
+A_SHARE = '<span class="share">'
 
 
-def bandwidth_head(metric):
-    """The line at the head of the reply speed; "" at every other head. A table's caption is as wide as its table: without
+def bandwidth_head(metric, under):
+    """The line at the head of a reply speed where what stands under it (under) has a share; "" everywhere else. A table's
+    caption is as wide as its table: without
     a width of its own the line ran past the edge of a narrow screen."""
     wide = "display:block;max-width:calc(100vw - 72px)"
-    return f'<small style="{wide}">{esc(BANDWIDTH_HEAD)}</small>' if metric == "decode_tps" else ""
+    return f'<small style="{wide}">{esc(BANDWIDTH_HEAD)}</small>' if metric == "decode_tps" and A_SHARE in under else ""
 
 
 def share_of_bandwidth(point, notes):
     """The line under a reply speed: the share by the function and the two tables of the dashboard's `bw`
-    (bench_common.bandwidth_utilization; devices/memory-bandwidth.json, models/artifact-bytes.json), or which
-    of the two it lacks."""
+    (bench_common.bandwidth_utilization; devices/memory-bandwidth.json, models/artifact-bytes.json). Where the function
+    gives none, nothing stands at the number: the notes keep the reason and say it once below the table."""
     listed = [c["opts"].get("file", "") for c in LISTED.get(point["sitting"], [])
               if (c["arm"], c["model_id"], c["task"]) == (point["arm"], point["model_id"], point["task"])]
     file = next((f for f in listed if f and os.path.basename(f) == os.path.basename(point["file"])), point["file"])
     what = (point["arm"], point["model_id"], point["platform"], file, point["captured"])
     used = bandwidth_utilization(point["decode_tps"], what[0], what[1], point["device"], *what[2:], session_file=point["file"])
+    which = (point["model_id"], os.path.basename(file))
     if used:
-        return f'<span class="share">bandwidth {esc(fmt_bw(used))}</span>'
-    missing = []
-    if not bandwidth_ceiling(point["device"])[0]:
-        missing.append("the memory bandwidth of this device")
-    if not artifact_bytes(*what):
-        mixed = logical_model(point["model_id"]).endswith("(MoE)")
-        missing.append("how many bytes a mixture-of-experts model reads for one token" if mixed else
-                       "how many bytes this model file reads for one token")
-    why = f"{' and '.join(missing)} {'are' if len(missing) > 1 else 'is'} not known."
-    return f'<span class="share">share not known{notes.mark_share(why[0].upper() + why[1:])}</span>'
+        notes.size(which, True)
+        return f'{A_SHARE}bandwidth {esc(fmt_bw(used))}</span>'
+    if "-drafter-on" in point["arm"]:
+        notes.say("With a helper model one pass over the file gives several tokens, so those speeds say nothing of the bandwidth.")
+    elif logical_model(point["model_id"]).endswith("(MoE)"):
+        notes.say("A mixture-of-experts model reads only a part of its file for one token, so no share is given for it.")
+    elif not bandwidth_ceiling(point["device"])[0]:
+        notes.say("The memory bandwidth of this device is not known, so no share of it is given.")
+        notes.size(which, artifact_bytes(*what) is not None)
+    else:
+        notes.size(which, False)
+    return ""
 
 
 class Notes:
@@ -173,12 +177,26 @@ class Notes:
 
     def __init__(self):
         self.found = []
-        self.shares = []   # why a share of the bandwidth is not known, marked a, b, c beside the numbered notes
+        self.sizes = {}   # model file of a reply speed -> is the number of bytes a token reads from it recorded
+        self.said = []    # what else keeps a share of the bandwidth away, one sentence each
 
-    def mark_share(self, text):
-        if text not in self.shares:
-            self.shares.append(text)
-        return f'<sup class="bw">{chr(ord("a") + self.shares.index(text))}</sup>'
+    def size(self, which, recorded):
+        self.sizes[which] = recorded and self.sizes.get(which, True)
+
+    def say(self, text):
+        if text not in self.said:
+            self.said.append(text)
+
+    def share_line(self):
+        """For how many model files of the table the size is recorded, and what else keeps a share away; "" when nothing does."""
+        known, files = sum(self.sizes.values()), len(self.sizes)
+        count = ""
+        if known < files == 1:
+            count = "The size of the model file here is not recorded, so its speeds stand without a share of the memory's bandwidth."
+        elif known < files:
+            count = (f"A share of the memory's bandwidth needs the size of the model file, which is recorded for {known} of the "
+                     f"{files} files here; a speed of another file stands without one.")
+        return " ".join(t for t in (count, *self.said) if t)
 
     def mark(self, text, about=""):
         if (about, text) not in self.found:
@@ -198,9 +216,8 @@ class Notes:
         groups = {}
         for count, (about, text) in enumerate(self.found, 1):
             groups.setdefault(about, []).append(f"<li><sup>{count}</sup> {esc(text)}</li>")
-        if self.shares:
-            groups[NO_SHARE] = [f'<li><sup class="bw">{chr(ord("a") + i)}</sup> {esc(text)}</li>' for i, text in enumerate(self.shares)]
-        return "".join(f'<div class="notes">{f"<p>{esc(about)}:</p>" if about else ""}<ul>{"".join(found)}</ul></div>'
+        line = self.share_line()
+        return (f'<p class="soft">{esc(line)}</p>' if line else "") + "".join(f'<div class="notes">{f"<p>{esc(about)}:</p>" if about else ""}<ul>{"".join(found)}</ul></div>'
                        for about, found in groups.items())
 
 
@@ -524,7 +541,7 @@ def small_table(groups, runtimes, metric, notes, last, dated=False):
             cells = "".join(small_cell(row, rt, metric, versions, ranks, notes, last) for rt in runtimes)
             body += f'<tr><th scope="row">{row_name(row)}</th>{cells}</tr>'
     name, unit, _ = METRIC[metric]
-    return (f'<div class="card scroll"><table class="small"><caption><b>{esc(name)}</b>, {esc(unit)}{bandwidth_head(metric)}</caption>'
+    return (f'<div class="card scroll"><table class="small"><caption><b>{esc(name)}</b>, {esc(unit)}{bandwidth_head(metric, body)}</caption>'
             f'<thead><tr><th scope="col">Model</th>{head}</tr></thead><tbody>{body}</tbody></table></div>')
 
 
@@ -549,7 +566,8 @@ def small_cell(row, rt, metric, versions, ranks, notes, last):
     out = (f'<td class="{ranks[rt]}">' if rt in ranks else "<td>") + number(metric, value) + notes.no_order(row, rt, metric) \
         + cap_mark(point) + rank_word(ranks.get(rt)) + "".join(f"<small>{esc(t)}</small>" for t in small if t)
     if metric == "decode_tps":
-        out += f"<small>{share_of_bandwidth(point, notes)}</small>"
+        share = share_of_bandwidth(point, notes)
+        out += f"<small>{share}</small>" if share else ""
     return out + "</td>"
 
 
@@ -820,7 +838,8 @@ def number_tables(data, rows, dated=False):
         out += [f'<div class="wide-only">{wide_table(data, rows, group, notes, dated, metrics, not count)}</div>'
                 for count, metrics in enumerate(split)]
     cards = "".join(narrow_card(data, row, runtimes, notes, dated) for row in rows)
-    out.append(f'<div class="narrow"><p class="soft">{esc(METRIC["decode_tps"][0])}. {esc(BANDWIDTH_HEAD)}</p>{cards}</div>')
+    head = f'<p class="soft">{esc(METRIC["decode_tps"][0])}. {esc(BANDWIDTH_HEAD)}</p>' if A_SHARE in cards else ""
+    out.append(f'<div class="narrow">{head}{cards}</div>')
     out.append(legend(data, rows, notes))
     return "\n".join(out)
 
@@ -892,7 +911,7 @@ def cell(data, row, rt, metric, versions, notes, ranks):
             small.append(cap_mark(point).strip())
         small += filter(None, [esc(point["reply_note"])])
         small += [esc(text) for text in own_bits(row, line)]
-        small.append(share_of_bandwidth(point, notes))
+        small += filter(None, [share_of_bandwidth(point, notes)])
     return " ".join(classes), inner + gpu + "".join(f"<small>{s}</small>" for s in small)
 
 
@@ -925,7 +944,6 @@ def why_missing(data, row, rt):
 def wide_table(data, rows, runtimes, notes, dated=False, metrics=S.METRICS, first_of_group=True):
     versions = {} if dated else newest_versions(rows, runtimes)
     head = "" if dated or not first_of_group else f'<p class="soft">{esc("; ".join(f"{rt} {version_name(versions[rt])}" for rt in runtimes))}.</p>'
-    first = "".join(f'<th colspan="{len(runtimes)}" class="first left">{column(m)}<small>{esc(METRIC[m][1])}</small>{bandwidth_head(m)}</th>' for m in metrics)
     second = "".join(f'<th scope="col"{marked(rt, "first" if i == 0 else "")}>{name_html(rt)}</th>' for _ in metrics for i, rt in enumerate(runtimes))
     body = []
     for row in rows:
@@ -937,6 +955,8 @@ def wide_table(data, rows, runtimes, notes, dated=False, metrics=S.METRICS, firs
                 classes = " ".join(c for c in ("first" if i == 0 else "", classes) if c)
                 cells.append(f'<td class="{classes}">{inner}</td>' if classes else f"<td>{inner}</td>")
         body.append(f'<tr><th scope="row">{row_name(row)}</th>{"".join(cells)}</tr>')
+    under = "".join(body)
+    first = "".join(f'<th colspan="{len(runtimes)}" class="first left">{column(m)}<small>{esc(METRIC[m][1])}</small>{bandwidth_head(m, under)}</th>' for m in metrics)
     return (f'{head}<div class="scroll"><table class="wide"><thead><tr><th rowspan="2">Model</th>{first}</tr><tr>{second}</tr></thead>'
             f'<tbody>{"".join(body)}</tbody></table></div>')
 
