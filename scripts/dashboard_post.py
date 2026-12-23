@@ -1026,7 +1026,7 @@ def commit_message(f, lines_a, lines_b, waived):
                  + (f" and {len(fails) - 2} more" if len(fails) > 2 else ""))
     subject, sitting = message_subject(f)
     msg = f"results {subject}, {arms}: {sitting}; {text}; {caps}; FAILURES: {fail_text}"
-    retries = [ln for ln in f["flagged"] if not re.search(r"\b(LEVEL|DEGENERATE|GATE_ERROR)\b", ln)]
+    retries = [ln for ln in f["flagged"] if not re.search(r"\b(LEVEL|DEGENERATE|GATE_ERROR)\b", ln.partition(" retry=")[2] or ln)]       # first= was taken out
     if retries:
         msg += f"; spread-check retries kept: {len(retries)} (`FLAGGED.txt`)"
     no_tool = [ln for ln in f.get("deferred") or [] if " verdict=NO_TOOL " in ln]

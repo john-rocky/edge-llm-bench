@@ -416,6 +416,62 @@ class PairedGate(unittest.TestCase):
             with self.subTest(said), patch.object(sys.modules[__name__], "STATES", iter(["nominal"] * 3 + list(states))):
                 self.assertIn(f"retry='{said}'", self.gated(first, retry)[2])
 
+    def test_a_capture_slow_from_its_first_run_is_measured_again(self):
+        """Against the cell's last sitting: same phone, same engine version, half its speed."""
+        phone, engine, slow, usual = "Phone A", "v2", [7.0, 7.2, 7.4], [20.0, 21.0, 22.0]
+        day, day_before = "2026-12-15-dashboard-v1-a-x-android", "2026-12-08-dashboard-v1-a-x-android"
+
+        def write(raw, camp, rates, minute, on, version):
+            folder = raw / camp / "app-path-android"
+            folder.mkdir(parents=True, exist_ok=True)
+            for i, rate in enumerate(rates):
+                rec = {"task": TASK, "timestamp": f"{camp[:10]}T01:{minute + i:02d}:00Z", "engineVersion": version, "device": {"modelIdentifier": on},
+                       "metrics": {"decodeTokensPerSecond": rate, "coldRun": True, "initialThermalState": "nominal"}}
+                (folder / f"{STEM}_{camp[:10]}T01-{minute + i:02d}-00.000000_run1_iter1.json").write_text(json.dumps(rec))
+            return folder
+
+        def gated(first, retry, earlier=day_before, before=usual, on=phone, version=engine, today=day, held=False, back=None, between=None):
+            with tempfile.TemporaryDirectory(prefix="level-") as tmp:
+                raw = Path(tmp)
+                write(raw, earlier, before, 0, on, version)
+                if between:
+                    write(raw, between, slow, 0, "Phone B", version)
+                if held or back:
+                    (raw / earlier / "REVIEW.md").write_text("held")
+                if back:      # committed without these rows; their files stay on this machine
+                    (raw / earlier / "WITHHELD.txt").write_text(f"# rows\n{back}: its speed fell\n")
+                folder = write(raw, today, first, 0, phone, engine)
+                cell_ = {**PAIRED, "opts": dict(PAIRED["opts"])}
+                with patch.object(campaign, "run_cell_once", side_effect=lambda *a, **k: write(raw, today, retry, 30, phone, engine)) as again, \
+                     patch.object(campaign, "records_per_launch", return_value=1), patch.object(campaign.time, "sleep"), \
+                     patch.object(campaign, "wait_nominal", return_value="nominal"), contextlib.redirect_stdout(io.StringIO()):
+                    campaign.apply_gate(cell_, str(folder), 3)
+                flagged = folder / "FLAGGED.txt"
+                return again.call_count, flagged.read_text() if flagged.exists() else ""
+
+        self.assertEqual(gated(slow, usual), (1, ""))                       # back at its speed: the number stands without a mark
+        count, flagged = gated(slow, slow)
+        self.assertEqual(count, 1)
+        self.assertIn("first='LEVEL 34' retry='LEVEL 34'", flagged)         # as slow again: kept, and said
+        count, flagged = gated(slow, usual, between="2026-12-12-dashboard-v1-a-lab-y-android")       # another phone's folder, newer than this one's last
+        self.assertEqual((count, flagged), (1, ""))
+        row = f"{campaign.arm_of(PAIRED)} {PAIRED['model_id']} {TASK}"
+        self.assertEqual(gated(slow, usual, back=row.replace(TASK, "short-chat")), (1, ""))       # only another row of that sitting was held back
+        for name, case in {
+                "more than half": dict(first=[11.0, 11.2, 11.4]),
+                "this row held back": dict(back=row),
+                "another phone": dict(on="Phone B"),
+                "another engine version": dict(version="v1"),
+                "a held sitting": dict(held=True),
+                "the same day": dict(earlier="2026-12-15-dashboard-v1-a-w-android"),
+                "another phone's folder": dict(earlier="2026-12-08-dashboard-v1-b-x-android"),
+                "an anchor phase": dict(earlier="2026-12-08-dashboard-v1-a-x-anchor-android"),
+                "a stopped sitting": dict(earlier="2026-12-08-dashboard-v1-a-x-stopped-android"),
+                "a campaign outside the weekly job": dict(today="2026-12-15-by-itself-android"),
+                "an anchor phase of today": dict(today="2026-12-15-dashboard-v1-a-x-anchor-android")}.items():
+            with self.subTest(name):
+                self.assertEqual(gated(case.pop("first", slow), usual, **case), (0, ""))
+
     def test_gate_command_carries_the_basis_only_for_two_record_launches(self):
         cases = [
             (PAIRED, 2, True),

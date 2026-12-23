@@ -52,6 +52,9 @@ Order and discipline (fairness rules as code):
     median under half the quarantined capture's un-collapsed median (a
     uniformly slow block re-run passes every within-capture test; Pixel 8a
     2026-09-08) is flagged and kept, never re-run a third time.
+    A first capture is judged for LEVEL too, against the cell's last
+    sitting on the same phone with the same engine version
+    (last_sitting): three equally slow runs pass every other test.
     A context-prompt LiteRT cell (context-tokens= on a prompt task, the
     two-iteration launch of run_cell.context_prompt) writes two records per
     launch, iteration 1 cold and iteration 2 warm: the gate judges its cold
@@ -83,6 +86,7 @@ sys.path.append(os.path.join(ROOT, "scripts"))
 import run_cell  # noqa: E402
 import device_ids  # noqa: E402  (the schedule's ids live on this host: scripts/device_ids.py)
 from bench_common import tilde  # noqa: E402
+from held_rows import WITHHELD, group_text, row_group  # noqa: E402
 from validate_cells import parse_exclude_on  # noqa: E402
 COOLDOWN = int(os.environ.get("COOLDOWN", "120"))
 THERMAL_WAIT = int(os.environ.get("THERMAL_WAIT", "600"))
@@ -390,7 +394,46 @@ def note(out_dir, fname, line):
         fh.write(line + "\n")
 
 
-RETRY_VERDICTS = ("HOT", "SPREAD", "DEAD", "COLLAPSE")
+RETRY_VERDICTS = ("HOT", "SPREAD", "DEAD", "COLLAPSE", "LEVEL")
+
+
+def counted(cell, folder):
+    """Does this cell's row of a sitting count? Not in a held sitting (REVIEW.md); where only some rows were held back,
+    WITHHELD.txt names them, and their files are still in the folder on this machine."""
+    try:
+        with open(os.path.join(folder, WITHHELD)) as fh:
+            rows = fh.read().splitlines()
+    except OSError:
+        return not os.path.exists(os.path.join(folder, "REVIEW.md"))
+    row = group_text(row_group(arm_of(cell), cell["model_id"], cell["task"], cell["opts"].get("beside", "")))
+    return not any(line.startswith(row + ": ") for line in rows)
+
+
+def last_sitting(cell, out_dir):
+    """This cell's records in the newest weekly sitting of an earlier day in which they count, on this phone and with this
+    engine version; [] without one. LEVEL's reference beside a quarantined capture: runs that are all slow agree with each
+    other and pass every test inside the capture. Another version may be another speed, so it is no reference: a release
+    that is slower is no reason to measure again. Neither is an anchor phase or a stopped sitting."""
+    def ran_on(path):
+        try:
+            with open(path) as fh:
+                rec = json.load(fh)
+            return rec["device"]["modelIdentifier"], rec["engineVersion"]
+        except (OSError, ValueError, KeyError, TypeError):
+            return None
+    raw, name = os.path.split(os.path.dirname(os.path.abspath(out_dir)))
+    mine = cell_records(cell, out_dir)
+    if "-dashboard-v1-" not in name or "-anchor-" in name or not mine or not ran_on(mine[-1]):
+        return []
+    phone = name.split("-dashboard-v1-", 1)[1].split("-")[0]
+    for camp in sorted(os.listdir(raw), reverse=True):
+        if (f"-dashboard-v1-{phone}-" in camp and camp[:10] < name[:10] and "-anchor-" not in camp and "-stopped" not in camp
+                and counted(cell, os.path.join(raw, camp))):
+            before = cell_records(cell, os.path.join(raw, camp, os.path.basename(os.path.abspath(out_dir))))
+            on = ran_on(before[-1]) if before else None
+            if on and on[0] == ran_on(mine[-1])[0]:       # a rented phone of the same model has folders of this name too
+                return before if on == ran_on(mine[-1]) else []
+    return []
 
 
 def gate_verdict(cell, out_dir, runs, previous=()):
@@ -401,7 +444,8 @@ def gate_verdict(cell, out_dir, runs, previous=()):
         # regime is cold; the warm iteration is information)
         cmd += ["--basis", "cold"]
     cmd += cell_records(cell, out_dir)
-    if previous:  # the quarantined capture a retry replaces -> LEVEL can fire
+    previous = list(previous) + last_sitting(cell, out_dir)
+    if previous:  # the quarantined capture a retry replaces, and the cell's last sitting -> LEVEL can fire
         cmd += ["--previous"] + list(previous)   # after the positionals (nargs="*")
     r = subprocess.run(cmd, capture_output=True, text=True)
     # a crashed gate must not read as a pass (an empty verdict matched no flag
@@ -492,7 +536,7 @@ def apply_gate(cell, out_dir, runs, deadline=None):
     if cell.get("left_out"):
         return      # fewer runs than the row asks for: SKIPPED.txt says why
     retry = gate_verdict(cell, out_dir, runs, previous=quarantined)
-    if retry == "GATE_ERROR" or retry.split()[0] in RETRY_VERDICTS + ("LEVEL",):
+    if retry == "GATE_ERROR" or retry.split()[0] in RETRY_VERDICTS:
         note(out_dir, "FLAGGED.txt",
              f"GATE_FAIL {cell_id(cell)} first='{verdict}' retry='{retry}' "
              "(retry kept; ⚠ downstream)")

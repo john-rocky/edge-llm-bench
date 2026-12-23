@@ -1183,7 +1183,8 @@ class Check:
                 continue
             self.add("failures", f"{line} (cell records in the dir: {self.cell_records(line, recs)})")
         for line in self.lines("FLAGGED.txt"):
-            verdicts = set(re.findall(r"\b(SHORT|DEAD|DEGENERATE|HOT|SPREAD|COLLAPSE|LEVEL|GATE_ERROR)\b", line))
+            # first= is the capture that was taken out; what stands is the one after retry=
+            verdicts = set(re.findall(r"\b(SHORT|DEAD|DEGENERATE|HOT|SPREAD|COLLAPSE|LEVEL|GATE_ERROR)\b", line.partition(" retry=")[2] or line))
             if not line.startswith("GATE_FAIL") or not verdicts:
                 self.add("flagged", f"unrecognized FLAGGED line: {short(line, 160)}")
             elif verdicts & {"LEVEL", "DEGENERATE", "GATE_ERROR"}:

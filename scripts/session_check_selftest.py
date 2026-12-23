@@ -1326,7 +1326,11 @@ def main():
         fh.write("GATE_FAIL litert-lm litert-community/Qwen3-1.7B short-chat first='COLLAPSE 28' "
                  "retry='LEVEL 20' (retry kept; ⚠ downstream)\n"
                  "GATE_FAIL mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat first='SPREAD 6.4' "
-                 "retry='SPREAD 5.9' (retry kept; ⚠ downstream)\n")
+                 "retry='SPREAD 5.9' (retry kept; ⚠ downstream)\n"
+                 "GATE_FAIL llama.cpp unsloth/Qwen3-1.7B-GGUF short-chat first='LEVEL 34' "
+                 "retry='SPREAD 6.1' (retry kept; ⚠ downstream)\n"
+                 "GATE_FAIL llama.cpp unsloth/Qwen3-4B-GGUF short-chat first='LEVEL 34' "
+                 "retry='HOT light' (retry kept; ⚠ downstream)\n")
     with open(os.path.join(pp, "session_provenance.txt"), "w") as fh:
         fh.write("cwd /Users/testuser/code/edge-llm-bench\n")
     rc, res, out = run([aa, pp], history=hist)
@@ -1336,6 +1340,8 @@ def main():
        f"a FAILURES line, a LEVEL retry and the account name in a path: HOLD ({sorted(rules(r))})")
     ok(any("SPREAD" in n for n in r["notes"]) and sum(f["rule"] == "flagged" for f in r["findings"]) == 1,
        "a SPREAD retry is a note (renders ⚠), the LEVEL retry the one flagged finding")
+    ok(sum("first='LEVEL 34'" in n for n in r["notes"]) == 2,
+       "a slow first capture whose second one is back at its speed, uneven or warm, is a note")
 
     print("--- partial: the cells whose gate re-run release_by deferred are a note, any other missing cell a HOLD")
     dfr = [{"cell": "llama.cpp m/x short-chat", "verdict": "COLLAPSE 34", "row": "android llama.cpp m/x short-chat"}]

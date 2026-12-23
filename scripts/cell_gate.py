@@ -69,6 +69,9 @@ device-jsonl-flagged/; Android: <run>.json.attempt1) and re-running ONCE. The
 flagged capture always stays on disk in raw — replaced wholesale, never mixed
 run-by-run (no-cherry-pick). A runner judging the retry passes the quarantined
 records as --previous so LEVEL can fire; a LEVEL retry stands, flagged.
+The Android runner also passes the records of the cell's last weekly sitting
+(same phone, same engine version), for the first capture as for the retry, so
+that a capture that is slow from its first run on is measured again.
 Exit: 0 = OK, 1 = flagged.
 """
 import argparse
