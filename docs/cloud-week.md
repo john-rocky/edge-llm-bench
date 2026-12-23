@@ -95,7 +95,7 @@ On the three phones your first week costs what every week costs, about 32 dollar
 |---|---|---|
 | A week on a Galaxy S26, an iPhone 16 Pro and a Pixel 9 | 381 | 31.61 |
 | The iPhone alone | 103 | 8.54 |
-| The three phones, with a new LiteRT-LM release beside the old one | 624 | 51.83 |
+| The three phones, with a new LiteRT-LM release beside the old one | 624 | 51.82 |
 | The iPhone alone, with it | 144 | 11.94 |
 | The three phones, with ExecuTorch too (`"executorch": true`) | 392 | 32.54 |
 

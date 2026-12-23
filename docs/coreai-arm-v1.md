@@ -51,7 +51,7 @@ the same model's LiteRT-LM rows, so both arms run in one sitting on one build an
   (a `.safetensors` beside the `.aimodel`), and the runner checks only `assets` with
   `AIModelAsset.isValid`. A bundle exported before #332 (the table under `assets`) fails that
   check on this pin; every bundle of this arm is a bd3c539 export.
-- Exports: Gemma 4 = `models/gemma4/export.py --model google/gemma-4-E<n>B-it
+- Exports, with the programs of that checkout of apple/coreai-models: Gemma 4 = `models/gemma4/export.py --model google/gemma-4-E<n>B-it
   --max-context-length 2048` (its default compression config `4bit_palettized.yaml`,
   `export.py` 71); Qwen3 = `coreai.llm.export qwen3-<size> --platform iOS --max-context-length 2048`
   (the iOS registry preset's compression config, `python/src/coreai_models/model_registry.py`

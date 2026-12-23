@@ -94,8 +94,8 @@ Only people who change the Mac program build it: about 45 minutes the first time
 A `.cells` file lists what to measure. Each line, called a cell, names a platform, an engine, a model and a task.
 
 ```bash
-./bench release-watch        # upstream releases vs environment.lock.json
-./bench matrix  matrices/apple-warm-matrix.cells
+./bench release-watch        # upstream releases vs environment.lock.json (needs gh, signed in)
+./bench matrix  matrices/apple-warm-matrix.cells    # on a Mac with an iPhone
 ./bench regress matrices/release-regression-litert.cells \
     --engine litert-lm --baseline engine:v0.18.0
 ```
