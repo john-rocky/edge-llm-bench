@@ -1272,8 +1272,8 @@ if '--beside' in sys.argv:
         on_move = """grep -q '"tag": "v0.21.0"' environment.lock.json"""
         # Each tree is the one its name says: only the beside tree holds the twins, only the move tree
         # the new pin; the second job does not see the first job's marker (a fresh checkout per job).
-        slowest = {tree: checks.pop("slowest") for tree, checks in req["checks"].items()}
-        assert all(len(rows) == 3 and rows[0]["seconds"] >= rows[2]["seconds"] for rows in slowest.values()), slowest
+        took = {tree: checks.pop("took") for tree, checks in req["checks"].items()}
+        assert all(len(rows) == 6 and rows[0][1] >= rows[5][1] for rows in took.values()), took
         assert req["checks"]["base"] == dict(passed=4, failed=2, total=6, log="checks-base.txt",
                                              failed_steps=[on_beside, on_move])
         assert req["checks"]["beside"] == dict(passed=5, failed=1, total=6, log="checks-beside.txt",
@@ -1470,6 +1470,52 @@ if '--beside' in sys.argv:
         case("a check that is red with the change alone runs again: only a green run with the change takes it off, a red one without does not")
         case("a check that is red on main too runs there again first; green then, it speaks against the change that breaks it each time")
         case("a check that is red on main too is compared case by case: one that fails only with the change stops it")
+        # two waves: what was short in the last request runs first, and a change that is red there does not begin the long ones
+        waves, tell = temp / "checks-waves", 'echo {0} >> "$MARKS/begun"; {1}'
+        beside, move = "grep -q beside=v0.21.0 matrices/android.cells", """grep -q '"tag": "v0.21.0"' environment.lock.json"""
+        steps = dict(broken=f"! {beside}", second=f"! {beside}", known="exit 7", fine="true", long="true", new="true", moved=f"! {move}")
+        git(temp, "clone", "-q", str(root), str(waves))
+        put(waves, ".github/workflows/data-pipeline.yml", "jobs:\n  one:\n    steps:\n" + "".join(
+            f"      - run: |\n          : {name}\n          {tell.format(name, line)}\n" for name, line in steps.items()))
+        commit(waves, "Short and long steps")
+        short, both = dict.fromkeys(("broken", "second", "known", "fine"), 2), ("beside", "move")
+        for name, lengths, begun, waiting in (
+                ("first-red", short | dict(long=300), {"base": 7, "beside": 4, "move": 7}, 3),
+                ("one-short", dict(fine=2, broken=300), {"base": 7, "beside": 7, "move": 7}, None),
+                ("all-red", short | dict(moved=29, long=30), {"base": 5, "beside": 5, "move": 5}, 2),
+                ("no-lengths", {}, {"base": 7, "beside": 7, "move": 7}, None)):
+            requests, marks = temp / f"requests-{name}", temp / f"marks-{name}"
+            marks.mkdir()
+            for age, took in enumerate(([], [[f": {step}", seconds, 0] for step, seconds in lengths.items()], [[": broken", 300, 0]])):
+                old = put(requests, f"litert-lm-v0.{age}.0/REQUEST.json", {"checks": {
+                    "base": {"took": [[step, seconds + 90, busy] for step, seconds, busy in took]}, "beside": {"took": took}, "move": None}})
+                os.utime(old, (time.time() - age * 60 - 60,) * 2)
+            if not lengths:
+                shutil.rmtree(requests / "litert-lm-v0.2.0")
+            for damaged, text in (("half", '{"checks": {"base": {"took": [[": fine", 1'), ("bare", "{}\n"), ("odd", '{"checks": {"base": {"took": [1]}}}\n')):
+                (requests / damaged).mkdir()
+                (requests / damaged / "REQUEST.json").write_text(text)
+            prepare(output=requests, target=waves, checks=True, env=dict(os.environ, MARKS=str(marks)))
+            request = requests / "litert-lm-v0.21.0"
+            checks = read(request / "REQUEST.json")["checks"]
+            assert {tree: row["total"] for tree, row in checks.items()} == begun, (name, checks)
+            assert checks["beside"]["new_failures"] == [": broken", ": second"] and checks["move"]["new_failures"] == [": moved"] * (
+                begun["move"] > 4), (name, checks)
+            assert checks["beside"].get("not_begun") == waiting, (name, checks)
+            ran = (marks / "begun").read_text().split()
+            assert ran.count("long") == (0 if name == "all-red" else 2 if waiting else 3), (name, ran)
+            if name == "first-red":     # no long step before the last short one
+                assert set(ran[:ran.index("long")]) >= set(short) and min(map(ran.index, ("long", "new", "moved"))) >= 12, ran
+            for part in both:
+                said = trigger("apply", request, "--checkout", waves, "--part", part, expected=2)
+                assert "word" in said.lower(), said
+            told = (request / "SUMMARY.md").read_text()
+            assert (f"not begun: {waiting} longer checks, as shorter ones are red" in told) == bool(waiting), told
+            trigger("approve", request, "--by", "tester")
+            said = trigger("apply", request, "--checkout", waves, "--part", "beside", expected=3)
+            assert "fails only with it: : broken" in said and "fails only with it: : second" in said, said
+        case("the checks that were short in the last request run first: a change that is red there does not begin the long ones")
+        case("a step without a length is a long one, and what is red on main too does not end the checks")
         named = version_trigger.cases
         assert named(F, b"  FAIL week: s26-75: at 02:00, 3 of 4 in /tmp/a-1/x (got 5040)\nERROR: test_a (m.Case) (size=5)\nran 2\nFAILED (failures=1)\n") == {
             "week: s26-75: at #:#, # of # in <path>": 1, "test_a (m.Case)": 1}
@@ -1491,7 +1537,7 @@ if '--beside' in sys.argv:
         workflow = put(temp, "slow.yml", "jobs:\n  one:\n    steps:\n      - run: sleep 30\n      - run: true\n")
         slow = version_trigger.run_checks(root, workflow, wide._replace(idle=5))
         assert (slow["failed"], slow["unfinished"]) == (1, ["sleep 30"])
-        assert [row["step"] for row in slow["slowest"]] == ["sleep 30", "true"], slow
+        assert [row[0] for row in slow["took"]] == ["sleep 30", "true"], slow
         # a step that gets little of the computer: a hundredth of a second of work, then a wait shorter than the limit, for longer than it
         little = f"""{shlex.quote(sys.executable)} -c '
 import time

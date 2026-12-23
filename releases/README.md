@@ -74,6 +74,10 @@ reviews needed before rollout.
 Prepare a review request when a runtime has a newer release. The trigger reads
 the checkout, creates patches in a scratch clone, and runs the data pipeline
 checks on the changed trees. It leaves the checkout and devices untouched.
+The checks run in two waves: first the steps that took less than 30 seconds in the
+last request, then the others. A change that is red in the first wave does not begin
+the second; the request names everything that was red in it. A step without a length,
+as in the first request of all, counts as a long one.
 
 ```sh
 ./bench release-watch --json /tmp/upstream.json

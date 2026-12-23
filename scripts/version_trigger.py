@@ -71,9 +71,10 @@ LOCAL_GIT_VARIABLES = ("GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_CONFIG", "GIT_CO
 RED = 3     # apply's exit code when the checks do not carry the part
 # When a step of the checks is ended. A full computer makes a step slow, not wrong, so time by the clock alone says little:
 #   idle: its processes used no processor time for so many readings in a row, LOOK seconds apart: it hangs
-#   busy: they used so many seconds of processor time, some times what the longest step needs (every request names its three longest)
+#   busy: they used so many seconds of processor time, some times what the longest step needs (a request says what each step took)
 #   wall: seconds by the clock, so that nothing stands for ever
 Limits = namedtuple("Limits", "idle busy wall look")
+SHORT = 30      # seconds: a step that took less in the last run is in the first wave of the checks (check_trees)
 STEP_LIMITS = Limits(idle=20, busy=3600, wall=3 * 3600, look=30)
 FROM_OUTSIDE = (signal.SIGHUP, signal.SIGINT, signal.SIGKILL, signal.SIGTERM)     # what ends a step that did nothing wrong
 AGAIN = 2   # how often a check that is red with a part alone is run again before it counts against the part
@@ -912,6 +913,7 @@ class Tree:
         self.lists, self.places, self.done = in_order(self.steps), {}, {}
         self.said, self.lines = defaultdict(list), defaultdict(list)        # what each run of a step said; what the report adds to it
         self.took = {}      # the seconds of a step's longest run: by the clock, of processor time
+        self.judged = {}    # a red step of a part: (what counts against the part, what was not red every time, whether it cannot be compared)
         self.ended = threading.Event()      # the run was told to end (run_trees): no step begins any more
         self.known = {}     # main: the cases of a step that is red without the part each time (cases)
         self.bin = self.temp / "bin"
@@ -922,6 +924,8 @@ class Tree:
     def place(self, job):
         """Where JOB runs: with fresh (the repository, the commit) in a new clone of that commit (its own files, index, config, refs
         and hooks), as CI starts every job from a fresh checkout; else in root."""
+        if job in self.places:
+            return
         folder = self.temp / f"job-{job}"
         folder.mkdir()
         cwd = self.root
@@ -1003,49 +1007,68 @@ class Tree:
         said = {"with it": self.said[number], "without it": list(main.said[number])}
         return bool(left), dict(step=step, **({"cases": sorted((left or new).elements())} if known else {}), **said), lines
 
-    def report(self, limits, log=None, main=None):
-        """What the steps said, in the workflow's order. With MAIN (the checks of the tree without the part, once_more behind it) what
-        is red here alone runs again (run_again): what stays stands under "new_failures", what was not red every time under
-        "unsteady", and a step that is red on main too and whose cases cannot be compared under "untold"."""
+    def judge(self, number, main, limits):
+        """What a red step says of the part, beside MAIN (the checks of the tree without the part, once_more behind it): what is red
+        here alone runs again (run_again)."""
+        step, status, output = title(self.steps[number][1]), *self.done[number]
+        there = main.done[number][0] if number in main.done and main.steps[number] == self.steps[number] else None
+        if status.startswith("FAIL(timeout") and there not in (None, "PASS"):      # the limit hid its cases
+            status, output = self.done[number] = self.run(number, limits, "-cut")
+            if status == "PASS":
+                return
+        new, unsteady, untold = [], None, False
+        if there is None:
+            new = [step]
+        elif there != "PASS" and not (main.known[number] and cases(status, output)):
+            untold = True
+        elif there == "PASS" or cases(status, output) - main.known[number]:
+            counts, row, more = self.run_again(number, main, limits)
+            self.lines[number] += more
+            if counts:
+                new = [f"{step}: {case}" for case in row["cases"]] if "cases" in row else [step]
+            else:
+                unsteady = row
+        self.judged[number] = new, unsteady, untold
+
+    def stopped(self):
+        """Whether a step that ran speaks against the part."""
+        return any(self.judged.get(number, ([], None, False))[0] or unended(status) and not self.judged.get(number, ([], None))[1]
+                   for number, (status, _) in self.done.items())
+
+    def report(self, log=None, main=None):
+        """What the steps said that began, in the workflow's order. With MAIN what counts against the part stands under
+        "new_failures", what was not red every time under "unsteady", and a step that is red on main too and whose cases cannot be
+        compared under "untold" (judge)."""
         lines, failed, unfinished, unsteady, new, untold = [], [], [], [], [], []
-        for number, (_, step) in enumerate(self.steps):
-            status, output = self.done[number]
-            there = main.done[number][0] if main and number < len(main.steps) and main.steps[number] == self.steps[number] else None
-            if status.startswith("FAIL(timeout") and there not in (None, "PASS"):      # the limit hid its cases
-                status, output = self.done[number] = self.run(number, limits, "-again")
-            lines.append(f"{status} {title(step)}")
+        for number in sorted(self.done):
+            step, status, output = title(self.steps[number][1]), *self.done[number]
+            lines.append(f"{status} {step}")
             if status == "PASS":
                 lines.extend(self.lines[number])
                 if "PASS" != self.said[number][0]:
-                    unsteady.append({"step": title(step), "with it" if main else "without it": self.said[number]})
+                    unsteady.append({"step": step, "with it" if main else "without it": self.said[number]})
                 continue
-            failed.append(title(step))
+            failed.append(step)
             if unended(status):
-                unfinished.append(title(step))
+                unfinished.append(step)
             lines.extend(red_lines(output) + self.lines[number])
-            if main and there is None:
-                new.append(title(step))
-            elif main and there != "PASS" and not (main.known[number] and cases(status, output)):
-                untold.append(title(step))
-            elif main and (there == "PASS" or cases(status, output) - main.known[number]):
-                counts, row, more = self.run_again(number, main, limits)
-                lines.extend(more)
-                if counts:
-                    new += [f"{row['step']}: {case}" for case in row["cases"]] if "cases" in row else [row["step"]]
-                else:
-                    unsteady.append(row)
-        total = len(self.steps)
-        slowest = sorted(self.took, key=self.took.get, reverse=True)[:3]
-        slowest = [{"step": title(self.steps[n][1]), "seconds": self.took[n][0], "processor_seconds": self.took[n][1]} for n in slowest]
-        lines += [f"took {row['seconds']} s, {row['processor_seconds']} s of processor time: {row['step']}" for row in slowest]
+            counts, row, apart = self.judged.get(number, ([], None, False))
+            new += counts
+            unsteady += [row] if row else []
+            untold += [step] if apart else []
+        took = [[title(self.steps[n][1]), *self.took[n]] for n in sorted(self.took, key=self.took.get, reverse=True)]
+        lines += [f"took {seconds} s, {busy} s of processor time: {step}" for step, seconds, busy in took[:3]]
+        total, waiting = len(self.done), len(self.steps) - len(self.done)
+        if waiting:
+            lines.append(f"not begun: {waiting} longer checks, as shorter ones are red")
         lines.append(f"checks: {total - len(failed)} passed, {len(failed)} failed, {total} total")
         text = "\n".join(lines) + "\n"
         print(text, end="", flush=True)
         if log:
             log.write_text(text, encoding="utf-8")
         return dict(passed=total - len(failed), failed=len(failed), total=total, log=log.name if log else None, failed_steps=failed,
-                    slowest=slowest,
-                    **({"new_failures": new} if main else {}),
+                    took=took,
+                    **({"new_failures": new} if main else {}), **({"not_begun": waiting} if waiting else {}),
                     **{key: rows for key, rows in (("unfinished", unfinished), ("unsteady", unsteady), ("untold", untold)) if rows})
 
 
@@ -1053,8 +1076,10 @@ def title(step):
     return (step.splitlines() or [''])[0][:110]
 
 
-def run_trees(trees, limits, at_once=1):
-    """Run the checks of all TREES, AT_ONCE steps at a time over all of them. However it ends, no step is left running."""
+def run_trees(trees, limits, at_once=1, wanted=None):
+    """Run the checks of all TREES, AT_ONCE steps at a time over all of them, or of each tree only the lists WANTED[its name]. However
+    it ends, no step is left running."""
+    wanted = wanted or {tree.name: tree.lists for tree in trees}
     ended, waiting = threading.Event(), []
     for tree in trees:
         tree.ended = ended
@@ -1068,9 +1093,10 @@ def run_trees(trees, limits, at_once=1):
     pool = ThreadPoolExecutor(at_once)
     try:
         # the clones stand in the line before every step, so that a step never waits for a clone that waits for a step
-        places = {(tree.name, job): pool.submit(tree.place, job) for tree in trees for job in dict.fromkeys(job for job, _ in tree.steps)}
+        places = {(tree.name, job): pool.submit(tree.place, job) for tree in trees
+                  for job in dict.fromkeys(tree.steps[numbers[0]][0] for numbers in wanted[tree.name])}
         waiting += places.values()
-        for lists in itertools.zip_longest(*(tree.lists for tree in trees)):
+        for lists in itertools.zip_longest(*(wanted[tree.name] for tree in trees)):
             waiting += [pool.submit(one_after_the_other, tree, numbers, places[tree.name, tree.steps[numbers[0]][0]])
                         for tree, numbers in zip(trees, lists) if numbers]
         for one in waiting:
@@ -1092,12 +1118,29 @@ def run_checks(root, workflow, limits, log=None):
         tree = Tree("", workflow, temp, root=root)
         tree.lists = [list(range(len(tree.steps)))]
         run_trees([tree], limits)
-        return tree.report(limits, log)
+        return tree.report(log)
 
 
-def check_trees(scratch, refs, directory, folder, at_once=1):
+def last_lengths(out):
+    """{step: the seconds it took, in the tree where it was quickest} as the newest request under OUT says that has them, else {}"""
+    for path in sorted(out.glob("*/REQUEST.json"), key=lambda path: path.stat().st_mtime, reverse=True):
+        found = {}
+        try:
+            for tree in read_json(path)["checks"].values():
+                for step, seconds, _ in tree.get("took", []) if isinstance(tree, dict) else []:
+                    found[step] = min(found.get(step, seconds), seconds)
+        except ERRORS:
+            continue        # a damaged one: a length is a help, and never worth a request
+        if found:
+            return found
+    return {}
+
+
+def check_trees(scratch, refs, directory, folder, at_once=1, lengths=None):
     """Run the checks on every commit of REFS {"base": commit, part: commit, ...} of the repository SCRATCH, AT_ONCE steps at a time ->
-    {name: its result}. What the base says tells which failures a part brings ("new_failures") and which were there before."""
+    {name: its result}. What the base says tells which failures a part brings ("new_failures") and which were there before. They
+    run in two waves: first the steps that took less than SHORT seconds by LENGTHS (last_lengths), then the others, one without a
+    length among them. A part that is red in the first wave does not begin the second, and without a part main does not either."""
     trees = {}
     for name, ref in refs.items():
         temp = directory / f"checks-{name}"
@@ -1105,17 +1148,28 @@ def check_trees(scratch, refs, directory, folder, at_once=1):
         workflow = temp / "workflow.yml"
         workflow.write_bytes(git(scratch, "show", f"{ref}:.github/workflows/data-pipeline.yml"))
         trees[name] = Tree(name, workflow, temp, fresh=(scratch, revision(scratch, ref)))
-    run_trees(list(trees.values()), STEP_LIMITS, at_once)
-    written = written_records(directory)
-    require(not written, f"a step of the checks wrote into a raw record, which all checkouts share: {', '.join(written[:3])}")
-    # nothing else runs any more: first main's red steps run again, then what is red with a part alone
-    for number, step in enumerate(trees["base"].steps):
-        if trees["base"].done[number][0] != "PASS" and any(
-                number < len(tree.steps) and tree.steps[number] == step and tree.done[number][0] != "PASS"
-                for name, tree in trees.items() if name != "base"):
-            trees["base"].once_more(number, STEP_LIMITS)
-    return {name: tree.report(STEP_LIMITS, folder / f"checks-{name}.txt", main=trees["base"] if name != "base" else None)
-            for name, tree in trees.items()}
+    base, going = trees["base"], [tree for name, tree in trees.items() if name != "base"]
+
+    def short(tree, numbers):
+        return all((lengths or {}).get(title(tree.steps[number][1]), SHORT) < SHORT for number in numbers)
+    for first in (True, False):
+        run_trees([base, *going], STEP_LIMITS, at_once,
+                  {tree.name: [numbers for numbers in tree.lists if short(tree, numbers) == first] for tree in (base, *going)})
+        written = written_records(directory)
+        require(not written, f"a step of the checks wrote into a raw record, which all checkouts share: {', '.join(written[:3])}")
+        # nothing else runs any more: first main's red steps run again, then what is red with a part alone
+        red = {tree.name: [n for n in sorted(tree.done) if tree.done[n][0] != "PASS" and n not in tree.judged] for tree in going}
+        for number in sorted(base.done):
+            if base.done[number][0] != "PASS" and number not in base.known and any(
+                    number in red[tree.name] and tree.steps[number] == base.steps[number] for tree in going):
+                base.once_more(number, STEP_LIMITS)
+        for tree in going:
+            for number in red[tree.name]:
+                tree.judge(number, base, STEP_LIMITS)
+        going = [tree for tree in going if not tree.stopped()]
+        if not going:
+            break
+    return {name: tree.report(folder / f"checks-{name}.txt", main=base if name != "base" else None) for name, tree in trees.items()}
 
 
 def bump_command(args, folder, request):
@@ -1297,7 +1351,7 @@ def summary(folder, request, destination):
         if isinstance(result, dict):
             lines.append(f"Checks for {part}: {result['passed']} passed, {result['failed']} failed, {result['total']} total.")
             lines.extend("- " + line for line in (folder / result["log"]).read_text().splitlines()
-                         if line.startswith("FAIL("))
+                         if line.startswith(("FAIL(", "not begun: ")))
             if "new_failures" in result:
                 lines.append(f"  Failing here but passing on the base: {len(result['new_failures'])}"
                              + "".join(f"\n  - {step}" for step in result["new_failures"]))
@@ -1368,7 +1422,8 @@ def prepare_request(args, root, base, runtime, row, index, upstream, folder, des
     else:
         refs = dict(base=base, **({"beside": beside_commit} if beside_commit != base else {}),
                     **({"move": move_commit} if move_commit else {}))
-        request["checks"] = dict(base=None, beside=None, move=None) | check_trees(scratch, refs, directory, folder, args.at_once)
+        request["checks"] = dict(base=None, beside=None, move=None) | check_trees(
+            scratch, refs, directory, folder, args.at_once, last_lengths(destination.parent))
     write_json(folder / "REQUEST.json", request)
     summary(folder, request, destination)
 
