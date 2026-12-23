@@ -860,7 +860,18 @@ def join_cases(nr):
        and any("firing p1 02:00: came, 02:00, NOTHING" in x for x in f["should"]), "a firing with nothing to measure came, and says why its checkout stayed behind")
     w.ledger[-1] = w.ledger[-1].replace("nothing to measure; the checkout stayed behind origin/main: local changes in bench", "the checkout is on 0a1b2c3d, the job does not start with it")
     c = w.calls(at(1))
+    w.ledger.append(w.ledger[-1].replace("NOTHING", "DIED").replace("the checkout is on 0a1b2c3d, the job does not start with it",
+                                                                    "`dashboard-job auto --only p1` ended without a word of its own (exit 1): KeyError: 'x'; the checkout is on 0a1b2c3d"))
+    ok("KeyError: 'x'" in getattr(w.calls(at(1)).get("crash:p1"), "what", ""), "a job that ended without a word of its own: a person the same morning")
+    w.ledger[-1] = w.ledger[-1].replace("exit 1", "signal 15")
+    ok("crash:p1" not in w.calls(at(1)), "... not when a signal ended it: the next firing starts again")
+    w.ledger.pop()
     ok(starts(c, "start") and "0a1b2c3d" in c["start"].what and "Phone 1 1 of 2" in w.facts(at(1))["first"], "a checkout the job does not start with: a person the same morning, and the night is lost")
+    w.ledger.pop()
+    w.posts[-1].update(note="x; the checkout is on 9f8e7d6c, the weekly job does not start with it (exit 1; repair before tonight)")
+    ok("the checkout is on 9f8e7d6c" in getattr(w.calls(at(0)).get("start"), "what", ""), "the post brought in a commit the job does not start with: a person")
+    w.night(1, "r2", only="p1")
+    ok("start" not in w.calls(at(1, "06:00")), "... and nobody once a sitting has run since")
 
     w = Week(nr, files=7)
     w.night(0, "r1")

@@ -76,7 +76,8 @@ HELD, CROWDED, NO_FIRING = "held by other work", "no turn, the firing before was
 NO_LINE = "the firing ended without a line"
 TOO_LATE = "no run left fits before the phone is given back"
 NOT_SENT = "not sent out"
-NO_START = "the job does not start with it"      # its words for a checkout on a commit it refuses
+NO_START = "job does not start with it"      # its words, and its post's, for a checkout on a commit it refuses
+DIED = re.compile(r"\((exit|signal) -?\d+\): ([^;]*)")      # the line `./bench` writes for a job that ended without one of its own
 STAYED = "stayed behind origin/main"      # the job's words when it could not begin on the newest commit
 SWITCH_CMD = """test -e {path} || echo '{{"push_bench": true, "push_page": true, "publish": true}}' > {path}"""
 HISTORY = hold_eta.history
@@ -282,16 +283,9 @@ def evening_from(schedule):
     return datetime.time.fromisoformat(at) if re.fullmatch(r"\d\d:\d\d", at) else None
 
 
-def no_sitting(r, evening):
-    """Whether a ledger line is no sitting: a firing's that had nothing to measure, or the evening step's (it starts at
-    `evening` and measures nothing, whatever its verdict)."""
-    if r["verdict"] in ("EVENING", "NOTHING"):
-        return True
-    if r["words"].startswith("evening step"):
-        return True
-    late = r["started"] - datetime.datetime.combine(r["started"].date(), evening or datetime.time())
-    return bool(evening and not r["campaign"] and r["device"] != "auto"
-                and datetime.timedelta(minutes=-1) <= late <= datetime.timedelta(minutes=LATE_START_MIN))
+def no_sitting(r):
+    """Whether a ledger line is no sitting: a firing's that had nothing to measure, or the evening step's, whatever its verdict."""
+    return r["verdict"] in ("EVENING", "NOTHING") or r["words"].startswith("evening step")
 
 
 def asked_for(r, seen):
@@ -1030,9 +1024,9 @@ def build(schedule, now, probes, before=None):
     posts = [p for p in posted if p.get("dirs") != "page job"]      # the page's own job writes into the same ledger
     old = [r for r in rows if STAYED in r["words"]]
     refused = [r for r in rows if NO_START in r["words"]]
-    lines, at = rows, evening_from(schedule)
-    rows = [r for r in lines if not no_sitting(r, at)]
-    evening = [r for r in lines if no_sitting(r, at) and r["verdict"] != "NOTHING"]
+    lines = rows
+    rows = [r for r in lines if not no_sitting(r)]
+    evening = [r for r in lines if no_sitting(r) and r["verdict"] != "NOTHING"]
     devices, findings, stopped, verdicts = schedule["devices"], [], [], []
     known = known_now()
     # records of a sitting that has no SESSION.json yet: it runs now, or it was cut off. The job reads a campaign with no
@@ -1084,10 +1078,20 @@ def build(schedule, now, probes, before=None):
                 findings.append(Finding(f"crash:{k or 'shared'}", True, f"the job itself broke at the firing {k or 'shared'} of {due:%m-%d %H:%M}: {crash}",
                                         f"read the end of logs/dashboard-job/launchd{'.' + k if k else ''}.err", cause_of(crash)))
 
-    if refused and refused[-1]["ended"] >= cut:
-        r = refused[-1]
-        findings.append(Finding("start", True, f"{r['device']}, the firing of {r['started']:%m-%d %H:%M}: {job.one_line(r['words'], 300)}",
+    said = [(r["ended"], f"{r['device']}, the firing of {r['started']:%m-%d %H:%M}: {job.one_line(r['words'], 300)}") for r in refused]
+    said += [(p["at"], f"since the post of {p['at']:%m-%d %H:%M}: the {part.strip()}") for p in posts
+             for part in (p.get("note") or "").split("; the ")[1:] if NO_START in part]
+    said = [x for x in said if x[0] >= cut and not any(r["verdict"] == "OK" and r["started"] > x[0] for r in rows)]     # measured since: repaired
+    if said:
+        findings.append(Finding("start", True, max(said)[1],
                                 f"git -C {ROOT} log -3; move it to a commit the job starts with, tonight's firings do not start before", NO_START))
+    for k in dict.fromkeys(r["device"] for r in rows if r["verdict"] == "DIED" and r["ended"] >= cut):
+        r = next(r for r in reversed(rows) if r["device"] == k and r["verdict"] == "DIED")
+        how = DIED.search(r["words"])
+        if not how or how.group(1) == "exit":       # a signal is a computer going down, or a hand: the next firing starts again
+            findings.append(Finding(f"crash:{k}", True, f"the job itself broke, {k}, {r['started']:%m-%d %H:%M}: {job.one_line(r['words'], 400)}",
+                                    f"read the end of logs/dashboard-job/launchd{'' if k == 'auto' else '.' + k}.err",
+                                    cause_of(how.group(2) if how else r["words"])))
     stopped += [f"{r['device']}: the firing of {r['started']:%m-%d %H:%M} measured nothing: {job.one_line(r['words'], 200)}"
                 for r in lines if r["verdict"] == "NOTHING" and r["ended"] >= cut and r not in refused]
     for k in devices:       # the lists the phone had no room for, whatever else goes: the evening step asks again every evening
