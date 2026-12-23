@@ -125,6 +125,26 @@ class ExamplesTest(unittest.TestCase):
         self.cloud.index(litert=["v0.21.0"], llama="b14000")
         self.fake.ahead += 7 * test_week.DAY
 
+    def test_a_slowdown_of_the_same_version_makes_the_first_run_red(self):
+        """No new version, half the prompt speed: told in the first run as not decided, in the second as slower, then no more."""
+        chat = Chat(self)
+        self.env(TELL_TO=chat.address)
+        # four launches: LiteRT-LM's first one builds the cache and does not count
+        self.cloud.write_list([f"{row} turns=a".replace("runs=1", "runs=4") for row in (
+            test_week.LITERT.format(test_week.CPU, "tiny"), test_week.LLAMA.format("", "tiny"))])
+        self.assertEqual(self.caller()[0], 0)
+        self.fake.litert("v0.21.0", 201.25, 31.75)
+        told = [r"Not decided yet: 50 % lower in one session.*LiteRT-LM v0\.21\.0 prompt speed",
+                r"Slower: LiteRT-LM v0\.21\.0 prompt speed .* in 2 runs in a row"]
+        for n, words in enumerate(told, 1):
+            self.fake.ahead += 7 * test_week.DAY
+            code, log, summary = self.caller()
+            self.assertEqual((code, len(summary), len(chat.got)), (10, 2, n), f"run {n} after the drop\n{log}")
+            self.assertRegex(chat.got[-1][1]["text"], words)
+        self.fake.ahead += 7 * test_week.DAY
+        code, log, summary = self.caller()
+        self.assertEqual((code, len(summary), len(chat.got)), (0, 1, 2), f"old news\n{log}")
+
     def test_the_job_is_red_when_a_number_changed(self):
         chat = Chat(self)
         self.env(TELL_TO=chat.address)
