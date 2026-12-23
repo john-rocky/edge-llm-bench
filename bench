@@ -22,6 +22,7 @@
   ./bench cloud-week [--first|--dry-run]    # the same comparison on cloud phones every week, in your own Cloud project (docs/cloud-week.md)
   ./bench track <model> [--place N] [--dry-run]   # follow a model every week: its files, its answers, every list
   ./bench track <model> --stop "why"              # it leaves every weekly run; ./bench track --list shows who is in
+  ./bench track --own-list on                     # in your own clone: a cloud week and a Mac's week measure your list
                   # (docs/model-list.md, "Adding a model")
   ./bench pair check|table|quote-check ...
   ./bench check-against <their.csv> [--map FILE] [--known FILE] [--csv FILE] [--html FILE]

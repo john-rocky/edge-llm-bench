@@ -9,6 +9,7 @@
     ./bench track --list                     # the models of the week with their places, those that left it, and the versions
     ./bench track LFM3-1.7B --stop "why"     # it leaves every weekly run; its results stay
     ./bench track LFM3-1.7B --again          # a stopped model comes back
+    ./bench track --own-list on              # in your own clone: your weeks measure your list, not the newest of the bench's main
 
 For each model: find its repo and the files of every runtime on the Hub, read their bits and the licence
 (scripts/model_list.py add), ask one file per runtime the four questions of scripts/answer_check.py, put the model into
@@ -47,6 +48,7 @@ import model_files  # noqa: E402
 import model_list  # noqa: E402
 import prefetch_models  # noqa: E402
 import validate_cells  # noqa: E402
+from pin_bump import PUBLIC_INDEX  # noqa: E402
 
 ROOT = model_list.ROOT
 WANTED = ROOT / "models" / "wanted.txt"
@@ -57,6 +59,9 @@ TRIES = 2                      # files of one runtime that are asked for one set
 MEASURED = 5                   # how many models of the list a cloud week measures unless its settings say otherwise
 WEEKS = {"android": "cloud Android phones", "ios": "cloud iPhones", "mac": "a Mac's own week"}
 CLOUD = ("android", "ios")
+SETTINGS, NEWEST = "cloud-week.json", "new_models"    # the file of a cloud week and a Mac's week, and its word for "the newest list"
+MAIN = "/".join(PUBLIC_INDEX.split("/")[3:5])         # whose main that newest list is on
+NO_FILE = "no LiteRT-LM file of it is in the list"
 CONVERTERS = {x.lower() for x in (*model_files.LITERT_ORGS, *model_files.GGUF_ORGS, "mlx-community")}
 
 
@@ -325,7 +330,7 @@ def follow(d: dict, name: str, place: int | None, known: dict, a) -> list[str]:
             raise Stop(f"{left_on(m)}. To follow it again: ./bench track {base} --again")
         del m["retired"]
     print(f"{name}: {base}" + ("" if m is None else ", in the list since " + m["added"]), flush=True)
-    if m is None:
+    if new := m is None:
         today = datetime.datetime.now(datetime.timezone.utc).date().isoformat()
         m = model_list.add(d, base, ["named"], None, today, known=known, quiet=True)
         for r in model_files.RUNTIMES:
@@ -352,7 +357,7 @@ def follow(d: dict, name: str, place: int | None, known: dict, a) -> list[str]:
                 waits.append(f"files that failed the answer check, see results/answer-check: "
                              + ", ".join(sorted({f['runtime'] for f in left})))
     if not any(f["runtime"] == "litert-lm" for f in m["files"]):
-        waits.append("nobody has published a LiteRT-LM file of it")
+        waits.append(NO_FILE + ("; the search of the Hub just now found none" if new else ""))
     return waits
 
 
@@ -451,11 +456,61 @@ def wanted() -> list[tuple[str, int | None]]:
     return out
 
 
-def written(d: dict, code: int) -> int:
+# ---------------------------------------------------------------- whose list a week measures
+def week_settings(path: Path) -> dict:
+    """What the settings file says; {} without one."""
+    try:
+        given = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return {}
+    except ValueError as e:
+        raise SystemExit(f"{path}: not valid JSON: {e}")
+    if not isinstance(given, dict):
+        raise SystemExit(f"{path}: one JSON object expected")
+    return given
+
+
+def whose_list(path: Path) -> str:
+    """The sentence on what a cloud week and a Mac's week do with the list of this checkout."""
+    if week_settings(path).get(NEWEST) is False:
+        return f"{path} has \"{NEWEST}\": false: a cloud week and a Mac's week started with it measure the list of this checkout."
+    return (f"A cloud week and a Mac's week read the newest list from the main of {MAIN}, also when they start in a clone or a fork of your "
+            "own: there they do not see this change. To have them measure your own list: ./bench track --own-list on")
+
+
+def own_list(path: Path, on: bool) -> int:
+    """Write or take out the one setting, and leave every other character of the file as it is."""
+    given = week_settings(path)
+    again = "" if path == Path(SETTINGS) else f" --settings {path}"
+    if (given.get(NEWEST) is False) == on:
+        print(f"{path}: nothing to change. {whose_list(path)}")
+        return 0
+    want = {k: v for k, v in given.items() if k != NEWEST}
+    text = path.read_text(encoding="utf-8") if path.exists() else "{}\n"
+    text = re.sub(rf'\s*"{NEWEST}"\s*:\s*(true|false)\s*,|,?\s*"{NEWEST}"\s*:\s*(true|false)', "", text, count=1)
+    if on:
+        text = text.replace("{", f'{{\n  "{NEWEST}": false' + ("," if want else "\n"), 1)
+        want[NEWEST] = False
+    try:
+        same = json.loads(text) == want
+    except ValueError:
+        same = False
+    path.write_text(text if same else json.dumps(want, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(whose_list(path))
+    if on:
+        print(f"  models that the bench adds reach your weeks only when you update this checkout; a week measures the first {MEASURED} models "
+              "unless its settings say otherwise: ./bench track --list")
+        print(f"  a workflow measures the list at the commit whose sha it names, so it has to name one of your own repository: docs/cloud-week.md")
+    print(f"  to undo: ./bench track --own-list {'off' if on else 'on'}{again}")
+    return 0
+
+
+def written(d: dict, code: int, settings: Path) -> int:
     if errors := model_list.check(d):
         print("\n".join(errors), file=sys.stderr)
         return 1
     print("Every list is written. Commit models, matrices, ops, scripts/testdata and results/answer-check: the weekly runs read them from main.")
+    print(whose_list(settings))
     return code
 
 
@@ -484,7 +539,7 @@ def stop_all(d: dict, a) -> int:
     for m in stopped:
         print(f"  to undo: ./bench track {m['base']} --again" + (f" --place {places[m['id']]}" if places[m["id"]] else ""))
     recut(before, d)
-    return written(d, code)
+    return written(d, code, a.settings)
 
 
 def main(argv=None) -> int:
@@ -499,10 +554,14 @@ def main(argv=None) -> int:
     ap.add_argument("--list", action="store_true", help="show the models of the week, those that left it, and the versions")
     ap.add_argument("--stop", metavar="WHY", help="take the model out of every weekly run, for this reason; its results stay")
     ap.add_argument("--again", action="store_true", help="follow a stopped model again")
+    ap.add_argument("--own-list", choices=("on", "off"), help="whether a cloud week and a Mac's week measure the list of this checkout")
+    ap.add_argument("--settings", type=Path, default=Path(SETTINGS), help=f"their settings file (default: {SETTINGS} here)")
     a = ap.parse_args(argv)
     others = [f"--{k.replace('_', '-')}" for k in ("place", "licence_read", "no_answers", "fetch", "again") if getattr(a, k)]
-    if a.list and (a.model or others or a.stop is not None or a.dry_run):
+    if a.list and (a.model or others or a.stop is not None or a.dry_run or a.own_list):
         ap.error("--list stands alone")
+    if a.own_list and (a.model or others or a.stop is not None or a.dry_run):
+        ap.error("--own-list takes on or off, and nothing else but --settings")
     if a.stop is not None and (not a.model or not a.stop.strip() or others):
         ap.error("--stop takes a model and the reason, and nothing else but --dry-run")
     if a.again and not a.model:
@@ -511,6 +570,8 @@ def main(argv=None) -> int:
         ap.error("--place takes a number from 1 and one model")
     if a.licence_read is not None and (len(a.model) != 1 or not a.licence_read.strip()):
         ap.error("--licence-read takes what the text allows, for one model")
+    if a.own_list:
+        return own_list(a.settings, a.own_list == "on")
     d = model_list.load()
     if a.list:
         show(d)
@@ -562,7 +623,7 @@ def main(argv=None) -> int:
         for line in standing(d, shown, not a.dry_run, before):
             print(f"  {line}")
         for line in waits + ([] if a.dry_run else too_long(d, m)):
-            print(f"  WAITS for {line}" if not line.startswith("nobody") else f"  {line}")
+            print(f"  WAITS for {line}" if not line.startswith(NO_FILE) else f"  {line}")
         if not a.dry_run and (away := not_here(d, m)):
             print(f"  then, on the computer the phones hang on: ./bench track {m['base']} --fetch ({len(away)} files are not on this one)")
         code = code or bool(waits or not a.dry_run and too_long(d, m))
@@ -570,7 +631,7 @@ def main(argv=None) -> int:
         print("nothing was written (--dry-run)")
         return code
     recut(first, d)
-    return written(d, code)
+    return written(d, code, a.settings)
 
 
 if __name__ == "__main__":

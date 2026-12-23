@@ -174,12 +174,23 @@ several models is not guessed: the command lists them. Or write the name on a li
 4. says for each phone and each weekly run how many rows the model has, in which night they come, or why it has none.
 
 It ends with exit code 0 when nothing waits. What can wait for a person: a licence that is no standard text (the line names
-the command to run after reading it), a model without a public LiteRT-LM file, and a phone whose week is now longer than
+the command to run after reading it), a model without a LiteRT-LM file in the list, and a phone whose week is now longer than
 seven nights (the line names the lists that no longer fit). The nights are counted by hours alone; a phone short of room
 leaves lists out as well. `python3 scripts/dashboard_job_selftest.py` plays the weeks with the room each phone had and
 prints what never ran: run it after adding a model of more than about 2 GB. Then commit what it wrote, and run
 `./bench track NAME --fetch` once on the computer the phones hang on: at night the job downloads nothing.
 `--dry-run` shows all of this and writes nothing.
+
+In a clone or a fork of your own, one more step. A cloud week and a Mac's week read the newest list from this repository's
+main, wherever they start, so they leave out a model that only your list has. The first line makes them measure your list, the
+second takes that back:
+
+    ./bench track --own-list on
+    ./bench track --own-list off
+
+It writes `"new_models": false` into `cloud-week.json` (`--settings FILE` for another file). From then on, models that are added
+here reach your weeks when you update your clone. A [workflow](cloud-week.md) measures the list at the commit it names: write
+the sha of a commit of your own repository there.
 
     ./bench track --list                    # the models of the week with their places, those that left it, the versions
     ./bench track LFM3-1.7B --stop "why"    # out of every weekly run
