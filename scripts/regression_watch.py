@@ -1413,6 +1413,7 @@ def judge_pair(e, s, payload, ask, now=None):
 PLAIN = {"decode_tps": "reply speed", "prefill_tps": "prompt speed", "mem_peak_mb": "memory"}
 
 
+PAIR_CLEARED = datetime.timedelta(days=2)       # how long a pair without a change is told: whoever heard of the fall hears its end, and has nothing to do
 PAIR_NIGHTS = 2         # nights of a pair at most: what one night leaves open a second one can decide, and then the answer stands
 NIGHT_APART = datetime.timedelta(hours=12)      # two sessions nearer than this are one night (changed.nights)
 
@@ -1433,9 +1434,19 @@ def second_night(e, payload, now=None):
     return "measured once more on another night"
 
 
+def pair_words(found):
+    """The answer of a pair in plain words: 'reply speed slower than with v1.4.0, needs more memory than with v1.4.0'."""
+    return ", ".join(("needs" if f["said"]["words"].startswith(("more memory", "less memory")) else PLAIN[f["metric"]]) + f" {f['said']['words']}" for f in found)
+
+
+def moved_words(metrics):
+    """'the 29 % fall in prompt speed and the 8 % rise in memory': what stood between the two model files before the pair ran."""
+    return " and ".join(f"the {abs(m['value'] / m['prev_value'] - 1) * 100:.0f} % {'fall' if m['value'] < m['prev_value'] else 'rise'} in {PLAIN[m['metric']]}" for m in metrics)
+
+
 def open_pairs(entries, root, now=None):
-    """The pairs of versions among `entries` (retakes.json) that wait for their session, and those that found the newer version worse, or nothing
-    yet, in the last RETAKE_MAX_AGE_DAYS -> [{"id", "words", "command", "then"}], for who reads ./bench digest or the morning report. "command"
+    """The pairs of versions among `entries` (retakes.json) that wait for their session, those that found the newer version worse, or nothing
+    yet, in the last RETAKE_MAX_AGE_DAYS, and for PAIR_CLEARED those that did not find it worse -> [{"id", "words", "command", "then"}], for who reads ./bench digest or the morning report. "command"
     is for a person, those that have one come first; without one nobody has to do anything: the next session runs the pair."""
     now, out = now or datetime.datetime.now(), []
     for e in entries:
@@ -1443,7 +1454,8 @@ def open_pairs(entries, root, now=None):
             continue
         older, newer, command, then = e["pair"]["older"], e["engine"], "", ""
         where = f"{e['model']} on the {e['display']}, {e['backend']} ({TASK_LABEL.get(e['task'], e['task'])}): LiteRT-LM"
-        said = ", ".join(f"{PLAIN[f['metric']]} {f['said']['words']}" for f in e.get("judged") or [])
+        found, since_judged = e.get("judged") or [], now - (parse_now(e.get("judged_at")) or now)
+        said = pair_words(found)
         if e.get("status") == "pending":
             label, since = missing_build(root, e), parse_now(e.get("created")) or now
             fell = " and ".join(f"{PLAIN[m['metric']]} {'fell' if m['value'] < m['prev_value'] else 'rose'} by {abs(m['value'] / m['prev_value'] - 1) * 100:.0f} %"
@@ -1455,11 +1467,15 @@ def open_pairs(entries, root, now=None):
                 words += f". The build {label} is not on this computer; the evening step fetches it"
                 if now - since >= datetime.timedelta(days=1):       # an evening went by
                     words, command, then = f"{words}, and did not", get_build(root, label), "the pair runs in the next session of that phone"
-        elif e.get("status") == "done" and any(f["said"]["worse"] or f["said"]["word"] == "not decided yet" for f in e.get("judged") or []) \
-                and now - (parse_now(e.get("judged_at")) or now) < datetime.timedelta(days=RETAKE_MAX_AGE_DAYS):
+        elif e.get("status") == "done" and any(f["said"]["worse"] or f["said"]["word"] == "not decided yet" for f in found) \
+                and since_judged < datetime.timedelta(days=RETAKE_MAX_AGE_DAYS):
             words = f"{where} {newer} beside {older} on one model file: {said}"
             command = by_hand(e, older, newer, [m["metric"] for m in e["metrics"]]).removeprefix(BY_HAND)
             then = "it looks for the change behind it: first it says its plan and the minutes, then it takes the phone; with --dry-run it says them only"
+        elif e.get("status") == "done" and found and since_judged < PAIR_CLEARED and not any(f["said"]["worse"] or f["said"]["word"] == "not decided yet" for f in found):
+            before = [m for m in e["metrics"] if m["metric"] in [f["metric"] for f in found]]
+            words = (f"{where} {newer} beside {older} on one model file: {said}; {moved_words(before)} between the two model files "
+                     f"{'does' if len(before) == 1 else 'do'} not come from the version")
         else:
             continue
         out.append({"id": e["id"], "words": words, "command": command, "then": then})

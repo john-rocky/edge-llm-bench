@@ -510,6 +510,9 @@ The retake's note then gives that verdict. It runs for the CPU and GPU rows of a
 of every session, the note gives the command that gets the build, and the evening step fetches a published one by itself. In every
 other case the note says why there is no pair and, on a phone, which command a person can start:
 `./bench bisect <list>:<line> --good <older> --bad <newer> --metric <decode|prefill> --route adb:<device>`.
+Where the digest says "not decided yet", the pair runs once more in a session that begins twelve hours or more after the first
+one ended, and then its answer stands. That is no failed try, so the second night has both of its own. A pair that found no
+change is told for two days in `./bench digest` and the morning report, with the drop that it takes off the version.
 
 **The retake sitting (`dashboard_job.py`).** Before a device's weekly set, its pending retakes run
 as one sitting of their own: `logs/dashboard-job/retake-<date>-<device>.cells` = the platform's rows

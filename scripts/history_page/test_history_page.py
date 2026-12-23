@@ -278,6 +278,9 @@ class NoticeTest(unittest.TestCase):
         slower = {"status": "done", "judged_at": now, "judged": [{"metric": "decode_tps", "said": {"word": "slower", "words": "slower than with v1.4.0", "worse": True, "beside": True}}]}
         self.assertIn("LiteRT-LM v1.5.0 beside v1.4.0 on one model file: reply speed slower than with v1.4.0. Next: ./bench bisect matrices/some.cells:1 --good v1.4.0 "
                       "--bad v1.5.0 --metric decode --route adb:s26 (it looks for the change behind it: first it says its plan and the minutes", last(**slower))
+        same = dict(slower, judged=[{"metric": "decode_tps", "said": {"word": "no change", "words": "no change", "worse": False, "beside": True}}])
+        self.assertTrue(last(**same).endswith("LiteRT-LM v1.5.0 beside v1.4.0 on one model file: reply speed no change; the 25 % fall in reply speed between the "
+                                              "two model files does not come from the version."), last(**same))
         self.assertNotIn("side by side on one model file", last("--run", name))
         self.write("logs/dashboard-job/retakes.json", "{")
         with unittest.mock.patch("records.ROOT", self.root):

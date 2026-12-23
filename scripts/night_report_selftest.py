@@ -1213,7 +1213,13 @@ def pair_cases(nr):
        and f[0].step.endswith("./bench bisect matrices/a.cells:3 --good v0.19.0 --bad v0.21.0 --metric prefill --route adb:p1") and "--dry-run" in f[0].then,
        f"side by side it is slower: a person, with the command that looks for the change ({[x.step for x in f]})")
     same = [{"metric": "prefill_tps", "said": {"word": "no change", "words": "no change", "worse": False, "beside": True}}]
-    ok(beside(**dict(worse, judged=same)) == beside(**dict(worse, judged_at="2026-02-20 03:00:00")) == ([], []), "no change, or told for a week: nothing")
+    f, line = beside(**dict(worse, judged=same))
+    ok(not f and line == ["Model A on the Phone A, CPU (short chat 20/128): LiteRT-LM v0.21.0 beside v0.19.0 on one model file: prompt speed no change; "
+                          "the 29 % fall in prompt speed between the two model files does not come from the version"], f"no change: whoever heard of the fall hears its end ({line})")
+    ok(beside(**dict(worse, judged=same, judged_at="2026-02-27 03:00:00")) == beside(**dict(worse, judged_at="2026-02-20 03:00:00")) == ([], []), "no change told for two days, or worse told for a week: nothing")
+    more = [{"metric": "mem_peak_mb", "said": {"word": "more memory", "words": "more memory than with v0.19.0", "worse": True, "beside": True}}]
+    f, line = beside(**dict(worse, judged=worse["judged"] + more))
+    ok(f[0].what.endswith("prompt speed slower than with v0.19.0, needs more memory than with v0.19.0"), f"memory in words that can be read ({f[0].what[-90:]})")
 
 
 def closing_cases(nr):
