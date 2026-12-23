@@ -2232,10 +2232,19 @@ def sampler_shell(cmd, binname, output_file, env="LD_LIBRARY_PATH=.", taskset_pr
                  "if grep -qE \" $i( |\\$)\" /proc/$epid/net/unix 2>/dev/null; then k=unix; "
                  "elif cat /proc/$epid/net/tcp /proc/$epid/net/tcp6 /proc/$epid/net/udp /proc/$epid/net/udp6 "
                  "2>/dev/null | grep -qE \" $i( |\\$)\"; then k=inet; fi; echo \"SOCKET $i $k\";; esac;; esac; done; ")
+    # llama.cpp only: which CPU part the process has loaded (parsers.llama_launch_parts), looked up in its memory map
+    # until two looks agree, since llama.cpp tries several files first; llama-cli prints no such line
+    part_head = part_tick = ""
+    if binname.startswith("llama-"):
+        part_head = "bk=; pk=; "
+        part_tick = ("[ -n \"$bk\" ] && [ \"$bk\" = \"$pk\" ] || { pk=$bk; bk=; "
+                     "for l in $(grep -o '/[^ ]*libggml-cpu[^ ]*' /proc/$epid/maps 2>/dev/null); do "
+                     "case \" $bk\" in *\" $l \"*) ;; *) bk=\"$bk$l \";; esac; done; "
+                     "[ -z \"$bk\" ] || [ \"$bk\" = \"$pk\" ] || echo \"CPUPART $bk\"; }; ")
     return (f"cd {start_dir(env)} && {env} {taskset_prefix}{timeout_prefix}{cmd} "
             f">{output_file} 2>&1 </dev/null & pid=$!; " + cpu_head + cpu_tick +
             f"sleep 1; epid=$(pgrep -n -f {binname}); [ -z \"$epid\" ] && epid=$pid; "
-            "sk=; while kill -0 $pid 2>/dev/null; do "
+            f"sk=; {part_head}while kill -0 $pid 2>/dev/null; do {part_tick}"
             f"{rss_command} /proc/$epid/status 2>/dev/null; " + (sock_tick if sockets else "") + cpu_tick
             + "sleep 0.5; done; "
             f"wait $pid; ec=$?; echo ===ENGINE_OUTPUT===; cat {output_file}; echo EXIT_CODE=$ec")
@@ -3185,6 +3194,11 @@ def main():
             launch_checks["protocolFlags"].append("host-adb-failure")
         if et and et_fields["flags"]:
             launch_checks.setdefault("protocolFlags", []).extend(et_fields["flags"])
+        part_cond, part_flags = {}, []
+        if args.runtime == "llama.cpp":
+            part_cond = {"engineParts": parsers.llama_engine_parts(console)}
+            part_flags, part_why = parsers.llama_part_flags(console, exit_code, args.engine_build if engine_dir else None,
+                                                            engine_version, beside=bool(args.beside))
         if warm_flags:
             # after the round-mode block above, which starts launch_checks afresh: a warm launch's
             # iteration count and counts stay flagged in either mode, the run is not OK and writes no
@@ -3287,7 +3301,7 @@ def main():
                            "batteryTemperatureFinalC": end_batt.get("temperatureC"),
                            **({"clockWait": launches[0]["clockWait"]} if launches[0]["clockWait"] and not two_launch else {}),
                            **screen, "elapsedSeconds": round(elapsed, 1),
-                           **guessing_conditions(cmd), "exitCode": exit_code, **side_cond, **accel_cond, **bench_cond},
+                           **guessing_conditions(cmd), "exitCode": exit_code, **side_cond, **part_cond, **accel_cond, **bench_cond},
             "metrics": metrics,
             "provenance": {"rawLog": console_name, "harness": "android/bench/run_cell.py",
                            "rssBasis": RSS_BASIS + (LITERT_NPU_RSS_NOTE if litert_npu
@@ -3476,18 +3490,18 @@ def main():
                 any_text_failure |= bool(verdict["flags"])
             row_cpu_flags = (pass_cpu_flags(passes[iteration - 1], cpu_flags) + passes[iteration - 1]["flags"]
                              if two_pass else cpu_flags)
-            if row_cpu_flags or backend_flags or bench_flags:
+            if row_cpu_flags or backend_flags or bench_flags or part_flags:
                 # cpu-cap-rule / a side build off its device: the record stays, arm_row
                 # keeps it out of every pool; a llama-bench launch off its counts: the
                 # record stays without that launch's rate
                 row["conditions"]["protocolFlags"] = (list(row["conditions"].get("protocolFlags", []))
-                                                      + row_cpu_flags + backend_flags + bench_flags)
+                                                      + row_cpu_flags + backend_flags + bench_flags + part_flags)
             name = f"{stem}_{stamp}_run{i}{'_iter' + str(iteration) if paired else ''}.json"
             with open(os.path.join(args.out, name), "w") as fh:
                 json.dump(row, fh, indent=2)
         d = (iteration_metrics[1] if two_pass else metrics).get("decodeTokensPerSecond")
         clean = (exit_code == 0 and d and not launch_checks.get("protocolFlags") and not any_text_failure
-                 and not backend_flags and not bench_flags)
+                 and not backend_flags and not bench_flags and not part_flags)
         status = "OK" if clean else f"FAIL(exit={exit_code})"
         print(f"run {i}/{runs} {status} decode={d} thermal={thermal_name}->{end_name}"
               + (f" passes={PASSES}" if two_pass else ""))      # scripts/hold_eta.py tells by it how long such a list takes
@@ -3501,6 +3515,8 @@ def main():
                   + " — the record stays, without that launch's rate")
         if "backendNotKnown" in side_cond:
             print(f"not known {stem}_{stamp}_run{i}: {side_cond['backendNotKnown']} — the run counts, --device none was asked for")
+        if part_flags:
+            print(f"{part_flags[0]} {stem}_{stamp}_run{i}: {part_why} — the record stays, no number pools it")
         if backend_flags:
             shown = ("the NPU dispatch" if litert_npu
                      else f"the {arm} launch it asked for ({side_cond.get('backendOffReason')})" if litert_side

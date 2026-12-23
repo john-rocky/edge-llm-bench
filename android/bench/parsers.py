@@ -918,6 +918,74 @@ BACKEND_LINE_PATTERNS = (
 DEVICE_BACKEND = {"HTP0": "HTP", "GPUOpenCL": "OpenCL", "Vulkan0": "Vulkan", "CUDA0": "CUDA"}
 
 
+# llama.cpp's compute parts, the libggml-<name>-*.so files it looks for by itself when it starts (ggml-backend-reg.cpp):
+#   load_backend: loaded CPU backend from /data/local/tmp/llmbench/engines/b13368/lib/libggml-cpu-android_armv9.2_2.so
+# It takes the file with the highest score of the tool's own folder and the current one. llama-bench prints the line on every
+# launch; llama-cli from b10903 on does not at its default log level. So the sampler of the launch (run_cell.sampler_shell)
+# writes the CPU part it finds in the process's memory map, above the output, the last line being the one that holds:
+#   CPUPART /data/local/tmp/llmbench/engines/b13368/lib/libggml-cpu-android_armv9.2_2.so
+# The Snapdragon file is linked to its parts and starts with them: it prints nothing, and its map names its own
+# libggml-cpu.so.
+ENGINE_PART = re.compile(r"\bloaded (\S+) backend from (\S+)")
+MAPPED_CPU_PART = re.compile(r"^CPUPART (.+)$", re.M)
+ENGINE_FOLDER = "/data/local/tmp/llmbench"
+
+
+def llama_launch_parts(text):
+    """The parts each launch of a llama.cpp run names, one list per launch: "<part> <file>", each once. A llama-bench run is
+    two launches in one log, each under its ===LAUNCH line with sampler lines and an output of its own."""
+    launches = re.split(r"^===LAUNCH .*$", text or "", flags=re.M)
+    out = []
+    for launch in launches[1:] or launches:
+        sampled, _, _ = launch.partition("===ENGINE_OUTPUT===")
+        parts = [f"CPU {path}" for line in MAPPED_CPU_PART.findall(sampled)[-1:] for path in line.split()]
+        out.append(list(dict.fromkeys(parts + [" ".join(part) for part in ENGINE_PART.findall(launch)])))
+    return out
+
+
+def llama_engine_parts(text):
+    """conditions.engineParts of a llama.cpp run: every part its launches name, each once."""
+    return list(dict.fromkeys(part for launch in llama_launch_parts(text) for part in launch))
+
+
+def llama_part_elsewhere(parts, build):
+    """Why these parts are not the build's own, None when they are. build: conditions.engineBuild (its files lie in
+    engines/<build>/lib, on a Developer Device Platform unit in its bin too), None for the pinned build, whose files lie in
+    ENGINE_FOLDER itself. The folder is compared whole: one build's name can begin another's."""
+    own = [f"{ENGINE_FOLDER}/engines/{build}/{folder}" for folder in ("lib", "bin")] if build else [ENGINE_FOLDER]
+    for part in parts:
+        name, _, path = part.partition(" ")
+        folder = path.rpartition("/")[0]
+        if folder not in own:
+            return (f"llama.cpp took its {name} part from {folder}, which is not the folder of "
+                    f"{build or 'the pinned build'}: another build computed, or may have")
+    return None
+
+
+def llama_cpu_part_unsaid(parts):
+    """Whether a launch does not name the CPU part it ran with: then nobody knows it, right or wrong."""
+    return not any(part.startswith("CPU ") for part in parts)
+
+
+# What llama.cpp says when it has found no CPU part: every one in the release's folder answered that it does not run here
+NO_CPU_PART = re.compile(r"no backends are loaded|CPU backend is not loaded|no CPU backend found|failed to initialize CPU backend")
+
+
+def llama_part_flags(text, exit_code, build, version, beside=False):
+    """(run flags, sentence) of a llama.cpp run whose parts are not its build's (scripts/run_flags.py), ([], None) of every
+    other run. beside: a row beside the pinned build's, whose folder is on the phone too."""
+    launches = llama_launch_parts(text)
+    if exit_code != 0 and not any(launches) and NO_CPU_PART.search(text or ""):
+        return ["no-cpu-part-for-this-phone"], f"llama.cpp {version} carries no CPU part for this phone, so the launch ended"
+    for parts in launches:
+        why = llama_part_elsewhere(parts, build)
+        if why:
+            return ["engine-part-of-another-build"], why
+    if beside and exit_code == 0 and any(map(llama_cpu_part_unsaid, launches)):
+        return ["engine-part-not-said"], f"a launch does not say from which folder {build} took its CPU part"
+    return [], None
+
+
 def llama_backend_lines(text):
     """The engine output's device lines (BACKEND_LINE_PATTERNS), in order, each once, runs
     of blanks folded — what conditions.backendRegistered carries for a chat launch. Absent

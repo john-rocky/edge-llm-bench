@@ -880,6 +880,7 @@ NPU_REGISTERED = [
 # added on purpose: provenance.modelShaSource at the end (2026-10-15, push_verified),
 # conditions.thinking after conditions.chatMode (2026-10-19, thinking per model family),
 # conditions.cpuSetupForm and engineCommand after conditions.cpuAffinity in every record (2026-12-23, the threads), and
+# conditions.engineParts after conditions.exitCode (2026-12-23, the files its CPU part came from), and
 # the pair witnesses model.bytes and metrics.firstEver (device.serialSha256, present only
 # under --serial, is left out by key_layout), and the battery's temperature and the wait for the
 # clock ceilings after conditions.thermalRawStatusFinal (2026-12-23).
@@ -892,7 +893,7 @@ CPU_LLAMA_KEYS = {
               "conditions.thermalRawStatus conditions.thermalRawStatusFinal "
               "conditions.batteryTemperatureInitialC conditions.batteryTemperatureFinalC conditions.clockWait "
               "conditions.screen conditions.screenSource conditions.stayOnWhilePluggedIn conditions.elapsedSeconds "
-              "conditions.exitCode metrics.promptTokensPerSecond metrics.decodeTokensPerSecond "
+              "conditions.exitCode conditions.engineParts metrics.promptTokensPerSecond metrics.decodeTokensPerSecond "
               "metrics.coldRun metrics.harnessStamp metrics.initialThermalState metrics.finalThermalState "
               "metrics.memoryMedianResidentMB metrics.memoryPeakResidentMB metrics.firstEver provenance.rawLog "
               "provenance.harness provenance.rssBasis provenance.modelShaSource".split(),
@@ -903,7 +904,7 @@ CPU_LLAMA_KEYS = {
              "conditions.cpuMaxFreqMHz conditions.contextTokens conditions.chatMode conditions.thinking "
              "conditions.thermalRawStatus conditions.thermalRawStatusFinal "
              "conditions.batteryTemperatureInitialC conditions.batteryTemperatureFinalC conditions.clockWait "
-             "conditions.screen conditions.screenSource conditions.elapsedSeconds conditions.exitCode "
+             "conditions.screen conditions.screenSource conditions.elapsedSeconds conditions.exitCode conditions.engineParts "
              "conditions.roundIndex conditions.launchIndex conditions.launchID conditions.elapsedScope "
              "conditions.stateAndMemoryScope conditions.batteryLevelFinal conditions.thermalGateTimedOut "
              "conditions.thermalGateTimeoutNonNominal conditions.initialThermalNonNominal "
@@ -2550,7 +2551,7 @@ def main():
     # campaign's anchor): nothing of the side-build wiring reaches a row without backend=.
     # Campaign A's two are payload launches, which say their place in the round and the rest before them; N's is an anchor and says none.
     layouts, legacy = [key_layout(r) for _, r in lla + cpu_n], CPU_LLAMA_KEYS["legacy"]
-    at = legacy.index("conditions.exitCode") + 1
+    at = legacy.index("conditions.engineParts") + 1
     wanted = [legacy[:at] + ["conditions.roundPlace", "conditions.restBeforeLaunch"] + legacy[at:]] * 2 + [legacy]
     ok(layouts == wanted,
        f"CPU llama.cpp legacy records: the key layout of 3d5655c "

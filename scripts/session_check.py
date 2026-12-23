@@ -32,6 +32,7 @@ docs/session-check-v1.md. Verdicts:
         prefill 1024 and decode 256). These two take no allow-list line. An Android LiteRT-LM GPU
         cell whose runs did not all load Google's prebuilt GPU accelerator at run time
         (gpu-accelerator-static: conditions.gpuAccelerator, or the raw log's registration line)
+      - an Android llama.cpp run on its own build's parts (engine-part: conditions.engineParts, or the raw log's lines)
 
 Exit 0 = every dir PASS, 1 = a HOLD or a FAIL, 2 = usage. Reads: the dirs, the git index and
 HEAD of the repo that holds them (tracked files, the committed results/summary as the history of
@@ -67,6 +68,7 @@ sys.path.insert(0, os.path.join(ROOT, "android", "ddp"))
 from build_summary import (TEXT_SCREEN, TEXT_SCREEN_SCHEMA, as_csv_row, cell_key_of, context_tokens_of,  # noqa: E402
                            cpu_cap_drop_of, device_row, mark_first_ever_launches, platform_of, prompt_version_of)
 from bench_common import logical_model  # noqa: E402
+from parsers import llama_cpu_part_unsaid, llama_launch_parts, llama_part_elsewhere  # noqa: E402
 from dashboard_job import anchor_cells, beside_cell_of, is_beside_capture, load_cells, session_stats  # noqa: E402
 from parsers import GPU_ACCELERATOR_PREBUILT, builds_weight_cache, litert_gpu_accelerator, text_integrity  # noqa: E402
 from render_leaderboard import (CPU_CAP_EXEMPT_ARMS, CPU_CAP_MAX_DROP_PCT, FIRST_TOKEN_APART, START_DROP, TOKENS_APART, arm_row,  # noqa: E402
@@ -191,7 +193,7 @@ PREFILL_DROP_ARM_PREFIX = "litert-lm"
 # the rules whose finding means "do not commit"; every other rule's finding is a HOLD
 FAIL_RULES = {"session-missing", "not-admitted", "stopped-sitting", "logcat-unscrubbed",
               "big-file", "secret", "pair-broken", "pin-drift", "protocol-off",
-              "gpu-accelerator-static"}
+              "gpu-accelerator-static", "engine-part"}
 # these rules take no allow-list line: the fix is the pin bump and a re-measurement
 NO_ALLOW_RULES = ("pin-drift", "protocol-off")
 # platform blocks of environment.lock.json registered after the fact: the newest registry's block,
@@ -1359,6 +1361,7 @@ class Check:
         drift_stamps = collections.defaultdict(collections.Counter)
         sha_fix = self.ctx["sha_fix"]
         raw_missing, debug = [], []
+        part_kinds = {}
         for cell, items in by_cell.items():
             p0, r0 = items[0]
             rt, task = r0.get("runtime") or "", r0.get("task") or ""
@@ -1388,6 +1391,7 @@ class Check:
             self.check_cell_counts(cell, items, plat, rt, task, hist)
             self.check_cell_protocol(cell, items, rt, task)
             self.check_cell_gpu_accelerator(cell, items, plat, rt)
+            self.check_cell_engine_parts(cell, items, plat, rt, task, part_kinds)
             self.check_cell_prefill(cell, items, when)
             if plat in ("mac", "ios"):
                 self.check_cell_moved(cell, items, when)
@@ -1400,6 +1404,7 @@ class Check:
                                                  f"phone were not hashed)", items)
         self.check_truth(by_cell, hist, when)
         self.check_release_prefill()
+        self.part_kinds(part_kinds)
         if debug:
             self.add("debug-build", f"{len(debug)} records from a Debug build (first: {debug[0]})")
         if raw_missing:
@@ -1743,6 +1748,61 @@ class Check:
                  + f" (line: {lines[sorted(off)[0]] or 'none in the log'}"
                  + (f"; {from_log} records read from their raw log" if from_log else "")
                  + f"); only {GPU_ACCELERATOR_PREBUILT} counts", items)
+
+    def check_cell_engine_parts(self, cell, items, plat, rt, task, kinds):
+        """engine-part: an Android llama.cpp run one of whose launches took a part from another build's folder, or a run of a
+        beside row with a launch that does not say which CPU part it had. Read from the raw log, launch by launch
+        (conditions.engineParts where the log is missing). A run a flag keeps out of every number is not looked at.
+        Notes: a launch of more than 2 s that does not say it (in a record from before the field: only a side build's), and the
+        Snapdragon file's runs from before the field, which started in the pinned build's folder, loaded its CPU part there and
+        computed with their own, which they start with. kinds: {phone: {kind of CPU part: builds}}, filled for part_kinds."""
+        if plat != "android" or not rt.startswith("llama.cpp"):
+            return
+        off, old, unsaid, beside = collections.Counter(), collections.Counter(), 0, False
+        for p, r in items:
+            c = r.get("conditions") or {}
+            if not all(map(run_flags.counts, run_flags.flags_of(r))):
+                continue
+            build, new = c.get("engineBuild"), c.get("engineParts") is not None
+            linked = str(build).endswith("-snapdragon")
+            _, found = resolve_raw_log(p, r, self.path, self.repo.top)
+            text = cache_text(found, self.texts) if found else None
+            launches = llama_launch_parts(text) if text else [c.get("engineParts") or []]
+            why = next(filter(None, (llama_part_elsewhere(parts, build) for parts in launches)), None)
+            if why:
+                (off if new or not linked else old)[why] += 1
+                continue
+            for part in (part for parts in launches for part in parts if part.startswith("CPU ")):
+                kind = re.fullmatch(r"libggml-cpu-(.+)\.so", part.rpartition("/")[2])
+                if kind:
+                    phone = (r.get("device") or {}).get("modelIdentifier") or "?"
+                    kinds.setdefault(phone, {}).setdefault(kind[1], set()).add(str(r.get("engineVersion")))
+            took = [launch.get("elapsedSeconds") for launch in c.get("launches") or []]
+            took = took if len(took) == len(launches) else [c.get("elapsedSeconds")] * len(launches)
+            silent = [parts for parts, seconds in zip(launches, took)
+                      if llama_cpu_part_unsaid(parts) and not (isinstance(seconds, (int, float)) and seconds <= 2)]
+            row_beside = new and is_beside_capture(plat, rt, (r.get("model") or {}).get("id") or "", task, p)
+            if silent and (new or (build and not linked)) or row_beside and any(map(llama_cpu_part_unsaid, launches)):
+                unsaid += 1
+                beside |= row_beside
+        for why, n in off.items():
+            self.add("engine-part", f"{cell}: {n} of {len(items)} runs do not count: {why}")
+        for why, n in old.items():
+            self.note(f"engine parts: {cell}: {n} of {len(items)} runs: {why.partition(':')[0]}; it was loaded and not "
+                      "used, the Snapdragon file computes with the part it starts with")
+        if unsaid:
+            text = f"{cell}: {unsaid} of {len(items)} runs do not say which CPU part a launch had"
+            if beside:
+                self.add("engine-part", f"{text}, so they do not count beside the pinned build's row")
+            else:
+                self.note(f"engine parts: {text}")
+
+    def part_kinds(self, kinds):
+        """Two builds that computed with different kinds of CPU part on one phone are not compared like for like: a note."""
+        for phone, by_kind in sorted(kinds.items()):
+            if len(by_kind) > 1:
+                self.note(f"engine parts: {phone}: llama.cpp ran with different kinds of CPU part: "
+                          + ", ".join(f"{kind} ({', '.join(sorted(builds))})" for kind, builds in sorted(by_kind.items())))
 
     def prefill_index(self):
         """(platform, device, arm, model id, task, context, prompt version, model file) -> [(campaign,

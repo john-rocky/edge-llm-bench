@@ -86,6 +86,10 @@ TABLE = [
     (r"login-while-running", ENDS, RUN_ENDED,
      "somebody logged into the PC while the launch ran, and a login starts programs of its own (conditions.sshConnections)"),
     (r"low-power-mode", ENDS, RUN_ENDED, "the system's Low Power Mode was on: it holds the processors down"),
+    # the build the row names
+    (r"engine-part-of-another-build", ENDS, RUN_ENDED, "llama.cpp took a part, such as its CPU part, from another build's folder"),
+    (r"engine-part-not-said", ENDS, RUN_ENDED, "a release beside the pinned one, and nothing says whose CPU part computed"),
+    (r"no-cpu-part-for-this-phone", ENDS, RUN_ENDED, "the llama.cpp release carries no CPU part for this phone"),
     # the reply
     (r"text-empty-or-degenerate|reply-empty|reply-broken", ENDS, TEXT, "the reply is empty, or broken characters only"),
     (r"reply-not-checked", ENDS, TEXT, "a check failed the reply on its beginning alone, which is all the record keeps"),

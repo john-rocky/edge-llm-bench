@@ -1075,6 +1075,91 @@ def check_release(tmp):
     note("newest-older", f"slower than {OLDER} beside it", "two older ones, neither of them last week's: the newer of the two")
 
 
+def check_engine_parts(tmp):
+    """engine-part: an Android llama.cpp run computes with its own build's parts, and a row beside the pinned build says so."""
+    print("--- the folder an Android llama.cpp run took its parts from")
+    raw, home = os.path.join(tmp, "parts", "results", "raw"), "/data/local/tmp/llmbench"
+    os.makedirs(raw)
+    look = lambda folder, kind="android_armv9.0_1": f"CPUPART {home}{folder}/libggml-cpu-{kind}.so \n"
+    flat, own, other = look(""), look("/engines/b900/lib"), look("/engines/b900-snapdragon/lib")
+    two = lambda first, second: f"===LAUNCH 1/2 prefill===\n{first}===ENGINE_OUTPUT===\n===LAUNCH 2/2 decode===\n{second}"
+    said = [  # name, engineBuild, what stands above the output in the log, a record with conditions.engineParts, more
+        ("own", "b900", own, True, {"beside": True}),
+        ("own-two", "b900", two(own, own), True, {"beside": True}),
+        ("flat", None, flat, True, {}),
+        ("wrong", "b900", flat, True, {"beside": True}),
+        ("wrong-first", "b900", two(flat, own), True, {}),
+        ("wrong-second", "b900", two(own, flat), True, {}),
+        ("wrong-both", "b900", f"{own[:-1]}{flat[8:]}", True, {}),
+        ("wrong-name", "b900", other, True, {}),
+        ("wrong-flat", None, own, True, {}),
+        ("wrong-old", "b900", f"load_backend: loaded CPU backend from {home}/libggml-cpu-x.so\n", False, {}),
+        ("wrong-nolog", "b900", None, True, {"parts": [f"CPU {home}/libggml-cpu-x.so"]}),
+        ("flagged", "b900", flat, True, {"flag": "engine-part-of-another-build"}),
+        ("silent", "b900", "", True, {"beside": True}),
+        ("silent-first", "b900", two("", own), True, {"beside": True}),
+        ("silent-old", "b900", "", False, {"beside": True}),
+        ("silent-alone", "b900", "", True, {}),
+        ("silent-flat", None, "", True, {}),
+        ("silent-short", None, "", True, {"seconds": 1.4}),
+        ("silent-flat-old", None, "", False, {}),
+        ("linked", "b900-snapdragon", other, True, {"arm": "llama.cpp-gpu"}),
+        ("linked-wrong", "b900-snapdragon", flat, True, {"arm": "llama.cpp-gpu"}),
+        ("linked-old", "b900-snapdragon", f"load_backend: loaded CPU backend from {home}/libggml-cpu-x.so\n", False,
+         {"arm": "llama.cpp-gpu"}),
+        ("kinds", "b900", own, True, {"then": flat.replace("armv9.0_1", "armv8.0_1")}),
+    ]
+    units = {}
+    for name, build, head, new, more in said:
+        arm = more.get("arm", "llama.cpp")
+        unit = units[name] = gate_unit(raw, f"2099-08-05-dashboard-v1-s26-ddp-m1q-36-{name}-android", f"fake/{name}", [900] * 3,
+                                       runtime=arm)
+        folder = os.path.join(unit, "app-path-android")
+        for f in sorted(os.listdir(folder)):
+            path = os.path.join(folder, f)
+            with open(path) as fh:
+                text = fh.read()
+            if f.endswith(".log"):
+                os.remove(path)
+                if head is not None:
+                    with open(path, "w") as fh:
+                        fh.write(head + text)
+                continue
+            if not f.endswith(".json"):
+                continue
+            rec = json.loads(text)
+            rec["conditions"].update(protocolFlags=[more["flag"]] if "flag" in more else [], elapsedSeconds=more.get("seconds", 5.0))
+            if build:
+                rec["conditions"]["engineBuild"] = build
+            if new:
+                rec["conditions"]["engineParts"] = more.get("parts", [])
+            if "then" in more and f == min(x for x in os.listdir(folder) if x.endswith(".json")):     # a run of the pinned build in the same set of runs
+                del rec["conditions"]["engineBuild"]
+                rec["engineVersion"], rec["provenance"]["rawLog"] = "b700", "pinned.log"
+                with open(os.path.join(folder, "pinned.log"), "w") as fh:
+                    fh.write(more["then"] + "===ENGINE_OUTPUT===\n")
+            if more.get("beside"):
+                os.remove(path)
+                path = os.path.join(folder, f"{arm}_fake_{name}_short-chat__besideb900_{f[-6:]}")
+            with open(path, "w") as fh:
+                json.dump(rec, fh)
+    rc, res, out = run(list(units.values()))
+    find = {n: [f for f in res[os.path.basename(u)]["findings"] if f["rule"] == "engine-part"] for n, u in units.items()}
+    notes = {n: [t for t in res[os.path.basename(u)]["notes"] if t.startswith("engine parts: ")] for n, u in units.items()}
+    held = sorted(n for n in find if find[n])
+    ok(held == ["linked-wrong", "silent", "silent-first", "wrong", "wrong-both", "wrong-first", "wrong-flat", "wrong-name",
+                "wrong-nolog", "wrong-old", "wrong-second"] and all(len(find[n]) == 1 and find[n][0]["severity"] == "FAIL" for n in held),
+       "engine-part, a FAIL: a part from another build's folder, in one launch of two, beside the right one, in a folder whose "
+       f"name begins like the build's, in the pinned build's run, without a log; and a beside row that names none ({held})")
+    ok("3 of 3 runs do not count: llama.cpp took its CPU part from /data/local/tmp/llmbench, which is not the folder of b900: "
+       in find["wrong"][0]["detail"], f"one sentence says why ({find['wrong'][0]['detail']})")
+    ok(sorted(n for n in notes if notes[n]) == ["kinds", "linked-old", "silent-alone", "silent-flat", "silent-old"],
+       "a note: a launch of more than 2 s that does not say it, a side build's old record that does not, and the Snapdragon file's "
+       f"old runs, which computed with the part they start with ({ {n: t for n, t in notes.items() if t} })")
+    ok(any("with different kinds of CPU part: android_armv8.0_1 (b700), android_armv9.0_1 (" in t for t in notes["kinds"]),
+       f"two builds with different kinds of CPU part on one phone: a note names both ({notes['kinds']})")
+
+
 def beside_stamp_cases(tmp, raw, hist):
     print("--- engine-stamp: a beside release has its own slot, identified by the capture")
     et_pin = LOCK["arms"]["executorch"]["tag"]
@@ -2164,6 +2249,7 @@ def main():
 
     check_gpu_gate(tmp)
     check_release(tmp)
+    check_engine_parts(tmp)
 
     print("--- usage")
     rc, res, out = run([os.path.join(raw, "no-such-dir")], history=hist)

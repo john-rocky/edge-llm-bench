@@ -54,6 +54,7 @@ ENDING = ["low-power-mode", "engine-exit-1", "engine-exit-None", "engine-exit--9
           "invalid-decode", "model-benchmark-output-missing", "stats-line-count-2", "stats-line-unparsable",
           "stats-report-missing", "stats-report-incomplete", "stats-rate-mismatch",
           "counter-prompt_tps-not-positive-finite", "echo-mismatch", "prompt-token-count-mismatch",
+          "engine-part-of-another-build", "engine-part-not-said", "no-cpu-part-for-this-phone",
           "decode-token-count-mismatch", "native-count-line-missing", "native-count-line-count-2",
           "prefill-turns-not-one", "prefill-calls-not-one", "prefill-not-one-forward", "decode-depth-mismatch", "warmup-mismatch",
           "generated-3-of-256", "real-long-prompt-not-prefilled", "output-budget-exceeded",

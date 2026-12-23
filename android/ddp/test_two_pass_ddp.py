@@ -215,6 +215,14 @@ class LabPhones(unittest.TestCase):
         self.assertEqual([clean for _, clean in written], [False, False])
         self.assertIn("backend-not-registered", rows[1]["conditions"]["protocolFlags"])
 
+    def test_both_records_say_which_file_the_cpu_part_was(self):
+        own, other = (f"{folder}/libggml-cpu-android_armv9.2_2.so" for folder in (cell.DEV_DIR, f"{cell.DEV_DIR}/engines/b1/lib"))
+        written, notes, rows = self.records(self.plan()[2], [
+            llama_console(answer(), answer(), log=f"load_backend: loaded CPU backend from {part}\n") for part in (own, other)])
+        self.assertEqual([clean for _, clean in written], [True, False], notes)
+        self.assertEqual([r["conditions"]["engineParts"] for r in rows], [[f"CPU {own}"]] * 2 + [[f"CPU {other}"]] * 2)
+        self.assertEqual([r["conditions"].get("protocolFlags", []) for r in rows], [[]] * 2 + [["engine-part-of-another-build"]] * 2)
+
     def test_a_launch_without_its_second_pass_is_no_clean_run(self):
         job = self.plan()[2]
         gone = llama_console(answer(), None, why="the server ended in pass 2", code=1)

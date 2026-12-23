@@ -277,6 +277,11 @@ leaves those records out. Without such a line nothing changes: a cell that holds
 newest one (`render_leaderboard.latest_session`). When the pinned release itself moves, the beside line goes with it.
 Both surfaces read the same lines: `scripts/render_dashboard.py` and `scripts/render_leaderboard.py`.
 
+On an Android phone both releases of llama.cpp lie side by side, and llama.cpp takes its CPU part from the tool's folder or
+the one it was started in. Each launch says which file that was (`conditions.engineParts`); a beside run on another
+folder's part, or one that does not say it, is in no number (`scripts/run_flags.py`), and a release without a CPU part for
+the phone is flagged `no-cpu-part-for-this-phone`.
+
 The beside line is measured in the same capture session as the pinned line, so the two rows never pool across sessions. On the
 Mac, `scripts/bench_matrix_mac.sh` runs an ExecuTorch beside line with that release's runners
 (`BENCH_EXECUTORCH_TAG=<tag>`: `.build/executorch-<tag>[-<backend>]/`) into its own capture file (`…_beside<tag>`),

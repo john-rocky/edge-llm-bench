@@ -597,6 +597,13 @@ def records_for_execution(job, exec_dir, out_dir, meta):
         if job["arm"] == "litert-lm-gpu":
             accel_value, accel_line = parsers.litert_gpu_accelerator(console)
             side_cond = dict(side_cond, gpuAccelerator=accel_value, gpuAcceleratorLine=accel_line)
+        if runtime == "llama.cpp":  # as run_cell: which files the engine took its parts from
+            side_cond = dict(side_cond, engineParts=parsers.llama_engine_parts(console))
+            part_flags, why = parsers.llama_part_flags(console, exit_code, engine_build if engine_dir else None,
+                                                       engine_version)
+            if part_flags:
+                notes.append(f"{part_flags[0]}: {why}")
+                launch_checks["protocolFlags"].extend(part_flags)
         if exit_code != 0:
             launch_checks["protocolFlags"].append(f"engine-exit-{exit_code}")
         stamp_suffix = (run_cell.executorch_stamp(job["backend"]) + (run_cell.TWO_PASS_STAMP if two_pass else "") if et

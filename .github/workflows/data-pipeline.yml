@@ -265,6 +265,9 @@ jobs:
       - name: which captures the runner makes again, and by which passes (no phone)
         if: ${{ !cancelled() }}
         run: python android/bench/test_campaign_gate.py
+      - name: which file llama.cpp's CPU part was in a run, and the record says so (no phone)
+        if: ${{ !cancelled() }}
+        run: python android/bench/test_engine_parts.py
       - name: two builds in turns on one phone (fake adb)
         if: ${{ !cancelled() }}
         run: python scripts/pair_selftest.py

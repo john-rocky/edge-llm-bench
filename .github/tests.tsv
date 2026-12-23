@@ -61,6 +61,7 @@ android-driver-selftest	4	python android/bench/test_two_pass.py	two passes of a 
 android-driver-selftest	1	python android/bench/test_thinking.py	what a model's chat template is told about thinking, one table for every runner
 android-driver-selftest	2	python android/bench/test_phone_settings.py	one place for threads, cores and the start of a CPU launch, for every engine (no phone)
 android-driver-selftest	2	python android/bench/test_campaign_gate.py	which captures the runner makes again, and by which passes (no phone)
+android-driver-selftest	1	python android/bench/test_engine_parts.py	which file llama.cpp's CPU part was in a run, and the record says so (no phone)
 android-driver-selftest	40	python scripts/pair_selftest.py	two builds in turns on one phone (fake adb)
 android-driver-selftest	2	python scripts/test_phone_host_gate.py	phone host waits and transfers (fake wait command and fake device commands)
 android-driver-selftest	147	BENCH_ANDROID_BIN_DIR="$RUNNER_TEMP/android-bin" python android/ddp/selftest.py	DDP driver selftest (fake gcloud and a fake Device Run server; no device, no network beyond the asset above)
