@@ -252,6 +252,40 @@ class Command(Case):
         self.assertNotIn("retired", m)
         self.assertEqual(model_list.week("android", d)["jobs"][0]["model"], m["id"])
 
+    def test_a_stopped_model_comes_back_to_the_runs_it_had(self):
+        for weekly in (True, False):
+            self.m["weekly_round"] = weekly
+            before = copy.deepcopy(self.d)
+            kept = []
+            with mock.patch.object(model_list, "write", lambda d, known: kept.append(copy.deepcopy(d))), hub([]), \
+                    mock.patch.object(model_list, "check", return_value=[]):
+                _, out, _ = self.main("LFM3-1.7B", "--stop", "why")
+                undo = next(x for x in out.splitlines() if "to undo: ./bench track " in x).split("./bench track ")[1].split()
+                stored, self.d = self.d, kept[0]
+                self.main(*undo)
+                self.d = stored
+            self.assertEqual(undo, ["LiquidAI/LFM3-1.7B", "--again", "--place", "2"])
+            self.assertEqual(kept[1], before, f"weekly_round {weekly}: the printed line leaves no difference")
+
+    def test_a_change_that_cuts_the_parts_again_says_what_the_week_loses(self):
+        words = "The phones' parts were cut again; other rows are now in part "
+        with mock.patch.object(model_list, "write"), mock.patch.object(model_list, "check", return_value=[]), hub([]):
+            _, out, _ = self.main("LFM3-1.7B", "--stop", "why")
+            self.assertIn(words, out)
+            self.assertIn("commit after the week's last night", out)
+            _, out, _ = self.main("LFM3-1.7B")
+            self.assertNotIn(words, out, "a command that moves no row says nothing")
+            _, out, _ = self.main("gemma-4-26B-A4B-it", "--stop", "why")
+            self.assertNotIn(words, out, "nor does the stop of a model that is too large for the phones")
+
+    def test_the_rows_of_the_list_are_those_the_devices_run(self):
+        shown = track.runs_of(self.d)
+        for key, dev in self.d["devices"].items():
+            name = track.json.loads(model_list.SCHEDULE.read_text())["devices"][key].get("display", key)
+            rows = [x for x in model_list.row_lines(model_list.table(self.d, dev["platform"], True)) if " anchor=" not in x
+                    and key not in x.partition("exclude-on=")[2].split(":")[0].split(",")]
+            self.assertEqual(sum(int(r[name].split()[0]) for r in shown.values() if name in r), len(rows), name)
+
     def test_a_stopped_model_of_the_wanted_file_stays_out(self):
         self.m["retired"] = {"date": "2026-01-02", "reason": "too slow"}
         with tempfile.TemporaryDirectory() as t, \

@@ -319,7 +319,8 @@ def follow(d: dict, name: str, place: int | None, known: dict, a) -> list[str]:
     """Take one model in -> the lines that say what still waits for a person."""
     base = find(name, d)
     m = next((x for x in d["models"] if x["base"].lower() == base.lower()), None)
-    if m is not None and m.get("retired"):
+    back = m is not None and bool(m.get("retired"))
+    if back:
         if not a.again:
             raise Stop(f"{left_on(m)}. To follow it again: ./bench track {base} --again")
         del m["retired"]
@@ -331,7 +332,8 @@ def follow(d: dict, name: str, place: int | None, known: dict, a) -> list[str]:
             print(f"  {model_list.RUNTIME_NAMES[r]}: {sum(f['runtime'] == r for f in m['files'])} files")
     if a.licence_read:
         m["licence"].update(read=datetime.date.today().isoformat(), note=a.licence_read)
-    m["weekly_round"] = True
+    if not back:    # a stopped model comes back to the runs it had
+        m["weekly_round"] = True
     if place:
         model_list.put_in_place(d, m, place)
     refresh(d)
@@ -378,7 +380,7 @@ def runs_of(d: dict) -> dict[str, dict[str, str]]:
             out.setdefault(j["model"], {})[what] = f"place {n}"
     names = {k: v.get("display", k) for k, v in json.loads(model_list.SCHEDULE.read_text())["devices"].items()}
     for m in d["models"]:
-        for key in d["devices"] if m["weekly_round"] and not m.get("retired") else ():
+        for key in d["devices"] if not m.get("retired") else ():
             if rows := part_rows_of(d, m, key):
                 out.setdefault(m["id"], {})[names.get(key, key)] = f"{len(rows)} rows"
     return out
@@ -427,6 +429,14 @@ def show(d: dict) -> None:
     print("To add a model or give it a place: ./bench track NAME --place N. To stop one: ./bench track NAME --stop \"why\".")
 
 
+def recut(before: dict, d: dict) -> None:
+    """Say what a change in the middle of a week costs: the job takes a phone's part as done by its name, whatever rows it holds."""
+    old, new = ([set(model_list.row_lines(text)) for text in model_list.android_cuts(x).values()] for x in (before, d))
+    if moved := [str(n) for n, (a, b) in enumerate(zip(old, new), 1) if b - a]:
+        print(f"The phones' parts were cut again; other rows are now in part {', '.join(moved)}. A part that a phone has already run this week "
+              "stays done, so rows that moved into it wait until next week. To miss none, commit after the week's last night.")
+
+
 def wanted() -> list[tuple[str, int | None]]:
     """[(name, place or None)] of models/wanted.txt."""
     out = []
@@ -450,7 +460,7 @@ def written(d: dict, code: int) -> int:
 
 
 def stop_all(d: dict, a) -> int:
-    known, code, stopped = json.loads(model_files.BITS_FILE.read_text()), 0, []
+    known, code, stopped, before = json.loads(model_files.BITS_FILE.read_text()), 0, [], copy.deepcopy(d)
     places = {m["id"]: model_list.week_plan(m).get("order") for m in d["models"]}
     for name in a.model:
         try:
@@ -473,6 +483,7 @@ def stop_all(d: dict, a) -> int:
     model_list.write(d, known)
     for m in stopped:
         print(f"  to undo: ./bench track {m['base']} --again" + (f" --place {places[m['id']]}" if places[m["id"]] else ""))
+    recut(before, d)
     return written(d, code)
 
 
@@ -527,7 +538,7 @@ def main(argv=None) -> int:
                   else f"every model of {WANTED.relative_to(ROOT)} is followed")
             return 0
     known = json.loads(model_files.BITS_FILE.read_text())
-    code = 0
+    code, first = 0, copy.deepcopy(d)
     for name, place in asked:
         before = copy.deepcopy(d)
         try:
@@ -558,6 +569,7 @@ def main(argv=None) -> int:
     if a.dry_run:
         print("nothing was written (--dry-run)")
         return code
+    recut(first, d)
     return written(d, code)
 
 
