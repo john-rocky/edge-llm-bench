@@ -82,7 +82,8 @@ class Bucket:
 
 class TimingRun:
     """The file that says a timing run is using this computer: one is on while the file holds a line. A line that names a
-    process ("pid N") which is gone says nothing any more."""
+    process ("pid N") which is gone says nothing any more. A run that only checks answers and times nothing has its line
+    in a second file too, the first one's name with ".accuracy" added: then none is on."""
 
     POLL_S = 1.0
 
@@ -96,12 +97,16 @@ class TimingRun:
             self.last, self.read_at = self._read(), now
         return self.last
 
-    def _read(self):
+    @staticmethod
+    def _line(path):
         try:
-            with open(self.path, encoding="utf-8", errors="replace") as fh:
-                line = fh.read(4096).strip()
+            with open(path, encoding="utf-8", errors="replace") as fh:
+                return fh.read(4096).strip()
         except OSError:
-            return False
+            return ""
+
+    def _read(self):
+        line = self._line(self.path)
         pid = re.search(r"\bpid[ =](\d+)\b", line)
         if pid:
             try:
@@ -110,7 +115,7 @@ class TimingRun:
                 return False
             except OSError:
                 pass    # it lives, another user's
-        return bool(line)
+        return bool(line) and self._line(self.path + ".accuracy") != line
 
 
 def parse_socket(spec):

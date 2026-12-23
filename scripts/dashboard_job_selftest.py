@@ -6930,6 +6930,21 @@ def pause_cases(tmp, dj):
     ok(read == lines and adb_throttle.TimingRun(timing).on() is False,
        f"timing run: one is on while the file holds a line; a line of a process that is gone, an empty file and no file say "
        f"none is ({read})")
+    beside, line = {}, f"x timing pid {os.getpid()} since y"
+    for what, text in (("no second file", None), ("the same line", line + "\n"), ("another line", "old " + line), ("empty", "")):
+        with open(timing, "w") as fh:
+            fh.write(line)
+        if text is not None:
+            with open(timing + ".accuracy", "w") as fh:
+                fh.write(text)
+        beside[what] = adb_throttle.TimingRun(timing).on()
+    os.unlink(timing)
+    beside["the second file alone"] = adb_throttle.TimingRun(timing).on()
+    os.unlink(timing + ".accuracy")
+    ok(beside == {"no second file": True, "the same line": False, "another line": True, "empty": True,
+                  "the second file alone": False},
+       f"timing run: a run whose line stands in the file's .accuracy too only checks answers and holds no send up; another "
+       f"line there, or none, says nothing ({beside})")
     ways = {}
     paths = os.path.join(base, "local-paths.json")
     for what, text in (("no local paths", None), ("no key", "{}"), ("the key", json.dumps({"mac_timing_lock": timing}))):
