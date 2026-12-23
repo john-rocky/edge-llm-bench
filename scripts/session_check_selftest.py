@@ -1095,7 +1095,8 @@ def check_engine_parts(tmp):
         ("wrong-flat", None, own, True, {}),
         ("wrong-old", "b900", f"load_backend: loaded CPU backend from {home}/libggml-cpu-x.so\n", False, {}),
         ("wrong-nolog", "b900", None, True, {"parts": [f"CPU {home}/libggml-cpu-x.so"]}),
-        ("flagged", "b900", flat, True, {"flag": "engine-part-of-another-build", "failed": 3}),
+        ("flagged", "b900", flat, True, {"flag": "engine-part-of-another-build"}),
+        ("flagged-name", "b900", look("/engines/b800/lib"), True, {"flag": "engine-part-of-another-build-b800"}),
         ("silent", "b900", "", True, {"beside": True}),
         ("silent-first", "b900", two("", own), True, {"beside": True}),
         ("silent-old", "b900", "", False, {"beside": True}),
@@ -1112,7 +1113,8 @@ def check_engine_parts(tmp):
         ("linked-half", "b900-snapdragon", two(f"load_backend: loaded CPU backend from {home}/libggml-cpu-x.so\n", flat), True,
          {"arm": "llama.cpp-gpu"}),
         ("silent-mixed", "b900", "", True, {"then": flat}),
-        ("silent-flagged", "b900", "", True, {"beside": True, "flag": "engine-part-not-said", "failed": 3}),
+        ("silent-flagged", "b900", "", True, {"beside": True, "flag": "engine-part-not-said"}),
+        ("silent-one", "b900", "", True, {"beside": True, "flag": "engine-part-not-said", "then": flat}),
         ("silent-lab", "b900", "", True, {"beside": True, "flag": "engine-part-unread"}),
         ("silent-crash", "b900", "", True, {"beside": True, "flag": "engine-part-not-said", "failed": 4}),
         ("silent-exit", "b900", "", True, {"beside": True, "flag": "engine-part-not-said", "failed": 1, "last": "engine-exit-1"}),
@@ -1167,9 +1169,16 @@ def check_engine_parts(tmp):
                 "wrong-nolog", "wrong-old", "wrong-second"] and all(len(find[n]) == 1 and find[n][0]["severity"] == "FAIL" for n in held),
        "engine-part, a FAIL: a part from another build's folder, in one launch of two, beside the right one, in a folder whose "
        f"name begins like the build's, in the pinned build's run, without a log; and a beside row that names none ({held})")
-    ok("3 of 3 runs do not count: llama.cpp took its CPU part from /data/local/tmp/llmbench, which is not the folder of b900: "
+    ok("3 of 3 runs, and their records do not say so: llama.cpp took its CPU part from /data/local/tmp/llmbench, which is not the folder of b900: "
        in find["wrong"][0]["detail"], f"one sentence says why ({find['wrong'][0]['detail']})")
-    ok(sorted(n for n in notes if notes[n]) == ["kinds", "linked-anew", "linked-old", "silent-mixed", "silent-old"],
+    named = {n: len(find[n][0].get("records") or ()) for n in held}
+    ok(set(named.values()) == {3}, f"the finding names the runs it is about: only they are held back ({named})")
+    ok(["llama.cpp loaded a CPU library from another build in this run, so this number does not show this version" in notes["flagged"][0],
+        "from another build (b800) in this run" in notes["flagged-name"][0],
+        "nothing shows which CPU library llama.cpp loaded in this run, so this number may not show this version" in notes["silent-one"][0]]
+       == [True] * 3 and all("runs keep their number, in no order: " in notes[n][0] for n in ("flagged", "flagged-name", "silent-one")),
+       f"a run whose record says it keeps its number: a note, with the page's words ({[notes[n] for n in ('flagged', 'flagged-name', 'silent-one')]})")
+    ok(sorted(n for n in notes if notes[n] and not any("keep their number" in t for t in notes[n])) == ["kinds", "linked-anew", "linked-old", "silent-mixed", "silent-old"],
        "a note: a launch of more than 2 s that does not say it, a side build's old record that does not, and the Snapdragon file's "
        f"old runs, their record written anew or not, which computed with the part they start with ({ {n: t for n, t in notes.items() if t} })")
     ok(any("with different kinds of CPU part: android_armv8.0_1 (b700), android_armv9.0_1 (" in t for t in notes["kinds"]),
@@ -1181,13 +1190,13 @@ def check_engine_parts(tmp):
        and all(len(t) == 1 and t[0].startswith("no llama.cpp launch on SM-S942U1 named its CPU part: ") and ";" not in t[0]
                for t in unread.values() if t),
        f"no launch of a phone named its part, flagged runs included: one sentence instead of a note per cell ({unread['silent-flagged']})")
-    ok("nothing shows that" in unread["silent-lab"][0] and "has no number" not in unread["silent-lab"][0] and "silent-lab" not in held,
-       f"on a lab phone it costs no number ({unread['silent-lab']})")
+    ok("nothing shows that" in unread["silent-lab"][0] and "in no order until it does" in unread["silent-flagged"][0]
+       and "silent-lab" not in held, f"on a lab phone it costs a number not even its order ({unread['silent-lab']})")
     failed = {n: sum(f["rule"] == "failures" for f in res[os.path.basename(units[n])]["findings"])
               for n in ("silent-flagged", "silent-crash", "silent-exit", "silent-lost", "flagged")}
-    ok(failed == {"silent-flagged": 0, "silent-crash": 4, "silent-exit": 1, "silent-lost": 3, "flagged": 3}
-       and rules(res[os.path.basename(units["silent-flagged"])]) == rules(res[os.path.basename(units["own"])]),
-       f"it stands for the FAILURES.txt lines of those runs too, but not where a launch failed for another reason ({failed})")
+    ok(failed == {"silent-flagged": 0, "silent-crash": 4, "silent-exit": 1, "silent-lost": 3, "flagged": 0}
+       and all(rules(res[os.path.basename(units[n])]) == rules(res[os.path.basename(units["own"])]) for n in ("silent-flagged", "flagged")),
+       f"a marked run costs its set of runs nothing; a launch that failed for another reason is listed as before ({failed})")
 
 
 def beside_stamp_cases(tmp, raw, hist):

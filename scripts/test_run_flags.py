@@ -54,7 +54,7 @@ ENDING = ["low-power-mode", "engine-exit-1", "engine-exit-None", "engine-exit--9
           "invalid-decode", "model-benchmark-output-missing", "stats-line-count-2", "stats-line-unparsable",
           "stats-report-missing", "stats-report-incomplete", "stats-rate-mismatch",
           "counter-prompt_tps-not-positive-finite", "echo-mismatch", "prompt-token-count-mismatch",
-          "engine-part-of-another-build", "engine-part-not-said", "no-cpu-part-for-this-phone",
+          "no-cpu-part-for-this-phone",
           "decode-token-count-mismatch", "native-count-line-missing", "native-count-line-count-2",
           "prefill-turns-not-one", "prefill-calls-not-one", "prefill-not-one-forward", "decode-depth-mismatch", "warmup-mismatch",
           "generated-3-of-256", "real-long-prompt-not-prefilled", "output-budget-exceeded",
@@ -70,7 +70,7 @@ OFF_DEVICE = ["backend-not-registered", "gpu-preference-not-applied"]
 OFF_TEXT = ["text-empty-or-degenerate", "reply-empty", "reply-broken", "reply-without-its-prompt", "reply-not-checked"]
 TOLD = ["text-off-task-screen", "text-repetition-loop", "reply-loop", "reply-off-task", "reply-repeats-itself", "reply-not-an-answer",
         "reply-in-other-words"]
-TELLING = ["engine-part-unread", "battery-low-at-start-15", "sampled-at-temperature-0.7", "cpu-capped", "cpu-capped-at-start", "warm-start", "start-temperature-unread", "end-state-unavailable", "prompt-clock-early",
+TELLING = ["engine-part-of-another-build", "engine-part-of-another-build-b11469", "engine-part-not-said", "engine-part-unread", "battery-low-at-start-15", "sampled-at-temperature-0.7", "cpu-capped", "cpu-capped-at-start", "warm-start", "start-temperature-unread", "end-state-unavailable", "prompt-clock-early",
            "reply-not-kept-whole", "reply-stopped-58-of-256", "reply-over-492-of-128", "reply-in-chinese", "reply-in-portuguese", *TOLD]
 
 
@@ -204,6 +204,22 @@ class Table(unittest.TestCase):
         # and each line of the table is one of the flags above
         for pattern, *_ in run_flags.TABLE:
             self.assertTrue([f for f in ENDING + OFF_DEVICE + OFF_TEXT + TELLING if re.fullmatch(pattern, f)], pattern)
+
+    def test_a_number_of_another_builds_library_stands_with_that_reason(self):
+        def told(*flags):
+            return run_flags.told_words([{"run_flags": f} for f in flags])
+        foreign, silent = "engine-part-of-another-build", "engine-part-not-said"
+        said = "llama.cpp loaded a CPU library from another build{} in {}, so this number does not show this version"
+        self.assertEqual(told(foreign), said.format("", "this run"))
+        self.assertEqual(told(f"cpu-capped,{foreign}-b11469"), said.format(" (b11469)", "this run"))
+        self.assertEqual(told(f"{foreign}-b2", f"{foreign}-b1", foreign), said.format(" (b1, b2)", "these runs"))
+        self.assertEqual(told("", f"{foreign}-b1", "", ""), said.format(" (b1)", "1 of 4 runs"))
+        self.assertEqual(told(silent, ""), "nothing shows which CPU library llama.cpp loaded in 1 of 2 runs, so this number may not show this version")
+        self.assertEqual(told(f"{foreign},reply-repeats-itself"), f"{said.format('', 'this run')}; the reply repeats itself")
+        self.assertEqual(told(f"reply-repeats-itself,{silent}").split("; ")[0], told(silent))
+        self.assertEqual([told(flags) for flags in ("", "engine-part-unread", "no-cpu-part-for-this-phone")], ["", "", ""])
+        # every engine of a comparison with that reason: still no order, where a reply that repeats itself in all of them keeps it
+        self.assertFalse({run_flags.reason_words(told(foreign))} < set(run_flags.SAID.values()))
 
     def test_an_unknown_flag_leaves_its_run_out_and_is_named(self):
         for flag in ("engine-melted", "cpu-capped-twice", "x-engine-exit-1"):

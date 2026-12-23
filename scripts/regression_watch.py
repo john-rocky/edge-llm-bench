@@ -292,10 +292,12 @@ def harness_of(crows):
     rows since 2026-11-10 its suffix says where a run stops at its output budget): it cuts a series as the
     prompt version does. A llama-bench row whose rates are not the repetitions that count (other_pass of the
     summary's bench_pass) is no measurement of what the others show, so it carries that in the stamp and is cut
-    the same way; so is a run whose reply repeats itself or is off the question, which is held against its like only."""
-    return "+".join(sorted({(r.get("harness_stamp") or "")
-                            + "".join(f" ({words})" for words in (other_pass(r.get("bench_pass")), run_flags.told_words([r])) if words)
-                            for r in crows}))
+    the same way; so is a run whose reply repeats itself or is off the question, which is held against its like only. One that
+    may show another build of the engine than its version (run_flags.parts_words) is held against nothing: its stamp names it."""
+    def told(r):
+        own = f"{r.get('campaign') or ''} {r.get('engine_version') or ''}".strip() if run_flags.parts_words([run_flags.row_flags(r)]) else ""
+        return other_pass(r.get("bench_pass")), run_flags.told_words([r]) + (own and f": {own}")
+    return "+".join(sorted({(r.get("harness_stamp") or "") + "".join(f" ({words})" for words in told(r) if words) for r in crows}))
 
 
 def files_of(crows, model_id):

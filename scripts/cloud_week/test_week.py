@@ -804,25 +804,31 @@ class WeekTest(unittest.TestCase):
             "m1q-36 gave no number for what is new in the list: llama.cpp b14000 org/Tiny-GGUF native-benchmark-1024x256 "
             "(it printed a speed that does not count: another token count than the cell's)."])
 
-    def test_a_llama_cpp_that_computed_with_another_builds_part_is_said(self):
-        """And one that does not name its part counts on these phones, with a remark in its record."""
+    def test_a_number_of_another_builds_cpu_library_stands_with_that_reason(self):
+        """It is in no comparison of the versions. One whose program does not say its library counts on these phones, with a remark in its
+        record."""
         self.write_list([LITERT.format(CPU, "tiny"), LLAMA.format("", "tiny")])
-        self.settings(devices=["m1q-36"])
+        self.settings(devices=["tokay-35"])
         self.week()
         for build in ("b14000", "b14000-snapdragon"):
-            self.fake.llama(build, 822.5, 91.25, pinned=False)
+            self.fake.llama(build, 822.5, 191.25, pinned=False)
+        file, said = self.fake.out / "b14000.prompt", "app-path-android/llama.cpp*__besideb14000_*.json"
+        whole = file.read_text()
+        flags = lambda: [json.loads(path.read_text())["conditions"].get("protocolFlags") for path in sorted(self.folder.rglob(said))]     # noqa: E731
+        file.write_text(f"load_backend: loaded CPU backend from {fake_cloud.DEV_DIR}/libggml-cpu-one.so\n{whole}")
         self.index(litert=["v0.21.0"], llama="b14000")
         self.fake.ahead += 7 * DAY
         self.assertIn("complete, 3 of 3 rows have a number", self.week())
-        flags = [json.loads(path.read_text())["conditions"].get("protocolFlags") for path in sorted(self.folder.rglob("app-path-android/llama.cpp*__besideb14000_*.json"))]
-        self.assertTrue(flags and all(found == ["engine-part-unread"] for found in flags), flags)
-        file = self.fake.out / "b14000.prompt"
-        file.write_text(f"load_backend: loaded CPU backend from {fake_cloud.DEV_DIR}/libggml-cpu-one.so\n{file.read_text()}")
-        self.lines("told.txt")
+        self.assertTrue(flags() and all(found == ["engine-part-of-another-build"] for found in flags()), flags())
+        text = (self.folder / "cloud-week-results" / "page" / "digest.txt").read_text()
+        self.assertIn("Not comparable with b13368: llama.cpp b14000 on the Pixel 9 (cloud), CPU, 2 numbers: with b14000 llama.cpp loaded a CPU "
+                      "library from another build in these runs, so this number does not show this version.", text)
+        self.assertIn("not ranked", text)
+        self.assertNotRegex(text, r"(?m)^(Faster|Slower|Not decided yet).*b14000")
+        file.write_text(whole)
         self.fake.ahead += 7 * DAY
-        self.assertIn("partial, 2 of 3 rows have a number", self.week(code=1))
-        self.assertRegex(self.lines("told.txt")[0], r"m1q-36 gave no number for what had one before: llama\.cpp b14000 .*"
-                         r"\(it printed a speed that does not count: llama\.cpp took a part, such as its CPU part, from another build's folder\)\.")
+        self.assertIn("complete, 3 of 3 rows have a number", self.week())
+        self.assertIn(["engine-part-unread"], flags())
 
     def test_a_new_version_that_runs_nothing_is_one_name(self):
         """And not a dozen rows for each model: a chat takes no longer text."""

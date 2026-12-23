@@ -87,14 +87,16 @@ TABLE = [
      "somebody logged into the PC while the launch ran, and a login starts programs of its own (conditions.sshConnections)"),
     (r"low-power-mode", ENDS, RUN_ENDED, "the system's Low Power Mode was on: it holds the processors down"),
     # the build the row names
-    (r"engine-part-of-another-build", ENDS, RUN_ENDED, "llama.cpp took a part, such as its CPU part, from another build's folder"),
-    (r"engine-part-not-said", ENDS, RUN_ENDED, "a release beside the pinned one, and nothing says whose CPU part computed"),
     (r"no-cpu-part-for-this-phone", ENDS, RUN_ENDED, "the llama.cpp release carries no CPU part for this phone"),
     # the reply
     (r"text-empty-or-degenerate|reply-empty|reply-broken", ENDS, TEXT, "the reply is empty, or broken characters only"),
     (r"reply-not-checked", ENDS, TEXT, "a check failed the reply on its beginning alone, which is all the record keeps"),
     (r"reply-without-its-prompt", ENDS, TEXT, "the prompt did not reach the model: no more tokens than it has words"),
     # conditions of a run that counts
+    (r"engine-part-of-another-build(-\S+)?", TELLS, NONE, "llama.cpp loaded a CPU library, or another part of itself, from another "
+     "build's folder: the number stands with that reason beside it, in no order (told_words). The name of that build, where its folder has one"),
+    (r"engine-part-not-said", TELLS, NONE, "a release beside the pinned one, and nothing says whose CPU library computed: the number "
+     "stands with that reason beside it, in no order (told_words)"),
     (r"engine-part-unread", TELLS, NONE,
      "a release beside the pinned one on a lab phone, and nothing says whose CPU part computed: no lab phone has shown yet that it can"),
     (r"cpu-capped", TELLS, NONE, "the phone lowered a CPU clock ceiling during the run (cpu-cap-rule: how far decides)"),
@@ -140,6 +142,8 @@ SAID = {NO_PROMPT: "the prompt did not reach the model", BROKEN: "the reply is e
         UNCHECKED: "only the first 200 characters of each reply were saved, and they say nothing about the topic of the prompt",
         REPEATS: "the reply repeats itself", OFF_TASK: "the reply never mentions what was asked",
         NO_ANSWER: "the reply does not answer the question", OTHER_WORDS: "the reply uses almost no word of the question"}
+OTHER_PART, NO_PART = re.compile(r"engine-part-of-another-build(?:-(\S+))?"), "engine-part-not-said"
+OF_THE_BUILD = "whose build a number shows is not certain"       # why such a number is in no order, where there is no room for its words
 LOGIN = "login-while-running"
 _COMPILED = [(re.compile(pattern), does, rule) for pattern, does, rule, _ in TABLE]
 
@@ -328,10 +332,32 @@ def _replies(rows):
 
 
 def told_words(rows):
-    """Why no order is read from a number whose replies repeat themselves or are off the question: what stands beside it, with
-    "(2 of 4 runs)" where the others are not; "" when none is. Where the same replies are in another language than the question,
-    the words say so."""
-    return "; ".join(_replies(rows)[0])
+    """Why no order is read from a number whose replies repeat themselves or are off the question, or whose engine may not be the one of
+    its version (parts_words): what stands beside it, with "(2 of 4 runs)" where the others are not; "" when none is. Where the same replies
+    are in another language than the question, the words say so. The engine's reason comes first: it stands against every comparison,
+    also one in which all numbers have it."""
+    return "; ".join(parts_words(map(row_flags, rows)) + _replies(rows)[0])
+
+
+def parts_words(flags):
+    """What the parts say that llama.cpp loaded in these runs (the flags of each): the number of another build's CPU library does not
+    show this version."""
+    every, out = [list(one) for one in flags], []
+    others = [m for flags in every if (m := next(filter(None, map(OTHER_PART.fullmatch, flags)), None))]
+    silent = sum(NO_PART in flags for flags in every)
+    runs = lambda n: f"{n} of {len(every)} runs" if n < len(every) else "this run" if n == 1 else "these runs"       # noqa: E731
+    if others:
+        names = ", ".join(sorted({m[1] for m in others if m[1]}))
+        out.append(f"llama.cpp loaded a CPU library from another build{names and f' ({names})'} in {runs(len(others))}, so this number does "
+                   "not show this version")
+    if silent:
+        out.append(f"nothing shows which CPU library llama.cpp loaded in {runs(silent)}, so this number may not show this version")
+    return out
+
+
+def told_kind(words):
+    """What told_words() says, in one phrase for a comparison."""
+    return OF_THE_BUILD if any("CPU library" in one for one in words) else "a reply repeats itself or does not address the question"
 
 
 def noted_words(rows):

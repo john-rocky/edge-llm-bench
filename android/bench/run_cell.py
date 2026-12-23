@@ -3501,7 +3501,7 @@ def main():
                 json.dump(row, fh, indent=2)
         d = (iteration_metrics[1] if two_pass else metrics).get("decodeTokensPerSecond")
         clean = (exit_code == 0 and d and not launch_checks.get("protocolFlags") and not any_text_failure
-                 and not backend_flags and not bench_flags and not part_flags)
+                 and not backend_flags and not bench_flags)
         status = "OK" if clean else f"FAIL(exit={exit_code})"
         print(f"run {i}/{runs} {status} decode={d} thermal={thermal_name}->{end_name}"
               + (f" passes={PASSES}" if two_pass else ""))      # scripts/hold_eta.py tells by it how long such a list takes
@@ -3516,7 +3516,7 @@ def main():
         if "backendNotKnown" in side_cond:
             print(f"not known {stem}_{stamp}_run{i}: {side_cond['backendNotKnown']} — the run counts, --device none was asked for")
         if part_flags:
-            print(f"{part_flags[0]} {stem}_{stamp}_run{i}: {part_why} — the record stays, no number pools it")
+            print(f"{part_flags[0]} {stem}_{stamp}_run{i}: {part_why} — the number stands with that reason, in no comparison")
         if backend_flags:
             shown = ("the NPU dispatch" if litert_npu
                      else f"the {arm} launch it asked for ({side_cond.get('backendOffReason')})" if litert_side

@@ -2994,7 +2994,7 @@ def check_side_build_row(tmp, ddp, plan_s, session):
         out = os.path.join(tmp, f"side-row-out-{name}")
         os.makedirs(out)
         with patch.object(run_cell, "load_pins", lambda serial=None: copy.deepcopy(side_pins)):
-            record.records_for_execution(side_job, copy_dir, out, meta)
+            side_job["returned"] = record.records_for_execution(side_job, copy_dir, out, meta)
         recs = [json.load(open(f)) for f in sorted(glob.glob(os.path.join(out, "*.json")))]
         return recs, side_job, sorted(glob.glob(os.path.join(out, "*.decoded.txt")))
 
@@ -3032,13 +3032,17 @@ def check_side_build_row(tmp, ddp, plan_s, session):
        f"a llama.cpp side build's chat row: llama_cli_reply still reads its reply after the prompt's echo, text "
        f"checked ({len(llama)} records; {got[:1]})")
     own = f"CPU {run_cell.ENGINES_DIR}/b0000-selftest-side/lib/libggml-cpu-a.so"
-    said = {}
-    for name, beside, look in (("alone", False, ""), ("beside", True, ""), ("beside-named", True, f"CPUPART {own[4:]} \n")):
-        runs, _, _ = records(f"llama-{name}", "cpu", witnessed=False, llama=True, beside=beside, look=look)
+    said, clean = {}, {}
+    flat = f"CPU {run_cell.DEV_DIR}/libggml-cpu-a.so"
+    for name, beside, look in (("alone", False, ""), ("beside", True, ""), ("beside-named", True, f"CPUPART {own[4:]} \n"),
+                               ("foreign", True, f"CPUPART {flat[4:]} \n")):
+        runs, side_job, _ = records(f"llama-{name}", "cpu", witnessed=False, llama=True, beside=beside, look=look)
         said[name] = {(*r["conditions"]["engineParts"], *(f for f in r["conditions"].get("protocolFlags", []) if f.startswith("engine-part-")))
                       for r in runs}
-    ok(said == {"alone": {()}, "beside": {("engine-part-unread",)}, "beside-named": {(own,)}},
-       f"a llama.cpp row beside the pinned build that names no CPU part carries that as a remark ({said})")
+        clean[name] = str([one[1:] for one in side_job["returned"][0]])
+    ok(said == {"alone": {()}, "beside": {("engine-part-unread",)}, "beside-named": {(own,)}, "foreign": {(flat, "engine-part-of-another-build")}}
+       and len(set(clean.values())) == 1, f"a llama.cpp row beside the pinned build that names no CPU part, or another build's, carries that as a "
+       f"mark and is no failed run ({said}, {clean})")
 
 
 def check_engine_cache(short, long_):

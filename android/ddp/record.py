@@ -604,7 +604,7 @@ def records_for_execution(job, exec_dir, out_dir, meta):
                                                        engine_version, beside=bool(job["cell"]["opts"].get("beside")), lab=True)
             if part_flags:
                 notes.append(f"{part_flags[0]}: {why}")
-                (remarks if part_flags == ["engine-part-unread"] else launch_checks["protocolFlags"]).extend(part_flags)
+                (launch_checks["protocolFlags"] if exit_code else remarks).extend(part_flags)
         if exit_code != 0:
             launch_checks["protocolFlags"].append(f"engine-exit-{exit_code}")
         stamp_suffix = (run_cell.executorch_stamp(job["backend"]) + (run_cell.TWO_PASS_STAMP if two_pass else "") if et

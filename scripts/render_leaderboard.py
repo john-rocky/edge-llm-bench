@@ -617,7 +617,7 @@ def unlike(plat, task, one, other, metric="decode_tps"):
         out.append(("one of the two phones is in a device lab: another phone", *("a phone in a device lab" if x["lab_phone"] else "" for x in (a, b))))
     told = ["" if x.get("every_reply") else headline_reply(plat, task, x, "told") for x in (a, b)]
     if any(told):
-        out.append(("a reply repeats itself or does not address the question", *told))
+        out.append((run_flags.told_kind(told), *told))
     if states[0] != states[1] or not states[0]:
         out.append(("not timed in the same state", *(s or "state not recorded" for s in states)))
     if metric == "decode_tps" and a["empty_context"] != b["empty_context"]:

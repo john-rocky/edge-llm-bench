@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Which folder an Android llama.cpp run took its parts from: the record says it, and a run on another build's part is in no
-number. No device, no adb."""
+"""Which folder an Android llama.cpp run took its parts from: the record says it, and the number of a run on another build's part
+carries that mark. No device, no adb."""
 import contextlib
 import io
 import json
@@ -87,7 +87,7 @@ class EngineParts(unittest.TestCase):
         self.assertEqual((said["engineParts"], said.get("protocolFlags", []), ended), ([f"CPU {own}"], [], 0))
         for found in ((flat,), (own, flat)):
             said, _, ended = record_of("b900", beside=True, sampled=looked(*found))
-            self.assertEqual((said["protocolFlags"], ended), (["engine-part-of-another-build"], 1))
+            self.assertEqual((said["protocolFlags"], ended), (["engine-part-of-another-build"], 0))
         said, _, _ = record_of("b900", looked(flat))    # in the reply: not the sampler's
         self.assertEqual(said["engineParts"], [])
 
@@ -124,16 +124,16 @@ class EngineParts(unittest.TestCase):
                 self.assertIn("done", printed)
                 self.assertEqual([x for x in sampled.splitlines() if x.startswith("CPUPART")], lines)
 
-    def test_another_builds_part_costs_the_run(self):
+    def test_another_builds_part_is_a_mark_on_the_number(self):
         said, printed, ended = record_of("b900", line(HOME))
-        self.assertEqual((said["protocolFlags"], ended), (["engine-part-of-another-build"], 1))
+        self.assertEqual((said["protocolFlags"], ended), (["engine-part-of-another-build"], 0))
         self.assertIn(f"llama.cpp took its CPU part from {HOME}, which is not the folder of b900: ", printed)
 
     def test_a_row_beside_the_pinned_one_has_to_say_it(self):
         for tag, beside, flags in (("b900", True, ["engine-part-not-said"]), ("b900", False, []), ("b900-snapdragon", False, [])):
             with self.subTest(tag=tag, beside=beside):
                 said, _, ended = record_of(tag, beside=beside)
-                self.assertEqual((said["engineParts"], said.get("protocolFlags", []), ended), ([], flags, int(bool(flags))))
+                self.assertEqual((said["engineParts"], said.get("protocolFlags", []), ended), ([], flags, 0))
 
     def test_the_part_belongs_to_the_file_the_phones_setting_chose(self):
         """A row that names no build, and a newer release beside it: this phone runs the Snapdragon file of both."""
@@ -141,10 +141,10 @@ class EngineParts(unittest.TestCase):
         for tag, beside in ((None, False), ("b99999", True)):
             own = f"{HOME}/engines/{tag or pinned}-snapdragon/lib/libggml-cpu.so"
             for found, flags in ((own, []), (flat, ["engine-part-of-another-build"]),
-                                 (f"{HOME}/engines/{tag or pinned}/lib/libggml-cpu-android_armv9.2_2.so", ["engine-part-of-another-build"])):
+                                 (f"{HOME}/engines/{tag or pinned}/lib/libggml-cpu-android_armv9.2_2.so", [f"engine-part-of-another-build-{tag or pinned}"])):
                 with self.subTest(tag=tag, found=found):
                     said, _, ended = record_of(tag, beside=beside, sampled=looked(found), phone="SM-S942Q", file="-snapdragon")
-                    self.assertEqual((said["engineParts"], said.get("protocolFlags", []), ended), ([f"CPU {found}"], flags, int(bool(flags))))
+                    self.assertEqual((said["engineParts"], said.get("protocolFlags", []), ended), ([f"CPU {found}"], flags, 0))
 
     def test_a_release_without_a_part_for_the_phone_says_so(self):
         lost = "llama_model_load_from_file_impl: no backends are loaded. hint: use ggml_backend_load()\n"

@@ -1752,15 +1752,17 @@ class Check:
 
     def check_cell_engine_parts(self, cell, items, plat, rt, task, seen):
         """engine-part: an Android llama.cpp run one of whose launches took a part from another build's folder, or a run of a
-        beside row with a launch that does not say which CPU part it had. Read from the raw log, launch by launch
-        (conditions.engineParts where the log is missing). A run a flag keeps out of every number is not looked at.
-        Notes: a launch of more than 2 s that does not say it (in a record from before the field: only a side build's), and the
+        beside row with a launch that does not say which CPU part it had, whose record does not say so. Read from the raw log, launch
+        by launch (conditions.engineParts where the log is missing). A run a flag keeps out of every number is not looked at.
+        Notes: such runs whose record carries the flag (scripts/run_flags.py: the number stands with that reason beside it, in no
+        order), a launch of more than 2 s that does not say it (in a record from before the field: only a side build's), and the
         Snapdragon file's runs from before the look, which started in the pinned build's folder, loaded its CPU part there and
         computed with their own, which they start with; and a lab phone's beside row that does not say it
         (engine-part-unread, scripts/run_flags.py). seen: what engine_parts_of_phones says about each phone."""
         if plat != "android" or not rt.startswith("llama.cpp"):
             return
-        off, old, unsaid, beside = collections.Counter(), collections.Counter(), collections.Counter(), False
+        old, unsaid, marked = (collections.Counter() for _ in range(3))
+        off, beside = collections.defaultdict(list), []
         for p, r in items:
             c = r.get("conditions") or {}
             build, new = c.get("engineBuild"), c.get("engineParts") is not None
@@ -1772,24 +1774,28 @@ class Check:
             took = took if len(took) == len(launches) else [c.get("elapsedSeconds")] * len(launches)
             short = [isinstance(seconds, (int, float)) and seconds <= 2 for seconds in took]
             phone = seen.setdefault((r.get("device") or {}).get("modelIdentifier") or "?",
-                                    {"looks": [], "kinds": {}, "silent": [], "unsaid": {}, "lab": False})
-            lab = "engine-part-unread" in run_flags.flags_of(r)
+                                    {"looks": [], "kinds": {}, "silent": [], "lab": False})
+            lab, words = "engine-part-unread" in run_flags.flags_of(r), run_flags.parts_words([run_flags.flags_of(r)])
             phone["lab"] |= lab
             ended = [flag for flag in run_flags.flags_of(r) if not run_flags.counts(flag)]
-            only_unsaid = ended == ["engine-part-not-said"]
             looks = llama_looks(text) if text else [new] * len(launches)
             whys = [llama_part_elsewhere(parts, build) for parts in launches]
             # the Snapdragon file in a log from before the look, its record written anew or not (parsers.llama_part_flags)
             earlier = [bool(why) and linked and not looked for why, looked in zip(whys, looks)]
             if new and text:    # a launch that ended badly may have had no time for a look
                 phone["looks"] += [looked for looked, brief, before in zip(looks, short, earlier)
-                                   if looked or not brief and not before and (only_unsaid or not ended)]
+                                   if looked or not brief and not before and not ended]
             if ended:
-                phone["unsaid"].setdefault(f"{rt} {(r.get('model') or {}).get('id')} {task} ", []).append(only_unsaid)
+                continue
+            if words:
+                marked["; ".join(words)] += 1
                 continue
             why = next((why for why, before in zip(whys, earlier) if why and not before), None)
-            if why or any(earlier):
-                (off if why else old)[why or next(filter(None, whys))] += 1
+            if why:
+                off[why].append((p, r))
+                continue
+            if any(earlier):
+                old[next(filter(None, whys))] += 1
                 continue
             for part in (part for parts in launches for part in parts if part.startswith("CPU ")):
                 kind = re.fullmatch(r"libggml-cpu-(.+)\.so", part.rpartition("/")[2])
@@ -1799,15 +1805,17 @@ class Check:
             row_beside = new and not lab and is_beside_capture(plat, rt, (r.get("model") or {}).get("id") or "", task, p)
             if silent and (new or (build and not linked)) or row_beside and any(map(llama_cpu_part_unsaid, launches)):
                 unsaid[id(phone)] += 1
-                beside |= row_beside
-        for why, n in off.items():
-            self.add("engine-part", f"{cell}: {n} of {len(items)} runs do not count: {why}")
+                beside += [(p, r)] if row_beside else []
+        for why, runs in off.items():
+            self.add("engine-part", f"{cell}: {len(runs)} of {len(items)} runs, and their records do not say so: {why}", runs)
+        for words, n in marked.items():
+            self.note(f"engine parts: {cell}: {n} of {len(items)} runs keep their number, in no order: {words}")
         for why, n in old.items():
             self.note(f"engine parts: {cell}: {n} of {len(items)} runs: {why.partition(':')[0]}; it was loaded and not "
                       "used, the Snapdragon file computes with the part it starts with")
         if beside:
-            self.add("engine-part", f"{cell}: {sum(unsaid.values())} of {len(items)} runs do not say which CPU part a launch had, so "
-                                    "they do not count beside the pinned build's row")
+            self.add("engine-part", f"{cell}: {sum(unsaid.values())} of {len(items)} runs do not say which CPU part a launch had, and "
+                                    "their records carry no flag for it: nothing shows that they ran the release they are named for", beside)
         else:
             for phone in seen.values():
                 if unsaid[id(phone)]:
@@ -1815,21 +1823,14 @@ class Check:
 
     def engine_parts_of_phones(self, seen):
         """What the runs of a phone say together. No launch named its CPU part: the look into the running program does not
-        work there, one sentence in place of a note per cell and a finding per failed launch, and the post hands it on (the
-        result's cpu_part_unread). And two builds that computed with different kinds of CPU part are not compared like for
+        work there, one sentence in place of a note per cell, and the post hands it on (the result's cpu_part_unread). And two builds that computed with different kinds of CPU part are not compared like for
         like: a note."""
         for name, phone in sorted(seen.items()):
             if phone["looks"] and not any(phone["looks"]):
                 self.cpu_part_unread.append(f"no llama.cpp launch on {name} named its CPU part: the look into the running program does "
                                             "not work there, and " + ("nothing shows that a llama.cpp row beside the pinned build computed "
-                                            "with its own" if phone["lab"] else "a llama.cpp row beside the pinned build has no number until it does"))
+                                            "with its own" if phone["lab"] else "the number of a llama.cpp row beside the pinned build is in no order until it does"))
                 self.note(self.cpu_part_unread[-1])
-                # its runs beside the pinned build ended for that alone: the sentence stands for their FAILURES.txt lines too
-                listed = [f for f in self.findings if f["rule"] == "failures" and " beside=" in f["detail"]]
-                for row, only_unsaid in phone["unsaid"].items():
-                    lines = [f for f in listed if f["detail"].startswith(row)]
-                    if all(only_unsaid) and len(lines) <= len(only_unsaid):
-                        self.findings = [f for f in self.findings if f not in lines]
             else:
                 for text in phone["silent"]:
                     self.note(f"engine parts: {text}")
