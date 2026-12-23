@@ -131,6 +131,9 @@ def load(path, dry_run=False, env=os.environ):
         need(isinstance(e, dict) and set(e) == {"label", "archive", "sha256"} and LABEL.fullmatch(str(e["label"]))
              and re.fullmatch(r"[0-9a-f]{64}", str(e["sha256"])) and str(e["archive"]).startswith("gs://"), "engines",
              '{"label": "main-0a1b2c3", "archive": "gs://<bucket>/<file>.tar.gz", "sha256": "<64 digits>"}')
+    labels = [e["label"] for e in s["engines"]]
+    need(len(set(labels)) == len(labels), "engines", f"two builds are called {next((x for x in labels if labels.count(x) > 1), '')}: the page has one "
+         "column for a label, so give each its own")
     s["cloud"] = any(in_cloud(d) for d in s["devices"])
     if s["cloud"]:
         need(re.fullmatch(r"([a-z0-9.-]+:)?[a-z][a-z0-9-]{4,28}[a-z0-9]", str(s["project"])), "project",

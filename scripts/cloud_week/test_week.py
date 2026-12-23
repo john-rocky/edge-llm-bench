@@ -1133,7 +1133,9 @@ class WeekTest(unittest.TestCase):
 
     def test_wrong_settings_bill_nothing(self):
         for more, words in (({"bukket": "gs://x"}, "unknown setting bukket"), ({"devices": []}, "devices"), ({"project": ""}, "project"),
-                            ({"days_between_runs": 0}, "days_between_runs"), ({"engines": [{"label": "x"}]}, "engines")):
+                            ({"days_between_runs": 0}, "days_between_runs"), ({"engines": [{"label": "x"}]}, "engines"),
+                            ({"engines": [{"label": "head", "archive": "gs://x/y", "sha256": digit * 64} for digit in "ab"]},
+                             "engines: two builds are called head")):
             self.settings(**more)
             self.assertIn(words, self.week(code=2))
         with mock.patch.object(settings, "HERE", "/nowhere"), self.assertRaisesRegex(SystemExit, "cannot measure on m1q-36"):
