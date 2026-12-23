@@ -3489,6 +3489,14 @@ def release_by_cases(tmp, dj):
     with open(os.path.join(tmp, "state", "devices.txt"), "w") as fh:
         fh.write("FAKE-X\nFAKE-Y\n")
     real_pgrep = dj.pgrep
+    # a list that a week leaves out is the first of its kind in the next: the longest without a session first, one never run before all
+    row = [{"cells": c, "tag": c} for c in ("w", "x", "y", "z")]
+    row[3]["every_week"] = True
+    ago = lambda days, c: (now - datetime.timedelta(days=days), "s-" + c)  # noqa: E731
+    order = dj.plan_left(sched, {"split": sx["split"], "extra_cells": row}, [ago(8, "w"), ago(8, "z"), ago(15, "y")],
+                         {"s-" + c: c for c in "wyz"}, monday)["extras"]
+    ok(order == ["z", "x", "y", "w"], f"plan_left: the lists of every week, then those that waited longest ({order})")
+
     dj.pgrep = lambda pattern: []
 
     def row(tag, **ago):
