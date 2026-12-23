@@ -171,7 +171,7 @@ dashboard_post.py main()                       one at a time (logs/dashboard-job
   | `page_host_dir` | a folder there, `~/…` or absolute |
   | `page_clone` | where the job keeps its own clone of the page repo on this machine; it makes it from the origin of the switch's `page_repo` |
   | `page_host_min_gap_minutes` | optional: minutes between two builds, 170 without the key, so that no day has more than 8; 0 for none |
-  | `page_host_limit_minutes` | optional: minutes one build may take there, 15 without the key |
+  | `page_host_limit_minutes` | optional: minutes one build may take there, 15 without the key; 30 is the recommended value: a whole build took 9 minutes on a host at a load of 30 on 24 cores, and more than 15 when the load rose to 60 |
   | `page_host_quiet` | optional: a file on the host that says somebody needs the machine to themselves; no build starts while it exists |
   | `mac_timing_lock` | optional: a file here that holds a line while a timing run uses this computer |
 

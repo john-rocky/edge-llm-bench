@@ -464,6 +464,20 @@ def ff_cases(tmp):
         seen = dp.running_drivers(os.path.dirname(os.path.dirname(foreign))) or []
         ok([what for p, what in seen if p == other.pid] == ["scripts/dashboard_job.py"] and dp.running_drivers(b) == [],
            f"a: the probe finds the other checkout's driver there ({seen}) and none in this checkout")
+        for ends in (False, True):      # a driver started with a relative path, and its working directory cannot be read
+            near = subprocess.Popen([sys.executable, "scripts/dashboard_job.py"], cwd=os.path.dirname(os.path.dirname(foreign)))
+
+            def unread(pid, near=near, ends=ends):
+                if ends and pid == near.pid:
+                    near.kill()
+                    near.wait()
+                return None
+            with patch.object(dp, "process_cwd", unread):
+                seen = [what for p, what in dp.running_drivers(b) or [] if p == near.pid]
+            near.kill()
+            near.wait()
+            ok(seen == ([] if ends else ["scripts/dashboard_job.py (its working directory unread)"]),
+               f"a: a driver whose working directory cannot be read {'has ended meanwhile: none' if ends else 'counts'} ({seen})")
         sh(b, "git", "fetch", "-q", "origin")
         rc, out = post_in(b, s, sw_on, "--dry-run")
         ok(rc == 0 and at(b) == h0 and f"would fast-forward main {h0[:8]}..{w2[:8]} (2 commits) before the commit" in out

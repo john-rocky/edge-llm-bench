@@ -1578,7 +1578,7 @@ def process_cwd(pid):
 def running_drivers(top):
     """[(pid, its script relative to `top` and the arguments after it)] of the sittings and campaign
     drivers running from this checkout: driver_script inside `top` (a relative one joined to the
-    process's working directory; one whose directory cannot be read counts, as it reads), the
+    process's working directory; one whose directory cannot be read counts, as it reads, unless it has ended), the
     ancestors of every live post aside, this one's too (the sitting that handed its dirs over is done
     measuring, also while its post waits for another one). None when the process
     table cannot be read. `ps -Ao pid=,ppid=,args=` prints one line per process (a newline inside an
@@ -1610,6 +1610,12 @@ def running_drivers(top):
         if not os.path.isabs(script):
             cwd = process_cwd(pid)
             if cwd is None:
+                try:
+                    os.kill(pid, 0)
+                except ProcessLookupError:
+                    continue        # it ended since `ps` listed it
+                except OSError:
+                    pass            # somebody else's, and there
                 found.append((pid, f"{script}{rest} (its working directory unread)"))
                 continue
             script = os.path.join(cwd, script)
