@@ -191,6 +191,20 @@ class Counts(unittest.TestCase):
         self.assertNotEqual(count_moves.command(one), count_moves.command(one.replace("gpu", "cpu")))
         self.assertIsNone(count_moves.command(None))
 
+    def test_a_thread_number_that_is_written_down_later_parts_no_two_measurements(self):
+        records = type("Records", (), {"of": staticmethod(lambda row: {"conditions": row["conditions"]})})
+
+        def alike(**conditions):
+            return count_moves.alike([{"conditions": conditions, "model_file": "m.gguf", "quantization": "Q4"}], records)
+
+        self.assertEqual(alike(), alike(threads=4, threadsChosenBy="engine"))
+        self.assertEqual(alike(threads="engine default"), alike(threads=16, threadsChosenBy="engine"))
+        said = {"engineCommand": "llama-cli -t 4"}
+        self.assertEqual(alike(**said), alike(**said, threads=4, threadsChosenBy="bench"))      # the command holds the number
+        self.assertNotEqual(alike(), alike(threads=4, threadsChosenBy="bench"))                 # no command holds it
+        self.assertNotEqual(alike(threads=2, threadsChosenBy="model"), alike(threads=6, threadsChosenBy="model"))
+        self.assertNotEqual(alike(threads=4), alike(threads=6))                 # written down before: compared as before
+
 
 class Tree(unittest.TestCase):
     """count_moves on a small tree: which runs count, and which measurements are held against each other."""

@@ -104,6 +104,13 @@ def alike(rows, records):
         d = {k: cond.get(k) for k in SETTINGS}
         d["engineCommand"] = command(d["engineCommand"])
         d["launches"] = [command(x.get("engineCommand")) for x in cond.get("launches") or []]
+        # Newer records say the number of CPU threads and who chose it, older ones of the same run say nothing or "engine
+        # default". The number is left out where what sets it is compared already: the engine's own choice goes with its
+        # build, the bench's with the command. It stays where nothing else holds it (a model folder's, which an overlay
+        # changes; the app's rule, whose records have no command).
+        by = cond.get("threadsChosenBy")
+        if d["threads"] == "engine default" or by == "engine" or by == "bench" and (d["engineCommand"] or d["launches"]):
+            d["threads"] = None
         if isinstance(d["nativeBenchmark"], dict):          # what the run measured stands in it too
             d["nativeBenchmark"] = {k: v for k, v in d["nativeBenchmark"].items() if "easur" not in k}
         settings.add(json.dumps(d, sort_keys=True))
