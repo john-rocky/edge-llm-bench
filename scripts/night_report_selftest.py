@@ -1235,11 +1235,12 @@ def own_lists_cases(nr):
     """Nights for which the schedule holds lists of their own (for_now), until Wednesday noon."""
     w = Week(nr, files=3)
     dev, own = w.schedule["devices"]["p1"], lambda t: f"matrices/dashboard-text-v1-android-{t}.cells"
-    dev.update(split=[dict(cells=p["cells"], min_free_gb=0, expected_hours=3.5) for p in dev.pop("parts")], extra_cells=[], cells="matrices/whole.cells")
+    # hours of one reply a launch, as in for_now_case
+    dev.update(split=[dict(cells=p["cells"], min_free_gb=0, expected_hours=0.5) for p in dev.pop("parts")], extra_cells=[], cells="matrices/whole.cells")
     for t in ("x1", "x2"):
         w.write(own(t), f"android litert-lm m/{t} short-chat backend=cpu file={t}.litertlm runs=36\n")
     w.schedule["for_now"] = {"until": f"{at(2, '12:00'):%Y-%m-%dT%H:%M}", "devices": {"p1": {
-        "set": ["r3"], "first": [{"cells": own(f"x{n}"), "tag": f"x{n}", "expected_hours": 3.5, "instead_of": [f"r{n}"]} for n in (1, 2)]}}}
+        "set": ["r3"], "first": [{"cells": own(f"x{n}"), "tag": f"x{n}", "expected_hours": 0.5, "instead_of": [f"r{n}"]} for n in (1, 2)]}}}
     for d, t in enumerate(("r3", "x1", "x2")):
         w.night(d, t)
         f = w.facts(at(d))
