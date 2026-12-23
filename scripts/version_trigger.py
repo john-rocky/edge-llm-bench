@@ -58,6 +58,7 @@ WORK_NAME, REQUEST_NAME, OWNED = "version-trigger-", ".request-", "run.lock"    
 FORCED_TASK = "native-benchmark-1024x256"
 STRESS = "stress"    # the tag of a phone's stress list in schedule.json: a list of settings of its own, not of the table's
 NO_TIME = "no-time-in-the-week"    # exclude-on= reason of a line beside on a phone whose week does not hold it
+NO_FILE = "release-without-this-phones-file"      # and on a phone whose file of the release is not in the registry
 NOT_NAMED = "new-release-not-measured-on-this-phone"    # and on a phone that the request leaves out (--on)
 # the tasks in the order of the page (scripts/history_page/standings.py TASK_ORDER): the first one that a phone runs is its first table
 PAGE_TASKS = ("native-benchmark-1024x256", "long-context-1024-gen256", "native-benchmark-20x128", "short-chat")
@@ -316,8 +317,59 @@ def gpu_line(runtime, opts):
     return named[1] if named and (runtime, opts.get("backend")) == ("llama.cpp", "gpu") else None
 
 
-def twin_options(platform, runtime, model, task, opts, version, android, beside, lock):
-    """(the options the line beside this one has in place of its own, None), or (None, why it gets none)."""
+def phone_builds(runtime, opts, phone, version, pin):
+    """(the build the pinned line runs on PHONE (ro.product.model), the one the line beside it runs there), always of the same kind: the
+    release's own, LiteRT-LM's GPU build or llama.cpp's Snapdragon file of either release (validate_cells.beside_builds). Of a
+    llama.cpp CPU line that names no build, the phone's setting says the kind (android/bench/phone_settings.py row_options)."""
+    base = opts.get("engine-build")
+    label = version if not base or version.endswith("-snapdragon") else version + base[len(gpu_line(runtime, opts) or pin):]
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "android/bench"))
+    try:
+        from phone_settings import row_options
+    finally:
+        sys.path.pop(0)
+    return (row_options(runtime, opts, phone, release=pin).get("engine-build", pin),
+            row_options(runtime, {**opts, "engine-build": label, "beside": version}, phone).get("engine-build", label))
+
+
+def build_problem(runtime, opts, base, label, version, builds):
+    """Why LABEL cannot run beside BASE for this Android line, None when it can: both are in the registry (BUILDS), LABEL is of the
+    release VERSION, has every hash that BASE's entry has, and no other entry could stamp its records."""
+    if runtime == "llama.cpp" and base.endswith("-snapdragon") != label.endswith("-snapdragon"):
+        return f"names {base}, and the phone's setting runs the other file of a newer release"
+    if not isinstance(builds.get(base), dict):
+        return f"no entry for the pinned Android {runtime} build in android/engine-pins.json to compare with"
+    entry = builds.get(label)
+    if not isinstance(entry, dict):
+        return f"no side build {label} in android/engine-pins.json"
+    # android/bench/run_cell.py launches a beside line only when the build it observes is this
+    # release: its files must be this entry's alone, and the entry must name this release.
+    files = build_files(entry)
+    if not files or not is_release(entry.get("engine_version", label), version):
+        return f"the {label} entry in android/engine-pins.json does not identify the {version} build"
+    if gpu_line(runtime, opts) and "script_settings" not in entry:
+        return f"the {label} entry in android/engine-pins.json does not say how that release starts its tools"
+    # Every hash the pinned build's entry records (each tool a task may launch, the libraries)
+    # must be there for the new build too, as a sha256 value.
+    missing = sorted(set(build_files(builds[base])) - set(files))
+    if missing:
+        return f"the {label} entry in android/engine-pins.json has no {', '.join(missing)}"
+    # The libraries tell releases apart (a release's launchers can be byte-identical to the last
+    # one's): another entry with these libraries is the same engine, and another entry that
+    # observed_engine could match on this build's files would stamp the records with its label.
+    for name, other in builds.items():
+        if name == label or not isinstance(other, dict):
+            continue
+        if "so_files" in files and other.get("so_files") == files["so_files"]:
+            return f"side build {label} has the same files as {name}: its records would not stamp {label}"
+        if stamped_as(entry, other):
+            return f"side build {label} holds {name}'s registered files: its records could stamp {name} instead of {label}"
+    return None
+
+
+def twin_options(platform, runtime, model, task, opts, version, android, beside, lock, phones=()):
+    """(the options the line beside this one has in place of its own, None), or (None, why it gets none). PHONES: the
+    ro.product.model of the phones that run the line; one of them with the build it needs is enough."""
     if "manual" in opts or "exclude" in opts:
         return None, "manual or excluded"
     if opts.get("anchor") == "1":
@@ -331,9 +383,6 @@ def twin_options(platform, runtime, model, task, opts, version, android, beside,
             return None, "the Android driver takes beside= for litert-lm and llama.cpp lines only"
         builds = android.get(runtime, {})
         pin = android.get("android_pins", {}).get(runtime)
-        # the build the pinned line runs and the one the line beside it runs: the release's own, or the GPU
-        # build of either release (validate_cells.beside_builds)
-        base, label = pin, version
         if "engine-build" in opts:
             named = opts["engine-build"]
             if runtime == "litert-lm" and named == pin:
@@ -343,36 +392,16 @@ def twin_options(platform, runtime, model, task, opts, version, android, beside,
                 return None, f"runs {named} already"
             if not gpu and (not isinstance(pin, str) or named not in beside_builds(runtime, opts.get("backend"), pin)):
                 return None, f"runs a side build ({named})"
-            base, label = named, beside_builds(runtime, opts.get("backend"), version)[-1]
-        if not isinstance(pin, str) or not isinstance(builds.get(base), dict):
+        if not isinstance(pin, str):
             return None, f"no entry for the pinned Android {runtime} build in android/engine-pins.json to compare with"
         if at_least(runtime, pin, version):
             # the lock can trail the phones' own pin; a twin would measure the pinned build again
             return None, f"Android already runs {pin} (android_pins in android/engine-pins.json)"
-        entry = builds.get(label)
-        if not isinstance(entry, dict):
-            return None, f"no side build {label} in android/engine-pins.json"
-        # android/bench/run_cell.py launches a beside line only when the build it observes is this
-        # release: its files must be this entry's alone, and the entry must name this release.
-        files = build_files(entry)
-        if not files or not is_release(entry.get("engine_version", label), version):
-            return None, f"the {label} entry in android/engine-pins.json does not identify the {version} build"
-        # Every hash the pinned build's entry records (each tool a task may launch, the libraries)
-        # must be there for the new build too, as a sha256 value.
-        missing = sorted(set(build_files(builds[base])) - set(files))
-        if missing:
-            return None, f"the {label} entry in android/engine-pins.json has no {', '.join(missing)}"
-        # The libraries tell releases apart (a release's launchers can be byte-identical to the last
-        # one's): another entry with these libraries is the same engine, and another entry that
-        # observed_engine could match on this build's files would stamp the records with its label.
-        for name, other in builds.items():
-            if name == label or not isinstance(other, dict):
-                continue
-            if "so_files" in files and other.get("so_files") == files["so_files"]:
-                return None, f"side build {label} has the same files as {name}: its records would not stamp {label}"
-            if stamped_as(entry, other):
-                return None, (f"side build {label} holds {name}'s registered files: its records could "
-                              f"stamp {name} instead of {label}")
+        why = [build_problem(runtime, opts, *phone_builds(runtime, opts, phone, version, pin), version, builds) for phone in phones or (None,)]
+        if all(why):
+            return None, why[0]
+        # the list names the release and not the file: the phone's setting does
+        label = phone_builds(runtime, opts, None, version, pin)[1]
         return {"engine-build": label, "beside": version}, None
     if platform == "mac":
         if runtime != "executorch":
@@ -459,8 +488,9 @@ def fit_phones(root, twins, logs, given=None, named=None):
     (LATE_START_S to spare) and the phone's week in WEEK_NIGHTS (or in the nights it takes without them). What has no time stands
     in the phone's "wanted", in the same order. Each phone has its own nights, so none takes another's; PHONES is the order they are looked at and named.
     twins: {file: {line number: (the line beside, its identity, the pinned line)}}; the lengths are read from the job logs in LOGS, or
-    are GIVEN. NAMED: the only phones that get such lines. -> {phone: what the request says of it}, {identity: [the phones
-    without the time for it]}, {identity: [the phones that run it]}, {identity: [the phones that NAMED leaves out]}."""
+    are GIVEN. NAMED: the only phones that get such lines. -> {phone: what the request says of it}, {(identity, build): [the phones
+    without the time for it]}, the same of the phones that run it and of those that NAMED leaves out. With the build: two phones'
+    own lists can hold the same row, each on its file of the release."""
     schedule = read_json(root / pin_watch.SCHEDULE)
     phones, left, kept, others = {}, defaultdict(list), defaultdict(list), defaultdict(list)
     keys = [key for key, device in schedule["devices"].items() if device["platform"] == "android"]
@@ -478,7 +508,7 @@ def fit_phones(root, twins, logs, given=None, named=None):
                 if key in (parse_exclude_on(parsed[4]["exclude-on"]) if "exclude-on" in parsed[4] else ()):
                     continue
                 if (named is not None and key not in named) or not takes_beside(schedule, key, *parsed[1:3], parsed[4]):
-                    others[cell].append(key)
+                    others[cell, parsed[4]["engine-build"]].append(key)
                     continue
                 lines.append((n, number, line, cell, pinned, parsed))
         first = next((task for task in PAGE_TASKS if any(task == entry[-1][3] for entry in lines)), None)
@@ -491,9 +521,9 @@ def fit_phones(root, twins, logs, given=None, named=None):
             if fits and week.nights([*needs[:n], need, *needs[n + 1:]]) <= most:
                 rows[n], needs[n] = more, need
                 cells.add(cell)
-                kept[cell].append(key)
+                kept[cell, opts["engine-build"]].append(key)
             else:
-                left[cell].append(key)
+                left[cell, opts["engine-build"]].append(key)
                 why = "the run would not end in one night" if not fits else f"the week would take more than {most} nights"
                 out.append(f"{run.tag}: {arm_of(platform, runtime, opts)} {model} {task} ({why})")
                 wanted.append(dict(cells=run.cells, pinned=pinned, beside=line, why=why,
@@ -517,6 +547,11 @@ def queue_twins(root, runtime, version, pinned, day, logs, lengths=None, out_on=
     require(BESIDE_TAG.fullmatch(version), f"invalid beside tag: {version}")
     devices, schedule = weekly_files(root), read_json(root / pin_watch.SCHEDULE)
     whole, forced = phone_tables(schedule)
+    models = {key: device.get("identifier") for key, device in schedule["devices"].items() if device["platform"] == "android"}
+    phone_lists = defaultdict(set)
+    for key in models:
+        for entry in dashboard_plan.plan_entries(schedule["devices"][key]):
+            phone_lists[entry["cells"]].add(key)
     android = read_optional(root / "android/engine-pins.json")
     beside = read_optional(root / "ops/beside-pins.json")
     lock = read_optional(root / "environment.lock.json")
@@ -537,7 +572,11 @@ def queue_twins(root, runtime, version, pinned, day, logs, lengths=None, out_on=
             platform, _, model, task, opts = parse_line(line)
             stats = platforms.setdefault(platform, dict(lines=0, twins=0, already_queued=0, reasons={}))
             stats["lines"] += 1
-            options, reason = twin_options(platform, runtime, model, task, opts, version, android, beside, lock)
+            runs = phone_lists.get(file) or models.keys()       # the weekly table's phones run its parts
+            runs = {key for key in runs if key not in (parse_exclude_on(opts["exclude-on"]) if "exclude-on" in opts else ())
+                    and (on is None or key in (on.get("android") or models))} if platform == "android" else ()
+            options, reason = twin_options(platform, runtime, model, task, opts, version, android, beside, lock,
+                                           [models[key] for key in sorted(runs)])
             if have is not None and platform in indexed and platform not in have and (options or reason.startswith("no side build ")):
                 options, reason = None, "the release is not out for this platform yet"
             if options and platform == "android" and file not in whole and (
@@ -556,7 +595,13 @@ def queue_twins(root, runtime, version, pinned, day, logs, lengths=None, out_on=
                         ", whose lines need a step by hand before the push" if platform in BY_HAND else "")
                     stats["left"] = stats.get("left", 0) + 1
                 else:
-                    twins[file][number] = twin, identity(twin), line
+                    cell, pin = identity(twin), android.get("android_pins", {}).get(runtime)
+                    without = [key for key in sorted(runs) if build_problem(runtime, opts, *phone_builds(
+                        runtime, opts, models[key], version, pin), version, android[runtime])]
+                    if without:
+                        before = [opts["exclude-on"]] if "exclude-on" in opts else []
+                        twin = twin_of(twin, {"exclude-on": ";".join([*before, f"{','.join(without)}:{NO_FILE}"])})
+                    twins[file][number] = twin, cell, line
             if reason:
                 count(platform, reason)
     phones, left, kept, others = (fit_phones(root, twins, logs, lengths, (on or {}).get("android")) if (whole | forced) & twins.keys()
@@ -575,6 +620,7 @@ def queue_twins(root, runtime, version, pinned, day, logs, lengths=None, out_on=
                 output.append(raw)
                 continue
             platform, _, _, _, opts = parse_line(twin)
+            cell = cell, opts.get("engine-build")
             if platform == "android" and not kept.get(cell):
                 count(platform, "no phone has time for it in its week" if cell in left else
                       "no phone that this request is for runs the pinned line" if cell in others else "no phone runs the pinned line")
@@ -591,7 +637,9 @@ def queue_twins(root, runtime, version, pinned, day, logs, lengths=None, out_on=
             output.extend((raw if ending else raw + separator, twin + ending))
             twinned[platform].add(file)
             for key in kept.get(cell, ()):
-                builds[key].add(opts["engine-build"])
+                pinned_opts = parse_line(found[number][2])[4]
+                builds[key].add(phone_builds(runtime, pinned_opts, models[key], version, android["android_pins"][runtime])[1]
+                                if platform == "android" else opts["engine-build"])
             queued += 1
             platforms[platform]["twins"] += 1
         if queued:
@@ -1304,7 +1352,8 @@ def record_builds(args, scratch, folder, request, directory):
         after = read_json(path)
     else:
         after, archives, said = json.loads(data), release_of(request).get("archives") or {}, []
-        for flavor in ("", "snapdragon") if runs_on_gpu(scratch, request.get("on")) else ("",):
+        needed = llama_files(scratch, request.get("on"))
+        for flavor in sorted({kind for kind, _ in needed}):
             label = f"{version}-{flavor}" if flavor else version
             name = f"llama-{version}-bin-android-arm64{flavor and '-'}{flavor}.tar.gz"
             sha256 = archives.get(name, {}).get("sha256")
@@ -1313,13 +1362,20 @@ def record_builds(args, scratch, folder, request, directory):
             elif args.no_download:
                 said.append(f"{label}: dry run: its archive was not downloaded")
             elif flavor and not sha256:
-                said.append(f"{label}: the release page has no {name} with a SHA-256: the GPU lines wait for the pin move")
+                said.append(f"{label}: the release page has no {name} with a SHA-256: the lines on that file wait for it")
             else:
                 require(sha256, f"the upstream file names no SHA-256 for {name}: a build is entered only when its archive was compared")
                 place = directory / "llama"
                 place.mkdir()
                 side_build_fetch.fetch_llama(place, version, flavor, sha256=sha256)
                 entry = read_json(place / "pins.json")[runtime][label]
+                if flavor and "script_settings" not in entry and (flavor, "gpu") in needed:     # a CPU line needs none (build_problem)
+                    on_cpu = (flavor, None) in needed
+                    said.append(f"{label}: {'' if on_cpu else 'not entered, for '}the release's scripts/snapdragon/run.py does not say in the known "
+                                "form how it starts the tools: the GPU lines wait for the pin move")
+                    if not on_cpu:
+                        shutil.rmtree(place)
+                        continue
                 # a build beside the tools' own folder says its name in its records
                 after[runtime][label] = {"engine_version": label, **entry} if flavor else entry
                 shutil.rmtree(place)
@@ -1350,19 +1406,27 @@ def record_programs(scratch, runtime, path):
     return list(programs)
 
 
-def runs_on_gpu(root, on=None):
-    """Whether a phone (of those that ON names) has a llama.cpp GPU line in its week that takes one beside: only then is that
-    archive needed."""
-    schedule, named = read_json(root / pin_watch.SCHEDULE), named_on(root, on).get("android", ()) if on else None
+def llama_files(root, on=None):
+    """Which files of a llama.cpp release the phones (those that ON names) need for the lines beside: {("" the plain archive or
+    "snapdragon", the line's backend)}, from the llama.cpp lines of their weeks that can take one."""
+    schedule, named, needed = read_json(root / pin_watch.SCHEDULE), named_on(root, on).get("android", ()) if on else None, set()
+    (whole, forced), pin = phone_tables(schedule), read_json(root / PINS)["android_pins"].get("llama.cpp")
     for key, device in schedule["devices"].items():
-        if device["platform"] != "android" or not gpu_models(schedule, key) or (named is not None and key not in named):
+        if device["platform"] != "android" or (named is not None and key not in named):
             continue
-        for entry in dashboard_plan.plan_entries(device):
-            for raw in (root / entry["cells"]).read_text(encoding="utf-8").splitlines():
-                _, runtime, model, _, opts = parse_line(line) if (line := raw.partition("#")[0].strip()) else (None,) * 4 + ({},)
-                if gpu_line(runtime, opts) and takes_beside(schedule, key, runtime, model, opts):
-                    return True
-    return False
+        for file in dict.fromkeys(entry["cells"] for entry in dashboard_plan.plan_entries(device)):
+            for raw in (root / file).read_text(encoding="utf-8").splitlines():
+                _, runtime, model, task, opts = parse_line(line) if (line := raw.partition("#")[0].strip()) else (None,) * 4 + ({},)
+                if (runtime != "llama.cpp" or opts.keys() & {"manual", "exclude", "anchor", "beside"}
+                        or key in (parse_exclude_on(opts["exclude-on"]) if "exclude-on" in opts else ())):
+                    continue
+                build, beside = phone_builds(runtime, opts, device.get("identifier"), pin, pin) if pin else (None, None)
+                if gpu_line(runtime, opts):
+                    needed |= {("snapdragon", "gpu")} if file in whole | forced and takes_beside(schedule, key, runtime, model, opts) else set()
+                elif (not opts.get("backend") and (file in whole or file in forced and task == FORCED_TASK) and pin and build == beside
+                      and build in beside_builds(runtime, None, pin)):
+                    needed.add((build[len(pin) + 1:], None))
+    return needed
 
 
 def nothing_to_run(runtime, platforms):

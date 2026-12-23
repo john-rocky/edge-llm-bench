@@ -353,7 +353,8 @@ mac mlx-lm mlx-community/gemma-4-e2b-it-4bit long-context-1024-gen256 revision=<
 
 On Android a beside line names the release's side build with the same label, `engine-build=<tag> beside=<tag>`, or on
 a LiteRT-LM GPU line the release's GPU build, `engine-build=<tag>-pregpu beside=<tag>`, and on a llama.cpp GPU line
-its Snapdragon build, `engine-build=<tag>-snapdragon beside=<tag>`, whose records say `<tag>-snapdragon`
+its Snapdragon build, `engine-build=<tag>-snapdragon beside=<tag>`, whose records say `<tag>-snapdragon`. A llama.cpp
+CPU line names the release, and each phone runs the file of it that its setting says (`android/phone-settings.json`), as for the pinned row
 (`validate_cells.py` and `run_cell.py` refuse anything else): `android/bench/run_campaign.py` runs it from
 `{ENGINES_DIR}/<build>` like any side build, its captures get a name of their own (`capture_stem` … `__beside<tag>`),
 and the session's pin check stamps the tag only when the tools and every `so_files` library match that build's
@@ -364,7 +365,9 @@ them apart) and the entry is of that release (`engine_version`). `conditions.eng
 "Version trigger"). On the phones every line of the weekly table gets one, and every `native-benchmark-1024x256` line of the
 other lists of a phone's week, whatever the list and the model; the stress list, the NPU lines and the text lines of the
 other lists wait for the pin move. llama.cpp's GPU lines get theirs in any list of a phone's week but the stress list, the
-text lines too, for the models that the phone names in `gpu_lines`. A line that a phone has no time for in its week has
+text lines too, for the models that the phone names in `gpu_lines`. Only the llama.cpp archives that the phones' lines run by
+their settings are downloaded and entered; a phone whose file the release does not have is left out of the line
+(`exclude-on=<phone>:release-without-this-phones-file`), and the others run it. A line that a phone has no time for in its week has
 `exclude-on=<phone>:no-time-in-the-week` there. Records of a beside line never enter the pinned row, its medians, the session's
 anchor or the regression alert (`render_dashboard.is_beside_capture`). When the pin moves to the release, `scripts/pin_bump.py`
 takes its beside lines out; the records stay.

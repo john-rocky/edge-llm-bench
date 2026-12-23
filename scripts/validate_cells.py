@@ -79,12 +79,12 @@ def beside_builds(runtime, backend, tag):
     """The engine-build= labels an Android row with beside=<tag> can name: the side build of that release, and on the
     GPU of LiteRT-LM its GPU build <tag>-pregpu too, the kind the pinned GPU rows run. llama.cpp's Snapdragon file
     <tag>-snapdragon: on the CPU too, the kind a phone's rows may run (android/phone-settings.json), and on the GPU alone,
-    for the plain file runs on the CPU only.
+    for the plain file runs on the CPU only. TAG can be that file's own name: the weekly run on cloud phones asks for a release by it.
     android/bench/run_cell.py checks that the build's entry in android/engine-pins.json names the release."""
-    if (runtime, backend) == ("llama.cpp", "gpu"):
-        return (f"{tag}-snapdragon",)
-    kind = {("litert-lm", "gpu"): "-pregpu", ("llama.cpp", None): "-snapdragon"}.get((runtime, backend))
-    return (tag, tag + kind) if kind else (tag,)
+    if runtime == "llama.cpp" and backend in ("gpu", None):
+        linked = tag if tag.endswith("-snapdragon") else f"{tag}-snapdragon"
+        return (linked,) if backend or linked == tag else (tag, linked)
+    return (tag, f"{tag}-pregpu") if (runtime, backend) == ("litert-lm", "gpu") else (tag,)
 
 
 def stamped_release(version, tag):
