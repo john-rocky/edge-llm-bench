@@ -4117,11 +4117,65 @@
     "history": []
    },
    "thinking": null,
-   "files": [],
+   "files": [
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/MiniCPM-OCR-1.0",
+     "file": "MiniCPM-OCR-1.0-VL_int8.litertlm",
+     "revision": "fc072864494c20c3127d9ef87331685e08377de9",
+     "sha256": "f4f40598fab918dee266dbc8ba24a8a05e30f48c9e916af29c2c8f3630388111",
+     "shards": 1,
+     "bytes": 1997688832,
+     "set": "w8",
+     "answers": {}
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/MiniCPM-OCR-1.0",
+     "file": "MiniCPM-OCR-1.0-VL_int8_gpu_composite_v0200.litertlm",
+     "revision": "fc072864494c20c3127d9ef87331685e08377de9",
+     "sha256": "0cf5d2ea35ed20ff9e8f337c47b825ac4d79008eff1c8b80ba16c3c9917fc6e7",
+     "shards": 1,
+     "bytes": 1954926592,
+     "set": "w8",
+     "answers": {}
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/MiniCPM-OCR-1.0",
+     "file": "MiniCPM-OCR-1.0-VL_int8vis.litertlm",
+     "revision": "fc072864494c20c3127d9ef87331685e08377de9",
+     "sha256": "4f4b59f13ebebc3e2a735d60f630a7a74cd27d134806d37b692c3383d4f23c4c",
+     "shards": 1,
+     "bytes": 1589211136,
+     "set": "w8",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "right": 4,
+       "usable": true,
+       "on": "Linux x86_64",
+       "date": "2026-12-23",
+       "record": "results/answer-check/2026-12-23/litert-lm__litert-community_MiniCPM-OCR-1.0_MiniCPM-OCR-1.0-VL_int8vis.litertlm__cpu__2026-12-23T153114.267789.json"
+      }
+     }
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/MiniCPM-OCR-1.0",
+     "file": "MiniCPM-OCR-1.0-VL_int8vis_gpu_composite_v0200.litertlm",
+     "revision": "fc072864494c20c3127d9ef87331685e08377de9",
+     "sha256": "a09b66ce0bad339526f28ca07b06d542a5dbee1e869b879f60739abc41ac1088",
+     "shards": 1,
+     "bytes": 1546448896,
+     "set": "w8",
+     "answers": {}
+    }
+   ],
    "sets": {
     "w4": {
      "litert-lm": {
-      "missing": "no file of this runtime is in the model list"
+      "missing": "no file with these bits in every group is in the model list"
      },
      "llama.cpp": {
       "missing": "no file of this runtime is in the model list"
@@ -4131,9 +4185,12 @@
      }
     },
     "w8": {
-     "litert-lm": {
-      "missing": "no file of this runtime is in the model list"
-     },
+     "litert-lm": [
+      "litert-community/MiniCPM-OCR-1.0/MiniCPM-OCR-1.0-VL_int8.litertlm",
+      "litert-community/MiniCPM-OCR-1.0/MiniCPM-OCR-1.0-VL_int8_gpu_composite_v0200.litertlm",
+      "litert-community/MiniCPM-OCR-1.0/MiniCPM-OCR-1.0-VL_int8vis.litertlm",
+      "litert-community/MiniCPM-OCR-1.0/MiniCPM-OCR-1.0-VL_int8vis_gpu_composite_v0200.litertlm"
+     ],
      "llama.cpp": {
       "missing": "no file of this runtime is in the model list"
      },
@@ -4143,7 +4200,7 @@
     },
     "w4e8": {
      "litert-lm": {
-      "missing": "no file of this runtime is in the model list"
+      "missing": "no file with these bits in every group is in the model list"
      },
      "llama.cpp": {
       "missing": "no file of this runtime is in the model list"
@@ -4154,7 +4211,7 @@
     },
     "w4h8": {
      "litert-lm": {
-      "missing": "no file of this runtime is in the model list"
+      "missing": "no file with these bits in every group is in the model list"
      },
      "llama.cpp": {
       "missing": "no file of this runtime is in the model list"
@@ -4903,70 +4960,197 @@
    "thinking": null,
    "files": [
     {
+     "runtime": "litert-lm",
+     "repo": "litert-community/LFM3-VL-2B-LiteRT",
+     "file": "LFM3-VL-2B_f16.litertlm",
+     "revision": "af923050a44b64e9764720364ee050846e7c24aa",
+     "sha256": "ffb0790910a515adcf360dc8bf873a3402f4edb7ff7b90807a826302ceae3fb8",
+     "shards": 1,
+     "bytes": 4439982080,
+     "set": null,
+     "answers": {}
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/LFM3-VL-2B-LiteRT",
+     "file": "LFM3-VL-2B_int4.litertlm",
+     "revision": "af923050a44b64e9764720364ee050846e7c24aa",
+     "sha256": "94ae3287c3fd09983dc549d16e81404fc0d8d47a37f4ccc3247b0b8e0a6959d0",
+     "shards": 1,
+     "bytes": 2071658496,
+     "set": "w4h8",
+     "answers": {
+      "cpu": {
+       "result": "pass",
+       "right": 4,
+       "usable": true,
+       "on": "Linux x86_64",
+       "date": "2026-12-23",
+       "record": "results/answer-check/2026-12-23/litert-lm__litert-community_LFM3-VL-2B-LiteRT_LFM3-VL-2B_int4.litertlm__cpu__2026-12-23T153406.622167.json"
+      }
+     }
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/LFM3-VL-2B-LiteRT",
+     "file": "LFM3-VL-2B_int4_ctx4096.litertlm",
+     "revision": "af923050a44b64e9764720364ee050846e7c24aa",
+     "sha256": "fc1a6c38f4084d501f9a05f14c7576ef22378c0d3bf7b8ff72e9e67694cdd0b3",
+     "shards": 1,
+     "bytes": 2071674880,
+     "set": "w4h8",
+     "answers": {}
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/LFM3-VL-2B-LiteRT",
+     "file": "LFM3-VL-2B_int4_gpu_composite_v0210.litertlm",
+     "revision": "af923050a44b64e9764720364ee050846e7c24aa",
+     "sha256": "4b62a593fc63e2ca7b52c62dd52f15d45bff40bb7912336d198f4bde79ddf15d",
+     "shards": 1,
+     "bytes": 2083880960,
+     "set": "w4h8",
+     "answers": {}
+    },
+    {
+     "runtime": "litert-lm",
+     "repo": "litert-community/LFM3-VL-2B-LiteRT",
+     "file": "LFM3-VL-2B_int8_ekv2048.litertlm",
+     "revision": "af923050a44b64e9764720364ee050846e7c24aa",
+     "sha256": "91563be5b196d20652b87b441f767532e4820a6c6894efd8fbf250f94958b373",
+     "shards": 1,
+     "bytes": 2503901184,
+     "set": "w8",
+     "answers": {}
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "LiquidAI/LFM3-VL-2B-GGUF",
+     "file": "LFM3-VL-2B-Q8_0.gguf",
+     "revision": "1add221a5ea6c047fcf1eaaf2d247939d7cf8849",
+     "sha256": "e138e54189a751d90ea8c0b236360490613ecd465d28d68fa6094d3db7fa6727",
+     "shards": 1,
+     "bytes": 1846238496,
+     "set": "w8",
+     "answers": {}
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "bartowski/LFM3-VL-2B-GGUF",
+     "file": "LFM3-VL-2B-Q4_0.gguf",
+     "revision": "555b54979cacacdff576a56f29abd25aee968c27",
+     "sha256": "24694c0c9a1324fb1a7fe209c644adc29b6e8993aa148fa15defb190da251f8f",
+     "shards": 1,
+     "bytes": 1057971872,
+     "set": null,
+     "answers": {}
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "bartowski/LFM3-VL-2B-GGUF",
+     "file": "LFM3-VL-2B-Q8_0.gguf",
+     "revision": "555b54979cacacdff576a56f29abd25aee968c27",
+     "sha256": "a3fff6bda00882eafaa8964a078fbc2699f72225ee5dadd4988618475752496d",
+     "shards": 1,
+     "bytes": 1846238880,
+     "set": "w8",
+     "answers": {}
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "lmstudio-community/LFM3-VL-2B-GGUF",
+     "file": "LFM3-VL-2B-Q8_0.gguf",
+     "revision": "8a464ad73765b6d7715b24c06d690aabc44e621c",
+     "sha256": "9a02b38b35b13de1f3fda898f6299cf48d544fca00d4cb6f09b4dcd7b090d129",
+     "shards": 1,
+     "bytes": 1846237792,
+     "set": "w8",
+     "answers": {}
+    },
+    {
      "runtime": "mlx-swift",
      "repo": "LiquidAI/LFM3-VL-2B-MLX-8bit",
      "file": "",
-     "revision": "6990b981e8235d1a41a3aa3c50b3402631659abb",
-     "sha256": "09abea2119bb36907ddb971814462468c1b6866b7006d2db393dace9230b2d98",
+     "revision": "6f87926d335c4f28198685a25df40c88601f0e50",
+     "sha256": "79ba68e317c927c7da85420d6d623be3178ee1eb58a8897ef15009dfb63284b7",
      "shards": 1,
      "bytes": 2216068156,
      "set": "w8",
-     "answers": {},
-     "model_type": "lfm3_vl"
+     "model_type": "lfm3_vl",
+     "answers": {}
     },
     {
      "runtime": "mlx-swift",
      "repo": "LiquidAI/LFM3-VL-2B-MLX-4bit",
      "file": "",
-     "revision": "d0d7edaf1b462161720898e46687c6fdaae6caee",
-     "sha256": "b07264600b21d45a96d5bbe4df0f51cf3640aacfbad340f54ab338e1f2397ae9",
+     "revision": "831b59a48ce5185dd1bb3b88bc9ed96df2ec5f7d",
+     "sha256": "913f26272ca4a5acf419ecbc41df749c7f8ae99cb90267bc963a1b72d802864e",
      "shards": 1,
      "bytes": 1590959088,
      "set": "w4h8",
-     "answers": {},
-     "model_type": "lfm3_vl"
+     "model_type": "lfm3_vl",
+     "answers": {}
     }
    ],
    "sets": {
     "w4": {
      "litert-lm": {
-      "missing": "no file of this runtime is in the model list"
+      "missing": "no file with these bits in every group is in the model list",
+      "other_files": [
+       "litert-community/LFM3-VL-2B-LiteRT/LFM3-VL-2B_f16.litertlm (body 16, embedding 8, head 16)"
+      ]
      },
      "llama.cpp": {
-      "missing": "no file of this runtime is in the model list"
+      "missing": "no file with these bits in every group is in the model list",
+      "other_files": [
+       "bartowski/LFM3-VL-2B-GGUF/LFM3-VL-2B-Q4_0.gguf (body 4, embedding 6)"
+      ]
      },
      "mlx-swift": {
       "missing": "no file with these bits in every group is in the model list"
      }
     },
     "w8": {
-     "litert-lm": {
-      "missing": "no file of this runtime is in the model list"
-     },
-     "llama.cpp": {
-      "missing": "no file of this runtime is in the model list"
-     },
+     "litert-lm": [
+      "litert-community/LFM3-VL-2B-LiteRT/LFM3-VL-2B_int8_ekv2048.litertlm"
+     ],
+     "llama.cpp": [
+      "LiquidAI/LFM3-VL-2B-GGUF/LFM3-VL-2B-Q8_0.gguf",
+      "bartowski/LFM3-VL-2B-GGUF/LFM3-VL-2B-Q8_0.gguf",
+      "lmstudio-community/LFM3-VL-2B-GGUF/LFM3-VL-2B-Q8_0.gguf"
+     ],
      "mlx-swift": [
       "LiquidAI/LFM3-VL-2B-MLX-8bit"
      ]
     },
     "w4e8": {
      "litert-lm": {
-      "missing": "no file of this runtime is in the model list"
+      "missing": "no file with these bits in every group is in the model list",
+      "other_files": [
+       "litert-community/LFM3-VL-2B-LiteRT/LFM3-VL-2B_f16.litertlm (body 16, embedding 8, head 16)"
+      ]
      },
      "llama.cpp": {
-      "missing": "no file of this runtime is in the model list"
+      "missing": "no file with these bits in every group is in the model list",
+      "other_files": [
+       "bartowski/LFM3-VL-2B-GGUF/LFM3-VL-2B-Q4_0.gguf (body 4, embedding 6)"
+      ]
      },
      "mlx-swift": {
       "missing": "no file with these bits in every group is in the model list"
      }
     },
     "w4h8": {
-     "litert-lm": {
-      "missing": "no file of this runtime is in the model list"
-     },
+     "litert-lm": [
+      "litert-community/LFM3-VL-2B-LiteRT/LFM3-VL-2B_int4.litertlm",
+      "litert-community/LFM3-VL-2B-LiteRT/LFM3-VL-2B_int4_ctx4096.litertlm",
+      "litert-community/LFM3-VL-2B-LiteRT/LFM3-VL-2B_int4_gpu_composite_v0210.litertlm"
+     ],
      "llama.cpp": {
-      "missing": "no file of this runtime is in the model list"
+      "missing": "no file with these bits in every group is in the model list",
+      "other_files": [
+       "bartowski/LFM3-VL-2B-GGUF/LFM3-VL-2B-Q4_0.gguf (body 4, embedding 6)"
+      ]
      },
      "mlx-swift": [
       "LiquidAI/LFM3-VL-2B-MLX-4bit"

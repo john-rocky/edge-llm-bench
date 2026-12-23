@@ -59,7 +59,7 @@ embedding at 6 bits and some layers at 5, and an MLX "4bit" folder can hold modu
 | Field | Meaning |
 |---|---|
 | `id`, `name`, `base`, `released`, `params_b`, `added` | the model's own Hub repo, the date that repo was created, the date it entered this list |
-| `shown` | the name for a reader, "LFM3-VL-2B (text only)", written by `write` for a model whose name says that it reads pictures, pages or sound (VL, V, Vision, OCR, Omni, Audio): the bench asks it text alone. `check` refuses the list without it. `name` stays as it is: tables and pages find the model by it |
+| `shown` | the name for a reader, "LFM3-VL-2B (text only)", written by `write` for a model whose name says that it reads pictures, pages or sound (VL, VLM, V, Vision, OCR, Omni, Audio): the bench asks it text alone. `check` refuses the list without it. `name` stays as it is: tables and pages find the model by it |
 | `base_revision` | the commit SHA (40 hex digits) the Hub reported for `base` when `add` last read it. Older entries may lack it until the next read |
 | `mac_row_minutes` | optional planning estimate for one four-run Mac payload row, including launch and teardown but excluding the inter-row cooldown. A positive whole number of minutes, rounded up from the slowest row of that model on the M4 Max (first taken from the runs of 2026-12-21). |
 | `why` | `core`, `weekly-v1`, `aa-phone` and `aa-desktop` (on the Artificial Analysis phone or desktop page), `named` (picked one by one), `pipeline` (a conversion that passed its checks) |
@@ -278,7 +278,8 @@ A file's answers are not kept by hand: they are what the records in `results/ans
 `add` searches litert-community and mlboydaisuke, the model's publisher, ggml-org, unsloth, bartowski, lmstudio-community and
 mlx-community. It accepts a repo only when its name is the model's name plus a format or bit suffix, so a fine-tune is
 not taken for the model. Of litert-community and mlboydaisuke it takes the `.litertlm` files, but none whose name says that it is for
-one chip or the browser, that it reads images (`vl`) or that it is a drafter. In a GGUF repo it reads a file named as the model, an optional bits word (`-INT4`, `-8bit`),
+one chip or the browser or that it is a drafter. A file that also reads pictures (`vl` in its name) is taken where its repo has no other.
+In a GGUF repo it reads a file named as the model, an optional bits word (`-INT4`, `-8bit`),
 then `Q4_0`, `Q8_0` or `Q4_K`. Running it again refreshes the files; an answer stays with a file only while its content hash
 is the same.
 

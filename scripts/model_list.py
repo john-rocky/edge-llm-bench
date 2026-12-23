@@ -333,8 +333,7 @@ def published(d: dict | None = None) -> tuple[dict, dict]:
     for author in model_files.LITERT_ORGS:
         fields = "".join(f"&expand[]={x}" for x in ("sha", "tags", "siblings", "pipeline_tag"))
         for m in model_bits.hub_pages(f"models?author={author}&limit=1000{fields}"):
-            runs = {x["rfilename"] for x in m["siblings"] if x["rfilename"].endswith(".litertlm")
-                    and not model_files.TARGETED.search(x["rfilename"])}
+            runs = set(model_files.litert_files(x["rfilename"] for x in m["siblings"]))
             if not runs:
                 continue
             tree = model_bits.hub_pages(f"models/{m['id']}/tree/{m['sha']}?recursive=true&expand=true")
@@ -553,8 +552,8 @@ def newer(d: dict, today: str, known: dict, raw: Path, take=()) -> tuple[dict, l
     return d, said, well
 
 
-# a model whose name promises pictures, pages or sound: VL, V, Vision, OCR, Omni, Audio
-MORE_THAN_TEXT = re.compile(r"vl(?![a-z])|(?<![a-z0-9])v(?![a-z0-9])|(?<![a-z])vision|ocr|omni|audio", re.I)
+# a model whose name promises pictures, pages or sound: VL, VLM, V (4.6V too), Vision, OCR, Omni, Audio
+MORE_THAN_TEXT = re.compile(r"vlm?(?![a-z])|(?<![a-z])v(?![a-z0-9])|(?<![a-z])vision|ocr|omni|audio", re.I)
 
 
 def text_only(m: dict) -> str | None:

@@ -203,8 +203,8 @@ android llama.cpp bartowski/LFM3-1.7B-GGUF native-benchmark-1024x256 backend=gpu
 #   Inkling 2 Mini: its files with the same bits are 27.8 GB; this run takes files of up to 4.5 GB
 #   Qwen3.5-4B-3D-Coder: not chosen for the weekly run yet; give it a place with `week`
 #   LFM3-Omni-2B (text only): not chosen for the weekly run yet; give it a place with `week`
-#   MiniCPM-OCR-1.0 (text only): no LiteRT-LM file of it is in the model list; docs/model-list.md says which files `scripts/model_list.py add` takes
-#   LFM3-VL-2B (text only): no LiteRT-LM file of it is in the model list; docs/model-list.md says which files `scripts/model_list.py add` takes
+#   MiniCPM-OCR-1.0 (text only): not chosen for the weekly run yet; give it a place with `week`
+#   LFM3-VL-2B (text only): not chosen for the weekly run yet; give it a place with `week`
 #   MiniCPM-V-4.7-1B (text only): not chosen for the weekly run yet; give it a place with `week`
 #   Xiaomi-OCR-0 (text only): not chosen for the weekly run yet; give it a place with `week`
 #   Bonsai 2 9B (Q2_0): the answer check of its LiteRT-LM files has not run yet

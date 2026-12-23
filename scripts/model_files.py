@@ -47,8 +47,10 @@ MADE_MLX_OWNER = "mlboydaisuke"
 MADE_FORMATS = {"mlx-swift": "MLX", "executorch": "ExecuTorch", "core-ai": "CoreAI"}
 SETS = {"w4": ("4", "4", "4"), "w8": ("8", "8", "8"), "w4e8": ("4", "4", "8"), "w4h8": ("4", "8", "8")}
 # .litertlm files built for one chip or for the browser: not files a CPU or GPU row can run
-TARGETED = re.compile(r"(?<![a-z])(qualcomm|sm\d{4}|tensor_g\d|google_tensor|mediatek|mt\d{4}|intel|npu|web|coreai|vl"
+TARGETED = re.compile(r"(?<![a-z])(qualcomm|sm\d{4}|tensor_g\d|google_tensor|mediatek|mt\d{4}|intel|npu|web|coreai"
                       r"|draft|drafter|dflash|mtp|mmproj)(?![a-z])", re.I)
+# a .litertlm file that also holds the part that reads pictures; its text part alone is asked (litert_files)
+PICTURES = re.compile(r"(?<![a-z])vl(?![a-z])", re.I)
 FORMATS = {"litert-lm": "litertlm", "llama.cpp": "gguf", "mlx-swift": "mlx", "executorch": "pte", "core-ai": "coreai"}
 PTE_BACKENDS = {"XnnpackBackend": "xnnpack", "MLXBackend": "mlx"}
 
@@ -125,6 +127,13 @@ def own_name(runtime: str, repo: str, base: str) -> bool:
                                    "mlx-swift": r"([-_](mlx|[48]-?bit))+$"}[runtime])
 
 
+def litert_files(names) -> list[str]:
+    """The .litertlm files of one repo that a CPU or GPU row can run. One that also reads pictures (vl in its name) counts only
+    where the repo has no other: a model published in that form alone is not hidden, and no text model gets a second file."""
+    runs = sorted(n for n in names if n.endswith(".litertlm") and not TARGETED.search(n))
+    return [n for n in runs if not PICTURES.search(n)] or runs
+
+
 def gguf_name(file: str, base: str) -> bool:
     """True for a GGUF named as one quantization of the base model: its name, an optional bits word (-INT4, -8bit),
     then Q4_0, Q8_0 or Q4_K, the first shard of a split file included. Not a drafter or a projector. The name only
@@ -181,8 +190,7 @@ def candidates(base: str, litert_repos=(), mlx_repos=()) -> dict[str, list[tuple
     named = [r for a in LITERT_ORGS for r in repos_of(a) if own_name("litert-lm", r, base)
              and (short == name or r in by_name(a))]
     for repo in dict.fromkeys((*named, *litert_repos)):
-        files = listing(repo)
-        found["litert-lm"] += [(repo, f) for f in sorted(files) if f.endswith(".litertlm") and not TARGETED.search(f)]
+        found["litert-lm"] += [(repo, f) for f in litert_files(listing(repo))]
     for author in dict.fromkeys((org, *GGUF_ORGS)):
         for repo in by_name(author):
             if not own_name("llama.cpp", repo, base) or "gguf" not in repo.lower():

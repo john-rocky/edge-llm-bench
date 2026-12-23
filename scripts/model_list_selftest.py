@@ -1066,9 +1066,9 @@ def week_cases(d: dict) -> None:
         for x in [x for x in ml.week(where, d)["not_yet"] if "`week`" in x["reason"]]:
             placed = {**d, "models": [{**m, "week": 999} if m["id"] == x["model"] else m for m in d["models"]]}
             eq(x["model"] in [j["model"] for j in ml.week(where, placed)["jobs"]], True, f"week {where}: {x['name']} has a job once it has a place")
-    eq([bool(ml.text_only({"name": n, "base": f"x/{n}"})) for n in ("A-VL-2B", "InternVL3-2B", "A-V-4.7-1B", "A-Vision", "A-OCR-0", "A-Omni-2B", "A-Audio-1B",
+    eq([bool(ml.text_only({"name": n, "base": f"x/{n}"})) for n in ("A-VL-2B", "InternVL3-2B", "FastVLM-0.5B", "SmolVLM2-2.2B", "A-V-4.7-1B", "GLM-4.6V-Flash", "A-Vision", "A-OCR-0", "A-Omni-2B", "A-Audio-1B",
                                                                    "DeepSeek-V4", "Nemotron-Nano-9B-v2", "Gemma 4 E2B", "Qwen3.5-2B", "Vlad-2B")],
-       [True] * 7 + [False] * 5, "a name that promises pictures, pages or sound, and one that does not")
+       [True] * 10 + [False] * 5, "a name that promises pictures, pages or sound, and one that does not")
     promised = [m for m in d["models"] if ml.text_only(m)]
     eq([m["shown"] for m in promised], [m["name"] + " (text only)" for m in promised], "such a model is shown as asked text only")
     bare_name = {**d, "models": [{k: v for k, v in m.items() if k != "shown"} for m in d["models"]]}
@@ -1335,6 +1335,10 @@ def main() -> int:
     eq([bool(mf.TARGETED.search(x)) for x in ("M_input2048.litertlm", "M_npu.litertlm", "M_Google_Tensor_G6.litertlm",
                                               "M.qualcomm.sm8850.litertlm", "draft.litertlm")],
        [False, True, True, True, True], "files for one chip and drafters are left out, by whole words")
+    eq([mf.litert_files(x) for x in (["M-VL_int8.litertlm", "M-VL_int4.litertlm", "M-VL_Qualcomm_SM8850.litertlm", "README.md"],
+                                     ["M_int4.litertlm", "M-VL_int4.litertlm"], ["Mvlx_int4.litertlm"], [])],
+       [["M-VL_int4.litertlm", "M-VL_int8.litertlm"], ["M_int4.litertlm"], ["Mvlx_int4.litertlm"], []],
+       "a file that also reads pictures is taken where a repo has no other, and one for a chip never")
 
     def shape(**groups):
         return {"groups": {g: {"weights": n, "width": "4"} for g, n in groups.items()}}

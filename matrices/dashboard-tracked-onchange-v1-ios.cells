@@ -148,7 +148,7 @@ ios litert-lm litert-community/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking_int4 na
 ios llama.cpp mlboydaisuke/edge-llm-bench-files/LFM2.5-1.2B-Thinking/LFM2.5-1.2B-Thinking-Q4_0-head-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 context-tokens=2048
 ios mlx-swift mlboydaisuke/LFM2.5-1.2B-Thinking-MLX-w4h8 native-benchmark-1024x256 runs=4 context-tokens=2048
 
-# --- MiniCPM-OCR-1.0: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: litert-lm, llama.cpp, mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
+# --- MiniCPM-OCR-1.0: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: llama.cpp, mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
 # --- MiniCPM-V-4.7-1B: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: llama.cpp, mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
@@ -163,7 +163,7 @@ ios litert-lm litert-community/Hy-MT3-1.8B/Hy-MT3-1.8B_int8 native-benchmark-102
 ios llama.cpp tencent/Hy-MT3-1.8B-GGUF/Hy-MT3-1.8B-Q8_0 native-benchmark-1024x256 runs=4 context-tokens=2048
 ios mlx-swift mlboydaisuke/Hy-MT3-1.8B-MLX-w8 native-benchmark-1024x256 runs=4 cooldown=300 context-tokens=2048
 
-# --- LFM3-VL-2B: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: litert-lm, llama.cpp; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp
+# --- LFM3-VL-2B w8: no rows, the answer check has not run yet: litert-lm, llama.cpp, mlx-swift
 
 # --- LFM3-Omni-2B: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift. No file is made for it: mlx-lm 0.32.2 does not know the model type lfm3_omni, so no MLX folder
 

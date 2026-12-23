@@ -1106,6 +1106,47 @@
   },
   "model_type": "qwen3"
  },
+ "0cf5d2ea35ed20ff9e8f337c47b825ac4d79008eff1c8b80ba16c3c9917fc6e7": {
+  "read_from": "litert-community/MiniCPM-OCR-1.0/MiniCPM-OCR-1.0-VL_int8_gpu_composite_v0200.litertlm",
+  "format": "litertlm",
+  "bpw": 8.029,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 497025024,
+    "bpw": 8.026,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 254054400,
+    "bpw": 8.031,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   },
+   "head": {
+    "weights": 254054400,
+    "bpw": 8.031,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   }
+  }
+ },
  "0d312bd44e2613cae32a7dc235364fb06c150f15d313e2dc598c719cd752381b": {
   "read_from": "litert-community/Muse-Glimmer-1.5-30B/muse-glimmer-1.5-30b.litertlm",
   "format": "litertlm",
@@ -2802,6 +2843,39 @@
     },
     "forms": {
      "INT8 per channel": 1.0
+    }
+   }
+  }
+ },
+ "24694c0c9a1324fb1a7fe209c644adc29b6e8993aa148fa15defb190da251f8f": {
+  "read_from": "bartowski/LFM3-VL-2B-GGUF/LFM3-VL-2B-Q4_0.gguf",
+  "format": "gguf",
+  "bpw": 4.852,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 1465909248,
+    "bpw": 4.546,
+    "width": "4",
+    "widths": {
+     "4": 0.9857,
+     "6": 0.0143
+    },
+    "forms": {
+     "Q4_0": 0.9535,
+     "Q4_1": 0.0322,
+     "Q6_K": 0.0143
+    }
+   },
+   "embedding": {
+    "weights": 262144000,
+    "bpw": 6.562,
+    "width": "6",
+    "widths": {
+     "6": 1.0
+    },
+    "forms": {
+     "Q6_K": 1.0
     }
    }
   }
@@ -6178,6 +6252,47 @@
    }
   }
  },
+ "4b62a593fc63e2ca7b52c62dd52f15d45bff40bb7912336d198f4bde79ddf15d": {
+  "read_from": "litert-community/LFM3-VL-2B-LiteRT/LFM3-VL-2B_int4_gpu_composite_v0210.litertlm",
+  "format": "litertlm",
+  "bpw": 5.426,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 1465909248,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "INT4 block 32": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 262144000,
+    "bpw": 8.016,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   },
+   "head": {
+    "weights": 262144000,
+    "bpw": 8.016,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   }
+  }
+ },
  "4b78d8e3c61976cebb78ef5affe19d0eca75b1b47ec66f613a5a3245484758d5": {
   "read_from": "bartowski/Qwen_Qwen3-0.6B-GGUF/Qwen_Qwen3-0.6B-Q4_0.gguf",
   "format": "gguf",
@@ -6486,6 +6601,49 @@
    "embedding": {
     "weights": 134217728,
     "bpw": 8.016,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   }
+  }
+ },
+ "4f4b59f13ebebc3e2a735d60f630a7a74cd27d134806d37b692c3383d4f23c4c": {
+  "read_from": "litert-community/MiniCPM-OCR-1.0/MiniCPM-OCR-1.0-VL_int8vis.litertlm",
+  "format": "litertlm",
+  "bpw": 8.034,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 497246208,
+    "bpw": 8.036,
+    "width": "8",
+    "widths": {
+     "8": 0.9996,
+     "32": 0.0004
+    },
+    "forms": {
+     "INT8 per channel": 0.9996,
+     "FLOAT32": 0.0004
+    }
+   },
+   "embedding": {
+    "weights": 254054400,
+    "bpw": 8.031,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   },
+   "head": {
+    "weights": 254054400,
+    "bpw": 8.031,
     "width": "8",
     "widths": {
      "8": 1.0
@@ -10074,6 +10232,37 @@
    }
   }
  },
+ "79ba68e317c927c7da85420d6d623be3178ee1eb58a8897ef15009dfb63284b7": {
+  "read_from": "LiquidAI/LFM3-VL-2B-MLX-8bit",
+  "format": "mlx",
+  "bpw": 8.5,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 1465909248,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "8-bit group 64": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 262144000,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "8-bit group 64": 1.0
+    }
+   }
+  },
+  "model_type": "lfm3_vl"
+ },
  "7a1324a45ad578012305ede8910177606f058d400c0eb1f4bd339ede77d2c730": {
   "read_from": "mlboydaisuke/MiniTranslator-2B-MLX-w8",
   "format": "mlx",
@@ -12198,6 +12387,67 @@
    }
   }
  },
+ "913f26272ca4a5acf419ecbc41df749c7f8ae99cb90267bc963a1b72d802864e": {
+  "read_from": "LiquidAI/LFM3-VL-2B-MLX-4bit",
+  "format": "mlx",
+  "bpw": 5.607,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 1465909248,
+    "bpw": 5.0,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "4-bit group 32": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 262144000,
+    "bpw": 9.0,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "8-bit group 32": 1.0
+    }
+   }
+  },
+  "model_type": "lfm3_vl"
+ },
+ "91563be5b196d20652b87b441f767532e4820a6c6894efd8fbf250f94958b373": {
+  "read_from": "litert-community/LFM3-VL-2B-LiteRT/LFM3-VL-2B_int8_ekv2048.litertlm",
+  "format": "litertlm",
+  "bpw": 8.013,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 1465909248,
+    "bpw": 8.013,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 262144000,
+    "bpw": 8.016,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   }
+  }
+ },
  "91c0783b97ab477fdb90a00a63146cd05e6e999b48e02cc143ecc7fa3f7c0250": {
   "read_from": "litert-community/Falcon-H1R-7B/Falcon-H1R-7B_int8.litertlm",
   "format": "litertlm",
@@ -12780,6 +13030,47 @@
    }
   }
  },
+ "94ae3287c3fd09983dc549d16e81404fc0d8d47a37f4ccc3247b0b8e0a6959d0": {
+  "read_from": "litert-community/LFM3-VL-2B-LiteRT/LFM3-VL-2B_int4.litertlm",
+  "format": "litertlm",
+  "bpw": 5.426,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 1465909248,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "INT4 block 32": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 262144000,
+    "bpw": 8.016,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   },
+   "head": {
+    "weights": 262144000,
+    "bpw": 8.016,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   }
+  }
+ },
  "9533374c11e2fada3656ea141d36f2e020ea622800c8021dc813a7f7c10e3526": {
   "read_from": "unsloth/LFM2-700M-GGUF/LFM2-700M-Q8_0.gguf",
   "format": "gguf",
@@ -13186,6 +13477,36 @@
    }
   },
   "model_type": "lfm2"
+ },
+ "9a02b38b35b13de1f3fda898f6299cf48d544fca00d4cb6f09b4dcd7b090d129": {
+  "read_from": "lmstudio-community/LFM3-VL-2B-GGUF/LFM3-VL-2B-Q8_0.gguf",
+  "format": "gguf",
+  "bpw": 8.5,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 1465909248,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 262144000,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
+    }
+   }
+  }
  },
  "9a317c59b529dc536661452abfb670874a5baf8e3a1aaf5b40993c01bb12c013": {
   "read_from": "bartowski/zai-org_GLM-4.7-Flash-GGUF/zai-org_GLM-4.7-Flash-Q4_0.gguf",
@@ -13676,6 +13997,47 @@
   },
   "model_type": "llama"
  },
+ "a09b66ce0bad339526f28ca07b06d542a5dbee1e869b879f60739abc41ac1088": {
+  "read_from": "litert-community/MiniCPM-OCR-1.0/MiniCPM-OCR-1.0-VL_int8vis_gpu_composite_v0200.litertlm",
+  "format": "litertlm",
+  "bpw": 8.029,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 497025024,
+    "bpw": 8.026,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 254054400,
+    "bpw": 8.031,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   },
+   "head": {
+    "weights": 254054400,
+    "bpw": 8.031,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   }
+  }
+ },
  "a0bbb48c84da32a2a2347bf4a1c56fb087a3f9665b731b21f705e2e480fffe3b": {
   "read_from": "mlx-community/Ministral-3-3B-Instruct-2512-4bit",
   "format": "mlx",
@@ -13900,6 +14262,36 @@
     },
     "forms": {
      "INT8 per channel": 1.0
+    }
+   }
+  }
+ },
+ "a3fff6bda00882eafaa8964a078fbc2699f72225ee5dadd4988618475752496d": {
+  "read_from": "bartowski/LFM3-VL-2B-GGUF/LFM3-VL-2B-Q8_0.gguf",
+  "format": "gguf",
+  "bpw": 8.5,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 1465909248,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 262144000,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
     }
    }
   }
@@ -19133,6 +19525,36 @@
    }
   }
  },
+ "e138e54189a751d90ea8c0b236360490613ecd465d28d68fa6094d3db7fa6727": {
+  "read_from": "LiquidAI/LFM3-VL-2B-GGUF/LFM3-VL-2B-Q8_0.gguf",
+  "format": "gguf",
+  "bpw": 8.5,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 1465909248,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 262144000,
+    "bpw": 8.5,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "Q8_0": 1.0
+    }
+   }
+  }
+ },
  "e13ee48e08d866f1b1e183d34110ccc820421cc9479086602f7fff9850e39438": {
   "read_from": "bartowski/allenai_Olmo-3-7B-Think-GGUF/allenai_Olmo-3-7B-Think-Q4_0.gguf",
   "format": "gguf",
@@ -20938,6 +21360,49 @@
    }
   }
  },
+ "f4f40598fab918dee266dbc8ba24a8a05e30f48c9e916af29c2c8f3630388111": {
+  "read_from": "litert-community/MiniCPM-OCR-1.0/MiniCPM-OCR-1.0-VL_int8.litertlm",
+  "format": "litertlm",
+  "bpw": 8.034,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 497246208,
+    "bpw": 8.036,
+    "width": "8",
+    "widths": {
+     "8": 0.9996,
+     "32": 0.0004
+    },
+    "forms": {
+     "INT8 per channel": 0.9996,
+     "FLOAT32": 0.0004
+    }
+   },
+   "embedding": {
+    "weights": 254054400,
+    "bpw": 8.031,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   },
+   "head": {
+    "weights": 254054400,
+    "bpw": 8.031,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   }
+  }
+ },
  "f5100a6260fd45b27ef0054aeaea749214c3b6af336beac36967a760e60e2a08": {
   "read_from": "mlx-community/K2-Horizon-7B-8bit",
   "format": "mlx",
@@ -21539,6 +22004,47 @@
    }
   }
  },
+ "fc1a6c38f4084d501f9a05f14c7576ef22378c0d3bf7b8ff72e9e67694cdd0b3": {
+  "read_from": "litert-community/LFM3-VL-2B-LiteRT/LFM3-VL-2B_int4_ctx4096.litertlm",
+  "format": "litertlm",
+  "bpw": 5.426,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 1465909248,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "INT4 block 32": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 262144000,
+    "bpw": 8.016,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   },
+   "head": {
+    "weights": 262144000,
+    "bpw": 8.016,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   }
+  }
+ },
  "fcd52cebacb165a98df5abe6fb70dbf076835f4a06e064ffb33dd739b8835c9c": {
   "read_from": "ggml-org/gemma-4-31B-it-GGUF/gemma-4-31B-it-Q8_0.gguf",
   "format": "gguf",
@@ -21839,6 +22345,47 @@
     },
     "forms": {
      "INT8 per channel": 1.0
+    }
+   }
+  }
+ },
+ "ffb0790910a515adcf360dc8bf873a3402f4edb7ff7b90807a826302ceae3fb8": {
+  "read_from": "litert-community/LFM3-VL-2B-LiteRT/LFM3-VL-2B_f16.litertlm",
+  "format": "litertlm",
+  "bpw": 14.948,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 1465909248,
+    "bpw": 16.0,
+    "width": "16",
+    "widths": {
+     "16": 1.0
+    },
+    "forms": {
+     "FLOAT16": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 262144000,
+    "bpw": 8.016,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   },
+   "head": {
+    "weights": 262144000,
+    "bpw": 16.0,
+    "width": "16",
+    "widths": {
+     "16": 1.0
+    },
+    "forms": {
+     "FLOAT16": 1.0
     }
    }
   }
