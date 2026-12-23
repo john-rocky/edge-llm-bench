@@ -236,11 +236,22 @@ class GitHub:
         here = f"http://127.0.0.1:{self.server.server_port}"
         tools = temp / "github-bin"
         # the programs the tools call, pointed at it: gh asks its api, curl and git find github.com there
-        for name, text in (("curl", f"""exec {shutil.which('curl')} "${{@/#https:\\/\\/github.com/{here}}}"\n"""),
+        for name, text in (("curl", f"""set -- "${{@/#https:\\/\\/github.com/{here}}}"
+set -- "${{@/#https:\\/\\/pypi.org/{here}/pypi.org}}"\nexec {shutil.which('curl')} "$@"\n"""),
                            ("gh", f"""[ "$1" = api ] && exec {shutil.which('curl')} -fsS "{here}/api/$2"\nexit 1\n""")):
             put(tools, name, "#!/bin/bash\n" + text).chmod(0o755)
         self.env = dict(os.environ, PATH=f"{tools}{os.pathsep}{os.environ.get('PATH', '')}", GIT_CONFIG_COUNT="1",
                         GIT_CONFIG_KEY_0=f"url.{here}/.insteadOf", GIT_CONFIG_VALUE_0="https://github.com/")
+
+    def the_others(self):
+        """The runtimes that version_trigger.py does not act on, each at version 9.8.7 in every place release_watch.py asks."""
+        for kind, _, name in (place.partition(":") for line in release_watch.others() for place in line.places):
+            if kind == "github":
+                self.api(f"{name}/releases/latest", {"tag_name": "9.8.7", "published_at": "2026-12-20T00:00:00Z"})
+            else:
+                self.files[f"/pypi.org/pypi/{name}/json"] = json.dumps(
+                    {"releases": {"9.8.7": [{"yanked": False, "upload_time_iso_8601": "2026-12-20T00:00:00Z"}]}}).encode()
+        return {line.name: "9.8.7" for line in release_watch.others()}
 
     def api(self, path, answer):
         self.files[f"/api/repos/{path}"] = json.dumps(answer).encode()
@@ -285,6 +296,7 @@ def finder(temp, case):
     hub.api("pytorch/executorch/releases/latest", {"tag_name": "v1.6.0"})
     hub.api("ml-explore/mlx-swift/releases/latest", {"tag_name": "0.33.1"})
     hub.api("ml-explore/mlx-swift-lm/releases/latest", {"tag_name": "3.33.0"})
+    others = hub.the_others()
     assert "llama.cpp: b300 (v1.3.0)" in find()
     archives = {}
     for n in ("llama-b300-xcframework.zip", "llama-b300-bin-android-arm64.tar.gz", "llama-b300-bin-macos-arm64.tar.gz",
@@ -292,7 +304,7 @@ def finder(temp, case):
         data = hub.files[f"/ggml-org/llama.cpp/releases/download/b300/{n}"]
         archives[n] = {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
     assert read(file) == {"releases": {"llama.cpp": {"release": "v1.3.0", "published_at": "2026-12-16T10:52:54Z", "archives": archives}},
-                          "llama.cpp": "b300", "executorch": "v1.6.0", "mlx-swift": "0.33.1", "mlx-swift-lm": "3.33.0", "not_read": {}}
+                          "llama.cpp": "b300", "executorch": "v1.6.0", "mlx-swift": "0.33.1", "mlx-swift-lm": "3.33.0", **others, "not_read": {}}
     case("the finder writes each runtime's newest named release; llama.cpp's is the build on the same commit, not the newest build")
     hub.tags(("b299", two), ("0" * 3, one), ("b300", "3" * 40), ("b300^{}", one))
     assert "llama.cpp: b300 (v1.3.0)" in find()
@@ -314,7 +326,8 @@ def finder(temp, case):
     case("the file is written whole or stays as it was")
     hub.down = True
     find(expected=1)
-    assert read(file).keys() == {"releases", "not_read"} and set(read(file)["not_read"]) == set(release_watch.FOLLOWED)
+    assert read(file).keys() == {"releases", "not_read"} and set(read(file)["not_read"]) == {
+        *release_watch.FOLLOWED, *(line.name for line in release_watch.others())}
     hub.down = False
     case("with no server at all the file names no version")
 

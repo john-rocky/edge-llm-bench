@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Compare upstream engine releases against this repo's pins and print the drift
-table plus the exact next command (`./bench release-watch`).
+table plus the exact next command (`./bench release-watch`). WATCHED is the list: every runtime with a row in the lists, the
+places where its next release appears, and how its pinned version is read.
 
   ./bench release-watch --json FILE    # the newest versions as a file, for `./bench version-trigger ... --upstream FILE`
 
-Uses `gh` for the GitHub API, signed in (`gh auth login`). Read-only: bumping a
-pin stays a human decision — the flow is documented in docs/OPERATIONS.md.
+Uses `gh` for the GitHub API, signed in (`gh auth login`), and `curl` for PyPI and Maven. Read-only: bumping a
+pin stays a human decision — the flow is documented in docs/OPERATIONS.md. A program that wants the table calls look().
 
 Exit codes: 0 every engine was looked up (a drift is marked in the table); 2 at least one could not be asked, so
 nothing says that the pins are current.
@@ -13,21 +14,25 @@ nothing says that the pins are current.
 --json writes one object: the newest named release of llama.cpp, ExecuTorch, MLX Swift and MLX Swift LM under the runtime's
 name (llama.cpp: the build b<number> of the same commit, which has the binaries); "releases": {"llama.cpp": {"release":
 "v1.2.0", "published_at": ..., "archives": {asset name: {"bytes", "sha256"} as GitHub states them}}}; "not_read": {runtime:
-why}. A runtime that could not be read stands there alone, never with an older version. The file is written whole or not at
-all. Exit codes with --json: 0 every runtime was read, 1 one was not (the file has the others), 2 nothing was written.
+why}. The other names of WATCHED stand beside them with the newest final version that one of their places has. The four are
+what version-trigger acts on, so they stay with the named GitHub release; the table also asks Maven for ExecuTorch, which can have a
+version there before it has a release. A runtime that could not be read stands there alone, never with an older version. The file is
+written whole or not at all. Exit codes with --json: 0 every runtime was read, 1 one was not (the file has the others), 2 nothing
+was written.
 """
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 import re
 import subprocess
 import sys
 import tempfile
+from typing import Callable, NamedTuple
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
-FAILED = []    # one sentence for each engine of the table that could not be looked up
 ASK_S = 60     # a server that has not answered by then counts as not answering
 NO_GH = "gh is not installed or not on PATH; install it (https://cli.github.com), then run gh auth login"
 LLAMA = "ggml-org/llama.cpp"
@@ -72,12 +77,48 @@ def newest_release(repo):
     return tag, d.get("published_at")
 
 
-def latest_release(repo):
-    try:
-        return newest_release(repo)[0]
-    except NotRead as e:
-        FAILED.append(str(e))
+def numbers(version):
+    """A final version as numbers to compare; None for a release candidate, a nightly or a revision. `git describe` of a commit
+    after a release (1.0.0-10-gbd3c539) comes after that release."""
+    m = re.fullmatch(r"(?:v?(\d+(?:\.\d+)+)|b(\d+))(?:-(\d+)-g[0-9a-f]+)?", version)
+    if not m:
         return None
+    out = [int(n) for n in (m[1] or m[2]).split(".")] + [0] * 4
+    return (*out[:4], int(m[3] or 0))
+
+
+def behind(pin, newest):
+    """Is the pinned version older? A pin that is no version (a revision) is, unless it is the same word."""
+    a, b = numbers(pin), numbers(newest)
+    return pin != newest if a is None or b is None else a < b
+
+
+def newest_at(place):
+    """The newest final version that a place offers -> (version, the day it came out, "YYYY-MM-DD"). place:
+    github:<owner>/<repository> (its newest release), pypi:<package> (files that were not withdrawn), maven:<group>:<library>."""
+    kind, _, name = place.partition(":")
+    if kind == "github":
+        found = dict([newest_release(name)])
+    elif kind == "pypi":
+        try:
+            releases = json.loads(said_by(["curl", "-fsSL", f"https://pypi.org/pypi/{name}/json"], place))["releases"]
+            found = {v: min(f["upload_time_iso_8601"] for f in files) for v, files in releases.items()
+                     if any(not f.get("yanked") for f in files)}
+        except (AttributeError, KeyError, TypeError, ValueError):
+            raise NotRead(f"{place}: an answer of another shape than expected") from None
+    elif kind == "maven":
+        group, _, library = name.partition(":")
+        host = "dl.google.com/dl/android/maven2" if group.startswith(("com.google.", "androidx.")) else "repo1.maven.org/maven2"
+        text = said_by(["curl", "-fsSL", f"https://{host}/{group.replace('.', '/')}/{library}/maven-metadata.xml"], place)
+        day = re.search(r"<lastUpdated>(\d{4})(\d\d)(\d\d)", text)       # of the version that came last
+        found = dict.fromkeys(re.findall(r"<version>([^<]+)</version>", text), "-".join(day.groups()) if day else None)
+    else:
+        raise NotRead(f"{place}: no such kind of place")
+    final = [v for v in found if numbers(v)]
+    if not final:
+        raise NotRead(f"{place} names no final version" + (f" ({next(iter(found))!r})" if found else ""))
+    tag = max(final, key=numbers)
+    return tag, (found[tag] or "")[:10] or None
 
 
 # the llama.cpp release assets the bench runs (iPhone + Mac, Android) and the Mac CLI tar
@@ -113,6 +154,149 @@ def llama_build():
         if n in there and re.fullmatch(r"sha256:[0-9a-f]{64}", str(there[n].get("digest")))}}
 
 
+# Repairs that a maker puts on main without a release: the files that decide how our model files come out (Core AI's export of
+# Qwen 3 and Gemma 4 for the Neural Engine). A whole folder would name every new model there.
+ON_MAIN = {"apple/coreai-models": (
+    *(f"python/src/coreai_models/{name}.py" for name in ("export/ios", "export/mlir_ops", "primitives/ios/cache", "primitives/ios/mlp",
+                                                         "primitives/ios/sdpa", "models/ios/qwen3", "models/ios/gemma4_text")),
+    "models/gemma4/export.py")}
+
+
+def since_ours(repo, ours):
+    """github:<repo>@main: the commits on main after our revision that touch a file of ON_MAIN, the newest first, each
+    "<nine digits> <day> <title>"."""
+    start, found = ask(f"{repo}/commits/{ours}")["commit"]["committer"]["date"], {}
+    for path in ON_MAIN[repo]:
+        commits = ask(f"{repo}/commits?sha=main&path={path}&per_page=100")
+        if not commits:
+            raise NotRead(f"{repo}: no commit on main touches {path}; does ON_MAIN name a file that is there?")
+        found.update(((c["commit"]["committer"]["date"], c["sha"]), f"{c['sha'][:9]} {c['commit']['committer']['date'][:10]} "
+                      f"{c['commit']['message'].splitlines()[0]}") for c in commits if c["commit"]["committer"]["date"] > start)
+    return [found[at] for at in sorted(found, reverse=True)]
+
+
+class Watched(NamedTuple):
+    name: str               # as the table and --json call it
+    runtime: str            # the runtime of the lists that it belongs to
+    places: tuple           # where its next release appears (newest_at; @main: since_ours); the newest one counts
+    pins: Callable          # environment.lock.json's arms -> the versions that our rows run
+    action: str             # what to do about a newer one; {pin} = the newest version we run
+
+
+def _litert(arms):
+    captures = arms["litert-lm"].get("captures", {}).values()
+    return [max((c["tag"] for c in captures if c.get("tag")), key=numbers, default=arms["litert-lm"].get("default_tag"))]
+
+
+def _swift(arms):
+    # the Mac's pin is a release (arms.mlx-swift-lm.mac.tag); an older checkout has a revision only
+    return [(arms["mlx-swift-lm"].get("mac") or {}).get("tag") or (arms["mlx-swift-lm"].get("revision") or "")[:8]]
+
+
+def _ortgenai(arms):
+    arm = arms["onnxruntime-genai"]
+    return [arm["mac"]["packages"]["onnxruntime-genai"],
+            *(re.search(r"/v([\d.]+)/", arm[p][f]["url"])[1] for p, f in (("android", "release_aar"), ("ios", "release_zip")) if p in arm)]
+
+
+SWIFT = ("pinned BY REVISION in project.yml (floating-branch incident), with mlx-swift at the newest release in its range; the lock's "
+         "mac block (tag, revision, since) — bump deliberately, never track main")
+ORT = ("docs/ortgenai-arm-v1.md 'Pins and sources': GenAI and ONNX Runtime are pinned together, on the Mac (Python packages) and on "
+       "the phones (our runner built against the release)")
+MLX = ("docs/dashboard-cells-v1.md 'MLX in two versions in one session': an environment (tools/python-envs) and an entry in "
+       "ops/beside-pins.json put it beside the pinned one")
+WATCHED = (
+    Watched("litert-lm", "litert-lm", ("github:google-ai-edge/LiteRT-LM", "pypi:litert-lm-api"), _litert,
+            "./bench regress matrices/release-regression-litert.cells --engine litert-lm --baseline engine:{pin}  (bump LITERTLM_TAG "
+            "in bootstrap.sh first)"),
+    Watched("llama.cpp", "llama.cpp", (f"github:{LLAMA}",), lambda arms: [arms["llama.cpp"]["tag"]],
+            "docs/OPERATIONS.md 'An engine shipped a release', llama.cpp: the lock, android/engine-pins.json, the Vendored "
+            "xcframework + .tag, android/scripts/fetch_llama_android.sh"),
+    Watched("executorch", "executorch", ("github:pytorch/executorch", "maven:org.pytorch:executorch-android"),
+            lambda arms: [arms["executorch"]["tag"]],
+            "docs/executorch-arm-v1.md 'Pins and artifact provenance': build its runners, then compare the answers on our model files "
+            "with the pinned version's before any speed"),
+    Watched("onnxruntime-genai", "onnxruntime-genai", ("github:microsoft/onnxruntime-genai", "pypi:onnxruntime-genai"), _ortgenai, ORT),
+    Watched("onnxruntime", "onnxruntime-genai", ("github:microsoft/onnxruntime", "pypi:onnxruntime"),
+            lambda arms: [arms["onnxruntime-genai"]["mac"]["packages"]["onnxruntime"],
+                          arms["onnxruntime-genai"]["android"]["onnxruntime_android"]["maven"].rpartition(":")[2]], ORT),
+    Watched("onnxruntime-ep-webgpu", "onnxruntime-genai", ("pypi:onnxruntime-ep-webgpu",),
+            lambda arms: [arms["onnxruntime-genai"]["mac"]["packages"]["onnxruntime-ep-webgpu"]], ORT),
+    Watched("mlx-swift", "mlx-swift", ("github:ml-explore/mlx-swift",), lambda arms: [arms["mlx-swift-lm"]["mac"]["mlx_swift"]], SWIFT),
+    Watched("mlx-swift-lm", "mlx-swift", ("github:ml-explore/mlx-swift-lm",), _swift, SWIFT),
+    Watched("mlx", "mlx-lm", ("pypi:mlx", "github:ml-explore/mlx"), lambda arms: [arms["mlx-lm"]["mac"]["packages"]["mlx"]], MLX),
+    Watched("mlx-lm", "mlx-lm", ("pypi:mlx-lm", "github:ml-explore/mlx-lm"),
+            lambda arms: [arms["mlx-lm"]["mac"]["packages"]["mlx-lm"]], MLX),
+    Watched("core-ai", "core-ai", ("github:apple/coreai-models",), lambda arms: [arms["coreai-models"]["tag"]],
+            "best-effort arm: PLE models still need an engine patch that is not in this repository (COREAI_STATIC_INPUTS)"),
+    Watched("core-ai main", "core-ai", ("github:apple/coreai-models@main",), lambda arms: [arms["coreai-models"]["stock-v1"]["commit"][:9]],
+            "our files are exports of the pinned revision (docs/coreai-arm-v1.md), so a repair of the export reaches our rows with new "
+            "files only. Commits since then that touch it:"),
+    Watched("uzu", "uzu", ("pypi:uzu", "github:trymirai/uzu"), lambda arms: [arms["uzu"]["tag"]],
+            "docs/uzu-arm-v1.md 'Pins and artifact provenance': the converter has to write a layout that this version of the engine "
+            "reads, so the two pins move together"),
+)
+
+
+class Found(NamedTuple):
+    name: str               # these two as in WATCHED
+    runtime: str
+    pins: list              # the versions that our rows run, the oldest first
+    newest: str             # None: not known, `why` says the reason
+    day: str                # "YYYY-MM-DD", the day the newest came out; None: not known
+    behind: bool            # is one of the pins older than the newest?
+    why: str
+    action: str
+    news: list              # for a line that follows main: the commits that we do not have; else empty
+
+
+SHAPE = (AttributeError, IndexError, KeyError, TypeError, ValueError)      # an answer or a lock that is built in another way
+
+
+def newest_version(line):
+    """The newest version of a line of WATCHED that has versions -> (version, its day or None). Every place has to answer; where two
+    have the same version, the day of the first one counts."""
+    try:
+        if line.name == "llama.cpp":
+            build, more = llama_build()
+            return build, (more["published_at"] or "")[:10] or None
+        return max((newest_at(p) for p in line.places), key=lambda found: numbers(found[0]))
+    except SHAPE as e:      # one runtime's answer never costs the others
+        raise NotRead(f"an answer of another shape than expected ({type(e).__name__}: {e})") from None
+
+
+def newest_of(line, arms):
+    """One line of WATCHED -> Found."""
+    pins, newest, day, why, news = [], None, None, None, []
+    try:
+        pins = sorted(set(line.pins(arms)), key=lambda p: (numbers(p) or (), p))
+        if line.places[0].endswith("@main"):
+            news = since_ours(line.places[0][len("github:"):-len("@main")], pins[0])
+            newest, day = news[0].split(" ")[:2] if news else (pins[0], None)
+        else:
+            newest, day = newest_version(line)
+    except NotRead as e:
+        why = str(e)
+    except SHAPE as e:
+        why = (f"an answer of another shape than expected ({type(e).__name__}: {e})" if pins else
+               f"environment.lock.json does not say which version we run ({type(e).__name__}: {e})")
+    is_behind = newest is not None and any(behind(p, newest) for p in pins)
+    return Found(line.name, line.runtime, pins, newest, day, is_behind, why, line.action.replace("{pin}", pins[-1] if pins else "?"), news)
+
+
+def look():
+    """Our pins beside the newest versions: one Found for each line of WATCHED. What is not known costs its own line only."""
+    with open(os.path.join(ROOT, "environment.lock.json"), encoding="utf-8") as fh:
+        arms = json.load(fh)["arms"]
+    with ThreadPoolExecutor(8) as pool:
+        return list(pool.map(lambda line: newest_of(line, arms), WATCHED))
+
+
+def others():
+    """The lines of WATCHED that --json gives beside FOLLOWED: everything that has versions; a commit on main is none."""
+    return [line for line in WATCHED if line.name not in FOLLOWED and not line.places[0].endswith("@main")]
+
+
 def newest():
     """What --json writes: only what was read now."""
     out, not_read = {"releases": {}}, {}
@@ -129,13 +313,19 @@ def newest():
             not_read[runtime] = str(e)
         except (AttributeError, KeyError, TypeError, ValueError) as e:      # one runtime's answer never costs the others
             not_read[runtime] = f"an answer of another shape than expected ({type(e).__name__}: {e})"
+    with ThreadPoolExecutor(8) as pool:
+        for line, answer in [(line, pool.submit(newest_version, line)) for line in others()]:
+            try:
+                out[line.name] = answer.result()[0]
+            except NotRead as e:
+                not_read[line.name] = str(e)
     return {**out, "not_read": not_read}
 
 
 def write_newest(path):
     """--json: PATH whole, or as it was -> the exit code."""
     found = newest()
-    for runtime in FOLLOWED:
+    for runtime in (*FOLLOWED, *(line.name for line in others())):
         name = found["releases"].get(runtime, {}).get("release")
         print(f"{runtime}: {found[runtime]}{f' ({name})' if name else ''}" if runtime in found
               else f"{runtime}: not read: {found['not_read'][runtime]}")
@@ -162,64 +352,22 @@ def main(argv=None):
     args = ap.parse_args(argv)
     if args.json:
         return write_newest(args.json)
-    lock = json.load(open(os.path.join(ROOT, "environment.lock.json")))
-    arms = lock["arms"]
-    rows = []
-
-    litert = arms.get("litert-lm", {})
-    litert_pinned = sorted({c.get("tag") for c in litert.get("captures", {}).values()
-                            if c.get("tag")})[-1] if litert.get("captures") else litert.get("default_tag")
-    rows.append(("litert-lm", "google-ai-edge/LiteRT-LM",
-                 latest_release("google-ai-edge/LiteRT-LM"), litert_pinned,
-                 "./bench regress matrices/release-regression-litert.cells --engine litert-lm "
-                 f"--baseline engine:{litert_pinned}  (bump LITERTLM_TAG in bootstrap.sh first)"))
-
-    try:
-        llama_newest = llama_build()[0]
-    except NotRead as e:
-        FAILED.append(str(e))
-        llama_newest = None
-    rows.append(("llama.cpp", LLAMA, llama_newest,
-                 arms.get("llama.cpp", {}).get("tag"),
-                 "docs/OPERATIONS.md 'An engine shipped a release', llama.cpp: the lock, "
-                 "android/engine-pins.json, the Vendored xcframework + .tag, "
-                 "android/scripts/fetch_llama_android.sh"))
-
-    coreai = arms.get("coreai-models", {})
-    rows.append(("core-ai", "apple/coreai-models",
-                 latest_release("apple/coreai-models"),
-                 coreai.get("tag"),
-                 "best-effort arm: PLE models still need the unpublished "
-                 "COREAI_STATIC_INPUTS patch"))
-
-    # the Mac's pin is a release (arms.mlx-swift-lm.mac.tag); the iPhones' revision is not one, so the
-    # row compares the Mac's tag when the lock has it
-    mlx = arms.get("mlx-swift-lm", {})
-    rows.append(("mlx-swift-lm", "ml-explore/mlx-swift-lm",
-                 latest_release("ml-explore/mlx-swift-lm"),
-                 (mlx.get("mac") or {}).get("tag") or (mlx.get("revision") or "")[:8],
-                 "pinned BY REVISION in project.yml (floating-branch incident), with mlx-swift at the "
-                 "newest release in its range; the lock's mac block (tag, revision, since) — "
-                 "bump deliberately, never track main"))
-
-    unknown = [arm for arm, _, latest, _, _ in rows if latest is None]
-    print(f"{'arm':14} {'pinned':12} {'latest':12}  action")
+    rows = look()
+    print(f"{'arm':22} {'pinned':18} {'latest':12}  action")
     print("-" * 100)
-    drift = False
-    for arm, repo, latest, pinned, action in rows:
-        mark = ""
-        if latest is None:
-            latest = "(unknown)"  # API miss is not drift
-        elif pinned and str(latest) != str(pinned):
-            mark = "  <-- DRIFT"
-            drift = True
-        print(f"{arm:14} {str(pinned):12} {str(latest):12}{mark}")
-        if mark:
-            print(f"{'':14} next: {action}")
+    for r in rows:
+        # a place that did not answer is not drift
+        mark = "  <-- DRIFT" + (f", the newest is from {r.day}" if r.day else "") if r.behind else ""
+        print(f"{r.name:22} {', '.join(r.pins):18} {r.newest or '(unknown)':12}" + mark)
+        if r.behind:
+            print(f"{'':22} next: {r.action}")
+            for commit in r.news:
+                print(f"{'':24} {commit}")
+    unknown = [r for r in rows if not r.newest]
     if unknown:
-        print(f"\nCould not look up {', '.join(unknown)}: {FAILED[0]}. Nothing says these pins are current.")
+        print(f"\nCould not look up {', '.join(r.name for r in unknown)}: {unknown[0].why}. Nothing says these pins are current.")
         return 2
-    if not drift:
+    if not any(r.behind for r in rows):
         print("\nall pins current.")
     return 0
 
