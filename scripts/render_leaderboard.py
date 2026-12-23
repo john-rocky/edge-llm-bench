@@ -2183,6 +2183,12 @@ def _headline(r, a):
     return a["warm" if _reads_warm(r.get("platform") or "", r.get("task") or "", a) else "cold_median"]
 
 
+def has_number(rows, include_cpu_capped=False):
+    """Does a table show a number for these runs of one cell, a reply speed or a prompt speed alone?"""
+    a = cell_row(rows, include_cpu_capped)
+    return _headline(rows[0], a) is not None or a["prefill"] is not None
+
+
 def why_not_counted(r, include_cpu_capped=False):
     """Why the summary row r pools into no number, in words, or "" when it pools: arm_row, asked for this run alone."""
     a = arm_row([r], include_cpu_capped=include_cpu_capped)

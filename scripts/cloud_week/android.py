@@ -234,7 +234,7 @@ def why_not(cell, part, result, records, ddp):
     out = [build_summary.why_no_number(os.path.join(os.path.dirname(ddp), "app-path-android", name), r) for name, r in mine.items()
            if (r.get("metrics") or {}).get("decodeTokensPerSecond") or (r.get("metrics") or {}).get("promptTokensPerSecond")]
     if out:
-        return session.no_run_counts(out)
+        return session.no_run_counts(out) or session.why_no_cell([(os.path.join(os.path.dirname(ddp), "app-path-android", name), r) for name, r in mine.items()])
     if result["state"] != "complete" and not mine:
         return result["reason"]
     side = chr(ord("a") + part["session"]["jobs"][0].get("cells", [cell]).index(cell))

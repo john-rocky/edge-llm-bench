@@ -32,6 +32,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import fake_cloud
 import android
 import cloud
+import cloud_week_import
 import files
 import release
 import run_ddp
@@ -835,6 +836,19 @@ class WeekTest(unittest.TestCase):
         self.fake.ahead += 7 * DAY
         self.assertIn("complete, 3 of 3 rows have a number", self.week())
         self.assertIn(["engine-part-unread"], flags())
+
+    def test_a_row_of_which_only_the_launch_that_builds_the_file_cache_ran_has_no_number(self):
+        """The page shows none: each later launch crashed, as with a version that cannot load its own cache. Where no other launch failed, the
+        number of such a launch stands, with a note."""
+        rows = [LITERT.format(CPU, "once").replace("runs=1", "runs=4") + " turns=a", LITERT.format(CPU, "tiny") + " turns=b"]
+        self.write_list(rows)
+        self.settings(devices=["m1q-36"])
+        self.assertIn("partial, 1 of 2 rows have a number", self.week(code=1))
+        why = "only the launch that builds the engine's file cache printed a speed, and another one failed"
+        self.assertEqual([(r["row"], r["reason"]) for r in self.session("m1q-36")["rows_without_number"]], [(rows[0], why)])
+        folder = next(self.folder.glob("cloud-week-results/raw/*m1q-36*"))
+        doc, records = cloud_week_import.read_folder(str(folder))       # Refused when it counts other rows than the week did
+        self.assertEqual((len(records), doc["rows_with_records"]), (doc["records"], 1))
 
     def test_a_new_version_that_runs_nothing_is_one_name(self):
         """And not a dozen rows for each model: a chat takes no longer text."""
