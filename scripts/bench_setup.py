@@ -327,7 +327,7 @@ def android_builds(root, again):
         builds.append(Build(f"LiteRT-LM {label}", "litert-lm", label,
                             pin_bump.release_url(release["tag"], archive["name"]), archive["name"], archive["bytes"],
                             archive["sha256"], label, phone_dir, pinned_files(pins["litert-lm"][label], tools), tools))
-    tools = ("llama-cli", "llama-bench")
+    tools = ("llama-cli", "llama-bench", "llama-server")
     builds.append(Build(f"llama.cpp {llama}", "llama.cpp", llama,
                         f"https://github.com/ggml-org/llama.cpp/releases/download/{llama}/{lock['artifact']}",
                         lock["artifact"], None, lock["artifact_sha256"], f"llama-{llama}", flat,
@@ -477,6 +477,31 @@ def push(serial, build, folder, names):
     on_phone(serial, "shell", f"cd {stage} && mv -f {' '.join(names)} {build.phone_dir}/ && rm -rf {stage}")
 
 
+def own_llama(serial, model, again):
+    """The llama.cpp file of a phone whose CPU rows run another than the plain one (android/phone-settings.json), in a folder of
+    its own, by the functions that send the weekly job's builds. -> its name, None for a phone that has none."""
+    sys.path.append(str(ROOT / "android" / "bench"))
+    import phone_settings
+    label = phone_settings.row_options("llama.cpp", {}, model).get("engine-build")
+    if not label or phone_root() != PHONE_DIR:      # a test's own folder gets the flat builds only
+        return None
+    import run_cell
+    import side_build_fetch
+    build, pins = run_cell.side_build(f"{run_cell.ENGINES_DIR}/{label}/bin/llama-server"), run_cell.load_pins()
+    print(f"This phone runs llama.cpp {label} on its CPU: fetching it when it is not here, and copying what the phone lacks of it", flush=True)
+    try:
+        side_build_fetch.fetch(build, side_build_fetch.source(build), lambda b: run_cell.side_build_problem(b, pins))
+        problem = run_cell.side_build_problem(build, pins)
+        if problem:
+            raise Stop(f"{shown(Path(build.local), ROOT)} is not the pinned llama.cpp {label} ({problem}); nothing was changed in it. "
+                       f"Move that folder away, then run {again} again.")
+        if run_cell.side_build_witness(f"{build.path}/bin/llama-server", serial):      # None: the phone has it already
+            run_cell.push_side_build(build, serial)
+    except (ValueError, OSError, SystemExit, subprocess.SubprocessError) as exc:
+        raise Stop(f"llama.cpp {label} did not get to the phone: {exc}. Run {again} again.") from exc
+    return f"llama.cpp {label}"
+
+
 def reset_caches(root, serial, build):
     """After another LiteRT-LM build: the engine caches of the old one go, by the script that every pin move uses."""
     done = subprocess.run(["bash", str(root / "android/scripts/deploy_litert_lm_android.sh"), build.label, serial,
@@ -531,7 +556,8 @@ def setup_android(root=ROOT, serial=None, replace=False):
                     on_phone(serial, "shell", f"cd {build.phone_dir} && chmod 755 {' '.join(build.tools)}")
                     if build.engine == "litert-lm" and build.phone_dir == PHONE_DIR:
                         reset_caches(root, serial, build)
-    print(f"The phone has {', '.join(build.name for build in builds)}.")
+        own = own_llama(serial, model, again)
+    print(f"The phone has {', '.join([build.name for build in builds] + ([own] if own else []))}.")
     key = next((key for key, device in devices.items() if device.get("identifier") == model), None)
     note = remember_serial(serial, key) if key else None
     if note:

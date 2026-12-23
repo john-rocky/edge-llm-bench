@@ -300,6 +300,7 @@ def check_android(required):
     for binname, missing, fix in (
             ("litert_lm_main", lvl, setup),
             ("llama-cli", lvl, setup),
+            ("llama-server", lvl, setup),       # the text tasks
             (f"engines/{gpu_build}/litert_lm_main", lvl, setup),
             # the ONNX Runtime GenAI runtime dir (onnxruntime-genai rows): ortgenai_run + the AARs' libraries
             ("ortgenai/ortgenai_run", SKIP, "only the onnxruntime-genai rows need it: android/ortgenai/build_android.sh, "

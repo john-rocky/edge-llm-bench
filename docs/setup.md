@@ -76,7 +76,8 @@ debugging switched on. The engines are published too, so you need no NDK and no 
 It downloads LiteRT-LM (one build for the CPU, one for the GPU) and llama.cpp, checks them, and copies them to
 `/data/local/tmp/llmbench` on the phone. With several phones attached it lists them; pick one with `--serial`. If
 another build is already on the phone, it changes nothing and says which one. `--replace` puts the pinned build there and
-deletes the caches the old one left.
+deletes the caches the old one left. A Galaxy S26 and a Pixel 11 Pro also get llama.cpp's file for Snapdragon
+phones, which their CPU rows run (`android/phone-settings.json`).
 
 The model downloads need one Python package:
 
