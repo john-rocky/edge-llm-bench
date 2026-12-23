@@ -48,7 +48,9 @@ OUTPUT = 256
 FILES = {"63f10ec01fcc6b8fbe36612658593ae99c2b369cada6558f6e18b28ca01824c4": (32770, 24576, (128, 1024)),
          "2a72330b504a6596d53a2c00923c57173b10f1b83e6a541213ffec08d1fc5de8": (32770, 229376, (128, 1024))}
 PINS = ROOT / "android" / "engine-pins.json"
-GPU_BUILD = {"litert-lm": "-pregpu", "llama.cpp": "-snapdragon"}     # the GPU build of a release, as the pin table names it
+# the build of a release that a phone's GPU rows run, as the pin table names it. llama.cpp's is its maker's file for Snapdragon
+# phones, and its CPU rows run it too (own_build)
+GPU_BUILD = {"litert-lm": "-pregpu", "llama.cpp": "-snapdragon"}
 MAC_COOLDOWN = 100      # as the weekly context ladder of matrices/dashboard-nk-context-v1-mac-qwen06.cells
 
 
@@ -65,7 +67,7 @@ BATTERY_MAX = 36
 
 def gpu_build(runtime: str) -> tuple[str, bool]:
     """(the phone's GPU build of the release the pin table pins for this runtime, whether that table has the build). Both
-    runtimes and their CPU rows, which run the pinned build itself, are so at the releases of one table."""
+    runtimes and LiteRT-LM's CPU rows, which run the pinned build itself, are so at the releases of one table."""
     pins = json.loads(PINS.read_text())
     label = pins["android_pins"][runtime] + GPU_BUILD[runtime]
     return label, label in pins[runtime]
@@ -80,6 +82,12 @@ def arms(m: dict, s: str, platform: str, ml) -> list[tuple[str, str, dict]]:
             for runtime, backend in wanted]
 
 
+def own_build(runtime: str, backend: str) -> bool:
+    """Whether a phone's row names a build (gpu_build): every GPU row, and llama.cpp's CPU rows, which run_cell.py keeps on the
+    CPU (SNAPDRAGON_CPU_FLAGS)."""
+    return backend == "gpu" or runtime == "llama.cpp"
+
+
 def left_out(runtime: str, backend: str, n: Length) -> str:
     """Why the Galaxy S26 has no sitting of a longer row."""
     return RESTARTED if (runtime, backend, n.name) == ("litert-lm", "gpu", "32K") else NOT_TRIED
@@ -87,7 +95,7 @@ def left_out(runtime: str, backend: str, n: Length) -> str:
 
 def why_not(runtime: str, backend: str, f: dict, platform: str, task: str) -> str:
     """Why a row cannot run, "" = it can."""
-    if platform == "android" and backend == "gpu" and not gpu_build(runtime)[1]:
+    if platform == "android" and own_build(runtime, backend) and not gpu_build(runtime)[1]:
         return f"no-{gpu_build(runtime)[0]}-in-android-engine-pins.json"
     if runtime == "litert-lm":
         held = FILES.get(f["sha256"], (None,))[0]
@@ -111,7 +119,7 @@ def rows(m: dict, s: str, platform: str, n: Length, ml, no_sitting: bool = False
             if platform == "android":
                 if backend == "gpu" or runtime == "litert-lm":
                     o.append(f"backend={backend}")
-                if backend == "gpu" and not (why and runtime == "litert-lm"):   # pin_bump.py moves no excluded row's build
+                if own_build(runtime, backend) and not (why and runtime == "litert-lm"):    # pin_bump.py moves no excluded row's build
                     o.append(f"engine-build={gpu_build(runtime)[0]}")
                 if native and runtime == "litert-lm":
                     o.append("regime=warm")     # llama-bench is warm by itself
@@ -162,7 +170,7 @@ HEAD = """\
 ENGINES = {
     "android": """\
 # llama.cpp: the text rows pass -c; batches of 512 tokens with flash attention on its automatic setting on the CPU,
-# -ub 1024 -fa on in the GPU side build. The speed rows are llama-bench's two launches: it sizes its own context and gets
+# -ub 1024 and -fa on for the GPU. The speed rows are llama-bench's two launches: it sizes its own context and gets
 # neither flag (batches of 512).
 # battery-max=: a launch starts with the phone's battery at that many degrees C or less. It waits 15 minutes at most, then
 # the row is left out and SKIPPED.txt has the reason (android/bench/run_campaign.py).""",
@@ -171,7 +179,8 @@ ENGINES = {
 # MLX (Swift package) grows its cache, reads the prompt in steps of 1,024 at most and only records the number.""",
 }
 PHONE = """\
-# The GPU builds are those of the releases android/engine-pins.json pins, which the CPU rows run too.
+# Every build is of the releases android/engine-pins.json pins. llama.cpp runs its release's Snapdragon file on the CPU too, with
+# no layer and no device off it (-ngl 0 --device none).
 """
 PHONE_17B = """\
 # On LiteRT-LM v0.16.0 this GPU gave unreadable text for Qwen3 1.7B at 4 bits after a 2K prompt: its answer row asks again.

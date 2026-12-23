@@ -261,7 +261,7 @@ class LongContextTests(unittest.TestCase):
             self.assertEqual(len(selected), 1)
             self.assertIn("__ctx4096_", selected[0])
 
-    def run_mocked_cell(self, output, runtime="litert-lm", hot=False, exit_code=0, task=TASK):
+    def run_mocked_cell(self, output, runtime="litert-lm", hot=False, exit_code=0, task=TASK, build=None):
         tmp = tempfile.TemporaryDirectory(prefix="longctx-unit-")
         self.addCleanup(tmp.cleanup)
         folder = Path(tmp.name)
@@ -271,6 +271,7 @@ class LongContextTests(unittest.TestCase):
                 "--runs", "1", "--context-tokens", "4096", "--file", str(model), "--out", str(folder),
                 "--round-index", "2", "--launch-index", "7", "--serial", "NEVER-CONNECT"]
         if runtime == "litert-lm": argv += ["--backend", "gpu"]
+        if build: argv += ["--engine-build", build]
         if hot: argv += ["--gate-timed-out"]
         with patch.object(sys, "argv", argv), \
              patch.object(cell, "ensure_model", return_value=("/fixture/model", str(model))), \
@@ -326,10 +327,10 @@ class LongContextTests(unittest.TestCase):
             self.assertFalse(any("textCheck" in r["conditions"] for r in rows))
 
     def test_llama_cli_on_the_cpu_is_checked_at_a_long_input(self):
-        def run(task, reply):
+        def run(task, reply, build=None):
             prompt = (ROOT / "prompts/text" / f"{task}.txt").read_text()
             shown = prompt if len(prompt.encode()) <= 500 else prompt.encode()[:500].decode(errors="ignore") + " ... (truncated)"
-            rc, rows = self.run_mocked_cell(f"> {shown}\n\n{reply}\n\n[ Prompt: 200.0 t/s | Generation: 20.0 t/s ]\n", "llama.cpp", task=task)
+            rc, rows = self.run_mocked_cell(f"> {shown}\n\n{reply}\n\n[ Prompt: 200.0 t/s | Generation: 20.0 t/s ]\n", "llama.cpp", task=task, build=build)
             self.assertEqual((len(rows), rows[0]["metrics"]["decodeTokensPerSecond"]), (1, 20.0))
             return rc, rows[0]["conditions"].get("textCheck"), rows[0]
         with patch.dict(os.environ):
@@ -342,6 +343,10 @@ class LongContextTests(unittest.TestCase):
                     rc, check, row = run(task, OFF_TASK)
                     self.assertEqual((rc, check["flags"]), (1, ["text-off-task-screen"]))
                     self.assertIn("text-off-task-screen", row["conditions"]["protocolFlags"])
+            # the same for a build in a folder of its own, as the lists' rows name one
+            for reply, status in ((REPLY, "PASS"), (OFF_TASK, "FAIL")):
+                rc, check, row = run("long-context-3072-gen256", reply, "b13368-snapdragon")
+                self.assertEqual((check["status"], row["conditions"]["ggmlDevice"], row["conditions"]["nGpuLayers"]), (status, "none", 0))
             # a run without any reply, and a shorter text, which keeps the form its records have had
             self.assertEqual(run("long-context-3072-gen256", "")[1]["status"], "FAIL")
             self.assertEqual(run("long-context-1024-gen256", OFF_TASK)[:2], (0, None))

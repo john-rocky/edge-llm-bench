@@ -7,13 +7,14 @@
 # long-context-rule): a native-benchmark row has no text of its own.
 # LiteRT-LM allocates context-tokens= at load (--max_num_tokens) and reads the prompt through its prefill signatures.
 # llama.cpp: the text rows pass -c; batches of 512 tokens with flash attention on its automatic setting on the CPU,
-# -ub 1024 -fa on in the GPU side build. The speed rows are llama-bench's two launches: it sizes its own context and gets
+# -ub 1024 and -fa on for the GPU. The speed rows are llama-bench's two launches: it sizes its own context and gets
 # neither flag (batches of 512).
 # battery-max=: a launch starts with the phone's battery at that many degrees C or less. It waits 15 minutes at most, then
 # the row is left out and SKIPPED.txt has the reason (android/bench/run_campaign.py).
 # Cache memory of LiteRT-LM as its file states it (32-bit; a GPU may hold it narrower); llama.cpp's 16-bit one is half:
 #   Qwen3-1.7B w4: 896 MiB; the file holds up to 32,770 tokens and has prefill signatures of 128 and 1,024
-# The GPU builds are those of the releases android/engine-pins.json pins, which the CPU rows run too.
+# Every build is of the releases android/engine-pins.json pins. llama.cpp runs its release's Snapdragon file on the CPU too, with
+# no layer and no device off it (-ngl 0 --device none).
 # On LiteRT-LM v0.16.0 this GPU gave unreadable text for Qwen3 1.7B at 4 bits after a 2K prompt: its answer row asks again.
 android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf
 
@@ -21,8 +22,8 @@ android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-
 android litert-lm litert-community/Qwen3-1.7B long-context-3072-gen256 backend=gpu engine-build=v0.21.0-pregpu runs=1 file=Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm context-tokens=4096 battery-max=36
 android llama.cpp mlboydaisuke/edge-llm-bench-files long-context-3072-gen256 backend=gpu engine-build=b13368-snapdragon runs=1 file=Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf context-tokens=4096 battery-max=36
 android litert-lm litert-community/Qwen3-1.7B long-context-3072-gen256 backend=cpu runs=1 file=Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm context-tokens=4096 battery-max=36
-android llama.cpp mlboydaisuke/edge-llm-bench-files long-context-3072-gen256 runs=1 file=Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf context-tokens=4096 battery-max=36
+android llama.cpp mlboydaisuke/edge-llm-bench-files long-context-3072-gen256 engine-build=b13368-snapdragon runs=1 file=Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf context-tokens=4096 battery-max=36
 android litert-lm litert-community/Qwen3-1.7B native-benchmark-3072x256 backend=gpu engine-build=v0.21.0-pregpu regime=warm file=Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm context-tokens=4096 battery-max=36
 android llama.cpp mlboydaisuke/edge-llm-bench-files native-benchmark-3072x256 backend=gpu engine-build=b13368-snapdragon file=Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf battery-max=36
 android litert-lm litert-community/Qwen3-1.7B native-benchmark-3072x256 backend=cpu regime=warm file=Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm context-tokens=4096 battery-max=36
-android llama.cpp mlboydaisuke/edge-llm-bench-files native-benchmark-3072x256 file=Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf battery-max=36
+android llama.cpp mlboydaisuke/edge-llm-bench-files native-benchmark-3072x256 engine-build=b13368-snapdragon file=Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf battery-max=36

@@ -757,11 +757,12 @@ No page shows these lists yet. A page that does has to follow this section.
   length it holds (`scripts/litertlm_context.py` reads it from the file). A file of another recipe is not put in its
   place: the bits would differ.
 - **Every build is a release the pin tables pin**: on a phone the GPU builds are the ones `android/engine-pins.json` has for
-  the release its CPU rows run. No list names a build by hand.
+  the release its CPU rows run. llama.cpp's CPU rows run that release's file for Snapdragon phones too, kept on the CPU
+  (`-ngl 0 --device none`). No list names a build by hand.
 - **A length that is not measured says why.** Its rows stay in the list, excluded, with the reason that belongs in the empty
   place (on the Galaxy S26: 16K and 32K).
 - What stays different and is stated, not corrected: the prompt is read in pieces of 1,024 tokens (LiteRT-LM, MLX) or
-  512 (llama.cpp; its GPU side build takes 1,024 in the text rows); llama-bench sizes its context to the test (P + D),
+  512 (llama.cpp; on the GPU 1,024 in the text rows); llama-bench sizes its context to the test (P + D),
   LiteRT-LM allocates all N K; MLX grows its cache.
 - Not settled: a slower engine works longer, gets hotter and meets a deeper fall. That is part of what a user sees and is
   not corrected. How deep the mean ceiling lay over the counted pass is not recorded yet.

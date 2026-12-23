@@ -107,6 +107,10 @@ class Lists(unittest.TestCase):
                 made = li.lists(self.d, ml)
         phone = [t for p, t in made.items() if "s26" in p.name]
         self.assertEqual(builds(phone), {("llama.cpp", "b20000-snapdragon")})
+        # llama.cpp's CPU rows run the release's Snapdragon file as its GPU rows do; LiteRT-LM's name no build
+        for t in [*phone, *(t for n, t in self.lists.items() if "-s26-" in n)]:
+            named = {(r[1], opts(r).get("backend", "cpu")): "engine-build" in opts(r) for r in runs_of(t) if "exclude" not in opts(r)}
+            self.assertEqual({k: v for k, v in named.items() if k[1] == "cpu"}, {("litert-lm", "cpu"): False, ("llama.cpp", "cpu"): True})
         for t in phone:
             self.assertEqual({opts(r).get("exclude") for r in rows_of(t) if r[1] == "litert-lm" and opts(r)["backend"] == "gpu"}
                              - {li.NOT_TRIED, li.RESTARTED}, {"no-v9.0.0-pregpu-in-android-engine-pins.json"})
