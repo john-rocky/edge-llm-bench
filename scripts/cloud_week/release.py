@@ -331,19 +331,27 @@ def alone(lines):
     return [runs_more(line, -1) if beside[n + 1] else line for n, line in enumerate(lines) if not beside[n]]
 
 
-def with_twins(lines, versions, labels, pins, log, measured=()):
+def with_twins(lines, versions, labels, pins, log, measured=(), own_list=False):
     """(the list with the row of each newer release, and of each build the settings name, right after the pinned row, the rows for which
     their job has no place, [(row, why)] of those that the newer release cannot stand beside, unless the same row has it elsewhere). On the
     CPU these rows start once more. The phone sets the clock of its CPU as it likes, so two starts side by side count only when both began at
     the same clock, and three such pairs have to remain. measured = {(same_row, release)} of the rows that have numbers from both, from two
-    nights: the newer release runs alone there, and is not paid twice any more."""
-    groups, left, has, dropped = [], [], set(), []
+    nights: the newer release runs alone there, and is not paid twice any more. In the bench's own list a second file of a row is the
+    older one, about to be replaced: it runs on the build of the newer one's row, alone."""
+    groups, left, has, dropped, first = [], [], set(), [], {}
     for line in lines:
         _, runtime, model, task, opts = parse_line(line)
         group = [line]
         groups.append(group)
         if "pair" in opts:      # two files of one model: two rows, no third
             continue
+        if own_list and "beside" not in opts:
+            newer_file = first.setdefault((runtime, model, task, *map(opts.get, ("backend", "regime", "turns"))), group)
+            if newer_file is not group and options(newer_file[0])["file"] != opts["file"]:
+                build = options(newer_file[0]).get("engine-build")
+                if build != opts.get("engine-build"):
+                    group[0] = twin_of(line, {"engine-build": build})
+                continue
         if runtime in versions:
             # llama.cpp's build for Snapdragon is a release of its own name: its records say b13368-snapdragon
             kind = "-snapdragon" if opts.get("engine-build", "").endswith("-snapdragon") else ""
@@ -427,7 +435,7 @@ def prepare(lines, ctx, bin_dir):
             continue
         add("litert-lm", label, entry)
         labels.append(label)
-    rows, dropped, left = with_twins(lines, versions, labels, pins, ctx.log, ctx.measured)
+    rows, dropped, left = with_twins(lines, versions, labels, pins, ctx.log, ctx.measured, ctx.own_list)
     ctx.less += not_beside(left, versions, ctx.own_list)
     beside = {(row.split()[1], options(row)["beside"]) for row in rows if "beside" in options(row)}
     versions = {runtime: tag for runtime, tag in versions.items() if any(rt == runtime and build.startswith(tag) for rt, build in beside)}

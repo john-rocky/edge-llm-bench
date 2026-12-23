@@ -8,6 +8,8 @@
     python3 scripts/model_list.py add ORG/NAME --why pipeline [--name "Display name"]
                                                      # find the files of every runtime, read their bits and the licence
     python3 scripts/model_list.py intake [--dry-run]   # add the text models whose .litertlm is new on the Hub
+    python3 scripts/model_list.py newer [--dry-run]    # files of the weekly run that have a newer one on the Hub: both run
+                                                     # in the next list, and the older one leaves after that
     python3 scripts/model_list.py licence ORG/NAME --note "what the text allows"     # a person read the whole text
     python3 scripts/model_list.py answer RECORD.json [...]   # take the verdict of scripts/answer_check.py records
     python3 scripts/model_list.py write              # regenerate the tables and the catalog below
@@ -50,6 +52,7 @@ import answer_check  # noqa: E402
 import long_inputs  # noqa: E402
 import model_bits  # noqa: E402
 import model_files  # noqa: E402
+import newer_files  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 LIST = ROOT / "models" / "tracked-models.json"
@@ -260,6 +263,8 @@ def add(d: dict, base: str, why: list[str], name: str | None, today: str, litert
     hub_info = model_bits.hub_json(f"models/{base}")
     base = hub_info["id"]  # the Hub's own spelling, also after a rename
     entry = next((m for m in d["models"] if m["base"].lower() == base.lower()), None)
+    ran = [] if entry is None else week_ran(d, entry)
+    listed = set() if entry is None else {*map(ref_of, entry["files"]), *(u["ref"] for u in entry.get("unread", []))}
     params_now = (hub_info.get("safetensors") or {}).get("total")
     if entry is not None and params_now:
         entry["params_b"] = round(params_now / 1e9, 2)
@@ -295,6 +300,9 @@ def add(d: dict, base: str, why: list[str], name: str | None, today: str, litert
     entry["sets"] = found["sets"]
     prune_extras(entry)
     entry["unread"] = found["unread"]
+    for line in newer_files.note(entry, ran, listed, today, week_plan(entry).get("files", {}).get("android", ())):
+        if not quiet:
+            print(line, file=sys.stderr, flush=True)
     if litert or litert_repos is not None:
         entry["litert_repos"] = litert
     if mlx:
@@ -453,6 +461,81 @@ def nearest(d: dict, name: str, count: int = 3) -> list[dict]:
     return list({names[known]["id"]: names[known] for known in close}.values())[:count]
 
 
+def on_hub_now(m: dict, ran: list[dict]) -> list[str]:
+    """What the Hub has now for the files the week runs of a model, where it is not what the list says: a sentence each. Reads
+    listings only, no file."""
+    found = {f"{repo}/{name}".rstrip("/") for v in model_files.candidates(m["base"], m.get("litert_repos", []), m.get("mlx_repos", [])).values()
+             for repo, name in v}
+    pairs, out = m.get("beside", []), []
+    known = {*map(ref_of, m["files"]), *(u["ref"] for u in m.get("unread", []))}
+    shas = {f["sha256"] for f in m["files"]}
+    now = {ref_of(f): f for f in m["files"]}
+    for f in ran:
+        commit, files = model_bits.hub_files(f["repo"])
+        ref, here = ref_of(f), files.get(f["file"])
+        at = now.get(ref, f)  # the older file of an open pair runs under the name of the newer one: that one is compared
+        if here is None:
+            out.append(f"{ref} is not on the Hub any more")
+        elif here["sha256"] != at["sha256"]:
+            out.append(f"{ref} has other content at {commit[:12]}")
+        out += [f"{f['repo']}/{name} is new at {commit[:12]}" for name, x in sorted(files.items())
+                if f"{f['repo']}/{name}" in found - known and x["sha256"] not in shas and newer_files.kind(name) == newer_files.kind(f["file"])]
+    for p in pairs:  # a newer file under a name of its own, while the older one still runs alone
+        f = now.get(p["new"])
+        if f and p["new"] not in map(ref_of, ran):
+            commit, files = model_bits.hub_files(f["repo"])
+            if files.get(f["file"], {}).get("sha256") != f["sha256"]:
+                out.append(f"{p['new']} has other content at {commit[:12]}")
+    return list(dict.fromkeys(out))
+
+
+def newer(d: dict, today: str, known: dict, raw: Path) -> tuple[dict, list[str], bool]:
+    """(the list as the Hub and the records make it today, what changed as sentences, whether every model was read). A model
+    the Hub did not give stays as it is; the next call tries again."""
+    said, well = [], True
+    for m in [m for m in d["models"] if not m.get("retired")]:
+        base, ran = m["base"], week_ran(d, m)
+        if not ran:
+            continue
+        try:
+            changes = on_hub_now(m, ran)
+            if not changes:
+                continue
+            trial, bits = copy.deepcopy(d), copy.deepcopy(known)
+            told = add(trial, base, [], None, today, quiet=True, known=bits)
+        except (OSError, ValueError) as e:
+            said.append(f"{m['name']}: not read ({type(e).__name__}: {str(e)[:160]}): it stays as it is")
+            well = False
+            continue
+        said += [f"{m['name']}: {x}" for x in changes]
+        unread = {u["ref"]: u["error"] for u in told["unread"]}
+        if lost := [f"{ref_of(f)} ({unread[ref_of(f)][:120]})" for f in ran if ref_of(f) in unread]:
+            said.append(f"{m['name']}: the newer file could not be read: {', '.join(lost)}: it stays as it is")
+            well = False
+            continue
+        d, known_now = trial, bits
+        known.update(known_now)
+    for m in d["models"]:
+        usable = usable_in(m)
+        jobs = {j["model"]: j for j in week("android", d)["jobs"]} if m.get("beside") else {}
+        for p in list(m.get("beside", [])):
+            new, old = next(f for f in m["files"] if ref_of(f) == p["new"]), ref_of(p["old"])
+            mine = next((x for x in jobs.get(m["id"], {}).get("newer", []) if x["new"] == p["new"]), None)
+            if mine is None:
+                said.append(f"{m['name']}: {p['new']}: " + ("the week runs neither file now" if usable(new) else
+                            "its answer check has not run yet" if not_asked([new]) else "it did not pass the answer check")
+                            + (": the older one runs alone" if not usable(new) else ""))
+                continue
+            folder = newer_files.measured(p, new, raw, WEEK_FORCED)
+            if mine["room"] and not folder:
+                said.append(f"{m['name']}: {p['new']} runs beside the older one until both have {newer_files.COUNTED} counted runs from one job")
+                continue
+            said.append(f"{m['name']}: {old} at {p['old']['revision'][:12]} leaves: " + (f"both were measured in {folder}" if folder else
+                        "a phone has no room for both"))
+            newer_files.keep(m, [x for x in m["beside"] if x is not p], {**m.get("replaced", {}), **({old: p["new"]} if old != p["new"] else {})})
+    return d, said, well
+
+
 def members(m: dict, s: str, runtime: str) -> list[dict]:
     return [f for f in m["files"] if f["runtime"] == runtime and f["set"] == s]
 
@@ -525,11 +608,14 @@ def pick(m: dict, s: str, runtime: str, backend: str = "gpu", platform: str | No
     if runtime == "litert-lm":
         files = [f for f in files if OLD_GPU_FORM not in f["file"]]
         forms = GPU_FORM.get(platform, ()) if backend == "gpu" else ()
+        place = newer_files.place(m)
         files.sort(key=lambda f: (next((i for i, x in enumerate(forms) if x in f["file"]), len(forms)),
-                                  "gpu" in f["file"].lower(), "gptq" in f["file"].lower(), f["file"]))
+                                  "gpu" in f["file"].lower(), "gptq" in f["file"].lower(), place.get(ref_of(f), f["file"])))
     if runtime == "executorch":
         files.sort(key=lambda f: f["backend"] != "xnnpack")  # one pick for both Mac and Android when available
     files.sort(key=lambda f: not all_right(f))  # the same bits: a file with every answer right first
+    later = newer_files.behind(m)
+    files.sort(key=lambda f: ref_of(f) in later)
     named = {c["ref"] for c in chosen(m, s, platform)} if backend == "gpu" else set()
     files.sort(key=lambda f: ref_of(f) not in named)
     return files[0] if files else None
@@ -956,6 +1042,7 @@ WEEK_FORCED, WEEK_TEXT, WEEK_SHORT = "native-benchmark-1024x256", "long-context-
 WEEK_FULL = 2  # so many models, from the first, also have the real text and the short prompt on the cloud Android phones
 WEEK_LABEL = 23  # letters a turns= label may have
 WEEK_OWN = "-own"  # ends the label of a model's second job (scripts/cloud_week/release.py, OWN)
+WEEK_ROWS = 26  # rows one job in turns may have (android/ddp/turns.py)
 RUNTIME_NAMES = {"litert-lm": "LiteRT-LM", "llama.cpp": "llama.cpp", "mlx-swift": "MLX"}
 WEEK_ASKED = "#executorch:"  # scripts/cloud_week/settings.py reads it
 ALSO = {"runtime", "set", "repo", "file", "revision", "sha256", "bytes", "backend", "recipe", "tokenizer", "how", "made_from"}
@@ -1001,6 +1088,8 @@ def week_errors(d: dict, known: dict | None = None) -> list[str]:
     limits = d.get("week") or {}
     if not isinstance(limits.get("order"), str) or set(limits.get("max_file_bytes", {})) != set(WEEK):
         errors.append("week: needs `order` (the rule, as text) and `max_file_bytes` for " + ", ".join(WEEK))
+    if not (limits.get("room_gb") or {}).get("android", 0) > 0:
+        errors.append("week: needs `room_gb` for android")
     for m in d["models"]:
         w = m.get("week")
         if w is None:
@@ -1060,6 +1149,20 @@ def also_errors(m: dict, also: dict, known: dict | None) -> list[str]:
         if not passed({**f, "answers": stored_answers(f)}):
             errors.append(f"{ref}: no usable answers in results/answer-check")
     return errors
+
+
+def usable_in(m: dict):
+    """Whether a file's answers let it into a row of this model."""
+    failed = broken_contents(m)
+    return lambda f: passed(f) and f["sha256"] not in failed
+
+
+def week_ran(d: dict, m: dict) -> list[dict]:
+    """The files the cloud Android phones' week runs of a model now, each once."""
+    if not d.get("week") or m.get("retired"):
+        return []
+    arms = week_files(d, newer_files.in_turns(m, usable_in(m))[0], "android")[1]
+    return list({ref_of(f): f for (runtime, _), f in arms.items() if runtime in model_files.RUNTIMES}.values())
 
 
 def week_order(d: dict) -> list[dict]:
@@ -1156,17 +1259,20 @@ def llama_gpu_build() -> str:
     return build
 
 
-def week_rows(where: str, label: str, arms: dict, missing: dict[str, str], base: str, full: bool) -> list[str]:
-    """The rows of one job, in the order the device starts them. A runtime without a file has an excluded row that says why."""
+def week_rows(where: str, label: str, arms: dict, missing: dict[str, str], base: str, full: bool, older: dict | None = None) -> list[str]:
+    """The rows of one job, in the order the device starts them. A runtime without a file has an excluded row that says why.
+    `older` {ref of a file: the one it is about to replace}: that one's forced row follows the newer one's."""
     compiled = compiled_ids()
     last = ["context-tokens=2048", *([f"turns={label}"] if where != "mac" else [])]
 
-    def row(arm: tuple[str, str], task: str, *opts: str) -> str:
+    file_of = lambda arm: arms[arm[0], "" if arm[0] == "llama.cpp" else arm[1]]  # noqa: E731
+
+    def row(arm: tuple[str, str], task: str, *opts: str, file: dict | None = None) -> str:
         if arm[0] == "executorch":  # as the tables of the phones here name such a file (docs/executorch-arm-v1.md)
             f, name = arms[arm], Path(arms[arm]["file"]).name
             return " ".join([where, arm[0], "own-export/" + name.removesuffix(".pte"), task, f"backend={f['backend']}", "local=1",
                              f"file={name}", f"recipe={f['recipe']}", *opts, *last])
-        (runtime, backend), f = arm, arms[arm[0], "" if arm[0] == "llama.cpp" else arm[1]]
+        (runtime, backend), f = arm, file or file_of(arm)
         o = list(opts)
         if where == "android":
             build = {("litert-lm", "gpu"): gpu_build, ("llama.cpp", "gpu"): llama_gpu_build}.get(arm)
@@ -1186,8 +1292,10 @@ def week_rows(where: str, label: str, arms: dict, missing: dict[str, str], base:
         # three starts count on each side; the start in which an engine writes its cache files does not, and these phones
         # come empty: LiteRT-LM always writes some, llama.cpp only in the GPU rows of the real text
         runs = lambda a, task: f"runs={4 if a[0] == 'litert-lm' or (a[1] == 'gpu' and task == WEEK_TEXT) else 3}"  # noqa: E731
-        out += [row(a, WEEK_FORCED, runs(a, WEEK_FORCED), rest)
-                for a in sorted([*order, *extra], key=lambda a: a[1] == "gpu")]
+        for a in sorted([*order, *extra], key=lambda a: a[1] == "gpu"):
+            out.append(row(a, WEEK_FORCED, runs(a, WEEK_FORCED), rest))
+            if a[0] != "executorch" and (old := (older or {}).get(ref_of(file_of(a)))):
+                out.append(row(a, WEEK_FORCED, runs(a, WEEK_FORCED), rest, file=old))
         if full:
             out += [row(a, WEEK_TEXT, runs(a, WEEK_TEXT), rest) for a in order]
             out += [row(a, "native-benchmark-20x128", runs(a, "native-benchmark-20x128"), "cooldown=5") for a in order]
@@ -1201,6 +1309,15 @@ def week_rows(where: str, label: str, arms: dict, missing: dict[str, str], base:
     for r, why in missing.items():
         out.append(" ".join([where, r, base, WEEK_FORCED, f"exclude={re.sub(r'[^A-Za-z0-9]+', '-', why)}", *last]))
     return out
+
+
+def fits_together(d: dict, rows: list[str], files: list[dict]) -> bool:
+    """Whether one phone takes a job with the older and the newer file of a model: their room (`week`.`room_gb`, counted as a
+    part of the Android table is) and the rows of one job in turns."""
+    rows = [x for x in rows if " exclude=" not in x]
+    # an ExecuTorch row names its file by an id of its own
+    files = [f if f["runtime"] != "executorch" else {**f, "repo": "own-export/" + Path(f["file"]).stem, "file": Path(f["file"]).name} for f in files]
+    return len(rows) <= WEEK_ROWS and row_gb(rows, {ref_of(f): f["bytes"] for f in files}, "-") <= d["week"]["room_gb"]["android"]
 
 
 def own_arms(m: dict) -> dict[tuple[str, str], dict]:
@@ -1220,7 +1337,7 @@ def own_arms(m: dict) -> dict[tuple[str, str], dict]:
 
 def named(files) -> list[dict]:
     """What a job says of its files, each once."""
-    return [{k: f[k] for k in ("runtime", "repo", "file", "revision", "sha256", "bytes")} for f in {ref_of(f): f for f in files}.values()]
+    return [{k: f[k] for k in ("runtime", "repo", "file", "revision", "sha256", "bytes", "name") if k in f} for f in {ref_of(f): f for f in files}.values()]
 
 
 def second_job(d: dict, m: dict, label: str) -> dict | None:
@@ -1244,12 +1361,14 @@ def week(where: str, d: dict | None = None) -> dict:
     {"jobs": [...], "not_yet": [{"model", "name", "reason"}]}. A job is one model, and the jobs stand in the list's
     order: a limit on the run cuts from the end. Each has model, name, set, label, compare (False: a runtime has no
     file with the same bits, so its rows are followed from release to release and not ranked between runtimes), rows (lines
-    of a cells file), files ({runtime, repo, file, revision, sha256, bytes}), missing ({runtime: why}) and, for the cloud Android
-    phones, second (its second job, second_job())."""
+    of a cells file), files ({runtime, repo, file, revision, sha256, bytes}), missing ({runtime: why}), for the cloud Android
+    phones second (its second job, second_job()), and `newer`: [{new, old, room}] of the files that stand beside the one they are
+    about to replace; without room the older one has no row."""
     d = d or load()
     jobs, not_yet = [], []
     for m in week_order(d):
-        s, arms, missing, why = week_files(d, m, where)
+        run, older = newer_files.in_turns(m, usable_in(m)) if where == "android" else (m, {})
+        s, arms, missing, why = week_files(d, run, where)
         if why:
             not_yet.append({"model": m["id"], "name": m["name"], "reason": why, "placed": "order" in week_plan(m)})
             continue
@@ -1258,9 +1377,14 @@ def week(where: str, d: dict | None = None) -> dict:
         if made := next((f for (r, _), f in arms.items() if r == "executorch"), None):
             note = ('ExecuTorch, only with "executorch": true in the settings: made for this bench from the model\'s own weights, '
                     f"https://huggingface.co/{made['repo']}")
+        rows = functools.partial(week_rows, where, label, arms, missing, m["base"], len(jobs) < WEEK_FULL)
+        older = {ref: newer_files.aside(old, ref) for ref, old in older.items() if any(ref_of(f) == ref for f in arms.values())}
+        room = not older or fits_together(d, rows(older), [*arms.values(), *older.values()])
+        newer = [{"new": ref, "old": old, "room": room} for ref, old in older.items()]
         jobs.append({"model": m["id"], "name": m["name"], "set": s, "label": label, "compare": s is not None and not missing,
-                     "note": note, "rows": week_rows(where, label, arms, missing, m["base"], len(jobs) < WEEK_FULL), "missing": missing,
-                     "files": named(arms.values()), "second": second_job(d, m, label) if where == "android" else None})
+                     "note": note, "rows": rows(older if room else {}), "missing": missing, **({"newer": newer} if newer else {}),
+                     "files": named([*arms.values(), *(older.values() if room else ())]),
+                     "second": second_job(d, m, label) if where == "android" else None})
     if again := twice(x["label"] for j in jobs for x in (j, j["second"]) if x):
         raise ValueError(f"week: two jobs with the label {', '.join(again)}")
     return {"jobs": jobs, "not_yet": not_yet}
@@ -1278,6 +1402,11 @@ def week_table(d: dict, where: str) -> str:
                   + ("" if j["compare"] else ": followed from release to release, not ranked between runtimes")]
         lines += [f"#   {RUNTIME_NAMES[r]}: {why}" for r, why in j["missing"].items()]
         lines += [f"#   {j['note']}"] if j["note"] else []
+        for x in j.get("newer", []):
+            new = next(f for f in j["files"] if ref_of(f) == x["new"])
+            says = lambda f: f"{f['file']}, commit {f['revision'][:12]}, {f['bytes']:,} bytes"  # noqa: E731
+            lines += [f"#   A newer file: {says(new)}", f"#   beside the older one: {says(x['old'])}" if x["room"] else
+                      f"#   without the older one ({x['old']['revision'][:12]}): a phone has no room for both"]
         # a row of ExecuTorch is a comment to everything but a week whose settings ask for it
         lines += [f"{WEEK_ASKED} {x}" if x.split()[1] == "executorch" else x for x in j["rows"]]
     for j in filter(lambda j: j["second"], got["jobs"]):
@@ -1305,7 +1434,8 @@ def mlx_folder(repo: str, revision: str) -> dict[str, dict]:
 
 
 def week_file_table(d: dict, where: str, fetch: bool = False) -> str:
-    """{repo: {file: {bytes, sha256, revision}}} of the jobs. An MLX folder is read from the Hub once (`fetch`, in write) and
+    """{repo: {file: {bytes, sha256, revision}}} of the jobs, with the `name` on the Hub where the row's file has one of its own
+    (newer_files.aside). An MLX folder is read from the Hub once (`fetch`, in write) and
     kept from the file after that; check, which reads no network, says when one is not there yet."""
     path = ROOT / "matrices" / f"{WEEK[where][0]}.files.json"
     old = json.loads(path.read_text()) if path.exists() else {}
@@ -1318,10 +1448,11 @@ def week_file_table(d: dict, where: str, fetch: bool = False) -> str:
                 "bytes", "sha256", "revision", "repo", "file", "tokenizer", "how", "made_from")}}
             continue
         if f["runtime"] != "mlx-swift":
-            names = shards(next(x for m in d["models"] for x in m["files"] if ref_of(x) == ref_of(f)))
+            names = shards(next(x for m in d["models"] for x in [*m["files"], *(p["old"] for p in m.get("beside", []))]
+                                if x["sha256"] == f["sha256"] and x["runtime"] == f["runtime"]))
             if len(names) > 1:
                 raise ValueError(f"week {where}: {f['repo']}/{f['file']} is in {len(names)} parts: only a whole file is sent to a phone")
-            out.setdefault(f["repo"], {})[f["file"]] = {k: f[k] for k in ("bytes", "sha256", "revision")}
+            out.setdefault(f["repo"], {})[f["file"]] = {k: f[k] for k in ("bytes", "sha256", "revision", "name") if k in f}
             continue
         kept = old.get(f["repo"], {})
         if not kept or any(x["revision"] != f["revision"] for x in kept.values()):
@@ -1709,6 +1840,7 @@ def validate(d: dict, known: dict | None = None) -> list[str]:
             repos = {f["repo"] for f in m["files"]} - {model_files.MADE_REPO}
             if not any("/".join(x.split()[2].split("/")[:2]) in repos for x in rows if len(x.split()) > 2):
                 errors.append(f"{where}: rows_in {m['rows_in']}: no row there runs a file of this model")
+        errors += [f"{where}: {e}" for e in newer_files.errors(m, known)]
         errors += [f"{where}: follows {r} twice" for r in twice(x.get("ref") for x in m.get("follow", []))]
         agreed = model_files.agreed(m["files"], known)
         in_set = {ref_of(f): s for s, slots in agreed.items() for v in slots.values() for f in v}
@@ -1911,6 +2043,9 @@ def main() -> int:
     p = sub.add_parser("intake", help="propose: what the Hub would add to or change in the list; writes nothing")
     p.add_argument("--dry-run", action="store_true", help="list the bases only, without reading them")
     p.add_argument("--out", type=Path, help="the proposal as JSON, outside the repository (default: stdout)")
+    p = sub.add_parser("newer", help="files of the weekly run that have a newer one on the Hub: write both into the next list")
+    p.add_argument("--dry-run", action="store_true", help="say what would change, with the rows, and write nothing")
+    p.add_argument("--raw", type=Path, default=ROOT / "results" / "raw", help="the folder of the stored runs (default: results/raw)")
     p = sub.add_parser("licence")
     p.add_argument("base", help="ORG/NAME or the short name")
     p.add_argument("--note", required=True, help="what the text allows, after reading all of it")
@@ -1962,6 +2097,18 @@ def main() -> int:
         text = json.dumps(proposal, indent=1, ensure_ascii=False) + "\n"
         a.out.write_text(text) if a.out else print(text)
         return 0 if well else 1
+    well = True
+    if a.cmd == "newer":
+        before = week("android", d)["jobs"]
+        known = json.loads(model_files.BITS_FILE.read_text())
+        d, said, well = newer(d, today, known, a.raw)
+        print("\n".join(said) or "no newer file")
+        rows = {j["model"]: j["rows"] for j in before}
+        for j in week("android", d)["jobs"]:
+            if j["rows"] != rows.get(j["model"]):
+                print(f"{'would write' if a.dry_run else 'writes'} for {j['name']}:", *(f"  {x}" for x in j["rows"]), sep="\n")
+        if a.dry_run:
+            return 0 if well else 1
     if a.cmd == "licence":
         m = find(d, a.base)
         if m is None:
@@ -1980,6 +2127,8 @@ def main() -> int:
     for m in d["models"]:
         for f in m["files"]:
             f["answers"] = stored_answers(f)
+        for p in m.get("beside", []):
+            p["old"]["answers"] = stored_answers(p["old"])
         prune_extras(m)
     errors = validate(d, known)
     if errors:
@@ -1990,7 +2139,7 @@ def main() -> int:
     except ValueError as e:
         print(f"nothing written: {e}", file=sys.stderr)
         return 1
-    return 0
+    return 0 if well else 1
 
 
 if __name__ == "__main__":

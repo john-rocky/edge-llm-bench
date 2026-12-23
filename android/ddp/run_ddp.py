@@ -365,7 +365,8 @@ def cell_engine_files(bin_dir, cell, pins, litert_tag):
 def named_file(files, model_id, filename, revision=None):
     """A model file the run knows by name, sha256 and size alone (--files: {repo: {file: {sha256, bytes, revision}}}):
     it is in the bucket already or goes there from the Hub, so this host never holds it. None = not named there.
-    revision: the Hub commit the row names; --files has to name the same one."""
+    revision: the Hub commit the row names; --files has to name the same one. `name` of an entry: the file's name on the
+    Hub, where the row gives it another, so that two commits of one file stand side by side on a phone."""
     entry = ((files or {}).get(model_id) or {}).get(filename)
     if not entry:
         return None
@@ -374,7 +375,7 @@ def named_file(files, model_id, filename, revision=None):
     if revision and entry.get("revision") != revision:
         raise SystemExit(f"{model_id} {filename}: the row names the commit {revision}, --files {entry.get('revision') or 'none'}")
     return {"local": None, "bytes": entry["bytes"], "sha256": entry["sha256"],
-            "hub": {"repo": model_id, "file": filename, "revision": entry.get("revision") or "main"}}
+            "hub": {"repo": model_id, "file": entry.get("name") or filename, "revision": entry.get("revision") or "main"}}
 
 
 def model_file(model_id, filename, dry_run, revision=None):

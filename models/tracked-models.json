@@ -7,7 +7,10 @@
    "ios": 3376000000,
    "mac": 40000000000
   },
-  "basis": "android: the Galaxy S26 limit below; ios: what an app may use on an iPhone 16 Pro, 3,376 MB; mac: the limit below"
+  "room_gb": {
+   "android": 10
+  },
+  "basis": "android: the Galaxy S26 limit below; ios: what an app may use on an iPhone 16 Pro, 3,376 MB; mac: the limit below; room_gb: part_gb of the Pixel 8a below"
  },
  "devices": {
   "m4max": {

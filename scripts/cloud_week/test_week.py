@@ -1424,6 +1424,40 @@ class WeekTest(unittest.TestCase):
         del pins["llama.cpp"]["b13368-snapdragon"]
         self.assertEqual(release.on_this_phone([plain], "m1q-36", pins), [plain], "a release without that build")
 
+    def test_two_commits_of_one_file_in_one_job(self):
+        """The older one has a name of its own in the row, on the phone and in the records; the Hub is asked for the name it knows."""
+        rows = [LITERT.format(CPU, name) + " turns=cpu" for name in ("tiny", "tiny_at-1111111")]
+        self.write_list(rows)
+        files = json.loads((self.folder / "my.files.json").read_text())
+        old = self.fake.model("org/Tiny", "tiny.litertlm@" + "1" * 40, b"weights of before")
+        del self.fake.hub["org/Tiny/tiny_at-1111111.litertlm"]
+        files["org/Tiny"]["tiny_at-1111111.litertlm"] = {**old, "revision": "1" * 40, "name": "tiny.litertlm"}
+        self.put("my.files.json", json.dumps(files))
+        self.settings(devices=["m1q-36"])
+        self.week()
+        doc = self.session("m1q-36")
+        self.assertEqual((doc["rows_with_records"], doc["rows_without_number"], len(self.fake.paid)), (2, [], 1))
+        records = [json.loads(p.read_text())["model"] for p in self.folder.glob("cloud-week-results/raw/*/app-path-android/*.json")]
+        self.assertEqual({(r["file"], r["sha256"]) for r in records},
+                         {(f"org_Tiny_{name}", entry["sha256"]) for name, entry in files["org/Tiny"].items()})
+
+    def test_the_older_file_of_the_own_list_gets_no_row_of_another_build(self):
+        rows = [LITERT.format(CPU, name) + " turns=a" for name in ("tiny", "older")] + [LITERT.format(CPU, "tiny") + " turns=b"]
+        for own, want in ((True, [0, 0, 1, 2, 2]), (False, [0, 0, 1, 1, 2, 2])):
+            got, *_ = release.with_twins(rows, {}, ["own-build"], {}, self.fail, own_list=own)
+            names = [(w["file"], w["turns"]) for w in map(release.options, rows)]
+            self.assertEqual([names.index((w["file"], w["turns"])) for w in map(release.options, got)], want)
+
+    def test_two_files_of_the_own_list_go_to_a_new_release_together(self):
+        """After two nights the newer release runs alone. On two builds the two files could not be compared."""
+        pins = json.loads((Path(settings.ROOT) / "android" / "engine-pins.json").read_text())
+        pins["litert-lm"]["v99.0.0"] = json.loads(re.sub(r'"[0-9a-f]{64}"', f'"{"9" * 64}"', json.dumps(pins["litert-lm"]["v0.21.0"])))
+        rows = [LITERT.format(CPU, name) + " turns=a" for name in ("tiny", "older")]
+        got, *_ = release.with_twins(rows, {"litert-lm": "v99.0.0"}, [], pins, self.fail,
+                                    {(release.same_row(rows[0])[0], "v99.0.0")}, own_list=True)
+        self.assertEqual([(w["file"], w.get("engine-build"), "beside" in w) for w in map(release.options, got)],
+                         [("tiny.litertlm", "v99.0.0", False), ("older.litertlm", "v99.0.0", False)])
+
     def test_a_fall_that_waits_for_a_second_night_names_the_next_run(self):
         """The new release is slower in every run, and one night does not decide on a phone without history. Told or not, the
         short text and changes.json say it with the day of the next weekly run."""

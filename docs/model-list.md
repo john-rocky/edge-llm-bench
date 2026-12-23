@@ -75,6 +75,8 @@ embedding at 6 bits and some layers at 5, and an MLX "4bit" folder can hold modu
 | `weekly_ids` | model ids the weekly tables use that are not in a tracked file's repo |
 | `weekly_round` | which table the rows go to: true, the weekly one, which the schedule runs; false, `matrices/dashboard-tracked-onchange-v1-<platform>.cells`, which no schedule runs: a person starts it when a model enters the list or a runtime's version changes (the command is in its first lines). `add` leaves a new model there, `./bench track NAME` puts it into the weekly round |
 | `native_rows` | `["android"]`: the weekly Android table also runs this model's complete sets on `native-benchmark-1024x256` (each runtime's own benchmark, 1,024 tokens in and 256 out, forced), in the weekly round or not, and also for a set whose other rows are in `rows_in`. LiteRT-LM runs it warm (`regime=warm`: the record is the second iteration of one process), on the CPU and the GPU; llama.cpp by `llama-bench` on the CPU. The Mac and iPhone tables have this task for every model |
+| `beside` | newer files of the weekly run that are measured beside the older ones (written by `newer`, `add` and `intake`): `old`, the older file's whole entry with its commit, `new`, the ref of the newer one, and `since`. See [A newer file of a model](#a-newer-file-of-a-model) |
+| `replaced` | `{older ref: newer ref}`, for an older file that is still on the Hub under its own name: it stands behind the others of its set |
 | `retired` | the date and the reason a model left the rounds; it gets no rows, and its entry and results stay |
 | `cloud_sets` | the set of this model that only the cloud phones' week runs: the project's own phones have no time left for its rows in their week |
 | `rows_in` | the hand-written table that already holds this model's same-bits rows; none are generated |
@@ -155,6 +157,32 @@ To put your own model in: `./bench track NAME --place 3` ([Adding a model](#addi
 move back by one. A cloud week measures the first five of the list unless its settings say otherwise, so a model without a
 place is followed on the phones and the Mac, and waits in the cloud list. The command names the model that a new place moves
 out of the first five.
+
+### A newer file of a model
+
+`python3 scripts/model_list.py newer` asks the Hub about every file the cloud Android phones' week runs and writes what it finds
+into the next list. `--dry-run` prints the changes and the rows, and writes nothing. A newer file is
+
+- the same name with other content (another sha256; a commit that leaves the file as it is changes nothing), or
+- a new name in the same repository whose bits put it in the same set. A name that differs in a word for another kind of file
+  (`gpu`, `gptq`, `mtp`, `ekv4096` and the like) is not taken for a newer one, and neither is any new name for a model whose
+  files `week` names by hand.
+
+| State | What the list of the cloud Android phones has |
+|---|---|
+| the newer file has no usable answer yet, or failed | the older file alone, at its own commit |
+| it passed the answer check | both, in turns, in the model's one job: each `native-benchmark-1024x256` row of the newer file is followed by the same row of the older one. The comment above the rows gives both names, commits and sizes. Other tasks run the newer file alone |
+| one job has three counted runs of both files on every processor it measured | the newer file alone. `newer` reads this from the records in `results/raw` (`--raw DIR` for another folder) |
+| a phone has no room for both | the newer file alone, with the reason above its rows |
+
+Two files of one name need two names on a phone: the older one's row says `file=NAME_at-COMMIT.litertlm`, and
+`matrices/ddp-weekly-v1.files.json` holds its commit, size, sha256 and its `name` on the Hub.
+Room is `week.room_gb`: the GB one job may take, each file once and a file LiteRT-LM runs on the CPU once more for its weight
+cache. A job never has more than 26 rows.
+
+So after a new file: `newer`, the answer check of the file, `answer` with its record, the next weekly run, and `newer` again.
+The tables of the other devices change to a file of the same name as soon as it passes the answer check, and to a file with a new
+name when the older one leaves.
 
 ## Adding a model
 One command takes a model from its name to its rows in every weekly list:

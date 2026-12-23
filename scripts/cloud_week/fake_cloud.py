@@ -371,13 +371,15 @@ class Fake:
         the token."""
         if path.startswith("/other-host/"):
             return (400, {}) if token else (200, self.hub[path.removeprefix("/other-host/")])
-        found = re.fullmatch(r"/([^/]+/[^/]+)/resolve/[^/]+/(.+)", path)
+        found = re.fullmatch(r"/([^/]+/[^/]+)/resolve/([^/]+)/(.+)", path)
         repo = found[1] if found else path.removeprefix("/api/models/")
         if repo in self.private and token != f"Bearer {self.private[repo]}":
             return 401, {}
-        if found and (name := f"{repo}/{found[2]}") in self.hub:
+        name = f"{repo}/{found[3]}" if found else None
+        name = commit if found and (commit := f"{name}@{found[2]}") in self.hub else name    # what the file was at that commit
+        if name in self.hub:
             return (302, b"", {"Location": f"{self.url}/other-host/{name}"}) if repo in self.private else (200, self.hub[name])
-        holds = {name.removeprefix(f"{repo}/"): data for name, data in self.hub.items() if name.startswith(f"{repo}/")}
+        holds = {name.removeprefix(f"{repo}/"): data for name, data in self.hub.items() if name.startswith(f"{repo}/") and "@" not in name}
         if found or not holds:
             return 404, {}
         return 200, {"sha": "main", "siblings": [

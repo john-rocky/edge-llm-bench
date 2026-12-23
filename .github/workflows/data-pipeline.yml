@@ -94,6 +94,9 @@ jobs:
       - name: the table of tests and the check that every test file is in it
         if: ${{ !cancelled() }}
         run: python scripts/test_every_test_runs.py
+      - name: a newer file of a model beside the older one (a made-up Hub answer, no network)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_newer_files.py
       # end of the tests
 
   summary-fresh:
