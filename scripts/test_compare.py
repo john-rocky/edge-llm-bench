@@ -3745,6 +3745,22 @@ class CompareTest(unittest.TestCase):
                       self.last)
         self.assertTrue(self.last.endswith(" tok/s). A gain of less than 15 % is not told apart from chance here."), self.last)
 
+    def test_the_place_to_profile_is_in_the_right_file(self):
+        """The line under a report is about another engine: of two files of LiteRT-LM it takes the one that is behind, and never sets one
+        against the other."""
+        self.on_linux()
+        names = "new.litertlm", "old.litertlm"
+        _, words = self.two_files("litert-lm", *names)
+        for new, number in ((0.8, 1), (1.2, 2)):
+            with self.subTest(new=new):
+                output, _ = self.linux_order(*words, files=(2, 1), litert=(new, 1, 1, new, new, 1), llama=(6, 6, 6))
+                self.assertIn(f"\nLiteRT-LM with {names[number - 1]} is furthest behind at reading the prompt in native-benchmark-1024x256: the "
+                              "number of llama.cpp is ", output)
+                self.assertRegex(output, rf"\n  \./bench profile \S+/litert-lm-{number}-native-benchmark-1024x256-\d\.jsonl --beside llama\.cpp\n")
+        output, lines = self.linux_order(*words, files=(2, 1), litert=(0.8, 1, 1, 0.8, 0.8, 1))
+        self.assertEqual(lines[1], "On the CPU, old.litertlm is 1.25 times as fast as new.litertlm at writing the answer.")
+        self.assertNotIn("bench profile", output)
+
     def test_how_large_a_gain_has_to_be(self):
         """The largest of 5 %, what the passes of a file lie apart, and what the two medians do."""
         near = {"new": 1, "old": 1}

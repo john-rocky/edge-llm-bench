@@ -2081,7 +2081,7 @@ def faster(platform, task, one, another, metric, rough=False, names=()):
         "warm" if render_leaderboard.headline_regime(platform, task, one[1]) == "warm" else "cold_median")
     sides = [(arm[number], arm["ranges"][metric]) for _, arm in (pair[found[0]], pair[1 - found[0]])]
     times = compare_screen.times_as_fast(*sides, rough)
-    profile_next.heard(platform, task, metric, pair, found[0], sides[0][0] / sides[1][0], times)
+    profile_next.heard(platform, task, metric, pair, found[0], sides[0][0] / sides[1][0], times, names)
     return found[0], times, words
 
 
