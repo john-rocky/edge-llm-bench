@@ -8365,17 +8365,17 @@ def npu_partners(rows):
     return {(arm, *row) for arm, *row in rows if arm.endswith("-gpu") and (arm.removesuffix("-gpu") + "-npu", *row) in rows}
 
 
-def both_engines(cells, key):
-    """Whether a list compares something on the phone `key`: it has LiteRT-LM and llama.cpp for one task at one place of compute,
-    or two builds of one engine (beside=)."""
+def turns_right(cells, key, off):
+    """Whether the setting of a list on the phone `key` is right (OFF: it runs no row again): off with LiteRT-LM and llama.cpp for one task
+    at one place of compute, on with one engine alone. With two builds of one engine (beside=) it may be either: the runner itself runs
+    no row of such a pair again (android/bench/run_campaign.py in_turns)."""
     import run_campaign as rc
-    has = collections.defaultdict(set)
+    has, beside = collections.defaultdict(set), False
     for c in rc.parse_cells(os.path.join(ROOT, cells))[1]:
         if key not in rc.exclude_on(c):
             has[c["opts"].get("backend", "cpu"), c["task"]].add(c["runtime"])
-            if c["opts"].get("beside"):
-                return True
-    return any({"litert-lm", "llama.cpp"} <= engines for engines in has.values())
+            beside = beside or bool(c["opts"].get("beside"))
+    return off if any({"litert-lm", "llama.cpp"} <= engines for engines in has.values()) else beside or not off
 
 
 def turns_case(tmp, dj):
@@ -8396,7 +8396,7 @@ def turns_case(tmp, dj):
                 none = (e.get("env") or {}).get("GATE_RETRY") == "0"
                 if none:
                     off[key].add(tag)
-                if none != both_engines(e["cells"], key):
+                if not turns_right(e["cells"], key, none):
                     wrong.add(f"{key} {tag}")
     ok(len(off) >= 3 and all(any(t.startswith("tracked") for t in tags) for tags in off.values()) and not wrong,
        f"the lists with both engines, and no others, run no row again after the last round "
@@ -8588,7 +8588,7 @@ def native_nights(tmp, dj):
         lacked = [t for t, runs in w.took.items() for a, _, n in runs if n and f"{a:%H:%M}" < w.schedule["no_send_window"]["to"]]
         ok({t: n for n, night in enumerate(nights) for t in night if t in named} == want and len(set(ran)) == len(ran)
            and not set(ran) & set(resting) and not twice and not late and not lacked and w.low >= floor and not w.tight()
-           and {t for t in ran if w.envs[t].get("GATE_RETRY") == "0"} == {t for t in ran if t not in halves and both_engines(files[t], key)}
+           and all(turns_right(files[t], key, w.envs[t].get("GATE_RETRY") == "0") if t not in halves else w.envs[t].get("GATE_RETRY") != "0" for t in ran)
            and (not resting or any(dj.resting_words(dj.schedule_at(w.schedule, monday)["devices"][key]) in r["reason"] for r in w.ledger)),
            f"native nights: {key}, {free:g} GB free, {', '.join(done) or 'nothing'} done"
            f"{', then lines of a newer release in t' if tree == beside else ''}: {want}, each list and row once but for an NPU row's GPU partner and {len(IN_TWO_LISTS.get(key, {}))} row with a reason, over by "
