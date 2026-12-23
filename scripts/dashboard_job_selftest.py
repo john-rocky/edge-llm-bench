@@ -788,6 +788,12 @@ def choice_cases(tmp, dj, state):
   123 python3 scripts/test_ortgenai_mac.py
   124 bash scripts/bench_matrix_iphone.sh run m.cells
   125 /x/venv/bin/python -X dev -m ortgenai_mac scripts/ortgenai_mac.py
+  126 ssh -o BatchMode=yes build-host python3 android/bench/run_cell.py --serial A
+  127 rsync -a android/bench/run_campaign.py build-host:t/
+  128 git -C /x log --oneline -- android/bench/run_cell.py
+  129 bash /x/wrapper.sh -- python3 android/bench/run_campaign.py m.cells
+  130 python3 android/bench/run_cell.py.bak
+  131 tail -f logs/bench_matrix_mac.sh.log
 """
     real_sh = dj.sh
     dj.sh = lambda cmd, **kw: (0, ps_text) if cmd[0] == "ps" else (1, "")
@@ -805,22 +811,32 @@ def choice_cases(tmp, dj, state):
         ok(str(got).startswith("busy: the process list could not be read"), f"busy check: no process list: busy ({got})")
     finally:
         dj.sh = real_sh
-    # and on this computer's own list: a driver started as the bench starts it, and a process that only names one
-    probe = os.path.join(tmp, "probe", "run_cell.py")
-    os.makedirs(os.path.dirname(probe))
-    with open(probe, "w") as fh:
-        fh.write("import time\ntime.sleep(60)\n")
-    procs = [subprocess.Popen(cmd) for cmd in ([sys.executable, probe, "--serial", "A"], [sys.executable, "-X", "dev", probe],
-                                               [sys.executable, "-c", "import time; time.sleep(60)", probe])]
+    # and on this computer's own list: a driver started as the bench starts it, under a path with blanks too, whole or from its
+    # folder, and with an interpreter there; and the processes that only name one
+    probe, edits = os.path.join(tmp, "probe", "run_cell.py"), os.path.join(tmp, "probe", "edit.py")
+    folder = os.path.join(tmp, "a phone's  bench")
+    blank = os.path.join(folder, "my run", "run_cell.py")
+    for path in (probe, blank, edits):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w") as fh:
+            fh.write("import time\ntime.sleep(60)\n")
+    python = os.path.join(folder, "python3")
+    os.symlink(sys.executable, python)
+    procs = [subprocess.Popen(cmd, cwd=cwd) for cmd, cwd in (
+        ([sys.executable, probe, "--serial", "A"], None), ([sys.executable, "-X", "dev", probe], None), ([sys.executable, blank, "x"], None),
+        ([sys.executable, "my run/run_cell.py", "x"], folder), ([python, "-u", blank], None), ([python, probe], None),
+        ([sys.executable, "-c", "import time; time.sleep(60)", probe], None), ([sys.executable, "edit.py", "tree/run_cell.py"], os.path.dirname(probe)),
+        ([sys.executable, edits, blank], None), (["tail", "-f", blank], None))]
     try:
         end = time.monotonic() + 20
         while True:         # a child is this test's own copy until its program starts
             seen = {ln.split()[0] for ln in REAL_PGREP("run_campaign.py|run_cell.py")}
-            if {str(p.pid) for p in procs[:2]} <= seen or time.monotonic() > end:
+            if {str(p.pid) for p in procs[:6]} <= seen or time.monotonic() > end:
                 break
             time.sleep(0.1)
-        ok([str(p.pid) in seen for p in procs] == [True, True, False],
-           "busy check, on the real process list: run_cell.py counts, with a flag that takes a value too; a process that names it does not")
+        ok([str(p.pid) in seen for p in procs] == [True] * 6 + [False] * 4,
+           "busy check, on the real process list: run_cell.py counts, with a flag that takes a value and under a path with blanks too; a "
+           f"process that names it does not ({[str(p.pid) in seen for p in procs]})")
     finally:
         for p in procs:
             p.kill()

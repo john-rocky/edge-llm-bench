@@ -474,12 +474,20 @@ def ff_cases(tmp, tools):
             ("bash -eo pipefail scripts/bench_matrix_mac.sh run m.cells", "scripts/bench_matrix_mac.sh"),
             ("ssh build-host cd /x && python3 edit_run_cell.py tree/android/bench/run_cell.py", None),
             ("python3 -c pass scripts/dashboard_job.py", None),
+            ("/usr/bin/python3 -B scripts/dashboard_job.py auto --no-retake --leftover windows", None),
+            ("python3 android/bench/run_campaign.py m.cells --leftover windows", "android/bench/run_campaign.py"),
+            ("python3 ./bench dashboard-job auto --only windows", "./bench"),
+            ("git add scripts/dashboard_job.py android/bench/run_cell.py", None),
+            ("nohup python3 scripts/dashboard_job.py auto", None),       # its child has a line of its own
             ("", None)):
         got = dp.driver_script(args)
         ok(got == want, f"driver_script({args[:70]}…) = {got}")
     posts = [dp.is_post(a) for a in ("python3 /x/scripts/dashboard_post.py d", "python3 -X dev scripts/dashboard_post.py d", "vim scripts/dashboard_post.py",
                                      "python3 scripts/dashboard_post_selftest.py", "ssh build-host python3 scripts/dashboard_post.py d", "")]
     ok(posts == [True, True, False, False, False, False], f"is_post: only a process that runs dashboard_post.py ({posts})")
+    blank = os.path.join(tmp, "a  bench", "dashboard_post.py")
+    write(blank, "")
+    ok(dp.is_post(f"python3 {blank} results/raw/d"), "is_post: a post under a path with a blank is one")
 
     print("--- (ix) a: origin/main 2 commits ahead, the disk summary the sitting's rebuild: fast-forward, commit, push")
     b, r, w, raw = repo("ff-a")
@@ -625,6 +633,31 @@ def ff_cases(tmp, tools):
        and f"no fast-forward of main {h0[:8]}..{w1[:8]} (1 commit): a sitting or a campaign driver runs from this "
            f"checkout (pid {drv.pid}: scripts/dashboard_job.py)" in row["note"],
        f"d: exit {rc}, the commit on the HEAD it found, the note names the driver ({row['note'][-120:]})")
+
+    print("--- (ix) d2: what a finished firing left running (--leftover) holds no post; a real sitting beside it does")
+    for sits in (False, True):
+        b, r, w, raw = repo(f"ff-d2 {int(sits)}")       # a checkout under a path with a blank
+        h0 = at(b)
+        w1 = windows_results(w)
+        s = sitting(raw, 24)
+        write(os.path.join(b, "scripts", "dashboard_job.py"), STUB_DRIVER)
+        run = [subprocess.Popen([sys.executable, script, "auto", *more], cwd=b) for script, *more in (
+            [["scripts/dashboard_job.py", "--no-retake", "--leftover", "windows"]]
+            + ([[os.path.join(b, "scripts", "dashboard_job.py"), "--only", "s26"]] if sits else []))]
+        try:
+            rc, out = post_in(b, s, sw_on)
+        finally:
+            for one in run:
+                one.kill()
+                one.wait()
+        row = last_row(b)
+        if sits:
+            ok(rc == 1 and at(b, "HEAD~1") == h0 and remote_main(r) == w1
+               and f"(pid {run[1].pid}: scripts/dashboard_job.py auto --only s26)" in row["note"],
+               f"d2: a sitting beside a leftover: exit {rc}, no fast-forward, the note names the sitting ({row['note'][-120:]})")
+        else:
+            ok(rc == 0 and at(b, "HEAD~1") == w1 and remote_main(r) == at(b),
+               f"d2: a leftover alone: exit {rc}, fast-forwarded, committed and pushed ({row['note'][:120]})")
 
     print("--- (ix) e: fast-forwarded, then held: the disk summary put back byte for byte")
     b, r, w, raw = repo("ff-e")

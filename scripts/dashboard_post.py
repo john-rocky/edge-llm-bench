@@ -105,7 +105,7 @@ from build_summary import cpu_cap_drop_of, platform_of  # noqa: E402
 from render_leaderboard import shallow_cap  # noqa: E402
 from session_check import load_records, parse_time, read_session, short  # noqa: E402
 import switches  # noqa: E402
-from running_script import script_words  # noqa: E402
+from running_script import process_cwd, script_words  # noqa: E402
 
 CHECKER = os.path.join(ROOT, "scripts", "session_check.py")
 SWITCH_REL = "ops/autopilot/switch.json"
@@ -1553,36 +1553,26 @@ DRIVER_SCRIPTS = ("dashboard_job.py", "autopilot.py", "bench_matrix_mac.sh", "be
 DRIVER_BENCH = ("matrix", "dashboard-job", "autopilot", "profile", "regress")
 
 
-def driver_script(args):
+def driver_script(args, cwd=None):
     """The script of a process that is a sitting or a campaign driver, read from its argv text (ps
     args): the script it runs (running_script.script_words, the job's rule too), when that is one of
     DRIVER_SCRIPTS or `bench` followed by one of DRIVER_BENCH; else None."""
-    script, *rest = script_words(args) or [""]
+    script, *rest = script_words(args, (*DRIVER_SCRIPTS, "bench"), cwd) or [""]
     # a dry run measures nothing and writes no campaign: it is no sitting to keep main still for (2026-12-21 09:42:
     # a stacker's `dashboard_job.py m4max --dry-run` held the fast-forward, and the post's push was refused)
     if "--dry-run" in rest:
         return None
     base = os.path.basename(script)
+    # what a finished firing leaves running (`dashboard_job.py auto ... --leftover PLATFORM`): its code is loaded and it commits
+    # through the post's lock, so no post and no firing waits for it
+    if base == "dashboard_job.py" and "--leftover" in rest:
+        return None
     return script if base in DRIVER_SCRIPTS or (base == "bench" and rest and rest[0] in DRIVER_BENCH) else None
 
 
 def is_post(args):
     """Whether a process (its argv text) is a post: `python3 …/dashboard_post.py …`."""
-    return os.path.basename((script_words(args) or [""])[0]) == "dashboard_post.py"
-
-
-def process_cwd(pid):
-    """A live process's working directory (/proc on Linux, lsof on macOS), or None."""
-    try:
-        return os.readlink(f"/proc/{pid}/cwd")
-    except OSError:
-        pass
-    try:
-        p = subprocess.run(["lsof", "-a", "-p", str(pid), "-d", "cwd", "-Fn"], capture_output=True,
-                           text=True, timeout=60)
-    except (OSError, subprocess.TimeoutExpired):
-        return None
-    return next((ln[1:] for ln in p.stdout.splitlines() if ln.startswith("n/")), None)
+    return os.path.basename((script_words(args, ("dashboard_post.py",)) or [""])[0]) == "dashboard_post.py"
 
 
 def running_drivers(top, entering=()):
@@ -1614,7 +1604,7 @@ def running_drivers(top, entering=()):
     root = os.path.realpath(top)
     found = []
     for pid, (_, args) in sorted(procs.items()):
-        script = None if pid in mine else driver_script(args)
+        script = None if pid in mine else driver_script(args, lambda pid=pid: process_cwd(pid))
         if not script:
             continue
         rest = args.split(script, 1)[1]

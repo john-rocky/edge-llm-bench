@@ -363,7 +363,8 @@ def pgrep(pattern):
     lines = []
     for ln in out.splitlines():
         pid, _, args = ln.strip().partition(" ")
-        if pid.isdigit() and int(pid) not in mine and any(running_script.runs(args, name) for name in pattern.split("|")):
+        if pid.isdigit() and int(pid) not in mine and any(
+                running_script.runs(args, name, lambda pid=pid: running_script.process_cwd(pid)) for name in pattern.split("|")):
             lines.append(ln.strip())
     return lines
 

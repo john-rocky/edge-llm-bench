@@ -5,10 +5,13 @@ A process runs its program, or, when that is an interpreter, the first word behi
 else in the line is text: an ssh client whose remote command names run_cell.py, an editor, a grep, a text given to a program. A
 wrapper (gtimeout, a shell given its program with -c) is none either: what it started has a line of its own.
 
-The words of the text are split at blanks, so a script or an interpreter under a path with a blank in it is not recognized.
+`ps` prints a blank inside a path like the ones between the words. So where the first word is no file and the line names a
+script that is looked for, the path is taken as far as there is a file of that name on this computer.
 """
+import itertools
 import os
 import re
+import subprocess
 
 INTERPRETER = re.compile(r"^(?:(?P<python>python[0-9.]*|Python)|(?P<shell>bash|sh|zsh)|(?P<env>env))$")
 # one-letter flags whose value is the next word (python3 -X dev, bash -eo pipefail, env -u NAME), and the long ones
@@ -18,8 +21,50 @@ LONG_VALUE = {"python": ("--check-hash-based-pycs",), "shell": ("--rcfile", "--i
 NO_SCRIPT = {"python": "cm", "shell": "cs", "env": ""}
 
 
-def script_words(args):
-    """The words of an argv text from the script the process runs on: [script, its arguments...], [] when it runs none."""
+GAP = "\0"      # a blank inside a path, while the text is split
+
+
+def script_words(args, names=(), cwd=None):
+    """The words of an argv text from the script the process runs on: [script, its arguments...], [] when it runs none. NAMES: the
+    files that are looked for; one of them may lie under a path with a blank. CWD() gives the process's working directory."""
+    words = _words(args)
+    if not any(name in args for name in names) or (words and os.path.basename(words[0]) in names):
+        return words
+    text = whole_path(args, 0, None)            # the program, an interpreter mostly; a bare name is a command, no path
+    words = _words(text)
+    if words and len(words) < len(text.split()):
+        text = whole_path(text, [m.start() for m in re.finditer(r"\S+", text)][-len(words)], cwd)
+        words = _words(text)
+    return [w.replace(GAP, " ") for w in words]
+
+
+def whole_path(text, at, cwd):
+    """TEXT with the blanks inside the path that begins at AT as GAPs, when a file is there; without a file as it is."""
+    if not text.startswith("/", at) and not cwd:
+        return text
+    folder = "/" if text.startswith("/", at) else cwd() or "/"
+    for word in itertools.islice(re.finditer(r"\S+", text[at:]), 12):
+        path = text[at:at + word.end()]
+        if os.path.isfile(os.path.join(folder, path)):
+            return text[:at] + path.replace(" ", GAP) + text[at + word.end():]
+    return text
+
+
+def process_cwd(pid):
+    """A live process's working directory (/proc on Linux, lsof on macOS), or None."""
+    try:
+        return os.readlink(f"/proc/{pid}/cwd")
+    except OSError:
+        pass
+    try:
+        p = subprocess.run(["lsof", "-a", "-p", str(pid), "-d", "cwd", "-Fn"], capture_output=True,
+                           text=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return next((ln[1:] for ln in p.stdout.splitlines() if ln.startswith("n/")), None)
+
+
+def _words(args):
     toks = args.split()
     i = 0
     while i < len(toks):
@@ -53,9 +98,9 @@ def script_words(args):
     return []
 
 
-def runs(args, name):
+def runs(args, name, cwd=None):
     """Whether the process with this argv text runs `name`: a script or program by the end of its path ("run_cell.py",
     "scripts/ortgenai_mac.py"), with the words that follow it when there are some ("yardstick run")."""
-    words = script_words(args)
     program, *rest = name.split()
+    words = script_words(args, (os.path.basename(program),), cwd)
     return bool(words) and ("/" + words[0]).endswith("/" + program) and words[1:1 + len(rest)] == rest
