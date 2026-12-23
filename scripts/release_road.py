@@ -5,12 +5,16 @@
   python3 scripts/release_road.py status                  # one line per release
   python3 scripts/release_road.py drop RELEASE [--why W]  # take its lines beside the pin out, in one commit
   python3 scripts/release_road.py retry RELEASE           # try again what waits for a person
+  python3 scripts/release_road.py take llama.cpp-b13642   # this build of llama.cpp next, not the newest one
 
 RELEASE is <runtime>-<version>, a folder of logs/releases/ (litert-lm-v0.21.0). A tick can be started at any time and twice:
 one runs at a time, and each step is done once. Design: releases/README.md, "The release road".
 
-  read     the release index and the pins as they are on origin/main, and the newest named releases of llama.cpp, ExecuTorch
-           and MLX (scripts/release_watch.py --json). A version newer than its pin gets a folder and a STATE.json
+  read     the release index and the pins as they are on origin/main, the newest named releases of ExecuTorch and MLX, and
+           llama.cpp (scripts/release_watch.py --json; llama_build). A version newer than its pin gets a folder and a
+           STATE.json, but one version of a runtime a week: while the last one is beside the pin for less than seven days, or
+           was found less than seven days ago and still has to get there, a newer one waits (turn). A build of llama.cpp that a
+           person named (`take`) does not wait
   prepare  scripts/version_trigger.py run at origin/main: on the page host (ops/local-paths.json, page_host and page_host_dir),
            or here without those keys. The request comes back whole, with a list of its files' sums, or not at all. A connection
            that is cut costs nothing: the next look, or the next tick, finds the same run there
@@ -76,10 +80,13 @@ PINS = "android/engine-pins.json"
 MAC_PINS = "ops/beside-pins.json"
 WORKFLOW = ".github/workflows/data-pipeline.yml"
 SWITCH = "the switch beside_auto"
+LLAMA = "llama.cpp"
+NAMED_REL = os.path.join(STATES_REL, "named.json")      # the build of llama.cpp that `take` named, until it has its folder
 FOUND = "found on main"             # not by this script's push: it never takes such lines out by itself
 SWITCH_BUILDS = (PINS, MAC_PINS)    # where the switch may add the new release's own builds, beside its lines
 NOTHING_TO_RUN = 11             # version_trigger.py run: a release was found, and no line would run beside its pin
 TRIES = 3                       # the first and two more for one cause, then a person
+A_VERSION_EACH = datetime.timedelta(days=7)     # a runtime gets another version beside the pin this long after the last one
 ROUNDS = 4                      # how often one tick makes the patch again because main moved under it
 NIGHTS = 2                      # a phone's first nights that decide about the lines
 FOLLOW_DAYS = 21                # two weekly rounds and some days: after that the numbers are as whole as they get
@@ -574,19 +581,71 @@ class Road:
 
     # ------------------------------------------------------------ read
 
-    def upstream(self):
+    def named(self):
+        """{runtime: the version a person named for it (`take`)}, until it has its folder."""
+        path = os.path.join(self.top, NAMED_REL)
+        return read(path) if os.path.exists(path) else {}
+
+    def turn(self, known, runtime):
+        """The first day another version of RUNTIME may go beside the pin by itself, or None when it may today. It counts from the day
+        the last one got there, whoever named it: its nights would be over before they began. One that has not got there yet keeps
+        its place as long, from the day it was found."""
+        last = max((step["at"][:10] for r in known.values() if r.runtime == runtime
+                    for step in [r.step("landed") or (None if r.state.get("closed") else r.step("found"))] if step), default=None)
+        first = datetime.date.fromisoformat(last) + A_VERSION_EACH if last else datetime.date.min
+        return first if first > now().date() else None
+
+    def llama_build(self, found, known, tip):
+        """FOUND with the build of llama.cpp the road goes on with. In this order: the one a person named (`take`), at once; while the
+        last one has its week, that one; the project's newest named release, when it is newer than the pin and than what was here;
+        and when it has named none for a week, its newest build that is a day old. It names one every few weeks, and several builds
+        come out a day."""
+        builds, facts = found.pop("llama_builds", {}), found.setdefault("releases", {})
+        release, about = found.pop(LLAMA, None), facts.pop(LLAMA, None) or {}
+        key = lambda version: self.vt.version_key(LLAMA, version)        # noqa: E731
+        mine = [r for r in known.values() if r.runtime == LLAMA and r.round == 1]
+        before = max([self.llama_pin(tip), *(r.version for r in mine)], key=key)
+        last = max((r for r in mine if not r.state.get("closed")), key=lambda r: key(r.version), default=None)
+        pick = last and (last.version, last.state.get("facts") or {})
+        wait, wanted = self.turn(known, LLAMA), self.named().get(LLAMA)
+        if wanted in builds.get("builds", {}):
+            pick = wanted, builds["builds"][wanted]
+        else:
+            if wanted:
+                self.notes.append(f"{LLAMA} {wanted} cannot be had yet: {builds.get('not_read', {}).get(wanted, 'the finder did not name it')}"[:200])
+            if release and key(release) > key(before):
+                if wait:
+                    self.notes.append(f"{LLAMA} {release} ({about.get('release')}) waits: one new version a week, the next from {wait}")
+                else:
+                    pick = release, about
+            elif release and not wait and about.get("published_at", "9")[:10] <= str(now().date() - A_VERSION_EACH):
+                newest = builds.get("newest")
+                if not newest:
+                    found.setdefault("not_read", {})[LLAMA] = builds.get("not_read", {}).get("the newest build", "the finder did not name it")
+                elif key(newest) > key(before):
+                    pick = newest, builds["builds"][newest]
+        if pick:
+            found[LLAMA], facts[LLAMA] = pick
+        return found
+
+    def llama_pin(self, commit):
+        return json.loads(self.show(commit, "environment.lock.json"))["arms"][LLAMA]["tag"]
+
+    def upstream(self, tip, known):
         """What `version_trigger.py --upstream` reads: the newest version of each runtime that could be read now."""
         path, why = os.path.join(self.top, STATES_REL, "upstream.json"), "the finder wrote no file"
         if os.path.exists(path):
             os.remove(path)         # never an old answer
         try:
-            p = subprocess.run([sys.executable, "-B", os.path.join(self.top, "scripts", "release_watch.py"), "--json", path], cwd=self.top,
-                               stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", timeout=900)
+            wanted = [self.named()[LLAMA]] if LLAMA in self.named() else []
+            p = subprocess.run([sys.executable, "-B", os.path.join(self.top, "scripts", "release_watch.py"), "--json", path,
+                                "--llama-builds", *wanted], cwd=self.top, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", timeout=900)
             if p.returncode not in (0, 1):
                 why = f"the finder ended with exit {p.returncode}"
         except (OSError, subprocess.TimeoutExpired) as e:
             why = type(e).__name__
         found = read(path) if os.path.exists(path) else dict(not_read={"any other runtime": why})
+        found = self.llama_build(found, known, tip)
         for runtime, why in sorted(found.get("not_read", {}).items()):
             self.notes.append(f"the newest release of {runtime} is not known: {why}"[:200])
         return found
@@ -1467,16 +1526,28 @@ class Road:
             self.notes.append(f"comparisons not written for the page (exit {rc}): {why[:160]}")
         del self._page
 
-    def entries(self, known, runtime, row, version, out_on):
+    def entries(self, known, runtime, row, version, out_on, facts=None):
         """The release's entry in KNOWN, made when it is new. One that was prepared while some platforms did not have it gets a
         further one once more of them do and its own lines are on main; not when a person took the lines of one out."""
         mine = sorted((r for r in known.values() if r.release == f"{runtime}-{version}"), key=lambda r: r.round)
         last = mine[-1] if mine else None
         had = last.request.get("out_on") if last and last.step("landed") else None
+        if not mine:
+            newest = max((r.version for r in known.values() if r.runtime == runtime), key=lambda v: self.vt.version_key(runtime, v), default=None)
+            if newest and self.vt.version_key(runtime, version) < self.vt.version_key(runtime, newest):
+                return                  # an older one than was here already: nothing to compare any more
+            wait = self.turn(known, runtime)
+            if wait and self.named().get(runtime) != version:
+                self.notes.append(f"{runtime} {version} waits: one new version a week, the next from {wait}")
+                return
         if not mine or (had and not any(r.state.get("closed") for r in mine) and (out_on is None or set(out_on) - set(had))):
             rel = Release(self.top, runtime, version, last.round + 1 if last else 1)
             rel.save()
             rel.did("found", pinned=row["pinned"], **({"out_on": ", ".join(out_on)} if out_on else {}))
+            if facts:
+                rel.save(facts=facts)   # another build is the newest one in an hour
+            if self.named().get(runtime) == version:
+                write(os.path.join(self.top, NAMED_REL), {k: v for k, v in self.named().items() if k != runtime})
             known[rel.name] = rel
             mine.append(rel)
         for rel in mine:
@@ -1485,12 +1556,12 @@ class Road:
     def tick(self):
         """-> (exit code, the words of the ledger line)."""
         tip = self.fetch()
-        upstream = self.upstream()
-        rows, index = self.scan(tip, upstream)
         known = {r.name: r for r in self.releases()}
+        upstream = self.upstream(tip, known)
+        rows, index = self.scan(tip, upstream)
         for runtime, row in rows.items():
-            for version, out_on in self.vt.releases_of(row):
-                self.entries(known, runtime, row, version, out_on)
+            for version, out_on in sorted(self.vt.releases_of(row), key=lambda r: self.vt.version_key(runtime, r[0]), reverse=True):
+                self.entries(known, runtime, row, version, out_on, (upstream.get("releases") or {}).get(runtime))
         newest = {}
         for rel in known.values():
             v = newest.setdefault(rel.runtime, rel.version)
@@ -1518,7 +1589,7 @@ class Road:
         # a release that was taken out is still newer than its pin: say that, and how it comes back
         out = [f"{rel.name}: closed, {rel.state['closed']}; `python3 scripts/release_road.py retry {rel.name}` starts again with it"
                for rel in known.values() if rel.state.get("closed") and rel.round == 1 and rel.version == newest[rel.runtime]
-               and rel.version in [v for v, _ in self.vt.releases_of(rows.get(rel.runtime, {}))]]
+               and (rel.runtime == LLAMA or rel.version in [v for v, _ in self.vt.releases_of(rows.get(rel.runtime, {}))])]
         return int(held), "; ".join([*parts, *(n for n in self.notes if steady(n) not in old)]) or "; ".join(out) or "no release newer than its pin"
 
 
@@ -1556,6 +1627,24 @@ def find(top, name):
     return Release(top, m[1], m[2], int(m[3] or 1))
 
 
+def take(top, release, again=False):
+    """The next version of llama.cpp is RELEASE -> what comes of it, in words."""
+    m = re.fullmatch(r"llama\.cpp-(b\d+)", release)
+    if not m:
+        raise SystemExit(f"{release!r}: want llama.cpp-BUILD (llama.cpp-b13642); the other runtimes are taken as they are released")
+    road = Road(top)
+    known = {r.name: r for r in road.releases()}
+    key = lambda version: road.vt.version_key(LLAMA, version)        # noqa: E731
+    pinned = road.llama_pin("HEAD")
+    if key(m[1]) <= key(pinned):
+        raise SystemExit(f"{release} is not newer than the pinned {pinned}")
+    there = max((r.version for r in known.values() if r.runtime == LLAMA), key=key, default=None)
+    if there and key(there) >= key(m[1]) and not again:
+        raise SystemExit(f"{release}: {LLAMA}-{there} was there already, and an older build is not compared after a newer one")
+    write(os.path.join(top, NAMED_REL), {**road.named(), LLAMA: m[1]})
+    return f"{release}: the next tick takes it"
+
+
 def main(argv=None):
     if argv is None and sys.argv[1:2] == ["_there"]:
         return prepare_there(os.path.abspath(sys.argv[2]))
@@ -1571,6 +1660,8 @@ def main(argv=None):
     d.add_argument("--dry-run", action="store_true")
     r = sub.add_parser("retry", help="try again what waits for a person")
     r.add_argument("release")
+    n = sub.add_parser("take", help="this build of llama.cpp next, not the newest one")
+    n.add_argument("release", metavar="llama.cpp-BUILD")
     args = ap.parse_args(argv)
     top = os.path.realpath(args.root)
     if args.command == "status":
@@ -1588,8 +1679,13 @@ def main(argv=None):
             if args.command == "tick":
                 ledger(top, started, t0, "BUSY", "another tick was still at work", 0)
             return 0 if args.command == "tick" else 1
+        if args.command == "take":
+            print(take(top, args.release))
+            return 0
         if args.command == "retry":
             rel = find(top, args.release)
+            if rel.state.get("closed") and rel.runtime == LLAMA:
+                take(top, rel.release, again=True)      # that build, not the newest one of today
             if rel.state.get("closed"):         # from the start: a new preparation, a new word
                 n = 1
                 while os.path.exists(os.path.join(rel.folder, f"before-{n}")):

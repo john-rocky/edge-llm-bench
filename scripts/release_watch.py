@@ -16,12 +16,15 @@ name (llama.cpp: the build b<number> of the same commit, which has the binaries)
 "v1.2.0", "published_at": ..., "archives": {asset name: {"bytes", "sha256"} as GitHub states them}}}; "not_read": {runtime:
 why}. The other names of WATCHED stand beside them with the newest final version that one of their places has. The four are
 what version-trigger acts on, so they stay with the named GitHub release; the table also asks Maven for ExecuTorch, which can have a
-version there before it has a release. A runtime that could not be read stands there alone, never with an older version. The file is
+version there before it has a release. A runtime that could not be read stands there alone, never with an older version. With
+--llama-builds the object also has "llama_builds": {"newest": llama.cpp's newest build that is a day old and has its files, "builds":
+{build: as in "releases"}, "not_read": {what: why}}, for that build and for each TAG (b13642) named after the option. The file is
 written whole or not at all. Exit codes with --json: 0 every runtime was read, 1 one was not (the file has the others), 2 nothing
 was written.
 """
 import argparse
 from concurrent.futures import ThreadPoolExecutor
+import datetime
 import json
 import os
 import re
@@ -129,6 +132,49 @@ LLAMA_ARCHIVES = {"android-arm64": "llama-{tag}-bin-android-arm64.tar.gz", "linu
                   "macos-arm64": "llama-{tag}-bin-macos-arm64.tar.gz", "windows-x64": "llama-{tag}-bin-win-cpu-x64.zip"}
 
 
+def llama_files(page, name=None):
+    """What --json says of a build of llama.cpp from the answer about its release PAGE: the named release it belongs to, when it
+    came out, its archives with the sums GitHub gives. NotRead while the page lacks one of LLAMA_ASSETS: the binaries come some
+    minutes after the tag."""
+    build = page["tag_name"]
+    there = {a.get("name"): a for a in page.get("assets") or [] if a.get("state", "uploaded") == "uploaded"}
+    lacks = [n for n in (x.format(tag=build) for x in LLAMA_ASSETS) if n not in there]
+    if lacks:
+        raise NotRead(f"{f'{name} is {build}, whose' if name else f'the {build}'} release page lacks {', '.join(lacks)}")
+    known = dict.fromkeys(x.format(tag=build) for x in (*LLAMA_ASSETS, *LLAMA_ARCHIVES.values()))
+    return {"release": name, "published_at": page.get("published_at"), "archives": {
+        n: {"bytes": there[n].get("size"), "sha256": there[n]["digest"][7:]} for n in known
+        if n in there and re.fullmatch(r"sha256:[0-9a-f]{64}", str(there[n].get("digest")))}}
+
+
+def llama_builds(asked=()):
+    """llama.cpp's newest build that is a day old and has its files, and each build ASKED for ("b13642"), of any age -> {"newest":
+    build, "builds": {build: what llama_files says}, "not_read": {what: why}}. Several builds come out a day; what is wrong with
+    one is mostly known, and mended in the next, within a day."""
+    day_old = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    out, whys = {"builds": {}, "not_read": {}}, []
+    try:
+        pages = [p for p in ask(f"{LLAMA}/releases?per_page=100") if re.fullmatch(r"b\d+", str(p.get("tag_name"))) and not p.get("draft")
+                 and str(p.get("published_at")) <= day_old]
+        for page in sorted(pages, key=lambda p: -int(p["tag_name"][1:])):
+            try:
+                out["builds"][page["tag_name"]] = llama_files(page)
+                out["newest"] = page["tag_name"]
+                break
+            except NotRead as e:
+                whys.append(str(e))
+        else:
+            raise NotRead(whys[0] if whys else f"{LLAMA}/releases lists no build that is a day old")
+    except (NotRead, AttributeError, KeyError, TypeError, ValueError) as e:
+        out["not_read"]["the newest build"] = str(e)
+    for build in asked:
+        try:
+            out["builds"][build] = llama_files({**ask(f"{LLAMA}/releases/tags/{build}"), "tag_name": build})
+        except (NotRead, AttributeError, KeyError, TypeError, ValueError) as e:
+            out["not_read"][build] = str(e)
+    return out
+
+
 def llama_build():
     """(build, what "releases" says of it) for the newest named release of llama.cpp. It publishes two kinds: several
     b-builds a day, prereleases with the binaries, and named releases (v0.7.0, 2026-10-15) with notes and nothing to install. The named release is followed; its build is the b-tag on the same commit. It is not there yet while
@@ -143,15 +189,7 @@ def llama_build():
     if not builds:
         raise NotRead(f"{name} has no build on its commit yet (no b-tag on {sha[:9]})")
     build = f"b{max(builds)}"
-    page = ask(f"{LLAMA}/releases/tags/{build}")
-    there = {a.get("name"): a for a in page.get("assets") or [] if a.get("state", "uploaded") == "uploaded"}
-    lacks = [n for n in (x.format(tag=build) for x in LLAMA_ASSETS) if n not in there]
-    if lacks:
-        raise NotRead(f"{name} is {build}, whose release page lacks {', '.join(lacks)}")
-    named = dict.fromkeys(x.format(tag=build) for x in (*LLAMA_ASSETS, *LLAMA_ARCHIVES.values()))
-    return build, {"release": name, "published_at": published, "archives": {
-        n: {"bytes": there[n].get("size"), "sha256": there[n]["digest"][7:]} for n in named
-        if n in there and re.fullmatch(r"sha256:[0-9a-f]{64}", str(there[n].get("digest")))}}
+    return build, dict(llama_files({**ask(f"{LLAMA}/releases/tags/{build}"), "tag_name": build}, name), published_at=published)
 
 
 # Repairs that a maker puts on main without a release: the files that decide how our model files come out (Core AI's export of
@@ -322,9 +360,13 @@ def newest():
     return {**out, "not_read": not_read}
 
 
-def write_newest(path):
-    """--json: PATH whole, or as it was -> the exit code."""
+def write_newest(path, builds=None):
+    """--json: PATH whole, or as it was -> the exit code. BUILDS: also "llama_builds", with these builds besides the newest."""
     found = newest()
+    if builds is not None:
+        found["llama_builds"] = llama_builds(builds)
+        for what, why in found["llama_builds"]["not_read"].items():
+            print(f"llama.cpp, {what}: not read: {why}")
     for runtime in (*FOLLOWED, *(line.name for line in others())):
         name = found["releases"].get(runtime, {}).get("release")
         print(f"{runtime}: {found[runtime]}{f' ({name})' if name else ''}" if runtime in found
@@ -349,9 +391,12 @@ def write_newest(path):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--json", metavar="FILE", help="write the newest versions into FILE instead of printing the table")
+    ap.add_argument("--llama-builds", nargs="*", metavar="TAG", help="with --json: also llama.cpp's newest build, and these")
     args = ap.parse_args(argv)
+    if args.llama_builds is not None and not (args.json and all(re.fullmatch(r"b\d+", tag) for tag in args.llama_builds)):
+        ap.error("--llama-builds goes with --json and takes build tags (b13642)")
     if args.json:
-        return write_newest(args.json)
+        return write_newest(args.json, args.llama_builds)
     rows = look()
     print(f"{'arm':22} {'pinned':18} {'latest':12}  action")
     print("-" * 100)

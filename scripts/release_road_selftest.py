@@ -62,9 +62,14 @@ FINDER = """import json
 from pathlib import Path
 import sys
 newest = Path({newest!r})
-found = json.loads(newest.read_text()) if newest.exists() else dict(not_read={{"llama.cpp": "no answer in 60 s"}})
+found = json.loads(newest.read_text()) if newest.exists() else dict(not_read={{"llama.cpp": "no answer in 60 s"}}, llama_builds=dict(not_read={{"the newest build": "no answer in 60 s"}}))
+found.setdefault("releases", {{"llama.cpp": dict(release="v1.2.0", published_at="2026-01-01T00:00:00Z", archives={{}})}} if newest.exists() else {{}})
+asked = sys.argv[sys.argv.index("--llama-builds") + 1:]
+tags = [found["llama.cpp"], *asked] if newest.exists() else []
+found.setdefault("llama_builds", dict(newest=tags and tags[0], builds={{tag: dict(archives={{}}, release=None) for tag in tags}}, not_read={{}}))
+found["llama_builds"].setdefault("builds", {{}}).update({{tag: dict(archives={{}}, release=None) for tag in asked}})
 Path(sys.argv[sys.argv.index("--json") + 1]).write_text(json.dumps(found))
-sys.exit(int("not_read" in found))
+sys.exit(int(not newest.exists()))
 """
 # the page host: the command line runs here, in a home of its own
 SSH = """#!/bin/bash
@@ -886,12 +891,94 @@ def stuck_build(w):
     assert "build was not on the phone on 2 nights" in w.tick() and w.beside() == 0
 
 
+def older(w, days, name=NAME):
+    """What the state of a release says of its steps happened DAYS days earlier."""
+    path = w.top / rr.STATES_REL / name / "STATE.json"
+    state = read(path)
+    for step in state["steps"].values():
+        step["at"] = str(datetime.datetime.fromisoformat(step["at"]) - datetime.timedelta(days=days))
+    put(w.top, path.relative_to(w.top), state)
+
+
+@case()
+def one_a_week(w):
+    """a runtime gets one new version a week: a newer one waits until the last one is beside the pin for seven days"""
+    w.switch(beside_auto=True)
+    w.tick()
+    first = vts.index_data()
+    newer = json.loads(json.dumps(first).replace("0.21.0", "0.22.0"))
+    for platform, versions in newer["latest"].items():
+        first["latest"][platform].update(versions)
+    first["releases"] += newer["releases"]
+    w.push({"releases/index.json": first})
+    put(w.temp, "recorded.json", json.loads(json.dumps(vts.engine_pins(NEW)).replace("0.21.0", "0.22.0")))
+    older(w, 6)
+    said = w.tick()
+    day = datetime.date.today() + datetime.timedelta(days=1)
+    assert f"litert-lm v0.22.0 waits: one new version a week, the next from {day}" in said and w.beside() == 3 and not w.state.get("closed"), said
+    assert "waits: one new version" not in w.tick() and not w.folder.with_name("litert-lm-v0.22.0").exists()
+    older(w, 1)
+    w.tick()
+    assert w.state["closed"] == "v0.22.0 is out" and len(rr.rows_out(w.on_main(CELLS), "litert-lm", "v0.22.0")[1]) == 3
+
+
+@case()
+def builds(w):
+    """llama.cpp: a named release first, its newest build when none was named for a week, one a week; `take` names one that does not wait"""
+    base, found = w.top / rr.STATES_REL, read(w.newest)
+    folders = lambda: sorted(p.name[len("llama.cpp-"):] for p in base.glob("llama.cpp-*"))      # noqa: E731
+    closed = lambda tag: read(base / f"llama.cpp-{tag}/STATE.json").get("closed")               # noqa: E731
+    days = lambda ago: f"{TODAY - datetime.timedelta(days=ago)}T10:00:00Z"                      # noqa: E731
+    plain = dict(archives={}, release=None)
+
+    def tick(newest, release="b100", named=30):
+        """The project's newest build and newest named release, which came out NAMED days ago -> the ledger's words. Whatever the exit:
+        these builds have no archive that could be had."""
+        put(w.temp, "newest.json", {**found, "llama.cpp": release, "llama_builds": dict(newest=newest, builds={newest: plain}, not_read={}),
+                                    "releases": {"llama.cpp": dict(release="v1.4.0", published_at=days(named), archives={})}})
+        subprocess.run([sys.executable, "-B", str(SCRIPTS / "release_road.py"), "--root", str(w.top), "tick"], cwd=w.temp, env=w.env,
+                       stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return w.ledger()[-1]["reason"]
+
+    tick("b300", named=6)                   # a release was named this week: no build in between
+    assert folders() == []
+    tick("b300", named=7)
+    assert folders() == ["b300"] and read(base / "llama.cpp-b300/STATE.json")["facts"] == plain
+    assert "b301" not in tick("b301") and folders() == ["b300"]
+    # the build under way is the one that is prepared, whatever is the newest by then
+    shutil.rmtree(base / "llama.cpp-b300/inputs")
+    w.road("retry", "llama.cpp-b300")
+    tick("b302")
+    assert read(base / "llama.cpp-b300/inputs/upstream.json")["llama.cpp"] == "b300"
+    day = TODAY + datetime.timedelta(days=7)
+    assert f"llama.cpp b305 (v1.4.0) waits: one new version a week, the next from {day}" in tick("b310", "b305", 1) and folders() == ["b300"]
+    older(w, 7, "llama.cpp-b300")
+    tick("b310", "b305", 1)
+    assert folders() == ["b300", "b305"] and closed("b300") == "b305 is out" and not closed("b305")
+    # a person's does not wait, and has its week then
+    assert "the next tick takes it" in w.road("take", "llama.cpp-b307") and folders() == ["b300", "b305"]
+    tick("b310", "b305", 1)
+    assert folders() == ["b300", "b305", "b307"] and closed("b305") == "b307 is out" and read(base / "named.json") == {}
+    tick("b320")
+    assert folders() == ["b300", "b305", "b307"] and not closed("b307")
+    for wrong, words in (("llama.cpp-b301", "an older build is not compared after a newer one"), ("litert-lm-v0.22.0", "want llama.cpp-BUILD"),
+                         ("llama.cpp-b100", "is not newer than the pinned b100")):
+        assert words in w.road("take", wrong, rc=1), wrong
+    # closed and tried again: that build, though there are newer ones
+    state = read(base / "llama.cpp-b307/STATE.json")
+    put(base, "llama.cpp-b307/STATE.json", {**state, "closed": "taken out"})
+    w.road("retry", "llama.cpp-b307")
+    tick("b320")
+    assert folders() == ["b300", "b305", "b307"] and "found" in read(base / "llama.cpp-b307/STATE.json")["steps"]
+
+
 @case()
 def newer(w):
     """a release that a newer one overtakes gives its place"""
     w.switch(beside_auto=True)
     w.tick()
     assert w.beside() == 3
+    older(w, 7)
     index = json.loads(json.dumps(vts.index_data()).replace("0.21.0", "0.22.0"))
     first = vts.index_data()
     for platform, versions in index["latest"].items():
@@ -1127,7 +1214,7 @@ def two_at_once(w):
     put(w.temp, "recorded.json", json.loads(json.dumps(vts.engine_pins(NEW)).replace("v0.21.0", "v0.22.0")))
     w.switch(beside_auto=True)
     out = w.road("tick")
-    assert "litert-lm-v0.21.0: v0.22.0 is out" in out and out.count("preparing at") == 1 and w.beside() == 0, out
+    assert not w.folder.exists() and out.count("preparing at") == 1 and w.beside() == 0, out
     assert len(rr.rows_out(w.on_main(CELLS), "litert-lm", "v0.22.0")[1]) == 3, out
     for log in (w.temp / "here/runs").glob("*/log"):
         assert "litert-lm-v0.22.0" in log.read_text() and "litert-lm-v0.21.0" not in log.read_text(), log.read_text()

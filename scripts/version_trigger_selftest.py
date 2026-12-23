@@ -3,6 +3,7 @@
 (scripts/release_watch.py --json): its GitHub is a made-up server on 127.0.0.1."""
 
 import contextlib
+from datetime import datetime, timedelta, timezone
 import hashlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import io
@@ -353,6 +354,28 @@ def finder(temp, case):
             os.environ, PATH=f"{slow}{os.pathsep}{os.environ.get('PATH', '')}"):
         assert "no answer in 0.3 s" in release_watch.newest()["not_read"]["executorch"] and time.monotonic() - t0 < 10
     case("a server that says nothing is given up after a time")
+    hub.llama("v1.3.0", "b300", one)
+    pages = [json.loads(hub.files["/api/repos/ggml-org/llama.cpp/releases/tags/b300"])]
+    pages[0]["published_at"] = "2026-12-16T09:00:00Z"
+    files = {n: hub.files[f"/ggml-org/llama.cpp/releases/download/b300/{n}"] for n in archives}
+    archives = {n: {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()} for n, data in files.items()}
+    hub.llama("v1.3.0", "b299", one)
+    pages += [json.loads(hub.files["/api/repos/ggml-org/llama.cpp/releases/tags/b299"]), {"tag_name": "b301", "assets": [], "published_at": "2026-12-16T09:30:00Z"}, {"tag_name": "v1.3.0"}]
+    pages[1]["published_at"] = "2026-12-16T08:00:00Z"
+    pages.append({**pages[0], "tag_name": "b302", "published_at": f"{datetime.now(timezone.utc) - timedelta(hours=23):%Y-%m-%dT%H:%M:%SZ}"})
+    hub.api("ggml-org/llama.cpp/releases", pages)
+    more = temp / "with-builds.json"
+    ask = [sys.executable, "-B", str(SCRIPTS / "release_watch.py"), "--json", str(more), "--llama-builds"]
+    said = run([*ask, "b299", "b298"], temp, 1, hub.env)
+    found = read(more)["llama_builds"]
+    assert found["newest"] == "b300" and set(found["builds"]) == {"b300", "b299"}, found
+    assert found["builds"]["b300"] == {"release": None, "published_at": "2026-12-16T09:00:00Z", "archives": archives}
+    assert "404" in found["not_read"]["b298"] and "llama.cpp, b298: not read: " in said
+    assert read(file).keys().isdisjoint({"llama_builds"}) and run([*ask, "v1.3.0"], temp, 2, hub.env)
+    hub.api("ggml-org/llama.cpp/releases", [{"tag_name": "b301", "assets": [], "published_at": "2026-12-16T09:30:00Z"}])
+    run(ask, temp, 1, hub.env)
+    assert "newest" not in read(more)["llama_builds"] and "the b301 release page lacks" in read(more)["llama_builds"]["not_read"]["the newest build"]
+    case("--llama-builds names the newest build that has its files, neither one of today nor one whose files are still coming, and each build asked for")
     root = temp / "repo"
     result = run([sys.executable, "-B", str(TRIGGER), "scan", "--root", str(root), "--index", str(temp / "nothing.json"),
                   "--upstream", str(file)], temp)
