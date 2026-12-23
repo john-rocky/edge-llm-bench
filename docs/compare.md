@@ -187,6 +187,10 @@ Other programs are also watched while an engine runs. When they take more than 1
 count, that start does not count, and its round runs once more at the end, with both engines. When a row still lacks a
 start, no engine is called faster, the command exits with 2, and its last line names the engine and the task.
 
+What this cannot see: an engine that something else slowed down in every one of its starts, without using much of the
+processor, looks the same as a slower engine. An engine that reports its speeds a little too high looks like a faster one.
+When a result surprises you, run the command again at another time.
+
 Two words change this:
 
 - `--quick` starts each engine once. The report then has the numbers and their ratio, and does not say who is faster.
