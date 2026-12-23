@@ -174,6 +174,9 @@ class LabPhones(unittest.TestCase):
             self.assertEqual({r["conditions"]["countedPass"] for r in rows}, {2})
             self.assertEqual({r["conditions"]["restBeforeSecondPassSeconds"] for r in rows}, {120})
             self.assertTrue(all(r["metrics"]["harnessStamp"].endswith("+two-pass") for r in rows))
+            # what an order on a phone's CPU asks a record for: the form, the cores and, in the command, the threads
+            self.assertEqual({(r["conditions"]["cpuSetupForm"], r["conditions"]["cpuAffinity"]) for r in rows}, {(cell.CPU_SETUP_FORM, "none")})
+            self.assertEqual({" -t 4 " in f"{r['conditions']['engineCommand']} " for r in rows}, {job["runtime"] == "llama.cpp"})
             self.assertEqual({(self.tmp / (job["stem"] + "-records") / r["provenance"]["decodedText"]).read_text() for r in rows},
                              {REPLY})
             self.assertEqual(len({r["id"] for r in rows}), 2 * count)
@@ -186,6 +189,16 @@ class LabPhones(unittest.TestCase):
                 self.assertEqual(rows[0]["provenance"]["twoPassScriptSha256"], pushed["llama_two_pass.sh"])
                 self.assertEqual(rows[0]["provenance"]["requestSha256"], pushed["short-chat.http"])
                 self.assertEqual(rows[0]["engineVersion"], LLAMA)
+
+    def test_a_benchmark_row_names_its_cores_and_its_command_too(self):
+        job, = self.plan("android litert-lm org/m native-benchmark-1024x256 backend=cpu file=m.litertlm context-tokens=2048 runs=1\n")
+        _, _, rows = self.records(job, [litert_console(rates=((480.0, 60.0),), steps=()).replace("Processed 20 tokens", "Processed 1024 tokens")
+                                        .replace("Processed 128 tokens", "Processed 256 tokens")] * 2)
+        self.assertTrue(rows)
+        for r in rows:
+            c = r["conditions"]
+            self.assertEqual((c["cpuSetupForm"], c["cpuAffinity"]), (cell.CPU_SETUP_FORM, "none"))
+            self.assertIn("litert_lm_advanced_main", c["engineCommand"])
 
     def test_a_side_build_says_in_the_servers_log_which_device_it_ran_on(self):
         job = self.plan()[3]

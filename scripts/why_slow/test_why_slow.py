@@ -1199,7 +1199,7 @@ class Launches(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             build = os.path.join(tmp, "llama-b1")
             os.makedirs(build)
-            for name in ("llama-bench", "llama-cli", "libggml-cpu-x.so"):
+            for name in ("llama-bench", "llama-cli", "llama-server", "libggml-cpu-x.so"):
                 OnThePhone.write(os.path.join(build, name), name, 0o755)
             pins = os.path.join(tmp, "pins.json")
             OnThePhone.write(pins, '{\n  "android_pins": {}\n}\n')

@@ -16,6 +16,7 @@ import run_campaign as campaign  # noqa: E402
 import run_cell as cell  # noqa: E402
 
 sys.path.insert(0, os.path.join(cell.ROOT, "scripts"))
+import build_summary  # noqa: E402
 import device_ids  # noqa: E402
 import hold_eta  # noqa: E402
 import render_leaderboard  # noqa: E402
@@ -153,6 +154,10 @@ class LlamaOnTheCpu(unittest.TestCase):
         self.assertEqual(({r["campaign"] for r in sitting}, day), ({"c25"}, "2026-12-25"))
 
 
+LITERT_BENCH = ("BenchmarkInfo:\n  Time to first token: 1.2 s\n    Prefill Turn 1: Processed 1024 tokens in 1s duration.\n"
+                "      Prefill Speed: 480.0 tokens/sec.\n    Decode Turn 1: Processed 256 tokens in 1s duration.\n      Decode Speed: 60.0 tokens/sec.\n")
+
+
 class Commands(unittest.TestCase):
     def test_executorch_gets_four_threads_from_every_program_on_the_cpu(self):
         for task, model in ((SHORT, QWEN), (LONG, QWEN), (LONG, GEMMA), (NATIVE, QWEN)):
@@ -255,6 +260,11 @@ class Commands(unittest.TestCase):
     def test_the_same_numbers_stand_where_they_are_read(self):
         # the start an order asks for
         self.assertAlmostEqual(1 - phone_settings.CLOCK_BACK, render_leaderboard.START_DROP / 100)
+        # the threads an order asks for: the number each engine is given here, no number for the others
+        self.assertLessEqual(set(phone_settings.THREADS), set(render_leaderboard.THREADS))
+        for engine, asked in render_leaderboard.THREADS.items():
+            given = phone_settings.threads(engine, "cpu")
+            self.assertEqual(asked, (str(given),)) if given else self.assertIn("default", asked, engine)
 
 
 class Records(unittest.TestCase):
@@ -319,6 +329,22 @@ class Records(unittest.TestCase):
             for more, want in (([], None), (["--ubatch", "60"], 60)):
                 rows, _, _ = self.run_main(["--runtime", "llama.cpp", "--task", task, *more], phone=PIXEL_8A, mask="f0")
                 self.assertEqual({r["conditions"].get("ubatch") for r in rows}, {want}, (task, more))
+
+    def test_a_record_names_the_cores_and_the_threads_an_order_asks_for(self):
+        for args, phone, mask, threads in ((["--runtime", "llama.cpp", "--task", SHORT], PIXEL_8A, "f0", "4"),
+                                           (["--runtime", "llama.cpp", "--task", NATIVE], PIXEL_8A, "f0", "4"),
+                                           (["--runtime", "litert-lm", "--backend", "cpu", "--task", SHORT], PIXEL_8A, "none", "default"),
+                                           (["--runtime", "litert-lm", "--backend", "cpu", "--task", NATIVE], PIXEL_8A, "none", "default"),
+                                           (["--runtime", "litert-lm", "--backend", "gpu", "--task", NATIVE], PIXEL_8A, "none", "default"),
+                                           (["--runtime", "litert-lm", "--backend", "cpu", "--task", SHORT], S26, "f0", "default")):
+            rows, _, _ = self.run_main(args, phone=phone, mask="f0", console=bench if "llama.cpp" in args else LITERT_BENCH)
+            self.assertTrue(rows)
+            for r in rows:
+                c = r["conditions"]
+                self.assertEqual(c["cpuSetupForm"], cell.CPU_SETUP_FORM)
+                self.assertTrue(all(x["engineCommand"] for x in c.get("launches") or [c]), args)
+                self.assertEqual(build_summary.cpu_setup_of(r), (mask, threads), (args, phone))
+                self.assertIn(threads, render_leaderboard.THREADS[args[1]])
 
     def test_a_cpu_launch_waits_for_the_clock(self):
         args = ["--runtime", "llama.cpp", "--task", NATIVE]
