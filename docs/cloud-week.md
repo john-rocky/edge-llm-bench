@@ -37,6 +37,8 @@ This measures one model, Qwen3.5 0.8B, on one Galaxy S26: about 10 phone minutes
 
 For an iPhone, add `--device iphone16pro-18-3`: Qwen3 1.7B in LiteRT-LM, llama.cpp and MLX (Swift package) on an iPhone 16 Pro, about 14 phone minutes and 1.18 dollars, 2.41 dollars at most, with 3.0 GB of model files.
 
+To see a whole run without an account or `gcloud`, `./bench cloud-week --first --stand-in` runs the real program with the real list against a stand-in for Google's services on your own computer, in about a minute: the page, the short text and the last line say that these are made-up numbers from the stand-in.
+
 The last line of the output says how it ended and where the page is.
 
 The short text lies beside the page, in `digest.txt`. The output itself holds no speed.

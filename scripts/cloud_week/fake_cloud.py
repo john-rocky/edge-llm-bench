@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Cloud Storage, Device Run and the Hugging Face Hub on this computer, for the tests of ./bench cloud-week (test_week.py).
+"""Cloud Storage, Device Run and the Hugging Face Hub on this computer, for the tests of ./bench cloud-week (test_week.py) and for
+./bench cloud-week --first --stand-in (stand_in.py).
 
 A job runs the repository's real ddp_cell.sh in a folder of its own, with engines that only print. The storage allows
 get, list and create, as the smallest account does. `paid` holds every session that really began: what a cloud bills.
@@ -389,16 +390,16 @@ class Fake:
             {"rfilename": name, "lfs": {"sha256": hashlib.sha256(data).hexdigest(), "size": len(data)}} for name, data in holds.items()]}
 
     # ------------------------------------------------------------ the command
-    def start(self, settings, *arguments):
-        """./bench cloud-week as a process of its own."""
+    def start(self, settings, *arguments, cwd=None, **more):
+        """./bench cloud-week as a process of its own, started in cwd (else in the folder of the services), with more variables."""
         pins = self.folder / "pins.json"
         pins.write_text(json.dumps(self.pins))
         env = {**os.environ, "PATH": f"{self.tools}:{os.environ['PATH']}", "FAKE_CLOUD": self.url, "FAKE_PINS": str(pins),
                "BENCH_STORAGE_ENDPOINT": self.url, "BENCH_DEVICERUN_ENDPOINT": f"{self.url}/v1alpha", "BENCH_PROJECTS_ENDPOINT": f"{self.url}/v1",
                "BENCH_HUB_ENDPOINT": self.url, "BENCH_RELEASES_INDEX": self.index,
-               "BENCH_ANDROID_BIN_DIR": str(self.bin), "PYTHONUNBUFFERED": "1"}
+               "BENCH_ANDROID_BIN_DIR": str(self.bin), "PYTHONUNBUFFERED": "1", **more}
         return subprocess.Popen([sys.executable, __file__, "week", "--settings", str(settings), *arguments], env=env,
-                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, cwd=self.folder)
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, cwd=cwd or self.folder)
 
     def week(self, settings, *arguments):
         """(exit code, everything it printed)"""

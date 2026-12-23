@@ -46,6 +46,7 @@ other-programs.local.txt
 # ./bench cloud-week: your settings name your project and bucket, the results hold speeds
 cloud-week.json
 cloud-week-results/
+cloud-week-stand-in*/
 cloud-daily.json
 cloud-daily-results/
 cloud-week-news.txt

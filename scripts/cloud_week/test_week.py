@@ -2246,6 +2246,60 @@ class TellTest(unittest.TestCase):
             self.assertEqual(self.again(DAY), (True, "news\n"))
 
 
+class StandInTest(unittest.TestCase):
+    """./bench cloud-week --first --stand-in as a reader starts it: the real program and the real list, in a folder of the reader's."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory(prefix="reader-")
+        self.addCleanup(folder.cleanup)
+        self.here, self.temp = Path(folder.name, "here"), Path(folder.name, "temp")
+        self.here.mkdir()
+        self.temp.mkdir()
+        # a reader whose own project is set: none of it may take part
+        self.env = {**os.environ, "TMPDIR": str(self.temp), "PYTHONUNBUFFERED": "1", "BENCH_CLOUD_PROJECT": "a-real-project",
+                    "BENCH_CLOUD_BUCKET": "a-real-bucket"}
+
+    def start(self):
+        command = [sys.executable, os.path.join(settings.ROOT, "bench"), "cloud-week", "--first", "--stand-in"]
+        return subprocess.Popen(command, cwd=self.here, env=self.env, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                start_new_session=True)
+
+    def test_two_at_once_each_end_with_a_page_and_a_text_that_say_they_are_made_up(self):
+        for process in [self.start() for _ in range(2)]:
+            text = process.communicate(timeout=280)[0]
+            self.assertEqual(process.returncode, 0, text)
+            self.assertIn("run 0001: complete", text)
+            self.assertNotIn("a-real-", text)
+            last = text.splitlines()[-1]
+            self.assertTrue(last.startswith("cloud-week: made-up numbers from the stand-in: "), text)
+            page, short = (self.here / re.search(rf" {kind}: ([^;]+);", last)[1] for kind in ("page", "text"))
+            self.assertRegex(page.read_text(), r"<body[^>]*><p [^>]*>MADE-UP NUMBERS FROM THE STAND-IN\.")
+            self.assertTrue(short.read_text().startswith("Made-up numbers from the stand-in: "), short.read_text())
+            self.assertNotIn("made-up-bucket", short.read_text(), "no address that leads nowhere")
+        self.assertEqual(sorted(path.name for path in self.here.iterdir()), ["cloud-week-stand-in", "cloud-week-stand-in-2"])
+        self.assertEqual(list(self.temp.iterdir()), [], "nothing is left beside the reader's folder")
+
+    @unittest.skipIf(os.geteuid() == 0, "root may write everywhere")
+    def test_in_a_folder_that_cannot_be_written_to_it_says_so_in_one_line(self):
+        self.here.chmod(0o500)
+        self.addCleanup(self.here.chmod, 0o700)
+        process = self.start()
+        text = process.communicate(timeout=60)[0]
+        self.assertEqual((process.returncode, len(text.splitlines())), (1, 1), text)
+        self.assertIn("cloud-week: no folder can be made here (Permission denied)", text)
+
+    def test_stopped_by_hand_it_leaves_nothing(self):
+        process = self.start()
+        for line in process.stdout:
+            if " run 0001" in line:
+                break
+        os.killpg(process.pid, signal.SIGINT)
+        text = process.communicate(timeout=60)[0]
+        self.assertEqual(process.returncode, 1, text)
+        self.assertIn("stopped, and nothing of it is left", text)
+        self.assertEqual((list(self.here.iterdir()), list(self.temp.iterdir())), ([], []), text)
+
+
 def all_tests():
     classes = unittest.defaultTestLoader.loadTestsFromModule(sys.modules[__name__])
     return [test for tests in classes for test in tests]

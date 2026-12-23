@@ -993,12 +993,15 @@ def arguments(argv):
     ap.add_argument("--settings", default=settings.FILE)
     ap.add_argument("--first", action="store_true", help="one phone, one model, LiteRT-LM and llama.cpp in turns")
     ap.add_argument("--device", help="with --first: the phone (default: the first one of the settings)")
+    ap.add_argument("--stand-in", action="store_true", help="with --first: see a whole run without an account; made-up numbers")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--stop", action="store_true")
     ap.add_argument("--fetch", action="store_true", help="this-mac: download by day what its night needs")
     args = ap.parse_args(argv)
     if args.device and not args.first:
         ap.error("--device goes with --first; a weekly run takes the devices of the settings")
+    if args.stand_in and sorted(argv) != ["--first", "--stand-in"]:
+        ap.error("--stand-in goes with --first and nothing else")
     return args
 
 
@@ -1007,6 +1010,9 @@ def main(argv=None):
     if schedule and {"--install-schedule", "--remove-schedule", "--schedule-status"} & set(argv):
         return schedule.main(argv)
     args = arguments(argv)
+    if args.stand_in:
+        import stand_in
+        return stand_in.main()
     try:
         s = settings.load(args.settings, args.dry_run)
     except SystemExit as exc:
