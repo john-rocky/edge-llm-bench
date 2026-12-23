@@ -142,7 +142,7 @@ An archive of `engines` is a `.tar.gz` with the Android programs `litert_lm_main
 
 With the default list, one build of your own adds about 17 dollars to a week. Set `"dollars_per_week": {"normal": 55, "release": 70}` for it, or the limit leaves some of its rows out.
 
-A nightly build can be measured too, but the command does not find it by itself: after each build, copy the archive into your bucket and write its address and sha256 into `engines`, always with the label `nightly`. The records name it `own-nightly-` and the first 8 digits of the sha256. The page compares it with the release beside it. A number that is lower than in the run before is told too, with what the release read beside both.
+A nightly build can be measured too, but the command does not find it by itself: after each build, copy the archive into your bucket and write its address and sha256 into `engines`, always with the label `nightly`. The records name it `own-nightly-` and the first 8 digits of the sha256. The page compares it with the release beside it. A number that is lower than in the run before is told too, with what the release read beside both, and the text says when `nightly` is another archive than before.
 
 A list for the iPhone needs the names, sizes and sha256 of its model files beside it, in `other.files.json`, as [ours](../matrices/ddp-iphone-weekly-v1.files.json) has them. Its rows can set `runs`, `context-tokens`, `cool-wait`, `backend` and `turns`. A row that asks for anything else, for example `ynnpack=1`, is not measured: the command names the row and the setting before it sends a job, and ends with exit code 1.
 

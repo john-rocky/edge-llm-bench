@@ -1599,6 +1599,7 @@ class WeekTest(unittest.TestCase):
             self.fake.ahead += 7 * DAY
         self.assertRegex(told, r"prompt speed with Tiny on the Galaxy S26 \(cloud\), CPU: 520 with \w{8} \(\d+ \w+\), 410 tokens per second with \w{8} \(\d+ \w+\), 21 % lower; "
                                r"the release beside it, v0\.21\.0, read 401 both times")
+        self.assertRegex(told, r"The own build nightly is another archive than on \d+ \w+ 20\d\d \(\w{8}, before \w{8}\)\.")
         self.assertNotEqual(set(self.folder.glob("*/log/*-news-*.txt")), news)
 
     def test_a_first_run_between_two_weeks_hides_no_lost_number(self):

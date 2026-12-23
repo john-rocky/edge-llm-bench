@@ -743,14 +743,16 @@ class HistoryPage(unittest.TestCase):
         """It is no slower than the release, so beside it nothing has changed; and somebody has to hear of it."""
         text, changes = self.nightly((130, 100, "aaaa1111"), (102, 100, "bbbb2222"))
         self.assertTrue(text.startswith("Lower than in the run before: LiteRT-LM (own build nightly) decode with Qwen 3 0.6B on the Galaxy S26 (cloud), GPU: 130 with aaaa1111 "
-                                        "(9 Dec), 102 tokens per second with bbbb2222 (16 Dec), 22 % lower; the release beside it, v0.21.0, read 100 both times.\n"
-                                        "LiteRT-LM v0.21.0 on Galaxy S26 (cloud), 16 December 2026"), text)
+                                        "(9 Dec), 102 tokens per second with bbbb2222 (16 Dec), 22 % lower; the release beside it, v0.21.0, read 100 both times. The own build nightly is "
+                                        "another archive than on 9 December 2026 (bbbb2222, before aaaa1111).\nLiteRT-LM v0.21.0 on Galaxy S26 (cloud), 16 December 2026"), text)
         self.assertIn("othing else changed (", text)
         self.assertEqual((changes["changed"], changes["tell"], changes["open"], [(c["metric"], c["own_build"], c["before"]["value"], c["now"]["value"], c["tell"]) for c in changes["moved"]]),
                          (False, True, [], [("decode_tps", "nightly", 130, 102, True)]))
+        self.assertEqual(changes["other_archives"], [{"own_build": "nightly", "build": "bbbb2222", "before": "aaaa1111", "seen_on": "2026-12-09"}])
         page = self.page()
         self.assertIn("<h3>Your own build against the one of the run before: 1</h3>", page)
         self.assertIn("Your own build against the one of the run before</a>: 1 number lower, 0 higher.", page)
+        self.assertIn("The own build nightly is another archive than on 9 December 2026 (bbbb2222, before aaaa1111).</p>", page)
 
     def test_when_a_build_of_ones_own_has_not_moved(self):
         a, b, c = "aaaa1111", "bbbb2222", "cccc3333"
@@ -772,6 +774,7 @@ class HistoryPage(unittest.TestCase):
             with self.subTest(what):
                 text, changes = self.nightly(*weeks, limit=limit)
                 self.assertEqual(([c["change_pct"] for c in changes["moved"]], any(c["tell"] for c in changes["moved"])), (moved, tell), text)
+                self.assertEqual("another archive than on" in text, weeks[-1][2] != weeks[-2][2])
                 self.assertEqual(bool(moved), "than in the run before: " in text)
                 self.assertEqual("without" in what and bool(moved), "; no release was measured beside both." in text)
                 self.assertEqual("no further" in what and bool(moved), "; one version can move as far there from one night to the next." in text)

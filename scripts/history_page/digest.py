@@ -6,7 +6,7 @@ import collections
 import standings as S
 from changed import MIN_RUNS
 from names import device_name, own_build, same_version, version_key, version_name
-from news import CALLED, FIRST_ANSWERS, list_row
+from news import CALLED, FIRST_ANSWERS, before_run, list_row
 from regression_rule import SPREAD_FLAG
 from words import (METRIC, change_words, day, days, few_runs, how_measured, listing, natural_change, not_decided_yet, number, plural, sentence,
                    shorter, speed_name, task_name, task_words, why_no_order, processor_of, with_version)
@@ -22,14 +22,17 @@ def text(data, link=""):
         lost = [m for m in data["missing"] if not m["never"]]
         return _with_link(" ".join([empty_reason(data), *([lost_line(data, lost)] if lost else [])]), link) + "\n"
     found, own = data["changes"], own_lines(data)
+    said = {c["line"]["own"] for c in (*found["new"], *found["moved"])} | {own_build(m["version"]) for m in data["missing"]}
+    archives = archives_line(data, said)        # the others stand in the line of their build
     released = [c for c in found["new"] if not c["line"]["own"]]
     if not released and not found["versions"]:
         first = list(filter(None, (confirmed_line(data), failed_line(data, True), " ".join(own))))
-        return "\n".join(filter(None, (*first, quiet_line(data), link))) + "\n" if first else _with_link(quiet_line(data), link) + "\n"
+        quiet = _joined(quiet_line(data), archives)
+        return "\n".join(filter(None, (*first, quiet, link))) + "\n" if first else _with_link(quiet, link) + "\n"
     worse, better = ([c for c in released if (c["pct"] < 0) is side] for side in (True, False))
     changes_ = [_joined(change_line(data, worse, "worse"), confirmed_line(data), failed_line(data, True)), change_line(data, better, "better")]
     waits, back = told(data), back_line(data)
-    open_, rest = _joined(open_line(data), still_line(data, short=True)), [unlike_line(data), versions(data), _joined(not_run(data), failed_line(data, False))]
+    open_, rest = _joined(open_line(data), still_line(data, short=True)), [_joined(unlike_line(data), archives), versions(data), _joined(not_run(data), failed_line(data, False))]
     standing = _joined(f"{opening(data)}. {headline(data)}", "" if released else sentence(_joined(*state(data))))
 
     def lines():
@@ -443,6 +446,23 @@ def moved_line(data, items):
             + (f" {plural(numbers(more), 'more number')} like this." if more else ""))
 
 
+def other_archives(data, but=()):
+    """Labels stay and the builds behind them change: {label: the build, the one of the run before, its day}, without the labels `but`."""
+    out = {}
+    for line in data["lines"]:
+        new = line["current"]
+        if line["own"] and line["own"] not in but and new["sitting"] in data["last"] and (before := before_run(line, data["last"])):
+            old = before[-1]
+            if old["engine"] != new["engine"] and (line["own"] not in out or old["time"] > out[line["own"]][2]):
+                out[line["own"]] = version_name(new["engine"]), version_name(old["engine"]), old["time"], old["captured"]
+    return {label: (new, old, seen) for label, (new, old, _, seen) in sorted(out.items())}
+
+
+def archives_line(data, but=()):
+    return " ".join(f"The own build {label} is another archive than on {day(seen)} ({new}, before {old})."
+                    for label, (new, old, seen) in other_archives(data, but).items())
+
+
 def own_lines(data):
     """A line for each build of one's own that got faster or slower than the release beside it, that moved since the run before, or that
     gave no number."""
@@ -457,13 +477,14 @@ def own_lines(data):
     for c in data["changes"]["moved"]:
         moved[c["line"]["own"]].append(c)
         builds[c["line"]["own"]]
-    out = []
+    out, labels = [], {line["own"] for line in data["lines"] if line["own"]}
     for label, (items, lost) in sorted(builds.items()):
         worse, better = ([c for c in items if (c["pct"] < 0) is side] for side in (True, False))
         parts = [lost_line(data, lost)] if lost else []
         parts.append(change_line(data, worse, "worse"))
         parts.append(f"{plural(numbers(better), 'number')} got better." if worse and better else change_line(data, better, "better"))
         parts += [moved_line(data, [c for c in moved[label] if (c["pct"] < 0) is side]) for side in (True, False)]
+        parts.append(archives_line(data, labels - {label}))
         out.append(" ".join(filter(None, parts)))
     return out
 
@@ -580,6 +601,7 @@ def changes(data):
             "still": [{**_cell(data, c), "tell": c["tell"], **({"said": confirmed_words(c)} if c["tell"] else {})} for c in found["still"]],
             "back": [{**_cell(data, c), "tell": c["tell"], "said": was_words(c), "was": c["back"]} for c in found["back"]],
             "moved": [{**_cell(data, c), "tell": c["tell"]} for c in found["moved"]],
+            "other_archives": [{"own_build": label, "build": new, "before": old, "seen_on": seen} for label, (new, old, seen) in other_archives(data).items()],
             "not_comparable": [{k: v for k, v in _cell(data, c).items() if k not in ("direction", "worse", "change_pct")} for c in found["unlike"]],
             "new_versions": [{"runtime": rt, "version": new, "before": sorted(old)} for (rt, new), old in sorted(found["versions"].items())],
             "without_number": [{"device": m["device"], "device_name": _plain_name(data, m["device"]),

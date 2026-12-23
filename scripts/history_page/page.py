@@ -535,6 +535,8 @@ def changed(data):
                      "again under the same version.</p>")
     if found["moved"]:
         out.append(change_block(data, f"Your own build against the one of the run before: {digest.numbers(found['moved'])}", found["moved"]))
+    if other := digest.archives_line(data):
+        out.append(f"<p>{esc(other)}</p>")
     if found["gaps"]:
         out.append(f"<h3>{f'Distance to the other runtimes, where it moved' if data['subject'] else 'Another runtime is ahead now'}: "
                    f"{len(found['gaps'])}</h3>{gap_table(data, found['gaps'])}")
