@@ -254,6 +254,11 @@ class FloorShort(Exception):
     back; the text has the figures."""
 
 
+class BuildShort(FloorShort):
+    """Every run left tonight launches a side build that is not on the phone (§13): nothing started, the line not joined; the
+    evening step or a person brings the build."""
+
+
 class NoRoom(Exception):
     """A phone's own firing waited in the phone's line (§13) past the latest start its release_by leaves for the
     anchor phase and one part: it has left the line; the text names what it waited behind."""
@@ -2437,7 +2442,7 @@ def line_room(schedule, key, dev, args, deadline, now=None):
     another process's, so a run that only lacks space counts). With a release_by, until the anchor phase and that run
     (first_need: the measured lengths where the logs have them) still end by it, less GATE_RESERVE_S; without one, the
     busy window. The tag is None when nothing is left this firing can run. NoSend, the line not joined, when what is
-    left waits for a send the no-send window does not allow."""
+    left waits for a send the no-send window does not allow; BuildShort when it lacks its side build."""
     now = now or datetime.datetime.now()
     info = {"window_halves": True} if dev.get("split") else {}
     phone = None
@@ -2455,6 +2460,9 @@ def line_room(schedule, key, dev, args, deadline, now=None):
         held = [f"{p.tag}: {s.why}" for p, s in states if s.word == HELD_BACK]
         if held:
             raise NoSend(f"no part left to run now: {'; '.join(held)}: the line not joined")
+        lacks = [f"{p.tag}: {s.why}" for p, s in states if s.word == NO_BUILD]
+        if lacks:       # not "nothing left": the week still lacks these
+            raise BuildShort(f"no part left to run now: {'; '.join(lacks)}: the line not joined")
         return now, 0.0, NOTHING_LEFT, None
     if deadline is None:
         window = float(schedule.get("retry", {}).get("busy_window_minutes", 120)) * 60

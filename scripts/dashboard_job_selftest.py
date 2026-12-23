@@ -7574,6 +7574,24 @@ def told_cases(tmp, dj):
     ok(tries == [dj.EXIT_ABORTED, dj.EXIT_OK] and len(camps) == 4 == len(set(camps)) and nb.retakes() == ["done"],
        f"retakes: one that is tried again on its day never runs in the refused try's campaign ({tries}; {camps})")
 
+    # --- runs that lack their side build are left, not done: the firing says so
+    nb.stage(nb.anchors, nb.a, nb.b, nb.x)
+    lacking = {"/data/local/tmp/llmbench/engines/v0.0.1/litert_lm_advanced_main": ""}
+    out = {}
+    for name, files in (("all", (nb.a, nb.b, nb.x)), ("two", (nb.b, nb.x))):
+        nb.builds = {f: lacking for f in files}
+        code, made, reasons = nb.fire(night)
+        out[name] = code, made, [r["verdict"] for r in nb.ledger], sum("side build not on the phone" in r for r in reasons)
+    nb.builds = {}
+    nb.retake(monday, a1)
+    code, made, reasons = nb.fire(night, no_retake=False, android_side_builds_missing=lambda serial, files, *a, **k: {
+        f: lacking for f in files if os.path.basename(f).startswith("retake")})
+    out["retake"] = code, made, [r["verdict"] for r in nb.ledger], sum("side build not on the phone" in r for r in reasons)
+    ok(out["all"] == (dj.EXIT_DEVICE, [], ["DEVICE"], 1) and out["two"] == (dj.EXIT_OK, ["anchors", "a"], ["OK"], 1)
+       and out["retake"] == (dj.EXIT_OK, ["anchors", "a", "b", "x"], ["DEVICE", "OK"], 1) and nb.retakes() == ["pending"],
+       f"side build: a firing whose runs all lack theirs ends as DEVICE with a line, a retake that lacks one gives the night to the "
+       f"week's runs, and neither reads as done ({out})")
+
 
 def night_cases(tmp, dj):
     """§13 beyond the line: measured lengths from older logs, the free-space floor during a part, the no-send window
