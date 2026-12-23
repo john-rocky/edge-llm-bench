@@ -26,6 +26,21 @@ def registry():
             if tag.endswith("-snapdragon")}
 
 
+def problem(tag, entry):
+    """What is wrong with the two values of a build's entry, "" when nothing is. A release that is not in SCRIPT was entered by a program,
+    which read them in that release's own script: then the form is all that can be held here. An entry without them is a build for the CPU
+    alone; test_every_list_names_a_build_that_has_them holds that no list runs it elsewhere."""
+    said, known = entry.get("script_settings"), SCRIPT.get(tag.removesuffix("-snapdragon"))
+    if known:
+        return "" if said == {"threads": known[0], "GGML_HEXAGON_OPPOLL": known[1]} else f"{tag}: {said}, its script passes {known}"
+    if said is None:
+        return ""
+    threads, poll = said.get("threads"), said.get("GGML_HEXAGON_OPPOLL", "")
+    right = set(said) == {"threads", "GGML_HEXAGON_OPPOLL"} and type(threads) is int and threads > 0 and (
+        poll is None or type(poll) is str and re.fullmatch(r"\d+", poll))
+    return "" if right else f"{tag}: {said} is not a number of threads and a poll value"
+
+
 def command(tag, task, two_pass, backend):
     return cell.engine_command("llama.cpp", backend, "/m/x.gguf", task, "/p/x.txt", 128, None, 2048,
                                engine_dir=f"{cell.ENGINES_DIR}/{tag}", two_pass=two_pass)[0]
@@ -41,13 +56,30 @@ class ScriptSettingsTests(unittest.TestCase):
 
     def test_the_registry_says_what_each_releases_script_passes(self):
         self.assertIn("b13368-snapdragon", registry())
-        for tag, entry in registry().items():
-            threads, poll = SCRIPT[tag.removesuffix("-snapdragon")]     # a new release: read its script, add it above
-            self.assertEqual(entry.get("script_settings"), {"threads": threads, "GGML_HEXAGON_OPPOLL": poll}, tag)
+        self.assertEqual([said for tag, entry in registry().items() if (said := problem(tag, entry))], [])
+
+    def test_a_new_releases_entry_is_held_to_its_form(self):
+        def said(tag, **values):
+            return problem(tag, {"script_settings": values} if values else {})
+        new, old = "b99999-snapdragon", "b13368-snapdragon"
+        for poll in (None, "0", "1", "20"):
+            self.assertEqual(said(new, threads=4, GGML_HEXAGON_OPPOLL=poll), "")
+        self.assertEqual(said(new), "", "a build for the CPU alone")
+        for wrong in (dict(threads="4", GGML_HEXAGON_OPPOLL=None), dict(threads=0, GGML_HEXAGON_OPPOLL=None), dict(threads=4),
+                      dict(threads=4, GGML_HEXAGON_OPPOLL=1), dict(threads=4, GGML_HEXAGON_OPPOLL="on"),
+                      dict(threads=4, GGML_HEXAGON_OPPOLL=None, more=1), dict(GGML_HEXAGON_OPPOLL="1")):
+            self.assertIn("is not a number of threads and a poll value", said(new, **wrong), wrong)
+        # a release whose script was read by hand stays compared with what it says
+        self.assertEqual(said(old, threads=4, GGML_HEXAGON_OPPOLL=None), "")
+        self.assertIn("its script passes", said(old, threads=6, GGML_HEXAGON_OPPOLL=None))
+        self.assertIn("its script passes", said(old))
 
     def test_every_launch_and_its_record_have_the_builds_own_values(self):
-        for tag in registry():
-            threads, poll = SCRIPT[tag.removesuffix("-snapdragon")]
+        for tag, entry in registry().items():
+            if "script_settings" not in entry:
+                self.assertRaises(cell.NoScriptSettings, command, tag, "short-chat", True, "gpu")
+                continue
+            threads, poll = entry["script_settings"]["threads"], entry["script_settings"]["GGML_HEXAGON_OPPOLL"]
             for backend in ("gpu", "npu"):
                 for task, two_pass in TASKS:
                     said = re.findall(r" -t (\d+)\b", command(tag, task, two_pass, backend))
