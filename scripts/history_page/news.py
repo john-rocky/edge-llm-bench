@@ -874,6 +874,19 @@ def reason_text(reason):
     return REASONS.get(reason) or (reason.replace("-", " ").replace("_", " ") if " " not in reason else reason)
 
 
+def _device_of(folder, sitting):
+    """The device of a sitting as its records name it. A night that measured nothing has none: then as the records of the other nights of
+    this device do, or its rows would stand there as those of a second device. Where those name two (two Macs that write into one folder
+    are both "this-mac"), nobody knows whose night it was."""
+    session = folder.sessions.get(sitting, {})
+    named = session.get("device_identifier") or next((r["device"] for r in folder.rows if r["campaign"] == sitting), "")
+    if named:
+        return named
+    nights = {name for name, other in folder.sessions.items() if other.get("device") and other["device"] == session.get("device")}
+    found = {r["device"] for r in folder.rows if r["campaign"] in nights}
+    return found.pop() if len(found) == 1 else session.get("device") or ""
+
+
 def missing(folder, lines, last):
     """Rows that gave no number in the last run: [{device, runtime, processor, model, label, file, task, version, why, never}]. A row that failed or
     was skipped is none of them where the run has a number of the same version for it. Where only another version has one, the
@@ -899,9 +912,7 @@ def missing(folder, lines, last):
         platform = platform_of(session)
         if not platform:
             platform = next((r["platform"] for r in folder.rows if r["campaign"] == sitting), "")
-        ident = session.get("device_identifier") or next(
-            (r["device"] for r in folder.rows if r["campaign"] == sitting), session.get("device") or "")
-        return platform, ident, _arms(folder, sitting, platform, arm, model_id, task, line == "FAILURES.txt", gone[sitting]) if line else [arm]
+        return platform, _device_of(folder, sitting), _arms(folder, sitting, platform, arm, model_id, task, line == "FAILURES.txt", gone[sitting]) if line else [arm]
 
     def add(sitting, arm, model_id, file, task, why, beside=None, line="", listed=False, second=False, never=False):
         platform, ident, arms = place(sitting, arm, model_id, task, line)

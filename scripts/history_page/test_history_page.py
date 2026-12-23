@@ -607,6 +607,24 @@ class HistoryPage(unittest.TestCase):
         self.again(200)
         self.assertNotIn("beside other programs", self.page())       # a load that is not on record is none
 
+    def test_a_night_that_measured_nothing_is_a_night_of_the_same_device(self):
+        """A Mac's session names its device only in the records. Two starts that wrote none, then one that measured a row of three."""
+        rows = [f"mac litert-lm litert-community/{model} {HEAD}" for model in ("Qwen3-0.6B", "Qwen3-1.7B", "Qwen3-4B")]
+        def night(day, measured, left, mac="Mac16,9"):
+            name = self.results.session(day, measured, run="0001", phone={"modelIdentifier": mac, "systemName": "macOS", "systemVersion": "27.0"},
+                                        device="this-mac", device_name="this Mac", platform="mac", device_identifier=None,
+                                        rows_without_number=[{"row": row, "reason": "the hours of the settings are over"} for row in left])
+            os.rename(os.path.join(self.results.path, "raw", name), os.path.join(self.results.path, "raw", f"{day}-cloud-week-this-mac-mac"))
+        night("2026-12-21", [], rows)
+        night("2026-12-22", [], rows)
+        night("2026-12-23", [("litert-lm", "v0.21.0", 100, 1000)], rows[1:])
+        text, changes = self.digest()
+        self.assertEqual([row["model"] for row in changes["without_number"]], ["Qwen 3 1.7B", "Qwen 3 4B"], text)
+        self.assertIn("No number for 2 rows: ", text)
+        # with a second Mac in the same folder nobody knows whose the two empty nights were
+        night("2026-12-24", [("litert-lm", "v0.21.0", 50, 500)], [], mac="Mac17,1")
+        self.assertIn("this-mac", {row["device"] for row in self.digest()[1]["without_number"]})
+
     def test_a_speed_that_comes_back_is_no_fall_of_the_version(self):
         """Whoever heard of the fall hears that it is over, once."""
         self.again(400, 200)
