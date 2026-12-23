@@ -327,8 +327,9 @@ def own_sessions(line, metric):
 
 def _same_version(line, metric, last):
     """The newest version against its own earlier sessions, or None. The last sessions in a row have fallen when each lies below more
-    than half of the ones before them: two launches a side or more and none of them overlapping, and further down than one version moves
-    on that place by itself (changed.place_limit; a loss of a THIRD is enough where that is more). The first such session decides
+    than half of the ones before them. For two in a row half is enough where the session right before them is one of these: a version that
+    fell, was back and is down again. Below: two launches a side or more and none of them overlapping, and further down than one version
+    moves on that place by itself (changed.place_limit; a loss of a THIRD is enough where that is more). The first such session decides
     nothing, and somebody hears of it; from the second one on changed.py judges, night by night. A fall that somebody heard of and
     that the last session does not show any more is taken back."""
     new, points = line["current"], own_sessions(line, metric)
@@ -350,10 +351,10 @@ def _fallen(line, points, metric, last):
         old, now = _side(base, metric), _side(p, metric)
         return min(old["n"], now["n"]) > 1 and now["high"] < old["low"] and changed.swing(old, now) >= limit
 
-    def fell(count):
-        before = points[:-count]
-        return all(2 * sum(below(p, base) for base in before) > len(before) for p in points[-count:])
-    count = next((n for n in range(len(points) - 1, 0, -1) if fell(n)), 0)
+    def fell(count, half):
+        found = [[below(p, base) for base in points[:-count]] for p in points[-count:]]
+        return all(2 * sum(lower) > len(lower) or (half and lower[-1] and 2 * sum(lower) == len(lower)) for lower in found)
+    count = next((n for n in range(len(points) - 1, 0, -1) if fell(n, half=n > 1)), 0)
     if not count:
         return None
     new = points[-1]

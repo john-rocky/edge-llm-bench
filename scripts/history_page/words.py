@@ -148,7 +148,7 @@ def rule_sentences():
             f"of the two do not overlap, and the new number is more than {SPREAD_FLAG:g} % away from every day of the older version. The day "
             f"may still be the reason, so only a run with both versions side by side confirms it.",
             f"One version against its own earlier runs: a speed has fallen when it lies below more than half of them, by more than one version "
-            f"moves on that device by itself, or by a third; each run with two launches or more, and none of them overlapping. The first such run "
+            f"moves on that device by itself, or by a third; for two runs in a row half is enough where the run right before them is one of these; each run with two launches or more, and none of them overlapping. The first such run "
             f"is told as not decided yet; the second one, on another night and with {changed.MIN_RUNS} launches a side, makes it slower. A rise of the same "
             f"version is not told.",
             "The first answer after a program starts holds work that is done once per start, so it is compared with another first answer only. "

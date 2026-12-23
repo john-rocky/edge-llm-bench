@@ -968,6 +968,25 @@ class HistoryPage(unittest.TestCase):
         self.results.session("2026-12-30", [("litert-lm-cpu", "v1.5.0", 30, 300)], run="0009")
         self.assertRegex(self.page(), r">60\.0</a>[^\n]*?40.% vs v1\.4\.0</small>")
 
+    def test_down_again_when_the_release_runs_alone(self):
+        """Two weeks with the older version beside it: 40 % slower, then level. Alone, the new one is down for good."""
+        self.weeks_of_two((60.0,))
+        self.assertIn("Not confirmed: the 40 % fall of 9 Dec did not come back.", self.weeks_of_two((100.0,))[0])
+        for day, said in (("2026-12-23", ""), ("2026-12-30", "Slower: LiteRT-LM v1.5.0 decode with Qwen 3 0.6B on the Galaxy S26 (cloud), GPU: 100 on 16 Dec, 60.0 tokens "
+                                                             "per second now, 40 % slower with the same version in 2 runs in a row."), ("2027-01-06", "Still slower: ")):
+            self.results.session(day, [("litert-lm-gpu", "v1.5.0", 60, 1000)], run=f"{day[5:7]}{day[8:]}".replace("0106", "1306"))
+            text, changes = self.digest()
+            self.assertEqual((changes["changed"], changes["tell"]), (said.startswith("Slower"), False), text)
+            self.assertIn(said, text)
+
+    def test_one_high_session_at_the_start_is_no_fall_of_the_later_ones(self):
+        """The sessions after it read alike, and the one right before the last two is no higher than they are."""
+        self.again(400)
+        self.again(300, spread=0.4)         # its runs overlap those of the first session
+        for prompt in (300, 299, 301):
+            text, changes = self.again(prompt)
+            self.assertEqual((changes["changed"], changes["tell"], changes["open"]), (False, False, []), text)
+
     def test_a_same_version_that_was_called_slower_and_is_back(self):
         self.again(400, 200, 200)
         self.assertIn("No longer slower: LiteRT-LM v0.21.0 prompt speed with Qwen 3 0.6B on the Galaxy S26 (cloud), CPU read 401 tokens per second; on 22 Oct it was "
