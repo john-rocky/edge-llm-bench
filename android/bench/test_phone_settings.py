@@ -33,7 +33,8 @@ def row(runtime, backend=None, task=LONG, file="m.gguf", **opts):
 def bench(cmd):
     """llama-bench's answer to one of the row's two launches."""
     p, g, d = (0, 256, 1024) if " -d 1024 " in cmd else (1024, 0, 0)
-    return json.dumps([{"n_prompt": p, "n_gen": g, "n_depth": d, "avg_ts": 50.0, "stddev_ts": 0.5, "samples_ts": [50.0, 50.0]}]) + "\n"
+    return json.dumps([{"n_prompt": p, "n_gen": g, "n_depth": d, "avg_ts": 50.0, "stddev_ts": 0.5, "samples_ts": [50.0, 50.0],
+                        "devices": "none", "n_gpu_layers": 0}]) + "\n"
 
 
 class LlamaOnTheCpu(unittest.TestCase):

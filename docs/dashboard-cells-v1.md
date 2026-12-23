@@ -931,6 +931,15 @@ whole `engineCommand`. The CPU arm keeps `-t 4` and its command. The first
 device smoke of the build (2026-10-07) ran the binaries' bare defaults, one
 launch per form; the rows use the wrapper's.
 
+The same file in a CPU row (`engine-build=<tag>-snapdragon` without `backend=`): the CPU arm's
+command, `-t 4` included, plus `-ngl 0 --device none`, because the file brings the GPU's and the
+NPU's backend. `script_settings` is not used there. Text tasks also get `-lv 4`: the engine then
+names each of its buffers, and the record keeps these lines (`conditions.backendRegistered`). A run
+in which the weights, the KV cache or a graph's memory lie anywhere but on the CPU carries
+`backend-not-registered`, and no number counts it. `offloaded 0/29 layers to GPU` is not used as
+evidence: it repeats the flag. llama-bench writes no such log; its JSON has to name the device
+`none` and 0 layers.
+
 Quantization. The same unsloth Q4_K_M GGUF files as the CPU arm's rows (the
 OpenCL and Hexagon backends of b11469 run Q4_K, Q5_K and Q6_K tensors).
 

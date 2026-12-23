@@ -207,6 +207,8 @@ SNAPDRAGON_CHAT_FLAGS = ""
 # llama.cpp's Snapdragon release file on the CPU: it holds the GPU's and the NPU's backends and takes them by itself. No layer
 # goes there and no device is named ("none = don't offload", common/arg.cpp; llama-bench reads the same two flags)
 SNAPDRAGON_CPU_FLAGS = " -ngl 0 --device none"
+# and the chat tools write the log that says where the buffers lie (parsers.llama_cpu_only), before --device as in a GPU row
+SNAPDRAGON_CPU_LOG = " -lv 4"
 # same-state-rule (methodology/fairness-rules.md): a text task runs twice in one engine process, nothing of the first pass
 # reused, and the second pass counts; both stay as records. LiteRT-LM: advanced_main --num_iterations=2. llama.cpp:
 # llama_two_pass.sh with the release's llama-server (llama-cli reads a second turn from its prompt cache and has no switch
@@ -418,6 +420,13 @@ def script_conditions(command):
     into records long after it was planned, when the registry may say something else."""
     poll = re.search(r"(?:^| )GGML_HEXAGON_OPPOLL=(\d+) ", command)
     return {"threads": int(re.search(r" -t (\d+) ", command)[1]), "hexagonOpPoll": int(poll[1]) if poll else "engine default"}
+
+
+def snapdragon_cpu(console, binname, tests):
+    """(conditions, flags) of a CPU row's launch of a Snapdragon build: no device was named, and what the engine says of it."""
+    lines, stayed = parsers.llama_cpu_only(console, binname, tests)
+    flags = [] if stayed else ["backend-not-registered"]
+    return {"ggmlDevice": "none", "nGpuLayers": 0, "backendRegistered": lines}, flags
 
 
 # the launched tool -> (engine, the pins field of its sha256); any other tool is a llama.cpp one
@@ -1803,16 +1812,16 @@ def engine_command(runtime, backend, model_dev, task, prompt_dev, budget, max_to
             # the tools' path and the libraries' dir (launch_env) differ, and the Snapdragon
             # file is told to stay on the CPU.
             tool_dir = f"{engine_dir}/bin"
-            stay = SNAPDRAGON_CPU_FLAGS if engine_dir.endswith("-snapdragon") else ""
+            log, stay = (SNAPDRAGON_CPU_LOG, SNAPDRAGON_CPU_FLAGS) if engine_dir.endswith("-snapdragon") else ("", "")
             if task.startswith("native-benchmark-"):
                 return (f"{tool_dir}/llama-bench -m {model_dev} {cpu_threads} {llama_bench_counts(task, bench_phase)} "
                         f"-o json{stay}"), "llama-bench", parsers.LLAMA_BENCH_SAMPLER, llama_bench_context(task, bench_phase)
             if two_pass:
-                return llama_two_pass_command(tool_dir, cpu_flags + stay, prompt_dev, model_dev, backend), \
+                return llama_two_pass_command(tool_dir, cpu_flags + log + stay, prompt_dev, model_dev, backend), \
                     "llama-server", sampler, ctx
             think = f" {LLAMA_THINKING_OFF_FLAGS}" if llama_thinking_off(model_dev) else ""
             return (f"{tool_dir}/llama-cli -m {model_dev} {cpu_threads} -c {ctx} -f {prompt_dev} "
-                    f"-n {max_tokens or budget} --temp 0 --top-p 1 -st{think}{stay}"), \
+                    f"-n {max_tokens or budget} --temp 0 --top-p 1 -st{think}{log}{stay}"), \
                 "llama-cli", "greedy", ctx
         if engine_dir:
             # Side build, the wrapper's defaults (script_settings). -lv 4 comes before
@@ -3054,10 +3063,11 @@ def main():
             side_cond = {"engineBuild": args.engine_build}
         elif engine_dir and not args.backend:
             # a llama.cpp CPU side build: the build and the exact command(s); it runs on the CPU
-            # as the flat build does, so there is no device to witness
+            # as the flat build does, so there is no device to witness; a Snapdragon build could leave the CPU
             side_cond = {"engineBuild": args.engine_build, "engineCommand": shown_cmd}
-            if engine_dir.endswith("-snapdragon"):  # what the command asked for: no device, no layer off the CPU
-                side_cond.update(ggmlDevice="none", nGpuLayers=0)
+            if engine_dir.endswith("-snapdragon"):
+                cpu_cond, backend_flags = snapdragon_cpu(console, binname, tests)
+                side_cond.update(cpu_cond)
         elif engine_dir:
             device = LLAMA_DEVICES[args.backend]
             bench = binname == "llama-bench"
@@ -3404,7 +3414,7 @@ def main():
         if backend_flags:
             shown = ("the NPU dispatch" if litert_npu
                      else f"the {arm} launch it asked for ({side_cond.get('backendOffReason')})" if litert_side
-                     else LLAMA_DEVICES[args.backend])
+                     else LLAMA_DEVICES.get(args.backend, "that everything stayed on the CPU"))
             print(f"backend-not-registered {stem}_{stamp}_run{i}: the engine's lines do not show "
                   f"{shown} — the record stays, no number pools it")
         if cpu_capped:
