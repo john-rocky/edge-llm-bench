@@ -483,6 +483,14 @@ class Rows(unittest.TestCase):
         self.assertTrue(any(why.startswith("its text check failed") for why in got["left_out"]), got["left_out"])
         import page
         self.assertIn("no run counts", page.speed_section({"stored": got, "sides": []}))
+        # a run on another build's CPU library: another speed than this version's, so it stands beside no other engine's
+        foreign = {"run_flags": "engine-part-of-another-build-b7"}
+        got = rows_mod.stored(runs("android", *cold, (90, "900", foreign)))
+        self.assertEqual((got["decode"], got["prefill"], got["runs"], list(got["left_out"].values())), (21, 105, 3, [1]))
+        got = rows_mod.stored(runs("android", (90, "900", foreign), (91, "900", foreign)))
+        self.assertEqual((got["decode"], got["prefill"], got["runs"], list(got["left_out"].values())), (None, None, 0, [2]))
+        self.assertIn("another build (b7)", next(iter(got["left_out"])))
+        self.assertIn("no run counts", page.speed_section({"stored": got, "sides": []}))
         self.assertIn("median of 3 cold", page.speed_section({"stored": rows_mod.stored(runs("android", *cold)), "sides": []}))
 
     def test_a_launch_of_two_passes_is_read_by_the_one_that_counts(self):

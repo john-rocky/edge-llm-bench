@@ -792,7 +792,7 @@ class WeekTest(unittest.TestCase):
     def test_a_row_whose_speed_does_not_count_has_no_number_and_says_why(self):
         """A flag keeps its run out of every number: the count, the text and the exit code say so, whatever speed it printed."""
         self.write_list([LITERT.format(CPU, "tiny"), LLAMA.format("", "tiny")])
-        self.settings(devices=["m1q-36"])
+        self.settings(devices=["tokay-35"])
         self.assertIn("complete, 2 of 2 rows have a number", self.week())
         for build in ("b14000", "b14000-snapdragon"):       # a release has both
             self.fake.llama(build, 822.5, 91.25, pinned=False, cpu=7)
@@ -801,7 +801,7 @@ class WeekTest(unittest.TestCase):
         self.fake.ahead += 7 * DAY
         self.assertIn("partial, 2 of 3 rows have a number", self.week(code=1))
         self.assertEqual([line for line in self.lines("told.txt") if "gave no number" in line], [
-            "m1q-36 gave no number for what is new in the list: llama.cpp b14000 org/Tiny-GGUF native-benchmark-1024x256 "
+            "tokay-35 gave no number for what is new in the list: llama.cpp b14000 org/Tiny-GGUF native-benchmark-1024x256 "
             "(it printed a speed that does not count: another token count than the cell's)."])
 
     def test_a_number_of_another_builds_cpu_library_stands_with_that_reason(self):

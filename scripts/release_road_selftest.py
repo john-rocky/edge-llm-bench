@@ -68,8 +68,8 @@ found.setdefault("releases", {{"llama.cpp": dict(release="v1.2.0", published_at=
 asked = sys.argv[sys.argv.index("--llama-builds") + 1:]
 tags = [found["llama.cpp"], *asked] if newest.exists() else []
 found.setdefault("llama_builds", dict(newest=tags and tags[0], builds={{tag: dict(archives={{}}, release=None) for tag in tags}}, not_read={{}}))
-for tag in asked:
-    found["llama_builds"].setdefault("builds", {{}}).setdefault(tag, dict(archives={{}}, release=None))
+# a build's files stand in its answer only when it was asked for that build
+found["llama_builds"].setdefault("builds", {{}}).update({{tag: dict(archives=found.get("on_page", {{}}).get(tag, {{}}), release=None) for tag in asked}})
 Path(sys.argv[sys.argv.index("--json") + 1]).write_text(json.dumps(found))
 sys.exit(int(not newest.exists()))
 """
@@ -1117,16 +1117,19 @@ def phone_file_later(w):
         put(base, "llama.cpp-b305/request/REQUEST.json", {"platforms": {"android": {"twins": 1, **({"without_file": lacks} if lacks else {})}},
                                                           "beside": {"patch": "beside.patch", "phones": {}}, "out_on": None})
 
-    def tick(*archives, newest="b310"):
-        builds = {tag: dict(archives={name: {"bytes": 1, "sha256": "0" * 64} for name in archives}, release=None) for tag in ("b305",)}
-        put(w.temp, "newest.json", {**found, "llama.cpp": newest, "llama_builds": dict(newest=newest, builds={**builds, newest: dict(archives={}, release=None)}, not_read={})})
+    def tick(*archives):
+        put(w.temp, "newest.json", {**found, "llama.cpp": "b310", "on_page": {"b305": {name: {"bytes": 1, "sha256": "0" * 64} for name in archives}},
+                                    "llama_builds": dict(newest="b310", builds={"b310": dict(archives={}, release=None)}, not_read={})})
         subprocess.run([sys.executable, "-B", str(SCRIPTS / "release_road.py"), "--root", str(w.top), "tick"], cwd=w.temp, env=w.env,
                        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         return sorted(p.name for p in base.glob("llama.cpp-*"))
     first({"phone2": "b305-snapdragon"})
     assert tick(plain) == ["llama.cpp-b305"]
+    # taken out by a person, who names the build once more: its lines stay out
     first({"phone2": "b305-snapdragon"}, closed="taken out: slow")
-    assert tick(plain, whole, newest="b305") == ["llama.cpp-b305"]
+    put(w.top, rr.NAMED_REL, {"llama.cpp": "b305"})
+    assert tick(plain, whole) == ["llama.cpp-b305"]
+    os.remove(w.top / rr.NAMED_REL)
     first({})
     assert tick(plain, whole) == ["llama.cpp-b305"]
     first({"phone2": "b305-snapdragon"})
@@ -1134,7 +1137,7 @@ def phone_file_later(w):
     second = read(base / "llama.cpp-b305-round2/STATE.json")
     assert second["on"] == ["android:phone2"] and whole in second["facts"]["archives"], second
     assert tick(plain, whole) == ["llama.cpp-b305", "llama.cpp-b305-round2"]
-    rounds = [r for r in rr.Road(str(w.top)).releases() if r.runtime == "llama.cpp"] if hasattr(rr, "Road") else []
+    rounds = [r for r in rr.Road(str(w.top)).releases() if r.runtime == "llama.cpp"]
     assert rr.Road.without_file("llama.cpp-b305", rounds[:1]) == {"phone2": "b305-snapdragon"} and not rr.Road.without_file("llama.cpp-b305", rounds)
     assert rr.Road.no_file_words({"phone2": "b305-snapdragon"}) == (
         "; b305 has not run on phone2: the release has no b305-snapdragon, looked for again at every start") and rr.Road.no_file_words({}) == ""

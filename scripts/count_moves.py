@@ -38,6 +38,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import changed  # noqa: E402
 import measured_files  # noqa: E402
+import run_flags  # noqa: E402
 from bench_common import launch_rows  # noqa: E402
 from build_summary import keyed_jsonl  # noqa: E402
 from regression_watch import load_admission  # noqa: E402
@@ -112,7 +113,10 @@ def alike(rows, records):
 
 def side(rows):
     """{speed: dict(median, low, high, n) of the counted runs, or None}. A run counts when arm_row, given that run alone,
-    has its number; the regime is the one the whole measurement headlines."""
+    has its number; the regime is the one the whole measurement headlines. No speed where llama.cpp loaded another build's CPU library
+    in one of them: that is no measurement of this version."""
+    if run_flags.parts_words(map(run_flags.row_flags, rows)):
+        return dict.fromkeys(speed for speed, _ in METRICS)
     whole = arm_row(rows)
     regime = headline_regime(rows[0]["platform"], rows[0]["task"], whole)
     ones = [arm_row([r]) for r in launch_rows(rows) if r["cold_run"] == ("False" if regime == "warm" else "True")]

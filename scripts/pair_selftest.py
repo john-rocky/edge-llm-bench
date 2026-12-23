@@ -279,6 +279,7 @@ def run_tests(tmp):
     ended = "flags that end the run (run_flags.py), and what speaks against its reply"
     # a flag that ends the run, or that no reader knows, blocks the pair; one that tells something does not (run_flags.py)
     for flag, blocked in (("engine-timeout", ["MISMATCH:failed-run"]), ("engine-melted", ["MISMATCH:failed-run"]),
+                          ("engine-part-of-another-build-b7", ["MISMATCH:failed-run"]), ("engine-part-not-said", ["MISMATCH:failed-run"]),
                           ("end-state-unavailable", [])):
         recs = copy.deepcopy(original)
         recs[0]["conditions"]["protocolFlags"] = [flag]

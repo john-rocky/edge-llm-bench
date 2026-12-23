@@ -27,6 +27,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build_summary  # noqa: E402
 import compare  # noqa: E402
 import dashboard_job  # noqa: E402
+import count_moves  # noqa: E402
 import longctx_ab_report  # noqa: E402
 import program_names  # noqa: E402
 import regression_watch  # noqa: E402
@@ -583,6 +584,24 @@ class Surfaces(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()) as out:
             compare.print_left_out({"llama.cpp-gpu org/model": arm_row(self.rows[:3])})
         self.assertEqual(out.getvalue(), "Left out: llama.cpp-gpu org/model: engine-timeout (1 of 3 runs)\n")
+
+    def test_another_builds_library_is_in_no_comparison(self):
+        """The run counts, so each reader that holds one number against another has to leave it out itself."""
+        for flag in ("engine-part-of-another-build-b7", "engine-part-of-another-build", "engine-part-not-said"):
+            with self.subTest(flag):
+                task = "long-context-2048-gen256"
+                rows = [build_summary.device_row(f"{CAMPAIGN}/{n}.json", dict(record(n, 20.0 * n, [flag] if n == 2 else []), task=task), {},
+                                                 campaign=CAMPAIGN) for n in (1, 2)]
+                rows = [{k: "" if v is None else str(v) for k, v in r.items()} for r in rows]       # as the summary's file has them
+                self.assertEqual([arm_row([r])["n"] for r in rows], [1, 1])
+                # how far one version alone moves: such a number would widen the limit for every later change
+                self.assertEqual([[v and v["median"] for v in count_moves.side([r]).values()][1] for r in rows], [20.0, None])
+                self.assertEqual(count_moves.side(rows), {"prefill": None, "decode": None})
+                with tempfile.TemporaryDirectory(prefix="run-flags-part-") as tmp:
+                    folder = pathlib.Path(tmp, "app-path-android")
+                    folder.mkdir()
+                    (folder / "1.json").write_text(json.dumps(record(1, 20.0, [flag], decodedText="AI on the phone itself.")))
+                    self.assertEqual([(r["decode"], r["flags"]) for r in longctx_ab_report.load(tmp, "short-chat")], [(None, [flag])])
 
     def test_the_long_context_report_voids_an_ended_run_only(self):
         with tempfile.TemporaryDirectory(prefix="run-flags-ladder-") as tmp:
