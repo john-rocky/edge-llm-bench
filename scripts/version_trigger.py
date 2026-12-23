@@ -747,6 +747,9 @@ def record_builds(args, scratch, folder, request, directory):
             request["android_build"] = f"{name}, fetched from the project's release page, SHA-256 {sha256} as GitHub states it"
     # an entry that is there already holds the same files (pin_bump compares them): what it says of them stays as it is
     after[runtime].update({label: before[runtime][label] for label in labels if label in before[runtime]})
+    if runtime == "litert-lm":
+        request["no_ndk_build"] = [f"{tool} of {label}" for label in labels if label in after[runtime]
+                                   for tool in pin_bump.without_ndk_build(after[runtime][label])]
     added = after[runtime].keys() - before[runtime].keys()
     rest = {**after, runtime: {label: entry for label, entry in after[runtime].items() if label not in added}}
     require(added <= set(labels) and rest == before, f"{PINS}: more would change than the added builds of {runtime} {version}")
@@ -772,6 +775,9 @@ def summary(folder, request, destination):
     lines = [f"# {runtime} {version}", "", f"Found {version}{f' ({name})' if name else ''}, newer than the pinned {pinned}."]
     if request.get("android_build"):
         lines.append(f"Its Android build: {request['android_build']}.")
+    if request.get("no_ndk_build"):
+        lines.append(f"{PINS} has no NDK build number for {', '.join(request['no_ndk_build'])}: what compares two releases "
+                     "by how they were built cannot place them.")
     if request["litert_platforms"]:
         lines.append("Release platforms: " + ", ".join(request["litert_platforms"]) + ".")
     beside = request["beside"]

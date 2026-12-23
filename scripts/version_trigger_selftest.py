@@ -152,7 +152,7 @@ def build(label):
 
 def engine_pins(*recorded):
     """An android/engine-pins.json on v0.19.0; the v0.21.0 builds are there once they are RECORDED."""
-    gpu = dict(build("v0.21.0-pregpu"), engine_version="v0.21.0")
+    gpu = dict(build("v0.21.0-pregpu"), engine_version="v0.21.0", litert_lm_main_ndk_build="90000001")
     return {"android_pins": {"litert-lm": "v0.19.0", "llama.cpp": "b100"},
             "litert-lm": {**{tag: build(tag) for tag in ("v0.19.0", "v0.19.0-pregpu", *recorded)},
                           **({"v0.21.0-pregpu": gpu} if recorded else {})},
@@ -844,6 +844,9 @@ if '--beside' in sys.argv:
         said = (folder / "SUMMARY.md").read_text()
         assert "\n- phone (phone): 3 lines, +" in said and "its week takes 1 of 7 nights, 1 without them (no job log of " in said
         case("request records twins, reasons, validator, pin move and leaves root clean")
+        assert request["no_ndk_build"] == ["litert_lm_main of v0.21.0"]
+        assert "\nandroid/engine-pins.json has no NDK build number for litert_lm_main of v0.21.0: what compares" in said, said
+        case("a program that is entered without the number of its NDK is named in the request, and its lines run")
 
         target = temp / "apply-target"
         git(temp, "clone", "-q", str(root), str(target))

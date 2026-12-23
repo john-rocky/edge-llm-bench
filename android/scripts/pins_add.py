@@ -12,7 +12,10 @@ entry has the keys of the other litert-lm entries: requested_tag and observed (d
 litert_lm_main_sha256, litert_lm_advanced_main_sha256, so_files (every *.so directly in <dir>, by name;
 subdirectories are not read) and built (--note; default "android/scripts/pins_add.py <date> from <dir name>");
 with --engine-version, engine_version too: the version a row on this build stamps (run_cell.py reads it in place
-of the label; a release tag's prebuilt-accelerator build, <tag>-pregpu, stamps the tag).
+of the label; a release tag's prebuilt-accelerator build, <tag>-pregpu, stamps the tag). Beside a tool's sha256
+stands the build number of the NDK it was built with (litert_lm_main_ndk_build, litert_lm_advanced_main_ndk_build),
+as the program's own Android note has it: two builds with different numbers differ in more than their source. A
+program that carries no number is entered without one, and a line says so.
 
 Refused with exit 2, the reason on stderr and nothing written: a label outside
 ^[A-Za-z0-9][A-Za-z0-9._-]*$; a missing tool (named); no .so file; a git-lfs pointer in place of a
@@ -30,6 +33,7 @@ import json
 import os
 import re
 import shutil
+import struct
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -56,6 +60,41 @@ def is_lfs_pointer(path):
         return fh.read(len(LFS_POINTER)) == LFS_POINTER
 
 
+def ndk_build(path):
+    """The build number of the NDK that an Android program was built with ("14206865"), from its .note.android.ident
+    (type 1, name "Android": the API level, then the NDK's version and its build number, 64 bytes each). None: a
+    program without that note, an older note that ends after the API level, or a file that is no 64-bit ELF."""
+    with open(path, "rb") as fh:
+        try:
+            head = fh.read(64)
+            if head[:6] != b"\x7fELF\x02\x01":     # 64-bit, little-endian
+                return None
+            table, (size, count) = struct.unpack_from("<Q", head, 32)[0], struct.unpack_from("<HH", head, 54)
+            fh.seek(table)
+            segments = fh.read(min(size * count, 1 << 16))
+            for i in range(count):
+                kind, _, start, _, _, length = struct.unpack_from("<IIQQQQ", segments, i * size)
+                if kind != 4:       # PT_NOTE
+                    continue
+                fh.seek(start)
+                notes, at = fh.read(min(length, 1 << 16)), 0
+                while at + 12 <= len(notes):
+                    name, text, number = struct.unpack_from("<III", notes, at)
+                    body = at + 12 + (name + 3 & ~3)
+                    if number == 1 and notes[at + 12:at + 12 + name] == b"Android\0":
+                        found = re.match(rb"[0-9]+(?=\0)", notes[body + 68:body + text])
+                        return found[0].decode() if found else None
+                    at = body + (text + 3 & ~3)
+        except (struct.error, ValueError, OverflowError, OSError):      # it ends inside its tables, or they lie outside it
+            pass
+    return None
+
+
+def without_ndk_build(entry):
+    """The tools of an entry whose NDK build number it does not name."""
+    return [t for t in TOOLS if f"{t}_sha256" in entry and f"{t}_ndk_build" not in entry]
+
+
 def build_entry(label, build_dir, requested=None, observed=None, note=None, engine_version=None):
     """The litert-lm entry of build_dir; Refused naming every problem of the directory."""
     if not os.path.isdir(build_dir):
@@ -80,9 +119,12 @@ def build_entry(label, build_dir, requested=None, observed=None, note=None, engi
     entry = {"requested_tag": requested or label, "observed": observed or label}
     if engine_version:
         entry["engine_version"] = engine_version
-    entry.update({"litert_lm_main_sha256": shas["litert_lm_main"],
-                  "litert_lm_advanced_main_sha256": shas["litert_lm_advanced_main"],
-                  "so_files": {f: shas[f] for f in libs},
+    for tool in TOOLS:
+        entry[f"{tool}_sha256"] = shas[tool]
+        number = ndk_build(os.path.join(build_dir, tool))
+        if number:
+            entry[f"{tool}_ndk_build"] = number
+    entry.update({"so_files": {f: shas[f] for f in libs},
                   "built": note or (f"android/scripts/pins_add.py {datetime.date.today().isoformat()} "
                                     f"from {os.path.basename(os.path.normpath(build_dir))}")})
     return entry
@@ -175,6 +217,9 @@ def main(argv=None):
         if not LABEL.fullmatch(args.label):
             raise Refused(f"label {args.label!r} is not of the form ^[A-Za-z0-9][A-Za-z0-9._-]*$")
         entry = build_entry(args.label, args.dir, args.requested, args.observed, args.note, args.engine_version)
+        if without_ndk_build(entry):
+            print(f"pins_add: warning: no NDK build number in {' and '.join(without_ndk_build(entry))} of {args.label}: "
+                  "entered without it", file=sys.stderr)
         if args.dry_run:
             print(json.dumps({args.label: entry}, indent=2), flush=True)
             dry_run_note(args.pins, args.label, entry)

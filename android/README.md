@@ -110,7 +110,10 @@ BENCH_ANDROID_BIN_DIR=<dir> ./bench matrix <cells> --ddp <id> --engine-build <la
 
 `pins_add.py` refuses (exit 2, nothing written) a directory without both
 tools or without a `.so` file, a git-lfs pointer file in place of a binary,
-and a label the file already holds (`--replace` writes it again). The
+and a label the file already holds (`--replace` writes it again). Beside a
+tool's sha256 it writes the build number of the NDK the tool was built with
+(`litert_lm_main_ndk_build`), which stands in the program's own Android note; a
+program without one is entered without it, and a line says so. The
 check before running benchmarks on an attached phone refuses a build that is not
 `android_pins`' tag: a non-pin build on an attached phone is pushed by hand
 into the flat dir and put back ("Push runtime to the device" below).

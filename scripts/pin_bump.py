@@ -27,7 +27,7 @@ from litert_weekly_pin import DEFAULT_TAG, LOCK_BLOCKS, coherent_tag
 from validate_cells import parse_line
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "android/scripts"))
-from pins_add import Refused, TOOLS, build_entry, sha256_file
+from pins_add import Refused, TOOLS, build_entry, sha256_file, without_ndk_build
 from release_litert_lm_android import LIBRARY, ReleaseError, checksums
 
 PUBLIC_INDEX = "https://raw.githubusercontent.com/john-rocky/edge-llm-bench/main/releases/index.json"
@@ -298,6 +298,9 @@ def record_builds(stage, archives, target, pins):
         label = f"{target}-pregpu" if pregpu else target
         unpacked, entry, hashes = stage_android(stage, archives["android", variant][0], label, target, pregpu)
         register_android(pins, label, entry)
+        lacking = without_ndk_build(pins["litert-lm"][label])
+        if lacking:
+            print(f"{PINS}: no NDK build number in {' and '.join(lacking)} of {label}: entered without it")
         builds.append((label, unpacked, hashes))
     return builds
 

@@ -7,12 +7,14 @@ import json
 from pathlib import Path
 import re
 import shutil
+import struct
 import tarfile
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
 import pin_bump
+import pins_add
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -22,6 +24,19 @@ DATE = "2099-01-06"
 ROWS = Path("matrices/dashboard-text-v1-android-a.cells")
 ANCHORS = Path("matrices/anchors.cells")
 REGRESSION = Path("matrices/release-regression-litert.cells")
+NDK = "90000001"
+
+
+def android_program(text, ndk_build):
+    """A 64-bit ELF file with two notes in its note segment, as the linker of the Android NDK lays them down: a build id and
+    the one that names the NDK. ndk_build None: that one ends after the API level, as an old NDK wrote it."""
+    def note(name, kind, body):
+        return struct.pack("<III", len(name), len(body), kind) + name.ljust(len(name) + 3 & ~3, b"\0") + body
+    ident = struct.pack("<I", 30) + (b"" if ndk_build is None else b"r90".ljust(64, b"\0") + ndk_build.encode().ljust(64, b"\0"))
+    notes = note(b"GNU\0", 3, b"build id of 20 bytes") + note(b"Android\0", 1, ident)
+    segments = [(1, 0, 64), (4, 64 + 2 * 56, len(notes))]     # a loaded one, the notes
+    header = b"\x7fELF\x02\x01\x01".ljust(16, b"\0") + struct.pack("<HHIQQQIHHHHHH", 3, 183, 1, 0, 64, 0, 0, 64, 56, 2, 0, 0, 0)
+    return header + b"".join(struct.pack("<IIQQQQQQ", kind, 4, at, at, at, size, size, 4) for kind, at, size in segments) + notes + text
 
 
 def archive_bytes(name, payloads):
@@ -96,6 +111,8 @@ class PinBumpTest(unittest.TestCase):
                 tag = f"android-litert-lm-{label}" if platform == "android" else f"{platform}-fixture"
                 name = f"litert-lm-{label}-{platform_key}.tar.gz"
                 payloads = {tool: f"{label} {tool}".encode() for tool in pin_bump.TOOLS}
+                if variant == "pregpu":     # its other tool carries no number: a file that is no program
+                    payloads["litert_lm_main"] = android_program(payloads["litert_lm_main"], NDK)
                 payloads["libwebgpu_dawn.so"] = b"shared library fixture"
                 if variant == "pregpu":
                     payloads["libLiteRtClGlAccelerator.so"] = b"prebuilt accelerator fixture"
@@ -300,7 +317,7 @@ class PinBumpTest(unittest.TestCase):
         shutil.rmtree(self.root)
         shutil.copytree(start, self.root)
 
-        status, _, error = self.run_bump("--beside", "--from", OLD, allow_downloads=True)
+        status, said, error = self.run_bump("--beside", "--from", OLD, allow_downloads=True)
 
         self.assertEqual(status, 0, error)
         after = files()
@@ -309,6 +326,14 @@ class PinBumpTest(unittest.TestCase):
         pins, both = json.loads(after[Path(pin_bump.PINS)]), json.loads(moved[Path(pin_bump.PINS)])
         self.assertEqual(pins["android_pins"]["litert-lm"], OLD)
         self.assertEqual(pins["litert-lm"], both["litert-lm"])
+        # the number of the NDK stands beside the program's sha256; a program without one is entered all the same
+        cpu, gpu = (pins["litert-lm"][label] for label in (TARGET, f"{TARGET}-pregpu"))
+        self.assertEqual({key: value for entry in (cpu, gpu) for key, value in entry.items() if key.endswith("_ndk_build")},
+                         {"litert_lm_main_ndk_build": NDK})
+        self.assertEqual(gpu["litert_lm_main_sha256"], sha256(self.payloads[f"{TARGET}-pregpu"]["litert_lm_main"]).hexdigest())
+        self.assertEqual([line for line in said.splitlines() if "no NDK" in line], [
+            f"{pin_bump.PINS}: no NDK build number in litert_lm_main and litert_lm_advanced_main of {TARGET}: entered without it",
+            f"{pin_bump.PINS}: no NDK build number in litert_lm_advanced_main of {TARGET}-pregpu: entered without it"])
         # the move finds the entries there, takes the rows beside the pin out, and ends where the move alone does
         path = self.root / ROWS
         rows = path.read_text()
@@ -323,6 +348,16 @@ class PinBumpTest(unittest.TestCase):
         status, _, error = self.run_bump("--beside")
         self.assertEqual(status, 2)
         self.assertIn(f"{TARGET} is not newer than the current pin {TARGET}", error)
+
+    def test_ndk_build_number_of_a_program(self):
+        whole = android_program(b"code", NDK)
+        other = whole.replace(b"Android\0", b"Androix\0")
+        for data, number in ((whole, NDK), (android_program(b"code", None), None), (android_program(b"code", ""), None),
+                             (android_program(b"code", "r90-beta"), None), (other, None), (b"\x7fELF\x01" + whole[5:], None),
+                             (whole[:32] + b"\xff" * 8 + whole[40:], None), (whole[:40], None), (whole[:120], None), (whole[:230], None), (b"", None), (b"#!/bin/sh\n", None)):
+            path = self.root / "program"
+            path.write_bytes(data)
+            self.assertEqual(pins_add.ndk_build(path), number, data[:240])
 
     def test_rows_beside_the_pin_leave_with_it(self):
         row = "android litert-lm org/m short-chat backend=cpu"
