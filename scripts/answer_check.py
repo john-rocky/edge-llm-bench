@@ -158,7 +158,10 @@ def ask_mlx(path: Path, a) -> tuple[str, list[dict]]:
 # the LaTeX spellings of the water formula that count as the formula itself (spaces removed; one subscript form each)
 LATEX_WATER = {f"{w}" for h, o in (("H", "O"), ("\\text{H}", "\\text{O}"), ("\\mathrm{H}", "\\mathrm{O}"),
                                    ("\\rm{H}", "\\rm{O}")) for w in (f"{h}_2{o}", f"{h}_{{2}}{o}")} \
-    | {f"{c}{{{w}}}" for c in ("\\text", "\\mathrm", "\\rm") for w in ("H_2O", "H_{2}O", "H2O")}
+    | {f"{c}{{{w}}}" for c in ("\\text", "\\mathrm", "\\rm") for w in ("H_2O", "H_{2}O", "H2O")} \
+    | {"H$_2$O", "H$_{2}$O"}
+# the formula with the LaTeX subscript but without math delimiters, as Qwen3.5-0.8B writes it; not the start of H_2O_2
+PLAIN_WATER = re.compile(r"\bH_(?:2|\{2\})O\b(?!\s*[_^])")
 
 
 def unmarked(text: str) -> str:
@@ -173,7 +176,7 @@ def judge(text: str, want: str) -> bool:
     answer = re.split(THOUGHT_END, text)[-1]
     if re.search(r"<(?:[A-Za-z0-9_]+\|)?think>", answer):
         return False
-    if want == QUESTIONS[3][1] and ("$" in answer or "\\(" in answer or "\\[" in answer):
+    if want == QUESTIONS[3][1]:
         # the formula written in LaTeX ($\text{H}_2\text{O}$): one pair of math delimiters, then one \boxed{} come off,
         # then spaces are dropped, and what is left must be one of the usual spellings of the formula, exactly
         s = answer.strip().rstrip(".").strip()
@@ -186,6 +189,8 @@ def judge(text: str, want: str) -> bool:
             s = s[len("\\boxed{"):-1]
         if s.replace(" ", "") in LATEX_WATER:
             return True
+        if not re.search(r"\$|\\\(|\\\[", answer):  # H_2O outside LaTeX is read like H2O, in a sentence too
+            answer = PLAIN_WATER.sub("H2O", answer)
     if not want.isdigit():
         return bool(re.search(want, answer, re.I))
     # a number: the answer ends with it, names no number but it and those of the question, and puts no sign on it

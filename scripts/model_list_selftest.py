@@ -22,6 +22,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import answer_check as ac  # noqa: E402
+import compare_starts  # noqa: E402
 import model_bits as mb  # noqa: E402
 import model_files as mf  # noqa: E402
 import model_list as ml  # noqa: E402
@@ -1401,6 +1402,24 @@ def main() -> int:
        [True, True, True, True, True, True, False, False, False, False, False, False, False,
         False, False, True, True, True, True, False, False, True, False, False, True],
        "a formula written in LaTeX counts only when the whole answer is the formula")
+    eq([x for x in ("H_2O", "H_2O.", "H_{2}O", "**H_2O**", "The chemical formula of water is H_2O.", "\\text{H}_2\\text{O}",
+                    "H$_2$O", "H$_{2}$O", "Water has the chemical formula H₂O.</think>H_2O") if not ac.judge(x, ac.QUESTIONS[3][1])],
+       [], "the formula with its subscript written as _2 is the formula, with or without math delimiters")
+    eq([x for x in ("H₂", "H_2", "HO_2", "HO2", "H_2O_2", "H_2O_{2}", "H_2O₂", "H_2O2", "H_2O _2", "H$_2$O$_2$", "H_3O", "H_2O^+", "D_2O",
+                    "CH_2O", "H_2S", "H_{2O}", "\\text{H}_2\\text{O}_2", "H_2O</think>H_2", "<think>H_2O")
+        if ac.judge(x, ac.QUESTIONS[3][1])], [], "another formula with _2 in it is still wrong")
+    # Records of before a repair of judge() keep their old marks, also where these are wrong. Nothing may count by a mark.
+    kept = [json.loads(p.read_text()) for p in sorted((ml.ROOT / "results/answer-check").glob("*/*.json"))]
+    counted = lambda r: (ac.verdict(r), ac.right(r), ac.usable(r))
+    turned = lambda r: {**r, "result": "pass" if r.get("result") != "pass" else "fail",
+                        **({"answers": [{**x, "right": not x.get("right")} for x in r["answers"]]} if r.get("answers") else {})}
+    eq([r["ref"] for r in kept if counted(r) != counted(turned(r))], [], "a verdict comes from the texts, whatever a record's marks say")
+    with tempfile.TemporaryDirectory() as tmp:
+        texts = [{"question": q, "expects": want, "text": t, "right": mark, "hit_the_limit": False}
+                 for (q, want), t, mark in zip(ac.QUESTIONS, ("Paris", "14", "Tuesday", "H_2O"), (True, True, False, False))]
+        (Path(tmp) / "litert-lm.answers.json").write_text(json.dumps({"answers": texts}))
+        eq([x["right"] for x in compare_starts.answers_kept(Path(tmp))["litert-lm"].values()], [True, False, True, True],
+           "the report of a comparison counts from the texts too")
     eq([ac.judge(x, ac.QUESTIONS[i][1]) for i, x in ((0, "Lyon, not _Paris_."), (2, "Wednesday, not _Tuesday_."),
                                                       (0, "$\\text{Paris}$"))],
        [False, False, True], "the other word answers are judged as before")

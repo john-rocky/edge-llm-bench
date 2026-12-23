@@ -1882,21 +1882,6 @@ def covers(m: dict, model_id: str) -> bool:
         or any(model_id in (follow_id(x["ref"]), x["ref"].rsplit("/", 1)[0]) for x in m.get("follow", []))
 
 
-def record_errors(f: dict, backend: str) -> list[str]:
-    """What is wrong with a file's answer: the stored record must name this file and content, and show the verdict."""
-    a = f["answers"][backend]
-    path = ROOT / a["record"]
-    if not path.is_file():
-        return [f"no answer record {a['record']}"]
-    r = json.loads(path.read_text())
-    want = {"ref": ref_of(f), "runtime": f["runtime"], "sha256": f["sha256"], "result": answer_check.verdict(r),
-            "on": a["on"], "date": a["date"], "backend": backend}
-    if (a["right"], a["usable"]) != (answer_check.right(r), answer_check.usable(r)):
-        return [f"{a['record']}: right and usable are {answer_check.right(r)} and {answer_check.usable(r)}, the list says otherwise"]
-    return [f"{a['record']}: {k} is {r.get(k)}, want {v}" for k, v in want.items() if r.get(k) != v] \
-        + ([] if a["result"] == r.get("result") else [f"the list says {a['result']}, the record {r.get('result')}"])
-
-
 def twice(values) -> list[str]:
     values = list(values)
     return sorted({v for v in values if values.count(v) > 1})
