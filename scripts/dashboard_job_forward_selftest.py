@@ -26,6 +26,7 @@ ROOT = Path(__file__).resolve().parents[1]
 FOLDERS = ("scripts", "android/bench", "android/ddp", "android/scripts", "ops", "matrices")
 FILES = ("android/engine-pins.json", "environment.lock.json", ".gitignore", "bench")
 EVENING = ("auto", "--only", "s26", "--evening-send")
+CELLS_REL = "matrices/dashboard-text-v1.cells"
 MARK = '\nif __name__ == "__main__":\n    FROM_COMMAND_LINE = True\n'
 
 
@@ -58,7 +59,7 @@ class World:
         base = temp / name
         root = base / "root"
         for folder in FOLDERS:
-            shutil.copytree(ROOT / folder, root / folder, ignore=shutil.ignore_patterns("__pycache__", "local-paths.json"))
+            shutil.copytree(ROOT / folder, root / folder, ignore=shutil.ignore_patterns("__pycache__", "local-paths.json", "switch.local.json"))
         put(root / "results/summary/device-runs.csv", RECORDS)
         for file in FILES:
             shutil.copy(ROOT / file, root / file)
@@ -79,6 +80,14 @@ class World:
         for clone in (self.top, self.other):
             git(base, "clone", "-q", str(self.origin), str(clone))
         self.env = {k: v for k, v in os.environ.items() if k not in ("BENCH_JOB_BEGUN_ON", "DASHBOARD_POST_FF_BRANCHES")}
+        put(self.top / ".git/info/exclude", "/ops/autopilot/switch.local.json\n")
+        self.push_bench(True)
+
+    def push_bench(self, on):
+        """The switch of this checkout: the committed file, and the checkout's own beside it, which wins where the job reads it."""
+        put(self.top / "ops/autopilot/switch.local.json", json.dumps(dict(push_bench=on)))
+        if not on:
+            put(self.top / "ops/autopilot/switch.json", '{"push_bench": false}')
 
     def push(self, words="NEW CODE"):
         """Somebody pushes a line for the lists and a change of the job's own code."""
@@ -392,6 +401,29 @@ def main():
         git(w.top, "checkout", "-q", "--", ".")
         case("over a local change the checkout stays, and the change too")
 
+        # another git command has the index, a commit with its editor open: git refuses the move, and nothing of it stays behind
+        put(w.top / "environment.lock.json", (w.top / "environment.lock.json").read_text(encoding="utf-8") + "\n")
+        theirs = subprocess.Popen(["git", "-C", str(w.top), "-c", "user.name=t", "-c", "user.email=t@localhost", "commit", "--", "environment.lock.json"],
+                                  env=dict(os.environ, GIT_EDITOR="sleep 300 #"), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                  stderr=subprocess.DEVNULL, start_new_session=True)
+        lock, note = w.top / ".git/index.lock", w.top / ".git/bench-fast-forward.json"
+        end = time.monotonic() + 60
+        while not lock.exists():
+            assert time.monotonic() < end and theirs.poll() is None
+            time.sleep(0.05)
+        try:
+            out, rc = w.fire()
+            assert rc == 0 and w.head == at and "git refused it" in w.ledger()[-1]["reason"] and lock.exists() and not note.exists(), out
+        finally:
+            os.killpg(theirs.pid, signal.SIGKILL)
+            theirs.wait()
+        lock.unlink(missing_ok=True)
+        cells.write_text(mine)              # and only now somebody edits a file that main changed too
+        out, rc = w.fire()
+        assert rc == 0 and w.head == at and cells.read_text() == mine and "git refused it" in w.ledger()[-1]["reason"], out
+        git(w.top, "checkout", "-q", "--", ".")
+        case("a move that git refused leaves nothing behind that a later edit could be taken for")
+
         # the week is done by the lists it has, and the checkout is stuck: that is said too, by both ways to start
         cells.write_text(mine)
         schedule = json.loads((w.top / "ops/dashboard-v1/schedule.json").read_text())
@@ -441,6 +473,38 @@ def main():
         assert not (w.top / "matrices/new.cells").exists() and "the fetch failed" in w.ledger()[-1]["reason"]
         git(w.top, "remote", "set-url", "origin", str(w.origin))
         case("a move that was cut is put back whole by the next firing, with or without a network")
+        # what somebody wrote since the cut is theirs, on disk or in the index: nothing is put back, and the line names the file
+        new, lock = w.top / "matrices/new.cells", w.top / ".git/index.lock"
+        here = lambda: (git(w.top, "ls-files", "-s"), {p: p.read_bytes() for p in sorted((w.top / "matrices").iterdir()) if p.is_file()})      # noqa: E731
+
+        def add():
+            lock.unlink()
+            half = cells.read_bytes()
+            cells.write_text("# somebody's\n")
+            git(w.top, "add", CELLS_REL)
+            cells.write_bytes(half)
+        for edit, name, nights in ((lambda: cells.write_text("# somebody's\n" + cells.read_text()), CELLS_REL, 2),
+                                   (lambda: new.write_text(new.read_text() + "# somebody's\n"), "matrices/new.cells", 1), (add, CELLS_REL, 1)):
+            cut(everything=True)
+            edit()
+            before = here()
+            for _ in range(nights):
+                out, rc = w.fire()
+                assert rc == 0 and w.head == at and here() == before, (name, out)
+                assert f"{name} is neither the old nor the new version: somebody's, so nothing was put back" in w.ledger()[-1]["reason"], w.ledger()[-1]
+            lock.unlink(missing_ok=True)        # its owner clears up
+            git(w.top, "reset", "-q", "--hard", at)
+            new.unlink()
+        case("a file of a cut move that somebody edited since stays as it is, every night, and the line names it")
+        # git writes into the file itself: what is a beginning of the new version is the move's
+        cut(everything=True)
+        cells.write_bytes(cells.read_bytes()[:cells.stat().st_size // 2])
+        new.write_bytes(b"")
+        git(w.top, "remote", "set-url", "origin", str(temp / "nowhere"))
+        out, rc = w.fire()
+        assert rc == 0 and w.head == at and whole() and not new.exists() and "# CODE BEHIND A CUT" not in cells.read_text(), out
+        git(w.top, "remote", "set-url", "origin", str(w.origin))
+        case("a file that git had half written, or only begun, is put back")
         put(w.top / "notes.txt", "a person's\n")
         cut(everything=True)
         lines = len(w.ledger())
@@ -464,13 +528,14 @@ def main():
         at, tip = w.head, w.push("LAST CODE")
 
         for words, change in (("the fetch failed", lambda: git(w.top, "remote", "set-url", "origin", str(temp / "nowhere"))),
-                              ("push_bench is off", lambda: (w.top / "ops/autopilot/switch.json").write_text('{"push_bench": false}')),
+                              ("push_bench is off", lambda: w.push_bench(False)),
                               ("it is on weekly, which is not main", lambda: git(w.top, "switch", "-q", "-c", "weekly"))):
             change()
             out, rc = w.fire()
             assert rc == 0 and w.head == at and "evening send s26" in out and words in w.ledger()[-1]["reason"], (words, out, w.ledger()[-1:])
             git(w.top, "remote", "set-url", "origin", str(w.origin))
             git(w.top, "checkout", "-q", "--", ".")
+            w.push_bench(True)
         case("no network, a switch that is off or a branch nobody named: the firing goes on and says which")
         out, rc = w.fire(DASHBOARD_POST_FF_BRANCHES="weekly")
         assert rc == 0 and w.head == tip and out.count("LAST CODE") == 1, out

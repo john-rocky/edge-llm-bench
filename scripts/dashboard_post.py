@@ -91,6 +91,7 @@ import math
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -1736,12 +1737,75 @@ def git_works_in(top):
     return False if p.returncode == 0 else None
 
 
+def left_by(top, note):
+    """What differs from HEAD among the paths of the move in NOTE -> ({path: is it new in the target?}, the first path that is
+    somebody's or None). The move's own is a file that is the target's version, or a beginning of it (git writes straight into the
+    file, so a cut leaves it half written or empty), or that is gone (git takes the old one away first). Every other one is
+    somebody's: edited since, on disk or in the index."""
+    rc, out = git(top, "diff", "--raw", "-z", "--no-renames", "--no-abbrev", note["head"], note["target"])
+    index_rc, index = git(top, "ls-files", "-s", "-z")
+    if rc != 0 or index_rc != 0:
+        raise OSError(f"git could not say what it changes ({short(out if rc else index, 120)})")
+    words, staged, found = out.split("\0"), {}, {}
+    disk = on_disk(top, words[1::2])
+    for line in index.split("\0")[:-1]:
+        facts, _, path = line.partition("\t")
+        mode, blob, stage = facts.split()
+        staged[path] = (mode, blob) if stage == "0" else "a conflict"
+    for facts, path in zip(words[::2], words[1::2]):
+        if path in note["keep"]:
+            continue
+        old_mode, new_mode, old, new, _ = facts[1:].split()
+        old, new = (None if set(mode) == {"0"} else (mode, blob) for mode, blob in ((old_mode, old), (new_mode, new)))
+        here = disk.get(path)
+        if here == old and staged.get(path) == old:
+            continue
+        begun = lambda: new and new[0].startswith("100") and here[0].startswith("100") and begins(top, path, note["target"])     # noqa: E731
+        if staged.get(path) not in (old, new) or not (here in (None, old, new) or begun()):
+            return found, path
+        found[path] = old is None
+    return found, None
+
+
+def on_disk(top, paths):
+    """{path: (git's mode, blob)} of the files among PATHS that lie in the checkout."""
+    found, files = {}, []
+    for path in paths:
+        full = os.path.join(top, path)
+        try:
+            facts = os.lstat(full)
+        except (FileNotFoundError, NotADirectoryError):
+            continue
+        if stat.S_ISLNK(facts.st_mode):
+            data = os.fsencode(os.readlink(full))
+            found[path] = "120000", hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
+        elif stat.S_ISREG(facts.st_mode) and "\n" not in path:
+            files.append((path, "100755" if facts.st_mode & 0o100 else "100644"))
+        else:
+            found[path] = "no plain file", ""
+    p = subprocess.run(["git", "-C", top, "hash-object", "--stdin-paths"], input="".join(f"{path}\n" for path, _ in files), text=True,
+                       capture_output=True, env=git_env())
+    blobs = p.stdout.split()
+    if p.returncode != 0 or len(blobs) != len(files):
+        raise OSError(f"git could not read the files ({short(p.stderr, 120)})")
+    return found | {path: (mode, blob) for (path, mode), blob in zip(files, blobs)}
+
+
+def begins(top, path, commit):
+    """Whether the bytes of a file are a beginning of its version in COMMIT, as git writes it to disk."""
+    p = subprocess.run(["git", "-C", top, "cat-file", "--filters", f"{commit}:{path}"], stdin=subprocess.DEVNULL, capture_output=True,
+                       env=git_env())
+    with open(os.path.join(top, path), "rb") as fh:
+        return p.returncode == 0 and p.stdout.startswith(fh.read())
+
+
 def mend_move(top, entering=()):
     """What a cut move() left goes back to HEAD, so that the checkout is whole again and can move -> None, or why it cannot be done
-    now. Paths that were somebody's before it stay as they are."""
+    now. One file that is somebody's (left_by), and nothing at all is put back: an edit is never undone."""
     path = move_note(top)
     if not os.path.exists(path):
         return None
+    was = "the last fast-forward was cut, and"
     with open(path, "r+", encoding="utf-8") as fh:
         try:
             fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -1752,31 +1816,49 @@ def mend_move(top, entering=()):
         except ValueError:
             note = None                 # cut before it was whole: git had not started
         if note and rev(top, "HEAD") == note["head"]:
-            if running_drivers(top, entering) != []:
-                return "the last fast-forward was cut, and a sitting or a campaign driver may be running on what it left"
-            rc, lock = git(top, "rev-parse", "--path-format=absolute", "--git-path", "index.lock")
-            if rc == 0 and os.path.exists(lock.strip()):
-                if git_works_in(top) is not False:
-                    return "the last fast-forward was cut, and a git command may be at work in this checkout"
-                os.remove(lock.strip())
-            ours = paths_of(top, note["head"], note["target"]) - set(note["keep"])
-            added = {p for p in paths_of(top, "--diff-filter=A", note["head"], note["target"]) & ours if os.path.lexists(os.path.join(top, p))}
-            staged = paths_of(top, "--cached", note["head"]) & ours
-            back = ((paths_of(top, note["head"]) & ours) | staged) - added
-            for args, paths in ((("rm", "-q", "--cached", "--ignore-unmatch"), staged & added), (("checkout", "-q", note["head"]), back)):
-                if paths:
-                    listed = path + ".paths"
-                    with open(listed, "w", encoding="utf-8") as out:
-                        out.write("\0".join(sorted(paths)))
-                    rc, said = git(top, "--literal-pathspecs", *args, f"--pathspec-from-file={listed}", "--pathspec-file-nul")
-                    os.remove(listed)
-                    if rc != 0:
-                        return f"the last fast-forward was cut, and what it left could not be put back ({short(said, 120)})"
-            for p in added:
-                os.remove(os.path.join(top, p))
-            if back or added:
-                log(f"a fast-forward to {note['target'][:8]} was cut: {len(back)} files put back to {note['head'][:8]}, {len(added)} new ones removed")
+            try:
+                left, theirs = left_by(top, note)
+                rc, lock = git(top, "rev-parse", "--path-format=absolute", "--git-path", "index.lock")
+                lock = lock.strip() if rc == 0 and os.path.exists(lock.strip()) else None
+                if left or theirs:
+                    if theirs:
+                        return f"{was} {theirs} is neither the old nor the new version: somebody's, so nothing was put back"
+                    if running_drivers(top, entering) != []:
+                        return f"{was} a sitting or a campaign driver may be running on what it left"
+                    if lock and git_works_in(top) is not False:
+                        return f"{was} a git command may be at work in this checkout"
+                    left, theirs = left_by(top, note)       # the two looks took a while
+                    if theirs:
+                        return f"{was} {theirs} is neither the old nor the new version: somebody's, so nothing was put back"
+                if lock and git_works_in(top) is False:
+                    os.remove(lock)
+                why = put_away(top, path, note["head"], left)
+                if why:
+                    return f"{was} what it left could not be put back ({why})"
+            except OSError as e:
+                return f"{was} what it left could not be read ({short(str(e), 160)})"
+            if left:
+                new = sum(left.values())
+                log(f"a fast-forward to {note['target'][:8]} was cut: {len(left) - new} files put back to {note['head'][:8]}, {new} new ones removed")
         os.remove(path)
+    return None
+
+
+def put_away(top, note_path, head, left):
+    """The files of LEFT ({path: new in the target?}) as HEAD has them, on disk and in the index -> None, or git's words."""
+    listed = note_path + ".paths"
+    for args, paths in ((("rm", "-q", "--cached", "--ignore-unmatch"), [p for p, new in left.items() if new]),
+                        (("checkout", "-q", head), [p for p, new in left.items() if not new])):
+        if paths:
+            with open(listed, "w", encoding="utf-8") as out:
+                out.write("\0".join(paths))
+            rc, said = git(top, "--literal-pathspecs", *args, f"--pathspec-from-file={listed}", "--pathspec-file-nul")
+            os.remove(listed)
+            if rc != 0:
+                return short(said, 120)
+    for p, new in left.items():
+        if new and os.path.lexists(os.path.join(top, p)):
+            os.remove(os.path.join(top, p))
     return None
 
 
