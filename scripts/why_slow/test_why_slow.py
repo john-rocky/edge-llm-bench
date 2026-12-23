@@ -943,6 +943,16 @@ class OnThePhone(unittest.TestCase):
         self.assertAlmostEqual(ops["covered"], 17 / 20, delta=.005)
         self.assertTrue(any("cover 85 %" in n for n in result["notes"]), result["notes"])
 
+    def test_the_page_says_that_a_second_prompt_turn_is_taken_off(self):
+        ops = {k: (ms * 2, n * 2) for k, (ms, n) in PRE_OPS.items()}
+        for tokens in (2, 66):
+            self.write(os.path.join(self.fakes, f"out-1-{tokens}.txt"), litert_output(1355, 1000, tokens, 20, ops, STEP_OPS, after_ms=1000, after_tokens=1355))
+        said = ("litert-lm-cpu v0.21.0, prompt per operation: the engine read 1,355 more prompt tokens after the answer (1,000 ms), in the same table. "
+                "That time is taken off here, from each operation by its share.")
+        self.assertIn(said, self.run_all()["notes"])
+        with open(os.path.join(self.out, "profile.html"), encoding="utf-8") as fh:
+            self.assertIn(said, fh.read())
+
     def test_the_kernel_event_is_left_out_where_it_is_refused(self):
         self.run_all()
         with open(os.path.join(self.out, "phone", "unit.txt"), encoding="utf-8") as fh:
