@@ -376,7 +376,8 @@ def test_undecided(world, root):
     for more, title in (({"decided": False, "go": True}, "in these sessions, not decided yet"), ({"decided": True}, " lowers the CPU prompt speed of ")):
         res, w, made = go(world, root, Phone(world, slow, billed=True), **more)
         draft = report.draft_md(w.state) if res["status"] == "commit" else ""
-        check(f"{'a person\'s word' if more.get('go') else 'decided'}: builds and billed sessions start, and the draft says only what is decided",
+        who = "a person's word" if more.get("go") else "decided"
+        check(f"{who}: builds and billed sessions start, and the draft says only what is decided",
               res["status"] == "commit" and made.made and title in draft.split("\n\n")[0] and (report.UNDECIDED in draft) == ("go" in more), res["words"] + draft[:400])
     folder, phone = os.path.join(root, "called-later"), Phone(world, slow, files=True)
     drafts = []

@@ -756,7 +756,7 @@ def missing(folder, lines, last):
             continue
         known[row] = dict(zip(("device", "runtime", "processor", "model", "task"), row), version=p["engine"], family=line["family"], label="", file=p["file"],
                           why=why_empty(p, "decode_tps"), sitting=p["sitting"], never=False, listed=False, second=False, cut=False)
-        seen[*row, p["engine"], "records"] = known[row]
+        seen[(*row, p["engine"], "records")] = known[row]
     return list(seen.values())
 
 

@@ -1400,7 +1400,7 @@ def build(schedule, now, probes, before=None):
         for r in (r for r in rows if r["device"] == k and r["started"] >= monday):
             for tag, why in passed_over(r["words"]).items():
                 if tag in tags:
-                    nights[tag, *why].add(r["started"].date())
+                    nights[(tag, *why)].add(r["started"].date())
         over[k] = {tag: why for tag, why, _ in nights}
         for why, need in sorted({x[1:] for x in nights}):
             n = {x[0]: len(got) for x, got in nights.items() if x[1] == why and not re.search(rf"\b{re.escape(x[0])}\b", room)}
