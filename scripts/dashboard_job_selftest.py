@@ -6062,10 +6062,10 @@ def hold_cases(tmp, dj):
         fh.write(b"model")
     sha = hashlib.sha256(b"model").hexdigest()
 
-    def fake_adb(push):
+    def fake_adb(push, late=0):
         with open(os.path.join(bin_dir, "adb"), "w") as fh:
             fh.write(f"#!/bin/sh\necho \"$*\" >> {log_}\ncase \"$*\" in\n*' push '*) {push};;\n"
-                     f"*sha256sum*) echo '{sha}  x';;\n*'stat -c'*) [ -f {base}/there ] && echo '5 1';;\nesac\nexit 0\n")
+                     f"*sha256sum*) echo '{sha}  x';;\n*'stat -c'*) sleep {late}; [ -f {base}/there ] && echo '5 1';;\nesac\nexit 0\n")
         os.chmod(os.path.join(bin_dir, "adb"), 0o755)
         open(log_, "w").close()
     fake_adb("exec sleep 60")
@@ -6102,17 +6102,28 @@ def hold_cases(tmp, dj):
     h = dj.PhoneHold(cli, path, [path])
     copy = rc.Copy(FakePhone.MODELS + "m.litertlm", "m.litertlm", local, sha)
     send = dj.Send(dj.Part("a.cells", 1.0, "a", dj.HALF), copy, 0.1, 1.0, None)
-    ends = []
-    for push, seconds in ((f"touch {base}/there", 120), ("exec sleep 60", start_s(2))):
-        fake_adb(push)
+
+    def evening(push, seconds, late=0):
+        """(sent, the words, the seconds it took, the pushes begun) of a send that is to be over in `seconds`."""
+        fake_adb(push, late)
         if os.path.exists(f"{base}/there"):
             os.unlink(f"{base}/there")
         with mock.patch.dict(os.environ, where), mock.patch.object(dj, "NO_SEND", None):
             t0 = time.time()
-            ends.append((*dj.send_one(h, {"serial": "S"}, send, D.now() + datetime.timedelta(seconds=seconds))[:2],
-                         time.time() - t0, sum(ln.endswith(f"push {local} {copy.path}") for ln in open(log_).read().splitlines())))
+            return (*dj.send_one(h, {"serial": "S"}, send, D.now() + datetime.timedelta(seconds=seconds))[:2],
+                    time.time() - t0, sum(ln.endswith(f"push {local} {copy.path}") for ln in open(log_).read().splitlines()))
+    ends = [evening(f"touch {base}/there", 120)]
+    # the time can be up before the push begins (a busy host, a phone that answers late): nothing went then, and the words say
+    # so. The push that is to be stopped gets twice the time until it has begun
+    late = evening("exec sleep 300", 2, late=4)
+    for seconds in (2, 4, 8, 16, 32, 64, 128):
+        ends[1:] = [evening("exec sleep 300", seconds)]
+        if ends[1][3]:
+            break
     h.release()
-    ok(ends[0][0] is True and ends[0][3] == 1 and ends[1][0] is False and "was stopped" in ends[1][1] and ends[1][2] < 55
+    ok(late[0] is False and late[3] == 0 and late[1].endswith("; not sent") and "was stopped" not in late[1],
+       f"evening: a send whose time is up before its push begins says that nothing was sent ({late})")
+    ok(ends[0][0] is True and ends[0][3] == 1 and ends[1][0] is False and "was stopped" in ends[1][1] and ends[1][2] < 250
        and not os.path.exists(path),
        f"evening: a send of the very file, by the runner's own check; one that is not over at the end is stopped and says "
        f"so ({ends})")
