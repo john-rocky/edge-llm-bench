@@ -1150,6 +1150,25 @@ def closing_cases(nr):
     w.night(2, "r3", only="p1")
     close(w, 2, "05:31", room.format("4"))
     ok(count(w, 2) == "Phone 1 2 of 3", "... and Wednesday's night was short of it")
+    # the commit with a list is older than the day the checkout moves to it: the schedule this checkout had counts
+    w, f = week(["r1", "r2"]), "matrices/dashboard-text-v1-android-x.cells"
+    old = json.loads(json.dumps(w.schedule))
+    w.write(f, "android litert-lm m/x short-chat backend=cpu file=x.litertlm runs=10\n")
+    w.schedule["devices"]["p1"]["parts"].insert(0, {"tag": "x", "cells": f, "expected_hours": 1.0})
+    w.given["new_lists"] = {f: f"{at(-1, '22:00'):%F %T}"}
+    ok(count(w, 1) == "Phone 1 0 of 2", "a list committed on Sunday, by the commit's day alone: each night was short of it")
+    w.given["schedules"] = [[f"{at(-9):%F %T}", old], [f"{at(1, '07:50'):%F %T}", w.schedule]]
+    ok(count(w, 1) == "Phone 1 2 of 2", "... the checkout moved to it on Tuesday at 07:50: the two nights before are whole")
+    w.choice(at(2), None, p1=("done", "its own firing takes it"))
+    w.night(2, "r3", only="p1")
+    close(w, 2, "05:31", room.format("4"))
+    ok(count(w, 2) == "Phone 1 2 of 3", "... and Wednesday's night was short of it")
+    gone = json.loads(json.dumps(old))
+    gone["devices"]["p1"] = {}
+    w.given["schedules"], w.given["new_lists"] = [[f"{at(-9):%F %T}", gone]], {f: f"{at(1, '08:10'):%F %T}"}
+    ok(count(w, 1) == "Phone 1 2 of 2", "a schedule of that night nobody can plan with any more: today's, without what came later")
+    w.given["schedules"] = [[f"{at(-9):%F %T}", dict(old, for_now={"until": f"{at(6):%Y-%m-%dT%H:%M}", "devices": {"p1": {"again": ["r1"]}}})]]
+    ok(count(w, 1) == "Phone 1 2 of 2", "... nor one with a block in a form of its time")
     # a sitting by hand has the phone when the firing comes
     for verdict in ("OK", "TIMEOUT"):
         w = week([])
@@ -1350,6 +1369,25 @@ def missing_setup_cases(nr):
         git(here, "pull", "-q", "--rebase")
         ok(nr.Probes().new_lists(datetime.datetime.now() - datetime.timedelta(days=1)) == {"matrices/a.cells"}
            and not nr.Probes().new_lists(datetime.datetime.now() + datetime.timedelta(days=1)), "git: the lists that came since a day")
+        # which schedule the checkout had, by the day it moved and not by the day of the commit
+        def stand(words, day):      # a commit of a year ago that the checkout moves to on `day`
+            env.update(GIT_COMMITTER_DATE=f"{at(-300):%F %T}", GIT_AUTHOR_DATE=f"{at(-300):%F %T}")
+            os.makedirs(os.path.join(there, "ops/dashboard-v1"), exist_ok=True)
+            with open(os.path.join(there, "ops/dashboard-v1/schedule.json"), "w") as fh:
+                fh.write(words)
+            git(there, "add", "ops")
+            git(there, "commit", "-q", "-m", "a schedule")
+            env.update(GIT_COMMITTER_DATE=f"{day:%F %T}")
+            git(here, "pull", "-q", "--ff-only")
+            del env["GIT_COMMITTER_DATE"], env["GIT_AUTHOR_DATE"]
+        git(here, "reset", "-q", "--hard", "origin/main")
+        soon = datetime.datetime.now().replace(microsecond=0) + D
+        for n, words in enumerate(('{"devices": {"a": {}}}', '{"devices": {"b": {}}}', "{", '{"devices": {"c": {}}}')):
+            stand(words, soon + n * D)
+        p = nr.Probes()
+        ok([p.schedule_on(soon + x * D + datetime.timedelta(hours=1)) for x in (0, 1, 2, 3)] == [{"devices": {x: {}}} if x else None for x in ("a", "b", "", "c")]
+           and p.schedule_on(soon - 400 * D) is None and p.schedule_on(soon - datetime.timedelta(hours=1)) is None,
+           "git: the schedule this checkout had on a day; damaged, or before its first note: not known")
         git(here, "checkout", "-q", "-b", "try")
         commit_in(here, "scripts/b.py", "own script")
         commit_in(here, "results/raw/z/SESSION.json", "own results")
@@ -1940,6 +1978,16 @@ def passed_cases(nr):
         ok(not w.calls(at(d)), f"night {d + 1}, two runs further back are not on the phone: nobody")
     f = w.facts(at(3))
     ok("Phone 1 4 of 4" in f["first"].split("; last")[0] and any("p1 left out r6 (4 nights), r7 (4 nights)" in x for x in f["stopped"]), "... each night is a whole one, and the sheet says what waits")
+    # left out once and planned for that night: a call when no night of the week is left for it, and none beside `behind`, which names it
+    w = Week(nr, files=7)
+    for n, tag in enumerate(("r1", "r3", "r4", "r5", "r6", "r7")):
+        w.night(n, tag, words=floor if n == 1 else "ok")
+    w.night(6, verdict="OK", words="retake 2026-03-07-x: ok", tag=None)
+    c = w.calls(at(6))
+    ok("behind" in " ".join(c) and not [i for i in c if i.startswith("passed")], "the week ends without it: one call, not a second one for the same run")
+    with mock.patch.object(nr.Forecast, "cost", lambda self, plan: [plan[k].update(lost=[]) for k in plan] and []):
+        c = w.calls(at(6))
+        ok([i for i in c if i.startswith("passed")] and "r2 (1 night)" in next(x.what for i, x in c.items() if i.startswith("passed")), "... where that one is silent, a run left out once and with no night left is called for by itself")
     w = Week(nr, files=7)
     w.night(0, "r1", words=floor)
     for n, tag in enumerate(("r3", "r4", "r5", "r6", "r7"), 1):

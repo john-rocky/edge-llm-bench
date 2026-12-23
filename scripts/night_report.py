@@ -296,6 +296,7 @@ class Probes:
     def __init__(self, given=None):
         self.given, self.tree, self.lists, self.spent, self.silent = given, None, {}, 0, []
         self.came = None        # new_lists
+        self.heads, self.schedules = None, {}       # schedule_on
         self.unknown = set()        # the phones that were asked for and got no answer
         self.refused, self.unread, self.signed_out = "", {}, (given or {}).get("signed_out")       # why a command failed; a release that was not read; gh's own words
 
@@ -408,6 +409,23 @@ class Probes:
                     elif ln:
                         self.came.setdefault(ln, at)
         return {f for f, at in self.came.items() if at >= since}
+
+    def schedule_on(self, t):
+        """The schedule this checkout had at `t`, by its reflog, or None where that does not go back so far or gives no answer. A commit
+        is older than the day on which the checkout moves to it."""
+        if self.given is not None:      # [[since when, schedule]]
+            return next((s for at, s in sorted(self.given.get("schedules") or [], key=lambda x: x[0], reverse=True) if when(at) <= t), None)
+        if self.heads is None:
+            out = self.run(["git", "reflog", "--format=%H%x09%gd", "--date=unix", "HEAD"]) or ""
+            self.heads = [(datetime.datetime.fromtimestamp(int(at)), sha) for sha, at in re.findall(r"(?m)^(\w+)\t.*@\{(\d+)\}$", out)]      # the newest first
+        sha = next((sha for at, sha in self.heads if at <= t), None)
+        if sha and sha not in self.schedules:
+            try:
+                self.schedules[sha] = json.loads(self.run(["git", "show", f"{sha}:{os.path.relpath(job.SCHEDULE, job.ROOT)}"]) or "null")
+            except ValueError:
+                self.schedules[sha] = None
+        got = self.schedules.get(sha)
+        return got if isinstance(got, dict) and isinstance(got.get("devices"), dict) else None
 
     def main_at(self):
         if self.given is not None:
@@ -1159,9 +1177,9 @@ class Forecast:
         rest = whole if left["set"] == "whole" else left["set"] or []
         return {f: t for f, t in cells.items() if f in rest or f in left["extras"]}
 
-    def night(self, key, start, made, known):
-        """[(cells file, tag, end)] one firing of the device makes from `start`."""
-        schedule, out, at = job.schedule_at(self.schedule, start), [], start      # the time the firing begins counts, for all of the night
+    def night(self, key, start, made, known, of=None):
+        """[(cells file, tag, end)] one firing of the device makes from `start` (`of`: by another schedule than today's)."""
+        schedule, out, at = job.schedule_at(of or self.schedule, start), [], start      # the time the firing begins counts, for all of the night
         dev = schedule["devices"][key]
         if job.outside_window(dev, start):
             return out
@@ -1221,11 +1239,20 @@ class Forecast:
         return made
 
     def due(self, key, start):
-        """{cells file: tag}: what the job's plan held for the firing of the phone at `start`, as things stood then."""
+        """{cells file: tag}: what the job's plan held for the firing of the phone at `start`, as things stood then: by the schedule
+        this checkout had, else by today's without the lists that came later."""
         if (key, start) not in self.plans:
             known = dict(self.known, rows=[r for r in self.known["rows"] if (job.parse_ts(r["timestamp"]) or start.astimezone()) < start.astimezone()])
-            late = self.probes.new_lists(start) if self.probes else set()       # not in the schedule that night
-            self.plans[key, start] = {f: t for f, t, _ in self.night(key, start, late, known)}
+            then = self.probes.schedule_on(start) if self.probes else None
+            try:
+                if then:
+                    job.device_ids.merge(then["devices"])
+                got = self.night(key, start, set(), known, then) if then else None
+            except Exception:       # noqa: BLE001 - an old schedule and today's code: whatever breaks there, the sheet is made
+                got = None
+            if got is None:
+                got = self.night(key, start, self.probes.new_lists(start) if self.probes else set(), known)
+            self.plans[key, start] = {f: t for f, t, _ in got}
         return self.plans[key, start]
 
     def short(self, key, start, end):
