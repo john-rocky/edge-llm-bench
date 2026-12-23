@@ -3,11 +3,11 @@
 measure?
 
 find(repo, name) answers it from the content, whatever snapshot of the Hub cache holds it, and not from the cache's
-`refs/main`: a download of any other file of the same repo moves that to a snapshot folder that lacks the first file
-(2026-12-23, two files of a night's lists). What is measured is what models/measured-files.json names (one entry per file: its sha256,
-its size, the date since which it is measured, and a commit of the repo that has it), so a file replaced on the Hub under
-the same name does not change the measured thing by itself. A row that names a commit means the content at that commit:
-the same bytes under another commit are the same file. For a file no entry names, `refs/main` still says which one it is.
+`refs/main`: a download of any other file of the same repo moves that to a snapshot folder that lacks the first file.
+models/measured-files.json records the sha256, size, effective date and source commit of each pinned file. A file
+replaced on the Hub under the same name keeps its existing pin. A row that names a commit means
+the content at that commit: the same bytes under another commit are the same file. For a file no entry names,
+`refs/main` still says which one it is.
 
 Nothing here writes, downloads or asks the Hub. Standard library only.
 
@@ -24,7 +24,8 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-RECORD = os.path.join(ROOT, "models", "measured-files.json")
+# BENCH_MEASURED_FILES names another record: the tests' made-up files, or a trial of a new file beside the measured one
+RECORD = os.environ.get("BENCH_MEASURED_FILES") or os.path.join(ROOT, "models", "measured-files.json")
 TRACKED = os.path.join(ROOT, "models", "tracked-models.json")    # the files followed over time, each with its commit
 RECIPES = os.path.join(ROOT, "models", "ortgenai-recipes.json")  # the ONNX folders, every file of them, by commit
 
@@ -143,6 +144,15 @@ def content_at(repo, name, revision):
     """The content of a file at a commit as our own lists have it (the record, the tracked files, the ONNX recipes) ->
     an entry with sha256 and bytes, None when none of them names that commit of it. `name` None: an MLX folder, whose
     sha256 is model_bits.content_key of its files."""
+    return _by_commit().get((repo, name, revision))
+
+
+def names_at(repo, revision):
+    """{name: entry} of every file of a repo whose content at a commit our own lists have."""
+    return {name: entry for (r, name, commit), entry in _by_commit().items() if (r, commit) == (repo, revision) and name}
+
+
+def _by_commit():
     stamps = tuple(os.stat(path).st_mtime_ns if os.path.exists(path) else None for path in (RECORD, TRACKED, RECIPES))
     key = (RECORD, TRACKED, RECIPES)
     if _COMMITS.get(key, (None,))[0] != stamps:
@@ -170,7 +180,7 @@ def content_at(repo, name, revision):
         walk(docs.get(TRACKED))
         walk(docs.get(RECORD))
         _COMMITS[key] = (stamps, known)
-    return _COMMITS[key][1].get((repo, name, revision))
+    return _COMMITS[key][1]
 
 
 def recorded(repo, name):

@@ -14,7 +14,8 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-import prefetch_models as p
+os.environ["BENCH_MEASURED_FILES"] = os.devnull + "/none"   # made-up files under real names: no record is theirs
+import prefetch_models as p  # noqa: E402
 
 REV = "a" * 40
 

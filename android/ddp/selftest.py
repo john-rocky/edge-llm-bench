@@ -76,6 +76,7 @@ sys.path.insert(0, os.path.join(ROOT, "android", "bench"))
 sys.path.insert(0, HERE)
 # the form before the same-state-rule, which BENCH_TWO_PASS=0 still runs; test_two_pass_ddp.py checks the default
 os.environ["BENCH_TWO_PASS"] = "0"
+os.environ["BENCH_MEASURED_FILES"] = os.devnull + "/none"   # isolate the fixtures from the real record
 import run_campaign  # noqa: E402
 import run_cell  # noqa: E402
 import run_ddp  # noqa: E402

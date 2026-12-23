@@ -361,6 +361,25 @@ def runner_cache(row, cache):
     return (Path.home() / ".cache/huggingface/hub").resolve()
 
 
+def replaced(target, metadata):
+    """A line for each file of a target whose content on the Hub is not the one models/measured-files.json names. The app
+    loads the branch, whatever the record names, so the sitting measures another file than the week before: it goes on and
+    says so here."""
+    if target.revision != "main":
+        return []
+    out = []
+    for name in metadata[1]:
+        want = measured_files.recorded(target.repo, name) if matches(name, target.patterns) else None
+        tag = (metadata[2] if len(metadata) > 2 else {}).get(name)
+        if want and tag and tag not in (want["sha256"], want.get("git_id")) and (
+                measured_files.is_sha256(tag) or want.get("git_id")):
+            big = measured_files.is_sha256(tag)
+            out.append(f"NOT THE RECORDED FILE: {target.repo} {name}: the app loads the Hub's main, so this sitting measures "
+                       f"{'sha256' if big else 'git id'} {tag[:8]}…; the record names {measured_files.describe(want)}"
+                       + ("" if big else f", git id {want['git_id'][:8]}…"))
+    return out
+
+
 def content_tags(info):
     """{name: what the Hub names its content by} of a repo's files: the sha256 of a big one, the git blob id of a small."""
     return {file.rfilename: getattr(getattr(file, "lfs", None), "sha256", None) or getattr(file, "blob_id", None)
@@ -812,6 +831,9 @@ def prefetch(rows, cache, api, download, staged, left_out=None, look=False):
                     metadata[key] = exc     # asked once for each repo: every question can take the network's whole patience
             if isinstance(metadata[key], Exception):
                 raise metadata[key]
+            if (target, base) not in plans:
+                for words in replaced(target, metadata[key]):
+                    print(words, flush=True)
             plan = plans.get((target, base)) or live_plan(base, target, metadata[key])
         except Exception as exc:
             if not left_out:

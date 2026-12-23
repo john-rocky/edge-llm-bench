@@ -154,8 +154,13 @@ def model_file(record, folder=None):
     out = SimpleNamespace(sha256=model.get("sha256"), repo=repo, why="the record",
                           revision=revision if COMMIT.fullmatch(revision) else None)
     if not out.sha256 and repo and out.revision:
-        listed = measured_files.content_at(repo, name, out.revision)
-        out.sha256 = listed["sha256"] if listed else old_files().commits.get((repo, name, out.revision))
+        # A split model is named by its first shard. Use the same combined hash as a local read.
+        def listed(part):
+            entry = measured_files.content_at(repo, part, out.revision)
+            return entry and entry["sha256"]
+
+        found = one_hash(name, listed) if name else listed(None)
+        out.sha256 = found or old_files().commits.get((repo, name, out.revision))
         out.why = "the commit the record names"
     elif not out.sha256 and folder:
         out.sha256, out.why = said_by_session(record, folder)

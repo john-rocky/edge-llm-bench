@@ -45,6 +45,7 @@ import uuid
 import zipfile
 from unittest.mock import patch
 
+os.environ["BENCH_MEASURED_FILES"] = os.devnull + "/none"   # made-up files under real names: no record is theirs
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 DRIVER = os.path.join(HERE, "run_ddp_ios_lm.py")
