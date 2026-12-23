@@ -139,7 +139,14 @@ A file `cloud-week.json` changes the defaults. It lies where you start the comma
 | `results` | `"cloud-week-results"` | the folder for the results; on GitHub inside your repository, because the job looks only there for a changed number |
 | `page_url` | | the address of the page, if you publish it yourself; the text and the last line name it |
 
-An archive of `engines` is a `.tar.gz` with the Android programs `litert_lm_main` and `litert_lm_advanced_main` and the `.so` files they load, those for the GPU included. A build that cannot be used costs its own rows and no others. It runs on the Android phones only: an iPhone cannot run a build of your own. To compare two builds, for example before and after a change, give them two labels. The page compares a build of your own with the release that ran beside it, not with your own build of the run before.
+An archive of `engines` is a `.tar.gz` with the Android programs `litert_lm_main` and `litert_lm_advanced_main` and the `.so` files they load, those for the GPU included. A build that cannot be used costs its own rows and no others. It runs on the Android phones only: an iPhone cannot run a build of your own. To compare two builds, for example before and after a change, give them two labels. The page sets each of them beside the release, and this command sets them beside each other, here with the labels `before` and `after`:
+
+```bash
+T=cloud-week-results/summary/device-runs.csv
+./bench check-against $T --ours $T --where 'engine_version=own-before-*' --ours-where 'engine_version=own-after-*'
+```
+
+For each row of the newest run it prints both numbers and how many percent they lie apart; `theirs` is the first label. It gives no verdict, because two builds are two programs, and it ends with exit code 3.
 
 With the default list, one build of your own adds about 17 dollars to a week. Set `"dollars_per_week": {"normal": 55, "release": 70}` for it, or the limit leaves some of its rows out.
 
