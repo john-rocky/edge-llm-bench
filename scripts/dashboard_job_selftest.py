@@ -8336,7 +8336,8 @@ def protocol_rows(dj, cells, key):
 
 
 # rows that stand in two lists of the three nights, each with its reason: two engines are compared on a phone's CPU only within one set of runs
-IN_TWO_LISTS = {"s26": {"litert-lm-cpu gemma-4-E2B-it.litertlm": "native-cpu-e2b and native-cpu-gemma have different files of llama.cpp for it"}}
+IN_TWO_LISTS = {"s26": {"litert-lm-cpu gemma-4-E2B-it.litertlm": "native-cpu-e2b and native-cpu-gemma have different files of llama.cpp for it"},
+                "pixel8a": {"litert-lm-gpu Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm": "tracked3 shares it with a in every week, and gpu-text stands in for a"}}
 
 
 def npu_partners(rows):
@@ -8517,15 +8518,17 @@ def native_nights(tmp, dj):
            else {"native-gpu-1": 1, "gpu-text": 1, "native-cpu": 2, "native-gpu-2": 2})
     s26 = {"beside-e2b": 0, "beside-qwen17": 0, "beside-qwen06": 0, **s26}
     pixel11 = {"gpu-text": 0, "beside-qwen17": 0, "beside-qwen06": 0, "native-gemma2b": 1, "gemma2b-text": 1, "native-qwen06": 1, "native-qwen4b": 2, "qwen4b-1k": 2}
+    pixel8 = {"beside-qwen17": 0, "beside-qwen06": 0, "gpu-text": 0, "native-qwen06": 0}
     # (phone, GB free, lists that ran this week and whose files are there, the lists' tree) -> {list of for_now, a or t: its night}
     for key, free, done, want, tree in (
             ("s26", 79.6, ("t", "a", "stress"), s26, pinned), ("s26", 74.0, ("t", "a", "stress"), s26, pinned),
             ("s26", 74.9, ("t", "a", "b1", "b2", "stress"), s26, pinned),
             ("pixel11pro", 249.8, ("t",), pixel11, pinned),
             ("pixel11pro", 249.8, ("t", "a"), pixel11, pinned),
-            # t has not run this week, or it has and has got lines of a newer release since: it runs in the second night
-            ("pixel8a", 24.8, (), {"a": 0, "t": 1, "native-qwen06": 2}, pinned), ("pixel8a", 21.8, (), {"a": 0, "t": 1, "native-qwen06": 2}, pinned),
-            ("pixel8a", 24.8, ("t",), {"a": 0, "native-qwen06": 1}, pinned), ("pixel8a", 24.8, ("t",), {"a": 0, "t": 1, "native-qwen06": 2}, beside),
+            # t goes first when it has not run this week, and lines of a newer release do not bring it back
+            ("pixel8a", 24.8, (), {"t": 0, "beside-qwen17": 0, "beside-qwen06": 1, "gpu-text": 1, "native-qwen06": 1}, pinned),
+            ("pixel8a", 21.8, (), {"t": 0, "beside-qwen17": 0, "beside-qwen06": 1, "gpu-text": 1, "native-qwen06": 1}, pinned),
+            ("pixel8a", 24.8, ("t",), pixel8, pinned), ("pixel8a", 24.8, ("t",), pixel8, beside),
             # t's new lines do not bring it back on the Pixel 11 Pro, and on the S26 it stands behind every list of these nights
             ("pixel11pro", 249.8, ("t",), pixel11, beside),
             ("s26", 79.6, ("t", "a", "stress"), s26, beside),

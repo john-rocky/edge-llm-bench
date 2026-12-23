@@ -279,15 +279,42 @@
       },
       "pixel8a": {
         "set": [
-          "a"
+          "t"
         ],
-        "again": {
-          "t": "2026-12-24T12:00"
-        },
         "first": [
-          "t",
-          "executorch",
-          "native-t",
+          {
+            "cells": "matrices/nights-1225-beside-qwen17.cells",
+            "tag": "beside-qwen17",
+            "expected_hours": 0.7,
+            "timeout_hours": 4,
+            "env": {
+              "GATE_RETRY": "0"
+            },
+            "instead_of": [
+              "a"
+            ]
+          },
+          {
+            "cells": "matrices/nights-1225-beside-qwen06.cells",
+            "tag": "beside-qwen06",
+            "expected_hours": 0.6,
+            "timeout_hours": 3,
+            "env": {
+              "GATE_RETRY": "0"
+            },
+            "instead_of": [
+              "a"
+            ]
+          },
+          {
+            "cells": "matrices/nights-1225-pixel-gpu-text.cells",
+            "tag": "gpu-text",
+            "expected_hours": 0.6,
+            "timeout_hours": 3,
+            "instead_of": [
+              "a"
+            ]
+          },
           {
             "cells": "matrices/nights-1225-pixel-qwen06.cells",
             "tag": "native-qwen06",
@@ -296,7 +323,9 @@
             "env": {
               "GATE_RETRY": "0"
             }
-          }
+          },
+          "executorch",
+          "native-t"
         ]
       }
     }
