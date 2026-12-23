@@ -163,9 +163,10 @@ Two words change this:
   result: the machine was busy`, no engine is called faster, and the command exits with 2.
 
 A start in which the engine ended early is treated in the same way. So is one whose speeds do not fit the time its runs
-took: the computer stood still, or the engine reads its clock wrongly. The comparison ends when LiteRT-LM's CPU library,
-XNNPACK or YNNPACK, left more than half of the model's operations to slow code. The report says how many operations the
-library took.
+took: the computer stood still, or the engine reads its clock wrongly. An engine that reports both of its speeds twice too
+high is refused. A wrong speed of the prompt alone can stay unseen when the model reads the prompt in a fraction of a second.
+The comparison ends when LiteRT-LM's CPU library, XNNPACK or YNNPACK, left more than half of the model's operations to slow
+code. The report says how many operations the library took.
 
 The report differs from the one on a Mac:
 

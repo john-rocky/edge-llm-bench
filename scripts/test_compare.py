@@ -2756,7 +2756,8 @@ class CompareTest(unittest.TestCase):
                   patch.object(linux, "machine", return_value=machine),
                   patch.object(linux.os, "getloadavg", return_value=(0.5, 0.5, 0.5)),
                   patch.object(linux_engines, "missing", return_value=[]),
-                  patch.object(linux_engines, "LITERT_PYTHON", (3, 9))):
+                  patch.object(linux_engines, "LITERT_PYTHON", (3, 9)),
+                  patch.object(linux.compare_starts, "CLOCK_SPARE", 10)):  # the stand-ins answer at once
             p.start()
             self.addCleanup(p.stop)
 
@@ -3193,8 +3194,8 @@ class CompareTest(unittest.TestCase):
         def climbs(task, response):
             metrics, reply = real(task, response)
             self.runs = getattr(self, "runs", -1) + 1
-            if task == linux.NATIVE and self.runs % 4 == 3:
-                metrics["decodeTokensPerSecond"] = 200  # after 30 and 99
+            if task == linux.NATIVE and self.runs % 4 > 1:
+                metrics["decodeTokensPerSecond"] = {2: 34, 3: 40}[self.runs % 4]  # after 30
             return metrics, reply
 
         with patch.object(linux, "llama_result", climbs):
@@ -3388,7 +3389,7 @@ class CompareTest(unittest.TestCase):
         """A computer that stood still for a moment costs one start and its round, not the comparison. An engine whose clock is
         always wrong has no number."""
         self.on_linux()
-        words = r"by its own speeds the engine took 0\.\d+ s for the prompt, and the run of [\d.]+ s leaves [\d.]+ s for it"
+        words = r"by its own speeds the engine took 0\.\d+ s for the prompt and [\d.]+ s for the answer, and the run took [\d.]+ s"
         for always, code in ((False, 0), (True, 2)):
             for metrics, name in ((dict(promptTokensPerSecond=600e3, decodeTokensPerSecond=60e3), "LiteRT-LM"),
                                   (dict(promptTokensPerSecond=300e3, decodeTokensPerSecond=30e3), "llama.cpp")):

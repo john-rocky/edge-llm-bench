@@ -360,6 +360,18 @@ class LinuxTest(unittest.TestCase):
         self.assertEqual(len({m["decodeTokensPerSecond"] for m in rows}), 4)
         self.assertGreater(min(m["firstTokenLatencyMS"] for m in rows), 0)
 
+    def test_speeds_against_the_clock(self):
+        """1,024 tokens in 2 s and 256 in 4 s, in a run of 6.1 s. An engine with twice its real speed is refused, and one with
+        half of it."""
+        def run(prompt=1.0, answer=1.0):
+            cpu.compare_starts.check_clock(dict(promptTokenCount=1024, promptTokensPerSecond=512 * prompt, generatedTokenCount=256,
+                                                decodeTokensPerSecond=64 * answer), 6.1)
+        for times in ((1, 1), (1.1, 1.1), (0.8, 0.8)):
+            run(*times)
+        for times in ((2, 2), (4, 4), (1, 2), (2, 1), (0.5, 0.5), (1000, 1000)):
+            with self.subTest(times), self.assertRaisesRegex(ValueError, r"for the answer, and the run took 6\.100 s"):
+                run(*times)
+
     def test_package_runs_that_do_not_match_are_refused(self):
         console = CONSOLE.read_text()
         with self.assertRaisesRegex(ValueError, "printed 3 runs"):

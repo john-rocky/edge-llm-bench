@@ -19,7 +19,9 @@ ONE_START = f"One start of each engine, so this does not say who is faster. With
 # this few milliseconds apart; prompts or answers this far apart in length are not the same work.
 MEDIANS_APART, FIRST_TOKENS_APART_MS, TOKENS_APART = 0.05, 10, 0.10
 REPLY_TOKENS = 32      # an engine whose reply is shorter is not called faster or slower (short_reply)
-CLOCK_APART = 10       # a speed is refused when it is this many times off the clock (check_clock)
+# How far a speed may be off the clock (check_clock): CLOCK_APART times, and CLOCK_SPARE seconds when the engine's times add up
+# to more than the run took.
+CLOCK_APART, CLOCK_SPARE = 1.5, 0.3
 NO_CONTEXT = "LiteRT-LM's log does not say how long a context it made"  # it may be another one than the other engine's: no order
 LOOP_RATIO = 0.5       # cell_gate.py's own limit for a text that repeats itself
 
@@ -48,16 +50,13 @@ def start_row(runs):
 def check_clock(metrics, seconds):
     """ValueError when a speed the engine reports does not fit the seconds its run took: it read its clock in another unit,
     say. The prompt and the answer are judged one by one, each by the time that the other one leaves. A run also has a
-    template, a request and a last step; the fixed part and the tenth of the other one leave room for them."""
+    template, a request and a last step: 0.1 s and a tenth of the other one leave room for them."""
     prompt = metrics["promptTokenCount"] / metrics["promptTokensPerSecond"]
     answer = metrics["generatedTokenCount"] / metrics["decodeTokensPerSecond"]
-    for what, own, other in (("prompt", prompt, answer), ("answer", answer, prompt)):
-        left = seconds - other
-        if left > CLOCK_APART * own + 0.3 + 0.1 * other:
-            raise ValueError(f"by its own speeds the engine took {own:.3f} s for the {what}, and the run of {seconds:.2f} s "
-                             f"leaves {left:.2f} s for it")
-    if prompt + answer > CLOCK_APART * seconds + 10:
-        raise ValueError(f"by its own speeds the engine took {prompt + answer:.2f} s, and the run took {seconds:.2f} s")
+    if (any(seconds - other > CLOCK_APART * own + 0.1 + 0.1 * other for own, other in ((prompt, answer), (answer, prompt)))
+            or prompt + answer > CLOCK_APART * seconds + CLOCK_SPARE):
+        raise ValueError(f"by its own speeds the engine took {prompt:.3f} s for the prompt and {answer:.3f} s for the answer, "
+                         f"and the run took {seconds:.3f} s")
 
 
 # ---------------------------------------------------------------- which engine is faster
