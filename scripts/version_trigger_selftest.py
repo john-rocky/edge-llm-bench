@@ -362,8 +362,13 @@ def finder(temp, case):
     hub.llama("v1.3.0", "b299", one)
     pages += [json.loads(hub.files["/api/repos/ggml-org/llama.cpp/releases/tags/b299"]), {"tag_name": "b301", "assets": [], "published_at": "2026-12-16T09:30:00Z"}, {"tag_name": "v1.3.0"}]
     pages[1]["published_at"] = "2026-12-16T08:00:00Z"
-    pages.append({**pages[0], "tag_name": "b302", "published_at": f"{datetime.now(timezone.utc) - timedelta(hours=23):%Y-%m-%dT%H:%M:%SZ}"})
-    hub.api("ggml-org/llama.cpp/releases", pages)
+    hub.llama("v1.3.0", "b302", one)
+    pages.append(json.loads(hub.files["/api/repos/ggml-org/llama.cpp/releases/tags/b302"]))        # it has its files, only its age differs
+    for hours, newest in ((25, "b302"), (23, "b300")):
+        pages[-1]["published_at"] = f"{datetime.now(timezone.utc) - timedelta(hours=hours):%Y-%m-%dT%H:%M:%SZ}"
+        hub.api("ggml-org/llama.cpp/releases", pages)
+        with mock.patch.dict(os.environ, hub.env):
+            assert release_watch.llama_builds()["newest"] == newest, hours
     more = temp / "with-builds.json"
     ask = [sys.executable, "-B", str(SCRIPTS / "release_watch.py"), "--json", str(more), "--llama-builds"]
     said = run([*ask, "b299", "b298"], temp, 1, hub.env)
