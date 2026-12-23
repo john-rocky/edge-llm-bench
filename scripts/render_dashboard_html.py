@@ -40,7 +40,8 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from render_dashboard import (CAP_LINE, MEM_NOTE, SUMMARY_CSV, cache_mark, cap_mark,  # noqa: E402
+from reasons import reason_text  # noqa: E402
+from render_dashboard import (aside_mark, CAP_LINE, MEM_NOTE, SUMMARY_CSV, cache_mark, cap_mark,  # noqa: E402
                               cap_marked_text, ctx_key, FORM_LEGEND, form_mark, form_notes, grid_sections, left_out_mark, load_admission, pass_mark,
                               rel, rising_mark, same_file, size_words)
 from bench_common import KNOWN_WRONG, KNOWN_WRONG_HEAD, bandwidth_beside  # noqa: E402
@@ -262,7 +263,7 @@ table.cov td.n, table.cov th.n { text-align: right; padding-right: 22px; font-va
 def grid_entry(c, dmax):
     """(tooltip, inner HTML) of one cell in a grid slot; dmax = the grid's largest decode."""
     if c["status"] in ("excluded", "text-fail", "cpu-capped", "run-ended") or c["status"] == "no-decode" and c.get("reason"):
-        why = f"no valid run: {c['reason']}" if c["status"] in ("cpu-capped", "run-ended") else c["reason"]
+        why = f"no valid run: {c['reason']}" if c["status"] in ("cpu-capped", "run-ended") else reason_text(c["reason"]) if c["status"] == "excluded" else c["reason"]
         return "", f"<span class=\"gap\">—<span class=\"why\">{esc(why)}</span></span>"
     if c["status"] != "measured":
         return "", "<span class=\"gap\">not yet measured</span>"
@@ -275,7 +276,7 @@ def grid_entry(c, dmax):
            f"prefill {fmt(c['prefill_tps'])} tok/s · TTFT {fmt(c['ttft_ms'], 0)} ms{ttft_note(c.get('ttft_left_out'))} · "
            f"mem {fmt(c['mem_mb'], 0)} MB · peak {fmt(c['mem_peak_mb'], 0)} MB · "
            + (f"ctx {c['context_tokens']} · " if c["context_tokens"] else "")
-           + "".join(f"{mark} · " for mark in (cap_mark(c), cache_mark(c), rising_mark(c), left_out_mark(c), pass_mark(c)) if mark)
+           + "".join(f"{mark} · " for mark in (cap_mark(c), cache_mark(c), rising_mark(c), left_out_mark(c), aside_mark(c), pass_mark(c)) if mark)
            + os.path.basename(c["campaign"]))
     parts = [f"<div class=\"num\">{fmt(c['decode_tps'])}<span class=\"unit\">tok/s</span></div>",
              f"<div class=\"bar\"><span style=\"width:{pct:.1f}%\"></span></div>",
@@ -293,6 +294,8 @@ def grid_entry(c, dmax):
         flags.append(f"<span class=\"flag warn\">{esc(cache_mark(c)[2:])}</span>")
     if left_out_mark(c):
         flags.append(f"<span class=\"flag\">{esc(left_out_mark(c))}</span>")
+    if aside_mark(c):
+        flags.append(f"<span class=\"flag\">{esc(aside_mark(c))}</span>")
     if pass_mark(c):
         flags.append(f"<span class=\"flag\">{esc(pass_mark(c))}</span>")
     if note_beside(c.get("reply_note") or "", c["state_mark"]):
@@ -505,7 +508,7 @@ def render(cells, bandwidth, generated, stale_days, history, open_details, head,
                         f"<td>{esc(c['captured'])}{' (stale)' if c['stale'] else ''}</td>"
                         f"<td><code>{esc(os.path.basename(c['campaign']))}</code></td><td class=\"n\">{ns}</td></tr>")
                 else:
-                    why = c["reason"] if c["status"] == "excluded" else "not yet measured"
+                    why = reason_text(c["reason"]) if c["status"] == "excluded" else "not yet measured"
                     L.append(lead + f"<td colspan=\"14\" class=\"gap\">— {esc(why)}</td><td class=\"n\">{ns}</td></tr>")
             L.append("</tbody></table>")
             L.append(f"<p class=\"devmeta\">{esc(MEM_NOTE)} ctx = the cell's context-tokens= (its rows are the runs "

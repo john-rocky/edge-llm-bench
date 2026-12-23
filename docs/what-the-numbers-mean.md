@@ -32,6 +32,9 @@ is better. `LEADERBOARD.md` and `DASHBOARD.md` are not in the repository: `pytho
   limit. Without any of those it shows the middle of the launches that built the caches, but only if no other launch failed.
   If one did, the cell has no number and says why. If every launch failed, it has none either. Where it shows one of these two
   numbers, a note says which, and the number stands in no order.
+- A cell without any number says why, in the same words in every table; the words stand in `scripts/reasons.py`. A row that a
+  device cannot run (`exclude-on=` in `matrices/dashboard-text-v1.cells`) has no number in any table, even where an old run of
+  it is stored. A note in DASHBOARD.md names a newer run whose records were set aside.
 - `llama-bench` repeats within one launch: one repetition counts, the first that had a whole pass before it (the first for
   the prompt, the second for the reply).
 

@@ -1319,7 +1319,7 @@ def run_block(data, rt, line, older=False):
         facts.append(f"Other programs kept up to {cores:.1f} processor cores busy beside these runs.")
     facts += map(esc, S.start_texts(p))
     if p["status"] != "measured":
-        facts.append(esc(sentence("no number: " + S.why_empty(p, "decode_tps"))))
+        facts.append(esc(sentence(("not in the tables: " if p["status"].startswith("left-out") else "no number: ") + S.why_empty(p, "decode_tps"))))
     out.append(f"<p>{' '.join(facts)}</p>")
     out.append(command_block(data, p))
     out.append(profile_block(data, p))

@@ -50,6 +50,7 @@ from bench_common import (COUNTED_PASSES, DEVICE_DISPLAY, LATER_GAIN, RISE_LIMIT
                           bandwidth_utilization, corrected_quant, fmt_bw, launch_rows, logical_model, other_pass,
                           KNOWN_WRONG, KNOWN_WRONG_HEAD)
 from regression_rule import SPREAD_FLAG as SPREAD_FLAG  # noqa: E402
+from reasons import reason_text  # noqa: E402
 import fastest_forms  # noqa: E402
 from fastest_forms import one_model as _one_model  # noqa: E402
 import measured_files  # noqa: E402
@@ -2252,7 +2253,7 @@ def generate():
     qlook = quality_lookup(load("quality.csv"))
     excl = structural_exclusions()
     beside = beside_tags()
-    from render_dashboard import is_beside_capture    # here: render_dashboard imports this module
+    from render_dashboard import is_beside_capture, left_out    # here: render_dashboard imports this module
 
     # (platform, device) -> logical model -> (runtime, model_id) -> rows
     tree = {}
@@ -2265,6 +2266,10 @@ def generate():
         label = beside_label(r, plat, beside)
         if label == r["runtime"] and is_beside_capture(plat, label, r["model_id"], r["task"], r.get("source")):
             continue    # measured beside the pinned release by a line that is gone, or left out on this device
+        if why := left_out(r):
+            shown = _shown_devices().get(r["device"], device_name(r["device"]))
+            excl.setdefault(plat, set()).add((label, r["model_id"], r["task"], f"on the {shown}: {reason_text(why)}"))
+            continue
         tree.setdefault((plat, r["device"]), {}) \
             .setdefault(logical_model(r["model_id"]), {}) \
             .setdefault((label, r["model_id"]), []).append(r)
@@ -2418,7 +2423,7 @@ def generate():
             lines.append("**Structural exclusions** (failed-runs-stay — the row exists, the reason is the datum):")
             lines.append("")
             for rt, mid, task, reason in sorted(excl[plat]):
-                lines.append(f"- `{rt} {mid} {task}` — {reason}")
+                lines.append(f"- `{rt} {mid} {task}` — {reason_text(reason)}")
             lines.append("")
     lines += forms.lines()
     if said := fastest_forms.count_words(states):

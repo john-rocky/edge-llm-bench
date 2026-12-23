@@ -82,6 +82,8 @@ from render_leaderboard import (CPU_CAP_EXEMPT_ARMS, CPU_CAP_MAX_DROP_PCT,  # no
                                 PROTOCOL_TASK_PREFIX, REGIME, SECOND_PASS_PLATFORMS, SPREAD_FLAG, arm_row,
                                 counts_at_any_fall, headline_regime, rising_reason, run_ended_reason, ttft_note,
                                 would_pool)
+import set_aside  # noqa: E402
+from reasons import LIST_ONLY, reason_text  # noqa: E402
 from validate_cells import MAC_BESIDE_RUNTIMES, OVER_LIMIT, is_release, parse_exclude_on, parse_line  # noqa: E402
 import fastest_forms  # noqa: E402
 from render_leaderboard import (CACHE_NOTE, CEILING_NOTE, HELPER_OFF, LOGIN_NOTE, MARK_LEGEND, START_DROP, beside_mark, cell_row, faster_form, headline_reply, headline_state, mlx_words, note_beside, runtime_name, with_place,  # noqa: E402
@@ -334,6 +336,29 @@ def exclusion(c, keys):
     return next((on[k] for k in sorted(keys) if k in on), None)
 
 
+@functools.lru_cache(maxsize=None)
+def _left_out():
+    """({(platform, arm, model id, task): its lines of the dashboard's list} of every such place that has a line with exclude= or
+    exclude-on=, the schedule's device keys per device identifier)."""
+    slots = {}
+    for c in load_cells(os.path.join(ROOT, DEFAULT_CELLS)):
+        slots.setdefault((c["platform"], c.get("base_arm", c["arm"]), c["model_id"], c["task"]), []).append(c)
+    return ({slot: found for slot, found in slots.items() if any(c["exclude"] or c["exclude_on"] for c in found)},
+            device_keys(load_schedule(os.path.join(ROOT, DEFAULT_SCHEDULE))))
+
+
+def left_out(r):
+    """Why a row of device-runs.csv is no measurement on its device, or None: the dashboard's list leaves out there every line that the row
+    can belong to (exclusion). LEADERBOARD.md, coverage.md and ./bench page ask this, so that no page has a speed where the dashboard says
+    that the device cannot run the row. A line that only the list skips (LIST_ONLY) says nothing of the kind."""
+    slots, keys_of = _left_out()
+    found = [exclusion(c, keys_of.get(r["device"], ())) for c in slots.get((r["platform"], r["runtime"], r["model_id"], r["task"]), ())
+             if (not c.get("base_arm") or (r.get("engine_version") or "") == c["opts"]["beside"])
+             and (not c["context_tokens"] or ctx_key(r.get("context_tokens")) == c["context_tokens"])
+             and same_file(r["platform"], r["model_id"], c["opts"].get("file"), r.get("model_file"))]
+    return found[0] if found and all(found) and not LIST_ONLY.intersection(found) else None
+
+
 def devices_for(plat, schedule, rows):
     """(csv device identifier, display) per platform: the schedule's devices
     first, then anything else the accumulation layer has seen there."""
@@ -450,6 +475,11 @@ def left_out_mark(c):
     return f"✕ left out: {why}" if why else ""
 
 
+def aside_mark(c):
+    """The mark of a cell whose number is older than a run of the same row that gives none."""
+    return f"(a newer run, of {c['set_aside']}, was set aside)" if c.get("set_aside") else ""
+
+
 def pass_mark(c):
     """The mark of a llama-bench row and same-pass-rule: "(mean of repetitions)" or "(first repetition only)" on
     a number none of whose runs has the repetition that counts, "(k runs of another repetition left out)" where
@@ -503,7 +533,9 @@ def rising_mark(c):
 
 def grid_text(c):
     """A grid cell's text: the headline decode with its flags, or why there is none."""
-    if c["status"] in ("excluded", "text-fail"):
+    if c["status"] == "excluded":
+        return f"— ({reason_text(c['reason'])})"
+    if c["status"] == "text-fail":
         return f"— ({c['reason']})"
     if c["status"] in ("cpu-capped", "run-ended"):
         return f"— (no valid run: {c['reason']})"
@@ -530,6 +562,8 @@ def grid_text(c):
         t += " " + cache_mark(c)
     if left_out_mark(c):
         t += " " + left_out_mark(c)
+    if aside_mark(c):
+        t += " " + aside_mark(c)
     if pass_mark(c):
         t += " " + pass_mark(c)
     t += form_mark(c)
@@ -573,6 +607,7 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
     def claimed(c, keys):
         return {b["opts"]["beside"] for b in beside_cells.get(slot_key(c), ()) if not exclusion(b, keys)}
     out_cells, read = [], {}
+    aside = set_aside.whole_rows([os.path.join(ROOT, "results", "raw")] if raw_dirs is None else raw_dirs, rows)
     for plat in ("mac", "ios", "android", "windows"):
         plat_cells = [c for c in cells if c["platform"] == plat]
         if not plat_cells:
@@ -640,6 +675,8 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
                     "still_rising": "",
                     # what the replies behind the number say of it: "the reply repeats itself", "the reply ended after 58 tokens (limit 256)"
                     "reply_note": "",
+                    # the day of a newer run of this row whose records were all set aside ("" = none): the number stays the older one
+                    "set_aside": "",
                     # the flags of the runs a measured cell leaves out because their reply failed the text check
                     "text_left_out": "",
                     # a faster public form of the runtime that the cell was not measured in (render_leaderboard.faster_form): its id in
@@ -684,6 +721,9 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
                     would = would_pool(a)
                     rec["run_ended"] = run_ended_reason(a)
                     rec["still_rising"] = rising_reason(a) if dec else ""
+                    newer = [day for day, version in aside.get((ident, c.get("base_arm", c["arm"]), c["model_id"], c["task"]), ())
+                             if day > captured and (not c.get("base_arm") or version == c["opts"]["beside"])]
+                    rec["set_aside"] = max(newer, default="") if dec else ""
                     rec.update({k: True for k in ("cache_launches", "login_launches") if a.get(k)})
                     if a["text_checked_n"]:
                         rec["text_fail"] = f"{a['text_fail_n']}/{would}"
@@ -775,6 +815,11 @@ def render_md(out_cells, cells_path, stale_days, today, include_cpu_capped=False
              + "). Local file — the repo does "
              "not publish cross-runtime standings.")
     L += ["", HELPER_OFF]
+    L.append("")
+    L.append("In a grid, a cell with `·` alone has no row in the list: that runtime is not measured with that model here. `— (…)` = the list has "
+             "the row and leaves it out on this device, or no run of it counts; the words say why. "
+             "Set aside = the records of that run lie in a folder of their own inside its session, because of a flag or a round that was cut short, and "
+             "give no number.")
     L.append("")
     L.append("Reading rules: **warm** = median of same-session warm runs (Apple lanes); "
              "**cold** = median of the session's fresh-process runs (Android: the first "
@@ -920,7 +965,7 @@ def render_md(out_cells, cells_path, stale_days, today, include_cpu_capped=False
                     continue
                 head = [c["model"], with_place(plat, c["arm"]), c["context_tokens"] or "—", f"`{c['model_id']}`"]
                 if c["status"] in ("excluded", "missing"):
-                    why = f"— ({c['reason']})" if c["status"] == "excluded" else "not yet measured"
+                    why = f"— ({reason_text(c['reason'])})" if c["status"] == "excluded" else "not yet measured"
                     row = head + ["", "", why] + [""] * (len(header) - len(head) - 3)
                 else:
                     mb = f"{c['artifact_bytes'] / 1e6:.0f}" if c["artifact_bytes"] else size_words(c) or "—"

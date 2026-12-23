@@ -21,6 +21,8 @@ import re
 
 import changed
 from names import RUNTIMES, file_label, file_name, listed_file, model_name, own_build, runtime_of, same_version, version_key, version_name
+import set_aside  # noqa: E402
+from reasons import reason_text  # noqa: E402
 from records import PLATFORMS, SPEED_TASK, beside_of, file_of, list_lines, platform_of, read_json, row_of
 import prompt_clock
 import run_flags
@@ -881,14 +883,6 @@ def _days(a, b):
 
 # ---------------------------------------------------------------- what has no number
 
-REASONS = {   # the reasons a sitting writes as one word, in plain words; any other one is shown as it is written
-    "runtime-not-wired-on-ddp": "this runtime was not started on the cloud phone",
-    "side-build-not-wired-on-ddp": "this build was not started on the cloud phone",
-    "warm-regime-not-supported": "this row needs a second run in one process, which the runtime cannot do here",
-    "model-file-not-staged": "the model file was not on the machine",
-    "inputs-not-staged": "the model file was not on the machine",
-    "app-killed-at-model-load-sigkill": "the system stopped the app while it loaded the model",
-}
 QUIET_REASONS = ("no-session-anchor-on-ddp",)   # a row that only checks the device, not a result
 # rows that a device can never run: the page has them with the reason, and the short text does not repeat them every week
 NEVER = ("llama.cpp's GPU build runs on Adreno GPUs only, this phone has none", "llama.cpp opencl needs an adreno gpu")
@@ -898,11 +892,6 @@ def less(folder, last):
     """What the last run says it did not do although it was asked to, in whole sentences: "less" of its SESSION.json files, each once."""
     said = [folder.sessions.get(sitting, {}).get("less") for sitting in sorted(last)]
     return list(dict.fromkeys(str(words) for some in said if isinstance(some, list) for words in some if words))
-
-
-def reason_text(reason):
-    reason = re.sub(r"\s*\(.*\)$", "", reason.strip())
-    return REASONS.get(reason) or (reason.replace("-", " ").replace("_", " ") if " " not in reason else reason)
 
 
 def _device_of(folder, sitting):
@@ -1214,12 +1203,6 @@ def list_of(session):
 
 
 def _set_aside(folder, sitting):
-    """[(arm, model id, task, version, why)] of the records that lie in a folder of their own inside a sitting, where build_summary
-    reads no number from: runs with a flag, a round that was cut short."""
-    out = []
-    for path in sorted(glob.glob(os.path.join(glob.escape(os.path.join(folder.raw, sitting)), "*", "*.json"))):
-        place, record = os.path.basename(os.path.dirname(path)), read_json(path)
-        if not place.startswith("app-path") and place != "device-jsonl" and isinstance(record, dict) and isinstance(record.get("model"), dict):
-            out.append((record.get("runtime"), record["model"].get("id"), record.get("task"), str(record.get("engineVersion") or ""),
-                        f"its runs were set aside in the folder {place}"))
-    return out
+    """[(arm, model id, task, version, why)] of the records that a sitting has set aside (set_aside.records)."""
+    return [(arm, model_id, task, version, f"its runs were set aside in the folder {place}")
+            for arm, model_id, task, version, place, _ in set_aside.records(folder.raw, sitting)]

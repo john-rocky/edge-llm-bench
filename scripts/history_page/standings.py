@@ -20,6 +20,8 @@ import re
 import statistics
 
 import changed
+from reasons import reason_text  # noqa: E402
+from render_dashboard import left_out  # noqa: E402
 import cpu_library
 import render_leaderboard as judge
 import run_flags
@@ -68,6 +70,8 @@ def make_point(sitting, engine, rows, later=False):
     point["all_runs"] = _runs(rows, regime, later)
     point["runs"] = [run for run in point["all_runs"] if run["decode_tps"]]
     point["gpu_mem"] = gpu_memory(point["all_runs"])
+    if why := left_out(first):
+        point.update(dict.fromkeys(("decode_tps", "prefill_tps", "ttft_ms", "mem_peak_mb", "gpu_mem")), status=f"left-out:{why}")
     return point
 
 
@@ -514,6 +518,8 @@ def why_empty(point, metric):
     """Why a point has no number for a metric, in words."""
     kind, _, detail = point["status"].partition(":")
     lost = [r for r in point["rows"] if run_flags.lost_question(r)]
+    if kind == "left-out":
+        return reason_text(detail)
     if kind == "text-fail" and lost:
         read = " or ".join(str(n) for n in sorted({int(float(r["prompt_tokens"])) for r in lost}))
         return f"the question did not reach the model, which read {read} tokens ({len(lost)} of {len(point['rows'])} runs)"
