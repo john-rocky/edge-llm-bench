@@ -2182,8 +2182,8 @@ One firing makes one sitting at most:
 - It runs the week's next lists in the nights' order: the lists with a newer
   release's lines first, then what the week still lacks. Retakes stay with the
   nights. The admission rules are those of any sitting.
-- It runs the commit that the last evening step left in the checkout and moves
-  nothing: a newer one can name a side build that only the evening step sends.
+- It runs the commit the checkout stands on and moves nothing: a newer one can name
+  a side build that only the evening step sends.
 - `until` is the sitting's `release_by` (§11), whatever the phone's own says: a
   list that would end after it is not started, and one that still runs then is
   stopped.

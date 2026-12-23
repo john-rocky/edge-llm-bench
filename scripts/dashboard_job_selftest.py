@@ -7644,11 +7644,12 @@ def day_cases(tmp, dj):
         with nb.on(nine, sh=real_sh):
             hold = dj.PhoneHold(nb.schedule["hold_cli"], nb.dev["hold"])
             hold.take(nb.dev, nb.dev["hold"])
+            hold.take(nb.dev, alias)
             hold.day = dj.DayTurn(nb.schedule, "nb")
             with mock.patch.object(dj, "line_waiting", side_effect=stop("now")), contextlib.suppress(dj.Stopped, KeyboardInterrupt):
                 hold.release()
-        kept[stop.__name__] = os.path.exists(nb.dev["hold"])
-    ok(not any(kept.values()), f"by day: a stop or an error while the wait is counted leaves no hold behind ({kept})")
+        kept[stop.__name__] = [os.path.basename(p) for p in (nb.dev["hold"], alias) if os.path.exists(p)]
+    ok(not any(kept.values()), f"by day: a stop or an error while the wait is counted leaves no hold behind, under none of the phone's names ({kept})")
 
     def blind(serial):
         if nb.clock.at >= nine + delta(minutes=30):

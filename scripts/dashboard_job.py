@@ -3115,13 +3115,15 @@ class PhoneHold:
             if self.day is not None:
                 with contextlib.suppress(Exception):    # a count never keeps the phone
                     self.day.waiting(names)     # who came after the last look
-            for p in names[:0:-1]:
-                self._give(p)
         finally:
-            if names:
-                self._give(names[0])
-            if self.day is not None:
-                self.day.over()
+            try:
+                for p in names[:0:-1]:
+                    self._give(p)
+            finally:
+                if names:
+                    self._give(names[0])
+                if self.day is not None:
+                    self.day.over()
 
     def _give(self, path):
         me = os.getpid()
