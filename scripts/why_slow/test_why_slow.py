@@ -5,6 +5,7 @@ real file format, and the script that runs on the phone runs here under sh.
   python3 scripts/why_slow/test_why_slow.py
 """
 import contextlib
+import datetime
 import html
 import io
 import json
@@ -609,16 +610,18 @@ class WhereTheRowStands(unittest.TestCase):
     def setUp(self):
         import where
         self.where, self.tmp = where, tempfile.mkdtemp(prefix="why-where-")
+        self.real = where.SCHEDULE, where.MATRICES
         self.addCleanup(shutil.rmtree, self.tmp)
         os.makedirs(os.path.join(self.tmp, "matrices"))
-        for name, value in (("SCHEDULE", os.path.join(self.tmp, "schedule.json")), ("MATRICES", os.path.join(self.tmp, "matrices"))):
+        for name, value in (("SCHEDULE", os.path.join(self.tmp, "schedule.json")), ("MATRICES", os.path.join(self.tmp, "matrices")),
+                            ("today", lambda: datetime.date(2026, 12, 24))):       # a Thursday
             self.addCleanup(setattr, where, name, getattr(where, name))
             setattr(where, name, value)
         self.line = "android litert-lm litert-community/Qwen3-0.6B long-context-1024-gen256 backend=cpu file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm context-tokens=2048"
         self.schedule(split=[{"cells": "matrices/t.cells"}], extra_cells=[{"cells": "matrices/x.cells", "tag": "x"}], monthly=[{"cells": "matrices/m.cells"}])
 
-    def schedule(self, **device):
-        OnThePhone.write(self.where.SCHEDULE, json.dumps({"devices": {
+    def schedule(self, for_now=None, **device):
+        OnThePhone.write(self.where.SCHEDULE, json.dumps({"for_now": for_now, "devices": {
             "pixel8a": dict(device, identifier="Pixel 8a", display="Pixel 8a", platform="android"),
             "s26": {"identifier": "SM-S942Q", "display": "Galaxy S26", "platform": "android", "split": [{"cells": "matrices/s.cells"}]}}}))
 
@@ -634,19 +637,104 @@ class WhereTheRowStands(unittest.TestCase):
         place, again = self.said()
         now = f"echo {shlex.quote(self.line)} > /tmp/row.cells && ./bench matrix /tmp/row.cells --platform android"
         self.assertEqual(place, "This row on the page of ./bench page: Pixel 8a, CPU, Qwen 3 0.6B, long-context-1024-gen256. Last measured 2026-12-14.")
-        self.assertEqual(again, "Measured again by matrices/t.cells:3, on the schedule of the Pixel 8a; ./bench dashboard-job auto --dry-run says when. "
-                                f"Now, on a phone of your own: {now}")
+        self.assertEqual(again, "On the schedule: Pixel 8a, once a week, planned by 27 December 2026 (matrices/t.cells:3). "
+                                f"To measure it now, on a phone of your own: {now}")
         alone = os.path.join(self.tmp, "row.cells")
         subprocess.run(["sh", "-c", now.partition(" > ")[0] + f" > {shlex.quote(alone)}"], check=True)       # the line is a list of its own
         self.assertEqual(self.where.line_of(record(), alone), 1)
         self.put("m.cells", self.line)
-        self.assertIn("matrices/m.cells:2, on the schedule of the Pixel 8a, once a month", self.said()[1])
+        self.put("x.cells", self.line)
+        self.schedule(split=[{"cells": "matrices/t.cells"}, {"cells": "matrices/x.cells"}], monthly=[{"cells": "matrices/m.cells"}])
+        self.assertIn("On the schedule: Pixel 8a, once a week, planned by 27 December 2026 (matrices/t.cells:3, matrices/x.cells:2); Pixel 8a, only when a person",
+                      self.said()[1])
+        self.assertIn("; Pixel 8a, only when a person starts it (matrices/m.cells:2). To measure", self.said()[1])
+
+    def test_the_day_of_the_next_turn(self):
+        """A week runs from Monday to Sunday, a month from its first Monday to the day before the next one's. What was measured in this week or
+        month is planned again in the next one."""
+        self.schedule(split=[{"cells": "matrices/t.cells"}], extra_cells=[{"cells": "matrices/x.cells", "tag": "x"}])
+        for name, last, want in (("t.cells", "2026-12-20", "once a week, planned by 27 December 2026"), ("t.cells", "2026-12-21", "once a week, planned by 3 January 2027"),
+                                 ("x.cells", "2026-12-01", "once a week if a night is left for it, planned by 27 December 2026")):
+            with self.subTest(list=name, last=last):
+                self.put(name, self.line)
+                self.assertEqual(self.where.scheduled(record(), last), [(f"Pixel 8a, {want}", f"matrices/{name}:2")])
+                self.put(name)
+        self.schedule(parts=[{"cells": "matrices/t.cells"}], monthly=[{"cells": "matrices/m.cells"}])
+        self.put("m.cells", self.line)
+        for now, last, want in ((datetime.date(2026, 12, 24), "2026-12-02", "3 January 2027"), (datetime.date(2026, 12, 24), "2026-12-07", "31 January 2027"),
+                                (datetime.date(2027, 1, 2), "2026-12-02", "3 January 2027"), (datetime.date(2027, 1, 2), "2027-01-02", "31 January 2027")):
+            with self.subTest(today=now, last=last), unittest.mock.patch.object(self.where, "today", lambda: now):
+                self.assertEqual(self.where.scheduled(record(), last)[0][0], f"Pixel 8a, once a month if a night is left for it, planned by {want}")
+        self.schedule(split=[{"cells": "matrices/t.cells"}], monthly=[{"cells": "matrices/m.cells"}])          # the job reads no monthly list there
+        self.assertEqual(self.where.scheduled(record(), "2026-12-02")[0][0], "Pixel 8a, only when a person starts it")
+        self.put("m.cells")
+        self.put("t.cells", self.line)
+        for now, want in ((datetime.date(2026, 12, 21), "27 December 2026"), (datetime.date(2026, 12, 27), "27 December 2026"),
+                          (datetime.date(2026, 12, 28), "3 January 2027")):
+            with unittest.mock.patch.object(self.where, "today", lambda: now):
+                self.assertEqual(self.where.scheduled(record(), "2026-12-14")[0][0], f"Pixel 8a, once a week, planned by {want}")
+        self.assertIn("Last measured 2026-12-22.", self.said(newest="2026-12-22")[0])          # the reader named an older record
+        self.assertIn("by 3 January 2027", self.said(newest="2026-12-22")[1])
+
+    def test_a_night_after_midnight_is_the_new_day(self):
+        """02:00 on a Monday in Tokyo is Sunday in the record."""
+        import rows
+        import time
+        rows_ =[{"timestamp": f"2026-12-{at}", "campaign": f"c{at[:2]}", "platform": "", "source": "x.json", "decode_tps": "10", "prefill_tps": "",
+                  **{k: "" for k in rows.CONFIG if k != "platform"}} for at in ("13T17:30:00Z", "20T17:30:00Z", "02T17:30:00.5+00:00")]
+        self.addCleanup(time.tzset)
+        with unittest.mock.patch.dict(os.environ, TZ="Asia/Tokyo"):
+            time.tzset()
+            self.assertEqual(rows._stored(rows_[:1], rows_)["newest"], "2026-12-21")
+            self.assertEqual(rows._stored(rows_[2:], rows_[2:])["newest"], "2026-12-03")
+
+    def test_a_change_of_the_schedule(self):
+        """While it holds, some lists rest, by their own name or because one of the change has their rows, and the change has lists of its own."""
+        self.put("x.cells", self.line)
+        self.put("y.cells", self.line)
+        self.put("n.cells", self.line)
+        lists = dict(extra_cells=[{"cells": "matrices/x.cells", "tag": "x"}, {"cells": "matrices/y.cells", "tag": "y"}])
+        change = {"until": "2026-12-27T12:00", "devices": {"pixel8a": {"rests": {"x": "no newer release"},
+                                                                       "first": [{"cells": "matrices/n.cells", "tag": "n", "instead_of": ["y"]}]}}}
+        self.schedule(for_now=change, **lists)
+        self.assertEqual(self.where.scheduled(record(), "2026-12-14"), [("Pixel 8a, on a list for the nights until 27 December 2026", "matrices/n.cells:2"),
+                                                                        ("Pixel 8a, rests until 27 December 2026", "matrices/x.cells:2"),
+                                                                        ("Pixel 8a, rests until 27 December 2026", "matrices/y.cells:2")])
+        with unittest.mock.patch.object(self.where, "today", lambda: datetime.date(2026, 12, 28)):
+            self.assertEqual({words for words, _ in self.where.scheduled(record(), "2026-12-14")},
+                             {"Pixel 8a, once a week if a night is left for it, planned by 3 January 2027"})
+        self.schedule(auto=False, **lists)
+        self.assertEqual(self.where.scheduled(record(), "2026-12-14")[0][0], "Pixel 8a, only when a person starts it")
+
+    def test_a_phone_of_a_lab(self):
+        """Its record has the kind of the phone in modelIdentifier, as the phone on the bench has. It is another device all the same."""
+        self.put("t.cells", self.line)
+        self.put("d.cells", self.line)
+        lab = dict(record(), device=dict(record()["device"], ddp={"deviceId": "akita-35"}))
+        self.assertEqual(self.where.scheduled(lab, "2026-12-14"), [])
+        self.assertIn("Pixel 8a (DDP akita-35), CPU, ", self.said(lab)[0])
+        self.assertIn("Nothing measures it again by itself. Now: echo ", self.said(lab)[1])
+        schedule = {"devices": {"pixel8a": {"identifier": "Pixel 8a", "display": "Pixel 8a", "split": [{"cells": "matrices/t.cells"}]},
+                                "lab": {"identifier": "Pixel 8a (DDP akita-35)", "display": "Pixel 8a (lab)", "cells": "matrices/d.cells", "interval_days": 6}}}
+        OnThePhone.write(self.where.SCHEDULE, json.dumps(schedule))
+        self.assertEqual(self.where.scheduled(lab, "2026-12-14"),
+                         [("Pixel 8a (lab), at most once in 6 days, and only while its paid lab session is switched on", "matrices/d.cells:2")])
+        self.assertEqual([place for _, place in self.where.scheduled(record(), "2026-12-14")], ["matrices/t.cells:2"])
+
+    def test_the_schedule_of_this_repository(self):
+        """Every list in it has words: a day, or whose hand starts it."""
+        self.where.SCHEDULE, self.where.MATRICES = self.real
+        with open(self.where.SCHEDULE, encoding="utf-8") as fh:
+            schedule = json.load(fh)
+        for key, dev in schedule["devices"].items():
+            for part, kind, words in self.where.lists_of(key, dev, schedule.get("for_now")):
+                self.assertRegex(words or self.where.turn(part, kind, dev, datetime.date(2026, 12, 1)), r" \d{1,2} [A-Z][a-z]+ 20\d\d$|^only when a person starts it$")
 
     def test_a_line_that_is_not_this_row(self):
         for other in (self.line.replace("backend=cpu", "backend=gpu"), self.line.replace("wi4b32", "wi8"), self.line.replace("tokens=2048", "tokens=4096"),
                       self.line.replace("0.6B long", "1.7B long"), self.line + " exclude=too-large", self.line + " exclude-on=pixel8a:too-hot"):
             self.put("t.cells", other)
-            self.assertEqual(self.where.scheduled(record()), [], other)
+            self.assertEqual(self.where.scheduled(record(), "2026-12-14"), [], other)
 
     def test_a_list_nobody_schedules(self):
         self.put("s.cells", self.line)                                # another phone's

@@ -1,4 +1,5 @@
 """Where a profiled row stands: its place on the page of `./bench page`, its last measurement, and the list that measures it again."""
+import datetime
 import glob
 import os
 import shlex
@@ -6,6 +7,7 @@ import shlex
 import rows as rows_mod  # puts scripts/ on the path
 from rows import ROOT
 
+import dashboard_plan
 import render_dashboard as dash
 
 SCHEDULE = os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json")
@@ -37,15 +39,59 @@ def devices(record):
     return {key: dev for key, dev in dash.load_schedule(SCHEDULE).get("devices", {}).items() if dev.get("identifier") == record["device"]["modelIdentifier"]}
 
 
-def scheduled(record):
-    """["matrices/<file>:<line>, ..."]: the lists the schedule runs on this very device."""
-    out = []
-    for key, dev in devices(record).items():
-        parts = [(part, kind) for kind in ("split", "parts", "extra_cells", "monthly") for part in dev.get(kind) or [] if isinstance(part, dict)]
-        for part, kind in parts + ([(dev, "")] if dev.get("cells") else []):
+def today():
+    return datetime.date.today()
+
+
+def day(date):
+    return f"{date.day} {date:%B %Y}"
+
+
+def lists_of(key, dev, change):
+    """[(entry, kind, words)] of a device: the lists of the schedule, and while a change of it holds ("for_now") the change's own.
+    words: what the change does with this list, else ""."""
+    out = [(part, kind, "") for kind in ("split", "parts", "extra_cells", "monthly") for part in dev.get(kind) or [] if isinstance(part, dict)]
+    mine = ((change or {}).get("devices") or {}).get(key)
+    if not mine:
+        return out
+    import dashboard_job
+    until = dashboard_job.for_now_until(change).date()
+    if today() > until:
+        return out
+    standing = dashboard_job.tagged_lists(dev)
+    resting = {standing[tag]["cells"] for tag in dashboard_job.for_now_rests(mine) if tag in standing}
+    return ([(part, "", f"on a list for the nights until {day(until)}") for part in mine.get("first") or [] if isinstance(part, dict)]
+            + [(part, kind, f"rests until {day(until)}" if part.get("cells") in resting else words) for part, kind, words in out])
+
+
+def turn(part, kind, dev, last):
+    """How often the schedule runs a list and by which day it plans the next run, in words. What has run in this week or month is planned
+    again in the next one; when these begin is the job's own rule (dashboard_plan.turn_began). last: the day of the row's newest run."""
+    if dev.get("auto") is False or kind == "monthly" and not dev.get("parts"):          # the job reads the monthly lists of a device in parts only
+        return "only when a person starts it"
+    if part is dev:                                                                     # the one list of a lab's phone
+        return f"at most once in {dev.get('interval_days', 7)} days, and only while its paid lab session is switched on"
+    month = kind == "monthly"
+    entry, length = dict(part, every="month") if month else part, datetime.timedelta(35 if month else 7)
+    began = dashboard_plan.turn_began(entry, today() - datetime.timedelta(today().weekday()))
+    after = dashboard_plan.turn_began(entry, began + length)
+    if last >= began:
+        after = dashboard_plan.turn_began(entry, after + length)
+    room = " if a night is left for it" if month or kind == "extra_cells" and not part.get("every_week") else ""
+    return f"once a {'month' if month else 'week'}{room}, planned by {day(after - datetime.timedelta(1))}"
+
+
+def scheduled(record, last):
+    """[("<device>, <how often, planned by which day>", "matrices/<file>:<line>")]: the lists the schedule runs on this very device. A
+    lab's phone is another device than the one of the same kind that hangs on the bench."""
+    out, last, schedule = [], datetime.date.fromisoformat(last), dash.load_schedule(SCHEDULE)
+    for key, dev in schedule.get("devices", {}).items():
+        if dev.get("identifier") != rows_mod.table_device(record):
+            continue
+        for part, kind, words in lists_of(key, dev, schedule.get("for_now")) + ([(dev, "", "")] if dev.get("cells") else []):
             line = line_of(record, os.path.join(os.path.dirname(MATRICES), part["cells"]), {key}) if part.get("cells") else None
             if line:
-                out.append(f"{part['cells']}:{line}, on the schedule of the {dev.get('display') or key}" + (", once a month" if kind == "monthly" else ""))
+                out.append((f"{dev.get('display') or key}, {words or turn(part, kind, dev, last)}", f"{part['cells']}:{line}"))
     return out
 
 
@@ -74,7 +120,7 @@ def compare_again(plan, runtime):
 def one_line(place, platform):
     """The command that measures one line of a list ("matrices/<file>:<line>") and nothing else of it. The line itself stands in it: a page
     is read long after the list has changed."""
-    path, number = place.split(",")[0].rsplit(":", 1)
+    path, number = place.rsplit(":", 1)
     with open(os.path.join(os.path.dirname(MATRICES), path), encoding="utf-8") as fh:
         text = fh.read().splitlines()[int(number) - 1].partition(" #")[0].strip()
     return f"echo {shlex.quote(text)} > /tmp/row.cells && ./bench matrix /tmp/row.cells --platform {'iphone' if platform == 'ios' else platform}"
@@ -88,6 +134,7 @@ def steps(record, stored):
     processor = {"XNNPACK": "CPU", "VULKAN": "GPU", "WEBGPU": "GPU", "QNN": "NPU"}.get(processor, processor)
     out, platform, source = [], PLATFORM.get(record["device"].get("systemName")), stored.get("source")
     folder, plan = rows_mod.comparison_of(os.path.join(ROOT, source)) if source else (None, None)
+    last = stored.get("newest") or stored.get("date")
     if source and platform in ("android", "linux") and runtime in rows_mod.MODEL_FILE and rows_mod.can_run(platform, record["runtime"]):
         starts = ["--controls", "3" if backend == "gpu" else "2"] if platform == "android" else []       # an order of two speeds needs so many
         out.append(("Changed the model file? This runs the new one beside this row's, on the same machine:",
@@ -96,14 +143,18 @@ def steps(record, stored):
         return out + [("This run belongs to a comparison. Its report:", f"./bench compare --report {shlex.quote(rows_mod.shown(folder))}"),
                       compare_again(plan, runtime)]
     if stored.get("campaign"):
-        out.append((f"This row on the page of ./bench page: {rows_mod.device_name(record['device']['modelIdentifier'])}, {processor}, "
-                    f"{rows_mod.logical_model(record['model']['id'])}, {record['task']}. Last measured {stored['date']}.", ""))
+        out.append((f"This row on the page of ./bench page: {rows_mod.device_name(rows_mod.table_device(record))}, {processor}, "
+                    f"{rows_mod.logical_model(record['model']['id'])}, {record['task']}. Last measured {last}.", ""))
     else:
         out.append(("This run is in no table of this repository.", ""))
-    lists, hand = scheduled(record), by_hand(record)
+    lists, hand = scheduled(record, last) if last else [], by_hand(record)
     if lists:
-        return out + [(f"Measured again by {'; '.join(lists[:SHOWN])}; ./bench dashboard-job auto --dry-run says when. Now, on a phone of your own:",
-                       one_line(lists[0], platform))]
+        turns = {}
+        for words, place in lists[:SHOWN]:
+            turns.setdefault(words, []).append(place)
+        said = "; ".join(f"{words} ({', '.join(places)})" for words, places in turns.items())
+        return out + [(f"On the schedule: {said}. To measure it now, on a phone of your own:",
+                       one_line(lists[0][1], platform))]
     if hand:
         return out + [("Nothing measures it again by itself. Now:", one_line(hand[0], platform))]
     return out + [("Nothing measures it again by itself: no list in matrices/ has this row for this device.", "")]

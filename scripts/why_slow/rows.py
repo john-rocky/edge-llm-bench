@@ -7,6 +7,7 @@ at: the names that fit are printed and nothing runs.
 import collections
 import copy
 import csv
+import datetime
 import glob
 import json
 import os
@@ -49,6 +50,12 @@ def device_name(device):
     """The name a page shows for a device identifier, a lab phone's pool left out."""
     plain = re.sub(r"\s*\(DDP [^)]*\)$", "", device or "")
     return DEVICE_DISPLAY.get(device) or DEVICE_DISPLAY.get(plain) or device
+
+
+def table_device(record):
+    """The device of a record as the summary names it (build_summary.py): a lab's phone has the lab's name of it behind its own."""
+    device = record["device"]
+    return f"{device['modelIdentifier']} (DDP {device['ddp'].get('deviceId')})" if isinstance(device.get("ddp"), dict) else device["modelIdentifier"]
 
 
 def can_run(system, runtime):
@@ -219,20 +226,23 @@ def record_of(name, rows=None):
         path += ".jsonl"
     rel = os.path.relpath(os.path.abspath(path), ROOT)
     if key:
-        runs = [r for r in (rows if rows is not None else load()) if r["source"] in (rel, path) and r.get("source_record") == key]
+        rows = load() if rows is None else rows
+        runs = [r for r in rows if r["source"] in (rel, path) and r.get("source_record") == key]
         if not runs and not os.path.isfile(path):
             raise NoRow(f"{name}: no such record")
         record = _record_file(path, key) if os.path.isfile(path) else read_record(runs[0])
-        return record, stored(_campaign(runs[0], rows) if runs else [_from_record(record, name)])
+        return record, _stored(_campaign(runs[0], rows), rows) if runs else stored([_from_record(record, name)])
     if os.path.isfile(path) and path.endswith(".jsonl"):
         record = _record_file(path)
         return record, stored([_from_record(record, path)])
     if os.path.isfile(path) and path.endswith(".json"):
         record = _record_file(path)
-        runs = [r for r in (rows if rows is not None else load()) if r["source"] == rel]
-        return record, stored(_campaign(runs[0], rows) if runs else [_from_record(record, rel)])
-    runs = find(name, rows if rows is not None else load())
-    return read_record(runs[0]), stored(runs)
+        rows = load() if rows is None else rows
+        runs = [r for r in rows if r["source"] == rel]
+        return record, _stored(_campaign(runs[0], rows), rows) if runs else stored([_from_record(record, rel)])
+    rows = load() if rows is None else rows
+    runs = find(name, rows)
+    return read_record(runs[0]), _stored(runs, rows)
 
 
 def read_record(row):
@@ -254,6 +264,13 @@ def read_record(row):
     records = [json.loads(line) for line in text.split("\n") if line.strip()]
     mine = [r for r in records if r.get("id") and r["id"] == row.get("source_record")]
     return mine[0] if mine else next((r for r in records if r.get("timestamp") == row["timestamp"]), records[-1])
+
+
+def _stored(runs, rows):
+    """stored() of these runs, with the day of the newest run of their configuration: the reader may have named an older one. The day is
+    this computer's, as the weeks of the schedule are; the records have UTC."""
+    newest = max(r["timestamp"] for r in rows if _config(r) == _config(runs[0]))
+    return dict(stored(runs), newest=datetime.datetime.fromisoformat(newest.replace("Z", "+00:00")).astimezone().date().isoformat())
 
 
 def stored(runs):

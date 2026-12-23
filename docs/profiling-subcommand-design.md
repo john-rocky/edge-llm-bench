@@ -58,7 +58,7 @@ driver is on the phone.
 **From a slow number to its reason, and on to the next number.** Where LiteRT-LM is behind, the report of
 [`./bench compare`](compare.md) has the finished `./bench profile` line above its last lines. The profile ends with three lines, on the page
 under "What comes next": the command that runs a changed model file beside the row's own on the same machine, where the row
-stands on the page of `./bench page` or in its comparison, and when it is measured next or how to measure it now.
+stands on the page of `./bench page` or in its comparison, and by which day its next run is planned or how to measure it now.
 
 **`--beside` says where two sides spend their time, not which is faster.** Its parts come from one sampled launch a side. A
 sentence on speed comes only from the launches without a profiler, and only where the rule of every table here allows an order
