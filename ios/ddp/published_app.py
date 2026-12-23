@@ -10,11 +10,10 @@ A release of this repository holds one app per engine (LiteRT-LM, llama.cpp, MLX
 The lab copies the model files into the first app's folder and then installs each launch's app over the one before it.
 One bundle id keeps that folder, so all launches of a job run on one phone and read the same files, copied once.
 
-Every launch needs its own words:
-- An app that knows YARDSTICK_DDP_ARGS takes them from the test manifest (SourcesDDP/DDPLaunch.swift).
-- The apps published before it read Documents/yardstick_args.json and nothing else. For these the archive holds one
-  copy of the app per launch, each with another file name of the same length in the place of that one, and the job
-  pushes a file per launch.
+Every launch has its own words in the test manifest (YARDSTICK_DDP_ARGS, SourcesDDP/DDPLaunch.swift), and all launches of
+an engine run the same copy of its app. A copy for each launch is not safe: the lab leaves a file out of an installation
+when it looks like the one of the app before. Of two copies that differed in a file name inside the program the first
+could stay, and then the second launch did its work once more. An app that takes no words from the manifest is refused.
 """
 import argparse
 import hashlib
@@ -40,7 +39,7 @@ DOWNLOADS = os.environ.get("BENCH_IOS_APPS_DIR") or os.path.expanduser("~/.cache
 ENGINES = {"litert-lm": "litert", "llama.cpp": "llamacpp", "mlx-swift": "mlx"}
 APP, TESTS = "BenchmarkAppDDP", "BenchmarkAppDDPTests"
 TEST = "DDPBenchmarkTests/testHeadlessRun"
-ARGS_FILE = "yardstick_args.json"
+WORDS = "YARDSTICK_DDP_ARGS"
 PRODUCTS = "Release-iphoneos"
 # how long a launch may wait for a cool phone before its first run, in seconds: the wait is billed (seen: 0 to 150)
 THERMAL_WAIT = 300
@@ -134,18 +133,6 @@ def _unpack(bundle, folder):
     return apps
 
 
-def _own_arguments_file(app, name):
-    """Writes another arguments file name of the same length into this copy of the app."""
-    path = os.path.join(app, APP)
-    with open(path, "rb") as fh:
-        data = fh.read()
-    old, new = (b"\0" + text.encode() + b"\0" for text in (ARGS_FILE, name))
-    if len(old) != len(new) or data.count(old) != 1:
-        raise AppError(f"{path}: {ARGS_FILE} is there {data.count(old)} times, once expected")
-    with open(path, "wb") as fh:
-        fh.write(data.replace(old, new))
-
-
 def _manifest(targets, bundle_id):
     """The .xctestrun: one test target per launch, [(app folder, environment)], run in this order."""
     out = []
@@ -172,12 +159,11 @@ def make(launches, out):
     """Writes the archive of one job. launches = [{"bundle", "runtime", "name", "args"}], in the order they run; bundle is a
     file of fetch(), so one job can run two versions of an app.
 
-    -> {path, bytes, sha256, bundle_id, args_files}. args_files = {name: words}, the files the job must push into
-    Documents/ for the apps that cannot take their words from the manifest."""
-    args_files, targets, bundle_ids, unpacked = {}, [], set(), {}
+    -> {path, bytes, sha256, bundle_id}"""
+    targets, bundle_ids, unpacked = [], set(), {}
     with tempfile.TemporaryDirectory(prefix="published-app-") as work:
         products = os.path.join(work, "zip", PRODUCTS)
-        for n, launch in enumerate(launches, 1):
+        for launch in launches:
             bundle, runtime = launch["bundle"], launch["runtime"]
             if bundle not in unpacked:
                 unpacked[bundle] = _unpack(bundle, os.path.join(work, f"bundle-{len(unpacked) + 1}"))
@@ -185,39 +171,37 @@ def make(launches, out):
             if not source:
                 raise AppError(f"{os.path.basename(bundle)} has no app for {runtime}")
             with open(os.path.join(source, APP), "rb") as fh:
-                from_manifest = b"YARDSTICK_DDP_ARGS" in fh.read()
+                if WORDS.encode() not in fh.read():
+                    raise AppError(f"{os.path.basename(bundle)}: its {runtime} app takes no words from the test manifest, so two launches "
+                                   "could be mixed up: not used. A newer release has one that does")
             with open(os.path.join(source, "Info.plist"), "rb") as fh:
                 bundle_ids.add(plistlib.load(fh)["CFBundleIdentifier"])
-            app = f"{ENGINES[runtime]}-{list(unpacked).index(bundle) + 1 if from_manifest else f'launch-{n}'}.app"
+            app = f"{ENGINES[runtime]}-{list(unpacked).index(bundle) + 1}.app"
             path = os.path.join(products, app)
-            environment = {}
-            if from_manifest:
-                environment = {"YARDSTICK_DDP_ARGS": json.dumps(launch["args"]), "YARDSTICK_DDP_LAUNCH": launch["name"],
-                               "YARDSTICK_DDP_WAIT": str(THERMAL_WAIT)}
             if not os.path.isdir(path):
                 shutil.copytree(source, path)
-                if not from_manifest:
-                    name = f"yardstick_{n:04d}.json"
-                    _own_arguments_file(path, name)
-                    args_files[name] = launch["args"]
                 adhoc_sign.sign_bundle(path)
-            targets.append((app, environment))
+            targets.append((app, {WORDS: json.dumps(launch["args"]), "YARDSTICK_DDP_LAUNCH": launch["name"],
+                                  "YARDSTICK_DDP_WAIT": str(THERMAL_WAIT)}))
         if len(bundle_ids) != 1:
             raise AppError(f"the apps have {len(bundle_ids)} bundle ids; they share the phone's folder only with one")
         bundle_id = bundle_ids.pop()
         with open(os.path.join(work, "zip", f"{APP}_iphoneos-arm64.xctestrun"), "wb") as fh:
             fh.write(_manifest(targets, bundle_id))
         _zip(os.path.join(work, "zip"), out)
-    return {"path": out, "bytes": os.path.getsize(out), "sha256": sha256_of(out), "bundle_id": bundle_id,
-            "args_files": args_files}
+    return {"path": out, "bytes": os.path.getsize(out), "sha256": sha256_of(out), "bundle_id": bundle_id}
 
 
 def _zip(folder, out):
-    """The folder as a zip whose bytes do not depend on the time, so the same job made again finds it in the bucket."""
+    """The folder as a zip whose bytes do not depend on the time, so the same job made again finds it in the bucket. The files
+    of each app have a date of their own: engine-pins.json of two LiteRT-LM releases has one size, and with one date the lab
+    could keep the first, with the wrong version in it."""
     names = [os.path.join(base, f) for base, _, files in os.walk(folder) for f in files]
+    apps = sorted(os.listdir(os.path.join(folder, PRODUCTS)))
     with zipfile.ZipFile(out + ".part", "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
         for path in sorted(names):
-            info = zipfile.ZipInfo(os.path.relpath(path, folder).replace(os.sep, "/"), (2026, 1, 1, 0, 0, 0))
+            name = os.path.relpath(path, folder).split(os.sep)
+            info = zipfile.ZipInfo("/".join(name), (2026, 1, 1 + (apps.index(name[1]) if name[0] == PRODUCTS else 0), 0, 0, 0))
             info.create_system, info.compress_type = 3, zipfile.ZIP_DEFLATED
             info.external_attr = (0o100755 if os.stat(path).st_mode & 0o100 else 0o100644) << 16
             with open(path, "rb") as fh:

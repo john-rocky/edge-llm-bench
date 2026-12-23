@@ -301,12 +301,10 @@ def prepare(ctx, part, bundles, scratch):
         entries = catalog.setdefault(row["runtime"], [])
         if row["entry"] and row["entry"] not in entries:
             entries.append(row["entry"])
-    push = once(group)
-    for device, doc in [*((f"/Documents/{n}", words) for n, words in archive["args_files"].items()), (lab.EXTRA_CATALOG_DEST, catalog)]:
-        text = json.dumps(doc, indent=1, sort_keys=True) + "\n"
-        sha, name = hashlib.sha256(text.encode()).hexdigest(), os.path.basename(device)
-        push.append({"kind": "words", "name": name, "object": f"{lab.INPUTS}/args/{sha}/{name}", "device": device,
-                     "text": text, "sha256": sha, "bytes": len(text.encode())})
+    text = json.dumps(catalog, indent=1, sort_keys=True) + "\n"
+    sha, name = hashlib.sha256(text.encode()).hexdigest(), os.path.basename(lab.EXTRA_CATALOG_DEST)
+    push = [*once(group), {"kind": "words", "name": name, "object": f"{lab.INPUTS}/args/{sha}/{name}", "device": lab.EXTRA_CATALOG_DEST,
+                           "text": text, "sha256": sha, "bytes": len(text.encode())}]
     if len(push) > PUSH_LIMIT:
         raise SystemExit(f"{part['name']}: {len(push)} files to copy, a job takes {PUSH_LIMIT}")
     tests = {"kind": "app", "name": f"{part['name']}.zip", "object": f"{lab.INPUTS}/ios-xctest/{archive['sha256']}/apps.zip",
@@ -444,8 +442,8 @@ def take(ctx, planned, part, session_id, document, output, out):
             written[row["launch"]].append((name, record))
         else:
             unused[name] = f"no row of this job is {record['runtime']} {record['engineVersion']} with a context of {context_of(record)} tokens"
-    # A launch can do the work of the launch before it once more, seen where both are copies of one app (published_app.py). The
-    # platform calls such a job passed, and nothing says so but the records.
+    # Did a launch do the work of the launch before it once more? The lab could keep the app before (published_app.py says how), it
+    # calls such a job passed, and nothing says so but the records.
     instead = {}
     for row, after in zip(part["launches"], [*part["launches"][1:], None]):
         own, *more = starts(written[row["launch"]], row["runs"]) or [[]]
@@ -489,8 +487,7 @@ def take(ctx, planned, part, session_id, document, output, out):
 
 
 def cooled(index, launch):
-    """What the app says about its wait for a cool phone before this launch; {} for the apps before DDPLaunch.swift, which keep
-    only the last launch's, and for a file that is cut short."""
+    """What the app says about its wait for a cool phone before this launch; {} for a file that is cut short or not there."""
     path = index.get(f"{launch}.thermal_gate.txt")
     said = lab.parse_build_info(path.read_text(errors="replace")) if path else {}
     try:

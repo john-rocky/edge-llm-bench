@@ -220,8 +220,6 @@ On GitHub the log hides the name of your bucket. Open `https://storage.cloud.goo
 
 ## Known on this version
 
-- On an iPhone the long row of llama.cpp or MLX can stay without a number when the row before it is the short chat of the same runtime: the phone then ran the short chat a second time. This has happened on a real iPhone. The page names the row and the last line its job, both with the reason: "the phone ran the row before it a second time instead". `digest.txt` says so too.
-- On an iPhone, with 1,024 tokens in and 256 out, the page names no faster runtime between LiteRT-LM and another one: in the published app LiteRT-LM loads the model anew before every run, and the others do not.
 - Not every part of this has run on real phones yet:
   - Has run: one model at a time on a cloud Galaxy S26.
   - Has run: the five models of the week on a cloud iPhone 16 Pro, in 92 minutes, with a number for 29 of 32 rows.
