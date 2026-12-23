@@ -355,6 +355,12 @@ def check(sides):
     return run
 
 
+# what the page of a row of this computer can answer, said before the run
+SAYS = {"macOS": "On a Mac the page says which functions the time went to. Which operations it went to is known for Android rows only.",
+        "Linux": "On Linux the page says which functions the time went to, for LiteRT-LM only which library. Which operations it went to is known "
+                 "for Android rows only."}
+
+
 def end_cleanly():
     """A signal ends the program the ordinary way: the engine and the recorder stop, and the temporary folders go."""
     for s in (signal.SIGTERM, signal.SIGHUP):
@@ -365,6 +371,7 @@ def main(sides, args, out):
     """Run the launches of the sides on this computer into `out`."""
     end_cleanly()
     run = check(sides)
+    print(SAYS[sides[0]["record"]["device"]["systemName"]], flush=True)
     keep = None if args.dry_run else Keep(out)
     first = run(sides, args, keep)
     if args.dry_run:

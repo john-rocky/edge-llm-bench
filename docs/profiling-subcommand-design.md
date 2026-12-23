@@ -1,18 +1,30 @@
 # Where a row's time goes: `./bench profile`
 
 A row says how fast a model ran. This command runs the row again on the same kind of device and says where the time went:
-one HTML page, prompt and decode apart, per function and per operation, beside the speed without a profiler. It is for
-whoever makes a model file or an engine and wants it faster.
+one HTML page, prompt and decode apart, beside the speed without a profiler. It is for whoever makes a model file or an
+engine and wants it faster. What the page can say depends on the device:
+
+| the row ran on | per operation | per function |
+|---|---|---|
+| Android, LiteRT-LM (CPU, GPU) | yes | yes; inside the GPU library only addresses |
+| Android, llama.cpp (CPU) | no | yes |
+| Linux, llama.cpp | no | yes |
+| Linux, LiteRT-LM | no | no, only per library |
+| a Mac | no | not yet: the recording under Instruments does not end |
 
 An Android row needs a phone on a USB cable and `adb`, or `--ddp <device>` for a phone of a device lab, with `gcloud` signed
 in. The lab is billed to `--project` (default: `$BENCH_DDP_PROJECT`, else the project `gcloud` is set to), and the files go
 through `--bucket` (default: `$BENCH_DDP_BUCKET`, else `gs://<project>-devicerun`). The engine build of each side has to be
-in `android/bin/<version>/`; a fresh clone has none, and [android/README.md](../android/README.md) says how to get one.
+in `android/bin/<version>/`; a fresh clone has none. When one is missing, the command prints the line that
+gets it ([android/README.md](../android/README.md)).
 A run that stops early leaves its folder under `results/raw/`. When a lab run was cut off on your side, `./bench profile --page
 <folder>` still fetches what the lab measured; that session is paid for already. Otherwise delete the folder, or name another
 with `--out`, before you run again. `--dry-run` needs the builds too. On an attached phone the model file stays in `/data/local/tmp/llmbench/models`, as
 after every other command; the engines and their caches are removed. Only CPU rows on a lab phone have run from start to end
 so far; the last table says how far each device is.
+
+On Linux your user has to be allowed to record with `perf`, which many systems leave to root; `./bench doctor` says whether
+it is.
 
 **See one first, without a phone:** [`profile.html`](../results/raw/2026-12-23-profile-pixel-8a-litert-lm-cpu-gemma-4-e2b-it-litert-lm/profile.html) of Gemma 4 E2B on LiteRT-LM v0.19.0, on the CPU of a Pixel 8a. GitHub
 shows the file as text; the first line brings the page here, to open in a browser. The README's clone leaves `results/raw/` out;
@@ -30,7 +42,7 @@ git sparse-checkout add '/results/raw/2026-12-23-profile-pixel-8a-litert-lm-cpu-
 ./bench profile "Pixel 8a litert-lm-cpu litert-community/Qwen3-0.6B Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm long-context-1024-gen256" --beside llama.cpp
 ./bench profile results/raw/<campaign>/app-path-android/<record>.json --beside <runtime>
 ./bench profile <row> --ddp akita-35              # a phone of a device lab (billed; at most 15 device minutes)
-./bench profile <file>.cells --campaign <name>    # every Android LiteRT-LM row and llama.cpp CPU row
+./bench profile <file>.cells --campaign <name>    # its Android rows: LiteRT-LM, and llama.cpp on the CPU
 ./bench profile --page <folder>                   # the page again, from what an earlier run left
 ```
 

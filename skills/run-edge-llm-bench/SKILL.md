@@ -127,7 +127,7 @@ binary must be on the device too (`android/README.md`). Exit 1 = REGRESSION.
 
 **6. See where a row's time goes.** The row runs again with the engine's timers and a
 sampling profiler; `--beside` runs a second version, runtime or row and lists the
-differences, largest first. A cells file does every Android LiteRT-LM row and llama.cpp CPU row of the file:
+differences, largest first. A cells file does its Android rows (LiteRT-LM, and llama.cpp on the CPU):
 
 ```bash
 ./bench profile "<device> <arm> <version> <model> <task>" --beside v0.21.0

@@ -1601,6 +1601,7 @@ if sys.argv[1] == 'script': print(open({self.tmp!r} + '/script').read())
         with contextlib.redirect_stdout(said):
             self.host.main(sides, self.args("--dry-run"), "/nowhere/run")
         self.assertRegex(said.getvalue(), r"control and profile of: taskset -c 0,1 llama-b13368/llama-server -m /models/\S*q.gguf")
+        self.assertTrue(said.getvalue().startswith("On Linux the page says which functions the time went to, for LiteRT-LM only which library."))
         self.assertRegex(said.getvalue(), r"First, on this computer: .*sudo sysctl kernel.perf_event_paranoid=2")
         with self.assertRaisesRegex(self.host.CannotProfile, "perf_event_paranoid"):         # the run itself stops
             self.host.linux(self.host.sides_for(rec, [], []), self.args(), None)
