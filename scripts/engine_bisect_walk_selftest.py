@@ -1116,6 +1116,9 @@ def test_command(world, root):
         code, out = run(found, phone=Phone(world, slow))
         check(f"changes.json {'of another form' if falls != other else 'without a fall of LiteRT-LM'}: refused with the reason", code == 2
               and ("not a changes.json" in out or "fell" in out), f"{code} {out}")
+    code, out = run("my.cells:2", "--good", "v1.0.0", "--bad", "v1.3.0", "--metric", "prefill", phone=Phone(world, slow))
+    check("a cells file that is not there: one sentence that says where it was looked for", code == 2 and "reason=usage: my.cells: no such file" in out
+          and os.path.join(os.getcwd(), "my.cells") in out and "Traceback" not in out, f"{code} {out}")
     before = sorted(glob.glob(os.path.join(root, "**"), recursive=True))
 
     def refuse(*_a, **_k):

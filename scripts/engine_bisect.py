@@ -625,6 +625,9 @@ def verdict_words(v):
 def select_row(cells, row):
     """(row text without its comment, 1-based line number) of the cells file: --row is a line
     number or a substring that exactly one row holds."""
+    if not os.path.isfile(cells):
+        raise Stop("usage", f"{cells}: no such file; it was looked for at {os.path.abspath(cells)}. Give its path from the folder you are in "
+                            "(a changes.json names a list without its folder)")
     with open(cells) as fh:
         lines = fh.readlines()
     rows = [(n, raw.split("#", 1)[0].strip()) for n, raw in enumerate(lines, 1)]
