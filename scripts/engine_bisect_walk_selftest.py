@@ -1043,6 +1043,19 @@ def test_command(world, root):
     check("changes.json with several falls: none is picked, they are listed with their numbers, only the decided one is called slower", code == 2
           and "lists 4 falls" in out and "1. Model 1B, long, prefill, Phone X CPU, v1.0.0 -> v1.3.0: 24.0 % slower" in out and out.count("slower") == 1
           and out.count("lower, not decided yet") == 3 and "llama" not in out, f"{code} {out}")
+    not_on = ROW + " exclude-on=pixel8a:too-big-for-its-memory"
+
+    def on(route):
+        try:
+            return eb.for_phone(not_on, *route.split(":"))
+        except eb.Stop as h:
+            return str(h.args)
+    check("a row that one phone does not run is searched on the others, and refused with its reason on that one", on("ddp:m1q-36") == on("adb:s26") == ROW
+          and all("pixel8a" in on(r) and "too-big" in on(r) and on(r) != not_on for r in ("ddp:akita-35", "adb:pixel8a")), str([on("ddp:m1q-36"), on("adb:pixel8a")]))
+    changes([fall("prefill_tps", -24.0, cell={"list": "t.cells", "line": 9, "row": not_on})])
+    code, out = run(found, "--campaign", "not-on", "--max-sessions", "1", phone=Phone(world, slow, files=True))
+    check("... from a changes.json too", code == 5 and "the next question is" in out, f"{code} {out[-400:]}")
+    changes(*kept_changes)
     for k, more in enumerate((("--metric", "decode"), ("--good", "v1.1.0", "--bad", "v1.2.0"))):
         phone = Phone(world, slow, files=True, billed=True)
         code, out = run(found + ":1", "--campaign", f"pair{k}", *more, phone=phone)

@@ -1926,6 +1926,17 @@ def ddp_plan(args, versions):
     return plan
 
 
+def for_phone(row, kind, ident):
+    """The row without its exclude-on=, which names single phones: refused on those, and no matter on any other."""
+    m = re.search(r" exclude-on=([^:\s]*):?(\S*)", row)
+    if not m:
+        return row
+    key = ident if kind == "adb" else (load_json(os.path.join(ROOT, "android", "ddp", "devices.json")).get(ident) or {}).get("scheduleKey")
+    if key and key in m.group(1).split(","):
+        raise Stop("usage", f"this row is not run on {key}" + (f": {m.group(2)}" if m.group(2) else ""))
+    return row.replace(m.group(0), "")
+
+
 def walk_main(args, parts=None):
     """./bench bisect for a speed. parts = {"route", "builder", "registry", "sources"} in place of the real ones (tests)."""
     from engine_bisect_lib import builds, report, routes, sources, walk
@@ -1942,6 +1953,9 @@ def walk_main(args, parts=None):
         alert = dict(alert, decided=False, pct=None)    # what was called is that pair and that speed, no other
     # the walk brings its own builds: the row's engine-build= only says which kind of build the alert was about
     ran = re.search(r" engine-build=(\S+)", text)
+    route_id = args.route or (alert or {}).get("route") or ""
+    kind, _, ident = route_id.partition(":")
+    text = for_phone(text, kind, ident)
     row, opts = probe_row(re.sub(r" (engine-build|beside)=\S+", "", text), 1, args.row_option)
     backend = opts.get("backend", "cpu")
     pct = spec.get("pct") or (alert or {}).get("pct")
@@ -1949,8 +1963,6 @@ def walk_main(args, parts=None):
     registry = parts.get("registry") or builds.Registry([bin_dir])
     if backend == "gpu" or (ran and ran.group(1).endswith("-pregpu")):  # the bench's GPU rows run the -pregpu builds from v0.19.0 on
         good, bad = (v + "-pregpu" if v + "-pregpu" in registry.pins else v for v in (good, bad))
-    route_id = args.route or (alert or {}).get("route") or ""
-    kind, _, ident = route_id.partition(":")
     if not args.replay and not parts.get("route") and (kind not in ("ddp", "adb") or not ident):
         raise Stop("usage", "--route ddp:<id> or adb:<key>, or --replay <folder>")
     campaign = args.campaign or f"{datetime.date.today().isoformat()}-bisect-{'replay' if args.replay else ident or 'walk'}-{good}-{bad}-{metric}"
