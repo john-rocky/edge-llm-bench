@@ -97,6 +97,7 @@ class World:
             (root / folder).mkdir(parents=True, exist_ok=True)
             for file in (SCRIPTS.parent / folder).glob("*.py"):
                 shutil.copyfile(file, root / folder / file.name)
+        shutil.copyfile(SCRIPTS.parent / "android/phone-settings.json", root / "android/phone-settings.json")
         put(root / "scripts/data", "version_moves.json", dict(places=MOVES))
         recorded = put(temp, "recorded.json", vts.engine_pins(NEW))
         self.newest = put(temp, "newest.json", {"llama.cpp": "b100", "executorch": "v1.5.1", "mlx-swift": "0.33.0", "mlx-swift-lm": "3.33.0"})

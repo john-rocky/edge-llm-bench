@@ -184,5 +184,14 @@ class Dashboard(unittest.TestCase):
         self.assertIn(render_leaderboard.CEILING_NOTE, md)
 
 
+class RecordsThatAreDue(unittest.TestCase):
+    def test_a_launch_that_counts_its_second_pass_leaves_two(self):
+        import dashboard_job
+        due = lambda arm, task, platform: dashboard_job.per_launch({"runtime": arm, "task": task, "opts": {}}, platform)  # noqa: E731
+        self.assertEqual([due(arm, TASK, "android") for arm in ("litert-lm", "llama.cpp", "onnxruntime-genai", "executorch")], [2, 2, 2, 2])
+        self.assertEqual(due("litert-lm", "native-benchmark-1024x256", "android"), 1)
+        self.assertEqual([due("llama.cpp", TASK, platform) for platform in ("mac", "iphone")], [1, 1])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

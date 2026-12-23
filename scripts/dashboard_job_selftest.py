@@ -1591,9 +1591,8 @@ def choice_cases(tmp, dj, state):
                           cells_file("left-out-android.cells", text_row)], capture_output=True, text=True,
                          env=dict(os.environ, BENCH_TOOLS_NOT_THERE=tool, BENCH_RAW_ROOT=raw, CAMPAIGN="left-out",
                                   BENCH_ANDROID_SERIAL="FAKE-S", BENCH_LOCK_DIR=tmp))
-    with mock.patch.object(dj, "ROOT", os.path.join(tmp, "left-out")):
-        left_out = dj.gate_deferred("results/raw/left-out")
-    ok(ran.returncode == 0 and [(d["verdict"], d["row"]) for d in left_out] == [("NO_TOOL", text_row)],
+    left_out = dj.not_run.gate_lines(dj.read_lines(os.path.join(raw, "left-out", "app-path-android", "GATE_DEFERRED.txt")))
+    ok(ran.returncode == 0 and [(d["why"], d["row"]) for d in left_out] == [(dj.not_run.NO_TOOL, text_row)],
        f"the runner starts no such row and leaves it to a later set of runs of the week, as written ({left_out}; {ran.stderr[-300:]!r})")
 
     print("--- free space: a run file with no measured floor (a --cells file) needs room for the copies it "
