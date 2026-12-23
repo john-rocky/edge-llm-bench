@@ -89,7 +89,7 @@ class World:
     def __init__(self, tree):
         self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="switches-selftest-"))
         self.home, self.cloud = self.at("home"), self.at("cloud.txt")
-        self.page, self.page_remote = os.path.join(self.home, "code", "litert-bench-dashboard"), self.at("page.git")
+        self.page, self.page_remote = os.path.join(self.home, "code", "page-repo"), self.at("page.git")
         self.published, self.public = self.at("published.txt"), self.at("public.git")
         for name, text in (("gcloud", GCLOUD), ("timeout", auto.FAKE_TIMEOUT)):
             write(self.at("bin", name), text, 0o755)
@@ -222,7 +222,7 @@ def posted(w, top, rel):
 
 
 RUN = ("autopilot", "--ddp", "fake-35", "--project", "a-strangers-project", "--bucket", "gs://a-strangers-bucket")
-ALL_ON = {"push_bench": True, "push_page": True, "publish": True, "page_repo": "~/code/litert-bench-dashboard",
+ALL_ON = {"push_bench": True, "push_page": True, "publish": True, "page_repo": "~/code/page-repo",
           "ddp_weekly": True, "ddp_max_sessions": 2}
 
 

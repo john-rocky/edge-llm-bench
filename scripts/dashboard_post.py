@@ -884,7 +884,7 @@ def commit_message(f, lines_a, lines_b, waived):
 
 
 def page_message(bench_sha, f, rows_old, rows_new, checks, numbers=None):
-    """The page repo's dist commits read "dist: the page from the bench at <sha> — …" (8100b64)."""
+    """The page repo's dist commits read "dist: the page from the bench at <sha> — …"."""
     added = len(rows_new - rows_old)
     removed = len(rows_old - rows_new)
     subject, sitting = message_subject(f, page=True)
