@@ -62,7 +62,9 @@ ENDING = ["low-power-mode", "engine-exit-1", "engine-exit-None", "engine-exit--9
           "two-pass-launch-failed", "iteration-1-server-error", "iteration-2-server-answer-missing",
           "iteration-2-server-answer-incomplete", "iteration-2-prompt-cache-used", "iteration-1-prompt-truncated",
           "prompt-tokens-differ-between-passes", "reply-tokens-differ-between-passes", "pass-3-not-counted",
-          "rest-between-passes-not-kept", "login-while-running"]
+          "rest-between-passes-not-kept", "login-while-running",
+          "iteration-2-not-from-an-empty-cache", "iteration-1-empty-cache-witness-missing", "iteration-2-stats-line-count-0",
+          "iteration-2-stats-rate-mismatch", "iteration-1-echo-mismatch"]
 OFF_DEVICE = ["backend-not-registered", "gpu-preference-not-applied"]
 OFF_TEXT = ["text-empty-or-degenerate", "reply-empty", "reply-broken", "reply-without-its-prompt", "reply-not-checked"]
 TOLD = ["text-off-task-screen", "text-repetition-loop", "reply-loop", "reply-off-task", "reply-repeats-itself", "reply-not-an-answer",

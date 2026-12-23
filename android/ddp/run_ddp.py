@@ -576,7 +576,7 @@ def plan(cells_file, device_id, campaign, args):
         # a unit arrives without the engine's caches: the launch that builds them is no run of the cell, and one more takes its
         # place (as run_cell.main; not in a pair, whose arms launch in turn, nor in a turns= job, whose runs= hold that launch)
         runs += int(two_pass and not (opts.get("pair") or opts.get("turns")) and (rt == "litert-lm" or opts.get("backend") == "gpu"))
-        ekey = (rt, opts.get("backend"), opts.get("engine-build"), two_pass and rt == "llama.cpp",
+        ekey = (rt, opts.get("backend"), opts.get("engine-build"), two_pass and rt != "litert-lm",
                 executorch_runner(cell) if rt == "executorch" else None)
         if ekey not in engine_cache:
             try:

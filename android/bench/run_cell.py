@@ -99,7 +99,7 @@ Design decisions (methodology/android.md):
     to {DEV_DIR}/models/<repo>_<folder name>/ and removed when the invocation
     ends (BENCH_ORTGENAI_KEEP_MODEL=1 keeps it; run_campaign.py keeps it for the
     whole campaign and removes it at the end). The engine is ortgenai_run in
-    {DEV_DIR}/ortgenai/ beside the release AAR's libraries; its ORTGENAI report
+    ORTGENAI_DIR beside the release AAR's libraries; its ORTGENAI report
     line is parsed by parsers.parse_ortgenai and kept whole in
     conditions.engineReport; model.quantization is the folder's entry in
     models/ortgenai-recipes.json (an unregistered folder is refused).
@@ -138,8 +138,11 @@ from validate_cells import beside_builds, stamped_release  # noqa: E402
 
 DEV_DIR = "/data/local/tmp/llmbench"
 # ONNX Runtime GenAI: ortgenai_run + model_benchmark + the AAR's libonnxruntime-genai.so
-# and libmat.so + Maven onnxruntime-android's libonnxruntime.so (android/README.md)
-ORTGENAI_DIR = f"{DEV_DIR}/ortgenai"
+# and libmat.so + Maven onnxruntime-android's libonnxruntime.so (android/README.md), in a folder of this name in
+# android/bin and on the phone. No file of a folder on a phone is written over (push_side_build), so programs that change get a
+# new name and the evening step sends them: -p2 = the ortgenai_run that knows --passes; /ortgenai held the one before.
+ORTGENAI_FOLDER = "ortgenai-0.17.0-p2"
+ORTGENAI_DIR = f"{DEV_DIR}/{ORTGENAI_FOLDER}"
 ORTGENAI_LIBS = ("libonnxruntime-genai.so", "libmat.so", "libonnxruntime.so")
 ORTGENAI_CHAT_MODE = "single-turn, model chat_template.jinja default (Qwen3 thinking on)"
 ORTGENAI_TELEMETRY = "off: ORT_DISABLE_TELEMETRY=1 before init + OgaSetTelemetryEnabled(false)"
@@ -436,8 +439,8 @@ KEY_BY_BIN = {"litert_lm_main": ("litert-lm", "litert_lm_main_sha256"),
               "llama-cli": ("llama.cpp", "llama_cli_sha256"),
               "llama-bench": ("llama.cpp", "llama_bench_sha256"),
               "llama-server": ("llama.cpp", "llama_server_sha256"),
-              "ortgenai/ortgenai_run": ("onnxruntime-genai", "ortgenai_run_sha256"),
-              "ortgenai/model_benchmark": ("onnxruntime-genai", "model_benchmark_sha256")}
+              f"{ORTGENAI_FOLDER}/ortgenai_run": ("onnxruntime-genai", "ortgenai_run_sha256"),
+              f"{ORTGENAI_FOLDER}/model_benchmark": ("onnxruntime-genai", "model_benchmark_sha256")}
 
 
 def pin_key(binname):
@@ -1077,9 +1080,9 @@ SideBuild = collections.namedtuple("SideBuild", "engine label path local")
 def side_build(tool):
     """The SideBuild a tool on the phone belongs to, from the tool's path there."""
     folder, rest = tool[len(DEV_DIR) + 1:].split("/", 1)
-    if folder == "ortgenai":    # one folder whatever its version: the pinned one belongs there
+    if folder == ORTGENAI_FOLDER:
         label = load_pins().get("android_pins", {}).get("onnxruntime-genai", "")
-        return SideBuild("onnxruntime-genai", label, f"{DEV_DIR}/{folder}", os.path.join(ANDROID_BIN_DIR, f"{folder}-{label}"))
+        return SideBuild("onnxruntime-genai", label, f"{DEV_DIR}/{folder}", os.path.join(ANDROID_BIN_DIR, folder))
     if folder != "engines":     # executorch-<tag>[-<backend>]/<runner> (executorch_binname)
         label = folder.removeprefix("executorch-")
         label = next((label[:-len(b) - 1] for b in EXECUTORCH_BACKENDS if label.endswith("-" + b)), label)
@@ -1445,7 +1448,8 @@ def long_answer(task):
 
 def counts_second_pass(runtime, task):
     """A text task whose launch makes two passes and counts the second (same-state-rule, TWO_PASS)."""
-    return TWO_PASS and runtime in ("litert-lm", "llama.cpp") and not task.startswith(("native-", "endurance-"))
+    return (TWO_PASS and runtime in ("litert-lm", "llama.cpp", *OWN_PASS_RUNTIMES)
+            and not task.startswith(("native-", "endurance-")))
 
 
 def second_pass_rest(runtime, backend, engine_build=None):
@@ -1454,6 +1458,21 @@ def second_pass_rest(runtime, backend, engine_build=None):
     if backend in ("gpu", "npu") or (runtime == "litert-lm" and not litert_at_least(engine_build, 0, 21)):
         return 0
     return SECOND_PASS_REST
+
+
+# The runtimes whose passes a program of the bench's makes over the engine's own library, because the maker's program makes one:
+# ortgenai_run (android/ortgenai/).
+OWN_PASS_RUNTIMES = ("onnxruntime-genai",)
+
+
+def own_pass_flags(runtime, backend):
+    """--passes and --rest of those programs, with the space before them."""
+    return f" --passes {PASSES} --rest {second_pass_rest(runtime, backend)}"
+
+
+def own_pass_results(console, context_tokens, budget, count):
+    """The passes of a launch of those programs -> (iterations, checks, passes, launch), as parsers.llama_two_pass_results."""
+    return parsers.ortgenai_two_pass_results(console, context_tokens, budget, count)
 
 
 def llama_request_path(prompt_dev, model):
@@ -1563,8 +1582,9 @@ def warm_capable(runtime, backend, task):
     (the flat pinned build or a cpu / gpu side build), the one form whose advanced_main command takes
     --num_iterations=2 as the context-prompt path already does (engine_command). The NPU side build
     (LITERT_NPU_TOOL, its own flags), llama.cpp (llama-bench is warm by itself: its warmup run, then
-    the timed tests), ExecuTorch and ORT GenAI have no such form here."""
-    return runtime == "litert-lm" and backend in ("cpu", "gpu") and task.startswith("native-benchmark-")
+    the timed tests) and ExecuTorch have no such form here. ORT GenAI's model_benchmark has -w 1."""
+    return (task.startswith("native-benchmark-")
+            and (runtime == "litert-lm" and backend in ("cpu", "gpu") or runtime == "onnxruntime-genai"))
 
 
 WARM_ITERATIONS = 2  # --regime warm: iteration 1 is the warmup, iteration 2 the measured one
@@ -1704,7 +1724,7 @@ def engine_command(runtime, backend, model_dev, task, prompt_dev, budget, max_to
     if two_pass and task == "short-chat" and context_tokens is None and not (runtime == "litert-lm" and backend == "npu"):
         context_tokens = SHORT_CHAT_CONTEXT
     if regime == "warm" and not warm_capable(runtime, backend, task):
-        raise SystemExit(f"--regime warm is a litert-lm native-benchmark-<P>x<D> row on cpu / gpu only "
+        raise SystemExit(f"--regime warm is a litert-lm native-benchmark-<P>x<D> row on cpu / gpu or an onnxruntime-genai one "
                          f"(got {runtime} backend {backend} task {task}): the NPU build, llama.cpp and the "
                          "other runtimes have no in-process warmup iteration here")
     if runtime.startswith("litert-lm") and engine_dir and backend == "npu":
@@ -1901,19 +1921,21 @@ def engine_command(runtime, backend, model_dev, task, prompt_dev, budget, max_to
             # model_benchmark_sha256): P token ids drawn in [0, 99] (--use_random_tokens, no text,
             # no tokenizer, no earlier model run) appended in one AppendTokenSequences call, then
             # GenerateNextToken until P + D tokens with min_length = P + D, so EOS cannot end the
-            # decode; one measured iteration per process, no warmup (the Android regime: every
-            # run cold); -ml = the KV allocation every ORT row pins. The sampler is the folder's
+            # decode; one measured iteration per process, after no warmup, or after one (regime
+            # "warm", -w 1: benchmark/c/main.cpp runs the same ids and the same number of tokens
+            # on a generator of its own); -ml = the KV allocation every ORT row pins. The sampler is the folder's
             # genai_config.json search block (the tool sets only max_length / min_length).
             p, d = task[len("native-benchmark-"):].split("x")
             core = (f"{ORTGENAI_DIR}/model_benchmark -i {model_dev} -e cpu -l {p} --use_random_tokens "
-                    f"-g {d} -r 1 -w 0 -ml {context_tokens}")
-            return core, "ortgenai/model_benchmark", "genai_config.json search (model_benchmark sets none)", \
+                    f"-g {d} -r 1 -w {int(regime == 'warm')} -ml {context_tokens}")
+            return core, f"{ORTGENAI_FOLDER}/model_benchmark", "genai_config.json search (model_benchmark sets none)", \
                 context_tokens
         # the tool by absolute path (run_once's mksh note), its env from launch_env;
         # ortgenai_run applies the folder's chat_template.jinja, greedy, no min_length
         core = (f"{ORTGENAI_DIR}/ortgenai_run -i {model_dev} --prompt_file {prompt_dev} "
-                f"-g {max_tokens or budget} -ml {context_tokens}")
-        return core, "ortgenai/ortgenai_run", "greedy", context_tokens
+                f"-g {max_tokens or budget} -ml {context_tokens}"
+                + (own_pass_flags(runtime, backend) if two_pass else ""))
+        return core, f"{ORTGENAI_FOLDER}/ortgenai_run", "greedy", context_tokens
     raise SystemExit(f"unknown android runtime {runtime!r}")
 
 
@@ -1940,7 +1962,7 @@ def tool_in_own_folder(runtime, model_id, task, opts):
             runner = parsers.EXECUTORCH_NATIVE_RUNNER if runner == "llama_main" else None
         return f"{DEV_DIR}/{executorch_binname(opts.get('backend', 'xnnpack'), runner, tag)}" if runner else None
     if runtime == "onnxruntime-genai":
-        return f"{DEV_DIR}/ortgenai/{'model_benchmark' if native else 'ortgenai_run'}"
+        return f"{ORTGENAI_DIR}/{'model_benchmark' if native else 'ortgenai_run'}"
     if not tag:
         return None
     if runtime == "litert-lm":
@@ -2392,8 +2414,8 @@ def pass_cpu_conditions(console, start, end, mask=None):
 def start_to_first_word(console, runtime):
     """"Start to first word" of one launch, loading inside -> {"startToFirstWordMS", "startToFirstWordBasis"}, by the phone's
     wall clock from the start of the engine's program; {} where the log does not say it. llama.cpp in two passes: the first
-    visible text of pass 1 at the client. LiteRT-LM (from v0.21.0) and ExecuTorch: the engine's first token, which is one or two
-    reply steps earlier where a reply opens with a thinking tag."""
+    visible text of pass 1 at the client. LiteRT-LM (from v0.21.0), ExecuTorch and ONNX Runtime GenAI in two passes: the engine's
+    first token, which is one or two reply steps earlier where a reply opens with a thinking tag."""
     if runtime == "llama.cpp":
         launch = parsers.parse_llama_two_pass(console)[1]
         start, first, basis = launch["startedAt"], launch["firstWordAt"], "first visible text at the client"
@@ -2404,7 +2426,7 @@ def start_to_first_word(console, runtime):
             first = parsers.litert_first_token_at(console)
         else:
             ms = re.search(r'"first_token_ms":\s*(\d{13})\b', console) if runtime == "executorch" else None
-            first = int(ms[1]) / 1000 if ms else None
+            first = int(ms[1]) / 1000 if ms else parsers.own_pass_first_token_at(console)
     if start is None or first is None or first < start:
         return {}
     return {"startToFirstWordMS": round((first - start) * 1000, 1), "startToFirstWordBasis": basis}
@@ -2418,12 +2440,15 @@ def two_pass_launch(console, runtime, context_tokens, budget, rest, mask=None, c
     conditions of a pass: countedPass (2: the pass of the launch a number reads), restBeforeSecondPassSeconds (asked) and,
     on every later pass, restBeforePassSeconds (from the engine's own times), loadSeconds, passStartedAt and
     pass_cpu_conditions'. A pass that did not come keeps an empty place: its record says what is missing, and nothing is
-    filled from the other. A pass after the counted one (a trial's) carries a flag that keeps it out of every number."""
-    count = count or PASSES
+    filled from the other. A pass after the counted one (a trial's) carries a flag that keeps it out of every number.
+    "read" of a pass = what the reader of the bench's own programs gives beside that, {} for the other engines."""
+    count, read = count or PASSES, []
     if not isinstance(context_tokens, int):     # a word (bundle-default, export-fixed): the command named no length
         context_tokens = None
-    if runtime == "llama.cpp":
-        metrics, checks, read, launch = parsers.llama_two_pass_results(console, context_tokens, budget, count)
+    if runtime == "llama.cpp" or runtime in OWN_PASS_RUNTIMES:
+        metrics, checks, read, launch = (
+            parsers.llama_two_pass_results(console, context_tokens, budget, count) if runtime == "llama.cpp"
+            else own_pass_results(console, context_tokens, budget, count))
         times, replies = [(p["startedAt"], p["endedAt"]) for p in read], [p["reply"] for p in read]
         load = (launch["readyAt"] - launch["startedAt"]
                 if None not in (launch["readyAt"], launch["startedAt"]) else None)
@@ -2448,7 +2473,12 @@ def two_pass_launch(console, runtime, context_tokens, budget, rest, mask=None, c
             if abs(start - times[n - 1][1] - rest) > REST_TOLERANCE:
                 checks["protocolFlags"].append("rest-between-passes-not-kept")
         cpu, capped = pass_cpu_conditions(console, start, end, mask)
-        passes.append({"metrics": metrics[n] if n < len(metrics) else {}, "conditions": {**one, **cpu},
+        own = read[n] if n < len(read) and runtime in OWN_PASS_RUNTIMES else {}
+        if "report" in own:  # every value of the pass's ORTGENAI line
+            one["engineReport"] = own["report"]
+        if own.get("questionToFirstTokenMS") is not None and n < len(metrics) and metrics[n]:
+            metrics[n]["questionToFirstTokenMS"] = own["questionToFirstTokenMS"]    # with what the engine does before its own clock starts
+        passes.append({"metrics": metrics[n] if n < len(metrics) else {}, "conditions": {**one, **cpu}, "read": own,
                        "reply": replies[n] if n < len(replies) else "", "capped": capped,
                        "flags": [f"pass-{n + 1}-not-counted"] if n > 1 else []})
     if passes[0]["metrics"]:
@@ -2660,7 +2690,7 @@ def main():
         ap.error("--launch-cooldown takes seconds >= 0")
     if args.regime == "warm" and not warm_capable(args.runtime, args.backend, args.task):
         # before any device call, the dry run included: no other row has an in-process warmup here
-        ap.error("--regime warm is a litert-lm native-benchmark-<P>x<D> row on --backend cpu|gpu only "
+        ap.error("--regime warm is a litert-lm native-benchmark-<P>x<D> row on --backend cpu|gpu or an onnxruntime-genai one "
                  f"(got --runtime {args.runtime} --backend {args.backend} --task {args.task}): the LiteRT-LM "
                  "NPU build runs its own tool, llama-bench is warm by itself, and the other runtimes have no "
                  "warm form in this runner")
@@ -2722,7 +2752,7 @@ def main():
     if ort:
         tool = "model_benchmark" if native else "ortgenai_run"
         if not ortgenai_present(args.serial, tool):
-            raise SystemExit(f"{ORTGENAI_DIR}/{tool} is not on the device: push android/bin/ortgenai-0.17.0/ "
+            raise SystemExit(f"{ORTGENAI_DIR}/{tool} is not on the device: push android/bin/{ORTGENAI_FOLDER}/ "
                              f"to {ORTGENAI_DIR}/ (android/README.md)")
         local, files = resolve_ortgenai_folder(args.model_id, args.file, args.revision)
         recipe = ortgenai_recipe.lookup(args.model_id, args.file, files["model.onnx"]["sha256"])
@@ -2965,6 +2995,9 @@ def main():
                 passes, launch_checks = two_pass_launch(console, args.runtime, None if litert_npu else ctx_note,
                                                         args.max_tokens or budget, rest, mask)
                 iteration_metrics = [one["metrics"] for one in passes]
+                if ort:
+                    ort_report, ort_loaded = (passes[1]["read"].get(k) for k in ("report", "libraries"))
+                    ort_text = passes[1]["reply"]
             else:
                 iteration_metrics, launch_checks = parsers.context_prompt_results(
                     console, args.context_tokens, args.max_tokens or budget)
@@ -3003,11 +3036,11 @@ def main():
         elif ort and native:
             # model_benchmark's own counts are the check: a run whose logged prefill or decode
             # count is not the cell's keeps its record and log, flagged, out of every pool
-            metrics, ort_report, native_flags = parsers.parse_ortgenai_model_benchmark(console, *native)
+            metrics, ort_report, native_flags = parsers.parse_ortgenai_model_benchmark(console, *native, warmups=int(warm))
             ort_loaded, ort_text = [], None
             if native_flags:
                 launch_checks.setdefault("protocolFlags", []).extend(native_flags)
-            cold = True
+            cold = not warm
         elif ort:
             metrics, ort_report, ort_loaded, ort_text = parsers.parse_ortgenai(console)
             cold = True
@@ -3240,6 +3273,9 @@ def main():
                     "countsMatch": not native_flags},
                 # the pick model_benchmark leaves to the folder (genai_config.json "search")
                 "searchConfig": ort_search,
+                **({"regime": "warm", "warmup": "model_benchmark -w 1: one iteration of the same ids and the same number of "
+                                                "tokens before the measured one; the tool prints of it the prompt's time only"}
+                   if warm else {}),
             })
             if launch_checks.get("protocolFlags"):
                 rec["conditions"]["protocolFlags"] = list(launch_checks["protocolFlags"])
@@ -3371,7 +3407,7 @@ def main():
                     fh.write(value)
                 row["provenance"]["decodedText"] = text_name
                 any_text_failure |= bool(row["conditions"]["protocolFlags"])
-            if ort and args.task.startswith("long-context-"):
+            if ort and args.task.startswith("long-context-") and not two_pass:  # two passes: checked above, each by its own text
                 # text-check-rule: the screen the LiteRT-LM context-prompt launches carry,
                 # unchanged (the same bar for every arm)
                 verdict = parsers.text_integrity(ort_text or "")

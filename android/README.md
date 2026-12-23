@@ -361,24 +361,26 @@ adb shell "cd $E && sha256sum litert_lm_main litert_lm_advanced_main *.so"   # a
 
 The official onnxruntime-genai 0.17.0 release AAR is CPU-only and ships no
 `libonnxruntime.so` (GenAI dlopens it from `ORT_LIB_PATH`), so its runtime dir on
-the phone, `/data/local/tmp/llmbench/ortgenai/`, holds the AAR's
+the phone, `/data/local/tmp/llmbench/ortgenai-0.17.0-p2/`, holds the AAR's
 `libonnxruntime-genai.so` and `libmat.so`, Maven onnxruntime-android 1.30.0's
 `libonnxruntime.so`, the harness driver `ortgenai_run`
-(`android/ortgenai/ortgenai_run.cpp`: one generation per process, the model
+(`android/ortgenai/ortgenai_run.cpp`: one or more passes per process, the model
 folder's chat template, greedy, EOS or the budget) and the upstream
 `model_benchmark`. `android/ortgenai/build_android.sh` fetches both AARs and the
-upstream sources by sha256 and builds into `android/bin/ortgenai-0.17.0/`
+upstream sources by sha256 and builds into `android/bin/ortgenai-0.17.0-p2/`
 (gitignored; `MANIFEST.txt`).
 
 ```bash
-android/ortgenai/build_android.sh                  # NDK; -> android/bin/ortgenai-0.17.0/
-O=/data/local/tmp/llmbench/ortgenai
+android/ortgenai/build_android.sh                  # NDK; -> android/bin/ortgenai-0.17.0-p2/
+O=/data/local/tmp/llmbench/ortgenai-0.17.0-p2
 adb shell mkdir -p $O
-adb push android/bin/ortgenai-0.17.0/libonnxruntime-genai.so android/bin/ortgenai-0.17.0/libmat.so \
-    android/bin/ortgenai-0.17.0/libonnxruntime.so android/bin/ortgenai-0.17.0/ortgenai_run \
-    android/bin/ortgenai-0.17.0/model_benchmark $O/
+(cd android/bin/ortgenai-0.17.0-p2 && adb push libonnxruntime-genai.so libmat.so libonnxruntime.so ortgenai_run model_benchmark $O/)
 adb shell chmod +x $O/ortgenai_run $O/model_benchmark
 ```
+
+The dashboard job's evening step sends the folder by itself when a phone lacks it and `android/bin/` has it. A folder on a phone is
+never written over, so a changed program comes with a new folder name (`run_cell.ORTGENAI_FOLDER`; `ortgenai/`, without a version,
+held the programs of the records with one pass a launch).
 
 The witness reads `$O/ortgenai_run` and the three libraries beside it against
 `android/engine-pins.json` "onnxruntime-genai" "0.17.0" (a library that is not the

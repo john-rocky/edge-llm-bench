@@ -81,7 +81,10 @@ short chats before v0.21.0.
     cell without a valid second pass shows none (`render_leaderboard.arm_row`).
     `BENCH_TWO_PASS=0` runs the form before: one pass of `llama-cli`, and one
     of LiteRT-LM's short chat.
-- **Every other run**: ONNX Runtime GenAI and ExecuTorch still make one pass a launch, a cold one. On `native-benchmark-*`,
+- ONNX Runtime GenAI makes its two passes in a program of the bench's own over
+  the unmodified library, because the maker's program makes one pass:
+  `ortgenai_run --passes 2 --rest 120` (a new Generator per pass).
+- **Every other run**: ExecuTorch still makes one pass a launch, a cold one. On `native-benchmark-*`,
   llama-bench repeats in one process (`coldRun=false`); a LiteRT-LM row is cold unless it has `regime=warm`, which counts
   the second of two iterations. Only runs in the same state are compared (`methodology/fairness-rules.md` same-state-rule).
   A llama-bench run of

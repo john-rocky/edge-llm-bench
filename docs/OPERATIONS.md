@@ -119,8 +119,8 @@ summary and `LEADERBOARD.md` as they are.
        The Android session anchor is the llama.cpp row, so a phone's first sitting on the new
        build has no same-build reference (`dashboard_job.admit`: admitted when nominal).
    - ONNX Runtime GenAI: Android = the versions and sha256s at the top of
-     `android/ortgenai/build_android.sh`, then push `android/bin/ortgenai-<version>/`
-     to `/data/local/tmp/llmbench/ortgenai/` per `android/README.md` ("ONNX Runtime
+     `android/ortgenai/build_android.sh`, under a new folder name
+     (`run_cell.ORTGENAI_FOLDER`; the evening step sends it) per `android/README.md` ("ONNX Runtime
      GenAI") and add its `android/engine-pins.json` entry; Mac = a venv with the new
      pip versions (`ORTGENAI_PYTHON`) and `VERSIONS` in `scripts/ortgenai_mac.py`,
      which refuses any other installed version (`docs/ortgenai-arm-v1.md`).
@@ -700,7 +700,7 @@ outputs under `automation/sessions/`).
   runners refuse the `spm-lite` flavor; always build via
   `scripts/build_yardstick_mac.sh`.
 - **Android text tasks count the second pass of a launch**
-  (LiteRT-LM and llama.cpp; ONNX Runtime GenAI and ExecuTorch still make one).
+  (LiteRT-LM, llama.cpp and ONNX Runtime GenAI; ExecuTorch still makes one).
   A record of two passes names it in `conditions.countedPass`.
   A phone needs `llama-server` beside `llama-cli` for it (`android/README.md`);
   every deviation is listed in `methodology/android.md`.

@@ -318,7 +318,7 @@ class Commands(unittest.TestCase):
     def test_other_tasks_and_engines_are_not_touched(self):
         for runtime, task in (("litert-lm", "native-benchmark-1024x256"), ("litert-lm", "endurance-chat-30m"),
                               ("llama.cpp", "native-benchmark-1024x256"), ("executorch", "short-chat"),
-                              ("onnxruntime-genai", LONG)):
+                              ("onnxruntime-genai", "endurance-chat-30m")):
             self.assertFalse(cell.counts_second_pass(runtime, task), (runtime, task))
         with patch.object(cell, "TWO_PASS", False):
             self.assertFalse(cell.counts_second_pass("llama.cpp", "short-chat"))

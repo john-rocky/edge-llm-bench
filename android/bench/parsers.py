@@ -569,6 +569,83 @@ def parse_ortgenai(text):
     return metrics, report, (libs.group(1).split() if libs else []), (out.group(1) if out else None)
 
 
+RE_ORTGENAI_PASS = re.compile(r"^ORTGENAI_PASS (.*)$", re.M)
+RE_ORTGENAI_PASSES_END = re.compile(r"^ORTGENAI_PASSES_END ", re.M)
+RE_FIRST_TOKEN_AT = re.compile(r"^ORTGENAI_PASS pass=1 .*\bfirst_token_at=(\d+\.\d+)", re.M)
+
+
+def own_pass_first_token_at(console):
+    """When pass 1 had its first token (epoch seconds), of a launch of the bench's own several-pass programs, else None."""
+    at = RE_FIRST_TOKEN_AT.search(console)
+    return float(at.group(1)) if at else None
+
+
+def _key_values(line):
+    """"a=1 b=2.5 c=x" -> {"a": 1, "b": 2.5, "c": "x"}."""
+    return {key: _number(value) for key, sep, value in (item.partition("=") for item in line.split()) if sep}
+
+
+def _several_pass_results(passes, launch, console, context_tokens, budget, expected):
+    """What ortgenai_two_pass_results and executorch_two_pass_results share: the checks over the passes of one launch, in the
+    form context_prompt_results gives LiteRT-LM's iterations -> (iterations, checks, passes, launch). Flags:
+    two-pass-launch-failed (the program's last line is missing), benchmark-iteration-count-…, iteration-<n>-<the pass's own
+    flag, or what pass_flags says>, prompt-tokens-differ-between-passes."""
+    invalid = len(re.findall(r"Invalid decode", console, re.IGNORECASE))
+    flags = [] if launch["why"] == "ok" else ["two-pass-launch-failed"]
+    if len(passes) != expected:
+        flags.append(f"benchmark-iteration-count-{len(passes)}-expected-{expected}")
+    for n, one in enumerate(passes, 1):
+        flags += [f"iteration-{n}-{flag}" for flag in one["flags"]]
+        flags += pass_flags(n, one["metrics"], context_tokens, budget)
+    if len({one["metrics"].get("promptTokenCount") for one in passes}) > 1:
+        flags.append("prompt-tokens-differ-between-passes")
+    if invalid:
+        flags.append("invalid-decode")
+    return [one["metrics"] for one in passes], {"invalidDecodeCount": invalid, "protocolFlags": flags}, passes, launch
+
+
+def parse_ortgenai_passes(console):
+    """The console of ortgenai_run --passes N (N > 1; android/ortgenai/ortgenai_run.cpp) -> (passes, launch).
+
+    passes = one {"metrics", "reply", "flags", "startedAt", "firstTokenAt", "endedAt", "report", "libraries"} per pass the
+    program finished, in order; metrics, report and libraries as parse_ortgenai reads them. launch = {"startedAt": the
+    program's start, "readyAt": the model loaded, "firstWordAt": pass 1's first token, "why": "ok", or "the launch was cut"
+    without the program's last line}. Times are epoch seconds. A pass's flag not-from-an-empty-cache: its sequence holds
+    other tokens than its own prompt and reply (GenAI does not append the EOS it stops at)."""
+    marks = list(RE_ORTGENAI_PASS.finditer(console))
+    end = RE_ORTGENAI_PASSES_END.search(console)
+    launch = {"startedAt": None, "readyAt": None, "firstWordAt": None, "why": "ok" if end else "the launch was cut"}
+    passes = []
+    for n, mark in enumerate(marks):
+        times = _key_values(mark.group(1))
+        until = marks[n + 1].start() if n + 1 < len(marks) else end.start() if end else len(console)
+        metrics, report, libraries, reply = parse_ortgenai(console[mark.end():until])
+        flags = []
+        own = report.get("prompt_tokens", 0) + report.get("gen_tokens", 0) - (report.get("stop") == "eos")
+        if report and report.get("seq_tokens") != own:
+            flags.append("not-from-an-empty-cache")
+        # the generator is made after the question is there and before the clock starts; the prompt is cut into tokens once, before pass 1
+        first = [report.get(k) for k in ("generator_ms", "ttft_ms")]
+        passes.append({"metrics": metrics, "reply": reply or "", "flags": flags, "startedAt": times.get("started_at"),
+                       "questionToFirstTokenMS": round(sum(first), 3) if None not in first else None,
+                       "firstTokenAt": times.get("first_token_at"), "endedAt": times.get("ended_at"), "report": report,
+                       "libraries": libraries})
+        if n == 0:
+            launch.update(startedAt=times.get("process_started_at"), readyAt=times.get("loaded_at"),
+                          firstWordAt=times.get("first_token_at"))
+    return passes, launch
+
+
+def ortgenai_two_pass_results(console, context_tokens, budget, expected=2):
+    """An ortgenai_run --passes launch -> (iterations, checks, passes, launch) (_several_pass_results), plus the flag
+    allocation-witness-mismatch: a pass whose max_length is not the cell's context."""
+    passes, launch = parse_ortgenai_passes(console)
+    results = _several_pass_results(passes, launch, console, context_tokens, budget, expected)
+    if context_tokens is not None and any(one["report"].get("max_length", context_tokens) != context_tokens for one in passes):
+        results[1]["protocolFlags"].append("allocation-witness-mismatch")
+    return results
+
+
 RE_MB_HEAD = re.compile(
     r"^Batch size: (\d+), prompt tokens: (\d+), tokens to generate: (\d+)\s*$", re.M)
 RE_MB_BLOCK = re.compile(

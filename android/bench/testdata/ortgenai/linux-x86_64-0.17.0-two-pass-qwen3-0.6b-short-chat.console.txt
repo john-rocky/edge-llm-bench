@@ -1,0 +1,31 @@
+[PROMPT BEGIN]<|im_start|>user
+Explain what on-device AI means in simple terms.<|im_end|>
+<|im_start|>assistant
+[PROMPT END]
+ORTGENAI_PASS pass=1 passes=2 rest_s=0 process_started_at=1798012629.562 loaded_at=1798012631.731 started_at=1798012632.582 first_token_at=1798012632.923 ended_at=1798012639.197
+ORTGENAI prompt_tokens=19 gen_tokens=128 prefill_ms=341.025 ttft_ms=341.136 decode_ms_total=6273.484 decode_tps=20.244 stop=budget max_length=2048 peak_rss_kb=1356292 seq_tokens=147 last_token=389 load_ms=2168.942 generator_ms=338.154 chat_template=model ort_version=1.30.0 threads=1
+ORTGENAI_LIBS /data/local/tmp/llmbench/ortgenai/libonnxruntime-genai.so /data/local/tmp/llmbench/ortgenai/libonnxruntime.so.1.30.0
+[OUTPUT BEGIN]<think>
+Okay, the user is asking for a simple explanation of what on-device AI means. Let me start by breaking down the term "on-device AI."
+
+First, I need to explain what on-device AI is. Maybe start with the basic definition. Then, explain what on-device AI means in simple terms.
+
+I should make sure the explanation is simple and avoids technical jargon. Also, check if there's any confusion or if the explanation needs to be more detailed.
+
+Let me start by defining on-device AI. Then, explain what on-device AI means in simple terms.
+
+Maybe start with the basic definition. Then, explain what on[OUTPUT END]
+ORTGENAI_PASS pass=2 passes=2 rest_s=0 process_started_at=1798012629.562 loaded_at=1798012631.731 started_at=1798012639.613 first_token_at=1798012639.979 ended_at=1798012645.914
+ORTGENAI prompt_tokens=19 gen_tokens=128 prefill_ms=365.486 ttft_ms=365.567 decode_ms_total=5935.560 decode_tps=21.396 stop=budget max_length=2048 peak_rss_kb=1356292 seq_tokens=147 last_token=389 load_ms=2168.942 generator_ms=353.372 chat_template=model ort_version=1.30.0 threads=1
+ORTGENAI_LIBS /data/local/tmp/llmbench/ortgenai/libonnxruntime-genai.so /data/local/tmp/llmbench/ortgenai/libonnxruntime.so.1.30.0
+[OUTPUT BEGIN]<think>
+Okay, the user is asking for a simple explanation of what on-device AI means. Let me start by breaking down the term "on-device AI."
+
+First, I need to explain what on-device AI is. Maybe start with the basic definition. Then, explain what on-device AI means in simple terms.
+
+I should make sure the explanation is simple and avoids technical jargon. Also, check if there's any confusion or if the explanation needs to be more detailed.
+
+Let me start by defining on-device AI. Then, explain what on-device AI means in simple terms.
+
+Maybe start with the basic definition. Then, explain what on[OUTPUT END]
+ORTGENAI_PASSES_END passes=2

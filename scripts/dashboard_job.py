@@ -1102,7 +1102,7 @@ def preflight_android(dev, dry, cells_files=()):
         raise Busy(f"campaign lock held: {lock_path}")
     check_holds(dev, dry)
     # the engines the Android rows run: LiteRT-LM, llama.cpp, ONNX Runtime GenAI (ortgenai_run,
-    # model_benchmark in /data/local/tmp/llmbench/ortgenai/)
+    # model_benchmark in run_cell.ORTGENAI_DIR)
     rc, out = sh(adb_cmd(serial, "shell", "ps -A | grep -E 'litert_lm|llama|ortgenai_run|model_benchmark' | grep -v grep"))
     foreign = [ln for ln in out.splitlines() if ln.strip()]
     if foreign:

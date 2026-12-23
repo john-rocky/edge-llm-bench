@@ -153,7 +153,7 @@ def main(argv):
             pass
         elif cmd.startswith("ls ") and "/models" in cmd:
             print("fake.gguf")
-        elif cmd.startswith("ls ") and ("/engines/" in cmd or "/ortgenai/" in cmd):
+        elif cmd.startswith("ls ") and ("/engines/" in cmd or "/ortgenai" in cmd):
             # the tools on the fake phone: the paths listed in engines.txt, and its files
             listed = os.path.join(STATE, "engines.txt")
             have = (set(open(listed).read().split()) if os.path.exists(listed) else set()) | set(files or ())
@@ -466,7 +466,7 @@ def android_prune_cases(tmp, dj):
                 f"{dev_dir}/engines/v2/models/{base}.cache"]
 
     protected = [f"{dev_dir}/engines/v1/bin/llama-cli", f"{dev_dir}/records/hand.json",
-                 f"{dev_dir}/ortgenai/ortgenai_run",   # the tool of the extra file's ONNX Runtime GenAI row
+                 f"{dev_dir}/ortgenai-0.17.0-p2/ortgenai_run",   # the tool of the extra file's ONNX Runtime GenAI row
                  f"{dev_dir}/engines/v1/models/libsidebuild.so",   # not a cache: an engine's own file stays
                  f"{dev_dir}/markers/other.txt", "/data/local/tmp/other/models/old.gguf"]
     plan = {p for name in ("anchor", "whole", "half", "extra") for p in copies(name)}
@@ -1747,8 +1747,8 @@ def choice_cases(tmp, dj, state):
                      "android onnxruntime-genai onnx-community/Qwen3-0.6B-ONNX short-chat backend=cpu file=x",
                      "android onnxruntime-genai onnx-community/Qwen3-0.6B-ONNX native-benchmark-1024x256 backend=cpu file=x",
                      "android onnxruntime-genai onnx-community/Qwen3-4B-ONNX short-chat backend=cpu file=x exclude=gone")
-    ok(dj.side_build_tools(ort) == ["/data/local/tmp/llmbench/ortgenai/model_benchmark",
-                                    "/data/local/tmp/llmbench/ortgenai/ortgenai_run"],
+    ok(dj.side_build_tools(ort) == ["/data/local/tmp/llmbench/ortgenai-0.17.0-p2/model_benchmark",
+                                    "/data/local/tmp/llmbench/ortgenai-0.17.0-p2/ortgenai_run"],
        "an ONNX Runtime GenAI row's hand-pushed tool counts too: ortgenai_run, model_benchmark for a "
        "native-benchmark row; none for the anchor row or an excluded row")
     # host drivers: run_cell.py names its phone in argv (--serial); a campaign driver names it
@@ -6371,7 +6371,7 @@ class BuildPhone(FakePhone):
         return done.returncode, done.stdout
 
     def of_builds(self, cmd):
-        return "/models" not in cmd and ("/engines" in cmd or "/executorch-" in cmd or "sidecache" in cmd)
+        return "/models" not in cmd and ("/engines" in cmd or "/executorch-" in cmd or "/ortgenai" in cmd or "sidecache" in cmd)
 
     def adb(self, args, serial=None, timeout=30, retries=3, until=None):
         if args[0] == "push" and self.of_builds(args[2]):
@@ -6809,7 +6809,7 @@ def side_build_cases(tmp, dj):
            "/data/local/tmp/llmbench/engines/main-20260821-selfbuilt/litert_lm_advanced_main"), real_pins),
        "side build: a llama.cpp release in one flat folder gets the runner's bin/ and lib/; an ExecuTorch build has its "
        "backend's runners; a library's own folder in the pin is kept")
-    ort = "/data/local/tmp/llmbench/ortgenai"
+    ort = rc.ORTGENAI_DIR
     tool, build = f"{ort}/ortgenai_run", rc.side_build(f"{ort}/ortgenai_run")
     pin = real_pins["android_pins"]["onnxruntime-genai"]
     want = rc.side_build_pins(build, real_pins)
@@ -6824,6 +6824,64 @@ def side_build_cases(tmp, dj):
        and {"ortgenai_run", "model_benchmark", "libonnxruntime-genai.so"} <= set(want) and said_of["the pinned files"] is None
        and all(said_of[n] and said_of[n].startswith("unknown") for n in ("another library", "another tool")),
        f"side build: ONNX Runtime GenAI's folder is the pinned release's, its tools and libraries read by sha256 ({build[:3]}; {said_of})")
+    programs_that_changed(nb, dj, bins, phones)
+
+
+def filled(nb, dj, bins, phones, pins, row, there):
+    """The evening for a phone that holds the files `there` ({path under the phone's folder: bytes}) and a list with this row,
+    whose folder this host has as pinned -> (what the job says of the row's tool before, the BuildCopies, what it says after they
+    were sent, {path: bytes} on the phone after)."""
+    rc, phone = dj.phone_runner(), BuildPhone(phones)
+    nb.phone = phone
+    for name, data in there.items():
+        os.makedirs(os.path.dirname(os.path.join(phone.dir, name)), exist_ok=True)
+        with open(os.path.join(phone.dir, name), "wb") as fh:
+            fh.write(data)
+    cells = os.path.join(nb.base, "programs.cells")
+    with open(cells, "w") as fh:
+        fh.write(row + "\n")
+    with mock.patch.object(rc, "load_pins", lambda serial=None: pins), mock.patch.object(rc, "ANDROID_BIN_DIR", bins), \
+            mock.patch.object(rc, "adb", phone.adb), mock.patch.object(dj, "sh", phone.sh), contextlib.redirect_stdout(io.StringIO()):
+        def said(mine):
+            return dj.android_side_builds_missing("NB", [cells], mine=mine).get(cells, {})
+        before = said(True)
+        builds = dj.NightBuilds(False, datetime.datetime(2099, 1, 2))
+        copies, wrong = builds.lacks(SimpleNamespace(builds=lambda f: said(False), mine=False, dev=None), cells)
+        for copy in copies:
+            if copy.local:
+                rc.push_side_build(copy.build, "NB")
+        after = said(True)
+    on = {os.path.relpath(os.path.join(d, f), phone.dir): open(os.path.join(d, f), "rb").read()
+          for d, _, names in os.walk(phone.dir) for f in names}
+    return before, [c[:2] + (c.said,) for c in copies], {**wrong, **after}, on
+
+
+def programs_that_changed(nb, dj, bins, phones):
+    """A phone that holds the folder from before its rows began to start another program: the evening gives it what it lacks and
+    the row runs; the files that are there stay for the records that name them."""
+    rc, sha = dj.phone_runner(), lambda b: hashlib.sha256(b).hexdigest()
+    real = rc.load_pins()
+
+    def host(folder, files):
+        for name, data in files.items():
+            os.makedirs(os.path.join(bins, folder), exist_ok=True)
+            with open(os.path.join(bins, folder, name), "wb") as fh:
+                fh.write(data)
+    # ONNX Runtime GenAI: the program changed, so its folder has a new name
+    label = real["android_pins"]["onnxruntime-genai"]
+    libs = {n: f"ort {n}".encode() for n in rc.ORTGENAI_LIBS}
+    new = {**libs, "ortgenai_run": b"knows --passes", "model_benchmark": b"the maker's"}
+    old = {f"ortgenai/{n}": b for n, b in {**new, "ortgenai_run": b"one pass"}.items()}
+    pins = {"android_pins": real["android_pins"], "onnxruntime-genai": {label: {
+        "so_files": {n: sha(b) for n, b in libs.items()}, **{f"{n}_sha256": sha(new[n]) for n in ("ortgenai_run", "model_benchmark")}}}}
+    host(rc.ORTGENAI_FOLDER, new)
+    row = "android onnxruntime-genai onnx-community/Qwen3-0.6B-ONNX {} backend=cpu file=x"
+    for task in ("short-chat", "native-benchmark-1024x256"):
+        before, copies, after, on = filled(nb, dj, bins, phones, pins, row.format(task), old)
+        ok(list(before.values()) == [""] and [c[0] for c in copies] == [rc.ORTGENAI_DIR] and after == {}
+           and on == {**old, **{f"{rc.ORTGENAI_FOLDER}/{n}": b for n, b in new.items()}},
+           f"programs: a phone with ONNX Runtime GenAI's folder of before gets the new one whole and its {task} row runs; the old "
+           f"folder stays as it is ({before}; {copies}; {after}; {sorted(on)})")
 
 
 def hold_cases(tmp, dj):

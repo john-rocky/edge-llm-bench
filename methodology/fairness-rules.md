@@ -586,9 +586,10 @@ then a llama-bench record held their mean, and a warm LiteRT-LM record one pass,
   package's own step cuts 1,024 tokens into 512+511+1.
   `--mlx-native-step package` runs it (harness stamp `+mlx-default-step`), `--mlx-native-step <n>` a step of n tokens
   (`+mlx-step-<n>`). Such a run is a trial: it never shares a median with the others, and
-  `render_leaderboard.latest_session` takes it only where a cell has no other. The Android rows of
-  ExecuTorch and ONNX Runtime GenAI (`matrices/native-benchmark-1024x256-v1.cells`) time one pass in a fresh process
-  with nothing before it: they are cold and are not set beside warm rows.
+  `render_leaderboard.latest_session` takes it only where a cell has no other. On Android
+  (`matrices/native-benchmark-1024x256-v1.cells`), ONNX Runtime GenAI's row counts the iteration after the tool's own
+  warm-up of the same length (`model_benchmark -w 1`); ExecuTorch's row times one pass in a fresh process with nothing
+  before it: it is cold and is not set beside warm rows.
 - To revert: set both entries of `parsers.LLAMA_BENCH_COUNTED_PASS` to `None` and rebuild the summary. The runners then
   leave llama-bench at its default of five, and the summary holds the mean of the repetitions a record has: the numbers of
   before for every record of five, the mean of one or two for a record made in between. The dashboards still mark each such
@@ -607,9 +608,9 @@ between them.
 
   | State | What ran in the process before the counted pass | Runs |
   |---|---|---|
-  | `first pass` | nothing | Android and Windows: LiteRT-LM on the CPU and the GPU, ExecuTorch, ONNX Runtime GenAI, each without a warm-up pass. Linux: run 1 of both engines (llama-server runs with `--no-warmup`) |
+  | `first pass` | nothing | Android and Windows: LiteRT-LM on the CPU and the GPU, ExecuTorch, ONNX Runtime GenAI, each without a warm-up pass and in its first pass. Linux: run 1 of both engines (llama-server runs with `--no-warmup`) |
   | `after a start-up run` | the engine's own run at load, at most two tokens | Android and Windows: llama-cli (its "empty run" of the start and end tokens, `common.cpp`); LiteRT-LM on the NPU (one inference of each signature) |
-  | `after a full pass` | one pass of the task's length or more, on the same engine | llama-bench; LiteRT-LM with `regime=warm`; the second pass of an Android text launch of LiteRT-LM or llama.cpp (the one that counts, `conditions.countedPass`); runs 2 to N on the Mac, the iPhone and Linux, those of LiteRT-LM's `native-benchmark` where the harness stamp has `+litert-one-engine` (one engine for all passes of a launch); ExecuTorch on the Mac (`--warmup`) |
+  | `after a full pass` | one pass of the task's length or more, on the same engine | llama-bench; LiteRT-LM with `regime=warm`; the second pass of an Android text launch whose records say two passes (`conditions.countedPass`); runs 2 to N on the Mac, the iPhone and Linux, those of LiteRT-LM's `native-benchmark` where the harness stamp has `+litert-one-engine` (one engine for all passes of a launch); ExecuTorch on the Mac (`--warmup`) |
   | `new engine in a used process` | passes of the task's length, each on an engine object of its own | LiteRT-LM's `native-benchmark` runs 2 to N on the Mac and the iPhone without that stamp (`benchmark()` loads the model for every call) |
 
   Anything else is `state not recorded`, and is marked beside any other number. One earlier pass and three count as the

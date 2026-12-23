@@ -718,10 +718,12 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
                 errors.append(f"{where}: regime= is read by the Android runner (android/bench/run_cell.py "
                               "--regime) and the Windows one (scripts/run_windows_matrix.py) only")
             elif opts.get("regime") == "warm" and not (
-                    rt == "litert-lm" and opts.get("backend") in ("cpu", "gpu") and NATIVE_TASK.match(task)):
+                    NATIVE_TASK.match(task) and (rt == "litert-lm" and opts.get("backend") in ("cpu", "gpu")
+                                                 or plat == "android" and rt == "onnxruntime-genai")):
                 errors.append(f"{where}: regime=warm is an android litert-lm native-benchmark-<P>x<D> row, or a "
-                              "windows one, on backend=cpu|gpu only (advanced_main --num_iterations=2; llama-bench is warm by "
-                              "itself, the NPU build has no such form)")
+                              "windows one, on backend=cpu|gpu (advanced_main --num_iterations=2), or an android "
+                              "onnxruntime-genai one (model_benchmark -w 1); llama-bench is warm by itself, the NPU build has "
+                              "no such form")
             # executorch: the build label names the runner dirs (executorch-<label>[-<backend>]/)
             if opts.get("engine-build") and not (
                     plat == "android" and rt in ("llama.cpp", "litert-lm", "executorch")):
