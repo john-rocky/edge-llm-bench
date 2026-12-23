@@ -174,7 +174,7 @@ class WeekTest(unittest.TestCase):
         for name in ("BENCH_RAW_ROOT", "BENCH_ENGINE_PINS_FILE", "DD_MAC", this_mac.SCHEDULED):
             os.environ.pop(name, None)  # patch.dict puts them back
         self.mac = FakeMac()
-        self.log = []
+        self.log, self.notices = [], []
         self.during = []  # what other programs do in the next launches: (cores, share of the GPU, fields)
         original = this_mac.Session.start_runner
         def start_runner(session, *args):
@@ -213,7 +213,7 @@ class WeekTest(unittest.TestCase):
     def go(self, run="0001", **settings):
         ctx = SimpleNamespace(older={}, less=[], own_list=False, settings={"lists": {"this-mac": str(self.cells)}, "this-mac": settings}, run=run,
                               date="2026-12-23", device="this-mac", results=self.top / "results", log=self.log.append,
-                              dry_run=False)
+                              dry_run=False, tell=lambda text, goes_on: self.notices.append(text))
         self.ctx = ctx
         result = this_mac.run(ctx, mac=self.mac)
         folders = [Path(f) for f in result["folders"]]
@@ -709,12 +709,103 @@ class WeekTest(unittest.TestCase):
         self.assertEqual(result["state"], "complete")
         self.assertEqual(sum("somebody uses the keyboard" in line for line in self.log), 1)  # said once, not every look
 
-    def test_a_mac_that_never_gets_quiet(self):
+    def test_a_load_that_stays(self):
+        """A service that does not go away: five minutes, then every row beside it, marked, and one line at the end."""
         self.mac.cpu = 1.5
         result, folder = self.go()
+        self.assertEqual((result["state"], len(self.calls())), ("complete", 5), self.log)
+        self.assertEqual(self.notices, ["Other programs use 1.5 processor cores (mds_stores 1.5), since 01:00. That load is steady, so the run goes on "
+                                     "beside it, and every number says so."])
+        self.assertEqual([line for line in self.log if "since 01:00" in line], self.notices, "once, not at every launch")
+        session = self.session(folder)
+        self.assertEqual([r["note"] for r in session["rows_with_note"]], ["other programs used 1.5 processor cores beside it"] * 4)
+        self.assertEqual(result["line"], "2 models measured, 4 rows measured beside other programs, up to 1.5 processor cores, and marked")
+        self.assertLess(self.mac.now - FakeMac().now, 1200)
+        captures = [json.loads(line) for file in folder.glob("*.jsonl") for line in file.read_text().splitlines()]
+        self.assertEqual({r["conditions"]["busyCoresBeforeLaunch"] for r in captures}, {1.5})
+
+    def test_a_load_on_top_of_the_one_that_stays(self):
+        self.mac.cpu = 1.5
+        self.during = [(None, None, None), (2.4, None, None), (2.6, None, None)]      # its own line is one core on this Mac, so 2.5 here
+        result, folder = self.go()
+        self.assertEqual(result["state"], "complete", self.log)
+        log = json.loads((folder / "quiet_log.json").read_text())
+        self.assertEqual([bool(e["disturbed"]) for e in log[:4]], [False, False, True, False])
+
+    def test_a_part_of_the_load_that_goes_takes_the_lines_with_it(self):
+        self.mac.cpu = 1.9
+        def less():
+            self.mac.cpu = 0.9
+        self.during = [(None, None, less), (2.4, None, None)]      # 2.4 would do beside 1.9, and not beside 0.9
+        result, folder = self.go()
+        self.assertEqual(result["state"], "complete", self.log)
+        log = json.loads((folder / "quiet_log.json").read_text())
+        self.assertEqual([bool(e["disturbed"]) for e in log[:3]], [False, True, False])
+        self.assertEqual({r["note"] for r in self.session(folder)["rows_with_note"]}, {"other programs used 0.9 processor cores beside it"})
+
+    def test_a_steady_load_that_is_too_much(self):
+        """More than a quarter of the eight cores."""
+        self.mac.cpu = 2.1
+        result, folder = self.go(end_by="02:00")
         self.assertEqual((result["state"], self.calls()), ("partial", []))
-        self.assertIn("other programs use 1.5 processor cores", result["line"])
+        self.assertEqual(self.notices, ["Other programs use 2.1 processor cores (mds_stores 2.1), since 01:00. That is too much to measure beside, so the run "
+                                     "waits until they are done, until 02:00 at the latest."])
+
+    def test_no_later_launch_beside_too_much(self):
+        """1.9 cores are steady, and half a core more would do for the next launch, were it not for the quarter: 2.0 here."""
+        self.mac.cpu = 1.9
+        def more():
+            self.mac.cpu = 2.2
+        self.during = [(None, None, more)]
+        result, folder = self.go(end_by="03:00")
+        self.assertEqual((result["state"], len(self.calls())), ("partial", 1))
+
+    def test_no_program_of_the_owner_is_named_in_the_results(self):
+        """In what the Mac runner writes, too: `ps` names a program here that no Mac has."""
+        tools = self.top / "tools"
+        tools.mkdir()
+        (tools / "ps").write_text(f"""#!/bin/sh
+case "$*" in *pcpu=,pid=*) echo "150.0 7 1 /Applications/Secret Editor";; *) exec {shutil.which("ps")} "$@";; esac
+""")
+        (tools / "ps").chmod(0o755)
+        with patch.dict(os.environ, {"PATH": f"{tools}{os.pathsep}{os.environ['PATH']}"}):
+            _, folder = self.go()
+        texts = [file.read_text(errors="replace") for file in folder.rglob("*") if file.is_file()]
+        self.assertTrue(any("another app:150%" in text for text in texts))
+        self.assertFalse(any("Secret Editor" in text for text in texts))
+        self.assertIn("Secret Editor", (folder.parent.parent / "log/other-programs.local.txt").read_text(), "the owner can still look it up")
+
+    def test_a_log_that_others_read_names_no_program_of_the_owner(self):
+        used = [("Secret Editor", 1.5), ("mds_stores", 0.5), (this_mac.quiet_mac.REST, 0.4)]
+        for where, want in (({"CI": "true"}, "another app 1.5"), ({"CI": ""}, "Secret Editor 1.5")):
+            with patch.dict(os.environ, where):
+                self.assertEqual(this_mac.quiet_mac.names(used, ""), f" ({want}, mds_stores 0.5, {this_mac.quiet_mac.REST} 0.4)")
+
+    def test_no_rest_beyond_the_hours(self):
+        """Eight minutes of rest and the end of the hours in between: it ends there and does not sleep first."""
+        (self.fake / "litert-lm").write_text("spread\n")
+        result, folder = self.go(end_by="01:04")
+        self.assertIn("the hours of the settings are over", result["line"])
+        self.assertNotIn(this_mac.GATE_REST, self.mac.waits)
+
+    def test_a_load_that_comes_and_goes_is_told_after_five_minutes(self):
+        self.mac.cpu = 1.5
+        self.mac.on_sleep = lambda: setattr(self.mac, "cpu", 4.0 if len(self.mac.waits) // 10 % 2 else 1.5)
+        result, folder = self.go(end_by="03:00")
+        self.assertEqual((result["state"], self.calls()), ("partial", []))
+        self.assertEqual(len(self.notices), 1)
+        self.assertRegex(self.notices[0], r"^Other programs use \d\.\d processor cores \(mds_stores \d\.\d\), since 01:00\. "
+                                       r"The run waits until they are done, until 03:00 at the latest\.$")
+        self.assertIn(self.notices[0], self.log)
+        self.assertLess(len(self.log), 10)
+
+    def test_a_strict_mac_that_never_gets_quiet(self):
+        self.mac.cpu = 1.5
+        result, folder = self.go(quiet={"strict": 1})
+        self.assertEqual((result["state"], self.calls()), ("partial", []))
+        self.assertIn("the hours of the settings are over; other programs use 1.5 processor cores, since 01:00", result["line"])
         self.assertTrue(any("other programs use 1.5 processor cores (mds_stores 1.5)" in line for line in self.log))
+        self.assertIn("The run waits until they are done, until 07:00 at the latest.", self.notices[0])
         self.assertLess(len(self.log), 10)
         self.assertFalse(self.session(folder)["admitted"])
 
@@ -1080,7 +1171,7 @@ class QuietTest(unittest.TestCase):
         seen = quiet_mac.load(before, after)
         # 25 s of processor time over the wrap of the counter, 5 s of them ours and 6 s a helper's
         self.assertAlmostEqual(seen.cores, 1.4)
-        self.assertEqual(seen.programs, [("a", 0.4), ("new", 0.3)])
+        self.assertEqual(seen.programs, [("a", 0.4), ("new", 0.3), (quiet_mac.REST, 0.7)])
         self.assertAlmostEqual(seen.slept, 60)
         self.assertIsNone(quiet_mac.load(before._replace(gpu={}), after._replace(gpu={})).gpu_percent)
 

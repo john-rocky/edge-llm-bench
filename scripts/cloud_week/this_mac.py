@@ -36,8 +36,10 @@ import bench_setup  # noqa: E402
 import compare  # noqa: E402
 import compare_screen  # noqa: E402
 import mac_list  # noqa: E402
+import mac_host_busy  # noqa: E402
 import mac_program  # noqa: E402
 import measured_files  # noqa: E402
+import program_names  # noqa: E402
 import model_files  # noqa: E402
 import model_list  # noqa: E402
 import quiet_mac  # noqa: E402
@@ -361,9 +363,9 @@ def runner_env(folder, models, catalog):
 class Session:
     """One run of the list into one campaign folder."""
 
-    def __init__(self, mac, limits, until, folder, session, say):
+    def __init__(self, mac, limits, until, folder, session, say, tell):
         self.mac, self.limits, self.until, self.folder = mac, limits, until, folder
-        self.session, self.say, self.log = session, say, []
+        self.session, self.say, self.tell, self.log = session, say, tell, []
         self.work = WORK / folder.name
 
     def save(self):
@@ -396,8 +398,21 @@ class Session:
                 if left := compare_screen.end_session(process):
                     self.say(left)
                 raise
+            finally:
+                self.names_aside()
         now = self.mac.read()
         return now._replace(gpu={**gpu, **now.gpu})
+
+    def names_aside(self):
+        """The runner writes the exact names of other programs beside its records. Here they go where this run's own log names them:
+        raw/ is what somebody passes on, and it may lie in no checkout that ignores the file."""
+        exact, log = self.folder / program_names.LOCAL_LOG, self.folder.parent.parent / "log"
+        with contextlib.suppress(OSError):
+            if exact.is_file():
+                log.mkdir(exist_ok=True)
+                with (log / exact.name).open("a", encoding="utf-8") as stream:
+                    stream.write(exact.read_text(encoding="utf-8", errors="replace"))
+                exact.unlink()
 
     def printed(self, start):
         """What the runner printed since byte `start` of its log."""
@@ -428,7 +443,7 @@ class Session:
         opts = options(row)
         rest, disturbed, first_gate, tries = int(opts.get("cooldown", REST)), [], "", 0
         while True:
-            start, seen = quiet_mac.wait(self.mac, self.limits, rest, need, self.until, self.say)
+            start, seen = quiet_mac.wait(self.mac, self.limits, rest, need, self.until, self.say, self.tell)
             before, log = self.captures(), self.folder / "runner.log"
             tries, logged = tries + 1, log.stat().st_size if log.exists() else 0
             self.say(f"{runtime} {mid} {task}" + (f" (launch {tries})" if tries > 1 else ""))
@@ -436,6 +451,8 @@ class Session:
             fresh = sorted(self.captures() - before)
             torn = [f for f in fresh if not whole(f)]
             why, told = (quiet_mac.disturbed(start, end, self.limits, named=named) for named in (False, True))
+            for file in fresh if not torn else ():      # all of them; the runner's own list has only those that one look finds
+                mac_host_busy.merge_conditions(file, {"busyCoresBeforeLaunch": round(seen.cores, 3)})
             if not why and not torn and low_power(fresh):
                 why = told = ["Low Power Mode was on"]
             self.log.append({"row": row, "launch": tries, "before": quiet_mac.record(seen, start),
@@ -477,12 +494,15 @@ class Session:
                 words = compare_screen.trouble(kind, value, int(opts.get("runs", 4)))
                 done["note"] = (f"{words}: that speed is not a result" if kind == "DEGENERATE" else
                                 f"measured twice, and the second time {words}" if first_gate else words)
+            if seen.cores > quiet_mac.RULES["start_cpu_cores"]:     # also where the settings allow more
+                done["beside_cores"] = round(seen.cores, 1)
+                done["note"] = "; ".join(filter(None, (done.get("note"), f"other programs used {seen.cores:.1f} processor cores beside it")))
             done["seconds"] = round(end.awake - start.awake) + int(opts.get("cooldown", REST))
             return {**done, "state": "measured"}, fresh[0]
 
     def trial(self, row, env, need):
         """One launch that never counts, of a file larger than the free memory. -> why the file does not run, or ""."""
-        start, _ = quiet_mac.wait(self.mac, self.limits, REST, need, self.until, self.say)
+        start, _ = quiet_mac.wait(self.mac, self.limits, REST, need, self.until, self.say, self.tell)
         before, log = self.captures(), self.folder / "runner.log"
         logged = log.stat().st_size if log.exists() else 0
         self.say(f"{' '.join(row.split()[1:4])} (a trial, not counted)")
@@ -771,11 +791,14 @@ def told(jobs, *more):
     states = [job["state"] for job in jobs]
     gaps = sum(line["state"] in ("disturbed", "failed") for job in jobs if job["state"] == "complete"
                for line in job["launches"])
+    beside = [line["beside_cores"] for job in jobs if job["state"] == "complete" for line in job["launches"] if line.get("beside_cores")]
     return ", ".join(count(states.count("complete"), "model measured", "models measured")
                      + count(states.count("skipped"), "left out on this Mac", "left out on this Mac")
                      + count(states.count("left"), "left for the next time", "left for the next time")
                      + count(gaps, "row without a number", "rows without a number")
                      + without(jobs)
+                     + [f"{words} measured beside other programs, up to {max(beside)} processor cores, and marked"
+                        for words in count(len(beside), "row", "rows")]
                      + [text for text in dict.fromkeys(more) if text])
 
 
@@ -865,7 +888,7 @@ def sit(ctx, mac, limits, until, items, anchor, catalog, path, folder):
                "rows_planned": 0, "rows_with_records": 0, "rows_without_number": [], "rows_with_note": [],
                "problem": "", "notes": NOTES,
                "mac": {**device, "quiet_rules": limits, "anchor": ""}}
-    live = Session(mac, limits, until, folder, session, ctx.log)
+    live = Session(mac, limits, until, folder, session, ctx.log, getattr(ctx, "tell", None) or (lambda text, goes_on: None))
     live.work.mkdir(parents=True, exist_ok=True)
     (folder / "list.cells").write_text("".join(f"{row}\n" for item in items for row in item.rows))  # week.py, history_page
     catalog_file = live.work / "catalog.json"

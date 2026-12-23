@@ -64,6 +64,8 @@ CHANGED = 10                        # ./bench digest: something changed
 WORDS = {0: "complete", 1: "a part is missing", 3: "the limit cut the list", 4: "no number"}
 CALL_S = 1800                       # so long a command of the settings may take
 STUCK = "stuck"                     # the name of the text that a run is not finished
+WAITS, GOES_ON = "waits", "goes-on"  # ... that a computer of your own is not quiet; that the run goes on beside what keeps it busy
+OF_THAT_TIME = STUCK, WAITS, GOES_ON      # none of these goes out late: by then it may be over
 MODELS, RELEASES = "list of models", "index of releases"        # what a run takes from the newest main
 KINDS = {".csv": "text/csv", ".html": "text/html", ".txt": "text/plain; charset=utf-8", ".json": "application/json"}
 
@@ -114,6 +116,7 @@ class Context:
         # here: the cells file of this device in this run; --first is one model on the pinned builds, whatever is new
         self.settings = {**week.s, "lists": {device: path}, "new_releases": week.s["new_releases"] and claim["kind"] != "first"}
         self.keep = week.lease.keep if week.lease else (lambda: None)
+        self.tell = week.waits
         self.device, self.dry_run, self.results, self.date = device, week.dry_run, week.s["results"], claim["started"][:10]
         self.measured = measured_beside(self.results, device)
         again = any(run != week.run and c["epoch"] <= claim["epoch"] and c["started"][:10] == self.date
@@ -458,6 +461,15 @@ class Week:
                          "./bench cloud-week --stop ends it.\n")
             self.tell(STUCK, path)
 
+    def waits(self, text, goes_on):
+        """What keeps a computer of your own busy, and whether the run goes on beside it: each told once a run, and when that fails not
+        again, for it may be over by then."""
+        name = GOES_ON if goes_on else WAITS
+        path = os.path.join(self.s["results"], "log", f"{self.run}-{name}.txt")
+        with open(path, "w") as fh:
+            fh.write(f"The run of {day(self.claim['epoch'])}: {text}\n")
+        tell(self.s, self.log, self.store, self.run, name, path)
+
     # ------------------------------------------------------------ the whole run
     def go(self):
         self.fetch_earlier()
@@ -620,18 +632,18 @@ def unsent(store):
             last[run, name] = max(int(number), last.get((run, name), 0))
             if end == "sent.json":
                 sent.add((run, name, int(number)))
-    return {run for (run, name), number in last.items() if (run, name, number) not in sent and name != STUCK}
+    return {run for (run, name), number in last.items() if (run, name, number) not in sent and name not in OF_THAT_TIME}
 
 
 def tell_again(s, log, store, runs):
     """The texts of these runs that did not go out at an earlier start, once more -> False when one still does not. Then those of older
     runs, the newest first, up to the first that does not go out: one that the chat never takes must not end every start with exit code 1,
     and a command that is broken is not asked for every text since. That a run is not finished is not sent from here: it may be over by
-    now, and the start that still finds it open says so (Week.stuck)."""
+    now, and the start that still finds it open says so (Week.stuck). Nor is what kept a Mac busy at that time."""
     def once(run):
         """For each text of this run that has to go out again: did it?"""
         for name, (n, again) in tries(store, run).items():
-            if again and name != STUCK:
+            if again and name not in OF_THAT_TIME:
                 path = os.path.join(s["results"], "log", f"{run}-again-{name}.txt")
                 os.makedirs(os.path.dirname(path), exist_ok=True)
                 with open(path, "w") as fh:

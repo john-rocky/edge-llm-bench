@@ -16,6 +16,9 @@ import sys
 import time
 from typing import NamedTuple, Optional
 
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import program_names  # noqa: E402
+
 # Where the lines come from: load tests on an M4 Max (16 cores), December 2026. Of the launches with nothing beside them
 # 7 % were off by more than 1 %. With other programs at up to half a core it was the same, at one to two cores 17 %, above
 # two cores 30 %. Four busy cores took 2 to 4 % off the prompt speed, and a second GPU job took 70 % off decode.
@@ -26,14 +29,22 @@ RULES = {
     "drop_cpu_cores": 0,        # throw a launch away above this many cores; 0 = one core in eight, at least one
     "drop_gpu_percent": 5,      # ... or above this share of the GPU's time
     "drop_swapped_mb": 100,     # ... or when macOS moved more than this from memory to the disk
+    "strict": 0,                # 1 = never start beside a load that stays (wait)
 }
 WINDOW = 30         # seconds the load is averaged over before a start
 STEP = 10           # seconds between two looks while waiting
 MEMORY_WAIT = 900   # seconds a model waits for other programs to give memory back
+TELL = 300          # seconds of waiting for other programs after which it says which ones they are, and since when
+STEADY = 0.5        # cores: a load that kept within this for TELL seconds is a service that does not go away
+MOST = 1 / 4        # ... beside which a run goes on up to this share of the processor's cores, never above it. A first estimate and no
+                    # measured limit: in one night's runs on one Mac with 16 cores, whose records are not published, the runs of a
+                    # launch nearly always agreed beside about 3 busy cores, and less often beside 7 to 9. The two groups were
+                    # other models and tasks, and nothing between was tried
 SLEPT = 5           # seconds the clock may run ahead of the time awake
 HELPERS = ("MTLCompilerService",)  # macOS services that work for the program we time
 TICKS = 100         # processor ticks a second
 UNKNOWN = -1
+REST = "programs that have ended and macOS itself"      # a script that starts hundreds of programs a second is in no list
 
 
 class Reading(NamedTuple):
@@ -59,7 +70,7 @@ class Load(NamedTuple):
     gpu_percent: Optional[float]
     swapped: int
     slept: float
-    programs: list              # the largest users of the processor: (program, cores)
+    programs: list              # the largest users of the processor: (program, cores), and the part that no program in the list explains
     gpu_programs: list          # ... of the GPU: (program, percent)
 
 
@@ -193,13 +204,15 @@ def load(before, after):
     programs = spent(before.cpu, after.cpu)
     helpers = sum(used for name, used in programs if name in HELPERS)
     others = (user + system + nice) / TICKS - (after.own - before.own) - helpers
+    listed = [(name, used / seconds) for name, used in programs if name not in HELPERS]
+    rest = others / seconds - sum(used for _, used in listed)
     known = bool(after.gpu)
     gpu = spent(before.gpu, after.gpu) if known else []
     return Load(seconds=seconds, cores=max(others, 0.0) / seconds,
                 gpu_percent=100 * sum(used for _, used in gpu) / seconds if known else None,
                 swapped=max(after.swapped - before.swapped, 0),
                 slept=max((after.clock - before.clock) - (after.awake - before.awake), 0.0),
-                programs=[(name, used / seconds) for name, used in programs if name not in HELPERS][:5],
+                programs=listed[:3] + [(REST, rest)] * (rest >= STEADY),
                 gpu_programs=[(name, 100 * used / seconds) for name, used in gpu][:3])
 
 
@@ -212,19 +225,28 @@ def rules(settings, cores):
         raise ValueError("the quiet rules are numbers from 0 up")
     out = {**RULES, **settings}
     out["drop_cpu_cores"] = out["drop_cpu_cores"] or max(1.0, cores / 8)
+    out["beside_cores"] = 0.0       # what the programs use that this run goes on beside: both lines above count from there (wait)
+    out["most_cores"] = cores * MOST
     return out
 
 
 def names(programs, unit, named=True):
-    shown = [f"{name} {used:.1f}{unit}" for name, used in programs[:3] if used >= 0.05 and named]
+    if os.environ.get("CI"):        # others may read that log
+        programs = [(name if name == REST else program_names.mask([(name, used)])[0][0], used) for name, used in programs]
+    shown = [f"{name} {used:.1f}{unit}" for name, used in programs if used >= 0.05 and named]
     return f" ({', '.join(shown)})" if shown else ""
+
+
+def start_line(limits):
+    """Below so many cores of other programs a launch starts."""
+    return max(limits["start_cpu_cores"], limits["beside_cores"] and min(limits["beside_cores"] + STEADY, limits["most_cores"]))
 
 
 def not_yet(seen, now, limits, need=0, named=True):
     """Why a launch does not start now: a list of reasons, empty when the Mac is quiet. The results are written without the
     names of the owner's programs (named=False); the log has them."""
     out = []
-    if seen.cores > limits["start_cpu_cores"]:
+    if seen.cores > start_line(limits):
         out.append(f"other programs use {seen.cores:.1f} processor cores{names(seen.programs, '', named)}")
     if seen.gpu_percent is not None and seen.gpu_percent > limits["start_gpu_percent"]:
         out.append(f"other programs use {seen.gpu_percent:.0f} % of the GPU{names(seen.gpu_programs, ' %', named)}")
@@ -251,7 +273,7 @@ def disturbed(before, after, limits, named=True):
     """Why a launch between two readings does not count: a list of reasons, empty when it does."""
     seen = load(before, after)
     out = []
-    if seen.cores > limits["drop_cpu_cores"]:
+    if seen.cores > limits["drop_cpu_cores"] + limits["beside_cores"]:
         out.append(f"other programs used {seen.cores:.1f} processor cores{names(seen.programs, '', named)}")
     if seen.gpu_percent is not None and seen.gpu_percent > limits["drop_gpu_percent"]:
         out.append(f"other programs used {seen.gpu_percent:.0f} % of the GPU{names(seen.gpu_programs, ' %', named)}")
@@ -278,26 +300,54 @@ class NoMemory(Exception):
     """Other programs keep the memory this model needs."""
 
 
-def wait(mac, limits, rest, need, until, say=print):
+def wait(mac, limits, rest, need, until, say=print, tell=lambda text, goes_on: None):
     """Rest, then wait until the Mac is quiet. -> (the reading a launch starts from, the load before it). Raises TimeUp
     at the clock time `until`, OnBattery without the power cable, and NoMemory after MEMORY_WAIT seconds in which memory
-    was all that was missing."""
+    was all that was missing.
+
+    After TELL seconds of other programs it says which ones, and since when, on the screen and with `tell`. When their processor
+    load kept within STEADY for so long, it does not go away: the launch starts beside it, and so do the next ones, unless
+    the rules are strict or it is more than MOST. A second program on the GPU is always waited for."""
+    if mac.clock() + rest >= until:
+        raise TimeUp("the hours of the settings are over")
     readings = [mac.read()]
     mac.sleep(rest)
-    told, short = None, 0
+    told, short, looks, warned = None, 0, [], False
     while True:
         readings.append(mac.read())
         now = readings[-1]
         while len(readings) > 2 and now.awake - readings[1].awake >= WINDOW:
             readings.pop(0)
         seen = load(readings[0], now)
+        # a part of the load that went takes its share of both lines with it
+        limits["beside_cores"] = min(limits["beside_cores"], round(seen.cores, 2)) if seen.cores > limits["start_cpu_cores"] else 0.0
         why = not_yet(seen, now, limits, need, named=False)
+        others = [words for words in why if words.startswith("other programs")]
+        looks = looks + [(now.awake, now.clock, seen.cores)] if others else []
+        since = f", since {time.strftime('%H:%M', time.localtime(looks[0][1]))}" if looks else ""
         if not now.mains:
             raise OnBattery("this Mac runs on its battery")
         if now.clock >= until:
-            raise TimeUp("the hours of the settings are over" + (f"; {'; '.join(why)}" if why else ""))
+            raise TimeUp("the hours of the settings are over" + (f"; {'; '.join(why)}{since}" if why else ""))
         if not why:
             return now, seen
+        if looks and now.awake - looks[0][0] >= TELL:
+            lately = [cores for awake, _, cores in looks if awake >= now.awake - TELL]
+            steady = why == others and len(why) == 1 and min(lately) > start_line(limits) and max(lately) - min(lately) <= STEADY
+            much = steady and max(lately) > limits["most_cores"]
+            goes_on = steady and not much and not limits["strict"]
+            if goes_on or not warned:
+                words = "; ".join(w for w in not_yet(seen, now, limits, need) if w.startswith("other programs")) + since
+                words = words[0].upper() + words[1:] + (
+                    ". That load is steady, so the run goes on beside it, and every number says so." if goes_on else
+                    (". That is too much to measure beside, so the run" if much else ". The run")
+                    + f" waits until they are done, until {time.strftime('%H:%M', time.localtime(until))} at the latest.")
+                say(words)
+                tell(words, goes_on)
+                warned = True
+            if goes_on:
+                limits["beside_cores"] = round(seen.cores, 2)
+                return now, seen
         kinds = re.sub(r"[\d.]+", "", " ".join(why))  # the numbers change at every look
         if kinds != told:
             say(f"Waiting: {'; '.join(not_yet(seen, now, limits, need))}.")

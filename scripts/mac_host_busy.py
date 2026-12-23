@@ -80,6 +80,11 @@ def annotate_records(output, busy, offset=0):
     """Merge the reading into records appended at or after the byte offset."""
     if not isinstance(busy, list) or not all(isinstance(p, str) for p in busy):
         raise ValueError("busyOthers must be a JSON list of strings")
+    merge_conditions(output, {"busyOthers": busy}, offset)
+
+
+def merge_conditions(output, found, offset=0):
+    """Put these conditions into every record appended at or after the byte offset."""
     if not output.exists():
         return
     raw = output.read_bytes()
@@ -103,7 +108,7 @@ def annotate_records(output, busy, offset=0):
                     fh.write(line)
                     continue
                 raise
-            record["conditions"] = {**(record.get("conditions") or {}), "busyOthers": busy}
+            record["conditions"] = {**(record.get("conditions") or {}), **found}
             fh.write(json.dumps(record, ensure_ascii=False).encode("utf-8") + b"\n")
 
 

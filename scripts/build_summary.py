@@ -386,17 +386,18 @@ def backend_registered_of(d):
 
 def beside_cores_of(d):
     """How many cores other programs kept busy beside a launch. A Mac's record names each other program that took 20 % of a core or
-    more just before the launch (conditions.busyOthers, mac_host_busy.py): their sum, so 0 where it names none. Linux: the cores in
-    use just before it (busyCoresBeforeLaunch, run_linux_cpu.py). Windows: the larger of two reads of one second, just before the
+    more just before the launch (conditions.busyOthers, mac_host_busy.py): their sum, so 0 where it names none. Linux, and the
+    weekly run on a Mac: the cores in use just before it (busyCoresBeforeLaunch; run_linux_cpu.py, cloud_week/this_mac.py), which
+    counts the programs too that one look does not find. Windows: the larger of two reads of one second, just before the
     engine started and just after it had ended (conditions.hostBefore and hostAfter, cpuBusyPercent, windows/run_job.ps1), times
     the PC's logical processors (the ones conditions.hostCpu lists). What ran during the launch cannot be told from the
     engine's own work. A run of two engine launches (conditions.launches) takes the largest of all its reads. None where a
     read or the number of processors is not on record: that is not a quiet PC."""
     c = d.get("conditions") if isinstance(d.get("conditions"), dict) else {}
-    if isinstance(c.get("busyOthers"), list):
-        return round(sum(float(m[1]) for x in c["busyOthers"] if (m := re.search(r":([\d.]+)%$", str(x)))) / 100, 3)
     if isinstance(c.get("busyCoresBeforeLaunch"), (int, float)):
         return round(c["busyCoresBeforeLaunch"], 3)
+    if isinstance(c.get("busyOthers"), list):
+        return round(sum(float(m[1]) for x in c["busyOthers"] if (m := re.search(r":([\d.]+)%$", str(x)))) / 100, 3)
     host = (d.get("provenance") or {}).get("hostBefore") if isinstance(d.get("provenance"), dict) else None      # ONNX Runtime on the Mac keeps it there
     others = (host.get("snapshot") if isinstance(host.get("snapshot"), dict) else host).get("others") if isinstance(host, dict) else None
     if isinstance(others, list):

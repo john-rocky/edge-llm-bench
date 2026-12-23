@@ -2260,6 +2260,22 @@ class TellTest(unittest.TestCase):
         for _ in range(2):
             self.assertEqual(self.again(DAY), (True, "news\n"))
 
+    def test_what_keeps_a_mac_busy_is_told_once_a_run(self):
+        """Also when the command fails: at the next start the load may be over."""
+        one = SimpleNamespace(s=self.s, log=lambda line: None, store=self.store, run="0002", claim={"epoch": 1798044000})
+        for _ in range(2):
+            week.Week.waits(one, "Other programs use 1.5 processor cores (mds_stores 1.5), since 01:00.", False)
+        self.assertRegex((self.folder / "told.txt").read_text(), r"^The run of \d+ \w+: Other programs use 1\.5 processor cores \(mds_stores 1\.5\), since 01:00\.\n$")
+        week.Week.waits(one, "It goes on.", True)
+        self.assertEqual(len((self.folder / "told.txt").read_text().splitlines()), 2, "that it goes on after all is told too")
+        self.command("exit 7")
+        one.run = "0003"
+        week.Week.waits(one, "Other programs use 1.5 processor cores (mds_stores 1.5), since 01:00.", False)
+        self.command('cat "$1" >> told.txt')
+        for runs in (["0003"], []):     # [] = it is an older run by now
+            self.assertEqual((week.tell_again(self.s, one.log, self.store, runs), len((self.folder / "told.txt").read_text().splitlines())), (True, 2))
+        self.assertNotIn("0003", week.unsent(self.store))
+
 
 class StandInTest(unittest.TestCase):
     """./bench cloud-week --first --stand-in as a reader starts it: the real program and the real list, in a folder of the reader's."""

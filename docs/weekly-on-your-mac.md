@@ -109,6 +109,19 @@ what it saw.
 
 It never stops or slows another program. At `end_by` it starts nothing more, and the next night goes on.
 
+After five minutes of waiting for other programs it says which ones they are, how many cores each keeps busy and since when: in
+the log, and once a week to the command of the setting `tell`. **When the load is steady** (it kept within half a core for
+those five minutes: a service that does not go away) and takes no more than a quarter of the processor's cores, the run goes on
+beside it. Above the quarter it waits. The quarter is a first estimate and no measured limit: in one night's runs on one Mac
+with 16 cores, whose records are not published, the runs of a launch nearly always agreed beside about 3 busy cores, and less
+often beside 7 to 9. The two groups were other models and tasks, and nothing between was tried.
+
+Beside such a load both lines for the processor count from it, and from the smaller one when a part of it goes. Each of its rows
+says how many cores were in use (`rows_with_note`), so do its records (`busyCoresBeforeLaunch`), and the last line of the run
+counts these rows. The page and the weekly text say it too, from half a core on for the CPU and from one core on for the GPU:
+**there a number from such a week is not called slower or faster than one from a quiet week.** The names of your own programs stand
+only in the folder `log` of the results. With `"strict": 1` the run keeps waiting until `end_by`, and says so then. It always waits for a program that uses the GPU.
+
 **After each launch** it reads the totals macOS keeps for every program. During the launch it looks at the GPU every 10
 seconds, because macOS forgets a program that has ended. Whether a run counts is decided by what other programs used,
 never by the speed it gave. A launch is set aside when
@@ -139,7 +152,7 @@ In `cloud-week.json`. What you leave out keeps the value shown here.
 ```json
 "this-mac": {"start": "01:00", "end_by": "07:00", "disk_gb": 200, "hours": 6, "memory_share": 0.6,
              "quiet": {"start_cpu_cores": 0.5, "start_gpu_percent": 2, "start_idle_seconds": 120,
-                       "drop_cpu_cores": 0, "drop_gpu_percent": 5, "drop_swapped_mb": 100}}
+                       "drop_cpu_cores": 0, "drop_gpu_percent": 5, "drop_swapped_mb": 100, "strict": 0}}
 ```
 
 `"drop_cpu_cores": 0` means one core in eight, at least one. For a list of your own, write
@@ -170,6 +183,7 @@ because its prepared weights are deleted after each launch.
 | "this Mac measures from 01:00 to 07:00 only" | The Mac slept at night. Let it wake (above), or change `start` and `end_by`. |
 | "the hours of the settings are over; other programs use …" | A program was busy all night. The log of the schedule names it. |
 | no folder, and nothing in the log | `./bench cloud-week --schedule-status`, and look where the checkout lies (above). |
+| "programs that have ended and macOS itself" use many cores | A script that starts hundreds of programs a second is in no list. `sudo eslogger exec` names them. |
 | "this Mac runs on its battery" | Plug it in. The next night goes on. |
 | "the disk has … GB free and … GB are needed" | Free some space, or make `disk_gb` smaller. |
 | "… lies on a disk that is not connected" | Connect it; the log has its name. The other models are measured without it, and this one at the next start with its disk. |
