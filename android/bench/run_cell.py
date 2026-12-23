@@ -2982,7 +2982,7 @@ ANDROID_QUANT_LABELS = {
     "Qwen3.5-0.8B_wi4b32_composites_c0.litertlm": "INT4 (dynamic_wi4b32_afp32: block-32 weights, FP32 act; GPU-composite export 2026-11-05 main 54b7962, cache 32768, prefill 128 + 1024, official metadata, no activation declared, not on the Hub)",
     "Qwen3.5-0.8B_wi4b32_composites_c6.litertlm": "INT4 (dynamic_wi4b32_afp32: block-32 weights, FP32 act; GPU-composite export 2026-11-05 65aafa4, cache 32768, prefill 128 + 1024, exporter's metadata, no activation declared, not on the Hub)",
     "Qwen3.5-0.8B_int8_nocomposites_d6.litertlm": "INT8 (dynamic_wi8_afp32; export 2026-11-05 65aafa4 with the GPU composites off, cache 4096, Hub metadata and tokenizer, fp32 declared, not on the Hub)",
-    "Qwen3.5-0.8B_int8_hub_typed_a1.litertlm": "int8 dynamic on linears + embedding (convs, delta rule, GatedDeltaNet decay/gate projections float); the Hub file with llm_model_type qwen3, not on the Hub",
+    "Qwen3.5-0.8B_int8_hub_typed_a1.litertlm": "int8 dynamic on linears + embedding (convs, delta rule, GatedDeltaNet decay/gate projections float); the Hub file's weights with llm_model_type qwen3; this file is not on the Hub",
     "Qwen3_1.7B.litertlm": "INT8 (dynamic_wi8_afp32: int8 weights, FP32 act; CPU-recipe file)",
     # 2026-09-14 dtype-only pair: one litert-torch main (6d4c622) GPU-graph export of
     # Qwen3-1.7B per recipe (fused qkv/gate_up, odml.rope + cache composites, bool mask,
