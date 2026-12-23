@@ -91,6 +91,8 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(ROOT, "android", "bench"))
 sys.path.insert(0, os.path.join(ROOT, "android", "ddp"))
 
+from engine_bisect_lib import digest_falls  # noqa: E402
+
 BUILD = os.path.join(ROOT, "android", "scripts", "build_litert_lm_main.sh")
 RUN_DDP = os.path.join(ROOT, "android", "ddp", "run_ddp.py")
 HOME = os.path.expanduser("~")
@@ -1804,7 +1806,7 @@ def dry_run(args, repo, rng, verdict, row, row_src, route, builder, campaign_dir
 def parse_args(argv):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("target", nargs="?", metavar="ALERT",
-                    help="an id of logs/dashboard-job/bisect-requests.json, <cells file>:<line>, or <folder>/page/changes.json[:N] of ./bench digest")
+                    help="an id of logs/dashboard-job/bisect-requests.json, <cells file>:<line>, or the changes.json[:N] of ./bench digest, a path or its gs:// address")
     ap.add_argument("--good", help="the good version (v0.18.0), or its ref in the clone (sha, tag, branch)")
     ap.add_argument("--bad", help="the bad version or ref")
     ap.add_argument("--cells", help="a cells file")
@@ -1852,20 +1854,30 @@ def parse_args(argv):
 
 # ---------------------------------------------------------------- a slower speed
 
-METRICS = {"decode_tps": "decode", "prefill_tps": "prefill"}
+METRICS = digest_falls.METRICS
+
+
+def changes_file(path):
+    """What a changes.json holds, None when there is none: a file of this disk, or gs://..., the one that a run left in a bucket."""
+    if not path.startswith("gs://"):
+        return load_json(path) if os.path.isfile(path) else None
+    import run_ddp
+    try:
+        return json.loads(run_ddp.gcloud(["storage", "cat", path]).stdout)
+    except ValueError:
+        return None
+    except (SystemExit, FileNotFoundError) as exc:
+        raise Stop("usage", f"{path} cannot be read: {exc}")
 
 
 def listed_fall(path, number):
     """(row text, where it stands, the change) of one fall in the changes.json of ./bench digest: the Nth it lists, or the only
-    one. Decided = scripts/changed.py called it, now (cells) or in an earlier run and it still holds (still): the item is measured
-    side by side, and slower."""
+    one."""
     from engine_bisect_lib import builds
-    data = load_json(path) if os.path.isfile(path) else None
+    data = changes_file(path)
     if not isinstance(data, dict) or data.get("schema") != "bench-changes.v1":
         raise Stop("usage", f"{path}: not a changes.json of ./bench digest")
-    falls = [dict(c, decided=kind != "open" and c.get("measured") == "side by side" and c.get("direction") == "slower")
-             for kind in ("cells", "still", "open") for c in data.get(kind, ())
-             if c.get("runtime") == "LiteRT-LM" and c.get("metric") in METRICS and (c.get("change_pct") or 0) < 0]
+    falls = digest_falls.falls(data)
     listed = [f"  {n}. {c['model']}, {c['task']}, {METRICS[c['metric']]}, {c['device_name']} {c['processor']}, {c['before']['version']} -> "
               f"{c['now']['version']}: {-c['change_pct']:.1f} % " + ("slower" if c["decided"] else "lower, not decided yet")
               + (f" ({c['cell'].get('list')}:{c['cell'].get('line')})" if (c.get("cell") or {}).get("row") else " (its row is not named)")
@@ -1880,14 +1892,9 @@ def listed_fall(path, number):
         raise Stop("usage", f"{path} lists {len(falls)} falls of LiteRT-LM; name one, {path}:<number>:\n" + "\n".join(listed) + left_out)
     c = falls[(number or 1) - 1]
     cell = c.get("cell") or {}
-    if not cell.get("row"):
-        raise Stop("usage", f"{path} does not say which row of which list this is, and it is not guessed: name it, <cells file>:<line>\n"
-                            + listed[(number or 1) - 1])
+    if why := digest_falls.refusal(c, path):
+        raise Stop("usage", why + ("" if cell.get("row") else "\n" + listed[(number or 1) - 1]))
     row = cell["row"].split("#", 1)[0].strip()
-    if row.split()[:2] != ["android", "litert-lm"]:
-        raise Stop("usage", f"only rows of LiteRT-LM on Android can be searched: {row}")
-    if c.get("own_build"):
-        raise Stop("usage", f"the newer side is a build of your own ({c['own_build']}): there is no range of releases to search")
 
     def side(p):
         """The label of the published build: the recorded name when it is one, else the version shown (a recorded commit)."""
@@ -1965,7 +1972,7 @@ def walk_main(args, parts=None):
     route_id = args.route or (alert or {}).get("route") or ""
     kind, _, ident = route_id.partition(":")
     text = for_phone(text, kind, ident)
-    row, opts = probe_row(re.sub(r" (engine-build|beside)=\S+", "", text), 1, args.row_option)
+    row, opts = probe_row(re.sub(r" (engine-build|beside|pair)=\S+", "", text), 1, args.row_option)
     backend = opts.get("backend", "cpu")
     pct = spec.get("pct") or (alert or {}).get("pct")
     bin_dir = os.environ.get("BENCH_ANDROID_BIN_DIR") or os.path.join(ROOT, "android", "bin")
@@ -2013,6 +2020,8 @@ def walk_main(args, parts=None):
             the_row = routes.Row(row, unit, ddp_plan(args, sorted({v for x in near for v in (x, re.sub(r"-pregpu.*", "", x))})))
             route = (routes.Ddp(ident, case, the_row, bin_dir, args.project, args.bucket, args.endpoint) if kind == "ddp"
                      else routes.Adb(ident, case, the_row, bin_dir, args.release_by))
+        if isinstance(route, routes.Ddp):       # before anything else: a called change starts its first session without a question
+            report.money(route, args, print if args.dry_run else say)
         if args.dry_run:
             return report.dry_run(case, registry, src, route, args, folder)
         if not route.replay:

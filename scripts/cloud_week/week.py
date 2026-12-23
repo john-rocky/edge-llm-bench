@@ -45,6 +45,7 @@ import run_cell
 import run_ddp
 import session
 import measured_files        # scripts/, on the path since settings
+from engine_bisect_lib.digest_falls import typed
 from release import same_row
 from store import Bucket, Folder, StoreError, read_doc, write_doc
 try:
@@ -265,7 +266,10 @@ class Week:
                   "--raw-dir", os.path.join(results, "raw"), "--out-dir", os.path.join(results, "summary"))
         if self.make("the page", ["page/index.html"], BENCH, "page", *about):
             link = self.s["page_url"] or (self.page_link() if self.s["cloud"] else "")
-        told = self.make("the short text", ["page/digest.txt", "page/changes.json"], BENCH, "digest", *about,
+        # the newest changes.json is another one after the next run: a command in the text names the file that stays
+        file = (f"gs://{self.store.bucket}/{self.store.at(f'page/{self.run}.json')}" if self.s["cloud"] and not self.s["page_url"] else
+                typed(os.path.join(folders[0], "changes.json")))
+        told = self.make("the short text", ["page/digest.txt", "page/changes.json"], BENCH, "digest", *about, "--changes", file,
                          *(["--link", link] if link else []), good=(0, CHANGED))
         if told:
             with open(os.path.join(results, "page", "changes.json")) as fh:
@@ -289,7 +293,8 @@ class Week:
                 with open(os.path.join(results, "page", name)) as fh:
                     text = fh.read()
                 with open(os.path.join(folder, name), "w") as fh:       # a folder may be published: without the bucket
-                    fh.write(text.replace(link, f"page/{self.run}.html") if link else text)
+                    text = text.replace(link, f"page/{self.run}.html") if link else text
+                    fh.write(text.replace(file, typed(os.path.join(folder, "changes.json"))))
         return kind
 
     def next_session(self):

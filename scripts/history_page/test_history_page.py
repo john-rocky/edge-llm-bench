@@ -1728,6 +1728,98 @@ class HistoryPage(unittest.TestCase):
             (cell,) = self.digest()[1]["cells"]
             self.assertEqual((cell["cell"], cell["before"]["engine"], cell["now"]["engine"]), (found, "v0.20.0", "v0.21.0"), len(lines))
 
+    def pair_of_a_list(self, day, run, new=70, old=100, arm="litert-lm-gpu", listed=True, **more):
+        """Two versions side by side, and the list that they were measured from."""
+        backend = arm.rpartition("-")[2]
+        row = f"android litert-lm {self.head} backend={backend} file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm context-tokens=2048 cooldown=30"
+        name = self.results.session(day, [(arm, "v0.20.0", old, 1000), (arm, "v0.21.0", new, 1000)], run=run, list={"file": "week.cells"}, **more)
+        self.note(name, "list.cells", *([row, f"{row} beside=v0.21.0"] if listed else ["# no row"]))
+        records._CELLS.clear()
+
+    NEXT = ("Which change in v0.21.0 made it slower? This prints the plan of a search and its price, and bills nothing; without --dry-run the search "
+            "starts, first with about 15 billed phone minutes: ./bench bisect {} --route ddp:m1q-36 --dry-run")
+
+    def test_slower_names_the_command_that_finds_the_change(self):
+        """What to type next stands on a line of its own under "Slower", with the file, the number of that fall in it, and the phone."""
+        import engine_bisect
+        self.pair_of_a_list("2026-12-23", "0001")
+        text = self.digest("--changes", "gs://a-bucket/page/0001.json")[0]
+        first, second, *_ = text.splitlines()
+        self.assertTrue(first.startswith("Slower: LiteRT-LM v0.21.0 is 30 % slower in decode than v0.20.0 with Qwen 3 0.6B"), first)
+        self.assertEqual(second, self.NEXT.format("gs://a-bucket/page/0001.json:1"))
+        file = os.path.join(self.results.path, "page", "changes.json")
+        code, printed = self.run_command("digest", *self.subject)       # the file as it was written, where nothing else is said
+        self.assertEqual((code, printed.splitlines()[-1]), (10, self.NEXT.format(f"{file}:1")), "the last line of the command")
+        row, _, alert = engine_bisect.listed_fall(file, 1)
+        self.assertEqual((alert["good"], alert["bad"], alert["metric"], alert["decided"], "beside=v0.21.0" in row), ("v0.20.0", "v0.21.0", "decode_tps", True, True))
+        with unittest.mock.patch.dict("os.environ", CI=""):
+            printed = self.run_command("digest", *self.subject, "--print")[1]
+        self.assertEqual(printed.count("./bench bisect"), 1, "said once on one screen")
+
+    def test_the_command_counts_the_falls_as_the_tool_does(self):
+        """The largest fall is the third of the file; the ones of other runtimes and the rises have no number."""
+        import engine_bisect
+        row = f"android litert-lm {self.head} backend=gpu file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm context-tokens=2048"
+        both = [("llama.cpp", "b1", 100, 1000), ("llama.cpp", "b2", 40, 2000)]
+        name = self.results.session("2026-12-23", [*both, *(("litert-lm-gpu", v, d, p, {"task": t}) for t, now in ((HEAD, (80, 700)), ("short-chat", (50, 1000)))
+                                                            for v, d, p in (("v0.20.0", 100, 1000), ("v0.21.0", *now)))], run="0001", list={"file": "week.cells"})
+        self.note(name, "list.cells", *(line for task in (HEAD, "short-chat") for line in (row.replace(HEAD, task), f"{row.replace(HEAD, task)} beside=v0.21.0")))
+        records._CELLS.clear()
+        text = self.digest()[0]
+        file, number, _ = re.search(r"\./bench bisect (\S+):(\d+) (--route)", text).groups()
+        said = re.match(r"Slower: LiteRT-LM v0\.21\.0 is (\d+) % slower in (decode|prompt speed)", text)
+        _, _, alert = engine_bisect.listed_fall(file, int(number))
+        self.assertEqual((int(said[1]), {"decode": "decode_tps", "prompt speed": "prefill_tps"}[said[2]]), (round(-alert["pct"]), alert["metric"]), text)
+
+    def test_no_command_where_the_tool_cannot_search(self):
+        """It is not offered for what is not called slower, a row that no list names, or a phone that the tool does not know."""
+        for n, (more, says) in enumerate((({"listed": False}, "Slower: "), ({"new": 96}, ""), ({"phone": {**PHONE, "ddp": {"deviceId": "nobody-1"}},
+                                                                                              "device_identifier": "X (DDP nobody-1)"}, "Slower: "))):
+            with self.subTest(more):
+                self.setUp()
+                self.pair_of_a_list("2026-12-23", "0001", **more)
+                text = self.digest()[0]
+                self.assertTrue(text.startswith(says), text)
+                self.assertNotIn("bench bisect", text + self.run_command("digest", *self.subject)[1])
+        self.setUp()
+        self.lab_phone()
+        self.pair_that_fell()
+        text = self.digest("--next", "2026-12-30")[0]
+        self.assertIn("ot decided yet: 20 % lower in one session; the next session is 30 December 2026.", text)
+        self.assertNotIn("bench bisect", text)
+
+    def test_the_next_step_after_a_second_night(self):
+        """Whoever was told of the first night gets the command with the confirmation; later runs name it on the screen, and the text stays one line."""
+        self.lab_phone()
+        for day, run in (("2026-12-23", "0001"), ("2026-12-24", "0002"), ("2026-12-25", "0003")):
+            self.pair_of_a_list(day, run, new=60, arm="litert-lm-cpu")
+            text, changes = self.digest()
+            printed = self.run_command("digest", *self.subject)[1]
+            with self.subTest(run):
+                if "ot decided yet" in text:
+                    self.assertNotIn("bench bisect", text + printed)
+                elif changes["cells"] or changes["tell"]:
+                    self.assertRegex(text, r"(?m)^(Slower|Confirmed on a second night): .*\nWhich change in v0\.21\.0 made it slower\? .* \./bench bisect ")
+                else:
+                    self.assertEqual(len(text.splitlines()), 1, text)
+                    self.assertIn("Still slower: ", text)
+                    self.assertIn("./bench bisect ", printed.splitlines()[-1])
+        self.assertIn("Still slower: ", text)
+
+    def test_the_command_keeps_its_line_in_a_full_text(self):
+        import digest
+        self.pair_of_a_list("2026-12-23", "0001")
+        lines = {"change_line": lambda data, items, word: f"[{word}]", "confirmed_line": lambda data: "[confirmed]", "failed_line": lambda data, tell: "[failed]",
+                 "own_lines": lambda data: ["[one]", "[other]"], "unlike_line": lambda data: "[unlike]", "back_line": lambda data: "[back]",
+                 "versions": lambda data: "[versions]", "not_run": lambda data: "[missing]", "first_line": lambda data, short=False: "[first]"}
+        for change in (lines["change_line"], lambda data, items, word: "[worse]" if word == "worse" else ""):
+            with unittest.mock.patch.multiple(digest, **{**lines, "change_line": change}):
+                text = self.digest("--link", "[link]")[0].splitlines()
+            self.assertEqual((text[0].startswith("[worse]"), text[1].startswith("Which change in v0.21.0 "), text[1].endswith(" --dry-run"), text[-1], len(text)),
+                             (True, True, True, "[link]", 5), text)
+            for part in ("[confirmed]", "[failed]", "[one] [other]", "[back]", "[unlike]", "[versions]", "[missing]", "[first]"):
+                self.assertIn(part, "\n".join(text))
+
     def test_a_row_that_a_device_can_never_run_is_on_the_page_only(self):
         """The words are the ones that the runner writes: with others, the text would repeat the row every week."""
         source = "".join(open(os.path.join(records.ROOT, *path), encoding="utf-8").read() for path in (("scripts", "cloud_week", "android.py"), ("android", "ddp", "run_ddp.py")))

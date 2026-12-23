@@ -2158,6 +2158,30 @@ class WeekTest(unittest.TestCase):
         path.write_text("")
         return text
 
+    def test_slower_names_a_command_with_the_file_of_that_run(self):
+        """The newest changes.json is another one a week later. The run's own stays in the bucket, and a folder that may be published names no bucket."""
+        import engine_bisect
+        self.fake.litert("v0.22.0", 120.0, 33.5, pinned=False)
+        self.fake.litert("v0.22.0-pregpu", 2501.25, 85.75, pinned=False)
+        self.index(litert=["v0.21.0", "v0.22.0"])
+        self.settings(devices=["m1q-36"])
+        self.write_list([LITERT.format(CPU, "tiny").replace("runs=1", "runs=4") + " turns=cpu"])
+        self.week()
+        self.assertNotIn("bench bisect", self.told(), "not decided yet")
+        self.fake.ahead += 7 * DAY
+        self.week()
+        slower, command = re.search(r"(?m)^(Slower: LiteRT-LM v0\.22\.0 is .*)\n(Which change in v0\.22\.0 made it slower\? .*)$", self.told()).groups()
+        name, number = re.search(r": \./bench bisect gs://made-up-bucket/(edge-llm-bench/week/page/0002\.json):(\d+) --route ddp:m1q-36 --dry-run$", command).groups()
+        with tempfile.TemporaryDirectory() as scratch:
+            path = os.path.join(scratch, "0002.json")
+            Path(path).write_bytes(self.fake.objects[name])
+            _, _, fall = engine_bisect.listed_fall(path, int(number))
+        self.assertEqual((fall["bad"], fall["decided"], f"{-fall['pct']:.0f} % slower" in slower), ("v0.22.0", True, True), slower)
+        copies = sorted((self.folder / "cloud-week-results" / "raw").glob("*/digest.txt"))
+        text = copies[-1].read_text()
+        self.assertNotIn("made-up-bucket", text)
+        self.assertIn(f"./bench bisect {copies[-1].parent.resolve()}/changes.json:{number} ", text.replace(str(self.folder), str(self.folder.resolve())))
+
     def test_a_fall_in_its_first_session_is_told(self):
         """Nothing counts as changed yet, and the next session is a week away: somebody hears of it now."""
         self.fake.litert("v0.22.0", 330.0, 33.5, pinned=False)

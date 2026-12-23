@@ -7,6 +7,7 @@ import collections
 import cpu_library
 import standings as S
 import steps
+from engine_bisect_lib import digest_falls
 from changed import MIN_RUNS
 from names import device_name, model_name, own_build, runtime_of, same_version, shown_model, version_key, version_name
 from news import CALLED, FIRST_ANSWERS, before_run, list_row, newest, versions_here
@@ -19,8 +20,9 @@ LINES = 5
 FEW = 2   # so many cases at most are told with their numbers, more are counted
 
 
-def text(data, link=""):
-    """At most five lines. What changed comes first, then where the runtimes stand; one line when nothing changed, no version is new and
+def text(data, link="", at=""):
+    """at = changes.json as a person types its address: with it, the command that searches for the change stands under what is called slower.
+    At most five lines. What changed comes first, then where the runtimes stand; one line when nothing changed, no version is new and
     no build of one's own has something to say."""
     if not data["lines"]:
         lost = [m for m in data["missing"] if not m["never"] and not m["cut"]]
@@ -30,9 +32,11 @@ def text(data, link=""):
     archives = archives_line(data, said)        # the others stand in the line of their build
     files, heard = file_line(data), any(c["tell"] for c in found["files"])
     own, archives = own + [files] * heard, _joined(archives, "" if heard else files)
-    released = [c for c in found["new"] if not c["line"]["own"]]
+    released, step = [c for c in found["new"] if not c["line"]["own"]], step_line(data, at) if at else ""
     if not released and not found["versions"]:
-        first = list(filter(None, (confirmed_line(data), failed_line(data, True), " ".join(own))))
+        sure, failed = confirmed_line(data), failed_line(data, True)
+        sure, failed = (_joined(sure, failed), "") if step else (sure, failed)
+        first = list(filter(None, (sure, step, failed, " ".join(own))))
         quiet = _joined(quiet_line(data), archives)
         return "\n".join(filter(None, (*first, quiet, link))) + "\n" if first else _with_link(quiet, link) + "\n"
     worse, better = ([c for c in released if (c["pct"] < 0) is side] for side in (True, False))
@@ -42,7 +46,7 @@ def text(data, link=""):
     standing = _joined(f"{opening(data)}. {headline(data)}", "" if released else sentence(_joined(*state(data))))
 
     def lines():
-        news = [changes_[0], open_ if waits else "", back, *changes_[1:], *own]
+        news = [changes_[0], step, open_ if waits else "", back, *changes_[1:], *own]
         return list(filter(None, [*news, standing, "" if waits else open_, *rest, link]))
     if len(lines()) > LINES:        # what is open for another reason than a second night is counted only: the page has it
         open_ = _joined(open_line(data, short=True), few_line(data, short=True), first_line(data, short=True), still_line(data, short=True))
@@ -54,6 +58,8 @@ def text(data, link=""):
             rest[first:] = [" ".join(filter(None, rest[first:]))]
     if len(lines()) > LINES:
         open_, back, own = _joined(open_, back, *own), "", []
+    if len(lines()) > LINES:        # the command keeps a line of its own, to be copied
+        standing, rest = _joined(standing, *rest), []
     return "\n".join(lines()) + "\n"
 
 
@@ -375,19 +381,38 @@ def weight(data, c):
             c["row"]["task"] == S.HEAD_TASK, abs(c["pct"]))
 
 
-def next_steps(data):
-    """For the terminal, never in the text for a chat: the commands that look into the first change for the worse that has any."""
+def next_steps(data, at):
+    """For the terminal, never in the text for a chat: the commands that look into the first change for the worse that has any. The search
+    for the commit behind a change stands once: under "Slower" where the text has it."""
     if not data["lines"]:
         return ""
     found, first = data["changes"], lambda items: sorted((c for c in items if c["pct"] < 0), key=lambda c: weight(data, c), reverse=True)
+    above = called_slower(data) if step_line(data, at) else None
     for c in (*first(found["new"]), *first(told(data)), *first(found["open"])):
-        if commands := steps.commands(data, c):
+        if commands := [(why, command) for why, command in steps.commands(data, c) if c is not above or not command.startswith("./bench bisect ")]:
             row, task = c["row"], task_name(c["row"]["task"])
             what = (f"{c['runtime']}, {(row['model'] + ' ' + row['label']).strip()}, {device(data, row['device'])}, {row['processor']}{', ' + task if task else ''}: "
                     f"{METRIC[c['metric']][0].lower()}")
             return (f"\nTo look into one of them ({what}):\n" + "".join(f"\n  # {why}\n  {command}\n" for why, command in commands)
                     + (f"\n{steps.FOLDER}\n" if any("<results>" in command for _, command in commands) else "") + "\nThe page has such commands under every change for the worse on an Android phone: ./bench page\n")
     return ""
+
+
+def called_slower(data, still=False):
+    """The change that the text calls slower: the new one that change_line names, else the one that a second night confirms, else, with
+    still, the one that an earlier run told already. None where it calls none so."""
+    found = data["changes"]
+    worse = [c for c in found["new"] if c["pct"] < 0 and not c["line"]["own"]]
+    told_ = [c for c in found["still"] if not c["tell"]] if still else []
+    ones = [max(worse, key=lambda c: weight(data, c))] if worse else []
+    ones += [_largest(data, items) for items in (confirmed(data), told_) if items]
+    return next((c for c in ones if c["beside"] and c["verdict"] in CALLED and c["metric"] != "mem_peak_mb"), None)
+
+
+def step_line(data, at, still=False):
+    """The ./bench bisect command for that change, "" where the tool cannot search it."""
+    c = called_slower(data, still)
+    return digest_falls.line(changes(data), _cell(data, c), at) if c else ""
 
 
 def change_line(data, items, word):

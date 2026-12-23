@@ -27,9 +27,10 @@ git clone --filter=blob:none --no-checkout https://github.com/google/XNNPACK ~/s
 ## Three steps
 
 **1. The plan.** Nothing is measured, built or billed. `:74` is the line of the row in the cells file; `--metric` is
-`prefill` (prompt speed) or `decode` (reply speed). If `./bench digest` found the fall, name its file instead of the row and the
-versions: `./bench bisect .dashboard/history/changes.json`; with several falls it lists them, and `changes.json:2` takes the second. After
-`./bench digest --results <folder>` the file is `<folder>/page/changes.json`.
+`prefill` (prompt speed) or `decode` (reply speed). If `./bench digest` or a cloud week found the fall, the text prints the command
+for it under "Slower". It names the file with the fall in place of the row and the versions: `.dashboard/history/changes.json:2` is the
+second fall of that file, and without a number the command lists them all. After `./bench digest --results <folder>` the file is
+`<folder>/page/changes.json`.
 
 ```bash
 ./bench bisect matrices/dashboard-text-v1.cells:74 --good v0.18.0 --bad v0.19.0 --metric decode \
@@ -37,7 +38,7 @@ versions: `./bench bisect .dashboard/history/changes.json`; with several falls i
     --campaign my-search --dry-run
 ```
 
-It prints the minutes of the first session, the libraries that changed between the two versions, and how many sessions,
+It prints the price and the most that the search can cost, the minutes of the first session, the libraries that changed between the two versions, and how many sessions,
 phone minutes and builds the whole search may take. That can be more than a day of phone time: read it before you go on.
 
 **2. One session: does the drop come back?** The same command with `--max-sessions 1 --go` in place of `--dry-run`. The answer is

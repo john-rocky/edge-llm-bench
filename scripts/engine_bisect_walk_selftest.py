@@ -27,6 +27,7 @@ import sys
 import tarfile
 import tempfile
 import time
+import types
 import urllib.error
 import urllib.request
 from contextlib import redirect_stdout
@@ -35,7 +36,9 @@ from unittest.mock import patch
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import engine_bisect as eb  # noqa: E402
-from engine_bisect_lib import builds, judge, launches, report, routes, sources, walk  # noqa: E402
+from engine_bisect_lib import builds, digest_falls, judge, launches, report, routes, sources, walk  # noqa: E402
+from cloud_week import settings as cloud_settings  # noqa: E402
+import run_ddp  # noqa: E402
 
 FAILED, PASSED = [], [0]
 ROW = "android litert-lm test/Model-1B long-context-1024-gen256 backend=cpu file=model.litertlm context-tokens=2048"
@@ -1432,6 +1435,63 @@ def test_command(world, root):
     code, out = run(found, phone=Phone(world, slow))
     check("... beside others: its place is after the new ones and before the open ones", code == 2 and "2. Model 1B, long, decode, Phone X CPU, v1.0.0 -> v1.3.0: "
           "21.0 % slower" in out and "3. Model 1B, long, prefill, Phone X CPU, v1.0.0 -> v1.3.0: 23.0 % lower, not decided yet" in out, f"{code} {out}")
+    changes([fall("prefill_tps", -24.0, cell={"list": "t.cells", "line": 9, "row": ROW + " pair=two-files beside=v1.3.0"})])
+    code, out = run(found, "--dry-run", "--campaign", "k", phone=routes.Nothing("ddp:m1q-36"))
+    check("a row of a pair is searched alone", code == 0 and "file=model.litertlm" in out and "pair=" not in out and "beside=" not in out, out[:400])
+    changes([fall("prefill_tps", -24.0)])
+    asked, kept_cat = [], run_ddp.gcloud
+    with open(found, encoding="utf-8") as fh:
+        there = fh.read()
+
+    def cat(argv, check=True):
+        asked.append(argv)
+        if "gone" in argv[-1]:
+            raise SystemExit("gcloud storage cat: exit 1: not there")
+        return types.SimpleNamespace(stdout=there, returncode=0)
+    run_ddp.gcloud = cat
+    try:
+        code, out = run("gs://a-bucket/page/0007.json:1", "--dry-run", "--campaign", "k", phone=routes.Nothing("ddp:m1q-36"))
+        check("a changes.json in a bucket: read there, the file of that run", code == 0 and "t.cells:9" in out
+              and asked == [["storage", "cat", "gs://a-bucket/page/0007.json"]], f"{code} {asked} {out[-300:]}")
+        code, out = run("gs://a-bucket/page/gone.json:1", "--dry-run", phone=routes.Nothing("ddp:m1q-36"))
+        check("... that cannot be read: one sentence with the reason", code == 2 and "gone.json cannot be read" in out and "not there" in out, f"{code} {out}")
+    finally:
+        run_ddp.gcloud = kept_cat
+    lab_row = FakeRow("/m.litertlm", "/p.txt")
+    lab_row.job["estimate"].update(elapsedSeconds=80, basis="made up")
+    lab = routes.Ddp("m1q-36", case(), lab_row, root)
+    minutes = round((10 * (80 + lab_row.cool + 10) + 300) / 60)
+    price = cloud_settings.price_of({"dollars_per_minute": None}, time.time())
+    first = (f"billed to your Cloud project: a session of two builds takes about {minutes} minutes of the phone, {minutes * price:.2f} dollars at Google's list price of "
+             f"{price:g} dollars a minute")
+    said = []
+
+    def started(*_a, **_k):
+        said.append("a billed session")
+        raise walk.Halt("route", "stopped by the test")
+    lab.sessions = started
+    code, out = run(found, "--campaign", "money", "--max-sessions", "4", phone=lab)
+    check("a called change, a cloud phone: the first lines name the price and the most it can cost, before the first session", said == ["a billed session"]
+          and out.splitlines()[0].endswith(f"] {first}") and out.splitlines()[1].partition("] ")[2] == f"at most {4 * 183 * price:.2f} dollars for this search: --max-sessions 4, each counted "
+          "with its longest time, 183 minutes", out[:700])
+    lab_row.job["push"] = []
+    code, out = run(found, "--campaign", "money", "--dry-run", phone=lab)
+    check("... and --dry-run shows the same lines", len(said) == 1 and out.splitlines()[0] == first and " dollars)" in out, out[-900:])
+    code, out = run(found, "--campaign", "free", "--max-sessions", "1", phone=Phone(world, slow, files=True))
+    check("a phone that nobody bills: no price", "dollars" not in out and "billed to" not in out, out[:400])
+    ten = [{"label": a} for a in ("v1.0.0", "v1.3.0")]
+    for cool, elapsed, want in ((5, 12, 11), (30, 20, 15), (45, 20, 18), (300, 20, 60)):
+        lab_row.cool, lab_row.job["estimate"]["elapsedSeconds"] = cool, elapsed
+        real = lab.plan(ten, judge.turns(["v1.0.0", "v1.3.0"], 2), False, "t", {a["label"]: ("", {}) for a in ten})
+        check(f"the minutes that the text of a digest names, rests of {cool} s: the ones of the first session", digest_falls.minutes(f"{ROW} cooldown={cool}") == want
+              and abs(real["minutes"] - want) <= 1 and real["launches"] == digest_falls.LAUNCHES, f"{real['minutes']} {digest_falls.minutes(f'{ROW} cooldown={cool}')}")
+    check("a row that names no rest: the walk's own", digest_falls.minutes("android litert-lm m t backend=cpu") == digest_falls.minutes(f"x cooldown={routes.COOL_S}"))
+    check("the phone of a number: its route, none for a phone that no list of phones names", [digest_falls.route_of(d) for d in (
+        "SM-S942U1 (DDP m1q-36)", "SM-S942Q", "X (DDP nobody-1)", "iPhone19,2", "")] == ["ddp:m1q-36", "adb:s26", "", "", ""])
+    home = os.path.expanduser("~")
+    check("a path as a person types it: from the checkout, from the home folder, else whole", [digest_falls.typed(p) for p in (
+        os.path.join(eb.ROOT, "results", "a.json"), os.path.join(os.path.dirname(home), os.path.basename(home), "no such", "a.json"), "/no-such/a.json")]
+        == ["results/a.json", "~/'no such/a.json'", "/no-such/a.json"], str(digest_falls.typed(os.path.join(home, "no such", "a.json"))))
     changes([], [fall("prefill_tps", -24.0)])
     code, out = run(found, "--dry-run", "--campaign", "k", phone=routes.Nothing("ddp:m1q-36"))
     check("--dry-run of an open change: the whole plan, and that it needs a decision or --go", code == 0 and "expected: " in out and "or with --go" in out, f"{code} {out[-400:]}")

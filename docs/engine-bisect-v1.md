@@ -96,7 +96,8 @@ None called a wrong commit shown; the walks that did not reach the commit said s
 
 ## What it needs
 
-- **A phone.** `ddp:<id>`: one Device Run job per session, all builds in it (billed). `adb:<key of
+- **A phone.** `ddp:<id>`: one Device Run job per session, all builds in it (billed; the first two lines of the output name the
+  price of a session and the most that the search can cost). `adb:<key of
   ops/dashboard-v1/schedule.json>`: an attached phone, only one that is entered in that file (the phones this repository
   measures at night), under the same hold and `release_by` as every other driver. A computer without the hold program
   (`hold_cli` of that file) takes the lock file of `android/bench/run_campaign.py` instead. Both run

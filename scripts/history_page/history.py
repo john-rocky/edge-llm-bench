@@ -2,7 +2,7 @@
 """One page and one short text from a results folder: the newest numbers, their history, and what changed.
 
   ./bench page   [--results DIR] [--out FILE] [--include FILE] [--subject NAME]
-  ./bench digest [--results DIR] [--out DIR] [--link URL] [--next WHEN] [--subject NAME] [--print]
+  ./bench digest [--results DIR] [--out DIR] [--link URL] [--changes FILE] [--next WHEN] [--subject NAME] [--print]
                  [--run FOLDER ... [--baseline engine:VERSION|campaign:PART [--version VERSION] [--cells FILE]]]
 
 DIR is a results folder (default: this checkout's results/); only DIR/raw is read. Python 3.9 or newer, no network.
@@ -15,6 +15,8 @@ digest  writes DIR/page/digest.txt (at most five lines for a chat, one line when
         that a second night confirms, under "back" what an earlier run said and this one does not show any more. "recovered" is
         there where a number fell again: the day on which the fall before this one was over. "cell" is the row of the list that made
         the newer number.
+        Under a change that is called slower stands the command that searches for the release, library or commit behind it
+        (docs/engine-bisect-guide.md), and at the end of the output too. --changes: how it names changes.json, for a reader who has it elsewhere.
 --subject NAME, a runtime (for example litert-lm): both are told from its side, how it stands against the others and what
         changed for it. Without it they take no side: which runtime is the fastest, and what changed for each.
 --run FOLDER, a folder of DIR/raw: the text is about this run (default: about every folder of the last week); repeat it for more.
@@ -54,6 +56,8 @@ def main(argv=None):
     text = sub.add_parser("digest", help="at most five lines for a chat, and changes.json")
     text.add_argument("--out", metavar="DIR", help="default: DIR/page")
     text.add_argument("--link", default="", metavar="URL", help="the address of the page, put into the text")
+    text.add_argument("--changes", default="", metavar="FILE", help="how the text names changes.json in a command, a path or a gs:// address "
+                                                                    "(default: the file that this writes)")
     text.add_argument("--run", metavar="FOLDER", action="append", default=[], help="tell of this folder of DIR/raw, not of every one of the last "
                                                                                  "week; repeat it for more folders")
     text.add_argument("--baseline", metavar="SELECTOR", help="with --run and --subject: the older version, engine:<version> or campaign:<part of a "
@@ -148,9 +152,11 @@ def write_page(args, data, target, atomic_write):
 
 def write_digest(args, data, target, atomic_write):
     import digest
+    from engine_bisect_lib.digest_falls import typed
     out = os.path.abspath(args.out) if args.out else target
     os.makedirs(out, exist_ok=True)
-    text, found = digest.text(data, args.link), digest.changes(data)
+    at = args.changes or typed(os.path.join(out, "changes.json"))
+    text, found = digest.text(data, args.link, at), digest.changes(data)
     if args.baseline:
         below, more = digest.against(data, args.older, args.version)
         text, found = text + below, {**found, **more}
@@ -158,8 +164,11 @@ def write_digest(args, data, target, atomic_write):
         write(os.path.join(out, name), content, atomic_write)
     count = len(found["cells"])
     print(f"{count or 'no'} changed cell{'' if count == 1 else 's'}; wrote {out}/digest.txt and changes.json ({summary(data)})")
+    step = digest.step_line(data, at, still=True)
+    if step and not (args.show and step in text and not os.environ.get("CI")):
+        print(step)
     if args.show:
-        print("not shown: this log may be public" if os.environ.get("CI") else "\n" + text + digest.next_steps(data), end="" if not os.environ.get("CI") else "\n")
+        print("not shown: this log may be public" if os.environ.get("CI") else "\n" + text + digest.next_steps(data, at), end="" if not os.environ.get("CI") else "\n")
     return FAILED if found.get("failed") else CHANGED if found["changed"] else 0
 
 

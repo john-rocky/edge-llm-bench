@@ -32,7 +32,7 @@
   ./bench pair check|table|quote-check ...
   ./bench check-against <their.csv> [--map FILE] [--known FILE] [--csv FILE] [--html FILE]
                   # do these numbers agree with another set, within a tolerance (docs/check-against.md)
-  ./bench bisect <alert id | cells file:line> [--good vX --bad vY] --route ddp:<id>|adb:<key> [--dry-run]
+  ./bench bisect <alert id | cells file:line | changes.json:N> [--good vX --bad vY] --route ddp:<id>|adb:<key> [--dry-run]
                   # which release, library or commit made a row slower: builds in turns on one phone, a draft for a
                   # person at the end (docs/engine-bisect-v1.md)
   ./bench release-watch [--json FILE]       # FILE: the newest versions, for version-trigger --upstream
