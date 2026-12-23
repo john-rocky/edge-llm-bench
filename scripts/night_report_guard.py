@@ -9,7 +9,7 @@ imports, a start that hangs. Such a morning looked like one on which nobody is n
 repository; it runs the check, passes its output and its exit code on, and when the check ended with an error and left no
 line in FAILED it writes that line and makes the call (ops/local-paths.json "morning_call", the text on its standard
 input). The call is made once in QUIET_DAYS, as the check's own about itself is; the two keep one note of it, "self" in
-morning/state.json. With --print-only or --at nobody is called.
+morning/state.json. morning/broken.json then holds when it was and whether the call stands; the next whole report removes it. With --print-only or --at nobody is called.
 """
 import datetime
 import json
@@ -53,6 +53,17 @@ def reason(said):
 
 
 def call(why, now):
+    """Tells a person, and leaves morning/broken.json: when this was and whether the call stands. -> as tell()."""
+    sent = tell(why, now)
+    try:
+        with open(os.path.join(MORNING, "broken.json"), "w", encoding="utf-8") as fh:
+            json.dump({"at": now.isoformat(timespec="seconds"), "sent": bool(sent)}, fh)
+    except OSError as e:
+        print(f"morning/broken.json was not written: {e}", file=sys.stderr)
+    return sent
+
+
+def tell(why, now):
     """Whether the call was made, or was made in the last QUIET_DAYS."""
     path = os.path.join(MORNING, "state.json")
     state = read_json(path)

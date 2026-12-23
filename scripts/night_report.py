@@ -81,10 +81,15 @@ MORNING = os.path.join(job.LOG_DIR, "morning")
 POST_LEDGER = os.path.join(job.LOG_DIR, "autopilot-ledger.tsv")
 PIN_FILES = ("environment.lock.json", "ops/beside-pins.json", "android/engine-pins.json")
 RELEASES = ("google-ai-edge/LiteRT-LM", "ml-explore/mlx-swift", "ml-explore/mlx-swift-lm", "pytorch/executorch")
+DAILY = {"llama.cpp": "ggml-org/llama.cpp"}      # builds every day beside its named releases: how old our pin is counts, not each release
+PIN_OLD_DAYS, APART_DAYS, WORD_DAYS, HAND_DAYS = 21, 7, 3, 10      # a pin of DAILY; one engine at two versions; a word given and no pin that names it; a release taken up and no request
 HELD, CROWDED, NO_FIRING = "held by other work", "no turn, the firing before was still at work", "no firing"
 NO_LINE = "the firing ended without a line"
 TOO_LATE = "no run left fits before the phone is given back"
 NOT_SENT = "not sent out"
+SIGNED_OUT = re.compile(r"gh auth login|HTTP 401|Bad credentials")
+STANDING_DAYS = 3       # so many mornings after its first one a finding that a person was called for counts as taken up by nobody
+STANDS = ("behind:the phones", "date", "hand", "held", "phone", "pin", "plan", "release", "request", "word")     # kinds that stand by their nature, or that nobody here can end
 PUSH_CHECK = "the pre-push check stops it: "
 NO_START = "job does not start with it"      # its words, and its post's, for a checkout on a commit it refuses
 DIED = re.compile(r"\((exit|signal) -?\d+\): ([^;]*)")      # the line `./bench` writes for a job that ended without one of its own
@@ -96,7 +101,7 @@ URGENT = (("switch",), ("self", "agent", "firing", "start", "crash", "phone", "s
           ("unposted",))
 AGAIN = "its last lines name the place; the next firing starts by itself, and breaks again as long as the cause is there"
 QUIET_DAYS = 7          # the same finding is called again after this long
-ONCE = ("release:", "plan")     # a fact that stands: told once, and again when its words change
+CALL_AGAIN = {"release": 14, "pin": 14, "plan": 28, "date": 365}      # days, by the word before the first ":" of the id: a fact that stands and gets no worse
 CLOUD = "com.edge-llm-bench.cloud-week"     # the launchd agent of `./bench cloud-week --install-schedule`
 RUNS_FROM = ("scripts", "matrices", "ops")       # what a firing reads of its checkout: the job, the lists, the schedule
 # keys of ops/local-paths.json whose absence switches something off, and what: the job says none of it
@@ -214,6 +219,7 @@ class Probes:
     def __init__(self, given=None):
         self.given, self.tree, self.lists, self.spent, self.silent = given, None, {}, 0, []
         self.unknown = set()        # the phones that were asked for and got no answer
+        self.refused, self.unread, self.signed_out = "", {}, (given or {}).get("signed_out")       # why a command failed; a release that was not read; gh's own words
 
     def run(self, cmd, cwd=ROOT, limit=None):
         """What the command printed, or None. What gave no answer in its time, or had none left, stands in `silent`."""
@@ -226,10 +232,12 @@ class Probes:
         except subprocess.TimeoutExpired:
             self.silent.append(job.one_line(" ".join(map(str, cmd)), 80))
             return None
-        except (OSError, subprocess.SubprocessError):
+        except (OSError, subprocess.SubprocessError) as e:
+            self.refused = f"{cmd[0]}: {type(e).__name__}"
             return None
         finally:
             self.spent += time.monotonic() - t
+        self.refused = job.one_line(p.stderr, 160) if p.returncode else ""
         return p.stdout if p.returncode == 0 else None
 
     def loaded(self, label):
@@ -390,7 +398,26 @@ class Probes:
             return (r["tag"], r["at"]) if r else None
         out = self.run(["gh", "api", f"repos/{repo}/releases/latest", "--jq", "[.tag_name, (.published_at | fromdate)] | @tsv"])
         f = (out or "").split()
+        if out is None and SIGNED_OUT.search(self.refused):
+            self.signed_out = self.refused
+        elif out is None and self.refused:
+            self.unread[repo] = self.refused
         return (f[0], int(f[1])) if len(f) == 2 and f[1].isdigit() else None
+
+    def lock(self):
+        """{engine: {platform: (version, the day it was pinned)}} of environment.lock.json, as origin/main has it."""
+        try:
+            text = self.given.get("lock") if self.given is not None else self.run(["git", "show", "origin/main:environment.lock.json"])
+            arms = (json.loads(text) if text else read_json(os.path.join(ROOT, "environment.lock.json"), {})).get("arms") or {}
+        except ValueError:
+            return {}
+        out = {}
+        for engine, arm in arms.items():
+            for where in ("android", "mac", "ios"):
+                p = arm.get(where) if isinstance(arm, dict) else None
+                if isinstance(p, dict) and p.get("tag") and when(f"{p.get('since')} 00:00:00"):
+                    out.setdefault(engine, {})[where] = (str(p["tag"]), when(f"{p['since']} 00:00:00"))
+        return out
 
 
 # ---------------------------------------------------------------- what the logs say
@@ -1345,23 +1372,67 @@ def not_sent(top, waiting, measured):
                    + (f"; waiting: {', '.join(x['what'] for x in mine)}" if mine else ""), step, wrong, "; ".join(dict.fromkeys(after)))
 
 
+def prepare_step(folder):
+    """(the command, what follows) that prepares the request for a newer release. version-trigger reads the newest versions from
+    a file, and refuses to write a request into the checkout it reads."""
+    top = os.path.realpath(ROOT)
+    if not folder or os.path.commonpath([top, os.path.realpath(folder)]) == top:
+        return look("ops/local-paths.json"), "set version_requests there to a folder outside this checkout: the requests for new releases go into it"
+    return (here(f"./bench release-watch --json /tmp/upstream.json; ./bench version-trigger run --upstream /tmp/upstream.json --out {shlex.quote(folder)}"),
+            "a person's word on the request it writes; \"nothing to run\" means that the release comes with the move of its pin")
+
+
 def release_findings(now, probes, rows):
     """New releases nobody's step has picked up within RELEASE_H (no pin, no request, no record of `rows` names them), and
     requests that wait for a person's word."""
     out, texts = [], sorted({str(r.get("engine_version")) for r in rows})
     for p in PIN_FILES:
         texts += job.read_lines(os.path.join(ROOT, p))
+    built = "\n".join([probes.pins(), *texts])
     folders = [d for d in (job.local_path("version_requests"), os.path.join(ROOT, "logs", "releases")) if d]
     text = "\n".join([probes.pins(), *texts] + [os.path.basename(f) for d in folders for f in glob.glob(os.path.join(d, "*"))])
+    step, after = prepare_step(job.local_path("version_requests"))
     for repo in RELEASES:
         r = probes.release(repo)
         if r and now.timestamp() - r[1] > RELEASE_H * 3600 and not re.search(rf"(?<![\d.]){re.escape(r[0].lstrip('v'))}(?!\.?\d)", text):
             out.append(Finding(f"release:{repo}", True, f"{repo} {r[0]} is out since {day(datetime.datetime.fromtimestamp(r[1]))} and no step "
-                               "has picked it up", here(f"./bench version-trigger run --out {shlex.quote(folders[0])}"), r[0]))
+                               "has picked it up", step, r[0], after))
+    lock = probes.lock()
+    for engine, repo in DAILY.items():
+        pins = lock.get(engine) or {}
+        old = min((t for _, t in pins.values()), default=now)
+        r = probes.release(repo) if now - old > datetime.timedelta(days=PIN_OLD_DAYS) else None
+        if r and datetime.datetime.fromtimestamp(r[1]) > old:
+            out.append(Finding(f"pin:{engine}", True, f"{engine} is measured at " + ", ".join(sorted({f"{v} (pinned {t:%m-%d})" for v, t in pins.values()}))
+                               + f", {(now - old).days} days old; {r[0]} is out since {day(datetime.datetime.fromtimestamp(r[1]))}",
+                               step, "old", after))
+    for engine, pins in lock.items():
+        newest = max(pins.values(), key=lambda p: p[1])
+        behind = {where: p for where, p in pins.items() if p[0] != newest[0]}
+        if behind and now - newest[1] > datetime.timedelta(days=APART_DAYS):
+            out.append(Finding(f"apart:{engine}", False, f"{engine} stands at {newest[0]} on {', '.join(w for w in pins if w not in behind)} since {newest[1]:%m-%d} and still at "
+                               + ", ".join(f"{v} on {w}" for w, (v, _) in behind.items()), look("environment.lock.json"),
+                               "; ".join(sorted(behind)), "build it for the platform that is behind, or note there why it stays"))
+    if probes.signed_out:
+        out.append(Finding("signin:gh", True, f"gh has no valid sign-in on this computer, so no release of any engine is looked at: {probes.signed_out}",
+                           here("gh auth login -h github.com"), "signed out", "this check, ./bench release-watch and ./bench version-trigger read the releases with it"))
+    elif probes.unread:
+        out.append(Finding("unread:releases", False, f"the newest release of {', '.join(probes.unread)} could not be read: {next(iter(probes.unread.values()))}", "", ""))
+    for d in sorted(d for top in folders for d in glob.glob(os.path.join(top, "*")) if os.path.isdir(d) and not os.listdir(d)):       # empty: a step has it in hand
+        since = datetime.datetime.fromtimestamp(os.path.getmtime(d))
+        if now - since > datetime.timedelta(days=HAND_DAYS):
+            out.append(Finding(f"hand:{os.path.basename(d)}", True, f"{os.path.basename(d)} was taken up on {since:%m-%d} and no request came of it since",
+                               here(f"rmdir {shlex.quote(d)}"), "in hand", "the empty folder says that a step works on it; without it the release is taken up again"))
     for f in sorted(f for d in folders for f in glob.glob(os.path.join(d, "*", "REQUEST.json"))):
         folder = os.path.dirname(f)
-        if not os.path.exists(os.path.join(folder, "WORD.json")):
-            name = os.path.basename(folder)
+        name, word = os.path.basename(folder), os.path.join(folder, "WORD.json")
+        if os.path.exists(word):
+            version, said = str(read_json(f, {}).get("version") or "").lstrip("v"), str(read_json(word, {}).get("at") or "")[:19]
+            said = when(said.replace("T", " ")) or datetime.datetime.fromtimestamp(os.path.getmtime(word))
+            if version and now - said > datetime.timedelta(days=WORD_DAYS) and not re.search(rf"(?<![\d.]){re.escape(version)}(?!\.?\d)", built):
+                out.append(Finding(f"word:{name}", True, f"the request for {name} got its word on {said:%m-%d} and no pin and no record names {version} yet",
+                                   look(os.path.join(folder, "SUMMARY.md")), "no build", "its last lines have the commands that put it to work"))
+        else:
             out.append(Finding(f"request:{name}", True, f"the request for {name} waits for a person's word (first read {folder}/SUMMARY.md)",
                                here(f'./bench version-trigger approve {shlex.quote(folder)} --by "$USER"'), "waits"))
     return out
@@ -2225,7 +2296,7 @@ def rehearsals():
 def to_call(findings, state, now):
     """(the findings to call for now, the new state): one a person is needed for, called for the first time, or when
     its `print` ("; " between its parts) has a part that was not told, or its `names` are other ones (one that was told is
-    not there any more, one that was not told is), or again after QUIET_DAYS (never for ONCE). `state`: {id: {"print", "at", "seen",
+    not there any more, one that was not told is), or again after QUIET_DAYS (CALL_AGAIN for some). `state`: {id: {"print", "at", "seen",
     "names"}}."""
     out, new, stamp = [], {}, now.isoformat(timespec="minutes")
 
@@ -2235,7 +2306,8 @@ def to_call(findings, state, now):
         if not f.person:
             continue
         old = state.get(f.id)
-        young = old and (f.id.startswith(ONCE) or now - datetime.datetime.fromisoformat(old["at"]) < datetime.timedelta(days=QUIET_DAYS))
+        quiet = datetime.timedelta(days=CALL_AGAIN.get(f.id.split(":")[0], QUIET_DAYS))
+        young = old and now - datetime.datetime.fromisoformat(old["at"]) < quiet
         told = set(old.get("names", f.names)) if old else set()      # a state from before the names were kept: as told
         if young and parts(f) <= set(old["print"]) and not (set(f.names) - told and told - set(f.names)):
             new[f.id] = dict(old, seen=stamp, **({"names": sorted(told)} if f.names else {}))
@@ -2246,6 +2318,42 @@ def to_call(findings, state, now):
         if i not in new and now - datetime.datetime.fromisoformat(old["seen"]) < datetime.timedelta(days=RETURN_DAYS):
             new[i] = old
     return out, new
+
+
+def things(f):
+    """What a finding is about, as names that stay the same from day to day: its captured sessions, its `names`, else its id without the week."""
+    if f.id.startswith("unposted:"):
+        return re.findall(r"(?<![/\w])\d{4}-\d\d-\d\d-[\w-]+", f"{f.id} {f.what}") or [f.id]
+    return [f"{f.id} {n}" for n in f.names or ()] or [re.sub(r":\d{4}-\d\d-\d\d$", "", f.id)]
+
+
+def standing(findings, notes, now, told=True):
+    """(whether something a person was called for is taken up by nobody, the new notes). `notes`: {thing: {"since", "seen", "said"}}, days.
+    A thing keeps its first day when it was called for again, when a number in its words changed and when it is listed under another
+    cause; one that comes new beside it has its own day. After more than RETURN_DAYS away it starts anew (a computer's turn of
+    the week: QUIET_DAYS). It is said STANDING_DAYS after its first day and every QUIET_DAYS after that, by each report of that day; not
+    on a day when the call itself reached nobody (`told`)."""
+    today, new, out = now.date(), {}, False
+
+    def since(text):
+        return (today - datetime.date.fromisoformat(text)).days
+    for f in findings:
+        if not f.person or f"{f.id}:".startswith(tuple(f"{x}:" for x in STANDS)):
+            continue
+        for k in things(f):
+            old = notes.get(k)
+            n = dict(old if old and since(old["seen"]) <= (QUIET_DAYS if k.startswith("behind:") else RETURN_DAYS) else {"since": f"{today}"}, seen=f"{today}")
+            if told and since(n["since"]) >= STANDING_DAYS and (not n.get("said") or since(n["said"]) == 0 or since(n["said"]) >= QUIET_DAYS):
+                n["said"], out = f"{today}", True
+            new[k] = n
+    return out, {**{k: n for k, n in notes.items() if since(n["seen"]) <= QUIET_DAYS}, **new}
+
+
+def day_notes():
+    """morning/since.json without what is no note of a day."""
+    notes = read_json(os.path.join(MORNING, "since.json"), {})
+    return {k: n for k, n in notes.items() if isinstance(n, dict) and {"since", "seen"} <= set(n) and all(
+        re.fullmatch(r"\d{4}-\d\d-\d\d", str(v)) for v in n.values())} if isinstance(notes, dict) else {}
 
 
 def call_text(calls, now, night=""):
@@ -2265,8 +2373,8 @@ def sentence(words, n):
     return words[:1].upper() + words[1:]
 
 
-def render(facts, calls, state, now):
-    """The sheet. Its first lines are the answer: does a person have to act, and what to type first; then what the night made.
+def render(facts, calls, state, now, untold=""):
+    """The sheet (`untold`: why the call did not go out). Its first lines are the answer: does a person have to act, and what to type first; then what the night made.
     Below, always in this order: what should have run, what ran, the pages, what stopped, who moves next."""
     order = {"stopped": 0, "behind": 1, "to come": 2, "done": 3, "by hand": 4}
     new = {f.id for f in calls}
@@ -2277,7 +2385,10 @@ def render(facts, calls, state, now):
     told = {f.id: "NEW" if f.id in new else f"told {state.get(f.id, {}).get('at', '')[5:10]}" for f in person}
     person.sort(key=lambda f: f.id not in new)      # new ones first, each group as build ranks it
     old = f"{len(person) - len(new)} told before still stand{'s' if len(person) - len(new) == 1 else ''}" if len(person) > len(new) else ""
-    out = [f"# {day(now)} {now:%H:%M}: " + ("nobody is needed" if not person else f"nothing new for a person, {old}" if not new else
+    title = f"# {day(now)} {now:%H:%M}: "
+    out = [title + "nobody was told", "", f"The call did not go out: {untold}. The command that makes it is morning_call in {os.path.join(ROOT, 'ops', 'local-paths.json')}; "
+           "it is made again with the next report.", ""] if untold else []
+    out += [("" if untold else title) + ("nobody is needed" if not person else f"nothing new for a person, {old}" if not new else
                                             f"a person is needed ({len(new)} new{', ' + old if old else ''})"), ""]
     if new:
         out += [f"{'First: ' if len(new) > 1 else ''}{person[0].what}.", "", typed_line(person[0]), ""]
@@ -2382,13 +2493,21 @@ def main(argv=None):
         sent = None         # there was nothing to tell
         if calls:
             sent, words = call_out(call_text(calls, now, sentence(facts["head"], 160)))
-            if not sent:    # not with the person: the next report calls again
+            if not sent:    # not with the person: the sheet, FAILED and the exit code say so, and the next report calls again
+                write_whole(os.path.join(MORNING, f"{now:%F}.md"), render(facts, calls, state, now, words))
                 state = told_before()
                 print(words, file=sys.stderr)
+                with open(os.path.join(MORNING, "FAILED"), "a", encoding="utf-8") as fh:
+                    fh.write(f"{now:%F %H:%M}\tnobody was told of {len(calls)} finding{'s' if len(calls) > 1 else ''}: {words}\n")
         write_whole(os.path.join(MORNING, "state.json"), json.dumps(state, indent=1))
+        stands, notes = standing(facts["findings"], day_notes(), now, sent is not False)
+        write_whole(os.path.join(MORNING, "since.json"), json.dumps(notes, indent=1))
         write_whole(os.path.join(MORNING, "last.json"), json.dumps({"at": now.isoformat(timespec="seconds"), "left_out": facts["left_out"], "left_out_before": earlier,
-                                                                   "seconds": round(time.monotonic() - t0, 1), "called": len(calls), "sent": sent}))
-        return 0
+                                                                   "seconds": round(time.monotonic() - t0, 1), "called": len(calls) if sent else 0,
+                                                                   "sent": sent, "standing": stands, **({"untold": len(calls)} if sent is False else {})}))
+        if os.path.exists(os.path.join(MORNING, "broken.json")):
+            os.remove(os.path.join(MORNING, "broken.json"))
+        return 1 if sent is False else 0
     except Exception as e:  # noqa: BLE001 — whatever it was, the failure leaves its line
         signal.setitimer(signal.ITIMER_REAL, 0)
         words = f"{now:%F %H:%M}\t{type(e).__name__}: {job.one_line(e, 300)}"
@@ -2405,11 +2524,13 @@ def main(argv=None):
             calls, state = to_call([Finding("self", True, f"the morning check itself broke, its last whole report is {whole}: {type(e).__name__}: "
                                             f"{job.one_line(e, 200)}", here("python3 scripts/night_report.py --print-only"),
                                             "broken", "it shows the error whole")], told, now)
-            if calls and call_out(call_text(calls, now))[0]:
+            sent = call_out(call_text(calls, now))[0] if calls else True       # told on an earlier morning
+            for name, value in (("state", state if calls and sent else None), ("broken", {"at": now.isoformat(timespec="seconds"), "sent": sent})):
                 try:
-                    write_whole(os.path.join(MORNING, "state.json"), json.dumps(state, indent=1))
+                    if value is not None:
+                        write_whole(os.path.join(MORNING, f"{name}.json"), json.dumps(value, indent=1))
                 except OSError as full:      # told, and told again the next morning
-                    print(f"morning/state.json was not written: {full}", file=sys.stderr)
+                    print(f"morning/{name}.json was not written: {full}", file=sys.stderr)
         return 1
     finally:
         signal.setitimer(signal.ITIMER_REAL, 0)

@@ -223,7 +223,7 @@ def week_cases(nr):
     c = {"plan": grown}
     ok(w.verdict(at(0))[0] == "to come", "the plan's shortage does not make a device behind")
     ok(nr.to_call([c["plan"]], nr.to_call([c["plan"]], {}, at(0))[1], at(1))[0] == [], "the plan's shortage is told once")
-    ok(nr.to_call([c["plan"]], nr.to_call([c["plan"]], {}, at(0))[1], at(8))[0] == [], "and not again every week: it stands in the sheet")
+    ok(nr.to_call([c["plan"]], nr.to_call([c["plan"]], {}, at(0))[1], at(27))[0] == [], "and not again every week: it stands in the sheet")
     for i in range(2, 10):
         w.session("p1", f"r{i}", at(1, "09:00") + i * H, at(1, "09:30") + i * H)
     ok("plan" not in {x.id for x in w.facts(at(2))["findings"]}, "every run made all the same, in the daytime: no shortage any more")
@@ -778,6 +778,63 @@ def own_turns(nr):
     ok(w.verdict(at(6, "12:00"), "c1")[0] == "done" and not mine(w, at(7)), "measured on Friday, whatever came on Sunday: done")
 
 
+def standing_cases(nr):
+    """Something a person was called for, and nobody takes it up: last.json says so, by its first day."""
+    def finding(what, i="sign:p1:x", names=(), person=True):
+        return nr.Finding(i, person, what, "cd x", "print", "", names)
+
+    def days(*mornings, told=()):
+        """The mornings (0, 1, ...) on which something counts as taken up by nobody; `mornings`: the findings of each."""
+        notes, out = {}, []
+        for d, found in enumerate(mornings):
+            said, notes = nr.standing(found, notes, at(d), d not in told)
+            out += [d] if said else []
+        return out
+    same = [finding("x")]
+    ok(days(*[same] * 12) == [3, 10], "three days after its first morning, and every seven days after that")
+    held = lambda *n, why="held by the session check: x": finding(f"{len(n)} captured sessions not on main, {why}: " + ", ".join(f"2026-03-0{x}-dashboard-v1-p1-r{x}-android" for x in n), f"unposted:{why}")       # noqa: E731
+    ok(days([held(1, 2)], [held(1, 2)], [held(1, 2, 3)], [held(1, 2, 3)]) == [3], "two sessions, then three: the old ones keep their day")
+    ok(days([held(1)], [held(1)], [held(2)], [held(2)], [held(2)]) == [], "the old one gone and a new one there: a new day")
+    ok(days([held(1)], [held(1)], [held(1, why="not pushed: push failed")], [held(1, why="not pushed: push failed")]) == [3], "the same session under another cause: its day stays")
+    ok(days(same, [], same, same) == [3] and days(same, [], [], [], same, same) == [], "away for one morning: the same; for three: a new one")
+    ok(all(days(*[[finding("x", i)]] * 12) == [] for i in ("release:a/b", "pin:a", "plan", "date:x", "held:p1", "phone:p1", "behind:the phones:2026-03-02", "word:a-1", "hand:a-1", "request:a-1")),
+       "a release, a pin, a week without room, a phone lent out or away, lost nights: never")
+    ok(days(*[[finding("x", person=False)]] * 12) == [], "a line of the sheet: never")
+    turn = lambda monday: [finding("x", f"behind:c1:{monday}")]       # noqa: E731
+    ok(days(turn("2026-03-02"), turn("2026-03-02"), *[[]] * 5, turn("2026-03-09")) == [7], "a computer not measured in two weeks running: from its first day, across the week")
+    ok(days(*[same] * 6, told=(3, 4)) == [5], "a call that reached nobody: said on the first day one does")
+    notes = {}
+    for d in (0, 1, 2, 3, 3):
+        said, notes = nr.standing(same, notes, at(d))
+    ok(said and not nr.standing(same, notes, at(4))[0], "a second report of the same day says the same, the next day not")
+
+    # through the program itself
+    w = Week(nr, files=7)
+    call = lambda command: w.write("ops/local-paths.json", json.dumps({"morning_call": command}))       # noqa: E731
+    call("cat > /dev/null")
+    last = lambda: json.load(open(w.saved("last.json")))       # noqa: E731
+    got = []
+    for d in range(5):
+        n = w.night(d, f"r{d + 1}", main=d > 0, posted=False)
+        if d == 0:
+            w.post(at(d, "05:32"), [n], check="s=HOLD", push="", note="post check (rules: x): x")
+        w.main_run(at(d))
+        got.append((last()["sent"], last()["standing"]))
+    ok(got == [(True, False), (None, False), (None, False), (None, True), (None, False)], "a held session nobody looks at: called on Monday, taken up by nobody on Thursday")
+    w.write("logs/dashboard-job/morning/since.json", '{"a": null, "b": {"since": "x", "seen": 3}}')
+    ok(w.main_run(at(5))[0] == 0 and last()["standing"] is False, "damaged notes: the days are counted anew")
+    broken = w.saved("broken.json")
+    ok(not os.path.exists(broken), "a whole report leaves no broken.json")
+    for command, sent in (("exit 3", False), ("cat > /dev/null", True), ("exit 3", True)):
+        call(command)
+        with mock.patch.object(nr, "build", side_effect=RuntimeError("x")):
+            w.main_run(at(6))
+        ok(json.load(open(broken)) == {"at": at(6).isoformat(timespec="seconds"), "sent": sent}, f"the check broke, {'the call reached nobody' if not sent else 'a person was called' if command[0] == 'c' else 'told already'}: broken.json")
+    call("cat > /dev/null")
+    w.main_run(at(6, "09:00"))
+    ok(not os.path.exists(broken) and last()["at"].startswith("2026-03-08T09:00"), "the next whole report takes it away")
+
+
 def no_room_cases(nr):
     """No byte is left on the disk, or the check's own note of its calls is damaged: the call goes out all the same."""
     w = Week(nr, files=2)
@@ -961,6 +1018,110 @@ def missing_setup_cases(nr):
     shutil.rmtree(top)
 
 
+def release_watch_cases(nr):
+    """What the check does not see is said, and a word that nothing came of."""
+    w = Week(nr, files=2)
+    w.night(0, "r1")
+    # the sign-in of gh has ended: the check would read no release and say nothing
+    p = nr.Probes()
+    refused = lambda words, code=1: mock.patch.object(nr.subprocess, "run", return_value=mock.Mock(returncode=code, stdout="", stderr=words))     # noqa: E731
+    for words in ("gh: Bad credentials (HTTP 401)\nTry authenticating with:  gh auth login\n", "To get started with GitHub CLI, please run:  gh auth login\n"):
+        p = nr.Probes()
+        with refused(words):
+            ok(p.release("a/b") is None and p.signed_out and not p.unread, "gh answers that nobody is signed in: known as that")
+    p = nr.Probes()
+    with refused("error connecting to api.github.com\n"):
+        ok(p.release("a/b") is None and not p.signed_out and p.unread == {"a/b": "error connecting to api.github.com"}, "no net is no lapsed sign-in")
+    w.given = {"signed_out": "gh: Bad credentials (HTTP 401)"}
+    c = w.calls(at(0))
+    ok(list(c) == ["signin:gh"] and c["signin:gh"].step == f"cd {w.root} && gh auth login -h github.com" and "no release of any engine is looked at" in c["signin:gh"].what,
+       "a person signs in again, with the command")
+    p = nr.Probes(w.save())
+    p.signed_out, p.unread = None, {"a/b": "error connecting to api.github.com"}
+    f = nr.build(w.schedule, at(0), p)
+    ok(not [x for x in f["findings"] if x.person] and any(x.id == "unread:releases" and "a/b could not be read: error connecting" in x.what for x in f["findings"]),
+       "releases that could not be read for want of a net: a line of the sheet, nobody is called")
+
+    # a request that got its word, and nothing came of it
+    folder = os.path.join(w.root, "requests", "x-v9.1")
+    w.write("ops/local-paths.json", json.dumps({"version_requests": os.path.dirname(folder)}))
+    w.write("requests/x-v9.1/REQUEST.json", json.dumps({"version": "v9.1"}))
+    w.write("requests/x-v9.1/WORD.json", json.dumps({"at": at(0).isoformat()}))
+    w.given = {}
+    ok("word:x-v9.1" not in w.calls(at(2)), "a word two days old: its build may still come")
+    c = w.calls(at(4))
+    ok("word:x-v9.1" in c and "got its word on 03-02 and no pin and no record names 9.1 yet" in c["word:x-v9.1"].what and c["word:x-v9.1"].step.endswith("x-v9.1/SUMMARY.md"),
+       "after three days: a person")
+    w.given = {"pins": '{"x": "v9.10"}'}
+    ok("word:x-v9.1" in w.calls(at(4)), "the pin of another version that begins the same is not its build")
+    w.given = {"pins": '{"x": "v9.1"}'}
+    ok("word:x-v9.1" not in w.calls(at(4)), "a pin names it: done")
+    shutil.rmtree(os.path.dirname(folder))
+    w.write("ops/local-paths.json", "{}")
+
+    # the command for a new release: version-trigger needs the file of the newest versions, and a folder outside the checkout
+    away = tempfile.mkdtemp()
+    for given, works in ((None, False), (os.path.join(w.root, "logs", "releases"), False), (away, True)):
+        w.write("ops/local-paths.json", json.dumps({"version_requests": given} if given else {}))
+        w.given = {"releases": {nr.RELEASES[0]: {"tag": "v99.1.0", "at": at(0).timestamp()}}}
+        f = w.calls(at(4))[f"release:{nr.RELEASES[0]}"]
+        ok((f.step == f"cd {w.root} && ./bench release-watch --json /tmp/upstream.json; ./bench version-trigger run --upstream /tmp/upstream.json --out {away}") if works
+           else (f.step == nr.look("ops/local-paths.json") and "outside this checkout" in f.then),
+           "a new release: the printed step works, or says which folder has to be named first")
+    w.write("ops/local-paths.json", "{}")
+    os.rmdir(away)
+
+    # a release that a step has in hand is an empty folder with its name
+    folder = os.path.join(w.root, "logs", "releases", "x-v3")
+    os.makedirs(folder)
+    os.utime(folder, (at(0).timestamp(),) * 2)
+    ok("hand:x-v3" not in w.calls(at(4)), "taken up four days ago: it may take that long")
+    c = w.calls(at(6)), nr.build(w.schedule, at(11), nr.Probes(w.save()))
+    ok("hand:x-v3" not in c[0] and any(x.id == "hand:x-v3" and x.person and "was taken up on 03-02 and no request came" in x.what and x.step == f"cd {w.root} && rmdir {folder}" for x in c[1]["findings"]), "after ten days without a request: a person")
+    shutil.rmtree(os.path.join(w.root, "logs", "releases"))
+
+    # an engine that is out every day: how old our pin is counts, not that there is a newer one
+    engine, repo = next(iter(nr.DAILY.items()))
+    lock = lambda **pins: json.dumps({"arms": {engine: {k: {"tag": v, "since": f"{d:%F}"} for k, (v, d) in pins.items()}}})      # noqa: E731
+    w.given = {"releases": {repo: {"tag": "b9", "at": at(3).timestamp()}}, "lock": lock(android=("b1", at(-10)), mac=("b1", at(-10)))}
+    ok(f"pin:{engine}" not in w.calls(at(4)), "a pin two weeks old and a newer release: nothing")
+    w.given["lock"] = lock(android=("b1", at(-18)), mac=("b1", at(-18)))
+    c = w.calls(at(4))
+    ok(f"pin:{engine}" in c and "b1 (pinned 02-12), 22 days old; b9 is out since Thu 03-05" in c[f"pin:{engine}"].what, "a pin more than three weeks old: a person, with both versions")
+    w.given["releases"][repo]["at"] = at(-20).timestamp()
+    ok(f"pin:{engine}" not in w.calls(at(4)), "nothing newer is out than what is pinned: nothing")
+    w.given = {"lock": lock(android=("b2", at(-5)), mac=("b1", at(-18)), ios=("b2", at(-5)))}
+    c = {x.id: x for x in w.facts(at(4))["findings"]}
+    ok(f"apart:{engine}" in c and not c[f"apart:{engine}"].person and "stands at b2 on android, ios since 02-25 and still at b1 on mac" in c[f"apart:{engine}"].what, "moved on some platforms only, for more than a week: a line")
+    w.given = {"lock": lock(android=("b2", at(1)), mac=("b1", at(-18)))}
+    ok(f"apart:{engine}" not in {x.id for x in w.facts(at(4))["findings"]}, "moved on one platform three days ago: the others may follow")
+    w.given = {"lock": "{broken"}
+    ok(not [i for i in [x.id for x in w.facts(at(4))["findings"]] if i.startswith(("pin", "apart"))], "a lock file that cannot be read: nothing is made up")
+
+
+def untold_cases(nr):
+    """A call that reaches nobody."""
+    w = Week(nr, files=2)
+    w.night(0, "r1", words="ok; skipped, side build not on the phone: dashboard-text-v1-android-r2.cells")
+    sheet, last = (lambda: open(w.saved("2026-03-02.md")).read()), (lambda: json.load(open(w.saved("last.json"))))
+    for paths, why in (({}, "no morning_call in ops/local-paths.json"), ({"morning_call": "echo no route >&2; exit 3"}, "called (exit 3): no route")):
+        w.write("ops/local-paths.json", json.dumps(paths))
+        rc, _ = w.main_run(at(0))
+        ok(rc == 1 and sheet().startswith("# Mon 03-02 08:30: nobody was told\n") and why in sheet().split("\n")[2], f"nobody was told ({why}): the first line of the sheet, exit 1")
+        ok("nobody was told of 1 finding: " in open(w.saved("FAILED")).read().splitlines()[-1] and last()["called"] == 0 and last()["sent"] is False and last()["untold"] == 1,
+           "a line in FAILED, and last.json counts no call")
+    ok("(1 new)" in sheet() and "side build" in sheet(), "what the person should have heard stands below it")
+    got = os.path.join(w.root, "called.txt")
+    w.write("ops/local-paths.json", json.dumps({"morning_call": f"cat >> {got}"}))
+    rc, _ = w.main_run(at(1))
+    ok(rc == 0 and "side build" in open(got).read() and last()["sent"] is True, "the next report calls again")
+    w = Week(nr, files=2)
+    w.night(0, "r1")
+    w.write("ops/local-paths.json", "{}")
+    rc, _ = w.main_run(at(0))
+    ok(rc == 0 and last()["sent"] is None and "morning_call (a call reaches nobody)" in open(w.saved("2026-03-02.md")).read(), "nobody to call, and no command that could: said before it is needed")
+
+
 def program_cases(nr):
     w = Week(nr, files=2)
     w.night(0, "r1")
@@ -1061,7 +1222,8 @@ def call_cases(nr):
        "gone for a morning and back is the same one; gone for days and back is new")
     ok(nr.to_call([f(person=False)], {}, at(0))[0] == [], "what heals by itself is not told")
     out = nr.Finding("release:x", True, "x", "step", "v2")
-    ok(nr.to_call([out], nr.to_call([out], nr.to_call([out], {}, at(0))[1], at(6))[1], at(7))[0] == [], "a release is told once: it stands and gets no worse")
+    ok(nr.to_call([out], nr.to_call([out], nr.to_call([out], {}, at(0))[1], at(6))[1], at(13))[0] == [] and len(nr.to_call([out], nr.to_call([out], nr.to_call([out], {}, at(0))[1], at(13))[1], at(14))[0]) == 1,
+       "a release that nobody took up stands and gets no worse: again after 14 days, not after seven")
 
     w = Week(nr, files=2)
     w.night(0, "r1")
@@ -1854,12 +2016,16 @@ def guard_cases(nr):
     ok(rc == 1 and "SyntaxError" in said and called.count("a person is needed (1)") == 1 and "nobody looked at this night" in called and f"(scripts/night_report.py, line {line})" in called,
        "a merge's conflict mark in the check itself: a person the same morning, with the file and the line")
     ok("did not start: SyntaxError" in open(failed).read(), "and a line in FAILED")
+    broken = os.path.join(os.path.dirname(failed), "broken.json")
+    ok(json.load(open(broken))["sent"] is True and set(json.load(open(broken))) == {"at", "sent"}, "and broken.json: when, and that a person was called")
     ok(morning("night_report.py", fresh=False)[2].count("a person is needed") == 1 and open(failed).read().count("\n") == 2, "the next morning too: a line, and no second call")
     rc, _, called = morning("dashboard_job.py")
     ok(rc == 1 and "(scripts/dashboard_job.py, line " in called and "tonight's firings do not start either" in called, "one in the nightly job, which the check imports: named, with what it costs")
     rc, _, called = morning("night_report.py", text="")
     ok(rc == 2 and "No such file" in called, "the check is not there at all: a person")
     ok(morning("night_report.py", call="exit 3")[0] == 1 and morning("night_report.py", fresh=False)[2].count("a person is needed") == 1, "a call that failed is made again")
+    morning("night_report.py", call="exit 3")
+    ok(json.load(open(broken))["sent"] is False, "broken.json says that the call reached nobody")
     ok("a person is needed (1)" in morning("night_report.py", call=None)[1], "no command for the call: printed")
     ok(morning("night_report.py", "--print-only")[2] == "" and not os.path.exists(failed), "--print-only writes nothing and calls nobody")
     ok(morning(None, "--no-such-option")[2] == "", "a mistyped option is no broken check")
@@ -1988,7 +2154,7 @@ def main():
         sys.path[:] = [p for p in sys.path if os.path.abspath(p or ".") != HERE]
         import night_report as nr
         assert nr.ROOT == tmp == nr.job.ROOT, (nr.ROOT, nr.job.ROOT)
-        cases = (week_cases, for_now_case, firing_cases, gone_list_cases, cause_cases, main_cases, switch_cases, for_ever_cases, own_turn_cases, no_room_cases, left_out_cases, new_lists_cases, missing_setup_cases, release_cases, program_cases, phone_cases, call_cases, job_cases, second_firing_cases, cut_night_cases, guard_cases, unanswered_cases, under_way_cases, other_runs_cases, join_cases, count_cases, besides_cases, typed_cases, cloud_cases, passed_cases, cut_list_cases)
+        cases = (week_cases, for_now_case, firing_cases, gone_list_cases, cause_cases, main_cases, switch_cases, for_ever_cases, own_turn_cases, standing_cases, no_room_cases, left_out_cases, new_lists_cases, missing_setup_cases, release_cases, release_watch_cases, untold_cases, program_cases, phone_cases, call_cases, job_cases, second_firing_cases, cut_night_cases, guard_cases, unanswered_cases, under_way_cases, other_runs_cases, join_cases, count_cases, besides_cases, typed_cases, cloud_cases, passed_cases, cut_list_cases)
         for case in [c for c in cases if c.__name__ in sys.argv[1:] or not sys.argv[1:]]:
             print(f"-- {case.__name__}")
             case(nr)

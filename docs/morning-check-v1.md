@@ -83,8 +83,10 @@ or lacks the bench's app, an evening step that never came while the night may se
 launchd agent that is not loaded and whose work nothing else does, a checkout on a commit the job does not start with, two
 nights on scripts or lists older than main's, a hold that outlived its time, a session that was held, not pushed or never
 posted, a page that was not renewed, a page job that is silent or stuck for more than four hours, a release nobody picked up
-within a day, a request that waits for a word, a week that ends short, a week on rented phones that did not start, did not
-end or brings no result.
+within a day, a pin of llama.cpp that is more than 21 days old while a newer one is out, a sign-in of `gh` that has ended
+(then no release is seen), a request that waits for a word, or that got it three days ago and no pin names, a release that
+was taken up ten days ago and has no request, a week that ends short, a week on rented phones that did not start, did not end
+or brings no result.
 
 A session that was measured, admitted and is not on main is always named, whatever the reason; when nobody has written a
 reason down, that is the finding. (A sitting run by hand from a list that is not the week's stands in the sheet only, unless
@@ -110,10 +112,10 @@ this checkout has.
 A night is judged by its own records alone. Whether anybody read a call, or was there to read it, changes no verdict and no
 count.
 
-The same finding is called once, again when it says something new, and again after seven days if it still stands (a new
-release, and a week with less room than the one before: once). It leaves by itself when its cause is gone. The runs a phone
-loses in a week are told at the first one, and again when they have grown to two, four and six, or when another run is lost
-in the place of one that was made after all. A list that came into the checkout in the running week is none of them, and
+The same finding is called once, again when it says something new, and again after seven days if it still stands (a release,
+a pin: after 14; a week with less room than the one before: after 28). It leaves by itself when its cause is gone. The runs a
+phone loses in a week are told at the first one, and again when they have grown to two, four and six, or when another run is
+lost in the place of one that was made after all. A list that came into the checkout in the running week is none of them, and
 neither is an old run it leaves no room for: both stand in the sheet. What the week never had room for, also when no night is
 lost, is a line as well: it is known from the schedule. A person is called when that grows against the week before while the
 schedule and the lists are the same.
@@ -131,12 +133,15 @@ computer starts leaves its state in the bucket alone, and nothing is said about 
 In `ops/local-paths.json` (untracked):
 
 - `morning_call`: a shell command that gets the text on its standard input. Without it the text is printed, and
-  counts as told only on a terminal: a line in a log has told nobody. When the command ends with an error the call counts as
-  not made, and the next morning makes it again.
+  counts as told only on a terminal: a line in a log has told nobody. When the command ends with an error, or there is none, the
+  call counts as not made: the sheet begins with `nobody was told`, `morning/FAILED` gets a line, the exit code is 1,
+  `last.json` has `"sent": false` (`true`: it went out; `null`: there was nothing to tell), and the next morning makes it again.
 - `timers_off`: the agents that are not loaded on purpose, by what follows the common part of their label, with spaces between
   them (`pixel11pro pixel11pro.evening`; `shared` for the one without). The sheet asks for none of them.
 - `morning_call`, `mac_timing_lock`, `coreai_bundles`: what the job does without one of these keys is less, and it does not say
   so. The sheet has one line with those that are missing and what is off.
+- `version_requests`: the folder for the requests of new releases, outside this checkout. Without it the sheet cannot name the
+  command that prepares one.
 - `switch_place`: the command that puts `ops/autopilot/switch.local.json` in place on this computer. Without it a plain one
   is named that turns the pushes and the publishing on.
 - `checkouts`: the folders of other checkouts of this computer that measure. Their ledgers and sessions are read too. The
@@ -165,6 +170,17 @@ Each of these may be missing; the check then says what it knows without it.
 
 The weekly job changes no setting of a phone, so there is none to put back and none is checked here. A step that ever changes
 one has to say in its ledger line what it left (`by a person: <the exact step>` is read from there).
+
+## What nobody takes up
+
+`morning/last.json` says for every report whether the call went out (`sent`: true, false, or null when there was nothing to
+tell) and whether something waits that nobody has taken up (`standing`). A thing is one captured session, one name of a finding,
+or the finding itself. `morning/since.json` keeps the day each one was first there; that day stays when the call is made again,
+when a number in its words changes and when a session is listed under another cause. One that was away for more than two days starts
+anew. `standing` is true three days after the first one, and every seven days after that. Left out are the kinds that stand by
+their nature or that nobody here can end: a release and its request, a pin, a date, a week without room, the nights a week has
+lost, a phone that is lent out or away. A check that broke or did not start leaves `morning/broken.json` (`at`, `sent`), which
+the next whole report removes.
 
 ## When the check itself fails
 
