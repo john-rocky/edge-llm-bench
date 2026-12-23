@@ -17,9 +17,9 @@ import unittest.mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.dirname(HERE)]
+import digest  # noqa: E402
 import history  # noqa: E402
 import news  # noqa: E402
-import standings  # noqa: E402
 import records  # noqa: E402
 import render_leaderboard as judge  # noqa: E402
 import standings  # noqa: E402
@@ -222,7 +222,7 @@ class HistoryPage(unittest.TestCase):
         text, changes = self.again(400)
         self.assertEqual((changes["cells"], changes["open"], changes["tell"], changes["changed"]), ([], [], True, False))
         self.assertEqual([(c["metric"], c["was"], c["said"]) for c in changes["back"]],
-                         [("prefill_tps", {"day": "2026-10-15", "value": 200, "prev_value": 400, "called": False, "times": 1}, "the 50 % fall of 15 Oct did not come back")])
+                         [("prefill_tps", {"day": "2026-10-15", "value": 200, "prev_value": 400, "called": False, "times": 1, "answer": None}, "the 50 % fall of 15 Oct did not come back")])
         self.assertIn(" nothing new (2 comparisons with earlier runs of the same version). Not confirmed: the 50 % fall of 15 Oct did not come back. LiteRT-LM v0.21.0 "
                       "prompt speed with Qwen 3 0.6B on the Galaxy S26 (cloud), CPU read 400 tokens per second.", text)
         text, changes = self.again(400)
@@ -859,7 +859,7 @@ class HistoryPage(unittest.TestCase):
         self.assertEqual((changes["changed"], changes["cells"], changes["open"], changes["still"], changes["tell"]), (False, [], [], [], True))
         (back,) = changes["back"]
         self.assertEqual((back["metric"], back["before"]["value"], back["now"]["value"], back["was"], back["tell"]),
-                         ("decode_tps", 100, 100, {"day": "2026-12-09", "value": 80, "prev_value": 100, "called": True, "times": 1}, True))
+                         ("decode_tps", 100, 100, {"day": "2026-12-09", "value": 80, "prev_value": 100, "called": True, "times": 1, "answer": None}, True))
         self.assertIn("16 December 2026: nothing new (3 comparisons with an older version, 2 with earlier runs of the same version). Not confirmed: the 20 % fall of 9 Dec "
                       "did not come back. LiteRT-LM decode with Qwen 3 0.6B on the Galaxy S26 (cloud), GPU: 100 with v1.4.0, 100 tokens per second with v1.5.0.", text)
         page = self.page()
@@ -1666,6 +1666,82 @@ class HistoryPage(unittest.TestCase):
         self.assertEqual((changes["cells"], changes["tell"], self.waiting(changes)), ([], False, [("prefill_tps", 30.0, False, news.changed.FIRST_WORDS)]))
         self.assertEqual(self.called(self.beside((300, 390))[1]), [("prefill_tps", "faster", 30.0, "first")])
 
+    def test_a_fall_of_the_first_answer_alone_is_named_and_calls_nothing(self):
+        """The table shows it, so "nothing changed" is not enough. The later answers speak: no change, no message."""
+        self.place(20.0, True)
+        level = {"old": {"later": 240}, "new": {"later": 241}}
+        text, changes = self.beside((300, 210), **level)
+        self.assertEqual((changes["first_answer_only"], changes["tell"]), ([], False))
+        self.assertIn("othing changed (", text)
+        text, changes = self.beside((300, 216), **level)
+        self.assertRegex(text, r"2 December 2026: nothing changed except first answers \(\d comparisons? with .*\)\. The first answer after the start is 28 to 30 % slower than "
+                               r"before, in both sessions; the later ones are not\. LiteRT-LM prompt speed with Qwen 3 0\.6B on the Galaxy S26 \(cloud\), CPU \(a long text\): "
+                               r"300 with v1\.3\.0, 216 tokens per second with v1\.4\.0\.\n$")
+        self.assertEqual([(changes[k]) for k in ("changed", "tell", "open", "back", "still")], [False, False, [], [], []])
+        self.assertEqual([(c["metric"], c["direction"], c["change_pct"], c["answer"]) for c in changes["first_answer_only"]],
+                         [("prefill_tps", "lower", -28.0, "first")])
+        page = self.page()
+        self.assertIn("<h3>Slower in the first answer after the start only: 1</h3>", page)
+        self.assertIn('<a href="#changed">nothing changed except first answers</a>', page)
+        text, changes = self.beside((300, 216), **level)
+        self.assertIn("The first answer after the start is 28 to 30 % slower than before, in all 3 sessions; the later ones are not. ", text)
+        self.assertFalse(changes["tell"])
+        # beside a change that counts it is said too, and counted where the text has no room
+        rows = [("litert-lm-cpu", version, 20, speed, {"task": LONG, "cold": cold}) for version, speeds in (("v1.3.0", (300, 240)), ("v1.4.0", (216, 240)))
+                for speed, cold in zip(speeds, (True, False))]
+        self.results.session("2026-12-04", rows + [("litert-lm-gpu", "v1.3.0", 100, 1000), ("litert-lm-gpu", "v1.4.0", 130, 1000)], run="0004")
+        text = self.digest()[0]
+        self.assertTrue(text.startswith("Faster: LiteRT-LM v1.4.0 is 30 % faster in decode than v1.3.0 "), text)
+        self.assertIn("The first answer after the start is 28 to 30 % slower than before, in all 4 sessions; the later ones are not. ", text)
+        one = {"line": {}, "metric": "prefill_tps", "runtime": "LiteRT-LM"}
+        self.assertEqual(digest.first_line({"subject": "LiteRT-LM", "changes": {"first_only": [one]}}, short=True),
+                         "Slower in the first answer after the start only: 1 number (LiteRT-LM 1).")
+
+    def test_when_a_fall_of_the_first_answer_alone_is_not_named(self):
+        for what, limit, first, second, later in (
+                ("one of two sessions", 20.0, 210, 300, 240), ("not past what one night needs in the second", 40.0, 210, 216, 240), ("a rise", 20.0, 390, 390, 240),
+                ("the later answers fell too", 20.0, 210, 210, 180), ("the later answers fell by little", 20.0, 210, 210, 230),
+                ("the later answers fell, and their runs overlap", 20.0, 210, 210, 225)):
+            with self.subTest(what):
+                self.results, self.night = Results(tempfile.mkdtemp(dir=os.path.dirname(self.results.path))), 0
+                self.place(limit, True)
+                for now in (first, second):
+                    text, changes = self.beside((300, now), old={"later": 240}, new={"later": later, "spread": 0.1 if later == 225 else 0.01})
+                self.assertEqual(changes["first_answer_only"], [])
+                self.assertNotIn("The first answer after the start", text)
+
+        # in the last session the first answers cannot be compared: the new version started with a lower clock
+        self.results, self.night = Results(tempfile.mkdtemp(dir=os.path.dirname(self.results.path))), 0
+        self.place(20.0, True)
+        for _ in range(2):
+            self.beside((300, 210), old={"later": 240}, new={"later": 240})
+        self.assertEqual(len(self.digest()[1]["first_answer_only"]), 1)
+        self.results.session("2026-12-03", [("litert-lm-cpu", version, 20, speed, {"task": LONG, "cold": cold, **more}) for version, speed, cold, more in (
+            ("v1.3.0", 300, True, {}), ("v1.4.0", 210, True, {"start_mhz": 2400.0}), ("v1.3.0", 240, False, {}), ("v1.4.0", 240, False, {}))], run="0003")
+        self.assertEqual(self.digest()[1]["first_answer_only"], [])
+
+    def test_a_told_fall_that_only_the_first_answers_show_again(self):
+        """The first session had no later answers, and somebody was told. "It did not come back" would be wrong, and silence no answer."""
+        self.place(20.0, True)
+        later = {"old": {"later": 240}, "new": {"later": 241}}
+        self.assertTrue(self.beside((300, 210))[1]["tell"])
+        text, changes = self.beside((300, 210), **later)
+        self.assertIn("Not confirmed: the 30 % fall of 1 Dec is there again, in the first answer after the start only. LiteRT-LM prompt speed of the later answers with ", text)
+        self.assertIn(" The first answer after the start is 30 % slower than before, in both sessions; the later ones are not. ", text)
+        self.assertEqual((changes["tell"], changes["changed"], len(changes["first_answer_only"])), (True, False, 1))
+        text, changes = self.beside((300, 210), **later)
+        self.assertEqual((changes["tell"], changes["back"], len(changes["first_answer_only"])), (False, [], 1), "said once")
+        # called slower on two nights, and then there are later answers
+        self.results, self.night = Results(tempfile.mkdtemp(dir=os.path.dirname(self.results.path))), 0
+        self.beside((300, 210), (300, 210))
+        text = self.beside((300, 210), **later)[0]
+        self.assertRegex(text, "No longer slower: LiteRT-LM prompt speed of the later answers with .*; on 2 Dec it was 30 % slower in the first answer after the start\\. "
+                               "The first answer after the start is 30 % slower than before, in all 3 sessions; the later ones are not\\. ")
+        # what was told of the later answers did not come back
+        self.results, self.night = Results(tempfile.mkdtemp(dir=os.path.dirname(self.results.path))), 0
+        self.beside((300, 210), old={"later": 240}, new={"later": 168})
+        self.assertIn("Not confirmed: the 30 % fall of 1 Dec did not come back. LiteRT-LM prompt speed of the later answers with ", self.beside((300, 210), **later)[0])
+
     def test_the_later_answers_speak_where_both_versions_have_them(self):
         """With the new version the first answer reads the prompt slower, the second one faster."""
         changes = self.beside((300, 210), old={"later": 240}, new={"later": 336})[1]
@@ -1673,7 +1749,7 @@ class HistoryPage(unittest.TestCase):
         text, changes = self.beside((300, 210), old={"later": 240}, new={"later": 336})
         self.assertEqual((self.called(changes), changes["tell"]), ([("prefill_tps", "faster", 40.0, "later")], False))
         self.assertIn("LiteRT-LM v1.4.0 is 40 % faster in prompt speed of the later answers than v1.3.0 with ", text)
-        self.assertNotRegex(text, "slower|lower")
+        self.assertNotRegex(text, "slower|lower")       # one night of the first answers says nothing beside them
         page = self.page()
         self.assertIn(">210</a>", page)      # the table keeps the first answer
         self.assertRegex(page, "40.% vs v1.3.0, the later answers</small>")

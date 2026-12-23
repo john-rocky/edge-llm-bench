@@ -148,7 +148,8 @@ def rule_sentences():
             f"version is not told.",
             "The first answer after a program starts holds work that is done once per start, so it is compared with another first answer only. "
             "Side by side, one night of it is told as not decided yet, however large the change, and a second night in the same direction makes "
-            "it one. Where both versions gave later answers too, those are compared instead. Between two days a first answer decides nothing.",
+            "it one. Where both versions gave later answers too, those are compared instead; a fall of the first ones alone, on two nights, is named and "
+            "is no change. Between two days a first answer decides nothing.",
             f"A phone's CPU: a change of a speed is called only when every run of both versions started with the clock at {100 - START_DROP} % of its "
             "maximum or more. A phone of a device lab holds the clock down; there it has to be the same clock for both. An iPhone shows no "
             "clock; there the phone has to be cool at every start.")

@@ -533,6 +533,10 @@ def changed(data):
         out.append(change_block(data, f"Slower than before with the same version: {len(same)}", same)
                    + "<p>The version and the model file did not change. What is left: the phone, its system, the bench, or a program that was built "
                      "again under the same version.</p>")
+    if found["first_only"]:
+        out.append(change_block(data, f"Slower in the first answer after the start only: {digest.numbers(found['first_only'])}", found["first_only"])
+                   + "<p>The later answers of the same starts are not slower. They are what two versions are compared on, so no version is called slower "
+                     "here. The tables show the first answer.</p>")
     if found["moved"]:
         out.append(change_block(data, f"Your own build against the one of the run before: {digest.numbers(found['moved'])}", found["moved"]))
     if other := digest.archives_line(data):

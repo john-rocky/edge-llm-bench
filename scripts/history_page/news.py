@@ -184,7 +184,12 @@ def _step(old, new, metric, **more):
     return {"metric": metric, "same": False, "past": False, "prev": old, "point": new, "prev_engine": old["engine"], "value": value, "prev_value": before,
             "pct": diff_pct(value, before, BETTER[metric] == "higher"), "why": [], "spread": None,
             "runs": tuple(len(_runs(p, metric)) for p in (old, new)),
-            "answer": "" if metric not in SPEEDS else new.get("answer") or ("first" if answer_of(old) and answer_of(new) else ""), **more}
+            "answer": _answer(old, new, metric), **more}
+
+
+def _answer(old, new, metric):
+    """What a speed of two points was timed on, where a reader has to know it: "first" after the start, or the "later" ones, else ""."""
+    return "" if metric not in SPEEDS else new.get("answer") or ("first" if answer_of(old) and answer_of(new) else "")
 
 
 def _side(point, metric):
@@ -198,8 +203,9 @@ def _side_by_side(line, engine, metric, last):
     """The newest version against `engine` in every session that measured both, or None. changed.py forms the nights from the
     start of the first run of each pair. What one session said, the next one answers: it is confirmed, or it did not come back, and
     then the sessions after that one are judged anew."""
-    pairs = [_answers(old, new, metric) for old, new in measured_beside(line["every"], engine, line["current"]["engine"])
-             if regression_value(old, metric) and regression_value(new, metric)]
+    both = [(old, new) for old, new in measured_beside(line["every"], engine, line["current"]["engine"])
+            if regression_value(old, metric) and regression_value(new, metric)]
+    pairs = [_answers(old, new, metric) for old, new in both]
     if not pairs:
         return None
     alike = [(old, new) for old, new in pairs if not _not_judged(line, old, new, metric)]
@@ -236,6 +242,18 @@ def _side_by_side(line, engine, metric, last):
             if heard(some[begin:n]) and not heard(some[begin:n + 1]):
                 begin = n + 1
         return some[begin:]
+
+    def first_only():
+        """The later answers speak for the versions here, and have not fallen. Where the first ones have, in every session, on two nights or
+        more and each time by more than one night needs on that place: that fall, which calls nothing. Else None."""
+        some = told([(a, b) for a, b in both if answer_of(a) and answer_of(b) and not _not_judged(line, a, b, metric)])
+        seen, sizes = judge(some), [(_side(a, metric), _side(b, metric)) for a, b in some]
+        if (seen["sign"] >= 0 or one_order(some) or some[-1][1]["sitting"] != new["sitting"]       # one night has no sign here
+                or any(changed.swing(*sides) <= place for sides in sizes)):
+            return None
+        falls = sorted(abs(changed.percent(*sides)) for sides in sizes)
+        return _step(*some[-1], metric, beside=True, times=seen["nights"], sessions=len(some), falls=(falls[0], falls[-1]), verdict="first only",
+                     limit=changed.least(place, -1), tell=False)
     telling, earlier = told(alike), told([(a, b) for a, b in alike if b["sitting"] not in last])
     old, new = (telling or alike or pairs)[-1]
     first = (telling or pairs)[0][1]     # the chart has one point a night
@@ -268,6 +286,8 @@ def _side_by_side(line, engine, metric, last):
         step["confirmed"] = _was(*earlier[-1], metric, called=True, times=1)
     if step["past"]:        # no later run decides it
         step["waits"] = 0
+    elif step["answer"] == "later" and verdict != "slower" and step["pct"] >= -SPREAD_FLAG and (first := first_only()):
+        step["first_only"] = first
     return dict(step, verdict=verdict, limit=limit, news=now["sign"] != before if verdict in CALLED else new["sitting"] in last)
 
 
@@ -286,7 +306,8 @@ def _disagree(pairs, metric):
 def _was(old, new, metric, called, times):
     """What an earlier run said, for the run that takes it back. called: as a change, not as a fall that is not decided yet; times: on
     how many nights, or runs of one version, it stood."""
-    return {"day": new["captured"], "value": regression_value(new, metric), "prev_value": regression_value(old, metric), "called": called, "times": times}
+    return {"day": new["captured"], "value": regression_value(new, metric), "prev_value": regression_value(old, metric), "called": called, "times": times,
+            "answer": _answer(old, new, metric) or None}
 
 
 def _where(line, metric):
@@ -495,6 +516,8 @@ def changes(tables, last, subject=None):
            session would call anywhere else
     moved  a build of one's own that lies further from the one of the same label in the run before than one version moves by itself, where
            the release beside it says nothing of it. tell: it fell
+    first_only  the later answers of a pair of versions have not fallen, and the first ones after the start have, night after night. It is no
+           change, and nobody is told
     unlike the newest version cannot be compared with the one before it at all, whatever the numbers: why says what differs
     gaps   the distance between two runtimes, where a new change moved it
     worse  (of an item) the number got worse; with a subject: worse for it, so also another runtime that got faster
@@ -502,7 +525,7 @@ def changes(tables, last, subject=None):
     compared, again: how many numbers met one of an older version, and one of an earlier run of the same version. checked: both, for
     the subject alone (without one, for every runtime): at 0 nobody can say that nothing changed.
     """
-    out = {"new": [], "still": [], "back": [], "open": [], "moved": [], "unlike": [], "gaps": [], "compared": 0, "again": 0, "checked": 0,
+    out = {"new": [], "still": [], "back": [], "open": [], "moved": [], "first_only": [], "unlike": [], "gaps": [], "compared": 0, "again": 0, "checked": 0,
            "versions": new_versions(tables, last)}
     seen = set()
     for rows in tables.values():
@@ -524,6 +547,8 @@ def changes(tables, last, subject=None):
                         sure = "confirmed" in step and step["pct"] < 0 and own
                         item = {**step, "row": row, "runtime": runtime, "line": line, "worse": (step["pct"] < 0) == own,
                                 "tell": waits or sure or gone}
+                        if own and step.get("first_only"):
+                            out["first_only"].append({**step["first_only"], "row": row, "runtime": runtime, "line": line, "worse": True})
                         if step["verdict"] == "unlike":
                             out["unlike"].append(item)
                             continue
@@ -543,7 +568,7 @@ def changes(tables, last, subject=None):
                                              "tell": bool(step["waits"]) and step["pct"] < 0})
             if any(line["current"]["sitting"] in last for line in row["cells"].values()):
                 out["gaps"] += _gaps(row, subject)
-    for key in ("new", "still", "back", "open", "moved"):
+    for key in ("new", "still", "back", "open", "moved", "first_only"):
         out[key].sort(key=lambda c: (not c["worse"], c["runtime"] != subject, JUDGED.index(c["metric"]), -abs(c["pct"])))
     out["gaps"].sort(key=lambda g: (not g["grew"], g["metric"], -abs(g["now_pct"] - g["before_pct"])))
     return out
