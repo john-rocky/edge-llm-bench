@@ -38,8 +38,7 @@ TOOLS = ("simpleperf", "sh", "timeout", "taskset")
 
 
 # a sampler's file -> its reader
-STACKS = {".samples.gz": read_stacks.simpleperf, ".timeprofile.xml.gz": read_stacks.time_profile,
-          ".perf.txt.gz": lambda data: read_stacks.perf(data.decode(errors="replace")),
+STACKS = {".samples.gz": read_stacks.simpleperf, ".perf.txt.gz": lambda data: read_stacks.perf(data.decode(errors="replace")),
           ".sample.txt.gz": lambda data: read_stacks.sample_slices(data.decode(errors="replace"))}
 
 

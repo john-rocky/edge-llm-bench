@@ -1571,16 +1571,6 @@ class CellsFile(unittest.TestCase):
 
 # ---- a Mac and a Linux machine ---------------------------------------------------------------------------------------
 
-TABLE = """<?xml version="1.0"?>
-<trace-query-result><node xpath='x'><schema name="time-profile"><col><mnemonic>time</mnemonic></col><col><mnemonic>thread</mnemonic></col>
-<col><mnemonic>process</mnemonic></col><col><mnemonic>weight</mnemonic></col><col><mnemonic>stack</mnemonic></col></schema>
-<row><sample-time id="1">1000000</sample-time><thread id="2" fmt="Main Thread  0x1 (yardstick, pid: 9)"><tid id="3">17</tid></thread><process id="4" fmt="yardstick (9)"/>
-<weight id="5">1000000</weight><backtrace id="6"><frame id="7" name="xnn_qs8_gemm" addr="0x5"><binary id="8" name="libCLiteRTLM_mac.dylib"/></frame>
-<frame id="9" name="litert::lm::Tasks::Decode(int)" addr="0x6"><binary ref="8"/></frame></backtrace></row>
-<row><sample-time id="10">2000000</sample-time><thread ref="2"/><process ref="4"/><weight ref="5"/><backtrace id="11"><frame id="12" name="0x1234" addr="0x1234"/>
-<frame ref="9"/></backtrace></row></node></trace-query-result>"""
-
-
 class OnThisComputer(unittest.TestCase):
     def setUp(self):
         import host
@@ -1628,58 +1618,42 @@ class OnThisComputer(unittest.TestCase):
         self.assertEqual(said.getvalue().count("this machine lets no user record"), 2, said.getvalue())
         self.assertNotIn("exists", said.getvalue())
 
-    def test_instruments_table(self):
-        samples, info = read_stacks.time_profile(TABLE.encode())
-        self.assertEqual(info["event"], "time profile")
-        self.assertEqual([s.frames[-1] for s in samples], [("xnn_qs8_gemm", "libCLiteRTLM_mac.dylib"), ("[no name] 0x1234", "")])
-        self.assertEqual((samples[0].tid, samples[0].thread, samples[0].weight), (17, "Main Thread", 1_000_000))
-        self.assertEqual(read_stacks.mark(samples[1]), "decode")
-
     def test_a_row_of_a_cells_file(self):
         rec = record("litert-lm-cpu-ynnpack")
         rec["device"] = {"modelIdentifier": "Mac16,9", "systemName": "macOS"}
         side, = self.host.sides_for(rec, [], [])
         self.assertEqual(self.host.cells_line(side), "mac litert-lm litert-community/Qwen3-0.6B long-context-1024-gen256 runs=1 context-tokens=2048 backend=cpu ynnpack=1")
 
-    def test_a_signal_leaves_no_trace_and_no_engine(self):
-        """A trace holds the whole environment of the process, keys included."""
-        self.program("xcrun", """import os, sys, time
-os.makedirs(sys.argv[sys.argv.index("--output") + 1])
-print("Ctrl-C to stop the recording", flush=True)
-time.sleep(60)""")
-        engine = self.program("engine", "import os, time\nopen(os.environ['PID_FILE'], 'w').write(str(os.getpid()))\ntime.sleep(60)")
-        temporary, pid_file = os.path.join(self.tmp, "t"), os.path.join(self.tmp, "pid")
+    def test_a_signal_leaves_no_engine_and_no_sampler(self):
+        for name, var in (("sample", "SAMPLER"), ("engine", "ENGINE")):
+            self.program(name, f"import os, time\nopen(os.environ['{var}'], 'w').write(str(os.getpid()))\ntime.sleep(60)")
+        temporary, files = os.path.join(self.tmp, "t"), {var: os.path.join(self.tmp, var) for var in ("SAMPLER", "ENGINE")}
         os.makedirs(temporary)
-        code = f"import sys; sys.path.insert(0, {HERE!r}); import host; host.end_cleanly(); host.mac_launch([{engine!r}], 30, host.instruments)"
-        run = subprocess.Popen([sys.executable, "-c", code], env=dict(os.environ, TMPDIR=temporary, PID_FILE=pid_file))
+        code = f"import sys; sys.path.insert(0, {HERE!r}); import host; host.end_cleanly(); host.mac_launch([{os.path.join(self.bin, 'engine')!r}], 30, host.slices)"
+        run = subprocess.Popen([sys.executable, "-c", code], env=dict(os.environ, TMPDIR=temporary, **files))
         for _ in range(200):
-            if os.path.exists(pid_file) and open(pid_file).read() and any(n.startswith("why-trace-") for n in os.listdir(temporary)):
+            if all(os.path.exists(path) and open(path).read() for path in files.values()):
                 break
             time.sleep(.1)
         run.terminate()
         self.assertEqual(run.wait(timeout=20), 128 + 15)
         self.assertEqual(os.listdir(temporary), [])
-        with self.assertRaises(ProcessLookupError):
-            os.kill(int(open(pid_file).read()), 0)
+        for path in files.values():
+            with self.assertRaises(ProcessLookupError):
+                os.kill(int(open(path).read()), 0)
 
     def test_a_mac_run(self):
-        """A runner that stands still until the recorder says it records; its trace is gone afterwards."""
+        """A runner that stands still until its sampler is there, sampled a second at a time to its end."""
         yardstick = self.program("yardstick", """import json, sys, time
 time.sleep(.3)
 out = sys.argv[sys.argv.index('--output') + 1]
 json.dump({'engineVersion': 'v0.21.0', 'metrics': {'promptTokensPerSecond': 1000, 'promptTokenCount': 1355, 'decodeTokensPerSecond': 500, 'generatedTokenCount': 256}}, open(out, 'a'))
 """)
-        self.program("xcrun", f"""import os, shutil, sys, time
-a = sys.argv[1:]
-if a[0] == '--find': sys.exit(0)
-if a[1] == 'record':
-    trace = a[a.index('--output') + 1]; os.makedirs(trace); open({self.tmp!r} + '/trace', 'w').write(trace)
-    print('Starting recording'); print('Ctrl-C to stop the recording', flush=True)
-    pid = int(a[a.index('--attach') + 1])
-    while os.path.exists('/proc/%d' % pid) and open('/proc/%d/stat' % pid).read().split()[2] != 'Z': time.sleep(.05)
-else: shutil.copy({self.tmp!r} + '/table', a[a.index('--output') + 1])
+        self.program("sample", """import sys, time
+time.sleep(.1)
+open(sys.argv[sys.argv.index('-file') + 1], 'w').write('Call graph:\\n    100 Thread_7\\n    + 100 main  (in y) + 4  [0x2]\\n'
+    '    + ! 100 litert::lm::Tasks::Decode(int)  (in y) + 4  [0x3]\\n    + ! : 100 xnn_qs8_gemm  (in libCLiteRTLM_mac.dylib) + 4  [0x4]\\n\\nTotal number in stack\\n')
 """)
-        OnThePhone.write(os.path.join(self.tmp, "table"), TABLE)
         self.patch(self.host, "mac_command", lambda side, given: [yardstick, "run"])
         rec = record("litert-lm-cpu")
         rec["device"] = {"modelIdentifier": "Mac16,9", "systemName": "macOS"}
@@ -1690,9 +1664,29 @@ else: shutil.copy({self.tmp!r} + '/table', a[a.index('--output') + 1])
         OnThePhone.write(os.path.join(out, "row.json"), json.dumps({"name": "x", "record": rec, "stored": {}}))
         result = report.build(out)
         self.assertEqual(result["sides"][0]["speeds"]["control"]["decode"]["tps"], 500)
-        self.assertIn("decode", result["sides"][0]["functions"], result["notes"])
-        with open(os.path.join(self.tmp, "trace"), encoding="utf-8") as fh:
-            self.assertFalse(os.path.exists(fh.read()))
+        self.assertIn(words.MATMUL, [g["words"] for g in result["sides"][0]["functions"]["decode"]["groups"]], result["notes"])
+
+    def test_a_macs_row_starts_nothing_yet(self):
+        """Neither an engine nor a recorder: whatever stands on the PATH is not touched."""
+        import why
+        touched, row = os.path.join(self.tmp, "touched"), os.path.join(self.tmp, "row.json")
+        for name in ("xcrun", "xctrace", "sample"):
+            self.program(name, f"open({touched!r}, 'w')")
+        rec = record()
+        rec["device"] = {"modelIdentifier": "Mac16,9", "systemName": "macOS"}
+        OnThePhone.write(row, json.dumps(rec))
+        self.patch(self.host.platform, "system", lambda: "Darwin")
+        self.patch(self.host, "mac_command", lambda *a: self.fail("the runner was asked"))
+        self.patch(why.rows_mod, "load", lambda: [])
+        said = io.StringIO()
+        with contextlib.redirect_stderr(said), contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual([why.main([row, "--out", os.path.join(self.tmp, "run"), *more]) for more in ([], ["--dry-run"])], [2, 2])
+        self.assertIn("a Mac's row cannot be profiled yet, so nothing was started", said.getvalue())
+        self.assertFalse(os.path.exists(touched) or os.path.exists(os.path.join(self.tmp, "run")))
+        for name in os.listdir(HERE):
+            if name.endswith((".py", ".sh")) and not name.startswith("test_"):
+                with open(os.path.join(HERE, name), encoding="utf-8") as fh:
+                    self.assertNotRegex(fh.read(), r"[\"']xc(run|trace)[\"']", name)
 
     def test_sample_in_slices(self):
         """Without Xcode: a second at a time, and a second belongs to the phase most of it was in."""
@@ -1782,7 +1776,7 @@ if sys.argv[1] == 'script': print(open({self.tmp!r} + '/script').read())
 
     def test_a_row_of_another_system(self):
         rec = record()
-        for system, message in (("iOS", "Instruments over USB"), ("macOS" if sys.platform != "darwin" else "Linux", "run this on such a machine")):
+        for system, message in (("iOS", "Instruments over USB"), ("macOS", "cannot be profiled yet"), ("Windows", "`profile` runs on Android and Linux")):
             rec["device"] = {"modelIdentifier": "x", "systemName": system}
             with self.assertRaisesRegex(self.host.CannotProfile, message):
                 self.host.check(self.host.sides_for(rec, [], []))

@@ -10,7 +10,7 @@ engine and wants it faster. What the page can say depends on the device:
 | Android, llama.cpp (CPU) | no | yes |
 | Linux, llama.cpp | no | yes |
 | Linux, LiteRT-LM | no | no, only per library |
-| a Mac | no | not yet: the recording under Instruments does not end |
+| a Mac | no | not yet |
 
 An Android row needs a phone on a USB cable and `adb`, or `--ddp <device>` for a phone of a device lab, with `gcloud` signed
 in. The lab is billed to `--project` (default: `$BENCH_DDP_PROJECT`, else the project `gcloud` is set to), and the files go
@@ -61,9 +61,9 @@ phone's CPU) or `--controls 3` (its GPU) runs more of them in turns.
 ## What runs
 
 Per side on Android: one launch to warm the caches (LiteRT-LM), the row's own command, the same under a sampling profiler, and
-for LiteRT-LM twice with the engine's own timers (2 and 66 generated tokens). On a Mac and on Linux: the row's own command and
-the same under a profiler, on a Mac after one launch that warms the caches. `profile.html` and `profile.json` hold the result,
-`phone/` what the engines and profilers printed (the folder has this name on a Mac and on Linux too).
+for LiteRT-LM twice with the engine's own timers (2 and 66 generated tokens). On Linux: the row's own command and the same under a
+profiler. `profile.html` and `profile.json` hold the result,
+`phone/` what the engines and profilers printed (the folder has this name on Linux too).
 
 With `--ddp` the command says before it starts which lab phone, how many device minutes at most, which Cloud project and which
 bucket it uses. Without a Cloud project it starts nothing.
@@ -83,7 +83,7 @@ without a profiler. On the Galaxy S26 (v0.16.0) the engine's timers more than ha
 | ExecuTorch | nothing: its event tracer is a build option | The runners are also stripped, so a sampler sees addresses. Not profiled. |
 
 A sampler sees functions in every engine that keeps their names: `simpleperf` on Android (no root needed), `perf` on Linux
-where `kernel.perf_event_paranoid` allows it, Instruments' Time Profiler (`xctrace`) or `sample` on a Mac.
+where `kernel.perf_event_paranoid` allows it, `sample` on a Mac.
 
 | binary | function names |
 |---|---|
@@ -118,7 +118,7 @@ Galaxy S26. Example: `matrices/profile-example-android.cells`.
 |---|---|
 | Android, device lab | has run from start to end on a lab Pixel 8a (CPU rows) |
 | Android, attached phone, and a cells file | the same script on the phone; tested with a stand-in for `adb`, not yet on a phone |
-| Mac | does not work yet: the launch under Instruments did not end within its time limit in either of two tries. The launch without a profiler works. There is no table by operation: the Mac program (`yardstick`) calls the engine through its C API, which has no profiling call |
+| Mac | not yet: the command says so and starts nothing. It will use `sample`, not Instruments, whose recording goes on while its command is suspended: one wrote 10 GB. There is no table by operation: the Mac libraries print none |
 | Linux | tested on stored profiler output, not yet end to end. Many systems let only root record with `perf`: `./bench doctor` and `--dry-run` say so and name the setting |
 | iPhone | not covered; `skills/profile-litert-lm-system/SKILL.md` has the way by hand |
 

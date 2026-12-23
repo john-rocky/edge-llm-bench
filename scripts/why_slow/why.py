@@ -11,7 +11,7 @@ What it can say depends on where the row ran:
   Android  LiteRT-LM (CPU, GPU): per operation and per function. llama.cpp (CPU): per function
   Linux    llama.cpp: per function. LiteRT-LM: per library only, its Linux package has no function names. This user has to be
            allowed to record with perf, which many systems leave to root: ./bench doctor says whether you are
-  Mac      per function. Does not work yet: the recording under Instruments does not end
+  Mac      not yet: the command says so and starts nothing
 
 <row> is a record file, or words of a row as results/summary/device-runs.csv has them. The row runs again on
 the same kind of device: once as it was, then under a sampling profiler, then, for LiteRT-LM on Android, with the engine's

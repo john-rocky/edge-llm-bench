@@ -1,17 +1,15 @@
 """Samples of a running program -> where the time of prompt and decode went, per function.
 
-Four sources, one form. A sample is (time in ns or None, thread id, thread name, weight, frames); frames run from the
+Three sources, one form. A sample is (time in ns or None, thread id, thread name, weight, frames); frames run from the
 outermost caller to the function that was running, each (function, file).
   simpleperf  `simpleperf report-sample --protobuf --show-callchain` (Android; cmd_report_sample.proto, version 1)
   perf        `perf script -F comm,tid,time,period,ip,sym,dso` (Linux)
-  Instruments the table `xctrace export` writes for its Time Profiler (macOS with Xcode)
   sample      `sample <pid> <seconds>` (macOS): a tree of counts without times, one slice after another
 """
 import collections
 import functools
 import re
 import struct
-import xml.etree.ElementTree as ET
 
 Sample = collections.namedtuple("Sample", "time tid thread weight frames")
 UNKNOWN = "[no name]"
@@ -174,46 +172,6 @@ def perf(text):
     info["recorded"] = len(samples)
     samples.sort(key=lambda s: s.time)
     return samples, info
-
-
-# ---- Instruments' Time Profiler --------------------------------------------------------------------------------------
-
-def time_profile(data):
-    """The table `xctrace export` writes for the schema time-profile: a row per millisecond a thread ran."""
-    ids, samples = {}, []
-
-    def real(element):
-        ref = element.get("ref")
-        return ids[ref] if ref is not None else element
-
-    def frames_of(element):
-        for child in real(element):
-            if child.tag == "frame":
-                yield real(child)
-            elif child.tag == "backtrace":
-                yield from frames_of(child)
-    try:
-        root = ET.fromstring(data)
-    except ET.ParseError as e:
-        raise NoSamples(f"not a table of Instruments ({e})")
-    for element in root.iter():
-        if element.get("id") is not None:
-            ids[element.get("id")] = element
-    columns = [c.findtext("mnemonic") for c in root.iter("col")]
-    for row in root.iter("row"):
-        cell = dict(zip(columns, (real(c) for c in row)))
-        thread = cell["thread"]
-        tid = next((real(c).text for c in thread if c.tag == "tid"), None)
-        frames = []
-        for f in frames_of(cell["stack"]) if "stack" in cell else ():
-            binary = next((real(c).get("name") for c in f if c.tag == "binary"), "")
-            name = f.get("name") or ""
-            frames.append((name if name and not name.startswith("0x") else f"{UNKNOWN} {name or f.get('addr', '')}".strip(), binary or ""))
-        samples.append(Sample(int(cell["time"].text), int(tid or 0), (thread.get("fmt") or "").split("  ")[0], int(cell["weight"].text), tuple(reversed(frames))))
-    if not samples:
-        raise NoSamples("Instruments recorded no sample")
-    samples.sort(key=lambda s: s.time)
-    return samples, {"event": "time profile", "lost": 0, "recorded": len(samples)}
 
 
 # ---- macOS sample ----------------------------------------------------------------------------------------------------

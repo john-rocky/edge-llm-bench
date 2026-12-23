@@ -3,22 +3,22 @@
 Each side is launched as its row was: the Mac through the command scripts/bench_matrix_mac.sh prints for the row, Linux
 through scripts/run_linux_cpu.py's own functions. The first launch is the control, the second runs under a sampler:
 
-  Mac    Instruments' Time Profiler (`xctrace`, comes with Xcode), else `sample` in slices of a second. Neither runtime's
-         Mac library prints times per operation: the runner uses the engines' C API, which has no profiling call.
+  Mac    `sample`, which comes with macOS, a second at a time. Not Instruments: a process of the system makes its recording, out of
+         reach of whoever suspends or ends `xctrace`, and one wrote 10 GB that way. Not tried on a real row yet, so a Mac's row is
+         refused (check). Neither runtime's Mac library prints times per operation: the runner uses the engines'
+         C API, which has no profiling call.
   Linux  `perf`, where the machine lets this user record (kernel.perf_event_paranoid at 2 or below).
 """
 import gzip
 import json
 import os
 import platform
-import queue
 import shlex
 import shutil
 import signal
 import subprocess
 import sys
 import tempfile
-import threading
 import time
 
 import rows as rows_mod
@@ -134,64 +134,6 @@ def last_record(path):
         return {}
 
 
-def lines_of(stream):
-    """The lines of a running process as a queue, so that a wait for one can end."""
-    q = queue.Queue()
-
-    def pump():
-        for line in stream:
-            q.put(line)
-        q.put(None)
-    threading.Thread(target=pump, daemon=True).start()
-    return q
-
-
-def wait_line(q, words, seconds):
-    """The lines up to the first that has one of `words`; (found, text)."""
-    text, end = "", time.monotonic() + seconds
-    while True:
-        try:
-            line = q.get(timeout=max(0.01, end - time.monotonic()))
-        except queue.Empty:
-            return False, text
-        if line is None:
-            return False, text
-        text += line
-        if any(w in line for w in words):
-            return True, text
-
-
-def instruments(process, limit):
-    """Record a process that stands still, let it go once the recorder runs -> the time-profile table (XML)."""
-    folder = tempfile.mkdtemp(prefix="why-trace-")
-    trace, table = os.path.join(folder, "why.trace"), os.path.join(folder, "table.xml")
-    recorder = subprocess.Popen(["xcrun", "xctrace", "record", "--template", "Time Profiler", "--time-limit", f"{limit}s",
-                                 "--output", trace, "--attach", str(process.pid)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-    try:
-        started, text = wait_line(lines_of(recorder.stdout), ("Ctrl-C to stop",), 60)
-        os.kill(process.pid, signal.SIGCONT)
-        if not started:
-            recorder.kill()
-            process.wait(timeout=limit)
-            raise CannotProfile("xctrace did not start recording: " + " ".join(text.split())[-200:])
-        process.wait(timeout=limit)
-        recorder.wait(timeout=180)
-        done = subprocess.run(["xcrun", "xctrace", "export", "--input", trace, "--xpath",
-                               '/trace-toc/run[@number="1"]/data/table[@schema="time-profile"]', "--output", table],
-                              capture_output=True, text=True, timeout=600)
-        if done.returncode or not os.path.isfile(table):
-            raise CannotProfile("xctrace export: " + done.stderr.strip()[-200:])
-        with open(table, "rb") as fh:
-            return fh.read()
-    finally:
-        if recorder.poll() is None:
-            recorder.kill()
-            recorder.wait()
-        recorder.stdout.close()
-        # a trace holds the process's whole environment, keys included: it never stays
-        shutil.rmtree(folder, ignore_errors=True)
-
-
 def slices(process, limit):
     """`sample` a second at a time until the process ends -> its reports, one after another."""
     os.kill(process.pid, signal.SIGCONT)
@@ -236,8 +178,6 @@ def mac_launch(argv, limit, sampler=None):
 
 
 def mac(sides, args, keep):
-    has_xcode = shutil.which("xcrun") and subprocess.run(["xcrun", "--find", "xctrace"], capture_output=True).returncode == 0
-    sampler, suffix = (instruments, ".timeprofile.xml.gz") if has_xcode else (slices, ".sample.txt.gz")
     given = dict(zip((s["key"] for s in sides), args.yardstick or []))
     for side in sides:
         side["argv"] = mac_command(side, given.get(side["key"]))
@@ -246,14 +186,14 @@ def mac(sides, args, keep):
     for kind in ("warm", "control", "functions"):
         for side in sides:
             time.sleep(0 if kind == "warm" else args.cool)
-            output, code, record, stacks, why = mac_launch(side["argv"], args.limit, sampler if kind == "functions" else None)
+            output, code, record, stacks, why = mac_launch(side["argv"], args.limit, slices if kind == "functions" else None)
             ran = record.get("engineVersion")
             if kind == "control" and ran and ran != side["engine"]:
                 side["note"] = f"this Mac's build has {ran}, the row ran {side['engine']}"
                 side["label"] = side["label"].replace(side["engine"][:12], ran[:12], 1)
             keep.add(kind, side, shlex.join(side["argv"]), output, code, metrics_speeds(record.get("metrics", {})),
-                     (suffix, stacks) if stacks else None, why)
-    keep.save(sides, {"model": platform.machine(), "macOS": platform.mac_ver()[0], "sampler": "xctrace Time Profiler" if has_xcode else "sample"})
+                     (".sample.txt.gz", stacks) if stacks else None, why)
+    keep.save(sides, {"model": platform.machine(), "macOS": platform.mac_ver()[0], "sampler": "sample"})
 
 
 # ---- Linux -----------------------------------------------------------------------------------------------------------
@@ -351,8 +291,11 @@ def check(sides):
     system = sides[0]["record"]["device"].get("systemName")
     here, run = {"macOS": ("Darwin", mac), "Linux": ("Linux", linux)}.get(system, (None, None))
     if not run:
-        raise CannotProfile(f"a row of {system or 'an unnamed system'}: `profile` runs on Android, macOS and Linux. For an iPhone, "
+        raise CannotProfile(f"a row of {system or 'an unnamed system'}: `profile` runs on Android and Linux. For an iPhone, "
                             "skills/profile-litert-lm-system/SKILL.md attaches Instruments over USB")
+    if system == "macOS":
+        raise CannotProfile("a Mac's row cannot be profiled yet, so nothing was started. skills/profile-litert-lm-system/SKILL.md says how to attach "
+                            "Instruments by hand; Android and Linux rows can be profiled")
     if platform.system() != here:
         raise CannotProfile(f"this row was measured on {system}: run this on such a machine")
     return run

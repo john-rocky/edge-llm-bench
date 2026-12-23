@@ -94,6 +94,10 @@ The Time Profiler twin: `--template 'Time Profiler'`, export
 `.trace` bundle stores the traced process's whole environment and `xctrace
 export --toc` prints it, API keys included: never store `--toc` output, export
 tables by `--xpath` only, delete the bundle once the summaries are written.
+**Let the time limit or one Ctrl-C end `xctrace`; never suspend it (Ctrl-Z) and never `kill -9` it.** A process of the system
+makes the recording and writes it to `$TMPDIR/instruments*.ktrace`. While `xctrace` was suspended it went on at 50 MB a
+second, to 10 GB; two recordings that did not end left 2 GB each. Look afterwards, and delete what is left:
+`ls -lh "$TMPDIR"/*.ktrace`.
 `xctrace_tables.py gpu` prints intervals / busy / window / occupancy per process
 and channel (gaps too when `--process` names one); `cpu` self time per binary,
 leaf symbol and thread (`--top 40` here).
