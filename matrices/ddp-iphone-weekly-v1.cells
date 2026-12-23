@@ -57,12 +57,12 @@ ios llama.cpp mlboydaisuke/edge-llm-bench-files/MiniCPM5-2B/MiniCPM5-2B-Q4_0-emb
 ios litert-lm litert-community/MiniCPM5-2B/int4 native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=minicpm5-2b
 
 # --- Spark-X2.6-4B (Q4_K_M) w4e8: followed from release to release, not ranked between runtimes
-#   llama.cpp: no public file with the same bits
-#   MLX: no public file with the same bits
+#   llama.cpp: no file with the same bits is in the model list
+#   MLX: no file with the same bits is in the model list
 ios litert-lm litert-community/Spark-X2.6-4B/Spark-X2.6-4B_int4 short-chat runs=4 context-tokens=2048 turns=spark-x2.6-4b
 ios litert-lm litert-community/Spark-X2.6-4B/Spark-X2.6-4B_int4 native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=spark-x2.6-4b
-ios llama.cpp XHToken/Spark-X2.6-4B native-benchmark-1024x256 exclude=no-public-file-with-the-same-bits context-tokens=2048 turns=spark-x2.6-4b
-ios mlx-swift XHToken/Spark-X2.6-4B native-benchmark-1024x256 exclude=no-public-file-with-the-same-bits context-tokens=2048 turns=spark-x2.6-4b
+ios llama.cpp XHToken/Spark-X2.6-4B native-benchmark-1024x256 exclude=no-file-with-the-same-bits-is-in-the-model-list context-tokens=2048 turns=spark-x2.6-4b
+ios mlx-swift XHToken/Spark-X2.6-4B native-benchmark-1024x256 exclude=no-file-with-the-same-bits-is-in-the-model-list context-tokens=2048 turns=spark-x2.6-4b
 
 # --- Granite 4.2 3B w4e8
 ios litert-lm litert-community/granite-4.2-3b short-chat runs=4 context-tokens=2048 turns=granite-4.2-3b
@@ -89,12 +89,12 @@ ios llama.cpp mlboydaisuke/edge-llm-bench-files/G9v3-3B/G9v3-3B-Q4_0-head-emb-Q8
 ios litert-lm litert-community/G9v3-3B native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=g9v3-3b
 
 # --- Nanbeige4.2-3B (Q4_K_M) w4e8: followed from release to release, not ranked between runtimes
-#   llama.cpp: no public file with the same bits
-#   MLX: no public file with the same bits
+#   llama.cpp: no file with the same bits is in the model list
+#   MLX: no file with the same bits is in the model list
 ios litert-lm litert-community/Nanbeige4.2-3B/model short-chat runs=4 context-tokens=2048 turns=nanbeige4.2-3b
 ios litert-lm litert-community/Nanbeige4.2-3B/model native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=nanbeige4.2-3b
-ios llama.cpp Nanbeige/Nanbeige4.2-3B native-benchmark-1024x256 exclude=no-public-file-with-the-same-bits context-tokens=2048 turns=nanbeige4.2-3b
-ios mlx-swift Nanbeige/Nanbeige4.2-3B native-benchmark-1024x256 exclude=no-public-file-with-the-same-bits context-tokens=2048 turns=nanbeige4.2-3b
+ios llama.cpp Nanbeige/Nanbeige4.2-3B native-benchmark-1024x256 exclude=no-file-with-the-same-bits-is-in-the-model-list context-tokens=2048 turns=nanbeige4.2-3b
+ios mlx-swift Nanbeige/Nanbeige4.2-3B native-benchmark-1024x256 exclude=no-file-with-the-same-bits-is-in-the-model-list context-tokens=2048 turns=nanbeige4.2-3b
 
 # --- LFM2.5-230M (Q4_K_M) w8
 ios litert-lm litert-community/LFM2.5-230M/LFM2.5-230M_int8 short-chat runs=4 context-tokens=2048 turns=lfm2.5-230m
@@ -157,12 +157,12 @@ ios llama.cpp mlboydaisuke/edge-llm-bench-files/LFM2.5-1.2B-Instruct/LFM2.5-1.2B
 ios litert-lm litert-community/LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct_int4 native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=lfm2.5-1.2b-instruct
 
 # --- Ministral 3 3B w4e8: followed from release to release, not ranked between runtimes
-#   llama.cpp: no public file with the same bits
-#   MLX: no public file with the same bits
+#   llama.cpp: no file with the same bits is in the model list
+#   MLX: no file with the same bits is in the model list
 ios litert-lm litert-community/Ministral-3-3B-Instruct-2512 short-chat runs=4 context-tokens=2048 turns=ministral-3-3b-instruct
 ios litert-lm litert-community/Ministral-3-3B-Instruct-2512 native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=ministral-3-3b-instruct
-ios llama.cpp mistralai/Ministral-3-3B-Instruct-2512 native-benchmark-1024x256 exclude=no-public-file-with-the-same-bits context-tokens=2048 turns=ministral-3-3b-instruct
-ios mlx-swift mistralai/Ministral-3-3B-Instruct-2512 native-benchmark-1024x256 exclude=no-public-file-with-the-same-bits context-tokens=2048 turns=ministral-3-3b-instruct
+ios llama.cpp mistralai/Ministral-3-3B-Instruct-2512 native-benchmark-1024x256 exclude=no-file-with-the-same-bits-is-in-the-model-list context-tokens=2048 turns=ministral-3-3b-instruct
+ios mlx-swift mistralai/Ministral-3-3B-Instruct-2512 native-benchmark-1024x256 exclude=no-file-with-the-same-bits-is-in-the-model-list context-tokens=2048 turns=ministral-3-3b-instruct
 
 # --- Granite 4.0 350M w8
 ios litert-lm litert-community/granite-4.0-350m-litert-lm short-chat runs=4 context-tokens=2048 turns=granite-4.0-350m
@@ -188,24 +188,24 @@ ios litert-lm litert-community/Qwen3-4B native-benchmark-1024x256 runs=4 cool-wa
 #   Muse-Glimmer-1.5-30B: its files with the same bits are 17.7 GB; this run takes files of up to 3.4 GB
 #   Qwen4 35B A3B: its two files for a Mac passed the answer check and are 61.6 GB, so the week on a Mac leaves it out; each of its files is too large for the phones
 #   MiniTranslator-2B: not chosen for the weekly run yet; give it a place with `week`
-#   MiniCPM5-15B-A2.5B: not chosen for the weekly run yet; give it a place with `week`
+#   MiniCPM5-15B-A2.5B: no LiteRT-LM file of it is in the model list; docs/model-list.md says which files `scripts/model_list.py add` takes
 #   Hy-MT3-1.8B: not chosen for the weekly run yet; give it a place with `week`
 #   Inkling 2 Mini: its files with the same bits are 27.8 GB; this run takes files of up to 3.4 GB
 #   Qwen3.5-4B-3D-Coder: not chosen for the weekly run yet; give it a place with `week`
 #   LFM3-Omni-2B: not chosen for the weekly run yet; give it a place with `week`
-#   MiniCPM-OCR-1.0: not chosen for the weekly run yet; give it a place with `week`
-#   LFM3-VL-2B: not chosen for the weekly run yet; give it a place with `week`
+#   MiniCPM-OCR-1.0: no LiteRT-LM file of it is in the model list; docs/model-list.md says which files `scripts/model_list.py add` takes
+#   LFM3-VL-2B: no LiteRT-LM file of it is in the model list; docs/model-list.md says which files `scripts/model_list.py add` takes
 #   MiniCPM-V-4.7-1B: not chosen for the weekly run yet; give it a place with `week`
 #   Nemotron 3.5 Bolt E4B: its files with the same bits are 4.4 GB; this run takes files of up to 3.4 GB
 #   Xiaomi-OCR-0: not chosen for the weekly run yet; give it a place with `week`
-#   Bonsai 2 2B (Q2_0): no LiteRT-LM file of it is in this list
-#   Bonsai 2 9B (Q2_0): no LiteRT-LM file of it is in this list
-#   MiMo-V2.6-Distill-Qwen-9B (Q4_K_M): no LiteRT-LM file of it is in this list
+#   Bonsai 2 2B (Q2_0): no LiteRT-LM file of it is in the model list; docs/model-list.md says which files `scripts/model_list.py add` takes
+#   Bonsai 2 9B (Q2_0): no LiteRT-LM file of it is in the model list; docs/model-list.md says which files `scripts/model_list.py add` takes
+#   MiMo-V2.6-Distill-Qwen-9B (Q4_K_M): no LiteRT-LM file of it is in the model list; docs/model-list.md says which files `scripts/model_list.py add` takes
 #   K2 Horizon 7B: its files with the same bits are 9.6 GB; this run takes files of up to 3.4 GB
 #   Ornith-1.5-9B (Q4_K_M): its files with the same bits are 6.1 GB; this run takes files of up to 3.4 GB
-#   Ling 3.0 Tiny: no LiteRT-LM file of it is in this list
+#   Ling 3.0 Tiny: no LiteRT-LM file of it is in the model list; docs/model-list.md says which files `scripts/model_list.py add` takes
 #   Granite 4.2 8B: its files with the same bits are 5.7 GB; this run takes files of up to 3.4 GB
-#   LFM2.5-8B-A1B: no LiteRT-LM file of it is in this list
+#   LFM2.5-8B-A1B: no LiteRT-LM file of it is in the model list; docs/model-list.md says which files `scripts/model_list.py add` takes
 #   LFM2.5-1.2B-JP-202606: not chosen for the weekly run yet; give it a place with `week`
 #   Gemma 4 12B: its files with the same bits are 6.9 GB; this run takes files of up to 3.4 GB
 #   Qwen3.6 27B: its files with the same bits are 29.5 GB; this run takes files of up to 3.4 GB
@@ -214,7 +214,7 @@ ios litert-lm litert-community/Qwen3-4B native-benchmark-1024x256 runs=4 cool-wa
 #   NVIDIA Nemotron 3 Nano 4B: its files with the same bits are 4.2 GB; this run takes files of up to 3.4 GB
 #   Gemma 4 E4B: its files with the same bits are 8.9 GB; this run takes files of up to 3.4 GB
 #   Qwen3.5 9B: its files with the same bits are 6.6 GB; this run takes files of up to 3.4 GB
-#   GLM-4.7-Flash: no LiteRT-LM file of it is in this list
+#   GLM-4.7-Flash: no LiteRT-LM file of it is in the model list; docs/model-list.md says which files `scripts/model_list.py add` takes
 #   LFM2.5-1.2B-JP: not chosen for the weekly run yet; give it a place with `week`
 #   LFM2-2.6B-Exp: not chosen for the weekly run yet; give it a place with `week`
 #   Olmo 3 7B Think: its files with the same bits are 4.3 GB; this run takes files of up to 3.4 GB

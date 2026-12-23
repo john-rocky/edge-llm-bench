@@ -268,10 +268,10 @@ class CompareTest(unittest.TestCase):
             self.assertEqual((read.call_count, bundle.call_count), (42, 1))
 
     def test_a_file_behind_a_sign_in(self):
-        """The Hub shows it to nobody who has not accepted its licence: that is not "no public file", and there is a way on."""
+        """The Hub shows it to nobody who has not accepted its licence: that is not "no file in the list", and there is a way on."""
         ref = "test/toy-litert/gated.litertlm"
         self.model["files"] = [f for f in self.model["files"] if f["runtime"] != "litert-lm"]
-        self.model["sets"]["w8"]["litert-lm"] = {"missing": "no public file"}
+        self.model["sets"]["w8"]["litert-lm"] = {"missing": model_files.NO_FILE}
         self.model["unread"] = [{"runtime": "litert-lm", "ref": ref, "error": "HTTPError: HTTP Error 401: Unauthorized"}]
         listed = json.loads(self.list_file.read_text())
         listed["models"][0] = self.model
@@ -286,12 +286,12 @@ class CompareTest(unittest.TestCase):
                 self.assertEqual(rc, 2)
                 self.assertIn(f"has fewer with these bits. What can be compared: ./bench compare --list\nLiteRT-LM: {way}\n", error)
                 self.assertIn(f"litert-lm: missing from w8: {ref} can be read only after a sign-in\n", output)
-                self.assertNotIn("no public file", output + error)
+                self.assertNotIn(model_files.NO_FILE, output + error)
                 self.assertNotIn("To measure", output)
         # A file that is gone, or that cannot be read for another reason, needs no sign-in.
         for error in ("HTTPError: HTTP Error 404: Not Found", "ValueError: no decoder weight"):
             self.model["unread"][0]["error"] = error
-            self.assertEqual(dict(compare.left_out(self.model, "w8", []))["litert-lm"], "no public file")
+            self.assertEqual(dict(compare.left_out(self.model, "w8", []))["litert-lm"], model_files.NO_FILE)
 
     def test_one_engine_alone_is_no_comparison(self):
         """Only LiteRT-LM, or only llama.cpp, has a file at these bits: refused in the dry run too, on every computer."""
@@ -299,7 +299,7 @@ class CompareTest(unittest.TestCase):
         files, sets = self.model["files"], self.model["sets"]["w8"]
         for alone in ("litert-lm", "llama.cpp"):
             listed["models"][0] = dict(self.model, files=[f for f in files if f["runtime"] == alone], sets=dict(
-                self.model["sets"], w8={rt: refs if rt == alone else {"missing": "no public file"} for rt, refs in sets.items()}))
+                self.model["sets"], w8={rt: refs if rt == alone else {"missing": model_files.NO_FILE} for rt, refs in sets.items()}))
             self.list_file.write_text(json.dumps(listed))
             for device in ("m4max", "linux-cpu"):
                 for mode in (["--dry-run"], ["--fetch"], []):

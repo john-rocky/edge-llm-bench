@@ -69,7 +69,7 @@ embedding at 6 bits and some layers at 5, and an MLX "4bit" folder can hold modu
 | `unread`, `litert_repos` | files that could not be read, each with the error; repos that hold this model under another name |
 | `mlx_repos` | MLX repos of accounts the search does not read for MLX, each read by a person (`add --mlx-repo`); the name must still be the model's |
 | `skip` | devices that do not run this model, each with its reason |
-| `not_made` | why the bench makes no file of its own for this model where no public file matches (optional); the table prints it beside the missing set |
+| `not_made` | why the bench makes no file of its own for this model where no listed file matches (optional); the table prints it beside the missing set |
 | `follow` | LiteRT-LM files (`ref` = ORG/REPO/FILE.litertlm) and the platforms (`on`) whose weekly table runs them on the GPU every round, whatever their bits and whether or not the model is in the weekly round, so a rebuilt file is measured again on each engine version; on the Mac and the iPhone the id is the ref without `.litertlm`, entered in `models/extra-catalog.json`. These are LiteRT-LM rows alone, not same-bits rows. `bytes`: the file's size, for a file that is not among the model's `files` |
 | `thinking` | the `enable_thinking` value passed to llama.cpp's template; null passes nothing |
 | `weekly_ids` | model ids the weekly tables use that are not in a tracked file's repo |
@@ -149,7 +149,7 @@ from the end. `week` of a model is one of:
 - `"pair": [REF, REF]` beside `own`: two LiteRT-LM files of the model, the older one first, and the newer one is the file of `own`
   for the GPU. In the second job both start in turns. When the newer file has proved itself, take the pair out.
 
-A model whose `why` is `pipeline` alone needs a `week` to be in.
+A model whose `why` is `pipeline` alone needs a `week` to be in. The list says so only where that is all it lacks.
 
 To put your own model in: `./bench track NAME --place 3` ([Adding a model](#adding-a-model)). The models from that place on
 move back by one. A cloud week measures the first five of the list unless its settings say otherwise, so a model without a
@@ -239,7 +239,8 @@ A file's answers are not kept by hand: they are what the records in `results/ans
 
 `add` searches litert-community and mlboydaisuke, the model's publisher, ggml-org, unsloth, bartowski, lmstudio-community and
 mlx-community. It accepts a repo only when its name is the model's name plus a format or bit suffix, so a fine-tune is
-not taken for the model. In a GGUF repo it reads a file named as the model, an optional bits word (`-INT4`, `-8bit`),
+not taken for the model. Of litert-community and mlboydaisuke it takes the `.litertlm` files, but none whose name says that it is for
+one chip or the browser, that it reads images (`vl`) or that it is a drafter. In a GGUF repo it reads a file named as the model, an optional bits word (`-INT4`, `-8bit`),
 then `Q4_0`, `Q8_0` or `Q4_K`. Running it again refreshes the files; an answer stays with a file only while its content hash
 is the same.
 

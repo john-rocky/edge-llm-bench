@@ -148,7 +148,7 @@ mac llama.cpp ggml-org/Inkling-2-Mini-GGUF/Inkling-2-Mini-Q8_0 long-context-1024
 mac litert-lm litert-community/Inkling-2-Mini/Inkling-2-Mini_int8 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
 mac litert-lm litert-community/Inkling-2-Mini/Inkling-2-Mini_int8 short-chat runs=4 cooldown=60 context-tokens=2048
 mac llama.cpp ggml-org/Inkling-2-Mini-GGUF/Inkling-2-Mini-Q8_0 short-chat runs=4 cooldown=60 context-tokens=2048
-mac mlx-swift thinkingmachines/Inkling-2-Mini native-benchmark-1024x256 exclude=no-public-file-with-the-same-bits context-tokens=2048
+mac mlx-swift thinkingmachines/Inkling-2-Mini native-benchmark-1024x256 exclude=no-file-with-the-same-bits-is-in-the-model-list context-tokens=2048
 
 # --- Spark-X2.6-4B (Q4_K_M) w8: followed from release to release, not ranked between runtimes ---
 # From a Mac with 8 GB, 8.6 GB of files:
@@ -160,7 +160,7 @@ mac llama.cpp XHToken/Spark-X2.6-4B-GGUF/Spark-X2.6-4B-Q8_0 long-context-1024-ge
 mac litert-lm litert-community/Spark-X2.6-4B/Spark-X2.6-4B_int8-kv2048 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
 mac litert-lm litert-community/Spark-X2.6-4B/Spark-X2.6-4B_int8-kv2048 short-chat runs=4 cooldown=60 context-tokens=2048
 mac llama.cpp XHToken/Spark-X2.6-4B-GGUF/Spark-X2.6-4B-Q8_0 short-chat runs=4 cooldown=60 context-tokens=2048
-mac mlx-swift XHToken/Spark-X2.6-4B native-benchmark-1024x256 exclude=no-public-file-with-the-same-bits context-tokens=2048
+mac mlx-swift XHToken/Spark-X2.6-4B native-benchmark-1024x256 exclude=no-file-with-the-same-bits-is-in-the-model-list context-tokens=2048
 
 # --- Nemotron 3.5 Bolt E4B w4 ---
 # From a Mac with 8 GB, 12.9 GB of files:
@@ -273,8 +273,8 @@ mac llama.cpp mlboydaisuke/edge-llm-bench-files/G9v3-3B/G9v3-3B-Q4_0-head-emb-Q8
 mac litert-lm litert-community/Nanbeige4.2-3B/model native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac litert-lm litert-community/Nanbeige4.2-3B/model long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
 mac litert-lm litert-community/Nanbeige4.2-3B/model short-chat runs=4 cooldown=60 context-tokens=2048
-mac llama.cpp Nanbeige/Nanbeige4.2-3B native-benchmark-1024x256 exclude=no-public-file-with-the-same-bits context-tokens=2048
-mac mlx-swift Nanbeige/Nanbeige4.2-3B native-benchmark-1024x256 exclude=no-public-file-with-the-same-bits context-tokens=2048
+mac llama.cpp Nanbeige/Nanbeige4.2-3B native-benchmark-1024x256 exclude=no-file-with-the-same-bits-is-in-the-model-list context-tokens=2048
+mac mlx-swift Nanbeige/Nanbeige4.2-3B native-benchmark-1024x256 exclude=no-file-with-the-same-bits-is-in-the-model-list context-tokens=2048
 
 # --- LFM2.5-230M (Q4_K_M) w8 ---
 # From a Mac with 8 GB, 0.8 GB of files:
@@ -462,8 +462,8 @@ mac llama.cpp mlboydaisuke/edge-llm-bench-files/LFM2.5-1.2B-Instruct/LFM2.5-1.2B
 mac litert-lm litert-community/Olmo-3-7B-Think/Olmo-3-7B-Think_int4 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac litert-lm litert-community/Olmo-3-7B-Think/Olmo-3-7B-Think_int4 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
 mac litert-lm litert-community/Olmo-3-7B-Think/Olmo-3-7B-Think_int4 short-chat runs=4 cooldown=60 context-tokens=2048
-mac llama.cpp allenai/Olmo-3-7B-Think native-benchmark-1024x256 exclude=no-public-file-with-the-same-bits context-tokens=2048
-mac mlx-swift allenai/Olmo-3-7B-Think native-benchmark-1024x256 exclude=no-public-file-with-the-same-bits context-tokens=2048
+mac llama.cpp allenai/Olmo-3-7B-Think native-benchmark-1024x256 exclude=no-file-with-the-same-bits-is-in-the-model-list context-tokens=2048
+mac mlx-swift allenai/Olmo-3-7B-Think native-benchmark-1024x256 exclude=no-file-with-the-same-bits-is-in-the-model-list context-tokens=2048
 
 # --- Ministral 3 3B w4e8: followed from release to release, not ranked between runtimes ---
 # From a Mac with 8 GB, 2.3 GB of files:
@@ -471,8 +471,8 @@ mac mlx-swift allenai/Olmo-3-7B-Think native-benchmark-1024x256 exclude=no-publi
 mac litert-lm litert-community/Ministral-3-3B-Instruct-2512/Ministral-3-3B-Instruct-2512_q4_gpu_composite_v0200 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac litert-lm litert-community/Ministral-3-3B-Instruct-2512/Ministral-3-3B-Instruct-2512_q4_gpu_composite_v0200 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
 mac litert-lm litert-community/Ministral-3-3B-Instruct-2512/Ministral-3-3B-Instruct-2512_q4_gpu_composite_v0200 short-chat runs=4 cooldown=60 context-tokens=2048
-mac llama.cpp mistralai/Ministral-3-3B-Instruct-2512 native-benchmark-1024x256 exclude=no-public-file-with-the-same-bits context-tokens=2048
-mac mlx-swift mistralai/Ministral-3-3B-Instruct-2512 native-benchmark-1024x256 exclude=no-public-file-with-the-same-bits context-tokens=2048
+mac llama.cpp mistralai/Ministral-3-3B-Instruct-2512 native-benchmark-1024x256 exclude=no-file-with-the-same-bits-is-in-the-model-list context-tokens=2048
+mac mlx-swift mistralai/Ministral-3-3B-Instruct-2512 native-benchmark-1024x256 exclude=no-file-with-the-same-bits-is-in-the-model-list context-tokens=2048
 
 # --- Ministral 3 8B w4e8 ---
 # From a Mac with 16 GB, 15.7 GB of files:
@@ -549,23 +549,23 @@ mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf
 # Not in this list yet:
 #   Qwen4 35B A3B: its two files for a Mac passed the answer check and are 61.6 GB, so the week on a Mac leaves it out; each of its files is too large for the phones
 #   MiniTranslator-2B: not chosen for the weekly run yet; give it a place with `week`
-#   MiniCPM5-15B-A2.5B: not chosen for the weekly run yet; give it a place with `week`
+#   MiniCPM5-15B-A2.5B: no LiteRT-LM file of it is in the model list; docs/model-list.md says which files `scripts/model_list.py add` takes
 #   Hy-MT3-1.8B: not chosen for the weekly run yet; give it a place with `week`
 #   Qwen3.5-4B-3D-Coder: not chosen for the weekly run yet; give it a place with `week`
 #   LFM3-Omni-2B: not chosen for the weekly run yet; give it a place with `week`
-#   MiniCPM-OCR-1.0: not chosen for the weekly run yet; give it a place with `week`
-#   LFM3-VL-2B: not chosen for the weekly run yet; give it a place with `week`
+#   MiniCPM-OCR-1.0: no LiteRT-LM file of it is in the model list; docs/model-list.md says which files `scripts/model_list.py add` takes
+#   LFM3-VL-2B: no LiteRT-LM file of it is in the model list; docs/model-list.md says which files `scripts/model_list.py add` takes
 #   MiniCPM-V-4.7-1B: not chosen for the weekly run yet; give it a place with `week`
 #   Xiaomi-OCR-0: not chosen for the weekly run yet; give it a place with `week`
-#   Bonsai 2 2B (Q2_0): no LiteRT-LM file of it is in this list
-#   Bonsai 2 9B (Q2_0): no LiteRT-LM file of it is in this list
-#   MiMo-V2.6-Distill-Qwen-9B (Q4_K_M): no LiteRT-LM file of it is in this list
-#   Ling 3.0 Tiny: no LiteRT-LM file of it is in this list
-#   LFM2.5-8B-A1B: no LiteRT-LM file of it is in this list
+#   Bonsai 2 2B (Q2_0): no LiteRT-LM file of it is in the model list; docs/model-list.md says which files `scripts/model_list.py add` takes
+#   Bonsai 2 9B (Q2_0): no LiteRT-LM file of it is in the model list; docs/model-list.md says which files `scripts/model_list.py add` takes
+#   MiMo-V2.6-Distill-Qwen-9B (Q4_K_M): no LiteRT-LM file of it is in the model list; docs/model-list.md says which files `scripts/model_list.py add` takes
+#   Ling 3.0 Tiny: no LiteRT-LM file of it is in the model list; docs/model-list.md says which files `scripts/model_list.py add` takes
+#   LFM2.5-8B-A1B: no LiteRT-LM file of it is in the model list; docs/model-list.md says which files `scripts/model_list.py add` takes
 #   LFM2.5-1.2B-JP-202606: not chosen for the weekly run yet; give it a place with `week`
 #   Qwen3.6 35B A3B: its LiteRT-LM files passed the answer check, but none is at the bits of a set this run compares (w4, w4e8, w4h8, w8)
 #   Gemma 4 31B: the answer check of its LiteRT-LM files has not run yet
-#   GLM-4.7-Flash: no LiteRT-LM file of it is in this list
+#   GLM-4.7-Flash: no LiteRT-LM file of it is in the model list; docs/model-list.md says which files `scripts/model_list.py add` takes
 #   LFM2.5-1.2B-JP: not chosen for the weekly run yet; give it a place with `week`
 #   LFM2-2.6B-Exp: not chosen for the weekly run yet; give it a place with `week`
 #   LFM2-2.6B: not chosen for the weekly run yet; give it a place with `week`

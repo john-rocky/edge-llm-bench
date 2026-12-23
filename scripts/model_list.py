@@ -1075,7 +1075,7 @@ def no_week_file(m: dict, sets: tuple[str, ...], limit: int) -> str:
     the size, when even the smallest is over the limit."""
     have = [f for f in m["files"] if f["runtime"] == "litert-lm"]
     if not have:
-        return "no LiteRT-LM file of it is in this list"
+        return "no LiteRT-LM file of it is in the model list; docs/model-list.md says which files `scripts/model_list.py add` takes"
     failed, small = broken_contents(m), min(f["bytes"] for f in have)
     fine = [f for f in have if passed(f) and f["sha256"] not in failed]
     if not_asked(have):
@@ -1096,7 +1096,9 @@ def week_files(d: dict, m: dict, where: str) -> tuple[str | None, dict[tuple[str
     if plan.get("skip"):
         return None, {}, {}, plan["skip"]
     if "order" not in plan and not set(m["why"]) & INTEREST:
-        return None, {}, {}, "not chosen for the weekly run yet; give it a place with `week`"
+        # what a place alone would not mend is the reason; the advice stands only where following it gives a job
+        return None, {}, {}, (week_files(d, {**m, "week": {**plan, "order": 1}}, where)[3]
+                              or "not chosen for the weekly run yet; give it a place with `week`")
     if not licence_ok(m):
         return None, {}, {}, "its licence is not read yet"
     limit = d["week"]["max_file_bytes"][where]
@@ -1139,7 +1141,7 @@ def week_files(d: dict, m: dict, where: str) -> tuple[str | None, dict[tuple[str
             missing[r] = ("needs more memory than an app gets on this phone" if other and where == "ios" else
                           "its file is over the size this run takes" if other else
                           "the answer check of its file with the same bits has not run yet" if not_asked(listed) else
-                          "no file with the same bits passed the answer check" if listed else "no public file with the same bits")
+                          "no file with the same bits passed the answer check" if listed else "no file with the same bits is in the model list")
     # a file of `also` joins the job whose bits it has; a job without one lacks nothing and is ranked as before
     got.update({(f["runtime"], "cpu"): f for f in plan.get("also", {}).get(where, []) if f["set"] == chosen_set and f["bytes"] <= limit})
     return chosen_set, got, missing, None
@@ -1559,6 +1561,9 @@ def marked_rung(path: Path) -> bool:
 def write(d: dict, known: dict | None = None) -> None:
     """Prepare all generated files and check for collisions before saving the list."""
     d["models"].sort(key=lambda m: (m["params_b"] or 0, m["base"].lower()))
+    bits = known or json.loads(model_files.BITS_FILE.read_text())
+    for m in d["models"]:
+        m["sets"] = model_files.sets_of(m["files"], bits)  # the reasons too, in today's words
     outputs = generated(d, known, True)
     paths = rung_paths(outputs)
     for path in paths:

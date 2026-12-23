@@ -982,13 +982,24 @@ def week_cases(d: dict) -> None:
                f"week {where}: {x['name']} is not said to have failed when it did not")
     eq("not chosen" in reason({"why": ["pipeline"]}), True, "week: a model with no `why` but `pipeline` needs a place by hand")
     eq(reason({"why": ["pipeline"], "week": 99}), None, "week: and has a job once it has one")
+    bare = [f for f in late["files"] if f["runtime"] != "litert-lm"]
+    eq(reason({"why": ["pipeline"], "files": bare}), reason({"files": bare}), "week: a model that a place would not help is told what it lacks")
+    for where in ml.WEEK:   # follow the advice of the list for every model that gets it
+        for x in [x for x in ml.week(where, d)["not_yet"] if "`week`" in x["reason"]]:
+            placed = {**d, "models": [{**m, "week": 999} if m["id"] == x["model"] else m for m in d["models"]]}
+            eq(x["model"] in [j["model"] for j in ml.week(where, placed)["jobs"]], True, f"week {where}: {x['name']} has a job once it has a place")
+    # the search reads a few accounts: no reason says what is public anywhere else
+    said = [str(v.get("missing")) for m in d["models"] for slots in m["sets"].values() for v in slots.values() if isinstance(v, dict)]
+    said += [x for where in ml.WEEK for got in [ml.week(where, d)] for x in [*(y["reason"] for y in got["not_yet"]),
+             *(why for j in got["jobs"] for why in j["missing"].values())]]
+    eq(sorted({x for x in said if re.search(r"\bpublic|\bpublished|\bexist|\bnobody|\bnowhere|\banywhere", x)}), [], "no reason speaks of files outside the list")
     eq(reason({"week": {"skip": "not wanted"}}), "not wanted", "week: skip keeps a model out with its reason")
     alone = {**late, "files": [f for f in late["files"] if f["runtime"] != "llama.cpp"]}
     job = next(j for j in ml.week("ios", {**d, "models": [*d["models"], alone]})["jobs"] if j["model"] == "new-model-1b")
-    eq((job["compare"], job["missing"]), (False, {"llama.cpp": "no public file with the same bits"}),
+    eq((job["compare"], job["missing"]), (False, {"llama.cpp": "no file with the same bits is in the model list"}),
        "week: a runtime without a file is named, and the job is not ranked between runtimes")
     eq([x.split()[1:5] for x in job["rows"] if " exclude=" in x],
-       [["llama.cpp", "example/New-Model-1B", "native-benchmark-1024x256", "exclude=no-public-file-with-the-same-bits"]],
+       [["llama.cpp", "example/New-Model-1B", "native-benchmark-1024x256", "exclude=no-file-with-the-same-bits-is-in-the-model-list"]],
        "week: and has an excluded row that says why")
     count = lambda where, *has: {x.split("runs=")[1].split()[0] for j in ml.week(where, d)["jobs"] for x in j["rows"]  # noqa: E731
                                  if "runs=" in x and all(h in x for h in has)}

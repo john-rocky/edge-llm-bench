@@ -381,6 +381,9 @@ def describe(bits: dict) -> str:
 
 
 UNREADABLE = model_bits.UNREADABLE
+# Why a runtime has no file in a set. The search reads the accounts named above, so a reason speaks of the list alone.
+NO_FILE = "no file of this runtime is in the model list"
+OTHER_BITS = "no file with these bits in every group is in the model list"
 
 
 def sets_of(files: list[dict], known: dict) -> dict:
@@ -402,7 +405,7 @@ def sets_of(files: list[dict], known: dict) -> dict:
             else:
                 near = [f"{f['repo']}/{f['file']}".rstrip("/") + f" ({describe(known[f['sha256']])})"
                         for f in mine if f["set"] is None]
-                sets[s][r] = {"missing": "no public file at these bits in every group" if mine else "no public file",
+                sets[s][r] = {"missing": OTHER_BITS if mine else NO_FILE,
                               **({"other_files": near} if near else {})}
     return sets
 

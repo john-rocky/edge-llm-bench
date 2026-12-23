@@ -380,7 +380,7 @@ def select_files(model, known, target_set, local, platform="mac"):
             selected.append({**file, "ref": model_list.ref_of(file), "bits": bits})
         else:
             reason, gated = slot if isinstance(slot, dict) else {}, gated_file(model, runtime)
-            why = f"{gated} can be read only after a sign-in" if gated else reason.get("missing", "no public file")
+            why = f"{gated} can be read only after a sign-in" if gated else reason.get("missing", model_files.NO_FILE)
             print(f"{runtime}: missing from {target_set}: {why}")
             near = list(reason.get("other_files", []))
             near.extend(f"{model_list.ref_of(f)} ({f['set']}, {bit_label(known[f['sha256']])})"
@@ -913,7 +913,7 @@ def left_out(model, target_set, files):
     slots = model["sets"].get(target_set, {})
     return [(runtime, behind_a_sign_in(model, runtime)
              or (slots[runtime].get("missing") if isinstance(slots.get(runtime), dict) else None)
-             or "there is no public file with these bits")
+             or model_files.OTHER_BITS)
             for runtime in model_files.RUNTIMES if runtime not in {file["runtime"] for file in files}]
 
 
