@@ -5200,8 +5200,8 @@ class NightBench:
         report = [{"key": "nb", "state": "candidate", "detail": "x"}]
         clock = SimpleNamespace(**{n: getattr(time, n) for n in dir(time) if not n.startswith("__")})
         clock.sleep = lambda s: None    # the job's own waits only (android_prune_cases says why)
-        with self.on(now, resolve_device=lambda *a, **k: ("nb", self.dev, report), log_report=lambda *a: None,
-                     time=clock, **patches):
+        with self.on(now, **{"resolve_device": lambda *a, **k: ("nb", self.dev, report), "log_report": lambda *a: None,
+                             "time": clock, **patches}):
             code = self.dj.own_firing(self.schedule, args)
         for d in os.listdir(os.path.join(self.base, "results", "raw")):
             shutil.rmtree(os.path.join(self.base, "results", "raw", d))
@@ -7605,6 +7605,20 @@ def told_cases(tmp, dj):
     ok([n for n, _ in sent] == ["m_anchor_anchor.litertlm"] and (code, made) == (dj.EXIT_OK, ["anchors", "a", "b", "x"]),
        f"evening: the anchors' own file is sent ahead when this host has another one than the phone ({[n for n, _ in sent]}; {code}; "
        f"{made}; {reasons})")
+
+    # --- a phone with work left that its firing turns down (the iPhone's idle hours) has a line; after a run it is the normal end
+    nb.phone = FakePhone()
+    nb.stage(nb.anchors, nb.a, nb.b, nb.x)
+    idle, out = "last record 2.5 h ago, needs 4 h idle; last admitted 2099-01-02 05:40", {}
+    chosen = ("nb", nb.dev, [{"key": "nb", "state": "candidate", "detail": "x"}])
+    for name, choices in (("turned down", [("waiting", idle)]), ("after a run", [None, ("waiting", idle)]), ("done", [("done", "admitted")])):
+        answers = iter([chosen if c is None else (None, None, [{"key": "nb", "state": c[0], "detail": c[1]}]) for c in choices])
+        code, made, reasons = nb.fire(night, resolve_device=lambda *a, **k: next(answers))
+        out[name] = code, len(made), [r["verdict"] for r in nb.ledger], [r for r in reasons if idle in r]
+    ok(out["turned down"][:3] == (dj.EXIT_OK, 0, ["NOTHING"]) and len(out["turned down"][3]) == 1
+       and out["after a run"] == (dj.EXIT_OK, 4, ["OK"], []) and out["done"] == (dj.EXIT_OK, 0, [], []),
+       f"own firing: a phone with work left that it turns down gets a line with the reason; the end after a run and a finished "
+       f"week get none ({out})")
 
 
 def night_cases(tmp, dj):

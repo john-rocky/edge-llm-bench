@@ -6320,7 +6320,7 @@ def own_firing(schedule, args):
     busy_left = max(int(float(retry.get("busy_window_minutes", 120)) * 60 // max(poll, 1)), 0)
     abort_wait = retry.get("abort_retry_after_minutes", {})
     aborts_left = int(retry.get("max_attempts_per_slot", 2)) - 1
-    code, reason, retaken = EXIT_OK, "", False
+    code, reason, retaken, made = EXIT_OK, "", False, False
     log(f"own firing of {key} (§13): one sitting per part, each in the phone's line")
     while True:
         now = datetime.datetime.now().astimezone()
@@ -6351,7 +6351,10 @@ def own_firing(schedule, args):
             if code == EXIT_OK:
                 reason = ("nothing pending this week" if e["state"] == "done"
                           else f"nothing to measure now: {key}: {e['detail']}")
-            if code != EXIT_OK or behind():     # by the lists of a checkout that stayed behind: somebody has to hear it
+            # turned down with work left (its idle hours, its window, a night that is over): after a run it made that is this
+            # firing's normal end, and stays in the log
+            turned_down = e["state"] == "waiting" and not made
+            if code != EXIT_OK or turned_down or behind():      # by the lists of a checkout that stayed behind: somebody has to hear it
                 ledger({"started": started, "ended": time.strftime("%F %T"), "device": key, "campaign": "",
                         "verdict": VERDICT_NAME.get(code, str(code)) if code != EXIT_OK else NOTHING, "reason": reason, "exit": code,
                         "minutes": round((time.time() - t0) / 60, 1), "attempt": 1})
@@ -6440,6 +6443,7 @@ def own_firing(schedule, args):
         if code != EXIT_OK or not payload_dirs(sitting):
             log(f"=== done: {VERDICT_NAME.get(code, code)} ({reason}) exit {code}")
             return code
+        made = True
 
 
 def morning_check_missed():

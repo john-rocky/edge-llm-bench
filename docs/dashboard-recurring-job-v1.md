@@ -1391,7 +1391,10 @@ again, so that a sitting that is on no main yet keeps its rows. When the move ca
 be done the firing goes on with the tree it has, and its ledger line ends with
 "the checkout stayed behind origin/main" and why; the evening step and a night
 firing with nothing left to measure, which write no line of their own, write
-one then (EVENING, NOTHING); so does any other firing that wrote none. A post still moves the checkout untried, so that
+one then (EVENING, NOTHING); so does any other firing that wrote none. A phone's
+own firing that finds work left and turns the phone down before its first run (the
+iPhone's idle hours or window, a night that is over) writes a NOTHING line with the
+reason. A post still moves the checkout untried, so that
 the results get onto main; when the job does not start with what it moved to,
 the post's ledger line says so the same morning. A log line that a full disk
 does not take is dropped and the sitting goes on. And a firing that ends without
