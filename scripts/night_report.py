@@ -1708,9 +1708,9 @@ def page_job(now):
     return line, None
 
 
-def page_finding(posts, built, main_at):
+def page_finding(posts, built, main_at, off=False):
     """The page that was not renewed: a page check that failed on the last post that built one, or a page PAGE_LAG_H
-    older than the records on main."""
+    older than the records on main (not while it is switched `off`: no post renews it then)."""
     said = next((p for p in reversed(posts) if p.get("page") or "page held" in (p.get("note") or "")), None)
     if said and (built is None or built < said["at"].timestamp()):
         m = re.search(r"FAIL (.*)$", said.get("page") or "") or re.search(r"page held: ([^;]*)", said.get("note") or "") \
@@ -1718,7 +1718,7 @@ def page_finding(posts, built, main_at):
         if m:
             return Finding("page", True, f"the page was not renewed by the post of {said['at']:%m-%d %H:%M}: {job.one_line(m.group(1), 160)}",
                            here("python3 scripts/dashboard_post.py --page-again"), cause_of(m.group(1)), "once what it names is corrected")
-    if built and main_at and main_at - built > PAGE_LAG_H * 3600:
+    if built and main_at and main_at - built > PAGE_LAG_H * 3600 and not off:
         return Finding("page", True, f"the page is of {datetime.datetime.fromtimestamp(built):%m-%d %H:%M}, the newest records on main of "
                        f"{datetime.datetime.fromtimestamp(main_at):%m-%d %H:%M}",
                        here("python3 scripts/dashboard_post.py --page-again"), "old",
@@ -2140,7 +2140,11 @@ def build(schedule, now, probes, before=None, earlier=None):
                            for p in mine for text in MARKED.findall(p.get("note") or ""))
     line, f = each("logs/dashboard-job/page-job.json", page_job, now, other=("the page's own job: its note cannot be read", None))
     pages.append(line)
-    f = f or page_finding(posted, built, main_at)
+    sw, wrong, _ = switch_state(ROOT)
+    off = [] if wrong else [k for k in ("push_page", "publish") if sw.get(k) is False]
+    if off:
+        pages.append(f"the page is switched off here ({' and '.join(off)} in ops/autopilot/switch.local.json): no post renews it until {'they are' if len(off) > 1 else 'it is'} on again")
+    f = f or page_finding(posted, built, main_at, bool(off))
     findings += [f] if f else []
 
     asked = {k: probes.phone(k, devices[k]) for k in plan}      # before the releases: a slow net leaves no phone unknown

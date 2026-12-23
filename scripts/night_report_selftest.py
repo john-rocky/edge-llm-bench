@@ -578,6 +578,18 @@ def main_cases(nr):
     ok(not w.calls(at(0)), "the next post built it: gone")
     w.given = {"page_at": epoch - 30 * 3600, "main_at": epoch}
     ok(starts(w.calls(at(0)), "page"), "a page more than a day older than the records on main, for whatever reason")
+    own = os.path.join(w.root, "ops/autopilot/switch.local.json")
+    before = open(own, encoding="utf-8").read() if os.path.exists(own) else None
+    for sw, said in (({"push_page": False, "publish": False}, "(push_page and publish in"), ({"push_page": True, "publish": False}, "(publish in")):
+        w.write("ops/autopilot/switch.local.json", json.dumps({"push_bench": True, **sw}))
+        ok(any("the page is switched off here " + said in x for x in w.facts(at(0))["pages"]) and not w.calls(at(0)), f"the same with the page switched off {said[:-3]}): one plain line, nobody is called")
+    kept, w.posts[:] = list(w.posts), []
+    for more in ({"page": "FAIL 3 cells without a number"}, {"page": "build 0 3s; regression 1 2s", "publish": "not published (regression comparison did not establish a match)"}, {"note": "page held: timed out waiting for the page checkout lock (pid 1)"}):
+        w.posts[:] = []
+        w.post(at(0, "05:31"), [], check="", push="", **more)
+        ok(starts(w.calls(at(0)), "page"), f"... but a page that a post could not build or check is a person's all the same ({list(more.values())[-1][:30]})")
+    w.posts[:] = kept
+    w.write("ops/autopilot/switch.local.json", before) if before else os.remove(own)
     w.given = {}
     ok(any("page's own job: not installed yet" in x for x in w.facts(at(0))["pages"]) and not w.calls(at(0)), "no state of the page's own job: not installed yet, no alarm")
 
