@@ -87,6 +87,8 @@ weekly-job-selftest	1	python scripts/regression_diff_selftest.py	two sets of acc
 weekly-job-selftest	1	python scripts/test_launch_replies.py	how long a phone's list is taken to be when its log is older than its launches' second reply (no phone)
 weekly-job-selftest	2	python scripts/test_changed.py	the rule for a change between two versions, and the tool that counts its false alarms (synthetic rows; no device, no network)
 weekly-job-selftest	10	python scripts/switches_selftest.py	switches (a fresh clone with a made-up origin, output repo and cloud sends nothing out; stand-ins, no device, no network)
+weekly-job-selftest	115	python scripts/test_beside_nights.py	a newer release that is sick, slow or not there, beside the pinned one, over the nights of a phone (made-up phones; the runner's own list, a made-up launch)
+weekly-job-selftest	1	python scripts/test_cell_gate_fell.py	a reply that fell to a small share of what the file does on that phone (launches from the records)
 
 page-job-selftest	22	python scripts/page_job_selftest.py	page job (temp git repos, stub ssh and stub host; no device, no network)
 page-job-selftest	11	python scripts/cloud_week_import_selftest.py	a finished folder of the weekly lab-phone run into results/raw (test folders made from shipped records, temp git checkouts; no device, no network)

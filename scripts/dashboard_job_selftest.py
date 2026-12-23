@@ -345,7 +345,7 @@ def entry_catalog_test(dj, tmp):
         extra_stages = [stage for stage in counted if stage.cells == str(extra)]
         expected_rows = [(dj.hold_eta.launch_label("litert-lm", "cpu", pair["id"], task), runs, False)
                          for task, runs in (("short-chat", 3), ("native-benchmark-1024x256", 2))]
-        ok(len(extra_stages) == 1 and extra_stages[0].rows == expected_rows
+        ok(len(extra_stages) == 1 and [row[:3] for row in extra_stages[0].rows] == expected_rows
            and "the hold would read expected_release" in output and "WARN hold release estimate" not in output,
            "entry catalog: hold estimate counts both extra rows and their five launches")
         ok(dj.cells_repos([str(extra), str(ordinary)], dev) == {pair["hfRepoId"]},
@@ -2342,15 +2342,15 @@ def beside_night_cases(tmp, dj):
     top = os.path.join(tmp, "beside-night")
     os.makedirs(os.path.join(top, "logs"))
     plain, both, alone = (os.path.join(top, f"{n}.cells") for n in ("plain", "both", "alone"))
-    gpu = "android litert-lm m/A short-chat backend=gpu engine-build=v1.0.0-pregpu file=a.litertlm"
-    cpu = "android litert-lm m/A short-chat backend=cpu file=a.litertlm"
+    gpu = "android litert-lm m/A short-chat backend=gpu engine-build=v1.0.0-pregpu cooldown=10 file=a.litertlm"
+    cpu = "android litert-lm m/A short-chat backend=cpu cooldown=10 file=a.litertlm"
     gpu2, cpu2 = gpu.replace("v1.0.0-", "v2.0.0-") + " beside=v2.0.0", cpu + " engine-build=v2.0.0 beside=v2.0.0"
     for path, rows in ((plain, [gpu, cpu]), (both, [gpu, gpu2, cpu, cpu2 + " exclude-on=small:no-time"]),
                        (alone, [gpu])):
         with open(path, "w") as fh:
             fh.write("\n".join(rows) + "\n")
 
-    # a run with the release beside it: each launch line names it, and counts as a launch of the pinned row
+    # a run with the release beside it: each launch line names it, and keeps its own length
     at, lines = datetime.datetime(2099, 1, 5, 2), []
     say = lambda text: lines.append(text.replace("@", f"{at:%Y-%m-%d %H:%M:%S}").replace("#", f"{at:%H:%M:%S}"))
     say("[@] hold taken: x")
@@ -2367,10 +2367,10 @@ def beside_night_cases(tmp, dj):
     with open(os.path.join(top, "logs", "2099-01-05-big.log"), "w") as fh:
         fh.write("\n".join(lines) + "\n")
     hist = hold_eta.history(os.path.join(top, "logs"), "big")
-    a, b = "litert-lm/gpu m/A short-chat|1", "litert-lm/cpu m/A short-chat|1"
-    ok(set(hist["launches"]) == {a, b} and hist["made"] == {f"matrix|{both}": [{a: 6, b: 6}]}
+    a, b, a2, b2 = (f"litert-lm/{x} m/A short-chat{tag}|1" for tag in ("", " beside=v2.0.0") for x in ("gpu", "cpu"))
+    ok(set(hist["launches"]) == {a, b, a2, b2} and hist["made"] == {f"matrix|{both}": [{a: 3, b: 3, a2: 3, b2: 3}]}
        and hist["rounds"] == {f"matrix|{both}": [1800.0]},
-       f"lengths: a launch beside= names goes by its pinned row's label, and a run's length comes with the launches it had "
+       f"lengths: a launch beside= names has a length of its own, and a run's length comes with the launches it had "
        f"({hist['launches'].keys()}; {hist['made']}; {hist['rounds']})")
 
     def start(cells, key="big", **lengths):
@@ -2378,15 +2378,29 @@ def beside_night_cases(tmp, dj):
         stages = hold_eta.plan_stages([("matrix", cells, "x")], dev, key, {**hist, **lengths})
         return hold_eta.Sitting(stages, {**hist, **lengths}).start_length(stages[0])
     grown = {"rounds": {f"matrix|{both}": [1200.0]}, "made": {f"matrix|{both}": [{a: 3, b: 3}]}}
-    shrunk = {"rounds": {f"matrix|{plain}": [2400.0]}, "made": {f"matrix|{plain}": [{a: 6, b: 6}]}}
-    ok([start(both), start(both, **grown), start(both, key="small", **grown), start(plain, **shrunk)] == [1800, 2100, 1500, 1500],
-       f"lengths: rows a list did not have in its newest run are added to that run's length, rows it lost are taken off, "
+    shrunk = {"rounds": {f"matrix|{plain}": [2400.0]}, "made": {f"matrix|{plain}": [{a: 3, b: 3, a2: 3, b2: 3}]}}
+    ok([start(both), start(both, **grown), start(both, key="small", **grown), start(plain, **shrunk)] == [2100, 2400, 1600, 1500],
+       f"lengths: rows a list did not have in its newest run are added to that run's length, with the launch that builds a new "
+       f"line's cache, rows it lost are taken off, "
        f"rows left out on the phone count for neither ({start(both)}, {start(both, **grown)}, "
        f"{start(both, key='small', **grown)}, {start(plain, **shrunk)})")
     reserve = hold_eta.GATE_RESERVE_S
     ok([hold_eta.night_holds(needs, 10000) for needs in ([5000 - reserve] * 3, [20000, 1], [])] == [2, 0, 0]
        and hold_eta.night_holds([1e9], None) == 1,
        "a night holds the runs that end in it, in their order: one too long holds up those after it")
+    week = hold_eta.PhoneWeek.__new__(hold_eta.PhoneWeek)
+    week.lengths, week.anchor, week.room = {"launches": {}, "stages": {}, "rounds": {}, "leads": {}}, hold_eta.Stage("matrix", "x", "anchor", rows=[]), 10000
+    phase = hold_eta.Sitting([week.anchor], week.lengths).start_length(week.anchor)
+    three, whole = (10000 - phase - hold_eta.CAP_WAIT_S - reserve) / 3, 9000.0
+
+    def nights(*runs, groups=None):
+        week.groups = groups or [2] * len(runs)
+        return week.nights([phase + s for s in runs])
+    ok([nights(*runs) for runs in ([three] * 3, [three] * 4, [three, three, three + 1], [20000, 1], [])] == [1, 2, 2, 2, 0],
+       "the nights of a week: the runs of a night follow under one anchor phase, each while it ends in time")
+    # the last short one has no night in the first week: in the next it goes first and shares its night with the other
+    ok([nights(3000.0, *[whole] * 6, 3000.0, groups=[g] * 8) for g in (2, 0, 1)] == [7, 7, 8],
+       "the nights of a week: what one week had no night for begins the next, the every_week lists in their own order")
 
     # the builds and the space of the rows a phone runs
     big, small = ({"platform": "android", "serial": "X", "identifier": k} for k in ("big", "small"))
@@ -3940,7 +3954,7 @@ def gate_deadline_cases(tmp, dj):
         for opt in ("", "ynnpack=0", "ynnpack=1"):
             fh.write(f"android litert-lm org/m short-chat backend=cpu engine-build=a {opt} runs=1\n")
     labels = [rc.launch_label(c) for c in rc.parse_cells(cpu_cells)[1]]
-    planned = [label for label, _, _ in hold_eta.stage_rows(cpu_cells, "android", None)]
+    planned = [row.label for row in hold_eta.stage_rows(cpu_cells, "android", None)]
     sitting = hold_eta.Sitting()
     sitting.feed("[2026-11-02 07:00:00] $ gtimeout --kill-after=60 600 bench matrix cpu.cells --platform android")
     for label, seconds in zip(labels, (0, 10, 30)):
@@ -4064,6 +4078,8 @@ def gate_deadline_cases(tmp, dj):
     stages = hold_eta.plan_stages([("matrix", "matrices/anchors.cells", "anchor"), ("matrix", af, "a"),
                                    ("matrix", b1f, "b1")], sched26["devices"]["s26"], "s26", h, root=HOLD_ETA_DATA)
     # the lengths as they are: what the second reply of a launch adds to them is scripts/test_launch_replies.py's
+    for st in stages:
+        st.replies = {}
     sit = hold_eta.Sitting(stages, {k: v for k, v in h.items() if k not in ("replies", "passes")}, deadline=dl)
     sa, sb = sit.start_length(stages[1]), sit.start_length(stages[2])
     cb = sit.stage_split(stages[2], D.now(), {})[0]
@@ -7554,6 +7570,7 @@ class WeekBench(NightBench):
         self.done, self.took, self.low, self.last = {}, {}, float("inf"), {}
         self.beside, self.stayed = 0, []    # the runs a release beside the pinned one cached in, the nights after which it was there
         self.cut, self.tries = None, {}     # (a list's tag, from when on each run of it loses the hold half way); {campaign: when}
+        self.left_out = {}      # tag: {build: cause} of the rows the job had left out of a run (beside_guard.ENV)
         self.unlabelled = []    # (cells file, marker): a run built this cache though a marker said it was there
         self.known = {}         # what the cells files say of this phone's rows (told_once)
         self.limits = []        # (tag, begin, seconds it needs, the time limit the job gave it) of every weekly run
@@ -7603,10 +7620,11 @@ class WeekBench(NightBench):
             out.append(self.rc.Copy(c.path, c.prefix, local, os.path.basename(local)))
         return out
 
-    def held(self, cells, released=True):
+    def held(self, cells, released=True, out=()):
         """A run of `cells` has been on the phone: its files and the weight caches of its CPU rows, as big as the files or,
         where a footprint was measured (cache_shares), as big as that leaves; and, unless it ran before the release
-        came out (`released`), those of the rows beside them, as big as the files."""
+        came out (`released`), those of the rows beside them, as big as the files. A row of a build in `out` was not
+        launched."""
         files, cached, beside = set(), set(), {}
         for c, repo in self.dj.part_rows(cells, self.dev):
             for f in self.copies(c["model_id"], c["runtime"], c["opts"].get("file"), c["opts"].get("revision"), repo):
@@ -7615,7 +7633,7 @@ class WeekBench(NightBench):
                     self.phone.put(f.path[len(FakePhone.MODELS):], f.local)
                 if c["runtime"] == "litert-lm" and c["opts"].get("backend") == "cpu":
                     cached.add(f.path)
-                    if released and "beside" in c["opts"]:
+                    if released and "beside" in c["opts"] and self.dj.beside_guard.build_of(c) not in out:
                         beside[f.path] = f"{self.rc.ENGINES_DIR}/{c['opts']['engine-build']}"
         for p in cached:
             self.cache(cells, p + "_1_2.xnnpack_cache", int(self.sizes[p] * self.share.get(p, 1.0)), self.rc.litert_marker(p, "litert-lm-cpu", None))
@@ -7701,7 +7719,10 @@ class WeekBench(NightBench):
         missing = [c for c in self.dj.part_copies(cells, self.dev) if c.path not in self.phone.files]
         need = self.need.get(cells, 900)                # a retake's file: a quarter of an hour
         self.pass_time(min(need, timeout_s))
-        self.held(cells)
+        out = json.loads(env.get(self.dj.beside_guard.ENV) or "{}")
+        self.held(cells, out=out)
+        if out:
+            self.left_out[self.tags.get(cells, cells)] = {build: said["cause"] for build, said in out.items()}
         if cells in self.tags:
             self.limits.append((self.tags[cells], begin, need, timeout_s))
         if cells not in self.tags and cells != self.schedule["anchors"]:
@@ -8506,11 +8527,86 @@ def schedule_hours_case(tmp, dj):
        f"({need}, logged {logged})")
 
 
+def beside_hours_case(tmp, dj):
+    """What the lines of a newer release add to a list's time; what a text launch's second reply adds is
+    scripts/test_launch_replies.py's."""
+    with mock.patch.object(dj.hold_eta, "phone_replies", return_value=({}, {})):
+        beside_hours(tmp, dj)
+
+
+def beside_hours(tmp, dj):
+    """A list takes longer with the lines of a newer release in it, by their launches and rests, wherever its time comes from:
+    the hours the schedule gives its pinned rows, the last run on record, or its launches counted."""
+    eta, bench = dj.hold_eta, "native-benchmark-1024x256"
+    rows = {"anchor": "android llama.cpp o/a short-chat anchor=1 runs=3 file=a.gguf",
+            "lm": f"android litert-lm o/m {bench} backend=cpu cooldown=300 file=m.litertlm",
+            "cpp": f"android llama.cpp o/g {bench} cooldown=300 file=g.gguf"}
+    rows |= {"new " + n: f"{rows[n]} engine-build={tag} beside={tag}" for n, tag in (("lm", "v9.9.9"), ("cpp", "b99999"))}
+    pinned, both = ("anchor", "lm", "cpp"), tuple(rows)
+    rest = {"anchor": 360, "lm": 900, "cpp": 1800, "new lm": 900, "new cpp": 1800}    # three runs each, a llama-bench run two launches
+    label = {"lm": f"litert-lm/cpu o/m {bench}|1", "cpp": f"llama.cpp o/g {bench}|1"}
+    label |= {"new lm": f"litert-lm/cpu o/m {bench} beside=v9.9.9|1", "new cpp": f"llama.cpp o/g {bench} beside=b99999|1"}
+    of = lambda names: {"llama.cpp o/a short-chat|3": 1, **{label[n]: 3 for n in names if n in label}}  # noqa: E731
+
+    def takes(names, hours=1.0, last=None, made=pinned, launches=None, out=()):
+        """Minutes the list of these rows is taken to need. `last`: its newest run on record took this long, with `made`.
+        `out`: the builds the run leaves out."""
+        cells = os.path.join(tmp, "beside-hours.cells")
+        with open(cells, "w") as fh:
+            fh.write("".join(rows[n] + "\n" for n in names))
+        key, lengths = f"matrix|{cells}", {"launches": {"other|1": [130.0], **(launches or {})}, "stages": {}, "rounds": {}, "leads": {}}
+        if last:
+            lengths |= {"rounds": {key: [last]}, "made": {key: [of(made)]}}
+        dev = {"extra_cells": [{"cells": cells, "expected_hours": hours}]}
+        s = eta.Sitting(eta.plan_stages([("matrix", cells, "new")], dev, "s26", lengths, out=lambda f: out), lengths)
+        week = eta.PhoneWeek.__new__(eta.PhoneWeek)     # the week a release is planned into asks the same way
+        week.anchor, week.lengths = eta.Stage("matrix", "none", "anchor", rows=[]), lengths
+        old = eta.plan_stages([("matrix", cells, "new")], dev, "s26", lengths)[0]
+        old.rows = [r for r in old.rows if not r.beside]
+        planned = (week.need(old, [r for r in s.stages[0].rows if r.beside])
+                   - eta.Sitting([week.anchor], lengths).start_length(week.anchor))
+        ok(abs(planned - s.start_length(s.stages[0])) < 1,
+           f"a list with {', '.join(names)}: a release is planned with the time the night counts ({planned:.0f} s)")
+        return round(s.start_length(s.stages[0]) / 60, 1)
+
+    share = lambda names, of: round(60 * sum(rest[n] for n in names) / sum(rest[n] for n in of), 1)  # noqa: E731
+    got = {n: takes((*pinned, *more)) for n, more in (("none", ()), ("lm", ("new lm",)), ("cpp", ("new cpp",)), ("both", ("new lm", "new cpp")))}
+    ok(got == {"none": 60.0, "lm": share((*pinned, "new lm"), pinned), "cpp": share((*pinned, "new cpp"), pinned), "both": share(both, pinned)}
+       and got["both"] > got["cpp"] > got["lm"] > 60, f"the schedule's hours are the pinned rows': a newer release's lines come on top, "
+       f"at the pace of the others, a llama-bench line with its two rests ({got})")
+    ok(takes(both, last=3600.0) == got["both"] and takes(both, last=7200.0, made=both) == 120.0
+       and takes(pinned, last=3600.0 * 5760 / 3060, made=both) == 60.0,
+       "a run on record counts as it is only for the lines it had: new ones are added, those that went are taken off")
+    ok(takes((*pinned, "new lm"), hours=3.0, launches={label["lm"]: [700.0]}) == 180 + 3 * 700 / 60,
+       "a line whose launches were measured is added with their length")
+    # what the release did changes nothing about the pinned rows, and is bounded
+    known, slow, new = {label[n]: [600.0] for n in ("lm", "cpp")}, {label["new lm"]: [3000.0]}, (*pinned, "new lm")
+    build, budget = "litert-lm/v9.9.9", dj.beside_guard.SLOW_BUDGET_S
+    well = (3600 + 3 * 600) / 60
+    got = [takes(new, hours=2.0, launches=known), takes(new, hours=2.0, launches={**known, label["new lm"]: [5.0]}),
+        takes(new, hours=2.0, launches={**known, **slow}), takes(new, hours=2.0, last=7200 + 3 * 3000.0, made=new, launches={**known, **slow})]
+    ok(got == [60 + well, 60 + well] + [round(60 + well + budget / 60, 1)] * 2,
+       f"a release that ends at once is planned as long as its pinned rows, a slow one no longer than the run lets it be ({got})")
+    ok(takes(both, hours=2.0, launches={**known, **slow, label["new cpp"]: [3000.0]}) == 120 + 2 * 3 * 600 / 60 + budget / 60,
+       "two slow releases in a list have one budget together")
+    ok([takes(pinned, hours=2.0, launches={**known, **slow}), takes(pinned, hours=0.1, last=7200 + 3 * 3000.0, made=new, launches={**known, **slow}),
+        takes(pinned, hours=0.1, last=7200 + 3 * 5.0, made=new, launches={**known, label["new lm"]: [5.0]}),
+        takes(new, hours=2.0, launches={**known, **slow}, out=(build,)),
+        takes(new, hours=0.1, last=7200 + 3 * 3000.0, made=new, launches={**known, **slow}, out=(build,))] == [120.0] * 5,
+       "the pinned rows' time stays the same after a slow release or one that ended at once, and a build that is left out takes none")
+    one = {"llama.cpp o/a short-chat|1": [300.0]}
+    ok(takes(pinned, hours=0.1, launches=one) == takes(pinned, hours=0.1, launches={**one, **slow}) > 6,
+       "a pinned launch that nobody has measured is taken at the median of the pinned ones, whatever a release took")
+    short = {k: [50.0] for k in label.values()}
+    ok(takes(both, hours=0.1, last=600.0, made=both, launches=short) == round(sum(rest.values()) / 60, 1),
+       "no list is taken to be shorter than its launches rest, whatever its records say")
+
+
 def rest_seconds(dj, cells, key):
     """Seconds of cooldown the rows of a cells file make on a phone: before every launch, a llama-bench run being two."""
     return sum(int(c["opts"].get("runs", "3")) * int(c["opts"].get("cooldown", "120"))
                * (2 if c["runtime"] == "llama.cpp" and c["task"].startswith("native-benchmark") else 1)
-               for c in dj.hold_eta.load_cells(os.path.join(ROOT, cells))
+               for c in dj.hold_eta.load_cells(cells)
                if c["platform"] == "android" and not c["exclude"] and key not in c["exclude_on"])
 
 
@@ -8544,8 +8640,9 @@ def whole_weeks(tmp, dj, share=0, shares=1):
     for (key, free, never, retake, lost), released in rows[share::shares]:
         name = f"{key}-{free:g}{'-retake' if retake else ''}{'' if lost is None else '-lost'}{'-released' if released else ''}"
         w = WeekBench(tmp, dj, key, "week-" + name, free, ("t",), released[0] if released else alone)
-        short = {tag: (round(w.need[f]), rest_seconds(dj, f, key)) for f, tag in w.tags.items()
-                 if w.need[f] < rest_seconds(dj, f, key)}
+        # of the lists this week runs: the repository's own have the lines of a newer release while one runs beside the pin
+        rest = {f: rest_seconds(dj, os.path.join(w.base, f), key) for f in w.tags}
+        short = {tag: (round(w.need[f]), rest[f]) for f, tag in w.tags.items() if w.need[f] < rest[f]}
         ok(not short, f"week: {name}: no run is taken to be shorter than its cooldowns alone ({short})")
         w.red = retake
         got, floor = [], dj.free_floor_gb(w.dev)
@@ -8571,13 +8668,16 @@ def whole_weeks(tmp, dj, share=0, shares=1):
            and not set.intersection(*lefts) and all(set(never) <= set(left) for _, left in got)
            and not (full and any(lefts[1:])) and (lost is not None or not any(weekly & left for left in lefts))
            and (not released or released[1][key]["lines"] > 0 and w.beside > 0) and not w.unlabelled and not w.stayed
-           and w.limits and not w.tight(),
+           and w.limits and not w.tight()
+           # where only the caches of the lines beside have no room, a run comes without those lines (§18)
+           and (released or not w.left_out)
+           and all(set(out.values()) == {dj.beside_guard.NO_ROOM} for out in w.left_out.values()),
            f"week: {name}: {len(got)} in a row{'' if lost is None else ', each with a night lost'}, every run"
            f"{' but ' + ', '.join(never) if never else ''} at least once{' and the weekly lists in each' if lost is None else ''}"
            f"{', all from the second on' if full else ''}, each with its files there before {opens}, the phone never under its floor, "
            f"every weight cache built again labelled so "
            f"({[left for _, left in got]}; {w.low:.1f} GB; not labelled: {sorted(set(w.unlabelled))}), each with a time limit "
-           f"that holds it ({w.tight()})")
+           f"that holds it ({w.tight()}); without the lines beside: {w.left_out or 'none'}")
         if retake:
             again = w.took.get("retake") or [(None, None, None)]
             ok(len(again) == 1 and again[0][2] == 0 and w.retakes() == ["done"]
@@ -11083,6 +11183,7 @@ def night_cases(tmp, dj):
 # lost from GROUPS is still here, and the test then ends with 2.
 MUST_RUN = """
 beside_count_cases
+beside_hours_case
 beside_night_cases
 cache_marker_cases
 choice_cases
@@ -11146,7 +11247,7 @@ GROUPS = {
     "pause": (pause_cases, told_cases, host_step_cases, owed_cases),
     "choice": (choice_cases, hold_estimate_cases),      # the second reads the first one's cells files
     **{f"weeks-{n + 1}": (functools.partial(whole_weeks, share=n, shares=WEEK_SHARES),) for n in range(WEEK_SHARES)},
-    "nights": (part_cases, gone_list_cases, week_cases, room_cases, retake_cases, window_cases, schedule_hours_case,
+    "nights": (part_cases, gone_list_cases, week_cases, room_cases, retake_cases, window_cases, schedule_hours_case, beside_hours_case,
                night_cases, for_now_cases, native_hours_case, list_limit_cases, native_nights,
                turns_case),
     "parts": (beside_count_cases, parts_cases, comparison_sitting_cases, comparison_twice_case, beside_night_cases,

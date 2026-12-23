@@ -148,6 +148,26 @@ class Lists(unittest.TestCase):
         st, sitting = self.plan([row], {f"{label}|1": now}, passes=2, rounds=1500, hours=1.0)
         self.assertEqual(sitting.start_length(st), 1500)
 
+    def test_with_the_lines_of_a_newer_release(self):
+        """A line beside its pinned row replies as often as that one, and builds a cache of its own."""
+        row, label = f"litert-lm {Q17} short-chat backend=cpu", f"litert-lm/cpu {Q17} short-chat"
+        rows, now = [row, f"{row} engine-build=v9.9.9 beside=v9.9.9"], 173 + 53 + 120
+        for more, whole, caches in (
+                (dict(rounds=60 + 3 * 173, runs={f"{label}|1": 3}), 6 * now, 2 * now),      # a log from before the line came
+                (dict(rounds=60 + 3 * now, runs={f"{label}|1": 3}, passes=2), 6 * now, 0)):
+            st, sitting = self.plan(rows, {f"{label}|1": 173 if "passes" not in more else now}, **more)
+            self.assertEqual(sitting.start_length(st) - sitting._builds(st, {}), 60 + whole, more)
+            alone = st.with_rows([r for r in st.rows if not r.beside])
+            self.assertEqual(sitting.run_lengths(alone)[0] - sitting._builds(alone, {}), 60 + whole / 2, more)
+            self.assertEqual(sitting.beside_growth(st), sitting.start_length(st) / sitting.run_lengths(alone)[0], more)
+            self.assertEqual(sitting._builds(alone, {}) * 2, caches, more)
+        # hours written for the pinned row, no log: the line takes as long as the row does by them
+        st, sitting = self.plan(rows, {}, hours=1.0)
+        self.assertEqual(sitting.start_length(st) - sitting._builds(st, {}), 2 * (3600 + 3 * (180 + 120)))
+        # no run is shorter than its rests, those between two replies among them
+        st, sitting = self.plan(rows, {f"{label}|1": 5}, passes=2, rounds=30)
+        self.assertEqual(sitting.start_length(st), 6 * (120 + 120))
+
     def test_another_rest_or_another_number_of_replies(self):
         row, label = f"litert-lm {Q17} short-chat backend=cpu", f"litert-lm/cpu {Q17} short-chat"
         for what, value, takes in (("SECOND_PASS_REST", 30, 173 + 53 + 30), ("PASSES", 3, 173 + 2 * (53 + 120)), ("TWO_PASS", False, 173)):
@@ -194,6 +214,32 @@ class Lists(unittest.TestCase):
         self.assertGreater(sitting._builds(st, {}), 0)
         launch.end, launch.passes = at, 2
         self.assertEqual(sitting._builds(st, {}), 0)
+
+    def test_the_lines_of_a_newer_release_build_theirs_in_every_run(self):
+        """The job deletes a newer release's caches after each run, so no log says that they are there."""
+        row, label = f"litert-lm {Q17} short-chat backend=cpu", f"litert-lm/cpu {Q17} short-chat"
+        line, lengths = f"{row} engine-build=v9.9.9 beside=v9.9.9", {f"{label}|1": 346}
+        st, sitting = self.plan([row, line], lengths, passes=2, rounds=2500)
+        self.assertEqual((sitting._builds(st, {}), sitting.start_length(st)), (346, 2500), "a run that had the line built it then")
+        st, sitting = self.plan([row, line], lengths, passes=2, rounds=1098, runs={f"{label}|1": 3})
+        self.assertEqual(sitting.start_length(st), 1098 + 3 * 346 + 346)
+        # and those a release would bring into a list are planned the same way
+        st, sitting = self.plan([row], lengths, passes=2, rounds=1050)
+        week = hold_eta.PhoneWeek.__new__(hold_eta.PhoneWeek)
+        week.anchor, week.lengths = hold_eta.Stage("matrix", "none", "anchor", rows=[]), sitting.hist
+        opts = {"backend": "cpu", "engine-build": "v9.9.9", "beside": "v9.9.9"}
+        lines = [hold_eta.launch_row("android", "litert-lm", Q17, "short-chat", opts)]
+        self.assertEqual(week.need(st, lines) - week.need(st), 3 * 346 + 346)
+
+    def test_a_launch_that_built_a_cache_is_no_longer_owed(self):
+        """The runner makes one more launch with it and says "run 1/2": the row has had its launch of the round."""
+        row, label = f"litert-lm {Q17} short-chat backend=cpu", f"litert-lm/cpu {Q17} short-chat"
+        st, sitting = self.plan([row], {f"{label}|1": 346}, passes=2)
+        at = datetime.datetime(2026, 12, 28, 2)
+        st.start, st.rounds = at, 1
+        st.launches.append(hold_eta.Launch(label, at, 2, False))
+        st.launches[-1].end = at + datetime.timedelta(seconds=692)
+        self.assertEqual(sitting.stage_split(st, at + datetime.timedelta(seconds=692), {})[0], 2 * 346)
 
     def test_a_phones_week(self):
         """A run of the week with its anchor phase (what scripts/version_trigger.py asks) is as long as the job takes it."""

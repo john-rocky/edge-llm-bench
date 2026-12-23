@@ -71,6 +71,8 @@ SLOW_TIMES, ENOUGH = 2, 3
 DAY = 9, 20                 # a sitting that starts from 09:00 until 20:00 is one by day (period_of)
 CRASHES = 3
 NIGHTS = 2
+# the flags (conditions.protocolFlags) of a launch that loaded an engine's library out of another build, or did not say which
+OTHER_PART = re.compile("engine-part-(of-another-build|not-said)")
 NEW_NIGHT_H = 12            # a new night begins with the first sitting at least this long after the first one of the night before
 CRASHED, HUNG, SLOW = "crashed", "hung", "slow"
 SPENT = "budget-spent"      # nothing held against the build: the newer releases had their time of the night
@@ -237,10 +239,11 @@ class Guard:
         bad = next((c["exitCode"] for c in said if c.get("exitCode") not in (0, None)), None)
         crashed = rc != 0 and (not records or bad is not None)      # else it ran to its end, whatever its reply was
         seconds = max(map(worked, said), default=0)     # two passes of one launch are two records
+        mixed = any(OTHER_PART.match(flag) for c in said for flag in c.get("protocolFlags") or ())
         if seconds and not (build is None and crashed):
             speeds = {c.get("iterationIndex") or 1: (r.get("metrics") or {}).get("decodeTokensPerSecond")
                       for c, r in zip(said, records) if worked(c) == seconds}
-            self.timed.append((row, seconds, {n: speed for n, speed in speeds.items() if speed}))
+            self.timed.append((row, seconds, {} if mixed else {n: speed for n, speed in speeds.items() if speed}))
         elif build is not None and rc != PIN_MISMATCH:
             self.timed.append((row, (limit if rc in (CUT, ENGINE_STAYS) else took) or 0, {}))
         after, self.after = self.after, None
@@ -285,8 +288,10 @@ class Guard:
                                     over=round(used["over"]) if used["over"] > 0 else None)
 
     def _slower(self, build):
-        """[(how many times as long as the pinned launch beside it, whether it fell)] of this build's launches that replied."""
-        return [(round(launch[1] / beside[1], 2), self._fell(launch)) for launch, beside in self._pairs(build) if launch[2]]
+        """[(how many times as long as the pinned launch beside it, whether it fell)] of this build's launches that replied. A launch
+        that loaded a library of another build (OTHER_PART) says nothing of the release, whichever of the two it was; its
+        time counts all the same."""
+        return [(round(launch[1] / beside[1], 2), self._fell(launch)) for launch, beside in self._pairs(build) if launch[2] and beside[2]]
 
     def over(self, build):
         """Seconds the launches of this build took in this run beyond as many of their pinned rows."""
@@ -294,14 +299,14 @@ class Guard:
 
     def _pairs(self, build):
         """(a launch of this build, the pinned launch beside it) each: launch by launch, so that a phone that slows down in a
-        later round slows both. A pinned launch that fell is passed over; one that is still to come counts as the newest one
+        later round slows both. A pinned launch that fell or says nothing of its release is passed over; one that is still to come counts as the newest one
         before it."""
         pinned_ones = [launch for launch in self.timed if build_of(launch[0]) is None]
         for row in self.rows:
             if build_of(row) == build:
                 own = [launch for launch in self.timed if launch[0] is row]
                 pinned = [launch for launch in pinned_ones if self.same(launch[0]) == self.same(row)]
-                pinned = [launch for launch in pinned if not self._fell(launch)] or pinned
+                pinned = [launch for launch in pinned if launch[2] and not self._fell(launch)] or pinned
                 yield from zip(own, pinned + pinned[-1:] * len(own))
 
     def _fell(self, launch):
@@ -396,9 +401,12 @@ def nights(starts):
 
 
 def last_of(bad, well):
-    """The last of the first NIGHTS nights in `bad` with none of `well` between them; None when there are not so many."""
-    bad = sorted(bad)
-    return next((end for first, end in zip(bad, bad[NIGHTS - 1:]) if not any(first < n < end for n in well)), None)
+    """The last of the first NIGHTS nights in `bad` ({night: the starts of its sittings that say so}) with none of `well` between
+    them and NEW_NIGHT_H from the first start to the last: a sitting by day can begin a night of its own a few hours after
+    another night. None when there are not so many."""
+    order = sorted(bad)
+    return next((end for first, end in zip(order, order[NIGHTS - 1:]) if not any(first < n < end for n in well)
+                 and max(bad[end]) - min(bad[first]) >= datetime.timedelta(hours=NEW_NIGHT_H)), None)
 
 
 def total(used):
@@ -442,7 +450,7 @@ def lines_of(session, key):
 
 def _by_night(sessions, now):
     """(the readable sessions in order, the night of each, the night of `now`, [(when, words)] of the --try-beside, {period_of:
-    {build: {"night", "day", "tag", "over", "slower"}}} put together from the BESIDE_TIME lines). How slow a build was before a
+    {build: {"night", "started", "tag", "over", "slower"}}} put together from the BESIDE_TIME lines). How slow a build was before a
     --try-beside that names it is not in there, the time it used is."""
     sessions = sorted((s for s in sessions if isinstance(s, dict) and moment(s.get("started"))), key=lambda s: s["started"])
     *night_of, tonight = nights([moment(s["started"]) for s in sessions] + [now or datetime.datetime.now()])
@@ -452,7 +460,7 @@ def _by_night(sessions, now):
         for m in filter(None, map(TIME.match, newest(lines_of(s, "beside")))):
             of = times.setdefault(period_of(moment(s["started"])), {}).setdefault(m[1], {"over": 0, "slower": []})
             again = any(t > s["started"] and named(m[1], words) for t, words in tries)
-            of.update(night=night, day=s["started"][:10], tag=m[2], over=of["over"] + int(m[4]),
+            of.update(night=night, started=s["started"], tag=m[2], over=of["over"] + int(m[4]),
                       slower=of["slower"] + ([] if again else read_slower(m[5])))
     return sessions, night_of, tonight, tries, times
 
@@ -485,14 +493,14 @@ def left_out_before(sessions, now=None):
     Read are the lines of rows that a sitting left out by itself ("skipped"); one that was left out because of an earlier
     sitting (since=) says nothing new, and only the causes that are the release's own (LASTING) last. Out for the rest of the
     night: a build that hung in it, was too slow, took the next launch along, or crashed on CRASHES different rows, in one of
-    its sittings or in several. Out for good: one left out for the same cause on NIGHTS nights without a night between them in
-    which it ran whole ("beside", Guard.whole) and was left out of nothing. What was before a --try-beside no longer counts for
+    its sittings or in several. Out for good: one left out for the same cause on NIGHTS nights, NEW_NIGHT_H apart, without a
+    night between them in which it ran whole ("beside", Guard.whole) and was left out of nothing. What was before a --try-beside no longer counts for
     the builds it names. since: the day of the sitting that left it out.
 
     Slow is told by the night's times (Guard.times), not by those lines: the last launch of a build can use the time up and leave
     no row of it to leave out. A night in which it was as slow and the time was enough is none that went well."""
     sessions, night_of, tonight, tries, times = _by_night(sessions, now)
-    seen = {}       # (build, cause) -> {night: [(the day, a line that says so)]}
+    seen = {}       # (build, cause) -> {night: [(the sitting's start, a line that says so)]}
     whole = {}      # build -> the nights in which it ran whole in a sitting
     for s, night in zip(sessions, night_of):
         for ran in filter(None, map(WHOLE.match, lines_of(s, "beside"))):
@@ -500,7 +508,7 @@ def left_out_before(sessions, now=None):
         for said in filter(None, map(read_line, lines_of(s, "skipped"))):
             if said["cause"] in (CRASHED, HUNG) and "since" not in said and not any(
                     t > s["started"] and named(said["build"], words) for t, words in tries):
-                seen.setdefault((said["build"], said["cause"]), {}).setdefault(night, []).append((s["started"][:10], said))
+                seen.setdefault((said["build"], said["cause"]), {}).setdefault(night, []).append((s["started"], said))
     slow = {}       # build -> the nights in which it was slow, whether their time was used up or not
     for period, builds in times.items():
         for build, of in builds.items():
@@ -508,7 +516,7 @@ def left_out_before(sessions, now=None):
                 slow.setdefault(build, set()).add(of["night"])
                 if total(builds) > SLOW_BUDGET_S:
                     seen.setdefault((build, SLOW), {}).setdefault(of["night"], []).append(
-                        (of["day"], {"beside": of["tag"], "over": of["over"]}))
+                        (of["started"], {"beside": of["tag"], "over": of["over"]}))
     out = {}
     for (build, cause), found in seen.items():
         well = whole.get(build, set()) - {n for (b, _), at in seen.items() if b == build for n in at}
@@ -516,11 +524,11 @@ def left_out_before(sessions, now=None):
         if cause == CRASHED:
             found = {n: told for n, told in found.items() if any("next" in d for _, d in told) or len({
                 (d["arm"], d["model"], d["task"], d.get("regime")) for _, d in told if d.get("launches") != "0"}) >= CRASHES}
-        last = last_of(found, well)
+        last = last_of({n: [moment(at) for at, _ in told] for n, told in found.items()}, well)
         for_good, night = last is not None, tonight if last is None else last
         if night in found and (build not in out or for_good and not out[build]["for_good"]):
-            day, said = found[night][0]
-            out[build] = {"cause": cause, "exit": said.get("exit"), "since": day, "for_good": for_good, "tag": said["beside"],
+            at, said = found[night][0]
+            out[build] = {"cause": cause, "exit": said.get("exit"), "since": at[:10], "for_good": for_good, "tag": said["beside"],
                           **({"over": said["over"]} if said.get("over") else {})}
     return out
 

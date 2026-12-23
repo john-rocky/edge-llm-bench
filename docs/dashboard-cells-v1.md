@@ -303,6 +303,10 @@ Every reader of a table's file gets the row's context from `load_cells` (`script
 under `context_on` the devices where the row still stands for the older one. The files that a device runs name the new context
 alone. Without the option, a device that was not measured with the new context has an empty row.
 
+On the phones a newer release that hangs, crashes or is not there never costs the pinned rows a launch: its rows are left out
+(`CELL_LEFT_OUT` in SKIPPED.txt), for the run, the night or for good
+([dashboard-recurring-job-v1.md](dashboard-recurring-job-v1.md) §18).
+
 ### MLX in two versions in one session (mlx-lm, 2026-12-23)
 
 The `mlx-lm` arm runs Python MLX (mlx, mlx-metal, mlx-lm) on the Mac GPU through `scripts/mlxlm_mac.py`, so a newer

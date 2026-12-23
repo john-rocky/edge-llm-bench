@@ -352,6 +352,22 @@ class Runner(unittest.TestCase):
         guard.launched(cell, 0, [record(900, 1, 0.3), record(900, 2, 0.4), record(200, 1, 20), record(200, 2, 21)])
         self.assertEqual([launch[1:] for launch in guard.timed], [(900, {1: 0.3, 2: 0.4})])
 
+    def test_a_launch_with_a_library_of_another_build_is_no_measure(self):
+        """Such a launch keeps its number and is compared with nothing: it makes no release slow, and its time is used all the same."""
+        def times(new=(), old=(), flag="engine-part-of-another-build-b11469"):
+            said, rows = [], rc.parse_cells(self.file(pairs("ABCD")))[1]
+            guard = bg.Guard(rows, said.append, rc.arm_of, lambda c: rc.cell_id(rc.pinned_row(c), True))
+            for n in range(4):
+                for row, took, marked in ((rows[2 * n], 100.0, n in old), (rows[2 * n + 1], 700.0, n in new)):
+                    guard.launched(row, 0, [{"conditions": {"exitCode": 0, "elapsedSeconds": took, "protocolFlags": [flag] if marked else []},
+                                             "metrics": {"decodeTokensPerSecond": 20.0}}])
+            return list(guard.times())[-1].split("over=")[1], {bg.read_line(ln)["cause"] for ln in said}
+        self.assertEqual(times(), ("2400 slower=7.00,7.00,7.00,7.00", {"slow"}))
+        self.assertEqual(times(new=(0, 1)), ("2400 slower=7.00,7.00", {"budget-spent"}))
+        self.assertEqual(times(new=(0, 1, 2, 3), flag="engine-part-not-said"), ("2400 slower=", {"budget-spent"}))
+        self.assertEqual(times(old=(0, 1, 2, 3)), ("2400 slower=", {"budget-spent"}), "the pinned launch beside it was the one")
+        self.assertEqual(times(new=(0, 1, 2, 3), flag="engine-part-unread")[1], {"slow"}, "only a remark")
+
     def test_a_release_that_always_falls_is_slow(self):
         def slower(times, **more):
             """A run where every launch of the release takes that many times as long as the pinned row's 75 s a reply."""
@@ -919,6 +935,26 @@ class TheNightsBefore(unittest.TestCase):
         self.assertEqual([bool(self.out(slow, now=at(f"2026-12-26 {t}"))) for t in ("12:30", "14:30")], [True, False])
         # a sitting by day before it does not cut a night in two
         self.assertEqual(bg.nights([at(f"2026-12-{t}") for t in ("26 12:30", "26 22:00", "27 01:00", "27 09:00", "28 01:00")]), [0, 0, 0, 1, 2])
+
+    def test_two_nights_a_few_hours_apart_are_not_for_good(self):
+        """After a sitting on a Saturday afternoon the one on Sunday at 09:00 begins a night, seven hours after the night's."""
+        def at(day, clock):
+            return f"2026-12-{day} {clock}:00"
+        before = [self.sitting(at(26, clock)) for clock in ("02:00", "14:30")]
+        for cause in ("hung", "slow"):
+            def bad(when):
+                return self.times(when, 4, build="v9.9.9", times=4) if cause == "slow" else self.sitting(when, cause)
+            first, second = bad(at(27, "02:00")), bad(at(27, "09:00"))
+            self.assertEqual(bg.nights([bg.moment(s["started"]) for s in (*before, first, second)]), [0, 1, 1, 2])
+            out = self.out(*before, first, second, now=datetime.datetime(2026, 12, 27, 12, 0))
+            self.assertEqual([(v["cause"], v["for_good"]) for v in out.values()], [(cause, False)])     # for the rest of that day's
+            self.assertEqual(self.out(*before, first, second, now=datetime.datetime(2026, 12, 28, 2, 0)), {})
+            # the same again the next night: that is twelve hours and more after the one by day
+            out = self.out(*before, first, second, bad(at(28, "02:00")), now=datetime.datetime(2026, 12, 29, 2, 0))
+            self.assertEqual([(v["cause"], v["for_good"], v["since"]) for v in out.values()], [(cause, True, "2026-12-28")])
+            # a night with a second bad sitting late enough decides it by that one
+            out = self.out(*before, first, second, bad(at(27, "19:00")), now=datetime.datetime(2026, 12, 29, 2, 0))
+            self.assertEqual([v["for_good"] for v in out.values()], [True], cause)
 
     def test_the_rest_of_the_same_night(self):
         for cause, rest in (("crashed", True), ("hung", True), ("slow", True), ("budget-spent", False), ("not-on-the-phone", False),

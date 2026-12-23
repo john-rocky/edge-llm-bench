@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Post-capture gate for one cell: SHORT / DEAD / DEGENERATE / HOT / SPREAD / COLLAPSE / LEVEL / OK.
+"""Post-capture gate for one cell: SHORT / DEAD / DEGENERATE / HOT / SPREAD / COLLAPSE / FELL / LEVEL / OK.
 
 Automates the two flags the protocol already defines, instead of leaving them
 to the operator's eye between cells (fairness cold-warm-split thermal guard;
@@ -35,6 +35,14 @@ spread-rule, same 5% bar as render_leaderboard):
                    flag every capture. --no-spread puts the warm runs under
                    this bar too, in place of SPREAD (the Android runner's
                    CPU cells).
+  FELL <n> <pct>   only with --history (earlier records of this phone, runtime and
+                   model file, any task): n of the judged runs replied at a
+                   small share of what the same file does on the same phone
+                   (fell(), below); <pct> = the lowest share. COLLAPSE cannot
+                   see a capture whose runs all fell: Gemma 4 E4B, llama.cpp
+                   b11721, Pixel 11 Pro, 1K text, 2026-10-27 and 2026-11-13,
+                   0.4-1.2 tok/s in all six launches, 11-12 in the short chat.
+                   A row with a fallen launch gets no order and says so.
   LEVEL <pct>      only with --previous (the quarantined capture this retry
                    replaces): the retry's judged median under half the
                    median of the previous capture's un-collapsed runs (those
@@ -89,6 +97,8 @@ import sys
 
 DEGENERATE_RATIO = 0.5  # distinct / total 6-grams below this: a repetition loop (methodology/fairness-rules.md, section 4)
 DEGENERATE_MIN_CHARS = 60   # shorter samples are not judged (too few n-grams)
+FELL_SAME_TASK = 0.30       # fell(): the bar against the same task's launches
+FELL_OTHER_TASK = 0.15      # fell(): the bar against the file's other tasks (healthy long inputs reply at 0.23-2.5 times a short one)
 OK_THERMAL = "nominal"      # the default --ok-thermal (comma list); compare.py reads the same value
 
 
@@ -133,6 +143,58 @@ def decodes(recs, warm_only):
             if m.get("decodeTokensPerSecond") and (not warm_only or not m.get("coldRun"))]
 
 
+def upper_quarter(values):
+    v = sorted(values)
+    return v[min(len(v) - 1, int(0.75 * len(v)))]
+
+
+def fell(reply, same_task, other_tasks=()):
+    """The share of its reference a fallen launch replied at, or None for a launch that did not fall.
+
+    A launch fell when its reply ran under FELL_SAME_TASK of the upper quarter of the other launches of
+    the same phone, runtime, model file, task and context, or under FELL_OTHER_TASK of the upper quarter
+    of one of the file's other tasks. same_task: reply speeds; other_tasks: one list of speeds a task.
+    Hand over this sitting's launches and earlier ones, never later ones: a release that replies eight
+    times as fast (LiteRT-LM v0.19.0 to v0.21.0, Qwen3 0.6B, Galaxy S26) would turn every row before it
+    into a fall. The upper quarter, not the median: in some sittings most launches fell. A list of one
+    value is no reference."""
+    shares = [(reply / upper_quarter(v), bar)
+              for v, bar in [(same_task, FELL_SAME_TASK)] + [(o, FELL_OTHER_TASK) for o in other_tasks]
+              if len(v) >= 2]
+    low = [share for share, bar in shares if share < bar]
+    return min(low) if low else None
+
+
+def fell_key(r):
+    """The phone, runtime and model file a launch is compared within, and its task and context. Not the engine build: the build
+    has to go in here before anybody passes --history with a newer release beside the pinned one, or a release that is slow
+    counts as one whose launches fell."""
+    model = r.get("model") or {}
+    who = ((r.get("device") or {}).get("modelIdentifier"), r.get("runtime"), model.get("id"),
+           model.get("file") or model.get("primaryFile"))
+    return who, (r.get("task"), (r.get("conditions") or {}).get("contextTokens"))
+
+
+def fallen_runs(recs, history):
+    """fell() for each record of a capture: against its other records and the `history` records from
+    before the capture began. A warm pass and a cold one are never compared."""
+    begin = min((r.get("timestamp") or "") for r in recs)
+    pool = list(recs) + [h for h in history if (h.get("timestamp") or "") < begin]
+    out = []
+    for r in recs:
+        who, cell = fell_key(r)
+        cold = bool(r["metrics"].get("coldRun"))
+        by_task = {}
+        for h in pool:
+            m = h.get("metrics") or {}
+            if h is r or fell_key(h)[0] != who or bool(m.get("coldRun")) != cold:
+                continue
+            if m.get("decodeTokensPerSecond"):
+                by_task.setdefault(fell_key(h)[1], []).append(m["decodeTokensPerSecond"])
+        out.append(fell(r["metrics"]["decodeTokensPerSecond"], by_task.pop(cell, []), by_task.values()))
+    return out
+
+
 def reference_level(previous, warm_basis):
     """Median of the previous capture's un-collapsed runs (at or above half
     its fastest) on the retry's basis, or None when nothing is judgeable."""
@@ -155,6 +217,9 @@ def main():
     ap.add_argument("--previous", nargs="*", default=[],
                     help="records of the quarantined capture this retry replaces "
                          "(.json files, or one .jsonl); enables LEVEL")
+    ap.add_argument("--history", nargs="*", default=[],
+                    help="earlier records of the same phone, runtime and model file, any task "
+                         "(.json files, or one .jsonl); enables FELL")
     ap.add_argument("--basis", choices=("auto", "cold", "counted"), default="auto",
                     help="cold = judge only the coldRun records (one per two-iteration "
                          "launch; the Android runner's context-prompt cells); counted = only the "
@@ -212,6 +277,16 @@ def main():
                 low = min(min(cold) / med, med / max(cold))
                 if low < 0.5:
                     flagged = flagged or f"COLLAPSE {low * 100:.0f}"
+    if a.history:
+        one = len(a.history) == 1 and a.history[0].endswith(".jsonl")
+        try:
+            history = load_records(a.history[0] if one else None, [] if one else a.history)
+        except (OSError, json.JSONDecodeError) as e:
+            print(f"HISTORY_ERROR {e.__class__.__name__}")  # an unread history is no pass
+            return 1
+        low = [s for s in fallen_runs(recs, history) if s is not None]
+        if low:
+            flagged = flagged or f"FELL {len(low)} {min(low) * 100:.0f}"
     if a.previous:
         # a retry judged on its own runs passes when it is uniformly slow;
         # its level is judged once, here, on the capture it replaces

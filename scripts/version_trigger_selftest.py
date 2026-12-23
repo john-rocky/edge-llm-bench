@@ -813,7 +813,7 @@ def phone_weeks(temp, case):
             *_, phones = tree(f"late-{spare}", {"pixel8a": 1500, "s26": 2300})
         assert phones["s26"]["runs"].keys() == runs, (spare, phones["s26"])
     case("a run with lines beside has a quarter of an hour to spare in its night")
-    _, _, _, _, _, phones = tree("full", {"pixel8a": 900, "s26": 1700}, longs=5)
+    _, _, _, _, _, phones = tree("full", {"pixel8a": 900, "s26": 1750}, longs=5)
     assert (phones["s26"]["nights"], phones["s26"]["left_out"]) == ([7, 7], [
         "native: litert-lm-cpu example/other native-benchmark-1024x256 (the week would take more than 7 nights)",
         "t: litert-lm-gpu example/gpu short-chat (the run would not end in one night)"]), phones["s26"]
