@@ -99,13 +99,14 @@ each table is a drift reference with no claim about bits, and needs none of the 
 from `models/extra-catalog.json` (`BENCH_EXTRA_CATALOG`), so a new model needs no new app build unless its
 architecture does.
 
-The Mac part k rungs are generated from the weekly Mac rows in their existing order, one model at a time. Each
-sitting budgets 30 minutes, allowing four minutes for its anchors and other sitting overhead and charging each row
-its estimated time (scaled by its `runs`) plus its cooldown (30 seconds by default). A model without a measured
-estimate uses one minute per billion parameters rounded up for a four-run row below 10B. At 10B or above, or with
-unknown parameter count, it gets one payload row per rung until measured. A row that alone exceeds the budget also
-gets its own rung. These are planning estimates that can change with runtime builds, model files and retries.
-When a model needs multiple rungs, their names gain `-1`, `-2`, etc. in table order. Each starts with the matrix anchor.
+**The Mac's run of this table comes in short pieces.** One run of all of `matrices/dashboard-tracked-v1-mac.cells`
+takes many hours. So `write` also writes `matrices/rungs/m4max-k-<model>.cells`, one file for each model: first a small
+reference measurement, the same in every file, that shows how fast the Mac is at that time, then the model's rows in the
+table's order. Each file is meant to run in about 30 minutes, so that it fits between other work and a run that breaks
+off costs little. A model that needs longer gets the files `-1`, `-2` and so on. The times are estimates, from the
+slowest row measured so far (`mac_row_minutes`), else from the model's size; a model with no measured time and 10 billion
+parameters or more, or of unknown size, gets one file for each row. In `ops/dashboard-v1/schedule.json` these files are
+part `k` of the Mac's week.
 
 The Android table is also written in parts, `matrices/dashboard-tracked-v1-android-<n>.cells`, for the phones that
 cannot hold all of its files at once. `devices.<phone>.part_gb` is the room one part may take on that phone, in GB: its
