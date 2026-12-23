@@ -23,7 +23,7 @@ from names import RUNTIMES, file_name, model_name, own_build, runtime_of, same_v
 from records import PLATFORMS, SPEED_TASK, beside_of, file_of, platform_of, read_json, row_of
 import prompt_clock
 from regression_rule import SPREAD_FLAG, apply_verdicts, change_verdict
-from regression_watch import diff_pct, harness_of, link_previous, measured_beside, regression_value, version_before
+from regression_watch import OTHER_FILE, diff_pct, harness_of, link_previous, measured_beside, regression_value, version_before
 from render_leaderboard import first_full_pass, headline_state, on_lab_phone, same_start, slowed_start
 from run_flags import told_words
 from standings import BETTER, METRICS, SPEEDS, build_lines, build_rows, last_run, later_answers, mark_newest, order, order_of, stand_in, why_empty
@@ -426,7 +426,7 @@ def _unlike(line, metric, last):
                  news=new["sitting"] in last and (is_fresh(line, last) or not once))
 
 
-OTHER_FILE, OTHER_WAY = "the model file is another one", "the task is run in another way"
+OTHER_WAY = "the task is run in another way"
 
 
 def why_unlike(line, old, new):

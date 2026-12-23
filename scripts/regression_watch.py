@@ -19,7 +19,8 @@ a value of the same prompt version and harness stamp, and for decode also of the
 using diff_pct. The prompt version (the summary's prompt_version: the 1K
 task's tail changed under its id on 2026-10-19) cuts a series as the regime does: the first point of
 a new version is compared with none (prompt_changed, "prompt <old> -> <new>: not compared"), so a
-changed task text never reads as a regression or queues a retake. The harness stamp (the summary's
+changed task text never reads as a regression or queues a retake. A drop between two model files
+(the sha256 in the records of both) is listed as "file" and does neither as well. The harness stamp (the summary's
 harness_stamp; on the Apple LiteRT-LM rows since 2026-11-10 its suffix says where a run stops at its
 output budget and that the channel KV filter is off) cuts a series the same way (harness_changed,
 "harness <old> -> <new>: not compared"): a changed measurement contract is not the engine's change.
@@ -123,6 +124,7 @@ BISECT_ROUTE = {"s26": "ddp:m1q-36", "pixel8a": "ddp:akita-35"}
 BISECT_TOOL = os.path.join("scripts", "engine_bisect.py")
 # engine_bisect.py's speed verdicts (its SPEED_SPEC): decode and prefill; memory has none
 VERDICT_WORD = {"decode_tps": "decode", "prefill_tps": "prefill", "mem_peak_mb": "mem"}
+OTHER_FILE = "the model file is another one"      # the page and the short text say it in these words, too
 VERDICT_LABEL = {"regression": "regressions", "within-spread": "within spread",
                  "same-build": "same build", "unjudged": "unjudged"}
 BISECT_VERDICTS = ("decode_tps", "prefill_tps")
@@ -467,13 +469,16 @@ def compute(root, summary, cfg):
     defs, skipped = cell_defs(root, cfg)
     series, excluded = build_series(defs, regression_devices(root, cfg), rows, cfg)
     pts = [p for s in series for p in s["points"]]
+    mark_files(series, root)
     red = red_points(series)
-    counts = collections.Counter((x["metric"], x["verdict"]) for x in drop_points(series))
+    drops = list(drop_points(series))
+    counts = collections.Counter((x["metric"], x["verdict"]) for x in drops if not x["file_changed"])
     by_metric = {m: {v: counts[m, v] for v in VERDICTS} for m in cfg["metric_keys"]}
     return {"meta": {"threshold_pct": SPREAD_FLAG, "regression_rule": RULE_VERSION, "source": cfg.get("source"),
                      "summary_rows": len(all_rows), "rows_read": len(rows), "stand_in_rows": stood,
                      "cells_files_skipped": skipped, "series": len(series), "points": len(pts),
-                     "shown": sum(p["shown"] for p in pts), "red": len(red),
+                     "shown": sum(p["shown"] for p in pts), "red": sum(c["regression"] for c in by_metric.values()),
+                     "other_file": sum(1 for x in drops if x["file_changed"]),
                      "red_by_metric": {m: c["regression"] for m, c in by_metric.items()},
                      "verdicts": {v: sum(c[v] for c in by_metric.values()) for v in VERDICTS},
                      "verdicts_by_metric": by_metric,
@@ -499,6 +504,18 @@ def red_points(series):
     return list(drop_points(series, ("regression",)))
 
 
+def mark_files(series, root):
+    """A drop between two points that ran different model files (file_change of their records) gets "file_changed". It says nothing
+    of the engine, and no later run can decide it: so it is not called red, and it queues no retake."""
+    cache = {}
+    for s in series:
+        points = {p["campaign"]: p for p in s["points"]}
+        for p in s["points"]:
+            for vp in p["vs_prev"].values():
+                if vp and vp.get("verdict") in VERDICTS:
+                    vp["file_changed"] = file_change(point_files(root, points.get(vp["prev_campaign"]), cache), point_files(root, p, cache))
+
+
 def drop_points(series, verdicts=VERDICTS):
     for s in series:
         for p in s["points"]:
@@ -512,6 +529,7 @@ def drop_points(series, verdicts=VERDICTS):
                            "engine": p["engine"], "prev_engine": vp["prev_engine"],
                            "engine_changed": vp["engine_changed"], "regime": p["regime"],
                            "current": p["campaign"] == s["current"],
+                           "file_changed": vp.get("file_changed"),
                            **{k: vp[k] for k in ("build_changed", "spread", "spread_from", "spread_n", "verdict")}}
 
 
@@ -694,7 +712,7 @@ def summary_line(doc):
     verdicts = ", ".join(f"{m['verdicts'][v]} {VERDICT_LABEL[v]}" for v in VERDICTS)
     return (f"regression: {m['series']} series, {m['points']} sittings ({m['shown']} shown), red points decode "
             f"{r.get('decode_tps', 0)} / prefill {r.get('prefill_tps', 0)} / memory {r.get('mem_peak_mb', 0)}, "
-            f"{verdicts}, "
+            f"{verdicts}, " + (f"{m['other_file']} with another model file (not compared), " if m.get("other_file") else "") +
             f"regime changes {m['regime_changes']}, prompt changes {m['prompt_changes']}, "
             f"harness changes {m.get('harness_changes', 0)}")
 
@@ -718,7 +736,7 @@ def markdown(doc, cmp=None, respond=None, device=None):
         spread = "unknown" if x["spread"] is None else f"{x['spread']:.2f} ({x['spread_from']}, n={x['spread_n']})"
         lines.append(f"| {x['device']} | {x['model']} | {x['task']} | {x['backend']} | {x['campaign']} | "
                      f"{VERDICT_WORD[x['metric']]} | {fmt_pct(x['pct'])} | {x['prev_campaign']} | "
-                     f"{x['prev_engine']} -> {x['engine']} | {x['build_changed']} | {spread} | {x['verdict']} | "
+                     f"{x['prev_engine']} -> {x['engine']} | {x['build_changed']} | {spread} | {OTHER_FILE if x['file_changed'] else x['verdict']} | "
                      f"{x['current']} |")
     if doc.get("prompt_breaks"):
         lines += ["", "prompt version changes (the series' task text changed: not compared):"]
@@ -1193,7 +1211,7 @@ def respond(doc, sitting, root, state_dir, cfg, now=None, dry=False, device=None
                 if i not in [e.get("id") for e in entries]:
                     out["notes"].append(f"retake {i}: not in {RETAKES}, not judged")
             target_keys = {tuple(e["series"]) for e in targets}
-            reds = [x for x in mine if x["verdict"] == "regression"]
+            reds = [x for x in mine if x["verdict"] == "regression" and not x["file_changed"]]
             for x in reds:
                 if tuple(red_key(x)[:6]) not in target_keys:
                     out["notes"].append(f"red in this retake sitting on a cell it did not target: {x['device']} "
@@ -1265,6 +1283,11 @@ def respond(doc, sitting, root, state_dir, cfg, now=None, dry=False, device=None
         else:
             mine = [x for x in mine if x["build_changed"] is not False]
             for x in mine:
+                if x["file_changed"]:       # a retake runs the new file again and can decide nothing
+                    out["notes"].append(f"{x['device']} {x['model']} {x['backend']} {x['task']} {VERDICT_WORD[x['metric']]} {fmt_pct(x['pct'])} % "
+                                        f"in {x['campaign']}: {OTHER_FILE}, no retake")
+            mine = [x for x in mine if not x["file_changed"]]
+            for x in mine:
                 if not x["current"]:
                     out["notes"].append(f"{x['verdict']} not queued (not its cell's newest sitting): "
                                         f"{x['device']} {x['model']} "
@@ -1313,7 +1336,7 @@ def respond(doc, sitting, root, state_dir, cfg, now=None, dry=False, device=None
             save_state(state_dir, RETAKES, retakes)
             save_state(state_dir, REQUESTS, requests)
     if not out["notes"]:
-        out["notes"].append(f"no drop eligible for a retake in these runs ({len(doc['red'])} red on the page)")
+        out["notes"].append(f"no drop eligible for a retake in these runs ({sum(1 for x in doc['red'] if not x['file_changed'])} red on the page)")
     return out
 
 
@@ -1364,11 +1387,11 @@ def main(argv=None):
     for x in drop_points(doc["series"]):
         if ident is not None and x["device"] != ident:
             continue
-        label = "red" if x["verdict"] == "regression" else x["verdict"]
+        label = "file" if x["file_changed"] else "red" if x["verdict"] == "regression" else x["verdict"]
         print(f"  {label}  {x['device']} | {x['model']} | {x['task']} | {x['backend']} | {x['campaign']} | "
               f"{VERDICT_WORD[x['metric']]} {fmt_pct(x['pct'])} % vs {x['prev_campaign']} | "
               f"engine {x['prev_engine']} -> {x['engine']}{' (build changed)' if x['build_changed'] else ''}"
-              f"{'' if x['current'] else ' | not the cell newest'}")
+              f"{'' if x['current'] else ' | not the cell newest'}{f' | {OTHER_FILE} (not compared)' if x['file_changed'] else ''}")
     for b in doc.get("prompt_breaks", []):
         print(f"  prompt  {b['device']} | {b['model']} | {b['task']} | {b['backend']} | {b['campaign']} | "
               f"prompt {prompt_word(b['prev_prompt'])} -> {prompt_word(b['prompt'])} (not compared)")

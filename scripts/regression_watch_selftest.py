@@ -705,6 +705,32 @@ def main():
                        os.path.join(tmp, "state-later"), cfg, now=now)
     ok(not resp2["queued"] and any("not its cell's newest sitting" in n for n in resp2["notes"]),
        "a red point a newer sitting has replaced: no retake")
+    # the same drop, with the model file each side names in its records
+    for new_sha, other in (("b" * 64, True), ("a" * 64, False), (None, False)):
+        rows_ = [dict(r) for r in rows]
+        for n, r in enumerate(rows_):
+            camp = os.path.basename(r["campaign"])
+            if r["runtime"] == cpu and camp in (W2, W3):
+                sha = "a" * 64 if camp == W2 else new_sha
+                r["source"] = f"results/raw/{camp}/app-path-android/other-{other}-{n}-{(sha or 'none')[0]}.json"
+                write(os.path.join(root, r["source"]), json.dumps({"model": {"id": GEMMA, "file": "m.litertlm", **({"sha256": sha} if sha else {})}}))
+        path = os.path.join(tmp, f"two-files-{other}.csv")
+        write_summary(path, rows_)
+        found = rw.compute(root, path, cfg)
+        lines = [ln for ln in rw.markdown(found).splitlines() if f"| {W3} | " in ln]
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            rw.main(["--root", root, "--summary", path, "--definitions", defs_path])
+        printed = [ln for ln in out.getvalue().splitlines() if f"| {W3} | " in ln]
+        resp3 = rw.respond(found, sitting, root, os.path.join(tmp, f"state-two-files-{new_sha}"), cfg, now=now)
+        words = "the model file is another one"
+        n = len(lines)      # decode, prompt speed and memory
+        ok(n == len(printed) == 3 and all((words in ln) == other for ln in lines + printed)
+           and all(ln.startswith("  file " if other else "  red ") for ln in printed) and all(("| regression |" in ln) != other for ln in lines)
+           and (found["meta"]["red"], found["meta"]["other_file"]) == ((0, n) if other else (n, 0))
+           and (f"{n} with another model file (not compared)" in rw.summary_line(found)) == other,
+           f"a drop {'between two model files is no red one, in the lines, the table and the counts' if other else 'on one file, or without a sha256, stays red'}")
+        ok(bool(resp3["queued"]) != other and any(f" % in {W3}: {words}, no retake" in n for n in resp3["notes"]) == other,
+           f"{'no retake for it, and the note says why' if other else 'its retake as before'}")
     rw.respond(doc, [f"results/raw/{M2}"], root, state, cfg, now=now)
     mac_e = next((x for x in rw.load_state(state, rw.RETAKES) if x["device"] == "m4max"), {})
     ok(mac_e.get("row") == "mac litert-lm litert-community/Qwen3-0.6B short-chat"
