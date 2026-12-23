@@ -106,12 +106,32 @@ RUNNERS = {  # platform -> (runner argv builder)
 PLATFORM_TOKEN = {"mac": "mac", "iphone": "ios", "android": "android"}
 
 
+STOPPED = "bench: stopped (Ctrl-C) before the work was done."
+
+
+def call(cmd, env=None):
+    """subprocess.call, with a Ctrl-C left to the program: subprocess.call would kill it 0.25 s later, before it has put
+    things back. A stop ends bench too, and the last line says so (the program's own line, when it has one)."""
+    stops = []
+    before = signal.signal(signal.SIGINT, lambda *_: stops.append(1))
+    try:
+        rc = subprocess.call(cmd, env=env)
+    finally:
+        signal.signal(signal.SIGINT, before)
+    if rc == -signal.SIGINT:
+        print(STOPPED, file=sys.stderr)
+        sys.exit(130)
+    if stops:
+        sys.exit(rc or 130)
+    return rc
+
+
 def run(cmd, env=None):
-    print(f"\n$ {' '.join(cmd)}")
+    print(f"\n$ {' '.join(cmd)}", flush=True)  # before the program's lines, in a file or a pipe too
     e = dict(os.environ)
     if env:
         e.update(env)
-    return subprocess.call(cmd, env=e)
+    return call(cmd, env=e)
 
 
 def run_firing(cmd, device):
@@ -436,40 +456,40 @@ def main():
 
     sub.add_parser("check-against", help="do these numbers agree with another set, within a tolerance")
     if forwarded[:1] == ["check-against"]:
-        return subprocess.call([PY, os.path.join(ROOT, "scripts", "check_against.py"), *forwarded[1:]])
+        return call([PY, os.path.join(ROOT, "scripts", "check_against.py"), *forwarded[1:]])
 
     sub.add_parser("page", help="one HTML file from a results folder: the newest numbers, their history, what changed")
     sub.add_parser("digest", help="what changed since the last run, in at most five lines and as changes.json")
     if forwarded[:1] in (["page"], ["digest"]):
-        return subprocess.call([PY, os.path.join(ROOT, "scripts", "history_page", "history.py"), *forwarded])
+        return call([PY, os.path.join(ROOT, "scripts", "history_page", "history.py"), *forwarded])
 
     sub.add_parser("cloud-week", help="LiteRT-LM, llama.cpp and MLX on cloud phones every week, in your own Cloud project")
     if forwarded[:1] == ["cloud-week"]:
-        return subprocess.call([PY, os.path.join(ROOT, "scripts", "cloud_week", "week.py"), *forwarded[1:]])
+        return call([PY, os.path.join(ROOT, "scripts", "cloud_week", "week.py"), *forwarded[1:]])
 
     sub.add_parser("bisect", help="from an alert to the change behind it: release, library, commit (scripts/engine_bisect.py)")
     if forwarded[:1] == ["bisect"]:
-        return subprocess.call([PY, os.path.join(ROOT, "scripts", "engine_bisect.py"), *forwarded[1:]])
+        return call([PY, os.path.join(ROOT, "scripts", "engine_bisect.py"), *forwarded[1:]])
 
     rw = sub.add_parser("release-watch", help="which engines have a newer release than this checkout uses")
     rw.add_argument("--json", metavar="FILE", help="write the newest versions into FILE, for version-trigger --upstream")
     sub.add_parser("pin-watch", help="do the published model files match the LiteRT-LM version of the weekly runs")
     if forwarded[:1] == ["pin-watch"]:
-        return subprocess.call([PY, os.path.join(ROOT, "scripts", "pin_watch.py"), *forwarded[1:]])
+        return call([PY, os.path.join(ROOT, "scripts", "pin_watch.py"), *forwarded[1:]])
     sub.add_parser("version-trigger", help="prepare and apply approved version requests")
     if forwarded[:1] == ["version-trigger"]:
-        return subprocess.call([PY, os.path.join(ROOT, "scripts", "version_trigger.py"), *forwarded[1:]])
+        return call([PY, os.path.join(ROOT, "scripts", "version_trigger.py"), *forwarded[1:]])
     if forwarded[:1] == ["autopilot"] and "--switches" in forwarded:
-        return subprocess.call([PY, os.path.join(ROOT, "scripts", "switches.py"),
+        return call([PY, os.path.join(ROOT, "scripts", "switches.py"),
                                 *(a for a in forwarded[1:] if a != "--switches")])
 
     sub.add_parser("night-report", help="the morning check: the night, the week, and whether a person is needed")
     if forwarded[:1] == ["night-report"]:
-        return subprocess.call([PY, os.path.join(ROOT, "scripts", "night_report_guard.py"), *forwarded[1:]])
+        return call([PY, os.path.join(ROOT, "scripts", "night_report_guard.py"), *forwarded[1:]])
 
     sub.add_parser("release-road", help="a new release from its request to the phones' weekly lists and back")
     if forwarded[:1] == ["release-road"]:
-        return subprocess.call([PY, os.path.join(ROOT, "scripts", "release_road.py"), *forwarded[1:]])
+        return call([PY, os.path.join(ROOT, "scripts", "release_road.py"), *forwarded[1:]])
 
     d = sub.add_parser("doctor", help="what is missing on this computer, with the command that fixes it")
     d.add_argument("--platform", action="append", choices=list(RUNNERS) + ["ddp"])
@@ -526,7 +546,7 @@ def main():
         cmd = [PY, os.path.join(ROOT, "scripts", "doctor.py")]
         for p in args.platform or []:
             cmd += ["--platform", p]
-        return subprocess.call(cmd)
+        return call(cmd)
     if args.cmd == "dashboard":
         cmd = [PY, os.path.join(ROOT, "scripts", "render_dashboard.py")]
         if args.cells:
@@ -584,4 +604,8 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except KeyboardInterrupt:
+        print(STOPPED, file=sys.stderr)
+        sys.exit(130)

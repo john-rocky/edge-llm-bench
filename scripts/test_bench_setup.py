@@ -609,6 +609,34 @@ sys.exit(bench_setup.main())
         self.assertEqual(self.doctor(YS_BIN="/not/there")["mac yardstick"][0], "FAIL")
 
 
+class CtrlCTest(unittest.TestCase):
+    """What ./bench does when a program it waits for is stopped."""
+    @classmethod
+    def setUpClass(cls):
+        loader = importlib.machinery.SourceFileLoader("bench_front", str(REPO / "bench"))
+        cls.bench = importlib.util.module_from_spec(importlib.util.spec_from_loader("bench_front", loader))
+        loader.exec_module(cls.bench)
+
+    def stop(self, program):
+        """(the exit code bench ends with, its own lines) when a program runs under call()."""
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err), self.assertRaises(SystemExit) as end:
+            self.bench.call([sys.executable, "-c", "import os, signal, sys, time\n" + program])
+        return end.exception.code, err.getvalue()
+
+    def test_a_program_that_dies_of_it(self):
+        program = "signal.signal(signal.SIGINT, signal.SIG_DFL)\nos.kill(os.getpid(), signal.SIGINT)\ntime.sleep(5)"
+        self.assertEqual(self.stop(program), (130, self.bench.STOPPED + "\n"))
+
+    def test_a_program_that_puts_things_back_is_waited_for(self):
+        with tempfile.TemporaryDirectory() as folder:
+            done = Path(folder) / "done"
+            program = f"os.kill(os.getppid(), signal.SIGINT)\ntime.sleep(1)\nopen({str(done)!r}, 'w').close()"
+            self.assertEqual(self.stop(program), (130, ""))  # its own last line stays the last
+            self.assertTrue(done.exists())
+        self.assertIs(signal.getsignal(signal.SIGINT), signal.default_int_handler)
+
+
 class ThisMacTest(unittest.TestCase):
     def check(self, platform="darwin", arm="1", version="27.0"):
         answers = {"sysctl": arm, "sw_vers": version}
