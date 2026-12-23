@@ -55,6 +55,16 @@ class Holds(unittest.TestCase):
         self.assertEqual(st.to_come(there, [A, B, C]), (0, 0))
 
 
+class Fetch(unittest.TestCase):
+    def test_what_a_download_that_failed_says(self):
+        end = "LAUNCH_TIMING first_line_s=1.0 begin_s=none end_s=9.0\n"
+        for out, want in (("YARDSTICK_RUN_OK run=1\n" + end, ""),
+                          ("YARDSTICK_RUN_FAIL run=1 error=Model download failed: No space left on device\n" + end, st.FULL),
+                          ("Launched\nERROR: the tunnel closed\n\n" + end, "ERROR: the tunnel closed"), (end, "exit 7"), ("", "exit 7")):
+            with mock.patch.object(st, "call", return_value=(7, out)):
+                self.assertEqual(st.fetch_model(DEV, A, 60), want)
+
+
 class MayGo(unittest.TestCase):
     CACHE = "tmp/c.litertlm_1_mldrift_weight_cache.bin"
 

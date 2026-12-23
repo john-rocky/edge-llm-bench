@@ -38,6 +38,14 @@ elif "launch" in args:
     if "cpu" in args:
         rt += "-cpu"
     n = int(arg("--runs"))
+    turn = len(list(phone.parent.glob("launch-*")))
+    (phone.parent / f"launch-{turn}").touch()
+    if str(turn) in os.environ.get("FAKE_SILENT", "").split():
+        import time
+        print("YARDSTICK_METAL_DEVICE name=fixture", flush=True)
+        time.sleep(60)
+    if not task.startswith("native-"):
+        print(f"YARDSTICK_BEGIN runtime={rt} model={model} task={task} runs={n}")
     if task.startswith("native-"):
         print(f"YARDSTICK_BEGIN native_benchmark runtime={rt} model={model} prefill=1024 decode=256 runs={n}")
     for run in range(1, n+1):
@@ -189,7 +197,7 @@ class AttachedNative(unittest.TestCase):
             scripts = root / "scripts"
             (scripts / "lib").mkdir(parents=True)
             for f in ("bench_matrix_iphone.sh", "lib/matrix_common.sh", "validate_cells.py", "cell_gate.py",
-                      "import_native_benchmark.py", "import_iphone_native.py", "phone_host_gate.py"):
+                      "import_native_benchmark.py", "import_iphone_native.py", "phone_host_gate.py", "iphone_screen.py"):
                 shutil.copy2(SCRIPTS / f, scripts / f)
             phone = root / "phone"
             phone.mkdir()
@@ -233,6 +241,37 @@ class AttachedNative(unittest.TestCase):
                                                 "litert-lm", "litert-lm-cpu") for i in (1, 2)})
             for r in rows:
                 self.assertEqual(r["engineVersion"], "fixture-" + r["runtime"])
+
+    def test_a_launch_that_begins_nothing_ends_the_session(self):
+        """The first launch of a session, or two in a row; one alone in the middle costs its own row only."""
+        for silent, launches, lost in (("0", 1, "mlx-swift org/a short-chat"), ("1", 4, ""), ("1 2", 3, "litert-lm org/c " + TASK)):
+            with tempfile.TemporaryDirectory() as temp:
+                root = Path(temp)
+                scripts = root / "scripts"
+                (scripts / "lib").mkdir(parents=True)
+                for f in ("bench_matrix_iphone.sh", "lib/matrix_common.sh", "validate_cells.py", "cell_gate.py",
+                          "import_native_benchmark.py", "import_iphone_native.py", "phone_host_gate.py", "iphone_screen.py"):
+                    shutil.copy2(SCRIPTS / f, scripts / f)
+                (root / "phone").mkdir()
+                for exe, body in (("xcrun", f"#!{sys.executable}\n" + FAKE_DEVICE),
+                                  ("gtimeout", "#!/bin/sh\nshift 2\nexec \"$@\"\n")):
+                    (root / exe).write_text(body)
+                    (root / exe).chmod(0o755)
+                matrix = root / "test.cells"
+                matrix.write_text("ios mlx-swift org/a short-chat runs=1 anchor=1\nios mlx-swift org/b short-chat runs=1\n"
+                                  f"ios litert-lm org/c {TASK} runs=1\nios mlx-swift org/d short-chat runs=1\n")
+                env = dict(os.environ, PATH=str(root) + os.pathsep + os.environ["PATH"], BENCH_UDID="fixture", CAMPAIGN="fixture",
+                           TMPDIR=temp, DRY_RUN="0", FAKE_LISTED=str(root / "listed"), BASE_COOLDOWN="0", THERMAL_COOLDOWN="0",
+                           FAKE_RESULTS=str(root / "phone"), FAKE_SILENT=silent, BENCH_SILENT_S="3", BENCH_PHONE_WAIT_TOOL="",
+                           BENCH_PHONE_RELEASE_BY="")
+                r = subprocess.run(["bash", str(scripts / "bench_matrix_iphone.sh"), "run", str(matrix)], env=env,
+                                   capture_output=True, text=True, timeout=120)
+                note = root / "results/raw/fixture/DEVICE_LOST.txt"
+                said = note.read_text() if note.exists() else ""
+                self.assertEqual((r.returncode, len(list(root.glob("launch-*")))), (0, launches), r.stdout + r.stderr)
+                self.assertEqual(f"DEVICE_LOST after {lost}: the app was launched and began nothing in 3 s" in said, bool(lost), said)
+                self.assertEqual(bool(said), bool(lost), said)
+                self.assertTrue((root / "results/raw/fixture/summary.md").is_file(), "the session ends as any other")
 
 
 if __name__ == "__main__":

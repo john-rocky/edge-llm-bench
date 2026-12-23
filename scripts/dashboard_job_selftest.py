@@ -7962,6 +7962,8 @@ class FakeIPhone:
     def __init__(self, free):
         self.files, self.room, self.removed, self.brought, self.calls = {"Documents/results/r.json": 20000}, free, [], [], []
         self.listing_fails = self.locked = 0
+        self.wireless = False   # reached over Wi-Fi alone: its free space cannot be read
+        self.screen = "20:31\nPhotos\nSettings\n"     # the text on it; None: no picture of it comes
         self.items = {}         # (runtime, model): Item
 
     @property
@@ -7981,8 +7983,22 @@ class FakeIPhone:
     def call(self, cmd, timeout=0):
         def arg(name):
             return cmd[cmd.index(name) + 1]
-        what = next((w for w in ("lockdown", "rm", "files", "to", "launch") if w in cmd), "?")
+        what = next((w for w in ("lockdown", "rm", "files", "screenshot", "swiftc", "to", "launch") if w in cmd), "read")
         self.calls.append(what)
+        if what == "swiftc":
+            open(arg("-o"), "w").close()
+            return 0, ""
+        if what == "screenshot":
+            if self.screen is None:
+                return 1, "ERROR: no picture over this connection"
+            with open(arg("--destination"), "w") as fh:
+                fh.write(self.screen)
+            return 0, ""
+        if what == "read":
+            with open(cmd[1]) as fh:
+                return 0, fh.read()
+        if what == "lockdown" and self.wireless:
+            return 1, "Device is not connected"
         if what == "lockdown":
             return 0, f'{{\n    "AmountDataAvailable": {int(self.free)},\n    "TotalDataAvailable": 99999999999\n}}\n'
         if what == "files":
@@ -8245,6 +8261,29 @@ def iphone_evening_cases(tmp, dj):
         gone[name] = [p for p in w2.iphone.removed if p.endswith("mlx-community--Qwen3-4B-4bit")]
     ok(len(gone["none"]) == 1 and gone["retake"] == [], f"evening: a model a pending retake needs does not go ({gone})")
 
+    # a box of iOS on the screen: said that evening, what needs no app goes on, no app is started behind it
+    box = "20:31\nPhotos\niOS 27.3 Release\nCandidate Not Installed\nThe update will try again later.\nOK\n"
+    got = {}
+    for name, screen in (("home", w.iphone.screen), ("box", box), ("none", None), ("wifi", None)):
+        w2 = IPhoneWeek(tmp, dj, "ipe-screen-" + name, there=("b1", "b2", "a"))
+        w2.iphone.screen, w2.iphone.wireless = screen, name == "wifi"
+        t_only = [i for i in w2.items["matrices/dashboard-text-v1-ios-t.cells"]
+                  if i.repo and not any(i in w2.items[f"matrices/dashboard-text-v1-ios-{p}.cells"] for p in ("b1", "b2", "a"))]
+        w2.iphone.files = {p: n for p, n in w2.iphone.files.items() if not p.startswith(tuple(i.folder for i in t_only))}
+        code, said = w2.an_evening(D(2099, 1, 4, 20, 30))
+        calls = w2.iphone.calls
+        got[name] = (code, said, calls.count("screenshot"), calls.count("swiftc"), "launch" in calls, calls.count("to"))
+    ok(got["home"][0] == dj.EXIT_OK and got["home"][2:5] == (1, 1, True) and "box" not in got["home"][1][0],
+       f"evening: a screen without a box: one picture, its reader compiled once, the downloads go on ({got['home']})")
+    ok(got["box"][0] == dj.EXIT_DEVICE and got["box"][1][0].startswith(
+        'evening check: a box is on the phone\'s screen ("iOS 27.3 Release Candidate Not Installed The update will try again later."): '
+        "a person has to tap it away (OK or Later, never Install); ") and got["box"][2:5] == (1, 1, False)
+       and got["box"][5] == got["home"][5] > 0,
+       f"evening: a box is named with what a person has to do, the bundles still go, no app starts ({got['box']})")
+    ok(got["none"][0] == dj.EXIT_OK and got["none"][4], f"evening: a phone that gives no picture is checked as before ({got['none']})")
+    ok(got["wifi"][0] == dj.EXIT_DEVICE and "a person has to look at its cable" in got["wifi"][1][0] and got["wifi"][4],
+       f"evening: a phone whose free space is not told gets its models, and the ledger names the cable ({got['wifi']})")
+
     # not enough: the ledger says it that evening, and which part has room; the morning runs that one
     w = IPhoneWeek(tmp, dj, "ipe-short", free=3.0, there=("a",))
     for p in [p for p in w.iphone.files if p.startswith(st.HUB)]:
@@ -8364,6 +8403,29 @@ def iphone_reason_cases(tmp, dj):
     ok(got["other"][0] == dj.EXIT_ABORTED and got["other"][2] == 2 and got["other"][3] == [1800.0]
        and got["other"][1][0].startswith("anchor-short: the engine ended: "),
        f"another failure: named too, tried once more after the abort wait ({got['other'][:4]})")
+
+    # the first launch began nothing: the picture names the box; without one, what was seen; no second try half an hour later
+    silent = "YARDSTICK_METAL_DEVICE name=GPU\nYARDSTICK_SILENT the app started nothing in 120 s: the launch was ended\n"
+    for name, screen, says in (
+            ("box", "20:31\niOS 27.3 Release\nCandidate Not Installed\nOK\n",
+             'a box is on the phone\'s screen ("iOS 27.3 Release Candidate Not Installed"): a person has to tap it away (OK or Later, never Install)'),
+            ("no box", "20:31\nPhotos\n", f"{st.SILENT} in 120 s: a person has to look at the phone's screen")):
+        w.runs_made, w.iphone.screen = [], screen
+        os.makedirs(os.path.join(w.base, "logs", "bin"), exist_ok=True)
+        with w.week_on(datetime.datetime(2099, 1, 5, 2)):
+            os.makedirs(os.path.dirname(dj.screen_reader()), exist_ok=True)
+            open(dj.screen_reader(), "w").close()
+        code, said = w.a_night(datetime.datetime(2099, 1, 5, 5, 30), run_matrix=failing(silent), admit=lambda *a, **k: (
+            False, "anchor-short", {}), recorded_cells=lambda *a: ({mlx, lrt}, set()))
+        ok(code == dj.EXIT_ABORTED and len(w.runs_made) == 1 and said == [
+            f"anchor-short: {says}: litert-lm {lrt[1]} short-chat, mlx-swift {mlx[1]} short-chat"]
+           and not [s for s in w.slept if s > 60], f"a silent first launch, {name}: said, not tried again ({code} {said})")
+    more = [st.error_words(t) for t in (
+        "YARDSTICK_BEGIN runtime=core-ai model=q\nYARDSTICK_RUN_FAIL run=1 error=The operation couldn’t be completed. No such file or directory\n",
+        "YARDSTICK_BEGIN runtime=mlx-swift model=q\nYARDSTICK_RUN_FAIL run=1 error=No such file or directory\n",
+        "YARDSTICK_BEGIN runtime=litert-lm\nApp terminated due to signal 9.\n")]
+    ok(more[0].startswith(st.HALF) and more[1] == "No such file or directory" and more[2].startswith("iOS ended the app (signal 9)"),
+       f"error words: half an entry in the Core AI cache, an app that iOS ended ({more})")
 
     def payload(cells, platform, camp, env, *a, **k):
         rc = failing(bundle)(cells, platform, camp, env)

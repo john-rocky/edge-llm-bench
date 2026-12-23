@@ -413,6 +413,9 @@ jobs:
       - name: what a run needs on the iPhone's storage, and what may go (stand-in device tools)
         if: ${{ !cancelled() }}
         run: python scripts/test_iphone_store.py
+      - name: a launch behind a system box on the iPhone is ended and named (stand-in device tools)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_iphone_screen.py
       - name: LiteRT-LM on the Mac's CPU (stand-in program)
         if: ${{ !cancelled() }}
         run: python scripts/test_litertlm_cpu_mac.py

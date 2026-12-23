@@ -290,22 +290,31 @@ def send_bundle(dev, item, source, timeout):
 def fetch_model(dev, item, timeout):
     """Have the app download a model, as it does at a run's first launch: one short chat of 16 tokens -> '' or the app's
     own words. Its record stays on the phone: a sitting takes only records that are newer than its own start."""
-    rc, out = call(["xcrun", "devicectl", "device", "process", "launch", "--console", "--terminate-existing",
+    rc, out = call([sys.executable, str(ROOT / "scripts" / "iphone_screen.py"), "launch", "--",
+                    "xcrun", "devicectl", "device", "process", "launch", "--console", "--terminate-existing",
                     "--device", dev["udid"], dev["app"], "--", "--yardstick-autorun", "--runtime", item.runtime,
                     "--model-id", item.model, "--task", "short-chat", "--runs", "1", "--max-tokens", "16"], timeout=timeout)
     if "YARDSTICK_RUN_OK" in out:
         return ""
-    return error_words(out) or (out.strip().splitlines() or [f"exit {rc}"])[-1][-160:]
+    said = [line for line in out.splitlines() if line.strip() and not line.startswith("LAUNCH_TIMING")]
+    return error_words(out) or (said or [f"exit {rc}"])[-1][-160:]
 
 
 # ---------------------------------------------------------------- why a cell has no number
 
 FULL = "the phone's storage is full (No space left on device)"
+SILENT = "the app was launched and began nothing"
+HALF = "a half-written entry in the phone's Core AI cache"
 
 
 def error_words(text):
     """The reason of a failed launch in plain words, from the last error line the app printed; '' when it printed none."""
     lines = re.findall(r"YARDSTICK_(?:RUN_FAIL|FATAL)\b([^\n]*)", text)
+    silent = re.search(r"YARDSTICK_SILENT .* in (\d+) s", text)
+    if not lines and silent:
+        return f"{SILENT} in {silent[1]} s"
+    if not lines and re.search(r"signal 9\b|SIGKILL", text):
+        return "iOS ended the app (signal 9), as it does for memory: a JetsamEvent on the phone names the process"
     if not lines:
         refused = re.findall(r"[^\n]*(?:CoreDeviceError error \d+|could not be, unlocked|specified device was not found|"
                              r"Device is not connected)[^\n]*", text)
@@ -313,6 +322,8 @@ def error_words(text):
     said = re.sub(r"^\s*(?:run=\d+\s*)?(?:error=)?", "", lines[-1]).strip()
     if "No space left on device" in said:
         return FULL
+    if "runtime=core-ai" in text and re.search(r"No such file or directory|NSPOSIXErrorDomain Code=2\b", said):
+        return f"{HALF} (No such file or directory): the app's cache has to be cleared"
     bundle = re.search(r"Core AI bundle '([^']+)' not found", said)
     if bundle:
         return f"the model bundle {bundle[1]} is not on the phone"

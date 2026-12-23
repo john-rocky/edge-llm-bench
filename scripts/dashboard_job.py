@@ -174,6 +174,7 @@ import adb_throttle  # noqa: E402
 import device_ids  # noqa: E402
 import phone_line  # noqa: E402
 import running_script  # noqa: E402
+import iphone_screen  # noqa: E402
 import iphone_store  # noqa: E402
 from phone_host_gate import MIN_TRANSFER, RELEASE_BY, WAIT_TOOL, host_stage, light_step, window_open  # noqa: E402
 from phone_line import pid_alive, same_pid  # noqa: E402
@@ -1179,6 +1180,39 @@ def iphone_storage(dev, env):
     log(f"storage: {len(store.files)} files of the app, {sum(store.files.values()) / 1e9:.1f} GB; free on the phone "
         + (f"{store.free / 1e9:.1f} GB" if store.free is not None else "unknown"))
     return store
+
+
+BOXED = "a box is on the phone's screen"
+
+
+def screen_reader():
+    """The compiled scripts/screen_words.swift; the evening check builds it (iphone_evening)."""
+    return os.path.join(LOG_DIR, "bin", "screen_words")
+
+
+def iphone_box(key, dev, env):
+    """What stands over the bench app on the phone this process holds, in the ledger's words; "" when nothing is seen. The
+    picture stays in the log folder."""
+    path = os.path.join(LOG_DIR, "screens", f"{key}-{datetime.datetime.now():%Y-%m-%d-%H%M%S}.png")
+    with light_step("iPhone screen", env=env, logger=log):
+        failed = iphone_screen.picture(iphone_store.call, dev, path)
+        lines = (iphone_screen.words(iphone_store.call, screen_reader(), path)
+                 if not failed and iphone_screen.reader_ready(screen_reader()) else None)
+    if failed:
+        log(f"screen: no picture of it: {failed}")
+        return ""
+    said = iphone_screen.box_of(lines or [])
+    log(f"screen: {path}: " + (f"a box: {said}" if said else "no box seen" if lines is not None else "its text was not read"))
+    return f'{BOXED} ("{said}"): a person has to tap it away (OK or Later, never Install)' if said else ""
+
+
+def iphone_silent(key, dev, env, failed):
+    """`failed` (failed_cells), with what stands over the app in place of a launch that began nothing."""
+    if not any(why.startswith(iphone_store.SILENT) for _, why in failed):
+        return failed
+    box = iphone_box(key, dev, env)
+    return [(cell, (box or f"{why}: a person has to look at the phone's screen") if why.startswith(iphone_store.SILENT) else why)
+            for cell, why in failed]
 
 
 def iphone_start(dev, plan, anchors, env):
@@ -4235,7 +4269,7 @@ def failed_words(failed, most=3):
 
 
 # reasons that another try half an hour later meets again
-LASTING = (iphone_store.FULL, "is not on the phone")
+LASTING = (iphone_store.FULL, iphone_store.SILENT, iphone_store.HALF, BOXED, "is not on the phone")
 
 
 def lasting(reason):
@@ -4906,7 +4940,7 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
                 return EXIT_TIMEOUT, "anchor phase timed out", anchor_rel, sitting_dirs()
             with light_step("admission scan", env=gate, logger=log):
                 admitted, reason, details = admit(schedule, dev, anchor_rel, platform, sitting=created)
-            failed = (failed_cells(anchor_rel, schedule["anchors"], dev, rows_out)
+            failed = (iphone_silent(key, dev, env, failed_cells(anchor_rel, schedule["anchors"], dev, rows_out))
                       if platform == "iphone" and not admitted else [])
             write_session(anchor_rel, {"campaign": anchor_rel, "phase": "anchor",
                                        "cells": schedule["anchors"], "device_key": key,
@@ -5122,7 +5156,8 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
                     rung_rows = measured & payload
             else:
                 expected, have = cells_with_records(rel_path, cells_file, platform, dev["identifier"], key)
-            failed = failed_cells(rel_path, cells_file, dev, rows_out) if platform == "iphone" else []
+            failed = (iphone_silent(key, dev, env, failed_cells(rel_path, cells_file, dev, rows_out))
+                      if platform == "iphone" else [])
             no_number += failed
             stayed_out = [{"cell": cell, "why": why} for cell, why in out_cells(rel_path, cells_file, dev, rows_out)]
             deferred = gate_deferred(rel_path) if platform in GATE_DEADLINE_PLATFORMS else []
@@ -7185,7 +7220,12 @@ def iphone_evening(schedule, key, dev, args, start, end):
     anchors += [i for i in known if (i.runtime, i.model) in again]
     bundles = expand(local_path("coreai_bundles"))
     log(f"left this week: {', '.join(p['tag'] for p in left)}; done: {', '.join(p['tag'] for p in done) or 'none'}")
-    tried, dropped, trouble, group, stop, heavy, read = {}, 0, {}, [], None, False, False
+    tried, dropped, trouble, group, stop, heavy, read, box = {}, 0, {}, [], None, False, False, None
+    if not dry and not iphone_screen.reader_ready(screen_reader()):
+        with host_stage("compile the reader of the screen", MIN_TRANSFER, env=env, logger=log):
+            failed = iphone_screen.build_reader(iphone_store.call, screen_reader())
+        if failed:
+            log(f"WARN the reader of the screen was not built: {failed}")
     while True:
         if heavy:       # the copy waits for the window of a measurement here, with the phone given back
             with host_stage("wait before the bundle copy", MIN_TRANSFER, env=env, logger=log):
@@ -7198,6 +7238,8 @@ def iphone_evening(schedule, key, dev, args, start, end):
             busy = iphone_runner_busy(dev["udid"], dev)
             if busy:
                 raise Busy(busy)
+            if box is None and not dry:
+                box = iphone_box(key, dev, env)
             store = iphone_storage(dev, env)
             if store is None:
                 stop = "the phone did not tell its files"
@@ -7212,6 +7254,9 @@ def iphone_evening(schedule, key, dev, args, start, end):
                           f"({step.gb:.1f} GB)")
             log(f"{step.kind}: {words}" + (" [dry-run: the check stops at its first step]" if dry else ""))
             if dry:
+                break
+            if box and step.kind == FETCH:
+                stop = f"no app starts behind the box: {step.kind}: {words}"
                 break
             room = (end - datetime.datetime.now()).total_seconds()
             if room <= 0:
@@ -7247,6 +7292,10 @@ def iphone_evening(schedule, key, dev, args, start, end):
     plan = [f"tomorrow: {tags(group)}"] if group else ["no part has room tomorrow"] if read else []
     if plan:
         log(plan[0])
+    trouble = {**({"screen": box} if box else {}), **trouble}
+    if read and store.free is None:
+        trouble["free"] = ("the phone's free space was not read, as when it is reached over Wi-Fi alone: "
+                           "a person has to look at its cable")
     said = list(trouble.values()) + ([f"stopped: {stop}"] if stop else [])
     for words in said:
         log(words)

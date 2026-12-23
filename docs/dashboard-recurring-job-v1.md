@@ -1985,8 +1985,8 @@ the week that is still to make.
 3. *Models from the Hub*, of this part. The app downloads them, with one short run of
    16 tokens each.
 
-Each step is a turn of its own in the phone's line, and the phone is read again after
-it. A part that has no room even so is passed over for the next one. What only a
+Before the first step the check takes one picture of the screen (below). Each step is a
+turn of its own in the phone's line, and the phone is read again after it. A part that has no room even so is passed over for the next one. What only a
 person can mend is one line in the ledger that evening: how much each part needs, how
 much the bench can free, and the largest other folders of the app.
 
@@ -2004,6 +2004,27 @@ the job reads the last error line of its console file and says it in plain words
 example `anchor-short: the phone's storage is full (No space left on device): <cells>`.
 `SESSION.json` keeps the rule's name in `reason` and has the cells in `cells_failed`. A
 full phone or a missing bundle is not tried again half an hour later.
+
+**A box of iOS over the app.** A box such as "iOS 27.3 Release Candidate Not
+Installed" can stand on the screen. A launch then returns, the app behind the box runs
+nothing, and the sitting goes on without a number. The lock state and the list of apps do not show such a box.
+Two things notice it now (`scripts/iphone_screen.py`):
+
+- The evening check takes a picture and reads its text. With a box the ledger says what
+  it says and that a person has to tap it away (OK or Later, never Install). Copies and
+  deletions go on; no app is started behind it.
+- A launch that has not printed `YARDSTICK_BEGIN` 120 s after the app's first line is ended
+  (`BENCH_SILENT_S`). The first line comes when the process starts, `YARDSTICK_BEGIN` from
+  the app's window, before a model is loaded. A console that arrives in blocks ends
+  nothing: then the first line is late too. `LAUNCH_TIMING` at the end of each console
+  file says when both came. When a launch was ended and it is the first launch of a
+  session, or the second in a row, the session ends there, the job takes a picture, and
+  the ledger names the box in place of `anchor-short` alone. There is no second try.
+
+The pictures stay in `logs/dashboard-job/screens/`, the last 20. The program that reads
+them (`scripts/screen_words.swift`) is compiled once, by the evening check, and works on
+the CPU alone. A launch the phone refuses as busy, as after a copy of several GB, is
+tried again every 15 s for 5 minutes.
 
 **A week.** The iPhone makes one part a morning, so its six parts take six of the seven
 mornings. With one lost morning a week every part still comes every week. With two, the

@@ -75,6 +75,7 @@ THERMAL_COOLDOWN="${THERMAL_COOLDOWN:-240}"          # s before the one thermal 
 # a capture that saw serious/critical waits SERIOUS_COOLDOWN before its retry
 # and again before the next cell, instead of the 240 s, and the run goes on.
 SERIOUS_COOLDOWN="${SERIOUS_COOLDOWN:-600}"
+SILENT_S="${BENCH_SILENT_S:-120}"                    # a launch that has not begun its work so long after its first line is ended
 CELL_TIMEOUT="${CELL_TIMEOUT:-3600}"                 # litert teardown stalls: keep 3600 for litert cells
 GATE_DEADLINE="${BENCH_GATE_DEADLINE:-}"             # epoch s; empty = none (the header's BENCH_GATE_DEADLINE)
 GATE_DEADLINE="${GATE_DEADLINE%%.*}"                 # whole seconds: a float (run_campaign.py takes one) leaves no -gt to fail
@@ -192,16 +193,24 @@ quarantine_cell(){ # <runtime> <model-id> <task> <runs> — move the judged capt
   done
 }
 
+launch_app(){ # <command of one launch>: ended when the app has begun nothing in SILENT_S (a box of iOS over it)
+  if [ "${DRY_RUN:-0}" = 1 ]; then "$@"; else
+    python3 "$REPO/scripts/iphone_screen.py" launch --within "$SILENT_S" -- "$@"
+  fi
+}
+
 run_cell(){ # <runtime> <model-id> <task> <runs> [extra launch args...]
   local rt="$1" mid="$2" task="$3" runs="$4"; shift 4
   local logf="$OUT/console_$(echo "${rt}_${mid}_${task}" | tr '/.' '__').txt"
+  local quiet0; quiet0="$(count_lines YARDSTICK_SILENT "$logf")"
   log "CELL $rt / $mid / $task runs=$runs $* ($(clock_hms))"
   local rc=0
-  gtimeout --kill-after=30 "$CELL_TIMEOUT" \
+  launch_app gtimeout --kill-after=30 "$CELL_TIMEOUT" \
     xcrun devicectl device process launch --console --terminate-existing --device "$DEV" "$APP" \
     -- --yardstick-autorun --runtime "$rt" --model-id "$mid" --task "$task" --runs "$runs" "$@" \
     </dev/null 2>&1 | tee -a "$logf" \
-    | grep -E "YARDSTICK_(BEGIN|RUN_OK|RUN_FAIL|FATAL|ALL_DONE)" || rc=$?
+    | grep -E "YARDSTICK_(BEGIN|RUN_OK|RUN_FAIL|FATAL|ALL_DONE|SILENT)" || rc=$?
+  LAUNCH_SILENT=$(( $(count_lines YARDSTICK_SILENT "$logf") - quiet0 ))
   # a replayed dry run: the launch takes the plan's seconds on the virtual clock
   if [ "${DRY_RUN:-0}" = 1 ] && [ -n "$DRY_PLAN" ]; then
     DRY_NOW=$(( DRY_NOW + $(dry_plan "$rt $mid $task" $(( ${CELL_ATTEMPT:-1} * 2 ))) ))
@@ -219,6 +228,14 @@ launch_refused(){ # <runtime> <model-id> <task> -> 0 when the cell's launch was 
   local logf="$OUT/console_$(echo "${1}_${2}_${3}" | tr '/.' '__').txt"
   [ -f "$logf" ] || return 1
   tail -40 "$logf" | grep -qE "CoreDeviceError error 4016|not able to fulfill the requested usage assertion|could not be, unlocked|specified device was not found|Device is not connected"
+}
+
+silent_end(){ # <runtime> <model-id> <task> -> 0 when the session ends: its first launch began nothing, or two in a row
+  if [ "$LAUNCH_SILENT" -le 0 ]; then silent=0; began=1; return 1; fi
+  silent=$((silent + 1))
+  [ "$began" = 0 ] || [ "$silent" -ge 2 ] || return 1
+  echo "DEVICE_LOST after $1 $2 $3: the app was launched and began nothing in ${SILENT_S} s ($(date +%T)) — session ended, captured cells stand; remaining cells not attempted" \
+    | tee -a "$OUT/DEVICE_LOST.txt"
 }
 
 count_lines(){ # <pattern> <file> -> how many lines of the file match (0 when it does not exist)
@@ -253,16 +270,18 @@ native_cell(){ # <runtime> <model-id> <task> <runs> [extra launch args...] — o
   local console_rt="$arm"
   [ "$rt" = core-ai ] && console_rt="$rt"
   local logf="$OUT/console_$(echo "${console_rt}_${mid}_${task}" | tr '/.' '__').txt"
-  local ok0 fatal0 t0 t1 ok fatal
+  local ok0 fatal0 t0 t1 ok fatal quiet0
+  quiet0="$(count_lines YARDSTICK_SILENT "$logf")"
   ok0="$(count_lines YARDSTICK_NATIVE_OK "$logf")"; fatal0="$(count_lines YARDSTICK_FATAL "$logf")"
   t0="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
   log "CELL $rt / $mid / $task runs=$runs (native: one launch, ${flag:---task}) $* ($(date +%H:%M:%S))"
-  gtimeout --kill-after=30 "$CELL_TIMEOUT" \
+  launch_app gtimeout --kill-after=30 "$CELL_TIMEOUT" \
     xcrun devicectl device process launch --console --terminate-existing --device "$DEV" "$APP" \
     -- --yardstick-autorun --runtime "$rt" --model-id "$mid" --task "$launch_task" --runs "$runs" "$@" \
     ${native_args[@]+"${native_args[@]}"} \
     </dev/null 2>&1 | tee -a "$logf" \
-    | grep -E "YARDSTICK_(BEGIN|NATIVE_OK|WARN|FATAL|ALL_DONE)" || true
+    | grep -E "YARDSTICK_(BEGIN|NATIVE_OK|WARN|FATAL|ALL_DONE|SILENT)" || true
+  LAUNCH_SILENT=$(( $(count_lines YARDSTICK_SILENT "$logf") - quiet0 ))
   t1="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
   ok=$(( $(count_lines YARDSTICK_NATIVE_OK "$logf") - ok0 ))
   fatal=$(( $(count_lines YARDSTICK_FATAL "$logf") - fatal0 ))
@@ -389,7 +408,7 @@ cmd_run(){
   [ "$shown" = "$cells_file" ] || shown="~/$shown"
   echo "cells: $shown" >> "$OUT/session_provenance.txt"
 
-  local first=1 refused=0 serious_wait=0
+  local first=1 refused=0 silent=0 began=0 serious_wait=0
   # every cell in the order the loop runs them, for the gate's deadline (rest_after)
   local line ci=-1 per_run=0
   ALL_CELLS=()
@@ -457,6 +476,7 @@ cmd_run(){
         [ -n "$coolwait" ] && extra+=(--native-cool-wait "$coolwait") ;;
       esac
       native_cell "$rt" "$mid" "$task" "$runs" ${extra[@]+"${extra[@]}"}
+      silent_end "$rt" "$mid" "$task" && break
       continue ;;
     esac
     local t0 span
@@ -468,6 +488,7 @@ cmd_run(){
     local rest_s; rest_s="$(cell_opt cool-wait "" ${opts[@]+"${opts[@]}"})"
     [ -n "$rest_s" ] && extra+=(--cool-wait "$rest_s")
     run_cell "$rt" "$mid" "$task" "$runs" ${extra[@]+"${extra[@]}"}
+    silent_end "$rt" "$mid" "$task" && break
     local pulled verdict
     pulled="$(pull_new)"; verdict="$(cell_verdict "$rec_rt" "$mid" "$task" "$runs")"
     echo "pulled=$pulled verdict=$verdict"
