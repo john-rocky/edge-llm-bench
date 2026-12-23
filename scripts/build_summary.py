@@ -330,6 +330,40 @@ def cpu_cap_start_drop_of(d):
     return _cpu_cap_drop(d, "start")
 
 
+PICKS_ITS_CORES = ("litert-lm",)  # engines that bind their own threads to cores (LiteRT-LM on Google's chips); no other one here does
+THREAD_FLAG = re.compile(r"(?:^|\s)(?:-t|--threads|--num_threads|--num_cpu_threads|--cpu_threads)[ =](-?\d+)")
+
+
+def cpu_setup_of(d):
+    """(cpu_mask, cpu_threads) of an Android record: how the bench started the engine on the phone's cores.
+    cpu_mask: the core mask of conditions.cpuAffinity, "f0" or "none"; "" when the record does not say. An engine that never binds
+    itself (all but PICKS_ITS_CORES) and yet ran on other cores than that gives (cpusAllowedList) was bound by somebody else, and
+    the cores follow: "none, ran on 0-3".
+    cpu_threads: the number in the command, or in each launch's; else what the engine said it took (cpuThreads); "default" when a
+    command names none; "" when the record has neither. Two launches that differ give both: "1 / 4"."""
+    c = d.get("conditions")
+    if platform_of(d) != "android" or not isinstance(c, dict):
+        return "", ""
+    said = str(c.get("cpuAffinity") or "").split()
+    mask = ""
+    if said[:1] == ["none"]:
+        mask = "none"
+    elif said[:1] == ["taskset"] and re.fullmatch(r"(0x)?[0-9a-fA-F]+", said[-1]):
+        mask = f"{int(said[-1], 16):x}"
+    policies = c.get("cpuMaxFreqMHz") if isinstance(c.get("cpuMaxFreqMHz"), dict) else {}
+    every = set().union(*(cpu_set(v.get("cpus") or "") for v in policies.values() if isinstance(v, dict)))
+    ran = cpu_set(c.get("cpusAllowedList") or "")
+    given = every if mask in ("", "none") else {i for i in range(int(mask, 16).bit_length()) if int(mask, 16) >> i & 1}
+    if mask and given and ran and ran != given and not (d.get("runtime") or "").startswith(PICKS_ITS_CORES):
+        mask += f", ran on {c['cpusAllowedList']}"
+    launches = c.get("launches") if isinstance(c.get("launches"), list) else []
+    commands = [str(x["engineCommand"]) for x in (c, *launches) if isinstance(x, dict) and x.get("engineCommand")]
+    named = {m[1] if (m := THREAD_FLAG.search(one)) else "default" for text in commands for one in text.split(" ; ")}
+    if c.get("cpuThreads") and named <= {"default"}:
+        named = {str(c["cpuThreads"])}
+    return mask, " / ".join(sorted(named))
+
+
 def backend_registered_of(d):
     """conditions.backendRegistered as the summary's backend_registered: "true" when the
     Android llama.cpp device lines or Mac LiteRT-LM CoreAI dispatch lines showed the
@@ -420,7 +454,7 @@ DEVICE_FIELDS = [
     "cpu_cap_start_drop_pct", "run_flags", "bench_pass", "prefill_tps_mean", "decode_tps_mean",
     "model_sha256", "model_disk_mb",
     "first_step_ms", "first_step_warm_ms", "first_step_max_ms", "ttft_left_out", "counted_pass", "launch_pass", "launch_index",
-    "pass_state", "ttft_clock", "beside_cores", "source_record",
+    "pass_state", "ttft_clock", "beside_cores", "cpu_mask", "cpu_threads", "source_record",
 ]
 
 
@@ -643,6 +677,7 @@ def device_row(f, d, screens, campaign=None, raw_dirs=None):
     if not m or (d.get("conditions") or {}).get("profiling"):  # a run with a profiler on is no speed result (./bench profile)
         return None
     cpu_capped, cpu_max_freq = cpu_cap_of(d)
+    cpu_mask, cpu_threads = cpu_setup_of(d)
     counted = llama_bench_rates_of(f, d)
     late, (first_step, first_step_warm, first_step_max) = first_text_late(d), first_step_of(f, d)
     text_check = text_check_of(d, text_screen_of(f, screens, raw_dirs=raw_dirs))
@@ -771,6 +806,8 @@ def device_row(f, d, screens, campaign=None, raw_dirs=None):
         "ttft_clock": first_token_clock(d, platform_of(d)),
         # other programs beside the launch, in cores (2026-12-23; Windows, Mac, Linux): a number of the row, never a reason to leave it out
         "beside_cores": beside_cores_of(d),
+        # how the bench started the engine on a phone's cores (2026-12-23): an order there asks for the same (_phone_cpu_unlike)
+        "cpu_mask": cpu_mask, "cpu_threads": cpu_threads,
     }
 
 
@@ -1013,6 +1050,11 @@ def main(argv=None):
             "iPhone. `call to first text`: the program's clock from its call to the first text of the reply. `prompt pass\n"
             "and first pick`: ONNX Runtime's Mac records before that day, without the chat template, the tokenizer and the\n"
             "generator's creation. Empty: not said. One median holds one clock (`render_leaderboard.arm_row`).\n\n"
+            "`cpu_mask` and `cpu_threads` (2026-12-23), Android rows only: the core mask the bench started the engine with\n"
+            "(`none`, or hexadecimal: `f0` = cores 4 to 7) and the number of threads in its command (`default` = the command names\n"
+            "none). `, ran on 0-3` after the mask: an engine that never picks its cores was held on others than the mask gives.\n"
+            "Empty = not recorded. An order on a phone's CPU asks for the same mask on both sides and for the engine's own number\n"
+            "of threads (`render_leaderboard.THREADS`).\n\n"
             "Memory in three places (written only on the Mac, by `BenchmarkRunner` and the yardstick's LiteRT-LM,\n"
             "MLX and llama.cpp native paths; empty on rows from an older binary and on every other writer): `mem_total_*` =\n"
             "`memory{Median,Peak}TotalMB`, the sampler's total that counts each page once (phys_footprint +\n"

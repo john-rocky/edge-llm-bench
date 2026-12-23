@@ -442,6 +442,38 @@ def _in_turns(a, b):
     return {(0, 1), (1, 0)} <= set(rounds) and not {(0, 0), (1, 1)} & set(rounds)
 
 
+# On an Android phone's CPU: the number of threads each engine's maker names for phones, as a command gives it ("default" = no
+# number in the command: LiteRT-LM then takes 4, ONNX Runtime half the cores), and the first day whose records all say it
+THREADS = {"litert-lm": ("4", "default"), "llama.cpp": ("4",), "executorch": ("4",), "onnxruntime-genai": ("default",)}
+SETUP_RECORDED_FROM = "2026-12-24"
+
+
+def _cores_and_threads(one, other):
+    """What an order on an Android phone's CPU needs of the bench itself: the same core mask on both sides, and the number of
+    threads each engine's maker names. The cores an engine picks by itself are its maker's setting and take no order away; an
+    engine that never does and yet ran on others than its mask gives was bound by somebody else (build_summary.cpu_setup_of). A
+    row that does not say is held against the pair from SETUP_RECORDED_FROM on."""
+    sides = one[1], other[1]
+    new = [max(x["launches"], default="") >= SETUP_RECORDED_FROM for x in sides]
+    masks = [sorted({m.split(", ran on ")[0] for m in x["cpu_masks"]}) for x in sides]
+    if any("" in m and since for m, since in zip(masks, new)):
+        yield "the cores were not recorded", *("cores not recorded" if "" in m else "" for m in masks)
+    elif len({m for side in masks for m in side if m}) > 1:
+        yield "not started on the same cores", *(" and ".join(
+            "no core mask" if m == "none" else f"core mask {m}" if m else "cores not recorded" for m in side) for side in masks)
+    held = [[m.split(", ")[1] for m in x["cpu_masks"] if ", ran on " in m] for x in sides]
+    if any(held):
+        yield "an engine ran on other cores than the bench gave it", *(" and ".join(h) for h in held)
+    if any("" in x["cpu_threads"] and since for x, since in zip(sides, new)):
+        yield "the number of threads was not recorded", *("threads not recorded" if "" in x["cpu_threads"] else "" for x in sides)
+    wrong = []
+    for arm, x in (one, other):
+        right = next((n for engine, n in THREADS.items() if arm.startswith(engine)), x["cpu_threads"])
+        wrong.append(" and ".join("no number of threads" if n == "default" else "1 thread" if n == "1" else f"{n} threads" for n in x["cpu_threads"] if n and n not in right))
+    if any(wrong):
+        yield "not the number of threads its maker names for a phone", *wrong
+
+
 def _phone_cpu_unlike(plat, a, b):
     """What an order on a phone's CPU needs besides the same state: one sitting in turns with two launches a side or more, and
     the same start of each: on Android a free clock, or on a lab phone, which holds its ceilings down, one held alike; on an
@@ -586,6 +618,8 @@ def unlike(plat, task, one, other, metric="decode_tps"):
         out.append(("not the same kind of number", *(m or "one counted pass" for m in means)))
     if _on_phone_cpu(plat, arm) and _on_phone_cpu(plat, other_arm):
         out += _phone_cpu_unlike(plat, a, b)
+        if plat == "android":
+            out += _cores_and_threads(one, other)
     early = [bool(x.get("prompt_clock_early_n")) for x in (a, b)]
     if early[0] != early[1]:
         out.append((WRONG_CLOCK, *("wrong clock" if e else "" for e in early)))
@@ -1580,6 +1614,9 @@ def arm_row(rows, include_cpu_capped=False, later=False):
         "cpu_start_drops": [min(starts), max(starts)] if starts and None not in starts else None,
         "records": sorted({(p.get("source") or "", p.get("source_record") or "") for r in p_launched for p in r.get(COUNTED_PASSES) or [r]}),
         "lab_phone": any(map(on_lab_phone, p_runs)),
+        # how the bench started them on a phone's cores (build_summary.cpu_setup_of); .get: summaries built before 2026-12-23
+        "cpu_masks": sorted({r.get("cpu_mask") or "" for r in p_runs}),
+        "cpu_threads": sorted({r.get("cpu_threads") or "" for r in p_runs}),
         "empty_context": any(r.get("platform") in ("android", "windows") and r["runtime"].startswith("llama.cpp")
                              and (r.get("task") or "").startswith(PROTOCOL_TASK_PREFIX)
                              and "+llama-bench-d" not in (r.get("harness_stamp") or "") for r in p_runs),

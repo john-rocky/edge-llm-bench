@@ -83,7 +83,7 @@ class Results:
         return {"schemaVersion": 1, "id": f"r{self.count}", "runtime": arm, "engineVersion": version, "engineArtifact": f"sha-{version}{build}",
                 "model": {"id": repo, "quantization": label, "file": name, **({"sha256": sha} if sha else {})},
                 "task": task, "timestamp": at, "device": {**PHONE, "serialSha256": "0" * 64},
-                "conditions": {"contextTokens": 2048, "cpuMaxFreqMHz": clock, "engineCommand": f"./{arm} --fixture", "protocolFlags": [], **conditions},
+                "conditions": {"contextTokens": 2048, "cpuMaxFreqMHz": clock, "engineCommand": f"./{arm} --fixture" + " -t 4" * arm.startswith(("llama.cpp", "executorch")), "protocolFlags": [], **conditions},
                 "metrics": {"decodeTokensPerSecond": decode, "promptTokensPerSecond": prompt, "firstTokenLatencyMS": asked / prompt * 1000,
                             "promptTokenCount": asked, "generatedTokenCount": given, "coldRun": cold, "harnessStamp": "fixture+llama-bench-d",
                             "memoryMedianResidentMB": memory, "memoryPeakResidentMB": memory}}
@@ -1548,7 +1548,7 @@ class HistoryPage(unittest.TestCase):
         """What the judge says to those who know the bench: a sitting, a launch, a pass."""
         import inspect
         import words
-        source = "".join(inspect.getsource(f) for f in (judge.unlike, judge._phone_cpu_unlike, judge._blocked, judge.held_back, judge._own_files, judge.not_ranked, judge._asked))
+        source = "".join(inspect.getsource(f) for f in (judge.unlike, judge._phone_cpu_unlike, judge._cores_and_threads, judge._blocked, judge.held_back, judge._own_files, judge.not_ranked, judge._asked))
         bench_words = r"sitting|launch|\bpass(es)?\b|direction|heat state|kind of number"
         phrases = {re.sub(r"\{[^}]*\}", "3", p) for p in re.findall(r'"([a-z][^"]{14,})"', source)}
         # without the words of one side, which the page does not show, and a part of the two notes below

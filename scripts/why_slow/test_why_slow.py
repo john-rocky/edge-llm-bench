@@ -845,7 +845,7 @@ class Launches(unittest.TestCase):
 class Orders(unittest.TestCase):
     """Which side is faster is said from the launches without a profiler, by render_leaderboard's rule, or not at all."""
 
-    def made(self, one, other, clock=1000, turns="abba", file="Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm", shas=(None, None)):
+    def made(self, one, other, clock=1000, turns="abba", file="Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm", shas=(None, None), threads={}):
         """(the two sides, their launches). one, other: tokens a second of each side's launches in their order."""
         sides = [{"key": k, "label": f"build {k}", "arm": "litert-lm-cpu", "engine": v, "modelId": "litert-community/Qwen3-0.6B",
                   "file": file, "modelSha256": sha, "context": 2048, "task": "long-context-1024-gen256"} for k, v, sha in zip("ab", ("v0.20.2", "v0.21.0"), shas)]
@@ -855,6 +855,7 @@ class Orders(unittest.TestCase):
                 tps = left[key].pop(0)
                 text = f"STATE before epoch={1_800_000_000 + 60 * n} policy0=500/1000 policy4={clock}/1000 policy8=1000/1000 thermal=0"
                 launches.append({"kind": "control", "side": key, "round": count[key], "mask": "f0", "started": orders.started(text),
+                                 "command": "./litert_lm_advanced_main --backend=cpu" + threads.get(key, ""),
                                  "speeds": {p: {"tps": tps, "tokens": 256 if p == "decode" else 1355, "ms": 1} for p in ("decode", "prefill")}})
                 count[key] += 1
         # a sampled launch is never asked
@@ -891,6 +892,8 @@ class Orders(unittest.TestCase):
 
     def test_the_rule_decides(self):
         self.assertIn("single launch", self.said([19.3], [25.8]))
+        self.assertIn("No order: not the number of threads its maker names for a phone.",
+                      self.said([19.3, 19.1], [25.8, 25.5], threads={"b": " --num_cpu_threads=8"}))
         self.assertIn(": build b is faster (medians of 2 and 2 launches in turns).", self.said([19.3, 19.1], [25.8, 25.5]))
         self.assertIn(": build a is faster (", self.said([30.3, 30.1], [25.8, 25.5]))
         for words_, got in (("not measured in turns", self.said([19.3, 19.1], [25.8, 25.5], turns="aabb")),

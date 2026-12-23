@@ -493,6 +493,74 @@ class SameState(unittest.TestCase):
         self.assertEqual((a[1]["cold_median"], len(a[1]["launches"])), (40, 2))
         self.assertIsNone(board.order("android", LONG, a, side("android", "llama.cpp-gpu", 20, 3, False)))
 
+    def test_a_phones_cpu_needs_the_same_cores_and_its_makers_threads(self):
+        """2026-12-23: in a sitting made from an S26's own runs, "llama.cpp is faster" became "LiteRT-LM is faster" without a word
+        when llama.cpp was held on the small cores (taskset 0f) or ran with -t 1. Both stood in its records."""
+        INT4, Q4 = FOUR["model_file"], "m-Q4_K_M.gguf"
+
+        def side(arm, value, minutes, mask="none", threads=None, day="2026-12-23", plat="android"):
+            threads = threads if threads is not None else "4" if arm.startswith(("llama", "exec")) else "default"
+            return arm, board.arm_row([
+                row(plat, arm, NATIVE, False, value + i, timestamp=f"{day}T01:{m:02d}:00Z", model_id=FOUR["model_id"], campaign="one",
+                    model_file=INT4 if arm.startswith("litert") else Q4, cpu_capped="true", cpu_cap_drop_pct="12", cpu_cap_start_drop_pct="0",
+                    harness_stamp="cli+llama-bench-d1024", device="SM-S942Q", cpu_mask=mask, cpu_threads=threads)
+                for i, m in enumerate(minutes)])
+
+        def why(ours={}, rival={}, arms=("litert-lm-cpu", "llama.cpp")):
+            two = side(arms[0], 40, (0, 10), **ours), side(arms[1], 20, (5, 9), **rival)
+            found = [(w, *words) for w, *words in board.unlike("android", NATIVE, *two)]
+            self.assertEqual(found, [(w, b, a) for w, a, b in board.unlike("android", NATIVE, *reversed(two))])   # neither side is spared
+            if found:
+                self.assertIsNone(board.order("android", NATIVE, *two))
+            return found
+        cores, threads = "not started on the same cores", "not the number of threads its maker names for a phone"
+        self.assertEqual(why(), [])
+        self.assertEqual(why({"mask": "f0"}, {"mask": "f0"}), [])          # the Pixel 8a's middle four, on both sides
+        self.assertEqual(why({}, {"mask": "f"}), [(cores, "no core mask", "core mask f")])
+        self.assertEqual(why({"mask": "7c"}, {"mask": "3c"}), [(cores, "core mask 7c", "core mask 3c")])
+        self.assertEqual(why({"mask": "f0"}), [(cores, "core mask f0", "no core mask")])
+        for held in ("none, ran on 0-3",):
+            for both in (False, True):
+                arms = ("executorch-xnnpack", "llama.cpp") if both else ("litert-lm-cpu", "llama.cpp")
+                self.assertEqual(why({"mask": held} if both else {}, {"mask": held}, arms),
+                                 [("an engine ran on other cores than the bench gave it", "ran on 0-3" if both else "", "ran on 0-3")])
+        # each engine's own number, on whichever side
+        self.assertEqual(why({}, {"threads": "1"}), [(threads, "", "1 thread")])
+        self.assertEqual(why({"threads": "8"}), [(threads, "8 threads", "")])
+        self.assertEqual(why({"threads": "4"}), [])
+        self.assertEqual(why({}, {"threads": "default"}), [(threads, "", "no number of threads")])
+        self.assertEqual(why({"threads": "9"}, {}, ("executorch-xnnpack", "llama.cpp")), [(threads, "9 threads", "")])
+        self.assertEqual(why({}, {}, ("onnxruntime-genai-cpu", "llama.cpp")), [])
+        self.assertEqual(why({"threads": "4"}, {}, ("onnxruntime-genai-cpu", "llama.cpp")), [(threads, "4 threads", "")])
+        # not recorded: nothing is held against an older row, and from 24 December on there is no order
+        for day, silent in (("2026-12-23", False), ("2026-12-24", True)):
+            for ours, rival, want in (({"threads": ""}, {}, ("the number of threads was not recorded", "threads not recorded", "")),
+                                      ({}, {"mask": ""}, ("the cores were not recorded", "", "cores not recorded"))):
+                self.assertEqual(why({"day": day, **ours}, {"day": day, **rival}), [want] if silent else [])
+        # a processor of another kind, or a phone whose programs cannot bind a core, is not asked
+        self.assertEqual([w for w, *_ in board.unlike("android", NATIVE, side("litert-lm-gpu", 40, (0, 10)), side("llama.cpp-gpu", 20, (5, 9), "f", "6"))], [])
+
+    def test_the_summary_says_how_a_phone_cpu_run_was_started(self):
+        def said(runtime="llama.cpp", system="Android", **conditions):
+            return build_summary.cpu_setup_of({"runtime": runtime, "device": {"systemName": system}, "conditions": conditions})
+        clock = {"policy0": {"cpus": "0-5"}, "policy6": {"cpus": "6-7"}}
+        cli = "LD_LIBRARY_PATH=/x ./llama-cli -m m.gguf -t 4 -c 2048 -tb 8"
+        self.assertEqual(said(cpuAffinity="none", cpusAllowedList="0-7", cpuMaxFreqMHz=clock, engineCommand=cli), ("none", "4"))
+        self.assertEqual(said(cpuAffinity="taskset 0f", cpusAllowedList="0-3", cpuMaxFreqMHz=clock, engineCommand=cli), ("f", "4"))
+        self.assertEqual(said(cpuAffinity="none", cpusAllowedList="0-3", cpuMaxFreqMHz=clock), ("none, ran on 0-3", ""))
+        self.assertEqual(said(cpuAffinity="taskset f0", cpusAllowedList="0-7", cpuMaxFreqMHz=clock), ("f0, ran on 0-7", ""))
+        # LiteRT-LM picks its cores on Google's chips (a Pixel 9 without a mask: 4-7), and takes 4 threads where no number is named
+        self.assertEqual(said("litert-lm-cpu", cpuAffinity="none", cpusAllowedList="4-7", cpuMaxFreqMHz=clock,
+                              engineCommand="./litert_lm_main --backend=cpu"), ("none", "default"))
+        # a run of two launches names a command for each; ExecuTorch says itself how many it took
+        self.assertEqual(said(cpuAffinity="none", launches=[{"engineCommand": "./llama-bench -t 4"}, {"engineCommand": "./llama-bench -t 1"}]),
+                         ("none", "1 / 4"))
+        self.assertEqual(said(cpuAffinity="none", engineCommand="./a -t 4 ; ./a -p 1"), ("none", "4 / default"))
+        self.assertEqual(said("executorch-xnnpack", cpuAffinity="taskset f0", cpusAllowedList="4-7", cpuThreads=9,
+                              engineCommand="./llama_main --model_path=m.pte"), ("f0", "9"))
+        self.assertEqual(said(), ("", ""))
+        self.assertEqual(said(system="macOS", cpuAffinity="none", engineCommand=cli), ("", ""))
+
     def test_a_phones_cpu_needs_five_things(self):
         INT4, Q4 = FOUR["model_file"], "m-Q4_K_M.gguf"
 

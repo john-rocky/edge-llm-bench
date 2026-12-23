@@ -630,7 +630,12 @@ between them.
   that neither runtime always runs right after the other, two launches a side or more, and the same start of every launch.
   On Android that is a free clock: both ceilings at 95 % or more of the hardware's maximum, or, on a lab phone that holds
   them down, held alike on both sides within 2 points, both runtimes inside one job on one phone of the lab. On an iPhone, where no program can read a ceiling, it is the heat
-  state `nominal`. A start that is not recorded does not count. How far the ceilings fall during the launch (§13) is shown
+  state `nominal`. A start that is not recorded does not count. Both engines are started on the same cores: the same core
+  mask of ours, or none, on both sides (`cpu_mask`), and each with the number of threads its maker names for phones
+  (`cpu_threads`: LiteRT-LM, llama.cpp and ExecuTorch 4, ONNX Runtime no number; LiteRT-LM without a number takes 4). The cores
+  an engine picks by itself are its maker's setting and take no order away. An engine that never picks its cores and yet ran
+  on others than its mask gives was bound by somebody else: no order. From 24 December 2026 on a run that does not say either
+  has no order; an older one is not held to it. How far the ceilings fall during the launch (§13) is shown
   and is no condition: that fall is the engine's own work. For llama.cpp with any other file than Q4_0 one question is
   always open there: Q4_0 may be faster.
 - An iPhone's launch that starts in another heat state than `nominal` has no order on its GPU and Neural Engine either.

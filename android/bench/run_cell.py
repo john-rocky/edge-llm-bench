@@ -2702,6 +2702,9 @@ def main():
                           if args.serial else {})},
             "conditions": {"sampler": sampler,
                            "cpuAffinity": f"taskset {CPU_MASK}" if CPU_MASK else "none",
+                           # the number of threads stands in it, which an order on the CPU asks for; a run of two launches
+                           # names its commands per launch
+                           **({} if two_launch else {"engineCommand": shown_cmd if engine_dir else shown_bare}),
                            **cpu_cond,
                            "contextTokens": ctx_note,
                            **({"contextTokensBasis": LLAMA_BENCH_CONTEXT_BASIS}

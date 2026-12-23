@@ -870,14 +870,15 @@ NPU_REGISTERED = [
 # before the side builds: top-level keys and one level below, in order — a legacy cell, and
 # a round-mode launch. The side-build wiring must not move a key of the CPU arm. Keys
 # added on purpose: provenance.modelShaSource at the end (2026-10-15, push_verified),
-# conditions.thinking after conditions.chatMode (2026-10-19, thinking per model family), and
+# conditions.thinking after conditions.chatMode (2026-10-19, thinking per model family),
+# conditions.engineCommand after conditions.cpuAffinity in every record (2026-12-23, the threads), and
 # the pair witnesses model.bytes and metrics.firstEver (device.serialSha256, present only
 # under --serial, is left out by key_layout).
 CPU_LLAMA_KEYS = {
     "legacy": "schemaVersion id runtime engineVersion engineArtifact model.id model.quantization "
               "model.file model.sha256 model.bytes task timestamp device.modelIdentifier device.systemName "
               "device.systemVersion device.securityPatch device.soc device.product device.batteryLevel "
-              "device.batteryState conditions.sampler conditions.cpuAffinity conditions.cpusAllowedList "
+              "device.batteryState conditions.sampler conditions.cpuAffinity conditions.engineCommand conditions.cpusAllowedList "
               "conditions.cpuMaxFreqMHz conditions.contextTokens conditions.chatMode conditions.thinking "
               "conditions.thermalRawStatus conditions.thermalRawStatusFinal conditions.screen "
               "conditions.screenSource conditions.stayOnWhilePluggedIn conditions.elapsedSeconds "
@@ -888,7 +889,7 @@ CPU_LLAMA_KEYS = {
     "round": "schemaVersion id runtime engineVersion engineArtifact model.id model.quantization "
              "model.file model.sha256 model.bytes task timestamp device.modelIdentifier device.systemName "
              "device.systemVersion device.securityPatch device.soc device.product device.batteryLevel "
-             "device.batteryState conditions.sampler conditions.cpuAffinity conditions.cpusAllowedList "
+             "device.batteryState conditions.sampler conditions.cpuAffinity conditions.engineCommand conditions.cpusAllowedList "
              "conditions.cpuMaxFreqMHz conditions.contextTokens conditions.chatMode conditions.thinking "
              "conditions.thermalRawStatus conditions.thermalRawStatusFinal conditions.screen "
              "conditions.screenSource conditions.elapsedSeconds conditions.exitCode conditions.roundIndex "
@@ -896,7 +897,7 @@ CPU_LLAMA_KEYS = {
              "conditions.stateAndMemoryScope conditions.batteryTemperatureInitialC "
              "conditions.batteryTemperatureFinalC conditions.batteryLevelFinal conditions.thermalGateTimedOut "
              "conditions.thermalGateTimeoutNonNominal conditions.initialThermalNonNominal "
-             "conditions.outputTokenBudget conditions.engineCommand conditions.invalidDecodeCount "
+             "conditions.outputTokenBudget conditions.invalidDecodeCount "
              "conditions.protocolFlags conditions.iterationIndex conditions.regime "
              "metrics.promptTokensPerSecond metrics.decodeTokensPerSecond metrics.coldRun "
              "metrics.harnessStamp metrics.initialThermalState metrics.finalThermalState "
@@ -1254,6 +1255,9 @@ def main():
         ok(all(r["metrics"].get("firstEver") is False for _, r in lla),
            "llama.cpp never labelled firstEver (no persistent compile cache)")
         ok(lla[0][1]["metrics"]["decodeTokensPerSecond"] == 20.6, "llama bracket summary parsed")
+        ok(all(" -t 4 " in r["conditions"].get("engineCommand", "") for _, r in lla)
+           and all("--backend=gpu" in r["conditions"].get("engineCommand", "") for _, r in lit),
+           "a short chat's record names its command too: an order on the CPU asks for the number of threads in it")
     marker = glob.glob(os.path.join(dev, "markers", "*.gpu.cachebuilt"))
     ok(len(marker) == 1, "on-device cache marker written after first clean run")
     ok(not os.path.exists(os.path.join(out_a, "FLAGGED.txt")), "clean capture not flagged")

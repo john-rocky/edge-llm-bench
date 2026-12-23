@@ -7,6 +7,7 @@ never enough; `--controls` makes more, in turns that change direction.
 import datetime
 import re
 
+import build_summary
 import render_leaderboard as board
 
 METRIC = {"decode": "decode_tps", "prefill": "prefill_tps"}
@@ -45,6 +46,9 @@ def rows(side, launches, device, lab):
         speed = {phase: s for leg in legs for phase, s in leg["speeds"].items()}
         fell = [drop(leg["started"], leg.get("mask")) for leg in legs]
         known = "" if None in fell else max(fell)
+        mask = legs[0].get("mask") or ""
+        cores, threads = build_summary.cpu_setup_of({"runtime": side["arm"], "device": {"systemName": "Android"}, "conditions": {
+            "cpuAffinity": mask if mask in ("", "none") else f"taskset {mask}", "launches": [{"engineCommand": leg.get("command")} for leg in legs]}})
         out.append({"platform": "android", "runtime": side["arm"], "engine_version": side["engine"], "model_id": side["modelId"],
                     "model_file": side["file"], "quantization": "", "task": side["task"], "campaign": "this profile", "cold_run": "True",
                     "context_tokens": str(side.get("context") or ""),
@@ -53,6 +57,7 @@ def rows(side, launches, device, lab):
                     "decode_tps": speed.get("decode", {}).get("tps") or "", "prefill_tps": speed.get("prefill", {}).get("tps") or "", "ttft_ms": "",
                     "gen_tokens": speed.get("decode", {}).get("tokens") or "", "prompt_tokens": speed.get("prefill", {}).get("tokens") or "",
                     "mem_footprint_median_mb": "", "mem_resident_median_mb": "", "cpu_cap_start_drop_pct": known, "cpu_cap_drop_pct": known,
+                    "cpu_mask": cores, "cpu_threads": threads,
                     "cpu_capped": "" if known == "" else "true" if known > 0 else "false"})
     return out
 
