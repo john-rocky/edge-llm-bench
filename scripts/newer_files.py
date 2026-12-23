@@ -7,7 +7,7 @@ same repository with the same bits. From then on:
   the newer file has no usable answer yet     the week goes on with the older one alone
   it has                                      the cloud Android phones' week runs both, in turns, in the model's one job
   both have three counted runs from one job   the older one leaves (`replaced` names a file that is still on the Hub)
-  the same, and the newer one is slower       both stay until a person takes the newer one (`newer --take REF`) or a later
+  the same, and the newer one reads lower     both stay until a person takes the newer one (`newer --take REF`) or a later
                                               job says otherwise
   no room for both on a phone                 the newer one runs alone, and the older one leaves
 
@@ -136,7 +136,7 @@ def counts(path: Path, r: dict, task: str) -> bool:
 def measured(p: dict, new: dict, raw: Path, task: str) -> tuple[list[dict], list[str]]:
     """(the newest comparison of a pair on each phone, what the last job without one lacks). A comparison is one job in which
     each file has COUNTED runs that count, on every processor on which either has any: {folder, phone, speeds: [(processor,
-    "prompt speed" or "decode", median of the older file, of the newer one)]}."""
+    "prompt speed" or "decode", the older file, the newer one)]}, a file as scripts/changed.py takes a side: {median, low, high, n}."""
     shas, found, lacks = {p["old"]["sha256"]: 0, new["sha256"]: 1}, {}, []
     for folder in sorted(raw.glob("20*-android")):
         if folder.name[:10] < p["since"]:
@@ -167,25 +167,26 @@ def measured(p: dict, new: dict, raw: Path, task: str) -> tuple[list[dict], list
                 lacks = [f"{folder.name}, counted runs on the {x}" for x in short]
                 continue
             found[phone] = {"folder": folder.name, "phone": phone, "speeds": [
-                (changed.processor("android", arm), name, *(statistics.median(x[key] for x in runs[side]) for side in (0, 1)))
+                (changed.processor("android", arm), name, *(spread([x[key] for x in runs[side]]) for side in (0, 1)))
                 for arm, runs in sorted(best.items())
                 for name, key in (("prompt speed", "promptTokensPerSecond"), ("decode", "decodeTokensPerSecond"))]}
     return list(found.values()), lacks
 
 
-def change(old: float, new: float) -> float:
-    return changed.percent({"median": old}, {"median": new})
+def spread(values: list[float]) -> dict:
+    return {"median": statistics.median(values), "low": min(values), "high": max(values), "n": len(values)}
 
 
-def slower(comparison: dict) -> bool:
-    """The newer file is lower by more than scripts/changed.py asks of one night, in any speed. The larger limits that file has
-    for some phones are not used here: they say when a change is certain, and here a doubt keeps the older file for another week."""
-    return any(change(old, new) < -changed.ONE_NIGHT for _, _, old, new in comparison["speeds"])
+def lower(comparison: dict) -> bool:
+    """The newer file reads lower in any speed: by more than scripts/changed.py asks of one night, and every run of it is below
+    every run of the older one. The larger limits that file has for some phones are not used here: they say when a change is
+    certain, and here a doubt keeps the older file for another week."""
+    return any(changed.percent(old, new) < -changed.ONE_NIGHT and changed.apart(old, new) == -1 for _, _, old, new in comparison["speeds"])
 
 
 def numbers(comparison: dict) -> str:
     return f"{comparison['folder']}: " + "; ".join(
-        f"{where} {name} {new:.1f} tokens/s with the newer file, {old:.1f} with the older one ({change(old, new):+.1f} %)"
+        f"{where} {name} {new['median']:.1f} tokens/s with the newer file, {old['median']:.1f} with the older one ({changed.percent(old, new):+.1f} %)"
         for where, name, old, new in comparison["speeds"])
 
 

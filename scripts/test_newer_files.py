@@ -248,7 +248,7 @@ class NewerFiles(unittest.TestCase):
         text = self.newer()
         self.assertIn("CPU prompt speed 102.0 tokens/s with the newer file, 102.0 with the older one (+0.0 %); "
                       "CPU decode 6.3 tokens/s with the newer file, 10.0 with the older one (-37.0 %)", text)
-        self.assertIn(f"is SLOWER than the older one: both stay in the list. To take it all the same: newer --take {self.repo}/{self.name}", text)
+        self.assertIn(f"reads lower than the older one in the newest job on m1q-36: both stay in the list. To take it all the same: newer --take {self.repo}/{self.name}", text)
         self.assertEqual(len(self.rows()), 4)
         with self.subTest("the other phone does not outvote it, a week later either"):
             self.runs("2027-01-04-cloud-week-akita-35-android", cpu, phone="akita-35")
@@ -262,9 +262,12 @@ class NewerFiles(unittest.TestCase):
         self.assertIn("leaves: both were measured", self.newer(), "the newest job of that phone shows no loss")
 
     def test_the_limit_of_a_loss(self):
-        for speed, stays in ((9.6, False), (9.5, False), (9.4, True), (20.0, False)):
-            with self.subTest(speed=speed):
-                self.assertEqual(newer_files.slower({"speeds": [("CPU", "decode", 10.0, speed)]}), stays)
+        """More than 5 % lower, and no run of the newer file as fast as one of the older."""
+        for runs, stays in (([9.5, 9.5, 9.5], False), ([9.4, 9.4, 9.4], True), ([20, 20, 20], False), ([8, 8, 9.7], True),
+                            ([8, 8, 9.8], False), ([8, 8, 11], False), ([9.6, 9.7, 9.75], False)):
+            with self.subTest(runs=runs):
+                sides = map(newer_files.spread, ([9.8, 10.0, 10.2], runs))
+                self.assertEqual(newer_files.lower({"speeds": [("CPU", "decode", *sides)]}), stays)
 
     def test_what_a_pair_still_lacks(self):
         new, old = self.both()
