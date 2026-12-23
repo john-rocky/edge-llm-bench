@@ -551,6 +551,54 @@ class SameFolder(unittest.TestCase):
         self.assertEqual(seen, [[want, "v0.20.2", "executorch-xnnpack"]])
 
 
+class WhereTheRowStands(unittest.TestCase):
+    def setUp(self):
+        import where
+        self.where, self.tmp = where, tempfile.mkdtemp(prefix="why-where-")
+        self.addCleanup(shutil.rmtree, self.tmp)
+        os.makedirs(os.path.join(self.tmp, "matrices"))
+        for name, value in (("SCHEDULE", os.path.join(self.tmp, "schedule.json")), ("MATRICES", os.path.join(self.tmp, "matrices"))):
+            self.addCleanup(setattr, where, name, getattr(where, name))
+            setattr(where, name, value)
+        self.line = "android litert-lm litert-community/Qwen3-0.6B long-context-1024-gen256 backend=cpu file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm context-tokens=2048"
+        self.schedule(split=[{"cells": "matrices/t.cells"}], extra_cells=[{"cells": "matrices/x.cells", "tag": "x"}], monthly=[{"cells": "matrices/m.cells"}])
+
+    def schedule(self, **device):
+        OnThePhone.write(self.where.SCHEDULE, json.dumps({"devices": {
+            "pixel8a": dict(device, identifier="Pixel 8a", display="Pixel 8a", platform="android"),
+            "s26": {"identifier": "SM-S942Q", "display": "Galaxy S26", "platform": "android", "split": [{"cells": "matrices/s.cells"}]}}}))
+
+    def put(self, name, *lines):
+        OnThePhone.write(os.path.join(self.tmp, "matrices", name), "\n".join(("# a list",) + lines) + "\n")
+
+    def said(self, rec=None, **stored):
+        return self.where.lines(rec or record(), dict({"campaign": "results/raw/c", "date": "2026-12-14"}, **stored))
+
+    def test_a_list_of_this_device(self):
+        self.put("t.cells", self.line.replace("1024-gen256", "4096-gen256"), self.line)
+        self.put("s.cells", self.line)
+        place, again = self.said()
+        self.assertEqual(place, "This row on the page of ./bench page: Pixel 8a, CPU, Qwen 3 0.6B, long-context-1024-gen256. Last measured 2026-12-14.")
+        self.assertEqual(again, "Measured again by matrices/t.cells:3, on the schedule of the Pixel 8a. When: ./bench dashboard-job auto --dry-run")
+        self.put("m.cells", self.line)
+        self.assertIn("matrices/m.cells:2, on the schedule of the Pixel 8a, once a month", self.said()[1])
+
+    def test_a_line_that_is_not_this_row(self):
+        for other in (self.line.replace("backend=cpu", "backend=gpu"), self.line.replace("wi4b32", "wi8"), self.line.replace("tokens=2048", "tokens=4096"),
+                      self.line.replace("0.6B long", "1.7B long"), self.line + " exclude=too-large", self.line + " exclude-on=pixel8a:too-hot"):
+            self.put("t.cells", other)
+            self.assertEqual(self.where.scheduled(record()), [], other)
+
+    def test_a_list_nobody_schedules(self):
+        self.put("s.cells", self.line)                                # another phone's
+        self.put("tracked-onchange.cells", self.line)
+        self.assertEqual(self.said()[1], "No schedule measures it again. It is in matrices/tracked-onchange.cells:2, matrices/s.cells:2, which a person starts with ./bench matrix.")
+
+    def test_no_list_and_no_table(self):
+        self.put("t.cells", "not a line of a list")
+        self.assertEqual(self.said(campaign=""), ["This run is in no table of this repository.", "No list measures it again: a new number comes when somebody runs it."])
+
+
 class Launches(unittest.TestCase):
     pins = {"litert-lm": {"v0.21.0": {}, "v0.20.2": {}}, "llama.cpp": {"b13368": {}}}
 

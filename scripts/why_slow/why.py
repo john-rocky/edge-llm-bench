@@ -87,6 +87,10 @@ def make_page(out):
     for line in result["notes"]:
         print("-", line)
     print("page:", os.path.join(out, "profile.html"), flush=True)
+    import where
+    with open(os.path.join(out, "row.json"), encoding="utf-8") as fh:
+        row = json.load(fh)
+    print("\n".join(where.lines(row["record"], row["stored"])), flush=True)
     return result
 
 

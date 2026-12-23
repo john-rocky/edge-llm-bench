@@ -36,7 +36,8 @@ git sparse-checkout add '/results/raw/2026-12-23-profile-pixel-8a-litert-lm-cpu-
 
 A row is a record file, or words of the row as `results/summary/device-runs.csv` has them. Words that fit no
 row, or rows that differ, are answered with what to add. `--beside` takes an engine version, a runtime or another row, and
-may be given again. A runtime is looked for in the record file's own folder first, where a comparison keeps both sides, then in
+may be given again. At the end the command also says where the row stands on the page of `./bench page`, when it was last
+measured and which list measures it again. A runtime is looked for in the record file's own folder first, where a comparison keeps both sides, then in
 the table. `--dry-run` prints what would run. Exit: 0 the page is complete, 1 something is missing in it (the page
 says what), 2 nothing to run, 3 another driver is on the phone.
 
