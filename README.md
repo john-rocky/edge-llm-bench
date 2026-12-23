@@ -1,8 +1,17 @@
 # edge-llm-bench
 
-A neutral, reproducible benchmark harness for local LLM engines on real devices. It has stored runs for LiteRT-LM, llama.cpp, MLX, Apple Core AI, ExecuTorch and ONNX Runtime GenAI on a Mac Studio, iPhones, Android phones and a Windows laptop. It is for people who build or ship an on-device model, engine or app and want to know how fast it runs, and whether a new release changed that.
+A neutral, reproducible benchmark harness for local LLM engines on real devices. It has stored runs for LiteRT-LM, llama.cpp, MLX, Apple Core AI, ExecuTorch and ONNX Runtime GenAI on a Mac Studio, iPhones, Android phones and a Windows laptop.
 
-**The stored numbers:** every run is one line of `results/summary/device-runs.csv`. In a full clone (`git clone https://github.com/john-rocky/edge-llm-bench`), `./bench dashboard` writes the newest numbers of the models in `matrices/dashboard-text-v1.cells`, a table per Mac and phone, to `DASHBOARD.md`.
+| Your question | What to type or open |
+|---|---|
+| Which runtime is fastest on my machine? | the six lines below, for one model. Other models and your own files: [docs/compare.md](docs/compare.md) |
+| What are your newest numbers, and is the new engine release in them? | `./bench dashboard` writes `DASHBOARD.md`: a table for each Mac and phone, and under it the engine version and the day of every number. It needs the raw records, about 1 GB: first `git sparse-checkout disable` in the clone that the six lines make |
+| Do my numbers agree with yours? | `./bench check-against mine.csv`; the file holds your numbers, in [these columns](docs/check-against.md) |
+| Can the comparison run every week, on phones in my own cloud project? | `./bench cloud-week --first --dry-run` says what a first run costs and needs no account: [docs/cloud-week.md](docs/cloud-week.md) |
+| Will I be told when a speed falls? | yes, by that weekly run: its job turns red, or your own command gets the text ([Every week](docs/cloud-week.md#every-week)) |
+| Can the measuring run without a person, and how do I see that it ran? | yes: a [nightly job](docs/OPERATIONS.md#runbook-the-dashboard-recurring-job-each-device-once-a-week-first-free-device-first) measures the devices that `ops/dashboard-v1/schedule.json` names. It runs on the computer they are connected to, once it is switched on. Each measuring run leaves a line in `logs/dashboard-job/ledger.tsv` there. [What stays by hand](docs/OPERATIONS.md#what-stays-manual-and-why) |
+
+`./bench dashboard` ranks nothing: each runtime there runs its own model file and settings, so a gap between two of them can come from the file as well as from the runtime.
 
 ## Compare one model on your own machine
 
@@ -28,7 +37,7 @@ git sparse-checkout set --no-cone '/*' '!/results/raw/'
 
 When a line cannot go on, it says what to do. If macOS offers to install its command line developer tools at the first line, accept, then start again: `git` and Python come with them.
 
-`./bench compare --list` prints the models to choose from. [docs/compare.md](docs/compare.md) explains the report and compares files of your own. [docs/what-the-numbers-mean.md](docs/what-the-numbers-mean.md) says what each number is, which runs count and which way is better.
+`./bench compare --list` prints the models to choose from. [docs/compare.md](docs/compare.md) explains the report. [docs/what-the-numbers-mean.md](docs/what-the-numbers-mean.md) says what each number is, which runs count and which way is better.
 
 This clone leaves out the raw records, which take about 1 GB of disk space. `git sparse-checkout disable` downloads them later. To have everything from the start, use `git clone https://github.com/john-rocky/edge-llm-bench`.
 
@@ -49,7 +58,7 @@ This first run costs about 0.81 dollars. A week on a Galaxy S26, an iPhone 16 Pr
 
 Use the harness to check whether a new engine release changed speed on your devices, or to measure a model and keep every raw log. The chart shows that check for LiteRT-LM v0.16.0: each bar compares one measurement with its previous run.
 
-This repo publishes no rankings between runtimes. Every raw record is here, so you can build a leaderboard yourself with no device. In either clone, this writes `LEADERBOARD.md`, which git ignores:
+This repo publishes no rankings between runtimes. Every raw record is here, so you can build a leaderboard yourself with no device. With or without the raw records, this writes `LEADERBOARD.md`, which git ignores:
 
 ```bash
 python3 scripts/build_summary.py && python3 scripts/render_leaderboard.py
