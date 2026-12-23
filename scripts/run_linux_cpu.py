@@ -509,7 +509,7 @@ def busy_words(load, busy, programs, cores, first):
     said = program_names.mask([p for p in programs if p[1] >= 0.1])
     names = ", ".join(f"{name} {used:.1f}" for name, used in said)
     hidden = any(name == program_names.OTHER for name, _ in said)
-    where = f" Which programs they are: {program_names.LOCAL_LOG} in the run's folder." if hidden else ""
+    where = f" Which programs they are: {program_names.LOCAL_LOG} in the run's folder." if hidden and busy > most else ""
     quiet = f"a load of {cores * LOAD_PER_CORE:g} and {most:.1f} busy threads" if first else f"{most:.1f} busy threads"
     now = (f"{busy:.1f} of its {os.cpu_count()} processor threads are busy" + (f" ({names})" if names else "") if busy > most else
            "it is still falling, and no program uses much of the processor now")
