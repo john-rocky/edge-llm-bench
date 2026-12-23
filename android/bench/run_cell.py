@@ -2784,6 +2784,8 @@ def main():
             rec["provenance"]["recipe"] = "models/ortgenai-recipes.json (scripts/ortgenai_recipe.py)"
         if cool:
             rec["conditions"]["startTemperature"] = cool
+        if os.environ.get("BENCH_ROUND_PLACE"):  # run_campaign's normal mode: which launch of which round this is
+            rec["conditions"]["roundPlace"] = json.loads(os.environ["BENCH_ROUND_PLACE"])
         if extended:
             rec["conditions"].update({
                 "roundIndex": args.round_index, "launchIndex": args.launch_index,

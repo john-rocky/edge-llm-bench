@@ -37,6 +37,7 @@ leaderboard-check	45	python scripts/test_check_against.py	comparison with anothe
 android-driver-selftest	84	python android/bench/selftest.py	Android driver, end to end (fake adb)
 android-driver-selftest	2	python android/bench/test_longctx.py	long-context tasks (no phone; every device function is a stand-in)
 android-driver-selftest	1	python android/bench/test_longctx1024.py	the 1K text with 256 tokens of reply (the same)
+android-driver-selftest	1	python android/bench/test_round_order.py	the order of a list's launches, round by round, and the rest before each (no phone)
 android-driver-selftest	40	python scripts/pair_selftest.py	two builds in turns on one phone (fake adb)
 android-driver-selftest	2	python scripts/test_phone_host_gate.py	phone host waits and transfers (fake wait command and fake device commands)
 android-driver-selftest	65	BENCH_ANDROID_BIN_DIR="$RUNNER_TEMP/android-bin" python android/ddp/selftest.py	DDP driver selftest (fake gcloud and a fake Device Run server; no device, no network beyond the asset above)

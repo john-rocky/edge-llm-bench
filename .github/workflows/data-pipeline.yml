@@ -195,6 +195,9 @@ jobs:
       - name: the 1K text with 256 tokens of reply (the same)
         if: ${{ !cancelled() }}
         run: python android/bench/test_longctx1024.py
+      - name: the order of a list's launches, round by round, and the rest before each (no phone)
+        if: ${{ !cancelled() }}
+        run: python android/bench/test_round_order.py
       - name: two builds in turns on one phone (fake adb)
         if: ${{ !cancelled() }}
         run: python scripts/pair_selftest.py

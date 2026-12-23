@@ -80,7 +80,7 @@ def beside_builds(runtime, backend, tag):
 
 
 INT_KEYS = {"runs", "context-tokens", "max-tokens", "cooldown", "cool-wait"}
-FLAG_KEYS = {"anchor", "manual", "local"}          # value must be 1
+FLAG_KEYS = {"anchor", "manual", "local", "first"}        # value must be 1
 STR_KEYS = {"exclude", "exclude-on", "file", "backend", "recipe", "thinking", "engine-counters",
             "engine-build", "revision",
             # a competitor's release newer than the bench's pin, shown beside the pinned row: the cell's slot is
@@ -666,6 +666,8 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
                 if opts.get("exclude") or opts.get("manual"):
                     errors.append(f"{where}: an anchor cell cannot be "
                                   "excluded/manual")
+            if "first" in opts and (plat != "android" or opts.get("anchor") == "1"):
+                errors.append(f"{where}: first=1 is an option of android payload rows (android/bench/run_campaign.py round_order)")
             if "exclude-on" in opts:
                 if plat != "android":
                     errors.append(f"{where}: exclude-on= is read by the Android runner only "

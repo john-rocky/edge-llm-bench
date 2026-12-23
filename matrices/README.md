@@ -47,6 +47,7 @@ which configurations the published runs used.
 | `max-tokens=N` | forwarded to the harness `--max-tokens` |
 | `cooldown=S` | seconds of cooldown BEFORE this cell (default: runner's `BASE_COOLDOWN`) |
 | `anchor=1` | reference benchmark that runs first in each set. `regression_diff.py --anchors` uses it to normalize changes between sets |
+| `first=1` | Android: this row runs before the others in every round. Without it every second round of a list runs backwards, so that no arm always follows the same other arm |
 | `exclude=<slug>` | structurally impossible / known-fail cell. Runners skip it; the leaderboard renders it as `— (<slug>)`. Keeping the row is deliberate (fairness rule: failed runs stay in the table) |
 | `manual=1` | never run by automated runners (energy cells: the unplug discipline is a human step). `energy` task REQUIRES this flag |
 | `local=1` | model is side-loaded, not in the HF catalog — catalog preflight skips it |

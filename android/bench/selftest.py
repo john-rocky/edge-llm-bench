@@ -2463,11 +2463,14 @@ def main():
 
     # check 3: the CPU llama.cpp arm's records keep 3d5655c's key layout — a legacy cell's
     # (campaigns A and N, the latter beside side-build cells) and a round launch's (the round
-    # campaign's anchor): nothing of the side-build wiring reaches a row without backend=
-    layouts = [key_layout(r) for _, r in lla + cpu_n]
-    ok(len(layouts) == 3 and all(k == CPU_LLAMA_KEYS["legacy"] for k in layouts),
+    # campaign's anchor): nothing of the side-build wiring reaches a row without backend=.
+    # Campaign A's two are payload launches, which say their place in the round; N's is an anchor and says none.
+    layouts, legacy = [key_layout(r) for _, r in lla + cpu_n], CPU_LLAMA_KEYS["legacy"]
+    at = legacy.index("conditions.exitCode") + 1
+    wanted = [legacy[:at] + ["conditions.roundPlace"] + legacy[at:]] * 2 + [legacy]
+    ok(layouts == wanted,
        f"CPU llama.cpp legacy records: the key layout of 3d5655c "
-       f"(got {[k for k in layouts if k != CPU_LLAMA_KEYS['legacy']][:1]})")
+       f"(got {[k for k, w in zip(layouts, wanted) if k != w][:1] or len(layouts)})")
     layouts = [key_layout(r) for _, r in controls]
     ok(len(layouts) == 2 and all(k == CPU_LLAMA_KEYS["round"] for k in layouts),
        f"CPU llama.cpp round-mode records: the key layout of 3d5655c "

@@ -217,7 +217,9 @@ readings spread, as both did here, but not an arm depressed by the same amount o
 
 Therefore:
 
-- **Interleave arms per prompt** (A/B/…/A/B), never block per arm.
+- **Interleave arms per prompt** (A/B/…/A/B), never block per arm. The Android runner turns every
+  second round around (A B C, C B A, A B C): no arm always follows the same other arm, whose heat it
+  would then always start with.
 - **Cool down between every run** (tens of seconds for a 30B-class model on a Mac; §2's
   ≥100 s guard for warm campaigns).
 - **Publish every round**, so the reader can see the order effects that remain.

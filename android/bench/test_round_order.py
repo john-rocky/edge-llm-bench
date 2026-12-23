@@ -1,0 +1,137 @@
+#!/usr/bin/env python3
+"""The order of a phone campaign's launches (run_campaign.round_order): every second round runs backwards. No device, no adb."""
+import contextlib
+import io
+import json
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+import run_campaign as campaign  # noqa: E402
+import run_cell as cell  # noqa: E402
+import validate_cells  # noqa: E402
+
+TASK = "native-benchmark-1024x256"
+ANCHOR = "android llama.cpp o/anchor short-chat anchor=1 runs=2 file=z.gguf"
+
+
+def row(name, more=""):
+    return f"android llama.cpp o/{name} {TASK} file={name}.gguf {more}".strip()
+
+
+class OrderTests(unittest.TestCase):
+    def campaign(self, *rows, dry=False):
+        """run_campaign.main on a list of these rows -> ([(model or release, place in the round)] as launched, what it printed)."""
+        launched, printed = [], io.StringIO()
+
+        def launch(c, _out, _runs, *_a, **_k):
+            launched.append((c["opts"].get("beside") or c["model_id"][2:], json.loads(os.environ.get("BENCH_ROUND_PLACE", "null"))))
+            return 0
+
+        with tempfile.TemporaryDirectory(prefix="round-order-") as tmp:
+            cells = Path(tmp, "list.cells")
+            cells.write_text("\n".join(rows) + "\n")
+            env = {"BENCH_RAW_ROOT": tmp, "BENCH_LOCK_DIR": tmp, "CAMPAIGN": "order"}
+            with patch.dict(os.environ, env), patch.object(sys, "argv", ["run_campaign.py", str(cells)] + ["--dry-run"] * dry), \
+                 patch.object(campaign, "SERIAL", "NEVER-CONNECT"), patch.object(campaign.time, "sleep"), \
+                 patch.object(campaign, "wait_nominal", return_value="nominal"), patch.object(campaign, "GATE_RETRY", False), \
+                 patch.object(campaign, "run_cell_once", side_effect=launch), \
+                 patch.object(campaign, "apply_gate", side_effect=lambda c, *_a, **_k: launch(c, None, None)), \
+                 contextlib.redirect_stdout(printed):
+                os.environ.pop("ROUNDS", None)
+                self.assertEqual(campaign.main(), 0)
+        return launched, printed.getvalue()
+
+    def rounds(self, *rows):
+        """The names of each round's launches; the anchor and the gate's own launches stand in no round."""
+        out = {}
+        launched = [(name, where) for name, where in self.campaign(*rows)[0] if where]
+        self.assertTrue(launched, "no launch says its round")
+        for name, where in launched:
+            out.setdefault(where["round"], []).append(name)
+            self.assertEqual(where["place"], len(out[where["round"]]))
+        self.assertEqual({where["round"]: where["of"] for _, where in launched}, {rnd: len(names) for rnd, names in out.items()})
+        return ["".join(names) for _, names in sorted(out.items())]
+
+    def test_every_second_round_runs_backwards(self):
+        self.assertEqual(self.rounds(row("A"), row("B"), row("C")), ["ABC", "CBA", "ABC"])
+        self.assertEqual(self.rounds(row("A"), row("B")), ["AB", "BA", "AB"])
+
+    def test_no_arm_always_follows_the_same_other_arm(self):
+        for arms in ("AB", "ABC", "ABCD", "ABCDE"):
+            for runs in (2, 3, 4):
+                before = {}
+                for names in self.rounds(*(row(a, f"runs={runs}") for a in arms)):
+                    for left, right in zip(" " + names, names):
+                        before.setdefault(right, set()).add(left)
+                self.assertTrue(all(len(seen) > 1 for seen in before.values()), f"{arms} in {runs} rounds: {before}")
+
+    def test_the_anchor_stays_ahead_and_a_row_with_fewer_runs_leaves_the_later_rounds(self):
+        launched, _ = self.campaign(row("A"), ANCHOR, row("B", "runs=1"), row("C"))
+        self.assertEqual(launched[:2], [("anchor", None)] * 2)  # its block, then its gate
+        self.assertEqual([name for name, where in launched if where], list("ABC" + "CA" + "AC"))
+        self.assertEqual(launched[-3:], [(name, None) for name in "ABC"])  # the gate after the last round, in the list's order
+
+    def test_a_newer_release_stays_beside_the_row_it_copies(self):
+        rows = [row("A"), row("B"), row("B", "engine-build=b2 beside=b2"), row("C"), row("D")]
+        launched = [(name, where["round"]) for name, where in self.campaign(*rows)[0] if where]
+        pairs = [[name for name, rnd in launched if rnd == r and name in ("B", "b2")] for r in (1, 2, 3)]
+        self.assertEqual(pairs, [["B", "b2"], ["b2", "B"], ["B", "b2"]])
+        for r in (1, 2, 3):
+            names = [name for name, rnd in launched if rnd == r]
+            self.assertEqual(abs(names.index("B") - names.index("b2")), 1, names)
+
+    def test_a_row_can_stay_at_the_head_of_every_round(self):
+        self.assertEqual(self.rounds(row("A"), row("B", "first=1"), row("C")), ["BAC", "BCA", "BAC"])
+        with tempfile.TemporaryDirectory() as tmp:
+            for line, wrong in ((row("A", "first=1"), False), (ANCHOR + " first=1", True), (f"mac mlx-lm o/m {TASK} first=1", True)):
+                path = Path(tmp, "x.cells")
+                path.write_text(line + "\n")
+                out = io.StringIO()
+                with patch.object(sys, "argv", ["validate_cells.py", str(path)]), contextlib.redirect_stdout(out), \
+                     contextlib.redirect_stderr(out), contextlib.suppress(SystemExit):
+                    validate_cells.main()
+                self.assertEqual("first=1 is an option of android payload rows" in out.getvalue(), wrong, line + out.getvalue())
+
+    def test_the_dry_run_prints_the_order(self):
+        launched, printed = self.campaign(ANCHOR, row("A"), row("B"), dry=True)
+        self.assertEqual(launched, [])
+        plan = [json.loads(line) for line in printed.splitlines()]
+        self.assertEqual([(p["round"], p["launch"], p["cell"].split()[1][2:]) for p in plan],
+                         [(0, 1, "anchor"), (1, 2, "A"), (1, 3, "B"), (2, 4, "B"), (2, 5, "A"), (3, 6, "A"), (3, 7, "B")])
+
+    def test_the_record_says_which_launch_of_which_round_it_was(self):
+        place = {"round": 2, "place": 1, "of": 3}
+        for given in (place, None):
+            with tempfile.TemporaryDirectory(prefix="round-order-") as tmp:
+                model = Path(tmp, "m.gguf")
+                model.write_bytes(b"offline fixture")
+                argv = ["run_cell.py", "--runtime", "llama.cpp", "--task", "short-chat", "--model-id", "o/m", "--runs", "1",
+                        "--file", str(model), "--out", tmp, "--serial", "NEVER-CONNECT"]
+                console = "===ENGINE_OUTPUT===\n[ Prompt: 77.9 t/s | Generation: 34.0 t/s ]\nEXIT_CODE=0\n"
+                with patch.object(sys, "argv", argv), patch.dict(os.environ, {"BENCH_TWO_PASS": "0"}), \
+                     patch.object(cell, "TWO_PASS", False, create=True), \
+                     patch.object(cell, "ensure_model", return_value=("/m.gguf", str(model))), \
+                     patch.object(cell, "push_prompt", return_value=("/p.txt", 128)), \
+                     patch.object(cell, "observed_engine", return_value=("b1", "sha")), \
+                     patch.object(cell, "load_pins", return_value={}), patch.object(cell, "adb", return_value="present"), \
+                     patch.object(cell, "device_info", return_value={"systemName": "Android", "modelIdentifier": "none"}), \
+                     patch.object(cell, "thermal_status", return_value=(0, "nominal")), \
+                     patch.object(cell, "screen_conditions", return_value={}), patch.object(cell, "cpu_policies", return_value={}), \
+                     patch.object(cell, "battery", return_value={"batteryLevel": 0.9, "batteryState": "charging"}), \
+                     patch.object(cell, "run_once", return_value=(console, 0, 371.0)), contextlib.redirect_stdout(io.StringIO()):
+                    os.environ.pop("BENCH_ROUND_PLACE", None)
+                    if given:
+                        os.environ["BENCH_ROUND_PLACE"] = json.dumps(given)
+                    cell.main()
+                (record,) = [json.loads(p.read_text()) for p in Path(tmp).glob("*.json")]
+                self.assertEqual(record["conditions"].get("roundPlace"), given)
+
+
+if __name__ == "__main__":
+    unittest.main()

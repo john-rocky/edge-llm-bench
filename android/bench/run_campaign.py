@@ -8,6 +8,8 @@ Order and discipline (fairness rules as code):
   - anchor=1 cells run FIRST (session-anchor normalization).
   - payload cells run INTERLEAVED PER ROUND across arms (interleave-arms):
     round 1 of every cell, then round 2 of every cell — never one arm's block.
+    Every second round runs backwards (round_order), so that no arm always follows the same other arm; a
+    first=1 row stays at the head of every round.
   - >=COOLDOWN s between runs; the thermal gate waits for status 0 (nominal)
     up to THERMAL_WAIT s and records the state either way.
   - a llama.cpp row with backend=npu|gpu engine-build=<tag> runs that side build
@@ -463,8 +465,30 @@ def keep_ortgenai_folders(cells, serial):
     return dirs
 
 
+def round_order(payload, rnd):
+    """The payload of round rnd in the normal mode: as the list has it, and backwards in every second round, as ROUNDS runs it.
+    So no arm always starts on a phone that the same other arm has warmed, and a beside= row stays next to the row it copies.
+    first=1 rows run before all others in every round, in the order of the list."""
+    first = [c for c in payload if c["opts"].get("first") == "1"]
+    rest = [c for c in payload if c["opts"].get("first") != "1"]
+    return first + (rest if rnd % 2 else rest[::-1])
+
+
+def payload_schedule(payload):
+    """(round, place in the round, launches of the round, cell) of every payload launch in the normal mode."""
+    for rnd in range(1, max((int(c["opts"].get("runs", "3")) for c in payload), default=0) + 1):
+        cells = [c for c in round_order(payload, rnd) if rnd <= int(c["opts"].get("runs", "3"))]
+        for place, cell in enumerate(cells, 1):
+            yield rnd, place, len(cells), cell
+
+
 def round_schedule(anchors, payload, rounds):
-    """One launch/cell/round; reversing the WHOLE order preserves triples."""
+    """One launch/cell/round; reversing the WHOLE order preserves triples. rounds None: the order of the normal mode, each
+    anchor row first as one block of its runs (round 0)."""
+    if rounds is None:
+        order = [(0, c) for c in anchors] + [(rnd, c) for rnd, _, _, c in payload_schedule(payload)]
+        yield from ((rnd, launch, c) for launch, (rnd, c) in enumerate(order, 1))
+        return
     cells = anchors + payload
     launch = 0
     for rnd in range(1, rounds + 1):
@@ -520,8 +544,6 @@ def main():
     if rounds is None and any(c["task"].startswith("long-context-2048-gen256") for c in anchors + payload):
         ap.error("long-context-2048-gen256 requires opt-in ROUNDS=N")
     if args.dry_run:
-        if rounds is None:
-            ap.error("--dry-run requires opt-in ROUNDS=N")
         # no device call: exclude-on= resolves against the env's serial only
         anchors, payload, skipped_on = skip_on_device(anchors, payload, SERIAL)
         for cell, reason in skipped:
@@ -538,8 +560,8 @@ def main():
                               "anchor": cell["opts"].get("anchor") == "1",
                               "command": launches[0]["command"] if launches else command,
                               "binary": binary, "sampler": sampler,
-                              "cooldownSeconds": COOLDOWN, "gateAutoRetry": False,
-                              **({"launches": launches, "launchCooldownSeconds": launch_cooldown(cell, True)}
+                              "cooldownSeconds": COOLDOWN, "gateAutoRetry": rounds is None and GATE_RETRY,
+                              **({"launches": launches, "launchCooldownSeconds": launch_cooldown(cell, rounds is not None)}
                                  if launches else {}),
                               **({"excludeOn": cell["opts"]["exclude-on"]}
                                  if cell["opts"].get("exclude-on") else {})}))
@@ -709,18 +731,18 @@ def main():
         # while the payload measures against it
         apply_gate(cell, out_dir, runs)
 
-    # payload: interleave per round (round-robin across cells)
-    max_rounds = max((int(c["opts"].get("runs", "3")) for c in payload), default=0)
-    for rnd in range(1, max_rounds + 1):
-        for cell in payload:
-            if rnd > int(cell["opts"].get("runs", "3")):
-                continue
-            time.sleep(int(cell["opts"].get("cooldown", COOLDOWN)))
-            wait_nominal(out_dir)
-            run_cell_once(cell, out_dir, 1)
-            if rnd == int(cell["opts"].get("runs", "3")):
-                gate_ahead(cell, out_dir, rnd)
-        print(f"--- round {rnd}/{max_rounds} complete (publish every round)")
+    # payload: interleave per round, every second round backwards (round_order)
+    schedule = list(payload_schedule(payload))
+    for rnd, place, of, cell in schedule:
+        time.sleep(int(cell["opts"].get("cooldown", COOLDOWN)))
+        wait_nominal(out_dir)
+        os.environ["BENCH_ROUND_PLACE"] = json.dumps({"round": rnd, "place": place, "of": of})  # conditions.roundPlace
+        run_cell_once(cell, out_dir, 1)
+        if rnd == int(cell["opts"].get("runs", "3")):
+            gate_ahead(cell, out_dir, rnd)
+        if place == of:
+            print(f"--- round {rnd}/{schedule[-1][0]} complete (publish every round)")
+    os.environ.pop("BENCH_ROUND_PLACE", None)  # a block re-run stands in no round
     gate_plan(payload, out_dir)
     for cell in payload:  # a payload cell is complete only after its last round
         apply_gate(cell, out_dir, int(cell["opts"].get("runs", "3")), deadline=GATE_DEADLINE)
