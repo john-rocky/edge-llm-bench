@@ -789,7 +789,7 @@ def plan(cells_file, device_id, campaign, args):
             **({"modelRevision": opts["revision"]} if opts.get("revision") else {}),
             "estimate": {"elapsedSeconds": elapsed, "basis": basis, "jobSeconds": estimate,
                          "overTimeout": estimate > job_timeout}})
-    jobs = file_jobs(merge_pairs(jobs), campaign)
+    jobs = file_jobs(merge_pairs(jobs), campaign, dev.get("clockHeld"))
     for n, j in enumerate(jobs, 1):
         j["index"] = n
         j["displayName"] = display_name(f"j{n:02d}-" + j["displayName"].split("-", 1)[1])
@@ -876,7 +876,7 @@ def merge_pairs(cell_jobs):
     return jobs
 
 
-def file_jobs(jobs, campaign):
+def file_jobs(jobs, campaign, held=None):
     """The jobs whose launches the unit reads from a pushed file (turns.py): all rows of one turns=<label> as one
     job, at the place of its first row, and every other row or pair whose command cannot be a job argument."""
     out, groups = [], {}
@@ -889,13 +889,16 @@ def file_jobs(jobs, campaign):
             out.append(label)
         else:
             out.append(j)
-    return [turns_job(groups[j], j, campaign) if isinstance(j, str)
+    return [turns_job(groups[j], j, campaign, held) if isinstance(j, str)
             else file_job(j) if any(c["byFile"] for c in j.get("cells", [j])) else j for j in out]
 
 
-def turns_job(cells, label, campaign):
-    """One job from the ordinary plans of the rows of turns=<label>."""
-    order = turns.legs([c["runs"] for c in cells], [turns.first_builds(c) for c in cells])
+def turns_job(cells, label, campaign, held=None):
+    """One job from the ordinary plans of the rows of turns=<label>. held: the ceilings at which a lab holds this phone's clock down
+    ("clockHeld" in devices.json; turns.held_legs), None on every other phone."""
+    order = turns.held_legs(cells) if held else turns.legs([c["runs"] for c in cells], [turns.first_builds(c) for c in cells])
+    clocked = [i for _, i in order if held and turns.on_cpu(cells[i])]      # the launches that wait for the clock
+    waits = max(turns.CLOCK_WAIT, turns.CLOCK_WAIT_EACH * len(clocked)) if clocked else 0
     push = {}
     for f in [f for c in cells for f in c["push"]]:
         if push.setdefault(f["device"], f)["object"] != f["object"]:
@@ -905,7 +908,7 @@ def turns_job(cells, label, campaign):
     seconds = round(turns.JOB_OVERHEAD_S + turns.PUSH_S_PER_GB * sum(f["bytes"] or 0 for f in packs + rest) / 1e9
                     + sum(sum(cells[i]["expectSeconds"]) + cells[i]["cooldown"] for _, i in order)
                     - cells[order[-1][1]]["cooldown"])
-    timeout = min(JOB_TIMEOUT_CAP, max(600, 60 * -(-round(1.5 * seconds + turns.WAIT_TOTAL + PULL_MARGIN) // 60)))
+    timeout = min(JOB_TIMEOUT_CAP, max(600, 60 * -(-round(1.5 * seconds + turns.WAIT_TOTAL + waits + PULL_MARGIN) // 60)))
     first = cells[0]
     one = lambda key, many="several": first[key] if len({c[key] for c in cells}) == 1 else many  # noqa: E731
     job = {**first, "turns": label, "cells": cells, "push": packs + rest, "executionTimeout": timeout,
@@ -917,10 +920,13 @@ def turns_job(cells, label, campaign):
                       "turns": label_value(label)},
            "estimate": {"elapsedSeconds": round(sum(sum(c["expectSeconds"]) for c in cells), 1),
                         "basis": "the phone's speeds in android/ddp/devices.json", "jobSeconds": seconds,
-                        "overTimeout": seconds > timeout}}
+                        **({"clockWaitSeconds": waits} if clocked else {}), "overTimeout": seconds > timeout}}
     for c in cells:
         c["executionTimeout"] = timeout
-    return with_file(job, order, label, [f"--wait_total={turns.WAIT_TOTAL}"])
+    return with_file(job, order, label, [f"--wait_total={turns.WAIT_TOTAL}"] + ([
+        f"--clock_wait={turns.CLOCK_WAIT}", f"--clock_total={waits}",
+        f"--clock_rows={','.join(turns.LETTERS[i] for i in sorted(set(clocked)))}",
+        f"--clock_held={','.join(f'{policy[6:]}:{khz}' for policy, khz in held.items())}"] if clocked else []))
 
 
 def file_job(job):

@@ -33,7 +33,7 @@ export BENCH_CLOUD_PROJECT=<Cloud project> BENCH_CLOUD_BUCKET=<bucket>
 ./bench cloud-week --first
 ```
 
-This measures one model, Qwen3.5 0.8B, on one Galaxy S26: about 10 phone minutes and 0.81 dollars, 1.83 dollars at most. The clone takes about 65 MB of disk space; the raw records of our own measurements, about 1 GB, stay out. The dry run downloads the engine programs, 0.8 GB unpacked. The first run sends them and 1.6 GB of model files through your computer into the bucket. On a slow line that takes longer than the measurement. Later runs find them there.
+This measures one model, Qwen3.5 0.8B, on one Galaxy S26: about 10 phone minutes and 0.81 dollars, 2.24 dollars at most. The clone takes about 65 MB of disk space; the raw records of our own measurements, about 1 GB, stay out. The dry run downloads the engine programs, 0.8 GB unpacked. The first run sends them and 1.6 GB of model files through your computer into the bucket. On a slow line that takes longer than the measurement. Later runs find them there.
 
 For an iPhone, add `--device iphone16pro-18-3`: Qwen3 1.7B in LiteRT-LM, llama.cpp and MLX (Swift package) on an iPhone 16 Pro, about 14 phone minutes and 1.18 dollars, 2.41 dollars at most, with 3.0 GB of model files.
 
@@ -75,7 +75,7 @@ In a public repository GitHub switches a schedule off after 60 days without acti
 
 **If your company does not allow a workflow of another owner,** copy [cloud-week.yml](../.github/workflows/cloud-week.yml) too and call the copy; the lines for it are in weekly-phones.yml. The copy still uses two actions, one of GitHub and one of Google.
 
-**A daily run beside the weekly one** needs a second settings file with its own `name`. The name keeps runs, money and page apart: the limits of both files add up. Take [cloud-daily.json](examples/cloud-daily.json): the measurements of the first result, each day, about 6 dollars a week and 8 at most. From April 2027, at 0.20 dollars a minute, that is 14 and 17 dollars a week: set `dollars_per_week` to 17 then. Both runs belong in the one file weekly-phones.yml, because the sign-in lets only that file in; the lines for it are there. To stop a daily run, add `--settings cloud-daily.json` to `./bench cloud-week --stop`.
+**A daily run beside the weekly one** needs a second settings file with its own `name`. The name keeps runs, money and page apart: the limits of both files add up. Take [cloud-daily.json](examples/cloud-daily.json): the measurements of the first result, each day, about 6 dollars a week and 8 at most. On warm phones the waits can use the limit up before the seven days are over; the days that are left then measure nothing and end with exit code 3. From April 2027, at 0.20 dollars a minute, that is 14 and 18 dollars a week: set `dollars_per_week` to 18 then. Both runs belong in the one file weekly-phones.yml, because the sign-in lets only that file in; the lines for it are there. To stop a daily run, add `--settings cloud-daily.json` to `./bench cloud-week --stop`.
 
 **Without GitHub,** let any scheduler start the command once a day. As a line of a crontab:
 
@@ -93,17 +93,19 @@ On the three phones your first week costs what every week costs, about 32 dollar
 
 | | Phone minutes | Dollars |
 |---|---|---|
-| A week on a Galaxy S26, an iPhone 16 Pro and a Pixel 9 | 380 | 31.55 |
+| A week on a Galaxy S26, an iPhone 16 Pro and a Pixel 9 | 381 | 31.61 |
 | The iPhone alone | 103 | 8.54 |
 | The three phones, with a new LiteRT-LM release beside the old one | 624 | 51.83 |
 | The iPhone alone, with it | 144 | 11.94 |
-| The three phones, with ExecuTorch too (`"executorch": true`) | 391 | 32.49 |
+| The three phones, with ExecuTorch too (`"executorch": true`) | 392 | 32.54 |
 
 These are the estimates of `./bench cloud-week --dry-run`, at 0.083 dollars a minute. That is Google's price during the public preview. [From April 2027 Google names 0.20](https://cloud.google.com/products/developer-device-platform), and from 1 April on the command counts with that. The limit stays and pays for fewer models: for the same rows, `dollars_per_week` has to be about 84 then, and about 133 in a week with a new release. The text of `tell` says so once in March and once in April.
 
 Two of the five models, Qwen3.5 0.8B and LFM3 1.7B, have a second job. It runs on the first Android phone alone, with a smaller published file for each runtime, between 4 and 8 bits. The files differ in their bits, so these numbers say how fast each runtime is with its own file, not which runtime is faster. For LFM3 1.7B it also compares two LiteRT-LM files on the GPU, an older and a newer one, in turns.
 
 In a week with a new version, each row that both versions run on an Android phone's CPU starts once more than usual, in both versions: a phone sometimes lowers its CPU clock between two starts, and such a pair does not count.
+
+The lab holds the CPU clock of the Galaxy S26 below its maximum, and a run on the CPU can lower it further for a minute or two. So each run on its CPU first waits until the clock is back, for two minutes at most. On cool phones this takes no time. On warm ones it can add up to 58 minutes and 4.78 dollars to a week, more in a week with a new release: `--dry-run` says how much. The limit counts these minutes too, so in a week on warm phones the last jobs of the list can fall out: `--dry-run` names them, and the run itself then ends with exit code 3.
 
 `dollars_per_week` is the limit: 35 dollars, and 55 in a week with a new release. A new release is measured beside the old one for two weeks, because a fall that the first week cannot decide is decided in the second. Each of these weeks costs about 20 dollars more on the three phones. Then the new release runs alone, and a week costs what it did before. On a computer without the results of these weeks, `--dry-run` shows a week with both. A job is sent only if the most it can cost still fits. If the money is short, the second jobs are left out first, then new versions, then models, each from the end of the list. [A build of your own](#settings) is never left out while its model is measured. `--dry-run` names what is left out. This order follows the estimates: when the phones are slower than estimated, the last model can be left out although a new version was measured before it. The limit binds this program only; nothing in Google Cloud stops the bill.
 

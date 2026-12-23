@@ -152,6 +152,7 @@ def parts_of(p, device):
                       **({"second": True} if release.is_second(rows[0]) else {}),
                       "minutes": round(job["estimate"]["jobSeconds"] / 60, 1),
                       "most_minutes": round(job["executionTimeout"] / 60, 1),
+                      **({"wait_minutes": round(job["estimate"]["clockWaitSeconds"] / 60, 1)} if "clockWaitSeconds" in job["estimate"] else {}),
                       "request": one["request"], "session": run_ddp.stored_plan(one)})
     return parts
 

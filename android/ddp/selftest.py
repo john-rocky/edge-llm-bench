@@ -1508,7 +1508,9 @@ def check_turns(tmp):
     with contextlib.ExitStack() as stack:
         for p in (patch.object(run_ddp, "ROOT", root), patch.object(run_campaign, "ROOT", root),
                   patch.object(run_cell, "ROOT", root), patch.object(run_cell, "load_pins", return_value=pins),
-                  patch.object(record, "ROOT", root), patch.object(run_ddp, "model_file", fake_model)):
+                  patch.object(record, "ROOT", root), patch.object(run_ddp, "model_file", fake_model),
+                  # the order and the waits on a phone whose clock is held down: test_turns.py
+                  patch.object(run_ddp, "device_entry", lambda key, real=run_ddp.device_entry: {**real(key), "clockHeld": None})):
             stack.enter_context(p)
         plan = make_plan(rows)
         job = plan["jobs"][0]

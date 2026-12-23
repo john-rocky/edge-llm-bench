@@ -558,6 +558,19 @@ def loads_apart(old, new):
     return f"other programs kept {more:.1f} processor cores busy beside the {'older' if more == cores[0] else 'newer'} number"
 
 
+SECOND_LOWER = re.compile(r"second-program-clock-(\d+)-percent-lower")
+
+
+def start_texts(point):
+    """What stands beside a number on a phone's CPU whose runs began on a lower clock than they should, in sentences."""
+    flags = [(r.get("run_flags") or "").split(",") for r in point["rows"]]
+    late = sum("clock-not-back-at-start" in names for names in flags)
+    lower = [int(found[1]) for names in flags for name in names if (found := SECOND_LOWER.fullmatch(name))]
+    return [*([f"Before {late} of {len(flags)} runs the phone was still too warm for its usual CPU clock when the wait of up to two minutes ended."] if late else []),
+            *([f"One program times the prompt, and a second one right after it the reply: in {len(lower)} of {len(flags)} runs the second began with the "
+               f"CPU clock up to {max(lower)} % lower."] if lower else [])]
+
+
 def cap_text(point):
     """The mark of a number that includes runs under a lowered CPU clock, in words, or ''."""
     count, drop, static = point["capped"]

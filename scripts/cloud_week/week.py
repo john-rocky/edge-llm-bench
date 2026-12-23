@@ -842,6 +842,12 @@ def within_the_limit(week, paid):
     return forms, sum(job["minutes"] for job in forms if job)
 
 
+def warm(job):
+    """A job as long as it takes when every run on a CPU whose clock a lab holds down waits as long as it may (android/ddp/turns.py)."""
+    small = job.get("pinned_only")
+    return {**job, "minutes": job["minutes"] + job.get("wait_minutes", 0), **({"pinned_only": warm(small)} if small else {})}
+
+
 def cut_of(week, paid):
     """(the jobs that the limit leaves out, those that it leaves without their new version)"""
     pairs = list(zip(in_order(paid), within_the_limit(week, paid)[0]))
@@ -977,6 +983,15 @@ def show(s, log, first):
             limit = week.cloud.limit
             print(f"\nabout {minutes:.0f} minutes, {minutes * week.cloud.price:.2f} dollars at {week.cloud.price:g} a minute, "
                   f"limit {limit:g}; nothing was billed")
+            for device, parts in paid.items():
+                if wait := sum(form.get("wait_minutes", 0) for form in forms if form and form["name"] in {part["name"] for part in parts}):
+                    print(f"{plans[device].get('device_name', device)}: a run on the CPU waits until the phone is back at its usual clock; on cool phones that "
+                          f"takes no time, on warm ones up to {wait:.0f} minutes, {wait * week.cloud.price:.2f} dollars more")
+            slow = [(job, form, late) for job, form, late in zip(jobs, forms, week.cloud.forms([warm(job) for job in jobs])) if form]
+            for what, names in (("without the new version", [job["name"] for job, form, late in slow if form is job and late and "pinned_only" in job and "pinned_only" not in late]),
+                                ("not measured", [job["name"] for job, form, late in slow if not late])):
+                if names:
+                    print(f"if all of them wait that long, over the limit of {limit:g} dollars, {what}: {', '.join(names)}")
             if not first and (line := other_way(s, scratch, paid, [name for name, _ in over])):
                 print(line)
             builds = {job["name"]: release.own_builds(job["rows"]) for job in jobs}

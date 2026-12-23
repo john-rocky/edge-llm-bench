@@ -434,10 +434,10 @@ class WeekTest(unittest.TestCase):
         self.fake.litert("v0.22.0-pregpu", 2501.25, 85.75, pinned=False)
         self.index(litert=["v0.21.0", "v0.22.0"])
         # with minutes between two launches a launch more or less counts; this phone does not wait them out
-        self.write_list([row.replace("cooldown=0", "cooldown=300" if "gpu" in row else "cooldown=150") for row in self.lines("my.cells")])
-        (self.fake.tools / "sleep").write_text('#!/bin/sh\n[ "$1" = 300 ] || [ "$1" = 150 ] || exec /bin/sleep "$1"\n')
+        self.write_list([row.replace("cooldown=0", "cooldown=420" if "gpu" in row else "cooldown=150") for row in self.lines("my.cells")])
+        (self.fake.tools / "sleep").write_text('#!/bin/sh\n[ "$1" = 420 ] || [ "$1" = 150 ] || exec /bin/sleep "$1"\n')
         (self.fake.tools / "sleep").chmod(0o755)
-        self.settings(devices=["m1q-36"], dollars_per_week={"normal": 1, "release": 2.1})
+        self.settings(devices=["m1q-36"], dollars_per_week={"normal": 1, "release": 2.35})
         self.assertIn("over the limit, without the new version: m1q-36-gpu", self.fake.week(self.folder / "cloud-week.json", "--dry-run")[1])
         over = threading.Event()
         self.fake.behave["gpu"] = over.is_set
@@ -451,7 +451,7 @@ class WeekTest(unittest.TestCase):
             text = self.week(code=3)
         doc = self.session("m1q-36")
         self.assertEqual((doc["state"], doc["rows_planned"], doc["rows_with_records"], len(self.fake.paid)), ("complete", 5, 4, 2))
-        self.assertEqual([(r["row"].split()[-1], r["reason"]) for r in doc["rows_without_number"]], [("beside=v0.22.0", "over the limit of 2.1 dollars")])
+        self.assertEqual([(r["row"].split()[-1], r["reason"]) for r in doc["rows_without_number"]], [("beside=v0.22.0", "over the limit of 2.35 dollars")])
         self.assertEqual([len(job["rows"]) for job in doc["jobs"]], [3, 1])
         self.assertIn("the limit cut the list", text.splitlines()[-1])
 
@@ -1846,6 +1846,22 @@ class WeekTest(unittest.TestCase):
         self.assertEqual(self.fake.paid, [])
         self.assertIn("of 9 dollars", self.week())
 
+    def test_the_dry_run_says_what_a_warm_phone_may_add(self):
+        """The lab holds the clock of the Galaxy S26 down: a run on its CPU waits for it. No other phone, and no job without a row on the CPU."""
+        said = "Galaxy S26: a run on the CPU waits until the phone is back at its usual clock; on cool phones that takes no time, on warm ones up to {} minutes, {} dollars more\n"
+        rows = [LITERT.format(CPU, "tiny") + " turns=a", LITERT.format(GPU, "tiny") + " turns=a"]
+        self.settings(dollars_per_minute=0.1)
+        for lines, minutes, dollars in ((rows, 2, "0.20"), (rows[1:], 0, "")):       # two launches on the CPU: at least the 120 s of any job
+            self.write_list(lines)
+            code, text = self.fake.week(self.folder / "cloud-week.json", "--dry-run")
+            self.assertEqual((code, text.count("back at its usual clock"), said.format(minutes, dollars) in text), (0, bool(minutes), bool(minutes)), text)
+        # the money is enough by the estimate, and not when the first job waits two minutes
+        self.write_list([*rows, LITERT.format(CPU, "own") + " turns=b"])
+        for limit, line in ((1.4, "if all of them wait that long, over the limit of 1.4 dollars, not measured: m1q-36-b\n"), (2, "")):
+            self.settings(devices=["m1q-36"], dollars_per_minute=0.1, dollars_per_week=limit)
+            code, text = self.fake.week(self.folder / "cloud-week.json", "--dry-run")
+            self.assertEqual((code, "by the estimate all jobs are within the limit" in text, "if all of them wait" in text, line in text), (0, True, bool(line), True), text)
+
     def test_the_dry_run_names_the_models_that_wait(self):
         """The end of a generated list, once a list and each reason once."""
         self.settings()
@@ -1890,15 +1906,15 @@ class WeekTest(unittest.TestCase):
         """A week with ExecuTorch can cost less than one without it, for a job that no longer fits."""
         self.fake.executorch(ET, 1250, 4080)
         rows = [LITERT.format(CPU, "tiny") + " turns=cpu", LITERT.format(CPU, "own") + " turns=cpu-own"]
-        long = EXECUTORCH.replace("runs=1 cooldown=0", "runs=9 cooldown=60") + " turns=cpu"
+        long = EXECUTORCH.replace("runs=1 cooldown=0", "runs=9 cooldown=30") + " turns=cpu"
         self.write_list([*rows, long])
         self.put("my.cells", "\n".join([*rows, f"{settings.ASKED} {long}"]) + "\n")
-        self.settings(devices=["m1q-36"], dollars_per_week=1.85)
+        self.settings(devices=["tokay-35"], dollars_per_week=1.55)
         code, text = self.fake.week(self.folder / "cloud-week.json", "--dry-run")
         self.assertEqual(code, 0, text)
         self.assertIn("by the estimate all jobs are within the limit", text)
-        self.assertRegex(text, r"(?m)^with ExecuTorch too .*: about \d+ minutes, [0-9.]+ dollars, without m1q-36-cpu-own \(over the limit\)$")
-        self.settings(devices=["m1q-36"], dollars_per_week=100)
+        self.assertRegex(text, r"(?m)^with ExecuTorch too .*: about \d+ minutes, [0-9.]+ dollars, without tokay-35-cpu-own \(over the limit\)$")
+        self.settings(devices=["tokay-35"], dollars_per_week=100)
         self.assertRegex(self.fake.week(self.folder / "cloud-week.json", "--dry-run")[1], r"(?m)^with ExecuTorch too .* dollars$")
 
     def test_the_dry_run_says_a_reason_once(self):

@@ -1317,6 +1317,7 @@ def run_block(data, rt, line, older=False):
         facts.append(esc(S.cap_text(p)))
     if cores := S.load_beside(p):
         facts.append(f"Other programs kept up to {cores:.1f} processor cores busy beside these runs.")
+    facts += map(esc, S.start_texts(p))
     if p["status"] != "measured":
         facts.append(esc(sentence("no number: " + S.why_empty(p, "decode_tps"))))
     out.append(f"<p>{' '.join(facts)}</p>")

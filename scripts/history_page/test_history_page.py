@@ -1064,7 +1064,7 @@ class HistoryPage(unittest.TestCase):
         """The case that parts the two ways to compare the clocks: over all runs of both sides no number of nights decides, turn by
         turn the second night does."""
         self.lab_phone()
-        wanted = {"over all runs": [([], "the CPU clock was not the same for both")] * 2,
+        wanted = {"over all runs": [([], "the CPU clock at the start was not the same in all runs")] * 2,
                   "turn by turn": [([], "20 % higher; one night so far"), (["faster"], "faster in prompt speed than v1.4.0")]}
         ceiling = lambda mhz: {"policy6": {"start": mhz, "min": 1700, "hw": 4000, "cpus": "6-7"}}
         sides = [{"each": [(decode, prompt, ceiling(mhz)) for decode, prompt, mhz in runs]} for runs in self.SANK.values()]
@@ -1081,7 +1081,7 @@ class HistoryPage(unittest.TestCase):
                 ("under 5 %", lambda: self.pair(new=(100, 951), more=two), ""),
                 ("the good direction", lambda: self.pair((25, 250), (25, 300), more=two), "20 % higher; one night so far; not enough history on this device yet"),
                 ("two runs a side", lambda: self.pair(runs=2), "25 % lower; cannot tell: 2 runs a side, 3 are needed"),
-                ("the clock stood lower", lambda: self.pair(more=({}, {"start_mhz": 2900.0})), "25 % lower; the CPU clock was not the same for both"),
+                ("the clock stood lower", lambda: self.pair(more=({}, {"start_mhz": 2900.0})), "25 % lower; the CPU clock at the start was not the same in all runs"),
                 ("another runtime fell", lambda: self.pair(arm="llama.cpp", names=("b13000", "b13500")), "25 % lower; one night so far; not enough history on this device yet"),
                 ("two sessions", lambda: (self.results.session("2026-12-16", [("litert-lm-cpu", "v1.4.0", 100, 1000)], run="0001"),
                                           self.results.session("2026-12-23", [("litert-lm-cpu", "v1.5.0", 100, 750)], run="0002")), None)):
@@ -2427,6 +2427,18 @@ class HistoryPage(unittest.TestCase):
         stand = self.page().split('<section id="changed">')[0]
         self.assertEqual(self.ranked(stand), (["40.0"], ["20.0"]))
 
+    def test_runs_on_a_phone_cpu_that_began_at_unlike_clocks(self):
+        """The model's entry says at which clocks the two began, and what kept a run from the usual one."""
+        self.results.session("2026-12-23", [
+            ("litert-lm-cpu", "v0.21.0", 20, 100, {"start_mhz": 2592.0}),
+            ("llama.cpp", "b13500", 40, 50, {"start_mhz": 1692.0, "protocolFlags": ["clock-not-back-at-start", "second-program-clock-34-percent-lower"]})], run="0001")
+        page = self.page().replace("\u00a0", " ")
+        self.assertIn("LiteRT-LM and llama.cpp are not ranked for decode: the CPU clock at the start was not the same in all runs "
+                      "(LiteRT-LM began at 72 % of the maximum, llama.cpp at 47 %); for prompt speed: ", page)
+        self.assertEqual(page.count("Before 3 of 3 runs the phone was still too warm for its usual CPU clock when the wait of up to two minutes ended. One program times the prompt, "
+                                    "and a second one right after it the reply: in 3 of 3 runs the second began with the CPU clock up to 34 % lower."), 1)
+        self.assertRegex(self.digest()[0], r"not ranked: the CPU clock at the start was not the same in all runs[;.]")
+
     def test_no_order_on_a_phone_cpu_between_two_sittings(self):
         self.results.session("2026-12-24", [("litert-lm-cpu", "v0.21.0", 20, 100)], run="0001")
         self.results.session("2026-12-24", [("llama.cpp", "b13500", 40, 50)], run="0001", tag="later")
@@ -2748,7 +2760,7 @@ class HistoryPage(unittest.TestCase):
                 ("lowered", {"phone": own, **lowered}, "the phone had lowered its CPU clock before the start"),
                 ("lowered for one version", {"phone": own, "new": lowered}, "the phone had lowered its CPU clock before the start"),
                 ("not recorded", {"phone": own, "cpuMaxFreqMHz": {}}, "the CPU clock at the start was not recorded"),
-                ("a lab phone held at two clocks", {"new": lowered}, "the CPU clock was not the same for both"),
+                ("a lab phone held at two clocks", {"new": lowered}, "the CPU clock at the start was not the same in all runs"),
                 ("two jobs of the lab", {who: {"ddp": {"jobId": who}} for who in ("old", "new")}, "not known to have run on the same phone of the lab"),
                 ("free", {"phone": own}, None), ("a lab phone held at one clock", lowered, None),
                 ("not on the CPU", {"phone": own, "arm": "litert-lm-gpu", **lowered}, None)):
