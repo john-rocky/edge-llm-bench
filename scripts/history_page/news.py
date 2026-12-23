@@ -696,7 +696,7 @@ def missing(folder, lines, last):
                 counted[line["device"], line["arm"], p["model_id"], line["task"]].append(p)
                 files[line["device"], line["family"], line["processor"], model_name(p["model_id"], p["file"])][p["file"]] = p["bits"]["class"]
 
-    def add(sitting, arm, model_id, file, task, why, beside=None, line="", listed=False, second=False):
+    def add(sitting, arm, model_id, file, task, why, beside=None, line="", listed=False, second=False, never=False):
         session = folder.sessions.get(sitting, {})
         platform = platform_of(session)
         if not platform:
@@ -717,7 +717,7 @@ def missing(folder, lines, last):
                        named and version or "", label, "" if one else why, second)    # each reason is a row of its own where the row is not known
                 if key not in seen:
                     seen[key] = dict(zip(("device", "runtime", "processor", "model", "task", "version", "label"), key), family=family, why=why,
-                                     sitting=sitting, never=listed or why in NEVER, listed=listed, second=second, cut=why.startswith(CUT), file=os.path.basename(file))
+                                     sitting=sitting, never=never or listed or why in NEVER, listed=listed, second=second, cut=why.startswith(CUT), file=os.path.basename(file))
                 if not named:
                     asked.setdefault(key, set()).add(version if release else "")
 
@@ -729,7 +729,8 @@ def missing(folder, lines, last):
             if row := row_of(text):
                 arm, model_id, task = row
                 add(sitting, arm, model_id, file_of(text), task, reason_text(str(entry.get("reason") or "no reason given")), beside_of(text) or PINNED,
-                    listed=" exclude=" in text and " backend=" not in text and " file=" not in text, second=bool(re.search(r" turns=\S+-own(\s|$)", text)))
+                    listed=" exclude=" in text and " backend=" not in text and " file=" not in text, second=bool(re.search(r" turns=\S+-own(\s|$)", text)),
+                    never=" exclude=" in text)      # the list itself leaves it out: the same every week
     for f in folder.failed:
         if f["sitting"] in last:
             add(f["sitting"], f["arm"], f["model_id"], f["file"], f["task"], f["why"], f["beside"], line="FAILURES.txt")

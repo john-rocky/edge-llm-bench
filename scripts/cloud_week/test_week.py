@@ -1593,6 +1593,28 @@ class WeekTest(unittest.TestCase):
             "followed, but not in the list for android yet:", "  files over the 4.5 GB of this run: Big A (16.9 GB), Big B (Q2_0) (5.1 GB)",
             "  no LiteRT-LM file of it is in this list: Small"]))
 
+    def test_why_a_runtime_has_no_row_is_said_and_is_no_news(self):
+        """A row with exclude= is not measured: its reason stands in the dry run and in the session, and the short text, which
+        would repeat it every week, leaves it out."""
+        why = "android llama.cpp org/Tiny native-benchmark-1024x256 exclude=no-public-file-with-the-same-bits turns=cpu"
+        unmeasured = why.replace("org/Tiny", "org/Other").replace("turns=cpu", "turns=other")
+        self.write_list([LITERT.format(CPU, "tiny") + " turns=cpu"])
+        with open(self.folder / "my.cells", "a") as fh:     # such a row names no file
+            fh.write(f"{why}\n{unmeasured}\n")
+        self.settings(devices=["m1q-36"])
+        code, text = self.fake.week(self.folder / "cloud-week.json", "--dry-run")
+        self.assertEqual(code, 0, text)
+        self.assertIn("\n  left out: llama.cpp org/Tiny native-benchmark-1024x256: no public file with the same bits\n", text)
+        self.assertNotIn("org/Other", text)
+        self.assertIn("run 0001: complete", self.week())
+        self.assertEqual([(r["row"], r["reason"]) for r in self.session("m1q-36")["rows_without_number"]],
+                         [(why, "no public file with the same bits")])
+        results = self.folder / "cloud-week-results/page"
+        said = (results / "digest.txt").read_text()
+        self.assertNotIn("No number", said)
+        found = json.loads((results / "changes.json").read_text())["without_number"]
+        self.assertEqual([(m["runtime"], m["reason"], m["never"]) for m in found], [("llama.cpp", "no public file with the same bits", True)])
+
     def test_the_dry_run_says_a_reason_once(self):
         gpu = "backend=gpu engine-build=b13368-snapdragon"
         self.write_list([LITERT.format(CPU, "tiny"), LLAMA.format(gpu, "tiny"), LLAMA.format(gpu, "other")])

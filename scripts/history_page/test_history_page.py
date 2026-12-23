@@ -2307,6 +2307,16 @@ class HistoryPage(unittest.TestCase):
         self.assertEqual(sorted(shown), sorted((bits, tokens, f"{head} file=Tiny-1B_{bits}.litertlm context-tokens={tokens}")
                                                for bits, tokens in (("int8", "2048"), ("int4", "2048"), ("int4", "4096"))))
 
+    def test_a_row_that_the_list_leaves_out_is_on_the_page_and_not_in_the_text(self):
+        """Its reason is the same every week: nothing to read in a text about what changed."""
+        why = "no public file with the same bits"
+        row = "android llama.cpp ggml-org/Qwen3-0.6B-GGUF native-benchmark-1024x256 backend=gpu exclude=" + why.replace(" ", "-")
+        self.results.session("2026-12-09", [self.ours], run="0001", rows_without_number=[{"row": row, "reason": why}])
+        text, changes = self.digest()
+        self.assertEqual([(m["runtime"], m["reason"], m["never"]) for m in changes["without_number"]], [("llama.cpp", why, True)])
+        self.assertNotIn("No number", text)
+        self.assertIn(f"{why[0].upper()}{why[1:]}.", self.page())
+
     def test_a_row_that_is_gone_is_named(self):
         """A row that left no record and no reason, by the list of its sitting or by the run before."""
         rows = ["android litert-lm litert-community/Qwen3-0.6B native-benchmark-1024x256 backend=gpu file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm",
