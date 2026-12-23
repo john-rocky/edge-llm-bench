@@ -602,16 +602,22 @@ def launch_rows(rows, counted=None):
     return out
 
 
+def _alone(r):
+    """Was the program started for this one pass? ExecuTorch on the Mac, but for a launch of several passes (executorch_mac.PASSES_STAMP)."""
+    return (r.get("platform") == "mac" and (r.get("runtime") or "").startswith("executorch")
+            and not (r.get("harness_stamp") or "").endswith("+passes"))
+
+
 def _places(rows):
     """[(when a launch began, [(which pass of it, row)])] for rows that do not name their pass, in the order of time. A PC gives all passes
     of a launch its start time; on a Mac, an iPhone and Linux the first pass, a cold one, begins a launch. (0, row) = a run that
-    stands for itself: a launch's row; on Android, where the phone rests before the one pass that counts; ExecuTorch on the Mac, whose
-    program is started for every run."""
+    stands for itself: a launch's row; on Android, where the phone rests before the one pass that counts; ExecuTorch on the Mac, where
+    its program is started for every run (_alone)."""
     out, began = [], None
-    for r in sorted(rows, key=lambda r: r.get("timestamp") or ""):
+    for r in sorted(rows, key=lambda r: (r.get("timestamp") or "", r.get("cold_run") != "True")):   # short passes end in one second
         plat, when, cold = r.get("platform"), r.get("timestamp") or "", r.get("cold_run") == "True"
         if (r.get("counted_pass") or COUNTED_PASSES in r or plat not in ("mac", "ios", "linux", "windows")
-                or plat == "mac" and (r.get("runtime") or "").startswith("executorch")):
+                or _alone(r)):
             out.append((when, [(0, r)]))
             began = None
             continue

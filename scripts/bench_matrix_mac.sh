@@ -37,7 +37,7 @@
 #
 # executorch cells (docs/executorch-arm-v1.md): scripts/executorch_mac.py runs the
 # ExecuTorch tag's own runner of the model's family on an own export staged under
-# ET_MODEL_DIR (python: ET_PYTHON), run 1 cold and the rest warm (--warmup); backend=
+# ET_MODEL_DIR (python: ET_PYTHON), run 1 cold and the rest warm; backend=
 # picks the runner build (.build/executorch-<tag>[-<backend>]/). A cell whose inputs
 # are not staged is SKIPPED with its reason; the post-capture gate applies as for
 # yardstick cells. A line with beside=<tag> runs that release instead of the pin

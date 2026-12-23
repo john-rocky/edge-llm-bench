@@ -1250,6 +1250,16 @@ if '--beside' in sys.argv:
                        extra=("--upstream", upstream, "--only", "executorch"))
         assert "2 no pinned llama_main (xnnpack) runner in environment.lock.json to compare with" in said, said
         case("a Mac twin is not queued when the lock has no pinned runner to compare with")
+        several = temp / "several-passes"
+        git(temp, "clone", "-q", str(root), str(several))
+        lock = read(several / "environment.lock.json")
+        lock["arms"]["executorch"]["mac"]["binaries"]["et_llama_passes"] = {"sha256": "c" * 64}
+        put(several, "environment.lock.json", lock)
+        commit(several, "The program for several passes is pinned")
+        said = prepare(output=temp / "several-passes-requests", source=blocked, target=several, expected=nothing,
+                       extra=("--upstream", upstream, "--only", "executorch"))
+        assert "2 no mac_et_llama_passes_sha256 for v1.6.0 in ops/beside-pins.json" in said, said
+        case("a Mac twin runs the program for several passes once the lock pins one")
         pinned_runner = temp / "pinned-runner"
         git(temp, "clone", "-q", str(root), str(pinned_runner))
         put(pinned_runner, "ops/beside-pins.json", {"executorch": {"v1.6.0": {"mac_llama_main_sha256": "e" * 64}}})

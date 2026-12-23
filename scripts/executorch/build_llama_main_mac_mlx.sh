@@ -69,14 +69,15 @@ lib="$BUILD/examples/models/llama/mlx.metallib"
 echo "== [mlx] built $bin"
 
 mkdir -p "$OUT"
-cp -p "$bin" "$lib" "$OUT/"
+"$REPO/scripts/executorch/build_passes_mac.sh" "$BUILD" "$BUILD-passes"   # several passes in one process
+cp -p "$bin" "$BUILD-passes/et_llama_passes" "$lib" "$OUT/"
 echo "== copied to $OUT"
 
 echo "== cache options"
 grep -E '^(CMAKE_BUILD_TYPE|CMAKE_OSX_DEPLOYMENT_TARGET|EXECUTORCH_BUILD_(MLX|XNNPACK|COREML|METAL|KERNELS_QUANTIZED|KERNELS_LLM|KERNELS_OPTIMIZED|KERNELS_TORCHAO|EXTENSION_LLM_RUNNER)|EXECUTORCH_ENABLE_LOGGING|ET_MIN_LOG_LEVEL|ET_MLX_ENABLE_OP_LOGGING|EXECUTORCH_BUILD_PRESET_FILE|PYTHON_EXECUTABLE):' \
   "$BUILD/CMakeCache.txt" | sort
 echo "== binaries"
-for f in "$OUT/llama_main" "$OUT/mlx.metallib"; do
+for f in "$OUT/llama_main" "$OUT/et_llama_passes" "$OUT/mlx.metallib"; do
   ls -l "$f"; shasum -a 256 "$f"
 done
 file "$OUT/llama_main"

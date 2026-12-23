@@ -66,7 +66,11 @@ run in a second build of the iPhone app with ExecuTorch's Swift package linked (
   (Release; ET_LOG compiled out; the preset also builds Core ML and the torchao kernels,
   XNNPACK with KleidiAI); `gemma4_e2e_runner` from `examples/models/gemma4` in the same
   `cmake-out`, built through `scripts/executorch/gemma4_runner` (the tree's own CMake file
-  there compiles `e2e_runner.cpp` alone and stops on a missing header). Both runners are also a release,
+  there compiles `e2e_runner.cpp` alone and stops on a missing header). `scripts/executorch/build_passes_mac.sh
+  <cmake-out or cmake-out-mlx> <out>` makes the bench's programs that run several passes in one process
+  (`et_llama_passes`, `et_gemma4_passes`; `android/executorch/`) against the libraries of a build that is already there.
+  Copy them beside the runners; their sha256 are `et_llama_passes` and `et_gemma4_passes` in the `binaries` of the lock
+  (`mac_et_llama_passes_sha256`, `mac_et_llama_passes_mlx_sha256` in `ops/beside-pins.json`). Both runners are also a release,
   [macos-executorch-v1.5.1](https://github.com/john-rocky/edge-llm-bench/releases/tag/macos-executorch-v1.5.1)
   (packed by `scripts/executorch/package_executorch_mac.sh`; minimum macOS 27.0), and the Mac
   pins are that release's: unpack it and copy both runners to `.build/executorch-v1.5.1/` (or
@@ -187,10 +191,10 @@ Clock: std::chrono::steady_clock; the report prints ms with one decimal under 1 
 | `metrics.promptTokenCount`, `generatedTokenCount` | the runner's counts (llama_main: the decode loop's, the reply has one more; gemma4_e2e_runner: the reply's) |
 | `metrics.loadTimeSeconds` | the runner's model load, outside every rate's window |
 | `metrics.memoryPeakResidentMB` | Mac: `os.wait4` ru_maxrss of the runner process / 2^20 (MiB, load included). Android: the larger of the sampler's VmHWM reads (`provenance.rssBasis`) and the runner's own peak, `memoryPeakEngineReportedMB` (llama_main: ru_maxrss at the end of generation; gemma4_e2e_runner: its largest VmRSS read per decode step) — a launch can end between two 0.5 s reads |
-| `metrics.coldRun`, `conditions.warm` | run 1 of a Mac cell, an Android launch of one pass and the first of two passes: cold; Mac runs 2..N (llama_main `--warmup`) and the second pass of an Android launch (`conditions.countedPass`; `passProgram` names the program): warm |
+| `metrics.coldRun`, `conditions.warm` | run 1 of a Mac cell, an Android launch of one pass and the first of two passes: cold; Mac runs 2..N and the second pass of an Android launch (`conditions.countedPass`; `passProgram` names the program): warm |
 | `conditions.contextTokens` / `contextBudget`, `contextSource` | 2048; Android llama_main: the runner's own log (`Metadata: get_max_context_len`), else the recipe.json (Gemma 4's `.pte` has no metadata method; its KV cache buffers were read as `[1, 1, 2048, …]` when the export was inspected) |
 | `conditions.chatMode`, `thinkingPolicy` | llama_main: the prompt rendered once on the host with the model's chat template (HF `apply_chat_template(add_generation_prompt=True)`, template defaults: Qwen 3 thinks); gemma4_e2e_runner: the repository prompt as `--prompt`, the runner's built-in turn template, no thinking control |
-| `conditions.cpuThreads`, `cpuThreadsPolicy` | Android: `--cpu_threads=4`, the count ExecuTorch's FAQ names for mobile CPUs (`android/bench/phone_settings.py`; the stamp of these records ends in `+threads-4`), and the build logs the pool size: another one flags the run `cpu-threads-mismatch`. In records without that stamp, and on the Mac: not passed, the engine's heuristic (cpuinfo `get_num_performant_cores`), which gave 8 on the Galaxy S26 and 9 on the Pixel 8a (on both phones the log shows the per-CPU `midr_el1` fallback of `extension/threadpool/cpuinfo_utils.cpp`, whose efficiency-core list (A520 / A53 / A55 / A57) has no A510). The Mac stock build logs nothing; a logging build of the same source read 16 on the M4 Max (it counts no efficiency core) |
+| `conditions.cpuThreads`, `cpuThreadsPolicy` | Android: `--cpu_threads=4`, the count ExecuTorch's FAQ names for mobile CPUs (`android/bench/phone_settings.py`; the stamp of these records ends in `+threads-4`), and the build logs the pool size: another one flags the run `cpu-threads-mismatch`. In records without that stamp, and on the Mac (where `ET_CPU_THREADS=<n>` passes a count, and the record names it): not passed, the engine's heuristic (cpuinfo `get_num_performant_cores`), which gave 8 on the Galaxy S26 and 9 on the Pixel 8a (on both phones the log shows the per-CPU `midr_el1` fallback of `extension/threadpool/cpuinfo_utils.cpp`, whose efficiency-core list (A520 / A53 / A55 / A57) has no A510). The Mac stock build logs nothing; a logging build of the same source read 16 on the M4 Max (it counts no efficiency core) |
 | `conditions.textCheck` | `android/bench/parsers.text_integrity` over the runner's text (llama_main: stdout after the prompt echo, cut before the stats line; gemma4_e2e_runner: stdout); a FAIL pools into no number |
 | `conditions.protocolFlags` | `echo-mismatch`, `stats-rate-mismatch` (a printed rate the recomputation does not reproduce), `prompt-token-count-mismatch` (llama_main against the host tokenizer's count), `output-budget-exceeded`, `context-budget-exceeded`, `allocation-witness-mismatch`, `cpu-threads-mismatch`, and Android's `cpu-capped` |
 | `provenance.statsLine` / `statsReport` | the runner's statistics verbatim |
@@ -262,8 +266,11 @@ token). The stored log keeps it after `===ENGINE_STDERR===`.
 
 ## Regime and disclosure
 
-- Mac: run 1 cold, runs 2..N warm (`llama_main --warmup`); the Mac headline is warm.
-  `gemma4_e2e_runner` has no warmup, so the Mac Gemma 4 rows are excluded with that reason.
+- Mac: run 1 cold, runs 2..N warm; the Mac headline is warm. Where `environment.lock.json` pins `et_llama_passes` for the
+  backend, the runs are the passes of one launch, as in the other Mac programs, each from an empty cache (harness stamp
+  `+passes`). Where it does not, each run is a launch of `llama_main`, runs 2..N with `--warmup`: the prompt once,
+  unmeasured, then the measured pass. `gemma4_e2e_runner` has no warmup, so the Mac Gemma 4 rows are excluded with that
+  reason; `et_gemma4_passes` makes several passes, and the rows can come back once it is pinned.
   Android: cold only, one fresh process per run.
   iPhone: run 1 cold (the model loads in the app process), runs 2..N warm in the same process,
   the runner's KV position reset before every run.

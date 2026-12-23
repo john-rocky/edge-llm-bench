@@ -504,6 +504,9 @@ jobs:
       - name: the released iPhone apps as one archive for a lab phone (made-up apps; no Mac, no device, no network)
         if: ${{ !cancelled() }}
         run: python ios/ddp/test_published_app.py
+      - name: "ExecuTorch on the Mac: several passes in one process, the median of passes 2 to 4 (no model)"
+        if: ${{ !cancelled() }}
+        run: python scripts/test_executorch_mac.py
       # end of the tests
 
   python39-selftest:

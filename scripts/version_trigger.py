@@ -250,17 +250,19 @@ def weekly_files(root):
     return {file: sorted(devices[file]) for file in sorted(devices) if file != anchors}
 
 
-def executorch_runner_field(opts, model):
+def executorch_runner_field(opts, model, lock):
     """The ops/beside-pins.json field the Mac runner checks for this line (scripts/executorch_mac.py)."""
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "android/bench"))
     try:
-        from parsers import executorch_runner_for
+        from parsers import EXECUTORCH_PASS_PROGRAMS, executorch_runner_for
     finally:
         sys.path.pop(0)
     runner = executorch_runner_for(opts.get("file") or model)
     backend = opts.get("backend", "xnnpack")
     if runner is None:
         return None, None, None
+    if pinned_mac_runner(lock, EXECUTORCH_PASS_PROGRAMS.get(runner), backend):   # executorch_mac.program_of
+        runner = EXECUTORCH_PASS_PROGRAMS[runner]
     return runner, backend, f"mac_{runner}_sha256" if backend == "xnnpack" else f"mac_{runner}_{backend}_sha256"
 
 
@@ -369,7 +371,7 @@ def twin_options(platform, runtime, model, task, opts, version, android, beside,
         entry = beside.get("executorch", {}).get(version)
         if not isinstance(entry, dict) or entry.get("engine_version", version) != version:
             return None, f"no runners for {version} in ops/beside-pins.json"
-        runner, backend, field = executorch_runner_field(opts, model)
+        runner, backend, field = executorch_runner_field(opts, model, lock)
         if not field or not entry.get(field):
             return None, f"no {field or 'runner'} for {version} in ops/beside-pins.json"
         # scripts/executorch_mac.py refuses a beside runner that is the pinned runner itself, and any

@@ -119,6 +119,7 @@ apple-driver-selftest	1	python scripts/test_mac_host_busy.py	a busy Mac is seen 
 apple-driver-selftest	7	python scripts/weekly_mac/selftest.py	the Mac's weekly parts (local git origin, stand-in host tools)
 apple-driver-selftest	116	python scripts/cloud_week/test_this_mac.py	the weekly run on a Mac (stand-in program, files, Mac and schedulers; no Mac program, no model, no network)
 apple-driver-selftest	2	python ios/ddp/test_published_app.py	the released iPhone apps as one archive for a lab phone (made-up apps; no Mac, no device, no network)
+apple-driver-selftest	2	python scripts/test_executorch_mac.py	ExecuTorch on the Mac: several passes in one process, the median of passes 2 to 4 (no model)
 
 python39-selftest	29	python scripts/test_python39.py	./bench on Python 3.9, the one macOS brings (the tracked files read for what 3.9 does not have; every command started, nothing measured)
 macos-selftest	3	python scripts/test_ortgenai_mac.py	ONNX Runtime GenAI on the Mac: the staged copy of a model folder and the overlay (no engine)
