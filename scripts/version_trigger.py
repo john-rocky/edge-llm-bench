@@ -56,6 +56,8 @@ WORK_NAME, REQUEST_NAME, OWNED = "version-trigger-", ".request-", "run.lock"    
 FORCED_TASK = "native-benchmark-1024x256"
 STRESS = "stress"    # the tag of a phone's stress list in schedule.json: a list of settings of its own, not of the table's
 NO_TIME = "no-time-in-the-week"    # exclude-on= reason of a line beside on a phone whose week does not hold it
+NOT_NAMED = "new-release-not-measured-on-this-phone"    # and on a phone that the request leaves out (--on)
+BY_HAND = ("mac",)      # the platforms where a person does a step before the push (device_steps)
 # What the scan of a run reads, taken from HEAD (pin_watch.report and the competitor pins).
 SCAN_PATHS = ("environment.lock.json", "android/engine-pins.json", "ios/BenchmarkApp/scripts/bootstrap.sh",
               "ops", "matrices")
@@ -398,15 +400,28 @@ def phone_tables(schedule):
                    if entry.get("tag") != STRESS} - whole
 
 
-def fit_phones(root, twins, logs, given=None):
+def named_on(root, names):
+    """NAMES ("android", "android:s26": a platform as the lists call it, or one phone) -> {platform: its phones, or None for all}."""
+    devices = read_json(root / pin_watch.SCHEDULE)["devices"]
+    phones = {key for key, device in devices.items() if device["platform"] == "android"}
+    out = {}
+    for name in names:
+        platform, one, phone = name.partition(":")
+        require(platform in ("android", "ios", "mac", "windows", "linux") and (not one or (platform == "android" and phone in phones)),
+                f"{name!r} is no platform and no phone of {pin_watch.SCHEDULE}")
+        out[platform] = None if not one or out.get(platform, ()) is None else sorted({*out.get(platform, ()), phone})
+    return out
+
+
+def fit_phones(root, twins, logs, given=None, named=None):
     """Which phone runs which line beside, by the time its week has: a run takes one more of them, in the order of its
     file, while it still ends in one night (LATE_START_S to spare) and the phone's week in WEEK_NIGHTS (or in the nights it takes without
     them). Each phone has its own nights, so none takes another's; PHONES is the order they are looked at and named.
     twins: {file: {line number: (the line beside, its identity)}}; the lengths are read from the job logs in LOGS, or
-    are GIVEN -> {phone: what the request says of it}, {identity: [the phones that leave it out]}, {identity: [the
-    phones that run it]}."""
+    are GIVEN. NAMED: the only phones that get such lines. -> {phone: what the request says of it}, {identity: [the phones
+    without the time for it]}, {identity: [the phones that run it]}, {identity: [the phones that NAMED leaves out]}."""
     schedule = read_json(root / pin_watch.SCHEDULE)
-    phones, left, kept = {}, defaultdict(list), defaultdict(list)
+    phones, left, kept, others = {}, defaultdict(list), defaultdict(list), defaultdict(list)
     keys = [key for key, device in schedule["devices"].items() if device["platform"] == "android"]
     for key in sorted(keys, key=lambda key: PHONES.index(key) if key in PHONES else len(PHONES)):
         want = [f"matrix|{entry['cells']}" for entry in dashboard_plan.plan_entries(schedule["devices"][key])]
@@ -421,6 +436,9 @@ def fit_phones(root, twins, logs, given=None):
             for number, (line, cell) in sorted(twins.get(run.cells, {}).items()):
                 platform, runtime, model, task, opts = parse_line(line)
                 if key in (parse_exclude_on(opts["exclude-on"]) if "exclude-on" in opts else ()):
+                    continue
+                if named is not None and key not in named:
+                    others[cell].append(key)
                     continue
                 more = [*rows, hold_eta.launch_row(platform, runtime, model, task, opts)]
                 need = week.need(run, more)
@@ -440,12 +458,13 @@ def fit_phones(root, twins, logs, given=None):
             phones[key] = dict(display=schedule["devices"][key].get("display", key), lines=len(cells), runs=runs,
                                added_s=round(sum(needs) - sum(before)), nights=[week.nights(before), week.nights(needs)],
                                of=WEEK_NIGHTS, measured=bool(lengths.get("rounds")), left_out=out)
-    return phones, left, kept
+    return phones, left, kept, others
 
 
-def queue_twins(root, runtime, version, pinned, day, logs, lengths=None, out_on=None):
+def queue_twins(root, runtime, version, pinned, day, logs, lengths=None, out_on=None, on=None):
     """Write the lines that run VERSION beside the pin into ROOT's weekly lists. OUT_ON: the platforms that have the release, when
-    not all of them have it yet; the lines of the others come with a later round."""
+    not all of them have it yet; the lines of the others come with a later round. ON (named_on): the only platforms and phones
+    this request is for; a platform's "left" counts the lines that it leaves out for that."""
     have = None if out_on is None else {pin_watch.WEEKLY[platform][0] for platform in out_on}
     require(BESIDE_TAG.fullmatch(version), f"invalid beside tag: {version}")
     devices = weekly_files(root)
@@ -480,11 +499,16 @@ def queue_twins(root, runtime, version, pinned, day, logs, lengths=None, out_on=
                 if identity(twin) in present:
                     reason = "already queued"
                     stats["already_queued"] += 1
+                elif on is not None and platform not in on:
+                    reason = "this request is not for this platform" + (
+                        ", whose lines need a step by hand before the push" if platform in BY_HAND else "")
+                    stats["left"] = stats.get("left", 0) + 1
                 else:
                     twins[file][number] = twin, identity(twin)
             if reason:
                 count(platform, reason)
-    phones, left, kept = fit_phones(root, twins, logs, lengths) if (whole | forced) & twins.keys() else ({}, {}, {})
+    phones, left, kept, others = (fit_phones(root, twins, logs, lengths, (on or {}).get("android")) if (whole | forced) & twins.keys()
+                                  else ({}, {}, {}, {}))
     files, twinned, builds = {}, defaultdict(set), defaultdict(set)
     note = (f"# beside twins ({day}): each line with beside={version} runs the {version} release "
             "in the same set of runs as the pinned line before it (docs/dashboard-cells-v1.md, "
@@ -500,12 +524,14 @@ def queue_twins(root, runtime, version, pinned, day, logs, lengths=None, out_on=
                 continue
             platform, _, _, _, opts = parse_line(twin)
             if platform == "android" and not kept.get(cell):
-                count(platform, "no phone has time for it in its week" if cell in left else "no phone runs the pinned line")
+                count(platform, "no phone has time for it in its week" if cell in left else
+                      "no phone that this request is for runs the pinned line" if cell in others else "no phone runs the pinned line")
                 output.append(raw)
                 continue
-            if cell in left:
+            out = [f"{','.join(sorted(set(keys[cell])))}:{why}" for keys, why in ((left, NO_TIME), (others, NOT_NAMED)) if cell in keys]
+            if out:
                 before = [opts["exclude-on"]] if "exclude-on" in opts else []       # another phone's reason stays its own
-                twin = twin_of(twin, {"exclude-on": ";".join([*before, f"{','.join(sorted(set(left[cell])))}:{NO_TIME}"])})
+                twin = twin_of(twin, {"exclude-on": ";".join([*before, *out])})
             ending = raw[len(raw.rstrip("\r\n")):]
             separator = ending or ("\r\n" if "\r\n" in raw_lines[0] else "\n")
             if not queued and not noted:
@@ -1183,6 +1209,8 @@ def summary(folder, request, destination):
         lines.append("The other platforms do not have it yet. Their lines, and the pin's move, come in a later round.")
     beside = request["beside"]
     lines.extend(["", f"Queued {beside['twins']} beside twins."])
+    if request.get("on"):
+        lines.append("Only for: " + ", ".join(request["on"]) + ".")
     for file, count in beside["files"].items():
         lines.append(f"- {file}: {count} twins ({', '.join(beside['devices'][file])})")
     for platform, stats in request["platforms"].items():
@@ -1246,14 +1274,15 @@ def prepare_request(args, root, base, runtime, row, index, upstream, folder, des
     version, pinned = row["new_version"], row["pinned"]
     request = dict(schema=1, runtime=runtime, version=version, pinned=pinned, base=base, date=args.date,
                    index_sha256=None, upstream=upstream, litert_platforms=row.get("platforms"),
-                   state="waiting for a person's word", word="WORD.json", **({"out_on": out_on} if out_on else {}))
+                   state="waiting for a person's word", word="WORD.json", **({"out_on": out_on} if out_on else {}),
+                   **({"on": sorted(args.on)} if args.on else {}))
     if runtime == "litert-lm":
         write_json(folder / "index.json", index)
         request["index_sha256"] = digest(folder / "index.json")
     record_builds(args, scratch, folder, request, directory)
     platforms, files, devices, twinned, phones = queue_twins(
         scratch, runtime, version, pinned, args.date, root / "logs/dashboard-job",
-        read_json(args.lengths) if args.lengths else None, out_on)
+        read_json(args.lengths) if args.lengths else None, out_on, named_on(scratch, args.on) if args.on else None)
     beside = dict(patch=None, sha256=None, twins=sum(files.values()), files=files, devices=devices,
                   tree=None, validator=dict(rc=None, output=""), phones=phones,
                   device_steps=device_steps(version, devices, twinned, phones))
@@ -1553,6 +1582,8 @@ def main(argv=None):
     runner.add_argument("--at-once", type=int, default=1, metavar="N",
                         help="how many steps of the checks run at the same time, over the two or three trees together (default 1)")
     runner.add_argument("--only", choices=RUNTIMES)
+    runner.add_argument("--on", action="append", metavar="PLATFORM[:PHONE]",
+                        help="lines for this platform alone (android, ios, mac, windows, linux), or for one phone (android:s26); can be repeated")
     runner.add_argument("--release", metavar="TAG", help="only this release (some platforms can have a newer one than all have)")
     runner.add_argument("--pin-bump", type=Path, default=ROOT / "scripts/pin_bump.py")
     runner.add_argument("--lengths", type=Path, metavar="JSON",

@@ -36,7 +36,10 @@ def own_path(path):
 
 
 def fits(key, value):
-    """Whether a key may hold this value: true or false; a path; a whole number of sessions."""
+    """Whether a key may hold this value: true or false; a path; a whole number of sessions; beside_auto also a list of names
+    (scripts/release_road.py knows which)."""
+    if key == "beside_auto" and isinstance(value, list):
+        return all(isinstance(name, str) for name in value)
     if key == "page_repo":
         return isinstance(value, str) and bool(value.strip())
     if key == "ddp_max_sessions":
@@ -98,6 +101,8 @@ def not_sent(path):
 
 
 def text(value):
+    if isinstance(value, list):
+        return ", ".join(value) or "off"
     return {True: "on", False: "off", None: "none"}[value] if value is None or isinstance(value, bool) else str(value)
 
 

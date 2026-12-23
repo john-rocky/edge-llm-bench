@@ -320,13 +320,113 @@ def switch(w):
     put(w.top, SWITCH, {**own, "beside_auto": True})
     path = w.folder / "request/REQUEST.json"
     request = read(path)
-    put(w.folder, "request/REQUEST.json", {**request, "platforms": {**request["platforms"], "mac": dict(twins=1, reasons={})}})
+    put(w.folder, "request/REQUEST.json", {**request, "on": ["android"], "platforms": {**request["platforms"], "mac": dict(twins=1, reasons={})}})
     assert "the switch beside_auto does not cover it, the mac lines need a hand before the push; waits" in w.tick() and not w.beside()
+    put(w.folder, "request/REQUEST.json", {**request, "on": ["android"], "platforms": {**request["platforms"], "linux": dict(twins=1, reasons={})}})
+    put(w.top, SWITCH, {**own, "beside_auto": ["android"]})
+    assert "does not cover it, it has lines for linux, which the switch does not name; waits" in w.tick() and not w.beside()
+    put(w.top, SWITCH, {**own, "beside_auto": True})
     put(w.folder, "request/REQUEST.json", request)
     said = w.tick()
     assert "went onto main" in said and "by the switch beside_auto, 3 of 3 checks passed" in said, said
     assert w.beside() == 3 and w.state["steps"]["landed"]["by"] == "the switch beside_auto"
     assert not (w.folder / "request/WORD.json").exists()
+
+
+def two_phones(w):
+    """A second phone with the same lists."""
+    schedule = json.loads(w.on_main(SCHEDULE))
+    schedule["devices"]["second"] = {**schedule["devices"]["phone"], "display": "Second"}
+    w.push({SCHEDULE: schedule})
+    git(w.top, "pull", "-q")
+
+
+@case()
+def one_phone(w):
+    """beside_auto may name one phone: its lines land, the other phone stands in their exclude-on=; a request made before is made again"""
+    two_phones(w)
+    assert "waits for a person's word" in w.tick() and not w.beside()
+    assert {k for k, p in read(w.folder / "request/REQUEST.json")["beside"]["phones"].items() if p["lines"]} == {"phone", "second"}
+    w.switch(beside_auto=["android:phone"])
+    said = w.tick()
+    lines = rr.rows_out(w.on_main(CELLS), "litert-lm", NEW)[1]
+    assert "went onto main" in said and "by the switch beside_auto" in said and len(lines) == 3, said
+    assert all("exclude-on=second:new-release-not-measured-on-this-phone" in line for line in lines), lines
+    message = git(w.origin, "log", "-1", "--format=%B", "main")
+    assert "Phone: phone\n" in message and "Second" not in message, message
+    assert w.state["nights"].keys() == {"phone"} and not (w.folder / "request/WORD.json").exists()
+    runs, tip = w.runs(), w.tip
+    w.switch(beside_auto=["android"])       # a longer list counts from the next version on
+    w.tick()
+    assert (w.runs(), w.tip) == (runs, tip)
+    w.road("drop", NAME, "--why", "it answers nonsense")
+    assert w.beside() == 0 and NEW not in w.on_main(rr.PINS)
+
+
+@case()
+def all_or_one(w):
+    """a request with lines for a phone that the switch does not name does not land by it"""
+    two_phones(w)
+    w.switch(beside_auto=["android:phone"], push_bench=False)
+    w.tick()
+    path = w.folder / "request/REQUEST.json"
+    request = read(path)
+    request["beside"]["phones"]["second"] = dict(request["beside"]["phones"]["phone"])
+    put(w.folder, "request/REQUEST.json", request)
+    w.switch(push_bench=True)
+    assert "it has lines for second, which the switch does not name" in w.tick() and not w.beside()
+
+
+@case()
+def wrong_name(w):
+    """a name in beside_auto that is not known lands nothing, and the line says which"""
+    for name in ("androod", "android:other", "ios"):
+        w.switch(beside_auto=["android", name])
+        w.tick()
+        said = " ".join(row["reason"] for row in w.ledger())
+        assert f"nothing lands by itself: beside_auto names {name!r}, which is none of android, iphone, mac, windows, linux" in said, said
+        assert not w.beside() and "waits for a person's word" in w.state["next"]
+    w.switch(beside_auto=[])
+    w.tick()
+    assert not w.beside()
+    w.switch(beside_auto=["mac", "android"])
+    w.tick()
+    assert w.beside() == 3
+
+
+@case()
+def by_hand_alone(w):
+    """lines that need a step by hand wait for a person in a request of their own, and the phones' lines land at once; `drop
+    --platform` takes the lines of one platform out"""
+    mac = mac_lines(w, ANDROID, MAC, IPHONE)
+    w.switch(beside_auto=True)
+    said = w.tick()
+    assert "3 lines that run it beside the pin went onto main" in said and (w.beside(), mac()) == (3, 0), said
+    request = read(w.folder / "request/REQUEST.json")
+    assert request["on"] == ["android"] and request["platforms"]["mac"]["left"] == 2 and any(
+        "need a step by hand before the push" in reason for reason in request["platforms"]["mac"]["reasons"]), request["platforms"]
+    second = f"{NAME}-round2"
+    said = w.tick()
+    assert f"{second}: the switch beside_auto does not cover it, the mac lines need a hand before the push; waits for a person's word: 2 lines" in said, said
+    runs = w.runs()
+    w.tick()
+    assert w.runs() == runs and not w.folder.with_name(f"{NAME}-round3").exists()
+    approve(w, second)
+    w.tick()
+    assert (w.beside(), mac()) == (3, 2)
+    w.road("drop", NAME, "--platform", "android", "--why", "the phones get too hot")
+    message = git(w.origin, "log", "-1", "--format=%B", "main")
+    assert (w.beside(), mac()) == (0, 2) and message.startswith(f"Weekly lists: litert-lm {NEW} leaves the android lists\n\nThe reason (litert-lm): "
+                                                              "the phones get too hot.\nLines: 3. Files: "), message
+    assert w.state["closed"] == "its android lines were taken out: the phones get too hot"
+    tip = w.tip
+    said = w.tick()                 # the Mac's lines stay and are followed; the phones' do not come back
+    assert w.tip == tip and "closed" not in read(w.top / rr.STATES_REL / second / "STATE.json") and not w.folder.with_name(f"{NAME}-round3").exists(), said
+    w.road("drop", NAME, "--platform", "mac", "--why", "enough")
+    assert (w.beside(), mac()) == (0, 0) and read(w.top / rr.STATES_REL / second / "STATE.json")["closed"] == "its mac lines were taken out: enough"
+    tip = w.tip
+    w.tick()
+    assert w.tip == tip
 
 
 @case()
@@ -384,8 +484,9 @@ def chance(w):
 @case()
 def chance_switch(w):
     """and the switch lands such a request too; the commit names the check"""
+    w.switch(beside_auto=True, push_bench=False)
     w.tick()
-    w.switch(beside_auto=True)
+    w.switch(push_bench=True)
     path = w.folder / "request/REQUEST.json"
     request = read(path)
     row = {"step": "sometimes", "with it": ["FAIL(1)", "PASS"], "without it": ["PASS"]}
@@ -1283,15 +1384,17 @@ def later_lines(w):
     assert (w.beside(), mac()) == (0, 0) and read(w.top / rr.STATES_REL / second / "STATE.json")["closed"].startswith("with the first round: taken out")
     w.tick()
     assert w.tip == tip and not w.folder.with_name(f"{NAME}-round3").exists()
-    # a person starts the release again: one round for the two platforms, and one more when the last has it
+    # a person starts the release again: the phones' lines at once, the Mac's with a word, and one more round when the last has it
     w.road("retry", NAME)
     w.tick()
-    approve(w, NAME)
+    assert (w.beside(), mac()) == (3, 0) and (w.folder / f"before-1/{second}/STATE.json").is_file() and not (w.top / rr.STATES_REL / second).exists()
     w.tick()
-    assert (w.beside(), mac()) == (3, 2) and (w.folder / f"before-1/{second}/STATE.json").is_file() and not (w.top / rr.STATES_REL / second).exists()
+    approve(w, second)
+    w.tick()
+    assert (w.beside(), mac()) == (3, 2)
     w.push(out_on(ANDROID, MAC, IPHONE))
     w.tick()
-    assert read(w.top / rr.STATES_REL / second / "request/REQUEST.json")["move"]["patch"] and (w.beside(), mac()) == (3, 2)
+    assert read(w.top / rr.STATES_REL / f"{NAME}-round3/request/REQUEST.json")["move"]["patch"] and (w.beside(), mac()) == (3, 2)
 
 
 # ---------------------------------------------------------------- the page, the lookups, the host

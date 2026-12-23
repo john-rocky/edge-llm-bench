@@ -713,7 +713,7 @@ def phone_weeks(temp, case):
             return twin(line, build) + f" exclude-on={left}:no-time-in-the-week"
         return (line.replace("v0.20.0-pregpu", build) if "engine-build=" in line else f"{line} engine-build={build}") + " beside=v0.21.0"
 
-    def tree(name, seconds, longs=0):
+    def tree(name, seconds, longs=0, on=None):
         root = temp / name
         pins = engine_pins("v0.21.0")
         pins["android_pins"]["litert-lm"] = "v0.20.0"
@@ -736,7 +736,7 @@ def phone_weeks(temp, case):
             | {"litert-lm/cpu example/other native-benchmark-1024x256|1": [s], "llama.cpp example/anchor short-chat|3": [600]}
             | {f"llama.cpp example/long{n} short-chat|1": [18000] for n in range(longs)},
             "stages": {}, "leads": {}, "rounds": {"seen": [1]}} for key, s in seconds.items()}
-        got = version_trigger.queue_twins(root, "litert-lm", "v0.21.0", "v0.20.0", DAY, root / "no-logs", lengths)
+        got = version_trigger.queue_twins(root, "litert-lm", "v0.21.0", "v0.20.0", DAY, root / "no-logs", lengths, on=on)
         return root, *got
 
     root, platforms, files, _, _, phones = tree("time", {"pixel8a": 1500, "s26": 900})
@@ -761,6 +761,27 @@ def phone_weeks(temp, case):
     steps = version_trigger.device_steps("v0.21.0", {}, {}, phones)
     assert ["Android (s26), after" in steps[0], "Android (pixel8a), after" in steps[1], len(steps)] == [True, True, 2]
     case("the request has each phone's lines, time, nights, builds and what is left out, the S26 first")
+    other = "new-release-not-measured-on-this-phone"
+    root, platforms, _, _, _, phones = tree("one-phone", {"pixel8a": 1500, "s26": 900}, on={"android": ["pixel8a"]})
+    assert rows(text) == [cpu, twin(cpu).replace("no-memory", f"no-memory;s26:{other}"), gpu, big] and rows(native) == [followed, task], (rows(text), rows(native))
+    assert phones["pixel8a"]["lines"] == 1 and phones["pixel8a"]["builds"] == ["v0.21.0"] and "s26" not in phones, phones
+    assert platforms["android"]["reasons"]["no phone that this request is for runs the pinned line"] == 2, platforms
+    root, *_ = tree("other-phone", {"pixel8a": 1500, "s26": 900}, on={"android": ["s26"]})
+    assert rows(text)[3] == twin(gpu, "v0.21.0-pregpu") + f" exclude-on=pixel8a:{other}" and rows(native) == [followed, task, twin(task)], (rows(text), rows(native))
+    case("a request for one phone names the other phones in the exclude-on= of each line, and adds no line that this phone does not run")
+    root, platforms, files, *_ = tree("no-phone", {"pixel8a": 1500, "s26": 900}, on={"mac": None})
+    assert not files and platforms["android"]["left"] == 8 and rows(text) == [cpu, gpu, big], platforms
+    named = version_trigger.named_on
+    assert named(root, ["android"]) == {"android": None} == named(root, ["android:s26", "android"]) == named(root, ["android", "android:s26"])
+    assert named(root, ["android:s26", "windows", "android:pixel8a"]) == {"android": ["pixel8a", "s26"], "windows": None}
+    for wrong in ("androod", "iphone", "android:", "android:s27", "mac:m4", ""):
+        try:
+            named(root, ["android", wrong])
+        except ValueError as e:
+            assert f"{wrong!r} is no platform and no phone" in str(e)
+        else:
+            raise AssertionError(wrong)
+    case("a request for other platforms counts the lines it leaves out; a name that is no platform and no phone is refused")
     # the run with the CPU line beside: the anchor phase, nine launches and the reserve of its gate, in a night of six hours
     need = 660 + 9 * 2300 + 120
     for spare, runs in ((version_trigger.LATE_START_S, {"native"}), (21600 - need, {"t", "native"}), (21601 - need, {"native"})):

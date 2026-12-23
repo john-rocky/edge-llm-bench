@@ -3,7 +3,7 @@
 
   python3 scripts/release_road.py tick [--dry-run]        # the next step of every release, then end
   python3 scripts/release_road.py status                  # one line per release
-  python3 scripts/release_road.py drop RELEASE [--why W]  # take its lines beside the pin out, in one commit
+  python3 scripts/release_road.py drop RELEASE [--why W] [--platform P]  # take its lines beside the pin out, in one commit
   python3 scripts/release_road.py retry RELEASE           # try again what waits for a person
   python3 scripts/release_road.py take llama.cpp-b13642   # this build of llama.cpp next, not the newest one
 
@@ -21,7 +21,9 @@ one runs at a time, and each step is done once. Design: releases/README.md, "The
   word     a person's (WORD.json, `./bench version-trigger approve`), or the switch beside_auto in the checkout's own
            ops/autopilot/switch.local.json.
            The switch allows less than a person can: every check of the workflow ran and passed, and the change is lines beside
-           the pin with the release's own builds, nothing else (limits). It never moves a pin and writes no WORD.json
+           the pin with the release's own builds, nothing else (limits). It never moves a pin and writes no WORD.json. It is true,
+           or a list of names: a platform (android, iphone, mac, windows, linux), or one phone (android:pixel8a). The other
+           phones stand in the exclude-on= of each line then. A name that is not known lands nothing, and the line says so
   land     the beside patch onto origin/main, as one commit, made without a working tree, and by 20:25 or after the night
            (the evening step sends the builds of the lists it finds at its start; evening()). It lands only when every file it
            changes is still byte for byte the one it was made from, when the change adds nothing but lines beside the pin and
@@ -41,7 +43,9 @@ one runs at a time, and each step is done once. Design: releases/README.md, "The
 A LiteRT-LM release that is out for some platforms only does not wait for the others: the platforms that have it get their lines at
 once. When more of them have it, the same version gets a second entry, <runtime>-<version>-round2, with a request, checks, a word
 and a landing of its own: the lines of the platforms that came later, nothing twice, and the patch that moves the pin once every
-platform has the release. What the second entry waits for never holds the lines of the first.
+platform has the release. What the second entry waits for never holds the lines of the first. Lines that need a step by hand
+before the push (the Mac's) get an entry of their own as well, and a person's word, once the phones' lines are on main.
+`drop RELEASE --platform mac` takes the lines of one platform out and leaves the others.
 
 What stops a step stands in STATE.json and in the firing's line of logs/dashboard-job/ledger.tsv (device column: release-road).
 The same cause is tried again at the next two ticks; then the release waits for a person and the line says so once. `person` in
@@ -80,6 +84,9 @@ PINS = "android/engine-pins.json"
 MAC_PINS = "ops/beside-pins.json"
 WORKFLOW = ".github/workflows/data-pipeline.yml"
 SWITCH = "the switch beside_auto"
+# the names in beside_auto and after --platform -> the platform as the lists call it
+AUTO_NAMES = {"android": "android", "iphone": "ios", "mac": "mac", "windows": "windows", "linux": "linux"}
+PHONE_RUNTIMES = ("litert-lm", "llama.cpp")     # whose lines the Android driver runs beside the pin (version_trigger.twin_options)
 LLAMA = "llama.cpp"
 NAMED_REL = os.path.join(STATES_REL, "named.json")      # the build of llama.cpp that `take` named, until it has its folder
 FOUND = "found on main"             # not by this script's push: it never takes such lines out by itself
@@ -226,6 +233,7 @@ def prepared(job, folder, bench, work, sh):
         sh(sys.executable, "-B", os.path.join(bench, "scripts", "version_trigger.py"), "run", "--root", bench,
            "--index", os.path.join(folder, "index.json"), "--upstream", os.path.join(folder, "upstream.json"),
            "--lengths", os.path.join(folder, "lengths.json"), "--date", job["date"], "--only", job["runtime"], "--release", job["version"],
+           *(f"--on={name}" for name in job.get("on") or ()),
            "--out", out, "--work", os.path.join(work, "tmp"), *more, cwd=folder, ok=(0, 2, 10, NOTHING_TO_RUN), wanted=request)
         return os.path.dirname(request) if os.path.isfile(request) else None
 
@@ -395,16 +403,16 @@ class There(Here):
 
 # ---------------------------------------------------------------- what the lines beside may change
 
-def rows_out(text, runtime, version):
+def rows_out(text, runtime, version, platforms=None):
     """TEXT of a cells file without RUNTIME's lines beside=VERSION, and without the note above them once none is left ->
-    (text, the lines taken out). Every other byte stays."""
+    (text, the lines taken out). Every other byte stays. PLATFORMS: only the lines of these."""
     mark = re.compile(rf"(?<!\S)beside={re.escape(version)}(?!\S)")
     from version_trigger import beside_note     # here: the copy of this file that runs on the page host has no neighbours
     note = beside_note(version)
     kept, gone, notes = [], [], []
     for line in text.splitlines(keepends=True):
         row = line.partition("#")[0]
-        if row.split()[1:2] == [runtime] and mark.search(row):
+        if row.split()[1:2] == [runtime] and mark.search(row) and (platforms is None or row.split()[0] in platforms):
             gone.append(line)
         elif note.match(line):
             notes.append(len(kept))
@@ -474,6 +482,7 @@ class Release:
         self.runtime, self.version, self.round, self.release = runtime, version, round_, f"{runtime}-{version}"
         self.name = self.release + (f"-round{round_}" if round_ > 1 else "")
         self.missing = []       # the platforms that do not have the release yet (Road.entries)
+        self.new = None         # the platforms this round is for, as the lists call them; None: all of them (Road.entries)
         self.folder = os.path.join(top, STATES_REL, self.name)
         self.request_dir = os.path.join(self.folder, "request")
         try:
@@ -512,7 +521,24 @@ class Road:
         self.paths = self.local_paths()
         switch = os.path.join(top, "ops", "autopilot", "switch.json")
         self.sw, on = self.dp.load_switch(switch), self.dp.switches.read(switch).values     # this checkout's own file on top
-        self.auto, self.export_on = on["beside_auto"], on["export_versions"]
+        self.export_on = on["export_versions"]
+        self.auto, self.auto_wrong = self.auto_for(on["beside_auto"])
+
+    def auto_for(self, value):
+        """({platform, as the lists call it: its phones, None for all} that the switch stands for, what is wrong with it). A name that
+        is not known turns the whole switch off here: what was meant is not guessed."""
+        if isinstance(value, bool):
+            return dict.fromkeys(AUTO_NAMES.values()) if value else {}, ""
+        names = []
+        for name in value:
+            platform, sep, phone = name.partition(":")
+            names.append(AUTO_NAMES.get(platform, "?") + sep + phone)
+            try:
+                self.vt.named_on(self.path(self.top), names)
+            except ValueError:
+                return {}, (f"nothing lands by itself: beside_auto names {name!r}, which is none of {', '.join(AUTO_NAMES)}, "
+                            "nor android:<a phone of the schedule>")
+        return self.vt.named_on(self.path(self.top), names), ""
 
     # ------------------------------------------------------------ this computer
 
@@ -700,10 +726,21 @@ class Road:
             os.rename(new, folder)
         return folder
 
+    def scope(self, rel):
+        """What REL's request is for (version_trigger.py --on), None for everything that can run it. Where the switch stands for the phones,
+        their lines are a request of their own, so that nothing of another platform holds them."""
+        if rel.state.get("on"):
+            return rel.state["on"]
+        if "android" in self.auto and rel.runtime in PHONE_RUNTIMES and (rel.new is None or "android" in rel.new):
+            phones = self.auto["android"]
+            return ["android"] if phones is None else [f"android:{phone}" for phone in phones]
+        return sorted(rel.new) if rel.round > 1 and rel.new else None
+
     def run(self, rel, tip, folder, approved=None):
         """One preparation at TIP -> (END, the folder it brought back or None)."""
+        on = rel.request.get("on") if approved else self.scope(rel)
         job = dict(runtime=rel.runtime, version=rel.version, round=rel.round, base=tip, at_once=self.paths["checks_at_once"], date=read(os.path.join(folder, "day.json")),
-                   approved=approved, look=rel.state.get("look", 0), url=self.git("remote", "get-url", "origin", what="the checkout has no origin").strip())
+                   on=on, approved=approved, look=rel.state.get("look", 0), url=self.git("remote", "get-url", "origin", what="the checkout has no origin").strip())
         place = self.place()
         with tempfile.TemporaryDirectory(prefix=f"{NAME}-") as tmp:
             for n in ("index.json", "upstream.json", "lengths.json"):
@@ -753,7 +790,7 @@ class Road:
 
     def prepare(self, rel, tip, index, upstream):
         t0, idle = time.monotonic(), rel.state.get("idle")
-        if idle and not self.moved(idle["base"], tip):
+        if idle and idle.get("on") == self.scope(rel) and not self.moved(idle["base"], tip):
             raise Waits(idle["why"])        # main is as it was when nothing could run: not asked of the host again
         end, back = self.run(rel, tip, self.inputs(rel, index, upstream))
         if not back:
@@ -762,7 +799,7 @@ class Road:
             why = end["why"] + "; looked at again at the next tick"
             if not there and rel.runtime == "litert-lm":        # all that decides it is on main, the release index too
                 why = end["why"] + "; looked at again when main has changed"
-                rel.save(idle=dict(base=tip, why=why))
+                rel.save(idle=dict(base=tip, why=why, on=self.scope(rel)))
             raise Waits(f"{plural(there, 'line')} on main run{'s' if there == 1 else ''} it beside the pin already, by a person" if there else why)
         self.take_in(rel, back, t0)
 
@@ -799,9 +836,15 @@ class Road:
 
     def limits(self, rel):
         """Why the switch does not cover this change, or None: it needs a person's word then."""
-        by_hand = [p for p, stats in rel.request["platforms"].items() if stats["twins"] and p != "android"]
+        lines = [p for p, stats in rel.request["platforms"].items() if stats["twins"]]
+        by_hand = [p for p in lines if p in self.vt.BY_HAND]
         if by_hand:
             return f"the {', '.join(by_hand)} lines need a hand before the push"
+        phones = self.auto.get("android")
+        others = [p for p in lines if p not in self.auto] + [
+            key for key, p in rel.request["beside"]["phones"].items() if p["lines"] and phones is not None and key not in phones]
+        if others:
+            return f"it has lines for {', '.join(others)}, which the switch does not name"
         more = [n for n in self.patched(rel) if n not in SWITCH_BUILDS and not (n.startswith("matrices/") and n.endswith(".cells"))]
         if more:
             return f"it changes {', '.join(more)} too"
@@ -1101,13 +1144,18 @@ class Road:
         if self.dp.git(self.top, "merge-base", "--is-ancestor", s["commit"], "HEAD")[0] != 0:
             self.events.append("this checkout does not have it yet" + (f" ({note})" if note else "") + ", the next firing of a night takes it")
 
-    def lines_on(self, rel, commit):
-        """{file: its lines beside the pin of this release} in a commit."""
+    @staticmethod
+    def platforms(rel):
+        """The platforms REL's request is for, None for all."""
+        return {name.partition(":")[0] for name in rel.request["on"]} if rel.request.get("on") else None
+
+    def lines_on(self, rel, commit, platforms=None):
+        """{file: its lines beside the pin of this release} in a commit; PLATFORMS: only the lines of these."""
         rc, out = self.dp.git(self.top, "grep", "-l", "-F", f"beside={rel.version}", commit, "--", "matrices")
         found = {}
         for name in out.split("\n")[:-1] if rc == 0 else []:
             name = name.split(":", 1)[1]
-            gone = rows_out(self.show(commit, name), rel.runtime, rel.version)[1]
+            gone = rows_out(self.show(commit, name), rel.runtime, rel.version, platforms)[1]
             if gone:
                 found[name] = gone
         return found
@@ -1129,7 +1177,7 @@ class Road:
                 self.sent(rel)
                 return True
             rel.save(sending=None)
-        if not (self.lines_on(rel, tip) if rel.round == 1 else self.own(rel, tip)[1]):
+        if not (self.lines_on(rel, tip, self.platforms(rel)) if rel.round == 1 else self.own(rel, tip)[1]):
             return False
         commit = self.git("log", "-1", "--format=%H", f"-Sbeside={rel.version}", tip, "--", "matrices").strip()
         rel.did("landed", commit=commit, by=FOUND)
@@ -1137,15 +1185,17 @@ class Road:
 
     # ------------------------------------------------------------ take back
 
-    def drop(self, rel, why, by):
+    def drop(self, rel, why, by, platform=None):
+        """The lines of the release out of the lists, in one commit; PLATFORM: the lines of this one alone."""
+        only = platform and {platform}
         for _ in range(ROUNDS):
             tip = self.fetch()
-            found = self.lines_on(rel, tip)
+            found = self.lines_on(rel, tip, only)
             if not found:
-                if not rel.step("dropped"):
+                if not rel.step("dropped") and not platform:
                     rel.did("dropped", by="found gone from main", why=why)
                 return
-            files = {name: rows_out(self.show(tip, name), rel.runtime, rel.version)[0] for name in found}
+            files = {name: rows_out(self.show(tip, name), rel.runtime, rel.version, only)[0] for name in found}
             builds = self.builds_to_drop(rel, tip, files)
             for name, labels in builds.items():
                 files[name] = builds_out(self.show(tip, name), rel.runtime, labels)
@@ -1162,13 +1212,27 @@ class Road:
                 lines = sum(map(len, found.values()))
                 gone = [label for labels in builds.values() for label in labels]
                 commit = self.commit(tip, index, (
-                    f"Weekly lists: {rel.runtime} {rel.version} no longer runs beside the pin\n\nThe reason ({rel.runtime}): {why}.\n"
+                    f"Weekly lists: {rel.runtime} {rel.version} " + (f"leaves the {platform} lists" if platform else "no longer runs beside the pin")
+                    + f"\n\nThe reason ({rel.runtime}): {why}.\n"
                     f"Lines: {lines}. Files: {len(found)}. The pinned lines and the records do not change.\n"
                     + (f"Its builds go too, no record names them: {', '.join(gone)}.\n" if gone else "")), tmp)
             self.beside_only(rel, commit, tip, {*files})        # read backwards it is lines beside the pin again, and nothing else
             if self.send(rel, commit, tip, "dropped", by=by, why=why, lines=lines):
                 return
         raise Held(f"main moved {ROUNDS} times while the lines were taken out")
+
+    def close(self, rel, why, platform=None):
+        """After a person's drop: REL is closed; with a PLATFORM each round of the release that has no line left on main is, and says
+        so in `out`: the other rounds go on."""
+        if not platform:
+            rel.save(closed=f"taken out: {why}")
+            return
+        tip = self.dp.rev(self.top, OWN_REF)
+        for r in self.releases():
+            if r.release != rel.release or r.state.get("closed") or not r.step("landed"):
+                continue
+            if not (self.lines_on(r, tip, self.platforms(r)) if r.round == 1 else self.own(r, tip)[0]):
+                r.save(closed=f"its {platform} lines were taken out: {why}", out=platform)
 
     # ------------------------------------------------------------ follow
 
@@ -1355,7 +1419,7 @@ class Road:
 
     def ask(self, rel, first=""):
         why = self.limits(rel) if self.auto else None
-        first += f"{SWITCH} does not cover it, {why}; " if why else ""
+        first += f"{SWITCH} does not cover it, {why}; " if why else f"{self.auto_wrong}; " if self.auto_wrong else ""
         folder, hands = os.path.relpath(rel.request_dir, self.top), rel.request["beside"]["device_steps"]
         by_hand = [step.split(",", 1)[0] for step in hands if not step.startswith("Android")]
         return Waits(f"{first}waits for a person's word: {plural(rel.request['beside']['twins'], 'line')} beside the pin (read {folder}/"
@@ -1375,12 +1439,17 @@ class Road:
                     self.drop(rel, why, "the newer release")
             rel.save(closed=why)
             return why, False
-        first = Release(self.top, rel.runtime, rel.version).state.get("closed") if rel.round > 1 else None
-        if first:       # lines that went out come back by no other door
+        begun = Release(self.top, rel.runtime, rel.version).state if rel.round > 1 else {}
+        first = begun.get("closed")
+        if first and not begun.get("out"):      # lines that went out come back by no other door
             rel.save(closed=f"with the first round: {first}")
             return rel.state["closed"], False
         if pinned and key(pinned) >= key(rel.version):
             return f"the pin is on {pinned}", False
+        if rel.step("prepared") and not rel.step("landed") and not rel.state.get("sending") and rel.request.get("on") != self.scope(rel) \
+                and not os.path.exists(os.path.join(rel.request_dir, "WORD.json")):
+            del rel.state["steps"]["prepared"]          # the switch, or the platforms that have the release, are others now
+            shutil.rmtree(os.path.join(rel.folder, "inputs"), ignore_errors=True)
         if not rel.step("prepared"):
             self.prepare(rel, tip, index, upstream)
         if not rel.request["beside"]["patch"]:
@@ -1391,7 +1460,7 @@ class Road:
                 raise self.ask(rel)
             self.land(rel, by)
         tip = self.dp.rev(self.top, OWN_REF)
-        if not (self.lines_on(rel, tip) if rel.round == 1 else self.own(rel, tip)[0]):
+        if not (self.lines_on(rel, tip, self.platforms(rel)) if rel.round == 1 else self.own(rel, tip)[0]):
             rel.save(closed="its lines are no longer on main")
             return rel.state["closed"], False
         self.gap()
@@ -1528,10 +1597,20 @@ class Road:
 
     def entries(self, known, runtime, row, version, out_on, facts=None):
         """The release's entry in KNOWN, made when it is new. One that was prepared while some platforms did not have it gets a
-        further one once more of them do and its own lines are on main; not when a person took the lines of one out."""
+        further one once more of them do and its own lines are on main; not when a person took the lines of one out. And lines
+        that need a step by hand, which its request left out, get one."""
         mine = sorted((r for r in known.values() if r.release == f"{runtime}-{version}"), key=lambda r: r.round)
-        last = mine[-1] if mine else None
+        rounds = [r for r in mine if not r.state.get("on")]
+        last = rounds[-1] if rounds else None
         had = last.request.get("out_on") if last and last.step("landed") else None
+
+        def found(on=None):
+            rel = Release(self.top, runtime, version, mine[-1].round + 1 if mine else 1)
+            rel.save(**({"facts": facts} if facts else {}), **({"on": on} if on else {}))     # another build is the newest one in an hour
+            rel.did("found", pinned=row["pinned"], **({"out_on": ", ".join(out_on)} if out_on else {}))
+            known[rel.name] = rel
+            mine.append(rel)
+            return rel
         if not mine:
             newest = max((r.version for r in known.values() if r.runtime == runtime), key=lambda v: self.vt.version_key(runtime, v), default=None)
             if newest and self.vt.version_key(runtime, version) < self.vt.version_key(runtime, newest):
@@ -1540,21 +1619,27 @@ class Road:
             if wait and self.named().get(runtime) != version:
                 self.notes.append(f"{runtime} {version} waits: one new version a week, the next from {wait}")
                 return
-        if not mine or (had and not any(r.state.get("closed") for r in mine) and (out_on is None or set(out_on) - set(had))):
-            rel = Release(self.top, runtime, version, last.round + 1 if last else 1)
-            rel.save()
-            rel.did("found", pinned=row["pinned"], **({"out_on": ", ".join(out_on)} if out_on else {}))
-            if facts:
-                rel.save(facts=facts)   # another build is the newest one in an hour
+        taken = any(r.state.get("closed") and not r.state.get("out") for r in mine)
+        if not mine or (had and not taken and (out_on is None or set(out_on) - set(had))):
+            rounds.append(found())
             if self.named().get(runtime) == version:
                 write(os.path.join(self.top, NAMED_REL), {k: v for k, v in self.named().items() if k != runtime})
-            known[rel.name] = rel
-            mine.append(rel)
+        for platform in self.vt.BY_HAND:
+            left = any(r.step("landed") and (r.request["platforms"].get(platform) or {}).get("left") for r in rounds)
+            if left and not taken and not any(platform in r.state.get("on", ()) for r in mine):
+                found([platform])
+        word, landed = (lambda names: {self.vt.pin_watch.WEEKLY[name][0] for name in names}), [r for r in rounds if r.step("landed")]
+        for rel in rounds:
+            before = [r for r in landed if r.round < rel.round]
+            if before or out_on:
+                rel.new = word(out_on or row["platforms"]) - (word(before[-1].request.get("out_on") or ()) if before else set())
         for rel in mine:
             rel.missing = [platform for platform in row["platforms"] if platform not in out_on] if out_on else []
 
     def tick(self):
         """-> (exit code, the words of the ledger line)."""
+        if self.auto_wrong:
+            self.notes.append(self.auto_wrong)
         tip = self.fetch()
         known = {r.name: r for r in self.releases()}
         upstream = self.upstream(tip, known)
@@ -1657,6 +1742,7 @@ def main(argv=None):
     d = sub.add_parser("drop", help="take a release's lines beside the pin out, in one commit")
     d.add_argument("release")
     d.add_argument("--why", default="taken out by hand")
+    d.add_argument("--platform", choices=AUTO_NAMES, help="only the lines of this one")
     d.add_argument("--dry-run", action="store_true")
     r = sub.add_parser("retry", help="try again what waits for a person")
     r.add_argument("release")
@@ -1708,8 +1794,9 @@ def main(argv=None):
                 code, words = road.tick()
             else:
                 rel = find(top, args.release)
-                road.drop(rel, args.why, "a person")
-                rel.save(closed=f"taken out: {args.why}")
+                platform = AUTO_NAMES.get(args.platform)
+                road.drop(rel, args.why, "a person", platform)
+                road.close(rel, args.why, platform)
                 code, words = 0, f"{rel.name}: " + "; ".join([*(road.events or ["its lines are not in the lists"]), *road.notes])
         except Waits as e:
             code, words = 0, str(e)
