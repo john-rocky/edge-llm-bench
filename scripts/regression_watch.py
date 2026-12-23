@@ -211,11 +211,11 @@ def page_rows(rows, admitted, cfg):
     return out, stood
 
 
-def cell_defs(root, cfg):
+def cell_defs(root, cfg, rows=None):
     """build.py load_cell_defs (l.400) for the subject's arms -> (definitions, optional files not in
     the tree): per (file, task, only), the file's cells of that task in file order, the first
     definition of a (platform, arm, model id, task, context, file) key winning. Each keeps its file
-    and line (the row a retake runs again)."""
+    and line (the row a retake runs again). rows = the summary's (render_dashboard.context_of)."""
     arms = set(cfg["subject_arms"])
     out, seen, skipped = [], set(), []
     for name, task, only in cfg["cell_files"]:
@@ -225,7 +225,7 @@ def cell_defs(root, cfg):
                 skipped.append(name)
                 continue
             raise Config(f"cells file missing: matrices/{name}")
-        for c in load_cells(path):
+        for c in load_cells(path, rows):
             if c["arm"] not in arms or c["task"] != task:
                 continue
             ctx, fname = c["context_tokens"], c["opts"].get("file", "")
@@ -234,7 +234,7 @@ def cell_defs(root, cfg):
                 continue
             seen.add(key)
             out.append({"platform": c["platform"], "arm": c["arm"], "model_id": c["model_id"], "file": fname,
-                        "task": c["task"], "ctx": ctx, "exclude": c["exclude"] or "",
+                        "task": c["task"], "ctx": ctx, "ctx_on": c["context_on"], "exclude": c["exclude"] or "",
                         "only": set(only) if only else None, "exclude_on": c.get("exclude_on") or {},
                         "source": f"matrices/{name}", "line": c["line"]})
     return out, sorted(set(skipped))
@@ -407,10 +407,11 @@ def build_series(defs, devices, rows, cfg):
                 excluded.append({"device": ident, "model": model, "backend": backend, "task": d["task"],
                                  "reason": why})
                 continue
+            ctx = d["ctx_on"].get(ident, d["ctx"])      # a row whose context changes does so on each device by itself
             # a newer release measured beside the cell (beside=<tag>) is no point of its series, after the pin
             # has moved to it either: its session has the pinned release's runs for that
             sel = [r for r in by_key.get((plat, ident, d["arm"], d["model_id"], d["task"]), [])
-                   if (not d["ctx"] or ctx_key(r["context_tokens"]) == d["ctx"])
+                   if (not ctx or ctx_key(r["context_tokens"]) == ctx)
                    and not is_beside_capture(plat, d["arm"], d["model_id"], d["task"], r.get("source"))]
             sittings = {}
             for r in sel:
@@ -451,7 +452,7 @@ def build_series(defs, devices, rows, cfg):
             # the sitting the page's cell shows now (cells.json: arm_row over every row of the cell)
             current = os.path.basename(latest_session(sel)[0][0]["campaign"]) if sel else None
             series.append({"device": ident, "platform": plat, "model": model, "model_id": d["model_id"],
-                           "arm": d["arm"], "backend": backend, "task": d["task"], "ctx": d["ctx"],
+                           "arm": d["arm"], "backend": backend, "task": d["task"], "ctx": ctx,
                            "artifact_file": d["file"], "source": d["source"], "line": d["line"],
                            "current": current, "points": points})
     apply_verdicts(series, metrics)
@@ -467,7 +468,7 @@ def compute(root, summary, cfg):
         raise Config(f"summary unreadable: {summary}: {e}")
     admitted = load_admission(root)
     rows, stood = page_rows(all_rows, admitted, cfg)
-    defs, skipped = cell_defs(root, cfg)
+    defs, skipped = cell_defs(root, cfg, all_rows)
     series, excluded = build_series(defs, regression_devices(root, cfg), rows, cfg)
     pts = [p for s in series for p in s["points"]]
     mark_files(series, root)

@@ -339,7 +339,7 @@ class Dashboard(unittest.TestCase):
              "android litert-lm org/other long-context-1024-gen256 backend=gpu context-tokens=2048 "
              "exclude=fixture-reason\n")
 
-    def render(self, extra_cells="", extra_rows=()):
+    def render(self, extra_cells="", extra_rows=(), rejected=()):
         rows = (session([25.7, 25.5, 26.0], [25.7, 26.1, 26.0], [OFF] * 3)
                 + session([30.0, 30.0, 10.0], [31.0, 31.0, 9.0], ["PASS", "PASS", OFF], runtime="litert-lm-cpu")
                 + [row(19.4, True, "", False, "llama.cpp", "org/gguf", m) for m in (40, 41, 42)]
@@ -355,6 +355,10 @@ class Dashboard(unittest.TestCase):
         cells = os.path.join(tmp.name, "fixture.cells")
         with open(cells, "w") as fh:
             fh.write(self.CELLS + extra_cells)
+        for campaign in rejected:
+            os.makedirs(os.path.join(tmp.name, campaign))
+            with open(os.path.join(tmp.name, campaign, "SESSION.json"), "w") as fh:
+                json.dump({"admitted": False}, fh)
         with patch.object(render_dashboard, "SUMMARY_CSV", summary), \
              patch.object(render_dashboard, "ROOT", tmp.name), \
              patch.object(render_dashboard_html, "SUMMARY_CSV", summary):
@@ -410,6 +414,63 @@ class Dashboard(unittest.TestCase):
                  patch.object(render_leaderboard, "beside_tags", lambda claims=claims: (claims, {})):
                 text = render_leaderboard.generate()
             self.assertEqual(("90.0" in text, "20.0" in text), (seen, True))
+
+    def test_a_changed_context_changes_over_on_each_device_by_itself(self):
+        task = "short-chat"
+        line = f"ios litert-lm org/moved {task} context-tokens=2048 context-was=672\n"
+
+        def runs(decode, context, campaign, device):
+            return [dict(row(decode, cold, model_id="org/moved", runtime="litert-lm", minute=m, campaign=f"results/raw/{campaign}"),
+                         platform="ios", task=task, context_tokens=context, device=device, timestamp=f"{campaign[:10]}T06:{m:02d}:00Z")
+                    for m, cold in enumerate((True, False, False))]
+        rows = [*runs(20.0, "672", "2026-10-03-one-ios", "PHONE-1"), *runs(30.0, "672", "2026-10-04-two-ios", "PHONE-2")]
+        again = [runs(25.0, "2048", "2026-10-05-one-ios", "PHONE-1"), runs(35.0, "2048", "2026-10-06-two-ios", "PHONE-2")]
+        for more, want in (([], {"PHONE-1": (20.0, "672"), "PHONE-2": (30.0, "672")}),
+                           (again[0], {"PHONE-1": (25.0, "2048"), "PHONE-2": (30.0, "672")}),
+                           (again[1], {"PHONE-1": (20.0, "672"), "PHONE-2": (35.0, "2048")}),
+                           (again[0] + again[1], {"PHONE-1": (25.0, "2048"), "PHONE-2": (35.0, "2048")})):
+            with self.subTest(want):
+                _, _, history, page = self.render(line, rows + more)
+                self.assertEqual({h["device"]: (h["decode_tps"], h["context_tokens"]) for h in history if h["model_id"] == "org/moved"}, want)
+                self.assertEqual({f"ctx {c}" in page for _, c in want.values()}, {True})
+
+    def test_a_changed_context_keeps_the_older_number_until_the_new_one_is_in(self):
+        task = "long-context-1024-gen256"
+        line = f"android litert-lm org/moved {task} backend=gpu context-tokens=4096"
+
+        def runs(decode, context, campaign, text=""):
+            return [dict(row(decode, model_id="org/moved", minute=m, campaign=f"results/raw/{campaign}", text_check=text),
+                         context_tokens=context, timestamp=f"{campaign[:10]}T06:{m:02d}:00Z") for m in range(3)]
+        before, after = runs(20.0, "2048", "2026-10-04-older-android"), runs(50.0, "4096", "2026-10-05-newer-android")
+        failed, later = runs(50.0, "4096", "2026-10-05-newer-android", OFF), runs(60.0, "4096", "2026-10-06-third-android", OFF)
+        beside = [dict(r, engine_version="v0.18.0", source=f"{r['campaign']}/app-path-android/litert-lm-gpu_org_moved_{task}"
+                                                           f"__besidev0.18.0__ctx4096_t{m}.json") for m, r in enumerate(after)]
+        older, newer = ("measured", 20.0, "2048"), ("measured", 50.0, "4096")
+        for name, extra, rows, rejected, want in (
+                ("not measured again yet", " context-was=2048", before, (), older),
+                ("the text check left no number", " context-was=2048", before + failed, (), older),
+                ("the session was not admitted", " context-was=2048", before + after, ("results/raw/2026-10-05-newer-android",), older),
+                ("a newer release ran beside it", " context-was=2048", before + beside, (), older),
+                ("measured again", " context-was=2048", before + after, (), newer),
+                ("and again, without a number", " context-was=2048", before + after + later, (), ("text-fail", None, "4096")),
+                ("without the option the row is empty at once", "", before, (), ("missing", None, "4096"))):
+            with self.subTest(name):
+                out, _, history, _ = self.render(f"{line}{extra}\n", rows, rejected)
+                c = out[("litert-lm-gpu", "org/moved")]
+                self.assertEqual((c["status"], c["decode_tps"], c["context_tokens"]), want)
+                self.assertEqual({(h["decode_tps"], h["context_tokens"]) for h in history if h["model_id"] == "org/moved"},
+                                 {want[1:]} if want[1] else {newer[1:]} if want[0] == "text-fail" else set())
+
+    def test_context_was_needs_another_context(self):
+        for opts, good in (("context-tokens=2048 context-was=672", True), ("context-was=672", False),
+                           ("context-tokens=2048 context-was=2048", False), ("context-tokens=2048 context-was=0", False),
+                           ("context-tokens=2048 context-was=672 beside=v0.18.0", False)):
+            with self.subTest(opts), tempfile.TemporaryDirectory(prefix="render-rules-context-") as tmp:
+                path = os.path.join(tmp, "one.cells")
+                with open(path, "w") as fh:
+                    fh.write(f"ios litert-lm org/model short-chat {opts}\n")
+                errors = [e for e in validate_cells.validate_file(path)[0] if "context-was" in e]
+                self.assertEqual(not errors, good, errors)
 
     def test_every_run_cpu_capped_gives_a_number_without_an_order(self):
         # cpu-cap-rule, record -> summary column -> arm_row -> dashboard, in the shape of the

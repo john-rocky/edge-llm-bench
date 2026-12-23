@@ -64,6 +64,7 @@ standings, which this repo does not publish (CLAUDE.md, since
 import argparse
 import csv
 import datetime
+import functools
 import glob
 import json
 import os
@@ -198,8 +199,52 @@ def is_beside_capture(platform, arm, model, task, source):
     return False
 
 
-def load_cells(path):
-    """Active + excluded cells of one or more files, in file order."""
+@functools.lru_cache(maxsize=2)
+def _summary(path, _stamp):
+    with open(path) as fh:
+        return list(csv.DictReader(fh))
+
+
+def context_of(plat, arm, mid, task, opts, rows=None):
+    """(the allocation a row stands for, {device: another one it stands for there}). context-was=<N> names the one it ran with
+    before its context-tokens= was changed: on a device the row stays that one, with its numbers, until any admitted session
+    there has a number of it with the new allocation, and is the new one from then on, whatever a later session gives. So a
+    changed row is never empty meanwhile, a device that is not measured again keeps its number, and no number stands under
+    an allocation it was not measured with. The row itself is the new one as soon as one device is. rows = the summary's;
+    None = read here, and only for a file that has such a row."""
+    new, was = ctx_key(opts.get("context-tokens")), ctx_key(opts.get("context-was"))
+    if not was or opts.get("exclude"):
+        return new, {}
+    if rows is None:
+        rows = _summary(SUMMARY_CSV, os.stat(SUMMARY_CSV).st_mtime_ns) if os.path.exists(SUMMARY_CSV) else []
+    before, since = set(), {}
+    for r in rows:
+        if ((r["platform"], r["runtime"], r["model_id"], r["task"]) == (plat, arm, mid, task)
+                and same_file(plat, mid, opts.get("file"), r.get("model_file"))
+                and not is_beside_capture(plat, arm, mid, task, r.get("source"))):
+            if ctx_key(r.get("context_tokens")) == new:
+                since.setdefault((r["device"], r["campaign"]), []).append(r)
+            elif ctx_key(r.get("context_tokens")) == was:
+                before.add(r["device"])
+    changed = set()
+    for (device, campaign), mine in since.items():
+        a = arm_row(mine) if device not in changed and session_admitted(campaign) else None
+        if a and a["warm" if headline_regime(plat, task, a) == "warm" else "cold_median"]:
+            changed.add(device)
+    return (new, dict.fromkeys(before - changed, was)) if changed else (was, {})
+
+
+def session_admitted(campaign):
+    """load_admission's answer for one session."""
+    try:
+        with open(os.path.join(ROOT, campaign, "SESSION.json")) as fh:
+            return bool(json.load(fh).get("admitted", True))
+    except (OSError, ValueError):
+        return True
+
+
+def load_cells(path, rows=None):
+    """Active + excluded cells of one or more files, in file order. rows: context_of."""
     paths = [path] if isinstance(path, (str, os.PathLike)) else list(path)
     cells = []
     for p in paths:
@@ -211,14 +256,16 @@ def load_cells(path):
                 plat, rt, mid, task, opts = parse_line(line)
                 if opts.get("manual") == "1":
                     continue
+                arm = arm_of(plat, rt, opts)
+                context, context_on = context_of(plat, arm, mid, task, opts, rows)
                 cells.append({
-                    "platform": plat, "runtime": rt, "arm": arm_of(plat, rt, opts),
+                    "platform": plat, "runtime": rt, "arm": arm,
                     "model_id": mid, "task": task, "opts": opts, "line": lineno,
                     "model": model_row(mid), "exclude": opts.get("exclude"),
                     # {schedule.json device key: reason}; exclusion() reads it per device
                     "exclude_on": parse_exclude_on(opts["exclude-on"]) if opts.get("exclude-on") else {},
                     "anchor": opts.get("anchor") == "1",
-                    "context_tokens": ctx_key(opts.get("context-tokens")),
+                    "context_tokens": context, "context_on": context_on,
                 })
                 if opts.get("beside"):
                     # a newer release beside the pinned row: its own slot, its own records only
@@ -496,7 +543,7 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
     rows = list(csv.DictReader(open(csv_path))) if os.path.exists(csv_path) else []
     admitted = load_admission() if raw_dirs is None else load_admission(raw_dirs=raw_dirs)
     rows = [r for r in rows if admitted.get(r["campaign"], True)]
-    cells = load_cells(cells_path)
+    cells = load_cells(cells_path, rows)
     schedule = load_schedule(schedule_path)
     keys_of = device_keys(schedule)
 
@@ -521,6 +568,7 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
         for ident, display in devices_for(plat, schedule, rows):
             for c in plat_cells:
                 why = exclusion(c, keys_of.get(ident, ()))
+                context = c["context_on"].get(ident, c["context_tokens"])
                 taken = set() if c.get("base_arm") else claimed(c, keys_of.get(ident, ()))
                 sel = [r for r in rows
                        if r["platform"] == plat and r["device"] == ident
@@ -529,8 +577,7 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
                             else (r.get("engine_version") or "") not in taken
                             and not is_beside_capture(plat, c["arm"], c["model_id"], c["task"], r.get("source")))
                        and r["task"] == c["task"]
-                       and (not c["context_tokens"]
-                            or ctx_key(r.get("context_tokens")) == c["context_tokens"])
+                       and (not context or ctx_key(r.get("context_tokens")) == context)
                        and same_file(plat, r["model_id"], c["opts"].get("file"), r.get("model_file"))]
                 rec = {
                     "platform": plat, "device": ident, "device_display": display,
@@ -544,7 +591,7 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
                     "campaign": "", "thermal_initial": "", "stale": False,
                     # the cell's context-tokens= ("" = none: every allocation's rows)
                     # and the median per-run memory high-water (arm_row mem_peak)
-                    "context_tokens": c["context_tokens"], "mem_peak_mb": None,
+                    "context_tokens": context, "mem_peak_mb": None,
                     "artifact_tag": artifact_tag(c),
                     # bw util: decode tok/s x bytes per token / the device ceiling
                     # (bench_common.bandwidth_utilization; both registries cited).

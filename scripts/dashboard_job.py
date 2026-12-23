@@ -2152,8 +2152,9 @@ def parts_problem(schedule, dev):
     else what is off. A part with "own_set" holds another table's rows and is held only to the anchor. Each part's first row of the platform is the set's session anchor row (anchor=1:
     each part is a session of its own, re-judged on its own anchor records, §4), each part's other rows
     are rows of the set in the set's order, and together they are the set's rows but that anchor, each
-    once. Rows compare as written, comments and blank lines aside. A row added to the set and to no part
-    would never run in the weekly job: scripts/dashboard_job_selftest.py holds schedule.json to this. A row that exclude-on=
+    once. Rows compare as written, comments, blank lines and context-was= aside (the set's alone: what a table shows,
+    render_dashboard.context_of). A row added to the set and to no part would never run in the weekly job:
+    scripts/dashboard_job_selftest.py holds schedule.json to this. A row that exclude-on=
     keeps off this device need not be in a part: a part with no other row would measure its anchor alone."""
     token = PLATFORM_TOKEN[dev["platform"]]
     key = next((k for k, d in schedule.get("devices", {}).items() if d.get("display") == dev.get("display")), None)
@@ -2164,7 +2165,7 @@ def parts_problem(schedule, dev):
 
     def rows(path):
         with open(os.path.join(ROOT, path), encoding="utf-8") as fh:
-            lines = [ln.split("#", 1)[0].strip() for ln in fh]
+            lines = [re.sub(r"\s+context-was=\S+", "", ln.split("#", 1)[0]).strip() for ln in fh]
         return [ln for ln in lines if ln.split(" ", 1)[0] == token]
     try:
         whole = rows(schedule["cells"])

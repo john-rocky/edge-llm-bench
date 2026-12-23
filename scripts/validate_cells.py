@@ -79,7 +79,9 @@ def beside_builds(runtime, backend, tag):
     return (tag, f"{tag}-pregpu") if (runtime, backend) == ("litert-lm", "gpu") else (tag,)
 
 
-INT_KEYS = {"runs", "context-tokens", "max-tokens", "cooldown", "cool-wait",
+# context-was: the context-tokens= a row had before; the tables show its older numbers under it until the first number
+# with the new one is in (render_dashboard.context_of). No runner reads it.
+INT_KEYS = {"runs", "context-tokens", "context-was", "max-tokens", "cooldown", "cool-wait",
             # android: a launch of the row starts with the phone's battery at that many degrees C or less, else the row
             # is left out (android/bench/run_campaign.py cool_enough); for rows that heat a phone for minutes
             "battery-max"}
@@ -319,6 +321,10 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
                               "no speech, picture or endurance task)")
             elif "battery-max" in opts and not 25 <= int(opts["battery-max"]) <= 45:
                 errors.append(f"{where}: battery-max={opts['battery-max']} is not between 25 and 45 (degrees C)")
+            if "context-was" in opts and ("beside" in opts or not int(opts["context-was"])
+                                          or int(opts.get("context-tokens", "0")) in (0, int(opts["context-was"]))):
+                errors.append(f"{where}: context-was=<the row's context before> needs another context-tokens= beside it, "
+                              "on a row without beside=")
             if rt == "uzu":
                 if plat != "mac":
                     errors.append(f"{where}: uzu v1 is Mac-only")

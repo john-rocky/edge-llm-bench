@@ -287,6 +287,22 @@ weekly job starts each capture session in a fresh campaign folder, so a beside l
 capture. The Mac's mlx-lm lines do the same with a Python environment (next section). A beside line of another
 runtime is dropped before the session starts (`beside-not-supported`, in SKIPPED.txt) until its runner learns the same.
 
+### A row whose context changes (`context-was=`, 2026-12-23)
+
+`context-tokens=2048 context-was=672` on a row of a table's file: the row ran with 672 before and runs with 2,048 from now on.
+Until an admitted session has a number of it with 2,048, the row is the older one: its last number, under a context of 672. With
+the first new number it is the 2,048 row, and stays it: a later run that the text check or the cap rule leaves without a number
+is shown as that. The row is never empty in between, and a number never stands under a context it was not measured with.
+
+Each device changes over by itself. A phone that is not measured again keeps its number under 672, while the row of the measured
+phone stands under 2,048; every device has a grid of its own, so all numbers of one grid row have one context. A series
+(`scripts/regression_watch.py`) changes over with its device's row, so a speed with one context is not compared with a speed with
+the other.
+
+Every reader of a table's file gets the row's context from `load_cells` (`scripts/render_dashboard.py`): `context_tokens`, and
+under `context_on` the devices where the row still stands for the older one. The files that a device runs name the new context
+alone. Without the option, a device that was not measured with the new context has an empty row.
+
 ### MLX in two versions in one session (mlx-lm, 2026-12-23)
 
 The `mlx-lm` arm runs Python MLX (mlx, mlx-metal, mlx-lm) on the Mac GPU through `scripts/mlxlm_mac.py`, so a newer

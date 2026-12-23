@@ -3126,6 +3126,12 @@ def parts_cases(tmp, dj):
            "expected_hours": 2.9, "parts": [{"tag": "b", "cells": pb, "expected_hours": 2.9},
                                             {"tag": "a", "cells": pa, "expected_hours": 2.6}]}
     ok(dj.parts_problem(sched, dev) is None, "two parts that hold the set's mac rows, the anchor row first in each")
+    changed = dict(sched, cells=cells("set-changed.cells", anchor, "mac x m/B short-chat context-tokens=2048 context-was=672",
+                                      "mac x m/C short-chat cooldown=300", "mac x m/D short-chat cooldown=300 exclude=why"))
+    said = [dj.parts_problem(changed, dict(dev, parts=[dev["parts"][0], {"tag": "a", "cells": cells(f"pc{i}.cells", anchor, row)}]))
+            for i, row in enumerate(("mac x m/B short-chat context-tokens=2048", "mac x m/B short-chat"))]
+    ok(said[0] is None and "that is not in" in (said[1] or ""),
+       f"a set whose row names the context it had before: the part's row names the new one alone, and has to ({said})")
     off = {
         "a row in no part": dict(dev, parts=[dev["parts"][0], {"tag": "a", "cells": cells("p1.cells", anchor)}]),
         "no anchor row first": dict(dev, parts=[dev["parts"][0], {"tag": "a", "cells": cells(
