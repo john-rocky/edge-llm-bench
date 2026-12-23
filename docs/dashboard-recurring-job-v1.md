@@ -1988,26 +1988,32 @@ before the others (§16).
 `check_for_now` refuses anything else with a word: an unknown key, phone or list, a file that is not there, a list twice.
 
 **The nights of 2026-12-25 to 12-27.** The Galaxy S26 had no pair of LiteRT-LM and llama.cpp on the GPU in the 1,024 / 256 task
-measured in turns on today's builds. `native-gpu-1` (five models) runs in the second night, `native-gpu-2` (four) in the third.
-Their LiteRT-LM rows are those of `native-e2b`, `native-b1` and `native-b2`, so these three rest, and the first night runs their
-CPU rows: `native-cpu` Qwen3 4B and Gemma 4 E4B, `native-cpu-e2b` Gemma 4 E2B. On the Pixel 11 Pro `native-qwen4b` and
-`native-gemma2b` run instead of `native-b1` and `native-e2b`. For Qwen3 4B and Gemma 4 E2B these lists add llama.cpp's Q4_0
-file: whether it is faster than the Q4_K_M file on a phone's CPU is an open question
-(`methodology/fairness-rules.md`). A list has every file of its models, because two engines
-are compared on a phone's CPU only within one sitting; with too little room on the phone a whole model waits a night.
+measured in turns on today's builds. `native-gpu-1` (five models) runs in the second night, `native-gpu-2` (four) and
+`native-gpu-4b` (Qwen3 4B) behind it, in the third at the latest. Their LiteRT-LM rows are those of `native-e2b`, `native-b1` and
+`native-b2`, so these three rest, and lists of their own have the CPU rows: `native-cpu` Qwen3 4B and `native-cpu-e2b` Gemma 4
+E2B in the first night, `native-cpu-gemma` last, by day when the nights have no room for it. On the Pixel 11 Pro `native-qwen4b` and `native-gemma2b` run instead of `native-b1` and
+`native-e2b`. For Qwen3 4B, Qwen3 0.6B and Gemma 4 E2B these lists add llama.cpp's Q4_0 file: whether it is
+faster than the Q4_K_M file on a phone's CPU is an open question (`methodology/fairness-rules.md`). Gemma 4 E2B and E4B get its UD-Q4_K_XL file, made from the weights trained for 4 bits: E4B's
+Q4_K_M is above the largest file the S26 loads, E2B's above the Pixel 11 Pro's. The new files are in no list of the first night:
+the evening before would have to send them all. A list has every file of its models, because two engines are compared on a
+phone's CPU only within one set of runs; with too little room on the phone a whole model waits a night.
 `native-t` rests on the S26 and the Pixel 11 Pro, where its rows have just run. Both Pixels get Qwen3 0.6B, which no weekly
 list has in this task.
-No row runs twice in the three nights, except the GPU row of an `npu1k-` list: there it is the NPU row's partner in the same
-session.
+`native-gpu-1` has LFM3 1.7B too, with the file its model card names for the GPU since LiteRT-LM 0.21.0.
+No row runs twice in the three nights, with two exceptions: the GPU row of an `npu1k-` list, there the NPU row's partner in the
+same session, and LiteRT-LM's CPU row of Gemma 4 E2B on the S26, which stands beside other files of llama.cpp in `native-cpu-e2b`
+and in `native-cpu-gemma`.
 
 The order follows from two things. The evening step sends the files of the lists that fit into the night one behind the other,
 and stops at the first that does not: a long list keeps the shorter ones behind it from the phone when their files are missing.
-So a list stands where it still fits behind the ones before it, also when a text task takes two passes a launch. And the CPU
+So a list stands where it still fits behind the ones before it, also when a text task takes two passes a launch. A lost night
+moves the order by one: the next night starts with the first list that has not run, and what the third night would have had is
+left over. And the CPU
 lists stand first on the S26, because a night that cannot start its GPU rows would otherwise be empty.
 
 The text list `t` is in `again` on all three phones: when lines of a newer release come into it, it runs once more, though it has
 run this week already (twice on the S26). On the Pixels it is the first list of the first night after that, on the S26 it stands
-behind `native-gpu-2`, in the third night: before the four lists it would push two of them out of these nights.
+behind the lists of these nights: before them it would push two of them out.
 
 On the Pixel 11 Pro the first night holds `t` and `native-qwen06`, the second the text list `a`, the third `native-gemma2b`,
 `native-qwen4b` and, as far as there is room, `qwen4b-1k` and `qwen4b-chat`. These two are the text list `b1` (Qwen3 4B, LiteRT-LM
@@ -2016,9 +2022,8 @@ on the CPU and the GPU, and llama.cpp) cut by task: whole it takes 2.3 hours, an
 The Pixel 8a's week has no `b1` and `b2` since 2026-12-24: all their rows are too large for it (`exclude-on=`), so each of them
 measured the anchor row alone.
 
-Not every list of the week fits into these nights: the S26 leaves the tracked table and ExecuTorch to the next week, and at
-most one of `t`, `b1`, `b2` and `npu` runs behind `native-gpu-2`. A run that the last night of a week does not start is said as "not this
-week" in its ledger line, any other as "left for a later firing this week" (`later_words`).
+Not every list of the week fits into these nights: the S26 leaves `t`, `b1`, `b2`, `npu`, the tracked table and ExecuTorch to
+the hours by day or to the next week. A run that the last night of a week does not start is said as "not this week" in its ledger line, any other as "left for a later firing this week" (`later_words`).
 
 The hours of these lists come from `scripts/testdata/native-row-seconds.json`: the seconds of each row on record, with the
 runner's own rounds and rests. The self-test `native_hours_case` fails when a list is written shorter than that; `native_nights`

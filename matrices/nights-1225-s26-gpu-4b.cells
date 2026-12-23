@@ -1,0 +1,16 @@
+# Galaxy S26, GPU, the 1,024 / 256 protocol task, for the nights of 2026-12-25 to 2026-12-27: Qwen3 4B
+# LiteRT-LM (v0.21.0-pregpu) and llama.cpp's official Snapdragon build (OpenCL, llama-bench) one after the other. llama.cpp runs
+# two files: Q4_0 with every weight at 4 bits, as LiteRT-LM's file stores them, and Q4_K_M. A list of its own behind
+# nights-1225-s26-gpu-1.cells: when a night has no room for it, the other four models have run.
+# It runs instead of the GPU row of the weekly list -native-b1 (schedule.json for_now).
+# Needs on the phone: the engines of its rows (engine-build=). Without them the job skips this file.
+# Same form as matrices/dashboard-native-v1-android-t.cells: 1,024 prefill tokens and 256 decode tokens by each runtime's own
+# benchmark, every row warm. The runner goes round by round over the whole file and turns every second round, so the engines
+# take turns and a sitting that ends early leaves every row short, not the last ones.
+
+android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf
+
+# --- Qwen3-4B ---
+android litert-lm litert-community/Qwen3-4B native-benchmark-1024x256 backend=gpu engine-build=v0.21.0-pregpu regime=warm cooldown=300 file=qwen3_4b_mixed_int4.litertlm context-tokens=2048
+android llama.cpp unsloth/Qwen3-4B-GGUF native-benchmark-1024x256 backend=gpu engine-build=b13368-snapdragon cooldown=300 file=Qwen3-4B-Q4_K_M.gguf
+android llama.cpp mlboydaisuke/edge-llm-bench-files native-benchmark-1024x256 backend=gpu engine-build=b13368-snapdragon cooldown=300 file=Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf

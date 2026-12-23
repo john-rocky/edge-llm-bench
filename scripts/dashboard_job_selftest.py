@@ -8295,6 +8295,11 @@ def protocol_rows(dj, cells, key):
             for c in rc.parse_cells(os.path.join(ROOT, cells))[1] if key not in rc.exclude_on(c)}
 
 
+# rows that stand in two lists of the three nights, each with its reason
+IN_TWO_LISTS = {"litert-lm-cpu gemma-4-E2B-it.litertlm": "native-cpu-e2b and native-cpu-gemma have different files of llama.cpp for it, "
+                                                         "and two engines are compared on a phone's CPU only within one set of runs"}
+
+
 def npu_partners(rows):
     """The GPU rows of a list (protocol_rows) that stand beside an NPU row of the same file, build and task: its partners,
     measured in its session."""
@@ -8436,7 +8441,7 @@ def native_nights(tmp, dj):
         for tag, e in ours.items():
             has = collections.defaultdict(set)
             for arm, name, *_ in rows[tag]:
-                model = re.match(r"gemma-4-e\db|qwen3(?:\.5)?-[\d.]+b|lfm2(?:\.5)?-[\d.]+[mb]", name.split("/")[-1].lower().replace("_", "-"))
+                model = re.match(r"gemma-4-e\db|qwen3(?:\.5)?-[\d.]+b|lfm[23](?:\.5)?-[\d.]+[mb]", name.split("/")[-1].lower().replace("_", "-"))
                 has[model.group() if model else name, arm.endswith("-gpu")].add(arm.split("-")[0])
             if {task for arm, name, _, task in rows[tag] if name.startswith("Qwen3-0.6B") and not arm.endswith("-gpu")} == {"short-chat"}:
                 has["qwen3-0.6b", False].add("llama.cpp")       # its row is the session anchor, the first of every list
@@ -8446,20 +8451,19 @@ def native_nights(tmp, dj):
            f"GPU ({alone})")
     # (phone, GB free, lists that ran this week and whose files are there, the lists' tree) -> {list of for_now: its night}
     for key, free, done, want, tree in (
-            ("s26", 79.6, ("t", "a", "stress"), {"native-cpu": 0, "native-cpu-e2b": 0, "native-gpu-1": 1, "native-gpu-2": 2}, pinned),
-            # with less room one model waits a night, and the last list falls out
-            ("s26", 74.0, ("t", "a", "stress"), {"native-cpu": 0, "native-cpu-e2b": 1, "native-gpu-1": 2}, pinned),
-            ("s26", 74.9, ("t", "a", "b1", "b2", "stress"), {"native-cpu": 0, "native-cpu-e2b": 0, "native-gpu-1": 1, "native-gpu-2": 2}, pinned),
+            ("s26", 79.6, ("t", "a", "stress"), {"native-cpu": 0, "native-cpu-e2b": 0, "native-gpu-1": 1, "native-gpu-2": 1, "native-gpu-4b": 2, "native-cpu-gemma": 2}, pinned),
+            ("s26", 74.0, ("t", "a", "stress"), {"native-cpu": 0, "native-cpu-e2b": 0, "native-gpu-1": 1, "native-gpu-2": 1, "native-gpu-4b": 2, "native-cpu-gemma": 2}, pinned),
+            ("s26", 74.9, ("t", "a", "b1", "b2", "stress"), {"native-cpu": 0, "native-cpu-e2b": 0, "native-gpu-1": 1, "native-gpu-2": 1, "native-gpu-4b": 2, "native-cpu-gemma": 2}, pinned),
             ("pixel11pro", 249.8, ("t",), {"native-qwen06": 0, "qwen4b-1k": 0, "qwen4b-chat": 0, "native-gemma2b": 2, "native-qwen4b": 2}, pinned),
             ("pixel11pro", 249.8, ("t", "a"), {"native-qwen06": 0, "native-gemma2b": 0, "qwen4b-1k": 0, "native-qwen4b": 1, "qwen4b-chat": 1}, pinned),
-            ("pixel8a", 24.8, (), {"native-qwen06": 2}, pinned), ("pixel8a", 21.8, (), {"native-qwen06": 1}, pinned),
+            ("pixel8a", 24.8, (), {"native-qwen06": 1}, pinned), ("pixel8a", 21.8, (), {"native-qwen06": 1}, pinned),
             # t has run this week: it runs again, first of all, when it has lines of a newer release, and only then
-            ("pixel8a", 24.8, ("t",), {"native-qwen06": 2}, pinned), ("pixel8a", 24.8, ("t",), {"native-qwen06": 2}, beside),
+            ("pixel8a", 24.8, ("t",), {"native-qwen06": 1}, pinned), ("pixel8a", 24.8, ("t",), {"native-qwen06": 1}, beside),
             ("pixel11pro", 249.8, ("t",), {"native-qwen06": 0, "qwen4b-1k": 0, "native-gemma2b": 2, "native-qwen4b": 2}, beside),
-            # on the S26 its place is behind the pairs on the GPU
-            ("s26", 79.6, ("t", "a", "stress"), {"native-cpu": 0, "native-cpu-e2b": 0, "native-gpu-1": 1, "native-gpu-2": 2}, beside),
-            # and it comes also after two sessions of the week, the S26's state on the evening of 12-23
-            ("s26", 79.6, ("t", "t", "a", "stress"), {"native-cpu": 0, "native-cpu-e2b": 0, "native-gpu-1": 1, "native-gpu-2": 2}, beside)):
+            # on the S26 it stands behind every list of these nights, which leave it no room
+            ("s26", 79.6, ("t", "a", "stress"), {"native-cpu": 0, "native-cpu-e2b": 0, "native-gpu-1": 1, "native-gpu-2": 1, "native-gpu-4b": 2, "native-cpu-gemma": 2}, beside),
+            # the same after two sessions of the week, the S26's state on the evening of 12-23
+            ("s26", 79.6, ("t", "t", "a", "stress"), {"native-cpu": 0, "native-cpu-e2b": 0, "native-gpu-1": 1, "native-gpu-2": 1, "native-gpu-4b": 2, "native-cpu-gemma": 2}, beside)):
         # the Pixel 11 Pro has room for the files of every list, so those of b1 and b2 are there from an earlier week
         there = (*(done or ("t",)), *(("b1", "b2") if key == "pixel11pro" else ()))
         w = WeekBench(tmp, dj, key, f"native-{key}-{free:g}-{len(done)}-{os.path.basename(tree)}", free, there, tree, until="2099-01-11T12:00")
@@ -8481,18 +8485,21 @@ def native_nights(tmp, dj):
         ran = [t for night in nights for t in night]
         rows = [protocol_rows(dj, files[t], key) for t in ran]
         rows = collections.Counter(r for one in rows for r in one - npu_partners(one))
-        twice = sorted(" ".join(r) for r, n in rows.items() if n > 1)
-        # t runs in these nights when it has not run this week, or when it has got lines since: first of all, on the S26 in the third night
+        # asked of the rows of these nights' own lists: two lists of the standing week may share one
+        own = set().union(*(protocol_rows(dj, files[t], key) for t in ran if t in ours))
+        twice = sorted(" ".join(r) for r, n in rows.items()
+                       if r in own and n > (2 if key == "s26" and " ".join(r[:2]) in IN_TWO_LISTS else 1))
+        # t runs in these nights when it has not run this week, or when it has got lines since: first of all, but not on the S26
         when = [n for n, night in enumerate(nights) if ("t" in night if key == "s26" else night[:1] == ["t"])]
         late = [f"{t} {b:%d %H:%M}" for t, runs in w.took.items() for _, b, _ in runs if f"{b:%H:%M}" > w.dev["release_by"]]
         lacked = [t for t, runs in w.took.items() for a, _, n in runs if n and f"{a:%H:%M}" < w.schedule["no_send_window"]["to"]]
         ok({t: n for n, night in enumerate(nights) for t in night if t in ours} == want and len(set(ran)) == len(ran)
-           and when == ([2 if key == "s26" else 0] if "t" not in done or tree == beside else [])
+           and when == ([0] if key != "s26" and ("t" not in done or tree == beside) else [])
            and not set(ran) & set(resting) and not twice and not late and not lacked and w.low >= floor and not w.tight()
            and {t for t in ran if w.envs[t].get("GATE_RETRY") == "0"} == {t for t in ran if t not in halves and both_engines(files[t], key)}
            and (not resting or any(dj.resting_words(dj.schedule_at(w.schedule, monday)["devices"][key]) in r["reason"] for r in w.ledger)),
            f"native nights: {key}, {free:g} GB free, {', '.join(done) or 'nothing'} done"
-           f"{', then lines of a newer release in t' if tree == beside else ''}: {want}, each list and row once but for an NPU row's GPU partner, over by "
+           f"{', then lines of a newer release in t' if tree == beside else ''}: {want}, each list and row once but for an NPU row's GPU partner and {len(IN_TWO_LISTS)} row with a reason, over by "
            f"{w.dev['release_by']} with its files there, the phone never under its floor, block re-runs off for lists with both engines "
            f"({nights}; twice {twice}; late {late}; lacked {lacked}; {w.low:.1f} GB of {floor:.1f}), each with a time limit "
            f"that holds it ({w.tight()})")

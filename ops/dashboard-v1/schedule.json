@@ -23,20 +23,19 @@
           {
             "cells": "matrices/nights-1225-s26-cpu.cells",
             "tag": "native-cpu",
-            "expected_hours": 3.5,
-            "timeout_hours": 5,
+            "expected_hours": 2.65,
+            "timeout_hours": 4,
             "env": {
               "GATE_RETRY": "0"
             },
             "instead_of": [
-              "native-b1",
-              "native-b2"
+              "native-b1"
             ]
           },
           {
             "cells": "matrices/nights-1225-s26-cpu-e2b.cells",
             "tag": "native-cpu-e2b",
-            "expected_hours": 1.75,
+            "expected_hours": 1.9,
             "timeout_hours": 3,
             "env": {
               "GATE_RETRY": "0"
@@ -48,8 +47,8 @@
           {
             "cells": "matrices/nights-1225-s26-gpu-1.cells",
             "tag": "native-gpu-1",
-            "expected_hours": 3.6,
-            "timeout_hours": 5,
+            "expected_hours": 3.4,
+            "timeout_hours": 6,
             "env": {
               "GATE_RETRY": "0"
             },
@@ -62,11 +61,36 @@
           {
             "cells": "matrices/nights-1225-s26-gpu-2.cells",
             "tag": "native-gpu-2",
-            "expected_hours": 2.25,
+            "expected_hours": 2.3,
             "timeout_hours": 4,
             "env": {
               "GATE_RETRY": "0"
             }
+          },
+          {
+            "cells": "matrices/nights-1225-s26-gpu-4b.cells",
+            "tag": "native-gpu-4b",
+            "expected_hours": 1.65,
+            "timeout_hours": 3,
+            "env": {
+              "GATE_RETRY": "0"
+            },
+            "instead_of": [
+              "native-b1"
+            ]
+          },
+          {
+            "cells": "matrices/nights-1225-s26-cpu-gemma.cells",
+            "tag": "native-cpu-gemma",
+            "expected_hours": 2.25,
+            "timeout_hours": 4,
+            "env": {
+              "GATE_RETRY": "0"
+            },
+            "instead_of": [
+              "native-b2",
+              "native-e2b"
+            ]
           },
           "t",
           "samebits",
@@ -91,7 +115,7 @@
           {
             "cells": "matrices/nights-1225-pixel-qwen06.cells",
             "tag": "native-qwen06",
-            "expected_hours": 1.0,
+            "expected_hours": 1.05,
             "timeout_hours": 3,
             "env": {
               "GATE_RETRY": "0"
@@ -101,7 +125,7 @@
           {
             "cells": "matrices/nights-1225-pixel-e2b.cells",
             "tag": "native-gemma2b",
-            "expected_hours": 2.1,
+            "expected_hours": 1.5,
             "timeout_hours": 3,
             "env": {
               "GATE_RETRY": "0"
@@ -113,7 +137,7 @@
           {
             "cells": "matrices/nights-1225-pixel-qwen4b.cells",
             "tag": "native-qwen4b",
-            "expected_hours": 2.8,
+            "expected_hours": 3.0,
             "timeout_hours": 4,
             "env": {
               "GATE_RETRY": "0"
@@ -125,7 +149,7 @@
           {
             "cells": "matrices/nights-1225-qwen4b-1k.cells",
             "tag": "qwen4b-1k",
-            "expected_hours": 1.8,
+            "expected_hours": 1.2,
             "timeout_hours": 4,
             "env": {
               "GATE_RETRY": "0"
@@ -137,7 +161,7 @@
           {
             "cells": "matrices/nights-1225-qwen4b-chat.cells",
             "tag": "qwen4b-chat",
-            "expected_hours": 2.1,
+            "expected_hours": 1.2,
             "timeout_hours": 4,
             "env": {
               "GATE_RETRY": "0"
@@ -164,7 +188,7 @@
           {
             "cells": "matrices/nights-1225-pixel-qwen06.cells",
             "tag": "native-qwen06",
-            "expected_hours": 1.1,
+            "expected_hours": 1.2,
             "timeout_hours": 3,
             "env": {
               "GATE_RETRY": "0"

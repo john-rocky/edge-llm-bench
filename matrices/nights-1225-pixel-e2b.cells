@@ -7,8 +7,8 @@
 android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf
 
 # --- Gemma-4-E2B ---
-# llama.cpp runs two files, Q4_0 and Q4_K_M: neither stores the bits of LiteRT-LM's file.
-android litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 backend=cpu regime=warm cooldown=300 file=gemma-4-E2B-it.litertlm context-tokens=2048 exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json
-android litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 backend=gpu engine-build=v0.21.0-pregpu regime=warm cooldown=300 file=gemma-4-E2B-it.litertlm context-tokens=2048 exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json
-android llama.cpp unsloth/gemma-4-E2B-it-GGUF native-benchmark-1024x256 cooldown=300 file=gemma-4-E2B-it-Q4_K_M.gguf exclude-on=pixel11pro,pixel8a:file-over-this-device-limit-models-tracked-models-json
+# llama.cpp runs two files: UD-Q4_K_XL, made from the weights trained for 4 bits, and Q4_0.
+android litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 backend=cpu regime=warm cooldown=300 file=gemma-4-E2B-it.litertlm context-tokens=2048
+android litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 backend=gpu engine-build=v0.21.0-pregpu regime=warm cooldown=300 file=gemma-4-E2B-it.litertlm context-tokens=2048
+android llama.cpp unsloth/gemma-4-E2B-it-qat-GGUF native-benchmark-1024x256 cooldown=300 file=gemma-4-E2B-it-qat-UD-Q4_K_XL.gguf
 android llama.cpp ggml-org/gemma-4-E2B-it-GGUF native-benchmark-1024x256 cooldown=300 file=gemma-4-E2B-it-Q4_0.gguf exclude-on=pixel11pro:file-over-this-device-limit-models-tracked-models-json
