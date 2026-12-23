@@ -3,6 +3,7 @@
 No device, no network. python3 scripts/test_check_against.py"""
 import contextlib
 import csv
+import functools
 import glob
 import hashlib
 import html
@@ -34,6 +35,23 @@ OLD, NEW = ("results/raw/2026-12-20-dashboard-v1-s26-t-android", "results/raw/20
 LAB = "results/raw/2026-12-23-dashboard-v1-s26-ddp-m1q-36-android"
 NATIVE = "results/raw/2026-12-23-dashboard-v1-s26-native-t-android"   # llama-bench on the phone, two launches a run
 ALONE = "none known. Not known: device unit (neither side)"   # every condition a sheet can give is the same
+
+
+_read_file, _held = ca.read_file, {}
+
+
+def read_once(path, m):
+    """ca.read_file, which reads the repository's own table (14 MB) once for all tests. Each call gets rows of its own."""
+    if os.path.realpath(path) != os.path.realpath(RUNS):
+        return _read_file(path, m)
+    how = tuple(m.get(k) for k in ("skip_lines", "delimiter", "rows"))
+    if how not in _held:
+        _held[how] = _read_file(path, m)
+    records, header, *rest = _held[how]
+    return ([dict(r) for r in records], list(header), *rest)
+
+
+ca.read_file = read_once
 
 
 class Case(unittest.TestCase):
@@ -84,9 +102,18 @@ class Case(unittest.TestCase):
         return code, out.getvalue(), rows
 
 
-def sitting(campaign):
+@functools.cache
+def runs_of():
+    """{campaign: its rows of the repository's table}"""
+    out = {}
     with open(RUNS, encoding="utf-8", newline="") as fh:
-        return [r for r in csv.DictReader(fh) if r["campaign"] == campaign]
+        for r in csv.DictReader(fh):
+            out.setdefault(r["campaign"], []).append(r)
+    return out
+
+
+def sitting(campaign):
+    return [dict(r) for r in runs_of()[campaign]]
 
 
 SHEET = ("Device,Model,Runtime,Version,Accelerator,Prompt tokens,Output tokens,Run,Threads,File,Bits,Decode (tok/s),Prefill (tok/s),"
