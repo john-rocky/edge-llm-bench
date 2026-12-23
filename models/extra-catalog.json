@@ -478,6 +478,18 @@
    "chatTemplateThinking": false
   },
   {
+   "id": "mlboydaisuke/Qwen3.6-27B-LiteRT/Qwen3.6-27B_int8",
+   "displayName": "Qwen3.6 27B (w8)",
+   "quantization": "body INT8 per channel; embedding INT8 per channel; head INT8 per channel",
+   "hfRepoId": "mlboydaisuke/Qwen3.6-27B-LiteRT",
+   "hfFilePatterns": [
+    "Qwen3.6-27B_int8.litertlm"
+   ],
+   "primaryFile": "Qwen3.6-27B_int8.litertlm",
+   "onDiskSizeMB": 27314,
+   "parameterCountB": 27.78
+  },
+  {
    "id": "litert-community/Qwen3.8-27B/Qwen3.8-27B_mixed_int4",
    "displayName": "Qwen3.8 27B (w4h8)",
    "quantization": "body INT4 block 128, FLOAT32; embedding INT8 per channel; head INT8 per channel",
@@ -1264,6 +1276,18 @@
    "chatTemplateThinking": false
   },
   {
+   "id": "ggml-org/Qwen3.6-27B-GGUF/Qwen3.6-27B-Q8_0",
+   "displayName": "Qwen3.6 27B (w8)",
+   "quantization": "body Q8_0; embedding Q8_0; head Q8_0",
+   "hfRepoId": "ggml-org/Qwen3.6-27B-GGUF",
+   "hfFilePatterns": [
+    "Qwen3.6-27B-Q8_0.gguf"
+   ],
+   "primaryFile": "Qwen3.6-27B-Q8_0.gguf",
+   "onDiskSizeMB": 28596,
+   "parameterCountB": 27.78
+  },
+  {
    "id": "mlboydaisuke/edge-llm-bench-files/Qwen3.8-27B/Qwen3.8-27B-Q4_0-pure.gguf",
    "displayName": "Qwen3.8 27B (w4)",
    "quantization": "body Q4_0; embedding Q4_0; head Q4_0",
@@ -1828,6 +1852,18 @@
    "primaryFile": "",
    "onDiskSizeMB": 6741,
    "parameterCountB": 11.96
+  },
+  {
+   "id": "mlx-community/Qwen3.6-27B-8bit",
+   "displayName": "Qwen3.6 27B (w8)",
+   "quantization": "body 8-bit group 64; embedding 8-bit group 64; head 8-bit group 64",
+   "hfRepoId": "mlx-community/Qwen3.6-27B-8bit",
+   "hfFilePatterns": [
+    "*"
+   ],
+   "primaryFile": "",
+   "onDiskSizeMB": 29501,
+   "parameterCountB": 27.78
   },
   {
    "id": "mlboydaisuke/Qwen3.8-27B-MLX-w4h8",

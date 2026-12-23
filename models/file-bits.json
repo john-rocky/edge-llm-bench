@@ -18605,6 +18605,47 @@
    }
   }
  },
+ "e146bbc25f099c13f9e149ea1b74b03a57583ad4e481e6bcd3067cfb44139b19": {
+  "read_from": "mlboydaisuke/Qwen3.6-27B-LiteRT/Qwen3.6-27B_int8.litertlm",
+  "format": "litertlm",
+  "bpw": 8.005,
+  "tied_head": false,
+  "groups": {
+   "body": {
+    "weights": 24350556160,
+    "bpw": 8.005,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 1271398400,
+    "bpw": 8.006,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   },
+   "head": {
+    "weights": 1271398400,
+    "bpw": 8.006,
+    "width": "8",
+    "widths": {
+     "8": 1.0
+    },
+    "forms": {
+     "INT8 per channel": 1.0
+    }
+   }
+  }
+ },
  "e150ed544dfe6016930c026a93913a5e3184181ebfe6ab2223ae01dd0491784c": {
   "read_from": "unsloth/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q8_0.gguf",
   "format": "gguf",

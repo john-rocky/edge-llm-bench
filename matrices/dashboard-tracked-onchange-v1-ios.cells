@@ -366,7 +366,7 @@ ios mlx-swift lmstudio-community/NVIDIA-Nemotron-3.5-Bolt-E4B-MLX-4bit native-be
 
 # --- Inkling 2 Mini: no complete set. w4 no file: litert-lm, llama.cpp, mlx-swift; w8 no file: mlx-swift; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
 
-# --- Qwen3.6 27B: no complete set. w4 no file: litert-lm, llama.cpp; w8 no file: litert-lm; w4e8 no file: litert-lm, llama.cpp, mlx-swift; w4h8 no file: litert-lm, llama.cpp, mlx-swift
+# --- Qwen3.6 27B w8: no rows, iphone18pro: the largest file is 29.5 GB, over this device's 5.0 GB
 
 # --- Muse-Glimmer-1.5-30B w4: no rows, no file that passed the answer check: mlx-swift
 
