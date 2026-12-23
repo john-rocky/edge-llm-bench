@@ -219,7 +219,9 @@ records have none and get none.
   in this repository yet. The Pixel 11
   Pro runs it too: in turns with the plain file, the same day, it read a 1K prompt of Qwen3
   0.6B in the Q4_0 file faster there (its record is not here yet either);
-  a Q4_K_M file is still to be measured. That phone's own libOpenCL.so, which the file is linked to, lies in
+  a Q4_K_M file is still to be measured. The Pixel 8a runs it too, since 2026-12-24: it read
+  the same prompt and file faster there (no record here yet), and a Q4_K_M file is still to
+  be measured. The own libOpenCL.so of both, which the file is linked to, lies in
   `/vendor/lib64`, so this folder stands behind the file's own in `LD_LIBRARY_PATH`. A phone
   without a line runs the plain file. The record names the file (`engineVersion`,
   `conditions.engineBuild`). A row that names a build (`engine-build=`) or a step

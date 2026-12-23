@@ -4,6 +4,6 @@
     "SM-S942Q": {"file": "snapdragon", "ubatch": null, "why": "in turns with the plain file on 2026-12-23 it read a 1K prompt of Qwen3 0.6B and Gemma 4 E2B faster; the speed of the reply is not shown to differ; the record of that comparison is not in this repository yet"},
     "SM-S942U1": {"file": "snapdragon", "ubatch": null, "why": "the Galaxy S26 of the lab (android/ddp/devices.json): as SM-S942Q"},
     "Pixel 11 Pro": {"file": "snapdragon", "ubatch": null, "libs": "/vendor/lib64", "why": "in turns with the plain file on 2026-12-23 it read a 1K prompt of Qwen3 0.6B in the Q4_0 file faster; the speed of the reply is not shown to differ; the record of that comparison is not in this repository yet; a Q4_K_M file and the short chat are still to be measured there. libs: libOpenCL.so. At its start the file says that it cannot load libcdsprpc.so, which a phone without a Qualcomm chip does not have, and goes on"},
-    "Pixel 8a": {"file": "", "ubatch": null, "libs": "/vendor/lib64", "why": "not measured yet, so the plain file stays; the Snapdragon file starts there (2026-12-23)"}
+    "Pixel 8a": {"file": "snapdragon", "ubatch": null, "libs": "/vendor/lib64", "why": "in turns with the plain file, 2026-12-24, counted at a full clock (one launch of the plain file, two of this one; to be repeated): a 1K prompt of Qwen3 0.6B (Q4_0) is read faster and the whole task ends sooner; the record of that comparison is not in this repository yet; a Q4_K_M file and the short chat are still to be measured there. libs and the line at its start: as Pixel 11 Pro"}
   }
 }
