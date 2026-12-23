@@ -68,6 +68,7 @@ import csv
 import datetime
 import fcntl
 import getpass
+import glob
 import hashlib
 import json
 import os
@@ -2010,6 +2011,20 @@ def main():
        and "run flag 'engine-melted' is not in TABLE of scripts/run_flags.py" in note
        and f"({os.path.basename(m1[1])}/app-path-mac/melted.json)" in note and "WARN run flag 'engine-melted'" in out,
        f"committed, and the note names it (exit {rc}): {note[:200]}")
+
+    print("--- a cell without a first pass: the sitting is committed, the ledger note carries the mark in the words that the morning sheet reads")
+    m3 = sitting(raw, 12)
+    for path in glob.glob(os.path.join(bench, m3[1], "**", "litert-lm*.jsonl"), recursive=True):
+        text = open(path).read()
+        write(path, text.replace('"coldRun": true', '"coldRun": false'))
+    h = head()
+    rc, out = post(m3, "off")
+    note = ledger()[-1]["note"]
+    import night_report
+    marks = night_report.MARKED.findall(note)
+    ok(rc == 0 and sh(bench, "git", "rev-parse", "HEAD~1") == h and len(marks) == 1
+       and marks[0].startswith(f"{os.path.basename(m3[1])}: no-first-pass: litert-lm litert-community/Qwen3-1.7B short-chat"),
+       f"committed, and the note has the mark (exit {rc}): {marks or note[:200]}")
 
     print("--- the same flag on every run of a row that has a number: held, the ledger line says what posts it")
     import build_summary

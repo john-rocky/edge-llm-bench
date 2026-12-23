@@ -186,6 +186,7 @@ SUBSET_LINKS = (("pair-incomplete", re.compile(r"^payload (\S+) is neither commi
                 ("reference-uncommitted", re.compile(r"^admission reference (\S+) is neither committed nor in this set$"),
                  "the admission reference of {dir}"))
 # what a person does about a finding (docs/session-check-v1.md "Rules")
+MARKED = "marked, not held: "      # scripts/night_report.py finds the checker's marks by these words
 ACTION = {
     "not-admitted": "refused at admission: keep the dir on disk, never commit it (a refused sitting is never partially kept, job doc §5)",
     "session-missing": "the job never closed this sitting: read the job log's tail; the records stay on disk, uncommitted",
@@ -213,10 +214,9 @@ ACTION = {
                       "or give the new export an id of its own; an allow-list line when the row is meant to go on with the new one",
     "sitting-time": "the device's clock was wrong, or records of another day are in the dir: find out which before a number counts",
     "same-pass-twice": "one pass was imported twice: remove the second copy, or it counts as a pass of its own",
-    "no-first-pass": "the first pass of a launch is not marked, so it may count: read the runner's log",
+    "first-pass-counts": "fewer than three passes and none marked as the first, so a cold one can be the number: read the runner's log, or measure it again",
     "launches-overlap": "two engines ran at the same time: re-measure both cells",
     "launches-apart": "two launches of one cell gave different speeds: one is a try that failed and was left in the dir: set it aside",
-    "too-few-passes": "the cell stopped early: measure it again; until then its row shows an older sitting's number",
     "two-clocks": "the engine's clock and the runner's own disagree: find which of the two starts or stops at the wrong place",
     "memory-size": "more memory than the device has: look for another unit in the runner",
     "context-off": "the engine ran with another context than the cell asks for: re-measure it; the row would show its older number",
@@ -3009,6 +3009,11 @@ def post_checked(top, dirs, sw, args, row, tmp, notes, check_user, busy, branch,
     notes += unknown
     for text in unknown:
         log("WARN " + text)
+    # what the checker says of a sitting and does not hold it for: the morning sheet reads it in the note
+    marks = [f"{r['name']}: {m['rule']}: {m['detail'].replace(';', ',')}" for r in results for m in r.get("marks") or []]
+    notes += [MARKED + text for text in marks]
+    for text in marks:
+        log(MARKED + text)
     held_dirs = [n for n in names if verdicts.get(n) != "PASS"]
     held.close_committed(entries, committed(top, entries))
     remembered = []

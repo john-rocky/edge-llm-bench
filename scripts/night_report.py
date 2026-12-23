@@ -166,6 +166,7 @@ STANDING_DAYS = 3       # so many mornings after its first one a finding that a 
 STANDS = ("date", "hand", "held", "pin", "plan", "release", "request", "word")     # kinds that stand by their nature, or that nobody here can end
 PUSH_CHECK = "the pre-push check stops it: "
 NO_START = "job does not start with it"      # its words, and its post's, for a checkout on a commit it refuses
+MARKED = re.compile(r"marked, not held: ([^;]*)")     # a post's words for what the session check says of a sitting it does not hold for it
 DIED = re.compile(r"\((exit|signal) -?\d+\): ([^;]*)")      # the line `./bench` writes for a job that ended without one of its own
 STAYED = "stayed behind origin/main"      # the job's words when it could not begin on the newest commit
 SWITCH_CMD = """test -e {path} || echo '{{"push_bench": true, "push_page": true, "publish": true}}' > {path}"""
@@ -2119,6 +2120,8 @@ def build(schedule, now, probes, before=None, earlier=None):
     pages = [f"{len(mine)} posts: {len(held)} held by the session check, {sum((p.get('push_bench') or '').startswith('pushed') for p in mine)} pushed, "
              f"{len(built_now)} pages built, {len(out)} published" + (f" (last {out[-1]['at']:%m-%d %H:%M})" if out else ""),
              f"the page is of {datetime.datetime.fromtimestamp(built):%m-%d %H:%M}" if built else "the page's age was not read"]
+    pages += dict.fromkeys(f"marked by the session check, not held for it: {job.one_line(text, 300)}"
+                           for p in mine for text in MARKED.findall(p.get("note") or ""))
     line, f = each("logs/dashboard-job/page-job.json", page_job, now, other=("the page's own job: its note cannot be read", None))
     pages.append(line)
     f = f or page_finding(posted, built, main_at)

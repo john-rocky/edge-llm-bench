@@ -661,6 +661,12 @@ def switch_cases(nr):
     w.posts[-1].update(push_bench="", note="")
     ok(starts(w.calls(at(0)), "unposted"), "a post that says nothing at all: a person")
     w = Week(nr, files=5)
+    n = w.night(0, "r1")
+    w.posts[-1].update(note=f"marked, not held: {n}: too-few-passes: a cell: 1 passes after a launch's first one, a number needs 3; pushed bench")
+    f = w.facts(at(0))
+    ok(f"marked by the session check, not held for it: {n}: too-few-passes: a cell: 1 passes after a launch's first one, a number needs 3" in f["pages"]
+       and not [x for x in f["findings"] if x.person], f"what the session check only marks is said, and nobody is called ({f['pages']})")
+    w = Week(nr, files=5)
     w.night(0, "r1")
     t = at(1, "02:00")
     w.choice(t)

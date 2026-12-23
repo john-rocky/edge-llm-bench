@@ -69,7 +69,16 @@ class SittingFacts(unittest.TestCase):
         self.assertEqual(self.rules(records), ["sitting-time"])
         for r in records[4:]:
             r["timestamp"] = r["timestamp"].replace("12-19T18", "12-20T14")
-        self.assertEqual(self.rules(records), ["sitting-time"])     # within the zones, and longer than the sitting took
+        self.assertEqual(self.rules(records), ["sitting-span"])     # within the zones, and longer than the sitting took
+        # several tries of one cell in one number: one four and a half hours before, and five over 53 minutes in a sitting of 19
+        early = [dict(copy.deepcopy(r), id=f"early-{r['id']}", timestamp=r["timestamp"].replace("T18:21", "T13:51")) for r in self.records[:4]]
+        self.assertEqual(self.rules(self.records + early), ["sitting-time"])
+        tries = [r for minute in (1, 14, 28, 41, 54) for r in launch("litert-lm", minute)]
+        self.assertEqual(sitting_facts.time_facts(MAC, tries), [("sitting-time", f"litert-lm org/litert-lm {LONG}: its records span 0:53:18, "
+                                                                 "the sitting took 0:18:59")])
+        # the same span over cells that ran once each
+        apart = [r for minute, name in ((1, "litert-lm"), (54, "llama.cpp")) for r in launch(name, minute)]
+        self.assertEqual([rule for rule, _ in sitting_facts.time_facts(MAC, apart)], ["sitting-span"])
 
     def test_one_pass_three_times(self):
         self.assertEqual(self.rules(self.records + [dict(copy.deepcopy(self.records[1]), id=f"copy-{i}") for i in range(2)]), ["same-pass-twice"])
@@ -78,6 +87,12 @@ class SittingFacts(unittest.TestCase):
         records = copy.deepcopy(self.records)
         records[0]["metrics"]["coldRun"] = False
         self.assertEqual(self.rules(records), ["no-first-pass"])
+        # with two passes the first one is half of the number, with one all of it
+        asked = [("litert-lm", "2048"), ("llama.cpp", "2048")]
+        for left in (2, 1):
+            self.assertEqual([r for r in self.rules(records[:left] + records[4:], asked=asked) if r != "too-few-passes"], ["first-pass-counts"], left)
+        self.assertEqual(self.rules(records[:3] + records[4:]), ["no-first-pass"])
+        self.assertNotIn("first-pass-counts", sitting_facts.MARKS)
 
     def test_two_engines_at_once(self):
         both = launch("litert-lm", 21) + [dict(r, timestamp=r["timestamp"].replace(":25:", ":21:")) for r in launch("llama.cpp", 25)]
@@ -146,12 +161,34 @@ class SittingFacts(unittest.TestCase):
         # the line of a folder without the hash, and the second line of Apple's own exports
         self.assertEqual(sitting_facts.bundles(line.format(model, "n/a") + f"core-ai stock bundle {model}: compression=x sha256={old}\n"), {})
 
+    def test_a_phone_that_was_hot(self):
+        def rows(*heat):        # one launch that began at 40.5 tokens a second and got hot, as an iPhone's did on 2026-11-27
+            return [{"thermal_initial": a, "thermal_final": b, "decode_tps": v, "prefill_tps": p, "ttft_ms": t}
+                    for (a, b), v, p, t in zip(heat, ("40.5", "23.9", "21.3"), ("2400", "1500", "1300"), ("210", "300", "340"))]
+        cool, hot = rows(("nominal", "nominal")), rows(("nominal", "nominal"), ("nominal", "fair"), ("fair", "fair"))
+        reply, prompt, first = "reply speed", "prompt speed", "time to the first token"
+        for case in ((reply, 39.7, 23.9, cool, hot), (prompt, 2350, 1500, cool, hot), (first, 200, 300, cool, hot)):
+            self.assertTrue(sitting_facts.by_heat(*case), case)
+        for case in ((reply, 23.9, 39.7, hot, cool), (reply, 39.7, 23.9, cool, cool), (reply, 39.7, 23.9, hot, hot),
+                     (reply, 23.9, 39.7, cool, hot), (first, 300, 200, cool, hot),
+                     (reply, 39.7, 23.9, cool + rows(("nominal", "")), hot), (reply, 39.7, 23.9, cool, rows(("", ""))),
+                     # a prompt from the cache: no pass of the hot launch came near it
+                     (prompt, 113586, 1500, cool, hot), (first, 12.4, 300, cool, hot), (reply, 60, 23.9, cool, hot),
+                     (prompt, 2350, 1500, cool, [dict(r, prefill_tps="") for r in hot]),
+                     # the one pass that came near it, or the hot ones, have a reply that failed the text check: they are in no number
+                     (reply, 39.7, 23.9, cool, [dict(hot[0], text_check="FAIL:reply-broken"), *hot[1:]]),
+                     (reply, 39.7, 23.9, cool, [hot[0], *(dict(r, text_check="FAIL:reply-broken") for r in hot[1:])])):
+            self.assertFalse(sitting_facts.by_heat(*case), case)
+
     def test_a_person_is_told_what_to_do(self):
         source = "".join((ROOT / "scripts" / name).read_text(encoding="utf-8") for name in ("sitting_facts.py", "session_check.py"))
-        for rule in ("cell-moved", "another-device", "sitting-time", "same-pass-twice", "no-first-pass", "launches-overlap", "context-off", "launches-apart",
-                     "too-few-passes", "another-bundle"):
+        for rule in ("cell-moved", "another-device", "sitting-time", "same-pass-twice", "first-pass-counts", "launches-overlap", "context-off",
+                     "launches-apart", "another-bundle"):
             self.assertIn(f'"{rule}"', source)
             self.assertIn(rule, dashboard_post.ACTION)
+        for rule in sitting_facts.MARKS:        # they hold nothing, so nobody has to do anything
+            self.assertIn(f'("{rule}"', source)
+            self.assertNotIn(rule, dashboard_post.ACTION)
 
 
 if __name__ == "__main__":

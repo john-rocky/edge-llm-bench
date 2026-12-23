@@ -1,6 +1,7 @@
 """Do the records of one Mac or iPhone sitting belong to it, and to each other? What SESSION.json says the sitting was (device,
 start, end, the cells it was asked for) beside what its records say. scripts/session_check.py holds a sitting for each finding:
 every one of these errors ends as a number, or as an older number that stands again, and no field of a single record shows it.
+Those in MARKS it only says: there a number is missing or less sure, and none is wrong.
 """
 import collections
 import datetime
@@ -8,13 +9,14 @@ import json
 import re
 import statistics
 
-from render_leaderboard import headline_state
+from render_leaderboard import headline_state, text_fail_flags
 
 # SESSION.json has the local time without a zone: no zone is further than this from UTC
 ZONE = datetime.timedelta(hours=14)
 # how much longer than the sitting its records may span: a native import is stamped after the sitting's last cell
 SLACK = datetime.timedelta(minutes=30)
 APPLE = ("mac", "ios", "iphone")
+MARKS = frozenset({"too-few-passes", "no-first-pass", "sitting-span"})
 # How many times a number may be its cell's last one on the same build, up or down. Of 992 pairs of neighbouring sittings of one
 # cell and build in this repository 13 numbers lie further apart, in 8 of 151 sittings (2026-12-23).
 MOVED = 1.25
@@ -63,7 +65,15 @@ def time_facts(session, recs):
         return [("sitting-time", f"records from {times[0]:%Y-%m-%d %H:%M} to {times[-1]:%Y-%m-%d %H:%M} UTC, the sitting ran from "
                                  f"{session['started']} to {session['ended']} (local time)")]
     if times[-1] - times[0] > end - start + SLACK:
-        return [("sitting-time", f"the records span {times[-1] - times[0]}, the sitting took {end - start}")]
+        # one cell over that long is one number made of two tries; another cell at another hour is a number of its own
+        cells = collections.defaultdict(list)
+        for r in recs:
+            if t := _time(r.get("timestamp")):
+                cells[_name(r), _context(r), r.get("engineVersion")].append(t)
+        for (name, *_), ts in cells.items():
+            if max(ts) - min(ts) > end - start + SLACK:
+                return [("sitting-time", f"{name}: its records span {max(ts) - min(ts)}, the sitting took {end - start}")]
+        return [("sitting-span", f"the records span {times[-1] - times[0]}, the sitting took {end - start}")]
     return []
 
 
@@ -78,8 +88,9 @@ def pass_facts(recs):
         if (twice := max(same.values())) > 1:
             out.append(("same-pass-twice", f"{_name(rs[0])}: one pass is in the sitting {twice} times under different ids"))
         if not any((r.get("metrics") or {}).get("coldRun") for r in rs):
-            out.append(("no-first-pass", f"{_name(rs[0])}: no record is marked as the first pass of a launch, so one that is "
-                                         "none may count"))
+            # of three passes the middle one is never the first; of two it is half of the number, of one all of it
+            out.append(("no-first-pass" if len(rs) >= COUNTED else "first-pass-counts",
+                        f"{_name(rs[0])}: no record is marked as the first pass of a launch, so one that is none may count"))
         current = None
         for r in sorted((r for r in rs if _time(r.get("timestamp"))), key=lambda r: _time(r["timestamp"])):
             t = _time(r["timestamp"])
@@ -134,6 +145,21 @@ def moved(plat, task, mine, before):
     what = [("reply speed", reply)] + ([] if task == "short-chat" else [("prompt speed", "prefill"), ("time to the first token", "ttft")])
     return [(word, mine[key], before[key]) for word, key in what if mine[key] and before[key]
             and max(mine[key] / before[key], before[key] / mine[key]) > MOVED]
+
+
+def by_heat(what, now, before, mine, earlier):
+    """Whether the earlier number of moved() is the low one because its phone was hot. mine, earlier: the summary's rows of the
+    cell in the two sittings; each pass has the heat it began and ended at. The other way round it is the new number that is
+    wrong, and a phone that is slower although it is cool has another reason. One pass of the hot sitting, before the heat, came
+    near the new number: where none did, something else made it, as a prompt answered from a cache. A pass whose reply failed the
+    text check is in no number and is not asked. What is not known explains nothing."""
+    mine, earlier = ([r for r in rows if not text_fail_flags(r)] for rows in (mine, earlier))
+    first = what == "time to the first token"
+    column = {"reply speed": "decode_tps", "prompt speed": "prefill_tps"}.get(what, "ttft_ms")
+    heat = [{r.get(end) or "" for r in rows for end in ("thermal_initial", "thermal_final")} for rows in (mine, earlier)]
+    passes = [v for r in earlier if (v := float(r.get(column) or 0)) > 0]
+    near = any(v <= now * MOVED if first else v * MOVED >= now for v in passes)
+    return (now < before if first else now > before) and heat[0] == {"nominal"} and bool(heat[1] - {"nominal", ""}) and near
 
 
 def bundles(text):

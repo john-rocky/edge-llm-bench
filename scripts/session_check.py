@@ -10,7 +10,8 @@ Rules, their sources (commit hashes, doc sections) and the allow-list format:
 docs/session-check-v1.md. Verdicts:
 
   PASS  commit as is: every rule passed, or a finding is excused by an allow-list line
-        (ops/session-check/allow-list.tsv: rule, dir glob, detail substring, commit, reason)
+        (ops/session-check/allow-list.tsv: rule, dir glob, detail substring, commit, reason).
+        A mark holds nothing: a number is missing or less sure, none is wrong
   HOLD  a person decides: a timeout, a partial sitting, a FAILURES / LEVEL / DEGENERATE line,
         a text-check FAIL, an engine stamp off the registry, a prompt that did not reach the
         engine whole, a cell's prefill more than PREFILL_DROP_PCT below its previous admitted
@@ -929,6 +930,7 @@ class Check:
         self.ctx = ctx
         self.repo = repo_of(self.path, ctx["repos"])
         self.findings = []
+        self.marks = []
         self.notes = []
         self.samples = []
         self.texts = {}
@@ -944,6 +946,9 @@ class Check:
         self.findings.append({"rule": rule, "severity": "FAIL" if rule in FAIL_RULES else "HOLD",
                               "detail": detail,
                               **({"records": sorted({os.path.relpath(p, self.path) for p, _ in items})} if items else {})})
+
+    def mark(self, rule, detail):
+        self.marks.append({"rule": rule, "detail": detail})
 
     def note(self, text):
         self.notes.append(text)
@@ -1344,7 +1349,7 @@ class Check:
             except (OSError, ValueError) as e:
                 cells_error = f"cannot read cells file {cells_path}: {e}"
         for rule, detail in sitting_facts.facts(self.session, [r for _, r in recs], asked):
-            self.add(rule, detail)
+            (self.mark if rule in sitting_facts.MARKS else self.add)(rule, detail)
         for rule, detail in sitting_facts.bundle_facts(self.bundles_of(self.name), self.bundles_before()):
             self.add(rule, detail)
         stamps = collections.defaultdict(collections.Counter)
@@ -2010,6 +2015,7 @@ class Check:
     def check_cell_moved(self, cell, items, when):
         """cell-moved: a Mac or iPhone cell whose reply speed, prompt speed or time to the first token is more than
         sitting_facts.MOVED times off its last admitted sitting on the same build, up or down (sitting_facts.moved). Every arm.
+        A mark where the iPhone was hot the last time, is cool now, and the number is the faster one (by_heat).
         Its records name no sha256 of a LiteRT-LM, llama.cpp, MLX or Core AI file, so the file is the one of that name."""
         rows = [as_csv_row(row) for p, r in items
                 if (row := device_row(p, r, self.ctx["screens"], campaign=f"results/raw/{self.name}")) is not None]
@@ -2027,8 +2033,11 @@ class Check:
                 continue
             now, then = arm_row(mine), arm_row(before)
             for what, value, old in sitting_facts.moved(key[0], key[4], now, then):
-                self.add("cell-moved", f"{cell} on {key[1]}: {what} {value:.1f}, {value / old:.2f} times the {old:.1f} of "
-                                       f"{os.path.basename(then['campaign'])}, the cell's last sitting on this build")
+                heat = key[0] == "ios" and sitting_facts.by_heat(what, value, old, mine, before)
+                (self.mark if heat else self.add)(
+                    "cell-moved", f"{cell} on {key[1]}: {what} {value:.1f}, {value / old:.2f} times the {old:.1f} of "
+                                  f"{os.path.basename(then['campaign'])}, the cell's last sitting on this build"
+                                  + (", where the phone was hot" if heat else ""))
 
     def check_pin_drift(self, stamps, pins, lock, where, day):
         """pin-drift: a LiteRT-LM arm's records stamp an older release than the newest one a
@@ -2196,7 +2205,7 @@ class Check:
         led = self.ledger_row
         return {
             "dir": self.path, "name": self.name, "kind": self.kind, "verdict": self.verdict(),
-            "findings": self.findings, "notes": self.notes, "samples": self.samples,
+            "findings": self.findings, "marks": self.marks, "notes": self.notes, "samples": self.samples,
             "unknown_flags": self.unknown_flags,
             "files": {"tracked": self.counts.get("tracked", 0), "untracked": self.counts.get("untracked", 0),
                       "ignored": self.counts.get("ignored", 0)},
@@ -2289,9 +2298,10 @@ def render_markdown(results):
     L += ["", f"PASS {total['PASS']}, HOLD {total['HOLD']}, FAIL {total['FAIL']} of {len(results)} dirs.", ""]
     L += ["## Findings", ""]
     for r in results:
-        if not r["findings"]:
+        if not r["findings"] and not r["marks"]:
             continue
         L.append(f"- `{r['name']}` — {r['verdict']}")
+        L += [f"  - mark `{m['rule']}`: {m['detail']}" for m in r["marks"]]
         for f in r["findings"]:
             tail = f" — allowed by {f['allowed_by']['commit']} ({f['allowed_by']['reason']})" if f["allowed_by"] else ""
             L.append(f"  - {f['severity']} `{f['rule']}`: {f['detail']}{tail}")
@@ -2356,6 +2366,8 @@ def main(argv=None):
                 print(f"        {f['severity']} {f['rule']}: {f['detail']}{tail}")
         for x in r["release_slower"]:
             print("        " + x["detail"])
+            for m in r["marks"]:
+                print(f"        mark {m['rule']}: {m['detail']}")
         if r["text_screen"]:
             print("        " + screen_text(r["text_screen"]))
     total = collections.Counter(r["verdict"] for r in results)

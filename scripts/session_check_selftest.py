@@ -298,7 +298,7 @@ def leader_record(i, model="litert-community/Qwen3-1.7B", task="short-chat", pro
 CELL_FILES = {}     # dir -> the names of its record files
 # what a pass at another context among the passes of one launch is held for besides: a launch cannot change its context, so
 # that pass reads as a launch of its own, without a first pass and beside the other
-MIXED = {"no-first-pass", "launches-overlap"}
+MIXED = {"first-pass-counts", "launches-overlap"}
 
 
 def write_jsonl(d, name, records):
@@ -1192,15 +1192,34 @@ def asked_cells_cases(tmp, raw, hist):
     a = anchor_dir(raw, "2099-01-20-dashboard-v1-m4max-anchor-mac")
     p = payload_dir(raw, "2099-01-20-dashboard-v1-m4max-mac", os.path.basename(a), cells=asked)
     name = jsonl_of(cell("llama.cpp", LLAMA_MODEL, LLAMA))
-    for context, passes, expected in ((2048, 4, set()), (1536, 4, {"context-off"}), (2048, 2, {"too-few-passes"})):
+    for context, passes, expected, marked in ((2048, 4, set(), []), (1536, 4, {"context-off"}, []), (2048, 2, set(), ["too-few-passes"])):
         records = cell("llama.cpp", LLAMA_MODEL, LLAMA)[:passes]
         for r in records:
             r["metrics"]["contextTokensConfigured"] = context
         write_jsonl(p, name, records)
         rc, res, out = run([a, p], history=hist)
         r = res[os.path.basename(p)]
-        ok(rules(r) == expected and r["verdict"] == ("HOLD" if expected else "PASS"),
-           f"asked for 2048 and four passes, {passes} passes at {context}: {r['verdict']} ({sorted(rules(r))})")
+        ok(rules(r) == expected and r["verdict"] == ("HOLD" if expected else "PASS") and [m["rule"] for m in r["marks"]] == marked,
+           f"asked for 2048 and four passes, {passes} passes at {context}: {r['verdict']} ({sorted(rules(r))}, marked {marked})")
+
+
+def two_tries_cases(tmp, raw, hist):
+    print("--- a cell whose number would be its first pass, or two tries at once: held; with passes enough the missing mark is only said")
+    a = anchor_dir(raw, "2099-01-26-dashboard-v1-m4max-anchor-mac")
+    p = payload_dir(raw, "2099-01-26-dashboard-v1-m4max-mac", os.path.basename(a))
+    name = jsonl_of(cell("llama.cpp", LLAMA_MODEL, LLAMA))
+    unmarked = lambda n: [dict(r, metrics={**r["metrics"], "coldRun": False}) for r in cell("llama.cpp", LLAMA_MODEL, LLAMA)[:n]]  # noqa: E731
+    before = lambda r: (datetime.datetime.fromisoformat(r["timestamp"].replace("Z", "+00:00"))  # noqa: E731
+                        - datetime.timedelta(hours=4.5)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    early = [dict(r, timestamp=before(r), metrics={**r["metrics"], "decodeTokensPerSecond": 46.0}) for r in cell("llama.cpp", LLAMA_MODEL, LLAMA)]
+    for what, records, held, marked in (("two passes, none marked as the first", unmarked(2), {"first-pass-counts"}, []),
+                                        ("four, none marked", unmarked(4), set(), ["no-first-pass"]),
+                                        ("an earlier try, 4.5 hours before", early + cell("llama.cpp", LLAMA_MODEL, LLAMA), {"sitting-time"}, [])):
+        write_jsonl(p, name, records)
+        rc, res, out = run([a, p], history=hist)
+        r = res[os.path.basename(p)]
+        ok(rules(r) == held and r["verdict"] == ("HOLD" if held else "PASS") and [m["rule"] for m in r["marks"]] == marked,
+           f"{what}: {r['verdict']} ({sorted(rules(r))}, marked {[m['rule'] for m in r['marks']]})")
 
 
 def another_bundle_cases(tmp, raw, hist):
@@ -1219,6 +1238,43 @@ def another_bundle_cases(tmp, raw, hist):
         rc, res, out = run([a, p], history=hist)
         r = res[os.path.basename(p)]
         ok(("another-bundle" in rules(r)) == expected, f"the export {digest[:4]} on day {day}: {r['verdict']} ({sorted(rules(r))})")
+
+
+def moved_cases(tmp, raw):
+    print("--- a cell whose number moved: a mark where an iPhone was hot the last time, is cool now and faster, else a hold")
+    import build_summary
+    cool = [(v, "nominal", "nominal") for v in (39.3, 39.6, 39.7, 39.8)]
+    hot = [(40.4, "nominal", "nominal"), (40.5, "nominal", "nominal"), (23.9, "nominal", "fair"), (21.3, "fair", "fair")]
+    slow = [(v, "nominal", "nominal") for v in (24.1, 24.0, 23.9, 23.8)]
+    for i, (what, end, before, after, held) in enumerate((
+            ("hot, then cool and faster", "ios", hot, cool, False), ("cool, then hot and slower", "ios", cool, hot, True),
+            ("cool both times, faster", "ios", slow, cool, True), ("hot, then cool and slower still", "ios", hot, [(v / 2, a, b) for v, a, b in slow], True),
+            ("hot, then cool and faster than any pass of the hot launch", "ios", hot, [(v * 2, a, b) for v, a, b in cool], True),
+            ("a Mac, hot, then cool and faster", "mac", hot, cool, True))):
+        def records(passes):
+            made = cell("llama.cpp", LLAMA_MODEL, LLAMA)
+            for r, (speed, first, last) in zip(made, passes):
+                r["metrics"].update(decodeTokensPerSecond=speed, initialThermalState=first, finalThermalState=last)
+                r["device"] = dict(IOS_DEVICE) if end == "ios" else r["device"]
+            return made
+        day, name = f"2099-03-{i + 10}", f"dashboard-v1-{'iphone18pro' if end == 'ios' else 'm4max'}"
+        a = (ios_anchor if end == "ios" else anchor_dir)(raw, f"{day}-{name}-anchor-{end}")
+        d = campaign(raw, f"{day}-{name}-{end}")
+        session(d, "payload", os.path.basename(a))
+        write_jsonl(d, "llama_cpp.jsonl", records(after))
+        # the sitting before it, as the summary has it
+        old = [build_summary.device_row(os.path.join(d, "a.jsonl"), dict(r, timestamp=re.sub(r"^\d{4}", "2025", r["timestamp"])), {},
+                                        campaign=f"results/raw/2025-03-01-{name}-{end}") for r in records(before)]
+        history = os.path.join(tmp, f"moved-{i}.csv")
+        with open(history, "w", newline="") as fh:
+            table = csv.DictWriter(fh, list(old[0]))
+            table.writeheader()
+            table.writerows(old)
+        rc, res, out = run([a, d], history=history)
+        r = res[os.path.basename(d)]
+        marks = [m["detail"] for m in r["marks"] if m["rule"] == "cell-moved"]
+        ok(("cell-moved" in rules(r)) == held and bool(marks) != held and all("where the phone was hot" in m for m in marks),
+           f"{what}: {'held' if held else 'marked'} ({sorted(rules(r))}; {marks})")
 
 
 def main():
@@ -1300,6 +1356,8 @@ def main():
     beside_stamp_cases(tmp, raw, hist)
     asked_cells_cases(tmp, raw, hist)
     another_bundle_cases(tmp, raw, hist)
+    two_tries_cases(tmp, raw, hist)
+    moved_cases(tmp, raw)
 
     print("--- HOLD: one rule each")
     holds = {
