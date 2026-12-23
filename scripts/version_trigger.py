@@ -438,6 +438,14 @@ def twin_of(line, options):
     return line
 
 
+def with_reasons(line, reasons):
+    """LINE with the phones of REASONS, {phone: why it does not run it}, in its exclude-on=, without one when there are none."""
+    if not reasons:
+        return re.sub(r"\s+exclude-on=\S+", "", line)
+    return twin_of(line, {"exclude-on": ";".join(f"{','.join(key for key, why in reasons.items() if why == each)}:{each}"
+                                                 for each in dict.fromkeys(reasons.values()))})
+
+
 def beside_note(version):
     """The start of the note that queue_twins puts over a release's lines in a list, whatever its day: a later round finds it by this,
     and the release road takes it out with the last of the lines."""
@@ -541,7 +549,8 @@ def fit_phones(root, twins, logs, given=None, named=None):
 def queue_twins(root, runtime, version, pinned, day, logs, lengths=None, out_on=None, on=None):
     """Write the lines that run VERSION beside the pin into ROOT's weekly lists. OUT_ON: the platforms that have the release, when
     not all of them have it yet; the lines of the others come with a later round. ON (named_on): the only platforms and phones
-    this request is for; a platform's "left" counts the lines that it leaves out for that."""
+    this request is for; a platform's "left" counts the lines that it leaves out for that. A phone whose file of the release is not in
+    the registry is in "without_file", {phone: build}; a later request with that file takes it into the lines that are there."""
     have = None if out_on is None else {pin_watch.WEEKLY[platform][0] for platform in out_on}
     indexed = {platform for platform, *_ in pin_watch.WEEKLY.values()}      # the release index says who has it; of the others it knows nothing
     require(BESIDE_TAG.fullmatch(version), f"invalid beside tag: {version}")
@@ -555,7 +564,7 @@ def queue_twins(root, runtime, version, pinned, day, logs, lengths=None, out_on=
     android = read_optional(root / "android/engine-pins.json")
     beside = read_optional(root / "ops/beside-pins.json")
     lock = read_optional(root / "environment.lock.json")
-    platforms, sources, twins = {}, {}, defaultdict(dict)
+    platforms, sources, twins, again = {}, {}, defaultdict(dict), {}
 
     def count(platform, reason):
         reasons = platforms[platform]["reasons"]
@@ -565,7 +574,7 @@ def queue_twins(root, runtime, version, pinned, day, logs, lengths=None, out_on=
         sources[file] = raw_lines
         lines = [raw.partition("#")[0].strip() for raw in raw_lines]
         # A line that is already in the file, whatever its option order, is not queued again.
-        present = {identity(line) for line in lines if line}
+        present = {identity(line): number for number, line in enumerate(lines) if line}
         for number, (raw, line) in enumerate(zip(raw_lines, lines)):
             if line.split()[1:2] != [RUNTIMES[runtime]]:
                 continue
@@ -585,9 +594,24 @@ def queue_twins(root, runtime, version, pinned, day, logs, lengths=None, out_on=
             if options and gpu_line(runtime, opts) and not any(
                     takes_beside(schedule, key, runtime, model, opts) for key, device in schedule["devices"].items() if device["platform"] == "android"):
                 options, reason = None, "no phone has this model in its gpu_lines"
+            pin = android.get("android_pins", {}).get(runtime)
+            if runtime == "llama.cpp" and runs and (options or reason.startswith("no side build ")) and (
+                    file in whole or file in forced and (task == FORCED_TASK or gpu_line(runtime, opts))):
+                needs = {key: phone_builds(runtime, opts, models[key], version, pin)[1] for key in sorted(runs)
+                         if takes_beside(schedule, key, runtime, model, opts)}
+                if lacks := {key: build for key, build in needs.items() if build not in android[runtime]}:
+                    stats.setdefault("without_file", {}).update(lacks)
             if options:
                 twin = twin_of(raw.partition("#")[0].rstrip(), options)
-                if identity(twin) in present:
+                without = [key for key in sorted(runs) if build_problem(runtime, opts, *phone_builds(
+                    runtime, opts, models[key], version, pin), version, android[runtime])]
+                there = present.get(identity(twin))
+                reasons = parse_exclude_on(o["exclude-on"]) if there is not None and "exclude-on" in (o := parse_line(lines[there])[4]) else {}
+                late = {key for key, why in reasons.items() if why == NO_FILE and key in runs and key not in without}
+                if late and (on is None or platform in on):
+                    again[file, number] = there, reasons, late
+                    twins[file][number] = with_reasons(lines[there], {key: NO_FILE for key in models if key not in late}), identity(twin), line
+                elif there is not None:
                     reason = "already queued"
                     stats["already_queued"] += 1
                 elif on is not None and platform not in on:
@@ -595,9 +619,7 @@ def queue_twins(root, runtime, version, pinned, day, logs, lengths=None, out_on=
                         ", whose lines need a step by hand before the push" if platform in BY_HAND else "")
                     stats["left"] = stats.get("left", 0) + 1
                 else:
-                    cell, pin = identity(twin), android.get("android_pins", {}).get(runtime)
-                    without = [key for key in sorted(runs) if build_problem(runtime, opts, *phone_builds(
-                        runtime, opts, models[key], version, pin), version, android[runtime])]
+                    cell = identity(twin)
                     if without:
                         before = [opts["exclude-on"]] if "exclude-on" in opts else []
                         twin = twin_of(twin, {"exclude-on": ";".join([*before, f"{','.join(without)}:{NO_FILE}"])})
@@ -611,7 +633,12 @@ def queue_twins(root, runtime, version, pinned, day, logs, lengths=None, out_on=
             "in the same set of runs as the pinned line before it (docs/dashboard-cells-v1.md, "
             f'"A newer release beside the pinned row"); the pinned line stays on {pinned}.')
     for file, found in twins.items():
-        raw_lines, output, queued = sources[file], [], 0
+        raw_lines, output, queued = list(sources[file]), [], 0
+        for number, (there, reasons, late) in ((n, a) for (name, n), a in again.items() if name == file):
+            cell = found[number][1], parse_line(found[number][0])[4].get("engine-build")
+            if kept.get(cell):
+                raw_lines[there] = with_reasons(raw_lines[there], {
+                    **{key: why for key, why in reasons.items() if key not in late}, **{key: NO_TIME for key in left.get(cell, ()) if key in late}})
         # an earlier round's note in this file speaks for the new lines too
         noted = any(map(beside_note(version).match, raw_lines))
         for number, raw in enumerate(raw_lines):
@@ -634,7 +661,7 @@ def queue_twins(root, runtime, version, pinned, day, logs, lengths=None, out_on=
             separator = ending or ("\r\n" if "\r\n" in raw_lines[0] else "\n")
             if not queued and not noted:
                 output.append(note + separator)
-            output.extend((raw if ending else raw + separator, twin + ending))
+            output.extend([raw] if (file, number) in again else (raw if ending else raw + separator, twin + ending))
             twinned[platform].add(file)
             for key in kept.get(cell, ()):
                 pinned_opts = parse_line(found[number][2])[4]
@@ -1477,6 +1504,8 @@ def summary(folder, request, destination):
         lines.append(f"- {platform}: {stats['lines']} lines, {stats['twins']} twins, {stats['already_queued']} already queued")
         for reason, count in stats["reasons"].items():
             lines.append(f"  - {reason}: {count}")
+        lines.extend(f"  - {key} gets no line that runs {build}: the release has no such file yet, or it could not be entered"
+                     for key, build in stats.get("without_file", {}).items())
     if request.get("record_rc"):
         lines.append(f"The release's Android builds were not recorded: pin_bump exited {request['record_rc']} (pin-record.log).")
     if beside["phones"]:

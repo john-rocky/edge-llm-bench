@@ -745,7 +745,7 @@ class Road:
         mine = [r for r in known.values() if r.runtime == LLAMA and r.round == 1]
         before = max([self.llama_pin(tip), *(r.version for r in mine)], key=key)
         last = max((r for r in mine if not r.state.get("closed")), key=lambda r: key(r.version), default=None)
-        pick = last and (last.version, last.state.get("facts") or {})
+        pick = last and (last.version, builds.get("builds", {}).get(last.version) or last.state.get("facts") or {})
         wait, wanted = self.turn(known, LLAMA), self.first
         if wanted in builds.get("builds", {}):
             pick = wanted, builds["builds"][wanted]
@@ -778,6 +778,8 @@ class Road:
             os.remove(path)         # never an old answer
         try:
             wanted = [self.first] if self.first else []
+            wanted += sorted({r.version for r in known.values() if r.runtime == LLAMA and r.version != self.first and not r.state.get("closed")
+                              and self.without_file(r.release, known.values())})
             p = subprocess.run([sys.executable, "-B", os.path.join(self.top, "scripts", "release_watch.py"), "--json", path,
                                 "--llama-builds", *wanted], cwd=self.top, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", timeout=900)
             if p.returncode not in (0, 1):
@@ -1797,6 +1799,8 @@ class Road:
                 words, person = str(e), e.person
             if not rel.state.get("closed") and (rel.round == 1 or rel.step("landed") and rel.on_phones()):
                 words += self.on_page(rel)
+            if not rel.state.get("closed") and rel.round == 1:
+                words += self.no_file_words(self.without_file(rel.release, self.releases()))
             rel.save(next=words, stop=None, person=words if person else None,
                      asked=(rel.state.get("asked") or time.strftime("%F %T")) if person else None)
             return words, False
@@ -1893,6 +1897,21 @@ class Road:
             self.notes.append(f"comparisons not written for the page (exit {rc}): {why[:160]}")
         del self._page
 
+    @staticmethod
+    def without_file(release, rounds):
+        """{phone: the build it waits for} of RELEASE: its lines are on main, the release had no file of the kind that this phone's setting
+        runs (version_trigger.py queue_twins), and none of ROUNDS is for this phone alone."""
+        rounds = [r for r in rounds if r.release == release]
+        asked = {name for r in rounds for name in r.state.get("on") or ()}
+        return {key: build for r in rounds if r.step("landed")
+                for key, build in ((r.request["platforms"].get("android") or {}).get("without_file") or {}).items() if f"android:{key}" not in asked}
+
+    @staticmethod
+    def no_file_words(late):
+        """What the ledger's line says of the phones of without_file()."""
+        return "".join(f"; {build.partition('-')[0]} has not run on {key}: the release has no {build}, looked for again at every start"
+                       for key, build in sorted(late.items()))
+
     def entries(self, known, runtime, row, version, out_on, facts=None):
         """The release's entry in KNOWN, made when it is new. One that was prepared while some platforms did not have it gets a
         further one once more of them do and its own lines are on main; not when a person took the lines of one out. And lines
@@ -1926,6 +1945,11 @@ class Road:
             left = any(r.step("landed") and (r.request["platforms"].get(platform) or {}).get("left") for r in rounds)
             if left and not taken and not any(platform in r.state.get("on", ()) for r in mine):
                 found([platform])
+        late = {} if taken else self.without_file(f"{runtime}-{version}", mine)
+        there = [key for key, build in sorted(late.items())
+                 if f"llama-{version}-bin-android-arm64{build[len(version):]}.tar.gz" in ((facts or {}).get("archives") or {})]
+        if there:
+            found([f"android:{key}" for key in there])
         machines = {} if taken else self.programs(self.dp.rev(self.top, OWN_REF), runtime, version)
         for platform, entries in machines.items():
             if not any(platform in r.state.get("on", ()) or (r.step("prepared") and not r.request.get("on")

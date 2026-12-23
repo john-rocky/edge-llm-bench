@@ -68,7 +68,8 @@ found.setdefault("releases", {{"llama.cpp": dict(release="v1.2.0", published_at=
 asked = sys.argv[sys.argv.index("--llama-builds") + 1:]
 tags = [found["llama.cpp"], *asked] if newest.exists() else []
 found.setdefault("llama_builds", dict(newest=tags and tags[0], builds={{tag: dict(archives={{}}, release=None) for tag in tags}}, not_read={{}}))
-found["llama_builds"].setdefault("builds", {{}}).update({{tag: dict(archives={{}}, release=None) for tag in asked}})
+for tag in asked:
+    found["llama_builds"].setdefault("builds", {{}}).setdefault(tag, dict(archives={{}}, release=None))
 Path(sys.argv[sys.argv.index("--json") + 1]).write_text(json.dumps(found))
 sys.exit(int(not newest.exists()))
 """
@@ -1100,6 +1101,43 @@ def by_hand_build(w):
     assert folders() == ["llama.cpp-b305"], folders()
     tick()
     assert folders() == ["llama.cpp-b305"], folders()
+
+
+@case()
+def phone_file_later(w):
+    """a phone that a build of llama.cpp had no file for gets a request of its own once the file is there: not before, and one"""
+    found, base = read(w.newest), w.top / rr.STATES_REL
+    w.push({"matrices/other.cells": "android llama.cpp example/gguf short-chat file=x.gguf context-tokens=2048 beside=b305 engine-build=b305 "
+                                    "exclude-on=phone2:release-without-this-phones-file\n"})
+    day, plain, whole = "2026-12-18 10:00:00", "llama-b305-bin-android-arm64.tar.gz", "llama-b305-bin-android-arm64-snapdragon.tar.gz"
+
+    def first(lacks, **state):      # the round whose lines are on main; its own way goes no further here
+        put(base, "llama.cpp-b305/STATE.json", {"runtime": "llama.cpp", "version": "b305", "round": 1, "steps": {"found": {"at": day}, "prepared": {"at": day}, "landed": {"at": day, "by": "a person"}},
+                                                "stop": {"why": "-", "count": 1, "since": day, "person": True}, "told": "-", "facts": {"archives": {}}, **state})
+        put(base, "llama.cpp-b305/request/REQUEST.json", {"platforms": {"android": {"twins": 1, **({"without_file": lacks} if lacks else {})}},
+                                                          "beside": {"patch": "beside.patch", "phones": {}}, "out_on": None})
+
+    def tick(*archives, newest="b310"):
+        builds = {tag: dict(archives={name: {"bytes": 1, "sha256": "0" * 64} for name in archives}, release=None) for tag in ("b305",)}
+        put(w.temp, "newest.json", {**found, "llama.cpp": newest, "llama_builds": dict(newest=newest, builds={**builds, newest: dict(archives={}, release=None)}, not_read={})})
+        subprocess.run([sys.executable, "-B", str(SCRIPTS / "release_road.py"), "--root", str(w.top), "tick"], cwd=w.temp, env=w.env,
+                       stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return sorted(p.name for p in base.glob("llama.cpp-*"))
+    first({"phone2": "b305-snapdragon"})
+    assert tick(plain) == ["llama.cpp-b305"]
+    first({"phone2": "b305-snapdragon"}, closed="taken out: slow")
+    assert tick(plain, whole, newest="b305") == ["llama.cpp-b305"]
+    first({})
+    assert tick(plain, whole) == ["llama.cpp-b305"]
+    first({"phone2": "b305-snapdragon"})
+    assert tick(plain, whole) == ["llama.cpp-b305", "llama.cpp-b305-round2"]
+    second = read(base / "llama.cpp-b305-round2/STATE.json")
+    assert second["on"] == ["android:phone2"] and whole in second["facts"]["archives"], second
+    assert tick(plain, whole) == ["llama.cpp-b305", "llama.cpp-b305-round2"]
+    rounds = [r for r in rr.Road(str(w.top)).releases() if r.runtime == "llama.cpp"] if hasattr(rr, "Road") else []
+    assert rr.Road.without_file("llama.cpp-b305", rounds[:1]) == {"phone2": "b305-snapdragon"} and not rr.Road.without_file("llama.cpp-b305", rounds)
+    assert rr.Road.no_file_words({"phone2": "b305-snapdragon"}) == (
+        "; b305 has not run on phone2: the release has no b305-snapdragon, looked for again at every start") and rr.Road.no_file_words({}) == ""
 
 
 @case()

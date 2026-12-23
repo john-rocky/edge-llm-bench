@@ -754,7 +754,21 @@ def llama_cpu_files(temp, root, prepare, case):
     assert added == {both: {"c1": said(out=without), "c2": said(out="linked:no-memory"), "c4": said(out=without)}}, added
     assert builds == {"phone": ["b300"]} and "the lines on that file wait for it" in req["android_build"], (builds, req["android_build"])
     assert req["platforms"]["android"]["reasons"]["no side build b300-snapdragon in android/engine-pins.json"] == 3, req["platforms"]
-    case("a release without the Snapdragon archive runs beside on the other phone alone; the line says which phone it leaves out")
+    assert req["platforms"]["android"]["without_file"] == {"linked": "b300-snapdragon"}, req["platforms"]
+    assert "linked gets no line that runs b300-snapdragon" in (temp / "kinds-none/llama.cpp-b300/SUMMARY.md").read_text()
+    case("a release without the Snapdragon archive runs beside on the other phone alone; the line and the request say which phone they leave out")
+    git(new, "apply", str(temp / "kinds-none/llama.cpp-b300/beside.patch"))
+    commit(new, "The lines of the first request")
+    lines = (new / both).read_text().splitlines()
+    hub.llama("v1.3.0", "b300", "1" * 40, gpu=True)
+    added, req, builds = road("kinds-late", "linked")
+    assert added == {both: {"c1": said()}, own: {"c1": said(), "c5": said("-snapdragon")}, counts: {"n1": said()}}, added
+    assert builds == {"linked": ["b300-snapdragon"]} and "without_file" not in req["platforms"]["android"], (builds, req["platforms"])
+    git(new, "apply", str(temp / "kinds-late/llama.cpp-b300/beside.patch"))
+    now = (new / both).read_text().splitlines()
+    assert [(a, b) for a, b in zip(lines, now) if a != b] == [(ln, ln.replace(f" exclude-on={without}", "")) for ln in lines if without in ln][:1] and len(now) == len(lines), now
+    git(new, "checkout", "-q", "--", ".")
+    case("once the release has the file, a request for that phone alone takes it into the line that is there and adds the lines it had none of")
 
     kinds = lambda phone, **opts: version_trigger.phone_builds("llama.cpp", {k.replace("_", "-"): v for k, v in opts.items()}, phone, "b300", "b100")    # noqa: E731
     assert kinds("SM-S942Q") == ("b100-snapdragon", "b300-snapdragon") and kinds("A phone without a setting") == ("b100", "b300")
