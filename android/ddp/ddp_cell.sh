@@ -24,7 +24,7 @@
 #   --runs=N --cooldown=S --mask=<hex|none> --env=<VAR=value> --binname=<engine tool> --dir=<device dir>
 #   --output_dir=<dir> --timeout=<s per run> --thermal_wait=<s> --cpucap_wait=<s> --budget=<s, 0 = none>
 #   --cell=<capture stem> [--print_shell=1: print the sampler shell and stop]
-#   [--gpu_memory=<rows>: the rows whose GPU memory is read beside VmRSS, a for the first, b for the second: a,b]
+#   [--gpu_memory=<rows>: the rows whose GPU memory is read beside VmRSS, by their letters (a = the first): a,c]
 #   for a pair: --pair_env=<VAR=value> --pair_binname=<tool> [--pair_err_file=<path>]
 #                [--model_links=1: two LiteRT-LM builds of one file; each side build gets links to the models in
 #                its own folder, so each build writes and reads its own caches]
@@ -174,6 +174,7 @@ fi
 if [ "$PRINT_SHELL" = 1 ]; then
   if [ -n "$TURNS" ]; then
     for A in $ARMS; do
+      ROW=$A
       eval "TIMEOUT_PREFIX=\"timeout -k 5 \$ARM_${A}_LIMIT \"; CMD=\$ARM_${A}_CMD; CMD2=\$ARM_${A}_CMD2; ENV=\$ARM_${A}_ENV; BINNAME=\$ARM_${A}_BIN; ERR_FILE=\$ARM_${A}_ERR"
       printf '%s\n' "$(build_shell "$CMD" "$ENV" "$BINNAME" "$ERR_FILE")"
       [ -n "$CMD2" ] && printf '%s\n' "$(build_shell "$CMD2" "$ENV" "$BINNAME" "$ERR_FILE")"
@@ -466,6 +467,7 @@ run_pair_round() {
 
 # the time limit of one launch of --turns, never past the job's budget, then its sampler shell in SH
 turn_shell() {
+  ROW=$A
   eval "TIMEOUT=\$ARM_${A}_LIMIT"
   if [ "$BUDGET" -gt 0 ]; then
     FIT=$((BUDGET - ($(date +%s) - T0) - ${WAIT_LEFT:-0} - 20))

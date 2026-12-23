@@ -243,6 +243,31 @@ class Records(Route):
             self.assertEqual(self.summary(path, rec), ["", "", ""])
 
 
+class Turns(Route):
+    """Rows of any backend in one job: only those on the GPU are read."""
+    ROWS = [row("cpu", more=" turns=t", runs=2), row(more=" turns=t", runs=2), row(file="two.litertlm", more=" turns=t", runs=2)]
+
+    def test_only_the_gpu_rows_are_read(self):
+        job, = self.plan(self.ROWS, "1")["jobs"]
+        self.assertEqual([a for a in job["args"] if a.startswith("--gpu_memory=")], ["--gpu_memory=b,c"])
+        stored, = run_ddp.stored_plan({"jobs": [job]})["jobs"]
+        self.assertEqual([c.get("gpuMemory") for c in stored["cells"]], [None, True, True])
+        by_row = {}
+        for rec in self.run_job(job).values():
+            by_row.setdefault(rec["conditions"]["ddp"]["turnsRow"], []).append(rec)
+        self.assertEqual({k: len(v) for k, v in sorted(by_row.items())}, {k: 2 for k in "abc"})
+        for rec in by_row["a"]:
+            self.assertNotIn("gpuMemory", rec["conditions"])
+        for rec in by_row["b"] + by_row["c"]:
+            self.check_read(rec)
+
+    def test_off_changes_nothing(self):
+        job, = self.plan(self.ROWS, None)["jobs"]
+        self.assertNotIn("gpu_memory", " ".join(job["args"]))
+        for rec in self.run_job(job).values():
+            self.assertNotIn("memoryPeakGpuMB", rec["metrics"])
+
+
 class Summary(unittest.TestCase):
     def test_no_number_without_its_counter(self):
         names = build_summary.DEVICE_FIELDS

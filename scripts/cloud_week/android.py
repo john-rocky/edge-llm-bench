@@ -82,7 +82,7 @@ def plan(ctx):
     if unread:
         leave_out({cloud.plain(row): str(unread[key]) for row in rows if (key := (row.split()[2], release.options(row)["file"])) in unread},
                   map(str, unread.values()))
-    with tempfile.TemporaryDirectory() as scratch, extra_pins(extra, scratch):
+    with tempfile.TemporaryDirectory() as scratch, extra_pins(extra, scratch), gpu_memory_read(ctx.settings["gpu_memory"]):
         def jobs_of(rows):
             cells = os.path.join(scratch, "list.cells")
             with open(cells, "w") as fh:
@@ -150,6 +150,20 @@ def parts_of(p, device):
                       "most_minutes": round(job["executionTimeout"] / 60, 1),
                       "request": one["request"], "session": run_ddp.stored_plan(one)})
     return parts
+
+
+@contextlib.contextmanager
+def gpu_memory_read(asked):
+    """The setting gpu_memory: the switch of android/bench/gpu_memory.py while the jobs are planned."""
+    before = os.environ.get("BENCH_GPU_MEMORY")
+    if asked:
+        os.environ["BENCH_GPU_MEMORY"] = "1"
+    try:
+        yield
+    finally:
+        os.environ.pop("BENCH_GPU_MEMORY", None)
+        if before is not None:
+            os.environ["BENCH_GPU_MEMORY"] = before
 
 
 @contextlib.contextmanager

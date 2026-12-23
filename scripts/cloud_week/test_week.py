@@ -1236,6 +1236,7 @@ class WeekTest(unittest.TestCase):
     def test_wrong_settings_bill_nothing(self):
         for more, words in (({"bukket": "gs://x"}, "unknown setting bukket"), ({"devices": []}, "devices"), ({"project": ""}, "project"),
                             ({"days_between_runs": 0}, "days_between_runs"), ({"engines": [{"label": "x"}]}, "engines"),
+                            ({"gpu_memory": "yes"}, "gpu_memory"),
                             ({"engines": [{"label": "head", "archive": "gs://x/y", "sha256": digit * 64} for digit in "ab"]},
                              "engines: two builds are called head"),
                             ({"engines": [{"label": label, "archive": "gs://x/y", "sha256": "a" * 64} for label in ("head", "again")]},
@@ -1267,6 +1268,26 @@ class WeekTest(unittest.TestCase):
             text = self.fake.week(self.folder / "cloud-week.json", "--first", "--device", "this-mac")[1]
             self.assertIn("/cloud-week.json here: every setting has its default", text)
         self.assertEqual(self.fake.calls, [])
+
+    # ------------------------------------------------------------ the GPU memory
+    def test_the_gpu_memory_is_read_when_asked(self):
+        for asked in (False, True):
+            with self.subTest(gpu_memory=asked):
+                self.setUp()
+                self.settings(devices=["m1q-36"], **({"gpu_memory": True} if asked else {}))
+                self.week()
+                plan, = self.state("plan-m1q-36.json").values()
+                sent = {part["name"].rsplit("-", 1)[1]: [
+                    a for a in part["request"]["sessionConfig"]["jobConfigs"][0]["action"]["androidNativeBinary"]["args"]
+                    if a.startswith("--gpu_memory=")] for part in plan["parts"]}
+                self.assertEqual(sent, {"cpu": [], "gpu": ["--gpu_memory=a"] if asked else []})
+                said = {}
+                for path in self.folder.glob("cloud-week-results/raw/*/app-path-android/*.json"):
+                    rec = json.loads(path.read_text())
+                    said.setdefault(rec["runtime"], set()).add(rec["conditions"].get("gpuMemory", {}).get("absent"))
+                gpu, = said.pop("litert-lm-gpu")
+                self.assertEqual("switched off" in gpu, not asked, gpu)
+                self.assertEqual(set().union(*said.values()), {None}, "a CPU row speaks of GPU memory")
 
     # ------------------------------------------------------------ new builds
     def test_a_new_release_beside_the_pinned_one(self):

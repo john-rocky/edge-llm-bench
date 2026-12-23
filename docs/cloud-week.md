@@ -131,6 +131,7 @@ A file `cloud-week.json` changes the defaults. It lies where you start the comma
 | `name` | `"week"` | small letters and digits; also the folder in the bucket. A second settings file needs its own |
 | `models` | `5` | how many models of our list, from its top |
 | `lists` | | your own lists of measurements, `{"android": "my.cells", "iphone": "other.cells"}`, in the form of ours for [Android](../matrices/ddp-weekly-v1.cells) and for the [iPhone](../matrices/ddp-iphone-weekly-v1.cells) |
+| `gpu_memory` | `false` | `true`: the records of the GPU rows on Android phones also hold the GPU memory of the engine's process ([how it is read](../methodology/android.md)). What the reads cost a run's speed has not been measured yet, so it is off |
 | `executorch` | `false` | `true` also runs ExecuTorch for two models: [ExecuTorch beside them](#executorch-beside-them) |
 | `engines` | | your own builds of LiteRT-LM: `[{"label": …, "archive": "gs://…", "sha256": …}]` |
 | `tell` | | a command that gets the path of a text when a number changed, when a number may have changed and the next run decides, when that run confirms it or does not show it any more, when a build of your own gave no number, or when a run did without something it was asked for or did not end well; examples for [a chat](examples/tell-chat.sh) and [a file](examples/tell.sh) |

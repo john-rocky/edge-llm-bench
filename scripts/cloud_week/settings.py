@@ -23,7 +23,7 @@ DEFAULTS = {
     "devices": [],
     "dollars_per_week": LIMITS, "days_between_runs": 7, "dollars_per_minute": None,
     "models": 5, "new_releases": True, "new_models": True, "engines": [], "lists": {}, "hook": "", "tell": "", "page_url": "",
-    "subject": "litert-lm", "executorch": False,
+    "subject": "litert-lm", "executorch": False, "gpu_memory": False,
     "results": "cloud-week-results", THIS_MAC: {}}
 LISTS = {"android": "matrices/ddp-weekly-v1.cells", "iphone": "matrices/ddp-iphone-weekly-v1.cells",
          THIS_MAC: "matrices/mac-weekly-v1.cells"}
@@ -121,7 +121,7 @@ def load(path, dry_run=False, env=os.environ):
     for key in ("hook", "tell"):
         need(isinstance(s[key], str), key, "a command as one string, empty for none")
     need(isinstance(s["subject"], str), "subject", "the runtime the page and the text speak of, empty for none")
-    for key in ("new_releases", "new_models", "executorch"):
+    for key in ("new_releases", "new_models", "executorch", "gpu_memory"):
         need(isinstance(s[key], bool), key, "true or false")
     need(isinstance(s["lists"], dict) and all(isinstance(v, str) and v for v in s["lists"].values()), "lists",
          f"an object: a device id or one of {', '.join(LISTS)}, and a cells file")
