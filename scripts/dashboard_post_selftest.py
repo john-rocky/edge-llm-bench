@@ -790,6 +790,22 @@ def ff_cases(tmp, tools):
                "repeated: three attempts, two rebases, then the final local commit stands with page push and publish held")
             old_bench = at(b)
             os.remove(hook)
+            # each way the checkout moves waits for the one that is under way
+            sh(b, "git", "fetch", "-q", "origin")
+            write(dp.move_note(b), "{")
+            lock, _ = dp.take_move_lock(b)
+            with patch.object(dp, "MOVE_WAIT_S", 0.2):
+                said = [dp.mend_move(b), dp.bench_rebase(b, "main", old_bench, at(b, "origin/main"), os.path.join(tmp, "held-recovery"))[1]]
+            lock.close()
+            ok(all(why and "another move of this checkout is under way" in why for why in said) and at(b) == old_bench
+               and dp.mend_move(b) is None and not os.path.exists(dp.move_note(b)),
+               f"a recovery and the mending of a cut move wait for a move that is under way ({said})")
+            late, take = [], dp.take_move_lock
+            with patch.object(dp, "take_move_lock", lambda top: late.append((1, "run_campaign.py")) or take(top)), \
+                    patch.object(dp, "running_drivers", lambda top: list(late)):
+                why = dp.bench_rebase(b, "main", old_bench, at(b, "origin/main"), os.path.join(tmp, "late-recovery"))[1]
+            ok(late and why == "a sitting or campaign driver may be running from this checkout" and at(b) == old_bench,
+               f"a sitting that begins while a recovery waits for its turn to move the checkout stops it ({why})")
             next_dirs = sitting(raw, 21)
             rc, out = post_in(b, next_dirs, sw)
             row = last_row(b)

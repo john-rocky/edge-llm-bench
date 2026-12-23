@@ -3924,6 +3924,11 @@ def begin_on_main():
         why = f"{type(e).__name__}: {e}"
     if why:
         log(f"the checkout stays behind origin/main: {why}")
+    # a post counted this firing as no sitting until now: it goes on when nobody is moving the checkout, and the start below gives the lock back
+    with contextlib.suppress(OSError):
+        end = time.monotonic() + 660
+        while _try_lock(".move.lock") is not None and time.monotonic() < end:
+            time.sleep(0.2)
     _unlock(entry)
     try:
         os.remove(os.path.join(LOG_DIR, entry))
@@ -3954,28 +3959,17 @@ def bring_forward():
 def move_forward(cut, unread, left):
     """bring_forward() with the post's lock in hand."""
     import dashboard_post as post
-    while True:
-        entering = set()
-        for name in os.listdir(LOG_DIR):
-            pid = name.removeprefix(".job.lock.entering.")
-            if pid != name and pid.isdigit() and int(pid) != os.getpid():
-                if _try_lock(name) is not None:     # its firing holds it: alive, and not begun
-                    entering.add(int(pid))
-                else:
-                    _unlock(name)
-                    os.remove(os.path.join(LOG_DIR, name))
-        # another firing of this minute whose ./bench is there and its job not yet: waited for until it says so, or is older
-        if not any(re.search(r"\bdashboard[-_]job(\.py)? auto\b", what) and first_minute(pid)
-                   for pid, what in post.running_drivers(ROOT, entering) or []):
-            break
+    # another firing of this minute whose ./bench is there and its job not yet: waited for until it says so, or is older
+    while any(re.search(r"\bdashboard[-_]job(\.py)? auto\b", what) and first_minute(pid)
+              for pid, what in post.running_drivers(ROOT) or []):
         time.sleep(1)
     if cut:
-        why = post.mend_move(ROOT, entering) or unread
+        why = post.mend_move(ROOT) or unread
         if why or left() == (0, "0\n"):
             return why
     branch = post.branch_of(ROOT)
     on = post.load_switch(os.path.join(ROOT, "ops", "autopilot", "switch.json"))["push_bench"]
-    note, saved = post.fast_forward(ROOT, branch, on, False, entering, first=does_not_start)
+    note, saved = post.fast_forward(ROOT, branch, on, False, first=does_not_start)
     if saved or cut:        # they were built here: again on what main brought, with the runs that lie here and are on no main yet
         summary_again()
     rc, out = left()

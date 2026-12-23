@@ -250,6 +250,77 @@ def main():
         assert "CODE BESIDE A POST" in waits.communicate(timeout=120)[0] and w.head == tip
         case("a firing moves nothing while a post works in the checkout")
 
+        # and the firings that wait are no sitting to the post: it brings the checkout to main itself
+        entries = lambda: sorted((w.top / "logs/dashboard-job").glob(".job.lock.entering.*"))       # noqa: E731
+
+        def free(name):
+            with open(w.top / "logs/dashboard-job" / name, "a") as fh:
+                try:
+                    fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except BlockingIOError:
+                    return False
+            return True
+
+        def there(ready):
+            end = time.monotonic() + 60
+            while not ready():
+                assert time.monotonic() < end
+                time.sleep(0.05)
+        tip, lines, held = w.push("CODE THE POST BRINGS"), len(w.ledger()), []
+        lock, _ = dashboard_post.take_lock(str(w.top), 0)
+        firings = [w.launch("auto", "--only", phone, "--evening-send") for phone in ("s26", "pixel8a", "pixel11pro", "iphone18pro")]
+        there(lambda: len(entries()) == 4)
+        time.sleep(3)
+        move, hook = dashboard_post.move, w.top / ".git/hooks/post-merge"
+        put(hook, "#!/bin/sh\nsleep 60 > /dev/null 2>&1 &\n")
+        hook.chmod(0o755)
+        with contextlib.redirect_stdout(io.StringIO()), mock.patch.object(
+                dashboard_post, "move", lambda *a: held.append(free(dashboard_post.MOVE_LOCK)) or move(*a)):
+            note, _ = dashboard_post.fast_forward(str(w.top), "main", True, False)
+        hook.unlink()
+        assert w.head == tip and held == [False] and all(p.poll() is None for p in firings), note
+        assert free(".move.lock")          # though what the hook left running lives on
+        lock.close()
+        outs = [p.communicate(timeout=120)[0] for p in firings]
+        assert all(o.count("CODE THE POST BRINGS") == 1 for o in outs) and len(w.ledger()) == lines and not entries(), outs
+        case("four firings that wait for a post do not keep it from bringing the checkout to main, and begin on that")
+        # one that is through with its beginning would start its sitting in the middle of somebody's move
+        with open(w.top / "logs/dashboard-job/.move.lock", "a") as moving:
+            fcntl.flock(moving, fcntl.LOCK_EX)
+            waits = w.start()
+            time.sleep(8)
+            assert waits.poll() is None and len(entries()) == 1 and not free(entries()[0].name)
+        out = waits.communicate(timeout=120)[0]
+        assert waits.returncode == 0 and "evening send s26" in out and not entries() and free(".move.lock"), out
+        case("a firing leaves its beginning only when nobody is moving the checkout")
+        # the entry of a firing that died, whose pid is a sitting's by now
+        tip, at = w.push("CODE BEHIND A DEAD ENTRY"), w.head
+        driver = w.top / "run_campaign.py"
+        driver.write_text("import time\ntime.sleep(300)\n")
+        sitting = subprocess.Popen([sys.executable, str(driver)], cwd=w.top)
+        put(w.top / f"logs/dashboard-job/.job.lock.entering.{sitting.pid}", str(sitting.pid))
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                note, _ = dashboard_post.fast_forward(str(w.top), "main", True, False)
+        finally:
+            sitting.kill()
+            sitting.wait()
+        assert w.head == at and f"pid {sitting.pid}: run_campaign.py" in note and not entries(), note
+        case("the entry a dead firing left hides no sitting, and is cleared away")
+        # one that begins while the post waits for the move's lock
+        take, late = dashboard_post.take_move_lock, []
+        try:
+            with contextlib.redirect_stdout(io.StringIO()), mock.patch.object(dashboard_post, "take_move_lock", lambda top: late.append(
+                    subprocess.Popen([sys.executable, str(driver)], cwd=w.top)) or take(top)):
+                note, _ = dashboard_post.fast_forward(str(w.top), "main", True, False)
+        finally:
+            for sitting in late:
+                sitting.kill()
+                sitting.wait()
+        driver.unlink()
+        assert len(late) == 1 and w.head == at and f"pid {late[0].pid}: run_campaign.py" in note, note
+        case("a sitting that begins while a post waits for its turn to move the checkout stops the move")
+
         # its rules in the job itself: the wait for the others of its minute comes before the move, and only the command line begins so
         steps, locks = [], [(None, "4242"), (io.StringIO(), None)]
         with mock.patch.multiple(dashboard_post, fetch_main=lambda *_, **kw: steps.append("fetch") or (0, ""),
@@ -550,7 +621,7 @@ def main():
         tip = w.push("CODE BEHIND A CUT")
 
         def cut(everything, until="matrices/new.cells"):
-            git(w.top, "config", "filter.slow.smudge", "sleep 6; cat")
+            git(w.top, "config", "filter.slow.smudge", "sleep 12; cat")
             firing = w.start(new_session=True)
             end = time.monotonic() + 100
             while not (w.top / until).exists():
@@ -621,13 +692,10 @@ def main():
         git(w.other, "add", "matrices/newer.cells")
         tip = w.push("CODE BEHIND A SIGNAL")
         cut(everything=False, until="matrices/newer.cells")
-        end = time.monotonic() + 60
-        while w.head != tip:
-            assert time.monotonic() < end
-            time.sleep(0.1)
+        assert not free(".move.lock") and w.head != tip
         out, rc = w.fire()
         assert rc == 0 and w.head == tip and whole() and "CODE BEHIND A SIGNAL" in out and len(w.ledger()) == lines, out
-        case("a signal that ends the firing does not end git, which writes the rest")
+        case("a signal that ends the firing does not end git, which writes the rest, and the next firing begins after that")
         # a run after a cut has built the summary again
         put(w.other / "ops/slow.txt", "slow 3\n")
         put(w.other / "matrices/newest.cells", "# newest\n")

@@ -231,7 +231,8 @@ dashboard_post.py main()                       one at a time (logs/dashboard-job
   fast-forward of main <old>..<new> (<n> commits): <why>`), when `main` holds a commit `origin/main`
   lacks (a local commit, or an earlier post's whose push was refused),
   when a sitting or a campaign driver runs from the checkout (`dashboard_job.py`, `./bench matrix`
-  and its runners, by the process table; the sittings whose posts are running aside — a fast-forward would
+  and its runners, by the process table; the sittings whose posts are running aside, and the firings at their
+  beginning, which wait until the move is over and then start again — a fast-forward would
   change another's scripts and cells files between two of its steps), or when git refuses it (a
   path it changes holds a change, staged or not; an untracked or ignored file sits where it writes
   one: another session's work is never overwritten). `results/summary/` is the one exception: the

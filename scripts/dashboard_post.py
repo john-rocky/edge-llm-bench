@@ -112,6 +112,9 @@ SWITCH_REL = "ops/autopilot/switch.json"
 LOG_REL = "logs/dashboard-job"
 LEDGER_NAME = "autopilot-ledger.tsv"
 LOCK_NAME = ".post.lock"
+ENTERING = ".job.lock.entering."    # and its pid: the lock a firing holds while it is at its beginning (dashboard_job.begin_on_main)
+MOVE_LOCK = ".move.lock"    # held from the look for sittings to the end of a move; a firing leaves its beginning with it in hand
+MOVE_WAIT_S = 660       # git's own time in move(), and a minute
 PAGE_LOCK_NAME = "dashboard-post-page.lock"
 PAGE_LOCK_TIMEOUT = 1200
 PAGE_OUT_DEFAULT = "logs/dashboard-job/autopilot-page"   # cleared for every build
@@ -1444,9 +1447,13 @@ def bench_rebase(top, branch, sha, target, work):
             return None, why
         replayed.add(new)
         original_parent, parent = commit, new
-    if running_drivers(top) != []:
-        return None, "a sitting or campaign driver may be running from this checkout"
-    why = replace_checkout(top, branch, sha, new)
+    lock, holder = take_move_lock(top)
+    if lock is None:
+        return None, f"another move of this checkout is under way (pid {holder})"
+    with lock:
+        if running_drivers(top) != []:
+            return None, "a sitting or campaign driver may be running from this checkout"
+        why = replace_checkout(top, branch, sha, new)
     if why:
         return None, why
     return (new, tree, lines_a, lines_b, replayed), None
@@ -1577,13 +1584,33 @@ def is_post(args):
     return os.path.basename((script_words(args, ("dashboard_post.py",)) or [""])[0]) == "dashboard_post.py"
 
 
-def running_drivers(top, entering=()):
+def beginning(top):
+    """The pids of this checkout's firings that are at their beginning, each with its entry's lock in hand. The entry of one that died
+    there is free, and is cleared away: its pid may be another process's by now."""
+    folder, pids = os.path.join(top, LOG_REL), []
+    for name in os.listdir(folder) if os.path.isdir(folder) else ():
+        pid = name.removeprefix(ENTERING)
+        if pid == name or not pid.isdigit():
+            continue
+        try:
+            with open(os.path.join(folder, name)) as fh:
+                fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                os.remove(fh.name)
+        except BlockingIOError:
+            pids.append(int(pid))
+        except FileNotFoundError:
+            pass            # it has just left its beginning
+    return pids
+
+
+def running_drivers(top):
     """[(pid, its script relative to `top` and the arguments after it)] of the sittings and campaign
     drivers running from this checkout: driver_script inside `top` (a relative one joined to the
     process's working directory; one whose directory cannot be read counts, as it reads, unless it has ended), the
     ancestors of every live post aside, this one's too (the sitting that handed its dirs over is done
-    measuring, also while its post waits for another one), and the `entering` ones with theirs
-    (`./bench` stays as the parent of the firing it started). None when the process
+    measuring, also while its post waits for another one), and the firings at their beginning with theirs
+    (`./bench` stays as the parent of the firing it started): they wait for whoever moves the checkout, and
+    load its code again after it. None when the process
     table cannot be read. `ps -Ao pid=,ppid=,args=` prints one line per process (a newline inside an
     argument comes out escaped)."""
     try:
@@ -1598,8 +1625,8 @@ def running_drivers(top, entering=()):
         m = re.match(r"\s*(\d+)\s+(\d+)\s+(.*)$", ln)
         if m:
             procs[int(m.group(1))] = (int(m.group(2)), m.group(3))
-    mine = set()
-    for pid in [os.getpid(), *entering] + [p for p, (_, args) in procs.items() if is_post(args)]:
+    mine = set()        # beginning() after ps: one that has left its beginning since is a sitting
+    for pid in [os.getpid(), *beginning(top)] + [p for p, (_, args) in procs.items() if is_post(args)]:
         while pid > 1 and pid not in mine:
             mine.add(pid)
             pid = procs.get(pid, (0, ""))[0]
@@ -1682,11 +1709,12 @@ def paths_of(top, *args):
     return {p for p in out.split("\0") if p}
 
 
-def move(top, head, target, entering=()):
+def move(top, head, target, lock=None):
     """The checkout from HEAD to TARGET -> git's (rc, output). Git writes the files first and moves HEAD last, so a move that is cut
     leaves new lists under old code, and git then refuses every later one. So it runs in a session of its own, where a signal to
     the firing's group (launchctl bootout, a shutdown) does not reach it; and against a cut that nothing withstands (the power)
-    move_note says what is under way, held (flock) by git too until it has ended: mend_move."""
+    move_note says what is under way, held (flock) by git too until it has ended: mend_move. So is LOCK, the move's: who waits
+    for the end of the move waits for git's last file, also when the process that began it was killed."""
     try:
         keep = paths_of(top, head) & paths_of(top, head, target)        # somebody's: git refuses to move over them
         keep |= {p for p in paths_of(top, "--diff-filter=A", head, target) if os.path.lexists(os.path.join(top, p))}
@@ -1700,7 +1728,8 @@ def move(top, head, target, entering=()):
             try:
                 p = subprocess.run(["git", "-C", top, "-c", "gc.auto=0", "-c", "maintenance.auto=false", "merge", "--ff-only",
                                     "--no-overwrite-ignore", "--no-autostash", "-q", target], stdin=subprocess.DEVNULL, stdout=words,
-                                   stderr=words, timeout=600, env=git_env(), start_new_session=True, pass_fds=[fh.fileno()])
+                                   stderr=words, timeout=600, env=git_env(), start_new_session=True,
+                                   pass_fds=[f.fileno() for f in (fh, lock) if f])
                 words.seek(0)
                 rc, out = p.returncode, words.read().decode("utf-8", "replace").replace("\r", "\n")
             except subprocess.TimeoutExpired as e:
@@ -1708,7 +1737,7 @@ def move(top, head, target, entering=()):
         if rc == 0:
             os.remove(path)
         else:       # refused before anything was written, or cut
-            out += f"\n{mend_move(top, entering) or ''}"
+            out += f"\n{mend_move(top, locked=True) or ''}"
         return rc, out
     except OSError as e:
         return 127, str(e)
@@ -1791,12 +1820,19 @@ def begins(top, path, commit):
         return p.returncode == 0 and p.stdout.startswith(fh.read())
 
 
-def mend_move(top, entering=()):
+def mend_move(top, locked=False):
     """What a cut move() left goes back to HEAD, so that the checkout is whole again and can move -> None, or why it cannot be done
-    now. One file that is somebody's (left_by), and nothing at all is put back: an edit is never undone."""
+    now. One file that is somebody's (left_by), and nothing at all is put back: an edit is never undone.
+    LOCKED: the caller has the move's lock."""
     path = move_note(top)
     if not os.path.exists(path):
         return None
+    if not locked:
+        lock, holder = take_move_lock(top)
+        if lock is None:
+            return f"another move of this checkout is under way (pid {holder})"
+        with lock:
+            return mend_move(top, locked=True)
     was = "the last fast-forward was cut, and"
     with open(path, "r+", encoding="utf-8") as fh:
         try:
@@ -1815,7 +1851,7 @@ def mend_move(top, entering=()):
                 if left or theirs:
                     if theirs:
                         return f"{was} {theirs} is neither the old nor the new version: somebody's, so nothing was put back"
-                    if running_drivers(top, entering) != []:
+                    if running_drivers(top) != []:
                         return f"{was} a sitting or a campaign driver may be running on what it left"
                     if lock and git_works_in(top) is not False:
                         return f"{was} a git command may be at work in this checkout"
@@ -1854,13 +1890,11 @@ def put_away(top, note_path, head, left):
     return None
 
 
-def fast_forward(top, branch, on, dry, entering=(), first=None):
+def fast_forward(top, branch, on, dry, first=None):
     """Before the commit: main up to origin/main (the module docstring's ff step) -> (the ledger
     note's phrase or None, the results/summary files set aside {path: (bytes, mode), or None for a
     missing one} or None). `on`: the switch's push_bench. A dry run fetches nothing and moves
-    nothing: it reads origin/main as last fetched and says what it would do. `entering`: pids of
-    firings that have not begun yet (dashboard_job.begin_on_main): no sitting to keep main still for.
-    `first`: asked with the commit right before the checkout moves there; words are why it must not."""
+    nothing: it reads origin/main as last fetched and says what it would do. `first`: asked with the commit right before the checkout moves there; words are why it must not."""
     if not on:
         log("fast-forward: not tried (push_bench off: the commit stays local)")
         return None, None
@@ -1871,7 +1905,7 @@ def fast_forward(top, branch, on, dry, entering=(), first=None):
         log(f"fast-forward: not tried (the checkout is on {branch}, not {PUSH_BRANCH})")
         return None, None
     if not dry:
-        why = mend_move(top, entering)
+        why = mend_move(top)
         if why:
             log(f"fast-forward: not tried ({why})")
             return f"no fast-forward of {PUSH_BRANCH}: {why}", None
@@ -1906,8 +1940,20 @@ def fast_forward(top, branch, on, dry, entering=(), first=None):
     if ahead:
         return no(f"{PUSH_BRANCH} holds {len(ahead)} commit{'' if len(ahead) == 1 else 's'} origin/{PUSH_BRANCH} "
                   f"lacks (first {ahead[-1][:8]}): a person merges")
+    lock, holder = take_move_lock(top)
+    if lock is None:
+        return no(f"another move of this checkout is under way (pid {holder})")
+    with lock:
+        try:
+            return look_and_move(top, branch, head, target, span, dry, first, no, lock)
+        finally:
+            fcntl.flock(lock, fcntl.LOCK_UN)     # closing is not enough: what a hook of git left running has it open too
+
+
+def look_and_move(top, branch, head, target, span, dry, first, no, lock=None):
+    """fast_forward() with the move's lock in hand: nobody works from the checkout, and it goes to TARGET. `no` says why it does not."""
     for asked in (False, True):         # `first` takes some seconds: a sitting may have begun meanwhile
-        drivers = running_drivers(top, entering)
+        drivers = running_drivers(top)
         if drivers is None:
             return no("the process table could not be read (ps)")
         if drivers:
@@ -1945,7 +1991,7 @@ def fast_forward(top, branch, on, dry, entering=(), first=None):
             if rc != 0:
                 put_back(top, saved)
                 return no(f"{SUMMARY_REL} could not be set aside ({short(out, 120)})")
-    rc, out = move(top, head, target, entering)
+    rc, out = move(top, head, target, lock)
     if rc != 0:
         if saved:
             put_back(top, saved)
@@ -2021,6 +2067,11 @@ def take_lock(top, timeout):
     d = os.path.join(top, LOG_REL)
     os.makedirs(d, exist_ok=True)
     return take_file_lock(os.path.join(d, LOCK_NAME), timeout)
+
+
+def take_move_lock(top):
+    os.makedirs(os.path.join(top, LOG_REL), exist_ok=True)
+    return take_file_lock(os.path.join(top, LOG_REL, MOVE_LOCK), MOVE_WAIT_S)
 
 
 def take_page_lock(repo, timeout):
