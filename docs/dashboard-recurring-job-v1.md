@@ -366,13 +366,16 @@ caches beside each bundle). The job compares free space with
 `storage_gb_full` and, when short, runs the split files
 (`dashboard-text-v1-android-{a,b1,b2}.cells`, each with the session anchor)
 one after another; before each half whose floor (`min_free_gb`: on the
-Pixel 8a the footprints its logs of 2026-12-09 and 2026-12-15 give: a 13.1 GB,
-b1 and b2 0.4 GB, since every row of theirs but the anchor is excluded there;
+Pixel 8a what its lists take, until 2026-12-25;
 on the S26 still the 18 / 10 / 13 estimates, to be
 replaced when it first runs split) is not met it
 deletes the *other* halves' pushed copies — models, the caches that share
 their prefix, and their `firstEver` markers — never this half's own and
-never a raw record (which copies may go and when, since 2026-12-23: §13). The
+never a raw record (which copies may go and when, since 2026-12-23: §13).
+The two Pixels run half `a` in two lists since 2026-12-25, `a1` (Qwen3 0.6B)
+and `a2` (Qwen3 1.7B, Gemma 4 E2B), so that a night has room for the lines of a newer release beside
+the pinned ones. They
+have no floor yet, so the size of their files counts. The S26 runs it whole. The
 job log carries, per half, the free space before and
 after it ran and the on-device footprint of its copies with their caches;
 that footprint is the measured floor.
@@ -2137,7 +2140,7 @@ Until then the CPU lists take their hours: `native-cpu` (Qwen3 4B) and `native-c
 no run on this phone yet, and a file of that size runs by day first.
 
 On the Pixel 11 Pro LiteRT-LM's GPU rows of `a` and `b1` come first, in `gpu-text`: that phone's numbers for them are v0.19.0's. `a`
-rests, because its other rows are in `beside-qwen17`, `beside-qwen06` and `gemma2b-text`; the last one gives LiteRT-LM's CPU rows of
+(on the Pixels its halves `a1` and `a2`) rests, because its other rows are in `beside-qwen17`, `beside-qwen06` and `gemma2b-text`; the last one gives LiteRT-LM's CPU rows of
 Gemma 4 E2B a llama.cpp beside them, with a file that this phone loads. `gpu-text` and `beside-qwen17` have the first night,
 `beside-qwen06`, `native-gemma2b` and `gemma2b-text` the second, `native-qwen4b` and `native-qwen06` the third. By day come `qwen4b-1k`
 and `qwen4b-chat`, the text list `b1` (Qwen3 4B) cut by task: whole it takes most of a night. `t` has run this week and does not run

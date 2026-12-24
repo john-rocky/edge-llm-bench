@@ -157,7 +157,8 @@
             "expected_hours": 1.5,
             "timeout_hours": 4,
             "instead_of": [
-              "a",
+              "a1",
+              "a2",
               "b1"
             ]
           },
@@ -170,7 +171,7 @@
               "GATE_RETRY": "0"
             },
             "instead_of": [
-              "a"
+              "a2"
             ]
           },
           {
@@ -182,7 +183,7 @@
               "GATE_RETRY": "0"
             },
             "instead_of": [
-              "a"
+              "a1"
             ]
           },
           {
@@ -206,7 +207,7 @@
               "GATE_RETRY": "0"
             },
             "instead_of": [
-              "a"
+              "a2"
             ]
           },
           {
@@ -273,7 +274,7 @@
               "GATE_RETRY": "0"
             },
             "instead_of": [
-              "a"
+              "a2"
             ]
           },
           {
@@ -285,7 +286,7 @@
               "GATE_RETRY": "0"
             },
             "instead_of": [
-              "a"
+              "a1"
             ]
           },
           {
@@ -294,7 +295,8 @@
             "expected_hours": 0.5,
             "timeout_hours": 3,
             "instead_of": [
-              "a"
+              "a1",
+              "a2"
             ]
           },
           {
@@ -808,9 +810,14 @@
           "_doc": "expected_hours: this part's time budget, in steps of a quarter of an hour."
         },
         {
-          "cells": "matrices/dashboard-text-v1-android-a.cells",
+          "cells": "matrices/dashboard-text-v1-android-a1.cells",
           "env": {"GATE_RETRY": "0"},
-          "min_free_gb": 13.1
+          "expected_hours": 1.25
+        },
+        {
+          "cells": "matrices/dashboard-text-v1-android-a2.cells",
+          "env": {"GATE_RETRY": "0"},
+          "expected_hours": 1.5
         }
       ],
       "extra_cells": [
@@ -874,7 +881,7 @@
         }
       ],
       "_left_out_doc": "Not in this week since 2026-12-24: the halves b1 and b2, the lists native-e2b and tracked5. All their rows name files above the largest one this phone loads (models/tracked-models.json, max_file_bytes), so each would measure the anchor row alone",
-      "window": "any firing; USB attached, screen on or off (read and stamped per launch); storage-limited, so the set runs as two sessions (t and a; b1 and b2 hold no row for this phone) with pushed models rotated out between them",
+      "window": "Any firing with USB attached. Record the screen state each launch and remove pushed models between sessions.",
       "expected_hours": 16.75,
       "_beside_doc": "Allow time for the second build on each paired line.",
       "timeout_hours": 24,
@@ -904,9 +911,14 @@
           "_doc": "expected_hours: this part's time budget, in steps of a quarter of an hour."
         },
         {
-          "cells": "matrices/dashboard-text-v1-android-a.cells",
+          "cells": "matrices/dashboard-text-v1-android-a1.cells",
           "env": {"GATE_RETRY": "0"},
-          "min_free_gb": 18
+          "expected_hours": 1.25
+        },
+        {
+          "cells": "matrices/dashboard-text-v1-android-a2.cells",
+          "env": {"GATE_RETRY": "0"},
+          "expected_hours": 2.5
         },
         {
           "cells": "matrices/dashboard-text-v1-android-b1.cells",
@@ -1010,7 +1022,7 @@
         }
       ],
       "_left_out_doc": "Not in this week since 2026-12-24: the half b2 and the list native-b2. All their rows name files above the largest one this phone loads (models/tracked-models.json, max_file_bytes), so each would measure the anchor row alone",
-      "window": "any firing; USB attached, screen on or off (read and stamped per launch); the S26 split order t, a, b1 under release_by 08:00 (459.1 GB free on /data at registration as the job reads it, 2026-10-27, 458.3 GB at that day's sitting: far above every half's floor, so no copy is rotated out); every launch under taskset 7c (chosen on llama.cpp's anchor row, devices/pixel-11-pro.md)",
+      "window": "any firing; USB attached, screen on or off (read and stamped per launch); the S26 split order t, a (in two halves, a1 and a2), b1 under release_by 08:00.",
       "expected_hours": 16.5,
       "_beside_doc": "Allow time for the second build on each paired line.",
       "timeout_hours": 26.7,

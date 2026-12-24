@@ -786,7 +786,8 @@ model's file is pushed). An `exclude=` short-chat row keeps its reason on the
 twin (iPhone MLX Gemma 4 E4B, `app-killed-at-model-load-sigkill`:
 failed-runs-stay). Core AI has no 1024 rows. The Android storage halves
 (`dashboard-text-v1-android-{a,b1,b2}.cells`) carry the same lines as the
-parent, each model's 1024 rows in the half that pushes its files. The
+parent, each model's 1024 rows in the half that pushes its files; the two Pixels
+run `a` as `a1` and `a2`, with the same lines. The
 1024-only files `matrices/dashboard-longctx1024-v1.cells` (Mac + iPhone) and
 `matrices/dashboard-longctx1024-v1-android-{a,b1,b2}.cells` hold the same
 1024 lines with the session anchors in front, for a sitting that measures only
