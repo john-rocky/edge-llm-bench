@@ -17,6 +17,7 @@ the host is free: busyFile and activeDir (where whoever uses the host says so; "
 (an older mark is nobody's), minFreeMemoryGiB (before the lists and, by the lists' options, before each run), minFreeCommitGiB (what Windows can still promise to a program: an engine
 does not load without it, however much memory is free), minFreeDiskGiB, wslDistro and wslBusyPercent (a Linux on the host in
 which other programs compute), quietCpuPercent and quietGpuMiB (as run_job.ps1's); pollSeconds, settleSeconds, renewMinutes.
+maxDownloadMBps limits engine and model downloads in MB/s (1 MB = 1,000,000 bytes, default 0 for no limit).
 
   start  Starts run as a process that does not belong to the SSH session, once: with job.log there it was started
          before. When it was and has ended without its job.done (the host restarted, which ends guard too), it does what
@@ -278,9 +279,16 @@ function Get-Download($File, [string]$To) {
         $reserve += [int64]($week.parts | Measure-Object -Property weightBytes -Maximum).Maximum
     }
     if ($free - $File.bytes -lt $reserve) { throw "$(Split-Path $To -Leaf) not fetched: the disk has $free bytes free, $reserve stay" }
+    $limit = @()
+    $speed = 300000
+    if ($week.maxDownloadMBps -gt 0) {
+        $bytes = [math]::Max(1L, [long][math]::Floor([decimal]$week.maxDownloadMBps * 1000000))
+        $limit = @("--limit-rate", $bytes)
+        if ($bytes -lt 600000) { $speed = [math]::Floor($bytes / 2) }
+    }
     Say "fetching $($File.url)"
     for ($i = 0; $i -lt 20; $i++) {
-        & curl.exe -sSL --fail -C - --connect-timeout 15 --speed-limit 300000 --speed-time 15 -o "$To.part" $File.url 2>$null
+        & curl.exe -sSL --fail -C - --connect-timeout 15 @limit --speed-limit $speed --speed-time 15 -o "$To.part" $File.url 2>$null
         if ((Test-Path -LiteralPath "$To.part") -and (Get-Item -LiteralPath "$To.part").Length -ge $File.bytes) { break }
         Start-Sleep -Seconds 5
     }
@@ -341,6 +349,12 @@ function Install-Model($Model) {
 
 # What the lists cannot have today, with the reason: run_job.ps1 leaves its runs out and says why.
 function Get-NotReady {
+    $rate = $week.maxDownloadMBps
+    if ($week.PSObject.Properties["maxDownloadMBps"] -and
+        (($rate -isnot [int] -and $rate -isnot [long] -and $rate -isnot [double] -and $rate -isnot [decimal]) -or
+         $rate -lt 0 -or [double]::IsNaN($rate) -or [double]::IsInfinity($rate))) {
+        throw "maxDownloadMBps must be a number greater than or equal to zero"
+    }
     $out = [ordered]@{ tools = [ordered]@{}; models = [ordered]@{} }
     foreach ($e in @($week.engines | Where-Object { $_ })) { try { Install-Engine $e } catch { $out.tools[[string]$e.tool] = "$_"; Say "not ready: $_" } }
     $shas = [ordered]@{}

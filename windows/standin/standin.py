@@ -110,6 +110,7 @@ exec {pwsh} -NoProfile -File {HERE}/prelude.ps1 "$@"
     script(root / "bin" / "powercfg", "#!/bin/bash\necho a power plan\n")
     script(root / "bin" / "curl.exe", """#!/bin/bash
 # no network here: the last word's file name in net/
+printf '%s\\n' "$@" >> "$STANDIN/curl.log"
 while [ $# -gt 1 ]; do [ "$1" = -o ] && to=$2; shift; done
 cp "$STANDIN/net/$(basename "$1")" "$to" 2>/dev/null || exit 22
 """)

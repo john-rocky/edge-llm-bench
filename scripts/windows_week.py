@@ -103,7 +103,7 @@ def low_clocks(plan, logs):
 # what every list runs with (windows/run_job.ps1); a part of schedule.json may set its own "between_runs_seconds"
 OPTIONS = ["-Undisturbed", "-PurgeEngineCaches", "-QuietWaitMinutes", "5", "-WindowsWaitMinutes", "45", "-AfterLongGpuSeconds", str(AFTER_LONG_GPU)]
 WEEK = {"markMaxAgeMinutes": 120, "minFreeMemoryGiB": 12, "memoryFloorGiB": 4, "othersCoresLimit": 4, "minFreeCommitGiB": 16, "minFreeDiskGiB": 45, "wslBusyPercent": 5, "quietCpuPercent": 25,
-        "quietGpuMiB": 800, "pollSeconds": 30, "settleSeconds": 20, "renewMinutes": 10}
+        "quietGpuMiB": 800, "pollSeconds": 30, "settleSeconds": 20, "renewMinutes": 10, "maxDownloadMBps": 0}
 
 
 class Over(Exception):

@@ -3153,6 +3153,8 @@ when the PC was in use: that is tried at every slot.
 The PC's own settings (its SSH name, folders, marks) stand in a file
 outside the repo that `ops/local-paths.json` names under `windows_host`; the
 head of `scripts/windows_week.py` lists its fields.
+Set `maxDownloadMBps` under `week` in the PC's settings file to limit engine and model downloads in MB/s
+(1 MB = 1,000,000 bytes, default 0 for no limit).
 
 **A new release.** For llama.cpp, a person registers the release's assets in
 `windows/engine-pins.json` and moves `windows_pins`; the PC fetches it at the

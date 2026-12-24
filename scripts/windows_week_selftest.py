@@ -1191,6 +1191,36 @@ $launch = [pscustomobject]@{ group = $null; seconds = $null }
 
     # ------------------------------------------------------------ what the PC lacks
 
+    def test_evening_download_limit(self):
+        self.schedule["devices"][KEY]["files_at"] = "19:30"
+        model, log = self.pc / "models" / native.GGUF, self.pc / "curl.log"
+        shutil.copy2(model, self.pc / "net" / model.name)
+        for rate, limit, speed in ((0, None, "300000"), (1.25, "1250000", "300000"), (0.25, "250000", "125000")):
+            with self.subTest(rate=rate):
+                if rate:
+                    self.facts["week"]["maxDownloadMBps"] = rate
+                self.write()
+                model.unlink()
+                log.unlink(missing_ok=True)
+                self.fire("auto", "--only", KEY, "--evening-send")
+                args = log.read_text().splitlines()
+                self.assertEqual(args[args.index("--speed-limit") + 1], speed)
+                self.assertEqual(args[args.index("--limit-rate") + 1] if "--limit-rate" in args else None, limit)
+        self.assertEqual(windows_week.WEEK.get("maxDownloadMBps"), 0)
+
+    def test_invalid_download_limit_stops_before_curl(self):
+        self.schedule["devices"][KEY]["files_at"] = "19:30"
+        model = self.pc / "models" / native.GGUF
+        shutil.copy2(model, self.pc / "net" / model.name)
+        for rate in (-1, "fast", None, True):
+            with self.subTest(rate=rate):
+                self.facts["week"]["maxDownloadMBps"] = rate
+                self.write()
+                model.unlink(missing_ok=True)
+                self.fire("auto", "--only", KEY, "--evening-send", rc=windows_week.dj.EXIT_DEVICE)
+                self.assertIn("maxDownloadMBps", self.ledger()[-1]["reason"])
+                self.assertFalse((self.pc / "curl.log").exists())
+
     def test_a_release_and_a_model_file_are_fetched(self):
         cpu = self.pc / "bench" / "engines" / "llama-cpu"
         made = {p.name: p.read_bytes() for p in cpu.iterdir()}
