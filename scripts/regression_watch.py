@@ -901,7 +901,8 @@ def pending_retakes(state_dir, key, now=None, write=True, root=None, gone=None):
     whose row has left its cells file is marked superseded (row_gone; `gone` collects (id, why)): a
     retake of the old row would measure a cell the page no longer shows."""
     now = now or datetime.datetime.now()
-    with state_lock(state_dir):
+    # save_state replaces the file whole, so a reader needs no turn: a plan that stands still beside a timing run would keep it
+    with state_lock(state_dir) if write else contextlib.nullcontext():
         entries = load_state(state_dir, RETAKES)
         out, changed = [], False
         for e in entries:

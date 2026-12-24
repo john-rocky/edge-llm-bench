@@ -265,7 +265,7 @@ class WhatItSays(Checkout):
         scripts.unlink()
         scripts.mkdir()
         for f in (ROOT / "scripts").iterdir():
-            if f.name not in ("night_report.py", "dashboard_job.py", "__pycache__"):
+            if f.name not in ("night_report.py", "dashboard_job.py", "gap_fill.py", "__pycache__"):      # a link to gap_fill.py would plan for the real checkout
                 (scripts / f.name).symlink_to(f)
         for name in ("night_report.py", "dashboard_job.py"):
             (scripts / name).write_text("import (\n")

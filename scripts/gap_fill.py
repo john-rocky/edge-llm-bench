@@ -11,7 +11,7 @@
 It changes nothing. The runs are made by a phone's own firing (scripts/dashboard_job.py own_firing -> firing() here) and
 their model files are sent by its evening step (evening_turns -> evening()); docs/dashboard-recurring-job-v1.md §21.
 
-An open cell is one of a phone that the page shows no number for (cells.json of the page the post builds here, page_path; on a
+An open cell is one of a phone that the page shows no number for (cells.json of the page this machine builds, page_path; on a
 machine that builds none there are no gap runs). A row of a list the device runs once a month
 (scripts/long_inputs.py) is none. Each is one of six:
 
@@ -69,17 +69,20 @@ import re
 import signal
 import statistics
 import struct
+import subprocess
 import sys
 import tempfile
 import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
+import adb_throttle  # noqa: E402
 import hold_eta  # noqa: E402
 import regression_watch  # noqa: E402
 import switches  # noqa: E402
 import validate_cells  # noqa: E402
 from render_dashboard import exclusion, load_cells  # noqa: E402
+from render_leaderboard import place  # noqa: E402
 
 WEEKLY, GAP, NEEDS, LEFT, NO_TEST, CANNOT = "weekly", "gap", "needs", "left out", "no test", "cannot"
 MONTHLY = "monthly"             # no empty cell: its number comes with a list of its own once a month (read_monthly)
@@ -214,9 +217,10 @@ def other_reason(cell):
 
 
 def page_path(dj):
-    """The page's cells.json on this machine: "page_cells" of ops/local-paths.json, else the one in the page's folder that the
-    post builds (page_repo, scripts/switches.py). Off without either, and when page_cells says "off": nothing of this file
-    then does anything."""
+    """The page's cells.json on this machine: "page_cells" of ops/local-paths.json, else, where the switches name the page's
+    folder (page_repo, scripts/switches.py), the clone in which the page's own job keeps the newest page ("page_clone",
+    scripts/page_job.py; a folder: page_text), and before that job made one the file in the page's folder that the post builds.
+    Off without any, and when page_cells says "off": nothing of this file then does anything."""
     path = os.path.expanduser(os.environ.get("BENCH_PAGE_CELLS", "")) or dj.local_path("page_cells")
     if path == "off":
         raise Off("switched off (\"page_cells\" in ops/local-paths.json)")
@@ -225,20 +229,40 @@ def page_path(dj):
             repo = switches.read(dj.SWITCH).values["page_repo"]
         except ValueError as e:
             raise Off(f"the switches cannot be read: {e}") from None
-        path = os.path.join(os.path.expanduser(repo), "dist", "cells.json") if repo else ""
+        clone = dj.local_path("page_clone") if repo else ""
+        path = clone if clone and os.path.isdir(clone) else os.path.join(os.path.expanduser(repo), "dist", "cells.json") if repo else ""
     if not path:
         raise Off("this machine names no page (\"page_repo\" of the post's switches or \"page_cells\" in ops/local-paths.json)")
     return path
 
 
+PAGE_REF = "refs/remotes/origin/main"       # the page as it is published, in a clone of its repository (page_job.PAGE_REF)
+
+
+def page_text(path):
+    """(the page's cells.json as text, the day it was written) at page_path: a file, or a clone of the page's repository. Of a
+    clone the published page is read, whatever its working tree holds; nothing is fetched. OSError when it cannot be read."""
+    if not os.path.isdir(path):
+        with open(path, encoding="utf-8") as fh:
+            return fh.read(), datetime.date.fromtimestamp(os.path.getmtime(path)).isoformat()
+    said = []
+    for ask in (("show", f"{PAGE_REF}:dist/cells.json"), ("log", "-1", "--format=%cs", PAGE_REF, "--", "dist/cells.json")):
+        try:
+            p = subprocess.run(["git", "-C", path, *ask], stdin=subprocess.DEVNULL, capture_output=True, encoding="utf-8", timeout=60)
+        except subprocess.SubprocessError as e:
+            raise OSError(f"git in {path}: {type(e).__name__}") from None
+        if p.returncode:
+            raise OSError(f"git in {path}: {' '.join(p.stderr.split())[:200]}")
+        said.append(p.stdout)
+    return said[0], said[1].strip()
+
+
 def page_day(dj):
     """The page's date for a ledger line, "page of 2026-12-24: " ("" with no page to read): the cells of an old page are taken like a
-    new one's, so the line has to show how old it is. Its own "data_as_of", else the day its file was written."""
+    new one's, so the line has to show how old it is. Its own "data_as_of", else the day it was written."""
     try:
-        path = page_path(dj)
-        with open(path, encoding="utf-8") as fh:
-            day = json.load(fh)["meta"].get("data_as_of")
-        return f"page of {dj.one_line(str(day or datetime.date.fromtimestamp(os.path.getmtime(path))), 20)}: "
+        text, written = page_text(page_path(dj))
+        return f"page of {dj.one_line(str(json.loads(text)['meta'].get('data_as_of') or written), 20)}: "
     except (Off, OSError, ValueError, KeyError, TypeError, AttributeError):
         return ""
 
@@ -250,8 +274,7 @@ def read_page(dj, schedule):
     keys = {(dj.PLATFORM_TOKEN[d["platform"]], d["identifier"]): k for k, d in schedule["devices"].items()
             if d["platform"] in ("android", "iphone")}
     try:
-        with open(path, encoding="utf-8") as fh:
-            page = json.load(fh)
+        page = json.loads(page_text(path)[0])
         cells = [Cell(i, keys.get((c["platform"], c["device"]), c["device"]), c["platform"], c["arm"], c["model_id"], c["task"],
                       str(c["context_tokens"] or ""), c["artifact_file"] or "", c["model"], c["status"], c.get("empty_reason") or "")
                  for i, c in enumerate(page["cells"]) if is_open(c)]
@@ -290,11 +313,6 @@ def plain(name):
     """A model's name without what a repository or a runtime adds: "unsloth/Qwen3-1.7B-GGUF" and "Qwen 3 1.7B" are one."""
     name = re.sub(r"^(qwen|google)_", "", name.split("/")[-1].lower())
     return re.sub(r"[^a-z0-9.]", "", re.split(r"-(?:gguf|litert|onnx|et\d|it\b)", name)[0])
-
-
-def place(arm):
-    """What an arm computes on: a number is compared with those of the same place."""
-    return next((p for p in ("gpu", "npu") if arm.endswith("-" + p)), "cpu")
 
 
 def read_holds(dj):
@@ -914,7 +932,7 @@ class Book:
         out, job = {}, self.job_of(row.cells)
         for rows in [rows_of(f) for f in weekly_lists(dev) if os.path.exists(os.path.join(ROOT, f))] + [self.listed_rows(dev)]:
             for k, r in rows.items():
-                if (k != cell_id(cell) and k[3] == cell.task and place(k[1]) == place(cell.arm) and not r.cells["anchor"]
+                if (k != cell_id(cell) and k[3] == cell.task and place(k[0], k[1]) == place(cell.platform, cell.arm) and not r.cells["anchor"]
                         and self.job_of(r.cells) == job and not exclusion(r.cells, {cell.key})
                         and not self.too_large(cell.key, dev, r.text)
                         and not files_missing(self.dj, self.trial(dev, [r.text]), dev)):
@@ -1008,7 +1026,7 @@ def in_turns(rows):
     """Whether a list has two engines for one task at one place of compute: it compares them, launch by launch in turn."""
     engines = collections.defaultdict(set)
     for r in rows:
-        engines[r.cells["task"], place(r.cells["arm"])].add(r.cells["runtime"])
+        engines[r.cells["task"], place(r.cells["platform"], r.cells["arm"])].add(r.cells["runtime"])
     return any(len(e) > 1 for e in engines.values())
 
 
@@ -1578,12 +1596,19 @@ def room_on_record(dj):
 
 
 def forecast(book, key, dev, args, classes, now, nights=28, least=0):
-    """The coming nights, each with the week as it is then (dashboard_job.schedule_at): forecast_nights."""
-    standing = book.schedule
+    """The coming nights, each with the week as it is then (dashboard_job.schedule_at): forecast_nights. What the records say of the
+    engines' caches on the phone (dashboard_job.forms_there reads the whole summary) is read once for all of them."""
+    standing, forms_there, forms = book.schedule, book.dj.forms_there, {}
+
+    def once(k, d):
+        if k not in forms:
+            forms[k] = forms_there(k, d)
+        return forms[k]
+    book.dj.forms_there = once
     try:
         return forecast_nights(book, key, args, classes, now, nights, least)
     finally:
-        book.schedule = standing
+        book.schedule, book.dj.forms_there = standing, forms_there
 
 
 def forecast_nights(book, key, args, classes, now, nights, least):
@@ -1794,8 +1819,8 @@ def minutes(seconds):
     return f"{seconds / 60:.0f} min"
 
 
-def print_plan(book, args, now, say=print):
-    """The plan anyone can read; -> {key: [Night]}."""
+def print_plan(book, args, now, say=print, least=0):
+    """The plan anyone can read; -> {key: [Night]}, at least `least` nights of a phone that has open cells to come."""
     classes, last, out, gap = book.classes(), {}, {}, collections.Counter()
     monthly, classes = [c for c in classes if c.word == MONTHLY], [c for c in classes if c.word != MONTHLY]
     count = collections.Counter(c.word for c in classes)
@@ -1811,7 +1836,7 @@ def print_plan(book, args, now, say=print):
             continue
         say(f"\n{dev['display']} ({key}): {len(mine)} open")
         if any(c.word in (WEEKLY, GAP) for c in mine):
-            nights, tight = forecast(book, key, dev, args, mine, now)
+            nights, tight = forecast(book, key, dev, args, mine, now, least=least)
             out[key] = nights
             ends = [c.night for c in mine if c.night is not None]
             for i, night in enumerate(nights):
@@ -1882,15 +1907,19 @@ def jobs_of(book, key, dev, rows, **about):
             for (model, bits), mine in jobs.items()]
 
 
-def night_plan(book, args, now, days=7):
+PLAN_DAYS = 7
+
+
+def night_plan(book, args, now, days=PLAN_DAYS, nights=None):
     """The jobs of the coming nights as the page reads them, in the form of PLAN_FORM: {"jobs": [jobs_of with "date": the night's
     day, "reason": "weekly", "gap" or "retake", and for a weekly run "list": its cells file]}. The devices with nights of their
-    own only: one without a release_by has no nights to plan."""
-    dj, classes, out = book.dj, book.classes(), []
+    own only: one without a release_by has no nights to plan. `nights`: print_plan's, made with at least as many days."""
+    dj, classes, out, nights = book.dj, book.classes(), [], nights or {}
     for key, dev in book.devices.items():
         if not dev.get("release_by") or not dev.get("auto", True):
             continue
-        for night in forecast(book, key, dev, args, [c for c in classes if c.cell.key == key], now, nights=days, least=days)[0]:
+        coming = nights.get(key) or forecast(book, key, dev, args, [c for c in classes if c.cell.key == key], now, nights=days, least=days)[0]
+        for night in coming[:days]:
             date = night.start.date().isoformat()
             for _, cells, _, _ in night.week:
                 if not cells or cells.startswith("matrices/"):
@@ -1947,6 +1976,70 @@ def plan_lines(book, nights):
                            f"{c.seconds / 60:.0f}" if c.seconds else "", c.row.text if c.row else "", WORDS[word].split(",")[0],
                            c.basis or c.why, name_of(c.cell))) for c in book.classes() if c.word == word]
     return out
+
+
+def write_whole(path, text):
+    """The file as a whole or not at all: whoever reads it never finds half of it."""
+    with open(f"{path}.{os.getpid()}.tmp", "w", encoding="utf-8") as fh:
+        fh.write(text)
+    os.replace(f"{path}.{os.getpid()}.tmp", path)
+
+
+def jobs_text(jobs):
+    """night_plan's jobs as the page reads them; Broken when they are not of PLAN_FORM."""
+    with open(PLAN_FORM, encoding="utf-8") as fh:
+        wrong = off_form(jobs, json.load(fh))
+    if wrong:
+        raise Broken(f"not the form of {os.path.relpath(PLAN_FORM, ROOT)}, which the page reads: {wrong[0]}")
+    return json.dumps(jobs, indent=1) + "\n"
+
+
+DAILY_FILES = "night-plan.json", "open-cells.tsv", "night-plan.txt"     # in the job's logs: night_plan, plan_lines, print_plan
+DAILY_WORK_S, DAILY_WAIT_S = 1800, 36000            # what the plan may take of a processor's time; how long it waits for its turn
+
+
+def daily(dj, command=()):
+    """DAILY_FILES made new, once a day after the morning check (scripts/night_report_guard.py) -> (exit code, words; "" where this
+    machine makes no gap runs). The plan takes minutes of one processor, so it is a process of its own that begins when no timing
+    run uses this computer and stands still while one does. A plan that failed or took too long leaves the files of the day before."""
+    try:
+        page_path(dj)
+    except Off:
+        return 0, ""
+    files = [os.path.join(dj.LOG_DIR, n) for n in DAILY_FILES]
+    text = files[2] + ".new"      # one name: what a killed one left goes with the next
+    timing, p, still, worked, end = adb_throttle.TimingRun(dj.timing_run_file()), None, False, 0.0, time.monotonic() + DAILY_WAIT_S
+    with tempfile.TemporaryFile("w+", encoding="utf-8", errors="replace") as said:
+        try:
+            while timing.on() and time.monotonic() < end:
+                time.sleep(timing.POLL_S)
+            if timing.on():
+                return 1, f"not made: a timing run used this computer for {DAILY_WAIT_S / 3600:g} hours"
+            # in a process group of its own the system ends it when this process is killed while the plan stands still
+            with open(text, "w", encoding="utf-8") as out:
+                p = subprocess.Popen([*(command or (sys.executable, os.path.abspath(__file__), "plan", "--no-phone")),
+                                      "--json", files[0], "--tsv", files[1]], stdin=subprocess.DEVNULL, stdout=out, stderr=said,
+                                     preexec_fn=os.setpgrp)
+            while p.poll() is None:
+                if timing.on() != still:
+                    still = not still
+                    p.send_signal(signal.SIGSTOP if still else signal.SIGCONT)
+                if worked >= DAILY_WORK_S or time.monotonic() >= end:
+                    return 1, f"not made: not over after {worked:.0f} s of work" + (", and a timing run uses this computer" if still else "")
+                time.sleep(timing.POLL_S)
+                worked += 0 if still else timing.POLL_S
+        finally:
+            if p is not None and p.poll() is None:
+                p.kill()        # also one that stands still
+                p.wait()
+            if p is not None and p.returncode == 0:
+                os.replace(text, files[2])
+            elif os.path.exists(text):
+                os.remove(text)
+        if p.returncode:
+            said.seek(0)
+            return 1, f"not made: exit {p.returncode}: {dj.one_line((said.read().strip() or 'it said nothing').splitlines()[-1], 300)}"
+    return 0, f"made in {worked:.0f} s"
 
 
 TSV = ["cell_index", "name", "class", "list", "line", "minutes", "basis", "failed_nights", "why", "evidence", "row"]
@@ -2008,10 +2101,12 @@ def proposals(book):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("what", choices=("plan", "cells", "nights", "proposals"))
+    ap.add_argument("what", choices=("plan", "cells", "nights", "proposals", "daily"),
+                    help="daily: the plan into this machine's logs, as the morning check starts it once a day")
     ap.add_argument("--device", metavar="KEY", help="one phone of schedule.json")
     ap.add_argument("--tsv", metavar="FILE", help="plan: write the page's plan there too (one line a cell with a night)")
-    ap.add_argument("--json", metavar="FILE", help="nights: write them there (default: print them)")
+    ap.add_argument("--json", metavar="FILE", help="nights: write them there (default: print them); plan: write the coming "
+                                                    "nights there too, as nights does")
     ap.add_argument("--no-phone", action="store_true", help="read no phone: a side build is taken to be there, the room is "
                                                             "the last the job read (or --free)")
     ap.add_argument("--free", metavar="KEY=GB", action="append", default=[],
@@ -2021,6 +2116,12 @@ def main(argv=None):
     args = ap.parse_args(argv)
     import dashboard_job as dj
     import device_ids
+    if args.what == "daily":
+        os.nice(19)
+        code, words = daily(dj)
+        if words:
+            print(f"{time.strftime('%F %T')} the plan of the coming nights: {words}", flush=True)
+        return code
     with open(dj.SCHEDULE, encoding="utf-8") as fh:
         schedule = json.load(fh)
     device_ids.merge(schedule["devices"])
@@ -2044,23 +2145,19 @@ def main(argv=None):
                 print(f"# {name_of(c.cell)}: {reason} [{c.evidence}]")
             print(diff, end="")
         elif args.what == "nights":
-            jobs = night_plan(book, argparse.Namespace(only=None, release_by=None), datetime.datetime.now())
-            with open(PLAN_FORM, encoding="utf-8") as fh:
-                wrong = off_form(jobs, json.load(fh))
-            if wrong:
-                raise Broken(f"not the form of {os.path.relpath(PLAN_FORM, ROOT)}, which the page reads: {wrong[0]}")
-            text = json.dumps(jobs, indent=1) + "\n"
+            text = jobs_text(night_plan(book, argparse.Namespace(only=None, release_by=None), datetime.datetime.now()))
             if args.json:
-                with open(args.json, "w", encoding="utf-8") as fh:
-                    fh.write(text)
+                write_whole(args.json, text)
             else:
                 print(text, end="")
         else:
-            nights = print_plan(book, argparse.Namespace(only=None, release_by=None), datetime.datetime.now())
-            if args.tsv:
-                with open(f"{args.tsv}.{os.getpid()}.tmp", "w", encoding="utf-8") as fh:
-                    fh.write("\n".join(plan_lines(book, nights)) + "\n")
-                os.replace(f"{args.tsv}.{os.getpid()}.tmp", args.tsv)
+            how = argparse.Namespace(only=None, release_by=None), datetime.datetime.now()
+            nights = print_plan(book, *how, least=PLAN_DAYS if args.json else 0)
+            tsv = "\n".join(plan_lines(book, nights)) + "\n" if args.tsv else ""
+            if args.json:       # both or none
+                write_whole(args.json, jobs_text(night_plan(book, *how, nights=nights)))
+            if tsv:
+                write_whole(args.tsv, tsv)
     except (Off, Broken) as e:
         print(f"gap_fill: {e}", file=sys.stderr)
         return 2

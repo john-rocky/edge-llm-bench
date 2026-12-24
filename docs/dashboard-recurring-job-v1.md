@@ -3075,7 +3075,18 @@ that has a `release_by`, in the form of `schema/night-plan.v1.json`:
 weekly job names a `list`. A weekly list of several models gives one job a model.
 `minutes` are the rows' own launches and rests, without the anchor phase of the
 sitting; `gb` is the size of the model files. `scripts/gap_fill.py nights --no-phone --json FILE`
-makes the file from the records on this disk. No post makes it: a phone's next weekly run waits for the post of the
+makes the file from the records on this disk.
+
+It is made once a day: when the morning check is over, its guard (`scripts/night_report_guard.py`) starts
+`scripts/gap_fill.py daily` and waits for nothing of it. That leaves three files in `logs/dashboard-job/`:
+`night-plan.json` in this form; `night-plan.txt`, what `plan` prints: how many cells are open and why, each night, the last
+day; and `open-cells.tsv` (`plan --tsv`), a line for each open cell that has a night. It takes minutes of one processor, so it begins when no timing run uses this
+computer (`mac_timing_lock` of `ops/local-paths.json`) and stands still while one does. After 30 minutes of work, or ten
+hours in all, it is ended. A plan that failed or was ended leaves the files of the day before, and
+`logs/dashboard-job/morning-check.out` has one line that says why. Where the machine makes no gap runs, nothing is made.
+The page does not get the file by itself: a page is built from a commit of this repository.
+
+No post makes it: a phone's next weekly run waits for the post of the
 one before, and the nights of all phones take minutes to plan. It is in no commit: a commit of results holds nothing
 but records and their summary. `gap_fill.py nights` writes nothing that is not of the form, and its self-test holds it to the schema's example,
 which a test of the page can read too. Reading no phone, it
@@ -3083,9 +3094,12 @@ counts the room the evening step last read there (`logs/dashboard-job/gap-room.j
 
 **On and off.** Gap runs are made where the post builds a page: `page_repo` of the
 checkout's own switches (`scripts/switches.py`) names its folder, and the cells are
-read from `dist/cells.json` there. `"page_cells"` in `ops/local-paths.json` names another
-file. `"page_cells": "off"` switches them off: the next evening and the next firing do
-nothing for open cells and write no line. When the named file is not there or cannot be read,
+read from `dist/cells.json` there. Where the page's own job builds the page
+(`scripts/page_job.py`), that file grows old: the cells are then read from the job's clone
+(`page_clone`), as the newest published page has them. `"page_cells"` in `ops/local-paths.json` names another
+file, or another clone of the page's repository, and goes before both; so it is left out where the page's
+job runs. `"page_cells": "off"` switches them off: the next evening and the next firing do
+nothing for open cells and write no line. When the page is not there or cannot be read,
 no gap run is made either, and the night's ledger has one line that says so.
 
 The ledger lines of gap runs begin with `gap: ` and the day of the page their cells are from
@@ -3101,6 +3115,7 @@ python3 scripts/gap_fill.py plan        # per phone: tonight's cells with minute
 python3 scripts/gap_fill.py plan --tsv FILE     # the same, one line a cell, for the page
 python3 scripts/gap_fill.py cells       # every open cell with its class, reason and row
 python3 scripts/gap_fill.py nights      # the coming nights as the page would read them now
+python3 scripts/gap_fill.py daily       # what the morning check starts: the plan's three files into logs/dashboard-job/
 python3 scripts/gap_fill.py proposals
 ```
 

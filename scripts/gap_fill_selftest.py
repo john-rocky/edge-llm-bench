@@ -8,12 +8,14 @@ import argparse
 import contextlib
 import copy
 import datetime
+import fcntl
 import glob
 import io
 import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 import threading
@@ -316,7 +318,12 @@ def case_classes(tmp):
     # the page the post builds is the one the cells are read from; one word switches it off
     switch, local = os.path.join(tmp, "switch.json"), os.path.join(tmp, "local-paths.json")
     env = {k: v for k, v in os.environ.items() if k != "BENCH_PAGE_CELLS"}
-    for own, paths, want in (({"page_repo": "/x/page"}, {}, "/x/page/dist/cells.json"), ({}, {}, None),
+    # the page's own job keeps the newest page in its clone, once it has made one
+    for own, paths, want in (({"page_repo": "/x/page"}, {"page_clone": tmp}, tmp), ({}, {"page_clone": tmp}, None),
+                             ({"page_repo": "/x/page"}, {"page_clone": "/not/made/yet"}, "/x/page/dist/cells.json"),
+                             ({"page_repo": "/x/page"}, {"page_clone": tmp, "page_cells": "/y/cells.json"}, "/y/cells.json"),
+                             ({"page_repo": "/x/page"}, {"page_clone": tmp, "page_cells": "off"}, None),
+                             ({"page_repo": "/x/page"}, {}, "/x/page/dist/cells.json"), ({}, {}, None),
                              ({"page_repo": "/x/page"}, {"page_cells": "/y/cells.json"}, "/y/cells.json"),
                              ({"page_repo": "/x/page"}, {"page_cells": "off"}, None), ({"page_repo": 3}, {}, None)):
         for path, text in ((switch, "{}"), (switch.replace(".json", ".local.json"), json.dumps(own)), (local, json.dumps(paths))):
@@ -424,7 +431,7 @@ def case_jobs(tmp):
         book, got = look(schedule, d)
         run = gf.open_runs(book, datetime.date.today())
         rows = [r.cells for r in book.rows(run)]
-        ok(len(run) == 1 and rows[0]["arm"] == "executorch-xnnpack" and {r["arm"] for r in rows[1:]} == {a for a, _ in week if gf.place(a) == "cpu"}
+        ok(len(run) == 1 and rows[0]["arm"] == "executorch-xnnpack" and {r["arm"] for r in rows[1:]} == {a for a, _ in week if gf.place("android", a) == "CPU"}
            and {a for a, _ in week} >= {"litert-lm-gpu", "litert-lm-cpu", "llama.cpp"}
            and len(rows) > 1 and {r["task"] for r in rows} == {gf.PROTOCOL_TASK},
            f"jobs: the cell first, then every runtime's row of the same model, task and place ({[r['arm'] for r in rows]})")
@@ -441,13 +448,15 @@ def case_jobs(tmp):
         ok(gargs.gap["env"] == {"GATE_RETRY": "0"} == env(other, cpu), f"jobs: a list with two engines runs no row again after its last round ({gargs.gap['env']})")
         ok(env(other) == env(cpu, gpu) == env(other, gpu) == env(text, cpu) == {},
            "jobs: a list with one engine stays as it is, and so does one whose engines have no task and processor in common")
+        vulkan = other._replace(cells=dict(other.cells, arm="executorch-vulkan", backend="vulkan"))
+        ok(env(vulkan, cpu) == {} and env(vulkan, gpu) == {"GATE_RETRY": "0"}, "jobs: Vulkan computes on the GPU: compared with GPU rows, not with CPU rows")
         ok(env(other, kind="2k") == {"ROUNDS": "3"} and env(other, cpu, kind="2k") == {"ROUNDS": "3", "GATE_RETRY": "0"} and gf.KINDS["2k"] == {"ROUNDS": "3"},
            "jobs: with what its kind of row asks for")
         ok(gargs.gap["rows"] == [run[0].row.text], "jobs: only the open cell is on record as its cell: a partner that fails is no failed night")
     # rows of the 1,024 / 256 task that a phone's week does not run (here a week without the lists that have them): their files in
     # matrices/ give them
     real, lists = real_schedule(), gf.task_lists()
-    cpu = {k for f in lists for k, r in gf.rows_of(f).items() if "Qwen3-0.6B" in r.text and gf.place(k[1]) == "cpu" and not r.cells["anchor"]}
+    cpu = {k for f in lists for k, r in gf.rows_of(f).items() if "Qwen3-0.6B" in r.text and gf.place(*k[:2]) == "CPU" and not r.cells["anchor"]}
     warm = next(gf.rows_of(f)[k] for f in lists for k in cpu if k in gf.rows_of(f) and k[1] == "litert-lm-cpu")
     for key in ("pixel11pro", "pixel8a"):
         dev = real["devices"][key]
@@ -727,11 +736,13 @@ class GapWeek(jobtest.WeekBench):
 
     files, tasks = (ORT, ET), {}
 
-    def coming(self, at):
+    def coming(self, at, planned=False):
         """The page's file of the coming nights, the phone not read: its room is the one the look before kept."""
         with self.week_on(at):
             book = gf.Book(dj, self.schedule, only=self.key, phone=False)
-            return gf.night_plan(book, argparse.Namespace(only=None, release_by=None), at)
+            args = argparse.Namespace(only=None, release_by=None)
+            nights = gf.print_plan(book, args, at, say=lambda *_: None, least=gf.PLAN_DAYS) if planned else None
+            return gf.night_plan(book, args, at, nights=nights)
 
     def open_cells(self):
         return [c for c in self.cells if c["status"] != "measured"]
@@ -793,9 +804,9 @@ def weeks_of(tmp, key, free, weeks, light=(), tight=False, near=False):
     print(f"  {name}: {opened} open cells, {len(w.gap_runs)} gap runs, {len(left)} left: "
           + "; ".join(sorted({f'{word}: {why[:90]}' for word, why in left.values()})))
     ok(not w.faults, f"weeks: {name}: no evening ends in a fault of the gap runs ({w.faults[:2]})")
-    sides = [{(gf.place(a), m, t): a for a, m, t in run} for run in w.sides]
-    ok(all(len({a for a, m, t in run if (gf.place(a), m, t) == ("cpu", *k[1:])}) > 1 for run, side in zip(w.sides, sides)
-           for k in side if k[0] == "cpu"), f"weeks: {name}: no CPU row of a gap run stands alone ({w.sides[:1]})")
+    sides = [{(gf.place("android", a), m, t): a for a, m, t in run} for run in w.sides]
+    ok(all(len({a for a, m, t in run if (gf.place("android", a), m, t) == ("CPU", *k[1:])}) > 1 for run, side in zip(w.sides, sides)
+           for k in side if k[0] == "CPU"), f"weeks: {name}: no CPU row of a gap run stands alone ({w.sides[:1]})")
     # the S26's own week fills its nights: a gap run gets an end the week cannot use, if there is one, and a cell says why it waits
     full = key == "s26" and not light or tight
     ok(all(len(w.words.get(cell, [])) >= 5 for cell in still) if full else w.gap_runs and not still,
@@ -869,7 +880,7 @@ def case_weeks_s26_light(tmp):
     print("--- whole weeks with gap runs: Galaxy S26, a shorter week")
     w = weeks_of(tmp, "s26", 86.2, 6, light=("native-", "npu1k-", "tracked"))
     hot = [(side, env) for side, (*_, env) in zip(w.sides, w.gap_runs) if any(a in gf.HOT_ARMS for a, _, _ in side)]
-    ok(hot and all(all(gf.place(a) != "cpu" for a, _, _ in side) and gf.KINDS["hot-text"].items() <= env.items()
+    ok(hot and all(all(gf.place("android", a) != "CPU" for a, _, _ in side) and gf.KINDS["hot-text"].items() <= env.items()
                    for side, env in hot),
        f"weeks: s26: the rows that heat the phone run under the battery stop, no CPU row with them ({[s for s, _ in hot][:2]})")
 
@@ -883,6 +894,13 @@ def case_plan_form(tmp):
     GapWeek.files = (ORT, ET)
     w = GapWeek(tmp, "pixel8a", "gapform", 41.9, ("t",), (ORT, ET), not_here=("Qwen3-4B-ONNX",))
     coming = w.coming(datetime.datetime(2099, 1, 4, 12))
+    asked, real_forms = [], dj.forms_there
+    ours = lambda k, d: asked.append(k) or real_forms(k, d)  # noqa: E731
+    with mock.patch.object(dj, "forms_there", ours), mock.patch.object(fcntl, "flock") as locks:
+        ok(w.coming(datetime.datetime(2099, 1, 4, 12), planned=True) == coming and asked == ["pixel8a"],
+           f"plan form: the same from the nights that the printed plan has worked out, the caches on record read once ({asked})")
+        ok(dj.forms_there is ours, "plan form: the job reads them itself again afterwards")
+        ok(not locks.called, f"plan form: a plan takes no lock: it may stand still for hours, and a phone's run would wait for it ({locks.call_args_list[:2]})")
     for name, plan in [("the writer", coming)] + [("the example", e) for e in form["examples"]]:
         jobs = plan["jobs"]
         ok(gf.off_form(plan, form) == [] and {j["reason"] for j in jobs} >= {"weekly", "gap"}
@@ -1419,6 +1437,151 @@ def case_page_day(tmp):
         ok(lines[-1]["reason"] == f"gap: {want}nothing run: x", f"page day: {meta}: {lines[-1]['reason']}")
 
 
+def case_page_clone(tmp):
+    """The page that its own job builds is read as it is published, out of the job's clone."""
+    print("--- the page out of a clone")
+    origin, clone = os.path.join(tmp, "page-origin"), os.path.join(tmp, "page-clone")
+    schedule, key = small_week(tmp), "pixel11pro"
+    row = next(r for r in gf.rows_of(ORT).values() if r.cells["platform"] == "android" and not r.cells["anchor"])
+
+    def git(d, *args, day="2026-12-01"):
+        subprocess.run(["git", "-c", "user.name=x", "-c", "user.email=x@example.com", "-c", "init.defaultBranch=main", "-C", d, *args], check=True,
+                       capture_output=True, env=dict(os.environ, GIT_COMMITTER_DATE=f"{day}T12:00:00Z", GIT_AUTHOR_DATE=f"{day}T12:00:00Z"))
+
+    def published(cells, day):
+        write_page(os.path.join(origin, "dist", "cells.json"), cells, (ORT,))
+        git(origin, "add", "-A")
+        git(origin, "commit", "-q", "-m", "dist", day=day)
+    os.makedirs(os.path.join(origin, "dist"))
+    git(origin, "init", "-q")
+    published([], "2026-12-01")
+    git(tmp, "clone", "-q", "--no-checkout", origin, clone)
+    d = os.path.join(tmp, "page-of-a-clone")
+
+    def seen():
+        with machine(d, []), mock.patch.dict(os.environ, {"BENCH_PAGE_CELLS": clone}):
+            return len(look(schedule, d)[1]), gf.page_day(dj)
+    ok(seen() == (0, "page of 2026-12-01: "), f"page clone: its cells and its day ({seen()})")
+    published([page_cell(schedule, key, row)], "2026-12-03")
+    ok(seen() == (0, "page of 2026-12-01: "), "page clone: nothing is fetched here, the page's job does that")
+    git(clone, "fetch", "-q", "origin")
+    ok(seen() == (1, "page of 2026-12-03: "), f"page clone: the newest page, with a cell that opened since ({seen()})")
+    os.makedirs(os.path.join(clone, "dist"))
+    write_page(os.path.join(clone, "dist", "cells.json"), [], (ORT,))
+    ok(seen()[0] == 1, "page clone: what lies in its folder is not asked")
+    git(clone, "update-ref", "-d", gf.PAGE_REF)
+    try:
+        seen()
+        said = ""
+    except gf.NoPage as e:
+        said = str(e)
+    ok("page-clone" in said, f"page clone: a clone without a page is said, no gap run is made ({said})")
+
+
+def case_daily(tmp):
+    """The plan of the coming nights, once a day: begun by the morning check, beside no timing run, and never half a file."""
+    print("--- the plan once a day")
+    d = os.path.join(tmp, "daily")
+    logs, lock, beat = os.path.join(d, "logs"), os.path.join(d, "lock"), os.path.join(d, "beat")
+    os.makedirs(logs)
+    files = [os.path.join(logs, n) for n in gf.DAILY_FILES]
+    work = ("import os, sys, time\n"
+            "for i in range(int(sys.argv[1])):\n"
+            f"    open({beat!r}, 'a').write('x'); time.sleep(0.02)\n"
+            "for f in (sys.argv[3], sys.argv[5]): open(f, 'w').write('new')\nsys.stdout.write('new')\n")
+    beats = lambda: os.path.getsize(beat) if os.path.exists(beat) else 0
+
+    def timed(line):
+        with open(lock, "w") as fh:
+            fh.write(line)
+
+    def run(*command, page="/some/page/cells.json", **limits):
+        """-> (exit code, words, what the files hold)."""
+        with mock.patch.object(dj, "LOG_DIR", logs), mock.patch.dict(os.environ, {"BENCH_PAGE_CELLS": page, "BENCH_MAC_TIMING_LOCK": lock}), \
+                mock.patch.object(gf.adb_throttle.TimingRun, "POLL_S", 0.05), mock.patch.multiple(gf, **{"DAILY_WORK_S": gf.DAILY_WORK_S, **limits}):
+            code, words = gf.daily(dj, [sys.executable, *command])
+        return code, words, [open(f).read() if os.path.exists(f) else None for f in files]
+    ok(run("-c", work, "0", page="off") == (0, "", [None] * 3), "daily: a machine that makes no gap runs makes no plan and says nothing")
+    code, words, made = run("-c", work, "1")
+    ok(code == 0 and words.startswith("made in ") and made == ["new"] * 3, f"daily: its files are made ({words})")
+    for f in files:
+        with open(f, "w") as fh:
+            fh.write("old")
+    code, words, made = run("-c", "import sys; print('a line', file=sys.stderr); sys.exit('gap_fill: no page')")
+    ok((code, made) == (1, ["old"] * 3) and words == "not made: exit 1: gap_fill: no page", f"daily: a plan that failed leaves the old one and says why ({words})")
+    code, words, made = run("-c", work, "2000", DAILY_WORK_S=0.5)
+    n = beats()
+    time.sleep(0.3)
+    ok((code, made) == (1, ["old"] * 3) and "not over after" in words and beats() == n, f"daily: one that takes too long is ended ({words})")
+    # a timing run of this computer: nothing begins beside it, and what runs stands still while it lasts
+    os.remove(beat)
+    timed(f"timing pid {os.getpid()}")
+    seen, got = {}, []
+    t = threading.Thread(target=lambda: got.append(run("-c", work, "60")))
+    t.start()
+    time.sleep(0.6)
+    seen["before"] = beats()
+    timed("")
+    while beats() < 5 and t.is_alive():
+        time.sleep(0.01)
+    timed(f"timing pid {os.getpid()}")
+    time.sleep(0.5)
+    seen["still"] = beats()
+    time.sleep(0.6)
+    seen["still later"] = beats()
+    timed("")
+    t.join(60)
+    ok(seen["before"] == 0 and 5 <= seen["still"] == seen["still later"] < 60 and beats() == 60 and got[0][0] == 0 and got[0][2] == ["new"] * 3,
+       f"daily: it waits for a timing run, stands still beside one and goes on after it ({seen}, {got})")
+    # killed while the plan stands still: the plan goes with it
+    os.remove(beat)
+    body = f"import os\nopen({beat + '.pid'!r}, 'w').write(str(os.getpid()))\n" + work
+    parent = subprocess.Popen([sys.executable, "-c", f"import sys\nsys.path.insert(0, {os.path.join(ROOT, 'scripts')!r})\n"
+                               f"import dashboard_job as dj, gap_fill as gf\ndj.LOG_DIR = {logs!r}\n"
+                               f"gf.daily(dj, [sys.executable, '-c', {body!r}, '3000'])\n"], start_new_session=True,
+                              env=dict(os.environ, BENCH_PAGE_CELLS="/some/page/cells.json", BENCH_MAC_TIMING_LOCK=lock))
+    end = time.monotonic() + 60
+    while beats() < 5 and time.monotonic() < end:
+        time.sleep(0.05)
+    timed(f"timing pid {os.getpid()}")
+    n = -1
+    while beats() != n and time.monotonic() < end:      # until it stands still
+        n = beats()
+        time.sleep(0.5)
+    parent.kill()
+    parent.wait()
+    pid, gone = int(open(beat + ".pid").read()), False
+    while not gone and time.monotonic() < end:
+        try:
+            os.kill(pid, 0)
+            time.sleep(0.1)
+        except ProcessLookupError:
+            gone = True
+    if not gone:
+        os.kill(pid, 9)
+    ok(gone and 5 <= n < 3000, f"daily: ended while the plan stands still, it leaves no plan behind ({n})")
+    code, words, _ = run("-c", work, "1", DAILY_WAIT_S=0.3)
+    ok(code == 1 and "a timing run used this computer" in words, f"daily: no free moment all day is said ({words})")
+    ok(sorted(os.listdir(logs)) == sorted(gf.DAILY_FILES), f"daily: nothing else is left in the logs ({sorted(os.listdir(logs))})")
+    # the morning check starts it, whatever came of the check; somebody's look with options does not
+    top = os.path.join(d, "checkout")
+    os.makedirs(os.path.join(top, "scripts"))
+    os.makedirs(os.path.join(top, "logs", "dashboard-job"))
+    shutil.copy(os.path.join(ROOT, "scripts", "night_report_guard.py"), os.path.join(top, "scripts"))
+    began = os.path.join(top, "began")
+    for name, text in (("night_report.py", "raise SystemExit(0 if len(__import__('sys').argv) > 1 else 3)\n"),
+                       ("gap_fill.py", f"import sys\nopen({began!r}, 'a').write(' '.join(sys.argv[1:]) + '\\n')\n")):
+        with open(os.path.join(top, "scripts", name), "w") as fh:
+            fh.write(text)
+    codes = [subprocess.run([sys.executable, os.path.join(top, "scripts", "night_report_guard.py"), *argv], capture_output=True, stdin=subprocess.DEVNULL).returncode
+             for argv in (["--print-only"], [])]
+    end = time.monotonic() + 30
+    while not os.path.exists(began) and time.monotonic() < end:
+        time.sleep(0.05)
+    time.sleep(0.2)
+    ok(codes == [0, 3] and os.path.exists(began) and open(began).read() == "daily\n", f"daily: the morning check starts it once, and its own exit code stands ({codes})")
+
+
 def case_changed_week(tmp):
     """The nights ahead are planned with the week each of them has: a change for some days (schedule.json, for_now) and the
     standing week after it."""
@@ -1555,8 +1718,8 @@ def case_battery(tmp):
         ok(rc.battery_room(cell, d), "battery: without the setting nothing is read and nothing waits")
 
 
-CASES = [case_derive, case_page_day, case_classes, case_jobs, case_tasks, case_monthly, case_file_tokens, case_no_test, case_records,
-         case_changed_week, case_sittings, case_week_first, case_storage, case_by_day, case_battery, case_plan_form, case_bad_cell, case_long_run,
+CASES = [case_derive, case_page_day, case_page_clone, case_classes, case_jobs, case_tasks, case_monthly, case_file_tokens, case_no_test, case_records,
+         case_changed_week, case_sittings, case_week_first, case_storage, case_by_day, case_battery, case_plan_form, case_daily, case_bad_cell, case_long_run,
          case_weeks_pixel8a, case_weeks_pixel8a_24, case_weeks_pixel8a_21, case_weeks_pixel11pro, case_weeks_s26_light, case_weeks_s26]
 
 
