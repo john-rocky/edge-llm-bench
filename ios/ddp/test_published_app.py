@@ -169,6 +169,7 @@ class ArchiveTest(unittest.TestCase):
             for name in ("Frameworks/libengine.dylib", "PlugIns/BenchmarkAppDDPTests.xctest/BenchmarkAppDDPTests"):
                 self.assertEqual(sealed[name]["hash2"], hashlib.sha256(files[name]).digest())
             self.assertNotIn("YARDSTICK_DDP_ARGS", target["TestingEnvironmentVariables"])
+            self.assertEqual(target["TestingEnvironmentVariables"]["BENCH_FULL_OUTPUT_SAMPLE"], "1")
         with zipfile.ZipFile(made["path"]) as z:
             self.assertEqual({i.external_attr >> 16 & 0o111 for i in z.infolist() if i.filename.endswith("/BenchmarkAppDDP")},
                              {0o111})
@@ -184,6 +185,7 @@ class ArchiveTest(unittest.TestCase):
         self.assertEqual([json.loads(e["YARDSTICK_DDP_ARGS"]) for e in said[:3]], [["--task", w] for w in "abc"])
         self.assertEqual([(e["YARDSTICK_DDP_LAUNCH"], e["YARDSTICK_DDP_WAIT"]) for e in said[:3]], [(w, "300") for w in "abc"])
         self.assertNotIn("YARDSTICK_DDP_ARGS", said[3])
+        self.assertEqual([e["BENCH_FULL_OUTPUT_SAMPLE"] for e in said], ["1"] * 4)      # the whole reply, from every app
 
     def test_the_same_job_is_the_same_file(self):
         first, second = (self.make(("litert-lm", "a"), ("llama.cpp", "b"), name=n) for n in ("one.zip", "two.zip"))

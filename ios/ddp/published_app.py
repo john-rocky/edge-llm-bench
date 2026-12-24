@@ -190,10 +190,10 @@ def make(launches, out):
                 bundle_ids.add(plistlib.load(fh)["CFBundleIdentifier"])
             app = f"{ENGINES[runtime]}-{list(unpacked).index(bundle) + 1 if from_manifest else f'launch-{n}'}.app"
             path = os.path.join(products, app)
-            environment = {}
+            environment = {"BENCH_FULL_OUTPUT_SAMPLE": "1"}     # an app built before 2026-12-23 keeps 200 characters of a reply unasked
             if from_manifest:
-                environment = {"YARDSTICK_DDP_ARGS": json.dumps(launch["args"]), "YARDSTICK_DDP_LAUNCH": launch["name"],
-                               "YARDSTICK_DDP_WAIT": str(THERMAL_WAIT)}
+                environment.update(YARDSTICK_DDP_ARGS=json.dumps(launch["args"]), YARDSTICK_DDP_LAUNCH=launch["name"],
+                                   YARDSTICK_DDP_WAIT=str(THERMAL_WAIT))
             if not os.path.isdir(path):
                 shutil.copytree(source, path)
                 if not from_manifest:
