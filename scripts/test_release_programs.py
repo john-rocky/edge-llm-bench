@@ -44,6 +44,21 @@ def windows_llama(tag="b99999", flavors=("cpu", "vulkan", "cuda")):
     return {"runtime": LLAMA, "tag": tag, "entries": entries, "files": files}
 
 
+def mac(runtime="mlx-swift", tag="9.1.0", pin="9.0.0"):
+    """Two made-up programs from one commit, with the files read there."""
+    import build_mac_beside as builder
+    old = {"schema": 1, "recipe": "scripts/build_yardstick_mac.sh", "commit": "c" * 40, "code": digest(1),
+           "program_sha256": digest(2), "xcode": "X1", "sdk": "S1", "built": "2025-01-01", "mlx-swift-lm": "a" * 40, runtime: pin}
+    built = {**old, "runtime": runtime, runtime: tag, "program_sha256": digest(3), "pinned": old.copy()}
+    files = {"pinned": {"sha256": digest(2)}, "yardstick": {"sha256": digest(3)}}
+    if runtime == LLAMA:
+        built.update(archive=builder.archive_of(tag), archive_sha256=digest(4), library_sha256=digest(5))
+        files[builder.LIBRARY] = {"sha256": digest(5)}
+    else:
+        built["mlx-swift-revision"] = "b" * 40
+    return {"runtime": runtime, "tag": tag, "entries": {tag: builder.entry_of(built)}, "files": {tag: files}, "build": built, "pinned": old}
+
+
 def linux(runtime=LITERT, tag="v9.1.0"):
     return {"runtime": runtime, "tag": tag, "entries": {tag: dict(artifact="x.whl", artifact_sha256=digest(5), url="https://example.com/a/x.whl")}}
 
@@ -166,6 +181,36 @@ class Programs(unittest.TestCase):
         self.keep("windows", windows_litert("v9.10.0"))
         self.assertTrue(self.ask(version="v9.10.0"))
         self.assertEqual((self.ask(version="v9.1.0-rc1"), self.ask("another", "v9.1.0")), ({}, {}))
+
+    def test_mac_records_need_both_programs_and_the_right_pin(self):
+        self.write("ops/beside-pins.json", {})
+        arms = {"mlx-swift-lm": {"mac": {"mlx_swift": "9.0.0", "revision": "a" * 40}}, LLAMA: {"tag": "b9000"}}
+        self.write("environment.lock.json", {"arms": arms})
+        self.keep("windows", windows_llama())
+        for runtime, tag, pin, key in (("mlx-swift", "9.1.0", "9.0.0", "mlx-swift"), (LLAMA, "b99999", "b9000", "llama.cpp-mac")):
+            other = {"windows": windows_llama()["entries"]} if runtime == LLAMA else {}
+            record = mac(runtime, tag, pin)
+            self.keep("mac", record)
+            self.assertEqual(self.ask(runtime, tag), {**other, "mac": record["entries"]})
+            for field in record["files"][tag]:
+                wrong = mac(runtime, tag, pin)
+                wrong["files"][tag][field]["sha256"] = digest(99)
+                self.keep("mac", wrong)
+                got = self.ask(runtime, tag)
+                self.assertIsInstance(got["mac"], str)
+                self.assertRegex(got.pop("mac"), "^no mac program .* (SHA-256|framework)")
+                self.assertEqual(got, other)
+            self.keep("mac", mac(runtime, tag, "b8000" if runtime == LLAMA else "8.0.0"))
+            self.assertIn("another pinned program", self.ask(runtime, tag)["mac"])
+            self.write("ops/beside-pins.json", {key: record["entries"]})
+            self.assertEqual(self.ask(runtime, tag), other)
+            self.write("ops/beside-pins.json", {})
+            self.keep("mac", mac(runtime, pin, pin))
+            self.assertEqual(self.ask(runtime, pin), {})
+        wrong = mac()
+        wrong["entries"]["9.1.0"]["code"] = digest(99)
+        self.keep("mac", wrong)
+        self.assertIn("entry is not for this build", self.ask("mlx-swift", "9.1.0")["mac"])
 
     def test_the_real_entries_pass(self):
         """The newest Windows and Linux entries of both engines, with their own sums as the files' sums: nothing is asked that a real one lacks."""

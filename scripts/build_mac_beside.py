@@ -6,6 +6,8 @@
   python3 scripts/build_mac_beside.py b13642               # -> .build/beside/own-llama.cpp-b13642-<commit>-<hash>/
   python3 scripts/build_mac_beside.py 0.33.1 --register    # and its entry in ops/beside-pins.json, which a run needs
 
+  python3 scripts/build_mac_beside.py VERSION --record     # send the facts to the release road through release_programs
+
 The pair is this checkout's own Mac program (scripts/build_yardstick_mac.sh) and a second one from the same commit, by the
 same script and the same Xcode, with that one engine moved and nothing else. The commit is the one the pinned program was
 built from (scripts/mac_build.py). No pin of this checkout moves.
@@ -38,6 +40,7 @@ import bench_setup
 import mac_build
 import mac_program
 import pin_bump
+import release_programs
 import release_watch
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -249,6 +252,20 @@ def register(root, said):
     path.write_bytes(pin_bump.json_edit(pins, data))
 
 
+def record(path, root, folder, said):
+    """Write the same entry as --register with the evidence from both programs, without editing the checkout."""
+    runtime = said["runtime"]
+    version = said[runtime]
+    pinned = pinned_build(root)
+    files = {"yardstick": mac_build.sha256(folder / "yardstick"), "pinned": pinned["program_sha256"]}
+    if runtime == LLAMA:
+        files[LIBRARY] = mac_build.sha256(folder / LIBRARY)
+        pinned[LLAMA] = pinned_llama(root)
+    release_programs.write_record(path, "mac", runtime, version, {
+        "runtime": runtime, "tag": version, "entries": {version: entry_of(said)}, "build": said,
+        "pinned": pinned, "files": {version: {name: {"sha256": digest} for name, digest in files.items()}}})
+
+
 def build(version, root=ROOT, work=None):
     """The program's folder. One that is there and fits the pinned program is not built again."""
     runtime = next((name for name, form in FORM.items() if re.fullmatch(form, version)), None)
@@ -258,7 +275,8 @@ def build(version, root=ROOT, work=None):
     pinned = pinned_build(root)
     place = mac_program.beside_root(root)
     for folder, said in mac_program.own_builds(version, root):
-        if not mac_build.differs(said, pinned) and not bench_setup.damaged(folder, mac_build.FILES):
+        if (all(said.get("pinned", {}).get(k) == pinned[k] for k in ("commit", "program_sha256"))
+                and not mac_build.differs(said, pinned) and not bench_setup.damaged(folder, mac_build.FILES)):
             return folder, said
     if runtime == SWIFT:
         moves = moves_for(version, pinned)
@@ -297,6 +315,8 @@ def build(version, root=ROOT, work=None):
         pack(products, fresh, said)
         bench_setup.program_version(fresh / "yardstick", fresh / "engine-pins.json")
         folder = place / f"own-{runtime}-{version}-{said['commit'][:12]}-{said['program_sha256'][:12]}"
+        if folder.exists():
+            folder = folder.with_name(f"{folder.name}-{pinned['program_sha256'][:12]}")
         fresh.rename(folder)
     return folder, said
 
@@ -307,9 +327,15 @@ def main(argv=None):
     parser.add_argument("--root", type=Path, default=ROOT, help="the checkout whose own Mac program is the pinned side")
     parser.add_argument("--work", type=Path, help="where the build may use some gigabytes")
     parser.add_argument("--register", action="store_true", help=f"write the program's entry into {PINS}")
+    parser.add_argument("--record", action="store_true", help="write the record for the release road")
     args = parser.parse_args(argv)
     try:
+        if args.record:
+            runtime = mac_program.runtime_of_tag(args.version)
+            path = release_programs.destination(args.root, "mac", runtime, args.version)
         folder, said = build(args.version, args.root.resolve(), args.work)
+        if args.record:
+            record(path, args.root, folder, said)
         if args.register:
             register(args.root, said)
     except Stop as exc:

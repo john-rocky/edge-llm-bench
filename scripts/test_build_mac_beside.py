@@ -28,6 +28,7 @@ import mac_build  # noqa: E402
 import mac_beside  # noqa: E402
 import mac_program  # noqa: E402
 import pin_bump  # noqa: E402
+import release_programs  # noqa: E402
 import release_watch  # noqa: E402
 
 LM, NEWER_LM, SWIFT, NEW_SWIFT = "a" * 40, "b" * 40, "1" * 40, "2" * 40
@@ -145,16 +146,19 @@ class Repo(unittest.TestCase):
         for tool in tools.iterdir():
             tool.chmod(0o755)
         clean = {k: v for k, v in os.environ.items() if not k.startswith(("YS_", "DD_", "BENCH_", "GIT_"))}
-        self.enterContext(patch.dict(os.environ, {**clean, "PATH": f"{tools}:{os.environ['PATH']}"}, clear=True))
+        stack = contextlib.ExitStack()
+        self.addCleanup(stack.close)
+        enter = stack.enter_context
+        enter(patch.dict(os.environ, {**clean, "PATH": f"{tools}:{os.environ['PATH']}"}, clear=True))
         self.asked = []
         self.tags = {("mlx-swift", "0.33.1"): NEW_SWIFT, ("mlx-swift", "0.34.0"): NEW_SWIFT, ("mlx-swift-lm", "3.34.0"): NEWER_LM}
         self.manifests = {LM: MINOR.format(".upToNextMinor", "0.33.0"), NEWER_LM: MINOR.format(".upToNextMinor", "0.34.0")}
-        self.enterContext(patch.object(release_watch, "said_by", self.said_by))
-        self.enterContext(patch.object(release_watch, "newest_release", lambda repo: ("3.34.0", None)))
+        enter(patch.object(release_watch, "said_by", self.said_by))
+        enter(patch.object(release_watch, "newest_release", lambda repo: ("3.34.0", None)))
         self.zip = release_zip("b13642")
         self.assets = [{"name": "llama-b13642-bin-macos-arm64.tar.gz"}, {
             "name": "llama-b13642-xcframework.zip", "size": len(self.zip), "digest": f"sha256:{hashlib.sha256(self.zip).hexdigest()}"}]
-        self.enterContext(patch.object(pin_bump, "urlopen", self.urlopen))
+        enter(patch.object(pin_bump, "urlopen", self.urlopen))
 
     def git(self, *args):
         return subprocess.run(["git", "-C", str(self.root), "-c", "user.name=a", "-c", "user.email=a@b", *args], check=True,
@@ -297,6 +301,33 @@ class Build(Repo):
     def commit_more(self):
         (self.root / "ios/BenchmarkApp/Sources/A.swift").write_text("let a = 2\n")
         return self.commit("two")
+
+    def test_record_reuses_the_build_until_the_pinned_program_changes(self):
+        self.pinned()
+        self.assertIn("names no folder release_programs", self.build("9.1.0", "--record")[2])
+        self.assertEqual(self.asked, [])
+        paths = self.root / "ops/local-paths.json"
+        paths.write_text(json.dumps({"release_programs": str(self.work / "records")}))
+        arms = {"mlx-swift-lm": {"mac": {"mlx_swift": "0.33.0", "revision": LM}}, "llama.cpp": {"tag": "b13368"}}
+        (self.root / "environment.lock.json").write_text(json.dumps({"arms": arms}))
+        before = (self.root / builder.PINS).read_bytes()
+        for runtime, tag in ((builder.LLAMA, "b13642"), (builder.SWIFT, "0.33.1")):
+            code, folder, err = self.build(tag)
+            self.assertEqual((code, err), (0, ""))
+            self.asked.clear()
+            with patch.dict(os.environ, FAKE_FAIL="1"):
+                self.assertEqual(self.build(tag, "--record"), (0, folder, ""))
+            self.assertEqual(self.asked, [])
+            entry = builder.entry_of(json.loads((Path(folder) / "BUILD.json").read_text()))
+            self.assertEqual(release_programs.programs(self.root, runtime, tag), {"mac": {tag: entry}})
+            self.assertEqual((self.root / builder.PINS).read_bytes(), before)
+        self.pinned(FAKE_AGAIN=" rebuilt")
+        self.assertIn("another pinned program", release_programs.programs(self.root, runtime, tag)["mac"])
+        code, new, err = self.build(tag, "--record")
+        self.assertEqual((code, err), (0, ""))
+        self.assertNotEqual(new, folder)
+        fresh = release_programs.programs(self.root, runtime, tag)["mac"][tag]
+        self.assertNotEqual(fresh["pinned"], entry["pinned"])
 
     def test_a_new_pinned_program_gets_a_new_second_one(self):
         self.pinned()
