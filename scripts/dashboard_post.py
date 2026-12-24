@@ -1020,6 +1020,7 @@ def sitting_facts(top, dirs, results=None, back=(), less=None):
         "ddp": next((s.get("ddp") for s in payloads if isinstance(s.get("ddp"), dict)), None),
         # a list with its own anchor rows (session_check.NO_ANCHOR_PHASE): what they read at its end
         "own_anchor": next((s["own_anchor"] for s in payloads if s.get("own_anchor")), None),
+        "in_no_table": [(s.get("cells") or "?", s["reason"]) for s in payloads if s.get("spread_only")],
         "units": len(units),
         # a machine of its own (session_check.HOST_PLATFORMS): the runs its job made again, the rows it left out
         "host": any(s.get("platform") in HOST_PLATFORMS for s in payloads),
@@ -1225,6 +1226,8 @@ def commit_message(f, lines_a, lines_b, waived):
         msg += f"; rows left out for a later run this week: {f['left_out']} (`SESSION.json` gate_deferred)"
     if f["skipped"]:
         msg += f"; SKIPPED: {len(f['skipped'])} lines"
+    if f.get("in_no_table"):
+        msg += "; in no table: " + ", ".join(f"{quote_matrix(name)} ({why})" for name, why in f["in_no_table"])
     if f.get("rows_back"):
         msg += "; held back: " + ", ".join(f"{row} ({why})" for row, why in f["rows_back"])
     if f.get("rows_in"):
@@ -3225,7 +3228,7 @@ def measured_since(top, entry):
         if n in entry["dirs"] or n[:10] < day or f"-dashboard-v1-{entry.get('device')}" not in n:
             continue
         x = read_session(os.path.join(top, p)) or {}
-        if (x.get("phase") == "payload" and x.get("admitted") and x.get("device_key") == entry.get("device")
+        if (x.get("phase") == "payload" and (x.get("admitted") or x.get("spread_only")) and x.get("device_key") == entry.get("device")
                 and list_copy.same(x.get("cells"), entry.get("cells_file"), top) and str(x.get("started") or "") > str(entry.get("started") or "")):
             return n
     return None

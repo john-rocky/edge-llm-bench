@@ -338,8 +338,8 @@ class Sections(unittest.TestCase):
         rec = {s: {"model": {"sha256": s}, "conditions": {}} for s in (self.AGAIN, self.MEASURED, "f" * 64)}
         a, b, c = (cloud_week_import.file_of(rec[s]) for s in rec)
         self.assertTrue(a == b != c)
-        records = types.SimpleNamespace(of=lambda row: rec[row])
-        a, b, c = (count_moves.alike([s], records) for s in rec)
+        records = types.SimpleNamespace(of=lambda row: rec[row["model_sha256"]])
+        a, b, c = (count_moves.alike([{"model_sha256": s}], records) for s in rec)
         self.assertTrue(a == b != c)
         a, b, c = (types.SimpleNamespace(file_sha256=s) for s in rec)
         self.assertEqual([check_against._file_status(a, x) for x in (b, c)], [check_against.SAME, check_against.DIFFERS])

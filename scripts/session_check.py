@@ -1095,7 +1095,9 @@ class Check:
         reason = s.get("reason") or ""
         unjudged = (phase == "payload" and verdict == "TIMEOUT" and s.get("admitted") is False
                     and reason == "anchor-short" and self.own_anchor_runs(recs) >= MIN_ANCHOR_RUNS)
-        if s.get("admitted") is False and not unjudged:
+        if s.get("spread_only"):
+            self.note(f"in no table: {short(reason, 160)}")
+        elif s.get("admitted") is False and not unjudged:
             self.add("not-admitted", f"admitted false ({verdict}): {short(reason, 120)}")
         if verdict in ("TIMEOUT", "DEVICE"):
             extra = ""

@@ -7,6 +7,7 @@ makes them (count_moves.py). Synthetic rows and a small tree in a temp dir; no d
 import contextlib
 import csv
 import datetime
+import io
 import json
 import os
 from pathlib import Path
@@ -563,6 +564,107 @@ class Tree(unittest.TestCase):
         self.counted()
         self.assertEqual([[round(x["decode_tps"]) for x in ran] for key, ran in count_moves.phone_rows(self.root) if "reply" in key.campaign], [[100, 100], [140, 140]])
 
+    def night(self, name, day, first, second, mark=True, session=dict(admitted=False, spread_only="x"), build="v1.0.0", threads=4):
+        """A night of a list that runs v1.0.0 beside itself: four launches of each line in turns, whose order changes every round. The first
+        launch of each line builds its caches. The records are the runner's: the second line starts from the release's own folder."""
+        tool = "/data/local/tmp/bench"
+        flat = f"./litert_lm_main --backend=cpu --model_path={tool}/models/org_Model-1B_m.litertlm --max_num_tokens=2048"
+        side = (f"LD_LIBRARY_PATH={tool}/engines/{build} {tool}/engines/{build}/litert_lm_main --backend=cpu "
+                f"--model_path={tool}/engines/{build}/models/org_Model-1B_m.litertlm --max_num_tokens=2048")
+        folder = os.path.join(self.root, "results", "raw", name)
+        os.makedirs(os.path.join(folder, "app-path-android"))
+        for i, (line, speed) in enumerate([("", 900), ("s", 900), ("s", second - 1), ("", first - 1), ("", first), ("s", second), ("s", second + 1), ("", first + 1)]):
+            record = {"schemaVersion": 1, "id": f"{name}-{i}", "runtime": "litert-lm-cpu", "engineVersion": build if line else "v1.0.0",
+                      "engineArtifact": "b" * 64, "task": SHORT, "timestamp": f"2026-12-{day:02}T01:{i:02}:00Z",
+                      "model": {"id": "org/Model-1B", "file": "m.litertlm", "quantization": "int8", "sha256": "a" * 64},
+                      "device": {"modelIdentifier": "Phone", "systemName": "Android"},
+                      "conditions": {"launchID": f"{name}-{i}", "engineCommand": side if line else flat, "threads": threads, "exitCode": 0,
+                                     "roundPlace": {"round": i // 2 + 1}, "cpuMaxFreqMHz": {"big": {"start": 2000, "hw": 2000}},
+                                     "ynnpackRequested": "default", "textCheck": {"status": "PASS"},
+                                     **(dict(engineBuild=build, enableYnnpack=False) if line else {})},
+                      "metrics": {"decodeTokensPerSecond": speed, "promptTokensPerSecond": speed * 10, "promptTokenCount": 19,
+                                  "generatedTokenCount": 100, "coldRun": True, "firstEver": speed == 900, "initialThermalState": "nominal"}}
+            with open(os.path.join(folder, "app-path-android", f"r{i}{f'__beside{build}' if line else ''}_run1.json"), "w") as fh:
+                json.dump(record, fh)
+        if mark:
+            with open(os.path.join(folder, count_moves.SPREAD), "w") as fh:
+                fh.write("one version beside itself\n")
+        if session:
+            with open(os.path.join(folder, "SESSION.json"), "w") as fh:
+                json.dump(session, fh)
+
+    def spread(self):
+        """What two measurements and what two launches of the night's row did: {when: [(middle, middle)]}, [size]"""
+        self.counted()
+        place = ("Phone", "CPU", "LiteRT-LM", "short", "decode")
+        found = count_moves.count(count_moves.measurements(self.root)).get(place, {})
+        launches = count_moves.neighbours(self.root)
+        return {when: [(a["median"], b["median"]) for a, b in pairs] for when, pairs in found.items()}, \
+            [round(size, 1) for where, them in launches.items() if where[:5] == place for _, size, _ in them]
+
+    def test_a_version_beside_itself_counts_for_the_spread_alone(self):
+        """The two lines of a row are two measurements of one night, and their launches are neighbours. The summary has no row of them."""
+        self.night("2026-12-01-dashboard-a", 1, 100, 110)
+        first = [round(changed.swing(dict(median=a), dict(median=b)), 1) for a, b in zip((109, 99, 100, 110, 111), (99, 100, 110, 111, 101))]
+        self.assertEqual(self.spread(), ({"one night": [(100, 110)]}, first))
+        with patch.object(count_moves.build_summary, "ROOT", self.root):      # the checkout whose records are counted is this one
+            self.assertEqual(self.spread(), ({"one night": [(100, 110)]}, first))
+        self.night("2026-12-03-dashboard-b", 3, 105, 120)
+        found, launches = self.spread()
+        self.assertEqual(found, {"one night": [(100, 110), (105, 120)], "next night": [(100, 105), (110, 105)]})
+        self.assertEqual(len(launches), 10)
+        self.assertEqual(self.rows, [])
+        self.assertEqual({r["only_spread"] for r in count_moves.rows_of(self.root)}, {True})
+
+    def test_a_version_beside_itself_shows_what_the_folder_does_and_whether_launches_lean(self):
+        """Each pair of launches that built no cache: how many times as fast from the folder of its own, and whether the second one was the faster."""
+        self.counted()
+        self.night("2026-12-01-dashboard-a", 1, 100, 110)
+        rows = count_moves.phone_rows(self.root)
+        found = count_moves.folders(rows)
+        self.assertEqual(list(found), [("Phone", "CPU", "LiteRT-LM", "reply 1")])
+        self.assertEqual([round(ratio, 3) for _, ratio in found["Phone", "CPU", "LiteRT-LM", "reply 1"]["decode"]], [round(a / b, 3) for a, b in ((109, 99), (110, 100), (111, 101))])
+        self.assertEqual([way for _, way in count_moves.directions(rows)["Phone", "reply 1"]["decode"]], [-1, 1, -1])
+        self.assertEqual(count_moves.phone_rows(self.root, since="2026-12-02"), [])
+
+    def test_such_a_night_is_counted_with_the_other_nights_of_its_version(self):
+        self.sitting("2026-12-01-dashboard-a", 1, 1, 80, runtime="litert-lm-cpu")
+        for i in range(5):          # the run's record as the runner writes it for the row that the night repeats
+            path = os.path.join(self.root, self.rows[i]["source"])
+            with open(path, "w") as fh:
+                json.dump({"conditions": {"threads": 4, "ynnpackRequested": "default", "engineCommand": "./litert_lm_main --backend=cpu "
+                                          "--model_path=/data/local/tmp/bench/models/org_Model-1B_m.litertlm --max_num_tokens=2048"},
+                           "model": {"sha256": "a" * 64}}, fh)
+            self.rows[i].update(harness_stamp="", context_tokens="")
+        self.night("2026-12-03-dashboard-b", 3, 100, 110)
+        self.assertEqual(self.spread()[0], {"one night": [(100, 110)], "next night": [(80, 100)]})
+
+    def test_which_nights_of_a_version_beside_itself_count(self):
+        """One by hand counts; one that the job refused, or whose session cannot be read, does not, and neither does a list without the mark:
+        its second line is a release beside the pinned one, and no summary row stands for it here."""
+        for want, how in ((1, dict(session=None)), (0, dict(session=dict(admitted=False, reason="anchor-collapse"))), (0, dict(mark=False))):
+            with self.subTest(how), tempfile.TemporaryDirectory() as self.root:
+                self.night("2026-12-01-dashboard-a", 1, 100, 110, **how)
+                self.assertEqual(len(self.spread()[0].get("one night", [])), want)
+        with tempfile.TemporaryDirectory() as self.root:
+            self.night("2026-12-01-dashboard-a", 1, 100, 110)
+            with open(os.path.join(self.root, "results", "raw", "2026-12-01-dashboard-a", "SESSION.json"), "w") as fh:
+                fh.write("{")
+            self.assertEqual(self.spread(), ({}, []))
+
+    def test_the_newest_night_counts_although_no_table_has_it(self):
+        self.sitting("2026-12-01-dashboard-a", 1, 1, 80)
+        self.night("2026-12-03-dashboard-b", 3, 100, 110)
+        self.counted()
+        with patch.object(sys, "argv", ["count_moves.py", "--root", self.root]), contextlib.redirect_stdout(io.StringIO()) as said:
+            self.assertEqual(count_moves.main(), 0)
+        self.assertIn("Phone, CPU, LiteRT-LM, short, decode (reply 1): 5 from 1 ", said.getvalue())
+
+    def test_two_versions_in_such_a_night_are_not_one(self):
+        self.night("2026-12-01-dashboard-a", 1, 100, 110, build="v1.1.0")
+        found, launches = self.spread()
+        self.assertEqual((found, len(launches)), ({}, 4))       # each version's own launches follow each other
+
     def test_launches_hours_apart_are_no_neighbours(self):
         self.sitting("2026-12-01-dashboard-a", 1, 1, 100)
         self.rows = self.rows[:4]       # without the run that failed: a launch between two others makes them no neighbours either
@@ -764,88 +866,6 @@ class InTurns(unittest.TestCase):
         said = lambda *some: changed.undecided_words(changed.verdict(list(some), "android", place), list(some))
         self.assertEqual(said(lapped(1)), changed.OVERLAP_WORDS)
         self.assertEqual(said(lapped(1), lapped(2)), changed.OVERLAP_WORDS + " in 2 of 2 sessions")
-
-    def test_three_pairs_of_one_version(self):
-        self.assertAlmostEqual(changed.by_chance(1), 0.25)
-        self.assertAlmostEqual(changed.by_chance(0.1), 0.007)
-
-    def test_a_phone_of_the_bench_asks_for_its_own_limit(self):
-        """At a place where neighbouring launches of one version lie up to 15 % apart."""
-        found = lambda *ratios: self.own(*([self.job(night(n), ratio, start=100) for n, ratio in enumerate(ratios, 1)]))
-        self.assertEqual([found(ratio)["way"] for ratio in (0.8, 0.9, 1.1, 1.2)], [-1, 0, 0, 1])
-        self.assertEqual((found(0.8)["sign"], found(0.8, 0.8)["sign"], found(1.2, 1.2)["sign"]), (0, -1, 1))      # one session decides nothing
-        self.assertEqual((found(0.9, 0.9)["word"], found(0.9)["why"]), (None, changed.RESTLESS_WORDS))      # and is not "the same"
-        self.assertEqual((found(0.8, 0.8, 0.9)["sign"], found(0.8, 0.8, 1.0)["sign"]), (-1, 0))
-        self.assertEqual(found(1.0)["why"], "the middle pair of launches is not more than 5 % apart")
-
-    def test_a_session_is_judged_by_the_limit_known_before_it(self):
-        """A limit that rises takes back nothing that two sessions have called."""
-        slower = [self.job(night(n), 0.8, start=100) for n in (1, 2, 3)]
-        get = lambda days, limits, *keys: [self.own(*days, limit=limits)[k] for k in keys]
-        self.assertEqual(get(slower, (15.0, 15.0, 30.0), "sign", "shown", "limit", "sessions"), [-1, 1, 15.0, 2])
-        self.assertEqual(get(slower[::-1], (30.0, 15.0, 15.0), "sign", "shown", "limit"), [-1, 1, 15.0])          # of the sessions as given
-        self.assertEqual(get(slower[:2], (30.0, 15.0), "sign", "way", "sessions"), [0, -1, 1])
-        self.assertEqual(get(slower[:2], (15.0, 30.0), "sign", "way", "shown"), [0, -1, 0])                 # the second one says nothing, and hides nothing
-        other = self.own(*slower[:2], self.job(night(3), 1.0, start=100), limit=(15.0, 15.0, 30.0))
-        self.assertEqual((other["sign"], other["word"]), (0, 0))                            # a session that shows the same does take it back
-
-    def test_only_pairs_from_a_free_clock_count_on_a_phone_of_the_bench(self):
-        self.assertEqual(self.own(self.job(night(1), 0.7, start=100))["way"], -1)
-        low = self.own(self.job(night(1), 0.7, start=80))
-        self.assertEqual((low["way"], low["word"], low["last"].counted), (0, None, 0))
-
-    def test_what_the_pairs_say_in_a_sentence(self):
-        exact = lambda ratio, n=1, hour=20, rounds=4, first=None: [dict(x, value=1000 * (ratio if x["side"] else 1)) for x in
-                                                                   self.job(night(n, hour), 1, rounds, start=100) if first is None or x["round"] % 2 == first]
-        said = lambda *sessions: changed.turns_words(self.own(*sessions))
-        slower = exact(0.858)
-        self.assertEqual(said(slower), "Not decided yet: slower in 3 of 3 pairs, by 14.2 % in the middle one. One session so far; it takes two.")
-        self.assertEqual(said(exact(0.858, hour=5), exact(0.858, hour=12)), "Not decided yet: slower in 3 of 3 pairs, by 14.2 % in the middle one. "
-                         "2 sessions less than 12 hours apart so far; it takes two further apart.")
-        self.assertEqual(said(slower, exact(0.858, 2)), "Slower: by 14.2 % in the middle pair, in two sessions.")
-        self.assertEqual(said(exact(1.2), exact(1.2, 2), exact(1.2, 3)), "Faster: by 20.0 % in the middle pair, in three sessions.")
-        self.assertEqual(said(exact(0.9)), "Too small to tell: the same version alone moves this much between launches here.")
-        self.assertEqual(said(exact(0.98)), "The same: the middle pair is not more than 5 % apart.")
-        mixed = exact(0.8)
-        mixed[-1]["value"] = 2000
-        self.assertEqual(said(mixed), "No answer: the pairs of launches do not all point the same way.")
-        for rounds, words in ((3, "only 2 pairs count, and it takes 3."), (2, "only 1 pair counts, and it takes 3."), (1, "no pair counts, and it takes 3.")):
-            self.assertEqual(said(exact(0.7, rounds=rounds)), "Not decided: " + words)
-        warm = "No answer: the same version ran first in every pair of launches."
-        self.assertEqual(said(exact(0.7, rounds=9, first=0)), warm)        # the new one second every time: warming up alone looks like this
-
-    def learned(self, *places):
-        """What is known of places: (device, prompt, size of all 40 differences, the days of January they are from)."""
-        return patch.object(changed, "LAUNCHES", {(device, "CPU", "llama.cpp", prompt, "decode", way): [
-            (changed.moment(night(days[i % len(days)])), size, True) for i in range(40)] for device, prompt, size, days, way in places})
-
-    def test_which_way_decides_is_fixed_before_the_session(self):
-        """The pairs decide only where their limit is the smaller one, and only where there is one."""
-        ask = lambda device, task=LONG, way="reply 1", **more: changed.turns_limit((device, "CPU", "llama.cpp", task, "decode"), way, **more)
-        restless = [entry(d, prompt=p, metric="decode", runtime="llama.cpp", sizes=[60.0, 30.0]) for d, p in (("a", "long"), ("b", "long"), ("a", "short"))]
-        days = range(1, 9)
-        with moves(*restless, entry("calm", prompt="long", metric="decode", runtime="llama.cpp")), self.learned(
-                ("a", "long", 12.5, days, "reply 1"), ("a", "short", 14.0, days, "reply 1"), ("b", "long", 30.0, days, "reply 1"),
-                ("calm", "long", 6.0, days, "reply 1")):
-            self.assertEqual([ask(d) for d in ("a", "b", "calm", "none")], [12.5, None, None, None])
-            self.assertEqual((ask("a", SHORT), ask("a", way="reply 2")), (14.0, None))
-            self.assertEqual([ask("a", before=changed.moment(night(day))) for day in (7, 6)], [12.5, None])       # 30 differences, then 25
-
-    def test_a_new_way_of_measuring_waits_for_its_own_count(self):
-        new = lambda n, way="reply 2", both=True: [dict(x, way=way if both or x["side"] else "reply 1") for x in self.job(night(n), 0.7, start=100)]
-        where = "a", "CPU", "llama.cpp", LONG, "decode"
-        with moves(entry("a", prompt="long", metric="decode", runtime="llama.cpp", sizes=[60.0, 30.0])), self.learned(
-                ("a", "long", 12.5, range(1, 9), "reply 1"), ("a", "long", 12.5, (11, 13), "reply 2"), ("a", "long", 12.5, range(1, 9), "reply 3")):
-            self.assertEqual(changed.own_turns([new(20, "reply 1")], *where)["limit"], 12.5)
-            self.assertEqual(changed.turns_missing([new(20, "reply 1")], *where), "")
-            self.assertEqual([changed.pairs_limit(new(day, way), *where) for day, way in ((20, "reply 1"), (5, "reply 1"), (20, "reply 2"))], [12.5, None, None])      # what came later does not count
-            self.assertEqual(changed.turns_missing([new(20)], *where), "Compared session with session. Pairs of launches inside one session decide only "
-                             "after 5 sessions and 30 pairs of one version measured this way; so far 2 and 40.")
-            self.assertIn("so far 1 and 20", changed.turns_missing([new(12)], *where))          # the nights before it
-            self.assertIsNone(changed.pairs_limit(new(20, "reply 3", both=False), *where))       # the two versions were not measured alike
-            self.assertEqual(changed.turns_missing([new(20, "reply 3", both=False)], *where), "")
-        with moves(entry("a", prompt="long", metric="decode", runtime="llama.cpp")):
-            self.assertEqual(changed.turns_missing([new(20)], *where), "")                       # nothing to gain at a calm place
 
     def test_three_pairs_of_one_version(self):
         self.assertAlmostEqual(changed.by_chance(1), 0.25)

@@ -8,6 +8,14 @@ Its rows are copied beside the records as list.cells, without the comments; a li
 named by that copy, results/raw/<campaign>/list.cells, so a record never names a folder of the computer that ran it.
 A reader opens the copy when there is one (ran).
 
+A list can say of itself that its numbers are for nothing but the spread by chance, in a line of its own:
+
+  # only for the spread: one version beside itself
+
+A runner lays its list here as it starts, so the words go beside the records before the first one (SPREAD_ONLY.txt), whoever
+started the run. Such a session is in no table: build_summary.py and the page leave it out like a comparison's (compare.json), and
+the job writes it as not admitted, with these words. Its list has run all the same. count_moves.py alone reads its records.
+
   python3 scripts/list_copy.py lay <list> results/raw/<campaign>       lays the copy when the list needs one, prints the name
                                                                        (BENCH_LIST_LAID=1: a copy that is there stays as it is)
   python3 scripts/list_copy.py old [results/raw/<campaign> ...]        records from before: what would change (all, or these)
@@ -27,6 +35,8 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 COPY = "list.cells"
 PROVENANCE = ("session_provenance.txt", os.path.join("app-path-android", "session_provenance.txt"))
+SPREAD = "SPREAD_ONLY.txt"
+SPREAD_LINE = re.compile(r"^#[ \t]*only for the spread:[ \t]*(\S.*?)[ \t]*$", re.M)
 CELLS_LINE = re.compile(r"^(cells: |session start .* cells=)(.*?)( cooldown=\S+)?$")
 
 
@@ -49,12 +59,25 @@ def public_name(cells, root=ROOT):
     return None
 
 
+def spread_words(cells, root=ROOT):
+    """Why the numbers of a list are only for the spread by chance, in its own words; "" for every other list."""
+    try:
+        with open(os.path.join(root, os.path.expanduser(cells)), encoding="utf-8") as fh:
+            found = SPREAD_LINE.search(fh.read())
+    except (OSError, UnicodeError):
+        return ""
+    return found[1] if found else ""
+
+
 def lay(cells, folder, root=ROOT, more=False):
     """The name a record in `folder` (results/raw/<campaign>) gives the list `cells`, after its copy was laid there when
     it needs one. A copy that is there stays: the file may have changed since the sitting began. `more` (the runner, as it
     starts): rows the copy does not have yet are added, for a second run into the same campaign."""
     path, folder = os.path.normpath(os.path.join(root, os.path.expanduser(cells))), os.path.join(root, folder)
     inside = os.path.relpath(path, root)
+    if words := spread_words(path, root):       # no warning for this one: without the file the run would be in the tables
+        with open(os.path.join(folder, SPREAD), "w", encoding="utf-8") as fh:
+            fh.write(words + "\n")
     try:
         name = public_name(cells, root)
         if name:

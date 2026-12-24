@@ -17,6 +17,7 @@ ROOT = os.path.dirname(SCRIPTS)
 sys.path.insert(0, SCRIPTS)
 import build_summary  # noqa: E402
 import lab_pairs  # noqa: E402
+import list_copy  # noqa: E402
 import measured_files  # noqa: E402
 import run_flags  # noqa: E402
 from render_dashboard import arm_of, load_admission, withdrawn_words  # noqa: E402
@@ -60,6 +61,8 @@ def read(results):
         if not isinstance(session, dict):
             folder.broken.append((_rel(folder, path), "not a readable JSON object"))
             continue
+        if os.path.isfile(os.path.join(os.path.dirname(path), list_copy.SPREAD)):
+            continue        # its records are left out below: no run, no list and no session of this page
         folder.sessions[name] = session
         if not admitted.get(name, True):
             if words := withdrawn_words(session):

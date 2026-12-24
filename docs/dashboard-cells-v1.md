@@ -320,6 +320,24 @@ On the phones a newer release that hangs, crashes or is not there never costs th
 (`CELL_LEFT_OUT` in SKIPPED.txt), for the run, the night or for good
 ([dashboard-recurring-job-v1.md](dashboard-recurring-job-v1.md) §18).
 
+### A list that is only for the spread by chance (2026-12-24)
+
+How far two runs of one version lie apart by chance is measured by running that version beside itself. Such a list says so in a
+line of its own, with the reason in its own words:
+
+```
+# only for the spread: one version beside itself
+```
+
+Its records are published like all others, and no table takes a number from them: not the summary, the leaderboard, the dashboard, a
+chart or the page. The mark goes with the run, not with the name of the list or with who started it: the runner writes the words
+beside the records before the first one (`results/raw/<campaign>/SPREAD_ONLY.txt`, `scripts/list_copy.py`), and
+`scripts/build_summary.py` leaves such a folder out as it leaves out a comparison's (`compare.json`). When the job ran the list and its
+anchor was good, `SESSION.json` says `"admitted": false` with these words as the reason and again under `spread_only`; the list has run
+for this week all the same. With a bad anchor it is a refused run like any other. A row of it without a number, or one that the check
+holds back, waits for the list's next turn: in a list of its own, without the mark, it would be in the tables. Only
+`scripts/count_moves.py` reads these records.
+
 ### MLX in two versions in one session (mlx-lm, 2026-12-23)
 
 The `mlx-lm` arm runs Python MLX (mlx, mlx-metal, mlx-lm) on the Mac GPU through `scripts/mlxlm_mac.py`, so a newer

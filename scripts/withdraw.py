@@ -14,7 +14,8 @@ A folder without that file gets one with these two alone. No record and no log i
 regression watch read "admitted"; the page says why where no other session has the number. results/summary marks the runs as
 "withdrawn" (run_flags) when it is built next, so what reads it alone counts them no more either. A session of this week that is
 taken out makes its list due again; a lab session, which is paid for each time, waits for its next turn. --undo puts back what
-"before" says.
+"before" says. A session that is only for the spread by chance ("spread_only", scripts/list_copy.py) is in no table to begin with:
+taken out, it does not count for the spread either.
 
 One commit on top of origin/main, made without the working tree and pushed at once, with the checks of a post: the session check
 finds nothing new but that the session is not admitted, and the repository's hooks read the reason, which is public. It waits
@@ -95,9 +96,12 @@ def out_text(text, name, why, day):
     doc = session_of(text, name)
     if gone := doc.get("withdrawn"):
         raise Refused(f"{name} was withdrawn on {gone.get('day')} already: {gone.get('why')}")
-    if doc.get("admitted", True) is not True:
+    spread = doc.get("spread_only")
+    if doc.get("admitted", True) is not True and not spread:
         raise Refused(f"{name} is in no table anyway: {doc.get('reason') or doc.get('verdict') or 'it was not admitted'}")
     before = {"admitted": doc["admitted"]} if "admitted" in doc else {} if text else {"file": False}
+    if spread:      # empty, not gone: --undo gives every name its place back
+        doc["spread_only"], before["spread_only"] = "", spread
     return written({**doc, "admitted": False, "withdrawn": {"day": day, "why": why, "before": before}}, text)
 
 
@@ -113,6 +117,8 @@ def back_text(text, name):
         doc["admitted"] = gone["before"]["admitted"]
     else:
         doc.pop("admitted", None)
+    if "spread_only" in gone["before"]:
+        doc["spread_only"] = gone["before"]["spread_only"]
     return written(doc, text)
 
 
@@ -260,7 +266,7 @@ def chosen(top, tip, name, others, args):
     for n in others if args.sitting else ():
         text = read(top, tip, n)
         doc = session_of(text, n)
-        if doc.get("withdrawn") if args.undo else not doc.get("withdrawn") and doc.get("admitted", True) is True:
+        if doc.get("withdrawn") if args.undo else not doc.get("withdrawn") and (doc.get("admitted", True) is True or doc.get("spread_only")):
             texts[n] = text
     return texts
 

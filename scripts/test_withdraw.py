@@ -136,6 +136,29 @@ class Withdraw(unittest.TestCase):
                 self.assertIs(json.loads(out)["admitted"], False)
                 self.assertEqual(withdraw.back_text(out, NAME), text or None)
 
+    def test_a_session_that_is_only_for_the_spread(self):
+        """It is in no table, and without a withdrawal its records count for the spread by chance: taken out, for nothing, and its list is due again."""
+        one = "2030-01-02-dashboard-v1-s26-spread-android"
+        self.published(one, session(one, **dashboard_job.spread_session(True, "ok", "one version beside itself"), runner_exit=0))
+        before = self.main_has(one)
+
+        def counts():
+            self.git("merge", "-q", "--ff-only", "origin/main")
+            doc = json.loads(self.main_has(one))
+            read = night_report.load_sessions(datetime.datetime(2026, 12, 20), str(self.top))
+            with mock.patch.object(dashboard_job, "ROOT", str(self.top)):
+                seen = [{"campaign": f"results/raw/{one}", "platform": "android", "device": "S", "timestamp": "2030-01-02T04:00:00Z"}]
+                ran = dashboard_job.device_sessions({"devices": {"s26": {"platform": "android", "identifier": "S"}}}, seen, {f"results/raw/{one}": doc["admitted"]})
+            return doc["admitted"], bool(doc["spread_only"]), read[one]["admitted"], len(ran["s26"])
+        self.assertEqual(counts(), (False, True, True, 1))
+        self.run_it(one, "--why", WHY, typed=one)
+        self.assertEqual(counts(), (False, False, False, 0))
+        self.refused(one, "--why", WHY, words="already", typed=one)
+        self.run_it(one, "--undo", typed=one)
+        self.assertEqual(self.main_has(one), before, "byte for byte as before")
+        self.run_it(NAME, "--why", WHY, "--sitting")
+        self.assertEqual(counts()[1], False, "--sitting takes it too")
+
     def test_a_folder_without_a_session_file(self):
         self.run_it(BY_HAND, "--why", WHY, typed=BY_HAND)
         self.assertEqual(sorted(json.loads(self.main_has(BY_HAND))), ["admitted", "withdrawn"])

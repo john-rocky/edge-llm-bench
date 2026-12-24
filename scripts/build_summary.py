@@ -32,6 +32,7 @@ import cpu_library  # noqa: E402
 import beside_failures  # noqa: E402
 import device_system  # noqa: E402
 import lab_pairs  # noqa: E402
+import list_copy  # noqa: E402
 import run_flags  # noqa: E402
 import same_way  # noqa: E402
 import stored_reply  # noqa: E402
@@ -171,11 +172,12 @@ def campaign_dir_of(f, raw_dirs=None):
 
 
 def comparison_campaign_of(f, cache):
-    """Find a comparison manifest even when a caller supplies its raw dir directly."""
+    """The campaign dir of a record that is in no table: a comparison's (its manifest) or one whose list is only for the spread by
+    chance (list_copy.SPREAD). Found even when a caller supplies its raw dir directly."""
     directory = os.path.dirname(os.path.abspath(f))
     parents = []
     while directory not in cache:
-        if os.path.isfile(os.path.join(directory, "compare.json")):
+        if any(os.path.isfile(os.path.join(directory, name)) for name in ("compare.json", list_copy.SPREAD)):
             cache[directory] = directory
             break
         parent = os.path.dirname(directory)
@@ -1102,14 +1104,15 @@ def with_record(row, key):
     return {**row, "source_record": key, **last}
 
 
-def build_device(raw_dirs=None, out_dir=None):
+def build_device(raw_dirs=None, out_dir=None, every=False):
     """Public device-runs.csv: ordinary device rows under this tree's results/raw
-    or the --raw-dir dirs, written into results/summary or --out-dir."""
+    or the --raw-dir dirs, written into results/summary or --out-dir. `every`: with the
+    campaigns that are in no table (comparison_campaign_of), for a reader of its own."""
     target_out = OUT if out_dir is None else out_dir
     os.makedirs(target_out, exist_ok=True)
     rows = committed_rows(left_out_records(ROOT)) if raw_dirs is None else []
     screens = {}    # campaign dir -> its text_screen.json (text_screen_of)
-    for f, d, key in iter_device_records(raw_dirs=raw_dirs, with_source_key=True, exclude_comparisons=True):
+    for f, d, key in iter_device_records(raw_dirs=raw_dirs, with_source_key=True, exclude_comparisons=not every):
         row = device_row(f, d, screens, raw_dirs=raw_dirs)
         if row is not None:
             rows += launch_pass_rows(with_record(row, key), d)
@@ -1214,6 +1217,9 @@ def main(argv=None):
             f"time with `python3 scripts/build_summary.py`.\n\n"
             f"- `quality.csv` — {qn} GSM8K report rows (all historical schema variants normalized)\n"
             f"- `device-runs.csv` — {dn} per-run device records (speed / memory / energy cells)\n"
+            f"- `own-past.json` — for {pn} cells, which of a runtime's own runs may be compared with each other, and why the others may not\n"
+            f"- `{beside_failures.NAME}` — {bn} rows of a newer release that failed beside a pinned run that counts\n"
+            f"  (`scripts/beside_failures.py`; what a phone's campaign says of it, in fixed words)\n"
             f"- `history.csv` — {hn} regression verdicts flattened from "
             "`results/regression-reports/*/verdicts.json`\n\n"
             + table +

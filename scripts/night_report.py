@@ -1589,7 +1589,8 @@ def load_sessions(since, top=None):
             continue
         d = read_json(f, {})
         if when(d.get("ended")) and when(d["ended"]) >= since:
-            out[name] = dict(d, at=when(d["ended"]), cells=own.get(f"results/raw/{name}", d.get("cells")))
+            # a list that is only for the spread by chance has run, though no table takes its numbers
+            out[name] = dict(d, at=when(d["ended"]), cells=own.get(f"results/raw/{name}", d.get("cells")), admitted=bool(d.get("admitted") or d.get("spread_only")))
     return out
 
 

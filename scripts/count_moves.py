@@ -31,18 +31,28 @@ cache, no more than 3 hours lie between them, and neither is known to have begun
 counts and nobody has to run anything for them: a page that shows two versions counts them from the records when it is built, and
 changed.turns_limit reads a limit from the nights before the session that is judged. This tool prints where they stand.
 
+A list can run one version beside itself: every row twice, from the version's own folder and from the folder a newer release would run
+in, in turns, and marked as only for the spread (list_copy.py). No table has a number of such a night and the summary has no row of it;
+its records are read here from their own folder, when the job found its anchor good or no job ran it. The two lines of one row are two
+measurements of one night, and their launches are each other's neighbours: that the second one stands on a beside= line and starts from
+the other folder is what the night is made to compare, so neither tells the two apart here (its command is read as the first one's).
+
 A phone of the device lab counts under its own name ("... (DDP ...)"), apart from the bench's own phone of that model: it is
 another unit of the model each time.
 
-Reads results/summary/device-runs.csv, the admission of the sessions and the raw records the rows name. The counted runs are
+Reads results/summary/device-runs.csv, the records of the nights it leaves out as only for the spread, the admission of the sessions and
+the raw records the rows name. The counted runs are
 render_leaderboard.arm_row's: each run is given to it alone (of a Windows launch of several passes the row that stands for it,
 bench_common.launch_rows), so no second selection is written here. Not a CI check: the
 file keeps its day while the records grow. Count again after a new device, and about once a month.
 """
 import argparse
 import collections
+import contextlib
 import csv
 import datetime
+import glob
+import io
 import itertools
 import json
 import math
@@ -50,6 +60,7 @@ import os
 import re
 import statistics
 import sys
+import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
@@ -57,7 +68,9 @@ import changed  # noqa: E402
 import measured_files  # noqa: E402
 import run_flags  # noqa: E402
 from bench_common import launch_rows  # noqa: E402
+import build_summary  # noqa: E402
 from build_summary import keyed_jsonl  # noqa: E402
+from list_copy import SPREAD  # noqa: E402
 from regression_watch import harness_of, load_admission  # noqa: E402
 from render_dashboard import ctx_key  # noqa: E402
 import lab_pairs  # noqa: E402
@@ -90,10 +103,51 @@ def compared(row):
             and bool(row["engine_version"]) and bool(row["decode_tps"] or row["prefill_tps"]) and timestamp(row) is not None)
 
 
+def beside(r):
+    return "_beside" in os.path.basename(r["source"])
+
+
 def cell(r):
-    """One configuration at one version: what two measurements must share before their records are asked (alike)."""
+    """One configuration at one version: what two measurements must share before their records are asked (alike). Where a version ran beside
+    itself, both of its lines are that configuration."""
     return (r["platform"], r["device"], r["runtime"], r["engine_version"], r["engine_artifact"], r["model_id"], r["task"],
-            ctx_key(r["context_tokens"]), r["prompt_version"], r["harness_stamp"], "_beside" in os.path.basename(r["source"]))
+            ctx_key(r["context_tokens"]), r["prompt_version"], r["harness_stamp"], beside(r) and not r.get("only_spread"))
+
+
+def spread_rows(root):
+    """The rows of the runs whose list is only for the spread by chance, as the summary would have them, each marked `only_spread`. A run
+    that the job refused is out; one by hand has no SESSION.json and is in, like every other run by hand."""
+    folders = []
+    for path in sorted(glob.glob(os.path.join(root, "results", "raw", "*", SPREAD))):
+        try:
+            with open(os.path.join(os.path.dirname(path), "SESSION.json"), encoding="utf-8") as fh:
+                session = json.load(fh)
+        except FileNotFoundError:
+            session = {"spread_only": True}
+        except ValueError:
+            session = {}
+        if session.get("spread_only"):
+            folders.append(os.path.dirname(path))
+    rows = []
+    for folder in folders:
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
+            path, _ = build_summary.build_device(raw_dirs=[folder], out_dir=tmp, every=True)
+            with open(path, newline="") as fh:
+                found = list(csv.DictReader(fh))
+        name = os.path.join("results", "raw", os.path.basename(folder))
+        for r in found:
+            inside = os.path.relpath(r["source"], name) if r["source"].startswith(name + os.sep) else r["source"]
+            rows.append(dict(r, campaign=name, source=os.path.join(name, inside), only_spread=True))
+    return rows
+
+
+def rows_of(root, until=None, since=None):
+    """Every row that counts here, from the day `since` up to the day `until`: the summary's of the admitted sessions, and spread_rows."""
+    admitted = load_admission(root)
+    with open(os.path.join(root, "results", "summary", "device-runs.csv"), newline="") as fh:
+        for r in itertools.chain((r for r in csv.DictReader(fh) if admitted.get(r["campaign"], True)), spread_rows(root)):
+            if compared(r) and (since or "") <= r["timestamp"][:10] <= (until or "9"):
+                yield r
 
 
 class Records:
@@ -114,6 +168,14 @@ class Records:
         return found[row["source_record"]] if source.endswith((".jsonl", ".jsonl.attempt1")) else found
 
 
+def from_own_folder(text):
+    """The command of a version's second line as its first one has it: run_cell.py starts a beside= line from the release's own folder,
+    <DEV_DIR>/engines/<release>, with the caches in a models folder there."""
+    text = text and re.sub(r"(?:(?<=^)|(?<=\s))LD_LIBRARY_PATH=\S+ ", "", text)
+    text = text and re.sub(r"(/data/local/tmp/[^/\s]+)/engines/[^/\s]+/models/", r"\1/models/", text)
+    return text and re.sub(r"/data/local/tmp/[^/\s]+/engines/[^/\s]+/(?=[^/\s]+(?:\s|$))", "./", text)
+
+
 def command(text):
     """A recorded command without the dated folder of the job that ran it (the Windows laptop's), which is no setting, and
     without run_cell.GUESSING_OFF's words: they name the default the runs before them had."""
@@ -128,8 +190,13 @@ def alike(rows, records):
         rec = records.of(r)
         cond, model = rec.get("conditions") or {}, rec.get("model") or {}
         d = {k: cond.get(k) for k in SETTINGS}
-        d["engineCommand"] = command(d["engineCommand"])
-        d["launches"] = [command(x.get("engineCommand")) for x in cond.get("launches") or []]
+        said = command
+        if r.get("only_spread") and beside(r):
+            said = lambda text: command(from_own_folder(text))
+            d["engineBuild"] = None if d["engineBuild"] == r["engine_version"] else d["engineBuild"]
+            d["enableYnnpack"] = d["enableYnnpack"] or None      # said of a second line alone
+        d["engineCommand"] = said(d["engineCommand"])
+        d["launches"] = [said(x.get("engineCommand")) for x in cond.get("launches") or []]
         if isinstance(d["nativeBenchmark"], dict):          # what the run measured stands in it too
             d["nativeBenchmark"] = {k: v for k, v in d["nativeBenchmark"].items() if "easur" not in k}
         settings.add(json.dumps(d, sort_keys=True))
@@ -162,12 +229,9 @@ def side(rows):
 
 def measurements(root, until=None):
     """(configuration at one version, its measurements, oldest first), for every configuration measured more than once."""
-    admitted, records = load_admission(root), Records(root)
-    groups = collections.defaultdict(lambda: collections.defaultdict(list))
-    with open(os.path.join(root, "results", "summary", "device-runs.csv"), newline="") as fh:
-        for r in csv.DictReader(fh):
-            if admitted.get(r["campaign"], True) and compared(r) and (not until or r["timestamp"][:10] <= until):
-                groups[cell(r)][r["campaign"]].append(r)
+    records, groups = Records(root), collections.defaultdict(lambda: collections.defaultdict(list))
+    for r in rows_of(root, until):
+        groups[cell(r)][r["campaign"], bool(r.get("only_spread") and beside(r))].append(r)      # a second line is a measurement of its own
     for key, by_campaign in groups.items():
         if len(by_campaign) > 1:
             found = [dict(at=min(map(timestamp, rows)), alike=alike(rows, records), side=side(rows)) for rows in by_campaign.values()]
@@ -237,18 +301,16 @@ def phone_rows(root, until=None, since=None):
     one of its counted runs."""
     if not os.path.exists(os.path.join(root, "results", "summary", "device-runs.csv")):
         return []
-    admitted, records, cells, out = load_admission(root), Records(root), collections.defaultdict(dict), []
-    with open(os.path.join(root, "results", "summary", "device-runs.csv"), newline="") as fh:
-        for r in csv.DictReader(fh):
-            if r["platform"] == "android" and "(DDP" not in r["device"] and admitted.get(r["campaign"], True) and compared(r) \
-                    and changed.runtime(r["runtime"]) and (since or "") <= r["timestamp"][:10] <= (until or "9"):
-                key = Row(r["campaign"], r["device"], r["runtime"], r["engine_version"], r["engine_artifact"], r["model_id"], r["model_file"],
-                          r["task"], ctx_key(r["context_tokens"]), harness_of([r]), "_beside" in os.path.basename(r["source"]))
-                try:
-                    started = (records.of(r).get("conditions") or {}).get("launchID") or r["timestamp"]
-                except (OSError, ValueError, KeyError):      # a record that is cut off or not there: it is left out here, too
-                    continue
-                cells[key].setdefault(started, []).append(r)
+    records, cells, out = Records(root), collections.defaultdict(dict), []
+    for r in rows_of(root, until, since):
+        if r["platform"] == "android" and "(DDP" not in r["device"] and changed.runtime(r["runtime"]):
+            key = Row(r["campaign"], r["device"], r["runtime"], r["engine_version"], r["engine_artifact"], r["model_id"], r["model_file"],
+                      r["task"], ctx_key(r["context_tokens"]), harness_of([r]), beside(r) and not r.get("only_spread"))
+            try:
+                started = (records.of(r).get("conditions") or {}).get("launchID") or r["timestamp"]
+            except (OSError, ValueError, KeyError):      # a record that is cut off or not there: it is left out here, too
+                continue
+            cells[key].setdefault(started, []).append(r)
     for key, launches in cells.items():
         regime = headline_regime("android", key.task, arm_row([r for rows in launches.values() for r in rows]))
         ran = []
@@ -361,7 +423,7 @@ def main():
     until = kept["until"] if kept else args.until
     if not until:
         with open(os.path.join(args.root, "results", "summary", "device-runs.csv"), newline="") as fh:
-            until = max(r["timestamp"][:10] for r in csv.DictReader(fh))
+            until = max(r["timestamp"][:10] for r in itertools.chain(csv.DictReader(fh), spread_rows(args.root)))
     every = list(measurements(args.root, until))
     found, thin = places(count(every)), thin_limits(thin_pairs(every))
     print("device, processor, runtime, prompt, speed: comparisons (counted), runs apart, over 1 %, over 5 %, limit of one night | "

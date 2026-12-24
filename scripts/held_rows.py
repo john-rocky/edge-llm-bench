@@ -78,6 +78,7 @@ RUNTIME_VARIANT = re.compile(r"-(?:ynnpack|xnnpack)$")
 SIDE_ARMS = ("litert-lm-npu", "litert-lm-cpu-ynnpack", "litert-lm-cpu-xnnpack")
 OPEN = ("again", "person")
 DOWN_WHY = "the release failed as a whole in this run; its next run is judged by itself"
+SPREAD_WHY = "the run is only for the spread by chance; its list runs again as a whole"
 ANCHOR_RUNS = 2         # good launches of the anchor row that a session is admitted with (schedule.json min_anchor_runs)
 
 
@@ -588,6 +589,8 @@ def row_entry(row, dirs, number=prompt_speed, now=None, counted=gave_number):
          "status": "again" if row.repeat else "person", "lines": row.lines, "unrun": row.unrun, "exits": sorted(row.exits)}
     if row.down:
         close(e, "back", DOWN_WHY, now)
+    elif payload(dirs).session.get("spread_only"):      # measured again by itself it would be in the tables
+        close(e, "back", SPREAD_WHY, now)
     return e
 
 

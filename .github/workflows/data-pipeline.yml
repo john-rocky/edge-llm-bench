@@ -86,6 +86,9 @@ jobs:
       - name: "a sitting's list in its public record: the name, the copy of its rows, the readers (no network, no device)"
         if: ${{ !cancelled() }}
         run: python scripts/test_list_copy.py
+      - name: a list that is only for the spread by chance runs, is published and gives no table a number (made-up phone and records; no network)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_spread_only.py
       - name: the monthly long-input lists (no network, no device)
         if: ${{ !cancelled() }}
         run: python scripts/test_long_inputs.py
