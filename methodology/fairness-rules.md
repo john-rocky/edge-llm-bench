@@ -401,7 +401,7 @@ that passed every timing check.
   `text_check` by the table above (`FAIL:` / `MARKED:<flags>` / `PASS:screen`; `docs/session-check-v1.md`, "The text
   screen").
 
-## 13. Android CPU caps above 15 % exclude runs unless the start was free, the input qualifies or the arm uses an accelerator  <!-- slug: cpu-cap-rule -->
+## 13. The 15 % limit on Android CPU clock drops and its exceptions  <!-- slug: cpu-cap-rule -->
 
 A phone can lower a CPU cluster's frequency ceiling (`scaling_max_freq`) during a run while
 the thermal status stays at 0. The ceiling can recover before the next check. Sample throughout the launch and use every CPU list the process reports, because an engine can change its own affinity.
@@ -638,10 +638,9 @@ pass, its second.
   with `(mean of repetitions)`, `(first repetition only)` or `(one repetition only)`, and the regression watch does not compare it with the others.
 - The CPU cap of a run (cpu-cap-rule) is read over the whole launch: on a record of five repetitions the fall it states
   can lie after the counted one.
-- The spread gate (`scripts/cell_gate.py`, 5 %, one re-run) reads the generation rate of the record, so the counted repetition.
-  It does not read the prompt rate. A phone's CPU cells are not under its 5 %: the clock can vary between launches,
-  and a re-run as one block no longer alternates with the engine beside it. They run again when a launch falls to half the
-  level of the others (`COLLAPSE`). On Android a cell that reads less than half of what it read in its last weekly session, on
+- The spread gate (`scripts/cell_gate.py`) reads decode rates. Android CPU cells and counted text passes skip the 5 % spread
+  test. With at least two eligible rates, they trigger `COLLAPSE` if the minimum is under half the median or the median is
+  under half the maximum. The runner retries a flagged cell once when retries are enabled. On Android a cell that reads less than half of what it read in its last weekly session, on
   the same phone and with the same version, runs again once too (`LEVEL`).
 - Not under this rule: the Mac and iPhone rows (§16.1: passes 2 to 4 of one launch on one loaded engine, for every runtime of
   the app). LiteRT-LM does so since 2026-12-23 (harness stamp `+litert-one-engine`): the app loads the model once with the

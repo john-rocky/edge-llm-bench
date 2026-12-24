@@ -144,8 +144,8 @@ exactly the three new ids — expected until the Apple binaries are rebuilt.
    phone refuses the headless launch (it cost the E4B LiteRT cell on
    2026-09-05). Set `BENCH_UDID` (`./bench doctor` warns that 7 devices are
    visible). Check the devices' hold files before starting.
-4. Check storage separately from working memory. The full set
-   needs about 28 GB on an Android device (models plus LiteRT's XNNPACK
+4. Check storage separately from working memory. The original set
+   needed about 28 GB on an Android device (models plus LiteRT's XNNPACK
    caches) and about 35 GB of app storage on the iPhone (staged files plus
    in-app MLX downloads). Use the split Android lists when space is tight.
 5. Budget about half a day per platform including downloads; cooldowns
@@ -199,9 +199,10 @@ for an iPhone MLX E4B row (open question 6). The LiteRT E4B retake in the same
 session ran hot again (both captures HOT, retry kept at 14–15 tok/s in fair),
 so the phone's E4B LiteRT figure is a fair-state number until a cooler sitting.
 
-When an Android LiteRT-LM launch builds the model’s cache for a backend, the summary keeps
-its records and marks them `first_ever=True`. The usual speed calculation skips those passes
-so cache construction does not count as inference. See [GPU memory and VmRSS](../methodology/android.md#gpu-memory-and-vmrss).
+For Android LiteRT-LM, a missing cache marker can flag a launch as `firstEver`.
+The summary also checks the engine’s cache report and, on the CPU, the stored log.
+It keeps all passes of a cache build and marks them `first_ever=True`.
+The usual speed calculation skips those passes. See [GPU memory and VmRSS](../methodology/android.md#gpu-memory-and-vmrss).
 The Android llama.cpp rows run at `n_ctx` 4096, their
 standing setting, while the LiteRT rows run at each bundle's default context
 — both recorded per run (`conditions.contextTokens`); decode on a
@@ -940,10 +941,11 @@ Check the separate model file size limit in `models/tracked-models.json`.
 A cell's runs on Android carry `cpu-capped` when the clock ceiling of a CPU the engine ran on
 fell below its hardware maximum during the run (since 2026-10-07,
 `methodology/fairness-rules.md` §13 cpu-cap-rule). For short-chat and all other tasks
-on CPU arms outside the long-input exception below, a run that started at or above 95 % of the hardware maximum counts at any fall. For a lower or unknown start, apply the following depth test.
-A run whose ceiling fell at most 15 % (summary `cpu_cap_drop_pct`, the line
-`render_leaderboard.CPU_CAP_MAX_DROP_PCT`) pools, and the cell's number carries
-`◇ cpu-capped ≤15 % (k of N runs)`; a run past it stays out. A cell left with no other run shows the
+on CPU arms outside the long-input exception below, a flagged run that started at or above 95 %
+of the hardware maximum passes the cap check at any drop. For a lower or unknown start the
+recorded drop must be at most 15 % (summary `cpu_cap_drop_pct`, limit
+`render_leaderboard.CPU_CAP_MAX_DROP_PCT`). Without a free start or an exception, a missing drop fails this test.
+The cell marks counted caps. If the cap alone keeps all runs out, the cell shows the
 middle of these runs with a note and in no order (before 2026-12-23 it showed no number). The detail table's
 `cpu capped >15 %` and `cpu capped, counted` columns count both kinds (`—` = caps not read,
 records before 2026-10-07). The Android NPU and GPU arms count a capped run at any fall
@@ -993,16 +995,13 @@ then every pinned lib on the phone, and any mismatch stamps `unknown (…)`
 with the lib named. Records carry `engineVersion: b11469-snapdragon`,
 `engineArtifact` = the tool's sha256 and `conditions.engineBuild`.
 
-Pin. `environment.lock.json` stays at b8999 and the CPU arm keeps it.
-`b11469-snapdragon` is a standing side build for the NPU and GPU arms, not a
-one-off comparison build (the b10903 witness entry is one of those); moving
-the lock's pin is a separate decision. Since 2026-12-23 the rows of these arms
-run the Snapdragon build of the pinned release: their lists had stayed at
-b11469 while the pin went to b12986 and b13368. `scripts/validate_cells.py
+Pin. In October the CPU pin was b8999. The NPU and GPU lists stayed at `b11469-snapdragon`
+while the pin moved to b12986 and b13368. On 2026-12-23 these rows moved to the Snapdragon build
+of the pinned release, `b13368-snapdragon`. `scripts/validate_cells.py
 --check-builds` (CI) stops a list that runs with another build and gives no
 reason, and `--check-builds --write` moves the rows when the pin moves.
 
-From 2026-12-26 the regular GPU rows use `b13642-snapdragon`, with the exceptions below. The release includes Qualcomm's own
+The regular GPU rows use `b13642-snapdragon`, with the exceptions below. Its asset holds Qualcomm's own
 prompt kernels for this GPU (`lib/libadreno-opencl-kernels.so`, in the release's assets from b13400 on;
 `docs/backend/OPENCL.md` at b13642). Its entry in `android/engine-pins.json` pins that library too. The
 engine's log does not say at our settings whether it was loaded, so the runner looks into the engine's
@@ -1605,8 +1604,9 @@ files, under their own model id.
 - Cells: `matrices/q06-candidate-ios.cells`, `matrices/q06-candidate-mac.cells`, `matrices/q06-candidate-android-gpu.cells`
   and `matrices/q06-candidate-android-cpu.cells`: each the platform's session anchor row of `dashboard-text-v1.cells`,
   then the current file and the candidate in pairs with the same options (GPU short-chat, 1K, native 1024x256; CPU
-  short-chat, 1K), the current file's rows byte-identical to their page source. Android is split by backend so each
-  sitting has an hour budget. The six-row file took 57 min on the S26. Each pair runs in one session. The Mac sitting runs the yardstick built with the entry
+  short-chat, 1K), using the dashboard rows of the time. Android is split by backend to keep sessions short.
+  The morning’s six test rows and anchor took 57 min on the S26.
+  Each pair runs in one session. The Mac session runs the yardstick built with the entry
   (`DD_MAC=.build/dd-mac-q06cand`).
 - Reading: the candidate counts as no slower only if, in the same set of runs, warm decode and prefill stay within
   −3 % of the current file on every device and backend, and both files pass the text check.
@@ -1708,7 +1708,8 @@ Every Android llama.cpp Gemma 4 prompt-task row before 2026-10-19 ran with think
 other arm runs Gemma 4 off (methodology/fairness-rules.md §1, `budget-mode-rule`). `llama-cli … -st`
 hands a template that can think `enable_thinking = true` unless told otherwise (b11721 and b11469 help:
 `--reasoning` defaults to `auto`, "detect from template"), and the Gemma 4 GGUF template's own default
-(off) never applied. On the S26, 30 short-chat and long-context runs of the b11469-snapdragon side build logged `[Start thinking]`. The short-chat budget can run out before an answer. On the flat build the page could not show the thinking text because the records contain neither a prompt-token count nor a reply. Check the run log for the reply. Qwen3 thinks on every arm (the
+(off) never applied. On the S26, 30 short-chat and long-context runs of the b11469-snapdragon side build logged `[Start thinking]`. The short-chat budget can run out before an answer. The flat build’s raw records have neither a prompt-token count nor a reply. The summary gives prompt counts calculated later.
+The run logs show the replies and the same thinking marker. Qwen3 thinks on every arm (the
 template's default) and its rows do not change; llama-bench rows (`native-benchmark-1024x256`) have no
 prompt and no chat template and do not change either.
 

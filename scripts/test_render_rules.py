@@ -1577,8 +1577,8 @@ class CliAndUpstreamAdditions(unittest.TestCase):
             self.assertEqual(got["android"]["cpu_cap_drop_pct"], "34.6")
 
     def test_include_cpu_capped_pools_deep_cpu_cap_with_warning_badge(self):
-        # A synthetic short-chat CPU row with a cap past the exclusion threshold.
-        # By default the cell reports the cap. --include-cpu-capped pools the runs with a warning.
+        # Synthetic short-chat CPU runs with a 40 % drop and no recorded starting ceiling.
+        # By default the cell shows an unranked median. --include-cpu-capped pools the runs with a warning.
         capped = [dict(row(v, True, "PASS", False, "litert-lm-cpu-ynnpack", "org/model", m),
                        cpu_capped="true", cpu_max_freq="p0 1800/1800 p4 1440/2400",
                        cpu_cap_drop_pct="40.0", task="short-chat", context_tokens="2048")

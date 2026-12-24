@@ -893,7 +893,10 @@ for example `{"ddp_max_sessions": 4}` (§3). Without it no session starts and no
   the page's devices), so the red points are the page's, from the attached phones' sittings.
 
 **From a clean Ubuntu 24.04 container** (2026-10-18, colima's `ubuntu:24.04`, aarch64):
-The check used steps 1 and 2 of [the DDP guide](ddp-phone.md), a clone from a Git bundle, a Git identity and a model already in the Hugging Face cache. It ran `./bench doctor --platform ddp`, the self-tests with the system Python and the `./bench autopilot --ddp <id>` command above with `--dry-run`. The live `akita-35` route also produced a bundle
+For the setup see steps 1 and 2 of [the DDP guide](ddp-phone.md). The check used a clone from a
+Git bundle and a Git identity for `git commit-tree`. `huggingface_hub` 2.2.0 read the model from a 1.8.0 cache.
+`./bench doctor --platform ddp` reported ready. The self-tests used the system Python without
+`huggingface_hub`. The final check ran `./bench autopilot --ddp <id>` above with `--dry-run`. The live `akita-35` route also produced a bundle
 with the generation budget exception and the ignore rule for each execution's `logcat.txt` in place.
 
 ## 11. Protocol rules (2026-10-19)

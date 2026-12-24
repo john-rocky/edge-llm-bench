@@ -1,14 +1,13 @@
 # Qwen3 0.6B candidate on Android GPUs, 2026-10-19. Run one session per device.
-# Run the CPU pairs separately with matrices/q06-candidate-android-cpu.cells.
-# Compare the current Hub file Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm (Hub a3c5d805) with a local
-# candidate (the same file's 2026-08-05 revision, Hub 8414150f, with the current file's LlmMetadata; sha256
-# e6bf25c0cf7e1a09d19fc6ad716072bb5b8ac96a0eca75075a69f7ce8c1a8f91), same options row by row, the current file first in
-# each pair (docs/dashboard-cells-v1.md "Qwen3 0.6B candidate (2026-10-19)"). Not a dashboard file: the candidate is not
-# published, so its rows give it its own model id and file= is its host path (android/bench/run_cell.py pushes a host
-# path as it is and records the pushed bytes' sha256). First row = the Android session anchor of
-# matrices/dashboard-text-v1.cells; the current file's rows are byte-identical to matrices/dashboard-text-v1.cells
-# (short-chat, 1K) and matrices/dashboard-protocol1024-v1-android.cells (native). No 4B-class row: the S26 and the Pixel
-# 8a run the same file.
+# Six test rows and the anchor took 57 min on the Galaxy S26, so the CPU pairs
+# have their own file (matrices/q06-candidate-android-cpu.cells).
+# Compare the October 19 Hub file Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm (Hub a3c5d805) with a local candidate.
+# The candidate uses the 2026-08-05 revision (Hub 8414150f) with the October file’s LlmMetadata.
+# Its sha256 is e6bf25c0cf7e1a09d19fc6ad716072bb5b8ac96a0eca75075a69f7ce8c1a8f91.
+# Use the same options for each pair, Hub file first (docs/dashboard-cells-v1.md, “Qwen3 0.6B candidate”).
+# The candidate has its own model ID. Its file= names a host path. android/bench/run_cell.py pushes
+# the file as it is and records its sha256. The anchor and test pairs follow the October dashboard
+# text and protocol lists. The S26 and Pixel 8a run the same file.
 #   BENCH_SITTING=1 python3 scripts/dashboard_job.py s26 --cells matrices/q06-candidate-android-gpu.cells --suffix q06cand-gpu --once --hold-held-by <keeper pid>
 #   BENCH_SITTING=1 python3 scripts/dashboard_job.py pixel8a --cells matrices/q06-candidate-android-gpu.cells --suffix q06cand-gpu --once
 

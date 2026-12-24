@@ -31,9 +31,10 @@
   and an Adreno 840 GPU (OpenCL 3.0). Since 2026-10-07 two llama.cpp arms run
   on them, `llama.cpp-npu` (`--device HTP0`) and `llama.cpp-gpu`
   (`--device GPUOpenCL`), from llama.cpp's official Snapdragon release asset
-  as side builds in `/data/local/tmp/llmbench/engines/<build>/`. The NPU uses the pinned release.
-  Since 2026-12-26 the GPU normally uses `b13642-snapdragon`. Weekly Gemma 4 E4B rows
-  and 4K and 8K inputs stay pinned. One-off lists specify their own build. Use the official
+  as side builds in `/data/local/tmp/llmbench/engines/<build>/`. The weekly NPU rows use
+  `b13368-snapdragon`. The weekly GPU rows use `b13642-snapdragon` except for Gemma 4 E4B,
+  which uses `b13368-snapdragon`. The 4K and 8K lists also use `b13368-snapdragon`.
+  Check one-off lists separately. Use the official
   wrapper's settings. A launch counts only if the engine log confirms the device. LiteRT-LM on the NPU (`litert-lm-npu`) needs a runtime built
   with the Qualcomm dispatch libraries and a bundle compiled for SM8850: this
   repo has one, its own export of Qwen3 0.6B (KV cache fixed at 1,024
@@ -46,8 +47,8 @@
   registered and dispatched to. The binary itself has no host copy: on this
   phone it is `/data/local/tmp/litertlm_npu/litert_lm_advanced_main`, which
   the build's directory takes a copy of. The LiteRT-LM cpu/gpu rows are
-  unchanged. The NPU and GPU arms' memory columns read the host process only
-  — the HTP0 / OpenCL / NPU buffers sit outside VmRSS. Details, settings and
+  unchanged. The resident figure misses NPU buffers and
+  includes the OpenCL pages the CPU wrote. Details, settings and
   the disclosures: `docs/dashboard-cells-v1.md` "NPU and Android GPU rows" and
   "LiteRT-LM on the NPU".
 - CPU affinity choice: **this device runs unmasked** (`BENCH_CPU_MASK=`,

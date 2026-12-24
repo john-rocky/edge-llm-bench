@@ -10,7 +10,7 @@
 # recipe.json. The KV cache is allocated at export (2048 tokens): the 1K rows name it as
 # context-tokens=2048, the short-chat rows record it too. Cold fresh-process runs, the
 # Android regime. Each model: short-chat then the 1K text task; Gemma 4 and 4B cooldown=300.
-# Qwen3-4B and Gemma 4 E4B skip Pixel 8a, as in dashboard-text-v1.cells.
+# As in dashboard-text-v1.cells, Pixel 8a skips Qwen3-4B and Gemma 4 E4B. Here all three scheduled phones skip E4B.
 # Since 2026-12-20 the file opens with dashboard-text-v1.cells'
 # session anchor row, so it runs as a session of its own (the weekly job's S26 extra session
 # "executorch", ops/dashboard-v1/schedule.json).

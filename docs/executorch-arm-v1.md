@@ -276,7 +276,7 @@ token). The stored log keeps it after `===ENGINE_STDERR===`.
   the runner's KV position reset before every run.
 - Own exports, not published artifacts; the label says so.
 - Prefill includes tokenization with `llama_main` and excludes it with `gemma4_e2e_runner`.
-- On Pixel 8a, `taskset f0` allows cores 4–7. Use `--cpu_threads=4` to avoid making extra workers compete for those cores. The list skips Qwen3-4B and Gemma 4 E4B (`exclude-on=pixel8a`) to limit memory pressure. Check older stamps for `+threads-4` before comparing thread counts.
+- On Pixel 8a, `taskset f0` allows cores 4–7. Use `--cpu_threads=4` to avoid making extra workers compete for those cores. On this phone the list skips Qwen3-4B and Gemma 4 E4B (`exclude-on=pixel8a`) to limit memory pressure. All three scheduled Android phones skip Gemma 4 E4B on this list. Check older stamps for `+threads-4` before comparing thread counts.
 - iPhone: the ExecuTorch 1.5.0 runtime (the newest release Swift package on 2026-10-08, when these
   rows were taken; 1.6.0 is out since 2026-11-12) runs the 1.5.1 exports;
   the prompt token count is the host tokenizer's, and the times are the adapter's wall clock.

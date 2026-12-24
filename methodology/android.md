@@ -9,7 +9,7 @@ every difference below is disclosed here once so tables don't have to.
 | arm | recorded runtime | acquisition | backend |
 |---|---|---|---|
 | LiteRT-LM | `litert-lm-cpu` / `litert-lm-gpu` / `litert-lm-npu` | per-release bazel+NDK source build (`android/scripts/build_litert_lm_main.sh`) — releases ship no arm64 Android binary (none from v0.12.0 to v0.21.0 of 2026-12-17); upstream build bug + fix flag: google-ai-edge/LiteRT-LM#3247 (closed 2026-09-22) | cpu, gpu (ML Drift .so set). NPU (`litert-lm-npu`, Galaxy S26): an own runtime build with the Qualcomm dispatch libraries (a side build, cells `engine-build=`) and an own SM8850 export (Qwen3 0.6B only), `use_hw_cache_update_for_npu` off; a launch counts only when the engine's own lines show the NPU chosen, registered and dispatched to; the other models `exclude=` with the reason — `docs/dashboard-cells-v1.md` "LiteRT-LM on the NPU" |
-| llama.cpp | `llama.cpp` (CPU) / `llama.cpp-npu` / `llama.cpp-gpu` | official Android release archives at the pinned tag unless the row specifies a build | For the CPU, `android/phone-settings.json` selects the Snapdragon archive on the Galaxy S26, Pixel 8a and Pixel 11 Pro. Other phones use `android-arm64` by default. NPU and GPU on Snapdragon phones (`llama.cpp-npu` / `llama.cpp-gpu`): the release's official `android-arm64-snapdragon` artifact as a side build (cells `engine-build=`), Hexagon HTP / Adreno OpenCL, run with the official wrapper's settings; a launch counts only when the engine's own lines show the device — `docs/dashboard-cells-v1.md` "NPU and Android GPU rows" |
+| llama.cpp | `llama.cpp` (CPU) / `llama.cpp-npu` / `llama.cpp-gpu` | official `llama-<tag>-bin-android-arm64.tar.gz` or `llama-<tag>-bin-android-arm64-snapdragon.tar.gz` | By default `android/phone-settings.json` selects the Snapdragon CPU archive on the Galaxy S26, Pixel 8a and Pixel 11 Pro. Other phones default to `android-arm64`. See `engine-build=` and `ubatch=` below. On Snapdragon phones the NPU and GPU use the Snapdragon side build with the official wrapper’s settings for Hexagon HTP and Adreno OpenCL. The engine log must confirm the device. A complete memory sample showing the required GPU kernel library missing also disqualifies a run — `docs/dashboard-cells-v1.md` "NPU and Android GPU rows" |
 | MLX / Core AI | — | Apple-only; render as n/a | |
 | Cactus | — | phase 2 slot (`environment.lock.json` `arms.cactus.android: planned`) | |
 
@@ -207,15 +207,14 @@ records have none and get none.
 - llama.cpp on the CPU, which file: a release has two Android files, a plain one and one
   for Snapdragon phones. `android/phone-settings.json` has a line a phone that says which
   of them its CPU rows run, the anchor row too, and with which `ubatch=`. The Galaxy S26
-  (SM-S942Q) runs the Snapdragon file, held on the CPU (`-ngl 0 --device none`): in turns
-  with the plain file on 2026-12-23 it read a 1K prompt of Qwen3 0.6B and Gemma 4 E2B faster
-  there. See builds A and C in the [S26 CPU trial](../results/trials/2026-12-23-llama.cpp-files-s26-cpu/).
+  (SM-S942Q) runs the Snapdragon file on the CPU (`-ngl 0 --device none`). The second round reversed the build order.
+  The Snapdragon build read both 1K prompts faster than the plain file (Qwen3 0.6B and Gemma 4 E2B).
+  The size of any reply gain is uncertain. See settings A and C in the [S26 CPU trial](../results/trials/2026-12-23-llama.cpp-files-s26-cpu/).
   Pixel 8a and Pixel 11 Pro also use that build. Their OpenCL library lies in
   `/vendor/lib64`, so this folder stands behind the file's own in `LD_LIBRARY_PATH`. A phone
   without a line runs the plain file. The record names the file (`engineVersion`,
-  `conditions.engineBuild`). A row that names a build (`engine-build=`) or a step
-  (`ubatch=`) keeps it. A newer release beside the pinned one runs the same kind of file as
-  the phone's other rows.
+  `conditions.engineBuild`). An explicit `ubatch=` selects the plain file. An explicit `engine-build=` stands
+  unless it names the release in `beside=`. That release uses the phone’s file type, except for local `own-` builds.
 - llama.cpp on the CPU uses a default microbatch of 512 tokens. An explicit `ubatch=60` selects
   the plain build and passes `-ub 60`. The record stores the value in `conditions.ubatch`.
 - Thermal: `dumpsys thermalservice` status int; 0 → `"nominal"` so the repo's
@@ -238,7 +237,7 @@ records have none and get none.
   record keeps each policy's lowest read (`conditions.cpuMaxFreqMHz`, min / hw / cpus in
   MHz; for a two-launch llama-bench run the lower of its two launches, each launch's own
   reads in `conditions.launches`), and a run during which a policy of the engine's CPUs sat
-  below its hardware maximum is flagged `cpu-capped`. A flagged CPU run passes the cap check if it started at 95 % of the hardware maximum or higher, or if its largest fall was at most 15 % (summary `cpu_cap_drop_pct`). On a long-input
+  below its hardware maximum is flagged `cpu-capped`. A flagged CPU run passes the cap check if it started at 95 % of the hardware maximum or higher, or if its largest fall was at most 15 % (summary `cpu_cap_drop_pct`, limit `render_leaderboard.CPU_CAP_MAX_DROP_PCT`). On a long-input
   task (a fixed input of 1,024 tokens or more; a `native-benchmark-*` run only from the engine
   release on that `methodology/fairness-rules.md` §13 names) and on the NPU and GPU arms it pools at any fall, marked with
   the largest. A cell that has only runs past the line shows their middle with a note, in no order.

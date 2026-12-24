@@ -138,11 +138,10 @@ llama.cpp rows, byte-identical; the Pixel 8a skips the four 4B-class rows by the
 session anchor is itself a llama.cpp row, so each phone's first sitting on b11721 is the build's first
 session there (§4: no same-build reference; a hot start is refused).
 
-The ONNX Runtime GenAI coverage job outside the weekly firings uses the same route. Each slot is a
-cells file with the session anchor row and one or two payload rows, each byte-identical to its
-source (`matrices/dashboard-ortgenai-v1-android-ort.cells` line 7 for the anchor,
-`matrices/dashboard-ortgenai-v1.cells` for the payload), sized so that one hold lasts 45 minutes or
-less. Its keeper queues first (`queue_cli.py enqueue`, then `wait`), takes the hold, pushes
+In the October ONNX Runtime GenAI checks outside the weekly schedule, each slot used one anchor and one or two test rows.
+The anchor came from the first Android row of `matrices/dashboard-ortgenai-v1-android-ort.cells` for that release.
+The test rows came from `matrices/dashboard-ortgenai-v1.cells`. Allow at most 45 minutes per hold.
+The keeper queues first (`queue_cli.py enqueue`, then `wait`), takes the hold, pushes
 the arm's runtime directory when the arm needs one, and runs
 `BENCH_SITTING=1 python3 scripts/dashboard_job.py <device> --cells <slot file> --suffix <name>-<slot> --once --hold-held-by <keeper pid>`
 inside the hold; it releases the hold when the job ends and removes what it pushed. The job does
@@ -427,9 +426,10 @@ the other halves' pushed copies are rotated out first, as between halves). An ex
 retake never fans out into them. First use: the ONNX Runtime GenAI short-chat cells on the
 Galaxy S26 (`docs/dashboard-cells-v1.md`, "ONNX Runtime GenAI arm in the weekly set").
 
-Split the same-bits table (`models/tracked-models.json`) across firings. Each part (`-tracked1` and so on)
-has its own session. Choose the parts by file size (`part_gb`, `docs/model-list.md`) so the files can go
-to the phone ahead of a night. A new or changed part gets its `expected_hours` from the planning times in `phone-week.json`.
+The same-bits lists include 1,024 / 256 rows. To fit the available time and storage,
+the lists are split into sessions (`-tracked1` and so on) before the job runs.
+`part_gb` in `models/tracked-models.json`, where set, limits the files in each part (see `docs/model-list.md`).
+A new or changed part gets its `expected_hours` from the planning times in `scripts/testdata/phone-week.json`.
 Count two launches per llama-bench run.
 
 The 1,024 / 256 protocol task, 1,024 tokens in and 256 out with each runtime's own benchmark and warm runs, is in every week since
@@ -459,7 +459,9 @@ parts hold the 8-bit files alone: list `t` has their 4-bit ones and runs whole o
 **A week that does not hold every run** (2026-12-23). By these lengths the S26's week is a few hours over what seven
 nights hold. After the set, the entries marked `every_week` (the 1,024 / 256 lists) therefore run first, in their order,
 and then the others, the longest without a session first (§16): what one week leaves out, for want of room or for
-a lost night, is among the first in the next. The `whole_weeks` self-test simulates the schedule with and without lost nights. It checks which rows the job can finish under the time and storage limits, using planning estimates from `scripts/testdata/phone-week.json`.
+a lost night, is among the first in the next. The `whole_weeks` self-test runs the job’s scheduling code
+for three weeks (four with multiple releases), with and without lost nights. It checks what fits using file sizes
+and sample durations from `scripts/testdata/phone-week.json`.
 
 An entry in `extra_cells`, `split` or `parts` may set `extra_catalog` to a single catalog JSON path
 (for example `models/updates-pairs-catalog.json`, relative to the repo or absolute). Its payload
@@ -678,7 +680,7 @@ began after the probe still marks that session `admitted: false`.
 | layer | condition | automatic action | what stays on disk | human step |
 |---|---|---|---|---|
 | run | crash / hang / zero decode | the runner records it; `gtimeout` bounds a cell | record + console log | none |
-| cell | HOT / SPREAD / DEAD / COLLAPSE (`scripts/cell_gate.py`; COLLAPSE = the slowest eligible run under half the median, or the median under half the fastest — two slow runs beside one fast move the median itself; a phone's CPU cell and a text task's counted passes are judged by COLLAPSE and not by SPREAD) | quarantine the capture (`.attempt1`, `device-jsonl-flagged/`), cool down, re-run **once**; a flagged retry stands with `FLAGGED.txt` and renders ⚠ | both captures | none |
+| cell | HOT / SPREAD / DEAD / COLLAPSE (`scripts/cell_gate.py`). With at least two eligible decode rates, COLLAPSE checks whether the minimum is under half the median or the median under half the maximum. The Android runner uses this check for CPU cells and counted text passes. | Quarantine the capture (`.attempt1`, `device-jsonl-flagged/`), cool down and retry **once**. A flagged retry stands with `FLAGGED.txt` and renders ⚠. | both captures | none |
 | cell (retry) | LEVEL (`cell_gate.py --previous`, Android runner): the block re-run's median under half the median of the quarantined capture's un-collapsed runs — a uniformly slow re-run passes every within-capture test; judged before HOT, SPREAD and COLLAPSE are said, which let the number stand | the retry stands with `FLAGGED.txt` and renders ⚠; never a third run | both captures | a targeted retake in a fresher window; on a phone with `reboot_before`, the next sitting reboots first if uptime exceeds the limit |
 | cell (first capture) | LEVEL against the last weekly sitting in which the cell counted, on the same phone with the same engine version (`run_campaign.last_sitting`, Android, payload rows; since 2026-12-23): the median under half of it. Three equally slow runs pass every test inside the capture | as HOT: quarantine, cool down, re-run **once**; a re-run that is back stands without a mark, one that is as slow stands with `FLAGGED.txt` (LEVEL, the row above) | both captures | none, or as above |
 | cell | FELL (`cell_gate.py --history <earlier records of the phone, runtime and file>`; the rule is `cell_gate.fell`): a launch fell when its reply ran under 0.30 of the upper quarter of the other launches of the same phone, runtime, file, task and context, or under 0.15 of that of one of the file's other tasks, this sitting's and earlier launches only. A row with a fallen launch gets no order and says so | flag only | the capture | measure the row again |

@@ -5,8 +5,8 @@ into a small checkout in a temp dir. No device, no network, no gcloud; the check
   python3 scripts/cloud_week_import_selftest.py                  # every case; the last line says how many
   python3 scripts/cloud_week_import_selftest.py --make DIR       # only write the test folders under DIR/raw/
 
-The test needs the campaigns under results/raw/ named by LAB_S26, DESK and DESK_OLD.
-It combines lab records with desk records renamed as if the lab phone had run them in the same job.
+The test needs the campaigns named by LAB_S26, DESK (a, t and native-t) and DESK_OLD under results/raw/.
+Some test jobs combine lab records with renamed records from an attached phone.
 Their numbers show whether the join is right. They say nothing about any runtime.
 """
 import argparse

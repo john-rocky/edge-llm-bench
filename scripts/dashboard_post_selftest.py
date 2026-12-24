@@ -2381,7 +2381,7 @@ def local_phone(tmp):
     with open(path) as fh:
         ok(p.returncode == 2 and "Results from Pixel phones are not published here." in p.stdout + p.stderr and fh.read() == original
            and sh(bench, "git", "rev-parse", "HEAD") == before and not sh(bench, "git", "ls-files"),
-           "the record stays on disk and out of the commit and index")
+           "publication fails without changing the record, committing it or staging it")
 
 
 def main():

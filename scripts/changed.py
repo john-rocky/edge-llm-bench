@@ -8,23 +8,22 @@ median, lowest and highest run and their number. Every session says one word of 
 - the same: enough counted runs, and else the medians lie within ONE_NIGHT percent;
 - nothing: too few counted runs, or a noisy session: the medians lie further apart though the runs overlap or the place alone moves
   as far, or within ONE_NIGHT though the runs lie further apart than that in both directions.
-The two newest sessions that say anything decide (together), two sets of runs at least 12 hours apart (NEW_NIGHT): both slower is
-slower. A newer one that says the same takes an older answer back, and one that says nothing is passed over. What only the newest
-session shows is called when it is larger than this place moves by itself, too, and it is one_night: whoever shows it says so
-(words). Where one version alone has doubled or halved, one night judges nothing.
-A measurement with fewer runs on a side takes no change back. Where there is no other one, it shows a change only when thin() says so:
-two runs or more on each side, none overlapping, and a larger change than two runs of one version show in 199 of 200 comparisons of
-one night with the next (thin_limit: counted by count_moves.py for each kind of machine, processor and each of prompt speed, reply
-speed and peak memory). Else the words are "cannot tell", not "no change". A new night begins with the first run that starts NEW_NIGHT
-hours or more after the first run of the night before it. No hour of the day cuts a night in two.
+together() skips inconclusive sessions and counts the newest agreeing sessions back to the first disagreement.
+A change in the same direction on at least two nights counts. A verdict of "the same" cancels an earlier change.
+For a change on one night alone, every agreeing session must clear the local limit. First answers and places
+with a limit of DOUBLED or more cannot qualify on one night alone.
+When no measurement has MIN_RUNS on both sides, thin() requires at least two runs on each side and disjoint ranges.
+The change must exceed the directional limit for the machine class, processor and metric, with a floor of
+twice ONE_NIGHT. All measurements must agree. First answers cannot qualify this way.
+For these limits count_moves.py targets at most one false change in 200 comparisons within one version.
 
 data/version_moves.json lists swings by device, processor, prompt length and speed. count_moves.py
-computes them from comparisons within one version. Without local history, place_limit uses the largest
-one-night limit for that processor, prompt class and metric, falling back to all processors if needed.
+computes them from comparisons within one version. Without local history, place_limit takes at least ONE_NIGHT and the
+largest limit for the same prompt and metric on that processor, or any processor if none matches.
 For two nights in agreement, night_limit uses MORE_NIGHTS when local history is missing.
 The counts of a device of your own can stand in data/version_moves.local.json, a file of the
 same form that git ignores (count_moves.py --own).
-Use nights() to group nearby starts. Sessions close together can share the same conditions.
+nights() groups starts less than NEW_NIGHT hours (12) from the first session start in each group.
 
 For comparisons of session medians, repetition alone cannot overcome a restless place's limit. The stronger answer is two
 versions in turns in one job, read pair by pair (lab_pairs.py): each launch is held only against the launch of the other version beside
@@ -32,7 +31,7 @@ it, so what the place does from one session to the next falls out. The jobs of a
 
 TURNS: the limit for two versions in turns is counted from neighbouring launches of one version that were made before
 the session (turns_there), so the change itself has no part in it. It decides only where it is tighter than the place's
-night limit. Require both orders, free starting clocks and agreement on two different nights.
+night limit. Require both orders, free starting clocks and agreement across at least two nights.
 A change of build, options or counted reply starts a new history (lab_pairs.way).
 
 SIGNS: by_signs checks pairs from at least two nights, with each version first at least SIGNS_FIRST times.
@@ -629,9 +628,9 @@ def by_signs(sessions, *where):
       before   True: called before the way of measuring changed, and the pairs of the new way have not decided yet
       signs    dict(pairs, ahead: how many point the way of most, middle: the middle one of all, waits: what the phone has to show first, gone: why a call does not stand, or "")
     The ratio in last is the middle one of all pairs where a change is called, else that of the session shown.
-    A call stands through inconclusive sessions until the final look in _looks, when it must qualify again. After that
-    SIGNS_ALL pairs from two later nights take it back when no more than half of them point its way. A folder that turns out not to be alike
-    takes it back, too."""
+    A call can survive an inconclusive session but must qualify again at the final look in _looks.
+    At any stage, at least SIGNS_ALL pairs from at least two later nights overturn the call
+    if no more than half point its way. Evidence that the folders differ can also overturn it."""
     looks = _looks(sessions) if sessions else []
     while looks and not (looks[-1]["calls"] or looks[-1]["last"]) and any(look["calls"] for look in looks):
         looks.pop()

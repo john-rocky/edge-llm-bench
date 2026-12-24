@@ -2141,7 +2141,7 @@ def check_caps_and_ort():
     ok(got_h3 == [("4-8", ["cpu-capped"], {"min": 2000, "start": 3000, "hw": 3000, "cpus": "8"})],
        f"LiteRT-LM: cpusAllowedList 4-8 (the last read), policy8 capped -> cpu-capped (got {got_h3})")
     # H4: the line (2026-10-08, render_leaderboard.CPU_CAP_MAX_DROP_PCT = 15).
-    # The runner flags both falls on policy4. arm_row counts both runs because
+    # The runner flags both drops on policy4 (10 % and 30 %). arm_row counts both runs because
     # they started with a free ceiling. The low-start case below tests exclusion.
     cells_h4 = os.path.join(tmp, "h4.cells")
     with open(cells_h4, "w") as fh:
@@ -3101,7 +3101,7 @@ def check_side_builds():
     ok(len(k1_texts) == 2
        and k1_texts == ["<think>Plan A</think>First example.", "<think>Plan B</think>Second example."]
        and not any("litert_lm_lib.cc" in t or "Loaded OpenCL" in t for t in k1_texts),
-       f"v0.18.0 synthetic prompt: each iteration's text is the engine's 'Captured model output' copy, once, "
+       f"v0.18.0 synthetic prompt: expect one reply per iteration matching 'Captured model output', "
        f"no log line in it (got {[t[:60] + ' … ' + t[-30:] for t in k1_texts]})")
     ok(rounded(parsers.parse_litert(lrd("synthetic-v0.18-chat.console.txt"))) == {
         "firstTokenLatencyMS": 400.0, "promptTokensPerSecond": 30.0, "decodeTokensPerSecond": 32.0,

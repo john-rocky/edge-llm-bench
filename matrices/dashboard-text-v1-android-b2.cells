@@ -10,8 +10,8 @@
 # The LiteRT-LM GPU rows run the pinned release's GPU side build (engine-build=, as in the parent file).
 
 android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf
-# Gemma 4 E4B skips Pixel 8a and Pixel 11 Pro. The llama.cpp rows also
-# skip Galaxy S26. See exclude-on in each row.
+# This B2 list covers Gemma 4 E4B. Pixel 8a and Pixel 11 Pro skip all its test rows.
+# Galaxy S26 skips the llama.cpp test rows. For Qwen3 4B see B1.
 android litert-lm litert-community/gemma-4-E4B-it-litert-lm short-chat backend=cpu cooldown=300 file=gemma-4-E4B-it.litertlm exclude-on=pixel8a:pixel8a-model-over-size-limit;pixel11pro:file-over-this-device-limit-models-tracked-models-json
 android litert-lm litert-community/gemma-4-E4B-it-litert-lm short-chat backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=gemma-4-E4B-it.litertlm exclude-on=pixel8a:pixel8a-model-over-size-limit;pixel11pro:file-over-this-device-limit-models-tracked-models-json
 android llama.cpp unsloth/gemma-4-E4B-it-GGUF short-chat cooldown=300 file=gemma-4-E4B-it-Q4_K_M.gguf exclude-on=pixel8a:pixel8a-model-over-size-limit;pixel11pro,s26:file-over-this-device-limit-models-tracked-models-json

@@ -1,4 +1,4 @@
-# Repeat the session anchor alongside Gemma 4 E4B short chat on the Pixel 8a.
+# September 2026 retake on Pixel 8a with the session anchor and Gemma 4 E4B short chat.
 # Compare the anchor with its earlier level because a whole session can slow down together.
 #   ./bench dashboard-job pixel8a --cells matrices/retake-2026-09-09-pixel8a-llamacpp-gemma-4-e4b.cells
 

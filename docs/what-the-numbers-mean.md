@@ -41,9 +41,7 @@ is better. `LEADERBOARD.md` and `DASHBOARD.md` are not in the repository: `pytho
   DASHBOARD.md names a newer run whose records were set aside.
 - "ran with the file made for the GPU" beside a number of LiteRT-LM on a CPU: the page of the model names that file for the
   GPU (`FOR_THE_GPU` in `scripts/render_leaderboard.py`). The speed is measured and keeps its order, but it is not what the
-  model does on that CPU with the right file. In two Galaxy S26 sessions with LFM3 1.7B and a 1K text,
-  the GPU file read the prompt 6 % faster in one session and 11 % slower in the other on the first pass.
-  On the second pass it read about 10 % slower in both (medians including the cache build). The words go away with the first run of another file.
+  model does on that CPU with the right file. In two Galaxy S26 sessions with LFM3 1.7B and a 1K text, the median prompt speed of counted first passes with the GPU file was 5 % higher in one session and 11 % lower in the other than with the CPU file. Median reply speeds were 6 to 11 % higher. Check each model with its own CPU file. The note applies only to numbers that include runs with a GPU file.
 - `llama-bench` repeats within one launch. On a phone one repetition counts, the first that had a whole pass before it (the
   first for the prompt, the second for the reply). On the Mac, Linux and Windows it is the middle one of three, from that
   repetition on.
