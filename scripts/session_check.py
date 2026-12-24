@@ -938,6 +938,7 @@ class Check:
         self.release_slower = []    # the falls that are a newer release's own speed
         self._launches = None
         self.fell = []              # the launches whose reply fell (check_fell)
+        self.incomplete = set()     # the records of a week on lab phones that count nowhere (run_flags.incomplete_records)
 
     def add(self, rule, detail, items=None):
         """`items`: the (path, record) pairs of the cell the finding is about; the finding then names their paths in
@@ -970,7 +971,10 @@ class Check:
     def run(self):
         self.session = read_session(self.path)
         self.records = load_records(self.path)
-        recs = [(p, r) for p, r in self.records if r is not None]
+        # Keep the file and privacy checks on the whole folder. Only checked measurements
+        # enter the tests of logs, replies, engine output and changes in speed.
+        self.incomplete = run_flags.incomplete_records(self.session)
+        recs = [(p, r) for p, r in self.records if r is not None and os.path.relpath(p, self.path) not in self.incomplete]
         self.kind = kind_of(self.name, self.path, self.session, recs,
                             self.repo.job_campaigns(self.ctx["job_logs"]))
         files = self.files()
@@ -2151,6 +2155,7 @@ class Check:
             if name != self.name:
                 check = Check(os.path.join(self.raw, name), self.ctx)
                 check.records = load_records(check.path)
+                check.incomplete = run_flags.incomplete_records(sessions[name])
             for at, lines in check.releases().items():
                 for tag, older in ((t, older_ones(lines, t)) for t in lines):
                     new = arm_row(lines[tag])["prefill"]
@@ -2258,6 +2263,8 @@ class Check:
         if self._launches is None:
             runs = {}
             for p, r in self.records:
+                if os.path.relpath(p, self.path) in self.incomplete:
+                    continue
                 at = parse_time(r.get("timestamp")) if r is not None else None
                 if at is None:
                     continue

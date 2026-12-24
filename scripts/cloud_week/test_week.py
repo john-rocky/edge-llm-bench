@@ -2769,6 +2769,13 @@ class ImportWeeks(unittest.TestCase):
         self.assertEqual(self.take("--no-post"), ["cloud-week import: nothing new"])
         self.assertEqual(self.fake.fetched, [self.prefix + fixtures.SECOND + ".tar.gz"])
 
+    def test_the_bucket_reports_the_records_left_out(self):
+        folder = fixtures.make(self.root, fixtures.ULTRA)
+        fixtures.record(lambda r: r["model"].update(sha256=None))(folder)
+        self.put(fixtures.ULTRA, fixtures.packed(folder))
+        self.assertIn("1 record excluded", self.take("--check")[0])
+        self.assertIn("1 record excluded", self.take("--no-post")[0])
+
     def test_an_older_archive_needs_the_outputs_and_scrubs_them(self):
         folder = Path(fixtures.make(self.root, fixtures.ULTRA))
         def old(info):

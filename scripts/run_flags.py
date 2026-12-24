@@ -98,7 +98,8 @@ TABLE = [
     (r"reply-without-its-prompt", ENDS, TEXT, "the prompt did not reach the model: no more tokens than it has words"),
     (r"reply-does-not-fit-its-input", ENDS, TEXT,
      "the reply is whole words that do not fit the recording or the image: found by reading (stored_reply.found_by_reading)"),
-    # found after the numbers were published: build_summary writes it, from the session's SESSION.json
+    # The summary reads these decisions from SESSION.json.
+    (r"cloud-week-incomplete", ENDS, RUN_ENDED, "a measurement or its supporting file is missing or invalid (see SESSION.json)"),
     (r"withdrawn", ENDS, RUN_ENDED, "it was withdrawn after it was published (scripts/withdraw.py); SESSION.json says why"),
     # conditions of a run that counts
     (r"engine-part-of-another-build(-\S+)?", TELLS, NONE, "llama.cpp loaded a CPU library, or another part of itself, from another "
@@ -179,6 +180,7 @@ SAID = {NO_PROMPT: "the prompt did not reach the model",
 OTHER_PART, NO_PART = re.compile(r"engine-part-of-another-build(?:-(\S+))?"), "engine-part-not-said"
 OF_THE_BUILD = "whose build a number shows is not certain"       # why such a number is in no order, where there is no room for its words
 WITHDRAWN = "withdrawn"
+INCOMPLETE = "cloud-week-incomplete"
 LOGIN, COOLED = "login-while-running", "left-to-cool"
 _COMPILED = [(re.compile(pattern), does, rule) for pattern, does, rule, _ in TABLE]
 
@@ -187,6 +189,16 @@ _COMPILED = [(re.compile(pattern), does, rule) for pattern, does, rule, _ in TAB
 # billed to the answer: the prompt rate is several times too high, the decode rate a few percent too low. The fix left the
 # harness stamp as it was. native-benchmark-* (nativeBenchmark) and the CPU arm (llama.cpp-cpu) never had the error.
 PROMPT_CLOCK_EARLY, PROMPT_CLOCK_FIXED = "prompt-clock-early", "2026-12-05T22:27:06Z"
+
+
+def incomplete_records(session):
+    """Paths within a weekly folder, one per record the importer could not verify.
+    Planned rows that never ran have a reason too, but no record path."""
+    week = (session or {}).get("cloud_week")
+    if not isinstance(week, dict) or not isinstance(week.get("rows_without_number"), list):
+        return set()
+    return {row["record"] for row in week["rows_without_number"]
+            if isinstance(row, dict) and isinstance(row.get("record"), str)}
 
 
 def prompt_clock_early(record):

@@ -53,7 +53,7 @@ READERS = ["android/bench/run_campaign.py", "scripts/beside_guard.py", "scripts/
 # one flag of each line of the table that ends the run, and of each that tells something
 ENDING = ["low-power-mode", "engine-exit-1", "engine-exit-None", "engine-exit--9", "engine-timeout", "timeout", "host-adb-failure",
           "run raised", "warm-up raised", "stop-error", "stop-cancelled", "stop-hang",
-          "stop-max_length", "status-failed", "withdrawn",
+          "stop-max_length", "status-failed", "withdrawn", "cloud-week-incomplete",
           "endurance-crash", "benchmark-iteration-count-1-expected-2", "iteration-1-incomplete-metrics",
           "invalid-decode", "model-benchmark-output-missing", "stats-line-count-2", "stats-line-unparsable",
           "stats-report-missing", "stats-report-incomplete", "stats-rate-mismatch",
@@ -279,7 +279,7 @@ class Table(unittest.TestCase):
         # and those scripts/stored_reply.py reads off the stored reply
         every |= {f for f in OFF_TEXT + TELLING if f.startswith("reply-")}
         for pattern, *_ in run_flags.TABLE:
-            if not pattern.startswith(("stop-", "status-", "endurance-", "reply-fell-", "drafter-", run_flags.PROMPT_CLOCK_EARLY, run_flags.LOGIN, run_flags.COOLED, "low-power-mode", run_flags.BATTERY_LOW, run_flags.SAMPLED, run_flags.WITHDRAWN)):
+            if not pattern.startswith(("stop-", "status-", "endurance-", "reply-fell-", "drafter-", run_flags.PROMPT_CLOCK_EARLY, run_flags.LOGIN, run_flags.COOLED, "low-power-mode", run_flags.BATTERY_LOW, run_flags.SAMPLED, run_flags.WITHDRAWN, run_flags.INCOMPLETE)):
                 self.assertTrue([flag for flag in every if re.fullmatch(pattern, flag)], f"no runner writes {pattern}")
 
     def test_every_file_that_names_the_flags_is_known_here(self):
@@ -619,6 +619,24 @@ class Pool(unittest.TestCase):
         rows = rows_of([record(0, 20.0), record(1, 22.0, ["cpu-capped"])])
         old = [{k: v for k, v in r.items() if k != "run_flags"} for r in rows]
         self.assertEqual(arm_row(old), arm_row(rows))
+
+    def test_a_weekly_import_excludes_only_the_named_record(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = pathlib.Path(tmp, "app-path-android")
+            folder.mkdir()
+            missing = {"record": "app-path-android/1.json", "reason": "missing raw log"}
+            (folder.parent / "SESSION.json").write_text(json.dumps({"cloud_week": {"rows_without_number": [missing]}}))
+            screens, rows = {}, []
+            for n, speed in enumerate((20.0, 90.0, 22.0)):
+                path = str(folder / f"{n}.json")
+                rec = record(n, speed)
+                row = build_summary.device_row(path, rec, screens, campaign=CAMPAIGN, raw_dirs=[tmp])
+                rows.append(build_summary.as_csv_row(row))
+                self.assertEqual(bool(build_summary.why_no_number(path, rec)), n == 1)
+        self.assertEqual(run_flags.left_out(rows[1]), [run_flags.INCOMPLETE])
+        self.assertEqual(rows[1]["decode_tps"], "")
+        a = arm_row(rows)
+        self.assertEqual((a["cold_median"], a["cold_n"]), (21.0, 2))
 
     def test_an_unknown_flag_costs_its_own_run_in_the_summary_and_the_pool(self):
         with tempfile.TemporaryDirectory(prefix="run-flags-") as tmp:

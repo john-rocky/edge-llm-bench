@@ -251,20 +251,30 @@ def text_screen_of(f, cache, raw_dirs=None):
     return cache[d]
 
 
-def session_withdrawn(f, cache, raw_dirs=None):
-    """Whether the session of a record file was withdrawn after it was published (scripts/withdraw.py): its SESSION.json says so.
-    Read once per campaign dir, kept beside text_screen_of's."""
+def session_flags(f, cache, raw_dirs=None):
+    """A withdrawal covers the session. A weekly import can also rule out individual records.
+    A comparison may start at the campaign itself, with no results/raw above it."""
     d = campaign_dir_of(f, raw_dirs=raw_dirs)
+    parent = os.path.dirname(os.path.abspath(f))
+    if os.path.basename(parent).startswith("app-path-") or os.path.basename(parent) == "device-jsonl":
+        d = os.path.dirname(parent)
     if d is None:
-        return False
-    if (d, "withdrawn") not in cache:
+        return []
+    key = d, "session_flags"
+    if key not in cache:
         try:
             with open(os.path.join(d, "SESSION.json"), encoding="utf-8") as fh:
                 session = json.load(fh)
         except (OSError, ValueError):
             session = None
-        cache[d, "withdrawn"] = isinstance(session, dict) and isinstance(session.get("withdrawn"), dict)
-    return cache[d, "withdrawn"]
+        if not isinstance(session, dict):
+            session = {}
+        cache[key] = isinstance(session.get("withdrawn"), dict), run_flags.incomplete_records(session)
+    withdrawn, incomplete = cache[key]
+    flags = [run_flags.WITHDRAWN] if withdrawn else []
+    if incomplete and os.path.relpath(f, d) in incomplete:
+        flags.append(run_flags.INCOMPLETE)
+    return flags
 
 
 def first_token_clock(d, platform):
@@ -1214,16 +1224,20 @@ def device_row(f, d, screens, campaign=None, raw_dirs=None):
     m, dev, model = d.get("metrics", {}), d.get("device", {}), d.get("model", {})
     if not m or (d.get("conditions") or {}).get("profiling"):  # a run with a profiler on is no speed result (./bench profile)
         return None
+    session = session_flags(f, screens, raw_dirs)
+    if run_flags.INCOMPLETE in session:
+        # Keep the row and its explanation, but no measurements for derived columns.
+        m = {}
+        d = dict(d, metrics=m)
     cpu_capped, cpu_max_freq = cpu_cap_of(d)
     cpu_mask, cpu_threads = cpu_setup_of(d)
-    counted, beside = llama_bench_rates_of(f, d), beside_of(f, d)
+    counted, beside = (llama_bench_rates_of(f, d) if m else {}), beside_of(f, d)
     late, (first_step, first_step_warm, first_step_max) = first_text_late(d), first_step_of(f, d)
     text_check = text_check_of(d, text_screen_of(f, screens, raw_dirs=raw_dirs))
     flags, stamp = stored_reply.run_flags_of(f, d) + reply_fell_of(f, d, raw_dirs=raw_dirs), m.get("harnessStamp")
     # the runner's own check, where it has one, compares whole lines only and counts no prompt tokens
     text_check = stored_reply.verdict(text_check, flags, lambda: stored_reply.restates_the_request(stored_reply.stored(f, d)[1] or "", d.get("task")))
-    if session_withdrawn(f, screens, raw_dirs):
-        flags = [run_flags.WITHDRAWN, *flags]
+    flags = session + flags
     source, found = _source_and_campaign(f, raw_dirs)
     prompt_tokens, gen_tokens, prompt_from, reply_from = lengths_of(f, d)
     engine_cache, engine_cache_from = engine_cache_of(f, d)
@@ -1479,7 +1493,7 @@ def mark_the_models_word(rows):
         if run_flags.BY_THE_MODEL in flags:       # a row of the committed summary, decided anew with the others
             flags = [run_flags.ONE_WORD if f == run_flags.BY_THE_MODEL else f for f in flags]
             r["run_flags"], r["text_check"] = ",".join(flags), "FAIL:" + run_flags.ONE_WORD
-        if r.get("session_rejected") or run_flags.WITHDRAWN in flags:
+        if r.get("session_rejected") or run_flags.WITHDRAWN in flags or run_flags.INCOMPLETE in flags:
             continue
         if run_flags.ONE_WORD in flags:
             stuck.setdefault(asked, []).append(r)
