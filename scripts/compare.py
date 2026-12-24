@@ -2189,6 +2189,16 @@ def order_doubts(local, shared, arms):
     return reasons
 
 
+def long_text_clocks(arms):
+    """Where the benchmark has no call time, keep the same file's long texts for the pair's prompt check."""
+    for (runtime, model, task), arm in arms.items():
+        if not NATIVE_COUNTS.fullmatch(task) or not arm["records"] or any(render_leaderboard._call_times(task, arm["records"])):
+            continue
+        arm["long_texts"] = {text: other for (engine, mid, text), other in arms.items()
+                             if text.startswith(render_leaderboard.LONG_CONTEXT_TASK_PREFIX) and (engine, mid) == (runtime, model)
+                             and other["model_file"] == arm["model_file"]}
+
+
 def doubts(records, arms):
     """Two maps from (runtime, model id, task) to reasons. The checks name the task that showed the problem.
     The orders also take account of what another task showed about the same engine and file."""
@@ -2197,6 +2207,7 @@ def doubts(records, arms):
     import sitting_facts
     if not records or records[0][0]["platform"] not in ("mac", "ios", "android"):
         return {}, {}
+    long_text_clocks(arms)
     android = records[0][0]["platform"] == "android"
 
     def build_of(row):
@@ -2723,6 +2734,8 @@ def report_campaign(directory, mac=None):
             # Every aggregate, including the text-check counts, comes from arm_row.
             runtime, mid, recorded_file = identity
             arm = with_check(with_replies(warm_arm(rows), (runtime, mid, task), told), (runtime, mid, task), flagged)
+            if texts := mac.arms[runtime, mid, task].get("long_texts"):
+                arm["long_texts"] = texts
             read[f"{runtime} {mid}"] = arm
             file = files[runtime, mid]
             bits, ref = bit_label(file["bits"]), file["ref"]

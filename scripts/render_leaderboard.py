@@ -1731,6 +1731,7 @@ CALL_COST = {
     ("llama.cpp", "llama.cpp LlamaCppRuntime.nativeBenchmark via yardstick"): (.00526, .00047, .00198),
 }
 UNFIT = "the speeds of one side do not fit the time its runs took"
+FIRST_TEXT = "the side with the higher prompt speed was not ahead with its first text"
 
 
 def _call_times(task, records):
@@ -1795,14 +1796,21 @@ def _clocks_differ(plat, task, one, other, metric):
     clocks = [_second_clock(task, tuple(x[1]["records"])) for x in (one, other)]
     if any(metric in unfit for unfit, _ in clocks):
         return [UNFIT]
+    if metric != "prefill_tps":
+        return []
+    if task.startswith(PROTOCOL_TASK_PREFIX):
+        # The first text checks a pair. It says nothing about either engine against a third one.
+        a, b = [x[1].get("long_texts", {}) for x in (one, other)]
+        return [f"{FIRST_TEXT} on the long text ({text})" for text in sorted(a.keys() & b.keys())
+                if FIRST_TEXT in _clocks_differ(plat, text, (one[0], a[text]), (other[0], b[text]), metric)]
     speeds = [x[1]["prefill_ordered"] for x in (one, other)]
-    if metric != "prefill_tps" or not all(speeds) or not all(first for _, first in clocks):
+    if not all(speeds) or not all(first for _, first in clocks):
         return []
     first = [tokens / max(seconds - _hidden_tag_ms(plat, task, x, y, "ttft_ms") / 1000, 1e-9)
              for (_, (tokens, seconds)), x, y in zip(clocks, (one, other), (other, one))]
     fast = speeds.index(max(speeds))
     lead, early = (v[fast] / v[1 - fast] for v in (speeds, first))
-    return ["the side with the higher prompt speed was not ahead with its first text"] if lead > 1 + APART / 100 >= early else []
+    return [FIRST_TEXT] if lead > 1 + APART / 100 >= early else []
 
 
 # from so many cores of other programs beside a launch on (cores_beside), its number was held back (build_summary.beside_of), and the lead in %

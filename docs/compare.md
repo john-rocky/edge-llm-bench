@@ -513,6 +513,8 @@ With three runtimes or more on one processor, two lines about all of them follow
   the whole range. If it has none with one of the others, none is called the fastest or the slowest at the prompt.
 - A number that is known to be wrong, or whose reply is no answer at all, is not compared.
   If a reply is garbled or the clocks disagree, the report also leaves that engine and file out of the order on its other tasks.
+  If the higher prompt speed on the long text did not bring the first words sooner, the pair has no prompt order
+  on its own benchmarks either when those records lack a call time. The reply keeps its own order.
   A change in the speed of one prompt, which might have come from a cache, concerns only that task.
 
 With the Mac and iPhone programs released up to 19 December 2026, LiteRT-LM's own benchmark loads the model again for every

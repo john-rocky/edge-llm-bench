@@ -5563,6 +5563,31 @@ class PhoneCompareTest(unittest.TestCase):
         self.assertEqual(rc, 0, error)
         self.assertRegex(output, r"\| llama\.cpp \| \S+ \| cold \| 100\.00 \| 11\.00 \(rough\) \| 3 \| 18\.18 \| 0 fail / 3 checked")
 
+    def test_the_first_text_checks_only_the_same_pairs_benchmark_prompt(self):
+        known = next(e for e in render_leaderboard._known_bits()[0].values() if e["read_from"].endswith("Qwen3-0.6B-Q8_0.gguf"))
+        text, native = compare.TASKS
+        for timed in (False, True):
+            folder = self.iphone_records({})
+            for path in (folder / "device-jsonl").glob("*.json"):
+                record = json.loads(path.read_text())
+                m = record["metrics"]
+                m.update(harnessStamp="r4+litert-one-engine", firstStepAtMostMS=16,
+                         promptTokensPerSecond=1000 if record["runtime"] == "llama.cpp" else 500)
+                if record["task"] == text:
+                    m["promptTokensPerSecondWallClock"] = 495
+                elif timed:
+                    m["wallSeconds"] = 1024 / m["promptTokensPerSecond"] + 256 / m["decodeTokensPerSecond"]
+                path.write_text(json.dumps(record))
+            with patch.object(render_leaderboard, "_bits", lambda _: known):
+                rc, output, error = self.cli("--report", str(folder))
+            self.assertEqual((rc, error), (0, ""), output)
+            long_text, benchmark = output.split(f"| {native} |")
+            reason = "prompt: no order: the side with the higher prompt speed was not ahead with its first text"
+            self.assertIn(reason, long_text)
+            self.assertIn("prompt: llama.cpp is faster" if timed else f"{reason} on the long text ({text})", benchmark)
+            self.assertIn("reply: litert-lm is faster", benchmark)
+            self.assertIn("prompt: about the same", benchmark)
+
     def test_a_false_reply_clock_rules_out_the_iphone_benchmark_without_a_second_clock(self):
         folder = self.iphone_records({})
         for path in (folder / "device-jsonl").glob("llama.cpp_long-context-*.json"):
