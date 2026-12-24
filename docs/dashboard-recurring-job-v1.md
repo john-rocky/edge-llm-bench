@@ -2447,13 +2447,13 @@ the newer one when it did not run whole:
 
 ```
 ok; beside v9.9.9: 0 of 8 lines, crashed at three launches in a row (exit 139), left out for the rest of the sitting
-ok; beside v9.9.9: 0 of 8 lines, hung (cut after 1320 s), left out from now on; another try by hand: cd <checkout> && ./bench dashboard-job s26 --try-beside v9.9.9
+ok; beside v9.9.9: 0 of 8 lines, hung (limit 1320 s), left out from now on; another try by hand: cd <checkout> && ./bench dashboard-job s26 --try-beside v9.9.9
 ok; beside v9.9.9: 0 of 8 lines, crashed, and the pinned launch right after it crashed too (exit 139), left out for the rest of the sitting
 ok; beside v9.9.9: 0 of 8 lines, took 33 minutes longer than the pinned lines beside it in one night, left out for the rest of the sitting
 ok; beside b13500: 0 of 4 lines, the 30 minutes a night has for newer releases were used up, left out for the rest of the night
 ok; beside v9.9.9: 0 of 8 lines, crashed (exit 139), left out since 2026-12-29
 ok; beside v9.9.9: 0 of 8 lines, its build is not on the phone as android/engine-pins.json has it, left out of this run
-ok; beside v9.9.9: 4 of 8 lines, v9.9.9-pregpu hung (cut after 1200 s), left out for the rest of the sitting
+ok; beside v9.9.9: 4 of 8 lines, v9.9.9-pregpu hung (limit 1200 s), left out for the rest of the sitting
 ok; beside v9.9.9: 0 of 8 lines, no night is long enough for the list with its lines, left out of this run
 device; a: an engine still runs on the phone: litert_lm_main (pid 4711); no run after it
 ok; beside v9.9.9: 7 of 8 lines, 1 line with launches that failed (FAILURES.txt)

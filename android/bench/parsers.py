@@ -455,6 +455,12 @@ def parse_llama_server(answer):
 RE_TWO_PASS = re.compile(r"^===TWO_PASS (launch|ready|pass|answer|server log|stopped) ?(.*?)(?:===)?$")
 
 
+def llama_two_pass_gave_up(console):
+    """What android/bench/llama_two_pass.sh waited for in vain until its own limit, "" when it ended in any other way."""
+    why = parse_llama_two_pass(console)[1]["why"]
+    return why if re.search(r" (?:was not complete after|did not say where it listens within) \d+ s$", why) else ""
+
+
 def parse_llama_two_pass(console):
     """The console of android/bench/llama_two_pass.sh -> (passes, launch).
 

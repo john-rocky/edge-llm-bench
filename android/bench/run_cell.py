@@ -3046,16 +3046,21 @@ def main():
             screen = screen_conditions(args.serial)
             t0 = time.time()
             limit = longest_launch(args.timeout, two_pass, rest)
+            hung, console = "", None
             try:
                 console, exit_code, rss_mb = run_once(launch_cmd, binname, args.serial, limit, env, sockets=ort, mask=mask)
+                if args.beside and binname == "llama-server":   # its script has a limit too (PASS_LIMIT), which may come first
+                    hung = parsers.llama_two_pass_gave_up(console)
             except subprocess.TimeoutExpired:
                 if not args.beside:
                     raise
+                hung = f"the launch did not end within {limit} s"
+            if hung:
                 # a newer release beside the pinned row reached the limit its caller gave it (run_campaign.beside_limit):
                 # no record, and no return before the phone's process list shows the engine gone (scripts/beside_guard.py)
-                print(f"CUT {arm} {args.model_id} {args.task} beside={args.beside}: the launch did not end within "
-                      f"{limit} s", flush=True)
-                return end_of_cut(args.serial, t0, limit)
+                print(f"CUT {arm} {args.model_id} {args.task} beside={args.beside}: {hung}", flush=True)
+                # a script that gave up had all its time: only a launch that its caller cut can have met the night's end
+                return end_of_cut(args.serial, t0, limit if console is None else time.time() - t0)
             elapsed = time.time() - t0
             if et:
                 console += "\n===ENGINE_STDERR===\n" + executorch_stderr(args.serial)

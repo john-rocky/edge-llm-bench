@@ -245,7 +245,8 @@ class Guard:
                       for c, r in zip(said, records) if worked(c) == seconds}
             self.timed.append((row, seconds, {} if mixed else {n: speed for n, speed in speeds.items() if speed}))
         elif build is not None and rc != PIN_MISMATCH:
-            self.timed.append((row, (limit if rc in (CUT, ENGINE_STAYS) else took) or 0, {}))
+            hung = rc in (CUT, ENGINE_STAYS)    # it had `limit`, its rests in it; llama_two_pass.sh may have given up sooner
+            self.timed.append((row, (min(limit, limit if took is None else took) if hung else took) or 0, {}))
         after, self.after = self.after, None
         if build is None:
             self._pinned_launched(name, crashed, bad, after)
@@ -549,7 +550,7 @@ def cause_words(said):
         return "too slow" + ("" if said.get("since") or not said.get("over") else
                              f" (launches at least {SLOW_TIMES} times as long as the pinned ones, {int(said['over']) // 60} minutes more in one night)")
     if said["cause"] == HUNG:
-        return "hung" + (f" (cut after {said['limit']} s)" if said.get("limit") else "")
+        return "hung" + (f" (limit {said['limit']} s)" if said.get("limit") else "")
     return {NOT_THERE: "its build is not on the phone as android/engine-pins.json has it",
             SPENT: f"the {SLOW_BUDGET_S // 60} minutes a night has for newer releases were used up"
                    + (f" ({int(said['over']) // 60} by this one)" if int(said.get("over") or 0) >= 60 else ""),

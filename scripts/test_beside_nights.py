@@ -92,7 +92,8 @@ class Bench(unittest.TestCase):
                                           "CAMPAIGN": f"{camp}-android", "BENCH_TEST_LOCK_DIR": self.nb.base,
                                           "BENCH_LOCK_DIR": self.nb.base}), mock.patch.multiple(
                 rc, SERIAL="FAKESELF", COOLDOWN=0, GATE_COOLDOWN=0, GUARD=None, LAUNCH_WALL={}, wait_nominal=phone.nominal), \
-                mock.patch.object(rc.time, "sleep", lambda s: None), mock.patch.object(rc.subprocess, "call", launch), \
+                mock.patch.object(rc.time, "sleep", lambda s: None), mock.patch.object(rc.time, "time", phone.time), \
+                mock.patch.object(rc.subprocess, "call", launch), \
                 mock.patch.object(sys, "argv", ["run_campaign.py", cells]), contextlib.redirect_stdout(io.StringIO()):
             os.environ.pop("ROUNDS", None)
             try:
@@ -200,7 +201,7 @@ class Nights(Bench):
         self.does = {"a1'": ["ok", "hang"]}
         said = self.night()
         self.assert_pinned_whole()
-        self.assertEqual(said, (dj.EXIT_OK, f"ok; beside {NEW}: 0 of 4 lines, hung (cut after 1320 s), left out for the rest of the sitting; "
+        self.assertEqual(said, (dj.EXIT_OK, f"ok; beside {NEW}: 0 of 4 lines, hung (limit 1320 s), left out for the rest of the sitting; "
                                 f"beside {NEW}: 0 of 1 lines, hung, left out since 2099-01-05"))
 
     def test_a_well_night_begins_the_count_anew(self):
