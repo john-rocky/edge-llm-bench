@@ -1,0 +1,622 @@
+#!/usr/bin/env python3
+"""An engine's new version beside the pinned one on the iPhone, in one run (docs/dashboard-cells-v1.md, "Two apps on the iPhone").
+
+The phone holds one of the bench's apps at a time (scripts/iphone_app.py), and two installs cost less than one per row: the whole
+short list runs in four blocks, pinned new new pinned. Every row so gets the order old new new old, as a pair on the Mac, and is
+closed by the same rules (scripts/mac_beside.py): each launch passes the gate, the two launches of one version agree, and nothing but
+the engine differs in the records.
+
+  iphone_beside.py plan --new NUMBER --cells FILE --until HH:MM [--old NUMBER]                 # the rows that fit, and their time
+  iphone_beside.py sit  --new NUMBER --cells FILE --until HH:MM --device UDID --campaign NAME  # measure them; the phone is held already
+  iphone_beside.py close --campaign NAME                                                       # the pairs once more from what lies there
+
+NUMBER is an app of scripts/build_ios_apps.py; the pinned one is the week's app, or --old. FILE is an ordinary list of iPhone rows
+(matrices/README.md); the rows of the engine that differs run, in the order of the file, as many as end before --until with both
+installs, their waits and the way back. All four blocks or none: a row counts only when the last block is in.
+
+The campaign folder, results/raw/<NAME>:
+
+  compare.json           what ran when, and the mark of a comparison: the summary takes no number from this folder
+  blocks/1-old ...       one folder of scripts/bench_matrix_iphone.sh per block
+  beside_pairs.json      per row: the four launches with their numbers, both apps, what differs (the Mac's form)
+  BESIDE.txt             one line per row, PAIR or REFUSED with the reason
+
+In the weekly job (`morning`): after the day's list of the iPhone, when the phone's entry in ops/dashboard-v1/schedule.json has
+"beside": {"cells": FILE, "until": "HH:MM", "sittings": N}, the newest app of each engine that was built beside the week's app gets one
+sitting, until each of its rows has N pairs.
+
+Exit 0: every row that ran has its pair; 1: not every one, and the week's app is on the phone; 3: the week's app is NOT on the phone,
+the next run brings it back first; 75: nothing was begun.
+"""
+import argparse
+import contextlib
+import datetime
+import json
+import os
+from pathlib import Path
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+from types import SimpleNamespace
+
+from bench_common import atomic_write
+import build_ios_apps
+import iphone_app
+import iphone_store
+import mac_beside
+import mac_build
+from mac_beside import Refused
+
+ROOT = Path(__file__).resolve().parents[1]
+RUNNER = "scripts/bench_matrix_iphone.sh"
+KIND = "two apps on one iPhone"     # compare.json of such a sitting
+BLOCKS = ("old", "new", "new", "old")
+WAITS, LOST = 75, 3
+TWICE, WEEK = 2, 7      # mornings in a row without a run, until a person is called: with time for it, and without
+COOLDOWN = 100        # the runner's own rest before a row without cooldown=
+RUNS = 4              # and its runs in a launch
+RUN_S, LOAD_S = 8, 40  # one run, and the start of a launch with the copy of its records: 7 s a run for the slowest of 2026-12-23
+#                        (Gemma 4 E4B, 1K prompt), 85 s for the longest launch of the small models with all of it (2026-11-07)
+WARM_S = 20           # a launch that counts for nothing
+SWAP_S = 30           # an install with its first launch: 10 s on 2026-12-23
+BACK_S = 150          # the way back with a second try
+SAID = ("litert-lm", "llama.cpp", "mlx-swift", "mlx-swift-lm")
+ARM_OF = {"litert-lm": "litert-lm-cpu", "llama.cpp": "llama.cpp-cpu"}   # the name the app's records have for a row with backend=cpu
+
+
+class Ended(Exception):
+    """The sitting cannot go on: why."""
+
+
+class Stopped(BaseException):
+    """A stop signal. The way back still runs."""
+
+
+def log(text):
+    print(f"iphone_beside: {time.strftime('%H:%M:%S')} {text}", file=sys.stderr, flush=True)
+
+
+# ---------------------------------------------------------------- the two apps
+
+def pair_of(old, new):
+    """(the engine that differs, the differences as sentences) of two APP.json, or Refused when the pair says nothing."""
+    if old.get("beside") or not new.get("beside"):
+        raise Refused("not-a-pair", f"the first app is {old.get('beside') or 'pinned'} and the second {new.get('beside') or 'pinned'}")
+    runtime = new["beside"].split("=", 1)[0]
+    other = [name for name in ("commit", "code", "xcode", "sdk") if old.get(name) is None or old.get(name) != new.get(name)]
+    if other:
+        raise Refused("other-app", f"the two apps differ in {', '.join(other)}: build both from one commit with one Xcode")
+    moved = {name for name in SAID if old["engines"].get(name) != new["engines"].get(name)}
+    allowed = {"mlx-swift", "mlx-swift-lm"} if runtime == "mlx-swift" else {runtime}
+    if runtime not in moved or moved - allowed:
+        raise Refused("other-engines", f"the two apps differ in {', '.join(sorted(moved)) or 'no engine'}, and the pair is about {runtime}")
+    if old["stamps"].get(runtime) == new["stamps"].get(runtime):
+        raise Refused("same-stamp", f"the records of both apps would name {runtime} {old['stamps'].get(runtime)}")
+    return runtime, [f"mlx-swift-lm moves with it: {old['engines']['mlx-swift-lm'][:9]} -> {new['engines']['mlx-swift-lm'][:9]}"
+                     for _ in [0] if "mlx-swift-lm" in moved and runtime == "mlx-swift"]
+
+
+# ---------------------------------------------------------------- the rows and their time
+
+class Row:
+    """One iPhone line of a cells file."""
+
+    def __init__(self, line):
+        platform, self.runtime, self.model, self.task, *options = line.split()
+        self.line, self.opts = line, dict(o.split("=", 1) for o in options)
+        self.cooldown, self.runs = int(self.opts.get("cooldown", COOLDOWN)), int(self.opts.get("runs", RUNS))
+        self.arm = ARM_OF.get(self.runtime, self.runtime) if self.opts.get("backend") == "cpu" else self.runtime
+
+    @property
+    def name(self):
+        return f"{self.arm} {self.model} {self.task}"
+
+    @property
+    def slug(self):
+        return self.name.replace("/", "_").replace(".", "_").replace(" ", "_")
+
+    @property
+    def seconds(self):
+        return self.cooldown + LOAD_S + self.runs * RUN_S
+
+    def warm_up(self):
+        """The launch that builds this model's caches: one run of the short chat, with the row's context and backend."""
+        flags = {"context-tokens": "--context-tokens", "backend": {"litert-lm": "--litert-backend", "llama.cpp": "--llama-backend"}.get(self.runtime)}
+        more = [word for key, flag in flags.items() if flag and self.opts.get(key) for word in (flag, self.opts[key])]
+        return ("--yardstick-autorun", "--runtime", self.runtime, "--model-id", self.model, "--task", "short-chat", "--runs", "1", *more)
+
+
+def rows_of(cells, runtime):
+    """The rows of the engine, each measured thing once. An anchor row is no part of a pair."""
+    rows, seen = [], set()
+    for line in Path(cells).read_text(encoding="utf-8").splitlines():
+        words = line.split("#")[0].split()
+        if len(words) < 4 or words[0] != "ios" or words[1] != runtime:
+            continue
+        row = Row(" ".join(words))
+        if row.opts.keys() & {"exclude", "manual", "anchor"} or row.task.startswith("native-benchmark-") or row.name in seen:
+            continue
+        seen.add(row.name)
+        rows.append(row)
+    return rows
+
+
+def warm_rows(rows):
+    """One row per model and backend."""
+    return list({(row.arm, row.model): row for row in reversed(rows)}.values())[::-1]
+
+
+def block_s(rows):
+    """A block without its swap: the launches that count for nothing, then every row with the rest before it."""
+    return WARM_S * (1 + len(warm_rows(rows))) + sum(row.seconds for row in rows)
+
+
+def rest_s(rows, block, home, wait=None):
+    """Everything from the start of block `block` (0 to 3) to the end of the way back, with `wait` seconds before each install,
+    by default the longest wait. `home`: the week's app is the pinned one of the pair, so that the first swap and the way back
+    need no install."""
+    wait = iphone_app.SWAP_WAIT_S if wait is None else wait
+    swaps = sum(1 for n in range(block, 4) if swap_at(n, home))
+    return swaps * (SWAP_S + wait) + (4 - block) * block_s(rows) + BACK_S
+
+
+def swap_at(block, home):
+    return (block == 0 and not home) or (block > 0 and BLOCKS[block] != BLOCKS[block - 1])
+
+
+def fitting(rows, seconds, home):
+    """The rows that all four blocks have time for, in the order of the list: a long one that does not fit is passed over."""
+    chosen = []
+    for row in rows:
+        if rest_s([*chosen, row], 0, home) <= seconds:
+            chosen.append(row)
+    return chosen
+
+
+def on_the_phone(rows, cells, dev, extra=None):
+    """(rows whose model is there, {name: why} of the others): nothing is downloaded inside a sitting."""
+    items = {(i.runtime, i.model): i for i in iphone_store.items_of(cells, extra)}
+    try:
+        store = iphone_store.Store(iphone_store.read_files(dev))
+    except iphone_store.Unread as exc:
+        raise Ended(f"the phone does not tell its files: {exc}") from exc
+    lacks = {(i.runtime, i.model) for i in iphone_store.lacks(store, items.values())}
+    return ([row for row in rows if (row.runtime, row.model) not in lacks],
+            {row.name: "its model is not on the phone" for row in rows if (row.runtime, row.model) in lacks})
+
+
+# ---------------------------------------------------------------- one block
+
+def runner(root, rows_file, campaign, device, app_id, deadline, end):
+    """One call of the iPhone runner into results/raw/<campaign>, ended at `end`. Its exit code; 124 when it was ended."""
+    env = {**os.environ, "BENCH_UDID": device, "APP": app_id, "CAMPAIGN": campaign, "BENCH_GATE_DEADLINE": str(int(deadline))}
+    ran = subprocess.Popen(["bash", str(root / RUNNER), "run", str(rows_file)], cwd=root, env=env, stdin=subprocess.DEVNULL,
+                           start_new_session=True)
+    try:
+        return ran.wait(timeout=max(end - time.time(), 1))
+    except subprocess.TimeoutExpired:
+        return 124
+    finally:
+        for sign, grace in ((signal.SIGTERM, 15), (signal.SIGKILL, 5)):
+            if ran.poll() is None:
+                with contextlib.suppress(ProcessLookupError):
+                    os.killpg(ran.pid, sign)
+                with contextlib.suppress(subprocess.TimeoutExpired):
+                    ran.wait(timeout=grace)
+
+
+def records_of(folder):
+    out = []
+    for path in sorted((folder / "device-jsonl").glob("*.json")):
+        try:
+            out.append((path, json.loads(path.read_text(encoding="utf-8"))))
+        except (OSError, ValueError) as exc:
+            raise Ended(f"{path.name} cannot be read ({type(exc).__name__})") from exc
+    return out
+
+
+def other_versions(folder, said):
+    """What a block's records say of another app or another version than `said` (APP.json), in words; '' when all are right."""
+    wrong = set()
+    for _, record in records_of(folder):
+        number, version = mac_beside.field(record, "device.appBuild"), record.get("engineVersion")
+        runtime = str(record.get("runtime")).removesuffix("-cpu")
+        if number != said["number"]:
+            wrong.add(f"app {number}, not {said['number']}")
+        if version != said["stamps"].get(runtime):
+            wrong.add(f"{runtime} {version}, not {said['stamps'].get(runtime)}")
+    return "; ".join(sorted(wrong))
+
+
+# ---------------------------------------------------------------- the pairs
+
+def folder_of(out, n):
+    return out / "blocks" / f"{n + 1}-{BLOCKS[n]}"
+
+
+def launch_of(row, folder):
+    """The row's records of one block: the newest launch's."""
+    mine = [(p, r) for p, r in records_of(folder) if r.get("runtime") == row.arm and mac_beside.field(r, "model.id") == row.model
+            and r.get("task") == row.task]
+    return sorted((r for _, r in mine), key=lambda r: r["timestamp"])[-row.runs:]
+
+
+def gate(rows, runs):
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder) / "launch.jsonl"
+        path.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+        return mac_beside.gate(path, runs) if rows else "no records"
+
+
+def pair(row, out, old, new, runtime):
+    """The entry of a pair that counts, or Refused."""
+    launches = [(side, folder_of(out, n), launch_of(row, folder_of(out, n))) for n, side in enumerate(BLOCKS)]
+    for n, (side, _, rows) in enumerate(launches, 1):
+        word = gate(rows, row.runs)
+        if word != "OK":
+            raise Refused("launch-failed", f"launch {n} of 4 ({side}) says {word}")
+    for n, (side, folder, _) in enumerate(launches, 1):
+        wrong = other_versions(folder, old if side == "old" else new)
+        if wrong:
+            raise Refused("other-stamp", f"block {n} ({side}) names {wrong}")
+    was_rows, now_rows = ([r for s, _, rows in launches if s == side for r in rows] for side in ("old", "new"))
+    differences = mac_beside.compare_records(SimpleNamespace(tag=new["stamps"][runtime]), was_rows, now_rows, old["stamps"][runtime])
+    drift = {}
+    for side in ("old", "new"):
+        its = [mac_beside.numbers(rows) for s, _, rows in launches if s == side]
+        drift[side] = {name: mac_beside.widest([launch[name] for launch in its]) for name in mac_beside.NUMBERS}
+        if drift[side]["decode"] is None or abs(drift[side]["decode"]) > mac_beside.DRIFT_PCT:
+            raise Refused("drift", f"the {'pinned' if side == 'old' else 'new'} version itself gave "
+                                   f"{', '.join(format(launch['decode'] or 0, '.1f') for launch in its)} tok/s in its launches")
+    was, now = mac_beside.numbers(was_rows), mac_beside.numbers(now_rows)
+    return {"counts": True, "pinned": old["engines"][runtime], "order": list(BLOCKS),
+            "launches": [{"side": side, "folder": str(folder.relative_to(out)), "started": rows[0]["timestamp"],
+                          "ids": [r.get("id") for r in rows], **mac_beside.numbers(rows)} for side, folder, rows in launches],
+            "old": was, "new": now, "changePct": {name: mac_beside.pct(was[name], now[name]) for name in mac_beside.NUMBERS},
+            "driftPct": drift, "differences": differences}
+
+
+def close(out, old, new, rows, left=None):
+    """Every row's word into beside_pairs.json and BESIDE.txt. How many count."""
+    runtime, notes = pair_of(old, new)
+    tag, counted = new["beside"].split("=", 1)[1], 0
+    apps = {side: {key: app.get(key) for key in ("number", "commit", "xcode", "sdk", "engines", "binaries", "mlx_commits", "program_sha256")}
+            for side, app in (("old", old), ("new", new))}
+    for note in notes:
+        mac_beside.tell(out, f"NOTE {runtime} beside={tag}: {note}")
+    for name, why in (left or {}).items():
+        mac_beside.tell(out, f"LEFT OUT {name} beside={tag}: {why}")
+    for row in rows:
+        args = SimpleNamespace(out=out, runtime=row.arm, model=row.model, task=row.task, slug=row.slug, tag=tag)
+        try:
+            entry = pair(row, out, old, new, runtime)
+        except (Refused, Ended) as exc:
+            mac_beside.refuse(args, *(exc.args if len(exc.args) == 2 else ("launch-failed", str(exc))))
+            continue
+        entry["differences"] = notes + entry["differences"]
+        mac_beside.keep(out, mac_beside.pair_entry(args, platform="ios", programs=apps, **entry))
+        counted += 1
+        was, now, drift = entry["old"], entry["new"], entry["driftPct"]
+        for text in entry["differences"]:
+            mac_beside.tell(out, f"NOTE {row.name} beside={tag}: {text}")
+        mac_beside.tell(out, f"PAIR {mac_beside.name_of(args)}: decode {was['decode']:.1f} -> {now['decode']:.1f} tok/s "
+                             f"({entry['changePct']['decode']:+.1f} %; between a version's own launches: {drift['old']['decode']:+.1f} % "
+                             f"and {drift['new']['decode']:+.1f} %), {' '.join(BLOCKS)}, {was['warmRuns']} and {now['warmRuns']} warm runs")
+    return counted
+
+
+# ---------------------------------------------------------------- the sitting
+
+@contextlib.contextmanager
+def stoppable():
+    """A stop signal ends what runs, once. What it yields is called before the way back, which no signal ends."""
+    signals = (signal.SIGTERM, signal.SIGINT, signal.SIGHUP)
+
+    def deaf():
+        for one in signals:
+            signal.signal(one, signal.SIG_IGN)
+
+    def stop(number, _frame):
+        deaf()
+        raise Stopped(f"signal {number}")
+    before = {one: signal.signal(one, stop) for one in signals}
+    try:
+        yield deaf
+    finally:
+        for one, was in before.items():
+            signal.signal(one, was)
+
+
+def blocks(out, said, old, new, rows, runtime, shelf, args, until, sleep=time.sleep):
+    """The four blocks. Ended when one of them leaves the pairs without a chance; the way back is the caller's."""
+    home = is_home(shelf, old)
+    rows_file = out / "rows.cells"
+    rows_file.write_text("".join(row.line + "\n" for row in rows), encoding="utf-8")
+    for n, side in enumerate(BLOCKS):
+        app = old if side == "old" else new
+        entry = {"side": side, "app": app["number"], "began": stamp()}
+        said["blocks"].append(entry)
+        note(out, said)
+        if time.time() + rest_s(rows, n, home, wait=0) > until:
+            raise Ended(f"block {n + 1} of 4 and what follows would not end by {time.strftime('%H:%M', time.localtime(until))}")
+        there = iphone_app.put(shelf, args.device, app["number"], args.app_id, f"beside {new['beside']}")
+        entry["installed"] = stamp()
+        if there["number"] != app["number"]:
+            raise Ended(f"the phone has the app {there['number']}")
+        if not swap_at(n, home):
+            iphone_app.launch(args.device, args.app_id)
+        for row in warm_rows(rows):
+            iphone_app.launch(args.device, args.app_id, row.warm_up())
+        sleep(rows[0].cooldown)      # the runner rests before every row but its first
+        entry["measured"] = stamp()
+        end = until - BACK_S
+        later = rest_s(rows, n + 1, home) if n < 3 else BACK_S
+        entry["exit"] = args.runner(args.root, rows_file, f"{args.campaign}/blocks/{n + 1}-{side}", args.device, args.app_id,
+                                    until - later, end)
+        entry["ended"] = stamp()
+        note(out, said)
+        lost = folder_of(out, n) / "DEVICE_LOST.txt"
+        if entry["exit"] or lost.exists():
+            words = lost.read_text(encoding="utf-8").strip() if lost.exists() else f"the runner ended with {entry['exit']}"
+            raise Ended(f"block {n + 1} of 4: {words}")
+        wrong = other_versions(folder_of(out, n), app)
+        if wrong:
+            raise Ended(f"block {n + 1} of 4 names {wrong}")
+
+
+def stamp():
+    return datetime.datetime.now().isoformat(timespec="seconds")
+
+
+def is_home(shelf, old):
+    return (shelf.weekly() or {}).get("number") == old["number"]
+
+
+def note(out, said):
+    with atomic_write(out / "compare.json", "w") as stream:
+        json.dump(said, stream, indent=1)
+        stream.write("\n")
+
+
+def sit(args, sleep=time.sleep):
+    """One sitting -> the exit code. The phone is held by the caller, and nobody else uses it."""
+    shelf = iphone_app.Shelf(args.phone, args.root)
+    until = clock(args.until)
+    try:
+        why = iphone_app.settle(shelf, args.device, args.app_id)
+        if why:
+            log(f"nothing is begun: {why}")
+            return LOST
+        out = args.root / "results/raw" / args.campaign
+        if out.exists():
+            raise Refused("campaign-taken", f"{out} belongs to another run")
+        old, new, runtime, rows = chosen(args, shelf)
+        rows, left = on_the_phone(rows, args.cells, {"udid": args.device, "app": args.app_id}, os.environ.get("BENCH_EXTRA_CATALOG"))
+        fit = fitting(rows, until - time.time(), is_home(shelf, old))
+        left.update({row.name: "no time for its four launches" for row in rows if row not in fit})
+        if not fit:
+            log(f"nothing is begun: no row fits before {args.until}: {left}")
+            return WAITS
+    except (Refused, Ended, iphone_app.Phone, build_ios_apps.Stop) as exc:
+        log(f"nothing is begun: {': '.join(map(str, exc.args))}")
+        return WAITS
+    out.mkdir(parents=True)
+    said = {"schema": 1, "kind": KIND, "beside": new["beside"], "old": old["number"], "new": new["number"],
+            "until": args.until, "rows": [row.line for row in fit], "blocks": []}
+    note(out, said)
+    log(f"{new['beside']} beside {old['engines'][runtime]}: {len(fit)} rows, " + ", ".join(row.name for row in fit))
+    code, untold = 0, ""
+    with stoppable() as deaf:
+        try:
+            with iphone_app.away(shelf, args.device, args.app_id, before=deaf) as way:
+                try:
+                    blocks(out, said, old, new, fit, runtime, shelf, args, until, sleep)
+                except (Ended, iphone_app.Phone) as exc:
+                    said["ended"], code = str(exc), 1
+                    log(f"the sitting ends here: {exc}")
+        except Stopped as exc:
+            said["ended"], code = str(exc), 1
+            log(f"stopped by {exc}")
+        except iphone_app.Phone as exc:
+            said["back"], code = str(exc), LOST
+            log(str(exc))
+        else:
+            untold = way.get("untold", "")
+    said["week_app_back"] = stamp() if code != LOST else None
+    if untold:
+        said["untold"], code = untold, code or 1
+    note(out, said)
+    if code != LOST and time.time() < until:
+        iphone_app.drop_old_caches(shelf, args.device, args.app_id)
+    counted = close(out, old, new, fit, left)
+    log(f"{counted} of {len(fit)} rows have their pair")
+    return code or (0 if counted == len(fit) else 1)
+
+
+def clock(text):
+    """The HH:MM that lies nearest as epoch seconds: one that passed less than half a day ago has passed."""
+    now = datetime.datetime.now()
+    hour, minute = map(int, text.split(":"))
+    at = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
+    days = 1 if now - at > datetime.timedelta(hours=12) else -1 if at - now > datetime.timedelta(hours=12) else 0
+    return (at + datetime.timedelta(days=days)).timestamp()
+
+
+def chosen(args, shelf):
+    number = args.old or (shelf.weekly() or {}).get("number")
+    if not number:
+        raise Refused("no-number", "the week's app has no number: name the pinned app with --old")
+    old, new = (build_ios_apps.app_of(n, args.root)[1] for n in (number, args.new))
+    runtime, _ = pair_of(old, new)
+    # the rows with the fewest pairs so far come first: what one morning has no time for, the next one begins with
+    have = pairs_of(args.root, old["number"], new["number"])[0]
+    return old, new, runtime, sorted(rows_of(args.cells, runtime), key=lambda row: have.get(row.slug, 0))
+
+
+def plan(args):
+    shelf = iphone_app.Shelf(args.phone, args.root)
+    old, new, runtime, rows = chosen(args, shelf)
+    home, seconds = is_home(shelf, old), clock(args.until) - time.time()
+    fit = fitting(rows, seconds, home)
+    print(f"{runtime} {old['engines'][runtime]} ({old['number']}) and {new['engines'][runtime]} ({new['number']}), blocks {' '.join(BLOCKS)}, "
+          f"{sum(swap_at(n, home) for n in range(4)) + (not home)} installs")
+    for row in rows:
+        print(f"  {'runs     ' if row in fit else 'no time  '} {row.name}: {4 * row.seconds / 60:.0f} min")
+    print(f"at most {rest_s(fit, 0, home) / 60:.0f} min with every wait at its longest, {seconds / 60:.0f} min until {args.until}")
+    return 0
+
+
+def close_again(args):
+    out = args.root / "results/raw" / args.campaign
+    said = json.loads((out / "compare.json").read_text(encoding="utf-8"))
+    old, new = (build_ios_apps.app_of(said[side], args.root)[1] for side in ("old", "new"))
+    rows = [Row(line) for line in said["rows"]]
+    counted = close(out, old, new, rows)
+    print(f"{counted} of {len(rows)} rows have their pair")
+    return 0 if counted == len(rows) else 1
+
+
+# ---------------------------------------------------------------- in the weekly job
+
+def pairs_of(root, old, new):
+    """({slug: pairs that count}, sittings) of these two apps so far."""
+    have, sittings = {}, 0
+    for path in sorted(Path(root).glob("results/raw/*-iphone-beside-*/compare.json")):
+        said = mac_beside.read_json(path, {})
+        if (said.get("kind"), said.get("old"), said.get("new")) != (KIND, old, new):
+            continue
+        sittings += 1
+        for entry in mac_beside.read_json(path.with_name("beside_pairs.json"), {}).get("pairs", []):
+            have[entry["slug"]] = have.get(entry["slug"], 0) + bool(entry.get("counts"))
+    return have, sittings
+
+
+def due(root, shelf, cells, wanted, gone=None):
+    """[(number, runtime, rows)]: the newest app of each engine beside the week's app, with the rows that lack a pair, the one
+    with the fewest sittings first. After twice the sittings it should have had, an app is left to a person: it goes into `gone`."""
+    weekly, newest = shelf.weekly() or {}, {}
+    if not weekly.get("number"):
+        return []
+    old = build_ios_apps.app_of(weekly["number"], root)[1]
+    for line in build_ios_apps.table(build_ios_apps.apps_folder(root)):
+        try:
+            new = build_ios_apps.app_of(line["number"], root)[1]
+            newest[pair_of(old, new)[0]] = new["number"]
+        except (Refused, build_ios_apps.Stop):
+            continue            # the week's app itself, one of another week, one that is gone
+    out = []
+    for runtime, number in newest.items():
+        have, sittings = pairs_of(root, weekly["number"], number)
+        rows = [row for row in rows_of(cells, runtime) if have.get(row.slug, 0) < wanted]
+        if rows and sittings < 2 * wanted:
+            out.append((sittings, number, runtime, rows))
+        elif rows and gone is not None:
+            gone.append((weekly["number"], number, runtime, sittings, len(rows)))
+    return [entry[1:] for entry in sorted(out, key=lambda e: e[:2])]
+
+
+def left_out(shelf, gone):
+    """In words, once for each: the apps that do not run again although rows of theirs lack pairs."""
+    path = shelf.path.with_suffix(".left")
+    told = shelf.read(path) or {}
+    new = [g for g in gone if f"{g[1]} beside {g[0]}" not in told]
+    if new:
+        shelf.write(path, {**told, **{f"{number} beside {old}": stamp() for old, number, *_ in new}})
+    return "; ".join(f"{number} ({runtime}) does not run beside {old} again: {sittings} runs, and {rows} of its rows still lack pairs, "
+                     f"by a person: read BESIDE.txt in results/raw/*-iphone-beside-{runtime}-*" for old, number, runtime, sittings, rows in new)
+
+
+def idle(shelf, number, begun, mornings):
+    """'' or, once, that an app that is due did not begin on any of the last mornings, and there were at least so many of them.
+    A run that begins ends the count. The number on the shelf is below 0 from that word on, so that it is not said again."""
+    path = shelf.path.with_suffix(".left")
+    told, name = shelf.read(path) or {}, f"{number} did not begin"
+    was = told.get(name, 0)
+    n = 0 if begun else was - 1 if was < 0 else was + 1
+    call = n >= mornings
+    if n != was:
+        shelf.write(path, {**told, name: -n if call else n})
+    return f"; for {n} mornings in a row, by a person: read the phone's log of the day in logs/dashboard-job" if call else ""
+
+
+def morning(job, schedule, key, now=None):
+    """After the iPhone's list of the day, with the phone given back: one sitting of what is due, if at least two of its rows
+    (or its only one) fit before `until`. In words what came of it, None when nothing was to do. It changes nothing for the
+    day's list, whose results are complete before it begins. `job`: scripts/dashboard_job.py."""
+    dev = schedule["devices"][key]
+    said, root = dev.get("beside"), Path(job.ROOT)
+    if dev.get("platform") != "iphone" or not said:
+        return None
+    now, shelf, cells, gone = now or time.time(), iphone_app.Shelf(key, root), root / said["cells"], []
+    waiting = due(root, shelf, cells, said["sittings"], gone)
+    return "; ".join(filter(None, (pairs_of_the_morning(job, schedule, key, root, cells, waiting, now), left_out(shelf, gone)))) or None
+
+
+def pairs_of_the_morning(job, schedule, key, root, cells, waiting, now):
+    dev = schedule["devices"][key]
+    said = dev["beside"]
+    left = clock(said["until"]) - now
+    pick = next(((number, runtime) for number, runtime, rows in waiting if len(fitting(rows, left, True)) >= min(2, len(rows))), None)
+    if not waiting:
+        return None
+    shelf = iphone_app.Shelf(key, root)
+    if not pick:
+        return (f"another version waits for a morning with more time ({', '.join(n for n, _, _ in waiting)}; {left / 60:.0f} min until {said['until']})"
+                + idle(shelf, waiting[0][0], False, WEEK))
+    if job.device_lock(key):
+        return "a sitting is running on the phone"
+    hold = None
+    try:
+        hold = job.hold_acquire(schedule, dev)
+        if hold is None:
+            return "the phone cannot be held on this computer: no app is changed on it" + idle(shelf, pick[0], False, TWICE)
+        version = build_ios_apps.app_of(pick[0], root)[1]["beside"].split("=", 1)[1]
+        name = f"{time.strftime('%F', time.localtime(now))}-iphone-beside-{pick[1]}-{version}-{key}"
+        env = {**os.environ, **job.device_env(dev), **job.phone_gate_env(dev, SimpleNamespace(dry_run=False))}
+        code = job.run_on_phone(hold, [sys.executable, str(Path(__file__).resolve()), "sit", "--new", pick[0], "--cells", str(cells), "--until", said["until"],
+                                       "--device", dev["udid"], "--app-id", dev["app"], "--phone", key, "--root", str(root), "--campaign", name],
+                                env=env, timeout=left + BACK_S)
+        word = {0: "every row has its pair", 1: "not every row has its pair", WAITS: "nothing was begun",
+                LOST: "THE WEEK'S APP IS NOT ON THE PHONE. The next run brings it back first; sooner, with the cable in and the phone "
+                      f"unlocked, by a person: python3 scripts/iphone_app.py back --phone {key}"}
+        # a run that began has its folder, whatever the program gave back; one that broke before it has not begun
+        begun = code == LOST or (root / "results/raw" / name).exists()
+        return f"{name}: {word.get(code, f'ended with {code}')}" + idle(shelf, pick[0], begun, TWICE)
+    except (job.Busy, job.NotReady) as exc:
+        return str(exc)
+    finally:
+        job.hold_release(hold)
+        job._unlock(f".job.lock.{key}")
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("command", choices=("plan", "sit", "close"))
+    parser.add_argument("--new")
+    parser.add_argument("--old")
+    parser.add_argument("--cells", type=Path)
+    parser.add_argument("--until", help="HH:MM: the week's app is back by then")
+    parser.add_argument("--device")
+    parser.add_argument("--campaign")
+    parser.add_argument("--phone", default="iphone18pro", help="the phone's key in ops/dashboard-v1/schedule.json")
+    parser.add_argument("--app-id", default=iphone_app.APP)
+    parser.add_argument("--root", type=Path, default=ROOT)
+    parser.add_argument("--swap-wait", type=int, default=iphone_app.SWAP_WAIT_S, metavar="S",
+                        help="how long an install may wait for a measurement of this computer (0 when none runs)")
+    args = parser.parse_args(argv)
+    needs = {"plan": ("new", "cells", "until"), "sit": ("new", "cells", "until", "device", "campaign"), "close": ("campaign",)}[args.command]
+    missing = [name for name in needs if not getattr(args, name)]
+    if missing:
+        parser.error(f"{args.command} needs --{' --'.join(missing)}")
+    args.root, args.runner, iphone_app.SWAP_WAIT_S = args.root.resolve(), runner, args.swap_wait
+    try:
+        return {"plan": plan, "sit": sit, "close": close_again}[args.command](args)
+    except (Refused, build_ios_apps.Stop, ValueError) as exc:
+        log(": ".join(map(str, exc.args)))
+        return WAITS
+
+
+if __name__ == "__main__":
+    sys.exit(main())

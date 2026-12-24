@@ -182,7 +182,7 @@ public actor MediaPipeRuntime: LLMRuntime {
             return directory
         }
         #endif
-        return NSTemporaryDirectory()
+        return EnginePins.liteRTCaches
     }
 
     private var engineBackend: Backend { backend == .cpu ? .cpu() : .gpu }

@@ -93,6 +93,8 @@ which configurations the published runs used.
   sets into one session per file. On each platform, part t covers the 2026-12-19
   additions (the Mac's three large models: part u). Every split starts with the parent set's session anchor and keeps
   the parent's rows byte-identical and in order.
+- `iphone-beside-v1.cells` — the short list for an engine's new version beside the pinned one on the iPhone
+  (scripts/iphone_beside.py takes the rows of the engine that differs; no `beside=` on ios rows).
 - `vl-response-v1.cells` — the vision-language response-time cells (SmolVLM2-500M,
   LFM2.5-VL-450M / 1.6B int4 fixB, InternVL3-1B, Qwen2-VL-2B, Gemma 4 E2B ×
   litert-lm cpu / gpu on the Mac and Android): one pinned CC0 image + one prompt through

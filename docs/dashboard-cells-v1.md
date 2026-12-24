@@ -2216,3 +2216,28 @@ rate: the one with a whole pass before it (`methodology/fairness-rules.md` same-
 records the same way from their logs (`bench_pass`, `prefill_tps_mean`, `decode_tps_mean`), so `harnessStamp` does not
 change and a series is not cut. In the one-launch records above, the decode test follows six
 prompts of 1,024 tokens, and `bench_pass` reads `decode 2 of 5 after 5 prompt passes`.
+
+## Two apps on the iPhone
+
+The iPhone app holds one version of each engine, and the phone holds one of the bench's apps at a time: a new version is measured
+beside the pinned one by changing the app twice in one run.
+
+- **The apps.** `scripts/build_ios_apps.py` builds the app with the pinned engines of environment.lock.json and, from the same commit
+  with the same Xcode, one with a single engine at another version. Each has a number of its own (`CFBundleVersion`, 20261224.1),
+  which the phone reports and every record carries (`device.appBuild`), and keeps LiteRT-LM's caches in a folder of its own.
+- **The sitting.** `scripts/iphone_beside.py sit` runs the short list (matrices/iphone-beside-v1.cells) in four blocks: pinned new new
+  pinned. Every row gets the order old new new old, as a pair on the Mac, and is closed by the same rules: each launch passes the
+  gate, the two launches of one version agree within 5 %, and nothing but the engine differs in the records. Before each block one
+  launch per model counts for nothing, then the phone rests as long as before a row. Only rows whose four launches end in time run.
+- **What it leaves.** The campaign folder has `compare.json`, so the summary takes no number from it. The pairs are in
+  `beside_pairs.json`, in the form the Mac's have.
+- **The way back.** `scripts/iphone_app.py` writes a note before the first install and takes it away when the phone has said that
+  the week's app is back. Whoever takes the phone and finds the note brings the week's app back first, or does not start. The way
+  back waits for nothing; the other installs wait at most five minutes for a measurement of the computer to end.
+- **In the weekly job.** With `"beside": {"cells": ..., "until": "HH:MM", "sittings": N}` in the phone's entry of
+  ops/dashboard-v1/schedule.json, a morning whose list ends early enough goes on with the newest app of an engine, until each row
+  has N pairs. An iPhone row in a cells file takes no `beside=`.
+
+After a new app for the week: `python3 scripts/iphone_app.py weekly --device UDID --number NUMBER`. For an app without a number, which
+is told by its place on the phone alone, `--app PATH.app`; `--tell FILE` then keeps the output of its last install, which names that
+place, where another program looks for it.

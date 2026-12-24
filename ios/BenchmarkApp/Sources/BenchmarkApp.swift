@@ -415,7 +415,7 @@ enum HeadlessAutoRun {
     }
 
     /// `--purge-engine-cache`: LiteRT-LM's GPU delegate serializes its programs (the kernel
-    /// choice included) and weights into NSTemporaryDirectory() as
+    /// choice included) and weights into its cache folder (`EnginePins.liteRTCaches`) as
     /// `<model file>_<mtime>_<size>_mldrift_{program,weight}_cache.bin` and restores them on the
     /// next load. The key holds the model file and the delegate options, not the GPU name or the
     /// engine build, so a launch of one build can restore what another build compiled. This
@@ -432,7 +432,7 @@ enum HeadlessAutoRun {
         }
         let prefix = modelFile + "_"
         let fm = FileManager.default
-        let dir = NSTemporaryDirectory()
+        let dir = EnginePins.liteRTCaches
         let suffixes = ["_mldrift_program_cache.bin", "_mldrift_weight_cache.bin"]
         var matched = 0
         for name in ((try? fm.contentsOfDirectory(atPath: dir)) ?? []).sorted()

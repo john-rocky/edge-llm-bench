@@ -3546,11 +3546,33 @@ def hold_acquire(schedule, dev, line=None):
             check_holds(dev, False, line=False)
         except Busy as e:
             raise Busy(f"{e} (taken while this sitting took {path}: given back)")
+        week_app(dev, h)
     except BaseException:
         if h.names:
             hold_release(h)
         raise
     return h
+
+
+SETTLE_S = 900      # the way back in three tries, each as long as an install may take
+
+
+def week_app(dev, hold):
+    """The iPhone holds one app of the bench at a time: whoever takes it sees to it first that this is the week's app, before
+    a row, a download or a look runs on another version (scripts/iphone_app.py, settle). NotReady when it is not there and
+    does not come back."""
+    key = device_key_of(dev)
+    if dev.get("platform") != "iphone" or key is None:
+        return
+    import iphone_app       # here and not at the top: its builder needs android/scripts, which the tables are made without
+    shelf = iphone_app.Shelf(key, ROOT)
+    if shelf.open() is None and shelf.weekly() is None:
+        return
+    code = run_on_phone(hold, [sys.executable, os.path.join(ROOT, "scripts", "iphone_app.py"), "settle", "--device", dev["udid"],
+                               "--app-id", dev["app"], "--phone", key], timeout=SETTLE_S)
+    if code:
+        raise NotReady(f"the week's app is not on the phone, or the phone does not say so (exit {code}, see the log): with the cable in and "
+                       f"the phone unlocked, by a person: python3 scripts/iphone_app.py back --phone {key}")
 
 
 def alias_holds(schedule, dev):
@@ -9503,7 +9525,24 @@ def own_firing(schedule, args):
     take_owed(args.only, schedule["devices"][args.only], args)
     code = own_sittings(schedule, args)
     after_phone()
+    newer_app(schedule, args.only)      # the last: what the day left to post does not wait for it
     return code
+
+
+def newer_app(schedule, key):
+    """The rest of an iPhone's morning: an engine's new version beside the week's app (scripts/iphone_beside.py, morning). Whatever
+    comes of it, the day's list stays what it was."""
+    started, t0 = time.strftime("%F %T"), time.time()
+    try:
+        import iphone_beside        # as iphone_app in the step above
+        said = iphone_beside.morning(sys.modules[__name__], schedule, key)
+    except Exception as e:  # noqa: BLE001 — a fault here is told and costs no result of the day
+        said = f"stopped: {type(e).__name__}: {one_line(e)}; by a person: read the phone's log of the day in logs/dashboard-job"
+    if said:
+        log(f"another version of an engine on the iPhone: {said}")
+        # a line of its own name: the phone's last line stays the day's, which the morning check reads
+        ledger({"started": started, "ended": time.strftime("%F %T"), "device": f"beside-{key}", "campaign": "", "verdict": "BESIDE", "reason": said,
+                "exit": 0, "minutes": round((time.time() - t0) / 60, 1), "attempt": 1})
 
 
 def own_sittings(schedule, args):

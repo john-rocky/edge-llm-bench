@@ -516,6 +516,15 @@ jobs:
       - name: a launch behind a system box on the iPhone is ended and named (stand-in device tools)
         if: ${{ !cancelled() }}
         run: python scripts/test_iphone_screen.py
+      - name: "two versions of an engine on the iPhone in one run: the four blocks, what ends them, which rows count (stand-in phone)"
+        if: ${{ !cancelled() }}
+        run: python scripts/test_iphone_beside.py
+      - name: another app of the bench on the iPhone, and the way back whatever happens (stand-in phone)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_iphone_app.py
+      - name: the iPhone app with the pinned engines and with one other version (stand-in Xcode and codesign; no network)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_build_ios_apps.py
       - name: LiteRT-LM on the Mac's CPU (stand-in program)
         if: ${{ !cancelled() }}
         run: python scripts/test_litertlm_cpu_mac.py

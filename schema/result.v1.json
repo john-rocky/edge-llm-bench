@@ -30,6 +30,7 @@
       "properties": {
         "modelIdentifier": { "type": "string" },
         "systemVersion": { "type": "string" },
+        "appBuild": { "type": "string", "description": "iPhone: the number of the app that measured (CFBundleVersion: the day and a count, 20261224.1); absent for an app built without one" },
         "batteryState": { "type": "string" },
         "batteryLevel": { "type": "number" }
       }

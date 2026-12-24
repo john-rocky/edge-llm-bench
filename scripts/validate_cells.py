@@ -821,6 +821,9 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
                                         f"(registered: {', '.join(sorted(mlx_programs())) or 'none'}), so this line does not "
                                         "run: scripts/build_mac_beside.py builds its Mac program and registers it")
                 mac_line = (rt, mid, task, opts)
+            if opts.get("beside") and plat == "ios":
+                errors.append(f"{where}: an ios row takes no beside=: the phone holds one app, and the runner would measure its "
+                              "version under the other's name (scripts/iphone_beside.py runs two apps from a list without beside=)")
             if opts.get("beside") and ENDURANCE_TASK.match(task):
                 errors.append(f"{where}: beside= takes no endurance task (its driver runs the flat pinned build)")
             if "ubatch" in opts and (plat != "android" or rt != "llama.cpp" or opts.get("backend")
