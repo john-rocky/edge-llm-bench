@@ -1254,7 +1254,7 @@ def told(*args, **more):
 READERS = {**dict.fromkeys(("load_rows", "load_cells", "read_session_json", "has_row", "schedule_at"), told),
            "device_sessions": lambda schedule, *tables, **more: (*((k, d.get("platform"), d.get("identifier"), d.get("ddp_id")) for k, d in schedule["devices"].items()), *told(*tables, **more)),
            "built_forms": lambda rows, device, gone=(): (id(rows), device, str(gone)),
-           "_typical": lambda s, own, key=None, st=None: (id(s.hist), str(own), key and key[1], str(st.replies_of(key[0]) if key and st is not None else None))}      # the phone's median launch
+           "_typical": lambda s, own, key=None, st=None: (id(s.hist), str(own), str(key), str(st.replies_of(key[0]) if key and st is not None else None))}      # the phone's median launch
 
 
 def kept(key, question, answer):

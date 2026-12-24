@@ -239,6 +239,26 @@ class Lists(unittest.TestCase):
         lines = [hold_eta.launch_row("android", "litert-lm", Q17, "short-chat", opts)]
         self.assertEqual(week.need(st, lines) - week.need(st), 3 * 346 + 346)
 
+    def test_a_row_never_measured_is_like_its_kind(self):
+        """It takes what the phone's rows with its engine and its task take, each once, and its own rest: the long launches of large
+        models, most of whose time is a longer rest, say nothing of a short chat."""
+        new, logged = "llama.cpp org/New-GGUF short-chat file=n.gguf", {f"llama.cpp org/{m} short-chat|1": s for m, s in (("A", 131), ("B", 134), ("C", 140))}
+        long_ones = {f"llama.cpp org/{m} {LONG}|1": s for m, s in (("A", 330), ("B", 340), ("C", 350), ("D", 360))}
+        for lengths, rests, takes in (
+                ({**logged, **long_ones}, {}, 134),
+                # two of its kind are too few: those with its task, then
+                ({**dict([*logged.items()][:2]), "litert-lm/cpu org/E short-chat|1": 128, **long_ones}, {}, 131),
+                # no such row: all, without what they rest beyond the usual
+                (long_ones, {k: [300] for k in long_ones}, 345 - 180),
+                ({}, {}, hold_eta.DEFAULT_LAUNCH_S)):
+            st, sitting = self.plan([new], lengths, passes=2)
+            sitting.hist["rests"] = rests
+            self.assertEqual(sitting.length(("llama.cpp org/New-GGUF short-chat", 1), {}, st), takes, (lengths, rests))
+        # a row that ran often counts no more than one that ran once
+        st, sitting = self.plan([new], logged, passes=2)
+        sitting.hist["launches"]["llama.cpp org/A short-chat|1"] *= hold_eta.HISTORY_KEEP
+        self.assertEqual(sitting.length(("llama.cpp org/New-GGUF short-chat", 1), {}, st), 134)
+
     def test_the_records_say_whether_a_cache_is_there(self):
         """A cache is of one file, one build of the engine and one context: a new pin's first night builds them all again."""
         row, label = f"litert-lm {Q17} long-context-1024-gen256 backend=cpu context-tokens=2048", f"litert-lm/cpu {Q17} long-context-1024-gen256"

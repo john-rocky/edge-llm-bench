@@ -2134,6 +2134,9 @@ The rule works inside each group, and the groups keep their places:
 2. the extra files marked `every_week`, always in the schedule's order;
 3. the other extra files.
 
+With one night a week the storage halves take it every time, and the lists behind them come only where that night has time left.
+That is so without a newer release too, and no rule here changes it.
+
 The iPhone's parts are one group. The Mac's keep the schedule's order, since its timing queue takes them.
 
 **A newer release goes before all of these** (`release_first`), and only as long as it has to:
@@ -2144,7 +2147,26 @@ The iPhone's parts are one group. The Mac's keep the schedule's order, since its
 - At most three of a week's seven nights go to such lists while another list has had no session for two weeks. The rest of
   them come in their ordinary place, or first again from Monday.
 
-Without the two limits, a phone with little room (75 GB on the Galaxy S26) never came to its last lists, week after week.
+- A list that does not come every week goes first only while the lists of every week have the nights they need: as many nights must
+  be left of the week after this one as the lists of every week still to run had their last sessions in.
+
+- **It holds no list back for longer than 14 days.** Once a list had no counted session for 14 days, nor since the lines came into the
+  lists (the day in the note above them), no list goes first any more: the week's order holds, as it does without a release. A phone
+  with too few nights for all its lists still leaves some out. Only a list that could run in that night counts: the evening step asks for
+  each one that waits whether a night holds it and whether its files, its side build and its room are to be had, and writes those that
+  could not into `sent-ahead-<key>.json` (`cannot`).
+- The first two nights of a release on a phone stay its own even then. Before that they too leave the lists of every week the nights they
+  need. Only nights that ran count. One whose lines had no room, no build on the phone or no time left of the night's 30 minutes is
+  given back once.
+- **Releases that follow each other take turns with the lists that wait.** A release does not begin the 14 days anew when another had its
+  first numbers in the 14 days before. When a list has waited so long then, it has the night, and the release has the very next one that
+  runs, whatever waits then. With five nights a week or more a release is at most one night late, or, where the lists of
+  every week need the rest of the week, it comes on Monday; with one night a week the two
+  alternate. A list of every week comes before the others that wait. The night's line in the ledger says it: `the new release's first night
+  is tomorrow: <list> had waited 15 days`. `release_turn` is the one answer to whose night it is.
+
+Without these limits, a phone with little room (75 GB on the Galaxy S26) never came to its last lists, week after week, or left out one
+of every week.
 
 **A list whose sittings are cut goes behind all of them** (`cut_lists`). A sitting that lost the phone's hold or was killed
 counts for nothing, so its list stays the longest without a session: it would come first every night, be cut every night, and no
@@ -2386,7 +2408,7 @@ lines of the night's sittings):
 - **Not on the phone, or not as `android/engine-pins.json` has it:** its rows are
   left out of the run. The next night that finds it there runs it.
 - **No room for the weight caches of its rows,** while the pinned rows alone fit: the
-  same, for that run.
+  same, for that run. The line in `SKIPPED.txt` says how much was missing (`cause=no-room short=0.9`, in GB).
 - **No night is long enough for the list with its rows,** while one is for the pinned
   rows alone (§11): the same, for that run (`beside_too_long`).
 - **An engine that cannot be ended,** or a phone whose process list cannot be read

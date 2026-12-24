@@ -6086,7 +6086,7 @@ class NightBench:
                     return 1
             out.write("SENT\n")
             return 0
-        more = {} if plan is None else {"night_runs": lambda *a: [(p, 0.0) for p in plan]}
+        more = {} if plan is None else {"night_runs": lambda *a, **k: [(p, 0.0) for p in plan]}
         clock = SimpleNamespace(**{n: getattr(time, n) for n in dir(time) if not n.startswith("__")})
         clock.sleep = lambda s: setattr(self.clock, "at", self.clock.at + datetime.timedelta(seconds=s))
         with self.on(now, run_on_phone=child, **{"time": clock, **more, **patches}):
@@ -9448,6 +9448,13 @@ def llama_lines(dj, key):
                for e in lists for c in dj.hold_eta.load_cells(os.path.join(ROOT, e["cells"])))
 
 
+def releases_at_once(dj, key):
+    """How many newer releases the weekly lists of the phone `key` have lines of, whatever the engine."""
+    with open(os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json"), encoding="utf-8") as fh:
+        lists = dj.tagged_lists(json.load(fh)["devices"][key]).values()
+    return len(set().union(*(dj.hold_eta.releases_beside(os.path.join(ROOT, e["cells"]), key) for e in lists)))
+
+
 def whole_weeks(tmp, dj, share=0, shares=1):
     """What a phone gets through in its weeks (§13): seven evenings and nights each, by the job's own code. A run that
     never comes is a hole in the week's table that no single night shows. Then weeks with a lost night. `share` of
@@ -9473,7 +9480,8 @@ def whole_weeks(tmp, dj, share=0, shares=1):
     alone, beside = str(pinned_tree(tmp, "week-pinned")), (*released_tree(tmp, "week-released"), "-released")
     # a newer llama.cpp stands in the repository's own lists while it runs beside the pinned one: a row of each phone with them
     # as they are. The S26's tightest room is among them: a line there may keep a run out for good
-    real = (ROOT, {key: {"lines": llama_lines(dj, key)} for key in ("pixel8a", "s26", "pixel11pro")}, "-newer-llama.cpp")
+    real = (ROOT, {key: {"lines": llama_lines(dj, key), "releases": releases_at_once(dj, key)} for key in ("pixel8a", "s26", "pixel11pro")},
+            "-newer-llama.cpp")
     rows = [(row, None) for row in pinned] + [(row, beside) for row in pinned if row[3] is None and row[4] is None] + [
         (row, real) for row in pinned[1:5] if real[1][row[0]]["lines"]]
     for (key, free, never, retake, lost), released in rows[share::shares]:
@@ -9485,7 +9493,8 @@ def whole_weeks(tmp, dj, share=0, shares=1):
         ok(not short, f"week: {name}: no run is taken to be shorter than its cooldowns alone ({short})")
         w.red = retake
         got, floor = [], dj.free_floor_gb(w.dev)
-        for n in range(3):
+        # the lines of two releases at once take a night of each week: on a phone with little room the largest list comes a week later
+        for n in range(4 if released and released[1][key].get("releases", 1) > 1 else 3):
             gone = () if lost is None else ((lost + 2 * n) % 7,)
             ran = w.week(sunday + datetime.timedelta(days=7 * n), lost=gone)
             left = [t for t in w.tags.values() if t not in ran]
@@ -9498,7 +9507,7 @@ def whole_weeks(tmp, dj, share=0, shares=1):
                   + ("; ".join(f"{t} ({w.why(t)})" for t in left) or "none")
                   + f"; least free {w.low:.1f} GB (floor {floor:.1f})")
         lefts = [set(left) - set(never) for _, left in got]
-        # the every_week lists come each week that loses no night, every other run at least once in the three. Without a
+        # the every_week lists come each week that loses no night, every other run at least once in them all. Without a
         # newer release the Pixels' weeks hold every run from the second on (in the first, few of the files are on the phone yet)
         weekly = {e["tag"] for e in w.dev["extra_cells"] if e.get("every_week")} | {dj.run_tag(h["cells"], {}) for h in w.dev["split"]}
         full = key != "s26" and lost is None and not never and not released
@@ -9629,6 +9638,140 @@ def release_order_cases(tmp, dj):
            "the next week": first(19, *waiting, *three)[0]}
     ok(got == {"three nights, one waits": "", "none waits": "y", "the third night itself": "y", "two nights": "y", "the next week": "h2 y"},
        f"at most three nights of a week go to such lists while another one waits longer than two weeks ({got})")
+    # h1, h2 and w come every week, y does not; they had three nights in the week before, or two
+    apart, together = [("h1", 5, False), ("h2", 6, True), ("w", 7, False)], [("h1", 5, False), ("h2", 5, True), ("w", 7, False)]
+    others = [("x", 6, False), ("y", 8, False), ("z", 8, False)]
+    got = {name: first(day, *week, *others, *more)[0] for name, day, week, more in (
+        ("four nights left for three", 15, apart, ()), ("three for three", 16, apart, ()), ("three for two", 16, together, ()),
+        ("three for two, one has run", 16, apart, (("w", 13, False),)), ("a list of every week goes first all the same", 18, [("h2", 6, False), apart[2]], ()))}
+    ok(got == {"four nights left for three": "y", "three for three": "", "three for two": "y", "three for two, one has run": "y",
+               "a list of every week goes first all the same": "h2"},
+       f"no list goes first for a release while the lists of every week need all nights that are left of it, but one of theirs ({got})")
+
+    # calendars: a night has time for one list, each had its last session in the week before the release came (Sunday the 11th)
+    many = ["h1", "h2", "w", "p1", "p2", "p3", "r1", "r2", "r3"]        # h2 and the r have lines of the release; h1, h2 and w come every week
+    where = {f: os.path.join(base, f"cal-{f}.cells") for f in many}
+    note = "# beside twins (2099-01-11): each line with beside=v9.0.0 runs the v9.0.0 release in the same set of runs as the pinned line\n"
+    phone = dict(dev, split=[{"cells": where["h1"]}, {"cells": where["h2"]}],
+                 extra_cells=[{"cells": where["w"], "every_week": True}, *({"cells": where[f]} for f in many[3:])])
+
+    def calendar(nights, tried=lambda f: True, known=True, came=(0,), can=lambda f: True):
+        """The list of each of `nights` (0: the first one after Sunday the 11th). `tried`: whether the lines of a list had a try in it;
+        `known`: whether the day on which the release came is; `came`: the first night after each release, one in the place of the one
+        before; `can`: whether a list could run. `moved` gets what the job says of a night that goes to a list that waited."""
+        made, camps, gate, out = [], {}, {}, []
+        for i, f in enumerate(("h2", "p2", "h1", "r1", "w", "p1", "r2", "p3", "r3")):
+            made.append((at(2) + datetime.timedelta(days=i), f"old{i}"))
+            camps[f"old{i}"] = where[f]
+        with mock.patch.object(dj, "device_key_of", lambda d: "nb"), mock.patch.object(
+                dj.hold_eta, "release_days", dj.hold_eta.release_days if known else lambda path: {}):
+            for n in nights:
+                k = sum(n >= first for first in came)
+                tag, day = f"v9.{k - 1}.0", datetime.date(2099, 1, 11) + datetime.timedelta(days=came[k - 1])
+                above = note.replace("v9.0.0", tag).replace("2099-01-11", f"{day}")
+                for f in many:
+                    its = above + line.format(f) + f" engine-build={tag} beside={tag}\n" if k and (f == "h2" or f[0] == "r") else ""
+                    Path(where[f]).write_text(line.format(f) + "\n" + its)
+                now = at(12, 2) + datetime.timedelta(days=n)
+                left = dj.plan_left(schedule, phone, sorted(made, reverse=True), camps, dj.week_start(now), gate, now=now,
+                                    can=lambda path: can(os.path.basename(path)[4:-6]))
+                if left.get("moved"):
+                    moved[n] = dj.moved_words(phone, left)
+                args = argparse.Namespace(cells=None, week_left=left, part_entry=None, rerun_files={})
+                f = next(f for p in dj.payload_plan(schedule, phone, args, {"window_halves": True}) for f in many if where[f] == p.cells and can(f))
+                made.append((now + datetime.timedelta(hours=1), f"n{n}"))
+                camps[f"n{n}"] = where[f]
+                gate[f"n{n}"] = {"releases": [tag]} if k and (f == "h2" or f[0] == "r") and tried(f) else {}
+                out.append(f)
+        return out
+    moved = {}
+    once, second, never = range(0, 70, 7), range(0, 112, 2), lambda f: False  # noqa: E731
+    got = {name: " ".join(said) for name, said in {
+        "one night a week": calendar(once), "one in two weeks": calendar(range(0, 140, 14)), "without the day": calendar(once, known=False),
+        "no room for any line": calendar(once, never), "no room in the first": calendar(once, lambda f: f != "h2")}.items()}
+    ok(got == {**dict.fromkeys(("one night a week", "one in two weeks"), "h2 r1 h1 h2 h1 h2 h1 h2 h1 h2"), "without the day": "h2 r1 r2 r3 h1 h2 h1 h2 h1 h2",
+               **dict.fromkeys(("no room for any line", "no room in the first"), "h2 r1 r2 h1 h2 h1 h2 h1 h2 h1")},
+       f"a newer release holds no list back for longer than two weeks: then the week's order holds, as without one, but the release's "
+       f"first two nights stay its own ({got})")
+    got = " ".join(calendar((0, 1, 6, 7, 8, 9), came=(4,)))
+    ok(got == "h2 h1 w h2 r1 r2", f"a release that comes on a Thursday before two lost nights takes no turn from the lists of every week ({got})")
+    twice = os.path.join(base, "twice.cells")
+    Path(twice).write_text(note + note.replace("-01-11", "-01-08") + note.replace("v9.0.0", "b7") + note.replace("2099-01-11", "2098-02-30") + "# beside twins, by hand\n")
+    days = {name: f"{day:%m-%d}" for name, day in dj.hold_eta.release_days(twice).items()}
+    ok(days == {"v9.0.0": "01-08", "b7": "01-11"} and dj.hold_eta.release_days(twice + ".gone") == {},
+       f"the day a release came is the first one of its notes ({days})")
+    same = {name: (calendar(nights, tried), calendar(nights, tried, known=False)) for name, nights, tried in (
+        ("seven nights", range(28), lambda f: True), ("no room, until a list has waited 14 days", range(17), never), ("every second night", second[:14], lambda f: True))}
+    ok(all(new == old for new, old in same.values()), f"with seven nights a week, and with every second one, the plan is the one it was ({same})")
+    full, half = calendar(range(84), never), calendar(second, never)
+    weeks = [full[i:i + 7] for i in range(0, 84, 7)]
+    ok(all({"h1", "h2", "w"} <= set(week) for week in weeks) and set(full) == set(half) == set(many),
+       f"a release whose lines never have room takes no turn from a list of every week, and keeps no other out "
+       f"({' | '.join(map(' '.join, weeks))}; every second night: {' '.join(half)})")
+
+    # releases that follow each other: turns with the lists that wait
+    ok(moved == {}, f"a release that follows no other gives no night of its own away ({moved})")
+    got = " ".join(calendar(once, came=once))
+    ok(got == "h2 h2 h1 h2 w h2 h1 h2 w h2" and moved.get(14) == "the new release's first night is tomorrow: cal-h1 had waited 22 days" and set(moved) == {14, 28, 42, 56},
+       f"with one night a week and a release every week the two take turns, and the night says so ({got}; {moved})")
+    moved.clear()
+    off = (0, 1, *range(15, 22))
+    got = " ".join(calendar(off, came=(0, 15)))
+    ok(got == "h2 r1 h1 h2 r1 w p2 p1 h1" and set(moved) == {15},
+       f"after nights that were lost a list that waited has this night, the release the very next one, whatever waits then ({got}; {moved})")
+    moved.clear()
+    lists = ("h2", "r1", "r2", "r3")
+    got = {"one after the other": " ".join(calendar(off[:6], came=(0, 15), can=lists.__contains__)),
+           "no room for its lines": " ".join(calendar(second[:12], never, can=lists.__contains__)),
+           "the same, and no list held back": " ".join(calendar(second[:12], never, known=False, can=lists.__contains__))}
+    ok(list(got.values()) == ["h2 r1 h2 r1 r2 r3", *["h2 r1 r2 r3 h2 r1 r2 h2 r1 r2 r3 h2"] * 2] and moved == {},
+       f"lists that could not run take no night from a release ({got}; {moved})")
+
+    # each firing of a night gives the same answer; what the evening step found, a night reads
+    def turn(*tonight, now=at(27, 2), also=(), **more):
+        """(first, due, moved) in the night of `now`: h1 waits, a release came on the 26th and another one two weeks before it. `also`: more
+        sessions, (day, list)."""
+        made = [(at(2) + datetime.timedelta(days=i), f) for i, f in enumerate(("h1", "w", "p1", "p2", "p3", "r2", "r3"))]
+        made += [(at(12), "h2"), (at(13), "r1"), *((at(27), f) for f in tonight), *((at(d), f) for d, f in also)]
+        made.sort(key=lambda m: m[0])
+        gate = {f"c{i}": {"releases": ["v9.0.0"]} for i, (t, f) in enumerate(made) if t >= at(12) and f in ("h2", "r1", "r2")}
+        turns = []
+        with mock.patch.object(dj, "device_key_of", lambda d: "nb"):
+            left = dj.plan_left(schedule, phone, [(t, f"c{i}") for i, (t, _) in enumerate(made)][::-1], {f"c{i}": where.get(f, path["whole"]) for i, (_, f) in enumerate(made)},
+                                at(26, 0), gate, now=now, turns=turns, **more)
+        short = lambda files: " ".join(os.path.basename(f)[4:-6] for f in files)  # noqa: E731
+        return short(left.get("first") or []), list(turns[0].due), turns[0].moved and (short(turns[0].moved[:1]), turns[0].moved[1]), "moved" in left
+    calendar((15,), came=(0, 15))       # writes the lists as they are then
+    own = ("h2 r1 r2 r3", ["v9.1.0"], None, False)
+    with mock.patch.object(dj, "LOG_DIR", base):
+        got = {"first firing": turn(), "second, the list has run": turn("h1", now=at(27, 5)), "second, it has not": turn("w", now=at(27, 5))}
+        ok(got == {"first firing": ("h1", [], ("h1", 25), True), "second, the list has run": ("", [], ("h1", 25), False),
+                   "second, it has not": ("h1", [], ("h1", 25), True)}, f"each firing of a night gives the same answer ({got})")
+        # h1 was to have the 27th and did not run; w did, and had not waited
+        often = [(11, "w"), (21, "r2"), (22, "w")]
+        got = {"before": turn(also=often), "after": turn(also=[*often, (27, "w")], now=at(28, 2))}
+        ok(got == {"before": ("h1", [], ("h1", 25), True), "after": own}, f"a night given away is given away once, whatever ran in it ({got})")
+        one = turn(also=[*often, (27, "both halves")], now=at(28, 2))      # h2 had its night there, without a try for its lines
+        ok(one == ("p1", [], ("p1", 24), True), f"a session of the whole set is one for a release when one of its halves is ({one})")
+        one = turn(also=[(20, "h1"), *often], now=at(31, 2))     # h1, h2 and w are still to run, and one night comes after this one
+        ok(one == ("h2", [], None, False), f"no list that waits takes a night that the lists of every week need ({one})")
+        # h2 has had the release's first night, without a try, and p1 the one after it: this one is the release's, but h1 and w are still to run
+        one = turn(also=[(20, "h1"), *often, (28, "h2"), (30, "p1")], now=at(31, 2))
+        ok(one == ("", [], None, False), f"nor does a release that follows another ({one})")
+        said = {}
+        for name, night in (("this evening", "2099-01-26"), ("the evening before", "2099-01-25")):
+            dj.save_sent_ahead("nb", {"night": night, "key": "nb", "cannot": [where[f] for f in ("h1", "w", "p1", "p2", "p3")]})
+            said[name] = turn()
+        ok(said == {"this evening": own, "the evening before": got["before"]}, f"a night takes what its own evening found, and no other's ({said})")
+        os.unlink(dj.sent_ahead_path("nb"))
+        left, now = {"moved": (where["p1"], 15)}, datetime.datetime(2099, 1, 27, 2)
+        said = [dj.moved_untold("nb", phone, left, now)]
+        for night in ("2099-01-20", "2099-01-27"):
+            Path(base, "ledger.tsv").write_text(f"{night} 02:00:00\tx\tnb\tok{said[0]}\n")
+            said.append(dj.moved_untold("nb", phone, left, now))
+        os.unlink(os.path.join(base, "ledger.tsv"))
+        ok(said == ["; the new release's first night is tomorrow: cal-p1 had waited 15 days"] * 2 + [""] and dj.moved_untold("nb", phone, {}, now) == "",
+           f"the ledger has it once a night ({said})")
 
     with mock.patch.object(dj, "device_key_of", lambda d: "nb"):
         left = dj.sitting_left(schedule, "nb", dev, argparse.Namespace(cells=None), now=at(12, 2), rows=[], admitted={}, skip=set(),

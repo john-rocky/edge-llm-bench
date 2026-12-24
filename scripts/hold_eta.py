@@ -57,6 +57,7 @@ import argparse
 import collections
 import datetime
 import glob
+import itertools
 import json
 import os
 import re
@@ -602,10 +603,26 @@ class Sitting:
         return _median(own.get(key) or self._on_record(f"{key[0]}|{key[1]}", key, st))
 
     def _typical(self, own, key=None, st=None):
-        """The device's median launch, those of a newer release (BESIDE) apart: a slow one says nothing of a pinned row."""
-        singles = [x for (lbl, runs), v in own.items() if runs == 1 and " beside=" not in lbl for x in v]
-        singles += [x for k in self.hist["launches"] if k.endswith("|1") and " beside=" not in k for x in self._on_record(k, key, st, RESTS)]
-        return _median(singles) or DEFAULT_LAUNCH_S
+        """A launch of the device with REST_S of rest in it, for a row that was never measured there: the median of its rows with the
+        engine and the task of `key`, of those with its task where fewer than LIKE_IT have both, else of all. Each row counts once
+        and without what it rests beyond REST_S. Those of a newer release (BESIDE) are apart: a slow one says nothing of a pinned
+        row."""
+        rows = collections.defaultdict(list)
+        for (label, runs), v in own.items():
+            if runs == 1 and " beside=" not in label:
+                rows[label] += v
+        for name in self.hist["launches"]:
+            label, runs = name.rsplit("|", 1)
+            if runs == "1" and " beside=" not in label:
+                rested = (self.hist.get("rests") or {}).get(name, [])
+                rows[label] += [s - max((r or REST_S) - REST_S, 0)
+                                for s, r in itertools.zip_longest(self._on_record(name, key, st, RESTS), rested[:HISTORY_KEEP]) if s is not None]
+        like = lambda label: (label.split(" ")[-1], label.split(" ")[0])  # noqa: E731
+        for near in ((lambda x: like(x) == like(key[0]), lambda x: like(x)[0] == like(key[0])[0]) if key else ()):
+            found = [_median(v) for x, v in rows.items() if v and near(x)]
+            if len(found) >= LIKE_IT:
+                return _median(found)
+        return _median([_median(v) for v in rows.values() if v]) or DEFAULT_LAUNCH_S
 
     def length(self, key, own, st=None):
         """Seconds one launch of `key` = (label, runs) takes, one of the list `st`. One of a newer release (BESIDE): as long as
@@ -1039,6 +1056,25 @@ def releases_beside(cells_path, key):
         return set()
 
 
+RELEASE_NOTE = re.compile(r"# beside twins \((\d{4}-\d\d-\d\d)\): each line with beside=(\S+) runs ")
+
+
+def release_days(cells_path):
+    """{newer release: the day (date) its lines came into a cells file}, from the note above them (version_trigger.py queue_twins)."""
+    try:
+        with open(cells_path, encoding="utf-8") as fh:
+            notes = [m for m in map(RELEASE_NOTE.match, fh) if m]
+    except OSError:
+        return {}
+    days = {}
+    for m in sorted(notes, key=lambda m: m[1], reverse=True):
+        try:
+            days[m[2]] = datetime.date.fromisoformat(m[1])
+        except ValueError:      # a day that does not exist, typed by hand: as if the note were not there
+            continue
+    return days
+
+
 def _cooldowns(cells_path):
     """{launch label: the rest before it} of an Android cells file as it is now; {} when it does not read."""
     try:
@@ -1054,6 +1090,7 @@ def cache_form(arm, model_file, engine_sum, context):
     return "|".join((arm, model_file, engine_sum, str(context)))
 
 
+LIKE_IT = 3         # rows on record that are like one that was never measured, before they speak for it (Sitting._typical)
 # a line of a phone's logs (its firings' and its evening step's) after which a model file, or the marker of a cache of it, is new or gone
 FILE_GONE = re.compile(r"^\[(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)\] (?:android prune: deleted \S*/(?:models|markers)/(\S+) |\S+: sent (\S+) \()")
 

@@ -2883,6 +2883,14 @@ def one_state_cases(nr):
     with mock.patch.object(nr, "kept", watched, create=True):
         w.facts(at(0))
     ok(len(seen) > 10 and all(a == b for a, b in seen.values()), f"nobody changes an answer that the next one gets too ({len(seen)} kept)")
+    # rows no phone ever ran, of another engine and another task: a question that differs in anything the answer depends on is another one
+    sitting = nr.hold_eta.Sitting.__new__(nr.hold_eta.Sitting)
+    sitting.hist = {"launches": {f"{engine} org/M{n} {task}|1": [seconds] * 3 for engine, task, seconds in (("llama.cpp", "short-chat", 60.0), ("llama.cpp", "long", 400.0),
+                                                                                                         ("litert-lm-gpu", "short-chat", 20.0)) for n in range(6)}}
+    sitting._on_record = lambda k, *a: sitting.hist["launches"][k]
+    asks = [(f"{engine} org/New {task}", 1) for engine, task in (("llama.cpp", "short-chat"), ("llama.cpp", "long"), ("litert-lm-gpu", "short-chat"))]
+    said_of = lambda: [sitting._typical({}, k) for k in asks]     # noqa: E731
+    ok(nr.one_state(said_of)() == said_of(), f"the length of a row that no phone ran is asked for each row on its own ({nr.one_state(said_of)()}, {said_of()})")
     with mock.patch.object(nr, "known_now", side_effect=nr.Overrun("over")), contextlib.suppress(nr.Overrun):
         nr.build(w.schedule, at(0), nr.Probes(w.save()))
     ok(all(getattr(nr.job, n) is real[n] for n in names) and not getattr(nr, "ANSWERS", None), "a run that is cut leaves nothing of it behind")

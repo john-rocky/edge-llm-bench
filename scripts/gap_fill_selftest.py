@@ -1075,8 +1075,8 @@ def case_storage(tmp):
         ok(gf.leftovers(dj, "other", n.dev) == [], "space: another phone's lists are not this one's")
         ok(prefix <= dj.evening_spare(n.dev, ({n.a, *gone}, [n.b]), [])[0], "space: its copies are among the first to go in the evening")
         asked, dry = [], argparse.Namespace(**dict(vars(args), dry_run=True))
-        with mock.patch.object(dj, "night_runs", lambda *a: []), mock.patch.object(dj, "stray_builds", lambda *a: []), \
-                mock.patch.object(dj, "week_files", lambda *a: ([n.a], [n.b])), mock.patch.object(gf, "evening", lambda *a: []), \
+        with mock.patch.object(dj, "night_runs", lambda *a, **k: []), mock.patch.object(dj, "stray_builds", lambda *a: []), \
+                mock.patch.object(dj, "week_files", lambda *a, **k: ([n.a], [n.b])), mock.patch.object(gf, "evening", lambda *a: []), \
                 mock.patch.object(dj, "evening_next", lambda *a, **k: (asked.append(a[4]), (None, {}, [], {}))[1]):
             dj.evening_turns(n.schedule, "nb", n.dev, dry, at, at.replace(hour=1, minute=50))
         ok(asked and asked[0] == ({n.a, gap}, [n.b]), f"space: the evening step itself counts them as copies the week is done with ({asked})")
@@ -1144,11 +1144,11 @@ def case_by_day(tmp):
         asked.append((bool(by_day), [p.tag for p, *_ in a[3]], gap in a[4][0]))
         return None, {}, [x], {}
 
-    def nights(schedule, key, dev, args, start, builds):
+    def nights(schedule, key, dev, args, start, builds, can=None):
         builds.dev = dev        # as the real one notes it
         return longer[:2]
     with n.on(before), mock.patch.object(dj, "night_runs", nights), mock.patch.object(dj, "stray_builds", lambda *a: []), \
-            mock.patch.object(dj, "week_files", lambda *a: ([n.a], [n.b])), mock.patch.object(dj, "day_windows", lambda *a: windows), \
+            mock.patch.object(dj, "week_files", lambda *a, **k: ([n.a], [n.b])), mock.patch.object(dj, "day_windows", lambda *a: windows), \
             mock.patch.object(gf, "evening", lambda *a: a[7]([own]) and [own]), mock.patch.object(dj, "evening_next", next_file):
         dj.evening_turns(n.schedule, "nb", n.dev, argparse.Namespace(suffix=None, dry_run=True), at, end)
     ok([(day, tags) for day, tags, _ in asked] == [(False, ["x", "b"]), (True, ["x", "b"]), (True, ["x", "b", "gap"]), (True, ["x", "b", "gap"])],

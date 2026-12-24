@@ -86,7 +86,7 @@ NO_TRY = (SPENT, NOT_THERE, NO_ROOM, *OF_ROWS)
 # android/bench/run_cell.py's exit codes for a beside= row, besides 0 and 1: the build is not its pins entry's (nothing was
 # launched), the launch reached its limit and the engine is gone, and the same with an engine that is still there
 PIN_MISMATCH, CUT, ENGINE_STAYS = 5, 124, 125
-ENV = "BENCH_BESIDE_OUT"    # the job's word to the runner: {build: {"cause", "exit", "since"}} left out from the first round on
+ENV = "BENCH_BESIDE_OUT"    # the job's word to the runner: {build: {"cause", "exit", "since", "short"}} left out from the first round on
 USED_ENV = "BENCH_BESIDE_USED"      # and what the builds used of the night's budget before this run: used_before
 LINE = re.compile(r"^CELL_LEFT_OUT (\S+) (\S+) (\S+) beside=(\S+)((?: [\w-]+=\S*)*)\s*$")
 WHOLE = re.compile(r"^BESIDE_WHOLE build=(\S+) beside=\S+ rows=\d+\s*$")
@@ -174,7 +174,7 @@ class Guard:
         self.used = self._used(used)    # build -> {"over", "slower", "before"} of used_before
         self.run, self.told = f"{time.time_ns():x}", {}     # this run's name in its BESIDE_TIME lines; build -> the newest of them
         for build, said in self._before(before).items():
-            self._leave_out(build, said["cause"], exit=said.get("exit"), since=said.get("since"))
+            self._leave_out(build, said["cause"], exit=said.get("exit"), since=said.get("since"), short=said.get("short"))
 
     @staticmethod
     def _used(text):
@@ -553,7 +553,7 @@ def cause_words(said):
     return {NOT_THERE: "its build is not on the phone as android/engine-pins.json has it",
             SPENT: f"the {SLOW_BUDGET_S // 60} minutes a night has for newer releases were used up"
                    + (f" ({int(said['over']) // 60} by this one)" if int(said.get("over") or 0) >= 60 else ""),
-            NO_ROOM: "no room on the phone for the weight caches of its lines",
+            NO_ROOM: "no room on the phone for the weight caches of its lines" + (f" ({said['short']} GB too little)" if said.get("short") else ""),
             NO_TIME: "no night is long enough for the list with its lines",
             NO_PINNED: "the pinned lines beside them did not run, their program is not on the phone"}[said["cause"]]
 
