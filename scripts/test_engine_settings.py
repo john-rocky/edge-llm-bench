@@ -39,7 +39,7 @@ def function(site):
     if name.endswith(".sh"):
         start = symbol + r"\(\)\s*\{"
     elif symbol == "init":
-        start = r"init\(promptCount:"
+        start = r"init\("
     else:
         start = r"(?:[\w()]+[ \t]+)*(?:func|var|fun)[ \t]+" + symbol + r"\b"
     match = re.search(r"^([ \t]*)" + start, source, re.M)
@@ -53,7 +53,11 @@ def function(site):
 
 def fingerprints():
     for site in sorted(sites()):
-        code = function(site)
+        try:
+            code = function(site)
+        except (AssertionError, OSError, ValueError) as error:
+            raise AssertionError(f"Review methodology/engine-settings.tsv lines {', '.join(sites()[site])} "
+                                 f"for {site}, then run python3 -B scripts/test_engine_settings.py --renew") from error
         if code:
             yield site, hashlib.sha256(code.encode()).hexdigest()
 
@@ -99,9 +103,28 @@ def problems(path, source):
         return ((scope(node), called(obj)) in origins or
                 isinstance(obj, ast.Call) and called(obj.func) == "settings")
 
+    # Track local aliases so copying out an argv or a JSON body cannot hide a later edit.
+    aliases = {}
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Assign):
+            for target in n.targets:
+                if isinstance(target, ast.Name):
+                    aliases.setdefault((scope(n), target.id), []).append(n)
+
+    def argument(node):
+        if isinstance(node, ast.Name):
+            assignments = aliases.get((scope(node), node.id), [])
+            previous = max((a for a in assignments if a.lineno < node.lineno), key=lambda a: a.lineno, default=None)
+            if previous:
+                node = previous.value
+        return planned(node) and node.attr != "record"
+
     for node in ast.walk(tree):
         where = f"{path}:{getattr(node, 'lineno', 1)}"
-        if isinstance(node, ast.Call) and called(node.func) in SDK:
+        if isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Add, ast.BitOr)) and argument(node.left):
+            yield f"{where} extends an engine argument"
+        if isinstance(node, ast.Call) and (called(node.func) in SDK or
+                                           called(node.func) == "load" and isinstance(node.func, ast.Name) and "mlx_lm" in source):
             for kw in node.keywords:
                 if kw.arg is None and (planned(kw.value) or (scope(node) == "run_bf16" and called(kw.value) == "ids")):
                     continue
@@ -131,12 +154,14 @@ def problems(path, source):
         if isinstance(node, (ast.Assign, ast.AugAssign)):
             targets = node.targets if isinstance(node, ast.Assign) else [node.target]
             for t in targets:
-                if isinstance(t, ast.Subscript) and ((planned(t.value) and t.value.attr != "record") or
+                if (isinstance(node, ast.AugAssign) or isinstance(t, ast.Attribute) and not planned(node.value)) and argument(t):
+                    yield f"{where} extends an engine argument"
+                if isinstance(t, ast.Subscript) and (argument(t.value) or
                         (scope(t) in LAUNCH and called(t.value) in {"payload", "body", "options", "args", "cmd"})):
                     yield f"{where} changes an engine argument"
         if isinstance(node, ast.Call) and called(node.func) in {"update", "append", "extend", "setdefault"}:
-            obj = node.func.value
-            if (planned(obj) and obj.attr != "record") or (scope(node) in LAUNCH and called(obj) in {"payload", "body", "options"}):
+            obj = getattr(node.func, "value", None)
+            if obj and (argument(obj) or (scope(node) in LAUNCH and called(obj) in {"payload", "body", "options"})):
                 yield f"{where} changes an engine argument"
 
 
@@ -165,6 +190,8 @@ class Rules(unittest.TestCase):
         for source in ('lm.Engine(path, magic=1)', 'kwargs = {"magic": 1}\nlm.Benchmark(path, **kwargs)',
                        'subprocess.run(["llama-server", "--magic", "1"])',
                        'plan = settings("request", "text", prompt, 10)\nplan.options["magic"] = 1',
+                       'plan = settings("request", "text", prompt, 10)\nbody = plan.options\nbody.update(magic=1)',
+                       'plan = settings("server", "linux")\ncmd = plan.args + ["--magic"]',
                        'def server_request():\n    return {"messages": [], "magic": 1}',
                        'def llama_runs():\n    payload.update(magic=1)'):
             self.assertTrue(list(problems(Path("invented.py"), source)), source)
@@ -215,6 +242,22 @@ class Rules(unittest.TestCase):
                                            "max_num_tokens": 2048, "cache_dir": "directory" if cpu else ":nocache",
                                            "speculative_decoding_config.mode": "OFF", **({"thread_count": 4} if cpu else {})})
             build_summary.check_engine_settings({"conditions": {"engineSettings": plan.record}}, "package")
+
+    def test_launch_order(self):
+        parts = [settings("server", "prefix", threads=4, context=2048),
+                 settings("server", "prefix", threads=2)]
+        self.assertEqual(settings("phases", parts).record,
+                         {"-t": ["4", "2"], "-tb": ["4", "2"], "-c": ["2048", None]})
+
+    def test_conversation(self):
+        lm = SimpleNamespace(SamplerConfig=dict, ThinkingConfig=dict)
+        for kind in ("answers", "check", "mac"):
+            plan = settings("conversation", lm, 128, kind)
+            self.assertEqual(plan.options["sampler_config"], {"top_k": 1, "temperature": 0.0})
+            self.assertEqual((plan.send or plan.options)["max_output_tokens"], 128)
+            self.assertEqual(plan.record, {"top_k": 1, "temperature": 0.0, "max_output_tokens": 128,
+                                           ("enable_speculative_decoding" if kind == "mac" else "enable_thinking"): False})
+            build_summary.check_engine_settings({"conditions": {"engineSettings": plan.record}}, kind)
 
     def test_request(self):
         plan = settings("request", "matrix", "hello\n", thinking=False, top_1=True)
