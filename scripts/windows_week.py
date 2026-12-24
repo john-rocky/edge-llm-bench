@@ -748,11 +748,11 @@ class Week:
         remote = self.remote(state)
         first = (f"& powershell.exe -NoProfile -ExecutionPolicy Bypass -File '{remote}\\run_week.ps1' -WeekDir '{remote}' "
                  "-Do start; if ($LASTEXITCODE -ne 0) { throw 'run_week.ps1 -Do start failed' }")
-        seen, last = [], False
+        seen, last, deadline = [], False, until
 
         def stream(command):
             for line in ex.ssh_stream(command):
-                if datetime.datetime.now() >= until + datetime.timedelta(minutes=LAST_WORD if last else 0):
+                if datetime.datetime.now() >= deadline:
                     raise Over
                 if line.split(" ")[0] in ("STARTED", "RUNNING", "CLOSED"):
                     seen.append(line)
@@ -768,7 +768,9 @@ class Week:
                 if last:
                     return None
                 dj.log("the PC: no end of the week by now; asked once more")
+                # A late heartbeat and closing the old session can take the whole allowance.
                 last = True
+                deadline = datetime.datetime.now() + datetime.timedelta(minutes=LAST_WORD)
             except RuntimeError as exc:
                 dj.log(f"the PC: {exc}")
                 if not seen or datetime.datetime.now() >= until:

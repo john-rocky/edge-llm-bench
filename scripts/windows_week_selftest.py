@@ -968,6 +968,15 @@ Get-GpuEngineUsers"""
         self.no_trace()      # the engine that was left alone too
         self.assertIn("the PC: FAILED its process was ended", self.ledger()[-1]["reason"])
 
+    def test_a_late_heartbeat_leaves_time_for_the_last_session(self):
+        week = windows_week.Week(self.schedule, KEY, self.schedule["devices"][KEY], None)
+        # The host woke up more than a whole session late. The PC answers at once.
+        until = datetime.datetime.now() - datetime.timedelta(minutes=windows_week.LAST_WORD + 1)
+        done = "FAILED the week's processes were ended"
+        with mock.patch.object(week, "remote", return_value="week"), \
+                mock.patch.object(windows_week.ex, "ssh_stream", side_effect=[["ALIVE"], ["CLOSED " + done, "JOBDONE " + done]]):
+            self.assertEqual(week.attend({}, until), done)
+
     def test_the_week_and_its_guard_are_ended(self):
         end = datetime.datetime.now() + datetime.timedelta(seconds=45 * SLOW)
         self.schedule["devices"][KEY]["release_by"] = f"{end + datetime.timedelta(seconds=59):%H:%M}"
