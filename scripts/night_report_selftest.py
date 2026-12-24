@@ -4338,6 +4338,38 @@ def guard_cases(nr):
     ok(nr.optional("no_such_part") is None and "no_such_part" not in nr.BROKEN, "a part this checkout does not have yet is none that is broken")
 
 
+def iphone_app_cases(nr):
+    """A week from the build, independent of how often the phone was there."""
+    import build_ios_apps
+    from pathlib import Path
+    w = Week(nr, iphone=True)
+    w.schedule["devices"]["p2"]["beside"] = dict(cells="matrices/ios-a.cells", sittings=2)
+    folder = Path(w.root) / ".build/ios-apps"
+    before = w.facts(at(0))["versions"]
+    w.write(".build/ios-apps/p2.json", '{"app":"weekly.app"}')
+    ok(w.facts(at(0))["versions"] == before, "the versions block stays the same without an app number")
+    old, new = "20260101.1", "20260101.2"
+    w.write(".build/ios-apps/p2.json", json.dumps(dict(number=old)))
+    for number, tag in ((old, "v0.19.0"), (new, "v0.22.0")):
+        app = dict(number=number, commit="c", code={}, xcode="x", sdk="s", built=at(0).isoformat(),
+                   beside=None if number == old else f"litert-lm={tag}", engines={"litert-lm": tag}, stamps={"litert-lm": tag})
+        w.write(f".build/ios-apps/{number}/APP.json", json.dumps(app))
+        build_ios_apps.enter(folder, app)
+    def report(day, state):
+        facts = w.facts(at(day))
+        lines = [line for line in facts["versions"] if "first run" in line]
+        calls, state = nr.to_call([f for f in facts["findings"] if f.id.startswith("iphone-app:")], state, at(day))
+        return " ".join(lines), len(calls), state
+    words, calls, state = report(6, {})
+    ok(not calls and new in words and f"since {at(0):%Y-%m-%d}" in words, "the line names the app and when it was built")
+    _, calls, state = report(7, state)
+    ok(calls == 1 and not report(15, state)[1], "the seventh day calls once, even after another week")
+    w.write("results/raw/test-iphone-beside-m/compare.json", json.dumps(dict(kind="two apps on one iPhone", old=old, new=new)))
+    w.write(".build/ios-apps/p2.due", json.dumps({"llama.cpp": dict(commit="c", release="llama.cpp=b99999", failed=True, why="compile")}))
+    words, calls, state = report(16, state)
+    ok("no app waits" in words and calls == 1 and not report(25, state)[1], "a first run ends the wait and a stopped build calls once")
+
+
 def besides_cases(nr):
     w = Week(nr, files=7)
     w.night(0, "r5")
@@ -4442,7 +4474,7 @@ def main():
         assert nr.ROOT == tmp == nr.job.ROOT, (nr.ROOT, nr.job.ROOT)
         nr.load_sessions = (lambda real: lambda *a, **k: {n: Record(d) for n, d in real(*a, **k).items()})(nr.load_sessions)
         cases = (week_cases, machine_cases, forecast_now_cases, for_now_case, beside_cases, held_repeat_cases, firing_cases, gone_list_cases, cause_cases, main_cases, page_off_cases, public_files_cases, asked_programs_cases, switch_cases, for_ever_cases, own_turn_cases, too_long_cases, shared_firing_cases, held_row_cases, later_post_cases, versions_block_cases, upstream_cases, follow_cases, newer_cases, one_event_cases, standing_cases, no_room_cases, unread_cases, silent_cases, pair_cases, closing_cases, own_lists_cases, one_cause_cases, left_out_cases, new_lists_cases, missing_setup_cases, release_cases, release_watch_cases, untold_cases, program_cases, phone_cases, call_cases, call_deadline_cases, sheet_cases, job_cases, second_firing_cases, cut_night_cases, clone_cases, guard_cases, unanswered_cases, under_way_cases, other_runs_cases, one_state_cases, join_cases, count_cases, besides_cases, typed_cases, cloud_cases, stands_once_cases, passed_cases, cut_list_cases, together_cases, left_row_cases, failed_run_cases, young_cut_cases, record_name_cases)
-        for case in [c for c in (*cases, cloud_import_cases) if c.__name__ in sys.argv[1:] or not sys.argv[1:]]:
+        for case in [c for c in (*cases, cloud_import_cases, iphone_app_cases) if c.__name__ in sys.argv[1:] or not sys.argv[1:]]:
             print(f"-- {case.__name__}")
             case(nr)
         p = subprocess.run([sys.executable, os.path.join(tmp, "scripts", "night_report.py"), "--at", "2026-03-02 08:30"], capture_output=True, text=True)

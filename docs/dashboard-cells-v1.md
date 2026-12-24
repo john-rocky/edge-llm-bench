@@ -2229,14 +2229,46 @@ beside the pinned one by changing the app twice in one run.
   pinned. Every row gets the order old new new old, as a pair on the Mac, and is closed by the same rules: each launch passes the
   gate, the two launches of one version agree within 5 %, and nothing but the engine differs in the records. Before each block one
   launch per model counts for nothing, then the phone rests as long as before a row. Only rows whose four launches end in time run.
-- **What it leaves.** The campaign folder has `compare.json`, so the summary takes no number from it. The pairs are in
-  `beside_pairs.json`, in the form the Mac's have.
+- **What it leaves.** The campaign folder holds all four blocks under `compare.json`. When a pair counts, the sitting also
+  writes `results/raw/<day>-dashboard-v1-<key>-beside-<engine>-<version>-ios/`. Its `device-jsonl/` holds just the four
+  launches of each counted row, byte for byte. The two new launches have `__beside<version>` in their names. The summary
+  reads this folder once. The check matches both app numbers, stamps and record ids to `beside_pairs.json` and checks
+  the launches again. Read `BESIDE.txt` for refusals. A failed reply or engine failure beside a good pinned run can reach
+  `beside-failures.csv` even though the row gives no speed.
 - **The way back.** `scripts/iphone_app.py` writes a note before the first install and takes it away when the phone has said that
   the week's app is back. Whoever takes the phone and finds the note brings the week's app back first, or does not start. The way
   back waits for nothing; the other installs wait at most five minutes for a measurement of the computer to end.
 - **In the weekly job.** With `"beside": {"cells": ..., "until": "HH:MM", "sittings": N}` in the phone's entry of
   ops/dashboard-v1/schedule.json, a morning whose list ends early enough goes on with the newest app of an engine, until each row
   has N pairs. An iPhone row in a cells file takes no `beside=`.
+
+**Building once a day.** Use the measuring checkout with its pinned libraries in `ios/BenchmarkApp/Vendored`, Xcode,
+XcodeGen and a signing profile for the app on this phone. Set `BENCH_IOS_SIGNING` to the path of a JSON file with
+`identity` (the certificate's SHA-1) and `profile` (the absolute path of the mobileprovision). The shelf defaults to
+`.build/ios-apps`. If you set `BENCH_IOS_APPS`, give the same absolute path to the build, the phone job, the release
+road and the morning check. To start a week with a numbered app, run
+
+```sh
+python3 scripts/build_ios_apps.py prepare --work .build/ios-week pinned
+python3 scripts/build_ios_apps.py build --work .build/ios-week pinned
+python3 scripts/iphone_app.py weekly --device "$UDID" --number "$NUMBER"
+```
+
+Use a fresh work folder for a new commit. NUMBER is the number the build printed. The next job restores this app if needed.
+Schedule the following in the same checkout once a day outside the Mac's measurement hours, for example at noon with a
+LaunchAgent whose WorkingDirectory is this checkout and whose environment includes the signing file and the tools' PATH.
+
+```sh
+git fetch origin main
+python3 scripts/build_ios_apps.py due
+```
+
+`due --dry-run` lists the work. For each engine on the short list, the newest version measured beside the pin on
+`origin/main` gets one app from the week's commit. A cut build resumes in `.build/ios-due` or the same `--work DIR`.
+Exit 75 means try again after the missing files appear or put a matching numbered app on the shelf. Two failures for
+the same reason stop that build until the version or the week's commit changes (exit 1, `<key>.due` beside `builds.tsv`).
+Completed builds release their work folders. The shelf keeps the latest automatic build per engine, unfinished pairs,
+the way back and all apps built by hand.
 
 After a new app for the week: `python3 scripts/iphone_app.py weekly --device UDID --number NUMBER`. For an app without a number, which
 is told by its place on the phone alone, `--app PATH.app`; `--tell FILE` then keeps the output of its last install, which names that

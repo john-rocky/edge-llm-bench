@@ -297,6 +297,12 @@ After rebuilding the pinned program, run the command again for each release stil
 second program and renews the record. For lines already on main, run the same command with `--register` as well
 and review and commit the replacement in `ops/beside-pins.json`. The switch only adds entries.
 
+The iPhone needs a second signed app for each release. Its rows take no `beside=`. On the measuring Mac run
+`python3 scripts/build_ios_apps.py due` daily after fetching main, outside the Mac's measurement hours
+([setup and signing](../docs/dashboard-cells-v1.md#two-apps-on-the-iphone)). The iPhone's morning job runs the
+short list for that engine. Once a pair reaches main the phone has a table in `NUMBERS.md`. Until then the word
+about the pin names the missing run only where the schedule asks for pairs and the shelf names a numbered weekly app.
+
 The Windows PC gets a round of its own when the switch names it and the release's program is on record in
 `windows/engine-pins.json`. A program that comes days later brings its lines then; nothing waits for it. The Linux machine gets
 one the same way, with its programs in `ops/linux-engines.json`.

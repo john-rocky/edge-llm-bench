@@ -173,7 +173,7 @@ TOO_LATE = "no run left fits before the phone is given back"
 NOT_SENT = "not sent out"
 SIGNED_OUT = re.compile(r"gh auth login|HTTP 401|Bad credentials")
 STANDING_DAYS = 3       # so many mornings after its first one a finding that a person was called for counts as taken up by nobody
-STANDS = ("date", "hand", "held", "newer", "pin", "plan", "release", "request", "word")     # kinds that stand by their nature, or that nobody here can end
+STANDS = ("iphone-app", "date", "hand", "held", "newer", "pin", "plan", "release", "request", "word")     # kinds that stand by their nature, or that nobody here can end
 PUSH_CHECK = "the pre-push check stops it: "
 NO_START = "job does not start with it"      # its words, and its post's, for a checkout on a commit it refuses
 MARKED = re.compile(r"marked, not held: ([^;]*)")     # a post's words for what the session check says of a sitting it does not hold for it
@@ -2396,6 +2396,42 @@ def without_file(name, now):
     return lines, out
 
 
+def iphone_apps(devices, now):
+    """One line per iPhone with a numbered week's app, and one call for a build that stopped or an app that has waited for a week."""
+    lines, findings = [], []
+    for key, dev in devices.items():
+        plan = dev.get("beside")
+        if dev.get("platform") != "iphone" or not plan:
+            continue
+        import iphone_app
+        import iphone_beside
+        from pathlib import Path
+        root = Path(ROOT)
+        shelf = iphone_app.Shelf(key, root)
+        number = (shelf.weekly() or {}).get("number")
+        if not number:
+            continue
+        old = iphone_beside.build_ios_apps.app_of(number, root)[1]
+        for note in (shelf.read(shelf.path.with_suffix(".due")) or {}).values():
+            if note["commit"] == old["commit"] and note["failed"]:
+                what = f"{key} could not build {note['release']} twice from {old['commit'][:9]}: {note['why']}"
+                findings.append(Finding(f"iphone-app:{key}:{note['release']}:{old['commit']}", True, what,
+                                        look(str(shelf.path.with_suffix(".due"))), note["why"]))
+        waiting = []
+        for app, engine, _ in iphone_beside.due(root, shelf, root / plan["cells"], plan["sittings"]):
+            if iphone_beside.pairs_of(root, number, app)[1]:
+                continue
+            info = iphone_beside.build_ios_apps.app_of(app, root)[1]
+            built = datetime.datetime.fromisoformat(info["built"])
+            words = f"{info['beside']} (app {app}) since {built:%Y-%m-%d %H:%M}"
+            waiting.append(words)
+            if now - naive(built) >= datetime.timedelta(days=7):
+                findings.append(Finding(f"iphone-app:{key}:{app}", True, f"{key} has not run {words} yet",
+                                        look("logs/dashboard-job"), app))
+        lines.append(f"{key}: " + ("waiting for a first run: " + ", ".join(waiting) if waiting else "no app waits for its first run"))
+    return lines, findings
+
+
 def versions(rows, sessions, devices, plan, now, cut, lines, found, off, came=()):
     """The block on newer versions -> ([line], [Finding]). For each version on a list of the week: the phones that have it and the runs of the night that measured it,
     what went wrong, what is missing, and, last, whose turn it is. `lines`, `found`, `off`: newer_releases and not_built; `came`: release_findings. A run that measured all lines of a version
@@ -3474,6 +3510,9 @@ def build(schedule, now, probes, before=None, earlier=None):
     findings += unbuilt
     block, f = each("what stands on newer versions", versions, rows, sessions, devices, plan, now, cut, lines, [*newer, *unbuilt], off, came, other=([], []))
     findings += f
+    apps, alerts = each("the iPhone apps", iphone_apps, devices, now, other=([], []))
+    block += apps
+    findings += alerts
     blocked_mornings = each("the release mornings of a computer", lambda: getattr(job, "release_mornings_off", lambda _: {})(schedule), other={})
     findings += [Finding(f"mornings:{k}", True, f"{k}: its mornings for a new release are switched on, and not all they need is in place: {begin(why, 300)}", look("ops/dashboard-v1/schedule.json"), "off",
                          "put in place what is missing, or switch release_mornings of that device off there") for k, why in blocked_mornings.items()]
@@ -3821,7 +3860,7 @@ def to_call(findings, state, now):
             continue
         old = state.get(f.id)
         quiet = datetime.timedelta(days=CALL_AGAIN.get(f.id.split(":")[0], QUIET_DAYS))
-        young = old and now - datetime.datetime.fromisoformat(old["at"]) < quiet
+        young = old and (f.id.startswith("iphone-app:") or now - datetime.datetime.fromisoformat(old["at"]) < quiet)
         if f.after and old and young and parts(f) <= set(old["print"]) and old.get("by"):
             silent(f, old, old["at"])
             continue
