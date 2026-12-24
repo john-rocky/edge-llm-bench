@@ -492,6 +492,7 @@ def ff_cases(tmp, tools):
     a second clone of it (another checkout whose pushes put origin/main ahead of this one's main: a
     results commit with its summary, and a script)."""
     import dashboard_post as dp
+    import night_plan
     (sw_on, sw_off, summary_rel, windows_dir, repo, win_commit, windows_results,
      post_in, last_row, rows_of, at, porcelain, untracked, page_fixture) = tools
 
@@ -614,7 +615,7 @@ def ff_cases(tmp, tools):
         ok(rc == 0 and at(b, "HEAD~1") == w1 and remote_main(r) == head and row["note"].endswith(said) == broken
            and ("does not start" in row["note"]) == broken, f"a2: exit {rc}, pushed, the note ends with ({row['note'][-150:]})")
 
-    print("--- (ix) b: origin's commit changes a file the checkout holds an edit of: no fast-forward, refused as before")
+    print("--- (ix) b: origin's commit changes a file the checkout holds an edit of: no fast-forward, the results go out all the same")
     b, r, w, raw = repo("ff-b")
     h0 = at(b)
     w1 = win_commit(w, "results/raw: a Windows sitting, and a README line",
@@ -624,12 +625,13 @@ def ff_cases(tmp, tools):
     sh(b, sys.executable, "scripts/build_summary.py")
     rc, out = post_in(b, s, sw_on)
     row = last_row(b)
-    ok(rc == 1 and at(b, "HEAD~1") == h0 and remote_main(r) == w1
-       and windows_dir not in sh(b, "git", "show", "HEAD:results/summary/device-runs.csv"),
-       f"b: exit {rc}, the commit on the HEAD it found ({h0[:8]}), origin untouched")
+    out_there = remote_main(r)
+    ok(rc == 0 and at(b, "HEAD~1") == h0 and out_there == row["bench_commit"] != at(b) and at(b, out_there + "~1") == w1
+       and windows_dir not in sh(b, "git", "show", "HEAD:" + summary_rel)
+       and all(d in sh(b, "git", "show", f"{out_there}:{summary_rel}") for d in [windows_dir, *s]),
+       f"b: exit {rc}, the commit on the HEAD it found ({h0[:8]}), and on origin/main the same results beside the other checkout's")
     ok(f"no fast-forward of main {h0[:8]}..{w1[:8]} (1 commit): git refused it (" in row["note"] and "README.md" in row["note"]
-       and row["push_bench"].startswith(f"push refused: origin/main {w1[:8]} is not an ancestor"),
-       f"b: the note names git's refusal and the file, the push refused as before ({row['note'][:150]})")
+       and row["push_bench"].startswith("pushed bench "), f"b: the note names git's refusal and the file ({row['note'][:150]})")
     ok(open(os.path.join(b, "README.md")).read() == "bench, edited by another lane\n" and " M README.md" in porcelain(b),
        "b: the other lane's edit as it was, unstaged")
 
@@ -641,7 +643,7 @@ def ff_cases(tmp, tools):
     write(os.path.join(b, windows_dir, "rec.jsonl"), '{"a copy": 1}\n')
     rc, out = post_in(b, s, sw_on)
     row = last_row(b)
-    ok(rc == 1 and at(b, "HEAD~1") == h0 and remote_main(r) == w1 and "untracked working tree files would be overwritten" in row["note"]
+    ok(rc == 0 and at(b, "HEAD~1") == h0 and at(b, remote_main(r) + "~1") == w1 and "untracked working tree files would be overwritten" in row["note"]
        and open(os.path.join(b, windows_dir, "rec.jsonl")).read() == '{"a copy": 1}\n',
        f"b2: exit {rc}, no fast-forward, the untracked file as it was ({row['note'][-120:]})")
 
@@ -677,7 +679,7 @@ def ff_cases(tmp, tools):
         drv.kill()
         drv.wait()
     row = last_row(b)
-    ok(rc == 1 and at(b, "HEAD~1") == h0 and remote_main(r) == w1
+    ok(rc == 0 and at(b, "HEAD~1") == h0 and at(b, remote_main(r) + "~1") == w1
        and f"no fast-forward of main {h0[:8]}..{w1[:8]} (1 commit): a sitting or a campaign driver runs from this "
            f"checkout (pid {drv.pid}: scripts/dashboard_job.py)" in row["note"],
        f"d: exit {rc}, the commit on the HEAD it found, the note names the driver ({row['note'][-120:]})")
@@ -700,7 +702,7 @@ def ff_cases(tmp, tools):
                 one.wait()
         row = last_row(b)
         if sits:
-            ok(rc == 1 and at(b, "HEAD~1") == h0 and remote_main(r) == w1
+            ok(rc == 0 and at(b, "HEAD~1") == h0 and at(b, remote_main(r) + "~1") == w1
                and f"(pid {run[1].pid}: scripts/dashboard_job.py auto --only s26)" in row["note"],
                f"d2: a sitting beside a leftover: exit {rc}, no fast-forward, the note names the sitting ({row['note'][-120:]})")
         else:
@@ -972,9 +974,9 @@ def ff_cases(tmp, tools):
                   f"repo = {w!r}\n"
                   "env = {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}\n"
                   "def git(*args):\n    subprocess.check_call(['git', '-C', repo, *args], env=env)\n")
-        if not overlap:     # the question before the commit is no push yet: the branch does not hold what is asked about
-            script += (f"if sys.stdin.read().split()[1] != subprocess.check_output(['git', '-C', {b!r}, 'rev-parse', 'main'],"
-                       " text=True, env=env).strip():\n    sys.exit(0)\n")
+        if not overlap:     # the question before the commit is no push yet: the first time the hook runs
+            script += (f"asked = {hook + '.asked'!r}\n"
+                       "if not os.path.exists(asked):\n    open(asked, 'w').close()\n    sys.exit(0)\n")
         if case == "repeated":
             script += ("with open(os.path.join(repo, 'remote-advance.txt'), 'a') as f:\n"
                        "    f.write('advance\\n')\n"
@@ -1003,7 +1005,7 @@ def ff_cases(tmp, tools):
             ok(rc == 1 and row["note"].count("bench recovery: rebased") == 2
                and "stopped after three push attempts" in row["note"] and row["push_bench"].startswith("push failed")
                and len(sh(w, "git", "show", "HEAD:remote-advance.txt").splitlines()) == 3
-               and row["bench_commit"] == at(b) != remote_main(r)
+               and row["bench_commit"] == at(b) and at(b, "HEAD~1") == base and row["bench_commit"] != remote_main(r)
                and remote_main(pr) == page_base and not os.path.exists(marker),
                "repeated: three attempts, two rebases, then the final local commit stands with page push and publish held")
             old_bench = at(b)
@@ -1013,17 +1015,15 @@ def ff_cases(tmp, tools):
             write(dp.move_note(b), "{")
             lock, _ = dp.take_move_lock(b)
             with patch.object(dp, "MOVE_WAIT_S", 0.2):
-                said = [dp.mend_move(b), dp.bench_rebase(b, "main", old_bench, at(b, "origin/main"), os.path.join(tmp, "held-recovery"))[1]]
+                said = dp.mend_move(b)
             lock.close()
-            ok(all(why and "another move of this checkout is under way" in why for why in said) and at(b) == old_bench
+            ok(said and "another move of this checkout is under way" in said and at(b) == old_bench
                and dp.mend_move(b) is None and not os.path.exists(dp.move_note(b)),
-               f"a recovery and the mending of a cut move wait for a move that is under way ({said})")
-            late, take = [], dp.take_move_lock
-            with patch.object(dp, "take_move_lock", lambda top: late.append((1, "run_campaign.py")) or take(top)), \
-                    patch.object(dp, "running_drivers", lambda top: list(late)):
-                why = dp.bench_rebase(b, "main", old_bench, at(b, "origin/main"), os.path.join(tmp, "late-recovery"))[1]
-            ok(late and why == "a sitting or campaign driver may be running from this checkout" and at(b) == old_bench,
-               f"a sitting that begins while a recovery waits for its turn to move the checkout stops it ({why})")
+               f"the mending of a cut move waits for a move that is under way ({said})")
+            with patch.object(dp, "running_drivers", lambda top: [(1, "run_campaign.py")]):
+                made, why = dp.bench_rebase(b, "main", old_bench, at(b, "origin/main"), os.path.join(tmp, "beside-a-sitting"))
+            ok(not why and at(b, made[0] + "~1") == at(b, "origin/main") and at(b) == old_bench and lane <= porcelain(b),
+               f"a recovery beside a running sitting makes the commit and leaves the checkout alone ({why})")
             next_dirs = sitting(raw, 21)
             rc, out = post_in(b, next_dirs, sw)
             row = last_row(b)
@@ -1124,20 +1124,15 @@ def ff_cases(tmp, tools):
     names = lambda dirs: [os.path.basename(d) for d in dirs]     # noqa: E731
 
     def left(name):
-        """A checkout whose first sitting's post could not push: origin/main had moved and a second one ran from it."""
+        """A checkout whose first sitting's post could not push: origin was not to be reached, and had moved."""
         b, r, w, raw = repo(f"left-{name}")
         target, first = windows_results(w), sitting(raw, 20)
-        write(os.path.join(b, "scripts", "dashboard_job.py"), STUB_DRIVER)
-        run = subprocess.Popen([sys.executable, "scripts/dashboard_job.py"], cwd=b)
-        try:
-            rc, _ = post_in(b, first, sw_on)
-        finally:
-            run.kill()
-            run.wait()
-        write(os.path.join(b, "scripts", "dashboard_job.py"), STUB_JOB)
+        os.rename(r, r + ".away")
+        rc, _ = post_in(b, first, sw_on)
+        os.rename(r + ".away", r)
         row = last_row(b)
-        ok(rc == 1 and row["push_bench"].startswith("push refused") and "a sitting or campaign driver may be running" in row["note"]
-           and remote_main(r) == target and at(b) == row["bench_commit"], f"{name}: the first post commits and cannot push ({row['push_bench'][:60]})")
+        ok(rc == 1 and row["push_bench"].startswith("push refused: fetch failed") and remote_main(r) == target and at(b) == row["bench_commit"],
+           f"{name}: the first post commits and cannot push ({row['push_bench'][:60]})")
         return b, r, w, raw, first
 
     b, r, w, raw, first = left("held")
@@ -1166,13 +1161,9 @@ def ff_cases(tmp, tools):
         run.wait()
     write(os.path.join(b, "scripts", "dashboard_job.py"), STUB_JOB)
     row = last_row(b)
-    again = re.search(r"by hand: python3 (scripts/dashboard_post\.py \S.*)$", row["note"])
-    ok(rc == 1 and at(b) == before and remote_main(r) == target and not row["push_bench"] and "; push refused: " in row["note"]
-       and f"waiting here, of earlier posts: {', '.join(sorted(names(first)))}" in row["note"] and "the next post tries again" in row["note"] and again,
-       f"busy: a third sitting still runs: nothing moves, and the line says what waits ({row['note'][-300:]})")
-    rc, out = post_in(b, again.group(1).split()[1:] if again else first, sw_on)
-    ok(rc == 0 and remote_main(r) == at(b) and all(d in sh(b, "git", "show", "origin/main:" + summary_rel) for d in first),
-       f"busy: the command the line names sends them (exit {rc})")
+    ok(rc == 1 and at(b) == before and not row["push_bench"] and at(b, remote_main(r) + "~1") == target
+       and f"sent, of earlier posts: {', '.join(sorted(names(first)))}; pushed bench " in row["note"],
+       f"busy: a third sitting still runs: the first one's results go out and the checkout stays ({row['note'][-300:]})")
 
     b, r, w, raw, first = left("error")
     base, target, stop = at(b), remote_main(r), os.path.join(tmp, "stop-build")
@@ -1233,6 +1224,95 @@ def ff_cases(tmp, tools):
     ok(rc == 0 and remote_main(r) == at(b) and "sent, of earlier posts: " + ", ".join(sorted(names(first))) in row["note"]
        and not any(n in row["note"].split("sent, of earlier")[1] for n in names(second)),
        f"next: a post that commits names the earlier results it sends ({row['note'][-200:]})")
+
+    print("--- a night: other checkouts push between two sittings, and what is measured here goes out at once")
+    b, r, w, raw = repo("night")
+    h0, folder = at(b), os.path.join(b, "logs", "dashboard-job")
+    soon = datetime.datetime.now() + datetime.timedelta(minutes=30)
+    made_ready = lambda *times: night_plan.write(folder, "s26", h0, None, times, soon + datetime.timedelta(hours=9))     # noqa: E731
+    made_ready(soon)
+    on_main = lambda: sh(b, "git", "log", "--format=%s", f"{h0}..{remote_main(r)}").splitlines()       # noqa: E731
+    nights = []
+    for day in (20, 21):
+        others = win_commit(w, f"results/raw: another checkout's sitting {day}", {f"results/raw/other-{day}/rec.jsonl": "{}\n"}, summary=True)
+        nights.append(sitting(raw, day))
+        rc, out = post_in(b, nights[-1], sw_on)
+        row, summary = last_row(b), sh(b, "git", "show", f"{remote_main(r)}:{summary_rel}")
+        ok(rc == 0 and at(b, remote_main(r) + "~1") == others and all(d in summary for d in [f"other-{day}", *sum(nights, [])])
+           and at(b, f"HEAD~{len(nights)}") == h0 and "earlier posts" not in row["note"]
+           and f"made the phones ready for this commit, and s26 at {soon:%H:%M} is still to come" in row["note"],
+           f"night {day}: public at once, and the checkout stays on the commit that the phones were made ready for ({row['note'][:230]})")
+        sh(w, "git", "pull", "-q", "--ff-only", "origin", "main")
+    stood, note = at(b), os.path.join(nights[0][0], "a-note.txt")
+    for text in ("written in the night", "and once more"):
+        write(os.path.join(b, note), text)
+        rc, out = post_in(b, nights[0], sw_on)
+        ok(rc == 0 and at(b, "HEAD~1") == stood and sh(b, "git", "show", f"{remote_main(r)}:{note}") == text,
+           f"night: the same sitting again, after main took it from here: a file it already has there goes out changed ({last_row(b)['push_bench'][:200]})")
+        stood = at(b)
+        sh(b, "git", "fetch", "-q", "origin")
+    made_ready(datetime.datetime.now() - datetime.timedelta(seconds=90))
+    rc, out = post_in(b, [], sw_on, "--left")
+    ok(rc == 0 and at(b) == stood and "s26 at " in out, f"night: a firing whose minute has just passed may still begin: the checkout waits for it (exit {rc})")
+    made_ready(datetime.datetime.now() - datetime.timedelta(minutes=10))
+    with open(os.path.join(folder, dp.ENTERING + "999999999"), "w") as entry:
+        fcntl.flock(entry, fcntl.LOCK_EX)
+        rc, out = post_in(b, [], sw_on, "--left")
+    ok(rc == 0 and at(b) == stood and "a firing is at its beginning, and it runs on the commit" in out,
+       f"night: nor does it go away under the last firing while that one is at its beginning (exit {rc})")
+    nights.append(sitting(raw, 22))
+    rc, out = post_in(b, nights[-1], sw_on)
+    said = on_main()
+    ok(rc == 0 and at(b) == remote_main(r) and len(said) == 7 and sum(x.startswith("results 2026-") for x in said) == 5
+       and not night_plan.notes(folder) and porcelain(b) == set(),
+       f"night: the last one's post brings the checkout to origin/main, where every sitting stands once (exit {rc}, {len(said)} commits)")
+
+    b, r, w, raw = repo("last-is-there")
+    os.rename(r, r + ".away")
+    two = [sitting(raw, day) for day in (20, 21)]
+    for dirs in two:
+        post_in(b, dirs, sw_on, "--goes-on")
+    os.rename(r + ".away", r)
+    files = sh(b, "git", "ls-files", *two[1]).splitlines()
+    win_commit(w, "results/raw: the second sitting by another way", {f: open(os.path.join(b, f)).read() for f in files}, summary=True)
+    rc, out = post_in(b, [], sw_on, "--left")
+    ok(rc == 0 and all(d in sh(b, "git", "show", f"{remote_main(r)}:{summary_rel}") for d in sum(two, []))
+       and len(sh(b, "git", "log", "--format=%h", f"{remote_main(r)}", "--", *two[1]).splitlines()) == 1,
+       f"night: main has the later sitting already: the earlier one goes out alone, and the summary has both ({last_row(b)['note'][-200:]})")
+
+    print("--- a firing that has more to do keeps the checkout where it is (--goes-on)")
+    for more in (["--goes-on"], []):
+        b, r, w, raw = repo(f"goes-on-{len(more)}")
+        h0, target, s = at(b), windows_results(w), sitting(raw, 20)
+        write(os.path.join(b, "scripts", "dashboard_job.py"), "import subprocess, sys\nsys.exit(subprocess.call(sys.argv[1:]))\n")
+        p = subprocess.run([sys.executable, "scripts/dashboard_job.py", sys.executable, os.path.join(ROOT, "scripts", "dashboard_post.py"),
+                            "--switch", sw_on, *more, *(os.path.join(b, d) for d in s)], cwd=b, capture_output=True, text=True)
+        write(os.path.join(b, "scripts", "dashboard_job.py"), STUB_JOB)
+        row = last_row(b)
+        ok(p.returncode == 0 and row["push_bench"].startswith("pushed") and at(b, remote_main(r) + "~1") == target
+           and at(b, "HEAD~1") == (h0 if more else target) and ("a sitting or a campaign driver runs from this checkout" in row["note"]) == bool(more),
+           f"goes-on {bool(more)}: the results are public, the checkout {'stays' if more else 'moved before the commit'} ({row['note'][:160]})")
+
+    print("--- --left: what earlier posts left here, without a sitting")
+    b, r, w, raw, first = left("by-itself")
+    before, lines = at(b), len(rows_of(b))
+    os.rename(r, r + ".away")
+    rc, out = post_in(b, [], sw_on, "--left")
+    os.rename(r + ".away", r)
+    row = last_row(b)
+    ok(rc == 1 and at(b) == before and len(rows_of(b)) == lines + 1 and not row["dirs"] and "not pushed" not in row["push_bench"]
+       and f"waiting here, of earlier posts: {', '.join(sorted(names(first)))}; push refused: fetch failed" in row["note"]
+       and row["note"].endswith("the next post tries again; by hand: python3 scripts/dashboard_post.py --left"), f"left: without the origin it says what waits ({row['note'][-260:]})")
+    rc, out = post_in(b, [], sw_on, "--left", "--goes-on")
+    ok(rc == 0 and at(b) == before and all(d in sh(b, "git", "show", f"{remote_main(r)}:{summary_rel}") for d in first)
+       and f"sent, of earlier posts: {', '.join(sorted(names(first)))}; pushed bench " in last_row(b)["note"],
+       f"left: they go out, and with --goes-on the checkout stays (exit {rc}, {last_row(b)['note'][:160]})")
+    lines = len(rows_of(b))
+    rc, out = post_in(b, [], sw_on, "--left")
+    ok(rc == 0 and at(b) == remote_main(r) and len(rows_of(b)) == lines, f"left: with nothing to send there is no line, and the checkout goes to origin/main (exit {rc})")
+    for wrong in ([], ["--left", first[0]]):
+        rc, out = post_in(b, [], sw_on, *wrong)
+        ok(rc == 2, f"left: dirs or --left, not {'both' if wrong else 'neither'} (exit {rc})")
 
     print("--- partial checkout failure restores the original HEAD, index and files")
     b, r, w, raw = repo("rollback")

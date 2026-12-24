@@ -1466,6 +1466,50 @@ def moved_cases(tmp, raw):
            f"{what}: {'held' if held else 'marked'} ({sorted(rules(r))}; {marks})")
 
 
+def pins_taken_cases(tmp, hist):
+    """A sitting of a checkout whose version pins moved between its evening step and its first record."""
+    print("--- the pins a sitting began with (SESSION.json \"pins\"): a pin that moved after them does not judge it")
+    if LITERT_MAC != NEWEST:
+        print(f"  skip  the Mac's LiteRT-LM pin {LITERT_MAC} is not the newest release {NEWEST}")
+        return
+    top = os.path.join(tmp, "pins-checkout")
+    raw = os.path.join(top, "results", "raw")
+    os.makedirs(raw)
+    at = lambda hours: (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=hours)).isoformat(timespec="seconds")     # noqa: E731
+
+    def git(*args, when=0):
+        env = dict({k: v for k, v in os.environ.items() if not k.startswith("GIT_")}, GIT_COMMITTER_DATE=at(when), GIT_AUTHOR_DATE=at(when))
+        return subprocess.run(["git", "-C", top, "-c", "user.name=t", "-c", "user.email=t@localhost", *args], check=True,
+                              capture_output=True, text=True, env=env).stdout.strip()
+
+    def pinned(tag, when, branch=None):
+        for rel in ("android/engine-pins.json", "environment.lock.json"):
+            os.makedirs(os.path.dirname(os.path.join(top, rel)), exist_ok=True)
+            with open(os.path.join(ROOT, rel)) as src, open(os.path.join(top, rel), "w") as out:
+                out.write(re.sub(rf'"{re.escape(NEWEST)}"', f'"{tag}"', src.read()))
+        git("add", "android", "environment.lock.json")
+        git("commit", "-q", "-m", f"pins {tag}", when=when)
+        return git("rev-parse", "HEAD")
+    git("init", "-q", "-b", "main")
+    old = pinned(NEWEST, -48)
+    git("checkout", "-q", "-b", "elsewhere")
+    pinned("v98.0.0", -47)
+    foreign = pinned(NEWEST, -46)
+    git("checkout", "-q", "main")
+    pinned("v99.0.0", -4)
+    evening = {"commit": old, "on_main_at": at(-6)}
+    for n, (what, pins, good) in enumerate((
+            ("the evening step's", evening, True), ("none noted", None, False),
+            ("of a commit this branch never had", dict(evening, commit=foreign), False),
+            ("taken three days before", dict(evening, on_main_at=at(-72)), False),
+            ("taken after its first record", dict(evening, on_main_at=at(1)), False), ("not a time", dict(evening, on_main_at="?"), False))):
+        d = payload_dir(raw, f"2099-07-0{n + 1}-dashboard-v1-m4max-mac", "none", records=cell("litert-lm", "litert-community/Qwen3-1.7B", NEWEST),
+                        **({"pins": pins} if pins else {}))
+        _, res, out = run([d], history=hist)
+        found = rules(res[os.path.basename(d)]) & {"engine-stamp", "pin-drift"}
+        ok(found == (set() if good else {"engine-stamp", "pin-drift"}), f"pins {what}: {sorted(found) or 'no pin rule'}")
+
+
 def main():
     tmp = tempfile.mkdtemp(prefix="session-check-selftest-")
     raw = os.path.join(tmp, "results", "raw")
@@ -1547,6 +1591,7 @@ def main():
     another_bundle_cases(tmp, raw, hist)
     two_tries_cases(tmp, raw, hist)
     moved_cases(tmp, raw)
+    pins_taken_cases(tmp, hist)
 
     print("--- HOLD: one rule each")
     holds = {

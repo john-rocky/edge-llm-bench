@@ -2234,6 +2234,7 @@ def run_group(name):
     tmp, dj, state = set_up()
     for cases in GROUPS[name]:
         cases(tmp, dj, *([state] if cases in (choice_cases, own_firing_cases) else []))
+    goes_on_case(dj)
     if _fails:
         print(f"\n{len(_fails)} failure(s); temp dir kept: {tmp}")
         return 1
@@ -6000,6 +6001,19 @@ def gone_list_cases(tmp, dj):
     shared = [program("x", "auto", "--no-retake", "--once", loaded=there) for there in (True, False)]
     ok(not shared[0][1] and not shared[0][2] and shared[1][1] == ["anchors", "whole"] and line(shared[1], "x"),
        f"the shared firing says it for a phone it takes, and leaves it to the phone's own firing ({[s[:3] for s in shared]})")
+
+
+def goes_on_case(dj):
+    print("--- a post between two sittings of a firing says that the firing goes on")
+    said = []
+    for more in (True, False):
+        dj._AFTER[:] = [("post-sitting", {}, lambda: said.append(dj.post_sitting(dj.EXIT_OK, ["results/raw/x"], True)[2:]))]
+        with contextlib.redirect_stdout(io.StringIO()):
+            dj.after_phone(more=more)
+    dj._AFTER[:] = [("post-sitting", {}, lambda: 1 / 0)]
+    with contextlib.suppress(ZeroDivisionError):
+        dj.after_phone(more=True)
+    ok(said == [["--goes-on", "results/raw/x"], ["results/raw/x"]] and dj.GOES_ON == [False], f"--goes-on while it goes on, none at its end ({said})")
 
 
 def part_cases(tmp, dj):

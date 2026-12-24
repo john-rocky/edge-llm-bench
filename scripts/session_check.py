@@ -314,6 +314,9 @@ def short(text, n=100):
 
 # ---------------------------------------------------------------- repo state (cached)
 
+PINS_HOLD = datetime.timedelta(hours=26)     # from one evening step to the first record of a sitting before the next
+
+
 class Repo:
     """The git work tree that holds a set of campaign dirs: which files are tracked, which
     would be committed, the committed summary, the pin registries over time, the job logs."""
@@ -380,14 +383,42 @@ class Repo:
             self._shas[source] = measured_files.model_sha256((rec.get("model") or {}).get("sha256") or None) if isinstance(rec, dict) else None
         return self._shas[source]
 
-    def registry_at(self, when, day=None):
+    def taken(self, session, when):
+        """The commit of the version pins a sitting began with, as its SESSION.json says ("pins": the pins of origin/main at its
+        evening step, or at its firing's own beginning), or None: pins that this branch never had, or that the sitting took
+        more than a day before its first record, count for nothing."""
+        pins = (session or {}).get("pins")
+        at = parse_time(pins.get("on_main_at")) if isinstance(pins, dict) else None
+        if not at or not when or not datetime.timedelta(0) <= when - at <= PINS_HOLD:
+            return None
+        return pins.get("commit") if pins.get("commit") in {sha for _, sha in self.registry_commits()} else None
+
+    def registry_at(self, when, day=None, commit=None):
         """(android pins, environment.lock.json, where) as committed at the newest change at or
         before `when` (the sitting's first record), read from git history; the files on disk
         when the history is not there (a shallow CI clone, a dir outside git). A platform block
         registered after the fact (REGISTERED_LATER: it names the date it became true, `since`)
         is taken from the newest registry into one of a day that did not have it, for a sitting
         on or after that date (`day`, sitting_day); the block names the commit it came from
-        (`registered_at`), which registry_pin says when it reads the block."""
+        (`registered_at`), which registry_pin says when it reads the block. `commit`: the one whose registry it is, whatever
+        came after it before `when` (taken)."""
+        commit = commit or next((sha for t, sha in self.registry_commits() if when and t <= when), None)
+        pins, lock, where = self.registry_of(commit)
+        newest = self._registry_commits[0][1] if self._registry_commits else None
+        if newest == commit:
+            return pins, lock, where
+        _, last, last_where = self.registry_of(newest)
+        for arm, plat in REGISTERED_LATER:
+            block = (((last.get("arms") or {}).get(arm) or {}).get(plat)) or {}
+            have = (((lock.get("arms") or {}).get(arm) or {}).get(plat))
+            if have or not block_applies(block, day):
+                continue
+            lock = dict(lock, arms=dict(lock.get("arms") or {}))
+            lock["arms"][arm] = dict(lock["arms"].get(arm) or {}, **{plat: dict(block, registered_at=last_where)})
+        return pins, lock, where
+
+    def registry_commits(self):
+        """[(time, commit)] of every change of the version pins on this branch, the newest first."""
         base = self.top or ROOT
         if self._registry_commits is None:
             self._registry_commits = []
@@ -402,20 +433,7 @@ class Repo:
                 if t:
                     self._registry_commits.append((t, sha))
             self._registry_commits.sort(reverse=True)
-        commit = next((sha for t, sha in self._registry_commits if when and t <= when), None)
-        pins, lock, where = self.registry_of(commit)
-        newest = self._registry_commits[0][1] if self._registry_commits else None
-        if newest == commit:
-            return pins, lock, where
-        _, last, last_where = self.registry_of(newest)
-        for arm, plat in REGISTERED_LATER:
-            block = (((last.get("arms") or {}).get(arm) or {}).get(plat)) or {}
-            have = (((lock.get("arms") or {}).get(arm) or {}).get(plat))
-            if have or not block_applies(block, day):
-                continue
-            lock = dict(lock, arms=dict(lock.get("arms") or {}))
-            lock["arms"][arm] = dict(lock["arms"].get(arm) or {}, **{plat: dict(block, registered_at=last_where)})
-        return pins, lock, where
+        return self._registry_commits
 
     def registry_of(self, commit):
         """(android pins with windows_pins, environment.lock.json, where) at a commit, or on disk (commit None)."""
@@ -1368,7 +1386,7 @@ class Check:
             return
         when = first_record(recs)
         day = sitting_day(self.name, when)
-        pins, lock, where = self.repo.registry_at(when, day)
+        pins, lock, where = self.repo.registry_at(when, day, self.repo.taken(self.session, when))
         hist = self.history_index()
         by_cell = collections.defaultdict(list)
         for p, r in recs:

@@ -116,6 +116,7 @@ from build_summary import cpu_cap_drop_of, platform_of  # noqa: E402
 from render_leaderboard import shallow_cap  # noqa: E402
 from session_check import (ALLOW_LIST, HOST_PLATFORMS, load_allow_list, load_records, parse_time, read_session, short)  # noqa: E402
 import held_rows as held  # noqa: E402
+import night_plan  # noqa: E402
 import switches  # noqa: E402
 from running_script import process_cwd, script_words  # noqa: E402
 
@@ -505,6 +506,14 @@ def resolve(paths):
     if len(tops) != 1:
         raise Usage("the dirs are in more than one checkout: " + ", ".join(sorted(tops)))
     return tops.pop(), rels
+
+
+def checkout_here():
+    """The checkout this command was typed in (--left names no dir)."""
+    rc, out = git(os.getcwd(), "rev-parse", "--show-toplevel")
+    if rc != 0:
+        raise Usage(f"--left: {os.getcwd()} is in no git checkout")
+    return os.path.realpath(out.strip())
 
 
 def load_switch(path):
@@ -1782,36 +1791,59 @@ def local_results(repo, target, sha):
     return base, commits, None
 
 
+def written(repo, sha):
+    """{(path, blob)}: the files a commit wrote outside results/summary, each with what is in it after (a deletion: zeros)."""
+    rc, out = git(repo, "diff-tree", "--root", "-m", "-r", "--no-commit-id", "--no-renames", "--raw", "--no-abbrev", "-z", sha)
+    if rc != 0:
+        raise RuntimeError(f"cannot read the files of {sha[:8]}: {short(out, 160)}")
+    words = out.split("\0")
+    return {(path, what.split()[3]) for what, path in zip(words[::2], words[1::2]) if not path.startswith(SUMMARY_REL + "/")}
+
+
+def not_sent_yet(repo, base, target, commits):
+    """(those of a local results chain that origin/main lacks, what each of main's commits since BASE wrote). A post pushes its
+    commit replayed onto main and leaves the checkout on the one it made, so main can hold every file of a local commit under
+    another hash: that one is sent."""
+    rc, out = git(repo, "rev-list", f"{base}..{target}")
+    if rc != 0:
+        raise RuntimeError("cannot enumerate origin/main's new commits")
+    news = {commit: written(repo, commit) for commit in out.split()}
+    there = set().union(*news.values())
+    return [c for c in commits if not written(repo, c[0]) <= there], news
+
+
 def bench_rebase(top, branch, sha, target, work):
-    """Replay the local results commits in order, rebuilding only the final index's summary."""
+    """The local results commits that main lacks, replayed onto TARGET in order, the summary rebuilt for the last one alone. The
+    checkout stays where it is, so this is done under a running sitting too: what it measured is public the same night, and the
+    lists and the code the next one starts with are those it began with (settle moves the checkout when nobody works from it)."""
     if branch not in ff_branches() or branch_of(top) != branch or rev(top, "HEAD") != sha:
         return None, "the checkout is not on this post's allowed branch and commit"
     if git_busy(top):
         return None, "a Git operation is in progress"
-    if running_drivers(top) != []:
-        return None, "a sitting or campaign driver may be running from this checkout"
     base, commits, why = local_results(top, target, sha)
     if why:
         return None, why
     if not commits or target == base:
         return None, "origin/main is not an advance of the old base"
-    own = set().union(*(paths for _, _, paths in commits))
-    rc, remote = git(top, "rev-list", f"{base}..{target}")
-    if rc != 0:
-        return None, "cannot enumerate origin/main's new commits"
-    for commit in remote.split():
-        for p in commit_paths_changed(top, commit):
-            for q in own:
-                if p.startswith(SUMMARY_REL + "/") and q.startswith(SUMMARY_REL + "/"):
-                    continue
-                if p == q or p.startswith(q + "/") or q.startswith(p + "/"):
-                    return None, f"origin/main commit {commit[:8]} touched {p}, overlapping this post's {q}"
+    news, remote = not_sent_yet(top, base, target, commits)
+    own = set().union(*(paths for _, _, paths in news))
+    ours = set().union(*(written(top, commit) for commit, _, _ in commits))
+    above = lambda p: {p[:i] for i, c in enumerate(p) if c == "/"}      # noqa: E731
+    folders = set().union(*map(above, own))
+    for commit, files in remote.items():
+        for p, _ in sorted(files - ours):
+            q = p if p in own else next(iter(above(p) & own), None) or next((q for q in own if p in folders and q.startswith(p + "/")), None)
+            if q:
+                return None, f"origin/main commit {commit[:8]} touched {p}, overlapping this post's {q}"
 
     os.makedirs(work)
     index, tree = os.path.join(work, "index"), os.path.join(work, "tree")
     parent, original_parent = target, base
-    replayed, made = set(), {}
+    replayed, made, last = set(), {}, news[-1][0] if news else None
     for commit, subject, _ in commits:
+        if all(commit != c for c, _, _ in news):
+            original_parent = commit
+            continue
         for args in (["read-tree", "-m", "-i", "--aggressive", original_parent, parent, commit],
                      ["reset", "-q", parent, "--", SUMMARY_REL]):
             rc, out = git(top, *args, index=index)
@@ -1820,7 +1852,7 @@ def bench_rebase(top, branch, sha, target, work):
         rc, out = git(top, "ls-files", "-u", index=index)
         if rc != 0 or out:
             return None, "the recovery index has unresolved paths"
-        if commit == sha:
+        if commit == last:
             lines_a, lines_b = rebuild_summary(top, index, tree, target)
             suffix = f"; results/summary rebuilt from the git index ({lines_a} -> {lines_b} lines)"
         else:
@@ -1837,38 +1869,22 @@ def bench_rebase(top, branch, sha, target, work):
         replayed.add(new)
         made[commit] = new
         original_parent, parent = commit, new
-    lock, holder = take_move_lock(top)
-    if lock is None:
-        return None, f"another move of this checkout is under way (pid {holder})"
-    with lock:
-        if running_drivers(top) != []:
-            return None, "a sitting or campaign driver may be running from this checkout"
-        try:
-            carry_steps(top, made)
-        except OSError as e:
-            return None, f"what the local commits changed in the rows' state could not be kept ({short(str(e), 120)})"
-        # after a held sitting the summary on disk is its own rebuild, and git moves no checkout over it: set aside, and back after
-        saved = {}
-        try:
-            for rel in sorted(paths_of(top, sha, "--", *BUILT, *FORMER) | paths_of(top, "--cached", sha, "--", *BUILT, *FORMER)):
-                path = os.path.join(top, rel)
-                saved[rel] = None
-                if os.path.isfile(path):
-                    with open(path, "rb") as fh:
-                        saved[rel] = (fh.read(), os.stat(path).st_mode & 0o7777)
-            rc, out = git(top, "checkout", "-q", sha, "--", *saved) if saved else (0, "")
-            why = f"{SUMMARY_REL} could not be set aside ({short(out, 120)})" if rc != 0 else replace_checkout(top, branch, sha, new)
-        except OSError as e:
-            why = f"{SUMMARY_REL} could not be set aside ({short(str(e), 120)})"
-        finally:
-            put_back(top, saved)
-    if why:
-        return None, why
-    return (new, tree, lines_a, lines_b, replayed), None
+    if not news:        # all of it is there: the page can be built from main as it is
+        rc, out = git(top, "read-tree", target, index=index)
+        if rc != 0:
+            return None, f"git read-tree failed in the recovery index ({short(out, 160)})"
+        lines_a, lines_b = rebuild_summary(top, index, tree, target)
+    try:
+        carry_steps(top, made)
+    except OSError as e:
+        return None, f"what the local commits changed in the rows' state could not be kept ({short(str(e), 120)})"
+    return (parent, tree, lines_a, lines_b, replayed), None
 
 
 def push_bench(top, branch, sha, tree, sw, row, notes, tmp):
-    """At most three push attempts, replaying the local results chain after an origin advance."""
+    """At most three push attempts, replaying the local results chain after an origin advance -> (the commit that is on main, its
+    tree), or the local ones when none of them went through."""
+    local = sha, tree
     mine = ledger_commits(top, "bench_commit")
     earlier = set()     # the results of earlier posts that go with this push
     # Earlier recovery attempts may have rewritten several commits, of which the ledger
@@ -1876,10 +1892,10 @@ def push_bench(top, branch, sha, tree, sw, row, notes, tmp):
     if sw["push_bench"]:
         target = rev(top, f"refs/remotes/origin/{PUSH_BRANCH}")
         if target:
-            _, commits, why = local_results(top, target, sha)
+            base, commits, why = local_results(top, target, sha)
             if not why:
                 mine.update(commit for commit, _, _ in commits)
-                earlier = campaigns_of(commits) - set((row.get("dirs") or "").split())
+                earlier = campaigns_of(not_sent_yet(top, base, target, commits)[0]) - set((row.get("dirs") or "").split())
     for attempt in range(1, 4):
         status = push(top, sha, mine | {sha}, sw["push_bench"], "bench", reads=ranks_runtimes)
         row["push_bench"] = status
@@ -1894,23 +1910,36 @@ def push_bench(top, branch, sha, tree, sw, row, notes, tmp):
         target = rev(top, f"refs/remotes/origin/{PUSH_BRANCH}") if rc == 0 else None
         if not target or git(top, "merge-base", "--is-ancestor", target, sha)[0] != 1:
             break
-        recovered, why = bench_rebase(top, branch, sha, target,
+        recovered, why = bench_rebase(top, branch, local[0], target,
                                       os.path.join(tmp, f"bench-recovery-{attempt}"))
         if not recovered:
             notes.append(f"bench recovery refused: {why}")
             row["note"] = "; ".join(notes)
             break
-        old = sha
         sha, tree, lines_a, lines_b, replayed = recovered
         mine.update(replayed)
         row.update(bench_commit=sha, summary_lines=f"{lines_a} -> {lines_b}")
-        notes.append(f"bench recovery: rebased {old[:8]} onto origin/main {target[:8]} as {sha[:8]}; "
+        notes.append(f"bench recovery: rebased {local[0][:8]} onto origin/main {target[:8]} as {sha[:8]}; "
                      "rebuilt results/summary from the git index")
         row["note"] = "; ".join(notes)
         log(notes[-1])
-    if earlier and row["push_bench"].startswith("pushed"):
+    if not row["push_bench"].startswith("pushed"):
+        sha, tree = local
+        row["bench_commit"] = sha
+    elif earlier:
         notes.append(f"sent, of earlier posts: {', '.join(sorted(earlier))}")
     return sha, tree
+
+
+def settle(top, on):
+    """After a push of replayed commits: the checkout, still on the ones it made, goes to origin/main by the fast-forward's rules,
+    or stays as it is and says why. What was built here and is in no commit (a held sitting's summary) stays on the disk."""
+    branch, head = branch_of(top), rev(top, "HEAD")
+    target = rev(top, f"refs/remotes/origin/{PUSH_BRANCH}")
+    if not on or branch not in ff_branches() or not target or git(top, "merge-base", "--is-ancestor", head, target)[0] == 0 or not results_commit(top, head):
+        return
+    _, saved = fast_forward(top, branch, on, False)
+    put_back(top, saved or {})
 
 
 def campaigns_of(commits):
@@ -1919,18 +1948,19 @@ def campaigns_of(commits):
 
 
 def push_left(top, sw, row):
-    """After a post that committed nothing: the results commits of earlier posts whose push did not go through (origin/main had moved
-    while a second one ran from this checkout, or three attempts were not enough) are pushed now. This post's own verdict and
-    exit code stand, and its push_bench column stays empty: that one speaks of its own sitting. The note names what went out, or
-    what stays, why, and what sends it."""
+    """After a post that committed nothing, and by --left: the results commits of earlier posts whose push did not go through (no
+    network, or three attempts were not enough) are pushed now. This post's own verdict and exit code stand, and its push_bench
+    column stays empty: that one speaks of its own sitting. The note names what went out, or what stays, why, and what sends it.
+    -> None when nothing waited, else whether it went out."""
     branch, head = branch_of(top), rev(top, "HEAD")
     if not sw["push_bench"] or branch not in ff_branches() or not head:
-        return
+        return None
     fetch_main(top)
     target = rev(top, f"refs/remotes/origin/{PUSH_BRANCH}")
-    _, commits, why = local_results(top, target, head) if target else (None, None, None)
+    base, commits, why = local_results(top, target, head) if target else (None, None, None)
+    commits = not_sent_yet(top, base, target, commits)[0] if commits else commits
     if not commits and not why:
-        return
+        return None
     names, notes, busy = sorted(campaigns_of(commits or [])), [], git_busy(top)
     # held since its commit, by this post's check or by a person: it stays here, and what waits with it in the same chain
     # (a REVIEW.md that only names the rows left out of the commit holds nothing)
@@ -1942,20 +1972,22 @@ def push_left(top, sw, row):
         with tempfile.TemporaryDirectory(prefix="dashboard-post-left-") as tmp:
             push_bench(top, branch, head, None, sw, sent, notes, tmp)
         status = sent["push_bench"]
-    again = "python3 scripts/dashboard_post.py " + " ".join(f"results/raw/{n}" for n in names)
+    again = "python3 scripts/dashboard_post.py --left"
+    by_name = "python3 scripts/dashboard_post.py " + " ".join(f"results/raw/{n}" for n in names)
     then = ""
     if why:
         then = "a person merges main and origin/main"
     elif stays:
         notes.append(f"waiting here, of earlier posts: {', '.join(names)}")
-        then = f"a person answers {REVIEW}, then: {again}"
+        then = f"a person answers {REVIEW}, then: {by_name}"
     elif not status.startswith("pushed"):
         notes.append(f"waiting here, of earlier posts: {', '.join(names)}")
         then = f"the next post tries again; by hand: {again}"
     elif sw["page_repo"] and not any(page_host(top)):
-        then = f"the next post that commits builds the page with them; by hand: {again} --page-again"
+        then = f"the next post that commits builds the page with them; by hand: {by_name} --page-again"
     row["note"] = "; ".join(n for n in (row.get("note"), *notes, status, then) if n)
     log("; ".join([*notes, status]))
+    return status.startswith("pushed")
 
 
 def recover_page(repo, sha, require_divergent=False):
@@ -2045,6 +2077,11 @@ def is_post(args):
     return os.path.basename((script_words(args, ("dashboard_post.py",)) or [""])[0]) == "dashboard_post.py"
 
 
+def goes_on(args):
+    """Whether this post's own firing goes on with more sittings after it (--goes-on)."""
+    return "--goes-on" in args.split()
+
+
 def beginning(top):
     """The pids of this checkout's firings that are at their beginning, each with its entry's lock in hand. The entry of one that died
     there is free, and is cleared away: its pid may be another process's by now."""
@@ -2069,7 +2106,8 @@ def running_drivers(top):
     drivers running from this checkout: driver_script inside `top` (a relative one joined to the
     process's working directory; one whose directory cannot be read counts, as it reads, unless it has ended), the
     ancestors of every live post aside, this one's too (the sitting that handed its dirs over is done
-    measuring, also while its post waits for another one), and the firings at their beginning with theirs
+    measuring, also while its post waits for another one; a firing that has more sittings to make is not: goes_on), and the
+    firings at their beginning with theirs
     (`./bench` stays as the parent of the firing it started): they wait for whoever moves the checkout, and
     load its code again after it. None when the process
     table cannot be read. `ps -Ao pid=,ppid=,args=` prints one line per process (a newline inside an
@@ -2088,6 +2126,8 @@ def running_drivers(top):
             procs[int(m.group(1))] = (int(m.group(2)), m.group(3))
     mine = set()        # beginning() after ps: one that has left its beginning since is a sitting
     for pid in [os.getpid(), *beginning(top)] + [p for p, (_, args) in procs.items() if is_post(args)]:
+        if goes_on(procs.get(pid, (0, ""))[1]):
+            continue
         while pid > 1 and pid not in mine:
             mine.add(pid)
             pid = procs.get(pid, (0, ""))[0]
@@ -2399,20 +2439,24 @@ def fast_forward(top, branch, on, dry, first=None):
         return note, None
 
     if ahead:
-        return no(f"{PUSH_BRANCH} holds {len(ahead)} commit{'' if len(ahead) == 1 else 's'} origin/{PUSH_BRANCH} "
-                  f"lacks (first {ahead[-1][:8]}): a person merges")
+        base, commits, why = local_results(top, target, head)
+        lacks = [c for c, *_ in reversed(not_sent_yet(top, base, target, commits)[0])] if commits else ahead
+        if lacks:
+            return no(f"{PUSH_BRANCH} holds {len(lacks)} commit{'' if len(lacks) == 1 else 's'} origin/{PUSH_BRANCH} lacks "
+                      f"(first {lacks[-1][:8]}): " + ("a person merges" if why else "results, which the next push takes along"))
     lock, holder = take_move_lock(top)
     if lock is None:
         return no(f"another move of this checkout is under way (pid {holder})")
     with lock:
         try:
-            return look_and_move(top, branch, head, target, span, dry, first, no, lock)
+            return look_and_move(top, branch, head, target, span, dry, first, no, lock, bool(ahead))
         finally:
             fcntl.flock(lock, fcntl.LOCK_UN)     # closing is not enough: what a hook of git left running has it open too
 
 
-def look_and_move(top, branch, head, target, span, dry, first, no, lock=None):
-    """fast_forward() with the move's lock in hand: nobody works from the checkout, and it goes to TARGET. `no` says why it does not."""
+def look_and_move(top, branch, head, target, span, dry, first, no, lock=None, replayed=False):
+    """fast_forward() with the move's lock in hand: nobody works from the checkout, and it goes to TARGET. `no` says why it does not.
+    REPLAYED: main has the results committed here under other hashes, so HEAD is not below it."""
     for asked in (False, True):         # `first` takes some seconds: a sitting may have begun meanwhile
         drivers = running_drivers(top)
         if drivers is None:
@@ -2421,6 +2465,13 @@ def look_and_move(top, branch, head, target, span, dry, first, no, lock=None):
             pid, what = drivers[0]
             return no(f"a sitting or a campaign driver runs from this checkout (pid {pid}: {short(what, 100)}"
                       + (f"; {len(drivers) - 1} more" if len(drivers) > 1 else "") + ")")
+        still = night_plan.due(os.path.join(top, LOG_REL))
+        if still:
+            return no("the evening step made the phones ready for this commit, and "
+                      + ", ".join(f"{who} at {at:%H:%M}" for at, who in still) + (" is" if len(still) == 1 else " are") + " still to come")
+        # running_drivers leaves out a firing at its beginning: after an evening step it runs on this very commit
+        if night_plan.notes(os.path.join(top, LOG_REL)) and set(beginning(top)) - {os.getpid()}:
+            return no("a firing is at its beginning, and it runs on the commit that the evening step made the phones ready for")
         if asked or dry or not first:
             break
         why = first(target)
@@ -2452,13 +2503,14 @@ def look_and_move(top, branch, head, target, span, dry, first, no, lock=None):
             if rc != 0:
                 put_back(top, saved)
                 return no(f"{SUMMARY_REL} could not be set aside ({short(out, 120)})")
-    rc, out = move(top, head, target, lock)
-    if rc != 0:
+    rc, out = move(top, head, target, lock) if not replayed else (0, replace_checkout(top, branch, head, target))
+    if rc != 0 or replayed and out:
         if saved:
             put_back(top, saved)
         said = " ".join(ln.strip() for ln in out.splitlines()
                         if ln.strip() and not ln.startswith(("Please", "Aborting", "hint:")))
         return no(f"git refused it ({short(said, 200)})")
+    night_plan.over(os.path.join(top, LOG_REL))
     note = f"fast-forwarded {branch} {span} before the commit"
     log(note + (f"; {len(saved)} {SUMMARY_REL} file{'' if len(saved) == 1 else 's'} built here set aside for it" if saved else ""))
     return note, saved or None
@@ -3396,6 +3448,10 @@ def main(argv=None):
     ap.add_argument("--let-out", metavar="ID", help="by hand: the held row's readings go in (with --why)")
     ap.add_argument("--keep-back", metavar="ID", help="by hand: the held row or sitting stays out for good (with --why)")
     ap.add_argument("--why", help="the reason, for the ledger and the state (never in the commit)")
+    ap.add_argument("--left", action="store_true",
+                    help="no dirs: push the results that earlier posts committed here and could not push")
+    ap.add_argument("--goes-on", action="store_true",
+                    help="the firing that starts this post has more to do: the checkout stays where it is")
     ap.add_argument("--dry-run", action="store_true", help="write nothing; print the plan")
     ap.add_argument("--switch", help=f"the switch file (default: <checkout>/{SWITCH_REL})")
     ap.add_argument("--page-out", help=f"build the page here (an empty or new dir; default: "
@@ -3420,8 +3476,8 @@ def main(argv=None):
     if any(not math.isfinite(t) or t < 0 for t in (args.lock_timeout, args.page_lock_timeout)):
         ap.error("lock timeouts must be finite nonnegative seconds")
     word = args.let_out or args.keep_back
-    if bool(args.dirs) + bool(args.held) + bool(args.let_out) + bool(args.keep_back) != 1:
-        ap.error("give the campaign dirs, or one of --held, --let-out ID, --keep-back ID")
+    if bool(args.dirs) + args.left + bool(args.held) + bool(args.let_out) + bool(args.keep_back) != 1:
+        ap.error("give the campaign dirs, or one of --left, --held, --let-out ID, --keep-back ID")
     if word and not (args.why or "").strip():
         ap.error("--let-out and --keep-back need --why: the reason is the record of the decision")
     if args.held:
@@ -3430,7 +3486,7 @@ def main(argv=None):
         return 0
     started, args.now = now_text(), []
     try:
-        top, dirs = resolve(args.dirs) if args.dirs else (os.path.realpath(ROOT), [])
+        top, dirs = resolve(args.dirs) if args.dirs else (checkout_here() if args.left else os.path.realpath(ROOT), [])
         sw = load_switch(args.switch or os.path.join(top, SWITCH_REL))
         if args.page_again and any(page_host(top)):
             raise Usage("--page-again builds no page where a page host is named: run python3 scripts/page_job.py --again")
@@ -3442,7 +3498,7 @@ def main(argv=None):
         print(f"dashboard_post: {e}", file=sys.stderr)
         return 2
     row = {"started": started, "dirs": " ".join(os.path.basename(d) for d in dirs)}
-    log(f"{len(dirs)} dirs in {top}: {row['dirs']}"
+    log((f"{len(dirs)} dirs in {top}: {row['dirs']}" if dirs else f"what earlier posts left in {top}")
         + "; switch " + ", ".join(f"{k} {'on' if sw[k] else 'off'}" for k in SWITCH_KEYS)
         + f", page repo {sw['page_repo'] or 'none'}" + (f" ({sw['not_sent']})" if sw["not_sent"] else "")
         + (" [dry-run]" if args.dry_run else ""))
@@ -3458,7 +3514,7 @@ def main(argv=None):
     before = rev(top, "HEAD")
     try:
         code = (decide(top, word, bool(args.let_out), args.why.strip(), sw, args, row, tmp) if word else
-                post(top, dirs, sw, args, row, tmp))
+                post(top, dirs, sw, args, row, tmp) if dirs else 0)
     except Usage as e:
         row["note"] = (row.get("note", "") + f"; usage: {e}").strip("; ")
         log(str(e))
@@ -3471,9 +3527,16 @@ def main(argv=None):
         shutil.rmtree(tmp, ignore_errors=True)
     if not args.dry_run and not row.get("bench_commit"):
         try:
-            push_left(top, sw, row)
+            went = push_left(top, sw, row)
+            code = code if dirs or went is not False else 1
         except Exception as e:  # noqa: BLE001 - what this post found stands, and its line is written
+            code = code if dirs else 1
             row["note"] = (row.get("note", "") + f"; the results of earlier posts could not be sent: {type(e).__name__}: {short(str(e), 200)}").strip("; ")
+            log("error:\n" + traceback.format_exc())
+    if not args.dry_run and not args.goes_on:
+        try:
+            settle(top, sw["push_bench"])
+        except Exception:  # noqa: BLE001 - everything is committed and pushed: the next firing's beginning moves the checkout
             log("error:\n" + traceback.format_exc())
     # this post moved the checkout to what others pushed: said now when the next firing would not start with it, and nothing is held
     after = rev(top, "HEAD")
@@ -3484,8 +3547,9 @@ def main(argv=None):
                            "repair before tonight").strip("; ")
     row["ended"] = now_text()
     if not args.dry_run:
-        write_ledger(top, row)
-        if code != 2:
+        if dirs or word or row.get("note"):
+            write_ledger(top, row)
+        if code != 2 and not args.left:
             try:
                 look_again(top, sw, args, started)
             except Exception:  # noqa: BLE001 — an old sitting's trouble is not this one's

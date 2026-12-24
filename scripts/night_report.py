@@ -1662,8 +1662,9 @@ def held_now(schedule, now, sessions, rows, posts, probes, seen=(), top=None, cu
                 x.update(why="not pushed: its post says it was, and main does not have it",
                          step=here(f"git log --all --oneline -- results/raw/{name}", top), then="push the commit it names")
             else:
-                x.update(why=f"not pushed: {cause_of(re.split(r'[:(]', said)[0])}", step=here("git status -sb", top),
-                         then=f"bring main and origin/main together, then git push ({said})")
+                x.update(why=f"not pushed: committed here, not public: {cause_of(re.split(r'[:(]', said)[0])}",
+                         step=here("python3 scripts/dashboard_post.py --left", top),
+                         then=f"when it says that they stay here, its words name the cause ({said})")
         out.append(x)
     return out, by_hand
 

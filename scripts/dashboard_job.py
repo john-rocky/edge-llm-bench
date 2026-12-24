@@ -182,6 +182,7 @@ import phone_host_gate  # noqa: E402
 import running_script  # noqa: E402
 import iphone_screen  # noqa: E402
 import iphone_store  # noqa: E402
+import night_plan as night_notes  # noqa: E402
 from phone_host_gate import MIN_TRANSFER, RELEASE_BY, WAIT_TOOL, host_stage, light_step, window_open  # noqa: E402
 from phone_line import pid_alive, same_pid  # noqa: E402
 from validate_cells import MAC_BESIDE_RUNTIMES, canonical_cell_line, measured_mac_rows  # noqa: E402
@@ -3938,6 +3939,9 @@ def leave_summary(gate):
                  + [left for left in _AFTER if left[0] not in dict(steps)])
 
 
+GOES_ON = [False]       # whether the firing goes on with the phone after what runs now (after_phone `more`)
+
+
 def after_phone(more=False):
     """Run what the sittings left (_AFTER), in order, with no phone held: these steps read and render all of results/raw,
     so each waits for this host's measurement window (host_stage). `more`: the firing goes on with the phone, which waits
@@ -3949,8 +3953,12 @@ def after_phone(more=False):
                 f"({len(_AFTER)} step{'s' if len(_AFTER) > 1 else ''} left)")
             return
         _AFTER.pop(0)
-        with host_stage(step, env=gate, logger=log):
-            run()
+        GOES_ON[0] = more
+        try:
+            with host_stage(step, env=gate, logger=log):
+                run()
+        finally:
+            GOES_ON[0] = False
 
 
 def ancestors(pid=None):
@@ -5192,11 +5200,14 @@ def measured_releases(rel_path, cells_file, ident):
     return sorted({c["opts"]["beside"] for c in lines if c})
 
 
+PINS_TAKEN = [None]     # pins_taken() at this sitting's start
+
+
 def write_session(rel_path, payload):
     d = os.path.join(ROOT, rel_path)
     if not os.path.isdir(d):
         return
-    payload = dict(payload, schema="dashboard-job-session.v1", job="dashboard-v1")
+    payload = dict(payload, schema="dashboard-job-session.v1", job="dashboard-v1", **({"pins": PINS_TAKEN[0]} if any(PINS_TAKEN) else {}))
     with open(os.path.join(d, "SESSION.json"), "w") as fh:
         json.dump(payload, fh, indent=1, default=str)
     log(f"wrote {rel_path}/SESSION.json (admitted={payload.get('admitted')}, "
@@ -5207,6 +5218,9 @@ def write_session(rel_path, payload):
 # checkout stayed behind, or ""
 FORWARD_ENV = "BENCH_JOB_BEGUN_ON"
 SUMMARY_ENV = "BENCH_JOB_SUMMARY"       # results/summary could not be built at this firing's beginning: the words for its line
+ON_MAIN_ENV = "BENCH_JOB_ON_MAIN_AT"    # when this firing began on origin/main (a time with its zone)
+STAY_ENV = "BENCH_JOB_STAYS"    # the words for this firing's line when it stays on the commit of the evening step
+PIN_FILES = ("android/engine-pins.json", "environment.lock.json")       # the ones scripts/session_check.py reads a sitting by
 FROM_COMMAND_LINE = False
 ENDED_ENV = "BENCH_JOB_ENDED"   # ./bench: the file that says that this firing ended by itself
 LINE_ENV = "BENCH_JOB_LINE"     # set once this firing has written a ledger line
@@ -5220,9 +5234,35 @@ def behind():
     return "; ".join(words for words in (why and f"the checkout stayed behind origin/main: {why}", os.environ.get(SUMMARY_ENV)) if words)
 
 
-def begin_on_main():
-    """A firing (`auto`, the evening step too) begins by bringing its checkout to origin/main, then starts again with the code,
-    the schedule, the lists and the builds of that commit: what was pushed at 19:00 is sent at 20:30 and measured at 02:00.
+def stays_on(evening=None):
+    """The note of the evening step that this firing stays with (night_plan.py), or None: it goes to origin/main. The step for
+    phone EVENING takes what is new, unless another phone was made ready before it and still has a firing to come: they run
+    from one checkout."""
+    if evening and not night_notes.due(LOG_DIR, but=evening):
+        return None
+    return next((n for n in night_notes.notes(LOG_DIR) if n["key"] != evening), None)
+
+
+def staying(note):
+    """The words for a firing that stays with NOTE, or "" when main has nothing newer than its commit."""
+    import dashboard_post as post
+    main, name = f"refs/remotes/origin/{post.PUSH_BRANCH}", note["commit"][:8]
+    news = lambda *what: post.git(ROOT, "rev-list", "--count", f"{note['commit']}..{main}", "--", *what)[1].strip()     # noqa: E731
+    here = f"this firing runs on {name}, which the phones were made ready for at {note['at'][11:16]}"
+    rc, moved = post.git(ROOT, "diff", "--name-only", note["commit"], "HEAD", "--", ".", ":(exclude)results")
+    if rc != 0 or moved.strip():
+        here = f"the checkout is no longer on {name}, which the phones were made ready for at {note['at'][11:16]}: a list whose build no phone has is skipped"
+    elif news(".", ":(exclude)results") in ("", "0"):
+        return ""
+    pins = " (the version pins too)" if news(*PIN_FILES) not in ("", "0") else ""
+    return f"{here}; what is newer on origin/main{pins} counts from the next evening step on"
+
+
+def begin_on_main(evening=None):
+    """A firing (`auto`, the evening step too: EVENING, its phone) begins by bringing its checkout to origin/main, then starts
+    again with the code, the schedule, the lists and the builds of that commit: what was pushed at 19:00 is sent at 20:30 and
+    measured at 02:00. After an evening step it stays on that step's commit instead (stays_on). First goes out what earlier posts
+    left here.
     It is the post's own fast-forward with its rules (never under a running sitting, never over local changes), and it never
     goes onto a commit that does not start (does_not_start). The firings of one minute take turns, and count as no sitting to
     each other until they are through. When it cannot be done the firing goes on with the tree it has, and its ledger line says
@@ -5242,7 +5282,17 @@ def begin_on_main():
                     if time.monotonic() > end:
                         raise TimeoutError("another firing kept its turn for 10 minutes") from None
                     time.sleep(0.5)
-            why = bring_forward()
+            send_left(True)
+            note = stays_on(evening)
+            if note is None:
+                why = bring_forward()
+                if not why:
+                    os.environ[ON_MAIN_ENV] = datetime.datetime.now().astimezone().isoformat(timespec="seconds")
+            else:
+                import dashboard_post as post
+                post.fetch_main(ROOT, timeout=120)
+                os.environ[STAY_ENV] = staying(note)
+                log(os.environ[STAY_ENV] or f"this firing runs on {note['commit'][:8]}, which the phones were made ready for")
     except Exception as e:  # noqa: BLE001 - nothing here may cost the night
         why = f"{type(e).__name__}: {e}"
     if why:
@@ -5261,6 +5311,64 @@ def begin_on_main():
     os.environ.pop(LINE_ENV, None)
     started = getattr(sys, "orig_argv", [sys.executable, *sys.argv])        # orig_argv is new in Python 3.10
     os.execv(sys.executable, [sys.executable, *started[1:]])
+
+
+def send_left(goes_on):
+    """The results that earlier posts committed here and could not push (no network, a firing that was cut) go out by themselves:
+    python3 scripts/dashboard_post.py --left, with a line of its own in the posts' ledger. A firing at its beginning GOES ON: it
+    moves the checkout itself. At its end the same step brings the checkout to origin/main, when no other firing needs it here."""
+    import dashboard_post as post
+    head, main = post.rev(ROOT, "HEAD"), post.rev(ROOT, f"refs/remotes/origin/{post.PUSH_BRANCH}")
+    if NO_POST or not head or not main or os.path.exists(post.move_note(ROOT)):
+        return
+    base, commits, _ = post.local_results(ROOT, main, head)
+    if not commits or goes_on and not post.not_sent_yet(ROOT, base, main, commits)[0]:
+        return
+    rc, out = sh([sys.executable, POST, "--left", "--lock-timeout", str(POST_WAIT_S), *["--goes-on"] * goes_on], timeout=POST_TIMEOUT_S)
+    log(f"the results that waited here: exit {rc}: {one_line(out.strip().splitlines()[-1] if out.strip() else 'no word', 300)}")
+
+
+def pins_commit():
+    """The newest commit that changed the version pins, on this checkout's own line, or None."""
+    import dashboard_post as post
+    rc, out = post.git(ROOT, "log", "-1", "--first-parent", "--format=%H", "--", *PIN_FILES)
+    return out.strip() or None if rc == 0 else None
+
+
+def pins_taken():
+    """{"commit", "on_main_at"}: the version pins that a sitting starting now is measured by, for its SESSION.json, or None. They
+    are the evening step's, else the ones this firing began with, and always those of the files as they are here."""
+    note = next(iter(night_notes.notes(LOG_DIR)), None)
+    pins = note["pins"] if note else os.environ.get(ON_MAIN_ENV) and {"commit": pins_commit(), "on_main_at": os.environ[ON_MAIN_ENV]}
+    return pins if pins and pins["commit"] and pins["commit"] == pins_commit() else None
+
+
+def day_times(schedule, key, now, until):
+    """The firings by day of phone KEY (day_hours) between NOW and UNTIL. With hours that cannot be read, one just before UNTIL stands
+    for them: the checkout then stays until the next evening step."""
+    try:
+        hours = day_hours(schedule).get(key, [])
+    except ValueError as e:
+        log(f"WARN the hours by day cannot be read ({one_line(str(e), 200)}): the checkout stays until the next evening step")
+        return [until - datetime.timedelta(minutes=1)]
+    return sorted({at for day in (now, now + datetime.timedelta(days=1)) for w in hours if DAYS[day.weekday()] in w["days"] for at in
+                   (day.replace(hour=int(t[:2]), minute=int(t[3:]), second=0, microsecond=0) for t in w["at"]) if now < at < until})
+
+
+def note_evening(schedule, key, now=None):
+    """Phone KEY is made ready on this checkout's commit: noted for its firings up to the next evening step."""
+    import dashboard_post as post
+    if not isinstance(schedule.get("evening_send"), dict):
+        return
+    now = now or datetime.datetime.now()
+    others = [n for n in night_notes.notes(LOG_DIR, now) if n["key"] != key]
+    pins = (others[0]["pins"] if others and others[0]["commit"] == post.rev(ROOT, "HEAD") else
+            {"commit": pins_commit(), "on_main_at": os.environ.get(ON_MAIN_ENV) or now.astimezone().isoformat(timespec="seconds")})
+    until = next_firing([schedule["evening_send"]["from"]], now.astimezone()).replace(tzinfo=None)
+    times = slot_times(schedule, key) or slot_times(schedule)
+    night_notes.write(LOG_DIR, key, post.rev(ROOT, "HEAD"), pins,
+                      [at for at in (next_firing([t], now.astimezone()).replace(tzinfo=None) for t in times) if at < until]
+                      + day_times(schedule, key, now, until), until, now)
 
 
 def bring_forward():
@@ -5371,8 +5479,9 @@ def starts(schedule):
 
 
 def ledger(row):
-    if behind():
-        row = dict(row, reason=f"{row.get('reason', '')}; {behind()}")
+    said = "; ".join(filter(None, (behind(), os.environ.get(STAY_ENV))))
+    if said:
+        row = dict(row, reason=f"{row.get('reason', '')}; {said}")
     os.environ[LINE_ENV] = "1"      # not a global: a machine's module writes through this file loaded a second time
     os.makedirs(LOG_DIR, exist_ok=True)
     path = os.path.join(LOG_DIR, "ledger.tsv")
@@ -5448,7 +5557,7 @@ def post_sitting(code, dirs, dry, extra=(), *, gate=None):
     (phone_gate_env), held around the post alone; None where the caller holds it already (after_phone)."""
     if code != EXIT_OK or not dirs:
         return None
-    cmd = [PY, POST] + list(extra) + list(dirs)
+    cmd = [PY, POST] + ["--goes-on"] * GOES_ON[0] + list(extra) + list(dirs)
     log("post: $ " + " ".join(cmd) + ("   [dry-run: printed, not run]" if dry else
                                       "   [--no-post: printed, not run; a person runs it after review]"
                                       if NO_POST else ""))
@@ -5743,6 +5852,7 @@ def attempt(schedule, key, dev, attempt_no, args):
     takes (in its turn in the line, or by hold_acquire) is given back here and nowhere else, once,
     whatever ended the sitting: an error, a TERM or HUP to this process included (stoppable)."""
     desk = Desk()
+    PINS_TAKEN[0] = None if args.dry_run else pins_taken()
     with stoppable(dev["platform"] in FIRING_PLATFORMS and not args.dry_run):
         try:
             got = sitting_of(schedule, key, dev, attempt_no, args, desk)
@@ -6819,6 +6929,7 @@ def ddp_slot(schedule, key, dev, args, cells=None, suffix=None):
     """A lab unit's sitting with its close: the ledger line, the done line, then the post over its dir
     when it exits 0 (no hold to release first) -> its exit code."""
     t0, started = time.time(), time.strftime("%F %T")
+    PINS_TAKEN[0] = None if args.dry_run else pins_taken()
     code, reason, camp, sitting = EXIT_CONFIG, "", "", []
     try:
         code, reason, camp, sitting = ddp_sitting(schedule, key, dev, args, cells, suffix)
@@ -8371,6 +8482,11 @@ def evening_send(schedule, args):
         time.sleep(min(poll, left))
         other = device_lock(key)
     try:
+        if not dry:
+            try:
+                note_evening(schedule, key)
+            except Exception as e:  # noqa: BLE001 - without its note the night goes to origin/main, as before
+                log(f"WARN what this evening made ready was not noted ({type(e).__name__}: {one_line(str(e), 200)})")
         with stoppable(not dry):
             return (iphone_evening if dev["platform"] == "iphone" else evening_turns)(schedule, key, dev, args, start, end)
     finally:
@@ -9191,7 +9307,7 @@ def main():
         ap.error(f"--release-by {args.release_by}: HH:MM local time, or none")
     # a firing by day stays on what the evening step prepared: a newer main can name a side build that is not on the phone
     if FROM_COMMAND_LINE and args.device == "auto" and not args.dry_run and not args.starts and not args.day_waits and not args.by_day:
-        begin_on_main()     # once: it starts this command again
+        begin_on_main(args.only if args.evening_send else None)     # once: it starts this command again
     # the invocation's start: a sitting's release_by is the first after it (release_deadline)
     args.started_at = datetime.datetime.now()
     global HOLD_KEEPER, NO_POST, SEND_LIMIT, NO_SEND, LINE_PREVIEW
@@ -9317,7 +9433,10 @@ def main():
 
     if auto and args.only is not None and not args.dry_run and not args.once and schedule.get("own_firing_line", True):
         # a phone's own firing waits in the phone's line, one sitting per part (§13)
-        return own_firing(schedule, args)
+        code = own_firing(schedule, args)
+        if os.path.abspath(args.schedule) == SCHEDULE:
+            send_left(False)
+        return code
     retry = schedule.get("retry", {})
     poll = float(retry.get("busy_poll_minutes", 15)) * 60
     window = float(retry.get("busy_window_minutes", 120)) * 60
@@ -9506,6 +9625,7 @@ def main():
             _unlock(f".job.lock.{key}")
         ddp_after(schedule, args)
     if auto and args.only is None and not args.dry_run and os.path.abspath(args.schedule) == SCHEDULE:
+        send_left(False)
         morning_check_missed()
     return code
 

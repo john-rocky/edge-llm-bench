@@ -62,8 +62,9 @@ dashboard_post.py main()                       one at a time (logs/dashboard-job
                     next sitting's commit goes out), update-ref compare-and-swap
                     (HEAD moved meanwhile -> build again on the new HEAD, three tries);
                     the checkout's index takes the new HEAD's entries for those paths only
-  push_bench()      push the bench; on divergence replay the local results commits onto origin/main
-                    with one final summary rebuild (at most three push attempts)
+  push_bench()      push the bench; on divergence replay the local results commits that main lacks onto origin/main
+                    with one final summary rebuild (at most three push attempts); the checkout stays where it is
+  settle()          at the end of the post: the checkout goes to origin/main by fast_forward()'s rules, or stays (§2)
   push_left()       in place of it when this post committed nothing (held, or stopped by an error): the results
                     commits earlier posts left here go out the same way (§2)
   off_main()        after a push the hook refused, and before the next post's fast-forward: a results commit
@@ -255,8 +256,9 @@ dashboard_post.py main()                       one at a time (logs/dashboard-job
   on that tip (ledger note `fast-forwarded main <old>..<new> (<n> commits) before the commit`), and
   the push goes through under the rule above. It moves nothing, and says why in the note (`no
   fast-forward of main <old>..<new> (<n> commits): <why>`), when `main` holds a commit `origin/main`
-  lacks (a local commit, or an earlier post's whose push was refused),
-  when a sitting or a campaign driver runs from the checkout (`dashboard_job.py`, `./bench matrix`
+  lacks (a local commit, or an earlier post's whose push was refused; results that main has under
+  another hash are none), while a firing is still to come that the evening step made the phones ready for
+  (`docs/dashboard-recurring-job-v1.md` §13), when a sitting or a campaign driver runs from the checkout (`dashboard_job.py`, `./bench matrix`
   and its runners, by the process table; the sittings whose posts are running aside, and the firings at their
   beginning, which wait until the move is over and then start again — a fast-forward would
   change another's scripts and cells files between two of its steps), or when git refuses it (a
@@ -277,9 +279,17 @@ dashboard_post.py main()                       one at a time (logs/dashboard-job
   summary is allowed. The campaign changes are replayed in order in a temporary index, with the
   prior summaries discarded and the summary rebuilt once from the final index. Intermediate
   replay commits retain their sitting details and say that the summary rebuild is deferred to the
-  final replay commit. There are at most three push attempts. The branch, running-driver and
-  checkout safety checks apply as for fast-forward. Posting the same already committed sitting
+  final replay commit. There are at most three push attempts. Posting the same already committed sitting
   with an unpushed results commit can retry the push.
+- **A push never moves the checkout** (since 2026-12-23). The replayed commit is made beside it, so a sitting
+  is public at once although the next one is running here, and that one keeps the lists and the code it began
+  with. Until the checkout goes to origin/main its `main` holds the same results under other hashes: `git
+  status` calls the two diverged, `git pull` refuses, and `git pull --rebase` ends in a conflict of the two
+  summaries. By hand, when nothing runs there, `python3 scripts/dashboard_post.py --left` brings it to
+  origin/main. The later posts of the night replay only what main does not have yet (the files outside
+  `results/summary/` are compared, not the hashes). When nobody works from the checkout any more, the end of a
+  post brings it to origin/main (`settle`), else the next evening step does. A firing that has more to do
+  starts its posts with `--goes-on`, and counts as a sitting to them.
 - **No good result waits behind a held one** (since 2026-12-23). A post whose push was refused leaves its
   results commit here, and the next post that commits sends it along (note `sent, of earlier posts: <dirs>`).
   When the next post commits nothing, because its own sitting is held or stopped it with an error, it sends what waits
@@ -291,8 +301,9 @@ dashboard_post.py main()                       one at a time (logs/dashboard-job
   The page is not built by such a post: the page job does it, or without a page host the next post that commits (the
   note has the command for now). A sitting whose post did not end at all is not in `main` and is posted by its phone's
   next firing.
-  Not covered: a last firing that makes no post at all; the next firing's line then says that `main` holds a commit
-  `origin/main` lacks.
+  A post that had no network, or was cut, needs no later sitting: `python3 scripts/dashboard_post.py --left`, typed in
+  the checkout, sends what waits here. Every firing does it at its beginning and at its end, and the morning check names
+  what is still "committed here, not public" with this command.
 - **Shared page checkout.** Posts from different bench checkouts take an exclusive
   `dashboard-post-page.lock` in the page checkout's Git directory before building. The lock
   covers the checks, regression comparison, page commit, push, any rebuild and publication.
@@ -403,8 +414,8 @@ message, as before, or stays uncommitted.
   `protocol-off` FAIL takes none: the pin bump and a re-measurement (§11).
 - The switch: each key is turned on by a person; nothing else turns it on.
 - A refused push: `origin/main` moved and the post could not fast-forward `main` to it (the
-  ledger note's `no fast-forward …: <why>`), or the checkout's `main` holds a commit the post did not make —
-  rebase in a worktree, or push `<sha>:main` by hand once `git log origin/main..<sha>` lists
+  ledger note's `no fast-forward …: <why>`) and could not replay its results onto it either (`bench recovery
+  refused: <why>`), or the checkout's `main` holds a commit the post did not make — rebase in a worktree, or push `<sha>:main` by hand once `git log origin/main..<sha>` lists
   only what should go.
 - The page repo with uncommitted changes, a page check FAIL: the page is not committed; the
   build and each check's output stay in `--page-out` (default

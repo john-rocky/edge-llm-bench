@@ -1410,7 +1410,21 @@ in the line, give the phone back between parts, keep a free-space floor while
 a part runs, and send model files only outside the night's measuring hours.
 The settings are in `schedule.json` (`_line_doc`).
 
-**Every firing begins on origin/main.** A firing (`auto`, the evening step
+**What an evening step made ready is what the night runs.** The evening step
+begins on origin/main, sends the phone the builds that its lists name, and notes
+the commit in `logs/dashboard-job/night-plan-<key>.json` with the firings that
+follow, those by day included (`scripts/night_plan.py`). Until the next evening step every firing stays
+on that commit, and no post moves the checkout while one of them is still to
+come: a list of a newer commit can name a side build that no phone has, and is
+then skipped as a whole. What is pushed in between, a version pin too, counts from
+the next evening step on; the firing's ledger line says so when there is
+anything. The phones run from one checkout, so an evening step that finds
+another phone made ready stays on that one's commit. Each sitting writes the
+version pins it began with into its `SESSION.json` (`pins`: their commit, and when
+it was origin/main's), and `scripts/session_check.py` reads the sitting by them,
+also when it is checked again after the pin moved.
+
+**Every other firing begins on origin/main.** A firing (`auto`, the evening step
 too, not a dry run) first brings its checkout to origin/main and starts itself
 again with the code, the schedule, the lists and the builds of that commit
 (`dashboard_job.begin_on_main`). Until 2026-12-23 only the post after a sitting
