@@ -279,9 +279,45 @@ def sampler_words(rows):
     return FILE_PICK + ": " + " / ".join(sorted(found)) if found else ""
 
 
+def _tags(node, out):
+    """revision -> release tag, wherever environment.lock.json names both."""
+    if isinstance(node, dict):
+        if isinstance(node.get("tag"), str) and isinstance(node.get("revision"), str):
+            out[node["revision"]] = node["tag"]
+        for child in node.values():
+            _tags(child, out)
+    return out
+
+
+RELEASE_TAGS = _tags(version_pins.on_disk(ROOT)[1], {})
+NO_RELEASE = "a build that is in no numbered release"
+BUILD_NOTE = "A * marks a build that is in no numbered release. Its numbers keep their colours but have no order."
+
+
+@functools.cache
+def by_number(engine):
+    """A release stamp, a release asset or a revision pinned to a release. Development packages and bare tags do not count."""
+    for stamp in (engine or "").split(" / "):
+        version = RELEASE_TAGS.get(stamp, stamp)
+        if not (_release_numbers(version) or re.fullmatch(r"v\d+|litertlm-android:[\d.]+", version)
+                or re.fullmatch(r"onnxruntime-genai [\d.]+(?: \(release [a-z ]+\))?(?: \+ onnxruntime[-a-z]* [\d.]+(?: \(Maven\))?)*", version)):
+            return False
+    return True
+
+
+def release_mark(a):
+    return "" if by_number(a.get("engine", "")) else "*"
+
+
 def table_notes(rows):
-    """One line under a table with drawn replies. The settings belong to the row details."""
-    return [DRAW_NOTE] if any(a.get("sampler") for a in rows) else []
+    """One line per rule under a table. The settings belong to the row details."""
+    rows = list(rows)
+    return [DRAW_NOTE] * any(a.get("sampler") for a in rows) + [BUILD_NOTE] * any(release_mark(a) for a in rows if a.get("engine"))
+
+
+def marked_value(a, value, text):
+    """A build outside releases has a star only where there is a number."""
+    return text + release_mark(a) if value is not None else text
 
 
 def sampler_detail(a):
@@ -1961,6 +1997,8 @@ def _blocked(plat, task, one, other, metric):
     """What keeps two numbers from having an order at all, whatever they are: phrases a reader can see, [] = nothing."""
     a, b, where = one[1], other[1], [place(plat, x[0]) for x in (one, other)]
     out = [f"not computed at the same place ({where[0]} / {where[1]})"] if where[0] != where[1] else []
+    if release_mark(a) or release_mark(b):
+        out.append(NO_RELEASE)
     out += _whys([*_apart(plat, task, one, other, metric), *_counts_missing(a, b), *_other_replies(task, a, b, metric)])
     by_table = _gap(plat, task, one, other, metric) is not None      # it asks for more the fewer launches a side has
     out += [f"the reply fell in {x['reply_fell_n']} of {x['n']} runs of one side" for x in (a, b) if x["reply_fell_n"]]
@@ -2066,7 +2104,7 @@ def _holds(task, sides, ends, who, metric, digits, needs, why=None):
 
 # What an order never looks past, however large the lead: a reply that failed or drew its tokens at random, another number of threads than the maker's, a number
 # known to be timed another way, another context length, two states where nobody has timed one runtime in both (state_line)
-NEVER_BEYOND = ("not timed in the same state", "a reply repeats itself", "a reply was longer", "a reply ended before its token limit", "tokens drawn at random", "not the number of threads", "the number of threads", "the reply did not start at the same place",
+NEVER_BEYOND = (NO_RELEASE, "not timed in the same state", "a reply repeats itself", "a reply was longer", "a reply ended before its token limit", "tokens drawn at random", "not the number of threads", "the number of threads", "the reply did not start at the same place",
                 "one side was measured by the Mac and iPhone program", "not the same kind of number", "the first token was not timed by the same clock", "not the same context length", WRONG_CLOCK)
 HEAVY_WORDS = ("a model of 12 GB or more", "the size of a model file is not known")
 
@@ -2210,7 +2248,7 @@ def read_from(plat, task, one, other, metric="decode_tps", digits=2):
     set in which both ran speaks: full on both sides, with the release, the model file and the context length that the rows show, on no side from
     before a repair of this bench. It speaks only if the numbers shown point the same way as it does."""
     (arm, a), (its, b) = one, other
-    if a["campaign"] == b["campaign"] or place(plat, arm) != place(plat, its) or own_order(plat, task, one, other, metric, digits):
+    if release_mark(a) or release_mark(b) or a["campaign"] == b["campaign"] or place(plat, arm) != place(plat, its) or own_order(plat, task, one, other, metric, digits):
         return one, other, ""
     there = [{x["campaign"], *x.get("other_sets", ())} for x in (a, b)]
     both = sorted(there[0] & there[1], key=lambda c: max((r["timestamp"] or "" for x in (a, b) for r in x.get("other_sets", {}).get(c, ((),))[0]), default=""))
@@ -2397,6 +2435,8 @@ def by_numbers(plat, task, one, other, metric="decode_tps", digits=2):
       by the numbers   no order, but the numbers name one: it is ahead by more than the line of such a pair and than everything that has a size, and nothing known could turn it.
                        What is missing is a measurement under the same conditions, or the size of a condition. Never "faster"
       open             something known could turn it, or the two lie too near each other"""
+    if release_mark(one[1]) or release_mark(other[1]):
+        return "open", None, False
     if got := order(plat, task, one, other, metric, digits):
         return "order" if got[1] == SAME_BITS else "own files", got[0], False
     if about_the_same(plat, task, one, other, metric, digits):
@@ -2608,6 +2648,7 @@ def ranks(plat, task, line, metric="decode_tps", digits=2):
     number of the same place (CPU, GPU, NPU), or behind every other one there (order). By an order of the second kind none is
     called either (RANK_AS_PUBLISHED). A number that is in no order for its reply (settled) does not stand in the way of the
     others: they are ranked without it, and without a second file of one of them (read_files)."""
+    line = {k: one for k, one in line.items() if not release_mark(one[1])}
     line = {k: one for k, one in read_files(plat, task, settled(plat, task, line)).items() if _ends(plat, task, one, metric) and not one[1].get("other_file")
             and (one[1].get("every_reply") or not headline_reply(plat, task, one[1], "told"))}
 
@@ -3542,7 +3583,7 @@ def row_notes(plat, task, one, line=()):
     line: the numbers it is compared with. A note gives no order and takes none away: of a pair, order and not_ranked say that. The words that
     a table has beside the number itself (headline_reply, beside_mark, left_out_note) are in it too, so a page asks for the notes here alone."""
     arm, a = one
-    where, notes = place(plat, arm), [a.get("sampler"), thinking_note(a), _our_build(plat, one)[1]]
+    where, notes = place(plat, arm), [NO_RELEASE if release_mark(a) else "", a.get("sampler"), thinking_note(a), _our_build(plat, one)[1]]
     cores, least = a["beside_cores"], cores_beside(plat, where)
     if cores is not None and cores >= least:
         when = {"before the start": "just before one of its runs", "before and after": "just before or after one of its runs"}.get(a["beside_read"], "while it was timed")
@@ -4370,20 +4411,22 @@ def drafter_lines(device_rows):
            "above. Both halves of a pair take the likeliest token each time; the replies can still differ. How much a helper gives hangs on the text.", "",
            "| device | model | task | runtime | artifact | without tok/s | with tok/s | with ÷ without | guesses accepted | tokens a round | captured |",
            "|---|---|---|---|---|---|---|---|---|---|---|"]
+    details = []
     for (plat, device, model, task, arm, mid), halves in sorted(cells.items()):
         read = {half: cell_row(rows) for half, rows in halves.items()}
         value = {half: _headline(halves[half][0], a) for half, a in read.items()}
+        details.extend(a for k, a in read.items() if value[k])
         both = len(read) == 2 and all(value.values())
         times = (f"{value['on'] / value['off']:.2f}" if read["on"]["campaign"] == read["off"]["campaign"] else "not one session") if both else "—"
         did = [d["conditions"]["drafter"] for source, key in (read["on"]["records"] if "on" in read else []) if source
                and (d := (_raw_file(source) or {}).get(key)) and (d.get("conditions") or {}).get("drafter", {}).get("guessedTokens")]
         guessed = sum(d["guessedTokens"] for d in did)
         out.append(f"| {device_name(device)} | {model} | {task} | {arm} | `{mid}` | "
-                   + " | ".join(fmt(value.get(half)) + (left_out_note(read[half]) if half in read else "") for half in ("off", "on"))
+                   + " | ".join(marked_value(read.get(half), value.get(half), fmt(value.get(half))) + (left_out_note(read[half]) if half in read else "") for half in ("off", "on"))
                    + f" | {times} | " + (f"{100 * sum(d['acceptedTokens'] for d in did) / guessed:.0f} % | "
                                          f"{statistics.median(d['tokensPerRound'] for d in did):.1f}" if did else "— | —")
                    + f" | {max(a['date'] for a in read.values())} |")
-    return out + [""]
+    return out + ["", *table_notes(details)]
 
 
 def generate():
@@ -4512,7 +4555,7 @@ def generate():
                         if headline_reply(plat, HEADLINE_TASK, a, "told") and not a.get("every_reply")}
                 entries.sort(key=lambda e: (e[1:3] not in last, e[:3]), reverse=True)
                 for _, rt, mid, a, qtxt in sorted(entries, key=lambda e: PLACES.index(place(plat, e[1]))):
-                    warm_txt, cold_txt = fmt(a["warm"]), fmt(a["cold_median"])
+                    warm_txt, cold_txt = (marked_value(a, a[k], fmt(a[k])) for k in ("warm", "cold_median"))
                     if a["warm"] and a["spread"] > SPREAD_FLAG:
                         warm_txt += f" ⚠spread {a['spread']:.0f}%"
                     headline = a["warm"] if plat != "android" else a["cold_median"]
@@ -4534,9 +4577,9 @@ def generate():
                     warm_txt, cold_txt = _with_file_note(plat, rt, line.get((rt, mid), (rt, a))[1], warm_txt, cold_txt)
                     lines.append(
                         f"| {with_place(plat, rt)} | `{mid}`{sampler_detail(a)} | {a['quant']} | {engine_words(rt, a['engine'])} | {warm_txt} | "
-                        f"{cold_txt} | {bw} | {fmt(a['prefill'])}{prompt_note(a['prefill_apart'])}{at.get('prefill_tps', '')} | "
-                        f"{fmt(a['ttft'])}{ttft_note(a)}{at.get('ttft_ms', '')} | "
-                        f"{fmt(a['mem'])}{mem_note(a['mem_left_out'])}{mem_note(a['mem_apart'])} | {qtxt} | {a['date']}{note_beside(not_again(arms[rt, mid], a))}{left_out_note(a)} |")
+                        f"{cold_txt} | {bw} | {marked_value(a, a['prefill'], fmt(a['prefill']))}{prompt_note(a['prefill_apart'])}{at.get('prefill_tps', '')} | "
+                        f"{marked_value(a, a['ttft'], fmt(a['ttft']))}{ttft_note(a)}{at.get('ttft_ms', '')} | "
+                        f"{marked_value(a, a['mem'], fmt(a['mem']))}{mem_note(a['mem_left_out'])}{mem_note(a['mem_apart'])} | {qtxt} | {a['date']}{note_beside(not_again(arms[rt, mid], a))}{left_out_note(a)} |")
                 lines.append("")
                 for note in table_notes(a for _, _, _, a, _ in entries):
                     lines.extend([note, ""])
@@ -4553,7 +4596,7 @@ def generate():
                         # same ⚠ as the comparison branch — a wide cell is no
                         # less wide for lacking a rival (audited 2026-08-27:
                         # three >5% cells published unmarked through this gap)
-                        warm_txt = fmt(a["warm"])
+                        warm_txt = marked_value(a, a["warm"], fmt(a["warm"]))
                         if a["warm"] and a["spread"] > SPREAD_FLAG:
                             warm_txt += f" ⚠spread {a['spread']:.0f}%"
                         if a["warm"] and beside_mark(plat, rt, a):
@@ -4562,7 +4605,7 @@ def generate():
                         headline = a["warm"] if plat != "android" else a["cold_median"]
                         at = forms.mark(form_of(plat, rt, a), runtime_name(rt)) if headline else ""
                         warm_txt, cold_txt = _with_file_note(plat, rt, a, warm_txt + note_beside(beside_words(a, "warm")),
-                                                             fmt(a["cold_median"]) + note_beside(beside_words(a, "cold")))
+                                                             marked_value(a, a["cold_median"], fmt(a["cold_median"])) + note_beside(beside_words(a, "cold")))
                         lines.append(f"| {model} | {with_place(plat, rt)} | `{mid}`{sampler_detail(a)} | {a['quant']} | {engine_words(rt, a['engine'])} | "
                                      f"{warm_txt}{at if plat != 'android' else ''} | {cold_txt}{at if plat == 'android' else ''} | {a['date']}{note_beside(not_again(rows, a))}{left_out_note(a)} |")
                 lines.append("")

@@ -199,7 +199,7 @@ class OtherPrograms(unittest.TestCase):
 
     def test_the_dashboard_says_it_where_the_number_stands_alone(self):
         cell = {"status": "measured", "decode_tps": 50.0, "regime": "warm", "platform": "mac", "state_mark": MARK.format("9.2"), "spread_pct": 0,
-                "bw_util_pct": None, "stale": False, "arm": "llama.cpp", "run_ended": ""}
+                "bw_util_pct": None, "stale": False, "arm": "llama.cpp", "engine": "b13368", "run_ended": ""}
         self.assertEqual(render_dashboard.grid_text(cell), f"50.0 {MARK.format('9.2')}")
 
 

@@ -315,7 +315,7 @@ class SameState(unittest.TestCase):
         self.assertIsNone(board.order("android", NATIVE, *two_builds))
         # one sitting: the third launch by another version, or by another build of the same one
         for field in ("engine_version", "engine_artifact"):
-            mixed = "llama.cpp-gpu", board.arm_row([row("android", "llama.cpp-gpu", NATIVE, False, v, i, **{**FOUR, field: "new" if i == 2 else "old"})
+            mixed = "llama.cpp-gpu", board.arm_row([row("android", "llama.cpp-gpu", NATIVE, False, v, i, **{**FOUR, field: "v2" if i == 2 else "v1"})
                                                     for i, v in enumerate((100, 101, 102))])
             mine = cell("android", "litert-lm-gpu", (20, 21, 22), NATIVE, cold=False)
             self.assertEqual(board.not_ranked("android", NATIVE, mine, mixed), ["the launches of one side are not one build"], field)
@@ -3531,9 +3531,43 @@ class SameState(unittest.TestCase):
                          [True, True, False, False, False])
         self.assertEqual([board._release_numbers(v) for v in ("v0.21.0", "b13368", "b13368-win-cpu-x64", "main")], [[0, 21, 0], [13368], [13368], None])
 
+    def test_release_stars_leave_the_colours_and_never_give_an_order(self):
+        other = cell("mac", "llama.cpp", [100] * 3, LONG, **PURE)
+        for engine in ("", "1.0.0-10-gbd3c539", "nightly", "v1.2.0-tag-only", "0.21.0.dev123", "main-abcdef123",
+                       "head-deadbeef", "own-next-12345678", "60bd0d7880c82980f9481f8be78862e9b63c58a3"):
+            for speed, colour in ((40, "worst"), (200, "best")):
+                one = cell("mac", "litert-lm", [speed] * 3, LONG, engine_version=engine)
+                marks = board.row_marks("mac", LONG, {0: one, 1: other})
+                self.assertEqual(marks.marks[0], colour)
+                self.assertEqual(marks.pairs[0, 1], "numbers")
+                self.assertEqual(board.release_mark(one[1]), "*", engine)
+                self.assertIn(board.NO_RELEASE, board.why_none("mac", LONG, one, other))
+                self.assertIsNone(board.order("mac", LONG, one, other))
+                self.assertEqual(board.by_numbers("mac", LONG, one, other), ("open", None, False))
+                self.assertIsNone(board.fastest("mac", LONG, {0: one, 1: other})[0])
+        for engine in ("v0.21.0", "b13368-win-cuda-13.5-x64", "ca661dc6885f8603e911746838b60d312439a368"):
+            ours = cell("mac", "litert-lm", [200] * 3, LONG, engine_version=engine, engine_artifact="built from the release")
+            self.assertEqual(board.release_mark(ours[1]), "")
+            self.assertEqual(board.order("mac", LONG, ours, other), (0, board.SAME_BITS))
+
+    def test_two_releases_keep_their_order_beside_a_nightly(self):
+        line = {0: cell("mac", "litert-lm", [100] * 3, LONG), 1: cell("mac", "llama.cpp", [50] * 3, LONG, **PURE),
+                2: cell("mac", "core-ai", [200] * 3, LONG, engine_version="nightly", **PURE)}
+        self.assertEqual(board.ranks("mac", LONG, line), {0: "best", 1: "worst"})
+        self.assertEqual(board.fastest("mac", LONG, line), (0, {}))
+
+    def test_star_under_each_dashboard_table(self):
+        name = "android litert-lm org/litert-lm-gpu native-benchmark-1024x256 backend=gpu context-tokens=2048\n"
+        record = row("android", "litert-lm-gpu", NATIVE, False, 20, engine_version="main-abcdef123")
+        for table in self.dashboard([record], name)[1:]:
+            self.assertIn("20.0*", table)
+            self.assertEqual(table.count(board.BUILD_NOTE), 2)
+        for table in self.dashboard([dict(record, engine_version="v0.21.0")], name)[1:]:
+            self.assertNotIn(board.BUILD_NOTE, table)
+
     def test_leaderboard_marks_unlike_rows_only(self):
         rows = [row("android", "litert-lm-gpu", SHORT, True, 21.5), row("android", "llama.cpp-gpu", SHORT, True, 22.5),
-                row("mac", "litert-lm", SHORT, False, 201.5, run_settings="sampler=model file: temperature 0.6"), row("mac", "llama.cpp", SHORT, False, 202.5)]
+                row("mac", "litert-lm", SHORT, False, 201.5, run_settings="sampler=model file: temperature 0.6"), row("mac", "llama.cpp", SHORT, False, 202.5, engine_version="nightly")]
         with patch.object(board, "load", lambda name: rows if name == "device-runs.csv" else []), \
              patch.object(board, "structural_exclusions", lambda: {}), \
              patch.object(board, "beside_tags", lambda: ({}, {})), \
@@ -3544,7 +3578,8 @@ class SameState(unittest.TestCase):
         self.assertEqual(text.count(board.DRAW_NOTE), 1)
         self.assertIn("<br>tokens drawn as the model file asks: temperature 0.6", text)
         self.assertIn("| 201.5 | — |", text)
-        self.assertIn("| 202.5 | — |", text)
+        self.assertIn("| 202.5* | — |", text)
+        self.assertEqual(text.count(board.BUILD_NOTE), 1)
 
     def dashboard(self, rows, cells):
         tmp = tempfile.TemporaryDirectory(prefix="same-state-")

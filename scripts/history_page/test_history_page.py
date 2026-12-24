@@ -2717,7 +2717,8 @@ class HistoryPage(unittest.TestCase):
         page = self.page()
         self.assertIn('<span class="nb">(own</span> <span class="nb">build</span> <span class="nb">main-0a1b2c3)</span><small>1234abcd</small>', page)
         self.assertIn("20\u00a0% vs v0.21.0", page)
-        self.assertEqual(self.ranked(page), (["100"], ["80.0"]))
+        self.assertEqual(self.ranked(page), (["100", "120"], ["80.0"]))
+        self.assertIn("120*", page)
 
     def test_a_build_of_ones_own_that_got_slower_is_told(self):
         text, changes = self.own_build(10.0, 100.0)
@@ -4489,19 +4490,25 @@ class HistoryPage(unittest.TestCase):
                 self.assertRegex(digest.painted(rows[:1], None), f"^In decode, the fastest is [^;]* in 1 row{said}\\. In prompt")
 
     def test_an_older_version_and_a_build_between_two_versions_keep_their_colour(self):
-        """With a note. Older: the phone has a number of a newer version, here on its CPU. A build of one's own takes no colour from the others."""
+        """With a note. Older: the phone has a number of a newer version, here on its CPU. An own build keeps its colour too."""
         self.results.session("2026-12-16", [self.ours, self.theirs], run="0001")
         self.results.session("2026-12-23", [self.ours, ("llama.cpp", "b13600", 40, 400), ("litert-lm-gpu", "own-head-12345678", 300, 3000),
                                             ("executorch-vulkan", "1.5.1-10-gbd3c539", 200, 2000)], run="0002")
         said, found, row = self.marks()
-        self.assertEqual(said, {"LiteRT-LM": "-", "llama.cpp": "r", "LiteRT-LM (own build head)": "-", "ExecuTorch": "g"})
-        self.assertEqual([found.notes[rt][0] for rt in ("llama.cpp", "ExecuTorch")], [("older version b13500",) * 2, ("a build between two versions",) * 2])
+        self.assertEqual(said, {"LiteRT-LM": "-", "llama.cpp": "r", "LiteRT-LM (own build head)": "g", "ExecuTorch": "-"})
+        self.assertEqual([found.notes[rt][0] for rt in ("llama.cpp", "ExecuTorch")], [("older version b13500",) * 2, (judge.NO_RELEASE,) * 2])
         self.assertEqual((found.why, "LiteRT-LM" in found.notes), ({}, False))
-        import names
-        for engine, fetched in (("v0.21.0", True), ("ca661dc6885f8603e911746838b60d312439a368", True), ("b11469-snapdragon", True), ("0.22.0.dev20261222", True), ("onnxruntime-genai 0.17.1 + onnxruntime 1.30.0", True), ("", True),
+        self.assertEqual(found.pairs["LiteRT-LM", "ExecuTorch"], "numbers")
+        self.assertNotIn("ExecuTorch", digest.painted([row], None))
+        self.assertNotIn("own build", digest.painted([row], None))
+        page = self.page()
+        self.assertIn("200*", page)
+        self.assertIn(judge.BUILD_NOTE, page)
+        self.assertNotIn('200*<span class="sr"> fastest', page)
+        for engine, fetched in (("v0.21.0", True), ("ca661dc6885f8603e911746838b60d312439a368", True), ("b11469-snapdragon", True), ("0.22.0.dev20261222", False), ("onnxruntime-genai 0.17.1 + onnxruntime 1.30.0", True), ("", False),
                                 ("1.0.0-10-gbd3c539", False), ("main-5dcf06020", False), ("main@1dadd00c (LiteRT-LM main 2026-09-17)", False), ("f" * 40, False),
                                 ("0.2.0+static-inputs-patch", False), ("own-head-12345678", False)):
-            self.assertEqual(names.by_number(engine), fetched, engine)
+            self.assertEqual(judge.by_number(engine), fetched, engine)
 
     def test_a_table_prints_the_number_that_its_colour_goes_by(self):
         """LiteRT-LM's own clock stops one step before the first output token. With that step on record the number is lower than the engine's own. Else it is an

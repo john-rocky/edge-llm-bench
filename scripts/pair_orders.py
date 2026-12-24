@@ -166,7 +166,7 @@ def counted(lines):
     for line, strength, size in lines:
         line["counts"] = line["depends_on_file"] = False
         names = frozenset(board.runtime_name(row["arm"]) for row in line["rows"])
-        if len(names) == 2:
+        if len(names) == 2 and board.NO_RELEASE not in line.get("why", ()):
             if size is not None:
                 one_size.add((line["metric"], names))
             if line["leads"] is not None:

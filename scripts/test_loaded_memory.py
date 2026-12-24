@@ -257,9 +257,9 @@ class Cell(unittest.TestCase):
         self.assertEqual(number({"mem": None, "mem_peak": None, "mem_way": ""}), (None, ""))
 
     def test_every_table_prints_the_reason(self):
-        for script, words in (("render_leaderboard.py", "{fmt(a['mem'])}{mem_note(a['mem_left_out'])}{mem_note(a['mem_apart'])} |"),
-                              ("render_dashboard.py", 'fmt(c["mem_mb"], 0) + mem_note(c["mem_left_out"]) + mem_note(c["mem_apart"]),'),
-                              ("render_dashboard_html.py", "{fmt(c['mem_mb'], 0)}{esc(mem_note(c.get('mem_left_out')) + mem_note(c.get('mem_apart')))}</td>")):
+        for script, words in (("render_leaderboard.py", "{marked_value(a, a['mem'], fmt(a['mem']))}{mem_note(a['mem_left_out'])}{mem_note(a['mem_apart'])} |"),
+                              ("render_dashboard.py", 'marked_value(c, c["mem_mb"], fmt(c["mem_mb"], 0)) + mem_note(c["mem_left_out"]) + mem_note(c["mem_apart"]),'),
+                              ("render_dashboard_html.py", "{marked_value(c, c['mem_mb'], fmt(c['mem_mb'], 0))}{esc(mem_note(c.get('mem_left_out')) + mem_note(c.get('mem_apart')))}</td>")):
             with open(os.path.join(ROOT, "scripts", script), encoding="utf-8") as fh:
                 self.assertIn(words, fh.read())
 

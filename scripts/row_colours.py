@@ -209,7 +209,9 @@ def _of_itself(plat, task, one, metric, estimated):
     a, words = one[1], board._asked(plat, task, *one, metric).get("words", [])
     told = "" if a.get("every_reply") else run_flags.reason_words(board.headline_reply(plat, task, a, "told"))      # where every engine's reply is like that, the model does it
     said = "the reply repeats itself" if run_flags.SAID[run_flags.REPEATS] in told else next((s for s in run_flags.SAID.values() if s in told), told)
-    out = [(said, told)] if told else []
+    out = [(board.NO_RELEASE, board.NO_RELEASE)] if board.release_mark(a) else []
+    if told:
+        out.append((said, told))
     out += [(f"older version {a['engine']}", f"older version: {a['engine']}")] if any(w.startswith("older version") for w in words) else []
     if a.get("ceiling_fell") or a["slowed"].get(metric):
         out.append(("slowed down by heat in this run", a["ceiling_fell"]) if a.get("ceiling_fell") else ("slowed down in this run", board.slowed_words(a, metric)))

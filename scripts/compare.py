@@ -2258,7 +2258,8 @@ def doubts(records, arms):
 
 def marked_speeds(arm, decode, rough):
     """The two speeds of a row, each with its mark when it is only a rough one."""
-    return [compare_screen.marked(number(speed), metric, rough) for metric, speed in (("prefill_tps", arm["prefill"]), ("decode_tps", decode))]
+    return [compare_screen.marked(render_leaderboard.marked_value(arm, speed, number(speed)), metric, rough)
+            for metric, speed in (("prefill_tps", arm["prefill"]), ("decode_tps", decode))]
 
 
 def print_table_notes(rows):
@@ -2373,7 +2374,8 @@ def print_whole_table(platform, task, shown):
     against its numbers (doubts))], as the table has them. -> the sentences for the last line, only from numbers that have an order."""
     places, found = defaultdict(list), []
     for one in shown:
-        places[render_leaderboard.place(platform, one[0])].append(one)
+        if not render_leaderboard.release_mark(one[4]):
+            places[render_leaderboard.place(platform, one[0])].append(one)
     where = "their own benchmarks" if NATIVE_COUNTS.fullmatch(task) else compare_screen.task_words(task)
     for place, group in places.items():
         arms = [one[0] for one in group]

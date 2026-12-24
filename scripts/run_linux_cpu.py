@@ -1373,8 +1373,9 @@ def report(directory, manifest):
             shown.append(arm)
             spreads = [compare.number(arm[name]) if len(counts) > 1 else "—" for name in ("prefill_spread", "spread")]
             first = compare_starts.first_token_ms(compare_starts.Side(cell[0], [start.row for start in counts], "", file, True, ()))
+            wait = statistics.median(first) if first else None
             print(f"| {name}{mark} | {prefill} | {spreads[0]} | "
-                  f"{compare.number(statistics.median(first) if first else None)} | {decode}{words} | {spreads[1]} | "
+                  f"{render_leaderboard.marked_value(arm, wait, compare.number(wait))} | {decode}{words} | {spreads[1]} | "
                   f"{len(counts)} | {text}{render_leaderboard.sampler_detail(arm)} | {tail}")
         compare.print_table_notes(shown)
         compare.print_left_out(whole)

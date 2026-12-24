@@ -64,6 +64,7 @@ REASONS = (
     (r"the size of a model file is not known", "sitting", "the runtimes in turns"),
     (r"the speeds of one side do not fit the time its runs took", "sitting", "a run whose two clocks agree"),
     (r"the launches of one side are not one build", "sitting", "one build a side"),
+    (r"a build that is in no numbered release", "sitting", "a numbered release of each runtime"),
     (r"reads a long prompt too slowly on", "cannot", "the release of ONNX Runtime that runs here on phones has this fault; a newer one has to come first"),
     (r"more threads than cores", "cannot", "the runner here starts more threads than it gives cores"),
     (r"[Oo]ur own build\b", "maybe", "with the maker's own package"),

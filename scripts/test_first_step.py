@@ -49,7 +49,7 @@ def first_text_row(first, made, pieces, decode, cold=False, runtime="litert-lm",
     """The summary row of an iPhone record whose first text came after `first` ms: `made` tokens in `pieces` texts."""
     metrics = dict(promptTokenCount=21, promptTokensPerSecond=214.0, promptTokensPerSecondWallClock=21 / (first or 5900) * 1e3,
                    decodeTokensPerSecond=decode, generatedTokenCount=made, streamedChunkCount=pieces, firstTokenLatencyMS=first, coldRun=cold)
-    record = {"runtime": runtime, "task": task, "timestamp": f"2026-12-22T06:{minute:02d}:00Z", "model": {"id": model},
+    record = {"runtime": runtime, "engineVersion": "v0.21.0", "task": task, "timestamp": f"2026-12-22T06:{minute:02d}:00Z", "model": {"id": model},
               "device": {"systemName": "iOS", "modelIdentifier": "iPhone18,1"}, "metrics": metrics}
     return build_summary.device_row(os.path.join(ROOT, "results", "raw", "c", "device-jsonl", f"{minute}.json"), record, {})
 
@@ -222,7 +222,7 @@ class Summary(unittest.TestCase):
         self.assertEqual((md.count(why), page.count(why)), (1, 2))
         self.assertEqual({(h["model_id"], h["ttft_left_out"]) for h in history}, {("org/none", why), ("org/one", "")})
         source = open(os.path.join(ROOT, "scripts", "render_leaderboard.py"), encoding="utf-8").read()
-        self.assertIn("{fmt(a['ttft'])}{ttft_note(a)}{at.get('ttft_ms', '')} |", source)
+        self.assertIn("{marked_value(a, a['ttft'], fmt(a['ttft']))}{ttft_note(a)}{at.get('ttft_ms', '')} |", source)
 
     def test_a_prompt_speed_whose_runs_lie_far_apart_names_both_ends(self):
         """The median stays the number. Up to 1.8 times nothing is said."""
@@ -252,7 +252,7 @@ class Summary(unittest.TestCase):
         self.assertIn(f"prefill 36.0 tok/s (runs {said})", page)
         self.assertEqual((md.count("(runs 3"), page.count("(runs 3")), (1, 2))
         source = open(os.path.join(ROOT, "scripts", "render_leaderboard.py"), encoding="utf-8").read()
-        self.assertIn("{fmt(a['prefill'])}{prompt_note(a['prefill_apart'])}", source)
+        self.assertIn("{marked_value(a, a['prefill'], fmt(a['prefill']))}{prompt_note(a['prefill_apart'])}", source)
 
     def test_no_other_runtime_has_one(self):
         self.assertEqual(self.first(TWO, runtime="llama.cpp-gpu"), (None, None, None))

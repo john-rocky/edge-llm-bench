@@ -54,17 +54,7 @@ def _registry(path):
         return {}
 
 
-def _tags(node, out):
-    """revision -> release tag, wherever environment.lock.json names both."""
-    if isinstance(node, dict):
-        if isinstance(node.get("tag"), str) and isinstance(node.get("revision"), str):
-            out[node["revision"]] = node["tag"]
-        for child in node.values():
-            _tags(child, out)
-    return out
-
-
-_TAGS = _tags(_registry("environment.lock.json"), {})
+_TAGS = judge.RELEASE_TAGS
 
 
 OWN_BUILD = re.compile(r"own-(.+)-([0-9a-f]{8})")   # an engine build of the person who measures, beside the release
@@ -104,15 +94,6 @@ def version_key(engine):
     engine = _TAGS.get(engine, engine or "")
     match = re.fullmatch(r"v?(\d+(?:\.\d+)+)", engine) or re.fullmatch(r"b(\d+)(?:-[a-z]+)?", engine)
     return tuple(int(x) for x in match.group(1).split(".")) if match else None
-
-
-BETWEEN = re.compile(r"\b(?:main|head|patch)\b|-\d+-g[0-9a-f]{7,}|\b[0-9a-f]{40}\b")
-
-
-def by_number(engine):
-    """Can anybody fetch this version by its number? Not a build of one's own, and not one from the source between two versions: its name is a commit
-    (main-5dcf06020, 1.0.0-10-gbd3c539, 40 digits that no release has) or says that it was patched. A daily package has a number."""
-    return not own_build(engine) and (version_key(engine) is not None or not BETWEEN.search(engine or ""))
 
 
 def same_version(one, other):

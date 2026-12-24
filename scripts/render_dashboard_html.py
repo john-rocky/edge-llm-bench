@@ -48,7 +48,7 @@ from bench_common import KNOWN_WRONG, KNOWN_WRONG_HEAD, engine_words, bandwidth_
 import fastest_forms  # noqa: E402
 import same_way  # noqa: E402
 from regression_watch import point_of  # noqa: E402
-from render_leaderboard import (table_notes, CACHE_NOTE, CEILING_NOTE, cache_words, history_row, mem_note, MARK_LEGEND, PROMPT_APART, SPREAD_FLAG, arm_row, beside_words, note_beside,  # noqa: E402
+from render_leaderboard import (marked_value, table_notes, CACHE_NOTE, CEILING_NOTE, cache_words, history_row, mem_note, MARK_LEGEND, PROMPT_APART, SPREAD_FLAG, arm_row, beside_words, note_beside,  # noqa: E402
                                 prompt_note, run_ended_reason, text_fail_reason, ttft_note, with_place, would_pool)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -287,12 +287,12 @@ def grid_entry(c, dmax):
         approx = "~" if c.get("bw_basis") not in ("vendor",) else ""
         meta_bits.append(f"bw {approx}{c['bw_util_pct']:.0f}%")
     tip = (f"{c['model_id']} · {c['quant']} · engine {engine_words(c['arm'], c['engine'])} · n={c['n']} · "
-           f"prefill {fmt(c['prefill_tps'])} tok/s{prompt_note(c.get('prefill_apart'))} · TTFT {fmt(c['ttft_ms'], 0)} ms{ttft_note(c)} · "
-           f"mem {fmt(c['mem_mb'], 0)} MB{mem_note(c.get('mem_left_out'))} · peak {fmt(c['mem_peak_mb'], 0)} MB{mem_note(c.get('mem_peak_left_out'))}{mem_note(c.get('mem_apart'))} · "
+           f"prefill {marked_value(c, c['prefill_tps'], fmt(c['prefill_tps']))} tok/s{prompt_note(c.get('prefill_apart'))} · TTFT {marked_value(c, c['ttft_ms'], fmt(c['ttft_ms'], 0))} ms{ttft_note(c)} · "
+           f"mem {marked_value(c, c['mem_mb'], fmt(c['mem_mb'], 0))} MB{mem_note(c.get('mem_left_out'))} · peak {marked_value(c, c['mem_peak_mb'], fmt(c['mem_peak_mb'], 0))} MB{mem_note(c.get('mem_peak_left_out'))}{mem_note(c.get('mem_apart'))} · "
            + (f"ctx {c['context_tokens']} · " if c["context_tokens"] else "")
            + "".join(f"{mark} · " for mark in (cap_mark(c), cache_mark(c), rising_mark(c), left_out_mark(c), aside_mark(c), pass_mark(c)) if mark)
            + os.path.basename(c["campaign"]))
-    parts = [f"<div class=\"num\">{fmt(c['decode_tps'])}<span class=\"unit\">tok/s</span></div>",
+    parts = [f"<div class=\"num\">{marked_value(c, c['decode_tps'], fmt(c['decode_tps']))}<span class=\"unit\">tok/s</span></div>",
              f"<div class=\"bar\"><span style=\"width:{pct:.1f}%\"></span></div>",
              f"<div class=\"meta\">{esc(' · '.join(b for b in meta_bits if b))}</div>"]
     flags = []
@@ -498,7 +498,7 @@ def render(cells, bandwidth, generated, stale_days, history, open_details, head,
                         L.append("</td>")
                 L.append("</tr>")
             L.append("</tbody></table></div>")
-            under = [f"<p>{esc(note)}</p>" for note in table_notes(tcells)]
+            under = [f"<p>{esc(note)}</p>" for note in table_notes(c for c in tcells if c["status"] == "measured")]
             L.extend(under)
 
             L.append(f"<details{' open' if open_details else ''}><summary>per-cell detail — artifact, recipe, engine pin, "
@@ -520,13 +520,13 @@ def render(cells, bandwidth, generated, stale_days, history, open_details, head,
                     bwc = f"{approx}{c['bw_util_pct']:.1f}%" if c.get("bw_util_pct") is not None else f"n/a{size_words(c) and f' ({size_words(c)})'}"
                     L.append(
                         lead + f"<td>{esc(c['quant'])}</td><td><code>{esc(engine_words(c['arm'], c['engine']))}</code></td>"
-                        f"<td class=\"n\">{esc(' '.join(filter(None, (fmt(c['decode_tps']), pass_mark(c)))) + note_beside(c.get('reply_note') or '') + note_beside(c.get('file_note') or '') + form_mark(c, 'decode_tps'))}</td>"
+                        f"<td class=\"n\">{esc(' '.join(filter(None, (marked_value(c, c['decode_tps'], fmt(c['decode_tps'])), pass_mark(c)))) + note_beside(c.get('reply_note') or '') + note_beside(c.get('file_note') or '') + form_mark(c, 'decode_tps'))}</td>"
                         f"<td class=\"n\">{fmt(c['spread_pct'])}</td>"
                         f"<td class=\"n\">{c['n']}</td><td class=\"n\">{esc(c['text_fail'] or '—')}</td>"
-                        f"<td class=\"n\">{fmt(c['prefill_tps'])}{esc(prompt_note(c.get('prefill_apart')))}{form_mark(c, 'prefill_tps') if c['prefill_tps'] else ''}</td>"
-                        f"<td class=\"n\">{fmt(c['ttft_ms'], 0)}{esc(ttft_note(c))}{form_mark(c, 'ttft_ms') if c['ttft_ms'] else ''}</td>"
-                        f"<td class=\"n\">{fmt(c['mem_mb'], 0)}{esc(mem_note(c.get('mem_left_out')) + mem_note(c.get('mem_apart')))}</td>"
-                        f"<td class=\"n\">{fmt(c['mem_peak_mb'], 0)}{esc(mem_note(c.get('mem_peak_left_out')) + mem_note(c.get('mem_apart')))}</td>"
+                        f"<td class=\"n\">{marked_value(c, c['prefill_tps'], fmt(c['prefill_tps']))}{esc(prompt_note(c.get('prefill_apart')))}{form_mark(c, 'prefill_tps') if c['prefill_tps'] else ''}</td>"
+                        f"<td class=\"n\">{marked_value(c, c['ttft_ms'], fmt(c['ttft_ms'], 0))}{esc(ttft_note(c))}{form_mark(c, 'ttft_ms') if c['ttft_ms'] else ''}</td>"
+                        f"<td class=\"n\">{marked_value(c, c['mem_mb'], fmt(c['mem_mb'], 0))}{esc(mem_note(c.get('mem_left_out')) + mem_note(c.get('mem_apart')))}</td>"
+                        f"<td class=\"n\">{marked_value(c, c['mem_peak_mb'], fmt(c['mem_peak_mb'], 0))}{esc(mem_note(c.get('mem_peak_left_out')) + mem_note(c.get('mem_apart')))}</td>"
                         f"<td class=\"n\">{esc(bwc)}</td><td>{esc(c['thermal_initial'])}</td>"
                         f"<td>{esc(c['captured'])}{f' ({last_measured(c)})' if c['stale'] else ''}</td>"
                         f"<td><code>{esc(os.path.basename(c['campaign']))}</code></td><td class=\"n\">{ns}</td></tr>")

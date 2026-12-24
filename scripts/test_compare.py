@@ -995,7 +995,7 @@ class CompareTest(unittest.TestCase):
         modelRevision. There is no model.sha256 or contentHash."""
         record = {
             "schemaVersion": 1, "id": f"{runtime}-{model['id']}-{task}-{i}", "runtime": runtime,
-            "timestamp": f"2026-12-21T00:00:0{i}Z", "model": model, "modelRevision": revision, "task": task,
+            "engineVersion": "v1.0", "timestamp": f"2026-12-21T00:00:0{i}Z", "model": model, "modelRevision": revision, "task": task,
             "device": {"modelIdentifier": "Mac16,9", "systemName": "macOS", "systemVersion": "Version 27.0",
                        "physicalMemoryMB": 131072, "batteryLevel": -1, "batteryState": "unknown",
                        "processorCount": 16, "buildConfiguration": "Release", "initialThermalState": "nominal",
@@ -1264,7 +1264,18 @@ class CompareTest(unittest.TestCase):
 
     @staticmethod
     def speeds(prompt, reply, file="", ordered=None):
-        return {"prefill": prompt, "prefill_ordered": ordered or prompt, "warm": reply, "cold_median": reply, "model_file": file}
+        return {"engine": "v1.0", "prefill": prompt, "prefill_ordered": ordered or prompt, "warm": reply, "cold_median": reply, "model_file": file}
+
+    def test_an_unreleased_build_has_stars_and_no_place_in_the_order(self):
+        names = ("litert-lm", "mlx-swift", "llama.cpp")
+        for name in names:
+            rows = [(rt, "warm", 200, 40, dict(self.speeds(200, 40), engine="nightly" if name == rt else "v1.0"), []) for rt in names]
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                compare.print_table_notes([r[4] for r in rows])
+                with patch.object(render_leaderboard, "row_marks", side_effect=AssertionError("only two releases")):
+                    self.assertFalse(compare.print_whole_table("mac", compare.TASKS[0], rows))
+            self.assertEqual(out.getvalue().strip(), render_leaderboard.BUILD_NOTE)
+            self.assertEqual(compare.marked_speeds(rows[names.index(name)][4], 40, {}), ["200.00*", "40.00*"])
 
     def test_what_the_rule_for_a_whole_table_is_asked(self):
         """The CPU's numbers among themselves and the GPU's among themselves, three or more. A number that is wrong by its own records, one that lies far from

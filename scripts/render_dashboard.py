@@ -87,7 +87,7 @@ from reasons import LIST_ONLY, reason_text  # noqa: E402
 from validate_cells import (MAC_BESIDE_PROGRAMS, METAL_BUILD, MAC_BESIDE_RUNTIMES, OVER_LIMIT, is_release, parse_exclude_on,  # noqa: E402
                             parse_line)
 import fastest_forms  # noqa: E402
-from render_leaderboard import (sampler_detail, table_notes, CACHE_NOTE, CEILING_NOTE, HELPER_OFF, MEM_APART_NOTE, mem_note, file_note, file_of, login_note, read_files, MARK_LEGEND, START_DROP, beside_mark, cell_row,  # noqa: E402                                 text_fail_reason, unlike_marks)      # (same-state-rule)
+from render_leaderboard import (marked_value, sampler_detail, table_notes, CACHE_NOTE, CEILING_NOTE, HELPER_OFF, MEM_APART_NOTE, mem_note, file_note, file_of, login_note, read_files, MARK_LEGEND, START_DROP, beside_mark, cell_row,  # noqa: E402                                 text_fail_reason, unlike_marks)      # (same-state-rule)
                                 faster_form, headline_reply, headline_state, mlx_words, note_beside, runtime_name,
                                 with_place, text_fail_reason, unlike_marks, newer_than_pin)
 
@@ -648,7 +648,7 @@ def grid_text(c):
         return f"— ({c['reason']})"
     if c["status"] == "no-decode":
         return "— (records without a decode figure)"
-    t = fmt(c["decode_tps"])
+    t = marked_value(c, c["decode_tps"], fmt(c["decode_tps"]))
     if c["regime"] != REGIME[c["platform"]]:
         # a protocol cell reads its session's regime (headline_regime), not the device header's
         t += f" ({c['regime']})"
@@ -821,7 +821,7 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
                     if regime == "warm" and (c["task"].startswith(PROTOCOL_TASK_PREFIX) or plat in SECOND_PASS_PLATFORMS):
                         rec.update(cold_tps=a["cold_median"], cold_prefill_tps=a["cold_prefill"], cold_ttft_ms=a["cold_ttft"])
                     if dec:
-                        rec["sampler"] = a["sampler"]
+                        rec.update(sampler=a["sampler"])
                         rec["pass_state"] = headline_state(plat, c["task"], a)
                         rec["reply_note"], rec["text_left_out"] = headline_reply(plat, c["task"], a), text_fail_reason(a)
                         read[len(out_cells)] = c.get("base_arm", c["arm"]), a
@@ -1080,8 +1080,9 @@ def render_md(out_cells, cells_path, stale_days, today, include_cpu_capped=False
                                                 for c in group))
                 L.append("| " + " | ".join(line) + " |")
             L.append("")
-            under = table_notes(c for c in dcells if c["task"] == task)
-            L.extend(under)
+            under = table_notes(c for c in dcells if c["task"] == task and c["status"] == "measured")
+            for note in under:
+                L.extend([note, ""])
             L.append("<details><summary>per-cell detail (recipe, session, memory, prefill, bandwidth)</summary>")
             L.append("")
             header = ["model", "arm", "ctx", "artifact", "quant", "engine", "decode tok/s",
@@ -1103,11 +1104,11 @@ def render_md(out_cells, cells_path, stale_days, today, include_cpu_capped=False
                     tok = f"{c['stream_bytes'] / 1e6:.0f}" if c["stream_bytes"] else "—"
                     dec = (f"— ({c['reason']})" if c["status"] == "text-fail"
                            else f"— (no valid run: {c['reason']})" if c["status"] in ("cpu-capped", "run-ended")
-                           else fmt(c["decode_tps"]))
+                           else marked_value(c, c["decode_tps"], fmt(c["decode_tps"])))
                     if c["status"] == "measured" and c["regime"] != REGIME[plat]:
                         dec += f" ({c['regime']})"
                     if c.get("cold_tps") is not None:
-                        dec += f" (cold first call {fmt(c['cold_tps'])})"
+                        dec += f" (cold first call {marked_value(c, c['cold_tps'], fmt(c['cold_tps']))})"
                     if pass_mark(c):
                         dec += " " + pass_mark(c)
                     if rising_mark(c):
@@ -1120,15 +1121,16 @@ def render_md(out_cells, cells_path, stale_days, today, include_cpu_capped=False
                         str(c["n"]), c["run_ended"] or "—", c["text_fail"] or "—", c["cpu_capped"] or "—",
                         c["cpu_capped_counted"] or "—", mb, tok,
                         fmt_bw(bw_of(c)) if c["bw_util_pct"] is not None else "n/a",
-                        fmt(c["prefill_tps"]) + prompt_note(c["prefill_apart"]) + (form_mark(c, "prefill_tps") if c["prefill_tps"] else ""),
-                        fmt(c["ttft_ms"], 0) + ttft_note(c) + (form_mark(c, "ttft_ms") if c["ttft_ms"] else ""),
-                        fmt(c["mem_mb"], 0) + mem_note(c["mem_left_out"]) + mem_note(c["mem_apart"]),
-                        fmt(c["mem_peak_mb"], 0) + mem_note(c["mem_peak_left_out"]) + mem_note(c["mem_apart"]), c["thermal_initial"] or "—",
+                        marked_value(c, c["prefill_tps"], fmt(c["prefill_tps"])) + prompt_note(c["prefill_apart"]) + (form_mark(c, "prefill_tps") if c["prefill_tps"] else ""),
+                        marked_value(c, c["ttft_ms"], fmt(c["ttft_ms"], 0)) + ttft_note(c) + (form_mark(c, "ttft_ms") if c["ttft_ms"] else ""),
+                        marked_value(c, c["mem_mb"], fmt(c["mem_mb"], 0)) + mem_note(c["mem_left_out"]) + mem_note(c["mem_apart"]),
+                        marked_value(c, c["mem_peak_mb"], fmt(c["mem_peak_mb"], 0)) + mem_note(c["mem_peak_left_out"]) + mem_note(c["mem_apart"]), c["thermal_initial"] or "—",
                         f"{c['captured']}{f' ({last_measured(c)})' if c['stale'] else ''}",
                         f"`{os.path.basename(c['campaign'])}`"]
                 L.append("| " + " | ".join(row) + " |")
             L.append("")
-            L.extend(under)
+            for note in under:
+                L.extend([note, ""])
             L.append(MEM_NOTE + " ctx = the cell's context-tokens= (its rows are the runs "
                      "recorded at that KV allocation; — = the cell pins none). artifact MB = "
                      "decimal megabytes of the whole artifact; MB/token = the bytes a decode step "

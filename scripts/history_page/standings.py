@@ -28,7 +28,7 @@ import render_leaderboard as judge
 import run_flags
 import same_way
 from bench_common import without_short_launches, drafter_of, launch_rows, plain_arm
-from names import by_number, version_name, PIVOT, bits_label, bits_of, file_name, model_name, model_size, own_build, repo_of, runtime_of, same_version, version_key
+from names import version_name, PIVOT, bits_label, bits_of, file_name, model_name, model_size, own_build, repo_of, runtime_of, same_version, version_key
 from regression_watch import harness_of, headline, headline_status, prompt_of, regression_value
 from render_leaderboard import CPU_CAP_EXEMPT_ARMS, CPU_CAP_MAX_DROP_PCT, arm_row, cache_words, history_row, on_lab_phone, painted, reply_counted, table_note  # noqa: F401  (table_note: for the page)
 
@@ -40,7 +40,6 @@ HEAD_TASK = "native-benchmark-1024x256"   # 1,024 tokens in, 256 out, in the pro
 STALE_WEEKS = 8
 TASK_ORDER = (HEAD_TASK, "long-context-1024-gen256", "native-benchmark-20x128", "short-chat")
 HIGHER = "the higher number"   # in a reason of order(): the side whose number is better, each runtime with its own file
-NO_RELEASE = "a build between two versions"
 NO_STEP = judge.prompt_clock.NO_STEP
 
 
@@ -483,11 +482,10 @@ def fastest(row, metric):
 
 def marks(row, metric, runtimes=None):
     """The colours of a row's numbers and the notes beside them (row_colours.row_marks), by the names of row["cells"]. runtimes: the columns that the table
-    shows, None = all of them. An older version, and a build from the source between two versions, which nobody can fetch by a number, keep their colour
-    and have a note. A build of one's own has no mark at all, for its column says what it is, and takes no colour from the others. Memory has no order and
+    shows, None = all of them. Older versions and builds outside releases keep their colour. Memory has no order and
     no colour here, because the programs do not hold their files in the same kind of memory (methodology/memory.md): it is grey where it is known to be
     wrong, else it has notes only."""
-    cells = {rt: line for rt, line in row["cells"].items() if (runtimes is None or rt in runtimes) and not line["own"] and printed(line["current"], metric)[0]}
+    cells = {rt: line for rt, line in row["cells"].items() if (runtimes is None or rt in runtimes) and printed(line["current"], metric)[0]}
     points, where = settled(row), (row["platform"], row["task"])
     line, shown = {rt: _asked(points[rt]) for rt in cells}, {rt: printed(points[rt], metric) for rt in cells}
     if metric == "mem_peak_mb":
@@ -496,8 +494,7 @@ def marks(row, metric, runtimes=None):
         return judge.RowMarks(dict.fromkeys(why, "grey"), why, notes, None, {}, None)
     return judge.row_marks(*where, line, metric, decimals((points[rt] for rt in cells), metric),
                            estimate={rt: value for rt, (value, span) in shown.items() if span and None in span},
-                           unlike={rt: f"older version {version_name(engine)}" if by_number(engine) else NO_RELEASE
-                                   for rt, x in cells.items() if x["outdated"] or not by_number(x["current"]["engine"]) for engine in [x["current"]["engine"]]})
+                           unlike={rt: f"older version {version_name(x['current']['engine'])}" for rt, x in cells.items() if x["outdated"]})
 
 
 def _of_the_line(rule, row, metric, colours=False):
@@ -541,7 +538,7 @@ def against_fastest(row, metric):
     """The row's reference against the fastest other runtime with a file of the same number of bits: 'ahead', 'behind',
     'level', or None where no order may be named."""
     points = equals(row)
-    others = [p for rt, p in points.items() if rt != row["against"] and regression_value(p, metric)]
+    others = [p for rt, p in points.items() if rt != row["against"] and not judge.release_mark(p["a"]) and regression_value(p, metric)]
     return order(points[row["against"]], max(others, key=lambda p: printed(p, metric)[0]), metric)[0] if others else None
 
 

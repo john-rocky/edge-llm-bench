@@ -1440,20 +1440,15 @@ And LiteRT-LM on the Galaxy S26's NPU and two cells at 1,024 / 256 run builds of
 - This holds on every device and place of compute. The build of an engine is named in our files of pins:
   `android/engine-pins.json`, `windows/engine-pins.json` and `environment.lock.json`. A row whose build is behind them is
   measured again or carries the reason.
-- An order is made of rows measured with an official release: a numbered release that the maker publishes with files to
-  download, whatever mark the hosting site gives it. A tag without a published release, a nightly package and a build from
-  between two releases can stand beside, named, never in an order. This is read for each place by itself: a version that its
-  maker has published for Android only is no official release on a Mac or an iPhone yet. Where the maker published a version and
-  no package of it for the device, the row says "our own build of the tag; the maker published no package of it for this device"
-  (16.8). The version stands at the number.
+- Only a numbered release published with files for download counts on the platforms it covers. A build between releases,
+  a tag without a published release or a nightly keeps its colour and has a `*` and a note.
+  It has no order and counts in none. Where the maker publishes no package for this device, a build of the released
+  source counts (16.8).
 - For LiteRT-LM the newest official release counts, with the model file that is public on that day, also where it is slower than
   the one before. For every other runtime it is the fastest official release that was measured here. A newer one takes its place
   when runs of the two in turn show that it is not slower; until then the row says "a newer release exists, not measured here
   yet". The reason for the difference: this page follows LiteRT-LM release by release, and the others are the measure, so they
   stand in the best form that their makers ship. Only model files that any reader can get count (16.7, no. 4).
-- The rule on official releases is applied table by table: from the day on which every runtime of a table has been measured with
-  an official release. Until then the table keeps its orders, and a row of another build says "measured with a build that is in
-  no release". A runtime whose official release cannot run a cell stands beside the others there, with the reason.
 - "Version X became slower" or "faster" is said only of two versions measured in turn on the same day: same file, same
   options, built the same way.
 - A step of a row against its own past gets a color, and the words faster or slower, in two cases only. Either both versions ran
@@ -1474,9 +1469,6 @@ And LiteRT-LM on the Galaxy S26's NPU and two cells at 1,024 / 256 run builds of
 
 Not yet:
 
-- Core AI's rows on the Mac and the iPhones, all of them, and a part of MLX's rows were measured with builds that are in no
-  release. They are to be measured again. No program reads yet whether a build is an official release, and no row says one of
-  the words that are quoted above.
 - Our tables take the highest eligible release of each runtime (`latest_session`). A newer release than the pin stands
   only where there is no other, even when the pin has moved back. The head of the
   table that `scripts/render_leaderboard.py` writes says that a newer version of an engine may exist, and no row says it of its

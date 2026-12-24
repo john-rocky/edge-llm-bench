@@ -5,6 +5,7 @@ that fell from run to run with the same version, with what is missing."""
 import collections
 
 import cpu_library
+import render_leaderboard as judge
 import same_way
 import standings as S
 import steps
@@ -329,7 +330,8 @@ def painted(rows, subject, runtimes=None):
     for metric in S.SPEEDS:
         count, noted = collections.Counter(), 0
         for row in rows:
-            found, mine = S.marks(row, metric, runtimes), row["against"]
+            eligible = [rt for rt, line in row["cells"].items() if (runtimes is None or rt in runtimes) and not judge.release_mark(line["current"]["a"])]
+            found, mine = S.marks(row, metric, eligible), row["against"]
             green = [rt for rt, rank in found.marks.items() if rank == "best"]
             if not green or subject and not any(mine in pair for pair in found.pairs):
                 continue        # a number alone has no colour, and a grey one is held against no other

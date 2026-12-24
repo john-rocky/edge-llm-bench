@@ -221,7 +221,7 @@ class Notes:
     def no_order(self, row, runtime, metric):
         """The mark at a number that has no order with that of the runtime it would be compared with, or ''. The note gives
         the first reason; the entry of the model has them all (reasons_block)."""
-        why = [reason for reason in S.no_order(row, runtime, metric) if reason[0] != judge.SAMPLER_COST]
+        why = [reason for reason in S.no_order(row, runtime, metric) if reason[0] not in (judge.SAMPLER_COST, judge.NO_RELEASE)]
         if not why:
             return ""
         more = "" if len(why) == 1 else ", and other reasons: see the model's entry below"
@@ -579,8 +579,19 @@ def count_sentence(rows, subject):
     return sentence(f"{digest.who_counts(subject)}, {plural(len(rows), 'model')}: {'; '.join(parts)}")
 
 
+def outside_release(row):
+    return any(judge.release_mark(line["current"]["a"]) for line in row["cells"].values())
+
+
 def colours(row, metric):
+    """Keep the colours when the table includes numbers that cannot take a rank."""
+    if metric != "mem_peak_mb" and outside_release(row):
+        return S.marks(row, metric).marks
     return S.ranking(row, metric, colours=True)
+
+
+def table_number(point, metric, value):
+    return number(metric, value) + (judge.release_mark(point["a"]) if value is not None else "")
 
 
 def under_table(points):
@@ -636,7 +647,7 @@ def small_cell(row, rt, metric, versions, ranks, notes, last):
     small = [", ".join(when), runs_apart(point, metric), low_words(point), *own_bits(row, line), library(line)] \
         + (S.number_notes(point) if metric == "decode_tps" else [judge.file_words(point["rows"])])
     small += [load_note(point)] if metric in S.SPEEDS else []
-    out = (f'<td class="{ranks[rt]}">' if rt in ranks else "<td>") + number(metric, value) + notes.no_order(row, rt, metric) + notes.faster_form(point, metric) + notes.memory_apart(point, metric) \
+    out = (f'<td class="{ranks[rt]}">' if rt in ranks else "<td>") + table_number(point, metric, value) + notes.no_order(row, rt, metric) + notes.faster_form(point, metric) + notes.memory_apart(point, metric) \
         + cap_mark(point) + rank_word(row, rt, metric, ranks) + "".join(f"<small>{esc(t)}</small>" for t in small if t)
     if metric == "decode_tps":
         share = share_of_bandwidth(point, notes)
@@ -664,7 +675,7 @@ def library_line(rows):
 
 def rank_word(row, rt, metric, ranks):
     rank = ranks.get(rt)
-    if rank and any(line["current"]["a"].get("sampler") for line in row["cells"].values()) and S.ranking(row, metric).get(rt) != rank:
+    if rank and (outside_release(row) or any(line["current"]["a"].get("sampler") for line in row["cells"].values())) and S.ranking(row, metric).get(rt) != rank:
         return ""
     return f'<span class="sr"> {"fastest" if rank == "best" else "slowest"} of the numbers that can be ranked</span>' if rank else ""
 
@@ -1028,7 +1039,7 @@ def cell(data, row, rt, metric, versions, notes, ranks):
     if value is None:
         why = point["not_again"] if point["decode_tps"] is None else ""       # nothing of the row is shown: the reason alone
         return " ".join(classes + ["soft"]), "—" + notes.mark(sentence(why or S.why_empty(point, metric))) + gpu
-    inner = (f'<a href="#{row["id"]}">{number(metric, value)}</a>' + (notes.no_order(row, rt, metric) if metric in S.SPEEDS else "") + notes.faster_form(point, metric) + notes.memory_apart(point, metric)
+    inner = (f'<a href="#{row["id"]}">{table_number(point, metric, value)}</a>' + (notes.no_order(row, rt, metric) if metric in S.SPEEDS else "") + notes.faster_form(point, metric) + notes.memory_apart(point, metric)
              + rank_word(row, rt, metric, ranks))
     classes += [ranks[rt]] if rt in ranks else []
     small = [step_words(step) for step in (*line["steps"].get(metric, []), line["files"].get(metric), line["again"].get(metric)) if step and step["verdict"] in CALLED]
@@ -1463,7 +1474,7 @@ def runs_table(p):
     first = f' title="{esc(sentence(S.why_empty(p, "ttft_ms")))}"' if p["ttft_ms"] is None else ""
     rows = []
     for i, run in enumerate(p["runs"], 1):
-        cells = "".join(f"<td{first if m == 'ttft_ms' else ''}>{number(m, run[m])}</td>" for m in S.METRICS) + gpu_cell(p["gpu_mem"], run["gpu"] and run["gpu"][1])
+        cells = "".join(f"<td{first if m == 'ttft_ms' else ''}>{table_number(p, m, run[m])}</td>" for m in S.METRICS) + gpu_cell(p["gpu_mem"], run["gpu"] and run["gpu"][1])
         note = f'<small>{esc(run["sampler"])}</small>' if run.get("sampler") else ""
         rows.append(f'<tr><td>{i}</td>{cells}<td class="left"><code>{esc(os.path.basename(run["record"]))}</code>{note}</td></tr>')
     folder = os.path.dirname(p["runs"][0]["record"])
@@ -1480,7 +1491,7 @@ def gpu_cell(shown, value):
 def history_table(line):
     rows, gpu = [], any(p["gpu_mem"] for p in line["points"])
     for p in reversed(line["points"]):
-        cells = "".join(f"<td>{number(m, S.regression_value(p, m))}</td>" for m in S.METRICS) + gpu_cell(gpu, p["gpu_mem"] and p["gpu_mem"][0])
+        cells = "".join(f"<td>{table_number(p, m, S.regression_value(p, m))}</td>" for m in S.METRICS) + gpu_cell(gpu, p["gpu_mem"] and p["gpu_mem"][0])
         note = "; ".join(mark_lines(p) if p["status"] == "measured" else ["no number: " + S.why_empty(p, "decode_tps")])
         rows.append(f'<tr><td class="left">{esc(day(p["captured"], short=True))}</td><td class="left">{esc(version_name(p["engine"]))}'
                     + (f'<small>{esc(cpu_library.words(p["cpu_library"]))}</small>' if p["cpu_library"] else "") + f'</td>{cells}'

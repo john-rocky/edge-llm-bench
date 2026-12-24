@@ -78,6 +78,16 @@ class Orders(unittest.TestCase):
         cells = [cell(campaign, side, speed + 0.02) for side, speed in sides]
         return self.lines(runs(campaign, *sides), cells, **more)[0]["decode_tps"]
 
+    def test_a_build_between_releases_is_in_no_count(self):
+        for arm in ("litert-lm", "llama.cpp", "core-ai"):
+            side = (arm, {**(PURE if arm == "llama.cpp" else FOUR), "engine_version": "1.0.0-10-gbd3c539"})
+            other = LLAMA if arm != "llama.cpp" else LITERT
+            rows = runs(NEW, (side, 200), (other, 20))
+            lines, _ = self.lines(rows, [cell(NEW, side, 200.02, engine=side[1]["engine_version"]), cell(NEW, other, 20.02)])
+            got = lines["decode_tps"]
+            self.assertEqual((got["leads"], got["counts"], got["step"]), (None, False, "open"))
+            self.assertIn(board.NO_RELEASE, got["why"])
+
     def test_only_the_draw_takes_the_order_away(self):
         drawn = ("litert-lm", {**FOUR, "run_settings": "sampler=model file: temperature 0.6"})
         self.assertEqual(self.pair(NEW, (LITERT, 100), (LLAMA, 108))["leads"], 1)
@@ -127,6 +137,7 @@ class Orders(unittest.TestCase):
                             ([(line(two, 1.5), other, 4), (line(two, 1.2), other, 4), (line(two, 1.1), unread, 4)], [False, True, False]),
                             ([(line(two, 1.5), same, 8), (line(two, 1.5, "prefill_tps"), other, None), (line(("mlx-swift", "llama.cpp-gpu"), 1.5), other, None)], [True] * 3),
                             ([(line(two, 1, leads=None), other, 4), (line(two, 1.5), other, None)], [False, False]),     # one size was measured, and it is too close or not known
+                            ([(dict(line(two, 1, leads=None), why=[board.NO_RELEASE]), other, 4), (line(two, 1.5), other, None)], [False, True]),
                             ([(line(two, 1, leads=None), other, None), (line(two, 1.5), other, None), (line(two, 1.4), other, None)], [False, False, True]),
                             ([(line(two, 1, "ttft_ms", None), other, 4), (line(two, 1.5), other, None)], [False, True]),
                             ([(line(two, 1.5), other, ""), (line(two, 1.4), other, 4)], [True, True]),
