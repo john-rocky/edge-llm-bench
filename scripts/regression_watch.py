@@ -1226,18 +1226,19 @@ def profile_plan(platform, entries):
 
 
 def retake_sitting_dirs(root=ROOT):
-    """results/raw/<name> of the autopilot's retake sittings (their SESSION.json names the retakes):
+    """results/raw/<name> of the autopilot's retake sittings (their SESSION.json names the retakes) and of the Linux machine's
+    second release mornings (it names release_again; they bear the week's cells file and measure a few rows of it):
     not a weekly session, so the device's week is still the weekly set's."""
     out = set()
-    for f in glob.glob(os.path.join(root, "results", "raw", "*-retake*", "SESSION.json")):
+    for f in (f for kind in ("*-retake*", "*-linux") for f in glob.glob(os.path.join(root, "results", "raw", kind, "SESSION.json"))):
         try:
             with open(f) as fh:
                 d = json.load(fh)
         except (OSError, ValueError):
             continue
-        if isinstance(d, dict) and d.get("retake"):
+        if isinstance(d, dict) and (d.get("retake") or d.get("release_again")):
             out.add(os.path.relpath(os.path.dirname(f), root))
-    return out | {camp for camp, d in gone_runs.of_commit(root).items() if d.get("retake")}
+    return out | {camp for camp, d in gone_runs.of_commit(root).items() if d.get("retake") or d.get("release_again")}
 
 
 # ---------------------------------------------------------------- --respond (the post step's red segment)

@@ -284,6 +284,57 @@ def forecast_now_cases(nr):
            "one that owes them comes first") + f" ({nights})")
 
 
+def machine_repeat_cases(nr):
+    """What moved with a release is measured once more on one morning of a machine of its own (scripts/release_morning.py). Nothing measures it
+    after that, so a list of it that is not on main is a person's; and it is no list of the week."""
+    def world(platform, cells):
+        w = Week(nr, files=1)
+        for f in cells:
+            w.write(f, f"{platform} litert-lm m/x short-chat backend=cpu file=x.litertlm\n")
+        w.schedule["devices"]["pc"] = {"platform": platform, "display": "PC", "identifier": "PC", "expected_hours": 1, "release_by": "12:30",
+                                       "parts": [{"tag": "all", "cells": "matrices/pc.cells", "expected_hours": 1}]}
+        w.schedule["slots"] += [{"at": "08:30", "device": "auto", "only": "pc", "weekday": "fri"}]
+        w.launchd[f"{LABEL}.pc"] = True
+        w.given["installed"] = {f"{LABEL}.pc": (MON - 9 * D).timestamp()}
+        return w
+
+    def measured(w, d, tag, cells, **more):
+        name = w.session("pc", tag, at(d, "08:30"), at(d, "09:30"), cells=cells, **more)
+        w.rows[-1].update(platform=w.schedule["devices"]["pc"]["platform"], device="PC")
+        w.row("pc", at(d, "08:30"), at(d, "09:30"), words="1 of 1 rows")
+        return name
+
+    calls = lambda f: [x.id for x in f["findings"] if x.person and x.id.startswith("unposted")]
+    again, said = "logs/dashboard-job/repeat-2026-03-03-pc.cells", {}
+    for post in ("none", "held", "main"):
+        w = world("windows", ["matrices/pc.cells", again])
+        name = measured(w, 1, "repeat", again, main=post == "main", release_again={"llama.cpp": ["b2"]})
+        if post == "held":
+            w.post(at(1, "09:31"), [name], check="s=HOLD", push="", note="post check (rules: prefill-drop): x")
+        f = w.facts(at(1, "14:00"))
+        said[post] = (len(calls(f)), any(nr.AGAIN in x or "by hand" in x and name in x for part in ("stopped", "next") for x in f[part]))
+    ok(said == {"none": (1, False), "held": (1, False), "main": (0, False)},
+       f"a machine's list of what moved that was never posted or is held calls a person, one on main nobody ({said})")
+
+    # on Linux it bears the week's cells file
+    lost = []
+    for more in ({"release_again": {"llama.cpp": ["b2"]}}, {}):
+        w = world("linux", ["matrices/pc.cells"])
+        measured(w, 1, "0830", "matrices/pc.cells", main=False)
+        measured(w, 2, "0530", "matrices/pc.cells", **more)
+        lost.append(len(calls(w.facts(at(2, "14:00")))))
+    ok(lost == [1, 0], f"a whole list that is not on main is lost although what moved was measured after it; a whole list after it makes it good ({lost})")
+    root, states = nr.ROOT, []
+    for more in ({"release_again": {"llama.cpp": ["b2"]}}, {}):
+        w = world("linux", ["matrices/pc.cells"])
+        name = measured(w, 1, "0530", "matrices/pc.cells", **more)
+        os.rename(os.path.join(root, "results/raw", name), os.path.join(root, "results/raw", name.replace("-android", "-linux")))
+        w.rows[-1]["campaign"] = w.rows[-1]["campaign"].replace("-android", "-linux")
+        w.main = {name.replace("-android", "-linux"): 1}
+        states.append(w.verdict(at(2, "14:00"), "pc")[0])
+    ok(states == ["to come", "done"], f"a morning for what moved leaves the week's list to come ({states})")
+
+
 def for_now_case(nr):
     """A change of the week for some days (schedule.json for_now) counts by the time a night begins."""
     w = Week(nr, files=3)
@@ -2599,8 +2650,8 @@ class Record(dict):
         return dict.__getitem__(self, name)
 
 
-def names_written(path):
-    """The names scripts/dashboard_job.py puts into a SESSION.json: those of each dict it gives to write_session, and of the functions that make a part of it."""
+def names_written(path, writer=None):
+    """The fields of SESSION.json in the calls to write_session or the function that builds the record."""
     text = open(path, encoding="utf-8").read()
     tree = ast.parse(text)
     made, out = {f.name: f for f in ast.walk(tree) if isinstance(f, ast.FunctionDef)}, set()
@@ -2615,6 +2666,9 @@ def names_written(path):
                 out.update(n.lower() for n in re.findall(r"\b([A-Z][A-Z_]+)\.txt\b", ast.get_source_segment(text, node)))
             elif isinstance(x, ast.Call) and isinstance(x.func, ast.Name) and x.func.id == "dict":
                 out.update(k.arg for k in x.keywords if k.arg)
+    if writer:
+        take(made[writer])
+        return out
     for call in ast.walk(tree):
         if isinstance(call, ast.Call) and isinstance(call.func, ast.Name) and call.func.id == "write_session":
             take(call.args[1])
@@ -2628,6 +2682,7 @@ def names_written(path):
 def record_name_cases(nr):
     """The names the sheet read from the sessions' records in the cases before this one, against those the job and its post write: a name they have given up reads as nothing."""
     written = names_written(os.path.join(REPO, "scripts", "dashboard_job.py")) | {n for n in [getattr(nr.held_rows, "NOT_HERE", None)] if n}       # the post adds one
+    written |= names_written(os.path.join(REPO, "scripts", "windows_week.py"), "record")
     ok({"admitted", "cells_expected", "device_key", "not_run", "verdict", "failures", "flagged"} <= written, f"the names the job writes are found ({len(written)})")
     asked = {n: where for n, where in Record.ASKED.items() if n != "at"}        # the sheet's own: when it ended
     ok(asked or sys.argv[1:], f"the cases asked the records for {len(asked)} names")
@@ -4473,7 +4528,7 @@ def main():
         import night_report as nr
         assert nr.ROOT == tmp == nr.job.ROOT, (nr.ROOT, nr.job.ROOT)
         nr.load_sessions = (lambda real: lambda *a, **k: {n: Record(d) for n, d in real(*a, **k).items()})(nr.load_sessions)
-        cases = (week_cases, machine_cases, forecast_now_cases, for_now_case, beside_cases, held_repeat_cases, firing_cases, gone_list_cases, cause_cases, main_cases, page_off_cases, public_files_cases, asked_programs_cases, switch_cases, for_ever_cases, own_turn_cases, too_long_cases, shared_firing_cases, held_row_cases, later_post_cases, versions_block_cases, upstream_cases, follow_cases, newer_cases, one_event_cases, standing_cases, no_room_cases, unread_cases, silent_cases, pair_cases, closing_cases, own_lists_cases, one_cause_cases, left_out_cases, new_lists_cases, missing_setup_cases, release_cases, release_watch_cases, untold_cases, program_cases, phone_cases, call_cases, call_deadline_cases, sheet_cases, job_cases, second_firing_cases, cut_night_cases, clone_cases, guard_cases, unanswered_cases, under_way_cases, other_runs_cases, one_state_cases, join_cases, count_cases, besides_cases, typed_cases, cloud_cases, stands_once_cases, passed_cases, cut_list_cases, together_cases, left_row_cases, failed_run_cases, young_cut_cases, record_name_cases)
+        cases = (week_cases, machine_repeat_cases, machine_cases, forecast_now_cases, for_now_case, beside_cases, held_repeat_cases, firing_cases, gone_list_cases, cause_cases, main_cases, page_off_cases, public_files_cases, asked_programs_cases, switch_cases, for_ever_cases, own_turn_cases, too_long_cases, shared_firing_cases, held_row_cases, later_post_cases, versions_block_cases, upstream_cases, follow_cases, newer_cases, one_event_cases, standing_cases, no_room_cases, unread_cases, silent_cases, pair_cases, closing_cases, own_lists_cases, one_cause_cases, left_out_cases, new_lists_cases, missing_setup_cases, release_cases, release_watch_cases, untold_cases, program_cases, phone_cases, call_cases, call_deadline_cases, sheet_cases, job_cases, second_firing_cases, cut_night_cases, clone_cases, guard_cases, unanswered_cases, under_way_cases, other_runs_cases, one_state_cases, join_cases, count_cases, besides_cases, typed_cases, cloud_cases, stands_once_cases, passed_cases, cut_list_cases, together_cases, left_row_cases, failed_run_cases, young_cut_cases, record_name_cases)
         for case in [c for c in (*cases, cloud_import_cases, iphone_app_cases) if c.__name__ in sys.argv[1:] or not sys.argv[1:]]:
             print(f"-- {case.__name__}")
             case(nr)

@@ -10,6 +10,12 @@ it, and no admitted list measured it. It gets one morning; what that morning lea
 weekday slot measures. An engine gets one morning a week: its next release of that week waits for the weekday. A list
 that was never measured, or whose releases are not known, waits for its weekday too.
 
+A change that one session shows is decided by a second one (changed.py), and the weekday's next list would be that a week later. So a
+release whose first session moved a row, or cannot judge one, gets one morning more: the rows the phones' rule calls due
+(repeat_moved.due: 3 percent or more in either direction, at least changed.NEW_NIGHT hours before), each with the pinned rows of
+its model and task on every engine (again_rows). SESSION.json names such a list's releases under release_again; it is no list
+of the week.
+
 The machine may be in use for other work. A morning begins only when nobody holds the machine at its start and no hours
 until its end are booked, and it is tried on MORNINGS mornings. Its own hours are entered, by the command "book", in the timetable
 that this machine has, as soon as a release waits for them, and taken out again when the morning is over or measured nothing (free). What stops one never counts as a failure of the week.
@@ -20,8 +26,11 @@ import json
 import os
 from pathlib import Path
 import re
+import sys
 
 import dashboard_job as job
+import repeat_moved
+from validate_cells import parse_line
 
 MORNINGS = 3                                # tries for one release; after that a person or the weekday
 TAKEN = 2                                   # release mornings of one week on which the machine is taken
@@ -35,6 +44,11 @@ class Nothing(Exception):
 
 def names(releases):
     return ", ".join(f"{runtime} {tag}" for runtime, tags in sorted(releases.items()) for tag in tags)
+
+
+def said(first, again):
+    """The releases of a morning: those without a session yet, and those whose change a second one decides."""
+    return ", ".join(filter(None, (names(first or {}), again and f"{names(again)} once more")))
 
 
 def read_json(path):
@@ -59,7 +73,7 @@ def booked(key):
     return read_json(Path(job.LOG_DIR, f"{key}-release.json")).get("booked") or []
 
 
-def book(key, command, start, until, releases):
+def book(key, command, start, until, morning):
     """Enters the hours of a morning in the timetable: `command` booked FROM UNTIL RELEASES. Once: a morning that stands there already
     is not entered again. -> why they do not stand there, or ""."""
     hours, there = [f"{t:%FT%H:%M}" for t in (start, until)], booked(key)
@@ -67,7 +81,7 @@ def book(key, command, start, until, releases):
         return ""
     if not command:
         return "no command \"book\" is named for it"
-    rc, out = job.sh([*map(os.path.expanduser, command), "booked", *hours, names(releases)], timeout=60)
+    rc, out = job.sh([*map(os.path.expanduser, command), "booked", *hours, str(morning)], timeout=60)
     if rc:
         return job.one_line(f"exit {rc}: {out.strip() or '(no word)'}", 160)
     note(key, booked=hours)
@@ -111,6 +125,46 @@ def measured(folder, session):
     return found
 
 
+def moved(schedule, key, dev, now):
+    """The rows of the machine's lists that another session has to decide (repeat_moved.Due), the ones to measure first in front. A
+    release that has become the pinned one has no row beside it, and waits for the weekday. A fault here costs the machine nothing else."""
+    def version(row):       # llama.cpp's Windows records name the archive: b13642-win-cpu-x64
+        tag = TAG.match(row["engine_version"] or "")
+        return dict(row, engine_version=tag[0]) if tag else row
+    try:
+        rows = [version(r) for r in job.load_rows() if r["device"] == dev["identifier"]]
+        return [d for d in repeat_moved.due(job, schedule, key, dev, now, rows, wanted=False) if d.old]
+    except Exception as exc:  # noqa: BLE001
+        job.log(f"WARN what moved on {key} could not be read: {type(exc).__name__}: {job.one_line(exc)}")
+        return []
+
+
+def again_rows(moved, lines):
+    """[(the row that moved, [the rows to measure for it])], the one that moved most first, as repeat_moved weighs it: how far the change goes
+    beyond what the place moves by itself. moved: Morning.moved; lines: the rows of the machine's lists. First the pinned row and the
+    release's, then the other pinned rows of that model and task, on every engine: an order between two engines stands only when both come from
+    one session. A row stands once."""
+    pages = os.path.join(os.path.dirname(os.path.abspath(__file__)), "history_page")
+    if pages not in sys.path:
+        sys.path.append(pages)
+    from names import model_name        # one name for one model, whichever publisher's file an engine runs
+
+    def what(line):
+        _, _, model, task, opts = parse_line(line)
+        return (model_name(model, opts.get("file", "")), task), opts
+    pinned, out, seen = {}, [], set()
+    for line in lines:
+        cell, opts = what(line)
+        if "beside" not in opts and "exclude" not in opts:
+            pinned.setdefault(cell, []).append(line)
+    for d in sorted(moved, key=lambda d: d.rank[-1]):
+        pair = [line.split("#", 1)[0].strip() for line in (d.old, d.new)]
+        rows = [row for row in dict.fromkeys(pair + pinned.get(what(pair[1])[0], [])) if row not in seen]
+        seen.update(rows)
+        out.append((d, rows))
+    return out
+
+
 class Morning:
     """What is due on a machine now, and whether this morning may take it.
     named: {a part's cells file: {runtime: [the releases it would measure now]}}."""
@@ -143,6 +197,15 @@ class Morning:
                 self.waits.append(f"{runtime} {tag}: {runtime} had this week's morning on {week}")
             else:
                 self.asks.setdefault(runtime, []).append(tag)
+        had = {(runtime, tag) for _, s in lists for runtime, tags in (s.get("release_again") or {}).items() for tag in tags}
+        self.moved = [d for d in moved(schedule, key, dev, now) if (d.new.split()[1], d.release) not in had]
+        self.again = {}                     # the releases that may have a second morning, of the rows in moved
+        for runtime, tag in sorted({(d.new.split()[1], d.release) for d in self.moved}):
+            self.again.setdefault(runtime, []).append(tag)
+
+    def __str__(self):
+        """The releases this morning is for."""
+        return said(self.asks, self.again)
 
     @property
     def left_over(self):
@@ -154,9 +217,11 @@ class Morning:
         return f"{at:%a %F %H:%M}" if at else "no slot"
 
     def tried(self):
-        """The mornings on which one of the releases in asks was tried and did not get the machine or gave no list."""
+        """The mornings on which one of these releases was tried and did not get the machine or gave no list. The mornings a release
+        took to get its first session are not counted for its second."""
         note = read_json(self.path)
-        same = any(tag in (note.get("releases") or {}).get(runtime, ()) for runtime, tags in self.asks.items() for tag in tags)
+        same = any(tag in (note.get(what) or {}).get(runtime, ()) for what, now in (("releases", self.asks), ("again", self.again))
+                   for runtime, tags in now.items() for tag in tags)
         return note.get("mornings") or [] if same else []
 
     def taken(self):
@@ -183,29 +248,29 @@ class Morning:
     def why_not(self):
         """Why this firing has no morning to begin, or ""."""
         weekly = job.slot_times(self.schedule, self.key)
-        if not self.asks:
+        if not (self.asks or self.again):
             return "; ".join(["no release waits for a morning", *self.waits])
         days = self.tried()
         if len(days) >= MORNINGS:
-            return f"{names(self.asks)} was tried on {len(days)} mornings: it waits for the weekday, {self.next(weekly)}"
+            return f"{self} was tried on {len(days)} mornings: it waits for the weekday, {self.next(weekly)}"
         if len(self.taken()) >= TAKEN and self.extra():
-            return (f"the machine was taken on {TAKEN} mornings of this week ({', '.join(self.taken())}): {names(self.asks)} waits for the "
+            return (f"the machine was taken on {TAKEN} mornings of this week ({', '.join(self.taken())}): {self} waits for the "
                     f"weekday, {self.next(weekly)}, or a morning of the next week")
         times = weekly + job.release_mornings(self.schedule, self.key)
         due = self.last(times)
         if self.now - due > LATE:
-            return f"too late: this firing was due {due:%a %H:%M}; {names(self.asks)} waits for {self.next(times)}"
+            return f"too late: this firing was due {due:%a %H:%M}; {self} waits for {self.next(times)}"
         return ""
 
     def missed(self, why, code):
         """A morning that gave no list -> (exit code, ledger verdict, words). It is no failure while the machine was only not free."""
         days = sorted({*self.tried(), f"{self.now:%F}"})
-        self.save(releases=self.asks, mornings=days, why=why)
+        self.save(releases=self.asks, again=self.again, mornings=days, why=why)
         weekly = job.slot_times(self.schedule, self.key)
         if len(days) < MORNINGS:
-            words = (f"{names(self.asks)}, morning {len(days)} of {MORNINGS}: {why}; the next try by itself "
+            words = (f"{self}, morning {len(days)} of {MORNINGS}: {why}; the next try by itself "
                      f"{self.next(weekly + job.release_mornings(self.schedule, self.key))}")
             return (job.EXIT_OK, job.NOTHING, words) if code == job.EXIT_BUSY else (code, job.VERDICT_NAME[code], words)
         return code, job.VERDICT_NAME[code], (
-            f"{names(self.asks)} was not measured on {len(days)} mornings ({', '.join(days)}): {why}; the weekday slot of "
+            f"{self} was not measured on {len(days)} mornings ({', '.join(days)}): {why}; the weekday slot of "
             f"{self.next(weekly)} measures it, or sooner by a person: ./bench dashboard-job {self.key}")

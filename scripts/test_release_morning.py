@@ -2,6 +2,7 @@
 test_linux_week's stand-ins, and the Windows PC's choice of lists with its measurement replaced by the sessions it writes."""
 import argparse
 import contextlib
+import csv
 import datetime
 import io
 import json
@@ -17,10 +18,12 @@ import types
 import unittest
 from unittest.mock import patch
 
+import changed
 import dashboard_job as job
 import dashboard_plists
 import linux_week
 import release_morning
+import repeat_moved
 import run_windows_matrix as rwm
 import test_linux_week
 import version_trigger
@@ -30,6 +33,8 @@ ROOT = Path(__file__).resolve().parents[1]
 MEASURE = windows_week.Week.measure
 REAL = json.loads((ROOT / "ops/dashboard-v1/schedule.json").read_text())
 LINUX, PC = "linux-cpu", "winpc"
+with (ROOT / "results/summary/device-runs.csv").open(encoding="utf-8") as summary:
+    COLUMNS = next(csv.reader(summary))
 
 
 def at(day, clock):
@@ -50,6 +55,27 @@ def firings(schedule, key):
     """[(minutes since the week's Monday 00:00, whether it is the release morning's agent)] of both agents of a machine."""
     out = [(job.split_time(t), False) for t in job.slot_times(schedule, key)] + [(job.split_time(t), True) for t in job.release_mornings(schedule, key)]
     return sorted((day * 1440 + hour * 60 + minute, morning) for (day, hour, minute), morning in out)
+
+
+def side_by_side(root, key, dev, cells, speed):
+    """What the summary has of the machine's admitted sessions: four launches of each row that a session ran. speed: a function of the
+    row, the release beside the pinned one (None: the pinned one) and the campaign's name -> tok/s."""
+    out, program = [], "-win-cpu-x64" if key == PC else ""
+    for folder, session in release_morning.admitted(key):
+        ran = {tag for tags in (session.get("releases") or {}).values() for tag in tags}
+        for c in repeat_moved.load_cells(folder / "rows.cells" if key == PC else root / cells):
+            tag = c["opts"].get("beside")
+            if c["runtime"] != "llama.cpp" or tag and tag not in ran:
+                continue
+            for i in range(4):
+                name = f"{c.get('base_arm', c['arm'])}_{c['model_id'].replace('/', '_')}_{c['task']}" + (f"__beside{tag}" if tag else "")
+                start = datetime.datetime.fromisoformat(session["started"]).astimezone(datetime.timezone.utc) + datetime.timedelta(minutes=i)
+                fast = f"{speed(c, tag, folder.name) * (1 + i / 1000):.4f}"
+                out.append(dict(dict.fromkeys(COLUMNS, ""), source=f"results/raw/{folder.name}/{name}_{i}.jsonl", campaign=f"results/raw/{folder.name}",
+                                platform=c["platform"], device=dev["identifier"], runtime=c.get("base_arm", c["arm"]), engine_version=(tag or "b1") + program,
+                                model_id=c["model_id"], model_file=c["opts"]["file"], task=c["task"], context_tokens=c["context_tokens"], cold_run="True",
+                                first_ever="False", timestamp=f"{start:%FT%TZ}", decode_tps=fast, prefill_tps=fast))
+    return out
 
 
 class SwitchTest(unittest.TestCase):
@@ -122,6 +148,10 @@ class LinuxTest(test_linux_week.Home):
         (self.root / "matrices").mkdir(exist_ok=True)
         (self.root / "android").mkdir(exist_ok=True)
         self.engines("b1")
+        self.speed, self.limit = lambda c, tag, campaign: 100.0, 5.0        # no release changes anything, and one session can judge that
+        self.use(patch.object(job.render_dashboard, "ROOT", str(self.root)))
+        self.use(patch.object(job, "load_rows", lambda *paths: [] if paths else side_by_side(self.root, LINUX, self.entry, "matrices/list.cells", self.speed)))
+        self.use(patch.object(changed, "place_limit", lambda *where: self.limit))
         self.at = at(4, "05:30")
         self.result(tag="b1")
         self.assertTrue(self.fire("--timer")[1]["campaign"])        # Friday's list, on b1
@@ -168,6 +198,166 @@ class LinuxTest(test_linux_week.Home):
         self.at = at(11, "05:30")
         self.result(tag="b1", campaign="2027-01-15-dashboard-v1-linux-cpu-0530-linux")
         self.assertTrue(self.fire("--timer")[1]["campaign"])
+
+    def slower(self, c, tag, campaign):
+        return 90.0 if tag else 100.0
+
+    def test_a_release_that_moved_is_measured_once_more_on_the_next_morning(self):
+        self.engines("b1", "b2")
+        self.speed = self.slower
+        self.assertTrue(self.morning(5)[1]["campaign"])                         # Saturday
+        code, line = self.morning(7)                                            # Monday, a new week
+        self.assertEqual((code, line["verdict"]), (0, "OK"))
+        self.assertIn("on a release morning (llama.cpp b2 once more)", line["reason"])
+        session = self.session(line)
+        self.assertEqual((session["release_again"], "release_morning" in session), ({"llama.cpp": ["b2"]}, False))
+        for call in self.calls("enter")[-2:]:                                   # the fetch and the measurement: the row that moved alone
+            self.assertIn("--again llama.cpp:org/a:native-benchmark-1024x256,llama.cpp:org/a:native-benchmark-1024x256:b2", " ".join(call))
+        left_out = job.regression_watch.retake_sitting_dirs(str(self.root))      # whoever counts the week's lists leaves this one out
+        self.assertEqual([Path(name).name for name in left_out], [Path(line["campaign"]).name])
+        entered = self.entered()
+        self.assertEqual([self.morning(day)[1]["reason"] for day in (8, 9, 10)], ["no release waits for a morning"] * 3)
+        self.assertEqual(self.entered(), entered)
+        # it was no list of the week: Friday measures the whole one
+        self.at = at(11, "05:30")
+        self.result(tag="b1", campaign=f"{at(11, '05:30'):%F}-dashboard-v1-linux-cpu-0530-linux")
+        line = self.fire("--timer")[1]
+        self.assertTrue(line["campaign"])
+        self.assertNotIn("--again", " ".join(self.calls("enter")[-1]))
+        self.assertNotIn("release_again", self.session(line))
+
+    def test_the_other_engines_row_of_that_model_runs_with_what_moved(self):
+        self.engines("b1", "b2")
+        path = self.root / "matrices/list.cells"
+        form = "linux litert-lm org/{0} {1} backend=cpu runs=4 context-tokens=2048 file={0}.litertlm revision=" + "a" * 40
+        path.write_text(path.read_text() + "".join(form.format(*x) + "\n" for x in (("a", "native-benchmark-1024x256"), ("a", "short-chat"),
+                                                                                    ("b", "native-benchmark-1024x256"))))
+        self.speed = self.slower
+        self.morning(5)
+        self.assertTrue(self.morning(7)[1]["campaign"])
+        named = "llama.cpp:org/a:native-benchmark-1024x256"
+        self.assertRegex(" ".join(self.calls("enter")[-1]), f"--again {named},{named}:b2,litert-lm:org/a:native-benchmark-1024x256( |$)")
+
+    def test_a_small_change_that_one_session_can_judge_waits_for_the_weekday(self):
+        self.engines("b1", "b2")
+        self.speed = lambda c, tag, campaign: 98.0 if tag else 100.0
+        self.assertTrue(self.morning(5)[1]["campaign"])
+        self.assertEqual(self.morning(7)[1]["reason"], "no release waits for a morning")
+        self.limit = changed.DOUBLED        # where one version alone has doubled, one session judges nothing
+        self.assertIn("(llama.cpp b2 once more)", self.morning(8)[1]["reason"])
+
+    def test_a_release_has_one_second_morning(self):
+        self.engines("b1", "b2")
+        self.speed = self.slower
+        self.assertTrue(self.morning(5)[1]["campaign"])
+        self.speed = lambda c, tag, campaign: 90.0 if tag and f"{at(5, '05:30'):%F}" in campaign else 100.0      # the second session does not show it
+        self.assertTrue(self.morning(7)[1]["campaign"])
+        self.assertEqual([self.morning(day)[1]["verdict"] for day in (8, 9, 10)], ["NOTHING"] * 3)
+
+    def test_the_week_takes_no_third_morning_for_it(self):
+        self.engines("b1", "b2")
+        self.speed = self.slower
+        self.assertEqual(self.morning(7, state="stopped")[1]["verdict"], "ABORTED")
+        self.queue()
+        self.assertTrue(self.morning(8)[1]["campaign"])
+        self.queue()
+        code, line = self.morning(9)
+        self.assertEqual((code, line["verdict"]), (0, "NOTHING"))
+        self.assertIn(f"the machine was taken on 2 mornings of this week ({at(7, '05:30'):%F}, {at(8, '05:30'):%F}): llama.cpp b2 once more waits", line["reason"])
+
+    def test_the_tries_for_the_first_session_are_not_counted_for_the_second(self):
+        self.engines("b1", "b2")
+        self.speed = self.slower
+        for day in (5, 7):
+            self.queue(free=(1, "booked"))
+            self.assertIn("llama.cpp b2, morning", self.morning(day)[1]["reason"])
+        self.queue()
+        self.assertTrue(self.morning(8)[1]["campaign"])
+        self.queue(free=(1, "booked"))
+        self.assertIn("llama.cpp b2 once more, morning 1 of 3", self.morning(9)[1]["reason"])
+
+    def test_a_new_release_and_one_that_moved_share_a_morning(self):
+        self.engines("b1", "b2")
+        self.speed = lambda c, tag, campaign: 90.0 if tag == "b2" else 100.0
+        self.assertTrue(self.morning(5)[1]["campaign"])
+        self.engines("b1", "b2", "b3")
+        code, line = self.morning(7)
+        self.assertIn("on a release morning (llama.cpp b3)", line["reason"])
+        self.assertNotIn("--again", " ".join(self.calls("enter")[-1]))          # the whole list has both: b2 has its second session
+        self.assertEqual(self.morning(8)[1]["reason"], "no release waits for a morning")
+
+    def test_a_list_of_what_moved_measures_no_release_that_waits(self):
+        self.engines("b1", "b2")
+        self.speed = lambda c, tag, campaign: 90.0 if tag == "b2" else 100.0
+        self.assertTrue(self.morning(7)[1]["campaign"])                 # Monday: llama.cpp's morning of the week
+        self.engines("b1", "b2", "b3")
+        line = self.morning(8)[1]
+        self.assertIn("(llama.cpp b2 once more)", line["reason"])
+        self.assertEqual(self.session(line)["releases"], {"llama.cpp": ["b1", "b2"]})
+        self.assertIn("on a release morning (llama.cpp b3)", self.morning(14)[1]["reason"])
+
+    def test_the_slot_of_a_week_that_has_its_list_takes_what_moved(self):
+        self.engines("b1", "b2")
+        self.speed = self.slower
+        self.assertTrue(self.morning(7)[1]["campaign"])         # Monday: the week's list
+        for day in (8, 9, 10):
+            self.queue(free=(1, "booked"))
+            self.morning(day)
+        self.queue()
+        self.at = at(11, "05:30")
+        self.result(new=True, tag="b1", campaign=f"{at(11, '05:30'):%F}-dashboard-v1-linux-cpu-0530-linux")
+        self.assertIn("llama.cpp b2 once more was tried on 3 mornings", self.fire("--timer")[1]["reason"])
+        (self.logs / f"{LINUX}-release.json").unlink()
+        self.assertIn("(llama.cpp b2 once more)", self.fire("--timer")[1]["reason"])
+
+    def test_by_hand_what_moved_is_measured_once_more(self):
+        self.engines("b1", "b2")
+        self.speed = self.slower
+        self.assertTrue(self.morning(7)[1]["campaign"])
+        self.at = at(8, "12:00")
+        self.result(new=True, tag="b1")
+        line = self.fire()[1]
+        self.assertEqual((line["verdict"], self.session(line)["release_again"]), ("OK", {"llama.cpp": ["b2"]}))
+        self.assertIn("--again", " ".join(self.calls("enter")[-1]))
+
+    def test_records_that_cannot_be_read_cost_no_morning(self):
+        self.engines("b1", "b2")
+        def unread(*paths):
+            if paths:
+                return []
+            raise OSError("no such file")
+
+        with patch.object(job, "load_rows", unread):
+            self.assertTrue(self.morning(5)[1]["campaign"])
+            self.assertEqual(self.morning(7)[1]["reason"], "no release waits for a morning")
+        self.assertIn("WARN what moved on linux-cpu could not be read: OSError: no such file", self.out.getvalue())
+
+    def test_a_pair_that_stands_in_no_list_of_the_machine_has_no_morning(self):
+        pinned = f"linux llama.cpp org/z native-benchmark-1024x256 runs=4 context-tokens=2048 file=z.gguf revision={'a' * 40}"
+        (_, cell), = repeat_moved.pair_cells([(pinned, f"{pinned} beside=b2")])
+        wanted = [("matrices/list.cells", None, cell, f"{pinned} beside=b2", pinned)]       # a phone's pair without a place in its week
+        with patch.object(repeat_moved, "wanted_pairs", lambda *args: wanted):
+            self.assertEqual(self.morning(5)[1]["reason"], "no release waits for a morning")
+
+    def test_a_release_that_became_the_pin_waits_for_the_weekday(self):
+        self.engines("b1", "b2")
+        self.speed = self.slower
+        self.assertTrue(self.morning(5)[1]["campaign"])
+        self.engines("b2")
+        self.assertEqual(self.morning(7)[1]["reason"], "no release waits for a morning")
+
+    def test_a_morning_for_what_moved_whose_firing_died_goes_on_as_one(self):
+        self.engines("b1", "b2")
+        self.speed = self.slower
+        self.assertTrue(self.morning(5)[1]["campaign"])
+        with patch.object(linux_week.Firing, "wait", side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
+            self.morning(7)
+        job._unlock(".job.lock.linux-cpu")
+        self.queue(measure=["done"])
+        line = self.fire("--timer", "--release-morning")[1]
+        self.assertEqual(self.entered(), 0)
+        self.assertIn("on a release morning (llama.cpp b2 once more)", line["reason"])
+        self.assertEqual(self.session(line)["release_again"], {"llama.cpp": ["b2"]})
 
     def test_a_morning_in_the_week_before_its_weekday_is_that_weeks_list(self):
         self.engines("b1", "b2")
@@ -532,6 +722,15 @@ class LinuxTest(test_linux_week.Home):
         """Lines on main at 18:00 of each day: the hours to the start of the list that names the release, the switch off and on."""
         self.assertEqual(waits(self, LINUX), HOURS[LINUX])
 
+    def test_the_second_session_of_a_release_that_moved_on_each_weekday(self):
+        self.speed = lambda c, tag, campaign: 90.0 if tag else 100.0
+        self.assertEqual(waits(self, LINUX, sessions=2, switch=(True,)), SECOND[LINUX])
+
+
+def pc_hours(day):
+    """The hours the PC's timetable sees on a release morning."""
+    return f"{at(day, '08:30'):%FT%R} {at(day, '12:30'):%FT%R}"
+
 
 class PcTest(test_linux_week.Quiet):
     """The PC's firing up to its measurement; what the PC then leaves is a SESSION.json per list."""
@@ -557,6 +756,10 @@ class PcTest(test_linux_week.Quiet):
         self.use(patch.object(windows_week.Week, "measure", self.measure))
         self.use(patch.object(windows_week.datetime, "datetime", self.clock()))
         self.cuts, self.lists, self.left, self.sent, self.files = (), [], {}, {}, []
+        self.speed = lambda c, tag, campaign: 100.0         # no release changes anything, and one session can judge that
+        self.use(patch.object(job.render_dashboard, "ROOT", str(self.root)))
+        self.use(patch.object(job, "load_rows", lambda: side_by_side(self.root, PC, self.dev, None, self.speed)))
+        self.use(patch.object(changed, "place_limit", lambda *where: 5.0))
         self.engines("b1")
         self.at = at(1, "08:30")
         self.assertEqual(self.fire()[1]["verdict"], "OK")       # Tuesday's lists, on b1
@@ -586,7 +789,8 @@ class PcTest(test_linux_week.Quiet):
             "llama.cpp": {f"{t}-{f}": {"tag": t, "flavor": f, "llama_server_files": {"llama-server.exe": "0"}} for t in tags for f in ("cpu", "vulkan")}}))
 
     def device_sessions(self, schedule, rows, admitted, skip=()):
-        found = [(datetime.datetime.fromisoformat(s["ended"]).astimezone(), f"results/raw/{folder.name}") for folder, s in release_morning.admitted(PC)]
+        found = [(datetime.datetime.fromisoformat(s["ended"]).astimezone(), f"results/raw/{folder.name}") for folder, s in release_morning.admitted(PC)
+                 if not repeat_moved.is_campaign(folder.name)]          # as the real one, which the test of the campaign's name asks
         return {PC: sorted(found, reverse=True)}
 
     def measure(self, runs, date, release, start_by, stop_at, files=""):
@@ -604,10 +808,12 @@ class PcTest(test_linux_week.Quiet):
             self.sent[run["tag"]] = rows
             folder = self.root / run["campaign"]
             folder.mkdir()
+            (folder / "rows.cells").write_text("\n".join(rows) + "\n")
             (folder / "SESSION.json").write_text(json.dumps(dict(
                 device_key=PC, cells=run["cells"], admitted=True, started=f"{self.at:%F %T}", ended=f"{self.at:%F %T}", releases=windows_week.releases_of(rows),
                 carries=run["carries"], gate_deferred=[dict(cell="x", verdict="y", row=r) for r in [*self.left.get(run["tag"], []), *later]],
-                **({"release_morning": state["release_morning"]} if state.get("release_morning") else {}))))
+                **({"release_morning": state["release_morning"]} if state.get("release_morning") else {}),
+                **({"release_again": run["again"]} if run.get("again") else {}))))
         week.line(0, "measured", "a campaign")
         return 0
 
@@ -640,7 +846,7 @@ class PcTest(test_linux_week.Quiet):
         self.assertIn("nothing pending this week", self.fire()[1]["reason"])
         self.assertEqual(self.lists, [])
 
-    def models(self, *new, names=("Qwen3-0.6B", "gemma-4-E2B-it", "gemma-4-E4B-it", "Qwen3-4B")):
+    def models(self, *new, names=("Qwen3-0.6B", "gemma-4-E2B-it", "gemma-4-E4B-it", "Qwen3-4B"), runs="runs=4"):
         """Both lists with these models on both engines, and the lines of a llama.cpp release -> {tag: its rows}."""
         form = {"task": ("native-benchmark-1024x256 runs=3", "native-benchmark-1024x256 backend=gpu regime=warm runs=3 context-tokens=2048"),
                 "chat": ("short-chat runs=3 context-tokens=2048", "short-chat backend=gpu runs=4 context-tokens=2048")}
@@ -649,7 +855,7 @@ class PcTest(test_linux_week.Quiet):
             rows = []
             for name in names:
                 line = f"windows llama.cpp unsloth/{name}-GGUF {form[tag][0]} file=a.gguf"
-                rows += [line, *(f"{line.replace('runs=3', 'runs=4')} beside={t}" for t in new)]
+                rows += [line, *(f"{line.replace('runs=3', runs)} beside={t}" for t in new)]
                 rows.append(f"windows litert-lm litert-community/{name}{'-litert-lm' if 'gemma' in name else ''} {form[tag][1]} file=a.litertlm")
             (self.root / cells).write_text("\n".join(rows) + "\n")
             out[tag] = rows
@@ -687,6 +893,96 @@ class PcTest(test_linux_week.Quiet):
         self.at = at(11, "08:30")
         self.fire()
         self.assertEqual((self.lists, sorted(self.sent["rerun"])), (["rerun"], sorted(r for tag in lists for r in lists[tag] if "Qwen3-4B-GGUF" in r)))
+
+    def slower(self, *names):
+        """A release that is slower with these models, and not with the others."""
+        self.speed = lambda c, tag, campaign: 90.0 if tag and any(name in c["model_id"] for name in names) else 100.0
+
+    def test_the_rows_a_release_moved_are_measured_once_more_on_the_next_morning(self):
+        self.engines("b1", "b2")
+        lists = self.models("b2", runs="runs=3")
+        self.slower("gemma-4-E2B-it")
+        self.morning(9)                                         # Wednesday
+        self.assertEqual(self.lists, ["task", "chat"])
+        self.lists.clear()
+        self.assertEqual(self.morning(10)[1]["verdict"], "OK")
+        moved = [r for tag in ("task", "chat") for r in lists[tag] if "gemma-4-E2B-it" in r]          # both engines' rows
+        self.assertEqual((self.lists, sorted(self.sent["repeat"])), (["repeat"], sorted(moved)))
+        self.assertEqual([(r.split()[1], " beside=b2" in r) for r in self.sent["repeat"]],
+                         [("llama.cpp", False), ("llama.cpp", True), ("litert-lm", False)] * 2)
+        folder, session = release_morning.admitted(PC)[-1]
+        self.assertEqual((session["release_again"], "release_morning" in session), ({"llama.cpp": ["b2"]}, False))
+        self.assertTrue(repeat_moved.is_campaign(f"results/raw/{folder.name}"), folder.name)         # no session of the week
+        self.assertTrue(repeat_moved.is_list(session["cells"]), session["cells"])
+        self.lists.clear()
+        self.assertEqual(self.morning(12)[1]["reason"], "no release waits for a morning")
+        self.assertEqual(self.lists, [])
+
+    def test_the_weekdays_slot_takes_the_rows_that_moved_behind_its_own(self):
+        self.at = at(8, "08:30")
+        self.models()
+        self.fire()
+        self.engines("b1", "b2")
+        lists = self.models("b2", runs="runs=3")
+        self.slower("gemma-4-E2B-it", "Qwen3-4B")
+        self.morning(10)                                        # Thursday
+        self.lists.clear()
+        self.at = at(11, "08:30")
+        self.fire()                                             # Friday: Qwen3 4B, which the morning left, then what moved
+        self.assertEqual((self.lists, len(self.sent["rerun"]), len(self.sent["repeat"])), (["rerun", "repeat"], 4, 6))
+        self.assertTrue(all("gemma-4-E2B-it" in r for r in self.sent["repeat"]))
+        self.assertEqual(self.booking_calls(), [pc_hours(10)])       # its own hours ask nobody
+        self.lists.clear()
+        self.assertEqual((self.morning(12)[1]["verdict"], self.lists), ("NOTHING", []))
+        self.at = at(15, "08:30")                               # Tuesday's whole lists hold every pair, so none is added to them
+        self.fire()
+        self.assertCountEqual(self.lists, ["chat", "task"])
+        self.assertEqual(sum(map(len, lists.values())), len(self.sent["task"]) + len(self.sent["chat"]))
+
+    def test_what_moved_most_is_measured_when_the_hours_do_not_hold_all(self):
+        self.engines("b1", "b2")
+        self.models("b2", runs="runs=3")
+        share = {"Qwen3-0.6B": 96.0, "gemma-4-E2B-it": 70.0, "gemma-4-E4B-it": 90.0}
+        self.speed = lambda c, tag, campaign: next((v for name, v in share.items() if name in c["model_id"]), 100.0) if tag else 100.0
+        self.morning(9)
+        reckoned = lambda each: patch.object(windows_week.Week, "minutes", lambda week, runs: [each] * sum(len(windows_week.rows_sent(r)[0]) for r in runs))
+        # nine rows of a list fit: the three of each task for the model that moved most, then those of one task of the next
+        for each, sent in ((25, ["gemma-4-E2B-it"] * 6 + ["gemma-4-E4B-it"] * 3), (200, ["gemma-4-E2B-it"] * 3)):
+            with self.subTest(each=each), reckoned(each):
+                self.morning(10)
+                self.assertEqual([next(name for name in share if name in r) for r in self.sent["repeat"]], sent)
+                self.assertIn("no time for all that moved, left to the weekday's list: ", self.out.getvalue())
+                folder, _ = release_morning.admitted(PC)[-1]
+                (folder / "SESSION.json").unlink()                      # as if it had not run, for the next round
+                (self.logs / f"{PC}-release.json").unlink(missing_ok=True)
+        self.morning(10)
+        self.assertEqual(len(self.sent["repeat"]), 18)                  # rows that were never measured have no minutes: all are sent
+
+    def test_a_list_of_what_moved_that_was_not_reached_is_tried_again(self):
+        self.at = at(8, "08:30")
+        self.fire()                                             # Tuesday: the week's lists, so that Friday has nothing of its own
+        self.engines("b1", "b2")
+        self.slower("org/a")
+        self.morning(9)
+        self.cuts = ("repeat",)
+        self.morning(10)
+        self.cuts = ()
+        self.lists.clear()
+        self.at = at(11, "08:30")
+        self.fire()
+        self.assertEqual(self.lists, ["repeat"])
+        self.assertEqual(self.booking_calls()[-1], pc_hours(11))      # a slot without a list of its own asks first
+
+    def test_a_new_release_goes_before_one_that_moved(self):
+        self.engines("b1", "b2")
+        self.slower("org/a")
+        self.morning(5)                                         # Saturday
+        self.engines("b1", "b2", "b3")
+        self.speed = lambda c, tag, campaign: 90.0 if tag == "b2" else 100.0
+        self.lists.clear()
+        code, line = self.morning(7)
+        self.assertEqual(self.lists, ["task", "chat"])          # the pinned row, b2 and b3 stand together in them: b2 has its second session
+        self.assertEqual(self.morning(9)[1]["reason"], "no release waits for a morning")
 
     def test_a_release_without_the_three_models_runs_all_its_rows(self):
         self.engines("b1", "b2")
@@ -823,6 +1119,17 @@ class PcTest(test_linux_week.Quiet):
         self.assertIn("nothing to book for Sat 01-09 08:30: no release waits for a morning", self.evening(4)[1]["reason"])
         self.assertEqual(len(self.timetable()), 2)
 
+    def test_a_second_morning_is_in_the_timetable_the_evening_before(self):
+        self.engines("b1", "b2")
+        self.slower("org/a")
+        self.morning(2)
+        self.assertIn("evening step: booked: Thu 01-07 08:30 to 12:30 for llama.cpp b2 once more", self.evening(2)[1]["reason"])
+        self.assertEqual(self.timetable()[-1], f"booked {pc_hours(3)} llama.cpp b2 once more")
+        self.lists.clear()
+        self.morning(3)
+        self.assertEqual((self.lists, self.timetable()[-1]), (["repeat"], f"free {pc_hours(3)}"))
+        self.assertIn("no release waits for a morning", self.evening(4)[1]["reason"])
+
     def test_the_evening_before_a_slot_still_looks_at_its_files(self):
         self.engines("b1", "b2")
         self.evening(7)
@@ -935,6 +1242,10 @@ class PcTest(test_linux_week.Quiet):
     def test_a_release_on_each_weekday(self):
         self.assertEqual(waits(self, PC), HOURS[PC])
 
+    def test_the_second_session_of_a_release_that_moved_on_each_weekday(self):
+        self.speed = lambda c, tag, campaign: 90.0 if tag else 100.0
+        self.assertEqual(waits(self, PC, sessions=2, switch=(True,)), SECOND[PC])
+
 
 class TwinTest(test_linux_week.Quiet):
     """Without a line beside the pinned one on its list a release never comes due on the PC: the release step writes it."""
@@ -1003,11 +1314,18 @@ HOURS = {
 }
 
 
-def waits(test, key):
-    """Drives the machine's firings, in order, from 18:00 of each weekday until a session names the release."""
+# the same to the second session of a release that moved, with the switch on; without it, it is a week after the first
+SECOND = {
+    LINUX: dict(mon=(35.5,), tue=(35.5,), wed=(35.5,), thu=(35.5,), fri=(35.5,), sat=(35.5,), sun=(35.5,)),
+    PC: dict(mon=(38.5,), tue=(38.5,), wed=(38.5,), thu=(38.5,), fri=(38.5,), sat=(38.5,), sun=(38.5,)),
+}
+
+
+def waits(test, key, sessions=1, switch=(False, True)):
+    """Drives the machine's firings, in order, from 18:00 of each weekday until so many sessions name the release."""
     out = {day: () for day in job.WEEKDAYS}
     week, n = 1, 10
-    for on in (False, True):
+    for on in switch:
         for index, day in enumerate(job.WEEKDAYS):
             n, week = n + 1, week + 3       # each case in weeks of its own, after a whole week on the old release
             test.schedule["devices"][key]["release_mornings"]["on"] = on
@@ -1023,7 +1341,8 @@ def waits(test, key):
             test.engines("b1", f"b{n}")
             for minute, morning in [x for x in own if x[0] > index * 1440 + 1080] + [(m + 7 * 1440, morning) for m, morning in own]:
                 start = step(test, key, week * 7, minute, morning)
-                if any(f"b{n}" in (s.get("releases") or {}).get("llama.cpp", ()) for _, s in release_morning.admitted(key)):
+                if len({s["started"][:10] for _, s in release_morning.admitted(key)
+                        if f"b{n}" in (s.get("releases") or {}).get("llama.cpp", ())}) >= sessions:
                     out[day] += ((start - landed).total_seconds() / 3600,)
                     break
     return out
@@ -1094,6 +1413,20 @@ class WhatTheMorningsLack(unittest.TestCase):
 
     def test_a_switch_that_is_off_lacks_nothing(self):
         self.assertEqual(self.lacks({}, on=False), "")
+
+
+class RowsTest(unittest.TestCase):
+    def test_what_moved_most_comes_first_and_a_row_stands_once(self):
+        form = "linux {0} org/{1} {2} backend={3} runs=4 context-tokens=2048 file={1}.bin revision=" + "a" * 40
+        slow, fast, other, engine, chat = lines = [form.format(*x) for x in (
+            ("llama.cpp", "a", "native-benchmark-1024x256", "cpu"), ("llama.cpp", "a", "native-benchmark-1024x256", "gpu"),
+            ("llama.cpp", "b", "native-benchmark-1024x256", "cpu"), ("litert-lm", "a", "native-benchmark-1024x256", "cpu"),
+            ("litert-lm", "a", "short-chat", "cpu"))]
+        # a loss stands before a gain in the phones' order (rank); how far a row moved is the last of it
+        moved = [types.SimpleNamespace(name=name, old=f"{row}   # pinned", new=f"{row} beside=b2", rank=(1, False, gain, -weight))
+                 for name, row, gain, weight in (("other", other, False, 1.2), ("slow", slow, False, 1.5), ("fast", fast, True, 4.0))]
+        got = [(d.name, rows) for d, rows in release_morning.again_rows(moved, [*lines, *(d.new for d in moved)])]
+        self.assertEqual(got, [("fast", [fast, f"{fast} beside=b2", slow, engine]), ("slow", [f"{slow} beside=b2"]), ("other", [other, f"{other} beside=b2"])])
 
 
 if __name__ == "__main__":

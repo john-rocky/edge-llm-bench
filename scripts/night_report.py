@@ -1850,7 +1850,9 @@ def held_now(schedule, now, sessions, rows, posts, probes, seen=(), top=None, cu
     and not pushed, is read here, whatever the reason: admitted, not on main and not held is always said. Of a sitting by
     hand (no firing of `seen` chose it) of a list that is not the week's only a refused push is a person's (every later
     push stands behind it); a hold of it is shown. A sitting whose list was measured again since, with that one on main,
-    is no loss. A repeat of what moved (scripts/repeat_moved.py) is measured again by itself: only a refused push of one is a person's. `cut`: where the last sheet ended (what runs found about a release is said once). `top`: another checkout, whose sessions, rows and posts these are: the phones fire by themselves from
+    is no loss. A repeat of what moved (scripts/repeat_moved.py) is measured again by itself: only a refused push of one is a person's. That holds for a phone. A machine of its own has one
+    morning for it (scripts/release_morning.py), so what is lost there is a person's like any list, and a list of what moved, which bears the
+    week's cells file on Linux, does not stand for the whole one. `cut`: where the last sheet ended. `top`: another checkout, whose sessions, rows and posts these are: the phones fire by themselves from
     this checkout alone, so what is a phone's there was started by hand; what is a computer's is that checkout's work."""
     weekly = weekly_files(schedule)
     posted = {n: p for p in posts for n in (p.get("dirs") or "").split()}     # the last post that had it
@@ -1871,7 +1873,8 @@ def held_now(schedule, now, sessions, rows, posts, probes, seen=(), top=None, cu
     newest = {}
     for n in there:
         d = sessions[n]
-        newest[same(d)] = max(d["at"], newest.get(same(d), d["at"]))
+        if not d.get("release_again"):
+            newest[same(d)] = max(d["at"], newest.get(same(d), d["at"]))
     out, listed = held_list(now, top or ROOT, cut) if held_rows else ([], set())
     by_hand = []
     for name, d in sorted(names.items(), key=lambda x: x[1]["at"]):
@@ -1882,8 +1885,10 @@ def held_now(schedule, now, sessions, rows, posts, probes, seen=(), top=None, cu
         dev = schedule["devices"].get(d.get("device_key")) or {}
         fired = top is not None and dev.get("platform") not in job.FIRING_PLATFORMS or row and any(
             row["device"] in c.chosen and row["started"] - datetime.timedelta(seconds=30) <= c.at <= row["ended"] for c in seen)
-        trial = not fired and d.get("cells") not in weekly and not os.path.basename(d.get("cells") or "").startswith(("rerun-", "retake-"))
         again = os.path.basename(d.get("cells") or "").startswith("repeat-")       # scripts/repeat_moved.py: another night measures it
+        lost = again and dev.get("platform") in job.HOST_RUNNERS                    # a machine's one morning for it is over
+        again = again and not lost
+        trial = not fired and not lost and d.get("cells") not in weekly and not os.path.basename(d.get("cells") or "").startswith(("rerun-", "retake-"))
         if trial and post is None and not again:
             by_hand.append(name)
             continue

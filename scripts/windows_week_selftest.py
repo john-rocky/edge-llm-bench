@@ -293,6 +293,20 @@ class Week(unittest.TestCase):
     def sessions(self):
         return {p.parent.name: json.loads(p.read_text(encoding="utf-8")) for p in sorted((self.repo / "results" / "raw").glob("*/SESSION.json"))}
 
+    def a_day_older(self):
+        """Every session so far began a day earlier, and there is a summary, as in every checkout."""
+        earlier = lambda text: (datetime.datetime.fromisoformat(text.replace("Z", "+00:00")) - datetime.timedelta(days=1)).isoformat(sep=text[10])
+        for path in (self.repo / "results" / "raw").glob("*/*.jsonl"):
+            records = [json.loads(ln) for ln in path.read_text(encoding="utf-8").splitlines()]
+            path.write_text("".join(json.dumps(dict(r, timestamp=earlier(r["timestamp"]))) + "\n" for r in records), encoding="utf-8")
+        for path in (self.repo / "results" / "raw").glob("*/SESSION.json"):
+            s = json.loads(path.read_text(encoding="utf-8"))
+            path.write_text(json.dumps(dict(s, started=earlier(s["started"]), ended=earlier(s["ended"]))), encoding="utf-8")
+        summary = self.repo / "results" / "summary" / "device-runs.csv"
+        if not summary.exists():
+            summary.parent.mkdir(parents=True, exist_ok=True)
+            summary.write_text("campaign,device\n", encoding="utf-8")
+
     def no_trace(self):
         """Nothing of ours is left: no mark on the PC, no hold here, no process there, no graphics preference."""
         self.until(lambda: not self.pc_processes(), 60)
@@ -1397,6 +1411,19 @@ $launch = [pscustomobject]@{ group = $null; seconds = $null }
         self.assertEqual(self.ledger()[-1]["verdict"], "NOTHING")
         self.fire()         # the weekday
         self.assertEqual((self.ledger()[-1]["verdict"], new()), ("OK", both), self.said())
+        # a day later: no session of this place alone judges a change, so the release has a second morning, for its pairs alone
+        self.a_day_older()
+        before = set(self.sessions())
+        self.fire(*morning)
+        self.no_trace()
+        self.assertEqual(self.ledger()[-1]["verdict"], "OK", self.said())
+        (name, again), = [(name, s) for name, s in self.sessions().items() if name not in before]
+        self.assertRegex(name, f"-dashboard-v1-{KEY}-repeat-windows$")
+        self.assertEqual((again["release_again"], again.get("release_morning"), again["cells_with_records"], again["cells_expected"]),
+                         ({"llama.cpp": ["b99999"]}, None, 4, 4))
+        self.assertEqual({n for (campaign, n) in self.records() if campaign == name}, both | {n.replace("__besideb99999", "") for n in both})
+        self.fire(*morning)
+        self.assertEqual(self.ledger()[-1]["reason"], "no release waits for a morning")
 
     def test_two_releases_run_in_turn(self):
         engines, consoles = self.pc / "bench" / "engines", self.pc / "consoles"

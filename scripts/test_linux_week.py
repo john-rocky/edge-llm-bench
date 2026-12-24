@@ -74,6 +74,19 @@ class ListTest(Quiet):
         self.assertEqual({a[2] for a in anchors}, {cpu.NATIVE})
         self.assertEqual(anchors, [(r[0], r[1], r[2]) for r in rows[:2]])   # the first two that run
 
+    def test_only_the_named_rows_of_a_release_with_what_they_are_held_against(self):
+        anchor = QWEN.replace("org/a", "org/k") + " anchor=1"
+        other = QWEN.replace("llama.cpp", "litert-lm").replace("runs=4", "backend=cpu runs=4")
+        rows = self.rows(anchor, anchor + " beside=b2", QWEN, QWEN + " beside=b2", QWEN + " beside=b3", other, QWEN.replace("org/a", "org/b"),
+                         QWEN.replace("org/a", "org/b") + " beside=b2")
+        found = week.pairs(rows, [f"llama.cpp:org/a:{cpu.NATIVE}:b2"])
+        self.assertEqual([(row[1], row[3].get("beside")) for row in found], [("org/k", None), ("org/a", None), ("org/a", "b2")])
+        found = week.pairs(rows, [f"llama.cpp:org/a:{cpu.NATIVE}", f"llama.cpp:org/a:{cpu.NATIVE}:b2", f"litert-lm:org/a:{cpu.NATIVE}"])
+        self.assertEqual([(row[0], row[1], row[3].get("beside")) for row in found],
+                         [("llama.cpp", "org/k", None), ("llama.cpp", "org/a", None), ("llama.cpp", "org/a", "b2"), ("litert-lm", "org/a", None)])
+        for names in ([f"llama.cpp:org/a:{cpu.NATIVE}:b4"], [f"litert-lm:org/a:{cpu.NATIVE}"]):     # no list without a row of a new release
+            self.assertEqual(week.pairs(rows, names), [])
+
     def test_a_row_this_arm_cannot_measure_is_refused(self):
         self.assertEqual(len(self.rows(QWEN, "mac mlx-swift org/a short-chat runs=5")), 1)
         for old, new in (("llama.cpp", "mlx-swift"), ("llama.cpp", "litert-lm"), ("runs=4", "runs=5"),

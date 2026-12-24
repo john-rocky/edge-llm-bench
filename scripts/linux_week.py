@@ -296,6 +296,8 @@ class Firing:
         self.uncleared = ""     # what it says when the list ran although linux_clear did not keep the machine clear for it
         self.until = None       # the end of the clear_hours this list begins in
         self.new = None         # the release morning this firing takes (release_morning.Morning)
+        self.again, self.pairs = None, []   # a list of nothing but what moved: its releases, and its rows as run_linux_week's --again
+        self.waits = {}                     # the releases of the list that do not run then
         self.raw = ROOT / "results/raw"
         self.logs = Path(job.LOG_DIR)
         self.note = self.logs / ("linux-week-rehearsal.json" if self.rehearse else "linux-week.json")
@@ -334,7 +336,7 @@ class Firing:
                     and name[:10] >= first and not gone_runs.answered(trees.get(name)) and not gone_runs.is_here(ROOT, camp)):
                 # The summary cannot say how many rows the list owed. Treat it as complete to avoid a duplicate run.
                 lists[name] = {"admitted": True, "started": name[:10], "records_missing": True}
-        return sorted(lists.items())
+        return sorted((name, s) for name, s in lists.items() if not s.get("release_again"))
 
     def take_back(self):
         """Withdraw both rows -> the names of those that wait or run all the same, and what the line says about it."""
@@ -352,7 +354,8 @@ class Firing:
 
     def commands(self, kit, campaign):
         common = [f"cd $HOME/{kit} && python3 -B scripts/run_linux_week.py", shlex.quote(self.cells),
-                  "--campaign", campaign, "--out", f"$HOME/{HOST_FOLDER}/out", *(["--rehearsal"] if self.rehearse else [])]
+                  "--campaign", campaign, "--out", f"$HOME/{HOST_FOLDER}/out", *(["--rehearsal"] if self.rehearse else []),
+                  *(["--again", shlex.quote(",".join(self.pairs))] if self.pairs else [])]
         # The last launch starts LAST_LAUNCH minutes before the machine is given back.
         fetch = " ".join([*common, "--fetch-only"])
         measure = " ".join([*common, "--minutes", str(self.entry["measure"]["minutes"] - LAST_LAUNCH),
@@ -441,9 +444,11 @@ class Firing:
             releases = named_releases(self.cells)
         except (OSError, ValueError, KeyError):     # not known: that costs the list nothing
             releases = None
+        if releases and self.again:     # a release without a session yet, which waits for its weekday, does not run with what moved
+            releases = {runtime: [t for t in tags if t not in self.waits.get(runtime, ())] for runtime, tags in releases.items()}
         self.save(campaign=campaign, names=names, commit=commit, week=monday(self.at), releases=releases,
                   clear_until=self.until and self.until.isoformat(), clear_outside=bool(self.clear and not self.rehearse and not self.until),
-                  release_morning=self.new.asks if self.new else None)
+                  release_morning=self.new.asks if self.new else None, release_again=self.again)
         try:
             self.queue.enter(names["fetch"], fetch, self.entry["fetch"])
             self.queue.enter(names["measure"], measure, self.entry["measure"], alone=not self.rehearse,
@@ -481,7 +486,7 @@ class Firing:
     def may_wait(self):
         """Minutes from now that the measurement's row may wait for the machine: on a release morning no longer than its hours allow, and
         in clear_hours only until the measurement just fits into them."""
-        release = self.new or self.state.get("release_morning")
+        release = self.new or self.state.get("release_morning") or self.state.get("release_again")
         wait = (release and self.entry["release_mornings"].get("wait_minutes")) or self.entry["wait_minutes"]
         if self.state.get("clear_until") and not self.uncleared:
             left = (datetime.datetime.fromisoformat(self.state["clear_until"]) - now()).total_seconds() / 60 - self.entry["measure"]["minutes"]
@@ -566,7 +571,7 @@ class Firing:
             cells_expected=manifest["cells_expected"], cells_with_records=manifest["cells_with_records"],
             new_release_cells=manifest["new_release_cells"], new_release_failures=host["newReleaseFailures"],
             harness_stamp=host.get("harnessStamp"), system_build=host.get("systemBuild"), releases=self.state.get("releases"),
-            **({"release_morning": self.state["release_morning"]} if self.state.get("release_morning") else {}))
+            **{what: self.state[what] for what in ("release_morning", "release_again") if self.state.get(what)})
         (folder / "SESSION.json").write_text(json.dumps(session, indent=1) + "\n")
         return session, folder
 
@@ -616,16 +621,22 @@ class Firing:
             here = release_morning.Morning(self.schedule, KEY, self.entry, {self.cells: named_releases(self.cells)}, self.at)
         if only and not here:
             raise release_morning.Nothing("the release mornings of this machine are off (ops/dashboard-v1/schedule.json)")
-        if going and self.state.get("release_morning"):
+        if going and (self.state.get("release_morning") or self.state.get("release_again")):
             self.new = here
         elif going and only and there != "done":
             raise release_morning.Nothing(f"{old}, a list of the weekday, is still in the queue: the weekday's next firing goes on with it")
         elif not going and not self.rehearse:
             done = self.done_this_week()
-            if only or (done and here and here.due and not by_hand):
+            wants = here and (here.due or here.again)
+            if only or (done and wants and not by_hand):
                 self.ask(here, blocked)
-            elif done and not (here and here.due):
+            elif done and not wants:
                 return f"nothing due: this week's list is {done}", ""
+            if here and here.again and not here.asks and (self.new or done and not here.due):
+                lines = [line.split("#", 1)[0].strip() for line in (ROOT / self.cells).read_text().splitlines()]
+                rows = [parse_line(row) for _, group in release_morning.again_rows(here.moved, filter(None, lines)) for row in group]
+                self.again, self.waits = here.again, here.due.get(self.cells, {})
+                self.pairs = [":".join(filter(None, (*row[1:4], row[4].get("beside")))) for row in rows]
         if blocked and not self.rehearse:
             raise Failed(None, job.EXIT_CONFIG, blocked)
         if self.args.dry_run:
@@ -645,7 +656,7 @@ class Firing:
         session, folder = self.collect(ended)
         words = self.close(session, folder)
         if self.new:
-            words += f"; on a release morning ({release_morning.names(self.state['release_morning'])})"
+            words += f"; on a release morning ({release_morning.said(self.state.get('release_morning'), self.state.get('release_again'))})"
         self.save(campaign=None, names=None, failures={}, since=None)
         return words, "" if self.rehearse else f"results/raw/{folder.name}"
 

@@ -145,6 +145,14 @@ def engine_files(tags):
     return files, broken
 
 
+def pairs(rows, names):
+    """The rows that these names mean (runtime:model:task, and :release for one beside the pinned row), with the pinned row of each beside
+    row; the anchor rows stay. None when no row of a new release is among them."""
+    found = [row for row in rows if ":".join(filter(None, (*row[:3], row[3].get("beside")))) in names]
+    old = {row[:3] for row in found if "beside" in row[3]}
+    return [row for row in rows if row in found or "beside" not in row[3] and (row[3].get("anchor") or row[:3] in old)] if old else []
+
+
 def of_models(rows, words):
     """The rows of the models whose id holds one of the words."""
     return [row for row in rows if any(word in row[1] for word in words.split(","))]
@@ -659,6 +667,8 @@ def main(argv=None):
     parser.add_argument("--over", type=int, default=0, metavar="MINUTES", help="with --steady: spread the passes over so long")
     parser.add_argument("--models", help="only the rows of models whose id holds one of these words, comma separated "
                                          f"(default with --steady and --rehearsal: {SMALLEST})")
+    parser.add_argument("--again", metavar="NAMES", help="only these rows, with the anchor rows: runtime:model:task, and :release "
+                                                         "for one of a new release, comma separated")
     parser.add_argument("--rehearsal", action="store_true")
     args = parser.parse_args(argv)
     cpu.OTHERS_LIMIT = 2.0 * os.cpu_count() if args.rehearsal else OTHERS_LIMIT   # a rehearsal may run beside anything
@@ -670,8 +680,10 @@ def main(argv=None):
         rows = read_cells(args.cells)
         if args.models or args.steady:
             rows = of_models(rows, args.models or SMALLEST)
+        if args.again:
+            rows = pairs(rows, args.again.split(","))
         if not rows:
-            raise ValueError(f"{args.cells}: no row of {args.models}")
+            raise ValueError(f"{args.cells}: no row of {args.again or args.models}")
         with alone(args.campaign) as waited:
             if args.fetch_only:
                 failed, able = fetch_all(rows)

@@ -3206,6 +3206,25 @@ had none, and the weekday then measures only what is missing. A release has one
 morning, and an engine one a week: its next release of that week waits for the
 weekday.
 
+**A second morning for a release that moved something.** One session does not
+decide a change, and the weekday's next list would be the second one a week
+later. So a release whose first session moved a row by 3 % or more in either
+direction, or cannot judge one, gets one more morning, at least twelve hours
+after it. The rule that says which rows are due is the phones'
+(`scripts/repeat_moved.py`). For each of them its pinned row runs too, and the
+pinned rows of the same model and task on the other engine and the other
+backends: an order between two engines stands only when both come from one
+session. On the PC they are a list of their own (`repeat`), the row that moved
+most first; what does not fit into the hours is left to the weekday. On the
+Linux machine they run with the anchor rows (`run_linux_week.py --again`), and
+even the whole list fits. The morning check says it when such a list did not
+reach main, since no other morning measures it again. `SESSION.json` names the
+release under `release_again`; such a list is no list of the week. When one of
+the machine's own slots comes first, it takes these rows along behind its own.
+A place without a history of its own cannot judge a release on one session, so
+there every release takes the second morning. A release that has become the
+pinned one in the meantime has no row beside it and waits for the weekday.
+
 **What the Windows PC runs on such a morning.** Both of its lists whole, with a
 release beside the pinned engine, take longer than the four hours between 08:30
 and 12:30. So a morning measures what shows the release's effect: in the
@@ -3260,7 +3279,11 @@ A failed release morning never counts among the three failures after which the
 weekly list waits for a person.
 
 `python3 scripts/test_release_morning.py` drives both machines through weeks
-with a release on each weekday.
+with a release on each weekday, to its first session and to its second. With the
+lines on main at 18:00 and the machine free, the second session of a release that
+moved starts after 38.5 hours on the PC and 35.5 on the Linux machine, whatever the
+weekday. Without the mornings it is a week after the first one.
+
 
 ## 24. Model files before a sitting
 

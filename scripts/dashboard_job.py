@@ -8190,7 +8190,7 @@ def device_sessions(schedule, rows, admitted, skip=(), lost=None):
     render_dashboard) or says that its list is only for the spread by chance: that
     list has run; its time is its last record's. Hand-run first passes
     count the same way as the job's own sittings; the autopilot's retake
-    sittings (`skip`: their SESSION.json names the retakes) do not, and neither
+    sittings and a machine's second release mornings (`skip`, regression_watch.retake_sitting_dirs) do not, and neither
     does a sitting that ended before its SESSION.json (cut_sitting). A run with
     no folder here or in the last commit covers no desk list. For a lab unit its
     summary row still counts to prevent a duplicate attempt. `lost` gets
