@@ -22,6 +22,7 @@ import time
 from unittest import mock
 
 import beside_failures  # noqa: E402
+import published_devices  # noqa: E402
 import release_road as rr
 import version_trigger_selftest as vts
 from version_trigger_selftest import CPU, GPU, commit, git, put, read
@@ -112,6 +113,8 @@ class World:
             for file in (SCRIPTS.parent / folder).glob("*.py"):
                 shutil.copyfile(file, root / folder / file.name)
         shutil.copyfile(SCRIPTS.parent / "android/phone-settings.json", root / "android/phone-settings.json")
+        (root / "devices").mkdir()
+        shutil.copyfile(SCRIPTS.parent / "devices/unpublished.tsv", root / "devices/unpublished.tsv")
         put(root / "scripts/data", "version_moves.json", dict(places=MOVES))
         recorded = put(temp, "recorded.json", vts.engine_pins(NEW))
         self.newest = put(temp, "newest.json", {"llama.cpp": "b100", "executorch": "v1.5.1", "mlx-swift": "0.33.0", "mlx-swift-lm": "3.33.0"})
@@ -368,6 +371,21 @@ def two_phones(w):
     schedule["devices"]["second"] = {**schedule["devices"]["phone"], "display": "Second"}
     w.push({SCHEDULE: schedule})
     git(w.top, "pull", "-q")
+
+
+@case()
+def phone_without_public_numbers(w):
+    """a phone whose numbers are not published gets its lines like every other, and the commit names it"""
+    named = published_devices.names()[0]
+    schedule = json.loads(w.on_main(SCHEDULE))
+    schedule["devices"]["phone"]["display"] = named
+    w.push({SCHEDULE: schedule})
+    git(w.top, "pull", "-q")
+    w.switch(beside_auto=["android"])
+    said = w.tick()
+    assert "went onto main" in said and w.beside() == 3, said
+    message = git(w.origin, "log", "-1", "--format=%B", "main")
+    assert f"Phone: {named}\n" in message, message
 
 
 @case()

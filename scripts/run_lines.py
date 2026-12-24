@@ -103,6 +103,11 @@ class Nights:
         import night_report as night
         self.job, self.night, self.now = job, night, now
         self.schedule = night.read_json(job.SCHEDULE, {})
+        import other_repository
+        hidden = other_repository.keys(job.ROOT)
+        if hidden:
+            self.schedule["devices"] = {k: v for k, v in self.schedule["devices"].items() if k not in hidden}
+            self.schedule["slots"] = [s for s in self.schedule.get("slots", []) if s.get("only") not in hidden]
         job.device_ids.merge(self.schedule["devices"])
         job.register_devices(self.schedule)
         since = datetime.datetime.strptime(first, "%Y-%m-%d").replace(tzinfo=datetime.timezone.utc).astimezone().replace(tzinfo=None)

@@ -427,6 +427,8 @@ class Probes:
         if self.tree is None:       # asked once for every checkout
             out = self.run(["git", "ls-tree", "-d", "--name-only", "origin/main", "results/raw/"])
             self.tree = None if out is None else {os.path.basename(p) for p in out.splitlines()}
+            if self.tree is not None and dashboard_post.other.route(ROOT):
+                self.tree.update(dashboard_post.other.folders(ROOT, switch_state(ROOT)[0].get("push_bench")))
         return None if self.tree is None else set(names) & self.tree
 
     def pins(self):
@@ -851,6 +853,9 @@ def parts_of(now, cut, rows, sessions, posts, plan, planned, lost, there, asked,
     out, good, named = [], collections.defaultdict(set), collections.defaultdict(set)
     posted, held = {n: p for p in posts for n in (p.get("dirs") or "").split()}, {x["what"]: x for x in waiting}
 
+    def where(k):
+        return "in the other repository" if k in dashboard_post.other.keys(ROOT) else "on main"
+
     def name(k, n, d):       # a run by hand has a campaign name of its own
         return plan[k]["tags"].get(d.get("cells")) or run_tag(n, d)
 
@@ -870,7 +875,7 @@ def parts_of(now, cut, rows, sessions, posts, plan, planned, lost, there, asked,
         if there is None:
             return next_of(n)
         if n in there:
-            return "nothing, what it has is on main"
+            return "nothing, what it has is " + where(k)
         if not d.get("admitted") or any(m != n and s.get("admitted") and s.get("device_key") == k and s.get("cells") == f and s["at"] > d["at"] for m, s in sessions.items()):
             return "nothing, it was measured since"
         return "nothing yet, its post waits or runs; when none comes, the next sheet names it"
@@ -890,7 +895,7 @@ def parts_of(now, cut, rows, sessions, posts, plan, planned, lost, there, asked,
                 held_in = min([of - out_of_it] * bool(out_of_it) + ([] if less is None else [have - less]), default=None)
                 share = "whole" if not of else f"not all of its {of} rows" if held_in is None else f"{max(held_in, 0)} of {of} rows" if held_in < of else f"all {of} rows"
                 out.append(f"{k} {name(k, n, d)}: kept, {share}{', a later firing measures the others again' if have < of else ''}, "
-                           + ("on main" if n in (there or ()) else f"not on main yet; next: {next_of(n)}")
+                           + (where(k) if n in (there or ()) else f"not {where(k)} yet; next: {next_of(n)}")
                            + (f"; kept back: {', '.join(back[:3])}{f' and {len(back) - 3} more' if len(back) > 3 else ''}" if back else ""))
                 continue
             words, cause = cut_words(r, sessions, n, d)
@@ -918,7 +923,7 @@ def parts_of(now, cut, rows, sessions, posts, plan, planned, lost, there, asked,
             good[k].add(f)
             named[k].add(f)
             have, of = rows_of(n, d)
-            out.append(f"{k} {name(k, n, d)}: kept, {f'{have} of {of} rows' if of else 'whole'}, on main; its sitting left no line in the ledger")
+            out.append(f"{k} {name(k, n, d)}: kept, {f'{have} of {of} rows' if of else 'whole'}, {where(k)}; its sitting left no line in the ledger")
     for k, files in planned.items():       # planned, and no sitting says anything of it
         rest = [f for f in files if f in plan[k]["left"] and f not in named[k]]
         if rest:
@@ -1871,7 +1876,17 @@ def held_now(schedule, now, sessions, rows, posts, probes, seen=(), top=None, cu
                                                   and s.get("device_key") == row["device"] and row["started"] <= s["at"] <= row["ended"])
         x = {"device": d.get("device_key"), "what": name, "since": d["at"], "next": "nothing before a person", "person": True}
         owed = post is None and top is None and next((o for o in job.owed_posts(d.get("device_key")) if f"results/raw/{name}" in o["dirs"]), None)
-        if owed and owed["tries"] < job.POST_TRIES:
+        route = dashboard_post.other.route(top or ROOT)
+        key = route and route.matches(d)
+        if key and not (post and re.search(r"=(HOLD|FAIL)\b", post.get("check") or "")):
+            if name in listed:
+                continue
+            owed = next((o for o in job.owed_posts(key) if f"results/raw/{name}" in o["dirs"]), None)
+            retry = owed and owed["tries"] < job.POST_TRIES
+            x.update(why="waiting for the other repository", person=not retry,
+                     next="the next firing tries again" if retry else "check the other repository and post again",
+                     step=here(f"python3 scripts/dashboard_post.py {raw(dirs)}", top))
+        elif owed and owed["tries"] < job.POST_TRIES:
             x.update(why="its post did not end", person=False, next="nothing, the next firing posts it by itself")
         elif post is None:
             ended = f": its sitting ended {row['verdict']}" if row and row["verdict"] != "OK" else ""
@@ -3001,6 +3016,7 @@ def build(schedule, now, probes, before=None, earlier=None):
     pages = [f"{len(mine)} posts: {len(held)} held by the session check, {sum((p.get('push_bench') or '').startswith('pushed') for p in mine)} pushed, "
              f"{len(built_now)} pages built, {len(out)} published" + (f" (last {out[-1]['at']:%m-%d %H:%M})" if out else ""),
              f"the page is of {datetime.datetime.fromtimestamp(built):%m-%d %H:%M}" if built else "the page's age was not read"]
+    pages += [f"{p['dirs']}: {p['push_bench']}" for p in mine if re.search("other repository|not published here", p.get("push_bench") or "")]
     pages += dict.fromkeys(f"marked by the session check, not held for it: {job.one_line(text, 300)}"
                            for p in mine for text in MARKED.findall(p.get("note") or ""))
     gone = probes.loaded(PAGE_JOB) is False and PAGE_JOB.rpartition(".")[2] not in job.local_path("timers_off").replace(",", " ").split()

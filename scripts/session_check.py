@@ -322,8 +322,9 @@ class Repo:
     """The git work tree that holds a set of campaign dirs: which files are tracked, which
     would be committed, the committed summary, the pin registries over time, the job logs."""
 
-    def __init__(self, top):
+    def __init__(self, top, away=False):
         self.top = top
+        self.away = away
         self._status = None
         self._history = None
         self._shas = {}
@@ -347,7 +348,8 @@ class Repo:
         return self._status
 
     def tracked_dirs(self):
-        return {p.split("/")[2] for p, m in self.status().items()
+        import other_repository
+        return (other_repository.folders(self.top) if self.away else set()) | {p.split("/")[2] for p, m in self.status().items()
                 if m == "tracked" and p.count("/") >= 3}
 
     def history(self, override=None):
@@ -359,6 +361,9 @@ class Repo:
             elif self.top:
                 rc, text = run(["git", "-C", self.top, "show", "HEAD:results/summary/device-runs.csv"])
             self._history = list(csv.DictReader(io.StringIO(text))) if text else []
+            if self.away and not override:
+                import other_repository
+                self._history = other_repository.history(self.top, self._history)
         return self._history
 
     def record_sha(self, source, raw):
@@ -483,9 +488,17 @@ class Repo:
 def repo_of(path, cache):
     rc, out = run(["git", "-C", path, "rev-parse", "--show-toplevel"])
     top = out.strip() if rc == 0 and out.strip() else None
-    if top not in cache:
-        cache[top] = Repo(top)
-    return cache[top]
+    import other_repository
+    route = other_repository.route(top)
+    away = bool(route and route.owns(path))
+    if (top, away) not in cache:
+        cache[top, away] = Repo(top, away)
+    repo = cache[top, away]
+    if away:
+        for file in other_repository.files(top, os.path.relpath(path, top)):
+            if repo.status().get(file) != "tracked":
+                repo.status()[file] = "untracked"
+    return repo
 
 
 # ---------------------------------------------------------------- one campaign dir

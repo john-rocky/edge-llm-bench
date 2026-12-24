@@ -987,6 +987,7 @@ class Road:
         import dashboard_post
         import version_trigger
         self.dp, self.vt = dashboard_post, version_trigger
+        self.other = dashboard_post.other.route(top)
         self.paths = self.local_paths()
         switch = os.path.join(top, "ops", "autopilot", "switch.json")
         self.sw, on = self.dp.load_switch(switch), self.dp.switches.read(switch).values     # this checkout's own file on top
@@ -1088,13 +1089,23 @@ class Road:
 
     def show(self, commit, path=None):
         """The text of a file in a commit (or of a blob), None when it is not there. Line ends stay as they are."""
-        p = subprocess.run(["git", "-C", self.top, "cat-file", "blob", f"{commit}:{path}" if path else commit], capture_output=True, env=self.dp.git_env())
-        return p.stdout.decode("utf-8") if p.returncode == 0 else None
+        route, repo = getattr(self, "other", None), self.top
+        if route and not route.lost and path and path.startswith("results/raw/") and path.split("/")[2] in self.other_names():
+            repo, commit = route.path, route.ref()
+        p = subprocess.run(["git", "-C", repo, "cat-file", "blob", f"{commit}:{path}" if path else commit], capture_output=True, env=self.dp.git_env())
+        text = p.stdout.decode("utf-8") if p.returncode == 0 else None
+        if route and path in (self.dp.other.SUMMARY, "results/summary/beside-failures.csv"):
+            return self.dp.other.table(self.top, path, text)
+        return text
 
     def fetch(self):
         self.gap()
         self.git("fetch", "-q", "--no-tags", "--no-write-fetch-head", "--refmap=", "origin", f"+refs/heads/main:{OWN_REF}",
                  what="cannot fetch origin/main")
+        if self.other and not self.other.lost and self.dp.other.origins(self.other.path):
+            self.dp.other.git(self.other.path, "fetch", "-q", "--no-tags", "origin")
+            self._other_names = self.dp.other.folders(self.top, True)
+            self._rows = (None,)
         return self.dp.rev(self.top, OWN_REF)
 
     # ------------------------------------------------------------ read
@@ -1722,7 +1733,7 @@ class Road:
                 if (self.dp.rev(self.top, f"{tip}:{name}"), self.dp.rev(self.top, f"{tree}:{name}")) != (before, after):
                     raise Held(f"{name} is not the file the patch was made from")
             self.beside_only(rel, tip, tree, set(blobs), over=request["beside"].get("over"))
-            phones = [p["display"] for p in request["beside"]["phones"].values() if p["lines"]]
+            phones = [p["display"] for k, p in request["beside"]["phones"].items() if p["lines"] and k not in self.dp.other.keys(self.top)]
             # every release gets the same sentences: a number stands behind a colon, a version behind the name of its runtime
             message = (f"Weekly lists: {rel.runtime} {rel.version} beside the pinned {request['pinned']}\n\n"
                        f"Lines: {request['beside']['twins']}. Files: {len(request['beside']['files'])}.\n"
@@ -1959,7 +1970,9 @@ class Road:
         import dashboard_job
         note, saved = self.dp.fast_forward(self.top, self.dp.branch_of(self.top), True, False,
                                            first=lambda commit: dashboard_job.does_not_start(commit, ["auto"]))
-        if saved:       # a sitting's rebuild of results/summary, as it was
+        if self.other:
+            self.dp.other.rebuild(self.top)
+        elif saved:       # a sitting's rebuild of results/summary, as it was
             self.dp.put_back(self.top, saved)
         if self.dp.git(self.top, "merge-base", "--is-ancestor", s["commit"], "HEAD")[0] != 0:
             self.events.append("this checkout does not have it yet" + (f" ({note})" if note else "") + ", the next firing of a night takes it")
@@ -2028,7 +2041,7 @@ class Road:
                 gone = [label for labels in builds.values() for label in labels]
                 commit = self.changed(tip, files, (
                     f"Weekly lists: {rel.runtime} {rel.version} " + (f"leaves the {platform} lists" if platform else "no longer runs beside the pin")
-                    + f"\n\nThe reason ({rel.runtime}): {why}.\n"
+                    + f"\n\nThe reason ({rel.runtime}): {by if self.other else why}.\n"
                     f"Lines: {lines}. Files: {len(found)}. The pinned lines and the records do not change.\n"
                     + (f"Its builds go too, no record names them: {', '.join(gone)}.\n" if gone else "")), tmp)
             self.beside_only(rel, commit, tip, {*files})        # read backwards it is lines beside the pin again, and nothing else
@@ -2051,6 +2064,15 @@ class Road:
 
     # ------------------------------------------------------------ follow
 
+    def other_names(self):
+        if not hasattr(self, "_other_names"):
+            self._other_names = self.dp.other.folders(self.top, True) if getattr(self, "other", None) else set()
+        return self._other_names
+
+    def campaigns(self, tip):
+        names = self.git("ls-tree", "-d", "--name-only", tip, "results/raw/").split("\n")[:-1]
+        return sorted(set(names) | {f"results/raw/{n}" for n in self.other_names()})
+
     def nights(self, rel, tip):
         """{phone: [(day, campaign or None, records of the release, launches of it that failed)]} since the lines landed, oldest
         first. The lists of one night are one entry, with the first one's campaign and the morning's day. Campaign None: a night whose
@@ -2058,7 +2080,7 @@ class Road:
         and no record."""
         phones = {k: {} for k, p in rel.request["beside"]["phones"].items() if p["lines"]}
         since = rel.step("landed")["at"][:10]
-        names = [n.rsplit("/", 1)[1] for n in self.git("ls-tree", "-d", "--name-only", tip, "results/raw/").split("\n")[:-1]]
+        names = [os.path.basename(n) for n in self.campaigns(tip)]
         records = {}
         for row in self.rows(tip):
             if of_release(row["engine_version"], rel.version) and f"__beside{rel.version}" in os.path.basename(row["source"]) \
@@ -2109,7 +2131,7 @@ class Road:
         about the release, and neither is a night of it. After NO_ROOM_NIGHTS in a row it is said, once for each phone."""
         import beside_guard
         since, seen = rel.step("landed")["at"][:10], {}
-        for name in self.git("ls-tree", "-d", "--name-only", tip, "results/raw/").split("\n")[:-1]:
+        for name in self.campaigns(tip):
             if os.path.basename(name)[:10] < since or not name.endswith("-android"):
                 continue
             session = json.loads(self.show(tip, f"{name}/SESSION.json") or "{}")
@@ -2786,8 +2808,11 @@ class Road:
             return
         self.gap()
         try:
-            p = subprocess.run([sys.executable, "-B", os.path.expanduser(tool), "--repo", page["repo"], "--bench", self.top], timeout=1800,
-                               stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+            with (tempfile.TemporaryDirectory() if self.other else contextlib.nullcontext(self.top)) as bench:
+                if self.other:      # the page is made from the committed tables, not from those on this disk
+                    self.dp.other.git(self.top, "clone", "-q", "--shared", "--single-branch", self.top, bench)
+                p = subprocess.run([sys.executable, "-B", os.path.expanduser(tool), "--repo", page["repo"], "--bench", bench], timeout=1800,
+                                   stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
             rc, out = p.returncode, p.stdout
         except (OSError, subprocess.TimeoutExpired) as e:
             rc, out = type(e).__name__, ""

@@ -383,6 +383,14 @@ lab-unit sitting, its owner writes this, or only the keys wanted:
 | `first_night_minutes` | the minutes the first nights of a new version have on a phone, before the week's lists, to measure its pairs whose list has run this week (docs/dashboard-recurring-job-v1.md §20); 180 is meant; a phone with `first_night_minutes` in its entry of ops/dashboard-v1/schedule.json has those instead (the Galaxy S26 and the Pixel 8a: 120) | 0: a line that came into a list after its run waits for the next week |
 | `first_day_minutes` | the minutes of one block by day, on the day a new version's lines come onto `main`, to measure the same pairs without waiting for the night; it needs hours that wait for a release and a program that knows the phone's bookings (docs/dashboard-recurring-job-v1.md §20); 180 is meant; the Galaxy S26 and the Pixel 8a have 120 in ops/dashboard-v1/schedule.json | 0: the pairs have their first night |
 
+In the checkout’s own file, `"other_repository": {"path": "~/some/clone", "devices": ["KEY"]}` sends the runs of
+each listed schedule key to a separate Git checkout. The same checks run here. The folders stay here for planning,
+but only the other checkout commits them and builds its own summary. With `push_bench` on it pushes to its own
+`origin` if it has one. If the post fails, or the place is not usable, only these runs wait for another try. A key that
+the schedule does not have turns everything off, as any mistake in this file does. A checkout that already holds runs
+needs their tables before its first post: `python3 scripts/other_repository.py ~/some/clone` writes them there, and
+you commit them. Without them the new runs wait, and the post says so.
+
 **What is on here.** `./bench autopilot --switches` prints each key, its value and the file that set it, and runs
 nothing. `python3 scripts/switches.py --own push_bench,push_page` exits 0 only when the checkout's own file turns
 each of these on; `--checkout <dir>` reads another checkout.

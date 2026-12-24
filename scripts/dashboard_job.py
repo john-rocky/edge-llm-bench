@@ -2338,6 +2338,9 @@ def night_began(schedule, args):
         due = next_firing(slot_times(schedule, args.only), at - NIGHT_LATE)
         if args.dry_run or os.path.abspath(args.schedule) != SCHEDULE or not due or due > at:
             return
+        import other_repository
+        if args.only in other_repository.keys(ROOT):
+            return
         path = os.path.join(LOG_DIR, NIGHT_BEGAN)
         with open(f"{path}.{os.getpid()}", "w") as fh:
             fh.write(at.isoformat(timespec="seconds") + "\n")
@@ -4823,17 +4826,27 @@ def load_rows(path=None):
     """The summary's rows, plus those of the job's own sittings of the last days that it does not hold: its rebuild
     waits for this host's measurement window (after_phone), and a firing that is ended before it leaves none."""
     path = SUMMARY_CSV if path is None else path
-    if not os.path.exists(path):
+    import other_repository
+    if os.path.exists(path):
+        with open(path) as fh:
+            rows = list(csv.DictReader(fh))
+        if path != SUMMARY_CSV:
+            return rows
+        built = os.stat(path).st_mtime
+    elif path == SUMMARY_CSV and other_repository.route(ROOT):
+        rows, built = [], 0
+    else:
         return []
-    with open(path) as fh:
-        rows = list(csv.DictReader(fh))
-    if path != SUMMARY_CSV:
-        return rows
-    known, built = {r["campaign"] for r in rows}, os.stat(path).st_mtime
+    known = {r["campaign"] for r in rows}
+    missing = other_repository.missing(ROOT, known)
     raw = os.path.join(ROOT, "results", "raw")
     since = (datetime.date.today() - datetime.timedelta(days=UNSUMMARIZED_DAYS)).isoformat()
     for name in sorted(os.listdir(raw)) if os.path.isdir(raw) else ():
         rel_path = f"results/raw/{name}"
+        if rel_path in missing:
+            if not os.path.exists(os.path.join(raw, name, "compare.json")):
+                rows.extend(campaign_rows(rel_path))
+            continue
         if "-dashboard-v1-" not in name or name < since:
             continue
         try:
@@ -4948,7 +4961,10 @@ def tracked_campaign_dirs():
     """The campaign dirs that origin/main tracks, with push_bench off the index (dashboard_post.public_dirs), or None if Git cannot
     list them."""
     import dashboard_post as post
-    names = post.public_dirs(ROOT, post.load_switch(os.path.join(ROOT, post.SWITCH_REL))["push_bench"])
+    push = post.load_switch(os.path.join(ROOT, post.SWITCH_REL))["push_bench"]
+    names = post.public_dirs(ROOT, push)
+    if names is not None:
+        names.update(post.other.folders(ROOT, push))
     if names is None:
         log("WARN could not list tracked campaigns in results/raw; using unfiltered admission references")
     return names
@@ -6124,7 +6140,7 @@ def move_forward(cut, unread, left):
     branch = post.branch_of(ROOT)
     on = post.load_switch(os.path.join(ROOT, "ops", "autopilot", "switch.json"))["push_bench"]
     note, saved = post.fast_forward(ROOT, branch, on, False, first=does_not_start)
-    if saved or cut:        # they were built here: again on what main brought, with the runs that lie here and are on no main yet
+    if saved or cut or post.other.route(ROOT):        # they were built here: again on what main brought, with the runs that lie here and are on no main yet
         summary_again()
     rc, out = left()
     if (rc, out) == (0, "0\n"):
@@ -6344,6 +6360,10 @@ def owed_posts(key):
         until += ["refs/remotes/origin/main"] * switches.read(SWITCH).values["push_bench"]
 
     def open_still(rel):
+        import other_repository
+        elsewhere = other_repository.owed(ROOT, rel, len(until) > 1)
+        if elsewhere is not None:
+            return elsewhere and os.path.isdir(os.path.join(ROOT, rel))
         return os.path.isdir(os.path.join(ROOT, rel)) and not all(subprocess.run(
             ["git", "-C", ROOT, "ls-tree", "--name-only", rev, "--", rel], capture_output=True, text=True).stdout.strip() for rev in until)
     try:
@@ -6368,7 +6388,7 @@ def own_up(key):
     told = {d for r in post.ledger_rows(ROOT) if r.get("bench_commit") for d in (r.get("dirs") or "").split()}
     for dirs in tried:
         names = [os.path.basename(d) for d in dirs]
-        rc, sha = post.git(ROOT, "log", "-1", "--format=%H", "--", *dirs)
+        rc, sha = post.git(post.other.destination(ROOT, dirs[0]), "log", "-1", "--format=%H", "--", *dirs)
         if dirs in owed or told & set(names) or rc != 0 or not sha.strip():
             continue
         now = time.strftime("%F %T")
