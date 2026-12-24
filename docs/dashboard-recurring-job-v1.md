@@ -2708,6 +2708,11 @@ until the weekly run comes round. With `repeat_minutes` in
 `ops/autopilot/switch.local.json` (0 as committed: off) a phone's own firing measures
 it again on the next night that has room. `scripts/repeat_moved.py` holds the rule.
 
+The Windows PC, the Linux machine and the Mac ask the same function,
+`repeat_moved.due`, about the pairs in their weekly lists. They ask without
+the phones' extra requests. Their time comes from the machine's own schedule
+(§23). The phones' switch and minutes have no bearing on it.
+
 **Which rows.** A row of the phone's weekly lists whose runtime has a newer version
 that was measured
 
@@ -3202,9 +3207,10 @@ off again.
 `SESSION.json` says what a list measured (`releases`) and for which release a
 morning was taken (`release_morning`); of an older session the records say it.
 The list runs, old and new in turn. It is the week's list when the week
-had none, and the weekday then measures only what is missing. A release has one
-morning, and an engine one a week: its next release of that week waits for the
-weekday.
+had none, and the weekday then measures only what is missing. An engine
+gets one first morning a week. Its next release that week waits for the weekday. A first and a second session of different releases can
+share one morning. Both kinds together can take the machine twice a week
+outside its usual slots.
 
 **A second morning for a release that moved something.** One session does not
 decide a change, and the weekday's next list would be the second one a week
@@ -3225,7 +3231,7 @@ A place without a history of its own cannot judge a release on one session, so
 there every release takes the second morning. A release that has become the
 pinned one in the meantime has no row beside it and waits for the weekday.
 
-**What the Windows PC runs on such a morning.** Both of its lists whole, with a
+**What the Windows PC runs on a first morning.** Both of its lists whole, with a
 release beside the pinned engine, take longer than the four hours between 08:30
 and 12:30. So a morning measures what shows the release's effect: in the
 1,024 / 256 list and in the short chats, the release's rows and the pinned rows
@@ -3284,6 +3290,30 @@ lines on main at 18:00 and the machine free, the second session of a release tha
 moved starts after 38.5 hours on the PC and 35.5 on the Linux machine, whatever the
 weekday. Without the mornings it is a week after the first one.
 
+
+### A release sitting on the Mac
+
+The Mac shares the timing queue with its weekly parts. With
+`"release_sitting": {"hours": 1, "a_week": 3}` in its device entry, a
+release can have a sitting even after the week's last part. Leave the key
+out to keep the weekly plan alone. See [the Mac queue](weekly-mac.md) for
+the setup and the hours.
+
+For each pair the Mac runner records in `beside_pairs.json`, the first
+session is still due until an admitted session has `counts` true for that
+capture and release. A part due within a day brings the pair itself. If the
+part ran already or comes later, the pair goes ahead of the open parts.
+The rows that moved (§20) can come back after twelve hours. A sitting for
+those alone goes behind the open parts. Within each set the first tables on
+the page go first. A release sitting counts towards no weekly part. Its
+numbers and failures reach the same summary files and the release's
+`NUMBERS.md` through the usual post.
+
+The morning check gives each switched-on computer one line with the releases
+waiting for a first or second session and the next time the schedule allows.
+A booking or an earlier entry in the queue can delay it. A Mac pair that
+ended twice without a number, or that two sessions leave open, goes back to
+its weekly part. The check names it once, on the morning after.
 
 ## 24. Model files before a sitting
 

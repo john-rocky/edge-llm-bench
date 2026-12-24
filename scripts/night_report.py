@@ -2496,6 +2496,96 @@ def versions(rows, sessions, devices, plan, now, cut, lines, found, off, came=()
     return [ln for tag, got in sorted(out.items()) for ln in [*got, f"{tag}: next: {turn[tag]}"]], calls
 
 
+def release_mornings(schedule, key, dev, now):
+    """The machine's next chance at each release, including a wait for its own weekday."""
+    import release_morning as morning
+    if dev["platform"] == "windows":
+        import windows_week as pc
+        named = {p["cells"]: pc.releases_of(pc.windows_rows(pc.ROOT / p["cells"])) for p in job.device_parts(dev)}
+    else:
+        import linux_week
+        named = {p["cells"]: linux_week.named_releases(p["cells"]) for p in job.device_parts(dev)}
+    weekly = job.slot_times(schedule, key)
+    times = weekly + job.release_mornings(schedule, key)
+    at = job.next_firing(times, now.astimezone())
+    if not at:
+        return "no morning scheduled"
+    here = morning.Morning(schedule, key, dev, named, at)
+    first = {(rt, t) for new in here.due.values() for rt, tags in new.items() for t in tags}
+    second = {(rt, t) for rt, tags in here.again.items() for t in tags}
+    own = job.next_firing(weekly, now.astimezone())
+    if len(here.tried()) >= morning.MORNINGS:
+        at = own
+    elif here.extra() and len(here.taken()) >= morning.TAKEN:
+        monday = job.week_start(at) + datetime.timedelta(days=7)
+        at = min(own, job.next_firing(times, monday - datetime.timedelta(minutes=1)))
+    out = []
+    for rt, t in sorted(first):
+        when = at if t in here.asks.get(rt, ()) else own
+        out.append(f"{rt} {t} first {when:%a %m-%d %H:%M}")
+    out += [f"{rt} {t} second {at:%a %m-%d %H:%M}" for rt, t in sorted(second)]
+    return ", ".join(out)
+
+
+def mac_releases(schedule, key, dev, now, cut, known):
+    """The next shared firing that can queue each pair. The stacker may get there first."""
+    import release_sitting as mac
+    times = job.slot_times(schedule)
+    at = job.next_firing(times, now.astimezone())
+    if not at:
+        return "no shared firing scheduled"
+    sessions = job.device_sessions({"devices": {key: dev}}, known["rows"], known["admitted"], known["skip"])[key]
+    _, todo, _ = job.week_state(schedule, dev, sessions, known["session_cells"], job.week_start(at), known["session_gate"])
+    turns = {}
+    turn = at
+    weekly_tags = {p["tag"] for p in dev["parts"]}
+    for tag in todo:
+        if tag not in weekly_tags:
+            continue
+        turns[tag] = turn
+        turn = job.next_firing(times, turn)
+    plan = mac.due(job, schedule, key, dev, at, (), known["rows"], known["admitted"])
+    if len(plan.days) >= dev["release_sitting"]["a_week"]:
+        at = job.next_firing(times, job.week_start(at) + datetime.timedelta(days=7) - datetime.timedelta(minutes=1))
+    elif f"{at:%F}" in plan.days:
+        at = job.next_firing(times, at.replace(hour=23, minute=59))
+    out, programs, models = [], {}, {}
+    ahead = False
+    for pair in plan.first + plan.second:
+        c = pair.cell
+        name = f"{c['runtime']} {c['opts']['beside']}"
+        weekly = turns.get(pair.part["tag"])
+        if not pair.second and weekly and weekly <= at + datetime.timedelta(days=1):
+            words = f"first with part {pair.part['tag']} {weekly:%a %m-%d %H:%M}"
+        else:
+            why = mac.missing(job, dev, pair, programs, models)
+            when = max(at, turn) if pair.second and not ahead else at
+            if not pair.second and not why:
+                ahead = True
+            words = "second" if pair.second else "first"
+            words += f" waits ({job.one_line(why)})" if why else f" in the queue {when:%a %m-%d %H:%M}"
+        out.append(f"{name} {words}")
+    for pair, since, why in plan.left:
+        c = pair.cell
+        if cut < since <= now:
+            out.append(f"{c['model_id']} {c['base_arm']} {c['task']} {c['opts']['beside']} {why}, left to part {pair.part['tag']}")
+    return ", ".join(dict.fromkeys(out))
+
+
+def computer_releases(schedule, now, cut, known):
+    """One line per computer that takes releases outside its week."""
+    out = []
+    for key, dev in schedule["devices"].items():
+        if dev.get("release_sitting"):
+            what = each(f"{key} release sitting", mac_releases, schedule, key, dev, now, cut, known, other="cannot read the pairs")
+        elif (dev.get("release_mornings") or {}).get("on"):
+            what = each(f"{key} release mornings", release_mornings, schedule, key, dev, now, other="cannot read the lists")
+        else:
+            continue
+        out.append(f"{key} releases: {what or 'none waiting'}")
+    return out
+
+
 def older_answers(rows, cut, before=None):
     """A pair has one final ledger line. Only the first sheet after it carries the answer."""
     return [r["words"] for r in rows if r["device"].startswith("older-") and r["ended"] >= cut and (not before or r["ended"] > before)]
@@ -3518,6 +3608,7 @@ def build(schedule, now, probes, before=None, earlier=None):
     apps, alerts = each("the iPhone apps", iphone_apps, devices, now, other=([], []))
     block += apps
     findings += alerts
+    block += computer_releases(schedule, now, before or cut, known)
     blocked_mornings = each("the release mornings of a computer", lambda: getattr(job, "release_mornings_off", lambda _: {})(schedule), other={})
     findings += [Finding(f"mornings:{k}", True, f"{k}: its mornings for a new release are switched on, and not all they need is in place: {begin(why, 300)}", look("ops/dashboard-v1/schedule.json"), "off",
                          "put in place what is missing, or switch release_mornings of that device off there") for k, why in blocked_mornings.items()]

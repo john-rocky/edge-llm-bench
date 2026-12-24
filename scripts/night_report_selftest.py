@@ -284,6 +284,72 @@ def forecast_now_cases(nr):
            "one that owes them comes first") + f" ({nights})")
 
 
+def computer_release_cases(nr):
+    """The sheet names the next try on each computer, and a pair left to the week only once."""
+    import linux_week
+    import release_morning
+    import release_sitting
+    import windows_week
+    w = Week(nr, files=1)
+    for key, platform, hour in (("desk", "mac", "02:00"), ("pc", "windows", "08:30"), ("box", "linux", "05:30")):
+        path = f"matrices/{key}.cells"
+        line = f"{platform} llama.cpp org/x short-chat"
+        w.write(path, f"{line}\n{line} beside=b99999\n")
+        dev = dict(platform=platform, display=key, identifier=key, expected_hours=1,
+                   parts=[dict(tag="a", cells=path, expected_hours=1)])
+        w.schedule["devices"][key] = dev
+        if key == "desk":
+            dev.update(queue={"lane": "desk", "mem_gb": 1})
+        else:
+            dev.update(release_mornings=dict(on=True))
+            w.schedule["slots"].append(dict(at=hour, only=key, device="auto", weekday="fri"))
+            w.session(key, "a", at(-2), at(-2, "09:30"), cells=path, releases={"llama.cpp": ["b1"]})
+    def lines():
+        return [s for s in w.facts(at(2))["versions"] if " releases: " in s]
+    new = {"llama.cpp": ["b1", "b99999"]}
+    moved = types.SimpleNamespace(new="linux llama.cpp org/y short-chat beside=b99998", release="b99998")
+    with mock.patch.object(linux_week, "named_releases", return_value=new), \
+            mock.patch.object(windows_week, "windows_rows", return_value=[]), \
+            mock.patch.object(windows_week, "releases_of", return_value=new), \
+            mock.patch.object(release_morning, "moved", return_value=[moved]), \
+            mock.patch.object(release_sitting, "missing", return_value=""):
+        machines = ["pc releases: llama.cpp b99999 first Thu 03-05 08:30, llama.cpp b99998 second Thu 03-05 08:30",
+                    "box releases: llama.cpp b99999 first Thu 03-05 05:30, llama.cpp b99998 second Thu 03-05 05:30"]
+        got = lines()
+        ok(got == machines, f"one line per machine with both mornings, none for a Mac without the switch ({got})")
+        dev = w.schedule["devices"]["desk"]
+        dev["release_sitting"] = {"hours": 1, "a_week": 3}
+        got = lines()
+        ok(got == ["desk releases: llama.cpp b99999 first with part a Thu 03-05 02:00", *machines],
+           f"a Mac's next part brings its pairs ({got})")
+        for day in (0, 1):
+            folder = w.session("desk", "release", at(day), at(day, "10:00"), cells=f"logs/dashboard-job/release-{at(day):%F}-desk.cells")
+            w.rows.pop()     # neither attempt gave a summary row
+            pair = dict(slug="llama_cpp_org_x_short-chat", tag="b99999", counts=False)
+            w.write(f"results/raw/{folder}/beside_pairs.json", json.dumps(dict(pairs=[pair])))
+        got = lines()
+        ok(got == ["desk releases: org/x llama.cpp short-chat b99999 twice without a number, left to part a", *machines]
+           and "twice" not in nr.mac_releases(w.schedule, "desk", dev, at(3), at(2), nr.known_now()),
+           f"two refusals go back to the part, named only on the morning after the second ({got})")
+        w.write(f"results/raw/{folder}/beside_pairs.json", json.dumps(dict(pairs=[dict(pair, counts=True)])))
+        repeat = types.SimpleNamespace(new="mac llama.cpp org/x short-chat beside=b99999", old="mac llama.cpp org/x short-chat")
+        with mock.patch.object(release_sitting.repeat_moved, "due", return_value=[repeat]):
+            got = lines()
+            ok(got == ["desk releases: llama.cpp b99999 second in the queue Fri 03-06 02:00", *machines],
+               f"the next open part goes before a second session ({got})")
+            dev["release_sitting"]["a_week"] = 2
+            got = lines()
+            ok(got == ["desk releases: llama.cpp b99999 second in the queue Mon 03-09 02:00", *machines],
+               f"after the last sitting of the week the next one waits for Monday ({got})")
+            other = w.session("desk", "a", at(1, "11:00"), at(1, "12:00"), cells="matrices/desk.cells")
+            w.rows.pop()
+            w.write(f"results/raw/{other}/beside_pairs.json", json.dumps(dict(pairs=[dict(pair, counts=True)])))
+            got = lines()
+            ok(got == ["desk releases: org/x llama.cpp short-chat b99999 still open after two sessions, left to part a", *machines]
+               and "two sessions" not in nr.mac_releases(w.schedule, "desk", dev, at(3), at(2), nr.known_now()),
+               f"what two sessions leave open goes back to the part, named once ({got})")
+
+
 def machine_repeat_cases(nr):
     """What moved with a release is measured once more on one morning of a machine of its own (scripts/release_morning.py). Nothing measures it
     after that, so a list of it that is not on main is a person's; and it is no list of the week."""
@@ -4528,7 +4594,7 @@ def main():
         import night_report as nr
         assert nr.ROOT == tmp == nr.job.ROOT, (nr.ROOT, nr.job.ROOT)
         nr.load_sessions = (lambda real: lambda *a, **k: {n: Record(d) for n, d in real(*a, **k).items()})(nr.load_sessions)
-        cases = (week_cases, machine_repeat_cases, machine_cases, forecast_now_cases, for_now_case, beside_cases, held_repeat_cases, firing_cases, gone_list_cases, cause_cases, main_cases, page_off_cases, public_files_cases, asked_programs_cases, switch_cases, for_ever_cases, own_turn_cases, too_long_cases, shared_firing_cases, held_row_cases, later_post_cases, versions_block_cases, upstream_cases, follow_cases, newer_cases, one_event_cases, standing_cases, no_room_cases, unread_cases, silent_cases, pair_cases, closing_cases, own_lists_cases, one_cause_cases, left_out_cases, new_lists_cases, missing_setup_cases, release_cases, release_watch_cases, untold_cases, program_cases, phone_cases, call_cases, call_deadline_cases, sheet_cases, job_cases, second_firing_cases, cut_night_cases, clone_cases, guard_cases, unanswered_cases, under_way_cases, other_runs_cases, one_state_cases, join_cases, count_cases, besides_cases, typed_cases, cloud_cases, stands_once_cases, passed_cases, cut_list_cases, together_cases, left_row_cases, failed_run_cases, young_cut_cases, record_name_cases)
+        cases = (week_cases, computer_release_cases, machine_repeat_cases, machine_cases, forecast_now_cases, for_now_case, beside_cases, held_repeat_cases, firing_cases, gone_list_cases, cause_cases, main_cases, page_off_cases, public_files_cases, asked_programs_cases, switch_cases, for_ever_cases, own_turn_cases, too_long_cases, shared_firing_cases, held_row_cases, later_post_cases, versions_block_cases, upstream_cases, follow_cases, newer_cases, one_event_cases, standing_cases, no_room_cases, unread_cases, silent_cases, pair_cases, closing_cases, own_lists_cases, one_cause_cases, left_out_cases, new_lists_cases, missing_setup_cases, release_cases, release_watch_cases, untold_cases, program_cases, phone_cases, call_cases, call_deadline_cases, sheet_cases, job_cases, second_firing_cases, cut_night_cases, clone_cases, guard_cases, unanswered_cases, under_way_cases, other_runs_cases, one_state_cases, join_cases, count_cases, besides_cases, typed_cases, cloud_cases, stands_once_cases, passed_cases, cut_list_cases, together_cases, left_row_cases, failed_run_cases, young_cut_cases, record_name_cases)
         for case in [c for c in (*cases, cloud_import_cases, iphone_app_cases) if c.__name__ in sys.argv[1:] or not sys.argv[1:]]:
             print(f"-- {case.__name__}")
             case(nr)

@@ -306,6 +306,11 @@ about the pin names the missing run only where the schedule asks for pairs and t
 The Windows PC gets a round of its own when the switch names it and the release's program is on record in
 `windows/engine-pins.json`. A program that comes days later brings its lines then; nothing waits for it. The Linux machine gets
 one the same way, with its programs in `ops/linux-engines.json`.
+
+How soon, with the extra sessions switched on and room in the schedule: Android phones and the Mac measure a new
+release on the next free night and what moved on the night after, the Windows PC and Linux on their next free
+mornings, and the iPhone after its list of the morning, as soon as its second app is built.
+
 `drop RELEASE` takes the lines of all rounds out, with `--platform mac` those of one platform alone.
 When it could not push (`push_bench` off, hours without a push) it says `NOT taken out` and ends with 1: type it again.
 A round that has nothing to run is prepared again only after main changed outside `results/`.

@@ -70,6 +70,47 @@ logs or other incidental writes. Dry runs use recorded file sizes, catalog
 estimates or staged file sizes and report unknown sizes when offline information
 is insufficient.
 
+## A sitting for releases
+
+1. Set up the weekly job and its timing queue as below. Keep the same
+   `quiet_lock` and queue in both checkouts if the shared firing runs elsewhere.
+2. Install the pinned program and the matching second programs in the measuring
+   checkout. Run `./bench setup mac --beside TAG` for a published one, or
+   follow [the build steps](../releases/README.md) for a local build. Prefetch
+   the models of the weekly parts first. A missing program or model leaves a
+   line saying why the pair waits. The weekly list can still run.
+3. Add `"release_sitting": {"hours": 1, "a_week": 3}` to
+   `devices.m4max` in `ops/dashboard-v1/schedule.json`. The key is absent
+   by default. Check `./bench dashboard-job m4max --dry-run --no-retake`.
+   Once the schedule and lists are on main, check
+   `WEEKLY_MAC_DRY=1 bash scripts/weekly_mac/stack.sh` too.
+
+Either the stacker or the shared firing can queue the part called `release`.
+Both check the queue under the same lock. The entry is
+`weekly-mac-part-release` or the shared job with `--part release`. The job
+checks again at the head of the queue. It writes
+`logs/dashboard-job/release-<day>-m4max.cells` with the anchor rows and
+whole pairs of lines copied from the parts. LiteRT-LM, llama.cpp and MLX
+Swift use this two-program run. ExecuTorch and MLX-LM keep their ordinary
+weekly rows. A first pair goes ahead of open parts unless its own part is
+due within a day. A sitting of second sessions alone comes after them.
+
+Allow five minutes for anchors and a pinned row's share of its part's hours
+for each turn, including the first pinned run. The extra turns also have
+to fit in the part's `beside_minutes`. One sitting a day and three a week
+give at most 180 planned minutes a week with these settings, and none in a
+week without a release. Both ways in hold the queue for a quarter more than
+the hours, here 75 minutes. A pair gets two counted sessions at most this way,
+those of its part included. What is open then waits for its part, and the
+morning check says so once.
+
+In a queue that goes by numbers, `"numbers": [1, 2]` in `release_sitting`
+gives an entry with a first session the number 1 and one of second sessions
+alone the number 2. `"number"` in the device's `queue` is the number of the
+weekly entries, from the stacker and from the shared firing. Each gets it with
+the queue's `number ID N` right after `add`, which prints the ID. An entry that
+misses its number stays in the queue with a line saying so.
+
 ### Rows left out
 
 `BENCH_PREFETCH_MAX_FETCH` is the most a sitting may download, in bytes, all its files
@@ -149,7 +190,7 @@ globbing.
 | `WEEKLY_MAC_WORKTREE` | stack, part | Dedicated job checkout/worktree with `origin/main`. It needs `push_bench` true in its own `ops/autopilot/switch.local.json` (`docs/dashboard-autopilot-v1.md` §3): without it the results stay there and the next part stops at the unpushed commit. |
 | `WEEKLY_MAC_LOG` | stack, part | Log file. Its parent directory must exist and be writable; it also holds `notify-fallback.txt` and `held/` retake archives. |
 | `WEEKLY_MAC_PYTHON` | stack, part | Python interpreter for the dashboard job, post and model prefetch. Install `huggingface_hub` in this environment. |
-| `WEEKLY_MAC_QUEUE_CMD` | stack | Command accepting `add --lane ... --label ... --hold-max ... -- <command> ...` and the existing queue arguments. |
+| `WEEKLY_MAC_QUEUE_CMD` | stack | Command accepting `add --lane ... --label ... --hold-max ... -- <command> ...` and the existing queue arguments, and `number ID N` where the schedule gives numbers. |
 | `WEEKLY_MAC_QUEUE_LANE` | stack | Value passed to the queue tool's `--lane` argument. |
 | `WEEKLY_MAC_QUEUE_FILE` | stack | Readable queue JSONL: `add` records with `id`, `label` and `cmd` (the command's arguments), `state` records with `id` and `state`. The last state wins, defaulting to `queued`. A queued or running `dashboard-job m4max ... --part TAG` of the nightly job counts as this part: neither it nor its rungs are queued beside it. |
 | `WEEKLY_MAC_WAIT_CMD` | stack, except dry mode | Command accepting `--max-wait 7200 --poll 30 -- <command> ...`. Wait for benchmark timing to be idle, polling every 30 seconds for up to 7200 seconds, then run the supplied argument vector and return its status. Return a nonzero status on timeout. |
