@@ -24,6 +24,13 @@ measurements counts once: with the share of its choices whose runs do not overla
 limit. The limit is the smallest whole percent (a swing) that no more than changed.THIN_WRONG of the pairs pass, twice
 changed.ONE_NIGHT at least. A kind of machine with fewer pairs than one wrong one could be counted in has no limit of its own.
 
+Where two versions run in turns on a phone of the bench, one launch of each beside the other, the pairs of launches can say more than
+the two sides as a whole. How far neighbouring launches of ONE version lie apart in one session is counted for that (neighbours), per
+device, processor, runtime, prompt length and speed, and for every way of measuring by itself (lab_pairs.way): neither built a file
+cache, no more than 3 hours lie between them, and neither is known to have begun below a free clock. The file does not hold these
+counts and nobody has to run anything for them: a page that shows two versions counts them from the records when it is built, and
+changed.turns_limit reads a limit from the nights before the session that is judged. This tool prints where they stand.
+
 A phone of the device lab counts under its own name ("... (DDP ...)"), apart from the bench's own phone of that model: it is
 another unit of the model each time.
 
@@ -51,8 +58,9 @@ import measured_files  # noqa: E402
 import run_flags  # noqa: E402
 from bench_common import launch_rows  # noqa: E402
 from build_summary import keyed_jsonl  # noqa: E402
-from regression_watch import load_admission  # noqa: E402
+from regression_watch import harness_of, load_admission  # noqa: E402
 from render_dashboard import ctx_key  # noqa: E402
+import lab_pairs  # noqa: E402
 from render_leaderboard import arm_row, headline_regime, run_values  # noqa: E402
 
 SETTINGS = ("engineCommand engineBuild cpuAffinity cpusAllowedList chatMode chatTemplate contextTokens contextBudget "
@@ -62,6 +70,7 @@ SETTINGS = ("engineCommand engineBuild cpuAffinity cpusAllowedList chatMode chat
 MOMENT = datetime.datetime(2026, 1, 1)      # one measurement alone is one night, whatever its hour
 METRICS = (("prefill", "prefill_tps"), ("decode", "decode_tps"))
 THIN_METRICS = (*METRICS, ("memory", "mem_peak_mb"))
+Row = collections.namedtuple("Row", "campaign device arm version artifact model file task context stamp beside")
 
 
 def timestamp(row):
@@ -219,6 +228,103 @@ def thin_limits(pairs_of):
     return out
 
 
+def begun(*launches):
+    return [lab_pairs.free(x["starts"]) for x in launches]
+
+
+def phone_rows(root, until=None, since=None):
+    """[(what a row is, its launches, oldest first)] for every row in every session of a phone of the bench. A launch's number is the middle
+    one of its counted runs."""
+    if not os.path.exists(os.path.join(root, "results", "summary", "device-runs.csv")):
+        return []
+    admitted, records, cells, out = load_admission(root), Records(root), collections.defaultdict(dict), []
+    with open(os.path.join(root, "results", "summary", "device-runs.csv"), newline="") as fh:
+        for r in csv.DictReader(fh):
+            if r["platform"] == "android" and "(DDP" not in r["device"] and admitted.get(r["campaign"], True) and compared(r) \
+                    and changed.runtime(r["runtime"]) and (since or "") <= r["timestamp"][:10] <= (until or "9"):
+                key = Row(r["campaign"], r["device"], r["runtime"], r["engine_version"], r["engine_artifact"], r["model_id"], r["model_file"],
+                          r["task"], ctx_key(r["context_tokens"]), harness_of([r]), "_beside" in os.path.basename(r["source"]))
+                try:
+                    started = (records.of(r).get("conditions") or {}).get("launchID") or r["timestamp"]
+                except (OSError, ValueError, KeyError):      # a record that is cut off or not there: it is left out here, too
+                    continue
+                cells[key].setdefault(started, []).append(r)
+    for key, launches in cells.items():
+        regime = headline_regime("android", key.task, arm_row([r for rows in launches.values() for r in rows]))
+        ran = []
+        for rows in sorted(launches.values(), key=lambda rows: min(map(timestamp, rows))):
+            raw = [records.of(r) for r in rows]
+            one = raw[0]
+            ran.append(dict(at=min(map(timestamp, rows)), way=lab_pairs.way(one), reply=lab_pairs.reply(one), own_folder=lab_pairs.own_folder(one),
+                            round=((one.get("conditions") or {}).get("roundPlace") or {}).get("round"),
+                            starts=lab_pairs.starts(one), built=any(map(lab_pairs.built_cache, raw)),
+                            **{speed: v and statistics.median(v) for speed, v in run_values(rows, regime).items()}))
+        out.append((key, ran))
+    return out
+
+
+def follow(a, b):
+    """Are these two launches of one row neighbours that can be held against each other?"""
+    return a["way"] == b["way"] and not a["built"] and not b["built"] and False not in begun(a, b) and (b["at"] - a["at"]).total_seconds() <= 3 * 3600
+
+
+def neighbours(root, until=None, rows=None):
+    """(device, processor, runtime, prompt, speed, the way of measuring: lab_pairs.way) -> [(when the first one began, size, whether both
+    are known to have begun at a free clock)] of every two launches of one version that ran one after the other in one session of a
+    phone of the bench. rows: phone_rows(), where they are at hand."""
+    out = collections.defaultdict(list)
+    for key, ran in phone_rows(root, until) if rows is None else rows:
+        for speed, column in METRICS:
+            for a, b in zip(ran, ran[1:]):
+                if a[column] and b[column] and follow(a, b):
+                    size = changed.swing(dict(median=a[column]), dict(median=b[column]))
+                    out[key.device, changed.processor("android", key.arm), changed.runtime(key.arm), changed.prompt(key.task), speed, a["way"]].append(
+                        (a["at"], size, begun(a, b) == [True, True]))
+    return dict(out)
+
+
+def directions(rows):
+    """(device, the reply that counts) -> {speed: [(when the first one began, 1 where the second one was the faster, -1 the slower, 0 neither)]} of
+    launches of one version that ran one after the other, each in one pair only: do they point one way by themselves (changed.leans)?"""
+    out = {}
+    for key, ran in rows:
+        for speed, column in METRICS:
+            first = None
+            for x in ran:
+                if not x[column]:
+                    first = None
+                elif first and follow(first, x):
+                    out.setdefault((key.device, x["reply"]), {s: [] for s, _ in METRICS})[speed].append(
+                        (first["at"], (x[column] > first[column]) - (x[column] < first[column])))
+                    first = None
+                else:
+                    first = None if x["built"] else x
+    return out
+
+
+def folders(rows):
+    """(device, processor, runtime, the reply that counts) -> {speed: [(when, how many times as fast from a folder of its own as from
+    beside the tools)]} of one version that ran from both in turns: does the place it starts from make a difference (changed.folders_alike)?"""
+    sides, out = collections.defaultdict(list), {}
+    for key, ran in rows:
+        # what two rows of one version have in common that differ in nothing but the folder
+        sides[key._replace(beside=None)] += [x for x in ran if x["round"] and x["own_folder"] is not None]
+    for key, ran in sides.items():
+        if len({x["own_folder"] for x in ran}) < 2 or len({x["way"] for x in ran}) > 1:
+            continue
+        for speed, column in METRICS:
+            launches = lab_pairs.one_a_round(dict(x, side=int(x["own_folder"]), job=key.campaign, value=x[column]) for x in ran)
+            out.setdefault((key.device, changed.processor("android", key.arm), changed.runtime(key.arm), ran[0]["reply"]),
+                           {s: [] for s, _ in METRICS})[speed] += [(at, ratio) for at, ratio, _ in changed.pairs_that_count(launches)]
+    return out
+
+
+def learnt(root, until=None):
+    """What changed.learn() asks for, from one reading of the records."""
+    rows = phone_rows(root, until)
+    return neighbours(root, rows=rows), directions(rows), folders(rows)
+
+
 def slowed(one, percent):
     return dict(one, **{k: one[k] * (1 - percent / 100) for k in ("median", "low", "high")})
 
@@ -269,6 +375,14 @@ def main():
     for p in thin:
         print(f"{p['machine']}, {p['processor']}, {p['metric']}: {p['pairs']}, {p['limit']:g} % | "
               f"{changed.least(p['limit'], -1, 2 * changed.ONE_NIGHT):.1f} %")
+    changed.learn(*learnt(args.root, until))
+    print("neighbouring launches of one version: place, way of measuring: differences from nights (how they began), limit for pairs | between sessions")
+    for (*where, way), found_there in sorted(changed.LAUNCHES.items()):
+        p, task = changed.turns_known(found_there), {"short": "short-chat"}.get(where[3], "long")
+        print(f"{', '.join(where)} ({way}): {p['differences']} from {p['nights']} ({p['starts']}), "
+              + (f"{p['limit']:g} %" if p["limit"] else "too few") + f" | {changed.night_limit(*where[:3], task, where[4]):g} %")
+    print("does the direction of all pairs decide (changed.by_signs)? phone, the reply that counts | from which folder")
+    print("\n".join(changed.signs_lines()) or "no phone has launches for it")
     if args.check:
         same = (found, thin) == (kept["places"], kept["thin"])
         print("PASS" if same else "FAIL the file does not hold what the records give")

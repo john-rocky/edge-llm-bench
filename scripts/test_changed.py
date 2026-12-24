@@ -333,6 +333,34 @@ class Counts(unittest.TestCase):
         self.assertEqual(found(*calm * 198, far, ([100, 100], [111.5, 111.5])), [(200, 12)])      # up to a whole percent
         self.assertEqual(found(*calm * 199), [])                                  # too few pairs to say
 
+    def near(self, sizes, nights=5, month=1, free=True):
+        """These differences at one place, spread over so many nights."""
+        at = lambda i: datetime.datetime(2099, month, 1 + i % nights, 20, tzinfo=datetime.timezone.utc)
+        return [(at(i), size, free) for i, size in enumerate(sizes)]
+
+    def test_the_limit_for_pairs_lets_one_in_ten_pass(self):
+        found = lambda sizes, **more: tuple(changed.turns_known(self.near(sizes, **more))[k] for k in ("differences", "nights", "limit"))
+        self.assertEqual(found([1.0] * 27 + [30.0] * 3), (30, 5, 5.0))                  # three of thirty may pass
+        self.assertEqual(found([1.0] * 26 + [12.34] + [30.0] * 3), (30, 5, 12.4))       # the fourth one is the limit
+        self.assertEqual(found([1.0] * 25 + [30.0] * 4), (29, 5, None))
+        self.assertEqual(found([1.0] * 26 + [30.0] * 4, nights=4), (30, 4, None))
+        self.assertEqual(found([]), (0, 0, None))
+
+    def test_launches_known_to_have_begun_free_go_before_the_others(self):
+        found = lambda *parts: tuple(changed.turns_known(sum(parts, []))[k] for k in ("differences", "limit", "starts"))
+        others = self.near([40.0] * 40, free=False)
+        self.assertEqual(found(self.near([8.0] * 30), others), (30, 8.0, "free"))
+        self.assertEqual(found(self.near([8.0] * 29), others), (69, 40.0, "not recorded"))
+        self.assertEqual(found(self.near([8.0] * 30, nights=4), others), (70, 40.0, "not recorded"))
+
+    def test_the_newest_nights_count_alone_where_they_are_rougher(self):
+        """300 calm differences before them. Five of 20 past their limit would call one version in 4 of 100 sessions, four in 2.6."""
+        for over, limit in ((5, 25.0), (4, 5.0)):
+            newest = self.near([1.0] * (20 - over) + [25.0] * over, month=2)
+            self.assertEqual(changed.turns_known(self.near([1.0] * 300) + newest)["limit"], limit, over)
+        few = self.near([1.0] * 300, nights=4) + self.near([1.0] * 15 + [25.0] * 5, month=2)      # too few nights before them to be held against
+        self.assertEqual(changed.turns_known(few)["limit"], 5.0)
+
     def test_a_place_is_counted_from_its_own_measurements(self):
         """15 comparisons of one night, one of them 40 % lower: that is a swing of 66.7 %, the limit, and a loss of 20 % is not seen."""
         pairs = [(side(100), side(100))] * 14 + [(side(100), side(60))]
@@ -424,6 +452,125 @@ class Tree(unittest.TestCase):
         self.assertEqual(found["phone", "GPU", "decode"], [([99, 100, 101], [79, 80, 81]), ([89, 90, 91], [79, 80, 81])])
         self.assertNotIn(("phone", "GPU", "memory"), found)
 
+    def test_neighbouring_launches_of_one_version(self):
+        """Every two launches that followed each other in one session: 99, 100, 101. The one that built the cache has no neighbour."""
+        self.sitting("2026-12-01-dashboard-a", 1, 1, 100)
+        self.sitting("2026-12-01-dashboard-b", 1, 2, 200, version="v1.1.0")
+        self.sitting("2026-12-01-dashboard-lab", 1, 3, 100, device="Phone (DDP x)")
+        self.counted()
+        place = ("Phone", "GPU", "LiteRT-LM", "short", "decode", "reply 1")
+        sizes = lambda: [round(size, 2) for _, size, _ in count_moves.neighbours(self.root)[place]]
+        self.assertEqual(sizes(), [1.01, 1.0, 0.5, 0.5])
+        self.assertEqual({where[0] for where in count_moves.neighbours(self.root)}, {"Phone"})
+
+        def conditions(run, **more):
+            path = os.path.join(self.root, "results", "raw", "2026-12-01-dashboard-a", f"run{run}.json")
+            with open(path) as fh:
+                record = json.load(fh)
+            record["conditions"].update(more)
+            with open(path, "w") as fh:
+                json.dump(record, fh)
+        clock = lambda start: dict(cpuMaxFreqMHz={"policy0": dict(start=start, hw=1000)})
+        for run, start in ((1, 1000), (2, 950), (3, 940)):      # free, free, not free
+            conditions(run, **clock(start))
+        self.assertEqual(sizes(), [1.01, 0.5, 0.5])
+        self.assertEqual([known for _, _, known in count_moves.neighbours(self.root)[place]], [True, False, False])
+        conditions(2, countedPass=2)          # measured another way than the two beside it
+        self.assertEqual(sizes(), [0.5, 0.5])
+        conditions(2, countedPass=1)
+        self.assertEqual(sizes(), [1.01, 0.5, 0.5])
+        conditions(1, engineCache={"gpuCache": "built"})
+        self.assertEqual(sizes(), [0.5, 0.5])
+        self.assertEqual(count_moves.neighbours(os.path.join(self.root, "none")), {})
+        conditions(1, engineCache={})
+        self.assertEqual(sizes(), [1.01, 0.5, 0.5])
+        path = os.path.join(self.root, "results", "raw", "2026-12-01-dashboard-a", "run1.json")
+        os.truncate(path, 20)                 # a record that is cut off, or not there: left out, and the others are counted
+        self.assertEqual(sizes(), [0.5, 0.5])
+        os.remove(path)
+        self.assertEqual(sizes(), [0.5, 0.5])
+
+    def test_each_launch_stands_in_one_pair_of_directions(self):
+        """99, 100, 101 after the launch that built the cache: one pair, up. Then with a launch from a clock that was not free, and in another way."""
+        self.sitting("2026-12-01-dashboard-a", 1, 1, 100)
+        self.sitting("2026-12-02-dashboard-b", 2, 1, 100, runtime="llama.cpp")
+        self.counted()
+
+        def found(campaign="2026-12-01-dashboard-a", **by_run):
+            for run, more in by_run.items():
+                path = os.path.join(self.root, "results", "raw", campaign, f"{run}.json")
+                with open(path) as fh:
+                    record = json.load(fh)
+                record["conditions"].update(more)
+                with open(path, "w") as fh:
+                    json.dump(record, fh)
+            return {k: [way for _, way in v["decode"]] for k, v in count_moves.directions(count_moves.phone_rows(self.root)).items()}
+        self.assertEqual(found(), {("Phone", "reply 1"): [1, 1]})
+        clock = lambda start: dict(cpuMaxFreqMHz={"policy0": dict(start=start, hw=1000)})      # noqa: E731
+        self.assertEqual(found(run1=clock(1000), run2=clock(940), run3=clock(1000)), {("Phone", "reply 1"): [1]})
+        self.assertEqual(found(run2=clock(950)), {("Phone", "reply 1"): [1, 1]})
+        self.assertEqual(found(run1=dict(engineCache={"gpuCache": "built"})), {("Phone", "reply 1"): [1, 1]})        # 100 and 101 are a pair then
+        self.assertEqual(found(run2=dict(engineCache={"gpuCache": "built"})), {("Phone", "reply 1"): [1]})
+        second = dict(countedPass=2, restBeforeSecondPassSeconds=120)
+        self.assertEqual(found("2026-12-02-dashboard-b", run1=second, run2=second, run3=second), {("Phone", "reply 2, 120 s before it"): [1]})
+        self.assertEqual(len(count_moves.phone_rows(self.root, since="2026-12-02")), 1)
+        self.assertEqual(count_moves.learnt(self.root)[0], count_moves.neighbours(self.root))
+        self.assertEqual(count_moves.phone_rows(os.path.join(self.root, "none")), [])
+
+    def test_one_version_from_two_folders_in_turns(self):
+        """Its own folder is 2 % slower; the row beside it carries another file name."""
+        own_place, flat_place = "/p/engines/v1.0.0/bin/tool", "cd /p && ./tool"
+
+        def list_of(day, rounds=5, own=0.98, commands=(flat_place, own_place), **more):
+            name = f"2026-12-{day:02}-dashboard-both"
+            folder = os.path.join("results", "raw", name)
+            os.makedirs(os.path.join(self.root, folder))
+            for n in range(1, rounds + 1):
+                for place, side in enumerate((0, 1) if n % 2 else (1, 0)):
+                    source = os.path.join(folder, f"run{n}{'_besidev1.0.0' * side}.json")
+                    with open(os.path.join(self.root, source), "w") as fh:
+                        json.dump({"conditions": {"roundPlace": {"round": n}, "engineCommand": commands[side], "launchID": f"{n}-{side}",
+                                                  "cpuMaxFreqMHz": {"policy0": dict(start=1000, hw=1000)}}}, fh)
+                    self.rows.append({**dict.fromkeys(self.COLUMNS, ""), **dict(
+                        campaign=folder, source=source, platform="android", device="Phone", runtime="llama.cpp", engine_version="v1.0.0", engine_artifact="b" * 64,
+                        model_id="org/Model-1B", model_file="m.gguf", task=SHORT, timestamp=f"2026-12-{day:02}T01:{2 * n + place:02}:00Z", cold_run="True",
+                        first_ever="False", decode_tps=str(100 * (own if side else 1)), prefill_tps="1000", harness_stamp="cli"), **more})
+
+        def found():
+            self.counted()
+            return {k: {speed: [round(ratio, 3) for _, ratio in pairs] for speed, pairs in v.items()} for k, v in
+                    count_moves.folders(count_moves.phone_rows(self.root)).items()}
+        place = "Phone", "CPU", "llama.cpp", "reply 1"
+        list_of(1)
+        self.assertEqual(found(), {place: dict(prefill=[1.0] * 5, decode=[0.98] * 5)})
+        list_of(2, commands=[own_place] * 2)               # both from its own: nothing to compare
+        list_of(3, commands=(None, own_place))             # where one started is not on record
+        self.assertEqual(found(), {place: dict(prefill=[1.0] * 5, decode=[0.98] * 5)})
+        list_of(4, rounds=3, own=1.01)
+        self.assertEqual(found()[place]["decode"], [0.98] * 5 + [1.01] * 3)
+
+    def test_a_reply_that_repeats_itself_is_no_neighbour(self):
+        """What the page keeps apart (regression_watch.harness_of) is a row of its own here, too: launches with another reply are no repeats."""
+        for n in range(1, 5):
+            self.rows.append({**dict.fromkeys(self.COLUMNS, ""), **dict(
+                campaign="results/raw/2026-12-09-dashboard-reply", source=f"results/raw/2026-12-09-dashboard-reply/run{n}.json", platform="android", device="Phone", runtime="llama.cpp",
+                engine_version="v1.0.0", engine_artifact="b" * 64, model_id="org/Model-1B", model_file="m.gguf", task=SHORT, timestamp=f"2026-12-09T01:{2 * n:02}:00Z", cold_run="True",
+                first_ever="False", decode_tps=str(100 + 40 * (n > 2)), prefill_tps="1000", harness_stamp="cli", text_check="MARKED:text-repetition-loop" if n > 2 else "")})
+        os.makedirs(os.path.join(self.root, "results/raw/2026-12-09-dashboard-reply"))
+        for row in self.rows[-4:]:
+            with open(os.path.join(self.root, row["source"]), "w") as fh:
+                json.dump({"conditions": {"engineCommand": "./tool", "launchID": row["source"], "cpuMaxFreqMHz": {"policy0": dict(start=1000, hw=1000)}}}, fh)
+        self.counted()
+        self.assertEqual([[round(x["decode_tps"]) for x in ran] for key, ran in count_moves.phone_rows(self.root) if "reply" in key.campaign], [[100, 100], [140, 140]])
+
+    def test_launches_hours_apart_are_no_neighbours(self):
+        self.sitting("2026-12-01-dashboard-a", 1, 1, 100)
+        self.rows = self.rows[:4]       # without the run that failed: a launch between two others makes them no neighbours either
+        self.rows[3]["timestamp"] = "2026-12-01T04:03:00Z"
+        self.counted()
+        found = count_moves.neighbours(self.root)["Phone", "GPU", "LiteRT-LM", "short", "decode", "reply 1"]
+        self.assertEqual([round(size, 2) for _, size, _ in found], [1.01])
+
     def test_what_is_not_alike_is_not_compared(self):
         self.sitting("2026-12-01-dashboard-a", 1, 1, 100)
         for i, other in enumerate((dict(version="v1.1.0"), dict(sha="c" * 64), dict(threads=6), dict(task=LONG),
@@ -439,13 +586,19 @@ class Tree(unittest.TestCase):
 class InTurns(unittest.TestCase):
     """Two versions in turns on a lab phone: lab_pairs.py reads a session, changed.in_turns adds up the nights."""
 
-    def job(self, start, ratio, rounds=4, built=1):
+    def own(self, *sessions, limit=15.0):
+        """These sessions on a phone of the bench, at a place where the pairs decide with this limit, or with one for each session."""
+        limits = {changed.moment(min(x["at"] for x in s)): one for s, one in zip(sessions, limit if isinstance(limit, tuple) else [limit] * len(sessions))}
+        with patch.object(changed, "turns_limit", lambda where, way, before: limits[before]):
+            return changed.own_turns(list(sessions), "phone", "CPU", "llama.cpp", LONG, "decode")
+
+    def job(self, start_at, ratio, rounds=4, built=1, start=80):
         """The launches of one job, the newer version `ratio` times as fast; every second round begins with the newer one."""
         out = []
         for n in range(1, rounds + 1):
             for place, new in enumerate((True, False) if n % 2 else (False, True)):
-                out.append(dict(side=int(new), round=n, at=f"{start[:14]}{2 * n + place:02}:00Z", job=start, built=n <= built,
-                                value=100 * (ratio if new else 1) + n, starts={"big": 80}))
+                out.append(dict(side=int(new), round=n, at=f"{start_at[:14]}{2 * n + place:02}:00Z", job=start_at, built=n <= built,
+                                value=100 * (ratio if new else 1) + n, starts={"big": start}, way="reply 1"))
         return out
 
     def test_one_night_shows_a_way_and_two_call_it(self):
@@ -616,6 +769,88 @@ class InTurns(unittest.TestCase):
         self.assertAlmostEqual(changed.by_chance(1), 0.25)
         self.assertAlmostEqual(changed.by_chance(0.1), 0.007)
 
+    def test_a_phone_of_the_bench_asks_for_its_own_limit(self):
+        """At a place where neighbouring launches of one version lie up to 15 % apart."""
+        found = lambda *ratios: self.own(*([self.job(night(n), ratio, start=100) for n, ratio in enumerate(ratios, 1)]))
+        self.assertEqual([found(ratio)["way"] for ratio in (0.8, 0.9, 1.1, 1.2)], [-1, 0, 0, 1])
+        self.assertEqual((found(0.8)["sign"], found(0.8, 0.8)["sign"], found(1.2, 1.2)["sign"]), (0, -1, 1))      # one session decides nothing
+        self.assertEqual((found(0.9, 0.9)["word"], found(0.9)["why"]), (None, changed.RESTLESS_WORDS))      # and is not "the same"
+        self.assertEqual((found(0.8, 0.8, 0.9)["sign"], found(0.8, 0.8, 1.0)["sign"]), (-1, 0))
+        self.assertEqual(found(1.0)["why"], "the middle pair of launches is not more than 5 % apart")
+
+    def test_a_session_is_judged_by_the_limit_known_before_it(self):
+        """A limit that rises takes back nothing that two sessions have called."""
+        slower = [self.job(night(n), 0.8, start=100) for n in (1, 2, 3)]
+        get = lambda days, limits, *keys: [self.own(*days, limit=limits)[k] for k in keys]
+        self.assertEqual(get(slower, (15.0, 15.0, 30.0), "sign", "shown", "limit", "sessions"), [-1, 1, 15.0, 2])
+        self.assertEqual(get(slower[::-1], (30.0, 15.0, 15.0), "sign", "shown", "limit"), [-1, 1, 15.0])          # of the sessions as given
+        self.assertEqual(get(slower[:2], (30.0, 15.0), "sign", "way", "sessions"), [0, -1, 1])
+        self.assertEqual(get(slower[:2], (15.0, 30.0), "sign", "way", "shown"), [0, -1, 0])                 # the second one says nothing, and hides nothing
+        other = self.own(*slower[:2], self.job(night(3), 1.0, start=100), limit=(15.0, 15.0, 30.0))
+        self.assertEqual((other["sign"], other["word"]), (0, 0))                            # a session that shows the same does take it back
+
+    def test_only_pairs_from_a_free_clock_count_on_a_phone_of_the_bench(self):
+        self.assertEqual(self.own(self.job(night(1), 0.7, start=100))["way"], -1)
+        low = self.own(self.job(night(1), 0.7, start=80))
+        self.assertEqual((low["way"], low["word"], low["last"].counted), (0, None, 0))
+
+    def test_what_the_pairs_say_in_a_sentence(self):
+        exact = lambda ratio, n=1, hour=20, rounds=4, first=None: [dict(x, value=1000 * (ratio if x["side"] else 1)) for x in
+                                                                   self.job(night(n, hour), 1, rounds, start=100) if first is None or x["round"] % 2 == first]
+        said = lambda *sessions: changed.turns_words(self.own(*sessions))
+        slower = exact(0.858)
+        self.assertEqual(said(slower), "Not decided yet: slower in 3 of 3 pairs, by 14.2 % in the middle one. One session so far; it takes two.")
+        self.assertEqual(said(exact(0.858, hour=5), exact(0.858, hour=12)), "Not decided yet: slower in 3 of 3 pairs, by 14.2 % in the middle one. "
+                         "2 sessions less than 12 hours apart so far; it takes two further apart.")
+        self.assertEqual(said(slower, exact(0.858, 2)), "Slower: by 14.2 % in the middle pair, in two sessions.")
+        self.assertEqual(said(exact(1.2), exact(1.2, 2), exact(1.2, 3)), "Faster: by 20.0 % in the middle pair, in three sessions.")
+        self.assertEqual(said(exact(0.9)), "Too small to tell: the same version alone moves this much between launches here.")
+        self.assertEqual(said(exact(0.98)), "The same: the middle pair is not more than 5 % apart.")
+        mixed = exact(0.8)
+        mixed[-1]["value"] = 2000
+        self.assertEqual(said(mixed), "No answer: the pairs of launches do not all point the same way.")
+        for rounds, words in ((3, "only 2 pairs count, and it takes 3."), (2, "only 1 pair counts, and it takes 3."), (1, "no pair counts, and it takes 3.")):
+            self.assertEqual(said(exact(0.7, rounds=rounds)), "Not decided: " + words)
+        warm = "No answer: the same version ran first in every pair of launches."
+        self.assertEqual(said(exact(0.7, rounds=9, first=0)), warm)        # the new one second every time: warming up alone looks like this
+
+    def learned(self, *places):
+        """What is known of places: (device, prompt, size of all 40 differences, the days of January they are from)."""
+        return patch.object(changed, "LAUNCHES", {(device, "CPU", "llama.cpp", prompt, "decode", way): [
+            (changed.moment(night(days[i % len(days)])), size, True) for i in range(40)] for device, prompt, size, days, way in places})
+
+    def test_which_way_decides_is_fixed_before_the_session(self):
+        """The pairs decide only where their limit is the smaller one, and only where there is one."""
+        ask = lambda device, task=LONG, way="reply 1", **more: changed.turns_limit((device, "CPU", "llama.cpp", task, "decode"), way, **more)
+        restless = [entry(d, prompt=p, metric="decode", runtime="llama.cpp", sizes=[60.0, 30.0]) for d, p in (("a", "long"), ("b", "long"), ("a", "short"))]
+        days = range(1, 9)
+        with moves(*restless, entry("calm", prompt="long", metric="decode", runtime="llama.cpp")), self.learned(
+                ("a", "long", 12.5, days, "reply 1"), ("a", "short", 14.0, days, "reply 1"), ("b", "long", 30.0, days, "reply 1"),
+                ("calm", "long", 6.0, days, "reply 1")):
+            self.assertEqual([ask(d) for d in ("a", "b", "calm", "none")], [12.5, None, None, None])
+            self.assertEqual((ask("a", SHORT), ask("a", way="reply 2")), (14.0, None))
+            self.assertEqual([ask("a", before=changed.moment(night(day))) for day in (7, 6)], [12.5, None])       # 30 differences, then 25
+
+    def test_a_new_way_of_measuring_waits_for_its_own_count(self):
+        new = lambda n, way="reply 2", both=True: [dict(x, way=way if both or x["side"] else "reply 1") for x in self.job(night(n), 0.7, start=100)]
+        where = "a", "CPU", "llama.cpp", LONG, "decode"
+        with moves(entry("a", prompt="long", metric="decode", runtime="llama.cpp", sizes=[60.0, 30.0])), self.learned(
+                ("a", "long", 12.5, range(1, 9), "reply 1"), ("a", "long", 12.5, (11, 13), "reply 2"), ("a", "long", 12.5, range(1, 9), "reply 3")):
+            self.assertEqual(changed.own_turns([new(20, "reply 1")], *where)["limit"], 12.5)
+            self.assertEqual(changed.turns_missing([new(20, "reply 1")], *where), "")
+            self.assertEqual([changed.pairs_limit(new(day, way), *where) for day, way in ((20, "reply 1"), (5, "reply 1"), (20, "reply 2"))], [12.5, None, None])      # what came later does not count
+            self.assertEqual(changed.turns_missing([new(20)], *where), "Compared session with session. Pairs of launches inside one session decide only "
+                             "after 5 sessions and 30 pairs of one version measured this way; so far 2 and 40.")
+            self.assertIn("so far 1 and 20", changed.turns_missing([new(12)], *where))          # the nights before it
+            self.assertIsNone(changed.pairs_limit(new(20, "reply 3", both=False), *where))       # the two versions were not measured alike
+            self.assertEqual(changed.turns_missing([new(20, "reply 3", both=False)], *where), "")
+        with moves(entry("a", prompt="long", metric="decode", runtime="llama.cpp")):
+            self.assertEqual(changed.turns_missing([new(20)], *where), "")                       # nothing to gain at a calm place
+
+    def test_three_pairs_of_one_version(self):
+        self.assertAlmostEqual(changed.by_chance(1), 0.25)
+        self.assertAlmostEqual(changed.by_chance(0.1), 0.007)
+
     def test_which_session_is_shown(self):
         self.assertEqual([self.nights_of(*said)["shown"] for said in ((0.7, 0.7, "few"), (0.7, "few"), (0.7, 0.7, 1.0), ("few",))], [1, 0, 2, 0])
         self.assertEqual({k: self.nights_of(1.0, 0.7, "few", 0.7)[k] for k in ("nights", "sessions")}, dict(nights=2, sessions=2))
@@ -661,6 +896,312 @@ class OneWord(unittest.TestCase):
         top = Path(changed.__file__).resolve().parent
         asks = {str(p.relative_to(top)) for p in top.rglob("*.py") if re.search(r"\bchanged\.judged\(|from changed import[^\n]*\bjudged\b", p.read_text(encoding="utf-8"))}
         self.assertEqual({name for name in asks if not Path(name).name.startswith("test_")}, {"count_moves.py"})
+
+
+class BySigns(unittest.TestCase):
+    """The directions of all pairs of launches of two versions, on a phone of the bench whose launches do not lean."""
+    WHERE = "phone", "CPU", "llama.cpp", LONG, "decode"
+
+    def setUp(self):
+        self.know(self.nights(1, 2))
+        self.addCleanup(changed.learn, {})
+
+    def know(self, by_speed, folders=(), reply="reply 1"):
+        changed.learn({}, {("phone", reply): by_speed} if by_speed else {}, folders)
+
+    def nights(self, *days, up=6, down=6, hour=18, **other):
+        """What launches of one version did in these nights: so many pairs one way and the other once the roles are swapped from pair to pair.
+        other: the same for the speed named there."""
+        def pairs(up, down, days=days):
+            ways = [1] * up + [-1] * down
+            return [(changed.moment(night(day, hour)) + datetime.timedelta(minutes=i), way * (-1) ** i) for day in days for i, way in enumerate(ways)]
+        return {speed: pairs(**{"up": up, "down": down, **other.get(speed, {})}) for speed in ("prefill", "decode")}
+
+    def session(self, day, *percents, hour=20, start=100.0, way="reply 1", own=(True, True), built=(), swap=True):
+        """One session, a pair for each number: how many percent the newer version was faster or (below 0) slower. The order swaps from pair to
+        pair. own: whether the older and the newer version started from a folder of their own."""
+        out = []
+        for n, percent in enumerate(percents, 1):
+            for place, new in enumerate((1, 0) if swap and n % 2 else (0, 1)):
+                at = changed.moment(night(day, hour)) + datetime.timedelta(minutes=2 * n + place)
+                out.append(dict(side=new, round=n, at=at.isoformat(), job=(day, hour), built=n in built, value=1000 * (1 + percent / 100) if new else 1000,
+                                starts={"big": start}, way=way, reply=way.split(" -")[0], own_folder=own[new]))
+        return out
+
+    def ask(self, *sessions):
+        return changed.by_signs(list(sessions), *self.WHERE)
+
+    def said(self, *sessions):
+        found = self.ask(*sessions)
+        return found and (found["sign"], changed.turns_words(found))
+
+    def test_eight_pairs_one_way_from_two_sessions(self):
+        a, b = self.session(5, -5, -4, -6, -7), self.session(6, -5, -4, -6, -3.5)
+        self.assertIsNone(self.ask(a))
+        self.assertEqual(self.said(a, b), (-1, "Slower: in 8 of 8 pairs, by 5.0 % in the middle one, in two sessions."))
+        self.assertEqual(self.said(b, a), self.said(a, b))
+        self.assertEqual(self.said(self.session(5, 5, 4, 6, 7), self.session(6, 5, 4, 6, 3.5)), (1, "Faster: in 8 of 8 pairs, by 5.0 % in the middle one, in two sessions."))
+        self.assertIsNone(self.ask(self.session(5, -5, -5, -5), b))                                  # seven
+        self.assertEqual(self.ask(self.session(5, -5, -5, -5), self.session(6, *[-5] * 5))["sign"], -1)
+        self.assertIsNone(self.ask(a, self.session(6, -5, -4, -6, 1)))                               # one the other way
+        self.assertIsNone(self.ask(a, self.session(6, -5, -4, -6, 0)))                               # one that shows neither
+        found = self.ask(a, b)
+        self.assertEqual({k: found[k] for k in ("way", "word", "nights", "sessions", "shown", "limit", "before", "said")},
+                         dict(way=0, word=-1, nights=2, sessions=2, shown=1, limit=3.0, before=False, said=changed.moment(b[0]["at"])))
+        self.assertEqual((found["last"].faster, found["last"].counted, found["last"].formed), (0, 8, 8))
+
+    def test_two_sessions_are_twelve_hours_apart(self):
+        a = self.session(5, *[-5] * 4, hour=8)
+        self.assertIsNone(self.ask(a, self.session(5, *[-5] * 4, hour=19)))
+        self.assertEqual(self.ask(a, self.session(5, *[-5] * 4, hour=20))["sign"], -1)
+        self.assertIsNone(self.ask(self.session(5, *[-5] * 12)))                                     # many pairs of one night are one night
+
+    def test_the_third_session_is_the_last_look(self):
+        a, b, c = self.session(5, -5, -5, -5, 2), self.session(6, *[-5] * 4), self.session(7, *[-5] * 4)
+        self.assertIsNone(self.ask(a, b))
+        self.assertEqual(self.said(a, b, c), (-1, "Slower: in 11 of 12 pairs, by 5.0 % in the middle one, in three sessions."))
+        self.assertEqual(self.said(a, b, self.session(7, -5, -5, -5, 2)), (0, "No order: 10 of 12 pairs of launches point one way in three sessions, and it takes 11."))
+        self.assertEqual(self.ask(a, b, self.session(7, -5, -5, -5, 2), *(self.session(day, *[-5] * 9) for day in (8, 9)))["sign"], 0)      # nothing later is asked
+        self.assertEqual(self.ask(b, c, self.session(8, 2, 2, -5, -5))["sign"], 0)                   # what two sessions called and the third one does not bear out
+        self.assertIsNone(self.ask(a, b, self.session(7, *[-5] * 3)))                                # eleven pairs: one more look
+        self.assertEqual(self.ask(a, b, self.session(7, *[-5] * 3), self.session(8, -5))["sign"], -1)
+        later = [self.session(day, *[-9] * 9) for day in (8, 9)]
+        self.assertEqual(self.ask(*(self.session(day, *[-2] * 4) for day in (5, 6, 7)), *later)["sign"], 0)      # too small then; the larger pairs came too late
+        many = self.session(5, *[-5] * 6), self.session(6, *[-5] * 5, 2)
+        self.assertIsNone(self.ask(*many))                                                          # twelve from two sessions: all of them, or a third session
+        self.assertEqual(self.said(self.session(5, -2, -2, -2, 1), *(self.session(day, *[-2] * 4) for day in (6, 7))),
+                         (0, "Too small to tell: 11 of 12 pairs of launches point one way in three sessions, but the middle one is not more than 3 % apart."))
+
+    def test_later_pairs_take_a_call_back(self):
+        """After the third session no call is made any more, and one that was made ends with eight later pairs from two nights when no more than half of
+        them point its way."""
+        called = [self.session(day, *[-10] * 4) for day in (5, 6, 7)]
+        later = lambda *some: self.said(*called, *(self.session(day, *percents) for day, percents in enumerate(some, 8)))      # noqa: E731
+        stands = (-1, "Slower: in 12 of 12 pairs, by 10.0 % in the middle one, in three sessions.")
+        gone = lambda ahead, pairs: (0, f"Slower in 12 of 12 pairs of launches up to 7 January, but in {ahead or 'none'} of the {pairs} since then.")      # noqa: E731
+        self.assertEqual(later([30] * 4, [30] * 4), gone(0, 8))
+        self.assertEqual(later([30] * 4, [30] * 4, [30] * 4), gone(0, 12))
+        self.assertEqual(later([0] * 4, [0] * 4), gone(0, 8))                                       # as fast as the older one
+        self.assertEqual(later([-10, -10, 1, 1], [-10, -10, 1, 1]), gone(4, 8))
+        for some in ([[30] * 4], [[30] * 8], [[30] * 4, [30] * 3], [[-10, -10, 1, 1], [-10, -10, -10, 1]], [[-10] * 4] * 3):       # one night; seven pairs; five of eight
+            self.assertEqual(later(*some), stands, some)
+        for some in ((self.session(8, *[30] * 4, way="reply 1 -ub 60"), self.session(9, *[30] * 4)),               # four of them measured in another way
+                     (self.session(8, *[30] * 8), self.session(9, *[30] * 4, start=90.0))):                       # the second night has no pair that counts
+            self.assertEqual(self.said(*called, *some), stands)
+        found = self.ask(*called, *(self.session(day, 30, 30, 20, 20) for day in (8, 9)))            # and what is shown then is what these pairs say
+        self.assertEqual((found["word"], found["shown"], found["said"], round(found["last"].ratio, 3)), (0, 4, changed.moment(night(9, 20)) + datetime.timedelta(minutes=2), 1.249))
+        two = called[:2]                                                                             # called by two sessions: the third look comes first
+        self.assertEqual(self.said(*two, self.session(8, *[30] * 4))[0], 0)
+
+    def test_a_call_stands_while_later_sessions_are_too_short(self):
+        two = [self.session(day, *[-10] * 4) for day in (5, 6)]
+        short = self.session(7, -10, -10, 4)
+        self.assertEqual(self.said(*two, short), (-1, "Slower: in 8 of 8 pairs, by 10.0 % in the middle one, in two sessions."))
+        self.assertEqual(self.ask(*two, short)["shown"], 1)
+        self.assertEqual(self.said(*two, short, self.session(8, -10)), (-1, "Slower: in 11 of 12 pairs, by 10.0 % in the middle one, in four sessions."))
+        self.assertEqual(self.said(*two, short, self.session(8, 4)), (0, "No order: 10 of 12 pairs of launches point one way in four sessions, and it takes 11."))
+
+    def test_the_middle_one_is_more_than_three_percent_off(self):
+        for percent, sign in ((-3.0, None), (-3.1, -1), (3.0, None), (3.1, 1)):
+            found = self.ask(*(self.session(day, *[percent] * 4) for day in (5, 6)))
+            self.assertEqual(found and found["sign"], sign, percent)
+
+    def test_each_version_begins_two_pairs(self):
+        """All pairs with the newer one second, and all but one: the second launch may be the slower one whatever it runs."""
+        self.assertIsNone(self.ask(*(self.session(day, *[-5] * 4, swap=False) for day in (5, 6))))
+        self.assertIsNone(self.ask(self.session(5, *[-5] * 7, swap=False), self.session(6, -5)))
+        self.assertEqual(self.ask(self.session(5, *[-5] * 6, swap=False), self.session(6, -5, -5, -5))["sign"], -1)
+        self.assertIsNone(self.ask(*(self.session(day, *[-5] * 4, swap=False) for day in (5, 6, 7))))
+
+    def test_only_pairs_that_count(self):
+        a = self.session(5, *[-5] * 4)
+        self.assertIsNone(self.ask(a, self.session(6, *[-5] * 4, start=90.0)))
+        self.assertIsNone(self.ask(a, self.session(6, *[-5] * 4, built=(1,))))
+        self.assertEqual(self.ask(a, self.session(6, *[-5] * 4, start=90.0), self.session(7, *[-5] * 4))["nights"], 2)
+        found = self.ask(a, self.session(6, *[-5] * 5, built=(1,)))
+        self.assertEqual((found["sign"], found["last"].formed, found["last"].left_out), (-1, 9, {1: "a launch built the file cache"}))
+
+    def test_sessions_of_another_way_of_measuring_are_not_added(self):
+        a, b = self.session(5, *[-5] * 4), self.session(6, *[-5] * 4, way="reply 1 -ub 60")
+        self.assertIsNone(self.ask(a, b))
+        self.assertEqual(self.ask(self.session(4, *[5] * 4, way="reply 1 -ub 60"), a, self.session(6, *[-5] * 4))["sign"], -1)
+        mixed = a[:3] + [dict(x, way="reply 1 -ub 60") for x in b[3:]]
+        self.assertIsNone(self.ask(a, [dict(x, at=y["at"]) for x, y in zip(mixed, b)]))
+
+    def test_a_call_outlives_a_new_way_of_measuring_until_a_session_shows_something_else(self):
+        """The new way starts its own count of pairs. `before` says that the call is from the way before it: the page ends it with the first session that
+        says another word (news._read)."""
+        new = dict(way="reply 1 -ub 60")
+        a, b = (self.session(day, *[-9] * 4) for day in (5, 6))
+        found = self.ask(a, b, self.session(7, -9, -9, 4, **new))                      # its runs overlap: it says nothing
+        self.assertEqual((found["sign"], found["shown"], found["nights"], found["before"]), (-1, 1, 2, True))
+        self.assertEqual(self.ask(self.session(7, *[-9] * 4, **new), a, b)["shown"], 2)     # the place of the session shown, in the list as given
+        self.assertEqual(self.ask(a, b, self.session(7, *[-30] * 4, **new))["sign"], -1)
+        two = self.ask(a, b, *(self.session(day, *[9] * 4, **new) for day in (7, 8)))   # its own pairs decide as soon as they can
+        self.assertEqual((two["sign"], two["shown"], two["before"]), (1, 3, False))
+        self.assertIsNone(self.ask(a, self.session(7, -9, -9, 4, **new)))              # nothing was called before
+        self.know(self.nights(1))                                                      # what only waited for its proof was no call either
+        self.assertEqual(self.ask(a, b)["way"], -1)
+        self.assertIsNone(self.ask(a, b, self.session(7, -9, -9, 4, **new)))
+
+    def test_a_phone_has_to_show_first_that_its_launches_do_not_lean(self):
+        pairs = self.session(5, *[-5] * 4), self.session(6, *[-5] * 4)
+        waits = ("Not decided yet: slower in 8 of 8 pairs, by 5.0 % in the middle one. First this phone has to show that its launches do not point one way by "
+                 "themselves: that takes 2 nights and 60 comparisons of launches of one version; so far ")
+        called = (-1, "Slower: in 8 of 8 pairs, by 5.0 % in the middle one, in two sessions.")
+        for known, want in ((self.nights(1), (0, waits + "1 and 66.")), (self.nights(1, 2, up=4, down=4), (0, waits + "2 and 56.")),
+                            (self.nights(1, 2, up=6, down=3), called),                                  # 72 comparisons, 50 %
+                            (self.nights(1, 2, prefill=dict(days=(1,))), (0, waits + "1 and 66.")),
+                            (self.nights(1, 2, up=17, down=8), called),                                 # 54.7 %
+                            (self.nights(1, 2, up=18, down=7), None), (self.nights(1, 2, prefill=dict(up=18, down=7)), None),      # 58 %
+                            ({}, None)):
+            self.know(known)
+            self.assertEqual(self.said(*pairs), want)
+        self.know(self.nights(1, 2), reply="reply 2, 120 s before it")          # another way of measuring has its own count
+        self.assertIsNone(self.ask(*pairs))
+        self.assertEqual(self.ask(*(self.session(day, *[-5] * 4, way="reply 2, 120 s before it -ub 60") for day in (5, 6)))["sign"], -1)
+        self.know(self.nights(1))
+        found = self.ask(*pairs)
+        self.assertEqual((found["sign"], found["way"], found["word"]), (0, -1, -1))
+        self.assertIsNone(self.ask(*pairs, self.session(7, 5, 5, -5, -5)))      # the last look found no order: there is nothing to wait for
+
+    def test_what_is_known_after_a_call_takes_it_back_only_by_the_pairs(self):
+        a, b, c = (self.session(day, *[-5] * 4) for day in (5, 6, 7))
+        merge = lambda *some: {speed: sum((x[speed] for x in some), []) for speed in ("prefill", "decode")}      # noqa: E731
+        lean = dict(up=60, down=0)
+        self.know(merge(self.nights(1, 2), self.nights(7, 8, **lean)))
+        self.assertTrue(changed.leans("phone", "reply 1")["leans"])
+        self.assertEqual((self.ask(a, b)["sign"], self.ask(a, b, c)["sign"]), (-1, -1))      # called on day 6, before the launches leaned
+        self.assertIsNone(self.ask(b, c))                                                    # called on day 7, when they did
+        self.know(merge(self.nights(1), self.nights(6)))                                     # the night of the second session is the proof's second one
+        self.assertEqual(self.ask(a, b)["sign"], -1)
+        d = self.session(9, *[-5] * 3)
+        self.know(merge(self.nights(1), self.nights(9)))                                     # and a later one is as good, from then on
+        self.assertEqual([(found["sign"], found["way"]) for found in (self.ask(a, b), self.ask(a, b, d))], [(0, -1), (-1, 0)])
+        short = self.session(9, -5, -5, 4)                                                   # too few pairs for a look of its own
+        self.assertEqual([(found["sign"], found["way"], found["shown"]) for found in (self.ask(a, b), self.ask(a, b, short))], [(0, -1, 1), (-1, 0, 1)])
+        self.know(merge(self.nights(1), self.nights(9, **lean)))
+        self.assertEqual((self.ask(a, b)["way"], self.ask(a, b, d)), (-1, None))
+
+    def test_how_a_night_weighs(self):
+        def share(*nights_):
+            self.know({speed: sum((self.nights(day, up=up, down=down)["decode"] for day, (up, down) in enumerate(nights_, 1)), []) for speed in ("prefill", "decode")})
+            found = changed.leans("phone", "reply 1")
+            return found["nights"], found["comparisons"], round(found["share"].get("decode", 0), 1)
+        self.assertEqual(share((4, 4)), (1, 28, 42.9))
+        self.assertEqual(share((4, 4), (3, 0)), (1, 28, 42.9))                               # three pairs are no night
+        self.assertEqual(share((4, 4), (4, 0)), (2, 34, 60.0))                               # (7 x 12/28 + 3 x 1) / 10; by comparisons it would be 52.9
+        self.assertEqual(share(*[(8, 0)] * 2, *[(4, 4)] * 14), (14, 392, 42.9))              # the newest fourteen
+        self.assertEqual(share((0, 0)), (0, 0, 0))
+        self.know({speed: [(at, 0) for at, _ in pairs] for speed, pairs in self.nights(1, 2).items()})       # neither faster nor slower: no pair
+        self.assertEqual(changed.leans("phone", "reply 1")["nights"], 0)
+
+    def test_a_proof_counts_from_the_next_session_on(self):
+        """The phone shows two hours after the second session that its launches do not lean, and so does the check of the folders: that session's page did
+        not know it, so the next session is the one that calls."""
+        sessions = [self.session(day, *[-5] * 4, own=(False, True)) for day in (5, 6, 7)]
+        pairs = [(changed.moment(night(day, 10)) + datetime.timedelta(minutes=i), 1 + (0.005 if i % 2 else -0.005)) for day in (1, 2) for i in range(4)]
+        fine = {("phone", "CPU", "llama.cpp", "reply 1"): dict(prefill=pairs, decode=pairs)}
+        late = {key: {speed: some[:7] + [(changed.moment(night(6, 22)), some[7][1])] for speed, some in by.items()} for key, by in fine.items()}
+        one, two = self.nights(1), self.nights(6, hour=22)
+        for known, folders in (({speed: one[speed] + two[speed] for speed in one}, fine), (self.nights(1, 2), late)):
+            self.know(known, folders)
+            self.assertEqual([(found["sign"], found["way"]) for found in (self.ask(*sessions[:2]), self.ask(*sessions))], [(0, -1), (-1, 0)])
+        begun = {speed: [(at + datetime.timedelta(minutes=7), way) for at, way in pairs] for speed, pairs in self.nights(7, hour=20).items()}
+        self.know({speed: one[speed] + begun[speed] for speed in one})      # two pairs of that night had begun when the last launch of the third session did
+        sessions = [self.session(day, *[-5] * 4) for day in (5, 6, 7, 8)]
+        self.assertEqual([(found["sign"], found["way"]) for found in (self.ask(*sessions[:3]), self.ask(*sessions))], [(0, -1), (-1, 0)])
+
+    def test_unlike_options_in_one_session_say_nothing(self):
+        a, b, c = (self.session(day, *[-10] * 4) for day in (5, 6, 7))
+        unlike = [dict(x, way="reply 1 -t 6") if x["side"] else x for x in c]
+        found = self.ask(a, b, unlike)
+        self.assertEqual((found["sign"], found["shown"], found["before"]), (-1, 1, True))
+        self.assertIsNone(self.ask(a, unlike))
+        self.assertEqual(self.ask(a, unlike, self.session(8, *[-10] * 4))["sign"], -1)
+
+    def test_the_ratio_is_that_of_all_pairs_only_where_a_change_is_called(self):
+        for percents, sign, ratio in (((-10, -10, -30), -1, 0.9), ((-10, 4, -10), 0, 0.9), ((-10, -10, 4), 0, 1.04)):
+            found = self.ask(*(self.session(day, *[percent] * 4) for day, percent in zip((5, 6, 7), percents)))
+            self.assertEqual((found["sign"], round(found["last"].ratio, 3), found["shown"], round(found["signs"]["middle"], 3)), (sign, ratio, 2, 0.9))
+        self.know(self.nights(1))
+        self.assertIn("slower in 12 of 12 pairs, by 10.0 % in the middle one.", self.said(*(self.session(day, *[percent] * 4) for day, percent in ((5, -10), (6, -10), (7, -30))))[1])
+
+    def test_versions_from_unlike_folders_wait_for_one_version_from_both(self):
+        def pairs_of(*percents, days=(1, 2), prefill=None):
+            of = lambda some: [(changed.moment(night(days[i * len(days) // len(some)])) + datetime.timedelta(minutes=i), 1 + p / 100) for i, p in enumerate(some)]    # noqa: E731
+            return {("phone", "CPU", "llama.cpp", "reply 1"): dict(decode=of(percents), prefill=of(prefill or percents))}
+
+        def said(folders, own=(False, True)):
+            self.know(self.nights(1, 2), folders)
+            return self.said(*(self.session(day, *[-5] * 4, own=own) for day in (5, 6)))
+        called = (-1, "Slower: in 8 of 8 pairs, by 5.0 % in the middle one, in two sessions.")
+        waits = lambda pairs, nights: (0, "Not decided yet: slower in 8 of 8 pairs, by 5.0 % in the middle one. The two versions start from unlike folders here, and first one "      # noqa: E731
+                                          f"version has to show that this makes no difference: that takes 8 pairs from 2 nights; so far {pairs} from {nights}.")
+        self.assertEqual([said({}, own) for own in ((True, True), (False, False))], [called] * 2)
+        self.assertEqual([said({}, own) for own in ((False, True), (True, False), (None, None), (None, True))], [waits(0, 0)] * 4)
+        fine = -2, -1.5, -1, -0.9, -0.9, 1, 2, 3
+        self.assertEqual(said(pairs_of(*fine)), called)
+        self.assertEqual(said(pairs_of(*fine[:7])), waits(7, 2))
+        self.assertEqual(said(pairs_of(*fine, days=(1,))), waits(8, 1))
+        gone = (0, "One version alone is not as fast from the folder that the newer one starts from.")
+        self.assertEqual(said(pairs_of(-2, -1.5, -1.1, -1.1, -1, 1, 2, 3)), gone)            # the middle one 1.05 % off
+        self.assertEqual(said(pairs_of(*fine, prefill=(2, 1.5, 1.1, 1.1, 1, -1, -2, -3))), gone)
+        self.assertEqual(said(pairs_of(*[-0.5] * 8)), gone)                                  # under the line, and every pair says so
+        known, later = (pairs_of(*some, days=days)["phone", "CPU", "llama.cpp", "reply 1"] for some, days in ((fine, (1, 2)), ([-5] * 16, (8, 9))))
+        self.know(self.nights(1, 2), {("phone", "CPU", "llama.cpp", "reply 1"): {speed: known[speed] + later[speed] for speed in known}})
+        sessions = [self.session(day, *[-5] * 4, own=(False, True)) for day in (5, 6, 9)]    # alike when it was called, and not any more on the 9th
+        self.assertEqual([self.said(*sessions[:n]) for n in (2, 3)], [called, gone])
+        found = self.ask(*sessions[:2], self.session(9, -5, -5, 4, own=(False, True)))       # a session too short for a look brings the word, too
+        self.assertEqual([found[k] for k in ("sign", "way", "word", "said")], [0, 0, 0, changed.moment(night(9, 20)) + datetime.timedelta(minutes=2)])
+        self.assertEqual(said({("phone", "CPU", "LiteRT-LM", "reply 1"): pairs_of(*fine)["phone", "CPU", "llama.cpp", "reply 1"]}), waits(0, 0))
+        self.know(self.nights(1), pairs_of(*fine[:7]))                                       # both are missing: the first is named
+        self.assertIn("this phone has to show", self.said(*(self.session(day, *[-5] * 4, own=(False, True)) for day in (5, 6)))[1])
+
+    def test_what_the_directions_lack(self):
+        words = lambda so_far: ("Pairs of launches decide once 8 of 8 from two sessions, or all but one of 12 from three, point one way; so far " + so_far + ".")     # noqa: E731
+        lacks = lambda *sessions: changed.turns_missing(list(sessions), *self.WHERE)      # noqa: E731
+        a, b = self.session(5, -5, -5, -5, 2), self.session(6, *[-5] * 4)
+        self.assertEqual(lacks(a), words("3 of 4 from one session"))
+        self.assertEqual(lacks(a, b), words("7 of 8 from two sessions"))
+        self.assertEqual(lacks(self.session(5, *[-5] * 4, start=90.0)), words("no pair"))
+        with moves():
+            self.assertEqual((lacks(b, self.session(7, *[-5] * 4)), lacks(a, b, self.session(7, *[2] * 4))), ("", ""))       # they have said all
+            self.know(self.nights(1, 2, up=60, down=0))
+            self.assertEqual(lacks(a), "")
+
+    def test_the_lines_of_a_sheet(self):
+        self.assertEqual(changed.signs_lines(), ["phone (reply 1): yes, 45 % of the prompts, 45 % of the replies the same way in 2 nights"])
+        self.know(self.nights(1))
+        self.assertEqual(changed.signs_lines(), ["phone (reply 1): not yet, 1 of 2 nights and 66 of 60 comparisons"])
+        self.assertEqual(changed.signs_lines(since=changed.moment(night(1, 0))), [])
+        lean = {speed: x + y for (speed, x), y in zip(self.nights(1, 2).items(), self.nights(3, up=60, down=0).values())}
+        self.know(lean)
+        self.assertEqual(changed.signs_lines(), ["phone (reply 1): no, launches lean: 85 % of the prompts, 85 % of the replies the same way"])
+        self.assertEqual(changed.signs_lines(since=changed.moment(night(3, 0))), ["phone: since the night of 01-03 launches of one version point one way together (85 % of the prompts, 85 % of the "
+                         "replies the same way, the line is 56 %), so the directions of pairs decide nothing there until that passes; the limits and the whole sessions do"])
+        self.assertEqual(changed.signs_lines(since=changed.moment(night(4, 0))), [])                # a day later, without a new night: it was said
+        self.know({speed: pairs + self.nights(4)[speed] for speed, pairs in lean.items()})
+        self.assertEqual(changed.signs_lines(since=changed.moment(night(4, 0))), [])                # and with one that changes nothing
+        at = changed.moment(night(1))
+        of = lambda *percents: [(at + datetime.timedelta(hours=13 * i), 1 + p / 100) for i, p in enumerate(percents)]      # noqa: E731
+        for percents, word in (((-2, -1, 1, 2, -2, -1, 1, 2), "in 8 pairs, alike"), ((-2,) * 8, "-2.0 % prompt, -2.0 % reply in 8 pairs, a difference"),
+                               ((-2, 2), "in 2 pairs, not enough yet")):
+            self.know(self.nights(1, 2), {("phone", "CPU", "llama.cpp", "reply 1"): dict(prefill=of(*percents), decode=of(*percents))})
+            line, = changed.signs_lines()
+            self.assertIn("; llama.cpp from its own folder: ", line)
+            self.assertTrue(line.endswith(word), line)
+            said = changed.signs_lines(since=at + datetime.timedelta(hours=13 * (len(percents) - 1)))
+            self.assertEqual(len(said), int(word.endswith("a difference")))    # the eighth pair makes it a difference
+        self.know(self.nights(1, 2), {("phone", "CPU", "llama.cpp", "reply 1"): dict.fromkeys(("prefill", "decode"), [(at + datetime.timedelta(minutes=i), 0.98) for i in range(7)] + [(at + datetime.timedelta(days=2), 0.98)])})
+        self.assertEqual(changed.signs_lines(since=at + datetime.timedelta(days=2)), ["phone: llama.cpp is not as fast from a folder of its own as from beside the tools (-2.0 % prompt, -2.0 % reply), "
+                         "so the directions of pairs decide nothing there between two versions that start from unlike folders"])
+        self.assertEqual(changed.signs_lines(since=at + datetime.timedelta(days=3)), [])           # a day later, without a new night
+        changed.FOLDERS["phone", "CPU", "llama.cpp", "reply 1"] = {speed: pairs + [(at + datetime.timedelta(days=4), 0.98)] for speed, pairs in
+                                                                   changed.FOLDERS["phone", "CPU", "llama.cpp", "reply 1"].items()}
+        self.assertEqual(changed.signs_lines(since=at + datetime.timedelta(days=4)), [])           # the night before had shown it
+        changed.learn({}, {("phone", "reply 1"): self.nights(1, 2), ("phone", "reply 2"): self.nights(5)})
+        self.assertEqual(changed.signs_lines(), ["phone (reply 2): not yet, 1 of 2 nights and 66 of 60 comparisons"])       # the newest way of measuring
 
 
 if __name__ == "__main__":

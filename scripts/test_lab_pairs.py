@@ -59,6 +59,16 @@ class TheFirstNight(unittest.TestCase):
             self.assertEqual(v.why, "not decided yet (too few pairs): 2 of 4 pairs of launches count, 2 were taken out, and it takes 3")
 
 
+class TheWay(unittest.TestCase):
+    def test_a_release_beside_the_pinned_one_ran_the_same_kind_of_file(self):
+        """The pinned release names its file in its version, the one beside it in engineBuild. Both are the file for Snapdragon phones."""
+        pinned = {"engineVersion": "b13368-snapdragon", "conditions": {"engineBuild": "b13368-snapdragon"}}
+        older, beside = {"engineVersion": "b13368-snapdragon"}, {"engineVersion": "b13642", "conditions": {"engineBuild": "b13642-snapdragon"}}
+        plain = {"engineVersion": "b13642", "conditions": {"engineBuild": "b13642"}}
+        self.assertEqual({lab_pairs.way(r) for r in (pinned, older, beside)}, {"reply 1, snapdragon"})
+        self.assertNotEqual(lab_pairs.way(plain), lab_pairs.way(beside))
+
+
 class TheRule(unittest.TestCase):
     def test_sides_change_places_and_the_answer_stays(self):
         old, new = (100, 101, 99, 102), (106, 107, 104.5, 108)
@@ -157,6 +167,22 @@ class TheRule(unittest.TestCase):
         with self.assertRaises(ValueError):
             lab_pairs.verdict(rows)
 
+    def test_a_launch_that_was_started_again_stands_in_for_the_one_that_built_the_cache(self):
+        """Round 1: older, newer (builds), newer again. Round 2 begins with the newer one: it builds, and runs again before the older one."""
+        def launches(*order):
+            return [dict(side=side, round=n, at=f"2026-12-23T05:{i:02}:00Z", job="s", id=f"l{i}", way="", starts={"big": 100}, built=built, value=80 + n if side else 100 + n)
+                    for i, (n, side, built) in enumerate(order)]
+        ran = launches((1, 0, False), (1, 1, True), (1, 1, False), (2, 1, True), (2, 1, False), (2, 0, False), (3, 0, False), (3, 1, False))
+        v = lab_pairs.verdict(lab_pairs.one_a_round(ran), own=True)
+        self.assertEqual((v.faster, v.counted, v.formed, v.left_out, v.across), (0, 3, 3, {}, (1,)))         # only in round 1 it stood between the two
+        both = lab_pairs.verdict(lab_pairs.one_a_round(launches((1, 0, False), (1, 1, True), (1, 1, True), (2, 1, False), (2, 0, False))), own=True)
+        self.assertEqual((both.formed, both.left_out, both.across), (2, {1: "a launch built the file cache"}, ()))
+        ran[2]["starts"] = {"big": 90}
+        low = lab_pairs.verdict(lab_pairs.one_a_round(ran), own=True)
+        self.assertEqual((low.left_out, low.across), ({1: "a launch began below 95 % of the clock"}, ()))         # of the pairs that count
+        again = lab_pairs.one_a_round(launches((1, 0, False), (1, 1, False), (2, 1, False), (2, 0, False), (2, 0, False)))     # a repeat for another reason
+        self.assertEqual([(x["round"], x["side"], x["at"][14:16], x["replaced"]) for x in again], [(1, 0, "00", []), (1, 1, "01", []), (2, 1, "02", []), (2, 0, "03", [])])
+
     def test_nothing_ran(self):
         self.assertEqual(lab_pairs.verdict([])[:5], (None, False, None, 0, 0))
 
@@ -174,6 +200,12 @@ class ARecord(unittest.TestCase):
         self.assertFalse(lab_pairs.built_cache({"conditions": {"engineCache": "beside the model, before: none"}}))
         record["conditions"]["engineCache"]["xnnpackWeightCache"] = "loaded"
         self.assertFalse(lab_pairs.built_cache(record))
+        del record["conditions"]["ddp"]         # a phone of the bench: its driver writes the round, and the session is the caller's
+        record["conditions"]["roundPlace"] = {"round": 2, "place": 5, "of": 9}
+        got = lab_pairs.launch(record, 0, 441.07, "session")
+        self.assertEqual((got["round"], got["job"], got["side"], got["id"]), (2, "session", 0, None))
+        record["conditions"]["launchID"] = "l7"
+        self.assertEqual(lab_pairs.launch(record, 0, 441.07, "session")["id"], "l7")
         del record["conditions"]["cpuMaxFreqMHz"]
         self.assertEqual(lab_pairs.starts(record), {})
 

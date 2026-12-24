@@ -87,14 +87,14 @@ def state(data):
         return f"no number{whose} could be compared with an earlier one" if earlier else FIRST_RUN, ""
     older = f"{plural(found['compared'], 'comparison')} with an older version" if found["compared"] else ""
     again = f"{found['again']} with earlier runs of the same version" if older else f"{plural(found['again'], 'comparison')} with earlier runs of the same version"
-    known, sure = found["still"] or found["back"], confirmed(data)
+    known, sure, undecided = found["still"] or found["back"], confirmed(data), found["open"] or found["unsure"]
     yet = " yet" if any(c.get("waits") for c in found["open"]) else ""        # only where a later night can decide it
     nothing = "no number changed" if data["failed_runs"] else "nothing changed"
-    words = f"{'nothing else' if sure else 'nothing new' if known else 'no change'} is certain{yet}" if found["open"] else (
+    words = f"{'nothing else' if sure else 'nothing new' if known else 'no change'} is certain{yet}" if undecided else (
         "nothing else is new" if sure else "nothing new" if known else "nothing else changed" if found["new"] or found["moved"] or any(c["tell"] for c in found["files"]) else nothing)
     but = ["first answers"] * bool(found["first_only"]) + ["model files"] * (bool(found["files"]) and not any(c["tell"] for c in found["files"]))
-    words += f" except {listing(but)}" if but and not found["open"] else ""
-    if (found["few"] or any(c["news"] for c in found["unlike"])) and not found["open"]:      # "nothing changed" takes rows that could all be told
+    words += f" except {listing(but)}" if but and not undecided else ""
+    if (found["few"] or any(c["news"] for c in found["unlike"])) and not undecided:      # "nothing changed" takes rows that could all be told
         other = found["new"] or found["moved"] or any(c["tell"] for c in found["files"])
         words = f"{'nothing else' if sure or other else 'nothing new' if known else 'no change'} is certain"
     basis = ", ".join(filter(None, (older, again if found["again"] else "")))
@@ -616,7 +616,7 @@ def back_line(data):
     values = f" read {now} {unit}" if c["same"] else f": {before} with {version_name(c['prev_engine'])}{then}, {now} {unit} with {new}{today}"
     who = f"{c['runtime']} {new}" if c["same"] and not own else c["runtime"]
     more, turned, once = others(side, [c]), others(items, side), c["back"]["times"] == 1
-    if c["verdict"] == "open":
+    if c["why"]:
         values += f"; {'; '.join(c['why'])}"
     number_ = f"{who} {name.lower()} with {(shown_model(row['model']) + ' ' + row['label']).strip()} on the {device(data, row['device'])}, {row['processor']}{task}{values}"
     return (f"{sentence(was_words(c)) if holds_first(c) else f'Not confirmed: {was_words(c)}.'} {number_}." if once else f"No longer {head}: {number_}; {was_words(c)}.") + (
@@ -977,7 +977,7 @@ def first_tokens(data):
 
 def changes(data):
     found = data["changes"] if data["lines"] else {
-        "new": [], "still": [], "back": [], "open": [], "moved": [], "first_only": [], "files": [], "few": [], "unlike": [], "gaps": [], "versions": {}, "ways": []}
+        "new": [], "still": [], "back": [], "open": [], "moved": [], "first_only": [], "files": [], "few": [], "unlike": [], "ways": [], "updates": [], "gaps": [], "unsure": 0, "versions": {}}
     runs = {str(data["folder"].sessions[n].get("run")) for n in data["last"] if data["folder"].sessions.get(n, {}).get("run")}
     return {"schema": "bench-changes.v1", "run": max(runs) if runs else None, "subject": data["subject"],
             "first_day": data["first_day"], "last_day": data["last_day"], "sittings": sorted(data["last"]),

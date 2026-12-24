@@ -119,7 +119,9 @@ def how_measured(step):
         return "measured on different days" if step["prev"]["captured"] != step["point"]["captured"] else "measured on one day, but not side by side"
     if step["why"]:    # it says itself how many sessions there are
         return "measured side by side"
-    return f"measured side by side, {changed.ONE_NIGHT_WORDS if step['times'] == 1 else sessions(step['times'])}"
+    # the percent of all pairs together stands beside the speeds of one session
+    middle = f", {abs(step['pct']):.0f} % in the middle one of {step['pairs']['counted']} pairs of launches" if "one_way" in (step["pairs"] or {}) else ""
+    return f"measured side by side, {changed.ONE_NIGHT_WORDS if step['times'] == 1 else sessions(step['times'])}{middle}"
 
 
 def sessions(times):
@@ -188,6 +190,16 @@ def too_few(runs, need):
     return f"cannot tell: {plural(old, 'run')} a side, {need} are needed" if old == new else f"cannot tell: {old} and {plural(new, 'run')}, {need} a side are needed"
 
 
+SHORT_RULE = (f"A version is called faster or slower, or its memory more or less, only when the change is larger than one version alone moves there, and was "
+              f"seen on {changed.COUNTED[changed.NIGHTS_EACH]} nights of each version, {changed.NEW_NIGHT} hours or more apart, or with both versions run in turn in one session. On the bench's own phones it "
+              f"is also called where enough pairs of launches from two sessions point one way, the middle one by more than {changed.SIGNS:g} %. A move of more "
+              f"than {SPREAD_FLAG:g} % that is not called stands here with both numbers and the reason.")
+PAIRS_RULE = (f"Two versions in turns on the bench's own phones, launch beside launch: a change is also what {changed.SIGNS_ALL} pairs of launches from two sessions "
+              f"at least {changed.NEW_NIGHT} hours apart show when all of them point the same way and the middle one is more than {changed.SIGNS:g} % apart. At the third session one "
+              f"of {changed.SIGNS_BUT_ONE} may point the other way; after that there is no order, and a change is taken back when no more than half of {changed.SIGNS_ALL} pairs or more from two "
+              f"later sessions point its way. Every second pair begins with the other version. A phone is "
+              f"read this way once launches of one version have shown there, over {changed.LEAN_NIGHTS} nights, that they do not point one way by themselves. Where the two "
+              f"versions start from unlike folders on the phone, one version has to have shown first that this makes less than {changed.FOLDER:g} % of difference.")
 
 
 def rule_sentences():
@@ -210,6 +222,7 @@ def rule_sentences():
             f"difference; a middle one within {lab_pairs.APART:g} % shows the same speed. The two newest sessions that show anything, two sets of runs at "
             f"least {changed.NEW_NIGHT} hours apart, have to show the same difference, so a newer one that shows the same speed takes it back. Fewer "
             f"pairs, or pairs far apart in both directions, show nothing.",
+            PAIRS_RULE,
             f"Two versions measured on different days: the number moved by more than {SPREAD_FLAG:g} % and by more than repeats of one version "
             f"usually differ on that row (of 4 to 9 repeats the second-largest difference, of 10 or more the one that 90 % stay under; with "
             f"fewer than {MIN_SPREAD_SAMPLES}, the repeats of the same device and task). Both versions have {changed.MIN_RUNS} runs or more (with "

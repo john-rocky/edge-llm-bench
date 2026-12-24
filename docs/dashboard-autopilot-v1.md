@@ -519,8 +519,16 @@ or more, use nearest-rank P90. With fewer than four even in the pool, spread is 
 A red point picks what is measured again. It is one session against an earlier one, so the text for a
 person gives its size only; that a version is slower is said by `scripts/changed.py` alone.
 
-Every drop beyond 5% receives one verdict. A drop at or below known spread is **within spread**.
-A drop above spread on a changed build is a **regression**. On the same build, a drop above
+On a phone of the bench, where two versions run in turns, that file also reads the directions of all pairs of
+launches (`changed.by_signs`): 8 of 8 one way from two sessions at least 12 hours apart, or all but one of 12 at
+the third, with the middle pair more than 3 % apart. It does so only where launches of one version have shown that
+they do not point one way by themselves (56 % of the comparisons inside a night is the line, 50 % is chance), and,
+where the two versions start from unlike folders, only after one version has run from both without a difference. A
+change called this way stands until 8 later pairs from two nights take it back, no more than half of them pointing its
+way, or until the check of the folders fails; the page says so once, with the reason. The
+morning sheet has a line on it under its counts, and says it once when a phone loses it.
+
+Every drop beyond 5% receives one verdict. A drop at or below known spread is **within spread**. On the same build, a drop above
 spread or with unknown spread is **same build**. The remaining drops are **unjudged** because
 spread or build identity is unknown, or because a sitting has too few counted runs.
 

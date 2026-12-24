@@ -83,6 +83,7 @@ def optional(name):
 
 gap_fill, held_rows, release_road, switches, plist_maker = (optional(n) for n in ("gap_fill", "held_rows", "release_road", "switches", "dashboard_plists"))
 release_watch, check_again = optional("release_watch"), optional("check_again")
+changed, count_moves = optional("changed"), optional("count_moves")
 
 MORNING = os.path.join(job.LOG_DIR, "morning")
 UNREAD = {}         # what the check wanted to read and could not, and why: {file, or the name of the source: words}. One finding each
@@ -213,6 +214,7 @@ PAGE_JOB = "com.edge-llm-bench.page-job"     # its launchd agent
 HOLD_PAST_H = 2         # the job's own hold this long after the device's release_by
 RELEASE_H = 24          # a new release is somebody's by then
 MAC_FREE_GB = 10.0      # one night's records, the post's two trees and one page build
+DIRECTION_DAYS = 30     # changed.leans reads 14 nights of them
 MISSED_H = 26           # --if-missed: a report younger than this was not missed
 PROBE_S = 8             # a question to the machine, at most
 ADB_S = 5               # one to an adb server or a phone
@@ -2652,6 +2654,17 @@ def cloud_week(now, probes):
     return f"the cloud week: {said}", out
 
 
+def pair_directions(now):
+    """(the line of the counts, [a phone whose launches began to lean with the newest night]): where the directions of all pairs of launches may
+    decide between two versions (changed.by_signs), from the records of this checkout's last DIRECTION_DAYS days."""
+    try:
+        rows = count_moves.phone_rows(ROOT, since=f"{now - datetime.timedelta(days=DIRECTION_DAYS):%F}")
+        changed.learn({}, count_moves.directions(rows), count_moves.folders(rows))
+        return "; ".join(changed.signs_lines()) or "no launches on record", changed.signs_lines(since=now.astimezone() - datetime.timedelta(days=1))
+    except (AttributeError, OSError, ValueError, KeyError, TypeError) as e:
+        return f"not read ({type(e).__name__})", []
+
+
 def standing_marks(now):
     """[Finding]: files another program leaves when it stands still, and says no more about. ops/local-paths.json,
     "morning_marks": [{"name", "files": a pattern, "hours": how old one may be, "step": the command a person types; {file} is
@@ -3426,6 +3439,9 @@ def build(schedule, now, probes, before=None, earlier=None):
                   f"{k} {(now - naive(week.sessions[k][0][0])).days}" if week.sessions[k] else f"{k} never"
                   for k, d in devices.items() if d.get("auto") is not False)),
               ("whole rehearsals passed", rehearsals())]
+    line, turned = pair_directions(now)
+    counts.append(("the directions of pairs of launches decide", line))
+    stopped += turned
     if probes.silent:
         stopped.append(f"did not answer in time: {'; '.join(dict.fromkeys(probes.silent))}"
                        + (f"; so it is not known whether {' and '.join(sorted(probes.unknown))} can be reached now" if probes.unknown else ""))

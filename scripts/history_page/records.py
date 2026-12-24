@@ -142,16 +142,16 @@ def _details(folder, path, record, key):
             "_gpu_steady_mb": (conditions.get("gpuMemory") or {}).get("steadyMB"),
             "_revision": str(record.get("modelRevision") or model.get("hfRevision") or ""),
             "_unit": str(device.get("serialSha256") or "")[:8],
-            "_launch": _launch(record, conditions.get("ddp")),
+            "_launch": _launch(record, conditions, os.path.relpath(path, folder.raw).split(os.sep)[0]),
             "_input_file": str(model.get("file") or model.get("primaryFile") or "")}
 
 
-def _launch(record, job):
-    """What lab_pairs.py reads of a launch in a job of a device-lab phone; None for every other run."""
-    named = isinstance(job, dict) and all(job.get(k) for k in ("sessionId", "jobId", "runIndex"))
-    return lab_pairs.launch(record, None, None) if named else None
-
-
+def _launch(record, conditions, session):
+    """What lab_pairs.py reads of a launch in a job of a device-lab phone, or in a session of the bench's own phone whose driver wrote
+    the round into the record; None for every other run."""
+    job, place = (conditions.get(k) if isinstance(conditions.get(k), dict) else {} for k in ("ddp", "roundPlace"))
+    named = all(job.get(k) for k in ("sessionId", "jobId", "runIndex")) or not conditions.get("ddp") and place.get("round")
+    return lab_pairs.launch(record, None, None, session) if named else None
 def _program(row):
     """The version a run ran, by the name of its file. llama.cpp has two files of one release for Android: the pinned row on the one for
     Snapdragon is stamped b13368-snapdragon, a newer release beside it with the release alone (validate_cells.stamped_release), and

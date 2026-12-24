@@ -21,6 +21,7 @@ import statistics
 
 import changed
 import cpu_library
+import lab_pairs
 import render_leaderboard as judge
 import run_flags
 from bench_common import launch_rows
@@ -139,19 +140,20 @@ def special_build(row):
 
 
 def _launches(rows, runs):
-    """The launches of a device-lab job, each once, as lab_pairs.py reads them, with their speeds: also the ones that do not
-    count, because their pair has to go with them. [] for every other measurement."""
+    """The launches of a device-lab job, or of a session in rounds on a phone of the bench, each once, as lab_pairs.py reads them, with
+    their speeds: also the ones that do not count, because their pair has to go with them. [] for every other measurement, and
+    where one launch stood in no round."""
     numbers, out = {run["record"]: run for run in runs}, {}
     for row in sorted(rows, key=lambda r: r["timestamp"]):
         if not row.get("_launch"):
             return []
-        one = out.setdefault((row["_launch"]["job"], row["_launch"]["round"]), dict(row["_launch"], **{m: [] for m in SPEEDS}))
+        one = out.setdefault((row["_launch"]["job"], row["_launch"]["round"], row["_launch"]["id"]), dict(row["_launch"], **{m: [] for m in SPEEDS}))
         one["built"] = one["built"] or row["_launch"]["built"]
         for m in SPEEDS:
             # no number of the launch that builds the cache counts; it has one, and that is not why its pair is out
             speed = numbers.get(row["_record"], {}).get(m) or (one["built"] and judge.fnum(row[m]))
             one[m] += [speed] if speed else []
-    return [dict(one, **{m: statistics.median(one[m]) if one[m] else None for m in SPEEDS}) for one in out.values()]
+    return lab_pairs.one_a_round(dict(one, **{m: statistics.median(one[m]) if one[m] else None for m in SPEEDS}) for one in out.values())
 
 
 def build_lines(folder):

@@ -4,6 +4,7 @@
     python3 scripts/history_page/test_history_page.py [-v]
 """
 import contextlib
+import csv
 import datetime
 import glob
 import html
@@ -29,11 +30,13 @@ import page as page_module  # noqa: E402
 import records  # noqa: E402
 import render_leaderboard as judge  # noqa: E402
 import standings  # noqa: E402
+import build_summary  # noqa: E402
 from build_summary import DEVICE_FIELDS  # noqa: E402
 
 judge.fastest_forms.TABLE = "none"      # the records here are made up, and the repository's own table says nothing of them
 HEAD, LONG = "native-benchmark-1024x256", "long-context-1024-gen256"
 PHONE = {"modelIdentifier": "SM-S942U1", "systemName": "Android", "systemVersion": "16", "ddp": {"deviceId": "m1q-36"}}
+OWN = {"modelIdentifier": "SM-S942Q", "systemName": "Android", "systemVersion": "16", "ddp": None}      # a phone of the bench: of no lab, its processor not slowed down
 # two files whose bits models/file-bits.json knows, 4 in every group, and one whose bits neither it nor its name tells
 FILES = {"litert-lm": ("litert-community/Qwen3-0.6B", "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm", "int4"),
          "llama.cpp": ("ggml-org/Qwen3-0.6B-GGUF", "Qwen3-0.6B-Q4_0.gguf", "Q4_0"),
@@ -66,7 +69,7 @@ class Results:
                     speeds, clocks = options["each"][turn][:2], {"cpuMaxFreqMHz": c for c in options["each"][turn][2:]}
                 record = self.record(arm, version, *speeds, when, **clocks, **{k: v for k, v in options.items() if k not in ("spread", "each")})
                 record["device"].update(phone)
-                if "ddp" in phone:      # one session is one job of the lab here, on one phone
+                if phone.get("ddp"):      # one session is one job of the lab here, on one phone
                     record["conditions"].setdefault("ddp", {"jobId": f"job of {name}"})
                 with open(os.path.join(folder, f"r{minute:03d}_{arm}_run{turn + 1}.json"), "w") as fh:
                     json.dump(record, fh)
@@ -76,6 +79,19 @@ class Results:
                            "device_identifier": "SM-S942U1 (DDP m1q-36)", "started": f"{day}T{at}:00Z", "state": "complete",
                            "rows_without_number": [], **extra}, fh)
         return name
+
+    def summary(self):
+        """results/summary/device-runs.csv of these records, as a checkout holds it."""
+        folder = os.path.join(self.path, "summary")
+        os.makedirs(folder)
+        build_summary.build_device(raw_dirs=[os.path.join(self.path, "raw")], out_dir=folder)
+        with open(os.path.join(folder, "device-runs.csv"), newline="") as fh:
+            rows = list(csv.DictReader(fh))
+        with open(os.path.join(folder, "device-runs.csv"), "w", newline="") as fh:
+            table = csv.DictWriter(fh, list(rows[0]))
+            table.writeheader()
+            for row in rows:
+                table.writerow(dict(row, source="results/raw/" + row["source"].split("results/raw/")[-1]))
 
     def record(self, arm, version, decode, prompt, at, task=HEAD, memory=900.0, sha="", start_mhz=3600.0, model="", bits="", build="", source=None, gpu=None,
                first_step=None, **conditions):

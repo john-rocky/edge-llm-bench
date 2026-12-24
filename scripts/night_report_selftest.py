@@ -2908,6 +2908,21 @@ def call_cases(nr):
     ok(text.startswith("# Mon 03-02 08:30: nobody is needed\n\nThe night made 1 of the 1 runs planned for it.\n") and "p1: r1: OK, 02:00-05:30" in text and "by itself: Tue 03-03 02:00" in text,
        "it says what was planned, what ran and what comes next")
     ok("Nights without a hand, this week: Phone 1 1 of 1, all phones 1 of 1" in text and "whole rehearsals passed: none on record" in text, "its counts")
+    asked, ways = [], [[1, 1, -1, -1] * 3] * 2
+    nights = lambda rows: {("P1", "reply 1"): dict.fromkeys(("prefill", "decode"), [(at(day, "03:00").astimezone() + datetime.timedelta(minutes=i), way)      # noqa: E731
+                                                                                     for day, some in enumerate(ways, -1) for i, way in enumerate(some)])}
+    with mock.patch.multiple(nr.count_moves, phone_rows=lambda root, since: asked.append((root, since)) or [], directions=nights, folders=lambda rows: {}):
+        line = "the directions of pairs of launches decide"
+        ok(dict(w.facts(at(0))["counts"])[line] == "P1 (reply 1): yes, 45 % of the prompts, 45 % of the replies the same way in 2 nights" and asked == [(w.root, "2026-01-31")],
+           "whether the directions of pairs decide on a phone is counted from the records of the last thirty days")
+        ways[1] = [1, -1] * 20
+        told = [sum(f"since the night of {at(0):%m-%d} launches of one version point one way together" in str(x) for x in w.facts(at(day))["stopped"]) for day in (0, 1)]
+        ok(told == [1, 0], f"a phone that loses it is named on that morning, and not on the next: {told}")
+    with mock.patch.object(nr.count_moves, "phone_rows", side_effect=KeyError("runtime")):
+        ok(dict(w.facts(at(0))["counts"])[line] == "not read (KeyError)", "records that cannot be read stop no sheet")
+    with mock.patch.object(nr.count_moves, "phone_rows", side_effect=TypeError("runtime")):
+        ok(dict(w.facts(at(0))["counts"])[line] == "not read (TypeError)", "nor does a line that is cut off")
+    nr.changed.learn({})
     got = os.path.join(w.root, "called.txt")
     w.write("ops/local-paths.json", json.dumps({"morning_call": f"cat >> {got}; exit 3"}))
     w.ledger[0] = w.ledger[0].replace("\tok\t", "\tok; skipped, side build not on the phone: dashboard-text-v1-android-r2.cells\t")
