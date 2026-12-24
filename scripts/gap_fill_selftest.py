@@ -269,13 +269,13 @@ def case_classes(tmp):
         with machine(d, cells, line={key: 10}, rows=[other, anchor], here=kw["here"]):
             c = look(schedule, d)[1][at]
             ok(c.word == gf.GAP, f"gap: a file above the line that a record of the phone names ({name}) is no question ({c.why})")
-        # the largest file the phone loads (models/tracked-models.json) holds for every file, a record or not; a file here has 10**9 bytes
+        # the size limit of the phone (models/tracked-models.json) holds for every file, a record or not; a file here has 10**9 bytes
         for limit, word in ((10**9, gf.GAP), (10**9 - 1, gf.LEFT)):
             with machine(d, cells, rows=[other, anchor], here=kw["here"]), \
                     mock.patch.object(gf.validate_cells, "phone_limits", lambda path=None: {"s26": limit, "pixel8a": limit, "pixel11pro": limit}):
                 book, got = look(schedule, d)
                 c = got[at]
-                ok(c.word == word and (word == gf.GAP or f"above the largest file {key} loads" in c.why),
+                ok(c.word == word and (word == gf.GAP or f"above the size limit this bench sets for {key}" in c.why),
                    f"limit: {key}, a file of 10**9 bytes that ran there before, limit {limit}: {word} ({c.why})")
                 ok(word == gf.GAP or not gf.open_runs(book, datetime.date.today()), f"limit: {key}, no gap run takes a file above the limit")
         name = dj.phone_runner().device_name(cells[at]["model_id"], {"s26": e4b, "pixel11pro": q17}[key].cells["runtime"], {"s26": e4b, "pixel11pro": q17}[
@@ -286,7 +286,7 @@ def case_classes(tmp):
                 c = look(schedule, d)[1][at]
                 ok(c.word == word, f"limit: {key}, a file that is not here and has {size} bytes on record, limit 100: {word} ({c.why})")
     row = next(r for r in gf.rows_of("matrices/dashboard-native-v1-android-a.cells").values() if not r.cells["anchor"])
-    for limits, words in (({"s26": 10**9}, ""), ({"s26": 10**9 - 1}, "above the largest file s26 loads"), ({}, "no limit for s26")):
+    for limits, words in (({"s26": 10**9}, ""), ({"s26": 10**9 - 1}, "above the size limit this bench sets for s26"), ({}, "no limit for s26")):
         with machine(d, cells, **kw), mock.patch.object(gf.validate_cells, "phone_limits", lambda path=None: limits):
             why = look(schedule, d)[0].too_large("s26", schedule["devices"]["s26"], row.text)
             ok(words in why and bool(words) == bool(why), f"limit: one row, limits {limits}: {why!r}")
@@ -444,11 +444,14 @@ def case_jobs(tmp):
         ok(env(other, kind="2k") == {"ROUNDS": "3"} and env(other, cpu, kind="2k") == {"ROUNDS": "3", "GATE_RETRY": "0"} and gf.KINDS["2k"] == {"ROUNDS": "3"},
            "jobs: with what its kind of row asks for")
         ok(gargs.gap["rows"] == [run[0].row.text], "jobs: only the open cell is on record as its cell: a partner that fails is no failed night")
-    # rows of the 1,024 / 256 task that the week of these phones does not run: their files in matrices/ give them
+    # rows of the 1,024 / 256 task that a phone's week does not run (here a week without the lists that have them): their files in
+    # matrices/ give them
     real, lists = real_schedule(), gf.task_lists()
     cpu = {k for f in lists for k, r in gf.rows_of(f).items() if "Qwen3-0.6B" in r.text and gf.place(k[1]) == "cpu" and not r.cells["anchor"]}
     warm = next(gf.rows_of(f)[k] for f in lists for k in cpu if k in gf.rows_of(f) and k[1] == "litert-lm-cpu")
     for key in ("pixel11pro", "pixel8a"):
+        dev = real["devices"][key]
+        dev["extra_cells"] = [e for e in dev["extra_cells"] if not any(k in gf.rows_of(e["cells"]) for k in cpu)]
         ok(not any(k in gf.rows_of(f) for f in gf.weekly_lists(real["devices"][key]) for k in cpu), f"jobs: {key}: no weekly list has them")
         page = [dict(c, device=real["devices"][key]["identifier"]) for c in cells]
         with machine(d, page):

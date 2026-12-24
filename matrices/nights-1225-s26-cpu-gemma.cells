@@ -3,7 +3,8 @@
 # the size limit that this bench sets for this phone (models/tracked-models.json).
 # E2B stands in nights-1225-s26-cpu-e2b.cells too, there with Q4_K_M and Q4_0: LiteRT-LM's row
 # is in both lists, because two engines are compared on a phone's CPU only within one set of runs.
-# No schedule names this list: its E4B file has no run on this phone yet, and a file of that size runs by day first.
+# E4B's row does not run yet: how much memory llama.cpp needs for it on this phone's CPU has not been measured. LiteRT-LM's row of E4B
+# stands in the weekly list native-b2; it comes back here with the other one, because the two are compared within one set of runs.
 # Same form as matrices/dashboard-native-v1-android-t.cells: 1,024 prefill tokens and 256 decode tokens by each runtime's own
 # benchmark, every row warm. The runner goes round by round over the whole file and turns every second round, so the engines
 # take turns and a sitting that ends early leaves every row short, not the last ones.
@@ -11,8 +12,7 @@
 android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf
 
 # --- Gemma-4-E4B ---
-android litert-lm litert-community/gemma-4-E4B-it-litert-lm native-benchmark-1024x256 backend=cpu regime=warm cooldown=300 file=gemma-4-E4B-it.litertlm context-tokens=2048
-android llama.cpp unsloth/gemma-4-E4B-it-qat-GGUF native-benchmark-1024x256 cooldown=300 file=gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf
+android llama.cpp unsloth/gemma-4-E4B-it-qat-GGUF native-benchmark-1024x256 cooldown=300 file=gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf exclude-on=s26:memory-on-the-cpu-not-measured-yet
 
 # --- Gemma-4-E2B ---
 android litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 backend=cpu regime=warm cooldown=300 file=gemma-4-E2B-it.litertlm context-tokens=2048

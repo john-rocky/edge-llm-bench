@@ -1,0 +1,9 @@
+# Galaxy S26, GPU, the 1,024 / 256 protocol task: LFM3 1.7B, LiteRT-LM and llama.cpp in turns, started once by hand and by day
+# The three rows are those of matrices/nights-1225-s26-gpu-1.cells. Three launches a row; the runner turns every second round.
+# engine-build b13642-snapdragon stays: the newest official build with the faster GPU code
+
+android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf
+
+android litert-lm litert-community/LFM3-1.7B-LiteRT native-benchmark-1024x256 backend=gpu engine-build=v0.21.0-pregpu regime=warm file=LFM3-1.7B_int4_gpu_ekv2048.litertlm context-tokens=2048
+android llama.cpp LiquidAI/LFM3-1.7B-GGUF native-benchmark-1024x256 backend=gpu engine-build=b13642-snapdragon file=LFM3-1.7B-Q4_K_M.gguf
+android llama.cpp bartowski/LFM3-1.7B-GGUF native-benchmark-1024x256 backend=gpu engine-build=b13642-snapdragon file=LFM3-1.7B-Q4_0.gguf

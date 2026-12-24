@@ -109,11 +109,33 @@
               "GATE_RETRY": "0"
             }
           },
+          "ort",
           {
             "cells": "matrices/nights-1225-s26-gpu-1.cells",
             "tag": "native-gpu-1",
             "waits_for": "b13642-snapdragon",
-            "expected_hours": 1.04,
+            "expected_hours": 1.28,
+            "timeout_hours": 3,
+            "env": {
+              "GATE_RETRY": "0"
+            }
+          },
+          {
+            "cells": "matrices/nights-1225-s26-cpu.cells",
+            "tag": "native-cpu",
+            "expected_hours": 2.65,
+            "timeout_hours": 4,
+            "env": {
+              "GATE_RETRY": "0"
+            },
+            "instead_of": [
+              "native-b1"
+            ]
+          },
+          {
+            "cells": "matrices/nights-1227-s26-qwen06-1k.cells",
+            "tag": "qwen06-1k",
+            "expected_hours": 0.45,
             "timeout_hours": 3,
             "env": {
               "GATE_RETRY": "0"
@@ -142,29 +164,6 @@
             }
           },
           {
-            "cells": "matrices/nights-1225-s26-cpu.cells",
-            "tag": "native-cpu",
-            "expected_hours": 2.65,
-            "timeout_hours": 4,
-            "env": {
-              "GATE_RETRY": "0"
-            },
-            "instead_of": [
-              "native-b1"
-            ]
-          },
-          "ort",
-          {
-            "cells": "matrices/nights-1226-s26-cpu-qwen35-w8.cells",
-            "tag": "native-cpu-w8",
-            "expected_hours": 0.5,
-            "timeout_hours": 3,
-            "env": {
-              "GATE_RETRY": "0"
-            }
-          },
-          "npu1k-qwen06",
-          {
             "cells": "matrices/nights-1225-s26-gpu-text.cells",
             "tag": "gpu-text",
             "waits_for": "b13642-snapdragon",
@@ -174,20 +173,12 @@
               "GATE_RETRY": "0"
             }
           },
+          "npu1k-qwen06",
           {
-            "cells": "matrices/nights-1225-qwen4b-chat.cells",
-            "tag": "qwen4b-chat",
-            "expected_hours": 1.05,
-            "timeout_hours": 4,
-            "env": {
-              "GATE_RETRY": "0"
-            }
-          },
-          {
-            "cells": "matrices/nights-1225-qwen4b-1k.cells",
-            "tag": "qwen4b-1k",
-            "expected_hours": 1.1,
-            "timeout_hours": 4,
+            "cells": "matrices/nights-1226-s26-cpu-qwen35-w8.cells",
+            "tag": "native-cpu-w8",
+            "expected_hours": 0.5,
+            "timeout_hours": 3,
             "env": {
               "GATE_RETRY": "0"
             }
@@ -342,6 +333,21 @@
             }
           },
           {
+            "cells": "matrices/nights-1226-pixel-lfm3.cells",
+            "tag": "lfm3-gpu",
+            "expected_hours": 0.5,
+            "timeout_hours": 3
+          },
+          {
+            "cells": "matrices/nights-1226-pixel-hymt3.cells",
+            "tag": "cpu-hymt3",
+            "expected_hours": 0.5,
+            "timeout_hours": 3,
+            "env": {
+              "GATE_RETRY": "0"
+            }
+          },
+          {
             "cells": "matrices/nights-1225-qwen4b-1k.cells",
             "tag": "qwen4b-1k",
             "expected_hours": 1.25,
@@ -366,7 +372,10 @@
             ]
           },
           "native-t"
-        ]
+        ],
+        "rests": {
+          "native-a-cpu": "its first turn comes in the standing week"
+        }
       },
       "pixel8a": {
         "week": {
@@ -453,9 +462,46 @@
               "GATE_RETRY": "0"
             }
           },
+          {
+            "cells": "matrices/nights-1226-pixel-lfm3.cells",
+            "tag": "lfm3-gpu",
+            "expected_hours": 0.5,
+            "timeout_hours": 3
+          },
+          "native-e2b",
+          {
+            "cells": "matrices/nights-1226-pixel8a-lfm25-1.2b.cells",
+            "tag": "lfm25-cpu",
+            "expected_hours": 0.5,
+            "timeout_hours": 3,
+            "env": {
+              "GATE_RETRY": "0"
+            }
+          },
           "executorch",
-          "native-t"
-        ]
+          "native-t",
+          {
+            "cells": "matrices/dashboard-selfpairs-v1-android-1.cells",
+            "tag": "selfpairs1",
+            "expected_hours": 1.0,
+            "timeout_hours": 3,
+            "env": {
+              "GATE_RETRY": "0"
+            }
+          },
+          {
+            "cells": "matrices/dashboard-selfpairs-v1-android-2.cells",
+            "tag": "selfpairs2",
+            "expected_hours": 1.0,
+            "timeout_hours": 3,
+            "env": {
+              "GATE_RETRY": "0"
+            }
+          }
+        ],
+        "rests": {
+          "native-a-cpu": "its first turn comes in the standing week"
+        }
       }
     }
   },
@@ -804,20 +850,6 @@
           "_doc": "Qwen3 0.6B and 1.7B on the CPU in the 1,024 / 256 task, both engines: no other list of the week has these rows. expected_hours: their seconds on record (scripts/testdata/native-row-seconds.json) with the runner's rests."
         },
         {
-          "cells": "matrices/dashboard-npu-v1-android-s26-short.cells",
-          "tag": "npu",
-          "min_free_gb": 7,
-          "timeout_hours": 4,
-          "_doc": "llama.cpp on the NPU and the Adreno GPU (the Snapdragon build of the pinned release): the session anchor and the short-chat cells of matrices/dashboard-npu-v1-android-s26.cells (since 2026-10-09; the 1K and protocol cells stay by-hand); its own tagged session (-npu) after the ONNX Runtime one, about 2.1 h; skipped while that build is not on the phone, /data/local/tmp/llmbench/engines/<engine-build> (android/README.md, 'Side builds'). Its five GGUF files are the storage halves' own copies (a: Qwen3 0.6B / 1.7B, Gemma 4 E2B; b1: Qwen3 4B; b2: Gemma 4 E4B), on the phone when it starts; min_free_gb is the room to push back the ones a rotation between the halves can take away (Qwen3 1.7B, Gemma 4 E2B, Qwen3 4B: 6.6 GB as the job counts space, KiB / 10^6, on the phone's models/ listing of 2026-10-08), not its 11.8 GB footprint: a floor above the free space the halves leave (13.9 GB after them on 2026-10-05) would rotate the halves' LiteRT bundles and caches out every week"
-        },
-        {
-          "cells": "matrices/dashboard-stress-v1-s26-android.cells",
-          "tag": "stress",
-          "min_free_gb": 7,
-          "timeout_hours": 2,
-          "_doc": "litert-community/Qwen3.5-0.8B on LiteRT-LM at fixed token counts, context 2048, decode 256 (2026-11-04): the protocol row native-benchmark-1024x256 on the GPU (side build v0.21.0-pregpu) and the CPU (the rows the dashboard page defines this phone's Qwen3.5-0.8B protocol cells from, matrices/qwen35-protocol-s26-android.cells) and three prefill stress counts around the file's signatures, 17 / 1023 / 1025, on the GPU; since 2026-12-20 also the CPU protocol row on the side build v0.21.0 with YNNPACK forced on (ynnpack=1) and off (ynnpack=0), beside the default CPU row; its own tagged session (-stress) after the NPU one, about 1 h 15 min; skipped while /data/local/tmp/llmbench/engines/v0.21.0-pregpu or v0.21.0 is not on the phone. The 2026-11-04 plan used v0.19.0-pregpu. With every device attached the week's 14 firings are all taken (docs/dashboard-recurring-job-v1.md section 11): after the NPU session the start test counts 71 + 5 min and finds about 69 at most before release_by, so the session stays left that week, at no other device's cost in a simulation of the job's own decisions (2026-11-04: 120 orders of the devices' last sessions, 4 weeks, with no, the newest and every gate re-run), and runs at the first firing a device leaves free. Since 2026-12-19 both stress backends use the file of split t, Qwen3.5-0.8B_mixed48_h1024.litertlm (the int8 file before). Rotation after t can remove it. min_free_gb is the room to push it back with its caches if it is gone: 6.1 GB as the job counts space, KiB / 10^6, on the phone's listing of 2026-11-04 15:21 (the model 0.94, the CPU's XNNPACK weight cache 0.75, the side build's GPU program cache 4.41), rounded up for that cache, which grew from 3.16 GB in the same day"
-        },
-        {
           "cells": "matrices/dashboard-tracked-v1-android-1.cells",
           "env": {"GATE_RETRY": "0"},
           "tag": "tracked1",
@@ -875,20 +907,11 @@
           "_doc": "the MiniCPM5-2B same-bits table (8-bit weights on LiteRT-LM GPU and CPU and llama.cpp Q8_0; since 2026-12-20), its own tagged session after the tracked one; its LiteRT-LM rows use the side builds v0.21.0-pregpu (GPU) and v0.21.0 (CPU), and the job skips the file while either is not on the phone. min_free_gb is an estimate to correct from the first weekly run: the two MiniCPM5-2B files (2.56 and 2.68 GB on the Hub) and the anchor's GGUF, plus the caches the LiteRT-LM rows leave (the stress session's 0.8B file left a 4.41 GB GPU program cache and a 0.75 GB XNNPACK weight cache; the 2B file's caches are not measured yet)"
         },
         {
-          "cells": "matrices/dashboard-npu-protocol1024-v1-android-s26-qwen06.cells",
-          "tag": "npu1k-qwen06",
-          "min_free_gb": 1,
-          "expected_hours": 0.6,
-          "timeout_hours": 2,
-          "_doc": "Qwen3 0.6B on the 1,024 / 256 protocol task with llama.cpp on the NPU and the Adreno GPU (since 2026-12-23), the last runs of the week. It needs what the npu session needs: the Snapdragon build of the pinned release on the phone and the storage halves' GGUF (min_free_gb: that file again). Two rows of 3 runs, two llama-bench launches a run, 120 s of cooldown before each launch; expected_hours 0.8: from the pass times on record with one warm-up and one counted pass a launch 0.6 h (0.62 h with five counted passes), times 1.25; not measured as one run."
-        },
-        {
-          "cells": "matrices/dashboard-npu-protocol1024-v1-android-s26-qwen17.cells",
-          "tag": "npu1k-qwen17",
-          "min_free_gb": 2,
-          "expected_hours": 0.6,
-          "timeout_hours": 2,
-          "_doc": "Qwen3 1.7B on the 1,024 / 256 protocol task with llama.cpp on the NPU and the Adreno GPU (since 2026-12-23), the last runs of the week. It needs what the npu session needs: the Snapdragon build of the pinned release on the phone and the storage halves' GGUF (min_free_gb: that file again). Two rows of 3 runs, two llama-bench launches a run, 120 s of cooldown before each launch; expected_hours 0.8: from the pass times on record with one warm-up and one counted pass a launch 0.61 h (0.67 h with five counted passes), times 1.25; not measured as one run."
+          "cells": "matrices/dashboard-npu-v1-android-s26-short.cells",
+          "tag": "npu",
+          "min_free_gb": 7,
+          "timeout_hours": 4,
+          "_doc": "llama.cpp on the NPU and the Adreno GPU (the Snapdragon build of the pinned release): the session anchor and the short-chat cells of matrices/dashboard-npu-v1-android-s26.cells (since 2026-10-09; the 1K and protocol cells stay by-hand); its own tagged session (-npu) after the ONNX Runtime one, about 2.1 h; skipped while that build is not on the phone, /data/local/tmp/llmbench/engines/<engine-build> (android/README.md, 'Side builds'). Its five GGUF files are the storage halves' own copies (a: Qwen3 0.6B / 1.7B, Gemma 4 E2B; b1: Qwen3 4B; b2: Gemma 4 E4B), on the phone when it starts; min_free_gb is the room to push back the ones a rotation between the halves can take away (Qwen3 1.7B, Gemma 4 E2B, Qwen3 4B: 6.6 GB as the job counts space, KiB / 10^6, on the phone's models/ listing of 2026-10-08), not its 11.8 GB footprint: a floor above the free space the halves leave (13.9 GB after them on 2026-10-05) would rotate the halves' LiteRT bundles and caches out every week"
         },
         {
           "cells": "matrices/dashboard-npu-protocol1024-v1-android-s26-gemmae2b.cells",
@@ -896,7 +919,7 @@
           "min_free_gb": 4,
           "expected_hours": 1.25,
           "timeout_hours": 3,
-          "_doc": "Gemma 4 E2B on the 1,024 / 256 protocol task with llama.cpp on the NPU and the Adreno GPU (since 2026-12-23), the last runs of the week. It needs what the npu session needs: the Snapdragon build of the pinned release on the phone and the storage halves' GGUF (min_free_gb: that file again). Two rows of 3 runs, two llama-bench launches a run, 300 s of cooldown before each launch; expected_hours 1.5: the Qwen3 4B list's figure, as no NPU run of this model is on record."
+          "_doc": "Gemma 4 E2B on the 1,024 / 256 protocol task with llama.cpp on the NPU and the Adreno GPU (since 2026-12-23). It needs what the npu session needs: the Snapdragon build of the pinned release on the phone and the storage halves' GGUF (min_free_gb: that file again). Two rows of 3 runs, two llama-bench launches a run, 300 s of cooldown before each launch; expected_hours 1.5: the Qwen3 4B list's figure, as no NPU run of this model is on record."
         },
         {
           "cells": "matrices/dashboard-npu-protocol1024-v1-android-s26-qwen4b.cells",
@@ -904,7 +927,30 @@
           "min_free_gb": 3,
           "expected_hours": 1.25,
           "timeout_hours": 3,
-          "_doc": "Qwen3 4B on the 1,024 / 256 protocol task with llama.cpp on the NPU and the Adreno GPU (since 2026-12-23), the last runs of the week. It needs what the npu session needs: the Snapdragon build of the pinned release on the phone and the storage halves' GGUF (min_free_gb: that file again). Two rows of 3 runs, two llama-bench launches a run, 300 s of cooldown before each launch; expected_hours 1.5: from the pass times on record with one warm-up and one counted pass a launch 1.2 h (1.22 h with five counted passes), times 1.25; not measured as one run."
+          "_doc": "Qwen3 4B on the 1,024 / 256 protocol task with llama.cpp on the NPU and the Adreno GPU (since 2026-12-23). It needs what the npu session needs: the Snapdragon build of the pinned release on the phone and the storage halves' GGUF (min_free_gb: that file again). Two rows of 3 runs, two llama-bench launches a run, 300 s of cooldown before each launch; expected_hours 1.5: from the pass times on record with one warm-up and one counted pass a launch 1.2 h (1.22 h with five counted passes), times 1.25; not measured as one run."
+        },
+        {
+          "cells": "matrices/dashboard-npu-protocol1024-v1-android-s26-qwen17.cells",
+          "tag": "npu1k-qwen17",
+          "min_free_gb": 2,
+          "expected_hours": 0.6,
+          "timeout_hours": 2,
+          "_doc": "Qwen3 1.7B on the 1,024 / 256 protocol task with llama.cpp on the NPU and the Adreno GPU (since 2026-12-23). It needs what the npu session needs: the Snapdragon build of the pinned release on the phone and the storage halves' GGUF (min_free_gb: that file again). Two rows of 3 runs, two llama-bench launches a run, 120 s of cooldown before each launch; expected_hours 0.8: from the pass times on record with one warm-up and one counted pass a launch 0.61 h (0.67 h with five counted passes), times 1.25; not measured as one run."
+        },
+        {
+          "cells": "matrices/dashboard-npu-protocol1024-v1-android-s26-qwen06.cells",
+          "tag": "npu1k-qwen06",
+          "min_free_gb": 1,
+          "expected_hours": 0.6,
+          "timeout_hours": 2,
+          "_doc": "Qwen3 0.6B on the 1,024 / 256 protocol task with llama.cpp on the NPU and the Adreno GPU (since 2026-12-23). It needs what the npu session needs: the Snapdragon build of the pinned release on the phone and the storage halves' GGUF (min_free_gb: that file again). Two rows of 3 runs, two llama-bench launches a run, 120 s of cooldown before each launch; expected_hours 0.8: from the pass times on record with one warm-up and one counted pass a launch 0.6 h (0.62 h with five counted passes), times 1.25; not measured as one run."
+        },
+        {
+          "cells": "matrices/dashboard-stress-v1-s26-android.cells",
+          "tag": "stress",
+          "min_free_gb": 7,
+          "timeout_hours": 2,
+          "_doc": "litert-community/Qwen3.5-0.8B on LiteRT-LM at fixed token counts, context 2048, decode 256 (2026-11-04): the protocol row native-benchmark-1024x256 on the GPU (side build v0.21.0-pregpu) and the CPU (the rows the dashboard page defines this phone's Qwen3.5-0.8B protocol cells from, matrices/qwen35-protocol-s26-android.cells) and three prefill stress counts around the file's signatures, 17 / 1023 / 1025, on the GPU; since 2026-12-20 also the CPU protocol row on the side build v0.21.0 with YNNPACK forced on (ynnpack=1) and off (ynnpack=0), beside the default CPU row; its own tagged session (-stress) after the NPU one, about 1 h 15 min; skipped while /data/local/tmp/llmbench/engines/v0.21.0-pregpu or v0.21.0 is not on the phone. The 2026-11-04 plan used v0.19.0-pregpu. With every device attached the week's 14 firings are all taken (docs/dashboard-recurring-job-v1.md section 11): after the NPU session the start test counts 71 + 5 min and finds about 69 at most before release_by, so the session stays left that week, at no other device's cost in a simulation of the job's own decisions (2026-11-04: 120 orders of the devices' last sessions, 4 weeks, with no, the newest and every gate re-run), and runs at the first firing a device leaves free. Since 2026-12-19 both stress backends use the file of split t, Qwen3.5-0.8B_mixed48_h1024.litertlm (the int8 file before). Rotation after t can remove it. min_free_gb is the room to push it back with its caches if it is gone: 6.1 GB as the job counts space, KiB / 10^6, on the phone's listing of 2026-11-04 15:21 (the model 0.94, the CPU's XNNPACK weight cache 0.75, the side build's GPU program cache 4.41), rounded up for that cache, which grew from 3.16 GB in the same day"
         }
       ],
       "monthly": [
@@ -995,6 +1041,17 @@
           "timeout_hours": 4,
           "every_week": true,
           "_doc": "Qwen3.5 0.8B and LFM3 1.7B on the 1,024 / 256 protocol task (every week since 2026-12-23), its own tagged session (-native-t). expected_hours: this part's time budget, in steps of a quarter of an hour."
+        },
+        {
+          "cells": "matrices/dashboard-native-v1-android-a-cpu.cells",
+          "tag": "native-a-cpu",
+          "every_week": true,
+          "expected_hours": 1.25,
+          "timeout_hours": 3,
+          "env": {
+            "GATE_RETRY": "0"
+          },
+          "_doc": "Qwen3 0.6B and 1.7B on the CPU in the 1,024 / 256 task, both engines: no other list of the week has these rows. expected_hours: their seconds on record (scripts/testdata/native-row-seconds.json) with the runner's rests."
         },
         {
           "cells": "matrices/dashboard-tracked-v1-android-1.cells",
@@ -1125,6 +1182,17 @@
           "timeout_hours": 4,
           "every_week": true,
           "_doc": "Qwen3 4B on the 1,024 / 256 protocol task (since 2026-12-23), its own tagged session (-native-b1). expected_hours: this part's time budget, in steps of a quarter of an hour."
+        },
+        {
+          "cells": "matrices/dashboard-native-v1-android-a-cpu.cells",
+          "tag": "native-a-cpu",
+          "every_week": true,
+          "expected_hours": 1.0,
+          "timeout_hours": 3,
+          "env": {
+            "GATE_RETRY": "0"
+          },
+          "_doc": "Qwen3 0.6B and 1.7B on the CPU in the 1,024 / 256 task, both engines: no other list of the week has these rows. expected_hours: their seconds on record (scripts/testdata/native-row-seconds.json) with the runner's rests."
         },
         {
           "cells": "matrices/dashboard-tracked-v1-android-1.cells",

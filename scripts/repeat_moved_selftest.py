@@ -725,6 +725,8 @@ class RepeatWeek(jobtest.WeekBench):
 
 PHONES = {"s26": (86.2, ("t",)), "pixel8a": (42.0, ("t",)), "pixel11pro": (230.0, ("t",))}
 SUNDAY = datetime.datetime(2099, 1, 4)
+TEXT = ("t", "a", "a1", "a2", "b1", "b2",       # the tags of the text lists; a phone has the lists a and b whole, in two halves, or
+        "qwen06", "qwen17", "e2b", "qwen4b-short", "qwen4b-long")       # with one model in each
 
 
 def weekly(w):
@@ -1030,6 +1032,7 @@ def first_night_cases(tmp):
     for name, first, times in (("both", 180, (night,)), ("last", 180, (last,)), ("last, off", 0, (last,)), ("and the next", 180, (last, night + datetime.timedelta(days=1)))):
         w = bench("first-retake-" + name.replace(", ", "-").replace(" ", "-"), first=first)
         w.retake(night - datetime.timedelta(hours=10), red)
+        w.measure = lambda cells, camp, begin, real=w.measure: None if "-retake-" in camp else real(cells, camp, begin)     # no session of the week
         for at in times:
             w.an_evening(at.replace(hour=20, minute=30) - datetime.timedelta(days=1))
             w.a_night(at)
@@ -1038,7 +1041,7 @@ def first_night_cases(tmp):
     ok(kinds["both"][0] == "first" and "retake" in kinds["both"] and all(a[:2] == "07" for a, _ in saw["both"][0]), f"first night: a retake follows it in the same night ({saw['both'][0]})")
     ok(saw["last"][0] == saw["last, off"][0] and kinds["last"][0] == "retake" and len(saw["last"][1]) == 1 and "no sitting: a retake waits" in saw["last"][1][0],
        f"first night: the night's last firing is the retake's, as without the switch ({saw['last']}; {saw['last, off'][0]})")
-    ok([t for a, t in saw["and the next"][0] if a[:2] == "08"][:1] == ["first"], f"first night: it comes the night after ({saw['and the next'][0]})")
+    ok([t for a, t in saw["and the next"][0] if a[:2] == "08"][:1] == ["first"], f"first night: it comes the night after ({saw['and the next']})")
 
     w = bench("first-off", first=0)
     with mock.patch.object(rm, "first_pairs", side_effect=RuntimeError("read")):
@@ -1127,12 +1130,14 @@ def week_cases(tmp, key, order=False):
         ok(weekly(on) == weekly(off) and on.low >= dj.free_floor_gb(on.dev), f"week: {key}: every weekly run at its minute with repeats and without them")
     minutes = [round((e - s).total_seconds() / 60) for s, e, *_ in on.repeats]
     anchor = on.need[on.schedule["anchors"]] / 60
-    ok(on.repeats and not off.repeats and all(f"{e:%H:%M}" <= "08:00" and gate == "0" and not cut and not lacks for _, e, gate, cut, lacks in on.repeats)
-       and not on.over_firing and max(minutes) + anchor <= 60 and len({s.date() for s, *_ in on.repeats}) == len(on.repeats),
+    # a phone whose nights are full measures nothing again before the week's next run, and says each time how much time was missing
+    full = not on.repeats and bool(on.said_of()) and all(re.search(r"needs \d+ minutes, \d+ are left", r["reason"]) for r in on.said_of())
+    ok((on.repeats or key == "s26" and full) and not off.repeats and all(f"{e:%H:%M}" <= "08:00" and gate == "0" and not cut and not lacks for _, e, gate, cut, lacks in on.repeats)
+       and not on.over_firing and max(minutes, default=0) + anchor <= 60 and len({s.date() for s, *_ in on.repeats}) == len(on.repeats),
        f"week: {key}: {len(on.repeats)} repeats, one a night, at most 60 minutes with the anchor phase, over by 08:00, their files there "
        f"({[f'{s:%a %H:%M}' for s, *_ in on.repeats]}, {minutes} min and {anchor:.0f} for the anchors)")
-    # the nights of the S26 have little time for the lines beside the pinned ones, so the lists alone often bring no first night there
-    ok(b and (not a or b[0] < a[0]) and (statistics.median(b) < 24 * 8 or (key == "s26" and len(b) > len(a))),
+    # with a night of repeats more pairs have a second night, or the first of them comes sooner; without one the hours are the same
+    ok(b and (b == a if full else not a or (round(b[0]), -len(b)) < (round(a[0]), -len(a))) and (statistics.median(b) < 24 * 8 or (key == "s26" and len(b) >= len(a) and all(x <= y for x, y in zip(b, a)))),
        f"week: {key}: hours from the landing to a second night: without {[round(x) for x in a]}, with {[round(x) for x in b]}")
     calm = [n for cell, n in on.nights_of().items() if "gemma-4-E2B" not in cell[1] and "Qwen3-0.6B" not in cell[1]]
     print(f"  {key}: {len(on.nights_of())} pairs, {len(calm)} without a change; ledger: " + " | ".join(r["reason"][:160] for r in on.said_of()[:3]))
@@ -1176,7 +1181,7 @@ def night_cases(tmp):
         w = RepeatWeek(tmp, name, "pixel11pro", free, there, tree, **{"change": few_moved, **k})
         at = SUNDAY + datetime.timedelta(days=2, hours=2)
         for i, (f, tag) in enumerate(w.tags.items()):
-            if done or tag != "b1":
+            if done or tag != "qwen06":
                 w.done[dj.campaign_rel(f"2099-01-06-dashboard-v1-pixel11pro-{tag}", "android")] = (f, at + datetime.timedelta(minutes=i))
         w.measure(next(f for f, tag in w.tags.items() if tag == "t"), "2099-01-06-dashboard-v1-pixel11pro-t-android", at)
         for f in w.tags:
@@ -1206,7 +1211,7 @@ def night_cases(tmp):
     ok([o for o in order if o in ("retake", "repeat")] == ["retake", "repeat"], f"night: a retake goes first ({order})")
     w = bench("night-open", done=False)
     w.a_night(night)
-    ok("b1" in w.took and w.repeats and w.took["b1"][0][1] <= w.repeats[0][0], f"night: a run of the week that is open goes first ({w.took.get('b1')}; {w.repeats}; {lines(w)})")
+    ok("qwen06" in w.took and w.repeats and w.took["qwen06"][0][1] <= w.repeats[0][0], f"night: a run of the week that is open goes first ({w.took.get('qwen06')}; {w.repeats}; {lines(w)})")
     w = bench("night-bad")
     with mock.patch.object(dj, "week_firing", lambda *a: (dj.EXIT_DEVICE, False)):
         w.a_night(night)
@@ -1332,7 +1337,7 @@ def three_nights(tmp):
     """Three nights of the schedule with its 1,024 / 256 lists still to run and a moved pin that has much to repeat."""
     print("--- the nights of the 1,024 / 256 protocol lists, with repeats waiting")
     monday = datetime.datetime(2099, 1, 5)
-    for key, free, there, done in (("s26", 79.6, ("t", "a"), ("t", "a", "stress")), ("pixel8a", 24.8, ("t",), ()), ("pixel11pro", 249.8, ("t",), ("t",))):
+    for key, free, there, done in (("s26", 79.6, ("t", "qwen06", "qwen17"), ("t", "qwen06", "qwen17", "stress")), ("pixel8a", 25.0, ("t",), ()), ("pixel11pro", 250.0, ("t",), ("t",))):
         got = {}
         for switch in (0, 60):
             w = RepeatWeek(tmp, f"three-{key}-{switch}", key, free, there, ROOT, switch)
@@ -1469,7 +1474,7 @@ def full_night_cases(tmp):
             if cells in self.tags or rm.is_list(cells):     # the others' records are no session of the week
                 super().measure(cells, camp, begin)
     night, at = SUNDAY + datetime.timedelta(days=3, hours=2), SUNDAY + datetime.timedelta(days=2, hours=2)
-    for last in ("ort", "b2"):
+    for last in ("qwen06", "b2"):
         w = Full(tmp, f"full-{last}", "s26", free, there, tree, change=few_moved)
         w.dev["repeat_minutes"] = 120      # one pair of this list and its anchors, whatever the schedule gives the phone
         w.land(tree, SUNDAY)

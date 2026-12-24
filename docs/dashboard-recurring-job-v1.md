@@ -467,10 +467,12 @@ size of the files (`part_gb`, `docs/model-list.md`), small enough to go to the p
 `expected_hours` is the sum of its launches, each as long as the phone's logs show; a llama-bench row has two launches a run.
 
 The 1,024 / 256 protocol task, 1,024 tokens in and 256 out with each runtime's own benchmark and warm runs, is in every week since
-2026-12-23. Each Android phone's extra files begin with its lists (`matrices/dashboard-native-v1-android-{e2b,t,b1,b2}.cells`,
+2026-12-23. Each Android phone's extra files begin with its lists (`matrices/dashboard-native-v1-android-{e2b,t,a-cpu,b1,b2}.cells`,
 tags `-native-e2b` and so on; the two 4B ones not on the Pixel 8a, and Gemma 4 E4B with llama.cpp not on the Pixel 11 Pro, where it
-is left out), then ExecuTorch, then ONNX Runtime GenAI (not on the
-Pixel 8a, whose free space it would take from other runs), then what the phone ran before, and on the S26 last the per-model NPU and Adreno lists of the same task (`-npu1k-<model>`). The iPhone
+is left out), then what the phone ran before. Under `for_now`, ExecuTorch and ONNX Runtime GenAI have lists of
+their own. The standing week includes their rows in the parts of the set (§3). On the S26 the lists for the NPU and Adreno
+(`-npu`, `-npu1k-<model>`) and `-stress` stand last: their files are small and in several of them the same, so on Saturday evening they
+find room beside the night's own, and Sunday by day runs them. The iPhone
 18 Pro takes it, for the files the tracked list does not carry, as one more part (`native`, before `k`). By the estimates
 in `schedule.json` each phone needs a start of its own every night (§12, §13); one shared start does not hold these weeks.
 When a night is lost, that week leaves out the runs at the end of the phone's order. Until a log holds the length of one of these
@@ -479,7 +481,8 @@ would end past `release_by`. The hours are those of the pinned rows: the lines o
 so nobody writes them into the schedule.
 
 Of the list `a` the phones take only Gemma 4 E2B (`-native-e2b`) since the same day: its other models run the task at the
-same bits on both runtimes in the tracked parts. The file stays for runs by hand. Of Qwen3.5 0.8B and LFM3 1.7B the tracked
+same bits on both runtimes in the tracked parts. The file stays for runs by hand. Qwen3 0.6B and 1.7B also run with the files of the
+text rows, on the CPU and with both engines in turns (`-native-a-cpu`, on all three phones in the standing week). Of Qwen3.5 0.8B and LFM3 1.7B the tracked
 parts hold the 8-bit files alone: list `t` has their 4-bit ones and runs whole on all three phones (`-native-t`).
 
 **A week that does not hold every run** (2026-12-23). By these lengths the S26's week is a few hours over what seven
@@ -2161,30 +2164,37 @@ that name, and no table shows them. On the Pixel 8a use `native-qwen06` for the 
 The S26 had no pair of LiteRT-LM and llama.cpp on the GPU in the 1,024 / 256 task measured in turns on today's builds.
 `native-gpu-first` has four models (Qwen3 0.6B, 1.7B and 4B, Gemma 4 E2B) and begins the first night;
 `beside-qwen06` runs behind it. E2B's UD-Q4_K_XL file has no hour there: on the GPU it runs by day, with LiteRT-LM beside it,
-and its row for the CPU, in `matrices/nights-1225-s26-cpu-gemma.cells`, is in no night either.
-`native-gpu-1` (LFM3 1.7B, MiniCPM5 2B), `native-gpu-2` (four smaller or older models) and `gpu-text` (the reply to a 1,024-token
-prompt) come later. These three wait until their llama.cpp rows name b13642 (`waits_for`).
-Until then the CPU lists take their hours: `native-cpu` (Qwen3 4B) and `native-cpu-e2b`. The CPU and GPU rows of `native-e2b` and
+and on the CPU by day too, as the last row of that day's list, so only when time is left.
+`native-gpu-1` (MiniCPM5 2B, LFM3 1.7B), `native-gpu-2` (four smaller or older models) and `gpu-text` (the reply to a 1,024-token
+prompt) come later. These three wait until their llama.cpp rows name b13642 (`waits_for`); until then the CPU lists take their hours.
+The third night has `native-gpu-1`, `native-cpu` (Qwen3 4B) and `qwen06-1k`: Qwen3 0.6B's reply to a 1,024-token prompt on the CPU with
+LiteRT-LM beside llama.cpp, a row that `beside-qwen06` has on this phone without LiteRT-LM. `native-cpu-e2b`, `native-gpu-2` and `gpu-text` come behind them, by
+day, each when its files found room on the phone the evening before. The CPU and GPU rows of `native-e2b` and
 `native-b1` are in these lists, so the two rest. Gemma 4 E4B stays in `native-b2`: `matrices/nights-1225-s26-gpu-4b.cells` and
 `matrices/nights-1225-s26-cpu-gemma.cells` have its UD-Q4_K_XL file, 4.2 GB, and are in no night, because this file has
-no run on this phone yet, and a file of that size runs by day first.
-`native-cpu-w8` (Qwen3.5 0.8B on the CPU, the 8-bit file of each engine) stands behind them: the first night or day with room
+no run on this phone yet, and a file of that size runs by day first. On the CPU its rows wait longer (`exclude-on=`): how much memory
+llama.cpp needs there has not been measured. Qwen3 4B's text rows are in the weekly list `b1`, whose turn comes after these nights.
+`native-cpu-w8` (Qwen3.5 0.8B on the CPU, the 8-bit file of each engine) stands behind these: the first night or day with room
 takes it. `npu1k-qwen06`, a list of every week, comes after it.
 
 On the Pixel 11 Pro LiteRT-LM's GPU rows of `a` and `b1` come first, in `gpu-text`: that phone's numbers for them are v0.19.0's. `a`
 (on the Pixels its halves `a1` and `a2`) rests, because its other rows are in `beside-qwen17`, `beside-qwen06` and `gemma2b-text`; the last one gives LiteRT-LM's CPU rows of
 Gemma 4 E2B a llama.cpp beside them, with a file that this phone loads. `gpu-text` and `beside-qwen17` have the first night,
 `beside-qwen06`, `native-gemma2b` and `gemma2b-text` the second, `native-qwen4b` and `native-qwen06` the third. By day come `qwen4b-1k`
-and `qwen4b-chat`, the text list `b1` (Qwen3 4B) cut by task: whole it takes most of a night. `t` has run this week and does not run
+and `qwen4b-chat`, the text list `b1` (Qwen3 4B) split by task. `lfm3-gpu`, on both Pixels, has LFM3 1.7B
+on the GPU in its file of 2026-12-19; the weekly lists keep the file before it until every phone has run the new one. `cpu-hymt3` has
+Hy-MT3 1.8B on the Pixel 11 Pro's CPU, both engines with 8-bit weights. `native-a-cpu` rests on both Pixels: it is new in their week, and
+`native-qwen06` has half of its rows in these nights. `t` has run this week and does not run
 again there. `native-t` ran on 2026-12-20, with llama.cpp's general file on the CPU. It stands behind all of these; its next run
 has the release's Snapdragon file, both engines in turns.
 
 On the Pixel 8a `a` rests: `beside-qwen17`, `beside-qwen06` and `gpu-text` have its rows, and the first night. `native-qwen06`,
-`executorch` and `native-t` have the second.
+`lfm3-gpu` and `native-e2b` have the second. `native-e2b` has Gemma 4 E2B on the CPU: both files are above this phone's limit and
+let through by name (`models/phone-size-exceptions.json`) after a run of each by day. Behind it `lfm25-cpu` has
+LFM2.5 1.2B on the CPU, both engines with files of the same bits.
 
 For Qwen3 4B, Qwen3 0.6B and Gemma 4 E2B these lists add llama.cpp's Q4_0 file: whether it is
-faster than the Q4_K_M file on a phone's CPU is an open question (`methodology/fairness-rules.md`). On the S26's GPU Qwen3 1.7B and LFM3 1.7B have both files too, and MiniCPM5 2B has the one with the bits of
-LiteRT-LM's. Gemma 4 E2B and E4B get the UD-Q4_K_XL file, made from the weights trained for 4 bits: E4B's Q4_K_M is above the
+faster than the Q4_K_M file on a phone's CPU is an open question (`methodology/fairness-rules.md`). On the S26's GPU Qwen3 1.7B, LFM3 1.7B and MiniCPM5 2B have both files too. Gemma 4 E2B and E4B get the UD-Q4_K_XL file, made from the weights trained for 4 bits: E4B's Q4_K_M is above the
 largest file the S26 loads, E2B's above the Pixel 11 Pro's. A list has every file of its models, because two engines are compared
 on a phone's CPU only within one set of runs; with too little room on the phone a whole model waits a night. No row runs twice in
 the three nights, with one exception: the GPU row of an `npu1k-` list, there the NPU row's partner in the same session.

@@ -19,6 +19,7 @@
    "llama.cpp-gpu Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf": {"seconds": 58, "from": "650 and 27.2 tokens a second: another file of the model, 4 runs to 2026-10-08"},
    "llama.cpp-gpu LFM3-1.7B-Q4_0.gguf": {"seconds": 67, "from": "a larger model, LFM2-2.6B, measured: 2026-12-02-s26-llama-protocol-opencl-android"},
    "litert-lm-gpu MiniCPM5-2B_int4_gptq_v0200.litertlm": {"seconds": 25, "from": "771 and 37.0 tokens a second: another file of the model, 6 runs to 2026-12-19"},
+   "llama.cpp-gpu MiniCPM5-2B-Q4_K_M.gguf": {"seconds": 67, "from": "a model of the same size, LFM2-2.6B, measured: 2026-12-02-s26-llama-protocol-opencl-android"},
    "llama.cpp-gpu MiniCPM5-2B/MiniCPM5-2B-Q4_0-emb-Q8_0.gguf": {"seconds": 67, "from": "a model of the same size, LFM2-2.6B, measured: 2026-12-02-s26-llama-protocol-opencl-android"},
    "litert-lm-gpu qwen3_4b_mixed_int4.litertlm": {"seconds": 40, "from": "438 and 19.0 tokens a second: 18 runs to 2026-12-13"},
    "llama.cpp-gpu Qwen3-4B-Q4_K_M.gguf": {"seconds": 116, "from": "257 and 14.6 tokens a second: 5 runs to 2026-10-08"},

@@ -9639,7 +9639,7 @@ def native_nights(tmp, dj):
         for tag, e in ours.items():
             has = collections.defaultdict(set)
             for arm, name, *_ in rows[tag]:
-                model = re.match(r"gemma-4-e\db|qwen3(?:\.5)?-[\d.]+b|lfm[23](?:\.5)?-[\d.]+[mb]|minicpm5-\d+b", name.split("/")[-1].lower().replace("_", "-"))
+                model = re.match(r"gemma-4-e\db|qwen3(?:\.5)?-[\d.]+b|lfm[23](?:\.5)?-[\d.]+[mb]|minicpm5-\d+b|hy-mt3-[\d.]+b", name.split("/")[-1].lower().replace("_", "-"))
                 has[model.group() if model else name, arm.endswith("-gpu")].add(arm.split("-")[0])
             if {task for arm, name, _, task in rows[tag] if name.startswith("Qwen3-0.6B") and not arm.endswith("-gpu")} == {"short-chat"}:
                 has["qwen3-0.6b", False].add("llama.cpp")       # its row is the session anchor, the first of every list
@@ -9652,12 +9652,14 @@ def native_nights(tmp, dj):
     # the S26's lists for the GPU, all but the first, wait until their rows name the build they are for: until then the lists with CPU
     # rows have their nights
     first = [e for e in schedule["for_now"]["devices"]["s26"]["first"] if isinstance(e, dict)]
-    s26 = ({"native-cpu-e2b": 1, "native-cpu-w8": 1, "native-cpu": 2, "qwen4b-chat": 2} if any(map(dj.for_now_waits, first))
+    s26 = ({"native-cpu": 1, "qwen06-1k": 2, "native-cpu-e2b": 2, "native-cpu-w8": 2} if any(map(dj.for_now_waits, first))
            else {"native-gpu-1": 1, "native-cpu-e2b": 2, "native-gpu-2": 2, "gpu-text": 2})
     s26 = {"native-gpu-first": 0, "beside-qwen06": 0, "beside-e2b": 1, "beside-qwen17": 1, **s26}
     tight = {t: n for t, n in s26.items() if t != "gpu-text"}       # with less room its files wait for the day
-    pixel11 = {"gpu-text": 0, "beside-qwen17": 0, "beside-qwen06": 0, "native-gemma2b": 1, "gemma2b-text": 1, "native-qwen06": 0, "native-qwen4b": 2, "qwen4b-1k": 1, "qwen4b-chat": 2}
-    pixel8 = {"beside-qwen17": 0, "beside-qwen06": 0, "gpu-text": 0, "native-qwen06": 0}
+    # the lengths of the Pixels' lists are invented (testdata/phone-week.json): their nights here follow from those
+    pixel11 = {"gpu-text": 0, "beside-qwen17": 0, "beside-qwen06": 0, "native-gemma2b": 0, "gemma2b-text": 1, "native-qwen4b": 1, "lfm3-gpu": 1,
+               "native-qwen06": 2, "cpu-hymt3": 2, "qwen4b-1k": 2, "qwen4b-chat": 2}
+    pixel8 = {"beside-qwen17": 0, "beside-qwen06": 0, "gpu-text": 0, "native-qwen06": 0, "lfm3-gpu": 0, "lfm25-cpu": 0, "selfpairs1": 1, "selfpairs2": 1}
     # (phone, GB free, lists that ran this week and whose files are there, the lists' tree) -> {list of for_now, a or t: its night}
     for key, free, done, want, tree in (
             ("s26", 79.6, ("t", "a", "stress"), s26, pinned), ("s26", 74.0, ("t", "a", "stress"), tight, pinned),
@@ -9665,9 +9667,9 @@ def native_nights(tmp, dj):
             ("pixel11pro", 250.0, ("t",), pixel11, pinned),
             ("pixel11pro", 250.0, ("t", "a1", "a2"), pixel11, pinned),
             # t goes first when it has not run this week, and lines of a newer release do not bring it back
-            ("pixel8a", 24.8, (), {"t": 0, "beside-qwen17": 0, "beside-qwen06": 1, "gpu-text": 0, "native-qwen06": 1}, pinned),
-            ("pixel8a", 21.8, (), {"t": 0, "beside-qwen17": 0, "beside-qwen06": 1, "gpu-text": 1, "native-qwen06": 1}, pinned),
-            ("pixel8a", 24.8, ("t",), pixel8, pinned), ("pixel8a", 24.8, ("t",), pixel8, beside),
+            ("pixel8a", 25.0, (), {"t": 0, "beside-qwen17": 0, "beside-qwen06": 0, "gpu-text": 1, "native-qwen06": 1, "lfm3-gpu": 1, "lfm25-cpu": 2}, pinned),
+            ("pixel8a", 21.9, (), {"t": 0, "beside-qwen17": 0, "beside-qwen06": 0, "gpu-text": 1, "native-qwen06": 1, "lfm3-gpu": 1, "lfm25-cpu": 1, "selfpairs1": 2}, pinned),
+            ("pixel8a", 25.0, ("t",), pixel8, pinned), ("pixel8a", 25.0, ("t",), pixel8, beside),
             # t's new lines do not bring it back on the Pixel 11 Pro, and on the S26 it stands behind every list of these nights
             ("pixel11pro", 249.8, ("t",), pixel11, beside),
             ("s26", 79.6, ("t", "a", "stress"), s26, beside),
