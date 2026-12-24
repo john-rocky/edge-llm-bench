@@ -175,5 +175,25 @@ class StagingTests(unittest.TestCase):
             self.assertIn("--overlay must be a non-empty JSON object", bad.stderr)
 
 
+class HostTests(unittest.TestCase):
+    def test_the_command_is_as_it_ran_without_the_label_of_the_lock(self):
+        for words, want in ((["python3", "x.py", "--quiet-label", "list-a", "--runs", "3"], "python3 x.py --quiet-label ... --runs 3"),
+                            (["python3", "x.py", "--quiet-label=list a", "--campaign-note", "a b"], "python3 x.py --quiet-label=... --campaign-note 'a b'"),
+                            (["python3", "x.py", "--runs", "3"], "python3 x.py --runs 3")):
+            self.assertEqual(ortgenai_mac.harness_command(words), want)
+
+    def test_the_record_says_whether_the_lock_is_held_not_what_it_says(self):
+        with tempfile.TemporaryDirectory() as temp, patch.object(ortgenai_mac, "QUIET_LOCK", Path(temp) / "lock"), \
+                patch.object(ortgenai_mac, "process_info", lambda: ("nominal", False)), \
+                patch("subprocess.run", lambda cmd, **_: subprocess.CompletedProcess(cmd, 0, "", "")):
+            for text, label, want in ((None, "list-a", (False, False)), ("list-a timing pid 7", "list-a", (True, True)), ("list-b timing pid 7", "list-a", (True, False)),
+                                      ("list-b timing pid 7", "", (True, False))):
+                if text:
+                    ortgenai_mac.QUIET_LOCK.write_text(text)
+                host = ortgenai_mac.host_snapshot(quiet_label=label)
+                self.assertEqual((host["snapshot"]["quietWindow"], host["snapshot"]["hostQuiet"]), want)
+                self.assertNotIn("timing pid", json.dumps(host))
+
+
 if __name__ == "__main__":
     unittest.main()
