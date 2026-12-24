@@ -1322,7 +1322,7 @@
           "tag": "native",
           "cells": "matrices/dashboard-native-v1-ios.cells",
           "own_set": "matrices/dashboard-native-v1-ios.cells",
-          "expected_hours": 1.1
+          "expected_hours": 2.1
         },
         {
           "tag": "k",

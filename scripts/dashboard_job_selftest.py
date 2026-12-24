@@ -11061,7 +11061,7 @@ def iphone_evening_cases(tmp, dj):
 
     # the morning of a part whose models do not all fit: the rows that do run, the others are named
     t_cells = "matrices/dashboard-text-v1-ios-t.cells"
-    w = IPhoneWeek(tmp, dj, "ipm-room", free=3.0, there=("b1", "b2", "a", "native"))
+    w = IPhoneWeek(tmp, dj, "ipm-room", free=3.0, there=("b1", "b2", "a"))
     all_t = {(i.runtime, i.model, "short-chat", None) for i in w.items[t_cells]}
     code, said = w.a_night(morning, recorded_cells=lambda rel, f, *a: (all_t, set()) if "-t-" in rel else (set(), set()))
     out = [line.split(" its model does not fit")[0] for line in w.missed["t"][0]]
@@ -11076,7 +11076,7 @@ def iphone_evening_cases(tmp, dj):
 
     # ... passed over when only its anchors would run, or when the evening made the morning ready for another run
     for name, free, ready in (("none", 0.6, None), ("evening", 3.0, "matrices/dashboard-text-v1-ios-b1.cells"), ("old", 3.0, "old")):
-        w = IPhoneWeek(tmp, dj, "ipm-" + name, free=free, there=("b1", "b2", "a", "native"))
+        w = IPhoneWeek(tmp, dj, "ipm-" + name, free=free, there=("b1", "b2", "a"))
         if name == "none":      # nothing of part t is there
             own = [i for i in w.items[t_cells] if i not in w.items[w.schedule["anchors"]]]
             w.iphone.files = {p: n for p, n in w.iphone.files.items() if not p.startswith(tuple(i.folder for i in own if i.repo))}

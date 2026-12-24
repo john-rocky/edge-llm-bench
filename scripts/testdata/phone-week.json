@@ -226,7 +226,7 @@
     "matrix|matrices/dashboard-text-v1-ios-b1.cells": [3060.0],
     "matrix|matrices/dashboard-text-v1-ios-b2.cells": [3640.0],
     "matrix|matrices/dashboard-text-v1-ios-a.cells": [5724.0],
-    "matrix|matrices/dashboard-native-v1-ios.cells": [3600.0],
+    "matrix|matrices/dashboard-native-v1-ios.cells": [7560.0],
     "matrix|matrices/dashboard-tracked-v1-ios.cells": [7090.0]
    },
    "rounds": {
@@ -235,7 +235,7 @@
     "matrix|matrices/dashboard-text-v1-ios-b1.cells": [3060.0],
     "matrix|matrices/dashboard-text-v1-ios-b2.cells": [3640.0],
     "matrix|matrices/dashboard-text-v1-ios-a.cells": [5724.0],
-    "matrix|matrices/dashboard-native-v1-ios.cells": [3600.0],
+    "matrix|matrices/dashboard-native-v1-ios.cells": [7560.0],
     "matrix|matrices/dashboard-tracked-v1-ios.cells": [7090.0]
    },
    "leads": {}
