@@ -653,6 +653,9 @@ jobs:
       - name: a Windows PC's week from the sending host to the records (stand-in PC; no network)
         if: ${{ !cancelled() }}
         run: python scripts/windows_week_selftest.py --jobs 8
+      - name: a run beside which other programs worked is made again, and what its record says of them (stand-in PC)
+        if: ${{ !cancelled() }}
+        run: python scripts/windows_week_others_selftest.py --jobs 8
       # end of the tests
 
   linux-week-selftest:

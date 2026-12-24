@@ -47,6 +47,8 @@ FASTER = {
                                 ("TAIL = 10 ", "TAIL = 0 "), ("FETCH = 3 ", "FETCH = 0 "), ("\"-WindowsWaitMinutes\", \"45\"", f"\"-WindowsWaitMinutes\", \"{0.1 * SLOW}\"")],
     "scripts/windows_ssh_executor.py": [("WAIT_RECONNECT_SECONDS = 30", "WAIT_RECONNECT_SECONDS = 0.5"),
                                         ("UNREACHABLE_LIMIT_SECONDS = 600", f"UNREACHABLE_LIMIT_SECONDS = {6 * SLOW}")],
+    # no shorter than in the harness: a slow host needs longer to read the module, and longer to find the PC away
+    "scripts/dashboard_job.py": [("LEFTOVER_WAIT_S = 60 ", f"LEFTOVER_WAIT_S = {60 * SLOW} ")],
 }
 
 
@@ -223,6 +225,22 @@ class Week(unittest.TestCase):
         there = text.search if isinstance(text, re.Pattern) else lambda log: text in log
         return lambda: any(there(p.read_text(encoding="utf-8", errors="replace")) for p in self.pc.glob("bench/week-*/logs/*/job.log"))
 
+    def one_by_one(self):
+        """From now on an engine ends only when the test says so (ends)."""
+        (self.scene / "one-by-one").mkdir()
+
+    def ends(self, run, times=1):
+        """Lets the engine of `run` end, once it is there; `times` = how often the run was started by then."""
+        self.until(lambda: self.job_words().count(f"{run} start") >= times)
+        (self.scene / "one-by-one" / "go").touch()
+        self.until(lambda: self.job_words().count(f"{run} exit=") >= times)
+
+    def job_words(self):
+        return "\n".join(p.read_text(encoding="utf-8", errors="replace") for p in sorted(self.pc.glob("bench/week-*/logs/*/job.log")))
+
+    def as_they_come(self):
+        shutil.rmtree(self.scene / "one-by-one")
+
     # ------------------------------------------------------------ reading
 
     def ledger(self):
@@ -280,6 +298,9 @@ class Week(unittest.TestCase):
         for s in self.sessions().values():
             self.assertEqual((s["admitted"], s["verdict"], s["anchor"], s["gate_deferred"], s["platform"]), (True, "COMPLETED", None, [], "windows"))
         took = json.loads((self.repo / "logs" / "dashboard-job" / f"{KEY}-seconds.json").read_text(encoding="utf-8"))
+        spent = [json.loads(p.read_text(encoding="utf-8-sig")).get("engineCpuSeconds") for p in self.pc.glob("bench/week-*/logs/*/r*_run*.json")]
+        # an engine here may be gone before the first read; a real one is read again after its end
+        self.assertTrue([s for s in spent if s is not None] and all(s is None or s >= 0 for s in spent), spent)
         self.assertEqual(sorted(v["launches"] for v in took.values()), [2, 2, 2, 2, 4, 4, 4, 4], "what each row took is kept")
         # sent once, started and waited for in one session, fetched once
         self.assertEqual(len((self.pc / "ssh.log").read_text().splitlines()), 3)
@@ -288,6 +309,7 @@ class Week(unittest.TestCase):
         self.assertEqual(len((self.pc / "ssh.log").read_text().splitlines()), 3)
 
     def test_a_short_chat_of_five_passes(self):
+        (self.scene / "localhost").touch()     # the address as a newer llama-server prints it; the other cases have the older one
         row = f"windows llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat backend=cuda file={native.GGUF} context-tokens=2048 runs=2"
         (self.repo / "matrices" / "a.cells").write_text(row + "\n", encoding="utf-8")
         self.schedule["devices"][KEY]["parts"].pop()
@@ -638,19 +660,23 @@ try { "b:$(Invoke-Undisturbed @{ id = 'r00' } 0 1 60)" } catch { "b threw:$_" }
     # ------------------------------------------------------------ disturbed runs, Windows' own work
 
     def test_a_disturbed_run_is_made_again(self):
-        (self.scene / "engine-seconds").write_text("1.5", encoding="utf-8")
+        self.one_by_one()
         job = self.start("auto", "--only", KEY)
+        self.ends("r00_run1")
         self.until(self.running("r00_run2 start"))
         with open(self.pc / "ssh.log", "a", encoding="utf-8") as fh:
             fh.write(datetime.datetime.now().isoformat() + "\n")
+        self.ends("r00_run2")
         self.until(self.running("r00_run2 disturbed: 1 SSH connection inside it"))
+        self.ends("r00_run2", times=2)
         self.until(self.running("r01-1-prefill_run1 start"))
         (self.scene / "indexer").touch()
+        self.ends("r01-1-prefill_run1")
         self.until(self.running("r01-1-prefill_run1 disturbed: Windows' search indexer beside it"))
         self.until(self.running("r01-1-prefill_run1 put off: Windows' search indexer at work"))
         self.until(self.running("r01-2-decode_run1 put off"))
         (self.scene / "indexer").unlink()
-        (self.scene / "engine-seconds").write_text("0.2", encoding="utf-8")
+        self.as_they_come()
         self.assertEqual(job.wait(timeout=240 * SLOW), 0, self.said())
         self.no_trace()
         self.assertEqual([r["reason"] for r in self.ledger()], ["2 of 2 rows, 2 disturbed runs made again", "6 of 6 rows"], self.said())
@@ -664,37 +690,82 @@ try { "b:$(Invoke-Undisturbed @{ id = 'r00' } 0 1 60)" } catch { "b threw:$_" }
 
     def test_a_file_on_its_way_to_a_phone_disturbs(self):
         """It passes through adb.exe and the network with no connection to the PC: the run is made again once it is through."""
-        (self.scene / "engine-seconds").write_text("1.5", encoding="utf-8")
+        self.one_by_one()
         job = self.start(KEY, "--cells", "matrices/b.cells", "--suffix", "moved")
         for run, scene, inside, beside in (
                 ("r00_run1", "adb", r"adb\.exe at work \(\d+ s of a processor\) inside it", r"adb\.exe at work"),
                 ("r00_run2", "network", r"the network busy \(\d+ MB\) inside it", "the network busy")):
             self.until(self.running(f"{run} start"))
             (self.scene / scene).touch()
+            self.ends(run)
             self.until(self.running(re.compile(f"{run} disturbed: {inside}")))
             self.until(self.running(re.compile(f"waiting: {beside}")))
             (self.scene / scene).unlink()
-        (self.scene / "engine-seconds").write_text("0.2", encoding="utf-8")
+            self.ends(run, times=2)
+        self.as_they_come()
         self.assertEqual(job.wait(timeout=240 * SLOW), 0, self.said())
         self.assertEqual(self.ledger()[-1]["reason"], "6 of 6 rows, 2 disturbed runs made again")
         first = next(v for k, v in self.records().items() if any(r["conditions"].get("repeated") for r in v))
         self.assertEqual([len(r["conditions"]["repeated"]) for r in first], [1, 1])
         self.assertEqual([r["conditions"]["otherWork"] for r in first], [{"adbCpuSeconds": 0, "networkMB": 0}] * 2)
 
+    def test_a_record_names_the_engines_and_windows_own_programs_only(self):
+        words = f"""$ast = [Management.Automation.Language.Parser]::ParseFile('{ROOT / "windows" / "run_job.ps1"}', [ref]$null, [ref]$null)
+foreach ($f in $ast.FindAll({{ $args[0] -is [Management.Automation.Language.FunctionDefinitionAst] }}, $false)) {{
+    if ($f.Name -in 'Get-TopProcesses', 'Get-PublicName', 'Get-GpuEngineUsers') {{ . ([scriptblock]::Create($f.Extent.Text)) }}
+}}
+$script:n = 0
+function Start-Sleep {{ }}
+function Get-Process($Id, $ErrorAction) {{
+    $script:n++
+    @(@(1, 'System', 0.1), @(2, 'program-a', 0.5), @(3, 'llama-bench', 2), @(4, 'llama-benchmark-notes', 0.3)) | Where-Object {{ -not $Id -or $_[0] -eq $Id }} |
+        ForEach-Object {{ [pscustomobject]@{{ Id = $_[0]; ProcessName = $_[1]; CPU = $_[2] * $script:n }} }}
+}}
+function Get-CimInstance {{
+    foreach ($e in @(2, 60), @(1, 5)) {{ [pscustomobject]@{{ Name = "pid_$($e[0])_luid_0x0_eng_0"; UtilizationPercentage = $e[1] }} }}
+}}
+(Get-TopProcesses) -join '; '
+Get-GpuEngineUsers"""
+        got = subprocess.run([PWSH, "-NoProfile", "-NonInteractive", "-Command", words], capture_output=True, text=True, timeout=60 * SLOW)
+        self.assertEqual(got.stdout.split("\n")[:2], ["llama-bench 2; other 0.5; other 0.3; System 0.1", "other 60 %, System 5 %"], got.stderr)
+
+    def test_a_run_beside_a_program_at_work_is_made_again(self):
+        """No connection, no transfer, no memory gone, and quiet right before the run and after it: only the program's own time tells."""
+        self.one_by_one()
+        job = self.start(KEY, "--cells", "matrices/b.cells", "--suffix", "working")
+        self.until(self.running("r00_run1 start"))
+        (self.scene / "working").write_text("6", encoding="utf-8")
+        self.ends("r00_run1")
+        self.until(self.running(re.compile(r"r00_run1 disturbed: other programs used [\d.]+ cores inside it")))
+        (self.scene / "working").unlink()
+        self.as_they_come()
+        self.assertEqual(job.wait(timeout=240 * SLOW), 0, self.said())
+        self.assertRegex(self.ledger()[-1]["reason"], "^6 of 6 rows, [12] disturbed runs? made again$")
+        kept = [r["conditions"]["othersInside"]["cores"] for v in self.records().values() for r in v if r["conditions"].get("othersInside")]
+        self.assertTrue(len(kept) >= 6 and max(kept) < 4, kept)
+        self.assertIn("program-a", (self.pc / "bench" / "others-at-work.log").read_text(encoding="utf-8"))
+        public = [p for p in (self.repo / "results" / "raw").rglob("*") if p.is_file() and b"program-a" in p.read_bytes()]
+        self.assertEqual(public, [], "whose program it was stays on the PC")
+
     def test_a_run_that_lost_its_memory_is_made_again(self):
         """Another program takes the memory in the middle of a run: the run does not count, and none starts until it is back."""
-        (self.scene / "engine-seconds").write_text("1.5", encoding="utf-8")
+        read = lambda: (self.pc / "free-gib.read").read_text(encoding="utf-8")
+        self.one_by_one()
         job = self.start(KEY, "--cells", "matrices/b.cells", "--suffix", "memory")
         self.until(self.running("r00_run1 start"))
         (self.scene / "free-gib").write_text("0.6", encoding="utf-8")
+        self.until(lambda: read() == "0.6")
+        self.ends("r00_run1")
         self.until(self.running("r00_run1 disturbed: free memory down to 0.6 GiB inside it"))
         self.until(self.running("waiting: memory at 0.6 GiB free, 12 needed"))
         (self.scene / "free-gib").write_text("13", encoding="utf-8")
+        self.ends("r00_run1", times=2)
         self.until(self.running("r00_run2 start"))
         (self.scene / "free-gib").write_text("5", encoding="utf-8")       # the engine's own share: above the floor
-        self.until(self.running("r00_run2 exit=0"))
+        self.until(lambda: read() == "5")
+        self.ends("r00_run2")
         (self.scene / "free-gib").unlink()
-        (self.scene / "engine-seconds").write_text("0.2", encoding="utf-8")
+        self.as_they_come()
         self.assertEqual(job.wait(timeout=240 * SLOW), 0, self.said())
         self.assertEqual(self.ledger()[-1]["reason"], "6 of 6 rows, 1 disturbed run made again")
         first = next(v for v in self.records().values() if any(r["conditions"].get("repeated") for r in v))

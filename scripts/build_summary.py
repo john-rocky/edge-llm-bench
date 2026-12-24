@@ -974,6 +974,18 @@ def device_row(f, d, screens, campaign=None, raw_dirs=None):
     }
 
 
+def launch_pass_rows(row, d):
+    """[row] of a record that is one pass or one run; of a record that is one launch with its passes inside it
+    (conditions.launchPasses: the 1,024 / 256 task on Windows from 2026-12-23) one row for each pass, in the form the text
+    launches have, so that bench_common.launch_rows makes the launch's number of them. The record's own metrics hold that number
+    already, for a reader of single records. What is wrong with the launch (run_flags) stands on every pass."""
+    passes = (d.get("conditions") or {}).get("launchPasses") or []
+    return [row] if not passes else [
+        {**row, "prefill_tps": p.get("promptTokensPerSecond"), "decode_tps": p.get("decodeTokensPerSecond"),
+         "ttft_ms": p.get("firstTokenLatencyMS"), "cold_run": p["pass"] == 1,
+         "counted_pass": passes[-1]["pass"], "launch_pass": p["pass"]} for p in passes]
+
+
 def as_csv_row(row):
     """A device_row as a reader of device-runs.csv gets it back: csv.DictWriter writes str(value) and
     None as ''. render_leaderboard.arm_row compares those strings (first_ever "True", cold_run "True" /
@@ -1029,7 +1041,7 @@ def build_device(raw_dirs=None, out_dir=None):
         row = device_row(f, d, screens, raw_dirs=raw_dirs)
         if row is not None:
             row["source_record"] = key
-            rows.append(row)
+            rows += launch_pass_rows(row, d)
     mark_first_ever_launches(rows)
     cpu_library.fill(rows)
     rows.sort(key=lambda r: (r["campaign"], r["timestamp"] or ""))
@@ -1218,7 +1230,8 @@ def main(argv=None):
             "pass is in no number. A cell of launches of fewer passes reads the first one (`bench_common.launch_rows`,\n"
             "`methodology/fairness-rules.md` cold-warm-split). On a phone a launch makes two, and `counted_pass` names the second,\n"
             "which is the number. `start_to_first_word_ms`, on the first pass of a phone's launch: the wall clock from the start of\n"
-            "the engine's program to the first word, loading inside.\n\n"
+            "the engine's program to the first word, loading inside. A `native-benchmark-*` launch on Windows is one record from\n"
+            "2026-12-23 on and has a row for each of its passes all the same (`conditions.launchPasses`).\n\n"
             "`pass_state` (before `source_record`, 2026-12-23) is the record's `conditions.passState`: what the engine\n"
             "had done in its process before the pass (`first pass`, `after a start-up run`, `after a full pass`,\n"
             "`new engine in a used process`); empty on every record that does not say.\n\n"

@@ -58,7 +58,7 @@ $Another = "NOTFREE another week is running on this host"
 $GpuPrefKey = "Software\Microsoft\DirectX\UserGpuPreferences"
 $ast = [Management.Automation.Language.Parser]::ParseFile($Runner, [ref]$null, [ref]$null)
 foreach ($f in $ast.FindAll({ $args[0] -is [Management.Automation.Language.FunctionDefinitionAst] }, $false)) {
-    if ($f.Name -in "Get-CpuBusyPercent", "Get-GpuMemoryMiB", "Get-GpuEnginePercent", "Get-GpuEngineUsers", "Get-GpuPreference", "Remove-GpuPreference") {
+    if ($f.Name -in "Get-CpuBusyPercent", "Get-GpuMemoryMiB", "Get-GpuEnginePercent", "Get-GpuEngineUsers", "Get-PublicName", "Get-GpuPreference", "Remove-GpuPreference") {
         . ([scriptblock]::Create($f.Extent.Text))
     }
 }

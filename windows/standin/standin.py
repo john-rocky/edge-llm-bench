@@ -7,8 +7,9 @@ are real. What only Windows has is not: the functions of run_job.ps1 named in RE
 and the registry, and every pause is cut to scene/sleep of its length.
 
 scene/ files: cpu (percent), gpu-mib, npu ("31 name"), indexer (there: Windows' search indexer is at work), adb and
-network (there: adb.exe works, the network moves 50 MB between two reads), free-gib,
+working (cores that another program uses), localhost (there: llama-server names itself so, as its releases from b13642 on do), network (there: adb.exe works, the network moves 50 MB between two reads), free-gib,
 free-commit-gib, wsl-running, wsl-machine (its virtual machine is there, listed or not), wsl-percent, engine-seconds, sleep,
+one-by-one/ (there: an engine ends only when it finds the file `go` in it, which it takes away; one file ends one engine),
 down (there: no connection opens and the open ones end), cut (there: the next folder on its way to the PC stops after its
 first file, once). A Linux that gives its file cache back (drops.log, a line each)
 takes free-gib and free-commit-gib away.
@@ -30,11 +31,17 @@ import time
 HERE = pathlib.Path(__file__).resolve().parent
 REPLACED = {
     "Get-CpuBusyPercent": "function Get-CpuBusyPercent([double]$Seconds = 1) { return [double](Scene cpu 1) }",
-    "Get-TopProcesses": "function Get-TopProcesses { if (Scene indexer) { return @(\"SearchIndexer 0.2\") }; return @(\"System 0.05\") }",
+    "Get-TopProcesses": "function Get-TopProcesses { if (Scene indexer) { return @(\"SearchIndexer 0.2\") }; "
+                        "if (Scene others) { return @(\"Others $(Scene others)\", \"powershell 3\") }; return @(\"System 0.05\") }",
     "Get-IndexerSeconds": "function Get-IndexerSeconds { if (Scene indexer) { return [Environment]::TickCount64 / 1000.0 + 1 * ($script:n = 1 + $script:n) }; return 0.0 }",
     "Get-Moved": "function Get-Moved { $script:moves = 1 + $script:moves; "
                  "return @{ adb = $(if (Scene adb) { 1.0 * $script:moves } else { 0.0 }); net = @{ air = $(if (Scene network) { 5e7 * $script:moves } else { 0.0 }) } } }",
-    "Get-FreeGiB": "function Get-FreeGiB { return [double](Scene free-gib 24) }",
+    # program-a uses as many cores as the scene says, from the moment it says so
+    "Get-ProcessSeconds": "function Get-ProcessSeconds { return @{ 77 = @{ name = \"program-a\"; seconds = [Environment]::TickCount64 / 1000.0 * [double](Scene working 0) } } }",
+    "Get-ProgramClass": "function Get-ProgramClass([int]$Id, [string]$Name) { return \"other\" }",
+    # the last value read stands in free-gib.read, so that a test knows when a run has seen it
+    "Get-FreeGiB": "function Get-FreeGiB { $free = [double](Scene free-gib 24); "
+                   "[IO.File]::WriteAllText((Join-Path $env:STANDIN \"free-gib.read\"), [string]$free); return $free }",
     "Get-GpuMemoryMiB": "function Get-GpuMemoryMiB { return [int](Scene gpu-mib 0) }",
     "Get-GpuSample": "function Get-GpuSample { return $null }",
     "Get-GpuPreference": "function Get-GpuPreference([string]$Exe) { $f = Join-Path $env:STANDIN \"registry/$($Exe.Replace([char]47, [char]95))\"; "
@@ -59,12 +66,13 @@ esac
 cat "$STANDIN/consoles/${{key#*@}}.txt" 2>/dev/null || cat "$STANDIN/consoles/$key.txt"
 s=$(cat "$STANDIN/scene/engine-seconds" 2>/dev/null || echo 0.2)
 read -rt "$s" <> <(:)
+while [ -e "$STANDIN/scene/one-by-one" ] && ! rm "$STANDIN/scene/one-by-one/go" 2>/dev/null; do read -rt 0.05 <> <(:); done
 exit 0
 """
 SERVER = """#!{shell}
 # llama-server.exe of the stand-in PC: says where it listens, answers through Windows/System32/curl.exe, stays until it is ended
 cat "$STANDIN/consoles/$(basename "$(dirname "$0")")-server.txt"
-echo "main: server is listening on http://127.0.0.1:8080"
+echo "main: server is listening on http://$([ -e "$STANDIN/scene/localhost" ] && echo localhost || echo 127.0.0.1):8080"
 read -r <> <(:)
 """
 

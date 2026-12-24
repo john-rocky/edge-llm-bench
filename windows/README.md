@@ -205,14 +205,23 @@ size, pass count or build are a new invocation.
 ### 1,024 prompt tokens, 256 generated tokens
 
 `matrices/dashboard-windows-native-v1.cells` runs `native-benchmark-1024x256`, each engine's own benchmark with the token
-counts forced, by the phones' rules (`android/bench/run_cell.py` builds the command lines and reads the numbers). The
-command is the one above with this list and its model files. LiteRT-LM rows carry `regime=warm`: `--benchmark` runs two
-iterations in one process and the record holds the second one, with the first one in `conditions.warmupIteration`.
-llama.cpp rows run `llama-bench.exe` of the pinned asset, twice for each run: the prefill launch, then the decode launch
-on a 1,024-token context. The prefill launch carries `-r 1` and the decode launch `-r 2`: the record holds the last repetition
-of each, the one with a whole pass before it (`methodology/fairness-rules.md` same-pass-rule), and `conditions.launches` holds
-both launches. A record whose commands have no `-r` holds the mean of five, and the summary reads the repetition that counts
-from its log. All three runs of a row count. A llama.cpp label needs its `llama_bench_files` in `windows/engine-pins.json`.
+counts forced, by the phones' rules (`android/bench/run_cell.py` builds the command lines). The command is the one above with
+this list and its model files. LiteRT-LM rows carry `regime=warm`: `--benchmark` runs five iterations in one process, five
+passes. llama.cpp rows run `llama-bench.exe` of the pinned asset, twice for each run: the prefill launch, then the decode
+launch on a 1,024-token context, five repetitions each. `llama-bench` runs the whole prompt once untimed before its first
+prompt repetition, and one token before its first reply repetition, so prompt repetition n is pass n + 1 and reply
+repetition n is pass n.
+
+A run is one record, and its speeds are the middle one of passes 2 to 4, for the prompt, the reply and the first token each
+(`bench_common.launch_rows`); the mean that `llama-bench` prints is not used. The row is the median of its runs. The record
+keeps the passes in `conditions.launchPasses`: `pass`, the three speeds, the two token counts, `endReason`, `flags`.
+LiteRT-LM's are 1 to 5, llama.cpp's 2 to 5, and `samples_ts` in `conditions.launches` has all ten repetitions. The fifth pass
+is in no number; it shows whether a launch was still getting faster. A run with a flag keeps its passes and has no speed.
+The first run of a row builds the engine's or the driver's caches (`conditions.launchFirstEver`, `metrics.firstEver`) and
+counts in no number, except for llama.cpp on the CPU, which builds none: `runs=4` gives three that count. A llama.cpp record
+without `launchPasses` is an older one. With `-r` in its commands it holds the last repetition of each launch, the one with a
+whole pass before it (`methodology/fairness-rules.md` same-pass-rule); without, it holds the mean of five, and the summary
+reads the repetition that counts from its log. A llama.cpp label needs its `llama_bench_files` in `windows/engine-pins.json`.
 
 ### Several passes of a text task
 
@@ -278,12 +287,28 @@ free and quiet, sets and removes the marker file above, and runs each list with 
 `scripts/windows_week.py` sends the folder and fetches it at the end (docs/dashboard-recurring-job-v1.md, section 22).
 With `-Undisturbed` a run is kept only when no SSH connection reached the host inside it, adb.exe and the network were idle
 during it (`conditions.otherWork`: a file on its way to a phone needs no connection to this host), free memory never fell below
-4 GiB (`conditions.freeMemoryGiB`, read twice a second), and Windows' search indexer was not at work right before or after it.
+4 GiB (`conditions.freeMemoryGiB`, read twice a second), the other programs together used less than 4 cores on average
+(`conditions.othersInside`, from each process's own processor time, by class: Windows' own, the
+bench's tools, others; the names stay on the host in `others-at-work.log`), and Windows' search indexer was not at work right before or after it.
+A run after the first of its row that had to build its model's GPU caches does not count either (a run of the same model on the
+other GPU takes them away): it is made again, with the caches there. When that does not come about it stays, in no number, and the
+row keeps its other runs.
 None starts with less than 12 GiB free. Another run is made again, `-Repeats` times at most (default 2); the ones moved aside
 are in the log dir's `disturbed\`, and the kept run's record names them (`conditions.repeated`). A run waits for others' work
 as below. Windows' own work (the indexer, and for an NPU or Intel GPU row whatever uses the GPU and NPU engines) puts it
 off to the end of the list, where all such runs together wait `-WindowsWaitMinutes` (default 45). What still did not run
 is in `left-out.json` with the reason, and the job ends `OK`.
+
+A list of the 1,024 / 256 task alone runs with `-RepeatBesideOthers` as well: a run is also made again when other programs used
+half a core or more (a whole core for a GPU or NPU row) in the second before or after it, or 0.6 of a core on average inside it
+(two for a GPU or NPU row, where the driver's own work counts too), `-Repeats` times at most and only while the rest of the list still ends by `-StopAt`. When it is not made again, the run stays and counts, and its record says so:
+`conditions.othersBeside` has the cores before and after, both lines, and `notAgain` with the reason. The run it replaced is in
+`conditions.repeated` like every other one.
+
+In every weekly list a run on the processor starts 90 seconds at the earliest after a run of 15 seconds or more on a GPU
+(`-AfterLongGpuSeconds`): right behind one the processor keeps a lower clock for the better part of a minute. How many runs on
+the processor had a clock under 92 % of the highest one of their row all the same stands in the list's ledger line.
+
 A weekly record says what it measured: `model.sha256` is read from the file's bytes on the host before the lists start (a
 file with another sha256 is fetched again, or its rows are left out), and `metrics.harnessStamp` starts with
 `2026-12-windows-undisturbed-v1`, where the records of the lists started by hand say `2026-10-windows-cli-v1`.

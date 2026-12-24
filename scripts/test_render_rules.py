@@ -2410,8 +2410,9 @@ class WindowsSshExecutor(unittest.TestCase):
         text = (pathlib.Path(__file__).resolve().parent.parent / "windows" / "run_job.ps1").read_text(encoding="utf-8")
         self.assertIn("[int]$AfterGpuReadSeconds = 2,", text)
         body = text[text.index("function Invoke-Run"):]
-        self.assertIn('$gpuRow = (($Launch.args -join " ") -match "--backend=gpu") -or '
-                      '($kind -in "llama-gpu", "llama-cuda")', body)
+        self.assertIn("$gpuRow = Test-OnGpu $Launch", body)
+        self.assertIn('function Test-OnGpu($Launch) { return ([string]$Launch.tool).Split("@")[0] -in "llama-gpu", "llama-cuda" -or '
+                      '($Launch.args -join " ") -match "--backend=gpu" }', text)
         read = body.index("gpu = Get-GpuSample }")
         wait = body.index("if ($gpuRow) { Start-Sleep -Seconds $AfterGpuReadSeconds }")
         engine = body.index('$shell = Start-Process -FilePath "$env:SystemRoot\\System32\\cmd.exe"')

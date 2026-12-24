@@ -1,10 +1,13 @@
 # native-benchmark-1024x256 on a Windows PC: 1,024 prompt tokens, 256 generated tokens, every arm warm, the counts forced
 # by each engine's own benchmark. The files are dashboard-windows-v1.cells' own.
 #
-# LiteRT-LM (regime=warm): advanced_main --benchmark, two iterations in one process, the second one recorded, a
-# 2,048-token context. backend=gpu runs on the NVIDIA GPU, adapter=igpu on the integrated one.
+# LiteRT-LM (regime=warm): advanced_main --benchmark, five iterations in one process, the middle one of passes 2 to 4
+# recorded, a 2,048-token context. backend=gpu runs on the NVIDIA GPU, adapter=igpu on the integrated one.
 # llama.cpp: llama-bench of the pinned release asset, two launches per run (the prefill one, then the decode one on a
-# 1,024-token context), each its own warmup, then -r 1 and -r 2, the last repetition counted; no context-tokens=, llama-bench sizes its own context.
+# 1,024-token context), each a warmup run and five repetitions, read the same way; no context-tokens=, llama-bench sizes its own context.
+#
+# The first run of a row builds the caches of its engine or driver and counts in no number (the job starts without them), so
+# these rows have runs=4 and three that count; llama.cpp on the CPU builds none and has runs=3.
 #
 # The CPU rows name the threads of their engine, one number each for LiteRT-LM and two for llama.cpp (threads= the reply,
 # threads-prompt= the prompt), the same in every row of the engine: 4 and 16 are what each takes by itself on this PC. For one run

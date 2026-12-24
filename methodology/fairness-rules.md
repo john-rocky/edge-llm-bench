@@ -146,6 +146,11 @@ it is more than 5 % faster than the middle of passes 2 to 4, in the middle one o
 cell says "still rising" (`still_rising`) and is never called the slower one in it. All passes stay in the records and in the summary, and
 `conditions.countedPass` names the last one made.
 
+The 1,024 / 256 task on Windows is read the same way. LiteRT-LM makes five iterations in one process. `llama-bench` runs the whole
+prompt once untimed before its first prompt repetition and one token before its first reply repetition, so its prompt repetitions
+1 to 3 and its reply repetitions 2 to 4 are its passes 2 to 4, and the mean it prints is not used. A record there is one launch and
+holds the launch's number, with all passes in `conditions.launchPasses`.
+
 A row whose launches made fewer than four passes was measured the older way, and its number stays what it was: the first pass, for
 all three. That holds for LiteRT-LM's launches of two passes too, whose second pass stays in the records. The two states differ,
 so no order is to be read into a pair of an older row and one of five passes, nor into a pair of older rows. Stored records are
@@ -526,6 +531,8 @@ then a llama-bench record held their mean, and a warm LiteRT-LM record one pass,
   For the generation it warms up with one token only, so the generation launch counts its second (`-r 2`): the first is
   the whole pass before it. LiteRT-LM with `regime=warm`: iteration 2 of 2. One pass per run counts, and a cell is the
   median of its runs.
+- Not a Windows record with `conditions.launchPasses` (five passes a launch, for both engines): its rate is the middle one of
+  passes 2 to 4, for the prompt and for the reply, and no reader takes a single repetition in its place.
 - What the engine has done in that process just before the counted pass:
 
   | | before the prompt is timed | before the generation is timed |
