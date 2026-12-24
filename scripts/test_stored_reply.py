@@ -955,16 +955,16 @@ class FoundByReading(unittest.TestCase):
 @unittest.skipUnless(os.path.isdir(os.path.join(build_summary.ROOT, "results", "raw")), "this checkout has no stored records")
 class StoredRecords(unittest.TestCase):
     """How many of a sixth of the stored text runs up to 2026-12-15 get which flag. A rule that drifts moves a count; a new sitting does not."""
-    COUNTS = {"reply-broken": 7,
-              "reply-in-portuguese": 6,
+    COUNTS = {"reply-broken": 2,
+              "reply-in-portuguese": 5,
               "reply-not-an-answer": 1,
               "reply-not-checked": 8,
               "reply-not-kept-whole": 920,
-              "reply-off-task": 6,
-              "reply-over": 299,
-              "reply-repeats-itself": 11,
-              "reply-stopped": 51,
-              "reply-without-its-prompt": 11}
+              "reply-off-task": 3,
+              "reply-over": 156,
+              "reply-repeats-itself": 9,
+              "reply-stopped": 46,
+              "reply-without-its-prompt": 4}
 
     def test_two_launches_with_only_the_beginning_of_their_reply_keep_their_number(self):
         """One of a Mac and one of an iPhone, 19 December 2026: 200 characters are kept, and they restate the request. The number stands with

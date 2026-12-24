@@ -98,8 +98,8 @@ def mp(p):
     return p.replace(DEV, os.path.join(STATE, "dev"))
 
 
-# the Pixel 8a's cpufreq policies: name, cpuinfo_max_freq (kHz), related_cpus
-POLICIES = [("policy0", 1704000, "0 1 2 3"), ("policy4", 2367000, "4 5 6 7"), ("policy8", 2914000, "8")]
+# synthetic cpufreq policies: name, cpuinfo_max_freq (kHz), related_cpus
+POLICIES = [("policy0", 1800000, "0 1 2 3"), ("policy4", 2400000, "4 5 6 7"), ("policy8", 3000000, "8")]
 
 
 def probe_caps():
@@ -1004,8 +1004,7 @@ def check_hub_blob_sha():
     """run_cell.hub_blob_sha: a hub-cache LFS blob is named by its sha256 (models--*/blobs/<sha256>, reached
     through the snapshot's link); that name counts also when the blob is a link into the store all repos
     share, whose own names are another hash (blobs/<2 hex>/<name>); a small file's git-sha1 blob and a
-    64-hex name outside a blobs dir (a side-loaded file) are hashed instead (None). 2026-11-10: the
-    per-launch hash of GGUFs on a saturated USB HDD took the Pixel 11 Pro's sitting past release_by."""
+    64-hex name outside a blobs dir (a side-loaded file) are hashed instead (None)."""
     sys.path.insert(0, os.path.join(ROOT, "android", "bench"))
     import run_cell
     top = tempfile.mkdtemp(prefix="hub-blob-sha-")
@@ -1599,7 +1598,6 @@ def check_captures():
     # --- campaign B2: the bundle was deleted from the device (storage
     # rotation between split sessions) while its marker survived; the
     # re-push must drop the marker so run 1 is labelled firstEver again
-    # (Pixel 8a 2026-09-07: markers outlived 7 of their 10 bundles)
     for f in glob.glob(os.path.join(dev, "models", "*fake_model.litertlm*")):
         os.remove(f)
     schedule([25.2, 24.9])
@@ -1621,8 +1619,7 @@ def check_gate_and_endurance():
     tmp, state, dev, raw_root, env, schedule, litert_model, gguf_model = phone(started=False)
 
     # --- campaign B3: a collapse the slowest/median test cannot see, then a
-    # uniformly slow retry (Pixel 8a 2026-09-08/09: 4.9 then 1.6 / 1.4 in one
-    # capture; the block re-run 1.3 / 0.9 / 1.3 after 5.2 / 5.3 / 2.5) ------
+    # uniformly slow retry.
     cells_b3 = os.path.join(tmp, "b3.cells")
     with open(cells_b3, "w") as fh:
         fh.write(f"android litert-lm fake/model short-chat runs=3 "
@@ -2043,9 +2040,9 @@ def check_rounds():
     ok(rc == 0, f"campaign G exits 0 (got {rc})")
     out_g = os.path.join(raw_root, "selftest-g", "app-path-android")
     lla_g = records(out_g, "llama.cpp_")
-    uncapped = {"policy0": {"min": 1704, "start": 1704, "hw": 1704, "cpus": "0-3"},
-                "policy4": {"min": 2367, "start": 2367, "hw": 2367, "cpus": "4-7"},
-                "policy8": {"min": 2914, "start": 2914, "hw": 2914, "cpus": "8"}}
+    uncapped = {"policy0": {"min": 1800, "start": 1800, "hw": 1800, "cpus": "0-3"},
+                "policy4": {"min": 2400, "start": 2400, "hw": 2400, "cpus": "4-7"},
+                "policy8": {"min": 3000, "start": 3000, "hw": 3000, "cpus": "8"}}
     ok(len(lla_g) == 2 and all(r["conditions"].get("cpuMaxFreqMHz") == uncapped
                                and "protocolFlags" not in r["conditions"] for _, r in lla_g),
        f"uncapped runs: cpuMaxFreqMHz = every policy's min at its hw maximum, no protocolFlags "
@@ -2069,8 +2066,7 @@ def check_caps_and_ort():
     rc = run_campaign(dict(env, CAMPAIGN="selftest-before"), cells_before)
     ok(rc == 0, f"the campaign before H exits 0 (got {rc})")
 
-    # --- campaign H: the charging Pixel 8a of 2026-10-07 (policy4 = the A715 cores the
-    # llama.cpp arm runs on, 2367 -> 1418 MHz 20-30 s into a run, thermal status 0).
+    # --- campaign H: thermal nominal with a cap on the worker cores.
     # Launch 2 is capped on policy4: flagged cpu-capped, its record and rate kept, the
     # campaign not failed; launch 3 is capped on policy0 only, cores the engine was not
     # allowed on: no flag. Then build_summary and arm_row: the capped run is a row
@@ -2081,7 +2077,7 @@ def check_caps_and_ort():
     with open(cells_h, "w") as fh:
         fh.write(f"android llama.cpp fake/gguf short-chat runs=3 file={gguf_model}\n")
     schedule([20.0, 15.0, 19.5])
-    json.dump([{}, {"ticks": [{}, {"policy4": 1418000}, {"policy4": 1572000}]},
+    json.dump([{}, {"ticks": [{}, {"policy4": 1440000}, {"policy4": 1572000}]},
                {"ticks": [{}, {"policy0": 1425000}, {}]}], open(os.path.join(state, "cpu_runs.json"), "w"))
     env_h = dict(env, CAMPAIGN="selftest-h", BENCH_RAW_ROOT=os.path.join(sum_root, "results", "raw"))
     print("--- campaign H (policy4 capped in run 2, policy0 in run 3 -> one cpu-capped run, counted in arm_row's pool)")
@@ -2093,18 +2089,18 @@ def check_caps_and_ort():
     ok(flags_h == [None, ["cpu-capped"], None],
        f"only the run capped on the engine's cores is flagged cpu-capped (got {flags_h})")
     ok(len(lla_h) == 3
-       and lla_h[1][1]["conditions"].get("cpuMaxFreqMHz", {}).get("policy4") == {"min": 1418, "start": 2367, "hw": 2367, "cpus": "4-7"}
-       and lla_h[2][1]["conditions"].get("cpuMaxFreqMHz", {}).get("policy0") == {"min": 1425, "start": 1704, "hw": 1704, "cpus": "0-3"}
+       and lla_h[1][1]["conditions"].get("cpuMaxFreqMHz", {}).get("policy4") == {"min": 1440, "start": 2400, "hw": 2400, "cpus": "4-7"}
+       and lla_h[2][1]["conditions"].get("cpuMaxFreqMHz", {}).get("policy0") == {"min": 1425, "start": 1800, "hw": 1800, "cpus": "0-3"}
        and lla_h[1][1]["metrics"]["decodeTokensPerSecond"] == 15.0,
        "the capped run keeps its record and rate; each run records its policies' start and lowest cap")
     gate_h = os.path.join(out_h, "THERMAL_GATE.txt")
     gate_h = open(gate_h).read().splitlines() if os.path.exists(gate_h) else []
     ok(len(gate_h) == 1 and gate_h[0].startswith("cpu-capped llama.cpp_fake_gguf_short-chat_")
-       and gate_h[0].endswith("policy4 min 1418/2367 MHz (cpus 4-7)")
+       and gate_h[0].endswith("policy4 min 1440/2400 MHz (cpus 4-7)")
        and not os.path.exists(os.path.join(out_h, "FAILURES.txt")),
        f"one THERMAL_GATE.txt line for the capped run, nothing in FAILURES.txt: {gate_h}")
     with open(os.path.join(state, "cpu_probe.json"), "w") as fh:
-        json.dump({"policy4": 2130000}, fh)
+        json.dump({"policy4": 2160000}, fh)
     cells_h2 = os.path.join(tmp, "h2.cells")
     with open(cells_h2, "w") as fh:
         fh.write(f"android llama.cpp fake/gguf short-chat runs=1 file={gguf_model}\n")
@@ -2122,12 +2118,11 @@ def check_caps_and_ort():
                                 for _, r in lla_h2)
        # the wait is counted in whole seconds: a busy host reads 2 s or more for the 1 s it was given
        and re.search(r"cpu cap gate timeout after [1-9]\d*s", gate_h2)
-       and "ran anyway: policy4 2130/2367 MHz" in gate_h2,
+       and "ran anyway: policy4 2160/2400 MHz" in gate_h2,
        f"a launch that starts capped waits CPUCAP_WAIT, runs, carries both flags: "
        f"{[r['conditions'].get('protocolFlags') for _, r in lla_h2]} {gate_h2.splitlines()[:1]}")
-    # H3: LiteRT-LM widens its own affinity from the launch mask to 4-8 (the X3 core)
-    # mid-launch on the Tensor G3: cpusAllowedList is the last read, and a cap on policy8,
-    # outside the llama.cpp arm's mask, flags this run
+    # H3: the fake engine widens its affinity mid-launch. Save the last read and
+    # flag a cap on a newly allowed core outside the original launch mask.
     cells_h3 = os.path.join(tmp, "h3.cells")
     with open(cells_h3, "w") as fh:
         fh.write(f"android litert-lm fake/model short-chat runs=1 backend=gpu file={litert_model}\n")
@@ -2141,18 +2136,17 @@ def check_caps_and_ort():
     lit_h3 = records(os.path.join(sum_root, "results", "raw", "selftest-h3", "app-path-android"), "litert-lm-gpu_")
     got_h3 = [(r["conditions"].get("cpusAllowedList"), r["conditions"].get("protocolFlags"),
                r["conditions"].get("cpuMaxFreqMHz", {}).get("policy8")) for _, r in lit_h3]
-    ok(got_h3 == [("4-8", ["cpu-capped"], {"min": 2000, "start": 2914, "hw": 2914, "cpus": "8"})],
+    ok(got_h3 == [("4-8", ["cpu-capped"], {"min": 2000, "start": 3000, "hw": 3000, "cpus": "8"})],
        f"LiteRT-LM: cpusAllowedList 4-8 (the last read), policy8 capped -> cpu-capped (got {got_h3})")
     # H4: the line (2026-10-08, render_leaderboard.CPU_CAP_MAX_DROP_PCT = 15).
-    # Run 2's policy4 ceiling falls 10 % (2367 -> 2130 MHz), run 3's 30 % (-> 1657 MHz): the
-    # runner flags both, as it flags any fall (the flag is the fact); below, the summary's
-    # cpu_cap_drop_pct reads 10.0 and 30.0, and arm_row pools run 2, counted, and keeps run 3 out
+    # The runner flags both falls on policy4. arm_row counts both runs because
+    # they started with a free ceiling. The low-start case below tests exclusion.
     cells_h4 = os.path.join(tmp, "h4.cells")
     with open(cells_h4, "w") as fh:
         fh.write(f"android llama.cpp fake/gguf short-chat runs=3 file={gguf_model}\n")
     schedule([20.0, 19.0, 12.0])
-    json.dump([{}, {"ticks": [{}, {"policy4": 2130000}, {}]},
-               {"ticks": [{}, {"policy4": 1657000}, {"policy4": 1900000}]}],
+    json.dump([{}, {"ticks": [{}, {"policy4": 2160000}, {}]},
+               {"ticks": [{}, {"policy4": 1680000}, {"policy4": 1900000}]}],
               open(os.path.join(state, "cpu_runs.json"), "w"))
     env_h4 = dict(env_h, CAMPAIGN="selftest-h4")
     print("--- campaign H4 (policy4 10 % below hw in run 2, 30 % in run 3 -> both flagged cpu-capped)")
@@ -2161,7 +2155,7 @@ def check_caps_and_ort():
     lla_h4 = records(os.path.join(sum_root, "results", "raw", "selftest-h4", "app-path-android"), "llama.cpp_")
     got_h4 = [(r["conditions"].get("protocolFlags"),
                r["conditions"].get("cpuMaxFreqMHz", {}).get("policy4", {}).get("min")) for _, r in lla_h4]
-    ok(got_h4 == [(None, 2367), (["cpu-capped"], 2130), (["cpu-capped"], 1657)],
+    ok(got_h4 == [(None, 2400), (["cpu-capped"], 2160), (["cpu-capped"], 1680)],
        f"a 10 % and a 30 % fall are both flagged cpu-capped: the flag does not read the line (got {got_h4})")
 
     # --- campaign ORT: an ONNX Runtime GenAI cell pair (short-chat x2, 1K x1) on a GenAI
@@ -2373,9 +2367,9 @@ def check_caps_and_ort():
         path, _ = build_summary.build_device()
     rows_h = [r for r in csv.DictReader(open(path)) if r["campaign"] == "results/raw/selftest-h"]
     got_h = [(r.get("cpu_capped"), r.get("cpu_max_freq")) for r in rows_h]
-    ok(got_h == [("false", "p0 1704/1704 p4 2367/2367 p8 2914/2914"),
-                 ("true", "p0 1704/1704 p4 1418/2367 p8 2914/2914"),
-                 ("false", "p0 1425/1704 p4 2367/2367 p8 2914/2914")],
+    ok(got_h == [("false", "p0 1800/1800 p4 2400/2400 p8 3000/3000"),
+                 ("true", "p0 1800/1800 p4 1440/2400 p8 3000/3000"),
+                 ("false", "p0 1425/1800 p4 2400/2400 p8 3000/3000")],
        f"summary: cpu_capped false / true / false, cpu_max_freq min/hw per policy (got {got_h})")
     a = arm_row(rows_h)
     got_a = (a["cold_n"], a["cold_median"], a.get("cpu_capped_n"), a.get("cpu_read_n"))
@@ -2388,8 +2382,8 @@ def check_caps_and_ort():
     rows_all = list(csv.DictReader(open(path)))
     got_drop = {camp: [r.get("cpu_cap_drop_pct") for r in rows_all if r["campaign"] == f"results/raw/{camp}"]
                 for camp in ("selftest-h", "selftest-h2", "selftest-h3", "selftest-h4")}
-    ok(got_drop == {"selftest-h": ["0.0", "40.1", "0.0"], "selftest-h2": ["10.0"],
-                    "selftest-h3": ["31.4"], "selftest-h4": ["0.0", "10.0", "30.0"]},
+    ok(got_drop == {"selftest-h": ["0.0", "40.0", "0.0"], "selftest-h2": ["10.0"],
+                    "selftest-h3": ["33.3"], "selftest-h4": ["0.0", "10.0", "30.0"]},
        f"summary: cpu_cap_drop_pct per run (got {got_drop})")
     rows_h4 = [r for r in rows_all if r["campaign"] == "results/raw/selftest-h4"]
     a4 = arm_row(rows_h4)
@@ -2405,11 +2399,11 @@ def check_caps_and_ort():
        f"arm_row: a run that began under a low ceiling is out past the line, counted (cold_n, cold_median, "
        f"cpu_capped_n, cpu_capped_counted_n, cpu_read_n = {got_low})")
     # an accelerator arm (render_leaderboard.CPU_CAP_EXEMPT_ARMS, 2026-10-08):
-    # H3's LiteRT-LM GPU run, its ceiling 31.4 % down (past the line), pools, counted, its fall kept
+    # H3's LiteRT-LM GPU run, its ceiling 33.3 % down (past the line), pools, counted, its fall kept
     a3 = arm_row([r for r in rows_all if r["campaign"] == "results/raw/selftest-h3"])
     got_a3 = (a3["cold_n"], a3["cold_median"], a3["cpu_capped_n"], a3["cpu_capped_counted_n"],
               a3.get("cpu_capped_counted_max_drop"))
-    ok(got_a3 == (1, 14.8, 0, 1, 31.4),
+    ok(got_a3 == (1, 14.8, 0, 1, 33.3),
        f"arm_row: an accelerator arm's run capped past the line pools, counted (cold_n, cold_median, "
        f"cpu_capped_n, cpu_capped_counted_n, cpu_capped_counted_max_drop = {got_a3})")
     rows_ort = [r for r in csv.DictReader(open(path)) if r["campaign"] == "results/raw/selftest-ort"]
@@ -3082,35 +3076,30 @@ def check_side_builds():
     lfx = os.path.join(ROOT, "android", "bench", "testdata", "litert-lm")
     lrd = lambda name: open(os.path.join(lfx, name), encoding="utf-8").read()
     rounded = lambda m: {k: round(v, 6) for k, v in m.items()}
-    k1 = lrd("pixel8a-v0.18.0-gpu-qwen3-0.6b-long-context-1024-gen256.console.txt")
+    k1 = lrd("synthetic-v0.18-two.console.txt")
     its, k1_checks = parsers.context_prompt_results(k1, 2048, 256)
     ok([rounded(m) for m in its] == [
-        {"firstTokenLatencyMS": 510.0, "promptTokensPerSecond": 19.17, "decodeTokensPerSecond": 22.49,
+        {"firstTokenLatencyMS": 400.0, "promptTokensPerSecond": 30.0, "decodeTokensPerSecond": 32.0,
          "promptTokenCount": 9, "generatedTokenCount": 256},
-        {"firstTokenLatencyMS": 500.0, "promptTokensPerSecond": 19.71, "decodeTokensPerSecond": 24.3,
-         "promptTokenCount": 9, "generatedTokenCount": 249}]
+        {"firstTokenLatencyMS": 350.0, "promptTokensPerSecond": 36.0, "decodeTokensPerSecond": 40.0,
+         "promptTokenCount": 9, "generatedTokenCount": 240}]
        and k1_checks == {"allocationWitnessTokens": [2048], "invalidDecodeCount": 0, "protocolFlags": []},
-       f"v0.18.0 1K: two iterations from the glog-prefixed markers (the Aggregated block is not a third, "
-       f"and its medians 0.51 s / 19.44 / 23.39 fill nothing), prefill 9 / 9, decode 256 / 249 tokens, "
+       f"v0.18.0 synthetic prompt: two iterations from the glog-prefixed markers (the Aggregated block is not a third, "
+       f"and its medians fill nothing), prefill 9 / 9, decode 256 / 240 tokens, "
        f"no flag (got {its} {k1_checks})")
     k1_texts = parsers.context_prompt_texts(k1)
     ok(len(k1_texts) == 2
-       and k1_texts[0].startswith('<think>\nOkay, let\'s see. The user mentioned "radios"')
-       and k1_texts[0].endswith("It's commonly")
-       and k1_texts[0].count("It looks like you might be referring") == 1
-       and k1_texts[1].startswith("<think>\nOkay, the user is asking for help")
-       and k1_texts[1].endswith("tailor my response effectively.")
+       and k1_texts == ["<think>Plan A</think>First example.", "<think>Plan B</think>Second example."]
        and not any("litert_lm_lib.cc" in t or "Loaded OpenCL" in t for t in k1_texts),
-       f"v0.18.0 1K: each iteration's text is the engine's 'Captured model output' copy, once, "
+       f"v0.18.0 synthetic prompt: each iteration's text is the engine's 'Captured model output' copy, once, "
        f"no log line in it (got {[t[:60] + ' … ' + t[-30:] for t in k1_texts]})")
-    ok(rounded(parsers.parse_litert(lrd("pixel8a-v0.18.0-gpu-qwen3-0.6b-short-chat.console.txt"))) == {
-        "firstTokenLatencyMS": 530.0, "promptTokensPerSecond": 18.7, "decodeTokensPerSecond": 22.66,
-        "promptTokenCount": 9, "generatedTokenCount": 297},
-       "v0.18.0 short-chat (litert_lm_main, column-zero marker): the values of its stored record "
-       "(results/raw/2026-10-15-dashboard-v1-pixel8a-0180-p1-android)")
+    ok(rounded(parsers.parse_litert(lrd("synthetic-v0.18-chat.console.txt"))) == {
+        "firstTokenLatencyMS": 400.0, "promptTokensPerSecond": 30.0, "decodeTokensPerSecond": 32.0,
+        "promptTokenCount": 9, "generatedTokenCount": 256},
+       "v0.18.0 short-chat with a column-zero marker")
     # firstStepMS: the engine's own clock to the first token, past the printed (computed) time to first token
-    for backend, ttft, prefill, decode, first in (("gpu", 290, 72.60, 41.86, 423.756), ("cpu", 720, 27.20, 41.35, 37.487)):
-        log = lrd(f"pixel8a-v0.21.0-{backend}-qwen3-0.6b-short-chat.console.txt")
+    for backend, ttft, prefill, decode, first in (("gpu", 450, 47.5, 32, 100), ("cpu", 550, 38, 16, 200)):
+        log = lrd(f"synthetic-v0.21-{backend}.console.txt")
         its, checks = parsers.context_prompt_results(log, None, 128)
         reply = parsers.litert_reply(log)
         ok([rounded(m) for m in its] == [{

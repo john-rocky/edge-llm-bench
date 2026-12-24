@@ -1,5 +1,5 @@
 {
- "_doc": "What dashboard_job_selftest.py's whole_weeks runs on: the size in bytes of every model file of the phones' weekly runs, by its name on the phone, and the run lengths in seconds from the job's logs of each phone, as hold_eta.history gives them (read 2026-12-23; the median of each launch's, the newest three of each run's, and under made the launches of the newest). A cells file with a new model needs its size here. The iPhone's are its rows' lengths in the job's logs of 2026-11-12 to 12-21 (median of the newest three, the waits for the host left out) with each row's cooldown; the 1,024 / 256 list and the tracked table have not run whole: a row without a length of its own has that of the same engine's row of the nearest file size.",
+ "_doc": "Model sizes and example schedules. The two Pixel phones use invented times for planning tests. Other durations come from weekly job logs.",
  "sizes": {
   "LiquidAI_LFM2-2.6B-Exp-GGUF_LFM2-2.6B-Exp-Q4_K_M.gguf": 1639166304,
   "LiquidAI_LFM2-2.6B-Exp-GGUF_LFM2-2.6B-Exp-Q8_0.gguf": 2875617632,
@@ -218,148 +218,6 @@
     "matrix|matrices/dashboard-updates-v1-android.cells": [0.0]
    }
   },
-  "pixel8a": {
-   "launches": {
-    "litert-lm-cpu-xnnpack litert-community/Qwen3-0.6B long-context-1024-gen256|1": [216.5],
-    "litert-lm-cpu-xnnpack litert-community/Qwen3.5-0.8B long-context-1024-gen256|1": [186.0],
-    "litert-lm/cpu litert-community/Qwen3-0.6B long-context-1024-gen256|1": [183.0],
-    "litert-lm/cpu litert-community/Qwen3-0.6B short-chat|1": [162.0],
-    "litert-lm/cpu litert-community/Qwen3-1.7B long-context-1024-gen256|1": [222.0],
-    "litert-lm/cpu litert-community/Qwen3-1.7B short-chat|1": [212.0],
-    "litert-lm/cpu litert-community/Qwen3.5-0.8B long-context-1024-gen256|1": [166.0],
-    "litert-lm/cpu litert-community/gemma-4-E2B-it-litert-lm long-context-1024-gen256|1": [347.0],
-    "litert-lm/cpu litert-community/gemma-4-E2B-it-litert-lm short-chat|1": [345.0],
-    "litert-lm/gpu litert-community/Hy-MT3-1.8B long-context-1024-gen256|1": [313.5],
-    "litert-lm/gpu litert-community/LFM3-VL-2B-LiteRT long-context-1024-gen256|1": [527.0],
-    "litert-lm/gpu litert-community/MiniCPM-OCR-1.0 long-context-1024-gen256|1": [318.0],
-    "litert-lm/gpu litert-community/MiniCPM-V-4.7-1B long-context-1024-gen256|1": [312.0],
-    "litert-lm/gpu litert-community/MiniCPM5-2B long-context-1024-gen256|1": [223.0],
-    "litert-lm/gpu litert-community/MiniTranslator-2B long-context-1024-gen256|1": [903.0],
-    "litert-lm/gpu litert-community/Qwen3-0.6B long-context-1024-gen256|1": [149.0],
-    "litert-lm/gpu litert-community/Qwen3-0.6B short-chat|1": [141.0],
-    "litert-lm/gpu litert-community/Qwen3-0.6B short-chat|3": [412.0],
-    "litert-lm/gpu litert-community/Qwen3-1.7B long-context-1024-gen256|1": [177.0],
-    "litert-lm/gpu litert-community/Qwen3-1.7B short-chat|1": [173.0],
-    "litert-lm/gpu litert-community/Xiaomi-OCR-0 long-context-1024-gen256|1": [216.0],
-    "litert-lm/gpu litert-community/gemma-4-E2B-it-litert-lm long-context-1024-gen256|1": [352.0],
-    "litert-lm/gpu litert-community/gemma-4-E2B-it-litert-lm short-chat|1": [347.0],
-    "llama.cpp unsloth/Qwen3-0.6B-GGUF long-context-1024-gen256|1": [164.0],
-    "llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat|3": [382.0],
-    "llama.cpp unsloth/Qwen3-1.7B-GGUF long-context-1024-gen256|1": [365.0],
-    "llama.cpp unsloth/Qwen3-1.7B-GGUF long-context-1024-gen256|3": [435.0],
-    "llama.cpp unsloth/Qwen3-1.7B-GGUF short-chat|1": [136.0],
-    "llama.cpp unsloth/gemma-4-E2B-it-GGUF long-context-1024-gen256|1": [240.0],
-    "llama.cpp unsloth/gemma-4-E2B-it-GGUF short-chat|1": [323.0]
-   },
-   "stages": {
-    "matrix|matrices/anchors.cells": [1198.0, 796.0, 1178.0],
-    "matrix|matrices/dashboard-text-v1-android-a.cells": [18454.0, 12349.0, 12366.0],
-    "matrix|matrices/dashboard-text-v1-android-b1.cells": [306.0, 805.0, 262.0],
-    "matrix|matrices/dashboard-text-v1-android-b2.cells": [270.0, 321.0, 261.0],
-    "matrix|matrices/dashboard-updates-v1-android.cells": [23070.0]
-   },
-   "rounds": {
-    "matrix|matrices/anchors.cells": [1198.0, 796.0, 1178.0],
-    "matrix|matrices/dashboard-text-v1-android-a.cells": [16523.0, 12349.0, 12366.0],
-    "matrix|matrices/dashboard-text-v1-android-b1.cells": [306.0, 805.0, 262.0],
-    "matrix|matrices/dashboard-text-v1-android-b2.cells": [270.0, 321.0, 261.0],
-    "matrix|matrices/dashboard-updates-v1-android.cells": [23070.0]
-   },
-   "made": {
-    "matrix|matrices/anchors.cells": [{"litert-lm/gpu litert-community/Qwen3-0.6B short-chat|3": 1, "llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat|3": 1}],
-    "matrix|matrices/dashboard-text-v1-android-a.cells": [{"llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat|3": 1, "litert-lm/cpu litert-community/Qwen3-0.6B short-chat|1": 3, "litert-lm/gpu litert-community/Qwen3-0.6B short-chat|1": 3, "llama.cpp unsloth/Qwen3-0.6B-GGUF long-context-1024-gen256|1": 3, "litert-lm/cpu litert-community/Qwen3-0.6B long-context-1024-gen256|1": 3, "litert-lm/gpu litert-community/Qwen3-0.6B long-context-1024-gen256|1": 3, "litert-lm/cpu litert-community/Qwen3-1.7B short-chat|1": 3, "litert-lm/gpu litert-community/Qwen3-1.7B short-chat|1": 3, "llama.cpp unsloth/Qwen3-1.7B-GGUF short-chat|1": 3, "litert-lm/cpu litert-community/Qwen3-1.7B long-context-1024-gen256|1": 3, "litert-lm/gpu litert-community/Qwen3-1.7B long-context-1024-gen256|1": 3, "llama.cpp unsloth/Qwen3-1.7B-GGUF long-context-1024-gen256|1": 3, "litert-lm/cpu litert-community/gemma-4-E2B-it-litert-lm short-chat|1": 3, "litert-lm/gpu litert-community/gemma-4-E2B-it-litert-lm short-chat|1": 3, "llama.cpp unsloth/gemma-4-E2B-it-GGUF short-chat|1": 3, "litert-lm/cpu litert-community/gemma-4-E2B-it-litert-lm long-context-1024-gen256|1": 3, "litert-lm/gpu litert-community/gemma-4-E2B-it-litert-lm long-context-1024-gen256|1": 3, "llama.cpp unsloth/gemma-4-E2B-it-GGUF long-context-1024-gen256|1": 3}],
-    "matrix|matrices/dashboard-text-v1-android-b1.cells": [{"llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat|3": 1}],
-    "matrix|matrices/dashboard-text-v1-android-b2.cells": [{"llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat|3": 1}],
-    "matrix|matrices/dashboard-updates-v1-android.cells": [{"llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat|3": 1, "litert-lm/gpu litert-community/MiniCPM5-2B long-context-1024-gen256|1": 12, "litert-lm/gpu litert-community/Hy-MT3-1.8B long-context-1024-gen256|1": 6, "litert-lm/gpu litert-community/MiniCPM-V-4.7-1B long-context-1024-gen256|1": 6, "litert-lm/gpu litert-community/Xiaomi-OCR-0 long-context-1024-gen256|1": 6, "litert-lm/gpu litert-community/MiniCPM-OCR-1.0 long-context-1024-gen256|1": 6, "litert-lm/gpu litert-community/MiniTranslator-2B long-context-1024-gen256|1": 6, "litert-lm/gpu litert-community/LFM3-VL-2B-LiteRT long-context-1024-gen256|1": 6}]
-   },
-   "leads": {
-    "matrix|matrices/anchors.cells": [1.0, 0.0, 0.0],
-    "matrix|matrices/dashboard-text-v1-android-a.cells": [1.0, 0.0, 0.0],
-    "matrix|matrices/dashboard-text-v1-android-b1.cells": [1.0, 0.0, 0.0],
-    "matrix|matrices/dashboard-text-v1-android-b2.cells": [1.0, 0.0, 1.0],
-    "matrix|matrices/dashboard-updates-v1-android.cells": [1.0]
-   }
-  },
-  "pixel11pro": {
-   "launches": {
-    "litert-lm-cpu-xnnpack litert-community/Qwen3-0.6B long-context-1024-gen256|1": [208.5],
-    "litert-lm-cpu-xnnpack litert-community/Qwen3.5-0.8B long-context-1024-gen256|1": [163.0],
-    "litert-lm/cpu litert-community/LFM3-1.7B-LiteRT long-context-1024-gen256|1": [199.0],
-    "litert-lm/cpu litert-community/LFM3-1.7B-LiteRT short-chat|1": [143.0],
-    "litert-lm/cpu litert-community/Qwen3-0.6B long-context-1024-gen256|1": [182.0],
-    "litert-lm/cpu litert-community/Qwen3-0.6B short-chat|1": [159.0],
-    "litert-lm/cpu litert-community/Qwen3-1.7B long-context-1024-gen256|1": [195.5],
-    "litert-lm/cpu litert-community/Qwen3-1.7B short-chat|1": [203.5],
-    "litert-lm/cpu litert-community/Qwen3.5-0.8B long-context-1024-gen256|1": [157.0],
-    "litert-lm/cpu litert-community/Qwen3.5-0.8B short-chat|1": [138.0],
-    "litert-lm/cpu litert-community/gemma-4-E2B-it-litert-lm long-context-1024-gen256|1": [336.0],
-    "litert-lm/cpu litert-community/gemma-4-E2B-it-litert-lm short-chat|1": [338.0],
-    "litert-lm/gpu litert-community/Hy-MT3-1.8B long-context-1024-gen256|1": [188.0],
-    "litert-lm/gpu litert-community/LFM3-1.7B-LiteRT long-context-1024-gen256|1": [176.0],
-    "litert-lm/gpu litert-community/LFM3-1.7B-LiteRT short-chat|1": [147.0],
-    "litert-lm/gpu litert-community/LFM3-Omni-2B-LiteRT long-context-1024-gen256|1": [201.0],
-    "litert-lm/gpu litert-community/LFM3-VL-2B-LiteRT long-context-1024-gen256|1": [188.0],
-    "litert-lm/gpu litert-community/MiniCPM-OCR-1.0 long-context-1024-gen256|1": [354.5],
-    "litert-lm/gpu litert-community/MiniCPM-V-4.7-1B long-context-1024-gen256|1": [362.5],
-    "litert-lm/gpu litert-community/MiniCPM5-2B long-context-1024-gen256|1": [199.0],
-    "litert-lm/gpu litert-community/MiniTranslator-2B long-context-1024-gen256|1": [206.0],
-    "litert-lm/gpu litert-community/Qwen3-0.6B long-context-1024-gen256|1": [152.0],
-    "litert-lm/gpu litert-community/Qwen3-0.6B short-chat|1": [148.0],
-    "litert-lm/gpu litert-community/Qwen3-0.6B short-chat|3": [409.0],
-    "litert-lm/gpu litert-community/Qwen3-1.7B long-context-1024-gen256|1": [167.5],
-    "litert-lm/gpu litert-community/Qwen3-1.7B short-chat|1": [177.5],
-    "litert-lm/gpu litert-community/Qwen3.5-0.8B long-context-1024-gen256|1": [156.0],
-    "litert-lm/gpu litert-community/Qwen3.5-0.8B short-chat|1": [141.0],
-    "litert-lm/gpu litert-community/Xiaomi-OCR-0 long-context-1024-gen256|1": [363.5],
-    "litert-lm/gpu litert-community/gemma-4-E2B-it-litert-lm long-context-1024-gen256|1": [372.5],
-    "litert-lm/gpu litert-community/gemma-4-E2B-it-litert-lm short-chat|1": [376.5],
-    "llama.cpp LiquidAI/LFM3-1.7B-GGUF long-context-1024-gen256|1": [163.0],
-    "llama.cpp LiquidAI/LFM3-1.7B-GGUF short-chat|1": [142.0],
-    "llama.cpp bartowski/Qwen_Qwen3.5-0.8B-GGUF long-context-1024-gen256|1": [150.0],
-    "llama.cpp bartowski/Qwen_Qwen3.5-0.8B-GGUF short-chat|1": [133.0],
-    "llama.cpp unsloth/Qwen3-0.6B-GGUF long-context-1024-gen256|1": [149.5],
-    "llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat|3": [386.5],
-    "llama.cpp unsloth/Qwen3-1.7B-GGUF long-context-1024-gen256|1": [344.0],
-    "llama.cpp unsloth/Qwen3-1.7B-GGUF long-context-1024-gen256|3": [361.0],
-    "llama.cpp unsloth/Qwen3-1.7B-GGUF short-chat|1": [134.5],
-    "llama.cpp unsloth/gemma-4-E2B-it-GGUF long-context-1024-gen256|1": [179.5],
-    "llama.cpp unsloth/gemma-4-E2B-it-GGUF short-chat|1": [317.5]
-   },
-   "stages": {
-    "matrix|matrices/anchors.cells": [674.0, 1213.0, 748.0],
-    "matrix|matrices/dashboard-text-v1-android-a.cells": [18074.0, 12643.0],
-    "matrix|matrices/dashboard-text-v1-android-b1.cells": [8080.0],
-    "matrix|matrices/dashboard-text-v1-android-b2.cells": [8459.0],
-    "matrix|matrices/dashboard-text-v1-android-t.cells": [5816.0],
-    "matrix|matrices/dashboard-updates-v1-android-2.cells": [4304.0],
-    "matrix|matrices/dashboard-updates-v1-android.cells": [16510.0]
-   },
-   "rounds": {
-    "matrix|matrices/anchors.cells": [674.0, 1213.0, 748.0],
-    "matrix|matrices/dashboard-text-v1-android-a.cells": [18074.0, 12102.0],
-    "matrix|matrices/dashboard-text-v1-android-b1.cells": [8080.0],
-    "matrix|matrices/dashboard-text-v1-android-b2.cells": [7260.0],
-    "matrix|matrices/dashboard-text-v1-android-t.cells": [5816.0],
-    "matrix|matrices/dashboard-updates-v1-android-2.cells": [4304.0],
-    "matrix|matrices/dashboard-updates-v1-android.cells": [16510.0]
-   },
-   "made": {
-    "matrix|matrices/anchors.cells": [{"litert-lm/gpu litert-community/Qwen3-0.6B short-chat|3": 1, "llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat|3": 1}],
-    "matrix|matrices/dashboard-text-v1-android-a.cells": [{"llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat|3": 1, "litert-lm/cpu litert-community/Qwen3-0.6B short-chat|1": 3, "litert-lm/gpu litert-community/Qwen3-0.6B short-chat|1": 3, "llama.cpp unsloth/Qwen3-0.6B-GGUF long-context-1024-gen256|1": 3, "litert-lm/cpu litert-community/Qwen3-0.6B long-context-1024-gen256|1": 3, "litert-lm/gpu litert-community/Qwen3-0.6B long-context-1024-gen256|1": 3, "litert-lm/cpu litert-community/Qwen3-1.7B short-chat|1": 3, "litert-lm/gpu litert-community/Qwen3-1.7B short-chat|1": 3, "llama.cpp unsloth/Qwen3-1.7B-GGUF short-chat|1": 3, "litert-lm/cpu litert-community/Qwen3-1.7B long-context-1024-gen256|1": 3, "litert-lm/gpu litert-community/Qwen3-1.7B long-context-1024-gen256|1": 3, "llama.cpp unsloth/Qwen3-1.7B-GGUF long-context-1024-gen256|1": 3, "litert-lm/cpu litert-community/gemma-4-E2B-it-litert-lm short-chat|1": 3, "litert-lm/gpu litert-community/gemma-4-E2B-it-litert-lm short-chat|1": 3, "llama.cpp unsloth/gemma-4-E2B-it-GGUF short-chat|1": 3, "litert-lm/cpu litert-community/gemma-4-E2B-it-litert-lm long-context-1024-gen256|1": 3, "litert-lm/gpu litert-community/gemma-4-E2B-it-litert-lm long-context-1024-gen256|1": 3, "llama.cpp unsloth/gemma-4-E2B-it-GGUF long-context-1024-gen256|1": 3}],
-    "matrix|matrices/dashboard-text-v1-android-b1.cells": [{"llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat|3": 1, "litert-lm/cpu litert-community/Qwen3-4B short-chat|1": 3, "litert-lm/gpu litert-community/Qwen3-4B short-chat|1": 3, "llama.cpp unsloth/Qwen3-4B-GGUF short-chat|1": 3, "litert-lm/cpu litert-community/Qwen3-4B long-context-1024-gen256|1": 3, "litert-lm/gpu litert-community/Qwen3-4B long-context-1024-gen256|1": 3, "llama.cpp unsloth/Qwen3-4B-GGUF long-context-1024-gen256|1": 3}],
-    "matrix|matrices/dashboard-text-v1-android-b2.cells": [{"llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat|3": 1, "litert-lm/cpu litert-community/gemma-4-E4B-it-litert-lm short-chat|1": 3, "litert-lm/gpu litert-community/gemma-4-E4B-it-litert-lm short-chat|1": 3, "llama.cpp unsloth/gemma-4-E4B-it-GGUF short-chat|1": 3, "litert-lm/cpu litert-community/gemma-4-E4B-it-litert-lm long-context-1024-gen256|1": 3, "litert-lm/gpu litert-community/gemma-4-E4B-it-litert-lm long-context-1024-gen256|1": 3, "llama.cpp unsloth/gemma-4-E4B-it-GGUF long-context-1024-gen256|1": 3}],
-    "matrix|matrices/dashboard-text-v1-android-t.cells": [{"llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat|3": 1, "litert-lm/cpu litert-community/Qwen3.5-0.8B short-chat|1": 3, "litert-lm/gpu litert-community/Qwen3.5-0.8B short-chat|1": 3, "llama.cpp bartowski/Qwen_Qwen3.5-0.8B-GGUF short-chat|1": 3, "litert-lm/cpu litert-community/Qwen3.5-0.8B long-context-1024-gen256|1": 3, "litert-lm/gpu litert-community/Qwen3.5-0.8B long-context-1024-gen256|1": 3, "llama.cpp bartowski/Qwen_Qwen3.5-0.8B-GGUF long-context-1024-gen256|1": 3, "litert-lm/cpu litert-community/LFM3-1.7B-LiteRT short-chat|1": 3, "litert-lm/gpu litert-community/LFM3-1.7B-LiteRT short-chat|1": 3, "llama.cpp LiquidAI/LFM3-1.7B-GGUF short-chat|1": 3, "litert-lm/cpu litert-community/LFM3-1.7B-LiteRT long-context-1024-gen256|1": 3, "litert-lm/gpu litert-community/LFM3-1.7B-LiteRT long-context-1024-gen256|1": 3, "llama.cpp LiquidAI/LFM3-1.7B-GGUF long-context-1024-gen256|1": 3}],
-    "matrix|matrices/dashboard-updates-v1-android-2.cells": [{"llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat|3": 1, "litert-lm/gpu litert-community/LFM3-1.7B-LiteRT long-context-1024-gen256|1": 6, "litert-lm/gpu litert-community/LFM3-Omni-2B-LiteRT long-context-1024-gen256|1": 6}],
-    "matrix|matrices/dashboard-updates-v1-android.cells": [{"llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat|3": 1, "litert-lm/gpu litert-community/MiniCPM5-2B long-context-1024-gen256|1": 12, "litert-lm/gpu litert-community/Hy-MT3-1.8B long-context-1024-gen256|1": 6, "litert-lm/gpu litert-community/MiniCPM-V-4.7-1B long-context-1024-gen256|1": 6, "litert-lm/gpu litert-community/Xiaomi-OCR-0 long-context-1024-gen256|1": 6, "litert-lm/gpu litert-community/MiniCPM-OCR-1.0 long-context-1024-gen256|1": 6, "litert-lm/gpu litert-community/MiniTranslator-2B long-context-1024-gen256|1": 6, "litert-lm/gpu litert-community/LFM3-VL-2B-LiteRT long-context-1024-gen256|1": 6}]
-   },
-   "leads": {
-    "matrix|matrices/anchors.cells": [0.0, 1.0, 1.0],
-    "matrix|matrices/dashboard-text-v1-android-a.cells": [0.0, 0.0],
-    "matrix|matrices/dashboard-text-v1-android-t.cells": [2.0],
-    "matrix|matrices/dashboard-updates-v1-android-2.cells": [1.0],
-    "matrix|matrices/dashboard-updates-v1-android.cells": [0.0]
-   }
-  },
   "iphone18pro": {
    "launches": {},
    "stages": {
@@ -381,6 +239,148 @@
     "matrix|matrices/dashboard-tracked-v1-ios.cells": [7090.0]
    },
    "leads": {}
+  },
+  "pixel8a": {
+   "launches": {
+    "litert-lm-cpu-xnnpack litert-community/Qwen3-0.6B long-context-1024-gen256|1": [180],
+    "litert-lm-cpu-xnnpack litert-community/Qwen3.5-0.8B long-context-1024-gen256|1": [180],
+    "litert-lm/cpu litert-community/Qwen3-0.6B long-context-1024-gen256|1": [180],
+    "litert-lm/cpu litert-community/Qwen3-0.6B short-chat|1": [32],
+    "litert-lm/cpu litert-community/Qwen3-1.7B long-context-1024-gen256|1": [180],
+    "litert-lm/cpu litert-community/Qwen3-1.7B short-chat|1": [32],
+    "litert-lm/cpu litert-community/Qwen3.5-0.8B long-context-1024-gen256|1": [180],
+    "litert-lm/cpu litert-community/gemma-4-E2B-it-litert-lm long-context-1024-gen256|1": [180],
+    "litert-lm/cpu litert-community/gemma-4-E2B-it-litert-lm short-chat|1": [32],
+    "litert-lm/gpu litert-community/Hy-MT3-1.8B long-context-1024-gen256|1": [180],
+    "litert-lm/gpu litert-community/LFM3-VL-2B-LiteRT long-context-1024-gen256|1": [180],
+    "litert-lm/gpu litert-community/MiniCPM-OCR-1.0 long-context-1024-gen256|1": [180],
+    "litert-lm/gpu litert-community/MiniCPM-V-4.7-1B long-context-1024-gen256|1": [180],
+    "litert-lm/gpu litert-community/MiniCPM5-2B long-context-1024-gen256|1": [180],
+    "litert-lm/gpu litert-community/MiniTranslator-2B long-context-1024-gen256|1": [180],
+    "litert-lm/gpu litert-community/Qwen3-0.6B long-context-1024-gen256|1": [180],
+    "litert-lm/gpu litert-community/Qwen3-0.6B short-chat|1": [32],
+    "litert-lm/gpu litert-community/Qwen3-0.6B short-chat|3": [32],
+    "litert-lm/gpu litert-community/Qwen3-1.7B long-context-1024-gen256|1": [180],
+    "litert-lm/gpu litert-community/Qwen3-1.7B short-chat|1": [32],
+    "litert-lm/gpu litert-community/Xiaomi-OCR-0 long-context-1024-gen256|1": [180],
+    "litert-lm/gpu litert-community/gemma-4-E2B-it-litert-lm long-context-1024-gen256|1": [180],
+    "litert-lm/gpu litert-community/gemma-4-E2B-it-litert-lm short-chat|1": [32],
+    "llama.cpp unsloth/Qwen3-0.6B-GGUF long-context-1024-gen256|1": [180],
+    "llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat|3": [32],
+    "llama.cpp unsloth/Qwen3-1.7B-GGUF long-context-1024-gen256|1": [180],
+    "llama.cpp unsloth/Qwen3-1.7B-GGUF long-context-1024-gen256|3": [180],
+    "llama.cpp unsloth/Qwen3-1.7B-GGUF short-chat|1": [32],
+    "llama.cpp unsloth/gemma-4-E2B-it-GGUF long-context-1024-gen256|1": [180],
+    "llama.cpp unsloth/gemma-4-E2B-it-GGUF short-chat|1": [32]
+   },
+   "stages": {
+    "matrix|matrices/anchors.cells": [600, 540, 660],
+    "matrix|matrices/dashboard-text-v1-android-a.cells": [10800, 10860, 10740],
+    "matrix|matrices/dashboard-text-v1-android-b1.cells": [10800, 10860, 10740],
+    "matrix|matrices/dashboard-text-v1-android-b2.cells": [10800, 10860, 10740],
+    "matrix|matrices/dashboard-updates-v1-android.cells": [10800, 10860, 10740]
+   },
+   "rounds": {
+    "matrix|matrices/anchors.cells": [600, 540, 660],
+    "matrix|matrices/dashboard-text-v1-android-a.cells": [10800, 10860, 10740],
+    "matrix|matrices/dashboard-text-v1-android-b1.cells": [10800, 10860, 10740],
+    "matrix|matrices/dashboard-text-v1-android-b2.cells": [10800, 10860, 10740],
+    "matrix|matrices/dashboard-updates-v1-android.cells": [10800, 10860, 10740]
+   },
+   "made": {
+    "matrix|matrices/anchors.cells": [{"litert-lm/gpu litert-community/Qwen3-0.6B short-chat|3": 1, "llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat|3": 1}],
+    "matrix|matrices/dashboard-text-v1-android-a.cells": [{"llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat|3": 1, "litert-lm/cpu litert-community/Qwen3-0.6B short-chat|1": 3, "litert-lm/gpu litert-community/Qwen3-0.6B short-chat|1": 3, "llama.cpp unsloth/Qwen3-0.6B-GGUF long-context-1024-gen256|1": 3, "litert-lm/cpu litert-community/Qwen3-0.6B long-context-1024-gen256|1": 3, "litert-lm/gpu litert-community/Qwen3-0.6B long-context-1024-gen256|1": 3, "litert-lm/cpu litert-community/Qwen3-1.7B short-chat|1": 3, "litert-lm/gpu litert-community/Qwen3-1.7B short-chat|1": 3, "llama.cpp unsloth/Qwen3-1.7B-GGUF short-chat|1": 3, "litert-lm/cpu litert-community/Qwen3-1.7B long-context-1024-gen256|1": 3, "litert-lm/gpu litert-community/Qwen3-1.7B long-context-1024-gen256|1": 3, "llama.cpp unsloth/Qwen3-1.7B-GGUF long-context-1024-gen256|1": 3, "litert-lm/cpu litert-community/gemma-4-E2B-it-litert-lm short-chat|1": 3, "litert-lm/gpu litert-community/gemma-4-E2B-it-litert-lm short-chat|1": 3, "llama.cpp unsloth/gemma-4-E2B-it-GGUF short-chat|1": 3, "litert-lm/cpu litert-community/gemma-4-E2B-it-litert-lm long-context-1024-gen256|1": 3, "litert-lm/gpu litert-community/gemma-4-E2B-it-litert-lm long-context-1024-gen256|1": 3, "llama.cpp unsloth/gemma-4-E2B-it-GGUF long-context-1024-gen256|1": 3}],
+    "matrix|matrices/dashboard-text-v1-android-b1.cells": [{"llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat|3": 1}],
+    "matrix|matrices/dashboard-text-v1-android-b2.cells": [{"llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat|3": 1}],
+    "matrix|matrices/dashboard-updates-v1-android.cells": [{"llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat|3": 1, "litert-lm/gpu litert-community/MiniCPM5-2B long-context-1024-gen256|1": 12, "litert-lm/gpu litert-community/Hy-MT3-1.8B long-context-1024-gen256|1": 6, "litert-lm/gpu litert-community/MiniCPM-V-4.7-1B long-context-1024-gen256|1": 6, "litert-lm/gpu litert-community/Xiaomi-OCR-0 long-context-1024-gen256|1": 6, "litert-lm/gpu litert-community/MiniCPM-OCR-1.0 long-context-1024-gen256|1": 6, "litert-lm/gpu litert-community/MiniTranslator-2B long-context-1024-gen256|1": 6, "litert-lm/gpu litert-community/LFM3-VL-2B-LiteRT long-context-1024-gen256|1": 6}]
+   },
+   "leads": {
+    "matrix|matrices/anchors.cells": [2, 3, 4],
+    "matrix|matrices/dashboard-text-v1-android-a.cells": [2, 3, 4],
+    "matrix|matrices/dashboard-text-v1-android-b1.cells": [2, 3, 4],
+    "matrix|matrices/dashboard-text-v1-android-b2.cells": [2, 3, 4],
+    "matrix|matrices/dashboard-updates-v1-android.cells": [2, 3, 4]
+   }
+  },
+  "pixel11pro": {
+   "launches": {
+    "litert-lm-cpu-xnnpack litert-community/Qwen3-0.6B long-context-1024-gen256|1": [180],
+    "litert-lm-cpu-xnnpack litert-community/Qwen3.5-0.8B long-context-1024-gen256|1": [180],
+    "litert-lm/cpu litert-community/LFM3-1.7B-LiteRT long-context-1024-gen256|1": [180],
+    "litert-lm/cpu litert-community/LFM3-1.7B-LiteRT short-chat|1": [32],
+    "litert-lm/cpu litert-community/Qwen3-0.6B long-context-1024-gen256|1": [180],
+    "litert-lm/cpu litert-community/Qwen3-0.6B short-chat|1": [32],
+    "litert-lm/cpu litert-community/Qwen3-1.7B long-context-1024-gen256|1": [180],
+    "litert-lm/cpu litert-community/Qwen3-1.7B short-chat|1": [32],
+    "litert-lm/cpu litert-community/Qwen3.5-0.8B long-context-1024-gen256|1": [180],
+    "litert-lm/cpu litert-community/Qwen3.5-0.8B short-chat|1": [32],
+    "litert-lm/cpu litert-community/gemma-4-E2B-it-litert-lm long-context-1024-gen256|1": [180],
+    "litert-lm/cpu litert-community/gemma-4-E2B-it-litert-lm short-chat|1": [32],
+    "litert-lm/gpu litert-community/Hy-MT3-1.8B long-context-1024-gen256|1": [180],
+    "litert-lm/gpu litert-community/LFM3-1.7B-LiteRT long-context-1024-gen256|1": [180],
+    "litert-lm/gpu litert-community/LFM3-1.7B-LiteRT short-chat|1": [32],
+    "litert-lm/gpu litert-community/LFM3-Omni-2B-LiteRT long-context-1024-gen256|1": [180],
+    "litert-lm/gpu litert-community/LFM3-VL-2B-LiteRT long-context-1024-gen256|1": [180],
+    "litert-lm/gpu litert-community/MiniCPM-OCR-1.0 long-context-1024-gen256|1": [180],
+    "litert-lm/gpu litert-community/MiniCPM-V-4.7-1B long-context-1024-gen256|1": [180],
+    "litert-lm/gpu litert-community/MiniCPM5-2B long-context-1024-gen256|1": [180],
+    "litert-lm/gpu litert-community/MiniTranslator-2B long-context-1024-gen256|1": [180],
+    "litert-lm/gpu litert-community/Qwen3-0.6B long-context-1024-gen256|1": [180],
+    "litert-lm/gpu litert-community/Qwen3-0.6B short-chat|1": [32],
+    "litert-lm/gpu litert-community/Qwen3-0.6B short-chat|3": [32],
+    "litert-lm/gpu litert-community/Qwen3-1.7B long-context-1024-gen256|1": [180],
+    "litert-lm/gpu litert-community/Qwen3-1.7B short-chat|1": [32],
+    "litert-lm/gpu litert-community/Qwen3.5-0.8B long-context-1024-gen256|1": [180],
+    "litert-lm/gpu litert-community/Qwen3.5-0.8B short-chat|1": [32],
+    "litert-lm/gpu litert-community/Xiaomi-OCR-0 long-context-1024-gen256|1": [180],
+    "litert-lm/gpu litert-community/gemma-4-E2B-it-litert-lm long-context-1024-gen256|1": [180],
+    "litert-lm/gpu litert-community/gemma-4-E2B-it-litert-lm short-chat|1": [32],
+    "llama.cpp LiquidAI/LFM3-1.7B-GGUF long-context-1024-gen256|1": [180],
+    "llama.cpp LiquidAI/LFM3-1.7B-GGUF short-chat|1": [32],
+    "llama.cpp bartowski/Qwen_Qwen3.5-0.8B-GGUF long-context-1024-gen256|1": [180],
+    "llama.cpp bartowski/Qwen_Qwen3.5-0.8B-GGUF short-chat|1": [32],
+    "llama.cpp unsloth/Qwen3-0.6B-GGUF long-context-1024-gen256|1": [180],
+    "llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat|3": [32],
+    "llama.cpp unsloth/Qwen3-1.7B-GGUF long-context-1024-gen256|1": [180],
+    "llama.cpp unsloth/Qwen3-1.7B-GGUF long-context-1024-gen256|3": [180],
+    "llama.cpp unsloth/Qwen3-1.7B-GGUF short-chat|1": [32],
+    "llama.cpp unsloth/gemma-4-E2B-it-GGUF long-context-1024-gen256|1": [180],
+    "llama.cpp unsloth/gemma-4-E2B-it-GGUF short-chat|1": [32]
+   },
+   "stages": {
+    "matrix|matrices/anchors.cells": [600, 540, 660],
+    "matrix|matrices/dashboard-text-v1-android-a.cells": [10800, 10860, 10740],
+    "matrix|matrices/dashboard-text-v1-android-b1.cells": [10800, 10860, 10740],
+    "matrix|matrices/dashboard-text-v1-android-b2.cells": [10800, 10860, 10740],
+    "matrix|matrices/dashboard-text-v1-android-t.cells": [10800, 10860, 10740],
+    "matrix|matrices/dashboard-updates-v1-android-2.cells": [10800, 10860, 10740],
+    "matrix|matrices/dashboard-updates-v1-android.cells": [10800, 10860, 10740]
+   },
+   "rounds": {
+    "matrix|matrices/anchors.cells": [600, 540, 660],
+    "matrix|matrices/dashboard-text-v1-android-a.cells": [10800, 10860, 10740],
+    "matrix|matrices/dashboard-text-v1-android-b1.cells": [10800, 10860, 10740],
+    "matrix|matrices/dashboard-text-v1-android-b2.cells": [10800, 10860, 10740],
+    "matrix|matrices/dashboard-text-v1-android-t.cells": [10800, 10860, 10740],
+    "matrix|matrices/dashboard-updates-v1-android-2.cells": [10800, 10860, 10740],
+    "matrix|matrices/dashboard-updates-v1-android.cells": [10800, 10860, 10740]
+   },
+   "made": {
+    "matrix|matrices/anchors.cells": [{"litert-lm/gpu litert-community/Qwen3-0.6B short-chat|3": 1, "llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat|3": 1}],
+    "matrix|matrices/dashboard-text-v1-android-a.cells": [{"llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat|3": 1, "litert-lm/cpu litert-community/Qwen3-0.6B short-chat|1": 3, "litert-lm/gpu litert-community/Qwen3-0.6B short-chat|1": 3, "llama.cpp unsloth/Qwen3-0.6B-GGUF long-context-1024-gen256|1": 3, "litert-lm/cpu litert-community/Qwen3-0.6B long-context-1024-gen256|1": 3, "litert-lm/gpu litert-community/Qwen3-0.6B long-context-1024-gen256|1": 3, "litert-lm/cpu litert-community/Qwen3-1.7B short-chat|1": 3, "litert-lm/gpu litert-community/Qwen3-1.7B short-chat|1": 3, "llama.cpp unsloth/Qwen3-1.7B-GGUF short-chat|1": 3, "litert-lm/cpu litert-community/Qwen3-1.7B long-context-1024-gen256|1": 3, "litert-lm/gpu litert-community/Qwen3-1.7B long-context-1024-gen256|1": 3, "llama.cpp unsloth/Qwen3-1.7B-GGUF long-context-1024-gen256|1": 3, "litert-lm/cpu litert-community/gemma-4-E2B-it-litert-lm short-chat|1": 3, "litert-lm/gpu litert-community/gemma-4-E2B-it-litert-lm short-chat|1": 3, "llama.cpp unsloth/gemma-4-E2B-it-GGUF short-chat|1": 3, "litert-lm/cpu litert-community/gemma-4-E2B-it-litert-lm long-context-1024-gen256|1": 3, "litert-lm/gpu litert-community/gemma-4-E2B-it-litert-lm long-context-1024-gen256|1": 3, "llama.cpp unsloth/gemma-4-E2B-it-GGUF long-context-1024-gen256|1": 3}],
+    "matrix|matrices/dashboard-text-v1-android-b1.cells": [{"llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat|3": 1, "litert-lm/cpu litert-community/Qwen3-4B short-chat|1": 3, "litert-lm/gpu litert-community/Qwen3-4B short-chat|1": 3, "llama.cpp unsloth/Qwen3-4B-GGUF short-chat|1": 3, "litert-lm/cpu litert-community/Qwen3-4B long-context-1024-gen256|1": 3, "litert-lm/gpu litert-community/Qwen3-4B long-context-1024-gen256|1": 3, "llama.cpp unsloth/Qwen3-4B-GGUF long-context-1024-gen256|1": 3}],
+    "matrix|matrices/dashboard-text-v1-android-b2.cells": [{"llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat|3": 1, "litert-lm/cpu litert-community/gemma-4-E4B-it-litert-lm short-chat|1": 3, "litert-lm/gpu litert-community/gemma-4-E4B-it-litert-lm short-chat|1": 3, "llama.cpp unsloth/gemma-4-E4B-it-GGUF short-chat|1": 3, "litert-lm/cpu litert-community/gemma-4-E4B-it-litert-lm long-context-1024-gen256|1": 3, "litert-lm/gpu litert-community/gemma-4-E4B-it-litert-lm long-context-1024-gen256|1": 3, "llama.cpp unsloth/gemma-4-E4B-it-GGUF long-context-1024-gen256|1": 3}],
+    "matrix|matrices/dashboard-text-v1-android-t.cells": [{"llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat|3": 1, "litert-lm/cpu litert-community/Qwen3.5-0.8B short-chat|1": 3, "litert-lm/gpu litert-community/Qwen3.5-0.8B short-chat|1": 3, "llama.cpp bartowski/Qwen_Qwen3.5-0.8B-GGUF short-chat|1": 3, "litert-lm/cpu litert-community/Qwen3.5-0.8B long-context-1024-gen256|1": 3, "litert-lm/gpu litert-community/Qwen3.5-0.8B long-context-1024-gen256|1": 3, "llama.cpp bartowski/Qwen_Qwen3.5-0.8B-GGUF long-context-1024-gen256|1": 3, "litert-lm/cpu litert-community/LFM3-1.7B-LiteRT short-chat|1": 3, "litert-lm/gpu litert-community/LFM3-1.7B-LiteRT short-chat|1": 3, "llama.cpp LiquidAI/LFM3-1.7B-GGUF short-chat|1": 3, "litert-lm/cpu litert-community/LFM3-1.7B-LiteRT long-context-1024-gen256|1": 3, "litert-lm/gpu litert-community/LFM3-1.7B-LiteRT long-context-1024-gen256|1": 3, "llama.cpp LiquidAI/LFM3-1.7B-GGUF long-context-1024-gen256|1": 3}],
+    "matrix|matrices/dashboard-updates-v1-android-2.cells": [{"llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat|3": 1, "litert-lm/gpu litert-community/LFM3-1.7B-LiteRT long-context-1024-gen256|1": 6, "litert-lm/gpu litert-community/LFM3-Omni-2B-LiteRT long-context-1024-gen256|1": 6}],
+    "matrix|matrices/dashboard-updates-v1-android.cells": [{"llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat|3": 1, "litert-lm/gpu litert-community/MiniCPM5-2B long-context-1024-gen256|1": 12, "litert-lm/gpu litert-community/Hy-MT3-1.8B long-context-1024-gen256|1": 6, "litert-lm/gpu litert-community/MiniCPM-V-4.7-1B long-context-1024-gen256|1": 6, "litert-lm/gpu litert-community/Xiaomi-OCR-0 long-context-1024-gen256|1": 6, "litert-lm/gpu litert-community/MiniCPM-OCR-1.0 long-context-1024-gen256|1": 6, "litert-lm/gpu litert-community/MiniTranslator-2B long-context-1024-gen256|1": 6, "litert-lm/gpu litert-community/LFM3-VL-2B-LiteRT long-context-1024-gen256|1": 6}]
+   },
+   "leads": {
+    "matrix|matrices/anchors.cells": [2, 3, 4],
+    "matrix|matrices/dashboard-text-v1-android-a.cells": [2, 3, 4],
+    "matrix|matrices/dashboard-text-v1-android-t.cells": [2, 3, 4],
+    "matrix|matrices/dashboard-updates-v1-android-2.cells": [2, 3, 4],
+    "matrix|matrices/dashboard-updates-v1-android.cells": [2, 3, 4]
+   }
   }
  }
 }

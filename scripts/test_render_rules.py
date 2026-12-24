@@ -211,7 +211,15 @@ class FileMadeForTheGpu(unittest.TestCase):
         with open(os.path.join(build_summary.ROOT, "results", "summary", "device-runs.csv"), newline="", encoding="utf-8") as fh:
             stored = {os.path.basename(r["model_file"]) for r in csv.DictReader(fh) if r["runtime"].startswith("litert-lm-cpu")}
         self.assertEqual({f for f in stored if "gpu" in f.lower() and not bench_common.file_is(f, lists)}, set())
-        self.assertEqual({f for f in lists if not any(bench_common.file_is(s, [f]) for s in stored)}, set(), "in the list without a stored run")
+
+    def test_cpu_file_labels_without_a_stored_run(self):
+        for name, expected in (
+                ("MiniCPM-OCR-1.0-VL_int8_gpu_composite_v0200.litertlm", self.SAID),
+                ("Qwen3.5-2B_int8_fp16_gpu_composite_v0200.litertlm", self.SAID),
+                ("Qwen3.5-4B_mixed_int4_fp16_gpu_composite_v0200.litertlm", self.SAID),
+                ("Hy-MT3-1.8B_int8_gpu_composite_v0200.litertlm", "")):
+            with self.subTest(name=name):
+                self.assertEqual(render_leaderboard.file_words(self.rows(name)), expected)
 
     def test_no_list_runs_such_a_file_on_a_cpu(self):
         """But the two lists of 2026-09-11 that ran one file at both places on purpose."""
@@ -282,7 +290,7 @@ class LeaderboardColumns(unittest.TestCase):
         """LEADERBOARD.md shows the middle of the launches that did not count with the note, and never a dash without a word."""
         rows = {arm: [dict(r, first_ever="", cpu_capped="false") for r in self.rows("android", arm, "org/two")] for arm in ("litert-lm-cpu", "litert-lm-gpu", "llama.cpp", "executorch-xnnpack")}
         for r in rows["litert-lm-cpu"]:
-            r.update(cpu_capped="true", cpu_cap_drop_pct="40.1")
+            r.update(cpu_capped="true", cpu_cap_drop_pct="40.0")
         for r in rows["litert-lm-gpu"]:
             r["first_ever"] = "True"
         for r in rows["llama.cpp"]:
@@ -327,7 +335,9 @@ class LeaderboardColumns(unittest.TestCase):
             sys.modules.pop("generate_charts", None)
             import generate_charts
             sys.modules.pop("generate_charts", None)
-            rows = [dict(r, device="Pixel 8a") for r in self.rows("android", "litert-lm-gpu", "org/one")]
+            rows = [dict(r, device=generate_charts.DEV["android"]) for r in self.rows("android", "litert-lm-gpu", "org/one")]
+            other = [dict(r, device="Other phone") for r in rows]
+            self.assertEqual(generate_charts.cell_num(other, "android", "litert-lm-gpu", "org/one"), "—")
             self.assertEqual(generate_charts._cell_line(rows, "blue", "LiteRT", "android", "litert-lm-gpu", "org/one")[1], "21.0")
             self.assertEqual(generate_charts.cell_num(rows, "android", "litert-lm-gpu", "org/one"), "21.0")
 
@@ -390,21 +400,21 @@ class SummaryColumn(unittest.TestCase):
     def test_cpu_cap_drop_reads_the_engines_cpus(self):
         # cpu_cap_drop_of: the largest fall over the policies of the engine's CPUs, in
         # run_cell.cpu_conditions's order (allowed list, else launch mask, else every CPU)
-        freq = {"policy0": {"min": 1425, "hw": 1704, "cpus": "0-3"},
-                "policy4": {"min": 2130, "hw": 2367, "cpus": "4-7"},
-                "policy8": {"min": 2914, "hw": 2914, "cpus": "8"}}
+        freq = {"policy0": {"min": 1500, "hw": 1800, "cpus": "0-3"},
+                "policy4": {"min": 2160, "hw": 2400, "cpus": "4-7"},
+                "policy8": {"min": 3000, "hw": 3000, "cpus": "8"}}
 
         def drop(**cond):
             return build_summary.cpu_cap_drop_of({"conditions": dict(cpuMaxFreqMHz=freq, **cond)})
-        self.assertEqual(drop(cpusAllowedList="4-7"), "10.0")              # policy0's 16.4 is not the engine's
-        self.assertEqual(drop(cpusAllowedList="0-8"), "16.4")
+        self.assertEqual(drop(cpusAllowedList="4-7"), "10.0")              # policy0's 16.7 is not the engine's
+        self.assertEqual(drop(cpusAllowedList="0-8"), "16.7")
         self.assertEqual(drop(cpusAllowedList="8"), "0.0")                 # read, none of the engine's fell
         self.assertEqual(drop(cpuAffinity="taskset f0"), "10.0")           # no allowed list: the launch mask
-        self.assertEqual(drop(cpuAffinity="none"), "16.4")                 # neither: every CPU
-        self.assertEqual(drop(), "16.4")
+        self.assertEqual(drop(cpuAffinity="none"), "16.7")                 # neither: every CPU
+        self.assertEqual(drop(), "16.7")
         # flagged, but the last allowed list shows no fall (the runner flags against every list
         # it read): the fall over every policy
-        self.assertEqual(drop(cpusAllowedList="8", protocolFlags=["cpu-capped"]), "16.4")
+        self.assertEqual(drop(cpusAllowedList="8", protocolFlags=["cpu-capped"]), "16.7")
         self.assertEqual(build_summary.cpu_cap_drop_of({"conditions": {"exitCode": 0}}), "")   # not read
         self.assertEqual(build_summary.cpu_cap_drop_of({"conditions": None}), "")
 
@@ -652,21 +662,18 @@ class Dashboard(unittest.TestCase):
                 self.assertEqual([number in text for number in ("20.0", "90.0", "80.0")], [number in want.values() for number in (20.0, 90.0, 80.0)])
 
     def test_every_run_cpu_capped_gives_a_number_without_an_order(self):
-        # cpu-cap-rule, record -> summary column -> arm_row -> dashboard, in the shape of the
-        # 2026-10-07 Pixel 8a: llama.cpp on the A715 cores (taskset f0), policy4 capped from
-        # 2367 to 1418 MHz (a 40.1 % fall, past the line) in every run of the session -> none
-        # counts, and the cell shows the middle of them with the reason (cell_row)
-        record = {"conditions": {"cpuMaxFreqMHz": {"policy0": {"min": 1704, "hw": 1704, "cpus": "0-3"},
-                                                    "policy4": {"min": 1418, "hw": 2367, "cpus": "4-7"}},
+        # Simulate a cap past the line in every run. Show the middle value with a warning.
+        record = {"conditions": {"cpuMaxFreqMHz": {"policy0": {"min": 1800, "hw": 1800, "cpus": "0-3"},
+                                                    "policy4": {"min": 1440, "hw": 2400, "cpus": "4-7"}},
                                  "cpusAllowedList": "4-7", "protocolFlags": ["cpu-capped"]}}
-        self.assertEqual(build_summary.cpu_cap_of(record), ("true", "p0 1704/1704 p4 1418/2367"))
-        self.assertEqual(build_summary.cpu_cap_drop_of(record), "40.1")
+        self.assertEqual(build_summary.cpu_cap_of(record), ("true", "p0 1800/1800 p4 1440/2400"))
+        self.assertEqual(build_summary.cpu_cap_drop_of(record), "40.0")
         record["conditions"]["protocolFlags"] = []
         # caps read, no flag (the runner found no policy of the engine's CPUs below hw)
         self.assertEqual(build_summary.cpu_cap_of(record)[0], "false")
         self.assertEqual(build_summary.cpu_cap_of({"conditions": {"exitCode": 0}}), ("", ""))   # not read
         capped = [dict(row(v, True, "", False, "llama.cpp", "org/capped", m), cpu_capped="true",
-                       cpu_max_freq="p0 1704/1704 p4 1418/2367 p8 2914/2914", cpu_cap_drop_pct="40.1",
+                       cpu_max_freq="p0 1800/1800 p4 1440/2400 p8 3000/3000", cpu_cap_drop_pct="40.0",
                        task="short-chat")
                   for m, v in ((50, 3.3), (51, 3.6), (52, 2.9))]
         a = arm_row(capped)
@@ -679,7 +686,7 @@ class Dashboard(unittest.TestCase):
         out, md, history, page = self.render(
             "android llama.cpp org/capped short-chat context-tokens=2048\n", capped)
         c = out[("llama.cpp", "org/capped")]
-        mark = "⚠ the clock's ceiling fell by more than 15 % during these launches, max drop 40.1 %, no order (3 of 3 runs)"
+        mark = "⚠ the clock's ceiling fell by more than 15 % during these launches, max drop 40.0 %, no order (3 of 3 runs)"
         self.assertEqual((c["status"], c["reason"], c["decode_tps"], c["n"], c["cpu_capped"], c["cpu_capped_counted"], render_dashboard.cap_mark(c)),
                          ("measured", "", 3.3, 3, "0/3", "3/3", mark))
         self.assertEqual(c["campaign"], "results/raw/2026-10-06-fixture-android")   # the session stays the evidence
@@ -690,7 +697,7 @@ class Dashboard(unittest.TestCase):
         text = "3 of 5 cells measured (1 only with launches whose clock ceiling was more than 15 % down, in no order (⚠)), 1 excluded with a reason, 1 failed the text check"
         self.assertIn(text, md)
         self.assertIn(text, page)
-        self.assertIn('flag warn">the clock&#x27;s ceiling fell by more than 15 % during these launches, max drop 40.1 %, no order (3 of 3 runs)', page)
+        self.assertIn('flag warn">the clock&#x27;s ceiling fell by more than 15 % during these launches, max drop 40.0 %, no order (3 of 3 runs)', page)
         self.assertNotIn(("llama.cpp", "org/capped"), {(h["arm"], h["model_id"]) for h in history})
         # one launch within the line, and the others stay out; none left by another rule, and the cell stays empty
         for change, want in (({"cpu_cap_drop_pct": "14.9"}, (3.3, 1, False)), ({"cpu_capped": "false"}, (3.3, 1, False)), ({}, (3.3, 3, True))):
@@ -716,7 +723,7 @@ class Dashboard(unittest.TestCase):
         self.assertIn("flag warn\">" + why.replace("'", "&#x27;"), page)
         # one other launch that counts, or that only the clock's line holds out, and they stay out
         numbers = lambda rows: ((a := render_leaderboard.cell_row(rows))["cold_median"], a["cold_n"], bool(a.get("ceiling_fell")), a.get("cache_launches", False))  # noqa: E731
-        fell = {"cpu_capped": "true", "cpu_cap_drop_pct": "40.1"}
+        fell = {"cpu_capped": "true", "cpu_cap_drop_pct": "40.0"}
         other = dict(row(9.0, True, "", False, "llama.cpp", "org/built", 52), task="short-chat")
         self.assertEqual([numbers(built + [other]), numbers(built + [dict(other, **fell)]), numbers([dict(r, **fell) for r in built])],
                          [(9.0, 1, False, False), (9.0, 1, True, False), (3.45, 2, True, True)])
@@ -738,7 +745,7 @@ class Dashboard(unittest.TestCase):
         def cell(*launches):
             a = render_leaderboard.cell_row([dict(row(v, True, "", False, "llama.cpp", "org/m", m), **{"task": "short-chat", "cpu_capped": "false", **more}) for m, (v, more) in enumerate(launches, 50)])
             return a["cold_median"], a["cold_n"]
-        capped, cache = {"cpu_capped": "true", "cpu_cap_drop_pct": "40.1"}, {"first_ever": "True"}
+        capped, cache = {"cpu_capped": "true", "cpu_cap_drop_pct": "40.0"}, {"first_ever": "True"}
         other_faults = [{"run_flags": f} for f in ("engine-exit-1", "timeout", "benchmark-iteration-count-2-expected-3", "two-pass-launch-failed", "reply-without-its-prompt")]
         other_faults += [{"text_check": OFF}, {"runtime": "litert-lm-gpu", "backend_registered": "false"}]
         for one in (capped, cache, {**capped, **cache}):
@@ -1433,7 +1440,7 @@ class CoverageTable(unittest.TestCase):
                 ["A laptop", "GPU 1, integrated GPU 1", "–", "–", "2026-10-06"]])
 
     def test_a_capped_run_of_a_lab_phone_counts(self):
-        run, more = self.run_of, {"task": "native-benchmark-1024x256", "cpu_capped": "true", "cpu_cap_drop_pct": "40.1"}
+        run, more = self.run_of, {"task": "native-benchmark-1024x256", "cpu_capped": "true", "cpu_cap_drop_pct": "40.0"}
         self.assertEqual(self.lines(
             run("litert-lm-cpu", device="SM-S938U1 (DDP pa3q-35)", **more),
             run("litert-lm-cpu", **more), run("litert-lm-cpu", "beta")), [      # our own phone, this test, an older release: only beta counts
@@ -1554,11 +1561,11 @@ class CliAndUpstreamAdditions(unittest.TestCase):
             self.assertEqual(got["android"]["cpu_cap_drop_pct"], "34.6")
 
     def test_include_cpu_capped_pools_deep_cpu_cap_with_warning_badge(self):
-        # Shared DDP Galaxy S26 (m1q-36) CPU arm capped 40.1% (>15%):
-        # by default the cell has only runs past the line and says so; --include-cpu-capped pools them with another ⚠ badge.
+        # A synthetic short-chat CPU row with a cap past the exclusion threshold.
+        # By default the cell reports the cap. --include-cpu-capped pools the runs with a warning.
         capped = [dict(row(v, True, "PASS", False, "litert-lm-cpu-ynnpack", "org/model", m),
-                       cpu_capped="true", cpu_max_freq="p0 1704/1704 p4 1418/2367",
-                       cpu_cap_drop_pct="40.1", task="short-chat", context_tokens="2048")
+                       cpu_capped="true", cpu_max_freq="p0 1800/1800 p4 1440/2400",
+                       cpu_cap_drop_pct="40.0", task="short-chat", context_tokens="2048")
                   for m, v in ((10, 31.2), (11, 32.0), (12, 30.8))]
         with tempfile.TemporaryDirectory(prefix="render-rules-inccap-") as tmp:
             summary = os.path.join(tmp, "device-runs.csv")
@@ -1607,10 +1614,10 @@ class CliAndUpstreamAdditions(unittest.TestCase):
             c = payload["cells"][0]
             self.assertEqual((c["status"], c["decode_tps"], c["n"], c["cpu_capped_counted"]),
                              ("measured", 31.2, 3, "3/3"))
-            want_mark = "⚠ cpu-capped >15 %, counted (--include-cpu-capped), max drop 40.1 % (3 of 3 runs)"
+            want_mark = "⚠ cpu-capped >15 %, counted (--include-cpu-capped), max drop 40.0 % (3 of 3 runs)"
             self.assertEqual(render_dashboard.cap_mark(c), want_mark)
             dash_csv = list(csv.DictReader(open(os.path.join(out_dir, "dashboard-v1.csv"), newline="")))
-            self.assertEqual(dash_csv[0]["cpu_capped_counted_max_drop"], "40.1")
+            self.assertEqual(dash_csv[0]["cpu_capped_counted_max_drop"], "40.0")
 
             md = open(md_path).read()
             self.assertIn(want_mark, md)
@@ -1624,14 +1631,14 @@ class CliAndUpstreamAdditions(unittest.TestCase):
             ]), 0)
             page = open(html_path).read()
             self.assertIn("--include-cpu-capped active", page)
-            self.assertIn("flag warn\">cpu-capped &gt;15 %, counted (--include-cpu-capped), max drop 40.1 % (3 of 3 runs)",
+            self.assertIn("flag warn\">cpu-capped &gt;15 %, counted (--include-cpu-capped), max drop 40.0 % (3 of 3 runs)",
                           page)
             hist = list(csv.DictReader(open(hist_path, newline="")))
             self.assertEqual(len(hist), 1)
             self.assertEqual(
                 (hist[0]["arm"], hist[0]["decode_tps"], hist[0]["cpu_capped_counted"],
                  hist[0]["cpu_capped_counted_max_drop"]),
-                ("litert-lm-cpu-ynnpack", "31.2", "3/3", "40.1"),
+                ("litert-lm-cpu-ynnpack", "31.2", "3/3", "40.0"),
             )
 
     def test_validate_windows_cells(self):

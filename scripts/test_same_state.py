@@ -278,12 +278,12 @@ class SameState(unittest.TestCase):
         first = cell("android", "litert-lm-gpu", [50, 50, 50], NATIVE, cold=True)
         full = lambda v: cell("android", "llama.cpp-gpu", [v] * 3, NATIVE, cold=False, **PURE)  # noqa: E731
         got = lambda v, **k: board.order("android", NATIVE, first, full(v), **k)  # noqa: E731
-        # its second pass would be 34 to 61.5: ahead of 30 whatever it is, behind 70, and nothing is said between
+        # its second pass would be 38 to 55.5: ahead of 30 whatever it is, behind 70, and nothing is said between
         self.assertEqual([got(30), got(70)], [(0, board.SAME_BITS), (1, board.SAME_BITS)])
         self.assertEqual(board.order("android", NATIVE, full(30), first), (1, board.SAME_BITS))
-        self.assertEqual([got(33), got(60)], [None, None])
+        self.assertEqual([got(37), got(54)], [None, None])
         self.assertEqual(board.not_ranked("android", NATIVE, first, full(30)), [])
-        self.assertEqual(board.not_ranked("android", NATIVE, first, full(33)), [f"not timed in the same state ({FIRST} / {FULL})"])
+        self.assertEqual(board.not_ranked("android", NATIVE, first, full(37)), [f"not timed in the same state ({FIRST} / {FULL})"])
         # that is for two rows of the older form: a rival whose launches name the pass that counts has no order beside a first pass
         for values in (30, 70):
             new = cell("android", "llama.cpp-gpu", [values] * 3, NATIVE, cold=False, counted_pass="2", launch_pass="2", **PURE)
@@ -692,12 +692,11 @@ class SameState(unittest.TestCase):
         first, second = [(0, board.SAME_BITS), (1, board.SAME_BITS)], [(1, board.SAME_BITS), (0, board.SAME_BITS)]
         ran, unsettled = "llama.cpp ran its general Android build here, and ", "whether the Snapdragon build of the same release is faster at this is not settled"
         read = ran + "with Qwen3 0.6B and Gemma 4 E2B the Snapdragon build of the same release read a 1K prompt more than three times as fast"
-        untried = "another public build of the same release has not been tried on this phone yet"
-        for metric, inside, beyond, here, pixel in (("prefill_tps", 2, 6.1, read, "; on a Galaxy S26 it read the prompt much faster with Qwen3 0.6B and Gemma 4 E2B"), ("ttft_ms", 2, 6.1, read, "; on a Galaxy S26 it read the prompt much faster with Qwen3 0.6B and Gemma 4 E2B"),
-                                                    ("decode_tps", 1.9, 2.1, ran + unsettled, "")):
+        for metric, inside, beyond, here in (("prefill_tps", 2, 6.1, read), ("ttft_ms", 2, 6.1, read),
+                                              ("decode_tps", 1.9, 2.1, ran + unsettled)):
             # twice as fast at the prompt: the other build may be faster still
             self.assertEqual(got(inside, metric), ([None, None], [here]), metric)
-            self.assertEqual(got(inside, metric, device="Pixel 8a"), ([None, None], [untried + pixel]), metric)
+            self.assertEqual(got(inside, metric, device="Pixel 8a"), (first, []), metric)
             self.assertEqual(got(beyond, metric)[0], first, metric)
             # llama.cpp ahead keeps its order. The Snapdragon build, a build that is no release and another phone are not asked
             self.assertEqual(got(0.5, metric)[0], second, metric)
@@ -706,7 +705,7 @@ class SameState(unittest.TestCase):
         # the short chat: bounds alone
         chat = {"task": SHORT, "tokens": 20}
         self.assertEqual([got(t, "decode_tps", **chat) for t in (1.08, 1.2)], [([None, None], [ran + unsettled]), (first, [])])
-        self.assertEqual(got(1.08, "decode_tps", device="Pixel 8a", **chat)[1], [untried])
+        self.assertEqual(got(1.08, "decode_tps", device="Pixel 8a", **chat)[1], [])
         # most stored chats have no token count: the task says that they are short
         uncounted, a = {"task": SHORT, "tokens": None}, side("llama.cpp", (5, 9), engine="b13368", task=SHORT, tokens=None)[1]
         self.assertEqual((a["prompt_tokens"], [board._asked("android", SHORT, "llama.cpp", a, m)["words"][-1] for m in ("decode_tps", "ttft_ms")]), (None, [ran + unsettled] * 2))
@@ -717,17 +716,15 @@ class SameState(unittest.TestCase):
         self.assertEqual(rival()[1]["cold_median"], 20)
         s26 = ("llama.cpp ran its general Android build here. With Qwen3 0.6B and Gemma 4 E2B the Snapdragon build of the same release read a 1K prompt more than three times as fast on this phone's "
                "CPU (23 December 2026); this row has not run with it yet.")
-        step = ("llama.cpp ran with its default prompt step here. With a step of 60 tokens the same build read a 1K prompt of Qwen3 0.6B 1.7 times as fast on this phone "
-                "(23 December 2026); this row has not run with it yet.")
-        self.assertEqual([note(), note(device="Pixel 8a"), note(device="Pixel 11 Pro")], [s26, step, step.replace("1.7", "1.9")])
-        self.assertEqual([note(engine="b11721"), note(engine="b11721", device="Pixel 8a")], [s26.replace("the same release", "b13368"), step.replace("the same build", "b13368")])
-        self.assertEqual([note(device="SM-S942U1 (DDP m1q-36)"), note(device="Pixel 8a (DDP akita-35)")], [s26.replace("this phone", "a Galaxy S26"), step.replace("this phone", "a Pixel 8a")])
+        self.assertEqual([note(), note(device="Pixel 8a"), note(device="Pixel 11 Pro")], [s26, "", ""])
+        self.assertEqual(note(engine="b11721"), s26.replace("the same release", "b13368"))
+        self.assertEqual(note(device="SM-S942U1 (DDP m1q-36)"), s26.replace("this phone", "a Galaxy S26"))
         for none in ({"engine": "b13368-snapdragon"}, {"device": "SM-S938Q"}, chat, {"device": "Pixel 8a", **chat}, uncounted, {"device": "Pixel 8a", **uncounted}):
             self.assertEqual(note(**none), "", none)
         self.assertEqual([board.build_note("android", LONG, *side(arm, (5, 9), engine=e)) for arm, e in (("litert-lm-cpu", "v1"), ("llama.cpp-gpu", "b13368"))], ["", ""])
         # a launch with a prompt step of its own: no sentence, and the question stays
-        a = dict(rival(device="Pixel 8a")[1], records=[("results/raw/s/1.json", "")])
-        for command, said in (("./llama-cli -t 4 -st -ub 60", ""), ("./llama-cli -t 4 -st", step)):
+        a = dict(rival()[1], records=[("results/raw/s/1.json", "")])
+        for command, said in (("./llama-cli -t 4 -st -ub 60", ""), ("./llama-cli -t 4 -st", s26)):
             with patch.object(board, "_raw_file", lambda source, c=command: {"": {"conditions": {"engineCommand": c}}}):
                 self.assertEqual(board.build_note("android", LONG, "llama.cpp", a), said)
                 self.assertEqual(board._asked("android", LONG, "llama.cpp", a, "prefill_tps")["times"], 5.7)
@@ -754,11 +751,11 @@ class SameState(unittest.TestCase):
         ort, et = "onnxruntime-genai-cpu", "executorch-xnnpack"
         old, new, snap = (f"onnxruntime-genai 0.17.0 (release aar) + onnxruntime-android {v} (Maven)" for v in ("1.30.0", "1.31.0", "1.30.0-snapshot"))
         slow = "a release that reads a long prompt too slowly on this phone (microsoft/onnxruntime#33196)"
-        other = slow.replace("this phone", "a Galaxy S26 and a Pixel 8a, not checked on this phone")
+        other = slow.replace("this phone", "a Galaxy S26 in the published comparison")
         crowd = "more threads than cores (9 on 4)"
         nine, chat = {"cpu_mask": "f0", "cpu_threads": "9"}, {"task": SHORT, "tokens": 19}
         for arm, engine, more, words in (
-                (ort, old, {}, slow), (ort, old, {"task": NATIVE, "tokens": 1024}, slow), (ort, old, {"device": "Pixel 8a"}, slow), (ort, old, {"device": "Pixel 9"}, other),
+                (ort, old, {}, slow), (ort, old, {"task": NATIVE, "tokens": 1024}, slow), (ort, old, {"device": "Pixel 8a"}, other), (ort, old, {"device": "Pixel 9"}, other),
                 (ort, new, {}, ""), (ort, old.replace("1.30.0", "1.30.01"), {}, ""), (ort, old, chat, ""),
                 (et, "v1.5.1", {"device": "Pixel 8a", **nine}, crowd), (et, "v1.5.1", {"device": "Pixel 8a", **nine, **chat}, crowd),
                 (et, "v1.5.1", {"device": "Pixel 8a", **nine, "cpu_threads": "4"}, ""), (et, "v1.5.1", {"cpu_mask": "none", "cpu_threads": "8"}, "")):

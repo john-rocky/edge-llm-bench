@@ -4,8 +4,7 @@ GPU driver, then the record's fields from what they printed.
 
   python3 android/bench/test_gpu_memory.py        # BENCH_TEST_SH=<mksh>: the phone's shell instead of sh
 
-The stand-ins carry readings taken on the phones: the Pixel 8a's and Pixel 11 Pro's `dumpsys gpu --gpumem` as printed,
-the Galaxy S26's sizes of the kgsl-3d0 mappings (their total and resident part) spread over three mappings.
+The dumpsys snapshots are synthetic. The kgsl-3d0 mapping sizes use Galaxy S26 totals.
 """
 import os
 import shutil
@@ -23,19 +22,19 @@ import test_longctx  # noqa: E402
 SH = os.environ.get("BENCH_TEST_SH") or shutil.which("mksh") or "sh"
 PID = 17856
 MIB = 1024 * 1024
-PIXEL_11_PRO = """Memory snapshot for GPU 0:
-Global total: 6324867072
-Proc 1010 total: 194027520
-Proc 1439 total: 9723904
-Proc 1785 total: 61440
-Proc 17856 total: 5914488832
-Proc 178561 total: 15302656
+POWERVR = """Memory snapshot for GPU 0:
+Global total: 6442450944
+Proc 1010 total: 536870912
+Proc 1439 total: 134217728
+Proc 1785 total: 65536
+Proc 17856 total: 5368709120
+Proc 178561 total: 16777216
 """
-PIXEL_8A = """Memory snapshot for GPU 0:
-Global total: 2054348800
-Proc 552 total: 240955392
-Proc 17856 total: 1761710080
-Proc 23476 total: 66445312
+MALI = """Memory snapshot for GPU 0:
+Global total: 2147483648
+Proc 552 total: 268435456
+Proc 17856 total: 1610612736
+Proc 23476 total: 67108864
 
 """
 # what dumpsys prints when a service does not answer in the time -t gives it
@@ -44,7 +43,7 @@ TIMED_OUT = """
 
 
 """
-MALI_DMABUF_KB = 639532
+MALI_DMABUF_KB = 655360
 S26_MAPPED_KB, S26_RSS_KB = 1432712, 137572
 
 
@@ -157,13 +156,13 @@ def counts(change, settled, failed=0, left_out=0):
 
 class Reads(SwitchedOn):
     def test_powervr(self):
-        phone = Phone(self, dumpsys=PIXEL_11_PRO, egl="powervr", maps="7a00-7b00 rw-s 0 00:05 812  /dev/dri/renderD128\n" * 3)
+        phone = Phone(self, dumpsys=POWERVR, egl="powervr", maps="7a00-7b00 rw-s 0 00:05 812  /dev/dri/renderD128\n" * 3)
         console = phone.run([9000000, 15000000] + [16000000] * 6)
         self.assertEqual(phone.stderr, "")
         metrics, cond, basis = record(console)
-        self.assertEqual(metrics, {"memoryPeakGpuMB": 5914488832 / MIB, "memoryGpuNotInResidentMB": 5914488832 / MIB})
+        self.assertEqual(metrics, {"memoryPeakGpuMB": 5368709120 / MIB, "memoryGpuNotInResidentMB": 5368709120 / MIB})
         self.assertEqual((cond["counter"], cond["reads"]), ("dumpsys-gpu-gpumem", counts(3, 1)))
-        self.assertEqual((cond["driver"], cond["inResidentMB"], cond["wholePhoneMB"]), ("powervr", 0.0, 6031.86))
+        self.assertEqual((cond["driver"], cond["inResidentMB"], cond["wholePhoneMB"]), ("powervr", 0.0, 6144))
         self.assertIn("gpu_mem_total", basis)
         # the quiet looks started no process
         self.assertEqual(phone.calls(), ["-t 2 gpu --gpumem"] * 4)
@@ -171,12 +170,12 @@ class Reads(SwitchedOn):
     def test_mali_dmabufs_are_the_part_outside_vmrss(self):
         # one dma-buf open twice counts once; a plain file's fdinfo has no size
         fds = [dmabuf(71, 600000), dmabuf(72, MALI_DMABUF_KB - 600000), dmabuf(71, 600000), PLAIN_FD]
-        phone = Phone(self, dumpsys=PIXEL_8A, maps="7a00-7b00 ---p 0 00:05 812  /dev/mali0\n", fdinfo=fds)
+        phone = Phone(self, dumpsys=MALI, maps="7a00-7b00 ---p 0 00:05 812  /dev/mali0\n", fdinfo=fds)
         metrics, cond, _ = record(phone.run([12000000, 16300000, 16300100, 16300200]))
         self.assertEqual(phone.stderr, "")
-        self.assertEqual(metrics["memoryPeakGpuMB"], 1761710080 / MIB)
+        self.assertEqual(metrics["memoryPeakGpuMB"], 1610612736 / MIB)
         self.assertEqual(metrics["memoryGpuNotInResidentMB"], MALI_DMABUF_KB / 1024)
-        self.assertEqual((cond["driver"], cond["dmabufMB"], cond["inResidentMB"]), ("mali", 624.54, 1055.55))
+        self.assertEqual((cond["driver"], cond["dmabufMB"], cond["inResidentMB"]), ("mali", 640, 896))
 
     def test_adreno_mappings(self):
         part = [(1000000, 100000), (432000, 37000)]
@@ -200,7 +199,7 @@ class Reads(SwitchedOn):
 
     def test_slow_growth_is_not_lost(self):
         # under STEP_KB at each look, over it since the last read
-        phone = Phone(self, dumpsys=PIXEL_11_PRO)
+        phone = Phone(self, dumpsys=POWERVR)
         _, cond, _ = record(phone.run([9000000, 9000000, 9003000, 9006000, 9006000, 9006000]))
         self.assertEqual(cond["reads"], counts(2, 2))
 
@@ -234,29 +233,29 @@ class Reads(SwitchedOn):
             self.assertRegex(cond["absent"], "no good read|no read")
 
     def test_a_failed_read_before_the_quiet_one_is_counted(self):
-        phone = Phone(self, dumpsys=[TIMED_OUT, PIXEL_8A], maps="7a00-7b00 ---p 0 00:05 812  /dev/mali0\n")
+        phone = Phone(self, dumpsys=[TIMED_OUT, MALI], maps="7a00-7b00 ---p 0 00:05 812  /dev/mali0\n")
         metrics, cond, _ = record(phone.run([12000000, 16300000, 16300000, 16300000]))
-        self.assertEqual(metrics["memoryPeakGpuMB"], 1761710080 / MIB)
+        self.assertEqual(metrics["memoryPeakGpuMB"], 1610612736 / MIB)
         self.assertEqual(cond["reads"], counts(1, 1, failed=1))
 
     def test_a_process_that_ends_during_a_read_is_no_failed_read(self):
-        phone = Phone(self, dumpsys=[PIXEL_8A, PIXEL_8A, Phone.ENDED], maps="7a00-7b00 ---p 0 00:05 812  /dev/mali0\n")
+        phone = Phone(self, dumpsys=[MALI, MALI, Phone.ENDED], maps="7a00-7b00 ---p 0 00:05 812  /dev/mali0\n")
         console = phone.run([16300000, 16300000, 16300000, 900000])
         self.assertIn("GPUMEM 3 change gone", console)
         metrics, cond, _ = record(console)
-        self.assertEqual((metrics["memoryPeakGpuMB"], cond["reads"]), (1761710080 / MIB, counts(1, 1)))
+        self.assertEqual((metrics["memoryPeakGpuMB"], cond["reads"]), (1610612736 / MIB, counts(1, 1)))
 
     def test_a_long_load_still_gets_its_quiet_read(self):
-        phone = Phone(self, dumpsys=PIXEL_8A, maps="7a00-7b00 ---p 0 00:05 812  /dev/mali0\n")
+        phone = Phone(self, dumpsys=MALI, maps="7a00-7b00 ---p 0 00:05 812  /dev/mali0\n")
         metrics, cond, _ = record(phone.run([9000000 + 5120 * n for n in range(1, 61)] + [9307200] * 5))
-        self.assertEqual(metrics["memoryPeakGpuMB"], 1761710080 / MIB)
+        self.assertEqual(metrics["memoryPeakGpuMB"], 1610612736 / MIB)
         self.assertEqual(cond["reads"], counts(30, 1, left_out=30))
         self.assertEqual(len(phone.calls()), 31)
 
     def test_memory_given_back_after_the_limit_is_not_left_out(self):
-        phone = Phone(self, dumpsys=PIXEL_8A, maps="7a00-7b00 ---p 0 00:05 812  /dev/mali0\n")
+        phone = Phone(self, dumpsys=MALI, maps="7a00-7b00 ---p 0 00:05 812  /dev/mali0\n")
         metrics, cond, _ = record(phone.run([9000000 + 5120 * n for n in range(1, 31)] + [9153600] * 3 + [900000]))
-        self.assertEqual((metrics["memoryPeakGpuMB"], cond["reads"]), (1761710080 / MIB, counts(30, 1)))
+        self.assertEqual((metrics["memoryPeakGpuMB"], cond["reads"]), (1610612736 / MIB, counts(30, 1)))
 
 
 class Absent(SwitchedOn):
@@ -283,7 +282,7 @@ class Absent(SwitchedOn):
 
     def test_only_the_load_was_read(self):
         """One answer while the engine loads, then none: the load's value is not the peak, and not a settled read."""
-        phone = Phone(self, dumpsys=[PIXEL_8A, TIMED_OUT], maps="7a00-7b00 ---p 0 00:05 812  /dev/mali0\n")
+        phone = Phone(self, dumpsys=[MALI, TIMED_OUT], maps="7a00-7b00 ---p 0 00:05 812  /dev/mali0\n")
         console = phone.run([9000000, 12000000, 16300000, 16300000, 16300000])
         metrics, cond, basis = record(console)
         self.assertEqual((metrics, basis), ({}, None))
@@ -298,21 +297,21 @@ class Absent(SwitchedOn):
         self.assertIn("smaps cannot be read", cond["absent"])
 
     def test_a_quiet_look_in_the_load_does_not_stand_for_the_launch(self):
-        phone = Phone(self, dumpsys=[PIXEL_8A, PIXEL_8A, TIMED_OUT], maps="7a00-7b00 ---p 0 00:05 812  /dev/mali0\n")
+        phone = Phone(self, dumpsys=[MALI, MALI, TIMED_OUT], maps="7a00-7b00 ---p 0 00:05 812  /dev/mali0\n")
         metrics, cond, _ = record(phone.run([9000000, 9000000, 16300000, 16300000, 16300000]))
         self.assertEqual((metrics, cond["reads"]), ({}, counts(1, 1, failed=2)))
         self.assertIn("no good read after the engine's memory had moved again", cond["absent"])
 
     def test_memory_that_never_stands_still(self):
         """VmSize moves by 5 MB at each of 60 looks: the reads end at the limit, and the record says so."""
-        phone = Phone(self, dumpsys=PIXEL_8A, maps="7a00-7b00 ---p 0 00:05 812  /dev/mali0\n")
+        phone = Phone(self, dumpsys=MALI, maps="7a00-7b00 ---p 0 00:05 812  /dev/mali0\n")
         metrics, cond, _ = record(phone.run([9000000 + 5120 * n for n in range(1, 61)]))
         self.assertEqual(len(phone.calls()), gpu_memory.CHANGE_LIMIT)
         self.assertEqual((metrics, cond["reads"]), ({}, counts(30, 0, left_out=30)))
         self.assertIn("30 left out at the limit of 30 while VmSize moves and 40 in all", cond["absent"])
 
     def test_memory_that_moves_at_every_other_look(self):
-        phone = Phone(self, dumpsys=PIXEL_8A, maps="7a00-7b00 ---p 0 00:05 812  /dev/mali0\n")
+        phone = Phone(self, dumpsys=MALI, maps="7a00-7b00 ---p 0 00:05 812  /dev/mali0\n")
         metrics, cond, _ = record(phone.run([9000000 + 5120 * (n // 2) for n in range(2, 122)]))
         self.assertEqual(len(phone.calls()), gpu_memory.READ_LIMIT)
         self.assertEqual((metrics, cond["reads"]["failed"]), ({}, 0))
@@ -339,16 +338,16 @@ class Absent(SwitchedOn):
         for maps, egl, name in ((render, "xclipse", "not known (/dev/dri/renderD, ro.hardware.egl xclipse)"),
                                 (render, "", "not known (/dev/dri/renderD)"),
                                 ("", "powervr", "not known (no GPU device node mapped)")):
-            metrics, cond, _ = record(Phone(self, dumpsys=PIXEL_11_PRO, maps=maps, egl=egl).run([9000000, 9000000]))
-            self.assertEqual(metrics, {"memoryPeakGpuMB": 5914488832 / MIB})
+            metrics, cond, _ = record(Phone(self, dumpsys=POWERVR, maps=maps, egl=egl).run([9000000, 9000000]))
+            self.assertEqual(metrics, {"memoryPeakGpuMB": 5368709120 / MIB})
             self.assertEqual(cond["driver"], name)
             self.assertNotIn("inResidentMB", cond)
             self.assertIn("not been measured on this GPU driver", cond["notInResidentAbsent"])
 
     def test_dmabufs_that_cannot_be_read_leave_the_overlap_out(self):
-        phone = Phone(self, dumpsys=PIXEL_8A, maps="7a00-7b00 ---p 0 00:05 812  /dev/mali0\n", fdinfo=())
+        phone = Phone(self, dumpsys=MALI, maps="7a00-7b00 ---p 0 00:05 812  /dev/mali0\n", fdinfo=())
         metrics, cond, _ = record(phone.run([9000000, 9000000]))
-        self.assertEqual(metrics, {"memoryPeakGpuMB": 1761710080 / MIB})
+        self.assertEqual(metrics, {"memoryPeakGpuMB": 1610612736 / MIB})
         self.assertIn("dma-bufs could not be read", cond["notInResidentAbsent"])
 
 

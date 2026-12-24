@@ -29,7 +29,7 @@ import run_cell  # noqa: E402
 import run_ddp  # noqa: E402
 
 TAG = "v0.0.1-test"
-FIXTURE = os.path.join(ROOT, "android", "bench", "testdata", "litert-lm", "pixel8a-v0.21.0-gpu-qwen3-0.6b-short-chat.console.txt")
+FIXTURE = os.path.join(ROOT, "android", "bench", "testdata", "litert-lm", "synthetic-v0.21-gpu.console.txt")
 ROW = "android litert-lm org/model {task} backend={backend} engine-build=" + TAG + " file={file} runs={runs} cooldown=0{more}\n"
 
 TOOLS = {

@@ -1,0 +1,20 @@
+===ENGINE_OUTPUT===
+enable_ynnpack: auto
+enable_speculative_decoding: false
+VERBOSE: Replacing 8 out of 10 node(s) with delegate (YNNPackDelegate) node, yielding 2 partitions for subgraph 0 (test).
+VERBOSE: Replacing 8 out of 10 node(s) with delegate (YNNPackDelegate) node, yielding 2 partitions for subgraph 1 (test).
+VERBOSE: Replacing 8 out of 10 node(s) with delegate (YNNPackDelegate) node, yielding 2 partitions for subgraph 2 (test).
+I0000 00:00:1792000000.000000   20000 litert_lm_lib.cc:100] Running single-turn conversation
+[thought]A local AI model can answer a question on a phone without sending private data to the cloud.[/thought]
+I0000 00:00:1792000000.000001   20000 litert_lm_lib.cc:429] Captured model output: [thought]A local AI model can answer a question on a phone without sending private data to the cloud.[/thought]
+I0000 00:00:1792000000.000001   20000 litert_lm_lib.cc:429] BenchmarkInfo:
+    - Init Total: 1000.00 ms
+  Init to first token: 1.7 s
+  Time to first token: 0.55 s
+  Prefill Turns (Total 1 turns):
+    Prefill Turn 1: Processed 19 tokens in 500ms duration.
+      Prefill Speed: 38.00 tokens/sec.
+  Decode Turns (Total 1 turns):
+    Decode Turn 1: Processed 128 tokens in 8.0s duration.
+      Decode Speed: 16.00 tokens/sec.
+EXIT_CODE=0

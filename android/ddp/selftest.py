@@ -94,9 +94,9 @@ os.environ["BENCH_GPU_MEMORY"] = "0"      # its shell texts have no GPU memory r
 
 DASHBOARD = os.path.join(ROOT, "matrices", "dashboard-text-v1.cells")
 FIXTURES = os.path.join(ROOT, "android", "bench", "testdata", "litert-lm")
-LEGACY_SHORT_FIXTURE = os.path.join(FIXTURES, "pixel8a-v0.18.0-gpu-qwen3-0.6b-short-chat.console.txt")
-SHORT_FIXTURE = os.path.join(FIXTURES, "pixel8a-v0.21.0-cpu-qwen3-0.6b-short-chat.console.txt")
-LONG_FIXTURE = os.path.join(FIXTURES, "pixel8a-v0.18.0-gpu-qwen3-0.6b-long-context-1024-gen256.console.txt")
+LEGACY_SHORT_FIXTURE = os.path.join(FIXTURES, "synthetic-v0.18-chat.console.txt")
+SHORT_FIXTURE = os.path.join(FIXTURES, "synthetic-v0.21-cpu.console.txt")
+LONG_FIXTURE = os.path.join(FIXTURES, "synthetic-v0.18-two.console.txt")
 PROJECT = "fake-project"
 BUCKET = "gs://fake-bucket"
 PAYING = [name for two in run_ddp.billing.PAIRS for name in two]    # a caller's own project and bucket stay out of every case
@@ -1394,7 +1394,7 @@ done
         reports = []
         for j, fixture, want in ((gpu, "s26-v0.19.0-gpu-qwen3-0.6b-long-context-1024-gen256.console.txt",
                                   ["v0.21.0-pregpu", "v0.22.0-pregpu"]),
-                                 (cpu, "pixel8a-v0.18.0-gpu-qwen3-0.6b-long-context-1024-gen256.console.txt",
+                                 (cpu, "synthetic-v0.18-two.console.txt",
                                   ["v0.21.0", "v0.22.0"])):
             backend = j["backend"]
             dev = os.path.join(root, f"host-dev-{backend}")
@@ -2608,7 +2608,7 @@ def check_billed_path(tmp, raw_root, bin_dir, models, sampler_head, att_short, a
        and r["conditions"].get("speculativeDecoding") is False
        and r["conditions"]["textCheck"]["status"] == "PASS"
        and r["conditions"]["ynnpackMode"] == "auto" and r["conditions"]["ynnpackLines"]["partitions"] == 3
-       and r["metrics"]["generatedTokenCount"] == 128 and r["metrics"]["decodeTokensPerSecond"] == 41.35
+       and r["metrics"]["generatedTokenCount"] == 128 and r["metrics"]["decodeTokensPerSecond"] == 16
        and open(os.path.join(out, r["provenance"]["decodedText"])).read().endswith("[/thought]")
        for _, r in short), "DDP short-chat: command, cap, Turn 1 rate and checked thought text")
     want_model = run_cell.sha256_file(models["Qwen3_1.7B.litertlm"])
@@ -3116,7 +3116,7 @@ def check_side_build_row(tmp, ddp, plan_s, session):
     ok(legacy and not texts and all(r["engineArtifact"] == stand["litert_lm_main"]
        and r["conditions"].get("engineBuild") == label and "textCheck" not in r["conditions"]
        and "decodedText" not in r["provenance"] and not text_flags(r)
-       and r["metrics"]["generatedTokenCount"] == 297 for r in legacy),
+       and r["metrics"]["generatedTokenCount"] == 256 for r in legacy),
        "saved plain-main plan: original witness and count, no advanced_main text check")
     long_, _, texts = records("1k", "gpu")
     ok(long_ and len(texts) == len(long_)

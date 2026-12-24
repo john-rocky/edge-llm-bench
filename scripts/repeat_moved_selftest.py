@@ -766,6 +766,9 @@ def wanted_night_cases(tmp):
         path, c, pinned = next((path, c, line) for path, _, c, line in lines if c["arm"] in builds and rm.slot(c) not in have and not c["anchor"]
                                and c["task"] == "short-chat")
         pairs[:] = [{"cells": path, "pinned": pinned, "beside": f"{pinned} engine-build={builds[c['arm']]} beside=v99.0.0"}]
+        # The chosen short chat needs a repeat even if the list order changes which model comes first.
+        wanted_slot = rm.slot(c)
+        w.change = lambda cell, night: (0.88, 1.0) if rm.slot(cell) == wanted_slot else few_moved(cell, night)
         at = SUNDAY + datetime.timedelta(days=2, hours=2)
         for i, (f, tag) in enumerate(w.tags.items()):
             w.done[dj.campaign_rel(f"2099-01-06-dashboard-v1-pixel11pro-{tag}", "android")] = (f, at + datetime.timedelta(minutes=i))

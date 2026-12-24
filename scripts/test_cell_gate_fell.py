@@ -4,7 +4,7 @@
   python3 scripts/test_cell_gate_fell.py     # exit 0 = pass; no device, no network
 
 testdata/cell-gate-fell.tsv: every llama.cpp launch of the phone and file pairs on which replies fell (Galaxy S26
-and Pixel 11 Pro, 2026), read from results/raw; retried captures (*.attempt1) are not among them. `fallen` = 1:
+in 2026), read from results/raw; retried captures (*.attempt1) are not among them. `fallen` = 1:
 under 0.15 of the best launch of that phone and file, a fixed share, not this rule.
 """
 import collections
@@ -45,9 +45,9 @@ def table():
         same = by_task.pop((r["task"], r["context"]), [])
         hits[r["fallen"], fell(r["reply"], same, by_task.values()) is not None].append(r)
     n_bad, n_ok = (len(hits[f, True]) + len(hits[f, False]) for f in "10")
-    ok(n_bad == 38 and len(hits["1", True]) == 38, f"{len(hits['1', True])} of {n_bad} fallen launches found")
+    ok(n_bad == 20 and len(hits["1", True]) == 20, f"{len(hits['1', True])} of {n_bad} fallen launches found")
     extra = sorted((r["device"], r["build"], r["time"][:10], r["reply"]) for r in hits["0", True])
-    ok(n_ok >= 200 and extra == [("Galaxy S26", "b11721", "2026-11-11", 3.6), ("Galaxy S26", "b11721", "2026-11-11", 5.4)],
+    ok(n_ok == 152 and extra == [("Galaxy S26", "b11721", "2026-11-11", 3.6), ("Galaxy S26", "b11721", "2026-11-11", 5.4)],
        f"{len(extra)} alarms on {n_ok} others: the two neighbours of a fallen launch (Qwen3 4B, 3.6 and 5.4 tok/s "
        f"where 19 to 22 is usual) and no other: {extra}")
 

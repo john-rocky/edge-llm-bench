@@ -24,8 +24,8 @@ import standings  # noqa: E402
 import version_trigger  # noqa: E402
 
 BIG = {"model_id": "litert-community/Qwen3-4B", "model_file": "qwen3_4b_mixed_int4.litertlm"}
-CODE = "pixel8a-8gb-4b-class-does-not-fit-swap-thrash"
-WORDS = "not measured on this phone since 7 October 2026, when its memory was full with a model of this size"
+CODE = "pixel8a-model-over-size-limit"
+WORDS = "this list skips models of this size on this phone"
 
 
 def row(device="Pixel 8a", runtime="litert-lm-gpu", speed=6.7, **extra):
@@ -57,7 +57,7 @@ class LeftOut(unittest.TestCase):
         self.assertEqual({code for code in reasons.LIST_ONLY if "measured" in reasons.reason_text(code)}, set())     # beside a number "not measured" is wrong
 
     def test_a_number_from_before_stays_with_the_reason_beside_it(self):
-        """Qwen 3 4B on the Pixel 8a's GPU, measured in September; the list leaves the row out there since October."""
+        """Simulate a measured cell that a later list excludes on this phone."""
         rows = [row(), row("SM-S942Q", speed=20.5)]
         with patch.object(board, "load", lambda name: rows if name == "device-runs.csv" else []), patch.object(board, "structural_exclusions", lambda: {}), \
              patch.object(board, "beside_tags", lambda: ({}, {})):

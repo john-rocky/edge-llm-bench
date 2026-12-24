@@ -2365,6 +2365,25 @@ def lists_hold(text):
     ok(not lost, f"each of the {len(MUST_RUN)} functions of cases is missed by its name when it or its call is lost ({lost or 'none is overlooked'})")
 
 
+def local_phone(tmp):
+    """The folder name says no phone here: the phone is read from the record."""
+    bench = os.path.join(tmp, "local-phone")
+    new_repo(bench, bench + ".git")
+    sh(bench, "git", "commit", "-q", "--allow-empty", "-m", "initial")
+    before = sh(bench, "git", "rev-parse", "HEAD")
+    switch = os.path.join(tmp, "local-off.json")
+    write(switch, json.dumps(dict(push_bench=False, push_page=False, publish=False, page_repo="")))
+    folder = os.path.join(bench, "results/raw/2026-10-01-local-android")
+    path = os.path.join(folder, "run.json")
+    original = json.dumps({"device": {"modelIdentifier": "Pixel 9 (DDP tokay-35)"}, "metrics": {}})
+    write(path, original)
+    p = subprocess.run([sys.executable, POST, folder, "--switch", switch], cwd=bench, capture_output=True, text=True)
+    with open(path) as fh:
+        ok(p.returncode == 2 and "Results from Pixel phones are not published here." in p.stdout + p.stderr and fh.read() == original
+           and sh(bench, "git", "rev-parse", "HEAD") == before and not sh(bench, "git", "ls-files"),
+           "the record stays on disk and out of the commit and index")
+
+
 def main():
     with open(__file__, encoding="utf-8") as fh:
         text = fh.read()
@@ -2374,6 +2393,7 @@ def main():
         return 2
     lists_hold(text)
     tmp = tempfile.mkdtemp(prefix="dashboard-post-selftest-")
+    local_phone(tmp)
     write(os.path.join(tmp, "bin", "ps"), STUB_PS.format(ps=shutil.which("ps"), top=os.getpid()))
     os.chmod(os.path.join(tmp, "bin", "ps"), 0o755)
     os.environ["PATH"] = os.path.join(tmp, "bin") + os.pathsep + os.environ["PATH"]
@@ -2543,7 +2563,7 @@ def main():
     ok(not dp.STANDING_WORDS.search(msg) and re.search(r"message guard: no '%' and no standing word .*: OK", out),
 
        "no percentage and no standing word in the message, and the guard's OK line in the output")
-    ok(not dp.STANDING_WORDS.search("anchor admitted at ratio 0.813 to reference 2026-09-14-catalog-int4-vs-int8-pixel8a-dtypeonly-norope-android")
+    ok(not dp.STANDING_WORDS.search("anchor admitted at ratio 0.925 to reference example-anchor-android")
        and dp.STANDING_WORDS.search("LiteRT-LM vs llama.cpp") and dp.STANDING_WORDS.search("12 % faster"),
        "the standings guard ignores a word inside a hyphenated name (a campaign name with -vs-) and refuses it as prose")
     write(os.path.join(bench, "other-lane-commit.txt"), "x\n")
@@ -2683,16 +2703,16 @@ def main():
     print("--- no launch of a phone named its CPU part: the ledger note says so, once for both dirs")
     m2 = sitting(raw, 36)
     for path in (p for d in m2 for p in glob.glob(os.path.join(bench, d, "**", "*.json*"), recursive=True)):
-        write(path, open(path).read().replace('"Mac16,9"', '"Pixel 9x"'))      # the sitting is the phone's
+        write(path, open(path).read().replace('"Mac16,9"', '"Phone 9x"'))      # the sitting is the phone's
     for i, d in enumerate(m2):
         silent = mac_record("llama.cpp", "unsloth/Qwen3-1.7B-GGUF", "b1", 0, timestamp=at(d, 40 + i),
                             conditions={"engineParts": [], "elapsedSeconds": 5.0, "protocolFlags": ["engine-part-not-said"]})
-        silent.update(device={"modelIdentifier": "Pixel 9x", "systemName": "Android"}, provenance={"rawLog": "silent.log", "modelShaSource": "device"})
+        silent.update(device={"modelIdentifier": "Phone 9x", "systemName": "Android"}, provenance={"rawLog": "silent.log", "modelShaSource": "device"})
         write(os.path.join(bench, d, "app-path-mac", "silent.json"), json.dumps(silent))
         write(os.path.join(bench, d, "app-path-mac", "silent.log"), "===ENGINE_OUTPUT===\n")
     rc, out = post(m2, "off")
     note = ledger()[-1]["note"]
-    ok(rc == 0 and note.count("no llama.cpp launch on Pixel 9x named its CPU part: ") == 1 and "WARN no llama.cpp launch on" in out,
+    ok(rc == 0 and note.count("no llama.cpp launch on Phone 9x named its CPU part: ") == 1 and "WARN no llama.cpp launch on" in out,
        f"committed, and the note has the sentence once (exit {rc}): {note[:300]}")
 
     print("--- a run flag no reader knows: the sitting is committed, the ledger note names the flag and the record")

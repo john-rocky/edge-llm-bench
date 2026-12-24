@@ -808,7 +808,7 @@ def check_gpu_gate(tmp):
        "a llama.cpp cell 30 % below (p1's history and fall on an anchor's arm): not read (LiteRT-LM arms only)")
     ok(drop(p["11"]) and ref("11", "hp11", "-30.0"),
        "a fast firstEver run (2000) stays out of the pool as the summary keeps it out: the median of 500 and 900 "
-       "is 30 % below, prefill-drop (pooled it would read 900, 10 % below: the Pixel 11 Pro miss of 2026-11-05)")
+       "is 30 % below, prefill-drop (pooled it would read 900, 10 % below)")
     ok(not drop(p["12"]) and ref("12", "hp12", "-20.0"),
        "a slow firstEver run (100) stays out of the pool: the median of 700 and 900 is 20 % below, no prefill-drop "
        "(pooled it would read 700, 30 % below, a false HOLD)")

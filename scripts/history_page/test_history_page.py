@@ -472,7 +472,7 @@ class HistoryPage(unittest.TestCase):
         cells = {name: [re.sub(r"(<[^>]*>|\s)+", " ", c) for c in re.findall(r"<td[^>]*>(.*?)</td>", text, re.S)] for name, text in sections}
         words = "a release that reads a long prompt too slowly on this phone"
         at = {name: sum(words in c for c in found) for name, found in cells.items()}
-        self.assertEqual({name: n for name, n in at.items() if n}, {"front": 4, "pixel-8a": 6, "sm-s942q": 6})     # both speeds; the two and the first token, twice
+        self.assertEqual({name: n for name, n in at.items() if n}, {"front": 2, "sm-s942q": 6})     # both speeds; the two and the first token, twice
         self.assertFalse([c for found in cells.values() for c in found if words in c and not re.search(r"\b(4[01]|24,976)\b", c)])     # at ONNX Runtime's numbers only
 
     def run_command(self, *args):

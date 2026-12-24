@@ -244,13 +244,11 @@ class Timers(unittest.TestCase):
         self.assertNotIn("LITERT_METAL", parts)
         self.assertAlmostEqual(inside["LITERT_METAL"], 17 * 66, delta=.1)
 
-    def test_a_real_table(self):
-        """The summary of a Pixel 8a run (v0.16.0, 128 prompt and 256 generated tokens): 224 of 256 steps were recorded."""
-        with open(os.path.join(DATA, "litert-lm-v0.16.0-pixel8a-cpu-profile.txt"), encoding="utf-8") as fh:
-            text = fh.read()
+    def test_a_partial_table(self):
+        text = litert_output(128, 1000, 256, 20, {}, {"SLICE": (10.0, 1)}, dropped=True)
         parts, inside = read_ops.table(text)
         self.assertEqual(inside, {})
-        self.assertAlmostEqual(sum(ms for ms, _ in parts.values()), 14124.767, delta=1)
+        self.assertAlmostEqual(sum(ms for ms, _ in parts.values()), 2560, delta=1)
         self.assertEqual(max(parts, key=lambda n: parts[n][0]), "SLICE")
         self.assertIn(read_ops.DROPPED, text)
         self.assertEqual(read_ops.turns(text)["decode"][0], 256)
@@ -1531,16 +1529,12 @@ class OnThePhone(unittest.TestCase):
                 said.add(out.getvalue().splitlines()[-1])
         self.assertEqual(len(said), 3, said)
 
-    def test_the_stored_example_is_what_its_command_makes(self):
-        """The guide's command leaves no changed file. After a change of the page: ./bench profile --page <the folder>, and commit the page with it."""
-        import report
-        import why
-        folder = os.path.join(why.ROOT, "results", "raw", "2026-12-23-profile-pixel-8a-litert-lm-cpu-gemma-4-e2b-it-litert-lm")
-        if not os.path.isfile(os.path.join(folder, "row.json")):
-            self.skipTest("this clone has left results/raw/ out")
+    def test_the_profile_page_can_be_rebuilt(self):
+        self.run_all()
+        folder = self.out
         for name, text in report.made(folder)[1].items():
             with open(os.path.join(folder, name), encoding="utf-8") as fh:
-                self.assertTrue(fh.read() == text, f"{name} is not what ./bench profile --page {os.path.relpath(folder, why.ROOT)} makes")
+                self.assertTrue(fh.read() == text, f"{name} is not what ./bench profile --page {folder} makes")
 
     def test_the_page_says_that_a_second_prompt_turn_is_taken_off(self):
         ops = {k: (ms * 2, n * 2) for k, (ms, n) in PRE_OPS.items()}

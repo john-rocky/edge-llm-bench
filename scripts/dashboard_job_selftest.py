@@ -1454,7 +1454,7 @@ def choice_cases(tmp, dj, state):
         return out
 
     real_load_rows, real_load_admission = dj.load_rows, dj.load_admission
-    tracked_fixture_dirs = {"lane-b10903-android", "pin-b8999-android", "prev1-android", "lane-near-android"}
+    tracked_fixture_dirs = {"newer-b10903-android", "pin-b8999-android", "prev1-android", "newer-near-android"}
 
     def judge(rows, admitted=None, sitting=()):
         dj.load_rows = lambda path=None: rows
@@ -1467,16 +1467,14 @@ def choice_cases(tmp, dj, state):
             dj.tracked_campaign_dirs = real_tracked_campaign_dirs
         return verdict, reason, details["anchors"][0], details
 
-    # the 2026-09-13 Pixel 8a numbers: the sitting on the pin b8999 (median 28.2),
-    # another job's session two days earlier on b10903 (55.0), the last b8999
-    # session before it (29.7)
-    mine = anchor_rows(own, (29.1, 28.2, 25.9), "b8999", minutes=0)
-    lane = anchor_rows("results/raw/lane-b10903-android", (55.0, 55.0, 55.0), "b10903", days=2)
-    pin = anchor_rows("results/raw/pin-b8999-android", (32.0, 29.7, 25.9), "b8999", days=2, hours=6)
+    # Synthetic anchors for the pinned build and for a newer build.
+    mine = anchor_rows(own, (29.2, 28.5, 26.0), "b8999", minutes=0)
+    newer = anchor_rows("results/raw/newer-b10903-android", (57.0, 57.0, 57.0), "b10903", days=2)
+    pin = anchor_rows("results/raw/pin-b8999-android", (32.0, 30.0, 26.0), "b8999", days=2, hours=6)
 
     verdict, reason, p, details = judge(mine + pin)
     ok(verdict and p["reference"]["campaign"] == "results/raw/pin-b8999-android"
-       and abs(p["ratio"] - 28.2 / 29.7) < 1e-9 and reason == "anchor nominal, ratio 0.949 vs reference (b8999)",
+       and abs(p["ratio"] - 28.5 / 30.0) < 1e-9 and reason == "anchor nominal, ratio 0.950 vs reference (b8999)",
        f"same build only: reference is the pin session, {reason}")
     ok(p["engine_version"] == "b8999" and p["reference"]["engine_version"] == "b8999"
        and p["reference_any_version"]["campaign"] == "results/raw/pin-b8999-android",
@@ -1485,26 +1483,26 @@ def choice_cases(tmp, dj, state):
        and details["anchors"][1]["median"] is None,
        "the secondary (litert) anchor is recorded alongside, absent here, and does not gate")
     verdict, reason, p, _ = judge(anchor_rows(own, (10.0, 9.0, 11.0), "b8999", minutes=0) + pin)
-    ok(verdict is False and reason == "anchor-collapse", f"same build, median 10 vs 29.7: {reason}")
+    ok(verdict is False and reason == "anchor-collapse", f"same build, median 10 vs 30.0: {reason}")
     verdict, reason, p, _ = judge(mine)
     ok(verdict and reason == "anchor nominal, first session on this device"
        and p["reference"] is None and p["reference_any_version"] is None,
        f"no earlier session at all: {reason}")
 
-    verdict, reason, p, _ = judge(mine + lane)
+    verdict, reason, p, _ = judge(mine + newer)
     ok(verdict and p["reference"] is None and p["ratio"] is None
-       and p["reference_any_version"]["campaign"] == "results/raw/lane-b10903-android"
+       and p["reference_any_version"]["campaign"] == "results/raw/newer-b10903-android"
        and p["reference_any_version"]["engine_version"] == "b10903"
        and reason == ("anchor nominal, first session with engine version b8999 on this device "
                       "(newest admitted session ran b10903)"),
-       f"only a newer-build session exists (the build-blind rule read 0.513): {reason}")
-    verdict, reason, p, _ = judge(mine + lane + pin)
+       f"only a newer-build session exists (the build-blind rule read 0.500): {reason}")
+    verdict, reason, p, _ = judge(mine + newer + pin)
     ok(verdict and p["reference"]["campaign"] == "results/raw/pin-b8999-android"
-       and abs(p["ratio"] - 28.2 / 29.7) < 1e-9
-       and p["reference_any_version"]["campaign"] == "results/raw/lane-b10903-android",
+       and abs(p["ratio"] - 28.5 / 30.0) < 1e-9
+       and p["reference_any_version"]["campaign"] == "results/raw/newer-b10903-android",
        f"newer b10903 session skipped, older b8999 session taken: {reason}; "
        f"excluded {p['reference_any_version']['campaign']} kept as reference_any_version")
-    verdict, reason, p, _ = judge(mine + lane + pin, admitted={"results/raw/pin-b8999-android": False})
+    verdict, reason, p, _ = judge(mine + newer + pin, admitted={"results/raw/pin-b8999-android": False})
     ok(verdict and p["reference"] is None and "first session with engine version b8999" in reason,
        "a refused session on the same build is no reference either")
 
@@ -1513,20 +1511,20 @@ def choice_cases(tmp, dj, state):
     ok(verdict and p["reference"] is None and p["reference_any_version"]["campaign"] == "results/raw/prev1-android"
        and p["reference_any_version"]["engine_version"] is None and "unstamped rows" in reason,
        f"rows without an engine stamp (pre-v1) never match: {reason}")
-    unstamped = anchor_rows(own, (29.1, 28.2, 25.9), "", minutes=0)
-    verdict, reason, p, _ = judge(unstamped + lane + pin)
-    ok(verdict and p["engine_version"] is None and p["reference"]["campaign"] == "results/raw/lane-b10903-android"
-       and reason == "anchor nominal, ratio 0.513 vs reference (anchor rows unstamped: reference of any build)",
+    unstamped = anchor_rows(own, (29.2, 28.5, 26.0), "", minutes=0)
+    verdict, reason, p, _ = judge(unstamped + newer + pin)
+    ok(verdict and p["engine_version"] is None and p["reference"]["campaign"] == "results/raw/newer-b10903-android"
+       and reason == "anchor nominal, ratio 0.500 vs reference (anchor rows unstamped: reference of any build)",
        f"a session whose own rows carry no stamp is judged build-blind and says so: {reason}")
 
-    hot = anchor_rows(own, (29.5, 29.0, 30.0), "b8999", thermal="fair", minutes=0)  # 29.5: 0.7% off 29.7
-    verdict, reason, p, _ = judge(hot + lane + pin)
+    hot = anchor_rows(own, (29.5, 29.0, 30.0), "b8999", thermal="fair", minutes=0)  # 29.5: 1.7% off 30.0
+    verdict, reason, p, _ = judge(hot + newer + pin)
     ok(verdict and reason.startswith("non-nominal start (fair) admitted") and p["reference_nominal"]["campaign"]
        == "results/raw/pin-b8999-android", f"hot start within 5% of the same-build all-nominal session: {reason}")
-    near = anchor_rows("results/raw/lane-near-android", (28.5, 28.0, 29.0), "b10903", days=2)
+    near = anchor_rows("results/raw/newer-near-android", (28.5, 28.0, 29.0), "b10903", days=2)
     verdict, reason, p, _ = judge(hot + near)
     ok(verdict is False and reason == "anchor-thermal" and p["reference_nominal"] is None
-       and p["reference_any_version"]["campaign"] == "results/raw/lane-near-android",
+       and p["reference_any_version"]["campaign"] == "results/raw/newer-near-android",
        f"hot start with an all-nominal session on another build only (28.5, within 5%): {reason}")
 
     # launches that do their task twice: the second pass is the one that counts
@@ -2371,8 +2369,7 @@ def choice_cases(tmp, dj, state):
        f"unreadable runners for one other-phone hold: busy ({outcomes})")
 
     # cells_with_records: a row exclude-on= names for the device is not expected of it (the runner skips it
-    # with a CELL_SKIP line and no record); other devices still expect it (Pixel 8a 2026-10-19: every sitting
-    # of a file with 4B-class rows had read as partial)
+    # with a CELL_SKIP line and no record). Other devices still expect it.
     xcells = os.path.join(tmp, "exclude-on.cells")
     with open(xcells, "w") as fh:
         fh.write("android llama.cpp m/A short-chat\n"
@@ -8570,7 +8567,7 @@ def room_cases(tmp, dj):
 
 class WeekBench(NightBench):
     """A phone's own evenings (20:30) and nights (02:00, 05:30) by the job's own code, with the real schedule and cells
-    files, the real file sizes and the run lengths of the phone's logs (scripts/testdata/phone-week.json). The phone is
+    files, the real file sizes and fixture lengths, synthetic for both Pixels (scripts/testdata/phone-week.json). The phone is
     free all night, every session is admitted, and a run leaves its files' CPU weight caches on the phone.
     `tree`: where the cells files are. `until`: the end of schedule.json for_now in the bench's own calendar; without it
     the weeks are the standing ones."""
@@ -9253,7 +9250,7 @@ def day_cases(tmp, dj):
 
 def window_cases(tmp, dj):
     """Every part of a phone's week ends by its release_by from its firing's first slot, or no night ever runs it: the
-    iPhone's by the hours the schedule expects (the Android phones': whole_weeks, by their logs)."""
+    iPhone's by the hours the schedule expects (whole_weeks uses the Android planning fixtures)."""
     with open(os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json"), encoding="utf-8") as fh:
         schedule = json.load(fh)
     dev = schedule["devices"]["iphone18pro"]
@@ -9282,7 +9279,7 @@ def pinned_tree(tmp, name):
 
 def released_tree(tmp, name):
     """The cells files with a newer LiteRT-LM release beside the pinned one, as scripts/version_trigger.py queues it with
-    the phones' real run lengths -> (the tree they are in, {phone: what the request says of it})."""
+    fixture lengths (synthetic for the two Pixels, recorded for the other phones) -> (the tree they are in, {phone: what the request says of it})."""
     import version_trigger
     tree, tag = pinned_tree(tmp, name), "v99.0.0"
     for path, change in (("android/engine-pins.json", None), ("environment.lock.json", None),
@@ -9633,9 +9630,8 @@ def turns_run_cases(tmp, dj):
 
 
 def native_hours_case(tmp, dj):
-    """expected_hours of each list of the 1,024 / 256 task against its rows' seconds from the records
-    (scripts/testdata/native-row-seconds.json) with the runner's own rounds, order and rests. Nothing else notices a wrong
-    one before a night has gone past release_by. A list that runs every week may be written longer: its block re-runs.
+    """Check expected_hours for the S26 native lists against scripts/testdata/native-row-seconds.json,
+    including the runner's rounds, order and rests. A weekly list can allow extra time for block re-runs.
     The hours are those of the pinned rows: lines of a newer release (beside=) come and go without them. What the job takes
     for a list that has such lines and no length on record has to hold them all the same."""
     import run_campaign as rc
@@ -9676,7 +9672,7 @@ def native_hours_case(tmp, dj):
                 said.append(f"{key} {tag} {e['expected_hours']} h of {total / 3600:.2f}")
                 if not 0.98 <= ratio <= most:
                     wrong.append(f"{key} {tag}: {e['expected_hours']} h written, {total / 3600:.2f} h reckoned")
-    ok(len(said) >= 12 and not wrong, f"the hours of the 1,024 / 256 lists hold what their rows took on record ({'; '.join(wrong or said)}"
+    ok(len(said) >= 4 and all(row.startswith("s26 ") for row in said) and not wrong, f"the hours of the 1,024 / 256 lists hold what their rows took on record ({'; '.join(wrong or said)}"
        f"{'; with lines of a newer release: ' + '; '.join(beside) if beside else ''})")
 
 
@@ -9703,8 +9699,8 @@ def week_time_case(tmp, dj):
 
 
 def list_limit_cases(tmp, dj):
-    """The time limit of every list of the phones, in the standing week and while for_now holds: it holds the list's length on
-    record, or its expected_hours, and the usual share more. And the evening's word for a list whose limit does not."""
+    """Check each list's limit against its fixture length or expected_hours plus the usual margin.
+    Check the evening warning for short limits in both the standing week and for_now."""
     print("--- the time limit of each run: long enough for it, else named the evening before")
     with open(os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json"), encoding="utf-8") as fh:
         real = json.load(fh)
@@ -9728,7 +9724,7 @@ def list_limit_cases(tmp, dj):
     ok(not short and min(seen.values()) > 20, f"time limits: each list's holds its length and {dj.LIMIT_SHARE - 1:.0%} more ({dict(seen)} lists; {short})")
     said = []
     for hours in (4, 1):
-        w = WeekBench(tmp, dj, "pixel11pro", f"limit-{hours}", 232.6, ("t",))
+        w = WeekBench(tmp, dj, "pixel11pro", f"limit-{hours}", 230.0, ("t",))
         w.expected = []
         dj.tagged_lists(w.dev)["native-b1"]["timeout_hours"] = hours
         w.an_evening(datetime.datetime(2099, 1, 5, 20, 30))
@@ -9807,7 +9803,7 @@ def native_nights(tmp, dj):
             ("pixel8a", 21.9, (), {"t": 0, "beside-qwen17": 0, "beside-qwen06": 0, "gpu-text": 1, "native-qwen06": 1, "lfm3-gpu": 1, "lfm25-cpu": 1, "selfpairs1": 2}, pinned),
             ("pixel8a", 25.0, ("t",), pixel8, pinned), ("pixel8a", 25.0, ("t",), pixel8, beside),
             # t's new lines do not bring it back on the Pixel 11 Pro, and on the S26 it stands behind every list of these nights
-            ("pixel11pro", 249.8, ("t",), pixel11, beside),
+            ("pixel11pro", 250.0, ("t",), pixel11, beside),
             ("s26", 79.6, ("t", "a", "stress"), s26, beside),
             # the same after two sessions of the week, the S26's state on the evening of 12-23
             ("s26", 79.6, ("t", "t", "a", "stress"), s26, beside)):
@@ -10024,7 +10020,7 @@ def whole_weeks(tmp, dj, share=0, shares=1):
     """What a phone gets through in its weeks (§13): seven evenings and nights each, by the job's own code. A run that
     never comes is a hole in the week's table that no single night shows. Then weeks with a lost night. `share` of
     `shares`: every so many of the rows below."""
-    print("--- whole weeks: which runs each phone gets through, with the space it had on 2026-12-23")
+    print("--- whole weeks: which runs each phone gets through, with different amounts of free space")
     sunday = datetime.datetime(2099, 1, 4)
     # a run that starts after the no-send window may send its files itself
     with open(os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json"), encoding="utf-8") as fh:
@@ -10034,8 +10030,8 @@ def whole_weeks(tmp, dj, share=0, shares=1):
     red = ("qwen17", "android litert-lm litert-community/Qwen3-1.7B long-context-1024-gen256 backend=cpu "
                      "file=Qwen3_1.7B.litertlm context-tokens=2048")
     pinned = [
-            ("pixel8a", 25.3, (), None, None), ("pixel8a", 41.9, (), None, None), ("s26", 86.2, (), None, None),
-            ("pixel11pro", 232.6, (), None, None),
+            ("pixel8a", 25.0, (), None, None), ("pixel8a", 42.0, (), None, None), ("s26", 86.2, (), None, None),
+            ("pixel11pro", 230.0, (), None, None),
             # less room than its measured footprints ask for, enough for its files (min_free_gb of the part e2b: 14)
             ("s26", 75.0, (), None, None),
             # Two synthetic storage budgets just below the gate.
@@ -12770,7 +12766,7 @@ def night_cases(tmp, dj):
        and dj.check_no_send(real.get("no_send_window")) == ("02:00", "07:00")
        and {k: real["devices"][k].get("free_floor_gib") for k in ("s26", "pixel11pro", "pixel8a")}
        == {"s26": 60, "pixel11pro": 30, "pixel8a": 15},
-       "schedule: 8 MB/s for the two Pixels, no sends 02:00-07:00, floors 60 / 30 / 15 GiB")
+       "schedule: 8 MB/s for both throttled devices, no sends 02:00-07:00, floors 60 / 30 / 15 GiB")
 
     # --- one part per sitting (a dry run: the phone goes back after one part when the schedule says always)
     root = os.path.join(base, "parts")

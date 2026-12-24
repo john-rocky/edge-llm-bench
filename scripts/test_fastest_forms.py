@@ -309,7 +309,7 @@ class TheTableOfThisRepository(unittest.TestCase):
         _, found = forms.run(forms.ROOT)
         told = {(b["shown"], b["place"][1], b["model"]): k for a, b, metric, _, k, _ in forms.leads(found)
                 if (a["place"][2], b["place"][2], metric, b["task"]) == ("litert-lm", "llama.cpp", "prefill_tps", "long-context-1024-gen256")}
-        for device, place, model, want in (("Pixel 11 Pro", "CPU", "Qwen 3 0.6B", 2), ("Galaxy S26", "GPU", "Qwen 3 1.7B", 2), ("Galaxy S26", "GPU", "Qwen 3 4B", 2), ("Galaxy S26", "CPU", "Gemma 4 E2B", 3)):
+        for device, place, model, want in (("Galaxy S26", "GPU", "Qwen 3 1.7B", 2), ("Galaxy S26", "GPU", "Qwen 3 4B", 2), ("Galaxy S26", "CPU", "Gemma 4 E2B", 3)):
             old = [r for r in found["rows"] if (r["shown"], r["place"][1:], r["model"], r["task"]) == (device, (place, "llama.cpp"), model, "long-context-1024-gen256") and not r["ok"]]
             if old and (device, place, model) in told:      # until the row is measured again in the new form
                 self.assertEqual(told[(device, place, model)], want, (device, place, model))

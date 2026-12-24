@@ -5,8 +5,8 @@ into a small checkout in a temp dir. No device, no network, no gcloud; the check
   python3 scripts/cloud_week_import_selftest.py                  # every case; the last line says how many
   python3 scripts/cloud_week_import_selftest.py --make DIR       # only write the test folders under DIR/raw/
 
-The test folders are made up from real runs: the lab phones' LiteRT-LM records of 2026-12-20 (Pixel 8a) and 2026-12-23
-(Galaxy S26), and records of a phone on a desk, renamed as if the lab phone had run them beside the others in one job.
+The test needs the campaigns under results/raw/ named by LAB_S26, DESK and DESK_OLD.
+It combines lab records with desk records renamed as if the lab phone had run them in the same job.
 Their numbers show whether the join is right. They say nothing about any runtime.
 """
 import argparse
@@ -34,11 +34,11 @@ from session_check import Check  # noqa: E402
 
 RAW = os.path.join(ROOT, "results", "raw")
 SPACE = uuid.UUID("6f0c51a2-6d0b-4b7e-9d55-0c5c1f0a51ed")
-S26, P8 = "2026-12-23-cloud-week-m1q-36-android", "2026-12-20-cloud-week-akita-35-android"
-P11 = "2026-12-23-cloud-week-grizzly-37-r0002-android"      # a second run of one day; one of its eight jobs failed
-LAB_S26, LAB_P8 = "2026-12-23-dashboard-v1-s26-ddp-m1q-36-android", "2026-12-20-dashboard-v1-pixel8a-updates-ddp-akita-35-android"
+S26, ULTRA = "2026-12-23-cloud-week-m1q-36-android", "2026-12-20-cloud-week-pa3q-35-android"
+SECOND = "2026-12-23-cloud-week-pa1q-36-r0002-android"      # a second run of one day; one of its eight jobs failed
+LAB_S26 = "2026-12-23-dashboard-v1-s26-ddp-m1q-36-android"
 TEXT, FORCED = "long-context-1024-gen256", "native-benchmark-1024x256"
-DESK, DESK_P8 = "2026-12-23-dashboard-v1-s26-{}-android", "2026-12-20-dashboard-v1-s26-t-android"
+DESK, DESK_OLD = "2026-12-23-dashboard-v1-s26-{}-android", "2026-12-20-dashboard-v1-s26-t-android"
 ALL = ("litert-lm-cpu", "litert-lm-gpu", "llama.cpp")
 # folder -> (catalog id, the phone's name, the campaign whose phone it is, {job: [(campaign, runtimes, a word of the model id, tasks or None)]})
 MADE = {
@@ -48,16 +48,16 @@ MADE = {
                          (DESK.format("native-t"), ALL, "Qwen3.5-0.8B", (FORCED,))],
         "lfm3-1.7b": [(LAB_S26, ALL, "LFM3-1.7B", None), (DESK.format("t"), ("llama.cpp",), "LFM3-1.7B", (TEXT,)),
                       (DESK.format("native-t"), ALL, "LFM3-1.7B", (FORCED,))]}),
-    P8: ("akita-35", "Pixel 8a", LAB_P8, {
-        "lfm3-vl-2b": [(LAB_P8, ALL, "LFM3-VL-2B", None), (DESK_P8, ("llama.cpp",), "LFM3-1.7B", (TEXT,))],
-        "minitranslator-2b": [(LAB_P8, ALL, "MiniTranslator-2B", None)]}),
+    ULTRA: ("pa3q-35", "Galaxy S25 Ultra", LAB_S26, {
+        "lfm3-vl-2b": [(LAB_S26, ALL, "LFM3-1.7B", (TEXT,)), (DESK_OLD, ("llama.cpp",), "LFM3-1.7B", (TEXT,))],
+        "qwen3.5-0.8b": [(LAB_S26, ALL, "Qwen3.5-0.8B", (TEXT,))]}),
 }
-MADE[P11] = ("grizzly-37", "Pixel 11 Pro", LAB_S26, {f"job-{n}": [(LAB_S26, (arm,), word, (task,))] for n, (arm, word, task) in enumerate([
+MADE[SECOND] = ("pa1q-36", "Galaxy S25", LAB_S26, {f"job-{n}": [(LAB_S26, (arm,), word, (task,))] for n, (arm, word, task) in enumerate([
     (arm, "Qwen3-0.6B", task) for task in (TEXT, "short-chat") for arm in ALL[:2]] + [("litert-lm-cpu", "Qwen3.5-0.8B", TEXT), (
         "litert-lm-gpu", "Qwen3.5-0.8B", TEXT), ("litert-lm-gpu", "LFM3-1.7B", TEXT)], 1)})
-IDENT = {P11: "Pixel 11 Pro"}
+IDENT = {ULTRA: "Galaxy S25 Ultra", SECOND: "Galaxy S25"}
 # a job that failed: the row as the list writes it, and the reason SESSION.json gives
-LOST = {P11: ("android litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 backend=gpu engine-build=v0.21.0-pregpu "
+LOST = {SECOND: ("android litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 backend=gpu engine-build=v0.21.0-pregpu "
               "file=gemma-4-E2B-it.litertlm regime=warm", "no phone of this kind was free for 45 minutes")}
 RENAMED = {"lfm3-vl-2b": ("LiquidAI/LFM3-1.7B-GGUF", "LiquidAI/LFM3-VL-2B-GGUF")}    # job -> a desk record's model id, and its test name
 # a week with a new release: these runs stand in the folder a second time, as if the release had run beside them
@@ -109,6 +109,8 @@ def make(out, name):
                 if rec["runtime"] not in runtimes or word not in rec["model"]["id"] or tasks and rec["task"] not in tasks:
                     continue
                 if campaign == lab_campaign:
+                    if name == ULTRA:
+                        rec["timestamp"] = "2026-12-20" + rec["timestamp"][10:]
                     latest = max(latest or "", rec["timestamp"][:19])
                 else:                   # a desk run takes its turn after the lab's runs
                     if job in RENAMED:      # a file of that name nobody knows: the bytes of the real one belong to its own name
@@ -194,7 +196,7 @@ def pin(top, engine, label):
 def checkout(tmp, name="bench"):
     """The code, the registries and one campaign of this checkout, committed on main in a repository of its own."""
     top = os.path.join(tmp, name)
-    for d in ("scripts", "android/bench", "android/ddp", "models", "ops", "schema", "matrices", "prompts/text"):
+    for d in ("scripts", "devices", "android/bench", "android/ddp", "models", "ops", "schema", "matrices", "prompts/text"):
         shutil.copytree(os.path.join(ROOT, d), os.path.join(top, d), ignore=shutil.ignore_patterns("__pycache__", "local-paths.json"))
     for f in ("environment.lock.json", "android/engine-pins.json", ".gitignore"):
         shutil.copy(os.path.join(ROOT, f), os.path.join(top, f))
@@ -203,7 +205,7 @@ def checkout(tmp, name="bench"):
     dump(os.path.join(top, "ops", "autopilot", "switch.json"), {"push_bench": False, "push_page": False, "publish": False, "page_repo": "",
                                                               "ddp_weekly": False, "ddp_max_sessions": 0})
     os.makedirs(os.path.join(top, "results", "raw"))
-    shutil.copytree(os.path.join(RAW, LAB_P8), os.path.join(top, "results", "raw", LAB_P8))
+    shutil.copytree(os.path.join(RAW, LAB_S26), os.path.join(top, "results", "raw", LAB_S26))
     subprocess.run([sys.executable, "scripts/build_summary.py"], cwd=top, check=True, capture_output=True)
     # the runs in these folders are of the releases of their days: the pins stay on them here, whatever this checkout pins by now
     pins, lock = (load(os.path.join(top, f)) for f in ("android/engine-pins.json", "environment.lock.json"))
@@ -352,7 +354,7 @@ def same_pass(folder):
 
 def an_original(folder):
     """A record that results/raw has under another campaign."""
-    src = sorted(glob.glob(os.path.join(RAW, LAB_P8, "app-path-android", "*.json")))[0]
+    src = sorted(glob.glob(os.path.join(RAW, LAB_S26, "app-path-android", "*.json")))[0]
     record(lambda r: r.update(id=load(src)["id"]))(folder)
 
 
@@ -361,8 +363,8 @@ REFUSALS = [
     ("a folder that is not closed", session(state=None), "state None"),
     ("no SESSION.json", lambda f: os.remove(os.path.join(f, "SESSION.json")), "no SESSION.json"),
     ("SESSION.json cut off", write("SESSION.json", '{"schema": "cloud-week'), "does not parse"),
-    ("another folder's SESSION.json", session(campaign="2026-12-13-cloud-week-akita-35-android"), "not of this folder"),
-    ("SESSION.json of another phone", session(device="m1q-36"), "the folder's name says akita-35"),
+    ("another folder's SESSION.json", session(campaign="2026-12-13-cloud-week-pa3q-35-android"), "not of this folder"),
+    ("SESSION.json of another phone", session(device="m1q-36"), "the folder's name says pa3q-35"),
     ("a record cut off", cut_record, "does not parse"),
     ("a configuration's records missing", drop_row, "the folder holds"),
     ("two records of a configuration missing", drop_records, "SESSION.json counts 27 records, the folder holds 25"),
@@ -374,9 +376,9 @@ REFUSALS = [
     ("a planned configuration without records or reason", session(rows_without_number=[]), "only 0 a reason"),
     ("a record twice", repeat_record, "repeat a record id"),
     ("one pass under two ids", same_pass, "repeat a pass of one execution"),
-    ("a record of another campaign", an_original, f"here already: 1 in {LAB_P8}"),
+    ("a record of another campaign", an_original, f"here already: 1 in {LAB_S26}"),
     ("a record from a session nobody named", record(lambda r: r["conditions"]["ddp"].update(sessionId="session-other")), "does not name"),
-    ("a record of another phone model", record(lambda r: r["device"]["ddp"].update(deviceId="m1q-36")), "not akita-35"),
+    ("a record of another phone model", record(lambda r: r["device"]["ddp"].update(deviceId="m1q-36")), "not pa3q-35"),
     ("a record of another week", record(lambda r: r.update(timestamp="2026-12-13T10:00:00Z")), "outside the hours"),
     ("a record without its phone", record(lambda r: (r["device"].pop("serialSha256"), r["conditions"]["ddp"].pop("executionId"))),
      "does not name its phone"),
@@ -424,7 +426,7 @@ def checker_cases():
 
 
 def cases(tmp, part=None):
-    good = make(os.path.join(tmp, "results"), P8)
+    good = make(os.path.join(tmp, "results"), ULTRA)
     top = checkout(tmp)
     start = state(top)
     if part in (None, "refused"):
@@ -435,18 +437,18 @@ def cases(tmp, part=None):
     if part in (None, "moves"):
         pin_moves(tmp)
     if part in (None, "failed"):
-        failed_job(top, make(os.path.join(tmp, "results"), P11))
+        failed_job(top, make(os.path.join(tmp, "results"), SECOND))
     if part in (None, "crashed"):
         crashed_launches(top, make(os.path.join(tmp, "results"), S26))
 
 
 def refused(tmp, top, good, start):
     for what, spoil, reason in REFUSALS:
-        bad = os.path.join(tmp, "bad", P8)
+        bad = os.path.join(tmp, "bad", ULTRA)
         shutil.copytree(good, bad)
         spoil(bad)
         rc, last, text = call_here(top, bad)
-        ok(rc == 1 and last.startswith(f"cloud-week import: REFUSED {P8}") and reason in text, f"refused: {what}", text)
+        ok(rc == 1 and last.startswith(f"cloud-week import: REFUSED {ULTRA}") and reason in text, f"refused: {what}", text)
         ok(not re.search("(?i)TESTPHONE|ABCD1234567|48XYZTEST99|A1B2C3D4", text), f"no serial number in the output: {what}")
         shutil.rmtree(os.path.dirname(bad))
     ok(state(top) == start, "no refusal wrote anything")
@@ -454,23 +456,23 @@ def refused(tmp, top, good, start):
     renamed = os.path.join(tmp, "x", "2026-12-20-my-folder")
     shutil.copytree(good, renamed)
     ok(call(top, renamed)[0] == 1, "refused: a folder with another name")
-    os.rename(renamed, os.path.join(tmp, "x", "2026-12-20-cloud-dashboard-akita-35-android"))
-    rc, last, _ = call(top, os.path.join(tmp, "x", "2026-12-20-cloud-dashboard-akita-35-android"))
+    os.rename(renamed, os.path.join(tmp, "x", "2026-12-20-cloud-dashboard-pa3q-35-android"))
+    rc, last, _ = call(top, os.path.join(tmp, "x", "2026-12-20-cloud-dashboard-pa3q-35-android"))
     ok(rc == 1 and "the folder's name is not" in last, "refused: a name the page reads as our own phones'", last)
     ok(call(top, os.path.join(tmp, "nowhere"))[0] == 2, "no such folder is a usage error")
-    for other in ("2026-12-20-cloud-week-this-mac-mac", "2026-12-20-cloud-first-akita-35-android"):
+    for other in ("2026-12-20-cloud-week-this-mac-mac", "2026-12-20-cloud-first-pa3q-35-android"):
         os.makedirs(os.path.join(tmp, other))
         rc, last, _ = call(top, os.path.join(tmp, other))
         ok(rc == 0 and "nothing to do here" in last, f"no lab phone's weekly run: no error, nothing done: {other}", last)
 
     # the run a new release starts, a setting `name` of one's own, a second run of one day whatever the run is called
-    for name in ("2026-12-20-cloud-release-akita-35-android", "2026-12-20-cloud-mine-akita-35-android", "2026-12-20-cloud-release-akita-35-rv0.22.0-android"):
+    for name in ("2026-12-20-cloud-release-pa3q-35-android", "2026-12-20-cloud-mine-pa3q-35-android", "2026-12-20-cloud-release-pa3q-35-rv0.22.0-android"):
         other = os.path.join(tmp, "x", name)
         shutil.copytree(good, other)
         session(campaign=name)(other)
         rc, last, text = call(top, other, "--check")
         ok(rc == 0 and last.startswith(f"cloud-week import: OK {name}: 27 runs"), f"taken: {name}", text)
-        session(device="akita-3")(other)
+        session(device="pa3q-3")(other)
         rc, last, text = call(top, other, "--check")
         ok(rc == 1 and "the folder's name says" in text, f"refused: {name} of another phone", text)
 
@@ -484,7 +486,7 @@ def refused(tmp, top, good, start):
 
 
 def brought(top, good, start):
-    there = os.path.join(top, "results", "raw", P8)
+    there = os.path.join(top, "results", "raw", ULTRA)
 
     # what stays behind, what is replaced
     user, run = "somebody", os.path.join("ddp", "session-1", "j01", "execution-000")
@@ -495,7 +497,7 @@ def brought(top, good, start):
     rc, last, text = call(top, good, "--no-post", "--user", user)
     now = state(top)
     names = set(now) - set(start)
-    ok(rc == 0 and names and all(p.startswith(f"results/raw/{P8}/") for p in names) and all(now[p] == h for p, h in start.items()),
+    ok(rc == 0 and names and all(p.startswith(f"results/raw/{ULTRA}/") for p in names) and all(now[p] == h for p, h in start.items()),
        "the folder is in results/raw and nothing else changed", text)
     ok(not any(re.search(r"ddp-raw|execution-000|\.ips|\._|notes\.md", p) for p in names) and "left behind: ddp-raw, notes.md" in text,
        "originals of scrubbed logs, whole logs and unknown files stay behind, and the output says so", text)
@@ -503,9 +505,9 @@ def brought(top, good, start):
     ok(len(records_of(there)) == len(records_of(good)) and all(
         load(p) == load(os.path.join(there, "app-path-android", os.path.basename(p))) for p in records_of(good)), "every record arrives with the same values")
     s = load(os.path.join(there, "SESSION.json"))
-    ok(s["schema"] == "dashboard-job-session.v1" and s["admitted"] is True and s["ddp"]["id"] == "akita-35" and s["device_key"] == "cloud-week-akita-35",
+    ok(s["schema"] == "dashboard-job-session.v1" and s["admitted"] is True and s["ddp"]["id"] == "pa3q-35" and s["device_key"] == "cloud-week-pa3q-35",
        "SESSION.json is in the form of the job's lab sessions, under a key of its own", s)
-    ok(s["device_identifier"] == "Pixel 8a (DDP akita-35)" and s["device_display"] == "Pixel 8a (DDP akita-35)",
+    ok(s["device_identifier"] == "Galaxy S25 Ultra (DDP pa3q-35)" and s["device_display"] == "Galaxy S25 Ultra (DDP pa3q-35)",
        "SESSION.json names the phone as a lab phone", (s["device_identifier"], s["device_display"]))
     ok(s["cloud_week"]["rows_without_number"] and not re.search(r"dollar|money|price", json.dumps(s)), "it keeps the reasons and no amount of money", s)
 
@@ -525,7 +527,7 @@ def brought(top, good, start):
     ok(rc == 0 and last.startswith("cloud-week import: done"), "the same folder again: posted", text)
     ok("ddp_weekly" not in text, "no note where no weekly session of the schedule measures this phone")
     head = git(top, "rev-parse", "HEAD")
-    ok(git(top, "log", "--format=%s", "-1").startswith("results 2026-12-20 Pixel 8a lab units") and not git(top, "status", "--porcelain").strip(),
+    ok(git(top, "log", "--format=%s", "-1").startswith("results 2026-12-20 Galaxy S25 Ultra lab units") and not git(top, "status", "--porcelain").strip(),
        "one commit holds the folder and the summary", git(top, "log", "--format=%s", "-1") + git(top, "status", "--porcelain"))
     before = state(top)
     rc, last, text = call(top, good, "--user", user)
@@ -546,8 +548,8 @@ def brought(top, good, start):
             os.remove(path)
 
     with open(os.path.join(top, "results", "summary", "device-runs.csv"), newline="") as fh:
-        rows = [r for r in csv.DictReader(fh) if r["campaign"] == f"results/raw/{P8}"]
-    ok(len(rows) == len(records_of(good)) and {r["device"] for r in rows} == {"Pixel 8a (DDP akita-35)"},
+        rows = [r for r in csv.DictReader(fh) if r["campaign"] == f"results/raw/{ULTRA}"]
+    ok(len(rows) == len(records_of(good)) and {r["device"] for r in rows} == {"Galaxy S25 Ultra (DDP pa3q-35)"},
        "the summary has one line per record, under the lab phone's own name", len(rows))
 
     record(lambda r: r["metrics"].update(decodeTokensPerSecond=99.0))(good)
@@ -659,9 +661,9 @@ def pin_moves(tmp):
 def failed_job(top, p11):
     """One job of eight failed: the seven others are brought and posted, and the eighth's row has its reason."""
     rc, last, text = call(top, p11)
-    s = load(os.path.join(top, "results", "raw", P11, "SESSION.json"))
+    s = load(os.path.join(top, "results", "raw", SECOND, "SESSION.json"))
     ok(rc == 0 and "7 configurations on 7 lab phones, 1 without a number and with a reason" in last, "one failed job of eight keeps no other row away", text)
-    ok((s["cells_with_records"], s["cells_expected"]) == (7, 8) and s["cloud_week"]["rows_without_number"] == [dict(zip(("row", "reason"), LOST[P11]))],
+    ok((s["cells_with_records"], s["cells_expected"]) == (7, 8) and s["cloud_week"]["rows_without_number"] == [dict(zip(("row", "reason"), LOST[SECOND]))],
        "seven rows and one reason", s["cloud_week"]["rows_without_number"])
     ok("7/8 configurations" in git(top, "log", "--format=%s", "-1"), "the commit says seven of eight", git(top, "log", "--format=%s", "-1"))
 

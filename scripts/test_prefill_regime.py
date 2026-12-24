@@ -1,9 +1,7 @@
 #!/usr/bin/env python3
 """render_leaderboard.arm_row reads prefill and TTFT over the runs of the regime the cell headlines
 (headline_regime), as the surfaces read decode (cold-warm-split; 2026-11-06). Pooled over both
-regimes, a cell whose cold and warm prefill read apart moved with the mix of its runs: the Pixel 11 Pro
-Qwen3 0.6B CPU long-context-1024 cell read 168.6 tok/s on 2026-11-05 and 119.3 on the 2026-11-06 retake
-(prefill-drop held the post) where cold against cold read -3.5 %.
+regimes, a cell can move with the mix of its runs.
 
   python3 scripts/test_prefill_regime.py
 
@@ -53,18 +51,15 @@ def launches(pairs, first_ever_first=False):
 
 
 class PrefillRegime(unittest.TestCase):
-    def test_the_pixel_11_pro_case_reads_cold_against_cold(self):
-        # the Qwen3 0.6B CPU long-context-1024 cell (results/raw/2026-11-05-dashboard-v1-pixel11pro-
-        # a-android: its first-ever cold run 114.1 out of the pool; results/raw/2026-11-06-dashboard-
-        # v1-pixel11pro-retake-4cells-android: no first-ever run, one warm run at 115.21)
-        nov5 = arm_row(launches([(114.1, 169.05), (119.15, 172.38), (120.36, 168.62)], True))
-        nov6 = arm_row(launches([(122.99, 115.21), (113.17, 176.23), (115.52, 175.88)]))
-        self.assertEqual(nov5["prefill_regime"], "cold")
-        self.assertAlmostEqual(nov5["prefill"], 119.755)   # pooled with the warm runs: 168.62
-        self.assertAlmostEqual(nov6["prefill"], 115.52)    # pooled: 119.255
-        self.assertAlmostEqual((nov6["prefill"] / nov5["prefill"] - 1) * 100, -3.54, places=2)
-        # TTFT is read over the same runs
-        self.assertAlmostEqual(nov6["ttft"], round(1339 / 115.52 * 1000, 1))
+    def test_cold_against_cold_despite_the_mix(self):
+        # Exclude the first-ever cold run. One unusually low warm run must also stay outside the median.
+        first = arm_row(launches([(88, 160), (100, 170), (110, 180)], True))
+        again = arm_row(launches([(99, 90), (100, 180), (102, 170)]))
+        self.assertEqual(first["prefill_regime"], "cold")
+        self.assertAlmostEqual(first["prefill"], 105)
+        self.assertAlmostEqual(again["prefill"], 100)
+        self.assertAlmostEqual((again["prefill"] / first["prefill"] - 1) * 100, -4.76, places=2)
+        self.assertAlmostEqual(again["ttft"], round(1339 / 100 * 1000, 1))
 
     def test_apple_text_cells_read_warm(self):
         rows = [row(p, c, platform="ios", task="short-chat", minute=i)

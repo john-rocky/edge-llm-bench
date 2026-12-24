@@ -211,7 +211,7 @@ def case_classes(tmp):
         ok(got[4].word == gf.CANNOT and "excluded in " in got[4].why, f"cannot: an excluded cell, also when gap-first.tsv names it ({got[4].why})")
         ok(got[5].word == gf.GAP and got[5].row.text.split()[3] == gf.PROTOCOL_TASK and "written from" in got[5].why,
            f"gap: a row is written for a cell no file has one for ({got[5].why})")
-        ok(got[6].word == gf.LEFT and "pixel8a-8gb" in got[6].why and got[6].seconds and "exclude" not in got[6].row.text,
+        ok(got[6].word == gf.LEFT and "pixel8a-model-over-size-limit" in got[6].why and got[6].seconds and "exclude" not in got[6].row.text,
            f"left out: an exclusion on one phone alone, with what the row would cost ({got[6].word}: {got[6].why})")
         lines = gf.plan_lines(book, {})
         ok([ln.split("\t")[0::5] for ln in lines[1:]] == [["6", "excluded on this phone alone"]] and lines[1].split("\t")[2] == "",
@@ -243,7 +243,7 @@ def case_classes(tmp):
             (gf.OPEN, "", gf.GAP), (NO_LIST, "", gf.GAP), (NO_LIST.replace("file yet", "file on this workload yet"), "", gf.GAP), (new, "", gf.GAP),
             (new, kept, gf.GAP), (gf.OPEN, kept, gf.GAP), (gf.OPEN, "No run is on record; the reason is not known yet.", gf.GAP),
             (gf.OPEN, "Its next run is planned for the night of Dec 30.", gf.GAP),
-            ("excluded:pixel8a-8gb-4b-class-does-not-fit-swap-thrash", "", gf.CANNOT), ("excluded:no-model-file-published", "", gf.CANNOT),
+            ("excluded:pixel8a-model-over-size-limit", "", gf.CANNOT), ("excluded:no-model-file-published", "", gf.CANNOT),
             ("excluded:The bench has no forced-prefill entry for that runtime, model and device.", "", gf.CANNOT),
             (NO_LIST + " It heats the phone.", "", gf.CANNOT), ("excluded:The bench has a forced-prefill entry.", "", gf.CANNOT),
             ("text-fail:3 of 3 runs", "", gf.CANNOT), (gf.OPEN, "Run only by hand, because it heats the phone; no result yet.", gf.CANNOT),
@@ -862,7 +862,8 @@ def case_weeks_pixel8a_24(tmp):
 
 def case_weeks_pixel8a_21(tmp):
     print("--- whole weeks with gap runs: Pixel 8a with hardly any room")
-    weeks_of(tmp, "pixel8a", 21.8, 2, tight=True)
+    # This synthetic budget leaves little space above the free-space floor.
+    weeks_of(tmp, "pixel8a", 22.5, 2, tight=True)
 
 
 def case_weeks_pixel11pro(tmp):
