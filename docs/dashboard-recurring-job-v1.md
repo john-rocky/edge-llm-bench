@@ -792,7 +792,7 @@ before. Nothing is pushed while the switch is off.
 
 The dashboard renderer (`scripts/render_dashboard.py`) is the display
 surface's skeleton: the cells file is its authority (a cell with no rows
-renders "not yet measured", an `exclude=` cell renders its reason), rows
+says why it is empty, as far as the lists say it, an `exclude=` cell renders its reason), rows
 keep cells-file order and columns are alphabetical (nothing is ranked),
 the recipe sits next to every number, cold and warm are named per platform,
 and a cell older than `stale_days` (10) says "last measured N days ago", so a missed slot is
@@ -871,7 +871,7 @@ What v2 changed, and why it fits the job without special-casing:
 - A missing bundle is a `SKIPPED` line (Mac) or a load failure (iPhone),
   never a refused sitting: admission is judged on the MLX anchor, so the
   arm cannot block a week. Stage
-  the folder, or the row stays "not yet measured".
+  the folder, or the row stays empty.
 - The bandwidth-utilization column in the rendered table normalizes each
   cell by its artifact's bytes and the device's cited ceiling, so an
   own-export arm is read next to published-artifact arms with the recipe

@@ -444,7 +444,7 @@ sitting for both), not the weekly file yet. Pins, recipes, definitions, staging 
   or `BENCH_COREAI_MODELS_DIR` — a local directory outside iCloud Drive, since
   evicted files fail to open headlessly (docs/OPERATIONS.md, Known limits); phone: the app's
   `Documents/CoreAIModels/<folder>/`), the staging recipe is below. A bundle
-  that is not staged renders "not yet measured" (the Mac runner logs
+  that is not staged stays an empty place with its reason (the Mac runner logs
   `SKIPPED … reason=coreai-bundle-not-staged`), never a number.
 - The Gemma 4 rows stay in the file as
   `exclude=ple-bundle-needs-engine-patch`. The reason is the

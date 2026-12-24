@@ -414,7 +414,7 @@ def measured_once(cells):
     return [c for c in cells if not c.get("listed", True) and c["status"] not in ("missing", "excluded")]
 
 
-ONCE_HEAD = "Measured once"
+ONCE_HEAD = "Measured, but in no list"
 ONCE_NOTE = ("Phones that no list holds: each number is from one set of runs, with its date and engine version, and nothing "
              "measures them again by itself. A phone that a list takes in gets its column in the grids.")
 
