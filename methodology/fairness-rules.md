@@ -739,10 +739,9 @@ Not yet, these rows are measured the older way:
   or more of the hardware's maximum, for at most 20 minutes. After that the launch runs all the same, and its number stands
   without an order. Before a launch on the GPU or the NPU it is 5 minutes at most, for the whole of the maximum (§13). On an
   iPhone no program can read a ceiling; there a launch waits for the heat state "nominal".
-- We ask for no start temperature. A trial of LiteRT-LM's two CPU libraries on 23 December 2026 waited
-  for the Galaxy S26 battery to cool to 28.5 °C before each launch.
-  Nobody waits like that before using a phone. So such a number stands only where no other session of that release and file has
-  one, with the words "the phone was left to cool before the start" (`left-to-cool`, §14).
+- We ask for no start temperature: nobody waits for a cool battery before using a phone. A number of a phone that was left to
+  cool first stands only where no other session of that release and file has one, with the words "the phone was left to cool
+  before the start" (`left-to-cool`, §14).
 - On Android phones the runner records the battery's temperature when a launch starts (`conditions.batteryTemperatureInitialC`).
   The first records with it are from 20 September 2026, and about half of all Android records have it. No iPhone record has one.
   A comparison on an Android phone's CPU takes this into account. Where the side that is behind started 3 °C or more warmer, by
