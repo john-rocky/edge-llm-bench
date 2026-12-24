@@ -2513,7 +2513,7 @@ spare for all of them. So before each run the job settles which lists take their
 `beside=` rows along (`beside_rotation`; the rules are in `scripts/beside_turns.py`):
 
 - **The rows give way, never a list.** A list takes them only when the nights left of the
-  week still hold as many lists as they do with no such rows and no list brought forward
+  week still hold the same lists as they do with no such rows and no list brought forward
   for a release, and this night holds one if it does so then. That must be so when the
   runs follow each other at once, and when each later one waits for a capped CPU. The
   anchor phase counts once a night.
@@ -2529,7 +2529,8 @@ spare for all of them. So before each run the job settles which lists take their
   by row: one that another list measured, by day too, counts here as well. A list whose
   rows the week has no time for, or the phone no room for, keeps nobody waiting. One that
   tonight passes over, since its files are not there or its hours are gone, keeps its turn
-  and its time: no other list gets them for that. While `for_now` has a list run `again`
+  and its time: no other list gets them for that. Of two releases of a runtime that a list
+  had equally often, the newer one gets the time first. While `for_now` has a list run `again`
   for a newer release, it does so for rows that failed or were not there yet, not for rows
   that gave way.
 - **Room.** The caches of these rows go when their list ends, so they need room once a

@@ -166,6 +166,15 @@ class Turns(unittest.TestCase):
                             ran_beside[f] += 1
                 self.assertEqual(ran_beside, expected)
 
+    def test_the_newer_of_two_releases_has_the_time_first(self):
+        for older, newer in (("b99990", "b99999"), ("b9999", "b99990"), ("v9.9.0", "v9.10.0")):
+            builds = {f"some-runtime/{tag}-cpu": tag for tag in (older, newer)}
+            for had, waits in (((0, 0), older), ((0, 1), newer), ((1, 0), older)):
+                with self.subTest(older=older, newer=newer, had=had):
+                    lists = [("a", dict(zip(builds, had)))]
+                    _, out = bt.week(lists, lists, lambda f, off: H * (3 - len(off)), bt.Nights(2 * H, 2 * H, 0, releases=builds))
+                    self.assertEqual(out, {"a": {f"some-runtime/{waits}-cpu": bt.TIME}})
+
     def test_each_release_has_its_own_turns(self):
         lists = [("a", {"v1": 1, "b2": 0}), ("b", {"v1": 0, "b2": 1})]
         _, out = bt.week(lists, lists, lambda f, out: H * (1 + 0.5 * (2 - len(out))), bt.Nights(9 * H, 9 * H, 0))

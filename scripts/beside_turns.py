@@ -4,14 +4,16 @@ pinned rows alone this time (docs/dashboard-recurring-job-v1.md §17, "Turns").
 Two rules, both about one phone:
 
   time   With the lines the nights hold the same lists as with none of them and no list brought forward for them: where the
-         time is short the lines give way, never a list. The lists that had their lines least often get the time first. Lines
-         that ran before leave more room: the nights hold as many lists then also when one of the coming ones is lost.
+         time is short the lines give way, never a list. The lists that had their lines least often get the time first, and of
+         two releases of a runtime that a list had equally often the newer one. Lines that ran before leave more room: the
+         nights hold the same lists then also when one of the coming ones is lost.
   turns  No list has its lines of a release once more while another list that had them less often is to have them this week.
          One whose lines the week has no time or the phone no room for keeps nobody waiting.
 
 The caller (scripts/dashboard_job.py beside_rotation) reads the sessions, the lengths and the phone. Nothing is read here.
 """
 import collections
+import re
 
 TURN, TIME = "turn", "time"
 
@@ -72,6 +74,12 @@ def _keep(order, need, nights, allow):
     return spare
 
 
+def newest_first(build, release):
+    """The place of a build among those that a list had equally often: the runtimes by name, in each the newest release first, the
+    builds of a release by name."""
+    return build.rpartition("/")[0], [-int(n) for n in re.findall(r"\d+", release)], build
+
+
 def week(first, usual, length, nights):
     """(the order the lists run in, {list: {build: TURN or TIME}} that leave out their lines). `first`, `usual`: [(list,
     {build: how often the list had its release})], with the lists brought forward that owe a release numbers, and in the
@@ -95,8 +103,10 @@ def week(first, usual, length, nights):
     most, starts = holds(usual, out, after)
     order = first if not nights.apart and enough(first, out) else usual
     why, served = collections.defaultdict(dict), {}
-    for n, build in sorted({(n, build) for _, had in order for build, n in had.items()}):
-        release = (nights.releases or {}).get(build, build)
+    release_of = {build: (nights.releases or {}).get(build, build) for _, had in order for build in had}
+    for n, build in sorted({(n, build) for _, had in order for build, n in had.items()},
+                           key=lambda turn: (turn[0], newest_first(turn[1], release_of[turn[1]]))):
+        release = release_of[build]
         for f in [f for f, had in order if had.get(build) == n]:
             more = {**out, f: out[f] - {build}}
             if served.get(release, n) < n:
