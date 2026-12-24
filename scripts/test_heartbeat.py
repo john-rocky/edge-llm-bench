@@ -111,6 +111,17 @@ class Checkout(unittest.TestCase):
     def commits(self):
         return int(self.run_git(self.origin, "rev-list", "--count", REF))
 
+    def wait_for_send(self):
+        """The sender can still write into the checkout after the commit is visible."""
+        log = self.logs / "heartbeat.log"
+        end = time.monotonic() + 60
+        while time.monotonic() < end:
+            if log.exists() and "\n" in (line := log.read_text()):
+                self.assertIn("\tsent: ", line)
+                return
+            time.sleep(0.1)
+        self.fail(f"no completed send in {log}")
+
     def at_push(self, body):
         """A hook of this computer that does BODY when the heartbeat's branch is pushed, and nothing for main."""
         hook = self.top / ".git" / "hooks" / "pre-push"
@@ -265,9 +276,7 @@ class WhatItSays(Checkout):
         self.night(ago(hours=3))
         p = subprocess.run([sys.executable, str(scripts / "night_report_guard.py")], cwd=self.top, capture_output=True, text=True, timeout=100)
         self.assertNotEqual(p.returncode, 0)
-        end = time.monotonic() + 60
-        while self.commits() == 1 and time.monotonic() < end:
-            time.sleep(0.1)
+        self.wait_for_send()
         self.assertEqual((self.outside()["night_started"], self.outside()["check_ended"]),
                          ((self.logs / job.NIGHT_BEGAN).read_text().strip(), "-"))
 
@@ -439,10 +448,7 @@ class InNobodysWay(Checkout):
         self.assertTrue((self.logs / "morning" / "FAILED").exists())
         self.assertEqual(self.commits(), 1)
         self.timing(holds=False)
-        log, end = self.logs / "heartbeat.log", time.monotonic() + 60
-        while not (log.exists() and "\n" in log.read_text()) and time.monotonic() < end:
-            time.sleep(0.1)
-        self.assertIn("\tsent: ", log.read_text())      # its last act: nothing is written into this folder any more when it is taken away
+        self.wait_for_send()
         self.assertEqual(self.outside()["night_started"], (self.logs / job.NIGHT_BEGAN).read_text().strip())
 
     def test_a_timing_run_that_died_holds_nothing(self):
