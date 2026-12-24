@@ -17,8 +17,7 @@ ZONE = datetime.timedelta(hours=14)
 SLACK = datetime.timedelta(minutes=30)
 APPLE = ("mac", "ios", "iphone")
 MARKS = frozenset({"too-few-passes", "no-first-pass", "sitting-span"})
-# How many times a number may be its cell's last one on the same build, up or down. Of 992 pairs of neighbouring sittings of one
-# cell and build in this repository 13 numbers lie further apart, in 8 of 151 sittings (2026-12-23).
+# Limit the ratio between neighbouring sittings of the same cell and build in either direction.
 MOVED = 1.25
 # Use changed.place_limit on Android phones. Clamp the threshold between MOVED's percentage and PHONE_MOVED.
 PHONE_MOVED = 50.0

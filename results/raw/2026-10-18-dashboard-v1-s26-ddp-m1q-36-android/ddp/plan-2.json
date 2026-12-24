@@ -13,7 +13,7 @@
           "backend": "cpu",
           "cooldown": "300",
           "file": "qwen3_4b_mixed_int4.litertlm",
-          "exclude-on": "pixel8a:pixel8a-model-over-size-limit"
+          "exclude-on": "pixel8a:pixel8a-8gb-4b-class-does-not-fit-swap-thrash"
         }
       },
       "cellId": "litert-lm-cpu litert-community/Qwen3-4B short-chat context-tokens=default file=qwen3_4b_mixed_int4.litertlm",
@@ -187,7 +187,7 @@
           "backend": "gpu",
           "cooldown": "300",
           "file": "qwen3_4b_mixed_int4.litertlm",
-          "exclude-on": "pixel8a:pixel8a-model-over-size-limit"
+          "exclude-on": "pixel8a:pixel8a-8gb-4b-class-does-not-fit-swap-thrash"
         }
       },
       "cellId": "litert-lm-gpu litert-community/Qwen3-4B short-chat context-tokens=default file=qwen3_4b_mixed_int4.litertlm",
@@ -362,7 +362,7 @@
           "cooldown": "300",
           "file": "qwen3_4b_mixed_int4.litertlm",
           "context-tokens": "2048",
-          "exclude-on": "pixel8a:pixel8a-model-over-size-limit"
+          "exclude-on": "pixel8a:pixel8a-8gb-4b-class-does-not-fit-swap-thrash"
         }
       },
       "cellId": "litert-lm-cpu litert-community/Qwen3-4B long-context-1024-gen256 context-tokens=2048 file=qwen3_4b_mixed_int4.litertlm",
@@ -537,7 +537,7 @@
           "cooldown": "300",
           "file": "qwen3_4b_mixed_int4.litertlm",
           "context-tokens": "2048",
-          "exclude-on": "pixel8a:pixel8a-model-over-size-limit"
+          "exclude-on": "pixel8a:pixel8a-8gb-4b-class-does-not-fit-swap-thrash"
         }
       },
       "cellId": "litert-lm-gpu litert-community/Qwen3-4B long-context-1024-gen256 context-tokens=2048 file=qwen3_4b_mixed_int4.litertlm",
@@ -711,7 +711,7 @@
           "backend": "cpu",
           "cooldown": "300",
           "file": "gemma-4-E4B-it.litertlm",
-          "exclude-on": "pixel8a:pixel8a-model-over-size-limit"
+          "exclude-on": "pixel8a:pixel8a-8gb-4b-class-does-not-fit-swap-thrash"
         }
       },
       "cellId": "litert-lm-cpu litert-community/gemma-4-E4B-it-litert-lm short-chat context-tokens=default file=gemma-4-E4B-it.litertlm",
@@ -885,7 +885,7 @@
           "backend": "gpu",
           "cooldown": "300",
           "file": "gemma-4-E4B-it.litertlm",
-          "exclude-on": "pixel8a:pixel8a-model-over-size-limit"
+          "exclude-on": "pixel8a:pixel8a-8gb-4b-class-does-not-fit-swap-thrash"
         }
       },
       "cellId": "litert-lm-gpu litert-community/gemma-4-E4B-it-litert-lm short-chat context-tokens=default file=gemma-4-E4B-it.litertlm",
@@ -1060,7 +1060,7 @@
           "cooldown": "300",
           "file": "gemma-4-E4B-it.litertlm",
           "context-tokens": "2048",
-          "exclude-on": "pixel8a:pixel8a-model-over-size-limit"
+          "exclude-on": "pixel8a:pixel8a-8gb-4b-class-does-not-fit-swap-thrash"
         }
       },
       "cellId": "litert-lm-cpu litert-community/gemma-4-E4B-it-litert-lm long-context-1024-gen256 context-tokens=2048 file=gemma-4-E4B-it.litertlm",
@@ -1235,7 +1235,7 @@
           "cooldown": "300",
           "file": "gemma-4-E4B-it.litertlm",
           "context-tokens": "2048",
-          "exclude-on": "pixel8a:pixel8a-model-over-size-limit"
+          "exclude-on": "pixel8a:pixel8a-8gb-4b-class-does-not-fit-swap-thrash"
         }
       },
       "cellId": "litert-lm-gpu litert-community/gemma-4-E4B-it-litert-lm long-context-1024-gen256 context-tokens=2048 file=gemma-4-E4B-it.litertlm",

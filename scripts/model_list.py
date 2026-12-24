@@ -2161,7 +2161,7 @@ def pinned_lines(text: str) -> list[str]:
 
 
 def part_hours(rows: list[str], key: str) -> float:
-    """What the rows take on a phone: each launch at its length in that phone's logs (PHONE_WEEK); one with none at the
+    """What the rows take on a phone: each launch at its length in PHONE_WEEK; one with none at the
     phone's typical one, and its cooldown over the usual 120 s; a llama-bench row is two launches a run."""
     import hold_eta
     known = json.loads(PHONE_WEEK.read_text(encoding="utf-8"))["lengths"][key]["launches"]

@@ -3,7 +3,7 @@
 that measures it now.
 
   ./bench where <model> <device> [runtime] [more words] [--all]
-  ./bench where Qwen3-0.6B "Pixel 8a" litert-lm-cpu
+  ./bench where Qwen3-0.6B "Galaxy S26" litert-lm-cpu
   ./bench where results/raw/<campaign>/.../<record>.json
 
 The words may name the model, the device, the runtime, CPU or GPU, the task and the file, in any order; every word has to
@@ -219,7 +219,7 @@ def find(args, rows, keys):
         return exact, ""
     wanted = {word: set(tokens(word)) for word in args if tokens(word)}
     if not wanted:
-        return [], "Say at least a model and a device, for example: ./bench where Qwen3-0.6B \"Pixel 8a\""
+        return [], "Say at least a model and a device, for example: ./bench where Qwen3-0.6B \"Galaxy S26\""
     fields = {r: r.fields(keys) for r in rows}
     known = {r: {t for texts in kinds.values() for text in texts for t in tokens(text)} for r, kinds in fields.items()}
     hits = [r for r in rows if set().union(*wanted.values()) <= known[r]]

@@ -2,9 +2,9 @@
 public form that the number was not measured in, None where no line of the table gives a gain for its model and task. The tables, the
 weekly page, its digest and ./bench compare all read it here. check_fastest_forms.py describes the columns and holds the lists and the records against them.
 
-A form counts as faster where somebody measured it or its maker says so. A line that nobody has measured ("not measured"), a gain that is only a
-bound ("<1.95" in `times`), a form that was tried and is not faster ("slower"), and a release that is only newer give a number no note, and
-without the table there is none."""
+A form counts as faster where a published measurement or the maker says so. A line without a measurement ("not measured"),
+a bound ("<1.95" in `times`), a form tried without a gain ("slower") and a newer release alone give a number no note.
+Without the table there is none."""
 import collections
 import csv
 import datetime

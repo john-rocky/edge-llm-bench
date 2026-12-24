@@ -13,7 +13,7 @@
           "backend": "cpu",
           "cooldown": "300",
           "file": "qwen3_4b_mixed_int4.litertlm",
-          "exclude-on": "pixel8a:pixel8a-model-over-size-limit"
+          "exclude-on": "pixel8a:pixel8a-8gb-4b-class-does-not-fit-swap-thrash"
         }
       },
       "cellId": "litert-lm-cpu litert-community/Qwen3-4B short-chat context-tokens=default file=qwen3_4b_mixed_int4.litertlm",

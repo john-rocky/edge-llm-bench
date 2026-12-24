@@ -59,13 +59,10 @@ import time
 
 from cell_gate import fell
 
-# A phone that has cut its CPU clock can take several times as long for the same row. Most launches end within two minutes:
-# LIMIT_MIN_S leaves them that room, so that a hot phone is not taken for a hang. LIMIT_MAX_S is run_cell.py's own limit for any
-# launch. LIMIT_MIN_LONG_S: 6 of 330 llama.cpp launches of long-context-1024-gen256 (2026-10-26 to 12-23) took 657 to 1,029 s
-# and ended well, four of them on a row whose best launch of that sitting took 36 to 104 s. No LiteRT-LM launch has taken ten
-# minutes since 2026-08-17, the 30-minute endurance runs apart.
+# Give a throttled phone time to finish. Scale the timeout with the pinned reply and allow
+# a higher minimum for llama.cpp on long inputs. LIMIT_MAX_S caps the wait per reply.
 LIMIT_FACTOR, LIMIT_MIN_S, LIMIT_MIN_LONG_S, LIMIT_MAX_S = 4, 600, 1200, 1800
-# what the first launches of all rows of a LiteRT-LM sitting took beyond the later ones: 228 s at most (since 2026-10-01)
+# All builds share the allowance for extra time spent on slow launches.
 SLOW_BUDGET_S = 1800        # of one night, and of one day, for all builds and lists
 SLOW_TIMES, ENOUGH = 2, 3
 DAY = 9, 20                 # a sitting that starts from 09:00 until 20:00 is one by day (period_of)

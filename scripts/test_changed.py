@@ -233,8 +233,8 @@ class Verdict(unittest.TestCase):
             changed.nights(["2099-01-01", "2099-01-02"])            # a day does not say how far two nights lie apart
 
     def test_a_loss_and_a_rise_of_one_size_are_one_swing(self):
-        self.assertEqual([round(changed.swing(*x), 1) for x in ((side(100), side(158)), (side(158), side(100)), (side(100), side(100)))], [58, 58, 0])
-        for limit in (5, 7, 33, 57.9, 99.9):
+        self.assertEqual([round(changed.swing(*x), 1) for x in ((side(100), side(150)), (side(150), side(100)), (side(100), side(100)))], [50, 50, 0])
+        for limit in (5, 7, 33, 50, 99.9):
             for more in (-0.5, 0.1 if limit == 5 else 0.5):
                 low, high = side(100), side(100 + limit + more)
                 called = [changed.judged([(night(1), *x)], limit)["sign"] for x in ((low, high), (high, low))]

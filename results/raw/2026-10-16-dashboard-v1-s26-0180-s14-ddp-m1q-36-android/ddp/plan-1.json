@@ -13,7 +13,7 @@
           "backend": "gpu",
           "cooldown": "300",
           "file": "gemma-4-E4B-it.litertlm",
-          "exclude-on": "pixel8a:pixel8a-model-over-size-limit"
+          "exclude-on": "pixel8a:pixel8a-8gb-4b-class-does-not-fit-swap-thrash"
         }
       },
       "cellId": "litert-lm-gpu litert-community/gemma-4-E4B-it-litert-lm short-chat context-tokens=default file=gemma-4-E4B-it.litertlm",

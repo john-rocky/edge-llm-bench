@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """How long the job takes a phone's list to be when a log is older than its launches' second reply (scripts/hold_eta.py). The
-number of replies and the rest between them are android/bench/run_cell.py's; the lengths are of logs from 2026-12-08 to 12-22.
-No phone.
+number of replies and the rests follow android/bench/run_cell.py. The example logs are synthetic. No phone.
 
   python3 scripts/test_launch_replies.py
 """
@@ -77,9 +76,8 @@ class Lists(unittest.TestCase):
             self.assertEqual(sitting.length((label, 1), {}, st), took, row)
 
     def test_the_rest_after_a_launch_is_the_next_rows(self):
-        # the Galaxy S26's list a: 350 s of Qwen3 1.7B are 50 of work, then the 300 s the next row asks for; 310 s before a row
-        # with 120 are 190 of work
-        # (a row that this phone leaves out is not the next one)
+        # The skipped row sets no rest. Of 350 seconds, 300 are rest before the next row.
+        # Of 192 seconds, 120 are rest.
         rows = [f"llama.cpp unsloth/Qwen3-1.7B-GGUF {LONG} file=x.gguf", f"llama.cpp m/A {LONG} file=z.gguf cooldown=60 exclude-on=s26:no-room",
                 f"llama.cpp unsloth/gemma-4-E2B-it-GGUF {LONG} file=y.gguf cooldown=300"]
         labels = [f"llama.cpp {m} {LONG}" for m in ("unsloth/Qwen3-1.7B-GGUF", "unsloth/gemma-4-E2B-it-GGUF")]
@@ -111,30 +109,30 @@ class Lists(unittest.TestCase):
         """Compare a native list with a single-reply anchor and a text list with extra replies on the CPU."""
         native = [f"{rt} native-benchmark-1024x256 {more}" for rt, more in (
             (f"litert-lm {Q17}", "backend=cpu"), ("llama.cpp unsloth/Qwen3-1.7B-GGUF", "file=x.gguf"))]
-        lengths = {"llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat|3": 369, f"litert-lm/cpu {Q17} native-benchmark-1024x256|1": 190,
+        lengths = {"llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat|3": 360, f"litert-lm/cpu {Q17} native-benchmark-1024x256|1": 190,
                    "llama.cpp unsloth/Qwen3-1.7B-GGUF native-benchmark-1024x256|1": 400}
-        whole = 60 + 369 + 3 * (190 + 400)          # a minute before its first launch
+        whole = 60 + 360 + 3 * (190 + 400)          # a minute before its first launch
         st, sitting = self.plan([ANCHOR, *native], lengths, rounds=whole)
         self.assertEqual(sitting.start_length(st), whole)
         text = [f"litert-lm {Q17} short-chat backend=cpu", f"litert-lm {Q17} {LONG} backend=cpu context-tokens=2048",
                 "llama.cpp unsloth/Qwen3-1.7B-GGUF short-chat file=x.gguf"]
-        lengths = {f"litert-lm/cpu {Q17} short-chat|1": 204, f"litert-lm/cpu {Q17} {LONG}|1": 196, "llama.cpp unsloth/Qwen3-1.7B-GGUF short-chat|1": 134}
-        whole = 60 + 3 * (204 + 196 + 134)
-        added = 3 * ((84 + 120) + 120 + (14 + 120))
+        lengths = {f"litert-lm/cpu {Q17} short-chat|1": 180, f"litert-lm/cpu {Q17} {LONG}|1": 210, "llama.cpp unsloth/Qwen3-1.7B-GGUF short-chat|1": 150}
+        whole = 60 + 3 * (180 + 210 + 150)
+        added = 3 * ((60 + 120) + 120 + (30 + 120))
         cache = 0       # LiteRT-LM's goes by the context, and the short chat names the long prompt's now
         st, sitting = self.plan(text, lengths, rounds=whole)
         self.assertEqual(sitting.start_length(st), whole + added + cache)
         # after its first run with two replies the log has it all
-        st, sitting = self.plan(text, dict(zip(lengths, (408, 316, 268))), passes=2, rounds=whole + added + cache)
+        st, sitting = self.plan(text, dict(zip(lengths, (360, 330, 300))), passes=2, rounds=whole + added + cache)
         self.assertEqual(sitting.start_length(st), whole + added + cache)
         # another list has run one of its rows since, with two replies: the older run of this list lacks no more than it did
         st, sitting = self.plan(text, lengths, rounds=whole)
         name = f"litert-lm/cpu {Q17} short-chat|1"
-        sitting.hist["launches"][name], sitting.hist["replies"][name] = [408.0, 204.0], [2, 1]
+        sitting.hist["launches"][name], sitting.hist["replies"][name] = [360.0, 180.0], [2, 1]
         self.assertEqual(sitting.start_length(st), whole + added)       # and its cache is there now
         # and a row that came new into the list since is added with its replies
         had = {k: 3 for k in list(lengths)[:2]}
-        st, sitting = self.plan(text, lengths, rounds=whole - 3 * 134, runs=had)
+        st, sitting = self.plan(text, lengths, rounds=whole - 3 * 150, runs=had)
         self.assertEqual(sitting.start_length(st), whole + added + cache)
 
     def test_hours_written_by_hand(self):

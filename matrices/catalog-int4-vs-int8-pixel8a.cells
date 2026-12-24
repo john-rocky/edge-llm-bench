@@ -1,9 +1,6 @@
 # int4-vs-int8 GPU pairs, Pixel 8a (Mali) copy of
 # catalog-int4-vs-int8-android.cells (same rows; the device is the runner env).
-# Written 2026-09-13 while the phone was not attached to the bench host (the
-# rows were carried as exclude=device-not-attached for two hours); the phone came
-# back the same evening and the rows ran as they stand. Reboot first when uptime
-# exceeds 2 h (devices/pixel-8a.md; the sitting driver does it under the hold):
+# To repeat the original procedure, reboot manually if uptime exceeds 2 h.
 #
 #   BENCH_ANDROID_SERIAL=<serial> BENCH_CPU_MASK=f0 ./bench matrix matrices/catalog-int4-vs-int8-pixel8a.cells --platform android --campaign <date>-catalog-int4-vs-int8-pixel8a
 #

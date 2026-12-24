@@ -661,9 +661,9 @@
           "backend": "cpu",
           "cooldown": "300",
           "file": "qwen3_4b_mixed_int4.litertlm",
-          "exclude-on": "pixel8a:pixel8a-model-over-size-limit"
+          "exclude-on": "pixel8a:pixel8a-8gb-4b-class-does-not-fit-swap-thrash"
         },
-        "row": "android litert-lm litert-community/Qwen3-4B short-chat backend=cpu cooldown=300 file=qwen3_4b_mixed_int4.litertlm exclude-on=pixel8a:pixel8a-model-over-size-limit"
+        "row": "android litert-lm litert-community/Qwen3-4B short-chat backend=cpu cooldown=300 file=qwen3_4b_mixed_int4.litertlm exclude-on=pixel8a:pixel8a-8gb-4b-class-does-not-fit-swap-thrash"
       },
       "cellId": "litert-lm-cpu litert-community/Qwen3-4B short-chat context-tokens=default file=qwen3_4b_mixed_int4.litertlm",
       "stem": "litert-lm-cpu_litert-community_Qwen3-4B_short-chat",
@@ -824,9 +824,9 @@
           "engine-build": "v0.19.0-pregpu",
           "cooldown": "300",
           "file": "qwen3_4b_mixed_int4.litertlm",
-          "exclude-on": "pixel8a:pixel8a-model-over-size-limit"
+          "exclude-on": "pixel8a:pixel8a-8gb-4b-class-does-not-fit-swap-thrash"
         },
-        "row": "android litert-lm litert-community/Qwen3-4B short-chat backend=gpu engine-build=v0.19.0-pregpu cooldown=300 file=qwen3_4b_mixed_int4.litertlm exclude-on=pixel8a:pixel8a-model-over-size-limit"
+        "row": "android litert-lm litert-community/Qwen3-4B short-chat backend=gpu engine-build=v0.19.0-pregpu cooldown=300 file=qwen3_4b_mixed_int4.litertlm exclude-on=pixel8a:pixel8a-8gb-4b-class-does-not-fit-swap-thrash"
       },
       "cellId": "litert-lm-gpu litert-community/Qwen3-4B short-chat context-tokens=default file=qwen3_4b_mixed_int4.litertlm",
       "stem": "litert-lm-gpu_litert-community_Qwen3-4B_short-chat",
@@ -987,9 +987,9 @@
           "cooldown": "300",
           "file": "qwen3_4b_mixed_int4.litertlm",
           "context-tokens": "2048",
-          "exclude-on": "pixel8a:pixel8a-model-over-size-limit"
+          "exclude-on": "pixel8a:pixel8a-8gb-4b-class-does-not-fit-swap-thrash"
         },
-        "row": "android litert-lm litert-community/Qwen3-4B long-context-1024-gen256 backend=cpu cooldown=300 file=qwen3_4b_mixed_int4.litertlm context-tokens=2048 exclude-on=pixel8a:pixel8a-model-over-size-limit"
+        "row": "android litert-lm litert-community/Qwen3-4B long-context-1024-gen256 backend=cpu cooldown=300 file=qwen3_4b_mixed_int4.litertlm context-tokens=2048 exclude-on=pixel8a:pixel8a-8gb-4b-class-does-not-fit-swap-thrash"
       },
       "cellId": "litert-lm-cpu litert-community/Qwen3-4B long-context-1024-gen256 context-tokens=2048 file=qwen3_4b_mixed_int4.litertlm",
       "stem": "litert-lm-cpu_litert-community_Qwen3-4B_long-context-1024-gen256__ctx2048_file603f2522a496602ec0d73d9fe7963848e8e66616addc2f5e982ec91b4be07010",
@@ -1151,9 +1151,9 @@
           "cooldown": "300",
           "file": "qwen3_4b_mixed_int4.litertlm",
           "context-tokens": "2048",
-          "exclude-on": "pixel8a:pixel8a-model-over-size-limit"
+          "exclude-on": "pixel8a:pixel8a-8gb-4b-class-does-not-fit-swap-thrash"
         },
-        "row": "android litert-lm litert-community/Qwen3-4B long-context-1024-gen256 backend=gpu engine-build=v0.19.0-pregpu cooldown=300 file=qwen3_4b_mixed_int4.litertlm context-tokens=2048 exclude-on=pixel8a:pixel8a-model-over-size-limit"
+        "row": "android litert-lm litert-community/Qwen3-4B long-context-1024-gen256 backend=gpu engine-build=v0.19.0-pregpu cooldown=300 file=qwen3_4b_mixed_int4.litertlm context-tokens=2048 exclude-on=pixel8a:pixel8a-8gb-4b-class-does-not-fit-swap-thrash"
       },
       "cellId": "litert-lm-gpu litert-community/Qwen3-4B long-context-1024-gen256 context-tokens=2048 file=qwen3_4b_mixed_int4.litertlm",
       "stem": "litert-lm-gpu_litert-community_Qwen3-4B_long-context-1024-gen256__ctx2048_file603f2522a496602ec0d73d9fe7963848e8e66616addc2f5e982ec91b4be07010",

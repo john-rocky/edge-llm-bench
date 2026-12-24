@@ -3,9 +3,8 @@ folders of the same form (NN-<kind>-<build>.txt) and the bench's campaign folder
 
 A launch keeps what its log says about the state it ran in, because two builds in two states are not a comparison of
 two builds: whether the engine's caches were built in this launch or loaded, where the GPU accelerator came from, which
-CPU kernels ran, how many tokens went in and came out. On 2026-11-07 a phone read one release 21 % slower than the one
-before it, in turns, in one hold; the older release had compiled its GPU programs in every launch and the newer one had
-loaded them from its cache, and with the state alike the two were equal.
+CPU kernels ran, how many tokens went in and came out. A release that compiles its GPU programs in every launch and one
+that loads them from its cache can differ in speed for that reason alone.
 """
 import datetime
 import glob
