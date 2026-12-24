@@ -98,7 +98,7 @@ def reconcile(campaign, last=False, catalog=None):
         # ResultStore's timestamp is UTC ISO8601 at whole-second precision.
         # Require the cell, launch interval, and per-call index; counts for
         # unrelated or earlier captures cannot satisfy a missing run.
-        present = set()
+        present, peers = set(), []
         for _, row in records:
             conditions = row.get("conditions", {})
             run = conditions.get("run")
@@ -107,6 +107,7 @@ def reconcile(campaign, last=False, catalog=None):
                     and (not device_id or row.get("device", {}).get("modelIdentifier") == device_id)
                     and conditions.get("runs") == runs and isinstance(run, int) and 1 <= run <= runs):
                 present.add(run)
+                peers.append(row)
         print(f"NATIVE_PULL {label} records={len(present)}/{runs} missing={runs - len(present)}")
         path = campaign / log
         if path not in consoles:
@@ -122,6 +123,19 @@ def reconcile(campaign, last=False, catalog=None):
                 by_run[int(f["run"])].append((i, rec))
 
         like, identity_sources = fallback_identity(records, arm, model, device_id, catalog or {})
+        # Only siblings of this launch can attest to the bytes the missing call used.
+        identities = {(r["model"].get("hfRepoId"), record_conditions.file_name(r),
+                       r.get("modelRevision"), r["model"].get("sha256")) for r in peers}
+        if device_id and len(identities) == 1:
+            repo, filename, revision, digest = identities.pop()
+            if repo:
+                like["model"]["hfRepoId"] = repo
+            if filename:
+                like["model"]["primaryFile"] = filename
+            if revision:
+                like["modelRevision"] = revision
+            if digest:
+                like["model"]["sha256"] = digest
         family = arm.removesuffix("-cpu")
         entry = "--litert-native-benchmark" if legacy else f"--task {task}"
         instrument = f"{INSTRUMENT[family]} via BenchmarkApp {entry}"
@@ -155,7 +169,9 @@ def reconcile(campaign, last=False, catalog=None):
                     del row[key]
             if row["model"].get("file") is None:
                 row["model"].pop("file", None)
-            record_conditions.fill(row, None, None, *record_conditions.on_the_hub(row))
+            identity = ((row["model"]["sha256"], "same launch") if row["model"].get("sha256")
+                        else record_conditions.on_the_hub(row))
+            record_conditions.fill(row, None, None, *identity)
             gaps = [key for key, value in (("engineVersion", row.get("engineVersion")),
                     ("model.quantization", row["model"].get("quantization")),
                     ("device.modelIdentifier", device_id)) if not value]

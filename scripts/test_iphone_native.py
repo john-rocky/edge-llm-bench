@@ -192,6 +192,8 @@ class AttachedNative(unittest.TestCase):
                                   metrics=dict(coldRun=i == 1, promptTokenCount=1024, generatedTokenCount=256,
                                                promptTokensPerSecond=1700+i, decodeTokensPerSecond=60+i))
                     if i == 1:
+                        record["model"].update(hfRepoId="org/files", primaryFile="m.bin", sha256="d" * 64)
+                        record["modelRevision"] = "a" * 40
                         path.write_text(json.dumps(record))
                     else:
                         originals.append((path, record))
@@ -205,6 +207,8 @@ class AttachedNative(unittest.TestCase):
             for data in fallbacks.values():
                 row = json.loads(data)
                 self.assertEqual(row["engineVersion"], "pin-" + row["runtime"])
+                self.assertEqual((row["model"]["hfRepoId"], row["model"]["file"], row["modelRevision"], row["model"]["sha256"]),
+                                 ("org/files", "m.bin", "a" * 40, "d" * 64))
                 self.assertEqual(row["conditions"]["run"], 2)
                 self.assertEqual(row["conditions"]["passState"], "after a full pass")
                 one = row["runtime"].startswith("litert-lm")

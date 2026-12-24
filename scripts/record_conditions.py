@@ -288,7 +288,15 @@ def fill_in_order(records, sha_of, runs=None):
         key = (record["runtime"], record["model"].get("hfRepoId"), file_name(record), record.get("modelRevision"))
         if key not in shas:
             shas[key] = sha_of(record)
+        # A later pull can insert an earlier reply. Recompute only numbers we inferred.
+        provenance = record.get("provenance") or {}
+        conditions = record.get("conditions") or {}
+        if provenance.get("runSource") == "coldRun order":
+            conditions.pop("run", None)
+        inferred = run and not cold and not runs and "run" not in conditions and not isinstance(conditions.get("trial"), int)
         fill(record, run, runs, *shas[key])
+        if inferred:
+            record["provenance"]["runSource"] = "coldRun order"
 
 
 def new_form(record):

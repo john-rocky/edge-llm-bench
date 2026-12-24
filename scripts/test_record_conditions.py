@@ -121,6 +121,17 @@ class New(Folders):
         rc.fill_folder(folder)
         self.assertEqual((folder / "a.json").stat().st_mtime_ns, stamp)   # a second pull changes nothing
 
+    def test_a_late_pull_renumbers_only_inferred_runs(self):
+        for name in ("a", "c", "d", "b"):
+            r = record("mlx-swift", cold=name == "a", file="", at=name)
+            if name == "d":
+                r["conditions"] = {"run": 7}
+            (self.home / f"{name}.json").write_text(json.dumps(r))
+            rc.fill_folder(self.home)
+        rc.fill_folder(self.home)
+        rows = [json.loads(p.read_text()) for p in sorted(self.home.glob("*.json"))]
+        self.assertEqual([r["conditions"]["run"] for r in rows], [1, 2, 3, 7])
+
     def test_the_hub_is_asked_for_a_file_no_list_and_no_cache_has(self):
         with mock.patch.object(rc, "ask_hub", return_value="b" * 64) as ask:
             self.assertEqual(rc.on_the_hub(record()), ("b" * 64, "commit"))
