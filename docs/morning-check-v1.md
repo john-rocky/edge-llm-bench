@@ -14,6 +14,8 @@ before still stands)` or `nothing new for a person`. Then three things, in this 
 2. **What the night measured**: the night in one line, its parts, how each device stands in the week, the nights without a
    hand. The whole parts of one state share a line (`whole, on main: s26 t, a; pixel8a b1`), and so do those that go on by
    themselves (`not whole, and taken up again by itself: ...`). A part that waits for a person keeps its own.
+   Where the checkout has `scripts/public_files.py`, its line follows: for how many of the files that a number ran it is written
+   down where they can be fetched (`not read` when it breaks or takes longer than 20 seconds).
 3. **The rest**, folded away (`<details>`): nothing in it is needed in the morning, and nothing is left out of it.
 
 Each part of the night, as it stands in the rest under "2. Ran":

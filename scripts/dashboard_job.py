@@ -9027,6 +9027,65 @@ def save_sent_ahead(key, data):
     os.replace(tmp, path)
 
 
+PUBLIC_FILES_S = 240        # for all questions of one evening
+PUBLIC_FILES = """import sys
+sys.path.insert(0, sys.argv[1] + "/scripts")
+import public_files
+public_files.TABLE = sys.argv[2]
+sys.exit(public_files.main(["--refresh"]))
+"""
+
+
+def public_files_waiting():
+    """The lines of logs/dashboard-job/public-files.tsv (ask_public_files) for files that the table in git has no line for. A line of git's stands for one that waits
+    when it has its sha256, one of the names of its record (run_as; the script refuses a table that has a name twice), or its name in its repository ("-": in none, and the name alone says nothing)."""
+    table, copy = ([ln.split("\t") for ln in read_lines(os.path.join(*x))] for x in ((ROOT, "models", "public-files.tsv"), (LOG_DIR, "public-files.tsv")))
+    names = lambda x: set(x[6].split(", ")) - {"-"} if len(x) > 6 else set()        # noqa: E731
+    sums, files, records = {x[0] for x in table} - {"-"}, {tuple(x[:3]) for x in table if x[2:3] != ["-"]}, set().union(*map(names, table))
+    return ["\t".join(x) for x in copy if x[0] not in sums and tuple(x[:3]) not in files and not names(x) & records]
+
+
+def ask_public_files(limit=PUBLIC_FILES_S):
+    """Once a day, behind an evening step: where can the files behind the newest numbers be fetched? scripts/public_files.py asks the Hugging Face Hub, where
+    this checkout has it. Its table is in git, and a night's commit holds records and the summary alone: it works on a copy, logs/dashboard-job/public-files.tsv,
+    and what is new waits there for a commit of its own. It holds nothing up: no answer in `limit` seconds, a timing run on this computer or any fault is a line
+    in the log, what had come by then stays, and the next phone's evening step asks for the rest."""
+    copy = os.path.join(LOG_DIR, "public-files.tsv")
+    new = f"{copy}.{os.getpid()}"       # the phones' evening steps begin in the same minute
+    try:
+        if not os.path.exists(os.path.join(ROOT, "scripts", "public_files.py")) or (
+                os.path.exists(copy) and datetime.date.fromtimestamp(os.path.getmtime(copy)) == datetime.date.today()):
+            return
+        if timing_run_file() and adb_throttle.TimingRun(timing_run_file()).on():
+            log("where the model files can be fetched is not asked now: a timing run uses this computer; the next evening step asks")
+            return
+        with open(os.path.join(ROOT, "models", "public-files.tsv"), encoding="utf-8") as fh:
+            text = fh.read()
+        with open(new, "w", encoding="utf-8") as fh:
+            fh.write(text + "".join(f"{ln}\n" for ln in public_files_waiting()))
+        why = said = ""
+        try:
+            r = subprocess.run([sys.executable, "-c", PUBLIC_FILES, ROOT, new], cwd=ROOT, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=limit)
+            said = one_line(r.stdout, 300).replace(os.path.basename(new), os.path.basename(copy))
+            why = "" if not r.returncode else one_line((r.stderr or r.stdout).strip().rpartition("\n")[2], 200) or f"exit {r.returncode}"
+        except subprocess.TimeoutExpired:
+            why = f"no answer in {limit} s"
+        with open(new, encoding="utf-8") as fh:
+            text = fh.read()
+        if text.endswith("\n") and len({ln.count("\t") for ln in text.splitlines()}) == 1:       # not cut in the middle of a line
+            os.utime(new, (0, 0) if why else None)
+            os.replace(new, copy)
+        n = len(public_files_waiting())
+        log((f"WARN where the model files can be fetched was not asked to the end ({why}); the next evening step asks again" if why else
+             f"where the model files can be fetched: {said}")
+            + (f"; {n} new line{' waits' if n == 1 else 's wait'} in logs/dashboard-job/public-files.tsv for a commit of {'its' if n == 1 else 'their'} own" if n else ""))
+    except Exception as e:  # noqa: BLE001 - the evening step is done, and nothing here is worth its exit code
+        log(f"WARN where the model files can be fetched was not asked ({type(e).__name__}: {one_line(str(e), 200)}); the next evening step asks again")
+    finally:
+        if os.path.exists(new):
+            os.remove(new)
+
+
 def evening_send(schedule, args):
     """The evening step of a phone's own firing (`auto --only <key> --evening-send`, §13) -> exit code. Inside
     schedule.json evening_send it sends the side builds and the model files the runs expected tonight (night_runs,
@@ -10012,6 +10071,8 @@ def main():
             ledger({"started": at, "ended": time.strftime("%F %T"), "device": args.only, "campaign": "", "verdict": "EVENING",
                     "reason": f"evening send exit {code}", "exit": code, "attempt": 1,
                     "minutes": round((datetime.datetime.now() - args.started_at).total_seconds() / 60, 1)})
+        if not args.dry_run:
+            ask_public_files()
         return code
     schedule = schedule_at(schedule, args.started_at)
     if args.day_waits:

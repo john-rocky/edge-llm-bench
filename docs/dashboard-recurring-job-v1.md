@@ -2462,6 +2462,11 @@ ok; beside v9.9.9: 7 of 8 lines, 1 line with launches that failed (FAILURES.txt)
 timeout; t was cut at its time limit while litert-lm/cpu <model id> short-chat (02:33:44) ran
 ```
 
+Once a day, behind the first evening step that gets to it, the job asks where the model files behind the newest numbers can be
+fetched (`scripts/public_files.py --refresh`, in a checkout that has it; four minutes at most, not while a timing run uses this
+computer). It writes on a copy of the table, `logs/dashboard-job/public-files.tsv`: the table itself is in git, and a night's commit
+holds records and the summary alone. The morning check says how many new lines wait there. A fault is a line in the evening's log.
+
 A line of the evening step has the verdict `EVENING` and exit 0:
 
 ```

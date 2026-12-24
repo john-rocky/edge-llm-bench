@@ -2008,18 +2008,59 @@ def ask_upstream(probes):
         return lambda: {"again": ["not looked at: this checkout has no scripts/check_again.py yet"]}
     said, end = tempfile.TemporaryFile("w+", encoding="utf-8", errors="replace"), time.monotonic() + UPSTREAM_S
     p = subprocess.Popen([sys.executable, "-c", UPSTREAM, ROOT, str(UPSTREAM_S + 5)], cwd=ROOT, stdin=subprocess.DEVNULL, stdout=said, stderr=subprocess.STDOUT, start_new_session=True)
+PUBLIC_FILES = os.path.join(ROOT, "scripts", "public_files.py")       # says for which files behind the numbers it is written down where anybody can fetch them
+PUBLIC_FILES_S = 20
+FILES_WAIT_DAYS = 14        # what an evening step found and no commit took for so long: the line says so
+
+
+def beside(argv, limit):
+    """Starts a program the sheet does not wait for -> a function that gives (its lines, its exit code, "" or why there is none), `limit` seconds after the start at the latest."""
+    said, end = tempfile.TemporaryFile("w+", encoding="utf-8", errors="replace"), time.monotonic() + limit
+    p = subprocess.Popen(argv, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=said, stderr=subprocess.STDOUT, start_new_session=True)
 
     def answer():
         why = ""
         try:
             p.wait(max(0.1, end - time.monotonic()))
         except subprocess.TimeoutExpired:
-            why = f"no answer in {UPSTREAM_S} s"
+            why = f"no answer in {limit} s"
             os.killpg(p.pid, signal.SIGKILL)        # what it started too
             p.wait()
         said.seek(0)
-        lines, got = said.read().splitlines(), {}
+        lines = said.read().splitlines()
         said.close()
+        return lines, p.returncode, why
+    return answer
+
+
+def ask_public_files(probes):
+    """-> a function that gives the last line of `scripts/public_files.py --check` ("N of M files ..."), "" where this checkout has no such script."""
+    if probes.given is not None or not os.path.exists(PUBLIC_FILES):
+        return lambda: (probes.given or {}).get("public_files") or ""
+    asked = beside([sys.executable, PUBLIC_FILES, "--check"], PUBLIC_FILES_S)
+
+    def answer():
+        lines, code, why = asked()
+        last = job.one_line(lines[-1], 200) if lines else "it said nothing"
+        if not why and code in (0, 1) and re.match(r"\d+ of \d+ files", last):        # 1: some have no line yet
+            new = job.public_files_waiting()        # an evening step found them
+            return f"{last.rstrip('.')}{f'; {len(new)} more in logs/dashboard-job/public-files.tsv, not committed yet' if new else ''}."
+        return f"Where the model files can be fetched: not read ({why or f'exit {code}: {last}'})."
+    return answer
+
+
+def ask_upstream(probes):
+    """Asks for the newest versions of all engines (release_watch.look) and which lines of the table of fastest forms have to be checked again (check_again.report), in a
+    process of its own: both ask the network for some ten seconds, and the sheet goes on meanwhile -> a function that gives {"releases": [Found as an object, with its
+    places], "again": [sentence]} and never waits beyond UPSTREAM_S."""
+    if probes.given is not None:        # as of another time
+        return lambda: probes.given.get("upstream") or {}
+    if not hasattr(release_watch, "look") or not hasattr(check_again, "report"):
+        return lambda: {"again": ["not looked at: this checkout has no scripts/check_again.py yet"]}
+    asked = beside([sys.executable, "-c", UPSTREAM, ROOT, str(UPSTREAM_S + 5)], UPSTREAM_S)
+
+    def answer():
+        (lines, _, why), got = asked(), {}
         for ln in lines:
             got.update(json.loads(ln) if ln.startswith('{"') else {})
         return {"again": [f"not looked at: {why or job.one_line(lines[-1] if lines else 'it said nothing', 200)}"], **got}
@@ -3369,6 +3410,12 @@ def build(schedule, now, probes, before=None, earlier=None):
         head += "; made besides: " + "; ".join(f"{k} {', '.join(tags)}" for k, tags in besides.items() if tags)
     days = day_notes()
     findings, unsure = unread_findings(findings, days, now)
+    files = each("scripts/public_files.py", files, other="")
+    if files and each("logs/dashboard-job/public-files.tsv", job.public_files_waiting, other=[]):
+        unsure = [*unsure, "line public files"]
+        begun = days.get(unsure[-1], {}).get("since")
+        if begun and (now.date() - datetime.date.fromisoformat(begun)).days > FILES_WAIT_DAYS:
+            files += f" New lines have waited there since {begun[5:]}: they go into models/public-files.tsv with a commit of their own."
     if RECORDS in UNREAD:       # what the week still lacks is not known then, and no phone is called behind for it
         findings = [f._replace(person=False) if f.id.startswith(("behind:", "plan")) else f for f in findings]
     findings.sort(key=lambda f: next((n for n, kinds in enumerate(URGENT) if f.id.split(":")[0] in kinds), len(URGENT)))
@@ -3391,7 +3438,7 @@ def build(schedule, now, probes, before=None, earlier=None):
     silent += [f"phone:{k}" for k in plan if k in lent or held[k] and job.LINE_SCRIPT not in held[k]]
     away = {f.id.split(":", 1)[1] for f in findings if f.id.startswith("phone:")}
     silent += [i for i, ks in whose.items() if ks <= away]       # the same nights once more: the phone's own finding counts, or is left out
-    return {"since": sorted([*unsure, *(f"lent {k}" for k in lent)]), "silent": silent, "left_out": left_out, "first": first, "page_off": idle, "head": head, "parts": parts, "versions": block, "falls": each("logs/dashboard-job/open-falls.json", open_falls, other=[]), "should": should, "ran": ran, "pages": pages, "stopped": stopped, "verdicts": verdicts, "next": nxt,
+    return {"since": sorted([*unsure, *(f"lent {k}" for k in lent)]), "silent": silent, "left_out": left_out, "first": first, "page_off": idle, "files": files, "head": head, "parts": parts, "versions": block, "falls": each("logs/dashboard-job/open-falls.json", open_falls, other=[]), "should": should, "ran": ran, "pages": pages, "stopped": stopped, "verdicts": verdicts, "next": nxt,
             "findings": findings, "counts": counts + [("the table of fastest forms", x) for x in again[:4] + ([f"{len(again) - 4} more like it"] if len(again) > 4 else [])]}
 
 
@@ -3812,6 +3859,7 @@ def render(facts, calls, state, now, untold=""):
     week = {v: [k for k, w, _ in facts["verdicts"] if w == v] for v in order if v != "by hand"}
     out += ["The week: " + "; ".join(f"{v} {', '.join(ks)}" for v, ks in week.items() if ks) + ".", ""] if any(week.values()) else []
     out += [facts["page_off"], ""] if facts.get("page_off") else []
+    out += [facts["files"], ""] if facts.get("files") else []
     out += [facts["first"], "", "<details>", "<summary>The rest: what should have run, what ran, the pages, what stopped, who moves next, the week, the counts</summary>"]
     out += part("1. Should have run", facts["should"], "Nothing was due.")
     out += part("2. Ran", facts["ran"] + (facts["parts"] if short != facts["parts"] else []), "Nothing.")

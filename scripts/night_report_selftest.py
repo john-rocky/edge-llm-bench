@@ -19,6 +19,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import types
 from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -885,6 +886,48 @@ def page_off_cases(nr):
     ok(morning(3)[:2] == ("", []), "a checkout that never had a page: nothing to say")
     w.given = {"page_at": at(-9).timestamp()}
     ok(morning(3)[:2] == ("", []), "... nor one with a copy of the page that somebody else builds")
+
+
+def public_files_cases(nr):
+    """One line says for how many files behind the numbers it is written down where they can be fetched, and nothing waits for it."""
+    live, script = types.SimpleNamespace(given=None), os.path.join(nr.ROOT, "public_files.py")
+
+    def says(text, limit=20):
+        if text is not None:
+            with open(script, "w", encoding="utf-8") as fh:
+                fh.write(text)
+        t0 = time.monotonic()
+        with mock.patch.multiple(nr, PUBLIC_FILES=script, PUBLIC_FILES_S=limit):
+            return nr.ask_public_files(live)(), time.monotonic() - t0
+    line = "418 of 420 files that a number ran have a line in models/public-files.tsv"
+    w = Week(nr, files=2)
+    w.night(0, "r1")
+    ok(says(None)[0] == "", "a checkout without the script: nothing")
+    whole = f"import sys\nprint('no line: a/b x.gguf 0a1b2c3d4e5f (first run 2026-03-01)')\nprint({line!r})\nsys.exit(int(sys.argv[1:] == ['--check']))\n"
+    ok(says(whole)[0] == f"{line}.", "its last line, also when it ends with 1 because a file has none")
+    with mock.patch.object(nr.job, "public_files_waiting", lambda: ["0a1c\ty.gguf\ta/b"]):
+        ok(says(whole)[0] == f"{line}; 1 more in logs/dashboard-job/public-files.tsv, not committed yet.", "what an evening step found and no commit has: said with it")
+    ok(says(whole.replace("sys.exit(int(", "sys.exit(2 * int("))[0].startswith("Where the model files can be fetched: not read (exit 2: 418 of 420"), "any other end: not read")
+    ok(says("import no_such_module\n")[0] == "Where the model files can be fetched: not read (exit 1: ModuleNotFoundError: No module named 'no_such_module').", "it breaks: not read, and why")
+    said, took = says("import time\ntime.sleep(300)\n", 1)
+    ok(said == "Where the model files can be fetched: not read (no answer in 1 s)." and took < 60, f"it hangs: not read, and the sheet goes on ({said!r}, {took:.0f} s)")
+    ok(nr.PUBLIC_FILES_S == 20 and nr.PUBLIC_FILES == os.path.join(nr.ROOT, "scripts", "public_files.py"), "twenty seconds at most")
+    os.remove(script)
+    w.given = {"public_files": f"{line}."}
+    f = w.facts(at(0))
+    ok(nr.render(f, [], {}, at(0)).split("<details>")[0].count(f"\n{line}.\n") == 1 and not w.calls(at(0)), "a line where it is seen, and no call")
+    w.write("logs/dashboard-job/public-files.tsv", "made-up\ty.gguf\ta/b\t1\n")
+    notes = {}
+    for d in range(16):
+        f = w.facts(at(d))
+        notes = nr.first_days(notes, f["since"], at(d))
+    ok("line public files" in f["since"] and notes["line public files"]["since"] == f"{at(0):%F}", "the first morning on which new lines wait is kept")
+    for d, late in ((14, False), (15, True)):
+        with mock.patch.object(nr, "day_notes", lambda: notes):
+            f = w.facts(at(d))
+        ok(("have waited there since 03-02" in f["files"]) == late and "public" not in " ".join(x.id for x in f["findings"]), f"day {d}: {'the line says since when' if late else 'only the count'}, and nobody is called ({f['files']})")
+    w.given = {}
+    ok("can be fetched" not in nr.render(w.facts(at(0)), [], {}, at(0)), "no answer of that time: nothing")
 
 
 def switch_cases(nr):

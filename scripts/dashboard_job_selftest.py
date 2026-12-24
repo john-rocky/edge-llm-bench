@@ -12322,6 +12322,74 @@ def night_cases(tmp, dj):
        f"plists: an evening step per phone with an own firing at 20:30 ({sorted(ev)})")
 
 
+def public_files_case(tmp, dj):
+    """Behind an evening step, once a day: which files behind the numbers can be fetched where. On a copy of the table, and without holding anything up."""
+    print("--- the evening step asks once a day where the model files can be fetched")
+    base = os.path.join(tmp, "public-files")
+    table, copy, lock = (os.path.join(base, *x) for x in (("models", "public-files.tsv"), ("logs", "public-files.tsv"), ("timing",)))
+    for d in ("scripts", "models", "logs"):
+        os.makedirs(os.path.join(base, d))
+    script, said = os.path.join(base, "scripts", "public_files.py"), []
+
+    def write(path, text):
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(text)
+
+    def asked(limit=60):
+        said.clear()
+        with mock.patch.multiple(dj, ROOT=base, LOG_DIR=os.path.join(base, "logs"), log=said.append, timing_run_file=lambda: lock):
+            dj.ask_public_files(limit)
+        return " | ".join(said)
+    one, two = "a\tf\tr\t1\tday\t1\t-\n", "b\tg\tr\t2\tday\t3\town/x\n"       # as in the table: sha256, file, repository, ..., the names of a record in the seventh
+
+    def finds(then="return 0", line=two):
+        """The script: writes a line for what the table has none for, and then ..."""
+        write(script, f"import time\nTABLE = 'none'\ndef main(argv):\n    assert argv == ['--refresh']\n    text = open(TABLE).read()\n    asked = 'own/x' not in text and '\\nb\\t' not in text\n    assert text.count('own/x') < 2, 'own/x stands in two lines'\n"
+                      f"    if asked:\n        with open(TABLE, 'a') as fh:\n            fh.write({line!r})\n    print('in', TABLE.split('/')[-1] + ';', 'asked about', int(asked))\n    {then}\n")
+
+    def logs():
+        return sorted(os.listdir(os.path.join(base, "logs")))
+    ok(asked() == "" and not logs(), "a checkout without the script: nothing")
+    finds()
+    ok(asked().startswith("WARN") and not logs(), "no table: a line in the log")
+    write(table, one)
+    write(lock, f"a sitting pid {os.getpid()}\n")
+    ok("timing run" in asked() and not logs(), "a timing run uses this computer: the next step asks")
+    write(lock, "")
+    finds("raise OSError('the network is away')", line="")
+    got = asked()
+    ok(got == "WARN where the model files can be fetched was not asked to the end (OSError: the network is away); the next evening step asks again" and asked() == got, f"it fails: a line in the log, and the next step asks again ({got})")
+    finds("time.sleep(300)", line="b\tg")
+    t0 = time.monotonic()
+    got = asked(2)
+    ok("no answer in 2 s" in got and "wait" not in got and time.monotonic() - t0 < 60 and open(copy).read() == one, f"it hangs in the middle of a line: cut, the copy stays as it was, and the evening goes on ({got})")
+    finds("time.sleep(300)")
+    got = asked(2)
+    ok("no answer in 2 s" in got and "1 new line waits" in got and open(copy).read() == one + two, f"it hangs behind a whole line: that one stays ({got})")
+    finds()
+    got = asked()
+    ok("fetched: in public-files.tsv; asked about 0; 1 new line waits in logs/dashboard-job/public-files.tsv" in got and open(copy).read() == one + two and open(table).read() == one and logs() == ["public-files.tsv"],
+       f"the next step asks only for the rest; what is new stands beside the table, and the table in git is as it was ({got})")
+    ok(asked() == "", "the other phones' steps of the same evening ask nobody")
+    os.utime(copy, (time.time() - 90000,) * 2)
+    write(table, one + two.replace("2", "3"))
+    got = asked()
+    ok(got and "wait" not in got, f"the next day git has a line for that file, whatever else it says of it: nothing waits ({got})")
+    for now, there in ((one + "c\th\tq\t9\tday\t1\town/x\n", "a line for the same record, of another file"), (one + "b\tg2\tq\t9\tday\t1\t-\n", "the same file, in another repository")):
+        write(table, one)
+        os.remove(copy)
+        waits = "1 new line waits" in asked() and open(copy).read() == one + two
+        write(table, now)
+        os.utime(copy, (0, 0))
+        got = asked()
+        ok(waits and not got.startswith("WARN") and "wait" not in got.replace("waits for", ""), f"git got {there} meanwhile: the waiting line goes, and the step goes on asking ({got})")
+    finds(line="-\tw\t-\t-\tday\t3\town/x\n")
+    write(table, one + "-\tw\t-\t-\tday\t3\town/y\n")
+    os.remove(copy)
+    got = asked()
+    ok("1 new line waits" in got, f"two files without a sha256 and without a repository are two, though both have the same name ({got})")
+
+
 # Every function of cases that has to run, by the alphabet and one a line, so that two changes seldom meet in one line. One that a merge has
 # lost from GROUPS is still here, and the test then ends with 2.
 MUST_RUN = """
@@ -12369,6 +12437,7 @@ own_records_cases
 part_cases
 parts_cases
 pause_cases
+public_files_case
 release_by_cases
 release_order_cases
 retake_cases
@@ -12403,7 +12472,7 @@ GROUPS = {
     "iphone": (iphone_weeks_cases, iphone_evening_cases, iphone_reason_cases, iphone_missing_case, iphone_neural_cases,
                iphone_model_file_cases, iphone_list_cases, iphone_length_cases, iphone_time_cases),
     "order": (release_order_cases,),
-    "by-day": (day_cases,),
+    "by-day": (day_cases, public_files_case),
 }
 
 if __name__ == "__main__":
