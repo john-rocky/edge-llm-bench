@@ -178,6 +178,38 @@ def _languages(reply):
     return (*["Chinese"] * (2 * len(RE_CHINESE.findall(letters)) > len(letters)), *["Portuguese"] * (len(RE_PORTUGUESE.findall(reply)) > 3))
 
 
+# A reply of up to 199 words fails with two different slips, one of up to 299 words with three. Of 1,946 pieces of plain English
+# with 190 words each, one had two.
+WORDS_PER_SLIP = 100
+NEVER_AFTER_AN_ARTICLE = set("the a an of is was are were be been with from as that this these those it they we you he she than but".split())
+RARELY_AFTER_AN_ARTICLE = set("on in at by to for not then if and or".split())  # "an on device model", "a to do list", "a and b"
+NEVER_TWICE = set("of and or with from as at if but not than then they we this these those are were been".split())
+
+
+def word_slips(text):
+    """The different slips in the order of the words: an article right before a word that cannot follow it ("the of", "a the"),
+    and a small word twice in a row ("of of"). A text of words in random order has many. What one writer always does counts
+    once: the words of RARELY_AFTER_AN_ARTICLE are one slip together. "Model A and model B" and "the IT team" are none."""
+    words = re.findall(r"[A-Za-z]+(?:[-'\u2019\u2010\u2011][A-Za-z]+)*|[^\sA-Za-z]", text)
+    slips = set()
+    for word, after in zip(words, words[1:]):
+        if word in ("the", "The", "a", "an", "An"):
+            if after in NEVER_AFTER_AN_ARTICLE:
+                slips.add(f"the {after}")
+            elif after in RARELY_AFTER_AN_ARTICLE:
+                slips.add("the on")
+        elif after in NEVER_TWICE and word.lower() == after:
+            slips.add(f"{after} {after}")
+    return slips
+
+
+def garbled(text, slips=None):
+    """Does the reply have more slips in word order than ordinary English?"""
+    if slips is None:
+        slips = len(word_slips(text))
+    return slips >= 2 and slips * WORDS_PER_SLIP > len(text.split())
+
+
 @once_a_reply
 def broken(reply):
     """Whether a reply is empty or broken characters only: no word beside its tags, one sign again and again, or most of it one

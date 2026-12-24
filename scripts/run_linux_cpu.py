@@ -68,6 +68,7 @@ import record_truth
 import render_leaderboard
 import run_mac_matrix as matrix
 import stored_reply
+from stored_reply import word_slips
 import validate_cells
 
 sys.path.insert(0, str(matrix.REPO))
@@ -918,7 +919,7 @@ def text_check(text):
     verdict, slips = parsers.text_integrity(text), len(word_slips(text))
     flags = [flag for flag, found in (
         ("text-empty-or-degenerate", "text-empty-or-degenerate" in verdict["flags"]
-         or slips >= 2 and slips * WORDS_PER_SLIP > len(text.split())),
+         or stored_reply.garbled(text, slips)),
         ("text-off-task-screen", stored_reply.off_task(text) or no_answer_in_words(text)),
         ("text-repetition-loop", "text-repetition-loop" in verdict["flags"] or stored_reply.repeats(text))) if found]
     return dict(verdict, status="FAIL" if flags else "PASS", flags=flags, wordSlips=slips)
@@ -936,31 +937,6 @@ def no_answer_in_words(text):
     words = re.findall("[a-z]+", text.lower())
     return stored_reply.latin(text) and len(QUESTION & set(words)) < 2 and (
         2 * sum(word in FILLER for word in words) > len(words) or 25 * sum(word in SMALL for word in words) <= len(words))
-
-
-# A reply of up to 199 words fails with two different slips, one of up to 299 words with three. Of 1,946 pieces of plain English
-# with 190 words each, one had two.
-WORDS_PER_SLIP = 100
-NEVER_AFTER_AN_ARTICLE = set("the a an of is was are were be been with from as that this these those it they we you he she than but".split())
-RARELY_AFTER_AN_ARTICLE = set("on in at by to for not then if and or".split())  # "an on device model", "a to do list", "a and b"
-NEVER_TWICE = set("of and or with from as at if but not than then they we this these those are were been".split())
-
-
-def word_slips(text):
-    """The different slips in the order of the words: an article right before a word that cannot follow it ("the of", "a the"),
-    and a small word twice in a row ("of of"). A text of words in random order has many. What one writer always does counts
-    once: the words of RARELY_AFTER_AN_ARTICLE are one slip together. "Model A and model B" and "the IT team" are none."""
-    words = re.findall(r"[A-Za-z]+(?:[-'\u2019\u2010\u2011][A-Za-z]+)*|[^\sA-Za-z]", text)
-    slips = set()
-    for word, after in zip(words, words[1:]):
-        if word in ("the", "The", "a", "an", "An"):
-            if after in NEVER_AFTER_AN_ARTICLE:
-                slips.add(f"the {after}")
-            elif after in RARELY_AFTER_AN_ARTICLE:
-                slips.add("the on")
-        elif after in NEVER_TWICE and word.lower() == after:
-            slips.add(f"{after} {after}")
-    return slips
 
 
 def check_metrics(metrics, task, context=CONTEXT):

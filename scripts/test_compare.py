@@ -5226,6 +5226,18 @@ class PhoneCompareTest(unittest.TestCase):
                 pair = output.split("litert-lm-cpu / llama.cpp: ")[1].splitlines()
                 self.assertIn(f"  reply: {words}", pair)
 
+    def test_android_reads_the_counted_reply_even_after_a_passing_screen(self):
+        for text, why in (("The phone offers the of privacy and and fast offline answers from a local model on the device.",
+                           "words of the reply are out of order"), (LOOP, "reply repeats itself"), ("", "reply was empty")):
+            with self.subTest(text=text):
+                folder = self.two_pass_records({"litert-lm-cpu": 20, "litert-lm-gpu": 30, "llama.cpp": 40})
+                for path in (folder / "app-path-android").glob("llama.cpp*_iter2.json"):
+                    path.write_text(json.dumps(dict(json.loads(path.read_text()), decodedText=text)))
+                rc, output, error = self.cli("--report", str(folder))
+                self.assertEqual(rc, 2, output + error)
+                self.assertIn(why, output)
+                self.assertNotIn("is faster", output)
+
     def test_a_word_repeated_by_both_phone_engines(self):
         folder = self.phone_records()
         word = "the " * 80

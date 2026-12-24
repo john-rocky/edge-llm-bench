@@ -2130,24 +2130,48 @@ def require_measured_cells(manifest, rows):
 
 
 def doubts(records):
-    """{(runtime, model id, task): [words]}: the numbers of a Mac or iPhone sitting that cannot be true by its own records
+    """{(runtime, model id, task): [words]}: the numbers of a Mac or phone sitting that cannot be true by its own records
     (record_truth, sitting_facts), or that lie far from the cell's last number in this repository on the same build, where the chip is
     ours too. No field of a record says that a GPU's row ran on the CPU, or that a prompt came from a cache. Such a number stays in the table and is in
     no order; scripts/session_check.py holds a sitting of the dashboard for the same findings."""
     import record_truth
     import session_check
     import sitting_facts
-    if not records or records[0][0]["platform"] not in ("mac", "ios"):
+    if not records or records[0][0]["platform"] not in ("mac", "ios", "android"):
         return {}
+    android = records[0][0]["platform"] == "android"
+
     def build_of(row):
         key = session_check.prefill_key(row)      # MLX's context is a limit, no allocation: the dashboard gives it another one
         return (key[:5] + ("",) + key[6:] if row["runtime"] == "mlx-swift" else key), row["engine_version"]
     runs, mine, older = defaultdict(list), defaultdict(list), defaultdict(lambda: defaultdict(list))
+    logs, found = {}, defaultdict(list)
     for row, record in records:
         cell = row["runtime"], row["model_id"], row["task"]
-        runs[cell] += [] if run_flags.left_out(row) else [record_truth.Run("", record, reply=record.get("outputSample"), ordered=True)]
-        mine[build_of(row)].append(build_summary.as_csv_row(row))
-    found = {cell: [words for _, words, _ in record_truth.doubts({" ".join(map(str, cell)): cell_runs})[0]] for cell, cell_runs in runs.items()}
+        source = row.get("source") or ""
+        if android:
+            if row["counted_pass"] != 2 or row["launch_pass"] != 2 or row["first_ever"]:
+                continue
+            flags = run_flags.row_flags(row)
+            for flag in (run_flags.BROKEN, run_flags.ONE_WORD, run_flags.REPEATS):
+                if flag in flags:
+                    found[cell].append(run_flags.said(flag))
+        else:
+            mine[build_of(row)].append(build_summary.as_csv_row(row))
+        if run_flags.left_out(row):
+            continue
+        reply, log = record.get("outputSample"), None
+        if android:
+            _, reply, _ = session_check.reply_text(source, record, logs)
+            if raw := (record.get("provenance") or {}).get("rawLog"):
+                log = session_check.cache_text(str(Path(source).with_name(os.path.basename(raw))), logs)
+        if reply and cell[2].startswith(TEXT_TASKS) and stored_reply.garbled(reply):
+            found[cell].append("the words of the reply are out of order")
+        runs[cell].append(record_truth.Run(source, record, log, reply=reply, ordered=True))
+    for cell, cell_runs in runs.items():
+        found[cell] += [words for _, words, _ in record_truth.doubts({" ".join(map(str, cell)): cell_runs})[0]]
+    if android:
+        return {cell: words for cell, words in found.items() if words}
     for _, words in sitting_facts.pass_facts([record for _, record in records]):
         for cell in found:
             found[cell] += [words] if " ".join(map(str, cell)) in words else []
@@ -2494,7 +2518,7 @@ def report_phone(directory, manifest):
             unlike = compare_screen.rough_speeds(arm, PASSES[regime], regime)
             shown = marked_speeds(arm, decode, unlike)
             print(f"| {runtime} | {mid} | {regime} | {shown[0]} | {shown[1]}{words} | {count} | "
-                  f"{number(spread if count else None)} | {text_label(arm)} | "
+                  f"{number(spread if count else None)} | {text_label(arm, flags=cell in missing)} | "
                   f"{arm['cpu_capped_counted_n']} counted, {arm['cpu_capped_n']} left out |")
             if cell not in missing:
                 results.append((runtime, regime, prefill, decode, (runtime, arm), doubted.get(cell, [])))
