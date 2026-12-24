@@ -238,6 +238,8 @@ class Commands(unittest.TestCase):
                 fh.write(GCLOUD % calls)
             os.chmod(fh.name, 0o755)
             with with_names(BENCH_RAW_ROOT=os.path.join(tmp, "raw"), PATH=f"{tmp}:{os.environ['PATH']}", **given):
+                if terminal and "CI" not in given:      # a person's terminal is no CI runner, also when this test runs on one
+                    os.environ.pop("CI", None)
                 ours, its = pty.openpty() if terminal else os.pipe()
                 r = subprocess.Popen([sys.executable, *words], cwd=ROOT, stdin=subprocess.DEVNULL, stdout=its, stderr=its)
                 os.close(its)
@@ -319,9 +321,10 @@ class Commands(unittest.TestCase):
         self.assertFalse([x for x in lines[1:] if "my-project" in x or "my-bucket" in x])
         self.assertEqual(self.typed(words, terminal=True, **{**names, "BENCH_CLOUD_BUCKET": "gs://my-bucket"})[1][0], lines[0])
         self.assertEqual(self.typed(words, terminal=True)[1][0], "Dry run. No Cloud project named yet")
-        code, lines, asked = self.typed(words, **names)
-        self.assertTrue(lines)
-        self.assertFalse([x for x in lines if "my-project" in x or "my-bucket" in x])
+        for where in ({}, {"terminal": True, "CI": "true"}):        # a file, and a CI runner that has a terminal
+            code, lines, asked = self.typed(words, **where, **names)
+            self.assertTrue(lines)
+            self.assertFalse([x for x in lines if "my-project" in x or "my-bucket" in x])
 
 
 if __name__ == "__main__":
