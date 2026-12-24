@@ -56,7 +56,8 @@ what would run. Exit: 0 the page is complete, 1 something is missing in it (the 
 driver is on the phone.
 
 **From a slow number to its reason, and on to the next number.** Where LiteRT-LM is behind, the report of
-[`./bench compare`](compare.md) has the finished `./bench profile` line above its last lines. The profile ends with three lines: the
+[`./bench compare`](compare.md) has the finished `./bench profile` line above its last lines. On a Mac and an iPhone, which
+`profile` does not run on yet, it names the guide for Instruments there. The profile ends with three lines: the
 command that runs a changed model file beside the row's own on the same machine, where the row stands on the page of
 `./bench page` or in its comparison, and by which day its next run is planned or how to measure it now. Its page has them under
 "What comes next". The page is kept, so there the third one is the command that says it for today: `./bench profile --page <folder>`.

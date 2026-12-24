@@ -936,14 +936,24 @@ class FromAComparison(unittest.TestCase):
         with unittest.mock.patch("compare.report_campaign", lambda directory: profile_next._heard.append(far)):
             self.assertIn("where this comparison's report has LiteRT-LM behind, `profile` cannot run its row. One of these", self.profile(str(folder))[1])
 
-    def test_an_iphone_has_no_line(self):
+    def test_an_iphone_and_a_mac_have_no_line_yet(self):
         case = self.case(1)
         folder = case.iphone_records({})
         with unittest.mock.patch("render_leaderboard.order", lambda plat, task, one, other, metric, digits=2: (1, "same bits") if metric == "decode_tps" else None):
-            self.assertNotIn("bench profile", case.cli("--report", str(folder))[1])
+            text = case.cli("--report", str(folder))[1]
             rc, said = self.profile(str(folder))
+        self.assertRegex(text, r"\n\nLiteRT-LM is furthest behind at writing the answer in \S+: the number of \S+ is \S+ times as high\. `\./bench profile` does "
+                               r"not run on an iPhone yet; to see where the time goes, attach Instruments by hand, as (\S+) says\.\n")
+        self.assertNotIn("  ./bench profile", text)
+        self.assertTrue(os.path.isfile(os.path.join(rows_mod.ROOT, re.search(r"as (skills/\S+) says", text)[1])))
         self.assertEqual(rc, 2)
         self.assertIn("has no row of LiteRT-LM that `profile` can run", said)
+        import profile_next
+        mac, npu = (profile_next.Behind(2, plat, "short-chat", "prefill_tps", "litert-lm", "mlx-swift", "2.00") for plat in ("mac", "android"))
+        self.assertIn("is furthest behind at reading the prompt in short-chat: the number of mlx-swift is 2.00 times as high. `./bench profile` does not run on "
+                      "a Mac yet;", profile_next.by_hand([mac]))
+        self.assertIn("LiteRT-LM is behind at", profile_next.by_hand([npu, mac]))
+        self.assertIsNone(profile_next.by_hand([npu]))
 
     def test_a_folder_that_is_no_comparison(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -1036,7 +1046,20 @@ class Lines(unittest.TestCase):
     """The one function that writes a finished command, for a report, a page and the terminal."""
 
     def row(self, **changes):
-        return dict({"platform": "android", "runtime": "litert-lm-cpu", "source": "results/raw/c/app-path-android/a b.json", "source_record": ""}, **changes)
+        return dict({"platform": "android", "runtime": "litert-lm-cpu", "engine_version": "v0.21.0", "source": "results/raw/c/app-path-android/a b.json", "source_record": ""}, **changes)
+
+    def test_a_build_that_nobody_else_can_get(self):
+        """As `profile` itself: where it says "not published", no page names it."""
+        for changes, want in (({"engine_version": "main@b7c40ea81", "_build": "main-b7c40ea81"}, False), ({"engine_version": "main-25016d6ef-pregpu"}, False),
+                              ({"_build": "v0.21.0-pregpu"}, True), ({"_build": "v0.18.0-pregpu"}, False), ({"_build": ""}, True), ({"engine_version": "v0.3.0"}, False),
+                              ({"runtime": "llama.cpp", "engine_version": "b13368"}, True), ({"runtime": "llama.cpp", "engine_version": "own"}, False),
+                              ({"runtime": "litert-lm", "platform": "linux"}, True), ({"runtime": "litert-lm", "platform": "linux", "engine_version": "main-1"}, False)):
+            row = self.row(**changes)
+            with self.subTest(changes):
+                self.assertEqual(bool(rows_mod.command_of(row)), want)
+                if row["platform"] == "android":
+                    tag = row.get("_build") or row["engine_version"]
+                    self.assertEqual(bool(legs_mod.how_to_get(rows_mod.arm(row["runtime"])[0], tag, "/b")), want)
 
     def test_which_rows_have_one(self):
         self.assertEqual(rows_mod.command_of(self.row()), "./bench profile 'results/raw/c/app-path-android/a b.json'")

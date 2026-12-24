@@ -12,7 +12,6 @@ each other's caches, and these launches:
 The row's command comes from the same function as every measured run (android/bench/run_cell.py engine_command).
 """
 import copy
-import json
 import os
 import shlex
 import re
@@ -101,9 +100,7 @@ def how_to_get(runtime, tag, bin_dir):
     if runtime != "litert-lm":
         return None
     from pin_bump import RELEASE_DOWNLOAD
-    with open(os.path.join(ROOT, "releases", "index.json"), encoding="utf-8") as fh:
-        published = json.load(fh)["latest"].get("android-arm64", {})
-    build = published.get(tag.removesuffix("-pregpu"), {}).get("pregpu" if tag.endswith("-pregpu") else "standard")
+    build = rows_mod.release_of(tag)
     if not build:
         return None
     archive = build["archives"][0]

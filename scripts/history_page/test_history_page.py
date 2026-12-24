@@ -4208,8 +4208,10 @@ class HistoryPage(unittest.TestCase):
                                             ("llama.cpp-gpu", "b13368", 90, 900)], run="0001")
         self.results.session("2026-12-23", [("litert-lm-cpu", "v0.21.0", 21, 100, {"task": "short-chat"})], run="0002", tag="own", phone={"ddp": None},
                              device_identifier="SM-S942U1")
-        named = []
-        for block in self.page().split("<h4>")[1:]:
+        self.results.session("2026-12-23", [("litert-lm-gpu", "main-5dcf06020", 90, 900, {"model": "Other-1B"})], run="0003")
+        named, page = [], self.page()
+        self.assertIn("main-5dcf06020", page)              # nobody else can get that build: its row has no line
+        for block in page.split("<h4>")[1:]:
             command = re.search(r"<pre>(\./bench profile [^<]*)</pre>", block)
             if not command:
                 continue

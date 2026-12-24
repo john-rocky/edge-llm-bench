@@ -79,9 +79,24 @@ def command(record, *more, shared=False):
     return shlex.join(["./bench", "profile", os.path.relpath(full, ROOT) if shared else shown(full), *more])
 
 
+def release_of(tag):
+    """The entry of a LiteRT-LM build for Android in releases/index.json (tag: v0.21.0, or v0.21.0-pregpu for its GPU build), None for any other."""
+    with open(os.path.join(ROOT, "releases", "index.json"), encoding="utf-8") as fh:
+        published = json.load(fh)["latest"].get("android-arm64", {})
+    return published.get(tag.removesuffix("-pregpu"), {}).get("pregpu" if tag.endswith("-pregpu") else "standard")
+
+
+def published(row):
+    """Whether everybody can get the engine build of a row. A build of the main branch is on the computer that made it only."""
+    tag = row.get("_build") or row["engine_version"]          # as legs.side_of: a build beside the release is named apart (history_page/records.py)
+    if arm(row["runtime"])[0] == "llama.cpp":
+        return bool(re.fullmatch(r"b\d+(-snapdragon)?", tag))
+    return bool(release_of(tag) if row["platform"] == "android" else re.fullmatch(r"v\d+(\.\d+)+", tag))
+
+
 def command_of(row, shared=False):
-    """The same for a row of device-runs.csv, or None where `profile` runs no such row."""
-    if not can_run(row["platform"], row["runtime"]) or not row.get("source"):
+    """The same for a row of device-runs.csv, or None where `profile` runs no such row or nobody else can get its engine."""
+    if not can_run(row["platform"], row["runtime"]) or not row.get("source") or not published(row):
         return None
     key = f":{row['source_record']}" if row["source"].endswith(".jsonl") and row.get("source_record") else ""
     return command(row["source"] + key, shared=shared)
