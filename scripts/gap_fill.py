@@ -1498,12 +1498,18 @@ class Shelf:
     def used(self, names=None):
         return sum(self.sizes.get(m, 0.0) for m in (self.there if names is None else names))
 
-    def short(self, expected):
+    def short(self, expected, lean=None):
         """The first of the runs `expected` tonight whose files do not fit beside those before it with every other copy gone,
-        None when all of them do."""
+        None when all of them do. One that fits without a newer release's lines goes without them, as the evening step has it
+        (dashboard_job.evening_next): `lean`, the cells files of such runs, gets it."""
+        lean = set() if lean is None else lean
         for n, p in enumerate(expected if self.room is not None else (), 1):
-            if need_gb(self.book, self.key, self.dev, [q.cells for q in expected[:n]]) > self.room:
-                return p
+            tonight, out, more = [q.cells for q in expected[:n]], set(lean), [p.cells]
+            while need_gb(self.book, self.key, self.dev, tonight, out) > self.room:
+                if not more:
+                    return p
+                out.add(more.pop(0))
+            lean.update(out)
         return None
 
     def bring(self, expected, left, spare=True):
@@ -1518,6 +1524,21 @@ class Shelf:
                 if self.room is None or self.used() <= self.room:
                     return
                 self.there.discard(m)
+
+    def sends(self, cells, left, now):
+        """Whether the night itself sends a run its files when it comes to it at `now`: past the no-send window, where they have
+        room beside the anchors' and what the runs `left` of the week need of the copies there (dashboard_job.part_state)."""
+        if self.dj.no_send_until(now) is not None:
+            return False
+        keep = self.there & (self.models_of(left) | self.models(self.anchors))
+        return self.room is None or self.used(keep | self.models(cells)) <= self.room
+
+    def send_seconds(self, cells):
+        """How long the sends of what a run lacks take on a phone with a send limit; 0 on another one, as the job counts it
+        (dashboard_job.send_seconds)."""
+        rate = self.dj.send_rate(self.key)
+        return sum(os.path.getsize(c.local) for c in self.dj.part_copies(cells, self.dev)
+                   if c.local and c.prefix not in self.there) / rate if rate else 0.0
 
     def idle(self, left, lists):
         """The copies there that no run left of the week, no anchor and none of these lists needs: they go for a gap run."""
@@ -1568,9 +1589,11 @@ def forecast_nights(book, key, args, classes, now, nights, least):
     """([Night], [the weekly runs that have no room on the phone]): the coming nights, until no open cell waits for one, at
     least `least`.
     Each is counted as the job makes it: in the evening the runs that fit one after another (night_plan) get their files
-    (Shelf), in the night the first run of the week whose files are there and that ends in time starts, then the next;
+    (Shelf), in the night the first run of the week whose files are there and that ends in time starts, then the next; past the
+    no-send window one whose files the night has to send does too;
     what is left is the gap runs'. Every run is taken to go well and to take as long as it did before."""
-    dj, known = book.dj, dict(book.known, rows=list(book.known["rows"]), session_cells=dict(book.known["session_cells"]))
+    dj, known = book.dj, dict(book.known, rows=list(book.known["rows"]), session_cells=dict(book.known["session_cells"]),
+                              session_gate=dict(book.known["session_gate"]))
     first = dj.next_firing(dj.slot_times(book.schedule, key) or dj.slot_times(book.schedule), now.astimezone())
     standing, weeks = book.schedule, {}     # the week changes at one moment at most: {its cells files: the schedule}
     for n in range(nights):
@@ -1635,14 +1658,14 @@ def forecast_nights(book, key, args, classes, now, nights, least):
             runs += more
             if not more or not dj.device_parts(dev) or dev.get("auto_idle_hours"):
                 break
-        left = [p for p in runs if p.cells not in tight]
+        left, lean = [p for p in runs if p.cells not in tight], set()   # lean: the runs without a newer release's lines tonight
         if shelf:
             without, p = set(tight), True
             while p is not None:        # a run without room gives its hours to the next one (dashboard_job.evening_next)
                 expected = dj.night_plan([(p, sum(needs[p.cells]) + hold_eta.GATE_RESERVE_S, needs[p.cells][1] + hold_eta.CAP_WAIT_S
                                            + hold_eta.GATE_RESERVE_S)
                                           for p in runs], dev, t, without)      # as the evening step reckons it
-                p = shelf.short(expected)
+                p = shelf.short(expected, lean)
                 without |= {p.cells} if p is not None else set()
             end = t + datetime.timedelta(seconds=one_after_another(book, [needs[p.cells] for p in expected]))
             shelf.bring(expected, left)
@@ -1656,18 +1679,23 @@ def forecast_nights(book, key, args, classes, now, nights, least):
                     shelf.there.discard(m)
         late = set()
         while True:
-            p = next((p for p in left if p.cells not in late and (not shelf or shelf.models(p.cells) <= shelf.there)), None)
+            p = next((p for p in left if p.cells not in late and (
+                not shelf or shelf.models(p.cells) <= shelf.there or shelf.sends(p.cells, [q.cells for q in left], t))), None)
             if p is None:
                 break
             anchor, need = needs[p.cells]
             follows = any(f for _, f, _, _ in week) and one_after_another(book, [(1.0, 0.0)] * 2) == 1.0
-            end = t + datetime.timedelta(seconds=need + (0.0 if follows else anchor))
-            if end + datetime.timedelta(seconds=0 if follows else hold_eta.GATE_RESERVE_S) > deadline:
+            end = t + datetime.timedelta(seconds=need + (0.0 if follows else anchor) + (shelf.send_seconds(p.cells) if shelf else 0.0))
+            # the job counts CAP_WAIT_S more for an Android run that follows another one (hold_eta.py start_length)
+            spare = hold_eta.GATE_RESERVE_S if not follows else hold_eta.CAP_WAIT_S if dev["platform"] == "android" else 0
+            if end + datetime.timedelta(seconds=spare) > deadline:
                 late.add(p.cells)       # the firing goes on to the next one that ends in time
                 continue
             week.append((p.tag, p.cells, t, end))
             t = end
             left.remove(p)
+            if shelf:
+                shelf.there |= shelf.models(p.cells)
         for tag, cells, _, end in week:
             if cells:
                 camp = f"results/raw/{start.date()}-forecast-dashboard-v1-{key}-{tag}"
@@ -1675,6 +1703,9 @@ def forecast_nights(book, key, args, classes, now, nights, least):
                                       "device": dev["identifier"], "timestamp": end.astimezone(datetime.timezone.utc)
                                       .strftime("%Y-%m-%dT%H:%M:%SZ")})
                 known["session_cells"][camp] = cells
+                # the newer releases whose lines it ran have their numbers then: the list goes first for them no more
+                known["session_gate"][camp] = {"deferred": [], "carries": [], "missing": [], "releases": [] if cells in lean else sorted(
+                    hold_eta.releases_beside(os.path.join(dj.ROOT, cells), key))}
         gaps = []
         if shelf:
             held = {} if not left else spoken_for(book, key, dev, args, left, (), shelf=shelf)
@@ -1703,8 +1734,8 @@ def forecast_nights(book, key, args, classes, now, nights, least):
 
 
 def no_room(book, key, dev):
-    """The cells files of the weekly runs that do not fit on the phone with every other weekly file gone (nothing the
-    evening step can do makes them run); set() when the phone is not read."""
+    """The cells files of the weekly runs that do not fit on the phone with every other weekly file gone and without a newer
+    release's lines (nothing the evening step can do makes them run); set() when the phone is not read."""
     dj = book.dj
     floor, out, lists = dj.free_floor_gb(dev) or 0.0, set(), weekly_lists(dev)
     if dev["platform"] != "android":
@@ -1719,26 +1750,32 @@ def no_room(book, key, dev):
             return out
         all_of = dj.models_of(lists, dev)
         room = phone.free + sum(gb for n, gb in phone.sizes.items() if dj.of_models(n, all_of))
-    return {f for f in lists if room - need_gb(book, key, dev, [f]) < floor}
+    return {f for f in lists if room - need_gb(book, key, dev, [f], {f}) < floor}
 
 
-def need_gb(book, key, dev, lists):
+def need_gb(book, key, dev, lists, lean=()):
     """The free GB above its floor a phone without any of the week's files needs for these weekly runs in one night: their
-    files and the anchors', each once, and for each run its caches, or the free space a push needs where that is more
-    (dashboard_job.part_takes, evening_next)."""
+    files and the anchors', each once, and for each run its caches, or the free space a push needs where that is more; of the
+    runs before the last one less what goes when they end, a newer release's (dashboard_job.part_takes, evening_next). `lean`: the
+    runs that go without a newer release's lines."""
     files, rest = dict(list_space(book, key, dev, book.schedule["anchors"])[0]), 0.0
-    for f in lists:
-        own, foot = list_space(book, key, dev, f)
+    for n, f in enumerate(lists, 1):
+        own, foot, goes, beside = list_space(book, key, dev, f)
+        if f in lean:
+            foot, goes = foot - beside, 0.0
         files.update(own)
-        rest += max(foot - sum(own.values()), book.dj.PUSH_HEADROOM_GB)
+        rest += max(foot - sum(own.values()) - (goes if n < len(lists) else 0.0), book.dj.PUSH_HEADROOM_GB)
     return sum(files.values()) + rest
 
 
 def list_space(book, key, dev, path):
-    """({path on the phone: GB} of a list's files, list_gb)."""
+    """({path on the phone: GB} of a list's files, list_gb, the GB of it that leave the phone when its run ends, those that a
+    newer release's lines take)."""
     if (key, path) not in book.space:
-        book.space[key, path] = {c.path: os.path.getsize(c.local) / 1e9 for c in book.dj.part_copies(path, dev)
-                                 if c.local}, list_gb(book.dj, dev, path)
+        dj, gb = book.dj, list_gb(book.dj, dev, path)
+        beside, stay = (dj.beside_caches_gb(path, dev, w) if gb else 0.0 for w in ((), dj.builds_that_go(book.schedule, dev, path)))
+        files = {c.path: os.path.getsize(c.local) / 1e9 for c in dj.part_copies(path, dev) if c.local}
+        book.space[key, path] = files, gb, beside - stay, beside
     return book.space[key, path]
 
 
