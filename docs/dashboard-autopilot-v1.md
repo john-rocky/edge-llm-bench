@@ -198,13 +198,15 @@ dashboard_post.py main()                       one at a time (logs/dashboard-job
   | `page_host` | the ssh name of a Linux machine that builds and checks the page (never in the repo, the log or the ledger) |
   | `page_host_dir` | a folder there, `~/…` or absolute |
   | `page_clone` | where the job keeps its own clone of the page repo on this machine; it makes it from the origin of the switch's `page_repo` |
+  | `page_records` | local checkout of another repository with records, or `false` to build without it |
   | `page_host_min_gap_minutes` | optional: minutes between two builds, 170 without the key, so that no day has more than 8; 0 for none |
-  | `page_host_limit_minutes` | optional: minutes one build may take there, 15 without the key; 30 is the recommended value |
+  | `page_host_limit_minutes` | optional: minutes one build may take there, 180 without the key |
+  | `page_host_jobs` | optional: how many steps of a build run there at a time, 1 to 8, 4 without the key; above 4 the build takes as many cores and up to 16 GiB |
   | `page_host_quiet` | optional: a file on the host; no build starts while it exists |
   | `mac_timing_lock` | optional: a file here that holds a line while a timing run uses this computer |
 
-  One of `page_host`, `page_host_dir`, `page_clone` and `page_host_quiet` is enough to say that the page is built there. A
-  key that is missing or cannot be used then stops the page, and the morning report calls with its name. No other key counts,
+  One of `page_host`, `page_host_dir`, `page_clone`, `page_records` and `page_host_quiet` is enough to say that the page is built there. A
+  missing required key or an unusable setting stops the page. The morning report names the key. No other key counts,
   also not one that begins with `page_` (`page_cells` belongs to `scripts/gap_fill.py`).
 
   - **When it builds.** For the newest commit of the bench's `origin/main`, when a path the page reads (`READS` in the
@@ -213,10 +215,20 @@ dashboard_post.py main()                       one at a time (logs/dashboard-job
     apart; the first one after a build that failed does not wait for that, and `--again` (by hand) does not either. When
     the published page names a bench commit that is not on the bench's `origin/main`, the newest one there is built, and
     the page commit's message and the ledger say so.
+  - **Records of another repository.** The job reads the local committed tree before it sends or publishes anything. It builds when
+    records are added or their files change. The comparison and the one records archive skip only the top `README.md`
+    and `FOLDERS.txt`. A cut copy is never used. The next start tries again.
+    A missing, null or empty `page_records` means no records. If the page on main used them, the job waits for a path
+    or for `false`, which asks for a build without them.
+  - **When records wait.** Finish any Git operation first. A commit in progress skips a start quietly. A lock older than
+    an hour holds the page. The tree needs a file under `results/raw/`, no links or submodules and no file over 50 MB.
+    The archive must contain every expected file and no others. The job leaves the checkout path and the names of the folders below `results/raw/` out of
+    its log, ledger, state and commit messages, where they stand as they are written there. Returned files and the page itself may name them.
+  - **With push off.** The same inputs are built once. When push is on again the job can rebuild to send them out.
   - **On the host.** The page repo's commit goes there as a `git archive`. Its own `tools/host_build.sh` (its header holds
     the contract) checks out the bench commit from the public repository, builds the page and runs every check of
-    `page_checks`, the regression comparison (§8) and every unit test: four jobs at a time, a test's own ones included,
-    niced, with the CPU time of four cores and `page_host_limit_minutes` at most. One build runs there at a time. It never starts at a
+    `page_checks`, the regression comparison (§8) and every unit test: `page_host_jobs` at a time, a test's own ones included,
+    niced, with the CPU time of four cores (of `page_host_jobs`, when that is more) and `page_host_limit_minutes` at most. One build runs there at a time. It never starts at a
     load of 40 or more, below 95 GiB of free disk or while the file of `page_host_quiet` is there: it looks again every
     10 minutes, three times, and then the ledger says `waits for the host` and the job's next start tries again. That
     wait is not a build: the gap does not count it.
@@ -233,8 +245,8 @@ dashboard_post.py main()                       one at a time (logs/dashboard-job
     the job last wrote, and `trouble`, what holds the page (`why`) and since when (`since`), null when nothing does; both
     times are seconds since 1970.
   - **Killed.** The clone has no working tree and no branch of its own, so there is nothing to clean: the next start
-    begins from `origin/main`, publishes a page commit that was pushed and not published yet, and the ledger says at which
-    step the run before was cut off.
+    checks the commit and inputs saved before the push against `origin/main`. A pending page goes out only with the
+    current records revision, or with none if none are wanted. Otherwise it is built again. The ledger names the last step.
 
   The order: first the page repo's `main` holds a version on which every one of its own checks passes, with
   `tools/host_build.sh` and `tools/nightly-skip.json` in it (a check that fails there holds every page, and without either

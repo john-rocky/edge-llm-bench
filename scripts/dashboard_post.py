@@ -166,14 +166,16 @@ PAGE_CHECK_SKIP = "tools/nightly-skip.json"
 PAGE_INDEPENDENT = "tools/check_independent.py"
 # this machine's own paths and names, untracked. The page host's keys (page_host): "page_host", the ssh name of a Linux
 # machine that builds and checks the page; "page_host_dir", a folder there; "page_clone", where the page job keeps its
-# own clone of the page repo here; optional "page_host_min_gap_minutes" between two builds (PAGE_HOST_GAP_MIN without it),
-# "page_host_limit_minutes" for one build (PAGE_HOST_LIMIT_MIN without it), "page_host_quiet", a file there that keeps a build
-# from starting, and "mac_timing_lock", the file that holds a line while a timing run uses this computer
+# own clone of the page repo here; optional "page_records", a checkout of another repository with records,
+# "page_host_min_gap_minutes" between two builds (PAGE_HOST_GAP_MIN without it),
+# "page_host_limit_minutes" for one build (PAGE_HOST_LIMIT_MIN without it), "page_host_jobs", how many of its steps run at a time
+# there (PAGE_HOST_JOBS without it), "page_host_quiet", a file there that keeps a build from starting, and "mac_timing_lock", the file that holds a line while a timing run uses this computer
 # with one of these the page is built there and by no post. By name: another key may begin with page_ and say nothing of it
 # (page_cells, scripts/gap_fill.py)
-PAGE_HOST_KEYS = "page_host", "page_host_dir", "page_clone", "page_host_quiet"
+PAGE_HOST_KEYS = "page_host", "page_host_dir", "page_clone", "page_records", "page_host_quiet"
 PAGE_HOST_GAP_MIN = 170         # no day has more than 8 builds
-PAGE_HOST_LIMIT_MIN = 15
+PAGE_HOST_LIMIT_MIN = 180       # a whole build with every check and test takes about 5 hours of one core
+PAGE_HOST_JOBS = 4
 LOCAL_PATHS_REL = "ops/local-paths.json"
 PAGE_DATA = ("index.html", "cells.csv", "cells.json", "regression.json", "regression.csv",
              "aa.json", "aa.csv")
@@ -1328,21 +1330,31 @@ def page_host(top):
     folder = r"(?:~|/[A-Za-z0-9._-]+)(?:/[A-Za-z0-9._-]+)+"
     host = {}
     for name, key, form in (("name", "page_host", r"[A-Za-z0-9][A-Za-z0-9._@-]*"), ("folder", "page_host_dir", folder),
-                            ("clone", "page_clone", folder), ("quiet", "page_host_quiet", r"(?:/[A-Za-z0-9._-]+)+"),
+                            ("clone", "page_clone", folder), ("records", "page_records", folder),
+                            ("quiet", "page_host_quiet", r"(?:/[A-Za-z0-9._-]+)+"),
                             ("timing", "mac_timing_lock", r"(?s).+")):
         value = doc.get(key)
-        if value is None and name in ("quiet", "timing"):
+        if name == "records" and value is False:
+            host[name] = False
+        elif name == "records" and value == "":
+            host[name] = None
+        elif value is None and name in ("quiet", "timing", "records"):
             host[name] = None
         elif not isinstance(value, str) or not re.fullmatch(form, value) or ".." in value:
             return None, f"{key} in {LOCAL_PATHS_REL} " + ("is missing" if value is None else "cannot be used")
         else:
-            host[name] = os.path.expanduser(value) if name in ("clone", "timing") else value
+            host[name] = os.path.expanduser(value) if name in ("clone", "timing", "records") else value
     for name, key, default, least, most in (("gap", "page_host_min_gap_minutes", PAGE_HOST_GAP_MIN, 0, 1440),
-                                            ("limit", "page_host_limit_minutes", PAGE_HOST_LIMIT_MIN, 1, 120)):
+                                            ("limit", "page_host_limit_minutes", PAGE_HOST_LIMIT_MIN, 1, 360),
+                                            ("jobs", "page_host_jobs", PAGE_HOST_JOBS, 1, 8)):
         value = doc.get(key, default)
         if type(value) is not int or not least <= value <= most:
-            return None, f"{key} in {LOCAL_PATHS_REL} is not a number of minutes from {least} to {most}"
-        host[name] = value * 60     # seconds
+            return None, f"{key} in {LOCAL_PATHS_REL} is not a number " + "of minutes " * (name != "jobs") + f"from {least} to {most}"
+        host[name] = value if name == "jobs" else value * 60       # the others in seconds
+    if host["records"]:                                             # the job empties <page_clone>.work at every start
+        records, own = os.path.realpath(host["records"]), [os.path.realpath(host["clone"] + end) for end in ("", ".work")]
+        if any(os.path.commonpath((records, p)) in (records, p) for p in own):
+            return None, f"page_records in {LOCAL_PATHS_REL} lies in the job's own folder"
     return host, None
 
 
@@ -2840,7 +2852,7 @@ def look_and_move(top, branch, head, target, span, dry, first, no, lock=None, re
     return note, saved or None
 
 
-def publish(repo, committed, on):
+def publish(repo, committed, on, *, clean=str):
     """The page's publish script (tools/publish_gcs.sh) when the switch is on and this step
     committed the page; off: what it would publish."""
     index = os.path.join(repo, "dist", "index.html") if repo else None
@@ -2856,6 +2868,7 @@ def publish(repo, committed, on):
         rc, out = p.returncode, (p.stdout or "") + (p.stderr or "")
     except subprocess.TimeoutExpired:
         rc, out = 124, "timeout"
+    out = clean(out)
     for ln in out.strip().splitlines()[-5:]:
         log(f"publish | {ln}")
     return f"published dist/index.html sha256 {sha}" if rc == 0 else f"publish failed (exit {rc}): {short(out, 160)}"

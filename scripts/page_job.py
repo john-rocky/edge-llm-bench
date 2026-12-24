@@ -9,13 +9,13 @@ page host's keys in ops/local-paths.json (dashboard_post.page_host) no post buil
 sitting. Without them it does nothing.
 
   look     fetch the bench's and the page repo's origin/main. Something to do: a path the page reads (READS) changed since
-           the bench commit the published page names, or the page repo changed outside dist/ since the published build. One
-           build covers every sitting since the last one. When the published page names a bench commit that is not on the
-           bench's origin/main, the newest one there is built, and the message says so. Between two builds lie at least
-           page_host_min_gap_minutes (170 without the key, so no day has more than 8); only the first one after a build that
-           failed does not wait for that
-  build    the page repo's commit goes to the host as a git archive; its tools/host_build.sh builds the page from the public
-           bench commit and runs every check, the regression comparison and every unit test there
+           the bench commit the published page names, the page repo changed outside dist/ since the published build, or
+           the committed files in page_records changed. One build covers every sitting since the last one. When the published
+           page names a bench commit that is not on the bench's origin/main, the newest one there is built, and the message
+           says so. Between two builds lie at least page_host_min_gap_minutes (170 without the key, so no day has more than 8);
+           only the first one after a build that failed does not wait for that
+  build    the page repo's commit and any records go to the host as separate git archives; tools/host_build.sh builds the page
+           and runs every check, the regression comparison and every unit test there
   compare  the build comes back with its sha256 list, and every file must be as listed
   commit   the listed files over the page repo's commit, on its origin/main. The files are read back out of the new commit and
            compared with the list again
@@ -75,6 +75,7 @@ POLL_S = 1.0                    # between two looks at the timing run's file
 HOST_SCRIPT = "tools/host_build.sh"
 HOST_WAITS_S = 6300             # beside the build itself: an hour in line there, half an hour of waits for the load, and some more
 COPY_LIMIT_S = 120              # for one copy to or from the host
+RECORD_PATHS = ("--", ".", ":(top,exclude)README.md", ":(top,exclude)FOLDERS.txt")
 SSH = ("ssh", "-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=20", "-o", "ServerAliveInterval=30",
        "-o", "ServerAliveCountMax=4", "-o", "ControlPath=none")
 END = re.compile(r"host-build end (\S+) rc=(\d+) page=([0-9a-f]{40}) bench=([0-9a-f]{40}) list=([0-9a-f]{64})")
@@ -82,6 +83,10 @@ STEP = re.compile(r"rc (\S+) (\d+) ([0-9.]+)(?: (.+))?")
 HOST_EXIT = {124: "the build ran out of time there", 137: "the build was killed there",
              255: "ssh to the page host failed or was cut"}
 HOST_BUSY = (73, 74, 75)        # nothing was built: too little disk, not free after its waits, another build there
+
+
+class Committing(Exception):
+    """The next start will look again."""
 
 
 class Held(Exception):
@@ -126,6 +131,7 @@ def differ(folder, listed):
 class Job:
     def __init__(self, top, host, sw):
         self.top, self.host, self.sw = top, host, sw
+        self.other = None
         self.clone = host["clone"] if host else ""
         self.work = self.clone + ".work"            # emptied at the start of a run
         self.began, self.waited, self.away, self.queued = time.monotonic(), 0.0, 0.0, 0
@@ -137,6 +143,18 @@ class Job:
             self.state = {}
 
     # ------------------------------------------------------------ what is kept
+
+    def clean(self, text):
+        """Keep names out of diagnostics, without changing the files or the host's protocol."""
+        path = self.host and self.host["records"]
+        if path:
+            text = text.replace(path, "the other records")
+            home = os.path.expanduser("~/")
+            if path.startswith(home):
+                text = text.replace("~/" + path[len(home):], "the other records")
+        if self.other:
+            text = self.other.sub(lambda m: m[1] or "a folder of the other records", text)
+        return text
 
     def save(self, **changes):
         self.state.update(changes, at=int(time.time()))
@@ -159,18 +177,20 @@ class Job:
 
     def say(self, why):
         """A ledger line for what holds the page, unless the last one said the same (numbers aside) and no page went out."""
+        why = self.clean(why)
         old = self.state.get("trouble") or {"why": "", "since": int(time.time())}
         if len({re.sub(r"\d+(?:\.\d+)?", "#", w) for w in (old["why"], why)}) > 1 or self.row.get("push_page", "").startswith("pushed"):
             self.ledger(note=f"page held: {why}")
         self.save(trouble={"why": why, "since": old["since"]})
 
     def ledger(self, **cols):
-        dp.write_ledger(self.top, {"started": self.row["started"], "ended": dp.now_text(), "dirs": ROW_NAME, **self.row, **cols})
+        row = {**self.row, **cols}
+        dp.write_ledger(self.top, {"ended": dp.now_text(), "dirs": ROW_NAME, **{k: self.clean(v) for k, v in row.items()}})
 
     def git(self, repo, *args, what, **kw):
         rc, out = dp.git(repo, *args, **kw)
         if rc != 0:
-            raise Held(f"{what} ({short(out, 160)})")
+            raise Held(f"{what} ({short(self.clean(out), 160)})")
         return out.strip()
 
     def is_in(self, repo, old, new):
@@ -213,7 +233,77 @@ class Job:
         """The newest commit of a page in the history of `page`, the one people see: the newest that touches dist/."""
         return self.git(self.clone, "log", "-1", "--format=%H", page, "--", "dist", what="cannot read the page's history")
 
-    def news(self, bench, page, newest):
+    def records_git(self, *args, stdout=subprocess.PIPE):
+        """Only this checkout, never a parent repo. Git's errors can name records."""
+        self.step("read records")
+        try:
+            return subprocess.run(["git", "-C", self.host["records"], "--git-dir=.git", *args],
+                                  env=dp.git_env(GIT_OPTIONAL_LOCKS="0", GIT_NO_LAZY_FETCH="1", GIT_ALLOW_PROTOCOL=""),
+                                  stdout=stdout, stderr=subprocess.DEVNULL, timeout=300)
+        except (OSError, subprocess.TimeoutExpired):
+            raise Held("cannot read the records; check page_records and its checkout")
+
+    def read_records(self):
+        """Select one committed tree, even if somebody commits again while the page is built."""
+        if not self.host["records"]:
+            return None
+        missing = "set page_records to a git checkout with at least one commit"
+        where = self.records_git("rev-parse", "--absolute-git-dir")
+        if where.returncode:
+            raise Held(missing)
+        folder = os.fsdecode(where.stdout.rstrip(b"\n"))
+        for marker, what in (("rebase-merge", "rebase"), ("rebase-apply/applying", "am"), ("rebase-apply", "rebase or am"),
+                             ("REBASE_HEAD", "rebase"), ("MERGE_HEAD", "merge"), ("CHERRY_PICK_HEAD", "cherry-pick"),
+                             ("REVERT_HEAD", "revert"), ("sequencer", "cherry-pick or revert"), ("BISECT_START", "bisect"),
+                             ("BISECT_LOG", "bisect")):
+            if os.path.exists(os.path.join(folder, marker)):
+                raise Held(f"page_records: unfinished {what}")
+        try:
+            age = time.time() - os.path.getmtime(os.path.join(folder, "index.lock"))
+        except FileNotFoundError:
+            pass
+        else:
+            if age > 3600:
+                raise Held("page_records has an index.lock older than an hour")
+            raise Committing
+        head = self.records_git("rev-parse", "--verify", "HEAD^{commit}")
+        if head.returncode:
+            raise Held(missing)
+        records = head.stdout.decode().strip()
+        tree = self.records_git("ls-tree", "-rltz", records)
+        if tree.returncode:
+            raise Held("cannot read the tree in page_records")
+        dirs, self.files = set(), set()
+        links = modules = large = 0
+        for line in tree.stdout.split(b"\0")[:-1]:
+            info, path = line.split(b"\t", 1)
+            mode, kind, _, size = info.split()
+            name = os.fsdecode(path)
+            if kind == b"tree":
+                if name.startswith("results/raw/") and name.count("/") == 2:        # below it stand names like "a" and "data"
+                    dirs.add(os.path.basename(name))
+            elif mode == b"120000":
+                links += 1
+            elif mode == b"160000":
+                modules += 1
+            elif not size.isdigit():
+                raise Held("cannot read a file in page_records")
+            else:
+                large += int(size) > 50_000_000
+                if name not in ("README.md", "FOLDERS.txt"):
+                    self.files.add(name)
+        problems = [f"{n} {what}{'s' if n != 1 else ''}" for n, what in ((links, "symbolic link"), (modules, "submodule")) if n]
+        if large:
+            problems.append(f"{large} file{'s' if large != 1 else ''} above 50 MB")
+        if not any(n.startswith("results/raw/") for n in self.files):
+            problems.append("0 files below results/raw/")
+        if problems:
+            raise Held("page_records has " + ", ".join(problems))
+        names = "|".join(map(re.escape, sorted(dirs, key=len, reverse=True))) or "(?!)"
+        self.other = re.compile(r"((?:a folder of )?the other records)|(?<!\w)(?:" + names + r")(?!\w)")
+        return records
+
+    def news(self, bench, page, newest, records, good, stale):
         """What there is to build for, in words for the message, or None."""
         log = self.git(self.clone, "log", "--format=%s", page, "--", "dist", what="cannot read the page's history")
         named = next((m[1] for subject in log.splitlines() if (m := NAMES_BENCH.match(subject))), None)
@@ -221,9 +311,8 @@ class Job:
         if named and not self.is_in(self.top, shown, bench):        # by hand, from a commit that was never pushed
             first = f"the published page names the bench commit {named}, which is not on the bench's origin/main"
         # built since: the published page, and the last good build when no other page came after it
-        since, good = [(shown, newest)], self.state.get("good") or {}
-        waits = good.get("commit") and good["commit"] != newest and self.sw["push_page"]        # built while push_page was off
-        if not waits and (newest == good.get("commit") or self.is_in(self.clone, newest, good.get("page"))):
+        since = [(shown, newest)]
+        if good:
             since.append((good.get("bench"), good.get("page")))
         words = None
         for old_bench, old_page in since:
@@ -233,9 +322,16 @@ class Job:
             n = self.git(self.top, "rev-list", "--count", f"{old_bench}..{bench}", "--", *READS, what="cannot read the bench's history")
             code = dp.git(self.clone, "diff", "--quiet", old_page, page, "--", ".", ":(exclude)dist")[0]
             if n == "0" and code == 0:
-                return None
+                words = None
+                break
             words = f"{n} bench commit{'s' * (n != '1')} since {old_bench[:8]}" if n != "0" else ""
             words += (" and " if words and code else "") + (f"the page's code at {page[:8]}" if code else "")
+        old = good.get("records")
+        changed = records != old
+        if changed and records and old and not stale:
+            changed = self.records_git("diff", "--quiet", old, records, *RECORD_PATHS).returncode
+        if stale or changed:
+            words = (words + " and " if words else "") + ("new records of this computer" if records else "without other records")
         return words
 
     def too_soon(self):
@@ -260,9 +356,34 @@ class Job:
             return None, (e.stdout or b"").decode("utf-8", "replace"), f"no answer in {limit} s"
         except OSError as e:
             return None, "", f"ssh did not start ({e})"
-        return p.returncode, (p.stdout or b"").decode("utf-8", "replace"), short(p.stderr.decode("utf-8", "replace").strip(), 160)
+        return p.returncode, (p.stdout or b"").decode("utf-8", "replace"), short(self.clean(p.stderr.decode("utf-8", "replace")), 160)
 
-    def build(self, bench, page):
+    def pack_records(self, records):
+        """Check the very archive that will be sent. git archive can silently omit files."""
+        with open(os.path.join(self.work, "records.tar.gz"), "w+b") as archive:
+            if self.records_git("archive", "--format=tar.gz", records, *RECORD_PATHS, stdout=archive).returncode:
+                raise Held("cannot pack the records; check the checkout in page_records")
+            archive.seek(0)
+            missing, extra = self.files.copy(), 0
+            with tarfile.open(fileobj=archive, mode="r:gz") as tar:
+                for member in tar:
+                    if member.isfile() and member.name in missing:
+                        missing.remove(member.name)
+                    elif not member.isdir():
+                        extra += 1
+            if missing or extra:
+                raise Held(f"page_records archive files: {len(missing)} missing, {extra} extra; check export-ignore")
+
+    def send_records(self, there):
+        with open(os.path.join(self.work, "records.tar.gz"), "rb") as archive:
+            self.step("send records")
+            part = f"{there}/records.part"
+            rc, _, _ = self.ssh(f"umask 077 && mkdir {part} && tar -xzf - -C {part} && mv {part} {there}/records",
+                                COPY_LIMIT_S, stdin=archive)
+        if rc != 0:
+            raise Held("the records did not reach the page host; the next start tries again")
+
+    def build(self, bench, page, records):
         """Send, build, bring back, compare -> {file: sha256} of the build in <work>/build/dist."""
         tree = os.path.join(self.work, "page")
         self.unpack(page, tree, "tools")
@@ -281,15 +402,17 @@ class Job:
                                   f"tar -xzf - -C {there}/tree", COPY_LIMIT_S, stdin=fh)
         if rc != 0:
             raise Held(f"the page did not reach the page host (exit {rc}: {err})")
+        if records:
+            self.send_records(there)
 
         for c, why in skipped:
-            dp.log(f"page check {os.path.splitext(os.path.basename(c))[0]} not run: {why}")
+            dp.log(self.clean(f"page check {os.path.splitext(os.path.basename(c))[0]} not run: {why}"))
         dp.log(f"build {run} on the page host")
         now, builds = int(time.time()), self.state.get("builds") or []
         # counted as failed until its page is out or found unchanged, also when this process is killed meanwhile
         self.save(step="build on the page host", builds=[b for b in builds if now - b["at"] < DAY_S] + [{"at": now, "failed": True}])
         t0 = time.monotonic()
-        settings = f"PAGE_BUILD_LIMIT={self.host['limit']} " + (f"PAGE_BUILD_QUIET={self.host['quiet']} " if self.host["quiet"] else "")
+        settings = f"PAGE_BUILD_LIMIT={self.host['limit']} JOBS={self.host['jobs']} " + (f"PAGE_BUILD_QUIET={self.host['quiet']} " if self.host["quiet"] else "")
         code, out, err = self.ssh(f"{settings}bash {there}/tree/{HOST_SCRIPT} {base} {run} {page} {bench}",
                                   HOST_WAITS_S + self.host["limit"])
         self.away = time.monotonic() - t0
@@ -301,7 +424,7 @@ class Job:
                 results[m[1]] = int(m[2])
                 self.row["page"] = (self.row.get("page", "page host: ") + f"{m[1]} {m[2]} {m[3]}s" + (f" ({m[4]})" if m[4] else "") + "; ")
             else:
-                dp.log(f"  page host | {ln}")
+                dp.log(f"  page host | {self.clean(ln)}")
                 m = re.match(r"host-build start \S+ waited=(\d+)", ln)
                 if m:
                     started, self.queued = True, int(m[1])
@@ -312,6 +435,9 @@ class Job:
         end = END.fullmatch(lines[-1]) if lines else None
         if not end or (end[1], end[3], end[4]) != (run, page, bench):
             said = next((ln for ln in reversed(lines) if ln.startswith("host-build error: ")), "").removeprefix("host-build error: ")
+            if said.startswith("held_rows:"):
+                reason = re.match(r"held_rows: .*?neither in the bench nor in a second folder", said)
+                said = reason[0] if reason else "held_rows: check the listed records"
             if code in HOST_BUSY:
                 raise Held("waits for the host: " + (said or "another build runs there"))
             raise Held("no end mark from the page host: " + (
@@ -324,7 +450,7 @@ class Job:
         if failed:                                  # brought back all the same: its files are here for a person to read
             name = os.path.splitext(os.path.basename(dp.PAGE_INDEPENDENT))[0]
             mark = f"log {name} | "
-            first = f" ({dp.first_wrong(ln.removeprefix(mark) for ln in lines if ln.startswith(mark))})" if name in failed else ""
+            first = f" ({dp.first_wrong(self.clean(ln.removeprefix(mark)) for ln in lines if ln.startswith(mark))})" if name in failed else ""
             raise Held(f"failed on the page host: {', '.join(failed)}{first}")
         if code != 0 or end[2] != "0":
             raise Held(f"the page host's run ended with exit {code}, rc={end[2]}")
@@ -351,7 +477,7 @@ class Job:
             listed = {name: sha for sha, name in re.findall(r"^([0-9a-f]{64})  (.+)$", text.decode("utf-8"), re.M)}
             have = sums(os.path.join(got, "dist"))
         except (OSError, ValueError, tarfile.TarError) as e:
-            return {}, f"the build that came back is unreadable ({type(e).__name__}: {short(str(e), 160)})"
+            return {}, f"the build that came back is unreadable ({type(e).__name__}: {short(self.clean(str(e)), 160)})"
         if hashlib.sha256(text).hexdigest() != listed_sha:
             return {}, "the sha256 list that came back is not the one the end mark names"
         wrong = sorted(n for n in set(listed) | set(have) if listed.get(n) != have.get(n))
@@ -397,7 +523,7 @@ class Job:
                + f"; checks: {', '.join(self.checks)} PASS\n")
         msg_file = os.path.join(self.work, "message.txt")
         with open(msg_file, "w") as fh:
-            fh.write(msg)
+            fh.write(self.clean(msg))
         sha, why = dp.make_index_commit(self.clone, index, page, msg_file)
         if not sha:
             raise Held(f"{what}: {why}")
@@ -414,15 +540,15 @@ class Job:
         there = self.newest(self.fetch_page()) if self.sw["publish"] else newest
         if there != newest:
             self.row["publish"] = f"not published: {there[:8]} is a newer page on origin/main"
-            dp.log(self.row["publish"])
+            dp.log(self.clean(self.row["publish"]))
             self.save(publish=None)
             return
         folder = os.path.join(self.work, "page")
         wrong = differ(os.path.join(folder, "dist"), listed)
         if wrong:
             raise Held(f"not published: a file of the page commit changed on this machine: {', '.join(wrong[:4])}")
-        self.row["publish"] = dp.publish(folder, True, self.sw["publish"])
-        dp.log(self.row["publish"])
+        self.row["publish"] = dp.publish(folder, True, self.sw["publish"], clean=self.clean)
+        dp.log(self.clean(self.row["publish"]))
         if self.sw["publish"]:
             if not self.row["publish"].startswith("published"):
                 self.save(publish={"commit": sha, "failed": time.time()})
@@ -431,33 +557,62 @@ class Job:
 
     # ------------------------------------------------------------ one run
 
+    def pushed(self, build):
+        """The proposed commit reached main, possibly just before the job was cut off."""
+        self.state["builds"][-1]["failed"] = False
+        pending = {"commit": build["commit"]} if build.pop("publish") else None
+        self.save(good=build, local=None, pushing=None, held=None, publish=pending)
+
     def run(self, again):
         """-> what was done, in a few words."""
         shutil.rmtree(self.work, ignore_errors=True)
+        records = self.read_records()
         self.step("fetch")
         bench, page = self.fetch()
         os.makedirs(self.work)
         newest = self.newest(page)
-        left = self.state.get("publish")            # pushed, and the publication failed or was cut off
-        if left and self.sw["publish"] and (again or time.time() - left.get("failed", 0) >= RETRY_S):
-            if newest == left["commit"]:
-                dp.log(f"publishing {newest[:8]}, which was pushed before")
-                self.unpack(newest, os.path.join(self.work, "page"))
-                self.publish(newest, sums(os.path.join(self.work, "page", "dist")), newest)
-                self.ledger(page=f"{newest[:8]}, pushed before")
-                self.row = {"started": self.row["started"]}
-                bench, page = self.fetch()
-                newest = self.newest(page)
-            else:
-                self.save(publish=None)             # it never went out, or another page came after it
-        words = self.news(bench, page, newest)
+        pushing = self.state.get("pushing")
+        if pushing and pushing["commit"] == newest:
+            self.pushed(pushing)
+        good = self.state.get("good") or {}
+        # A build with no commit matched the page it was built on.
+        same = good["commit"] == newest if good.get("commit") else self.is_in(self.clone, newest, good.get("page"))
+        if not same:
+            good = {}                              # another page was put on main
+        if self.host["records"] is None and good.get("records"):
+            raise Held("the last page had other records, and page_records names none: set it again, or write false to go on without them")
+        left = self.state.get("publish")
+        if left and newest != left["commit"]:
+            self.save(publish=None)
+            left = None
+        stale = left and good.get("records") != records
+        retry = left and not stale and self.sw["publish"] and (again or time.time() - left.get("failed", 0) >= RETRY_S)
+        if retry:
+            if records:
+                self.pack_records(records)
+            dp.log(f"publishing {newest[:8]}, which was pushed before")
+            self.unpack(newest, os.path.join(self.work, "page"))
+            self.publish(newest, sums(os.path.join(self.work, "page", "dist")), newest)
+            self.ledger(page=f"{newest[:8]}, pushed before")
+            self.row = {"started": self.row["started"]}
+            bench, page = self.fetch()
+            current = self.newest(page)
+            if newest != current:
+                newest, good = current, {}
+        inputs = {"bench": bench, "page": page}
+        if records:
+            inputs["records"] = records
+        local = self.state.get("local")
+        if not self.sw["push_page"] and local and local["page"] == page:
+            good, stale = local, False
+        words = self.news(bench, page, newest, records, good, stale)
         if not words:
             if self.sw["publish"] and self.state.get("publish"):
                 return f"nothing new; the publication of {self.state['publish']['commit'][:8]} is tried again later"
             self.save(trouble=None, held=None)
             return "nothing new"
         held, soon = self.state.get("held") or {}, self.too_soon()
-        if not again and [held.get("bench"), held.get("page")] == [bench, page] and time.time() - held["at"] < RETRY_S:
+        if not again and all(held.get(k) == inputs.get(k) for k in ("bench", "page", "records")) and time.time() - held["at"] < RETRY_S:
             raise Held(held["why"])
         if not again and soon:
             dp.log(f"{words}: the page host is asked for the next build in {math.ceil(soon / 60)} min")
@@ -466,26 +621,39 @@ class Job:
             if not self.state["builds"][-1]["failed"] and not self.state.get("publish"):
                 self.save(trouble=None)             # the last page is out, the next one only waits for its time
             return "waits for the next build"
+        if records and not retry:
+            self.pack_records(records)
         dp.log(f"building: {words} (bench {bench[:8]}, page {page[:8]})")
         self.step("send")
         try:
-            listed = self.build(bench, page)
+            listed = self.build(bench, page, records)
             self.step("commit")
             sha = self.commit(bench, page, listed, words)
+            build = {**inputs, "commit": sha}
             if sha:
                 self.row["page_commit"] = sha
-                self.save(publish={"commit": sha} if self.sw["push_page"] and self.sw["publish"] else None)
+                if self.sw["push_page"]:
+                    self.save(pushing=dict(build, publish=self.sw["publish"]))
                 self.step("push")
                 self.row["push_page"] = dp.push(self.clone, sha, {sha}, self.sw["push_page"], "page")
-                dp.log(self.row["push_page"])
+                dp.log(self.clean(self.row["push_page"]))
                 if self.sw["push_page"] and not self.row["push_page"].startswith("pushed"):
                     raise Held(self.row["push_page"])       # another commit on the page repo: the next start builds on it
         except Held as e:
             if self.built:
-                self.save(held={"bench": bench, "page": page, "at": time.time(), "why": str(e)})
+                self.save(held={**inputs, "at": time.time(), "why": self.clean(str(e))})
             raise
-        self.state["builds"][-1]["failed"] = False
-        self.save(good={"bench": bench, "page": page, "commit": sha}, held=None)
+        if sha and self.sw["push_page"]:
+            self.pushed(self.state["pushing"])
+        else:
+            self.state["builds"][-1]["failed"] = False
+            if sha:
+                self.save(local=build, held=None)
+            else:
+                self.save(good=build, local=None, held=None)
+        if not sha and stale and self.sw["publish"]:
+            self.unpack(newest, os.path.join(self.work, "page"))
+            self.publish(newest, listed, newest)
         if sha:
             self.publish(sha, listed, sha if self.sw["push_page"] else newest)
         took = time.monotonic() - self.began
@@ -531,14 +699,16 @@ def main(argv=None):
     try:
         dp.log("page job: " + job.run(args.again))
         code = 0
+    except Committing:
+        code = 0
     except Held as e:
-        why = re.sub(r"\b\d{1,3}(?:\.\d{1,3}){3}\b", "<address>", str(e).replace(host["name"], "<page host>"))
+        why = re.sub(r"\b\d{1,3}(?:\.\d{1,3}){3}\b", "<address>", job.clean(str(e)).replace(host["name"], "<page host>"))
         dp.log(f"page held: {why}")
         job.say(why)
         code = 1
     except Exception as e:  # noqa: BLE001 — the ledger must say what stopped the job
-        dp.log("error:\n" + traceback.format_exc())
-        job.say(f"error: {type(e).__name__}: {short(str(e), 200)}")
+        dp.log("error:\n" + job.clean(traceback.format_exc()))
+        job.say(f"error: {type(e).__name__}: {short(job.clean(str(e)), 200)}")
         code = 1
     job.save(step=None)
     if not code:

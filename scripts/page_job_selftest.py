@@ -37,6 +37,8 @@ while a[0].startswith("-"):
 name, command = a
 home, case = os.environ["FAKE_HOST"], os.environ.get("FAKE_SSH", "")
 kind = "run" if "host_build.sh" in command else "fetch" if command.startswith("tar -czf") else "send"
+if "/records.part" in command:
+    kind = "records"
 with open(os.path.join(home, "ssh.log"), "a") as fh:
     fh.write(kind + "\\n")
 if case == "gone":
@@ -44,6 +46,13 @@ if case == "gone":
     sys.exit(255)
 if case == "full" and kind == "send":
     sys.exit("tar: tree/dist/index.html: Cannot write: No space left on device")
+if kind == "records" and case == "cut-records":
+    data = sys.stdin.buffer.read()
+    subprocess.run(["/bin/sh", "-c", command], env=dict(os.environ, HOME=home), input=data[:len(data)//2])
+    sys.exit("tar: results/raw/one-other-folder: copy cut")
+if kind == "run" and case == "held-rows":
+    print("host-build error: held_rows: 2 of the listed records are neither in the bench nor in a second folder. The first is one-other-folder")
+    sys.exit(4)
 if kind == "run" and case == "quiet":
     with open(os.path.join(home, "command"), "w") as fh:
         fh.write(command)
@@ -403,6 +412,225 @@ def new_record_cases(tmp):
     os.remove(os.path.join(w.env["FAKE_HOST"], "go"))
 
 
+def records_cases(tmp):
+    print("--- records of another repository")
+    w = World(tmp, "records")
+    repo = os.path.join(w.dir, "another-checkout")
+    builds = os.path.join(w.env["FAKE_HOST"], "runs", "page", "builds")
+
+    def there():
+        return os.path.join(builds, max(os.listdir(builds)), "records")
+
+    def change(path, text):
+        write(os.path.join(repo, path), text)
+        sh(repo, "git", "add", "--", path)
+        sh(repo, "git", "commit", "-qm", "change")
+        return dp.rev(repo, "HEAD")
+
+    w.sitting("one")
+    rc, out, calls = w.run()
+    ok(rc == 0 and dp.page_host(w.bench)[0].get("records", "") is None and calls == ["send", "run", "fetch"]
+       and not os.path.exists(there()) and "records" not in w.state()["good"], "without page_records only the page goes there")
+    new_repo(repo, repo + ".git")
+    w.set_keys({"page_records": repo})
+    ok("page_host in" in (dp.page_host(w.bench)[1] or ""), "page_records alone requires the page host")
+    for kind, folder in (("missing", repo + "-gone"), ("no checkout", os.path.join(w.bench, "results")), ("no commit", repo)):
+        w.set_keys(dict(w.keys, page_records=folder))
+        rc, out, calls = w.run()
+        ok(rc == 1 and not calls and "set page_records to a git checkout" in w.rows()[-1]["note"] and folder not in out + str(w.rows()),
+           f"page_records: {kind}, held without naming the folder")
+
+    path = "results/raw/one-other-folder/README.md"
+    change("README.md", "words")
+    change("FOLDERS.txt", "more words")
+    change("scripts/data/list.local.json", "[]")
+    first = change(path, "committed")
+    write(os.path.join(repo, path), "another tool writes here")
+    write(os.path.join(repo, "untracked"), "new")
+    send = ["send", "records", "run", "fetch"]
+    rc, out, calls = w.run()
+    ok(rc == 0 and calls == send and w.state()["good"].get("records") == first and "building: new records of this computer" in out
+       and not w.run()[2], "a good build from before page_records: built once, the commit remembered even for an unchanged page")
+    ok(pj.sums(there()) == {n: pj.hashlib.sha256(b).hexdigest() for n, b in ((path, b"committed"), ("scripts/data/list.local.json", b"[]"))}
+       and not os.path.exists(there() + ".part") and read(os.path.join(repo, path)) == "another tool writes here",
+       "the whole commit arrives, except the two top files; the checkout stays as it was")
+    for n in ("README.md", "FOLDERS.txt"):
+        change(n, "other words")
+        rc, out, calls = w.run()
+        ok(rc == 0 and not calls and w.state()["good"].get("records") == first, f"{n} alone does not start a build")
+    second = change(path, "second")
+    rc, out, calls = w.run(FAKE_PAGE_FAIL="rule")
+    again, _, tried = w.run()
+    ok(rc == again == 1 and calls == send and not tried and (w.state().get("held") or {}).get("records") == second,
+       "new records alone start a build; after a failure the same commit waits")
+    change(path, "third")
+    before = w.state()["builds"]
+    rc, out, calls = w.run(FAKE_SSH="cut-records")
+    ok(rc == 1 and calls == send[:2] and not os.path.exists(there()) and w.state()["builds"] == before
+       and "records" in w.rows()[-1]["note"] and "one-other-folder" not in out + str(w.rows()),
+       "a new records commit ends the wait; a cut copy leaves no records folder, counts no build and names no file")
+    rc, out, calls = w.run(FAKE_SSH="held-rows")
+    ok(rc == 1 and calls == send[:3] and "The first is a folder of the other records" in out
+       and all(name not in out + str(w.rows()) + str(w.state()) for name in (repo, "one-other-folder"))
+       and w.rows()[-1]["note"].endswith("held_rows: 2 of the listed records are neither in the bench nor in a second folder"),
+       "retried at once; the host line and the ledger do not name the folder")
+
+    w.sitting("two")
+    change(path, "fourth")
+    real_ssh, real_news, waited = pj.Job.ssh, pj.Job.news, []
+
+    def next_commit(self, *args):
+        change(path, "fifth")
+        return real_news(self, *args)
+
+    def meanwhile(self, command, limit, **kw):
+        result = real_ssh(self, command, limit, **kw)
+        if w.calls() == ["send"]:
+            write(w.lock, "timing")
+            pj.time.sleep = release
+        return result
+
+    def release(seconds):
+        waited.append(w.calls())
+        os.remove(w.lock)
+
+    with patch.object(pj.Job, "ssh", meanwhile), patch.object(pj.Job, "news", next_commit):
+        rc, out, calls = w.run()
+    subject = sh(w.page_remote, "git", "log", "-1", "--format=%s", "main")
+    ok(rc == 0 and waited == [["send"]] and calls == send and read(os.path.join(there(), path)) == "fourth"
+       and " and new records of this computer" in subject
+       and all(name not in out + subject + str(w.rows()) + str(w.state()) for name in (repo, "one-other-folder"))
+       and not os.path.exists(os.path.join(w.bench, path))
+       and path not in sh(w.page_remote, "git", "ls-tree", "-r", "--name-only", "main"),
+       "a timing run delays the copy, the chosen commit still goes; both reasons in the message, records in neither repo")
+    sh(repo, "git", "rm", "-q", path, "scripts/data/list.local.json")
+    sh(repo, "git", "commit", "-qm", "only the two top files left")
+    rc, out, calls = w.run()
+    ok(rc == 1 and not calls and "0 files below results/raw/" in out, "the last record gone: held before sending")
+
+    change(path, "sixth")
+    for marker, what in (("rebase-merge", "rebase"), ("rebase-apply/applying", "am"), ("MERGE_HEAD", "merge"),
+                         ("CHERRY_PICK_HEAD", "cherry-pick"), ("REVERT_HEAD", "revert"), ("BISECT_LOG", "bisect")):
+        file = os.path.join(repo, ".git", marker)
+        write(file, "unfinished")
+        rc, out, calls = w.run()
+        ok(rc == 1 and not calls and what in w.rows()[-1]["note"], f"unfinished {what} holds the page")
+        os.remove(file)
+        if "/" in marker:
+            os.rmdir(os.path.dirname(file))
+    lock = os.path.join(repo, ".git", "index.lock")
+    lines = len(w.rows())
+    write(lock, "")
+    rc, out, calls = w.run()
+    ok(rc == 0 and not calls and not out and len(w.rows()) == lines, "a commit in progress: a quiet start")
+    os.utime(lock, (1, 1))
+    rc, out, calls = w.run()
+    ok(rc == 1 and not calls and "index.lock" in w.rows()[-1]["note"], "a lock older than an hour holds the page")
+    os.remove(lock)
+
+    os.symlink("target", os.path.join(repo, "README.md.link"))
+    sh(repo, "git", "add", "README.md.link")
+    sh(repo, "git", "update-index", "--add", "--cacheinfo", "160000", first, "nested/module")
+    with open(os.path.join(repo, "FOLDERS.txt"), "wb") as fh:
+        fh.truncate(51 * 1024 * 1024)
+    sh(repo, "git", "add", "FOLDERS.txt")
+    sh(repo, "git", "commit", "-qm", "bad tree")
+    rc, out, calls = w.run()
+    ok(rc == 1 and not calls and all(n in out for n in ("1 symbolic link", "1 submodule", "1 file"))
+       and "nested" not in out and "FOLDERS.txt" not in out, "links, submodules and large files counted even outside raw")
+    sh(repo, "git", "rm", "-q", "--cached", "nested/module", "README.md.link", "FOLDERS.txt")
+    change(".gitattributes", path + " export-ignore\n")
+    rc, out, calls = w.run()
+    ok(rc == 1 and not calls and "1 missing" in out and "one-other-folder" not in out, "export-ignore: held before sending")
+
+
+def other_page_cases(tmp):
+    print("--- which records reached the page")
+    name = "folder.[other]"
+    path = f"results/raw/{name}/a/row"
+    build = STUB_PAGE_BUILD + f"""
+row = os.path.join(a.out_dir, '..', 'records', {path!r})
+if os.path.isfile(row):
+    with open(os.path.join(a.out_dir, 'index.html'), 'a') as f:
+        f.write('overlay=' + open(row).read())
+"""
+    with patch.dict(globals(), STUB_PAGE_BUILD=build):
+        w = World(tmp, "overlay")
+    repo = os.path.join(w.dir, "other-checkout")
+    new_repo(repo, repo + ".git")
+    keys = dict(w.keys, page_records=repo)
+
+    def save(row):
+        write(os.path.join(repo, path), row)
+        sh(repo, "git", "add", path)
+        sh(repo, "git", "commit", "-qm", "row")
+
+    def shown():
+        return sh(w.page_remote, "git", "show", "main:dist/index.html").partition("overlay=")[2]
+
+    save("one")
+    w.sitting("plain")
+    w.run(FAKE_PUBLISH="fail")
+    w.set_keys(dict(w.keys, page_records=repo + "-missing"))
+    rc, out, calls = w.run("--again")
+    ok(rc == 1 and not calls and not w.published(), "a missing checkout holds even the retry of a page without other records")
+    w.set_keys(keys)
+    with patch.object(dp, "number_changes", return_value=f"{repo} {name} is a row"):
+        rc, out, calls = w.run("--again")
+    msg = sh(w.page_remote, "git", "log", "-1", "--format=%B", "main")
+    ok(rc == 0 and calls and shown() == "one" and len(w.published()) == 1 and w.is_out(w.at()),
+       "only the rebuilt page goes out")
+    ok("the other records a folder of the other records is a row" in msg
+       and all(n not in out + msg + str(w.state()) + str(w.rows()) for n in (repo, name)), "the names stay out of all four places")
+
+    sh(w.page, "git", "pull", "-q", "--ff-only", "origin", "main")
+    write(os.path.join(w.page, dp.PAGE_INDEPENDENT), STUB_INDEPENDENT.replace("results/raw/a", repo + "/" + name))
+    commit_paths(w.page, "check", dp.PAGE_INDEPENDENT)
+    rc, out, calls = w.run(FAKE_PAGE_FAIL="check_independent")
+    kept = [out, w.rows()[-1]["note"], (w.state().get("trouble") or {}).get("why", ""), (w.state().get("held") or {}).get("why", "")]
+    ok(rc == 1 and all("the other records/a folder of the other records" in text and repo not in text and name not in text
+                       for text in kept), "a check's full path stays out of the log, the ledger and both state reasons")
+    save("two")
+    w.run(FAKE_PUBLISH="fail")
+    save("three")
+    rc, out, calls = w.run("--again")
+    ok(rc == 0 and calls and shown() == "three" and len(w.published()) == 2 and w.is_out(w.at()),
+       "a pending page with other records is replaced before publication")
+    w.switch(push_page=False, publish=False)
+    save("four")
+    rc, out, calls = w.run()
+    ok(rc == 0 and calls and shown() == "three" and not w.run()[2], "push off: a records-only change is built once")
+    w.switch()
+    ok(w.run()[0] == 0 and shown() == "four" and w.is_out(w.at()), "push on: that page goes out")
+    save("five")
+    killed = w.spawn("after push").wait()
+    rc, out, calls = w.run()
+    ok(killed == -signal.SIGKILL and rc == 0 and not calls and shown() == "five" and w.is_out(w.at()) and not w.run()[2],
+       "killed after push: the same page is published without a build")
+
+    for key in ({}, {"page_records": None}, {"page_records": ""}):
+        w.set_keys(dict(w.keys, **key))
+        rc, out, calls = w.run()
+        ok(rc == 1 and not calls and "the last page had other records, and page_records names none: set it again, or write false to go on without them" in out,
+           f"no silent removal with {key}")
+    for value in (0, 1, True, []):
+        w.set_keys(dict(w.keys, page_records=value))
+        rc, out, calls = w.run()
+        ok(rc == 1 and not calls and "page_records in" in out, f"invalid page_records held: {value}")
+    w.set_keys(keys)
+    save("six")
+    w.run(FAKE_PAGE_FAIL="rule")
+    w.set_keys(dict(w.keys, page_records=False))
+    rc, out, calls = w.run()
+    ok(rc == 0 and calls == ["send", "run", "fetch"] and not shown() and w.is_out(w.at()) and not w.run()[2],
+       "false ends the wait before a retry and rebuilds once without records")
+    for value in (None, ""):
+        w.set_keys(dict(w.keys, page_records=value))
+        w.sitting("more")
+        rc, out, calls = w.run()
+        ok(rc == 0 and calls == ["send", "run", "fetch"], f"a page without other records stays that way with {value!r}")
+
+
 def held_cases(tmp):
     print("--- anything short of a whole, compared build holds the page: said once, tried again when it can help")
     w = World(tmp, "held")
@@ -436,14 +664,14 @@ def held_cases(tmp):
         rc, out, calls = w.run(**env)
         ok(rc == 1 and calls == again and len(w.rows()) == lines + 1,
            f"{case}, the next start: {'tried again' if calls else 'not built again within the hour'}, no second ledger line")
-    ok(read(os.path.join(w.env["FAKE_HOST"], "command")).startswith("PAGE_BUILD_LIMIT=900 PAGE_BUILD_QUIET=/dev/shm/quiet bash "),
-       "the host is told which file keeps it quiet, and 15 minutes a build without the key")
-    w.set_keys(dict(w.keys, page_host_limit_minutes=30))
+    ok(read(os.path.join(w.env["FAKE_HOST"], "command")).startswith("PAGE_BUILD_LIMIT=10800 JOBS=4 PAGE_BUILD_QUIET=/dev/shm/quiet bash "),
+       "the host is told which file keeps it quiet, and without the keys three hours a build and four steps at a time")
+    w.set_keys(dict(w.keys, page_host_limit_minutes=30, page_host_jobs=6))
     with patch.object(pj.Job, "ssh", autospec=True, side_effect=pj.Job.ssh) as ssh:
         w.run("--again", FAKE_SSH="quiet")
-    ok(read(os.path.join(w.env["FAKE_HOST"], "command")).startswith("PAGE_BUILD_LIMIT=1800 ")
+    ok(read(os.path.join(w.env["FAKE_HOST"], "command")).startswith("PAGE_BUILD_LIMIT=1800 JOBS=6 ")
        and [c.args[2] - pj.HOST_WAITS_S for c in ssh.call_args_list if "host_build.sh" in c.args[1]] == [1800],
-       "page_host_limit_minutes: the host has 30 minutes for the build, and ssh waits that much longer")
+       "page_host_limit_minutes: the host has 30 minutes for the build, and ssh waits that much longer; page_host_jobs: six steps at a time")
     w.set_keys(w.keys)
     rc, out, calls = w.run(FAKE_PAGE_FAIL="rule")
     with patch.object(pj, "RETRY_S", 0):
@@ -762,7 +990,9 @@ def own_switch_cases(tmp):
                       (dict(w.keys, page_host_dir="~/x; ls"), "page_host_dir in"), (dict(w.keys, page_clone="~/../x"), "page_clone in"),
                       (dict(w.keys, page_host_quiet="/x y"), "page_host_quiet in"), (dict(w.keys, page_host_min_gap_minutes="170"), "is not a number of minutes"),
                       (dict(w.keys, page_host_min_gap_minutes=-1), "is not a number of minutes"), (dict(w.keys, page_host_min_gap_minutes=True), "is not a number of minutes"),
-                      (dict(w.keys, page_host_limit_minutes=0), "page_host_limit_minutes in ops/local-paths.json is not a number of minutes")):
+                      (dict(w.keys, page_host_limit_minutes=0), "page_host_limit_minutes in ops/local-paths.json is not a number of minutes"),
+                      (dict(w.keys, page_records=w.keys["page_clone"] + ".work"), "page_records in ops/local-paths.json lies in the job's own folder"),
+                      (dict(w.keys, page_host_jobs=9), "page_host_jobs in ops/local-paths.json is not a number from 1 to 8")):
         w.set_keys(text)
         rc, out, calls = w.run()
         rows = len(w.rows())
@@ -774,7 +1004,7 @@ def own_switch_cases(tmp):
 
 
 # four processes; what is in one of them runs one after the other
-SIDES = ((new_record_cases, switch_cases, independent_cases), (held_cases,), (gap_cases, own_switch_cases), (killed_cases,))
+SIDES = ((new_record_cases, switch_cases, independent_cases), (held_cases, records_cases), (gap_cases, own_switch_cases, other_page_cases), (killed_cases,))
 
 
 def main():
