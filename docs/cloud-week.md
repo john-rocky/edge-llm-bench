@@ -237,6 +237,8 @@ python3 scripts/cloud_week_import.py --new ../your-repository/cloud-week.json
 
 You can run this every day. It reads new phone archives oldest first, checks them and runs the [usual post](dashboard-autopilot-v1.md) for each. It reports any missing session outputs and continues with the next archive. Phones that `other_repository` sends to another checkout are posted there. Without that checkout they are skipped. Add `--check` to preview, or `--no-post` to stop after copying the records.
 
+For a daily import on the dashboard job's computer, set `cloud_week_settings` in its untracked `ops/local-paths.json` to the settings file's path and install the cloud week agent printed by `python3 scripts/dashboard_plists.py --out DIR`. It runs at 08:10 local time unless `cloud_week_at` names another time in `HH:MM` form. Give the agent the same bucket sign-in and environment as the manual import.
+
 ## How a run ends
 
 | Exit code | |

@@ -205,6 +205,9 @@ SCHEDULE = os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json")
 # the step after a sitting that exits 0 (docs/dashboard-autopilot-v1.md): check, commit, page
 POST = os.path.join(ROOT, "scripts", "dashboard_post.py")
 POST_TIMEOUT_S = 3600
+CLOUD_WEEK = "cloud-week"
+CLOUD_WEEK_TIMEOUT_S = 3600
+CLOUD_WEEK_VERDICTS = {0: "OK", 1: "REFUSED", 2: "CONFIG", 3: "HOLD", 4: "OK"}
 # --no-post: the post command is printed, never run (main() sets it)
 NO_POST = False
 # a retake's profile (`./bench profile`, scripts/why_slow/): a control run, then the row with profiling
@@ -1523,10 +1526,10 @@ HDD_MOUNT = "/Volumes/HD-SGDA"
 LOCAL_PATHS = os.path.join(ROOT, "ops", "local-paths.json")
 
 
-def local_path(key):
+def local_path(key, path=None):
     """A tool of this machine kept outside the repo, from LOCAL_PATHS (untracked: {key: path}), or ""."""
     try:
-        with open(LOCAL_PATHS, encoding="utf-8") as fh:
+        with open(path or LOCAL_PATHS, encoding="utf-8") as fh:
             value = json.load(fh).get(key, "")
     except (OSError, ValueError, AttributeError):
         return ""
@@ -6286,20 +6289,20 @@ def starts(schedule):
     return EXIT_OK
 
 
-def ledger(row):
-    said = "; ".join(filter(None, (behind(), os.environ.get(STAY_ENV))))
+def ledger(row, checkout=True):
+    said = "; ".join(filter(None, (behind(), os.environ.get(STAY_ENV)))) if checkout else ""
     if said:
         row = dict(row, reason=f"{row.get('reason', '')}; {said}")
     os.environ[LINE_ENV] = "1"      # not a global: a machine's module writes through this file loaded a second time
     os.makedirs(LOG_DIR, exist_ok=True)
     path = os.path.join(LOG_DIR, "ledger.tsv")
-    new = not os.path.exists(path)
     # a sitting that goes to the post and stays on this machine says so here too
     stays = switches.not_sent(SWITCH) if row.get("exit") == EXIT_OK and row.get("campaign") and not NO_POST else ""
     if stays:
         row = dict(row, reason=f"{row.get('reason')}; {stays}")
     with open(path, "a") as fh:
-        if new:
+        fcntl.flock(fh, fcntl.LOCK_EX)
+        if not os.fstat(fh.fileno()).st_size:
             fh.write("started\tended\tdevice\tcampaign\tverdict\treason\texit\tminutes\tattempt\n")
         fh.write("\t".join(str(row.get(k, "")) for k in
                            ("started", "ended", "device", "campaign", "verdict", "reason",
@@ -11132,6 +11135,71 @@ def morning_check_missed():
         log(f"morning check: not run ({type(e).__name__})")
 
 
+def import_cloud_weeks(settings):
+    """Run the importer for at most an hour, and collect its words even if it is cut."""
+    cmd = [sys.executable, "-u", os.path.join(ROOT, "scripts", "cloud_week_import.py"), "--new", settings]
+    with tempfile.TemporaryFile() as output:
+        with subprocess.Popen(cmd, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.STDOUT,
+                              start_new_session=True) as child:
+            try:
+                code = child.wait(timeout=CLOUD_WEEK_TIMEOUT_S)
+            except subprocess.TimeoutExpired:
+                code = None
+            finally:
+                if child.returncode is None:
+                    with contextlib.suppress(ProcessLookupError):
+                        os.killpg(child.pid, signal.SIGKILL)
+                    child.wait()
+        output.seek(0)
+        return code, output.read().decode("utf-8", "replace")
+
+
+def cloud_week_result(settings):
+    """Wait for the timing run, then return the import's exit, ledger state and words."""
+    try:
+        if not os.path.isfile(settings):
+            raise OSError()
+        with open(settings, "rb"):
+            pass
+    except (OSError, ValueError):
+        return EXIT_CONFIG, "CONFIG", f"cannot read the settings file {settings}"
+    try:
+        with stoppable():
+            timing = adb_throttle.TimingRun(timing_run_file())
+            while timing.on():
+                time.sleep(timing.POLL_S)
+            code, words = import_cloud_weeks(settings)
+    except OSError as e:
+        return EXIT_CONFIG, "CONFIG", f"cannot start the importer: {e}"
+    if code is None:
+        return EXIT_TIMEOUT, "TIMEOUT", words or "the import was cut after 60 minutes"
+    return code, CLOUD_WEEK_VERDICTS.get(code, "REFUSED"), words or f"the importer gave no output (exit {code})"
+
+
+def take_weeks():
+    """Take finished cloud weeks in a firing of their own, with one ledger line for each start."""
+    settings = local_path("cloud_week_settings")
+    if not settings:
+        return EXIT_OK
+    settings = os.path.join(ROOT, settings)
+    started, began = time.strftime("%F %T"), time.monotonic()
+    other = device_lock(CLOUD_WEEK)
+    try:
+        if other:
+            code, verdict, words = EXIT_BUSY, "BUSY", f"another cloud week import is running (pid {other})"
+        else:
+            code, verdict, words = cloud_week_result(settings)
+        words = one_line(words)
+        ledger({"started": started, "ended": time.strftime("%F %T"), "device": CLOUD_WEEK, "verdict": verdict,
+                "reason": words, "exit": code, "minutes": round((time.monotonic() - began) / 60, 1),
+                "attempt": 1}, checkout=False)
+        log(f"{CLOUD_WEEK}: {verdict} ({words})")
+    finally:
+        if other is None:
+            _unlock(f".job.lock.{CLOUD_WEEK}")
+    return code
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -11188,6 +11256,7 @@ def main():
     ap.add_argument("--release-morning", action="store_true",
                     help="auto --only KEY, a machine of its own: the firing of a release morning (section 23): its lists when "
                          "a new release waits for them and the machine is free, else one ledger line")
+    ap.add_argument("--take-weeks", action="store_true", help="auto: bring finished cloud weeks from their bucket")
     ap.add_argument("--post-page-out", metavar="DIR",
                     help="the post builds the page into DIR/<the sitting's last campaign> "
                          "(scripts/dashboard_post.py --page-out)")
@@ -11205,6 +11274,11 @@ def main():
                     help="give the hold back by this local time (the first after this invocation began) "
                          "instead of the device's schedule.json release_by; none: no such time")
     args = ap.parse_args()
+    if args.take_weeks:
+        if args.device != "auto" or any(value != ap.get_default(name) for name, value in vars(args).items()
+                                       if name not in ("device", "take_weeks")):
+            ap.error("--take-weeks: with auto alone")
+        return take_weeks()
     if args.hold_held_by is not None and args.device == "auto":
         ap.error("--hold-held-by names one device's hold: not with auto")
     if args.only is not None and args.device != "auto":
@@ -11556,7 +11630,8 @@ if __name__ == "__main__":
     EXIT = main()
     for FIRED in NOTED:
         note_start("end", FIRED)
-    if behind() and LINE_ENV not in os.environ and "--leftover" not in sys.argv:     # whatever kind of firing it was, a machine's too: a stuck checkout is said
+    # A leftover or a cloud week import leaves its own line when it has work.
+    if behind() and LINE_ENV not in os.environ and not {"--leftover", "--take-weeks"}.intersection(sys.argv):
         ledger({"started": time.strftime("%F %T"), "ended": time.strftime("%F %T"), "campaign": "", "verdict": NOTHING, "exit": EXIT,
                 "device": sys.argv[sys.argv.index("--only") + 1] if "--only" in sys.argv[:-1] else "auto",
                 "reason": f"no line of its own, exit {EXIT}", "minutes": 0, "attempt": 1})

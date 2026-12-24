@@ -12954,6 +12954,144 @@ def night_cases(tmp, dj):
        f"plists: an evening step per phone with an own firing at 20:30 ({sorted(ev)})")
 
 
+def take_weeks_cases(tmp, dj):
+    """A firing from bench, with a stand-in importer that never reads a bucket."""
+    repo = Path(tmp, "bench checkout")
+    scripts, logs = repo / "scripts", repo / "logs" / "dashboard-job"
+    scripts.mkdir(parents=True)
+    (repo / "bench").symlink_to(Path(ROOT, "bench"))
+    (repo / "android").symlink_to(Path(ROOT, "android"))
+    (scripts / "dashboard_job.py").symlink_to(Path(ROOT, "scripts", "dashboard_job.py"))
+    (scripts / "cloud_week_import.py").write_text(r"""
+import json
+import sys
+import time
+from pathlib import Path
+
+assert sys.argv[1] == "--new" and len(sys.argv) == 3
+settings = json.loads(Path(sys.argv[2]).read_text())
+with open("imports", "a") as out:
+    out.write("started\n")
+print(settings["words"], file=sys.stderr, flush=True)
+while settings.get("wait") and not Path("finish").exists():
+    time.sleep(0.01)
+sys.exit(settings["code"])
+""")
+    (repo / "ops").mkdir()
+    paths = repo / "ops" / "local-paths.json"
+    settings = repo / "weekly settings.json"
+    timing, imports, finish = (repo / name for name in ("timing", "imports", "finish"))
+    cmd = [sys.executable, "./bench", "dashboard-job", "auto", "--take-weeks"]
+    env = dict(os.environ, HOME=str(repo), PYTHONPATH=os.path.join(ROOT, "scripts"))
+    env.pop("BENCH_MAC_TIMING_LOCK", None)
+
+    def rows():
+        return [line.split("\t") for line in (logs / "ledger.tsv").read_text().splitlines()[1:]]
+
+    def run(*extra):
+        return subprocess.run(cmd + list(extra), cwd=repo, env=env, capture_output=True, text=True, timeout=30)
+
+    def row(code, verdict, words):
+        return rows()[-1][2:7] == ["cloud-week", "", verdict, words, str(code)]
+
+    paths.write_text("{}")
+    result = run()
+    ok(result.returncode == 0 and not (logs / "ledger.tsv").exists() and not imports.exists(),
+       f"without cloud week settings the firing makes no import or ledger line ({result.returncode}; {result.stderr.strip()})")
+    result = run("--only", "p1")
+    ok(result.returncode == 2 and "--take-weeks: with auto alone" in result.stderr and not imports.exists(),
+       "the import is a firing of its own")
+    paths.write_text(json.dumps({"cloud_week_settings": "~/weekly settings.json", "mac_timing_lock": str(timing)}))
+    for code, verdict, words in [
+            (0, "OK", "cloud-week import: nothing new"),
+            (0, "OK", "cloud-week import: 2026-03-01-cloud-week-p1-android: taken"),
+            (4, "OK", "cloud-week import: taken, the check for drops failed"),
+            (3, "HOLD", "cloud-week import: not taken: post held"),
+            (1, "REFUSED", "cloud-week import: not taken: archive incomplete"),
+            (2, "CONFIG", "cloud-week import: cannot list the archives")]:
+        settings.write_text(json.dumps({"code": code, "words": words}))
+        before = len(rows()) if (logs / "ledger.tsv").exists() else 0
+        result = run()
+        ok(result.returncode == code and len(rows()) == before + 1 and row(code, verdict, words),
+           f"import exit {code} leaves one ledger line ({verdict}\t{words})")
+    settings.write_text(json.dumps({"code": 0, "words": "x" * 410 + "\n words\tfrom the import"}))
+    result = run()
+    ok(result.returncode == 0 and row(0, "OK", "…" + "x" * 377 + " words from the import"),
+       "the import's words fit in one ledger field of at most 400 characters")
+    settings.unlink()
+    expected = f"cannot read the settings file {settings}"
+    before = len(imports.read_text().splitlines())
+    ok(run().returncode == 2 and row(2, "CONFIG", expected) and len(imports.read_text().splitlines()) == before,
+       f"a missing settings file leaves CONFIG without starting the importer ({expected})")
+    settings.mkdir()
+    ok(run().returncode == 2 and row(2, "CONFIG", expected) and len(imports.read_text().splitlines()) == before,
+       "a directory cannot be read as the settings file")
+    settings.rmdir()
+
+    settings.write_text(json.dumps({"code": 0, "words": "cloud-week import: checking archives", "wait": True}))
+    with mock.patch("builtins.open", side_effect=PermissionError), mock.patch.object(dj, "import_cloud_weeks") as importer:
+        code, verdict, words = dj.cloud_week_result(str(settings))
+        ok((code, verdict, words) == (2, "CONFIG", expected) and not importer.called,
+           "a settings file that cannot be opened leaves CONFIG before the import")
+    with mock.patch.multiple(dj, ROOT=str(repo), LOCAL_PATHS=str(paths), LOG_DIR=str(logs), CLOUD_WEEK_TIMEOUT_S=3):
+        with mock.patch.dict(os.environ, {"HOME": str(repo), "BENCH_MAC_TIMING_LOCK": ""}):
+            code = dj.take_weeks()
+    words = "cloud-week import: checking archives"
+    ok(code == 6 and row(6, "TIMEOUT", words), f"a cut import keeps the words it printed (TIMEOUT\t{words})")
+
+    imports.unlink()
+    timing.write_text("a timing run is on\n")
+    lock = logs / ".job.lock.cloud-week"
+    lock.unlink()
+    with subprocess.Popen(cmd, cwd=repo, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as first:
+        try:
+            end = time.monotonic() + 10
+            while time.monotonic() < end and not lock.exists() and first.poll() is None:
+                time.sleep(0.01)
+            before = len(rows())
+            second = run()
+            ok(second.returncode == 3 and len(rows()) == before + 1 and rows()[-1][4] == "BUSY",
+               "a second start leaves one BUSY line while the first has the lock")
+            ok(first.poll() is None and not imports.exists(), "the first start waits for the timing run before calling the importer")
+            timing.unlink()
+            finish.touch()
+            ok(first.wait(timeout=10) == 0 and len(rows()) == before + 2 and row(0, "OK", words)
+               and imports.read_text() == "started\n",
+               "after the timing run, exactly one import starts and leaves its line")
+        finally:
+            if first.poll() is None:
+                first.terminate()
+
+
+def cloud_week_plist_cases(tmp, dj):
+    """The daily import is listed with the other firings when its settings are named."""
+    import dashboard_plists as dp
+    schedule = json.loads(Path(dj.SCHEDULE).read_text())
+    template = Path(dp.TEMPLATE).read_text()
+    repo = Path(tmp, "bench")
+    paths = repo / "ops" / "local-paths.json"
+    paths.parent.mkdir(parents=True)
+    label = "com.edge-llm-bench.dashboard-v1.cloud-week"
+    baseline = dp.render(schedule, template, str(repo), tmp)
+    paths.write_text('{"cloud_week_at": "12:05"}')
+    ok(label not in baseline and dp.render(schedule, template, str(repo), tmp) == baseline,
+       "without the settings key each plist is the same byte for byte")
+    paths.write_text('{"cloud_week_settings": "~/weekly.json"}')
+    plists = dp.render(schedule, template, str(repo), tmp)
+    plist = plistlib.loads(plists[label].encode()) if label in plists else {}
+    ok(plist.get("StartCalendarInterval") == [{"Hour": 8, "Minute": 10}] and
+       plist["ProgramArguments"][2].endswith("./bench dashboard-job auto --take-weeks") and
+       {key: value for key, value in plists.items() if key != label} == baseline,
+       "the new plist calls the import every day at 08:10 and keeps the other plists")
+    paths.write_text('{"cloud_week_settings": "~/weekly.json", "cloud_week_at": "09:25"}')
+    result = subprocess.run([sys.executable, dp.__file__, "--repo", str(repo), "--out", str(repo / "plists")],
+                            capture_output=True, text=True)
+    path = repo / "plists" / f"{label}.plist"
+    ok(result.returncode == 0 and f"{label}: ./bench dashboard-job auto --take-weeks at 09:25" in result.stdout
+       and plistlib.loads(path.read_bytes())["StartCalendarInterval"] == [{"Hour": 9, "Minute": 25}],
+       "the listing and the written plist use the chosen daily time")
+
+
 def public_files_case(tmp, dj):
     """Behind an evening step, once a day: which files behind the numbers can be fetched where. On a copy of the table, and without holding anything up."""
     print("--- the evening step asks once a day where the model files can be fetched")
@@ -13025,6 +13163,8 @@ def public_files_case(tmp, dj):
 # Every function of cases that has to run, by the alphabet and one a line, so that two changes seldom meet in one line. One that a merge has
 # lost from GROUPS is still here, and the test then ends with 2.
 MUST_RUN = """
+cloud_week_plist_cases
+take_weeks_cases
 beside_count_cases
 beside_hours_case
 beside_night_cases
@@ -13091,6 +13231,7 @@ window_cases
 
 # {name: its functions of cases}, the longest first; each group is a process of its own, and any of them can run alone
 GROUPS = {
+    "take-weeks": (take_weeks_cases, cloud_week_plist_cases),
     "line": (own_firing_cases, line_cases, hold_cases),
     "side-builds": (side_build_cases, flat_build_cases, flat_change_cases),
     "ios": (ios_gate_cases, missing_id_cases),

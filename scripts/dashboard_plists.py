@@ -9,7 +9,8 @@ firing (no "only": `./bench dashboard-job auto`, label com.edge-llm-bench.dashbo
 each phone, every night, and of each machine of its own (a Windows PC), on its slots' weekdays
 (`./bench dashboard-job auto --only <key>`, label com.edge-llm-bench.dashboard-v1.<key>), each with its slots'
 times; the evening steps; and the firings by day of this computer's own hours (§19). A machine whose release_mornings
-are on (section 23) has one more, <label>.<key>.release, for the weekdays without a slot of its own. The plists come
+are on (section 23) has one more, <label>.<key>.release, for the weekdays without a slot of its own. A checkout with
+cloud_week_settings in ops/local-paths.json has a daily firing to take finished cloud weeks. The plists come
 from ops/dashboard-v1/com.edge-llm-bench.dashboard-v1.plist.template
 with this checkout as the job's folder (--repo) and $HOME (--home). Nothing is installed: with --out the
 script prints, per label, the lines that install, check and disable it (an owner's step), and writes into
@@ -76,8 +77,8 @@ def day_firings(schedule):
             for k, windows in dj.day_hours(schedule).items() if windows]
 
 
-def all_firings(schedule):
-    """[(label, only, times, args, what, log)] for every plist: the firings, the evening steps, the machines' files, then the firings by day."""
+def all_firings(schedule, repo=ROOT):
+    """[(label, only, times, args, what, log)] for every plist in this checkout."""
     import dashboard_job as dj
     devices = schedule.get("devices") or {}
     out = []
@@ -103,6 +104,13 @@ def all_firings(schedule):
         if times:
             out.append((dj.firing_label(only) + ".release", only, times, f" --only {shlex.quote(only)} --release-morning",
                         f"the release mornings of {only} ({dev.get('display', only)})", f"launchd.{only}.release"))
+    local = os.path.join(repo, "ops", "local-paths.json")
+    if dj.local_path("cloud_week_settings", local):
+        at = dj.local_path("cloud_week_at", local) or "08:10"
+        if not dj.RELEASE_BY_RE.fullmatch(at):
+            raise ValueError("cloud_week_at: use HH:MM local time")
+        out.append((dj.firing_label(dj.CLOUD_WEEK), None, [at], " --take-weeks",
+                    "the daily import of finished cloud weeks", "launchd.cloud-week"))
     return out
 
 
@@ -111,7 +119,7 @@ def render(schedule, template, repo, home):
     import dashboard_job as dj
     dj.check_slots(schedule)
     out = {}
-    for label, only, times, args, what, logname in all_firings(schedule):
+    for label, only, times, args, what, logname in all_firings(schedule, repo):
         what += " at " + " and ".join(times)
         # launchd counts Sunday as 0 and Monday as 1, datetime Monday as 0
         entries = "\n".join("\t\t<dict>\n"
@@ -151,11 +159,13 @@ def main():
     with open(args.template, encoding="utf-8") as fh:
         template = fh.read()
     try:
-        plists = render(schedule, template, os.path.abspath(args.repo), args.home)
+        repo = os.path.abspath(args.repo)
+        plists = render(schedule, template, repo, args.home)
+        firings = all_firings(schedule, repo)
     except ValueError as e:
         print(f"schedule slots: {e}", file=sys.stderr)
         return 2
-    for label, only, times, fargs, _, _ in all_firings(schedule):
+    for label, only, times, fargs, _, _ in firings:
         print(f"{label}: ./bench dashboard-job auto{fargs} at {', '.join(times)}")
     if not args.out:
         return 0

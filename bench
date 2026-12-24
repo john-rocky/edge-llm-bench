@@ -633,6 +633,7 @@ def main():
     dj.add_argument("--as-installed", action="store_true", help="auto --dry-run: read the phones' own firings as loaded (scripts/dashboard_job.py --as-installed)")
     dj.add_argument("--evening-send", action="store_true", help="auto --only KEY: send the copies of the parts expected tonight ahead (scripts/dashboard_job.py --evening-send)")
     dj.add_argument("--by-day", action="store_true", help="auto --only KEY: one sitting inside the phone's hours by day, only while nobody else wants the phone (scripts/dashboard_job.py --by-day)")
+    dj.add_argument("--take-weeks", action="store_true", help="auto: bring finished cloud weeks from their bucket")
     dj.add_argument("--day-waits", action="store_true", help="only say, in one line, how long the sittings by day made other programs wait (scripts/dashboard_job.py --day-waits)")
 
     au = sub.add_parser("autopilot", help="measure on a phone of Google's Developer Device Platform, then check and commit "
@@ -701,10 +702,13 @@ def main():
             cmd.append("--evening-send")
         if args.by_day:
             cmd.append("--by-day")
+        if args.take_weeks:
+            cmd.append("--take-weeks")
         if args.day_waits:
             cmd.append("--day-waits")
 
-        return run_firing(cmd, args.only or "auto") if args.device == "auto" and not args.dry_run and not args.day_waits else run(cmd)
+        device = "cloud-week" if args.take_weeks else args.only or "auto"
+        return run_firing(cmd, device) if args.device == "auto" and not args.dry_run and not args.day_waits else run(cmd)
     if args.cmd == "autopilot":
         sys.stdout.reconfigure(line_buffering=True)  # the `$ cmd` line before the steps' output in a file
         cmd = [PY, os.path.join(ROOT, "scripts", "autopilot.py"), "--ddp", args.ddp]

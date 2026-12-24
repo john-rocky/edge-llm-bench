@@ -3315,3 +3315,23 @@ covers a concurrent firing, interruption or unavailable service. PERSON
 includes unresolved files and incomplete comparisons. Repeated failures
 retain a nonzero exit even when the ledger gives only their count. Consult
 `model-files-state.json` for the reasons for exhausted tries.
+
+## 25. Taking finished cloud weeks
+
+**The switch.** Set `cloud_week_settings` in the untracked
+`ops/local-paths.json` to the weekly run's settings file. A path can begin
+with `~`. On the checkout that keeps the records, on main, render the plists
+with `python3 scripts/dashboard_plists.py --out DIR` and install the
+`com.edge-llm-bench.dashboard-v1.cloud-week` agent as in §12. It runs daily
+at 08:10 local time. `cloud_week_at` in the same file sets another time
+in `HH:MM` form.
+
+**The firing.** `./bench dashboard-job auto --take-weeks` waits for the
+timing run named by `mac_timing_lock` (§13), then runs the
+[bucket import](cloud-week.md#bring-a-week-from-github-into-your-own-records)
+for at most 60 minutes. The `cloud-week` ledger line gives the import's
+words. OK covers a clean import, an empty look, or a post whose check for
+drops failed. HOLD means a post needs another try, REFUSED means the import
+turned a run down, CONFIG means the settings or bucket could not be read,
+and TIMEOUT means the import was cut. A second start while one is already
+running leaves a BUSY line and gives the first one its turn.
