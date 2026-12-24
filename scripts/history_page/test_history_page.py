@@ -4684,6 +4684,8 @@ class HistoryPage(unittest.TestCase):
         self.assertEqual(words.shorter("one side has fewer than 2 counted passes"), "fewer than 2 runs on one side")
         self.assertEqual(words.shorter("one side has fewer than 3 launches"), "fewer than 3 runs on one side")
         self.assertEqual(words.shorter("one side slowed down during its runs: the counted pass is 21 % slower than the pass before it"), "one side slowed down during its runs, by 21 % from one run to the next")
+        self.assertEqual(words.shorter("one side slowed down during its runs: a counted pass is 17 % slower than an earlier pass"),
+                         "on one side, a run that counted was 17 % slower than an earlier run")
         self.assertEqual(words.shorter("one side did not hold its speed during its runs: a counted pass is 12 % slower than the pass before it"), "one side did not hold its speed during its runs, by 12 % from one run to the next")
         self.assertEqual(words.shorter("LiteRT-LM's reply is that of the second pass alone: the middle one of passes 2 to 4 was up to 1.044 times as fast"),
                          "LiteRT-LM's reply was timed on its second run alone, and the middle one of its later runs was up to 1.044 times as fast")

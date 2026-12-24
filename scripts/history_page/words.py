@@ -315,6 +315,8 @@ def shorter(why):
     plain = re.sub(r" \(.*\)$", "", why)
     plain = re.sub(r"^one side has fewer than (\d+) (?:counted passes|launches)$", r"fewer than \1 runs on one side", SHORTER.get(plain, plain))
     plain = re.sub(r"^(one side (?:slowed down|did not hold its speed) during its runs): (?:the|a) counted pass is (\S+) % slower than the pass before it$", r"\1, by \2 % from one run to the next", plain)
+    plain = re.sub(r"^one side slowed down during its runs: a counted pass is (\S+) % slower than an earlier pass$",
+                   r"on one side, a run that counted was \1 % slower than an earlier run", plain)
     plain = re.sub(r"'s reply is that of the second pass alone: the middle one of passes 2 to 4 was up to (\S+) times as fast$",
                    r"'s reply was timed on its second run alone, and the middle one of its later runs was up to \1 times as fast", plain)
     plain = re.sub(r"\blaunch(es)?\b", lambda m: "runs" if m[1] else "run", plain)
