@@ -738,6 +738,20 @@ def rows_of(name, d):
     return min(have, of), of
 
 
+def kept_back(name, have, of):
+    """([row], how many of the rows with a record that is, None when it cannot be read) of a campaign dir whose post left rows out. A row without any record is
+    in that list too, and `have` never counted it."""
+    lines = [ln.split(": ")[0] for ln in read_lines(os.path.join(ROOT, "results", "raw", name, "WITHHELD.txt")) if ln.strip() and not ln.startswith("#")]
+    if not lines:
+        return [], 0
+    try:        # counted as the post counts them in its commit's first line
+        d, out = held_rows.read_dir(ROOT, name, ()), lambda g: held_rows.group_text(g) in lines
+        n = len({c["name"] for c in d.cells if c["have"] and out(c["group"])}) or sum(map(out, d.groups))
+    except (AttributeError, ImportError, OSError, ValueError, KeyError, TypeError):
+        n = 0
+    return lines, n or (0 if have < of else None)
+
+
 def whole(name, d, post, there):
     """Whether a session measured its part to the end: it is on main, the session check passed it, or, before any check, no row and
     no run of it failed. A row the job left out for a reason on its record (not_run.excused: no model file, the
@@ -851,8 +865,12 @@ def parts_of(now, cut, rows, sessions, posts, plan, planned, lost, there, asked,
             named[k].add(f)
             if whole(n, d, posted.get(n), there):
                 good[k].add(f)
-                out.append(f"{k} {name(k, n, d)}: kept, {'whole' if not of else f'all {of} rows' if have >= of else f'{have} of {of} rows, a later firing measures the others again'}, "
-                           + ("on main" if n in (there or ()) else f"not on main yet; next: {next_of(n)}"))
+                (back, less), out_of_it = kept_back(n, have, of), d.get("not_in_this_commit") or 0       # the post writes that number into SESSION.json
+                held_in = min([of - out_of_it] * bool(out_of_it) + ([] if less is None else [have - less]), default=None)
+                share = "whole" if not of else f"not all of its {of} rows" if held_in is None else f"{max(held_in, 0)} of {of} rows" if held_in < of else f"all {of} rows"
+                out.append(f"{k} {name(k, n, d)}: kept, {share}{', a later firing measures the others again' if have < of else ''}, "
+                           + ("on main" if n in (there or ()) else f"not on main yet; next: {next_of(n)}")
+                           + (f"; kept back: {', '.join(back[:3])}{f' and {len(back) - 3} more' if len(back) > 3 else ''}" if back else ""))
                 continue
             words, cause = cut_words(r, sessions, n, d)
             out.append(f"{k} {name(k, n, d)}: {words}; next: " + (
@@ -873,6 +891,13 @@ def parts_of(now, cut, rows, sessions, posts, plan, planned, lost, there, asked,
         for why, files in groups.items():
             named[k] |= set(files)
             out.append(f"{some(k, files)}: not begun, {why}; next: {by_itself(k, plan, asked, files, why)}")
+    for n, d in sorted(sessions.items(), key=lambda x: x[1]["at"]):       # the computer went down after the list and before the line of its sitting
+        k, f = d.get("device_key"), d.get("cells")
+        if k in plan and d.get("phase") == "payload" and d["at"] >= cut and n in (there or ()) and f not in named[k] and not sitting_of(rows, d) and whole(n, d, posted.get(n), there):
+            good[k].add(f)
+            named[k].add(f)
+            have, of = rows_of(n, d)
+            out.append(f"{k} {name(k, n, d)}: kept, {f'{have} of {of} rows' if of else 'whole'}, on main; its sitting left no line in the ledger")
     for k, files in planned.items():       # planned, and no sitting says anything of it
         rest = [f for f in files if f in plan[k]["left"] and f not in named[k]]
         if rest:
@@ -3245,6 +3270,52 @@ def hand_nights(schedule, since, now, seen, rows, posts, sessions, lost, there, 
     fired = [c for c in seen if any(due - datetime.timedelta(minutes=1) <= c.at <= due + poll and any(
         o.only == c.only and abs(o.at - due) <= near for o in seen) for due in dues.get(c.only, ()))]
 
+    def its_log(p, n):
+        """(name of the log, its lines before the one the job writes when the post `p` ends), None when no log has that line: a post by hand. The line stands in the log
+        that was open then: the auto log or that of whichever phone the firing measured, by the day on which it was opened. `n`: one of the post's folders."""
+        end, found = when(p.get("ended")) or p["at"], []
+        for name in ("auto", *schedule["devices"]):
+            for d in (end, end - datetime.timedelta(days=1)):
+                lines = sorted(stamped(os.path.join(job.LOG_DIR, f"{d:%F}-{name}.log"), now), key=lambda x: x[0])
+                i = next((i for i, (t, text) in enumerate(lines) if text.startswith("post exit ") and abs((t - end).total_seconds()) <= 60), None)
+                if i is not None:
+                    found.append((n in next((text for _, text in reversed(lines[:i]) if text.startswith("post: $ ")), ""), name, lines[:i]))
+        return max(found, key=lambda x: x[0])[1:] if found else None
+
+    def begun(p, k, name, lines):
+        """Who began the job that made the post `p`: None for a firing of the timers, else (HAND or UNKNOWN, words). `lines`: its_log. A firing writes a choice into the
+        auto log, a job typed for one phone none; the first === line of either in a phone's log is its start, and before its posts it says that it is done. One that came long
+        after it was due looks like a job somebody typed."""
+        by = next((r for r in rows if r["device"] == k and r["started"] <= p["at"] <= r["ended"] + near and r not in by_firing
+                   and not any(abs(c.at - r["started"]) <= near and c.only in (None, k) for c in seen)), None)
+        if by:
+            return HAND, f"by a job begun by hand at {by['started']:%H:%M}"
+        mine, minute = [c for c in seen if c.only in (None, k) and c.at <= p["at"] + datetime.timedelta(minutes=1)], datetime.timedelta(minutes=1)
+        starts = [i for i, (_, text) in enumerate(lines) if re.match(r"=== (?!done)", text)] if name != "auto" else []
+        if starts:
+            over = [i for i, (_, text) in enumerate(lines) if text.startswith("=== done")]
+            first = starts[-1]
+            while (before := [i for i in starts if i < first]) and not any(before[-1] < i < first for i in over):       # another try, or its retakes
+                first = before[-1]
+            done = max((lines[i][0] for i in over if i < first), default=datetime.datetime.min)
+            mine = [c for c in seen if name in c.chosen and done <= c.at <= p["at"] + minute]
+            if not mine:
+                return HAND, f"by a job begun by hand at {lines[first][0]:%H:%M}"
+        if not mine:
+            return HAND, "by a job begun by hand"
+        c = mine[-1]
+        if any(f.only == c.only and f.at <= c.at <= max(f.at, at_work_until(f if f.chosen else f._replace(chosen=[k]), now, rows, posts)) + 2 * minute for f in fired):
+            return None
+        due = max((t for t in dues.get(c.only, ()) if t <= c.at), default=None)
+        if due and not any(o.only == c.only and due - minute <= o.at < c.at for o in seen):
+            return UNKNOWN, f"by a job begun at {c.at:%H:%M}: the firing of {due:%H:%M}, late, or a hand"
+        return HAND, f"by a job begun by hand at {c.at:%H:%M}"
+
+    def still_out(week_of, tonight):
+        """What of a night without a result line is on main all the same: a later firing posted it."""
+        got = [run_tag(n, s) for n, s in sorted(week_of.items(), key=lambda x: x[1]["at"]) if there and n in there and tonight and tonight[0][0] <= s["at"] <= tonight[-1][1] + near]
+        return f"; {', '.join(got)} on main" if got else ""
+
     def sittings(k):
         """[(start, end of its post, [rows])] of the firings that chose the phone."""
         got = []
@@ -3263,7 +3334,7 @@ def hand_nights(schedule, since, now, seen, rows, posts, sessions, lost, there, 
             if k in running and not gone and tonight and tonight[-1] is mine[-1]:
                 continue
             if gone and (not tonight or not any(rs for _, _, rs in tonight)):
-                nights[d] = (UNKNOWN if gone[1] == NO_LINE else LOST, gone[2])
+                nights[d] = (UNKNOWN, gone[2] + still_out(week_of, tonight)) if gone[1] == NO_LINE else (LOST, gone[2])
                 continue
             theirs = next((r for r in rows if r["device"] == k and not closes(r) and tonight and r["started"] < tonight[0][0] - near < r["ended"] - near
                            and not any(k in c.chosen and abs(c.at - r["started"]) <= near for c in seen)), None)
@@ -3279,7 +3350,8 @@ def hand_nights(schedule, since, now, seen, rows, posts, sessions, lost, there, 
                 continue        # nothing was planned for it
             bad = next((r for _, _, rs in tonight for r in rs if r["verdict"] != "OK" and (less or not closes(r))), None)
             if bad or not any(rs for _, _, rs in tonight):
-                nights[d] = (LOST, gone[2] if gone and gone[1] == SHORT else f"{bad['verdict']}: {begin(bad['words'], 100)}") if bad else (UNKNOWN, "chosen, and no result line")
+                nights[d] = (LOST, gone[2] if gone and gone[1] == SHORT else f"{bad['verdict']}: {begin(bad['words'], 100)}") if bad else (
+                    UNKNOWN, "chosen, and no result line" + still_out(week_of, tonight))
                 continue
             lines = [r for _, _, rs in tonight for r in rs]
             done = [(n, os.path.basename(s.get("cells") or "")) for n, s in week_of.items() if any(r["started"] <= s["at"] <= r["ended"] for r in lines)]
@@ -3295,11 +3367,19 @@ def hand_nights(schedule, since, now, seen, rows, posts, sessions, lost, there, 
                 if not names:
                     said.append((UNKNOWN, "ended ok, and no session is on record"))
                 for n, s in names.items():
-                    own = next((p for p in posts if n in (p.get("dirs") or "").split() and a <= p["at"] <= end + near), None)
+                    those = [p for p in posts if n in (p.get("dirs") or "").split() and a <= p["at"]]
+                    own = next((p for p in those if p["at"] <= end + near), None)
+                    later = None if own and (own.get("push_bench") or "").startswith("pushed") else next(
+                        ((p, log) for p in those if p is not own and (p.get("push_bench") or "").startswith("pushed") and (log := its_log(p, n))), None)
+                    other = later and begun(later[0], k, *later[1])
+                    if later and not other:        # a later firing makes up for a post that did not go out
+                        own = later[0]
                     again = any(o.get("cells") == s.get("cells") and o["at"] > s["at"] and job.week_start(o["at"]) == job.week_start(s["at"])
                                 and any(r["started"] <= o["at"] <= r["ended"] for r in by_firing) for o in week_of.values()) \
                         or job.week_start(s["at"]) == job.week_start(now) and s.get("cells") in left.get(k, ())
-                    if own is None:
+                    if other:
+                        said.append((other[0], f"{n} was posted {other[1]}"))
+                    elif own is None:
                         said.append((HAND, f"{n} was put on main by hand") if there and n in there else (LOST, f"{n} was never handed to the post"))
                     elif (own.get("push_bench") or "").startswith("pushed"):
                         reached.append(when(own.get("ended")) or own["at"])

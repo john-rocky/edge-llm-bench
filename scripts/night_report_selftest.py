@@ -1177,6 +1177,75 @@ def held_row_cases(nr):
         ok(("no phone is the reason" in said) == joined, f"{rule} of {len(set(engines))} engine(s) on two phones: {'one thing' if joined else 'each its own'} ({said})")
 
 
+def later_post_cases(nr):
+    """A post that a later firing makes: the night is its own all the same, and what is on main is said."""
+    count = lambda w, now: dict(w.facts(now)["counts"])["nights without a hand, this week"]       # noqa: E731
+    line = "post exit 0 (committed, or nothing new; logs/dashboard-job/autopilot-ledger.tsv) - the sitting's exit 0 stands"
+
+    def refused(t, log="p1", **more):
+        """Main refuses the night's push at 05:32; at `t` a second post makes it, and `log` has the job's line of its end."""
+        w = Week(nr, files=7, **more)
+        n = w.night(0, "r1", posted=False)
+        w.post(at(0, "05:32"), [n], push="push failed: remote: no push now", ended=stamp(at(0, "05:34")))
+        w.post(t, [n], ended=stamp(t + datetime.timedelta(minutes=2)))
+        if log:
+            w.log(log, t + datetime.timedelta(minutes=2), line)
+        return w
+    said = lambda w, now: next(iter(x for x in w.facts(now)["ran"] if "night of Mon" in x), "")       # noqa: E731
+    for log in ("auto", "p1"):
+        w = refused(at(1, "02:00") + datetime.timedelta(seconds=20), log)
+        w.night(1, "r2")
+        ok(count(w, at(1)).startswith("Phone 1 2 of 2") and not said(w, at(1)), f"the next night's firing pushes what main refused, the log of {log} has it: both nights are their own ({count(w, at(1))}; {said(w, at(1))})")
+    w = refused(at(0, "07:20"), None)
+    ok(count(w, at(0)).startswith("Phone 1 0 of 1") and "by hand" in said(w, at(0)), "a later post that no log of the job has: a hand")
+    w = refused(at(0, "07:00"))
+    w.choice(at(0, "06:40"), "p1", only="p1")
+    ok(count(w, at(0)).startswith("Phone 1 0 of 1") and "by a job begun by hand" in said(w, at(0)), f"the job itself posts it, and somebody typed that job: a hand ({said(w, at(0))})")
+    w = refused(at(0, "07:00"))
+    w.row("p1", at(0, "06:40"), at(0, "06:59"))
+    ok(count(w, at(0)).startswith("Phone 1 0 of 1") and "begun by hand at 06:40" in said(w, at(0)), f"a job typed for one phone writes no choice, its sitting's line says when it began ({said(w, at(0))})")
+    w = refused(at(0, "07:21"), "auto", slots=("02:00", "05:30"))
+    w.choice(at(0, "07:20"), None, p1=("done", "admitted"))
+    ok("(1 not known)" in count(w, at(0)) and "not known" in said(w, at(0)) and "07:20" in said(w, at(0)), f"the firing of 05:30 came at 07:20, or somebody typed it: not known, never without a hand ({said(w, at(0))})")
+
+    # whichever log the job had open then, and however long the post waited
+    def owed(log, t, now, what, day=1, **more):
+        w = Week(nr, files=7, **more)
+        n = w.night(0, "r1", posted=False)
+        w.post(at(0, "05:32"), [n], push="push failed: remote: no push now", ended=stamp(at(0, "05:34")))
+        w.schedule["devices"]["p2"] = dict(w.schedule["devices"]["p1"], display="Phone 2", identifier="P2", serial="S2")
+        what(w)
+        w.post(t, [n], ended=stamp(t + datetime.timedelta(minutes=2)))
+        w.log(log, t + datetime.timedelta(minutes=2), line)
+        got = count(w, now)
+        return got[got.index("Phone 1 "):].split(",")[0], said(w, now)
+    other = lambda w: w.night(1, "r2", key="p2")       # noqa: E731
+    nobody = lambda w: w.choice(at(1, "02:00"), None, p1=("waiting", "nothing for it now"))       # noqa: E731
+    for name, log, clock, what in (("chose another phone, measured it and then made this post", "p2", "05:40", other), ("the same, its auto log was open again", "auto", "05:40", other),
+                                   ("chose nobody and posts at once", "auto", "02:00", nobody), ("chose nobody, and the post waits for this computer's timing", "auto", "02:50", nobody),
+                                   ("measured the phone itself, and the post waits an hour", "p1", "06:35", lambda w: w.night(1, "r2"))):
+        got = owed(log, at(1, clock) + datetime.timedelta(seconds=30), at(1), what)
+        ok(got[0] in ("Phone 1 1 of 1", "Phone 1 2 of 2") and not got[1], f"Tuesday's firing {name}: Monday is its own ({got})")
+    got = owed("p1", at(0, "05:52"), at(0), lambda w: w.log("p1", at(0, "05:50"), "=== slot p1 (Phone 1, android) attempt 1"))
+    ok(got[0] == "Phone 1 0 of 1" and "begun by hand at 05:50" in got[1], f"a job typed for the phone right after the firing, its post before its ledger line: a hand ({got})")
+
+    # the computer went down between the sitting and its post, a later firing posts it
+    w = Week(nr, files=7)
+    t = at(0) - datetime.timedelta(hours=6, minutes=29)
+    w.choice(t)
+    w.log("p1", t, "=== begin")
+    n = w.session("p1", "r1", at(0, "02:10"), at(0, "05:20"))
+    w.log("p1", at(0, "05:21"), f"wrote results/raw/{n}/SESSION.json (admitted=True, verdict=COMPLETED)")
+    w.post(at(0, "07:20"), [n], ended=stamp(at(0, "07:22")))
+    f = w.facts(at(0))
+    ok(any(x.startswith("p1 r1: kept") and x.endswith("on main; its sitting left no line in the ledger") for x in f["parts"]), f"a sitting without a result line whose list is on main: the list is said ({f['parts']})")
+    ok("made 1 of the 1 run" in f["head"], f"... and counted ({f['head']})")
+    ok(any("no result line" in x and x.endswith("; r1 on main") for x in f["ran"]) and "(1 not known)" in count(w, at(0)), f"... the night itself stays not known, and says what is out ({[x for x in f['ran'] if 'night of' in x]})")
+    w.main.clear()
+    f = w.facts(at(0))
+    ok(not any("left no line" in x for x in f["parts"]), "one that is not on main: no such line")
+
+
 def versions_block_cases(nr):
     """Everything about a newer version stands in one place of the sheet: what ran, what is missing, whose turn it is."""
     def two(**beside):
@@ -2696,7 +2765,7 @@ def sheet_cases(nr):
              "p1 r7: not admitted: x; 1 of 1 rows have a record; next: nothing, it was measured since",
              "p2 b: not made, held; next: no firing of this week has room for it any more: a person, in the daytime, `cd /x && ./bench dashboard-job p2`"]
     facts = {"findings": [call("b", "the second"), call("a", "the first, " + "long " * 60), nr.Finding("c", False, "only a line", "", "")], "head": "the night made 3 of the 8 runs planned for it",
-             "parts": parts, "first": "Nights without a hand.", "should": ["firing x"], "ran": ["p1: r1: OK"], "pages": [], "stopped": ["p2: held"], "next": ["Fri: the firing"],
+             "parts": parts, "versions": [], "falls": [], "first": "Nights without a hand.", "should": ["firing x"], "ran": ["p1: r1: OK"], "pages": [], "stopped": ["p2: held"], "next": ["Fri: the firing"],
              "verdicts": [("p1", "to come", "Fri r4"), ("p2", "behind", "b | c"), ("p3", "by hand", "")], "counts": [("k", "v")]}
     told = {"a": {"at": "2026-03-01T08:30"}}
     text = nr.render(facts, [facts["findings"][0]], told, at(0))
@@ -2949,7 +3018,7 @@ def join_cases(nr):
     news = [{"device": "release-road", "what": "engine-v1", "why": "", "since": "2026-03-02 01:00:00", "next": "", "person": False, "step": ""},
             {"device": "release-road", "what": "engine-v2", "why": "its checks failed twice", "since": "2026-03-02 04:10:00", "next": "", "person": True, "step": "read what its check says"}]
     ok(not w.calls(at(0)), "held, and it tries again: nobody")
-    with mock.patch.object(nr, "release_road", mock.Mock(NAME="release-road", news=lambda top, since: news)):
+    with mock.patch.object(nr, "release_road", mock.Mock(spec=["NAME", "news"], NAME="release-road", news=lambda top, since: news)):
         c = w.calls(at(0))
         ok(list(c) == ["person:release-road:engine-v2"] and c["person:release-road:engine-v2"].step == f"cd {w.root} && python3 scripts/release_road.py retry engine-v2"
            and "read what its check says" in c["person:release-road:engine-v2"].then, "what the road of new releases says waits for a person is called with its own step")
@@ -3315,6 +3384,31 @@ def cut_night_cases(nr):
     w, one, two = night("", {"cells_with_records": 18, "runner_exit": 0, "failures": []}, copies, check=("PASS", "PASS"))
     w.main.update({one: 1, two: 1})
     ok(sheet(w)[0][:2] == ["p1 r1: kept, all 13 rows, on main", "p1 r2: kept, all 18 rows, on main"], "a whole night: every part kept and on main")
+    one = next(n for n in os.listdir(os.path.join(w.root, "results", "raw")) if "-r1-" in n)
+    held, cut, never = nr.held_rows, ("litert-lm-cpu", "m/x", "short-chat", "v9.9.9"), ("litert-lm-gpu", "m/y", "short-chat")
+    of_it = held.Dir(one, {}, [], [{"group": g, "name": (*g[:3], n), "have": g is cut} for n, g in enumerate((cut, never))])
+    w.write(f"results/raw/{one}/{held.WITHHELD}", held.withheld_text({cut: "a reply that was cut"}))
+    with mock.patch.object(held, "read_dir", lambda top, name, files, screens=None: of_it):
+        lines = sheet(w)[0][:2]
+        ok(lines == ["p1 r1: kept, 12 of 13 rows, on main; kept back: litert-lm-cpu m/x short-chat at v9.9.9", "p1 r2: kept, all 18 rows, on main"], f"a row was kept back: not all of them are on main ({lines})")
+        w.write(f"results/raw/{one}/{held.WITHHELD}", held.withheld_text({cut: "a reply that was cut", never: "no record"}))
+        whole_one = open(os.path.join(w.root, "results", "raw", one, "SESSION.json")).read()
+        w.write(f"results/raw/{one}/SESSION.json", json.dumps({**json.loads(whole_one), "cells_with_records": 12}))
+        less = sheet(w)[0][0]
+        ok(less.startswith("p1 r1: kept, 11 of 13 rows, ") and less.endswith("on main; kept back: litert-lm-cpu m/x short-chat at v9.9.9, litert-lm-gpu m/y short-chat"),
+           f"a row without a record stands in the list too: it is named, and not taken off twice ({less})")
+        w.write(f"results/raw/{one}/SESSION.json", whole_one)
+    with mock.patch.object(held, "read_dir", lambda top, name, files, screens=None: of_it):
+        w.write(f"results/raw/{one}/SESSION.json", json.dumps({**json.loads(whole_one), "not_in_this_commit": 3}))
+        ok(sheet(w)[0][0].startswith("p1 r1: kept, 10 of 13 rows, on main; kept back: "), f"SESSION.json says that more rows are out than the list names: its number counts ({sheet(w)[0][0]})")
+        w.write(f"results/raw/{one}/SESSION.json", whole_one)
+    with mock.patch.object(held, "read_dir", mock.Mock(side_effect=OSError("gone"))):
+        w.write(f"results/raw/{one}/SESSION.json", json.dumps({**json.loads(whole_one), "not_in_this_commit": 2}))
+        ok(sheet(w)[0][0].startswith("p1 r1: kept, 11 of 13 rows, on main"), "... also where the records cannot be read")
+        w.write(f"results/raw/{one}/SESSION.json", whole_one)
+        ok(sheet(w)[0][0].startswith("p1 r1: kept, not all of its 13 rows, on main; kept back: "), "how many of them had a record cannot be read: no number is made up")
+    ok(any("12 of 13 rows, on main; kept back" in x for x in nr.night_lines(lines, False)), "... and it is said above the fold")
+    os.remove(os.path.join(w.root, "results", "raw", one, nr.held_rows.WITHHELD))
     # the anchor phase itself is held: no part is posted without it
     w, one, two = night("", {"cells_with_records": 18, "runner_exit": 0, "failures": []}, post=False)
     w.post(at(0, "04:00"), ["2026-03-02-dashboard-v1-p1-anchor-android", one, two], check=f"2026-03-02-dashboard-v1-p1-anchor-android=HOLD {one}=PASS {two}=PASS",
