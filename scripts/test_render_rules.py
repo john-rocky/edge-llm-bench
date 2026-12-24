@@ -52,6 +52,7 @@ import render_dashboard_html  # noqa: E402
 import render_leaderboard  # noqa: E402
 import run_windows_matrix  # noqa: E402
 import session_check  # noqa: E402
+import version_pins  # noqa: E402
 import validate_cells  # noqa: E402
 from render_leaderboard import arm_row  # noqa: E402
 
@@ -516,7 +517,7 @@ class Dashboard(unittest.TestCase):
         pins = {f"{platform}_pins": {"litert-lm": tag, "llama.cpp": tag} for platform in ("android", "windows")}
         render_leaderboard._pin.cache_clear()
         self.addCleanup(render_leaderboard._pin.cache_clear)
-        return patch.object(session_check.Repo, "registry_of", lambda *_: (pins, lock, "a tree"))
+        return patch.object(version_pins, "on_disk", lambda *_: (pins, lock))
 
     def test_a_pin_that_goes_back_takes_the_pinned_row_with_it(self):
         def runs(platform, runtime, *days):

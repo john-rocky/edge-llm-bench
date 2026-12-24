@@ -46,6 +46,7 @@ import statistics
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import version_pins  # noqa: E402
 from bench_common import (COUNTED_PASSES, DEVICE_DISPLAY, LATER_GAIN, RISE_LIMIT, artifact_entry, atomic_write, engine_of,  # noqa: E402
                           bandwidth_utilization, corrected_quant, fmt_bw, launch_rows, logical_model, other_pass,
                           KNOWN_WRONG, KNOWN_WRONG_HEAD)
@@ -1477,10 +1478,8 @@ def newer_release(one, other):
 
 @functools.lru_cache(maxsize=None)
 def _pin(platform, runtime):
-    """The version that this tree pins for an engine on a platform, None without one (session_check.registry_pin)."""
-    from session_check import Repo, registry_pin    # it reads this module
-    pins, lock, _ = Repo(ROOT).registry_of(None)
-    return registry_pin(platform, runtime, pins, lock)[0]
+    """The version that this tree pins for an engine on a platform, None without one (version_pins.registry_pin)."""
+    return version_pins.registry_pin(platform, runtime, *version_pins.on_disk(ROOT))[0]
 
 
 def newer_than_pin(r):

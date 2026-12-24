@@ -146,6 +146,9 @@ jobs:
       - name: "a newer release that failed beside the pinned one: which launches are its own failures"
         if: ${{ !cancelled() }}
         run: python scripts/test_beside_failures.py
+      - name: the summary, the tables and what the page reads, with a weekly job that does not start (no network, no device)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_results_without_job.py
       - name: which repetition of a llama-bench test counts, from the record to the tables
         if: ${{ !cancelled() }}
         run: python scripts/test_same_pass.py
