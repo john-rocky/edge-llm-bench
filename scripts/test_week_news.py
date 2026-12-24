@@ -936,6 +936,18 @@ class Real(unittest.TestCase):
         self.assertRegex(said, r"^the cloud week has not begun: the next one was due ")
         self.assertIn("\na person is needed: the cloud week has not begun", said, "two weeks in a row began at the same hour")
 
+    def test_the_folder_of_a_copy_is_there_before_an_archive_is_unpacked(self):
+        folder, seen = os.path.join(str(self.t.folder), "copy"), []
+
+        class Store:
+            def files(self, top):
+                return [f"{top}{n}.json" for n in range(3)]
+
+            def read(self, name):
+                seen.append(os.path.isdir(os.path.join(folder, "raw")))
+                return b"{}"
+        self.assertEqual((week_news.fetch(Store(), folder), seen), (6, [True] * 6))
+
     def test_the_page_from_a_copy(self):
         """What a call says to type when a run has no page, whole."""
         self.week()

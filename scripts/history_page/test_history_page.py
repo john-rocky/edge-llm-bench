@@ -2761,6 +2761,14 @@ class HistoryPage(unittest.TestCase):
         self.assertIn("<p>Not here: runs &lt;of&gt; 15 December, made by hand.</p>", page)
         self.assertLess(page.index("made by hand"), page.index("<h2>"))
 
+    def test_the_page_says_above_the_changes_when_one_is_confirmed(self):
+        """Without it, a page on which nothing is called faster or slower reads as if nobody had looked."""
+        self.pair((100.0, 1000.0), (101.0, 1010.0), "litert-lm-cpu", day="2026-12-09", run="0001")
+        page = self.page()
+        top = page[page.index('<section id="changed">'):]
+        for words in ("on two nights of each version, 12 hours or more apart", "with both versions run in turn in one session", "stands here with both numbers and the reason"):
+            self.assertIn(words, top[:top.index("<details>")])
+
     def test_the_memory_column_and_the_foot_say_where_the_words_are_explained(self):
         self.results.session("2026-12-23", [self.ours, self.theirs], run="0001")
         page = self.page()
