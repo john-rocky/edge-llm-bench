@@ -2887,7 +2887,8 @@ class StandInTest(unittest.TestCase):
             self.assertRegex(page.read_text(), r"<body[^>]*><p [^>]*>MADE-UP NUMBERS FROM THE STAND-IN\.")
             self.assertTrue(short.read_text().startswith("Made-up numbers from the stand-in: "), short.read_text())
             self.assertNotIn("made-up-bucket", short.read_text(), "no address that leads nowhere")
-            self.assertIn("8-bit", page.read_text())
+            self.assertIn("body 8, output 8, embedding 8 bits", page.read_text())
+            self.assertNotIn("whether anybody can download", page.read_text())
             self.assertNotIn("not known to have the same bits", page.read_text())
             results = short.parent.parent
             (folder,) = os.listdir(results / "raw")
