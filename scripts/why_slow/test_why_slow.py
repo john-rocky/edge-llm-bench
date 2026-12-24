@@ -22,6 +22,7 @@ import time
 import types
 import unittest
 import unittest.mock
+from unittest import mock
 from unittest.mock import patch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -615,7 +616,8 @@ class SameFolder(unittest.TestCase):
         self.addCleanup(setattr, why.shutil, "which", why.shutil.which)
         why.shutil.which = lambda tool, *a, **k: tool                # gcloud need not be installed here
         why.on_phone = lambda record, stored, name, args, all_rows, out: seen.append(args.beside)
-        with unittest.mock.patch.object(why.shutil, "which", lambda tool: f"/bin/{tool}"):        # not every computer has gcloud
+        with unittest.mock.patch.dict(os.environ, BENCH_CLOUD_PROJECT="my-project"), \
+                unittest.mock.patch.object(why.shutil, "which", lambda tool: f"/bin/{tool}"):        # not every computer has gcloud
             self.assertEqual(why.main([self.mine, "--beside", "llama.cpp", "--beside", "v0.20.2", "--beside", "executorch-xnnpack", "--ddp", "akita-35"]), 0)
         self.assertEqual(seen, [[want, "v0.20.2", "executorch-xnnpack"]])
 
@@ -1245,9 +1247,9 @@ class Launches(unittest.TestCase):
                 json.dump(record(), fh)
             which, why.shutil.which = why.shutil.which, lambda name: None
             try:
-                for lab, tool in (([], "adb"), (["--ddp", "akita-35"], "gcloud")):
+                for lab, tool in (([], "adb"), (["--ddp", "akita-35", "--project", "my-project"], "gcloud")):
                     said = io.StringIO()
-                    with contextlib.redirect_stderr(said), contextlib.redirect_stdout(io.StringIO()):
+                    with contextlib.redirect_stderr(said), contextlib.redirect_stdout(io.StringIO()), mock.patch.dict(os.environ):
                         self.assertEqual(why.main([path, "--out", out, *lab]), 2)
                     self.assertIn(f"error: {tool} is not on the PATH", said.getvalue())
                     self.assertFalse(os.path.exists(out))
@@ -1721,15 +1723,15 @@ class ABilledSession(unittest.TestCase):
         for target, name, value in ((phone, "prepare", lambda *a: ([], [])), (phone, "run_lab", self.run_lab),
                                     (phone, "finish_lab", lambda *a: self.started.append("fetched")),
                                     (why, "make_page", lambda out: {"complete": True}),
-                                    (phone.run_ddp, "active_gcloud_project", lambda: self.active),
                                     (why.shutil, "which", lambda tool, *a, **k: tool)):    # gcloud need not be installed here
             self.addCleanup(setattr, target, name, getattr(target, name))
             setattr(target, name, value)
-        kept = {k: os.environ.pop(k) for k in ("BENCH_DDP_PROJECT", "BENCH_DDP_BUCKET") if k in os.environ}
-        self.addCleanup(os.environ.update, kept)
-        self.addCleanup(lambda: [os.environ.pop(k, None) for k in ("BENCH_DDP_PROJECT", "BENCH_DDP_BUCKET")])
-
-    active = None
+        environ = mock.patch.dict(os.environ)
+        environ.start()
+        self.addCleanup(environ.stop)
+        for name in ("BENCH_CLOUD_PROJECT", "BENCH_CLOUD_BUCKET", "BENCH_DDP_PROJECT", "BENCH_DDP_BUCKET"):
+            os.environ.pop(name, None)
+        os.environ["BENCH_LOCAL_PATHS"] = "/no-such-folder/local-paths.json"      # nor what this computer's own file names
 
     def run_lab(self, job, out, args):
         self.started.append((job, self.said.getvalue()))        # what was on the screen when the lab was asked
@@ -1740,7 +1742,7 @@ class ABilledSession(unittest.TestCase):
 
     def test_without_a_project_nothing_starts(self):
         self.assertEqual(self.main(self.row, "--ddp", "akita-35", "--out", self.out), 2)
-        self.assertEqual(self.wrong.getvalue(), "error: no Cloud project: pass --project, set BENCH_DDP_PROJECT, or run gcloud config set project <id>\n")
+        self.assertRegex(self.wrong.getvalue(), r"^error: BENCH_CLOUD_PROJECT is not set, and there is no --project\. .*--project <Cloud project>.*\n$")
         self.assertEqual(self.started, [])
         self.assertFalse(os.path.exists(self.out))              # nothing in the way of the next try
         os.makedirs(os.path.join(self.out, "ddp"))
@@ -1753,12 +1755,13 @@ class ABilledSession(unittest.TestCase):
         def line(minutes, project, bucket):
             return (f"This starts one billed session on lab phone akita-35: at most {minutes} device minutes, "
                     f"Cloud project {project}, files in gs://{bucket}.\n")
-        self.active = "of-gcloud"
+        os.environ.update(BENCH_CLOUD_PROJECT="of-the-week")
         self.assertEqual(self.main(self.row, "--ddp", "akita-35", "--out", self.out), 0)
-        os.environ.update(BENCH_DDP_PROJECT="of-the-shell", BENCH_DDP_BUCKET="gs://own/")
+        self.assertTrue(self.said.getvalue().startswith("Billed to Cloud project $PROJECT (BENCH_CLOUD_PROJECT). "), self.said.getvalue())
+        os.environ.update(BENCH_CLOUD_PROJECT="of-the-shell", BENCH_CLOUD_BUCKET="gs://own/")
         self.assertEqual(self.main(self.row, "--ddp", "akita-35", "--out", self.out + "2", "--max-minutes", "7"), 0)
         self.assertEqual(self.main(self.row, "--ddp", "akita-35", "--out", self.out + "3", "--project", "given", "--bucket", "gs://b"), 0)
-        want = [(900, line(15, "of-gcloud", "of-gcloud-devicerun")), (420, line(7, "of-the-shell", "own")), (900, line(15, "given", "b"))]
+        want = [(900, line(15, "of-the-week", "of-the-week-devicerun")), (420, line(7, "of-the-shell", "own")), (900, line(15, "given", "b"))]
         self.assertEqual([job["executionTimeout"] for job, _ in self.started], [seconds for seconds, _ in want])
         for (_, screen), (_, told) in zip(self.started, want):
             self.assertTrue(screen.endswith(told), screen)

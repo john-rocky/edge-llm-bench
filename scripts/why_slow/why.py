@@ -65,8 +65,8 @@ def options(argv):
     android = ap.add_argument_group("Android")
     android.add_argument("--serial", default=os.environ.get("BENCH_ANDROID_SERIAL"), help="the attached phone, when there is more than one")
     android.add_argument("--ddp", metavar="DEVICE_ID", help="run on a phone of a device lab (android/ddp/devices.json); billed")
-    android.add_argument("--project", help="with --ddp: the Cloud project (default: $BENCH_DDP_PROJECT, else gcloud's)")
-    android.add_argument("--bucket", help="with --ddp: gs://<bucket> (default: $BENCH_DDP_BUCKET, else gs://<project>-devicerun)")
+    android.add_argument("--project", help="with --ddp: the Cloud project that pays (default: $BENCH_CLOUD_PROJECT)")
+    android.add_argument("--bucket", help="with --ddp: gs://<bucket> (default: $BENCH_CLOUD_BUCKET, else gs://<project>-devicerun)")
     android.add_argument("--controls", type=int, default=1, metavar="N",
                          help="launches without a profiler a side, in turns. One side of a --beside is called faster only from "
                               "these, and that takes at least 2 on a phone's CPU and 3 on its GPU (default 1: no order)")
@@ -101,11 +101,12 @@ def make_page(out):
 
 
 def lab_account(args, run_ddp):
-    """Fills in the Cloud project and the bucket. A lab session is billed: without a project nothing is asked of the lab."""
-    args.project = args.project or os.environ.get("BENCH_DDP_PROJECT") or run_ddp.active_gcloud_project()
-    if not args.project:
-        raise rows_mod.CannotProfile("no Cloud project: pass --project, set BENCH_DDP_PROJECT, or run gcloud config set project <id>")
-    args.bucket = (args.bucket or os.environ.get("BENCH_DDP_BUCKET") or f"gs://{args.project}-devicerun").rstrip("/")
+    """Fills in the Cloud project and the bucket -> the line that says who pays. A lab session is billed: without a project nothing is
+    asked of the lab."""
+    try:
+        return run_ddp.billing.who_pays(args)
+    except run_ddp.billing.NotNamed as why:
+        raise rows_mod.CannotProfile(str(why)) from None
 
 
 def page_again(args):
@@ -176,8 +177,6 @@ def on_phone(record, stored, name, args, all_rows, out):
     if args.dry_run:
         print(f"{len(launches)} launches; at most {args.max_minutes:g} device minutes; would be kept in {out}")
         return None
-    if args.ddp:
-        lab_account(args, legs.run_ddp)
     start_folder(out, name, record, stored, args.ddp)
     legs_file = phone.save_legs(launches, sides, out)
     if args.ddp:
@@ -265,6 +264,8 @@ def main(argv=None):
             args.beside = args.beside or beside
             print(chosen)
         android = rows_mod.record_of(name)[0].get("device", {}).get("systemName") == "Android"
+        if android and args.ddp:
+            print(lab_account(args, legs.run_ddp), flush=True)
         tool = "gcloud" if args.ddp else "adb"
         if android and not args.dry_run and not shutil.which(tool):
             return tool_missing(tool)

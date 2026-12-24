@@ -404,8 +404,8 @@ ran on 2026-10-16: `results/raw/2026-10-16-ddp-linux-first-run-akita-35-android/
    other drivers). The exit code is 0 when every run is clean, 1 when a
    run is not (`app-path-android/FAILURES.txt`) or the driver stopped on an
    error it prints (a sha mismatch; a 4xx answer, kept in `ddp/error-<n>.json`),
-   2 when it refused to start (no android rows in the file, or the campaign
-   dir already holds records).
+   2 when it refused to start (no android rows in the file, no Cloud project
+   named, or the campaign dir already holds records).
 4. **Poll and resume.** The driver polls the operation every 30 s and logs
    "not done" until the session ends (`ddp/operation-<n>.json` is rewritten at
    each poll), then pulls and writes the records. If the driver stops while a

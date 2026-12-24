@@ -32,17 +32,24 @@ Android SDK.
 
 **1. What the machine needs.**
 
-- gcloud, signed in, with your project set:
-  `gcloud auth login && gcloud config set project <your project>`. The driver
-  uses `gcloud auth print-access-token` and `gcloud storage`. A run takes its
-  project from `--project`, then `$BENCH_DDP_PROJECT`, then gcloud's active project.
+- gcloud, signed in: `gcloud auth login`. The driver uses
+  `gcloud auth print-access-token` and `gcloud storage`.
+- The project that pays, and the bucket, named by you: `--project` and
+  `--bucket` as below, or once for every command
+  `export BENCH_CLOUD_PROJECT=<your project> BENCH_CLOUD_BUCKET=<your bucket>`.
+  The bucket's name counts with or without `gs://` in front.
+  The first line of a run on your terminal says which project it is billed to
+  (in a pipe or a file only where the name was read). A run that names none ends
+  there: the project gcloud is set to does not pay unasked.
+  (`BENCH_DDP_PROJECT` and `BENCH_DDP_BUCKET`, the older names, still work.)
+  For runs that a timer starts, `cloud_project` and `cloud_bucket` in `ops/local-paths.json`, a file git ignores
+  ([dashboard-autopilot-v1.md](dashboard-autopilot-v1.md), "Who pays").
 - A Cloud project where the Device Run API is enabled
   (`gcloud services enable devicerun.googleapis.com --project <your project>`),
   your account allowed to create sessions there, and a bucket in it you can
   read and write (`gs://<your project>-devicerun` is the name
-  `gcloud beta device-run` uses, and the run's default without `--bucket` or
-  `$BENCH_DDP_BUCKET`). A dry run calls no gcloud: without the flag or the
-  variable its plan shows `$PROJECT`.
+  `gcloud beta device-run` uses, and the run's default when you name a project
+  and no bucket). A dry run needs no project: its plan shows `$PROJECT` then.
 - python3 >= 3.10 as `python3` on the PATH (`bench` starts with
   `#!/usr/bin/env python3`) and `huggingface_hub`, for instance in a venv:
   `python3 -m venv ~/elb-venv && . ~/elb-venv/bin/activate && pip install huggingface_hub`

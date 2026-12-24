@@ -39,7 +39,7 @@ Where this differs from the nightly job (each a wrapper here; scripts/dashboard_
   - the switch's ddp_weekly is not read: it turns the bench host's nightly lab-unit slot on and off
     (false once another host runs the DDP set); a run by hand is its own go, under the same
     ddp_max_sessions cap
-  - --project / --bucket reach `bench matrix --ddp` as BENCH_DDP_PROJECT / BENCH_DDP_BUCKET (the job's
+  - --project / --bucket reach `bench matrix --ddp` as BENCH_CLOUD_PROJECT / BENCH_CLOUD_BUCKET (the job's
     plan and run pass neither)
   - a host without gtimeout (Linux): GNU timeout under that name, logs/autopilot/bin/gtimeout
   - --dry-run calls no network: the doctor's DDP checks run without `gcloud auth print-access-token`
@@ -67,6 +67,8 @@ import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
+sys.path.insert(0, os.path.join(ROOT, "android", "ddp"))
+import billing  # noqa: E402
 import dashboard_job as dj  # noqa: E402
 import dashboard_post as dp  # noqa: E402
 import regression_watch as rw  # noqa: E402
@@ -489,7 +491,7 @@ def screen(args, key, unit, code, kept, post, table, red, reqs):
         L += [f"          {ln.strip()}" for ln in lines[1:]]
         nxt += more
     if dry and code == dj.EXIT_OK:
-        billed = args.project or os.environ.get("BENCH_DDP_PROJECT") or "run_ddp.py's default project"
+        billed = os.environ.get("BENCH_CLOUD_PROJECT") or "the Cloud project you name"
         nxt.insert(0, f"the run, billed to {billed}: {again(args)}")
     if camp and not dry:
         L.append(f"log       logs/dashboard-job/{datetime.date.today().isoformat()}-{key}.log; "
@@ -503,8 +505,9 @@ def screen(args, key, unit, code, kept, post, table, red, reqs):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--ddp", required=True, metavar="DEVICE_ID", help="a DDP catalog id (android/ddp/devices.json)")
-    ap.add_argument("--project", help="the Cloud project the sessions are billed to (default: run_ddp.py's)")
-    ap.add_argument("--bucket", help="gs://<bucket> for the inputs and session outputs (default: run_ddp.py's)")
+    ap.add_argument("--project", help="the Cloud project the sessions are billed to (default: $BENCH_CLOUD_PROJECT)")
+    ap.add_argument("--bucket", help="gs://<bucket> for the inputs and session outputs "
+                                     "(default: $BENCH_CLOUD_BUCKET, else gs://<project>-devicerun)")
     ap.add_argument("--cells", help="the cells file (default: the lab unit's weekly file, else "
                                     f"{FIRST_RUN_CELLS})")
     ap.add_argument("--runs", type=int, help="runs= of every row (a copy of the cells file under logs/autopilot/)")
@@ -519,15 +522,21 @@ def main(argv=None):
         if args.runs is not None:
             unit["cells"] = with_runs(unit["cells"], args.runs)
         on, cap = dj.load_switch()
-    except (Usage, dj.ConfigError, OSError, ValueError) as e:
+        account = argparse.Namespace(project=args.project, bucket=args.bucket, dry_run=args.dry_run)
+        pays = billing.who_pays(account)
+    except (Usage, billing.NotNamed, dj.ConfigError, OSError, ValueError) as e:
         print(f"autopilot: {e}", file=sys.stderr)
         return dj.EXIT_CONFIG
+    if account.project:     # the job's `bench matrix --ddp` gets neither option and reads the two there
+        os.environ.update(BENCH_CLOUD_PROJECT=account.project, BENCH_CLOUD_BUCKET=account.bucket)
+        billing.hide_names(account)     # the command of a next step has the two options
     if not args.dry_run:
         other = dj.device_lock(key)
         if other:
             print(f"autopilot: a sitting is already running on {key} (pid {other}); exit {dj.EXIT_BUSY}")
             return dj.EXIT_BUSY
         dj.open_log(key)
+    print(pays, flush=True)
     try:
         return run(args, key, unit, notes, on, cap)
     finally:
@@ -536,13 +545,7 @@ def main(argv=None):
 
 def run(args, key, unit, notes, on, cap):
     dry = args.dry_run
-    for k, v in (("BENCH_DDP_PROJECT", args.project), ("BENCH_DDP_BUCKET", args.bucket)):
-        if v:  # without the flag the variable counts, as for `bench matrix --ddp`
-            os.environ[k] = v
-    project, bucket = os.environ.get("BENCH_DDP_PROJECT"), os.environ.get("BENCH_DDP_BUCKET")
-    say(f"lab unit {unit['display']}, key {key}, cells {unit['cells']}, project "
-        f"{project or '(run_ddp.py default)'}, bucket {bucket or '(run_ddp.py default)'}"
-        + (" [dry-run: no network, nothing billed]" if dry else ""))
+    say(f"lab unit {unit['display']}, key {key}, cells {unit['cells']}" + (" [dry-run: no network, nothing billed]" if dry else ""))
     say(f"steps: {STEPS}")
     for n in notes:
         say(n)
@@ -584,6 +587,7 @@ def run(args, key, unit, notes, on, cap):
     lines = screen(args, key, unit, code, kept, post, table, red, reqs)
     text = "\n".join(lines) + "\n"
     print("\n" + text, end="", flush=True)
+    text = billing.without_names(text)      # what is kept: the command of a next step may hold --project and --bucket
     if dj._LOG:
         dj._LOG.write("\n" + text)
         dj._LOG.flush()

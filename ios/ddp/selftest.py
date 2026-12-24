@@ -163,8 +163,9 @@ def env_for(tmp, gcloud=True, extra=None):
            "BENCH_RAW_ROOT": os.path.join(tmp, "raw"), "HF_HUB_CACHE": os.path.join(tmp, "hf"),
            "HF_HUB_OFFLINE": "1", "PATH": f"{fake}:/usr/bin:/bin" if gcloud else empty}
     env.pop("HF_HOME", None)
-    env.pop("BENCH_DDP_PROJECT", None)
-    env.pop("BENCH_DDP_BUCKET", None)
+    for name in ("BENCH_CLOUD_PROJECT", "BENCH_CLOUD_BUCKET", "BENCH_DDP_PROJECT", "BENCH_DDP_BUCKET"):
+        env.pop(name, None)
+    env["BENCH_LOCAL_PATHS"] = "/no-such-folder/local-paths.json"     # nor what this computer's own file names
     env.update(extra or {})
     return env
 
@@ -552,26 +553,26 @@ def check_billed(tmp, archive, shas):
     ok(r.returncode == 5 and "no record" in r.stderr, f"a passed job with no record: exit 5 ({r.returncode}; {r.stderr[-150:]!r})")
     # exit 3: no gcloud
     r = driver(["--device", DEVICE, "--model-id", "litert-community/Qwen3-1.7B", "--backend", "gpu", "--archive", archive,
-                "--campaign", "selftest-ios-ddp-nogcloud"], env_for(tmp, gcloud=False))
+                "--campaign", "selftest-ios-ddp-nogcloud", "--project", PROJECT], env_for(tmp, gcloud=False))
     ok(r.returncode == 3 and "gcloud is not on PATH" in r.stderr, f"no gcloud: exit 3 ({r.returncode})")
-    # no --project, no --bucket: gcloud's active project, gs://<project>-devicerun; none active: refused
+    # no --project, no --bucket: the exported project, gs://<project>-devicerun; none exported: refused, whatever gcloud is set to
     no_flags = ["--device", DEVICE, "--model-id", "litert-community/Qwen3-1.7B", "--backend", "gpu",
                 "--archive", archive, "--campaign", "selftest-ios-ddp-gcloud-project"]
     stage_fake(tmp, describe_json())
     stage_execution(tmp, recs, stale)
-    write(os.path.join(tmp, "fake", "project"), PROJECT + "\n")
+    write(os.path.join(tmp, "fake", "project"), "another-project\n")
     open(os.path.join(tmp, "gcloud.log"), "w").close()
-    r = driver(no_flags, env_for(tmp))
+    r = driver(no_flags, env_for(tmp, extra={"BENCH_CLOUD_PROJECT": PROJECT}))
     calls = gcloud_calls(tmp)
-    ok(r.returncode == 0 and "config get-value project" in calls
+    ok(r.returncode == 0 and "config get-value project" not in calls and not any("another-project" in c for c in calls)
+       and r.stdout.startswith("Billed to Cloud project $PROJECT (BENCH_CLOUD_PROJECT). ")
        and any("device-run sessions submit xctest" in c and f"--project={PROJECT}" in c
                and f"gs://{PROJECT}-devicerun/" in c for c in calls),
-       f"no --project, no --bucket: the submit carries gcloud's active project and its devicerun bucket (rc {r.returncode}, {r.stderr[-300:]!r})")
-    os.remove(os.path.join(tmp, "fake", "project"))
+       f"no --project, no --bucket: the submit carries the exported project and its devicerun bucket (rc {r.returncode}, {r.stderr[-300:]!r})")
     open(os.path.join(tmp, "gcloud.log"), "w").close()
     r = driver(no_flags[:-1] + ["selftest-ios-ddp-no-project"], env_for(tmp))
-    ok(r.returncode == 2 and "--project: none named" in r.stderr and gcloud_calls(tmp) == ["config get-value project"],
-       f"no active project: exit 2 before any other gcloud call (rc {r.returncode}, {gcloud_calls(tmp)})")
+    ok(r.returncode == 2 and "BENCH_CLOUD_PROJECT is not set" in r.stderr and gcloud_calls(tmp) == [],
+       f"no project named: exit 2 before any gcloud call (rc {r.returncode}, {gcloud_calls(tmp)})")
     # exit 2: the catalog says the id is not an iPhone
     stage_fake(tmp, describe_json(), devices_platform="ANDROID")
     r = billed(tmp, archive, "selftest-ios-ddp-android")

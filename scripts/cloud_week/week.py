@@ -1065,6 +1065,8 @@ def main(argv=None):
         print(f"cloud-week: {exc}")
         return 2
     log, untold = Log(s), False
+    if s["cloud"] and sys.stdout.isatty():
+        print(settings.who_pays(s, args.settings, args.dry_run), flush=True)
     if not os.path.isfile(args.settings):
         log(f"no {args.settings} here: every setting has its default")
 

@@ -790,6 +790,9 @@ def test_paid_sessions(root, repo, shas, cells):
         raise Killed()
     with patch.object(eb.subprocess, "Popen", lambda *a, **k: argparse.Namespace(poll=lambda: None)):
         s.start(kill_early)
+    kept = [open(path).read() for path in glob.glob(os.path.join(raw, s.name, "probes", "*", "run.log"))]
+    check("the log that a killed search leaves names no Cloud project", len(kept) == 1 and "--project $PROJECT " in kept[0]
+          and "my-lab" not in kept[0], str(kept)[-600:])
     code, out = s.start()
     check("killed before its session was started: one is started, and counted once", code == 0 and not s.log("TAKEN")
           and s.state()["result"]["sessions"] == len(s.log("POST")), f"{code} {len(s.log('POST'))} {out[-300:]}")

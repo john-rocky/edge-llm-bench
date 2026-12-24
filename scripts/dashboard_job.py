@@ -163,6 +163,8 @@ from pathlib import Path
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
+sys.path.append(os.path.join(ROOT, "android", "ddp"))
+import billing  # noqa: E402
 from render_dashboard import CSV_PLATFORM, REGIME, is_beside_capture, load_admission, load_cells  # noqa: E402
 import beside_guard  # noqa: E402
 import build_summary  # noqa: E402
@@ -6806,7 +6808,8 @@ def one_line(text, n=400):
 
 
 def log_tail(n=3):
-    """The last lines of this sitting's log (a runner prints into it through the pipe), for a reason."""
+    """The last lines of this sitting's log (a runner prints into it through the pipe), for a reason. SESSION.json, which is
+    published, holds it: so without the names of the Cloud project, the bucket and the account."""
     if not _LOG:
         return ""
     try:
@@ -6814,7 +6817,7 @@ def log_tail(n=3):
             lines = [ln.strip() for ln in fh if ln.strip()]
     except OSError:
         return ""
-    return one_line(" | ".join(lines[-n:]))
+    return one_line(billing.nameless(" | ".join(lines[-n:])))
 
 
 def ddp_doctor():
@@ -7012,6 +7015,13 @@ def ddp_sitting(schedule, key, dev, args, cells=None, suffix=None):
     if ddp_asked(os.path.join(ROOT, rel)):
         raise ConfigError(f"{rel} asked for a Device Run session already (its ddp/), which may be billed: look at "
                           "it first; a second sitting today takes --suffix")
+    try:        # first of all, and in the ledger with its whole sentence; bench matrix --ddp reads the two again (android/ddp/billing.py)
+        pays = "billed to " + billing.without_names(billing.pair()[2])
+    except billing.NotNamed as e:
+        if not dry:
+            raise ConfigError(billing.nameless(str(e))) from None
+        pays = f"no Cloud project named yet: {billing.nameless(str(e))}"
+    log(f"ddp: {pays}")
     rc, out = ddp_doctor()
     if rc != 0:
         fails = [ln.strip() for ln in out.splitlines() if ln.strip().startswith("FAIL")]
