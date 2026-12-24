@@ -24,6 +24,7 @@ The thread count is the library's own (its count of performance cores) unless --
 Exit: 0 = every run ok, 1 = a run failed (its record stays), 75 = the cell's inputs are not
 staged (nothing ran), 2 = usage.
 """
+from engine_settings import settings
 import argparse
 import datetime as dt
 import hashlib
@@ -170,15 +171,7 @@ def program_of(runner, runs, backend):
 def runner_command(binary, inputs, budget, warm, passes=1, threads=None):
     """The runner's argv: llama_main reads the rendered prompt file; gemma4_e2e_runner takes
     the unrendered prompt as --prompt and applies its own turn template."""
-    cmd = [str(binary), "--model_path", inputs["pte"], "--tokenizer_path", inputs["tokenizer"]]
-    if inputs["runner"] == "llama_main":
-        cmd += ["--prompt_file", inputs["prompt"]]
-    else:
-        cmd += ["--prompt", inputs["promptText"]]
-    cmd += ["--temperature", "0", "--max_new_tokens", str(budget)]
-    if threads:
-        cmd += ["--cpu_threads", str(threads)]
-    return cmd + (["--passes", str(passes)] if passes > 1 else ["--warmup"] if warm else [])
+    return settings("executorch", binary, inputs, budget, warm, passes, threads).args
 
 
 def split_passes(inputs, stdout, stderr, budget, context_tokens, passes):
@@ -392,7 +385,8 @@ def main():
     for runs in launches:
         if runs[0] > 1:
             time.sleep(args.pause)
-        cmd = runner_command(binary, inputs, budget, runs[0] > 1, len(runs), args.cpu_threads)
+        plan = settings("executorch", binary, inputs, budget, runs[0] > 1, len(runs), args.cpu_threads)
+        cmd = plan.args
         stem = f"{args.output.stem}_{uuid.uuid4().hex[:12]}_run{runs[0]}" + (f"-{runs[-1]}" if len(runs) > 1 else "")
         logs = {"stdout": logs_dir / f"{stem}.stdout.txt", "stderr": logs_dir / f"{stem}.stderr.txt",
                 "log": logs_dir / f"{stem}.log"}
@@ -409,7 +403,7 @@ def main():
         for index, part in zip(runs, split_passes(inputs, stdout, stderr, budget, args.context_tokens, len(runs))):
             rec = build_record(args, inputs, index, index == 1, stdout, stderr, exit_code, maxrss, wall, before, after,
                                device, cmd, binary_sha, logs, part if len(runs) > 1 else None, args.cpu_threads)
-            rec["conditions"].update(host)
+            rec["conditions"].update(host, engineSettings=plan.record)
             if timed_out:
                 rec["conditions"].setdefault("protocolFlags", []).append("timeout")
                 rec["status"] = "failed"

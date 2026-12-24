@@ -34,6 +34,7 @@ Exit: 0 = every run ok, 1 = a run failed (its record stays), 75 = not staged or 
 registered environment (nothing ran), 2 = usage. --print-python prints the registered
 interpreter of the pinned or --beside environment (stdlib only; the Mac runner asks it).
 """
+from engine_settings import settings
 import argparse
 import datetime as dt
 import hashlib
@@ -338,6 +339,8 @@ def build_record(args, ctx, index, res, text, first_stop, wall, before, after):
                   "cpuSpeedLimit": before["cpuSpeedLimit"], "launchWallSeconds": round(wall, 3),
                   "modelLoadSeconds": ctx["load_seconds"], "textCheck": verdict,
                   "textOutputSHA256": hashlib.sha256(text.encode()).hexdigest()}
+    if "engineSettings" in ctx:
+        conditions["engineSettings"] = ctx["engineSettings"]
     if ctx["chat_template"] == "jinja":
         # nothing is passed to the template (no enable_thinking): its own default decides, as the schema names it
         conditions["thinking"] = "template-default"
@@ -423,39 +426,41 @@ def write_record(rec, output):
         fh.write(json.dumps(rec, ensure_ascii=False, allow_nan=False) + "\n")
 
 
-def prepare_prompt(tokenizer, text):
+def prepare_prompt(tokenizer, text, plan=None):
     """One user turn under the folder's chat template (mlx-lm's tokenizer wrapper over the HF
     tokenizer) -> (ids, "jinja" | "bare"). The template's own BOS stays; no second one is added."""
     if getattr(tokenizer, "chat_template", None):
-        rendered = tokenizer.apply_chat_template([{"role": "user", "content": text}], tokenize=False,
-                                                 add_generation_prompt=True)
-        return tokenizer.encode(rendered, add_special_tokens=False), "jinja"
+        chat = settings("mlx-template")
+        if plan is not None:
+            plan.record.update(chat.record)
+        rendered = tokenizer.apply_chat_template([{"role": "user", "content": text}], **chat.template)
+        return tokenizer.encode(rendered, **chat.encode), "jinja"
     return tokenizer.encode(text), "bare"
 
 
 def run(args, entry, pinned_version, versions, libraries, folder, weights):
-    os.environ["HF_HUB_OFFLINE"] = "1"
-    os.environ["TRANSFORMERS_OFFLINE"] = "1"
+    budget = task_budget(args.task)
+    plan = settings("mlx", budget, PREFILL_STEP)
+    os.environ.update(plan.env)
     import mlx.core as mx
     from mlx_lm import load, stream_generate
 
     # the allocator high-water: top-level in current MLX, under mx.metal in older releases
     reset_peak = getattr(mx, "reset_peak_memory", None) or mx.metal.reset_peak_memory
     get_peak = getattr(mx, "get_peak_memory", None) or mx.metal.get_peak_memory
-    budget = task_budget(args.task)
     log_path = args.output.with_suffix(".log")
     args.output.parent.mkdir(parents=True, exist_ok=True)
     config = json.loads((folder / "config.json").read_text())
     t0 = time.perf_counter()
     model, tokenizer = load(str(folder))
     load_seconds = round(time.perf_counter() - t0, 3)
-    prompt, chat_template = prepare_prompt(tokenizer, task_text(args.task))
+    prompt, chat_template = prepare_prompt(tokenizer, task_text(args.task), plan)
     eos = set(tokenizer.eos_token_ids)
-    tokenizer._eos_token_ids = set()  # as mlx_lm benchmark: no early stop, every run decodes the budget
+    tokenizer._eos_token_ids = set(plan.record["_eos_token_ids"])  # as mlx_lm benchmark: no early stop, every run decodes the budget
 
     def generate():
         toks, last = [], None
-        for last in stream_generate(model, tokenizer, prompt, max_tokens=budget, prefill_step_size=PREFILL_STEP):
+        for last in stream_generate(model, tokenizer, prompt, **plan.options):
             toks.append(last.token)
         if last is None:
             raise RuntimeError("stream_generate gave no response")
@@ -475,7 +480,7 @@ def run(args, entry, pinned_version, versions, libraries, folder, weights):
         write_record(rec, args.output)
         return without_home(f"Trial {index}: FAILED ({what}: {type(error).__name__}: {error})")
 
-    ctx = {"budget": budget, "engine_version": entry["engine_version"], "pinned_version": pinned_version,
+    ctx = {"engineSettings": plan.record, "budget": budget, "engine_version": entry["engine_version"], "pinned_version": pinned_version,
            "engines": dict(versions, python=platform.python_version()), "libraries": libraries,
            "mlx_root": str(site_root()),
            "folder": folder, "weights": [{"name": p.name, "bytes": p.stat().st_size} for p in weights],

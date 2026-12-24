@@ -192,4 +192,83 @@ def request(kind, prompt, budget=None, thinking=None, stream=True, top_1=False):
     return s
 
 
-ROUTES = {"server": server, "request": request, "package": package, "conversation": conversation}
+def mlx(budget, step=None, trust=None):
+    s = Settings()
+    if trust is not None:
+        s.load = s.keywords(trust_remote_code=trust)
+        s.template = s.keywords(add_generation_prompt=True, enable_thinking=False)
+    else:
+        s.environment(HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1")
+        s.record["_eos_token_ids"] = []
+    s.options = s.keywords(max_tokens=budget)
+    if step is not None:
+        s.options.update(s.keywords(prefill_step_size=step))
+    return s
+
+
+def mlx_template():
+    s = Settings()
+    s.template = s.keywords(tokenize=False, add_generation_prompt=True)
+    s.encode = s.keywords(add_special_tokens=False)
+    return s
+
+
+def ort(context, telemetry, backend):
+    s = Settings()
+    s.template = s.keywords(add_generation_prompt=True)
+    s.options = s.keywords(max_length=context, do_sample=False)
+    if telemetry == "off":
+        s.record["disable_telemetry_events"] = True
+    if backend == "webgpu":
+        s.record["register_execution_provider_library"] = backend
+    return s
+
+
+def ort_host(telemetry, overlay):
+    s = Settings()
+    s.environment(HF_HUB_OFFLINE="1")
+    if telemetry == "off":
+        s.environment(ORT_DISABLE_TELEMETRY="1")
+    if overlay is not None:
+        s.options = s.keywords(genaiConfigOverlay=overlay)
+    return s
+
+
+def executorch(binary, inputs, budget, warm, passes=1, threads=None):
+    s = Settings(args=[str(binary), "--model_path", inputs["pte"], "--tokenizer_path", inputs["tokenizer"]])
+    if inputs["runner"] == "llama_main":
+        s.args.extend(["--prompt_file", inputs["prompt"]])
+    else:
+        s.args.extend(["--prompt", inputs["promptText"]])
+    s.flag("--temperature", "0")
+    s.flag("--max_new_tokens", str(budget))
+    if threads:
+        s.flag("--cpu_threads", str(threads))
+    if passes > 1:
+        s.flag("--passes", str(passes))
+    elif warm:
+        s.flag("--warmup")
+    return s
+
+
+def uzu(sdk, context, thinking, budget):
+    s = Settings()
+    r = s.record
+    r.update(allow_ollama_usage=False, allow_lmstudio_usage=False, token_limit=budget)
+    s.load = (sdk.EngineConfig.create().with_allow_ollama_usage(r["allow_ollama_usage"])
+              .with_allow_lmstudio_usage(r["allow_lmstudio_usage"]))
+    s.options = sdk.ChatConfig.create()
+    if context:
+        r["context_length"] = context
+        s.options = s.options.with_context_length(sdk.ContextLength.Custom(context))
+    r["sampling_method"] = "Greedy"
+    s.send = sdk.ChatReplyConfig.create().with_token_limit(budget).with_sampling_method(sdk.SamplingMethod.Greedy())
+    if thinking == "off":
+        r["reasoning_effort"] = "Disabled"
+        s.template = [sdk.ChatMessage.system().with_reasoning_effort(sdk.ReasoningEffort.Disabled)]
+    return s
+
+
+ROUTES = {"mlx": mlx, "mlx-template": mlx_template, "ort": ort, "ort-host": ort_host,
+          "executorch": executorch, "uzu": uzu,
+          "server": server, "request": request, "package": package, "conversation": conversation}
