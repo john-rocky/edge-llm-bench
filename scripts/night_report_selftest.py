@@ -1834,6 +1834,13 @@ def silent_cases(nr):
     ok(not week(error, "red: no drop eligible for a retake in these runs; earlier posts, red: x").calls(at(1)), "it works again: gone")
     ok(starts(week(error, "red: no drop; earlier posts, " + error).calls(at(1)), "drops"), "it worked for its own night and not for those before: a person")
     ok(not week("red: skipped (no scripts/regression_watch.py in the commit's tree)", "red: page and bench agree (0 red points)").calls(at(1)), "nothing to check with, or all is well: nobody")
+    c = week("scrub 1 files; error: OSError: disk full", bench_commit="abc1234").calls(at(0))
+    ok(starts(c, "drops") and "(1 post): error: OSError: disk full. The results are out" in c["drops"].what, f"a post that broke off between its commit and the check: the same ({c['drops'].what if 'drops' in c else c})")
+    ok("drops" not in week("scrub 1 files; error: OSError: disk full").calls(at(0)), "one that sent nothing out: not this finding")
+    w = week(error)
+    w.row("p1", at(0, "05:40"), at(0, "05:41"), "NOTHING", "no drop in speed was looked for in these results (x): y; the next post whose check works looks into them too")
+    said = " ".join(w.facts(at(0))["stopped"]) if hasattr(w, "facts") else " ".join(w.build(at(0))["stopped"])
+    ok(starts(w.calls(at(0)), "drops") and "no drop in speed was looked for" not in said, f"the job's own line about it is not a second one ({said[:300]})")
     held = week(error, page="build 0 1s; x 0 1s", publish="not published (regression comparison did not establish a match)")
     held.given = {"page_at": at(-3).timestamp()}
     ok(starts(held.calls(at(0)), "drops"), "the page is held for the same cause: one finding")

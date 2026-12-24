@@ -292,7 +292,7 @@ def post_step(dirs, dry_run, out_dir):
             code = dp.main((["--dry-run"] if dry_run else []) + [os.path.join(ROOT, d) for d in dirs])
     finally:
         dp.post = real
-    return code, row
+    return (1 if code == dp.UNSEEN else code), row      # a step behind the commit that failed; 4 is an aborted sitting here
 
 
 def table_step(dry, campaign):

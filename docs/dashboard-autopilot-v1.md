@@ -85,6 +85,9 @@ dashboard_post.py main()                       one at a time (logs/dashboard-job
   red_step()        the tree's own scripts/regression_watch.py --respond <dirs> (§8): the
                     sitting's eligible drops -> retakes, a retake sitting's verdict -> a bisect request;
                     --compare the build's regression.json and record the result in the ledger
+                    it ends with an error -> the results are out all the same, the note says `red: error (...)`, exit 4
+  answer_earlier()  after a red_step that worked: the same for the sittings of the posts since the last one
+                    whose check worked (at most seven days), so that no drop of those nights is lost
   page_commit()     dist/ := the checked build, committed in the page repo if the comparison is equal
   push() publish()  each only when its switch is true and the page's named bench commit is on
                     freshly fetched bench origin/main; recover stale build-only page history when
@@ -429,6 +432,11 @@ message, as before, or stays uncommitted.
   `logs/dashboard-job/autopilot-page/`, cleared at the next post; `checks/<check>.out`).
 - Reading one reply per cell: the checker's proxies screen the replies; a PASS never stands for a
   person reading them (`docs/session-check-v1.md`, "A person reads").
+- `red: error (...)` in the note: the check for drops did not work, so no drop of these nights gets its second run. The
+  post ends with 4 when everything else went well, its last line and the weekly job's ledger say `no drop in speed was looked
+  for in these results: <why>`, and it is not posted again for that. A post that broke off between its commit and the check
+  counts the same. The morning sheet names it until a post's check works again, and calls once; that post answers for the
+  sittings before it (`earlier posts, red: ...`).
 - The regression response (§8): running a bisect request and posting its draft, a retake
   that stays red on the same engine build or ends `unjudged` / `abandoned` / `superseded`, a
   `red: mismatch`.

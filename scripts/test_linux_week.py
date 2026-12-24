@@ -1,6 +1,7 @@
 """Offline checks of the weekly Linux CPU list: the host's half (run_linux_week.py) and the half that sends it, waits for the
 queue and brings it home (linux_week.py), each failure with stand-ins for the engines, the Hub, ssh and the queue."""
 import argparse
+import contextlib
 import csv
 import datetime
 import hashlib
@@ -19,6 +20,7 @@ from unittest.mock import patch
 import urllib.error
 
 import dashboard_job as job
+import dashboard_post
 import linux_engines as engines
 import linux_launch as cpu
 import linux_week as home
@@ -255,7 +257,8 @@ class HostTest(Quiet):
         self.use(patch.object(week, "host_facts", lambda device, conditions: dict(cpu=device["modelIdentifier"])))
         self.use(patch.object(week, "private_words", lambda: ["host.example", "192.0.2.7"]))
         self.use(patch.object(cpu, "capture_alone", self.capture))
-        self.absent, self.wrong, self.launched, self.speed = set(), {}, [], {}
+        self.absent, self.wrong, self.launched, self.speed, self.told = set(), {}, [], {}, {}
+        self.clock, self.minutes, self.hangs = 0.0, lambda path: 0, "none"
         self.cells = self.temp / "list.cells"
         self.write(*("ab"))
 
@@ -278,8 +281,14 @@ class HostTest(Quiet):
         lines += [line.replace(f" {cpu.NATIVE} ", f" {week.SHORT} ").replace(" anchor=1", "") for line in lines if chats]
         self.cells.write_text("\n".join(lines) + "\n")
 
-    def capture(self, folder, stem, runtime, arm, path, model, task, conditions, device, thinking, asset, engine, wait):
+    def capture(self, folder, stem, runtime, arm, path, model, task, conditions, device, thinking, asset, engine, wait,
+                until=float("inf")):
         self.launched.append(stem)
+        self.told[stem] = thinking
+        if self.hangs in stem:
+            self.clock = min(until, self.clock + 3600)   # what ends an engine that does nothing any more
+            raise ValueError("the engine was still at work and was ended")
+        self.clock += 60 * self.minutes(path) / (3 if task == week.SHORT else 1)
         for part, error in self.wrong.items():
             if part in stem:
                 raise error
@@ -538,6 +547,80 @@ class HostTest(Quiet):
         self.assertEqual(self.run_list()[0], 2)
         self.assertIn("llama.cpp b1, the pinned release, does not start: ", self.out.getvalue())
 
+    def test_a_new_release_never_takes_the_pinned_rows_time(self):
+        """Fourteen pinned rows with two launches each, seven of a new release beside them. Second case: each file is larger than the
+        one before and takes longer, the pinned rows alone 140 of 150 minutes, which the first launches do not show yet."""
+        same, growing = (lambda path: 5), (lambda path: 1 + path.stat().st_size)
+        for minutes, sizes, most, limit in ((same, dict.fromkeys("abcdefg", 1), 6, 170), (growing, {m: n for n, m in enumerate("abcdefg")}, 7, 150)):
+            with self.subTest(limit=limit):
+                shutil.rmtree(self.temp / "out", ignore_errors=True)
+                self.write(*"abcdefg", new="b2")
+                for m, size in sizes.items():
+                    path = week.model_path(f"org/{m}", dict(file=f"{m}.bin", revision="a" * 40))
+                    path.write_bytes(b"x" * (size + 1))
+                    week.note_of(path).write_text(sha(path.read_bytes()) + "\n")
+                self.clock, self.minutes, self.launched = 0.0, minutes, []
+                with patch.object(week.time, "monotonic", lambda: self.clock):
+                    code, manifest, host = self.run_list("--minutes", str(limit))
+                self.assertEqual((code, manifest["state"], manifest["cells_with_records"], manifest["cells_expected"]), (0, "complete", 14, 14))
+                self.assertTrue(all(a["ratio"] for a in host["anchors"]))
+                self.assertLessEqual(self.clock, limit * 60)
+                left_out = [line for line in host["newReleaseFailures"] if "left out: the pinned rows need the time" in line]
+                self.assertEqual((manifest["new_release_cells"], len(left_out)), (7 - len(left_out), len(host["newReleaseFailures"])))
+                self.assertTrue(0 < len(left_out) <= most, host["newReleaseFailures"])
+        # Enough time: every pair runs. A chat, before the first one ran, is reckoned as half a benchmark, and a row that ran as long
+        # as it took: at the largest file's time for every row neither list would have its whole new release.
+        for minutes, large, chats, limit, whole in ((lambda path: 6), 1, True, 170, 8), ((lambda path: 10 if path.stat().st_size > 1 else 2), 10, False, 130, 4):
+            with self.subTest(chats=chats):
+                shutil.rmtree(self.temp / "out")
+                self.write(*"abcd", new="b2", chats=chats)
+                path = week.model_path("org/b", dict(file="b.bin", revision="a" * 40))
+                path.write_bytes(b"x" * large)
+                week.note_of(path).write_text(sha(path.read_bytes()) + "\n")
+                self.clock, self.minutes = 0.0, minutes
+                with patch.object(week.time, "monotonic", lambda: self.clock):
+                    code, manifest, host = self.run_list("--minutes", str(limit))
+                self.assertEqual((manifest["new_release_cells"], host["newReleaseFailures"], self.failures()), (whole, [], []))
+                self.assertLessEqual(self.clock, limit * 60)
+        self.minutes = lambda path: 1 + path.stat().st_size
+        self.write(*"abcdefg", new="b2")
+        shutil.rmtree(self.temp / "out")
+        self.clock = 0.0
+        with patch.object(week.time, "monotonic", lambda: self.clock):
+            self.assertEqual(self.run_list("--minutes", "400")[1]["new_release_cells"], 7)
+
+    def test_a_new_release_that_hangs_costs_no_pinned_row(self):
+        """The new release's launches never end: what they may take depends on what the pinned rows need."""
+        for minutes in (2.6, 3.0, 3.5, 4.4, 6.0):
+            for hangs in ("__beside", "llama.cpp_org_a_native-benchmark-1024x256__beside"):
+                with self.subTest(minutes=minutes, hangs=hangs):
+                    shutil.rmtree(self.temp / "out", ignore_errors=True)
+                    self.write(*"abcdefg", new="b2")
+                    self.clock, self.minutes, self.hangs, self.launched = 0.0, lambda path: minutes, hangs, []
+                    with patch.object(week.time, "monotonic", lambda: self.clock):
+                        code, manifest, host = self.run_list("--minutes", "110")
+                    self.assertEqual((code, manifest["state"], manifest["cells_with_records"]), (0, "complete", 14))
+                    self.assertTrue(all(a["ratio"] for a in host["anchors"]))
+                    self.assertLessEqual(self.clock, 110 * 60)
+                    if minutes == 2.6:   # one that hung does not make the healthy ones look too long for the time that is left
+                        self.assertEqual(manifest["new_release_cells"], 0 if hangs == "__beside" else 6)
+        # Cut after its first launch and started again: nothing says yet how long one takes.
+        self.assertEqual(self.launched[0], "llama.cpp_org_a_native-benchmark-1024x256")
+        for path in self.folder.iterdir():
+            if not path.name.startswith(self.launched[0] + "."):
+                path.unlink()
+        self.clock, self.minutes, self.hangs = 0.0, lambda path: 6.0, "__beside"
+        with patch.object(week.time, "monotonic", lambda: self.clock):
+            code, manifest, host = self.run_list("--minutes", "110")
+        self.assertEqual((code, manifest["state"], manifest["cells_with_records"]), (0, "complete", 14))
+
+    def test_a_host_that_is_busy_for_the_new_release_does_not_stop_the_list(self):
+        self.write(*"ab", new="b2")
+        self.wrong = {"__besideb2": cpu.HostBusy("the host stayed busy for 9s")}
+        code, manifest, host = self.run_list()
+        self.assertEqual((code, manifest["state"], manifest["cells_with_records"], manifest["new_release_cells"]), (0, "complete", 4, 0))
+        self.assertIn("stayed busy", host["newReleaseFailures"][0])
+
     def test_a_rehearsal_says_so(self):
         self.write("Qwen3-0.6B", "b", anchor="Qwen3-0.6B")
         with patch.object(cpu, "OTHERS_LIMIT", 0.5), patch.object(week.os, "sched_getaffinity", return_value={1, 5}, create=True), \
@@ -712,7 +795,12 @@ host, command = args
 assert host == "box"
 if os.path.exists(os.environ["FAKE"] + "/down"):
     sys.exit("ssh: connect to host 192.0.2.7: timed out")
-sys.exit(subprocess.run(["bash", "-c", command], env=dict(os.environ, HOME=os.environ["FAKE"]), cwd=os.environ["FAKE"]).returncode)
+more = {}
+if os.path.exists(os.environ["FAKE"] + "/cut") and "tar -x" in command:
+    import io, tarfile
+    sent = sys.stdin.buffer.read()
+    more = dict(input=sent[:tarfile.open(fileobj=io.BytesIO(sent)).getmembers()[-1].offset])
+sys.exit(subprocess.run(["bash", "-c", command], env=dict(os.environ, HOME=os.environ["FAKE"]), cwd=os.environ["FAKE"], **more).returncode)
 '''
 QUEUE = '''#!/usr/bin/env python3
 import json, os, sys
@@ -765,17 +853,26 @@ class Home(Quiet):
             drift_pct=5, session_pct=10, fetch=dict(minutes=60, memory_gib=2, disk_gib=24),
             measure=dict(minutes=120, memory_gib=12, disk_gib=1))})
         (self.root / "ops/dashboard-v1/schedule.json").write_text(json.dumps(self.schedule))
-        self.use(patch.dict(os.environ, FAKE=str(self.host), BENCH_LINUX_SSH=f"{sys.executable} {self.temp / 'ssh'}"))
+        self.use(patch.dict(os.environ, FAKE=str(self.host), BENCH_QUIET_TOOLS=str(self.temp / "none"), BENCH_LINUX_SSH=f"{sys.executable} {self.temp / 'ssh'}"))
         self.use(patch.multiple(home, ROOT=self.root, SCHEDULE=self.root / "ops/dashboard-v1/schedule.json", POLL_S=0))
         self.use(patch.multiple(job, ROOT=str(self.root), LOG_DIR=str(self.logs), LOCAL_PATHS=str(self.root / "ops/local-paths.json"),
                                 _LOG=None))
-        self.post = self.use(patch.object(job, "post_sitting"))
+        self.post_sitting = job.post_sitting
+        self.post = self.use(patch.object(job, "post_sitting", autospec=True, side_effect=self.commit))   # takes what the real one takes
         self.clock = 0.0
         self.use(patch.object(home.time, "sleep"))
         self.use(patch.object(home.time, "monotonic", self.tick))
         self.at = datetime.datetime(2027, 1, 6, 13, 0).astimezone()   # a Wednesday
         self.use(patch.object(home, "now", lambda: self.at))
         self.queue()
+
+    def commit(self, code, dirs, dry, extra=(), *, gate=None):
+        """What a post that goes through leaves: the dirs in a commit, and its line in the post's ledger."""
+        if code == 0 and dirs and not dry and not job.NO_POST:
+            subprocess.run("git add -f -- " + " ".join(dirs) + " && git -c user.name=t -c user.email=t@t commit -qm post", shell=True,
+                           cwd=self.root, check=True)
+            sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=self.root, check=True, capture_output=True, text=True).stdout.strip()
+            dashboard_post.write_ledger(self.root, {"dirs": " ".join(os.path.basename(d) for d in dirs), "bench_commit": sha, "note": "red: none"})
 
     def tick(self):
         self.clock += 600   # ten minutes pass between two looks at the clock
@@ -789,7 +886,7 @@ class Home(Quiet):
         return [c for c in json.loads((self.host / "queue.json").read_text())["calls"] if c[0] == verb]
 
     def result(self, campaign=None, state="complete", ratio=0.99, start=100.0, cpu_name=CPU, new=False, text="log",
-               anchors=True, tag="b1"):
+               anchors=True, tag="b1", rows=15, stamp="alone-v1"):
         """What the host's half leaves in its folder."""
         campaign = campaign or f"{self.at:%F}-dashboard-v1-linux-cpu-{self.at:%H%M}-linux"
         folder = self.host / "bench-linux/out" / campaign
@@ -800,14 +897,17 @@ class Home(Quiet):
         (folder / "x.jsonl").write_text("{}\n")
         (folder / "x.log").write_text(text)
         (folder / "HOST.json").write_text(json.dumps(dict(
-            cpu=cpu_name, started="2027-01-06T04:00:00+00:00", ended="2027-01-06T05:00:00+00:00", othersLimitCores=0.5,
+            cpu=cpu_name, started=f"{self.at:%F}T04:00:00+00:00", ended=f"{self.at:%F}T05:00:00+00:00", othersLimitCores=0.5,
+            harnessStamp=stamp, systemBuild="#1",
             engines={"llama.cpp": tags}, newReleaseFailures=[], anchors=[dict(
                 runtime="llama.cpp", model="org/a", start=speeds(start), end=ratio and speeds(start * ratio),
                 ratio=ratio and speeds(ratio) | dict(decodeTokensPerSecond=ratio), why="other work ran")][:anchors])))
+        if rows < 15:
+            (folder / "FAILURES.txt").write_text("".join(f"FAIL llama.cpp org/m{n} short-chat: its model file is missing\n" for n in range(15 - rows)))
         files = {p.name: sha(p.read_bytes()) for p in folder.iterdir()}
         (folder / home.MANIFEST).write_text(json.dumps(dict(
             schema=home.SCHEMA, campaign=campaign, state=state, reason="the host stayed busy", cells_expected=15,
-            cells_with_records=14, new_release_cells=15 if new else 0, files=files)))
+            cells_with_records=rows, new_release_cells=15 if new else 0, files=files)))
         return folder
 
     def fire(self, *args):
@@ -837,8 +937,9 @@ class HomeTest(Home):
         self.assertEqual(line["campaign"], f"results/raw/{folder.name}")
         self.assertEqual(self.raw(), [folder.name])
         session = json.loads((self.root / line["campaign"] / "SESSION.json").read_text())
-        self.assertEqual((session["admitted"], session["platform"], session["device_identifier"], session["cells_with_records"]),
-                         (True, "linux", CPU, 14))
+        self.assertEqual((session["admitted"], session["platform"], session["device_identifier"], session["cells_with_records"],
+                          session["harness_stamp"], session["system_build"]), (True, "linux", CPU, 15, "alone-v1", "#1"))
+        self.assertNotIn("without a number", line["reason"])
         self.assertIn("prefill 0.990 decode 0.990", session["own_anchor"])
         fetch, measure = self.calls("enter")
         self.assertNotIn("--alone", fetch)
@@ -849,7 +950,7 @@ class HomeTest(Home):
         self.assertIn(f"--minutes 110 --cpu '{CPU}'", measure[-1])
         kit = self.host / measure[-1].split("&&")[0].removeprefix("cd $HOME/").strip()
         self.assertEqual({p.name for p in kit.iterdir()}, set(home.KIT))   # the command's folder is the sent commit
-        self.assertEqual(self.post.call_args.args, (0, [line["campaign"]], False))
+        self.assertEqual(self.post.call_args.args, (0, [line["campaign"]], False, []))
         # The week is done: later slots of the same week enter nothing; the next Monday it is due again.
         self.later(days=3)
         code, line = self.fire()
@@ -858,6 +959,223 @@ class HomeTest(Home):
         self.later(days=2)
         self.result()
         self.assertTrue(self.fire()[1]["campaign"])
+
+    def test_the_names_of_a_timed_firing_are_known_the_day_before(self):
+        """The queue can keep the machine free for the two rows only when it has their names before the day."""
+        real = json.loads((engines.ROOT / "ops/dashboard-v1/schedule.json").read_text())["slots"]
+        self.schedule["slots"][:1] = [slot for slot in real if slot.get("only") == "linux-cpu"]      # Friday and Sunday, 05:30
+        friday = datetime.datetime(2027, 1, 8, 5, 30).astimezone()
+        names = lambda: [c[1] for c in self.calls("enter")]
+        for begun, how, stem in (("05:30", "--timer", "2027-01-08-dashboard-v1-linux-cpu-0530-linux"),
+                                 ("05:37", "--timer", "2027-01-08-dashboard-v1-linux-cpu-0530-linux"),
+                                 ("09:20", "--timer", "2027-01-08-dashboard-v1-linux-cpu-0530-linux"),     # the host here slept
+                                 ("05:37", "by hand", "2027-01-08-dashboard-v1-linux-cpu-0537-linux"),
+                                 ("05:30", "by hand", "2027-01-08-dashboard-v1-linux-cpu-0530-linux")):
+            with self.subTest(begun=begun, how=how):
+                self.at = friday.replace(hour=int(begun[:2]), minute=int(begun[3:]))
+                self.queue(refuses=["measure"], fetch=["gone"], measure=["gone"])
+                line = self.fire(how)[1]
+                self.assertEqual(names(), [f"bench-{stem}-fetch", f"bench-{stem}"])
+                self.assertNotIn("taken (", line["reason"])
+                (self.logs / "linux-week.json").unlink()
+        # the Sunday's firing that begins after midnight: the hours of its slot are over
+        self.at = datetime.datetime(2027, 1, 11, 0, 10).astimezone()
+        self.queue(refuses=["measure"], fetch=["gone"], measure=["gone"])
+        self.fire("--timer")
+        self.assertEqual(names()[1], "bench-2027-01-11-dashboard-v1-linux-cpu-0010-linux")
+
+    def test_a_name_that_is_taken_is_not_used_again(self):
+        self.at = datetime.datetime(2027, 1, 9, 13, 7).astimezone()      # Saturday's slot is 13:00
+        later = ["running", "done"]
+        for place, folder, fetch, measure, words in (
+                ("a folder here", self.root / "results/raw", ["gone"], ["gone", *later], "the folder {}"),
+                ("one put aside", self.logs / "linux-not-admitted", ["gone"], ["gone", *later], "the folder {}"),
+                ("a row there", None, ["gone"], ["failed", *later], "the row bench-{}"),
+                ("the other row", None, ["done"], ["gone", *later], "the row bench-{}-fetch")):
+            with self.subTest(place):
+                planned, clock = (f"{self.at:%F}-dashboard-v1-linux-cpu-{at}-linux" for at in ("1300", "1307"))
+                if folder:
+                    (folder / planned).mkdir(parents=True)
+                self.queue(fetch=fetch, measure=measure)
+                self.result(campaign=clock)
+                code, line = self.fire("--timer")
+                self.assertEqual((code, line["campaign"], [c[1] for c in self.calls("enter")]),
+                                 (0, f"results/raw/{clock}", [f"bench-{clock}-fetch", f"bench-{clock}"]), line)
+                self.assertIn(f"; its slot's name was taken ({words.format(planned)}), so this list is {clock}, a name that was "
+                              "not known beforehand", line["reason"])
+            self.later(days=7)
+        self.queue(fetch=["done"], measure=["gone"], refuses=["measure"])      # a failure says it too
+        line = self.fire("--timer")[1]
+        self.assertIn("the queue did not take", line["reason"])
+        self.assertIn("its slot's name was taken", line["reason"])
+
+    def test_a_list_with_missing_rows_is_measured_a_second_time(self):
+        self.result(rows=2)
+        code, line = self.fire()
+        self.assertEqual((code, bool(line["campaign"])), (0, True))   # what it has is posted
+        self.assertIn("ok: 2 of 15 rows; 13 without a number (llama.cpp org/m0 short-chat: its model file is missing; and 12 more): "
+                      "the list is measured again Sat 2027-01-09 13:00", line["reason"])
+        self.later(days=1)   # by hand on Thursday: Saturday's slot measures no third time
+        self.result(rows=14)
+        self.queue()
+        code, line = self.fire()
+        self.assertEqual((code, len(self.raw())), (0, 2))
+        self.assertIn("1 without a number (llama.cpp org/m0 short-chat: its model file is missing): they stay so this week", line["reason"])
+        self.later(hours=5)
+        self.assertIn("nothing due", self.fire("--timer")[1]["reason"])   # not a third time by itself
+        self.result(rows=15)
+        self.queue()
+        code, line = self.fire()   # a person may ask for it
+        self.assertEqual((code, len(self.raw())), (0, 3))
+        self.assertIn("ok: 15 of 15 rows", line["reason"])
+        self.later(hours=5)
+        self.assertIn("nothing due", self.fire()[1]["reason"])   # each row has its number
+
+    def dies(self, *patches):
+        """A firing that is killed at the patched place: nothing after it runs."""
+        with contextlib.ExitStack() as stack, self.assertRaises(KeyboardInterrupt):
+            for one in patches:
+                stack.enter_context(one)
+            self.fire()
+        job._unlock(".job.lock.linux-cpu")
+
+    def moves_and_dies(self):
+        rename = os.rename
+
+        def moved(source, target):
+            rename(source, target)
+            raise KeyboardInterrupt
+        return patch.object(home.os, "rename", moved)
+
+    def test_a_firing_that_dies_around_its_post_leaves_the_post_to_the_next_one(self):
+        def dead(*args, **options):
+            raise KeyboardInterrupt
+        for at, patches in (("while the post waits or works", lambda: [patch.object(job, "post_sitting", side_effect=dead)]),
+                            ("after the list came home, before anything says so", lambda: [self.moves_and_dies()])):
+            with self.subTest(at):
+                folder = self.result()
+                self.queue()
+                self.post.reset_mock()
+                self.dies(*patches())
+                self.assertIn(folder.name, self.raw())
+                self.later(days=1)
+                code, line = self.fire()
+                self.assertEqual((code, self.post.call_args_list[0].args[1], self.post.call_count), (0, [f"results/raw/{folder.name}"], 1))
+                self.assertIn(f"nothing due: this week's list is {folder.name}; the post of results/raw/{folder.name} had not ended, "
+                              "it follows now", line["reason"])
+                self.assertEqual(len(self.calls("enter")), 2)
+                self.later(hours=1)
+                line = self.fire()[1]   # it is public: nothing is owed any more
+                self.assertEqual((line["reason"], self.post.call_count), (f"nothing due: this week's list is {folder.name}", 1))
+                self.later(days=6)
+
+    def test_a_list_nobody_could_post_is_posted_beside_the_next_one_or_beside_a_failure(self):
+        first = self.result(rows=2)
+        self.post.side_effect = None   # it gives up behind another post: nothing is committed
+        self.fire()
+        self.later(days=1)
+        self.queue(fetch=["done"], measure=["waiting"])
+        code, line = self.fire()
+        self.assertEqual((code, self.post.call_count), (job.EXIT_BUSY, 2))
+        self.assertIn(f"the post of results/raw/{first.name} had not ended", line["reason"])
+        self.later(days=1)
+        self.queue()
+        second, self.post.side_effect = self.result(), self.commit
+        self.assertEqual(self.fire()[0], 0)
+        self.assertEqual([c.args[1] for c in self.post.call_args_list[2:]], [[f"results/raw/{second.name}"], [f"results/raw/{first.name}"]])
+
+    def test_a_post_that_never_goes_through_waits_for_a_person(self):
+        folder = self.result()
+        self.post.side_effect = None
+        for _ in range(4):
+            line = self.fire()[1]
+            self.later(hours=1)
+        self.assertEqual(self.post.call_count, job.POST_TRIES)
+        self.assertIn(f"NOT PUBLIC after 3 posts, a person runs: python3 scripts/dashboard_post.py results/raw/{folder.name}", line["reason"])
+        (self.root / "results/raw" / folder.name / "REVIEW.md").write_text("what a person does")
+        self.assertNotIn("post", self.fire()[1]["reason"])   # the post itself gave it to a person
+
+    def test_a_list_by_hand_without_the_post_is_not_posted_later(self):
+        folder = self.result()
+        self.fire("--no-post")
+        self.assertEqual((self.raw(), self.post.call_count), ([folder.name], 1))   # printed, not run
+        self.later(days=1)
+        self.assertEqual(self.fire()[1]["reason"], f"nothing due: this week's list is {folder.name}")
+        self.assertEqual(self.post.call_count, 1)
+
+    def test_a_list_without_numbers_that_is_judged_twice(self):
+        folder = self.result(state="stopped")
+        self.dies(self.moves_and_dies())
+        self.assertIn("no numbers: ", self.fire()[1]["reason"])
+        self.assertEqual([p.name for p in (self.logs / "linux-not-admitted").iterdir()], [folder.name])
+
+    def test_a_code_folder_that_was_cut_never_gets_its_name(self):
+        """The stream ends between two files: tar says nothing."""
+        (self.host / "cut").touch()
+        self.failed(job.EXIT_DEVICE, "files came")
+        self.assertEqual([p.name for p in (self.host / "bench-linux").iterdir() if not p.name.endswith(".part")], ["out"])
+
+    def test_the_weeks_last_slot_promises_no_second_time(self):
+        self.later(days=3)
+        self.result(rows=2)
+        self.assertIn("and 12 more): they stay so this week", self.fire()[1]["reason"])
+
+    def test_the_mac_is_not_disturbed_while_it_times_a_device(self):
+        """The code goes out and the post runs only through the same wait as a phone's."""
+        tools = self.temp / "tools"
+        tools.mkdir()
+        (tools / "quiet_wait.py").write_text("")
+        with patch.dict(os.environ, BENCH_QUIET_TOOLS=str(tools)):
+            asked = argparse.Namespace(dry_run=False)
+            self.assertIn(str(tools / "quiet_wait.py"), job.phone_gate_env(dict(platform="linux"), asked, after_release=True).values())
+            self.assertEqual(job.phone_gate_env(dict(platform="mac"), asked, after_release=True), {})
+        self.result()
+        order, send, gate = [], home.Host.send_kit, {"wait": "for the Mac"}
+
+        @contextlib.contextmanager
+        def stage(step, *, env, logger):
+            order.append((step, env))
+            yield
+            order.append("through")
+
+        def sent(host, commit):
+            order.append("sent")
+            return send(host, commit)
+        with patch.object(job, "phone_gate_env", return_value=gate), patch.object(job, "host_stage", stage), \
+                patch.object(home.Host, "send_kit", sent):
+            self.assertEqual(self.fire()[0], 0)
+        self.assertEqual(order, [("send the code", gate), "sent", "through"])
+        self.assertEqual(self.post.call_args.kwargs, dict(gate=gate))
+
+    def test_a_lists_post_waits_for_this_computers_timing_and_a_phones_does_not(self):
+        """The job's own way to the post, with only the post's program replaced: one wait, held around the program."""
+        folder, order, gate = self.result(), [], {"wait": "for the Mac"}
+        program = self.temp / "post.py"
+        program.write_text("import pathlib, sys, subprocess\npathlib.Path(__file__).with_suffix('.ran').open('a').write(' '.join(sys.argv[1:]) + '\\n')\n"
+                           "subprocess.run(['git', 'add', '-f', '--', sys.argv[-1]], check=True)\n"
+                           "subprocess.run(['git', '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'post'], check=True)\n"
+                           f"sys.path.insert(0, {os.path.dirname(os.path.abspath(job.__file__))!r}); import dashboard_post\n"      # its line in the ledger
+                           "sha = subprocess.run(['git', 'rev-parse', 'HEAD'], check=True, capture_output=True, text=True).stdout.strip()\n"
+                           "dashboard_post.write_ledger('.', {'dirs': pathlib.Path(sys.argv[-1]).name, 'bench_commit': sha, 'note': 'red: none'})\n")
+        ran = lambda: len(program.with_suffix(".ran").read_text().splitlines()) if program.with_suffix(".ran").exists() else 0
+
+        @contextlib.contextmanager
+        def stage(step, *, env, logger):
+            order.append((step, env, ran()))
+            yield
+            order.append(("through", ran()))
+        with patch.object(job, "phone_gate_env", return_value=gate), patch.object(job, "host_stage", stage), \
+                patch.object(job, "post_sitting", self.post_sitting), patch.object(job, "POST", str(program)):
+            code, line = self.fire()
+            self.assertEqual((code, line["verdict"]), (0, "OK"), line["reason"])
+            self.assertEqual(order, [("send the code", gate, 0), ("through", 0), ("post-sitting", gate, 0), ("through", 1)])
+            self.assertEqual(job.owed_posts("linux-cpu"), [])
+            self.assertTrue(program.with_suffix(".ran").read_text().endswith(f"results/raw/{folder.name}\n"))
+            # The step that posts a phone's sitting holds the wait itself: a second one inside it would wait for its own.
+            (folder_two := self.root / "results/raw/phone").mkdir()
+            (folder_two / "x.jsonl").write_text("{}\n")
+            job.post_sitting(job.EXIT_OK, ["results/raw/phone"], False)
+        self.assertEqual((ran(), len(order)), (2, 4))
 
     def failed(self, code, words, posted=False):
         got, line = self.fire()
@@ -870,9 +1188,9 @@ class HomeTest(Home):
 
     def test_the_queue_does_not_give_the_machine(self):
         self.queue(fetch=["done"], measure=["waiting"])
-        line = self.failed(job.EXIT_BUSY, "did not give the machine within 240 minutes; the rows are withdrawn")
+        line = self.failed(job.EXIT_BUSY, "did not give the machine within 240 minutes; nothing is left entered")
         self.assertIn("next try Sat 2027-01-09 13:00", line["reason"])
-        self.assertEqual(len(self.calls("withdraw")), 2)
+        self.assertEqual({c[1] for c in self.calls("withdraw")}, {c[1] for c in self.calls("enter")})
 
     def test_a_row_that_starts_just_before_it_is_withdrawn_is_waited_for(self):
         self.result()
@@ -881,8 +1199,8 @@ class HomeTest(Home):
 
     def test_the_download_fails(self):
         self.queue(fetch=["running", "failed"], measure=["waiting"])
-        self.failed(job.EXIT_DEVICE, "could not be fetched; the machine was not taken")
-        self.assertEqual(len(self.calls("withdraw")), 1)
+        self.failed(job.EXIT_DEVICE, "could not be fetched; the machine was not taken; nothing is left entered")
+        self.assertEqual(len(self.calls("withdraw")), 2)
 
     def test_a_row_the_queue_lost(self):
         self.queue(measure=["waiting", "gone"])
@@ -890,9 +1208,20 @@ class HomeTest(Home):
 
     def test_the_queue_refuses(self):
         for refused in ("fetch", "measure"):
-            self.queue(refuses=[refused])
-            self.failed(job.EXIT_BUSY, "the queue did not take")
-            self.assertEqual(len(self.calls("withdraw")), 1)   # nothing half entered stays
+            self.queue(refuses=[refused], measure=["gone"])
+            self.assertIn("nothing is left entered", self.failed(job.EXIT_BUSY, "the queue did not take")["reason"])
+            self.assertEqual(len(self.calls("withdraw")), 2)   # nothing half entered stays
+
+    def test_a_row_that_entered_although_its_call_failed(self):
+        folder = self.result()
+        self.queue(refuses=["measure"], measure=["waiting"], withdraws=False)
+        line = self.failed(job.EXIT_BUSY, f"not taken back: bench-{folder.name}; the next firing goes on")   # the other one has ended
+        self.assertNotIn("nothing is left", line["reason"])
+        # The next firing takes what that row measured; one that entered later still, too.
+        self.later(days=3)
+        self.queue(measure=["done"])
+        self.assertEqual(self.fire()[1]["campaign"], f"results/raw/{folder.name}")
+        self.assertEqual(self.calls("enter"), [])
 
     def test_the_machine_is_gone_before_anything_is_entered(self):
         (self.host / "down").touch()
@@ -983,16 +1312,21 @@ class HomeTest(Home):
         self.result(start=88.0, tag="b7")
         self.queue()
         self.assertEqual(self.fire()[0], 0)
+        # And so may another way of measuring.
+        self.later(days=7)
+        self.result(start=70.0, tag="b7", stamp="alone-v2")
+        self.queue()
+        self.assertEqual(self.fire()[0], 0)
 
     def test_a_new_releases_rows_are_counted_apart(self):
         self.result(new=True)
         _, line = self.fire()
         session = json.loads((self.root / line["campaign"] / "SESSION.json").read_text())
         self.assertEqual((session["cells"], session["new_release_cells"]), ("matrices/list.cells", 15))
-        self.assertIn("14 of 15 rows, and 15 of a new release", line["reason"])
+        self.assertIn("15 of 15 rows, and 15 of a new release", line["reason"])
 
     def test_three_failures_for_one_cause_wait_for_a_person(self):
-        self.queue(refuses=["fetch"])
+        self.queue(refuses=["fetch"], measure=["gone"])
         for number in (1, 2):
             self.assertIn("next try", self.failed(job.EXIT_BUSY, "did not take")["reason"])
             self.later(days=1)
@@ -1012,6 +1346,15 @@ class HomeTest(Home):
     def test_a_fault_of_this_program_leaves_its_line(self):
         with patch.object(home.Host, "send_kit", side_effect=ZeroDivisionError("oops")):
             self.failed(job.EXIT_CONFIG, "ZeroDivisionError: oops")
+
+    def test_a_second_firing_leaves_the_post_to_the_one_at_work(self):
+        folder = self.result()
+        self.post.side_effect = None
+        self.fire()
+        with patch.object(job, "device_lock", return_value=4711):
+            code, line = self.fire()
+        self.assertEqual((code, self.post.call_count, line["reason"]), (job.EXIT_BUSY, 1, "another firing is at work (pid 4711)"))
+        self.assertEqual([o["dirs"] for o in job.owed_posts("linux-cpu")], [[f"results/raw/{folder.name}"]])
 
     def test_a_second_firing_beside_one_at_work(self):
         with patch.object(job, "device_lock", return_value=4242):

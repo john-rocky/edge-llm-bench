@@ -2068,7 +2068,6 @@ def page_finding(posts, built, main_at, off=False):
     return None
 
 
-RED_ERROR = re.compile(r"(?:^|; )(?:earlier posts, )?red: error \((.*)")
 SKIPPED_CHECKS = re.compile(r"; skipped (\w+ \(.*)")
 LESS = (re.compile(r"WARN the parts and (\S+) differ, the weekly job misses what no part holds: (.*)"),
         re.compile(r"WARN retake state unusable, no retake this sitting: (.*)"))
@@ -2079,14 +2078,7 @@ def drops(posts, now):
     """[Finding] of the check for drops in speed (scripts/regression_watch.py), which each post starts over its sittings and which orders a second run
     for a drop: it has ended with an error since a post, so the results are out and nobody looks for a drop in them; a second run that two sittings
     did not bring, or that found no turn in a week."""
-    out, broke = [], []
-    for p in posts:
-        m = RED_ERROR.search(p.get("note") or "")
-        if m:
-            words = m.group(1).split("); ")[0]
-            broke.append((p["at"], words[:-1] if words == m.group(1) and words.endswith(")") else words, (p.get("dirs") or "").split()))
-        elif re.search(r"(?:^|; )red: (?!skipped)", p.get("note") or ""):       # it worked, and looked into those before it as well
-            broke = []
+    out, broke = [], [(p["at"], words, (p.get("dirs") or "").split()) for p, words in dashboard_post.unlooked(posts)]
     watch = job.regression_watch
     state = {n: read_json(os.path.join(job.LOG_DIR, n), {}) for n in (watch.RETAKES, watch.REQUESTS)}
     bad = next((n for n in (f"logs/dashboard-job/{x}" for x in state) if n in UNREAD), None)
@@ -2660,7 +2652,8 @@ def build(schedule, now, probes, before=None, earlier=None):
             findings.append(Finding(f"crash:{k}", True, f"the job itself broke, {k}, {r['started']:%m-%d %H:%M}: {begin(r['words'], 400)}",
                                     here(f"tail -n 40 logs/dashboard-job/launchd{'' if k == 'auto' else '.' + k}.err"), cause_of(how.group(2) if how else r["words"]), AGAIN))
     stopped += [f"{r['device']}: the firing of {r['started']:%m-%d %H:%M}{'' if r['words'].startswith('NOT PUBLIC') else ' measured nothing'}: {begin(r['words'], 200)}"
-                for r in lines if r["verdict"] == "NOTHING" and r["ended"] >= cut and r not in refused]
+                for r in lines if r["verdict"] == "NOTHING" and r["ended"] >= cut and r not in refused
+                and not r["words"].startswith(dashboard_post.NO_DROPS)]        # drops() says that, from the post's own line
     stopped += dict.fromkeys(f"{r['device']}: {job.one_line(r['words'], 300)}" for r in unlisted if r["ended"] >= cut)
     for path in dict.fromkeys(p for lists in missing.values() for p in lists):
         findings.append(Finding(f"list:{path}", True, f"{path} is not in this checkout, so {', '.join(k for k in missing if path in missing[k])} "

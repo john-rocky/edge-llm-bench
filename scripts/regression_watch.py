@@ -1276,8 +1276,11 @@ def respond(doc, sitting, root, state_dir, cfg, now=None, dry=False, device=None
                 route = BISECT_ROUTE.get(e["device"], "none") if e["platform"] == "android" else "none"
                 rid = f"{date}-{e['device']}-{e['slug']}"
                 cmd, why, cmd_notes = bisect_command(root, e, pick["metric"], pick["prev_engine"], pick["engine"], route, rid)
-                if any(r.get("id") == rid for r in requests):
-                    out["notes"].append(f"bisect request {rid}: already written")
+                # the id holds the day: the same second run looked into again on a later one asks nothing new
+                there = next((r.get("id") for r in requests if r.get("id") == rid or payload and r.get("retake_campaign") == f"results/raw/{payload}"
+                              and list(r.get("series") or ()) == list(e["series"])), None)
+                if there:
+                    out["notes"].append(f"bisect request {there}: already written")
                     continue
                 prof_dir = os.path.join(root, "results", "raw", payload or "", "profiles", "PROFILE.md")
                 profile = f"results/raw/{payload}/profiles/PROFILE.md" if payload and os.path.isfile(prof_dir) else None

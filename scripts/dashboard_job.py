@@ -5626,6 +5626,7 @@ def post_sitting(code, dirs, dry, extra=(), *, gate=None):
                                       if NO_POST else ""))
     if dry or NO_POST:
         return cmd
+    import dashboard_post
     try:
         with contextlib.nullcontext() if gate is None else host_stage("post-sitting", env=gate, logger=log):
             rc = subprocess.run(cmd, cwd=ROOT, stdout=_LOG or None, stderr=subprocess.STDOUT,
@@ -5636,6 +5637,7 @@ def post_sitting(code, dirs, dry, extra=(), *, gate=None):
         log(f"post did not start: {e}")
         rc = 127
     what = {0: "committed, or nothing new", 1: "held, or a step after the commit failed", 2: "usage",
+            dashboard_post.UNSEEN: f"committed; {dashboard_post.NO_DROPS}",
             124: f"killed after {POST_TIMEOUT_S} s"}.get(rc, "?")
     log(f"post exit {rc} ({what}; logs/dashboard-job/autopilot-ledger.tsv) — the sitting's exit "
         f"{code} stands")
@@ -5681,6 +5683,33 @@ def owed_posts(key):
         return []
 
 
+def own_up(key):
+    """A post that was killed behind its push (its time was over, this computer went down) leaves no line in the post's ledger, and
+    its sitting is owed no more. The line is written here, with the commit and without a word of the check for drops in speed: the
+    next post looks into it, and the morning check says it (dashboard_post.unlooked)."""
+    import dashboard_post as post
+    try:
+        with open(os.path.join(LOG_DIR, f"{key}-post.json")) as fh:
+            tried = [o["dirs"] for o in json.load(fh) if o["tries"]]
+    except (OSError, ValueError):
+        return
+    owed = [o["dirs"] for o in owed_posts(key)]
+    told = {d for r in post.ledger_rows(ROOT) if r.get("bench_commit") for d in (r.get("dirs") or "").split()}
+    for dirs in tried:
+        names = [os.path.basename(d) for d in dirs]
+        rc, sha = post.git(ROOT, "log", "-1", "--format=%H", "--", *dirs)
+        if dirs in owed or told & set(names) or rc != 0 or not sha.strip():
+            continue
+        now = time.strftime("%F %T")
+        try:
+            post.write_ledger(ROOT, {"started": now, "ended": now, "dirs": " ".join(names), "bench_commit": sha.strip(),
+                                     "note": "error: this post was ended behind its commit and left no line of its own"})
+        except OSError as e:
+            log(f"WARN the post of {' '.join(names)} was ended behind its commit, and its line was not written ({e})")
+            continue
+        log(f"the post of {' '.join(names)} was ended behind its commit: the next post looks for a drop in speed in it")
+
+
 def note_posts(key, posts, instead_of=()):
     """Note these posts, [(campaign dirs, the post's options)], as still to come, in the place of what was noted for their dirs
     or for those of `instead_of`. It does not look at the folders: a list's is noted before it is moved into results/raw."""
@@ -5690,6 +5719,8 @@ def note_posts(key, posts, instead_of=()):
         return
     if f".post.lock.{key}" not in _LOCKS:
         _try_lock(f".post.lock.{key}")      # no other firing takes them up while this process lives (take_owed)
+    if f".post.lock.{key}" in _LOCKS:
+        own_up(key)     # before the list is written anew: what is on main leaves it
     _write_owed(key, [o for o in owed_posts(key) if not set(o["dirs"]) <= dirs]
                 + [{"dirs": lot, "extra": extra, "tries": 0} for lot, extra in posts])
 
@@ -5708,7 +5739,11 @@ def post_owed(key, dirs=(), extra=(), *, gate=None):
     for owed in own + [o for o in owed_posts(key) if o["dirs"] != dirs and o["tries"] < POST_TRIES and not NO_POST]:
         if not NO_POST:
             _write_owed(key, [dict(o, tries=o["tries"] + (o["dirs"] == owed["dirs"])) for o in owed_posts(key)])
+        t0, started = time.time(), time.strftime("%F %T")
         post_sitting(EXIT_OK, owed["dirs"], False, owed["extra"], gate=gate)
+        if not NO_POST:
+            own_up(key)
+            say_unlooked(key, owed["dirs"], t0, started)
     if not NO_POST:
         _write_owed(key, owed_posts(key))
 
@@ -5723,18 +5758,32 @@ def owed_words(owed):
         f"; NOT PUBLIC after {POST_TRIES} posts, a person runs: python3 scripts/dashboard_post.py {names(stuck)}" if stuck else "")
 
 
+def say_unlooked(key, dirs, t0, started):
+    """The job's ledger line for a post, begun at `started`, that sent these dirs out and in which nobody looked for a drop in speed."""
+    import dashboard_post
+    names = [os.path.basename(d) for d in dirs]
+    # over every line of this post: an older sitting that went out behind this one may have had the check that worked, for both
+    for why in [w for r, w in dashboard_post.unlooked(dashboard_post.ledger_rows(ROOT, started)) if (r.get("dirs") or "").split() == names][-1:]:
+        ledger({"started": started, "ended": time.strftime("%F %T"), "device": key, "campaign": "", "verdict": NOTHING,
+                "reason": f"{dashboard_post.NO_DROPS} ({' '.join(names)}): {why}; the next post whose check works looks into them too",
+                "exit": EXIT_OK, "minutes": round((time.time() - t0) / 60, 1), "attempt": 1})
+
+
 def post_noted(key, dirs, extra=()):
     """The post of a sitting that owe_post noted. The try is counted before it starts; the last one that leaves no commit
-    gives the sitting to a person, in a line of its own, once."""
+    gives the sitting to a person, in a line of its own, once. So does one that sent it out and in which nobody looked for a drop
+    in speed; it is not posted again for that: what is on main is owed no more, whatever the post's exit code."""
     t0, started = time.time(), time.strftime("%F %T")
     _write_owed(key, [dict(o, tries=o["tries"] + (o["dirs"] == list(dirs))) for o in owed_posts(key)])
     post_sitting(EXIT_OK, dirs, False, extra)
+    own_up(key)
     owed = owed_posts(key)
     _write_owed(key, owed)
     if any(o["dirs"] == list(dirs) and o["tries"] >= POST_TRIES for o in owed):
         ledger({"started": started, "ended": time.strftime("%F %T"), "device": key, "campaign": "", "verdict": NOTHING,
                 "reason": f"NOT PUBLIC after {POST_TRIES} posts, a person runs: python3 scripts/dashboard_post.py {' '.join(dirs)}",
                 "exit": EXIT_OK, "minutes": round((time.time() - t0) / 60, 1), "attempt": 1})
+    say_unlooked(key, dirs, t0, started)
 
 
 def owing_phones(schedule, key, own=None):
@@ -5751,6 +5800,7 @@ def take_owed(key, dev, args, sitting=()):
     name = f".post.lock.{key}"
     if args.dry_run or NO_POST or (name not in _LOCKS and _try_lock(name) is not None):
         return
+    own_up(key)
     for owed in owed_posts(key):
         if owed["tries"] < POST_TRIES and not set(owed["dirs"]) <= set(sitting):
             log(f"the post of {' '.join(owed['dirs'])} had not ended: it follows, try {owed['tries'] + 1} of {POST_TRIES}")

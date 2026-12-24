@@ -992,6 +992,11 @@ def main():
     ok(len(reqs) == 1 and req.get("good") == "v0.16.0" and req.get("bad") == "v0.18.0" and req.get("route") == "ddp:m1q-36"
        and req.get("verdict") == "speed:decode<=-5%" and req.get("row") == CPU_ROW and req.get("status") == "pending",
        f"one bisect request: good v0.16.0, bad v0.18.0, verdict speed:decode<=-5%, route ddp:m1q-36 ({req.get('id')})")
+    next_day = os.path.join(tmp, "state-next-day")
+    shutil.copytree(state, next_day)
+    again = rw.respond(later_day, [f"results/raw/{RTA}", f"results/raw/{RT}"], root, next_day, cfg, now=now + datetime.timedelta(days=1))
+    ok(len(rw.load_state(next_day, rw.REQUESTS)) == 1 and not again["requests"] and f"bisect request {req.get('id')}: already written" in again["notes"]
+       and sorted(os.listdir(next_day)) == sorted(os.listdir(state)), f"the same second run looked into again a day later: no second request and no second draft ({again['notes']})")
     bad_page_state = os.path.join(tmp, "state-unreadable-page")
     rw.save_state(bad_page_state, rw.RETAKES, rw.load_state(state, rw.RETAKES)[:1])
     write(page_path, "[]")

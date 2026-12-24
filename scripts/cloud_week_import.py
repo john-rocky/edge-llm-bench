@@ -34,7 +34,8 @@ A folder that is here already changes nothing: the same bytes, committed, are ex
 post that was held or cut), go to the post again; other bytes under the same name are refused.
 
 Exit codes: 0 here (and posted), 1 refused, nothing written, 2 usage, 3 here, but the post held it or a later step of
-the post failed (its log and REVIEW.md say why). The last line always says what happened.
+the post failed (its log and REVIEW.md say why), 4 here and posted, but its check for drops in speed ended with an error: the
+next post looks into this folder too, nothing is to be done. The last line always says what happened.
 """
 import argparse
 import collections
@@ -56,9 +57,9 @@ import measured_files  # noqa: E402
 import switches  # noqa: E402
 from bench_common import DEVICE_DISPLAY  # noqa: E402
 from build_summary import context_tokens_of, why_no_number  # noqa: E402
-from dashboard_post import (LOGCAT_FORMS, SWITCH_REL, device_forms, json_values, name_forms, names_only,  # noqa: E402
-                            substitute)
-from session_check import JOB, SESSION_SCHEMA, parse_time  # noqa: E402
+from dashboard_post import (LOGCAT_FORMS, NO_DROPS, PUSH_BRANCH, SWITCH_REL, UNSEEN, device_forms, fetch_main, json_values,  # noqa: E402
+                            name_forms, names_only, substitute)
+from session_check import JOB, SESSION_SCHEMA, Repo, newest_litert, parse_time, registry_pin, sitting_day  # noqa: E402
 
 RAW = os.path.join("results", "raw")
 CLOUD_SCHEMA = "cloud-week-session.v1"
@@ -552,6 +553,9 @@ def run(args):
     on = nightly_still_on(ROOT, session["device"])
     if on:
         say(f"note: the weekly session {on[0]} measures the same lab phone and is still on (ddp_weekly in {os.path.dirname(SWITCH_REL)}/{on[1]}): both are paid for")
+    if rc == UNSEEN:
+        say(f"done: {what}; {NO_DROPS}, the next post whose check works looks into them too")
+        return UNSEEN
     if rc:
         say(f"HELD {what}: dashboard_post.py ended with {rc}; {rel} stays, and the same call posts it again")
         return 3

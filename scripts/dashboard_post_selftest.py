@@ -175,6 +175,8 @@ names = a[a.index("--respond") + 1:a.index("--state-dir")]
 case = os.environ.get("FAKE_RED")
 if case == "other-file":
     report["red"][0]["file_changed"] = {"from": "a" * 64, "to": "b" * 64}
+if case == "broken":
+    sys.exit("regression_watch: state file unreadable: retakes.json: Expecting value")
 state_dir = Path(a[a.index("--state-dir") + 1])
 if case and "--dry-run" not in a:
     state = state_dir / "retakes.json"
@@ -1640,6 +1642,7 @@ def page_lock_cases(tmp, tools):
         ok(rc == 1 and remote_main(r) == at(w) and at(page) == remote_main(pr) == page_before
            and open(marker).read() == before_publish and "timed out waiting for the page checkout lock" in row["note"],
            "page lock timeout holds only the page step, with the bench commit already pushed")
+        ok("; red: " in row["note"], f"and the drops of its sitting are looked for: that needs no page ({row['note'][-160:]})")
     finally:
         lock.close()
 
@@ -1768,6 +1771,70 @@ def page_lock_cases(tmp, tools):
     row = last_row(b)
     ok(rc == 0 and row["page_commit"] and row["page_commit"] == at(page) == remote_main(pr) != page_base and os.path.exists(marker),
        f"with the switch of the gap runs alone in the file the post builds, commits and publishes the page (exit {rc}; {row['page']})")
+
+    print("--- (xv) a check for drops that ends with an error, and the first one that works again")
+
+    def answered():
+        with open(os.path.join(b, "logs", "dashboard-job", "retakes.json")) as fh:
+            return [t["campaign"] for t in json.load(fh)["retakes"]]
+
+    def names(lot):
+        return " ".join(os.path.basename(d) for d in lot)
+    before, broken = answered(), [sitting(raw, 12), sitting(raw, 13)]
+    for dirs in broken:
+        rc, out = post_in(b, dirs, sw, env={"FAKE_RED": "broken"})
+        row = last_row(b)
+        last = out.strip().splitlines()[-1]
+        ok(rc == dp.UNSEEN == 4 and row["bench_commit"] == at(b) == remote_main(r) and "red: error (regression_watch.py exit 1" in row["note"] and answered() == before,
+           f"the results are out, the post ends with a code of its own and its note says why (exit {rc}; {row['note'][-120:]})")
+        ok(f"exit 4: committed {at(b)[:8]}; {dp.NO_DROPS}: regression_watch.py exit 1: regression_watch: state file unreadable: retakes.json: Expecting value; " in last,
+           f"so does its last line, in plain words ({last[-300:]})")
+    dirs = sitting(raw, 15)
+    rc, out = post_in(b, dirs, sw, env={"FAKE_RED": "respond"})
+    note = last_row(b)["note"]
+    ok(rc == 0 and re.search(r"(?:^|; )red: ", note) and re.search(rf"stub red over {re.escape(names(dirs))}(?: and --compare)? into", note) and note.count("earlier posts, ") == 1
+       and f"earlier posts, red: stub red over {names(broken[0] + broken[1])} into" in note,
+       f"the first check that works answers the sittings of the posts before it too (exit {rc}; {note[-420:]})")
+    ok(answered() == before + [os.path.basename(lot[-1]) for lot in (dirs, broken[1])], f"each of them is written down ({answered()})")
+    rc, out = post_in(b, sitting(raw, 16), sw, env={"FAKE_RED": "respond"})
+    ok(rc == 0 and "earlier posts" not in last_row(b)["note"], "and the next one its own alone")
+    rc, out = post_in(b, sitting(raw, 17), sw, "--dry-run", env={"FAKE_RED": "broken"})
+    ok(rc == 0 and "red: error" in out, f"a dry run sends nothing out: its exit stays 0 (exit {rc})")
+    # every way the check can end without an answer
+    tree = os.path.join(tmp, "broken-check")
+    os.makedirs(os.path.join(tree, "logs"))
+    head = "import os, sys, time\nout = sys.argv[sys.argv.index('--json') + 1]\n"
+    with patch.object(dp, "RED_LIMIT_S", 2):
+        for what, body, words in (("a crash", "raise KeyError('x')", "regression_watch.py exit 1: KeyError: 'x'"),
+                                  ("a crash after its answer was begun", "open(out, 'w').write('{\"respond\": ')", "its output unreadable: "),
+                                  ("an answer of another form", "open(out, 'w').write('[]')", "its output unreadable: "),
+                                  ("no answer, and exit 0", "print('done')", "regression_watch.py exit 0: done"),
+                                  ("a kill", "os.kill(os.getpid(), 9)", "regression_watch.py exit -9: "),
+                                  ("words that are no text", "sys.stdout.buffer.write(b'\\xff\\xfe'); sys.exit(2)", "regression_watch.py exit 2: "),
+                                  ("no end", "time.sleep(60)", "regression_watch.py ran past 2 s")):
+            write(os.path.join(tree, dp.RED_SCRIPT), head + body + "\n")
+            note, equal = dp.red_step(tree, tree, None, ["results/raw/x"], False, tempfile.mkdtemp(dir=tmp))
+            why = dp.not_looked({"bench_commit": "abc", "note": f"scrub 1 files; {note}; push: x"})
+            ok(note.startswith("red: error (") and not equal and why.startswith(words) and "push" not in why, f"{what}: nobody looked ({why})")
+        with patch.object(dp.sys, "executable", os.path.join(tmp, "no-such-python")):
+            note, _ = dp.red_step(tree, tree, None, ["results/raw/x"], False, tempfile.mkdtemp(dir=tmp))
+        ok(dp.not_looked({"note": note}).startswith("regression_watch.py did not start: "), f"it does not start: the same ({note})")
+    for line, why in (({"bench_commit": "abc", "note": "scrub 1 files; error: OSError: disk full"}, "error: OSError: disk full"),
+                      ({"bench_commit": "abc", "note": ""}, "the post ended before it"), ({"bench_commit": "", "note": "held: x"}, ""),
+                      ({"bench_commit": "", "note": "error: OSError: x"}, ""), ({"bench_commit": "abc", "note": "red: skipped (x)"}, ""),
+                      ({"bench_commit": "abc", "note": "red: no drop"}, ""), ({"bench_commit": "abc", "note": "red: no drop; earlier posts, red: error (x)"}, "x")):
+        ok(dp.not_looked(line) == why, f"a post that ended between its commit and the check counts, one that sent nothing out does not ({line}: {dp.not_looked(line)!r})")
+    top, old = os.path.join(tmp, "unanswered"), time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(time.time() - 9 * 86400))
+    posts = [(old, "x-dashboard-v1-p1-a", "red: error (x)"), (None, "x-dashboard-v1-p1-b", "red: error (x)"), (None, "x-dashboard-v1-p1-c", "red: no drop"), (None, "d1 d2", "text; red: error (x)"),
+             (None, "x-dashboard-v1-p1-retake-e", "red: error (x)"), (None, "f", "held: x"), (None, "g", "red: no drop; earlier posts, red: error (x)"), (None, "h", "red: skipped (x)")]
+    write(os.path.join(top, dp.LOG_REL, dp.LEDGER_NAME), "started\tdirs\tnote\n" + "".join(f"{t or time.strftime('%Y-%m-%d %H:%M:%S')}\t{d}\t{note}\n" for t, d, note in posts))
+    ok(dp.unanswered(top) == [["d1", "d2", "g"], ["x-dashboard-v1-p1-retake-e"]] and dp.unanswered(os.path.join(tmp, "nowhere")) == [],
+       f"since the last check that worked, a second run by itself ({dp.unanswered(top)})")
+    write(os.path.join(top, dp.LOG_REL, dp.LEDGER_NAME), "started\tdirs\tnote\n" + f"{old}\ta\tred: error (x)\n")
+    ok(dp.unanswered(top) == [], "none that is older than seven days")
+    now = time.strftime("%Y-%m-%d %H:%M:%S")
+    write(os.path.join(top, dp.LOG_REL, dp.LEDGER_NAME), "started\tdirs\tbench_commit\tnote\n" + f'{now}\ta\tabc\t"x; error: OSError: x\n{now}\tb\tabc\tred: error (y)\n')
+    ok(dp.unanswered(top) == [["a", "b"]], f"a post that broke off behind its commit too, and a quotation mark hides no line ({dp.unanswered(top)})")
 
     print("--- (xvi) a job whose post waits is no running sitting: origin/main moved, two posts at once")
     sh(w, "git", "pull", "-q", "--ff-only", "origin", "main")

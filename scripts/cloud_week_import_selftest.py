@@ -25,6 +25,7 @@ import subprocess
 import sys
 import tempfile
 import uuid
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
@@ -205,11 +206,11 @@ def call(top, folder, *flags):
     return p.returncode, lines[-1] if lines else "", p.stdout + p.stderr
 
 
-def call_here(top, folder):
+def call_here(top, folder, *flags):
     """The same in this process, for the many calls that end before the post."""
     cloud_week_import.ROOT, said = top, io.StringIO()
     with contextlib.redirect_stdout(said):
-        rc = cloud_week_import.main([folder])
+        rc = cloud_week_import.main([folder, *flags])
     return rc, said.getvalue().strip().splitlines()[-1], said.getvalue()
 
 
@@ -484,6 +485,17 @@ def brought(top, good, start):
     ok(s["device_identifier"] == "Pixel 8a (DDP akita-35)" and s["device_display"] == "Pixel 8a (DDP akita-35)",
        "SESSION.json names the phone as a lab phone", (s["device_identifier"], s["device_display"]))
     ok(s["cloud_week"]["rows_without_number"] and not re.search(r"dollar|money|price", json.dumps(s)), "it keeps the reasons and no amount of money", s)
+
+    # what the post's own exit code becomes
+    real, told = subprocess.run, {}
+    for code in (1, cloud_week_import.UNSEEN):
+        def ends(cmd, *a, _code=code, **k):
+            return subprocess.CompletedProcess(cmd, _code) if any(str(x).endswith("dashboard_post.py") for x in cmd) else real(cmd, *a, **k)
+        with mock.patch.object(cloud_week_import.subprocess, "run", ends):
+            told[code] = call_here(top, good, "--user", user)[:2]
+    ok(told[1][0] == 3 and "HELD" in told[1][1] and told[4][0] == 4 and "HELD" not in told[4][1] and "posts it again" not in told[4][1]
+       and told[4][1].startswith("cloud-week import: done") and cloud_week_import.NO_DROPS in told[4][1],
+       "posted, and the check for drops ended with an error: said as posted, with a code of its own; held is another", told)
 
     # the same call goes on where the first one stopped, and a third one changes nothing
     rc, last, text = call(top, good, "--user", user)

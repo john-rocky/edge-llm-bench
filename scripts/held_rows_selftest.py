@@ -732,6 +732,43 @@ def look_cases(tmp):
     code, out = b.post(sitting(b.top, "2026-11-09", {B: 60.0}), on=False)
     ok("allow-list: read from origin/main" in out and any("2026-11-09" in x for x in b.tree()), "the checkout cannot be moved: main's lines are read all the same")
 
+    print("--- the post: an older row goes out behind it, and nobody looks for a drop there")
+    from unittest import mock
+    import dashboard_post as dp
+    whole = Bench(tmp, "unseen")
+    first = sitting(whole.top, "2026-11-01")
+    whole.post(first)
+    whole.post(sitting(whole.top, "2026-11-08", {A: 60.0}))
+    with open(os.path.join(whole.top, "ops", "session-check", "allow-list.tsv"), "a") as fh:
+        fh.write("prefill-drop\t2026-11-08-*\t*\t0123abcd\tthe row's real speed\n")
+    commit_paths(whole.top, "a line", "ops")
+    sh(whole.top, "git", "push", "-q", "origin", "HEAD:main")
+    b, c = whole.twin(tmp, "unseen-check"), whole.twin(tmp, "unseen-cut")
+    with mock.patch.dict(os.environ, FAKE_RED="broken"):
+        code, out = b.post(first)
+    own, older = b.ledger()[-2:]
+    ok(code == dp.UNSEEN and not own["bench_commit"] and older["bench_commit"] == b.head() and "goes out now" in older["note"] and "red: error" in older["note"]
+       and f"{dp.NO_DROPS}: regression_watch.py exit 1" in out.strip().splitlines()[-1], f"its check ends with an error: the post's exit says it, though its own sitting was there before (exit {code}: {older['note'][-160:]})")
+    with mock.patch.object(dp, "push_bench", side_effect=OSError("disk full")):
+        code, out = c.word(*[os.path.join(c.top, d) for d in first])
+    older = c.ledger()[-1]
+    ok(code == dp.UNSEEN and older["bench_commit"] == c.head() and older["dirs"].startswith("2026-11-08-"),
+       f"it breaks off behind its commit: the ledger has its line all the same, and the next post looks into it (exit {code}: {older})")
+
+    d, days = Bench(tmp, "unseen-behind"), ("2026-11-08", "2026-11-15", "2026-11-22")
+    d.post(sitting(d.top, "2026-11-01"))
+    early, late, after = (sitting(d.top, day) for day in days)
+    with mock.patch.dict(os.environ, FAKE_RED="broken"):
+        d.post(early)
+    with mock.patch.object(dp, "publish", side_effect=OSError("disk full")):
+        code, out = d.word(*[os.path.join(d.top, x) for x in late])
+    note, last = d.ledger()[-1]["note"], out.strip().splitlines()[-1]
+    ok(code == 1 and dp.NO_DROPS not in last and note.endswith("; error: OSError: disk full") and note.count("red: ") == 2 and note.count("earlier posts, red: ") == 1
+       and "red: error" not in note and not dp.unanswered(d.top),
+       f"a step behind the check breaks off: what the check answered stays written, for the posts before it too (exit {code}: {note[-300:]})")
+    d.post(after)
+    ok("earlier posts" not in d.ledger()[-1]["note"] and "red: " in d.ledger()[-1]["note"], f"and the next post asks for its own sitting alone ({d.ledger()[-1]['note'][-200:]})")
+
     print("--- the post: the last look, and a state that does not read")
     import dashboard_post as dp
     t = os.path.join(tmp, "leak")

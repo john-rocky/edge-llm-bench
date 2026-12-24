@@ -31,6 +31,7 @@ import subprocess
 import sys
 import tempfile
 import types
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
@@ -233,6 +234,15 @@ def has(lines, text):
     return any(text in ln for ln in lines)
 
 
+def post_exit_case(ap, tmp):
+    """The post's own code for results that are out and whose check for drops failed is, here, that of a step behind the commit."""
+    seen = {}
+    for code in (0, 1, ap.dp.UNSEEN):
+        with mock.patch.object(ap.dp, "main", lambda argv, _code=code: _code), contextlib.redirect_stdout(io.StringIO()):
+            seen[code] = ap.post_step(["results/raw/x"], False, tmp)[0]
+    ok(seen == {0: 0, 1: 1, ap.dp.UNSEEN: 1}, f"the post's exit codes as this command gives them on ({seen})")
+
+
 def main():
     tmp = os.path.realpath(tempfile.mkdtemp(prefix="autopilot-selftest-"))   # git names the top by realpath
     calls = os.path.join(tmp, "trap-calls.txt")
@@ -244,6 +254,8 @@ def main():
     dj, dp = ap.dj, ap.dp
     path0 = os.environ.get("PATH", "")
     today = datetime.date.today().isoformat()
+
+    post_exit_case(ap, tmp)
 
     print("--- 1. the dry run through the real chain on this checkout, network commands trapped")
     if not bin_dir:

@@ -1792,6 +1792,11 @@ def choice_cases(tmp, dj, state):
         cmd = dj.post_sitting(dj.EXIT_OK, ["results/raw/no-such-campaign-android"], False)
     ok(cmd is not None and "post exit 2 (usage;" in buf.getvalue() and "the sitting's exit 0 stands" in buf.getvalue(),
        "a run (not dry) whose post fails: one line with its exit, the sitting's exit unchanged")
+    buf, four = io.StringIO(), os.path.join(tmp, "exit-four.py")
+    Path(four).write_text("raise SystemExit(4)\n")
+    with contextlib.redirect_stdout(buf), mock.patch.object(dj, "POST", four):
+        dj.post_sitting(dj.EXIT_OK, want, False)
+    ok("post exit 4 (committed; no drop in speed was looked for in these results;" in buf.getvalue(), f"exit 4 by its name ({buf.getvalue()[-200:].strip()})")
     buf = io.StringIO()
     dj.NO_POST = True
     try:
@@ -11193,6 +11198,8 @@ def owed_cases(tmp, dj):
                 dj._AFTER.clear()       # that process is gone
         return posts, [(r["verdict"], r["reason"]) for r in nb.ledger]
 
+    import dashboard_post
+
     def commits(nb, dirs):
         subprocess.run(["git", "-C", nb.base, "add", "-f", "--", *dirs], check=True)
         subprocess.run(["git", "-C", nb.base, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "post"], check=True)
@@ -11206,6 +11213,66 @@ def owed_cases(tmp, dj):
     nb = bench("stuck")
     tries = [fire(nb, lambda nb, dirs: None, **(done if n else {})) for n in range(5)]
     said = [r for _, rows in tries for v, r in rows if v == "NOTHING"]
+    nb = bench("no-check")
+
+    def out_unseen(nb, dirs):
+        """The post sends everything out, and its check for drops in speed ends with an error."""
+        commits(nb, dirs)
+        path = Path(nb.base, "logs", "dashboard-job", "autopilot-ledger.tsv")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        names = " ".join(os.path.basename(d) for d in dirs)
+        path.write_text(f"started\tdirs\tbench_commit\tnote\n{time.strftime('%F %T')}\t{names}\tabc\tred: error (regression_watch.py ran past 600 s); page: x\n")
+    unseen = [fire(nb, out_unseen, **(done if n else {})) for n in range(2)]
+    told = [r for _, rows in unseen for v, r in rows if v == "NOTHING"]
+    ok([len(posts) for posts, _ in unseen] == [1, 0] and len(told) == 1
+       and re.match(r"no drop in speed was looked for in these results \(\S+-anchor-android .*\): regression_watch\.py ran past 600 s; the next post", told[0]),
+       f"owed post: the results are out and nobody looked for a drop: said once, and not posted again ({[len(p) for p, _ in unseen]}; {told})")
+    def lines_of(nb):
+        path = Path(nb.base, "logs", "dashboard-job", "autopilot-ledger.tsv")
+        return [dict(zip(path.read_text().split("\n")[0].split("\t"), ln.split("\t"))) for ln in path.read_text().splitlines()[1:]] if path.exists() else []
+
+    def gone_behind(nb, dirs):
+        commits(nb, dirs)
+        killed()
+    for name, first in (("down", gone_behind), ("timed-out", commits)):     # with the job, and the post alone
+        nb = bench(name)
+        posts = [fire(nb, first)[0]]
+        early = len(lines_of(nb))
+        posts += [fire(nb, commits, **done)[0] for _ in range(2)]
+        lines = lines_of(nb)
+        ok([len(p) for p in posts] == [1, 0, 0] and early == (name == "timed-out") and len(lines) == 1 and len(lines[0]["bench_commit"]) == 40
+           and lines[0]["dirs"].split()[0].endswith("-anchor-android") and dashboard_post.not_looked(lines[0]).startswith("error: this post was ended behind its commit"),
+           f"owed post: killed behind its commit ({name}): the post's ledger gets the line once, so that the next post looks into it ({lines})")
+    args, note = argparse.Namespace(dry_run=False), lambda nb: json.loads(Path(nb.base, "nb-post.json").read_text())
+    nb = bench("measures-first")
+    fire(nb, gone_behind)
+    new = "results/raw/2099-01-02-dashboard-v1-nb-android"
+    os.makedirs(os.path.join(nb.base, new))
+    with nb.on(night, sitting_posts=lambda args, code, dirs: [(list(dirs), [])]):
+        dj.owe_post("nb", args, dj.EXIT_OK, [new])
+        dj.take_owed("nb", nb.dev, args, [new])
+    lines = lines_of(nb)
+    ok(len(lines) == 1 and lines[0]["dirs"].split()[0].endswith("-anchor-android") and dashboard_post.not_looked(lines[0]) and [o["dirs"] for o in note(nb)] == [[new]],
+       f"owed post: the same when the next firing notes a sitting of its own first ({lines}; {note(nb)})")
+    nb = bench("not-sent")
+    fire(nb, gone_behind)
+    with nb.on(night), mock.patch.object(dj, "owed_posts", lambda key: note(nb)):        # origin's main does not have the commit
+        dj.own_up("nb")
+    ok(not lines_of(nb), f"owed post: a commit that is not on main yet is owed still, and the next try looks for its drops itself ({lines_of(nb)})")
+    nb = bench("no-room")
+    fire(nb, gone_behind)
+    with nb.on(night), mock.patch.object(dashboard_post, "write_ledger", side_effect=OSError(28, "No space left on device")):
+        dj.take_owed("nb", nb.dev, args)
+        warned = nb.said.getvalue()
+    ok(not lines_of(nb) and "its line was not written ([Errno 28]" in warned, f"owed post: a ledger that cannot be written costs a log line, not the firing ({warned[-200:]})")
+
+    def out_answered(nb, dirs):
+        """Its own check ends with an error; an older sitting goes out behind it in the same post, and the check of that one works."""
+        out_unseen(nb, dirs)
+        with open(os.path.join(nb.base, "logs", "dashboard-job", "autopilot-ledger.tsv"), "a") as fh:
+            fh.write(f"{time.strftime('%F %T')}\tolder-android\tabd\tred: no drop; earlier posts, red: no drop\n")
+    answered = fire(bench("answered"), out_answered)
+    ok(len(answered[0]) == 1 and not [r for v, r in answered[1] if v == "NOTHING"], f"owed post: looked into by a later check of the same post: nothing is said ({answered[1]})")
     ok([len(posts) for posts, _ in tries] == [1, 1, 1, 0, 0] and len(said) == 1 and tries[2][1]
        and re.match(r"NOT PUBLIC after 3 posts, a person runs: python3 scripts/dashboard_post.py results/raw/\S+-anchor-android results/", said[0]),
        f"owed post: after three posts without a commit it is a person's, said once with the command ({[len(p) for p, _ in tries]}; {said})")

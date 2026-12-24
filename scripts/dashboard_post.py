@@ -84,7 +84,8 @@ repo it commits to. In this order:
 
 Exit codes: 0 committed (or nothing new to commit) and every later step as the switch and the
 flags allow; 1 held (nothing committed) or a step after the commit failed (the ledger names it);
-2 usage. Ledger: logs/dashboard-job/autopilot-ledger.tsv. One post at a time
+2 usage; 4 everything went as with 0, but nobody looked for a drop in speed in what went out (the red
+step ended with an error; the last line and the ledger say why, the next post looks into it too). Ledger: logs/dashboard-job/autopilot-ledger.tsv. One post at a time
 (logs/dashboard-job/.post.lock). --dry-run writes nothing (no scrub, no text_screen.json: the
 checker's --no-text-screen, no REVIEW.md, no ledger, no commit, no page) and prints the plan.
 """
@@ -1503,6 +1504,75 @@ def number_changes(old_text, new_text):
             + f", the reverse: {gained}")
 
 
+RED_LIMIT_S = 600
+RED_BROKE = re.compile(r"(?:^|; )(?:earlier posts, )?red: error(?: \((.*))?")
+RED_WORKED = re.compile(r"(?:^|; )red: (?!skipped)")
+UNSEEN = 4          # the exit code of a post whose results are out and in which nobody looked for a drop
+NO_DROPS = "no drop in speed was looked for in these results"
+RED_DAYS = 7        # as old as a second run may get before the week has measured the cell again (regression_watch.RETAKE_MAX_AGE_DAYS)
+
+
+def not_looked(row):
+    """Why nobody looked for a drop in what the post of this ledger line sent out: the words of the check's error, or what ended
+    the post between its commit and the check. "" when somebody did, or when nothing went out."""
+    note = row.get("note") or ""
+    m = RED_BROKE.search(note)
+    if m:
+        words = (m.group(1) or "it ended with an error").split("); ")[0]
+        return words[:-1] if words == m.group(1) and words.endswith(")") else words
+    if not row.get("bench_commit") or re.search(r"(?:^|; )red: ", note):
+        return ""
+    m = re.search(r"(?:^|; )(error: [^;]*|page held: [^;]*)", note)
+    return m.group(1) if m else "the post ended before it"
+
+
+def unlooked(rows):
+    """[(ledger line, why)], the oldest first: the posts nobody looked for a drop in (not_looked), since the last one whose check
+    worked. That one looked into those before it as well (answer_earlier). The morning check and the weekly job ask this too."""
+    out = []
+    for r in reversed(rows):
+        why = not_looked(r)
+        if why:
+            out.insert(0, (r, why))
+        elif RED_WORKED.search(r.get("note") or ""):
+            break
+    return out
+
+
+def ledger_rows(top, since=""):
+    """The post's ledger lines that began at `since` (YYYY-MM-DD HH:MM:SS) or later, the oldest first."""
+    path = os.path.join(top, LOG_REL, LEDGER_NAME)
+    if not os.path.exists(path):
+        return []
+    with open(path, encoding="utf-8", errors="replace", newline="") as fh:
+        return [r for r in csv.DictReader(fh, delimiter="\t", quoting=csv.QUOTE_NONE) if (r.get("started") or "") >= since]
+
+
+def unanswered(top, now=None):
+    """The sittings nobody looked for a drop in since the last post whose check worked (unlooked), as
+    red_step takes them: the weekly ones together, each second run by itself (its presence keeps the check from queueing any).
+    A check looks at the sittings it is given alone, so a drop of such a night would never get its second run."""
+    weekly, seconds = [], []
+    since = ((now or datetime.datetime.now()) - datetime.timedelta(days=RED_DAYS)).strftime("%Y-%m-%d %H:%M:%S")
+    for r, _ in unlooked(ledger_rows(top, since)):
+        dirs = (r.get("dirs") or "").split()
+        if any(re.search(r"-retake(-|$)", d) for d in dirs):
+            seconds.append(dirs)
+        else:
+            weekly += dirs
+    return [weekly] * bool(weekly) + seconds
+
+
+def answer_earlier(top, tree, notes, tmp):
+    """After a check that worked, by its note: the same for the sittings of the posts before it that had none."""
+    if any(map(RED_BROKE.search, notes)) or not any(map(RED_WORKED.match, notes)):
+        return
+    for dirs in unanswered(top):
+        note, _ = red_step(top, tree, None, dirs, False, tempfile.mkdtemp(dir=tmp))
+        notes.append(f"earlier posts, {note}")
+        log(notes[-1])
+
+
 def red_step(top, tree, page_out, dirs, dry, tmp):
     """The red segment (docs/dashboard-autopilot-v1.md §8): the commit's own tree's
     scripts/regression_watch.py over its summary with this sitting's dirs -> (ledger note, page_equal).
@@ -1520,11 +1590,11 @@ def red_step(top, tree, page_out, dirs, dry, tmp):
     if dry:
         cmd.append("--dry-run")
     try:
-        p = subprocess.run(cmd, cwd=tree, capture_output=True, text=True, timeout=600,
+        p = subprocess.run(cmd, cwd=tree, capture_output=True, text=True, errors="replace", timeout=RED_LIMIT_S,
                            env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
         rc, text = p.returncode, ((p.stdout or "") + (p.stderr or "")).strip()
     except subprocess.TimeoutExpired:
-        return "red: error (regression_watch.py ran past 600 s)", False
+        return f"red: error (regression_watch.py ran past {RED_LIMIT_S} s)", False
     except OSError as e:
         return f"red: error (regression_watch.py did not start: {e})", False
     for ln in text.splitlines():
@@ -3178,10 +3248,11 @@ def look_again(top, sw, args, started):
             finally:
                 shutil.rmtree(tmp, ignore_errors=True)
             entries = held.load(top)
-            if IN_NOW in (row.get("note") or "") or whole and not any(
+            if IN_NOW in (row.get("note") or "") or row.get("bench_commit") or whole and not any(
                     e["id"] == whole["id"] and e["status"] in held.OPEN for e in entries):
                 row.update(ended=now_text(), note=f"held since {since[:10]}, goes out now; {row.get('note') or ''}".rstrip("; "))
                 write_ledger(top, row)
+                args.wrote.append(row)
         for e in entries:
             if e["id"] in marks and e["status"] in held.OPEN:
                 e["looked"] = {**(e.get("looked") or {}), names[-1]: marks[e["id"]]}
@@ -3552,8 +3623,13 @@ def post_commit(top, dirs, sw, args, row, tmp, notes, results, waived, branch, r
         page_lock, holder = take_page_lock(repo, args.page_lock_timeout)
         if page_lock is None:
             note = f"page held: timed out waiting for the page checkout lock (pid {holder})"
-            row.update(page=note, push_page=note, publish=note, note="; ".join(notes + [note]))
             log(note)
+            notes.append(note)
+            row.update(page=note, push_page=note, publish=note, note="; ".join(notes))
+            notes.append(red_step(top, tree, None, dirs, False, tmp)[0])       # it needs no page
+            log(notes[-1])
+            answer_earlier(top, tree, notes, tmp)
+            row["note"] = "; ".join(notes)
             return 1
         log("page checkout lock acquired")
     try:
@@ -3564,9 +3640,14 @@ def post_commit(top, dirs, sw, args, row, tmp, notes, results, waived, branch, r
             log(red_note)
         else:
             code = finish_page(top, dirs, sw, args, row, tmp, sha, tree, facts, notes)
+    except Exception:       # behind a check that worked: its word stays, and the posts before this one are answered as ever
+        answer_earlier(top, tree, notes, tmp)
+        row["note"] = "; ".join(notes)
+        raise
     finally:
         if page_lock:
             page_lock.close()
+    answer_earlier(top, tree, notes, tmp)
     for key in SWITCH_KEYS:
         log(f"{key}: {row[key]}")
         if sw[key] and re.match(r"(push refused|push failed|publish failed)", row[key]):
@@ -3686,6 +3767,7 @@ def main(argv=None):
             row["note"] = (row.get("note", "") + f"; the checkout is on {after[:8]}, the weekly job does not start with it ({why}; "
                            "repair before tonight").strip("; ")
     row["ended"] = now_text()
+    args.wrote = [row]      # this post's ledger lines: its own, and one for each earlier sitting that goes out with it
     if not args.dry_run:
         if dirs or word or row.get("note"):
             write_ledger(top, row)
@@ -3695,9 +3777,11 @@ def main(argv=None):
             except Exception:  # noqa: BLE001 — an old sitting's trouble is not this one's
                 log("the sittings held before were not looked at:\n" + traceback.format_exc())
         lock.close()
+    fell = unlooked(args.wrote)
+    code = code or (UNSEEN if fell and not args.dry_run else 0)
     log(f"exit {code}" + (f": {'bench commit' if 'nothing to commit' in row.get('note', '') else 'committed'} "
                                f"{row['bench_commit'][:8]}" if row.get("bench_commit") else "")
-        + (f"; {row['note']}" if row.get("note") else ""))
+        + (f"; {NO_DROPS}: {fell[-1][1]}" if fell else "") + (f"; {row['note']}" if row.get("note") else ""))
     if not args.dry_run and not args.alone and (args.now or (row.get("push_bench") or "").startswith("pushed")):
         post_again(top, args, started[:10])
     return code
