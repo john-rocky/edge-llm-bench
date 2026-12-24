@@ -1,0 +1,45 @@
+name: ask again for a Mac
+
+on:
+  workflow_run:
+    workflows: ["data pipeline"]
+    types: [completed]
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  ask-again:
+    if: github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion != 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read      # the checkout below
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+          sparse-checkout: scripts/ask_again.py
+          sparse-checkout-cone-mode: false
+      - name: Ask again only if every job that needs it never got a runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: |
+          run="repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID"
+          gh api "$run/jobs?per_page=100&filter=latest" > "$RUNNER_TEMP/jobs.json"
+          if python3 -B scripts/ask_again.py "$ATTEMPT" < "$RUNNER_TEMP/jobs.json"; then
+            current=$(gh api "$run" --jq '.run_attempt')
+            if [ "$current" != "$ATTEMPT" ]; then
+              echo "A newer attempt has already started."
+              exit 0
+            fi
+            # GITHUB_TOKEN events do not trigger this workflow again, so only one retry is assured and a third attempt is possible.
+            gh api --method POST "$run/rerun-failed-jobs"
+          else
+            code=$?
+            if [ "$code" != 3 ]; then exit "$code"; fi
+          fi

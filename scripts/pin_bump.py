@@ -30,7 +30,7 @@ from validate_cells import STAYS, lists_that_run, parse_line
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "android/scripts"))
 from pins_add import Refused, TOOLS, build_entry, sha256_file, without_ndk_build
-from release_litert_lm_android import LIBRARY, ReleaseError, checksums
+from release_litert_lm_android import LIBRARY, LICENSES, ReleaseError, checksums
 
 PUBLIC_INDEX = "https://raw.githubusercontent.com/john-rocky/edge-llm-bench/main/releases/index.json"
 RELEASE_DOWNLOAD = "https://github.com/john-rocky/edge-llm-bench/releases/download"
@@ -262,7 +262,7 @@ def stage_android(stage, archive, label, target, pregpu, pause=lambda: None):
             if member.name == top and member.isdir():
                 continue
             prefix, _, filename = member.name.partition("/")
-            valid_name = filename in (*TOOLS, "SHA256SUMS") or LIBRARY.fullmatch(filename)
+            valid_name = filename in (*TOOLS, "SHA256SUMS", *LICENSES) or LIBRARY.fullmatch(filename)
             require(prefix == top and valid_name and member.isfile() and filename not in members,
                     f"{name}: unexpected or duplicate archive member {member.name!r}")
             members.add(filename)

@@ -159,7 +159,7 @@ files and a `SYSTEM.md` with the rates and the reading, under `results/raw/<camp
 
 ## Watch for
 
-- **The control is the same command line**, run in the same sitting; a rate
+- **The control is the same command line**, run in the same session; a rate
   from a different shape or day is not a control. **Whole-process samples
   include load, cache build and prefill**; attach after load for decode.
 - **User-space only on Android**: kernel, driver and off-CPU time are absent;

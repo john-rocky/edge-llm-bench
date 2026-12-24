@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build the ONNX Runtime GenAI Android CLIs against the OFFICIAL release
-# libraries, into android/bin/ortgenai-<version>-p2/ (gitignored; with another ONNX
-# Runtime than the pinned one ortgenai-<version>-ort<ONNX Runtime version>/):
+# libraries, into android/bin/ortgenai-<version>-p2-ort<ONNX Runtime version>/ (gitignored;
+# with ORTGENAI_ORT_VERSION=1.30.0, the pin before, ortgenai-<version>-p2/):
 #   ortgenai_run     harness driver (android/ortgenai/ortgenai_run.cpp): stops at
 #                    EOS or the budget, model chat template, the prefill / TTFT /
 #                    decode cut points of model_benchmark; --passes N --rest S
@@ -23,13 +23,13 @@
 # Env:
 #   ANDROID_NDK_HOME      NDK path (default: newest under ~/Library/Android/sdk/ndk);
 #                         a Mac or a Linux host
-#   ORTGENAI_ORT_VERSION  the ONNX Runtime library: 1.30.0 (default, the pin) or 1.32.0.
+#   ORTGENAI_ORT_VERSION  the ONNX Runtime library: 1.32.0 (default, the pin) or 1.30.0.
 #                         The programs come out as the same bytes with either.
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 GENAI_VERSION=0.17.0
-ORT_VERSION="${ORTGENAI_ORT_VERSION:-1.30.0}"
+ORT_VERSION="${ORTGENAI_ORT_VERSION:-1.32.0}"
 API=28
 # -p2: run_cell.ORTGENAI_FOLDER, a new name for every change of the programs (a phone's folder is never written over)
 OUT="$REPO_ROOT/android/bin/ortgenai-$GENAI_VERSION-p2"

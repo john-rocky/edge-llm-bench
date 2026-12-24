@@ -18,7 +18,7 @@
 #   Qwen3-0.6B  qwen3_0_6b_mixed_int4.litertlm (INT4 mixed, blockwise gs32, int8
 #               embedding table) vs Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm — the
 #               2026-09-11 catalog-x13 pair, repeated here so every row of the
-#               table comes from one sitting. Both files stream the same weight
+#               table comes from one session. Both files stream the same weight
 #               bytes per decode token (int4 + fp16 block scales; the mixed build's
 #               int8 embedding is a gather, not a stream), so this pair separates
 #               graph/recipe from dtype.

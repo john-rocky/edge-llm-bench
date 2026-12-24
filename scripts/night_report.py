@@ -2502,7 +2502,13 @@ def other_programs(devices, rows, now, cut):
         if m or "waits for a person" in words:
             step, after = typed(m and m.group(1).strip(), "logs/dashboard-job/ledger.tsv")
             out.append(Finding(f"person:{key}", True, f"{key}: {job.one_line(words, 400)}", step, cause_of(words), after))
-    for more, found in entries("morning_logs", named_program, rows, now, cut):
+    programs = entries("morning_logs", named_program, rows, now, cut)
+    # A release held for new licence matter needs one line on the morning sheet.
+    held = os.environ.get("BENCH_NOTICES_LOG") or os.path.expanduser("~/.cache/edge-llm-bench/release-notices.log")
+    if os.path.exists(held):
+        notices = {"name": "release notices", "log": held, "person": {"waits": 1}, "quiet": True}
+        programs.append(named_program(notices, rows, now, cut))
+    for more, found in programs:
         lines, out = lines + more, out + found
     return lines, out
 
@@ -2544,7 +2550,7 @@ def named_program(e, rows, now, cut):
         said, life = "", max((r["ended"] for r in rows if r["device"] == e["ledger"]), default=None)
     else:
         said, life = "", steps[-1][0] if steps else None
-    if life:
+    if life and not e.get("quiet"):
         lines.append(f"{name}: last complete run {life:%m-%d %H:%M} {said[20:]}".rstrip())
     if e.get("silent_hours") and (life is None or now - life > datetime.timedelta(hours=float(e["silent_hours"]))):
         why = next((text for t, _, text in reversed(steps) if text.startswith("stopped") and (life is None or t > life)), None)

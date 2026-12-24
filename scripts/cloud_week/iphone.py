@@ -161,13 +161,13 @@ def job(name, group):
             "minutes": round((around + launches) / 60, 1), "most_minutes": math.ceil(around / 60 + limit), "limit": limit, "launches": group}
 
 
-def jobs_of(listed, base, newer, measured=()):
+def jobs_of(listed, base, newer, measured=(), finished=False):
     """The launches of each job, in the order of the list. A LiteRT-LM row runs with the newer release too, until it is in measured
     (week.measured_beside); then with the newer one alone."""
     jobs = {}
     for row in listed:
         both = newer and row["runtime"] == "litert-lm" and "skip" not in row
-        alone = both and (release.same_row(row["row"])[0], newer) in measured
+        alone = both and (finished or (release.same_row(row["row"])[0], newer) in measured)
         jobs.setdefault(row["turns"] or row["row"], []).append({**row, "release": newer if alone else base})
         if both and not alone:
             jobs[row["turns"] or row["row"]].append({**row, "row": twin_of(row["row"], {"beside": newer}), "release": newer, "beside": True})
@@ -241,7 +241,7 @@ def plan(ctx):
     for row in listed if ctx.own_list else ():      # the newest list can be ahead of this checkout
         if row.pop("unknown", False):
             row.update(refused=False, skip=release.AHEAD)
-    jobs, later, over = jobs_of(listed, base, newer, ctx.measured), [], {}
+    jobs, later, over = jobs_of(listed, base, newer, ctx.measured, ctx.alone_versions.get("iphone") == newer), [], {}
     if not jobs:
         raise SystemExit(f"{path}: no iPhone row")
     if ctx.own_list:

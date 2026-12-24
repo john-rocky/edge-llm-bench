@@ -1946,7 +1946,7 @@ def main():
     r = res[os.path.basename(vp)]
     ok("prompt-tokens" not in rules(r) and "prompt-newtag" not in rules(r) and clean(r, set())
        and any("at prompt version noref-2026-10-19" in n for n in r["notes"]),
-       f"the first sitting of a new prompt version reads no history (a note), not the old text's 1338 "
+       f"the first sitting with a new prompt version reads no history (a note), not the old text's 1338 "
        f"({sorted(rules(r))})")
     ua = anchor_dir(raw, "2099-01-06-dashboard-v1-m4max-anchor-mac")
     up = payload_dir(raw, "2099-01-06-dashboard-v1-m4max-mac", os.path.basename(ua), records=cell_1k(1360, None))
@@ -2588,6 +2588,14 @@ def main():
     ok(session_check.registry_pin("mac", "llama.cpp", l_pins, l_blocks, datetime.date(2099, 3, 1))[0] == "b1",
        "registry_pin: the day before the Mac block's since day reads previous.tag")
     l_old = {"arms": {"llama.cpp": {"tag": "b1"}}}
+    # a pin whose entry says how a record names it (ONNX Runtime: two programs, two releases): the pinned library's rows pass, and
+    # rows of the library before it, whose first program is the same release, are held
+    words = "genai 1.0 (aar) + runtime-android {} (Maven)".format
+    o_pins = {"android_pins": {"onnxruntime-genai": "1.0-ort9.2"},
+              "onnxruntime-genai": {"1.0": {"engine_version": words("9.0")}, "1.0-ort9.2": {"engine_version": words("9.2")}}}
+    got = session_check.registry_pin("android", "onnxruntime-genai-cpu", o_pins, {}, None)[0]
+    ok([session_check.stamp_matches(words(v), got) for v in ("9.2", "9.0")] == [True, False],
+       f"a pin's entry that says how its records are stamped is compared by those words ({got})")
     ok(session_check.registry_pin("android", "llama.cpp", {"android_pins": {"llama.cpp": "b1"}}, l_old,
                                   datetime.date(2099, 3, 1))[0] == "b1"
        and session_check.registry_pin("mac", "llama.cpp", {}, l_old, datetime.date(2099, 3, 1))[0] == "b1",

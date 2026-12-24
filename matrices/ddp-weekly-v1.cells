@@ -185,7 +185,7 @@ android llama.cpp mlboydaisuke/edge-llm-bench-files native-benchmark-1024x256 ba
 
 # --- Qwen3.5 0.8B again, with each runtime's own, smaller published file, between 4 and 8 bits: the files do not store each weight group at the same number of bits
 #   A second job, on the first Android phone of a week alone: followed from release to release, not ranked between runtimes,
-#   and the first to be left out when a week would pass its cost limit
+#   left out of an ordinary default week (docs/cloud-week.md, What it costs)
 android litert-lm litert-community/Qwen3.5-0.8B native-benchmark-1024x256 backend=cpu regime=warm file=Qwen3.5-0.8B_mixed48_h1024.litertlm runs=4 cooldown=30 context-tokens=2048 turns=qwen3.5-0.8b-own
 android llama.cpp ggml-org/Qwen3.5-0.8B-GGUF native-benchmark-1024x256 file=Qwen3.5-0.8B-Q4_0.gguf runs=3 cooldown=30 context-tokens=2048 turns=qwen3.5-0.8b-own
 android litert-lm litert-community/Qwen3.5-0.8B native-benchmark-1024x256 backend=gpu engine-build=v0.21.0-pregpu regime=warm file=Qwen3.5-0.8B_mixed48_h1024.litertlm runs=4 cooldown=30 context-tokens=2048 turns=qwen3.5-0.8b-own
@@ -193,7 +193,7 @@ android llama.cpp ggml-org/Qwen3.5-0.8B-GGUF native-benchmark-1024x256 backend=g
 
 # --- LFM3-1.7B again, with each runtime's own, smaller published file, between 4 and 8 bits: the files do not store each weight group at the same number of bits
 #   A second job, on the first Android phone of a week alone: followed from release to release, not ranked between runtimes,
-#   and the first to be left out when a week would pass its cost limit
+#   left out of an ordinary default week (docs/cloud-week.md, What it costs)
 #   pair=: two files of this model, the older one first
 android litert-lm litert-community/LFM3-1.7B-LiteRT native-benchmark-1024x256 backend=cpu regime=warm file=LFM3-1.7B_mixed_int4_ekv2048.litertlm runs=4 cooldown=30 context-tokens=2048 turns=lfm3-1.7b-own
 android llama.cpp bartowski/LFM3-1.7B-GGUF native-benchmark-1024x256 file=LFM3-1.7B-Q4_0.gguf runs=3 cooldown=30 context-tokens=2048 turns=lfm3-1.7b-own

@@ -1,0 +1,12 @@
+{
+ "name": "Number printing (Grisu2) and UTF-8 decoder in nlohmann/json",
+ "version": "as in nlohmann/json v3.12.0",
+ "source": "https://github.com/nlohmann/json/tree/v3.12.0/include/nlohmann/detail",
+ "licence": "MIT",
+ "found": "litert_lm_advanced_main, litert_lm_main",
+ "when": {
+  "tags": [
+   "v0.21.0"
+  ]
+ }
+}

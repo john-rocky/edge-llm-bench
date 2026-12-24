@@ -53,7 +53,9 @@ def registry_pin(platform, runtime, pins, lock, day=None):
                 if key == "llama.cpp" and llama_before(arms, day):
                     return llama_before(arms, day)
                 if ap.get(key):
-                    return ap[key], f"android/engine-pins.json android_pins.{key}"
+                    # An Android record names the engine version in the entry. For ONNX this includes both library versions.
+                    entry = (pins.get(key) or {}).get(ap[key]) or {}
+                    return entry.get("engine_version", ap[key]), f"android/engine-pins.json android_pins.{key}"
                 # before android_pins (2026-10-15, d33ffa53) the lock carried the Android pins
                 arm = arms.get(key) or {}
                 droid = arm.get("android") or {}

@@ -43,7 +43,7 @@ def text(data, link="", at=""):
     worse, better = ([c for c in released if (c["pct"] < 0) is side] for side in (True, False))
     changes_ = [_joined(change_line(data, worse, "worse"), confirmed_line(data), failed_line(data, True)), change_line(data, better, "better")]
     waits, back = told(data), back_line(data)
-    open_, rest = _joined(open_line(data), few_line(data), first_line(data), still_line(data, short=True)), [_joined(ways_line(data), unlike_line(data), archives), versions(data), _joined(load_line(data), not_run(data), failed_line(data, False))]
+    open_, rest = _joined(open_line(data), few_line(data), first_line(data), still_line(data, short=True)), [_joined(ways_line(data), unlike_line(data), archives), versions(data), _joined(load_line(data), unlike_line(data, True), not_run(data), failed_line(data, False))]
     standing = _joined(f"{opening(data)}. {headline(data)}", "" if released else sentence(_joined(*state(data))))
 
     def lines():
@@ -76,7 +76,7 @@ def quiet_line(data):
                    if line["family"] == (data["subject"] or line["family"]))
     line = (f"{opening(data)}." if told(data) else f"{opening(data)}. {headline(data)} {sentence(words)}" if not basis and numbered else
             f"{opening(data)}: {_joined(words, basis)}.")
-    return _joined(line, load_line(data), back_line(data), open_line(data), few_line(data), first_line(data), ways_line(data), still_line(data), unlike_line(data), not_run(data),
+    return _joined(line, load_line(data), back_line(data), open_line(data), few_line(data), first_line(data), ways_line(data), still_line(data), unlike_line(data), unlike_line(data, True), not_run(data),
                    failed_line(data, False))
 
 
@@ -87,8 +87,8 @@ FIRST_RUN = "there is no older version to compare with yet"
 
 def state(data):
     """What the last run says of the versions where nothing new is certain, in the words that the text and the page share: (words, what they
-    rest on). "Nothing changed" takes numbers that were compared, and every one of them came out equal. What is open, still worse or
-    back is named after these words."""
+    rest on). "Nothing changed" takes numbers that were compared, and every one of them came out equal. Where some had no earlier run to
+    compare with, it says so. What is open, still worse or back is named after these words."""
     found, whose = data["changes"], f" of {data['subject']}" if data["subject"] else ""
     if not found["checked"] and not found["few"]:
         earlier = any(p["sitting"] not in data["last"] for line in data["lines"] for p in line["points"])
@@ -101,16 +101,20 @@ def state(data):
     words = f"{'nothing else' if sure else 'nothing new' if known else 'no change'} is certain{yet}" if undecided else (
         "nothing else is new" if sure else "nothing new" if known else "nothing else changed" if found["new"] or found["moved"] or any(c["tell"] for c in found["files"]) else nothing)
     but = ["first answers"] * bool(found["first_only"]) + ["model files"] * (bool(found["files"]) and not any(c["tell"] for c in found["files"]))
-    words += f" except {listing(but)}" if but and not undecided else ""
-    if (found["few"] or any(c["news"] for c in found["unlike"])) and not undecided:      # "nothing changed" takes rows that could all be told
+    uncertain = found["few"] or any(c["news"] and not c["same"] for c in found["unlike"])
+    if uncertain and not undecided:
         other = found["new"] or found["moved"] or any(c["tell"] for c in found["files"])
         words = f"{'nothing else' if sure or other else 'nothing new' if known else 'no change'} is certain"
     basis = ", ".join(filter(None, (older, again if found["again"] else "")))
     since, before = update_words(data)
     if found.get("unjudged") and words.endswith("changed"):
         basis += f"; not judged: {plural(found['unjudged'], 'prompt speed')} of a short question that moved by more than {SPREAD_FLAG:g} %"
-    if since and found["again"] and words.endswith("changed"):       # never bare: the runs since the update are compared with each other alone
-        return words + since, f"({basis}){before}"
+    if words.endswith("changed"):
+        if found["ways"] or found["unlike"]:
+            words += " among the numbers that could be compared"
+        if since and found["again"] and not but:
+            return words + since, f"({basis}){before}"
+    words += f" except {listing(but)}" if but and not undecided and not uncertain else ""
     return words, f"({basis})" if basis else ""
 
 
@@ -811,11 +815,11 @@ def own_lines(data):
 
 
 def unlike_groups(data, items):
-    """The numbers of new versions that cannot be compared with the version before, put together by version, device and reason:
-    [(what, why, items)], the subject's own first, of these the newest version."""
+    """The numbers that cannot be compared with the version before, or with earlier runs of the same one, put together by version, device and
+    reason: [(what, why, items)], the subject's own first, of these the newest version."""
     groups = collections.defaultdict(list)
     for c in items:
-        what = (f"with {version_name(c['prev_engine'])}: {c['runtime']} {version_name(c['point']['engine'])} on the "
+        what = (f"with {'earlier runs' if c['same'] else version_name(c['prev_engine'])}: {c['runtime']} {version_name(c['point']['engine'])} on the "
                 f"{device(data, c['row']['device'])}, {c['row']['processor']}")
         groups[what, c["why"][0]].append(c)
     return sorted(((what, why, items) for (what, why), items in groups.items()),
@@ -823,9 +827,10 @@ def unlike_groups(data, items):
                                  [-n for n in version_key(g[2][0]["point"]["engine"]) or ()], -len(g[2]), g[0]))
 
 
-def unlike_line(data):
-    """A new version that nothing can be said about is named: silence would read as "nothing changed"."""
-    groups = unlike_groups(data, [c for c in data["changes"]["unlike"] if c["news"]])
+def unlike_line(data, same=False):
+    """A version that nothing can be said about is named: silence would read as "nothing changed". A new one, or, with same, one whose earlier runs
+    were measured in another way."""
+    groups = unlike_groups(data, [c for c in data["changes"]["unlike"] if c["news"] and c["same"] is same])
     if not groups:
         return ""
     what, why, items = groups[0]

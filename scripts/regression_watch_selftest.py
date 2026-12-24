@@ -561,6 +561,12 @@ def second_night_cases(tmp, root, cfg, doc, sitting, first):
         ok(rw.second_night(e, first_payload, hours(50)) == "" and e["status"] == "done", "a look at the first night while the second waits for its judgement orders no third one")
         e = dict(entry(), pair=dict(first["pair"]), judged=[{"metric": "decode_tps", "said": {"word": "no change", "words": "no change", "worse": False}}])
         ok(rw.second_night(e, payload, hours(50)) == "" and "nights" not in e["pair"], "an answer in the first night needs no second one")
+        e, name = json.loads(json.dumps(first)), os.path.basename(sitting[-1])
+        s = next(x for x in doc["series"] if rw.series_key(x) == tuple(first["series"]))
+        moved = {"points": [dict(p, engine="v9.9.9") if p["campaign"] == name else p for p in s["points"]]}
+        note = rw.judge_pair(e, moved, name, lambda *about: {"word": "slower", "words": "slower", "worse": True, "beside": True})
+        ok(e["status"] == "superseded" and not e["judged"] and f"v9.9.9 ran beside {e['pair']['older']}, not {e['engine']}: no answer" in note and rw.open_pairs([e], root) == [],
+           f"the pin moved before the pair ran: nothing is said of the version that did not run ({note[:120]})")
     finally:
         rw.read_session = read
 

@@ -1259,7 +1259,7 @@ def fmt_value(metric, v):
 
 def bisect_ref(label):
     """The LiteRT-LM ref of an engine label: a version tag as is, main@<sha> / main-<sha> as the sha;
-    anything else (an artifact name, two builds in one sitting, no stamp) has none."""
+    anything else (an artifact name, two builds in one session, no stamp) has none."""
     label = label or ""
     if re.fullmatch(r"v\d+(\.\d+)+", label):
         return label
@@ -1507,6 +1507,10 @@ def judge_pair(e, s, payload, ask, now=None):
     """What ./bench digest says of the two versions of a pair, in e["judged"] -> its note. Without a number of one of them it is measured again."""
     older, newer = e["pair"]["older"], e["engine"]
     point = next((p for p in s["points"] if p["campaign"] == payload), None) if s else None
+    if point and point["engine"] != newer:      # the pin moved since the drop was seen: this session says nothing of `newer`
+        hand = by_hand(e, older, newer, [m["metric"] for m in e["metrics"]])
+        e.update(judged=[], status="superseded", superseded=f"{point['engine']} ran beside {older}, not {newer}")
+        return f"retake {e['id']}: {e['superseded']}: no answer for {newer}" + (f", {hand}" if hand else "")
     found = []
     for m in e["metrics"]:
         value = regression_value(point, m["metric"])

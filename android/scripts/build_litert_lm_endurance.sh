@@ -4,8 +4,8 @@
 #
 # Why this exists: the stock CLIs cannot run methodology/endurance.md —
 # litert_lm_main is one message per process and --multi_turns is an
-# interactive stdin loop with no rollover — so the Android lane needs the
-# same thing the Mac lane already has in Swift: harness code driving the
+# interactive stdin loop with no rollover — so Android needs the
+# same thing the Mac already has in Swift: harness code driving the
 # engine's Conversation API. The engine sources stay pristine (the driver is
 # staged as a NEW bazel package, runtime/endurance/, never patched into
 # upstream files); the produced binary sha256 AND the driver source sha256

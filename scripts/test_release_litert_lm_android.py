@@ -25,6 +25,10 @@ import release_litert_lm_android as release
 
 FIXTURES = release.SCRIPTS / "testdata/litert_lm_release"
 TAG = "v0.20.1"
+FAKE_NOTICES = release.third_party_licenses.render(TAG, [
+    {"name": "fake", "version": "1", "licence": "MIT", "files": [("LICENSE", "a licence text\n")]}])
+FAKE_LICENSES = {name: (FAKE_NOTICES if name == release.third_party_licenses.NAME else f"{name}\n").encode()
+                 for name in release.LICENSES}
 
 
 class ReleaseDayTest(unittest.TestCase):
@@ -32,6 +36,10 @@ class ReleaseDayTest(unittest.TestCase):
         scratch = tempfile.TemporaryDirectory()
         self.addCleanup(scratch.cleanup)
         self.work = Path(scratch.name)
+        self.read_licenses = release.read_licenses
+        licenses = patch.object(release, "read_licenses", return_value=FAKE_LICENSES)
+        licenses.start()
+        self.addCleanup(licenses.stop)
 
     def test_maven_poms(self):
         for version, gpu in (("0.19.0", None), ("0.20.0", "2.4.0"), ("0.20.1", "2.4.1")):
@@ -155,12 +163,15 @@ class ReleaseDayTest(unittest.TestCase):
         for extra in (".DS_Store", "._litert_lm_main"):
             (label / extra).write_bytes(b"macOS metadata")
         with redirect_stdout(io.StringIO()):
-            path = release.pack(release.read_build(label, TAG, TAG), self.work)
+            path = release.pack(release.read_build(label, TAG, TAG), self.work, FAKE_LICENSES)
         top = release.archive_root(TAG)
         with tarfile.open(path, "r:gz") as tar:
             members = tar.getmembers()
             self.assertEqual({m.name for m in members}, {top, f"{top}/SHA256SUMS",
-                             *(f"{top}/{name}" for name in contents)})
+                             *(f"{top}/{name}" for name in (*contents, *release.LICENSES))})
+            for name, data in FAKE_LICENSES.items():
+                with tar.extractfile(f"{top}/{name}") as stream:
+                    self.assertEqual(stream.read(), data)
             for member in members:
                 self.assertEqual((member.uid, member.gid, member.uname, member.gname), (0, 0, "root", "wheel"))
                 self.assertEqual(member.pax_headers, {})
@@ -179,6 +190,136 @@ class ReleaseDayTest(unittest.TestCase):
             release.read_build(label, TAG, TAG)
         with self.assertRaisesRegex(release.ReleaseError, "unexpected or duplicate"):
             release.checksums(f"{'a' * 64}  ../outside.so\n")
+
+    def packed(self, licenses=FAKE_LICENSES):
+        label, _ = self.fake_build()
+        build = release.read_build(label, TAG, TAG)
+        with redirect_stdout(io.StringIO()):
+            return release.pack(build, self.work, licenses), build
+
+    def test_archive_licence_files_are_checked_by_their_bytes(self):
+        path, build = self.packed()
+        top = release.archive_root(TAG)
+        self.assertTrue(release.verified_tar(path, top, build.sums, build.manifest, FAKE_LICENSES))
+        other = dict(FAKE_LICENSES, **{release.LICENSES[1]: b"another text\n"})
+        with self.assertRaisesRegex(release.ReleaseError, "LICENSE-Dawn.txt differs"):
+            release.verified_tar(path, top, build.sums, build.manifest, other)
+        with self.assertRaisesRegex(release.ReleaseError, "unexpected or duplicate"):
+            release.verified_tar(path, top, build.sums, build.manifest)
+
+    def test_a_published_archive_may_be_the_old_form_but_not_half_of_the_new(self):
+        path, build = self.packed()
+        top = release.archive_root(TAG)
+        self.assertTrue(release.verified_tar(path, top, build.sums, build.manifest, published=True))
+        old = self.work / "old.tar.gz"
+        half = self.work / "half.tar.gz"
+        for target, dropped in ((old, release.LICENSES), (half, release.LICENSES[2:])):
+            with tarfile.open(path, "r:gz") as source, tarfile.open(target, "x:gz", format=tarfile.USTAR_FORMAT) as out:
+                for member in source:
+                    if member.name.rsplit("/", 1)[-1] not in dropped:
+                        out.addfile(member, source.extractfile(member) if member.isfile() else None)
+        self.assertFalse(release.verified_tar(old, top, build.sums, build.manifest, published=True))
+        with self.assertRaisesRegex(release.ReleaseError, "missing archive members"):
+            release.verified_tar(old, top, build.sums, build.manifest, FAKE_LICENSES)
+        with self.assertRaisesRegex(release.ReleaseError, "missing archive members"):
+            release.verified_tar(half, top, build.sums, build.manifest, published=True)
+
+    def unattended(self, tag=TAG, extra=b"", publishing=False, committed=None):
+        """package() as the build step leaves a new tag: no committed file unless COMMITTED."""
+        label = self.work / TAG
+        if not label.exists():
+            self.fake_build()
+        (label / "libFake.so").write_bytes(extra or b"libFake.so")
+        lines = [f"{hashlib.sha256((label / name).read_bytes()).hexdigest()}  {name}\n"
+                 for name in (*release.TOOLS, "libFake.so")]
+        (label / "SHA256SUMS").write_text("".join(lines))
+        args = SimpleNamespace(tag=tag, work_dir=self.work / "out", replay_device_notes=False)
+        args.work_dir.mkdir(exist_ok=True)
+        licenses = committed if committed is not None else {
+            name: data for name, data in FAKE_LICENSES.items() if name != release.third_party_licenses.NAME}
+        with patch.object(release, "read_licenses", return_value=licenses), \
+                patch.dict(release.os.environ, {"BENCH_NOTICES_LOG": str(self.work / "notices.log")}), \
+                redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()) as err:
+            release.package(args, [release.read_build(label, TAG, TAG)], (), {TAG: release.CHECKED},
+                            publishing=publishing)
+        return err.getvalue()
+
+    def test_a_tag_without_its_file_is_packed_and_only_publishing_waits(self):
+        self.assertIn("publishing would wait for a person", self.unattended())
+        self.assertTrue((self.work / "out" / (release.archive_root(TAG) + ".tar.gz")).is_file())
+        self.assertFalse((self.work / "notices.log").exists())
+        with self.assertRaisesRegex(release.NoticesHeld, "could not write it"):
+            self.unattended(publishing=True)
+        line = (self.work / "notices.log").read_text()
+        self.assertRegex(line, rf"^\d{{4}}-\d\d-\d\d \d\d:\d\d:\d\d {TAG} waits: publishing needs a person: ")
+        self.assertEqual(line.count("\n"), 1)
+
+    def test_a_library_the_file_does_not_name_holds_publishing(self):
+        err = self.unattended(extra=b"external/a_new_library/src/x.cc", committed=FAKE_LICENSES)
+        self.assertIn("external/a_new_library", err)
+        with self.assertRaisesRegex(release.NoticesHeld, "external/a_new_library"):
+            self.unattended(extra=b"external/a_new_library/src/x.cc", committed=FAKE_LICENSES, publishing=True)
+
+    def test_the_builds_own_file_publishes_only_without_new_matter(self):
+        notices = release.third_party_licenses
+        root = self.work / "scripts/release_licenses"
+        def render(*parts):
+            return notices.render(TAG, [{"name": n, "version": "1", "licence": "MIT",
+                                         "files": [("LICENSE", text)]} for n, text in parts])
+        first = ("first", "Copyright (c) 2020 One\nPermission is hereby granted, free of charge\n")
+        (root / "v0.1.0").mkdir(parents=True)
+        (root / "v0.1.0" / notices.NAME).write_text(render(first))
+        build = SimpleNamespace(label="v0.2.0", directory=self.work, sums={}, facts={})
+        def holds(text):
+            return release.notice_holds("v0.2.0", {notices.NAME: text.encode()}, [build], self.work / "scripts")
+        with patch.object(release, "check_third_party"):
+            self.assertEqual(holds(render(first)), [])
+            self.assertEqual(holds(render(first, ("second", "another text\n"))), ["new components: second"])
+            grown = ("first", first[1] + "Copyright 2027 Two\nGNU GENERAL PUBLIC LICENSE\n")
+            self.assertEqual(holds(render(grown)),
+                             ["new licence kinds: GPL", "new copyright lines in: first"])
+            (root / "v0.1.0" / notices.NAME).unlink()
+            self.assertEqual(holds(render(first)), ["no earlier tag's file to compare with"])
+            (root / "v0.2.0").mkdir()
+            (root / "v0.2.0" / notices.NAME).write_text(render(first))
+            self.assertEqual(holds(render(grown)), [])  # a committed file was read by a person
+
+    def test_a_failed_write_of_the_file_does_not_stop_the_build(self):
+        built, scratch = self.work / "built", self.work / "scratch"
+        built.mkdir()
+        scratch.mkdir()
+        args = SimpleNamespace(tag=TAG)
+        def fail(command, **options):
+            (built / release.third_party_licenses.NAME).write_text("half")
+            return SimpleNamespace(returncode=2)
+        with patch.object(release.subprocess, "run", side_effect=fail), redirect_stdout(io.StringIO()), \
+                redirect_stderr(io.StringIO()) as err:
+            release.write_notices(args, self.work, scratch, self.work, built, {}, self.work / "notices.log")
+        self.assertIn("NOT written", err.getvalue())
+        self.assertFalse((built / release.third_party_licenses.NAME).exists())
+
+    def test_the_accelerator_notices_are_those_of_the_shipped_version(self):
+        digest = hashlib.sha256(b"accelerator").hexdigest()
+        (self.work / release.MAVEN_GPU).write_bytes(b"accelerator")
+        origin = (f"com.google.ai.edge.litert:litert-gpu:2.5.0 (Google Maven; AAR sha256 {digest}), its "
+                  f"{release.AAR_MEMBER}: the GPU accelerator that com.google.ai.edge.litertlm:litertlm-android:"
+                  f"{release.engine_version(TAG)} depends on")
+        build = SimpleNamespace(label=f"{TAG}-pregpu", directory=self.work, sums={release.MAVEN_GPU: digest},
+                                facts={"gpu_accelerator_file": f"{release.MAVEN_GPU} sha256 {digest} ({origin})"})
+
+        def licenses(version):
+            name = release.third_party_licenses.GPU_COMPONENT
+            text = release.third_party_licenses.render(TAG, [
+                {"name": name, "version": version, "licence": "Apache-2.0", "files": [("LICENSE", "a text\n")]}])
+            return {release.third_party_licenses.NAME: text.encode()}
+
+        release.check_third_party(licenses("2.5.0"), [build], TAG)
+        with self.assertRaisesRegex(release.ReleaseError, "litert-gpu 2.4.1; .*of 2.5.0"):
+            release.check_third_party(licenses("2.4.1"), [build], TAG)
+
+    def test_committed_licence_files_of_the_current_tag(self):
+        files = self.read_licenses("v0.21.0")
+        self.assertEqual(sorted(files), sorted(release.LICENSES))
 
     def test_existing_outputs_are_reused_or_refused(self):
         label, _ = self.fake_build()
@@ -327,9 +468,10 @@ class ReleaseDayTest(unittest.TestCase):
         for build in builds:
             (self.work / f"{build.label}.md").write_text(f"Checked {build.label}.\n")
 
-        def package(_args, prepared, _fixes, notes):
+        def package(_args, prepared, _fixes, notes, publishing=False):
+            self.assertEqual(publishing, len(existing) < len(builds))
             for build in prepared:
-                release.pack(build, work)
+                release.pack(build, work, FAKE_LICENSES)
                 (work / f"body.{build.label}.md").write_text(notes[build.label] + "\n")
 
         actions = []
@@ -376,6 +518,22 @@ class ReleaseDayTest(unittest.TestCase):
                 redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()) as stderr:
             result = release.main(argv)
         return result, actions, stderr.getvalue()
+
+    def test_a_held_publication_ends_with_its_own_code_and_creates_nothing(self):
+        for label in (TAG, TAG + "-pregpu"):
+            (self.work / f"{label}.md").write_text(f"Checked {label}.\n")
+        argv = [TAG, "--work-dir", str(self.work / "release"), "--from-built", str(self.work),
+                "--device-note-dir", str(self.work), "--publish"]
+        with patch.object(release, "release_exists", return_value=False), \
+                patch.object(release, "resolve_tag", return_value="1" * 40), \
+                patch.object(release, "read_pair", return_value=[]), \
+                patch.object(release, "publish_target", return_value="8" * 40), \
+                patch.object(release, "package", side_effect=release.NoticesHeld("NOTICES: waits")), \
+                patch.object(release, "publish_releases") as published, \
+                redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()) as stderr:
+            self.assertEqual(release.main(argv), release.NOTICES_HELD)
+        published.assert_not_called()
+        self.assertIn("NOTICES: waits", stderr.getvalue())
 
     def test_publish_rerun_checks_existing_pregpu_before_creating_cpu(self):
         gpu = TAG + "-pregpu"

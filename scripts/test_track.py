@@ -731,21 +731,21 @@ class Command(Case):
             _, out, _ = self.main(late["model"], "--place", "3", "--dry-run")
         self.assertRegex(out, f"cloud Android phones: place 3 of .*, and now no longer {last['name']}\n")
 
-    def test_android_phones_take_one_model_more_and_that_one_early(self):
+    def test_android_phones_take_gemma_early_and_the_galaxy_takes_two_more_models(self):
         """Gemma 4 E4B stands behind the others in the list and is taken second, on Android phones alone. The place that the command names
         has to bring a model into the week there too."""
         e4b = next(m for m in self.d["models"] if m["id"] == "gemma-4-e4b-it")
         e4b["week"] = {**model_list.week_plan(e4b), "order": 7, "first": 2, "only": ["android"]}
         five = list(FIRST[:5])
-        self.assertEqual([list(track.measured_first(self.d, w)) for w in track.CLOUD], [[five[0], "gemma-4-e4b-it", *five[1:]], five])
+        self.assertEqual([list(track.measured_first(self.d, w)) for w in track.CLOUD], [[five[0], "gemma-4-e4b-it", *five[1:]], five[:4]])
         with hub([]):
             waits, moved = (self.main("minicpm5-2b", *more, "--dry-run")[1] for more in ((), ("--place", "5")))
         self.assertRegex(waits, r"cloud Android phones: place 7 of \d+; a week measures the first 6, so give it a place: --place 5\n")
-        self.assertRegex(waits, r"cloud iPhones: place 6 of \d+; a week measures the first 5, so give it a place: --place 5\n")
+        self.assertRegex(waits, r"cloud iPhones: place 6 of \d+; a week measures the first 4, so give it a place: --place 4\n")
         out = next(m["name"] for m in self.d["models"] if m["id"] == five[4])
         self.assertRegex(moved, rf"cloud Android phones: place 6 of \d+; a week measures the first 6, and now no longer {out}; the Pixel 9 measures the "
-                                r"first 5, so not this one\n")
-        self.assertRegex(moved, rf"cloud iPhones: place 5 of \d+; a week measures the first 5, and now no longer {out}\n")
+                                r"first 4, so not this one\n")
+        self.assertRegex(moved, r"cloud iPhones: place 5 of \d+; a week measures the first 4, so give it a place: --place 4\n")
 
     def test_a_phone_whose_week_is_full_is_named(self):
         def nights(schedule, key):

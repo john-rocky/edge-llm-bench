@@ -31,7 +31,7 @@ with these.
 
 Cells: `matrices/dashboard-coreai-v1-ios.cells`, `matrices/dashboard-coreai-v1-mac.cells` (the
 dashboard model set × the 1K text task and the protocol 1024/256, each model's Core AI rows next to
-the same model's LiteRT-LM rows, so both arms run in one sitting on one build and one OS). Runners:
+the same model's LiteRT-LM rows, so both arms run in one session on one build and one OS). Runners:
 `scripts/bench_matrix_iphone.sh` (the app, `--yardstick-autorun`) and `scripts/bench_matrix_mac.sh`
 (the yardstick), both through `./bench matrix`.
 
@@ -326,7 +326,7 @@ xcrun devicectl device process launch --console --terminate-existing --device <u
   --task short-chat --runs 3 --context-tokens 2048 --coreai-native-benchmark 1024x256
 ```
 
-`--like` is a record of the same arm, model and device from the same sitting (the importer refuses
+`--like` is a record of the same arm, model and device from the same session (the importer refuses
 a LiteRT-LM record for Core AI lines and the reverse); `--launch-times` takes one UTC start per
 launch (the Mac runner's `CELL` line; the iPhone runner writes `<console>.launch_times`). Matrix
 rows: `./bench matrix matrices/dashboard-coreai-v1-<ios|mac>.cells --platform <iphone|mac>

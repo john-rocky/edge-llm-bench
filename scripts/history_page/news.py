@@ -37,7 +37,7 @@ from regression_watch import OTHER_FILE, diff_pct, link_previous, measured_besid
 from render_leaderboard import first_full_pass, headline_state, on_lab_phone, same_start, slowed_start
 from run_flags import told_words
 from standings import BETTER, METRICS, SPEEDS, as_measured, at_version, build_lines, build_pairs, build_rows, last_run, later_answers, loads_apart, mark_newest, mark_standing, order, order_of, why_empty
-from words import limit_of, number, shorter, size_of, too_few
+from words import day, limit_of, number, shorter, size_of, too_few
 
 JUDGED = ("decode_tps", "prefill_tps", "mem_peak_mb")   # regression_watch's three; the first token follows from them
 CALLED = ("slower", "faster")                            # verdicts that are a change; for memory: more, less
@@ -1002,15 +1002,40 @@ def _unlike(line, metric, last):
 NEW_WAY = "measured in a new way: "
 
 
+def _run_reason(old, new, found):
+    """What the runs tell us when the stamp gives no details about a change of app or pass."""
+    if found == ["the task is run in another way"] and all("-protocol-r" in (p.get("harness") or "") for p in (old, new)):
+        return "the test app was changed, and it measures in another way now"
+    if found == ["another pass of a launch counts"]:
+        return ("this time only first runs after a start gave a number" if new["regime"] == "cold" else "earlier only first runs after a start gave a number")
+    return ""
+
+
+def _unlike_runs(line, metric, last):
+    """The newest version against its own earlier runs, none of which was measured as the last one was (own_sessions holds sessions of `last` only):
+    a step from the last of them, with the verdict "unlike" and what changed since. None without an earlier number, or without one now."""
+    new = line["current"]
+    before = [p for p in line["points"] if p["engine"] == new["engine"] and p["sitting"] not in last and regression_value(p, metric)]
+    if not before or not regression_value(new, metric):
+        return None
+    old = before[-1]
+    why = why_unlike(line, old, new, metric)
+    return _step(old, new, metric, beside=False, same=True, times=1, verdict="unlike", limit=None, why=[why], news=True)
+
+
 def why_unlike(line, old, new, metric="decode_tps"):
-    """What keeps the numbers of two versions apart, whatever their size, or ''."""
+    """What keeps the numbers of two runs or versions apart, whatever their size, or ''."""
     if old["sha256"] and new["sha256"] and old["sha256"] != new["sha256"]:
         return OTHER_FILE
     if found := same_way.changes(old, new, metric):
+        if old["engine"] == new["engine"] and (why := _run_reason(old, new, found)):
+            return why
         return ("" if same_way.only_unknown(found) else NEW_WAY) + ". ".join(found)
     if found := same_way.reply_changes(old, new):
-        said = [(p, told_words(p["rows"]) or stamp) for p, stamp in ((new, found[1]), (old, found[0]))]     # over all its runs; the stamp names each one's session
-        return " and ".join(f"with {version_name(p['engine'])} {words}" for p, words in said if words)
+        names = (("in the last run,", f"in the run of {day(old['captured'], short=True)},") if old["engine"] == new["engine"] else
+                 (f"with {version_name(p['engine'])}" for p in (new, old)))
+        replies = (told_words(p["rows"]) or stamp for p, stamp in ((new, found[1]), (old, found[0])))
+        return " and ".join(f"{name} {words}" for name, words in zip(names, replies) if words)
     if same_start(line["platform"], line["arm"], old["a"], new["a"]):
         return ""
     then, now = (p["a"]["cpu_start_drops"] for p in (old, new))
@@ -1043,6 +1068,8 @@ def new_way(line, metric, last):
     if not before or any(p["sitting"] not in last for p in alike):
         return None
     found = same_way.changes(before[-1], new, metric)
+    if before[-1]["engine"] == new["engine"] and _run_reason(before[-1], new, found):
+        return None
     # across an update of the device's system alone both numbers are told (digest.ways_line)
     step = _step(before[-1], new, metric, beside=False, times=1, verdict="open", limit=None) if same_way.only_updated(found) else None
     return None if same_way.only_unknown(found) else {"metric": metric, "since": alike[0]["captured"], "found": found, "line": line, "step": step}
@@ -1207,7 +1234,8 @@ def changes(tables, last, subject=None):
     files  the model file is another one than before, and new, still, back and open do not have it: both numbers. Files that ran side by side
            are judged as versions are, and stand there. tell: another day, and it fell as far as `moved` asks
     few    two numbers that say nothing: too few runs to tell that one changed, or that it did not. A pair more than 5 % apart is in open
-    unlike the newest version cannot be compared with the one before it at all, whatever the numbers: why says what differs
+    unlike the newest version cannot be compared with the one before it at all, whatever the numbers: why says what differs. same: no earlier run of
+           the version itself was measured as the last one was (_unlike_runs), and the last run holds the number against nothing else either
     ways   the last run measured a number of the same version in a new way for the first time: since when, and what changed (new_way)
     updates  numbers whose version ran before an update of the device's system, too, and is compared with its runs since then only (since_update)
     gaps   the distance between two runtimes, where a new change moved it
@@ -1235,20 +1263,25 @@ def changes(tables, last, subject=None):
                     continue
                 out["unjudged"] += own and not too and _unjudged_moved(line, last)
                 for metric in JUDGED if own else SPEEDS:   # another runtime's memory is no news for the subject
-                    if not too and (way := new_way(line, metric, last)) and way["found"]:
-                        out["ways"].append({**way, "row": row, "runtime": runtime})
-                    if own and not too and _compared(line, metric) and (update := since_update(line, metric, last)):
-                        out["updates"].append({**update, "row": row, "runtime": runtime, "line": line})
                     fall = line["again"].get(metric) if own else None      # a fall of another runtime's speed is none for the worse
+                    way = None if too or (fall and not fall["past"]) else new_way(line, metric, last)
+                    update = since_update(line, metric, last) if own and not too and not way and _compared(line, metric) else None
+                    if way:
+                        out["ways"].append({**way, "row": row, "runtime": runtime})
+                    elif update:
+                        out["updates"].append({**update, "row": row, "runtime": runtime, "line": line})
                     held = own and not line["own"] and metric in line["again"] and regression_value(current, metric)     # None: its runs do not count
                     before = [p for p in own_sessions(line, metric) if p is not current] if held else []
                     short = None if fall or not before else _too_few(max(before, key=lambda p: len(_runs(p, metric))), current, metric, FALL_RUNS, beside=False, same=True)
-                    again = bool(before) and not short
+                    # Two sessions of this run alone cannot tell us whether a number changed since the previous run.
+                    earlier = any(p["sitting"] not in last for p in before)
+                    again = bool(before) and not short and (earlier or not (way or update))
                     if short:
                         out["few"].append({**short, "row": row, "runtime": runtime, "line": line, "worse": short["pct"] < 0, "tell": False})
                     out["again"], out["checked"] = out["again"] + again, out["checked"] + again
                     falls = bool(fall) and "back" not in fall and fall["news"] and (fall["verdict"] in CALLED or bool(fall["waits"]))
                     file = line["files"].get(metric)
+                    alone = held and not earlier and not fall and not file
                     for step in [*line["steps"][metric], *filter(None, [fall, file if file and file["beside"] else None])]:
                         waits = step["news"] and _told_now(step, own)
                         # an earlier run told somebody of it. What is told now in its place has the word, but the end of a loss is told besides
@@ -1262,7 +1295,9 @@ def changes(tables, last, subject=None):
                         if own and step.get("first_only"):
                             out["first_only"].append({**step["first_only"], "row": row, "runtime": runtime, "line": line, "worse": True})
                         if step["verdict"] == "unlike":
-                            out["unlike"].append(item)
+                            if not way and not update:
+                                out["unlike"].append(item)
+                            alone = False
                             continue
                         met = not line["own"] and step is not fall and step is not file and step.get("judged", True) and not step["past"] and not step.get("few")
                         if (few := step.get("few")) and not (step is file and file["fresh"]) and (step["past"] or step["verdict"] == "small"):
@@ -1270,6 +1305,7 @@ def changes(tables, last, subject=None):
                             out["open" if far else "few"].append({**few, "verdict": "open" if far else "small", "row": row, "runtime": runtime, "line": line,
                                                                   "worse": (few["pct"] < 0) == own, "tell": False})
                         out["compared"], out["checked"] = out["compared"] + met, out["checked"] + (met and own)
+                        alone = alone and not met and not few
                         if falls and step is not fall and not step["beside"] and step["verdict"] in CALLED and step["pct"] < 0:
                             continue        # it fell in this run: not "still" lower than on another day, and not told twice
                         if ends:
@@ -1290,6 +1326,9 @@ def changes(tables, last, subject=None):
                         out["files"].append({**file, "why": [*few.get("why", ()), *file["why"]], "need": few.get("need"), "row": row, "runtime": runtime, "line": line,
                                              "worse": (file["pct"] < 0) == own,
                                              "tell": own and not file["beside"] and bool(file.get("waits")) and file["pct"] < 0})
+                    if alone and not way and not update and (step := _unlike_runs(line, metric, last)):
+                        out["unlike"].append({**step, "row": row, "runtime": runtime, "line": line, "worse": step["pct"] < 0, "tell": False})
+                        out["again"], out["checked"] = out["again"] - again, out["checked"] - again      # it met a session of the same run only
                     step = line["moved"].get(metric) if own else None
                     if step and not any(s["news"] and (s["verdict"] in CALLED or s.get("waits")) and (s["pct"] < 0) == (step["pct"] < 0)
                                         for s in (*line["steps"][metric], *([fall] if fall and fall.get("recovered") else []))):

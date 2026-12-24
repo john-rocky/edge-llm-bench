@@ -1964,7 +1964,7 @@ def week_table(d: dict, where: str) -> str:
     for j in filter(lambda j: j["second"], got["jobs"]):
         lines += ["", f"# --- {j['name']} again, {j['second']['note']}",
                   "#   A second job, on the first Android phone of a week alone: followed from release to release, not ranked between runtimes,",
-                  "#   and the first to be left out when a week would pass its cost limit",
+                  "#   left out of an ordinary default week (docs/cloud-week.md, What it costs)",
                   *(["#   pair=: two files of this model, the older one first"] if any(" pair=" in row for row in j["second"]["rows"]) else []),
                   *j["second"]["rows"]]
     lines += ["", "# Not in this list yet:"] + [f"#   {x['name']}: {x['reason']}" for x in got["not_yet"]]

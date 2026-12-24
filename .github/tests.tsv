@@ -25,6 +25,7 @@ weekly-job-selftest	5	python scripts/test_rows_too_large.py	a row above the size
 weekly-job-selftest	5	python scripts/test_rows_without_file.py	a row whose model file is not here is left out, the rest of its list stands (no device, no network)
 cells-valid	4	python scripts/test_hash_ddp_serials.py	phone serials are stored as their hash
 cells-valid	5	python scripts/test_every_test_runs.py	the table of tests and the check that every test file is in it
+cells-valid	1	python scripts/test_ask_again.py	when to ask for a runner again (made-up GitHub replies)
 cells-valid	2	python scripts/test_newer_files.py	a newer file of a model beside the older one (a made-up Hub answer, no network)
 leaderboard-check	3	python scripts/test_render_rules.py	the rules of the tables: which runs count, and when one runtime is called faster
 leaderboard-check	4	python scripts/test_run_flags.py	how a run ended: every flag a runner can write has its line in the table
@@ -152,6 +153,7 @@ macos-selftest	13	bash scripts/test_engine_clock.sh	the first token of a later p
 macos-selftest	10	bash scripts/test_mlx_native_prefill.sh "$RUNNER_TEMP/mlx-swift-lm"	how MLX cuts a prompt into chunks (Swift compiler; no tensors, no model)
 macos-selftest	2	bash ios/ddp/test_launch.sh	the iPhone app's lab harness with stand-ins (it needs a Swift compiler and says so where there is none)
 release-day-selftest	2	python scripts/test_release_litert_lm_android.py	the Android build of a LiteRT-LM release
+release-day-selftest	2	python scripts/test_third_party_licenses.py	the third-party notices of the Android archives
 release-day-selftest	1	python scripts/test_release_watch.py	which runtimes have a newer release, and where it is looked for (made-up answers; no network)
 release-day-selftest	1	python scripts/test_check_again.py	which lines of the table of fastest forms have to be checked again (made-up releases and pages; no network)
 weekly-job-selftest	120	python scripts/version_trigger_selftest.py	a request to move a pin, from the release to the patch

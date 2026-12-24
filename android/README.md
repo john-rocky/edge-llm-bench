@@ -365,29 +365,41 @@ adb shell "cd $E && sha256sum litert_lm_main litert_lm_advanced_main *.so"   # a
 
 The official onnxruntime-genai 0.17.0 release AAR is CPU-only and ships no
 `libonnxruntime.so` (GenAI dlopens it from `ORT_LIB_PATH`), so its runtime dir on
-the phone, `/data/local/tmp/llmbench/ortgenai-0.17.0-p2/`, holds the AAR's
-`libonnxruntime-genai.so` and `libmat.so`, Maven onnxruntime-android 1.30.0's
+the phone, `/data/local/tmp/llmbench/ortgenai-0.17.0-p2-ort1.32.0/`, holds the AAR's
+`libonnxruntime-genai.so` and `libmat.so`, Maven onnxruntime-android 1.32.0's
 `libonnxruntime.so`, the harness driver `ortgenai_run`
 (`android/ortgenai/ortgenai_run.cpp`: one or more passes per process, the model
 folder's chat template, greedy, EOS or the budget) and the upstream
 `model_benchmark`. `android/ortgenai/build_android.sh` fetches both AARs and the
-upstream sources by sha256 and builds into `android/bin/ortgenai-0.17.0-p2/`
+upstream sources by sha256 and builds into `android/bin/ortgenai-0.17.0-p2-ort1.32.0/`
 (gitignored; `MANIFEST.txt`).
 
 ```bash
-android/ortgenai/build_android.sh                  # NDK; -> android/bin/ortgenai-0.17.0-p2/
-O=/data/local/tmp/llmbench/ortgenai-0.17.0-p2
+android/ortgenai/build_android.sh                  # NDK; -> android/bin/ortgenai-0.17.0-p2-ort1.32.0/
+O=/data/local/tmp/llmbench/ortgenai-0.17.0-p2-ort1.32.0
 adb shell mkdir -p $O
-(cd android/bin/ortgenai-0.17.0-p2 && adb push libonnxruntime-genai.so libmat.so libonnxruntime.so ortgenai_run model_benchmark $O/)
+(cd android/bin/ortgenai-0.17.0-p2-ort1.32.0 && adb push libonnxruntime-genai.so libmat.so libonnxruntime.so ortgenai_run model_benchmark $O/)
 adb shell chmod +x $O/ortgenai_run $O/model_benchmark
 ```
 
 The dashboard job's evening step sends the folder by itself when a phone lacks it and `android/bin/` has it. A folder on a phone is
 never written over, so a changed program comes with a new folder name (`run_cell.ORTGENAI_FOLDER`; `ortgenai/`, without a version,
-held the programs of the records with one pass a launch).
+held the programs of the records with one pass a launch, and `ortgenai-0.17.0-p2/` ONNX Runtime 1.30.0).
+
+From ONNX Runtime 1.30.0 to 1.32.0 (2026-12-25) one file changed, `libonnxruntime.so`. A host that has the folder of 1.30.0 makes
+the new one without the NDK; the evening step compares every file with the pin before it sends the folder:
+
+```bash
+A=android/bin/ortgenai-0.17.0-p2
+B=$A-ort1.32.0
+mkdir -p $B
+cp $A/libonnxruntime-genai.so $A/libmat.so $A/ortgenai_run $A/model_benchmark $B/
+curl -fLO https://repo1.maven.org/maven2/com/microsoft/onnxruntime/onnxruntime-android/1.32.0/onnxruntime-android-1.32.0.aar
+unzip -o -j onnxruntime-android-1.32.0.aar jni/arm64-v8a/libonnxruntime.so -d $B
+```
 
 The witness reads `$O/ortgenai_run` and the three libraries beside it against
-`android/engine-pins.json` "onnxruntime-genai" "0.17.0" (a library that is not the
+`android/engine-pins.json` "onnxruntime-genai" "0.17.0-ort1.32.0" (a library that is not the
 pin's stamps `unknown`), and the runner starts the engine with
 `LD_LIBRARY_PATH=$O ORT_LIB_PATH=$O/libonnxruntime.so ORT_DISABLE_TELEMETRY=1`
 (`ortgenai_run` refuses to run without the last one). The model is a GenAI folder

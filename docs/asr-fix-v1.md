@@ -24,7 +24,7 @@ by the encoded length and caps the symbols per frame (max_symbols 10).
 - **Runs.** `l4f` = CPU, tdt_fix true, S4 back to back (sustained). `b-l4f` / `b-l5f` = CPU / GPU,
   tdt_fix true, S32 under the burst pacing and cap rule of asr-burst-v1. `b-l3f` = NPU, the app's
   5 s entry (its file compiled ahead of time for SM8850), tdt_fix true, burst: S32 only after its
-  first 10 rows (`smoke10`) pass a text gate set before the run (WER ≤ 36.25 % over those rows).
+  first 10 rows (`smoke10`) pass a text check fixed before the run (WER ≤ 36.25 % over those rows).
   `b-l4` = CPU, tdt_fix false, the first 20 rows of S16, burst: the control that this build without
   the fix gives the text the app's decoder gave in earlier rounds.
 - **Numbers.** WER (Open ASR Leaderboard normalizer, corpus, `tools/omni-eval/score.py`), S / D / I,

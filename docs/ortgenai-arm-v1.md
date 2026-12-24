@@ -35,27 +35,27 @@ published route for them was found (not verified beyond that check).
   (`provenance.engineLibraries`); `engineArtifact` = the GenAI dylib's sha256.
 - Android: the release `onnxruntime-genai-android-0.17.0.aar`
   (`libonnxruntime-genai.so`, and `libmat.so`, the telemetry SDK it links) and
-  Maven `com.microsoft.onnxruntime:onnxruntime-android:1.30.0`
+  Maven `com.microsoft.onnxruntime:onnxruntime-android:1.32.0` (1.30.0 before 2026-12-25)
   (`libonnxruntime.so`, which the AAR does not ship: GenAI dlopens it from
   `ORT_LIB_PATH`), both fetched by sha256 in `android/ortgenai/build_android.sh`,
   which also builds the harness driver `ortgenai_run` and the upstream
   `model_benchmark`. Pins: `android/engine-pins.json` "onnxruntime-genai"
-  "0.17.0" — `ortgenai_run` and the three libraries are the witness; a library
+  "0.17.0-ort1.32.0" — `ortgenai_run` and the three libraries are the witness; a library
   that is not the pin's stamps `unknown`. Device layout: `android/README.md`.
 - The pinned `ortgenai_run` is built from main's `android/ortgenai/ortgenai_run.cpp` (`ortgenai_run_source_sha256`) by
   `android/ortgenai/build_android.sh` on a Linux host with NDK 29.0.13113456 (`ANDROID_NDK_HOME`; the script's default is the
-  newest NDK installed), in the folder `ortgenai-0.17.0-p2`. Records of one pass a launch ran 4e74dad3…, the source of
+  newest NDK installed), in the folder `ortgenai-0.17.0-p2-ort1.32.0` (`ortgenai-0.17.0-p2` with ONNX Runtime 1.30.0). Records of one pass a launch ran 4e74dad3…, the source of
   commit f44b573, in the folder `ortgenai`.
   On a Linux host the same NDK gives the same code and constants
   (`.text`, `.rodata`, `.data.rel.ro`); the file differs, among others in `.comment`.
-- `ORTGENAI_ORT_VERSION` picks the ONNX Runtime the script fetches: 1.30.0 (the
-  default and the pin) or 1.32.0, whose files go to
-  `android/bin/ortgenai-0.17.0-p2-ort1.32.0/`. `ortgenai_run` and `model_benchmark` come
+- `ORTGENAI_ORT_VERSION` picks the ONNX Runtime the script fetches: 1.32.0 (the
+  default and the pin, into `android/bin/ortgenai-0.17.0-p2-ort1.32.0/`) or 1.30.0 (the pin
+  before, into `android/bin/ortgenai-0.17.0-p2/`). `ortgenai_run` and `model_benchmark` come
   out as the same bytes with either: they link GenAI's library only.
 - iPhone: the release `onnxruntime-genai-ios-0.17.0.zip` (XCFramework; sha256 in
   `environment.lock.json`), vendored by `ios/BenchmarkApp/scripts/fetch_ortgenai_xcframework.sh`.
   The ios-arm64 framework is a dynamic library that carries ONNX Runtime — 1.26.0, as its
-  `OrtGetApiBase` reports at run time (2026-10-08), where the Mac and Android arms load 1.30.0 —
+  `OrtGetApiBase` reports at run time (2026-10-08), where the Mac arm loads 1.30.0 and the Android arm 1.32.0 —
   and the 1DS telemetry SDK (no separate ORT library); `engineVersion` = "onnxruntime-genai 0.17.0 (release
   ios xcframework)", `engineArtifact` = the zip's and the ios-arm64 binary's sha256
   (`stamp_engine_pins.sh`). "iPhone" below.
@@ -384,10 +384,10 @@ The dashboard rows keep the engine default (the flash path on): the arm is
 measured as the released libraries behave (`official-sdk`), and the workaround
 is a process environment variable, not a session option. A row measured with
 the workaround would be a different arm and is not added. ONNX Runtime 1.31.0
-(2026-10-09) and later carry the fix. This arm is still on 1.30.0, and the S26
-cells have not been measured again on a release with it. Until then the S26 1K
-cells show the speed of the released library, and each says that this release
-reads a long prompt too slowly (`known_low` in `scripts/render_leaderboard.py`).
+(2026-10-09) and later carry the fix, and this arm runs 1.32.0 since 2026-12-25.
+A 1K cell that was measured on 1.30.0 shows the speed of that release until it is
+measured again, and says that this release reads a long prompt too slowly
+(`known_low` in `scripts/render_leaderboard.py`).
 A 50 s prefill at full load drops the CPU clock ceiling below the cpu-cap-rule
 line within a few seconds; a run with a long input counts all the same
 (`methodology/fairness-rules.md` §13).
@@ -397,7 +397,7 @@ Re-measured on 2026-10-09 with the upstream fix,
 (merged into main as `40a7167d`; in ONNX Runtime 1.31.0 of 2026-10-09 and
 later): `libonnxruntime.so`
 built from v1.30.0 plus the PR's commit, every other file of the runtime
-directory the same bytes, each form beside the release library in one sitting
+directory the same bytes, each form beside the release library in one session
 and one run. The 1,024-token prefill takes 2.2 s instead of 27.8 s, and the 1K
 task's 1,338-token prefill 3.1 s instead of 41.2 s. With the fix the flash path
 still prefills 11-19 % slower than with `ORT_GQA_DISABLE_FLASH_ATTENTION=1`, and
@@ -405,6 +405,11 @@ decodes 256 tokens at 55.5 tok/s against 23.9. Without flash, the two libraries
 prefill within 2.5 % of each other and give bit-identical logits. Records:
 `results/raw/2026-10-09-ortgenai-33202-rebench-s26-android/` (`summary.json`,
 `logits_summary.json`; the raw logits stay out of the repo).
+
+Since 2026-12-25 the Android arm runs ONNX Runtime 1.32.0 (released 2026-11-13), which holds this fix; 1.31.0 was the first
+release with it. ONNX Runtime GenAI (0.17.0) and the two tools are the same files as before, and the engine still runs at its
+defaults, without the variable. Rows measured before that day name 1.30.0 in their engine version and are measured again on
+1.32.0. The Mac (1.30.0) and the iPhone (1.26.0, inside the release framework) are not changed by this.
 
 ## Status
 

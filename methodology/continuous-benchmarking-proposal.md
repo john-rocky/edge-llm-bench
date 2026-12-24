@@ -49,7 +49,7 @@ ran both, and a number of another day lower or higher. The anchor row decides wh
 
 - **Anchor-normalize**: report each cell as (cell ÷ same-session anchor). Alert when the
   *normalized* value moves > N σ of its history (start: 3 trial-σ, tune on data).
-- **Quality gates are absolute**: GSM8K on pinned `evaldata/gsm8k_test.jsonl` with the
+- **Quality checks are absolute**: GSM8K on pinned `evaldata/gsm8k_test.jsonl` with the
   in-repo harness; alert on any drop > 2 points at n=100. Cheap tripwire tier: the 9-item
   on-device quality task per nightly run (it caught the shipped-CQ4 collapse in one run).
 - **Artifact identity is part of the record**: HF revision hashes + engine commit pins

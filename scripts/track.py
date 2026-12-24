@@ -55,6 +55,7 @@ import model_files  # noqa: E402
 import model_list  # noqa: E402
 import prefetch_models  # noqa: E402
 import validate_cells  # noqa: E402
+from cloud_week.settings import DEFAULTS, NOT_MEASURED  # noqa: E402
 from pin_bump import PUBLIC_INDEX  # noqa: E402
 
 ROOT = model_list.ROOT
@@ -65,10 +66,10 @@ MLX = ("mlx-lm==0.32.2", "mlx[cpu]")   # what the stored records of MLX files on
 TRIES = 2                      # files of one runtime that are asked for one set before a person looks
 FASTER = 1.2                   # so many times as fast is a difference; less is within what four short replies vary from run to run
 BITS_WORD = re.compile(r"(?<![a-z0-9])(?:int|wi|w|q)([248])(?!\d)", re.I)    # int8, wi4, q8 in a file's name or on its card
-MEASURED = {"android": 6, "ios": 5}    # how many models of the list a cloud week measures unless its settings say otherwise
+MEASURED = {"android": DEFAULTS["models"]["android"], "ios": DEFAULTS["models"]["iphone"]}    # how many models of the list a cloud week measures unless its settings say otherwise
 WEEKS = {"android": "cloud Android phones", "ios": "cloud iPhones", "mac": "a Mac's own week"}
 CLOUD = ("android", "ios")
-FEWER = {"Pixel 9": 5}               # of the cloud Android phones this one measures fewer
+FEWER = {"Pixel 9": DEFAULTS["models"]["tokay-35"]}               # of the cloud Android phones this one measures fewer
 FIRST = (f"the first {MEASURED['android']} on {WEEKS['android']} ({', '.join(f'{n} on the {phone}' for phone, n in FEWER.items())}) and "
          f"the first {MEASURED['ios']} on {WEEKS['ios']}")
 SETTINGS, NEWEST = "cloud-week.json", "new_models"    # the file of a cloud week and a Mac's week, and its word for "the newest list"
@@ -700,7 +701,8 @@ def standing(d: dict, m: dict, written: bool, before: dict | None = None) -> lis
                                                               if not why or "over this" in why else why))
     for where, what in WEEKS.items():
         week = model_list.week(where, d)
-        at = next((n for n, j in enumerate(model_list.as_taken(d, where, week["jobs"]), 1) if j["model"] == m["id"]), None)
+        jobs = model_list.as_taken(d, where, week["jobs"])
+        at = next((n for n, j in enumerate(jobs, 1) if j["model"] == m["id"]), None)
         if at is None:
             out.append(f"{what}: not in the list: " + next(x["reason"] for x in week["not_yet"] if x["model"] == m["id"]))
         else:
@@ -711,8 +713,16 @@ def standing(d: dict, m: dict, written: bool, before: dict | None = None) -> lis
                 now = measured_first(d, where)
                 gone = [name for i, name in measured_first(before, where).items() if i not in now]
                 more = f"; a week measures the first {MEASURED[where]}, and now no longer {', '.join(gone)}" if gone else ""
+            if where == "ios" and at > MEASURED[where]:
+                omitted = NOT_MEASURED.get(("iPhone 16 Pro", jobs[at - 1]["label"]))
+                if omitted:
+                    more += f". The iPhone 16 Pro skips {omitted[0]} because {omitted[1]}."
             if where == "android":
-                more += "".join(f"; the {phone} measures the first {n}, so not this one" for phone, n in FEWER.items() if n < at <= MEASURED[where])
+                for phone, n in FEWER.items():
+                    if n < at <= MEASURED[where]:
+                        more += f"; the {phone} measures the first {n}"
+                        omitted = NOT_MEASURED.get((phone, jobs[at - 1]["label"]))
+                        more += f". It skips {omitted[0]} because {omitted[1]}." if omitted else ", so not this one"
             out.append(f"{what}: place {at} of {len(week['jobs'])}{more}")
     return out
 
@@ -892,7 +902,7 @@ def show(d: dict) -> None:
     for m in here:
         cells = (runs[m["id"]].get(h, "-").removeprefix("place ") for h in heads)
         print(f"{m['base']:{wide}}  " + "  ".join(f"{c:>{len(h)}}" for c, h in zip(cells, heads)).rstrip())
-    print(f"\nThe first three columns are places: a cloud week measures {FIRST} unless its settings say otherwise, a Mac's "
+    print(f"\nThe first three columns are places: an ordinary cloud week measures {FIRST} unless its settings say otherwise, a Mac's "
           "week goes down the list as long as its time lasts.\nThe phones and the Mac also run lists written by hand, which are not in "
           f"this table: {model_list.SCHEDULE.relative_to(ROOT)} names them.")
     if waiting := len(order) - len(here):
@@ -970,7 +980,7 @@ def own_list(path: Path, on: bool) -> int:
     path.write_text(text if same else json.dumps(want, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(whose_list(path))
     if on:
-        print(f"  models that the bench adds reach your weeks only when you update this checkout; a week measures {FIRST} "
+        print(f"  models that the bench adds reach your weeks only when you update this checkout; an ordinary week measures {FIRST} "
               "unless its settings say otherwise: ./bench track --list")
         print(f"  a workflow measures the list at the commit whose sha it names, so it has to name one of your own repository: docs/cloud-week.md")
     print(f"  to undo: ./bench track --own-list {'off' if on else 'on'}{again}")

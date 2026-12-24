@@ -116,7 +116,7 @@ class Results:
                 table.writerow(dict(row, source="results/raw/" + row["source"].split("results/raw/")[-1]))
 
     def record(self, arm, version, decode, prompt, at, task=HEAD, memory=900.0, sha="", start_mhz=3600.0, model="", bits="", build="", source=None, gpu=None,
-               first_step=None, way="", **conditions):
+               first_step=None, way="", stamp="fixture+llama-bench-d", **conditions):
         self.count += 1
         cold = conditions.pop("cold", False)
         repo, name, label = FILES[next(k for k in FILES if arm.startswith(k))]
@@ -137,7 +137,7 @@ class Results:
                 "task": task, "timestamp": at, "device": {**PHONE, "serialSha256": "0" * 64},
                 "conditions": {"contextTokens": 2048, "cpuMaxFreqMHz": clock, "engineCommand": f"./{arm} --fixture" + " -t 4" * arm.startswith(("llama.cpp", "executorch")), "protocolFlags": [], **conditions},
                 "metrics": {"decodeTokensPerSecond": decode, "promptTokensPerSecond": prompt, "firstTokenLatencyMS": asked / prompt * 1000,
-                            "promptTokenCount": asked, "generatedTokenCount": given, "coldRun": cold, "harnessStamp": "fixture+llama-bench-d" + way,
+                            "promptTokenCount": asked, "generatedTokenCount": given, "coldRun": cold, "harnessStamp": stamp + way,
                             "memoryMedianResidentMB": memory, "memoryPeakResidentMB": memory, **held,
                             **({"firstStepMS": first_step} if first_step else {})}}
 
@@ -371,6 +371,34 @@ class HistoryPage(unittest.TestCase):
             patch = unittest.mock.patch.object(news.changed, name, lambda *where, value=value: value)
             patch.start()
             self.addCleanup(patch.stop)
+
+    def test_a_phone_that_takes_fewer_models_has_a_reason_for_each_one(self):
+        import track
+        from cloud_week import settings
+
+        models = track.model_list.load()
+        phones = json.loads((track.ROOT / "android/ddp/devices.json").read_text())
+        guide = (track.ROOT / "docs/cloud-week.md").read_text()
+        for device in settings.DEFAULTS["devices"]:
+            iphone = settings.kind_of(device) == "iphone"
+            jobs = track.jobs_of(models, "ios" if iphone else "android")
+            phone = "iPhone 16 Pro" if iphone else phones[device]["display"]
+            count = settings.models_of(settings.DEFAULTS, device)
+            for job in jobs[count:5 if iphone else settings.DEFAULTS["models"]["android"]]:
+                label = job["label"]
+                self.assertIn((phone, label), settings.NOT_MEASURED)
+                name, why = settings.NOT_MEASURED[phone, label]
+                self.assertTrue(why.strip(), (phone, label))
+                self.assertTrue(any(all(x in line for x in (name, phone, why)) for line in guide.splitlines()))
+                model = next(m for m in models["models"] if m["id"] == job["model"])
+                self.assertTrue(any(all(x in line for x in (name, phone, why)) for line in track.standing(models, model, False)))
+                self.fresh()
+                self.results.session("2026-12-23", [("litert-lm-cpu", "v0.21.0", 40, 400)], run="0001",
+                                     phone={**PHONE, "modelIdentifier": phone, "ddp": {"deviceId": device}},
+                                     device=device, device_name=phone, device_identifier=f"{phone} (DDP {device})", list={"later": [label], "omitted": "Raise dollars_per_week."})
+                page = self.page()
+                self.assertIn(f"{name} was not measured this week because {why}.", page)
+                self.assertEqual(page.count("Raise dollars_per_week."), 1)
 
     def test_a_row_that_is_not_measured_again_keeps_its_numbers(self):
         """Its reason stands under the reply speed; no number, order or count moves."""
@@ -2157,7 +2185,7 @@ class HistoryPage(unittest.TestCase):
         import digest
         self.lab_phone()
         self.pair_that_fell()
-        lines = {"change_line": lambda data, items, word: f"[{word}]", "unlike_line": lambda data: "[unlike]", "versions": lambda data: "[versions]",
+        lines = {"change_line": lambda data, items, word: f"[{word}]", "unlike_line": lambda data, same=False: "" if same else "[unlike]", "versions": lambda data: "[versions]",
                  "not_run": lambda data: "[missing]", "by_runtime": lambda data, items: "[names]"}
         with unittest.mock.patch.multiple(digest, **lines):
             text = self.digest("--link", "[link]")[0]
@@ -2250,6 +2278,111 @@ class HistoryPage(unittest.TestCase):
         self.results.session("2026-12-30", [("litert-lm-gpu", "v0.21.0", 80, 1000, {"sha": "b" * 64})], run="0003")
         self.assertNotIn("Not comparable", self.digest()[0])       # it stays another file: said once in the text
         self.assertIn("Not comparable with v0.20.0", self.page())
+
+    def app_week(self, number, prompt, *stamp, day="", runs=3):
+        """A week of an iPhone, with two files on LiteRT-LM and two on llama.cpp. stamp: what the test app adds to the stamp of LiteRT-LM's rows."""
+        phone, app = {"modelIdentifier": "iPhone17,1", "systemName": "iOS", "systemVersion": "18.3 (Build 22D63)", "ddp": {"deviceId": "iphone16pro"}}, "2026-07-30-protocol-r4"
+        rows = [(arm, version, decode, speed, {"model": model, "stamp": app + "".join(said)}) for model in ("Qwen3-0.6B", "Qwen3-1.7B")
+                for arm, version, decode, speed, said in (("litert-lm", "v0.21.0", 40, prompt, stamp), ("llama.cpp", "b13368", 30, 900, ()))]
+        day = day or str(datetime.date(2026, 12, 16) + datetime.timedelta(days=7 * number))
+        name = self.results.session(day, rows, run=f"{number:04d}", runs=runs, phone=phone, device="iphone16pro", device_name="iPhone 16 Pro", platform="ios",
+                                    device_identifier="iPhone17,1")
+        os.rename(*(os.path.join(self.results.path, "raw", one) for one in (name, f"{day}-cloud-week-iphone16pro-ios")))
+        return self.digest()
+
+    def test_the_app_names_the_pass_when_the_stamp_says_which_one_counts(self):
+        self.subject = ()
+        self.app_week(1, 1300)
+        text, changes = self.app_week(2, 910, judge.prompt_clock.ONE_ENGINE)
+        said = "What counts is a pass after a full one in the same program"
+        for shown in (text, self.changed_part(self.page())):
+            self.assertEqual(shown.count(said), 1, shown)
+            self.assertIn("othing changed among the numbers that could be compared", shown)
+            self.assertNotIn("Not comparable with earlier runs", shown)
+        self.assertEqual([len(changes[key]) for key in ("new_way", "not_comparable", "cells", "open")], [6, 0, 0, 0])
+
+    def test_numbers_of_a_new_test_app_are_not_called_unchanged(self):
+        """The first week with an app that measures LiteRT-LM in another way: its prompt speed is 30 % lower, and no earlier run can say whether that is
+        a fall. Only the other runtime's numbers were compared, and only of those "nothing changed" is said."""
+        one, row, self.subject = "+new-app", "LiteRT-LM v0.21.0 on the iPhone 16 Pro (cloud), GPU", ()
+        why = "the test app was changed, and it measures in another way now"
+        self.app_week(1, 1300)
+        text, changes = self.app_week(2, 910, one)
+        self.assertEqual((changes["cells"], changes["open"], changes["tell"], changes["changed"]), ([], [], False, False), text)
+        self.assertIn(": nothing changed among the numbers that could be compared (4 comparisons with earlier runs of the same version). "
+                      f"Not comparable with earlier runs: {row}, 4 numbers: {why}.", text)
+        self.assertEqual({(c["runtime"], c["metric"], c["before"]["value"], c["now"]["value"], c["measured"], *c["why_open"]) for c in changes["not_comparable"]},
+                         {("LiteRT-LM", metric, before, now, "one version, run after run", why) for metric, before, now in (("decode_tps", 40, 40), ("prefill_tps", 1300, 910))})
+        page = self.page()
+        self.assertIn("<b>Nothing changed among the numbers that could be compared.</b> (4 comparisons with earlier runs of the same version)", page)
+        self.assertIn("4 numbers could not be compared with earlier runs of the same version</a>", page)
+        self.assertIn(f"<h3>Not comparable with earlier runs of the same version: 4</h3><ul><li>Not comparable with earlier runs: {row}: {why}. "
+                      "4 numbers: Qwen 3 0.6B and Qwen 3 1.7B.</li></ul>", page)
+        self.assertNotIn("the version before", page.split('<section id="changed">')[1].split("Not comparable")[1])
+        # told from one runtime's side: nothing of it was compared, or nothing is to be said of the other one's
+        self.assertIn(f"No number of LiteRT-LM could be compared with an earlier one. Not comparable with earlier runs: {row}, 4 numbers: {why}.",
+                      self.digest("--subject", "litert-lm")[0])
+        self.assertIn("othing changed (4 comparisons with earlier runs of the same version).", self.digest("--subject", "llama.cpp")[0])
+        # the next week is compared with this one
+        text, changes = self.app_week(3, 910, one)
+        self.assertIn(": nothing changed (8 comparisons with earlier runs of the same version).", text)
+        self.assertEqual(changes["not_comparable"], [])
+        text = self.app_week(4, 637, one)[0]       # and a fall is seen again
+        self.assertIn("Not decided yet: 30 % lower in one session", text)
+
+    def test_two_sessions_of_a_new_test_app_in_one_run(self):
+        """They agree with each other, and that says nothing about the runs before them. Where they do not, that is told, and once. Nor does one of
+        them that is too short to tell hide the change."""
+        self.subject = ()
+        first, both = self.results, {"decode_tps", "prefill_tps"}
+        for prompt, runs, says, metrics in (
+                (910, 3, "nothing changed among the numbers that could be compared (4 comparisons with earlier runs of the same version). ", both),
+                (637, 3, "Not decided yet: 30 % lower in one session", {"decode_tps"}), (910, 1, "Cannot tell for 2 numbers of LiteRT-LM", both)):
+            for stamp in ("+new-app", judge.prompt_clock.ONE_ENGINE):
+                with self.subTest(prompt=prompt, runs=runs, stamp=stamp):
+                    self.results = Results(tempfile.mkdtemp(dir=os.path.dirname(first.path)))
+                    self.app_week(1, 1300)
+                    self.app_week(2, 910, stamp, day="2026-12-28", runs=runs)
+                    text, changes = self.app_week(2, prompt, stamp)
+                    self.assertIn(says, text)
+                    if stamp == "+new-app":
+                        self.assertIn(f"Not comparable with earlier runs: LiteRT-LM v0.21.0 on the iPhone 16 Pro (cloud), GPU, {2 * len(metrics)} numbers: the test app", text)
+                        self.assertEqual({c["metric"] for c in changes["not_comparable"]}, metrics, text)
+                        self.assertEqual(changes["new_way"], [])
+                    else:
+                        self.assertEqual(text.count("Measured in a new way since 28 December 2026"), 1, text)
+                        self.assertEqual({c["metric"] for c in changes["new_way"]}, metrics | {"mem_peak_mb"}, text)
+                        self.assertEqual(changes["not_comparable"], [])
+
+    def test_only_the_first_runs_after_a_start_gave_a_number(self):
+        """Older records can tell which runs counted without naming the pass of a launch."""
+        warm = {"engine": "v1.4.0", "sha256": "", "regime": "warm"}
+        cold = {**warm, "regime": "cold"}
+        self.assertEqual(news.why_unlike({}, warm, cold), "this time only first runs after a start gave a number")
+        self.assertEqual(news.why_unlike({}, cold, warm), "earlier only first runs after a start gave a number")
+
+    def test_what_changed_between_two_runs_of_one_version(self):
+        """Why no earlier run can say whether a number moved, and when that is not said."""
+        gpu, other, self.subject = ("litert-lm-gpu", "v0.21.0", 100, 1000), ("llama.cpp-gpu", "b13500", 80, 800), ()
+        older = ("litert-lm-gpu", "v0.20.0", 100, 1000, {"stamp": "fixture-2"})
+        for options, reason, *more in (({"stamp": "fixture-2"}, "No longer: the reply is timed after the prompt."),
+                                       ({"stamp": "fixture-2"}, "No longer: the reply is timed after the prompt.", older),
+                                       ({"task": "native-benchmark-3072x256"}, None),
+                                       ({"promptVersion": "2"}, "The text of the task is another one."),
+                                       ({"cold": True}, "What counts is the first pass of a new program"),
+                                       ({"protocolFlags": ["text-repetition-loop"]}, "in the last run, the reply repeats itself")):
+            self.results = Results(tempfile.mkdtemp(dir=os.path.dirname(self.results.path)))
+            self.results.session("2026-12-16", [gpu, other], run="0001")
+            self.results.session("2026-12-23", [(*gpu, options), *more, other], run="0002")
+            text, changes = self.digest()
+            self.assertEqual(bool(changes["not_comparable"]), "protocolFlags" in options, text)
+            self.assertEqual(bool(changes["new_way"]), bool(reason) and "protocolFlags" not in options, text)
+            if reason:
+                for shown in (text, self.changed_part(self.page())):
+                    self.assertIn("othing changed among the numbers that could be compared", shown)
+                    self.assertEqual(shown.count(reason), 1, shown)
+                if changes["not_comparable"]:
+                    self.assertIn(f"Not comparable with earlier runs: LiteRT-LM v0.21.0 on the Galaxy S26 (cloud), GPU, 2 numbers: {reason}.", text)
 
     def files(self, *weeks, limit=5.0, names=(), runs=3):
         """One runtime version with a model file that changes: weeks = ({the first letter of a file: decode}). Of two in one week the older one has
@@ -2467,6 +2600,14 @@ class HistoryPage(unittest.TestCase):
         self.assertNotIn("before", text)
         self.assertNotIn("New versions", text + self.page())
 
+    def test_the_name_of_onnx_runtime_holds_both_of_its_versions(self):
+        from names import version_name
+        text = "onnxruntime-genai 0.17.0 (release aar) + onnxruntime-android {} (Maven)".format
+        for engine, name in ((text("1.30.0"), "1.30.0 with GenAI 0.17.0"), (text("1.32.0"), "1.32.0 with GenAI 0.17.0"),
+                             ("onnxruntime-genai 0.17.1 + onnxruntime 1.30.0 + onnxruntime-ep-webgpu 0.4.0", "1.30.0 with GenAI 0.17.1"),
+                             ("onnxruntime-genai 0.17.0 (release ios xcframework)", "GenAI 0.17.0")):
+            self.assertEqual(version_name(engine), name)
+
     def test_one_version_in_two_spellings_is_one_and_a_development_build_is_no_version_before(self):
         head, npu = {"model": "Other-1B"}, "litert-lm-npu"
         self.results.session("2026-12-16", [("litert-lm-gpu", "v1.4.0", 100, 1000), (npu, "1.4.0", 200, 3000), ("llama.cpp-gpu", "main-abc", 80, 800, head)], run="0001")
@@ -2676,7 +2817,7 @@ class HistoryPage(unittest.TestCase):
         page = self.page()
         self.assertIn("6 numbers moved by more than 5 %, but cannot be decided</a>: 6 for the worse, 0 for the better.", page)
         self.assertIn("Not decided: 6. More than 5 % apart, but the runs do not allow a verdict; 6 for the worse, 0 for the better", page)
-        lines = {"change_line": lambda data, items, word: f"[{word}]", "own_lines": lambda data: ["[one]", "[other]"], "unlike_line": lambda data: "[unlike]",
+        lines = {"change_line": lambda data, items, word: f"[{word}]", "own_lines": lambda data: ["[one]", "[other]"], "unlike_line": lambda data, same=False: "" if same else "[unlike]",
                  "versions": lambda data: "[versions]", "not_run": lambda data: "[missing]"}
         with unittest.mock.patch.multiple(digest, **lines):
             text = self.digest("--link", "[link]")[0]
@@ -2805,7 +2946,7 @@ class HistoryPage(unittest.TestCase):
         import digest
         self.pair_of_a_list("2026-12-23", "0001")
         lines = {"change_line": lambda data, items, word: f"[{word}]", "confirmed_line": lambda data: "[confirmed]", "failed_line": lambda data, tell: "[failed]",
-                 "own_lines": lambda data: ["[one]", "[other]"], "unlike_line": lambda data: "[unlike]", "back_line": lambda data: "[back]",
+                 "own_lines": lambda data: ["[one]", "[other]"], "unlike_line": lambda data, same=False: "" if same else "[unlike]", "back_line": lambda data: "[back]",
                  "versions": lambda data: "[versions]", "not_run": lambda data: "[missing]", "first_line": lambda data, short=False: "[first]"}
         for change in (lines["change_line"], lambda data, items, word: "[worse]" if word == "worse" else ""):
             with unittest.mock.patch.multiple(digest, **{**lines, "change_line": change}):
@@ -5081,7 +5222,8 @@ class HistoryPage(unittest.TestCase):
         page = self.page()
         earlier = page.split("All measurements of this file:")[1].split("</table>")[0].split("<tr>")
         self.assertEqual(["the reply repeats itself" in row for row in earlier if ">19.0<" in row or ">20.0<" in row], [False, True])
-        self.assertEqual(page.count("the reply repeats itself"), 2)     # the table and the chart, not the newest number
+        # the table, the chart, and why the newest number is compared with nothing; not the newest number itself
+        self.assertEqual((page.count("the reply repeats itself"), page.count(": in the run of 16 Dec, the reply repeats itself. 2 numbers: ")), (3, 1))
 
     def test_a_lab_phone_that_holds_its_clock_down_has_numbers(self):
         """Its CPU runs count, with the mark and the fall; on a phone of one's own the 15 % line leaves them out."""

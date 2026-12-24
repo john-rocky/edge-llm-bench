@@ -244,7 +244,7 @@
               "cells": "matrices/dashboard-ortgenai-v1-android-ort.cells",
               "min_free_gb": 4,
               "timeout_hours": 1,
-              "_doc": "ONNX Runtime GenAI, the two Qwen3 short-chat cells, as on the S26 (since 2026-12-23), its own tagged session (-ort). The runner is in /data/local/tmp/llmbench/ortgenai-0.17.0-p2/ (android/README.md): the evening step sends the folder, and the job leaves the rows out while it is not there (side_build_tools)."
+              "_doc": "ONNX Runtime GenAI, the two Qwen3 short-chat cells, as on the S26 (since 2026-12-23), its own tagged session (-ort). The runner is in /data/local/tmp/llmbench/ortgenai-0.17.0-p2-ort1.32.0/ (android/README.md): the evening step sends the folder, and the job leaves the rows out while it is not there (side_build_tools)."
             }
           ]
         },

@@ -7,9 +7,9 @@
 #   mac     backend=cpu    -> onnxruntime-genai-cpu     pip onnxruntime-genai 0.17.1 + onnxruntime 1.30.0
 #           backend=webgpu -> onnxruntime-genai-webgpu  + onnxruntime-ep-webgpu 0.4.0 (plugin EP, Dawn on Metal)
 #           scripts/ortgenai_mac.py in its venv (ORTGENAI_PYTHON, default ~/.venvs/ortgenai-0.17.1)
-#   android backend=cpu    -> onnxruntime-genai-cpu     release AAR 0.17.0 + Maven onnxruntime-android 1.30.0
-#           (android/engine-pins.json "onnxruntime-genai" "0.17.0"; the AAR is CPU-only), ortgenai_run in
-#           /data/local/tmp/llmbench/ortgenai-0.17.0-p2/ (android/README.md)
+#   android backend=cpu    -> onnxruntime-genai-cpu     release AAR 0.17.0 + Maven onnxruntime-android 1.32.0
+#           (android/engine-pins.json "onnxruntime-genai" "0.17.0-ort1.32.0"; the AAR is CPU-only), ortgenai_run in
+#           /data/local/tmp/llmbench/ortgenai-0.17.0-p2-ort1.32.0/ (android/README.md)
 #   ios     backend=cpu    -> onnxruntime-genai-cpu     release XCFramework 0.17.0 (CPU-only), the app's
 #           ONNXRuntimeGenAIRuntime (ios/BenchmarkApp/scripts/fetch_ortgenai_xcframework.sh); the app
 #           fetches each folder at the commit in its catalog (ModelCatalog.onnxRuntimeGenAIRevisions =

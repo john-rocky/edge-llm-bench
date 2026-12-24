@@ -1,0 +1,12 @@
+{
+ "name": "Files by Intel in XNNPACK",
+ "version": "as in XNNPACK 3d9b1d60035b59d6808abe82ca1ae5bfc05df5a0",
+ "source": "https://github.com/google/XNNPACK/tree/3d9b1d60035b59d6808abe82ca1ae5bfc05df5a0/src/qs8-vprelu",
+ "licence": "BSD-3-Clause",
+ "found": "litert_lm_advanced_main, litert_lm_main",
+ "when": {
+  "tags": [
+   "v0.21.0"
+  ]
+ }
+}

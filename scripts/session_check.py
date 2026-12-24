@@ -1778,7 +1778,7 @@ class Check:
         # matches the rows that name none
         mfile = model_file_of(items[0][1])
         # a task's text can change under its id (prompts/text/versions.tsv: the 1K task on 2026-10-19):
-        # the history of another text is not this cell's either, so the first sitting of a new version
+        # the history of another text is not this cell's either, so the first sitting with a new version
         # reads "no history" (a note); a record that names no version matches the rows that name none
         pver = prompt_version_of(items[0][1]) or ""
         for (hplat, heng, hrt, hmodel, htask, hfile, hver), rows in hist.items():
