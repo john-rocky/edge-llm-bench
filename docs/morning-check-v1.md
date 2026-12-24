@@ -374,7 +374,8 @@ watches the other. What neither sees is a computer that is off; GitHub does (nex
 
 ## From outside: is the computer alive?
 
-GitHub looks twice a day, at 04:07 and 12:07 UTC. The workflow
+GitHub looks twice a day, at 04:07 and 12:07 UTC. It starts such runs when it has room, sometimes hours later; what a late
+look calls red does not change, because the ages are counted from the times in the file it reads. The workflow
 [still measuring](https://github.com/john-rocky/edge-llm-bench/actions/workflows/still-measuring.yml) reads the small file this
 computer leaves on the branch `heartbeat` (when the check last ended, whether its call to a person could be sent, when a night
 last began) and the dates of the newest records on main. It is red too when only the computer itself still brings records and no
