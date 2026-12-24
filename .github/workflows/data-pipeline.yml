@@ -472,6 +472,12 @@ jobs:
       - name: every capture of the Mac runner holds its mark (stand-in drivers and mark helper; no Mac program, no model, no network)
         if: ${{ !cancelled() }}
         run: python scripts/test_mac_marks.py
+      - name: two Mac programs in one session, the pinned release and a new one (stand-in programs and release index; no Mac program, no model, no network)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_mac_beside.py
+      - name: the Mac program with a newer MLX Swift, built beside the pinned one (the real build script with a stand-in Xcode; no Mac, no network)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_build_mac_beside.py
       # end of the tests
 
   apple-driver-selftest:

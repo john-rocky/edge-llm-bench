@@ -2256,8 +2256,10 @@ def generate():
             continue
         latest_stamp = max(latest_stamp, (r["timestamp"] or "")[:10])
         plat = r.get("platform") or "?"
-        label = beside_label(r, plat, beside)
-        if label == r["runtime"] and is_beside_capture(plat, label, r["model_id"], r["task"], r.get("source")):
+        marked = is_beside_capture(plat, r["runtime"], r["model_id"], r["task"], r.get("source"))
+        # on the Mac the capture's name says it: the pin can move to a release that a beside= line still names
+        label = r["runtime"] if plat == "mac" and not marked else beside_label(r, plat, beside)
+        if label == r["runtime"] and marked:
             continue    # measured beside the pinned release by a line that is gone, or left out on this device
         tree.setdefault((plat, r["device"]), {}) \
             .setdefault(logical_model(r["model_id"]), {}) \

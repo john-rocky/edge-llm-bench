@@ -38,6 +38,9 @@ done
 grep -Fqs "public func initializeForBenchmark" "$REPO/ios/BenchmarkApp/Vendored/LiteRT-LM/swift/Engine.swift" || {
   echo "Vendored/LiteRT-LM is without patches/litert-lm-swift-engine-benchmark-public.patch — run ios/BenchmarkApp/scripts/bootstrap.sh first" >&2; exit 1; }
 ( cd "$REPO/ios/BenchmarkApp" && xcodegen generate >/dev/null )
+# What of this repository goes into the program, for BUILD.json beside it. The build goes on without it: only a pair of
+# two programs with two MLX versions (scripts/mac_beside.py) needs it.
+CODE="$(python3 "$REPO/scripts/mac_build.py" code)" || CODE=""
 # ARCHS=arm64: Release otherwise also builds the x86_64 slice of every package,
 # and CoreML-LLM uses Float16, which does not exist on x86_64 macOS.
 # The grep is display-only; the build verdict is xcodebuild's own exit code —
@@ -57,4 +60,9 @@ grep -E "BUILD (SUCCEEDED|FAILED)" "$LOG" | sort -u
 rm -f "$LOG"
 [ -x "$YS" ] || { echo "build produced no binary at $YS" >&2; exit 1; }
 cp "$REPO/ios/BenchmarkApp/Vendored/engine-pins.json" "$(dirname "$YS")/engine-pins.json"
+# which mlx-swift it was built with: the versions file names mlx-swift-lm's commit only (scripts/mac_beside.py reads this)
+RESOLVED="$REPO/ios/BenchmarkApp/BenchmarkApp.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
+[ ! -f "$RESOLVED" ] || cp "$RESOLVED" "$(dirname "$YS")/Package.resolved"
+[ -z "$CODE" ] || python3 "$REPO/scripts/mac_build.py" witness "$YS" --code "$CODE" ||
+  echo "no BUILD.json: this program cannot be one side of a pair of two MLX versions" >&2
 echo "$YS"

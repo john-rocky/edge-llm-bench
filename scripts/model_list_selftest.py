@@ -850,6 +850,7 @@ def rung_cases_on(d: dict) -> None:
         schedule.write_text(json.dumps({"devices": {"m4max": {"platform": "mac", "parts": [
             {"tag": "k", "cells": part.name, "rungs": [rung.name]}]}}}))
         running = ["mac llama.cpp model short-chat",
+                   "mac llama.cpp model short-chat beside=b13400",
                    "mac mlx-swift model short-chat exclude-on=another-mac:reason",
                    "mac mlx-swift model2 short-chat exclude-on=other,m4max:reason",
                    "mac executorch model short-chat backend=mlx",
@@ -857,8 +858,8 @@ def rung_cases_on(d: dict) -> None:
                    "mac executorch model short-chat backend=mlx beside=v1.7.0"]
         skipped = ["mac llama.cpp excluded short-chat exclude=reason",
                    "mac llama.cpp manual short-chat manual=1",
-                   "mac llama.cpp model short-chat beside=b13368",
-                   "mac litert-lm model short-chat beside=v0.21.0"]
+                   "mac core-ai model short-chat beside=1.0",
+                   "mac apple-fm model short-chat beside=1.0"]
         part.write_text("\n".join([ml.MAC_ANCHOR, *running, *skipped]) + "\n")
         for row in skipped:
             rung.write_text("\n".join([*running, row, ml.MAC_ANCHOR]) + "\n")

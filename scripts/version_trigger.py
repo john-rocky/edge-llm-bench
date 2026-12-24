@@ -28,15 +28,19 @@ import time
 
 sys.dont_write_bytecode = True
 
+import bench_setup
 import dashboard_plan
 import hold_eta
 import litert_weekly_pin
+import mac_build
 import pin_bump
+import mac_program
 import pin_watch
 from release_manifest import read_json, require, write_json
 from render_dashboard import arm_of
 import side_build_fetch
-from validate_cells import BESIDE_TAG, ENDURANCE_TASK, beside_builds, cell_key, is_release, parse_exclude_on, parse_line
+from validate_cells import (BESIDE_TAG, ENDURANCE_TASK, MAC_BESIDE_PROGRAMS, beside_builds, cell_key, is_release, mac_pair_errors,
+                            parse_exclude_on, parse_line)
 from run_windows_matrix import LLAMA_FLAVOR, native_counts
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -52,6 +56,12 @@ PHONES = ("s26", "pixel11pro", "pixel8a")
 PINS = "android/engine-pins.json"
 # the registries of the machines whose lists name a release only when its program is on record
 PROGRAM_PINS = ("windows/engine-pins.json", "ops/linux-engines.json")
+MAC_PINS = "ops/beside-pins.json"
+# Lines of a newer LiteRT-LM, llama.cpp or MLX Swift release on the Mac: off. They go in once the dashboard's page keeps every
+# capture named ..._beside<tag> out of the pinned release's cells and out of its history. Before that, one such line puts the
+# new release's numbers in the pinned one's place, and the page's own check then stops the page of every device.
+# `run --mac-pairs` switches them on for that run.
+MAC_PAIRS = False
 NOTHING_TO_RUN = 11     # run's exit code when every newer release it found has no line to run and no pin to move
 WEEK_NIGHTS = 7
 # A run with lines beside still ends in its night when it starts this much late: without it a phone that is taken for
@@ -60,6 +70,7 @@ LATE_START_S = 900
 WORK_NAME, REQUEST_NAME, OWNED = "version-trigger-", ".request-", "run.lock"      # a run's folders, and the mark in the first
 FORCED_TASK = "native-benchmark-1024x256"
 STRESS = "stress"    # the tag of a phone's stress list in schedule.json: a list of settings of its own, not of the table's
+MAC_NATIVE_LIST = re.compile(r"(^|/)dashboard-native-v1-mac\.cells$")    # the Mac's 1,024 / 256 rows, a part of its week
 NO_TIME = "no-time-in-the-week"    # exclude-on= reason of a line beside on a phone whose week does not hold it
 NO_FILE = "release-without-this-phones-file"      # and on a phone whose file of the release is not in the registry
 NOT_NAMED = "new-release-not-measured-on-this-phone"    # and on a phone that the request leaves out (--on)
@@ -314,6 +325,42 @@ def at_least(runtime, tag, version):
         return tag == version
 
 
+def mac_versions(lock):
+    """{runtime: the release the Mac's pinned program has} of environment.lock.json."""
+    arms = lock.get("arms", {})
+    mac = lambda arm: arms.get(arm, {}).get("mac") or {}
+    return {"litert-lm": mac("litert-lm").get("tag"),
+            "llama.cpp": mac("llama.cpp").get("tag") or arms.get("llama.cpp", {}).get("tag"),
+            "mlx-swift": mac("mlx-swift-lm").get("mlx_swift")}
+
+
+def mac_program_options(root, name, runtime, model, task, opts, version, lock):
+    """twin_options for a Mac line of the yardstick: its twin runs a second program (scripts/mac_beside.py), published for
+    LiteRT-LM, built on this Mac and named in ops/beside-pins.json for MLX Swift, either for llama.cpp."""
+    if name == "mlx-swift-lm":
+        return None, "a Mac program is chosen by its mlx-swift release; mlx-swift-lm has only a commit in releases/index.json"
+    if not MAC_PAIRS:
+        return None, "pairs on the Mac are switched off (MAC_PAIRS in scripts/version_trigger.py)"
+    pin = mac_versions(lock)[runtime]
+    if not pin or at_least(name, pin, version):
+        return None, f"the Mac's pinned program already has {pin}" if pin else "no pinned release for the Mac to compare with"
+    wrong = mac_pair_errors(runtime, model, task, {**opts, "beside": version}, (runtime, model, task, opts))
+    if wrong:
+        return None, wrong[0]
+    if mac_program.registered(version, root):
+        return {"beside": version}, None
+    try:
+        if runtime == "mlx-swift":      # compiled into the program: only one from the pinned program's own code will do
+            raise ValueError
+        mac_program.beside_archive(runtime, version, root)
+    except (OSError, ValueError, KeyError) as exc:
+        if runtime in mac_program.OWN_BUILDS:
+            return None, (f"no Mac program with {'MLX Swift' if runtime == 'mlx-swift' else runtime} {version} yet "
+                          f"(scripts/build_mac_beside.py {version} builds it)")
+        return None, f"{exc}: run this again when the Mac program is published"
+    return {"beside": version}, None
+
+
 def windows_program(registry, runtime, backend, tag):
     """The entry of windows/engine-pins.json that a Windows row of this backend runs at this release, or None."""
     entries = registry.get(runtime, {})
@@ -431,9 +478,10 @@ def twin_options(platform, runtime, model, task, opts, version, android, beside,
         label = phone_builds(runtime, opts, None, version, pin)[1]
         return {"engine-build": label, "beside": version}, None
     if platform == "mac":
+        if RUNTIMES.get(runtime) in MAC_BESIDE_PROGRAMS:
+            return {"beside": version}, None    # when a published program has it: mac_program_options
         if runtime != "executorch":
-            return None, ("the Mac runner takes beside= for executorch lines only; "
-                          "this line gets the new release with the pin move")
+            return None, "no beside= support for this runtime on the Mac; this line gets the new release with the pin move"
         entry = beside.get("executorch", {}).get(version)
         if not isinstance(entry, dict) or entry.get("engine_version", version) != version:
             return None, f"no runners for {version} in ops/beside-pins.json"
@@ -489,6 +537,26 @@ def phone_tables(schedule):
     whole = {schedule["cells"], *(entry["cells"] for phone in phones for entry in phone.get("split", []))}
     return whole, {entry["cells"] for phone in phones for entry in phone.get("extra_cells", [])
                    if entry.get("tag") != STRESS} - whole
+
+
+def mac_tables(schedule):
+    """The Mac's lists that take pairs of two programs: the 1,024 / 256 list and the weekly table, whole, in its parts and
+    in their rungs. Any other part with a set of its own (followed models, long contexts, same bits, Core AI) gets the
+    new release with the pin move."""
+    parts = [part for device in schedule["devices"].values() if device["platform"] == "mac"
+             for part in device.get("parts", []) if "own_set" not in part or MAC_NATIVE_LIST.search(part["cells"])]
+    return {schedule["cells"], *(file for part in parts for file in (part["cells"], *part.get("rungs", [])))}
+
+
+def older_twin(line, following, name, version):
+    """Is the next line this Mac line's twin with an earlier release? A pinned line has one twin: the new one's place."""
+    try:
+        platform, runtime, model, task, opts = parse_line(following)
+        old = parse_line(line)
+    except ValueError:
+        return False
+    return ((platform, runtime, model, task) == old[:4] and "beside" in opts and not at_least(name, opts["beside"], version)
+            and {k: v for k, v in opts.items() if k != "beside"} == {k: v for k, v in old[4].items() if k != "anchor"})
 
 
 def named_on(root, names):
@@ -582,7 +650,7 @@ def queue_twins(root, runtime, version, pinned, day, logs, lengths=None, out_on=
     indexed = {platform for platform, *_ in pin_watch.WEEKLY.values()}      # the release index says who has it; of the others it knows nothing
     require(BESIDE_TAG.fullmatch(version), f"invalid beside tag: {version}")
     devices, schedule = weekly_files(root), read_json(root / pin_watch.SCHEDULE)
-    whole, forced = phone_tables(schedule)
+    (whole, forced), macs = phone_tables(schedule), mac_tables(schedule)
     models = {key: device.get("identifier") for key, device in schedule["devices"].items() if device["platform"] == "android"}
     phone_lists = defaultdict(set)
     for key in models:
@@ -621,10 +689,14 @@ def queue_twins(root, runtime, version, pinned, day, logs, lengths=None, out_on=
                                            [models[key] for key in sorted(runs)], linux, windows if mornings else None)
             if platform == "windows" and not mornings and windows_program(windows, runtime, opts.get("backend"), version):
                 reason = "the Windows PC's release mornings are off, and its weekday has no time for a second release (ops/dashboard-v1/schedule.json)"
+            program = platform == "mac" and RUNTIMES[runtime] in MAC_BESIDE_PROGRAMS
+            if options and program:
+                options, reason = mac_program_options(root, runtime, RUNTIMES[runtime], model, task, opts, version, lock)
             if have is not None and platform in indexed and platform not in have and (options or reason.startswith("no side build ")):
                 options, reason = None, "the release is not out for this platform yet"
-            if options and platform == "android" and file not in whole and (
-                    file not in forced or task != FORCED_TASK and not gpu_line(runtime, opts)):
+            if options and (platform == "android" and file not in whole and (
+                    file not in forced or task != FORCED_TASK and not gpu_line(runtime, opts))
+                            or program and file not in macs):
                 options, reason = None, "a line that gets the new release with the pin move"
             if options and gpu_line(runtime, opts) and not any(
                     takes_beside(schedule, key, runtime, model, opts) for key, device in schedule["devices"].items() if device["platform"] == "android"):
@@ -668,7 +740,7 @@ def queue_twins(root, runtime, version, pinned, day, logs, lengths=None, out_on=
             "in the same set of runs as the pinned line before it (docs/dashboard-cells-v1.md, "
             f'"A newer release beside the pinned row"); the pinned line stays on {pinned}.')
     for file, found in twins.items():
-        raw_lines, output, queued = list(sources[file]), [], 0
+        raw_lines, output, queued, replaced = list(sources[file]), [], 0, None
         for number, (there, reasons, late) in ((n, a) for (name, n), a in again.items() if name == file):
             cell = found[number][1], parse_line(found[number][0])[4].get("engine-build")
             if kept.get(cell):
@@ -677,6 +749,8 @@ def queue_twins(root, runtime, version, pinned, day, logs, lengths=None, out_on=
         # an earlier round's note in this file speaks for the new lines too
         noted = any(map(beside_note(version).match, raw_lines))
         for number, raw in enumerate(raw_lines):
+            if number == replaced:
+                continue    # the twin with an earlier release: the new one stands in its place
             twin, cell, _ = found.get(number, (None, None, None))
             if twin is None:
                 output.append(raw)
@@ -692,6 +766,9 @@ def queue_twins(root, runtime, version, pinned, day, logs, lengths=None, out_on=
             if out:
                 before = [opts["exclude-on"]] if "exclude-on" in opts else []       # another phone's reason stays its own
                 twin = twin_of(twin, {"exclude-on": ";".join([*before, *out])})
+            if platform == "mac" and number + 1 < len(raw_lines) and older_twin(
+                    raw.partition("#")[0].strip(), raw_lines[number + 1].partition("#")[0].strip(), runtime, version):
+                replaced = number + 1
             ending = raw[len(raw.rstrip("\r\n")):]
             separator = ending or ("\r\n" if "\r\n" in raw_lines[0] else "\n")
             if not queued and not noted:
@@ -740,9 +817,10 @@ def queue_in_place(root, runtime, version, *more, over=(), on=None):
             (root / file).write_bytes(data)
 
 
-def device_steps(version, devices, twinned, phones):
+def device_steps(version, devices, twinned, phones, runtime="executorch", built=False):
     """What a person does for each device so that the beside lines can run, and when: the Android phones get their
-    builds from the evening step of the weekly job (docs/dashboard-recurring-job-v1.md, section 13)."""
+    builds from the evening step of the weekly job (docs/dashboard-recurring-job-v1.md, section 13). BUILT: the Mac's program
+    is one that scripts/build_mac_beside.py built."""
     steps = []
     builds = {}
     for key, phone in phones.items():
@@ -764,7 +842,18 @@ def device_steps(version, devices, twinned, phones):
                      "A file the phone has already run this week runs there again from Monday")
     macs = sorted({device for file in twinned.get("mac", ()) for device in devices[file]
                    if device != "(all, page)"})
-    if macs:
+    if macs and (built or runtime == "mlx-swift"):
+        steps.append(f"Mac ({', '.join(macs)}), after the push: nothing by hand on the Mac that built the program with "
+                     f"{version}. It lies in .build/beside/ of the checkout that ran scripts/build_mac_beside.py; every other "
+                     f"checkout that measures runs that command once. Each pair runs in turns "
+                     "(docs/dashboard-cells-v1.md, \"Two Mac programs in one session\"). A pair that cannot count is a line of "
+                     "the campaign's BESIDE.txt and holds nothing up")
+    elif macs and RUNTIMES.get(runtime) in MAC_BESIDE_PROGRAMS:
+        steps.append(f"Mac ({', '.join(macs)}), after the push: nothing by hand. The session downloads the published Mac "
+                     f"program with {version} before its first line (./bench setup mac --beside {version} does it earlier) and "
+                     "runs each pair in turns (docs/dashboard-cells-v1.md, \"Two Mac programs in one session\"). "
+                     "A pair that cannot count is a line of the campaign's BESIDE.txt and holds nothing up")
+    elif macs:
         steps.append(f"Mac ({', '.join(macs)}), before the push: stage the {version} runners at "
                      f".build/executorch-{version}[-<backend>]/ with the SHA-256 that ops/beside-pins.json records")
     return steps
@@ -1495,6 +1584,22 @@ def llama_files(root, on=None):
     return needed
 
 
+def record_mac_program(root, scratch, request):
+    """Enter the Mac program with this release of MLX Swift or llama.cpp that was built in ROOT (scripts/build_mac_beside.py)
+    into the scratch checkout's ops/beside-pins.json. Without one no line gets a pair, but for a published llama.cpp program,
+    and the reason stands with the lines."""
+    path, version, runtime = scratch / MAC_PINS, request["version"], request["runtime"]
+    if runtime not in mac_program.OWN_BUILDS or not MAC_PAIRS or not path.exists():
+        return
+    whole = [said for folder, said in mac_program.own_builds(version, root) if not bench_setup.damaged(folder, mac_build.FILES)]
+    if whole and not mac_program.registered(version, scratch):
+        import build_mac_beside     # here: it brings release_watch along, which nothing else of this program needs
+        build_mac_beside.register(scratch, whole[0])
+        name = "MLX Swift" if runtime == "mlx-swift" else runtime
+        request["mac_program"] = (f"built on this Mac from {whole[0]['commit'][:9]} by scripts/build_mac_beside.py, SHA-256 "
+                                  f"{whole[0]['program_sha256']}, beside the pinned one with {name} {whole[0]['pinned'][runtime]}")
+
+
 def nothing_to_run(runtime, platforms):
     """Why no line runs a release beside the pin, in one line: how many lines each reason keeps out."""
     lines = sum(stats["lines"] for stats in platforms.values())
@@ -1527,6 +1632,8 @@ def summary(folder, request, destination):
     if request.get("no_ndk_build"):
         lines.append(f"{PINS} has no NDK build number for {', '.join(request['no_ndk_build'])}: what compares two releases "
                      "by how they were built cannot place them.")
+    if request.get("mac_program"):
+        lines.append(f"Its Mac program: {request['mac_program']}.")
     if request["litert_platforms"]:
         lines.append("Release platforms: " + ", ".join(request.get("out_on") or request["litert_platforms"]) + ".")
     if request.get("out_on"):
@@ -1612,13 +1719,15 @@ def prepare_request(args, root, base, runtime, row, index, upstream, folder, des
         write_json(folder / "index.json", index)
         request["index_sha256"] = digest(folder / "index.json")
     record_builds(args, scratch, folder, request, directory)
+    record_mac_program(root, scratch, request)
     programs = record_programs(scratch, runtime, args.programs) if args.programs else []
     (platforms, files, devices, twinned, phones), over = queue_in_place(
         scratch, runtime, version, pinned, args.date, root / "logs/dashboard-job",
         read_json(args.lengths) if args.lengths else None, out_on, over=args.over, on=named_on(scratch, args.on) if args.on else None)
     beside = dict(patch=None, sha256=None, twins=sum(files.values()), files=files, devices=devices, **({"over": over} if over else {}),
                   tree=None, validator=dict(rc=None, output=""), phones=phones,
-                  device_steps=device_steps(version, devices, twinned, phones))
+                  device_steps=device_steps(version, devices, twinned, phones, runtime,
+                                            bool(mac_program.registered(version, scratch))))
     beside_commit = base
     if not files:
         if request.get("record_rc"):
@@ -1630,7 +1739,7 @@ def prepare_request(args, root, base, runtime, row, index, upstream, folder, des
         changed = sorted({*files, *(over or {}).get("files", ())})
         rc, output = command_output([sys.executable, "-B", "scripts/validate_cells.py", *changed], scratch)
         beside["validator"] = dict(rc=rc, output=output)
-        git(scratch, "add", "--", "android/engine-pins.json", *programs, *changed)
+        git(scratch, "add", "--", *(file for file in (PINS, MAC_PINS) if (scratch / file).exists()), *programs, *changed)
         beside_commit = commit(scratch, f"Queue {runtime} {version} beside twins")
         beside.update(patch="beside.patch", tree=revision(scratch, f"{beside_commit}^{{tree}}"),
                       sha256=save_patch(scratch, folder, "beside.patch", base, beside_commit))
@@ -1924,6 +2033,7 @@ def main(argv=None):
     runner.add_argument("--no-checks", action="store_true")
     runner.add_argument("--at-once", type=int, default=1, metavar="N",
                         help="how many steps of the checks run at the same time, over the two or three trees together (default 1)")
+    runner.add_argument("--mac-pairs", action="store_true", help="give the Mac's lines their pairs (MAC_PAIRS above)")
     runner.add_argument("--only", choices=RUNTIMES)
     runner.add_argument("--on", action="append", metavar="PLATFORM[:PHONE]",
                         help="lines for this platform alone (android, ios, mac, windows, linux), or for one phone (android:s26); can be repeated")
@@ -1952,6 +2062,8 @@ def main(argv=None):
     applier.add_argument("--checkout", type=Path, required=True)
     applier.add_argument("--part", choices=("beside", "move"), required=True)
     args = parser.parse_args(argv)
+    global MAC_PAIRS
+    MAC_PAIRS = MAC_PAIRS or getattr(args, "mac_pairs", False)
     # Every git call names its repository; an inherited GIT_DIR, GIT_WORK_TREE or GIT_INDEX_FILE would
     # send the scratch checkout's commands (and the checks' steps) into the caller's repository.
     for name in set(LOCAL_GIT_VARIABLES) | set(subprocess.run(

@@ -1510,6 +1510,79 @@ def pins_taken_cases(tmp, hist):
         ok(found == (set() if good else {"engine-stamp", "pin-drift"}), f"pins {what}: {sorted(found) or 'no pin rule'}")
 
 
+def pair_cases(tmp, raw, hist):
+    print("--- beside-pair: a new release's half of a two-program pair, and nothing of it in the pinned cell")
+    new, model = "b999999", LLAMA_MODEL
+    cells = os.path.join(tmp, "pair.cells")
+    row = f"mac llama.cpp {model} short-chat"
+    with open(cells, "w") as fh:
+        fh.write(f"{row}\n{row} beside={new}\n")
+    pinned = cell("llama.cpp", model, LLAMA)
+    name = jsonl_of(pinned)[:-len(".jsonl")] + f"_beside{new}.jsonl"
+    a = anchor_dir(raw, "2099-01-11-dashboard-v1-m4max-anchor-mac")
+    p = payload_dir(raw, "2099-01-11-dashboard-v1-m4max-mac", os.path.basename(a), records=pinned, cells=cells)
+
+    def judge(records, entry=None, **over):
+        """The payload with this capture of the new release and this pair in its list."""
+        write_jsonl(p, name, records)
+        pair = {"runtime": "llama.cpp", "model": model, "task": "short-chat", "tag": new, "pinned": LLAMA, "counts": True,
+                "capture": name, "changePct": {"decode": 3.0}, "launches": [
+                    {"side": "old", "ids": [r["id"] for r in pinned]}, {"side": "new", "ids": [r["id"] for r in records]}], **over}
+        with open(os.path.join(p, "beside_pairs.json"), "w") as fh:
+            json.dump({"schema": 1, "pairs": [pair] if entry is None else entry}, fh)
+        rc, res, _ = run([a, p], history=hist)
+        r = res[os.path.basename(p)]
+        return r["verdict"], rules(r), " | ".join(f["detail"] for f in r["findings"]), " | ".join(r["notes"])
+
+    twin = lambda **kw: cell("llama.cpp", model, new, **kw)
+    verdict, found, _, notes = judge(twin())
+    ok((verdict, found) == ("PASS", set()) and f"{LLAMA} -> {new}, decode +3.0 %" in notes,
+       f"a pair that counts passes, one arm with two releases in one session: {verdict} ({sorted(found)})")
+    # a pair with three launches a side: every launch of the new release is in its capture, and the pair names them all
+    three = [twin(), twin(), twin()]
+    launches = [{"side": side, "ids": [r["id"] for r in rows]} for side, rows in (
+        ("old", pinned), ("new", three[0]), ("new", three[1]), ("old", []), ("old", []), ("new", three[2]))]
+    whole = [r for rows in three for r in rows]
+    verdict, found, _, notes = judge(whole, launches=launches)
+    ok((verdict, found) == ("PASS", set()) and f"{LLAMA} -> {new}, decode +3.0 %" in notes,
+       f"a pair with three launches a side passes too: {verdict} ({sorted(found)})")
+    verdict, found, detail, _ = judge(whole[:-1], launches=launches)
+    ok((verdict, found) == ("HOLD", {"beside-pair"}) and "not the ones the pair was judged on" in detail,
+       f"a capture that misses a run of the third launch: {verdict} ({sorted(found)})")
+    for what, records, over, words in (
+            ("no pair for the capture", twin(), {"entry": []}, "no pair that counts for it"),
+            ("a refused pair", twin(), {"counts": False}, "no pair that counts for it"),
+            ("the pinned release in the new one's capture", cell("llama.cpp", model, LLAMA), {}, f"stamp {LLAMA}, the pair {new}"),
+            ("other records than the pair's", twin(), {"launches": []}, "not the ones the pair was judged on")):
+        verdict, found, detail, _ = judge(records, **over)
+        ok((verdict, found) == ("HOLD", {"beside-pair"}) and words in detail, f"{what}: {verdict} ({sorted(found)})")
+    odd = twin()
+    odd[0].setdefault("conditions", {})["protocolFlags"] = ["never-heard-of"]
+    verdict, found, _, notes = judge(odd)
+    ok((verdict, found) == ("PASS", set()) and "'never-heard-of' is not in TABLE" in notes,
+       f"a flag of the new release that no reader knows: {verdict} ({sorted(found)}), a note")
+    # what the new release answers holds nothing: the text screen names its runs, and the pinned ones pass as they are
+    loop = twin()
+    for r in loop:
+        r["outputSample"] = "It answers on the phone itself and keeps your data private. " * 8
+    verdict, found, _, notes = judge(loop)
+    screen = (screen_of(p) or {"cells": {}})["cells"]
+    runs = {i: rule for c in screen.values() for i, rule in c["run_rules"].items()}
+    ok((verdict, found) == ("PASS", set()) and all("reply-loop" in runs.get(r["id"], []) for r in loop)
+       and all(runs.get(r["id"]) == [] for r in pinned), f"a new release that loops: {verdict} ({sorted(found)}), its runs fail the text screen")
+    long = twin()
+    for r in long:
+        r["parameters"], r["metrics"]["generatedTokenCount"] = {"maxTokens": 128}, 200
+    verdict, found, _, notes = judge(long)
+    ok((verdict, found) == ("PASS", set()) and "beside the pinned release: gen-budget: " in notes,
+       f"a new release that answers past the budget: {verdict} ({sorted(found)}), a note")
+    with open(cells, "w") as fh:
+        fh.write(f"{row}\n")
+    verdict, found, detail, _ = judge(twin())
+    ok((verdict, found) == ("HOLD", {"beside-pair"}) and "no beside row of the cells file claims it" in detail,
+       f"a capture no line asked for: {verdict} ({sorted(found)})")
+
+
 def main():
     tmp = tempfile.mkdtemp(prefix="session-check-selftest-")
     raw = os.path.join(tmp, "results", "raw")
@@ -1592,6 +1665,7 @@ def main():
     two_tries_cases(tmp, raw, hist)
     moved_cases(tmp, raw)
     pins_taken_cases(tmp, hist)
+    pair_cases(tmp, raw, hist)
 
     print("--- HOLD: one rule each")
     holds = {

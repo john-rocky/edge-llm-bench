@@ -1,0 +1,447 @@
+#!/usr/bin/env python3
+"""The Mac program with a newer release of MLX Swift or llama.cpp: scripts/mac_build.py (what a program was built from) and
+scripts/build_mac_beside.py (the second program of a pair). The real build script runs with a stand-in Xcode, a made-up
+llama.cpp release comes from a stand-in GitHub; no Mac, no network (runs on Linux).
+
+  python3 scripts/test_build_mac_beside.py
+"""
+import contextlib
+import hashlib
+import io
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+from urllib.error import URLError
+import zipfile
+
+SCRIPTS = Path(__file__).resolve().parent
+sys.path.insert(0, str(SCRIPTS))
+import bench_setup  # noqa: E402
+import build_mac_beside as builder  # noqa: E402
+import mac_build  # noqa: E402
+import mac_beside  # noqa: E402
+import mac_program  # noqa: E402
+import pin_bump  # noqa: E402
+import release_watch  # noqa: E402
+
+LM, NEWER_LM, SWIFT, NEW_SWIFT = "a" * 40, "b" * 40, "1" * 40, "2" * 40
+PROJECT = f"""name: App
+packages:
+  mlx-swift-lm:
+    url: https://github.com/ml-explore/mlx-swift-lm
+    # a comment that stays
+    revision: {LM}
+  mlx-swift:
+    url: https://github.com/ml-explore/mlx-swift
+    exactVersion: 0.33.0
+  swift-tokenizer:
+    from: "1.0.0"
+targets:
+  yardstick:
+    type: tool
+"""
+TAKES = '  dependencies: [.package(url: "https://github.com/ml-explore/mlx-swift", {}("{}")),'
+MINOR = TAKES.replace('("{}")', '(from: "{}")')
+# what xcodebuild leaves: the program says which MLX the project file asked for, and the framework lies beside it as it was given
+XCODEBUILD = """#!/usr/bin/env python3
+import json, os, plistlib, re, shutil, sys
+from pathlib import Path
+args = sys.argv[1:]
+app = Path(args[args.index("-project") + 1]).parent
+products = Path(args[args.index("-derivedDataPath") + 1]) / "Build/Products/Release"
+if os.environ.get("FAKE_FAIL"):
+    print("Sources/A.swift:3:1: error: cannot find 'x' in scope"); sys.exit(65)
+version = re.search(r"exactVersion: (\\S+)", (app / "project.yml").read_text())[1]
+products.mkdir(parents=True, exist_ok=True)
+(products / "yardstick").write_text(f"#!/bin/sh\\n# {version}{os.environ.get('FAKE_AGAIN', '')}\\necho yardstick flavor=full harness=r4\\n")
+(products / "yardstick").chmod(0o755)
+(products / "Cmlx.o").write_text("object")
+(products / "libengine.dylib").write_text("library")
+vendored = app / "Vendored"
+if not os.environ.get("FAKE_OLD_LIBRARY") or not (products / "llama.framework").exists():
+    shutil.rmtree(products / "llama.framework", ignore_errors=True)
+    shutil.copytree(Path(os.environ.get("FAKE_OLD_LIBRARY") or vendored / "llama.xcframework/macos-arm64_x86_64/llama.framework"),
+                    products / "llama.framework", symlinks=True)
+tag = (vendored / "llama.xcframework.tag").read_text().strip()
+plist = products / "mlx-swift_Cmlx.bundle/Contents/Info.plist"
+plist.parent.mkdir(parents=True, exist_ok=True)
+plist.write_bytes(plistlib.dumps({"DTXcodeBuild": os.environ.get("FAKE_XCODE", "27A1"), "DTSDKBuild": "26A1"}))
+(vendored / "engine-pins.json").write_text(json.dumps({
+    "mlx-swift": {"version": re.search(r"revision: (\\S+)", (app / "project.yml").read_text())[1]},
+    "llama.cpp": {"version": tag, "artifact": os.environ.get("FAKE_ARTIFACT", f"llama-{tag}-xcframework.zip")}}))
+if os.environ.get("FAKE_EDIT"):
+    (app / "Sources/A.swift").write_text("edited while it was built")
+print("** BUILD SUCCEEDED **")
+"""
+
+
+def framework(version, put, link, top="llama.xcframework/macos-arm64_x86_64/llama.framework"):
+    """The parts of a llama.cpp framework that matter here."""
+    put(f"{top}/Versions/A/llama", f"the library of {version}")
+    put(f"{top}/Versions/A/Headers/llama.h", f"header of {version}")
+    link(f"{top}/Versions/Current", "A")
+    link(f"{top}/llama", "Versions/Current/llama")
+
+
+def release_zip(version):
+    """The archive of a release, with links as the project's own has them."""
+    data = io.BytesIO()
+    with zipfile.ZipFile(data, "w") as packed:
+        def link(name, target):
+            member = zipfile.ZipInfo(f"build-apple/{name}")
+            member.create_system, member.external_attr = 3, 0o120755 << 16
+            packed.writestr(member, target)
+        framework(version, lambda name, text: packed.writestr(f"build-apple/{name}", text), link)
+    return data.getvalue()
+
+
+class Repo(unittest.TestCase):
+    """A small checkout with its own program, built by the real scripts/build_yardstick_mac.sh."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.work = Path(folder.name).resolve()
+        self.root = self.work / "repo"
+        put = lambda name, text: ((self.root / name).parent.mkdir(parents=True, exist_ok=True), (self.root / name).write_text(text))
+        put(mac_build.PROJECT, PROJECT)
+        put(mac_build.RESOLVED, json.dumps({"pins": [
+            {"identity": "mlx-swift", "state": {"revision": SWIFT, "version": "0.33.0"}},
+            {"identity": "mlx-swift-lm", "state": {"revision": LM}},
+            {"identity": "swift-tokenizer", "state": {"revision": "3" * 40, "version": "1.0.0"}}], "version": 3}))
+        put("ios/BenchmarkApp/Sources/A.swift", "let a = 1\n")
+        put("ios/BenchmarkApp/patches/one.patch", "patch\n")
+        put("apple/YardstickCLI/Sources/main.swift", "main()\n")
+        put("ops/beside-pins.json", json.dumps({"_about": "x", "mlx-lm": {"0.33.0": {}}}, indent=2) + "\n")
+        put("environment.lock.json", "{}")
+        put(".gitignore", ".build/\nios/BenchmarkApp/Vendored/\n")
+        for name in ("build_yardstick_mac.sh", "mac_build.py"):
+            (self.root / "scripts").mkdir(exist_ok=True)
+            shutil.copy(SCRIPTS / name, self.root / "scripts" / name)
+        self.git("init", "-q")
+        self.commit("one")
+        elsewhere = self.work / "elsewhere/LiteRT-LM"
+        elsewhere.mkdir(parents=True)
+        (elsewhere / "Package.swift").write_text("package")
+        (elsewhere / "swift").mkdir()       # what the build script asks for: one of our patches makes this method public
+        (elsewhere / "swift/Engine.swift").write_text("  public func initializeForBenchmark(prefillTokens: Int")
+        vendored = self.root / builder.VENDORED
+        lay = lambda name, text: ((vendored / name).parent.mkdir(parents=True, exist_ok=True), (vendored / name).write_text(text))
+        framework("b13368", lay, lambda name, target: (vendored / name).symlink_to(target))
+        lay("llama.xcframework.tag", "b13368\n")
+        lay("llama.xcframework.b12986/one", "the framework before that, kept")
+        lay("llama.xcframework.tag.b12986", "b12986\n")
+        (vendored / "LiteRT-LM").symlink_to(elsewhere)
+        tools = self.work / "bin"
+        tools.mkdir()
+        (tools / "xcodegen").write_text("#!/bin/sh\n")
+        (tools / "xcodebuild").write_text(XCODEBUILD)
+        for tool in tools.iterdir():
+            tool.chmod(0o755)
+        clean = {k: v for k, v in os.environ.items() if not k.startswith(("YS_", "DD_", "BENCH_", "GIT_"))}
+        self.enterContext(patch.dict(os.environ, {**clean, "PATH": f"{tools}:{os.environ['PATH']}"}, clear=True))
+        self.asked = []
+        self.tags = {("mlx-swift", "0.33.1"): NEW_SWIFT, ("mlx-swift", "0.34.0"): NEW_SWIFT, ("mlx-swift-lm", "3.34.0"): NEWER_LM}
+        self.manifests = {LM: MINOR.format(".upToNextMinor", "0.33.0"), NEWER_LM: MINOR.format(".upToNextMinor", "0.34.0")}
+        self.enterContext(patch.object(release_watch, "said_by", self.said_by))
+        self.enterContext(patch.object(release_watch, "newest_release", lambda repo: ("3.34.0", None)))
+        self.zip = release_zip("b13642")
+        self.assets = [{"name": "llama-b13642-bin-macos-arm64.tar.gz"}, {
+            "name": "llama-b13642-xcframework.zip", "size": len(self.zip), "digest": f"sha256:{hashlib.sha256(self.zip).hexdigest()}"}]
+        self.enterContext(patch.object(pin_bump, "urlopen", self.urlopen))
+
+    def git(self, *args):
+        return subprocess.run(["git", "-C", str(self.root), "-c", "user.name=a", "-c", "user.email=a@b", *args], check=True,
+                              stdout=subprocess.PIPE, text=True).stdout.strip()
+
+    def commit(self, text):
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", text)
+        return self.git("rev-parse", "HEAD")
+
+    def urlopen(self, url, timeout):
+        self.asked.append(url)
+        answer = contextlib.closing(io.BytesIO(self.zip))
+        answer.thing.headers = {}
+        return answer
+
+    def said_by(self, command, what):
+        self.asked.append(command[0])
+        if command[0] == "gh":
+            self.assertEqual(command[1:], ["api", "repos/ggml-org/llama.cpp/releases/tags/b13642"])
+            return json.dumps({"assets": self.assets})
+        if command[0] == "git":
+            package, tag = command[3].rsplit("/", 1)[1], command[4]
+            sha = self.tags.get((package, tag))
+            return f"{'9' * 40}\trefs/tags/{tag}\n{sha}\trefs/tags/{tag}^{{}}\n" if sha else ""
+        return self.manifests[command[-1].split("/")[-2]]
+
+    def pinned(self, **env):
+        with patch.dict(os.environ, env):
+            ran = subprocess.run(["bash", str(self.root / "scripts/build_yardstick_mac.sh")], stdout=subprocess.PIPE,
+                                 stderr=subprocess.STDOUT, text=True)
+        self.assertEqual(ran.returncode, 0, ran.stdout)
+        self.said = ran.stdout
+        return Path(ran.stdout.splitlines()[-1])
+
+    def build(self, *args):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = builder.main([*args, "--root", str(self.root)])
+        return code, out.getvalue().strip(), err.getvalue().strip()
+
+    def beside(self):
+        place = mac_program.beside_root(self.root)
+        return sorted(p.name for p in place.iterdir() if not p.name.startswith(".")) if place.exists() else []
+
+
+class Witness(Repo):
+    def test_what_the_program_was_built_from(self):
+        program = self.pinned()
+        said = mac_build.read(program)
+        self.assertEqual((said["recipe"], said["commit"], said["code"], said["mlx-swift"], said["mlx-swift-lm"], said["xcode"], said["sdk"]),
+                         ("scripts/build_yardstick_mac.sh", self.git("rev-parse", "HEAD"), mac_build.code(self.root), "0.33.0", LM, "27A1", "26A1"))
+        self.assertEqual(said["program_sha256"], mac_build.sha256(program))
+        program.write_text("another program")
+        self.assertEqual(mac_build.read(program), {})
+
+    def test_the_hash_moves_with_everything_but_mlx(self):
+        before = mac_build.code(self.root)
+        project, resolved = self.root / mac_build.PROJECT, self.root / mac_build.RESOLVED
+
+        def after(path, old, new):
+            text = path.read_text()
+            self.assertIn(old, text)
+            path.write_text(text.replace(old, new))
+            found = mac_build.code(self.root)
+            path.write_text(text)
+            return found
+        for path, old, new in ((project, "exactVersion: 0.33.0", "exactVersion: 0.33.1"), (project, f"revision: {LM}", f"revision: {NEWER_LM}"),
+                               (resolved, SWIFT, NEW_SWIFT), (resolved, LM, NEWER_LM)):
+            with self.subTest(mlx=new):
+                self.assertEqual(after(path, old, new), before)
+        for path, old, new in ((project, "type: tool", "type: app"), (resolved, "1.0.0", "1.0.1"),
+                               (self.root / "ios/BenchmarkApp/Sources/A.swift", "1", "2"), (self.root / "ios/BenchmarkApp/patches/one.patch", "patch", "x"),
+                               (self.root / "apple/YardstickCLI/Sources/main.swift", "main", "start"),
+                               (self.root / "scripts/build_yardstick_mac.sh", "ARCHS=arm64", "ARCHS=arm64e")):
+            with self.subTest(changed=path.name):
+                self.assertNotEqual(after(path, old, new), before)
+        with self.subTest("a new file"):
+            (self.root / "ios/BenchmarkApp/Sources/B.swift").write_text("")
+            self.assertNotEqual(mac_build.code(self.root), before)
+        (self.root / "ios/BenchmarkApp/Sources/B.swift").rename(self.root / "ios/BenchmarkApp/Sources/.B.swift.swp")
+        self.assertEqual(mac_build.code(self.root), before)
+        with self.subTest("extra conditions"), patch.dict(os.environ, {"YS_SWIFT_CONDITIONS": "X"}):
+            self.assertNotEqual(mac_build.code(self.root), before)
+
+    def test_what_has_to_be_the_same_in_a_pair(self):
+        said = mac_build.read(self.pinned())
+        self.assertEqual(mac_build.differs(said, {**said, "mlx-swift": "0.33.1", "commit": "other", "program_sha256": "other"}), [])
+        for name in ("recipe", "code", "xcode", "sdk"):
+            for other in ("other", None):
+                with self.subTest(name, other=other):
+                    self.assertEqual(len(mac_build.differs(said, {**said, name: other})), 1)
+                    self.assertEqual(len(mac_build.differs({**said, name: other}, {**said, name: other})), 0 if other else 1)
+
+    def test_code_that_changes_during_the_build_leaves_no_word(self):
+        program = self.pinned(FAKE_EDIT="1")
+        self.assertTrue(program.is_file())  # the build itself stands
+        self.assertIn("no BUILD.json", self.said)
+        self.assertEqual(mac_build.read(program), {})
+
+
+class Build(Repo):
+    def test_the_same_program_with_mlx_moved(self):
+        pinned = mac_build.read(self.pinned())
+        commit = self.commit_more()  # main goes on; the second program is built from the pinned one's commit
+        code, folder, err = self.build("0.33.1", "--register")
+        self.assertEqual((code, err), (0, ""))
+        folder = Path(folder)
+        said = json.loads((folder / "BUILD.json").read_text())
+        self.assertNotEqual(commit, pinned["commit"])
+        self.assertEqual((said["commit"], said["code"], said["mlx-swift"], said["mlx-swift-lm"]), (pinned["commit"], pinned["code"], "0.33.1", LM))
+        self.assertEqual(mac_build.differs(said, pinned), [])
+        self.assertEqual(sorted(p.name for p in folder.iterdir()), sorted([
+            "BUILD.json", mac_build.FILES, "Package.resolved", "engine-pins.json", "libengine.dylib", "llama.framework", "mlx-swift_Cmlx.bundle", "yardstick"]))
+        self.assertEqual(os.readlink(folder / "llama.framework/Versions/Current"), "A")
+        self.assertIsNone(bench_setup.damaged(folder, mac_build.FILES))
+        self.assertEqual(mac_build.resolved(folder / "Package.resolved"), {
+            "mlx-swift": {"revision": NEW_SWIFT, "version": "0.33.1"}, "mlx-swift-lm": {"revision": LM},
+            "swift-tokenizer": {"revision": "3" * 40, "version": "1.0.0"}})
+        pins = json.loads((self.root / "ops/beside-pins.json").read_text())
+        self.assertEqual({k: pins[k] for k in ("_about", "mlx-lm")}, {"_about": "x", "mlx-lm": {"0.33.0": {}}})
+        self.assertEqual(pins["mlx-swift"], {"0.33.1": {
+            "engine_version": "0.33.1", "recipe": "python3 scripts/build_mac_beside.py 0.33.1", "mlx_swift_revision": NEW_SWIFT,
+            "mlx_swift_lm_revision": LM, "commit": pinned["commit"], "program_sha256": mac_build.sha256(folder / "yardstick"),
+            "code": pinned["code"], "xcode": "27A1", "sdk": "26A1",
+            "pinned": {"engine_version": "0.33.0", "mlx_swift_lm_revision": LM, "commit": pinned["commit"], "program_sha256": pinned["program_sha256"]},
+            "built": said["built"]}})
+        with self.subTest("no pin of the checkout moved, and nothing else is left"):
+            self.assertEqual(self.git("status", "--porcelain"), "M ops/beside-pins.json")
+            self.assertEqual([p.name for p in mac_program.beside_root(self.root).glob(".build-*")], [])
+            self.assertTrue((self.root / builder.VENDORED / "LiteRT-LM").is_symlink())
+            self.assertEqual(sorted(p.name for p in (self.work / "elsewhere/LiteRT-LM").iterdir()), ["Package.swift", "swift"])
+        with self.subTest("a second call finds it"):
+            self.asked.clear()
+            self.assertEqual(self.build("0.33.1"), (0, str(folder), ""))
+            self.assertEqual(self.asked, [])
+        with self.subTest("the program that this checkout runs is still the pinned one"):
+            self.assertEqual(mac_build.read(mac_program.find(self.root, {}).path), pinned)
+
+    def commit_more(self):
+        (self.root / "ios/BenchmarkApp/Sources/A.swift").write_text("let a = 2\n")
+        return self.commit("two")
+
+    def test_a_new_pinned_program_gets_a_new_second_one(self):
+        self.pinned()
+        self.build("0.33.1")
+        self.commit_more()
+        self.pinned()
+        code, folder, _ = self.build("0.33.1")
+        self.assertEqual((code, len(mac_program.own_builds("0.33.1", self.root))), (0, 2))
+        self.assertEqual(json.loads((Path(folder) / "BUILD.json").read_text())["commit"], self.git("rev-parse", "HEAD"))
+
+    def test_what_stops_it(self):
+        code, _, err = self.build("0.33.1")
+        self.assertEqual((code, "run scripts/build_yardstick_mac.sh first" in err), (75, True), err)
+        self.pinned()
+        for args, env, code, words in ((["0.33"], {}, 1, "0.33 is no release"), (["0.33.0"], {}, 75, "already has MLX Swift 0.33.0"),
+                                       (["0.33.9"], {}, 1, "mlx-swift has no release 0.33.9"),
+                                       (["0.33.1"], {"FAKE_FAIL": "1"}, 1, "the build failed: Sources/A.swift:3:1: error: cannot find"),
+                                       (["0.33.1"], {"FAKE_XCODE": "27B9"}, 1, "differs from the pinned one in Xcode")):
+            with self.subTest(args=args, env=env), patch.dict(os.environ, env):
+                got, out, err = self.build(*args)
+                self.assertEqual((got, out, self.beside()), (code, "", ["build-0.33.1.log"] if env or self.beside() else []))
+                self.assertIn(words, err)
+        with self.subTest("a build that did not take the new release"), patch.object(builder, "move", lambda checkout, moves: None):
+            self.assertIn("the build has MLX Swift 0.33.0", self.build("0.33.1")[2])
+            self.assertEqual(self.beside(), ["build-0.33.1.log"])
+        with self.subTest("the pinned program has code of no commit"):
+            (self.root / "ios/BenchmarkApp/Sources/A.swift").write_text("let a = 3\n")
+            self.pinned()
+            code, _, err = self.build("0.33.1")
+            self.assertEqual((code, "has code that its commit" in err), (75, True), err)
+
+    def test_a_minor_release_waits_for_an_mlx_swift_lm_that_takes_it(self):
+        self.pinned()
+        self.manifests[NEWER_LM] = self.manifests[LM]
+        code, _, err = self.build("0.34.0")
+        self.assertEqual((code, err), (75, "build_mac_beside: no release of mlx-swift-lm takes mlx-swift 0.34.0 yet (the newest is 3.34.0)"))
+        self.manifests[NEWER_LM] = MINOR.format(".upToNextMinor", "0.34.0")
+        code, folder, _ = self.build("0.34.0")
+        self.assertEqual((code, json.loads((Path(folder) / "BUILD.json").read_text())["mlx-swift-lm"]), (0, NEWER_LM))
+        self.assertEqual(mac_build.resolved(Path(folder) / "Package.resolved")["mlx-swift-lm"], {"revision": NEWER_LM})
+
+    def test_no_answer_is_no_failed_build(self):
+        self.pinned()
+
+        def silent(command, what):
+            raise release_watch.NotRead(f"{what}: no answer in 60 s")
+        with patch.object(release_watch, "said_by", silent):
+            self.assertEqual(self.build("0.33.1")[0], 75)
+
+    def test_which_releases_an_mlx_swift_lm_takes(self):
+        exact = '.package(url: "https://github.com/ml-explore/mlx-swift.git", exact: "0.33.0")'
+        plain = '.package(\n url: "https://github.com/ml-explore/mlx-swift", from: "0.33.0")'
+        minor, major = MINOR.format(".upToNextMinor", "0.33.0"), MINOR.format(".upToNextMajor", "0.33.0")
+        for text, version, want in ((minor, "0.33.1", True), (minor, "0.34.0", False), (minor, "0.32.9", False), (exact, "0.33.0", True),
+                                    (exact, "0.33.1", False), (plain, "0.34.0", True), (plain, "1.0.0", False), (major, "0.40.0", True)):
+            with self.subTest(text=text, version=version):
+                self.assertEqual(builder.takes(text, version), want)
+        with self.assertRaisesRegex(builder.Stop, "a form this script does not know"):
+            builder.takes('.package(url: "https://github.com/ml-explore/mlx-swift", branch: "main")', "0.33.1")
+
+
+class Llama(Repo):
+    def test_the_same_program_with_llama_cpp_moved(self):
+        program = self.pinned()
+        pinned = mac_build.read(program)
+        vendored = self.root / builder.VENDORED
+        seen = []
+
+        def compile_it(checkout, log, real=builder.compile_it):
+            seen.extend(sorted(p.name for p in (checkout / builder.VENDORED).iterdir()))
+            return real(checkout, log)
+        with patch.object(builder, "compile_it", compile_it):
+            code, folder, err = self.build("b13642", "--register")
+        self.assertEqual((code, err), (0, ""))
+        folder = Path(folder)
+        self.assertRegex(folder.name, r"^own-llama\.cpp-b13642-[0-9a-f]{12}-[0-9a-f]{12}$")
+        library = folder / "llama.framework/llama"
+        self.assertEqual((library.read_text(), os.readlink(library)), ("the library of b13642", "Versions/Current/llama"))
+        self.assertEqual((program.parent / "llama.framework/llama").read_text(), "the library of b13368")
+        self.assertIsNone(bench_setup.damaged(folder, mac_build.FILES))
+        said = json.loads((folder / "BUILD.json").read_text())
+        self.assertEqual(mac_build.differs(said, pinned), [])
+        self.assertEqual({k: said[k] for k in ("commit", "code", "mlx-swift", "mlx-swift-lm", "llama.cpp", "runtime")},
+                         {**{k: pinned[k] for k in ("commit", "code", "mlx-swift", "mlx-swift-lm")}, "llama.cpp": "b13642", "runtime": "llama.cpp"})
+        self.assertEqual(mac_program.versions(folder / "engine-pins.json"), {"llama.cpp": "b13642", "mlx-swift": LM})
+        pins = json.loads((self.root / "ops/beside-pins.json").read_text())
+        self.assertNotIn("llama.cpp", pins)   # the phones' releases are held against that key (session_check.py)
+        self.assertEqual(pins["llama.cpp-mac"], {"b13642": {
+            "engine_version": "b13642", "recipe": "python3 scripts/build_mac_beside.py b13642", "archive": "llama-b13642-xcframework.zip",
+            "archive_sha256": hashlib.sha256(self.zip).hexdigest(), "library_sha256": hashlib.sha256(b"the library of b13642").hexdigest(),
+            "commit": pinned["commit"], "program_sha256": mac_build.sha256(folder / "yardstick"), "code": pinned["code"], "xcode": "27A1",
+            "sdk": "26A1", "pinned": {"engine_version": "b13368", "commit": pinned["commit"], "program_sha256": pinned["program_sha256"]},
+            "built": said["built"]}})
+        self.assertEqual(mac_program.registered("b13642", self.root), pins["llama.cpp-mac"]["b13642"])
+        with self.subTest("the checkout keeps its own framework, and an older one kept there is not copied"):
+            self.assertEqual((vendored / "llama.xcframework.tag").read_text(), "b13368\n")
+            self.assertEqual((vendored / "llama.xcframework/macos-arm64_x86_64/llama.framework/llama").read_text(), "the library of b13368")
+            self.assertEqual(seen, ["LiteRT-LM", "llama.xcframework", "llama.xcframework.tag"])
+            self.assertEqual(self.git("status", "--porcelain"), "M ops/beside-pins.json")
+        with self.subTest("a second call finds it and asks nobody"):
+            self.asked.clear()
+            self.assertEqual((self.build("b13642"), self.asked), ((0, str(folder), ""), []))
+        with self.subTest("it is no program with another MLX Swift"):
+            self.assertEqual(mac_program.own_builds("0.33.0", self.root), [])
+            self.assertEqual(self.build("0.33.1")[0], 0)
+            self.assertEqual(len(self.beside()), 4)     # two programs and the log of each build
+
+    def test_a_pair_takes_it_when_the_pinned_program_was_built_here_too(self):
+        program = self.pinned()
+        folder = Path(self.build("b13642", "--register")[1])
+        self.assertEqual(mac_beside.second_program("llama.cpp", "b13642", self.root, program), (folder / "yardstick", None))
+        (program.parent / "BUILD.json").unlink()    # as a published program: then the second one is a published one as well
+        with self.assertRaises(mac_beside.Refused) as caught:
+            mac_beside.second_program("llama.cpp", "b13642", self.root / "no-index", program)
+        self.assertEqual(caught.exception.args[0], "not-published")
+
+    def test_what_stops_it(self):
+        self.pinned()
+        whole = self.assets[1]
+        for version, assets, env, code, words in (
+                ("b13368", None, {}, 75, "the pinned program already has llama.cpp b13368"), ("b12986", None, {}, 75, "already has llama.cpp b13368"),
+                ("13642", None, {}, 1, "13642 is no release of MLX Swift (0.33.1) or llama.cpp (b13642)"),
+                ("v0.21.0", None, {}, 1, "v0.21.0 is no release of"),
+                ("b13642", self.assets[:1], {}, 1, "llama.cpp b13642 has no llama-b13642-xcframework.zip"),
+                ("b13642", [{**whole, "digest": None}], {}, 1, "GitHub gives no digest for llama-b13642-xcframework.zip"),
+                ("b13642", [{**whole, "digest": "sha256:" + "0" * 64}], {}, 1, "llama-b13642-xcframework.zip: SHA-256 differs"),
+                ("b13642", [whole], {"FAKE_FAIL": "1"}, 1, "the build failed: Sources/A.swift:3:1: error: cannot find"),
+                ("b13642", [whole], {"FAKE_XCODE": "27B9"}, 1, "differs from the pinned one in Xcode"),
+                ("b13642", [whole], {"FAKE_OLD_LIBRARY": str(self.root / builder.VENDORED / "llama.xcframework/macos-arm64_x86_64/llama.framework")},
+                 1, "the build has another llama.cpp than the release's own binary")):
+            with self.subTest(version=version, words=words), patch.dict(os.environ, env):
+                self.assets = assets
+                got, out, err = self.build(version)
+                self.assertEqual((got, out), (code, ""), err)
+                self.assertIn(words, err)
+                self.assertEqual([name for name in self.beside() if name.startswith("own-")], [])
+        self.assets = [whole]
+        with self.subTest("no answer is no failed build"), patch.object(pin_bump, "urlopen", side_effect=URLError("no route")):
+            self.assertEqual(self.build("b13642")[0], 75)
+
+    def test_a_pinned_program_with_a_llama_cpp_of_no_release_has_no_pair(self):
+        self.pinned(FAKE_ARTIFACT="built from source at 0123abc")
+        code, _, err = self.build("b13642")
+        self.assertEqual((code, "is not a release's own binary (b13368, built from source at 0123abc)" in err), (75, True), err)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

@@ -1210,6 +1210,170 @@ def rounds(temp, root, whole, prepare, trigger, case):
     case("two rounds in either order leave the same lines as one round, and one note")
 
 
+def mac_pairs(temp, case):
+    """The Mac's lines of a new release: pairs of two programs, where a published one has it, or for MLX one built here."""
+    assert version_trigger.MAC_PAIRS is False
+    version_trigger.MAC_PAIRS = True
+    page, part, rung, own = ("matrices/page.cells", "matrices/mac-t.cells", "matrices/rungs/mac-t-1.cells", "matrices/tracked-mac.cells")
+    counts, small = "matrices/dashboard-native-v1-mac.cells", "matrices/rungs/m4-n-1.cells"
+    litert = "mac litert-lm example/mac short-chat context-tokens=2048"
+    task = "mac litert-lm example/mac native-benchmark-1024x256 context-tokens=2048"
+    anchor, mlx = "mac mlx-swift example/mlx short-chat anchor=1", "mac mlx-swift example/mlx long-context-1024-gen256"
+    rows = [anchor, mlx, litert, task]
+    root = temp / "mac-pairs"
+    put(root, "ops/dashboard-v1/schedule.json", {
+        "cells": page, "anchors": "matrices/anchors.cells", "devices": {"m4": {"platform": "mac", "parts": [
+            {"tag": "t", "cells": part, "rungs": [rung]}, {"tag": "k", "cells": own, "own_set": "models/x.json"},
+            {"tag": "n", "cells": counts, "own_set": counts, "rungs": [small]}]}}})
+    put(root, "matrices/anchors.cells", anchor + "\n")
+    put(root, "environment.lock.json", {"arms": {
+        "litert-lm": {"mac": {"tag": "v0.21.0"}}, "llama.cpp": {"tag": "b300"},
+        "mlx-swift-lm": {"mac": {"mlx_swift": "0.33.0", "revision": "a" * 40}}}})
+    archive = lambda name: [{"name": f"{name}.tar.gz"}]
+    put(root, "ops/beside-pins.json", {"mlx-swift": {"0.34.0": {}, "0.33.1": {"program_sha256": "0" * 64}}})
+    put(root, "releases/index.json", {"schema": 1, "releases": [
+        {"tag": "macos-2", "platform": "macos-arm64", "archives": archive("two"), "engines": {
+            "litert-lm": {"version": "v0.22.0"}, "llama.cpp": {"version": "b300"}, "mlx-swift": {"version": "0.34.0"}}}],
+        "latest": {"macos-arm64": {"v0.22.0": {"standard": {"tag": "macos-2", "archives": ["two.tar.gz"]}}}}})
+
+    def queue(runtime, version, fresh=True):
+        if fresh:
+            for file in (page, part, rung, own):
+                put(root, file, "\n".join(rows) + "\n")
+            for file in (counts, small):
+                put(root, file, "\n".join([anchor, task]) + "\n")
+        platforms, files, devices, twinned, phones = version_trigger.queue_twins(
+            root, runtime, version, "pinned", DAY, root / "no-logs")
+        return platforms["mac"], files, version_trigger.device_steps(version, devices, twinned, phones, runtime)
+
+    left = lambda file: [line for line in (root / file).read_text().splitlines() if not line.startswith("#")]
+    stats, files, steps = queue("litert-lm", "v0.22.0")
+    assert files == {page: 2, part: 2, rung: 2, counts: 1, small: 1} and left(own) == rows, files
+    both = [anchor, mlx, litert, litert + " beside=v0.22.0", task, task + " beside=v0.22.0"]
+    assert left(part) == both and left(counts) == left(small) == [anchor, *both[-2:]], (left(part), left(counts))
+    assert stats["reasons"]["a line that gets the new release with the pin move"] == 2, stats
+    assert len(steps) == 1 and "after the push: nothing by hand" in steps[0] and "setup mac --beside v0.22.0" in steps[0]
+    case("a Mac line of the weekly table and of the 1,024 / 256 list gets its pair in every file that holds it, a followed "
+         "model's does not")
+    import validate_cells
+    assert not [e for file in (page, part, rung, counts, small) for e in validate_cells.validate_file(str(root / file))[0]]
+    assert not validate_cells.check_rungs(["t", "n"], str(root / "ops/dashboard-v1/schedule.json"), root)
+    case("the lists with pairs pass the validator, and the rung holds what its part holds")
+    stats, files, steps = queue("mlx-swift", "0.33.1")
+    assert left(part) == [anchor, mlx, mlx + " beside=0.33.1", litert, task] and stats["reasons"]["session anchor line"] == 6
+    assert "scripts/build_mac_beside.py" in steps[0] and "setup mac" not in steps[0], steps
+    case("an MLX Swift release goes beside its lines, never beside the session anchor")
+    stats, files, _ = queue("mlx-swift", "0.34.0")
+    assert files == {} and "no Mac program with MLX Swift 0.34.0 yet (scripts/build_mac_beside.py 0.34.0 builds it)" in stats["reasons"]
+    case("a published program with that MLX Swift is no reason for a pair: the program has to be built here")
+    llama = "mac llama.cpp example/llama short-chat"
+    rows.append(llama)
+    stats, files, _ = queue("llama.cpp", "b400")
+    assert files == {} and "no Mac program with llama.cpp b400 yet (scripts/build_mac_beside.py b400 builds it)" in stats["reasons"], stats
+    known = read(root / "ops/beside-pins.json")
+    put(root, "ops/beside-pins.json", {**known, "llama.cpp-mac": {"b400": {"program_sha256": "0" * 64}}})
+    stats, files, _ = queue("llama.cpp", "b400")
+    assert files == {page: 1, part: 1, rung: 1} and left(part) == [*rows, llama + " beside=b400"], (files, left(part))
+    index = read(root / "releases/index.json")
+    index["releases"][0]["engines"]["llama.cpp"]["version"] = "b500"
+    put(root, "releases/index.json", index)
+    stats, files, steps = queue("llama.cpp", "b500")
+    assert left(part) == [*rows, llama + " beside=b500"] and "setup mac --beside b500" in steps[0], (left(part), steps)
+    rows.remove(llama)
+    case("a llama.cpp release goes beside its line once its program is registered here or published")
+    version_trigger.MAC_PAIRS = False
+    for runtime, version in (("litert-lm", "v0.22.0"), ("mlx-swift", "0.33.1")):
+        stats, files, _ = queue(runtime, version)
+        assert files == {} and any("switched off" in reason for reason in stats["reasons"]), stats
+    version_trigger.MAC_PAIRS = True
+    case("no line of the Mac gets a pair while they are switched off")
+    for runtime, version, why in (("litert-lm", "v0.23.0", "names no Mac program with LiteRT-LM v0.23.0"),
+                                  ("litert-lm", "v0.21.0", "already has v0.21.0"), ("mlx-swift-lm", "3.34.0", "has only a commit")):
+        stats, files, steps = queue(runtime, version)
+        assert (files, steps, left(part)) == ({}, [], rows) and any(why in reason for reason in stats["reasons"]), stats
+    case("no pair without a published Mac program of that release, and none for a release the Mac already has")
+    put(root, part, "\n".join([mlx, litert, litert + " beside=v0.21.5", task, task + " beside=v0.21.5"]) + "\n")
+    stats, files, _ = queue("litert-lm", "v0.22.0", fresh=False)
+    assert left(part) == [mlx, litert, litert + " beside=v0.22.0", task, task + " beside=v0.22.0"], left(part)
+    stats, files, _ = queue("litert-lm", "v0.22.0", fresh=False)
+    assert files == {} and stats["already_queued"] == 8, (files, stats)
+    case("a later release takes the place of an earlier one beside the same line, and the second call changes nothing")
+    version_trigger.MAC_PAIRS = False
+
+
+def llama_request(temp, case):
+    """The same from a Mac program with a newer llama.cpp: one request with the lines of every platform that can run it."""
+    folder = temp / "llama-mac"
+    folder.mkdir()
+    root, base = fixture(folder)
+    line = "mac llama.cpp example/llama short-chat"
+    put(root, "matrices/mac.cells", (root / "matrices/mac.cells").read_text() + line + "\n")
+    commit(root, "a llama.cpp line of the Mac")
+    upstream = put(folder, "upstream.json", {"llama.cpp": "b200"})
+    index = put(folder, "index.json", index_data())
+    built = root / ".build/beside/own-llama.cpp-b200-x"
+    put(built, "BUILD.json", {
+        "schema": 1, "recipe": "r", "commit": "c" * 40, "code": "d" * 64, "program_sha256": "e" * 64, "mlx-swift": "0.33.0",
+        "mlx-swift-lm": "a" * 40, "xcode": "27A1", "sdk": "26A1", "built": DAY, "runtime": "llama.cpp", "llama.cpp": "b200",
+        "archive": "llama-b200-xcframework.zip", "archive_sha256": "1" * 64, "library_sha256": "2" * 64,
+        "pinned": {"commit": "c" * 40, "program_sha256": "9" * 64, "llama.cpp": "b100"}})
+    put(built, "FILES.sha256", hashlib.sha256((built / "BUILD.json").read_bytes()).hexdigest() + "  BUILD.json\n")
+    run([sys.executable, "-B", str(TRIGGER), "run", "--root", str(root), "--index", str(index), "--upstream", str(upstream),
+         "--out", str(folder / "requests"), "--date", DAY, "--work", str(folder / "work"), "--no-checks", "--no-download", "--only", "llama.cpp",
+         "--mac-pairs"], temp, 10, None)
+    request = read(folder / "requests/llama.cpp-b200/REQUEST.json")
+    text = (folder / "requests/llama.cpp-b200/beside.patch").read_text()
+    assert request["beside"]["files"]["matrices/mac.cells"] == 1 and f"+{line} beside=b200\n" in text, request["beside"]
+    assert request["beside"]["validator"]["rc"] == 0, request["beside"]["validator"]
+    assert "scripts/build_mac_beside.py" in " ".join(request["beside"]["device_steps"]), request["beside"]["device_steps"]
+    git(root, "apply", str(folder / "requests/llama.cpp-b200/beside.patch"))
+    after = read(root / "ops/beside-pins.json")
+    assert after["llama.cpp-mac"]["b200"]["pinned"]["engine_version"] == "b100" and "llama.cpp" not in after, after
+    assert "beside the pinned one with llama.cpp b100" in (folder / "requests/llama.cpp-b200/SUMMARY.md").read_text()
+    case("a llama.cpp program built here comes with its line and its entry, under a key that no phone's line is held against")
+
+
+def mlx_request(temp, case):
+    """From a Mac program with a newer MLX Swift, built in this checkout, to its request: the lines and the program's entry."""
+    folder = temp / "mlx"
+    folder.mkdir()
+    root, base = fixture(folder)
+    upstream = put(folder, "upstream.json", {"mlx-swift": "0.33.1"})
+    index = put(folder, "index.json", index_data())
+    pins = read(root / "ops/beside-pins.json")
+
+    def trigger(*more, expected=10):
+        return run([sys.executable, "-B", str(TRIGGER), "run", "--root", str(root), "--index", str(index), "--upstream", str(upstream),
+                    "--out", str(folder / "requests"), "--date", DAY, "--work", str(folder / "work"), "--no-checks", "--only", "mlx-swift",
+                    *more], temp, expected, None)
+
+    said = trigger("--mac-pairs", expected=version_trigger.NOTHING_TO_RUN)
+    assert "no Mac program with MLX Swift 0.33.1 yet (scripts/build_mac_beside.py 0.33.1 builds it)" in said, said
+    case("a new MLX Swift release without its Mac program gets no request, and the line names the command that builds it")
+    built = root / ".build/beside/own-mlx-swift-0.33.1-x"
+    build = {"schema": 1, "recipe": "r", "commit": "c" * 40, "code": "d" * 64, "program_sha256": "e" * 64, "mlx-swift": "0.33.1",
+             "mlx-swift-lm": "a" * 40, "mlx-swift-revision": "f" * 40, "runtime": "mlx-swift", "xcode": "27A1", "sdk": "26A1", "built": DAY,
+             "pinned": {"commit": "c" * 40, "program_sha256": "9" * 64, "mlx-swift": "0.33.0", "mlx-swift-lm": "a" * 40}}
+    put(built, "BUILD.json", build)
+    put(built, "FILES.sha256", "0" * 64 + "  BUILD.json\n")
+    trigger("--mac-pairs", expected=version_trigger.NOTHING_TO_RUN)
+    case("a program folder that is not as it was built counts for nothing")
+    put(built, "FILES.sha256", hashlib.sha256((built / "BUILD.json").read_bytes()).hexdigest() + "  BUILD.json\n")
+    said = trigger(expected=version_trigger.NOTHING_TO_RUN)
+    assert "switched off" in said, said
+    trigger("--mac-pairs")
+    request = read(folder / "requests/mlx-swift-0.33.1/REQUEST.json")
+    assert request["beside"]["files"] == {"matrices/mac.cells": 1, "matrices/mac-r2.cells": 1}, request["beside"]
+    assert request["beside"]["validator"]["rc"] == 0, request["beside"]["validator"]
+    text = (folder / "requests/mlx-swift-0.33.1/beside.patch").read_text()
+    assert text.count("+mac mlx-swift example/mlx short-chat beside=0.33.1") == 2 and f'"program_sha256": "{"e" * 64}"' in text
+    assert "beside the pinned one with MLX Swift 0.33.0" in (folder / "requests/mlx-swift-0.33.1/SUMMARY.md").read_text()
+    git(root, "apply", str(folder / "requests/mlx-swift-0.33.1/beside.patch"))
+    after = read(root / "ops/beside-pins.json")
+    assert after.pop("mlx-swift")["0.33.1"]["pinned"]["program_sha256"] == "9" * 64 and after == pins, after
+    case("with the program built here, one patch brings the lines and the program's entry, and changes no other entry")
+
+
 def main():
     cases = 0
 
@@ -2097,6 +2261,9 @@ for _ in range(12):
         checked_upstream(temp, case)
         rounds(temp, root, folder, prepare, trigger, case)
         phone_weeks(temp, case)
+        mac_pairs(temp, case)
+        mlx_request(temp, case)
+        llama_request(temp, case)
     print(f"OK {cases} cases")
 
 

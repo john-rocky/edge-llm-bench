@@ -59,8 +59,11 @@ DEV = {"mac": "Mac16,9", "ios": "iPhone18,1", "android": "Pixel 8a"}
 
 
 def load_rows():
+    """The pinned lines' rows: a release measured beside one has its arm and model too."""
+    from render_dashboard import is_beside_capture
     with open(os.path.join(ROOT, "results", "summary", "device-runs.csv")) as fh:
-        return list(csv.DictReader(fh))
+        return [r for r in csv.DictReader(fh)
+                if not is_beside_capture(r["platform"], r["runtime"], r["model_id"], r["task"], r.get("source"))]
 
 
 def cell(rows, plat, rt, msub, dev=None):

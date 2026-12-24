@@ -73,14 +73,15 @@ from bench_common import logical_model, release_of_stamp  # noqa: E402
 from parsers import llama_cpu_part_unsaid, llama_launch_parts, llama_looks, llama_part_elsewhere  # noqa: E402
 from dashboard_job import anchor_cells, beside_cell_of, is_beside_capture, load_cells, session_stats  # noqa: E402
 from parsers import GPU_ACCELERATOR_PREBUILT, builds_weight_cache, litert_gpu_accelerator, text_integrity  # noqa: E402
-from render_leaderboard import (CPU_CAP_EXEMPT_ARMS, CPU_CAP_MAX_DROP_PCT, FIRST_TOKEN_APART, START_DROP, TOKENS_APART, arm_row,  # noqa: E402
-                                is_full_and_counted, on_lab_phone, place, shallow_cap)
+from render_leaderboard import (CPU_CAP_EXEMPT_ARMS, CPU_CAP_MAX_DROP_PCT, FIRST_TOKEN_APART, START_DROP, TOKENS_APART,  # noqa: E402                                 is_full_and_counted, on_lab_phone, place, shallow_cap)
+                                arm_row, is_full_and_counted, on_lab_phone, place, shallow_cap)
 import changed  # noqa: E402
 import lab_pairs  # noqa: E402
 import measured_files  # noqa: E402
 import not_run  # noqa: E402
 import prompt_clock  # noqa: E402
 import record_truth  # noqa: E402
+from validate_cells import MAC_BESIDE_PROGRAMS  # noqa: E402
 import run_flags  # noqa: E402
 from scrub import scrub_text  # noqa: E402
 from regression_watch import DEFINITIONS, headline, load_definitions  # noqa: E402
@@ -650,6 +651,13 @@ def llama_before(arms, day):
     return None
 
 
+def is_pair_capture(path, record):
+    """The new release's records of a two-program pair on the Mac (scripts/mac_beside.py)."""
+    arm = record.get("runtime") or ""
+    return (platform_of(record) == "mac" and arm.removesuffix("-cpu") in MAC_BESIDE_PROGRAMS
+            and is_beside_capture("mac", arm, (record.get("model") or {}).get("id") or "", record.get("task") or "", path))
+
+
 def registry_pin(platform, runtime, pins, lock, day=None):
     """(pin, registry key) the registry names for a record's arm, or (None, why). The Mac's LiteRT-LM
     (Linux too) is arms.litert-lm.mac and the iPhone's arms.litert-lm.ios when the lock has that block and the
@@ -1032,13 +1040,17 @@ class Check:
                                                 run_flags.flags_of(r)) for p, r in recs)
         self.notes += self.unknown_flags
         self.check_lost_numbers()
+        # the new release's half of a two-program pair is judged by itself (check_pairs): it is no pinned record,
+        # and nothing it does holds the pinned ones
+        pairs = [x for x in recs if is_pair_capture(*x)]
+        recs = [x for x in recs if not is_pair_capture(*x)]
         self.check_files(files)
         self.check_stopped()
         for p, r in self.records:
             if r is None:
                 self.add("record-unreadable", f"{os.path.relpath(p, self.path)} does not parse")
         if self.kind in ("job anchor", "job payload", JOB_DDP, JOB_HOST):
-            self.check_job(recs)
+            self.check_job(recs, pairs)
         elif self.kind != "job (stopped)":
             self.add("not-job", f"{self.kind}: not a dashboard job campaign; a person reviews it "
                                 f"(the job-session rules do not cover it)")
@@ -1049,6 +1061,7 @@ class Check:
             # comparison run by hand enters the summary as a stored report, and without the sidecar
             # its text-fail runs would pool into a number on the page)
             self.check_text_only(recs)
+            self.check_pairs(pairs)
             self.screen_out()
         self.ledger_row = self.find_ledger()
         self.apply_allow_list()
@@ -1168,7 +1181,7 @@ class Check:
                                         "kept on disk, never committed")
 
     # ------------------------------------------------------------ rules: job campaigns
-    def check_job(self, recs):
+    def check_job(self, recs, pairs=()):
         s = self.session
         if s is None:
             self.add("session-missing", "no SESSION.json: the job never closed this sitting "
@@ -1176,6 +1189,7 @@ class Check:
         else:
             self.check_session(s, recs)
         self.check_records(recs)
+        self.check_pairs(pairs, *self.beside_rows([*recs, *pairs]))
         self.screen_out()
 
     def check_text_only(self, recs):
@@ -1378,6 +1392,63 @@ class Check:
             self.add("reference-uncommitted", f"admission reference {ref} is neither committed nor in "
                                               f"this set")
 
+    def asked_rows(self, recs):
+        """(the rows the session's cells file asked for, as these records' run went through it, None), or ([], why they cannot be read)."""
+        cells_path = (self.session or {}).get("cells")
+        key = (self.session or {}).get("device_key")
+        if not isinstance(cells_path, str) or not cells_path:
+            return [], "cells file was missing (none named in SESSION.json)"
+        try:
+            return [c for c in cells_of(list_ran(self.repo.top or ROOT, cells_path, recs), cells_path)
+                    if not c["exclude"] and key not in c["exclude_on"]], None
+        except FileNotFoundError:
+            return [], f"cells file was missing ({cells_path})"
+        except (OSError, ValueError) as e:
+            return [], f"cannot read cells file {cells_path}: {e}"
+
+    def beside_rows(self, recs):
+        """The beside rows of asked_rows, and why there are none to read."""
+        asked, error = self.asked_rows(recs)
+        return [c for c in asked if c.get("base_arm")], error
+
+    # ------------------------------------------------------------ rules: two programs in one session
+    def check_pairs(self, items, cells=None, cells_error=None):
+        """beside-pair: a new release's capture beside the pinned one (scripts/mac_beside.py) is there only as the half
+        of a pair that counts: beside_pairs.json names the file with these very records, they stamp the release in the
+        file's name and, in a job's session (`cells`), a beside row of its cells file asked for it. What the capture's
+        replies are like is a note and goes into the text screen, which keeps a failed run out of every number."""
+        listed = {}
+        try:
+            with open(os.path.join(self.path, "beside_pairs.json")) as fh:
+                listed = {e["capture"]: e for e in json.load(fh)["pairs"] if e.get("counts")}
+        except (OSError, ValueError, KeyError, TypeError):
+            pass    # a capture without its pair, below
+        by_file = collections.defaultdict(list)
+        for p, r in items:
+            by_file[p].append((p, r))
+        for p, rows in sorted(by_file.items()):
+            name, r0 = os.path.basename(p), rows[0][1]
+            entry, cell = listed.get(name), cell_of(r0)
+            tags = sorted({r.get("engineVersion") or "(none)" for _, r in rows})
+            ids = [i for launch in (entry or {}).get("launches", []) if launch.get("side") == "new"
+                   for i in launch.get("ids", [])]
+            row = beside_cell_of(cells or [], "mac", r0.get("runtime") or "", (r0.get("model") or {}).get("id") or "",
+                                 r0.get("task") or "", p)
+            why = ("beside_pairs.json has no pair that counts for it" if entry is None else
+                   f"its records stamp {', '.join(tags)}, the pair {entry['tag']}" if tags != [entry["tag"]] else
+                   "its records are not the ones the pair was judged on" if ids != [r.get("id") for _, r in rows] else
+                   cells_error or "no beside row of the cells file claims it" if cells is not None and row is None else None)
+            if why:
+                self.add("beside-pair", f"{name}: {why}")
+                continue
+            self.note(f"beside the pinned release: {cell}: {entry['pinned']} -> {entry['tag']}, decode "
+                      f"{entry['changePct']['decode']:+.1f} %")
+            n = len(self.findings)
+            self.check_cell_text(cell, rows, r0.get("task") or "", "mac")    # cell_of names the release: its own cell
+            found, self.findings[n:] = self.findings[n:], []
+            for f in found:
+                self.note(f"beside the pinned release: {f['rule']}: {f['detail']}")
+
     # ------------------------------------------------------------ rules: records
     def check_records(self, recs):
         """Check the session's records. SESSION_CHECK_BESIDE_PINS may name a fixture registry;
@@ -1392,20 +1463,8 @@ class Check:
         for p, r in recs:
             by_cell[cell_of(r)].append((p, r))
         base = self.repo.top or ROOT
-        cells_path = (self.session or {}).get("cells")
-        key = (self.session or {}).get("device_key")
-        cells, asked = [], []
-        cells_error = "cells file was missing (none named in SESSION.json)"
-        if isinstance(cells_path, str) and cells_path:
-            try:
-                asked = [c for c in cells_of(list_ran(base, cells_path, recs), cells_path)
-                         if not c["exclude"] and key not in c["exclude_on"]]
-                cells = [c for c in asked if c.get("base_arm")]
-                cells_error = None
-            except FileNotFoundError:
-                cells_error = f"cells file was missing ({cells_path})"
-            except (OSError, ValueError) as e:
-                cells_error = f"cannot read cells file {cells_path}: {e}"
+        asked, cells_error = self.asked_rows(recs)
+        cells = [c for c in asked if c.get("base_arm")]
         if cells_error and self.kind == JOB_HOST:
             self.note(f"the list is not here: {cells_error}")
         for rule, detail in sitting_facts.facts(self.session, [r for _, r in recs], asked):

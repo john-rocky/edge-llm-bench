@@ -61,8 +61,14 @@ TASKS = {"short-chat", "long-context-512", "long-context-1024",
          # scripts/vl_response_mac.py TASK_SETS) and TTS real-time factor over a pinned text
          # (docs/tts-rtf-v1.md; scripts/tts_rtf_mac.py TASK_SETS).
          "vl-describe-catcouch-gen64", "tts-rtf-libri1272-2sent"}
-# the Mac runtimes whose beside= lines bench_matrix_mac.sh runs (mac_cells drops the others)
+# the Mac runtimes whose beside= lines bench_matrix_mac.sh runs by a package of its own: rows like any other, which a
+# session has to bring
 MAC_BESIDE_RUNTIMES = ("executorch", "mlx-lm")
+# those it runs by a second yardstick, as a pair with the pinned line above them (scripts/mac_beside.py). A pair can be
+# refused, so no session and no rung ever waits for one: these rows count in no "have we measured everything"
+MAC_BESIDE_PROGRAMS = ("litert-lm", "llama.cpp", "mlx-swift")
+MAC_BESIDE_TASKS = ("native-benchmark-", "short-chat", "long-context-")
+MAC_BESIDE_TAGS = {"litert-lm": re.compile(r"^v\d"), "llama.cpp": re.compile(r"^b\d"), "mlx-swift": re.compile(r"^\d")}
 ASR_TASK = re.compile(r"^asr-rtf-")
 VL_TASK = re.compile(r"^vl-")
 TTS_TASK = re.compile(r"^tts-rtf-")
@@ -423,10 +429,40 @@ def rest_errors(rests):
     return out
 
 
+def same_line(opts):
+    """A line's options without the two that a pair's second line may add or leave out."""
+    return {k: v for k, v in opts.items() if k not in ("beside", "anchor")}
+
+
+def mlx_programs():
+    """The mlx-swift releases ops/beside-pins.json names a Mac program for. The others can come as published programs."""
+    try:
+        with open(BESIDE_PINS_PATH, encoding="utf-8") as fh:
+            return set(json.load(fh).get("mlx-swift", {}))
+    except (OSError, ValueError):
+        return set()
+
+
+def mac_pair_errors(rt, mid, task, opts, above):
+    """What is wrong with a mac beside= line of a yardstick runtime, given the mac line above it."""
+    out = []
+    if above is None or above[:3] != (rt, mid, task) or "beside" in above[3] or same_line(above[3]) != same_line(opts):
+        out.append("a mac beside= line of litert-lm, llama.cpp and mlx-swift comes right after its pinned line, with the "
+                   "same options: the two run in turns as one pair (scripts/mac_beside.py)")
+    if not task.startswith(MAC_BESIDE_TASKS):
+        out.append(f"beside= pairs on the Mac are for native-benchmark-, short-chat and long-context- tasks (got {task!r})")
+    if not MAC_BESIDE_TAGS[rt].match(opts["beside"]):
+        out.append(f"beside={opts['beside']} is no release of {rt} (v0.21.0 LiteRT-LM, b13368 llama.cpp, 0.33.0 MLX Swift)")
+    if opts.get("anchor") or opts.get("backend") == "npu" or "ynnpack" in opts:
+        out.append("a mac beside= line is no anchor, and no NPU or YNNPACK row (the released programs have neither)")
+    return out
+
+
 def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAULT_SCHEDULE):
     errors, warnings = [], []
     devices = None  # schedule.json devices, read at the first exclude-on= row
     seen = {}
+    mac_line = None  # (runtime, model, task, options) of the mac line above, for a pair's second line
     anchors_by_platform = set()
     platforms_in_file = set()
     rests = []  # (where, model id, cool-wait) of the ios CPU text rows
@@ -776,6 +812,15 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
                 errors.append(f"{where}: android beside=<tag> needs engine-build=<tag> with the same label, or <tag>-pregpu on a litert-lm "
                               "backend=gpu row, <tag>-snapdragon on a llama.cpp CPU or backend=gpu row (the side builds of that release, "
                               "android/engine-pins.json)")
+            if plat == "mac":
+                if opts.get("beside") and rt in MAC_BESIDE_PROGRAMS:
+                    errors.extend(f"{where}: {text}" for text in mac_pair_errors(rt, mid, task, opts, mac_line))
+                    if rt == "mlx-swift" and opts["beside"] not in mlx_programs():
+                        # a warning: the runner reads this list too, and only this line stays out (scripts/mac_beside.py)
+                        warnings.append(f"{where}: beside={opts['beside']} is no mlx-swift release in ops/beside-pins.json "
+                                        f"(registered: {', '.join(sorted(mlx_programs())) or 'none'}), so this line does not "
+                                        "run: scripts/build_mac_beside.py builds its Mac program and registers it")
+                mac_line = (rt, mid, task, opts)
             if opts.get("beside") and ENDURANCE_TASK.match(task):
                 errors.append(f"{where}: beside= takes no endurance task (its driver runs the flat pinned build)")
             if "ubatch" in opts and (plat != "android" or rt != "llama.cpp" or opts.get("backend")
@@ -920,8 +965,9 @@ def canonical_cell_line(plat, rt, mid, task, opts):
     return " ".join((plat, rt, mid, task, *(f"{k}={v}" for k, v in sorted(opts.items()))))
 
 
-def measured_mac_rows_from_lines(lines, source):
-    """The Mac payload rows, including the release option of supported beside rows."""
+def measured_mac_rows_from_lines(lines, source, pairs=False):
+    """The Mac payload rows a session has to bring, including the release option of supported beside rows; with `pairs`
+    also the second lines of the two-program pairs."""
     rows = Counter()
     for lineno, raw in enumerate(lines, 1):
         line = raw.split("#", 1)[0].strip()
@@ -934,16 +980,16 @@ def measured_mac_rows_from_lines(lines, source):
         if plat != "mac" or opts.get("anchor") == "1" or opts.get("exclude") or opts.get("manual") == "1":
             continue
         # exclude-on= is Android-only. The Mac runs those rows on every device.
-        # bench_matrix_mac.sh's mac_cells runs beside releases only for ExecuTorch and mlx-lm.
-        if "beside" in opts and rt not in MAC_BESIDE_RUNTIMES:
+        # bench_matrix_mac.sh runs a beside row of the yardstick as a pair, which no session has to bring.
+        if "beside" in opts and rt not in MAC_BESIDE_RUNTIMES + (MAC_BESIDE_PROGRAMS if pairs else ()):
             continue
         rows[canonical_cell_line(plat, rt, mid, task, opts)] += 1
     return rows
 
 
-def measured_mac_rows(path):
+def measured_mac_rows(path, pairs=False):
     with open(path) as fh:
-        return measured_mac_rows_from_lines(fh, path)
+        return measured_mac_rows_from_lines(fh, path, pairs)
 
 
 def check_rungs(tags, schedule_path=DEFAULT_SCHEDULE, root=ROOT):
@@ -966,10 +1012,10 @@ def check_rungs(tags, schedule_path=DEFAULT_SCHEDULE, root=ROOT):
             if len(paths) != len(set(paths)):
                 errors.append(f"{where}: rung file listed more than once")
             try:
-                expected = measured_mac_rows(Path(root) / part["cells"])
+                expected = measured_mac_rows(Path(root) / part["cells"], pairs=True)
                 actual = Counter()
                 for path in paths:
-                    actual.update(measured_mac_rows(Path(root) / path))
+                    actual.update(measured_mac_rows(Path(root) / path, pairs=True))
             except (OSError, ValueError) as e:
                 errors.append(f"{where}: {e}")
                 continue

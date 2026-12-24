@@ -42,6 +42,7 @@ which configurations the published runs used.
 
 | key | meaning |
 |---|---|
+| `beside=<tag>` | a newer release measured beside the pinned line in the same session, with a slot of its own ([docs/dashboard-cells-v1.md](../docs/dashboard-cells-v1.md), "A newer release beside the pinned row"). On the Mac a `litert-lm`, `llama.cpp` or `mlx-swift` line with it stands right after its pinned line and runs a second program (`./bench setup mac --beside <tag>`, for MLX Swift `python3 scripts/build_mac_beside.py <version> --register`) |
 | `runs=N` | process-launch run count for this cell (default: runner's `RUNS`, 4) |
 | `context-tokens=N` | forwarded to the harness `--context-tokens` |
 | `max-tokens=N` | forwarded to the harness `--max-tokens` |

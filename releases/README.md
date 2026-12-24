@@ -103,6 +103,13 @@ in the file and named under `not_read`, never kept from an earlier run; the
 command then exits `1`. `--no-download` runs the pin writer in dry-run mode and
 fetches no llama.cpp archive.
 
+The Mac's lines get no newer release beside them yet: `MAC_PAIRS` in
+`scripts/version_trigger.py` is off, with the condition that switches it on, and
+`run --mac-pairs` does so for one run. For MLX Swift, and for a llama.cpp that no
+published Mac program holds, the run also needs the program that
+`scripts/build_mac_beside.py` built in this checkout. It enters it in
+`ops/beside-pins.json` with the lines, in the same patch.
+
 Exit codes are `10` for a new candidate or prepared request, `0` for no work or
 success, `1` for failed standalone checks, and `2` for errors or refusals.
 `run` exits `11` when it found a newer release that has nothing to ask a person
@@ -150,7 +157,11 @@ has to be put on a phone by hand: the evening step of the weekly job sends the
 builds, and each following night runs a list's pinned line and the line beside
 it one after the other. `SUMMARY.md` gives, for each phone, how many such lines
 it runs, the time they add to each list, the nights its week then takes, and
-the lines left out because a night or the week does not hold them. The time
+the lines left out because a night or the week does not hold them. On the Mac
+the lines of the weekly table and of the 1,024 / 256 list get their pair when `releases/index.json` names a
+published Mac program with the release ([docs/dashboard-cells-v1.md](../docs/dashboard-cells-v1.md),
+"Two Mac programs in one session"); until then the request says so, and a run
+after that release adds them. The time
 comes from the phone's job logs in the checkout (`logs/dashboard-job/`); on a
 computer without them `--lengths` reads the output of
 `scripts/hold_eta.py history <phone> --json` for each phone. `move.patch` takes

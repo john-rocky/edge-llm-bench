@@ -293,8 +293,9 @@ and the runner refuses to start (exit 75, SKIPPED, nothing runs) unless that bui
 `ops/beside-pins.json` registers for `<tag>`, so a beside record never stamps the pin or `unknown` and never lands
 in the pinned row (`ET_MAC_RUNNER_DIR`, which names the pinned runners, is ignored for a beside line). The
 weekly job starts each capture session in a fresh campaign folder, so a beside line added later never resumes an older
-capture. The Mac's mlx-lm lines do the same with a Python environment (next section). A beside line of another
-runtime is dropped before the session starts (`beside-not-supported`, in SKIPPED.txt) until its runner learns the same.
+capture. The Mac's mlx-lm lines do the same with a Python environment, and its LiteRT-LM, llama.cpp and MLX Swift lines
+with a second program (the sections on MLX in two versions and on two Mac programs, below). A beside line of another runtime is dropped before the session starts
+(`beside-not-supported`, in SKIPPED.txt) until its runner learns the same.
 On Windows (LiteRT-LM and llama.cpp), `<tag>` is a release `windows/engine-pins.json` registers. The two lines' runs take
 turns, run 1 of the pinned line, run 1 of the beside line, run 2 of the pinned line and so on, each release from an engine
 dir of its own; a tag the file does not hold leaves that line out with the reason, and the pinned line runs as always.
@@ -353,6 +354,82 @@ mac mlx-lm mlx-community/gemma-4-e2b-it-4bit long-context-1024-gen256 revision=<
 - Alternate the two versions within the sitting: list the pinned and the beside line of each model next to each
   other and run the file with `ROUNDS=2` (the second round runs the list backwards, so each version is measured first
   once).
+
+### Two Mac programs in one session (LiteRT-LM, llama.cpp, MLX Swift, 2026-12-23)
+
+The Mac's `yardstick` holds one version of each runtime, so a newer release needs a second program, in `.build/beside/`.
+
+- **LiteRT-LM** comes as its project's release binary, so the second program is a published one:
+  `./bench setup mac --beside <tag>` takes the archive that holds the release from `releases/index.json`, checks it and
+  starts it once. A session fetches a missing one itself before its first line; after the same failure twice it stops
+  trying and says which command a person runs.
+- **llama.cpp** comes as its project's release binary too, but a Mac program with a newer one is rarely published. So the
+  Mac that measures builds it, as for MLX below: `python3 scripts/build_mac_beside.py <tag> --register`. Both programs then
+  hold the framework of the project's own release (`llama-<tag>-xcframework.zip`, checked against the digest GitHub gives
+  for it, and again in the finished program). Its entry in `ops/beside-pins.json` stands under `llama.cpp-mac`. Where the
+  pinned program is a published one, the second one is too. A new framework beside the old program would not do: the program
+  is compiled against the framework's header, a structure that it passes by value changes every few releases, and the two
+  would then give a wrong number, not an error.
+- **MLX Swift** is compiled into the program together with the benchmark's own code, so the second program is built on the
+  Mac that measures: `python3 scripts/build_mac_beside.py <version> --register` takes the commit the pinned program was
+  built from, moves MLX and nothing else, and builds it with the same script (`scripts/build_yardstick_mac.sh`). No pin
+  of the checkout moves. `--register` writes the program's entry into `ops/beside-pins.json`: the command, the commit and the
+  SHA-256 of both programs, a hash of the benchmark's code, and the Xcode. A `beside=` line without that entry stays out. A session never
+  builds: without the program the pair stays out, with one line. When the pinned program is built again from newer code, the
+  second one has to be built again too.
+
+```
+mac litert-lm litert-community/Qwen3-0.6B short-chat context-tokens=2048
+mac litert-lm litert-community/Qwen3-0.6B short-chat context-tokens=2048 beside=v0.22.0
+```
+
+- The tag is the runtime's own release: `v0.22.0` LiteRT-LM (the engine library), `b13400` llama.cpp, `0.33.1` mlx-swift.
+  The line stands right after its pinned line and has the same options (`validate_cells.py`). Tasks: `native-benchmark-*`,
+  `short-chat` and `long-context-*`. No NPU or YNNPACK lines, and never the session anchor.
+- The pinned line runs and is judged as without the pair. Then the second program runs twice and the pinned one once
+  more: old new new old, each a launch of `runs=` runs with the line's cooldown before it. A slow drift of the machine
+  meets both releases alike.
+- LiteRT-LM's GPU lines with a prompt of 1,024 tokens or more (`long-context-*`, and `native-benchmark-<P>x<D>` from
+  P = 1024) go on with old new, so each release has three launches. Counted from launches of one build on the M4 Max (GPU, most of them
+  from the session of 2026-09-18), a slower release then shows in the prompt speed from about 6 %, with two launches a side
+  from about 25 %. Its reply speed and llama.cpp's show from about 6 % either way; for LiteRT-LM on the CPU and
+  for MLX Swift there is no count yet, and they stay at two. A campaign keeps the order of every pair in `beside_pairs.json`, so pairs of both lengths are read alike.
+- The new release's records go into `…_beside<tag>.jsonl`, which appears whole and only for a pair that counts. The
+  later launches of the pinned program stay in the campaign's `beside/` folder with the launches of a refused pair. No
+  summary, page, anchor or alert reads that folder. `beside_pairs.json` has every pair: the launches in their order with
+  their numbers, both programs, and what differs.
+- A pair counts when the runtime is the one difference that matters (`scripts/mac_beside.py`). It is refused when both
+  programs have the same version of the runtime or a version is unknown, when their measurement code differs, when the
+  model, its file, the prompt, the context, the system or the build configuration differs, when a launch fails the
+  spread check or a run of it ended badly (`scripts/run_flags.py`), and when two launches of one release differ by more
+  than 5 % in decode (of three launches, the two that are furthest apart).
+- A second program that was built here, as it always is for MLX, also needs the pinned one's build script, code of the
+  benchmark, Xcode and SDK. The code is compared by the hash in `BUILD.json`, which `scripts/build_yardstick_mac.sh` writes
+  beside each program it builds (`scripts/mac_build.py`): the protocol stamp of `yardstick version` does not move with every
+  change of the code. A program without that file has no such pair. The new release's records name both programs, by their commit and their
+  SHA-256, in `engineArtifact`. The pinned side is the program of every weekly line itself, never a copy built for the pair.
+- Every other difference is a `NOTE` line of `BESIDE.txt`: the runtime's own parts that move with it (LiteRT-LM's Swift
+  package, mlx-swift-lm), the other engines in the second program, its Xcode, a prompt that is a few tokens longer, and
+  programs that used the CPU beside the launches of one release only.
+- The second program keeps LiteRT-LM's caches in a folder of its own that goes after the pair, so neither release reads the
+  other's. After a run that was killed, the next one takes that folder away. The first launch of each release builds the
+  caches. Only warm runs are compared.
+- A release that does not run costs its own pairs. A launch of a pair may take three times as long as the pinned line's own
+  launch and a minute more. After two pairs of a session that a launch of the new release ended, and none that counted, its
+  program is not started again in that session (`program-failed`), and the pairs of the other runtimes go on. A wide
+  spread or a warm machine does not count as such an end.
+- A pair never holds up the pinned lines. A refusal is a line of `BESIDE.txt`, never of `FAILURES.txt`; no part and no
+  rung waits for one; all pairs of one run together take at most 51 minutes, or the `beside_minutes` of the
+  part in `ops/dashboard-v1/schedule.json` (the runner's `BENCH_BESIDE_MINUTES`). A pair adds three launches
+  to its line: about 2.5 minutes for a small model, 4.5 for Gemma 4 E4B and Qwen3 4B, 5 to 8 for the 26B to 35B models.
+  One with three launches a side adds five: about 4, 7.5 and 8 to 13 minutes. The 51 minutes hold every
+  pair of one newer release in the page's text parts (`dashboard-text-v1-mac-{t,u,a,b}.cells`; the longest, u with
+  LiteRT-LM, takes 46.6 minutes) and 10 % more. The other lists would take longer, with prompts up to 31,744 tokens and
+  cooldowns of 300 s: all pairs of one LiteRT-LM release take more than an hour and a half in the longest rungs. There the pairs
+  run that fit, in the order of the list. A pair that finds no time left is refused as `no-time`, and the pinned lines go
+  on. A sitting whose list has pairs gets that much more time in the Mac's queue.
+- `beside-pair` in the session check ([session-check-v1.md](session-check-v1.md)) holds a session whose
+  `…_beside<tag>.jsonl` is not the half of a pair that counts.
 
 On Android a beside line names the release's side build with the same label, `engine-build=<tag> beside=<tag>`, or on
 a LiteRT-LM GPU line the release's GPU build, `engine-build=<tag>-pregpu beside=<tag>`, and on a llama.cpp GPU line

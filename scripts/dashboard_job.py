@@ -186,7 +186,7 @@ import night_plan as night_notes  # noqa: E402
 import flat_build  # noqa: E402
 from phone_host_gate import MIN_TRANSFER, RELEASE_BY, WAIT_TOOL, host_stage, light_step, window_open  # noqa: E402
 from phone_line import pid_alive, same_pid  # noqa: E402
-from validate_cells import MAC_BESIDE_RUNTIMES, canonical_cell_line, measured_mac_rows  # noqa: E402
+from validate_cells import MAC_BESIDE_PROGRAMS, MAC_BESIDE_RUNTIMES, canonical_cell_line, measured_mac_rows  # noqa: E402
 import gap_fill  # noqa: E402
 import switches  # noqa: E402
 
@@ -4954,6 +4954,35 @@ def campaign_notes(rel_path):
     return notes
 
 
+BESIDE_MINUTES = 51  # what the beside pairs of one Mac run may take at most, as in scripts/bench_matrix_mac.sh
+
+
+def beside_minutes(part):
+    """Minutes the new releases beside the pinned ones may take of a sitting of this part: its own beside_minutes, else the
+    runner's default when its list has a beside= row that runs as a pair, else none. The sitting's place in the queue is that
+    much longer, so that a pair never costs a pinned row its turn. An ExecuTorch or MLX-LM row with beside= is a row like any
+    other, and expected_hours has it."""
+    if "beside_minutes" in part:
+        return int(part["beside_minutes"])
+    # a device without parts names no list of its own
+    rows = [ln.split("#", 1)[0].split() for ln in (read_lines(os.path.join(ROOT, part["cells"])) if part.get("cells") else [])]
+    pairs = (row for row in rows if row[:1] == ["mac"] and row[1] in MAC_BESIDE_PROGRAMS)
+    return BESIDE_MINUTES if any(word.startswith("beside=") for row in pairs for word in row[4:]) else 0
+
+
+def beside_words(rel_paths):
+    """The ledger's words for the two-program pairs of a Mac session (BESIDE.txt), or "": how many counted, and why the
+    others did not. They change no verdict: the pinned rows are the session's work."""
+    lines = [ln for rel in rel_paths for ln in read_lines(os.path.join(ROOT, rel, "BESIDE.txt"))]
+    pairs = sum(ln.startswith("PAIR ") for ln in lines)
+    why = collections.Counter(m.group(1) for ln in lines if ln.startswith("REFUSED ")
+                              for m in [re.search(r" reason=(\S+)", ln)] if m)
+    if not pairs and not why:
+        return ""
+    return (f"; new release beside the pinned one: {pairs} pair{'' if pairs == 1 else 's'}"
+            + (f", {sum(why.values())} refused ({', '.join(f'{w} x{n}' if n > 1 else w for w, n in why.items())})" if why else ""))
+
+
 def mac_capture_name(c):
     """The capture name assigned by bench_matrix_mac.sh's mac_cells and run_cell."""
     rt, opts = c["runtime"], c["opts"]
@@ -4990,7 +5019,7 @@ def beside_cell_of(cells, platform, arm, model, task, source):
             continue
         opts = c["opts"]
         tag = opts["beside"]
-        if platform == "mac" and c["runtime"] in MAC_BESIDE_RUNTIMES:
+        if platform == "mac" and c["runtime"] in MAC_BESIDE_RUNTIMES + MAC_BESIDE_PROGRAMS:
             if name == mac_capture_name(c):
                 return c
         elif platform == "linux":
@@ -6216,6 +6245,9 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
             gone = info.get("side_build_missing", {}).get(cells_file) if platform == "android" else None
             if gone:
                 run_env["BENCH_TOOLS_NOT_THERE"] = " ".join(sorted(gone))
+            minutes = (plan_entry(dev, cells_file) or {}).get("beside_minutes")
+            if minutes:    # what this part's new releases beside the pinned ones may take (bench_matrix_mac.sh)
+                run_env["BENCH_BESIDE_MINUTES"] = str(int(minutes))
             camp = base if kind in (WHOLE, GAP) else f"{base}-{tag}"
             if deadline is not None:
                 # release_by (§11): a run expected to end past it is not started, a shorter one after it is;
@@ -6472,6 +6504,8 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
             reason += "; not started: " + "; ".join(f"{', '.join(names)}: {why}" for why, names in by.items())
         if no_number:
             reason += f"; no number for {len(no_number)} cell{'s' if len(no_number) > 1 else ''}: {failed_words(no_number)}"
+        if platform == "mac":
+            reason += beside_words(created)
         if out[TOO_LATE]:
             why = (f"release_by {deadline:%H:%M}: not started, {later_words(schedule, key)}: "
                    + ", ".join(p.tag for p in out[TOO_LATE]))
@@ -7788,7 +7822,8 @@ def queue_sittings(schedule, report, dry=False, flags=()):
     "queue": {"lane" (this device's own: a running entry is told by its id, which starts with the lane),
     "mem_gb", and "number" with "add_args" when the queue admits one} (a part may name its own mem_gb); the
     window's limit is 1.4 x the next part's expected_hours plus 15 min, 45 min more with retakes pending (an
-    entry with retakes takes the device's mem_gb). A week that is done with retakes pending enters as
+    entry with retakes takes the device's mem_gb), and what its new releases beside the pinned ones may take (beside_minutes).
+    A week that is done with retakes pending enters as
     --retake-only. `flags`: this firing's own restrictions (--no-post, --no-retake), passed on.
     Nothing here raises: a queue that cannot be read or written is a log line and the next firing tries again."""
     out = {}
@@ -7829,7 +7864,8 @@ def queue_sittings(schedule, report, dry=False, flags=()):
                 retakes = e.get("retakes") and "--no-retake" not in flags
                 only = bool(e.get("weekly_done"))
                 hours = 0.75 if only else (part_budget(dev, part) or 3600) / 3600
-                limit = int(hours * 1.4 * 3600) + 900 + (2700 if retakes and not only else 0)
+                limit = (int(hours * 1.4 * 3600) + 900 + (2700 if retakes and not only else 0)
+                         + (0 if only else beside_minutes(part) * 60))
                 mem = q["mem_gb"] if retakes or only else part.get("mem_gb", q["mem_gb"])
                 body = [sys.executable, os.path.join(ROOT, "bench"), "dashboard-job", key, "--once",
                         *(["--retake-only"] if only else ["--part", part["tag"]] if part.get("tag") else []),

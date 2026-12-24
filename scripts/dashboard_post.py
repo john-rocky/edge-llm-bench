@@ -219,6 +219,8 @@ ACTION = {
     "verdict": "read the job log (timeout, device lost): re-run the missing cells, or commit by hand saying what is missing",
     "partial": "re-run the cells without records (job doc §5 targeted retake), or name them in a hand commit",
     "runner-exit": "read the job log's tail for the runner's exit before calling the sitting clean",
+    "beside-pair": "a new release's capture without a pair that counts: move it into the campaign's beside/ folder; the "
+                   "pinned cells stand as they are",
     "failures": "read FAILURES.txt and the cell's log: re-run the cell, or commit by hand with the reason",
     "left-out": "a release beside the pinned one was left out part way: nothing, its next run is judged by itself",
     "flagged": "LEVEL: a targeted retake; DEGENERATE: read the sample, never quote the rate (job doc §5)",

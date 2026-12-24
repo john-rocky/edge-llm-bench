@@ -82,7 +82,8 @@ from render_leaderboard import (CPU_CAP_EXEMPT_ARMS, CPU_CAP_MAX_DROP_PCT,  # no
                                 PROTOCOL_TASK_PREFIX, REGIME, SECOND_PASS_PLATFORMS, SPREAD_FLAG, arm_row,
                                 counts_at_any_fall, headline_regime, rising_reason, run_ended_reason, ttft_note,
                                 would_pool)
-from validate_cells import MAC_BESIDE_RUNTIMES, OVER_LIMIT, is_release, parse_exclude_on, parse_line  # noqa: E402
+from validate_cells import (MAC_BESIDE_PROGRAMS, MAC_BESIDE_RUNTIMES, OVER_LIMIT, is_release, parse_exclude_on,  # noqa: E402
+                            parse_line)
 import fastest_forms  # noqa: E402
 from render_leaderboard import (CACHE_NOTE, CEILING_NOTE, HELPER_OFF, LOGIN_NOTE, MARK_LEGEND, START_DROP, beside_mark, cell_row, faster_form, headline_reply, headline_state, mlx_words, note_beside, runtime_name, with_place,  # noqa: E402
                                 text_fail_reason, unlike_marks)      # (same-state-rule)
@@ -192,8 +193,9 @@ def grid_sections(dcells):
 def is_beside_capture(platform, arm, model, task, source):
     """Does the capture name mark a beside release, even without a matching cells row?"""
     name = os.path.basename(source or "")
-    if platform == "mac" and (arm.startswith("executorch") or arm in MAC_BESIDE_RUNTIMES):
-        base = "executorch" if arm.startswith("executorch") else arm
+    # the CPU arms of the yardstick keep the runtime's name in the capture (litert-lm_…_cpu_ctx2048.jsonl)
+    base = "executorch" if arm.startswith("executorch") else arm[:-len("-cpu")] if arm.endswith("-cpu") else arm
+    if platform == "mac" and base in MAC_BESIDE_RUNTIMES + MAC_BESIDE_PROGRAMS:
         stem = f"{base}_{model}_{task}".replace("/", "_").replace(".", "_")
         return name.startswith(stem) and "_beside" in name[len(stem):] and name.endswith(".jsonl")
     if platform == "android":
@@ -587,7 +589,9 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
             for c in plat_cells:
                 why = exclusion(c, keys_of.get(ident, ()))
                 context = c["context_on"].get(ident, c["context_tokens"])
-                taken = set() if c.get("base_arm") else claimed(c, keys_of.get(ident, ()))
+                # on the Mac the capture's name says it (is_beside_capture): the pin can move to a release that a
+                # beside= line still names
+                taken = set() if c.get("base_arm") or plat == "mac" else claimed(c, keys_of.get(ident, ()))
                 sel = [r for r in rows
                        if r["platform"] == plat and r["device"] == ident
                        and r["runtime"] == c.get("base_arm", c["arm"]) and r["model_id"] == c["model_id"]
