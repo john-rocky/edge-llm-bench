@@ -327,7 +327,7 @@ def render(cells, bandwidth, generated, stale_days, history, open_details, head,
                             set()).add(h["campaign"])
     tasks = list(dict.fromkeys(c["task"] for c in cells))
 
-    order = {"mac": 0, "ios": 1, "android": 2, "windows": 3}
+    order = {"mac": 0, "ios": 1, "android": 2, "windows": 3, "linux": 4}
     devs = sorted(by_dev, key=lambda k: (order.get(k[0], 9), k[1]))
 
     L = []

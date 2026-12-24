@@ -205,7 +205,8 @@ DASHBOARD_CAMPAIGN = "-dashboard-v1-"
 ANCHOR_CAMPAIGN_RE = r"-dashboard-v1-.*-anchor-"
 # bench --platform name -> cells-file platform token (= campaign dir suffix); a DDP lab unit runs the
 # android rows (bench matrix --ddp writes <campaign>-android)
-PLATFORM_TOKEN = {"mac": "mac", "iphone": "ios", "android": "android", "ddp": "android", "windows": "windows"}
+PLATFORM_TOKEN = {"mac": "mac", "iphone": "ios", "android": "android", "ddp": "android", "windows": "windows",
+                  "linux": "linux"}
 RUNS_OF_A_ROW = {"android": 3, "iphone": 4}     # a line without runs= (run_campaign.py, bench_matrix_iphone.sh)
 ANDROID_DEV_DIR = "/data/local/tmp/llmbench"
 ANDROID_LOCK_DIR = "/tmp"
@@ -1785,7 +1786,7 @@ FIRING_PLATFORMS = ("android", "iphone")
 # a machine of its own that this host reaches over the network, by its platform: the module whose
 # firing(schedule, key, dev, args) -> exit code runs its week. Such a machine is measured by its own firing on the
 # weekdays its slots name ("only" and "weekday"), never by the shared firing.
-HOST_RUNNERS = {"windows": "windows_week"}
+HOST_RUNNERS = {"windows": "windows_week", "linux": "linux_week"}
 WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")   # as datetime counts them, Monday first
 
 
@@ -4906,6 +4907,9 @@ def beside_cell_of(cells, platform, arm, model, task, source):
         tag = opts["beside"]
         if platform == "mac" and c["runtime"] in MAC_BESIDE_RUNTIMES:
             if name == mac_capture_name(c):
+                return c
+        elif platform == "linux":
+            if name == f"{arm}_{model.replace('/', '_')}_{task}__beside{tag}.jsonl":   # run_linux_week.capture_stem
                 return c
         elif platform == "android":
             # run_cell.capture_stem: allocation/file hash in round mode or with an explicit context.

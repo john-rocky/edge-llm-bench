@@ -367,6 +367,18 @@
       "device": "auto",
       "only": "winpc",
       "weekday": "fri"
+    },
+    {
+      "at": "05:30",
+      "device": "auto",
+      "only": "linux-cpu",
+      "weekday": "fri"
+    },
+    {
+      "at": "05:30",
+      "device": "auto",
+      "only": "linux-cpu",
+      "weekday": "sun"
     }
   ],
   "page_only_campaigns": [
@@ -1096,7 +1108,7 @@
       "files_at": "19:30",
       "start_within_minutes": 60,
       "release_by": "12:30",
-      "window": "its own firing only, Tuesday 08:30; Friday 08:30 takes what Tuesday left (scripts/windows_week.py): a list that did not start, and the rows whose runs were not all there and undisturbed. The PC decides by itself whether it is free and quiet, at the latest start_within_minutes after the firing, measures the lists alone and keeps going when this host goes away. The two lists change places from week to week (parts_take_turns), and the task list goes first in a week with a release beside the pinned one. At files_at on the day before a slot the files of its lists are read there, and a missing one is fetched. No run starts in the last ten minutes before release_by. expected_hours: the task list took 3 h 56 min in the night of 2026-12-23, with five passes a launch and 50 of its 220 launches made again beside the work of other programs; the chat list from the length of each launch on 2026-12-23, undisturbed: 1 h 50 min with one pass of llama.cpp, and its second pass is an estimate until the list has run once in that form"
+      "window": "its own firing only, Tuesday 08:30; Friday 08:30 takes what Tuesday left (scripts/windows_week.py): a list that did not start, and the rows whose runs were not all there and undisturbed. The PC decides by itself whether it is free and quiet, at the latest start_within_minutes after the firing, measures the lists alone and keeps going when this host goes away. No run starts in the last ten minutes before release_by. expected_hours: 25 of the 31 chat rows took 68 min and the other 6 took 18 min on 2026-12-23; the task list is an estimate"
     },
     "linux-cpu": {
       "platform": "linux",
@@ -1110,7 +1122,7 @@
         }
       ],
       "wait_minutes": 240,
-      "drift_pct": 5,
+      "drift_pct": 6,
       "session_pct": 10,
       "fetch": {
         "minutes": 60,

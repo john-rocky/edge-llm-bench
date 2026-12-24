@@ -2051,6 +2051,57 @@ within 3.6 % either way on `llama.cpp-gpu` and `litert-lm-gpu-igpu`, and the col
 rows in both of their pairs (by 4.0 to 48.1 %): a GPU row's later sitting can read lower for the wait alone, on the
 same machine.
 
+## Linux column (2026-12-23)
+
+`matrices/dashboard-linux-v1.cells`: the Windows column's models on the CPU of a Linux x86-64 machine, each file at a
+named Hub commit, platform `linux`, measured once a week by the machine's own firing (`scripts/linux_week.py`; the device entry
+`linux-cpu` of `ops/dashboard-v1/schedule.json` names the CPU model the column stands for, and nothing is measured on another).
+
+- **Engines:** llama.cpp's release archive and LiteRT-LM's Python package, from `ops/linux-engines.json` with their SHA-256
+  (`scripts/linux_engines.py --register ENGINE TAG` adds a release). A `beside=TAG` row runs that registered release right before
+  or after the pinned row it copies, pinned first on one row and new first on the next; `version-trigger` writes these rows. A new
+  release that fails is a line of the campaign's `HOST.json` and never holds the pinned rows up: its row is left out when the
+  pinned rows still to come, measured by the longest launch so far, would no longer have their time.
+- **Tasks:** `native-benchmark-1024x256` and `short-chat` for both engines. LiteRT-LM's short chat is one message in a new
+  conversation of its Python package on one engine, read in one prompt pass (`metrics.prefillTurns`; another number is refused);
+  its first token is read from the engine's clock, from the message on (`metrics.firstTokenLatencyMS`), and its first text,
+  which can be some tokens later, stands beside it (`firstTextLatencyMS`). `metrics.firstStepAtMostMS` on both tasks: the time to
+  the first token less the prompt's. llama.cpp's first token is the end of its prompt clock, which starts behind its chat
+  template and tokenizer; LiteRT-LM's time holds both. The two are shown and have no order.
+- **Launch:** one process, one cold run and three warm ones, on the physical cores of one socket. Every row has two launches: the list
+  runs forward, then backward, so that the engines take turns. The number of a launch is the middle one of its three warm runs, the
+  column's number the middle one of its launches (of two: their mean). A second launch that has no time left is left out, the short
+  chats' first; a row with one launch has no order beside another.
+- **Threads:** llama.cpp runs on its own default number, one per physical core, here 8 (a row without the word). LiteRT-LM runs on 6
+  (`cpu-threads=6` on its rows) and not on its own default of 4, because it does the whole 1,024/256 task faster with them: in 7.8 s
+  instead of 8.7 on Qwen3 0.6B and in 8.8 s instead of 9.2 on Gemma 4 E2B (measured on this machine on 2026-12-23, two launches
+  each). With 8 threads it took 7.9 and 8.7 s. The prompt is read 30 to 39 % faster with 6, the reply itself comes 1 to 3 % slower.
+  The short chats run on 6 as well and were not tried separately. llama.cpp took longer with 4 and with 6 threads than with its own
+  8 on both models.
+  Another number of threads is another way of measuring, so the rows of both engines begin a new series with it. The runner passes
+  both numbers and keeps both engines to one hardware thread of each physical core. The Windows column's LiteRT-LM runs on 4
+  threads; its text rows are cold.
+- **Alone:** the machine is not used for this list alone. A launch starts after three one-second readings in a row with
+  at most 0.25 cores in use. While it runs, all CPU time that is neither the engine's nor the runner's is read twice a second, with
+  the CPUs the engine may use. The prefill and the decode of a run are judged apart, each on its own time: a launch is set aside and
+  repeated, at most three times, when one of them had more than 0.25 cores of other work beside it on average, when the readings
+  cover less than three quarters of it, or when the engine could use other CPUs than the record names. A phase shorter than a second
+  is judged on the second it ends with. Each record carries `othersCoresPrefill` and `othersCoresDecode`, `othersCores` for the
+  whole run with the load before it, the highest reading as `othersCoresPeak`, and the clock (`cpuMHzMedian`). Why 0.25: with
+  0.3 to 0.4 cores beside them, runs on this machine lost up to 3.5 % of their decode speed, and one with 0.2 to 0.3 beside its
+  prefill 13.5 % of that.
+  One list at a time: another one on this machine ends at once and says who is at work; the same one, started a second time, waits
+  for the first start's end.
+- **What a record names:** the model file's SHA-256 (`model.sha256`), the engine's release and its SHA-256, the way of measuring
+  (`metrics.harnessStamp`, a new word whenever the runner measures in another way or an engine gets another number of threads) and the system with its build
+  (`device.systemVersion`, `systemBuild`, `systemDistribution`). llama.cpp's own log (`-lv 4`) names its threads, the CPU's
+  features, the packed weights and the cache.
+- **Anchor:** the first two Qwen3-0.6B benchmark rows open the list, so their second launches close it. The session is admitted
+  when they read within `drift_pct` of their start and, on the same release and the same way of measuring, within `session_pct`
+  of the last admitted session.
+- **A row without a number:** the list is posted with the rows it has, and measured a second time at the week's next slot. The
+  ledger line names how many rows have no number and the first one's reason.
+
 ## llama.cpp protocol rows: two launches per run (2026-11-16)
 
 On an attached phone, a llama.cpp `native-benchmark-<P>x<D>` run is two llama-bench launches (`android/bench/run_cell.py`

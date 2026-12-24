@@ -368,11 +368,16 @@ def build_problem(runtime, opts, base, label, version, builds):
     return None
 
 
-def twin_options(platform, runtime, model, task, opts, version, android, beside, lock, phones=()):
+def twin_options(platform, runtime, model, task, opts, version, android, beside, lock, phones=(), linux=None):
     """(the options the line beside this one has in place of its own, None), or (None, why it gets none). PHONES: the
     ro.product.model of the phones that run the line; one of them with the build it needs is enough."""
     if "manual" in opts or "exclude" in opts:
         return None, "manual or excluded"
+    if platform == "linux" and "beside" not in opts:   # its anchor rows are rows of the list like the others
+        if version not in (linux or {}).get(runtime, {}):
+            return None, (f"no Linux file of {version} in ops/linux-engines.json "
+                          f"(scripts/linux_engines.py --register {runtime} {version})")
+        return {"beside": version}, None
     if opts.get("anchor") == "1":
         return None, "session anchor line"
     if ENDURANCE_TASK.match(task):
@@ -565,6 +570,7 @@ def queue_twins(root, runtime, version, pinned, day, logs, lengths=None, out_on=
     android = read_optional(root / "android/engine-pins.json")
     beside = read_optional(root / "ops/beside-pins.json")
     lock = read_optional(root / "environment.lock.json")
+    linux = read_optional(root / "ops/linux-engines.json")
     platforms, sources, twins = {}, {}, defaultdict(dict)
     again = {}
 
@@ -587,7 +593,7 @@ def queue_twins(root, runtime, version, pinned, day, logs, lengths=None, out_on=
             runs = {key for key in runs if key not in (parse_exclude_on(opts["exclude-on"]) if "exclude-on" in opts else ())
                     and (on is None or key in (on.get("android") or models))} if platform == "android" else ()
             options, reason = twin_options(platform, runtime, model, task, opts, version, android, beside, lock,
-                                           [models[key] for key in sorted(runs)])
+                                           [models[key] for key in sorted(runs)], linux)
             if have is not None and platform in indexed and platform not in have and (options or reason.startswith("no side build ")):
                 options, reason = None, "the release is not out for this platform yet"
             if options and platform == "android" and file not in whole and (

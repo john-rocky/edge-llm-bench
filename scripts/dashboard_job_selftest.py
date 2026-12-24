@@ -4759,9 +4759,10 @@ def own_firing_cases(tmp, dj, state):
     real = json.load(open(os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json")))
     dj.check_slots(real)
     own_real = dj.own_firings(real, loaded=lambda label: False)
-    ok(sorted(own_real) == ["iphone18pro", "pixel11pro", "pixel8a", "s26", "winpc"]
+    ok(sorted(own_real) == ["iphone18pro", "linux-cpu", "pixel11pro", "pixel8a", "s26", "winpc"]
        and own_real["winpc"]["times"] == ["tue 08:30", "fri 08:30"]
        and own_real["s26"]["times"] == ["02:00", "05:30"] and own_real["iphone18pro"]["times"] == ["05:30"]
+       and own_real["linux-cpu"]["times"] == ["fri 05:30", "sun 05:30"]
        and own_real["s26"]["label"] == "com.edge-llm-bench.dashboard-v1.s26" and dj.slot_times(real) == ["02:00", "05:30"]
        and not any(v["loaded"] for v in own_real.values()),
        f"schedule.json: an own firing for each phone (the S26 and the Pixels at 02:00 and 05:30, the iPhone 18 Pro "
@@ -5165,8 +5166,9 @@ def own_firing_cases(tmp, dj, state):
        f"twelve labels in all ({ends('evening')}; {ends('files')}; {len(parsed)})")
     ok(sorted(k for k in parsed if not k.endswith((".evening", ".files"))) == [
                           "com.edge-llm-bench.dashboard-v1", "com.edge-llm-bench.dashboard-v1.iphone18pro",
-                          "com.edge-llm-bench.dashboard-v1.pixel11pro", "com.edge-llm-bench.dashboard-v1.pixel8a",
-                          "com.edge-llm-bench.dashboard-v1.s26", "com.edge-llm-bench.dashboard-v1.winpc"]
+                          "com.edge-llm-bench.dashboard-v1.linux-cpu", "com.edge-llm-bench.dashboard-v1.pixel11pro",
+                          "com.edge-llm-bench.dashboard-v1.pixel8a", "com.edge-llm-bench.dashboard-v1.s26",
+                          "com.edge-llm-bench.dashboard-v1.winpc"]
        and shared["ProgramArguments"][2].endswith("cd /r && ./bench dashboard-job auto")
        and "/h/google-cloud-sdk/bin" in shared["ProgramArguments"][2]
        and s26["ProgramArguments"][2].endswith("cd /r && ./bench dashboard-job auto --only s26")

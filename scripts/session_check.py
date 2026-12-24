@@ -96,11 +96,11 @@ JOB = "dashboard-v1"            # the "job" value scripts/dashboard_job.py write
 JOB_DDP = "job payload (ddp)"
 # a machine of its own, measured by its own weekly firing (dashboard_job.HOST_RUNNERS): no anchor phase either
 JOB_HOST = "job payload (own machine)"
-HOST_PLATFORMS = ("windows",)
+HOST_PLATFORMS = ("windows", "linux")
 DASHBOARD_CAMPAIGN = "-dashboard-v1-"
 ANCHOR_CAMPAIGN_RE = re.compile(r"-dashboard-v1-.*-anchor-")
 STOPPED_RE = re.compile(r"-stopped(-|$)")
-PLATFORM_OF_TOKEN = {"mac": "mac", "ios": "iphone", "android": "android"}   # dir suffix -> bench platform
+PLATFORM_OF_TOKEN = {"mac": "mac", "ios": "iphone", "android": "android", "linux": "linux"}   # dir suffix -> bench platform
 MIN_ANCHOR_RUNS = 2             # schedule.json admission.min_anchor_runs (design §4)
 # the largest file ever committed under results/raw is 4,961,673 bytes (git ls-tree, 2026-10-18)
 BIG_FILE_BYTES = 5_000_000
@@ -556,7 +556,7 @@ def kind_of(name, d, session, records, job_campaigns):
             return JOB_HOST
         return "job anchor" if session.get("phase") == "anchor" else "job payload"
     if session is None and DASHBOARD_CAMPAIGN in name:
-        base = re.sub(r"-(mac|ios|android)$", "", name)
+        base = re.sub(r"-(mac|ios|android|linux)$", "", name)
         if job_campaigns is None or base in job_campaigns:
             return "job anchor" if ANCHOR_CAMPAIGN_RE.search(name) else "job payload"
     return "hand run"
@@ -624,7 +624,7 @@ def llama_before(arms, day):
 
 def registry_pin(platform, runtime, pins, lock, day=None):
     """(pin, registry key) the registry names for a record's arm, or (None, why). The Mac's LiteRT-LM
-    is arms.litert-lm.mac and the iPhone's arms.litert-lm.ios when the lock has that block and the
+    (Linux too) is arms.litert-lm.mac and the iPhone's arms.litert-lm.ios when the lock has that block and the
     sitting's day (sitting_day) is on or after its since day; without it, default_tag. llama.cpp
     reads the same way: the Mac's and the iPhones' arms.llama.cpp.mac / .ios when the block applies
     (block_applies; a block without since always does), else arms.llama.cpp.tag from the lock's
@@ -665,7 +665,8 @@ def registry_pin(platform, runtime, pins, lock, day=None):
         return block["engine_version"], f"environment.lock.json arms.mlx-lm.mac.engine_version (since {block.get('since')})"
     if runtime in ("litert-lm", "litert-lm-cpu"):
         litert = arms.get("litert-lm") or {}
-        block = (litert.get(platform) or {}) if platform in ("mac", "ios") else {}
+        # the Linux package is the release the Mac's block pins (linux_engines.releases)
+        block = (litert.get({"linux": "mac"}.get(platform, platform)) or {}) if platform in ("mac", "ios", "linux") else {}
         if block_applies(block, day):
             at = f", registered at {block['registered_at']}" if block.get("registered_at") else ""
             return block["tag"], f"environment.lock.json arms.litert-lm.{platform}.tag (since {block.get('since')}{at})"
@@ -1228,6 +1229,9 @@ class Check:
             # a lab unit's sitting has no anchor phase and no admission reference: the pair rules are n/a
             self.note("pair rules n/a: a DDP lab unit's sitting has no anchor phase (SESSION.json anchor "
                       "null); its runs carry their own cap marks and text check")
+        elif self.kind == JOB_HOST and s.get("own_anchor"):
+            # its list runs its own anchor rows at its start and its end (scripts/linux_week.py)
+            self.note(f"pair rules n/a: no anchor phase; {short(s['own_anchor'], 200)}")
         elif self.kind == JOB_HOST:
             self.note("pair rules n/a: a machine of its own has no anchor phase (SESSION.json anchor null); its job keeps "
                       "undisturbed runs only")
@@ -1527,7 +1531,13 @@ class Check:
         fails = [r for r in checked if r["conditions"]["textCheck"].get("status") == "FAIL"]
         if fails:
             flags = sorted({f for r in fails for f in (r["conditions"]["textCheck"].get("flags") or [])})
-            self.add("text-fail", f"{cell}: {len(fails)} of {len(checked)} runs FAIL ({', '.join(flags)})", items)
+            detail = f"{cell}: {len(fails)} of {len(checked)} runs FAIL ({', '.join(flags)})"
+            if plat == "linux":
+                # as for a Mac cell the text screen marks: the summary drops these runs, the cell shows text-fail, and one
+                # model's broken replies do not hold the other models' rows
+                self.note(f"screened text-fail: {detail}")
+            else:
+                self.add("text-fail", detail, items)
         over = []
         invalid = 0
         logs_read = set()      # a two-iteration launch writes two records over one log

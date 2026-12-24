@@ -950,6 +950,8 @@ def sitting_facts(top, dirs, results=None, back=()):
         # a Developer Device Platform lab unit's sitting (dashboard_job.py ddp_sitting): its Device Run
         # sessions, and the units (serials) its records name
         "ddp": next((s.get("ddp") for s in payloads if isinstance(s.get("ddp"), dict)), None),
+        # a list with its own anchor rows (session_check.NO_ANCHOR_PHASE): what they read at its end
+        "own_anchor": next((s["own_anchor"] for s in payloads if s.get("own_anchor")), None),
         "units": len(units),
         # a machine of its own (session_check.HOST_PLATFORMS): the runs its job made again, the rows it left out
         "host": any(s.get("platform") in HOST_PLATFORMS for s in payloads),
@@ -1001,6 +1003,8 @@ def ddp_text(f):
 def anchor_text(f):
     if f.get("ddp"):
         return ddp_text(f)
+    if f.get("own_anchor"):
+        return f["own_anchor"]
     if f.get("host"):
         return ("no session anchor: a run something else disturbed is made again, "
                 f"{f['repeated']} here")

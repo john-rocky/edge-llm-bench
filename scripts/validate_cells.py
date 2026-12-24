@@ -28,7 +28,7 @@ MODELS_PATH = os.path.join(ROOT, "models", "tracked-models.json")
 SIZES_PATH = os.path.join(ROOT, "scripts", "testdata", "phone-week.json")
 EXCEPTIONS_PATH = os.path.join(ROOT, "models", "phone-size-exceptions.json")
 OVER_LIMIT = "file-over-this-device-limit-models-tracked-models-json"
-PLATFORMS = {"ios", "mac", "android", "windows"}
+PLATFORMS = {"ios", "mac", "android", "windows", "linux"}
 RUNTIMES = {"mlx-swift", "llama.cpp", "coreml-llm", "litert-lm", "executorch",
             "anemll", "apple-fm", "core-ai", "cactus",
             # the LiteRT runtime itself (ai-edge-litert CompiledModel) driven by a
@@ -612,8 +612,8 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
                     elif opts["beside"] not in registered:
                         errors.append(f"{where}: beside={opts['beside']} is not an mlx-lm release in "
                                       f"ops/beside-pins.json (registered: {', '.join(sorted(registered)) or 'none'})")
-            elif "revision" in opts:
-                errors.append(f"{where}: revision= is for onnxruntime-genai, mlx-lm or Mac LiteRT-LM NPU cells only")
+            elif "revision" in opts and plat != "linux":
+                errors.append(f"{where}: revision= is for onnxruntime-genai, mlx-lm, Mac LiteRT-LM NPU or linux cells only")
             if rt == "core-ai":
                 # The stock arm (docs/coreai-arm-v1.md): Apple's own exports on the stock path stamp
                 # core-ai-ane (CoreAIRuntime.recordRuntimeLabel), so backend=ane names the arm and
@@ -691,7 +691,7 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
                 errors.append(f"{where}: energy task requires manual=1 "
                               "(unplug discipline is a human step)")
             if opts.get("backend") and not (
-                    plat in ("android", "windows")
+                    plat in ("android", "windows", "linux")
                     or (plat in ("mac", "ios") and rt in ("litert-lm", "onnxruntime-genai", "core-ai"))
                     or (plat == "mac" and rt == "llama.cpp" and opts["backend"] == "cpu")
                     or (plat == "ios" and rt == "llama.cpp" and opts["backend"] in CPU_GPU)
@@ -731,8 +731,8 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
                 elif (not opts.get("exclude") and opts.get("manual") != "1" and not int(opts.get("context-tokens", "0"))
                         and not (rt == "llama.cpp" and NATIVE_TASK.match(task))):
                     errors.append(f"{where}: windows rows need context-tokens=<allocation>")
-            if "cpu-threads" in opts and not (plat == "windows" and rt == "litert-lm" and opts.get("backend") == "cpu"
-                                              and int(opts["cpu-threads"]) > 0):
+            if "cpu-threads" in opts and not ((plat == "linux" or plat == "windows" and rt == "litert-lm" and opts.get("backend") == "cpu")
+                                              and opts["cpu-threads"].isdigit() and int(opts["cpu-threads"]) > 0):
                 errors.append(f"{where}: cpu-threads=<N, 1 or more> is an option of windows litert-lm backend=cpu rows "
                               "(--num_cpu_threads of the tool) and of linux rows")
             if plat == "linux":
@@ -753,7 +753,6 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
                         linux_engines.beside(rt, opts["beside"])
                     except ValueError as e:
                         errors.append(f"{where}: beside={opts['beside']}: {e}")
-            errors += [f"{where}: {why}" for why in windows_threads(plat, rt, opts)]
             if opts.get("adapter") and plat != "windows":
                 errors.append(f"{where}: adapter= is a windows litert-lm backend=gpu row's word only "
                               "(scripts/run_windows_matrix.py ADAPTERS)")
@@ -885,7 +884,7 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
                                       f"{dev.get('platform')} device; the row is {plat}")
             # uzu and the Mac Python package drivers resolve HF ids themselves (no
             # yardstick catalog); iPhone onnxruntime-genai rows are app catalog entries
-            if (catalog is not None and plat not in ("android", "windows") and rt not in ("uzu", "mlx-lm")
+            if (catalog is not None and plat not in ("android", "windows", "linux") and rt not in ("uzu", "mlx-lm")
                     and not mac_npu and not (plat == "mac" and rt == "onnxruntime-genai")
                     and opts.get("local") != "1" and opts.get("exclude") is None):
                 if mid not in catalog.get(rt, []):

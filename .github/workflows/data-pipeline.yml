@@ -700,6 +700,25 @@ jobs:
         run: python scripts/windows_week_selftest.py --jobs 8
       # end of the tests
 
+  linux-week-selftest:
+    # The weekly list of the Linux CPU column: what counts as undisturbed, and a whole week against a host that is a folder.
+    name: the Linux CPU column's week (stand-in host and engines)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
+        with:
+          python-version: "3.11"
+      # the tests of .github/tests.tsv, written by scripts/every_test_runs.py --write
+      - name: the Linux CPU column's week against a host that is a folder (stand-in engines)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_linux_week.py
+      - name: "the launches of that list: nothing else runs beside them, and what each engine reports (stand-ins)"
+        if: ${{ !cancelled() }}
+        run: python scripts/test_linux_launch.py
+      # end of the tests
+
   scripts-compile:
     name: every script parses
     runs-on: ubuntu-latest

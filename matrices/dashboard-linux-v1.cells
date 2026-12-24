@@ -1,0 +1,66 @@
+# The Linux x86-64 CPU column, once a week on one machine (scripts/linux_week.py sends it, scripts/run_linux_week.py
+# runs it there): the models of dashboard-windows-v1.cells and dashboard-windows-native-v1.cells on the CPU.
+#
+# Each row is one process with four runs in it: one cold, which does not count, and three warm. Every row has two launches: the
+# list runs forward, then backward, so that no engine always runs after the same other one. The number of a launch is the middle one
+# of its warm runs, the number of a row the middle one of its launches.
+#
+# llama.cpp runs with its own default number of threads, one per physical core (a row without the word). LiteRT-LM runs with 6
+# (cpu-threads=6), not with its own default of 4: with 6 it does the 1,024/256 task faster on both models tried, and llama.cpp is
+# fastest with its own (docs/dashboard-cells-v1.md, "Linux column"). The runner passes both numbers, and keeps both engines to one
+# hardware thread of each physical core.
+# llama.cpp runs twice on the Qwen3 models' 1,024/256 task: with the file most people take (Q4_K_M) and with one whose weights have the
+# same bits as LiteRT-LM's file (Q4_0). No public GGUF file has the bits of LiteRT-LM's Gemma 4 files.
+# Qwen3 1.7B: LiteRT-LM's 4-bit file, as beside it; its 8-bit file is the Windows list's.
+#
+# revision= is the Hub commit the file is taken from: a file replaced there under its name changes nothing here until this line changes.
+#
+# anchor=1 rows open the list and close it: a machine that changed speed in between gives no numbers that week. The smallest model
+# stands first; the 1,024/256 rows of all models run before the short chats.
+
+# Qwen3 0.6B
+# beside twins (2026-12-23): each line with beside=b13642 runs the b13642 release in the same set of runs as the pinned line before it (docs/dashboard-cells-v1.md, "A newer release beside the pinned row"); the pinned line stays on b13368.
+linux llama.cpp unsloth/Qwen3-0.6B-GGUF native-benchmark-1024x256 runs=4 file=Qwen3-0.6B-Q4_K_M.gguf context-tokens=2048 anchor=1 revision=50968a4468ef4233ed78cd7c3de230dd1d61a56b
+linux llama.cpp unsloth/Qwen3-0.6B-GGUF native-benchmark-1024x256 runs=4 file=Qwen3-0.6B-Q4_K_M.gguf context-tokens=2048 anchor=1 revision=50968a4468ef4233ed78cd7c3de230dd1d61a56b beside=b13642
+linux litert-lm litert-community/Qwen3-0.6B native-benchmark-1024x256 backend=cpu cpu-threads=6 runs=4 file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm context-tokens=2048 anchor=1 revision=8d42ab5f1db14cad987fac57aeb17d070f9e180d
+linux llama.cpp ggml-org/Qwen3-0.6B-GGUF native-benchmark-1024x256 runs=4 file=Qwen3-0.6B-Q4_0.gguf context-tokens=2048 revision=afe8ad3577aa22500b3cd1c880f153b3b0e1cae8
+linux llama.cpp ggml-org/Qwen3-0.6B-GGUF native-benchmark-1024x256 runs=4 file=Qwen3-0.6B-Q4_0.gguf context-tokens=2048 revision=afe8ad3577aa22500b3cd1c880f153b3b0e1cae8 beside=b13642
+linux llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat runs=4 file=Qwen3-0.6B-Q4_K_M.gguf context-tokens=2048 revision=50968a4468ef4233ed78cd7c3de230dd1d61a56b
+linux llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat runs=4 file=Qwen3-0.6B-Q4_K_M.gguf context-tokens=2048 revision=50968a4468ef4233ed78cd7c3de230dd1d61a56b beside=b13642
+linux litert-lm litert-community/Qwen3-0.6B short-chat backend=cpu cpu-threads=6 runs=4 file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm context-tokens=2048 revision=8d42ab5f1db14cad987fac57aeb17d070f9e180d
+
+# Gemma 4 E2B
+linux litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 backend=cpu cpu-threads=6 runs=4 file=gemma-4-E2B-it.litertlm context-tokens=2048 revision=c6a1202a829ddd234650c1adaebfa7215c935c8b
+linux llama.cpp unsloth/gemma-4-E2B-it-GGUF native-benchmark-1024x256 runs=4 file=gemma-4-E2B-it-Q4_K_M.gguf context-tokens=2048 revision=0314792d7f1f7e229411f620751375812bb9faf2
+linux llama.cpp unsloth/gemma-4-E2B-it-GGUF native-benchmark-1024x256 runs=4 file=gemma-4-E2B-it-Q4_K_M.gguf context-tokens=2048 revision=0314792d7f1f7e229411f620751375812bb9faf2 beside=b13642
+linux llama.cpp unsloth/gemma-4-E2B-it-GGUF short-chat runs=4 file=gemma-4-E2B-it-Q4_K_M.gguf context-tokens=2048 revision=0314792d7f1f7e229411f620751375812bb9faf2
+linux llama.cpp unsloth/gemma-4-E2B-it-GGUF short-chat runs=4 file=gemma-4-E2B-it-Q4_K_M.gguf context-tokens=2048 revision=0314792d7f1f7e229411f620751375812bb9faf2 beside=b13642
+linux litert-lm litert-community/gemma-4-E2B-it-litert-lm short-chat backend=cpu cpu-threads=6 runs=4 file=gemma-4-E2B-it.litertlm context-tokens=2048 revision=c6a1202a829ddd234650c1adaebfa7215c935c8b
+
+# Qwen3 1.7B
+linux litert-lm litert-community/Qwen3-1.7B native-benchmark-1024x256 backend=cpu cpu-threads=6 runs=4 file=Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm context-tokens=2048 revision=3e71fdc616e563401dead2e0992fbf39c79390f6
+linux llama.cpp unsloth/Qwen3-1.7B-GGUF native-benchmark-1024x256 runs=4 file=Qwen3-1.7B-Q4_K_M.gguf context-tokens=2048 revision=d7f544eead698dbd1f15126ef60b45a1e1933222
+linux llama.cpp unsloth/Qwen3-1.7B-GGUF native-benchmark-1024x256 runs=4 file=Qwen3-1.7B-Q4_K_M.gguf context-tokens=2048 revision=d7f544eead698dbd1f15126ef60b45a1e1933222 beside=b13642
+linux llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B native-benchmark-1024x256 runs=4 file=Qwen3-1.7B-Q4_0-pure.gguf context-tokens=2048 revision=cca7f1c6c40a98b68901b36242ce2264d7a7d847
+linux llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B native-benchmark-1024x256 runs=4 file=Qwen3-1.7B-Q4_0-pure.gguf context-tokens=2048 revision=cca7f1c6c40a98b68901b36242ce2264d7a7d847 beside=b13642
+linux llama.cpp unsloth/Qwen3-1.7B-GGUF short-chat runs=4 file=Qwen3-1.7B-Q4_K_M.gguf context-tokens=2048 revision=d7f544eead698dbd1f15126ef60b45a1e1933222
+linux llama.cpp unsloth/Qwen3-1.7B-GGUF short-chat runs=4 file=Qwen3-1.7B-Q4_K_M.gguf context-tokens=2048 revision=d7f544eead698dbd1f15126ef60b45a1e1933222 beside=b13642
+linux litert-lm litert-community/Qwen3-1.7B short-chat backend=cpu cpu-threads=6 runs=4 file=Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm context-tokens=2048 revision=3e71fdc616e563401dead2e0992fbf39c79390f6
+
+# Qwen3 4B
+linux litert-lm litert-community/Qwen3-4B native-benchmark-1024x256 backend=cpu cpu-threads=6 runs=4 file=qwen3_4b_mixed_int4.litertlm context-tokens=2048 revision=69b011704fdc6859cee4413087e4b6487537afbc
+linux llama.cpp unsloth/Qwen3-4B-GGUF native-benchmark-1024x256 runs=4 file=Qwen3-4B-Q4_K_M.gguf context-tokens=2048 revision=22c9fc8a8c7700b76a1789366280a6a5a1ad1120
+linux llama.cpp unsloth/Qwen3-4B-GGUF native-benchmark-1024x256 runs=4 file=Qwen3-4B-Q4_K_M.gguf context-tokens=2048 revision=22c9fc8a8c7700b76a1789366280a6a5a1ad1120 beside=b13642
+linux llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-4B native-benchmark-1024x256 runs=4 file=Qwen3-4B-Q4_0-pure.gguf context-tokens=2048 revision=cca7f1c6c40a98b68901b36242ce2264d7a7d847
+linux llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-4B native-benchmark-1024x256 runs=4 file=Qwen3-4B-Q4_0-pure.gguf context-tokens=2048 revision=cca7f1c6c40a98b68901b36242ce2264d7a7d847 beside=b13642
+linux llama.cpp unsloth/Qwen3-4B-GGUF short-chat runs=4 file=Qwen3-4B-Q4_K_M.gguf context-tokens=2048 revision=22c9fc8a8c7700b76a1789366280a6a5a1ad1120
+linux llama.cpp unsloth/Qwen3-4B-GGUF short-chat runs=4 file=Qwen3-4B-Q4_K_M.gguf context-tokens=2048 revision=22c9fc8a8c7700b76a1789366280a6a5a1ad1120 beside=b13642
+linux litert-lm litert-community/Qwen3-4B short-chat backend=cpu cpu-threads=6 runs=4 file=qwen3_4b_mixed_int4.litertlm context-tokens=2048 revision=69b011704fdc6859cee4413087e4b6487537afbc
+
+# Gemma 4 E4B
+linux litert-lm litert-community/gemma-4-E4B-it-litert-lm native-benchmark-1024x256 backend=cpu cpu-threads=6 runs=4 file=gemma-4-E4B-it.litertlm context-tokens=2048 revision=b36a48015f01c40eb6f973fc4dd3b7e67d1f734e
+linux llama.cpp unsloth/gemma-4-E4B-it-GGUF native-benchmark-1024x256 runs=4 file=gemma-4-E4B-it-Q4_K_M.gguf context-tokens=2048 revision=bfc15c382204943c3a8fff0c750b94ae2364d7a3
+linux llama.cpp unsloth/gemma-4-E4B-it-GGUF native-benchmark-1024x256 runs=4 file=gemma-4-E4B-it-Q4_K_M.gguf context-tokens=2048 revision=bfc15c382204943c3a8fff0c750b94ae2364d7a3 beside=b13642
+linux llama.cpp unsloth/gemma-4-E4B-it-GGUF short-chat runs=4 file=gemma-4-E4B-it-Q4_K_M.gguf context-tokens=2048 revision=bfc15c382204943c3a8fff0c750b94ae2364d7a3
+linux llama.cpp unsloth/gemma-4-E4B-it-GGUF short-chat runs=4 file=gemma-4-E4B-it-Q4_K_M.gguf context-tokens=2048 revision=bfc15c382204943c3a8fff0c750b94ae2364d7a3 beside=b13642
+linux litert-lm litert-community/gemma-4-E4B-it-litert-lm short-chat backend=cpu cpu-threads=6 runs=4 file=gemma-4-E4B-it.litertlm context-tokens=2048 revision=b36a48015f01c40eb6f973fc4dd3b7e67d1f734e

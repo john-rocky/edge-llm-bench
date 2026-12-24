@@ -43,6 +43,7 @@
  },
  "devices_without_rows": {
   "iphone17pro": "measured by hand only",
+  "linux-cpu": "the CPU rows of its own list (matrices/dashboard-linux-v1.cells)",
   "s26-ddp": "a rented phone with its own table",
   "winpc": "its rows are the Windows lists' own"
  },

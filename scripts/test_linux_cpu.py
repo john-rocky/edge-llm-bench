@@ -36,7 +36,7 @@ class LinuxTest(unittest.TestCase):
             self.assertIn(asset["tag"].lstrip("v"), asset["url"])
         for table, runtime in ((engines.LLAMA_LINUX, engines.LLAMA), (engines.LITERT_LINUX, engines.LITERT)):
             with self.subTest(runtime=runtime), patch.dict(table, clear=True):
-                with self.assertRaisesRegex(ValueError, f"{runtime} .*no Linux x86-64 file recorded"):
+                with self.assertRaisesRegex(ValueError, f"{runtime} .*no Linux x86-64 file in ops/linux-engines.json"):
                     engines.releases()
 
     def test_bad_release_digest(self):
@@ -138,7 +138,7 @@ class LinuxTest(unittest.TestCase):
 
     def test_engine_env_ignores_shell_overrides(self):
         shell = {"PYTHONPATH": "/other", "PYTHONHOME": "/other", "LD_PRELOAD": "x.so", "GGML_N": "1", "OMP_THREAD_LIMIT": "1",
-                 "GOMP_SPINCOUNT": "0", "HOME": "/h"}
+                 "GOMP_SPINCOUNT": "0", "KMP_AFFINITY": "none", "HOME": "/h"}
         with patch.dict(engines.os.environ, shell, clear=True):
             self.assertEqual(engines.engine_env(engines.LITERT, Path("/p")), {
                 "HOME": "/h", "PYTHONPATH": "/p", "PYTHONNOUSERSITE": "1", "PYTHONDONTWRITEBYTECODE": "1"})

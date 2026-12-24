@@ -440,7 +440,7 @@ def llama_bench_rates_of(f, d):
 
 
 def platform_of(d):
-    """ios / mac / android / windows, from the record itself (never from file paths)."""
+    """ios / mac / android / windows / linux, from the record itself (never from file paths)."""
     dev = d.get("device", {})
     sysname = (dev.get("systemName") or "").lower()
     if sysname.startswith("ios"):

@@ -93,7 +93,7 @@ DEFAULT_SCHEDULE = os.path.join("ops", "dashboard-v1", "schedule.json")
 SUMMARY_CSV = os.path.join(ROOT, "results", "summary", "device-runs.csv")
 ANDROID_PINS = os.path.join(ROOT, "android", "engine-pins.json")
 # cells-file platform token -> device-runs.csv platform value
-CSV_PLATFORM = {"ios": "ios", "mac": "mac", "android": "android", "windows": "windows"}
+CSV_PLATFORM = {"ios": "ios", "mac": "mac", "android": "android", "windows": "windows", "linux": "linux"}
 
 
 # the cpu-cap-rule line as the tables print it ("15 %"); the value lives in render_leaderboard
@@ -126,7 +126,10 @@ def arm_of(plat, runtime, opts):
         # a GPU row that names the GPU it asks Windows for (adapter=igpu: litert-lm-gpu-igpu,
         # scripts/run_windows_matrix.py ADAPTERS)
         return f"{runtime}-{opts.get('backend', 'gpu')}-{opts['adapter']}"
-    if plat in ("android", "windows") and runtime in ("litert-lm", "llama.cpp") and opts.get("backend"):
+    if plat == "windows" and runtime == "litert-lm" and opts.get("cpu-threads"):
+        # a CPU row that asks for a thread count is an arm of its own (scripts/run_windows_matrix.py)
+        return f"{runtime}-{opts.get('backend', 'cpu')}-threads{opts['cpu-threads']}"
+    if plat in ("android", "windows", "linux") and runtime in ("litert-lm", "llama.cpp") and opts.get("backend"):
         return f"{runtime}-{opts['backend']}"
     if plat in ("mac", "ios") and runtime in ("litert-lm", "llama.cpp") and opts.get("backend") == "cpu":
         # the iPhone app and Mac yardstick stamp litert-lm-cpu / llama.cpp-cpu when
@@ -196,6 +199,9 @@ def is_beside_capture(platform, arm, model, task, source):
     if platform == "android":
         stem = f"{arm}_{model.replace('/', '_')}_{task}"
         return name.startswith(stem) and "__beside" in name[len(stem):] and name.endswith(".json")
+    if platform in ("windows", "linux"):
+        stem = f"{arm}_{model.replace('/', '_')}_{task}"
+        return name.startswith(stem + "__beside") and name.endswith(".jsonl")
     return False
 
 
@@ -573,7 +579,7 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
     def claimed(c, keys):
         return {b["opts"]["beside"] for b in beside_cells.get(slot_key(c), ()) if not exclusion(b, keys)}
     out_cells, read = [], {}
-    for plat in ("mac", "ios", "android", "windows"):
+    for plat in ("mac", "ios", "android", "windows", "linux"):
         plat_cells = [c for c in cells if c["platform"] == plat]
         if not plat_cells:
             continue

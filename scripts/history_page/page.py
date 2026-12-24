@@ -33,7 +33,7 @@ RIVALS_PER_TABLE = 3
 CHANGES_SHOWN = 12
 BOARD_ROWS = 4    # the numbers a side that the board at the top draws
 STALE_WEEKS = 8
-SYSTEMS = {"android": "Android", "ios": "iOS", "mac": "macOS"}
+SYSTEMS = {"android": "Android", "ios": "iOS", "mac": "macOS", "linux": "Linux"}
 MARKED = None   # the runtime whose columns and lines stand out (--subject); None = none does
 REPOSITORY = "https://github.com/john-rocky/edge-llm-bench"
 MEMORY_PAGE = REPOSITORY + "/blob/main/methodology/memory.md#peak-memory"   # what each program's memory number counts

@@ -1,0 +1,25 @@
+{
+  "_about": "The published Linux x86-64 file of each engine release, by tag: its name, size, SHA-256 and address. scripts/linux_engines.py --register adds one from the publisher's own listing.",
+  "llama.cpp": {
+    "b13368": {
+      "artifact": "llama-b13368-bin-ubuntu-x64.tar.gz",
+      "bytes": 24501903,
+      "artifact_sha256": "20bc773e5520fd593df1cd7f51d9845f4b7e565296fbda940db739727358ba83",
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13368/llama-b13368-bin-ubuntu-x64.tar.gz"
+    },
+    "b13642": {
+      "artifact": "llama-b13642-bin-ubuntu-x64.tar.gz",
+      "bytes": 24813951,
+      "artifact_sha256": "2facaca94bc20f10f734bfdc1d27b031cb1f9b1f7d07b996392d109edcd4e36a",
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13642/llama-b13642-bin-ubuntu-x64.tar.gz"
+    }
+  },
+  "litert-lm": {
+    "v0.21.0": {
+      "artifact": "litert_lm_api-0.21.0-py3-none-manylinux_2_27_x86_64.whl",
+      "bytes": 31594965,
+      "artifact_sha256": "abd1741a9236016f6d43d0ee64a5bc9e40752181021a314eaac48e2879656709",
+      "url": "https://files.pythonhosted.org/packages/b8/47/c273b02d2f0bd97fc90707d18ed99918ade660f8d5d5a7a7142a25c6c223/litert_lm_api-0.21.0-py3-none-manylinux_2_27_x86_64.whl"
+    }
+  }
+}

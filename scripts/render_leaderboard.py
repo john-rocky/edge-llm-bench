@@ -122,9 +122,9 @@ LONG_CONTEXT_TOKENS = 3072
 LONG_CONTEXT_TASK_PREFIX = "long-context-"
 # cold-warm-split, the headline regime per platform (moved here from render_dashboard on
 # 2026-11-06, so that arm_row reads prefill and TTFT by it as the surfaces read decode):
-# the Apple harnesses have in-process warm runs, the Android and Windows CLIs compare fresh-process cold
+# the Apple harnesses and the Linux runner have in-process warm runs, the Android and Windows CLIs compare fresh-process cold
 # runs — the column header says which
-REGIME = {"ios": "warm", "mac": "warm", "android": "cold", "windows": "cold"}
+REGIME = {"ios": "warm", "mac": "warm", "android": "cold", "windows": "cold", "linux": "warm"}
 # cold-warm-split and same-state-rule, 2026-12-23: the platforms whose text-task launches may do the task several times in one
 # process and count a later pass (_later_pass_due). Windows: a launch of four passes or more, the middle of passes 2 to 4
 # (bench_common.launch_rows). Android: a launch whose records name the pass that counts, the second of two. The first pass stays
