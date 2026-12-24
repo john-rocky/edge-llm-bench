@@ -324,6 +324,34 @@ class Commands(unittest.TestCase):
         with patch.object(cell, "TWO_PASS", False):
             self.assertFalse(cell.counts_second_pass("llama.cpp", "short-chat"))
 
+    def test_the_anchor_row_of_a_list_makes_its_first_pass_alone(self):
+        """The list is judged by that pass; the row's number comes from the anchor sitting, whose rows make both."""
+        anchor = {"runtime": "llama.cpp", "model_id": "o/m", "task": "short-chat", "opts": {"file": "x.gguf", "anchor": "1"}}
+        other = {"runtime": "litert-lm", "model_id": "o/m", "task": LONG, "opts": {"file": "x.litertlm", "backend": "cpu", "context-tokens": "2048"}}
+        newer = {**anchor, "opts": {"file": "x.gguf", "engine-build": "b2", "beside": "b2"}}
+        litert = {**anchor, "runtime": "litert-lm", "opts": {"file": "x.litertlm", "backend": "gpu", "anchor": "1"}}
+        self.assertTrue(cell.first_pass_only(anchor, [anchor, other]))
+        for row, rows in ((other, [anchor, other]), (anchor, [anchor, litert]), (litert, [anchor, litert, other]), (anchor, [anchor, other, newer])):
+            self.assertFalse(cell.first_pass_only(row, rows), row)
+        with patch.object(cell, "TWO_PASS", False):
+            self.assertFalse(cell.first_pass_only(anchor, [anchor, other]))
+        for rows, passes, records, basis in (([other], " --passes=1 ", 1, "cold"), ([], " ", 2, "counted")):
+            campaign.name_first_pass_only([anchor], rows)
+            command, binary, _ = campaign.planned_command(anchor)
+            self.assertIn(f"/llama_two_pass.sh{passes}{cell.DEV_DIR}", command)
+            self.assertEqual((binary, campaign.records_per_launch(anchor)), ("llama-server", records))
+            with tempfile.TemporaryDirectory() as tmp, \
+                 patch.object(campaign.subprocess, "run", return_value=SimpleNamespace(stdout="OK\n")) as run, \
+                 patch.object(campaign.subprocess, "call", return_value=0) as call:
+                campaign.gate_verdict(anchor, tmp, 3)
+                campaign.run_cell_once(anchor, tmp, 3)
+            argv = run.call_args.args[0]
+            self.assertEqual(argv[argv.index("--basis") + 1], basis)
+            self.assertEqual("--first-pass-only" in call.call_args.args[0], bool(rows))
+        litert = cell.engine_command("litert-lm", "cpu", "/m/x.litertlm", LONG, "/p/x.txt", 256, None, 2048, two_pass=True, passes=1)[0]
+        self.assertIn(" --num_iterations=1 ", litert)
+        self.assertEqual(cell.longest_launch(100, True, 120, 1), 100)
+
 
 # ------------------------------------------------------------------ the records
 
@@ -386,6 +414,16 @@ class Records(unittest.TestCase):
             self.assertNotIn("cpu-capped", second["conditions"]["protocolFlags"])
             # both passes and the rest fit the launch's time limit
             self.assertEqual(ran.launch.call_args.args[3], 2 * 1800 + 120)
+
+    def test_a_launch_that_ends_after_its_first_pass(self):
+        """One record, and it names no counted pass: a number may read it as a first pass, never as the one that counts."""
+        ran = self.run_cell(llama_console(answer(reply=40.0), None), extra=("--first-pass-only",))
+        self.assertEqual(ran.rc, 0, ran.printed)
+        self.assertRegex(ran.printed, r"(?m)^run 1/1 OK decode=40.0 .* passes=1$")      # scripts/hold_eta.py RUN_LINE
+        (one,), metrics = ran.rows, ran.rows[0]["metrics"]
+        self.assertEqual((metrics["decodeTokensPerSecond"], metrics["coldRun"], metrics["harnessStamp"]), (40.0, True, "2026-08-android-cli-v1+first-pass"))
+        self.assertEqual([k for k in ("countedPass", "restBeforeSecondPassSeconds", "protocolFlags") if one["conditions"].get(k)], [])
+        self.assertEqual((one["conditions"]["iterationIndex"], ran.launch.call_args.args[3]), (1, 1800))
 
     def test_a_pass_has_its_time_by_the_computers_clock(self):
         """The phone's own clock may be months off: these consoles say 1970. On a lab phone, where nobody sent the launch, it is what there is."""

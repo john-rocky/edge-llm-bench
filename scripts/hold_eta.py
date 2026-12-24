@@ -560,11 +560,12 @@ class Sitting:
     def own_lengths(self):
         """{(label, runs): [seconds]} of this sitting's finished launches (a gate start is no end)."""
         out = collections.defaultdict(list)
-        for st in self.stages:
-            for l in st.launches:
-                if l.end is not None and not l.before_gate:
-                    out[l.key].append(l.seconds())
+        for l in self._ended():
+            out[l.key].append(l.seconds())
         return out
+
+    def _ended(self):
+        return [l for st in self.stages for l in st.launches if l.end is not None and not l.before_gate]
 
     def _records(self, name, key, st, rests=()):
         """[(a length on record of the launch `name` ("<label>|<runs>"), the replies it says, the seconds a launch of `key` in the
@@ -573,8 +574,18 @@ class Sitting:
         out = []
         for i, s in enumerate(self.hist["launches"].get(name, [])):
             n, rest = (said[i] if i < len(said) else None), (rested[i] if i < len(rested) else None)
-            out.append((s, n, self._added(key, s, st, rests if rest is None else (rest, *RESTS)) if n == 1 else 0.0))
+            out.append((s, n, self._added(key, s, st, rests if rest is None else (rest, *RESTS)) if n == 1 else self._over(key, s, st, n)))
         return out
+
+    def _over(self, key, seconds, st, had):
+        """Seconds, below 0, that a launch of `key` takes less in the run `st` than the `seconds` of one with `had` replies: an
+        anchor row replies twice in the anchor sitting and once in a list of other rows. 0 where it replies as often or more."""
+        row = st.replies_of(key[0]) if key and st is not None else None
+        if row is None or not had or had <= row.now:
+            return 0.0
+        more, rest = had - row.now, key[1] * REST_S if key[1] > 1 else 0.0
+        worked = max(seconds - rest - key[1] * (had - 1) * row.between, 0.0)
+        return -(worked * more / had + key[1] * more * row.between)
 
     def _on_record(self, name, key, st, rests=()):
         """The newest lengths on record of the launch `name`, each as long as a launch of `key` in the run `st` is with all its
@@ -601,7 +612,11 @@ class Sitting:
         return _median(once) if once else self._added(key, self.length(key, {}), st)
 
     def _known(self, key, own, st=None):
-        return _median(own.get(key) or self._on_record(f"{key[0]}|{key[1]}", key, st))
+        took = own.get(key)
+        if took and any(x.key == key and self._over(key, x.seconds(), st, x.passes) for x in self._ended()):
+            # this sitting's launches of an anchor row, each as long as one of the run `st`
+            took = [x.seconds() + self._over(key, x.seconds(), st, x.passes) for x in self._ended() if x.key == key]
+        return _median(took or self._on_record(f"{key[0]}|{key[1]}", key, st))
 
     def _typical(self, own, key=None, st=None):
         """A launch of the device with REST_S of rest in it, for a row that was never measured there: the median of its rows with the
@@ -1169,9 +1184,10 @@ def phone_replies(cells_path, key):
         backend, build, context = (opts.get(k) for k in ("backend", "engine-build", "context-tokens"))
         # a LiteRT-LM row that names its context has always replied twice, without a rest
         then = 2 if run_cell.context_prompt(runtime, c["task"], context) else 1
-        row = Replies((rest[(n + 1) % len(rest)], own, REST_S), run_cell.second_pass_rest(runtime, backend, build), run_cell.PASSES, then)
+        now = 1 if run_cell.first_pass_only(c, rows) else run_cell.PASSES
+        row = Replies((rest[(n + 1) % len(rest)], own, REST_S), run_cell.second_pass_rest(runtime, backend, build), now, then)
         other = replies.get(label, row)     # two files of one model: the longer of the two
-        replies[label] = Replies(other.before, max(row.between, other.between), row.now, min(then, other.then))
+        replies[label] = Replies(other.before, max(row.between, other.between), max(now, other.now), min(then, other.then))
         if runtime == "litert-lm" or build and backend == "gpu":
             there = then > 1 or runtime != "litert-lm" or backend == "npu"      # else the cache goes by the context it now names
             if "beside" in opts:

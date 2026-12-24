@@ -9128,7 +9128,8 @@ def for_now_cases(tmp, dj):
             ("a tag the week has", phone(first=[dict(new, tag="npu")])), ("a file the week has", phone(first=[dict(new, cells=s26["split"][0]["cells"])])),
             ("a list twice", phone(first=["npu", "npu"])), ("env with a number", phone(first=[dict(new, env={"GATE_RETRY": 0})])),
             ("again a list that rests", phone(again=["npu"], rests={"npu": "x"})), ("again no list of the phone", phone(again=["zz"])),
-            ("instead of nothing", phone(first=[dict(new, instead_of=["zz"])])), ("waiting for no build", phone(first=[dict(new, waits_for=1)])), ("a list that rests and runs", phone(first=["npu"], rests={"npu": "x"})),
+            ("instead of nothing", phone(first=[dict(new, instead_of=["zz"])])), ("waiting for no build", phone(first=[dict(new, waits_for=1)])),
+            ("instead of a list that runs, while it waits", phone(first=["native-b1", dict(new, instead_of=["native-b1"], waits_for="b9")])), ("a list that rests and runs", phone(first=["npu"], rests={"npu": "x"})),
             ("a rest with no word", phone(rests={"npu": ""}))):
         try:
             dj.check_for_now(dict(plain, for_now={"until": "2099-01-11T12:00", "devices": {"s26": {}}, **change}))
@@ -9392,11 +9393,11 @@ def native_nights(tmp, dj):
     # the S26's lists for the GPU, all but the first, wait until their rows name the build they are for: until then the lists with CPU
     # rows have their nights
     first = [e for e in schedule["for_now"]["devices"]["s26"]["first"] if isinstance(e, dict)]
-    s26 = ({"native-cpu-e2b": 1, "native-cpu": 2, "qwen4b-chat": 2} if any(map(dj.for_now_waits, first))
+    s26 = ({"native-cpu-e2b": 1, "native-cpu-w8": 1, "native-cpu": 2, "qwen4b-chat": 2} if any(map(dj.for_now_waits, first))
            else {"native-gpu-1": 1, "native-cpu-e2b": 2, "native-gpu-2": 2, "gpu-text": 2})
     s26 = {"native-gpu-first": 0, "beside-qwen06": 0, "beside-e2b": 1, "beside-qwen17": 1, **s26}
     tight = {t: n for t, n in s26.items() if t != "gpu-text"}       # with less room its files wait for the day
-    pixel11 = {"gpu-text": 0, "beside-qwen17": 0, "beside-qwen06": 0, "native-gemma2b": 1, "gemma2b-text": 1, "native-qwen06": 1, "native-qwen4b": 2, "qwen4b-1k": 2}
+    pixel11 = {"gpu-text": 0, "beside-qwen17": 0, "beside-qwen06": 0, "native-gemma2b": 1, "gemma2b-text": 1, "native-qwen06": 0, "native-qwen4b": 2, "qwen4b-1k": 1, "qwen4b-chat": 2}
     pixel8 = {"beside-qwen17": 0, "beside-qwen06": 0, "gpu-text": 0, "native-qwen06": 0}
     # (phone, GB free, lists that ran this week and whose files are there, the lists' tree) -> {list of for_now, a or t: its night}
     for key, free, done, want, tree in (
@@ -9405,7 +9406,7 @@ def native_nights(tmp, dj):
             ("pixel11pro", 250.0, ("t",), pixel11, pinned),
             ("pixel11pro", 250.0, ("t", "a1", "a2"), pixel11, pinned),
             # t goes first when it has not run this week, and lines of a newer release do not bring it back
-            ("pixel8a", 24.8, (), {"t": 0, "beside-qwen17": 0, "beside-qwen06": 1, "gpu-text": 1, "native-qwen06": 1}, pinned),
+            ("pixel8a", 24.8, (), {"t": 0, "beside-qwen17": 0, "beside-qwen06": 1, "gpu-text": 0, "native-qwen06": 1}, pinned),
             ("pixel8a", 21.8, (), {"t": 0, "beside-qwen17": 0, "beside-qwen06": 1, "gpu-text": 1, "native-qwen06": 1}, pinned),
             ("pixel8a", 24.8, ("t",), pixel8, pinned), ("pixel8a", 24.8, ("t",), pixel8, beside),
             # t's new lines do not bring it back on the Pixel 11 Pro, and on the S26 it stands behind every list of these nights

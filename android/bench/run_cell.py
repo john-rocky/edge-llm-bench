@@ -351,6 +351,7 @@ def executorch_stamp(backend):
 LLAMA_BENCH_STAMP = "+llama-bench-d{depth}"
 # harnessStamp suffix of a text launch of two passes (same-state-rule): a series is cut where the counted pass changed
 TWO_PASS_STAMP = "+two-pass"
+FIRST_PASS_STAMP = "+first-pass"    # a launch of the same program that ends after its first pass (first_pass_only): it names no counted pass
 # appended to rssBasis: the runner's own peak beside the sampler's VmHWM reads
 EXECUTORCH_RSS_NOTE = {
     "llama_main": ("; executorch: memoryPeakResidentMB = the larger of that and the runner's own "
@@ -1491,6 +1492,17 @@ def counts_second_pass(runtime, task):
             and not task.startswith(("native-", "endurance-")))
 
 
+def first_pass_only(cell, rows):
+    """Whether llama.cpp's anchor row ends its launches after the first pass: in a list with other rows (`rows`: the list's on this
+    phone). The list is judged by that pass (scripts/dashboard_job.py, session_stats), and the row's own number comes from the
+    anchor sitting before the list, which makes both. Both here too where a newer release of the row stands beside it: the two
+    are compared in this list."""
+    def same(row):
+        return (row["runtime"], row["model_id"], row["task"]) == (cell["runtime"], cell["model_id"], cell["task"])
+    return bool(cell["opts"].get("anchor") and cell["runtime"] == "llama.cpp" and counts_second_pass(cell["runtime"], cell["task"])
+                and any(not r["opts"].get("anchor") for r in rows) and not any(r["opts"].get("beside") and same(r) for r in rows))
+
+
 def second_pass_rest(runtime, backend, engine_build=None):
     """Seconds between the two passes: SECOND_PASS_REST on a CPU arm, 0 on a GPU or NPU arm and on a LiteRT-LM build
     before 0.21, whose advanced_main has no --sleep_between_iterations."""
@@ -1542,15 +1554,17 @@ def llama_request_path(prompt_dev, model):
     return prompt_dev[:-len(".txt")] + {None: "", False: ".nothink", True: ".think"}[thinking(model)] + ".http"
 
 
-def longest_launch(timeout, two_pass, rest):
+def longest_launch(timeout, two_pass, rest, passes=None):
     """Seconds a launch may take when a reply may take `timeout`: a launch of two passes has the time of each and the rest
     between them."""
-    return PASSES * timeout + (PASSES - 1) * rest if two_pass else timeout
+    passes = passes or PASSES
+    return passes * timeout + (passes - 1) * rest if two_pass else timeout
 
 
-def llama_two_pass_command(tool_dir, flags, prompt_dev, model_dev, backend):
+def llama_two_pass_command(tool_dir, flags, prompt_dev, model_dev, backend, passes=None):
     """llama-server through TWO_PASS_SCRIPT: the arm's llama-cli flags, and those that make a second pass a full one."""
-    return (f"sh {DEV_DIR}/{TWO_PASS_SCRIPT} " + (f"--passes={PASSES} " if PASSES != 2 else "")
+    passes = passes or PASSES
+    return (f"sh {DEV_DIR}/{TWO_PASS_SCRIPT} " + (f"--passes={passes} " if passes != 2 else "")
             + f"{llama_request_path(prompt_dev, model_dev)} "
             f"{second_pass_rest('llama.cpp', backend)} {PASS_LIMIT} {tool_dir} {flags} {parsers.LLAMA_SERVER_FLAGS}")
 
@@ -1781,9 +1795,10 @@ def engine_command(runtime, backend, model_dev, task, prompt_dev, budget, max_to
     fresh process, the command unchanged byte for byte) or "warm" (warm_capable rows only: the same
     command with --num_iterations=2 appended, one process, main() records iteration 2). two_pass =
     the text task twice in one process (counts_second_pass); without it llama-cli's one pass and
-    LiteRT-LM's iterations as before. ubatch = -ub of llama.cpp's plain file on the CPU (ubatch_problem);
+    LiteRT-LM's iterations as before; passes = how many it makes, None = PASSES. ubatch = -ub of llama.cpp's plain file on the CPU (ubatch_problem);
     None = no flag, the engine's own 512. side_threads = the -t of a build that is no Snapdragon one (a Windows row, which
     drops the flag); None = what the Snapdragon build's own script passes."""
+    passes = passes or PASSES
     if ubatch and ubatch_problem(runtime, backend, engine_build):
         raise SystemExit(ubatch_problem(runtime, backend, engine_build))
     if regime not in ("cold", "warm"):
@@ -1826,7 +1841,7 @@ def engine_command(runtime, backend, model_dev, task, prompt_dev, budget, max_to
                 f"--input_prompt_file={prompt_dev} --max_output_tokens={max_tokens or budget} "
                 "--async=false --benchmark --benchmark_prefill_tokens=0 --benchmark_decode_tokens=0 "
                 f"--use_hw_cache_update_for_npu=false --litert_dispatch_lib_dir={engine_dir}"
-                + (f" --num_iterations={PASSES}" if two_pass else ""))
+                + (f" --num_iterations={passes}" if two_pass else ""))
         greedy = two_pass and SAMPLER_TOP_1 and litert_at_least(engine_build, 0, 19)
         return (core + (f" {LITERT_GREEDY_FLAG}" if greedy else ""), LITERT_NPU_TOOL,
                 LITERT_GREEDY if greedy else "engine-default", "aot-fixed")
@@ -1852,7 +1867,7 @@ def engine_command(runtime, backend, model_dev, task, prompt_dev, budget, max_to
             return core, "litert_lm_advanced_main", "engine-default", ctx_note
         # Zero synthetic counts keep the real prompt. advanced_main prints the thought
         # channel even when the cap cuts the reply short (v0.21.0).
-        iterations = PASSES if two_pass else 2 if context_prompt(runtime, task, context_tokens) else 1
+        iterations = passes if two_pass else 2 if context_prompt(runtime, task, context_tokens) else 1
         ctx = f" --max_num_tokens={context_tokens}" if context_tokens is not None else ""
         core = (f"{tools}/litert_lm_advanced_main --backend={backend} --model_path={model_dev} "
                 f"--input_prompt_file={prompt_dev}{ctx} --max_output_tokens={max_tokens or budget} "
@@ -1893,7 +1908,7 @@ def engine_command(runtime, backend, model_dev, task, prompt_dev, budget, max_to
                 return (f"{tool_dir}/llama-bench -m {model_dev} {cpu_threads} {llama_bench_counts(task, bench_phase)} "
                         f"-o json{stay}"), "llama-bench", parsers.LLAMA_BENCH_SAMPLER, llama_bench_context(task, bench_phase)
             if two_pass:
-                return llama_two_pass_command(tool_dir, cpu_flags + log + stay, prompt_dev, model_dev, backend), \
+                return llama_two_pass_command(tool_dir, cpu_flags + log + stay, prompt_dev, model_dev, backend, passes), \
                     "llama-server", sampler, ctx
             think = f" {llama_thinking_flags(thinking(model_dev))}".rstrip()
             return (f"{tool_dir}/llama-cli -m {model_dev} {cpu_threads} -c {ctx} -f {prompt_dev} "
@@ -1919,7 +1934,7 @@ def engine_command(runtime, backend, model_dev, task, prompt_dev, budget, max_to
                 return llama_two_pass_command(
                     tool_dir, f"-lv 4{flags} -m {model_dev} -t {threads} -c {ctx} -n {max_tokens or budget} "
                     f"{pick} -ngl 99 -fa on -ub {SIDE_UBATCH} --device {device}",
-                    prompt_dev, model_dev, backend), "llama-server", sampler, ctx
+                    prompt_dev, model_dev, backend, passes), "llama-server", sampler, ctx
             think = f" {llama_thinking_flags(thinking(model_dev))}".rstrip()
             return (f"{tool_dir}/{SNAPDRAGON_CHAT_TOOL} -lv 4{flags} -m {model_dev} -t {threads} "
                     f"-c {ctx} -f {prompt_dev} -n {max_tokens or budget} --temp 0 --top-p 1 -st{think} "
@@ -1928,7 +1943,7 @@ def engine_command(runtime, backend, model_dev, task, prompt_dev, budget, max_to
             return (f"./llama-bench -m {model_dev} {cpu_threads} {llama_bench_counts(task, bench_phase)} -o json"), \
                 "llama-bench", parsers.LLAMA_BENCH_SAMPLER, llama_bench_context(task, bench_phase)
         if two_pass:
-            return llama_two_pass_command(DEV_DIR, cpu_flags, prompt_dev, model_dev, backend), "llama-server", sampler, ctx
+            return llama_two_pass_command(DEV_DIR, cpu_flags, prompt_dev, model_dev, backend, passes), "llama-server", sampler, ctx
         # -st (single-turn): b8999's llama-cli REJECTS --no-conversation ("not
         # supported") and then loops forever echoing "> " on stdin EOF —
         # measured as a silent 1800 s hang. Single-turn chat runs the template
@@ -2158,7 +2173,7 @@ def dry_run(args, arm, engine_dir):
         # main() records iteration WARM_ITERATIONS of the one launch, iteration 1 as its warmup
         plan.update(regime="warm", iterations=WARM_ITERATIONS)
     if counts_second_pass(args.runtime, args.task):
-        plan.update(passes=2, restBetweenPassesSeconds=second_pass_rest(args.runtime, args.backend, args.engine_build))
+        plan.update(passes=passes_asked(args), restBetweenPassesSeconds=second_pass_rest(args.runtime, args.backend, args.engine_build))
     if launches:
         plan.update(launches=launches, launchCooldownSeconds=args.launch_cooldown)
     if args.runtime == "executorch":
@@ -2527,6 +2542,11 @@ def start_to_first_word(console, runtime):
     return {"startToFirstWordMS": round((first - start) * 1000, 1), "startToFirstWordBasis": basis}
 
 
+def passes_asked(args):
+    """How many passes the launches of this command make, where they make any but one (counts_second_pass)."""
+    return 1 if getattr(args, "first_pass_only", False) else PASSES
+
+
 def two_pass_launch(console, runtime, context_tokens, budget, rest, mask=None, count=None, et=None, sent=None):
     """A text launch of two passes (counts_second_pass) -> (passes, checks): passes = {"metrics", "conditions", "reply",
     "capped", "flags"} of each, in order, count (PASSES) at least; checks = the launch's flags. context_tokens = the context the command asked
@@ -2562,7 +2582,7 @@ def two_pass_launch(console, runtime, context_tokens, budget, rest, mask=None, c
     passes = []
     for n in range(max(count, len(metrics))):
         start, end = times[n] if n < len(times) else (None, None)
-        one = {"countedPass": 2, "restBeforeSecondPassSeconds": rest}
+        one = {"countedPass": 2, "restBeforeSecondPassSeconds": rest} if count > 1 else {}
         if load is not None:
             one["loadSeconds"] = round(load, 3)
         if start is not None:
@@ -2734,6 +2754,8 @@ def main():
                     help="a CPU arm: the longest wait before a launch for the clock ceilings to come back, in seconds "
                          f"(default {phone_settings.CLOCK_WAIT}; the campaign runner passes less for an anchor row)")
     ap.add_argument("--timeout", type=int, default=1800)
+    ap.add_argument("--first-pass-only", action="store_true",
+                    help="end a text task's launch after its first pass: the anchor row of a list with other rows (first_pass_only)")
     ap.add_argument("--round-index", type=int)
     ap.add_argument("--launch-index", type=int)
     ap.add_argument("--gate-timed-out", action="store_true")
@@ -2904,6 +2926,7 @@ def main():
     litert_side = args.runtime == "litert-lm" and bool(engine_dir) and args.backend in ("cpu", "gpu")
     model_cmd = model_dev
     two_pass = counts_second_pass(args.runtime, args.task)  # same-state-rule
+    pass_stamp = "" if not two_pass else FIRST_PASS_STAMP if args.first_pass_only else TWO_PASS_STAMP
     if litert_side:
         model_cmd = side_model_path(engine_dir, model_dev)
     cmd, binname, sampler, ctx_note = engine_command(
@@ -3069,7 +3092,7 @@ def main():
             batt = battery(args.serial)
             screen = screen_conditions(args.serial)
             t0 = time.time()
-            limit = longest_launch(args.timeout, two_pass, rest)
+            limit = longest_launch(args.timeout, two_pass, rest, passes_asked(args))
             hung, console = "", None
             try:
                 console, exit_code, rss_mb = run_once(launch_cmd, binname, args.serial, limit, env, sockets=ort, mask=mask)
@@ -3117,7 +3140,7 @@ def main():
         if paired or litert_chat:
             if two_pass:
                 passes, launch_checks = two_pass_launch(console, args.runtime, None if litert_npu else ctx_note,
-                                                        args.max_tokens or budget, rest, mask, et=et,
+                                                        args.max_tokens or budget, rest, mask, passes_asked(args), et=et,
                                                         sent=launches[0]["started"])
                 iteration_metrics = [one["metrics"] for one in passes]
                 if et:
@@ -3132,7 +3155,7 @@ def main():
                     m.get("promptTokenCount", 0) < 1000 for m in iteration_metrics):
                 launch_checks["protocolFlags"].append("real-long-prompt-not-prefilled")
             # Missing iterations still leave failed records and the whole log.
-            iteration_metrics += [{} for _ in range(max(0, (2 if paired else 1) - len(iteration_metrics)))]
+            iteration_metrics += [{} for _ in range(max(0, (passes_asked(args) if two_pass else 2 if paired else 1) - len(iteration_metrics)))]
             cold = True
             metrics = iteration_metrics[0]
         elif two_launch:
@@ -3274,7 +3297,7 @@ def main():
         metrics.update({
             "coldRun": cold,
             "harnessStamp": HARNESS_STAMP + (LLAMA_BENCH_STAMP.format(depth=native[0]) if two_launch
-                                             else TWO_PASS_STAMP if two_pass else ""),
+                                             else pass_stamp),
             "initialThermalState": thermal_name,
             "finalThermalState": end_name,
         })
@@ -3564,12 +3587,12 @@ def main():
             name = f"{stem}_{stamp}_run{i}{'_iter' + str(iteration) if paired else ''}.json"
             with open(os.path.join(args.out, name), "w") as fh:
                 json.dump(row, fh, indent=2)
-        d = (iteration_metrics[1] if two_pass else metrics).get("decodeTokensPerSecond")
+        d = (iteration_metrics[min(1, passes_asked(args) - 1)] if two_pass else metrics).get("decodeTokensPerSecond")
         clean = (exit_code == 0 and d and not launch_checks.get("protocolFlags") and not any_text_failure
                  and not backend_flags and not bench_flags)
         status = "OK" if clean else f"FAIL(exit={exit_code})"
         print(f"run {i}/{runs} {status} decode={d} thermal={thermal_name}->{end_name}"
-              + (f" passes={PASSES}" if two_pass else ""))      # scripts/hold_eta.py tells by it how long such a list takes
+              + (f" passes={passes_asked(args)}" if two_pass else ""))      # scripts/hold_eta.py tells by it how long such a list takes
         if rebuilt and not warm:
             print(f"weight-cache-rebuilt {stem}_{stamp}_run{i}: the phone's marker says the cache is there, the "
                   "engine built it again — labelled firstEver, no cold number pools it")

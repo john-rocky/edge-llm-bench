@@ -2126,7 +2126,9 @@ They are in lists of one model each, `beside-qwen17`,
 spare. With these lines the text list `a` takes a whole night on the Pixel 8a and more than one on the other two, so for those two it
 has them no more (`exclude-on=`). For the same reason `t` has none on the Pixel 8a.
 Qwen3 0.6B's short chat on the CPU has b13642 beside LiteRT-LM in turns, in `a`, in the S26's `native-gpu-2` and in the Pixels'
-`beside-qwen06`: the pinned llama.cpp runs it as the anchor alone, three times at the start.
+`beside-qwen06`. The pinned llama.cpp runs it as the anchor, three times at the start, and a list names a row once. So that the two builds
+are in turns too, the pinned one has a line with `beside=b13368` of its own in these lists, not in `a`: its records are in the data under
+that name, and no table shows them. On the Pixel 8a use `native-qwen06` for the two builds.
 
 The S26 had no pair of LiteRT-LM and llama.cpp on the GPU in the 1,024 / 256 task measured in turns on today's builds.
 `native-gpu-first` has four models (Qwen3 0.6B, 1.7B and 4B, Gemma 4 E2B) and begins the first night;
@@ -2138,13 +2140,16 @@ Until then the CPU lists take their hours: `native-cpu` (Qwen3 4B) and `native-c
 `native-b1` are in these lists, so the two rest. Gemma 4 E4B stays in `native-b2`: `matrices/nights-1225-s26-gpu-4b.cells` and
 `matrices/nights-1225-s26-cpu-gemma.cells` have its UD-Q4_K_XL file, 4.2 GB, and are in no night, because this file has
 no run on this phone yet, and a file of that size runs by day first.
+`native-cpu-w8` (Qwen3.5 0.8B on the CPU, the 8-bit file of each engine) stands behind them: the first night or day with room
+takes it. `npu1k-qwen06`, a list of every week, comes after it.
 
 On the Pixel 11 Pro LiteRT-LM's GPU rows of `a` and `b1` come first, in `gpu-text`: that phone's numbers for them are v0.19.0's. `a`
 (on the Pixels its halves `a1` and `a2`) rests, because its other rows are in `beside-qwen17`, `beside-qwen06` and `gemma2b-text`; the last one gives LiteRT-LM's CPU rows of
 Gemma 4 E2B a llama.cpp beside them, with a file that this phone loads. `gpu-text` and `beside-qwen17` have the first night,
 `beside-qwen06`, `native-gemma2b` and `gemma2b-text` the second, `native-qwen4b` and `native-qwen06` the third. By day come `qwen4b-1k`
 and `qwen4b-chat`, the text list `b1` (Qwen3 4B) cut by task: whole it takes most of a night. `t` has run this week and does not run
-again there.
+again there. `native-t` ran on 2026-12-20, with llama.cpp's general file on the CPU. It stands behind all of these; its next run
+has the release's Snapdragon file, both engines in turns.
 
 On the Pixel 8a `a` rests: `beside-qwen17`, `beside-qwen06` and `gpu-text` have its rows, and the first night. `native-qwen06`,
 `executorch` and `native-t` have the second.

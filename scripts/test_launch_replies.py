@@ -11,6 +11,7 @@ import os
 import sys
 import tempfile
 import unittest
+from types import SimpleNamespace
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -106,16 +107,15 @@ class Lists(unittest.TestCase):
         sitting.hist = hold_eta.history(self.dir, "s26")
         self.assertEqual((sitting.hist["rests"][f"{first}|1"], sitting.length((first, 1), {}, st)), ([None], 347 + 227 + 120))
 
-    def test_lists_of_two_phones(self):
-        """Minutes, before and after: the Galaxy S26's native-cpu, where only the anchor row has text, and the CPU rows of the
-        Pixel 11 Pro's list a for one model."""
+    def test_native_and_text_lists(self):
+        """Compare a native list with a single-reply anchor and a text list with extra replies on the CPU."""
         native = [f"{rt} native-benchmark-1024x256 {more}" for rt, more in (
             (f"litert-lm {Q17}", "backend=cpu"), ("llama.cpp unsloth/Qwen3-1.7B-GGUF", "file=x.gguf"))]
         lengths = {"llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat|3": 369, f"litert-lm/cpu {Q17} native-benchmark-1024x256|1": 190,
                    "llama.cpp unsloth/Qwen3-1.7B-GGUF native-benchmark-1024x256|1": 400}
         whole = 60 + 369 + 3 * (190 + 400)          # a minute before its first launch
         st, sitting = self.plan([ANCHOR, *native], lengths, rounds=whole)
-        self.assertEqual(sitting.start_length(st) - whole, 3 * 120 + 9)
+        self.assertEqual(sitting.start_length(st), whole)
         text = [f"litert-lm {Q17} short-chat backend=cpu", f"litert-lm {Q17} {LONG} backend=cpu context-tokens=2048",
                 "llama.cpp unsloth/Qwen3-1.7B-GGUF short-chat file=x.gguf"]
         lengths = {f"litert-lm/cpu {Q17} short-chat|1": 204, f"litert-lm/cpu {Q17} {LONG}|1": 196, "llama.cpp unsloth/Qwen3-1.7B-GGUF short-chat|1": 134}
@@ -173,6 +173,22 @@ class Lists(unittest.TestCase):
         # no run is shorter than its rests, those between two replies among them
         st, sitting = self.plan(rows, {f"{label}|1": 5}, passes=2, rounds=30)
         self.assertEqual(sitting.start_length(st), 6 * (120 + 120))
+
+    def test_an_anchor_row_replies_once_in_a_list(self):
+        """Three runs with 120 s after each: 20 s of work a run with one reply, 20 s more and 120 s of rest with two. The anchor sitting
+        makes both, a list with other rows the first alone, so each takes the other's length on record as it is there."""
+        label, other = "llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat", f"litert-lm {Q17} short-chat backend=gpu"
+        newer = "llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat file=Qwen3-0.6B-Q4_K_M.gguf engine-build=b99999 beside=b99999"
+        for rows, passes, takes in (([ANCHOR, other], 1, 420), ([ANCHOR, other], 2, 420), ([ANCHOR], 1, 840), ([ANCHOR], 2, 840),
+                                    ([ANCHOR, other, newer], 1, 840), ([ANCHOR, other, newer], 2, 840)):      # the two are compared here
+            st, sitting = self.plan(rows, {f"{label}|3": 420 * passes}, passes=passes)
+            self.assertEqual(sitting.length((label, 3), {}, st), takes, (rows, passes))
+        # the same evening: the anchor sitting made both replies minutes before the list
+        st, sitting = self.plan([ANCHOR, other], {f"{label}|3": 420})
+        before = SimpleNamespace(key=(label, 3), end=1, before_gate=False, passes=2, seconds=lambda: 900)
+        sitting.stages.insert(0, SimpleNamespace(launches=[before], rows=[]))
+        own = sitting.own_lengths()
+        self.assertEqual((own[label, 3], sitting.length((label, 3), own, st)), ([900], 900 - 90 - 360))
 
     def test_another_rest_or_another_number_of_replies(self):
         row, label = f"litert-lm {Q17} short-chat backend=cpu", f"litert-lm/cpu {Q17} short-chat"

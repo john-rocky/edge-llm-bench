@@ -76,7 +76,8 @@ Order and discipline (fairness rules as code):
     quarantine moves both records of every judged launch, so a retry never
     stands beside part of the capture it replaces. Under BENCH_TWO_PASS=0 only a
     context-prompt LiteRT cell does (context-tokens=), and its cold records are
-    judged (--basis cold).
+    judged (--basis cold). So are those of an anchor row whose launches end after
+    their first pass (run_cell.first_pass_only: a list with other rows).
 """
 import atexit
 import fcntl
@@ -93,7 +94,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from device_probe import NO_ADB, battery_wait, thermal_status, adb, battery  # noqa: E402
 from endurance_cell import ENDURANCE_TASK  # noqa: E402
 import phone_settings  # noqa: E402
-from run_cell import (arm_name, capture_stem, context_prompt, counts_second_pass, engine_command,  # noqa: E402
+from run_cell import (arm_name, capture_stem, context_prompt, counts_second_pass, engine_command, first_pass_only,  # noqa: E402
                       launch_env, side_model_path, start_dir,
                       ortgenai_dev_dir, remove_ortgenai_folder, llama_bench_two_launch, tool_in_own_folder, DEV_DIR, CPU_MASK,
                       ENGINES_DIR, LLAMA_BENCH_PHASES, PASSES, TOO_WARM, beside_builds, longest_launch, second_pass_rest)
@@ -176,6 +177,12 @@ def exclude_on(cell):
     """exclude-on= of a cell -> {schedule.json device key: reason} (scripts/validate_cells.py parse_exclude_on)."""
     value = cell["opts"].get("exclude-on")
     return parse_exclude_on(value) if value else {}
+
+
+def name_first_pass_only(anchors, payload):
+    """Say in each anchor row of the list whether its launches end after their first pass (run_cell.first_pass_only)."""
+    for cell in anchors:
+        cell["first_pass_only"] = first_pass_only(cell, anchors + payload)
 
 
 def skip_on_device(anchors, payload, serial, device_key=None):
@@ -337,6 +344,8 @@ def run_cell_once(cell, out_dir, runs, rnd=None, launch=None, gate_timed_out=Fal
                           or cell["runtime"] == "litert-lm" and cell["opts"].get("backend") == "cpu"
                           and cell["task"].startswith("native-benchmark-")):
         cmd += ["--cooldown", str(own_rest(cell))]
+    if cell.get("first_pass_only"):
+        cmd += ["--first-pass-only"]
     if llama_bench_two_launch(cell["runtime"], cell["task"]):  # and between a run's two launches
         cmd += ["--launch-cooldown", str(launch_cooldown(cell, rnd is not None))]
     if cell["opts"].get("anchor") and phone_settings.on_cpu(cell["opts"].get("backend")):
@@ -543,7 +552,7 @@ def records_per_launch(cell):
     opts = cell["opts"]
     ctx = int(opts["context-tokens"]) if opts.get("context-tokens") else None
     if counts_second_pass(cell["runtime"], cell["task"]):
-        return PASSES
+        return 1 if cell.get("first_pass_only") else PASSES
     return 2 if context_prompt(cell["runtime"], cell["task"], ctx) else 1
 
 
@@ -598,9 +607,10 @@ def last_sitting(cell, out_dir):
 def gate_verdict(cell, out_dir, runs, previous=()):
     cmd = [sys.executable, os.path.join(ROOT, "scripts", "cell_gate.py"),
            "--runs", str(runs)]
-    if counts_second_pass(cell["runtime"], cell["task"]):
+    once = cell.get("first_pass_only")
+    if counts_second_pass(cell["runtime"], cell["task"]) and not once:
         cmd += ["--basis", "counted"]  # the record of each launch that a number reads (same-state-rule)
-    elif records_per_launch(cell) == 2:
+    elif once or records_per_launch(cell) == 2:
         # one cold record per launch is the judged set (Android's headline
         # regime is cold; the warm iteration is information)
         cmd += ["--basis", "cold"]
@@ -886,7 +896,8 @@ def planned_command(cell, own_link=True, bench_phase=None, flat_build=None, phon
         int(budgets[cell["task"]]) if cell["task"] in budgets else None, limit, ctx,
         engine_dir=engine_dir, ynnpack=ynnpack_option(opts),
         engine_build=opts.get("engine-build") or flat_build, bench_phase=bench_phase, regime=opts.get("regime", "cold"),
-        two_pass=counts_second_pass(cell["runtime"], cell["task"]), ubatch=int(opts["ubatch"]) if opts.get("ubatch") else None)
+        two_pass=counts_second_pass(cell["runtime"], cell["task"]), ubatch=int(opts["ubatch"]) if opts.get("ubatch") else None,
+        phone=phone, passes=1 if cell.get("first_pass_only") else None)
     mask = phone_settings.cpu_mask(cell["runtime"], phone, CPU_MASK)
     affinity = f"taskset {mask} " if mask else ""
     env = launch_env(engine_dir, opts.get("backend"), cell["runtime"], phone)
@@ -914,6 +925,8 @@ def main():
         # no device call: exclude-on= resolves against the env's serial only
         anchors, payload, skipped_on = skip_on_device(anchors, payload, SERIAL)
         anchors, payload = (phone_settings.on_phone(rows, phone_settings.phone_of(SERIAL)) for rows in (anchors, payload))
+        if rounds is None:
+            name_first_pass_only(anchors, payload)
         for cell, reason in skipped:
             print(json.dumps({"skip": cell_id(cell), "reason": reason}))
         for cell, key, reason in skipped_on:
@@ -968,6 +981,8 @@ def main():
     anchors, payload, skipped_on = skip_on_device(anchors, payload, lock_key)
     # which build and which step a row gets on this phone, the anchor row too
     anchors, payload = (phone_settings.on_phone(rows, phone_settings.phone_of(lock_key)) for rows in (anchors, payload))
+    if rounds is None:
+        name_first_pass_only(anchors, payload)
     payload, no_tool = leave_out(payload)
     lock_dir = os.environ.get("BENCH_LOCK_DIR") or os.environ.get("BENCH_TEST_LOCK_DIR", "/tmp")
     lock = open(os.path.join(lock_dir, f"edge-llm-bench-android-{lock_key}.lock"), "w")

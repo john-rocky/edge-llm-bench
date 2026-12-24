@@ -106,12 +106,21 @@
             ]
           },
           "ort",
+          {
+            "cells": "matrices/nights-1226-s26-cpu-qwen35-w8.cells",
+            "tag": "native-cpu-w8",
+            "expected_hours": 0.5,
+            "timeout_hours": 3,
+            "env": {
+              "GATE_RETRY": "0"
+            }
+          },
           "npu1k-qwen06",
           {
             "cells": "matrices/nights-1225-s26-gpu-text.cells",
             "tag": "gpu-text",
             "waits_for": "b13642-snapdragon",
-            "expected_hours": 0.7,
+            "expected_hours": 1.05,
             "timeout_hours": 3,
             "env": {
               "GATE_RETRY": "0"
@@ -254,11 +263,9 @@
             "instead_of": [
               "b1"
             ]
-          }
-        ],
-        "rests": {
-          "native-t": "its rows ran on 2026-12-20"
-        }
+          },
+          "native-t"
+        ]
       },
       "pixel8a": {
         "set": [
@@ -627,6 +634,17 @@
           "timeout_hours": 4,
           "every_week": true,
           "_doc": "Gemma 4 E4B on the 1,024 / 256 protocol task (since 2026-12-23), its own tagged session (-native-b2). expected_hours 1.6: its rows' seconds on record with the runner's rests, 1.34 h (scripts/testdata/native-row-seconds.json), and a fifth for the waits; the anchor phase is apart. Not yet measured as one run: the job takes this figure as the run's length until a log has one. min_free_gb 13: the files of the text half b2."
+        },
+        {
+          "cells": "matrices/dashboard-native-v1-android-a-cpu.cells",
+          "tag": "native-a-cpu",
+          "every_week": true,
+          "expected_hours": 0.85,
+          "timeout_hours": 3,
+          "env": {
+            "GATE_RETRY": "0"
+          },
+          "_doc": "Qwen3 0.6B and 1.7B on the CPU in the 1,024 / 256 task, both engines: no other list of the week has these rows. expected_hours: their seconds on record (scripts/testdata/native-row-seconds.json) with the runner's rests."
         },
         {
           "cells": "matrices/dashboard-executorch-v1-android.cells",

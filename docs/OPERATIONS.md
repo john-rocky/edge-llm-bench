@@ -704,6 +704,7 @@ outputs under `automation/sessions/`).
 - **Android text tasks count the second pass of a launch**
   (LiteRT-LM, llama.cpp, ONNX Runtime GenAI and ExecuTorch).
   A record of two passes names it in `conditions.countedPass`.
+  llama.cpp's anchor row makes the first pass alone in a list with other rows, both in the anchor sitting before it.
   A phone needs `llama-server` beside `llama-cli` for it (`android/README.md`);
   every deviation is listed in `methodology/android.md`.
 - **Android `conditions.screen` is a reading only since 2026-09-26**: the runners read `mWakefulness` before every launch (`on-usb` / `off-usb (mWakefulness=…)`, `conditions.screenSource`); an older row without `screenSource` that says `on-usb` carries a fixed string.

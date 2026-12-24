@@ -635,6 +635,11 @@ between them.
 
   Anything else is `state not recorded`, and is marked beside any other number. One earlier pass and three count as the
   same state.
+- On Android llama.cpp's anchor row stands in every list, and it runs before a night's lists as a sitting of its own too. Since
+  2026-12-24 its launches in a list with other rows end after the first pass (`run_cell.first_pass_only`). A list is judged by the
+  first pass of its anchor row, so nothing that is judged changes, and the row's own number comes from the sitting before, which
+  makes both passes. Its records in a list name no counted pass, so they never stand in for a second one. It makes both
+  passes in a list where a newer release of the same row stands beside it.
 - `render_leaderboard.pass_state` reads the state from a summary row, so stored records need no new field and keep their
   numbers. Where a record says its state itself, in one of the four words (summary column `pass_state`), that word counts.
 - One place says which of two numbers is better: `scripts/render_leaderboard.py`. `order` names the better one and the kind
