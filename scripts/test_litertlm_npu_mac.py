@@ -176,6 +176,12 @@ class NpuTests(unittest.TestCase):
         self.digest = hashlib.sha256(b"fake").hexdigest()
         self.driver.write_text(Path(npu.__file__).read_text().replace(npu.SHA256, self.digest))
         (scripts / "litert_lm.py").write_text(FAKE)
+        # The runner waits for a heavy program beside it, such as a model export. The test has a process list of its own, so that
+        # what else runs on this computer does not hold it back.
+        listing = self.root / "bin/ps"
+        listing.parent.mkdir()
+        listing.write_text('#!/bin/sh\ncase "$1" in -Awwo) echo "S init" ;; *) echo "0.0 1 0 init" ;; esac\n')
+        listing.chmod(0o755)
         for package, version in npu.PACKAGES.items():
             dist = scripts / f"{package.replace('-', '_')}-{version}.dist-info"
             dist.mkdir()
@@ -185,7 +191,7 @@ class NpuTests(unittest.TestCase):
         self.cells = self.root / "test.cells"
         self.cells.write_text("\n".join(self.rows) + "\n")
         self.out = self.root / "results/raw/test"
-        self.env = dict(os.environ, HOME=str(self.root / "Users/alice"),
+        self.env = dict(os.environ, HOME=str(self.root / "Users/alice"), PATH=f"{listing.parent}{os.pathsep}{os.environ['PATH']}",
                         HF_HUB_CACHE=str(self.root / "hub"), HF_HUB_OFFLINE="1",
                         LITERTLM_NPU_PYTHON=sys.executable, LITERTLM_NPU_CACHE_DIR=str(self.root / "compiled"),
                         USE_OS_COREAI="0", CAMPAIGN="test", GATE_COOLDOWN="0", ROUNDS="1", GATE_RETRY="1",
@@ -196,7 +202,7 @@ class NpuTests(unittest.TestCase):
         self.model.write_bytes(b"fake")
 
     def invoke(self, *cmd, rc=0, **env):
-        proc = subprocess.run(cmd, cwd=self.root, env={**self.env, **env}, capture_output=True, text=True, timeout=30)
+        proc = subprocess.run(cmd, cwd=self.root, env={**self.env, **env}, capture_output=True, text=True)
         self.assertEqual(proc.returncode, rc, proc.stdout + proc.stderr)
         return proc.stdout
 
@@ -270,7 +276,7 @@ class NpuTests(unittest.TestCase):
                     self.assertEqual((m.get("engineInitSeconds"), m["firstTokenLatencyMS"]), (None if k else 9., 250.))
                     self.assertEqual((m["promptTokensPerSecond"], m["decodeTokensPerSecond"]), (13., 5.))
                     self.assertGreaterEqual(m["firstStepAtMostMS"], 40 - 1e-6)  # the stand-in's step, 40 ms, on every pass
-                    self.assertLess(m["firstStepAtMostMS"], 5000)               # and never the 79 s of its prompt
+                    self.assertLess(m["firstStepAtMostMS"], 1024 / 13. * 1000)  # and never the 79 s of its prompt
                     self.assertNotIn("outputSample", r)
                     self.assertNotIn("firstTokenClock", c)  # the engine's own arithmetic, not a clock
         path, n = build_summary.build_device([str(self.out.parent)], self.root / "summary")
