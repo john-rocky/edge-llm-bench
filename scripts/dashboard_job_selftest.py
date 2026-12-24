@@ -2428,6 +2428,7 @@ def lists_hold(text):
 def run_group(name):
     """One group of cases in this process -> the exit code."""
     tmp, dj, state = set_up()
+    dj.gone_runs.nowhere = lambda top, campaigns: set()     # runs made up without a folder are runs by hand here (the real one: scripts/test_gone_runs.py)
     for cases in GROUPS[name]:
         cases(tmp, dj, *([state] if cases in (choice_cases, own_firing_cases) else []))
     if _fails:
@@ -8736,6 +8737,7 @@ class WeekBench(NightBench):
                 for c, (_, at) in self.done.items()]
         stack = self.on(now, **{"load_rows": lambda path=None: [dict(r) for r in rows],
                                 "load_session_cells": lambda: {c: f for c, (f, _) in self.done.items()},
+                                "load_admission": lambda: dict.fromkeys(self.done, True),       # their folders go with each night (a_night)
                                 "load_session_gate": lambda: dict(self.gates), "measured_releases": self.releases,
                                 "SEND_LIMIT": self.dj.check_send_limit(self.schedule.get("pc_send_limit")), **patches})
         stack.enter_context(mock.patch.object(self.rc, "cell_copies", self.copies))

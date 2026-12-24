@@ -1632,6 +1632,7 @@ def case_changed_week(tmp):
         for day, f in enumerate((halves[0], halves[0], halves[1]), 1):
             past = summary_row(plain, key, page, f"2099-01-0{day}-dashboard-v1-pixel11pro-half")
             book.known["rows"].append(past)
+            book.known["admitted"][past["campaign"]] = True
             book.known["session_cells"][past["campaign"]] = f
             book.known["session_gate"][past["campaign"]] = {"releases": ["b99999"]}
         for hours, turns in ((1.4, ["b99999"]), (1.6, [])):

@@ -2013,6 +2013,16 @@ whole plan, by the anchor folder beside it, and at a lab unit by the campaign's 
 A lab unit's sitting that was cut after it had started cloud sessions waits for a
 person, as one that was not admitted does.
 
+**A run whose folder is not here.** The numbers of a run stand in `results/summary` too, its list only in its `SESSION.json`. When
+its folder was renamed or moved, or the clone was made without `results/raw`, the job reads the `SESSION.json` of the last commit
+instead (`scripts/gone_runs.py`): the week counts as if the folder were here, a finished one stays finished, and a run that was
+withdrawn stays out of the measured lists. The lab unit also reads evidence of prior attempts from the commit, and the Linux firing
+reads how many rows its list covered. When the last commit has no such folder either, a run of a phone on this host counts for no
+list. Its line in the job's log names it, and what the week lacks runs again. For a lab unit or the Linux host, a
+summary row still holds off another automatic run. The morning check names the missing folders it finds and gives the command that
+restores tracked folders missing from a full checkout. If Git times out, the log and morning check say so. A gap run (§21)
+counts only cells with records in this checkout.
+
 **A sitting that owes its post.** Before the ledger says that a sitting is done, the job notes in `logs/dashboard-job/<key>-post.json` that its post is still to
 come. The note goes when `origin/main` holds the sitting's dirs (with `push_bench` off: when a commit does), or a post gave them to a
 person (`REVIEW.md`; one that only names the rows which stayed out of a commit does not count), or the post step holds the

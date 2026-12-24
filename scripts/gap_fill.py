@@ -1619,7 +1619,7 @@ def forecast_nights(book, key, args, classes, now, nights, least):
     no-send window one whose files the night has to send does too;
     what is left is the gap runs'. Every run is taken to go well and to take as long as it did before."""
     dj, known = book.dj, dict(book.known, rows=list(book.known["rows"]), session_cells=dict(book.known["session_cells"]),
-                              session_gate=dict(book.known["session_gate"]))
+                              session_gate=dict(book.known["session_gate"]), admitted=dict(book.known.get("admitted") or {}))
     first = dj.next_firing(dj.slot_times(book.schedule, key) or dj.slot_times(book.schedule), now.astimezone())
     standing, weeks = book.schedule, {}     # the week changes at one moment at most: {its cells files: the schedule}
     for n in range(nights):
@@ -1761,7 +1761,7 @@ def forecast_nights(book, key, args, classes, now, nights, least):
                 known["rows"].append({"campaign": camp, "platform": dj.CSV_PLATFORM[dj.PLATFORM_TOKEN[dev["platform"]]],
                                       "device": dev["identifier"], "timestamp": end.astimezone(datetime.timezone.utc)
                                       .strftime("%Y-%m-%dT%H:%M:%SZ")})
-                known["session_cells"][camp] = cells
+                known["session_cells"][camp], known["admitted"][camp] = cells, True
                 # the newer releases whose lines it ran have their numbers then: the list goes first for them no more
                 known["session_gate"][camp] = {"deferred": [], "carries": [], "missing": [],
                                                "releases": [] if dj.one_version(cells) else sorted(releases[cells])}

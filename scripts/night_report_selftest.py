@@ -242,6 +242,19 @@ def week_cases(nr):
     f = w.facts(at(0, "02:35"))
     ok(dict((k, v) for k, v, _ in f["verdicts"])["p1"] == "to come" and any("no SESSION.json" in x for x in f["stopped"]),
        "records of a sitting that still runs are not a done week")
+    shutil.move(os.path.join(w.root, "results", "raw", name), os.path.join(w.root, "elsewhere"))
+    for now in (at(0, "02:35"), at(1, "08:00")):        # the same morning and the next one
+        f = w.facts(now)
+        said = [x for x in f["stopped"] + [g.what for g in f["findings"] if not g.person] if "has no records here" in x]
+        ok(len(said) == 1 and name in said[0] and not any(g.person and name in g.what for g in f["findings"]),
+           f"its folder is gone from here and from the commit: one line names it, and nobody is called ({said})")
+        ok("r1" in str(week_left(nr, w, now)), f"... and its list is not taken for done ({week_left(nr, w, now)})")
+
+
+def week_left(nr, w, now, key="p1"):
+    """The lists of the phone's week that the look ahead still sees to come."""
+    week = nr.Forecast(w.schedule, nr.known_now(), nr.Probes(w.save()), now)
+    return week.left(key, nr.job.week_start(now.astimezone()))
 
 
 def forecast_now_cases(nr):
@@ -3652,9 +3665,12 @@ def passed_cases(nr):
         for serial in ("A", "B", "C"):
             p.phone("p1", {"platform": "android", "serial": serial})
         ok(len(asked) == 2, "an adb server is asked once, not once for each phone")
-    clock = [0.0]
+    clock, git = [0.0], []
 
     def hang(cmd, timeout, **k):
+        if "ls-tree" in cmd or "ls-files" in cmd:       # not a question of Probes: gone_runs has a limit of its own, and asks once
+            git.append(timeout)
+            raise nr.subprocess.TimeoutExpired(cmd, timeout)
         asked.append((cmd, timeout))
         clock[0] += timeout
         raise nr.subprocess.TimeoutExpired(cmd, timeout)
@@ -3671,6 +3687,8 @@ def passed_cases(nr):
         for _ in range(9):
             live.run(["x"])
         ok(clock[0] == 25 and len(live.silent) == 11, "all questions together get 25 seconds, then none is asked")
+        ok(git == [5], f"git hangs: five seconds, once, for what the last commit has of the runs ({git})")
+    nr.job.gone_runs._SILENT.clear()
 
     # a loss that grows is told again, not every morning
     w, state, told = Week(nr, files=7), {}, []

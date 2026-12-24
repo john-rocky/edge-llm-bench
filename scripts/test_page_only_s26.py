@@ -28,7 +28,8 @@ class PageOnlyTest(unittest.TestCase):
             ok, _, details = job.admit(schedule, device, current, "android")
             self.assertTrue(ok)
             self.assertEqual(old, details["anchors"][0]["reference"]["campaign"])
-        sessions = job.device_sessions(schedule, rows[:-3], {})["s26"]
+        with patch.object(job.gone_runs, "nowhere", return_value=set()):        # made up without a folder
+            sessions = job.device_sessions(schedule, rows[:-3], {})["s26"]
         self.assertEqual([old], [name for _, name in sessions])
 
 

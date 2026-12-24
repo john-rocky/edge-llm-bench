@@ -1351,8 +1351,29 @@ def known_now():
             forms[key] = hold_eta.built_forms(rows, dev["identifier"], hold_eta.files_gone(job.LOG_DIR, key))
         return forms[key]
     job.forms_there = forms_there
-    return dict(rows=rows, admitted=(job.regression_watch.load_admission(ROOT) if dumb else job.load_admission()),
+    # (render_dashboard's own reader stops at a SESSION.json that holds something else than an object)
+    return dict(rows=rows, admitted=(job.load_admission(job.regression_watch.load_admission(ROOT)) if dumb else job.load_admission()),
                 skip=job.regression_watch.retake_sitting_dirs(ROOT), session_cells=job.load_session_cells(), session_gate=job.load_session_gate())
+
+
+def without_records(week, monday):
+    """The lines about this week's runs whose folder is not in this checkout, `week`: Forecast. One for those the last commit has
+    (gone_runs.taken_away: no clone that was made without them), one for those that are nowhere."""
+    def of_week(runs):
+        return {c: f"{naive(t):%m-%d}" for got in runs.values() for t, c in got if naive(t) >= naive(monday)}
+
+    def line(kind, runs, days, then):
+        names = ", ".join(os.path.basename(c) for c in runs)
+        what = f"a run of {days[runs[0]]} has" if len(runs) == 1 else f"{len(runs)} runs of this week have"
+        return Finding(f"gone:{kind}", False, f"{what} no records here: {names}{then}", "", "")
+    out, lost, days = [], of_week(week.lost), of_week(week.sessions)
+    away = sorted(job.gone_runs.taken_away(ROOT, list(days)))
+    if lost:
+        why = job.gone_runs.unavailable(ROOT, lost) or "the last commit has none either"
+        out.append(line("nowhere", sorted(lost), lost, f"; {why}, so no list counts as done by it and the week runs what it lacks"))
+    if away:
+        out.append(line("here", away, days, f"; the week counts by the last commit, which has them: `git checkout HEAD -- {' '.join(away)}` brings them back"))
+    return out
 
 
 def night_runs(schedule, key, dev, start, known, made):
@@ -1395,7 +1416,8 @@ class Forecast:
         self.schedule, self.devices = schedule, schedule["devices"]
         self.now = now
         self.known = dict(known, session_gate={c: {"releases": g["releases"]} for c, g in known["session_gate"].items() if g.get("releases")})
-        self.sessions = job.device_sessions(schedule, known["rows"], known["admitted"], known["skip"])
+        self.lost = {}
+        self.sessions = job.device_sessions(schedule, known["rows"], known["admitted"], known["skip"], lost=self.lost)
         self.own = own if own is not None else {
             k: v["loaded"] for k, v in job.own_firings(schedule, loaded=lambda label: bool(probes.loaded(label))).items()}
         self.probes, self.new = probes, set()       # new: the lists that came into this checkout since the week began
@@ -1584,13 +1606,17 @@ class Forecast:
 def load_sessions(since, top=None):
     """{campaign dir name: its SESSION.json, "at": when it ended} of the sittings that ended since `since`."""
     out = {}
-    raw, first = os.path.join(top or ROOT, "results", "raw"), f"{since - datetime.timedelta(days=1):%F}"
+    first = f"{since - datetime.timedelta(days=1):%F}"
     own = job.own_lists()       # the list as the schedule spells it: the plan is asked by that name
-    for name in sorted(os.listdir(raw)) if os.path.isdir(raw) else []:
-        f = os.path.join(raw, name, "SESSION.json")
-        if name[:10] < first or job.DASHBOARD_CAMPAIGN not in name or not os.path.isfile(f):
+    local = job.gone_runs.sessions(top or ROOT)
+    committed = job.gone_runs.of_commit(ROOT) if top is None else {}
+    for camp in sorted(local.keys() | committed.keys()):
+        name = os.path.basename(camp)
+        if name[:10] < first or job.DASHBOARD_CAMPAIGN not in name:
             continue
-        d = read_json(f, {})
+        d = read_json(local[camp], {}) if camp in local else committed[camp]
+        if d.get("campaign") in committed and d["campaign"] != camp:
+            continue   # the same sitting under a new name
         if when(d.get("ended")) and when(d["ended"]) >= since:
             # a list that is only for the spread by chance has run, though no table takes its numbers
             out[name] = dict(d, at=when(d["ended"]), cells=own.get(f"results/raw/{name}", d.get("cells")), admitted=bool(d.get("admitted") or d.get("spread_only")))
@@ -2822,7 +2848,7 @@ def build(schedule, now, probes, before=None, earlier=None):
     for r in known["rows"]:
         if job.DASHBOARD_CAMPAIGN in r["campaign"] and r["campaign"] not in known["admitted"]:
             young[r["campaign"]] = max(filter(None, (young[r["campaign"]], job.parse_ts(r["timestamp"]))), default=None)
-    young = {c for c, t in young.items() if t and now - naive(t) < datetime.timedelta(hours=12)}
+    young = {c for c, t in young.items() if t and now - naive(t) < datetime.timedelta(hours=12) and job.gone_runs.is_here(ROOT, c)}
     known["rows"] = [r for r in known["rows"] if r["campaign"] not in young]
     week = Forecast(schedule, known, probes, now)
     with_change, schedule = schedule, job.schedule_at(schedule, now)        # `with_change`: the lists for some days in it too
@@ -2851,7 +2877,7 @@ def build(schedule, now, probes, before=None, earlier=None):
     planned = week.planned(max(cut, monday), now)
     should = [f"firing {k or 'shared'} {due:%H:%M}: {what}, {words}" for k, got in fires.items() for due, what, words in got if due >= cut]
     should += [f"{k}: {', '.join(plan[k]['tags'][f] for f in files)}" for k, files in planned.items() if files]
-    findings += timer_findings(schedule, probes) + each('"morning_asks" in ops/local-paths.json', programs, other=[])
+    findings += timer_findings(schedule, probes) + without_records(week, monday) + each('"morning_asks" in ops/local-paths.json', programs, other=[])
     for k, got in fires.items():
         last = [f for f in got if f[0] >= cut]
         machine = k is not None and devices.get(k, {}).get("platform") not in job.FIRING_PLATFORMS
@@ -3023,7 +3049,7 @@ def build(schedule, now, probes, before=None, earlier=None):
     blocked = {}
     for k, dev in devices.items():
         if dev.get("platform") == "ddp":
-            if case := lab_case(k, job.ddp_tried(k, job.ddp_window(dev, now.astimezone())[1])):
+            if case := lab_case(k, job.ddp_tried(k, job.ddp_window(dev, now.astimezone())[1], rows=known["rows"])):
                 findings.append(case)
         mine = [r for r in rows if r["device"] == k]
         if not mine:

@@ -139,6 +139,7 @@ import copy
 import csv
 import datetime
 import fcntl
+import fnmatch
 import functools
 import glob
 import hashlib
@@ -165,7 +166,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 sys.path.append(os.path.join(ROOT, "android", "ddp"))
 import billing  # noqa: E402
-from render_dashboard import CSV_PLATFORM, REGIME, is_beside_capture, load_admission, load_cells  # noqa: E402
+import render_dashboard  # noqa: E402
+from render_dashboard import CSV_PLATFORM, REGIME, is_beside_capture, load_cells  # noqa: E402
 import beside_guard  # noqa: E402
 import beside_turns  # noqa: E402
 import build_summary  # noqa: E402
@@ -193,6 +195,7 @@ from phone_host_gate import MIN_TRANSFER, RELEASE_BY, WAIT_TOOL, host_stage, lig
 from phone_line import pid_alive, same_pid  # noqa: E402
 from validate_cells import MAC_BESIDE_PROGRAMS, MAC_BESIDE_RUNTIMES, canonical_cell_line, measured_mac_rows  # noqa: E402
 import gap_fill  # noqa: E402
+import gone_runs  # noqa: E402
 import repeat_moved  # noqa: E402
 import switches  # noqa: E402
 
@@ -5884,7 +5887,10 @@ def mac_rung_records(rel_path, cells, ident):
 
 
 def read_session_json(rel_path):
-    """A campaign dir's SESSION.json as a dict ({} when it is missing or does not parse)."""
+    """A campaign dir's SESSION.json as a dict ({} when it is missing or does not parse); of a dir that is not in this checkout,
+    the one of the last commit (gone_runs)."""
+    if not gone_runs.is_here(ROOT, rel_path):
+        return gone_runs.session(ROOT, rel_path)
     try:
         with open(os.path.join(ROOT, rel_path, "SESSION.json")) as fh:
             d = json.load(fh)
@@ -6250,6 +6256,9 @@ def sitting_posts(args, code, dirs):
     part did (came_whole) or none. Else the anchor phase goes with the whole parts and each other part by itself: the check
     holds together what it is given together, and a part that was cut would hold the others' numbers. After another exit
     than 0 only the whole parts go; the others stay for a person."""
+    # A successful single run has only one possible post. A planned run has no session to look up.
+    if code == EXIT_OK and len(dirs) == 1:
+        return [(list(dirs), post_args(args, dirs))]
     short = [d for d in payload_dirs(dirs) if not came_whole(d)]
     whole = [d for d in dirs if d not in short]
     if not payload_dirs(whole):
@@ -6482,9 +6491,14 @@ def try_beside_path(key):
 def phone_sittings(key, now=None):
     """The SESSION.json of this phone's sittings of the last BESIDE_DAYS days as they lie in this checkout, on main or held,
     and what was given another try (--try-beside)."""
-    first, raw = ((now or datetime.datetime.now()) - datetime.timedelta(days=BESIDE_DAYS)).date().isoformat(), "results/raw"
-    names = os.listdir(os.path.join(ROOT, raw)) if os.path.isdir(os.path.join(ROOT, raw)) else []
-    out = [read_session_json(f"{raw}/{n}") for n in names if n[:10] >= first and f"-dashboard-v1-{key}" in n]
+    first = ((now or datetime.datetime.now()) - datetime.timedelta(days=BESIDE_DAYS)).date().isoformat()
+    def recent(camp):
+        name = os.path.basename(camp)
+        return name[:10] >= first and f"-dashboard-v1-{key}" in name
+
+    out = [read_session_json(c) for c in sorted(gone_runs.sessions(ROOT)) if recent(c)]
+    # A renamed folder may still be under results/raw. Charge its time only once.
+    out.extend(d for c, d in gone_runs.of_commit(ROOT).items() if recent(c) and d and d not in out)
     try:
         with open(try_beside_path(key), encoding="utf-8") as fh:
             tries = json.load(fh)
@@ -7650,13 +7664,55 @@ def ddp_asked(d):
 WITHDRAWN = "WITHDRAWN"         # in the verdict's place: a person took the sitting out (scripts/withdraw.py)
 
 
-def ddp_tried(key, monday, root=None):
+def ddp_committed(top, tree, name):
+    """Evidence of a lab attempt in a folder present only in the last commit."""
+    s = gone_runs.read(top, [tree])[tree]
+    if s and s.get("admitted", True):
+        return None
+    if not s and gone_runs.git(top, "ls-tree", "--name-only", tree, "SESSION.json"):
+        return None
+    posted = []
+    if not (s.get("ddp") or {}).get("sessions"):
+        files = gone_runs.git(top, "ls-tree", "-z", "--name-only", f"{tree}:ddp").decode().split("\0")
+        posted = [f for f in files if fnmatch.fnmatchcase(f, "operation-create-*.json")]
+        if not posted and "creates.json" in files:
+            # As in ddp_asked, a request with an unreadable reply may have started a session.
+            creates = gone_runs.json_in(top, tree, "ddp/creates.json", missing=True)
+            posted = ["creates.json"] if creates else []
+    if s:
+        if (s.get("ddp") or {}).get("sessions") or posted:
+            return datetime.datetime.strptime(s.get("started") or "", "%Y-%m-%d %H:%M:%S").astimezone(), s
+    elif posted:
+        times = []
+        for f in posted:
+            d = gone_runs.json_in(top, tree, f"ddp/{f}")
+            stamp = (d.get("metadata") or {}).get("createTime", "") if isinstance(d, dict) else ""
+            if isinstance(stamp, str):
+                stamp = re.sub(r"\.(\d+)Z$", lambda m: "." + m[1][:6].ljust(6, "0") + "+00:00", stamp)
+                t = parse_ts(stamp)
+                if t:
+                    times.append(t)
+        # Git cannot give the operation file's mtime. Without its own time keep the named day in the attempt window.
+        t = max(times) if times else datetime.datetime.combine(datetime.date.fromisoformat(name[:10]), datetime.time.max).astimezone()
+        return t, {"verdict": "CUT OFF", "reason": "it started Device Run sessions and wrote no SESSION.json"}
+    return None
+
+
+def ddp_tried(key, monday, root=None, rows=None):
     """The newest sitting of lab unit `key` started since `monday` (the window's start, ddp_window) that
-    ran Device Run sessions and was not admitted (its SESSION.json; without one, a stored operation in
-    ddp/) -> (dir name, verdict, reason), or None: one billed attempt a window, the next waits for a person. One that was
-    withdrawn was billed too: (dir name, WITHDRAWN, why)."""
+    ran Device Run sessions and was not admitted -> (dir name, verdict, reason), or None. One that was
+    withdrawn still counts as attempted. A summary row without a folder also holds off another attempt."""
+    top = root or ROOT
+    pattern = f"*-dashboard-v1-{key}-*"
     best = None
-    for d in glob.glob(os.path.join(root or ROOT, "results", "raw", f"*-dashboard-v1-{key}-*")):
+
+    def count(name, t, s):
+        nonlocal best
+        if t >= monday and (best is None or t > best[0]):
+            gone = s.get("withdrawn")
+            best = (t, name, *((WITHDRAWN, gone.get("why")) if gone else (s.get("verdict"), s.get("reason"))))
+
+    for d in glob.glob(os.path.join(top, "results", "raw", pattern)):
         # a session is billed from its POST on, whatever became of the sitting: killed, it left no SESSION.json
         posted = ddp_asked(d)
         try:
@@ -7672,11 +7728,28 @@ def ddp_tried(key, monday, root=None):
                 continue
         except (OSError, ValueError, AttributeError):
             continue
-        if s.get("admitted", True) or not ((s.get("ddp") or {}).get("sessions") or posted) or t < monday:
-            continue
-        if best is None or t > best[0]:
-            gone = s.get("withdrawn")
-            best = (t, os.path.basename(d), *((WITHDRAWN, gone.get("why")) if gone else (s.get("verdict"), s.get("reason"))))
+        if not s.get("admitted", True) and ((s.get("ddp") or {}).get("sessions") or posted):
+            count(os.path.basename(d), t, s)
+
+    trees = gone_runs.folders(top)
+    for name, tree in trees.items():
+        if fnmatch.fnmatchcase(name, pattern) and not os.path.isdir(os.path.join(top, "results", "raw", name)):
+            try:
+                tried = ddp_committed(top, tree, name)
+            except (TypeError, ValueError, AttributeError):
+                continue
+            if tried:
+                count(name, *tried)
+
+    if rows is None:
+        rows = load_rows(os.path.join(top, "results", "summary", "device-runs.csv")) if root is not None else load_rows()
+    for r in rows:
+        camp, name = r["campaign"], os.path.basename(r["campaign"])
+        if (r["platform"] == "android" and fnmatch.fnmatchcase(name, pattern)
+                and not gone_runs.answered(trees.get(name)) and not gone_runs.is_here(top, camp)):
+            t = parse_ts(r["timestamp"])
+            if t:
+                count(name, t, {"verdict": "RECORDS MISSING", "reason": "the summary has records but the folder is missing"})
     return best[1:] if best else None
 
 
@@ -7854,7 +7927,7 @@ def ddp_after(schedule, args, now=None, rows=None, admitted=None, tried=None):
     sessions = device_sessions({"devices": units}, rows, admitted, regression_watch.retake_sitting_dirs(ROOT))
     out = {}
     for key, dev in units.items():
-        t = tried.get(key) if tried is not None else ddp_tried(key, ddp_window(dev, now)[1])
+        t = tried.get(key) if tried is not None else ddp_tried(key, ddp_window(dev, now)[1], rows=rows)
         due, why = ddp_due(key, dev, now, sessions.get(key) or [], on, t)
         log(f"ddp: {key} ({dev['display']}): {why}")
         if not due:
@@ -7905,13 +7978,15 @@ def cut_sitting(rel_path, key, dev):
     not a run by hand, which writes none either: a sitting's anchor folder lies beside its own, and a lab unit's sitting
     has the name the job gives it."""
     folder, name = os.path.join(ROOT, rel_path), os.path.basename(rel_path)
-    if not os.path.isdir(folder) or read_session_json(rel_path):
+    here = os.path.isdir(folder)
+    if not (here or gone_runs.tree_of(ROOT, rel_path)) or read_session_json(rel_path):
         return False
     if dev.get("platform") == "ddp":
         return bool(re.match(rf"\d{{4}}-\d\d-\d\d{re.escape(DASHBOARD_CAMPAIGN)}{re.escape(key)}-{re.escape(str(dev.get('ddp_id')))}-", name))
     words = name.split("-")
-    return any(os.path.isdir(os.path.join(os.path.dirname(folder), "-".join(words[:n] + ["anchor", words[-1]])))
-               for n in range(6, len(words)))
+    anchors = ["-".join(words[:n] + ["anchor", words[-1]]) for n in range(6, len(words))]
+    return any(os.path.isdir(os.path.join(os.path.dirname(folder), anchor))
+               or gone_runs.tree_of(ROOT, anchor) for anchor in anchors)
 
 
 def cuts_untold(key, dev, monday):
@@ -8006,7 +8081,7 @@ def last_counted(schedule, dev, sessions, session_cells):
     return last
 
 
-def device_sessions(schedule, rows, admitted, skip=()):
+def device_sessions(schedule, rows, admitted, skip=(), lost=None):
     """key -> [(ended, campaign)] of the device's admitted dashboard sessions,
     newest first. A session is a `-dashboard-v1-` campaign that is not the
     anchor probe, matched on the device's identifier and platform, whose
@@ -8015,7 +8090,10 @@ def device_sessions(schedule, rows, admitted, skip=()):
     list has run; its time is its last record's. Hand-run first passes
     count the same way as the job's own sittings; the autopilot's retake
     sittings (`skip`: their SESSION.json names the retakes) do not, and neither
-    does a sitting that ended before its SESSION.json (cut_sitting)."""
+    does a sitting that ended before its SESSION.json (cut_sitting). A run with
+    no folder here or in the last commit covers no desk list. For a lab unit its
+    summary row still counts to prevent a duplicate attempt. `lost` gets
+    the desk runs left out, key -> [(ended, campaign)]."""
     out = {}
     in_no_table = functools.lru_cache(None)(lambda camp: bool(read_session_json(camp).get("spread_only")))
     for key, dev in schedule.get("devices", {}).items():
@@ -8030,7 +8108,10 @@ def device_sessions(schedule, rows, admitted, skip=()):
             t = parse_ts(r["timestamp"])
             if t and (camp not in ended or t > ended[camp]):
                 ended[camp] = t
-        out[key] = sorted(((t, c) for c, t in ended.items() if not cut_sitting(c, key, dev)), reverse=True)
+        gone = gone_runs.nowhere(ROOT, [c for c in ended if c not in admitted]) if dev["platform"] != "ddp" else set()
+        if lost is not None:
+            lost[key] = sorted(((ended[c], c) for c in gone), reverse=True)
+        out[key] = sorted(((t, c) for c, t in ended.items() if c not in gone and not cut_sitting(c, key, dev)), reverse=True)
     return out
 
 
@@ -8050,21 +8131,31 @@ def own_lists():
     return dict(line.split("\t", 1) for line in read_lines(os.path.join(LOG_DIR, OWN_LISTS)) if "\t" in line)
 
 
+def session_docs():
+    """campaign (results/raw/<name>) -> its SESSION.json as it lies here, or as the last commit has it when it is not here."""
+    out = {camp: d for camp, d in gone_runs.of_commit(ROOT).items() if d}
+    for camp, f in gone_runs.sessions(ROOT).items():
+        try:
+            with open(f) as fh:
+                d = json.load(fh)
+        except (OSError, ValueError):
+            continue
+        if isinstance(d, dict):
+            out[camp] = d
+    return out
+
+
+def load_admission(here=None):
+    """render_dashboard.load_admission (`here`: its answer, read by the caller), and for the runs that are not here what the last commit says."""
+    return {**{camp: bool(d.get("admitted", True)) for camp, d in gone_runs.of_commit(ROOT).items() if d},
+            **(render_dashboard.load_admission() if here is None else here)}
+
+
 def load_session_cells():
     """campaign (results/raw/<name>) -> the cells file its SESSION.json names (the job's sittings; a
     hand run has no SESSION.json), as the schedule spells it."""
     own = own_lists()
-    out = {}
-    for f in glob.glob(os.path.join(ROOT, "results", "raw", "*", "SESSION.json")):
-        try:
-            with open(f) as fh:
-                cells = json.load(fh).get("cells")
-        except (OSError, ValueError, AttributeError):
-            continue
-        if cells:
-            rel = os.path.relpath(os.path.dirname(f), ROOT)
-            out[rel] = own.get(rel, cells)
-    return out
+    return {camp: own.get(camp, d["cells"]) for camp, d in session_docs().items() if d.get("cells")}
 
 
 def load_session_gate():
@@ -8074,18 +8165,13 @@ def load_session_gate():
     the rows a rerun run took (carries), and "releases": the newer releases it has records of (measured_releases), or that
     had their try in it and were left out for what they did or for the time they need (not for the time others took)."""
     out = {}
-    for f in glob.glob(os.path.join(ROOT, "results", "raw", "*", "SESSION.json")):
-        try:
-            with open(f) as fh:
-                d = json.load(fh)
-        except (OSError, ValueError):
-            continue
-        if not isinstance(d, dict) or d.get("gap") or d.get("spread_only") or not (not_run.of(d) or d.get("carries") or d.get("releases") or d.get("skipped")):
+    for camp, d in session_docs().items():
+        if d.get("gap") or d.get("spread_only") or not (not_run.of(d) or d.get("carries") or d.get("releases") or d.get("skipped")):
             continue    # what a gap run left is the next gap run's, never a rerun run of the week; in one, a row of a list for the spread would be in the tables
         left_out = filter(None, (beside_guard.read_line(ln) for ln in d.get("skipped") or [] if isinstance(ln, str)))
         releases = sorted({*(r for r in d.get("releases") or [] if isinstance(r, str)),
                            *(said["beside"] for said in left_out if said["cause"] not in beside_guard.NO_TRY)})
-        out[os.path.relpath(os.path.dirname(f), ROOT)] = {
+        out[camp] = {
             "deferred": not_run.due(d),
             "carries": [r for r in d.get("carries") or [] if isinstance(r, str)],
             "missing": not_run.due(d, not_run.ONCE),
@@ -8665,7 +8751,8 @@ def resolve_device(schedule, key, exclude=None, now=None, rows=None, admitted=No
     skip = regression_watch.retake_sitting_dirs(ROOT) if skip is None else skip
     session_cells = load_session_cells() if session_cells is None else session_cells
     session_gate = load_session_gate() if session_gate is None else session_gate
-    sessions = device_sessions(schedule, rows, admitted, skip)
+    lost = {}
+    sessions = device_sessions(schedule, rows, admitted, skip, lost=lost)
     monday = week_start(now)
     report, ranked = [], []
     for i, (k, dev) in enumerate(devices.items()):
@@ -8699,12 +8786,18 @@ def resolve_device(schedule, key, exclude=None, now=None, rows=None, admitted=No
         week_done, todo, said = week_state(schedule, dev, sessions[k], session_cells, monday, session_gate)
         if said:
             entry["detail"] += f"; {said} pending this week"
+        gone = [camp for t, camp in lost[k] if t >= monday]
+        why = gone_runs.unavailable(ROOT, gone)
+        where = f"here ({why})" if why else "here or in the last commit"
+        lost_words = (f"; no folder {where} for {', '.join(gone)}: what {'they' if len(gone) > 1 else 'it'} "
+                      "measured is not known, and no list counts as done by it") if gone else ""
+        entry["detail"] += lost_words
         if week_done:
             if not pending:
-                entry.update(state="done", detail=f"admitted {last[0]:%F %H:%M} {last[1]}")
+                entry.update(state="done", detail=f"admitted {last[0]:%F %H:%M} {last[1]}{lost_words}")
                 continue
             entry.update(weekly_done=True,
-                         detail=f"{retake_text}; weekly set done ({last[0]:%F %H:%M} {last[1]})")
+                         detail=f"{retake_text}; weekly set done ({last[0]:%F %H:%M} {last[1]}){lost_words}")
         elif pending:
             entry["detail"] += f"; {retake_text}"
         if k in exclude:

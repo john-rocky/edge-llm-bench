@@ -19,6 +19,7 @@ cells-valid	1	python scripts/test_artifact_streamed_bytes.py	the bytes a token o
 cells-valid	2	python scripts/test_page_only_s26.py	hand runs that only the page shows (which count, and that the week still covers their rows)
 cells-valid	265	python scripts/cloud_week/test_examples.py	the examples of the cloud week: the workflow's last step around the real command, a message to a chat, a daily run beside the weekly one (stand-in cloud and chat; no account, no network)
 leaderboard-check	5	python scripts/test_list_copy.py	a sitting's list in its public record: the name, the copy of its rows, the readers (no network, no device)
+cells-valid	5	python scripts/test_gone_runs.py	a run whose folder is not in this checkout: the week, the job's log and the morning check say the same (temp git checkouts; no network, no device)
 cells-valid	5	python scripts/test_long_inputs.py	the monthly long-input lists (no network, no device)
 cells-valid	2	python scripts/test_list_builds.py	the check of the builds that the lists name (lists made by the test; no network)
 cells-valid	1	python scripts/test_measured_files.py	which model file a row measures and where this host has it (made-up Hub caches; no device, no network)

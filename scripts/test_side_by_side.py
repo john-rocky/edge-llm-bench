@@ -178,6 +178,7 @@ class Frame(unittest.TestCase):
         with mock.patch.object(dj.hold_eta, "plan_stages", stages):
             self.code, self.made, self.words = (nb.fire if line else lambda *a, **k: (*nb.sit(*a, own=False, **k), []))(
                 now, load_rows=lambda path=None: rows, load_session_cells=lambda: cells, load_session_gate=lambda: {next(iter(cells)): gate},
+                load_admission=lambda: dict.fromkeys(cells, True),
                 android_side_builds_missing=lambda serial, files, mine=False, dev=None: {
                     f: found for f in files if (found := {t: "" for t in dj.side_build_tools(f, dev) if t in self.gone})},
                 week_reruns=lambda s, k, d, left, date, _made=dj.week_reruns: _made(s, k, d, left, f"{now:%F}"),     # the job asks the real day
@@ -589,6 +590,7 @@ class Evening(Frame):
             return real(local, path, *a, **k)
         with mock.patch.object(dj.hold_eta, "plan_stages", functools.partial(dj.hold_eta.plan_stages, root=nb.base)), mock.patch.object(nb.rc, "push_verified", push):
             _, sent, _ = nb.evening(night - before, load_rows=lambda path=None: rows, load_session_cells=lambda: cells, load_session_gate=lambda: {next(iter(cells)): gate},
+                                    load_admission=lambda: dict.fromkeys(cells, True),
                                     week_reruns=lambda s, k, d, left, date, _made=dj.week_reruns: _made(s, k, d, left, f"{night:%F}"))
         self.evening = nb.said.getvalue()
         got = self.fire(night, ran=ran, **gate)

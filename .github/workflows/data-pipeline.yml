@@ -95,6 +95,9 @@ jobs:
       - name: "the examples of the cloud week: the workflow's last step around the real command, a message to a chat, a daily run beside the weekly one (stand-in cloud and chat; no account, no network)"
         if: ${{ !cancelled() }}
         run: python scripts/cloud_week/test_examples.py
+      - name: "a run whose folder is not in this checkout: the week, the job's log and the morning check say the same (temp git checkouts; no network, no device)"
+        if: ${{ !cancelled() }}
+        run: python scripts/test_gone_runs.py
       - name: the monthly long-input lists (no network, no device)
         if: ${{ !cancelled() }}
         run: python scripts/test_long_inputs.py
