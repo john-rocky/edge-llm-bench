@@ -360,6 +360,11 @@ class TheFile(Case):
         self.assertEqual((text, new, odd), (f"{run_lines.HEAD}\n{good}\n", 1, 1))
         self.assertEqual(run_lines.added(text, good.replace("12", "13")), (text, 0, 0))
 
+    def test_the_readme_links_to_the_watch_and_the_run_logs(self):
+        cell = next(line for line in (ROOT / "README.md").read_text().splitlines() if "how do I see that it ran?" in line)
+        for path in ("actions/workflows/still-measuring.yml", "tree/heartbeat"):
+            self.assertIn(f"](https://github.com/john-rocky/edge-llm-bench/{path})", cell)
+
     def test_both_programs_name_the_same_files(self):
         self.assertEqual(heartbeat.LINES, run_lines.FILES)
 
