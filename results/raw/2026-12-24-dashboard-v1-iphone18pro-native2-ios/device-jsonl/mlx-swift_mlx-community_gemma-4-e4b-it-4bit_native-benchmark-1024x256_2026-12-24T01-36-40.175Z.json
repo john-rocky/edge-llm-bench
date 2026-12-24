@@ -1,0 +1,61 @@
+{
+  "conditions" : {
+    "instrument" : "mlx-swift MLXRuntime.nativeBenchmark via BenchmarkApp --task native-benchmark-1024x256",
+    "mlxModelClass" : "MLXVLM.Gemma4",
+    "mlxPrefillSplit" : "512+511+1",
+    "passState" : "after a full pass",
+    "run" : 3,
+    "runs" : 4
+  },
+  "device" : {
+    "batteryLevel" : 0.8,
+    "batteryState" : "charging",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "iPhone19,2",
+    "physicalMemoryMB" : 11555,
+    "processorCount" : 6,
+    "systemName" : "iOS",
+    "systemVersion" : "27.2"
+  },
+  "engineVersion" : "ca661dc6885f8603e911746838b60d312439a368",
+  "id" : "8CAAE569-76B1-4701-BD56-18A5918BFC11",
+  "metrics" : {
+    "coldRun" : false,
+    "contextTokensConfigured" : 1056,
+    "decodeTokensPerSecond" : 36.60246760290498,
+    "finalThermalState" : "nominal",
+    "firstTokenLatencyMS" : 685.6878995895386,
+    "generatedTokenCount" : 256,
+    "harnessStamp" : "2026-07-30-protocol-r4+mlx-default-step",
+    "initialThermalState" : "nominal",
+    "loadTimeSeconds" : 0,
+    "memoryMedianMB" : 4565.271110534668,
+    "memoryMedianResidentMB" : 2226.1875,
+    "memoryPeakDuringDecodeMB" : 5072.177360534668,
+    "memoryPeakResidentMB" : 2232.25,
+    "memoryPostTeardownFootprintMB" : 4564.224235534668,
+    "memorySampleCount" : 74,
+    "promptTokenCount" : 1024,
+    "promptTokensPerSecond" : 1493.3907986607016,
+    "wallSeconds" : 7.687686920166016
+  },
+  "model" : {
+    "displayName" : "Gemma 4 E4B (4-bit)",
+    "hfFilePatterns" : [
+      "*"
+    ],
+    "hfRepoId" : "mlx-community\/gemma-4-e4b-it-4bit",
+    "id" : "mlx-community\/gemma-4-e4b-it-4bit",
+    "onDiskSizeMB" : 3000,
+    "parameterCountB" : 4,
+    "primaryFile" : "",
+    "quantization" : "Q4"
+  },
+  "modelRevision" : "475b9088d29754a3379866cf5aeb6b41acd313c2",
+  "runtime" : "mlx-swift",
+  "schemaVersion" : 1,
+  "task" : "native-benchmark-1024x256",
+  "timestamp" : "2026-12-24T01:36:40Z"
+}

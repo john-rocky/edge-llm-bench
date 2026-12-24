@@ -19,7 +19,7 @@ there. A device without a line has no stored run that counts. "Newest run" is th
 | Pixel 11 Pro | CPU 16, GPU 17 | CPU 7 | – | – | – | – | 2026-12-23 |
 | iPhone 16 Pro | CPU 2, GPU 2 | – | – | – | – | – | 2026-10-16 |
 | iPhone 17 Pro | GPU 27 | GPU 6 | GPU 5 | – | – | GPU 3, NPU 3 | 2026-12-10 |
-| iPhone 18 Pro | CPU 4, GPU 7 | CPU 7, GPU 11 | GPU 7 | CPU 3 | CPU 3 | GPU 3, NPU 4 | 2026-12-23 |
+| iPhone 18 Pro | CPU 4, GPU 7 | CPU 7, GPU 11 | GPU 7 | CPU 3 | CPU 3 | GPU 3, NPU 4 | 2026-12-24 |
 | Mac Studio (M4 Max) | CPU 6, GPU 23, NPU 1 | GPU 13 | GPU 15 | CPU 3, GPU 3 | CPU 3, GPU 3 | GPU 3, NPU 5 | 2026-12-22 |
 | Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop) | CPU 5, GPU 5, integrated GPU 5, NPU 1 | CPU 5, GPU 5 | – | – | – | – | 2026-12-23 |
 

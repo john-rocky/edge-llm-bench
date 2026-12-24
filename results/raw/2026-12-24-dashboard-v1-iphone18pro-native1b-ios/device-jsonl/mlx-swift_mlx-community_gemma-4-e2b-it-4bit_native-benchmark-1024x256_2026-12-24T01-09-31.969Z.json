@@ -1,0 +1,61 @@
+{
+  "conditions" : {
+    "instrument" : "mlx-swift MLXRuntime.nativeBenchmark via BenchmarkApp --task native-benchmark-1024x256",
+    "mlxModelClass" : "MLXVLM.Gemma4",
+    "mlxPrefillSplit" : "512+511+1",
+    "passState" : "first pass",
+    "run" : 1,
+    "runs" : 4
+  },
+  "device" : {
+    "batteryLevel" : 0.8,
+    "batteryState" : "charging",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "iPhone19,2",
+    "physicalMemoryMB" : 11555,
+    "processorCount" : 6,
+    "systemName" : "iOS",
+    "systemVersion" : "27.2"
+  },
+  "engineVersion" : "ca661dc6885f8603e911746838b60d312439a368",
+  "id" : "2A58E293-41D9-4B24-A0E1-CE5DECA91F34",
+  "metrics" : {
+    "coldRun" : true,
+    "contextTokensConfigured" : 1056,
+    "decodeTokensPerSecond" : 65.58874040896715,
+    "finalThermalState" : "nominal",
+    "firstTokenLatencyMS" : 229.93004322052002,
+    "generatedTokenCount" : 256,
+    "harnessStamp" : "2026-07-30-protocol-r4+mlx-default-step",
+    "initialThermalState" : "nominal",
+    "loadTimeSeconds" : 1.2447971105575562,
+    "memoryMedianMB" : 3034.7465286254883,
+    "memoryMedianResidentMB" : 3224.03125,
+    "memoryPeakDuringDecodeMB" : 3372.6449661254883,
+    "memoryPeakResidentMB" : 3243.15625,
+    "memoryPostTeardownFootprintMB" : 3014.6762161254883,
+    "memorySampleCount" : 40,
+    "promptTokenCount" : 1024,
+    "promptTokensPerSecond" : 4453.528497874059,
+    "wallSeconds" : 4.138742089271545
+  },
+  "model" : {
+    "displayName" : "Gemma 4 E2B (PTQ 4-bit)",
+    "hfFilePatterns" : [
+      "*"
+    ],
+    "hfRepoId" : "mlx-community\/gemma-4-e2b-it-4bit",
+    "id" : "mlx-community\/gemma-4-e2b-it-4bit",
+    "onDiskSizeMB" : 1330,
+    "parameterCountB" : 2,
+    "primaryFile" : "",
+    "quantization" : "INT4 (PTQ)"
+  },
+  "modelRevision" : "238767527555cb75a05732a84dff5d6ba0dd6809",
+  "runtime" : "mlx-swift",
+  "schemaVersion" : 1,
+  "task" : "native-benchmark-1024x256",
+  "timestamp" : "2026-12-24T01:09:31Z"
+}

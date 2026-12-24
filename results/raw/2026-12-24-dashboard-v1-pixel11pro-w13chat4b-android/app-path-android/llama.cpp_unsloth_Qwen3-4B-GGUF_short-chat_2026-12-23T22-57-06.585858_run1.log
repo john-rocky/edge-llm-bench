@@ -1,0 +1,122 @@
+CPUPOLICY policy0 2649000 0 1
+CPUPOLICY policy2 3379000 2 3 4 5
+CPUPOLICY policy6 4109000 6
+CPUMAX 2649000 3379000 4109000
+VmHWM:	  588284 kB
+VmRSS:	  588284 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 1047060 kB
+VmRSS:	 1047060 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 1538588 kB
+VmRSS:	 1538588 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 1987488 kB
+VmRSS:	 1987488 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2374172 kB
+VmRSS:	 2374172 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 2889536 kB
+VmRSS:	 2889536 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 3705144 kB
+VmRSS:	 3705144 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 4518616 kB
+VmRSS:	 4518616 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5512048 kB
+VmRSS:	 5512048 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5513852 kB
+VmRSS:	 5513852 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5518636 kB
+VmRSS:	 5518636 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5518684 kB
+VmRSS:	 5518684 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5518708 kB
+VmRSS:	 5518708 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5518708 kB
+VmRSS:	 5518708 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5518772 kB
+VmRSS:	 5518772 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5518772 kB
+VmRSS:	 5518772 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5518772 kB
+VmRSS:	 5518772 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5518772 kB
+VmRSS:	 5518772 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5518816 kB
+VmRSS:	 5518816 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5518820 kB
+VmRSS:	 5518820 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5518824 kB
+VmRSS:	 5518824 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5518828 kB
+VmRSS:	 5518828 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5518840 kB
+VmRSS:	 5518840 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5518844 kB
+VmRSS:	 5518844 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5518848 kB
+VmRSS:	 5518848 kB
+Cpus_allowed_list:	2-6
+VmHWM:	 5518584 kB
+VmRSS:	 2557200 kB
+Cpus_allowed_list:	2-6
+===ENGINE_OUTPUT===
+
+
+Loading model... |-\|/-\|/-\|/-\|/-\|/-\|/-\|/-\|/-\|/-\|/-\|/-\|/-\|/-\|/-\|/- 
+
+▄▄ ▄▄
+██ ██
+██ ██  ▀▀█▄ ███▄███▄  ▀▀█▄    ▄████ ████▄ ████▄
+██ ██ ▄█▀██ ██ ██ ██ ▄█▀██    ██    ██ ██ ██ ██
+██ ██ ▀█▄██ ██ ██ ██ ▀█▄██ ██ ▀████ ████▀ ████▀
+                                    ██    ██
+                                    ▀▀    ▀▀
+
+build      : b13368-7b923e60a
+model      : /data/local/tmp/llmbench/models/unsloth_Qwen3-4B-GGUF_Qwen3-4B-Q4_K_M.gguf
+ftype      : Q4_K - Medium
+modalities : text
+
+available commands:
+  /exit or Ctrl+C     stop or exit
+  /regen              regenerate the last response
+  /clear              clear the chat history
+  /read <file>        add a text file
+  /glob <pattern>     add text files using globbing pattern
+
+
+
+> Explain what on-device AI means in simple terms.
+
+[Start thinking]
+
+Okay, the user is asking me to explain what on-device AI means in simple terms. Let me start by recalling what I know about on-device AI. From what I remember, on-device AI refers to AI models that run directly on a user's device, like a smartphone or a computer, rather than relying on cloud servers. But I need to make sure I'm not mixing up any concepts here.
+
+So, the key points here are that the AI processing happens locally on the device, not on a remote server. That means the device handles the computations without sending data to the cloud. This is different from off-device AI,
+
+[ Prompt: 35.5 t/s | Generation: 15.5 t/s ]
+
+
+Exiting...
+EXIT_CODE=0

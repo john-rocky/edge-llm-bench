@@ -1,0 +1,61 @@
+{
+  "conditions" : {
+    "instrument" : "mlx-swift MLXRuntime.nativeBenchmark via BenchmarkApp --task native-benchmark-1024x256",
+    "mlxModelClass" : "MLXVLM.Gemma4",
+    "mlxPrefillSplit" : "512+511+1",
+    "passState" : "first pass",
+    "run" : 1,
+    "runs" : 4
+  },
+  "device" : {
+    "batteryLevel" : 0.8,
+    "batteryState" : "charging",
+    "buildConfiguration" : "Release",
+    "initialThermalState" : "nominal",
+    "isLowPowerModeEnabled" : false,
+    "modelIdentifier" : "iPhone19,2",
+    "physicalMemoryMB" : 11555,
+    "processorCount" : 6,
+    "systemName" : "iOS",
+    "systemVersion" : "27.2"
+  },
+  "engineVersion" : "ca661dc6885f8603e911746838b60d312439a368",
+  "id" : "F706EE38-08DB-4E8F-ABB2-D74B7502EBA7",
+  "metrics" : {
+    "coldRun" : true,
+    "contextTokensConfigured" : 1056,
+    "decodeTokensPerSecond" : 36.57965895881251,
+    "finalThermalState" : "nominal",
+    "firstTokenLatencyMS" : 1331.6049575805664,
+    "generatedTokenCount" : 256,
+    "harnessStamp" : "2026-07-30-protocol-r4+mlx-default-step",
+    "initialThermalState" : "nominal",
+    "loadTimeSeconds" : 1.7371089458465576,
+    "memoryMedianMB" : 4562.786735534668,
+    "memoryMedianResidentMB" : 2279.96875,
+    "memoryPeakDuringDecodeMB" : 5067.942985534668,
+    "memoryPeakResidentMB" : 4742.28125,
+    "memoryPostTeardownFootprintMB" : 4561.614860534668,
+    "memorySampleCount" : 80,
+    "promptTokenCount" : 1024,
+    "promptTokensPerSecond" : 768.9968366147696,
+    "wallSeconds" : 8.337733030319214
+  },
+  "model" : {
+    "displayName" : "Gemma 4 E4B (4-bit)",
+    "hfFilePatterns" : [
+      "*"
+    ],
+    "hfRepoId" : "mlx-community\/gemma-4-e4b-it-4bit",
+    "id" : "mlx-community\/gemma-4-e4b-it-4bit",
+    "onDiskSizeMB" : 3000,
+    "parameterCountB" : 4,
+    "primaryFile" : "",
+    "quantization" : "Q4"
+  },
+  "modelRevision" : "475b9088d29754a3379866cf5aeb6b41acd313c2",
+  "runtime" : "mlx-swift",
+  "schemaVersion" : 1,
+  "task" : "native-benchmark-1024x256",
+  "timestamp" : "2026-12-24T01:36:24Z"
+}

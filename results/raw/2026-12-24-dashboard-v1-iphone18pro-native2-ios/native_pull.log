@@ -1,0 +1,6 @@
+NATIVE_PULL 2026-12-24T01:24:48Z llama.cpp unsloth/gemma-4-E4B-it-GGUF/Q4_K_M native-benchmark-1024x256 records=4/4 missing=0
+NATIVE_PULL 2026-12-24T01:30:34Z litert-lm litert-community/gemma-4-E4B-it-litert-lm native-benchmark-1024x256 records=4/4 missing=0
+NATIVE_PULL 2026-12-24T01:36:14Z mlx-swift mlx-community/gemma-4-e4b-it-4bit native-benchmark-1024x256 records=4/4 missing=0
+NATIVE_PULL 2026-12-24T01:24:48Z llama.cpp unsloth/gemma-4-E4B-it-GGUF/Q4_K_M native-benchmark-1024x256 records=4/4 missing=0
+NATIVE_PULL 2026-12-24T01:30:34Z litert-lm litert-community/gemma-4-E4B-it-litert-lm native-benchmark-1024x256 records=4/4 missing=0
+NATIVE_PULL 2026-12-24T01:36:14Z mlx-swift mlx-community/gemma-4-e4b-it-4bit native-benchmark-1024x256 records=4/4 missing=0
