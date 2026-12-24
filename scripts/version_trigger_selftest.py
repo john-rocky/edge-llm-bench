@@ -21,6 +21,7 @@ import tempfile
 import threading
 import time
 import types
+from types import SimpleNamespace
 from unittest import mock
 
 import mac_program
@@ -991,6 +992,14 @@ def checked_upstream(temp, case):
     case("the repository's own index has the form")
 
 
+def long_title(case):
+    """What a log and the report call a step: its first line, and one that is cut says so."""
+    short, long = "python scripts/test_x.py " + "a" * 85, "python scripts/test_x.py " + "a" * 86
+    assert version_trigger.title(short + "\nmore") == short and len(short) == 110
+    assert version_trigger.title(long) == long[:104] + " (cut)"
+    case("the title of a step that is too long says that it is cut")
+
+
 def phone_weeks(temp, case):
     """Which phone runs which line beside, by the time its week has, and what the request says of it."""
     page, text, native, stress = ("matrices/page.cells", "matrices/dashboard-text-v1-android-t.cells",
@@ -1131,6 +1140,150 @@ def phone_weeks(temp, case):
     case("a week that is full takes no line that would need one more night")
 
 
+def as_on_github(temp, case):
+    """A step sees what GitHub sets, on main and with the change, also where the checks are started without it."""
+    repo = temp / "checks-ci"
+    put(repo, ".github/workflows/data-pipeline.yml", "jobs:\n  one:\n    steps:\n      - run: test \"$CI $GITHUB_ACTIONS\" = \"true true\"\n")
+    git(repo, "init", "-q", "-b", "main")
+    commit(repo, "A step that asks")
+    place = temp / "checks-ci-said"
+    (place / "said").mkdir(parents=True)
+    with contextlib.redirect_stdout(io.StringIO()), mock.patch.dict(os.environ):
+        for name in ("CI", "GITHUB_ACTIONS"):
+            os.environ.pop(name, None)
+        got = version_trigger.check_trees(repo, {"base": "HEAD", "beside": "HEAD"}, place, place / "said")
+    assert [got[name]["passed"] for name in ("base", "beside")] == [1, 1] and got["base"]["total"] == 1, got
+    case("a step runs with CI and GITHUB_ACTIONS set, as on GitHub")
+
+
+def without_powershell(temp, root, case):
+    repo, which = temp / "powershell", shutil.which
+    git(temp, "clone", "-q", str(root), str(repo))
+    put(repo, ".github/workflows/data-pipeline.yml", "jobs:\n  one:\n    steps:\n      - run: exit 3\n      - run: exit 4\n      - run: exit 0\n")
+    put(repo, ".github/release-checks.tsv", "# made up\nneeds-powershell\texit 3\tit runs a script\nalways-holds\texit 4\tanother one\n")
+    commit(repo, "One step needs PowerShell")
+    for has, there, env in (("nothing", None, None), ("on the path", "/bin/pwsh", None), ("named", None, "/opt/pwsh")):
+        place = temp / f"powershell-{has.replace(' ', '-')}"
+        (place / "said").mkdir(parents=True)
+        clean = {k: v for k, v in os.environ.items() if k != "BENCH_PWSH"}
+        with mock.patch.dict(version_trigger.os.environ, {**clean, **({"BENCH_PWSH": env} if env else {})}, clear=True), \
+                mock.patch.object(version_trigger.shutil, "which", lambda name, *more, **keys: there if name == "pwsh" else which(name, *more, **keys)), \
+                contextlib.redirect_stdout(io.StringIO()):
+            got = version_trigger.check_trees(repo, {"base": "HEAD", "beside": "HEAD"}, place, place / "said")["base"]
+        assert (got.get("not_here"), got["failed_steps"], got["passed"]) == (
+            (["exit 3"], ["exit 4"], 1) if has == "nothing" else (None, ["exit 3", "exit 4"], 1)), (has, got)
+    case("a step that needs PowerShell says nothing on a computer without one")
+
+
+def mains_own_red(temp, root, case):
+    """Steps that are red without a change too: which of them the checks may lay at main's own door."""
+    repo = temp / "checks-mains-own"
+    git(temp, "clone", "-q", str(root), str(repo))
+    # what a step says: on main, with the change
+    says = {"same": ("  FAIL a\n  FAIL b\n\n2 failure(s); kept: /x", "  FAIL a\n  FAIL b\n\n2 failure(s); kept: /y"),
+            "fewer": ("  FAIL a\n  FAIL b\n2 failed", "  FAIL b\n1 failed"),
+            "unittest": ("ERROR: test_a (x.Y.test_a)\nFAIL: test_b (x.Y.test_b)\nRan 9 tests\n\nFAILED (failures=1, errors=1)",) * 2,
+            "another": ("  FAIL a\n1 failed", "  FAIL c\n1 failed"),
+            "one-more": ("  FAIL a\n1 failed", "  FAIL a\n  FAIL c\n2 failed"),
+            "broke-off": ("  FAIL a\n1 failed", "  FAIL a\n  ok b"),
+            "broke-off-on-main": ("  FAIL a\n  ok b", "  FAIL a\n1 failed"),
+            "hides-one": ("  FAIL a\n1 failed", "  FAIL a\n2 failed"),
+            "hides-one-on-main": ("  FAIL a\n2 failed", "  FAIL a\n1 failed"),
+            "unittest-hides-one": ("FAIL: test_b (x.Y.test_b)\nRan 9 tests\n\nFAILED (failures=1, errors=1)",) * 2,
+            "class-not-set-up": ("ERROR: setUpClass (x.Y)\nRan 2 tests\n\nFAILED (errors=1)",) * 2,
+            "module-not-set-up": ("ERROR: setUpModule (x)\nRan 0 tests\n\nFAILED (errors=1)",) * 2,
+            "not-loaded": ("ERROR: test_x (unittest.loader._FailedTest.test_x)\nRan 1 test\n\nFAILED (errors=1)",) * 2,
+            "count-first": ("  FAIL a\n  FAIL b\nFAILED 2",) * 2,
+            "count-first-hides-one": ("  FAIL a\nFAILED 2",) * 2,
+            "no-case": ("1 failed", "1 failed"),
+            "count-too-early": ("1 failed\n  FAIL a\n  ok b\n  ok c", "1 failed\n  FAIL a\n  ok b\n  ok c"),
+            "exception": ("  FAIL a\n1 failed\nTraceback (most recent call last):\nKeyError: 1",) * 2}
+    put(repo, "says.json", says)
+    put(repo, "say.py", "import json, os, sys\nprint(json.load(open('says.json'))[sys.argv[1]][os.path.exists('added')])\nsys.exit(1)\n")
+    steps = [*(f"python3 say.py {name}" for name in says), "true && python3 say.py same", "python3 say.py same | cat"]
+    put(repo, ".github/workflows/data-pipeline.yml", "jobs:\n  one:\n    steps:\n" + "".join(f"      - run: {step}\n" for step in steps))
+    commit(repo, "Steps that are red")
+    without = git(repo, "rev-parse", "HEAD").strip()
+    put(repo, "added", "x\n")
+    commit(repo, "A change")
+    place = temp / "checks-mains-own-said"
+    (place / "said").mkdir(parents=True)
+    with contextlib.redirect_stdout(io.StringIO()):
+        got = version_trigger.check_trees(repo, {"base": without, "beside": "HEAD"}, place, place / "said")["beside"]
+    own = [{"step": f"python3 say.py {name}", "cases": cases} for name, cases in (
+        ("same", ["a", "b"]), ("fewer", ["b"]), ("unittest", ["test_a (x.Y.test_a)", "test_b (x.Y.test_b)"]), ("count-first", ["a", "b"]))]
+    assert got["on_main"] == own, got["on_main"]
+    assert got["new_failures"] == ["python3 say.py another: c", "python3 say.py one-more: c"] and got["failed"] == len(steps), got
+    case("a step that is red on main itself is laid there only when it names the same cases or fewer, and all of them, both times")
+    asked = next(path.parent for path in temp.glob("*/*/REQUEST.json"))
+    words = "red on main itself, with no other case here: python3 say.py fewer: b\n"
+    request = {**read(asked / "REQUEST.json"), "checks": dict(base=got, beside=got, move=None)}
+    folder = temp / "said-mains-own"
+    shutil.copytree(asked, folder, ignore=shutil.ignore_patterns("WORD.json"))
+    put(folder, got["log"], (place / "said" / got["log"]).read_text())
+    version_trigger.summary(folder, request, temp)
+    assert f"  Not of this change, {words}" in (folder / "SUMMARY.md").read_text()
+    (folder / "REQUEST.json").write_text(json.dumps(request))
+    assert f"not counted against the beside part, {words}" in trigger_said("approve", folder, "--by", "Somebody")
+    case("the summary and the word name main's own red steps with their cases")
+
+
+def groups_of_a_step(temp, case):
+    """A test file whose cases stand in groups runs as one step for each group that it names, or whole when it does not name them."""
+    repo = temp / "checks-groups"
+    put(repo, "say.py", "import os, sys\nmore = sys.argv[2:]\nif more == ['--list']:\n    print(*open(sys.argv[1]).read().split())\n"
+                        "    sys.exit(sys.argv[1] == 'fails')\nprint(*more)\nsys.exit(more == ['--group', 'b'] and os.path.exists('added'))\n")
+    for name, groups in (("whole", "a b c-1\n"), ("fails", "a b\n"), ("twice", "a a\n"), ("odd", "a b;c\n"), ("none", "\n")):
+        put(repo, name, groups)
+    names = ("whole", "fails", "twice", "odd", "none")
+    put(repo, ".github/workflows/data-pipeline.yml", "jobs:\n  one:\n    steps:\n" + "".join(f"      - run: python3 say.py {n}\n" for n in names)
+        + "      - run: python3 say.py alone\n")
+    git(repo, "init", "-q", "-b", "main")
+    commit(repo, "Steps")
+    without = git(repo, "rev-parse", "HEAD").strip()
+    put(repo, "added", "x\n")
+    commit(repo, "A change")
+    place = temp / "checks-groups-said"
+    (place / "said").mkdir(parents=True)
+    with contextlib.redirect_stdout(io.StringIO()), mock.patch.object(version_trigger, "IN_GROUPS", tuple(f"python3 say.py {n}" for n in names)):
+        got = version_trigger.check_trees(repo, {"base": without, "beside": "HEAD"}, place, place / "said")
+    alone = [f"python3 say.py whole --group {name}" for name in ("a", "b", "c-1")]
+    for checks in got.values():
+        assert checks["groups"] == {"python3 say.py whole": alone} and checks["total"] == 8 and "near_limit" not in checks, checks
+        assert {step for step, *_ in checks["took"]} == {*alone, *(f"python3 say.py {n}" for n in (*names[1:], "alone"))}, checks["took"]
+    assert got["base"]["passed"] == 8 and got["beside"]["new_failures"] == [alone[1]], got
+    case("a test file in groups is one step for each group that it names; one that does not name them runs whole")
+    tree = SimpleNamespace(limits=version_trigger.STEP_LIMITS)
+    for took, words in (((7500, 5000), ""), ((7561, 0), "7561 s by the clock, 70 % of what a check may take"),
+                        ((60, 6480), "6480 s of processor time, 90 % of what a check may take")):
+        tree.took = {0: took}
+        assert version_trigger.Tree.near(tree, 0) == words, (took, version_trigger.Tree.near(tree, 0))
+    with contextlib.redirect_stdout(io.StringIO()), mock.patch.object(version_trigger, "NEAR", -1):
+        (place / "again").mkdir()
+        (place / "again/said").mkdir()
+        got = version_trigger.check_trees(repo, {"base": without, "beside": without}, place / "again", place / "again/said")["base"]
+    assert [row["step"] for row in got["near_limit"]] == [*(f"python3 say.py {n}" for n in names), "python3 say.py alone"], got["near_limit"]
+    assert got["failed"] == 0 and "\nclose to a limit: python3 say.py whole: " in (place / "again/said/checks-base.txt").read_text()
+    case("a step that used more than 70 % of a limit is named with what it used, and stays green")
+    # the real ones: each is a step of the workflow, and its groups are all of its cases
+    import dashboard_job_selftest
+    workflow = SCRIPTS.parent / ".github/workflows/data-pipeline.yml"
+    (place / "real").mkdir()
+    tree = version_trigger.Tree("", workflow, place / "real", root=SCRIPTS.parent)
+    assert {*version_trigger.IN_GROUPS} <= {step for _, step in tree.steps}, "a step has another name in the workflow"
+    whole = len(tree.steps)
+    tree.by_groups()
+    step, = version_trigger.IN_GROUPS
+    assert tree.groups == {step: [f"{step} --group {name}" for name in dashboard_job_selftest.GROUPS]}, tree.groups
+    assert len(tree.steps) == whole - 1 + len(dashboard_job_selftest.GROUPS)
+    assert sorted(n for one in tree.lists for n in one) == list(range(len(tree.steps)))
+    case("the weekly job's test runs by its groups, all of them")
+
+
+def trigger_said(*args):
+    return subprocess.run([sys.executable, "-B", str(TRIGGER), *map(str, args)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True).stdout
+
+
 def three_mornings(temp, root, everywhere, prepare, trigger, case):
     """The pin cannot move on the first morning, a program is not on record; its lines go onto main; on the third it is there."""
     out, main, real = temp / "mornings", temp / "mornings-main", (temp / "fake_bump.py").read_text(encoding="utf-8")
@@ -1239,7 +1392,7 @@ def rounds(temp, root, whole, prepare, trigger, case):
         git(temp, "clone", "-q", str(entered), str(tree))
         file = tree / "matrices/page.cells"      # one list with the lines of both
         file.write_text(f"mac litert-lm example/mac short-chat\n{CPU}\n{GPU}\n")
-        with mock.patch.object(version_trigger, "twin_options", with_mac):
+        with mock.patch.object(version_trigger, "twin_options", with_mac), mock.patch.object(version_trigger, "MAC_BESIDE_PROGRAMS", ()):
             for turn in turns:
                 version_trigger.queue_twins(tree, "litert-lm", "v0.21.0", "v0.19.0", DAY, temp / "no-logs", out_on=turn)
         lists[name] = file.read_text().splitlines()
@@ -1825,9 +1978,13 @@ if '--beside' in sys.argv:
                     system, tree, got[tree])
             assert got["beside"]["new_failures"] == [only, f"{more}: b"], (system, got)
             said = (place / "said/checks-beside.txt").read_text()
-            for told in ("cannot run here, CI runs its job on a Mac: exit 4\n", "checks: 1 passed, 3 failed, 1 cannot run here, 5 total\n"):
+            for told in ("cannot run here, CI runs it where it can: exit 4\n", "checks: 1 passed, 3 failed, 1 cannot run here, 5 total\n"):
                 assert (told in said) == (system == "linux"), said
         case("a red step of a Mac's job says nothing on another computer, and counts there too when it is red with the part alone")
+        as_on_github(temp, case)
+        without_powershell(temp, root, case)
+        mains_own_red(temp, root, case)
+        groups_of_a_step(temp, case)
         next_line = put(temp, "next-line.yml", "jobs:\n  t:\n    steps:\n      - run:\n          exit 7\n")
         assert "not read" in trigger("checks", root, "--workflow", next_line, expected=2)
         case("checks refuse a run value written on the lines after its key")
@@ -2015,7 +2172,7 @@ if '--beside' in sys.argv:
         request["checks"]["beside"]["not_here"] = ["needs a Mac"]
         (away / "REQUEST.json").write_text(json.dumps(request))
         said = trigger("approve", away, "--by", "Somebody")
-        assert "says nothing of the beside part, cannot run here, CI runs its job on a Mac: needs a Mac\n" in said, said
+        assert "says nothing of the beside part, cannot run here, CI runs it where it can: needs a Mac\n" in said, said
         case("who approves reads which steps could not run on this computer")
         # a step whose runs are red as the file `red` says, a line each: tree and number of the run there, then the cases it names, each
         # with values that differ from run to run; it leaves a file in its TMPDIR
@@ -2298,6 +2455,7 @@ for _ in range(12):
         stopped_runs(temp, root, prepare, case)
         checked_upstream(temp, case)
         rounds(temp, root, folder, prepare, trigger, case)
+        long_title(case)
         phone_weeks(temp, case)
         mac_pairs(temp, case)
         mlx_request(temp, case)

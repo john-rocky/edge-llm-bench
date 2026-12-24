@@ -19,8 +19,8 @@
 
   Every half hour: what is on main by 20:25 runs the same night, because the evening step at 20:30 sends the new builds to
   the phones. A start with nothing to do takes some seconds; one that finds another still at work ends. It waits by itself
-  while a timing run uses this computer (mac_timing_lock), and puts nothing onto main between the evening step and the
-  night's last phone firing.
+  while a timing run uses this computer (mac_timing_lock), and puts no new lines onto main between the evening step and the
+  night's last phone firing. Lines that have to go leave in those hours too.
 -->
 <plist version="1.0">
 <dict>

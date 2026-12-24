@@ -94,7 +94,10 @@ RED = 3     # apply's exit code when the checks do not carry the part
 #   wall: seconds by the clock, so that nothing stands for ever
 Limits = namedtuple("Limits", "idle busy wall look")
 SHORT = 30      # seconds: a step that took less in the last run is in the first wave of the checks (check_trees)
-STEP_LIMITS = Limits(idle=20, busy=3600, wall=3 * 3600, look=30)
+STEP_LIMITS = Limits(idle=20, busy=2 * 3600, wall=3 * 3600, look=30)
+NEAR = 0.7      # a step that used more of a limit than this is named in the request (near_limit), before it grows past it
+# steps whose file has its cases in groups, any of which can run alone (--group NAME) and which it names itself (--list)
+IN_GROUPS = ("python scripts/dashboard_job_selftest.py",)
 FROM_OUTSIDE = (signal.SIGHUP, signal.SIGINT, signal.SIGKILL, signal.SIGTERM)     # what ends a step that did nothing wrong
 AGAIN = 2   # how often a check that is red with a part alone is run again before it counts against the part
 ERRORS = (OSError, HTTPException, ValueError, KeyError, TypeError, AttributeError, tarfile.TarError,
@@ -911,6 +914,15 @@ def single_line_scalar(text, path):
     return value
 
 
+def needs_powershell(repository, ref):
+    """The steps that need PowerShell, by the release checks' own list at the commit REF, when this computer has none: with CI set such a
+    step is red where it cannot run, and says so."""
+    if os.environ.get("BENCH_PWSH") or shutil.which("pwsh"):
+        return set()
+    code, text = command_output(["git", "show", f"{ref}:.github/release-checks.tsv"], repository)
+    return {line.split("\t")[1] for line in text.splitlines() if line.startswith("needs-powershell\t")} if code == 0 else set()
+
+
 def mac_jobs(path):
     """The jobs of the workflow that CI runs on a Mac."""
     jobs, job = set(), None
@@ -1026,6 +1038,22 @@ def used_by(leader):
     return tree
 
 
+def says_all(step, status, output):
+    """Whether a red step names all that is red in it: one command, which came to its own count of what failed at its end, and named at
+    least as many cases before. A step that broke off, or that counts more than it names, may hide a case. So does a unittest class or
+    module whose set-up failed, or one that could not be loaded: it is one name, and none of its tests ran."""
+    if re.search(r"[;&|\n]", step.strip()):
+        return False
+    count = 0
+    for line in [line for line in output.decode(errors="replace").splitlines() if line.strip()][-3:]:
+        said = re.match(r"FAILED \((.*=.*)\)$", line)          # unittest
+        found = (re.findall(r"(?:failures|errors|unexpected successes)=(\d+)", said[1]) if said else
+                 re.findall(r"^FAILED (\d+)\b|\b(\d+) fail(?:ed|ures?|ure\(s\))(?!\w)", line, re.I))
+        count = sum(int(n) for one in found for n in ([one] if isinstance(one, str) else one) if n) or count
+    named = cases(status, output) or Counter()
+    return 0 < count <= sum(named.values()) and not any(re.match(r"setUp(Class|Module)\b|.*\b_FailedTest\b", case) for case in named)
+
+
 def unended(status):
     """Whether a limit or a signal ended the step: what it did not come to is not known then."""
     return status.startswith(("FAIL(timeout", "FAIL(signal"))
@@ -1084,14 +1112,14 @@ def red_lines(output):
 
 def cases(status, output):
     """The cases that a red step names, counted: what stands behind FAIL, FAILED or ERROR at the start of a line, without what differs
-    from run to run (the values in brackets, paths, numbers that stand alone). None when it names none, or when a limit, a signal or
-    an exception ended it: what it did not come to is not known then."""
+    from run to run (the values in brackets, paths, numbers that stand alone). "FAILED 2" is a count and no case. None when it names
+    none, or when a limit, a signal or an exception ended it: what it did not come to is not known then."""
     lines = output.decode(errors="replace").splitlines()
     crash = max((n for n, line in enumerate(lines) if line.startswith("Traceback (most recent call last):")), default=len(lines))
     ended = crash == len(lines) or any(re.match(r" {0,2}(\d+ )?(ok\b|pass|fail|ran \d)", line, re.I) for line in lines[crash:])
     found = Counter()
     for line in lines if ended and not unended(status) else []:
-        said = re.match(r"\s*(?:FAIL(?:ED)?|ERROR)\b:?\s+(.+)", line)
+        said = re.match(r"\s*(?!FAILED \d+\b)(?:FAIL(?:ED)?|ERROR)\b:?\s+(.+)", line)
         test = said and re.match(r"\w+ \([A-Za-z_]\w*(\.\w+)+\)", said[1])      # unittest: the test and its class
         if test:
             found[test[0]] += 1
@@ -1173,16 +1201,20 @@ def written_records(beside):
 class Tree:
     """The checks of one tree: the workflow's steps, each with the place it runs in, its result and its output."""
 
-    def __init__(self, name, workflow, temp, root=None, fresh=None):
+    def __init__(self, name, workflow, temp, root=None, fresh=None, elsewhere=()):
         self.name, self.temp, self.root, self.fresh = name, Path(temp).resolve(), root, fresh
+        self.elsewhere = elsewhere          # steps whose red says nothing here either, by their titles (needs_powershell)
         self.steps = list(workflow_steps(workflow))
         self.on_a_mac = mac_jobs(workflow) if sys.platform != "darwin" else set()       # jobs whose red steps say nothing here
         self.lists, self.places, self.done = in_order(self.steps), {}, {}
         self.said, self.lines = defaultdict(list), defaultdict(list)        # what each run of a step said; what the report adds to it
         self.took = {}      # the seconds of a step's longest run: by the clock, of processor time
+        self.limits = STEP_LIMITS       # what its steps may use (run)
+        self.groups = {}    # a step of IN_GROUPS: the steps that ran in its place (by_groups)
         self.judged = {}    # a red step of a part: (what counts against the part, what was not red every time, whether it cannot be compared)
         self.ended = threading.Event()      # the run was told to end (run_trees): no step begins any more
         self.known = {}     # main: the cases of a step that is red without the part each time (cases)
+        self.whole = set()  # main: the steps of these that named all that is red in them, each time (says_all)
         # a Python of the steps' own, as a CI job has one: what a step installs stays in it, and never reaches this computer's. Its pip
         # takes ten seconds to make, so only for steps that use it; a Python without ensurepip (Debian's own package) lends its pip
         own_pip = importlib.util.find_spec("ensurepip") and any("-m pip " in step for _, step in self.steps)
@@ -1205,14 +1237,45 @@ class Tree:
             git(folder, "clone", "-q", "--shared", "--no-checkout", str(repository), str(cwd))
             check_out(cwd, commit, self.temp.parent)
         (folder / "runner").mkdir()
-        self.places[job] = cwd, dict(os.environ, RUNNER_TEMP=str(folder / "runner"),
+        # what GitHub sets for every step: some code goes another way with it
+        self.places[job] = cwd, dict(os.environ, CI="true", GITHUB_ACTIONS="true", RUNNER_TEMP=str(folder / "runner"),
                                      PATH=str(self.bin) + os.pathsep + os.environ.get("PATH", ""))
+
+    def by_groups(self):
+        """A step of IN_GROUPS becomes one step for each group that its own file names: they run beside each other, and each may use what
+        a step may. When the file does not name them, the step stays whole and says itself what is wrong."""
+        steps = []
+        for job, step in self.steps:
+            names = []
+            if step in IN_GROUPS:
+                self.place(job)
+                cwd, env = self.places[job]
+                try:
+                    said = subprocess.run(["bash", "-c", f"{step} --list"], cwd=cwd, env=env, stdin=subprocess.DEVNULL, capture_output=True,
+                                          text=True, timeout=600)
+                    names = said.stdout.split() if said.returncode == 0 else []
+                except subprocess.TimeoutExpired:
+                    pass
+            alone = [f"{step} --group {name}" for name in names]
+            if alone and len(set(names)) == len(names) and all(re.fullmatch(r"\w[\w.-]*", name) for name in names):
+                self.groups[title(step)] = [title(one) for one in alone]
+                steps += [(job, one) for one in alone]
+            else:
+                steps.append((job, step))
+        self.steps, self.lists = steps, in_order(steps)
+
+    def near(self, number):
+        """What a step used of a limit that it has come close to (NEAR), in words, or ""."""
+        clock, busy = self.took[number]
+        return "; ".join(f"{used} s {of}, {100 * used / limit:.0f} % of what a check may take" for used, limit, of in (
+            (clock, self.limits.wall, "by the clock"), (busy, self.limits.busy, "of processor time")) if used > NEAR * limit)
 
     def run(self, number, limits, name=""):
         """Run one step, with a temporary folder of its own -> its result, which is also kept in what the step said. A step that a
         signal ended runs again at once, at most AGAIN times: nobody knows what it would have said."""
         job, step = self.steps[number]
         cwd, env = self.places[job]
+        self.limits = limits
         for i in range(1 + AGAIN):
             own = self.temp / f"tmp-{number}{name}{f'-{i}' if i else ''}"
             own.mkdir()
@@ -1252,6 +1315,8 @@ class Tree:
             if again[0].startswith("FAIL(timeout") and unended(first[0]):
                 break       # by itself, and cut off all the same: one more run would only take as long again
         self.known[number] = ended[0] & ended[1] if len(ended) == 2 and all(ended) else None
+        if self.known[number] and all(says_all(self.steps[number][1], *run) for run in runs if not unended(run[0])):
+            self.whole.add(number)
 
     def run_again(self, number, main, limits):
         """What is red with a part and not on MAIN, a step or, in a step that is red there too, cases that main does not name, runs
@@ -1308,12 +1373,14 @@ class Tree:
     def report(self, log=None, main=None):
         """What the steps said that began, in the workflow's order. With MAIN what counts against the part stands under
         "new_failures", what was not red every time under "unsteady", and a step that is red on main too and whose cases cannot be
-        compared under "untold" (judge). A step of a job that CI runs on a Mac and that is red on another computer, without the part
-        as with it, stands under "not_here": it neither passed nor failed."""
-        lines, failed, unfinished, unsteady, new, untold, not_here = [], [], [], [], [], [], []
+        compared under "untold" (judge). One that is red on main itself, with the same cases there or more, and that named them all
+        both times, stands under "on_main". A step of a job that CI runs on a Mac and that is red on another computer, without the part
+        as with it, stands under "not_here", and so does one that needs PowerShell where there is none: it neither passed nor failed. "groups" has the steps that ran in the place of one of
+        IN_GROUPS, "near_limit" what a step used that came close to a limit: that holds nothing yet."""
+        lines, failed, unfinished, unsteady, new, untold, on_main, not_here = [], [], [], [], [], [], [], []
         for number in sorted(self.done):
             step, status, output = title(self.steps[number][1]), *self.done[number]
-            if self.steps[number][0] in self.on_a_mac and status != "PASS" and not unended(status) and not any(
+            if (self.steps[number][0] in self.on_a_mac or step in self.elsewhere) and status != "PASS" and not unended(status) and not any(
                     self.judged.get(number, ([], None))[:2]):
                 not_here.append(step)
                 lines += [f"{NOT_HERE}: {step}", *red_lines(output)]
@@ -1332,8 +1399,12 @@ class Tree:
             new += counts
             unsteady += [row] if row else []
             untold += [step] if apart else []
+            if main and number in main.whole and not (counts or row or apart) and says_all(self.steps[number][1], status, output):
+                on_main.append({"step": step, "cases": sorted(cases(status, output).elements())})
         took = [[title(self.steps[n][1]), *self.took[n]] for n in sorted(self.took, key=self.took.get, reverse=True)]
         lines += [f"took {seconds} s, {busy} s of processor time: {step}" for step, seconds, busy in took[:3]]
+        near = [{"step": title(self.steps[n][1]), "used": used} for n in sorted(self.done) for used in [self.near(n)] if used]
+        lines += [f"close to a limit: {row['step']}: {row['used']}" for row in near]
         total, waiting = len(self.done), len(self.steps) - len(self.done)
         if waiting:
             lines.append(f"not begun: {waiting} longer checks, as shorter ones are red")
@@ -1346,11 +1417,14 @@ class Tree:
         return dict(passed=passed, failed=len(failed), total=total, log=log.name if log else None, failed_steps=failed,
                     took=took,
                     **({"new_failures": new} if main else {}), **({"not_begun": waiting} if waiting else {}),
-                    **{key: rows for key, rows in (("unfinished", unfinished), ("unsteady", unsteady), ("untold", untold), ("not_here", not_here)) if rows})
+                    **{key: rows for key, rows in (("unfinished", unfinished), ("unsteady", unsteady), ("untold", untold),
+                                               ("on_main", on_main), ("not_here", not_here), ("near_limit", near),
+                                               ("groups", self.groups)) if rows})
 
 
 def title(step):
-    return (step.splitlines() or [''])[0][:110]
+    first = (step.splitlines() or [''])[0]
+    return first if len(first) <= 110 else first[:104] + " (cut)"
 
 
 def run_trees(trees, limits, at_once=1, wanted=None):
@@ -1424,7 +1498,8 @@ def check_trees(scratch, refs, directory, folder, at_once=1, lengths=None):
         temp.mkdir()
         workflow = temp / "workflow.yml"
         workflow.write_bytes(git(scratch, "show", f"{ref}:.github/workflows/data-pipeline.yml"))
-        trees[name] = Tree(name, workflow, temp, fresh=(scratch, revision(scratch, ref)))
+        trees[name] = Tree(name, workflow, temp, fresh=(scratch, revision(scratch, ref)), elsewhere=needs_powershell(scratch, ref))
+        trees[name].by_groups()
     base, going = trees["base"], [tree for name, tree in trees.items() if name != "base"]
 
     def short(tree, numbers):
@@ -1628,7 +1703,8 @@ def not_every_time(row):
 
 
 UNTOLD = "red on main as well, its cases cannot be told apart"
-NOT_HERE = "cannot run here, CI runs its job on a Mac"
+ON_MAIN = "red on main itself, with no other case here"
+NOT_HERE = "cannot run here, CI runs it where it can"
 
 
 def summary(folder, request, destination):
@@ -1696,6 +1772,7 @@ def summary(folder, request, destination):
                              + "".join(f"\n  - {step}" for step in result["new_failures"]))
             lines.extend(f"  Not counted, {not_every_time(row)}" for row in result.get("unsteady", []))
             lines.extend(f"  Not compared, {UNTOLD}: {step}" for step in result.get("untold", []))
+            lines.extend(f"  Not of this change, {ON_MAIN}: {row['step']}: {', '.join(row['cases'])}" for row in result.get("on_main", []))
         else:
             lines.append(f"Checks for {part}: {result or 'no patch'}.")
     target = shlex.quote(str(destination))
@@ -1943,6 +2020,8 @@ def approve(args):
             print(f"not counted against the {part} part, {not_every_time(row)}")
         for step in checks.get("untold", []) if isinstance(checks, dict) else []:
             print(f"not compared for the {part} part, {UNTOLD}: {step}")
+        for row in checks.get("on_main", []) if isinstance(checks, dict) else []:
+            print(f"not counted against the {part} part, {ON_MAIN}: {row['step']}: {', '.join(row['cases'])}")
         for step in checks.get("not_here", []) if isinstance(checks, dict) else []:
             print(f"says nothing of the {part} part, {NOT_HERE}: {step}")
 

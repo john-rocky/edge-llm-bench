@@ -207,13 +207,23 @@ without a person, then ends. It can be started at any time and twice. Its state 
 3. It puts the lines beside the pin onto main, in one commit, when a person approved the request or the switch
    `beside_auto` is on in this checkout's own `ops/autopilot/switch.local.json`. The switch covers less than a person
    can: every check of the workflow ran and passed (one that is red by chance, with the lines or without them, counts for
-   nothing), and the change adds lines with `beside=` and that release's own builds, nothing else. No pinned line, pin,
+   nothing; one that needs a Mac may be red on another computer, with the lines and without, when `needs-a-mac` in
+   `.github/release-checks.tsv` has it, and is named; so may one that needs PowerShell where there is none, `needs-powershell`),
+   and the change adds lines with `beside=` and that release's own builds, nothing else. No pinned line, pin,
    build of another release or ranking changes. A pin moves only by a person's word. The switch is `true`, or a list of
    names: `["android"]`, `["android:pixel8a", "windows"]`; the platforms are android, iphone, mac, windows and linux, and a
    phone is its key in `ops/dashboard-v1/schedule.json`. A phone that is not named stands in the `exclude-on=` of each new
    line. A longer list counts from the next version on, or for this one after `drop` and `retry`. A name that is not known
    lands nothing, and the line in the ledger says so. Lines that need a step by hand before the push (the Mac's) are a
    request of their own, with a person's word, once the phones' lines are on main.
+   A check that is red on main itself does not keep the lines off when it shows the same cases with them, or fewer, and
+   named all that is red in it both times: `SUMMARY.md` has it with its cases, and the morning check says once that main
+   is red. One that shows another case with the lines, or that broke off before its end, does. So does one that the
+   nights rely on (`always-holds` in the same file: the lists, the plan of a night, the time limits, the post) or that reads
+   the weekly lists.
+   The test of the weekly job takes longest: it runs as one check for each group of cases that it names (`IN_GROUPS` in
+   `scripts/version_trigger.py`). A check that used more than 70 % of the time a check may take is named once in the morning
+   check, with its numbers, and holds nothing.
 4. Main moves all day. Commits that touch only `results/` change nothing. After any other commit the patch is made again:
    the same bytes keep their word and are checked again there, other bytes are a new request.
    The checkout the nights use follows a landing, unless the weekly job would not start with what is on main then.
@@ -223,6 +233,17 @@ without a person, then ends. It can be started at any time and twice. Its state 
    phone firing nothing lands. The line says from when on, and which night is the first.
    A night runs from noon to noon, however many lists ran in it.
 5. It takes the lines out again when the new version gave no record on any phone in its first two nights, or when its
+   build kept a phone's list from running on two nights. A computer's lines go, and the other places keep theirs, when the
+   version gave no good run on the first two days there and `results/summary/beside-failures.csv` says that it failed.
+   One model that fails on two days while others run keeps its line, and the morning check says so once. Before that it reads GitHub's own run of its commit. A step of a
+   job that runs on a Mac, or one that could not run where the checks ran, green on the commit before and red here, runs once more there; when it is red again the lines
+   go out. For whatever else is red they stay, and a person is told once, with the address of the run. A job that met its
+   time limit is no answer: the lines stay, and the evening says so. One that was cancelled, or that GitHub had no machine
+   for, is none either: the run of a later commit counts then, which has the lines too. Without one GitHub is asked to run
+   that job again, three times at most and ten minutes apart; then the morning sheet says once that it has not run yet.
+   `drop` takes lines out by hand;
+   the words of its `--why` stand in the commit message on main. The lists are then the old bytes again. Builds that the
+   landing entered go too, unless a record names them.
 6. When every phone has its pairs, `NUMBERS.md` in the request compares the two versions per phone and model, by the
    rule of `scripts/changed.py`. The word about the pin is asked with it. A number that is slower on one night only is
    measured on one more night first.
@@ -251,7 +272,9 @@ each platform that gets newer ones. While the newer one waits for its checks, a 
 one go on.
 
 Lines that a person put onto main are followed like the road's own, and are never taken out by themselves: the ledger line
-says so when they should go, with the command.
+says so when they should go, with the command. The next tick books them without running the checks, and names the commit that
+brought them; what they are is computed on main as it is, without them. A new version never waits for them: it is taken first, and they have no week of their own. Such a release is
+complete as it stands, also when only a part of its lines was put there: nothing is added to it.
 
 The Windows PC and the Linux machine get a round each, when the switch names them and the release's program is on
 record in `windows/engine-pins.json` or `ops/linux-engines.json`, or `scripts/release_programs.py` has its facts: then the
@@ -272,7 +295,12 @@ Keys of the untracked `ops/local-paths.json`, all optional:
 | Key | What it names |
 |---|---|
 | `page_host`, `page_host_dir` | the machine that prepares and checks, by ssh, and a folder there; without them it runs here |
-| `page_host_quiet` | a file there: while it exists nothing starts |
+| `page_host_quiet` | a file there: while it exists nothing starts. While the checks run it holds a line of theirs, which goes at their end |
+| `quiet_hours` | a file there with the hours in which something is measured, a line `START END words` each, in seconds since 1970: the checks begin only when none of them meets their own time. They add a line of their own that begins with `#`, for people only |
+| `quiet_mark` | a file there that exists while something is measured. For either of the two the checks end at once, a minute and a half before a booked hour at the latest, and begin again when they can |
+| `checks_host` | a computer that is asked for the checks before the page host, with the same folders and files. It gets a clone of this repository and the lengths of the phones' runs, nothing else. When the checks had to end there for a measurement, they begin again on the page host |
+| `checks_free_gb` | so much memory has to be free before the checks begin; without it nobody looks |
+| `checks_host_minutes`, `checks_minutes` | how long the checks take on `checks_host` (60 without it) and on the page host (240) |
 | `checks_at_once` | how many steps of the checks run side by side there, a number from 1 to 64; without it one after the other |
 | `mac_timing_lock` | a file here: while it holds a line, git and the reading of numbers wait |
 | `pending_moves` | a folder of prepared pin moves: `NAME.ready` with the lines `patch FILE` and, when it has a day, `monday YYYY-MM-DD` (or a JSON object of the two), and `NAME.landed` or `NAME.restored` once it is on main or taken back |

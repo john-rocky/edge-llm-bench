@@ -28,6 +28,7 @@ was admitted.
   python3 scripts/dashboard_job_selftest.py                  # every group of cases, four at a time; exit 0 = pass
   python3 scripts/dashboard_job_selftest.py --jobs 1         # one after the other
   python3 scripts/dashboard_job_selftest.py --group weeks-2  # one group (GROUPS, at the end of this file)
+  python3 scripts/dashboard_job_selftest.py --list           # the groups' names, when together they are all of this file's cases
 
 Each group is a process with a temp dir, a fake phone and a dashboard_job of its own: a case needs nothing an earlier
 group has left.
@@ -2374,6 +2375,7 @@ def run_group(name):
 def main():
     ap = argparse.ArgumentParser(description="Device-free selftest of scripts/dashboard_job.py")
     ap.add_argument("--group", choices=GROUPS, help="run this group of cases alone, in this process")
+    ap.add_argument("--list", action="store_true", help="print the names of the groups and run none; exit 1 or 2 when they lack a case")
     ap.add_argument("--jobs", type=int, default=4, help="groups at a time (default: 4)")
     args = ap.parse_args()
     with open(__file__, encoding="utf-8") as fh:
@@ -2384,7 +2386,11 @@ def main():
         return 2
     if args.group:
         return run_group(args.group)
-    lists_hold(text)
+    with contextlib.redirect_stdout(sys.stderr if args.list else sys.stdout):
+        lists_hold(text)
+    if args.list:
+        print("" if _fails else "\n".join(GROUPS))
+        return int(bool(_fails))
 
     def group(name):
         return subprocess.run([sys.executable, os.path.abspath(__file__), "--group", name], stdin=subprocess.DEVNULL,
