@@ -41,7 +41,7 @@ import cpu_weights
 from compare_starts import (
     COUNTED, NO_CONTEXT, NUMBER, ONE_START, RUNS, STARTS, TO_THE_FIRST_TOKEN, ClockApart, Side, answer_lines, answer_starts,
     answers_kept, check_clock, few, foot, in_turns, judged_answers, missed, no_order, not_counted, not_known, not_run,
-    reading_named, said, start_row, wrong_answer)
+    reading_named, said, start_row, took_turns, wrong_answer)
 import gen_task_prompts
 import model_bits
 import model_list
@@ -765,6 +765,7 @@ def report(directory, manifest):
     rounds = manifest.get("starts", 1)  # a comparison made before this field had one start
     starts = starts_of(records, manifest["pc"])
     counting = counting_starts(starts)
+    turns_seen = []
     every = defaultdict(list)
     for row, _ in records:
         every[row["runtime"], row["model_id"], row["task"]].append(dict(build_summary.as_csv_row(row), **ALONE))
@@ -841,6 +842,10 @@ def report(directory, manifest):
                 filter(None, map(not_comparable, litert_logs(directory, records, runtime))), None)
                          for on, runtime in (("GPU", LITERT_GPU), ("CPU", LITERT_CPU))}
             shown = {cell[0]: cell for cell in cells if cell[0] in sides}
+            for first, others in ((LITERT_CPU, (LLAMA_CPU,)), (LITERT_GPU, LLAMA_GPU.values())):
+                for other in others:
+                    if first in shown and other in shown:
+                        turns_seen.append(took_turns(sides[first], sides[other]))
             lines = list(orders(task, sides, settings, facts, elsewhere, lambda *pair: compare.told_apart(  # noqa: B023 (called at once)
                 [shown[runtime] for runtime in pair], told, shown.values()), {  # noqa: B023
                     runtime: (runtime, arm, arms[shown[runtime]]) for runtime, arm in passes.items()}))
@@ -848,7 +853,7 @@ def report(directory, manifest):
             if reading_named(lines):
                 print(TO_THE_FIRST_TOKEN)
     print()
-    notes(directory, manifest, records, starts)
+    notes(directory, manifest, records, starts, bool(turns_seen) and all(turns_seen) and not short)
     replies = {row["runtime"]: record["outputSample"] for row, record in records
                if row["task"] == TEXT and record["conditions"]["run"] == COUNTED[0]}
     for line in (*answer_starts(replies), *answer_lines(kept, wrong, functools.partial(eight_bits, directory, manifest))):
@@ -1066,7 +1071,7 @@ def cpu_libraries(log):
             f"{', '.join(counts)}.")
 
 
-def notes(directory, manifest, records, starts):
+def notes(directory, manifest, records, starts, turned):
     """The lines under the tables."""
     again = {(start.cell, start.how["start"]) for start in starts.values() if start.how.get("repeated")}
     programs = set()
@@ -1096,7 +1101,7 @@ def notes(directory, manifest, records, starts):
     print(f"{NATIVE} has a prompt of synthetic tokens, so there is no text to check." + (
         "" if left_out(manifest, TEXT) else f" {TEXT} asks a question. Its text check looks for empty, looping and off-topic replies. "
                                             "It does not judge whether the answer is right."))
-    print(foot(manifest.get("starts", 1)))
+    print(foot(manifest.get("starts", 1) if turned else 1))
     if any(row["runtime"] == LITERT_CPU and record["conditions"].get("engineCache") for row, record in records):
         print(cpu_weights.NOTE)
     samplers = {("LiteRT-LM" if row["runtime"].startswith("litert") else "llama.cpp"):

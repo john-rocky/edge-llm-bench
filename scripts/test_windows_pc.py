@@ -1510,6 +1510,22 @@ class CompareTest(Temporary):
         self.assertEqual(self.last(out), f"Not all checks passed. LiteRT-LM (CPU) on the long text: {problem} "
                                          f"LiteRT-LM (CPU) on its own benchmark: {problem}")
 
+    def test_a_report_uses_the_recorded_order_of_the_starts(self):
+        code, out, err = self.compare()
+        self.assertEqual((code, err), (0, ""), out)
+        self.assertIn("the engines in turns", out)
+        folder = self.campaign()
+        for path in folder.glob("llama.cpp-*.jsonl"):
+            records = [json.loads(line) for line in path.read_text().splitlines()]
+            for record in records:
+                record["timestamp"] = "2099" + record["timestamp"][4:]
+            path.write_text("".join(json.dumps(record) + "\n" for record in records))
+        code, out, err = self.report(folder.name)
+        self.assertEqual((code, err), (0, ""), out)
+        self.assertNotIn("the engines in turns", out)
+        self.assertIn("the starts that count did not take turns", out)
+        self.assertNotRegex(out, "On the CPU.*times as fast")
+
     def test_a_busy_start_runs_once_more(self):
         """The third start, LiteRT-LM's first one on the CPU, begins while WSL works. Its repeat is quiet."""
         self.busy_starts = {3: dict(BUSY, programs=[{"name": "vmmemWSL", "percent": 50.0}])}
