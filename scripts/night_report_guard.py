@@ -81,7 +81,8 @@ def tell(why, now):
                 f"   Type: cd '{ROOT}' && python3 scripts/night_report.py --print-only\n"
                 "   Then: it shows the error whole. When a script of the nightly job is broken, tonight's firings do not start either\n")
         # while that file cannot be read: the copy the last whole report kept of it
-        command = (read_json(os.path.join(ROOT, "ops", "local-paths.json")) or read_json(os.path.join(MORNING, "local-paths.json"))).get("morning_call")
+        keys, kept = (read_json(f) for f in (os.path.join(ROOT, "ops", "local-paths.json"), os.path.join(MORNING, "local-paths.json")))
+        command = (keys if isinstance(keys.get("morning_call"), str) else kept).get("morning_call")
         if not isinstance(command, str) or not command:
             print(text, end="")
             return sys.stdout.isatty()

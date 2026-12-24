@@ -1990,8 +1990,10 @@ started while nothing is downloaded (an ExecuTorch export, which never is, at an
 time). It is no failure: the runner writes one `CELL_NO_FILE <row> | <file>` line into
 `SKIPPED.txt`, the row stands in `not_run` as `no-file`, the check of the
 sitting makes a note of it, and the rest of the list is posted. The ledger line says
-`left out, model file not here: <file> (<rows> of <list>)`, and the morning check names
-each file once with the command that fetches it. A row that was not started was not
+`left out, model file not here: <file> (<rows> of <list>)`, also for a list, or the
+night's anchor, that cannot start at all without it, and the morning check names each
+file once with the command that fetches it (one call for all the files on a disk that is
+not mounted). `SKIPPED.txt` is published, so it does not say which disk; the log does. A row that was not started was not
 tried: it stays due in the rerun run until a sitting starts it, and while its file is
 still away that run does not take the phone. On the Mac the rows are left out by the
 download before the sitting (docs/weekly-mac.md, "Rows left out"); they come again with

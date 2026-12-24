@@ -255,6 +255,7 @@ def weekly_files(root):
             continue
         if device.get("cells"):
             add(device["cells"], key)
+        # not "monthly": a new version's lines beside the pinned ones are measured in the week, not once a month
         for field in ("parts", "split", "extra_cells"):
             for entry in device.get(field, []):
                 add(entry["cells"], key)

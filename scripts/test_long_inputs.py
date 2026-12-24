@@ -16,6 +16,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import dashboard_job as dj  # noqa: E402
+import night_report  # noqa: E402
 import litertlm_context as lc  # noqa: E402
 import long_inputs as li  # noqa: E402
 import model_list as ml  # noqa: E402
@@ -207,6 +208,10 @@ class Month(unittest.TestCase):
         self.assertEqual(dj.device_parts(dev), [])
         monthly = {e["cells"] for e in dev["monthly"]}
         self.assertFalse(monthly & set(dj.plan_left(SCHEDULE, dev, [], {}, MONDAY)["extras"]))
+        # who asks for one list finds it, with its catalog
+        own = dict(dev, monthly=[dict(e, extra_catalog="models/own.json") for e in dev["monthly"]])
+        self.assertEqual({dj.entry_catalog(own, f) for f in monthly}, {"models/own.json"})
+        self.assertTrue(monthly <= night_report.weekly_files(SCHEDULE), "a sitting of one by hand is of a list the schedule has")
         # nor may one hold a model file on the phone that the week wants the room of
         self.assertFalse(monthly & {e["cells"] for e in dj.dashboard_plan.plan_entries(dev)})
 

@@ -2697,7 +2697,8 @@ def send_block(key, phone, cells_file, now=None):
             if not lacks:
                 return None
         return (f"no-send window until {until:%H:%M}: model copies not on the phone: {lacks_words(lacks)}"
-                + (f" ({host_lacks_words(names, rest)})" if names else ""))
+                + (f" ({host_lacks_words(names, rest)})" if names else "")
+                + (f"; {NO_FILE}: {no_file_words([(cells_file, rows_lacking(cells_file, phone.dev))])}" if names and not rest else ""))
     gb, start = push_need(lacks)[0], no_send_start(now)
     took = (gb or 0.0) * 1e9 / send_pace(key)
     if gb and now + datetime.timedelta(seconds=took) > start:
@@ -4552,6 +4553,14 @@ def host_lacks_words(names, rest):
             + ("its rows stay out, the rest of the run goes on" if rest else "nothing of the run is left"))
 
 
+def rows_lacking(cells_file, dev=None):
+    """[{"said": words}] of the rows of a run whose model file this host has no copy of, in the words the runner has for them
+    (run_cell.lacks; not_run.file_lines reads those of a run that was made)."""
+    said = (phone_runner().lacks(c["model_id"], c["runtime"], c["opts"].get("file"), c["opts"].get("revision"), repo)
+            for c, repo in part_rows(cells_file, dev))
+    return [{"said": words} for words in said if words]
+
+
 def copy_name(copy):
     """A copy's path under models/, as the logs name it; a side build's is engines/<label>."""
     return copy.path.removeprefix(ANDROID_DEV_DIR + "/").removeprefix("models/")
@@ -5175,6 +5184,9 @@ def rows_not_run(rel_path, cells_file, platform, ident, key=None, out=None, open
         for r, v in gate_owed(rel_path, [(r, c) for r, c in zip(rows, cells) if not c["anchor"] and r["runs"][0] >= r["runs"][1]])]
     return not_run.made(rows, not_run.gate_lines(lines["GATE_DEFERRED.txt"]) + no_file + owed, not_run.skip_lines(lines["SKIPPED.txt"]),
                         out or {}, open_rows)
+
+
+NO_FILE = "left out, model file not here"       # the ledger's words before no_file_words (night_report.NOT_HERE)
 
 
 def no_file_words(lists):
@@ -6215,6 +6227,8 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
             out[st.word].append(p)
             if st.word not in (HELD_BACK, TOO_LATE):
                 skip_tonight.add(p.cells)
+            elif not dry and not host_lacks(p.cells, dev)[1]:       # nothing of it can run without a file that only a person fetches
+                no_files.append((p.cells, rows_lacking(p.cells, dev)))
             return True
         for i, p in enumerate(plan):
             cells_file, tag, kind = p.cells, p.tag, p.kind
@@ -6492,7 +6506,7 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
             reason += "".join(f"; {why}: {', '.join(names)}" for why, names in by.items())
         reason += "".join(f"; not started, {p.tag}: {info['long'][p.cells]}" for p in out[TOO_LONG])
         if no_files:
-            reason += f"; left out, model file not here: {no_file_words(no_files)}"
+            reason += f"; {NO_FILE}: {no_file_words(no_files)}"
         if came_short:
             reason += f"; rows without all their runs, due again this week: {', '.join(came_short)}"
         if no_tool:
