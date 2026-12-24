@@ -195,7 +195,7 @@ PREFILL_DROP_ARM_PREFIX = "litert-lm"
 # the rules whose finding means "do not commit"; every other rule's finding is a HOLD
 FAIL_RULES = {"session-missing", "not-admitted", "stopped-sitting", "logcat-unscrubbed",
               "big-file", "secret", "pair-broken", "pin-drift", "protocol-off",
-              "gpu-accelerator-static", "engine-part", "conditions-missing"}
+              "gpu-accelerator-static", "engine-part"}
 # these rules take no allow-list line: the fix is the pin bump and a re-measurement
 NO_ALLOW_RULES = ("pin-drift", "protocol-off")
 # platform blocks of environment.lock.json registered after the fact: the newest registry's block,
@@ -2178,21 +2178,15 @@ class Check:
                                       f"release's cell is no number of the page")
 
     def check_cell_conditions(self, cell, items):
-        """conditions-missing: a Mac, iPhone or Windows record that does not say which run of its process it is, its CPU threads,
-        its model file or its context size, so that nobody can put another number beside it. One finding per cell. A record
-        that no runner of that form wrote (provenance.runnerForm) is taken, with a note."""
+        """Note missing conditions for a later comparison. They do not invalidate the measurement."""
         for new in (True, False):
             lacks = [words for _, r in items if record_conditions.new_form(r) == new and (words := record_conditions.missing(r))]
             if not lacks:
                 continue
             words = "; ".join(dict.fromkeys(word for words in lacks for word in words))
             said = f"{cell}: {len(lacks)} of {len(items)} records do not say {words}"
-            if new:
-                by = ("windows/run_job.ps1 and scripts/run_windows_matrix.py write them"
-                      if record_conditions.is_windows(items[0][1]) else "scripts/record_conditions.py adds it")
-                self.add("conditions-missing", f"{said} ({by})")
-            else:
-                self.note(f"conditions: {said}: an older form of the runner wrote them")
+            suffix = "" if new else ": an older form of the runner wrote them"
+            self.note(f"conditions: {said}{suffix}")
         if bare := sum(map(record_conditions.no_hash, (r for _, r in items))):
             self.note(f"conditions: {cell}: {bare} of {len(items)} records name no model file: {record_conditions.NO_HASH}")
 

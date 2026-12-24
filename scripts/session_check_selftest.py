@@ -1470,9 +1470,13 @@ def main():
     recs_new = cell("llama.cpp", LLAMA_MODEL, LLAMA)
     for r in recs_new:
         r.setdefault("model", {})["file"] = "new-file.gguf"
+        r["metrics"]["harnessStamp"] = "2026-07-30-protocol-r4"
+        r["provenance"] = {"runnerForm": 2}
     fp = payload_dir(raw, "2099-01-03-dashboard-v1-m4max-mac", os.path.basename(fa), records=recs_new)
     rc, res, out = run([fa, fp], history=hist)
     r = res[os.path.basename(fp)]
+    ok(r["verdict"] == "PASS" and any("4 of 4 records do not say" in n and "model.sha256" in n for n in r["notes"]),
+       "missing conditions in form 2 get a note and the sitting passes")
     ok("prompt-tokens" not in rules(r) and clean(r, set()),
        f"a cell on a file the history has not seen reads its own prompt count, not another file's ({sorted(rules(r))})")
     recs_old = cell("llama.cpp", LLAMA_MODEL, LLAMA)

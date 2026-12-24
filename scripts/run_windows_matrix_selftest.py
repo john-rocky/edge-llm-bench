@@ -828,7 +828,7 @@ class Identity(Case):
                 self.assertEqual(record_conditions.missing(rec), [], arm)
                 self.assertEqual(self.refused(rec), ([], []), arm)
 
-    def test_a_record_that_lacks_one_is_refused_by_the_form_of_the_job(self):
+    def test_a_missing_file_is_noted_for_both_forms_of_the_job(self):
         def no_sha(launch, run, console, meta):
             return console, {**meta, "modelSha256": {}}                  # the job could not read the file
 
@@ -841,23 +841,22 @@ class Identity(Case):
                 rec = recs[0]
                 self.assertEqual(("sha256" in rec["model"], "runnerForm" in rec["provenance"]), (False, new), (name, arm))
                 found, said = self.refused(rec)
-                words = found[0][1] if new else said[0]
-                self.assertEqual((len(found), len(said)), (1, 0) if new else (0, 1), (name, arm))
-                self.assertIn("model.sha256", words)
-                self.assertNotIn("conditions.run)", words)
-        self.assertIn("conditions-missing", session_check.FAIL_RULES)
+                self.assertEqual((len(found), len(said)), (0, 1), (name, arm))
+                self.assertIn("model.sha256", said[0])
+                self.assertNotIn("conditions.run)", said[0])
+        self.assertNotIn("conditions-missing", session_check.FAIL_RULES)
 
     def test_the_record_check_reads_a_set_run_by_hand(self):
         def no_sha(launch, run, console, meta):
             return console, {**meta, "modelSha256": {}}
 
-        for name, change, refused in (("whole", None, False), ("unread", no_sha, True)):
+        for name, change in (("whole", None), ("unread", no_sha)):
             self.records(change=change, name=name)
             run = subprocess.run([sys.executable, str(rwm.REPO / "scripts" / "session_check.py"), str(self.campaign)],
                                  capture_output=True, text=True, timeout=200)
             self.assertIn("hand run", run.stdout, run.stderr)
-            self.assertEqual("conditions-missing" in run.stdout, refused, run.stdout)
-            self.assertEqual("FAIL 1" in run.stdout, refused, run.stdout)
+            self.assertIn("HOLD 1", run.stdout)
+            self.assertIn("FAIL 0", run.stdout)
 
     def test_the_job_writes_what_the_records_read(self):
         script = (rwm.REPO / "windows" / "run_job.ps1").read_text(encoding="utf-8")

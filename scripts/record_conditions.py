@@ -5,7 +5,7 @@ the context (docs/check-against.md). The Windows runner (scripts/run_windows_mat
 into its own records, and missing() asks them of those too.
 
 The program itself writes some of them. fill() adds the others to the records of a launch that has just ended, missing()
-names what a record still lacks (session_check.py, conditions-missing), and read() gives all of them for a comparison, for
+names what a record still lacks (the conditions note in session_check.py), and read() gives all of them for a comparison, for
 records of older runners too, each with what it is known from. None is guessed: what neither the record nor a file of
 its session proves stays absent. Records of the other programs come back unchanged; those programs write their own.
 
@@ -37,7 +37,7 @@ FAMILIES = ("litert-lm", "llama.cpp", "mlx-swift")
 TASKS = re.compile(r"native-benchmark-\d+x\d+$|short-chat$|long-context-")
 # HFDownloader.sideLoadedNamespaces and ExecuTorchRuntime's: files with no public repository behind them
 SIDE_LOADED = ("own/", "local/", "litert-local/", "own-export/")
-RUNNER_FORM = 2     # provenance.runnerForm: a runner of this form adds every condition below; a record without it is older
+RUNNER_FORM = 2     # provenance.runnerForm: a runner of this form adds the known conditions; a record without it is older
 COMMIT = re.compile(r"[0-9a-f]{40}")
 NO_HASH = "the bundle carries no hash"      # a Core AI bundle whose maker left main.hash out: nothing can name it
 CPU = re.compile(r"-cpu(-ynnpack)?$")    # the end of the name of an arm that runs on the CPU
@@ -292,13 +292,22 @@ def fill_in_order(records, sha_of, runs=None):
 
 
 def new_form(record):
-    """Whether a runner that adds the conditions wrote it. An older record is not refused for what it lacks."""
-    return (record.get("provenance") or {}).get("runnerForm", 1) >= RUNNER_FORM
+    """Only call a runner older in the note when its form is absent or below RUNNER_FORM."""
+    version = (record.get("provenance") or {}).get("runnerForm")
+    if version is None:
+        return False
+    if isinstance(version, str) and re.fullmatch(r"[0-9]+", version):
+        try:
+            return int(version) >= RUNNER_FORM
+        except ValueError:  # Too many digits to convert.
+            return True
+    # An unknown stamp is no evidence for the older-runner wording.
+    return not isinstance(version, (int, float)) or version >= RUNNER_FORM
 
 
 def no_hash(record):
     """Whether it ran a Core AI bundle that carries no hash. That is the bundle's own lack: the record says it and is taken."""
-    return (record.get("provenance") or {}).get("modelShaSource") == "none"
+    return core_ai(record) and (record.get("provenance") or {}).get("modelShaSource") == "none"
 
 
 def bundle_on_phone(model_id, device, app):

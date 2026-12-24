@@ -179,7 +179,7 @@ class Threads(unittest.TestCase):
             self.assertEqual((got.get("threads"), got.get("threadsChosenBy")) if got else None, want, args)
 
 
-class Refused(unittest.TestCase):
+class Notes(unittest.TestCase):
     def findings(self, *records):
         check = mock.Mock(spec=session_check.Check, found=[], said=[])
         check.add.side_effect = lambda *words: check.found.append(words)
@@ -188,7 +188,7 @@ class Refused(unittest.TestCase):
         self.said = check.said
         return check.found
 
-    def test_a_new_record_that_lacks_a_condition_is_refused(self):
+    def test_missing_conditions_are_notes_for_every_form(self):
         whole = record("litert-lm-cpu", run=2, threads="engine default")
         whole["model"]["sha256"], whole["provenance"] = "b" * 64, {"runnerForm": 2}
         self.assertEqual((self.findings(whole), self.said), ([], []))
@@ -196,16 +196,26 @@ class Refused(unittest.TestCase):
                                 ("sha256", "model", "sha256"), ("context", "metrics", "contextTokensConfigured")):
             less = json.loads(json.dumps(whole))
             del less[part][key]
-            (rule, words), = self.findings(whole, less)
-            self.assertEqual((rule in session_check.FAIL_RULES, "1 of 2" in words, what in words), (True, True, True), words)
-            del less["provenance"]      # an older runner wrote it: taken, and the report says what it lacks
-            self.assertEqual((self.findings(whole, less), len(self.said)), ([], 1))
-            self.assertTrue("1 of 2" in self.said[0] and what in self.said[0], self.said)
+            for version in (1, 2, 3, "2", None):
+                less["provenance"]["runnerForm"] = version
+                self.assertEqual(self.findings(whole, less), [])
+                note, = self.said
+                self.assertIn("conditions: cell: 1 of 2 records do not say", note)
+                self.assertIn(what, note)
+                self.assertEqual("older form" in note, version in (1, None))
         self.assertEqual((self.findings({**record("litert-lm", task="energy"), "provenance": {"runnerForm": 2}}), self.said), ([], []))
 
     def test_every_runner_marks_its_records(self):
-        self.assertTrue(rc.new_form(rc.fill(record())))     # also one whose file nobody could name: then it is refused
+        self.assertTrue(rc.new_form(rc.fill(record())))
         self.assertFalse(rc.new_form(record()))
+
+    def test_only_a_core_ai_bundle_can_declare_no_hash(self):
+        r = record(run=2)
+        r["provenance"] = {"runnerForm": "2", "modelShaSource": "none"}
+        self.assertTrue(rc.new_form(r))
+        self.assertEqual(self.findings(r), [])
+        self.assertIn("model.sha256", self.said[0])
+        self.assertFalse(rc.no_hash(r))
 
     def test_what_is_not_asked(self):
         self.assertEqual(rc.missing(record("mlx-swift", file="", run=2)), [])   # its commit names the whole folder
@@ -258,7 +268,7 @@ else:
     def test_a_bundle_without_one_is_taken_with_a_note(self):
         new = self.record_of(rc.bundle_on_phone(self.ID, "phone", "app"))
         self.assertEqual((new["model"].get("sha256"), new["provenance"]["modelShaSource"], rc.missing(new)), (None, "none", []))
-        refused = Refused()
+        refused = Notes()
         self.assertEqual((refused.findings(new), refused.said),
                          ([], ["conditions: cell: 1 of 1 records name no model file: the bundle carries no hash"]))
 

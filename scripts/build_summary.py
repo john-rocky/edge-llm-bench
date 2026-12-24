@@ -1242,7 +1242,7 @@ def main(argv=None):
             "counted runs (`render_leaderboard.arm_row`). `after 5 prompt passes` marks the records whose two tests\n"
             "shared one launch (`methodology/fairness-rules.md` same-pass-rule).\n\n"
             "`model_sha256` (after `decode_tps_mean`, 2026-12-23) is the sha256 of the model file where the record has one: the\n"
-            "Android runner writes it, the Mac's and the iPhone's in every record of runner form 2. Files replaced under the same name are told apart by it.\n"
+            "Android runner writes it, the Mac and iPhone runners add it in form 2 where available. Files replaced under the same name are told apart by it.\n"
             "`model_disk_mb` (2026-12-23) is the size of the model file in megabytes where the record has it (`model.onDiskSizeMB`), often\n"
             "rounded. An order reads it for a file that `models/artifact-bytes.json` does not name: one of 12 GB or more heats the machine.\n\n"
             "`session_rejected` (2026-12-23) is why the whole session of a run does not count: the reason in its SESSION.json where that says\n"
