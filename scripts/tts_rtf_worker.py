@@ -14,6 +14,7 @@ clock around load and synthesis. Nothing here touches the model code.
       --threads 8 --out-wav X.wav --out-json X.json
 """
 import argparse
+from engine_settings import settings
 import importlib.util
 import json
 import os
@@ -45,20 +46,20 @@ def main():
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
 
+    plan = settings("speech", args)
     t_load0 = time.monotonic()
-    pipeline = mod.Qwen3TtsPipeline(args.model_dir, talker_file=args.talker_file,
-                                    num_threads=args.threads)
+    pipeline = mod.Qwen3TtsPipeline(args.model_dir, **plan.load)
     load_s = time.monotonic() - t_load0
     speaker_path = args.speaker or os.path.join(args.model_dir, "voices", "demo_speaker.npy")
     speaker = np.load(speaker_path)
 
     t0 = time.monotonic()
-    result = pipeline.synthesize(args.text, speaker, language=args.language,
-                                 do_sample=not args.greedy, seed=args.seed)
+    result = pipeline.synthesize(args.text, speaker, **plan.options)
     synth_s = time.monotonic() - t0
     soundfile.write(args.out_wav, result.waveform, result.sample_rate, subtype="PCM_16")  # 24 kHz PCM16: the repo keeps the audio (~0.5 MB per 10 s)
     audio_s = len(result.waveform) / result.sample_rate
     out = {
+        "engineSettings": plan.record,
         "loadSeconds": round(load_s, 3),
         "synthesisSeconds": round(synth_s, 3),
         "audioSeconds": round(audio_s, 3),

@@ -154,7 +154,9 @@ def bring_logs(logs_remote: str, logs_local: pathlib.Path, names_log: pathlib.Pa
 
 def request_file(row: rwm.WinRow, plan: rwm.Plan) -> bytes:
     """The body a llama-server row sends, as the job folder holds it (requests\\<row>.json)."""
-    return json.dumps(rwm.server_request(row, plan.models[rwm.model_key(row)][0].name), ensure_ascii=False).encode("utf-8")
+    choice = plan.choices.get(row.index)
+    body = choice.options if choice else rwm.server_request(row, plan.models[rwm.model_key(row)][0].name)
+    return json.dumps(body, ensure_ascii=False).encode("utf-8")
 
 
 def check_kept_runs(plan: rwm.Plan, logs_remote: str, job_remote: str) -> None:
@@ -272,7 +274,11 @@ def job_for_host(plan: rwm.Plan, root_dir: str, litert_label: str = "") -> dict:
         job["runTimeoutSeconds"] = run_timeout()
     for launch in job["launches"]:
         if vk and launch["tool"].partition("@")[0] == "llama-gpu":       # whichever release of it (beside=)
-            launch["env"] = {"GGML_VK_VISIBLE_DEVICES": vk}
+            adapter = rwm.settings("adapter", visible=vk)
+            launch["env"] = adapter.env
+            for row in plan.rows:
+                if row.stem == launch["stem"] and row.index in plan.choices:
+                    plan.choices[row.index].record.update(adapter.record)
         if "--backend=npu" in launch["args"]:
             # the Intel dispatch loads OpenVINO from PATH (Google's page: setupvars.ps1)
             folder = openvino_dir(launch["tool"].partition("@")[2] or litert_label) or "openvino"

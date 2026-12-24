@@ -614,7 +614,8 @@ def plan(cells_file, device_id, campaign, args):
                     and bool(opts.get("turns") or opts.get("pair") in links))
         model_cmd = run_cell.side_model_path(engine_dir, model_dev) if own_link else model_dev
         try:
-            env = run_cell.launch_env(engine_dir, opts.get("backend"), rt, dev["identifier"])
+            environment = run_cell.settings("android-env", run_cell, engine_dir, opts.get("backend"), rt, dev["identifier"])
+            env, choices = environment.command, environment.record
         except run_cell.NoScriptSettings as exc:
             print(f"{run_campaign.cell_id(cell)}: {exc}", file=sys.stderr)
             skips.append((cell, "engine-build-without-script-settings", None))
@@ -623,6 +624,8 @@ def plan(cells_file, device_id, campaign, args):
         # cores leaves
         mask = (dev["cpuMask"] if opts.get("pair") or opts.get("turns")
                 else run_cell.phone_settings.cpu_mask(rt, dev["identifier"], dev["cpuMask"]))
+        if mask:
+            choices["taskset"] = mask
         err_file = None
         et = listed = None
         two_launch = run_cell.llama_bench_two_launch(rt, cell["task"])
@@ -639,26 +642,23 @@ def plan(cells_file, device_id, campaign, args):
                 skips.append((cell, "executorch-model-not-on-this-host", None))
                 continue
             tokenizer_dev, rendered_dev = run_cell.executorch_device_paths(model_dev, cell["task"])
-            prompt_arg = (f"--prompt_file={rendered_dev}" if et["runner"] == "llama_main"
-                          else f'--prompt="$(cat {prompt_dev})"')
-            core = (f"./{binname} --model_path={model_dev} --tokenizer_path={tokenizer_dev} "
-                    + (f"--prefill_tokens={et['native'][0]} --decode_tokens={et['native'][1]}" if et["native"] else
-                       f"{prompt_arg} --temperature=0 --max_new_tokens={max_tokens or budget}")
-                    + run_cell.executorch_threads_flag(opts.get("backend"))
-                    + (run_cell.own_pass_flags(rt, opts.get("backend")) if two_pass else ""))
+            command = run_cell.settings("ddp-et", run_cell, model_dev, cell["task"], prompt_dev, binname, et,
+                                        max_tokens or budget, opts.get("backend"), two_pass)
+            core = command.command
+            choices.update(command.record)
             ctx_note = ctx or "export-fixed"
             err_file = run_cell.EXECUTORCH_STDERR
         elif two_launch:
-            core, binname, sampler, ctx_note = run_cell.engine_command(
-                rt, opts.get("backend"), model_dev, cell["task"],
-                prompt_dev, budget, max_tokens, ctx, engine_dir=engine_dir, bench_phase="prefill")
-            core2, _, _, _ = run_cell.engine_command(
-                rt, opts.get("backend"), model_dev, cell["task"],
-                prompt_dev, budget, max_tokens, ctx, engine_dir=engine_dir, bench_phase="decode")
+            phases = [run_cell.settings("android", run_cell, rt, opts.get("backend"), model_dev, cell["task"],
+                                        prompt_dev, budget, max_tokens, ctx, engine_dir=engine_dir, bench_phase=phase)
+                      for phase in ("prefill", "decode")]
+            core, binname, sampler, ctx_note = phases[0].command
+            core2 = phases[1].command[0]
+            choices.update(run_cell.settings("phases", phases).record)
         else:
             # without a second build on the unit a row-level LiteRT-LM side build reads the flat model path
             full, binname, sampler = run_campaign.planned_command(cell, own_link=own_link,
-                                                                  flat_build=tag if rt == "litert-lm" else None)
+                                                                  flat_build=tag if rt == "litert-lm" else None, record=choices)
             head = f"cd {run_cell.start_dir(env)} && {env} "
             affinity = f"taskset {run_cell.CPU_MASK} " if run_cell.CPU_MASK else ""
             if not full.startswith(head + affinity):
@@ -745,7 +745,7 @@ def plan(cells_file, device_id, campaign, args):
                              "bytes": os.path.getsize(prompt_local), "sha256": psha, "device": prompt_dev,
                              "object": f"{INPUTS}/prompts/{psha}/{cell['task']}.txt"})
             if two_pass and rt == "llama.cpp":
-                for local, device in run_cell.two_pass_files(cell["task"], model_dev).values():
+                for local, device in run_cell.two_pass_files(cell["task"], model_dev, choices).values():
                     fsha, name = sha256_file(local), os.path.basename(device)
                     push.append({"kind": "prompt", "name": name, "local": local, "bytes": os.path.getsize(local),
                                  "sha256": fsha, "device": device, "object": f"{INPUTS}/prompts/{fsha}/{name}"})
@@ -797,7 +797,7 @@ def plan(cells_file, device_id, campaign, args):
             **({"regime": regime} if regime == "warm" else {}),
             "twoLaunch": two_launch, "byFile": by_file, "expectSeconds": [round(x, 1) for x in expect],
             **({"errFile": err_file} if err_file else {}),
-            "binname": binname, "sampler": sampler, "command": core,
+            "engineSettings": choices, "binname": binname, "sampler": sampler, "command": core,
             **({"command2": core2} if core2 else {}), "env": env, "mask": mask,
             "runs": runs, "cooldown": cooldown, "perRunTimeout": per_run, "cpucapWait": dev["cpucapWait"],
             "executionTimeout": job_timeout, "deviceId": device_id, "deviceKey": key,

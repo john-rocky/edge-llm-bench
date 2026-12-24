@@ -145,6 +145,10 @@ def read(row, console: str, file: str, passes: int, pin: dict, adapter_substr: s
         cond["weightCache"] = head["weight_cache"]
     if runs and "engineSettings" in runs[0]:
         cond["engineSettings"] = runs[0]["engineSettings"]
+        if row.adapter:
+            from run_windows_matrix import ADAPTERS
+            from engine_settings import settings
+            cond["engineSettings"].update(settings("adapter", ADAPTERS[row.adapter]["preference"]).record)
     if source:
         cond["contextReadFrom"] = source
     if row.backend == "cpu":

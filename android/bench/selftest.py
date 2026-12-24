@@ -946,6 +946,8 @@ CPU_LLAMA_KEYS = {
 }
 for _keys in CPU_LLAMA_KEYS.values():  # and what the command says of a second model (run_cell.GUESSING_OFF)
     _keys.insert(_keys.index("conditions.exitCode"), "conditions.speculativeDecoding")
+    _keys.insert(_keys.index("conditions.iterationIndex" if "conditions.iterationIndex" in _keys else "metrics.promptTokensPerSecond"),
+                 "conditions.engineSettings")
 
 
 def key_layout(rec):

@@ -28,6 +28,7 @@ Environment:
   ASR_NUM_THREADS / ASR_OVERLAP_RATIO / ASR_TEXT_MERGER  protocol overrides (4 / 0.4 / timestamp)
 """
 import argparse
+from engine_settings import settings
 import datetime as dt
 import glob
 import json
@@ -107,11 +108,10 @@ def one_run(args, ctx, cell, run_idx, log):
     serial = args.serial
     slug = cell["slug"]
     remote_model = f"{DEV_DIR}/models/{cell['file']}"
+    plan = settings("asr", cell["backend"], ctx)
     cmd = (f"cd {DEV_DIR}/bin && export LD_LIBRARY_PATH={DEV_DIR}/bin && echo T0=$EPOCHREALTIME && "
            f"./asr_runner --model_name {cell['model_name']} --metadata_path {DEV_DIR}/bin/model_metadata.json "
-           f"--model_path {remote_model} --cache_dir {DEV_DIR}/models --backend {cell['backend']} "
-           f"--num_threads {ctx['num_threads']} --overlap_ratio {ctx['overlap_ratio']} "
-           f"--text_merger_type {ctx['text_merger']} --audio_path {DEV_DIR}/audio/{ctx['stream_name']} 2>&1; "
+           f"--model_path {remote_model} --cache_dir {DEV_DIR}/models {' '.join(plan.args)} --audio_path {DEV_DIR}/audio/{ctx['stream_name']} 2>&1; "
            f"echo; echo EXIT=$? T1=$EPOCHREALTIME")
     before = wait_nominal(serial, log)
     events, lock = [], threading.Lock()
@@ -252,7 +252,7 @@ def one_run(args, ctx, cell, run_idx, log):
         "task": cell["task"],
         "device": dict(ctx["device"], batteryState=before["batteryState"], batteryLevel=before["batteryLevel"],
                        cpuMaxFreqKHz=before["cpuMaxFreqKHz"], cpuFreqCapped=before["cpuFreqCapped"]),
-        "conditions": {"asrChunkMilliseconds": cell["chunk_ms"], "asrOverlapRatio": ctx["overlap_ratio"],
+        "conditions": {"engineSettings": plan.record,"asrChunkMilliseconds": cell["chunk_ms"], "asrOverlapRatio": ctx["overlap_ratio"],
                        "asrTextMerger": ctx["text_merger"], "asrNumThreads": ctx["num_threads"],
                        "gpuPrecision": "fp32 (AsrEngine sets GpuOptions::Precision::kFp32)" if cell["backend"] == "gpu" else None,
                        "sampler": "engine default (ASR decoders are deterministic)",

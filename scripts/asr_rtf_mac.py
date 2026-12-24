@@ -34,6 +34,7 @@ Environment:
                    (defaults 4 / 0.4 / timestamp = the runner's own defaults)
 """
 import argparse
+from engine_settings import settings
 import datetime as dt
 import glob
 import hashlib
@@ -198,15 +199,13 @@ LOG_TS = re.compile(r"^[IWEF]\d{4} \d\d:\d\d:(\d+\.\d+)")
 
 def one_run(args, ctx, run_idx):
     runner_dir, model_dir = ctx["runner_dir"], ctx["model_dir"]
+    plan = settings("asr", args.backend, ctx)
     cmd = [os.path.join(runner_dir, "asr_runner"),
            "--model_name", ctx["model_name"],
            "--metadata_path", os.path.join(runner_dir, "model_metadata.json"),
            "--model_path", ctx["model_path"],
            "--cache_dir", model_dir,
-           "--backend", args.backend,
-           "--num_threads", str(ctx["num_threads"]),
-           "--overlap_ratio", str(ctx["overlap_ratio"]),
-           "--text_merger_type", ctx["text_merger"],
+           *plan.args,
            "--audio_path", ctx["stream_path"]]
     env = dict(os.environ, DYLD_LIBRARY_PATH=runner_dir)
     host = host_snapshot()
@@ -317,7 +316,7 @@ def one_run(args, ctx, run_idx):
         "modelRevision": ctx["model_revision"],
         "task": args.task,
         "device": ctx["device"],
-        "conditions": {
+        "conditions": {"engineSettings": plan.record,
             "asrChunkMilliseconds": ctx["chunk_ms"], "asrOverlapRatio": ctx["overlap_ratio"],
             "asrTextMerger": ctx["text_merger"], "asrNumThreads": ctx["num_threads"],
             "gpuPrecision": "fp32 (AsrEngine sets GpuOptions::Precision::kFp32)" if args.backend == "gpu" else None,

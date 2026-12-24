@@ -204,13 +204,9 @@ def run(args):
 
     mask = rc.phone_settings.cpu_mask(args.runtime, dev.get("modelIdentifier"), rc.CPU_MASK)
     taskset = f"taskset {mask} " if mask else ""
-    dev_cmd = (f"cd {rc.DEV_DIR} && LD_LIBRARY_PATH=. {taskset}"
-               f"./litert_lm_endurance_main --backend={args.backend} "
-               f"--model_path={model_dev} --prompts_file={prompts_dev} "
-               f"--minutes={minutes} --turn_cap={cap} "
-               f"--context_tokens={context_tokens} "
-               f"--stall_seconds={STALL_SECONDS} --turn_seconds={TURN_SECONDS} "
-               f"2>{rc.DEV_DIR}/endurance_err.txt")
+    plan = rc.settings("endurance", args.backend, model_dev, prompts_dev, minutes, cap, context_tokens,
+                       STALL_SECONDS, TURN_SECONDS, mask)
+    dev_cmd = f"cd {rc.DEV_DIR} && LD_LIBRARY_PATH=. {taskset}{' '.join(plan.args)} 2>{rc.DEV_DIR}/endurance_err.txt"
     deadline = time.time() + minutes * 60 + max(args.timeout, 1500)
 
     sampler = ThermalSampler(args.serial)
@@ -360,6 +356,7 @@ def run(args):
                    "batteryState": batt0["batteryState"],
                    "batteryLevelFinal": batt1["batteryLevel"]},
         "conditions": {
+            "engineSettings": plan.record,
             "sampler": "topK40/topP0.9/temp0.7 (driver-set; endurance protocol)",
             "cpuAffinity": f"taskset {mask}" if mask else "none",
             "contextTokens": context_tokens,

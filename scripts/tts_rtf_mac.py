@@ -229,6 +229,7 @@ def one_run(args, ctx, run_idx):
         "task": args.task,
         "device": ctx["device"],
         "conditions": {
+            **({"engineSettings": w["engineSettings"]} if "engineSettings" in w else {}),
             "ttsText": ctx["text"], "ttsLanguage": ctx["language"], "ttsWords": len(ctx["text"].split()),
             "ttsVoice": "voices/demo_speaker.npy (the repo's bundled x-vector)",
             "ttsSampler": f"sampling top-k 50, temperature 0.9, repetition penalty 1.05 (pipeline defaults), seed {ctx['seed']}",

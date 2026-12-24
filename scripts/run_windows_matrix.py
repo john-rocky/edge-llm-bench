@@ -49,6 +49,7 @@ for _p in (REPO / "scripts", REPO / "android" / "bench"):
     if str(_p) not in sys.path:
         sys.path.insert(0, str(_p))
 
+from engine_settings import settings  # noqa: E402
 import bench_common  # noqa: E402
 import model_bits  # noqa: E402
 import parsers  # noqa: E402
@@ -267,6 +268,7 @@ class Plan:
     job: dict
     passes: int = TEXT_PASSES  # of every text launch of the job
     native_passes: int = NATIVE_PASSES  # of every native-benchmark launch of the job, 4 or 5
+    choices: dict = dataclasses.field(default_factory=dict, init=False)
     package: dict = dataclasses.field(default_factory=dict)  # the pin of Google's package that engine=package rows run
 
 
@@ -488,64 +490,8 @@ def task_budget(task: str) -> int:
 
 def lab_args(row: WinRow, model_filename: str, budget: int | None, gpu_substr: str = GPU_SUBSTR,
              bench_phase: str | None = None, passes: int = TEXT_PASSES, native_passes: int = NATIVE_PASSES) -> list:
-    """run_cell.engine_command's argv for a Windows row, less Android-specific flags. The CUDA row takes the GPU
-    row's line (every layer on the device, flash attention on): the --device it names is an Android device and is
-    dropped here, and each release asset loads one GPU backend, so both GPU rows run the same words on their own asset.
-    bench_phase names one launch of a llama-bench run; its GPU launches get their own asset's --device back
-    (LLAMA_BENCH_DEVICE), which their JSON then states."""
-    cmd = run_cell.engine_command(
-        row.runtime,
-        ("gpu" if row.backend == "cuda" else row.backend) or None,
-        f"{{model:{model_filename}}}",
-        row.task,
-        f"{{job}}\\prompts\\{row.task}.txt",
-        budget,
-        None,
-        row.ctx or None,
-        engine_dir="E",
-        side_threads=CPU_THREADS_DROPPED,
-        ynnpack=row.ynnpack or None,
-        bench_phase=bench_phase,
-        regime=row.regime,
-    )[0]
-    for shell, dos in THINKING_WORDS.items():
-        cmd = cmd.replace(shell, dos)
-    words, out = cmd.split()[1:], []
-    while words:
-        word = words.pop(0)
-        if row.runtime == "llama.cpp" and (word in ANDROID_FLAGS or word == "-lv" and not row.backend):
-            words.pop(0)    # on the CPU -lv comes from BENCH_LLAMA_LENGTHS, a switch for the phones
-        else:
-            out.append(word)
-    if row.native and row.regime == "warm":
-        out = [f"--num_iterations={native_passes}" if w.startswith("--num_iterations=") else w for w in out]
-    if row.two_launch:  # said out loud, whatever number of repetitions the phones' command line has
-        while "-r" in out:
-            del out[out.index("-r"):out.index("-r") + 2]
-        out += ["-r", str(native_passes)]
-    if row.two_launch and row.backend:
-        out += ["--device", LLAMA_BENCH_DEVICE[row.backend]]
-    if row.cpu_threads or row.threads and row.runtime == "litert-lm":
-        out.append(f"--num_cpu_threads={row.asked_threads()}")
-    elif row.two_launch and row.threads:  # each of the two launches takes one count
-        out += ["-t", str(row.asked_threads(bench_phase))]
-    elif row.threads:
-        out += ["-t", str(row.threads), "-tb", str(row.asked_threads("prefill"))]
-    if (row.runtime, row.backend) == ("litert-lm", "gpu"):
-        # the flag reaches no adapter choice at this tag (ADAPTERS); each row still names the GPU it asks for
-        out.append(f"--preferred_device_substr={ADAPTERS[row.adapter]['substr'] if row.adapter else gpu_substr}")
-    if row.arm == "litert-lm-npu":
-        # run_cell's NPU line carries a Qualcomm setting and a phone's dispatch dir: on the Intel dispatch the
-        # engine's defaults (Google's page runs none of its NPU flags), the dispatch DLL beside the tool, and the
-        # two iterations of the cpu / gpu rows, so that all three arms read the same regimes
-        out = [w for w in out if not w.startswith(("--use_hw_cache_update_for_npu=", "--litert_dispatch_lib_dir="))]
-        out += ["--litert_dispatch_lib_dir={tool_dir}", "--num_iterations=2", "--use_session=false"]
-    if row.runtime == "litert-lm" and not row.native:
-        out[out.index("--num_iterations=2")] = f"--num_iterations={passes}"
-    for a in out:
-        if a not in THINKING_WORDS.values() and UNSAFE & set(a):
-            raise ValueError(f"{row.stem}: {a!r} contains a cmd.exe metacharacter")
-    return out
+    return settings("windows", sys.modules[__name__], row, model_filename, budget, gpu_substr,
+                    bench_phase, passes, native_passes).args
 
 
 PASS_STAMP = {2: "+two-pass", 3: "+three-pass", 4: "+four-pass", 5: "+five-pass"}
@@ -558,22 +504,7 @@ def pass_stamp(row: WinRow, passes: int) -> str:
 
 
 def server_args(args: list, ctx_checkpoints: int | None = None) -> list:
-    """The llama-server words of a text row, from its llama-cli words (lab_args): every setting stays, the prompt file, the
-    single turn and the template switch go into the request (server_request). Added: the flags the phones' server has too
-    (parsers.LLAMA_SERVER_FLAGS: one slot as in llama-cli, no reuse of a prompt, no checkpoints of the cache inside the
-    prompt), and a port the system picks, named in the server's log. ctx_checkpoints: another number of them, to measure
-    what they cost (llama.cpp's own default is 32)."""
-    out, words = [], list(args)
-    while words:
-        word = words.pop(0)
-        if word in ("-f", "--chat-template-kwargs"):
-            words.pop(0)
-        elif word != "-st":
-            out.append(word)
-    flags = parsers.LLAMA_SERVER_FLAGS.split()
-    if ctx_checkpoints is not None:
-        flags[flags.index("--ctx-checkpoints") + 1] = str(ctx_checkpoints)
-    return [*out, *flags, "--host", "127.0.0.1", "--port", "0"]
+    return settings("windows-server", sys.modules[__name__], args, ctx_checkpoints).args
 
 
 def server_request(row: WinRow, model_filename: str) -> dict:
@@ -684,6 +615,7 @@ def plan_job(cells_files: list, campaign: str, pins: dict, model_specs: dict,
         ordered = in_turn(rows)
         rows, turns = [row for row, _ in ordered], {row.row_id: turn for row, turn in ordered if turn}
     models, labels, links = {}, {}, {}
+    choices = {}
     launches = {row.index: [] for row in rows}
     for row in rows:
         key = model_key(row)
@@ -702,6 +634,9 @@ def plan_job(cells_files: list, campaign: str, pins: dict, model_specs: dict,
             if not pins[labels[row.tool]].get("llama_bench_files"):
                 raise ValueError(f"windows/engine-pins.json: {labels[row.tool]} lists no llama_bench_files, so a "
                                  f"{row.task} record could not name its llama-bench")
+            phases = {phase: settings("windows", sys.modules[__name__], row, name, None, GPU_SUBSTR,
+                                      phase, passes, native_passes) for phase, _ in row.run_logs(1)}
+            choices[row.index] = settings("phases", list(phases.values()))
             for run_idx in range(1, row.runs + 1):
                 for phase, log in row.run_logs(run_idx):
                     launches[row.index].append({
@@ -710,7 +645,7 @@ def plan_job(cells_files: list, campaign: str, pins: dict, model_specs: dict,
                         "tool": row.tool,
                         "exe": LLAMA_BENCH_EXE,
                         "runs": 1,
-                        "args": lab_args(row, name, None, bench_phase=phase, native_passes=native_passes),
+                        "args": phases[phase].args,
                     })
             continue
         budget = None if row.native else task_budget(row.task)
@@ -718,24 +653,31 @@ def plan_job(cells_files: list, campaign: str, pins: dict, model_specs: dict,
             launch = {"id": row.row_id, "stem": row.stem, "runs": row.runs, **windows_package.launch(
                 row, models[key][0].name, budget, native_passes if row.native else passes, package)}
             if row.adapter:
-                launch["gpuPreference"] = ADAPTERS[row.adapter]["preference"]
+                adapter = settings("adapter", ADAPTERS[row.adapter]["preference"])
+                launch["gpuPreference"] = adapter.record["GpuPreference"]
             if row.row_id in turns:
                 launch["turn"] = turns[row.row_id]
             launches[row.index].append(launch)
             continue
+        choice = settings("windows", sys.modules[__name__], row, name, budget, GPU_SUBSTR, None, passes, native_passes)
         launch = {
             "id": row.row_id,
             "stem": row.stem,
             "tool": row.tool,
             "runs": row.runs,
-            "args": lab_args(row, name, budget, passes=passes, native_passes=native_passes),
+            "args": choice.args,
         }
         if row.server:
             if not pins[labels[row.tool]].get("llama_server_files"):
                 raise ValueError(f"windows/engine-pins.json: {labels[row.tool]} lists no llama_server_files, so a "
                                  f"{row.task} record could not name its llama-server")
             # the executor writes the request's file (write_job), run_job.ps1 sends it `passes` times
-            launch.update(exe=LLAMA_SERVER_EXE, args=server_args(launch["args"], ctx_checkpoints), passes=passes,
+            choice = settings("windows-server", sys.modules[__name__], choice.args, ctx_checkpoints)
+            body = settings("request", "matrix", prompt_file(row.task).read_text(encoding="utf-8"),
+                            thinking=run_cell.thinking(name))
+            choice.record.update(body.record)
+            choice.options = body.options
+            launch.update(exe=LLAMA_SERVER_EXE, args=choice.args, passes=passes,
                           request=f"requests\\{row.row_id}.json")
         if (row.runtime, row.backend) == ("litert-lm", "gpu"):
             # run_job.ps1: the adapter the run asks for ("" = the engine's own choice), the per-app preference that
@@ -743,7 +685,10 @@ def plan_job(cells_files: list, campaign: str, pins: dict, model_specs: dict,
             # in their names, so the job removes them when the adapter changes)
             launch.update(adapter=row.adapter, modelFile=name)
             if row.adapter:
-                launch["gpuPreference"] = ADAPTERS[row.adapter]["preference"]
+                adapter = settings("adapter", ADAPTERS[row.adapter]["preference"])
+                launch["gpuPreference"] = adapter.record["GpuPreference"]
+                choice.record.update(adapter.record)
+        choices[row.index] = choice
         if row.row_id in turns:
             launch["turn"] = turns[row.row_id]
         launches[row.index].append(launch)
@@ -754,7 +699,9 @@ def plan_job(cells_files: list, campaign: str, pins: dict, model_specs: dict,
         "engines": {t: pins[lb]["artifact"] for t, lb in labels.items()},
         "launches": releases_in_turn(rows, launches),
     }
-    return Plan(rows, models, labels, job, passes, native_passes, package)
+    plan = Plan(rows, models, labels, job, passes, native_passes, package)
+    plan.choices = choices
+    return plan
 
 
 def read_json(path: pathlib.Path) -> dict:
@@ -1327,6 +1274,7 @@ def write_native_records(row: WinRow, campaign_dir: pathlib.Path, log_rel: str, 
             metrics["memoryPeakResidentMB"] = max(peaks) / 2**20
         run_name = f"{row.row_id}_run{run_idx}" if row.two_launch else launches[0]["name"]
         cond = {
+            **common.get("settings", {}),
             "sampler": parsers.LLAMA_BENCH_SAMPLER if row.two_launch else "engine-default",
             **thread_fields(row, launches),
             **fields,
@@ -1433,6 +1381,8 @@ def write_records(plan: Plan, campaign_dir: pathlib.Path, invocation: str, *,
     for row in plan.rows:
         path, size = plan.models[model_key(row)]
         read = (model_shas or {}).get(path.name)
+        choice = plan.choices.get(row.index)
+        chosen = {"engineSettings": choice.record} if choice else {}
         quant = catalog_quantization(row.runtime, row.model_id, extra_catalog, path.name)
         if row.package:
             build = f"{plan.package['artifact']} ({plan.package['label']})"
@@ -1465,7 +1415,7 @@ def write_records(plan: Plan, campaign_dir: pathlib.Path, invocation: str, *,
         if row.native:
             model = {"id": row.model_id, "quantization": quant, "file": path.name, "onDiskSizeBytes": size}
             ran, good = write_native_records(row, campaign_dir, f"{log_subdir}/{invocation}", {
-                "engineVersion": version, "engineArtifact": artifact, "model": model, "device": device, "device_sha": read,
+                "settings": chosen, "engineVersion": version, "engineArtifact": artifact, "model": model, "device": device, "device_sha": read,
             }, build, harness, built, stamp, plan.native_passes, plan.package)
             clean, total = clean + good, total + ran
             continue
@@ -1529,7 +1479,7 @@ def write_records(plan: Plan, campaign_dir: pathlib.Path, invocation: str, *,
                         metrics["startToFirstTextFromLogMS"] = first_word["startToFirstTextFromLogMS"]
                     pflags = list(flags)
                     cond = {
-                        **checks,
+                        **chosen, **checks,
                         "sampler": "engine-default" if paired else LLAMA_SAMPLER,
                         "threads": checks["threads"] if row.package else engine_threads(console),
                         "contextTokens": row.ctx or (

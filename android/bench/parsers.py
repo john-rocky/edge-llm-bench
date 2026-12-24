@@ -545,13 +545,8 @@ def llama_server_request(prompt, thinking=None, stream=True, top_1=False):
     they are llama-cli's: neither tool names them in the request, and both take what no flag names from the model file. top_1 puts
     LLAMA_GREEDY_FLAGS' three values into the request besides. stream=False asks for one JSON answer instead of the events
     llama-cli reads."""
-    for _ in range(2):
-        prompt = prompt[:-1] if prompt.endswith("\n") else prompt
-    body = {"messages": [{"role": "user", "content": prompt}], "stream": stream, "timings_per_token": stream,
-            "cache_prompt": False, **({"temperature": 0, "top_k": 1, "repeat_penalty": 1.0} if top_1 else {})}
-    if thinking is not None:
-        body["chat_template_kwargs"] = {"enable_thinking": thinking}
-    return body
+    from engine_settings import settings
+    return settings("request", "matrix", prompt, thinking=thinking, stream=stream, top_1=top_1).options
 
 
 def llama_server_http(body):

@@ -704,7 +704,7 @@ def records_for_execution(job, exec_dir, out_dir, meta):
             "device": {**dev, "batteryLevel": batt["batteryLevel"], "batteryState": batt["batteryState"],
                        **({"serialSha256": props["ro.serialnoSha256"]} if props.get("ro.serialnoSha256") else {}),
                        "ddp": ddp_device},
-            "conditions": {"sampler": sampler,
+            "conditions": {"sampler": sampler, **({"engineSettings": job["engineSettings"]} if "engineSettings" in job else {}),
                            "cpuAffinity": f"taskset {job['mask']}" if job["mask"] else "none",
                            "cpuSetupForm": run_cell.CPU_SETUP_FORM,
                            **({} if two_launch else {"engineCommand": shown_cmd if engine_dir else shown_bare}),  # as run_cell
