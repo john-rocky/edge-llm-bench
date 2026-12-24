@@ -74,6 +74,8 @@ Sources/
 
 Adding a new runtime is a single new file under `Runtimes/`: implement `LLMRuntime`, then list its `RuntimeKind` case in the picker. The runner doesn't need to change.
 
+List the settings you pass in [the settings table](../../methodology/engine-settings.tsv), record them in `conditions.engineSettings` and run `python3 -B scripts/test_engine_settings.py --renew` from the repository root.
+
 ## Adding a model
 
 Edit `Models/ModelCatalog.swift` and append a `ModelInfo`. The MLX runtime only requires the HuggingFace `id` to be a valid `mlx-community/...` repo; everything else is metadata for the UI and result row.

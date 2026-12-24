@@ -1411,6 +1411,10 @@ ExecuTorch.
 
 And LiteRT-LM on the Galaxy S26's NPU and two cells at 1,024 / 256 run builds of the main branch, not of a release.
 
+#### What we pass to the engine
+
+[The settings table](engine-settings.tsv) lists the choices our tools make that can change speed, time to first word, memory use or the answer. We leave out file names and paths, required inputs such as prompts, options used only to print or time a run, and choices left to the model or engine. Python tools get the arguments and the values for `conditions.engineSettings` from [one function](../scripts/engine_settings.py). When two launches use different values, the record lists them in launch order, with `null` for a setting omitted from one launch. Values reported by the engine stay in their own fields. If the object is missing, we do not know what the tool passed. The summary stops if a name in that object is missing from the table.
+
 ### 16.9 Versions: official releases, named in our files of pins
 
 - This holds on every device and place of compute. The build of an engine is named in our files of pins:
