@@ -1,6 +1,6 @@
 # edge-llm-bench
 
-A neutral, reproducible benchmark harness for local LLM engines on real devices. It has stored runs for LiteRT-LM, llama.cpp, MLX (Swift package), Apple Core AI, ExecuTorch and ONNX Runtime GenAI on a Mac Studio, iPhones, Android phones and a Windows laptop. No row of MLX's Python package (mlx-lm) is in this repository yet.
+A neutral, reproducible benchmark harness for local LLM engines on real devices. It has stored runs for LiteRT-LM, llama.cpp, MLX (Swift package; on the Mac its Python package mlx-lm too), Apple Core AI, ExecuTorch and ONNX Runtime GenAI on a Mac Studio, iPhones, Android phones and a Windows laptop.
 
 | Your question | What to type or open |
 |---|---|

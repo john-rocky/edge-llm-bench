@@ -1,8 +1,7 @@
 # The weekly comparison on your Mac
 
 Your Mac measures LiteRT-LM, llama.cpp and MLX (Swift package) on the same models at the same bits, once a week, at
-night. Nothing is built: the benchmark program and the model files are downloaded and checked. No row of MLX's Python
-package (mlx-lm) is in this repository yet.
+night. Nothing is built: the benchmark program and the model files are downloaded and checked.
 
 ## Switch it on and off
 
