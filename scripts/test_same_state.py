@@ -395,7 +395,8 @@ class SameState(unittest.TestCase):
                        {"run_settings": "sampler=model file: none, the engine's top-k 1"},
                        {"run_settings": "sampler=model file: top-k 40, temperature 0.0"}):
             self.assertFalse(board.arm_row([dict(android, **change)])["sampler"], change)
-        self.assertEqual(board.table_notes([board.arm_row([dict(android, run_settings="")])]), [])
+        self.assertEqual(board.table_notes([board.arm_row([dict(android, run_settings="", engine_version="v0.21.0")])]), [])
+        self.assertEqual(board.table_notes([board.arm_row([dict(android, run_settings="", engine_version="")])]), [board.BUILD_NOTE])
         other = cell("mac", "llama.cpp", [106] * 3, LONG, **PURE)
         top = cell("mac", "litert-lm", [100] * 3, LONG, harness_stamp="app+litert-top1", run_settings="sampler=greedy")
         self.assertEqual(board.order("mac", LONG, top, other), (1, board.SAME_BITS))

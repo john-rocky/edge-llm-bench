@@ -293,7 +293,7 @@ def _tags(node, out):
 
 RELEASE_TAGS = _tags(version_pins.on_disk(ROOT)[1], {})
 NO_RELEASE = "a build that is in no numbered release"
-BUILD_NOTE = "A * marks a build that is in no numbered release. Its numbers keep their colours but have no order."
+BUILD_NOTE = "A * marks a build that is in no numbered release, or whose version is not on record. Its numbers keep their colours but have no order."
 
 
 @functools.cache
@@ -314,7 +314,7 @@ def release_mark(a):
 def table_notes(rows):
     """One line per rule under a table. The settings belong to the row details."""
     rows = list(rows)
-    return [DRAW_NOTE] * any(a.get("sampler") for a in rows) + [BUILD_NOTE] * any(release_mark(a) for a in rows if a.get("engine"))
+    return [DRAW_NOTE] * any(a.get("sampler") for a in rows) + [BUILD_NOTE] * any(release_mark(a) for a in rows)
 
 
 def marked_value(a, value, text):

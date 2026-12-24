@@ -363,7 +363,17 @@ class NpuTests(unittest.TestCase):
         self.assertIn("unexpected token counts", runs[0]["failureDetail"])
         self.assertNotIn("decodeTokensPerSecond", runs[0]["metrics"])
 
-    def test_short_chat(self):
+    def test_part_c_runs_only_the_two_benchmark_tasks(self):
+        self.assertEqual([row.split()[3] for row in self.rows], [npu.TEXT, npu.NATIVE])
+        stock = [row.split() for row in CELLS.read_text().splitlines() if row.startswith("mac core-ai ")]
+        self.assertEqual(len(stock), 10)
+        self.assertEqual({row[2] for row in stock}, {
+            f"core-ai/{name}-stock-ctx2048" for name in
+            ("qwen3-0.6b", "qwen3-1.7b", "qwen3-4b", "gemma4-e2b", "gemma4-e4b")})
+        for model in {row[2] for row in stock}:
+            self.assertEqual([row[3] for row in stock if row[2] == model], [npu.TEXT, npu.NATIVE])
+
+    def test_short_chat_by_hand(self):
         self.cells.write_text(self.rows[0].replace(npu.TEXT, npu.SHORT))
         self.assertEqual(validate_cells.validate_file(self.cells, catalog={}), ([], []))
         self.driver_run(1, task=npu.SHORT, TEXT_TASK=npu.SHORT, TEXT_COUNT="9")
@@ -482,7 +492,7 @@ sys.exit(75)
     def test_header_documents_python_arm(self):
         header = CELLS.read_text().split("# ---- session anchors")[0]
         for phrase in ("Gemma 4 E2B", "Neural Engine", "LiteRT-LM NPU", "scripts/litertlm_npu_mac.py",
-                       "LiteRT-LM NPU also runs both tasks", "schema-v1 records"):
+                       "both instruments", npu.TEXT, npu.NATIVE, "schema-v1 records"):
             self.assertIn(phrase, header)
 
     def test_staging_and_pin(self):
