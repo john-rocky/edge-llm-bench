@@ -520,7 +520,7 @@ jobs:
       - name: page job (temp git repos, stub ssh and stub host; no device, no network)
         if: ${{ !cancelled() }}
         run: python scripts/page_job_selftest.py
-      - name: a finished folder of the weekly lab-phone run into results/raw (test folders made from shipped records, temp git checkouts; no device, no network)
+      - name: a weekly phone folder or archive into results/raw (test folders made from shipped records, temp git checkouts; no device, no network)
         if: ${{ !cancelled() }}
         run: python scripts/cloud_week_import_selftest.py
       - name: "gap runs (made-up phones, a Pixel 8a through whole weeks). Too long for a job, so run them by hand after a change to the weekly job or its lists: python3 scripts/gap_fill_selftest.py weeks_pixel8a weeks_pixel8a_21 weeks_pixel11pro weeks_s26_light weeks_s26"
@@ -562,7 +562,7 @@ jobs:
         with:
           python-version: "3.11"
       # the tests of .github/tests.tsv, written by scripts/every_test_runs.py --write
-      - name: bench cloud-week from its first call to its last line (stand-ins for the lab and the bucket; no account, no network)
+      - name: bench cloud-week from its first call through import from the bucket (stand-ins for the lab and the bucket; no account, no network)
         if: ${{ !cancelled() }}
         run: python scripts/cloud_week/test_week.py
       - name: the sign-in of the cloud week without a key (gcloud and gh that only remember)
