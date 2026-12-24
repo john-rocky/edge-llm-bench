@@ -1,0 +1,4 @@
+{
+ "_doc": "Model files above a phone's limit (tracked-models.json devices.<key>.max_file_bytes) that this phone runs all the same, by name. Empty = none; the limits themselves stay. One line = {phone, engine, place, file, bytes, sha256, allowed}: phone = the key in ops/dashboard-v1/schedule.json, engine = llama.cpp or litert-lm, place = cpu, gpu or npu, file = <repo>/<file>, allowed = \"YYYY-MM-DD\", the day since which it is let through. The same file in another place, or another content under the same name, is not let through: scripts/validate_cells.py matches phone, engine, place, file and bytes for the lists, and android/bench/run_cell.py compares the sha256 of the copy on the phone before the first launch.",
+ "files": []
+}

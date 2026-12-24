@@ -22,7 +22,7 @@
    "platform": "android",
    "max_file_bytes": 4535463776,
    "part_gb": 16,
-   "basis": "the largest file that loaded; a larger one was not tried"
+   "basis": "the largest file of the check that set this limit; a larger file has run on this phone too (llama.cpp, gemma-4-E4B-it-Q4_K_M.gguf, 2026-12-20)"
   },
   "pixel8a": {
    "platform": "android",

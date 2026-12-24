@@ -26,6 +26,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_SCHEDULE = os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json")
 MODELS_PATH = os.path.join(ROOT, "models", "tracked-models.json")
 SIZES_PATH = os.path.join(ROOT, "scripts", "testdata", "phone-week.json")
+EXCEPTIONS_PATH = os.path.join(ROOT, "models", "phone-size-exceptions.json")
 OVER_LIMIT = "file-over-this-device-limit-models-tracked-models-json"
 PLATFORMS = {"ios", "mac", "android", "windows"}
 RUNTIMES = {"mlx-swift", "llama.cpp", "coreml-llm", "litert-lm", "executorch",
@@ -222,6 +223,50 @@ def phone_limits(path=MODELS_PATH):
         return {k: d["max_file_bytes"] for k, d in json.load(fh)["devices"].items() if d["platform"] == "android"}
 
 
+def size_exceptions(path=None):
+    """The model files above a phone's limit that this phone runs all the same, by name (models/phone-size-exceptions.json); [] without
+    the file. Raises ValueError on a line that is not whole."""
+    path = path or EXCEPTIONS_PATH
+    if not os.path.exists(path):
+        return []
+    with open(path, encoding="utf-8") as fh:
+        rows = json.load(fh)["files"]
+    for r in rows:
+        if not (set(r) == {"phone", "engine", "place", "file", "bytes", "sha256", "allowed"} and r["engine"] in ("llama.cpp", "litert-lm")
+                and r["place"] in ("cpu", "gpu", "npu") and type(r["bytes"]) is int and re.fullmatch(r"[0-9a-f]{64}", str(r["sha256"]))
+                and re.fullmatch(r"\d{4}-\d\d-\d\d", str(r["allowed"]))):
+            raise ValueError(f"{os.path.relpath(path, ROOT)}: a line is not whole: {r}")
+    return rows
+
+
+def let_through(rows, phone, engine, place, file, size, sha=None):
+    """The line of size_exceptions() for this file (<repo>/<file>) in this place on this phone, None without one. No place = the CPU, as in
+    a llama.cpp row. Without `sha` the bytes stand for the content: the runner compares the sha256 (named_on_phone)."""
+    return next((r for r in rows if (r["phone"], r["engine"], r["place"], r["file"], r["bytes"]) == (phone, engine, place or "cpu", file, size)
+                 and sha in (None, r["sha256"])), None)
+
+
+def named_on_phone(rows, identifier, engine, place, file, size, sha, limits=None, schedule_path=DEFAULT_SCHEDULE):
+    """What the runner prints before the first launch of a file above the limit that a line of size_exceptions() names on this phone
+    (`identifier` = its ro.product.model); None when no line names it there. A phone the schedule does not know starts as without the
+    lines, with a sentence that says what nobody checked. Raises ValueError when the copy on a phone of a line has another content."""
+    if not rows:
+        return None
+    limits = phone_limits() if limits is None else limits
+    keys = {k for k, d in load_schedule_devices(schedule_path).items() if d.get("identifier") == identifier}
+    here = [r for r in rows if (r["engine"], r["place"], r["file"]) == (engine, place or "cpu", file)]
+    if here and not keys:       # somebody else's phone: its limit is not known, and the lines are not about it
+        return (f"{identifier} is not in {os.path.relpath(DEFAULT_SCHEDULE, ROOT)}: how large a model file it can load is not known, and the content of "
+                f"{file} was not compared with {os.path.relpath(EXCEPTIONS_PATH, ROOT)}")
+    named = [r for r in here if r["phone"] in keys and size > limits[r["phone"]]]
+    if not named:
+        return None
+    r = named[0]
+    if (r["bytes"], r["sha256"]) != (size, sha):
+        raise ValueError(f"{file} on this phone has {size:,} bytes, sha256 {sha[:12]}: models/phone-size-exceptions.json lets through {r['bytes']:,} bytes, {r['sha256'][:12]}")
+    return f"let through by name: {file}, {size:,} bytes, sha256 {sha[:12]}, {engine} on the {r['place'].upper()}: above the limit of {r['phone']} ({limits[r['phone']]:,}); since {r['allowed']}"
+
+
 def file_bytes(mid, name, sizes):
     """The size of a row's model file, a folder's files together, from {name on the phone: bytes}; None when it is not there."""
     whole = f"{mid.replace('/', '_')}_{name}"
@@ -233,18 +278,9 @@ def file_bytes(mid, name, sizes):
     return sum(inside) or (max(alike) if alike else None)
 
 
-def over_limit(name, size, key, limits):
-    """Why a phone does not get a model file of this size, in words, "" when it may: the phone can go down with a file larger
-    than the largest one it loads. One question for the lists of the schedule (limit_errors) and for a list a job writes."""
-    if key not in limits:
-        return f"no limit for {key} in models/tracked-models.json"
-    return "" if size <= limits[key] else (f"{name} has {size:,} bytes, above the largest file {key} loads ({limits[key]:,}, "
-                                           "models/tracked-models.json)")
-
-
-def limit_errors(path, schedule_path=DEFAULT_SCHEDULE, limits=None, sizes=None):
+def limit_errors(path, schedule_path=DEFAULT_SCHEDULE, limits=None, sizes=None, named=None):
     """A row of a list the weekly job runs on a phone, whose model file is larger than that phone's limit: the phone can go down
-    with it. Such a row stays off that phone by exclude-on=. A file no list of the schedule names has no phone to check."""
+    with it. Such a row stays off that phone by exclude-on=, except where the file is let through by name (size_exceptions). A file no list of the schedule names has no phone to check."""
     if not (os.path.exists(schedule_path) and os.path.exists(MODELS_PATH)):     # a copy of this script beside a few lists only
         return []
     with open(schedule_path, encoding="utf-8") as fh:
@@ -260,6 +296,7 @@ def limit_errors(path, schedule_path=DEFAULT_SCHEDULE, limits=None, sizes=None):
         with open(SIZES_PATH, encoding="utf-8") as fh:
             sizes = json.load(fh)["sizes"]
     errors = []
+    named = size_exceptions() if named is None else named
     with open(path, encoding="utf-8") as fh:
         for n, line in enumerate(fh, 1):
             words = line.split("#", 1)[0].split()
@@ -274,9 +311,6 @@ def limit_errors(path, schedule_path=DEFAULT_SCHEDULE, limits=None, sizes=None):
                 if size is None:
                     errors.append(f"{path}:{n}: no size of {opts['file']} in {os.path.relpath(SIZES_PATH, ROOT)}: add it")
                     break
-                why = over_limit(opts["file"], size, k, limits)
-                if why:
-                    errors.append(f"{path}:{n}: {why}: exclude-on={k}:{OVER_LIMIT}")
     return errors
 
 

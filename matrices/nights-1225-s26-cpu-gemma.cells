@@ -1,6 +1,7 @@
 # Galaxy S26, CPU, the 1,024 / 256 protocol task, for the nights of 2026-12-25 to 2026-12-27
 # Gemma 4 E4B and E2B with llama.cpp's UD-Q4_K_XL file, made from the weights trained for 4 bits. E4B: its Q4_K_M file is above
-# the largest file this phone loads. E2B stands in nights-1225-s26-cpu-e2b.cells too, there with Q4_K_M and Q4_0: LiteRT-LM's row
+# the size limit that this bench sets for this phone (models/tracked-models.json).
+# E2B stands in nights-1225-s26-cpu-e2b.cells too, there with Q4_K_M and Q4_0: LiteRT-LM's row
 # is in both lists, because two engines are compared on a phone's CPU only within one set of runs.
 # No schedule names this list: its E4B file has no run on this phone yet, and a file of that size runs by day first.
 # Same form as matrices/dashboard-native-v1-android-t.cells: 1,024 prefill tokens and 256 decode tokens by each runtime's own

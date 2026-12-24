@@ -831,7 +831,7 @@ class HistoryPage(unittest.TestCase):
                                                     ("llama.cpp", "b13000", "b13500", 550.0, "45 % lower", "slower"), ("llama.cpp", "b13000", "b13500", 1700.0, "70 % higher", "faster")):
             with self.subTest(arm=arm, said=said), tempfile.TemporaryDirectory() as folder:
                 self.results = Results(folder)
-                self.place(57.9, False)
+                self.place(50.0, False)
                 rows = [(arm, old, 100.0, 1000.0), (arm, new, 100.0, prompt)]
                 self.results.session("2026-12-23", rows, run="0001")
                 text, changes = self.digest("--subject", "litert-lm")
@@ -846,7 +846,7 @@ class HistoryPage(unittest.TestCase):
         for arm, old, new, prompt, head in (("litert-lm-cpu", "v1.4.0", "v1.5.0", 550.0, "45 % fall"), ("llama.cpp", "b13000", "b13500", 1700.0, "70 % rise")):
             with self.subTest(arm=arm), tempfile.TemporaryDirectory() as folder:
                 self.results = Results(folder)
-                self.place(57.9, False)
+                self.place(50.0, False)
                 for day, run, speed in (("2026-12-23", "0001", prompt), ("2026-12-24", "0002", 1000.0)):
                     self.results.session(day, [(arm, old, 100.0, 1000.0), (arm, new, 100.0, speed)], run=run)
                 text, changes = self.digest("--subject", "litert-lm")
@@ -855,7 +855,7 @@ class HistoryPage(unittest.TestCase):
                 self.assertIn(f"Not confirmed: the {head} of 23 Dec did not come back. ", text)
 
     def test_two_sessions_that_disagree_wait_for_nothing_where_nobody_was_told(self):
-        self.place(57.9, False)
+        self.place(50.0, False)
         for day, run, now in (("2026-12-23", "0001", 92.0), ("2026-12-24", "0002", 170.0)):
             self.results.session(day, [("llama.cpp", "b13000", 100.0, 1000.0), ("llama.cpp", "b13500", now, 1000.0)], run=run)
             text, changes = self.digest("--subject", "litert-lm")
@@ -864,7 +864,7 @@ class HistoryPage(unittest.TestCase):
         self.assertNotIn("Not decided yet", text)
 
     def test_a_fall_is_named_before_a_larger_rise_of_the_same_session(self):
-        self.place(57.9, False)
+        self.place(50.0, False)
         for day, run, now in (("2026-12-23", "0001", (300.0, 550.0)), ("2026-12-24", "0002", (100.0, 1000.0))):
             self.results.session(day, [("litert-lm-cpu", "v1.4.0", 100.0, 1000.0), ("litert-lm-cpu", "v1.5.0", *now)], run=run)
             text = self.digest("--subject", "litert-lm")[0]
@@ -876,22 +876,22 @@ class HistoryPage(unittest.TestCase):
         self.assertNotIn("like this", text)
 
     def test_one_session_elsewhere_still_calls_a_change_past_the_limit_of_the_place(self):
-        self.place(57.9, False)
+        self.place(50.0, False)
         self.results.session("2026-12-23", [("litert-lm-gpu", "v1.4.0", 100.0, 1000.0), ("litert-lm-gpu", "v1.5.0", 100.0, 550.0)], run="0001")
         self.assertEqual([(c["metric"], c["direction"], c["times"]) for c in self.digest()[1]["cells"]], [("prefill_tps", "slower", 1)])
 
     def test_a_phone_without_history_needs_a_second_night(self):
         """One night does not call what one version alone may do on that kind of place; two do, also within one UTC day."""
-        self.place(57.9, False)
+        self.place(50.0, False)
         rows = [("litert-lm-cpu", "v1.4.0", 20.0, 100.0), ("litert-lm-cpu", "v1.5.0", 20.0, 75.0)]
         self.results.session("2026-12-23", rows, run="0001", at="05:10")
         text, changes = self.digest()
         self.assertEqual(changes["cells"], [])
         self.assertEqual([(c["metric"], c["change_pct"]) for c in changes["open"]], [("prefill_tps", -25.0)])
         self.assertIn("Not decided yet: 25 % lower in one session; no session is planned. LiteRT-LM prompt speed with ", text)
-        # a loss is held against the loss of that swing: from 157.9 down to 100
-        self.assertEqual([c["limit_pct"] for c in changes["open"]], [36.7])
-        self.assertIn("so a change counts only above 37 %, what the most restless", changes["open"][0]["why_open"][0])
+        # a loss is held against the loss of that swing: from 150 down to 100
+        self.assertEqual([c["limit_pct"] for c in changes["open"]], [33.3])
+        self.assertIn("so a change counts only above 33 %, what the most restless", changes["open"][0]["why_open"][0])
         self.results.session("2026-12-23", rows, run="0002", at="16:10", tag="again")       # 11 hours later: the same night
         self.assertEqual(self.digest()[1]["cells"], [])
         self.results.session("2026-12-23", rows, run="0003", at="23:10", tag="late")        # 18 hours after the first
@@ -901,7 +901,7 @@ class HistoryPage(unittest.TestCase):
         self.assertIn("measured side by side, on 2 nights.", text)
 
     def test_one_night_over_midnight_is_one_night(self):
-        self.place(57.9, True)
+        self.place(50.0, True)
         rows = [("litert-lm-cpu", "v1.4.0", 20.0, 100.0), ("litert-lm-cpu", "v1.5.0", 20.0, 75.0)]
         self.results.session("2026-12-23", rows, run="0001", at="21:10")
         self.results.session("2026-12-24", rows, run="0002", at="03:10")
@@ -951,7 +951,7 @@ class HistoryPage(unittest.TestCase):
         self.assertIn(f"50 % lower; too few repeats of one version to know how much this row varies. {said}", self.digest()[0])
 
     def test_another_library_is_told_while_a_second_night_is_missing(self):
-        self.place(57.9, False)
+        self.place(50.0, False)
         took = {"backendRegistered": ["Replacing 2034 out of 2091 node(s) with delegate (YNNPackDelegate) node, yielding 59 partitions for subgraph 2 (decode)."]}
         self.results.session("2026-12-23", [("litert-lm-cpu", "v0.19.0", 20.0, 100.0), ("litert-lm-cpu", "v0.21.0", 20.0, 75.0, took)], run="0001")
         self.assertRegex(self.digest()[0], r"Not decided yet: 25 % lower in one session; .* with v0\.21\.0\. The library that does the arithmetic on the CPU changed too: XNNPACK before, YNNPACK now\.")
@@ -1012,7 +1012,7 @@ class HistoryPage(unittest.TestCase):
 
     def lab_phone(self):
         """A phone's CPU at 1,024 tokens without a history of its own: the largest limits of other devices count."""
-        for name, found in (("place_limit", lambda *where: 57.9 if where[-1] == "prefill" else 553.6), ("known", lambda *where: False)):
+        for name, found in (("place_limit", lambda *where: 50.0 if where[-1] == "prefill" else 500.0), ("known", lambda *where: False)):
             patch = unittest.mock.patch.object(news.changed, name, found)
             patch.start()
             self.addCleanup(patch.stop)

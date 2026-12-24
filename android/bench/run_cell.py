@@ -135,7 +135,7 @@ import beside_guard  # noqa: E402  (what a newer release beside the pinned row m
 import measured_files  # noqa: E402  (which model file a row measures, and where this host has it)
 import ortgenai_recipe  # noqa: E402  (stdlib lookup of the recipe registry)
 from phone_host_gate import WAIT_TOOL, host_stage, report  # noqa: E402
-from validate_cells import beside_builds, stamped_release  # noqa: E402
+from validate_cells import beside_builds, named_on_phone, size_exceptions, stamped_release  # noqa: E402
 
 DEV_DIR = "/data/local/tmp/llmbench"
 # ONNX Runtime GenAI: ortgenai_run + model_benchmark + the AAR's libonnxruntime-genai.so
@@ -2863,6 +2863,13 @@ def main():
         prompt_dev, budget, args.max_tokens, args.context_tokens, engine_dir=engine_dir,
         ynnpack=args.ynnpack, engine_build=args.engine_build, regime=args.regime, two_pass=two_pass, ubatch=args.ubatch)
     dev = device_info(args.serial)
+    if model_bytes is not None:     # a file above this phone's limit that runs by name: only the content its line names
+        try:
+            line = named_on_phone(size_exceptions(), dev.get("modelIdentifier"), args.runtime, args.backend, f"{args.model_id}/{args.file}", model_bytes, model_sha)
+        except ValueError as e:
+            raise SystemExit(f"not started: {e}")
+        if line:
+            print(line)
     mask = phone_settings.cpu_mask(args.runtime, dev.get("modelIdentifier"), CPU_MASK)
     if CPU_MASK is None:
         print(phone_settings.mask_words(args.runtime, dev.get("modelIdentifier")))

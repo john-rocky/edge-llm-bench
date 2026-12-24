@@ -54,6 +54,7 @@ import long_inputs  # noqa: E402
 import model_bits  # noqa: E402
 import model_files  # noqa: E402
 import newer_files  # noqa: E402
+import validate_cells  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 LIST = ROOT / "models" / "tracked-models.json"
@@ -707,12 +708,15 @@ def prune_extras(m: dict) -> None:
                 del slots[f["runtime"]]
 
 
-def holds(d: dict, m: dict, device: str, files: list[dict]) -> str | None:
-    """None when the device holds every file, else the reason."""
+def holds(d: dict, m: dict, device: str, files: list[dict], places: list[tuple] | None = None) -> str | None:
+    """None when the device holds every file, else the reason. `places`: the (runtime, backend) of each file's row; a file that is let
+    through by name there (models/phone-size-exceptions.json) is not too large."""
     if device in m["skip"]:
         return m["skip"][device]
     limit = d["devices"][device]["max_file_bytes"]
-    big = max(f["bytes"] for f in files)
+    named = validate_cells.size_exceptions() if places else []
+    big = max((f["bytes"] for f, at in zip(files, places or [()] * len(files))
+               if not (named and validate_cells.let_through(named, device, *at, ref_of(f), f["bytes"], f["sha256"]))), default=0)
     if big > limit:
         return f"the largest file is {big / 1e9:.1f} GB, over this device's {limit / 1e9:.1f} GB"
     return None
@@ -840,7 +844,8 @@ def platform_rows(d: dict, platform: str, weekly: bool | None = None,
                 lines += ["", f"# --- {m['name']} {s}: no rows, the licence is not read yet"]
                 continue
             files = [f for _, f, _ in arms]
-            out = {dev: why for dev in devices if (why := holds(d, m, dev, files))}
+            place = lambda r, opts: (r, dict(o.partition("=")[::2] for o in opts).get("backend"))  # noqa: E731
+            out = {dev: why for dev in devices if (why := holds(d, m, dev, files, [place(r, opts) for r, _, opts in arms]))}
             if len(out) == len(devices) or (out and platform != "android"):  # only Android rows take exclude-on
                 lines += ["", f"# --- {m['name']} {s}: no rows, " + "; ".join(f"{k}: {v}" for k, v in out.items())]
                 continue
@@ -907,11 +912,13 @@ def follow_rows(m: dict, platform: str, taken: frozenset = frozenset(), devices:
     rest = ["cooldown=300"] if (m["params_b"] or 0) >= 3 else []
     lines = ["", f"# --- {m['name']}: followed LiteRT-LM files, GPU, every engine version ---"]
     size = {x["ref"]: x.get("bytes", 0) for x in m["follow"]}
+    named = validate_cells.size_exceptions()
     for task in TASKS[platform]:
         for ref in refs:
             repo, file = ref.rsplit("/", 1)
             if platform == "android":
-                off = sorted(k for k, x in (devices or {}).items() if x["platform"] == "android" and size.get(ref, 0) > x["max_file_bytes"])
+                off = sorted(k for k, x in (devices or {}).items() if x["platform"] == "android" and size.get(ref, 0) > x["max_file_bytes"]
+                             and not validate_cells.let_through(named, k, "litert-lm", "gpu", ref, size.get(ref, 0)))
                 lines.append(" ".join(["android", "litert-lm", repo, task, "backend=gpu", f"engine-build={gpu_build()}",
                                        *rest, f"file={file}", "context-tokens=2048",
                                        *([f"exclude-on={','.join(off)}:file-over-this-device-limit-models-tracked-models-json"] if off else [])]))

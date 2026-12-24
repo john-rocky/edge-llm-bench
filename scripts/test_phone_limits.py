@@ -1,19 +1,23 @@
-"""No list of a phone holds a model file above the largest one that phone loads (scripts/validate_cells.py limit_errors)."""
+"""No list of a phone holds a model file above the largest one that phone loads (scripts/validate_cells.py limit_errors), except a file
+let through by name (models/phone-size-exceptions.json)."""
 import json
 import os
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import model_list  # noqa: E402
 import validate_cells as v  # noqa: E402
 
 ROW = "android llama.cpp org/M-GGUF native-benchmark-1024x256 file=m.gguf"
+NAMED = {"phone": "small", "engine": "llama.cpp", "place": "cpu", "file": "org/M-GGUF/m.gguf", "bytes": 80, "sha256": "ab" * 32, "allowed": "2026-01-01"}
 LIMITS, SIZES = {"big": 100, "small": 50}, {"org_M-GGUF_m.gguf": 80, "org_F_dir/a": 30, "org_F_dir/b": 40}
 
 
 class PhoneLimitTests(unittest.TestCase):
-    def errors(self, row, where="extra_cells", named="x.cells", phones=("big", "small")):
+    def errors(self, row, where="extra_cells", named="x.cells", phones=("big", "small"), sizes=SIZES, lines=()):
         with tempfile.TemporaryDirectory() as tmp:
             cells, schedule = os.path.join(tmp, "x.cells"), os.path.join(tmp, "schedule.json")
             with open(cells, "w") as fh:
@@ -22,7 +26,7 @@ class PhoneLimitTests(unittest.TestCase):
             nights = where == "first"
             with open(schedule, "w") as fh:
                 json.dump({"devices": {} if nights else entry, "for_now": {"devices": entry if nights else {}}}, fh)
-            return v.limit_errors(cells, schedule, LIMITS, SIZES)
+            return v.limit_errors(cells, schedule, LIMITS, sizes, list(lines))
 
     def test_a_file_above_the_limit_of_one_phone(self):
         for where in ("split", "extra_cells", "first"):
@@ -38,6 +42,65 @@ class PhoneLimitTests(unittest.TestCase):
         self.assertEqual(len(self.errors("android onnxruntime-genai org/F short-chat file=sub/dir")), 1)
         (error,) = self.errors(ROW.replace("m.gguf", "new.gguf"))
         self.assertIn("no size of new.gguf", error)
+
+    def test_a_file_let_through_by_name_runs_only_where_its_line_says(self):
+        self.assertEqual(self.errors(ROW, lines=[NAMED]), [])
+        other = {**SIZES, "org_M-GGUF_n.gguf": 80}
+        for row, sizes, line in ((ROW.replace("m.gguf", "n.gguf"), other, NAMED), (ROW.replace("org/M-GGUF", "org/N-GGUF"), {"org_N-GGUF_m.gguf": 80}, NAMED),      # another file
+                                 (f"{ROW} backend=gpu", SIZES, NAMED), (f"{ROW} backend=npu", SIZES, NAMED), (ROW, SIZES, {**NAMED, "place": "gpu"}),         # another place
+                                 (ROW.replace("llama.cpp", "litert-lm") + " backend=cpu", SIZES, NAMED), (ROW, {"org_M-GGUF_m.gguf": 81}, NAMED),               # another engine, content
+                                 (ROW, SIZES, {**NAMED, "phone": "big"})):                                                                                      # another phone
+            self.assertEqual(len(self.errors(row, sizes=sizes, lines=[line])), 1, (row, line))
+        self.assertEqual(LIMITS, {"big": 100, "small": 50})                                 # the limit does not move by it
+
+    def test_the_runner_starts_only_the_content_the_line_names(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            schedule = os.path.join(tmp, "schedule.json")
+            with open(schedule, "w") as fh:
+                json.dump({"devices": {"small": {"identifier": "Phone S"}, "big": {"identifier": "Phone B"}}}, fh)
+
+            def said(identifier="Phone S", engine="llama.cpp", place=None, file=NAMED["file"], size=80, sha="ab" * 32, rows=(NAMED,)):
+                return v.named_on_phone(list(rows), identifier, engine, place, file, size, sha, LIMITS, schedule)
+            self.assertIn("let through by name: org/M-GGUF/m.gguf, 80 bytes, sha256 abababababab, llama.cpp on the CPU", said())
+            for change in ({"rows": ()}, {"identifier": "Phone B"}, {"place": "gpu"}, {"engine": "litert-lm"}, {"file": "org/M-GGUF/n.gguf"}, {"size": 50}):
+                self.assertIsNone(said(**change), change)
+            for change in ({"sha": "cd" * 32}, {"size": 81}):
+                with self.assertRaisesRegex(ValueError, "lets through 80 bytes, abababababab"):
+                    said(**change)
+            for change in ({}, {"sha": "cd" * 32}, {"size": 50}):       # somebody else's phone starts, and is told what nobody checked
+                self.assertRegex(said(identifier="Another phone", **change), "^Another phone is not in ops/dashboard-v1/schedule.json: .* was not compared with")
+            self.assertIsNone(said(identifier="Another phone", file="org/M-GGUF/n.gguf"))
+
+    def test_the_generated_rows_follow_the_line(self):
+        d = {"devices": {"small": {"platform": "android", "max_file_bytes": 50}}}
+        files = [{"repo": "org/M-GGUF", "file": "m.gguf", "bytes": 80, "sha256": "ab" * 32}, {"repo": "org/M", "file": "m.litertlm", "bytes": 40, "sha256": "ef" * 32}]
+        places = [("llama.cpp", None), ("litert-lm", "gpu")]
+        with patch.object(v, "size_exceptions", return_value=[NAMED]):
+            self.assertIsNone(model_list.holds(d, {"skip": {}}, "small", files, places))
+            for files_, places_ in ((files, None), (files, [("llama.cpp", "gpu"), places[1]]), ([{**files[0], "sha256": "cd" * 32}, files[1]], places),
+                                    ([files[0], {**files[1], "bytes": 60}], places)):
+                self.assertIn("over this device's", model_list.holds(d, {"skip": {}}, "small", files_, places_))
+            self.assertEqual(model_list.holds(d, {"skip": {"small": "left out"}}, "small", files, places), "left out")
+
+    def test_the_lines_are_whole_and_name_what_the_lists_run(self):
+        """A line that is not whole stops the check; each line's bytes and sha256 are those of the sizes file and of the model list."""
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "x.json")
+            for bad in ({"sha256": "ab"}, {"place": "tpu"}, {"engine": "any"}, {"bytes": "80"}, {"allowed": "yes"}, {"note": "one more"}):
+                with open(path, "w") as fh:
+                    json.dump({"files": [{**NAMED, **bad}]}, fh)
+                with self.assertRaisesRegex(ValueError, "not whole"):
+                    v.size_exceptions(path)
+        with open(v.SIZES_PATH, encoding="utf-8") as fh:
+            sizes = json.load(fh)["sizes"]
+        with open(v.MODELS_PATH, encoding="utf-8") as fh:
+            known = {model_list.ref_of(f): f["sha256"] for m in json.load(fh)["models"] for f in m["files"]}
+        rows, limits = v.size_exceptions(), v.phone_limits()
+        self.assertEqual(len({(r["phone"], r["engine"], r["place"], r["file"]) for r in rows}), len(rows))
+        for r in rows:
+            self.assertGreater(r["bytes"], limits[r["phone"]], r)
+            self.assertEqual(r["bytes"], sizes[r["file"].replace("/", "_")], r)
+            self.assertEqual(r["sha256"], known.get(r["file"], r["sha256"]), r)
 
     def test_every_list_in_the_schedule(self):
         lists = sorted(n for n in os.listdir(os.path.join(v.ROOT, "matrices")) if n.endswith(".cells"))
