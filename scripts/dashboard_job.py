@@ -3539,8 +3539,6 @@ def day_hours(schedule, path=None):
                     and all(map(time_of, at)) and time_of(until) and type(wait) is int and 0 <= wait <= DAY_WAIT_MAX):
                 raise ValueError(f'{path}: {key}: {{"days": ["sat"], "at": ["09:00"], "until": "18:00", "wait_minutes": '
                                  f"0 to {DAY_WAIT_MAX}}}, not {w!r}")
-            if w.get("only", KEPT_BACK) != KEPT_BACK:
-                raise ValueError(f'{path}: {key}: "only" is "{KEPT_BACK}" or not there, not {w["only"]!r}')
             if not (dev.get("release_by") or "00:00") <= min(at) <= max(at) < until:
                 raise ValueError(f"{path}: {key}: every start lies between the end of the night "
                                  f"({dev.get('release_by')}) and until ({until}), not {', '.join(at)}")
@@ -3585,39 +3583,6 @@ def later_rooms(schedule, key, dev, day):
         out.append(None if end is None else (end - start).total_seconds())
         out += [(until - t).total_seconds() for t, until, _, kept in day_windows(schedule, key, day) if not kept]
     return out
-    return sorted((at(min(w["at"])), at(w["until"]), w["wait_minutes"] * 60, w.get("only") == KEPT_BACK)
-                  for w in day_hours(schedule).get(key, ()) if DAYS[day.weekday()] in w["days"])
-
-
-def week_hours(schedule, key, path=None):
-    """The phone's hours by day in a week, as hold_eta.PhoneWeek counts them -> [[weekday (Monday: 0), seconds, whether they are
-    kept back]]. `path`: day_hours."""
-    return sorted([DAYS.index(d), (_minutes(w["until"]) - _minutes(min(w["at"]))) * 60, w.get("only") == KEPT_BACK]
-                  for w in day_hours(schedule, path).get(key, ()) for d in w["days"])
-
-
-def later_rooms(schedule, key, dev, day):
-    """[seconds] of what the phone has after the date of `day` until its week ends: each night, from the phone's first firing to its
-    release_by (None: no end), and the hours by day behind it that are not kept back."""
-    out, at = [], min(slot_times(schedule, key) or slot_times(schedule))
-    while (day := day + datetime.timedelta(days=1)).weekday():
-        start = day.replace(hour=int(at[:2]), minute=int(at[3:]), second=0, microsecond=0)
-        end = release_deadline(dev, start)
-        out.append(None if end is None else (end - start).total_seconds())
-        out += [(until - t).total_seconds() for t, until, _, kept in day_windows(schedule, key, day) if not kept]
-    return out
-
-
-def kept_back_needed(runs, windows, later):
-    """Whether the hours of `windows` (day_windows) that are kept back are needed: without them neither the other ones nor the
-    rooms behind them (`later`: later_rooms) hold all of `runs` (hold_eta.fill's form). A run that is too long for each of
-    these hours and nights, too, does not count: no hours help it."""
-    rooms = [((until - t).total_seconds(), bool(kept and kept[0])) for t, until, _, *kept in windows]
-    if not any(kept for _, kept in rooms):
-        return False
-    every = [room for room, _ in rooms] + list(later)
-    left = hold_eta.fill(runs, [room for room, kept in rooms if not kept] + list(later))[1]
-    return any(room is None or runs[n][0] <= room for n in left for room in every)
 
 
 def kept_back_needed(runs, windows, later):
@@ -9219,16 +9184,7 @@ def night_plan(runs, dev, start, without=(), passed=None):
     if passed is not None:
         passed += [runs[n][0] for n in late]
     return [runs[n][0] for n in made]
-    deadline, runs = release_deadline(dev, start), [run for run in runs if run[0].cells not in without]
-    (made,), late = hold_eta.fill(run_times(runs), [None if deadline is None else (deadline - start).total_seconds()])
-    if passed is not None:
-        passed += [runs[n][0] for n in late]
-    return [runs[n][0] for n in made]
 
-
-def run_times(runs):
-    """`runs` (night_runs) as hold_eta.fill takes them: what is a sitting of its own (goes_on), and so is a run without a second number."""
-    return [(alone, behind[0] if behind else alone, p.kind in OWN_SITTINGS) for p, alone, *behind in runs]
 
 def run_times(runs):
     """`runs` (night_runs) as hold_eta.fill takes them: what is a sitting of its own (goes_on), and so is a run without a second number."""

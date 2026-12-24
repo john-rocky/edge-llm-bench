@@ -800,8 +800,9 @@ between them.
   never comes back. A newest sitting whose passes were all made stays the row's, also where they failed: an older number would hide
   the failure. The launch that builds an engine's cache counts as made.
   A phone's night that only holds two versions of one runtime against each other (its campaign's name ends in `-repeat-android`, or
-  `-repeat-first-android` for a new version's first night) says what the version changed and gives no table its number, as long as a
-  sitting of the same version and file has one: the other runtimes were not in that night, and an order needs both sides from one set of runs.
+  `-repeat-first-android` for a new version's first night and `-repeat-day-android` for the day it came) says what the version changed and
+  gives no table its number, as long as a sitting of the same version and file has one: the other runtimes were not in that night, and an
+  order needs both sides from one set of runs.
 - A prompt of fewer than 128 tokens, the short chat's some 20 among them, is too short for a speed: with most model files LiteRT-LM
   reads a prompt in steps of 128 tokens, so 2 tokens take it as long as 100. The short chat's prompt speed stands without an order; its time to the
   first token can be compared.

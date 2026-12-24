@@ -984,7 +984,7 @@
         }
       ],
       "_monthly_doc": "Since 2026-12-23: long inputs (4K and 8K) of two same-bits models on LiteRT-LM and llama.cpp, GPU and CPU, once a month in hours the week leaves free, one file per sitting. No run of this job reads the key yet: python3 scripts/long_inputs.py prints what is due with its command. The model files are the tracked list's own. expected_hours are estimates (no run has used the files yet), with llama-bench's repetitions cut to the counted ones; with its five they are 1.8, 2.2, 2.1 and 2.9.",
-      "_left_out_doc": "Not in this week since 2026-12-24: the list npu1k-gemmae4b. All its rows name files above the largest one this phone loads (models/tracked-models.json, max_file_bytes), so it would measure the anchor row alone",
+      "_left_out_doc": "Not in this week since 2026-12-24: the list npu1k-gemmae4b. All its rows name files above the size limit this bench sets for this phone (models/tracked-models.json, max_file_bytes), so it would measure the anchor row alone",
       "window": "any firing; USB attached, screen on or off (read and stamped per launch); runs unmasked (devices/galaxy-s26.md); the NPU / GPU session needs the Snapdragon build of the pinned llama.cpp release in /data/local/tmp/llmbench/engines/<engine-build> on the phone",
       "expected_hours": 16.7,
       "_beside_doc": "13.5 h before the beside=b13368 twins (2026-12-20) add one launch per twinned llama.cpp line per round; hours raised by the pinned lines' launch cycles (cooldown + run) in the newest job log of each split: t 30.6 min (2026-12-20), a 65.9 (2026-12-14), b1 51.9 (2026-12-14), b2 41.7 (2026-12-20) = 3.17 h; splits a, b1 and b2 carry no expected_hours of their own (their lengths come from their job logs), so their twins are counted here",
@@ -1094,7 +1094,7 @@
           "_doc": "the same-bits table of models/tracked-models.json, part 6 of 6, its own tagged session (whole since 2026-12-19, in parts since 2026-12-23). expected_hours: this part's time budget, in steps of a quarter of an hour."
         }
       ],
-      "_left_out_doc": "Not in this week since 2026-12-24: the halves b1 and b2, the lists native-e2b and tracked5. All their rows name files above the largest one this phone loads (models/tracked-models.json, max_file_bytes), so each would measure the anchor row alone",
+      "_left_out_doc": "Not in this week since 2026-12-24: the halves b1 and b2, the list tracked5. All their rows name files above the size limit this bench sets for this phone (models/tracked-models.json, max_file_bytes), so each would measure the anchor row alone",
       "window": "Any firing with USB attached. Record the screen state each launch and remove pushed models between sessions.",
       "expected_hours": 16.75,
       "_beside_doc": "Allow time for the second build on each paired line.",
@@ -1243,7 +1243,7 @@
           "_doc": "the same-bits table of models/tracked-models.json, part 6 of 6, its own tagged session (whole since 2026-12-19, in parts since 2026-12-23). expected_hours: this part's time budget, in steps of a quarter of an hour."
         }
       ],
-      "_left_out_doc": "Not in this week since 2026-12-24: the half b2 and the list native-b2. All their rows name files above the largest one this phone loads (models/tracked-models.json, max_file_bytes), so each would measure the anchor row alone",
+      "_left_out_doc": "Not in this week since 2026-12-24: the half b2 and the list native-b2. All their rows name files above the size limit this bench sets for this phone (models/tracked-models.json, max_file_bytes), so each would measure the anchor row alone",
       "window": "any firing; USB attached, screen on or off (read and stamped per launch); the S26 split order t, a (in two halves, a1 and a2), b1 under release_by 08:00.",
       "expected_hours": 16.5,
       "_beside_doc": "Allow time for the second build on each paired line.",
@@ -1365,7 +1365,7 @@
       "files_at": "19:30",
       "start_within_minutes": 60,
       "release_by": "12:30",
-      "window": "its own firing only, Tuesday 08:30; Friday 08:30 takes what Tuesday left (scripts/windows_week.py): a list that did not start, and the rows whose runs were not all there and undisturbed. The PC decides by itself whether it is free and quiet, at the latest start_within_minutes after the firing, measures the lists alone and keeps going when this host goes away. No run starts in the last ten minutes before release_by. expected_hours: 25 of the 31 chat rows took 68 min and the other 6 took 18 min on 2026-12-23; the task list is an estimate"
+      "window": "its own firing only, Tuesday 08:30; Friday 08:30 takes what Tuesday left (scripts/windows_week.py): a list that did not start, and the rows whose runs were not all there and undisturbed. The PC decides by itself whether it is free and quiet, at the latest start_within_minutes after the firing, measures the lists alone and keeps going when this host goes away. The two lists change places from week to week (parts_take_turns), and the task list goes first in a week with a release beside the pinned one. At files_at on the day before a slot the files of its lists are read there, and a missing one is fetched. No run starts in the last ten minutes before release_by. expected_hours: the task list took 3 h 56 min in the night of 2026-12-23, with five passes a launch and 50 of its 220 launches made again beside the work of other programs; the chat list from the length of each launch on 2026-12-23, undisturbed: 1 h 50 min with one pass of llama.cpp, and its second pass is an estimate until the list has run once in that form"
     },
     "linux-cpu": {
       "platform": "linux",

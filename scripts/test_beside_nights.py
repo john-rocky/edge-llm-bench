@@ -862,6 +862,24 @@ class Evenings(Bench):
         self.words(said, "no room for x beside it and its weight caches in b; ")
         self.assertIn("expected tonight from 02:00: a, b, x;", log)
 
+    def test_a_first_night_and_a_repeat_keep_their_lines_and_take_none(self):
+        """x behind a has no room beside the newer release's files and caches. A list of the week gives them up for x. The list of a first
+        night is nothing without them: it keeps them, and x waits. A repeat or a first night without room takes them from no list."""
+        self.put(os.path.join(self.bins, NEW))
+        self.nb.dev["free_floor_gib"] = 15
+        real = dj.part_takes
+
+        def takes(schedule, dev, p, *a, **k):
+            first, adds, figures = real(schedule, dev, p, *a, **k)
+            return first, adds + (4.0 if p.cells == self.x else 0.0), figures
+        for first, last, gives in ((dj.HALF, dj.HALF, True), (dj.FIRST, dj.HALF, False), (dj.HALF, dj.REPEAT, False), (dj.HALF, dj.FIRST, False)):
+            with self.subTest(first=first, last=last):
+                self.new_phone(build=False, models=False, gb=38.0)
+                with mock.patch.multiple(dj, builds_that_go=lambda *a: set(), part_takes=takes):     # caches that leave with their run are in no way
+                    sent, _, log = self.evening(plan=[dj.Part(self.a, 0.0, "a", first), dj.Part(self.x, 0.0, "x", last)])
+                self.assertEqual(sent, [*self.A, self.BUILD, *(self.X if gives else [])])
+                self.assertEqual("x: not sent ahead: free " in log, not gives, log)
+
     def test_it_keeps_its_lines_when_the_list_after_it_has_no_room_without_them_either(self):
         self.put(os.path.join(self.bins, NEW))
         self.nb.dev["free_floor_gib"] = 15

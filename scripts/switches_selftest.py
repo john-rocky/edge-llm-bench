@@ -335,7 +335,8 @@ def main():
     ok(p.returncode == 1 and "MISSING" in p.stdout, f"on by the committed file only: --own says missing (exit {p.returncode})")
     committed = json.loads(read(os.path.join(tree, "ops", "autopilot", "switch.json")))
     ok(committed == {"push_bench": False, "push_page": False, "publish": False, "held_rows": False, "ddp_weekly": False, "ddp_max_sessions": 0,
-                     "beside_auto": False, "export_versions": False, "repeat_minutes": 0, "first_night_minutes": 0},
+                     "beside_auto": False, "export_versions": False, "repeat_minutes": 0, "first_night_minutes": 0,
+                     "first_day_minutes": 0},
        f"the committed switch.json: everything off, no path ({committed})")
     ok(subprocess.run(["git", "check-ignore", "-q", REL], cwd=w.at("second"), env=w.env).returncode == 0, f"git ignores {REL}")
 

@@ -9116,6 +9116,12 @@ def day_cases(tmp, dj):
         good = dj.day_hours(nb.schedule)
         hours({"nb": [dict(weekend, days=["sun", "sat"], only="behind"), dict(weekend, at=["12:00", "10:30"], days=["wed"])]})
         counted = [dj.week_hours(nb.schedule, "nb"), dj.week_hours(nb.schedule, "nb", os.path.join(nb.base, "not-there.json")), dj.week_hours(nb.schedule, "other")]
+        three = [dict(weekend, days=["sat"]), dict(weekend, days=["sat"], until="19:00", only="behind"), dict(weekend, days=["sat"], until="18:00", only="release")]
+        hours({"nb": three})
+        kinds = [dj.day_hours(nb.schedule) == {"nb": three}, [len(w) for w in dj.week_hours(nb.schedule, "nb")]]
+        kinds += [[(f"{w[1]:%H}", w[3]) for w in dj.day_windows(nb.schedule, "nb", nine, only)] for only in (None, "release")]
+    ok(kinds == [True, [3, 3], [("19", True), ("20", False)], [("18", False)]],
+       f"by day: one file has all three kinds of hours, and those that wait for a release are none of the week's ({kinds})")
     ok(counted == [[[2, 34200, False], [5, 39600, True], [6, 39600, True]], [], []], f"by day: the hours of a week, as its count takes them ({counted})")
     ok(good == {"nb": [weekend]} and all(v and v != "taken" for v in said.values()) and "evening step" in said["evening"],
        f"by day: hours that reach into a night, end less than half an hour before the evening step or cannot be read are refused ({said})")
@@ -9463,42 +9469,139 @@ def npu_partners(rows):
     return {(arm, *row) for arm, *row in rows if arm.endswith("-gpu") and (arm.removesuffix("-gpu") + "-npu", *row) in rows}
 
 
-def turns_right(cells, key, off):
-    """Whether the setting of a list on the phone `key` is right (OFF: it runs no row again): off with LiteRT-LM and llama.cpp for one task
-    at one place of compute, on with one engine alone. With two builds of one engine (beside=) it may be either: the runner itself runs
-    no row of such a pair again (android/bench/run_campaign.py in_turns)."""
+def both_engines(cells, key):
+    """Whether a list compares something on the phone `key`: it has LiteRT-LM and llama.cpp for one task at one place of compute,
+    or two builds of one engine (beside=)."""
     import run_campaign as rc
-    has, beside = collections.defaultdict(set), False
+    has = collections.defaultdict(set)
     for c in rc.parse_cells(os.path.join(ROOT, cells))[1]:
         if key not in rc.exclude_on(c):
             has[c["opts"].get("backend", "cpu"), c["task"]].add(c["runtime"])
-            beside = beside or bool(c["opts"].get("beside"))
-    return off if any({"litert-lm", "llama.cpp"} <= engines for engines in has.values()) else beside or not off
+            if c["opts"].get("beside"):
+                return True
+    return any({"litert-lm", "llama.cpp"} <= engines for engines in has.values())
 
 
 def turns_case(tmp, dj):
-    """A row that is run again after the last round has no other engine beside it, so a list in which two engines are
-    compared runs no row again (env GATE_RETRY 0): on every phone, in the standing week and in a change of it. The halves of
-    the weekly set keep the re-runs: they are the page's weekly numbers, one engine compared with its own week before."""
+    """A row that is run again after the last round has no other engine beside it, so a list in which two engines or two builds are
+    compared runs no row again (GATE_RETRY 0): on every phone, in the standing week and in a change of it. The job reads it from the
+    rows (turns_env), so a program that writes a newer release's line into a list changes nothing else. The halves of the weekly set
+    and the monthly lists too; and each run gets the rest of its list's env, whatever kind of list it is."""
     with open(os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json"), encoding="utf-8") as fh:
         schedule = json.load(fh)
-    off, wrong = collections.defaultdict(set), set()
-    for key, dev in schedule["devices"].items():
-        if dev.get("platform") != "android":
-            continue
-        halves = {h["cells"] for h in dev.get("split") or []}
-        for at in (datetime.datetime.min, datetime.datetime.max):
-            for tag, e in dj.tagged_lists(dj.schedule_at(schedule, at)["devices"][key]).items():
-                if e["cells"] in halves:
-                    continue
-                none = (e.get("env") or {}).get("GATE_RETRY") == "0"
-                if none:
-                    off[key].add(tag)
-                if not turns_right(e["cells"], key, none):
-                    wrong.add(f"{key} {tag}")
+
+    def runs(schedule, tag=None, word=None):
+        """{(phone, tag, time): (compared, the entry's word, whether the run goes without re-runs)} of all lists or of `tag` alone; `word`:
+        in the place of the entry's own."""
+        out = {}
+        for key, dev in schedule["devices"].items():
+            if dev.get("platform") != "android":
+                continue
+            for at in (datetime.datetime.min, datetime.datetime.max):
+                now = dj.schedule_at(schedule, at)["devices"][key]
+                for t, e in [*dj.tagged_lists(now).items(), *((m["tag"], m) for m in now.get("monthly") or [])]:
+                    if tag not in (None, t):
+                        continue
+                    env = dict(dj.list_env(now, e["cells"]), A="1", **({"GATE_RETRY": word} if word else {}))
+                    got = dj.turns_env(key, now, e["cells"], env, {"A": "1"})
+                    out[key, t, f"{at:%Y}"] = (both_engines(e["cells"], key), env.get("GATE_RETRY"), got.get("GATE_RETRY") == "0")
+                    if got.pop("GATE_RETRY", "0") != "0" or got != {k: v for k, v in env.items() if k != "GATE_RETRY"}:
+                        out[key, t, f"{at:%Y}"] = ("the rest of the environment is not the same", env, got)
+        return out
+    with contextlib.redirect_stdout(io.StringIO()) as said:
+        now, blank = runs(schedule), runs(schedule, word="1")
+    # a word is not needed. One that says 1 where two are compared is a mistake; a 0 that stays when a newer release's lines
+    # have gone does no harm (the job runs a flagged row again), and it must not stop the program that took them out
+    wrong = sorted(" ".join(k) for k, (two, word, off) in now.items() if off != two or two and word not in (None, "0"))
+    wrong += sorted(" ".join(k) + " without its word" for k, (two, _, off) in blank.items() if off != two)
+    off = collections.defaultdict(set)
+    for (key, tag, _), (two, *_) in now.items():
+        if two:
+            off[key].add(tag)
     ok(len(off) >= 3 and all(any(t.startswith("tracked") for t in tags) for tags in off.values()) and not wrong,
-       f"the lists with both engines, and no others, run no row again after the last round "
-       f"({'; '.join(f'{k}: {len(t)} lists' for k, t in off.items())}; wrong {sorted(wrong)})")
+       f"the lists that compare two engines or two builds, and no others, run no row again after the last round, whatever their entry says "
+       f"({'; '.join(f'{k}: {len(t)} lists' for k, t in off.items())}; wrong {wrong})")
+
+    # a list of one engine that gets the line of a newer release, as the program that follows the releases writes it
+    entry = dj.tagged_lists(dj.schedule_at(schedule, datetime.datetime.max)["devices"]["s26"])["native-b2"]
+    with open(os.path.join(ROOT, entry["cells"]), encoding="utf-8") as fh:
+        text = [ln for ln in fh.read().splitlines() if " beside=" not in ln]
+    row = next(ln for ln in text if ln.startswith("android litert-lm ") and "backend=cpu" in ln)
+    got = {}
+    for name, lines in (("as it is", text), ("with the line", [*text, f"{row} engine-build=v99.0.0 beside=v99.0.0"])):
+        path = os.path.join(tmp, f"turns-{len(got)}.cells")
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write("\n".join(lines) + "\n")
+        there = json.loads(json.dumps(schedule).replace(json.dumps(entry["cells"]), json.dumps(path)))
+        with contextlib.redirect_stdout(io.StringIO()) as said:
+            got[name] = [set(runs(there, "native-b2", word).values()) for word in (None, "0", "1")], said.getvalue().count("its entry says GATE_RETRY=")
+        gone = dj.turns_env("s26", there["devices"]["s26"], path, {dj.beside_guard.ENV: json.dumps({"litert-lm/v99.0.0": {"cause": "crashed"}})}, {})
+        got[name] += (gone.get("GATE_RETRY"),)
+    own = (entry.get("env") or {}).get("GATE_RETRY")
+    want = {name: ([{(two, own, two)}, {(two, "0", two)}, {(two, "1", two)}], times) for name, two, times in (
+        ("as it is", False, 2 * (1 + (own == "0"))), ("with the line", True, 2 * (1 + (own == "1"))))}
+    ok({n: g[:2] for n, g in got.items()} == want and {g[2] for g in got.values()} == {None},
+       f"native-b2 with the line of a newer release runs no row again, whatever its entry says, and without the line it does; so does the one "
+       f"whose release is left out of the run. An entry that says something else is named ({got}; {want})")
+    # one engine with a newer release that the run leaves out. The phone's runner gives a llama.cpp build a name of its own
+    lla = "android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat file=Qwen3-0.6B-Q4_K_M.gguf"
+    path = os.path.join(tmp, "turns-llama.cells")
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(f"{lla}\n{lla} engine-build=b99999 beside=b99999\n")
+    got = {}
+    for key, dev in schedule["devices"].items():
+        if dev.get("platform") == "android":
+            info, args = {}, argparse.Namespace(beside_out={}, beside_used={})
+            named = {dj.beside_guard.build_of(c) for c in dj.on_phone(dj.load_cells(path), dev)} - {None}
+            env = {dj.beside_guard.ENV: json.dumps({b: {"cause": "crashed"} for b in named})}
+            got[key] = [dj.turns_env(key, dev, path, e, {}).get("GATE_RETRY") for e in ({}, env)]
+    ok(len(got) >= 3 and set(map(str, got.values())) == {"['0', None]"},
+       f"a list of llama.cpp and its newer release runs no row again, and again as ever when the run leaves the release out ({got})")
+    with mock.patch.object(dj.side_by_side, "in_turns", side_effect=ImportError("no names")), contextlib.redirect_stdout(io.StringIO()) as said:
+        s26 = schedule["devices"]["s26"]
+        rough = [dj.turns_env("s26", s26, f, {**e, "A": "1"}, {"A": "1"}) for f, e in (
+            (os.path.join(tmp, "turns-0.cells"), {}), (os.path.join(tmp, "turns-1.cells"), {}), (s26["split"][0]["cells"], {}), (path, {}), (path, env))]
+    ok([r.get("GATE_RETRY") for r in rough] == [None, "0", "0", "0", None] and "its models have no names (ImportError: no names)" in said.getvalue(),
+       f"a list whose models have no names is told by its engines and the newer release's lines ({rough}; {said.getvalue().splitlines()[:1]})")
+
+
+def turns_run_cases(tmp, dj):
+    """The same in a sitting: what the runner gets, and what a list that its limit ended leaves for later."""
+    print("--- a list that compares two builds runs no row again")
+    nb = NightBench(tmp, dj, "turns")
+    night, seen = datetime.datetime(2099, 1, 5, 2), {}
+    one = next(ln for ln in Path(nb.x).read_text().splitlines() if ln and not ln.startswith("#") and "anchor=1" not in ln)
+    two = [one, f"{one} engine-build=b9 beside=b9"]
+
+    def sit(entry_word, code=0, **files):
+        """{list: (GATE_RETRY of its run, whether its rows are asked for a re-run that is still owed)}"""
+        for name, lines in files.items():
+            Path(getattr(nb, name)).write_text("\n".join(lines) + "\n")
+        nb.stage(nb.anchors, nb.a, nb.b, nb.x)
+        extra = next(e for e in nb.dev["extra_cells"] if e["cells"] == nb.x)
+        extra.pop("env", None)
+        if entry_word:
+            extra["env"] = {"GATE_RETRY": entry_word, "OTHER": "1"}
+        nb.runs = {"x": code, "a": code}
+        got, asked = {}, {}
+
+        def run(cells, platform, camp, env, *args, **kwargs):
+            got[cells] = env.get("GATE_RETRY"), env.get("OTHER")
+            return nb.run(cells, platform, camp, env, *args, **kwargs)
+        nb.fire(night, run_matrix=run, rows_not_run=lambda rel, f, *args: asked.update({f: not args[-1]}) or [])
+        return {n: (*got.get(f, ("did not run",)), asked.get(f)) for n, f in (("a", nb.a), ("x", nb.x))}
+    seen["one build"] = sit(None, x=[one])
+    seen["two builds"] = sit(None, x=two)
+    seen["two, the entry says 1"] = sit("1")
+    seen["two, ended by the limit"] = sit(None, code=124)
+    seen["one, the entry says 0"] = sit("0", x=[one], a=two)
+    ok(seen == {"one build": {"a": (None, None, False), "x": (None, None, False)},
+                "two builds": {"a": (None, None, False), "x": ("0", None, False)},
+                "two, the entry says 1": {"a": (None, None, False), "x": ("0", "1", False)},
+                "two, ended by the limit": {"a": (None, None, True), "x": ("0", None, False)},
+                "one, the entry says 0": {"a": ("0", None, False), "x": (None, "1", False)}},
+       f"the runner gets GATE_RETRY=0 for a list with two builds of a row, a half or an extra file, by its rows alone; a list without re-runs "
+       f"owes none when its limit ends it, one of a single build does ({seen})")
 
 
 def native_hours_case(tmp, dj):
@@ -9684,7 +9787,6 @@ def native_nights(tmp, dj):
         change, floor, nights = schedule["for_now"]["devices"][key], dj.free_floor_gb(w.dev), []
         ours = {e["tag"] for e in change["first"] if isinstance(e, dict)}
         resting = dj.for_now_rests(change)
-        halves = {dj.run_tag(h["cells"], {}) for h in schedule["devices"][key]["split"]}
         for n in range(3):          # the evenings of 12-24, 12-25 and 12-26, and the nights after them
             before, evening = len(w.done), monday + datetime.timedelta(days=3 + n, hours=20, minutes=30)
             w.expected = []
@@ -9708,7 +9810,7 @@ def native_nights(tmp, dj):
         lacked = [t for t, runs in w.took.items() for a, _, n in runs if n and f"{a:%H:%M}" < w.schedule["no_send_window"]["to"]]
         ok({t: n for n, night in enumerate(nights) for t in night if t in named} == want and len(set(ran)) == len(ran)
            and not set(ran) & set(resting) and not twice and not late and not lacked and w.low >= floor and not w.tight()
-           and all(turns_right(files[t], key, w.envs[t].get("GATE_RETRY") == "0") if t not in halves else w.envs[t].get("GATE_RETRY") != "0" for t in ran)
+           and {t for t in ran if w.envs[t].get("GATE_RETRY") == "0"} == {t for t in ran if both_engines(os.path.join(tree, files[t]), key)}
            and (not resting or any(dj.resting_words(dj.schedule_at(w.schedule, monday)["devices"][key]) in r["reason"] for r in w.ledger)),
            f"native nights: {key}, {free:g} GB free, {', '.join(done) or 'nothing'} done"
            f"{', then lines of a newer release in t' if tree == beside else ''}: {want}, each list and row once but for an NPU row's GPU partner and {len(IN_TWO_LISTS.get(key, {}))} row with a reason, over by "
@@ -12801,6 +12903,7 @@ short_list_cases
 side_build_cases
 told_cases
 turns_case
+turns_run_cases
 unknown_flag_cases
 week_cases
 week_time_case
@@ -12818,7 +12921,7 @@ GROUPS = {
     **{f"weeks-{n + 1}": (functools.partial(whole_weeks, share=n, shares=WEEK_SHARES),) for n in range(WEEK_SHARES)},
     "nights": (part_cases, gone_list_cases, week_cases, room_cases, retake_cases, window_cases, schedule_hours_case, beside_hours_case,
                night_cases, for_now_cases, native_hours_case, week_time_case, list_limit_cases, native_nights,
-               turns_case),
+               turns_case, turns_run_cases),
     "parts": (beside_count_cases, parts_cases, comparison_sitting_cases, comparison_twice_case, beside_night_cases,
               cache_marker_cases, unknown_flag_cases, own_records_cases, host_wait_cases),
     "release": (release_by_cases, gate_deadline_cases),

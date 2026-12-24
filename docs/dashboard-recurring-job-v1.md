@@ -2031,7 +2031,7 @@ whether it is due again (`again`), as `scripts/not_run.py` has them. The week, t
 |---|---|---|---|
 | `no-model` | did not start: its model is not on the phone (§17) | `no` | excused |
 | `no-file` | did not start: its model file is not on this host (`CELL_NO_FILE` in `SKIPPED.txt`) | `week` on a phone; `no` on the Mac | excused |
-| `file-too-large` | did not start: its model file is larger than the largest one the phone loads (`CELL_TOO_LARGE` in `SKIPPED.txt`; `models/tracked-models.json`) | `no` | excused |
+| `file-too-large` | did not start: its model file is above the size limit this bench sets for the phone (`CELL_TOO_LARGE` in `SKIPPED.txt`; `models/tracked-models.json`) | `no` | excused |
 | `no-tool` | did not start: its engine is not on the phone | `week`: until a session has it | excused |
 | `release-left-out` | of a newer release beside the pinned one that was left out | `no` | excused |
 | `gate-deferred` | its gate re-run did not fit before release_by (§11), or the list was cut before it (an Android phone's rows are judged after the last round) | `week` | excused; counted when its runs are on record |
@@ -2046,7 +2046,7 @@ entries, and a row that has a record all the same is marked `recorded`, so none 
 twice.
 
 **A row whose model file is too large for the phone.** A phone can go down with a model
-file larger than the largest one it loads (`max_file_bytes` in
+file larger than any it has run, so this bench sets a size limit for each phone (`max_file_bytes` in
 `models/tracked-models.json`). The lists of the schedule keep such a row off by
 `exclude-on=`; the runner asks once more before it starts any row, because a repeat has
 its row from the list that ran before and a list made by hand has none. The row gets
@@ -2164,7 +2164,7 @@ that name, and no table shows them. On the Pixel 8a use `native-qwen06` for the 
 The S26 had no pair of LiteRT-LM and llama.cpp on the GPU in the 1,024 / 256 task measured in turns on today's builds.
 `native-gpu-first` has four models (Qwen3 0.6B, 1.7B and 4B, Gemma 4 E2B) and begins the first night;
 `beside-qwen06` runs behind it. E2B's UD-Q4_K_XL file has no hour there: on the GPU it runs by day, with LiteRT-LM beside it,
-and on the CPU by day too, as the last row of that day's list, so only when time is left.
+and its row for the CPU, in `matrices/nights-1225-s26-cpu-gemma.cells`, is in no night either.
 `native-gpu-1` (MiniCPM5 2B, LFM3 1.7B), `native-gpu-2` (four smaller or older models) and `gpu-text` (the reply to a 1,024-token
 prompt) come later. These three wait until their llama.cpp rows name b13642 (`waits_for`); until then the CPU lists take their hours.
 The third night has `native-gpu-1`, `native-cpu` (Qwen3 4B) and `qwen06-1k`: Qwen3 0.6B's reply to a 1,024-token prompt on the CPU with
@@ -2179,7 +2179,7 @@ takes it. `npu1k-qwen06`, a list of every week, comes after it.
 
 On the Pixel 11 Pro LiteRT-LM's GPU rows of `a` and `b1` come first, in `gpu-text`: that phone's numbers for them are v0.19.0's. `a`
 (on the Pixels its halves `a1` and `a2`) rests, because its other rows are in `beside-qwen17`, `beside-qwen06` and `gemma2b-text`; the last one gives LiteRT-LM's CPU rows of
-Gemma 4 E2B a llama.cpp beside them, with a file that this phone loads. `gpu-text` and `beside-qwen17` have the first night,
+Gemma 4 E2B a llama.cpp beside them, with a file inside this phone's size limit. `gpu-text` and `beside-qwen17` have the first night,
 `beside-qwen06`, `native-gemma2b` and `gemma2b-text` the second, `native-qwen4b` and `native-qwen06` the third. By day come `qwen4b-1k`
 and `qwen4b-chat`, the text list `b1` (Qwen3 4B) split by task. `lfm3-gpu`, on both Pixels, has LFM3 1.7B
 on the GPU in its file of 2026-12-19; the weekly lists keep the file before it until every phone has run the new one. `cpu-hymt3` has
@@ -2195,7 +2195,7 @@ LFM2.5 1.2B on the CPU, both engines with files of the same bits.
 
 For Qwen3 4B, Qwen3 0.6B and Gemma 4 E2B these lists add llama.cpp's Q4_0 file: whether it is
 faster than the Q4_K_M file on a phone's CPU is an open question (`methodology/fairness-rules.md`). On the S26's GPU Qwen3 1.7B, LFM3 1.7B and MiniCPM5 2B have both files too. Gemma 4 E2B and E4B get the UD-Q4_K_XL file, made from the weights trained for 4 bits: E4B's Q4_K_M is above the
-largest file the S26 loads, E2B's above the Pixel 11 Pro's. A list has every file of its models, because two engines are compared
+size limit that this bench sets for the S26, E2B's above the one for the Pixel 11 Pro. A list has every file of its models, because two engines are compared
 on a phone's CPU only within one set of runs; with too little room on the phone a whole model waits a night. No row runs twice in
 the three nights, with one exception: the GPU row of an `npu1k-` list, there the NPU row's partner in the same session.
 
@@ -2208,8 +2208,8 @@ with a GPU list: without the builds that its rows name (`engine-build=`) the job
 The text list `t` is in `again` on the S26: when lines of a newer release come into it, it runs once more, though
 it has run this week already. It stands behind the lists of these nights: before them it would push two of them out.
 
-A list whose files are all above the largest one a phone loads (`exclude-on=`) is not in that phone's week since 2026-12-24: it
-would measure the anchor row alone. On the Pixel 8a these are `b1`, `b2`, `native-e2b` and `tracked5`, on the Pixel 11 Pro `b2` and
+A list whose files are all above the size limit that this bench sets for a phone (`exclude-on=`) is not in that phone's week since 2026-12-24: it
+would measure the anchor row alone. On the Pixel 8a these are `b1`, `b2` and `tracked5`, on the Pixel 11 Pro `b2` and
 `native-b2`, on the S26 `npu1k-gemmae4b`. `_left_out_doc` in `schedule.json` names them. A list that is in
 a phone's week with every row kept from it is left out by the job itself (`has_row`), and its ledger line says so.
 
@@ -2666,6 +2666,9 @@ there:
 - Only an Android phone with a firing of its own and a hold can have such hours. A
   start before the phone's `release_by`, or an `until` less than 30 minutes before
   the evening step, is refused (`dashboard_job.day_hours`).
+- `"only": "release"`: hours that wait for a newer release. No ordinary list runs in
+  them; what does is in §20, "The day a version's lines come". Any other word there, and
+  any key not named here, is refused.
 - The file is read again at every look. A phone taken out of it, or the file
   deleted, ends a sitting that is running within half a minute, and no
   later one starts. A file that cannot be read does the same and leaves a CONFIG
@@ -2909,7 +2912,7 @@ made again. `python3 scripts/repeat_moved.py plan` shows what is due and changes
 `logs/dashboard-job/repeats.json` holds only the nights without room, the tries and
 what came to the phone with a repeat; what is due is read from the records every time.
 
-**Off again:** take `repeat_minutes` or `first_night_minutes` out of
+**Off again:** take `repeat_minutes`, `first_night_minutes` or `first_day_minutes` out of
 `ops/autopilot/switch.local.json`. Do that before a checkout goes back to a commit
 without this section: there the key is unknown, and an unknown key turns every switch off.
 
@@ -2930,7 +2933,7 @@ open cell of the phone one class. No list is kept by hand.
 | `weekly` | a weekly list of the phone has the row | it comes with that list |
 | `gap` | no weekly list has it, the page gives no other reason, nothing is missing | a gap run |
 | `needs` | a file, a side build or the check of a stored reply comes first | the words say what |
-| `left out` | the row is excluded on this phone alone (`exclude-on=`), or its model file is larger than the largest one the phone loads (`models/tracked-models.json`), also when it ran there before | never run; the plan shows what it would cost a week |
+| `left out` | the row is excluded on this phone alone (`exclude-on=`), or its model file is above the size limit this bench sets for the phone (`models/tracked-models.json`), also when it ran there before | never run; the plan shows what it would cost a week |
 | `no test` | the harness has no 1,024 / 256 test for this runtime or model | never run |
 | `cannot` | an exclusion, another reason of the page, a phone no night measures, a record that says so, two failed nights | never run |
 
@@ -3155,101 +3158,6 @@ rows of the file; the same command again takes only those that no earlier sessio
 
 **A PC that gives no answer when the slot starts**, asleep or in the middle of a restart, is asked again every minute for
 `start_within_minutes`, like one that is in use. Only then the slot is over.
-
-**When this host goes away** the PC finishes by itself. The next firing, or the
-shared one that night, copies the folder, writes the records and gives back the
-hold file this host's other jobs heed. When the PC does not answer, the week
-stays noted in `logs/dashboard-job/<key>-week.json` until it does.
-
-In a week whose lists hold a release beside the pinned one (`beside=`), the part with `first_with_release` runs first:
-the 1,024 / 256 task, which the page's first screen compares. In the other weeks the lists of a device with
-`parts_take_turns` change places from week to week: together they nearly fill the slot, and what the time does not hold is
-missing from the one that runs last. The week's second slot takes what the first one left.
-
-Every firing leaves one ledger line per list, or one that says why nothing ran.
-Three firings in a row that end for the same cause wait for a person, except
-when the PC was in use: that is tried at every slot.
-
-The PC's own settings (its SSH name, folders, marks) stand in a file
-outside the repo that `ops/local-paths.json` names under `windows_host`; the
-head of `scripts/windows_week.py` lists its fields.
-
-**A new release.** For llama.cpp, a person registers the release's assets in
-`windows/engine-pins.json` and moves `windows_pins`; the PC fetches it at the
-next slot. LiteRT-LM has no Windows asset: the release is built on the PC
-(`windows/build_litert_lm.ps1`), its `pins.json` becomes the registry entry,
-and `windows_pins` names the label, whose build stands in
-`engines\litert-<label>`.
-
-`python3 scripts/windows_week_selftest.py` runs all of this against a stand-in
-PC (`windows/standin/`, PowerShell 7 on Linux): the PC in use, gone in the
-middle and back, this host gone, disturbed runs, a busy NPU.
-
-## 22. A machine of its own: the Windows PC's week (2026-12-23)
-
-A PC reached over SSH measures its week alone. Its firing is a slot with `only`
-and, for such a machine alone, a `weekday`:
-
-```json
-{"at": "08:30", "device": "auto", "only": "winpc", "weekday": "tue"}
-```
-
-`scripts/dashboard_plists.py` renders the slots into one plist
-(`com.edge-llm-bench.dashboard-v1.winpc`, `Weekday` entries), and
-`HOST_RUNNERS` in `scripts/dashboard_job.py` names the module that runs the
-week of a platform: `scripts/windows_week.py` here. The shared firing never
-measures such a machine; its report says what of the week is pending. By hand:
-`./bench dashboard-job winpc`, with `--part`, `--cells`, `--release-by` and
-`--dry-run` as for a phone.
-
-**One firing** sends one folder to the PC, opens one SSH session that starts
-`windows/run_week.ps1` there and waits for its end, and copies the folder back
-once. The PC does the rest:
-
-- It waits, `start_within_minutes` at most, until it is free and quiet: no
-  mark of another user of the PC, enough free memory, an idle WSL, an idle CPU
-  and NVIDIA GPU. It then sets its own marks and looks once more. Not free in
-  time: nothing runs, no mark stays, one ledger line, and the next slot tries
-  again.
-- It fetches a llama.cpp release or a model file it lacks from the address in
-  `windows/engine-pins.json` or `windows/model-files.json` and keeps it only
-  with the registered sha256. What cannot be had leaves out its own rows.
-- It runs each list with `run_job.ps1 -Undisturbed`. A run that an SSH
-  connection fell into, during which adb.exe worked or the network moved much,
-  or beside which Windows' search indexer was at work, is moved aside and made again, twice at most. A run that finds the indexer
-  or, for the NPU and the Intel GPU, any use of the GPU and NPU engines is put
-  off to the end of the list, where all of them together wait 45 minutes at
-  most. The rest is left out, with the reason.
-- It takes its marks away on every way out. A second process beside it does so
-  when the first one is killed. After a restart of the PC, which ends both, the
-  waiting session does it as soon as the PC answers, and the next week's start
-  removes a mark no running week holds.
-
-**The records.** A row has records only when all its runs are there and
-undisturbed. The other rows stand in `SESSION.json` under `gate_deferred` with
-the reason, and the second slot of the week takes them (`-rerun-`), together
-with a list that did not start. There is no anchor phase: `session_check.py`
-reads the session as `job payload (own machine)`, and the post step commits it
-like any other.
-
-**A short chat runs five times in one process**, with either engine, as the 1,024 / 256 task does. The middle of passes 2 to 4 is
-the launch's number. The fifth is in no number: it shows whether the launch was still getting faster
-(`methodology/fairness-rules.md` cold-warm-split).
-
-**Memory is read before every run and twice a second during it.** None starts with less than 12 GiB free, and one during
-which less than 4 GiB were free is made again: another program can take all of it within a minute.
-
-**At the start, memory is Windows' own two numbers**, what is free and what is left of its commit limit: an engine does not load without
-the second, however much of the first there is. A Linux on the same PC keeps the files it read in memory. With
-`"wsl_drop_cache": true` in the host file it gives them back when the PC is otherwise free: once if memory is short, and once
-when the marks are set. Its programs go on.
-
-**A row starts only when it can end.** The job keeps what each row took the last time it was whole
-(`logs/dashboard-job/<key>-seconds.json`). With every row's time known, no row starts that would not end three minutes before
-`release_by`; a shorter one after it still does. Without, no run starts in the last ten minutes.
-
-**A list by hand goes on from where it was cut.** `./bench dashboard-job winpc --cells <file> --suffix <word>` measures the
-rows of the file; the same command again takes only those that no earlier session of the same file and word has records of.
 
 **When this host goes away** the PC finishes by itself. The next firing, or the
 shared one that night, copies the folder, writes the records and gives back the

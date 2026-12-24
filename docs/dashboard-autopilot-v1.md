@@ -353,7 +353,7 @@ job, the page job and `./bench autopilot`.
 
 ```json
 {"push_bench": false, "push_page": false, "publish": false, "held_rows": false, "ddp_weekly": false, "ddp_max_sessions": 0,
- "beside_auto": false, "export_versions": false, "repeat_minutes": 0, "first_night_minutes": 0}
+ "beside_auto": false, "export_versions": false, "repeat_minutes": 0, "first_night_minutes": 0, "first_day_minutes": 0}
 ```
 
 So a fresh clone measures, checks and commits, and its results stay in that clone.
@@ -381,6 +381,7 @@ lab-unit sitting, its owner writes this, or only the keys wanted:
 | `export_versions` | the release road writes further version comparisons for the page | they are not written |
 | `repeat_minutes` | Allow 120 minutes per night including the anchor for pairs that did not fit in the week and changes that need a second night (docs/dashboard-recurring-job-v1.md §20). A phone’s own `repeat_minutes` in ops/dashboard-v1/schedule.json takes precedence. | 0 disables repeats and their messages |
 | `first_night_minutes` | the minutes the first nights of a new version have on a phone, before the week's lists, to measure its pairs whose list has run this week (docs/dashboard-recurring-job-v1.md §20); 180 is meant; a phone with `first_night_minutes` in its entry of ops/dashboard-v1/schedule.json has those instead (the Galaxy S26 and the Pixel 8a: 120) | 0: a line that came into a list after its run waits for the next week |
+| `first_day_minutes` | the minutes of one block by day, on the day a new version's lines come onto `main`, to measure the same pairs without waiting for the night; it needs hours that wait for a release and a program that knows the phone's bookings (docs/dashboard-recurring-job-v1.md §20); 180 is meant; the Galaxy S26 and the Pixel 8a have 120 in ops/dashboard-v1/schedule.json | 0: the pairs have their first night |
 
 **What is on here.** `./bench autopilot --switches` prints each key, its value and the file that set it, and runs
 nothing. `python3 scripts/switches.py --own push_bench,push_page` exits 0 only when the checkout's own file turns
@@ -501,27 +502,6 @@ requires the same regime. The percentage uses `diff_pct`. The page's series defi
 - The engine's version changed, and both numbers were measured in the same way (`scripts/same_way.py`).
 - For a prompt speed, the prompt has 128 tokens or more. The speed of a shorter one, as in the short chat, is shown with both numbers and
   never called, neither from night to night nor in turn, and nothing is queued for it. The time to the first token follows the same rule there.
-- Our build of the engine is of one kind on both sides. On Android, LiteRT-LM's GPU library is either linked into the program or
-  loaded as the separately shipped file (`conditions.gpuAccelerator`). On a Galaxy S26 the linked one reads a prompt of Gemma 4 E2B at
-  about a third of the speed. A
-  step between them, or between two builds of one version, is **other build**. The same holds where a record does not say.
-- On a phone's GPU, the launches of both sides did the same with their programs for the GPU: all compiled them, or all took them
-  from the cache. For a speed the step is **unconfirmed** otherwise; peak memory is not compared at all. Where the records do not
-  say what the launches did, two versions in one session are compared, and memory from one session to another is **unconfirmed**.
-- The device ran one system on both sides (`security_patch`, `os_build`, `os_version` in the summary). Across an update of it, or
-  where a record does not name it, the step is **unconfirmed** until the older version has run on the new system too.
-  Nothing queues that run. Somebody starts it, on Android with `beside=<version>` in the cell's line (`docs/dashboard-cells-v1.md`).
-- The step is confirmed: both versions ran in turn in one session (three starts or more of each, and they alternate) and no run of the
-  one overlaps the other's, or each was measured on two nights or more and every number of the newer version (its newest three nights)
-  lies below every one of the older version's (its newest three) by more than the limit. Two sittings of one night count as one
-  (`scripts/changed.py`: a new night begins 12 hours after the first run of the one before). The limit is 5% or the ordinary spread,
-  whichever is larger. Until then the drop is **unconfirmed**. Peak memory of LiteRT-LM on a phone's GPU stays unconfirmed between two
-  sittings, because its own movement has not been counted for each phone and model.
-
-A gain is held to the same. Spread uses absolute percentages from finite same-build comparisons. Leave out every comparison
-**The drop verdicts.** A drop beyond 5% is a red regression only when all of this holds:
-
-- The engine's version changed, and both numbers were measured in the same way (`scripts/same_way.py`).
 - Our build of the engine is of one kind on both sides. On Android, LiteRT-LM's GPU library is either linked into the program or
   loaded as the separately shipped file (`conditions.gpuAccelerator`). On a Galaxy S26 the linked one reads a prompt of Gemma 4 E2B at
   about a third of the speed. A

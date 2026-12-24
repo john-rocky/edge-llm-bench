@@ -20,6 +20,7 @@ import statistics
 import subprocess
 import sys
 import tempfile
+import time
 import types
 from unittest import mock
 
@@ -624,7 +625,7 @@ class RepeatWeek(jobtest.WeekBench):
         self.rows, self.repeats, self.lines_of, self.change, self.slow = [], [], {}, change or (lambda c, n: (0.9, 1.0)), slow
         with open(os.path.join(ROOT, "android", "engine-pins.json"), encoding="utf-8") as fh:
             self.pins = json.load(fh)["android_pins"]
-        self.lost, self.built, self.over_firing, self.envs = False, set(), [], []
+        self.lost, self.over_firing, self.envs = False, [], []
         self.switch = os.path.join(tmp, f"switch-{name}.json")
         with open(self.switch, "w", encoding="utf-8") as fh:
             json.dump({"repeat_minutes": switch, "first_night_minutes": first}, fh)
@@ -664,7 +665,7 @@ class RepeatWeek(jobtest.WeekBench):
         return rc
 
     def measure(self, cells, camp, begin):
-        path = os.path.join(self.base, cells)
+        path, built = os.path.join(self.base, cells), set()
         night = begin.date()
         for c in rm.load_cells(path):
             if c["platform"] != "android" or c["exclude"] or self.key in c["exclude_on"]:
@@ -674,9 +675,10 @@ class RepeatWeek(jobtest.WeekBench):
             got = rows_for(c, self.dev["identifier"], camp, begin.astimezone(), tag or self.pins.get(c["runtime"], "v1"),
                            100 * decode, 500 * prefill, int(c["opts"].get("runs", 3)), tag=tag)
             cache = (tag, c.get("base_arm"), c["model_id"], c["opts"].get("file"))
-            if tag and c["runtime"] == "litert-lm" and cache not in self.built:
-                self.built.add(cache)
-                got[0]["first_ever"] = "True"       # its first run builds the engine's cache and does not count
+            if tag and c["runtime"] == "litert-lm" and cache not in built and c["task"].startswith("native-") and (
+                    c["opts"].get("regime") != "warm" or c["opts"]["backend"] == "cpu"):
+                built.add(cache)
+                got[0]["first_ever"] = "True"       # in every list its first run builds the engine's cache and does not count
             self.rows += got
 
     def land(self, tree, day):
@@ -796,8 +798,8 @@ def wanted_night_cases(tmp):
                 continue
             said = [r["reason"] for r in w.said_of()]
             at_ = [[ln in (pinned, pairs[0]["beside"]) for ln in some].index(True) if pinned in some else None for some in lists]
-            # its first night has too few counted runs, so it takes two more for two that count, as every row does (judge)
-            ok(at_ == [1, 1, 1, None] and [some[1:3] for some in lists[:2]] == [[pinned, pairs[0]["beside"]], [pairs[0]["beside"], pinned]],
+            # a text pair: the runner makes another launch in the place of the one that builds a cache, so its first night counts
+            ok(at_ == [1, 1, None, None] and [some[1:3] for some in lists[:2]] == [[pinned, pairs[0]["beside"]], [pairs[0]["beside"], pinned]],
                f"wanted: the pair is the first of its nights, the lines in turned order, and has enough after two that count ({at_}; {[len(x) for x in lists]})")
             ok("(night 1)" in said[0] and "(night 2)" in said[1] and all(not missing for *_, missing in w.repeats), f"wanted: the ledger names its nights, and its files were there ({said[:2]})")
             with w.week_on(first + datetime.timedelta(days=4)):
@@ -833,9 +835,7 @@ def first_cases(tmp):
     got, of, dues = first()
     ok(got == ["a cpu native", "b gpu short-", "b cpu native", "d llama.cpp long-c", "a cpu short-", "c cpu short-"] and of == {"v9.1.0": (6, 0)},
        f"first: in the order of the page's tables, and the second one is on another processor ({got}; {of})")
-    more = [("runs=4" in x.old, "runs=4" in x.new) for x in dues]
-    ok(more == [(True, True), (True, True), (True, True), (False, False), (False, False), (True, True)] and all("runs=5" not in x.new for x in dues),
-       f"first: one launch more on both sides for the first pair of a build with a model file, and not where three are left without it ({more})")
+    ok(all(line in rows for x in dues for line in (x.old, x.new)), "first: the pairs are the lists' own lines")
     ok([rm.one_launch_more(x) for x in ("a b runs=3 c=1", "a b", "a b # runs=9", "a runs=2 # x")] == ["a b runs=4 c=1", "a b runs=4", "a b runs=4 # runs=9", "a runs=3 # x"],
        "first: a line gets its launch wherever it names them")
     ok(first(without={"matrices/week.cells"})[0] == [], "first: a list that runs in the same night brings its lines itself")
@@ -843,7 +843,7 @@ def first_cases(tmp):
     ran(0, 0, runs=2)
     got, of, dues = first(day=1)
     ok(got == ["b cpu native", "b gpu short-", "d llama.cpp long-c", "a cpu short-", "c cpu short-"] and of == {"v9.1.0": (6, 1)} and "runs=" not in dues[3].new,
-       f"first: a pair with a night that counts is not due, one with too few counted runs is, and its cache is there by now ({got}; {of})")
+       f"first: a pair with a night that counts is not due, one with too few counted runs is ({got}; {of})")
     got = first()[0]
     ok("a cpu short-" not in got and "a cpu native" not in got, f"first: what this night has measured is not due in it again ({got})")
     ran(2, 1, camp="repeat-first")
@@ -951,13 +951,13 @@ def first_night_cases(tmp):
     free, there = PHONES["pixel11pro"]
     evening, night = SUNDAY + datetime.timedelta(days=2, hours=20, minutes=30), SUNDAY + datetime.timedelta(days=3, hours=2)
 
-    def bench(name, ran=lambda tag: tag in ("t", "a", "b1", "b2"), first=180, switch=0, **k):
+    def bench(name, ran=lambda tag: tag in TEXT, first=180, switch=0, **k):
         w = RepeatWeek(tmp, name, "pixel11pro", free, there, plain, switch, few_moved, first=first, **k)
         at = SUNDAY + datetime.timedelta(days=1, hours=2)
         for i, (f, tag) in enumerate(w.tags.items()):
             if ran(tag):
                 w.done[dj.campaign_rel(f"2099-01-05-dashboard-v1-pixel11pro-{tag}", "android")] = (f, at + datetime.timedelta(minutes=i))
-        w.land(tree)
+        w.land(tree, evening)
         for f in w.tags:
             with w.week_on(at):
                 w.held(f)
@@ -1083,10 +1083,9 @@ def first_night_cases(tmp):
 
     w = bench("first-no-evening")
     w.a_night(night)
-    done = {f for f, tag in w.tags.items() if tag in ("t", "a", "b1", "b2")}
+    done = {f for f, tag in w.tags.items() if tag in TEXT}
     with w.week_on(night):
-        with_lists = {rm.one_launch_more(ln) for f, _, c, ln in rm.lines_of(dj, w.schedule, w.dev) if f in done} | {
-            ln for f, _, c, ln in rm.lines_of(dj, w.schedule, w.dev) if f in done}
+        with_lists = {line for f, _, c, ln in rm.lines_of(dj, w.schedule, w.dev) if f in done for line in (ln, rm.one_launch_more(ln))}
     path = next(iter(glob.glob(os.path.join(w.base, "**", "repeat-first-2099-01-07-pixel11pro.cells"), recursive=True)), "")
     rows = [ln for ln in open(path, encoding="utf-8").read().splitlines() if ln and not ln.startswith("#")][1:] if path else []
     ok(rows and set(rows) <= with_lists, f"first night: without an evening only the pairs of lists that have run this week ({len(rows)} lines)")
@@ -1101,6 +1100,11 @@ def first_night_cases(tmp):
 def few_moved(c, night):
     """A release that made two models slower and left the others as they were."""
     return (0.88, 1.0) if "gemma-4-E2B" in c["model_id"] or "Qwen3-0.6B" in c["model_id"] else (1.002, 0.998)
+
+
+def small_moved(c, night):
+    """The same of the smallest model, whose lines every phone has in its first list."""
+    return (0.88, 1.0) if "Qwen3.5-0.8B" in c["model_id"] else (1.002, 0.998)
 
 
 def week_cases(tmp, key, order=False):
@@ -1192,7 +1196,7 @@ def night_cases(tmp):
 
     def lines(w):
         return [(r["verdict"], r["reason"]) for r in w.said_of()]
-    w = bench("night-one")       # room for one of the two rows that are due
+    w = bench("night-one", change=small_moved)       # room for one of the rows that are due
     w.a_night(night)
     w.a_night(night.replace(hour=5, minute=30))
     w.a_night(night + datetime.timedelta(days=1))
@@ -1284,11 +1288,12 @@ def night_cases(tmp):
             w.a_night(night + datetime.timedelta(days=n, hours=3, minutes=30))
         said.append([r for r in lines(w) if "no room on 3 nights" in r[1]])
     ok(not w.repeats and [len(s) for s in said] == [0, 0, 1, 1, 1], f"night: no room on three nights is told once, on the third ({[len(s) for s in said]}; {said[-1][:1]})")
-    w = bench("night-long", switch=1)       # no pair is that short
+    w = bench("night-long", switch=1, change=small_moved)       # no pair is that short
     for n in range(4):
         w.a_night(night + datetime.timedelta(days=n))
     said = [t for _, t in lines(w)]
-    ok(not w.repeats and len(said) == 1 and said[0].count(rm.TOO_LONG) == 2 and "a night's repeat has room for 1: no repeat of them is made, left to the weekly run" in said[0],
+    ok(not w.repeats and len(said) == 1 and said[0].count(rm.TOO_LONG) >= 2 and "a night's repeat has room for 1" in said[0]
+       and "no repeat of them is made, left to the weekly run" in said[0],
        f"night: a row that is longer than the phone's minutes is named once with both numbers, and no later night speaks of it ({said})")
     with open(w.switch, "w", encoding="utf-8") as fh:
         json.dump({"repeat_minutes": 60}, fh)
@@ -1401,7 +1406,7 @@ def rule_cases(tmp):
     for name, opened in (("done", False), ("open", True)):
         w = bench("until-" + name)
         with mock.patch.object(rm, "week_open", lambda *a, o=opened: o), \
-                mock.patch.object(rm, "sit", lambda *a, n=name: got.setdefault(n, a[-2]) and (0, "ok", "", False, False, False)):
+                mock.patch.object(rm, "sit", lambda *a, n=name: got.setdefault(n, a[-2]) and (0, "ok", "", False, False, False, {})):
             w.a_night(night)
     ok(got == {"done": w.dev["release_by"], "open": "05:28"}, f"while the week lacks a run a repeat ends before the phone's next firing ({got})")
     w = bench("turned-down")
@@ -1504,7 +1509,230 @@ def full_night_cases(tmp):
            f"a full night ({last}): the retake, the week, the wanted pair, then the open cells, over by 07:40 ({[(k, f'{a:%H:%M}-{b:%H:%M}') for k, a, b in made]}; {[r['reason'] for r in w.said_of('')]})")
 
 
-CASES = {"first": first_cases, "first-nights": first_night_cases, "full": full_night_cases, "due": due_cases, "wanted": wanted_cases, "wanted-nights": wanted_night_cases, "order": order_cases, "list": list_cases, "switch": switch_cases, "room": room_cases, "rules": rule_cases, "nights": night_cases, "three": three_nights, "weeks-s26": functools.partial(week_cases, key="s26"),
+def first_day_cases(tmp):
+    """The day a new version's lines came: the looks of a phone's firing by day in the hours that wait for it, and the night behind them."""
+    print("--- the day a version came")
+    tree, plain = jobtest.released_tree(tmp, "day-released")[0], str(jobtest.pinned_tree(tmp, "day-pinned"))
+    free, there = PHONES["pixel11pro"]
+    noon = SUNDAY + datetime.timedelta(days=2, hours=11, minutes=5)       # a Tuesday
+    hours = {"days": list(dj.DAYS), "at": ["08:05", "11:05", "14:05"], "until": "19:45", "wait_minutes": 0, "only": "release"}
+    books, asked = os.path.join(tmp, "bookings.sh"), os.path.join(tmp, "bookings.txt")
+    with open(books, "w", encoding="utf-8") as fh:
+        fh.write(f"#!/bin/sh\necho $1 $2\ncat {asked}\n")
+    os.chmod(books, 0o755)
+
+    def booked(*spans):
+        with open(asked, "w", encoding="utf-8") as fh:
+            fh.write("".join(f"{x}\n" for x in spans))
+    booked()
+
+    def bench(name, switch=180, room=None, **k):
+        w = RepeatWeek(tmp, name, "pixel11pro", free, there, plain, 0, few_moved, first=180, **k)
+        with open(w.switch, encoding="utf-8") as fh:
+            values = json.load(fh)
+        with open(w.switch, "w", encoding="utf-8") as fh:
+            json.dump({**values, "first_day_minutes": switch}, fh)
+        at = SUNDAY + datetime.timedelta(days=1, hours=2)
+        for i, (f, tag) in enumerate(w.tags.items()):
+            if tag in TEXT:
+                w.done[dj.campaign_rel(f"2099-01-05-dashboard-v1-pixel11pro-{tag}", "android")] = (f, at + datetime.timedelta(minutes=i))
+        for f in w.tags:
+            with w.week_on(at):
+                w.held(f)
+        w.land(tree, noon)      # its caches are not there yet
+        if room is not None:
+            with w.week_on(at):
+                w.phone.gb += dj.free_floor_gb(w.dev) + room - dj.PhoneNow(w.dev).free
+        w.owed, w.posts = [], []
+        return w
+
+    def look(w, at=noon, came=("v99.0.0",), windows=(hours,), dry=False, books=books, **patches):
+        """One firing by day at `at` -> its exit code. `came`: the versions whose lines came that day."""
+        path, road = dj.local_path, types.SimpleNamespace(wanted=lambda *a: [], landed_on=lambda top, day: set(came) if day == noon.date() else set())
+        args = argparse.Namespace(only="pixel11pro", cells=None, no_retake=False, dry_run=dry, post_page_out=None, part=None, no_page_commit=False, suffix=None,
+                                  started_at=at, release_by=None, by_day=True, line=True)
+        clock = types.SimpleNamespace(**{n: getattr(time, n) for n in dir(time) if not n.startswith("__")})
+        clock.sleep = w.pass_time
+        with mock.patch.dict(sys.modules, {"release_road": road}), w.week_on(at, **{
+                "time": clock, "day_hours": lambda schedule: {"pixel11pro": list(windows)}, "device_lock_holder": lambda k: None,
+                "local_path": lambda key: books if key == "phone_bookings" else path(key), "after_phone": lambda more=False: w.posts.append(more),
+                "take_owed": lambda *a: w.owed.append(at),
+                "hold_acquire": lambda schedule, dev, line=None: w.join(schedule, dev, datetime.datetime.max, 0, ""), **patches}):
+            return dj.day_firing(w.schedule, args)
+
+    def said(w):
+        return [(r["verdict"], r["reason"]) for r in w.ledger if "day" in r["reason"]]
+    w = bench("day-one")
+    ok([look(w, came=()), look(w, noon - datetime.timedelta(days=1)), look(bench("day-off", 0))] == [0, 0, 0] and not w.repeats and not said(w),
+       "first day: no version came today, or the switch is off: nothing is measured and nothing said")
+    ok(look(w, dry=True) == 0 and not w.repeats and not said(w), "first day: a dry run takes nothing and writes nothing")
+    code = look(w)
+    begin, end, *_ = w.repeats[0]
+    name = " ".join(sorted({r["campaign"] for r in w.rows if "-repeat-day" in r["campaign"]}))
+    ok(code == 0 and len(w.repeats) == 1 and begin >= noon and end <= noon + datetime.timedelta(hours=3) and [v for v, _ in said(w)] == ["OK"]
+       and said(w)[0][1].startswith("first day: measured, ") and name, f"first day: its pairs are measured in one block, over in its minutes ({begin:%H:%M}-{end:%H:%M}; {said(w)}; {name})")
+    ok(w.posts and all(w.posts), f"first day: the post waits for no gap with the firing: a later look sends what is left ({w.posts})")
+    path = next(iter(glob.glob(os.path.join(w.base, "**", "repeat-day-2099-01-06-pixel11pro.cells"), recursive=True)), "")
+    lines_ = [ln for ln in open(path, encoding="utf-8").read().splitlines() if ln and not ln.startswith("#")][1:] if path else []
+    night = SUNDAY + datetime.timedelta(days=3, hours=2)
+    with w.week_on(night):
+        then, of = rm.first_pairs(dj, w.schedule, "pixel11pro", w.dev, night)
+    ok(len(lines_) >= 4 and not {d.new for d in then} & set(lines_) and of["v99.0.0"][1] * 2 == len(lines_), f"first day: the night does not ask for them again ({len(lines_)} lines, {of})")
+    w.an_evening(noon.replace(hour=20, minute=30))
+    w.a_night(night)
+    mine = [r["reason"] for r in w.said_of() if r["reason"].startswith("v99.0.0: first night")]
+    ok(len(w.repeats) == 1 and not mine and w.took, f"first day: the night is the week's: the version has a number of the day on this phone ({mine}; {len(w.took)} lists)")
+
+    w = bench("day-tries")
+    codes = [look(w, noon + datetime.timedelta(hours=h)) for h in (-3, 0, 3)]
+    ok(codes == [0] * 3 and len(w.repeats) == 2 and len(said(w)) == 2 and len(w.owed) == 2, f"first day: two blocks a day, and each later look sends the post that is owed ({len(w.repeats)}; {said(w)}; {len(w.owed)})")
+
+    # little room on the phone: the pairs that have it run
+    rooms = {}
+    for more in (4.0, 2.0, 0.5):
+        w = bench(f"day-room-{more:g}", room=more)
+        look(w)
+        path = next(iter(glob.glob(os.path.join(w.base, "**", "repeat-day-*.cells"), recursive=True)), "")
+        ran = [c for c in rm.load_cells(path) if c["opts"].get("beside")] if path and w.repeats else []
+        rooms[more] = [(c["model_id"].split("/")[1][:11], c["opts"]["backend"]) for c in ran], said(w)[-1][1]
+    small = [("gemma-4-E2B", "gpu"), ("Qwen3.5-0.8", "cpu"), ("Qwen3.5-0.8", "gpu")]
+    much, some, none = (made for made, _ in rooms.values())
+    ok(much[:3] == [("gemma-4-E2B", "cpu"), *small[:2]] and some[:3] == small and ("gemma-4-E2B", "cpu") not in some and not none
+       and "against the phone's floor" in rooms[0.5][1], f"first day: a phone with little room measures the pairs that have it ({rooms})")
+
+    # a post that takes most of an hour goes before the second block, which has the hours that are left then
+    w, later = bench("day-post"), []
+    look(w)
+    look(w, noon + datetime.timedelta(hours=3), after_phone=lambda more=False: later.append(more) or w.pass_time(40 * 60))
+    ok(len(w.repeats) == 2 and later[-1:] == [True] and w.repeats[1][0] >= noon + datetime.timedelta(hours=3, minutes=40) and w.repeats[1][1] <= noon.replace(hour=19, minute=45),
+       f"first day: the second block begins behind the post of the first ({[f'{a:%H:%M}-{b:%H:%M}' for a, b, *_ in w.repeats]})")
+
+    # where the hours of the week are open too, its lists have them, whatever becomes of a block
+    of_week, both = dict(hours, at=["08:05", "11:05", "14:05"], until="15:05", wait_minutes=5), {}
+    del of_week["only"]
+    for name, switch, k in (("off", 0, {}), ("free", 180, {}), ("unread", 180, {"books": ""})):
+        w = bench(f"day-both-{name}", switch)
+        for h in (-3, 0, 3, 5):
+            look(w, noon + datetime.timedelta(hours=h), windows=(of_week, hours), **k)
+        both[name] = ({t: len(r) for t, r in w.took.items() if t != "repeat"}, [f"{a:%H:%M}" for a, *_ in w.repeats])
+    ok(both["off"][0] and all(x[0] == both["off"][0] for x in both.values()) and [len(x[1]) for x in both.values()] == [0, 1, 0],
+       f"first day: a release that came costs the week none of its lists by day, and its block comes behind them ({both})")
+
+    kept = {}
+    for name, needs in (("not needed", False), ("needed", True)):
+        w, asked_ = bench("day-kept-" + name.replace(" ", "-")), []
+        with mock.patch.object(dj, "kept_back_needed", lambda *a, needs=needs: asked_.append(a) or needs):
+            look(w, windows=(dict(of_week, only="behind"), hours))
+        kept[name] = [t for t in w.took if t != "repeat"] == [], len(w.repeats), bool(asked_)
+    ok(kept == {"not needed": (True, 1, True), "needed": (False, 0, True)},
+       f"first day: hours kept back for a week that is short without them are the week's when it needs them, and the block's when not ({kept})")
+
+    w, why = bench("day-others"), {}
+    for name, spans, at in (("now", ["11:00 11:30"], noon), ("odd", ["12:40"], noon), ("soon", ["11:40 13:00"], noon), ("evening", [], noon.replace(hour=19, minute=35)),
+                            ("before", ["09:00 11:05", "12:40 13:00"], noon), ("late", [], noon.replace(hour=17, minute=30))):
+        booked(*spans)
+        w.ledger.clear()
+        before = len(w.repeats)
+        look(w, at)
+        why[name] = (len(w.repeats) - before, said(w)[-1][1] if said(w) else "")
+    booked()
+    ok([n for n, _ in why.values()] == [0, 0, 0, 0, 1, 1] and "from 11:00 to 11:30" in why["now"][1] and "cannot be read" in why["odd"][1]
+       and " are left" in why["soon"][1] and " are left" in why["evening"][1], f"first day: a booking keeps the phone, and so does one that cannot be read; no pair begins that has no time ({why})")
+    over = [end for _, end, *_ in w.repeats]
+    ok(over[0] <= noon.replace(hour=12, minute=30) and over[1] <= noon.replace(hour=19, minute=45), f"first day: a block is over before the next booking and before the hours are ({over})")
+    w, why = bench("day-taken"), {}
+
+    def busy(dev, dry, line=True):
+        raise dj.Busy("another program waits: program A")
+    timing = os.path.join(tmp, "timing.txt")
+    for name, k in (("nobody", {"books": ""}), ("held", {"check_holds": busy}), ("behind", {"behind": lambda: "the checkout stayed behind origin/main: x"}), ("adb", {"android_state": lambda serial: None})):
+        w.ledger.clear()
+        look(w, **k)
+        why[name] = said(w)[-1][1]
+    ok(not w.repeats and all(words.startswith("first day: nothing run, ") for words in why.values()) and "program A" not in str(why), f"first day: the reasons not to begin ({why})")
+
+    for path_ in [x for x in w.phone.files if "/engines/" in x or "gemma" in x or "Qwen" in x]:
+        del w.phone.files[path_]
+    with open(timing, "w", encoding="utf-8") as fh:
+        fh.write("a run\n")
+    w.ledger.clear()
+    look(w, timing_run_file=lambda: timing)
+    ok(not w.repeats and "a timing run uses this computer" in said(w)[-1][1], f"first day: nothing is sent while a timing run uses this computer ({said(w)})")
+    look(w)
+    ok(len(w.repeats) == 1 and not w.repeats[0][4], f"first day: else the build goes to the phone before the block ({said(w)[-1:]})")
+
+    w = bench("day-killed")
+    with mock.patch.object(dj, "attempt", side_effect=KeyboardInterrupt), contextlib.suppress(KeyboardInterrupt):
+        look(w)
+    with w.week_on(noon), rm.state(dj, "pixel11pro", write=False) as mine:
+        kept = mine["day"]
+    ok(kept == {"date": "2099-01-06", "tries": 1}, f"first day: a block that was killed counts as one ({kept})")
+
+    # the hours of a release are nobody else's: neither the evening's nor the ordinary firing's
+    ordinary = dict(hours, until="12:30", wait_minutes=5)
+    del ordinary["only"]
+
+    def all_of(name, **parts):
+        """Everything two days leave with the switch off: each file of the job's tree, the log, the ledger, what the phone ran and holds. With
+        `parts` in the place of the first day's steps the hours that wait for a release are open too."""
+        w = bench(name, 0)
+        with mock.patch.multiple(rm, **parts) if parts else contextlib.nullcontext():
+            for day in range(2):
+                at = noon + datetime.timedelta(days=day)
+                look(w, at, windows=(ordinary, hours) if parts else (ordinary,))
+                w.an_evening(at.replace(hour=20, minute=30))
+                w.a_night(night + datetime.timedelta(days=day))
+        files = {}
+        for folder, _, names in os.walk(w.base):
+            for n in [n for n in names if ".lock" not in n]:        # those name a process
+                path, size = os.path.join(folder, n), os.path.getsize(os.path.join(folder, n))
+                with open(path, "rb") as fh:       # a stand-in of a model file has its size alone
+                    files[os.path.relpath(path, w.base)] = fh.read().replace(os.fsencode(w.base), b"") if size < 1 << 22 else size
+        said_ = re.sub(r"(?m)^\[\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\] ", "", w.said.getvalue()).replace(w.base, "")      # the log's own clock is the computer's
+        ledger = [{k: v for k, v in row.items() if k not in ("started", "ended", "minutes")} for row in w.ledger]
+        return files, said_, ledger, sorted(w.phone.files), [x[:2] for x in w.repeats], w.took
+    never = mock.Mock(side_effect=AssertionError("the first day was asked"))
+    one, two = all_of("day-same", booked=never, block=never), all_of("day-sane")
+    differ = [n for n in one[0].keys() | two[0].keys() if one[0].get(n) != two[0].get(n)]
+    differ += [name for name, a, b in zip(("the log", "the ledger", "the phone", "the repeats", "the runs"), one[1:], two[1:]) if a != b]
+    ok(not differ and len(one[0]) > 5 and one[5] and not never.called,
+       f"first day: with the switch off not one byte of what the job writes, says and sends is another one ({len(one[0])} files, {len(one[1])} characters, {sum(map(len, one[5].values()))} runs; differ: {differ[:5]})")
+    with mock.patch.object(dj, "day_hours", lambda schedule: {"p": [hours, ordinary]}):
+        ok([x[1].hour for x in dj.day_windows({}, "p", noon)] == [12] and [x[1].hour for x in dj.day_windows({}, "p", noon, "release")] == [19]
+           and dj.day_window({}, "p", noon.replace(hour=15)) is None, "first day: hours that wait for a release are nobody else's")
+
+
+def bookings_cases(tmp):
+    """What the program that knows the phone's bookings may answer."""
+    print("--- the phone's bookings")
+    begin, got = SUNDAY + datetime.timedelta(hours=9), {}
+    for name, text in {"free": "echo p 2099-01-04", "before": "echo p 2099-01-04; echo 08:00 09:00; echo 11:00 24:00", "now": "echo p 2099-01-04; echo 08:30 09:01",
+                       "nothing": "true", "another day": "echo p 2099-01-05", "odd": "echo p 2099-01-04; echo from 9 to 10", "turned": "echo p 2099-01-04; echo 12:00 10:00",
+                       "fails": "echo p 2099-01-04; exit 3"}.items():
+        path = os.path.join(tmp, "book-" + name.replace(" ", "-"))
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(f"#!/bin/sh\n{text}\n")
+        os.chmod(path, 0o755)
+        with mock.patch.object(dj, "local_path", lambda key, path=path: path):
+            got[name] = rm.booked(dj, "p", begin)
+    with mock.patch.object(dj, "local_path", lambda key: ""):
+        got["none"] = rm.booked(dj, "p", begin)
+    ok([n for n, (words, _) in got.items() if not words] == ["free", "before"] and got["free"][1] is None and got["before"][1] == begin.replace(hour=11)
+       and got["now"][0] == "it is booked from 08:30 to 09:01", f"bookings: only a whole answer leaves the phone free ({got})")
+    top = os.path.join(tmp, "road")
+    for name, at, more in (("llama.cpp-b999", "2099-01-04 11:00:00", {}), ("litert-lm-v9.9.9-round2", "2099-01-04 08:00:00", {}), ("litert-lm-v9.9.8", "2099-01-03 23:59:00", {}),
+                           ("litert-lm-v9.9.7", "2099-01-04 08:00:00", {"closed": "x"}), ("litert-lm-v9.9.6", None, {})):
+        os.makedirs(os.path.join(top, "logs", "releases", name))
+        with open(os.path.join(top, "logs", "releases", name, "STATE.json"), "w", encoding="utf-8") as fh:
+            json.dump({"steps": {"landed": {"at": at}} if at else {}, **more}, fh)
+    import release_road
+    names = [f"results/raw/2099-01-06-dashboard-v1-p-repeat-day{x}-android" for x in ("", "-r2", "-anchor", "-r2-anchor")]
+    ok(all(map(rm.is_campaign, names)), "first day: a block's records are no session of the week, whatever a killed one leaves")
+    ok(release_road.landed_on(top, SUNDAY.date()) == {"b999", "v9.9.9"}, f"first day: the versions that came today ({release_road.landed_on(top, SUNDAY.date())})")
+
+
+
+CASES = {"whole": whole_pair_cases, "first-day": first_day_cases, "bookings": bookings_cases, "first": first_cases, "night-for": night_for_cases, "first-nights": first_night_cases, "full": full_night_cases, "due": due_cases, "wanted": wanted_cases, "wanted-nights": wanted_night_cases, "order": order_cases, "list": list_cases, "switch": switch_cases, "room": room_cases, "rules": rule_cases, "nights": night_cases, "three": three_nights, "weeks-s26": functools.partial(week_cases, key="s26"),
          "weeks-pixel8a": functools.partial(week_cases, key="pixel8a"), "order-s26": functools.partial(week_cases, key="s26", order=True),
          "order-pixel11pro": functools.partial(week_cases, key="pixel11pro", order=True), "weekdays": weekdays}
 

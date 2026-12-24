@@ -85,6 +85,7 @@ import fcntl
 import glob
 import hashlib
 import html
+import glob
 import json
 import os
 import re
@@ -2962,6 +2963,18 @@ def wanted(top, phone, day, bad=None):
             log(words)
     else:
         bad += wrong
+    return out
+
+
+def landed_on(top, day):
+    """The versions whose lines came into the lists on DAY and are still followed, as this computer's folders of the releases say."""
+    out = set()
+    for path in glob.glob(os.path.join(top, STATES_REL, "*", "STATE.json")):
+        with open(path, encoding="utf-8") as fh:
+            state = json.load(fh)
+        m = re.fullmatch(r"[a-z][a-z.-]*?-(b\d+|v?\d+\.\d+\.\d+)(?:-round\d+)?", os.path.basename(os.path.dirname(path)))
+        if m and not state.get("closed") and str((state["steps"].get("landed") or {}).get("at", "")).startswith(str(day)):
+            out.add(m[1])
     return out
 
 
