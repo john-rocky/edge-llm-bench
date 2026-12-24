@@ -15,6 +15,7 @@ import build_summary
 import cell_gate
 import linux_engines as engines
 import linux_launch as cpu
+import record_truth
 import run_linux_cpu
 import stored_reply
 
@@ -268,6 +269,37 @@ class LaunchTest(unittest.TestCase):
                 cpu.check_metrics(dict(promptTokenCount=p, generatedTokenCount=d,
                                        promptTokensPerSecond=rate, decodeTokensPerSecond=30), cpu.NATIVE)
 
+    def test_a_record_says_why_its_reply_ended_and_what_it_was_allowed(self):
+        """Both together tell a short answer from one that was cut."""
+        timings = {"prompt_n": 20, "predicted_n": 40, "prompt_per_second": 300, "predicted_per_second": 30, "prompt_ms": 70}
+        reply = "The phone answers without a network. " * 4 + "It also works on"
+        for said, cut in (("stop", False), ("length", True), (None, True)):
+            run = cpu.llama_result("short-chat", {"timings": timings, "choices": [{"finish_reason": said, "message": {"content": reply}}]})
+            self.assertEqual((run[0].get("stopReason"), run[1]), (said, reply))
+            self.assertEqual(cpu.llama_result(cpu.NATIVE, {"timings": timings})[1], None)
+            with self.subTest(said=said), tempfile.TemporaryDirectory() as folder, \
+                    patch.object(cpu, "llama_runs", return_value=[(dict(run[0]), run[1], {}, i == 0) for i in range(cpu.RUNS)]):
+                records = cpu.launch(Path(folder), "x", engines.LLAMA, "llama.cpp", Path("m"), dict(id="org/a", sha256="b" * 64), "short-chat",
+                                     dict(cpusAllowedList="0,1", cpuThreads=2, maxOutputTokens=256), dict(systemName="Linux"), None,
+                                     engines.releases()[engines.LLAMA], (Path("llama-server"), "b1"), 1)
+                budget = cpu.gen_task_prompts.PROMPTS["short-chat"][1]
+                self.assertEqual({r["conditions"]["outputTokenBudget"] for r in records}, {budget})
+                found = {record_truth.reply_whole(record_truth.Run("", r, reply=r["outputSample"])) for r in records}
+                self.assertEqual(len(found), 1)
+                self.assertEqual("the reply stops in the middle" in found.pop(), cut)
+
+    def test_one_text_has_one_verdict_whichever_engine_wrote_it(self):
+        """LiteRT-LM does not say why a reply ended. One that ends with an item of a list is whole for both."""
+        reply = "On-device AI helps in three ways.\n1. Privacy: the text stays on the phone\n2. Speed: no round trip to a server\n3. Offline use: it works without a network"
+        speeds = dict(promptTokenCount=20, generatedTokenCount=38, promptTokensPerSecond=300.0, decodeTokensPerSecond=30.0)
+        for runtime, runs, says in ((engines.LLAMA, "llama_runs", {"stopReason": "stop"}), (engines.LITERT, "litert_runs", {})):
+            with self.subTest(runtime=runtime), tempfile.TemporaryDirectory() as folder, \
+                    patch.object(cpu, runs, return_value=[(dict(speeds, **says), reply, {}, i == 0) for i in range(cpu.RUNS)]):
+                records = cpu.launch(Path(folder), "x", runtime, runtime, Path("m"), dict(id="org/a", sha256="b" * 64), "short-chat",
+                                     dict(cpusAllowedList="0,1", cpuThreads=2, maxOutputTokens=256), dict(systemName="Linux"), None,
+                                     engines.releases()[runtime], (Path("program"), "b1"), 1)
+                self.assertEqual({record_truth.reply_whole(record_truth.Run("", r, reply=r["outputSample"])) for r in records}, {""})
+
     def test_package_console(self):
         console = CONSOLE.read_text()
         self.assertEqual({k: v for k, v in cpu.launch_checks(console).items() if k != "ynnpackLines"},
@@ -342,6 +374,9 @@ class interfaces:
     @dataclasses.dataclass
     class CPU:
         thread_count: int
+    @dataclasses.dataclass
+    class ThinkingConfig:
+        enable_thinking: bool
 @dataclasses.dataclass
 class Info:
     last_prefill_token_count: int
@@ -354,7 +389,7 @@ class Library:
     def litert_lm_benchmark_info_delete(self, info): print("deleted", info)
 class Conversation:
     _lib, _ptr = Library(), "it"
-    def __init__(self, **options): print("conversation", json.dumps(options))
+    def __init__(self, **options): print("conversation", json.dumps(options, default=lambda config: config.enable_thinking))
     def __enter__(self): return self
     def __exit__(self, *_): print("over")
     def send_message_stream(self, prompt):
@@ -377,10 +412,13 @@ class Engine:
 def create_checked(lib, name, *args): return " ".join([name, *args])
 def get_checked(lib, name, kind, info): print(name, kind.__name__); return 1
 """)
-            done = subprocess.run([sys.executable, str(cpu.INSTRUMENT), "--model", "m", "--threads", "4", "--context", "2048",
-                                   "--prompt", "What is it?", "--decode", "128", "--runs", "2"],
-                                  env=engines.engine_env(engines.LITERT, Path(temp)), capture_output=True, text=True)
+            ask = lambda *more: subprocess.run([sys.executable, str(cpu.INSTRUMENT), "--model", "m", "--threads", "4", "--context",
+                                                "2048", "--prompt", "What is it?", "--decode", "128", "--runs", "2", *more],
+                                               env=engines.engine_env(engines.LITERT, Path(temp)), capture_output=True, text=True)
+            done = ask()
+            told = [ask("--thinking", word).stdout.splitlines()[1] for word in ("true", "false")]
         self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(told, [f'conversation {{"max_output_tokens": 128, "thinking_config": {word}}}' for word in ("true", "false")])
         lines = done.stdout.splitlines()
         self.assertEqual(json.loads(lines[0].removeprefix("asked ")), ["m", {
             "backend": {"thread_count": 4}, "max_num_tokens": 2048, "cache_dir": ":nocache", "speculative_decoding_config": "OFF",

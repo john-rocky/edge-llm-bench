@@ -61,6 +61,7 @@ import model_list
 import no_winner
 import profile_next
 import program_names
+import record_truth
 import render_leaderboard
 import run_mac_matrix as matrix
 import stored_reply
@@ -621,8 +622,12 @@ def llama_result(task, response):
     metrics = dict(promptTokenCount=t["prompt_n"], generatedTokenCount=t["predicted_n"],
                    promptTokensPerSecond=t["prompt_per_second"],
                    decodeTokensPerSecond=t["predicted_per_second"])
-    reply = (response["choices"][0]["message"]["content"] or "") if task == TEXT else None
-    return metrics, reply
+    if task != TEXT:
+        return metrics, None
+    choice = response["choices"][0]
+    if choice.get("finish_reason"):     # "stop": the model ended its reply, "length": the token budget did
+        metrics["stopReason"] = choice["finish_reason"]
+    return metrics, choice["message"]["content"] or ""
 
 
 class StartDied(ValueError):
@@ -994,7 +999,8 @@ def capture(directory, plan, file, task, conditions, device, thinking, asset, en
                       timestamp=datetime.datetime.now(datetime.timezone.utc).isoformat(),
                       runtime=runtime, engineVersion=version, engineArtifact="sha256:" + asset["artifact_sha256"],
                       task=task, model=model, metrics=metrics,
-                      conditions=dict(conditions, **launch, run=i, runs=RUNS, warm=not cold),
+                      conditions=dict(conditions, **launch, run=i, runs=RUNS, warm=not cold,
+                                      outputTokenBudget=conditions["maxOutputTokens"]),  # as a phone's record names it
                       provenance=dict(campaign=directory.name, rawLog=log.name, instrument=instrument, memoryReads=reads))
         if task == TEXT:
             # text-check-rule: the runner's own screen, as the Android runner stamps it (build_summary reads it)
@@ -1405,7 +1411,9 @@ def notes(directory, found):
     for line in compare_starts.answer_starts({runtime: record.get("outputSample") or "" for runtime, record in replies.items()}):
         print(line)
     for runtime, record in replies.items():
-        if (tokens := record["metrics"]["generatedTokenCount"]) < BUDGET:
+        if doubt := record_truth.reply_whole(record_truth.Run("", record, reply=record.get("outputSample"))):
+            print(f"{runtime}'s answer to that text is not whole: {doubt}.")
+        elif (tokens := record["metrics"]["generatedTokenCount"]) < BUDGET:
             print(f"{runtime} ended that answer after {tokens} tokens. The task asks for more than fits into {BUDGET}.")
     samplers = {runtime: one["nativeSampler"] for runtime, one in how.items() if one.get("nativeSampler")}
     if samplers:

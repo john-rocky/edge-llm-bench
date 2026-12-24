@@ -3138,7 +3138,7 @@ class CompareTest(unittest.TestCase):
     def on_linux(self, here=True):
         """This machine as a quiet Linux x86-64 one with the engines on it, or as a Mac."""
         machine = (dict(modelIdentifier="Example CPU", systemVersion="6.8", physicalCores=6, sockets=2),
-                   dict(cpuThreads=3, cpusAllowedList="1,3,5", contextTokens=2048))
+                   dict(cpuThreads=3, cpusAllowedList="1,3,5", contextTokens=2048, maxOutputTokens=256))
         for p in (patch.object(linux, "on_linux", return_value=here), patch.object(linux, "cpu_name", return_value="Example CPU"),
                   patch.object(compare, "this_computer", return_value="linux-cpu" if here else compare.DEVICE),
                   patch.object(linux, "machine", return_value=machine),
@@ -3250,7 +3250,10 @@ class CompareTest(unittest.TestCase):
     def linux_run(self, *args, quiet=(), others=(), litert=(), llama=(), made=(), log=None, replies=("fits",) * 4,
                   thinking={"enable_thinking": False}, answers={}, server_log="", dies={}, context=2048, written=256, tokens=1355,
                   answer="A phone can run an on-device AI model to interpret a spoken command without sending any recordings to a cloud "
-                         "service."):
+                         "service. It can sort the pictures of a holiday by the place where they were taken, even in a tunnel or on a plane. "
+                         "A keyboard proposes the next word while somebody writes, and nobody else reads the letter. A hearing aid turns down "
+                         "the noise of a street within a few milliseconds. A camera finds the edge of a document and straightens it. A watch "
+                         "notices an uneven heartbeat at night. All of this costs no server, and it goes on working when the network is gone."):
         """compare.py on Linux from the plan to the report, with stand-ins for the engines. Of each start, in the order they run:
         quiet: was the machine quiet before it? others: what other programs took of the engine's cores in its last run, in %.
         Of each start of an engine's own benchmark: litert, llama: how fast it is, against 600 and 60 or 300 and 30 tokens per
@@ -3820,6 +3823,31 @@ class CompareTest(unittest.TestCase):
                                              f"{tokens} tokens long."])
                 else:
                     self.assertEqual(lines[1], "On the CPU, LiteRT-LM is 2.00 times as fast as llama.cpp at writing the answer.")
+
+    def test_a_long_text_whose_answer_stops_in_the_middle(self):
+        """Fewer tokens than allowed and no end of a sentence: the engine has to say itself that the model ended there."""
+        self.on_linux()
+        real, reply = linux.llama_result, "The phone answers without a network, and it keeps the text private. " * 2 + "It also works on"
+        seen, taken = [], linux.capture
+
+        def ends(task, response):
+            metrics, text = real(task, response)
+            if task != linux.TEXT:
+                return metrics, text
+            metrics.update(generatedTokenCount=40, decodeTokensPerSecond=metrics["decodeTokensPerSecond"] * 40 / 256)
+            return {**{k: v for k, v in metrics.items() if k != "stopReason"}, **({"stopReason": stop} if stop else {})}, reply
+
+        def keeps(*args, **kwargs):
+            seen.extend(records := taken(*args, **kwargs))
+            return records
+
+        for stop, cut in (("stop", False), ("length", True), (None, True)):
+            with self.subTest(stop=stop), patch.object(linux, "llama_result", ends), patch.object(linux, "capture", keeps):
+                output, _ = self.linux_order()
+                self.assertEqual("\nllama.cpp's answer to that text is not whole: the reply stops in the middle ('text private. It also "
+                                 "works on') after 40 tokens of 256 tokens allowed.\n" in output, cut, output[-1500:])
+                self.assertEqual("\nllama.cpp ended that answer after 40 tokens. " in output, not cut)
+        self.assertEqual({(r["conditions"]["maxOutputTokens"], r["conditions"]["outputTokenBudget"]) for r in seen}, {(256, 256)})
 
     def test_a_long_text_answered_with_garbled_words(self):
         """The four short questions are right and the benchmark is fast, and still no engine is called faster."""

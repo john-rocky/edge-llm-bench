@@ -308,6 +308,7 @@ class HostTest(Quiet):
         self.assertEqual(self.run_list()[0], 0)
         told = lambda runtime: [self.told[week.capture_stem(runtime, f"org/{m}", week.SHORT)] for m in models]
         self.assertEqual(told("llama.cpp"), [True, False, None])
+        self.assertEqual(told("litert-lm"), [True, None, None])   # a Gemma 4 file answers at once by itself
 
     def test_a_whole_list(self):
         self.speed["llama.cpp_org_a_native-benchmark-1024x256__turn2"] = 98.0
@@ -592,7 +593,7 @@ class ReaderTest(Quiet):
             with patch.object(cpu, "llama_runs", return_value=runs), patch.object(cpu, "litert_runs", return_value=runs):
                 cpu.launch(folder, stem, runtime, week.ARMS[runtime], Path("m"),
                            dict(id="org/a", file="a.gguf", quantization="Q4_K_M", sha256="b" * 64), task,
-                           dict(cpusAllowedList="0,1", cpuThreads=2, contextTokens=2048), dict(systemName="Linux", modelIdentifier=CPU),
+                           dict(cpusAllowedList="0,1", cpuThreads=2, contextTokens=2048, maxOutputTokens=256), dict(systemName="Linux", modelIdentifier=CPU),
                            None, asset, (Path("llama-server"), asset["tag"]), 1)
         (folder / "SESSION.json").write_text(json.dumps(dict(
             schema="dashboard-job-session.v1", job="dashboard-v1", campaign=f"results/raw/{name}", phase="payload", attempt=1,

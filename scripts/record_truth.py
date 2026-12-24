@@ -17,6 +17,7 @@ What a reply says (loops, word salad) is not asked here.
 """
 import collections
 import functools
+import hashlib
 import json
 import math
 import os
@@ -313,6 +314,12 @@ def prompt_whole(run):
         f"but the whole run took {wall:.1f} s: the prompt was cut")
 
 
+def kept_whole(run):
+    """Whether the record's outputSample is the whole reply, by the checksum that the runner took of the whole one."""
+    sample, whole = run.record.get("outputSample"), run.conditions.get("textOutputSHA256")
+    return bool(sample and whole) and hashlib.sha256(sample.encode(errors="replace")).hexdigest() == whole
+
+
 def reply_whole(run):
     """The reply is as long as its count says, and it stopped at the budget or at an end of its own."""
     text, made = (run.reply or "").strip(), run.number("generatedTokenCount")
@@ -322,7 +329,8 @@ def reply_whole(run):
         need = made * (LETTERS_A_TOKEN if sum(c < "\u0250" for c in text) > 0.9 * len(text) else 0.5)
         return "" if len(text) >= min(SAMPLE, need) else f"{made:g} tokens counted, but the reply has {len(text)} letters"
     budget = run.number("outputTokenBudget") or (run.record.get("parameters") or {}).get("maxTokens")
-    if not text or run.record.get("outputSample") is not None: return None  # an outputSample is cut at 200 letters
+    # most runners cut an outputSample at 200 letters
+    if not text or run.record.get("outputSample") is not None and not kept_whole(run): return None
     # a launch that ignored its budget (litert_lm_main) counted its hidden thinking too, which is not in the reply: gen-budget reads that
     if not budget or made and made > budget: return None
     latin = sum(c < "\u0250" for c in text) > 0.9 * len(text)

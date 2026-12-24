@@ -14,6 +14,7 @@ record says.
 """
 import datetime
 import hashlib
+import http.client
 import json
 import math
 import os
@@ -53,6 +54,7 @@ QUIET_READINGS = 3   # one-second readings in a row at or under it before a laun
 WATCH_SECONDS = 0.5  # between two readings while an engine runs
 LAUNCHES = 3         # tries of a launch before its cell is given up as disturbed
 SET_ASIDE = ".quarantine-busy-host-"  # + the try's number, after the name of each file of a disturbed launch
+LAUNCH_S = 3600      # an engine that is still at work then is ended
 WITH_ME = ("setpriv", "--pdeathsig", "KILL")   # before an engine's command: it ends when this runner does, however that ends
 
 
@@ -211,6 +213,24 @@ class Watch:
                     **({"notAlone": "; ".join(why)} if why else {}))
 
 
+class Limit:
+    """Ends an engine that is still at work at `until` (time.monotonic), LAUNCH_S after its start at the latest."""
+
+    def __init__(self, process, until):
+        self.process, self.fired, now = process, False, time.monotonic()
+        self.minutes = max(0, min(LAUNCH_S, until - now)) / 60
+        self.timer = threading.Timer(self.minutes * 60, self.end)
+        self.timer.start()
+
+    def end(self):
+        self.fired = True
+        self.process.kill()
+
+    def check(self):
+        if self.fired:
+            raise ValueError(f"the engine was still at work after {self.minutes:.0f} minutes and was ended")
+
+
 def llama_request(task, thinking):
     options = dict(temperature=0, cache_prompt=False, stream=False)
     if task == NATIVE:
@@ -230,11 +250,15 @@ def llama_result(task, response):
                    promptTokensPerSecond=t["prompt_per_second"],
                    decodeTokensPerSecond=t["predicted_per_second"],
                    firstTokenLatencyMS=t["prompt_ms"])   # its prompt clock stops when the first token is picked
-    reply = (response["choices"][0]["message"]["content"] or "") if task != NATIVE else None
-    return metrics, reply
+    if task == NATIVE:
+        return metrics, None
+    choice = response["choices"][0]
+    if choice.get("finish_reason"):     # "stop": the model ended its reply, "length": the token budget did
+        metrics["stopReason"] = choice["finish_reason"]
+    return metrics, choice["message"]["content"] or ""
 
 
-def llama_runs(argv, env, task, thinking, log, max_wait, cpus=()):
+def llama_runs(argv, env, task, thinking, log, max_wait, cpus=(), until=math.inf):
     route, payload = llama_request(task, thinking)
     with tempfile.TemporaryDirectory() as temp, log.open("x") as stream:
         sock = Path(temp) / "server.sock"
@@ -246,6 +270,7 @@ def llama_runs(argv, env, task, thinking, log, max_wait, cpus=()):
                "-lv", "4"]   # the log names the threads, the CPU's features and the cache's type; no line for each token
         launch = gate(max_wait)
         server = Popen(cmd, env=env, cwd=temp, stdout=stream, stderr=subprocess.STDOUT)
+        limit = Limit(server, until)
         watch = Watch(server.pid, cpus)
         watch.thread.start()
         try:
@@ -269,7 +294,11 @@ def llama_runs(argv, env, task, thinking, log, max_wait, cpus=()):
                 check_metrics(metrics, task)
                 watch.reach(end)
                 yield metrics, reply, dict(launch, **watch.during(start, end, metrics)), i == 0
+        except (OSError, ValueError, http.client.HTTPException):
+            limit.check()
+            raise
         finally:
+            limit.timer.cancel()
             watch.__exit__()
             server.terminate()
             try:
@@ -329,17 +358,18 @@ def litert_results(output):
         yield metrics, row.get("reply")
 
 
-def litert_runs(argv, env, log, max_wait, cpus=(), until=math.inf, task=NATIVE):
+def litert_runs(argv, env, log, max_wait, cpus=(), until=math.inf, task=NATIVE, thinking=None):
     """Four runs of the package in one process, which reads and writes no weight cache."""
     asked, budget = (["--prefill", "1024"], BUDGET) if task == NATIVE else (["--prompt", gen_task_prompts.PROMPTS[task][0]],
                                                                           gen_task_prompts.PROMPTS[task][1])
+    if task != NATIVE and thinking is not None:
+        asked += ["--thinking", str(thinking).lower()]
     cmd = [*argv, "--context", str(CONTEXT), *asked, "--decode", str(budget), "--runs", str(RUNS)]
     with tempfile.TemporaryDirectory() as temp, log.open("x") as stream:
         launch = gate(max_wait)
         process = Popen(cmd, env=env, cwd=temp, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                         errors="replace")
-        limit = threading.Timer(3600, process.kill)
-        limit.start()
+        limit = Limit(process, until)
         try:
             # The instrument prints a run's line when the run ends; the load belongs to the first run's time.
             with Watch(process.pid, cpus) as watch:
@@ -352,9 +382,10 @@ def litert_runs(argv, env, log, max_wait, cpus=(), until=math.inf, task=NATIVE):
                     stream.write(line)
                 process.wait()
         finally:
-            limit.cancel()
+            limit.timer.cancel()
             process.kill()
             process.wait()
+    limit.check()
     output = "".join(output)
     if process.returncode:
         raise ValueError(f"LiteRT-LM exit {process.returncode}, see {log}")
@@ -390,11 +421,11 @@ def check_metrics(metrics, task):
         raise ValueError(f"a {p}-token prompt for the 1K text task")
 
 
-def capture_alone(directory, stem, *args):
+def capture_alone(directory, stem, *args, **until):
     """The records of the first launch that ran alone. A disturbed launch keeps its files under another name, which
-    no reader of records takes."""
+    no reader of records takes. With until=: all of them are over at that time.monotonic."""
     for attempt in range(1, LAUNCHES + 1):
-        records = launch(directory, stem, *args)
+        records = launch(directory, stem, *args, **until)
         why = [r["conditions"]["notAlone"] for r in records if "notAlone" in r["conditions"]]
         if not why:
             return records
@@ -406,7 +437,7 @@ def capture_alone(directory, stem, *args):
     raise Disturbed(f"{stem}: none of {LAUNCHES} launches ran alone; the last one: {why[0]}")
 
 
-def launch(directory, stem, runtime, arm, path, model, task, conditions, device, thinking, asset, engine, max_wait):
+def launch(directory, stem, runtime, arm, path, model, task, conditions, device, thinking, asset, engine, max_wait, until=math.inf):
     """One process of an engine, RUNS runs in it: their records, written to <stem>.jsonl beside its <stem>.log."""
     program, version = engine
     # the caller's serve every cell; no helper model guesses ahead (llama_runs, litertlm_package_bench.py)
@@ -418,12 +449,13 @@ def launch(directory, stem, runtime, arm, path, model, task, conditions, device,
     env = engines.engine_env(runtime, program)
     if runtime == engines.LLAMA:
         cmd = [*pinned, str(program), "-m", str(path), "-t", threads, "-tb", threads]
-        runs = llama_runs(cmd, env, task, thinking, log, max_wait, cpus)
+        runs = llama_runs(cmd, env, task, thinking, log, max_wait, cpus, until)
         sampler = "greedy"
         conditions["promptCache"] = False
         instrument = program.name
     else:
         cmd = [*pinned, sys.executable, str(INSTRUMENT), "--model", str(path), "--threads", threads]
+        runs = litert_runs(cmd, env, log, max_wait, cpus, until, task, thinking)
         sampler = "engine-default"
         instrument = INSTRUMENT.name
     if task == NATIVE:
@@ -443,7 +475,8 @@ def launch(directory, stem, runtime, arm, path, model, task, conditions, device,
                       timestamp=datetime.datetime.now(datetime.timezone.utc).isoformat(),
                       runtime=arm, engineVersion=version, engineArtifact="sha256:" + asset["artifact_sha256"],
                       task=task, model=model, metrics=metrics,
-                      conditions=dict(conditions, **alone, run=i, runs=RUNS, warm=not cold),
+                      conditions=dict(conditions, **alone, run=i, runs=RUNS, warm=not cold,
+                                      outputTokenBudget=conditions["maxOutputTokens"]),  # as a phone's record names it
                       provenance=dict(campaign=directory.name, rawLog=log.name, instrument=instrument))
         if task != NATIVE:
             # text-check-rule: the runner's own screen, as the Android runner stamps it (build_summary reads it)

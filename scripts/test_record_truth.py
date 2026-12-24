@@ -6,6 +6,7 @@ fault that one engine is asked about is asked of the other engine too.
 """
 import os
 import copy
+import hashlib
 import json
 import pathlib
 import sys

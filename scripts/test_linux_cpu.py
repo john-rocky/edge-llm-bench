@@ -480,6 +480,13 @@ class LinuxTest(unittest.TestCase):
                 cpu.check_metrics(dict(promptTokenCount=p, generatedTokenCount=d,
                                        promptTokensPerSecond=rate, decodeTokensPerSecond=30), cpu.NATIVE)
 
+    def test_a_text_record_says_why_its_reply_ended(self):
+        timings = {"prompt_n": 1100, "predicted_n": 40, "prompt_per_second": 300, "predicted_per_second": 30}
+        for said, kept in (("stop", {"stopReason": "stop"}), ("length", {"stopReason": "length"}), (None, {})):
+            answer = {"timings": timings, "choices": [{"finish_reason": said, "message": {"content": "- Works without a network"}}]}
+            self.assertEqual(cpu.llama_result(cpu.TEXT, answer), (dict(promptTokenCount=1100, generatedTokenCount=40, promptTokensPerSecond=300,
+                                                                       decodeTokensPerSecond=30, **kept), "- Works without a network"))
+
     def test_package_console(self):
         console = CONSOLE.read_text()
         found = cpu.launch_checks(console)
