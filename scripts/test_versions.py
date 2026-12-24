@@ -424,7 +424,7 @@ class VersionsTest(unittest.TestCase):
                                r"whole text: \S+\.log\)\. [34] of 10 launches")
         self.assertIn("of 10  v9.2.0: no number\n", text)
         self.assertRegex(text, r"Reply speed.*: no verdict, v9\.2\.0 gave no number that counts\.")
-        self.assertRegex(text, r"No number for 1 row: LiteRT-LM v9\.2\.0 with tiny-[0-9a-f]{8} on the FakePhone, GPU: the runtime stopped with an error \(exit code 139\)")
+        self.assertRegex(text, r"1 sent row gave no number\. LiteRT-LM v9\.2\.0 with tiny-[0-9a-f]{8} on the FakePhone, GPU: the runtime stopped with an error \(exit code 139\)\.")
 
     def test_another_build_under_the_name_stays(self):
         there = self.state / "dev/engines" / f"{self.NEW}-pregpu"
