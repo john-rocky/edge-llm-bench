@@ -538,7 +538,7 @@ class Nights(Bench):
             self.assertIn(f"; a: {said}; no run after it", reason)
             raw = os.path.join(self.nb.base, "results", "raw")
             sessions = [json.load(open(os.path.join(raw, d, "SESSION.json"))) for d in os.listdir(raw)]
-            newest = max((s for s in sessions if s["cells"] == self.a), key=lambda s: s["started"])
+            newest = max((s for s in sessions if os.path.basename(s["cells"]) == os.path.basename(self.a)), key=lambda s: s["started"])
             self.assertEqual((newest["verdict"], newest["device_lost"]), ("DEVICE", [said]))
         word = ""
         with mock.patch.object(self, "matrix", run):

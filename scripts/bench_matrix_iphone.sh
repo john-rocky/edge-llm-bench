@@ -404,8 +404,8 @@ cmd_run(){
   xcrun devicectl device info details --device "$DEV" 2>/dev/null \
     | grep -E "OS Build Update|OS Version" >> "$OUT/session_provenance.txt"
   date "+session start %F %T" >> "$OUT/session_provenance.txt"
-  local shown="${cells_file#"$HOME"/}"   # a published record carries no home directory
-  [ "$shown" = "$cells_file" ] || shown="~/$shown"
+  local shown   # a published record names no folder of this computer
+  shown="$(python3 "$REPO/scripts/list_copy.py" lay "$cells_file" "$OUT")" || shown="${cells_file##*/}"
   echo "cells: $shown" >> "$OUT/session_provenance.txt"
 
   local first=1 refused=0 silent=0 began=0 serious_wait=0

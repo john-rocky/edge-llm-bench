@@ -77,6 +77,7 @@ from render_leaderboard import (CPU_CAP_EXEMPT_ARMS, CPU_CAP_MAX_DROP_PCT, FIRST
                                 arm_row, is_full_and_counted, on_lab_phone, place, shallow_cap)
 import changed  # noqa: E402
 import lab_pairs  # noqa: E402
+import list_copy  # noqa: E402
 import measured_files  # noqa: E402
 import not_run  # noqa: E402
 import prompt_clock  # noqa: E402
@@ -936,7 +937,7 @@ def left_out(rounds):
 def list_ran(top, rel, recs):
     """The text of the cells file that a run with these (path, record) pairs went through: as the mainline had it at the
     first record. A list changes with the releases: the lines beside the pin leave it when the pin moves, and a run that is
-    looked at again later still ran its own. The file on disk where git has none from then (never committed, a dir outside
+    looked at again later still ran its own. A copy beside the records (list_copy.ran) is what ran. The file on disk where git has none from then (never committed, a dir outside
     git, a shallow clone), or where it alone has the lines of the captures beside the pin (committed after the run began).
     Raises OSError without either."""
     rel, when, texts = os.path.expanduser(rel), first_record(recs), []
@@ -1400,7 +1401,7 @@ class Check:
         if not isinstance(cells_path, str) or not cells_path:
             return [], "cells file was missing (none named in SESSION.json)"
         try:
-            return [c for c in cells_of(list_ran(self.repo.top or ROOT, cells_path, recs), cells_path)
+            return [c for c in cells_of(list_ran(self.repo.top or ROOT, list_copy.ran(cells_path, self.path, self.repo.top or ROOT), recs), cells_path)
                     if not c["exclude"] and key not in c["exclude_on"]], None
         except FileNotFoundError:
             return [], f"cells file was missing ({cells_path})"

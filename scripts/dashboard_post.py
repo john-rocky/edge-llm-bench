@@ -117,6 +117,7 @@ from build_summary import cpu_cap_drop_of, platform_of  # noqa: E402
 from render_leaderboard import shallow_cap  # noqa: E402
 from session_check import (ALLOW_LIST, HOST_PLATFORMS, load_allow_list, load_records, parse_time, read_session, short)  # noqa: E402
 import held_rows as held  # noqa: E402
+import list_copy  # noqa: E402
 import night_plan  # noqa: E402
 import switches  # noqa: E402
 from running_script import process_cwd, script_words  # noqa: E402
@@ -3190,7 +3191,7 @@ def measured_since(top, entry):
             continue
         x = read_session(os.path.join(top, p)) or {}
         if (x.get("phase") == "payload" and x.get("admitted") and x.get("device_key") == entry.get("device")
-                and x.get("cells") == entry.get("cells_file") and str(x.get("started") or "") > str(entry.get("started") or "")):
+                and list_copy.same(x.get("cells"), entry.get("cells_file"), top) and str(x.get("started") or "") > str(entry.get("started") or "")):
             return n
     return None
 

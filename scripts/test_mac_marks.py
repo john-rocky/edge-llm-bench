@@ -107,6 +107,12 @@ class Marks(unittest.TestCase):
         ran.unlink(missing_ok=True)
         return out
 
+    def test_a_list_from_outside_the_checkout_is_named_by_the_copy_of_its_rows(self):
+        row = next(iter(DRIVERS.values()))
+        self.run_cells("# made for one evening", row)
+        self.assertEqual([line for line in self.told("session_provenance.txt") if line.startswith("cells: ")], ["cells: results/raw/camp/list.cells"])
+        self.assertEqual(self.told("list.cells"), [row])
+
     def test_each_kind_of_capture_has_one_mark(self):
         self.assertEqual(self.captured(*DRIVERS.values()), [(name, "1") for name in DRIVERS], self.output)
         self.assertEqual((self.told("FAILURES.txt"), self.told("SKIPPED.txt")), ([], []))

@@ -1562,13 +1562,14 @@ def load_sessions(since, top=None):
     """{campaign dir name: its SESSION.json, "at": when it ended} of the sittings that ended since `since`."""
     out = {}
     raw, first = os.path.join(top or ROOT, "results", "raw"), f"{since - datetime.timedelta(days=1):%F}"
+    own = job.own_lists()       # the list as the schedule spells it: the plan is asked by that name
     for name in sorted(os.listdir(raw)) if os.path.isdir(raw) else []:
         f = os.path.join(raw, name, "SESSION.json")
         if name[:10] < first or job.DASHBOARD_CAMPAIGN not in name or not os.path.isfile(f):
             continue
         d = read_json(f, {})
         if when(d.get("ended")) and when(d["ended"]) >= since:
-            out[name] = dict(d, at=when(d["ended"]))
+            out[name] = dict(d, at=when(d["ended"]), cells=own.get(f"results/raw/{name}", d.get("cells")))
     return out
 
 

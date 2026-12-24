@@ -90,6 +90,7 @@ import tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 from bench_common import other_pass  # noqa: E402
+import list_copy  # noqa: E402
 from regression_rule import (RULE_VERSION, SPREAD_FLAG, VERDICTS, apply_verdicts,  # noqa: E402
                              beyond_spread, build_changed)
 from render_dashboard import (ctx_key, device_keys, exclusion, headline_regime,  # noqa: E402
@@ -1016,9 +1017,10 @@ def slug_of(s):
 
 def row_for(root, s, red_session):
     """(cells file, line, row byte for byte) of the cell in the cells file its red sitting ran
-    (SESSION.json cells), else in the file the page's definition comes from."""
+    (SESSION.json cells; the copy of its rows beside the records first), else in the file the page's definition comes from."""
     want = (s["platform"], s["arm"], s["model_id"], s["task"], s["ctx"], s["artifact_file"])
-    for rel in (red_session.get("cells"), s["source"]):
+    ran, folder = red_session.get("cells"), red_session.get("campaign")
+    for rel in (os.path.join(folder, list_copy.COPY) if ran and folder else None, ran, s["source"]):
         path = os.path.join(root, rel) if rel else None
         if not path or not os.path.isfile(path):
             continue

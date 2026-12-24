@@ -100,7 +100,7 @@ sys.path.append(os.path.join(ROOT, "scripts"))
 import run_cell  # noqa: E402
 import beside_guard  # noqa: E402  (what a newer release beside the pinned row may cost)
 import device_ids  # noqa: E402  (the schedule's ids live on this host: scripts/device_ids.py)
-from bench_common import tilde  # noqa: E402
+import list_copy  # noqa: E402
 from held_rows import WITHHELD, group_text, row_group  # noqa: E402
 from validate_cells import parse_exclude_on  # noqa: E402
 COOLDOWN = int(os.environ.get("COOLDOWN", "120"))
@@ -984,8 +984,9 @@ def main():
         print("no android cells in this file")
         return 0
 
+    named = list_copy.lay(os.path.abspath(cells_file), os.path.dirname(out_dir), ROOT, more=True)
     with open(os.path.join(out_dir, "session_provenance.txt"), "a") as fh:
-        fh.write(f"session start {time.strftime('%F %T')} cells={tilde(cells_file)} "
+        fh.write(f"session start {time.strftime('%F %T')} cells={named} "
                  f"cooldown={COOLDOWN}s\n")
     kept = keep_ortgenai_folders(anchors + payload, SERIAL)
     if kept:

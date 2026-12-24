@@ -100,28 +100,6 @@ def low_clocks(plan, logs):
     return sum(clock < LOW_CLOCK * max(row) for row in clocks.values() for clock in row)
 
 
-
-
-# a list of the 1,024 / 256 task alone also makes a run again beside which other programs worked (run_job.ps1 says when)
-def repeat_beside_others(plan):
-    return ["-RepeatBesideOthers"] if plan.rows and all(row.native for row in plan.rows) else []
-
-
-def low_clocks(plan, logs):
-    """How many of the runs on the processor had a low clock: the mean over the processors of what Windows gives as a share of the
-    base clock, held against the highest one of the same row and part. A run without that read is not counted."""
-    clocks = collections.defaultdict(list)
-    for row in plan.rows:
-        if row.stem.startswith(ON_PROCESSOR):
-            for k in range(1, row.runs + 1):
-                for _, name in row.run_logs(k):
-                    read = (read_json(logs / f"{name}.json").get("hostCpu") or {}).get("performancePercent") or {}
-                    each = [share for cpu, share in read.items() if cpu != "_Total" and share]
-                    if each:
-                        clocks[re.sub(r"^([^-]+)-\d+-", r"\1-", name.rsplit("_run", 1)[0])].append(sum(each) / len(each))
-    return sum(clock < LOW_CLOCK * max(row) for row in clocks.values() for clock in row)
-
-
 # what every list runs with (windows/run_job.ps1); a part of schedule.json may set its own "between_runs_seconds"
 OPTIONS = ["-Undisturbed", "-PurgeEngineCaches", "-QuietWaitMinutes", "5", "-WindowsWaitMinutes", "45", "-AfterLongGpuSeconds", str(AFTER_LONG_GPU)]
 WEEK = {"markMaxAgeMinutes": 120, "minFreeMemoryGiB": 12, "memoryFloorGiB": 4, "othersCoresLimit": 4, "minFreeCommitGiB": 16, "minFreeDiskGiB": 45, "wslBusyPercent": 5, "quietCpuPercent": 25,

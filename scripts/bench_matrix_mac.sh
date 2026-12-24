@@ -1176,10 +1176,12 @@ cmd_run(){
   fi
   guard
   comparison_write_target "$OUT" "$OUT/session_provenance.txt" "$OUT/SKIPPED.txt" \
-    "$OUT/FAILURES.txt" "$OUT/FLAGGED.txt" "$OUT/host_load.log" || return 2
+    "$OUT/FAILURES.txt" "$OUT/FLAGGED.txt" "$OUT/host_load.log" "$OUT/list.cells" || return 2
   mkdir -p "$OUT"
   leg_setup
-  { sw_vers; date "+session start %F %T"; echo "cells: $cells_file"; } >> "$OUT/session_provenance.txt"
+  local shown   # a published record names no folder of this computer
+  shown="$(python3 "$REPO/scripts/list_copy.py" lay "$cells_file" "$OUT")" || shown="${cells_file##*/}"
+  { sw_vers; date "+session start %F %T"; echo "cells: $shown"; } >> "$OUT/session_provenance.txt"
 
   local -a cell_lines=()
   local line

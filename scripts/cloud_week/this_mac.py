@@ -384,7 +384,8 @@ class Session:
         gpu, looked = {}, time.monotonic()
         with (self.folder / "runner.log").open("a") as log:
             process = subprocess.Popen(["bash", str(ROOT / "scripts/bench_matrix_mac.sh"), "run", str(cells)], cwd=ROOT,
-                                       env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
+                                       env={**env, "BENCH_LIST_LAID": "1"},     # list.cells has the week's rows already (scripts/list_copy.py)
+                                       stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
                                        start_new_session=True)
             try:
                 while True:

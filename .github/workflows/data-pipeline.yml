@@ -83,6 +83,9 @@ jobs:
       - name: "the examples of the cloud week: the workflow's last step around the real command, a message to a chat, a daily run beside the weekly one (stand-in cloud and chat; no account, no network)"
         if: ${{ !cancelled() }}
         run: python scripts/cloud_week/test_examples.py
+      - name: "a sitting's list in its public record: the name, the copy of its rows, the readers (no network, no device)"
+        if: ${{ !cancelled() }}
+        run: python scripts/test_list_copy.py
       - name: the monthly long-input lists (no network, no device)
         if: ${{ !cancelled() }}
         run: python scripts/test_long_inputs.py

@@ -170,6 +170,7 @@ import run_flags  # noqa: E402
 import run_mac_matrix  # noqa: E402
 from bench_common import tilde  # noqa: E402
 import held_rows  # noqa: E402
+import list_copy  # noqa: E402
 import hold_eta  # noqa: E402
 import measured_files  # noqa: E402
 import not_run  # noqa: E402
@@ -200,6 +201,7 @@ NO_POST = False
 # a retake's profile (`./bench profile`, scripts/why_slow/): a control run, then the row with profiling
 PROFILE_TIMEOUT_S = 3600
 LOG_DIR = os.path.join(ROOT, "logs", "dashboard-job")
+OWN_LISTS = "own-lists.tsv"     # in LOG_DIR: campaign <TAB> its list, where the record does not name it as the schedule does (list_name)
 SUMMARY_CSV = os.path.join(ROOT, "results", "summary", "device-runs.csv")
 # a dashboard session's campaign (design §1): <date>-dashboard-v1-<device>[-<half>]-<plat>;
 # the admission probe is <date>-dashboard-v1-<device>-anchor-<plat> and is not a session
@@ -5116,17 +5118,22 @@ def recorded_cells(rel_path, cells_file, platform, ident, key=None):
     return set(want), set(have)
 
 
-def cells_measured(rel_path, cells_file, platform, ident, key=None, numbers=False):
-    """({cell: it} the device was to run, {cell: records}, those with a number when `numbers`): the file's rows of the
-    platform minus its excluded/manual rows and, on Android, the rows exclude-on= names for that device. The Mac
-    skips unsupported beside rows. Each supported beside row needs records in its own capture
-    file, as named in the summary's source column."""
-    plat = PLATFORM_TOKEN[platform]
-    cells = load_cells(os.path.join(ROOT, cells_file))
-    want = {(c["arm"], c["model_id"], c["task"], c["line"] if c.get("base_arm") else None): c
+def cells_wanted(cells, plat, key=None):
+    """{cell: it} of a list's cells that a device was to run: the rows of the platform (`plat`, a row's first word) minus
+    its excluded/manual rows and, on Android, the rows exclude-on= names for that device. The Mac skips unsupported
+    beside rows."""
+    return {(c["arm"], c["model_id"], c["task"], c["line"] if c.get("base_arm") else None): c
             for c in cells if c["platform"] == plat and not c["exclude"]
             and not (plat == "android" and key and key in c["exclude_on"])
             and not (plat == "mac" and c.get("base_arm") and c["runtime"] not in MAC_BESIDE_RUNTIMES)}
+
+
+def cells_measured(rel_path, cells_file, platform, ident, key=None, numbers=False):
+    """({cell: it} the device was to run (cells_wanted), {cell: records}, those with a number when `numbers`). Each
+    supported beside row needs records in its own capture file, as named in the summary's source column."""
+    plat = PLATFORM_TOKEN[platform]
+    cells = load_cells(os.path.join(ROOT, cells_file))
+    want = cells_wanted(cells, plat, key)
     have = collections.Counter()
     for r in sitting_rows([rel_path]):
         if r["campaign"] == rel_path and r["device"] == ident:
@@ -6187,7 +6194,7 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
             a newer release did in it counts."""
             if os.path.isdir(os.path.join(ROOT, rel_path)):
                 write_session(rel_path, {"campaign": rel_path, "phase": phase,
-                                         "cells": tilde(cells_file) if comparison else cells_file, "device_key": key,
+                                         "cells": list_name(cells_file, rel_path, not comparison), "device_key": key,
                                          "device_display": dev["display"], "device_identifier": dev["identifier"],
                                          "platform": platform, "attempt": attempt_no, "started": started,
                                          "ended": time.strftime("%F %T"), "admitted": False, "verdict": "LOST",
@@ -6516,7 +6523,7 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
                 log(f"device lost mid-session: {lost[-1]}")
             releases = measured_releases(rel_path, cells_file, dev["identifier"]) if platform == "android" else []
             write_session(rel_path, {"campaign": rel_path, "phase": "payload",
-                                     "cells": tilde(cells_file) if comparison else cells_file,
+                                     "cells": list_name(cells_file, rel_path, not comparison),
                                      "device_key": key,
                                      "device_display": dev["display"],
                                      "device_identifier": dev["identifier"],
@@ -7048,7 +7055,7 @@ def ddp_sitting(schedule, key, dev, args, cells=None, suffix=None):
     named = "".join(f"; {text}" for text in unknown)     # for the ledger, as attempt() names them
     admitted = bool(have)
     reason = DDP_REASON if admitted else f"no record (bench matrix --ddp exit {rc}: {log_tail()})"
-    write_session(rel, {"campaign": rel, "phase": "payload", "cells": cells, "device_key": key,
+    write_session(rel, {"campaign": rel, "phase": "payload", "cells": list_name(cells, rel), "device_key": key,
                         "device_display": dev["display"], "device_identifier": dev["identifier"],
                         "platform": "ddp", "attempt": 1, "started": started, "ended": time.strftime("%F %T"),
                         "admitted": admitted, "verdict": "TIMEOUT" if rc == 124 else "COMPLETED",
@@ -7295,9 +7302,26 @@ def device_sessions(schedule, rows, admitted, skip=()):
     return out
 
 
+def list_name(cells_file, rel_path, week=True):
+    """The name that SESSION.json gives a sitting's list (list_copy.lay). The week is counted by the schedule's own spelling, which
+    may be a folder of this computer: that stays here (own_lists), out of the record."""
+    name = list_copy.lay(cells_file, rel_path, ROOT)
+    if week and name != cells_file:
+        os.makedirs(LOG_DIR, exist_ok=True)
+        with open(os.path.join(LOG_DIR, OWN_LISTS), "a", encoding="utf-8") as fh:
+            fh.write(f"{rel_path}\t{cells_file}\n")
+    return name
+
+
+def own_lists():
+    """campaign (results/raw/<name>) -> the list it ran, as the schedule spells it, where its record has another name (list_name)."""
+    return dict(line.split("\t", 1) for line in read_lines(os.path.join(LOG_DIR, OWN_LISTS)) if "\t" in line)
+
+
 def load_session_cells():
     """campaign (results/raw/<name>) -> the cells file its SESSION.json names (the job's sittings; a
-    hand run has no SESSION.json)."""
+    hand run has no SESSION.json), as the schedule spells it."""
+    own = own_lists()
     out = {}
     for f in glob.glob(os.path.join(ROOT, "results", "raw", "*", "SESSION.json")):
         try:
@@ -7306,7 +7330,8 @@ def load_session_cells():
         except (OSError, ValueError, AttributeError):
             continue
         if cells:
-            out[os.path.relpath(os.path.dirname(f), ROOT)] = cells
+            rel = os.path.relpath(os.path.dirname(f), ROOT)
+            out[rel] = own.get(rel, cells)
     return out
 
 

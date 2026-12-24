@@ -163,7 +163,7 @@ class Sitting(unittest.TestCase):
         code, reason = got[:2]
         self.assertEqual(code, dj.EXIT_OK, reason)
         self.assertIn("b", made)
-        s = next(d for d in sessions.values() if d.get("cells") == self.nb.b)
+        s = next(d for d in sessions.values() if d.get("cells") == os.path.relpath(self.nb.b, self.nb.base))
         self.assertEqual([d for d in s["not_run"] if d["row"] == self.row],
                          [not_run.entry(self.row, "litert-lm m/gone short-chat", not_run.NO_FILE, GONE)], "once, and not also as a row without a number")
         self.assertTrue(s["cells_with_records"] + len(not_run.excused(s)) >= s["cells_expected"], "session_check.py: a note, no HOLD")

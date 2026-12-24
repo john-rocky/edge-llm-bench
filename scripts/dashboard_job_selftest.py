@@ -3053,7 +3053,7 @@ def comparison_twice_case(tmp, dj):
     (root / "matrices").mkdir(parents=True)
     anchor, task = "ios mlx-swift m/anchor short-chat anchor=1 runs=3", "native-benchmark-1024x256"
     (root / "matrices/anchors.cells").write_text(anchor + "\n")
-    home = root / "home"
+    home = Path(tmp) / "comparison-twice-home"
     plan = home / "plan"
     plan.mkdir(parents=True)
     cells, manifest = plan / "compare.cells", plan / "compare.json"
@@ -3108,8 +3108,9 @@ def comparison_twice_case(tmp, dj):
     ok("| 51.00 | 2 |" in row and "incomplete comparison cells: litert-lm m/A" in str(result)
        and "Sitting verdict: TIMEOUT" in table.getvalue(),
        f"comparison twice: the report reads the first sitting alone and is incomplete ({row}; {result})")
-    ok(session["cells"] == "~/plan/compare.cells",
-       f"comparison: SESSION.json names the plan's cells file without the home directory ({session['cells']})")
+    ok(session["cells"] == f"{dirs[-1]}/list.cells"
+       and dj.list_copy.rows_of(root / session["cells"]) == dj.list_copy.rows_of(cells),
+       f"comparison: SESSION.json names the plan's list by the copy beside the records ({session['cells']})")
 
 
 def comparison_sitting_cases(tmp, dj):
@@ -4058,7 +4059,8 @@ def release_by_cases(tmp, dj):
         ok(code1 == dj.EXIT_OK and made == ["matrices/anchors.cells", h1] and hold_gone and hold_calls == ["acquire", "release"]
            and led[2:5] == ["sx", f"results/raw/{base}-h1-android", "OK"]
            and led[5].endswith(f"not started, {dj.later_words(sched, 'sx')}: h2, x")
-           and s1.get("release_by") and s1.get("cells") == h1
+           and s1.get("release_by") and s1.get("cells") == f"results/raw/{base}-h1-android/list.cells"
+           and dj.load_session_cells().get(f"results/raw/{base}-h1-android") == h1
            and post.endswith(f" {dj.POST} results/raw/{base}-anchor-android results/raw/{base}-h1-android   "
                              "[--no-post: printed, not run; a person runs it after review]"),
            f"a real sitting: the anchor phase and h1 run, h2 (~4 h) is not started, the hold is given back, the ledger "
@@ -4403,7 +4405,8 @@ def gate_deadline_cases(tmp, dj):
            and code2 == dj.EXIT_OK and [c[0] for c in calls2] == ["matrices/anchors.cells", gen, h2, xf]
            and [c[1] for c in calls2] == [f"{base}-r2-anchor", f"{base}-r2-rerun", f"{base}-r2-h2", f"{base}-r2-x"]
            and all(len(c) == 2 for c in calls2) and body == [anchor, rowA] and s2.get("carries") == [rowA]
-           and s2.get("cells") == gen,
+           and s2.get("cells") == f"results/raw/{base}-r2-rerun-android/list.cells"
+           and dj.load_session_cells().get(f"results/raw/{base}-r2-rerun-android") == gen,
            f"sitting 2: the rerun run first (its file: the set's anchor row, then m/A), then h2 and x; its "
            f"SESSION.json carries m/A ({rep3[0]['detail']}; {[c[:2] for c in calls2]})")
         k4, _, rep4 = dj.resolve_device(sched, "auto", rows=rows_now(), admitted={}, retakes={}, skip=set())

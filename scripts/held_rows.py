@@ -202,6 +202,7 @@ def read_dir(top, name, files, screens=None):
     """The Dir of results/raw/<name>. `files`: the paths of the checkout a commit of it would carry."""
     from build_summary import as_csv_row, device_row, mark_first_ever_launches
     from dashboard_job import MAC_BESIDE_RUNTIMES, PLATFORM_TOKEN, beside_cell_of
+    import list_copy
     from session_check import cells_of, list_ran, load_records, prefill_key, read_session
     path = os.path.join(top, "results", "raw", name)
     session = read_session(path) or {}
@@ -210,7 +211,7 @@ def read_dir(top, name, files, screens=None):
     plat, key = PLATFORM_TOKEN.get(session.get("platform")), session.get("device_key")
     if session.get("cells") and plat:
         try:
-            text = list_ran(top, session["cells"], recs)
+            text = list_ran(top, list_copy.ran(session["cells"], path, top), recs)
             lines, listed = [ln.split("#", 1)[0].strip() for ln in text.splitlines()], cells_of(text, session["cells"])
         except (OSError, ValueError):       # without its list a dir has no rows to name (Dir.missing)
             listed = []

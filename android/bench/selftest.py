@@ -1238,6 +1238,11 @@ def main():
     out_a = os.path.join(raw_root, "selftest-a", "app-path-android")
     lit = records(out_a, "litert-lm-gpu_")
     lla = records(out_a, "llama.cpp_")
+    with open(os.path.join(out_a, "session_provenance.txt")) as fh:
+        named = fh.readline().split()
+    with open(cells_a) as fh, open(os.path.join(os.path.dirname(out_a), "list.cells")) as copy:
+        ok("cells=list.cells" in named and copy.read() == fh.read(),
+           f"a list from outside the checkout is named by its copy beside the records, never by its folder (got {named})")
     ok(len(lit) == 2, f"2 litert records (got {len(lit)})")
     ok(len(lla) == 2, f"2 llama records (got {len(lla)})")
     if len(lit) == 2:

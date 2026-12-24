@@ -16,7 +16,7 @@ SCRIPTS = Path(__file__).resolve().parent
 TASK = "native-benchmark-1024x256"
 RUNNER = ("bench_matrix_iphone.sh", "lib/matrix_common.sh", "validate_cells.py", "cell_gate.py", "import_native_benchmark.py",
           "import_iphone_native.py", "phone_host_gate.py", "iphone_screen.py", "iphone_store.py", "prefetch_models.py",
-          "measured_files.py")
+          "measured_files.py", "list_copy.py")
 
 # Stand-in for 'devicectl device': the app writes files while launched, while
 # host files only appear on copy. The last call's second file appears one pull late.
@@ -244,6 +244,8 @@ class AttachedNative(unittest.TestCase):
             self.assertFalse([p.name for p in root.glob("tmp.*") if p.is_file()], "the pull's memory is left behind")
             out = root / "results/raw/fixture"
             self.assertTrue((out / "native_pull.log").is_file(), result.stdout + result.stderr)
+            self.assertIn("cells: test.cells", (out / "session_provenance.txt").read_text().splitlines())
+            self.assertEqual((out / "list.cells").read_text(), matrix.read_text().replace(" \n", "\n"), "the rows as they were run")
             audit = (out / "native_pull.log").read_text()
             self.assertIn("litert-lm-cpu org/m " + TASK + " records=1/2 missing=1", audit)
             self.assertIn("NATIVE_IMPORTED", audit)

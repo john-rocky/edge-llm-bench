@@ -15,6 +15,7 @@ import time
 import legs as legs_mod
 from rows import ROOT
 
+import list_copy
 import run_campaign
 
 LARGE_CONTEXT = 8192  # the 32771-token GPU profile rebooted a Galaxy S26 (2026-09-11)
@@ -124,7 +125,7 @@ def main(cells_file, args, profile_row):
     for cell, reason in reasons:
         note(os.path.join(folder, "SKIPPED.txt"), f"CELL_SKIP {run_campaign.cell_id(cell)} reason={reason}")
     with open(os.path.join(folder, "session_provenance.txt"), "a", encoding="utf-8") as fh:
-        fh.write(f"profile session start {time.strftime('%F %T')} cells={cells_file} cooldown={run_campaign.COOLDOWN}s sizes={sizes or 'per row'}\n")
+        fh.write(f"profile session start {time.strftime('%F %T')} cells={list_copy.lay(os.path.abspath(cells_file), root, ROOT, more=True)} cooldown={run_campaign.COOLDOWN}s sizes={sizes or 'per row'}\n")
     done, failed = [], 0
     for n, (cell, size) in enumerate(wanted):
         tag = tag_of(cell, size)
