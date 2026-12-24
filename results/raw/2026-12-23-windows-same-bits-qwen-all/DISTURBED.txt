@@ -1,0 +1,11 @@
+Launches of this list that something else of ours ran beside, 2026-12-24, Japan time. They do not count.
+
+A copy of two model files to the PC (6.8 GB over the network, written to the disk and read once for its sha256), 02:19:00 to 02:32:56:
+  the proof launch, 02:19:54
+  r00  Qwen3 1.7B, LiteRT-LM, CPU          runs 1, 2, 3, 4 (02:21:13 to 02:30:37)
+  r01  Qwen3 1.7B, llama.cpp, CPU          runs 1, 2, 3, 4 (02:22:57 to 02:31:35)
+  r02  Qwen3 1.7B, LiteRT-LM, NVIDIA       run 1 (02:31:35 to 02:32:02)
+  r03  Qwen3 1.7B, llama.cpp Vulkan        run 1 (02:32:43 to 02:32:53)
+So the CPU pair of Qwen3 1.7B has no launch that counts; list qwen17 makes it once more.
+
+A login on the PC of about two seconds at 02:36:47 fell between two launches (r04 run 2 had ended at 02:36:17, r02 run 3 began at 02:36:58): no launch is out for it.

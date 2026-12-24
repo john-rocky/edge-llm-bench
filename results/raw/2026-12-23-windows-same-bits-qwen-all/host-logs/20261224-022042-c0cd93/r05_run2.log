@@ -1,0 +1,282 @@
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1798047960.322021    7916 litert_lm_lib.cc:917] Choose backend: cpu
+I0000 00:00:1798047960.322484    7916 litert_lm_lib.cc:1243] executor_settings: backend: CPU
+backend_config:
+kv_increment_size: 16
+prefill_chunk_size: -1
+number_of_threads: 4
+enable_ynnpack: auto
+
+max_tokens: 2048
+activation_data_type: Not set
+max_num_images: 4
+lora_rank: 0
+pad_token_id: -1
+cache_dir: 
+cache_file: Not set
+litert_dispatch_lib_dir: Not set
+litert_compiler_lib_dir: Not set
+model_assets: model_path: C:\Users\USER\models\qwen3_4b_mixed_int4.litertlm
+fake_weights_mode: FAKE_WEIGHTS_NONE
+
+advanced_settings: prefill_batch_sizes: []
+num_output_candidates: 1
+configure_magic_numbers: true
+allow_context_length_expansion: false
+verify_magic_numbers: false
+clear_kv_cache_before_prefill: true
+num_logits_to_print_after_decode: 0
+gpu_madvise_original_shared_tensors: true
+gpu_enable_metal_residency_set: false
+is_benchmark: true
+enable_profiling: false
+preferred_device_substr: 
+num_threads_to_upload: -1
+num_threads_to_compile: -1
+num_steps_of_command_buffer_preparations: -1
+convert_weights_on_gpu: true
+wait_for_weights_conversion_complete_in_benchmark: true
+optimize_shader_compilation: true
+cache_compiled_shaders_only: false
+share_constant_tensors: true
+sampler_handles_input: true
+allow_src_quantized_fc_conv_ops: Not set
+hint_waiting_for_completion: Not set
+gpu_context_low_priority: Not set
+enable_speculative_decoding: false
+disable_delegate_clustering: false
+hint_kernel_batch_size: Not set
+error_on_invalid_sampled_token_id: false
+mtp_gating_config: Not set
+
+speculative_decoding_config: SpeculativeDecodingConfig{mode: Not set, lenience: Not set}
+
+I0000 00:00:1798047960.324360    7916 litert_lm_lib.cc:1250] vision_executor_settings: not set
+I0000 00:00:1798047960.324391    7916 litert_lm_lib.cc:1256] audio_executor_settings: not set
+I0000 00:00:1798047960.324421    7916 litert_lm_lib.cc:1281] Creating engine
+W0000 00:00:1798047960.326444    7916 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1798047960.326489    7916 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1798047960.326506    7916 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1798047960.326520    7916 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+W0000 00:00:1798047960.326611   32220 litert_lm_loader.cc:438] Section not found: SP_Tokenizer (tf_lite_prefill_decode)
+W0000 00:00:1798047960.326673   32220 litert_lm_loader.cc:438] Section not found: SP_Tokenizer
+W0000 00:00:1798047960.326694   32220 litert_lm_loader.cc:438] Section not found: HF_Tokenizer_Zlib (tf_lite_prefill_decode)
+W0000 00:00:1798047960.356350    7916 magic_number_configs_helper.cc:420] Too many prefill batch sizes=1 for magic numbers of prefill lengths=0. 1 small prefill batch sizes won't be used.
+INFO: [external/litert/litert/core/environment.cc:36] Creating LiteRT environment with options
+INFO: [external/litert/litert/runtime/accelerator_registry.cc:54] RegisterAccelerator: ptr=0000020727B06390, name=CpuAccelerator
+INFO: [external/litert/litert/runtime/accelerators/cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+INFO: [external/litert/litert/runtime/magic_number_utils.cc:105] Loaded: num_subgraphs=654, num_signatures=3
+INFO: [external/litert/litert/runtime/magic_number_utils.cc:113]   signature=prefill_128, subgraph_index=0, num_tensors=1190, num_inputs=76, num_outputs=73, num_ops=556
+INFO: [external/litert/litert/runtime/magic_number_utils.cc:113]   signature=prefill_1024, subgraph_index=1, num_tensors=1190, num_inputs=76, num_outputs=73, num_ops=556
+INFO: [external/litert/litert/runtime/magic_number_utils.cc:113]   signature=decode, subgraph_index=2, num_tensors=1148, num_inputs=76, num_outputs=73, num_ops=518
+INFO: [external/litert/litert/runtime/magic_number_utils.cc:117] Magic number configs: num_configs=1
+INFO: [external/litert/litert/runtime/magic_number_utils.cc:124]   config[0]: magic_number=32771, target_number=2048, signature_prefix=null
+INFO: [external/litert/litert/runtime/magic_number_utils.cc:850] 686 tensors of signature prefill_128 have been updated for magic numbers
+INFO: [external/litert/litert/runtime/magic_number_utils.cc:850] 686 tensors of signature prefill_1024 have been updated for magic numbers
+INFO: [external/litert/litert/runtime/magic_number_utils.cc:850] 686 tensors of signature decode have been updated for magic numbers
+INFO: [external/litert/litert/runtime/compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+INFO: [external/litert/litert/core/environment.cc:36] Creating LiteRT environment with options
+WARNING: [external/litert/litert/runtime/accelerators/npu_registry.cc:34] NPU accelerator could not be loaded and registered: kLiteRtStatusErrorNotFound.
+INFO: [external/litert/litert/runtime/accelerator_registry.cc:54] RegisterAccelerator: ptr=00000207095F65B0, name=GPU WebGPU
+INFO: [external/litert/litert/runtime/accelerators/gpu_registry.cc:121] Statically linked GPU accelerator registered.
+INFO: [external/litert/litert/runtime/accelerator_registry.cc:54] RegisterAccelerator: ptr=00000207095F57D0, name=CpuAccelerator
+INFO: [external/litert/litert/runtime/accelerators/cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+W0000 00:00:1798047966.863771    7916 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1798047966.863822    7916 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1798047966.863829    7916 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1798047966.863834    7916 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+I0000 00:00:1798047966.864145    7916 litert_lm_lib.cc:1595] Creating conversation
+I0000 00:00:1798047966.864728    7916 litert_lm_lib.cc:1612] Running single-turn conversation
+I0000 00:00:1798047975.371062    7916 llm_litert_compiled_model_executor.cc:2314] Sampler handles decode input: false (can_handle_input=false, decode_takes_tokens=true, speculative_decoding_off=true, local_mask_ok=true)
+[thought] Okay, the user is asking for an explanation of "on-device AI" in simple terms. Let me start by recalling what I know about on-device AI. From what I remember, it's when AI processes data directly on the user's device instead of sending it to the cloud. That makes sense because processing locally can save time and privacy.
+
+Wait, the user wants this in simple terms. So I need to avoid technical jargon. Let me think of an example. Maybe using a smartphone app that uses on-device AI. For instance, if you take a photo and the app recognizes objects in the photo without sending the photo[/thought]
+I0000 00:00:1798047990.178790    7916 litert_lm_lib.cc:261] Captured model output: Okay, the user is asking for an explanation of "on-device AI" in simple terms. Let me start by recalling what I know about on-device AI. From what I remember, it's when AI processes data directly on the user's device instead of sending it to the cloud. That makes sense because processing locally can save time and privacy.
+
+Wait, the user wants this in simple terms. So I need to avoid technical jargon. Let me think of an example. Maybe using a smartphone app that uses on-device AI. For instance, if you take a photo and the app recognizes objects in the photo without sending the photo
+
+I0000 00:00:1798047990.178950    7916 litert_lm_lib.cc:582] BenchmarkInfo:
+  Init Phases (7):
+    - Init Conversation: 0.05 ms
+    - Init Executor: 6537.20 ms
+    - Init LLM metadata: 0.06 ms
+    - Init Model assets: 1.79 ms
+    - Init Tokenizer: 289.61 ms
+    - Init Total: 6539.66 ms
+--------------------------------------------------
+  Time to first token: 6.37 s
+  Init to first token: 15.05 s
+--------------------------------------------------
+  Prefill Turns (Total 2 turns):
+    Prefill Turn 1: Processed 19 tokens in 6.2679549s duration.
+      Prefill Speed: 3.03 tokens/sec.
+    Prefill Turn 2: Processed 2 tokens in 3.8212214s duration.
+      Prefill Speed: 0.52 tokens/sec.
+--------------------------------------------------
+  Decode Turns (Total 1 turns):
+    Decode Turn 1: Processed 128 tokens in 13.2238841s duration.
+      Decode Speed: 9.68 tokens/sec.
+--------------------------------------------------
+  TextToTokenIds Turns (Total 0 turns):
+    No text to token ids turns recorded.
+--------------------------------------------------
+I0000 00:00:1798047990.179084    7916 litert_lm_lib.cc:1595] Creating conversation
+I0000 00:00:1798047990.179546    7916 litert_lm_lib.cc:1612] Running single-turn conversation
+[thought] Okay, the user is asking for an explanation of "on-device AI" in simple terms. Let me start by recalling what I know about on-device AI. From what I remember, it's when AI processes data directly on the user's device instead of sending it to the cloud. That makes sense because processing locally can save time and privacy.
+
+Wait, the user wants this in simple terms. So I need to avoid technical jargon. Let me think of an example. Maybe using a smartphone app that uses on-device AI. For instance, if you take a photo and the app recognizes objects in the photo without sending the photo[/thought]
+I0000 00:00:1798048009.132926    7916 litert_lm_lib.cc:261] Captured model output: Okay, the user is asking for an explanation of "on-device AI" in simple terms. Let me start by recalling what I know about on-device AI. From what I remember, it's when AI processes data directly on the user's device instead of sending it to the cloud. That makes sense because processing locally can save time and privacy.
+
+Wait, the user wants this in simple terms. So I need to avoid technical jargon. Let me think of an example. Maybe using a smartphone app that uses on-device AI. For instance, if you take a photo and the app recognizes objects in the photo without sending the photo
+
+I0000 00:00:1798048009.133023    7916 litert_lm_lib.cc:582] BenchmarkInfo:
+  Init Phases (7):
+    - Init Conversation: 0.02 ms
+    - Init Executor: 6537.20 ms
+    - Init LLM metadata: 0.06 ms
+    - Init Model assets: 1.79 ms
+    - Init Tokenizer: 289.61 ms
+    - Init Total: 6539.66 ms
+--------------------------------------------------
+  Time to first token: 3.92 s
+  Init to first token: 33.77 s
+--------------------------------------------------
+  Prefill Turns (Total 2 turns):
+    Prefill Turn 1: Processed 19 tokens in 3.8327994s duration.
+      Prefill Speed: 4.96 tokens/sec.
+    Prefill Turn 2: Processed 2 tokens in 4.0412836s duration.
+      Prefill Speed: 0.49 tokens/sec.
+--------------------------------------------------
+  Decode Turns (Total 1 turns):
+    Decode Turn 1: Processed 128 tokens in 11.0784245s duration.
+      Decode Speed: 11.55 tokens/sec.
+--------------------------------------------------
+  TextToTokenIds Turns (Total 0 turns):
+    No text to token ids turns recorded.
+--------------------------------------------------
+I0000 00:00:1798048009.133192    7916 litert_lm_lib.cc:1595] Creating conversation
+I0000 00:00:1798048009.133700    7916 litert_lm_lib.cc:1612] Running single-turn conversation
+[thought] Okay, the user is asking for an explanation of "on-device AI" in simple terms. Let me start by recalling what I know about on-device AI. From what I remember, it's when AI processes data directly on the user's device instead of sending it to the cloud. That makes sense because processing locally can save time and privacy.
+
+Wait, the user wants this in simple terms. So I need to avoid technical jargon. Let me think of an example. Maybe using a smartphone app that uses on-device AI. For instance, if you take a photo and the app recognizes objects in the photo without sending the photo[/thought]
+I0000 00:00:1798048028.088624    7916 litert_lm_lib.cc:261] Captured model output: Okay, the user is asking for an explanation of "on-device AI" in simple terms. Let me start by recalling what I know about on-device AI. From what I remember, it's when AI processes data directly on the user's device instead of sending it to the cloud. That makes sense because processing locally can save time and privacy.
+
+Wait, the user wants this in simple terms. So I need to avoid technical jargon. Let me think of an example. Maybe using a smartphone app that uses on-device AI. For instance, if you take a photo and the app recognizes objects in the photo without sending the photo
+
+I0000 00:00:1798048028.088708    7916 litert_lm_lib.cc:582] BenchmarkInfo:
+  Init Phases (7):
+    - Init Conversation: 0.02 ms
+    - Init Executor: 6537.20 ms
+    - Init LLM metadata: 0.06 ms
+    - Init Model assets: 1.79 ms
+    - Init Tokenizer: 289.61 ms
+    - Init Total: 6539.66 ms
+--------------------------------------------------
+  Time to first token: 4.07 s
+  Init to first token: 52.88 s
+--------------------------------------------------
+  Prefill Turns (Total 2 turns):
+    Prefill Turn 1: Processed 19 tokens in 3.9848617s duration.
+      Prefill Speed: 4.77 tokens/sec.
+    Prefill Turn 2: Processed 2 tokens in 3.9320981s duration.
+      Prefill Speed: 0.51 tokens/sec.
+--------------------------------------------------
+  Decode Turns (Total 1 turns):
+    Decode Turn 1: Processed 128 tokens in 11.0370998s duration.
+      Decode Speed: 11.60 tokens/sec.
+--------------------------------------------------
+  TextToTokenIds Turns (Total 0 turns):
+    No text to token ids turns recorded.
+--------------------------------------------------
+I0000 00:00:1798048028.088838    7916 litert_lm_lib.cc:1595] Creating conversation
+I0000 00:00:1798048028.089268    7916 litert_lm_lib.cc:1612] Running single-turn conversation
+[thought] Okay, the user is asking for an explanation of "on-device AI" in simple terms. Let me start by recalling what I know about on-device AI. From what I remember, it's when AI processes data directly on the user's device instead of sending it to the cloud. That makes sense because processing locally can save time and privacy.
+
+Wait, the user wants this in simple terms. So I need to avoid technical jargon. Let me think of an example. Maybe using a smartphone app that uses on-device AI. For instance, if you take a photo and the app recognizes objects in the photo without sending the photo[/thought]
+I0000 00:00:1798048046.979373    7916 litert_lm_lib.cc:261] Captured model output: Okay, the user is asking for an explanation of "on-device AI" in simple terms. Let me start by recalling what I know about on-device AI. From what I remember, it's when AI processes data directly on the user's device instead of sending it to the cloud. That makes sense because processing locally can save time and privacy.
+
+Wait, the user wants this in simple terms. So I need to avoid technical jargon. Let me think of an example. Maybe using a smartphone app that uses on-device AI. For instance, if you take a photo and the app recognizes objects in the photo without sending the photo
+
+I0000 00:00:1798048046.979458    7916 litert_lm_lib.cc:582] BenchmarkInfo:
+  Init Phases (7):
+    - Init Conversation: 0.02 ms
+    - Init Executor: 6537.20 ms
+    - Init LLM metadata: 0.06 ms
+    - Init Model assets: 1.79 ms
+    - Init Tokenizer: 289.61 ms
+    - Init Total: 6539.66 ms
+--------------------------------------------------
+  Time to first token: 4.04 s
+  Init to first token: 71.81 s
+--------------------------------------------------
+  Prefill Turns (Total 2 turns):
+    Prefill Turn 1: Processed 19 tokens in 3.9570069s duration.
+      Prefill Speed: 4.80 tokens/sec.
+    Prefill Turn 2: Processed 2 tokens in 3.9249754s duration.
+      Prefill Speed: 0.51 tokens/sec.
+--------------------------------------------------
+  Decode Turns (Total 1 turns):
+    Decode Turn 1: Processed 128 tokens in 11.0072806s duration.
+      Decode Speed: 11.63 tokens/sec.
+--------------------------------------------------
+  TextToTokenIds Turns (Total 0 turns):
+    No text to token ids turns recorded.
+--------------------------------------------------
+I0000 00:00:1798048046.979665    7916 litert_lm_lib.cc:1595] Creating conversation
+I0000 00:00:1798048046.980109    7916 litert_lm_lib.cc:1612] Running single-turn conversation
+[thought] Okay, the user is asking for an explanation of "on-device AI" in simple terms. Let me start by recalling what I know about on-device AI. From what I remember, it's when AI processes data directly on the user's device instead of sending it to the cloud. That makes sense because processing locally can save time and privacy.
+
+Wait, the user wants this in simple terms. So I need to avoid technical jargon. Let me think of an example. Maybe using a smartphone app that uses on-device AI. For instance, if you take a photo and the app recognizes objects in the photo without sending the photo[/thought]
+I0000 00:00:1798048065.892778    7916 litert_lm_lib.cc:261] Captured model output: Okay, the user is asking for an explanation of "on-device AI" in simple terms. Let me start by recalling what I know about on-device AI. From what I remember, it's when AI processes data directly on the user's device instead of sending it to the cloud. That makes sense because processing locally can save time and privacy.
+
+Wait, the user wants this in simple terms. So I need to avoid technical jargon. Let me think of an example. Maybe using a smartphone app that uses on-device AI. For instance, if you take a photo and the app recognizes objects in the photo without sending the photo
+
+I0000 00:00:1798048065.892865    7916 litert_lm_lib.cc:582] BenchmarkInfo:
+  Init Phases (7):
+    - Init Conversation: 0.02 ms
+    - Init Executor: 6537.20 ms
+    - Init LLM metadata: 0.06 ms
+    - Init Model assets: 1.79 ms
+    - Init Tokenizer: 289.61 ms
+    - Init Total: 6539.66 ms
+--------------------------------------------------
+  Time to first token: 4.02 s
+  Init to first token: 90.68 s
+--------------------------------------------------
+  Prefill Turns (Total 2 turns):
+    Prefill Turn 1: Processed 19 tokens in 3.9381651s duration.
+      Prefill Speed: 4.82 tokens/sec.
+    Prefill Turn 2: Processed 2 tokens in 3.9190508s duration.
+      Prefill Speed: 0.51 tokens/sec.
+--------------------------------------------------
+  Decode Turns (Total 1 turns):
+    Decode Turn 1: Processed 128 tokens in 11.054608s duration.
+      Decode Speed: 11.58 tokens/sec.
+--------------------------------------------------
+  TextToTokenIds Turns (Total 0 turns):
+    No text to token ids turns recorded.
+--------------------------------------------------
+I0000 00:00:1798048065.893033    7916 litert_lm_lib.cc:835] Aggregated BenchmarkInfo (median of 5 iterations):
+  Init Phases (7):
+    - Init Conversation: 0.02 ms
+    - Init Executor: 6537.20 ms
+    - Init LLM metadata: 0.06 ms
+    - Init Model assets: 1.79 ms
+    - Init Session: 0.01 ms
+    - Init Tokenizer: 289.61 ms
+    - Init Total: 6539.66 ms
+--------------------------------------------------
+  Time to first token: 4.04 s
+  Init to first token: 52.88 s
+--------------------------------------------------
+    Prefill Turn 1:
+      Prefill Speed: 4.80 tokens/sec.
+    Prefill Turn 2:
+      Prefill Speed: 0.51 tokens/sec.
+    Decode Turn 1:
+      Decode Speed: 11.58 tokens/sec.
+--------------------------------------------------
+INFO: [external/litert/litert/runtime/accelerator_registry.cc:43] DestroyAccelerator: ptr=0000020727B06390, name=CpuAccelerator
+INFO: [external/litert/litert/runtime/accelerator_registry.cc:43] DestroyAccelerator: ptr=00000207095F65B0, name=GPU WebGPU
+INFO: [external/litert/litert/runtime/accelerator_registry.cc:43] DestroyAccelerator: ptr=00000207095F57D0, name=CpuAccelerator
