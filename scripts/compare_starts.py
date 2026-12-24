@@ -41,7 +41,8 @@ def counted(rows):
 def start_row(runs):
     """The one place that makes a start's numbers: from {run: its row} to one row with the medians of the runs COUNTED."""
     rows = counted([runs[number] for number in COUNTED if number in runs])
-    if len(rows) < len(COUNTED):
+    if len(rows) < len(COUNTED) or any((render_leaderboard.fnum(row[metric]) or 0) <= 0
+                                       for row in rows for metric in ("prefill_tps", "decode_tps")):
         return None
     return dict(rows[0], **{name: str(statistics.median(float(row[name]) for row in rows))
                             for name in ("prefill_tps", "decode_tps", "ttft_ms") if all(row[name] for row in rows)})

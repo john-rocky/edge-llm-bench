@@ -2456,10 +2456,11 @@ def lost_runs(platform, planned, arms, rows, regimes, table):
     short, lines = [], []
     for cell, arm in arms.items():
         name = compare_screen.subject(cell[0], cell[2])
-        if platform == "ios" and len(rows[cell]) < planned.get(cell, 0):
-            lines.append(f"Only {len(rows[cell])} of the {planned[cell]} runs of {name} finished.")
+        if platform == "ios" and cell in planned:
+            if why := compare_screen.short_runs(name, planned[cell], len(rows[cell]), arm["warm_n"]):
+                lines.append(why)
         elif platform == "android":
-            count = arm["cold_n"] if regimes[cell] == "cold" else len(arm["launches"])
+            count = arm["cold_n"] if regimes[cell] == "cold" else min(arm["warm_n"], len(arm["launches"]))
             # a start that built the engine's caches is in no number, and nothing is lost by it
             built = {row["timestamp"] for row in rows[cell] if row["first_ever"] == "True"}
             if count + len(built) < planned.get(cell, 0):

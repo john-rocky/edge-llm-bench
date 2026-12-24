@@ -1015,6 +1015,27 @@ class CompareTest(unittest.TestCase):
                                         flashAttn="auto, set to enabled", contextTokensAllocated=2048)
         return record
 
+    def test_a_second_warm_up_does_not_replace_a_counted_run(self):
+        record = self.mac_record
+
+        def restarted(runtime, model, task, i, speed, revision=""):
+            run = record(runtime, model, task, i, speed, revision)
+            if runtime == "llama.cpp" and task == compare.TASKS[1] and i == 2:
+                run["metrics"]["coldRun"] = True
+            return run
+
+        with patch.object(self, "mac_record", restarted):
+            rc, output, error, _ = self.measured("--private")
+        self.assertEqual((rc, error), (2, ""), output)
+        self.assertIn("Only 2 of the 3 runs that count for llama.cpp on its own benchmark gave a speed.", output.splitlines()[-1])
+        self.assert_read_again(self.private_campaign(), output, rc)
+
+    def test_a_start_needs_both_speeds_of_each_counted_run(self):
+        rows = {n: dict(prefill_tps="100", decode_tps="10", ttft_ms="", text_check="") for n in compare_starts.COUNTED}
+        self.assertIsNotNone(compare_starts.start_row(rows))
+        for metric in ("prefill_tps", "decode_tps"):
+            self.assertIsNone(compare_starts.start_row({**rows, 3: dict(rows[3], **{metric: ""})}))
+
     def test_a_mac_report_names_nobody_by_a_wrong_clock_or_in_low_power_mode(self):
         """Two engines, files with the same bits, from the records to the lines under the tables. LiteRT-LM is the faster one, or both are equally
         fast and one of them says more than its runs show."""
@@ -5525,6 +5546,19 @@ class PhoneCompareTest(unittest.TestCase):
         rc, output, error = self.cli("--report", str(folder))
         self.assertEqual((rc, error), (2, ""), output)
         self.assertIn("1 of the 3 replies of llama.cpp on the long text is not on record, so nobody checked it.", output.splitlines()[-1])
+
+    def test_an_iphone_run_that_left_a_record_but_did_not_count(self):
+        for change in (dict(coldRun=True), dict(decodeTokensPerSecond=None, promptTokensPerSecond=None)):
+            with self.subTest(change=change):
+                folder = self.iphone_records({})
+                path = folder / f"device-jsonl/llama.cpp_{compare.TASKS[0]}_2.json"
+                record = json.loads(path.read_text())
+                record["metrics"].update(change)
+                path.write_text(json.dumps(record))
+                rc, output, error = self.cli("--report", str(folder))
+                self.assertEqual((rc, error), (2, ""), output)
+                self.assertRegex(output, r"\| llama\.cpp \| \S+ \| warm \| 400\.00 \| 42\.00 \| 2 \|")
+                self.assertEqual(output.splitlines()[-1], "Not all checks passed. Only 2 of the 3 runs that count for llama.cpp on the long text gave a speed.")
 
     def test_an_iphone_s_run_that_left_no_record(self):
         folder = self.iphone_records({})
