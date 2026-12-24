@@ -379,6 +379,9 @@ jobs:
       - name: a newer release that is sick, slow or not there, beside the pinned one, over the nights of a phone (made-up phones; the runner's own list, a made-up launch)
         if: ${{ !cancelled() }}
         run: python scripts/test_beside_nights.py
+      - name: which lists take a newer release's lines along when a week has not the time for all, and in which turn (made-up weeks; no phone)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_beside_turns.py
       - name: a reply that fell to a small share of what the file does on that phone (launches from the records)
         if: ${{ !cancelled() }}
         run: python scripts/test_cell_gate_fell.py

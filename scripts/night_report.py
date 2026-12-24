@@ -60,6 +60,7 @@ import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
+import beside_guard  # noqa: E402
 import dashboard_job as job  # noqa: E402
 import dashboard_post  # noqa: E402
 import hold_eta  # noqa: E402
@@ -1589,6 +1590,28 @@ def load_sessions(since, top=None):
     return out
 
 
+def no_lines_beside(key, dev, sessions, monday):
+    """[one line]: the lists of a phone that ran this week without their lines of a newer release beside the pinned ones, for want
+    of room, time or a turn (scripts/beside_turns.py), unless another run of the week measured those lines. [] for none."""
+    measured, waits = set(), {}
+    for name, d in sorted(sessions.items(), key=lambda x: x[1]["at"]):
+        if d.get("device_key") != key or d.get("phase") != "payload" or not d.get("admitted") or d["at"] < monday:
+            continue
+        left = {said["beside"]: said["cause"] for ln in d.get("skipped") or [] if isinstance(ln, str) and (said := beside_guard.read_line(ln))}
+        for release, lines in job.beside_lines(d.get("cells") or "", dev).items():
+            lines = {(release, line) for line in lines}
+            if release not in left:
+                measured |= lines
+            elif left[release] in beside_guard.WAITS:
+                waits[run_tag(name, d), release] = (left[release], lines)
+    said = collections.defaultdict(list)
+    for (tag, _), (cause, lines) in waits.items():
+        if not lines <= measured and tag not in said[beside_guard.WAITS[cause]]:
+            said[beside_guard.WAITS[cause]].append(tag)
+    words = "; ".join(f"{', '.join(tags)}: {why}" for why, tags in said.items() if tags)
+    return [f"{key}: no lines beside this week for {words}"] if words else []
+
+
 def run_tag(name, d):
     """The run a payload campaign dir measured: "b1" of <date>-dashboard-v1-<key>-b1-android."""
     rest = name.split(job.DASHBOARD_CAMPAIGN, 1)[-1]
@@ -1615,10 +1638,10 @@ def second_try_cut(key, sessions, monday, cut):
 
 def limit_cuts(week, key):
     """[(tag, how often, words)] of the lists of the phone's week whose time limit has ended them twice or more since their last
-    whole run (hold_eta.history "stopped")."""
+    whole run (hold_eta.history "stopped_alone": runs with the lines of a newer release do not count, those lines go first)."""
     lengths, out = job.hold_eta.history(job.LOG_DIR, key), []
     for f, tag in week.week_cells(key).items():
-        n, whole = lengths["stopped"].get(f"matrix|{f}", 0), lengths["rounds"].get(f"matrix|{f}")
+        n, whole = lengths["stopped_alone"].get(f"matrix|{f}", 0), lengths["rounds"].get(f"matrix|{f}")
         if n >= 2:
             took = f"its last whole run took {hold_eta.fmt_span(whole[0])}" if whole else "no whole run of it is on record"
             out.append((tag, n, f"{took}, the run that was ended last had {hold_eta.fmt_span(lengths['limit'][f'matrix|{f}'])}"))
@@ -2916,6 +2939,7 @@ def build(schedule, now, probes, before=None, earlier=None):
                    + (f"; {begin(r['words'][4:], 200)}" if r["words"].startswith("ok; ") else ""))
     of = {(k, f) for k, files in planned.items() for f in files}
 
+    ran += [line for k, dev in devices.items() if dev.get("platform") == "android" for line in no_lines_beside(k, dev, sessions, monday)]
     more, f = each("what works beside the phones' job", other_programs, devices, rows, now, cut, other=([], []))
     ran, findings = ran + more, findings + f + each('"morning_marks" in ops/local-paths.json', standing_marks, now, other=[])
     more, told = beside_job.look(now, probes.given, MORNING) if beside_job else ([], [])

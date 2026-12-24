@@ -77,12 +77,14 @@ NEW_NIGHT_H = 12            # a new night begins with the first sitting at least
 CRASHED, HUNG, SLOW = "crashed", "hung", "slow"
 SPENT = "budget-spent"      # nothing held against the build: the newer releases had their time of the night
 NOT_THERE, NO_ROOM, NO_TIME = "not-on-the-phone", "no-room", "no-time"      # the job looks at these before each run
+NO_TURN, NO_WEEK = "not-its-turn", "no-time-this-week"      # and at these, for all lists of the week (scripts/beside_turns.py)
+WAITS = {NO_ROOM: "no room", NO_TIME: "no night is long enough", NO_TURN: "another list's turn", NO_WEEK: "no time"}      # in a word, for a week
 NO_PINNED = "no-pinned-row"         # of a single row: the build's others run
 OF_ROWS = (NO_PINNED,)
-CAUSES = (CRASHED, HUNG, SLOW, SPENT, NOT_THERE, NO_ROOM, NO_TIME, *OF_ROWS)
+CAUSES = (CRASHED, HUNG, SLOW, SPENT, NOT_THERE, NO_ROOM, NO_TIME, NO_TURN, NO_WEEK, *OF_ROWS)
 LASTING = (CRASHED, HUNG, SLOW)     # the release's own
 # a run left out for one of these was no try of the release (its list goes first)
-NO_TRY = (SPENT, NOT_THERE, NO_ROOM, *OF_ROWS)
+NO_TRY = (SPENT, NOT_THERE, NO_ROOM, NO_TURN, NO_WEEK, *OF_ROWS)
 # android/bench/run_cell.py's exit codes for a beside= row, besides 0 and 1: the build is not its pins entry's (nothing was
 # launched), the launch reached its limit and the engine is gone, and the same with an engine that is still there
 PIN_MISMATCH, CUT, ENGINE_STAYS = 5, 124, 125
@@ -556,6 +558,8 @@ def cause_words(said):
                    + (f" ({int(said['over']) // 60} by this one)" if int(said.get("over") or 0) >= 60 else ""),
             NO_ROOM: "no room on the phone for the weight caches of its lines" + (f" ({said['short']} GB too little)" if said.get("short") else ""),
             NO_TIME: "no night is long enough for the list with its lines",
+            NO_TURN: "another list has not had its lines yet",
+            NO_WEEK: "the nights left of the week hold fewer lists with its lines",
             NO_PINNED: "the pinned lines beside them did not run, their program is not on the phone"}[said["cause"]]
 
 

@@ -966,13 +966,16 @@ def history(log_dir, key, before=None, n=HISTORY_LOGS, want=None, deep=HISTORY_D
     of that run no longer says it), each without the
     time the phone waited for this host (HOST_WAIT). Only runs
     that exited 0 count ("stopped", {"<kind>|<cells>": n}: how often the clock has stopped the file's run, exit 124, since
-    the newest of them, and "limit": the seconds the newest of those runs was given); a launch whose end is the gate's start does not. `want`: the runs ("<kind>|<cells>")
+    the newest of them; "limit": the seconds the newest of those runs was given, "ended": the day of its log; "stopped_alone": how
+    many of those runs launched no line of a newer release); a launch whose end is the gate's start does not. `want`: the runs ("<kind>|<cells>")
     the caller plans; one the n newest logs have no length of is looked for in older logs, up to `deep`
     logs in all, so a part that ran last more than n logs ago still starts by its measured length
     (only its own lengths are taken there: a launch length stays the newest logs')."""
     out = {"launches": collections.defaultdict(list), "stages": collections.defaultdict(list),
            "leads": collections.defaultdict(list), "rounds": collections.defaultdict(list),
-           "made": collections.defaultdict(list), "stopped": collections.Counter(), "limit": {}, "replies": collections.defaultdict(list),
+           "made": collections.defaultdict(list), "stopped": collections.Counter(),
+           "stopped_alone": collections.Counter(), "limit": {}, "ended": {},
+           "replies": collections.defaultdict(list),
            "passes": collections.defaultdict(list), "rests": collections.defaultdict(list)}
     paths = sorted(glob.glob(os.path.join(log_dir, f"*-{key}.log")), reverse=True)
     if before:
@@ -995,6 +998,8 @@ def history(log_dir, key, before=None, n=HISTORY_LOGS, want=None, deep=HISTORY_D
             if st.rc == 124 and st.key not in out["rounds"] and (missing is None or st.key in missing):
                 out["stopped"][st.key] += 1
                 out["limit"].setdefault(st.key, st.limit)
+                out["ended"].setdefault(st.key, os.path.basename(path)[:10])
+                out["stopped_alone"][st.key] += not any(" beside=" in l.label for l in st.launches)
             if st.end is None or st.rc != 0 or st.start is None:
                 continue
             if missing is not None and st.key not in missing:
@@ -1260,6 +1265,32 @@ def night_holds(needs, room):
     return len(needs)
 
 
+def fill(runs, rooms):
+    """The turns a phone's runs get, as the job gives them (dashboard_job.night_plan, day_plan). `runs`: [(seconds as the first
+    run of a sitting, seconds behind another run of it, whether it is a sitting of its own)] in the order the job takes them.
+    `rooms`: the seconds of each night and of each day's hours, the next one first (None: no end). A run goes while it ends in
+    its room. One that would not is passed over for those behind it, and is asked first again in the next room.
+    -> ([[the runs' numbers] of each room], [the numbers left])."""
+    left, out = list(range(len(runs))), []
+    for room in rooms:
+        t, took = 0.0, []
+        for n in left:
+            first, behind, apart = runs[n]
+            end = t + (behind if took and not apart and not runs[took[-1]][2] else first)
+            if room is None or end <= room:
+                t = end
+                took.append(n)
+        left = [n for n in left if n not in took]
+        out.append(took)
+    return out, left
+
+
+# What the lines of a newer release leave of a phone's week (PhoneWeek.left_out): these seconds of every night and of every
+# day's hours stay free, and a list that has not run yet as it runs now counts so many times as long.
+WEEK_FREE_S = 600
+NOT_RUN_YET = 1.5
+
+
 class PhoneWeek:
     """A phone's weekly runs, one session each in the firing's order, by the lengths of its job logs: whether a night
     holds a run and how many nights they all take, with rows added to them too (scripts/version_trigger.py)."""
@@ -1283,6 +1314,59 @@ class PhoneWeek:
         run = run.with_rows([*run.rows, *rows])
         s = Sitting([self.anchor, run], self.lengths)
         return s.start_length(self.anchor) + s.start_length(run)
+
+    def rooms(self, kept_back):
+        """[(night, seconds)] of a week in their order: the nights 1 to 7, Monday's first, each before the hours by day of its
+        date. Hours the schedule keeps back ("only": "behind") are among them with `kept_back` alone."""
+        return [room for day in range(7) for room in (
+            (day + 1, self.room), *((day + 1, seconds) for d, seconds, behind in self.by_day if d == day and (kept_back or not behind)))]
+
+    def _runs(self, needs):
+        """The runs in the form fill() takes."""
+        anchor = Sitting([self.anchor], self.lengths).start_length(self.anchor)
+        return [(n + GATE_RESERVE_S, n - anchor + CAP_WAIT_S + GATE_RESERVE_S, False) for n in needs]
+
+    def _week(self, runs, free=0.0, reserve=True):
+        """A week of these runs: (its rooms, what each takes, the runs without a turn: fill). `free`: seconds left free in every
+        room. The hours kept back are taken in a week that is short without them, but not without `reserve`."""
+        for kept_back in (False, True) if reserve else (False,):
+            rooms = self.rooms(kept_back)
+            took, over = fill(runs, [None if seconds is None else seconds - free for _, seconds in rooms])
+            if not over:
+                break
+        return rooms, took, over
+
+    def ran_so(self, run):
+        """Whether the newest run on record of the list `run` made its launches (a newer release's aside) as they are made now, each
+        with all its replies."""
+        had, passes = (((self.lengths.get(what) or {}).get(run.key) or [None])[0] for what in ("made", "passes"))
+        owed = run.owed(beside=False)
+        now = max((row.now for label, _ in owed for row in [run.replies_of(label)] if row), default=1)
+        return bool(had) and (passes or 0) >= now and all(had.get(f"{label}|{runs}", 0) >= n for (label, runs), n in owed.items())
+
+    def left_out(self, needs, first=()):
+        """The tags of the lists that a week has no turn for, [] when each has one, counted for the lines of a newer release:
+        with WEEK_FREE_S free in every room, each list that has not run in its present form NOT_RUN_YET times as long, and the
+        hours kept back left for what a night did not get to. `needs`: need() of each of self.runs; `first`: the numbers of the runs that go before the others."""
+        anchor = Sitting([self.anchor], self.lengths).start_length(self.anchor)
+        needs = [n if self.ran_so(run) else anchor + NOT_RUN_YET * (n - anchor) for run, n in zip(self.runs, needs)]
+        order = [*first, *(i for i in range(len(needs)) if i not in first)]
+        runs = self._runs(needs)
+        return [self.runs[order[n]].tag for n in self._week([runs[i] for i in order], WEEK_FREE_S, reserve=False)[2]]
+
+    def turns(self, needs, order=None):
+        """{number of a run: the night of the week it comes in, or whose day it comes in}, as the job makes them (fill). `needs`:
+        need() of each of self.runs; `order`: their numbers in the order of the week, else the schedule's. 8 and more: this week
+        has no time for it. A run that is too long for every night and every day comes after all others, on a night of its own."""
+        runs, left, out, week = self._runs(needs), list(range(len(needs)) if order is None else order), {}, 0
+        while left:
+            rooms, took, over = self._week([runs[i] for i in left])
+            out.update({left[n]: 7 * week + night for (night, _), some in zip(rooms, took) for n in some})
+            if len(over) == len(left):
+                out.update({i: 7 * week + n for n, i in enumerate(left, 1)})
+                break
+            left, week = [left[n] for n in over], week + 1
+        return out
 
     def nights(self, needs):
         """The nights the week's runs (`needs`: need() of each of self.runs) take as the job makes them. A night has one

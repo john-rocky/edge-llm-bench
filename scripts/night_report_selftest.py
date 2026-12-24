@@ -292,6 +292,28 @@ def for_now_case(nr):
     ok(w.verdict(at(3, "13:00"))[0] in ("to come", "behind"), "after its end the check still knows the tags of its lists")
 
 
+def beside_cases(nr):
+    """The lists that ran this week without their lines of a newer release beside the pinned ones, in one line a phone."""
+    line = "android litert-lm m/{0} short-chat backend=cpu file={0}.litertlm engine-build=v9.9.9 beside=v9.9.9\n"
+    left = "CELL_LEFT_OUT litert-lm-cpu m/{} short-chat beside=v9.9.9 cause={} launches=0 build=v9.9.9"
+
+    def sheet(*sessions, more=""):
+        w = Week(nr, files=3)
+        for t in w.tags:
+            w.write(f"matrices/dashboard-text-v1-android-{t}.cells", line.format(t), "a")
+        w.write("matrices/day.cells", line.format("r1"))
+        for i, (tag, cause, cells) in enumerate(sessions):
+            w.session("p1", tag, at(0, "02:10") + i * H, at(0, "02:10") + (i + 0.9) * H, skipped=[left.format(tag, cause)] if cause else [],
+                      **({"cells": cells} if cells else {}))
+        return [x for x in w.facts(at(0))["ran"] if "no lines beside" in x]
+    got = sheet(("r1", "no-room", None), ("r2", "no-time-this-week", None), ("r3", None, None))
+    ok(got == ["p1: no lines beside this week for r1: no room; r2: no time"], f"lists without their lines beside are named with the reason, one with them is not ({got})")
+    got = sheet(("r1", "no-room", None), ("day", None, "matrices/day.cells"))
+    ok(got == [], f"the same line measured in another list of the week: nothing is missing ({got})")
+    got = sheet(("r1", "crashed", None))
+    ok(got == [], f"what the release did itself stands in the sitting's own line ({got})")
+
+
 def firing_cases(nr):
     w = Week(nr, files=2)
     w.night(0, "r1")
@@ -3493,12 +3515,14 @@ def cut_list_cases(nr):
         ok(len(said) == want and all("p1: the second try of 2 rows of r1 was ended on" in x and name in x for x in said) and not later,
            f"a list that was ended in the middle, its rows once more, ended by {name}: {'in the sheet, once' if want else 'nothing said'} ({said}; {later})")
 
-    def limits(*codes):
+    def limits(*codes, beside=""):
         """The findings after a week each of these exit codes of r1's run; a run takes 3 h, a stopped one 6."""
         w = Week(nr)
         for back, code in zip(range(len(codes) - 1, -1, -1), codes):
             t = at(-7 * back, "02:00")
             w.log("p1", t, f"$ gtimeout --kill-after=60 {18000 if back else 21600} ./bench matrix {f1} --campaign c")
+            if beside:
+                w.write(f"logs/dashboard-job/{t:%F}-p1.log", f"=== llama.cpp/cpu m/x short-chat beside={beside} ({t:%H:%M:%S})\n", "a")
             w.log("p1", t + (6 if code == 124 else 3) * H, f"bench matrix exit {code}")
         w.night(1, "r2")
         return {i: x for i, x in w.calls(at(1)).items() if i.startswith("limit:")}
@@ -3507,6 +3531,8 @@ def cut_list_cases(nr):
        and "ended list r1 2 times running: its last whole run took 3h00m, the run that was ended last had 6h00m" in got["twice"]["limit:p1:r1"].what
        and "no whole run of it is on record" in got["never whole"]["limit:p1:r1"].what and "schedule.json" in got["twice"]["limit:p1:r1"].step,
        f"its own limit ended it twice running: a person, with its last length and the limit; not after one, and not after a whole run ({got})")
+    got = limits(0, 124, 124, beside="b9")
+    ok(not got, f"ended twice running with the lines of a newer release in it: nobody is called, it runs without them ({got})")
 
 
 def cut_night_cases(nr):

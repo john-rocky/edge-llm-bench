@@ -1,4 +1,4 @@
-"""No list of a phone holds a model file above the largest one that phone loads (scripts/validate_cells.py limit_errors), except a file
+"""No list of a phone holds a model file above the size limit this bench sets for it (scripts/validate_cells.py limit_errors), except a file
 let through by name (models/phone-size-exceptions.json)."""
 import json
 import os
@@ -8,6 +8,7 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import hold_eta  # noqa: E402
 import model_list  # noqa: E402
 import validate_cells as v  # noqa: E402
 
@@ -105,6 +106,46 @@ class PhoneLimitTests(unittest.TestCase):
     def test_every_list_in_the_schedule(self):
         lists = sorted(n for n in os.listdir(os.path.join(v.ROOT, "matrices")) if n.endswith(".cells"))
         self.assertEqual([e for n in lists for e in v.limit_errors(os.path.join(v.ROOT, "matrices", n))], [])
+
+
+class LinesOfANewerRelease(unittest.TestCase):
+    """hold_eta.PhoneWeek.left_out, which is asked before such lines come into a phone's lists: a made-up phone with nights of six
+    hours and an anchor phase of half an hour."""
+
+    def left_out(self, needs, first=(), new=(), by_day=()):
+        """The tags without a turn. `new`: the numbers of the lists that have not run in their present form."""
+        row = hold_eta.launch_row("android", "llama.cpp", "o/m", "native-benchmark-1024x256", {})
+        week = hold_eta.PhoneWeek.__new__(hold_eta.PhoneWeek)
+        week.room, week.by_day, week.anchor = 6 * 3600, by_day, None
+        week.runs = [hold_eta.Stage("matrix", f"m{n}.cells", f"list{n}", rows=[row]) for n in range(len(needs))]
+        week.lengths = {"made": {r.key: [{f"{row.label}|1": row.runs - (n in new)}] for n, r in enumerate(week.runs)},
+                        "passes": {r.key: [1] for r in week.runs}}
+        with patch.object(hold_eta.Sitting, "start_length", lambda *a: 1800.0):
+            return week.left_out(needs, first)
+
+    def test_a_list_loses_its_turn(self):
+        whole = 6 * 3600 - hold_eta.GATE_RESERVE_S - hold_eta.WEEK_FREE_S       # a night with this list alone
+        self.assertEqual(self.left_out([whole] * 7), [])
+        self.assertEqual(self.left_out([*[whole] * 3, whole + 1, *[whole] * 3]), ["list3"])
+        self.assertEqual(self.left_out([whole] * 8), ["list7"])
+        self.assertEqual(self.left_out([whole] * 8, first=[7]), ["list6"])
+        # Sunday's hours count; those kept back are for what a night did not get to
+        self.assertEqual(self.left_out([whole] * 8, by_day=[[6, 7 * 3600, False]]), [])
+        self.assertEqual(self.left_out([whole] * 8, by_day=[[5, 7 * 3600, True]]), ["list7"])
+        # a list that has not run as it runs now may take half as long again; the anchor phase is known
+        most = 1800 + (whole - 1800) / hold_eta.NOT_RUN_YET
+        self.assertEqual(self.left_out([whole, most], new=[1]), [])
+        self.assertEqual(self.left_out([whole, most + 1], new=[1]), ["list1"])
+
+    def test_the_present_form(self):
+        """A run on record is of the present form when it made every launch, with as many replies as each makes now."""
+        row = hold_eta.launch_row("android", "llama.cpp", "o/m", "short-chat", {})
+        week, run = hold_eta.PhoneWeek.__new__(hold_eta.PhoneWeek), hold_eta.Stage("matrix", "m.cells", "m", rows=[row])
+        run.replies = {row.label: hold_eta.Replies((120, 120, 120), 120, 2, 1)}
+        for made, passes, so in (([{f"{row.label}|1": row.runs}], [2], True), ([{f"{row.label}|1": row.runs}], [1], False),
+                                 ([{f"{row.label}|1": row.runs - 1}], [2], False), ([], [], False)):
+            week.lengths = {"made": {run.key: made}, "passes": {run.key: passes}}
+            self.assertEqual(week.ran_so(run), so, (made, passes))
 
 
 if __name__ == "__main__":

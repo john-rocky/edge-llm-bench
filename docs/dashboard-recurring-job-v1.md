@@ -1941,8 +1941,10 @@ sets `BENCH_SUMMARY_LATER`; run by hand it builds the summary itself.
 length. `long_list` in `scripts/dashboard_job.py` is the one place that says what
 follows. Either way the other lists run, and the evening step sends their files.
 
-- Its newest run was too long, but the median of its newest three fits: it starts once
-  more, as the first list of a night and by that median. This run is stopped two minutes before
+- Its newest run was too long (its time limit ended it, or it took more than a night), but
+  the median of its newest three whole runs fits: it starts once
+  more, as the first list of a night and by that median. A second firing of the night whose
+  run was ended does not start it: it has less time. This run is stopped two minutes before
   `release_by`, however far it is, so the phone goes back in time. A stopped run ends
   as `TIMEOUT` and is not posted by itself.
 - Too long twice running (a stopped run counts), or by its median too: it waits, and
@@ -1950,6 +1952,9 @@ follows. Either way the other lists run, and the evening step sends their files.
   split the list`. A list with one run on record that was too long waits as well.
   Shorter lists get their own length on record; `--release-by none` or `--cells` by
   hand runs it as it is.
+- The lines of a newer release go first: a list that is too long with them, or whose
+  time limit ended it while they ran, runs without them, and only what its pinned rows
+  took by themselves counts against it.
 
 **A list that came home short.** A list that ran is over for the week when each of
 its rows has a number or a reason known beforehand (an excluded row, a row the
@@ -2406,7 +2411,7 @@ CPU and one for the GPU on a phone, and one can be well while the other is not.
   session's `SESSION.json` (`skipped`); `cells_expected` goes on counting the row:
 
   ```
-  CELL_LEFT_OUT <arm> <model id> <task> beside=<tag> cause=<crashed|hung|slow|budget-spent|not-on-the-phone|no-room|no-time|no-pinned-row> [exit=<n>] [next=<n|no-record>] [limit=<s>] [over=<s>] [since=<day>] launches=<n> build=<engine-build> [regime=warm]
+  CELL_LEFT_OUT <arm> <model id> <task> beside=<tag> cause=<crashed|hung|slow|budget-spent|not-on-the-phone|no-room|no-time|not-its-turn|no-time-this-week|no-pinned-row> [exit=<n>] [next=<n|no-record>] [limit=<s>] [over=<s>] [since=<day>] launches=<n> build=<engine-build> [regime=warm]
   ```
 
   `limit=` is the time the launch had, both replies and the rest between them,
@@ -2440,6 +2445,7 @@ lines of the night's sittings):
   after a run that failed: the sitting ends there as `DEVICE`, and no other list runs
   beside it. A phone that does not answer is asked again for five minutes first: one that
   was starting anew, or had a loose cable, keeps its night.
+- **No turn, or no time in this week:** the same, for that run ("Turns", below).
 - **What a build that is left out would take counts for nothing** in the plan of the
   night, so its list starts as if it had no such rows.
 - **Its rows are never due again alone** when they have no number: they say something
@@ -2467,6 +2473,55 @@ lines of the night's sittings):
 files. When it cannot be had, does not go through, or has no room or no time, the
 list keeps its evening and its night. One that is left out for good is not sent.
 
+### Turns
+
+A newer release's rows make a list up to half as long again, and a week has no hours to
+spare for all of them. So before each run the job settles which lists take their
+`beside=` rows along (`beside_rotation`; the rules are in `scripts/beside_turns.py`):
+
+- **The rows give way, never a list.** A list takes them only when the nights left of the
+  week still hold as many lists as they do with no such rows and no list brought forward
+  for a release, and this night holds one if it does so then. That must be so when the
+  runs follow each other at once, and when each later one waits for a capped CPU. The
+  anchor phase counts once a night.
+- **The evening sends as if there were no such rows.** It counts each list by its pinned
+  rows, so the night has the files of every list it would have them of otherwise, and
+  settles then which one gives way.
+- **Rows that ran before leave a night spare.** For a list that had its rows of the
+  release already, the count must hold with one of the coming nights lost too. Rows that
+  never ran do not wait for that.
+- **Turns.** No list has its rows of a release once more while another one that had them
+  less often is to have them this week. How often is read from the `SESSION.json` files
+  of the admitted sessions (`releases`, and rows left out for what the release did), row
+  by row: one that another list measured, by day too, counts here as well. A list whose
+  rows the week has no time for, or the phone no room for, keeps nobody waiting. One that
+  tonight passes over, since its files are not there or its hours are gone, keeps its turn
+  and its time: no other list gets them for that. While `for_now` has a list run `again`
+  for a newer release, it does so for rows that failed or were not there yet, not for rows
+  that gave way.
+- **Room.** The caches of these rows go when their list ends, so they need room once a
+  night, not once a list. On a phone that cannot hold the files of its whole week at once
+  nobody can tell now which lists a later night has the files of, so there each night by
+  itself holds the very lists it holds without the rows, in the week's usual order, and
+  the week goes on as if there were none. Where its nights are full, no list has the time
+  for the rows: the release has its first numbers there in a night of its pairs (§20).
+- **Lists that owe a release its numbers go first** (§15) only when that costs the week no
+  list. Else the week keeps its usual order. A list that has the night because it waited
+  goes first in any case.
+
+A list that ran without its rows still owes the release its numbers, and the next night
+asks again. `SKIPPED.txt` has `cause=not-its-turn` or `cause=no-time-this-week`, and the
+morning check names the week's lists in one line a phone: `s26: no lines beside this week
+for b1: no room; tracked5: no time`.
+
+What it does not do. After a night that is lost, a week can leave out one list more than
+without the rows, since rows that never ran leave no spare night. And where a week never
+holds all lists (the S26), those it leaves out come first in the next one, so one week can
+leave out one more and another one fewer. `whole_weeks` in
+`scripts/dashboard_job_selftest.py` runs three weeks of each phone with and without the
+rows: the Pixels' weeks are compared one by one, the S26's and those with a lost night all
+three together.
+
 **What the ledger says.** The verdict speaks for the pinned release; the reason names
 the newer one when it did not run whole:
 
@@ -2480,6 +2535,8 @@ ok; beside v9.9.9: 0 of 8 lines, crashed (exit 139), left out since 2026-12-29
 ok; beside v9.9.9: 0 of 8 lines, its build is not on the phone as android/engine-pins.json has it, left out of this run
 ok; beside v9.9.9: 4 of 8 lines, v9.9.9-pregpu hung (limit 1200 s), left out for the rest of the sitting
 ok; beside v9.9.9: 0 of 8 lines, no night is long enough for the list with its lines, left out of this run
+ok; beside v9.9.9: 0 of 8 lines, another list has not had its lines yet, left out of this run
+ok; beside v9.9.9: 0 of 8 lines, the nights left of the week hold fewer lists with its lines, left out of this run
 device; a: an engine still runs on the phone: litert_lm_main (pid 4711); no run after it
 ok; beside v9.9.9: 7 of 8 lines, 1 line with launches that failed (FAILURES.txt)
 timeout; t was cut at its time limit while litert-lm/cpu <model id> short-chat (02:33:44) ran
@@ -2501,7 +2558,8 @@ there is a reason to expect another outcome; else nothing. After an `EVENING` li
 two evenings: push the build by hand (`android/README.md`, "Side builds"). After
 runner exit 2 with `DEVICE_LOST.txt`: restart the phone.
 
-`scripts/test_beside_nights.py` and `android/bench/test_beside_guard.py` pin this.
+`scripts/test_beside_nights.py`, `scripts/test_beside_turns.py` and
+`android/bench/test_beside_guard.py` pin this.
 
 ## 19. The hours by day (2026-12-24)
 
