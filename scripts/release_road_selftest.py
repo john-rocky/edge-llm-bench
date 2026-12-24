@@ -1653,6 +1653,52 @@ def on_a_pc(w, by_hand=False):
     return pc, session
 
 
+@case()
+def numbers_of_a_computer(w):
+    """a computer's round has NUMBERS.md too, by the same rule: its records name the release in the file, and an engine there may call itself
+    by its archive's name"""
+    pc, session = on_a_pc(w)
+    folder = pc_round(w)
+    schedule = json.loads(w.on_main(SCHEDULE))
+    schedule["devices"]["pc"]["display"] = "Office PC"
+    w.push({SCHEDULE: schedule})
+    text = lambda: (folder / "request/NUMBERS.md").read_text()      # noqa: E731
+
+    def measured(old, new, days, platform="windows", key="pc", other=""):
+        campaign = f"results/raw/{TODAY + datetime.timedelta(days=days)}-{key}-{len(w.on_main('results/summary/device-runs.csv')):06}"
+        start = datetime.datetime.combine(TODAY + datetime.timedelta(days=days), datetime.time(9), datetime.timezone.utc)
+        table = list(csv.DictReader(io.StringIO(w.on_main("results/summary/device-runs.csv"))))
+        table += [dict(platform=platform, engine_version=version, runtime="litert-lm-cpu", campaign=campaign, model_id="example/cpu", model_file="cpu.litertlm",
+                       task="short-chat", prompt_tokens="300", decode_tps=v, cold_run="True", context_tokens="2048", device="PC", text_check="PASS",
+                       timestamp=(start + datetime.timedelta(minutes=n)).isoformat().replace("+00:00", "Z"),
+                       source=f"{campaign}/litert-lm-cpu_example_cpu_short-chat{mark}{n}.jsonl")
+                  for version, mark, values in ((OLD, "_", old), (f"{NEW}-win-cpu-x64", f"__beside{NEW}_", new), ("v0.22.0", "__besidev0.22.0_", [1, 1, 1]))
+                  for n, v in enumerate(values)]
+        out = io.StringIO()
+        writer = csv.DictWriter(out, FIELDS, lineterminator="\n", restval="", extrasaction="ignore")
+        writer.writeheader()
+        writer.writerows(table)
+        w.push({f"{campaign}/SESSION.json": dict(platform=platform, device_key=key, admitted=True), "results/summary/device-runs.csv": out.getvalue()}, "results")
+    first = read(folder / "STATE.json")
+    assert "0 of 1 pairs" in first["next"] and "compared" not in first, first
+    measured([10, 11, 12], [13, 14, 15], 0)
+    said = w.tick()
+    news = f"{NEW} against the pinned {OLD}, 1 of 1 pair measured. Office PC: 1 faster, 0 slower. logs/releases/{folder.name}/request/NUMBERS.md"
+    assert "on no phone: 1 of 1 pairs, nothing slower on two nights; logs/releases/" in said, said
+    assert [x["what"] for x in rr.news(str(w.top), "2000")][-1] == f"{folder.name}: {news}", rr.news(str(w.top), "2000")
+    assert "Every device has its pairs." in text() and "## Office PC\n" in text(), text()
+    assert ("| cpu.litertlm | CPU | short-chat | decode | 11.00 (10.00 to 12.00, 3) | 14.00 (13.00 to 15.00, 3) | +27.3 % | "
+            "faster, one session so far |") in text(), text()
+    assert read(folder / "STATE.json")["person"] is None        # the word about the pin is asked with the phones' round
+    # the phone's round has none of it, and a second session gives no second news
+    assert "Office PC" not in (w.folder / "request/NUMBERS.md").read_text() or folder == w.folder
+    pushes = len(read(folder / "STATE.json")["pushes"])
+    measured([10, 11, 12], [7, 8, 9], 7)
+    measured([10, 11, 12], [7, 8, 9], 14)
+    w.tick()
+    assert len(read(folder / "STATE.json")["pushes"]) == pushes and "| -27.3 % |" in text(), text()
+
+
 def pc_round(w):
     """The folder of the round that brought the PC's line."""
     return next(f for f in (w.folder, w.folder.with_name(f"{NAME}-round2"))
@@ -2394,6 +2440,8 @@ def pin_moved(w):
     assert f"{NAME}: the pin is on {NEW}; not on the page yet: " in said and not w.beside() and w.state["person"] is None, said
     w.build(SECTION.format(name="LiteRT-LM", rest=" · measured 2026-12-20"))
     assert f"{NAME}: the pin is on {NEW}; on the page since" in w.tick() and w.state["closed"]
+    shown = [x["what"] for x in rr.news(str(w.top), "2000") if "stands on the page" in x["what"]]
+    assert len(shown) == 1 and shown[0].startswith(f"{NAME}: litert-lm {NEW} stands on the page since 20"), shown
 
 
 @case()
@@ -2418,6 +2466,8 @@ def numbers(w):
     w.session(TODAY, rows=rows("litert-lm-cpu", "example/cpu", "cpu.litertlm", [10, 11, 12], [13, 14, 15]))
     said = w.tick()
     assert "1 of 3 pairs measured; the nights go on" in said and w.state["person"] is None, said
+    news = f"{NEW} against the pinned {OLD}, 1 of 3 pairs measured. phone: 2 faster, 0 slower. logs/releases/{NAME}/request/NUMBERS.md"
+    assert [x["what"] for x in rr.news(str(w.top), "2000")][-1] == f"{NAME}: {news}", rr.news(str(w.top), "2000")
     # a session that did not count, then one that did
     w.session(TODAY, rows=rows("litert-lm-cpu", "example/comment", "comment.litertlm", [10, 11, 12], [1, 1, 1]), admitted=False)
     w.tick()
@@ -2428,10 +2478,12 @@ def numbers(w):
     said = w.tick()
     assert ("3 of 3 pairs measured, 2 numbers slower on one session so far: one more night before the pin is asked about; the nights go on" in said
             and w.state["person"] is None), said
+    assert f"{NEW} against the pinned {OLD}, 3 of 3 pairs measured. phone: 2 faster, 2 slower, 2 within 5 % so far (slower: gpu.litertlm, GPU, short-chat, prefill -9.9 %; gpu.litertlm, GPU, short-chat, decode -9.9 %). logs/" in w.state["pushes"][-1]["words"], w.state["pushes"]
+    told = len(w.state["pushes"])
     text = sheet()
     assert ("Nothing is slower on two nights or more. One more night is measured before the pin is asked about: 2 numbers slower on one session so "
             "far.") in text, text
-    assert "Every phone has its pairs." in text and "2 faster, 2 slower, 2 within 5 % so far." in text, text
+    assert "Every device has its pairs." in text and "2 faster, 2 slower, 2 within 5 % so far." in text, text
     assert ("| cpu.litertlm | CPU | short-chat | decode | 11.00 (10.00 to 12.00, 3) | 14.00 (13.00 to 15.00, 3) | +27.3 % | "
             "faster, one session so far |") in text, text
     assert "| comment.litertlm | CPU | short-chat | decode | 11.00 (10.00 to 12.00, 3) | 11.20 (10.20 to 12.20, 3) | +1.8 % | within 5 % so far |" in text
@@ -2472,6 +2524,7 @@ def numbers(w):
     w.session(TODAY, rows=rows("litert-lm-gpu", "example/down", "down.litertlm", [100, 101, 102], [90, 91, 92], device="Phone"))
     said = w.tick()
     assert "2 numbers slower by too little to tell on a device without history: one more night" in said and w.state["person"] is None, said
+    assert len(w.state["pushes"]) == told, w.state["pushes"]        # the first pairs and the last ones are news, once each
     # a build that says <version>-snapdragon in its records is the release; one of another release is not
     w.session(TODAY, rows=[{**row, "engine_version": {OLD: OLD, NEW: said}[row["engine_version"]]} for file, said in (
         ("snap", NEW + "-snapdragon"), ("third", "v0.22.0-snapdragon")) for row in rows("litert-lm-gpu", f"example/{file}", f"{file}.litertlm", [100, 101, 102],
@@ -2827,7 +2880,7 @@ def phones_later(w):
     w.tick()
     approve(w, NAME)
     said = w.tick()
-    assert (w.beside(), mac()) == (0, 2) and "on no phone; its numbers are read by a person" in said, said
+    assert (w.beside(), mac()) == (0, 2) and "on no phone: 0 of 1 pairs; logs/releases/" in said, said
     w.push(out_on(ANDROID, MAC, IPHONE))
     second = f"{NAME}-round2"
     said = w.tick()

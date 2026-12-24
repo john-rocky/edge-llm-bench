@@ -1448,10 +1448,11 @@ class HistoryPage(unittest.TestCase):
         road = release_road.Road.__new__(release_road.Road)
         both = news.measured_beside(line["every"], "v1.4.0", "v1.5.0", "decode_tps")
         runs = [(min(p["began"] for p in two), *({"prefill": None, "decode": news._side(p, "decode_tps")} for p in two)) for two in both]
-        road.runs_beside = lambda rel, tip: []
-        road.pairs = lambda rel, tip: {("s26", line["device"], line["arm"], line["repo"], line["file"], line["task"], "2048"): runs}
-        rel = types.SimpleNamespace(request={"beside": {"phones": {"s26": {"lines": 1, "display": "Galaxy S26"}}}, "pinned": "v1.4.0"}, request_dir=folder,
-                                    runtime="LiteRT-LM", version="v1.5.0", save=lambda **_: None)
+        road.runs_beside = lambda rel, tip, platform: []
+        road.pairs = lambda rel, tip, platform: {("s26", line["device"], line["arm"], line["repo"], line["file"], line["task"], "2048"): runs}
+        road.first_and_last = lambda rel, tip, found: None
+        rel = types.SimpleNamespace(request={"beside": {"phones": {"s26": {"lines": 1, "display": "Galaxy S26"}}}, "platforms": {}, "pinned": "v1.4.0"},
+                                    request_dir=folder, runtime="LiteRT-LM", version="v1.5.0", save=lambda **_: None)
         road.numbers(rel, "")
         with open(os.path.join(folder, "NUMBERS.md"), encoding="utf-8") as fh:
             return re.search(r"\| decode \|.*\| ([^|]*) \|$", fh.read(), re.M)[1]

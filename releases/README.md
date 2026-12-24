@@ -246,8 +246,10 @@ without a person, then ends. It can be started at any time and twice. Its state 
    `drop` takes lines out by hand;
    the words of its `--why` stand in the commit message on main. The lists are then the old bytes again. Builds that the
    landing entered go too, unless a record names them.
-6. When every phone has its pairs, `NUMBERS.md` in the request compares the two versions per phone and model, by the
-   rule of `scripts/changed.py`. The word about the pin is asked with it. A number that is slower on one night only is
+6. `NUMBERS.md` in the request compares the two versions per device and model, by the rule of `scripts/changed.py`; a
+   computer's round has its own. The morning check says it twice for each round, when the first pairs are measured and
+   when all are: how many numbers are faster and slower on each device, and which are slower.
+   When every phone has its pairs, the word about the pin is asked. A number that is slower on one night only is
    measured on one more night first.
    A phone's week does not always have the time for every line of a new version. The lines of its first table on the page
    come first, then the others in the order of its lists. What had no time stands in `logs/releases/WANTED.tsv`, both rows
@@ -260,7 +262,8 @@ without a person, then ends. It can be started at any time and twice. Its state 
    asks for the move alone whenever main has changed, until it is there.
    The pin moves for every device in one commit. So the word about it is not asked while a computer has no program of the
    version or has never run it: the line names what is missing, and after seven days a person is told.
-7. The last step is the comparison on the page. Until a build of the page holds it, the line says which link is missing.
+7. The last step is the comparison on the page. Until a build of the page holds it, the line says which link is missing;
+   the morning check says once when it is there.
 
 A LiteRT-LM release that only some platforms have starts for those at once. When more platforms have it, the same
 release gets a second state, `logs/releases/RELEASE-round2`, with its own request, checks, word and landing: the lines
@@ -280,7 +283,7 @@ complete as it stands, also when only a part of its lines was put there: nothing
 
 The Windows PC gets a round of its own when the switch names it and the release's program is on record in
 `windows/engine-pins.json`. A program that comes days later brings its lines then; nothing waits for it. The Linux machine gets
-no round yet: the road looks for its programs in `ops/linux-engines.json`, and this repository has no such file.
+one the same way, with its programs in `ops/linux-engines.json`.
 `drop RELEASE` takes the lines of all rounds out, with `--platform mac` those of one platform alone.
 When it could not push (`push_bench` off, hours without a push) it says `NOT taken out` and ends with 1: type it again.
 A round that has nothing to run is prepared again only after main changed outside `results/`.

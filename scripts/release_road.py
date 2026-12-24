@@ -39,7 +39,7 @@ one runs at a time, and each step is done once. Design: releases/README.md, "The
   wanted   logs/releases/WANTED.tsv: the pairs of a release beside the pin that had no time in a phone's week, with both rows word
            for word, the page's first table first; for runs in a phone's free hours (wanted()). A pair stands there for
            seven days from its first night, or fourteen from the landing without one, and leaves with the release
-  numbers  NUMBERS.md in the request: old against new per phone and model, by the one rule the page has too (changed.py). The word
+  numbers  NUMBERS.md in the request: old against new per device and model, by the one rule the page has too (changed.py). The word
            about the pin is asked with it, not before, and not while one night leaves a number open (slower on one night only,
            too few runs, or a device nobody has a history of): one more night is measured first. This script never moves a pin
   page     the last step: a build of the page holds old against new, read from dist/index.html on the main of your page's repository.
@@ -2263,33 +2263,40 @@ class Road:
             self._rows = tip, list(csv.DictReader(text.splitlines(keepends=True)))
         return [r for r in self._rows[1] if platform in (None, r["platform"])]
 
-    def runs_beside(self, rel, tip):
-        """The runs of the pinned line and of the line beside it from the admitted sessions -> [((phone, device, arm, model id, file, task,
-        context), session, is it the line beside?, row, may it show another build of llama.cpp than its version (run_flags.parts_words)?)]"""
+    def of_rel(self, rel, r):
+        """Is this row REL's, measured beside its pin? A phone's record has the version that its engine named; on a PC that is the
+        archive's name, so a computer's row goes by its capture (beside_failures.beside_of)."""
+        import beside_failures
+        if r["platform"] == "android":
+            return of_release(r["engine_version"], rel.version) and f"__beside{rel.version}" in os.path.basename(r["source"])
+        return beside_failures.beside_of(r) == rel.version and self.of_runtime(rel, r["runtime"])
+
+    def runs_beside(self, rel, tip, platform="android"):
+        """The runs of the pinned line and of the line beside it from the admitted sessions -> [((device's key, device, arm, model id, file,
+        task, context), session, is it the line beside?, row, may it show another build of llama.cpp than its version (run_flags.parts_words)?)]"""
+        import beside_failures
         import run_flags
         from render_dashboard import ctx_key
         found, sessions = [], {}
-        beside = [r for r in self.rows(tip) if of_release(r["engine_version"], rel.version)
-                  and f"__beside{rel.version}" in os.path.basename(r["source"])]
-        for campaign in {r["campaign"] for r in beside}:
+        for campaign in {r["campaign"] for r in self.rows(tip, platform) if self.of_rel(rel, r)}:
             sessions[campaign] = json.loads(self.show(tip, f"{campaign}/SESSION.json") or "{}")
-        for r in self.rows(tip):
+        for r in self.rows(tip, platform):
             session = sessions.get(r["campaign"])
             if not session or not session.get("admitted", True):
                 continue
-            new = "__beside" in os.path.basename(r["source"])
-            if new and not of_release(r["engine_version"], rel.version):
+            new = "__beside" in os.path.basename(r["source"]) or platform != "android" and bool(beside_failures.beside_of(r))
+            if new and not self.of_rel(rel, r):
                 continue            # a third release in the same session
             key = (session.get("device_key"), r["device"], r["runtime"], r["model_id"], os.path.basename(r["model_file"] or ""), r["task"],
                    ctx_key(r["context_tokens"]))
             found.append((key, r["campaign"], new, r, bool(run_flags.parts_words([run_flags.row_flags(r)]))))
         return found
 
-    def pairs(self, rel, tip):
-        """{(phone, device, arm, model id, file, task, context): [(night, old side, new side)]}, as the page pools the runs
+    def pairs(self, rel, tip, platform="android"):
+        """{(device's key, device, arm, model id, file, task, context): [(night, old side, new side)]}, as the page pools the runs
         (render_leaderboard.arm_row). A run that may show another build than its version stands on neither side."""
         groups, out = {}, {}
-        for key, campaign, new, r, other_build in self.runs_beside(rel, tip):
+        for key, campaign, new, r, other_build in self.runs_beside(rel, tip, platform):
             if not other_build:
                 groups.setdefault(key, {}).setdefault(campaign, ([], []))[new].append(r)
         for key, by_campaign in groups.items():
@@ -2315,36 +2322,54 @@ class Road:
             out[metric] = dict(median=median, low=min(values), high=max(values), n=len(values)) if values and median else None
         return {**out, "prompt_tokens": whole.get("prompt_tokens")}
 
+    def compared(self, rel, tip):
+        """{key of a phone or computer that has lines of REL's request: dict(display, lines, platform, wanted)}, the phones first. The Mac
+        has a line in several lists, one for each way to measure it: it is one pair."""
+        out = {k: dict(p, platform="android") for k, p in rel.request["beside"]["phones"].items() if p["lines"]}
+        computers = [p for p in PLACES if (rel.request["platforms"].get(p) or {}).get("twins")]
+        devices = json.loads(self.show(tip, "ops/dashboard-v1/schedule.json") or "{}").get("devices") or {} if computers else {}
+        for platform in computers:
+            lines = {" ".join(line.split()) for lines in self.lines_on(rel, tip, {platform}).values() for line in lines}
+            out.update({k: dict(display=d.get("display") or k, lines=len(lines), platform=platform)
+                        for k, d in devices.items() if d.get("platform") == platform and lines})
+        return out
+
     def numbers(self, rel, tip):
-        """NUMBERS.md in the request -> dict(whole: has every phone its pairs, have, want, back: what is slower on two nights or more,
-        again: {why: how many} of what one night cannot answer). The judgment is changed.py's, the page's own rule."""
+        """NUMBERS.md in the request -> dict(whole: has every device its pairs, have, want, back: what is slower on two nights or more,
+        again: {why: how many} of what one night cannot answer, said: [a device and what its numbers say]). The judgment is changed.py's,
+        the page's own rule."""
         import changed      # here: a copy of this file can run alone, without its neighbours
         import prompt_clock
         import same_way
         near = f"within {changed.ONE_NIGHT:g} % so far"       # of a pair that has not run often enough for "no difference seen" (changed.complete)
-        request, pairs = rel.request, self.pairs(rel, tip)
-        phones = {k: p for k, p in request["beside"]["phones"].items() if p["lines"]}
-        aside = {k: [w["pair"] for w in p.get("wanted", [])] for k, p in phones.items()}      # no list has them: not waited for
-        have = {k: sum(1 for key in pairs if key[0] == k and list(key[2:6]) not in aside[k]) for k in phones}
-        want = sum(p["lines"] for p in phones.values())
-        found = dict(whole=all(have[k] >= p["lines"] for k, p in phones.items()), have=sum(have.values()), want=want, back=[], again={})
-        parts, aside_runs, runs = [], {}, self.runs_beside(rel, tip)
-        beside = {(row, campaign) for row, campaign, new, _, _ in runs if new}      # where nothing newer ran beside a row no pair is missing
-        for row, campaign, _, _, other_build in runs:
-            if other_build and (row, campaign) in beside:
-                key, _, arm, model, file, task, _ = row
-                of = f"{file or model}, {changed.processor('android', arm)}, {task}"
-                aside_runs.setdefault(key, {})[of] = aside_runs.get(key, {}).get(of, 0) + 1
-        for key, phone in phones.items():
+        request, devices = rel.request, self.compared(rel, tip)
+        platforms = {p["platform"] for p in devices.values()}
+        pairs = {key: found for platform in platforms for key, found in self.pairs(rel, tip, platform).items()}
+        aside = {k: [w["pair"] for w in p.get("wanted", [])] for k, p in devices.items()}      # no list has them: not waited for
+        have = {k: sum(1 for key in pairs if key[0] == k and list(key[2:6]) not in aside[k]) for k in devices}
+        want = sum(p["lines"] for p in devices.values())
+        found = dict(whole=all(have[k] >= p["lines"] for k, p in devices.items()), have=sum(have.values()), want=want, back=[], again={}, said=[])
+        parts, aside_runs = [], {}
+        for platform in platforms:
+            runs = self.runs_beside(rel, tip, platform)
+            beside = {(row, campaign) for row, campaign, new, _, _ in runs if new}      # where nothing newer ran beside a row no pair is missing
+            for row, campaign, _, _, other_build in runs:
+                if other_build and (row, campaign) in beside:
+                    key, _, arm, model, file, task, _ = row
+                    of = f"{file or model}, {changed.processor(platform, arm)}, {task}"
+                    aside_runs.setdefault(key, {})[of] = aside_runs.get(key, {}).get(of, 0) + 1
+        for key, phone in devices.items():
+            platform = phone["platform"]
             groups, table, slower, blind = dict.fromkeys(("faster", "slower", "not decided", "no difference seen", near, "cannot tell", "not judged"), 0), [], [], []
+            worse = []
             for pair, sittings in sorted(((p, s) for p, s in pairs.items() if p[0] == key), key=lambda x: x[0][1:]):
                 _, device, arm, model, file, task, _ = pair
                 for metric in ("prefill", "decode"):
                     runs = [(at, old[metric], new[metric]) for at, old, new in sittings]
                     if not any(old or new for _, old, new in runs):
                         continue            # this runtime says nothing about it
-                    where = device, changed.processor("android", arm), changed.runtime(arm), task, metric
-                    verdict = changed.verdict(runs, "android", where)      # with every limit of the place, as the page has it
+                    where = device, changed.processor(platform, arm), changed.runtime(arm), task, metric
+                    verdict = changed.verdict(runs, platform, where)      # with every limit of the place, as the page has it
                     known = verdict["known"]
                     _, old, new = runs[-1]
                     tokens = [side.get("prompt_tokens") for _, *sides in sittings for side in sides]
@@ -2373,13 +2398,17 @@ class Road:
                         f"{s['median']:.2f} ({s['low']:.2f} to {s['high']:.2f}, {s['n']})" if s else "no counted run")
                     percent = lambda old, new: "" if not old or not new else f"{changed.percent(old, new):+.1f} %"  # noqa: E731
                     if kind == "slower":
+                        worse.append(f"{name} {percent(old, new)}".strip())
                         slower.append(f"- **{name}**: " + "; ".join(
                             f"{percent(o, n)} on {changed.moment(at).astimezone():%Y-%m-%d %H:%M} ({o['median']:.2f} to {n['median']:.2f})"
                             for at, o, n in runs if o and n) + (f"; {changed.ONE_NIGHT_WORDS}" if verdict["one_night"] else ""))
                         if not verdict["one_night"]:
                             found["back"].append(f"{phone['display']}: {name}")
                     table.append(f"| {file or model} | {where[1]} | {task} | {metric} | {cell(old)} | {cell(new)} | {percent(old, new)} | {word} |")
-            parts += [f"## {phone['display']}", "", ", ".join(f"{n} {w}" for w, n in groups.items() if n or w in ("faster", "slower")) + ".", "", *slower,
+            counted = ", ".join(f"{n} {w}" for w, n in groups.items() if n or w in ("faster", "slower"))
+            more = f" and {len(worse) - 3} more" if len(worse) > 3 else ""
+            found["said"] += [f"{phone['display']}: {counted}" + (f" (slower: {'; '.join(worse[:3])}{more})" if worse else "")] * bool(table)
+            parts += [f"## {phone['display']}", "", counted + ".", "", *slower,
                       *([""] if slower else []),
                       *(["Here a loss of 20 % is missed more often than it is seen, because the runs of one version already lie that far apart. "
                          f"\"No difference seen\" and \"{near}\" say nothing for: {'; '.join(blind)}.", ""] if blind else []),
@@ -2390,9 +2419,9 @@ class Road:
                  ("Nothing is slower on two nights or more" if not found["back"] else
                   f"{plural(len(found['back']), 'number')} slower on two nights or more")
                  + (f". One more night is measured before the pin is asked about: {self.one_more(found)}." if found["again"] else "."), "",
-                 ("Every phone has its pairs." if found["whole"] else "Not every phone has its pairs yet: "
-                  + ", ".join(f"{p['display']} {have[k]} of {p['lines']}" for k, p in phones.items()) + "."), "",
-                 f"Both versions ran in the same session on the same phone with the same file. A change is called when the runs of the two "
+                 ("Every device has its pairs." if found["whole"] else "Not every device has its pairs yet: "
+                  + ", ".join(f"{p['display']} {have[k]} of {p['lines']}" for k, p in devices.items()) + "."), "",
+                 f"Both versions ran in the same session on the same device with the same file. A change is called when the runs of the two "
                  f"versions do not overlap ({changed.MIN_RUNS} or more on each side) and it is over {changed.MORE_NIGHTS:g} % on every one of two or "
                  f"more nights in one direction, or on one night so far over {changed.ONE_NIGHT:g} % and over what that place moves by itself with one "
                  f"version. The page has the same rule. A new night begins {changed.NEW_NIGHT} hours or more after the first run of the night before "
@@ -2404,7 +2433,16 @@ class Road:
         if not os.path.exists(path) or open(path, encoding="utf-8").read() != text:
             write(path, text)
         rel.save(pairs=found["have"])
+        self.first_and_last(rel, tip, found)
         return found
+
+    def first_and_last(self, rel, tip, found):
+        """Two times a round's numbers are news, a line each in the morning sheet: when the first pairs are there, and when all are."""
+        said, now_ = rel.state.get("compared") or [], ["first pairs"] * bool(found["have"]) + ["every pair"] * bool(found["have"] and found["whole"])
+        if len(now_) > len(said):
+            self.told(rel, tip, f"{rel.version} against the pinned {rel.request['pinned']}, {found['have']} of {plural(found['want'], 'pair')} measured. "
+                      + "; ".join(found["said"]) + f". {os.path.relpath(rel.request_dir, self.top)}/NUMBERS.md", line=False)
+            rel.save(compared=now_)
 
     def write_wanted(self):
         """WANTED.tsv anew, whole or not at all: the pairs without time of every release whose lines are on main."""
@@ -2599,10 +2637,10 @@ class Road:
             rel.save(github={**seen, "called": True}, call=dict(at=time.strftime("%F %T"), why=words, step=(
                 f"python3 scripts/release_road.py status   or   python3 scripts/release_road.py drop {rel.release}")))
 
-    def told(self, rel, commit, words):
-        """WORDS in the firing's line, and once in the morning sheet."""
+    def told(self, rel, commit, words, line=True):
+        """WORDS once in the morning sheet, and in the firing's line."""
         rel.state["pushes"] = [*rel.state.get("pushes", []), dict(at=time.strftime("%F %T"), commit=commit, words=words)]
-        self.events.append(words)
+        self.events += [words] * line
 
     def against(self, rel, tip):
         """What stands against moving the pin once the phones have their numbers -> ([a sentence], has something stood there for
@@ -2674,11 +2712,11 @@ class Road:
             rel.save(closed=rel.state.get("closed") or "its lines are no longer on main")
             return rel.state["closed"], False
         landed = datetime.date.fromisoformat(rel.step("landed")["at"][:10])
-        if not rel.on_phones():
-            return f"beside the pin since {landed}, on no phone; its numbers are read by a person", False
         n = self.numbers(rel, tip)
         pairs = f"{n['have']} of {n['want']} pairs"
         slower = (f", {plural(len(n['back']), 'number')} slower on two nights or more" if n["back"] else ", nothing slower on two nights") if n["have"] else ""
+        if not rel.on_phones():
+            return f"beside the pin since {landed}, on no phone: {pairs}{slower}; {os.path.relpath(rel.request_dir, self.top)}/NUMBERS.md", False
         whole = (n["whole"] and not n["again"]) or (datetime.date.today() - landed).days >= FOLLOW_DAYS
         why, late = self.against(rel, tip) if whole else ([], False)
         if why:
@@ -2780,6 +2818,7 @@ class Road:
             return f"; whether the page shows it is unread: {page}"
         name = re.compile(rf"(?<![a-z.-]){re.escape(rel.runtime)}(?![a-z.-])")
         if any(name.search(card) and new == rel.version and measured for card, _, new, measured in page["cards"] or ()):
+            self.told(rel, page["commit"], f"{rel.runtime} {rel.version} stands on the page since {page['day']}", line=False)
             rel.did("shown", build=page["commit"])
             return f"; on the page since {page['day']}"
         if page["cards"] is None:
