@@ -5371,6 +5371,30 @@ class PhoneCompareTest(unittest.TestCase):
                 self.assertTrue(reply.startswith(f"  reply: {pair[ahead]} is faster (same bits)"), output)
                 self.assertEqual("launch clock alone cannot rule out a 72 % error" in reply, factor == 1.3)
 
+    def test_the_rest_before_the_counted_answer(self):
+        for rest in (20, 25, None):
+            folder = self.two_pass_records({"litert-lm-cpu": 20, "litert-lm-gpu": 20, "llama.cpp": 40})
+            for path in (folder / "app-path-android").glob("*_iter2.json"):
+                record = json.loads(path.read_text())
+                how = record["conditions"]
+                if record["runtime"] == "llama.cpp":
+                    how["restBeforePassSeconds"] = rest
+                    if rest is None:
+                        del how["restBeforeSecondPassSeconds"]
+                else:
+                    del how["restBeforePassSeconds"]
+                path.write_text(json.dumps(record))
+            rc, output, error = self.phone_order(folder)
+            self.assertEqual(rc, 0, error)
+            reply = output.split("litert-lm-cpu / llama.cpp: ")[1].splitlines()[2]
+            if rest == 20:
+                self.assertIn("no order: different rests before the counted answer (litert-lm-cpu 30 s / llama.cpp 20 s)", reply)
+            else:
+                self.assertIn("llama.cpp is faster", reply)
+        with patch.object(render_leaderboard, "_record_conditions", side_effect=[
+                [{"restBeforePassSeconds": 60}], [{"restBeforePassSeconds": 66}]]):
+            self.assertIsNone(render_leaderboard._rest_apart(("a", {}), ("b", {})))
+
     def test_two_close_phone_speeds_have_no_order(self):
         folder = self.two_pass_records({"litert-lm-cpu": 20.6, "litert-lm-gpu": 30, "llama.cpp": 20})
         rc, output, error = self.phone_order(folder)

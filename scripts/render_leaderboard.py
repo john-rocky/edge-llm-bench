@@ -2017,10 +2017,36 @@ def reply_clocks_apart(arm):
     return arm["reply_clocks"] and not 1 / CLOCKS_APART <= arm["reply_clocks"] <= CLOCKS_APART
 
 
+REST_APART = "different rests before the counted answer"
+
+
+def _rest_apart(one, other):
+    """Use the actual rest of each counted pass, or the requested rest for a second pass."""
+    times = []
+    for _, arm in (one, other):
+        rests = []
+        for how in _record_conditions(arm):
+            seconds = fnum(how.get("restBeforePassSeconds"))
+            if seconds is None:
+                seconds = fnum(how.get("restBeforeSecondPassSeconds"))
+            if seconds is None or seconds < 0:
+                return None
+            rests.append(seconds)
+        if not rests:
+            return None
+        times.append(statistics.median(rests))
+    low, high = sorted(times)
+    if high - low > max(5, low * .10):
+        return f"{REST_APART} ({one[0]} {times[0]:g} s / {other[0]} {times[1]:g} s)"
+    return None
+
+
 def _blocked(plat, task, one, other, metric):
     """What keeps two numbers from having an order at all, whatever they are: phrases a reader can see, [] = nothing."""
     a, b, where = one[1], other[1], [place(plat, x[0]) for x in (one, other)]
     out = [f"not computed at the same place ({where[0]} / {where[1]})"] if where[0] != where[1] else []
+    if plat == "android" and (why := _rest_apart(one, other)):
+        out.append(why)
     if release_mark(a) or release_mark(b):
         out.append(NO_RELEASE)
     out += _whys([*_apart(plat, task, one, other, metric), *_counts_missing(a, b), *_other_replies(task, a, b, metric)])
@@ -2128,7 +2154,7 @@ def _holds(task, sides, ends, who, metric, digits, needs, why=None):
 
 # What an order never looks past, however large the lead: a reply that failed or drew its tokens at random, another number of threads than the maker's, a number
 # known to be timed another way, another context length, two states where nobody has timed one runtime in both (state_line)
-NEVER_BEYOND = (WARM_LAUNCH, HOT_RUN, NO_RELEASE, "not timed in the same state", "a reply repeats itself", "a reply was longer", "a reply ended before its token limit", "tokens drawn at random", "not the number of threads", "the number of threads", "the reply did not start at the same place",
+NEVER_BEYOND = (REST_APART, WARM_LAUNCH, HOT_RUN, NO_RELEASE, "not timed in the same state", "a reply repeats itself", "a reply was longer", "a reply ended before its token limit", "tokens drawn at random", "not the number of threads", "the number of threads", "the reply did not start at the same place",
                 "one side was measured by the Mac and iPhone program", "not the same kind of number", "the first token was not timed by the same clock", "not the same context length", WRONG_CLOCK)
 HEAVY_WORDS = ("a model of 12 GB or more", "the size of a model file is not known")
 
