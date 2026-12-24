@@ -656,6 +656,29 @@ class Turns(Bench):
         self.nb.dev["release_by"] = f"{MONDAY + datetime.timedelta(seconds=anchor + seconds):%H:%M}"
         return anchor
 
+    def test_the_evening_keeps_the_copies_in_the_order_the_nights_use(self):
+        """Only a fits on Monday. When x cannot come first for a release, its copy goes before Tuesday's b."""
+        self.short(4200)
+        with open(self.x, "a") as fh:
+            fh.write(self.row("x1", beside=NEW))
+        phone = self.new_phone(gb=10.9, models=False)
+        self.nb.stage(self.b, self.x)
+        _, sent, _ = self.nb.evening(MONDAY - datetime.timedelta(hours=5), release_first=lambda *a, **k: dj.ReleaseTurn([self.x], [NEW]))
+        self.assertEqual([name for name, _ in sent], Evenings.A)
+        self.assertEqual(phone.removed, Evenings.X)
+
+    def test_one_build_fits_beside_the_pinned_lists(self):
+        """b has two builds of one release. There is time for one of them before x."""
+        with open(self.b, "a") as fh:
+            for tag in (None, NEW):
+                fh.write(self.row("b1", beside=tag).replace("backend=cpu", "backend=gpu").replace(f"engine-build={NEW}", f"engine-build={NEW}-pregpu"))
+        anchor = self.short(4700)
+        info = {"window_halves": True, "beside_space": (False, {}, {})}
+        args = argparse.Namespace(cells=None, one_part=True, week_left=None, part_entry=None, skip_tonight={self.a})
+        with self.nb.on(MONDAY):
+            dj.planned_sitting(self.nb.schedule, "nb", self.nb.dev, args, info, MONDAY + datetime.timedelta(seconds=anchor + 4700), send=False)
+        self.assertEqual(info["beside_rest"], {self.b: {f"litert-lm/{NEW}-pregpu": bg.NO_WEEK}})
+
     def orders(self):
         return {name: order for name, order, _ in self.runs}
 
@@ -862,6 +885,97 @@ class Evenings(Bench):
                     turn = dj.release_turn(self.nb.schedule, "nb", self.nb.dev, MONDAY.astimezone())
                     left = dj.sitting_left(self.nb.schedule, "nb", self.nb.dev, argparse.Namespace(cells=None))
                 self.assertEqual((left["first"][0], list(turn.due), dj.moved_words(self.nb.dev, left)), (first, due, words if way == "it can" else ""))
+
+    def with_cache(self):
+        phone = self.new_phone(gb=8.6, models=False)
+        self.nb.stage(self.a, self.x)
+        cache = f"{self.B[0]}_1_2.xnnpack_cache"
+        phone.files[f"{rc.ENGINES_DIR}/{NEW}/models/{cache}"] = (1024, 1, "0")
+        return phone, cache
+
+    def test_only_a_release_cache_goes_first(self):
+        """A gap has no claim on the cache. A weekly list can ask once, unless a weekly row uses the same cache."""
+        _, cache = self.with_cache()
+
+        def asks(kind, roomed=()):
+            runs = [(dj.Part(self.a, 8.0, "a", kind), 0.0)]
+            send = dj.evening_next(self.nb.schedule, "nb", self.nb.dev, runs, (set(), [self.a, self.x]), dj.NightBuilds(False, MONDAY),
+                                   dj.PhoneNow(self.nb.dev), MONDAY, MONDAY, roomed=roomed)[0]
+            return send.drops if send else []
+
+        with self.nb.on(self.NOW):
+            self.assertEqual(asks(dj.GAP), [])
+            self.assertEqual(asks(dj.HALF), [f"{cache}@{NEW}"])
+            self.assertEqual(asks(dj.HALF, {("a", (f"{cache}@{NEW}",))}), self.X)
+            with open(self.b, "a") as fh:
+                fh.write(self.row("b1").strip() + f" engine-build={NEW}\n")
+            self.assertEqual(asks(dj.HALF), self.X)
+
+    def test_a_cache_alone_cannot_make_room_for_the_list(self):
+        """The copies of a are all there. After the cache of b has gone, x must still go for a."""
+        phone, cache = self.with_cache()
+        self.nb.evening(self.NOW, plan=[dj.Part(self.a, 8.0, "a", dj.HALF)])
+        self.assertEqual(phone.removed, [f"{cache}@{NEW}", *self.X])
+
+    def test_a_folder_has_to_be_known_and_readable(self):
+        """No hash before the hold. A failed check stands for the evening, and a dry run can only count a folder once."""
+        with self.nb.on(self.NOW):
+            builds = dj.NightBuilds(False, MONDAY)
+
+            def space(mine=False):
+                return builds.release_space(self.nb.schedule, self.nb.dev, [], dj.PhoneNow(self.nb.dev, mine=mine), 1e-6)
+
+            name = f"litert-lm/{NEW}"
+            with mock.patch.dict(self.pins["litert-lm"], clear=True), mock.patch.object(dj, "sh", return_value=(0, "")) as shell:
+                self.assertIsNone(space())
+                shell.assert_not_called()
+            with mock.patch.object(dj, "sh", return_value=(0, "1 file")):
+                self.assertIsNone(space())
+            with mock.patch.object(dj, "sh", return_value=(1, "1 file\n" * len(self.files))):
+                self.assertIsNone(space())
+            read = self.nb.phone.sh
+
+            def failed(cmd, **kwargs):
+                code, text = read(cmd, **kwargs)
+                return (1 if "sha256sum" in cmd[-1] else code), text
+            with mock.patch.object(dj, "sh", failed):
+                self.assertIsNone(space(True))
+            builds.kept.clear()
+            self.put(os.path.join(self.nb.phone.dir, "engines", NEW), **{"libdawn.so": b"changed"})
+            self.assertTrue(space())
+            self.assertIsNone(space(True))
+            self.assertIsNone(space())
+            builds.kept.clear()
+            builds.out[name] = "gone"
+            self.assertIsNone(space())
+
+    def test_only_a_release_makes_room_for_the_list(self):
+        """One KiB short for a. A weight cache goes before the build, and the build before a loses its night."""
+        cache = f"{rc.ENGINES_DIR}/{NEW}/models/{self.B[0]}_1_2.xnnpack_cache"
+        for what in ("cache", "folder", "dry", "changed", "too little", "pin", "gap", "repeat", "spread", "shared"):
+            with self.subTest(what):
+                phone = self.new_phone(models=False)
+                if what == "cache":
+                    phone.files[cache] = (1024, 1, "0")
+                if what == "changed":
+                    self.put(os.path.join(phone.dir, "engines", NEW), **{"libdawn.so": b"changed"})
+                with open(self.x, "w") as fh:
+                    fh.write(self.row("x1").strip() + (f" engine-build={NEW}" if what == "shared" else "") + "\n")
+                    if what == "spread":
+                        fh.write("# only for the spread: one version twice\n" + self.row("x1", beside=NEW))
+                plan = [dj.Part(self.a, 8.0, "a", dj.GAP if what == "gap" else dj.HALF)]
+                if what == "repeat":
+                    plan.append(dj.Part(self.b, 0.0, "b", dj.REPEAT))
+
+                def free(serial):
+                    return (7.0 if what == "too little" else 7.999999) + 1e-6 * (not phone.has(NEW) or what == "cache" and cache not in phone.files)
+
+                with mock.patch.object(dj, "android_free_gb", free), mock.patch.dict(self.pins["android_pins"], {"litert-lm": NEW} if what == "pin" else {}):
+                    _, sent, _ = self.nb.evening(self.NOW, plan=plan, dry=what == "dry", android_side_builds_missing=REAL_MISSING)
+                self.assertEqual([name for name, _ in sent if name in self.A], self.A if what in ("cache", "folder") else [])
+                self.assertEqual(bool(phone.has(NEW)), what != "folder")
+                if what == "dry":
+                    self.assertIn("would send m_a1_a1.litertlm", self.nb.said.getvalue())
 
     def test_it_gives_up_its_room_for_a_list_after_it(self):
         """a and b have room for the newer release's files and caches, and x behind them has none beside those: x gets its own."""

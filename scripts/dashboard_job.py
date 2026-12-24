@@ -3630,7 +3630,7 @@ def rotation_of(schedule, key, dev, args, info, sittings, night, left, deadline,
     sizes = {}
 
     def length(f, out):
-        out = frozenset(b for b, tag in tags.get(f, {}).items() if tag in out)
+        out = frozenset(out)
         if (f, out) not in sizes:
             st = stages[f]
             kept, st.rows, st.skipped = (st.rows, st.skipped), None if rows[f] is None else [r for r in rows[f] if r.beside not in out], False
@@ -3640,24 +3640,25 @@ def rotation_of(schedule, key, dev, args, info, sittings, night, left, deadline,
                 st.rows, st.skipped = kept
         return sizes[f, out]
     tight = {f: tags.get(f, {}) for f in tight}
-    lists = [(f, {} if f in tight else {tags[f][r.beside]: had.get(f, {}).get(tags[f][r.beside], 0) for r in rows[f] or () if r.beside and f in tags})
+    lists = [(f, {} if f in tight else {r.beside: had.get(f, {}).get(tags[f][r.beside], 0) for r in rows[f] or () if r.beside and f in tags})
              for f in stages if f not in never]
     # a list that has this night because it waited (release_first) goes first for its own sake
     stands = ran is not None or (not roomy and (getattr(args, "week_left", None) or {}).get("moved"))
     plan = [f for f, _ in lists] if stands else [p.cells for p in payload_plan(schedule, dev, args, dict(info, beside_order="usual"))]
     order, out = beside_turns.week(
         lists, sorted(lists, key=lambda x: plan.index(x[0]) if x[0] in plan else -1),
-        lambda f, out: length(f, set(tight.get(f, {}).values()) | out),
+        lambda f, out: length(f, set(tight.get(f, {})) | out),
         # which lists a night holds depends on the files the evenings before it had room for, on a phone that has not room for
         # those of the whole week: there each night by itself holds the lists it would have without any lines
-        beside_turns.Nights(left, night, 6 - deadline.weekday(), hold_eta.GATE_RESERVE_S, hold_eta.CAP_WAIT_S, here, bool(ran), not roomy))
+        beside_turns.Nights(left, night, 6 - deadline.weekday(), hold_eta.GATE_RESERVE_S, hold_eta.CAP_WAIT_S, here, bool(ran), not roomy,
+                            {b: tag for builds in tags.values() for b, tag in builds.items()}))
     if ran is None and order != [f for f, _ in lists]:
         info["beside_order"] = "usual"
         for x in sittings:
             x.stages[1:] = sorted(x.stages[1:], key=lambda st: order.index(st.cells) if st.cells in order else -1)
     causes = {beside_turns.TURN: beside_guard.NO_TURN, beside_turns.TIME: beside_guard.NO_WEEK}
     info["beside_rest"] = {f: rest for f in stages if (rest := {
-        b: beside_guard.NO_ROOM if f in tight else causes[out[f][tag]] for b, tag in tags.get(f, {}).items() if f in tight or tag in out.get(f, {})})}
+        b: beside_guard.NO_ROOM if f in tight else causes[out[f][b]] for b in tags.get(f, {}) if f in tight or b in out.get(f, {})})}
     for st in [st for x in sittings for st in x.stages[1:]]:
         if st.kind == "matrix" and tags.get(st.cells) and st.start is None:
             st.rows = [r for r in rows[st.cells] if r.beside not in info["beside_rest"].get(st.cells, {})]
@@ -9001,7 +9002,7 @@ SEND_ONE = ("import sys; sys.path[:0] = sys.argv[1:3]; import run_cell; "
             "run_cell.push_verified(sys.argv[3], sys.argv[4], sys.argv[5], sys.argv[6] or None); print('SENT', flush=True)")
 SEND_BUILD = ("import sys; sys.path[:0] = sys.argv[1:3]; import run_cell; "
               "run_cell.push_side_build(run_cell.SideBuild(*sys.argv[3:7]), sys.argv[7]); print('SENT', flush=True)")
-Send = collections.namedtuple("Send", "part copy gb seconds latest drops", defaults=((),))
+Send = collections.namedtuple("Send", "part copy gb seconds latest drops folder", defaults=((), None))
 
 # a side build as the evening step sends it, beside run_cell.Copy for a model file: its folder on the phone, this host's
 # folder (None: it cannot be sent, `said` tells why), the bytes to send, where they come from, its run_cell.SideBuild, and,
@@ -9021,8 +9022,10 @@ class NightBuilds:
     def __init__(self, dry, end, sick=()):
         self.dry, self.end, self.copies, self.read, self.pins = dry, end, {}, {}, phone_runner().load_pins()
         self.sick, self.out, self.left = set(sick), {}, {}      # out: {build: why}; left: {cells file: {build: why}}
+        self.kept = set()      # side builds on the phone that differ from their pins
         self.own = lambda cells_file: {}        # flat_missing of one run
         self.rest = {}      # {cells file: builds} whose lines the night leaves out by plan (beside_rotation): nothing to tell
+        self.usual = False      # when the night keeps the week's usual order, its last copies go first
         self.replan = None      # night_runs: the runs again when some of them cannot come tonight, their lines asked anew
         self.barred, self.asked = [], {}    # night_runs': the runs it left out for a build, [(Part, 0)]; {cells file: the arguments of its sitting}
 
@@ -9048,6 +9051,42 @@ class NightBuilds:
         more = {beside_guard.build_of(c) for c, _ in part_rows(cells_file, dev) if c["opts"].get("beside")} - self.without(cells_file)
         self.left.setdefault(cells_file, {}).update(dict.fromkeys(more, why))
         return bool(more)
+
+    def release_space(self, schedule, dev, runs, phone, need):
+        """One folder to give up for a weekly list, only if the release folders together suffice. Only the files of
+        the registry entry count. Check them with the hold taken, and leave anything else in the folder alone."""
+        rc = phone_runner()
+        files = weekly_files(schedule, dev) | {p.cells for p, *_ in runs}
+        keep = {p.cells for p, *_ in runs if p.kind in (FIRST, REPEAT)}
+        folders, stay = {}, set(self.pins.get("android_pins", {}).values())
+        for f in files:
+            for c, tool in phone_tools(f, dev):
+                if tool and tool.startswith(rc.ENGINES_DIR + "/"):
+                    build = rc.side_build(tool)
+                    if c["opts"].get("beside") and f not in keep and not one_version(f):
+                        folders[build] = tool_build(tool)
+                    else:
+                        stay.add(build.label)
+        found = []
+        for build, name in folders.items():
+            if build.label in stay or name in self.out or name in self.kept:
+                continue
+            pins = {f"{build.path}/{n}": sha for n, sha in rc.side_build_pins(build, self.pins).items()}
+            if not pins:
+                continue
+            paths = " ".join(map(shlex.quote, pins))
+            code, out = phone._once(("du", paths), lambda: sh(adb_cmd(phone.serial, "shell", f"du -sk {paths} 2>/dev/null")))
+            sizes = [int(x[0]) for line in out.splitlines() if (x := line.split()) and x[0].isdigit()]
+            if code or len(sizes) != len(pins):
+                continue
+            if phone.mine:
+                code, out = phone._once(("files", paths), lambda: sh(adb_cmd(phone.serial, "shell", f"sha256sum {paths}"), timeout=900))
+                got = {pair[1]: pair[0] for ln in out.splitlines() if len(pair := ln.split(None, 1)) == 2}
+                if code or got != pins:
+                    self.kept.add(name)
+                    continue
+            found.append((sum(sizes) / 1e6, name, build.path, paths))
+        return max(found) if found and sum(gb for gb, *_ in found) >= need else None
 
     def give_back(self, why):
         """What leave() left out for this reason is in the runs again: it did not help."""
@@ -9461,6 +9500,7 @@ def night_runs(schedule, key, dev, args, start, builds, can=None):
             builds.resting(info, plan)
             return timed()
         builds.replan = replanned
+    builds.usual = bool(info.get("beside_order"))
     if guessed and all(guessed):
         log(f"{key}: {guessed[0]}")
     return out
@@ -9517,9 +9557,9 @@ def day_plan(runs, plan, windows, without=(), later=()):
     return [rest[n][0] for some in turns for n in some]
 
 
-def week_files(schedule, key, dev, start, can=None):
+def week_files(schedule, key, dev, start, can=None, usual=False):
     """(done, left) of the week `start` falls in: the cells files with their admitted session, and the others in the
-    order the phone's sittings make them (plan_left, with its `can`)."""
+    order the phone's sittings make them (plan_left, with its `can`). With `usual`, no list goes first for a release."""
     sessions = device_sessions({"devices": {key: dev}}, load_rows(), load_admission(),
                                regression_watch.retake_sitting_dirs(ROOT))[key]
     left = plan_left(schedule, dev, sessions, load_session_cells(), week_start(start.astimezone()), load_session_gate(),
@@ -9530,7 +9570,7 @@ def week_files(schedule, key, dev, start, can=None):
     # the halves in front of the extra files, as phase_b_plan has them
     halves = {h["cells"] for h in dev.get("split") or []}
     files = sorted(dict.fromkeys(order + rest), key=lambda f: f not in halves)
-    return done, first_of_week([f for f in files if f not in done], left)
+    return done, first_of_week([f for f in files if f not in done], None if usual else left)
 
 
 def evening_spare(dev, week, plan):
@@ -9574,7 +9614,7 @@ def evening_next(schedule, key, dev, runs, week, builds, phone, start, end, sent
       copy that a run of the night or a pending retake needs, tonight's or not.
     A run that fails one of these cannot run tonight: its hours go to the next ones (night_plan), and all is asked again
     without it. A run whose copies are all there and that lacks room for what it writes beside them gets a Send with no
-    file (`copy` None), its `drops` alone, once (`roomed`: the tags that had theirs). `sent`: the paths taken as sent (a
+    file (`copy` None), its `drops` alone, once (`roomed`: each tag with the entries already tried for it). `sent`: the paths taken as sent (a
     dry run's). `by_day` (day_windows, given once the night lacks nothing more) and `later` (later_rooms): the runs of the
     next day's hours (day_plan) come after the night's, each only with the room left free that all of the night's still take;
     for one of the night's their copies may go. Last come the night's gap runs (GAP), with the room left free that all of
@@ -9654,7 +9694,15 @@ def evening_next(schedule, key, dev, runs, week, builds, phone, start, end, sent
             # what the run needs whatever the floor is; a phone with no floor of its own is held to that
             short = float("inf") if phone.free is None else reserved + adds + (dfloor or 0.0) - phone.free
             drops = []
+            weekly = week and p.kind in (HALF, EXTRA, WHOLE, RERUN)
             if 0 < short < float("inf"):
+                # An interrupted run may have left its weight caches even for a model whose pinned copy stays tonight.
+                if weekly and any("@" in n for n in phone.sizes):
+                    files = weekly_files(schedule, dev) | {q.cells for q, *_ in runs}
+                    only = {f"{m}@{b}" for m, b in side_caches(files, dev, True) - side_caches(files, dev, False)}
+                    caches = [n for n in phone.sizes if of_models(n, only)]
+                    if caches and (p.tag, tuple(caches)) not in roomed:
+                        return Send(p, None, 0.0, 0.0, end, caches), words, nights, stuck_runs
                 # what came with a repeat goes first, as if it had never come; nothing else goes for a repeat, and for a gap
                 # run no copy that a run of this week still needs, tonight's or not
                 drops = repeat_moved.leftovers(sys.modules[__name__], key, phone.sizes, keep) if p.kind != GAP else []
@@ -9663,7 +9711,7 @@ def evening_next(schedule, key, dev, runs, week, builds, phone, start, end, sent
                     drops += copies_for_room({n: gb for n, gb in phone.sizes.items() if n not in drops}, rest,
                                              spare[:1] if p.kind == GAP else spare, keep)
             gone = sum(phone.sizes[n] for n in drops)
-            if not lacks and drops and gone >= short and p.tag not in roomed:
+            if not lacks and drops and gone >= short and (p.tag, tuple(drops)) not in roomed:
                 return Send(p, None, 0.0, 0.0, end, drops), words, nights, stuck_runs
             if short > gone and (phone.free is not None or lacks and dfloor is not None):
                 # what only came along in the other lists makes way, the last one's first, one model file after the other: in the
@@ -9688,6 +9736,10 @@ def evening_next(schedule, key, dev, runs, week, builds, phone, start, end, sent
                 if p.kind not in (GAP, FIRST, REPEAT) and any(builds.leave(q.cells, dev, for_it) for q in reversed(plan[:plan.index(p)])
                                                               if q.kind not in (FIRST, REPEAT)):
                     break
+                if weekly:
+                    folder = builds.release_space(schedule, dev, runs, phone, short - gone)
+                    if folder:
+                        return Send(p, None, 0.0, 0.0, end, folder=folder), words, nights, stuck_runs
                 builds.give_back(for_it)        # all of it was too little for the list
                 builds.left[p.cells] = own_lines.pop(p.cells)
                 for f, text in reversed(way.pop(p.cells, ())):       # it did not help
@@ -10050,7 +10102,7 @@ def evening_turns(schedule, key, dev, args, start, end):
     why = flat_server_missing(serial, [schedule["anchors"], *(p.cells for p, *_ in runs)] if runs else [], dev)
     if why:
         log(f"WARN tonight's firing will not start: {why}")
-    done, order = week_files(schedule, key, dev, start, can=lambda f: f not in cannot)
+    done, order = week_files(schedule, key, dev, start, can=lambda f: f not in cannot, usual=builds.usual)
     # what earlier gap runs left on the phone goes with the copies this week is done with, the first to go
     week = set(done) | set(gap_fill.leftovers(sys.modules[__name__], key, dev)), order
 
@@ -10066,6 +10118,7 @@ def evening_turns(schedule, key, dev, args, start, end):
     short = {f: e["evenings"] - (last.get("night") == night) for f, e in evening_short(last).items()}
     there = sent_ahead(key, now=start - datetime.timedelta(minutes=1))    # {cells file: what is there for tonight}
     sent, through, gave_up, roomed, said, count, engines, stop = set(), set(), set(), set(), {}, 0, 0, None
+    freed = 0.0     # side builds a dry run would have taken away
     named, gone = set(), set()      # the runs whose files this host lacks are said; what a dry run would have deleted
     tries, late = {}, {}    # {path: its sends that failed}; the side builds that failed twice: {path: BuildCopy}, tried once more at the end
     try:
@@ -10085,6 +10138,8 @@ def evening_turns(schedule, key, dev, args, start, end):
             stop = "adb does not list the phone any more"
             break
         phone = PhoneNow(dev)
+        if freed and phone.free is not None:
+            phone = PhoneNow(dev, free=phone.free + freed)
         if gone:
             phone.leave_out(gone)
         send, words, plan, stuck = evening_next(schedule, key, dev, runs, week, builds, phone, start, end, sent, gave_up,
@@ -10161,12 +10216,18 @@ def evening_turns(schedule, key, dev, args, start, end):
             name, about = copy_name(send.copy), f"{send.gb:.2f} GB, ~{hold_eta.fmt_span(send.seconds)}"
             if isinstance(send.copy, BuildCopy):
                 about += f"; side build, {send.copy.said}"
+        if dry and send.folder:
+            gb, name, *_ = send.folder
+            builds.out[name] = f"no room beside {send.part.tag}"
+            log(f"[dry-run] {name} would go for {send.part.tag} ({gb:.2f} GB)")
+            freed += gb
+            continue
         if dry:
             android_drop(serial, {n: phone.sizes[n] for n in send.drops}, dry)
             gone.update(send.drops)
             log(f"{send.part.tag}: would {'send' if send.copy else 'make'} {name} ({about}) in a turn of its own in the "
                 "phone's line [dry-run]")
-            (sent.add(send.copy.path) if send.copy else roomed.add(send.part.tag))
+            (sent.add(send.copy.path) if send.copy else roomed.add((send.part.tag, tuple(send.drops))))
             continue
         hold = None
         try:
@@ -10177,13 +10238,20 @@ def evening_turns(schedule, key, dev, args, start, end):
             mine = PhoneNow(dev, mine=True)
             again, words, *_ = evening_next(schedule, key, dev, runs, week, builds, mine, start, end, sent, gave_up,
                                             roomed=roomed, by_day=by_day, later=later)
+            if again is not None and again.folder:
+                gb, name, folder, paths = again.folder
+                builds.out[name] = f"no room beside {again.part.tag}"
+                log(f"{name} goes for {again.part.tag} ({gb:.2f} GB)")
+                folder = shlex.quote(folder)
+                sh(adb_cmd(serial, "shell", f"rm -f {paths} && rmdir {folder}/bin {folder}/lib {folder} 2>/dev/null"))
+                continue        # read the space again before sending anything
             if again is not None and again.drops:
                 log(f"{again.part.tag}: room for it: {len(again.drops)} entries of models/ go, copies of weekly runs that "
                     f"are done or not expected tonight ({sum(mine.sizes[n] for n in again.drops):.1f} GB; free "
                     f"{mine.free:.1f} GB)")
                 android_drop(serial, {n: mine.sizes[n] for n in again.drops}, dry)
                 if again.copy is None:
-                    roomed.add(again.part.tag)
+                    roomed.add((again.part.tag, tuple(again.drops)))
                 again, words, *_ = evening_next(schedule, key, dev, runs, None, builds, PhoneNow(dev, mine=True), start, end,
                                                 sent, gave_up, by_day=by_day, later=later)
             if again is not None and again.copy is None:
@@ -10193,7 +10261,7 @@ def evening_turns(schedule, key, dev, args, start, end):
                 log(f"{send.part.tag}: {name} is not what to send now that the phone is held ("
                     + words.get(send.part.tag, f"first {copy_name(again.copy)}" if again else "nothing is") + ")")
             if again is None:
-                (gave_up.add(asked) if asked else roomed.add(send.part.tag))
+                (gave_up.add(asked) if asked else roomed.add((send.part.tag, tuple(send.drops))))
                 continue
             name, t0 = copy_name(again.copy), time.time()
             done, text, paused = send_one(hold, dev, again, end)

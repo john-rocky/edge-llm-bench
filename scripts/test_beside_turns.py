@@ -30,6 +30,18 @@ def asked(lists, tonight=5.2, night=5.2, after=1, had=None, needs=2.0, lines=1.0
 
 
 class Time(unittest.TestCase):
+    def test_the_evenings_reserves_and_the_nights_start_test(self):
+        # The evening counts three reserves and two waits. At night only the next wait has to fit when none was spent.
+        nights = bt.Nights(3900, 3900, 0, reserve=120, wait=300, apart=True)
+        self.assertEqual(bt.held("abc", lambda f: 1000, nights, True), ["a", "b"])
+        self.assertEqual(bt.held("abc", lambda f: 1150, nights, False), ["a", "b", "c"])
+        self.assertEqual(bt.held("abc", lambda f: 1250, nights, False), ["a", "b"])
+
+    def test_two_builds_of_one_release_share_a_turn(self):
+        lists = [("a", {"cpu": 0}), ("b", {"gpu": 1})]
+        nights = bt.Nights(5 * H, 5 * H, 0, releases={"cpu": NEW, "gpu": NEW})
+        self.assertEqual(bt.week(lists, lists, lambda f, out: H, nights)[1], {"b": {"gpu": bt.TURN}})
+
     def test_a_list_with_room_has_its_lines(self):
         self.assertEqual(asked("ab", after=1), ("ab", {}))
 

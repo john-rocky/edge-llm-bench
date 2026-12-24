@@ -16,28 +16,30 @@ import collections
 TURN, TIME = "turn", "time"
 
 # the nights that count for the lists of a phone. tonight, night: seconds this night and a whole one have after the anchor
-# phase; after: how many whole ones follow; reserve: what the job keeps free after the first run of a night, wait: how long a
+# phase; after: how many whole ones follow; reserve: what the evening keeps free for each run, wait: how long a
 # later one may have to wait for a capped CPU; here: the lists that can run this night (None: all); ran: a run of it is over;
 # apart: which lists the coming nights hold cannot be told now, so each night by itself holds the very lists it holds with no
-# lines at all, in the week's usual order: then the week goes on as it does without them
-Nights = collections.namedtuple("Nights", "tonight night after reserve wait here ran apart", defaults=(0.0, 0.0, None, False, False))
+# lines at all, in the week's usual order: then the week goes on as it does without them. Builds of a release share its
+# turn (releases: build -> release), but one can have time where both together have none.
+Nights = collections.namedtuple("Nights", "tonight night after reserve wait here ran apart releases", defaults=(0.0, 0.0, None, False, False, None))
 
 
 def held(order, need, nights, waits):
     """Those of the lists `order` that end in their nights, one after the other, one that would end too late in the next night; with
     `apart` a shorter one behind it takes the time that is left, as the firing does it (dashboard_job.night_plan).
-    `need(list)`: seconds. `waits`: whether each run after the first one of a night waits for a cool phone."""
+    `need(list)`: seconds. `waits`: the evening counts the reserve of every run and the wait for a cool phone
+    before each later one (night_runs). When the runs follow at once the start test still asks for that wait, once."""
     left, out = list(order), []
     for i, room in enumerate([nights.tonight] + [nights.night] * nights.after):
-        first, later = (nights.reserve, nights.wait) if waits else (0.0, 0.0)
         t, follows = 0.0, nights.ran and i == 0
         for f in [f for f in left if i or nights.here is None or f in nights.here]:
-            took = need(f)
-            if t + took + (later if follows else first) > room:
+            took = need(f) + (nights.reserve if waits else 0.0)
+            wait = nights.wait if follows else 0.0
+            if t + took + wait > room:
                 if nights.apart:
                     continue
                 break
-            t += took + (later if follows else 0.0)
+            t += took + (wait if waits else 0.0)
             left.remove(f)
             out.append(f)
             follows = True
@@ -45,9 +47,9 @@ def held(order, need, nights, waits):
 
 
 def week(first, usual, length, nights):
-    """(the order the lists run in, {list: {release: TURN or TIME}} that leave out their lines). `first`, `usual`: [(list,
-    {release: how often the list had its lines of it})], with the lists brought forward that owe a release numbers, and in the
-    week's usual order; `length(list, releases left out)`: seconds. The nights hold as many lists as in the usual order without
+    """(the order the lists run in, {list: {build: TURN or TIME}} that leave out their lines). `first`, `usual`: [(list,
+    {build: how often the list had its release})], with the lists brought forward that owe a release numbers, and in the
+    week's usual order; `length(list, builds left out)`: seconds. The nights hold as many lists as in the usual order without
     any lines (for lines that ran before: with one of the nights lost too), and this night holds one if it does so then: whether
     the runs wait or not (held). `nights.apart`: this night holds the same lists as without any lines."""
     def holds(order, out, after):
@@ -65,13 +67,14 @@ def week(first, usual, length, nights):
     most = holds(usual, out, after)
     order = first if not nights.apart and enough(first, out) else usual
     why, served = collections.defaultdict(dict), {}
-    for n, release in sorted({(n, release) for _, had in order for release, n in had.items()}):
-        for f in [f for f, had in order if had.get(release) == n]:
-            more = {**out, f: out[f] - {release}}
+    for n, build in sorted({(n, build) for _, had in order for build, n in had.items()}):
+        release = (nights.releases or {}).get(build, build)
+        for f in [f for f, had in order if had.get(build) == n]:
+            more = {**out, f: out[f] - {build}}
             if served.get(release, n) < n:
-                why[f][release] = TURN
+                why[f][build] = TURN
             elif enough(order, more, lost=n > 0):
                 out, served[release] = more, n
             else:
-                why[f][release] = TIME
+                why[f][build] = TIME
     return [f for f, _ in order], dict(why)
