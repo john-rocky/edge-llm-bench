@@ -268,8 +268,8 @@ class Plan:
     job: dict
     passes: int = TEXT_PASSES  # of every text launch of the job
     native_passes: int = NATIVE_PASSES  # of every native-benchmark launch of the job, 4 or 5
-    choices: dict = dataclasses.field(default_factory=dict, init=False)
     package: dict = dataclasses.field(default_factory=dict)  # the pin of Google's package that engine=package rows run
+    choices: dict = dataclasses.field(default_factory=dict)
 
 
 def package_row_problems(row: dict) -> list:

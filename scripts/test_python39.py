@@ -40,7 +40,7 @@ BUILTINS = {"aiter": "3.10", "anext": "3.10", "ExceptionGroup": "3.11", "BaseExc
 METHODS = {"bit_count": "3.10", "hardlink_to": "3.10", "assertNoLogs": "3.10", "add_note": "3.11", "enterContext": "3.11",
            "enterClassContext": "3.11"}
 ARGUMENTS = {
-    "zip": {"strict": "3.10"}, "dataclasses.dataclass": {"slots": "3.10", "kw_only": "3.10", "weakref_slot": "3.11"},
+    "zip": {"strict": "3.10"}, "dataclasses.dataclass": {"slots": "3.10", "kw_only": "3.10", "weakref_slot": "3.11"}, "dataclasses.field": {"kw_only": "3.10"},
     "glob.glob": {"root_dir": "3.10", "dir_fd": "3.10", "include_hidden": "3.11"}, "glob.iglob": {"root_dir": "3.10", "include_hidden": "3.11"},
     "os.path.realpath": {"strict": "3.10"}, "tempfile.TemporaryDirectory": {"ignore_cleanup_errors": "3.10", "delete": "3.12"},
     "tempfile.NamedTemporaryFile": {"delete_on_close": "3.12"}, "warnings.catch_warnings": {"action": "3.11", "category": "3.11"},

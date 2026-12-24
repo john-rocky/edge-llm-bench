@@ -1823,6 +1823,15 @@ Stop-Lists
         self.assertEqual(state(dict(weightsBefore=files), said), "absent")
         self.assertEqual(state(meta, said.lower()), "loaded")
 
+    def test_complete_rows_keep_the_adapter_preference(self):
+        plan = self.package_plan(self.GPU, self.INTEL)
+        row = plan.rows[1]
+        _, _, before = self.package_records(plan, "all")
+        _, _, after = self.package_records(dataclasses.replace(plan, rows=[row]), "complete")
+        settings = before[row.stem][0]["conditions"]["engineSettings"]
+        self.assertEqual(settings["GpuPreference"], "GpuPreference=1;")
+        self.assertEqual(after[row.stem][0]["conditions"]["engineSettings"], settings)
+
     def test_the_package_beside_our_own_build(self):
         clean, total, found = self.package_records(self.package_plan(self.CPU, self.CPU + " engine=package"), "both")
         self.assertEqual((clean, total), (3, 6), self.said)  # the saved log of our build has five iterations, the plan asks for four
