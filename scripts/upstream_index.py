@@ -3,7 +3,7 @@
 version_trigger.py --upstream reads it) and "upstream_releases" (what was checked of each).
 
   ./bench release-watch --json FILE
-  python3 scripts/upstream_index.py add --from FILE [--index INDEX] [--out INDEX]    # the newest named release
+  python3 scripts/upstream_index.py add --from FILE [--index INDEX] [--out INDEX]    # the build that FILE names
   python3 scripts/upstream_index.py check [--index INDEX] [--before OLD]             # the form; nothing but additions
 
 add downloads the release's own archive for each platform (scripts/release_watch.py LLAMA_ARCHIVES), takes its SHA-256 here
@@ -36,12 +36,13 @@ from urllib.request import urlopen
 sys.dont_write_bytecode = True
 
 from release_manifest import SHA256, read_json, require, utc_date, write_json
-from release_watch import LLAMA, LLAMA_ARCHIVES
+from release_watch import LLAMA, LLAMA_ARCHIVES, LLAMA_SNAPDRAGON
 
 ROOT = Path(__file__).resolve().parents[1]
 RUNTIME = "llama.cpp"
 NEWEST, RELEASES = "upstream", "upstream_releases"      # their keys in the index
 DOWNLOAD = f"https://github.com/{LLAMA}/releases/download"
+GPU_ANDROID = "android-arm64-snapdragon"                # in "archives" when the build has one (LLAMA_SNAPDRAGON)
 BUILD, RELEASE = re.compile(r"b[1-9][0-9]*"), re.compile(r"v[0-9]+\.[0-9]+\.[0-9]+")
 DAY = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 ERRORS = (OSError, HTTPException, ValueError, KeyError, TypeError, AttributeError, EOFError, tarfile.TarError)
@@ -55,11 +56,12 @@ def archive_files(path):
 
 def label_of(root, build, platform, archive, path):
     """The engine version the runner of PLATFORM writes for this very archive (at PATH), by its registry; None when it has none."""
-    if platform == "android-arm64":
-        entry = read_json(root / "android/engine-pins.json").get(RUNTIME, {}).get(build) or {}
+    if platform in ("android-arm64", GPU_ANDROID):
+        label = label_guess(build, platform)
+        entry = read_json(root / "android/engine-pins.json").get(RUNTIME, {}).get(label) or {}
         files = {"llama-bench": entry.get("llama_bench_sha256"), "llama-cli": entry.get("llama_cli_sha256"), **(entry.get("so_files") or {})}
         have = archive_files(path) if entry.get("so_files") else {}
-        return build if have and all(have.get(name) == sum_ for name, sum_ in files.items()) else None
+        return label if have and all(have.get(name) == sum_ for name, sum_ in files.items()) else None
     if platform == "windows-x64":
         entries = read_json(root / "windows/engine-pins.json").get(RUNTIME, {})
         return next((label for label, entry in entries.items() if entry.get("sha256") == archive["sha256"]), None)
@@ -72,7 +74,7 @@ def runs(root, platform, label):
     days = {}
     with open(root / "results/summary/device-runs.csv", encoding="utf-8", newline="") as stream:
         for row in csv.DictReader(stream):
-            if (row["platform"] == platform.partition("-")[0] and row["runtime"] == RUNTIME
+            if (row["platform"] == platform.partition("-")[0] and row["runtime"].removesuffix("-gpu").removesuffix("-npu") == RUNTIME
                     and row["engine_version"] == row["engine_stamped"] == label and row["decode_tps"] and not row["text_check"].startswith("FAIL")):
                 device, day = names.get(row["device"]) or row["device"], row["timestamp"][:10]
                 days[device] = min(day, days.get(device, day))
@@ -81,7 +83,7 @@ def runs(root, platform, label):
 
 def label_guess(build, platform):
     """The engine version the records of this build would have, before its archive is read (label_of decides)."""
-    return {"android-arm64": build, "windows-x64": f"{build}-win-cpu-x64"}.get(platform)
+    return {"android-arm64": build, GPU_ANDROID: f"{build}-snapdragon", "windows-x64": f"{build}-win-cpu-x64"}.get(platform)
 
 
 def download(url, archive, path):
@@ -102,23 +104,25 @@ def entry_of(found, build, day):
     release = (found.get("releases") or {}).get(RUNTIME)
     require(release, "the file does not say more of the release than its version: ./bench release-watch --json writes one that does")
     archives = []
-    for platform, name in LLAMA_ARCHIVES.items():
+    for platform, name in {**LLAMA_ARCHIVES, GPU_ANDROID: LLAMA_SNAPDRAGON}.items():
         name = name.format(tag=build)
         said = release["archives"].get(name)
+        if platform == GPU_ANDROID and not said:
+            continue
         require(said and isinstance(said["bytes"], int), f"{build}: its release page has no {name} with a size and a SHA-256 yet")
         archives.append({"platform": platform, "name": name, "bytes": said["bytes"], "sha256": said["sha256"], "checked": "hash"})
     return {"release": release["release"], "published": utc_date(release["published_at"]), "checked": day, "archives": archives}
 
 
 def added(index, found, root, day):
-    """INDEX with the newest named release checked and entered -> (the new index, what was added in words, "" for nothing)."""
+    """INDEX with the build that FOUND names checked and entered -> (the new index, what was added in words, "" for nothing)."""
     require(found.get(RUNTIME), f"{RUNTIME} was not read: {(found.get('not_read') or {}).get(RUNTIME)}")
     build = found[RUNTIME]
     after = copy.deepcopy(index)
     table = after.setdefault(RELEASES, {}).setdefault(RUNTIME, {})
     new = build not in table
     entry = table.setdefault(build, entry_of(found, build, day) if new else None)
-    words = [f"{RUNTIME} {build} ({entry['release']}), {len(entry['archives'])} archives checked"] if new else []
+    words = [f"{RUNTIME} {build} ({entry['release'] or 'no named release'}), {len(entry['archives'])} archives checked"] if new else []
     for archive in entry["archives"]:
         platform = archive["platform"]
         listed = {run["device"] for run in archive.get("ran_on", ())}
@@ -158,12 +162,14 @@ def problems(index):
         f"newest checked release is {newest(table)}")
     for build, entry in table.items():
         ask(set(entry) == {"release", "published", "checked", "archives"}, f"{build}: its fields are {sorted(entry)}")
-        ask(RELEASE.fullmatch(str(entry.get("release"))), f"{build}: release {entry.get('release')!r}")
+        # null: a build of a day, which no named release belongs to
+        ask("release" in entry and (entry["release"] is None or RELEASE.fullmatch(str(entry["release"]))), f"{build}: release {entry.get('release')!r}")
         days = [str(entry.get(key)) for key in ("published", "checked")]
         ask(all(map(DAY.fullmatch, days)) and days[0] <= days[1], f"{build}: published {days[0]}, checked {days[1]}")
         archives = entry.get("archives") or []
-        ask({a.get("platform"): a.get("name") for a in archives} == {p: n.format(tag=build) for p, n in LLAMA_ARCHIVES.items()}
-            and len(archives) == len(LLAMA_ARCHIVES), f"{build}: not one archive for each of {', '.join(LLAMA_ARCHIVES)}")
+        want = {**LLAMA_ARCHIVES, **({GPU_ANDROID: LLAMA_SNAPDRAGON} if len(archives) > len(LLAMA_ARCHIVES) else {})}
+        ask({a.get("platform"): a.get("name") for a in archives} == {p: n.format(tag=build) for p, n in want.items()}
+            and len(archives) == len(want), f"{build}: not one archive for each of {', '.join(LLAMA_ARCHIVES)}")
         for a in archives:
             ask(isinstance(a.get("bytes"), int) and a["bytes"] > 0 and SHA256.fullmatch(str(a.get("sha256"))),
                 f"{build}: {a.get('name')}: size or SHA-256")

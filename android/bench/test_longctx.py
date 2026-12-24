@@ -13,6 +13,8 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
+# the form before the same-state-rule, which BENCH_TWO_PASS=0 still runs; test_two_pass.py checks the default
+os.environ["BENCH_TWO_PASS"] = "0"
 import device_probe
 import parsers
 import run_campaign as campaign
@@ -376,6 +378,7 @@ class LongContextTests(unittest.TestCase):
         self.assertNotIn("generatedTokenCount", rows[0]["metrics"])
         self.assertEqual(rows[0]["metrics"]["harnessStamp"], "2026-08-android-cli-v1")   # not a llama-bench run
 
+    @patch.object(cell, "script_settings", lambda _: {"threads": 6, "GGML_HEXAGON_OPPOLL": "1"})    # b1 is in no registry
     def test_llama_bench_two_launch_commands(self):
         # a llama.cpp native-benchmark run = the prefill launch, then the decode launch at the
         # prefill's depth; a side build's flags on both; without a phase the one-process form
@@ -532,6 +535,7 @@ class LongContextTests(unittest.TestCase):
         self.assertEqual(log.count("===ENGINE_OUTPUT==="), 2)
         self.assertTrue(log.startswith("===LAUNCH 1/2 prefill===\n") and "\n===LAUNCH 2/2 decode===\n" in log)
 
+    @patch.object(cell, "script_settings", lambda _: {"threads": 6, "GGML_HEXAGON_OPPOLL": "1"})    # b1 is in no registry
     def test_llama_bench_run_is_two_launches_side_build(self):
         # a GPU side build: its flags and env on both launches, the device read from both JSONs
         dev = {"devices": "GPUOpenCL", "backends": "OpenCL", "gpu_info": "Adreno", "n_gpu_layers": 99,

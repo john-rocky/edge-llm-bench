@@ -290,10 +290,14 @@ class Command(Case):
     def test_the_place_is_given_and_the_others_move(self):
         kept = []
         with mock.patch.object(model_list, "write", lambda d, known: kept.append(copy.deepcopy(d))), hub([]), \
-                mock.patch.object(model_list, "check", return_value=[]):
+                mock.patch.object(model_list, "check", return_value=[]), \
+                mock.patch.object(track, "too_long", return_value=[]):
             self.assertEqual(self.main("LFM3-1.7B", "--place", "1")[0], 0)
         jobs = [j["model"] for j in model_list.week("android", kept[0])["jobs"]]
         self.assertEqual(jobs[:3], ["lfm3-1.7b", "qwen3.5-0.8b", "gemma-4-e2b-it"])
+        # a week that is too long today is no fault of the place, and nobody loses sight of it
+        for line in track.too_long(self.d, self.m):
+            print(f"NOTE today's schedule waits for {line}", file=sys.stderr)
 
     def test_a_model_that_a_new_place_moves_out_of_the_cloud_week_is_named(self):
         jobs = model_list.week("android", self.d)["jobs"]

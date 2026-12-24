@@ -27,6 +27,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build_summary  # noqa: E402
 import compare  # noqa: E402
 import dashboard_job  # noqa: E402
+import count_moves  # noqa: E402
 import longctx_ab_report  # noqa: E402
 import program_names  # noqa: E402
 import regression_watch  # noqa: E402
@@ -44,7 +45,7 @@ RUNNERS = ["android/bench/endurance_cell.py", "android/bench/parsers.py", "andro
            "scripts/import_litert_cli.py", "scripts/litertlm_npu_mac.py", "scripts/mlxlm_mac.py",
            "scripts/run_windows_matrix.py"]
 # the files that name protocolFlags and only read it
-READERS = ["android/bench/run_campaign.py", "scripts/build_summary.py", "scripts/dashboard_post.py", "scripts/pair.py",
+READERS = ["android/bench/run_campaign.py", "scripts/beside_guard.py", "scripts/build_summary.py", "scripts/dashboard_post.py", "scripts/pair.py",
            "scripts/run_flags.py", "scripts/session_check.py"]
 # one flag of each line of the table that ends the run, and of each that tells something
 ENDING = ["low-power-mode", "engine-exit-1", "engine-exit-None", "engine-exit--9", "engine-timeout", "timeout", "host-adb-failure",
@@ -54,19 +55,23 @@ ENDING = ["low-power-mode", "engine-exit-1", "engine-exit-None", "engine-exit--9
           "invalid-decode", "model-benchmark-output-missing", "stats-line-count-2", "stats-line-unparsable",
           "stats-report-missing", "stats-report-incomplete", "stats-rate-mismatch",
           "counter-prompt_tps-not-positive-finite", "echo-mismatch", "prompt-token-count-mismatch",
+          "no-cpu-part-for-this-phone",
           "decode-token-count-mismatch", "native-count-line-missing", "native-count-line-count-2",
           "prefill-turns-not-one", "prefill-calls-not-one", "prefill-not-one-forward", "decode-depth-mismatch", "warmup-mismatch",
           "generated-3-of-256", "real-long-prompt-not-prefilled", "output-budget-exceeded",
           "iteration-2-output-budget-exceeded", "context-budget-exceeded", "iteration-1-context-budget-exceeded",
-          "allocation-witness-missing", "allocation-witness-mismatch",
+          "allocation-witness-missing", "allocation-witness-mismatch", "cpu-threads-mismatch",
           "two-pass-launch-failed", "iteration-1-server-error", "iteration-2-server-answer-missing",
           "iteration-2-server-answer-incomplete", "iteration-2-prompt-cache-used", "iteration-1-prompt-truncated",
-          "prompt-tokens-differ-between-passes", "login-while-running"]
+          "prompt-tokens-differ-between-passes", "reply-tokens-differ-between-passes", "pass-3-not-counted",
+          "rest-between-passes-not-kept", "login-while-running",
+          "iteration-2-not-from-an-empty-cache", "iteration-1-empty-cache-witness-missing", "iteration-2-stats-line-count-0",
+          "iteration-2-stats-rate-mismatch", "iteration-1-echo-mismatch"]
 OFF_DEVICE = ["backend-not-registered", "gpu-preference-not-applied"]
 OFF_TEXT = ["text-empty-or-degenerate", "reply-empty", "reply-broken", "reply-without-its-prompt", "reply-not-checked"]
 TOLD = ["text-off-task-screen", "text-repetition-loop", "reply-loop", "reply-off-task", "reply-repeats-itself", "reply-not-an-answer",
         "reply-in-other-words"]
-TELLING = ["battery-low-at-start-15", "sampled-at-temperature-0.7", "cpu-capped", "cpu-capped-at-start", "warm-start", "start-temperature-unread", "end-state-unavailable", "prompt-clock-early",
+TELLING = ["engine-part-of-another-build", "engine-part-of-another-build-b11469", "engine-part-not-said", "engine-part-unread", "battery-low-at-start-15", "sampled-at-temperature-0.7", "cpu-capped", "cpu-capped-at-start", "warm-start", "start-temperature-unread", "end-state-unavailable", "prompt-clock-early",
            "reply-not-kept-whole", "reply-stopped-58-of-256", "reply-over-492-of-128", "reply-in-chinese", "reply-in-portuguese", *TOLD]
 
 
@@ -200,6 +205,22 @@ class Table(unittest.TestCase):
         # and each line of the table is one of the flags above
         for pattern, *_ in run_flags.TABLE:
             self.assertTrue([f for f in ENDING + OFF_DEVICE + OFF_TEXT + TELLING if re.fullmatch(pattern, f)], pattern)
+
+    def test_a_number_of_another_builds_library_stands_with_that_reason(self):
+        def told(*flags):
+            return run_flags.told_words([{"run_flags": f} for f in flags])
+        foreign, silent = "engine-part-of-another-build", "engine-part-not-said"
+        said = "llama.cpp loaded a CPU library from another build{} in {}, so this number does not show this version"
+        self.assertEqual(told(foreign), said.format("", "this run"))
+        self.assertEqual(told(f"cpu-capped,{foreign}-b11469"), said.format(" (b11469)", "this run"))
+        self.assertEqual(told(f"{foreign}-b2", f"{foreign}-b1", foreign), said.format(" (b1, b2)", "these runs"))
+        self.assertEqual(told("", f"{foreign}-b1", "", ""), said.format(" (b1)", "1 of 4 runs"))
+        self.assertEqual(told(silent, ""), "nothing shows which CPU library llama.cpp loaded in 1 of 2 runs, so this number may not show this version")
+        self.assertEqual(told(f"{foreign},reply-repeats-itself"), f"{said.format('', 'this run')}; the reply repeats itself")
+        self.assertEqual(told(f"reply-repeats-itself,{silent}").split("; ")[0], told(silent))
+        self.assertEqual([told(flags) for flags in ("", "engine-part-unread", "no-cpu-part-for-this-phone")], ["", "", ""])
+        # every engine of a comparison with that reason: still no order, where a reply that repeats itself in all of them keeps it
+        self.assertFalse({run_flags.reason_words(told(foreign))} < set(run_flags.SAID.values()))
 
     def test_an_unknown_flag_leaves_its_run_out_and_is_named(self):
         for flag in ("engine-melted", "cpu-capped-twice", "x-engine-exit-1"):
@@ -563,6 +584,24 @@ class Surfaces(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()) as out:
             compare.print_left_out({"llama.cpp-gpu org/model": arm_row(self.rows[:3])})
         self.assertEqual(out.getvalue(), "Left out: llama.cpp-gpu org/model: engine-timeout (1 of 3 runs)\n")
+
+    def test_another_builds_library_is_in_no_comparison(self):
+        """The run counts, so each reader that holds one number against another has to leave it out itself."""
+        for flag in ("engine-part-of-another-build-b7", "engine-part-of-another-build", "engine-part-not-said"):
+            with self.subTest(flag):
+                task = "long-context-2048-gen256"
+                rows = [build_summary.device_row(f"{CAMPAIGN}/{n}.json", dict(record(n, 20.0 * n, [flag] if n == 2 else []), task=task), {},
+                                                 campaign=CAMPAIGN) for n in (1, 2)]
+                rows = [{k: "" if v is None else str(v) for k, v in r.items()} for r in rows]       # as the summary's file has them
+                self.assertEqual([arm_row([r])["n"] for r in rows], [1, 1])
+                # how far one version alone moves: such a number would widen the limit for every later change
+                self.assertEqual([[v and v["median"] for v in count_moves.side([r]).values()][1] for r in rows], [20.0, None])
+                self.assertEqual(count_moves.side(rows), {"prefill": None, "decode": None})
+                with tempfile.TemporaryDirectory(prefix="run-flags-part-") as tmp:
+                    folder = pathlib.Path(tmp, "app-path-android")
+                    folder.mkdir()
+                    (folder / "1.json").write_text(json.dumps(record(1, 20.0, [flag], decodedText="AI on the phone itself.")))
+                    self.assertEqual([(r["decode"], r["flags"]) for r in longctx_ab_report.load(tmp, "short-chat")], [(None, [flag])])
 
     def test_the_long_context_report_voids_an_ended_run_only(self):
         with tempfile.TemporaryDirectory(prefix="run-flags-ladder-") as tmp:

@@ -205,6 +205,11 @@ _fails = []
 _warm = []      # the Python every run of the step is a fork of
 
 
+STUB_NIGHTS = """import os
+open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "asked.txt"), "w").write("asked")
+"""
+
+
 def ok(cond, msg):
     print(("  ok  " if cond else "  FAIL ") + msg)
     if not cond:
@@ -936,6 +941,14 @@ def ff_cases(tmp, tools):
        and f"{fifteen[0]}/notes.txt" in files and f"{fifteen[0]}/REVIEW.md" not in files and not os.path.exists(os.path.join(b, fifteen[0], "REVIEW.md")),
        f"again: it is posted again all the same, and the note is in no commit ({rc}, {len(rows)} lines)")
 
+    print("--- a post plans no nights: the phone's next run waits for it")
+    b, r, w, raw = repo("night-plan")
+    write(os.path.join(b, "scripts", "gap_fill.py"), STUB_NIGHTS)
+    commit_paths(b, "a maker of the night plan", "scripts/gap_fill.py")
+    rc, out = post_in(b, sitting(raw, 12), sw_off)
+    ok(rc == 0 and dp.results_commit(b, at(b)) and not os.path.exists(os.path.join(b, "asked.txt")),
+       f"a post that commits a sitting does not start scripts/gap_fill.py (exit {rc}, {last_row(b)['note'][:120]})")
+
     print("--- bench push recovery: origin advances during the commit or push")
     for case in ("disjoint", "overlap", "repeated"):
         overlap = case == "overlap"
@@ -1483,6 +1496,17 @@ def page_lock_cases(tmp, tools):
     head = at(b)
     rc, out = post_in(b, sitting(raw, 8), sw, "--page-again")
     ok(rc == 2 and at(b) == head and "run python3 scripts/page_job.py --again" in out, f"--page-again points to the page job, nothing is done (exit {rc})")
+    said = {}
+    for key in ("page_cells", "page_host", "page_host_dir", "page_clone", "page_host_quiet"):
+        write(keys, json.dumps({key: "off"}))
+        said[key] = dp.page_host(b)
+    ok(said.pop("page_cells") == (None, None) and all(host is None and "is missing" in why for host, why in said.values()),
+       f"one key of the page host is enough to leave the page to it, a key of another script says nothing of the page ({said})")
+    write(keys, json.dumps({"page_cells": "off"}))
+    rc, out = post_in(b, sitting(raw, 4), sw)
+    row = last_row(b)
+    ok(rc == 0 and row["page_commit"] and row["page_commit"] == at(page) == remote_main(pr) != page_base and os.path.exists(marker),
+       f"with the switch of the gap runs alone in the file the post builds, commits and publishes the page (exit {rc}; {row['page']})")
 
     print("--- (xvi) a job whose post waits is no running sitting: origin/main moved, two posts at once")
     sh(w, "git", "pull", "-q", "--ff-only", "origin", "main")
@@ -1519,6 +1543,103 @@ MESSAGE_WORDS = ("cell cells pin pins pinned sitting sittings round rounds gate 
 MESSAGE_EXCEPTIONS = (r"command[- ]lines?", r"(?:first|last|one|single|each|per|new|next|same|two|three|\d+)[- ]lines?",
                       r"lines?[- ](?:of \w+|numbers?|segments?|breaks?|by line|endings?)", r"line-(?:oriented|by-line)",
                       r"end of line", r"round[- ]trips?", r"round[- ]robin", r"walk[- ]?through", r"pin (?:code|number)")
+
+
+def no_ranking_cases(tmp, tools):
+    """What a post sends says of no runtime that it is faster than another, and a night of plain records goes out."""
+    import dashboard_post as dp
+    sw_on, sw_off, _, _, repo, _, _, post_in, last_row, _, at, porcelain, untracked, _ = tools
+    print("--- no ranking of runtimes goes into this repository")
+    table = ("| runtime | model | task | cold (run1) | warm (med r2-4) | n | thermal |\n|---|---|---|---|---|---|---|\n"
+             "| litert-lm | litert-community/Qwen3-0.6B | short-chat | 48.2 | 49.4 | 3 | nominal |\n"
+             "| mlx-swift | mlx-community/Qwen3-0.6B-4bit | short-chat | 226.8 | 213.3 | 3 | nominal |\n")
+    passes = [*table.splitlines(), "| Galaxy S26 | CPU 21, GPU 24, NPU 1 | CPU 8, GPU 12, NPU 5 | – | CPU 3 | CPU 3 | – | 2026-12-23 |",
+              "| Device | LiteRT-LM | llama.cpp | MLX (Swift package) | ExecuTorch | ONNX Runtime | Core AI | Newest run |",
+              "- `device-runs.csv` — 19907 per-run device records (speed / memory / energy cells)",
+              "llama.cpp Qwen3-0.6B short-chat: 12 % slower than its last run", "llama.cpp was still getting faster at its last pass",
+              "GATE_FAIL litert-lm-cpu litert-community/LFM3-1.7B-LiteRT native-benchmark-1024x256 first='SPREAD 5.2'",
+              "2026-09-14-catalog-int4-vs-int8 litert-lm and llama.cpp", "MLX and llama.cpp: failed 3 times, no tensor of 1 x 256 (or 4x8)",
+              "it holds the place of the run, best read with the llama.cpp log"]
+    stops = ["LiteRT-LM is faster than llama.cpp on this phone", "llama-cpp beats MLX", "On the GPU LiteRT-LM leads, ahead of MLX", "llama.cpp 1.4x LiteRT-LM", "MLX is 3 times as fast as llama.cpp",
+             "MLX decodes twice as fast as llama.cpp", "## Runtimes, fastest first",
+             "LiteRT-LM is 12 % above llama.cpp", "LiteRT-LM vs. MLX", "LiteRT-LM is the fastest here", "MLX is slower than all the others",
+             "ExecuTorch takes second place", "| 1.4× | LiteRT-LM | llama.cpp |", "| Rank | Runtime | tok/s |", "| # | runtime |", "rank,runtime,tok_s",
+             "runtime,tok_s,**winner**", "# Leaderboard", "## Runtimes ranked by speed"]
+    wrong = [t for t in passes if dp.puts_in_order(t)] + [t for t in stops if not dp.puts_in_order(t)]
+    ok(not wrong, f"ranking: {len(passes)} plain texts pass and {len(stops)} that order runtimes do not ({wrong or 'all as they should'})")
+    ok(dp.paragraphs(["LiteRT-LM is", "faster", "", "| a |", "than llama.cpp", "- one", "more"]) == ["LiteRT-LM is faster", "| a |", "than llama.cpp", "- one more"],
+       "ranking: a sentence over two lines is read as one, a table's line and a list item stand alone")
+
+    b, r, _, raw = repo("ranking")
+    held_, day = [], iter(range(2, 28))
+
+    def night(files):
+        """A night with these files in the folder of its runs -> (its folders, the post's exit code)."""
+        s = sitting(raw, next(day))
+        for name, text in files.items():
+            write(os.path.join(b, s[1], name), text)
+        return s, post_in(b, s, sw_on)[0]
+
+    write(os.path.join(b, "DASHBOARD.md"), "# Dashboard\n")
+    commit_paths(b, "a file that should not be here", "DASHBOARD.md")
+    write(os.path.join(b, "DASHBOARD.md"), "# LiteRT-LM is faster than llama.cpp\n")
+    write(os.path.join(b, "LEADERBOARD.md"), "# LiteRT-LM is faster than llama.cpp\n")
+    s, rc = night({"summary.md": table, "reply.decoded.txt": "LiteRT-LM is faster than llama.cpp.\n", "run1.log": "\udcff llama.cpp beats MLX\n".encode("utf-8", "surrogateescape").decode("latin-1"),
+                   "SKIPPED.txt": "SKIPPED llama.cpp x reason=no file\n", "profiles/litert-lm-cpu_a/profile.html": "<p>one row</p>\n"})
+    sent = sh(b, "git", "show", "--format=", "--name-only", "HEAD").splitlines()
+    ok(rc == 0 and remote_main(r) == at(b) and not [p for p in sent if not p.startswith("results/")]
+       and {s[1] + "/summary.md", s[1] + "/profiles/litert-lm-cpu_a/profile.html"} <= set(sent),
+       f"ranking: a night with a table of its runs, a row's own profile and a reply that compares goes out; the two files at the top stay here ({rc}, {last_row(b)['push_bench']})")
+    for what, files in (("a sentence in a note", {"NOTES.md": "On this phone LiteRT-LM was\nfaster than llama.cpp.\n"}),
+                        ("a table with a rank", {"table.md": "| rank | runtime |\n|---|---|\n| 1 | mlx |\n"}),
+                        ("a line of the runner's notes", {"SKIPPED.txt": "llama.cpp beats MLX\n"}), ("a second file of notes", {"NOTES-2.txt": "llama.cpp beats MLX\n"}), ("a table for programs", {"order.csv": "rank,runtime\n1,mlx\n"}),
+                        ("LEADERBOARD.md in the runs' folder", {"LEADERBOARD.md": "x\n"}), ("DASHBOARD.md deeper in it", {"a/b/DASHBOARD.md": "x\n"}),
+                        ("a page", {"profiles/page.html": "<p>x</p>\n"}), ("a note in capitals", {"NOTES.MD": "llama.cpp beats MLX\n"}), ("a picture", {"chart.svg": "<svg/>\n"})):
+        before = at(b)
+        s, rc = night(files)
+        note, review = last_row(b)["note"], os.path.join(b, s[1], "REVIEW.md")
+        ok(rc == 1 and at(b) == before == remote_main(r) and "the pre-push check stops it: " in note and next(iter(files)) in note
+           and os.path.exists(review) and next(iter(files)) in open(review).read() and all(untracked(b, os.path.join(b, s[1], f)) for f in files),
+           f"ranking: {what}: no commit, the file is named, the records stay ({rc}, {note[-170:]!r})")
+        held_.append((s, files))
+    s, rc = night({})
+    ok(rc == 0 and remote_main(r) == at(b), f"ranking: the night after them goes out ({rc}, {last_row(b)['push_bench']})")
+    os.remove(os.path.join(b, held_[0][0][1], "NOTES.md"))
+    rc = post_in(b, held_[0][0], sw_on)[0]
+    ok(rc == 0 and remote_main(r) == at(b), f"ranking: without that sentence its night goes out too ({rc})")
+
+    # made while nothing was pushed, so nobody had looked
+    s = sitting(raw, next(day))
+    write(os.path.join(b, s[1], "NOTES.md"), "LiteRT-LM beats MLX.\n")
+    post_in(b, s, sw_off)
+    sha, before = at(b), remote_main(r)
+    row = {}
+    dp.push_bench(b, "main", sha, None, {"push_bench": True}, row, [], os.path.join(tmp, "ranking-push"))
+    ok(sha != before and row["push_bench"].startswith("push refused: it puts runtimes in order") and "NOTES.md" in row["push_bench"]
+       and remote_main(r) == before, f"ranking: such a commit is not pushed either ({row['push_bench'][:120]})")
+    _, rc = night({})
+    ok(rc == 0 and remote_main(r) == at(b) and at(b, "HEAD^") == before and untracked(b, os.path.join(b, s[1], "NOTES.md")),
+       f"ranking: the next night takes it off main, its files stay ({rc})")
+    write(os.path.join(b, "matrices", "a.cells"), "android llama.cpp some/model short-chat beside=b2\n")
+    sh(b, "git", "add", "matrices/a.cells")
+    sh(b, "git", "commit", "-q", "-m", "Lists: b2 beside the pinned version")
+    said = dp.push(b, at(b), {at(b)}, True, "bench")
+    ok(said.startswith("pushed bench ") and remote_main(r) == at(b), f"ranking: lines of a list that another step made go out as before ({said})")
+    write(os.path.join(b, "other.txt"), "x\n")
+    sh(b, "git", "add", "other.txt")
+    sh(b, "git", "commit", "-q", "-m", "results by hand")
+    ok("the summary alone (other.txt)" in (dp.ranks_runtimes(b, [at(b)]) or "") and "(LiteRT-LM" not in (dp.ranks_runtimes(b, [at(b)]) or ""),
+       "ranking: a path outside the runs and the summary is named")
+    sh(b, "git", "rm", "-q", "other.txt")
+    write(os.path.join(b, "results", "summary", "once.md"), table)
+    sh(b, "git", "add", "results/summary/once.md")
+    sh(b, "git", "commit", "-q", "--amend", "-m", "results by hand")
+    ok(dp.ranks_runtimes(b, [at(b)]) is None, "ranking: a file that an older builder wrote into the summary passes")
+    write(os.path.join(b, "results", "raw", "x-mac", "a.txt"), "x\n")
+    sh(b, "git", "add", "results/raw/x-mac")
+    sh(b, "git", "commit", "-q", "--amend", "-m", "results: LiteRT-LM is faster than MLX")
+    ok("(the message: " in (dp.ranks_runtimes(b, [at(b)]) or ""), "ranking: the message is read as well")
+    ok("could not be read" in (dp.ranks_runtimes(b, ["0" * 40]) or ""), "ranking: a commit that cannot be read is not pushed")
 
 
 def untracked_page_file_case(tmp):
@@ -1680,6 +1801,7 @@ device_id_scrub_cases
 ff_cases
 hand_message_case
 job_message_case
+no_ranking_cases
 page_lock_cases
 public_message_case
 untracked_page_file_case
@@ -1716,7 +1838,7 @@ def main():
     _warm.append(warm_python.Warm(POST, also=[os.path.join(ROOT, "scripts", "session_check.py")], asked_once=ROOT))
     tools = checkout_tools(tmp)
     sides = [warm_python.beside(lambda tmp, cases=cases: cases(tmp, tools), tmp, _fails, cases.__name__)
-             for cases in (ff_cases, page_lock_cases)]
+             for cases in (ff_cases, page_lock_cases, no_ranking_cases)]
     bench, page = os.path.join(tmp, "bench"), os.path.join(tmp, "page")
     bench_remote, page_remote = os.path.join(tmp, "bench.git"), os.path.join(tmp, "page.git")
     raw = os.path.join(bench, "results", "raw")
@@ -2008,6 +2130,21 @@ def main():
     ok(f"text check 0/0 (no run carries one); {phrase}; cpu-capped counted" in msg and MSG_RE.match(msg) is not None
        and not dp.STANDING_WORDS.search(msg) and re.search(r"message guard: no '%' and no standing word .*: OK", out),
        f"the message names the cell, its runs off and no percentage or standing word: {msg[:60]}…")
+
+    print("--- no launch of a phone named its CPU part: the ledger note says so, once for both dirs")
+    m2 = sitting(raw, 36)
+    for path in (p for d in m2 for p in glob.glob(os.path.join(bench, d, "**", "*.json*"), recursive=True)):
+        write(path, open(path).read().replace('"Mac16,9"', '"Pixel 9x"'))      # the sitting is the phone's
+    for i, d in enumerate(m2):
+        silent = mac_record("llama.cpp", "unsloth/Qwen3-1.7B-GGUF", "b1", 0, timestamp=at(d, 40 + i),
+                            conditions={"engineParts": [], "elapsedSeconds": 5.0, "protocolFlags": ["engine-part-not-said"]})
+        silent.update(device={"modelIdentifier": "Pixel 9x", "systemName": "Android"}, provenance={"rawLog": "silent.log", "modelShaSource": "device"})
+        write(os.path.join(bench, d, "app-path-mac", "silent.json"), json.dumps(silent))
+        write(os.path.join(bench, d, "app-path-mac", "silent.log"), "===ENGINE_OUTPUT===\n")
+    rc, out = post(m2, "off")
+    note = ledger()[-1]["note"]
+    ok(rc == 0 and note.count("no llama.cpp launch on Pixel 9x named its CPU part: ") == 1 and "WARN no llama.cpp launch on" in out,
+       f"committed, and the note has the sentence once (exit {rc}): {note[:300]}")
 
     print("--- a run flag no reader knows: the sitting is committed, the ledger note names the flag and the record")
     m1 = sitting(raw, 28)

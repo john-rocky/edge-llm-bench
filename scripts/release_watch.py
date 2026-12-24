@@ -130,6 +130,8 @@ LLAMA_ASSETS = ("llama-{tag}-xcframework.zip", "llama-{tag}-bin-android-arm64.ta
 # its plain (CPU) archive for each platform, as releases/index.json lists a build (scripts/upstream_index.py)
 LLAMA_ARCHIVES = {"android-arm64": "llama-{tag}-bin-android-arm64.tar.gz", "linux-x64": "llama-{tag}-bin-ubuntu-x64.tar.gz",
                   "macos-arm64": "llama-{tag}-bin-macos-arm64.tar.gz", "windows-x64": "llama-{tag}-bin-win-cpu-x64.zip"}
+# and, when the build has it, the one that runs on the GPU and the NPU of a Snapdragon phone
+LLAMA_SNAPDRAGON = "llama-{tag}-bin-android-arm64-snapdragon.tar.gz"
 
 
 def llama_files(page, name=None):
@@ -141,7 +143,7 @@ def llama_files(page, name=None):
     lacks = [n for n in (x.format(tag=build) for x in LLAMA_ASSETS) if n not in there]
     if lacks:
         raise NotRead(f"{f'{name} is {build}, whose' if name else f'the {build}'} release page lacks {', '.join(lacks)}")
-    known = dict.fromkeys(x.format(tag=build) for x in (*LLAMA_ASSETS, *LLAMA_ARCHIVES.values()))
+    known = dict.fromkeys(x.format(tag=build) for x in (*LLAMA_ASSETS, *LLAMA_ARCHIVES.values(), LLAMA_SNAPDRAGON))
     return {"release": name, "published_at": page.get("published_at"), "archives": {
         n: {"bytes": there[n].get("size"), "sha256": there[n]["digest"][7:]} for n in known
         if n in there and re.fullmatch(r"sha256:[0-9a-f]{64}", str(there[n].get("digest")))}}

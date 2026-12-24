@@ -335,7 +335,8 @@ Each file runs two tasks. `long-context-1024-gen256` reads a text that is 1,100 
 model. It writes up to 256 tokens, and the answer is checked. `native-benchmark-1024x256` is the engine's own benchmark
 at exactly those counts. An Android phone runs the first task, and the second too for a model whose entry in the model
 list has `native_rows`; ExecuTorch and Core AI run only the first. On a Mac, each file runs four times per task, and the
-first, cold run is not counted.
+first, cold run is not counted. On a phone every start of LiteRT-LM or llama.cpp answers the text twice, with a rest between,
+and the second answer counts.
 
 Why is LiteRT-LM slower here? Where it is behind, a report from an Android phone or a Linux computer has the finished command
 for the place where it is furthest behind, just above its last lines: `./bench profile <record> --beside llama.cpp`. It runs

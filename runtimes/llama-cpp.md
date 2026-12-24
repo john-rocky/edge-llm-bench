@@ -25,4 +25,4 @@ The reference C++ implementation of GGUF inference, with a Metal backend on Appl
 - iPhone and Mac: [`LlamaCppRuntime.swift`](../ios/BenchmarkApp/Sources/Runtimes/LlamaCppRuntime.swift) calls the release's own `llama.xcframework`, which `ios/BenchmarkApp/scripts/bootstrap.sh` downloads.
 - Android and Windows: the release's own command line programs ([`methodology/android.md`](../methodology/android.md), [`windows/README.md`](../windows/README.md)).
 
-What is measured: [`results/summary/coverage.md`](../results/summary/coverage.md).
+What is measured: [`results/summary/README.md`](../results/summary/README.md#which-runtime-is-measured-on-which-device).

@@ -36,7 +36,7 @@ stops where a human is needed:
 | step | what | on failure |
 |---|---|---|
 | choose (`auto` only) | the device to measure at this firing (§3): pending this week, attached, unheld, inside its window; oldest last-admitted first | a candidate whose preflight says busy or not ready is passed over for the next; every pending device busy → poll and choose again; nothing pending → exit 0 |
-| preflight | device attached (adb / devicectl), iPhone unlocked (`devicectl device info lockState`), no hold of another process with a live pid, no foreign `litert_lm*`/`llama*`/`ortgenai_run`/`model_benchmark` process on the phone, campaign lock free, no CPU-frequency cap (charge/thermal throttle), host runner idle (a `run_campaign.py` / `run_cell.py` driver on the host counts as this phone's unless it names another phone: `run_cell.py --serial` in argv, a campaign driver's `BENCH_ANDROID_SERIAL` in its environment), Mac heavy-pipeline guard, `bench doctor --platform mac`; free space on `/data`; on a phone, the side builds the cells files launch (rows with `engine-build=<tag>`: the tool under `engines/<tag>/`, `android/README.md` "Side builds") | busy → exit 3 and poll; not ready → exit 5, human; a cells file whose side build is missing is skipped by itself and the rest runs (exit 5 only when no file is left, §5) |
+| preflight | device attached (adb / devicectl), iPhone unlocked (`devicectl device info lockState`), no hold of another process with a live pid, no foreign `litert_lm*`/`llama*`/`ortgenai_run`/`model_benchmark` process on the phone, campaign lock free, no CPU-frequency cap (charge/thermal throttle), host runner idle (a `run_campaign.py` / `run_cell.py` driver on the host counts as this phone's unless it names another phone: `run_cell.py --serial` in argv, a campaign driver's `BENCH_ANDROID_SERIAL` in its environment), Mac heavy-pipeline guard, `bench doctor --platform mac`; free space on `/data`; on a phone, the side builds the cells files launch (rows with `engine-build=<tag>`: the tool under `engines/<tag>/`, `android/README.md` "Side builds"); the flat build's `llama-server`, which the anchor and the text rows of llama.cpp run in | busy → exit 3 and poll; not ready → exit 5, human; the rows whose side build, or whose tool in it, is missing are left out by themselves and the rest runs (exit 5 when no file is left, §5, or when the flat `llama-server` is missing) |
 | hold | take the phone's hold file (`hold` in `schedule.json`, through `hold_cli.py acquire`, owner pid = the job); from then on the hold also says when the sitting expects to release it, rewritten as the sitting moves (`expected_release`, §10) | refused → busy |
 | reboot (opt-in) | on a phone whose entry carries `reboot_before`: when uptime exceeds `uptime_hours`, `adb reboot`, wait for `sys.boot_completed`, settle `settle_seconds`, `am kill-all`; uptime / MemAvailable / swap in use logged before and after (§3, the Pixel 8a memory finding) | not booted within `boot_timeout_seconds`, or the model directory unreadable (first unlock pending) → exit 5 |
 | phase A | `./bench matrix matrices/anchors.cells --platform P --campaign <base>-anchor` | timeout → exit 6 |
@@ -277,7 +277,7 @@ bench host's):
 | Mac Studio (M4 Max) | any firing with no export pipeline running (the runner refuses while one runs; the job passes the Mac over until it is quiet); since 2026-11-10 also not while the USB HDD that holds model files of the sitting carries 3 or more data streams (`hdd_gate`: the hub-cache files the cells read that resolve to that disk; Busy, and not ready while the HDD is gone) | 1 h 13 min (15 cells × 4 runs, 1 gate retry); v2 set 1 h 04 min (18 cells × 4 runs, 1 gate retry, 2026-09-08) | `bench doctor --platform mac` green, no yardstick running; Core AI bundles staged (advisory, `doctor` warns) | none (host); side by side with a phone sitting since 2026-09-08 (§3) |
 | Galaxy S26 | any firing; USB, screen on or off (read and stamped per launch), unmasked (`BENCH_CPU_MASK=`) | 3 h 23 min (15 cells × 3 runs, one session) | attached, campaign lock free, no foreign engine process, no frequency cap, ≥28 GB free or it falls back to halves | hold `.device_hold` |
 | Pixel 8a | any firing; USB, screen on or off (read and stamped per launch), `taskset f0` | 4 h 02 min as three sessions (a 1 h 41, b1 1 h 15, b2 1 h 06) + pushes | as S26; free space below 28 GB → halves with rotation | hold `.device_hold.pixel8a` (+ `.device_hold.<serial>`) |
-| Pixel 11 Pro (entry since 2026-10-27) | any firing (from 05:30 its `release_by` 08:00 leaves no room, §11); USB, screen on or off (read and stamped per launch), `taskset 7c` on every launch (chosen on llama.cpp's anchor row, `devices/pixel-11-pro.md`) | 9 h 47 min as one session (its first sitting, by hand on 2026-10-27: ten model files' first push and two gate re-runs included); since 2026-10-31 the S26's three halves in two sittings, a, then b1 + b2 (§11) | as S26; under `release_by` the halves run whatever the free space (459.1 GB free at registration as the job reads it: no half's floor rotates a copy out) | hold `.device_hold.pixel11pro` (+ `.device_hold.<serial>`) |
+| Pixel 11 Pro (entry since 2026-10-27) | any firing (from 05:30 its `release_by` 08:00 leaves no room, §11); USB, screen on or off (read and stamped per launch), no core mask (`devices/pixel-11-pro.md`) | 9 h 47 min as one session (its first sitting, by hand on 2026-10-27: ten model files' first push and two gate re-runs included); since 2026-10-31 the S26's three halves in two sittings, a, then b1 + b2 (§11) | as S26; under `release_by` the halves run whatever the free space (459.1 GB free at registration as the job reads it: no half's floor rotates a copy out) | hold `.device_hold.pixel11pro` (+ `.device_hold.<serial>`) |
 | iPhone 17 Pro | never by `auto` (`auto: false` since 2026-10-18); by hand, `./bench dashboard-job iphone17pro` — plugged, unlocked (Auto-Lock Never), one hold at a time | 1 h 53 min for 12 cells with every cell HOT-retried; about 25 min more for the E4B cells | attached, `lockState` unlocked, app installed, no `bench_matrix_iphone` running | hold `.iphone_hold` (+ `.device_hold.iphone`) |
 | iPhone 18 Pro (entry since 2026-10-06; the bench iPhone, kept on USB) | the 05:30 firing only (`auto_window` 05:00–08:00), after ≥4 h without a record; unlocked (Auto-Lock Never); since 2026-11-04 one part of its set per firing, given back by 08:00 (`release_by`, §11) | the whole set 4.1 h (2026-11-04) and 4.7 h (2026-10-29), its runs in the job logs; since 2026-11-04 two parts of about 2.2 and 2.0 h ("The iPhone 18 Pro set in two parts", below) | attached, `lockState` unlocked, app installed, no `bench_matrix_iphone` running; `udid` is the UDID `devicectl list devices` prints | its `hold` in `schedule.json` + the iPhone 17 Pro's two names |
 | Galaxy S26 lab unit on the Developer Device Platform (`s26-ddp`, pool m1q-36 of SM-S942U1, since 2026-10-18) | never the firing's device: after its attached sitting (or a firing with none), while `ddp_weekly` is true in the checkout's `ops/autopilot/switch.local.json`, at most once in `interval_days` (6) | 2026-10-16 by hand: 12 of its 16 jobs in 151 device-min, 92 min wall in three streams; first job sitting 2026-10-18: 42.9 min, 2 sessions (15.3 + 25.2 min), 193.0 device-min | doctor.py `check_ddp` (gcloud signed in, huggingface_hub, the pinned engine files); the plan's Device Run sessions within `ddp_max_sessions`; no phone of this host listed or touched | none on the host |
@@ -466,7 +466,8 @@ Pixel 8a, whose free space it would take from other runs), then what the phone r
 in `schedule.json` each phone needs a start of its own every night (§12, §13); one shared start does not hold these weeks.
 When a night is lost, that week leaves out the runs at the end of the phone's order. Until a log holds the length of one of these
 runs, the job takes its entry's `expected_hours` for it (`scripts/hold_eta.py`), so that it starts none that
-would end past `release_by`.
+would end past `release_by`. The hours are those of the pinned rows: the lines of a newer release are counted on top (§13),
+so nobody writes them into the schedule.
 
 Of the list `a` the phones take only Gemma 4 E2B (`-native-e2b`) since the same day: its other models run the task at the
 same bits on both runtimes in the tracked parts. The file stays for runs by hand. Of Qwen3.5 0.8B and LFM3 1.7B the tracked
@@ -493,7 +494,7 @@ build), as the session `-npu` after the ONNX Runtime one: about 2.1 h, `timeout_
 (`docs/dashboard-cells-v1.md`, "NPU and Android GPU rows in the weekly set", has the derivation).
 Its 1K and protocol rows stay by-hand: on 2026-10-08 one such launch raised the battery up to
 4.1 °C (1K) and 6.4 °C (llama-bench 1024/256) against at most 1.6 °C for a short-chat launch, and
-the job has no battery-temperature stop — the runner waits up to 600 s for thermal status 0
+the job sets no battery stop for a weekly list (§21 has one for gap runs) — the runner waits up to 600 s for thermal status 0
 before a launch, then runs. Its five GGUF files are the storage halves' own copies, so its
 `min_free_gb` (7) is the room to push back the three a rotation between the halves can take
 away (Qwen3 1.7B, Gemma 4 E2B, Qwen3 4B: 6.6 GB as the job counts space), not its 11.8 GB footprint: a floor above what
@@ -502,10 +503,14 @@ caches out every week.
 
 A cells file with side-build rows (`engine-build=<tag>`) needs that build on the phone
 (`android/README.md`, "Side builds"; without it the runner stops each of those cells before its
-launch). The preflight lists the tools those rows launch with one `ls` under `engines/<tag>/`;
-a file whose build is missing gets no session and no rotation, the rest of the sitting runs,
-the verdict stays the sitting's, and the ledger reason names the file. A `--cells` retake of
-such a file alone is not ready (exit 5) before the hold is taken.
+launch). The preflight lists the tools those rows launch with one `ls` under `engines/<tag>/`:
+the tool the runner starts for that row, `llama-server` for a text task of llama.cpp and
+`llama-bench` for a `native-benchmark-` one. Its log names each row that lacks its tool. Those
+rows are left out (`BENCH_TOOLS_NOT_THERE`, the runner writes them to `GATE_DEFERRED.txt` with
+the verdict `NO_TOOL`), the other rows of the file run, and a later set of runs of the week takes
+the rows up again (the rerun run). A file in which every row lacks its tool gets no session and
+no rotation. The verdict stays the sitting's, and the ledger reason names the rows, or the
+file. A `--cells` retake of such a file alone is not ready (exit 5) before the hold is taken.
 
 ### The Mac set in two parts (2026-10-28)
 
@@ -691,15 +696,16 @@ began after the probe still marks that session `admitted: false`.
 | layer | condition | automatic action | what stays on disk | human step |
 |---|---|---|---|---|
 | run | crash / hang / zero decode | the runner records it; `gtimeout` bounds a cell | record + console log | none |
-| cell | HOT / SPREAD / DEAD / COLLAPSE (`scripts/cell_gate.py`; COLLAPSE = the slowest cold run under half the median, or the median under half the fastest — two slow runs beside one fast move the median itself, Pixel 8a 2026-09-09) | quarantine the capture (`.attempt1`, `device-jsonl-flagged/`), cool down, re-run **once**; a flagged retry stands with `FLAGGED.txt` and renders ⚠ | both captures | none |
+| cell | HOT / SPREAD / DEAD / COLLAPSE (`scripts/cell_gate.py`; COLLAPSE = the slowest cold run under half the median, or the median under half the fastest — two slow runs beside one fast move the median itself, Pixel 8a 2026-09-09; a phone's CPU cell and a text task's counted passes are judged by COLLAPSE and not by SPREAD) | quarantine the capture (`.attempt1`, `device-jsonl-flagged/`), cool down, re-run **once**; a flagged retry stands with `FLAGGED.txt` and renders ⚠ | both captures | none |
 | cell (retry) | LEVEL (`cell_gate.py --previous`, Android runner): the block re-run's median under half the median of the quarantined capture's un-collapsed runs — a uniformly slow re-run passes every within-capture test (Pixel 8a 2026-09-08: 1.3 / 0.9 / 1.3 after 5.2 / 5.3 / 2.5); judged before HOT, SPREAD and COLLAPSE are said, which let the number stand | the retry stands with `FLAGGED.txt` and renders ⚠; never a third run | both captures | a targeted retake in a fresher window; on a phone with `reboot_before`, the next sitting reboots first |
 | cell (first capture) | LEVEL against the last weekly sitting in which the cell counted, on the same phone with the same engine version (`run_campaign.last_sitting`, Android, payload rows; since 2026-12-23): the median under half of it. Three equally slow runs pass every test inside the capture | as HOT: quarantine, cool down, re-run **once**; a re-run that is back stands without a mark, one that is as slow stands with `FLAGGED.txt` (LEVEL, the row above) | both captures | none, or as above |
+| cell | FELL (`cell_gate.py --history <earlier records of the phone, runtime and file>`; the rule is `cell_gate.fell`): a launch fell when its reply ran under 0.30 of the upper quarter of the other launches of the same phone, runtime, file, task and context, or under 0.15 of that of one of the file's other tasks, this sitting's and earlier launches only. A row with a fallen launch gets no order and says so (Gemma 4 E4B, llama.cpp b11721, Pixel 11 Pro, 1K text, 2026-10-27 and 2026-11-13: all six launches at 0.4-1.2 tok/s, 11-12 in the short chat, which COLLAPSE cannot see) | flag only | the capture | measure the row again |
 | cell | SHORT (crash / timeout) | never retried in the session (failed-runs-stay) | record(s), `FAILURES.txt` | none |
 | cell | DEGENERATE (the output is a repetition loop; `scripts/cell_gate.py`, added 2026-09-08 after a Core AI export decoded garbage at a fast rate) | flag only — a re-run reproduces it; the capture stays, `FLAGGED.txt` says the rate is not a measurement | the capture | read the sample; fix or retire the artifact, never quote the rate |
 | session | anchor short / collapse / thermal (§4) | refuse the sitting (exit 4); retry **once** after `abort_retry_after_minutes` (collapse 30, thermal 60) | anchor campaign + `SESSION.json admitted:false` | none |
 | session | whole-session timeout (`timeout_hours` per device) | exit 6; captured cells stand, missing cells keep last week's value in the table | records so far, `SESSION.json verdict:TIMEOUT` | look at the log |
 | session | the phone stops accepting launches mid-session (two consecutive CoreDevice launch refusals with nothing pulled — a lost USB session, a locked phone, a device no longer listed; added 2026-09-09 after the first iPhone firing cycled 13 cells through their cooldowns) | the iPhone runner ends the session at once (`DEVICE_LOST.txt`); the job records verdict DEVICE (exit 5), admission stays the anchor's, captured cells stand, missing cells keep last week's value | records so far, `DEVICE_LOST.txt`, `SESSION.json verdict:DEVICE` | replug / unlock; re-run the missing cells by hand |
-| session | a cells file's side build is not on the phone (rows with `engine-build=<tag>`; the preflight's `ls` of the tools they launch, §3 "Per-device extra files") | that file gets no session and no rotation; the rest of the sitting runs and keeps its verdict, the reason names the file; a `--cells` retake of that file alone exits 5 before the hold | ledger reason, sitting log | push the build (`android/README.md`, "Side builds"); a `--cells` retake of the file measures the week's rows, or the next weekly sitting does |
+| session | a cells file's side build is not on the phone (rows with `engine-build=<tag>`; the preflight's `ls` of the tools they launch, §3 "Per-device extra files") | its rows that launch such a tool are left out, the file's other rows run, the reason names the rows; a file with no other row gets no session and no rotation, the reason names the file; the sitting keeps its verdict; a newer release's rows (`beside=`) keep no file going by themselves, and when only they launch that build, they alone are left out (§18); a `--cells` retake of such a file alone exits 5 before the hold | ledger reason, sitting log | push the build (`android/README.md`, "Side builds"); a `--cells` retake of the file measures the week's rows, or the next weekly sitting does |
 | firing | a list `schedule.json` names is not in the checkout | the device's other lists run as on any night; its line in the ledger has the verdict `NO LIST` and the file (one line a firing). All parts or all storage halves of a device gone: it is not ready, exit 5. The anchors file gone: nothing starts, exit 2 | ledger line | bring the file back, or take its entry out of `schedule.json`: the morning check calls a person the same morning |
 | firing | device busy (hold, lock, foreign process, guard, frequency cap) | `auto`: passed over for the next pending device; when every pending device is busy, poll every `busy_poll_minutes` (15) for `busy_window_minutes` (120), then exit 3. An explicit device: exit 3 after the same polling | ledger line only (device `auto` when none ran) | none — the next firing tries again, or `./bench dashboard-job <device>` by hand |
 | firing | device not ready (absent, locked, no app, storage floor unmet, doctor FAIL) | `auto`: passed over for the firing, the other pending devices run; exit 5 only when nothing ran. An explicit device: exit 5, no retry | ledger line only | plug in / unlock / free storage; the next firing takes it, or run by hand |
@@ -1067,11 +1073,22 @@ What the job does (`scripts/dashboard_job.py`):
   that run's estimate error. The length
   tested is `hold_eta.Sitting.start_length`: the launches the run's rows owe,
   or the newest length of its rounds in the job logs when that is longer (a
-  median would mix set versions), plus 5 min (`CAP_WAIT_S`, the most one
-  launch waits for the CPU cap to lift) when a payload run comes before it in
+  median would mix set versions), plus 5 min (`CAP_WAIT_S`: what a run is
+  given for the CPU cap to lift) when a payload run comes before it in
   the sitting: that run leaves the phone hot (2026-11-02 S26 b1 after a:
   90 s; 2026-10-14 b2: 100 s). The gate's re-runs are not in it; the next
   point bounds them.
+- A launch's length holds all its replies. The runner's `run` line says how often a
+  launch replied (`passes=2`). A log without that word is of a launch that made fewer:
+  its length gets the missing replies, each as long as one of those it made, and the rest
+  between them. How often a row replies and how long it rests is asked of
+  `android/bench/run_cell.py` (`counts_second_pass`, `PASSES`, `second_pass_rest`), so a
+  change there is planned with. A LiteRT-LM row with `context-tokens=` replied twice
+  before, without a rest: it gets the rest alone. A launch that builds an engine's cache
+  counts for nothing and the runner makes one more: it is counted for each cache that no
+  launch in the logs has built. The first run in the new form says all of this itself.
+  `expected_hours` of a list is written for one reply a launch, and gets the same on top
+  while the list has no log.
 - The gate's block re-runs come after a run's last round, inside the runner
   (`run_campaign.py`). On an Android device the job hands the runner
   `BENCH_GATE_DEADLINE`, release_by less 2 min (`hold_eta.GATE_RESERVE_S`:
@@ -1154,7 +1171,8 @@ are on disk, because admission pools the rows of one campaign name.
 Admission is unchanged: each sitting is judged on its own anchor, with the
 same thermal and collapse lines. A run that is not admitted stays pending
 and runs again at a later firing, as a whole sitting that was not admitted
-did before. So does an extra file skipped for a missing side build; a
+did before. A row left out because the phone lacks its tool waits in the
+rerun run. So does an extra file skipped for a missing side build; a
 firing that finds only that file left reports the device not ready (exit 5)
 until the side build is back on the phone.
 
@@ -1487,7 +1505,7 @@ taken meanwhile.
 
 **Which run can start.** `part_state` answers for one run: it can start, or it
 was made or given up earlier in this firing, or it is too long for a night
-(§11), or a side build is missing or
+(§11), or a side build that a row of the pinned releases launches is missing or
 differs from `android/engine-pins.json`, or its model files are not on the
 phone in the no-send window, or the free space is too small for it, or it would
 take the phone below its floor. The same answer
@@ -1657,7 +1675,8 @@ none when the week is done), as far as they end by the phone's `release_by` from
 that firing, one sitting each, counted as the firing counts them.
 
 - A part that cannot run tonight (too little room, no file of it on this host, a
-  side build that cannot be sent, a send that failed) gives its hours to the next
+  side build that cannot be sent, a send that failed; for a build that only its
+  `beside=` rows launch see §17) gives its hours to the next
   one, as the firing passes over it at night. The log names the reason and the
   new list of the night. Its own copies on the phone may then go for the others, a
   retake's never.
@@ -1703,15 +1722,22 @@ and that is not on the phone goes over before the list's model files:
 - On the phone the files go into `engines/<build>.part`. The phone reads the
   SHA-256 of each back, and one rename gives the folder its name. A send that is
   stopped or cut off therefore never leaves part of a build under that name.
-- A build that is there is never written over. When it differs from its pin, or
-  its folder lacks the tool, the log says so and its list is skipped, every
+- A folder that is there without the tool a row launches (a build laid before
+  its rows began to start another of its tools) gets the files it lacks, read
+  back in the same way, the tool last. Its other files stay as they are.
+- No file of a build that is there is written over. When one differs from its
+  pin, the log says so and the rows that launch the build are left out, every
   night until a person removes the folder; the next evening then sends the
   build. The files are read only while the phone is held: by this step before
   each send, and by every sitting before its anchor phase. An evening that has
   no file to send for the list only says that the build is there by name.
 - A build that cannot be sent (no pin, no public archive, a file that differs) is
-  named in the log with the step by hand. Its list is left out of tonight's
-  expected parts.
+  named in the log with the step by hand. Its rows are left out tonight, and a
+  list with no other row is left out of tonight's expected parts.
+- The flat llama.cpp build (`android/README.md`, "Push runtime to the device")
+  is pushed by hand.
+  When its `llama-server` is not on the phone, the log says that tonight's
+  firing will not start.
 - The free-space floor counts a build like a model file.
 - Builds on the phone that no pin and no weekly list of the device names are
   named in the log. The step deletes none.
@@ -1758,10 +1784,22 @@ lines in the same session, and the nights count them:
   has its rows after the first nights of a week. Rows that a gate put off earlier in
   the week still go first. A list that has run this week does not run
   again for a line added since: that line's first night is in the next week.
-- Time: a launch of such a line has the length of its pinned line's launches. A
-  list's newest measured length is of the lines the list had then, so the
-  launches of lines added since are added to it, and those of lines taken out
-  since are taken off (`hold_eta.history`, `made`).
+- Time (`hold_eta.Sitting.run_lengths`, the one place that says how long a list
+  takes): a list's newest measured length is of the lines the list had then, and
+  `expected_hours` is of its pinned lines, so the launches of lines added since are
+  added, and those of lines taken out since are taken off (`hold_eta.history`,
+  `made`). A launch of a newer release has its own length in the logs. It is
+  planned at that length, at its pinned line's at least, and all launches of a
+  build together at no more than the budget of §17 on top of their pinned lines'.
+  A launch that nobody has measured takes the pace of the list's other rows, their
+  time by their cooldowns. No list is planned shorter than its cooldowns, a
+  llama-bench run having two.
+- The time limit of a list's run (`timeout_hours`) is for its pinned rows too, and
+  grows as the list does (`run_limit`).
+- How many lines a release brings: the trigger adds lines while the list still ends
+  in one night and the week takes no more nights than without them, or seven
+  (`hold_eta.PhoneWeek`). A night has one anchor phase, and what one week had no
+  night for begins the next, as in the job itself.
 - Space: LiteRT-LM writes a second weight cache for a file that the release
   runs on the CPU, in the side build's own folder. It counts for the run on top
   of its footprint. When a list with such lines has ended, clean or not, the
@@ -1772,6 +1810,9 @@ lines in the same session, and the nights count them:
 - A phone needs only the side builds of the lines it runs: a line that
   `exclude-on=` leaves out there does not count.
 - The anchor is judged on the pinned line's records alone (§4).
+
+What a newer release may cost these lists when it hangs, crashes or is not on
+the phone: §17.
 
 `scripts/dashboard_job_selftest.py` pins the behaviour above ("the phone's
 line", "the phone's hold under a run", "a timing run on this computer", "the runs
@@ -1931,6 +1972,9 @@ before this change.
   phone's whole `timeout_hours`, not under an extra file's one hour (`list_limit`).
 - `instead_of` in an entry: the standing lists whose rows the entry has. They rest meanwhile, and so do the lists in `rests`,
   each with a word why. The ledger line of every sitting names them.
+- `waits_for` in an entry: the name of an engine build. While no row of its cells file has it as `engine-build=`, the entry is
+  not in the week, and the lists of its `instead_of` run, unless another entry names them too. The day the rows name the build, the
+  list is there.
 - `env` in an entry, of the standing week too: for the runs of this list alone. `GATE_RETRY: "0"` turns the block re-runs
   off. Every extra list with LiteRT-LM and llama.cpp in one task has it: a row that is run again after the last round has no
   other engine beside it, and the pair is lost. Its rows keep their scatter mark. The halves of the weekly set keep the
@@ -1946,38 +1990,59 @@ before the others (§16).
 
 `check_for_now` refuses anything else with a word: an unknown key, phone or list, a file that is not there, a list twice.
 
-**The nights of 2026-12-25 to 12-27.** The Galaxy S26 had no pair of LiteRT-LM and llama.cpp on the GPU in the 1,024 / 256 task
-measured in turns on today's builds. `native-gpu-1` (five models) runs in the second night, `native-gpu-2` (four) in the third.
-Their LiteRT-LM rows are those of `native-e2b`, `native-b1` and `native-b2`, so these three rest, and the first night runs their
-CPU rows: `native-cpu` Qwen3 4B and Gemma 4 E4B, `native-cpu-e2b` Gemma 4 E2B. On the Pixel 11 Pro `native-qwen4b` and
-`native-gemma2b` run instead of `native-b1` and `native-e2b`. For Qwen3 4B and Gemma 4 E2B these lists add llama.cpp's Q4_0
-file: whether it is faster than the Q4_K_M file on a phone's CPU is an open question
-(`methodology/fairness-rules.md`). A list has every file of its models, because two engines
-are compared on a phone's CPU only within one sitting; with too little room on the phone a whole model waits a night.
-`native-t` rests on the S26 and the Pixel 11 Pro, where its rows have just run. Both Pixels get Qwen3 0.6B, which no weekly
-list has in this task.
-No row runs twice in the three nights, except the GPU row of an `npu1k-` list: there it is the NPU row's partner in the same
-session.
+**The nights of 2026-12-25 to 12-27.** The first night has llama.cpp b13642 beside the pinned b13368 on every phone, in the text
+rows of Qwen3 0.6B, on the Pixels of Qwen3 1.7B too. On the Galaxy S26 those of Qwen3 1.7B and Gemma 4 E2B follow in the second.
+They are in lists of one model each, `beside-qwen17`,
+`beside-qwen06` and `beside-e2b`, with LiteRT-LM's CPU rows in each but the S26's `beside-qwen06`, which leaves the first night room to
+spare. With these lines the text list `a` takes a whole night on the Pixel 8a and more than one on the other two, so for those two it
+has them no more (`exclude-on=`). For the same reason `t` has none on the Pixel 8a.
+Qwen3 0.6B's short chat on the CPU has b13642 beside LiteRT-LM in turns, in `a`, in the S26's `native-gpu-2` and in the Pixels'
+`beside-qwen06`: the pinned llama.cpp runs it as the anchor alone, three times at the start.
 
-The order follows from two things. The evening step sends the files of the lists that fit into the night one behind the other,
-and stops at the first that does not: a long list keeps the shorter ones behind it from the phone when their files are missing.
-So a list stands where it still fits behind the ones before it, also when a text task takes two passes a launch. And the CPU
-lists stand first on the S26, because a night that cannot start its GPU rows would otherwise be empty.
+The S26 had no pair of LiteRT-LM and llama.cpp on the GPU in the 1,024 / 256 task measured in turns on today's builds.
+`native-gpu-first` has four models (Qwen3 0.6B, 1.7B and 4B, Gemma 4 E2B) and begins the first night;
+`beside-qwen06` runs behind it. E2B's UD-Q4_K_XL file has no hour there: on the GPU it runs by day, with LiteRT-LM beside it,
+and its row for the CPU, in `matrices/nights-1225-s26-cpu-gemma.cells`, is in no night either.
+`native-gpu-1` (LFM3 1.7B, MiniCPM5 2B), `native-gpu-2` (four smaller or older models) and `gpu-text` (the reply to a 1,024-token
+prompt) come later. These three wait until their llama.cpp rows name b13642 (`waits_for`).
+Until then the CPU lists take their hours: `native-cpu` (Qwen3 4B) and `native-cpu-e2b`. The CPU and GPU rows of `native-e2b` and
+`native-b1` are in these lists, so the two rest. Gemma 4 E4B stays in `native-b2`: `matrices/nights-1225-s26-gpu-4b.cells` and
+`matrices/nights-1225-s26-cpu-gemma.cells` have its UD-Q4_K_XL file, 4.2 GB, and are in no night, because this file has
+no run on this phone yet, and a file of that size runs by day first.
 
-The text list `t` is in `again` on all three phones: when lines of a newer release come into it, it runs once more, though it has
-run this week already (twice on the S26). On the Pixels it is the first list of the first night after that, on the S26 it stands
-behind `native-gpu-2`, in the third night: before the four lists it would push two of them out of these nights.
+On the Pixel 11 Pro LiteRT-LM's GPU rows of `a` and `b1` come first, in `gpu-text`: that phone's numbers for them are v0.19.0's. `a`
+rests, because its other rows are in `beside-qwen17`, `beside-qwen06` and `gemma2b-text`; the last one gives LiteRT-LM's CPU rows of
+Gemma 4 E2B a llama.cpp beside them, with a file that this phone loads. `gpu-text` and `beside-qwen17` have the first night,
+`beside-qwen06`, `native-gemma2b` and `gemma2b-text` the second, `native-qwen4b` and `native-qwen06` the third. By day come `qwen4b-1k`
+and `qwen4b-chat`, the text list `b1` (Qwen3 4B) cut by task: whole it takes most of a night. `t` has run this week and does not run
+again there.
 
-On the Pixel 11 Pro the first night holds `t` and `native-qwen06`, the second the text list `a`, the third `native-gemma2b`,
-`native-qwen4b` and, as far as there is room, `qwen4b-1k` and `qwen4b-chat`. These two are the text list `b1` (Qwen3 4B, LiteRT-LM
-on the CPU and the GPU, and llama.cpp) cut by task: whole it takes 2.3 hours, and it had not run on this phone since 2026-11-23.
+On the Pixel 8a `a` rests: `beside-qwen17`, `beside-qwen06` and `gpu-text` have its rows, and the first night. `native-qwen06`,
+`executorch` and `native-t` have the second.
 
-The Pixel 8a's week has no `b1` and `b2` since 2026-12-24: all their rows are too large for it (`exclude-on=`), so each of them
-measured the anchor row alone.
+For Qwen3 4B, Qwen3 0.6B and Gemma 4 E2B these lists add llama.cpp's Q4_0 file: whether it is
+faster than the Q4_K_M file on a phone's CPU is an open question (`methodology/fairness-rules.md`). On the S26's GPU Qwen3 1.7B and LFM3 1.7B have both files too, and MiniCPM5 2B has the one with the bits of
+LiteRT-LM's. Gemma 4 E2B and E4B get the UD-Q4_K_XL file, made from the weights trained for 4 bits: E4B's Q4_K_M is above the
+largest file the S26 loads, E2B's above the Pixel 11 Pro's. A list has every file of its models, because two engines are compared
+on a phone's CPU only within one set of runs; with too little room on the phone a whole model waits a night. No row runs twice in
+the three nights, with one exception: the GPU row of an `npu1k-` list, there the NPU row's partner in the same session.
 
-Not every list of the week fits into these nights: the S26 leaves the tracked table and ExecuTorch to the next week, and at
-most one of `t`, `b1`, `b2` and `npu` runs behind `native-gpu-2`. A run that the last night of a week does not start is said as "not this
-week" in its ledger line, any other as "left for a later firing this week" (`later_words`).
+The evening step reckons which lists the night holds, one behind the other under one anchor phase, and sends their files. A list
+that would end after `release_by` is passed over with a line in the log, and the next one that fits takes its hours, as in the night
+itself. It keeps its place, so it is before those lists again in the next night. A lost night moves the order by one: the next night
+starts with the first list that has not run, and what the third night would have had is left over. The S26's first night begins
+with a GPU list: without the builds that its rows name (`engine-build=`) the job skips it.
+
+The text list `t` is in `again` on the S26: when lines of a newer release come into it, it runs once more, though
+it has run this week already. It stands behind the lists of these nights: before them it would push two of them out.
+
+A list whose files are all above the largest one a phone loads (`exclude-on=`) is not in that phone's week since 2026-12-24: it
+would measure the anchor row alone. On the Pixel 8a these are `b1`, `b2`, `native-e2b` and `tracked5`, on the Pixel 11 Pro `b2` and
+`native-b2`, on the S26 `npu1k-gemmae4b`. `_left_out_doc` in `schedule.json` names them. A list that is in
+a phone's week with every row kept from it is left out by the job itself (`has_row`), and its ledger line says so.
+
+Not every list of the week fits into these nights: the S26 leaves `t`, `b1`, `b2`, `npu`, the tracked table and ExecuTorch to
+the hours by day or to the next week. A run that the last night of a week does not start is said as "not this week" in its ledger line, any other as "left for a later firing this week" (`later_words`).
 
 The hours of these lists come from `scripts/testdata/native-row-seconds.json`: the seconds of each row on record, with the
 runner's own rounds and rests. The self-test `native_hours_case` fails when a list is written shorter than that; `native_nights`
@@ -2155,6 +2220,163 @@ evening check takes them. What cannot be told is `null`.
 mornings. With one lost morning a week every part still comes every week. With two, the
 part that is missed comes first in the next week (§16).
 
+## 18. A newer release that is sick or not there (2026-12-23)
+
+A list with `beside=` rows measures the pinned release and a newer one in the
+same session. Whatever the newer one does, the pinned rows run as in a list that
+never had it: all their launches, in the same order, each after its rest and the
+wait for a cool phone. The rules are in `scripts/beside_guard.py`. They hold for a
+**build** (`<runtime>/<engine-build>`): one LiteRT-LM release has one build for the
+CPU and one for the GPU on a phone, and one can be well while the other is not.
+
+**In the run** (`android/bench/run_campaign.py`):
+
+- **It hangs.** A reply of a `beside=` row gets a limit of its own: four times a reply
+  of the newest good launch of its pinned row in this run, at least 600 s, at most 1,800 s
+  (1,800 s while the pinned row has none). On a llama.cpp row with a text of 1,000 tokens
+  or more it is at least 1,200 s: 6 of 330 launches of `long-context-1024-gen256`
+  (2026-10-26 to 12-23, one reply each) took 657 to 1,029 s and ended well. A launch of
+  two replies may take twice that and its rest: 1,320 s on the CPU at the least, 2,520 s
+  with such a text on llama.cpp. Of a llama-bench run, which is two launches, the longer
+  one counts. The first launch that reaches its limit leaves the build out for the rest of
+  the run. The next launch starts only when the phone's own process list shows no engine.
+  One that is still there five minutes after the last KILL ends the run: `DEVICE_LOST.txt`
+  in the campaign's folder (verdict DEVICE), runner exit 2.
+- **It crashes.** Three launches in a row, on three different rows (on all rows of
+  the build, where a list has fewer), that end with an
+  exit code or without a record leave the build out. A launch whose pinned row
+  crashed too does not count: the phone or the model file may be at fault. One model
+  that fails alone stops no other.
+- **Its crash takes the next launch along.** When the pinned launch right after a crash
+  crashes too, the pinned launch before the two ended well and the row had not crashed,
+  the build is left out at once. It costs one pinned launch. That the first crash is the
+  reason for the second is taken for granted; a phone that goes away in that moment
+  looks the same and costs the build one night.
+- **It is slow.** A night has 30 minutes for what the launches of newer releases take
+  beyond as many launches of their pinned rows: one budget for all builds and all lists
+  of the phone together. Once it is used up no `beside=` row runs any more that night, and
+  the pinned rows go on. So a night with a slow release ends at most about half an hour
+  later than one with a well one. The hours from 09:00 to 20:00 have 30 minutes of their
+  own: a sitting by day is there for the lines beside, whatever the night before it used
+  up. That the time is used up is held against no release (`budget-spent`): one that is a
+  quarter slower everywhere uses it up too, and that is a result, measured again the next
+  night. Each build is **slow** then whose launches took at least twice as long as the
+  pinned launch beside them: the median of its launches of that night, three or more. Long
+  rows can use the time up with two; then the build's launches in the nights next to it
+  count with them. Both replies of a launch count, the rests between them do not. A launch
+  that left no record counts with the time until it ended.
+- **Its replies fall.** A llama.cpp launch can reply at a small share of what the same
+  file does in the launches around it, the pinned release's as well as the newer one's
+  (`cell_gate.fell`, §5), in either of its two replies; each is compared with the same
+  reply of the other launches. Its time counts, since the list has no more of it, but whether
+  the release is slow is asked of the launches that did not fall. A pinned launch that
+  fell is no measure for the newer release. A release that is that slow all the time looks
+  the same at first: three launches or more that all fell, one after the other, over the
+  nights, tell it. One launch that does not fall begins that count anew.
+- **It loads a library of another build.** Such a launch keeps its number, marked and in no
+  comparison. It says nothing of the release's speed, whichever of the two releases it was;
+  its time counts.
+- **It answers badly.** Its rows run. The text check keeps them out of every table.
+- **The spread check** re-runs neither a `beside=` row nor its pinned row as long as the
+  build runs: they are launched in turns, and a block of three launches of one of them
+  would leave no two that stood side by side. Their captures stand as they are, with a
+  `no gate retry` line in `session_provenance.txt`. An anchor row keeps its re-run.
+- Each row that is left out has one line in `SKIPPED.txt`, which goes into the
+  session's `SESSION.json` (`skipped`); `cells_expected` goes on counting the row:
+
+  ```
+  CELL_LEFT_OUT <arm> <model id> <task> beside=<tag> cause=<crashed|hung|slow|budget-spent|not-on-the-phone|no-room|no-time|no-pinned-row> [exit=<n>] [next=<n|no-record>] [limit=<s>] [over=<s>] [since=<day>] launches=<n> build=<engine-build> [regime=warm]
+  ```
+
+  `limit=` is the time the launch had, both replies and the rest between them,
+  `next=` the exit code of the pinned launch that the crash took along, `over=` the
+  seconds the build took beyond its pinned rows in that night.
+- The launches after that say `leftOut` in `conditions.roundPlace`.
+- **Its pinned row does not run** because that one's tool is not on the phone
+  (`BENCH_TOOLS_NOT_THERE`): the row goes with it, since it says nothing alone. That is no
+  crash and no bad night, and the build's other rows run (`cause=no-pinned-row`).
+- Each build whose rows had all their launches, each of which ended well, has one line in
+  `BESIDE.txt` (`SESSION.json`: `beside`):
+  `BESIDE_WHOLE build=<runtime>/<engine-build> beside=<tag> rows=<n>`. After each launch of a
+  build another one is added, also in a run that is cut later: the seconds the build took
+  beyond its pinned rows so far, and how many times as long as the pinned launch beside it
+  each launch with a reply took (`f` after one that fell). The newest one of a run holds, and
+  `SESSION.json` has only that one:
+  `BESIDE_TIME build=<runtime>/<engine-build> beside=<tag> run=<run> over=<s> slower=<x.xx>[f],...`.
+
+**In the job** (`scripts/dashboard_job.py`), which hands the runner the builds it
+leaves out from the first round on (`BENCH_BESIDE_OUT`) and what each build used of the
+night's 30 minutes before this run (`BENCH_BESIDE_USED`, added up from the `BESIDE_TIME`
+lines of the night's sittings):
+
+- **Not on the phone, or not as `android/engine-pins.json` has it:** its rows are
+  left out of the run. The next night that finds it there runs it.
+- **No room for the weight caches of its rows,** while the pinned rows alone fit: the
+  same, for that run.
+- **No night is long enough for the list with its rows,** while one is for the pinned
+  rows alone (§11): the same, for that run (`beside_too_long`).
+- **An engine that cannot be ended,** or a phone whose process list cannot be read
+  after a run that failed: the sitting ends there as `DEVICE`, and no other list runs
+  beside it. A phone that does not answer is asked again for five minutes first: one that
+  was starting anew, or had a loose cable, keeps its night.
+- **What a build that is left out would take counts for nothing** in the plan of the
+  night, so its list starts as if it had no such rows.
+- **Its rows are never due again alone** when they have no number: they say something
+  only beside their pinned rows in the same session.
+- A list goes first for a release (§16) until the release had its try in it: numbers,
+  or its rows left out for what it did or for the time they need (`budget-spent` is no try).
+- **Crashed, hung or slow:** left out for the rest of the night, the night's other lists
+  and sittings included. **On two nights for the same cause: left out for good**, on
+  that phone, when 12 hours or more lie between them: a sitting by day can begin a night
+  of its own a few hours after another. A night between the two in which the build ran
+  whole in a list and was left out of none begins the count anew. A new night begins with
+  the first sitting at least 12 hours after the first one of the night before. A crash
+  counts for the night when three different rows of the build were left out for it, over
+  all lists of that night: one model that fails in a list of its own takes no other list's
+  rows. One crash that took the next launch along is enough.
+- That is read from the `SESSION.json` files of the phone's sittings of the last 60
+  days, held ones included. There is no other list of sick releases. A sitting that
+  nobody can read counts for nothing, so the release is tried once more.
+- **Another try:** `./bench dashboard-job <phone> --try-beside <tag>`, in the checkout
+  the phone's nights run in. It touches no phone; it writes
+  `logs/dashboard-job/try-beside-<phone>.json`, and the next sitting runs the release, or
+  the next night where newer releases have used up their time of this one.
+
+**In the evening** a build that only `beside=` rows launch goes after its list's own
+files. When it cannot be had, does not go through, or has no room or no time, the
+list keeps its evening and its night. One that is left out for good is not sent.
+
+**What the ledger says.** The verdict speaks for the pinned release; the reason names
+the newer one when it did not run whole:
+
+```
+ok; beside v9.9.9: 0 of 8 lines, crashed at three launches in a row (exit 139), left out for the rest of the sitting
+ok; beside v9.9.9: 0 of 8 lines, hung (cut after 1320 s), left out from now on; another try by hand: cd <checkout> && ./bench dashboard-job s26 --try-beside v9.9.9
+ok; beside v9.9.9: 0 of 8 lines, crashed, and the pinned launch right after it crashed too (exit 139), left out for the rest of the sitting
+ok; beside v9.9.9: 0 of 8 lines, took 33 minutes longer than the pinned lines beside it in one night, left out for the rest of the sitting
+ok; beside b13500: 0 of 4 lines, the 30 minutes a night has for newer releases were used up, left out for the rest of the night
+ok; beside v9.9.9: 0 of 8 lines, crashed (exit 139), left out since 2026-12-29
+ok; beside v9.9.9: 0 of 8 lines, its build is not on the phone as android/engine-pins.json has it, left out of this run
+ok; beside v9.9.9: 4 of 8 lines, v9.9.9-pregpu hung (cut after 1200 s), left out for the rest of the sitting
+ok; beside v9.9.9: 0 of 8 lines, no night is long enough for the list with its lines, left out of this run
+device; a: an engine still runs on the phone: litert_lm_main (pid 4711); no run after it
+ok; beside v9.9.9: 7 of 8 lines, 1 line with launches that failed (FAILURES.txt)
+timeout; t was cut at its time limit while litert-lm/cpu <model id> short-chat (02:33:44) ran
+```
+
+A line of the evening step has the verdict `EVENING` and exit 0:
+
+```
+evening step: beside v9.9.9 (litert-lm): not sent (<why>); its lines are left out tonight, the lists run without them; the next evening tries again by itself; by hand: android/README.md, 'Side builds'
+```
+
+**By hand.** After "left out from now on": the command in the line, when
+there is a reason to expect another outcome; else nothing. After an `EVENING` line on
+two evenings: push the build by hand (`android/README.md`, "Side builds"). After
+runner exit 2 with `DEVICE_LOST.txt`: restart the phone.
+
+`scripts/test_beside_nights.py` and `android/bench/test_beside_guard.py` pin this.
+
 ## 19. The hours by day (2026-12-24)
 
 The nights of a week can be too short for every list of a phone: a list that finds
@@ -2248,3 +2470,169 @@ not in the night's list of what must stay: a list of the night that needs the ro
 takes it.
 
 `scripts/dashboard_job_selftest.py` pins this section ("the hours by day").
+
+## 21. The page's open cells in the free hours of a night (2026-12-23)
+
+A phone's week leaves hours of its nights free, and the results page has cells
+with no number. `scripts/gap_fill.py` puts the two together: when a phone's own
+firing (§13) has nothing of the week left that could still start and end before
+the phone goes back, it runs open cells.
+
+**Which cells.** Every night the job reads the page's `cells.json` and gives each
+open cell of the phone one class. No list is kept by hand.
+
+| Class | Meaning | What happens |
+|---|---|---|
+| `weekly` | a weekly list of the phone has the row | it comes with that list |
+| `gap` | no weekly list has it, the page gives no other reason, nothing is missing | a gap run |
+| `needs` | a file, a side build or the check of a stored reply comes first | the words say what |
+| `left out` | the row is excluded on this phone alone (`exclude-on=`), or its model file is larger than the largest one the phone loads (`models/tracked-models.json`), also when it ran there before | never run; the plan shows what it would cost a week |
+| `no test` | the harness has no 1,024 / 256 test for this runtime or model | never run |
+| `cannot` | an exclusion, another reason of the page, a phone no night measures, a record that says so, two failed nights | never run |
+
+A gap run takes a cell only when the page says no more than that no run of it came yet:
+its status is `not measured`, or `excluded:` with the page's own words for a test that
+exists and that no weekly list runs, and the sentence beside it (`empty_reason`, where the
+page has one) says the same. The words are compared, not a class (`NO_RUN_YET` in the
+script). Any other word (it does not fit, there is no file, it is run by hand only) keeps the
+cell out for good, and so does a new wording until the script has it; `plan` and `cells` print it.
+
+The page shows 1,024 / 256 cells that no file has a row for. Such a row is the
+cell's 1K text row with its task changed and nothing else, when there is exactly
+one and `scripts/validate_cells.py` accepts the result. Otherwise the cell is
+named and nothing is guessed. An exclusion that says how many tokens a model file
+holds is checked against the file on this computer: files are replaced under the
+same name. `proposals` then takes the exclusion out; no excluded row runs before that.
+
+The rows of a device's `monthly` lists in `schedule.json` belong to
+`scripts/long_inputs.py`. No gap run takes one and none counts as an open cell; the
+plan says how many there are and how many `long_inputs.due` still names this month.
+
+**Which tasks.** While `ops/dashboard-v1/gap-tasks.tsv` names a task, gap runs
+measure the open cells of that task only, from the night written beside it (`-`:
+every night); every other cell waits as `needs` with the reason written there. A file with no task
+line, or no file, lifts the limit. The weekly lists are not touched by it.
+
+**A number needs its partners.** Two numbers can be put in order only when one
+sitting took both, launch by launch in turn. So the unit is a job: one model at one
+bit width on one phone in one night. A cell brings the rows it is compared with: the
+rows of the phone's weekly lists with the same model, bit width, task and place (CPU,
+GPU or NPU) whose files are here. For a cell of the 1,024 / 256 task that no weekly list of the phone names, the
+files `matrices/dashboard-native-v1-android*.cells` give these rows, and the cell's own:
+they hold the task as the phones measure it, whether a week runs them or not. A phone takes only
+the arms its page has. The runner goes through the list round by round,
+which puts them in turn. The bits are the file's own (`models/file-bits.json`), else
+what the page, a record or the file's name says; a file halfway between two widths is
+left to its name.
+
+**The order.** The jobs with a cell of `ops/dashboard-v1/gap-first.tsv` first (one
+reason a line), then the one with the shortest cell, as many as end before
+`release_by`. All open cells of a job run together or none does, and a job without
+room or time leaves its place to the next one. The file is an order and nothing more: a
+cell that would not run without it does not run with it.
+
+**The week comes first.**
+
+- A phone whose week fills its nights (the Galaxy S26, §3) gets a gap run only in an end of a
+  night that no weekly run fits into. Its cells wait, and the plan says until when.
+- No gap run starts while a weekly run or a pending retake could still start
+  tonight (`line_room` of the job).
+- The evening step sends the files of the gap runs, a side build among them, after
+  everything the week gets. For them go only copies that no run left of the week
+  needs: what earlier gap runs brought and what this week is done with.
+- A file that a later run of this week brings is sent early only when the phone has
+  room for it beside everything the runs before that one bring. Two such files
+  (2 GB) cost the Galaxy S26 two weekly runs in a simulated week. Without that room
+  the cell waits for the night of that run.
+- A gap run without room is left out; the evening's line names only weekly runs that lack room.
+- The lists of the phone's hours by day (§19) are the week's. The evening step sends their files
+  first. A gap run gets only the room that these lists leave, in the evening and again at night:
+  no evening step comes between the night and the day.
+- A gap run is stopped when the phone is due back.
+- A gap session never counts as a session of the week, whatever it left behind.
+- A fault in this part ends in one ledger line, in the evening and at night. The
+  week's exit code stands.
+
+**A gap run** is a sitting of its own with its own anchor phase, campaign suffix
+`gap` (`gap2` for the second of a night), over a generated list
+`logs/dashboard-job/gap-<date>-<phone>.cells`. A list is never written over by another
+one: the night's takes the next number (`.2`, and `gap2` for its campaign) when it is not
+the one the evening sent files for. So every copy that came for a gap run stays known by a list, and goes when the
+week needs the room. A night makes at most four. Two
+kinds of row never share a sitting with others: the 2K text rows, which the runner
+takes in rounds only (`ROUNDS=3`), and the long-input rows of the Snapdragon side
+build.
+
+**The battery stop.** One launch of those rows adds up to 4.1 °C (1K) or 6.4 °C
+(llama-bench 1,024 / 256) to the battery. With `BENCH_BATTERY_STOP_C` set (38 for
+these sittings) `android/bench/run_campaign.py` starts a launch only while the
+battery is `BENCH_BATTERY_RISE_C` under the stop, waits up to
+`BENCH_BATTERY_WAIT` (1800 s) for it to cool, and does not make the launch
+otherwise; `SKIPPED.txt` says so. A launch that adds more than expected raises the
+room the next one needs. Nothing is re-run in a block under the stop. Without the
+variable the runner behaves as before.
+
+**Giving up.** A cell that failed on one night runs on the next only with its
+partners, in no list with another open cell. After the second it is not tried again, and `python3 scripts/gap_fill.py proposals` prints
+the row with an exclusion and the reason its record gives, as a diff to
+apply. The ledger line of the second try names that command; the line of a
+fault names `python3 scripts/gap_fill.py plan --device <phone>`, which shows the fault. The nights are counted from `results/raw`; a run whose
+capture was put aside counts as a failed night, a phone that was taken away does not.
+Whatever ended them, two gap runs of a cell in one week without a number are the last
+of that week: the cell waits until Monday. A cell that was tried and has no number goes
+behind all others, so it does not take the next free hours again.
+
+The evening step gives the choice of the gap runs 300 seconds (`EVENING_LIMIT_S` in
+`scripts/gap_fill.py`), after it has sent the week's files. Over it, or after any fault in it, the evening
+goes on without gap runs and the ledger has one line that says so.
+
+**The coming nights, for the page.** The jobs of the coming seven nights of every device
+that has a `release_by`, in the form of `schema/night-plan.v1.json`:
+
+```json
+{"jobs": [{"device": "s26", "date": "2026-12-26", "reason": "weekly", "list": "matrices/dashboard-native-v1-android-b1.cells",
+           "model": "Qwen 3 4B", "bits": 4, "rows": ["<a row as a .cells file has it>"], "minutes": 116, "gb": 5.2}]}
+```
+
+`date` is the day the night ends in. `reason` is `weekly`, `gap` or `retake`; only a
+weekly job names a `list`. A weekly list of several models gives one job a model.
+`minutes` are the rows' own launches and rests, without the anchor phase of the
+sitting; `gb` is the size of the model files. `scripts/gap_fill.py nights --no-phone --json FILE`
+makes the file from the records on this disk. No post makes it: a phone's next weekly run waits for the post of the
+one before, and the nights of all phones take minutes to plan. It is in no commit: a commit of results holds nothing
+but records and their summary. `gap_fill.py nights` writes nothing that is not of the form, and its self-test holds it to the schema's example,
+which a test of the page can read too. Reading no phone, it
+counts the room the evening step last read there (`logs/dashboard-job/gap-room.json`, eight days).
+
+**On and off.** Gap runs are made where the post builds a page: `page_repo` of the
+checkout's own switches (`scripts/switches.py`) names its folder, and the cells are
+read from `dist/cells.json` there. `"page_cells"` in `ops/local-paths.json` names another
+file. `"page_cells": "off"` switches them off: the next evening and the next firing do
+nothing for open cells and write no line. When the named file is not there or cannot be read,
+no gap run is made either, and the night's ledger has one line that says so.
+
+The ledger lines of gap runs begin with `gap: ` and the day of the page their cells are from
+(`page of 2026-12-24`): an old page is taken like a new one, and the line shows it. They follow the week's line, and the morning
+report (`scripts/night_report.py`) judges a phone's nights without them: it shows them, and
+calls a person for one only when it names a step for a person or says `CONFIG`: then the gap
+runs themselves are broken, and the open cells stay open until somebody looks.
+
+**Reading and setting it.**
+
+```bash
+python3 scripts/gap_fill.py plan        # per phone: tonight's cells with minutes, each later night, the last day
+python3 scripts/gap_fill.py plan --tsv FILE     # the same, one line a cell, for the page
+python3 scripts/gap_fill.py cells       # every open cell with its class, reason and row
+python3 scripts/gap_fill.py nights      # the coming nights as the page would read them now
+python3 scripts/gap_fill.py proposals
+```
+
+Minutes come from the job's own logs. One marked `estimate` is another phone's
+time scaled, or a default where no log has the row. Two keys of
+`ops/local-paths.json` belong to it: `page_cells` (above), and `gap_hold`, a tab-separated hold list
+(`set`, `kind`, `reason`, `who`, `date`) whose first column names cells by the
+first words of their name. With that key set and the file unreadable nothing runs.
+
+`scripts/gap_fill_selftest.py` pins all of this. Its longest cases run simulated weeks of
+each Android phone twice, without gap runs and with them, and fail when a run of the week
+comes later or not at all.

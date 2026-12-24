@@ -50,10 +50,48 @@ short chats before v0.21.0.
   the marker scheme labels its next run 1 firstEver anyway — conservative
   (one clean run leaves the pool once per (model, backend)), never the
   reverse (a cache build never pools as speed).
-- **Which runs are warm**: LiteRT-LM runs a long text task twice in one process, and the second run is recorded
-  `coldRun=false`. Its short chat and every llama-cli run are cold. On `native-benchmark-*`, llama-bench repeats in one
-  process (`coldRun=false`); a LiteRT-LM row is cold unless it has `regime=warm`, which counts the second of two
-  iterations. Only runs in the same state are compared (`methodology/fairness-rules.md` same-state-rule). A llama-bench run of
+- **Text tasks count the second pass** (LiteRT-LM and
+  llama.cpp; `run_cell.counts_second_pass`). One launch makes two full passes
+  of the text on one loaded engine and reuses nothing of the first; each pass
+  is a record, and the second is the one a number reads
+  (`conditions.countedPass`). LiteRT-LM: `litert_lm_advanced_main
+  --num_iterations=2`. llama.cpp: `android/bench/llama_two_pass.sh` starts the
+  release's `llama-server` on 127.0.0.1 with `--no-cache-prompt`, one slot and
+  the flags `llama-cli` had, sends the request `llama-cli` sends twice, and
+  stops it. `llama-cli` runs the same server code in its own process, but its
+  next turn reads the text from the prompt cache.
+  - On the CPU the phone rests for 120 s between the passes with the engine
+    loaded, because the clock ceiling falls while an engine works
+    (`BENCH_SECOND_PASS_REST`; `conditions.restBeforeSecondPassSeconds` asked,
+    `restBeforePassSeconds` measured). GPU and NPU arms do not rest, and
+    neither does a LiteRT-LM build before 0.21, which has no flag for it.
+  - Each pass is judged by the clock ceilings it ran under
+    (`conditions.cpuMaxFreqPassMHz`); `cpuMaxFreqMHz` stays the launch's.
+  - The first pass is kept as the cold number, and its record also holds
+    `metrics.startToFirstWordMS`: from the start of the engine's program to the
+    first word, by the wall clock, loading inside. llama.cpp's is the first
+    visible text at the client; LiteRT-LM's (from v0.21.0) and ExecuTorch's
+    `llama_main`'s the engine's first token, one or two reply steps earlier
+    where a reply opens with a thinking tag.
+  - A launch that builds the engine's caches is out with both of its passes
+    (`conditions.launchFirstEver`), and the runner makes one more in its place.
+    So is one whose two replies differ by more than one token
+    (`reply-tokens-differ-between-passes`).
+  - A number never mixes these records with those of the form before, and a
+    cell without a valid second pass shows none (`render_leaderboard.arm_row`).
+    `BENCH_TWO_PASS=0` runs the form before: one pass of `llama-cli`, and one
+    of LiteRT-LM's short chat.
+- ONNX Runtime GenAI and ExecuTorch make their two passes in programs of the
+  bench's own over the unmodified libraries, because the makers' programs make
+  one pass: `ortgenai_run --passes 2 --rest 120` (a new Generator per pass),
+  `et_llama_passes` and `et_gemma4_passes` (`reset()` between the passes;
+  `android/executorch/`). The numbers of each pass are those that the library's
+  own report gives, in the maker's line. The Vulkan build of ExecuTorch has no
+  such program yet: its text rows run with `BENCH_TWO_PASS=0`.
+- **Every other run**: one pass a launch, a cold one. On `native-benchmark-*`,
+  llama-bench repeats in one process (`coldRun=false`); a LiteRT-LM row is cold unless it has `regime=warm`, which counts
+  the second of two iterations. Only runs in the same state are compared (`methodology/fairness-rules.md` same-state-rule).
+  A llama-bench run of
   `native-benchmark-1024x256` is two launches: the prefill launch
   (`-p 1024 -n 0`) and, after a cooldown, the decode launch
   (`-p 0 -n 256 -d 1024`). The cooldown is the one the runner keeps before
@@ -61,8 +99,8 @@ short chats before v0.21.0.
   else `COOLDOWN` (120 s), and `COOLDOWN` in round mode. With `-d 1024`
   llama-bench fills a 1024-token context before each repetition's timer
   starts, so the decode rate is timed on top of that context. Before each
-  launch the runner waits for the CPU clock ceilings to be back at their
-  maximum (up to `CPUCAP_WAIT`) and reads them during it, as for any launch
+  launch the runner waits for the CPU clock ceilings to be back
+  and reads them during it, as for any launch
   ("Conditions pinned per run"). The run is one record: the prefill rate from
   the first launch, the decode rate from the second, both launches in
   `conditions.launches`, and `harnessStamp`
@@ -76,10 +114,10 @@ short chats before v0.21.0.
 
 ## Metrics — measured vs absent (absent stays absent)
 
-| metric | LiteRT-LM | llama-cli | llama-bench |
+| metric | LiteRT-LM | llama-server (text tasks) | llama-bench |
 |---|---|---|---|
 | decode / prefill tok/s | engine-reported | engine-reported | engine-reported (`samples_ts`: decode the second repetition, prefill the first; same-pass-rule) |
-| TTFT | engine-reported (excludes init, like iOS loadTime split), **computed, not measured**: the prompt's time + one mean decode step | **absent** | **absent** |
+| TTFT | engine-reported (excludes init, like iOS loadTime split), **computed, not measured**: the prompt's time + one mean decode step | the prompt's time, engine-reported (`prompt_ms`); absent with llama-cli | **absent** |
 | first output token after the prompt | from v0.21.0 on measured, `firstStepMS` ([measurement.md](measurement.md) "TTFT") | **absent** | **absent** |
 | prompt and reply length in tokens | engine-reported | from the run's log on a GPU or NPU (`-lv 4`). CPU runs print none: the prompt's was counted later with the same build and file ([models/llama-prompt-tokens.tsv](../models/llama-prompt-tokens.tsv)), the reply's from the stored reply with the tokenizer of the same file ([models/llama-reply-tokens.tsv](../models/llama-reply-tokens.tsv)) | the counts asked for |
 | memory | driver RSS sampler (`/proc/<pid>/status` VmRSS, 0.5 s, median) → `memoryMedianResidentMB`; `memoryMedianMB` (phys_footprint) has **no Android equivalent — never fabricated**. Whether a GPU arm's device memory is in VmRSS depends on the GPU, and an NPU arm's buffers are not in it ("GPU memory and VmRSS" below); a side build's records (llama.cpp, LiteRT-LM on the NPU) note their device buffers in `provenance.rssBasis` | same | same |
@@ -159,13 +197,41 @@ records have none and get none.
 
 ## Conditions pinned per run
 
-- The CPU mask of the phone, in `conditions.cpuAffinity`: `taskset f0` on the Pixel 8a, `taskset 7c` on the Pixel 11 Pro,
-  none on the Galaxy S26 (`devices/`).
-  That is the launch mask; an engine may set its own affinity (LiteRT-LM: cpu4-8 on the
-  Pixel 8a, `devices/pixel-8a.md`), so the sampler also reads the engine's
+- Cores and threads: what the bench itself sets for an engine stands in one file,
+  `android/bench/phone_settings.py`, by engine and phone, never by model or task.
+  llama.cpp and ExecuTorch get 4 threads, the number their makers name for phones;
+  LiteRT-LM (4) and ONNX Runtime (half the cores) keep their own. No core mask, except
+  `taskset f0` on the Pixel 8a (its four middle cores, the mask LiteRT-LM's build guide
+  names for benchmarks on Android): without it that phone lowers its clock during a 1K
+  text. The mask is the same for every engine that leaves its cores to Android.
+  LiteRT-LM does not: on Google's Tensor chips it sets its own cores (4-8 on the
+  Pixel 8a), so it gets no mask there. The launch mask is in
+  `conditions.cpuAffinity`. The sampler also reads the engine's
   `Cpus_allowed_list` during the run and the record keeps the last read in
   `conditions.cpusAllowedList` (since 2026-10-07; for a two-launch llama-bench
   run the union of its two launches' CPUs).
+- llama.cpp on the CPU, which file: a release has two Android files, a plain one and one
+  for Snapdragon phones. `android/phone-settings.json` has a line a phone that says which
+  of them its CPU rows run, the anchor row too, and with which `ubatch=`. The Galaxy S26
+  (SM-S942Q) runs the Snapdragon file, held on the CPU (`-ngl 0 --device none`): in turns
+  with the plain file on 2026-12-23 it read a 1K prompt of Qwen3 0.6B and Gemma 4 E2B faster
+  there; the speed of the reply is not shown to differ. The record of that comparison is not
+  in this repository yet. The Pixel 11
+  Pro runs it too: in turns with the plain file, the same day, it read a 1K prompt of Qwen3
+  0.6B in the Q4_0 file faster there (its record is not here yet either);
+  a Q4_K_M file is still to be measured. The Pixel 8a runs it too, since 2026-12-24: it read
+  the same prompt and file faster there (no record here yet), and a Q4_K_M file is still to
+  be measured. The own libOpenCL.so of both, which the file is linked to, lies in
+  `/vendor/lib64`, so this folder stands behind the file's own in `LD_LIBRARY_PATH`. A phone
+  without a line runs the plain file. The record names the file (`engineVersion`,
+  `conditions.engineBuild`). A row that names a build (`engine-build=`) or a step
+  (`ubatch=`) keeps it. A newer release beside the pinned one runs the same kind of file as
+  the phone's other rows.
+- llama.cpp on the CPU, prompt tokens a step: a row can name them (`ubatch=60`, the
+  engine's `-ub`; `conditions.ubatch`; without it the engine's 512). On a Pixel 8a and a
+  Pixel 11 Pro the plain Android file reads a 1K prompt of Qwen3 0.6B faster in steps of
+  60 than in steps of 512. The Snapdragon file takes no `ubatch=`: on a Galaxy S26 it
+  was slower with 60.
 - Thermal: `dumpsys thermalservice` status int; 0 → `"nominal"` so the repo's
   nominal gate works unchanged; the raw int rides along in
   `conditions.thermalRawStatus`. Gate: wait for status 0 up to `THERMAL_WAIT`
@@ -177,9 +243,12 @@ records have none and get none.
   `android/scripts/executorch_smoke_s26.sh`; the 15 minutes are chosen, not measured.
 - CPU frequency cap (cpu-cap-rule, `fairness-rules.md` §13): status 0 does not mean
   the clock is free — a charging Pixel 8a held cpu4-7 at 1418-2130 MHz of 2367 during
-  runs with the status at 0 (2026-10-07). Before each launch `run_cell.py` waits up to
-  `CPUCAP_WAIT` (default 300 s) for every cpufreq policy's `scaling_max_freq` to be back at
-  `cpuinfo_max_freq` (`cpu-capped-at-start` and a `THERMAL_GATE.txt` line when it is not);
+  runs with the status at 0 (2026-10-07). Before each CPU launch `run_cell.py` waits up to
+  20 minutes for every cpufreq policy's `scaling_max_freq` to be back at 95 % of its
+  `cpuinfo_max_freq` or more, the start an order between two numbers asks for
+  (`cpu-capped-at-start` and a `THERMAL_GATE.txt` line when it is not;
+  `conditions.clockWait` says how long it waited). An anchor row waits 4 minutes at most, a
+  GPU or NPU launch 5 (`CPUCAP_WAIT`) for the whole of the maximum;
   during the launch the sampler reads every policy's `scaling_max_freq` with the RSS, the
   record keeps each policy's lowest read (`conditions.cpuMaxFreqMHz`, min / hw / cpus in
   MHz; for a two-launch llama-bench run the lower of its two launches, each launch's own
@@ -203,9 +272,14 @@ records have none and get none.
   sitting mode — not a reading. Energy cells will run unplugged by hand;
   speed cells accept the USB-attached state exactly like the iPhone
   plugged-speed protocol.
-- Sampler: litert_lm_main exposes **no temperature/top-p flags** →
-  `conditions.sampler: "engine-default"`. This is a disclosed same-budget-rule
-  deviation; llama-cli runs `--temp 0 --top-p 1` (greedy) like the Apple arms.
+- Sampler: each maker's own setting. LiteRT-LM gets no flag and takes what the
+  model file says → `conditions.sampler: "engine-default"`; llama.cpp gets
+  `--temp 0 --top-p 1`, as it always has, and takes the rest from the GGUF
+  file. `BENCH_SAMPLER_TOP_1=1` makes both take the single most likely token
+  and do no other work for it (`--sampler_top_k=1` from LiteRT-LM v0.19.0;
+  `--temp 0 --top-k 1 --repeat-penalty 1.0`), to measure what it is worth.
+- Context of the short chat: 2,048 tokens for both engines in the two-pass
+  form (4,096 before: LiteRT-LM's own, and this runner's for llama.cpp).
 - Decode span: **up to v0.19.0, `litert_lm_main` ignored `--max_output_tokens`** — the driver passed the 128-token task
   budget and the engine still ran to the model's own stop (probe 2026-08-27, Pixel 8a: `--max_output_tokens=128` →
   441 generated tokens; raw in `results/raw/2026-08-27-audit-probes-android/probe-litert-cap/`). llama-cli honors `-n 128`,
@@ -259,6 +333,7 @@ the turn boundary, stores it beside the record (`*.decoded.txt`, sha256 in
 both records, the text and the log, is listed in `FAILURES.txt`, and never
 triggers the gate's re-run (a re-run reproduces it); `build_summary.py` writes
 the verdict as `text_check` and `render_leaderboard.arm_row` keeps FAIL runs
-out of every number. LiteRT-LM's short chats and llama-cli on the GPU and the NPU are checked in the same way. llama-cli on the CPU stores no
+out of every number. The two-pass launches store the reply of each pass and check both. In the form of one pass a launch,
+LiteRT-LM's short chats and llama-cli on the GPU and the NPU are checked in the same way. llama-cli on the CPU stores no
 decoded text and is not checked, nor were LiteRT-LM's short chats before v0.21.0; for those `scripts/session_check.py`
 reads the reply out of the log.

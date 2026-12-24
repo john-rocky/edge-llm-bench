@@ -672,6 +672,12 @@ def main():
     looped = [dict(harness_stamp=H_NEW, run_flags=flags) for flags in ("reply-repeats-itself", "")]
     ok([rw.harness_of([r]) for r in looped] == [f"{H_NEW} (the reply repeats itself)", H_NEW],
        "a point whose reply repeats itself carries that in its stamp: it is held against its like only")
+    other = [dict(harness_stamp=H_NEW, campaign=c, engine_version=v, run_flags="engine-part-of-another-build-b7")
+             for c, v in (("one", "b8"), ("two", "b8"), ("two", "b9"), ("two", "b9"))]
+    ok([rw.harness_of([r]) for r in other[:1]] == [f"{H_NEW} (llama.cpp loaded a CPU library from another build (b7) in this run, so this number "
+                                                   "does not show this version: one b8)"]
+       and len({rw.harness_of([r]) for r in other}) == 3,
+       "a point that shows another build's library is held against nothing, its like in another campaign or of another version included")
     result, judged = rw.judge({"metrics": [{"metric": "decode_tps", "prev_campaign": M2}]}, mac_h, M5, cfg)
     ok(result == "unjudged" and f"the retake's harness is {H_NEW}, the previous point's {H_OLD}" in judged[0].get("why", ""),
        f"a retake on another harness stamp than its previous point is not judged ({result}: {judged[0].get('why')})")

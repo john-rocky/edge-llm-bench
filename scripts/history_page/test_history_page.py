@@ -1502,6 +1502,38 @@ class HistoryPage(unittest.TestCase):
         self.subject = ["--subject", "llama.cpp"]       # the number of the newest run stands for it, beside the other runtime's
         self.assertIn("llama.cpp is ahead of LiteRT-LM in decode (45.0 to 35.0 tokens per second)", re.sub(r"\s+", " ", self.digest()[0].replace("\u00a0", " ")))
 
+    def test_a_newer_llama_cpp_beside_the_pinned_one_on_the_same_kind_of_file(self):
+        """On a phone whose rows run llama.cpp's file for Snapdragon the pinned row is stamped b13368-snapdragon, and a newer release beside it
+        with the release alone; the record's engineBuild says that it ran that file, too. They are one line, also after the move of the pin."""
+        old, release, new = "b13368-snapdragon", "b13642", "b13642-snapdragon"
+        for arm in ("llama.cpp", "llama.cpp-gpu"):
+            with self.subTest(arm):
+                self.setUp()
+                self.subject = ["--subject", "llama.cpp"]
+                for day, *rows in (("2026-12-09", (old, old, 30), (release, new, 20)), ("2026-12-16", (old, old, 30), (release, new, 20)), ("2026-12-23", (new, new, 20))):
+                    self.results.session(day, [(arm, stamp, decode, 200, {"engineBuild": build}) for stamp, build, decode in rows], run=day[-2:])
+                    text, changes = self.digest()
+                    if len(rows) == 1:      # the pin has moved: the same file under its other stamp is no newer version
+                        self.assertEqual((changes["cells"], changes["open"]), ([], []), text)
+                    elif day == "2026-12-16":
+                        self.assertIn(f"{new} is 33 % slower in decode than {old}", re.sub(r"\s+", " ", text.replace("\u00a0", " ")))
+                lines = standings.build_lines(records.read(self.results.path))
+                self.assertEqual([sorted({p["engine"] for p in line["every"]}) for line in lines], [[old, new]])
+                self.assertNotIn("general build", self.page().replace("\u00a0", " "))
+
+    def test_a_failed_row_of_the_newer_llama_cpp_is_one_row_under_both_of_its_names(self):
+        """The list names the release that stands beside the pinned one, b13642, the records' build says b13642-snapdragon: one row without a number."""
+        old, new = "b13368-snapdragon", "b13642-snapdragon"
+        for arm, backend in (("llama.cpp", ""), ("llama.cpp-gpu", " backend=gpu")):
+            with self.subTest(arm):
+                self.setUp()
+                self.subject = ["--subject", "llama.cpp"]
+                row = f"android llama.cpp ggml-org/Qwen3-0.6B-GGUF native-benchmark-1024x256 file=Qwen3-0.6B-Q4_0.gguf{backend} engine-build={new} beside=b13642"
+                self.results.session("2026-12-23", [(arm, old, 30, 200, {"engineBuild": old}), (arm, "b13642", 30, 200, {"engineBuild": new, "protocolFlags": ["engine-timeout"]})],
+                                     run="23", rows_without_number=[{"row": row, "reason": "the engine did not end in time"}])
+                missing = news.compute(records.read(self.results.path), "llama.cpp")["missing"]
+                self.assertEqual([m["version"] for m in missing], ["b13642"])
+
     def test_a_snapdragon_row_whose_runs_ended_early_is_one_row(self):
         row = "android llama.cpp ggml-org/Qwen3-0.6B-GGUF native-benchmark-1024x256 file=Qwen3-0.6B-Q4_0.gguf engine-build=b13368-snapdragon"
         self.results.session("2026-12-23", [("litert-lm-cpu", "v0.21.0", 35, 800), ("llama.cpp", "b13368-snapdragon", 45, 900, {"protocolFlags": ["engine-timeout"]})],

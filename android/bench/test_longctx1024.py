@@ -22,6 +22,8 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
+# the form before the same-state-rule, which BENCH_TWO_PASS=0 still runs; test_two_pass.py checks the default
+os.environ["BENCH_TWO_PASS"] = "0"
 import parsers
 import run_campaign as campaign
 import run_cell as cell
@@ -265,9 +267,9 @@ class AndroidLaunchContract(unittest.TestCase):
         self.assertEqual(cell.litert_chat_conditions(on), {"thinking": False})
         self.assertEqual(cell.litert_chat_conditions(old), {})
 
-    def test_minicpm5_runs_with_thinking_off_on_both_engines(self):
-        """The same-bits table compares LiteRT-LM and llama.cpp on one model: both sides answer directly, and
-        the records of both say so (without the rule llama-cli's MiniCPM5 reply opens with "<think>")."""
+    def test_minicpm5_thinks_on_both_engines(self):
+        """The same-bits table compares LiteRT-LM and llama.cpp on one model: both sides think, as the model does by
+        itself, and the records of both say so (without the rule LiteRT-LM's file answers at once)."""
         for name in ("dashboard-samebits-v1-android.cells", "dashboard-tracked-onchange-v1-android.cells"):
             seen = set()
             for line, plat, rt, mid, task, opts in rows(ROOT / "matrices" / name):
@@ -276,16 +278,16 @@ class AndroidLaunchContract(unittest.TestCase):
                 command, binary, _ = campaign.planned_command(android_cell(line))
                 model = f"{cell.DEV_DIR}/models/{mid.replace('/', '_')}_{os.path.basename(opts['file'])}"
                 if rt == "llama.cpp":
-                    self.assertTrue(command.endswith(" -st " + cell.LLAMA_THINKING_OFF_FLAGS + " --spec-type none"), command)
-                    self.assertIs(cell.llama_chat_conditions(model)["thinking"], False)
+                    self.assertTrue(command.endswith(" -st " + cell.llama_thinking_flags(True) + " --spec-type none"), command)
+                    self.assertIs(cell.llama_chat_conditions(model)["thinking"], True)
                 else:
-                    self.assertTrue(command.endswith(" " + cell.LITERT_THINKING_OFF_FLAG + " --speculative_decoding=off"), command)
-                    self.assertEqual(cell.litert_chat_conditions(command), {"thinking": False})
+                    self.assertTrue(command.endswith(" --enable_thinking=true --speculative_decoding=off"), command)
+                    self.assertEqual(cell.litert_chat_conditions(command), {"thinking": True})
                 seen.add(rt)
             self.assertEqual(seen, {"litert-lm", "llama.cpp"}, name)
         # a MiniCPM model of another family keeps its template's default
         for other in ("litert-community/MiniCPM-V-4.7-1B", "litert-community/MiniCPM-OCR-1.0", "unsloth/Qwen3-0.6B-GGUF"):
-            self.assertFalse(cell.llama_thinking_off(other) or cell.litert_thinking_off(other), other)
+            self.assertEqual((cell.thinking(other), cell.litert_thinking_flag(other)), (None, ""), other)
 
     def test_short_chat_rows_run_one_advanced_iteration(self):
         for line, plat, rt, mid, task, opts in rows(WEEKLY):
@@ -310,10 +312,16 @@ class AndroidLaunchContract(unittest.TestCase):
         plan = [json.loads(line) for line in output.getvalue().splitlines()]
         long = [p for p in plan if TASK in p.get("cell", "") and "beside=" not in p["cell"]]
         self.assertEqual(len(long), 9)
-        # a row beside a pinned one (beside=<tag>) runs right after it, in every round
-        for before, p in zip(plan, plan[1:]):
-            if "beside=" in p.get("cell", ""):
-                self.assertEqual(before["cell"], re.sub(r" beside=\S+", "", p["cell"]))
+        # a row beside a pinned one (beside=<tag>) runs right after it, or after the row of another release beside it, in every round; the
+        # anchor's own one runs in the rounds, next to the row it is compared with, because the anchor runs before them
+        anchor = "llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat "
+        beside = [(before, p) for before, p in zip(plan, plan[1:]) if "beside=" in p.get("cell", "")]
+        for before, p in beside:
+            if p["cell"].startswith(anchor) and not before["cell"].startswith(anchor):
+                self.assertTrue(before["cell"].startswith("litert-lm-cpu litert-community/Qwen3-0.6B short-chat "), before["cell"])
+            else:
+                self.assertEqual(*(re.sub(r" beside=\S+", "", one["cell"]) for one in (before, p)))
+        self.assertTrue(any(p["cell"].startswith(anchor) for _, p in beside))
         for p in long:
             self.assertIn(f"context-tokens={CTX}", p["cell"])
             if p["binary"] == "litert_lm_advanced_main":

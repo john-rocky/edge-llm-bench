@@ -569,6 +569,83 @@ def parse_ortgenai(text):
     return metrics, report, (libs.group(1).split() if libs else []), (out.group(1) if out else None)
 
 
+RE_ORTGENAI_PASS = re.compile(r"^ORTGENAI_PASS (.*)$", re.M)
+RE_ORTGENAI_PASSES_END = re.compile(r"^ORTGENAI_PASSES_END ", re.M)
+RE_FIRST_TOKEN_AT = re.compile(r"^(?:ORTGENAI_PASS|ET_PASS_END) pass=1 .*\bfirst_token_at=(\d+\.\d+)", re.M)
+
+
+def own_pass_first_token_at(console):
+    """When pass 1 had its first token (epoch seconds), of a launch of the bench's own several-pass programs, else None."""
+    at = RE_FIRST_TOKEN_AT.search(console)
+    return float(at.group(1)) if at else None
+
+
+def _key_values(line):
+    """"a=1 b=2.5 c=x" -> {"a": 1, "b": 2.5, "c": "x"}."""
+    return {key: _number(value) for key, sep, value in (item.partition("=") for item in line.split()) if sep}
+
+
+def _several_pass_results(passes, launch, console, context_tokens, budget, expected):
+    """What ortgenai_two_pass_results and executorch_two_pass_results share: the checks over the passes of one launch, in the
+    form context_prompt_results gives LiteRT-LM's iterations -> (iterations, checks, passes, launch). Flags:
+    two-pass-launch-failed (the program's last line is missing), benchmark-iteration-count-…, iteration-<n>-<the pass's own
+    flag, or what pass_flags says>, prompt-tokens-differ-between-passes."""
+    invalid = len(re.findall(r"Invalid decode", console, re.IGNORECASE))
+    flags = [] if launch["why"] == "ok" else ["two-pass-launch-failed"]
+    if len(passes) != expected:
+        flags.append(f"benchmark-iteration-count-{len(passes)}-expected-{expected}")
+    for n, one in enumerate(passes, 1):
+        flags += [f"iteration-{n}-{flag}" for flag in one["flags"]]
+        flags += pass_flags(n, one["metrics"], context_tokens, budget)
+    if len({one["metrics"].get("promptTokenCount") for one in passes}) > 1:
+        flags.append("prompt-tokens-differ-between-passes")
+    if invalid:
+        flags.append("invalid-decode")
+    return [one["metrics"] for one in passes], {"invalidDecodeCount": invalid, "protocolFlags": flags}, passes, launch
+
+
+def parse_ortgenai_passes(console):
+    """The console of ortgenai_run --passes N (N > 1; android/ortgenai/ortgenai_run.cpp) -> (passes, launch).
+
+    passes = one {"metrics", "reply", "flags", "startedAt", "firstTokenAt", "endedAt", "report", "libraries"} per pass the
+    program finished, in order; metrics, report and libraries as parse_ortgenai reads them. launch = {"startedAt": the
+    program's start, "readyAt": the model loaded, "firstWordAt": pass 1's first token, "why": "ok", or "the launch was cut"
+    without the program's last line}. Times are epoch seconds. A pass's flag not-from-an-empty-cache: its sequence holds
+    other tokens than its own prompt and reply (GenAI does not append the EOS it stops at)."""
+    marks = list(RE_ORTGENAI_PASS.finditer(console))
+    end = RE_ORTGENAI_PASSES_END.search(console)
+    launch = {"startedAt": None, "readyAt": None, "firstWordAt": None, "why": "ok" if end else "the launch was cut"}
+    passes = []
+    for n, mark in enumerate(marks):
+        times = _key_values(mark.group(1))
+        until = marks[n + 1].start() if n + 1 < len(marks) else end.start() if end else len(console)
+        metrics, report, libraries, reply = parse_ortgenai(console[mark.end():until])
+        flags = []
+        own = report.get("prompt_tokens", 0) + report.get("gen_tokens", 0) - (report.get("stop") == "eos")
+        if report and report.get("seq_tokens") != own:
+            flags.append("not-from-an-empty-cache")
+        # the generator is made after the question is there and before the clock starts; the prompt is cut into tokens once, before pass 1
+        first = [report.get(k) for k in ("generator_ms", "ttft_ms")]
+        passes.append({"metrics": metrics, "reply": reply or "", "flags": flags, "startedAt": times.get("started_at"),
+                       "questionToFirstTokenMS": round(sum(first), 3) if None not in first else None,
+                       "firstTokenAt": times.get("first_token_at"), "endedAt": times.get("ended_at"), "report": report,
+                       "libraries": libraries})
+        if n == 0:
+            launch.update(startedAt=times.get("process_started_at"), readyAt=times.get("loaded_at"),
+                          firstWordAt=times.get("first_token_at"))
+    return passes, launch
+
+
+def ortgenai_two_pass_results(console, context_tokens, budget, expected=2):
+    """An ortgenai_run --passes launch -> (iterations, checks, passes, launch) (_several_pass_results), plus the flag
+    allocation-witness-mismatch: a pass whose max_length is not the cell's context."""
+    passes, launch = parse_ortgenai_passes(console)
+    results = _several_pass_results(passes, launch, console, context_tokens, budget, expected)
+    if context_tokens is not None and any(one["report"].get("max_length", context_tokens) != context_tokens for one in passes):
+        results[1]["protocolFlags"].append("allocation-witness-mismatch")
+    return results
+
+
 RE_MB_HEAD = re.compile(
     r"^Batch size: (\d+), prompt tokens: (\d+), tokens to generate: (\d+)\s*$", re.M)
 RE_MB_BLOCK = re.compile(
@@ -841,6 +918,90 @@ BACKEND_LINE_PATTERNS = (
 DEVICE_BACKEND = {"HTP0": "HTP", "GPUOpenCL": "OpenCL", "Vulkan0": "Vulkan", "CUDA0": "CUDA"}
 
 
+# llama.cpp's compute parts, the libggml-<name>-*.so files it looks for by itself when it starts (ggml-backend-reg.cpp):
+#   load_backend: loaded CPU backend from /data/local/tmp/llmbench/engines/b13368/lib/libggml-cpu-android_armv9.2_2.so
+# It takes the file with the highest score of the tool's own folder and the current one. llama-bench prints the line on every
+# launch; llama-cli from b10903 on does not at its default log level. So the sampler of the launch (run_cell.sampler_shell)
+# writes the CPU part it finds in the process's memory map, above the output, the last line being the one that holds:
+#   CPUPART /data/local/tmp/llmbench/engines/b13368/lib/libggml-cpu-android_armv9.2_2.so
+# The Snapdragon file is linked to its parts and starts with them: it prints nothing, and its map names its own
+# libggml-cpu.so.
+ENGINE_PART = re.compile(r"\bloaded (\S+) backend from (\S+)")
+MAPPED_CPU_PART = re.compile(r"^CPUPART (.+)$", re.M)
+ENGINE_FOLDER = "/data/local/tmp/llmbench"
+
+
+def llama_launches(text):
+    """The launches of a llama.cpp run's log. A llama-bench run is two in one log, each under its ===LAUNCH line with
+    sampler lines and an output of its own."""
+    launches = re.split(r"^===LAUNCH .*$", text or "", flags=re.M)
+    return launches[1:] or launches
+
+
+def llama_looks(text):
+    """For each launch: whether its sampler found the CPU part in the process's memory map (the CPUPART line)."""
+    return [bool(MAPPED_CPU_PART.search(launch.partition("===ENGINE_OUTPUT===")[0])) for launch in llama_launches(text)]
+
+
+def llama_launch_parts(text):
+    """The parts each launch of a llama.cpp run names, one list per launch: "<part> <file>", each once."""
+    out = []
+    for launch in llama_launches(text):
+        sampled, _, _ = launch.partition("===ENGINE_OUTPUT===")
+        parts = [f"CPU {path}" for line in MAPPED_CPU_PART.findall(sampled)[-1:] for path in line.split()]
+        out.append(list(dict.fromkeys(parts + [" ".join(part) for part in ENGINE_PART.findall(launch)])))
+    return out
+
+
+def llama_engine_parts(text):
+    """conditions.engineParts of a llama.cpp run: every part its launches name, each once."""
+    return list(dict.fromkeys(part for launch in llama_launch_parts(text) for part in launch))
+
+
+def llama_part_elsewhere(parts, build):
+    """Why these parts are not the build's own, None when they are. build: conditions.engineBuild (its files lie in
+    engines/<build>/lib, on a Developer Device Platform unit in its bin too), None for the pinned build, whose files lie in
+    ENGINE_FOLDER itself. The folder is compared whole: one build's name can begin another's."""
+    own = [f"{ENGINE_FOLDER}/engines/{build}/{folder}" for folder in ("lib", "bin")] if build else [ENGINE_FOLDER]
+    for part in parts:
+        name, _, path = part.partition(" ")
+        folder = path.rpartition("/")[0]
+        if folder not in own:
+            return (f"llama.cpp took its {name} part from {folder}, which is not the folder of "
+                    f"{build or 'the pinned build'}: another build computed, or may have")
+    return None
+
+
+def llama_cpu_part_unsaid(parts):
+    """Whether a launch does not name the CPU part it ran with: then nobody knows it, right or wrong."""
+    return not any(part.startswith("CPU ") for part in parts)
+
+
+# What llama.cpp says when it has found no CPU part: every one in the release's folder answered that it does not run here
+NO_CPU_PART = re.compile(r"no backends are loaded|CPU backend is not loaded|no CPU backend found|failed to initialize CPU backend")
+
+
+def llama_part_flags(text, exit_code, build, version, beside=False, lab=False):
+    """(run flags, sentence) of a llama.cpp run whose parts are not its build's (scripts/run_flags.py: its number stands with that
+    reason beside it, in no order), ([], None) of every other run.
+    beside: a row beside the pinned build's, whose folder is on the phone too. lab: on a lab phone, where no log has
+    shown yet that the look into the running program works: a part that is not named is a remark there, and the run counts."""
+    launches = llama_launch_parts(text)
+    # llama-bench names its RPC part also where it finds no CPU part
+    if exit_code != 0 and all(map(llama_cpu_part_unsaid, launches)) and NO_CPU_PART.search(text or ""):
+        return ["no-cpu-part-for-this-phone"], f"llama.cpp {version} carries no CPU part for this phone, so the launch ended"
+    for parts, looked in zip(launches, llama_looks(text)):
+        if str(build).endswith("-snapdragon") and not looked:
+            continue    # a log from before the look: that part was loaded and not used, the file computes with the one it starts with
+        why = llama_part_elsewhere(parts, build)
+        if why:
+            other = re.search(rf" {re.escape(ENGINE_FOLDER)}/engines/([^/ ]+)/", why)
+            return [f"engine-part-of-another-build-{other[1]}" if other else "engine-part-of-another-build"], why
+    if beside and exit_code == 0 and any(map(llama_cpu_part_unsaid, launches)):
+        return ["engine-part-unread" if lab else "engine-part-not-said"], f"a launch does not say from which folder {build} took its CPU part"
+    return [], None
+
+
 def llama_backend_lines(text):
     """The engine output's device lines (BACKEND_LINE_PATTERNS), in order, each once, runs
     of blanks folded — what conditions.backendRegistered carries for a chat launch. Absent
@@ -855,6 +1016,26 @@ def llama_backend_lines(text):
                     out.append(found)
                 break
     return out
+
+
+# where a launch keeps its weights, its KV cache and its graphs' working memory (written at -lv 4)
+BUFFER_LINE = re.compile(r"\w+:\s+(\S+)\s+(model|KV|RS|compute|output) buffer size =\s*[\d.]+ MiB")
+
+
+def llama_cpu_only(text, tool, bench_tests=None):
+    """(lines, stayed) of a CPU launch of a file that brings a GPU's and an NPU's backend too. stayed = True: nothing left the
+    CPU; False: the engine names another place; None: not known, because the lines are not there (another release can word them
+    in another way). The chat tools: every buffer the engine names is a CPU one, those of the weights and of the graphs among
+    them. The line "offloaded 0/29 layers to GPU" is no evidence, it repeats the flag: a file without a GPU writes 29/29.
+    llama-bench, whose llama log is silenced: every JSON test names no device and 0 layers."""
+    if tool == "llama-bench":
+        said = [(t.get("devices"), t.get("n_gpu_layers")) for t in bench_tests or []]
+        away = any(device not in (None, "none") or layers not in (None, 0) for device, layers in said)
+        return llama_bench_device_lines(bench_tests), False if away else True if said and set(said) == {("none", 0)} else None
+    found = {re.sub(r"\s+", " ", m.group(0)): (m[1], m[2]) for m in BUFFER_LINE.finditer(text.split("===ENGINE_OUTPUT===", 1)[-1])}
+    if not all(where.startswith("CPU") for where, _ in found.values()):
+        return list(found), False
+    return list(found), True if {"model", "compute"} <= {what for _, what in found.values()} else None
 
 
 def llama_backend_registered(lines, device, buffer, tool, bench_tests=None):
@@ -1676,6 +1857,74 @@ def parse_gemma4_runner(stdout, stderr=""):
     return out
 
 
+# The program that makes several passes over the library of a maker's one-pass program (android/executorch/); its output between
+# two ET_PASS lines is the maker's program's, so the maker's program's reader reads each pass.
+EXECUTORCH_PASS_PROGRAMS = {"llama_main": "et_llama_passes", "gemma4_e2e_runner": "et_gemma4_passes"}
+RE_ET_PASS = re.compile(r"^ET_PASS (.*)\n", re.M)
+RE_ET_PASS_END = re.compile(r"^ET_PASS_END (.*)$", re.M)
+RE_ET_PASSES_END = re.compile(r"^ET_PASSES_END ", re.M)
+
+
+def _executorch_blocks(stream):
+    """One output stream of a several-pass program -> (what stands before pass 1, [(ET_PASS's values, the pass's output,
+    ET_PASS_END's values or None: the pass did not end)])."""
+    marks = list(RE_ET_PASS.finditer(stream))
+    blocks = []
+    for n, mark in enumerate(marks):
+        text = stream[mark.end():marks[n + 1].start() if n + 1 < len(marks) else len(stream)]
+        end = RE_ET_PASS_END.search(text)
+        blocks.append((_key_values(mark.group(1)), text[:end.start()] if end else text,
+                       _key_values(end.group(1)) if end else None))
+    return stream[:marks[0].start()] if marks else stream, blocks
+
+
+def parse_executorch_passes(stdout, stderr, runner, prompt=None, logged=True):
+    """stdout and stderr of et_llama_passes or et_gemma4_passes with --passes N (N > 1); runner = the maker's program it stands
+    for -> (passes, launch), as parse_ortgenai_passes. Each pass has "parsed": parse_executorch's or parse_gemma4_runner's dict
+    of its own part of the two streams (the log before pass 1, threads and metadata, belongs to every pass), and metrics from it;
+    et_gemma4_passes prints its times unrounded and those are taken. A pass's flags: not-from-an-empty-cache (the library's
+    log: the positions filled after the prompt are not the prompt's tokens), empty-cache-witness-missing (no such line; not asked
+    for with logged=False, a build without the library's log, as the Mac's release build)."""
+    _, said = _executorch_blocks(stdout)
+    before, log_blocks = _executorch_blocks(stderr)
+    launch = {"startedAt": said[0][0].get("process_started_at") if said else None, "readyAt": None, "firstWordAt": None,
+              "why": "ok" if RE_ET_PASSES_END.search(stdout) else "the launch was cut"}
+    passes = []
+    for n, (_, text, end) in enumerate(said):
+        log = before + (log_blocks[n][1] if n < len(log_blocks) else "")
+        parsed = parse_executorch(text, log, prompt) if runner == "llama_main" else parse_gemma4_runner(text, log)
+        metrics, flags = dict(parsed["metrics"]), []
+        times = end or {}
+        if runner == "llama_main" and logged:
+            filled = RE_ET_MAX_NEW.findall(log)
+            if not filled:
+                flags.append("empty-cache-witness-missing")
+            elif filled[-1][1] != filled[-1][2]:
+                flags.append("not-from-an-empty-cache")
+        for rate, tokens, ms in (("promptTokensPerSecond", "prompt_tokens", "prefill_ms"),
+                                 ("decodeTokensPerSecond", "generated_tokens", "generation_ms")):
+            if times.get(ms) and tokens in times:
+                metrics[rate] = times[tokens] / times[ms] * 1000
+        if times.get("prefill_ms"):
+            metrics["firstTokenLatencyMS"] = times["prefill_ms"]
+        first = [times.get(k) for k in ("started_at", "first_token_at")]     # the call and the first token, the tokenizer between them
+        passes.append({"metrics": metrics, "reply": parsed["text"] or "", "flags": flags + parsed["flags"], "parsed": parsed,
+                       "questionToFirstTokenMS": round((first[1] - first[0]) * 1000, 3) if None not in first else None,
+                       "startedAt": times.get("started_at"), "firstTokenAt": times.get("first_token_at"),
+                       "endedAt": times.get("ended_at")})
+    if passes:
+        launch["firstWordAt"] = passes[0]["firstTokenAt"]
+        load = passes[0]["metrics"].get("loadTimeSeconds")
+        launch["readyAt"] = launch["startedAt"] + load if None not in (load, launch["startedAt"]) else None
+    return passes, launch
+
+
+def executorch_two_pass_results(stdout, stderr, runner, prompt, context_tokens, budget, expected=2, logged=True):
+    """An et_llama_passes or et_gemma4_passes launch -> (iterations, checks, passes, launch) (_several_pass_results)."""
+    passes, launch = parse_executorch_passes(stdout, stderr, runner, prompt, logged)
+    return _several_pass_results(passes, launch, stdout, context_tokens, budget, expected)
+
+
 def _sha256(path):
     h = hashlib.sha256()
     with open(path, "rb") as fh:
@@ -1804,12 +2053,13 @@ def executorch_inputs(model_dir, pte_file, task, alias, repo_root):
                          or "extension/llm/export/export_llm (" + str(recipe.get("config_yaml_path")) + ")")}
 
 
-def executorch_record_fields(parsed, inputs, budget, declared_context=None):
+def executorch_record_fields(parsed, inputs, budget, declared_context=None, cpu_threads=None):
     """What an executorch record carries beyond the runner's harness, the same on Android
     and the Mac -> {"metrics", "model", "conditions", "provenance", "text", "flags"}.
     flags = the parser's, plus prompt-token-count-mismatch (llama_main's count against the
-    host tokenizer's), output-budget-exceeded, context-budget-exceeded and
-    allocation-witness-mismatch (the cell's context-tokens= against the run's allocation)."""
+    host tokenizer's), output-budget-exceeded, context-budget-exceeded,
+    allocation-witness-mismatch (the cell's context-tokens= against the run's allocation) and
+    cpu-threads-mismatch (cpu_threads = the count passed as --cpu_threads; the runner logged another)."""
     runner, log, m = parsed["runner"], parsed["log"], dict(parsed["metrics"])
     flags = list(parsed["flags"])
     if runner == EXECUTORCH_NATIVE_RUNNER:
@@ -1860,11 +2110,13 @@ def executorch_record_fields(parsed, inputs, budget, declared_context=None):
         flags.append("context-budget-exceeded")
     if declared_context and context and int(declared_context) != int(context):
         flags.append("allocation-witness-mismatch")
+    if cpu_threads and log.get("cpuThreads") != cpu_threads:
+        flags.append("cpu-threads-mismatch")
     conditions = {"executorchRunner": runner,
                   "sampler": EXECUTORCH_NATIVE_SAMPLER if runner == EXECUTORCH_NATIVE_RUNNER else EXECUTORCH_SAMPLER,
                   "maxOutputTokens": budget, "chatMode": chat, "thinkingPolicy": thinking,
-                  "cpuThreadsPolicy": "engine heuristic (--cpu_threads -1: cpuinfo "
-                                      "get_num_performant_cores)",
+                  "cpuThreadsPolicy": (f"asked for: --cpu_threads={cpu_threads}" if cpu_threads else
+                                       "engine heuristic (--cpu_threads -1: cpuinfo get_num_performant_cores)"),
                   "contextSource": context_source}
     if context:
         conditions.update(contextBudget=int(context), contextTokens=int(context))

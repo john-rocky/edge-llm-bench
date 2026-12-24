@@ -246,7 +246,7 @@ class Records(Route):
             self.check_read(rec)
             self.assertEqual(self.summary(path, rec), ["dumpsys-gpu-gpumem", "500.0", "400.0"])
         both = self.run_job(plan["jobs"][2]).values()
-        self.assertEqual(sorted(r["conditions"]["ddp"]["pairSide"] for r in both), ["a", "b"])
+        self.assertEqual(sorted(r["conditions"]["ddp"]["pairSide"] for r in both), ["a", "a", "b", "b"])   # each pass has a record
         for rec in both:
             self.check_read(rec)
 
@@ -272,7 +272,7 @@ class Turns(Route):
         by_row = {}
         for rec in self.run_job(job).values():
             by_row.setdefault(rec["conditions"]["ddp"]["turnsRow"], []).append(rec)
-        self.assertEqual({k: len(v) for k, v in sorted(by_row.items())}, {k: 2 for k in "abc"})
+        self.assertEqual({k: len(v) for k, v in sorted(by_row.items())}, {k: 4 for k in "abc"})
         for rec in by_row["a"]:
             self.assertNotIn("gpuMemory", rec["conditions"])
         for rec in by_row["b"] + by_row["c"]:

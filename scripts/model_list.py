@@ -796,7 +796,7 @@ def platform_rows(d: dict, platform: str, weekly: bool | None = None,
         rounds = weekly is None or m["weekly_round"] == weekly  # the table's own tasks; native_rows adds to them
         if not rounds and not native:
             if weekly:  # a followed file runs each round, the model in the weekly round or not
-                followed = follow_rows(m, platform)
+                followed = follow_rows(m, platform, devices=d["devices"])
                 lines += followed
                 if by_model is not None:
                     by_model[m["id"]] = followed
@@ -884,7 +884,7 @@ def platform_rows(d: dict, platform: str, weekly: bool | None = None,
                     if task in TASKS[platform]:
                         text_refs.add(ref_of(f))
         if weekly is not False:
-            lines += follow_rows(m, platform, text_refs)
+            lines += follow_rows(m, platform, text_refs, d["devices"])
         if by_model is not None:
             by_model[m["id"]] = lines[start:]
     return lines, used
@@ -895,22 +895,26 @@ def follow_id(ref: str) -> str:
     return re.sub(r"\.litertlm$", "", ref)
 
 
-def follow_rows(m: dict, platform: str, taken: frozenset = frozenset()) -> list[str]:
+def follow_rows(m: dict, platform: str, taken: frozenset = frozenset(), devices: dict | None = None) -> list[str]:
     """Rows of the LiteRT-LM files a model follows on this platform: each round, on the GPU, whatever their bits, so a
     rebuilt file is measured again on every engine version. No other runtime runs beside them: these are not same-bits
     rows. `taken`: refs a same-bits row of the table already runs, left out here so no cell is written twice. A model
-    of 3B parameters or more rests before each row (matrices/README.md, Conventions)."""
+    of 3B parameters or more rests before each row (matrices/README.md, Conventions). `devices`: the list's devices; an Android
+    row stays off each phone whose limit its file is above."""
     refs = [x["ref"] for x in m.get("follow", []) if platform in x["on"] and x["ref"] not in taken]
     if not refs:
         return []
     rest = ["cooldown=300"] if (m["params_b"] or 0) >= 3 else []
     lines = ["", f"# --- {m['name']}: followed LiteRT-LM files, GPU, every engine version ---"]
+    size = {x["ref"]: x.get("bytes", 0) for x in m["follow"]}
     for task in TASKS[platform]:
         for ref in refs:
             repo, file = ref.rsplit("/", 1)
             if platform == "android":
+                off = sorted(k for k, x in (devices or {}).items() if x["platform"] == "android" and size.get(ref, 0) > x["max_file_bytes"])
                 lines.append(" ".join(["android", "litert-lm", repo, task, "backend=gpu", f"engine-build={gpu_build()}",
-                                       *rest, f"file={file}", "context-tokens=2048"]))
+                                       *rest, f"file={file}", "context-tokens=2048",
+                                       *([f"exclude-on={','.join(off)}:file-over-this-device-limit-models-tracked-models-json"] if off else [])]))
             else:
                 lines.append(" ".join([platform, "litert-lm", follow_id(ref), task, "runs=4", *rest, "context-tokens=2048"]))
     return lines
@@ -1002,6 +1006,13 @@ BESIDE_NOTE = re.compile(r"^# beside twins \(.*\): each line with beside=(\S+) .
 BESIDE_OPTIONS = ("beside=", "engine-build=", "exclude-on=", "runs=")      # what such a line may have otherwise than its pinned one
 
 
+def runs_on(row: str, device: str) -> bool:
+    """Whether an Android row runs on this phone: exclude-on= does not name it, under any of its reasons."""
+    from validate_cells import parse_exclude_on     # here: it reads this list's registry when it is loaded
+    said = next((w.partition("=")[2] for w in row.split()[4:] if w.startswith("exclude-on=")), None)
+    return said is None or device not in parse_exclude_on(said)
+
+
 def row_gb(rows: list[str], sizes: dict[str, int], device: str) -> float:
     """What Android rows take on a phone that holds none of their files, as the dashboard job counts a part
     (dashboard_job.files_footprint): each file once, and a file LiteRT-LM runs on the CPU once more, for its weight
@@ -1010,7 +1021,7 @@ def row_gb(rows: list[str], sizes: dict[str, int], device: str) -> float:
     for row in rows:
         words = row.split()
         opts = dict(w.split("=", 1) for w in words[4:])
-        if device in opts.get("exclude-on", "").split(":")[0].split(","):
+        if not runs_on(row, device):
             continue
         ref = f"{words[2]}/{opts['file']}"
         if ref not in sizes:
@@ -1061,14 +1072,21 @@ def android_cuts(d: dict) -> dict[Path, str]:
     return out
 
 
-def cuts_unscheduled(paths: list[Path]) -> list[str]:
-    """A phone that runs the Android table in parts runs all of them, and not the whole table too."""
-    errors, want = [], [p.relative_to(ROOT).as_posix() for p in paths]
+def has_row(text: str, device: str) -> bool:
+    """Whether a part of the Android table has a row for this phone beside the session anchor."""
+    return any(runs_on(x, device) for x in text.splitlines() if x.startswith("android ") and " anchor=1" not in x)
+
+
+def cuts_unscheduled(cuts: dict[Path, str]) -> list[str]:
+    """A phone that runs the Android table in parts runs every part that has a row for it beside the session anchor, no other part
+    (it would measure the anchor alone), and not the whole table too."""
+    errors = []
     for key, dev in json.loads(SCHEDULE.read_text())["devices"].items():
         have = [e["cells"] for e in dev.get("extra_cells") or []]
         named = [c for c in have if re.fullmatch(PART_CELLS, c)]
+        want = [p.relative_to(ROOT).as_posix() for p, text in cuts.items() if has_row(text, key)]
         if named and (sorted(named) != sorted(want) or "matrices/dashboard-tracked-v1-android.cells" in have):
-            errors.append(f"schedule device {key}: names {', '.join(named)} of the Android table; its parts are {', '.join(want)}, "
+            errors.append(f"schedule device {key}: names {', '.join(named)} of the Android table; the parts with a row for it are {', '.join(want)}, "
                           "without the whole table")
     return errors
 
@@ -1655,6 +1673,11 @@ def row_lines(text: str) -> list[str]:
     return [line for line in text.splitlines() if line and line[0] != "#"]
 
 
+def pinned_lines(text: str) -> list[str]:
+    """The rows of a list without the lines that run a newer release beside a pinned one: those come and go with the release."""
+    return [x for x in row_lines(text) if not BESIDE.search(x)]
+
+
 def part_hours(rows: list[str], key: str) -> float:
     """What the rows take on a phone: each launch at its length in that phone's logs (PHONE_WEEK); one with none at the
     phone's typical one, and its cooldown over the usual 120 s; a llama-bench row is two launches a run."""
@@ -1667,7 +1690,8 @@ def part_hours(rows: list[str], key: str) -> float:
         opts = dict(w.split("=", 1) for w in words)
         if key in opts.get("exclude-on", "").split(":")[0].split(","):
             continue
-        label, runs, anchor = hold_eta.launch_row(platform, runtime, model, task, opts)
+        row = hold_eta.launch_row(platform, runtime, model, task, opts)
+        label, runs, anchor = row.label, row.runs, row.anchor
         if anchor and f"{label}|{runs}" in known:
             seconds += known[f"{label}|{runs}"][0]
             continue
@@ -1678,8 +1702,9 @@ def part_hours(rows: list[str], key: str) -> float:
 
 
 def schedule_with_parts(text: str, cuts: dict[Path, str]) -> str:
-    """The schedule with every part of the Android table in the weeks of the phones that run it in parts. The entry of a
-    part whose rows stay as they are keeps its hours; a new or changed one gets them from part_hours."""
+    """The schedule with every part of the Android table in the weeks of the phones that run it in parts, but for a part without
+    a row for the phone (has_row). The entry of a part whose rows stay as they are keeps its hours, also while a
+    newer release has lines in it; a new or changed one gets them from part_hours."""
     names = [p.relative_to(ROOT).as_posix() for p in cuts]
     for key, dev in json.loads(text)["devices"].items():
         entries = dev.get("extra_cells") or []
@@ -1690,14 +1715,16 @@ def schedule_with_parts(text: str, cuts: dict[Path, str]) -> str:
             raise ValueError(f"schedule device {key}: the parts of the Android table do not stand together")
         old, new = {entries[i]["cells"]: entries[i] for i in at}, []
         for n, (path, name) in enumerate(zip(cuts, names), 1):
-            entry, rows = dict(old.get(name) or entries[at[-1]]), row_lines(cuts[path])
-            if name not in old or not path.exists() or row_lines(path.read_text()) != rows:
+            if not has_row(cuts[path], key):
+                continue
+            entry, rows = dict(old.get(name) or entries[at[-1]]), pinned_lines(cuts[path])
+            if name not in old or not path.exists() or pinned_lines(path.read_text()) != rows:
                 hours = math.ceil(part_hours(rows, key) * 10 - 1e-9) / 10
                 entry.update(cells=name, tag=f"tracked{n}", expected_hours=hours, timeout_hours=math.ceil(1.5 * hours + 0.5))
             if "_doc" in entry:
                 entry["_doc"] = re.sub(r"part \d+ of \d+", f"part {n} of {len(names)}", entry["_doc"])
             new.append(entry)
-        if new == [entries[i] for i in at]:
+        if not new or new == [entries[i] for i in at]:
             continue
         start = json_span(text, ("devices", key, "extra_cells", at[0]))[0]
         end = json_span(text, ("devices", key, "extra_cells", at[-1]))[1]
@@ -1822,7 +1849,7 @@ def write(d: dict, known: dict | None = None) -> None:
     for path in obsolete:
         if marked_rung(path):
             path.unlink()
-    for words in cuts_unscheduled(list(android_cuts(d))):    # a phone's parts are named by hand, and one has come or gone
+    for words in cuts_unscheduled(android_cuts(d)):    # a phone's parts are named by hand, and one has come or gone
         print(words, file=sys.stderr)
     for line in left:
         print(f"taken out, its pinned line does not stand before it: {line.strip()}", file=sys.stderr)
@@ -2052,7 +2079,7 @@ def check(d: dict) -> list[str]:
             errors.append(f"{path.relative_to(ROOT)}: not what the list generates: run scripts/model_list.py write")
     errors += [f"{m['id']}: `shown` is {m.get('shown')!r}, not {text_only(m)!r}: run scripts/model_list.py write"
                for m in d["models"] if m.get("shown") != text_only(m)]
-    errors += cuts_unscheduled(list(android_cuts(d)))
+    errors += cuts_unscheduled(android_cuts(d))
     cloud = {j["model"]: [j["set"]] for j in week("android", d)["jobs"]}
     errors += [f"{m['id']}: cloud_sets names the set the cloud phones' week runs" for m in d["models"]
                if "cloud_sets" in m and not m.get("retired") and m["cloud_sets"] != cloud.get(m["id"])]

@@ -296,6 +296,7 @@ def fetch(store, folder):
         with open(path, "wb") as fh:
             fh.write(data)
     names = [*store.files("state/"), *store.files("raw/")]
+    os.makedirs(os.path.join(folder, "raw"), exist_ok=True)     # two threads that unpack at once would both find it missing, and one fail
     with ThreadPoolExecutor(8) as pool:
         list(pool.map(one, names))
     return len(names)

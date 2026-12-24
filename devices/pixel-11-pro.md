@@ -40,10 +40,13 @@
   path is the S26's Qualcomm dispatch side build. The phone carries Edge TPU
   vendor libraries (`libedgetpu_litert.so`, `libdarwinn_hal.so`, …), which no
   bench row uses.
-- CPU placement: every launch on this phone runs under `taskset 7c` (cpu2-6:
-  policy2's four cores and policy6's one; `cpu_mask` in
-  `ops/dashboard-v1/schedule.json`), llama.cpp with the runner's `-t 4`. The
-  mask was chosen on llama.cpp's anchor row. The Pixel 8a's default `f0` does not fit
+- CPU placement: no core mask, every engine with 4 threads (`cpu_mask` in
+  `ops/dashboard-v1/schedule.json`, `android/bench/phone_settings.py`). LiteRT-LM
+  sets its own cores here. The records whose `conditions.cpuAffinity` says
+  `taskset 7c` ran on cpu2-6
+  (policy2's four cores and policy6's one), chosen on llama.cpp's anchor
+  row; its reply speed is the same without the mask (table below), so the mask
+  went. The Pixel 8a's default `f0` does not fit
   this phone (cpu4-7 = two policy2 cores, cpu6, and a cpu7 that does not
   exist). Chosen on 2026-10-27 from the weekly set's own llama.cpp anchor row
   (`unsloth/Qwen3-0.6B-GGUF` Q4_K_M short-chat, cold, 3 runs per mask, b11721,
@@ -59,16 +62,16 @@
   Records: `results/raw/2026-10-27-pixel11pro-llama-mask-{all,7c,3c}-android`.
   The medians of no mask and `7c` differ by 1.3 %, less than either mask's own
   run-to-run range; `7c` has the narrower range and keeps the threads off
-  cpu0-1, so it is the setting. `3c` is the steadiest, its median 18 % under
+  cpu0-1, so it was the setting. `3c` is the steadiest, its median 18 % under
   `7c`'s. Unlike
   the Galaxy S26 (a mask across the cluster boundary broke ggml's thread
   sync there), `7c` spans two policies here without a collapse in these
   cold short-chat runs (see Heat for the long-context cells). The short-chat
   prefill figures (a one-sentence prompt, `prompts/text/short-chat.txt`, 48
   bytes, under the model's chat template) are too noisy to rank by.
-  LiteRT-LM may set its own affinity (on the Pixel 8a it widens `f0` to
-  4-8); here every LiteRT-LM record's `conditions.cpusAllowedList` read 2-6,
-  the launch mask (`conditions.cpuAffinity`).
+  LiteRT-LM sets its own affinity (on the Pixel 8a it widens `f0` to
+  4-8, here its table says 2-7); every LiteRT-LM record's
+  `conditions.cpusAllowedList` read 2-6 here.
 - Session anchor (llama.cpp `unsloth/Qwen3-0.6B-GGUF` Q4_K_M short-chat,
   cold, n=3, under `7c`): 84.0 in the first sitting's anchor phase and 84.5
   on the payload's own anchor rows (2026-10-27, every run thermal nominal;

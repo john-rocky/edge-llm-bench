@@ -4585,6 +4585,50 @@ class PhoneCompareTest(unittest.TestCase):
         (folder / "SESSION.json").write_text(json.dumps({"admitted": True, "reason": "anchor nominal"}))
         return folder
 
+    def two_pass_records(self, speeds):
+        """A finished S26 sitting of the form that counts the second pass of a launch: three launches a cell, each pass a file of
+        its own. speeds: {runtime: its reply speed in the second pass}. In the first pass every engine is as fast as the others,
+        so a report that read it could name none."""
+        folder = self.phone_folder("s26", "android")
+        (folder / "app-path-android").mkdir()
+        full = {"policy0": {"min": 3628.8, "start": 3628.8, "hw": 3628.8, "cpus": "0-5"},
+                "policy6": {"min": 4742.4, "start": 4742.4, "hw": 4742.4, "cpus": "6-7"}}
+        sha = {file["runtime"]: file["sha256"] for file in self.model["files"]}
+        requested = json.loads((folder / "compare.json").read_text())["requested_cells"]
+        for run in range(1, 4):
+            for turn, (runtime, model_id, task) in enumerate(requested if run % 2 else requested[::-1]):
+                for n in (1, 2):
+                    speed = 5 if n == 1 else speeds[runtime] * (1 + run / 1000)
+                    name = f"{runtime}-{task}_run{run}_iter{n}"
+                    (folder / f"app-path-android/{name}.json").write_text(json.dumps({
+                        "id": name, "runtime": runtime, "engineVersion": "v1", "task": task,
+                        "timestamp": f"2026-12-23T{8 + run:02d}:{turn:02d}:{n}0Z",
+                        "model": {"id": model_id, "file": "toy-Q4_0.gguf" if runtime == "llama.cpp" else "toy.litertlm",
+                                  "sha256": sha["litert-lm" if runtime.startswith("litert-lm") else runtime]},
+                        "device": {"systemName": "Android", "modelIdentifier": "Example"},
+                        "conditions": {"contextTokens": 2048, "textCheck": {"status": "PASS", "flags": []}, "countedPass": 2,
+                                       "iterationIndex": n, "launchFirstEver": False, "cpuMaxFreqMHz": full,
+                                       "cpuMaxFreqPassMHz": full},
+                        "metrics": {"decodeTokensPerSecond": speed, "promptTokensPerSecond": 10 * speed, "coldRun": n == 1,
+                                    "firstEver": False, "generatedTokenCount": 256, "promptTokenCount": 1355,
+                                    "firstTokenLatencyMS": 1355 / (10 * speed) * 1000}}))
+        (folder / "SESSION.json").write_text(json.dumps({"admitted": True, "reason": "anchor nominal"}))
+        return folder
+
+    def test_a_phones_report_reads_the_second_pass_and_names_the_faster_engine(self):
+        """Launched in turns, with files of the same bits: twice as fast is said, either way round, and 3 % is not."""
+        files = {sha: {"read_from": "example/toy/toy.gguf", **entry} for sha, entry in json.loads(self.bits_file.read_text()).items()}
+        for litert, llama, words in ((40, 20, "litert-lm-cpu is faster (same bits)"), (20, 40, "llama.cpp is faster (same bits)"),
+                                     (20.6, 20, "no order: too near each other")):
+            with self.subTest(litert=litert, llama=llama), patch.object(render_leaderboard, "_known_bits", return_value=(files, {})):
+                rc, output, error = self.cli("--report", str(self.two_pass_records(
+                    {"litert-lm-cpu": litert, "litert-lm-gpu": 30, "llama.cpp": llama})))
+                self.assertEqual(rc, 0, error)
+                self.assertRegex(output, rf"\| litert-lm-cpu \| \S+ \| warm \| \S+ \| {litert * 1.002:.2f} \| 3 \|")
+                self.assertRegex(output, rf"\| llama\.cpp \| \S+ \| warm \| \S+ \| {llama * 1.002:.2f} \| 3 \|")
+                pair = output.split("litert-lm-cpu / llama.cpp: ")[1].splitlines()
+                self.assertIn(f"  reply: {words}", pair)
+
     def test_phone_sitting_is_left_out_of_the_public_summary(self):
         folder = self.phone_records()
         out = self.work / "summary"

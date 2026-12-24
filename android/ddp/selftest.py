@@ -4,8 +4,8 @@ results/raw/2026-10-15-ddp-backend-dev/DESIGN.md).
 
   BENCH_ANDROID_BIN_DIR=<dir with <pinned tag>/> ./android/ddp/selftest.py   # exit 0 = pass; temp kept on failure
 
-1. plan (no subprocess, no network): matrices/dashboard-text-v1.cells on akita-35 (10 jobs, 2
-   sessions), m1q-36 (14 jobs, 2 sessions) and caiman-35 (no schedule key); skip reasons with their
+1. plan (no subprocess, no network): matrices/dashboard-text-v1.cells on akita-35, m1q-36
+   and caiman-35 (no schedule key): their jobs and sessions; skip reasons with their
    key (the GPU rows' side build: side-build-not-wired-on-ddp); each job's --command= = run_campaign.planned_command's engine command, --env / --mask apart;
    the request against the API contract's field names and limits; the engine files against the
    pins (one changed byte stops the plan); the CPU-cap wait per id (devices.json cpucapWaitSeconds:
@@ -73,6 +73,8 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 sys.path.insert(0, os.path.join(ROOT, "android", "bench"))
 sys.path.insert(0, HERE)
+# the form before the same-state-rule, which BENCH_TWO_PASS=0 still runs; test_two_pass_ddp.py checks the default
+os.environ["BENCH_TWO_PASS"] = "0"
 import run_campaign  # noqa: E402
 import run_cell  # noqa: E402
 import run_ddp  # noqa: E402
@@ -170,6 +172,18 @@ def plan_args(bin_dir, **kw):
 
 # ---------------------------------------------------------------- 1. plan
 
+def left_out_on(line, key=None):
+    """Whether a list's line names this phone in its exclude-on= (any phone, without `key`)."""
+    said = re.search(r" exclude-on=(\S+)", line)
+    return bool(said) and (key is None or any(key in part.split(":")[0].split(",") for part in said[1].split(";")))
+
+
+def flat_rows():
+    """The weekly list's LiteRT-LM rows on the pinned flat build: a plan's jobs with --litert-only."""
+    with open(DASHBOARD) as f:
+        return [x for x in f if x.startswith("android litert-lm ") and "engine-build=" not in x and "anchor=1" not in x]
+
+
 def check_plan(tmp, bin_dir, models):
     print("--- 1. plan: dashboard cells on akita-35 / m1q-36 / caiman-35 (no subprocess, no network, no HF cache)")
     plans = {}
@@ -194,8 +208,9 @@ def check_plan(tmp, bin_dir, models):
     # the pin) is out with --litert-only: count them from the matrix so a pin move does not stale this check
     with open(DASHBOARD) as f:
         llama_rows = sum(1 for line in f if line.startswith("android llama.cpp "))
-    want = {"akita-35": (10, 2, llama_rows, 4, "pixel8a"), "m1q-36": (14, 2, llama_rows, 0, None),
-            "caiman-35": (10, 2, llama_rows, 0, None)}
+    flat, on8a, on_any = flat_rows(), sum(left_out_on(x, "pixel8a") for x in flat_rows()), sum(map(left_out_on, flat_rows()))
+    want = {dev: (len(flat) - out, -((out - len(flat)) // 8), llama_rows, on, key) for dev, out, on, key in (
+        ("akita-35", on8a, on8a, "pixel8a"), ("m1q-36", 0, 0, None), ("caiman-35", on_any, 0, None))}
     for dev, (jobs, sessions, rt, on, key) in want.items():
         p = plans[dev]
         reasons = [r for _, r, _ in p["skips"]]
@@ -214,8 +229,8 @@ def check_plan(tmp, bin_dir, models):
        f"side-build-not-wired-on-ddp ({sides})")
     check_weekly_slot(tmp, bin_dir, fake_model)
     unk = [r for _, r, _ in plans["caiman-35"]["skips"] if r == "ddp-device-key-unknown"]
-    ok(len(unk) == 4 and all(j["mask"] == "" for j in plans["caiman-35"]["jobs"]),
-       f"caiman-35 (no schedule key): the 4 litert-lm CPU rows with an exclude-on skip as ddp-device-key-unknown, "
+    ok(len(unk) == on_any > 0 and all(j["mask"] == "" for j in plans["caiman-35"]["jobs"]),
+       f"caiman-35 (no schedule key): the {on_any} litert-lm CPU rows with an exclude-on skip as ddp-device-key-unknown, "
        f"no mask (got {len(unk)})")
     sched = run_ddp.load_json(run_ddp.SCHEDULE)["devices"]
     bad_cmd, bad_req = [], []
@@ -228,8 +243,9 @@ def check_plan(tmp, bin_dir, models):
             affinity = f"taskset {run_cell.CPU_MASK} " if run_cell.CPU_MASK else ""
             core = full[len(f"cd {run_cell.DEV_DIR} && {env} {affinity}"):]
             a = dict(x[2:].split("=", 1) for x in j["args"])
+            own = run_cell.phone_settings.cpu_mask(j["runtime"], p["device"]["identifier"], mask)
             if (a["command"] != core or a["env"] != env or a["binname"] != binname
-                    or a["mask"] != (mask or "none") or a["dir"] != run_cell.DEV_DIR):
+                    or a["mask"] != (own or "none") or a["dir"] != run_cell.DEV_DIR):
                 bad_cmd.append((dev, j["index"], a["command"], core))
         for s in p["sessions"]:
             body = s["request"]
@@ -255,7 +271,8 @@ def check_plan(tmp, bin_dir, models):
                 if problems:
                     bad_req.append((dev, jc["displayName"], problems))
     ok(not bad_cmd, f"every job's --command= = planned_command's engine command, --env / --binname / --mask / --dir "
-                    f"apart (mask = the schedule key's cpu_mask) ({bad_cmd[:1]})")
+                    f"apart (mask = the schedule key's cpu_mask, none for an engine that sets its own cores there) "
+                    f"({bad_cmd[:1]})")
     ok(not bad_req, f"requests: contract field names only, push <= 50, pull = [{run_ddp.OUTPUT_DIR}], labels <= 16 "
                     f"(key <= 32 B, value <= 1024 B), displayName <= 63 B and the regex, executionTimeout '<n>s' in "
                     f"60..10800, args <= 100, one action per type, --command= last ({bad_req[:1]})")
@@ -413,12 +430,13 @@ def check_bench_dry_run(tmp, bin_dir):
     r = subprocess.run([sys.executable, os.path.join(ROOT, "bench"), "matrix", DASHBOARD, "--ddp", "akita-35",
                         "--dry-run", "--campaign", "selftest-dry"], env=env, capture_output=True, text=True)
     after = os.path.getmtime(summary_csv) if os.path.exists(summary_csv) else None
+    jobs = sum(not left_out_on(x, "pixel8a") for x in flat_rows())
     ok(r.returncode == 0 and "skip: ios rows are not run on DDP" in r.stdout
-       and "skip: mac rows are not run on DDP" in r.stdout and '"jobs": 10' in r.stdout,
-       f"bench --ddp akita-35 --dry-run: rc 0, ios / mac rows skipped, 10 jobs (rc {r.returncode}, {r.stderr[-300:]!r})")
+       and "skip: mac rows are not run on DDP" in r.stdout and f'"jobs": {jobs},' in r.stdout + ",",
+       f"bench --ddp akita-35 --dry-run: rc 0, ios / mac rows skipped, {jobs} jobs (rc {r.returncode}, {r.stderr[-300:]!r})")
     with open(DASHBOARD) as f:
         others = sum(1 for x in f if x.startswith("android ") and ("engine-build=" in x or x.startswith("android llama.cpp "))
-                     and "anchor=1" not in x and "exclude-on=pixel8a" not in x)
+                     and "anchor=1" not in x and not left_out_on(x, "pixel8a"))
     ok(r.stdout.count('"reason": "engine-build-not-on-this-host"') == others > 0,
        f"the {others} rows of builds that are not on this host are left out with that reason")
     ok(not os.path.exists(marker), "the dry run never ran gcloud (a gcloud first on PATH that records calls)")
@@ -878,7 +896,7 @@ def check_wrapper_strings(plans):
                 n += 1
                 if got != want:
                     bad.append((dev, j["displayName"], split))
-    ok(not bad and n == 48, f"{n} wrapper strings byte-equal to sampler_shell (differ: {bad[:2]})")
+    ok(not bad and n == 2 * sum(len(plans[dev]["jobs"]) for dev in ("akita-35", "m1q-36")) > 0, f"{n} wrapper strings byte-equal to sampler_shell (differ: {bad[:2]})")
 
 
 FAKE_DEVICE_TOOLS = {
@@ -1449,6 +1467,8 @@ def check_turns(tmp):
         pins["llama.cpp"][tag] = {"llama_cli_sha256": run_cell.sha256_file(os.path.join(base, sub, "llama-cli")),
                                   "llama_bench_sha256": run_cell.sha256_file(os.path.join(base, sub, "llama-bench")),
                                   "so_files": {"libllama.so": run_cell.sha256_file(os.path.join(base, lib, "libllama.so"))}}
+    script = {"threads": 4, "GGML_HEXAGON_OPPOLL": None}
+    pins["llama.cpp"]["b13368-snapdragon"]["script_settings"] = script
     task = "long-context-1024-gen256"
     write(os.path.join(root, "prompts", "text", "budgets.tsv"), f"{task}\t256\n")
     write(os.path.join(root, "prompts", "text", "versions.tsv"), f"{task}\tv1\n")
@@ -1517,10 +1537,15 @@ def check_turns(tmp):
         ok(len(no_adreno["jobs"][0]["cells"]) == 6
            and [r for _, r, _ in no_adreno["skips"]] == ["llama.cpp-opencl-needs-an-adreno-gpu"],
            "on a phone without an Adreno GPU llama.cpp's OpenCL row is left out with its reason, the others run")
-        pins["llama.cpp"]["b1-snapdragon"] = {"llama_cli_sha256": "0", "llama_bench_sha256": "0"}
+        pins["llama.cpp"]["b1-snapdragon"] = {"llama_cli_sha256": "0", "llama_bench_sha256": "0", "script_settings": script}
         away = make_plan([r.replace("engine-build=b13368-snapdragon", "engine-build=b1-snapdragon") for r in rows])
         ok([r for _, r, _ in away["skips"]] == ["engine-build-not-on-this-host"] and len(away["jobs"][0]["cells"]) == 6,
            "a build that is not on this host leaves its row out with a reason")
+        del pins["llama.cpp"]["b13368-snapdragon"]["script_settings"]
+        silent = make_plan(rows)
+        pins["llama.cpp"]["b13368-snapdragon"]["script_settings"] = script
+        ok([r for _, r, _ in silent["skips"]] == ["engine-build-without-script-settings"] and len(silent["jobs"][0]["cells"]) == 6,
+           f"a Snapdragon build whose own script's settings are not stated leaves its row out with a reason ({silent['skips']})")
         ok("two jobs" in (refusal([*rows[:5], rows[5].replace(" turns=q35", "")]) or "") and "whole number" in (refusal(
             [rows[0], rows[1].replace("cooldown=1", "cooldown=x")]) or "") and "one name" in (refusal(
                 [rows[1], rows[1].replace("v0.21.0-pregpu", "v0.21.0")]) or ""),
@@ -1570,7 +1595,7 @@ def check_turns(tmp):
         out_dir = os.path.join(dev, "ddp-out")
         reasons = {os.path.relpath(p, out_dir): record.read(p).strip()
                    for p in glob.glob(os.path.join(out_dir, "*", "*.skipped"))}
-        ok(r.returncode == 0 and lines.count('JSON {"enable_thinking":false}') == 2
+        ok(r.returncode == 0 and lines.count('JSON {"enable_thinking":true}') == 2
            and sum("crash.gguf" in x for x in lines) == 2 and sum("hang.gguf" in x for x in lines) == 1,
            f"the quoted argument arrives whole; a row that fails twice, or hangs once, is not started again (rc {r.returncode})")
         ok(set(reasons) == {"e/run3.skipped", "f/run2.skipped"} and "failed" in reasons["e/run3.skipped"]
@@ -1615,7 +1640,9 @@ def check_turns(tmp):
         bench = by_row["c"][0]
         ok(bench["metrics"].get("promptTokensPerSecond") == 61.5 and bench["metrics"].get("decodeTokensPerSecond") == 21.5
            and bench["engineVersion"] == "b13368"
-           and by_row["g"][0]["engineVersion"] == "b13368-snapdragon" and by_row["b"][0]["engineVersion"] == "v0.21.0"
+           and by_row["g"][0]["engineVersion"] == "b13368-snapdragon"
+           and by_row["g"][0]["conditions"]["threads"] == 4 and by_row["g"][0]["conditions"]["hexagonOpPoll"] == "engine default"
+           and by_row["b"][0]["engineVersion"] == "v0.21.0"
            and by_row["d"][0]["metrics"].get("decodeTokensPerSecond") == 22.0,
            "speeds and the engine that ran are read per row")
         ok(any("failed" in n and "run 3" in n for n in notes) and any("time limit" in n for n in notes),
@@ -1840,7 +1867,8 @@ esac
        f"a side build's one-launch row is planned: {j1['command'][:120]}")
     shells = {}
     for name, backend in ((eng_tag, None), (f"{eng_tag}-snapdragon", "gpu"), (f"{eng_tag}-snapdragon", "npu"), ("", None)):
-        env = run_cell.launch_env(name and f"{run_cell.ENGINES_DIR}/{name}", backend)
+        with patch.object(run_cell, "script_settings", lambda _: {"threads": 4, "GGML_HEXAGON_OPPOLL": None}):
+            env = run_cell.launch_env(name and f"{run_cell.ENGINES_DIR}/{name}", backend)
         shown = subprocess.run(["sh", run_ddp.WRAPPER, "--print_shell=1", "--mask=none", *(f"--env={tok}" for tok in env.split()),
                                 "--binname=llama-cli", f"--dir={run_cell.DEV_DIR}", "--timeout=20", "--command=llama-cli -h"],
                                capture_output=True, text=True).stdout.rstrip("\n")
@@ -2514,7 +2542,8 @@ def check_billed_path(tmp, raw_root, bin_dir, models, sampler_head, att_short, a
             continue
         # the lab phone's short chat is a stored console of v0.21.0, whose engine times its first output token; the fake
         # attached phone prints one of before
-        d, a = set(key_layout(ddp_rec)) - {"metrics.firstStepMS"}, set(key_layout(att_rec))
+        # conditions.clockWait is the attached route's: a lab launch waits by its own limit (cpucapWaitSeconds), said in run<N>.state
+        d, a = set(key_layout(ddp_rec)) - {"metrics.firstStepMS"}, set(key_layout(att_rec)) - {"conditions.clockWait"}
         ok(d >= a and d - a == added, f"{label}: DDP record keys ⊇ the attached-phone record's; added only "
            f"{sorted(added)} (missing {sorted(a - d)}, extra {sorted(d - a - added)})")
     pins = run_cell.load_pins()["litert-lm"][TAG]
@@ -2552,11 +2581,12 @@ def check_billed_path(tmp, raw_root, bin_dir, models, sampler_head, att_short, a
     ok(os.path.exists(raw) and pulled and open(raw).read() == open(pulled[0]).read()
        and s1["provenance"]["ddpSessionDir"].startswith("ddp/session-test0001/j01-"),
        "provenance.rawLog = a copy of the pulled run1.log beside the record; ddpSessionDir names the execution")
-    ok(s1.get("conditions", {}).get("cpuAffinity") == "taskset f0" and s1["metrics"].get("harnessStamp")
+    ok(s1.get("conditions", {}).get("cpuAffinity") == "none" and s1["metrics"].get("harnessStamp")
        == "2026-08-android-cli-v1+ddp-route-c" and s1["conditions"].get("screen") == "off-usb (mWakefulness=Dozing)"
        and s1["conditions"].get("elapsedSeconds") == 40.9 and s1["device"].get("batteryLevel") == 0.96
        and s1["conditions"].get("batteryTemperatureFinalC") == 32.2 and s1["conditions"].get("thermalRawStatusFinal") == 1,
-       "cpuAffinity = the applied mask, harnessStamp +ddp-route-c, screen / elapsed (ns) / battery / thermal from run1.state")
+       "cpuAffinity = the applied mask (none: LiteRT-LM sets its own cores on this phone), harnessStamp +ddp-route-c, "
+       "screen / elapsed (ns) / battery / thermal from run1.state")
     regimes = sorted((r["conditions"].get("iterationIndex"), r["conditions"].get("regime")) for _, r in long_)
     texts = [r["provenance"].get("decodedText") for _, r in long_]
     ok(regimes == [(1, "cold"), (1, "cold"), (2, "warm"), (2, "warm")]
@@ -2928,7 +2958,7 @@ def check_side_build_row(tmp, ddp, plan_s, session):
     prompt = open(os.path.join(ROOT, "prompts", "text", "short-chat.txt")).read()
     reply = "On-device AI runs the model on the phone itself, so it works offline and keeps your data on the device."
 
-    def records(name, backend, witnessed=True, llama=False, legacy=False):
+    def records(name, backend, witnessed=True, llama=False, legacy=False, beside=False, look=""):
         job = next(j for j in plan_s["jobs"] if j.get("backend") == backend)
         jr = next(r for r in session["sessionReport"]["jobReports"] if r["displayName"] == job["displayName"])
         ex, rel = record.execution_dirs("session-test0001", jr)[0]
@@ -2957,12 +2987,14 @@ def check_side_build_row(tmp, ddp, plan_s, session):
             for log in glob.glob(os.path.join(copy_dir, "artifacts", "**", "run*.log"), recursive=True):
                 head, _, rest = open(log).read().partition("===ENGINE_OUTPUT===\n")
                 tail = rest[rest.rindex("EXIT_CODE="):]
-                write(log, f"{head}===ENGINE_OUTPUT===\n> {prompt}{reply}\n\n"
+                write(log, f"{head}{look}===ENGINE_OUTPUT===\n> {prompt}{reply}\n\n"
                            f"[ Prompt: 200.0 t/s | Generation: 20.0 t/s ]\n{tail}")
+        if beside:
+            side_job["cell"] = dict(job["cell"], opts=dict(job["cell"]["opts"], beside="b0000"))
         out = os.path.join(tmp, f"side-row-out-{name}")
         os.makedirs(out)
         with patch.object(run_cell, "load_pins", lambda serial=None: copy.deepcopy(side_pins)):
-            record.records_for_execution(side_job, copy_dir, out, meta)
+            side_job["returned"] = record.records_for_execution(side_job, copy_dir, out, meta)
         recs = [json.load(open(f)) for f in sorted(glob.glob(os.path.join(out, "*.json")))]
         return recs, side_job, sorted(glob.glob(os.path.join(out, "*.decoded.txt")))
 
@@ -2999,6 +3031,18 @@ def check_side_build_row(tmp, ddp, plan_s, session):
        and all(r["conditions"].get("textCheck") for r in llama),
        f"a llama.cpp side build's chat row: llama_cli_reply still reads its reply after the prompt's echo, text "
        f"checked ({len(llama)} records; {got[:1]})")
+    own = f"CPU {run_cell.ENGINES_DIR}/b0000-selftest-side/lib/libggml-cpu-a.so"
+    said, clean = {}, {}
+    flat = f"CPU {run_cell.DEV_DIR}/libggml-cpu-a.so"
+    for name, beside, look in (("alone", False, ""), ("beside", True, ""), ("beside-named", True, f"CPUPART {own[4:]} \n"),
+                               ("foreign", True, f"CPUPART {flat[4:]} \n")):
+        runs, side_job, _ = records(f"llama-{name}", "cpu", witnessed=False, llama=True, beside=beside, look=look)
+        said[name] = {(*r["conditions"]["engineParts"], *(f for f in r["conditions"].get("protocolFlags", []) if f.startswith("engine-part-")))
+                      for r in runs}
+        clean[name] = str([one[1:] for one in side_job["returned"][0]])
+    ok(said == {"alone": {()}, "beside": {("engine-part-unread",)}, "beside-named": {(own,)}, "foreign": {(flat, "engine-part-of-another-build")}}
+       and len(set(clean.values())) == 1, f"a llama.cpp row beside the pinned build that names no CPU part, or another build's, carries that as a "
+       f"mark and is no failed run ({said}, {clean})")
 
 
 def check_engine_cache(short, long_):
@@ -3352,6 +3396,15 @@ def check_gaps(tmp):
         rc, printed = run_driver([cells, "--device", "akita-35", "--project", "p", "--bucket", "gs://b",
                                   "--bin-dir", os.path.join(tmp, "gaps", "no-builds")], {"BENCH_RAW_ROOT": os.path.join(tmp, "gaps", "raw")})
     ok(rc == 2 and not os.path.exists(os.path.join(tmp, "gaps", "raw")), f"no row can run from this host: exit 2, not 0 ({rc})")
+    # a newer release whose file for this phone is not entered costs its own row; a build that a row names without beside= stops the plan
+    row = "android llama.cpp org/M short-chat file=m.gguf engine-build=b99999"
+    for name, line in (("beside", row + " beside=b99999"), ("own", row)):
+        cells = os.path.join(tmp, "gaps", f"no-entry-{name}.cells")
+        write(cells, line + "\n")
+        rc, printed = run_driver([cells, "--device", "caiman-35", "--project", "p", "--bucket", "gs://b", "--dry-run",
+                                  "--bin-dir", os.path.join(tmp, "gaps", "no-builds")], {})
+        ok((rc == 0 and '"reason": "engine-build-not-on-this-host"' in printed) if name == "beside" else "has no llama.cpp b99999 entry" in str(rc),
+           f"a llama.cpp build without an entry, {name}: {rc!r}")
     work, ndk = os.path.join(tmp, "gaps", "work"), os.path.join(tmp, "gaps", "ndk")
     os.makedirs(ndk)
     r = subprocess.run(["bash", os.path.join(run_ddp.ROOT, "android", "scripts", "build_litert_lm_step.sh"), "--work", work,
@@ -3395,6 +3448,8 @@ def check_lab_requests():
 def main():
     short_waits.shorten(run_ddp)       # and a wait that stays long ends this suite, it is not waited
     tmp = tempfile.mkdtemp(prefix="ddp-selftest-")
+    # no phone of these checks has a llama.cpp file of its own (android/ddp/test_two_pass_ddp.py has that case)
+    run_cell.phone_settings.LLAMA_CPU.clear()
     check_lab_requests()
     check_pair(tmp)
     check_pair_two_launch(tmp)

@@ -108,7 +108,7 @@ this id keep their recorded values and are read with this note.
 | Gemma 4 E4B | `litert-community/gemma-4-E4B-it-litert-lm` | `mlx-community/gemma-4-e4b-it-qat-OptiQ-4bit` | `unsloth/gemma-4-E4B-it-GGUF/Q4_K_M` | `core-ai/gemma4-e4b-gpu` — `exclude=ple-bundle-needs-engine-patch` |
 
 The first run of a cell is its gate: one that fails stays in the table as an `exclude=` row with the reason
-(`failed-runs-stay`). What is measured by now: [`results/summary/coverage.md`](../results/summary/coverage.md).
+(`failed-runs-stay`). What is measured by now: [`results/summary/README.md`](../results/summary/README.md#which-runtime-is-measured-on-which-device).
 
 ## Bundle inventory (checked live on Hugging Face, 2026-09-05)
 
@@ -253,7 +253,7 @@ design.
 
 ## Status of each arm
 
-On which devices an arm is measured, and with how many models, stands in [`results/summary/coverage.md`](../results/summary/coverage.md).
+On which devices an arm is measured, and with how many models, stands in [`results/summary/README.md`](../results/summary/README.md#which-runtime-is-measured-on-which-device).
 The release each arm runs is in `android/engine-pins.json` (`android_pins`) for the phones with Android and in `environment.lock.json` for the
 Mac and the iPhones.
 
@@ -276,6 +276,15 @@ and takes only the records stamped `engineVersion` = `<tag>`; the standing cell 
 leaves those records out. Without such a line nothing changes: a cell that holds several release tags still shows the
 newest one (`render_leaderboard.latest_session`). When the pinned release itself moves, the beside line goes with it.
 Both surfaces read the same lines: `scripts/render_dashboard.py` and `scripts/render_leaderboard.py`.
+
+On an Android phone both releases of llama.cpp lie side by side, and llama.cpp takes its CPU part from the tool's folder or
+the one it was started in. Each launch says which file that was (`conditions.engineParts`); the number of a run
+on another folder's part, or of a beside run that does not say it, stands with that reason beside it, in no order and in no
+comparison of versions (`scripts/run_flags.py` `told_words`), and a release without a CPU part for the phone is flagged
+`no-cpu-part-for-this-phone`.
+
+llama.cpp's GPU lines stand in lists that are full, so they take none by themselves. A phone in `ops/dashboard-v1/schedule.json`
+names the models whose GPU lines do: `"gpu_lines": ["unsloth/Qwen3-1.7B-GGUF"]`, in each of its lists that has such a line.
 
 The beside line is measured in the same capture session as the pinned line, so the two rows never pool across sessions. On the
 Mac, `scripts/bench_matrix_mac.sh` runs an ExecuTorch beside line with that release's runners
@@ -302,6 +311,10 @@ the other.
 Every reader of a table's file gets the row's context from `load_cells` (`scripts/render_dashboard.py`): `context_tokens`, and
 under `context_on` the devices where the row still stands for the older one. The files that a device runs name the new context
 alone. Without the option, a device that was not measured with the new context has an empty row.
+
+On the phones a newer release that hangs, crashes or is not there never costs the pinned rows a launch: its rows are left out
+(`CELL_LEFT_OUT` in SKIPPED.txt), for the run, the night or for good
+([dashboard-recurring-job-v1.md](dashboard-recurring-job-v1.md) §18).
 
 ### MLX in two versions in one session (mlx-lm, 2026-12-23)
 
@@ -339,7 +352,9 @@ mac mlx-lm mlx-community/gemma-4-e2b-it-4bit long-context-1024-gen256 revision=<
   once).
 
 On Android a beside line names the release's side build with the same label, `engine-build=<tag> beside=<tag>`, or on
-a LiteRT-LM GPU line the release's GPU build, `engine-build=<tag>-pregpu beside=<tag>`
+a LiteRT-LM GPU line the release's GPU build, `engine-build=<tag>-pregpu beside=<tag>`, and on a llama.cpp GPU line
+its Snapdragon build, `engine-build=<tag>-snapdragon beside=<tag>`, whose records say `<tag>-snapdragon`. A llama.cpp
+CPU line names the release, and each phone runs the file of it that its setting says (`android/phone-settings.json`), as for the pinned row
 (`validate_cells.py` and `run_cell.py` refuse anything else): `android/bench/run_campaign.py` runs it from
 `{ENGINES_DIR}/<build>` like any side build, its captures get a name of their own (`capture_stem` … `__beside<tag>`),
 and the session's pin check stamps the tag only when the tools and every `so_files` library match that build's
@@ -349,7 +364,10 @@ them apart) and the entry is of that release (`engine_version`). `conditions.eng
 `scripts/version_trigger.py` writes the beside lines of a new release on a person's word ([releases/README.md](../releases/README.md),
 "Version trigger"). On the phones every line of the weekly table gets one, and every `native-benchmark-1024x256` line of the
 other lists of a phone's week, whatever the list and the model; the stress list, the NPU lines and the text lines of the
-other lists wait for the pin move. A line that a phone has no time for in its week has
+other lists wait for the pin move. llama.cpp's GPU lines get theirs in any list of a phone's week but the stress list, the
+text lines too, for the models that the phone names in `gpu_lines`. Only the llama.cpp archives that the phones' lines run by
+their settings are downloaded and entered; a phone whose file the release does not have is left out of the line
+(`exclude-on=<phone>:release-without-this-phones-file`), and the others run it. A line that a phone has no time for in its week has
 `exclude-on=<phone>:no-time-in-the-week` there. Records of a beside line never enter the pinned row, its medians, the session's
 anchor or the regression alert (`render_dashboard.is_beside_capture`). When the pin moves to the release, `scripts/pin_bump.py`
 takes its beside lines out; the records stay.
@@ -902,11 +920,25 @@ b11469 while the pin went to b12986 and b13368. `scripts/validate_cells.py
 --check-builds` (CI) stops a list that runs with another build and gives no
 reason, and `--check-builds --write` moves the rows when the pin moves.
 
-Settings. The side build runs with the official wrapper's defaults (b11469
-`scripts/snapdragon/run.py`: the settings the vendor intends), not the bare
-binaries': the chat tool `-ngl 99 -fa on -ub 1024 -t 6`; llama-bench `-t 6`,
-with `-ub 1024` on the NPU only and flash attention left at llama-bench's auto;
-`GGML_HEXAGON_OPPOLL=1` on every run and `GGML_HEXAGON_DEVICES=HTP0` on the NPU.
+Settings. A side build runs with the official wrapper's defaults
+(`scripts/snapdragon/run.py` of its own release: the settings the vendor
+intends), not the bare binaries': the chat tool `-ngl 99 -fa on -ub 1024`;
+llama-bench with `-ub 1024` on the NPU only and flash attention left at
+llama-bench's auto; `GGML_HEXAGON_DEVICES=HTP0` on the NPU. Two values changed
+between releases, so they stand beside each build in `android/engine-pins.json`
+(`script_settings`):
+
+| Release | `-t` | `GGML_HEXAGON_OPPOLL` (read by the NPU code only) |
+|---|---|---|
+| b11469 | 6 | 1: poll without a limit |
+| b12986, b13098, b13132 | 6 | not set |
+| b13368 | 4 | not set |
+
+Where it is not set, these engines poll for up to 50 ms and then sleep, if the
+phone's driver can read without blocking; else they sleep at once
+(`ggml-hexagon.cpp`, the same from b12986 to b13368). A build
+without this entry is not launched on the GPU or the NPU. `fetch_llama_android.sh`
+reads both values from the script of the release it fetches.
 Added here: `-ngl 99` on llama-bench too (every layer on the device, which is
 what the arm says), an OpenCL program cache per build
 (`GGML_OPENCL_KERNEL_CACHE_DIR=<build>/clcache`; left unset, b11469 keeps one
@@ -916,6 +948,17 @@ cache for every build under `$TMPDIR/llama.cpp/cl-cache`), and `-lv 4` before
 whole `engineCommand`. The CPU arm keeps `-t 4` and its command. The first
 device smoke of the build (2026-10-07) ran the binaries' bare defaults, one
 launch per form; the rows use the wrapper's.
+
+The same file in a CPU row (`engine-build=<tag>-snapdragon` without `backend=`): the CPU arm's
+command, `-t 4` included, plus `-ngl 0 --device none`, because the file brings the GPU's and the
+NPU's backend. `script_settings` is not used there. Text tasks also get `-lv 4`: the engine then
+names each of its buffers, and the record keeps these lines (`conditions.backendRegistered`). A run
+in which the weights, the KV cache or a graph's memory lie anywhere but on the CPU carries
+`backend-not-registered`, and no number counts it. `offloaded 0/29 layers to GPU` is not used as
+evidence: it repeats the flag. llama-bench writes no such log; its JSON has to name the device
+`none` and 0 layers. A log that names no place for the weights or for the graphs is no sign that
+anything left the CPU: the run counts, and its record says so (`conditions.backendNotKnown`, no
+`backendRegistered`).
 
 Quantization. The same unsloth Q4_K_M GGUF files as the CPU arm's rows (the
 OpenCL and Hexagon backends of b11469 run Q4_K, Q5_K and Q6_K tensors).
@@ -1278,7 +1321,11 @@ below). Since 2026-10-08 a protocol cell headlines the protocol's regime
 first use) on every platform and for every arm: the warm median wherever the session has warm
 runs, with the session's cold first-call median beside it (`cold_tps`), and the cold median only
 where the session has none — the LiteRT-LM protocol sittings before 2026-10-08 made one call per
-launch. The text tasks keep their platform's regime (warm on the Apple lanes, cold on Android).
+launch. The text tasks keep their platform's regime (warm on the Apple lanes, cold on Android), except that an
+Android cell whose records name the second pass of their launch as the one that counts (`conditions.countedPass`)
+reads it, `(warm)`, with the first pass beside it (`cold_tps`, `cold_prefill_tps`,
+`cold_ttft_ms`). `start_to_first_word_ms` is the wall clock from the start of the program to the first word of the
+first pass. Where no second pass is valid the cell has no number and says so.
 One rule for this repo's dashboard table and the dashboard page: `scripts/render_dashboard.py`
 `headline_regime` (its detail table gives the cold value; a grid cell that reads another regime
 than its device's header says `(cold)` / `(warm)`; one whose launches' fifth pass was still more than 5 % faster than the
@@ -2009,7 +2056,7 @@ the decode launch, `llama-bench -m <model> -t 4 -p 0 -n 256 -d 1024 -o json`. Th
 before the row's launches (`run_campaign.launch_cooldown`): the row's `cooldown=`, else `COOLDOWN` (120 s), and
 `COOLDOWN` in round mode. With `-d 1024` llama-bench fills a 1024-token context before each repetition's timer starts,
 so the 256 tokens are timed on top of that context. The GPU / NPU side build (`b11469-snapdragon`) runs the same two
-launches with its own flags on both (`-t 6 -ngl 99 [-ub 1024] --device GPUOpenCL | HTP0`). Before, a run was one
+launches with its own flags on both (`-t <its script's> -ngl 99 [-ub 1024] --device GPUOpenCL | HTP0`). Before, a run was one
 launch, `-p 1024 -n 256`: llama-bench ran its prefill test and then its decode test in one process, and the decode test
 started from an empty context (`n_depth` 0). The protocol names LiteRT-LM's `benchmark()` entry
 (`methodology/protocol-gemma4.md`, "The spec"), which runs one conversation: the 1024-token prefill, then the 256-token

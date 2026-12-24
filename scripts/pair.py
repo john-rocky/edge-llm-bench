@@ -734,9 +734,10 @@ def check_run(audit, run, arm, pair, registry):
     # the exit code has its own line below, and token counts the record holds without a flag are tokens-off
     ended = [name for name in run_flags.flags_of(r) if not run_flags.counts(name)
              and (c.get("exitCode") is None or name != f"engine-exit-{c['exitCode']}")
-             and (name in flags or name not in run_flags.COUNT_FLAGS)] + stored_reply.why(run.reply_flags)
+             and (name in flags or name not in run_flags.COUNT_FLAGS)]
+    ended += stored_reply.why(run.reply_flags) + run_flags.parts_words([run_flags.flags_of(r)])
     # Stricter than the tables, which keep an order where every engine repeats itself: a ratio is quoted alone, without the
-    # words that stand beside a number there
+    # words that stand beside a number there. The number of another build's CPU library is in no comparison at all
     audit.add("failed-run", run, "flags that end the run (run_flags.py), and what speaks against its reply", ended, [], not ended)
     for key in METRICS.values():
         v = m.get(key)

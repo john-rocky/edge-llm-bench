@@ -439,9 +439,10 @@ class InNobodysWay(Checkout):
         self.assertTrue((self.logs / "morning" / "FAILED").exists())
         self.assertEqual(self.commits(), 1)
         self.timing(holds=False)
-        end = time.monotonic() + 60
-        while self.commits() == 1 and time.monotonic() < end:
+        log, end = self.logs / "heartbeat.log", time.monotonic() + 60
+        while not (log.exists() and "\n" in log.read_text()) and time.monotonic() < end:
             time.sleep(0.1)
+        self.assertIn("\tsent: ", log.read_text())      # its last act: nothing is written into this folder any more when it is taken away
         self.assertEqual(self.outside()["night_started"], (self.logs / job.NIGHT_BEGAN).read_text().strip())
 
     def test_a_timing_run_that_died_holds_nothing(self):

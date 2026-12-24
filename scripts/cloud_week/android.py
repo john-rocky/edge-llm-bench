@@ -7,6 +7,7 @@ import re
 import tempfile
 from types import SimpleNamespace
 
+import build_summary
 import cloud
 import files
 import first_look
@@ -224,13 +225,15 @@ def run(ctx, planned):
 
 
 def why_not(cell, part, result, records, ddp):
-    """"" when a row has a number, else one sentence why it has none. Rows of two jobs may write records of one name (two
-    files of one model): the session in the record tells them apart, and in one job the names differ."""
-    mine = [r for name, r in records if r["conditions"]["ddp"]["sessionId"] == result["session"]
-            and re.match(re.escape(cell["stem"]) + r"_\d{4}-\d\d-\d\dT", name)]
-    if any((r.get("metrics") or {}).get("decodeTokensPerSecond") or (r.get("metrics") or {}).get("promptTokensPerSecond")
-           for r in mine):
-        return ""
+    """"" when a row has a number, else one sentence why it has none. A run that printed a speed and has a flag that keeps it out of
+    every number is none. Rows of two jobs may write records of one name (two files of one model): the session in the record
+    tells them apart, and in one job the names differ."""
+    mine = {name: r for name, r in records if r["conditions"]["ddp"]["sessionId"] == result["session"]
+            and re.match(re.escape(cell["stem"]) + r"_\d{4}-\d\d-\d\dT", name)}
+    out = [build_summary.why_no_number(os.path.join(os.path.dirname(ddp), "app-path-android", name), r) for name, r in mine.items()
+           if (r.get("metrics") or {}).get("decodeTokensPerSecond") or (r.get("metrics") or {}).get("promptTokensPerSecond")]
+    if out:
+        return session.no_run_counts(out)
     if result["state"] != "complete" and not mine:
         return result["reason"]
     side = chr(ord("a") + part["session"]["jobs"][0].get("cells", [cell]).index(cell))

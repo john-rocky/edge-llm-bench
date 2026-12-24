@@ -6,7 +6,9 @@
       --out results/raw/<campaign>/app-path-android
 
 Design decisions (methodology/android.md):
-  - one engine process per run = COLD by the repo's definition; the very first
+  - one engine process per run = COLD by the repo's definition, except the text
+    tasks of LiteRT-LM and llama.cpp: there one process makes two passes of the
+    text and the second counts (counts_second_pass). The very first
     run per (model, backend) builds engine caches and is labelled firstEver
     (metrics.firstEver true; false on every other run).
     Detection is a marker file on the DEVICE ({DEV_DIR}/markers/): the caches
@@ -21,9 +23,9 @@ Design decisions (methodology/android.md):
     builds the weight cache is firstEver whatever the marker says
     (parsers.builds_weight_cache).
   - metrics use BenchmarkResult field names (what build_summary.py reads);
-    absent metrics stay absent. llama-cli has no TTFT; litert has no sampler
-    control (conditions.sampler = "engine-default", a disclosed same-budget
-    deviation).
+    absent metrics stay absent. The sampler is each maker's own setting
+    (SAMPLER_TOP_1; conditions.sampler names what was passed, "engine-default"
+    = nothing).
   - the recorded runtime is litert-lm-<backend> / llama.cpp — backend is part
     of arm identity (the join key has no backend column; same convention as
     core-ai's -ane/-gpu model ids). llama.cpp with --backend npu|gpu is
@@ -57,9 +59,11 @@ Design decisions (methodology/android.md):
     .pte, recipe.json, tokenizer, the prompt the runner reads). Its stderr goes
     to a file of its own, read after the launch: one stream would put a log
     line into the text (llama_main logs right after the first token).
-  - CPU affinity: BENCH_CPU_MASK (default f0 — upstream recommendation, tuned
-    on Pixel 8a; empty = no taskset). Recorded per run in conditions; the mask
-    is a per-device choice, see CPU_MASK below and devices/*.md.
+  - CPU affinity: BENCH_CPU_MASK (empty = no taskset); not set, the mask this bench
+    sets on this phone, none on a phone it does not know. Recorded per run in
+    conditions; see CPU_MASK below and devices/*.md. It goes in
+    front of every engine that does not set its own cores (phone_settings.py,
+    with the thread counts and the wait before a CPU launch).
   - RSS is sampled from /proc/<pid>/status by an on-device loop (RSS_BASIS):
     VmRSS -> memoryMedianResidentMB, VmHWM -> memoryPeakResidentMB; iOS
     phys_footprint has no Android equivalent and is never fabricated.
@@ -67,8 +71,10 @@ Design decisions (methodology/android.md):
     (device_probe.screen_conditions: "on-usb" / "off-usb (mWakefulness=…)",
     conditions.screenSource "measured" or "env"); on and off are both
     admissible, the record says which it was.
-  - CPU frequency cap (cpu-cap-rule): a launch waits up to CPUCAP_WAIT s for
-    every cpufreq policy's scaling_max_freq to be back at cpuinfo_max_freq; the
+  - CPU frequency cap (cpu-cap-rule): a CPU launch waits up to 20 minutes for
+    every cpufreq policy's scaling_max_freq to be back at 95 % of
+    cpuinfo_max_freq (phone_settings.CLOCK_WAIT, CLOCK_BACK), a GPU or NPU
+    launch up to CPUCAP_WAIT s for all of it; the
     on-device sampler reads each policy's scaling_max_freq with the RSS, and a
     run during which a policy of the engine's CPUs sat below its hardware
     maximum carries protocolFlags cpu-capped (conditions.cpuMaxFreqMHz). The
@@ -93,7 +99,7 @@ Design decisions (methodology/android.md):
     to {DEV_DIR}/models/<repo>_<folder name>/ and removed when the invocation
     ends (BENCH_ORTGENAI_KEEP_MODEL=1 keeps it; run_campaign.py keeps it for the
     whole campaign and removes it at the end). The engine is ortgenai_run in
-    {DEV_DIR}/ortgenai/ beside the release AAR's libraries; its ORTGENAI report
+    ORTGENAI_DIR beside the release AAR's libraries; its ORTGENAI report
     line is parsed by parsers.parse_ortgenai and kept whole in
     conditions.engineReport; model.quantization is the folder's entry in
     models/ortgenai-recipes.json (an unregistered folder is refused).
@@ -112,6 +118,7 @@ import shlex
 import statistics
 import subprocess
 import sys
+import tempfile
 import time
 import uuid
 
@@ -120,18 +127,23 @@ from device_probe import NO_ADB, adb, battery, battery_wait, device_info, screen
 import endurance_cell  # noqa: E402
 import gpu_memory  # noqa: E402  (a GPU launch's own GPU memory)
 import parsers  # noqa: E402
+import phone_settings  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
+import beside_guard  # noqa: E402  (what a newer release beside the pinned row may cost)
 import measured_files  # noqa: E402  (which model file a row measures, and where this host has it)
 import ortgenai_recipe  # noqa: E402  (stdlib lookup of the recipe registry)
 from phone_host_gate import WAIT_TOOL, host_stage, report  # noqa: E402
-from validate_cells import beside_builds  # noqa: E402
+from validate_cells import beside_builds, stamped_release  # noqa: E402
 
 DEV_DIR = "/data/local/tmp/llmbench"
 # ONNX Runtime GenAI: ortgenai_run + model_benchmark + the AAR's libonnxruntime-genai.so
-# and libmat.so + Maven onnxruntime-android's libonnxruntime.so (android/README.md)
-ORTGENAI_DIR = f"{DEV_DIR}/ortgenai"
+# and libmat.so + Maven onnxruntime-android's libonnxruntime.so (android/README.md), in a folder of this name in
+# android/bin and on the phone. No file of a folder on a phone is written over (push_side_build), so programs that change get a
+# new name and the evening step sends them: -p2 = the ortgenai_run that knows --passes; /ortgenai held the one before.
+ORTGENAI_FOLDER = "ortgenai-0.17.0-p2"
+ORTGENAI_DIR = f"{DEV_DIR}/{ORTGENAI_FOLDER}"
 ORTGENAI_LIBS = ("libonnxruntime-genai.so", "libmat.so", "libonnxruntime.so")
 ORTGENAI_CHAT_MODE = "single-turn, model chat_template.jinja default (Qwen3 thinking on)"
 ORTGENAI_TELEMETRY = "off: ORT_DISABLE_TELEMETRY=1 before init + OgaSetTelemetryEnabled(false)"
@@ -165,9 +177,10 @@ HARNESS_STAMP = "2026-08-android-cli-v1"
 # Galaxy S26 (6 perf + 2 prime, no little cores) f0 spans the cluster boundary
 # and collapses ggml's thread sync — 15 tok/s vs 105.6 unmasked on the same
 # binary/model (probes: results/raw/2026-08-25-s26-llama-affinity-probes/).
+# So without BENCH_CPU_MASK (None) each phone gets its own: phone_settings.cpu_mask.
 # Empty string = no taskset. The actual value is recorded per run in
 # conditions.cpuAffinity either way; devices/*.md states each device's choice.
-CPU_MASK = os.environ.get("BENCH_CPU_MASK", "f0")
+CPU_MASK = os.environ.get("BENCH_CPU_MASK")
 STRICT_SMOKE = os.environ.get("BENCH_STRICT_SMOKE") == "1"
 # llama.cpp side builds (cells engine-build=<tag>): the release asset unpacked on the device as
 # {ENGINES_DIR}/<tag>/{bin,lib} (android/README.md), never into the flat DEV_DIR, where the
@@ -177,14 +190,14 @@ ENGINES_DIR = f"{DEV_DIR}/engines"
 # backend= of an Android llama.cpp row -> the ggml device its layers run on (--device, with
 # -ngl 99): Hexagon HTP session 0, or the Adreno GPU through OpenCL
 LLAMA_DEVICES = {"npu": "HTP0", "gpu": "GPUOpenCL"}
-# A side build runs with the official Snapdragon wrapper's defaults (b11469
+# A side build runs with the official Snapdragon wrapper's defaults (its own release's
 # scripts/snapdragon/run.py — the vendor's intended settings), not the binaries' bare ones:
-# the chat tool -ngl 99 -fa on -ub 1024 -t 6; llama-bench -t 6, and -ub 1024 on an HTP device
-# only (no -fa: llama-bench's own default, flash attention auto); every run
-# GGML_HEXAGON_OPPOLL=1, an HTP run GGML_HEXAGON_DEVICES=<device>. Added here: llama-bench's
+# the chat tool -ngl 99 -fa on -ub 1024; llama-bench -ub 1024 on an HTP device only (no -fa:
+# llama-bench's own default, flash attention auto); an HTP run GGML_HEXAGON_DEVICES=<device>.
+# These are the same from b11469 to b13642. The threads (-t) and GGML_HEXAGON_OPPOLL are not: they
+# stand beside each build in the registry (script_settings). Added here: llama-bench's
 # -ngl 99 (every layer on the device, as the arm says) and a per-build OpenCL program cache.
 # The CPU arm keeps its -t 4.
-SIDE_THREADS = 6
 SIDE_UBATCH = 1024
 # the model buffer each device's weights land in (llama's "<name> model buffer size" line)
 LLAMA_DEVICE_BUFFERS = {"HTP0": "HTP0", "GPUOpenCL": "OpenCL"}
@@ -198,6 +211,35 @@ SNAPDRAGON_CHAT_FLAGS = ""
 # llama.cpp's Snapdragon release file on the CPU: it holds the GPU's and the NPU's backends and takes them by itself. No layer
 # goes there and no device is named ("none = don't offload", common/arg.cpp; llama-bench reads the same two flags)
 SNAPDRAGON_CPU_FLAGS = " -ngl 0 --device none"
+# and the chat tools write the log that says where the buffers lie (parsers.llama_cpu_only), before --device as in a GPU row
+SNAPDRAGON_CPU_LOG = " -lv 4"
+# same-state-rule (methodology/fairness-rules.md): a text task runs twice in one engine process, nothing of the first pass
+# reused, and the second pass counts; both stay as records. LiteRT-LM: advanced_main --num_iterations=2. llama.cpp:
+# llama_two_pass.sh with the release's llama-server (llama-cli reads a second turn from its prompt cache and has no switch
+# for it). BENCH_TWO_PASS=0 runs the form before that: llama-cli and LiteRT-LM's short chat with one pass a launch.
+TWO_PASS = os.environ.get("BENCH_TWO_PASS", "1") == "1"
+TWO_PASS_SCRIPT = "llama_two_pass.sh"
+# How many passes such a launch makes: two. A trial may ask for more, to see whether the pass after the counted one is as fast; the
+# second still counts, the rest comes before each, and a later pass stays as a record that no number reads.
+PASSES = int(os.environ.get("BENCH_PASSES", "2"))
+if PASSES < 2:
+    raise SystemExit(f"BENCH_PASSES={PASSES}: 2 or more (one pass a launch is BENCH_TWO_PASS=0)")
+# Seconds of rest between the two passes: on a phone's CPU the clock ceiling falls while an engine works, and a pass that
+# starts right after another one runs lower. One number for every runtime's CPU arm; the GPU and NPU arms do not rest.
+SECOND_PASS_REST = int(os.environ.get("BENCH_SECOND_PASS_REST", "120"))
+PASS_LIMIT = 1800  # llama_two_pass.sh's longest wait, for the start and for each pass: what one launch was given before
+REST_TOLERANCE = 5  # seconds a measured rest may differ from the one asked for
+# The sampler is each maker's own setting: LiteRT-LM takes the model file's (no flag: "engine-default"), llama.cpp the flags the
+# text tasks have always had and the model file's for the rest. BENCH_SAMPLER_TOP_1=1 makes both take the single most likely
+# token and do no other work for it, to measure what the difference is worth.
+SAMPLER_TOP_1 = os.environ.get("BENCH_SAMPLER_TOP_1", "0") == "1"
+LITERT_GREEDY_FLAG = "--sampler_top_k=1"
+LITERT_GREEDY = f"greedy ({LITERT_GREEDY_FLAG})"
+LLAMA_GREEDY = f"greedy ({parsers.LLAMA_GREEDY_FLAGS})"
+LLAMA_SAMPLER = f"temperature 0 ({parsers.LLAMA_SAMPLER_FLAGS}), the rest from the model file"
+# The short chat's context in the two-pass form, for every engine: LiteRT-LM makes one of 4,096 tokens when none is asked for,
+# and llama.cpp had DEFAULT_LLAMA_CTX. A row that names its context (context-tokens=) keeps it.
+SHORT_CHAT_CONTEXT = 2048
 # A side build's layout under {ENGINES_DIR}/<tag>: (the tool's subdir, the libs' subdir).
 # llama.cpp's release asset keeps bin/ and lib/; the LiteRT-LM NPU build sits flat, its
 # Hexagon skel in dsp/ (the pin's so_files names it dsp/<file>), and so does a LiteRT-LM
@@ -259,9 +301,10 @@ LITERT_NPU_RSS_NOTE = ("; the host process only: the NPU's buffers (Hexagon, thr
 # cpu-cap-rule (methodology/fairness-rules.md). On a charging Pixel 8a the mid cluster's
 # scaling_max_freq fell from 2367 to 1418-2130 MHz 20-30 s into heavy runs, with the
 # thermal status at 0, and every such llama.cpp run decoded at a third to a quarter of the
-# uncapped runs' rate (2026-10-07, 7 of 21 launches). A launch waits up to CPUCAP_WAIT s
-# for a cap to lift (those caps had lifted by the next launch, 120 s later), then runs
-# anyway, flagged.
+# uncapped runs' rate (2026-10-07, 7 of 21 launches). A launch waits for a cap to lift
+# (clock_limits; those caps had lifted by the next launch, 120 s later), then runs
+# anyway, flagged. CPUCAP_WAIT: the longest wait of a GPU or NPU launch and of a lab phone
+# (android/ddp/run_ddp.py), in seconds; set in the environment it holds for every launch.
 CPUFREQ = "/sys/devices/system/cpu/cpufreq"
 CPUCAP_WAIT = int(os.environ.get("CPUCAP_WAIT", "300"))
 # start-temperature gate, off unless BENCH_COOL_START_C is set (in degrees C of the battery): how long a phone holds its CPU
@@ -292,9 +335,20 @@ EXECUTORCH_STAMP = "+executorch-runner-stats"
 # conditions.cpuSetupForm: a record with it was written by a runner that names the core mask and the command, and with the command the
 # number of threads. A record without it may lack them and is not held to them (scripts/build_summary.py cpu_setup_of).
 CPU_SETUP_FORM = 1
+
+
+def executorch_stamp(backend):
+    """The stamp says the thread count too: a rate is compared within one stamp only (scripts/regression_watch.py), and the
+    CPU rows without one ran a thread on every core."""
+    count = phone_settings.threads("executorch", backend)
+    return EXECUTORCH_STAMP + (f"+threads-{count}" if count else "")
+
+
 # harnessStamp suffix of a llama.cpp native-benchmark-<P>x<D> run (two launches, main): its decode
 # rate is timed at depth P, after the row's prefill (in one process, -p P -n D, it was timed at depth 0)
 LLAMA_BENCH_STAMP = "+llama-bench-d{depth}"
+# harnessStamp suffix of a text launch of two passes (same-state-rule): a series is cut where the counted pass changed
+TWO_PASS_STAMP = "+two-pass"
 # appended to rssBasis: the runner's own peak beside the sampler's VmHWM reads
 EXECUTORCH_RSS_NOTE = {
     "llama_main": ("; executorch: memoryPeakResidentMB = the larger of that and the runner's own "
@@ -346,14 +400,52 @@ def load_pins(serial=None):
     return pins
 
 
+class NoScriptSettings(SystemExit):
+    """A Snapdragon build of llama.cpp for which the registry does not say what its own start script passes."""
+
+
+def script_settings(engine_dir):
+    """What llama.cpp's own start script of this Snapdragon release (scripts/snapdragon/run.py at its tag) passes on every run, on
+    the GPU and on the NPU, to the chat tools and to llama-bench: {"threads": n, "GGML_HEXAGON_OPPOLL": "1", or None where the
+    script sets no value and the engine takes its own}. It stands in the build's entry in the registry; a build without it is not
+    launched, because another release's values are not its maker's."""
+    label = os.path.basename(engine_dir)
+    pins = load_pins("FAKESELF" if os.environ.get("BENCH_TEST_PINS") else None)
+    settings = pins.get("llama.cpp", {}).get(label, {}).get("script_settings") or {}
+    if not {"threads", "GGML_HEXAGON_OPPOLL"} <= set(settings):
+        raise NoScriptSettings(f"llama.cpp {label} is not launched: its entry in android/engine-pins.json (or in BENCH_EXTRA_PINS) has no "
+                               'script_settings, {"threads": n, "GGML_HEXAGON_OPPOLL": "1" or null}. Read both in '
+                               "scripts/snapdragon/run.py of that release.")
+    return settings
+
+
+def script_conditions(command):
+    """The same two values for the record, read from the command that ran (its environment in front): a lab job can be written
+    into records long after it was planned, when the registry may say something else."""
+    poll = re.search(r"(?:^| )GGML_HEXAGON_OPPOLL=(\d+) ", command)
+    return {"threads": int(re.search(r" -t (\d+) ", command)[1]), "hexagonOpPoll": int(poll[1]) if poll else "engine default"}
+
+
+def snapdragon_cpu(console, binname, tests):
+    """(conditions, flags) of a CPU row's launch of a Snapdragon build: no device was named, and what the engine says of it. An
+    engine that names another place than the CPU gets the flag. One that says nothing does not: the record then says "not known"
+    (backendNotKnown) and has no backendRegistered."""
+    lines, stayed = parsers.llama_cpu_only(console, binname, tests)
+    said = {"ggmlDevice": "none", "nGpuLayers": 0}
+    if stayed is None:
+        return {**said, "backendNotKnown": "the engine's log does not say where its weights and its graphs lie"}, []
+    return {**said, "backendRegistered": lines}, [] if stayed else ["backend-not-registered"]
+
+
 # the launched tool -> (engine, the pins field of its sha256); any other tool is a llama.cpp one
 KEY_BY_BIN = {"litert_lm_main": ("litert-lm", "litert_lm_main_sha256"),
               "litert_lm_advanced_main": ("litert-lm", "litert_lm_advanced_main_sha256"),
               "litert_lm_endurance_main": ("litert-lm", "litert_lm_endurance_main_sha256"),
               "llama-cli": ("llama.cpp", "llama_cli_sha256"),
               "llama-bench": ("llama.cpp", "llama_bench_sha256"),
-              "ortgenai/ortgenai_run": ("onnxruntime-genai", "ortgenai_run_sha256"),
-              "ortgenai/model_benchmark": ("onnxruntime-genai", "model_benchmark_sha256")}
+              "llama-server": ("llama.cpp", "llama_server_sha256"),
+              f"{ORTGENAI_FOLDER}/ortgenai_run": ("onnxruntime-genai", "ortgenai_run_sha256"),
+              f"{ORTGENAI_FOLDER}/model_benchmark": ("onnxruntime-genai", "model_benchmark_sha256")}
 
 
 def pin_key(binname):
@@ -993,9 +1085,9 @@ SideBuild = collections.namedtuple("SideBuild", "engine label path local")
 def side_build(tool):
     """The SideBuild a tool on the phone belongs to, from the tool's path there."""
     folder, rest = tool[len(DEV_DIR) + 1:].split("/", 1)
-    if folder == "ortgenai":    # one folder whatever its version: the pinned one belongs there
+    if folder == ORTGENAI_FOLDER:
         label = load_pins().get("android_pins", {}).get("onnxruntime-genai", "")
-        return SideBuild("onnxruntime-genai", label, f"{DEV_DIR}/{folder}", os.path.join(ANDROID_BIN_DIR, f"{folder}-{label}"))
+        return SideBuild("onnxruntime-genai", label, f"{DEV_DIR}/{folder}", os.path.join(ANDROID_BIN_DIR, folder))
     if folder != "engines":     # executorch-<tag>[-<backend>]/<runner> (executorch_binname)
         label = folder.removeprefix("executorch-")
         label = next((label[:-len(b) - 1] for b in EXECUTORCH_BACKENDS if label.endswith("-" + b)), label)
@@ -1011,7 +1103,8 @@ def side_build_pins(build, pins):
     entry = pins.get(build.engine, {}).get(build.label, {})
     if build.engine == "executorch":
         backend = os.path.basename(build.path)[len(f"executorch-{build.label}"):].replace("-", "_")
-        return {r: entry[f"{r}{backend}_sha256"] for r in EXECUTORCH_RSS_NOTE if f"{r}{backend}_sha256" in entry}
+        return {r: entry[f"{r}{backend}_sha256"] for r in (*EXECUTORCH_RSS_NOTE, *parsers.EXECUTORCH_PASS_PROGRAMS.values())
+                if f"{r}{backend}_sha256" in entry}
     tools, libs = SIDE_DIRS[build.engine]
     return {**{os.path.join(tools, os.path.basename(t)): entry[field] for t, (engine, field) in KEY_BY_BIN.items()
                if engine == build.engine and field in entry and t != "litert_lm_endurance_main"},
@@ -1063,17 +1156,26 @@ def side_build_witness(tool, serial):
 
 def push_side_build(build, serial):
     """Put this host's copy of a side build on the phone, whole or not at all: its files go into a new folder beside the
-    final one, the phone's sha256 of each is read back, and one rename gives the folder its name. A folder that is there
-    under that name is never written over. The caller has checked this host's copy (side_build_problem) and has the phone.
-    SystemExit when it is not there at the end; the new folder is taken away then, or by the next send of the build."""
+    final one, the phone's sha256 of each is read back, and one rename gives the folder its name. No file of a folder that
+    is there under that name is written over: it gets the files it lacks, the tools last (a build laid before its rows began
+    to start another of its tools), and none when one of its pinned files has other bytes. The caller has checked this
+    host's copy (side_build_problem) and has the phone. SystemExit when it is not there at the end; the new folder is taken
+    away then, or by the next send of the build."""
     part = f"{build.path}.part"
     files = [(c, part + c.path[len(build.path):], c.sha or sha256_file(c.local))
              for c in side_build_files(build, load_pins(serial))]
 
     def there():
         return adb(["shell", f"ls -d {build.path} {part} 2>/dev/null; true"], serial).split()
-    if build.path in there():
-        raise SystemExit(f"{build.path} is on the phone already: not written over")
+    laid = build.path in there()
+    if laid:
+        read = adb(["shell", "sha256sum " + " ".join(c.path for c, _, _ in files) + " 2>/dev/null; true"], serial, timeout=900)
+        got = {p[1]: p[0] for p in (line.split() for line in read.splitlines()) if len(p) == 2}
+        other = [os.path.basename(c.path) for c, _, _ in files if c.sha and got.get(c.path, c.sha) != c.sha]
+        files = [f for f in files if f[0].path not in got]
+        if other or not files:
+            raise SystemExit(f"{build.path} is on the phone already" + (f" with other bytes in {', '.join(other)}" if other
+                                                                        else "") + ": not written over")
     try:
         adb(["shell", f"rm -rf {part}"], serial)
         adb(["shell", "mkdir -p " + " ".join(sorted({os.path.dirname(at) for _, at, _ in files}))], serial)
@@ -1086,11 +1188,16 @@ def push_side_build(build, serial):
         bad = [os.path.basename(at) for _, at, sha in files if got.get(at) != sha]
         if bad:
             raise SystemExit(f"push verification failed: other bytes on the phone than here: {', '.join(bad)} ({part})")
-        # a folder that was deleted leaves its firstEver markers behind (litert_marker): the caches they speak of are gone,
-        # and the first run on this copy builds them again
-        adb(["shell", f"rm -f {DEV_DIR}/markers/*.{build.label}.sidecache*.cachebuilt"], serial)
-        if build.path not in there():
-            adb(["shell", f"mv {part} {build.path}"], serial, retries=1)
+        if laid:
+            moves = [f"mv {at} {c.path}" for c, at, _ in sorted(files, key=lambda f: not f[0].path.endswith(".so"))]
+            adb(["shell", " && ".join(["mkdir -p " + " ".join(sorted({os.path.dirname(c.path) for c, _, _ in files})),
+                                       *moves, f"rm -rf {part}"])], serial, retries=1)
+        else:
+            # a folder that was deleted leaves its firstEver markers behind (litert_marker): the caches they speak of are
+            # gone, and the first run on this copy builds them again
+            adb(["shell", f"rm -f {DEV_DIR}/markers/*.{build.label}.sidecache*.cachebuilt"], serial)
+            if build.path not in there():
+                adb(["shell", f"mv {part} {build.path}"], serial, retries=1)
         if there() != [build.path]:
             raise SystemExit(f"{build.path} did not get its name")
     except BaseException:
@@ -1229,6 +1336,32 @@ def push_prompt(task, serial):
     return dev_path, budget
 
 
+def two_pass_files(task, model):
+    """The two files a llama.cpp launch of two passes reads beside the prompt -> {"script": (local, device path),
+    "request": (local, device path)}: TWO_PASS_SCRIPT, and the HTTP request made from the task's prompt, kept in the
+    host's temporary folder under its sha256."""
+    with open(os.path.join(ROOT, "prompts", "text", f"{task}.txt"), encoding="utf-8") as fh:
+        request = parsers.llama_server_http(
+            parsers.llama_server_request(fh.read(), thinking(model), top_1=SAMPLER_TOP_1))
+    local = os.path.join(tempfile.gettempdir(), f"llama-request-{hashlib.sha256(request).hexdigest()}.http")
+    if not os.path.isfile(local) or os.path.getsize(local) != len(request):
+        part = f"{local}.{os.getpid()}"
+        with open(part, "wb") as fh:
+            fh.write(request)
+        os.replace(part, local)
+    return {"script": (os.path.join(ROOT, "android", "bench", TWO_PASS_SCRIPT), f"{DEV_DIR}/{TWO_PASS_SCRIPT}"),
+            "request": (local, llama_request_path(f"{DEV_DIR}/prompts/{task}.txt", model))}
+
+
+def push_two_pass(task, model, serial):
+    """two_pass_files on the phone. -> their sha256 for the record's provenance."""
+    files = two_pass_files(task, model)
+    for local, device in files.values():
+        push_exact(local, device, serial)
+    return {f"{name}Sha256": sha256_file(local) for name, (local, _) in
+            (("twoPassScript", files["script"]), ("request", files["request"]))}
+
+
 def prompt_version(task):
     """The version of a task's prompt text (prompts/text/versions.tsv = scripts/gen_task_prompts.py
     VERSIONS = the Swift task's promptVersion) for the record's conditions.promptVersion; None for a
@@ -1244,69 +1377,68 @@ def prompt_version(task):
 DEFAULT_LLAMA_CTX = 4096  # llama-cli otherwise defaults to the model's TRAINING
 # context (Qwen3: 40960) — measured 4.8 GB RSS for a 0.6B Q4 before this pin.
 
-# Thinking on the llama-cli prompt rows, per model family (budget-mode-rule; methodology/
-# fairness-rules.md §1). llama-cli hands a template that can think enable_thinking = true unless
-# told otherwise (b11721 / b11469 help: --reasoning defaults to auto, "detect from template"): every
-# Android Gemma 4 reply of b8999, b11721 and the b11469-snapdragon side build opened with
-# "[Start thinking]" (2026-10-05 to 2026-10-19), where the GGUF template's own default and every
-# other arm run Gemma 4 off. A Gemma 4 row hands the template enable_thinking = false (what the
-# Apple llama.cpp adapter passes); every other family keeps the template's default (Qwen3: thinks,
-# as on every arm).
-# Qwen3.5 (2026-12-19): the Hub template MLX and llama.cpp render on the Mac does not think, the
-# .litertlm file's own template does: every Qwen3.5 prompt row hands enable_thinking = false,
-# llama-cli through its template kwargs and LiteRT-LM through advanced_main --enable_thinking.
-# MiniCPM5 (2026-12-23, 1B and 2B): the .litertlm files' template writes the empty think block unless
-# told to think, llama-cli's default starts one: the same file pair read 1,623 prompt tokens and a direct
-# answer against 1,619 and a "<think>" reply (Mac, 2026-12-21). With enable_thinking = false both
-# templates render the same prompt; LiteRT-LM's own does not change by it, its record then says so.
-LLAMA_THINKING_OFF_FLAGS = "--chat-template-kwargs " + shlex.quote('{"enable_thinking":false}')
-LITERT_THINKING_OFF_FLAG = "--enable_thinking=false"
-THINKING_OFF_FAMILIES = ("gemma-4", "qwen3.5", "minicpm5")
-LITERT_THINKING_OFF_FAMILIES = ("qwen3.5", "minicpm5")   # LiteRT-LM's Gemma 4 command passes nothing
+# What every runner tells a model's chat template about thinking, the first match in the model id or file name (any case):
+# the way the maker's own template takes when nothing is said (methodology/fairness-rules.md section 1). It is said
+# aloud because the runtimes differ when nothing is said: llama-cli and llama-server turn thinking on, a .litertlm file and
+# a GGUF can carry a changed template. No match = nothing is said, and all runtimes then send the same text (Qwen3, LFM3).
+# Qwen3.5-4B-3D-Coder thinks by itself, but its .litertlm files are closed to it: they always write the empty thought.
+THINKING = (("gemma-4", False), ("qwen3.5-0.8b", False), ("qwen3.5-2b", False), ("qwen3.5-4b-3d-coder", False), ("qwen3.5", True),
+            ("ornith-1.5", True), ("minicpm5", True))
+LITERT_SAYS_NOTHING = ("gemma-4",)  # their files answer at once by themselves; the command stays as it was
 
 
-def thinking_off(model):
-    """True for a family every arm runs with thinking off (THINKING_OFF_FAMILIES, any case) in the
-    model's device path basename, which starts with the model id (<model id with / -> _>_<file>),
-    or in a bare model id."""
-    name = os.path.basename(model).lower()
-    return any(f in name for f in THINKING_OFF_FAMILIES)
+def thinking(model):
+    """True / False = the enable_thinking the chat template of this model gets, None = nothing is said (THINKING). `model` =
+    a model id, a file name, or a path on the device, of which only the file name counts."""
+    name = (os.path.basename(model) if model.startswith("/") else model).lower()
+    return next((value for key, value in THINKING if key in name), None)
 
 
-def llama_thinking_off(model):
-    """True for a GGUF of THINKING_OFF_FAMILIES (thinking_off)."""
-    return thinking_off(model)
+def llama_thinking_flags(value):
+    """llama-cli's words for it, one word for the phone's shell; "" where nothing is said."""
+    return "" if value is None else "--chat-template-kwargs " + shlex.quote('{"enable_thinking":%s}' % str(value).lower())
 
 
-def litert_thinking_off(model):
-    """True for a .litertlm of LITERT_THINKING_OFF_FAMILIES (thinking_off; LiteRT-LM's Gemma 4 files
-    do not think by default, and their command stays as it was)."""
-    name = os.path.basename(model).lower()
-    return any(f in name for f in LITERT_THINKING_OFF_FAMILIES)
+def litert_thinking_flag(model):
+    """advanced_main's word for it (LiteRT-LM 0.21 on: litert_thinking_flag_ok); "" where nothing is said."""
+    value = thinking(model)
+    if value is None or any(key in os.path.basename(model).lower() for key in LITERT_SAYS_NOTHING):
+        return ""
+    return f"--enable_thinking={str(value).lower()}"
 
 
 def litert_thinking_flag_ok(engine_build):
     """advanced_main takes --enable_thinking from LiteRT-LM 0.21 on: the flat build (no
     engine-build) is the pinned v0.21.0; a side build passes when its tag's first X.Y is 0.21 or
     later, and a tag with no version in it gets no flag (an older build refuses unknown flags)."""
+    return litert_at_least(engine_build, 0, 21)
+
+
+def litert_at_least(engine_build, major, minor):
+    """Whether a LiteRT-LM build is of release major.minor or later: the flat build (None) is the pinned v0.21.0, a side
+    build is what its tag's first X.Y says, and a tag without one is taken for an older build."""
     if not engine_build:
         return True
     m = re.search(r"(\d+)\.(\d+)", engine_build)
-    return bool(m) and (int(m.group(1)), int(m.group(2))) >= (0, 21)
+    return bool(m) and (int(m.group(1)), int(m.group(2))) >= (major, minor)
 
 
 def litert_chat_conditions(cmd):
-    """conditions.thinking of a LiteRT-LM prompt row, read from the command that ran: false only
-    where engine_command passed LITERT_THINKING_OFF_FLAG, else nothing (as before)."""
-    return {"thinking": False} if LITERT_THINKING_OFF_FLAG in cmd else {}
+    """conditions.thinking of a LiteRT-LM prompt row, read from the command that ran: what
+    --enable_thinking said, else nothing (as before)."""
+    m = re.search(r"--enable_thinking=(true|false)\b", cmd)
+    return {"thinking": m.group(1) == "true"} if m else {}
 
 
-def llama_chat_conditions(model):
-    """conditions.chatMode / thinking of a llama-cli prompt row (engine_command's flags)."""
-    if llama_thinking_off(model):
-        return {"chatMode": "single-turn, GGUF template, enable_thinking=false (-st --chat-template-kwargs)",
-                "thinking": False}
-    return {"chatMode": "single-turn template default (-st)", "thinking": "template-default"}
+def llama_chat_conditions(model, two_pass=False):
+    """conditions.chatMode / thinking of a llama.cpp prompt row: llama-cli's flags, or two_pass's request body."""
+    value = thinking(model)
+    if value is None:
+        return {"chatMode": "one user turn, GGUF template default (llama-server)" if two_pass else
+                            "single-turn template default (-st)", "thinking": "template-default"}
+    said = f"GGUF template, enable_thinking={str(value).lower()}"
+    return {"chatMode": f"one user turn, {said} (llama-server, chat_template_kwargs)" if two_pass else
+                        f"single-turn, {said} (-st --chat-template-kwargs)", "thinking": value}
 
 
 def context_prompt(runtime, task, context_tokens):
@@ -1318,6 +1450,76 @@ def long_answer(task):
     """A real text of about 3,000 tokens or more: the answer that a speed at a long input stands on (long-context-rule)."""
     n = re.match(r"long-context-(\d+)-", task)
     return bool(n) and int(n.group(1)) >= 3072
+
+
+def counts_second_pass(runtime, task):
+    """A text task whose launch makes two passes and counts the second (same-state-rule, TWO_PASS)."""
+    return (TWO_PASS and runtime in ("litert-lm", "llama.cpp", *OWN_PASS_RUNTIMES)
+            and not task.startswith(("native-", "endurance-")))
+
+
+def second_pass_rest(runtime, backend, engine_build=None):
+    """Seconds between the two passes: SECOND_PASS_REST on a CPU arm, 0 on a GPU or NPU arm and on a LiteRT-LM build
+    before 0.21, whose advanced_main has no --sleep_between_iterations."""
+    if backend in ("gpu", "npu") or (runtime == "litert-lm" and not litert_at_least(engine_build, 0, 21)):
+        return 0
+    return SECOND_PASS_REST
+
+
+# The runtimes whose passes a program of the bench's makes over the engine's own library, because the maker's program makes one:
+# ortgenai_run (android/ortgenai/), et_llama_passes and et_gemma4_passes (android/executorch/; XNNPACK build only).
+OWN_PASS_RUNTIMES = ("onnxruntime-genai", "executorch")
+
+
+def own_pass_flags(runtime, backend):
+    """--passes and --rest of those programs, with the space before them."""
+    between = "=" if runtime == "executorch" else " "
+    return f" --passes{between}{PASSES} --rest{between}{second_pass_rest(runtime, backend)}"
+
+
+def own_pass_results(console, runtime, context_tokens, budget, count, et=None):
+    """The passes of a launch of those programs -> (iterations, checks, passes, launch), as parsers.llama_two_pass_results.
+    et = parsers.executorch_inputs', for an executorch launch."""
+    if runtime == "executorch":
+        return parsers.executorch_two_pass_results(*executorch_streams(console), et["runner"], et["promptText"],
+                                                   context_tokens, budget, count)
+    return parsers.ortgenai_two_pass_results(console, context_tokens, budget, count)
+
+
+def executorch_pass_fields(passes, et, budget, declared_context, cpu_threads=None):
+    """executorch_fields of a launch of several passes (two_pass_launch): the counted pass's, with the flags of every pass.
+    A pass's metrics get what the record fields add to them (the runner's own peak memory)."""
+    fields = []
+    for one in passes:
+        parsed = one["read"].get("parsed") or (  # a pass that did not come: an empty report
+            parsers.parse_executorch("", "", et["promptText"]) if et["runner"] == "llama_main" else parsers.parse_gemma4_runner(""))
+        fields.append(parsers.executorch_record_fields(parsed, et, budget, declared_context, cpu_threads))
+        one["metrics"].update({k: v for k, v in fields[-1]["metrics"].items() if one["metrics"] and k not in one["metrics"]})
+        # the parser's own flags of a pass stand in the launch's checks already (parsers.executorch_two_pass_results)
+        fields[-1]["flags"] = [flag for flag in fields[-1]["flags"] if flag not in parsed["flags"]] if one["read"] else []
+    counted = fields[1]
+    counted["conditions"]["passProgram"] = parsers.EXECUTORCH_PASS_PROGRAMS[et["runner"]]
+    counted["flags"] = list(dict.fromkeys(flag for one in fields for flag in one["flags"]))
+    return counted
+
+
+def llama_request_path(prompt_dev, model):
+    """The HTTP request of a prompt on the phone, beside the prompt: <task>.http, <task>.nothink.http or
+    <task>.think.http, after what the model's template is told (thinking; push_two_pass)."""
+    return prompt_dev[:-len(".txt")] + {None: "", False: ".nothink", True: ".think"}[thinking(model)] + ".http"
+
+
+def longest_launch(timeout, two_pass, rest):
+    """Seconds a launch may take when a reply may take `timeout`: a launch of two passes has the time of each and the rest
+    between them."""
+    return PASSES * timeout + (PASSES - 1) * rest if two_pass else timeout
+
+
+def llama_two_pass_command(tool_dir, flags, prompt_dev, model_dev, backend):
+    """llama-server through TWO_PASS_SCRIPT: the arm's llama-cli flags, and those that make a second pass a full one."""
+    return (f"sh {DEV_DIR}/{TWO_PASS_SCRIPT} " + (f"--passes={PASSES} " if PASSES != 2 else "")
+            + f"{llama_request_path(prompt_dev, model_dev)} "
+            f"{second_pass_rest('llama.cpp', backend)} {PASS_LIMIT} {tool_dir} {flags} {parsers.LLAMA_SERVER_FLAGS}")
 
 
 def arm_name(runtime, backend, ynnpack=None):
@@ -1414,8 +1616,9 @@ def warm_capable(runtime, backend, task):
     (the flat pinned build or a cpu / gpu side build), the one form whose advanced_main command takes
     --num_iterations=2 as the context-prompt path already does (engine_command). The NPU side build
     (LITERT_NPU_TOOL, its own flags), llama.cpp (llama-bench is warm by itself: its warmup run, then
-    the timed tests), ExecuTorch and ORT GenAI have no such form here."""
-    return runtime == "litert-lm" and backend in ("cpu", "gpu") and task.startswith("native-benchmark-")
+    the timed tests) and ExecuTorch have no such form here. ORT GenAI's model_benchmark has -w 1."""
+    return (task.startswith("native-benchmark-")
+            and (runtime == "litert-lm" and backend in ("cpu", "gpu") or runtime == "onnxruntime-genai"))
 
 
 WARM_ITERATIONS = 2  # --regime warm: iteration 1 is the warmup, iteration 2 the measured one
@@ -1495,6 +1698,16 @@ def llama_bench_tests(launch):
             for t in launch["tests"]]
 
 
+def ubatch_problem(runtime, backend, engine_build):
+    """Why a row takes no ubatch= (llama.cpp's -ub, the prompt tokens of one step), in words; None when it does. It is for the plain
+    Android file, which reads a prompt faster in small steps on some phones; the Snapdragon file is slower with them."""
+    if runtime != "llama.cpp" or backend:
+        return "ubatch= is for a llama.cpp row on the CPU"
+    if (engine_build or "").endswith("-snapdragon"):
+        return "ubatch= is for llama.cpp's plain Android file: the Snapdragon file is slower with it"
+    return None
+
+
 # No number here is taken while a second, smaller model guesses the next tokens (speculative decoding). Every engine's own
 # default is off; the command says it too, so a release with another default changes nothing. {tool: (flag, the first release
 # that takes it, how a build's tag names its release)}; llama-bench has no such option.
@@ -1524,7 +1737,7 @@ def guessing_conditions(cmd):
 @guessing_off
 def engine_command(runtime, backend, model_dev, task, prompt_dev, budget, max_tokens,
                    context_tokens, engine_dir=None, ynnpack=None, engine_build=None, bench_phase=None,
-                   regime="cold"):
+                   regime="cold", two_pass=False, ubatch=None, side_threads=None):
     """The on-device command line for one run. Returns (cmd, binname, sampler, ctx_note).
     engine_dir = a side build ({ENGINES_DIR}/<tag>): the tool by absolute path; llama.cpp
     with every layer on the backend's device, LiteRT-LM on the NPU, or LiteRT-LM on cpu / gpu
@@ -1533,11 +1746,19 @@ def engine_command(runtime, backend, model_dev, task, prompt_dev, budget, max_to
     (LLAMA_BENCH_PHASES: its count flags, llama_bench_counts; a side build's flags on both);
     None = the one-process form. regime = "cold" (every row's default: one measured iteration in a
     fresh process, the command unchanged byte for byte) or "warm" (warm_capable rows only: the same
-    command with --num_iterations=2 appended, one process, main() records iteration 2)."""
+    command with --num_iterations=2 appended, one process, main() records iteration 2). two_pass =
+    the text task twice in one process (counts_second_pass); without it llama-cli's one pass and
+    LiteRT-LM's iterations as before. ubatch = -ub of llama.cpp's plain file on the CPU (ubatch_problem);
+    None = no flag, the engine's own 512. side_threads = the -t of a build that is no Snapdragon one (a Windows row, which
+    drops the flag); None = what the Snapdragon build's own script passes."""
+    if ubatch and ubatch_problem(runtime, backend, engine_build):
+        raise SystemExit(ubatch_problem(runtime, backend, engine_build))
     if regime not in ("cold", "warm"):
         raise SystemExit(f"regime {regime!r}: cold or warm")
+    if two_pass and task == "short-chat" and context_tokens is None and not (runtime == "litert-lm" and backend == "npu"):
+        context_tokens = SHORT_CHAT_CONTEXT
     if regime == "warm" and not warm_capable(runtime, backend, task):
-        raise SystemExit(f"--regime warm is a litert-lm native-benchmark-<P>x<D> row on cpu / gpu only "
+        raise SystemExit(f"--regime warm is a litert-lm native-benchmark-<P>x<D> row on cpu / gpu or an onnxruntime-genai one "
                          f"(got {runtime} backend {backend} task {task}): the NPU build, llama.cpp and the "
                          "other runtimes have no in-process warmup iteration here")
     if runtime.startswith("litert-lm") and engine_dir and backend == "npu":
@@ -1571,8 +1792,11 @@ def engine_command(runtime, backend, model_dev, task, prompt_dev, budget, max_to
         core = (f"{engine_dir}/{LITERT_NPU_TOOL} --backend={backend} --model_path={model_dev} "
                 f"--input_prompt_file={prompt_dev} --max_output_tokens={max_tokens or budget} "
                 "--async=false --benchmark --benchmark_prefill_tokens=0 --benchmark_decode_tokens=0 "
-                f"--use_hw_cache_update_for_npu=false --litert_dispatch_lib_dir={engine_dir}")
-        return core, LITERT_NPU_TOOL, "engine-default", "aot-fixed"
+                f"--use_hw_cache_update_for_npu=false --litert_dispatch_lib_dir={engine_dir}"
+                + (f" --num_iterations={PASSES}" if two_pass else ""))
+        greedy = two_pass and SAMPLER_TOP_1 and litert_at_least(engine_build, 0, 19)
+        return (core + (f" {LITERT_GREEDY_FLAG}" if greedy else ""), LITERT_NPU_TOOL,
+                LITERT_GREEDY if greedy else "engine-default", "aot-fixed")
     if runtime.startswith("litert-lm"):
         ctx_note = context_tokens or "bundle-default"
         # the flat pinned build from the cwd; a cpu / gpu side build by absolute path
@@ -1595,20 +1819,31 @@ def engine_command(runtime, backend, model_dev, task, prompt_dev, budget, max_to
             return core, "litert_lm_advanced_main", "engine-default", ctx_note
         # Zero synthetic counts keep the real prompt. advanced_main prints the thought
         # channel even when the cap cuts the reply short (v0.21.0).
-        iterations = 2 if context_prompt(runtime, task, context_tokens) else 1
+        iterations = PASSES if two_pass else 2 if context_prompt(runtime, task, context_tokens) else 1
         ctx = f" --max_num_tokens={context_tokens}" if context_tokens is not None else ""
         core = (f"{tools}/litert_lm_advanced_main --backend={backend} --model_path={model_dev} "
                 f"--input_prompt_file={prompt_dev}{ctx} --max_output_tokens={max_tokens or budget} "
                 f"--num_iterations={iterations} --async=false --benchmark --benchmark_prefill_tokens=0 "
                 f"--benchmark_decode_tokens=0 --use_session=false{ynn}")
-        if litert_thinking_off(model_dev) and litert_thinking_flag_ok(engine_build):
-            core += f" {LITERT_THINKING_OFF_FLAG}"
-        return core, "litert_lm_advanced_main", "engine-default", ctx_note
+        if litert_thinking_flag_ok(engine_build):
+            core += f" {litert_thinking_flag(model_dev)}".rstrip()
+        if not two_pass:
+            return core, "litert_lm_advanced_main", "engine-default", ctx_note
+        rest = second_pass_rest(runtime, backend, engine_build)
+        core += f" --sleep_between_iterations={rest}s" if rest else ""
+        greedy = SAMPLER_TOP_1 and litert_at_least(engine_build, 0, 19)
+        core += f" {LITERT_GREEDY_FLAG}" if greedy else ""
+        return core, "litert_lm_advanced_main", LITERT_GREEDY if greedy else "engine-default", ctx_note
     if runtime == "llama.cpp":
-        # -t matches the taskset f0 mask (4 mid cores): llama-bench defaults to
-        # 9 threads, which busy-poll against a 4-core mask and hang (measured:
-        # >5 min without output; -t 4 completes in seconds).
+        # The maker's number for phones (phone_settings.THREADS). It also matches the
+        # taskset f0 mask (4 mid cores): llama-bench defaults to 9 threads, which busy-poll
+        # against a 4-core mask and hang (measured: >5 min without output; -t 4 completes in
+        # seconds).
+        cpu_threads = f"-t {phone_settings.THREADS['llama.cpp']}" + (f" -ub {ubatch}" if ubatch else "")
         ctx = context_tokens or DEFAULT_LLAMA_CTX
+        pick, sampler = ((parsers.LLAMA_GREEDY_FLAGS, LLAMA_GREEDY) if SAMPLER_TOP_1 else
+                         (parsers.LLAMA_SAMPLER_FLAGS, LLAMA_SAMPLER))
+        cpu_flags = f"-m {model_dev} {cpu_threads} -c {ctx} -n {max_tokens or budget} {pick}"
         if backend and not engine_dir:
             raise SystemExit(f"llama.cpp backend={backend} runs a side build: the cell needs "
                              "engine-build=<tag> (the pinned flat build is CPU-only)")
@@ -1620,16 +1855,19 @@ def engine_command(runtime, backend, model_dev, task, prompt_dev, budget, max_to
             # the tools' path and the libraries' dir (launch_env) differ, and the Snapdragon
             # file is told to stay on the CPU.
             tool_dir = f"{engine_dir}/bin"
-            stay = SNAPDRAGON_CPU_FLAGS if engine_dir.endswith("-snapdragon") else ""
+            log, stay = (SNAPDRAGON_CPU_LOG, SNAPDRAGON_CPU_FLAGS) if engine_dir.endswith("-snapdragon") else ("", "")
             if task.startswith("native-benchmark-"):
-                return (f"{tool_dir}/llama-bench -m {model_dev} -t 4 {llama_bench_counts(task, bench_phase)} "
+                return (f"{tool_dir}/llama-bench -m {model_dev} {cpu_threads} {llama_bench_counts(task, bench_phase)} "
                         f"-o json{stay}"), "llama-bench", parsers.LLAMA_BENCH_SAMPLER, llama_bench_context(task, bench_phase)
-            think = f" {LLAMA_THINKING_OFF_FLAGS}" if llama_thinking_off(model_dev) else ""
-            return (f"{tool_dir}/llama-cli -m {model_dev} -t 4 -c {ctx} -f {prompt_dev} "
-                    f"-n {max_tokens or budget} --temp 0 --top-p 1 -st{think}{stay}"), \
+            if two_pass:
+                return llama_two_pass_command(tool_dir, cpu_flags + log + stay, prompt_dev, model_dev, backend), \
+                    "llama-server", sampler, ctx
+            think = f" {llama_thinking_flags(thinking(model_dev))}".rstrip()
+            return (f"{tool_dir}/llama-cli -m {model_dev} {cpu_threads} -c {ctx} -f {prompt_dev} "
+                    f"-n {max_tokens or budget} --temp 0 --top-p 1 -st{think}{log}{stay}"), \
                 "llama-cli", "greedy", ctx
         if engine_dir:
-            # Side build, the wrapper's defaults (SIDE_THREADS above). -lv 4 comes before
+            # Side build, the wrapper's defaults (script_settings). -lv 4 comes before
             # --device: b11469's llama-cli logs errors only by default, ggml / llama INFO lines
             # sit at verbosity 4 in its logger (common_log_get_verbosity: INFO -> TRACE), and
             # it loads the backends while it parses --device, so the registry lines need the
@@ -1637,27 +1875,35 @@ def engine_command(runtime, backend, model_dev, task, prompt_dev, budget, max_to
             # printed none of the device lines). llama-bench silences llama's log whatever
             # its flags: its records carry the JSON's devices / backends fields instead.
             tool_dir, device = f"{engine_dir}/bin", LLAMA_DEVICES[backend]
+            threads = side_threads or script_settings(engine_dir)["threads"]
             if task.startswith("native-benchmark-"):
                 ub = f" -ub {SIDE_UBATCH}" if backend == "npu" else ""
-                return (f"{tool_dir}/llama-bench -m {model_dev} -t {SIDE_THREADS} "
+                return (f"{tool_dir}/llama-bench -m {model_dev} -t {threads} "
                         f"{llama_bench_counts(task, bench_phase)} -o json -ngl 99{ub} --device {device}"), \
                     "llama-bench", parsers.LLAMA_BENCH_SAMPLER, llama_bench_context(task, bench_phase)
-            flags =f" {SNAPDRAGON_CHAT_FLAGS}" if SNAPDRAGON_CHAT_FLAGS else ""
-            think = f" {LLAMA_THINKING_OFF_FLAGS}" if llama_thinking_off(model_dev) else ""
-            return (f"{tool_dir}/{SNAPDRAGON_CHAT_TOOL} -lv 4{flags} -m {model_dev} -t {SIDE_THREADS} "
+            flags = f" {SNAPDRAGON_CHAT_FLAGS}" if SNAPDRAGON_CHAT_FLAGS else ""
+            if two_pass:
+                return llama_two_pass_command(
+                    tool_dir, f"-lv 4{flags} -m {model_dev} -t {threads} -c {ctx} -n {max_tokens or budget} "
+                    f"{pick} -ngl 99 -fa on -ub {SIDE_UBATCH} --device {device}",
+                    prompt_dev, model_dev, backend), "llama-server", sampler, ctx
+            think = f" {llama_thinking_flags(thinking(model_dev))}".rstrip()
+            return (f"{tool_dir}/{SNAPDRAGON_CHAT_TOOL} -lv 4{flags} -m {model_dev} -t {threads} "
                     f"-c {ctx} -f {prompt_dev} -n {max_tokens or budget} --temp 0 --top-p 1 -st{think} "
                     f"-ngl 99 -fa on -ub {SIDE_UBATCH} --device {device}"), SNAPDRAGON_CHAT_TOOL, "greedy", ctx
         if task.startswith("native-benchmark-"):
-            return (f"./llama-bench -m {model_dev} -t 4 {llama_bench_counts(task, bench_phase)} -o json"), \
+            return (f"./llama-bench -m {model_dev} {cpu_threads} {llama_bench_counts(task, bench_phase)} -o json"), \
                 "llama-bench", parsers.LLAMA_BENCH_SAMPLER, llama_bench_context(task, bench_phase)
+        if two_pass:
+            return llama_two_pass_command(DEV_DIR, cpu_flags, prompt_dev, model_dev, backend), "llama-server", sampler, ctx
         # -st (single-turn): b8999's llama-cli REJECTS --no-conversation ("not
         # supported") and then loops forever echoing "> " on stdin EOF —
         # measured as a silent 1800 s hang. Single-turn chat runs the template
         # once and exits; the model's template defaults apply (Qwen3: thinking
-        # ON), Gemma 4 with thinking off (LLAMA_THINKING_OFF_FLAGS), disclosed
+        # ON), the models of THINKING with their setting said aloud, disclosed
         # via conditions.chatMode / thinking.
-        think = f" {LLAMA_THINKING_OFF_FLAGS}" if llama_thinking_off(model_dev) else ""
-        return (f"./llama-cli -m {model_dev} -t 4 -c {ctx} -f {prompt_dev} "
+        think = f" {llama_thinking_flags(thinking(model_dev))}".rstrip()
+        return (f"./llama-cli -m {model_dev} {cpu_threads} -c {ctx} -f {prompt_dev} "
                 f"-n {max_tokens or budget} --temp 0 --top-p 1 -st{think}"), \
             "llama-cli", "greedy", ctx
     if runtime == "executorch":
@@ -1670,6 +1916,7 @@ def engine_command(runtime, backend, model_dev, task, prompt_dev, budget, max_to
         # gemma4_e2e_runner takes the unrendered prompt as --prompt and applies its own
         # turn template.
         runner = parsers.executorch_runner_for(model_dev)
+        threads = executorch_threads_flag(backend)
         if runner is None:
             raise SystemExit(f"executorch: no runner for {os.path.basename(model_dev)} "
                              "(parsers.executorch_runner_for knows Qwen 3 and Gemma 4)")
@@ -1685,16 +1932,16 @@ def engine_command(runtime, backend, model_dev, task, prompt_dev, budget, max_to
             binname = executorch_binname(backend, parsers.EXECUTORCH_NATIVE_RUNNER, engine_build)
             tokenizer_dev, _ = executorch_device_paths(model_dev, task)
             inner = (f"exec ./{binname} --model_path={model_dev} --tokenizer_path={tokenizer_dev} "
-                     f"--prefill_tokens={p} --decode_tokens={d} 2>{EXECUTORCH_STDERR}")
+                     f"--prefill_tokens={p} --decode_tokens={d}{threads} 2>{EXECUTORCH_STDERR}")
             return f"sh -c {shlex.quote(inner)}", binname, parsers.EXECUTORCH_NATIVE_SAMPLER, \
                 context_tokens or "export-fixed"
-        binname = executorch_binname(backend, runner, engine_build)
+        binname = executorch_binname(backend, parsers.EXECUTORCH_PASS_PROGRAMS[runner] if two_pass else runner, engine_build)
         tokenizer_dev, rendered_dev = executorch_device_paths(model_dev, task)
         prompt_arg = (f"--prompt_file={rendered_dev}" if runner == "llama_main"
                       else f'--prompt="$(cat {prompt_dev})"')
         inner = (f"exec ./{binname} --model_path={model_dev} --tokenizer_path={tokenizer_dev} "
-                 f"{prompt_arg} --temperature=0 --max_new_tokens={max_tokens or budget} "
-                 f"2>{EXECUTORCH_STDERR}")
+                 f"{prompt_arg} --temperature=0 --max_new_tokens={max_tokens or budget}{threads}"
+                 f"{own_pass_flags(runtime, backend) if two_pass else ''} 2>{EXECUTORCH_STDERR}")
         return f"sh -c {shlex.quote(inner)}", binname, parsers.EXECUTORCH_SAMPLER, \
             context_tokens or "export-fixed"
     if runtime == "onnxruntime-genai":
@@ -1708,26 +1955,57 @@ def engine_command(runtime, backend, model_dev, task, prompt_dev, budget, max_to
             # model_benchmark_sha256): P token ids drawn in [0, 99] (--use_random_tokens, no text,
             # no tokenizer, no earlier model run) appended in one AppendTokenSequences call, then
             # GenerateNextToken until P + D tokens with min_length = P + D, so EOS cannot end the
-            # decode; one measured iteration per process, no warmup (the Android regime: every
-            # run cold); -ml = the KV allocation every ORT row pins. The sampler is the folder's
+            # decode; one measured iteration per process, after no warmup, or after one (regime
+            # "warm", -w 1: benchmark/c/main.cpp runs the same ids and the same number of tokens
+            # on a generator of its own); -ml = the KV allocation every ORT row pins. The sampler is the folder's
             # genai_config.json search block (the tool sets only max_length / min_length).
             p, d = task[len("native-benchmark-"):].split("x")
             core = (f"{ORTGENAI_DIR}/model_benchmark -i {model_dev} -e cpu -l {p} --use_random_tokens "
-                    f"-g {d} -r 1 -w 0 -ml {context_tokens}")
-            return core, "ortgenai/model_benchmark", "genai_config.json search (model_benchmark sets none)", \
+                    f"-g {d} -r 1 -w {int(regime == 'warm')} -ml {context_tokens}")
+            return core, f"{ORTGENAI_FOLDER}/model_benchmark", "genai_config.json search (model_benchmark sets none)", \
                 context_tokens
         # the tool by absolute path (run_once's mksh note), its env from launch_env;
         # ortgenai_run applies the folder's chat_template.jinja, greedy, no min_length
         core = (f"{ORTGENAI_DIR}/ortgenai_run -i {model_dev} --prompt_file {prompt_dev} "
-                f"-g {max_tokens or budget} -ml {context_tokens}")
-        return core, "ortgenai/ortgenai_run", "greedy", context_tokens
+                f"-g {max_tokens or budget} -ml {context_tokens}"
+                + (own_pass_flags(runtime, backend) if two_pass else ""))
+        return core, f"{ORTGENAI_FOLDER}/ortgenai_run", "greedy", context_tokens
     raise SystemExit(f"unknown android runtime {runtime!r}")
+
+
+def executorch_threads_flag(backend):
+    """The thread count every ExecuTorch runner gets on the CPU (phone_settings.THREADS), with the space before it."""
+    count = phone_settings.threads("executorch", backend)
+    return f" --cpu_threads={count}" if count else ""
 
 
 def executorch_binname(backend, runner, tag=None):
     """executorch-<tag>[-<backend>]/<runner>, relative to DEV_DIR (and to ANDROID_BIN_DIR).
     tag: a build label (cells engine-build= / --engine-build), else EXECUTORCH_TAG."""
     return f"executorch-{tag or EXECUTORCH_TAG}{'' if backend == 'xnnpack' else '-' + backend}/{runner}"
+
+
+def tool_in_own_folder(runtime, model_id, task, opts):
+    """The path on the phone of the tool that a cells row launches from a folder laid there for it: a side build's
+    (engine-build=), an ExecuTorch runner, ONNX Runtime GenAI's. None for a row of the flat build in DEV_DIR, and for one
+    that engine_command refuses before any launch."""
+    native, tag = task.startswith("native-benchmark-"), opts.get("engine-build")
+    if runtime == "executorch":
+        runner = parsers.executorch_runner_for(opts.get("file") or model_id)
+        if native:      # forced counts run et_native_bench over llama_main's parts, Qwen 3 only
+            runner = parsers.EXECUTORCH_NATIVE_RUNNER if runner == "llama_main" else None
+        elif runner and counts_second_pass(runtime, task):
+            runner = parsers.EXECUTORCH_PASS_PROGRAMS[runner]
+        return f"{DEV_DIR}/{executorch_binname(opts.get('backend', 'xnnpack'), runner, tag)}" if runner else None
+    if runtime == "onnxruntime-genai":
+        return f"{ORTGENAI_DIR}/{'model_benchmark' if native else 'ortgenai_run'}"
+    if not tag:
+        return None
+    if runtime == "litert-lm":
+        return f"{ENGINES_DIR}/{tag}/{LITERT_NPU_TOOL}"
+    # a text task's two passes run in llama-server (counts_second_pass)
+    tool = "llama-bench" if native else "llama-server" if counts_second_pass(runtime, task) else "llama-cli"
+    return f"{ENGINES_DIR}/{tag}/{SIDE_DIRS['llama.cpp'][0]}/{tool}"
 
 
 def executorch_device_paths(model_dev, task):
@@ -1771,19 +2049,29 @@ def executorch_stderr(serial):
                serial, retries=1)
 
 
-def executorch_fields(console, et, budget, declared_context):
-    """One executorch launch's console (run_once's, with the runner's stderr appended after
-    ===ENGINE_STDERR===) -> parsers.executorch_record_fields."""
+def executorch_streams(console):
+    """The runner's (stdout, stderr) out of a launch's console (executorch_fields)."""
     engine = console.split("===ENGINE_OUTPUT===\n", 1)[-1]
     stdout, _, stderr = engine.partition("\n===ENGINE_STDERR===\n")
-    stdout = stdout[:stdout.rfind("EXIT_CODE=")] if "EXIT_CODE=" in stdout else stdout
+    return stdout[:stdout.rfind("EXIT_CODE=")] if "EXIT_CODE=" in stdout else stdout, stderr
+
+
+def executorch_fields(console, et, budget, declared_context, cpu_threads=None):
+    """One executorch launch's console (run_once's, with the runner's stderr appended after
+    ===ENGINE_STDERR===) -> parsers.executorch_record_fields. cpu_threads = the count its command asked for."""
+    stdout, stderr = executorch_streams(console)
     if et["runner"] == parsers.EXECUTORCH_NATIVE_RUNNER:
         parsed = parsers.parse_et_native_bench(stdout, stderr, *et["native"])
     elif et["runner"] == "llama_main":
         parsed = parsers.parse_executorch(stdout, stderr, et["promptText"])
     else:
         parsed = parsers.parse_gemma4_runner(stdout, stderr)
-    return parsers.executorch_record_fields(parsed, et, budget, declared_context)
+    fields = parsers.executorch_record_fields(parsed, et, budget, declared_context, cpu_threads)
+    if et["runner"] == "llama_main":
+        first_word = start_to_first_word(console, "executorch")
+        fields["metrics"].update({k: v for k, v in first_word.items() if k == "startToFirstWordMS"})
+        fields["conditions"].update({k: v for k, v in first_word.items() if k == "startToFirstWordBasis"})
+    return fields
 
 
 def dry_run(args, arm, engine_dir):
@@ -1814,9 +2102,11 @@ def dry_run(args, arm, engine_dir):
     cmd, binname, sampler, _ = engine_command(args.runtime, args.backend, model_cmd, args.task, prompt_dev,
                                               budget, args.max_tokens, args.context_tokens,
                                               engine_dir=engine_dir, ynnpack=args.ynnpack,
-                                              engine_build=args.engine_build, regime=args.regime)
-    affinity = f"taskset {CPU_MASK} " if CPU_MASK else ""
-    env = launch_env(engine_dir, args.backend, args.runtime)
+                                              engine_build=args.engine_build, regime=args.regime,
+                                              two_pass=counts_second_pass(args.runtime, args.task), ubatch=args.ubatch)
+    mask = phone_settings.cpu_mask(args.runtime, phone_settings.phone_of(args.serial), CPU_MASK)
+    affinity = f"taskset {mask} " if mask else ""
+    env = launch_env(engine_dir, args.backend, args.runtime, phone_settings.phone_of(args.serial))
 
     def shell(command):
         return f"cd {start_dir(env)} && {env} {affinity}{command} >{DEV_DIR}/run_out.txt 2>&1 </dev/null"
@@ -1827,13 +2117,15 @@ def dry_run(args, arm, engine_dir):
         launches = [{"phase": phase, "command": shell(engine_command(
             args.runtime, args.backend, model_cmd, args.task, prompt_dev, budget, args.max_tokens,
             args.context_tokens, engine_dir=engine_dir, ynnpack=args.ynnpack, engine_build=args.engine_build,
-            bench_phase=phase)[0])} for phase in LLAMA_BENCH_PHASES]
+            bench_phase=phase, ubatch=args.ubatch)[0])} for phase in LLAMA_BENCH_PHASES]
     plan.update(command=launches[0]["command"] if launches else shell(cmd),
                 binary=(side_path(engine_dir, SIDE_DIRS[args.runtime][0], binname) if engine_dir
                         else f"{DEV_DIR}/{binname}"), sampler=sampler)
     if args.regime == "warm":
         # main() records iteration WARM_ITERATIONS of the one launch, iteration 1 as its warmup
         plan.update(regime="warm", iterations=WARM_ITERATIONS)
+    if counts_second_pass(args.runtime, args.task):
+        plan.update(passes=2, restBetweenPassesSeconds=second_pass_rest(args.runtime, args.backend, args.engine_build))
     if launches:
         plan.update(launches=launches, launchCooldownSeconds=args.launch_cooldown)
     if args.runtime == "executorch":
@@ -1853,7 +2145,7 @@ def dry_run(args, arm, engine_dir):
     return 0
 
 
-def launch_env(engine_dir=None, backend=None, runtime="llama.cpp"):
+def launch_env(engine_dir=None, backend=None, runtime="llama.cpp", phone=None):
     """The env assignments in front of the engine command. The flat {DEV_DIR} build finds
     its shared libs in the cwd. A llama.cpp side build gets its own lib/ for them and for
     the Hexagon session's DSP libs, and the wrapper's Hexagon settings, in the official
@@ -1880,13 +2172,17 @@ def launch_env(engine_dir=None, backend=None, runtime="llama.cpp"):
                 f'ADSP_LIBRARY_PATH="{engine_dir}/dsp;/system/lib/rfsa/adsp;/vendor/lib/rfsa/adsp;/dsp"')
     if not backend:
         # a llama.cpp CPU side build: its own lib/, no device settings; the Snapdragon file loads the Hexagon backend at its
-        # start whatever runs where, and looks for the DSP's library here
-        return f"LD_LIBRARY_PATH={engine_dir}/lib" + (f" ADSP_LIBRARY_PATH={engine_dir}/lib" if engine_dir.endswith("-snapdragon")
-                                                       else "")
+        # start whatever runs where, and looks for the DSP's library here. It is linked to libOpenCL.so, which some phones have in
+        # a folder that a shell's program does not search (phone_settings.library_folder)
+        if not engine_dir.endswith("-snapdragon"):
+            return f"LD_LIBRARY_PATH={engine_dir}/lib"
+        more = phone_settings.library_folder(phone)
+        return f"LD_LIBRARY_PATH={engine_dir}/lib{more and ':' + more} ADSP_LIBRARY_PATH={engine_dir}/lib"
     env = f"LD_LIBRARY_PATH={engine_dir}/lib ADSP_LIBRARY_PATH={engine_dir}/lib"
     if backend == "npu":
         env += f" GGML_HEXAGON_DEVICES={LLAMA_DEVICES[backend]}"
-    return env + f" GGML_HEXAGON_OPPOLL=1 GGML_OPENCL_KERNEL_CACHE_DIR={engine_dir}/clcache"
+    poll = script_settings(engine_dir)["GGML_HEXAGON_OPPOLL"]
+    return env + (f" GGML_HEXAGON_OPPOLL={poll}" if poll is not None else "") + f" GGML_OPENCL_KERNEL_CACHE_DIR={engine_dir}/clcache"
 
 
 def start_dir(env):
@@ -1894,7 +2190,7 @@ def start_dir(env):
     compute parts (libggml-<backend>-*.so) from the tool's folder and from the current one, never from LD_LIBRARY_PATH:
     started from {DEV_DIR}, a side build ran the flat build's CPU part under its own name (S26, 2026-12-23). A plain
     release has them in lib/. The Snapdragon file has its backends linked in; it is started from bin/, which holds none."""
-    own = re.match(rf"LD_LIBRARY_PATH=({re.escape(ENGINES_DIR)}/[^/\s]+)/lib(?=\s|$)", env)
+    own = re.match(rf"LD_LIBRARY_PATH=({re.escape(ENGINES_DIR)}/[^/\s]+)/lib(?=[:\s]|$)", env)
     if not own:
         return DEV_DIR
     return own[1] + ("/bin" if own[1].endswith("-snapdragon") else "/lib")
@@ -1922,12 +2218,12 @@ def sampler_shell(cmd, binname, output_file, env="LD_LIBRARY_PATH=.", taskset_pr
     # (LiteRT-LM sets its own affinity, 4-8 on the Pixel 8a's Tensor G3)
     rss_command = "grep -E 'VmRSS|VmHWM|Cpus_allowed_list'"
     # cpu-cap-rule: each policy's hardware maximum and CPUs once, then every
-    # policy's scaling_max_freq at launch and on each tick, printed when it
-    # changes (read is a builtin: no process per tick)
+    # policy's scaling_max_freq at launch and on each tick, printed with its time
+    # when it changes (read is a builtin: no process per tick)
     cpu_head = ("for p in " + CPUFREQ + "/policy*; do h=; r=; read h <$p/cpuinfo_max_freq; "
                 "read r <$p/related_cpus; echo \"CPUPOLICY ${p##*/} ${h:--} $r\"; done; ")
     cpu_tick = ("c=CPUMAX; for f in " + CPUFREQ + "/policy*/scaling_max_freq; do m=; read m <$f; "
-                "c=\"$c ${m:--}\"; done; [ \"$c\" = \"$pc\" ] || echo \"$c\"; pc=$c; ")
+                "c=\"$c ${m:--}\"; done; [ \"$c\" = \"$pc\" ] || { echo \"$c\"; echo \"CPUTIME $EPOCHREALTIME\"; }; pc=$c; ")
     # engine sockets: every socket fd of the engine, classified once when first seen
     # against the engine's own /proc/<pid>/net tables (unix, else inet, else other);
     # one ls per tick, the rest are builtins until a new socket appears
@@ -1936,18 +2232,29 @@ def sampler_shell(cmd, binname, output_file, env="LD_LIBRARY_PATH=.", taskset_pr
                  "if grep -qE \" $i( |\\$)\" /proc/$epid/net/unix 2>/dev/null; then k=unix; "
                  "elif cat /proc/$epid/net/tcp /proc/$epid/net/tcp6 /proc/$epid/net/udp /proc/$epid/net/udp6 "
                  "2>/dev/null | grep -qE \" $i( |\\$)\"; then k=inet; fi; echo \"SOCKET $i $k\";; esac;; esac; done; ")
+    # llama.cpp only: which CPU part the process has loaded (parsers.llama_launch_parts), looked up in its memory map
+    # until two looks agree, since llama.cpp tries several files first; llama-cli prints no such line
+    part_head = part_tick = ""
+    if binname.startswith("llama-"):
+        part_head = "bk=; pk=; "
+        part_tick = ("[ -n \"$bk\" ] && [ \"$bk\" = \"$pk\" ] || { pk=$bk; bk=; "
+                     "for l in $(grep -o '/[^ ]*libggml-cpu[^ ]*' /proc/$epid/maps 2>/dev/null); do "
+                     "case \" $bk\" in *\" $l \"*) ;; *) bk=\"$bk$l \";; esac; done; "
+                     "[ -z \"$bk\" ] || [ \"$bk\" = \"$pk\" ] || echo \"CPUPART $bk\"; }; ")
     return (f"cd {start_dir(env)} && {env} {taskset_prefix}{timeout_prefix}{cmd} "
             f">{output_file} 2>&1 </dev/null & pid=$!; " + cpu_head + cpu_tick +
             f"sleep 1; epid=$(pgrep -n -f {binname}); [ -z \"$epid\" ] && epid=$pid; "
-            "sk=; while kill -0 $pid 2>/dev/null; do "
+            f"sk=; {part_head}while kill -0 $pid 2>/dev/null; do {part_tick}"
             f"{rss_command} /proc/$epid/status 2>/dev/null; " + (sock_tick if sockets else "") + cpu_tick
             + "sleep 0.5; done; "
             f"wait $pid; ec=$?; echo ===ENGINE_OUTPUT===; cat {output_file}; echo EXIT_CODE=$ec")
 
 
-def run_once(cmd, binname, serial, timeout, env="LD_LIBRARY_PATH=.", sockets=False):
-    """One engine process with an RSS sampler wrapped around it on-device (sampler_shell)."""
-    taskset_prefix = f"taskset {CPU_MASK} " if CPU_MASK else ""
+def run_once(cmd, binname, serial, timeout, env="LD_LIBRARY_PATH=.", sockets=False, mask=None):
+    """One engine process with an RSS sampler wrapped around it on-device (sampler_shell). mask = this launch's CPU mask
+    ("" = none), CPU_MASK when not given."""
+    mask = CPU_MASK if mask is None else mask
+    taskset_prefix = f"taskset {mask} " if mask else ""
     output_file = f"{DEV_DIR}/run_out_{uuid.uuid4().hex}.txt" if STRICT_SMOKE else f"{DEV_DIR}/run_out.txt"
     timeout_prefix = ""
     if os.environ.get("BENCH_SESSION_DEADLINE"):
@@ -1969,8 +2276,11 @@ def run_once(cmd, binname, serial, timeout, env="LD_LIBRARY_PATH=.", sockets=Fal
         if isinstance(exc, subprocess.TimeoutExpired):
             # ending adb leaves the engine on the phone: on 2026-12-19 four hung launches stayed there,
             # their memory taken, under the launches after them. [x]... : not this pkill's own shell.
+            end = f"pkill -9 -f '[{binname[0]}]{binname[1:]} '"
+            if binname == "llama-server":   # the script around it may be asleep between the passes: it stops its server and tidies up
+                end = f"pkill -TERM -f '[{TWO_PASS_SCRIPT[0]}]{TWO_PASS_SCRIPT[1:]} '; {end}"
             try:
-                adb(["shell", f"pkill -9 -f '[{binname[0]}]{binname[1:]} '"], serial, timeout=30, retries=1)
+                adb(["shell", end], serial, timeout=30, retries=1)
             except (subprocess.SubprocessError, OSError):
                 pass  # nothing matched, or the phone is gone
         if not STRICT_SMOKE:
@@ -2033,16 +2343,26 @@ def cpu_policies(serial):
     return policies
 
 
-def wait_cpu_uncapped(serial, out_dir):
-    """cpu-cap-rule, before a launch: wait up to CPUCAP_WAIT s (10 s polls) until every
-    policy's scaling_max_freq is back at its cpuinfo_max_freq. -> True when the wait ran
-    out: the launch runs anyway, flagged cpu-capped-at-start, with one line in
+def clock_limits(backend, asked=None):
+    """(the longest wait before a launch in seconds, the share of its maximum at which a clock ceiling counts as back) for
+    wait_cpu_uncapped. A CPU arm: phone_settings.CLOCK_WAIT, or `asked` (--clock-wait), and CLOCK_BACK; a GPU or NPU arm:
+    CPUCAP_WAIT and the whole of it. CPUCAP_WAIT in the environment is the longest wait of both."""
+    if not phone_settings.on_cpu(backend):
+        return CPUCAP_WAIT, 1.0
+    limit = phone_settings.CLOCK_WAIT if asked is None else asked
+    return CPUCAP_WAIT if "CPUCAP_WAIT" in os.environ else limit, phone_settings.CLOCK_BACK
+
+
+def wait_cpu_uncapped(serial, out_dir, limit=CPUCAP_WAIT, back=1.0):
+    """cpu-cap-rule, before a launch: wait up to `limit` s (10 s polls) until every
+    policy's scaling_max_freq is back at the share `back` of its cpuinfo_max_freq. -> True when the
+    wait ran out: the launch runs anyway, flagged cpu-capped-at-start, with one line in
     THERMAL_GATE.txt beside the thermal gate's (the job's SESSION.json lists that file)."""
     t0 = time.time()
-    deadline = min(t0 + CPUCAP_WAIT, float(os.environ.get("BENCH_SESSION_DEADLINE", "inf")))
+    deadline = min(t0 + limit, float(os.environ.get("BENCH_SESSION_DEADLINE", "inf")))
     while True:
         capped = {name: p for name, p in cpu_policies(serial).items()
-                  if p["max"] is not None and p["max"] < p["hw"]}
+                  if p["max"] is not None and p["max"] < back * p["hw"]}
         if not capped:
             return False
         caps = ", ".join(f"{name} {mhz(p['max'])}/{mhz(p['hw'])} MHz" for name, p in sorted(capped.items()))
@@ -2106,6 +2426,131 @@ def cpu_reads(console):
     return policies, maxes, allowed
 
 
+def cpu_timeline(console):
+    """[(epoch seconds, {policy: scaling_max_freq kHz})] of one launch, a step at every change the sampler saw (its
+    CPUMAX lines and the CPUTIME after each); [] for a console without the times."""
+    order, steps, now = [], [], None
+    for line in console.split("===ENGINE_OUTPUT===", 1)[0].splitlines():
+        parts = line.split()
+        if parts[:1] == ["CPUPOLICY"] and len(parts) >= 3:
+            order.append(parts[1])
+        elif parts[:1] == ["CPUMAX"] and len(parts) == len(order) + 1:
+            now = {name: khz(value) for name, value in zip(order, parts[1:]) if khz(value) is not None}
+        elif parts[:1] == ["CPUTIME"] and len(parts) == 2 and now:
+            steps.append((float(parts[1]), now))
+    return steps
+
+
+def pass_cpu_conditions(console, start, end, mask=None):
+    """cpu-cap-rule for one pass of a launch -> (conditions, capped), as cpu_conditions gives them for the launch, from the
+    ceilings in force between start and end (cpu_timeline); conditions.cpuMaxFreqPassMHz has cpuMaxFreqMHz's fields and
+    "mean", the mean over the pass's time. ({}, None) when the pass's times or the steps' are missing."""
+    steps = cpu_timeline(console)
+    if not steps or start is None or end is None or end <= start:
+        return {}, None
+    first = ([now for t, now in steps if t <= start] or [steps[0][1]])[-1]
+    course = [(start, first)] + [(t, now) for t, now in steps if start < t < end]
+    policies, _, allowed = cpu_reads(console)
+    maxes = {name: [now[name] for _, now in course if name in now] for name in policies}
+    conditions, capped = cpu_caps(policies, maxes, allowed, mask)
+    freq = conditions.get("cpuMaxFreqMHz", {})
+    until = [t for t, _ in course[1:]] + [end]
+    for name in freq:
+        freq[name]["mean"] = mhz(sum((b - a) * now.get(name, maxes[name][0]) for (a, now), b in zip(course, until))
+                                 / (end - start))
+    return ({"cpuMaxFreqPassMHz": freq} if freq else {}), capped
+
+
+def start_to_first_word(console, runtime):
+    """"Start to first word" of one launch, loading inside -> {"startToFirstWordMS", "startToFirstWordBasis"}, by the phone's
+    wall clock from the start of the engine's program; {} where the log does not say it. llama.cpp in two passes: the first
+    visible text of pass 1 at the client. LiteRT-LM (from v0.21.0), ExecuTorch and ONNX Runtime GenAI in two passes: the engine's
+    first token, which is one or two reply steps earlier where a reply opens with a thinking tag."""
+    if runtime == "llama.cpp":
+        launch = parsers.parse_llama_two_pass(console)[1]
+        start, first, basis = launch["startedAt"], launch["firstWordAt"], "first visible text at the client"
+    else:
+        steps = cpu_timeline(console)  # the launch sampler's first line, written as the engine's program starts
+        start, basis = (steps[0][0] if steps else None), "the engine's first token"
+        if runtime == "litert-lm":
+            first = parsers.litert_first_token_at(console)
+        else:
+            ms = re.search(r'"first_token_ms":\s*(\d{13})\b', console) if runtime == "executorch" else None
+            first = int(ms[1]) / 1000 if ms else parsers.own_pass_first_token_at(console)
+    if start is None or first is None or first < start:
+        return {}
+    return {"startToFirstWordMS": round((first - start) * 1000, 1), "startToFirstWordBasis": basis}
+
+
+def two_pass_launch(console, runtime, context_tokens, budget, rest, mask=None, count=None, et=None, sent=None):
+    """A text launch of two passes (counts_second_pass) -> (passes, checks): passes = {"metrics", "conditions", "reply",
+    "capped", "flags"} of each, in order, count (PASSES) at least; checks = the launch's flags. context_tokens = the context the command asked
+    for, None where it asked for none (the NPU). Read by main() and by android/ddp/record.py.
+
+    conditions of a pass: countedPass (2: the pass of the launch a number reads), restBeforeSecondPassSeconds (asked) and,
+    on every later pass, restBeforePassSeconds (from the engine's own times), loadSeconds, passStartedAt and
+    pass_cpu_conditions'. A pass that did not come keeps an empty place: its record says what is missing, and nothing is
+    filled from the other. A pass after the counted one (a trial's) carries a flag that keeps it out of every number.
+    sent = the computer's time when it sent the launch: passStartedAt is then by its clock, as the record's timestamp is. A phone's own
+    can be months off (a Pixel 8a's: 271 days, seen 2026-12-23).
+    et = parsers.executorch_inputs' of an executorch launch. "read" of a pass = what the reader of the bench's own programs
+    gives beside that (own_pass_results), {} for the other engines."""
+    count, read = count or PASSES, []
+    if not isinstance(context_tokens, int):     # a word (bundle-default, export-fixed): the command named no length
+        context_tokens = None
+    if runtime == "llama.cpp" or runtime in OWN_PASS_RUNTIMES:
+        metrics, checks, read, launch = (
+            parsers.llama_two_pass_results(console, context_tokens, budget, count) if runtime == "llama.cpp"
+            else own_pass_results(console, runtime, context_tokens, budget, count, et))
+        times, replies = [(p["startedAt"], p["endedAt"]) for p in read], [p["reply"] for p in read]
+        load = (launch["readyAt"] - launch["startedAt"]
+                if None not in (launch["readyAt"], launch["startedAt"]) else None)
+    else:
+        metrics, checks = parsers.context_prompt_results(console, context_tokens, budget, passes=count)
+        times, load = parsers.litert_pass_times(console), parsers.litert_load_seconds(console)
+        replies = parsers.litert_replies(console)
+    written = [m["generatedTokenCount"] for m in metrics[:2] if m.get("generatedTokenCount") is not None]
+    if written and max(written) - min(written) > 1:     # one more or less: some engines count the steps after the first token
+        checks["protocolFlags"].append("reply-tokens-differ-between-passes")
+    began = cpu_timeline(console) if sent is not None else []       # the sampler's first line: the launch, by the phone's clock
+    ahead = began[0][0] - sent if began else 0
+    passes = []
+    for n in range(max(count, len(metrics))):
+        start, end = times[n] if n < len(times) else (None, None)
+        one = {"countedPass": 2, "restBeforeSecondPassSeconds": rest}
+        if load is not None:
+            one["loadSeconds"] = round(load, 3)
+        if start is not None:
+            one["passStartedAt"] = (datetime.datetime.fromtimestamp(start - ahead, datetime.timezone.utc)
+                                    .strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z")
+        if n and start is not None and times[n - 1][1] is not None:
+            one["restBeforePassSeconds"] = round(start - times[n - 1][1], 1)
+            if abs(start - times[n - 1][1] - rest) > REST_TOLERANCE:
+                checks["protocolFlags"].append("rest-between-passes-not-kept")
+        cpu, capped = pass_cpu_conditions(console, start, end, mask)
+        own = read[n] if n < len(read) and runtime in OWN_PASS_RUNTIMES else {}
+        if "report" in own:  # every value of the pass's ORTGENAI line
+            one["engineReport"] = own["report"]
+        if own.get("questionToFirstTokenMS") is not None and n < len(metrics) and metrics[n]:
+            metrics[n]["questionToFirstTokenMS"] = own["questionToFirstTokenMS"]    # with what the engine does before its own clock starts
+        passes.append({"metrics": metrics[n] if n < len(metrics) else {}, "conditions": {**one, **cpu}, "read": own,
+                       "reply": replies[n] if n < len(replies) else "", "capped": capped,
+                       "flags": [f"pass-{n + 1}-not-counted"] if n > 1 else []})
+    if passes[0]["metrics"]:
+        first_word = start_to_first_word(console, runtime)
+        passes[0]["metrics"].update({k: v for k, v in first_word.items() if k == "startToFirstWordMS"})
+        passes[0]["conditions"].update({k: v for k, v in first_word.items() if k == "startToFirstWordBasis"})
+    return passes, checks
+
+
+def pass_cpu_flags(one, launch_flags):
+    """cpu-cap-rule's flags of one pass (two_pass_launch): cpu-capped by the ceilings of that pass, the launch's where they
+    were not read; the start gate's flag is the launch's."""
+    if one["capped"] is None:
+        return launch_flags
+    return (["cpu-capped"] if one["capped"] else []) + [flag for flag in launch_flags if flag != "cpu-capped"]
+
+
 def cpu_conditions(console, mask=None):
     """cpu-cap-rule for one launch -> (conditions, capped). mask = the launch's CPU mask
     (hex, "" = none; CPU_MASK when not given: a DDP job names its own, android/ddp/record.py).
@@ -2119,7 +2564,11 @@ def cpu_conditions(console, mask=None):
     policies of the engine's CPUs whose min sat below hw: the engine's CPUs are every
     Cpus_allowed_list it was read with (LiteRT-LM widens its own affinity mid-launch),
     else the launch mask, else every CPU."""
-    policies, maxes, allowed = cpu_reads(console)
+    return cpu_caps(*cpu_reads(console), mask)
+
+
+def cpu_caps(policies, maxes, allowed, mask=None):
+    """cpu_conditions of cpu_reads' three."""
     freq = {name: {"min": mhz(min(maxes[name])), "start": mhz(maxes[name][0]),
                    "hw": mhz(p["hw"]), "cpus": cpu_list(p["cpus"])}
             for name, p in policies.items() if p["hw"] is not None and maxes.get(name)}
@@ -2217,6 +2666,9 @@ def main():
     ap.add_argument("--runs", type=int, default=3)
     ap.add_argument("--max-tokens", type=int, default=None)
     ap.add_argument("--context-tokens", type=int, default=None)
+    ap.add_argument("--ubatch", type=int, default=None,
+                    help="llama.cpp on the CPU, the plain Android file: -ub, the prompt tokens of one step (cells ubatch=); "
+                         "without it the engine's own 512")
     ap.add_argument("--out", required=True)
     ap.add_argument("--serial", default=None)
     ap.add_argument("--first-ever", action="store_true",
@@ -2233,6 +2685,9 @@ def main():
                     help="the second launch of a llama-bench run starts with the phone's battery at this many degrees C or "
                          "less (device_probe.battery_wait), else the run ends without a record (exit 6); the campaign "
                          "runner, which passes it, looks before the first")
+    ap.add_argument("--clock-wait", type=int, default=None,
+                    help="a CPU arm: the longest wait before a launch for the clock ceilings to come back, in seconds "
+                         f"(default {phone_settings.CLOCK_WAIT}; the campaign runner passes less for an anchor row)")
     ap.add_argument("--timeout", type=int, default=1800)
     ap.add_argument("--round-index", type=int)
     ap.add_argument("--launch-index", type=int)
@@ -2267,7 +2722,7 @@ def main():
         ap.error("--beside takes no endurance task: its driver runs the flat pinned build")
     if args.beside and args.engine_build not in beside_builds(args.runtime, args.backend, args.beside):
         ap.error("--beside <tag> runs a side build of that release: pass --engine-build <tag> with the same "
-                 "label, or <tag>-pregpu for litert-lm on the GPU (its android/engine-pins.json entry; the session's "
+                 "label, <tag>-pregpu for litert-lm on the GPU or <tag>-snapdragon for llama.cpp on the CPU (its android/engine-pins.json entry; the session's "
                  "pin check reads it)")
     if args.ynnpack is not None and not (args.runtime == "litert-lm" and args.backend == "cpu" and args.engine_build):
         flag = "--ynnpack" if args.ynnpack else "--no-ynnpack"
@@ -2281,11 +2736,16 @@ def main():
     if args.runtime == "llama.cpp" and args.backend and not args.engine_build:
         ap.error("llama.cpp on npu|gpu is a side build: pass --backend and --engine-build together "
                  "(--engine-build alone is a CPU side build of the `llama.cpp` arm)")
+    if args.runtime == "llama.cpp" and not args.backend:
+        # started without the list's runner, a row gets the same build and step on this phone (phone_settings.row_options)
+        phone = phone_settings.phone_of(args.serial) or (None if args.dry_run else device_info(args.serial)["modelIdentifier"])
+        own = phone_settings.row_options(args.runtime, {"engine-build": args.engine_build, "beside": args.beside, "ubatch": args.ubatch}, phone)
+        args.engine_build, args.ubatch = own.get("engine-build"), int(own["ubatch"]) if own.get("ubatch") else None
     if args.launch_cooldown < 0:
         ap.error("--launch-cooldown takes seconds >= 0")
     if args.regime == "warm" and not warm_capable(args.runtime, args.backend, args.task):
         # before any device call, the dry run included: no other row has an in-process warmup here
-        ap.error("--regime warm is a litert-lm native-benchmark-<P>x<D> row on --backend cpu|gpu only "
+        ap.error("--regime warm is a litert-lm native-benchmark-<P>x<D> row on --backend cpu|gpu or an onnxruntime-genai one "
                  f"(got --runtime {args.runtime} --backend {args.backend} --task {args.task}): the LiteRT-LM "
                  "NPU build runs its own tool, llama-bench is warm by itself, and the other runtimes have no "
                  "warm form in this runner")
@@ -2347,7 +2807,7 @@ def main():
     if ort:
         tool = "model_benchmark" if native else "ortgenai_run"
         if not ortgenai_present(args.serial, tool):
-            raise SystemExit(f"{ORTGENAI_DIR}/{tool} is not on the device: push android/bin/ortgenai-0.17.0/ "
+            raise SystemExit(f"{ORTGENAI_DIR}/{tool} is not on the device: push android/bin/{ORTGENAI_FOLDER}/ "
                              f"to {ORTGENAI_DIR}/ (android/README.md)")
         local, files = resolve_ortgenai_folder(args.model_id, args.file, args.revision)
         recipe = ortgenai_recipe.lookup(args.model_id, args.file, files["model.onnx"]["sha256"])
@@ -2395,12 +2855,21 @@ def main():
     # (side_model_path)
     litert_side = args.runtime == "litert-lm" and bool(engine_dir) and args.backend in ("cpu", "gpu")
     model_cmd = model_dev
+    two_pass = counts_second_pass(args.runtime, args.task)  # same-state-rule
     if litert_side:
         model_cmd = side_model_path(engine_dir, model_dev)
     cmd, binname, sampler, ctx_note = engine_command(
         args.runtime, args.backend, model_cmd, args.task,
         prompt_dev, budget, args.max_tokens, args.context_tokens, engine_dir=engine_dir,
-        ynnpack=args.ynnpack, engine_build=args.engine_build, regime=args.regime)
+        ynnpack=args.ynnpack, engine_build=args.engine_build, regime=args.regime, two_pass=two_pass, ubatch=args.ubatch)
+    dev = device_info(args.serial)
+    mask = phone_settings.cpu_mask(args.runtime, dev.get("modelIdentifier"), CPU_MASK)
+    if CPU_MASK is None:
+        print(phone_settings.mask_words(args.runtime, dev.get("modelIdentifier")))
+    cpu_threads = phone_settings.threads(args.runtime, args.backend)
+    clock_limit, clock_back = clock_limits(args.backend, args.clock_wait)
+    pass_files = push_two_pass(args.task, model_dev, args.serial) if two_pass and args.runtime == "llama.cpp" else {}
+    rest = second_pass_rest(args.runtime, args.backend, args.engine_build) if two_pass else 0
     # --regime warm (warm_capable, checked above): one launch of WARM_ITERATIONS iterations, one record
     # per run from the last one (the parse below)
     warm = args.regime == "warm"
@@ -2409,7 +2878,7 @@ def main():
     phase_cmds = ([(phase, engine_command(
         args.runtime, args.backend, model_cmd, args.task, prompt_dev, budget, args.max_tokens,
         args.context_tokens, engine_dir=engine_dir, ynnpack=args.ynnpack, engine_build=args.engine_build,
-        bench_phase=phase)[0]) for phase in LLAMA_BENCH_PHASES] if two_launch else [(None, cmd)])
+        bench_phase=phase, ubatch=args.ubatch)[0]) for phase in LLAMA_BENCH_PHASES] if two_launch else [(None, cmd)])
     if binname == "llama-bench":
         # one record per run: the largest context any of its launches sizes
         ctx_note = max(llama_bench_context(args.task, phase) for phase, _ in phase_cmds)
@@ -2417,7 +2886,7 @@ def main():
     quantization = None
     if litert_npu:  # the label and the KV cache of an own NPU export, by its sha256
         quantization, ctx_note = own_npu_bundle(model_sha)
-    env = launch_env(engine_dir, args.backend, args.runtime)
+    env = launch_env(engine_dir, args.backend, args.runtime, dev.get("modelIdentifier"))
     # conditions.engineCommand of a run: its launches' commands in order, "; " between them
     shown_cmd = " ; ".join(f"{env} {c}" for _, c in phase_cmds)
     shown_bare = " ; ".join(c for _, c in phase_cmds)
@@ -2433,6 +2902,20 @@ def main():
         # a pins entry may name its build for the record (ORT GenAI: the release AAR's
         # libraries + Maven's onnxruntime-android); the witness stays the tag's shas
         engine_version = pins.get(args.runtime, {}).get(engine_tag, {}).get("engine_version", engine_tag)
+    elif binname == "llama-server":
+        # no build on record. An own build is one with its llama-cli; a llama-server that another release left beside a
+        # llama-cli that is on record is not what this row measures
+        try:
+            beside_it = observed_engine("llama-cli", pins, args.serial, engine_dir)[0]
+        except (SystemExit, OSError, subprocess.SubprocessError):
+            beside_it = "unknown"
+        if not beside_it.startswith("unknown"):
+            print(f"WRONG FILE, not started: llama-server ({engine_artifact}) is not the one of {beside_it}, whose llama-cli lies "
+                  "beside it — push that release's llama-server and libraries (android/README.md, 'Push runtime to the device')",
+                  flush=True)
+            return 5
+    if args.beside:
+        engine_version = stamped_release(engine_version, args.beside)
     if args.beside and (engine_tag != args.engine_build or engine_version != args.beside):
         # a beside= row stamps its own release or nothing, in a sitting or not: any other build's
         # record would land in the pinned row's cell on the page. The build it ran is conditions.engineBuild
@@ -2463,7 +2946,7 @@ def main():
             return 5
     if litert_side:     # after the witness: a folder made for a build that is not there would keep the build from being sent
         adb(["shell", f"mkdir -p {os.path.dirname(model_cmd)} && ln -sf {model_dev} {model_cmd}"], args.serial)
-    paired = context_prompt(args.runtime, args.task, args.context_tokens)
+    paired = two_pass or context_prompt(args.runtime, args.task, args.context_tokens)
     litert_chat = args.runtime == "litert-lm" and not (paired or native or litert_npu)
     extended = paired or litert_chat or args.round_index is not None or (
         args.context_tokens is not None and not args.task.startswith(("native-", "endurance-")))
@@ -2478,8 +2961,8 @@ def main():
         # each CPU arm keeps its own. A GPU side build's marker counts only while its
         # program cache is there (a removed side dir leaves the markers behind).
         marker = litert_marker(model_dev, arm, args.engine_build if litert_side else None)
-        if paired:
-            marker = marker.replace(".cachebuilt", f".{engine_artifact}.ctx{args.context_tokens}.cachebuilt")
+        if paired and not litert_npu:  # the caches of a launch that names its context
+            marker = marker.replace(".cachebuilt", f".{engine_artifact}.ctx{ctx_note}.cachebuilt")
         cache_there = (f" && ls {model_cmd}_*_mldrift_program_cache.bin >/dev/null 2>&1"
                        if litert_side and args.backend == "gpu" else "")
         out = adb(["shell", f"ls {marker} >/dev/null 2>&1{cache_there} && echo present || echo absent"],
@@ -2498,10 +2981,14 @@ def main():
         cache_built = "present" in out
 
     os.makedirs(args.out, exist_ok=True)
-    dev = device_info(args.serial)
     gpu_memory.start(args.backend)
     ok = 0
-    for i in range(1, args.runs + 1):
+    # same-state-rule: the launch that builds the engine's caches is no run of the cell, and one more takes its place. Not in
+    # round mode, whose rounds hold one launch of every cell
+    runs = args.runs + (1 if two_pass and args.round_index is None and (args.first_ever or not cache_built) else 0)
+    i = 0
+    while i < runs:
+        i += 1
         if i > 1 and args.cooldown:
             time.sleep(args.cooldown)
         launches = []
@@ -2519,18 +3006,32 @@ def main():
                     print(f"battery gate: no {phase} launch, the run has no record: {why}")
                     return TOO_WARM
             cool = wait_cool(args.serial, args.out) if COOL_START_C and args.backend in CPU_BACKENDS else None
-            start_capped = wait_cpu_uncapped(args.serial, args.out)
+            waited = time.time()
+            start_capped = wait_cpu_uncapped(args.serial, args.out, clock_limit, clock_back)
+            clock_wait = ({"waitedSeconds": round(time.time() - waited, 1), "limitSeconds": clock_limit, "timedOut": start_capped}
+                          if phone_settings.on_cpu(args.backend) else None)
             raw_status, thermal_name = thermal_status(args.serial)
             batt = battery(args.serial)
             screen = screen_conditions(args.serial)
             t0 = time.time()
-            console, exit_code, rss_mb = run_once(launch_cmd, binname, args.serial, args.timeout, env, sockets=ort)
+            limit = longest_launch(args.timeout, two_pass, rest)
+            try:
+                console, exit_code, rss_mb = run_once(launch_cmd, binname, args.serial, limit, env, sockets=ort, mask=mask)
+            except subprocess.TimeoutExpired:
+                if not args.beside:
+                    raise
+                # a newer release beside the pinned row reached the limit its caller gave it (run_campaign.beside_limit):
+                # no record, and no return before the phone's process list shows the engine gone (scripts/beside_guard.py)
+                print(f"CUT {arm} {args.model_id} {args.task} beside={args.beside}: the launch did not end within "
+                      f"{limit} s", flush=True)
+                return beside_guard.end_engine(
+                    lambda command: adb(["shell", command], args.serial, timeout=30, retries=1))
             elapsed = time.time() - t0
             if et:
                 console += "\n===ENGINE_STDERR===\n" + executorch_stderr(args.serial)
-            cpu_cond, cpu_capped = cpu_conditions(console)
+            cpu_cond, cpu_capped = cpu_conditions(console, mask)
             launches.append({"phase": phase, "command": launch_cmd, "pauseBefore": pause,
-                             "cool": cool, "startCapped": start_capped, "thermal": (raw_status, thermal_name),
+                             "cool": cool, "startCapped": start_capped, "clockWait": clock_wait, "thermal": (raw_status, thermal_name),
                              "battery": batt, "screen": screen, "started": t0, "elapsed": elapsed,
                              "console": console, "exitCode": exit_code, "cpuCond": cpu_cond,
                              "cpuCapped": cpu_capped})
@@ -2555,8 +3056,19 @@ def main():
         warm_flags, warm_cond = [], {}  # --regime warm: its flags and conditions (the parse below)
 
         if paired or litert_chat:
-            iteration_metrics, launch_checks = parsers.context_prompt_results(
-                console, args.context_tokens, args.max_tokens or budget)
+            if two_pass:
+                passes, launch_checks = two_pass_launch(console, args.runtime, None if litert_npu else ctx_note,
+                                                        args.max_tokens or budget, rest, mask, et=et,
+                                                        sent=launches[0]["started"])
+                iteration_metrics = [one["metrics"] for one in passes]
+                if et:
+                    et_fields = executorch_pass_fields(passes, et, args.max_tokens or budget, args.context_tokens, cpu_threads)
+                elif ort:
+                    ort_report, ort_loaded = (passes[1]["read"].get(k) for k in ("report", "libraries"))
+                    ort_text = passes[1]["reply"]
+            else:
+                iteration_metrics, launch_checks = parsers.context_prompt_results(
+                    console, args.context_tokens, args.max_tokens or budget)
             if STRICT_SMOKE and args.task == "long-context-2048-gen256" and any(
                     m.get("promptTokenCount", 0) < 1000 for m in iteration_metrics):
                 launch_checks["protocolFlags"].append("real-long-prompt-not-prefilled")
@@ -2576,6 +3088,8 @@ def main():
                 "elapsedSeconds": round(launch["elapsed"], 1), "exitCode": launch["exitCode"],
                 "thermalRawStatus": launch["thermal"][0], "initialThermalState": launch["thermal"][1],
                 **launch["screen"], "batteryLevel": launch["battery"]["batteryLevel"],
+                "batteryTemperatureInitialC": launch["battery"].get("temperatureC"),
+                **({"clockWait": launch["clockWait"]} if launch["clockWait"] else {}),
                 "cpuCappedAtStart": launch["startCapped"], **launch["cpuCond"], "cpuCapped": launch["cpuCapped"],
                 "llamaBenchTests": llama_bench_tests(launch),
             } for n, launch in enumerate(launches)]}
@@ -2584,17 +3098,17 @@ def main():
             metrics = parsers.parse_llama_cli(console)
             cold = True
         elif et:
-            et_fields = executorch_fields(console, et, args.max_tokens or budget, args.context_tokens)
+            et_fields = executorch_fields(console, et, args.max_tokens or budget, args.context_tokens, cpu_threads)
             metrics = dict(et_fields["metrics"])
             cold = True
         elif ort and native:
             # model_benchmark's own counts are the check: a run whose logged prefill or decode
             # count is not the cell's keeps its record and log, flagged, out of every pool
-            metrics, ort_report, native_flags = parsers.parse_ortgenai_model_benchmark(console, *native)
+            metrics, ort_report, native_flags = parsers.parse_ortgenai_model_benchmark(console, *native, warmups=int(warm))
             ort_loaded, ort_text = [], None
             if native_flags:
                 launch_checks.setdefault("protocolFlags", []).extend(native_flags)
-            cold = True
+            cold = not warm
         elif ort:
             metrics, ort_report, ort_loaded, ort_text = parsers.parse_ortgenai(console)
             cold = True
@@ -2642,21 +3156,22 @@ def main():
             side_cond = {"engineBuild": args.engine_build}
         elif engine_dir and not args.backend:
             # a llama.cpp CPU side build: the build and the exact command(s); it runs on the CPU
-            # as the flat build does, so there is no device to witness
+            # as the flat build does, so there is no device to witness; a Snapdragon build could leave the CPU
             side_cond = {"engineBuild": args.engine_build, "engineCommand": shown_cmd}
-            if engine_dir.endswith("-snapdragon"):  # what the command asked for: no device, no layer off the CPU
-                side_cond.update(ggmlDevice="none", nGpuLayers=0)
+            if engine_dir.endswith("-snapdragon"):
+                stayed, backend_flags = snapdragon_cpu(console, binname, tests)
+                side_cond.update(stayed)
         elif engine_dir:
             device = LLAMA_DEVICES[args.backend]
             bench = binname == "llama-bench"
             lines = (parsers.llama_bench_device_lines(tests) if bench
                      else parsers.llama_backend_lines(console))
             side_cond = {"engineBuild": args.engine_build, "ggmlDevice": device, "nGpuLayers": 99,
-                         "threads": SIDE_THREADS,
+                         **script_conditions(shown_cmd),
                          "flashAttn": "auto (llama-bench default)" if bench else "on",
                          "ubatch": SIDE_UBATCH if not bench or args.backend == "npu"
                          else "512 (llama-bench default)",
-                         "hexagonOpPoll": 1, "engineCommand": shown_cmd,
+                         "engineCommand": shown_cmd,
                          "backendRegistered": lines}
             if not parsers.llama_backend_registered(lines, device, LLAMA_DEVICE_BUFFERS[device],
                                                     binname, tests):
@@ -2679,6 +3194,11 @@ def main():
             launch_checks["protocolFlags"].append("host-adb-failure")
         if et and et_fields["flags"]:
             launch_checks.setdefault("protocolFlags", []).extend(et_fields["flags"])
+        part_cond, part_flags = {}, []
+        if args.runtime == "llama.cpp":
+            part_cond = {"engineParts": parsers.llama_engine_parts(console)}
+            part_flags, part_why = parsers.llama_part_flags(console, exit_code, args.engine_build if engine_dir else None,
+                                                            engine_version, beside=bool(args.beside))
         if warm_flags:
             # after the round-mode block above, which starts launch_checks afresh: a warm launch's
             # iteration count and counts stay flagged in either mode, the run is not OK and writes no
@@ -2686,7 +3206,7 @@ def main():
             launch_checks.setdefault("protocolFlags", []).extend(warm_flags)
         try:
             end_status, end_name = thermal_status(args.serial)
-            end_batt = battery(args.serial) if extended or args.battery_max else None
+            end_batt = battery(args.serial)
         except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
             if not STRICT_SMOKE:
                 raise
@@ -2694,7 +3214,8 @@ def main():
             launch_checks.setdefault("protocolFlags", []).append("end-state-unavailable")
         metrics.update({
             "coldRun": cold,
-            "harnessStamp": HARNESS_STAMP + (LLAMA_BENCH_STAMP.format(depth=native[0]) if two_launch else ""),
+            "harnessStamp": HARNESS_STAMP + (LLAMA_BENCH_STAMP.format(depth=native[0]) if two_launch
+                                             else TWO_PASS_STAMP if two_pass else ""),
             "initialThermalState": thermal_name,
             "finalThermalState": end_name,
         })
@@ -2705,7 +3226,7 @@ def main():
         if high_water:
             metrics["memoryPeakResidentMB"] = max(high_water) / 1024
         if et:
-            metrics["harnessStamp"] = HARNESS_STAMP + EXECUTORCH_STAMP
+            metrics["harnessStamp"] = HARNESS_STAMP + executorch_stamp(args.backend) + (TWO_PASS_STAMP if two_pass else "")
             engine_peak = metrics.get("memoryPeakEngineReportedMB")
             if engine_peak and engine_peak > metrics.get("memoryPeakResidentMB", 0):
                 metrics["memoryPeakResidentMB"] = engine_peak
@@ -2714,6 +3235,8 @@ def main():
         # (deleted to make room) does not hide the build: the launch's own log has the last word
         rebuilt = cache_built and parsers.builds_weight_cache(arm, console)
         metrics["firstEver"] = bool((args.first_ever and i == 1) or not cache_built or rebuilt)
+        if rebuilt and two_pass and args.round_index is None and runs == args.runs:
+            runs += 1       # as for a cache that was not there (above)
         if warm:
             # the measured iteration runs after the warmup iteration in the same process: whatever the
             # first launch builds (the GPU program cache, the XNNPACK cache) iteration 1 has built, so
@@ -2755,33 +3278,37 @@ def main():
                        **({"serialSha256": hashlib.sha256(args.serial.encode()).hexdigest()}
                           if args.serial else {})},
             "conditions": {"sampler": sampler,
-                           "cpuAffinity": f"taskset {CPU_MASK}" if CPU_MASK else "none",
+                           "cpuAffinity": f"taskset {mask}" if mask else "none",
                            "cpuSetupForm": CPU_SETUP_FORM,
                            # the number of threads stands in it, which an order on the CPU asks for; a run of two launches
                            # names its commands per launch
                            **({} if two_launch else {"engineCommand": shown_cmd if engine_dir else shown_bare}),
                            **cpu_cond,
+                           **({"ubatch": args.ubatch} if args.ubatch else {}),
                            "contextTokens": ctx_note,
                            **({"contextTokensBasis": LLAMA_BENCH_CONTEXT_BASIS}
                               if binname == "llama-bench" else {}),
                            **({"deviceReservation": reservation} if reservation else {}),
                            **({"promptVersion": prompt_ver} if prompt_ver else {}),
-                           **(llama_chat_conditions(model_dev)
+                           **(llama_chat_conditions(model_dev, two_pass)
                               if args.runtime == "llama.cpp"
                               and not args.task.startswith("native-") else {}),
                            **(litert_chat_conditions(cmd)
                               if args.runtime.startswith("litert-lm") else {}),
                            "thermalRawStatus": raw_status,
                            "thermalRawStatusFinal": end_status,
+                           "batteryTemperatureInitialC": batt.get("temperatureC"),
+                           "batteryTemperatureFinalC": end_batt.get("temperatureC"),
+                           **({"clockWait": launches[0]["clockWait"]} if launches[0]["clockWait"] and not two_launch else {}),
                            **screen, "elapsedSeconds": round(elapsed, 1),
-                           **guessing_conditions(cmd), "exitCode": exit_code, **side_cond, **accel_cond, **bench_cond},
+                           **guessing_conditions(cmd), "exitCode": exit_code, **side_cond, **part_cond, **accel_cond, **bench_cond},
             "metrics": metrics,
             "provenance": {"rawLog": console_name, "harness": "android/bench/run_cell.py",
                            "rssBasis": RSS_BASIS + (LITERT_NPU_RSS_NOTE if litert_npu
                                                     else SIDE_RSS_NOTE if engine_dir and args.backend
                                                     and not litert_side
                                                     else ""),
-                           "modelShaSource": model_sha_source},
+                           "modelShaSource": model_sha_source, **pass_files},
         }
         gpu_memory.into_record(rec, console)
         if et:
@@ -2819,6 +3346,9 @@ def main():
                     "countsMatch": not native_flags},
                 # the pick model_benchmark leaves to the folder (genai_config.json "search")
                 "searchConfig": ort_search,
+                **({"regime": "warm", "warmup": "model_benchmark -w 1: one iteration of the same ids and the same number of "
+                                                "tokens before the measured one; the tool prints of it the prompt's time only"}
+                   if warm else {}),
             })
             if launch_checks.get("protocolFlags"):
                 rec["conditions"]["protocolFlags"] = list(launch_checks["protocolFlags"])
@@ -2866,15 +3396,14 @@ def main():
         if os.environ.get("BENCH_ROUND_PLACE"):  # run_campaign's normal mode: which launch of which round this is
             rec["conditions"]["roundPlace"] = json.loads(os.environ["BENCH_ROUND_PLACE"])
         if os.environ.get("BENCH_REST_BEFORE"):  # the rest it asked for before this launch, and whose cooldown= that was
-            rec["conditions"]["restBeforeLaunch"] = json.loads(os.environ["BENCH_REST_BEFORE"])
+            rec["conditions"]["restBeforeLaunch"] = (json.loads(os.environ["BENCH_REST_BEFORE"]) if i == 1
+                                                     else {"seconds": args.cooldown, "from": "own"})
         if extended:
             rec["conditions"].update({
                 "roundIndex": args.round_index, "launchIndex": args.launch_index,
                 "launchID": launch_id,
                 "elapsedScope": "both-launches-and-the-cooldown-between" if two_launch else "whole-launch",
                 "stateAndMemoryScope": "both-launches" if two_launch else "whole-launch",
-                "batteryTemperatureInitialC": batt.get("temperatureC"),
-                "batteryTemperatureFinalC": end_batt.get("temperatureC"),
                 "batteryLevelFinal": end_batt.get("batteryLevel"),
                 "thermalGateTimedOut": args.gate_timed_out,
                 "thermalGateTimeoutNonNominal": args.gate_timed_out and thermal_name != "nominal",
@@ -2899,7 +3428,9 @@ def main():
         # and the summary's text_check column keeps them out of every number.
         # Single-turn LiteRT-LM prints the thought channel and reply before BenchmarkInfo.
         checking = os.environ.get("BENCH_TEXT_CHECK", "1") == "1"
-        if paired and checking:
+        if two_pass and checking:
+            printed_texts = [one["reply"] for one in passes]
+        elif paired and checking:
             printed_texts = parsers.context_prompt_texts(console)
         elif (litert_chat or litert_npu) and checking:
             printed_texts = None if native else [parsers.litert_reply(console)]
@@ -2925,8 +3456,12 @@ def main():
                     "memoryMedianResidentMB", "memoryPeakResidentMB", *gpu_memory.METRICS, "firstEver")}
                 row["metrics"].update(sample)
                 row["metrics"]["coldRun"] = iteration == 1
-                if iteration > 1:
+                if iteration > 1 and not two_pass:
                     row["metrics"]["firstEver"] = False
+            if two_pass:
+                # this launch built the engine's caches, so neither of its passes is a run of the cell: both records say it,
+                # here and in metrics.firstEver
+                row["conditions"].update(passes[iteration - 1]["conditions"], launchFirstEver=metrics["firstEver"])
             if extended:
                 row["conditions"]["iterationIndex"] = iteration
                 row["conditions"]["regime"] = (("cold" if iteration == 1 else "warm") if paired
@@ -2945,7 +3480,7 @@ def main():
                     fh.write(value)
                 row["provenance"]["decodedText"] = text_name
                 any_text_failure |= bool(row["conditions"]["protocolFlags"])
-            if ort and args.task.startswith("long-context-"):
+            if ort and args.task.startswith("long-context-") and not two_pass:  # two passes: checked above, each by its own text
                 # text-check-rule: the screen the LiteRT-LM context-prompt launches carry,
                 # unchanged (the same bar for every arm)
                 verdict = parsers.text_integrity(ort_text or "")
@@ -2953,20 +3488,23 @@ def main():
                 row["conditions"]["textCheck"] = verdict
                 row["conditions"]["textOutputSHA256"] = hashlib.sha256((ort_text or "").encode()).hexdigest()
                 any_text_failure |= bool(verdict["flags"])
-            if cpu_flags or backend_flags or bench_flags:
+            row_cpu_flags = (pass_cpu_flags(passes[iteration - 1], cpu_flags) + passes[iteration - 1]["flags"]
+                             if two_pass else cpu_flags)
+            if row_cpu_flags or backend_flags or bench_flags or part_flags:
                 # cpu-cap-rule / a side build off its device: the record stays, arm_row
                 # keeps it out of every pool; a llama-bench launch off its counts: the
                 # record stays without that launch's rate
                 row["conditions"]["protocolFlags"] = (list(row["conditions"].get("protocolFlags", []))
-                                                      + cpu_flags + backend_flags + bench_flags)
+                                                      + row_cpu_flags + backend_flags + bench_flags + part_flags)
             name = f"{stem}_{stamp}_run{i}{'_iter' + str(iteration) if paired else ''}.json"
             with open(os.path.join(args.out, name), "w") as fh:
                 json.dump(row, fh, indent=2)
-        d = metrics.get("decodeTokensPerSecond")
+        d = (iteration_metrics[1] if two_pass else metrics).get("decodeTokensPerSecond")
         clean = (exit_code == 0 and d and not launch_checks.get("protocolFlags") and not any_text_failure
                  and not backend_flags and not bench_flags)
         status = "OK" if clean else f"FAIL(exit={exit_code})"
-        print(f"run {i}/{args.runs} {status} decode={d} thermal={thermal_name}->{end_name}")
+        print(f"run {i}/{runs} {status} decode={d} thermal={thermal_name}->{end_name}"
+              + (f" passes={PASSES}" if two_pass else ""))      # scripts/hold_eta.py tells by it how long such a list takes
         if rebuilt and not warm:
             print(f"weight-cache-rebuilt {stem}_{stamp}_run{i}: the phone's marker says the cache is there, the "
                   "engine built it again — labelled firstEver, no cold number pools it")
@@ -2975,10 +3513,14 @@ def main():
         if bench_flags:
             print(f"llama-bench counts {stem}_{stamp}_run{i}: " + ", ".join(bench_flags)
                   + " — the record stays, without that launch's rate")
+        if "backendNotKnown" in side_cond:
+            print(f"not known {stem}_{stamp}_run{i}: {side_cond['backendNotKnown']} — the run counts, --device none was asked for")
+        if part_flags:
+            print(f"{part_flags[0]} {stem}_{stamp}_run{i}: {part_why} — the number stands with that reason, in no comparison")
         if backend_flags:
             shown = ("the NPU dispatch" if litert_npu
                      else f"the {arm} launch it asked for ({side_cond.get('backendOffReason')})" if litert_side
-                     else LLAMA_DEVICES[args.backend])
+                     else LLAMA_DEVICES.get(args.backend, "that everything stayed on the CPU"))
             print(f"backend-not-registered {stem}_{stamp}_run{i}: the engine's lines do not show "
                   f"{shown} — the record stays, no number pools it")
         if cpu_capped:
@@ -2988,7 +3530,7 @@ def main():
                 fh.write(line + "\n")
         if clean:
             ok += 1
-    return 0 if ok == args.runs else 1
+    return 0 if ok == runs else 1
 
 
 # Exact labels for known artifacts — same strings as the iOS ModelCatalog, so

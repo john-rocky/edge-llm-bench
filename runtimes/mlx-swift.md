@@ -78,7 +78,7 @@ await container.perform { context in
 
 ## Models
 
-What is measured: [`results/summary/coverage.md`](../results/summary/coverage.md); the models are the `model_id`s of the `mlx-swift` rows in `results/summary/device-runs.csv`.
+What is measured: [`results/summary/README.md`](../results/summary/README.md#which-runtime-is-measured-on-which-device); the models are the `model_id`s of the `mlx-swift` rows in `results/summary/device-runs.csv`.
 
 The full registry is in `LLMRegistry` (`Libraries/MLXLLM/LLMModelFactory.swift` upstream).
 

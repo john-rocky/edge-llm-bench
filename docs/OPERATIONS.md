@@ -119,8 +119,8 @@ summary and `LEADERBOARD.md` as they are.
        The Android session anchor is the llama.cpp row, so a phone's first sitting on the new
        build has no same-build reference (`dashboard_job.admit`: admitted when nominal).
    - ONNX Runtime GenAI: Android = the versions and sha256s at the top of
-     `android/ortgenai/build_android.sh`, then push `android/bin/ortgenai-<version>/`
-     to `/data/local/tmp/llmbench/ortgenai/` per `android/README.md` ("ONNX Runtime
+     `android/ortgenai/build_android.sh`, under a new folder name
+     (`run_cell.ORTGENAI_FOLDER`; the evening step sends it) per `android/README.md` ("ONNX Runtime
      GenAI") and add its `android/engine-pins.json` entry; Mac = a venv with the new
      pip versions (`ORTGENAI_PYTHON`) and `VERSIONS` in `scripts/ortgenai_mac.py`,
      which refuses any other installed version (`docs/ortgenai-arm-v1.md`).
@@ -614,7 +614,7 @@ outputs under `automation/sessions/`).
   records and the job still closed COMPLETED / admitted — read the job log's
   tail, not only the ledger, before calling a sitting clean.
 - **A launch that loses the phone is a failed launch (since 2026-10-07).** `device_probe.adb` still re-runs probes, pushes and pulls after `adb wait-for-device`, with one line in the campaign log (`adb retry after device loss: <command>`), but never the engine shell (`run_cell.run_once`, retries=1): that launch ends with a traceback and no record, the campaign lists it in `FAILURES.txt`, and the cell is a run short (the gate's SHORT, never re-run). Before, a phone that rebooted under a running engine had the shell replayed on the rebooted phone, and the replay's record read as one run (Pixel 8a, 2026-10-07 15:58).
-- **A short-input CPU run whose clock limit fell by more than 15 % is not a measurement (since 2026-10-07, the line since 2026-10-08, cpu-cap-rule).** Before each launch `run_cell.py` waits up to `CPUCAP_WAIT` s (default 300) for every cpufreq policy's `scaling_max_freq` to be back at `cpuinfo_max_freq`, then runs anyway (`cpu-capped-at-start`); a run during which a policy of the engine's CPUs sat below its hardware maximum carries `cpu-capped` (`conditions.cpuMaxFreqMHz`, one line in `THERMAL_GATE.txt`) and the record stays. The summary's `cpu_cap_drop_pct` says how far the engine CPUs' ceiling fell. Above `render_leaderboard.CPU_CAP_MAX_DROP_PCT` (15) the run does not count. A cell with no other run shows the middle of these runs with the note "the clock's ceiling fell by more than 15 % during these launches", in no order. Two kinds of runs count at any fall, marked with the largest one: runs on an Android NPU or GPU, and CPU runs with a fixed input of 1,024 tokens or more (methodology/fairness-rules.md §13). At or below 15 % the run pools and the number carries "◇ cpu-capped ≤15 % (k of N runs)". A charging Pixel 8a capped cpu4-7 at 1418-2130 MHz mid-run with the thermal status at 0 (2026-10-07); the Galaxy S26 (not charging) capped every CPU launch of its 2026-10-08 ONNX Runtime GenAI sitting whose load lasted beyond about 3 s, and that day's capped runs fell 3-19 % on short-chat and 19-58 % on the 1K task (`methodology/fairness-rules.md` §13).
+- **A short-input CPU run whose clock limit fell by more than 15 % is not a measurement (since 2026-10-07, the line since 2026-10-08, cpu-cap-rule).** Before each CPU launch `run_cell.py` waits up to 20 minutes (an anchor row 4) for every cpufreq policy's `scaling_max_freq` to be back at 95 % of `cpuinfo_max_freq` (`android/bench/phone_settings.py`; a GPU or NPU launch up to 5 minutes for all of it, `CPUCAP_WAIT`, which set in the environment holds for every launch), then runs anyway (`cpu-capped-at-start`); a run during which a policy of the engine's CPUs sat below its hardware maximum carries `cpu-capped` (`conditions.cpuMaxFreqMHz`, one line in `THERMAL_GATE.txt`) and the record stays. The summary's `cpu_cap_drop_pct` says how far the engine CPUs' ceiling fell. Above `render_leaderboard.CPU_CAP_MAX_DROP_PCT` (15) the run does not count. A cell with no other run shows the middle of these runs with the note "the clock's ceiling fell by more than 15 % during these launches", in no order. Two kinds of runs count at any fall, marked with the largest one: runs on an Android NPU or GPU, and CPU runs with a fixed input of 1,024 tokens or more (methodology/fairness-rules.md §13). At or below 15 % the run pools and the number carries "◇ cpu-capped ≤15 % (k of N runs)". A charging Pixel 8a capped cpu4-7 at 1418-2130 MHz mid-run with the thermal status at 0 (2026-10-07); the Galaxy S26 (not charging) capped every CPU launch of its 2026-10-08 ONNX Runtime GenAI sitting whose load lasted beyond about 3 s, and that day's capped runs fell 3-19 % on short-chat and 19-58 % on the 1K task (`methodology/fairness-rules.md` §13).
 - **Phone storage, not memory, bounds the dashboard set.** The full 15-cell
   Android set needs about 28 GB on the device (pushed models plus LiteRT's
   XNNPACK caches at 0.6-0.8x the model size); `matrices/dashboard-text-v1-android-{a,b,b1,b2}.cells`
@@ -699,7 +699,9 @@ outputs under `automation/sessions/`).
 - **The SPM-built Mac yardstick silently lacks four runtimes** — matrix
   runners refuse the `spm-lite` flavor; always build via
   `scripts/build_yardstick_mac.sh`.
-- **On Android a short chat and every llama-cli run are cold**, and llama-cli
-  gives no TTFT; which runs are warm, and every other deviation, are listed in
-  `methodology/android.md`.
+- **Android text tasks count the second pass of a launch**
+  (LiteRT-LM, llama.cpp, ONNX Runtime GenAI and ExecuTorch).
+  A record of two passes names it in `conditions.countedPass`.
+  A phone needs `llama-server` beside `llama-cli` for it (`android/README.md`);
+  every deviation is listed in `methodology/android.md`.
 - **Android `conditions.screen` is a reading only since 2026-09-26**: the runners read `mWakefulness` before every launch (`on-usb` / `off-usb (mWakefulness=…)`, `conditions.screenSource`); an older row without `screenSource` that says `on-usb` carries a fixed string.

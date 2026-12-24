@@ -38,9 +38,10 @@ curl -fsSL https://raw.githubusercontent.com/john-rocky/edge-llm-bench/main/rele
   jq '.upstream["llama.cpp"] as $build | .upstream_releases["llama.cpp"][$build]'
 ```
 
-`release` is the named release the build belongs to (llama.cpp tags several builds a day; `vX.Y.Z` is the one it names),
-`published` its day, `checked` the day it was checked here. `archives` has one archive for each platform (`android-arm64`,
-`linux-x64`, `macos-arm64`, `windows-x64`; the plain CPU one on Linux and Windows) with its size and SHA-256.
+`release` is the named release the build belongs to (llama.cpp tags several builds a day; `vX.Y.Z` is the one it names)
+or `null`, `published` its day, `checked` the day it was checked here. `archives` has one archive for each platform (`android-arm64`,
+`linux-x64`, `macos-arm64`, `windows-x64`; the plain CPU one on Linux and Windows) with its size and SHA-256, and
+`android-arm64-snapdragon`, the one for a Snapdragon phone's GPU and NPU, when the build has it.
 `"checked": "hash"` means that it was downloaded here and its SHA-256 taken from those bytes. `"checked": "ran"` means
 that its programs also ran in this benchmark: `ran_on` names each device and the day of its first run, read from the
 records under `results/`, whose engine files had the registered SHA-256 on the device itself. An entry is never changed
@@ -150,6 +151,12 @@ For llama.cpp, `run` downloads the release's own Android archive with
 `android/scripts/fetch_llama_android.sh`, compares its SHA-256 with the one
 GitHub states (from the `--upstream` file), and enters the build in
 `android/engine-pins.json`; the phones then get it and its lines the same way.
+When a phone's weekly list has a llama.cpp line on the GPU
+(`backend=gpu engine-build=<build>-snapdragon`) for a model that the phone's
+`gpu_lines` in `ops/dashboard-v1/schedule.json` names, the release's
+Snapdragon archive is entered too, as `<new build>-snapdragon`, and that line
+gets one beside it with that build, in whichever list it stands. A release without
+that archive brings the CPU lines alone.
 Its pin still moves by hand. For both runtimes the registry only grows: the
 entries that were there and `android_pins` are read back and must be unchanged,
 else there is no request.
@@ -199,6 +206,10 @@ without a person, then ends. It can be started at any time and twice. Its state 
 6. When every phone has its pairs, `NUMBERS.md` in the request compares the two versions per phone and model, by the
    rule of `scripts/changed.py`. The word about the pin is asked with it. A number that is slower on one night only is
    measured on one more night first.
+   A phone's week does not always have the time for every line of a new version. The lines of its first table on the page
+   come first, then the others in the order of its lists. What had no time stands in `logs/releases/WANTED.tsv`, both rows
+   word for word, for seven days from its first night, for runs in a phone's free hours
+   (`release_road.wanted(checkout, phone, day)`).
 7. The last step is the comparison on the page. Until a build of the page holds it, the line says which link is missing.
 
 A LiteRT-LM release that only some platforms have starts for those at once. When more platforms have it, the same

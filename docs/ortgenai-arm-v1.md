@@ -42,20 +42,16 @@ published route for them was found (not verified beyond that check).
   `model_benchmark`. Pins: `android/engine-pins.json` "onnxruntime-genai"
   "0.17.0" — `ortgenai_run` and the three libraries are the witness; a library
   that is not the pin's stamps `unknown`. Device layout: `android/README.md`.
-- Android pin and main's source (2026-10-15): the pinned `ortgenai_run`
-  (`ortgenai_run_sha256` 4e74dad3…) was built from `android/ortgenai/ortgenai_run.cpp`
-  as of commit f44b573 (`ortgenai_run_source_sha256` 3ab781f6…). Main has carried a
-  different source since 114a32e (2026-10-09, `--dump-logits`), so
-  `android/ortgenai/build_android.sh` run from main writes an `ortgenai_run` that is
-  not the pin's into `android/bin/ortgenai-0.17.0/`, and with `BENCH_SITTING=1`
-  `run_cell` then stops every ORT launch (`PIN MISMATCH before launch`). For the
-  pinned bytes, keep a copy of a pinned build and check its five sha256 values
-  against the pins entry, or rebuild: f44b573's source saved as `ortgenai_run.cpp`
-  (the binary keeps the source file's basename in its FILE symbol), NDK
-  29.0.13113456 named with `ANDROID_NDK_HOME` (the script's default is the newest
-  NDK installed), and the script's clang line give a byte-identical `ortgenai_run`
-  (checked 2026-10-15). Moving the pin to main's source is a pin bump, an owner
-  decision.
+- The pinned `ortgenai_run` is built from main's `android/ortgenai/ortgenai_run.cpp` (`ortgenai_run_source_sha256`) by
+  `android/ortgenai/build_android.sh` on a Linux host with NDK 29.0.13113456 (`ANDROID_NDK_HOME`; the script's default is the
+  newest NDK installed), in the folder `ortgenai-0.17.0-p2`. Records of one pass a launch ran 4e74dad3…, the source of
+  commit f44b573, in the folder `ortgenai`.
+  On a Linux host the same NDK gives the same code and constants
+  (`.text`, `.rodata`, `.data.rel.ro`); the file differs, among others in `.comment`.
+- `ORTGENAI_ORT_VERSION` picks the ONNX Runtime the script fetches: 1.30.0 (the
+  default and the pin) or 1.32.0, whose files go to
+  `android/bin/ortgenai-0.17.0-p2-ort1.32.0/`. `ortgenai_run` and `model_benchmark` come
+  out as the same bytes with either: they link GenAI's library only.
 - iPhone: the release `onnxruntime-genai-ios-0.17.0.zip` (XCFramework; sha256 in
   `environment.lock.json`), vendored by `ios/BenchmarkApp/scripts/fetch_ortgenai_xcframework.sh`.
   The ios-arm64 framework is a dynamic library that carries ONNX Runtime — 1.26.0, as its
@@ -112,8 +108,24 @@ holds the regime fixed).
   `firstEver` marks run 1 only. A run that fails stays a failed record; the runs
   after one that ended the engine process are not attempted (no record), as when
   a yardstick run throws.
-- Android: every run is a fresh `ortgenai_run` process (cold), as for every
-  Android arm (`methodology/android.md`).
+- Android: every launch is a fresh `ortgenai_run` process, as for every Android arm
+  (`methodology/android.md`). A text task makes two passes in it: the first is cold,
+  the second is the one a number reads. `metrics.questionToFirstTokenMS` =
+  `generator_ms` + `ttft_ms`: each pass makes its generator before the clock of
+  `ttft_ms` starts. The prompt is cut into tokens once, before the first pass; that
+  time is not in the record. A record without `conditions.countedPass`
+  is of a launch with one pass, and cold.
+- Several passes in one Android process: `ortgenai_run --passes N --rest S` runs the
+  prompt N times on one loaded model, S seconds apart. Each pass makes its own
+  generator after the rest and destroys it before the next one. The search state and
+  the KV cache belong to the generator (v0.17.0 `src/generator/generators.cpp`,
+  `Generator::Generator`) and the program hands every generator the whole prompt, so
+  every pass computes all of it; what stays warm is the session. Without `--passes`
+  the output is what it was. `parsers.ortgenai_two_pass_results` reads the passes and
+  flags one that did not start from an empty cache. Checked on Linux with
+  `--dump-logits`: the scores of pass 2 are byte for byte those of a fresh process, on
+  the short chat and on the 1K text, also after a first pass on another text
+  (`--first-prompt-file`).
 - iPhone: as every iPhone arm, one app launch per cell (`--runs`, the runner's default 4):
   run 1 loads the model and is the process's first generation (cold), runs 2..N reuse the
   loaded model (warm), each on a new generator; the warm median headlines.
@@ -400,7 +412,7 @@ prefill within 2.5 % of each other and give bit-identical logits. Records:
 
 ## Status
 
-On which devices this arm is measured, and with how many models, stands in [`results/summary/coverage.md`](../results/summary/coverage.md).
+On which devices this arm is measured, and with how many models, stands in [`results/summary/README.md`](../results/summary/README.md#which-runtime-is-measured-on-which-device).
 Its first sittings, of 2026-10-08: the first iPhone 18 Pro
 dashboard sitting is in (`results/raw/2026-10-08-dashboard-ortgenai-v1-iphone18pro-*-ios/`): the
 six Qwen3 cells measured, the three 1K cells carrying the gate's flag after the runner's one retry

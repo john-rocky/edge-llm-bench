@@ -597,6 +597,8 @@ def cut_cases(d: dict) -> None:
             "android llama.cpp r/b short-chat file=g exclude-on=p:too-large"]
     eq((round(ml.row_gb(pair, {"r/a/f": 2e9, "r/b/g": 5e9}, "p"), 3), round(ml.row_gb(pair, {"r/a/f": 2e9, "r/b/g": 5e9}, "q"), 3)),
        (4.0, 9.0), "a file counts once, once more for a CPU weight cache, and not where the phone leaves the row out")
+    eq([ml.runs_on("android llama.cpp r/b short-chat file=g exclude-on=o:no-time;p,r:too-large", k) for k in ("o", "p", "q", "r")],
+       [False, False, True, False], "exclude-on= names phones under several reasons")
     small = copy.deepcopy(d)
     small["devices"]["pixel8a"]["part_gb"] = 2
     raises("a set larger than a part stops the write", lambda: ml.android_cuts(small), "over the phone's part_gb")
@@ -621,8 +623,15 @@ def cut_cases(d: dict) -> None:
                       [*names, "matrices/dashboard-tracked-v1-android.cells"], [*names, names[0].replace("-1.", "-99.")]):
             schedule.write_text(json.dumps({"devices": {"s26": {"extra_cells": [{"cells": c} for c in cells]}, "x": {}}}))
             with patch.object(ml, "SCHEDULE", schedule):
-                got.append(len(ml.cuts_unscheduled(list(outputs))))
+                got.append(len(ml.cuts_unscheduled(outputs)))
         eq(got, [0, 0, 1, 1, 1], "a phone runs all parts, or the whole table, never some of them or both")
+        row, got = "android llama.cpp r/b short-chat file=g", []
+        cuts = {ml.ROOT / names[0]: f"{row} anchor=1\n{row}\n", ml.ROOT / names[1]: f"{row} anchor=1\n{row} exclude-on=s26:too-large\n"}
+        for cells in (names[:1], names[:2], names[1:2]):
+            schedule.write_text(json.dumps({"devices": {"s26": {"extra_cells": [{"cells": c} for c in cells]}}}))
+            with patch.object(ml, "SCHEDULE", schedule):
+                got.append(len(ml.cuts_unscheduled(cuts)))
+        eq(got, [0, 1, 1], "a part without a row for a phone beside the anchor is not in its week, every other part is")
     schedule_cases(d, outputs)
 
 
@@ -630,6 +639,14 @@ def schedule_cases(d: dict, outputs: dict) -> None:
     """The parts of the Android table in the phones' weeks: write keeps the schedule in step with the list."""
     source = ml.SCHEDULE.read_text()
     eq(ml.schedule_with_parts(source, outputs), source, "the same parts leave every byte of the schedule")
+    with tempfile.TemporaryDirectory() as t:
+        here = {Path(t) / p.relative_to(ml.ROOT): text for p, text in outputs.items()}
+        for path, text in here.items():
+            path.parent.mkdir(exist_ok=True)
+            row = next(x for x in ml.row_lines(text) if " anchor=1" not in x and " beside=" not in x)
+            path.write_text(text.replace(f"{row}\n", f"{row}\n{row} beside=v99.0.0\n", 1))
+        with patch.object(ml, "ROOT", Path(t)):
+            eq(ml.schedule_with_parts(source, here), source, "nor do the lines of a newer release in every part change one")
     more = copy.deepcopy(d)
     old = next(m for m in more["models"] if m["id"] == "lfm3-1.7b")
     for n in range(8):
@@ -652,9 +669,10 @@ def schedule_cases(d: dict, outputs: dict) -> None:
         if key not in phones:
             continue
         mine = [e for e in b if part(e)]
-        eq([(e["cells"], e["tag"]) for e in mine], [(p.relative_to(ml.ROOT).as_posix(), f"tracked{n}") for n, p in enumerate(cuts, 1)],
-           f"{key}: every part once, in order")
-        eq([e["_doc"].count(f"part {n} of {len(cuts)}") for n, e in enumerate(mine, 1)], [1] * len(mine), f"{key}: the parts are numbered")
+        numbers = [n for n, text in enumerate(cuts.values(), 1) if ml.has_row(text, key)]
+        eq([(e["cells"], e["tag"]) for e in mine], [(list(cuts)[n - 1].relative_to(ml.ROOT).as_posix(), f"tracked{n}") for n in numbers],
+           f"{key}: every part with a row for it once, in order")
+        eq([e["_doc"].count(f"part {n} of {len(cuts)}") for n, e in zip(numbers, mine)], [1] * len(mine), f"{key}: the parts are numbered")
         eq(all(0 < e["expected_hours"] < e["timeout_hours"] for e in mine), True, f"{key}: each has its hours")
         same = {p.relative_to(ml.ROOT).as_posix() for p, t in cuts.items() if ml.row_lines(outputs.get(p, "")) == ml.row_lines(t)}
         hours = lambda es: {e["cells"]: (e["expected_hours"], e["timeout_hours"]) for e in es if e["cells"] in same}  # noqa: E731

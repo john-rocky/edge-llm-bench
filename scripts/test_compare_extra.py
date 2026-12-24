@@ -528,7 +528,7 @@ class ExtraCompareTest(unittest.TestCase):
         env, args = self.queued_capture()
         more = dict(part.split("=", 1) for part in self.printed_command(self.dry(), "Queue") if part.startswith("ET_"))
         self.assertEqual((sorted(more), more["ET_MAC_RUNNER_DIR"]),
-                         (["ET_MAC_RUNNER_DIR", "ET_MODEL_DIR", "ET_PAUSE"], str(self.runners)))
+                         (["ET_LAUNCH_PER_RUN", "ET_MAC_RUNNER_DIR", "ET_MODEL_DIR", "ET_PAUSE"], str(self.runners)))
         models = Path(env["BENCH_MODELS_DIR"])
         self.assertEqual(json.loads(Path(env["BENCH_EXTRA_RECIPES"]).read_text())["et1.5.1-xnnpack-dyn8-emb8"]["label"],
                          compare.bit_label(self.bits))
@@ -547,6 +547,9 @@ class ExtraCompareTest(unittest.TestCase):
         self.assertEqual([launch["regime"] for launch in launches], ["cold", "warm", "warm", "warm"])
         self.assertTrue(all(str(models) in launch["command"] for launch in launches))
         self.assertTrue(all(str(self.runners / "llama_main") in launch["command"] for launch in launches))
+        # A folder that has the program for several passes in one process needs no such setting.
+        (self.runners / "et_llama_passes").write_bytes(b"passes")
+        self.assertEqual(compare_extra.launch_per_run([{"runtime": "executorch", "backend": "xnnpack"}]), {})
         # A queued launch that is tried again stages from the plan's own sources, under the run's Hub cache.
         execute = fixtures.Mock(return_value=7)
         with patch.dict(os.environ, env), patch.dict(run_mac_matrix.EXECUTORS, {"fixture": execute}):

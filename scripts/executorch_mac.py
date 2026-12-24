@@ -1,22 +1,25 @@
 #!/usr/bin/env python3
-"""Mac ExecuTorch cells: the ExecuTorch tag's own runner of the model's family, one fresh
-process per run, schema-v1 JSONL (docs/executorch-arm-v1.md).
+"""Mac ExecuTorch cells: the ExecuTorch tag's own runner library of the model's family, all runs of a cell as passes
+of one process, schema-v1 JSONL (docs/executorch-arm-v1.md).
 
   python3 scripts/executorch_mac.py --model-id own-export/Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048 \\
       --file Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte --recipe et1.5.1-xnnpack-8da4w-g128-emb8 \\
       --backend xnnpack --task short-chat --runs 4 --output results/raw/<campaign>/<cell>.jsonl
 
-Run 1 is cold: a fresh runner process, no --warmup. Runs 2..N are warm: llama_main --warmup
-generates the same prompt once, unmeasured, in the same process and the second generation is
-measured. The program ends after it, so every warm run is a launch of its own with one counted
-pass, where the other Mac programs count passes 2 to 4 of one launch. gemma4_e2e_runner has no warmup option, so a Gemma 4 cell takes --runs 1 here (its
-Mac rows are excluded in the cells file: the Mac headline is warm). The runner is the model
-family's (parsers.executorch_runner_for, checked against the recipe.json): llama_main for
-Qwen 3, gemma4_e2e_runner for Gemma 4, from --runner-dir (default
-.build/executorch-<tag>[-<backend>]/, copied from the ExecuTorch tree's cmake-out). Inputs
+One launch makes the N runs, as the other Mac programs do: run 1 is cold, the first pass of a fresh process, and runs 2..N
+are its passes 2..N, on the loaded model, each from an empty cache. The makers' programs make one pass; the bench's own over
+the same library make several (android/executorch/: et_llama_passes for llama_main, Qwen 3; et_gemma4_passes for
+gemma4_e2e_runner, Gemma 4; parsers.executorch_runner_for, checked against the recipe.json). environment.lock.json decides:
+where it pins that program for the backend, a cell of several runs takes it, and a folder without it is not staged. Where it
+pins none, or with ET_LAUNCH_PER_RUN=1 (./bench compare with a folder that has the maker's program only), every run is a
+launch of llama_main, runs 2..N with --warmup: the same prompt once, unmeasured, before the measured pass. gemma4_e2e_runner
+has no such option and then takes --runs 1. A cell of one run is always the maker's program. The program comes from
+--runner-dir (default .build/executorch-<tag>[-<backend>]/, copied from the ExecuTorch tree's cmake-out). Inputs
 (.pte, recipe.json, tokenizer, the prompt the runner reads) are staged under ET_MODEL_DIR and
 checked by parsers.executorch_inputs. Memory = os.wait4's ru_maxrss of the runner process
-(bytes on macOS) / 2^20 = MiB, model load included.
+(bytes on macOS) / 2^20 = MiB, model load included: one value for all runs of a launch.
+
+The thread count is the library's own (its count of performance cores) unless --cpu-threads or ET_CPU_THREADS names one.
 
 Exit: 0 = every run ok, 1 = a run failed (its record stays), 75 = the cell's inputs are not
 staged (nothing ran), 2 = usage.
@@ -43,6 +46,7 @@ sys.path.insert(0, str(REPO / "android" / "bench"))
 import parsers  # noqa: E402
 
 STAMP = "executorch-mac-v1-2026-10-08"
+PASSES_STAMP = STAMP + "+passes"  # runs 2..N are passes of one process, not launches with a warm-up
 TAG = os.environ.get("BENCH_EXECUTORCH_TAG", "v1.5.1")
 BACKENDS = ("xnnpack", "mlx", "metal", "coreml")
 TASKS = ("short-chat", "long-context-1024-gen256")
@@ -145,7 +149,25 @@ def extra_pins_witness(runner, binary_sha, backend, pinned_tag):
     return None
 
 
-def runner_command(binary, inputs, budget, warm):
+def pinned_sha(program, backend):
+    """The sha256 environment.lock.json pins for this program and backend, or None (no extra labels)."""
+    try:
+        mac = json.loads((REPO / "environment.lock.json").read_text())["arms"]["executorch"]["mac"]
+        return (mac if backend == "xnnpack" else mac["backends"][backend])["binaries"][program].get("sha256")
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None
+
+
+def program_of(runner, runs, backend):
+    """The program of a cell: the bench's several-pass program over the runner's library where the lock pins one, else the
+    maker's, a launch per run."""
+    several = parsers.EXECUTORCH_PASS_PROGRAMS[runner]
+    if runs > 1 and os.environ.get("ET_LAUNCH_PER_RUN") != "1" and pinned_sha(several, backend):
+        return several
+    return runner
+
+
+def runner_command(binary, inputs, budget, warm, passes=1, threads=None):
     """The runner's argv: llama_main reads the rendered prompt file; gemma4_e2e_runner takes
     the unrendered prompt as --prompt and applies its own turn template."""
     cmd = [str(binary), "--model_path", inputs["pte"], "--tokenizer_path", inputs["tokenizer"]]
@@ -154,7 +176,27 @@ def runner_command(binary, inputs, budget, warm):
     else:
         cmd += ["--prompt", inputs["promptText"]]
     cmd += ["--temperature", "0", "--max_new_tokens", str(budget)]
-    return cmd + (["--warmup"] if warm else [])
+    if threads:
+        cmd += ["--cpu_threads", str(threads)]
+    return cmd + (["--passes", str(passes)] if passes > 1 else ["--warmup"] if warm else [])
+
+
+def split_passes(inputs, stdout, stderr, budget, context_tokens, passes):
+    """[(the parsed report of a pass, the flags of the launch, when the pass ended)] of a launch, one per run asked for; a pass
+    that did not come has an empty report and no time. The Mac's release build prints no log, so nothing in it says how full the cache was."""
+    if passes == 1:
+        return [(parsers.parse_executorch(stdout, stderr, inputs["promptText"]) if inputs["runner"] == "llama_main"
+                 else parsers.parse_gemma4_runner(stdout, stderr), [], None)]
+    _, checks, read, _ = parsers.executorch_two_pass_results(stdout, stderr, inputs["runner"], inputs["promptText"],
+                                                             context_tokens, budget, passes, logged=False)
+    empty = split_passes(inputs, "", "", budget, context_tokens, 1)[0][0]
+    return [({**one["parsed"], "metrics": one["metrics"]}, checks["protocolFlags"], one["endedAt"]) for one in read] \
+        + [(empty, checks["protocolFlags"], None)] * (passes - len(read))
+
+
+def shown_command(cmd, inputs):
+    """The command for a record or a log; the name of the prompt file stands for a prompt given as an argument."""
+    return shlex.join(c if c != inputs["promptText"] else f"<{inputs['prompt']}>" for c in cmd)
 
 
 def launch(cmd, stdout_path, stderr_path, timeout):
@@ -178,22 +220,20 @@ def launch(cmd, stdout_path, stderr_path, timeout):
 
 
 def build_record(args, inputs, index, cold, stdout, stderr, exit_code, maxrss_bytes, wall,
-                 before, after, device, cmd, binary_sha, logs):
+                 before, after, device, cmd, binary_sha, logs, one_pass=None, threads=None):
     """One run's schema-v1 record from the runner's output (also the conversion of a stored
-    launch: the selftest feeds it a stored stdout)."""
+    launch: the selftest feeds it a stored stdout). one_pass = the run's part of a launch of several (split_passes)."""
     budget = task_budget(args.task)
-    if inputs["runner"] == "llama_main":
-        parsed = parsers.parse_executorch(stdout, stderr, inputs["promptText"])
-    else:
-        parsed = parsers.parse_gemma4_runner(stdout, stderr)
+    program, stamp = (parsers.EXECUTORCH_PASS_PROGRAMS[inputs["runner"]], PASSES_STAMP) if one_pass else (inputs["runner"], STAMP)
+    parsed, launch_flags, ended = one_pass or split_passes(inputs, stdout, stderr, budget, args.context_tokens, 1)[0]
     fields = parsers.executorch_record_fields(parsed, inputs, budget, args.context_tokens)
     text = fields["text"] or ""
     verdict = dict(parsers.text_integrity(text),
                    method="the runner's generated text (parsers: textExtraction) + lexical screen; full text retained")
-    flags = fields["flags"] + verdict["flags"]
+    flags = list(dict.fromkeys(launch_flags + fields["flags"] + verdict["flags"]))
     if exit_code != 0:
         flags.append(f"engine-exit-{exit_code}")
-    metrics = {**fields["metrics"], "coldRun": cold, "harnessStamp": STAMP,
+    metrics = {**fields["metrics"], "coldRun": cold, "harnessStamp": stamp,
                "initialThermalState": before["thermal"], "finalThermalState": after["thermal"]}
     if isinstance(maxrss_bytes, int) and maxrss_bytes > 0:
         metrics["memoryPeakResidentMB"] = maxrss_bytes / 2 ** 20
@@ -204,6 +244,8 @@ def build_record(args, inputs, index, cold, stdout, stderr, exit_code, maxrss_by
                   "exitCode": exit_code, "launchWallSeconds": round(wall, 3), "runIndex": index,
                   "textCheck": verdict,
                   "textOutputSHA256": hashlib.sha256(text.encode()).hexdigest()}
+    if threads:
+        conditions.update(cpuThreads=threads, cpuThreadsPolicy=f"--cpu_threads {threads}")
     if before["others"] is not None:
         conditions["busyOthers"] = before["others"]
     version = prompt_version(args.task)
@@ -213,19 +255,17 @@ def build_record(args, inputs, index, cold, stdout, stderr, exit_code, maxrss_by
         conditions["protocolFlags"] = flags
     rel = (lambda p: os.path.relpath(p, REPO) if str(p).startswith(str(REPO)) else str(p))
     rec = {"schemaVersion": 1, "id": str(uuid.uuid4()),
-           "timestamp": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+           "timestamp": dt.datetime.fromtimestamp(ended or time.time(), dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
            "runtime": f"executorch-{args.backend}",
-           "engineVersion": witness(inputs["runner"], binary_sha, args.backend),
-           "engineArtifact": f"{inputs['runner']} sha256:{binary_sha}",
+           "engineVersion": witness(program, binary_sha, args.backend),
+           "engineArtifact": f"{program} sha256:{binary_sha}",
            "model": {"id": args.model_id, **fields["model"]},
            "task": args.task, "device": device, "conditions": conditions, "metrics": metrics,
-           "harnessStamp": STAMP, "decodedText": text, "outputSample": text[:200],
-           "provenance": {**fields["provenance"], "harness": "scripts/executorch_mac.py",
+           "harnessStamp": stamp, "decodedText": text, "outputSample": text[:200],
+           "provenance": {**{k: v for k, v in fields["provenance"].items() if v is not None}, "harness": "scripts/executorch_mac.py",
                           "rawLog": rel(logs["log"]), "stdoutLog": rel(logs["stdout"]),
                           "stderrLog": rel(logs["stderr"]), "campaign": rel(args.campaign_dir),
-                          "command": shlex.join(cmd if inputs["runner"] == "llama_main"
-                                                else [c if c != inputs["promptText"] else f"<{inputs['prompt']}>"
-                                                      for c in cmd]),
+                          "command": shown_command(cmd, inputs),
                           "rssBasis": RSS_BASIS, "hostBefore": before, "hostAfter": after},
            "status": "ok" if exit_code == 0 and not flags and "decodeTokensPerSecond" in metrics else "failed"}
     return rec
@@ -267,8 +307,10 @@ def main():
     ap.add_argument("--task", required=True, choices=TASKS)
     ap.add_argument("--context-tokens", type=int, help="the cells' context-tokens= (checked against the export)")
     ap.add_argument("--runs", type=int, default=4)
-    ap.add_argument("--pause", type=float, default=30, help="seconds between runs")
-    ap.add_argument("--timeout", type=int, default=1800)
+    ap.add_argument("--pause", type=float, default=30, help="seconds between the launches of a cell")
+    ap.add_argument("--cpu-threads", type=int, default=os.environ.get("ET_CPU_THREADS") or None,
+                    help="the runner's --cpu_threads (default: ET_CPU_THREADS, else the library's own count)")
+    ap.add_argument("--timeout", type=int, default=1800, help="seconds for one run; a launch of N runs has N times as many")
     ap.add_argument("--output", type=Path, required=True)
     ap.add_argument("--campaign-dir", type=Path)
     ap.add_argument("--model-dir", type=Path,
@@ -278,8 +320,8 @@ def main():
                          "(default: ET_MAC_RUNNER_DIR, else .build/executorch-<tag>[-<backend>])")
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
-    if args.runs < 1 or args.pause < 0 or args.timeout < 1:
-        ap.error("runs and timeout must be positive, pause nonnegative")
+    if args.runs < 1 or args.pause < 0 or args.timeout < 1 or (args.cpu_threads or 1) < 1:
+        ap.error("runs, timeout and threads must be positive, pause nonnegative")
     args.output = args.output.resolve()
     args.campaign_dir = (args.campaign_dir or args.output.parent).resolve()
     program_names.log_beside(args.campaign_dir)
@@ -289,17 +331,20 @@ def main():
     except ValueError as e:
         print(f"NOT STAGED executorch {args.model_id} {args.task}: {e}", file=sys.stderr)
         return EXIT_NOT_STAGED
-    if inputs["runner"] == "gemma4_e2e_runner" and args.runs > 1:
-        ap.error("gemma4_e2e_runner has no warmup: no warm runs (--runs 1; the Mac Gemma 4 rows are excluded)")
-    binary = runner_dir / inputs["runner"]
+    program = program_of(inputs["runner"], args.runs, args.backend)
+    if program == "gemma4_e2e_runner" and args.runs > 1:
+        ap.error("gemma4_e2e_runner has no warmup: no warm runs (--runs 1; environment.lock.json pins no et_gemma4_passes)")
+    binary = runner_dir / program
+    # The runs of each launch: all of them in one, or one each.
+    launches = [range(1, args.runs + 1)] if program != inputs["runner"] else [range(n, n + 1) for n in range(1, args.runs + 1)]
     budget = task_budget(args.task)
     if args.dry_run:
-        for index in range(1, args.runs + 1):
-            cmd = runner_command(binary, inputs, budget, warm=index > 1)
-            shown = [c if c != inputs["promptText"] else f"<{inputs['prompt']}>" for c in cmd]
-            print(json.dumps({"run": index, "regime": "cold" if index == 1 else "warm",
-                              "pauseBefore": args.pause if index > 1 else 0, "command": shlex.join(shown),
-                              "runner": inputs["runner"], "binary": str(binary),
+        for runs in launches:
+            index = runs[0]
+            cmd = runner_command(binary, inputs, budget, index > 1, len(runs), args.cpu_threads)
+            print(json.dumps({"run": index, "runsInThisLaunch": len(runs), "regime": "cold" if index == 1 else "warm",
+                              "pauseBefore": args.pause if index > 1 else 0, "command": shown_command(cmd, inputs),
+                              "runner": program, "binary": str(binary),
                               "binarySha256": sha256(binary) if binary.is_file() else "missing",
                               "quantization": inputs["label"], "contextTokens": inputs["contextTokens"],
                               "promptSha256": inputs["promptSha256"], "output": str(args.output)},
@@ -316,8 +361,7 @@ def main():
         # the runner's sha256 must be the one BENCH_EXTRA_PINS registers for it; anything else would
         # stamp the pin or "unknown" and land in the pinned row's cell. Nothing runs.
         # The tag's own entry only (never another label's), and never the pin's binary.
-        field = (f"mac_{inputs['runner']}_sha256" if args.backend == "xnnpack"
-                 else f"mac_{inputs['runner']}_{args.backend}_sha256")
+        field = f"mac_{program}_sha256" if args.backend == "xnnpack" else f"mac_{program}_{args.backend}_sha256"
         want = None
         try:
             with open(os.environ["BENCH_EXTRA_PINS"]) as fh:
@@ -326,13 +370,7 @@ def main():
                 want = entry.get(field)
         except (KeyError, OSError, ValueError):
             pass
-        # the pin's own sha256 for this runner and backend, read from the lock directly (no extra labels)
-        try:
-            arm = json.loads((REPO / "environment.lock.json").read_text())["arms"]["executorch"]
-            mac = arm["mac"] if args.backend == "xnnpack" else arm["mac"]["backends"][args.backend]
-            pin_sha = mac["binaries"][inputs["runner"]].get("sha256")
-        except (OSError, ValueError, KeyError, TypeError, AttributeError):
-            pin_sha = None
+        pin_sha = pinned_sha(program, args.backend)
         if beside != TAG or not want or want != binary_sha or not pin_sha or binary_sha == pin_sha:
             print(f"NOT STAGED executorch beside={beside}: {binary} (sha256 {binary_sha}) is not the "
                   f"runner BENCH_EXTRA_PINS registers under {beside}.{field} ({want!r}), or it is the pin's "
@@ -345,39 +383,40 @@ def main():
     logs_dir.mkdir(parents=True, exist_ok=True)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     ok = True
-    for index in range(1, args.runs + 1):
-        if index > 1:
+    for runs in launches:
+        if runs[0] > 1:
             time.sleep(args.pause)
-        cold = index == 1
-        cmd = runner_command(binary, inputs, budget, warm=not cold)
-        stem = f"{args.output.stem}_{uuid.uuid4().hex[:12]}_run{index}"
+        cmd = runner_command(binary, inputs, budget, runs[0] > 1, len(runs), args.cpu_threads)
+        stem = f"{args.output.stem}_{uuid.uuid4().hex[:12]}_run{runs[0]}" + (f"-{runs[-1]}" if len(runs) > 1 else "")
         logs = {"stdout": logs_dir / f"{stem}.stdout.txt", "stderr": logs_dir / f"{stem}.stderr.txt",
                 "log": logs_dir / f"{stem}.log"}
         before = host_snapshot()
-        exit_code, maxrss, wall, timed_out = launch(cmd, logs["stdout"], logs["stderr"], args.timeout)
+        exit_code, maxrss, wall, timed_out = launch(cmd, logs["stdout"], logs["stderr"], args.timeout * len(runs))
         after = host_snapshot()
         stdout = logs["stdout"].read_text(encoding="utf-8", errors="replace")
         stderr = logs["stderr"].read_text(encoding="utf-8", errors="replace")
-        rec = build_record(args, inputs, index, cold, stdout, stderr, exit_code, maxrss, wall,
-                           before, after, device, cmd, binary_sha, logs)
-        if timed_out:
-            rec["conditions"].setdefault("protocolFlags", []).append("timeout")
-            rec["status"] = "failed"
         with logs["log"].open("w", encoding="utf-8") as fh:
-            fh.write(f"# executorch {args.model_id} {args.task} run {index} ({rec['conditions']['regime']})\n"
-                     f"# command: {rec['provenance']['command']}\n# exit {exit_code} wall {wall:.3f}s "
+            fh.write(f"# executorch {args.model_id} {args.task} run {runs[0]}"
+                     + (f" to {runs[-1]} in one process" if len(runs) > 1 else f" ({'cold' if runs[0] == 1 else 'warm'})")
+                     + f"\n# command: {shown_command(cmd, inputs)}\n# exit {exit_code} wall {wall:.3f}s "
                      f"ru_maxrss {maxrss}\n===== stdout =====\n{stdout}\n===== stderr =====\n{stderr}")
-        unchecked = validate(rec)
-        if unchecked:
-            print(f"WARNING {unchecked}", file=sys.stderr)
-        with args.output.open("a", encoding="utf-8") as fh:
-            fh.write(json.dumps(rec, ensure_ascii=False, allow_nan=False) + "\n")
-        m = rec["metrics"]
-        print(f"{rec['status'].upper()} run {index}/{args.runs} {rec['conditions']['regime']}: exit={exit_code} "
-              f"prompt={m.get('promptTokenCount')} gen={m.get('generatedTokenCount')} "
-              f"decode={m.get('decodeTokensPerSecond')} rss_mib={m.get('memoryPeakResidentMB')} "
-              f"text={rec['conditions']['textCheck']['status']}", flush=True)
-        ok = ok and rec["status"] == "ok"
+        for index, part in zip(runs, split_passes(inputs, stdout, stderr, budget, args.context_tokens, len(runs))):
+            rec = build_record(args, inputs, index, index == 1, stdout, stderr, exit_code, maxrss, wall, before, after,
+                               device, cmd, binary_sha, logs, part if len(runs) > 1 else None, args.cpu_threads)
+            if timed_out:
+                rec["conditions"].setdefault("protocolFlags", []).append("timeout")
+                rec["status"] = "failed"
+            unchecked = validate(rec)
+            if unchecked:
+                print(f"WARNING {unchecked}", file=sys.stderr)
+            with args.output.open("a", encoding="utf-8") as fh:
+                fh.write(json.dumps(rec, ensure_ascii=False, allow_nan=False) + "\n")
+            m = rec["metrics"]
+            print(f"{rec['status'].upper()} run {index}/{args.runs} {rec['conditions']['regime']}: exit={exit_code} "
+                  f"prompt={m.get('promptTokenCount')} gen={m.get('generatedTokenCount')} "
+                  f"decode={m.get('decodeTokensPerSecond')} rss_mib={m.get('memoryPeakResidentMB')} "
+                  f"text={rec['conditions']['textCheck']['status']}", flush=True)
+            ok = ok and rec["status"] == "ok"
     return 0 if ok else 1
 
 

@@ -30,4 +30,4 @@ The commands of the [README](../README.md) download a built program; `scripts/bu
 
 ## Results
 
-What is measured on it: [`results/summary/coverage.md`](../results/summary/coverage.md). A device without a line there has no stored run that counts.
+What is measured on it: [`results/summary/README.md`](../results/summary/README.md#which-runtime-is-measured-on-which-device). A device without a line there has no stored run that counts.

@@ -731,6 +731,12 @@ class SameState(unittest.TestCase):
             with patch.object(board, "_raw_file", lambda source, c=command: {"": {"conditions": {"engineCommand": c}}}):
                 self.assertEqual(board.build_note("android", LONG, "llama.cpp", a), said)
                 self.assertEqual(board._asked("android", LONG, "llama.cpp", a, "prefill_tps")["times"], 5.7)
+        # a newer release beside the pinned one is stamped with the release alone: its record says which of the two builds ran
+        a = dict(rival()[1], records=[("results/raw/s/1.json", "")])
+        for build, said, times in (("b13368-snapdragon", "", None), ("b13368", s26, 5.7), ("", s26, 5.7)):
+            with patch.object(board, "_raw_file", lambda source, b=build: {"": {"conditions": {"engineBuild": b}}}):
+                self.assertEqual(board.build_note("android", LONG, "llama.cpp", a), said, build)
+                self.assertEqual((board._asked("android", LONG, "llama.cpp", a, "prefill_tps") or {}).get("times"), times, build)
         # a first token gains with the reading of the prompt alone
         a = rival()[1]
         self.assertAlmostEqual(board._build_gain(LONG, a, "ttft_ms"), 13570 / (13550 / 5.7 + 20))

@@ -393,6 +393,27 @@ class IphoneTest(unittest.TestCase):
         self.week()
         self.assertEqual(len(self.fake.paid), 1, "the numbers of the phone are not paid for again")
 
+    def test_a_row_whose_runs_do_not_count_has_no_number_and_says_why(self):
+        """A flag, or a reply that is empty, keeps a run out of every number, whatever speed it has: the row then has no number, and the
+        count, the reason and the exit code say so. One run that counts is enough, and a mark that only tells something changes nothing."""
+        def flag(name):
+            return lambda record: json.dumps({**record, "conditions": {**record["conditions"], "protocolFlags": [name]}})
+        qwen = f"mlx-swift_{QWEN['mlx-swift'].replace('/', '_')}"
+        for form, launch, damage, runs, why in (
+                (FORCED, "native-benchmark-1024x256_5", flag("stop-error"), 2, "none of its runs counts: it did not end as it should (stop-error)"),
+                (FORCED, "native-benchmark-1024x256_5", flag("stop-error"), 1, ""), (FORCED, "native-benchmark-1024x256_5", flag("cpu-capped"), 2, ""),
+                (TEXT, "short-chat_2", lambda record: json.dumps({**record, "outputSample": ""}), 2, "none of its runs counts: its text check failed")):
+            with self.subTest(launch, runs=runs, why=why):
+                self.setUp()        # a phone and an account of their own: a second week would not be due yet
+                self.fake.damage = {f"{qwen}_{launch}-{n}.json": damage for n in range(runs)}
+                text = self.week(code=1 if why else 0)
+                doc, _ = self.results()
+                self.assertEqual((doc["state"], doc["rows_with_records"]), ("partial", 5) if why else ("complete", 6))
+                row = form.format("mlx-swift", QWEN["mlx-swift"])
+                self.assertEqual([r["row"] for r in doc["rows_without_number"]], [row] if why else [])
+                self.assertTrue(all(r["reason"].startswith(why) for r in doc["rows_without_number"]), doc["rows_without_number"])
+                self.assertIn(why or "complete, 6 of 6 rows have a number", text)
+
     def test_a_record_that_no_row_asked_for_is_named(self):
         """One of another version, for example: it counts for no row, and the log and the results say so."""
         self.fake.damage = {"short-chat_0-1.json": lambda record: json.dumps({**record, "engineVersion": "v0.20.0"})}

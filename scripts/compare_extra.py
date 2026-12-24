@@ -144,8 +144,9 @@ def versions(files, pins_file):
             with contextlib.suppress(OSError, ValueError, KeyError, TypeError):
                 found["core-ai"] = json.loads(Path(pins_file).read_text())["core-ai"]["version"]
         elif file["runtime"] == "executorch":
-            program = executorch_mac.runner_directory(file["backend"]) / "llama_main"
-            version = executorch_mac.witness("llama_main", answer_check.sha256(program), file["backend"])
+            folder = executorch_mac.runner_directory(file["backend"])
+            program = "llama_main" if launch_per_run([file]) else executorch_mac.program_of("llama_main", 2, file["backend"])
+            version = executorch_mac.witness(program, answer_check.sha256(folder / program), file["backend"])
             if not version.startswith("unknown"):
                 found["executorch"] = version
     return found
@@ -267,9 +268,17 @@ def stage(file, source, dest, link, label):
         [sys.executable, str(SCRIPTS / "executorch_mac.py"), "--model-id", file["model_id"], "--file", options["file"],
          "--recipe", options["recipe"], "--backend", options["backend"], "--task", TEXT, "--context-tokens", CONTEXT,
          "--output", str(dest / "unused.jsonl"), "--dry-run"],
-        env={**os.environ, **executorch_env(dest)}, capture_output=True, text=True)
+        env={**os.environ, **executorch_env(dest), **launch_per_run([file])}, capture_output=True, text=True)
     if check.returncode:
         raise ValueError(f"{file['ref']}: {last_line(check.stderr)}")
+
+
+def launch_per_run(files):
+    """The setting for ExecuTorch folders without the program that makes several passes in one process: the maker's program
+    then runs once per run, with a warm-up. {} where every folder has it."""
+    have = all((executorch_mac.runner_directory(file["backend"]) / parsers.EXECUTORCH_PASS_PROGRAMS["llama_main"]).is_file()
+               for file in files)
+    return {} if have else {"ET_LAUNCH_PER_RUN": "1"}
 
 
 def executorch_env(folder):
@@ -283,7 +292,8 @@ def runner_env(models, files):
     for file in files:
         if file["runtime"] == "executorch":
             env.update(executorch_env(run_mac_matrix.artifact_directory(models, file)))
-            env.update({name: os.environ[name] for name in ("ET_PYTHON", "ET_PAUSE") if os.environ.get(name)})
+            env.update({name: os.environ[name] for name in ("ET_PYTHON", "ET_PAUSE", "ET_CPU_THREADS") if os.environ.get(name)})
+            env.update(launch_per_run([f for f in files if f["runtime"] == "executorch"]))
             if os.environ.get("ET_MAC_RUNNER_DIR"):
                 env["ET_MAC_RUNNER_DIR"] = os.path.abspath(os.environ["ET_MAC_RUNNER_DIR"])
         elif file["runtime"] == "core-ai":

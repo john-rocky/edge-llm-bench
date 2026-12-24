@@ -23,7 +23,7 @@ from render_leaderboard import CPU_CAP_EXEMPT_ARMS  # noqa: E402
 import run_flags  # noqa: E402
 import stored_reply  # noqa: E402
 
-# A flag that ends the run (run_flags.py) voids its rate, and so does a review's. cpu-cap-rule
+# A flag that ends the run (run_flags.py) voids its rate, and so do a review's and another build's CPU library. cpu-cap-rule
 # (methodology/fairness-rules.md §13): on an accelerator arm (CPU_CAP_EXEMPT_ARMS) a record with the CPU
 # cap's flags keeps its rate, marked ◇ with the engine CPUs' largest ceiling fall
 # (build_summary.cpu_cap_drop_of); on every other arm they void it. Any other flag leaves the rate, shown.
@@ -53,7 +53,7 @@ def load(campaign, task, review=None):
             reviewed = set((review or {}).get(d.get("id"), []))
             own = set(stored_reply.run_flags_of(f, d))
             flags = sorted(own | reviewed)
-            voided = reviewed or not all(map(run_flags.counts, own))
+            voided = reviewed or not all(map(run_flags.counts, own)) or run_flags.parts_words([own])
             rows.append({
                 "arm": d.get("runtime"), "model": d.get("model", {}).get("id"),
                 "quant": current_label(d.get("model", {}).get("quantization")),

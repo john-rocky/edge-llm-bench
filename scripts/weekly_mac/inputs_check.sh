@@ -21,7 +21,7 @@ while IFS= read -r line; do
     exclude=*|manual=1) continue 2 ;;
   esac; done
   n=$((n + 1))
-  args=(--model-id "$mid" --file "$file" --recipe "$recipe" --backend "$backend" --task "$task" --runs 1
+  args=(--model-id "$mid" --file "$file" --recipe "$recipe" --backend "$backend" --task "$task" --runs 4
         --output "$tmp/x.jsonl" --dry-run)
   [ -n "$ctx" ] && args+=(--context-tokens "$ctx")
   if [ -n "$beside" ]; then

@@ -64,7 +64,7 @@ adapter prefers the standard (non-`-web`, non-NPU) `.litertlm`; each also ships 
 
 ## Status
 
-What is measured: [`results/summary/coverage.md`](../results/summary/coverage.md). The version of a run is in the column `engine_version` of `results/summary/device-runs.csv`.
+What is measured: [`results/summary/README.md`](../results/summary/README.md#which-runtime-is-measured-on-which-device). The version of a run is in the column `engine_version` of `results/summary/device-runs.csv`.
 
 For reference, Google's own E2B model card reports **56.5 tok/s on iPhone 17
 Pro (GPU)** — a vendor figure, not a Yardstick measurement.

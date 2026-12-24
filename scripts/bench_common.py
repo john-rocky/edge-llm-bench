@@ -563,8 +563,8 @@ def launch_rows(rows, counted=None):
     """The rows a number reads, of summary rows of which each is one pass of a launch: the one place that puts the passes of a
     launch together. The first pass stays (the cold number), and one more row stands for the launch (_middle_row).
 
-    A launch that names its last pass (counted_pass: Windows text tasks since 2026-12-23) has two or three passes and gives the last
-    one, or four and more and gives the middle of passes 2 to 4; where one of the three is missing, nothing. Its passes share
+    A launch that names its last pass (counted_pass: Windows text tasks since 2026-12-23, and a phone's of LiteRT-LM and llama.cpp,
+    whose passes are a file each) has two or three passes and gives the last one, or four and more and gives the middle of passes 2 to 4; where one of the three is missing, nothing. Its passes share
     their file and its start time. A launch that starts in the same second as the one before it (a stand-in's; an engine
     takes longer) begins where a pass number comes again.
 
@@ -602,16 +602,22 @@ def launch_rows(rows, counted=None):
     return out
 
 
+def _alone(r):
+    """Was the program started for this one pass? ExecuTorch on the Mac, but for a launch of several passes (executorch_mac.PASSES_STAMP)."""
+    return (r.get("platform") == "mac" and (r.get("runtime") or "").startswith("executorch")
+            and not (r.get("harness_stamp") or "").endswith("+passes"))
+
+
 def _places(rows):
     """[(when a launch began, [(which pass of it, row)])] for rows that do not name their pass, in the order of time. A PC gives all passes
     of a launch its start time; on a Mac, an iPhone and Linux the first pass, a cold one, begins a launch. (0, row) = a run that
-    stands for itself: a launch's row; on Android, where the phone rests before the one pass that counts; ExecuTorch on the Mac, whose
-    program is started for every run."""
+    stands for itself: a launch's row; on Android, where the phone rests before the one pass that counts; ExecuTorch on the Mac, where
+    its program is started for every run (_alone)."""
     out, began = [], None
-    for r in sorted(rows, key=lambda r: r.get("timestamp") or ""):
+    for r in sorted(rows, key=lambda r: (r.get("timestamp") or "", r.get("cold_run") != "True")):   # short passes end in one second
         plat, when, cold = r.get("platform"), r.get("timestamp") or "", r.get("cold_run") == "True"
         if (r.get("counted_pass") or COUNTED_PASSES in r or plat not in ("mac", "ios", "linux", "windows")
-                or plat == "mac" and (r.get("runtime") or "").startswith("executorch")):
+                or _alone(r)):
             out.append((when, [(0, r)]))
             began = None
             continue

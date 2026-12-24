@@ -48,11 +48,11 @@ TABLE = [
     (r"iteration-\d+-incomplete-metrics", ENDS, RUN_ENDED, "an iteration without a rate or a token count"),
     (r"invalid-decode", ENDS, RUN_ENDED, "the engine logged an invalid decode"),
     (r"model-benchmark-output-missing", ENDS, RUN_ENDED, "model_benchmark printed no whole report"),
-    (r"stats-line-count-\d+|stats-line-unparsable|stats-report-(missing|incomplete)", ENDS, RUN_ENDED,
+    (r"(iteration-\d+-)?(stats-line-count-\d+|stats-line-unparsable|stats-report-(missing|incomplete))", ENDS, RUN_ENDED,
      "ExecuTorch's statistics are missing or cut"),
-    (r"stats-rate-mismatch", ENDS, RUN_ENDED, "a printed rate is not its own counts over its own times"),
+    (r"(iteration-\d+-)?stats-rate-mismatch", ENDS, RUN_ENDED, "a printed rate is not its own counts over its own times"),
     (r"counter-\w+-not-positive-finite", ENDS, RUN_ENDED, "an mlx-lm counter is zero, negative or not a number"),
-    (r"echo-mismatch", ENDS, RUN_ENDED, "the output does not start with the prompt, so what ran is not known"),
+    (r"(iteration-\d+-)?echo-mismatch", ENDS, RUN_ENDED, "the output does not start with the prompt, so what ran is not known"),
     # the token counts the cell asks for
     (r"prompt-token-count-mismatch|decode-token-count-mismatch", ENDS, RUN_ENDED, "another token count than the cell's"),
     (r"native-count-line-missing|native-count-line-count-\d+", ENDS, RUN_ENDED, "the counts were not printed once"),
@@ -63,16 +63,22 @@ TABLE = [
     (r"generated-\d+-of-\d+", ENDS, RUN_ENDED, "mlx-lm generated another number of tokens than the task's budget"),
     (r"real-long-prompt-not-prefilled", ENDS, RUN_ENDED, "the long prompt did not reach the engine"),
     (r"(iteration-\d+-)?output-budget-exceeded", ENDS, RUN_ENDED, "more generated tokens than the task's budget"),
-    # a launch that answers the same request several times (cold-warm-split)
-    (r"two-pass-launch-failed", ENDS, RUN_ENDED, "a llama-server launch ended before all its answers were whole; its log says why"),
+    # a launch that answers the same request several times (cold-warm-split, same-state-rule)
+    (r"two-pass-launch-failed", ENDS, RUN_ENDED, "the launch ended before two whole passes; its log says why"),
+    (r"(iteration-\d+-)?(not-from-an-empty-cache|empty-cache-witness-missing)", ENDS, RUN_ENDED,
+     "a pass of ONNX Runtime GenAI or ExecuTorch went on from the pass before it, or its log does not say that it did not"),
     (r"(iteration-\d+-)?server-(error|answer-missing|answer-incomplete)", ENDS, RUN_ENDED,
      "llama-server answered a pass with an error, not at all, or not to its end"),
     (r"(iteration-\d+-)?prompt-cache-used", ENDS, RUN_ENDED, "a pass took tokens of the prompt from the pass before it"),
     (r"(iteration-\d+-)?prompt-truncated", ENDS, RUN_ENDED, "llama-server cut the prompt to its context"),
+    (r"pass-\d+-not-counted", ENDS, RUN_ENDED, "a pass after the counted one, of a trial (BENCH_PASSES): it did not end badly"),
     (r"prompt-tokens-differ-between-passes", ENDS, RUN_ENDED, "the passes did not run the same prompt"),
+    (r"reply-tokens-differ-between-passes", ENDS, RUN_ENDED, "the first two passes did not write the same number of tokens"),
+    (r"rest-between-passes-not-kept", ENDS, RUN_ENDED, "the measured rest before the counted pass is not the one asked for"),
     # the context the cell asks for
     (r"(iteration-\d+-)?context-budget-exceeded", ENDS, RUN_ENDED, "more tokens than the context holds"),
     (r"allocation-witness-(missing|mismatch)", ENDS, RUN_ENDED, "the log shows no context size, or not the cell's"),
+    (r"cpu-threads-mismatch", ENDS, RUN_ENDED, "ExecuTorch's log shows another number of threads than it was asked for, or none"),
     # the device the cell asks for
     (r"backend-not-registered", ENDS, BACKEND, "the engine's own lines do not show the cell's device"),
     (r"gpu-preference-not-applied", ENDS, BACKEND, "Windows did not run the tool on the GPU the row asks for"),
@@ -80,11 +86,19 @@ TABLE = [
     (r"login-while-running", ENDS, RUN_ENDED,
      "somebody logged into the PC while the launch ran, and a login starts programs of its own (conditions.sshConnections)"),
     (r"low-power-mode", ENDS, RUN_ENDED, "the system's Low Power Mode was on: it holds the processors down"),
+    # the build the row names
+    (r"no-cpu-part-for-this-phone", ENDS, RUN_ENDED, "the llama.cpp release carries no CPU part for this phone"),
     # the reply
     (r"text-empty-or-degenerate|reply-empty|reply-broken", ENDS, TEXT, "the reply is empty, or broken characters only"),
     (r"reply-not-checked", ENDS, TEXT, "a check failed the reply on its beginning alone, which is all the record keeps"),
     (r"reply-without-its-prompt", ENDS, TEXT, "the prompt did not reach the model: no more tokens than it has words"),
     # conditions of a run that counts
+    (r"engine-part-of-another-build(-\S+)?", TELLS, NONE, "llama.cpp loaded a CPU library, or another part of itself, from another "
+     "build's folder: the number stands with that reason beside it, in no order (told_words). The name of that build, where its folder has one"),
+    (r"engine-part-not-said", TELLS, NONE, "a release beside the pinned one, and nothing says whose CPU library computed: the number "
+     "stands with that reason beside it, in no order (told_words)"),
+    (r"engine-part-unread", TELLS, NONE,
+     "a release beside the pinned one on a lab phone, and nothing says whose CPU part computed: no lab phone has shown yet that it can"),
     (r"cpu-capped", TELLS, NONE, "the phone lowered a CPU clock ceiling during the run (cpu-cap-rule: how far decides)"),
     (r"cpu-capped-at-start", TELLS, NONE, "the ceiling was still lowered when the wait before the launch ran out"),
     (r"warm-start", TELLS, NONE, "the phone was over the start temperature when the wait before the launch ran out"),
@@ -128,6 +142,8 @@ SAID = {NO_PROMPT: "the prompt did not reach the model", BROKEN: "the reply is e
         UNCHECKED: "only the first 200 characters of each reply were saved, and they say nothing about the topic of the prompt",
         REPEATS: "the reply repeats itself", OFF_TASK: "the reply never mentions what was asked",
         NO_ANSWER: "the reply does not answer the question", OTHER_WORDS: "the reply uses almost no word of the question"}
+OTHER_PART, NO_PART = re.compile(r"engine-part-of-another-build(?:-(\S+))?"), "engine-part-not-said"
+OF_THE_BUILD = "whose build a number shows is not certain"       # why such a number is in no order, where there is no room for its words
 LOGIN = "login-while-running"
 _COMPILED = [(re.compile(pattern), does, rule) for pattern, does, rule, _ in TABLE]
 
@@ -208,6 +224,11 @@ def lookup(flag):
 def counts(flag):
     """Whether a run with this flag still counts."""
     return lookup(flag)[0] == TELLS
+
+
+def meaning(flag):
+    """What TABLE says of a flag, in words; one it lacks by its name."""
+    return next((words for pattern, _, _, words in TABLE if re.fullmatch(pattern, flag)), f"the run has the flag {flag}, which has no meaning yet")
 
 
 def unknown(runs):
@@ -311,10 +332,32 @@ def _replies(rows):
 
 
 def told_words(rows):
-    """Why no order is read from a number whose replies repeat themselves or are off the question: what stands beside it, with
-    "(2 of 4 runs)" where the others are not; "" when none is. Where the same replies are in another language than the question,
-    the words say so."""
-    return "; ".join(_replies(rows)[0])
+    """Why no order is read from a number whose replies repeat themselves or are off the question, or whose engine may not be the one of
+    its version (parts_words): what stands beside it, with "(2 of 4 runs)" where the others are not; "" when none is. Where the same replies
+    are in another language than the question, the words say so. The engine's reason comes first: it stands against every comparison,
+    also one in which all numbers have it."""
+    return "; ".join(parts_words(map(row_flags, rows)) + _replies(rows)[0])
+
+
+def parts_words(flags):
+    """What the parts say that llama.cpp loaded in these runs (the flags of each): the number of another build's CPU library does not
+    show this version."""
+    every, out = [list(one) for one in flags], []
+    others = [m for flags in every if (m := next(filter(None, map(OTHER_PART.fullmatch, flags)), None))]
+    silent = sum(NO_PART in flags for flags in every)
+    runs = lambda n: f"{n} of {len(every)} runs" if n < len(every) else "this run" if n == 1 else "these runs"       # noqa: E731
+    if others:
+        names = ", ".join(sorted({m[1] for m in others if m[1]}))
+        out.append(f"llama.cpp loaded a CPU library from another build{names and f' ({names})'} in {runs(len(others))}, so this number does "
+                   "not show this version")
+    if silent:
+        out.append(f"nothing shows which CPU library llama.cpp loaded in {runs(silent)}, so this number may not show this version")
+    return out
+
+
+def told_kind(words):
+    """What told_words() says, in one phrase for a comparison."""
+    return OF_THE_BUILD if any("CPU library" in one for one in words) else "a reply repeats itself or does not address the question"
 
 
 def noted_words(rows):

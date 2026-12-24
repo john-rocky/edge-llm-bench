@@ -59,22 +59,30 @@ bare run as no measurement; every llama.cpp record says which (`conditions.chatT
 equals Python jinja2's byte for byte on the five dashboard GGUFs (Gemma 4 E2B / E4B, Qwen3 0.6B / 1.7B /
 4B, both text tasks): swift-jinja 2.4.2 ignores the `{#-` / `-#}` whitespace control of comments, which
 put one `\n` after `<bos>` in the Gemma 4 template, and the adapter applies it before compiling. The
-MLX arm renders through the same swift-jinja without that step: its Gemma 4 prompts carry the extra
-token (21 / 1,107).
+MLX arm and the Core AI arm rendered through the same swift-jinja without that step: their Gemma 4 prompts carry the extra
+token (21 / 1,107) until the app is built with swift-jinja 3.4.0, which renders
+the templates of all models here as jinja2 does.
 
-Thinking is set per model family so every arm runs the mode the other arms run (`budget-mode-rule`);
-the switch is `ModelInfo.chatTemplateThinking` on the Mac / iPhone (`nil` = the family rule
-`RunConditions.familyThinking`, and nothing passed for a family without one) and
-`llama_thinking_off` in `android/bench/run_cell.py` on Android:
+**Every runtime asks the same question (2026-12-23).** A model gets the text of its maker's own chat template, with nothing
+said about thinking. Where one runtime would then send something else, all runtimes of that model are told the way the model
+takes by itself. One table holds it: `THINKING` in `android/bench/run_cell.py`.
 
-| Family | LiteRT-LM | MLX | llama.cpp, Mac / iPhone | llama.cpp, Android | Other Apple arms | Evidence |
-|---|---|---|---|---|---|---|
-| Gemma 4 (E2B, E4B) | off: nothing passed | off: nothing passed; the repo's `chat_template.jinja` defaults `enable_thinking` to false | off: `enable_thinking: false` passed (the GGUF template's default is false too); every Gemma 4 GGUF row of the catalog sets it | off since 2026-10-19: `llama-cli … -st --chat-template-kwargs '{"enable_thinking":false}'` on the flat and the side build; before, on (llama-cli's default) | — | direct replies without thought text (Mac, 2026-10-19 records) |
-| Qwen3 (0.6B, 1.7B, 4B) | on: nothing passed | on: nothing passed | on: nothing passed; the jinja render equals the built-in chatml text (19 / 1,338 tokens, unchanged) | on: nothing passed (`llama-cli … -st`, unchanged) | on: Core AI, ExecuTorch, ONNX Runtime GenAI | every arm's reply opens with its thinking (`<think>`; LiteRT-LM's thought text without the tag; llama-cli's `[Start thinking]`) |
-| Qwen3.5 (every size and file), from 2026-12-19 | off: `enable_thinking: false` passed (on the Mac / iPhone `ModelInfo.chatTemplateThinking`, else the family rule `RunConditions.familyThinking`; `--enable_thinking=false` on Android); the `.litertlm` file's own template thinks when nothing is passed | off: `enable_thinking: false` passed since 2026-12-23; before, nothing was passed: the 0.8B template does not think by default, the 4B template does, and the 9B prompt row of 2026-12-23 has thinking replies | off: `enable_thinking: false` passed (the catalog entry, else since 2026-12-23 the family rule; before, an entry that set none passed nothing and its records say `template-default`) | off: `enable_thinking: false` passed (`llama_thinking_off`) | — | Mac 2026-12-19 part t: with nothing passed, LiteRT-LM's replies opened with "Thinking Process:" while MLX's and llama.cpp's opened with the answer |
-| MiniCPM5 (1B, 2B), on Android from 2026-12-23 | off: `--enable_thinking=false` passed on Android; the `.litertlm` file's own template writes the empty think block with nothing passed too | nothing passed: the template's default, on | nothing passed: the template's default, on | off: `enable_thinking: false` passed (`llama_thinking_off`) | — | Mac 2026-12-21, nothing passed: LiteRT-LM read 1,623 prompt tokens and answered directly, llama.cpp and MLX read 1,619 and opened with `<think>`; with false both templates render the same prompt |
-| Ornith 1.5 (9B), from 2026-12-23 | off: `enable_thinking: false` passed (Mac / iPhone, `RunConditions.familyThinking`) | off: the same | off: the same | no rows | — | the MLX repo's template thinks when nothing is passed; no row was measured before the rule |
-| LFM3 (1.7B), from 2026-12-19 | on: nothing passed | on: nothing passed | on: nothing passed | on: nothing passed (`llama-cli … -st`) | — | Mac 2026-12-19 part t and its retake: every arm's reply opens with its reasoning ("We need to …") |
+| Model | By itself (maker's template, nothing said) | What we say | Why it is said |
+|---|---|---|---|
+| Gemma 4 | answers at once | off to llama.cpp | llama-cli and llama-server turn thinking on by themselves |
+| Qwen3, LFM3 | thinks | nothing | every runtime then sends the same text |
+| Qwen3.5 0.8B and 2B | answers at once | off | the 0.8B `.litertlm` file's template thinks |
+| Qwen3.5 4B and 9B | thinks | on | the 9B `.litertlm` file and unsloth's 9B GGUF carry templates that answer at once |
+| MiniCPM5 1B and 2B | thinks (five of five questions; the template writes nothing about it) | on | the `.litertlm` files answer at once, llama.cpp's tools write `<think>` |
+| Qwen3.5 4B 3D Coder | thinks | off | its `.litertlm` files always write the empty thought, whatever is said |
+| Ornith 1.5 9B | thinks | on | the `.litertlm` file's template is closed to thinking |
+| Qwen3.8 27B | thinks, after a system turn "Reasoning effort is set to xhigh. ..." | nothing | every other runtime then sends the same text; the `.litertlm` files leave the system turn out |
+| Qwen4 35B-A3B | thinks, after a system turn "Reasoning effort is set to high." | nothing | every runtime then sends the same text (swift-jinja 3.3 or newer reads the GGUF's template) |
+
+Records from before this rule keep their setting (`conditions.thinking`) and their count: Qwen3.5 of every size ran with
+thinking off from 2026-12-19, MLX with nothing said until 2026-12-23. MiniCPM5 ran with
+nothing said, and on Android for one day, from 2026-12-23, with thinking off. No order is made between a row that thinks first
+and one that answers at once in the time to the first visible text.
 
 llama.cpp's own tools are not the reference for thinking: `llama-cli` (b11721) passes
 `enable_thinking = true` unless `--chat-template-kwargs '{"enable_thinking": false}'` says otherwise,
@@ -86,6 +94,8 @@ one `[Start thinking]` (76 on the flat build, b8999 and b11721; 30 on the b11469
 Since then a Gemma 4 GGUF row passes the template variable on both builds, its records carry
 `conditions.thinking` `false` and every other llama.cpp prompt row `"template-default"`; the cells it
 re-measures are in `docs/dashboard-cells-v1.md` "Android llama.cpp Gemma 4 thinking (2026-10-19)".
+Rows whose records name a counted pass (`conditions.countedPass`) run `llama-server`, which makes the second pass that
+counts (§2), and the same template variable goes into the request (`parsers.llama_server_request`).
 
 ## 2. Cold and warm runs are reported separately  <!-- slug: cold-warm-split -->
 
@@ -111,7 +121,9 @@ fixed, and a table meant to be checked against official cards must be warm.
 Every number of a cell reads one regime (2026-11-06): decode, prefill and TTFT alike are
 medians over the runs of the regime the cell headlines (`render_leaderboard.headline_regime`: cold
 for a text task on Android, warm on Mac and iPhone, warm for a protocol cell whose
-session has warm runs, and on Windows warm for a text task whose launches make four passes or more, see below). Until then prefill and TTFT pooled both regimes, and a cell whose cold and
+session has warm runs, on Windows warm for a text task whose launches make four passes or more, see below, and on Android
+for one whose records name the second pass of their launch as the one that counts, `conditions.countedPass`:
+`methodology/android.md`, "Regimes"). Before that day prefill and TTFT pooled both regimes, and a cell whose cold and
 warm prefill read apart moved with the mix of its runs: the Pixel 11 Pro's Qwen3 0.6B CPU
 long-context-1024 cell read 168.6 and then 119.3 tok/s in two sittings (a first-ever cold run left
 the first pool; one warm run read like a cold one in the second) where cold against cold read
@@ -256,8 +268,8 @@ that passed every timing check.
   number stands with the reason beside it, in no order (a loop, or a reply off the question).
 - The screen is lexical: PASS means on the subject, not correct. A FAIL on a text a person
   reads as a good answer is a defect of the screen, fixed in `parsers.py` — never a reason to
-  quote the rate. LiteRT-LM's short chats and llama-cli on the GPU and the NPU
-  are checked in the same way. llama-cli on the CPU stores no decoded text and is not checked, nor were LiteRT-LM's short
+  quote the rate. Android's launches of two passes are checked pass by pass. LiteRT-LM's short chats and llama-cli on the GPU and
+  the NPU are checked in the same way. llama-cli on the CPU stores no decoded text and is not checked, nor were LiteRT-LM's short
   chats before v0.21.0; for those `scripts/session_check.py` reads the reply out of the log. On the Mac and the iPhone the cell
   gate's `DEGENERATE` screens `outputSample` for repetition loops (§4).
 - **What the stored reply says of a speed** (since 2026-12-23, one rule for every engine and every table:
@@ -326,10 +338,12 @@ included), so the rule reads where the engine was allowed to run instead of assu
 launch mask (the capped records are kept as
 `results/raw/2026-10-07-dashboard-v1-pixel8a-a-llama-retake*-android/**/*.json.quarantine-cpu-cap`).
 
-- Before each launch the Android runner (`android/bench/run_cell.py`) waits up to
-  `CPUCAP_WAIT` s (default 300) for every cpufreq policy's `scaling_max_freq` to equal its
-  `cpuinfo_max_freq`; when the wait runs out the launch runs anyway and carries the flag
-  `cpu-capped-at-start` (and a line in `THERMAL_GATE.txt`), as the thermal gate does.
+- Before each launch on the CPU the Android runner (`android/bench/run_cell.py`) waits up to
+  20 minutes for every cpufreq policy's `scaling_max_freq` to be back at 95 % of its
+  `cpuinfo_max_freq` or more; when the wait runs out the launch runs anyway and carries the flag
+  `cpu-capped-at-start` (and a line in `THERMAL_GATE.txt`), as the thermal gate does, and no order
+  is read from its number (§16). `conditions.clockWait` says how long it waited. A GPU or NPU launch
+  waits 5 minutes at most (`CPUCAP_WAIT`) for the whole of the maximum.
 - During the launch the on-device sampler reads every policy's `scaling_max_freq` with the
   engine's RSS (every 0.5 s) and the engine's `Cpus_allowed_list`. The record carries each
   policy's lowest read beside its hardware maximum and CPUs
@@ -549,7 +563,9 @@ then a llama-bench record held their mean, and a warm LiteRT-LM record one pass,
 - The CPU cap of a run (cpu-cap-rule) is read over the whole launch: on a record of five repetitions the fall it states
   can lie after the counted one.
 - The spread gate (`scripts/cell_gate.py`, 5 %, one re-run) reads the generation rate of the record, so the counted
-  repetition. It does not read the prompt rate.
+  repetition. It does not read the prompt rate. A phone's CPU cells are not under its 5 %: their clock alone spreads the
+  launches by 15 to 30 %, and a re-run as one block no longer alternates with the engine beside it. They run again only
+  when a launch falls to half the level of the others (`COLLAPSE`).
 - Not under this rule: the Mac and iPhone rows (four passes in one process on one loaded engine, the first reported as
   cold, the median of the others, for every runtime of the app). For LiteRT-LM this holds since 2026-12-23, harness stamp
   `+litert-one-engine`: the app loads the model once with the forced token counts and opens a new conversation for each
@@ -570,9 +586,10 @@ then a llama-bench record held their mean, and a warm LiteRT-LM record one pass,
   package's own step cuts 1,024 tokens into 512+511+1.
   `--mlx-native-step package` runs it (harness stamp `+mlx-default-step`), `--mlx-native-step <n>` a step of n tokens
   (`+mlx-step-<n>`). Such a run is a trial: it never shares a median with the others, and
-  `render_leaderboard.latest_session` takes it only where a cell has no other. The Android rows of
-  ExecuTorch and ONNX Runtime GenAI (`matrices/native-benchmark-1024x256-v1.cells`) time one pass in a fresh process
-  with nothing before it: they are cold and are not set beside warm rows.
+  `render_leaderboard.latest_session` takes it only where a cell has no other. On Android
+  (`matrices/native-benchmark-1024x256-v1.cells`), ONNX Runtime GenAI's row counts the iteration after the tool's own
+  warm-up of the same length (`model_benchmark -w 1`); ExecuTorch's row times one pass in a fresh process with nothing
+  before it: it is cold and is not set beside warm rows.
 - To revert: set both entries of `parsers.LLAMA_BENCH_COUNTED_PASS` to `None` and rebuild the summary. The runners then
   leave llama-bench at its default of five, and the summary holds the mean of the repetitions a record has: the numbers of
   before for every record of five, the mean of one or two for a record made in between. The dashboards still mark each such
@@ -591,9 +608,9 @@ between them.
 
   | State | What ran in the process before the counted pass | Runs |
   |---|---|---|
-  | `first pass` | nothing | Android and Windows: LiteRT-LM on the CPU and the GPU, ExecuTorch, ONNX Runtime GenAI, each without a warm-up pass. Linux: run 1 of both engines (llama-server runs with `--no-warmup`) |
+  | `first pass` | nothing | Android and Windows: LiteRT-LM on the CPU and the GPU, ExecuTorch, ONNX Runtime GenAI, each without a warm-up pass and in its first pass. Linux: run 1 of both engines (llama-server runs with `--no-warmup`) |
   | `after a start-up run` | the engine's own run at load, at most two tokens | Android and Windows: llama-cli (its "empty run" of the start and end tokens, `common.cpp`); LiteRT-LM on the NPU (one inference of each signature) |
-  | `after a full pass` | one pass of the task's length or more, on the same engine | llama-bench; LiteRT-LM with `regime=warm`; runs 2 to N on the Mac, the iPhone and Linux, those of LiteRT-LM's `native-benchmark` where the harness stamp has `+litert-one-engine` (one engine for all passes of a launch); ExecuTorch on the Mac (`--warmup`) |
+  | `after a full pass` | one pass of the task's length or more, on the same engine | llama-bench; LiteRT-LM with `regime=warm`; the second pass of an Android text launch whose records say two passes (`conditions.countedPass`); runs 2 to N on the Mac, the iPhone and Linux, those of LiteRT-LM's `native-benchmark` where the harness stamp has `+litert-one-engine` (one engine for all passes of a launch); ExecuTorch on the Mac (passes 2 to N of one launch, or launches with `--warmup`) |
   | `new engine in a used process` | passes of the task's length, each on an engine object of its own | LiteRT-LM's `native-benchmark` runs 2 to N on the Mac and the iPhone without that stamp (`benchmark()` loads the model for every call) |
 
   Anything else is `state not recorded`, and is marked beside any other number. One earlier pass and three count as the

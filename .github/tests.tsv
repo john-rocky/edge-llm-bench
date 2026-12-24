@@ -7,6 +7,7 @@
 
 cells-valid	26	python scripts/model_list_selftest.py	model list selftest (no network, no model)
 weekly-job-selftest	15	python scripts/test_track.py	following a model by its name, bench track (stand-in Hub and answers; no network, no model)
+cells-valid	2	python scripts/test_phone_limits.py	no list of a phone holds a model file above the largest one that phone loads
 cells-valid	2	python scripts/model_bits_selftest.py	bits per weight of a LiteRT-LM file whose decoder is stored without its graph
 cells-valid	1	python scripts/test_model_bits_pte.py -v	bits per weight of ExecuTorch files (small files made by the test; the test on real exports skips without them)
 cells-valid	1	python scripts/test_model_bits_coreai.py -v	bits per weight of Core AI files (the same)
@@ -29,6 +30,7 @@ leaderboard-check	2	python scripts/test_same_state.py	what an engine had done be
 leaderboard-check	3	python scripts/test_remeasure.py	./bench remeasure: which runs would give more pairs of numbers an order (made-up rows; no device)
 leaderboard-check	1	python scripts/test_machine_state.py	the state of the machine beside a number: Low Power Mode, other programs, heat, battery (made-up records)
 leaderboard-check	2	python scripts/test_record_truth.py	whether a record can be true: its file, engine, clock, token counts and memory against each other (made-up records)
+leaderboard-check	2	python scripts/test_second_pass.py	a phone's launch of two passes: the second is the number, the first the cold one, never pooled with launches of one pass
 leaderboard-check	5	python scripts/test_lab_pairs.py	two sides on lab phones: which is faster, pair by pair of launches
 leaderboard-check	1	python scripts/test_prompt_clock.py	one clock for every engine's prompt speed, and the orders read from it
 leaderboard-check	3	python scripts/test_one_engine.py	one LiteRT-LM engine for all passes of a Mac or iPhone run: what the records say of it, and what the summary makes of that
@@ -51,12 +53,22 @@ android-driver-selftest	84	python android/bench/selftest.py	Android driver, end 
 android-driver-selftest	2	python android/bench/test_longctx.py	long-context tasks (no phone; every device function is a stand-in)
 android-driver-selftest	1	python android/bench/test_longctx1024.py	the 1K text with 256 tokens of reply (the same)
 android-driver-selftest	1	python android/bench/test_round_order.py	the order of a list's launches, round by round, and the rest before each (no phone)
+android-driver-selftest	2	python android/bench/test_script_settings.py	a llama.cpp Snapdragon build runs with the threads and the poll value of its own release's script (no phone)
+android-driver-selftest	90	python android/bench/test_beside_guard.py	a newer release that hangs, crashes, is slow or falls never costs the pinned rows their launches (no phone)
 android-driver-selftest	1	python android/bench/test_snapdragon_cpu.py	llama.cpp's Snapdragon release file in a CPU row stays on the CPU, and the record says so (no phone)
 android-driver-selftest	1	python android/bench/test_guessing_off.py	every engine is told not to guess ahead with a second model
+android-driver-selftest	4	python android/bench/test_two_pass.py	two passes of a text in one engine process: commands, records and limits (no phone; the tests of llama_two_pass.sh itself skip without a phone's shell)
+android-driver-selftest	1	python android/bench/test_thinking.py	what a model's chat template is told about thinking, one table for every runner
+android-driver-selftest	2	python android/bench/test_phone_settings.py	one place for threads, cores and the start of a CPU launch, for every engine (no phone)
+android-driver-selftest	2	python android/bench/test_campaign_gate.py	which captures the runner makes again, and by which passes (no phone)
+android-driver-selftest	1	python android/bench/test_engine_parts.py	which file llama.cpp's CPU part was in a run, and the record says so (no phone)
 android-driver-selftest	40	python scripts/pair_selftest.py	two builds in turns on one phone (fake adb)
 android-driver-selftest	2	python scripts/test_phone_host_gate.py	phone host waits and transfers (fake wait command and fake device commands)
 android-driver-selftest	147	BENCH_ANDROID_BIN_DIR="$RUNNER_TEMP/android-bin" python android/ddp/selftest.py	DDP driver selftest (fake gcloud and a fake Device Run server; no device, no network beyond the asset above)
 android-driver-selftest	54	python android/ddp/test_ddp_gpu_memory.py	the GPU memory of a lab phone's run, from the plan to the summary (stand-in phone tools)
+android-driver-selftest	3	python android/bench/test_own_passes.py	the bench's own two-pass programs over unmodified libraries: what they print and what the readers take from it (no phone)
+android-driver-selftest	3	python android/bench/test_own_passes_runner.py	the same programs in the phone runner: commands, files a phone needs, records and limits (every device function is a stand-in)
+android-driver-selftest	2	python android/ddp/test_two_pass_ddp.py	two passes on a lab phone: what is pushed, the time a job needs, the records (fake gcloud)
 android-driver-selftest	5	python android/ddp/test_token_refresh.py	an access token that runs out during a long session (made-up tokens and answers)
 android-driver-selftest	4	BENCH_ANDROID_BIN_DIR="$RUNNER_TEMP/android-bin" python scripts/autopilot_selftest.py	the one command on a DDP lab unit (bench autopilot --ddp; the dry run through the real plan with gcloud, adb, xcrun and curl trapped, sittings against a fake bench in a temp git checkout; no device, no network)
 android-driver-selftest	3	python android/bench/test_gpu_memory.py	the GPU memory of an Android GPU run (stand-in phone tools)
@@ -73,11 +85,15 @@ weekly-job-selftest	5	python scripts/test_week_news.py	the cloud week in the mor
 weekly-job-selftest	2	python scripts/test_standing.py	the programs and the end dates in the morning check (made-up lists and a made-up launchctl)
 weekly-job-selftest	6	python scripts/regression_watch_selftest.py	regression response (the dashboard's red rule on a synthetic tree, retakes, bisect requests, the job's retake sitting; fake adb, no device, no network)
 weekly-job-selftest	1	python scripts/regression_diff_selftest.py	two sets of accuracy scores side by side (made-up scores; no device, no network)
+weekly-job-selftest	1	python scripts/test_launch_replies.py	how long a phone's list is taken to be when its log is older than its launches' second reply (no phone)
 weekly-job-selftest	2	python scripts/test_changed.py	the rule for a change between two versions, and the tool that counts its false alarms (synthetic rows; no device, no network)
 weekly-job-selftest	10	python scripts/switches_selftest.py	switches (a fresh clone with a made-up origin, output repo and cloud sends nothing out; stand-ins, no device, no network)
+weekly-job-selftest	115	python scripts/test_beside_nights.py	a newer release that is sick, slow or not there, beside the pinned one, over the nights of a phone (made-up phones; the runner's own list, a made-up launch)
+weekly-job-selftest	1	python scripts/test_cell_gate_fell.py	a reply that fell to a small share of what the file does on that phone (launches from the records)
 
 page-job-selftest	22	python scripts/page_job_selftest.py	page job (temp git repos, stub ssh and stub host; no device, no network)
 page-job-selftest	11	python scripts/cloud_week_import_selftest.py	a finished folder of the weekly lab-phone run into results/raw (test folders made from shipped records, temp git checkouts; no device, no network)
+page-job-selftest	120	python scripts/gap_fill_selftest.py derive page_day classes jobs tasks monthly file_tokens no_test records changed_week sittings week_first storage by_day battery plan_form bad_cell long_run weeks_pixel8a_24	gap runs (made-up phones, a Pixel 8a through whole weeks). Too long for a job, so run them by hand after a change to the weekly job or its lists: python3 scripts/gap_fill_selftest.py weeks_pixel8a weeks_pixel8a_21 weeks_pixel11pro weeks_s26_light weeks_s26
 iphone-and-bisect-selftest	128	python scripts/cloud_week/test_iphone.py	the iPhones of the weekly cloud run (a stand-in phone and a fake cloud; no device, no network)
 iphone-and-bisect-selftest	12	python scripts/engine_bisect_selftest.py	engine bisect selftest (a temporary git repo, a fake build and a fake DDP route; no device, no network)
 iphone-and-bisect-selftest	132	python scripts/engine_bisect_walk_selftest.py	engine bisect, a slower speed (two temporary git repos, a made-up phone; no device, no build, no network)
@@ -109,6 +125,7 @@ apple-driver-selftest	1	python scripts/test_mac_host_busy.py	a busy Mac is seen 
 apple-driver-selftest	7	python scripts/weekly_mac/selftest.py	the Mac's weekly parts (local git origin, stand-in host tools)
 apple-driver-selftest	116	python scripts/cloud_week/test_this_mac.py	the weekly run on a Mac (stand-in program, files, Mac and schedulers; no Mac program, no model, no network)
 apple-driver-selftest	2	python ios/ddp/test_published_app.py	the released iPhone apps as one archive for a lab phone (made-up apps; no Mac, no device, no network)
+apple-driver-selftest	2	python scripts/test_executorch_mac.py	ExecuTorch on the Mac: several passes in one process, the median of passes 2 to 4 (no model)
 
 python39-selftest	29	python scripts/test_python39.py	./bench on Python 3.9, the one macOS brings (the tracked files read for what 3.9 does not have; every command started, nothing measured)
 macos-selftest	3	python scripts/test_ortgenai_mac.py	ONNX Runtime GenAI on the Mac: the staged copy of a model folder and the overlay (no engine)

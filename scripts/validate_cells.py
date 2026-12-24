@@ -24,6 +24,9 @@ from pathlib import Path
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_SCHEDULE = os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json")
+MODELS_PATH = os.path.join(ROOT, "models", "tracked-models.json")
+SIZES_PATH = os.path.join(ROOT, "scripts", "testdata", "phone-week.json")
+OVER_LIMIT = "file-over-this-device-limit-models-tracked-models-json"
 PLATFORMS = {"ios", "mac", "android", "windows"}
 RUNTIMES = {"mlx-swift", "llama.cpp", "coreml-llm", "litert-lm", "executorch",
             "anemll", "apple-fm", "core-ai", "cactus",
@@ -74,17 +77,34 @@ BESIDE_TAG = re.compile(r"^(v?\d+(\.\d+)+|b\d+(-snapdragon)?|own-[a-z0-9][a-z0-9
 
 def beside_builds(runtime, backend, tag):
     """The engine-build= labels an Android row with beside=<tag> can name: the side build of that release, and on the
-    GPU of LiteRT-LM its GPU build <tag>-pregpu too, the kind the pinned GPU rows run. android/bench/run_cell.py
-    checks that the build's entry in android/engine-pins.json names the release."""
+    GPU of LiteRT-LM its GPU build <tag>-pregpu too, the kind the pinned GPU rows run. llama.cpp's Snapdragon file
+    <tag>-snapdragon: on the CPU too, the kind a phone's rows may run (android/phone-settings.json), and on the GPU alone,
+    for the plain file runs on the CPU only. TAG can be that file's own name: the weekly run on cloud phones asks for a release by it.
+    android/bench/run_cell.py checks that the build's entry in android/engine-pins.json names the release."""
+    if runtime == "llama.cpp" and backend in ("gpu", None):
+        linked = tag if tag.endswith("-snapdragon") else f"{tag}-snapdragon"
+        return (linked,) if backend or linked == tag else (tag, linked)
     return (tag, f"{tag}-pregpu") if (runtime, backend) == ("litert-lm", "gpu") else (tag,)
+
+
+def stamped_release(version, tag):
+    """The engineVersion a row with beside=<tag> stamps when its build is `version`: the release itself for that release's
+    Snapdragon file too (conditions.engineBuild names the file), any other build's own name."""
+    return tag if version == f"{tag}-snapdragon" else version
+
+
+def is_release(engine_version, tag):
+    """Whether ENGINE_VERSION, as a record has it, is release TAG: its name, or that of llama.cpp's Snapdragon build of it,
+    whose records say <tag>-snapdragon."""
+    return engine_version in (tag, f"{tag}-snapdragon")
 
 
 # context-was: the context-tokens= a row had before; the tables show its older numbers under it until the first number
 # with the new one is in (render_dashboard.context_of). No runner reads it.
 INT_KEYS = {"runs", "context-tokens", "context-was", "max-tokens", "cooldown", "cool-wait",
-            # android: a launch of the row starts with the phone's battery at that many degrees C or less, else the row
-            # is left out (android/bench/run_campaign.py cool_enough); for rows that heat a phone for minutes
-            "battery-max"}
+            # llama.cpp's plain Android file on the CPU: -ub, the prompt tokens of one step (android/bench/run_cell.py
+            # ubatch_problem). Not part of the cell's identity: one list measures a cell in one form
+            "ubatch", "battery-max"}
 FLAG_KEYS = {"anchor", "manual", "local", "first"}        # value must be 1
 STR_KEYS = {"exclude", "exclude-on", "file", "backend", "recipe", "thinking", "engine-counters",
             "engine-build", "revision",
@@ -194,6 +214,70 @@ def load_schedule_devices(path=DEFAULT_SCHEDULE):
         return {}
     with open(path) as fh:
         return json.load(fh).get("devices", {})
+
+
+def phone_limits(path=MODELS_PATH):
+    """{device key: bytes}: the largest model file a phone loads (models/tracked-models.json devices.<key>.max_file_bytes)."""
+    with open(path, encoding="utf-8") as fh:
+        return {k: d["max_file_bytes"] for k, d in json.load(fh)["devices"].items() if d["platform"] == "android"}
+
+
+def file_bytes(mid, name, sizes):
+    """The size of a row's model file, a folder's files together, from {name on the phone: bytes}; None when it is not there."""
+    whole = f"{mid.replace('/', '_')}_{name}"
+    folder = f"{mid.replace('/', '_')}_{os.path.basename(name)}/"
+    if whole in sizes:
+        return sizes[whole]
+    inside = [n for k, n in sizes.items() if k.startswith((whole + "/", folder))]
+    alike = [n for k, n in sizes.items() if k.endswith("_" + os.path.basename(name))]
+    return sum(inside) or (max(alike) if alike else None)
+
+
+def over_limit(name, size, key, limits):
+    """Why a phone does not get a model file of this size, in words, "" when it may: the phone can go down with a file larger
+    than the largest one it loads. One question for the lists of the schedule (limit_errors) and for a list a job writes."""
+    if key not in limits:
+        return f"no limit for {key} in models/tracked-models.json"
+    return "" if size <= limits[key] else (f"{name} has {size:,} bytes, above the largest file {key} loads ({limits[key]:,}, "
+                                           "models/tracked-models.json)")
+
+
+def limit_errors(path, schedule_path=DEFAULT_SCHEDULE, limits=None, sizes=None):
+    """A row of a list the weekly job runs on a phone, whose model file is larger than that phone's limit: the phone can go down
+    with it. Such a row stays off that phone by exclude-on=. A file no list of the schedule names has no phone to check."""
+    if not (os.path.exists(schedule_path) and os.path.exists(MODELS_PATH)):     # a copy of this script beside a few lists only
+        return []
+    with open(schedule_path, encoding="utf-8") as fh:
+        schedule = json.load(fh)
+    here = os.path.join("matrices", os.path.basename(path))
+    limits = phone_limits() if limits is None else limits
+    changed = (schedule.get("for_now") or {}).get("devices") or {}
+    phones = [k for k in limits if any(isinstance(e, dict) and e.get("cells") == here for d in (schedule["devices"].get(k) or {}, changed.get(k) or {})
+                                       for part in ("split", "extra_cells", "first") for e in d.get(part) or [])]
+    if not phones:
+        return []
+    if sizes is None:
+        with open(SIZES_PATH, encoding="utf-8") as fh:
+            sizes = json.load(fh)["sizes"]
+    errors = []
+    with open(path, encoding="utf-8") as fh:
+        for n, line in enumerate(fh, 1):
+            words = line.split("#", 1)[0].split()
+            opts = dict(w.partition("=")[::2] for w in words[4:])
+            if words[:1] != ["android"] or "file" not in opts or "exclude" in opts:
+                continue
+            size = file_bytes(words[2], opts["file"], sizes)
+            off = parse_exclude_on(opts["exclude-on"]) if "exclude-on" in opts else {}
+            for k in phones:
+                if k in off:
+                    continue
+                if size is None:
+                    errors.append(f"{path}:{n}: no size of {opts['file']} in {os.path.relpath(SIZES_PATH, ROOT)}: add it")
+                    break
+                why = over_limit(opts["file"], size, k, limits)
+                if why:
+                    errors.append(f"{path}:{n}: {why}: exclude-on={k}:{OVER_LIMIT}")
+    return errors
 
 
 def cell_key(plat, rt, mid, task, opts):
@@ -607,11 +691,15 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
             # Mac runner takes executorch rows and skips the rest
             if opts.get("beside") and plat == "android" and opts.get("engine-build") not in beside_builds(
                     rt, opts.get("backend"), opts["beside"]):
-                errors.append(f"{where}: android beside=<tag> needs engine-build=<tag> with the same label, or "
-                              "<tag>-pregpu on a litert-lm backend=gpu row (the side builds of that release, "
+                errors.append(f"{where}: android beside=<tag> needs engine-build=<tag> with the same label, or <tag>-pregpu on a litert-lm "
+                              "backend=gpu row, <tag>-snapdragon on a llama.cpp CPU or backend=gpu row (the side builds of that release, "
                               "android/engine-pins.json)")
             if opts.get("beside") and ENDURANCE_TASK.match(task):
                 errors.append(f"{where}: beside= takes no endurance task (its driver runs the flat pinned build)")
+            if "ubatch" in opts and (plat != "android" or rt != "llama.cpp" or opts.get("backend")
+                                     or opts.get("engine-build", "").endswith("-snapdragon") or int(opts["ubatch"]) < 1):
+                errors.append(f"{where}: ubatch=<n> is for an android llama.cpp row on the CPU with the plain release file "
+                              "(no backend=, no Snapdragon build)")
             if plat == "android" and rt == "llama.cpp":
                 if opts.get("backend") and opts["backend"] not in ANDROID_LLAMA_BACKENDS:
                     errors.append(f"{where}: android llama.cpp takes backend=npu|gpu (a side build's "
@@ -648,10 +736,12 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
                 errors.append(f"{where}: regime= is read by the Android runner (android/bench/run_cell.py "
                               "--regime) and the Windows one (scripts/run_windows_matrix.py) only")
             elif opts.get("regime") == "warm" and not (
-                    rt == "litert-lm" and opts.get("backend") in ("cpu", "gpu") and NATIVE_TASK.match(task)):
+                    NATIVE_TASK.match(task) and (rt == "litert-lm" and opts.get("backend") in ("cpu", "gpu")
+                                                 or plat == "android" and rt == "onnxruntime-genai")):
                 errors.append(f"{where}: regime=warm is an android litert-lm native-benchmark-<P>x<D> row, or a "
-                              "windows one, on backend=cpu|gpu only (advanced_main --num_iterations=2; llama-bench is warm by "
-                              "itself, the NPU build has no such form)")
+                              "windows one, on backend=cpu|gpu (advanced_main --num_iterations=2), or an android "
+                              "onnxruntime-genai one (model_benchmark -w 1); llama-bench is warm by itself, the NPU build has "
+                              "no such form")
             # executorch: the build label names the runner dirs (executorch-<label>[-<backend>]/)
             if opts.get("engine-build") and not (
                     plat == "android" and rt in ("llama.cpp", "litert-lm", "executorch")):
@@ -892,6 +982,7 @@ def main():
     failed = False
     for path in args.files:
         errors, warnings = validate_file(path, catalog, args.require_anchor, args.schedule)
+        errors += limit_errors(path, args.schedule)
         for w in warnings:
             print(f"WARN {w}")
         for e in errors:

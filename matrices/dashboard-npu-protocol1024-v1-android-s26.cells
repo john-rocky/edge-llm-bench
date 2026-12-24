@@ -3,7 +3,7 @@
 # (side build "b11469-snapdragon"; matrices/dashboard-npu-v1-android-s26.cells says how it runs),
 # two launches per run, as the llama.cpp rows of matrices/dashboard-protocol1024-v1-android.cells:
 # llama-bench -p 1024 -n 0 -o json, then llama-bench -p 0 -n 256 -d 1024 -o json, both with
-# -ngl 99 -t 6 --device HTP0 (with -ub 1024) | GPUOpenCL: -t 6 and, on HTP0, -ub 1024 are the official
+# -ngl 99 -t <n> --device HTP0 (with -ub 1024) | GPUOpenCL: -t (script_settings) and, on HTP0, -ub 1024 are the official
 # wrapper's llama-bench settings, -ngl 99 is added by this repo (every layer on the device);
 # coldRun false (the counted repetition, -r 1 and -r 2, has a whole pass before it), never pooled with the task-prompt rows.
 # The 2026-10-08 records are one launch per run (llama-bench -p 1024 -n 256 -o json with the same flags).

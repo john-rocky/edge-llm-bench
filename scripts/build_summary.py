@@ -254,7 +254,7 @@ def cpu_cap_of(d):
     c = d.get("conditions")
     if not isinstance(c, dict):
         return "", ""
-    freq = c.get("cpuMaxFreqMHz") if isinstance(c.get("cpuMaxFreqMHz"), dict) else {}
+    freq = cpu_max_freq_of(c)
     flags = c.get("protocolFlags") if isinstance(c.get("protocolFlags"), list) else []
     capped = "true" if "cpu-capped" in flags else "false" if freq else ""
     parts = []
@@ -276,12 +276,23 @@ def cpu_set(text):
     return cpus
 
 
+def cpu_max_freq_of(conditions):
+    """The clock ceilings a record is judged by: those of its pass where the launch made two (conditions.cpuMaxFreqPassMHz,
+    same-state-rule), else the launch's (cpuMaxFreqMHz); {} when they were not read."""
+    for key in ("cpuMaxFreqPassMHz", "cpuMaxFreqMHz"):
+        if isinstance(conditions.get(key), dict):
+            return conditions[key]
+    return {}
+
+
 def _cpu_cap_drop(d, field="min"):
     """Largest (1 - value / hw) x 100 over the engine CPUs' cpufreq policies for `field`
-    ("min" = lowest ceiling during the run, "start" = initial ceiling at launch). Returns
-    "" when no policy carries `field`."""
+    ("min" = lowest ceiling during the run, "start" = initial ceiling at launch: the launch's
+    own, also for a later pass of it). Returns "" when no policy carries `field`."""
     c = d.get("conditions")
-    if not isinstance(c, dict) or not isinstance(c.get("cpuMaxFreqMHz"), dict):
+    ceilings = (c or {}).get("cpuMaxFreqMHz") if field == "start" and isinstance(c, dict) else None
+    ceilings = ceilings if isinstance(ceilings, dict) else cpu_max_freq_of(c) if isinstance(c, dict) else {}
+    if not ceilings:
         return ""
     engine = cpu_set(c.get("cpusAllowedList") or "")
     affinity = str(c.get("cpuAffinity") or "")
@@ -292,7 +303,7 @@ def _cpu_cap_drop(d, field="min"):
         except (IndexError, ValueError):
             pass
     drops = []   # (fall %, the policy is one of the engine's CPUs)
-    for v in c["cpuMaxFreqMHz"].values():
+    for v in ceilings.values():
         try:
             low, hw = float(v[field]), float(v["hw"])
         except (KeyError, TypeError, ValueError):
@@ -464,7 +475,7 @@ DEVICE_FIELDS = [
     "first_step_ms", "first_step_warm_ms", "first_step_max_ms", "ttft_left_out", "counted_pass", "launch_pass", "launch_index",
     "pass_state", "ttft_clock", "beside_cores", "cpu_mask", "cpu_threads",
     "gpu_mem_counter", "gpu_mem_peak_mb", "gpu_mem_not_resident_mb", "cpu_library", "prompt_tokens_from", "gen_tokens_from",
-    "source_record",
+    "start_to_first_word_ms", "source_record",
 ]
 
 
@@ -784,6 +795,21 @@ def lengths_of(f, d):
     if reply is None:
         reply, reply_from = (int(wrote[1]), FROM_THE_LOG) if read and wrote else (reply_counted(d, text), REPLY_COUNTED)
     return prompt, reply, prompt and prompt_from, reply and reply_from
+def why_no_number(f, d):
+    """Why the run of record d, stored at f, is in no number whatever speed it printed: in words, "" for a run that counts. By the
+    flags of its summary row, as in render_leaderboard._counts; that a run was a file's first or ran under a lowered clock is
+    no flag and has words of its own on the page."""
+    row = device_row(f, d, {}, campaign="")
+    if row is None:
+        return "it holds no speed, or was made with a profiler on"
+    if ended := [flag for flag in run_flags.left_out(row) if run_flags.lookup(flag)[1] != run_flags.TEXT]:
+        return run_flags.meaning(ended[0])
+    if row["backend_registered"] == "false":
+        return run_flags.meaning("backend-not-registered")
+    check, _, said = (row["text_check"] or "").partition(":")
+    if check == "FAIL":
+        return "; ".join(["its reply failed the text check", *([run_flags.meaning(said.split(",")[0])] if said else [])])
+    return ""
 
 
 def device_row(f, d, screens, campaign=None, raw_dirs=None):
@@ -943,6 +969,8 @@ def device_row(f, d, screens, campaign=None, raw_dirs=None):
         # where prompt_tokens and gen_tokens come from when they are not the record's own: lengths_of
         "prompt_tokens_from": prompt_from,
         "gen_tokens_from": reply_from,
+        # from the start of the engine's program to the first word of its first pass, by the wall clock
+        "start_to_first_word_ms": m.get("startToFirstWordMS"),
     }
 
 
@@ -1063,14 +1091,16 @@ def main(argv=None):
     dp, dn = build_device(raw_dirs=args.raw_dir, out_dir=target_out)
     hp, hn = build_history(out_dir=target_out)
     own = args.raw_dir is None and args.out_dir is None    # this repository's summary, not one of somebody's runs
+    table = ""
     if own:
         import coverage_table    # here, not at the top: the names it shows come from the pages' code, which imports this file
-        coverage = os.path.join(target_out, "coverage.md")
-        with open(dp, newline="") as rows, atomic_write(coverage, "w", encoding="utf-8") as fh:
-            fh.write(coverage_table.page(csv.DictReader(rows)))
-        print(f"wrote {coverage}")
+        with open(dp, newline="") as rows:
+            table = coverage_table.section(csv.DictReader(rows)) + "\n## What the files hold\n\n"
+        former = os.path.join(target_out, "coverage.md")    # the table was a file of its own on 2026-12-23
+        if os.path.exists(former):
+            os.remove(former)
     readme = os.path.join(target_out, "README.md")
-    with atomic_write(readme, "w") as fh:
+    with atomic_write(readme, "w", encoding="utf-8") as fh:
         fh.write(
             "# results/summary — derived, machine-readable accumulation\n\n"
             "Generated by `scripts/build_summary.py` from `results/quality/` and the\n"
@@ -1079,9 +1109,9 @@ def main(argv=None):
             f"time with `python3 scripts/build_summary.py`.\n\n"
             f"- `quality.csv` — {qn} GSM8K report rows (all historical schema variants normalized)\n"
             f"- `device-runs.csv` — {dn} per-run device records (speed / memory / energy cells)\n"
-            + ("- `coverage.md` — which runtime is measured on which device, made from `device-runs.csv`\n" if own else "") +
             f"- `history.csv` — {hn} regression verdicts flattened from "
             "`results/regression-reports/*/verdicts.json`\n\n"
+            + table +
             "Engine version is absent from pre-v1 rows (see the gap audit). Builds from\n"
             "2026-08-13 onward stamp `engineVersion`/`engineArtifact` into every device row\n"
             "(`stamp_engine_pins.sh` -> bundled engine-pins.json -> BenchmarkResult),\n"
@@ -1186,7 +1216,9 @@ def main(argv=None):
             "launch's last pass, and the pass of this row. The first pass is the cold number. Of four or five passes the launch's\n"
             "number is the middle one of passes 2 to 4, for the prompt speed, the reply speed and the first token each; every other\n"
             "pass is in no number. A cell of launches of fewer passes reads the first one (`bench_common.launch_rows`,\n"
-            "`methodology/fairness-rules.md` cold-warm-split).\n\n"
+            "`methodology/fairness-rules.md` cold-warm-split). On a phone a launch makes two, and `counted_pass` names the second,\n"
+            "which is the number. `start_to_first_word_ms`, on the first pass of a phone's launch: the wall clock from the start of\n"
+            "the engine's program to the first word, loading inside.\n\n"
             "`pass_state` (before `source_record`, 2026-12-23) is the record's `conditions.passState`: what the engine\n"
             "had done in its process before the pass (`first pass`, `after a start-up run`, `after a full pass`,\n"
             "`new engine in a used process`); empty on every record that does not say.\n\n"

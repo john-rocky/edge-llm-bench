@@ -59,7 +59,8 @@ class Marks(unittest.TestCase):
         self.repo = self.work / "repo"
         for name in ("scripts", "prompts/text", "schema", "android/scripts"):
             shutil.copytree(REPO / name, self.repo / name, ignore=shutil.ignore_patterns("__pycache__"))
-        for name in ("android/bench/parsers.py", "ops/dashboard-v1/schedule.json", "environment.lock.json", "releases/index.json"):
+        for name in ("android/bench/parsers.py", "ops/dashboard-v1/schedule.json", "environment.lock.json", "releases/index.json",
+                     "models/tracked-models.json"):
             (self.repo / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(REPO / name, self.repo / name)
         build = self.repo / ".build/dd-mac/Build/Products/Release"

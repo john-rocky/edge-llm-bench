@@ -44,7 +44,9 @@ case "${0##*/}" in llama-*)     # it takes the best CPU part beside the tool and
   done
   [ -z "$PART" ] || echo "load_backend: loaded CPU backend from $PART" ;;
 esac
-cat "$FAKE_OUTPUT/%(build)s.$KIND"
+case "$*" in *"--device none"*)      # what the file for the GPU says of a launch that is held on the CPU
+  sed -E 's/"n_gpu_layers": [0-9]+/"n_gpu_layers": 0/; s/"devices": "[^"]*"/"devices": "none"/' "$FAKE_OUTPUT/%(build)s.$KIND" ;;
+*) cat "$FAKE_OUTPUT/%(build)s.$KIND" ;; esac
 sleep 1.1
 '''
 EXECUTORCH = """PyTorchObserver {"prefill_token_per_sec":%(prompt)s,"decode_token_per_sec":%(reply)s,"prompt_tokens":1024,\
@@ -185,6 +187,8 @@ class Fake:
             (library.parent / "libggml-cpu-one.so").write_text(f"{cpu}\n")
         entry = {"llama_cli_sha256": sha["llama-cli"], "llama_bench_sha256": sha["llama-bench"],
                  "so_files": {"libllama.so": hashlib.sha256(library.read_bytes()).hexdigest()}}
+        if gpu:     # what the release's own start script passes, as the fetch script writes it
+            entry["script_settings"] = {"threads": 6, "GGML_HEXAGON_OPPOLL": None}
         if pinned:
             self.pins["llama.cpp"][build] = entry
         else:
@@ -197,7 +201,11 @@ class Fake:
                                                                 "end": first + reply_ms})
         path = self.bin / f"executorch-{build}" / "et_native_bench"
         path.parent.mkdir()
-        path.write_text(ENGINE % {"build": build})
+        # as the real program: its log names the threads it was asked for, on the error output
+        path.write_text(ENGINE % {"build": build} + """for a in "$@"; do
+  case $a in --cpu_threads=*) echo "Resetting threadpool with num threads = ${a#*=}." >&2 ;; esac
+done
+""")
         self.pins["android_pins"]["executorch"] = build
         self.pins["executorch"] = {build: {"et_native_bench_sha256": hashlib.sha256(path.read_bytes()).hexdigest()}}
 
@@ -394,7 +402,9 @@ class Fake:
         """./bench cloud-week as a process of its own, started in cwd (else in the folder of the services), with more variables."""
         pins = self.folder / "pins.json"
         pins.write_text(json.dumps(self.pins))
-        env = {**os.environ, "PATH": f"{self.tools}:{os.environ['PATH']}", "FAKE_CLOUD": self.url, "FAKE_PINS": str(pins),
+        own = self.folder / "own-index.json"
+        own.write_text(json.dumps(index_at(json.loads((ROOT / "releases/index.json").read_text()), self.pins["android_pins"])))
+        env = {**os.environ, "PATH": f"{self.tools}:{os.environ['PATH']}", "FAKE_CLOUD": self.url, "FAKE_PINS": str(pins), "FAKE_OWN_INDEX": str(own),
                "BENCH_STORAGE_ENDPOINT": self.url, "BENCH_DEVICERUN_ENDPOINT": f"{self.url}/v1alpha", "BENCH_PROJECTS_ENDPOINT": f"{self.url}/v1",
                "BENCH_HUB_ENDPOINT": self.url, "BENCH_RELEASES_INDEX": self.index,
                "BENCH_ANDROID_BIN_DIR": str(self.bin), "PYTHONUNBUFFERED": "1", **more}
@@ -406,6 +416,16 @@ class Fake:
         process = self.start(settings, *arguments)
         text = process.communicate(timeout=280)[0]
         return process.returncode, text
+
+
+def index_at(index, pinned):
+    """The index of releases that a checkout with these pins holds: the repository's own names newer ones from the day they come out."""
+    from version_trigger import version_key
+    newer = lambda runtime, tag: version_key(runtime, tag) > version_key(runtime, pinned[runtime])      # noqa: E731
+    index["latest"] = {platform: {tag: b for tag, b in builds.items() if not newer("litert-lm", tag)} for platform, builds in index["latest"].items()}
+    if newer("llama.cpp", index["upstream"]["llama.cpp"]):
+        index["upstream"]["llama.cpp"] = pinned["llama.cpp"]
+    return index
 
 
 def stamp(seconds):
@@ -466,8 +486,11 @@ def run_week(arguments):
     import run_cell
     import run_ddp
     import short_waits
+    import side_build_fetch
     import week
     cloud.POLL_S = 0.2
+    if os.environ.get("FAKE_OWN_INDEX"):
+        side_build_fetch.INDEX = Path(os.environ["FAKE_OWN_INDEX"])
     short_waits.shorten(run_ddp, release, files, cloud, week, waits=(0.05, 0.05, 0.1))
     if os.environ.get("FAKE_OWN_LIST"):         # the list of the test counts as one of this repository
         release.ours = lambda path: True

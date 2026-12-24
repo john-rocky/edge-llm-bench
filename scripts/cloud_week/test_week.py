@@ -789,6 +789,47 @@ class WeekTest(unittest.TestCase):
             self.assertEqual(builds, [(None, None), ("v0.22.0", "v0.22.0"), ("b13368-snapdragon", None), *gpu],
                              "beside each other for two weeks, and longer only where the new version has no number")
 
+    def test_a_row_whose_speed_does_not_count_has_no_number_and_says_why(self):
+        """A flag keeps its run out of every number: the count, the text and the exit code say so, whatever speed it printed."""
+        self.write_list([LITERT.format(CPU, "tiny"), LLAMA.format("", "tiny")])
+        self.settings(devices=["tokay-35"])
+        self.assertIn("complete, 2 of 2 rows have a number", self.week())
+        for build in ("b14000", "b14000-snapdragon"):       # a release has both
+            self.fake.llama(build, 822.5, 91.25, pinned=False, cpu=7)
+        self.index(litert=["v0.21.0"], llama="b14000")
+        (self.fake.out / "b14000.prompt").write_text(fake_cloud.bench_json(1000, 0, 822.5, 1, False))
+        self.fake.ahead += 7 * DAY
+        self.assertIn("partial, 2 of 3 rows have a number", self.week(code=1))
+        self.assertEqual([line for line in self.lines("told.txt") if "gave no number" in line], [
+            "tokay-35 gave no number for what is new in the list: llama.cpp b14000 org/Tiny-GGUF native-benchmark-1024x256 "
+            "(it printed a speed that does not count: another token count than the cell's)."])
+
+    def test_a_number_of_another_builds_cpu_library_stands_with_that_reason(self):
+        """It is in no comparison of the versions. One whose program does not say its library counts on these phones, with a remark in its
+        record."""
+        self.write_list([LITERT.format(CPU, "tiny"), LLAMA.format("", "tiny")])
+        self.settings(devices=["tokay-35"])
+        self.week()
+        for build in ("b14000", "b14000-snapdragon"):
+            self.fake.llama(build, 822.5, 191.25, pinned=False)
+        file, said = self.fake.out / "b14000.prompt", "app-path-android/llama.cpp*__besideb14000_*.json"
+        whole = file.read_text()
+        flags = lambda: [json.loads(path.read_text())["conditions"].get("protocolFlags") for path in sorted(self.folder.rglob(said))]     # noqa: E731
+        file.write_text(f"load_backend: loaded CPU backend from {fake_cloud.DEV_DIR}/libggml-cpu-one.so\n{whole}")
+        self.index(litert=["v0.21.0"], llama="b14000")
+        self.fake.ahead += 7 * DAY
+        self.assertIn("complete, 3 of 3 rows have a number", self.week())
+        self.assertTrue(flags() and all(found == ["engine-part-of-another-build"] for found in flags()), flags())
+        text = (self.folder / "cloud-week-results" / "page" / "digest.txt").read_text()
+        self.assertIn("Not comparable with b13368: llama.cpp b14000 on the Pixel 9 (cloud), CPU, 2 numbers: with b14000 llama.cpp loaded a CPU "
+                      "library from another build in these runs, so this number does not show this version.", text)
+        self.assertIn("not ranked", text)
+        self.assertNotRegex(text, r"(?m)^(Faster|Slower|Not decided yet).*b14000")
+        file.write_text(whole)
+        self.fake.ahead += 7 * DAY
+        self.assertIn("complete, 3 of 3 rows have a number", self.week())
+        self.assertIn(["engine-part-unread"], flags())
+
     def test_a_new_version_that_runs_nothing_is_one_name(self):
         """And not a dozen rows for each model: a chat takes no longer text."""
         rows = [form.format(more, "tiny").replace("org/Tiny", f"org/{name}") + f" turns={name}" for name in ("a", "b")
@@ -1498,7 +1539,7 @@ class WeekTest(unittest.TestCase):
     def test_the_build_of_llama_cpp_for_the_chip_of_the_phone(self):
         """A row on the CPU that names no build gets the one for Snapdragon where the chip is Qualcomm's. A row that names one keeps it."""
         pins = {"android_pins": {"llama.cpp": "b13368"}, "llama.cpp": {"b13368": {}, "b13368-snapdragon": {}}}
-        plain, *others = [LLAMA.format(more, "tiny") for more in ("", "engine-build=b13368", "backend=gpu engine-build=b13368-snapdragon")]
+        plain, *others = [LLAMA.format(more, "tiny") for more in ("", "engine-build=b13368", "ubatch=512", "backend=gpu engine-build=b13368-snapdragon")]
         others.append(LITERT.format(CPU, "tiny"))
         for device, want in (("m1q-36", f"{plain} engine-build=b13368-snapdragon"), ("tokay-35", plain)):
             self.assertEqual(release.on_this_phone([plain, *others], device, pins), [want, *others], device)
@@ -1539,6 +1580,31 @@ class WeekTest(unittest.TestCase):
         self.assertEqual([(w["file"], w.get("engine-build"), "beside" in w) for w in map(release.options, got)],
                          [("tiny.litertlm", "v99.0.0", False), ("older.litertlm", "v99.0.0", False)])
 
+    def test_a_new_llama_cpp_runs_alone_with_the_file_of_the_phone(self):
+        """Once both have their numbers, the new release has the row for itself. It stays with the kind of file that it ran before: else
+        the next week would show a fall that is the file's."""
+        row, gpu = LLAMA.format("", "tiny") + " turns=cpu", LLAMA.format("backend=gpu engine-build=b13368-snapdragon", "tiny") + " turns=gpu"
+        self.fake.llama("b20000", 171.25, 71.25)
+        self.fake.llama("b20000-snapdragon", 801.25, 61.25)
+        pins = self.fake.pins
+        done = {(release.same_row(row)[0], "b20000"), (release.same_row(gpu)[0], "b20000-snapdragon")}
+        with mock.patch.dict(release.run_cell.phone_settings.LLAMA_CPU, {"one": {"file": "snapdragon", "ubatch": None},
+                                                                         "two": {"file": "", "ubatch": 60}}, clear=True):
+            for phone, build, ubatch in (("one", "b20000-snapdragon", None), ("two", "b20000", "60"), (None, "b20000", None)):
+                (cpu, other), *_ = release.with_twins([row, gpu], {"llama.cpp": "b20000"}, [], pins, self.fail, done, phone=phone)
+                opts = release.options(cpu)
+                self.assertEqual((opts.get("engine-build"), opts.get("ubatch"), opts.get("beside")), (build, ubatch, None), phone)
+                self.assertEqual(release.options(other)["engine-build"], "b20000-snapdragon")
+                self.assertEqual(release.build_of(cpu, pins, phone), ("llama.cpp", build), "the build that is fetched for it")
+                self.assertEqual(release.same_row(cpu), release.same_row(row), "the same row to the week")
+            self.assertEqual([release.build_of(row, pins, phone)[1] for phone in ("one", "two", None)], ["b13368-snapdragon", "b13368", "b13368"])
+            # a row that names the plain file: beside it the first phone would run the new release's other file
+            named, said = LLAMA.format("engine-build=b13368", "tiny") + " turns=cpu", []
+            for phone, n in (("one", 1), ("two", 2), (None, 2)):
+                out, _, left = release.with_twins([named], {"llama.cpp": "b20000"}, [], pins, said.append, phone=phone)
+                self.assertEqual((len(out), len(left)), (n, 2 - n), phone)
+            self.assertIn("the other file of a newer release", said[0])
+
     def test_a_fall_that_waits_for_a_second_night_names_the_next_run(self):
         """The new release is slower in every run, and one night does not decide on a phone without history. Told or not, the
         short text and changes.json say it with the day of the next weekly run."""
@@ -1563,17 +1629,18 @@ class WeekTest(unittest.TestCase):
 
     def test_a_new_llama_cpp_runs_on_its_own_cpu_part(self):
         """The pinned build has a better one for this phone, as when a release drops a kind of processor. Neither the new build nor the
-        ones for Snapdragon, all in one job, may take it. The first phone runs the general build only where a row names it."""
+        ones for Snapdragon, all in one job, may take it. The first phone runs the general build only where a row
+        names a step (ubatch=), which that file alone has here, and so does the new release beside it."""
         for build, cpu in (("b13368", 7), ("b20000", 6), ("b20000-snapdragon", None)):
             self.fake.llama(build, 171.25, 71.25, pinned=build == "b13368", cpu=cpu)
         self.index(llama="b20000")
         self.settings(devices=["m1q-36", "tokay-35"])
         self.write_list([LLAMA.format("", "tiny") + " turns=cpu", LITERT.format(CPU, "tiny") + " turns=cpu",
-                         LLAMA.format("engine-build=b13368", "other") + " turns=cpu",
+                         LLAMA.format("ubatch=512", "other") + " turns=other",
                          LLAMA.format("backend=gpu engine-build=b13368-snapdragon", "tiny") + " turns=cpu"])
         self.week()
-        for device, want in (("m1q-36", {"b13368": {"b13368"}, "b20000": {"b20000"}, "b13368-snapdragon": set(), "b20000-snapdragon": set()}),
-                             ("tokay-35", {"b13368": {"", "b13368"}, "b20000": {"b20000"}})):
+        for device, want in (("m1q-36", {"b13368": {""}, "b20000": {"b20000"}, "b13368-snapdragon": set(), "b20000-snapdragon": set()}),
+                             ("tokay-35", {"b13368": {""}, "b20000": {"b20000"}})):
             seen = {}
             for path in self.folder.glob(f"cloud-week-results/raw/*-{device}-*/app-path-android/llama.cpp*.json"):
                 engine = json.loads(path.read_text())["engineVersion"]
@@ -1714,6 +1781,16 @@ class WeekTest(unittest.TestCase):
                                  (rows, text, {"list of models": text[0]} if text else None, text))
                 self.assertRegex(line, r"run \d+: a part is missing: The newest list of models .* its own version; " if text else r"run \d+: complete; ")
                 self.fake.ahead += 7 * DAY
+
+    def test_the_checkout_of_these_tests_holds_no_later_release(self):
+        """The repository's own index names a release from the day it comes out, before the pins move to it."""
+        index = json.loads((fake_cloud.ROOT / "releases/index.json").read_text())
+        for builds in index["latest"].values():
+            builds["v99.0.0"] = {}
+        index["upstream"]["llama.cpp"] = "b99999"
+        held = fake_cloud.index_at(index, self.fake.pins["android_pins"])
+        self.assertEqual((held["upstream"]["llama.cpp"], [p for p, builds in held["latest"].items() if "v99.0.0" in builds]), ("b13368", []))
+        self.assertIn("v0.21.0", held["latest"]["android-arm64"])
 
     def test_a_run_that_cannot_look_for_new_releases_says_so_every_week(self):
         """A release is out and slower, and the index that names it cannot be fetched, or has a form of a later version. When it is back, the

@@ -76,7 +76,7 @@ CAP_START_FIELDS = ["cpu_cap_start_drop_pct"]
 BENCH_FIELDS = ["bench_pass", "prefill_tps_mean", "decode_tps_mean"]
 # appended on 2026-12-23 (LiteRT-LM's first output token after the prompt)
 FIRST_STEP_FIELDS = ["first_step_ms", "first_step_warm_ms", "first_step_max_ms", "ttft_left_out"]
-# appended on 2026-12-23: the passes of a text launch (cold-warm-split)
+# appended on 2026-12-23: the passes of a text launch (cold-warm-split, same-state-rule; scripts/test_second_pass.py)
 PASS_FIELDS = ["counted_pass", "launch_pass", "launch_index"]
 # appended on 2026-12-23 (scripts/test_one_engine.py)
 STATE_FIELDS = ["pass_state", "ttft_clock"]
@@ -90,6 +90,7 @@ GPU_MEMORY_FIELDS = ["gpu_mem_counter", "gpu_mem_peak_mb", "gpu_mem_not_resident
 LIBRARY_FIELDS = ["cpu_library"]
 # appended on 2026-12-23 (where the token counts of llama.cpp's text runs come from; scripts/test_llama_lengths.py)
 LENGTH_FIELDS = ["prompt_tokens_from", "gen_tokens_from"]
+WORD_FIELDS = ["start_to_first_word_ms"]
 
 
 render_leaderboard.fastest_forms.TABLE = "none"      # the records here are made up, and the repository's own table says nothing of them
@@ -304,7 +305,7 @@ class SummaryColumn(unittest.TestCase):
         self.assertEqual(header, FIELDS + CPU_FIELDS + BACKEND_FIELDS + DROP_FIELDS + MEMORY_FIELDS + CAP_START_FIELDS
                          + ["run_flags"] + BENCH_FIELDS + ["model_sha256", "model_disk_mb"] + FIRST_STEP_FIELDS
                          + PASS_FIELDS + STATE_FIELDS + BESIDE_FIELDS + SETUP_FIELDS + GPU_MEMORY_FIELDS
-                         + LIBRARY_FIELDS + LENGTH_FIELDS + ["source_record"])
+                         + LIBRARY_FIELDS + LENGTH_FIELDS + WORD_FIELDS + ["source_record"])
         by_name = {os.path.basename(r["source"]): r["text_check"] for r in got}
         self.assertEqual(by_name, {"pass.json": "PASS",
                                    "fail.json": "FAIL:text-empty-or-degenerate",
@@ -471,6 +472,25 @@ class Dashboard(unittest.TestCase):
                     fh.write(f"ios litert-lm org/model short-chat {opts}\n")
                 errors = [e for e in validate_cells.validate_file(path)[0] if "context-was" in e]
                 self.assertEqual(not errors, good, errors)
+
+    def test_a_llama_cpp_gpu_build_beside_the_pin_has_a_cell_of_its_own(self):
+        task, line = "long-context-1024-gen256", "android llama.cpp org/gguf long-context-1024-gen256 backend=gpu file=g.gguf engine-build="
+        rows = [row(20.0, runtime="llama.cpp-gpu", model_id="org/gguf", minute=m) for m in range(3)]
+        rows += [row(90.0, runtime="llama.cpp-gpu", model_id="org/gguf", minute=10 + m) for m in range(3)]
+        for m, r in enumerate(rows):
+            new = m > 2
+            r.update(engine_version="b300-snapdragon" if new else "b100-snapdragon", task=task, model_file="g.gguf",
+                     source=f"{r['campaign']}/app-path-android/llama.cpp-gpu_org_gguf_{task}{'__besideb300' if new else ''}_t{m}.json")
+        # runs of the new build that no line beside asked for: not the pinned build's numbers either
+        rows += [dict(rows[-1], timestamp=rows[-1]["timestamp"].replace(":12:", f":2{m}:"),
+                      source=rows[0]["source"].replace("_t0.", f"_t9{m}.")) for m in range(4)]
+        cells = f"{line}b100-snapdragon\n{line}b300-snapdragon beside=b300\n"
+        out = self.render(cells, rows)[0]
+        self.assertEqual({arm: c["decode_tps"] for (arm, model), c in out.items() if arm.startswith("llama.cpp-gpu")},
+                         {"llama.cpp-gpu": 20.0, "llama.cpp-gpu b300": 90.0})
+        claims = {("android", "llama.cpp-gpu", "org/gguf"): [("b300", {}), ("b200", {})]}
+        self.assertEqual([render_leaderboard.beside_label(r, "android", (claims, {})) for r in (rows[0], rows[-1])],
+                         ["llama.cpp-gpu", "llama.cpp-gpu b300"])
 
     def test_every_run_cpu_capped_gives_a_number_without_an_order(self):
         # cpu-cap-rule, record -> summary column -> arm_row -> dashboard, in the shape of the
@@ -921,11 +941,11 @@ class Dashboard(unittest.TestCase):
                 got = {(r["arm"], r["model_id"]): r for r in csv.DictReader(fh)}
         # appended last: the text-check and CPU-cap counts, then (2026-10-08) a warm cell's cold_tps, then (2026-12-23) the
         # runs that ended badly, why a cell has no time to first token, the first passes' prefill and TTFT, what was still getting faster,
-        # and what the replies say of the number
-        self.assertEqual(render_dashboard.CSV_FIELDS[-14:], ["text_fail", "cpu_capped", "cpu_capped_counted", "cold_tps",
+        # what the replies say of the number, and the time from the program's start to the first word
+        self.assertEqual(render_dashboard.CSV_FIELDS[-15:], ["text_fail", "cpu_capped", "cpu_capped_counted", "cold_tps",
                                                              "run_ended", "pass_state", "state_mark", "ttft_left_out",
                                                              "cold_prefill_tps", "cold_ttft_ms", "still_rising",
-                                                             "reply_note", "text_left_out", "faster_form"])
+                                                             "reply_note", "text_left_out", "faster_form", "start_to_first_word_ms"])
         self.assertEqual(got[("litert-lm-gpu", "org/model")]["status"], "text-fail")
         self.assertEqual(got[("litert-lm-gpu", "org/model")]["decode_tps"], "")
         self.assertEqual(got[("litert-lm-cpu", "org/model")]["text_fail"], "2/5")
@@ -1211,11 +1231,11 @@ class ProtocolRegime(unittest.TestCase):
 
 
 class CoverageTable(unittest.TestCase):
-    """results/summary/coverage.md says what is measured from the rows of device-runs.csv alone."""
+    """The table in results/summary/README.md says what is measured from the rows of device-runs.csv alone."""
 
     def lines(self, *rows):
         import coverage_table
-        return [line.strip("| ").split(" | ") for line in coverage_table.page(rows).splitlines() if line.startswith("| ") and "---" not in line]
+        return [line.strip("| ").split(" | ") for line in coverage_table.section(rows).splitlines() if line.startswith("| ") and "---" not in line]
 
     @staticmethod
     def run_of(runtime, model="alpha", platform="android", device="SM-S942Q", **more):
@@ -1288,11 +1308,23 @@ class CliAndUpstreamAdditions(unittest.TestCase):
                 reader = csv.reader(fh)
                 self.assertEqual(next(reader), build_summary.DEVICE_FIELDS)
                 self.assertEqual(list(reader), [])
-            # the page of what is measured is part of this repository's own summary only
-            self.assertFalse(os.path.exists(os.path.join(empty_out, "coverage.md")))
-            with patch.object(build_summary, "ROOT", tmp), patch.object(build_summary, "OUT", os.path.join(tmp, "own")):
+            # the table of what is measured is part of this repository's own summary only
+            def readme(folder):
+                with open(os.path.join(folder, "README.md"), encoding="utf-8") as fh:
+                    return fh.read()
+            head = "## Which runtime is measured on which device\n"
+            self.assertNotIn(head, readme(empty_out))
+            own = os.path.join(tmp, "own")
+            os.makedirs(own)
+            with open(os.path.join(own, "coverage.md"), "w") as fh:
+                fh.write("the file it was\n")
+            with patch.object(build_summary, "ROOT", tmp), patch.object(build_summary, "OUT", own):
                 build_summary.main([])
-            self.assertTrue(os.path.isfile(os.path.join(tmp, "own", "coverage.md")))
+            self.assertEqual(sorted(os.listdir(own)), ["README.md", "device-runs.csv", "history.csv", "quality.csv"])
+            # the same text with the table in it: whoever reads the list of files or the notes by their lines finds them
+            files, table, notes = re.fullmatch(f"(.*?)({head}.*?)## What the files hold\n\n(.*)", readme(own), re.S).groups()
+            self.assertEqual(files + notes, readme(empty_out))
+            self.assertIn("| Device | Newest run |\n", table)
 
             # 2) Two-level --raw-dir (repeatable per parent) reads <raw-dir>/<campaign>/*.jsonl and
             #    app-path*/device-jsonl JSONs while ignoring deeper .jsonl files (e.g. DDP collections).

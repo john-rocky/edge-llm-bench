@@ -5,7 +5,9 @@ folder, the live machine's answers injected (Probes). No phone, no launchd, no n
   python3 scripts/night_report_selftest.py [week_cases ...]      # all, or the named groups
 """
 import ast
+import collections
 import contextlib
+import copy
 import csv
 import datetime
 import io
@@ -256,10 +258,11 @@ def for_now_case(nr):
     w = Week(nr, files=3)
     dev = w.schedule["devices"]["p1"]
     parts = dev.pop("parts")
-    dev.update(split=[dict(cells=p["cells"], min_free_gb=0, expected_hours=3.5) for p in parts], extra_cells=[], cells="matrices/whole.cells")
+    # hours of one reply a launch: with the second one and the rest before it a list is about as long as those of the other weeks
+    dev.update(split=[dict(cells=p["cells"], min_free_gb=0, expected_hours=0.5) for p in parts], extra_cells=[], cells="matrices/whole.cells")
     w.write("matrices/dashboard-text-v1-android-n1.cells", "android litert-lm m/n1 short-chat backend=cpu file=n1.litertlm runs=36\n")
     w.schedule["for_now"] = {"until": f"{at(3, '12:00'):%Y-%m-%dT%H:%M}", "devices": {"p1": {
-        "set": ["r1"], "first": [{"cells": "matrices/dashboard-text-v1-android-n1.cells", "tag": "n1", "expected_hours": 3.5, "instead_of": ["r3"]}]}}}
+        "set": ["r1"], "first": [{"cells": "matrices/dashboard-text-v1-android-n1.cells", "tag": "n1", "expected_hours": 0.5, "instead_of": ["r3"]}]}}}
     w.night(1, "r1")
     said = w.verdict(at(1))[1]
     ok("Wed 03-04 n1" in said and "Thu 03-05 r2" in said and "Fri 03-06 r3" in said,
@@ -453,6 +456,59 @@ def cause_cases(nr):
     w.night(0, "r1", words="ok; a setting was not restored; next: by a person: ./bench phone-settings p1 --restore")
     c = w.calls(at(0))
     ok(starts(c, "person") and c["person:p1"].step == f"cd {w.root} && ./bench phone-settings p1 --restore", "a ledger line that asks for a person: its own words are the step")
+    # a gap run's line (scripts/gap_fill.py) comes after the week's: the report says the same of the phone's week as without it
+    end, cell = at(0, "02:00") + 3.5 * H, "gap: 1 cell (p1 llama.cpp m/x short-chat x.gguf -): "
+    asks = "ok; a setting was not restored; next: by a person: ./bench phone-settings p1 --restore"
+    wrong = []
+    for words in ("ok", "ok; skipped, side build not on the phone: dashboard-text-v1-android-r2.cells", asks):
+        got = {}
+        for line in (None, ("OK", "gap: nothing run: no cell left for a gap run; every cell of the phone has a number or a reason"), ("OK", cell + "ok"),
+                     ("TIMEOUT", cell + "stopped at 08:00"),
+                     ("OK", f"gap: nothing run: the checkout {nr.STAYED}, where the week may have more lists: no network; the next firing asks again"),
+                     ("CONFIG", "gap: stopped: RuntimeError: x; next: python3 scripts/gap_fill.py plan --device p1")):
+            for minutes in (1, 50):
+                w = Week(nr, files=2)
+                w.night(0, "r1", words=words)
+                if line:
+                    w.row("p1", end + minutes * H / 60, end + (minutes + 9) * H / 60, *line)
+                f = w.facts(at(0))
+                said = [x for x in f["findings"] if x.id == "gap:p1"]
+                broken = bool(line) and line[0] == "CONFIG"
+                if len(said) != broken or broken and said[0].step != f"cd {w.root} && python3 scripts/gap_fill.py plan --device p1":
+                    wrong.append((line, minutes, said))
+                got[line, minutes] = (sorted((x.id, x.what) for x in f["findings"] if x not in said), f["verdicts"], f["stopped"],
+                                      dict(f["counts"])["nights without a hand, this week"])
+        other = {k: v for k, v in got.items() if v != got[None, 1]}
+        ok(not other and bool(got[None, 1][0]) is (words != "ok"), f"a gap run's line after '{words[:60]}' changes nothing of it ({other})")
+    ok(not wrong, f"a fault of the gap runs themselves is a call with its next command, and no other line of theirs is one ({wrong})")
+    w = Week(nr, files=2)
+    w.night(0, "r1")
+    w.row("p1", at(0, "20:45") - 24 * H, at(0, "20:46") - 24 * H, "CONFIG", "gap: no file sent this evening: OSError: x; next: python3 scripts/gap_fill.py plan "
+          "--device p1; the checkout stayed behind origin/main: no network")
+    w.row("p1", end + H / 60, end + H / 6, "OK", "gap: nothing run: no cell has its files on the phone")
+    c = w.calls(at(0))
+    ok(list(c) == ["gap:p1"] and c["gap:p1"].step.endswith("plan --device p1"), f"the evening's fault is a call too, though the night's line is OK ({c})")
+    w = Week(nr, files=2)
+    w.night(0, "r1")
+    w.row("p1", end + H / 60, end + H / 6, "OK", cell + asks)
+    w.row("p1", end + H / 5, end + H / 4, "OK", "gap: nothing run: no cell left for a gap run")
+    ok(starts(w.calls(at(0)), "person"), "a setting that a gap run did not put back: a person, also when a later line of the gap runs says nothing of it")
+    w.night(1, "r2")
+    ok(not w.calls(at(1)), "and the next line of the week, which says nothing of it, ends that")
+
+    w = Week(nr, files=2)
+    row, name = {}, w.night(0, "r1", posted=False)
+    import dashboard_post
+    with tempfile.TemporaryDirectory() as top, contextlib.redirect_stdout(io.StringIO()):
+        os.makedirs(os.path.join(top, "ops"))
+        with open(os.path.join(top, "ops", "local-paths.json"), "w") as fh:
+            json.dump({"page_host": "h", "page_clone": "~/x/clone"}, fh)
+        dashboard_post.leave_page(top, row)
+    w.post(at(0, "05:45"), [name], **row)
+    c = w.calls(at(0))
+    ok(list(c) == ["page"] and "page_host_dir in ops/local-paths.json is missing" in c["page"].what and c["page"].step.endswith("ops/local-paths.json"),
+       f"half of the page host's keys: a call with the key that is missing ({c})")
+
     w = Week(nr, files=2)
     w.night(0, verdict="CONFIG", words="no such cells file")
     ok(starts(w.calls(at(0)), "config"), "a sitting that could not run as set does not heal by itself: a person at once")
@@ -563,6 +619,15 @@ def main_cases(nr):
     f = w.facts(at(0, "18:00"))
     ok(not [x for x in f["findings"] if x.person] and any("trial2-android, held by the session check: protocol-off; next: whoever ran it by hand" in x for x in f["stopped"]),
        "the same held by the session check: whoever ran it was there, so the sheet shows it and nobody is called")
+    said = "no llama.cpp launch on {} named its CPU part: the look into the running program does not work there"
+    w.post(at(0, "14:00"), ["one-android"], note=f"scrub 2 files; {said.format('Pixel 9x')}; pushed")
+    w.post(at(0, "15:00"), ["two-android", "three-android"], note=said.format("Pixel 9x"))
+    f = w.calls(at(0, "18:00"))
+    ok([(k, x.what, x.print) for k, x in f.items() if k.startswith("cpu-part:")] == [("cpu-part:Pixel 9x", said.format("Pixel 9x"), "Pixel 9x")]
+       and f["cpu-part:Pixel 9x"].step.endswith("results/raw/two-android/app-path-android"),
+       "no launch of a phone named its CPU part, in two posts: one call, with the session check's sentence and the newest folder")
+    w.posts = w.posts[:-2]
+    ok(starts(w.calls(at(0, "18:00"))), "and none without that sentence")
     w.given = {"on_main": None}
     f = w.facts(at(0))
     ok(any(x.id == "unread:main" for x in f["findings"]) and not [x for x in f["findings"] if x.person], "origin/main unreadable: said as not known")
@@ -1235,11 +1300,12 @@ def own_lists_cases(nr):
     """Nights for which the schedule holds lists of their own (for_now), until Wednesday noon."""
     w = Week(nr, files=3)
     dev, own = w.schedule["devices"]["p1"], lambda t: f"matrices/dashboard-text-v1-android-{t}.cells"
-    dev.update(split=[dict(cells=p["cells"], min_free_gb=0, expected_hours=3.5) for p in dev.pop("parts")], extra_cells=[], cells="matrices/whole.cells")
+    # hours of one reply a launch, as in for_now_case
+    dev.update(split=[dict(cells=p["cells"], min_free_gb=0, expected_hours=0.5) for p in dev.pop("parts")], extra_cells=[], cells="matrices/whole.cells")
     for t in ("x1", "x2"):
         w.write(own(t), f"android litert-lm m/{t} short-chat backend=cpu file={t}.litertlm runs=36\n")
     w.schedule["for_now"] = {"until": f"{at(2, '12:00'):%Y-%m-%dT%H:%M}", "devices": {"p1": {
-        "set": ["r3"], "first": [{"cells": own(f"x{n}"), "tag": f"x{n}", "expected_hours": 3.5, "instead_of": [f"r{n}"]} for n in (1, 2)]}}}
+        "set": ["r3"], "first": [{"cells": own(f"x{n}"), "tag": f"x{n}", "expected_hours": 0.5, "instead_of": [f"r{n}"]} for n in (1, 2)]}}}
     for d, t in enumerate(("r3", "x1", "x2")):
         w.night(d, t)
         f = w.facts(at(d))
@@ -1796,14 +1862,27 @@ def call_cases(nr):
     def stuck(*_):
         while True:
             with contextlib.suppress(Exception):    # what a broad except in the job's functions does to one alarm
-                time.sleep(5)
+                time.sleep(90)      # long, so that a full machine's delay is not taken for it
                 return None
-            time.sleep(5)
+            time.sleep(90)
     with mock.patch.object(nr, "BUDGET_S", 0.3), mock.patch.object(nr, "build", stuck):
         t = time.monotonic()
         rc, _ = w.main_run(at(3))
-    ok(rc == 1 and time.monotonic() - t < 5, "it does not end by itself: cut at its budget, though something on the way swallows the first alarm")
+    ok(rc == 1 and time.monotonic() - t < 80, "it does not end by itself: cut at its budget, though something on the way swallows the first alarm")
     ok("Overrun" in open(w.saved("FAILED")).read(), "and it says so")
+
+    def late(*a, **k):
+        t = time.monotonic()
+        while time.monotonic() - t < 1:
+            time.sleep(0.01)
+        return real(*a, **k)
+    real = nr.build
+    with mock.patch.object(nr, "SLOW_S", 0.2), mock.patch.object(nr, "build", late):
+        w.main_run(at(3))
+    sheet = open(w.saved("2026-03-05.md")).read()
+    ok("this check itself was slow: " in sheet and "after 0.2 s it was at " in sheet, "slow, and not over its budget: a whole sheet, which says so and where it was")
+    import night_report_guard
+    ok(night_report_guard.LIMIT_S > nr.BUDGET_S + 60, "the program around it waits longer than the check itself")
     n = open(got).read().count("the morning check itself")
     with mock.patch.object(nr, "build", side_effect=ValueError("bad")):
         w.main_run(at(4))
@@ -1857,6 +1936,56 @@ def second_firing_cases(nr):
         f = w.facts(at(1))
         ok(any(x.id == "crash:p1" and x.person for x in f["findings"]) and any("it chose p1 and left no result line" in x for x in f["stopped"]),
            f"a firing that broke is named and a person called, whatever line the next one left ({verdict})")
+
+
+def one_state_cases(nr):
+    """One run of the check reads a file once, and sees it in one state."""
+    names, asked = ("load_rows", "load_cells"), collections.Counter()
+    real = {n: getattr(nr.job, n) for n in names}
+
+    def counted(name):
+        def f(*a, **k):
+            asked[name, str(a[0]) if a else ""] += 1
+            return real[name](*a, **k)
+        return f
+    w = Week(nr, files=3)
+    dev = w.schedule["devices"]["p1"]
+    dev.update(split=[dict(cells=p["cells"], min_free_gb=0, expected_hours=0.5) for p in dev.pop("parts")], extra_cells=[], cells="matrices/whole.cells")
+    w.night(0, "r1")
+    with mock.patch.multiple(nr.job, **{n: counted(n) for n in names}):
+        whole = w.facts(at(0))
+    ok(len(asked) > 3 and max(asked.values()) == 1, f"the summary and each list are read once in a run, however many nights are looked at ({asked.most_common(3)})")
+    ok(all(getattr(nr.job, n) is real[n] for n in names) and not getattr(nr, "ANSWERS", None), "after it the job's functions read for themselves again")
+
+    # the one row of a list is taken out while the check runs
+    path = os.path.join(w.root, "matrices", "dashboard-text-v1-android-r3.cells")
+    text = open(path).read()
+    other = w.write("matrices/other.cells", text.rstrip() + " exclude=gone\n")
+
+    def once_then_gone(p, *a, **k):
+        got = real["load_cells"](p, *a, **k)
+        if str(p) == path and os.path.exists(other):
+            os.replace(other, path)     # as a checkout does it: not by this program
+        return got
+    said = lambda f: (f["head"], f["verdicts"], f["should"], f["stopped"], f["counts"], [x._replace(names=()) for x in f["findings"]])     # noqa: E731
+    with mock.patch.object(nr.job, "load_cells", once_then_gone):
+        ok(said(w.facts(at(0))) == said(whole), "a list that changes while the check runs: the sheet holds its first state alone")
+    ok(open(path).read() != text and said(w.facts(at(0))) != said(whole), "... and the next run sees the new one")
+    w.write("matrices/dashboard-text-v1-android-r3.cells", text)
+
+    seen, keep = {}, getattr(nr, "kept", None)
+
+    def watched(key, question, answer):
+        new, got = key not in nr.ANSWERS, keep(key, question, answer)
+        if new:
+            seen[key] = got, copy.deepcopy(got)
+        return got
+    with mock.patch.object(nr, "kept", watched, create=True):
+        w.facts(at(0))
+    ok(len(seen) > 10 and all(a == b for a, b in seen.values()), f"nobody changes an answer that the next one gets too ({len(seen)} kept)")
+    with mock.patch.object(nr, "known_now", side_effect=nr.Overrun("over")), contextlib.suppress(nr.Overrun):
+        nr.build(w.schedule, at(0), nr.Probes(w.save()))
+    ok(all(getattr(nr.job, n) is real[n] for n in names) and not getattr(nr, "ANSWERS", None), "a run that is cut leaves nothing of it behind")
 
 
 def join_cases(nr):
@@ -2106,6 +2235,24 @@ def passed_cases(nr):
        "on two nights: a person, though every line says ok and the week is no shorter than its plan")
     w.night(3, "r2")
     ok(not [i for i in w.calls(at(3)) if i.startswith("passed")], "measured since: no more said")
+    # rows a list ran without: the words are the job's own (rows_without_tool, attempt)
+    tool = f"{nr.job.ANDROID_DEV_DIR}/engines/b1-snapdragon/bin/llama-server"
+    lacking = [dict(runtime="llama.cpp", model_id="m/x-GGUF", task=t, opts={"backend": b} if b else {}) for t, b in (("short-chat", "gpu"), ("long-context-1024-gen256", None))]
+    with mock.patch.object(nr.job, "phone_tools", lambda *_: [(c, tool) for c in lacking]):
+        short = f"ok; {nr.job.ROWS_LEFT_OUT}: r1 ({nr.job.rows_without_tool('r1', None, {tool: ''})}), x (litert-lm cpu m/y short-chat needs engines/v9/litert_lm_advanced_main)"
+    w = Week(nr, files=7)
+    w.night(0, "r1", words=short + "; release_by 08:00: not started, left for a later firing this week: r7")
+    f = w.facts(at(0))
+    said = [x for x in f["stopped"] if "was not measured" in x]
+    ok(len(said) == 3 and said[0].startswith("p1 r1: llama.cpp gpu m/x-GGUF short-chat was not measured (1 night): engines/b1-snapdragon/bin/llama-server is not on the phone")
+       and said[1].startswith("p1 r1: llama.cpp m/x-GGUF long-context-1024-gen256 was not measured") and said[2].startswith("p1 x: litert-lm cpu m/y short-chat ")
+       and not [x for x in f["findings"] if x.id.startswith("row:")], f"rows a list ran without: a line each, with the row's name and the reason: {said}")
+    w.night(1, "r2", words=short)
+    c = [x for i, x in w.calls(at(1)).items() if i.startswith("row:p1")]
+    ok(len(c) == 3 and "short-chat was not measured (2 nights): engines/" in c[0].what and "Side builds" in c[0].then, "on two nights: a person")
+    w.night(2, "r3")
+    ok(not [x for x in w.facts(at(2))["stopped"] if "was not measured" in x] and not [i for i in w.calls(at(2)) if i.startswith("row:")],
+       "measured since: no more said")
     copies = "ok; not started, model copies not on the phone in the no-send window: r2 (2 copies, 7.1 GB)"
     for words, step in (("ok; skipped, too little free space on the phone (needs a human look): r2", "no command: look at "), (copies, "./bench dashboard-job p1")):
         w = Week(nr, files=8)
@@ -2574,6 +2721,10 @@ def guard_cases(nr):
     ok(rc == 1 and "(scripts/dashboard_job.py, line " in called and "tonight's firings do not start either" in called, "one in the nightly job, which the check imports: named, with what it costs")
     rc, _, called = morning("night_report.py", text="")
     ok(rc == 2 and "No such file" in called, "the check is not there at all: a person")
+    deep = f"/{'d' * 170}"
+    said = nr.importlib.import_module("night_report_guard").reason(f"{deep}/bin/python3: can't open file '{deep}/scripts/night_report.py': [Errno 2] No such file or directory\n")
+    ok(len(said) == 300 and said.startswith("/ddd") and said.endswith("/scripts/night_report.py': [Errno 2] No such file or directory"),
+       "... and what is wrong is said in a folder with a long name too")
     ok(morning("night_report.py", call="exit 3")[0] == 1 and morning("night_report.py", fresh=False)[2].count("a person is needed") == 1, "a call that failed is made again")
     morning("night_report.py", call="exit 3")
     ok(json.load(open(broken))["sent"] is False, "broken.json says that the call reached nobody")
@@ -2712,7 +2863,7 @@ def main():
         import night_report as nr
         assert nr.ROOT == tmp == nr.job.ROOT, (nr.ROOT, nr.job.ROOT)
         nr.load_sessions = (lambda real: lambda *a, **k: {n: Record(d) for n, d in real(*a, **k).items()})(nr.load_sessions)
-        cases = (week_cases, forecast_now_cases, for_now_case, firing_cases, gone_list_cases, cause_cases, main_cases, switch_cases, for_ever_cases, own_turn_cases, too_long_cases, standing_cases, no_room_cases, unread_cases, closing_cases, own_lists_cases, left_out_cases, new_lists_cases, missing_setup_cases, release_cases, release_watch_cases, untold_cases, program_cases, phone_cases, call_cases, job_cases, second_firing_cases, cut_night_cases, guard_cases, unanswered_cases, under_way_cases, other_runs_cases, join_cases, count_cases, besides_cases, typed_cases, cloud_cases, passed_cases, cut_list_cases, left_row_cases, failed_run_cases, young_cut_cases, record_name_cases)
+        cases = (week_cases, forecast_now_cases, for_now_case, firing_cases, gone_list_cases, cause_cases, main_cases, switch_cases, for_ever_cases, own_turn_cases, too_long_cases, standing_cases, no_room_cases, unread_cases, closing_cases, own_lists_cases, left_out_cases, new_lists_cases, missing_setup_cases, release_cases, release_watch_cases, untold_cases, program_cases, phone_cases, call_cases, job_cases, second_firing_cases, cut_night_cases, guard_cases, unanswered_cases, under_way_cases, other_runs_cases, one_state_cases, join_cases, count_cases, besides_cases, typed_cases, cloud_cases, passed_cases, cut_list_cases, left_row_cases, failed_run_cases, young_cut_cases, record_name_cases)
         for case in [c for c in cases if c.__name__ in sys.argv[1:] or not sys.argv[1:]]:
             print(f"-- {case.__name__}")
             case(nr)

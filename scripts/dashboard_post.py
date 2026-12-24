@@ -45,7 +45,7 @@ repo it commits to. In this order:
            update-ref compare-and-swap: a HEAD that moved meanwhile is taken again from the top),
            so other staged and untracked files stay as they are; refused while a merge,
            rebase, cherry-pick or revert is in progress; with push_bench on the pre-push hook is asked
-           first, and a commit it would stop is not made: that sitting is held (REVIEW.md, exit 1) and
+           first, after ranks_runtimes(), and a commit they would stop is not made: that sitting is held (REVIEW.md, exit 1) and
            the later ones go out; one that lies on the branch already goes off it again. A held sitting
            is posted again after the next one that goes out, once a day; a generated message with a percentage or
            a standing word (vs, faster, slower, than, beats, leads, outperforms) is never committed:
@@ -133,7 +133,8 @@ PAGE_LOCK_TIMEOUT = 1200
 PAGE_OUT_DEFAULT = "logs/dashboard-job/autopilot-page"   # cleared for every build
 SUMMARY_REL = "results/summary"
 # what scripts/build_summary.py writes there, at the end of every `./bench matrix` and in every post: never somebody's change
-BUILT = tuple(f"{SUMMARY_REL}/{name}" for name in ("README.md", "coverage.md", "device-runs.csv", "history.csv", "quality.csv"))
+BUILT = tuple(f"{SUMMARY_REL}/{name}" for name in ("README.md", "device-runs.csv", "history.csv", "quality.csv"))
+FORMER = (f"{SUMMARY_REL}/coverage.md",)     # built until 2026-12-24, now a part of README.md: a checkout from before may hold one
 SUMMARY_CSV = "results/summary/device-runs.csv"
 SWITCH_KEYS = ("push_bench", "push_page", "publish")
 IN_NOW, HELD_NOW = "in now, held before: ", "held back: "    # the ledger note of rows a post let in, and of those it held back
@@ -160,6 +161,9 @@ PAGE_INDEPENDENT = "tools/check_independent.py"
 # own clone of the page repo here; optional "page_host_min_gap_minutes" between two builds (PAGE_HOST_GAP_MIN without it),
 # "page_host_limit_minutes" for one build (PAGE_HOST_LIMIT_MIN without it), "page_host_quiet", a file there that keeps a build
 # from starting, and "mac_timing_lock", the file that holds a line while a timing run uses this computer
+# with one of these the page is built there and by no post. By name: another key may begin with page_ and say nothing of it
+# (page_cells, scripts/gap_fill.py)
+PAGE_HOST_KEYS = "page_host", "page_host_dir", "page_clone", "page_host_quiet"
 PAGE_HOST_GAP_MIN = 170         # no day has more than 8 builds
 PAGE_HOST_LIMIT_MIN = 15
 LOCAL_PATHS_REL = "ops/local-paths.json"
@@ -175,6 +179,21 @@ REFUSED_WORDS = re.compile(r"claude|anthropic", re.I)
 # a word inside a hyphenated name is not prose: the reference campaign 2026-09-14-catalog-int4-vs-int8-… held the
 # 2026-10-02 Pixel 8a anchor on 2026-10-19 (the name copied into the admission clause)
 STANDING_WORDS = re.compile(r"%|(?<![\w-])(?:vs\.?|faster|slower|than|beats|leads|outperforms)(?![\w-])", re.I)
+# this repository publishes no ranking between runtimes (README.md): what ranks_runtimes() reads and what it stops. The runs' own output
+# (logs, replies, .json) is not read: a reply may say anything
+STANDINGS_FILE = re.compile(r"(?:^|/)(?:leaderboards?|dashboards?|standings|rankings?)\.[a-z]+$", re.I)
+# but for the page of one row's own profile, which a retake makes (`./bench profile`)
+SHOWN_FILE = re.compile(r"^(?!results/raw/[^/]+/profiles/[^/]+/profile\.html$).*\.(?:html?|svg|png|jpe?g|gif|webp|pdf)$", re.I)
+OUR_TEXT = re.compile(r"\.(?i:md|markdown|csv|tsv)$|/[A-Z][A-Z0-9_-]*\.txt$")
+RUNTIMES = re.compile(r"(?P<litert>litert)|(?P<llama>llama[-_. ]?cpp)|(?P<mlx>mlx)|(?P<coreai>core[ -]?ai)|(?P<executorch>executorch)"
+                      r"|(?P<onnx>onnx)|(?P<anemll>anemll)|(?P<ollama>ollama)", re.I)
+# words that need one runtime beside them, and words that need two: a runtime may well be slower than in its own last run
+ORDER_OF_ALL = re.compile(r"(?<![\w-])(?:fastest|slowest|quickest|winner|runner-up|(?:first|second|third|last) place"
+                          r"|(?:faster|slower|quicker) than (?:(?:the|all|any|every) )*(?:others?|rest|next|best))(?![\w-])", re.I)
+ORDER_OF_TWO = re.compile(r"(?<![\w-])(?:faster|slower|quicker|beats?|leads?|outperforms?|wins?|loses?|ahead of|behind|vs\.?|versus"
+                          r"|\d+(?:\.\d+)? ?(?:%|[x\u00d7](?! ?\d))|(?:\d+(?:\.\d+)? times|twice) (?:as|faster|slower|the speed))(?![\w-])", re.I)
+ORDER_HEADING = re.compile(r"#+ .*\b(?:leaderboard|standings|ranking|ranked|winners?|fastest|slowest)\b", re.I)
+ORDER_COLUMN = {"#", "rank", "ranking", "place", "position", "standing", "standings", "winner", "fastest", "slowest"}
 # an operation in progress: a commit now would land in the middle of it
 GIT_BUSY = ("MERGE_HEAD", "rebase-merge", "rebase-apply", "CHERRY_PICK_HEAD", "REVERT_HEAD")
 REVIEW = "REVIEW.md"
@@ -228,6 +247,7 @@ ACTION = {
     "gen-budget": "the run decoded past its budget: read the log (thought channel?) before the rate counts; a DDP sitting's LiteRT-LM short-chat cells after a LiteRT-LM pin move: litert_lm_main never applies --max_output_tokens and only the DDP route's records name the budget (dad937b1), so once one log reads as a whole reply with the attached phones' count, ops/session-check/allow-list.tsv takes a line for the new tag",
     "invalid-decode": "'Invalid decode' lines void the rate: read the log",
     "gpu-accelerator-static": "a GPU row not on Google's prebuilt GPU accelerator (the record's gpuAccelerator, or its log's registration line): re-measure the cell on a build whose log says 'Dynamically loaded GPU accelerator(libLiteRtGpuAccelerator.so) registered' (the side build v0.19.0-pregpu, android/README.md); an allow-list line only with the commit that says why this build's GPU number counts",
+    "engine-part": "a llama.cpp run took its CPU part from another build's folder on the phone, or a row beside the pinned build does not say where from (the record's engineParts), and the record carries no flag for it: the number would pass for the build's; run the row again from the build's own folder",
     "prefill-drop": "prefill fell past the line against the cell's previous admitted sitting on the same file: read both sittings' logs (accelerator line, engine build, prompt tokens, thermal) before the number counts; an allow-list line when the fall is the cell's real speed",
     "model-sha-source": "the bytes on the phone were not hashed: re-push (push_verified), or say so in a hand commit",
     "debug-build": "a Debug build's numbers never count: install the Release build and re-run",
@@ -347,10 +367,78 @@ def reason_lines(out):
     return short("\n".join(lines[at:at + 4]), 400)
 
 
+def puts_in_order(text):
+    """Whether TEXT (a paragraph, a table's line, a row) says which runtime is faster."""
+    names = {m.lastgroup for m in RUNTIMES.finditer(text)}
+    cells = [c.strip(" *`").lower() for c in re.split(r"[|,\t]", text)]
+    return bool(ORDER_HEADING.match(text) or len(cells) > 1 and ORDER_COLUMN & set(cells)
+                or names and ORDER_OF_ALL.search(text) or len(names) > 1 and ORDER_OF_TWO.search(text))
+
+
+def paragraphs(lines):
+    """Neighbouring lines of one paragraph as one text; a heading, a table's line and a list item each begin a new one."""
+    out, more = [], False
+    for ln in map(str.strip, lines):
+        if more and ln and not re.match(r"[#|>]|[-*+] |\d+\. ", ln):
+            out[-1] += " " + ln
+        elif ln:
+            out.append(ln)
+        more = bool(ln) and not re.match(r"[#|]", ln)
+    return out
+
+
+def added_texts(repo, sha, paths):
+    """[(path, text)] of what the commit adds to PATHS and of its message: paragraphs in Markdown, lines elsewhere."""
+    def said(*args):
+        p = subprocess.run(["git", "-C", repo, "-c", "core.quotePath=false", "--literal-pathspecs", *args], capture_output=True, env=git_env(), timeout=300)
+        if p.returncode:
+            raise RuntimeError(f"git {args[0]}: {short(p.stderr.decode('utf-8', 'replace'), 120)}")
+        return p.stdout.decode("utf-8", "replace")
+    out, path, inside, block = [("the message", t) for t in paragraphs(said("show", "-s", "--format=%B", sha).splitlines())], "", False, []
+    diff = said("diff-tree", "--root", "-m", "-p", "-r", "--no-commit-id", "--no-renames", "--no-ext-diff", "--no-color", "--text", "--unified=0", sha,
+                "--", *paths) if paths else ""
+    for ln in [*diff.split("\n"), "@@"]:
+        if inside and ln.startswith("+"):
+            block.append(ln[1:])
+            continue
+        out += [(path, t) for t in (paragraphs(block) if path.lower().endswith((".md", ".markdown")) else block)]
+        block, inside = [], inside and not ln.startswith("diff --git ") or ln.startswith("@@")
+        if not inside and ln.startswith("+++ "):
+            path = ln[6:].rstrip("\t")
+    return out
+
+
+def ranks_runtimes(repo, commits):
+    """Why these commits of the post are not for this repository, else None. They hold files in the folders of the runs and what
+    build_summary.py writes, no standings, page or picture among them, and no added text that puts runtimes in order. A table that
+    lists the runs of several runtimes with their numbers is a record: it passes."""
+    for sha in commits:
+        try:
+            paths = sorted(commit_paths_changed(repo, sha))
+            for path in paths:
+                if os.path.dirname(path) != SUMMARY_REL and not re.match(r"results/raw/[^/]+/.", path):
+                    return f"a post commits its runs and the summary alone ({path})"
+                if STANDINGS_FILE.search(path) or SHOWN_FILE.search(path):
+                    return f"a post commits no standings, no page and no picture ({path})"
+            for path, text in added_texts(repo, sha, [p for p in paths if OUR_TEXT.search(p)]):
+                if puts_in_order(text):
+                    text = re.sub(r"[()]", " ", text.replace(";", ","))
+                    return f"it puts runtimes in order, and this repository publishes no ranking ({path}: {short(text, 160)})"
+        except (OSError, RuntimeError, subprocess.SubprocessError) as e:
+            return f"whether it puts runtimes in order could not be read ({sha[:8]}: {short(str(e), 160)})"
+    return None
+
+
 def hook_says(top, sha):
-    """All the pre-push hook says when it stops `sha`, asked with the line git gives it at the push, else None. None as well
-    when it gives no answer in time, and with a git that runs no hook by itself (exit 129): the push decides then."""
-    base = rev(top, f"refs/remotes/origin/{PUSH_BRANCH}") or "0" * 40
+    """What ranks_runtimes() says of the commits origin does not have, else all the pre-push hook says when it stops `sha`, asked with
+    the line git gives it at the push, else None. None as well when the hook gives no answer in time, and with a git that runs no
+    hook by itself (exit 129): the push decides then."""
+    base = rev(top, f"refs/remotes/origin/{PUSH_BRANCH}")
+    rc, new = git(top, "rev-list", f"{base}..{sha}") if base else (0, sha)
+    why = ranks_runtimes(top, new.split()) if rc == 0 else None
+    if why:
+        return why
+    base = base or "0" * 40
     url = git(top, "remote", "get-url", "--push", "origin")[1].strip()
     with tempfile.NamedTemporaryFile("w", suffix=".refs") as refs:
         refs.write(f"{sha} {sha} refs/heads/{PUSH_BRANCH} {base}\n")
@@ -1109,7 +1197,7 @@ def page_checks(repo):
 
 
 def page_host(top):
-    """The page host of this checkout, from its LOCAL_PATHS_REL -> (its settings, None); (None, None) without its keys: a post
+    """The page host of this checkout, from its LOCAL_PATHS_REL -> (its settings, None); (None, None) without PAGE_HOST_KEYS: a post
     builds the page here; (None, why) when the file or the keys cannot be used: no page is built, here or there."""
     path = os.path.join(top, LOCAL_PATHS_REL)
     if not os.path.lexists(path):
@@ -1121,7 +1209,7 @@ def page_host(top):
         return None, f"{LOCAL_PATHS_REL} is unreadable ({type(e).__name__}), so whether it names a page host is unknown"
     if not isinstance(doc, dict):
         return None, f"{LOCAL_PATHS_REL} is not an object"
-    if not any(k.startswith("page_") for k in doc):
+    if not any(k in doc for k in PAGE_HOST_KEYS):
         return None, None
     folder = r"(?:~|/[A-Za-z0-9._-]+)(?:/[A-Za-z0-9._-]+)+"
     host = {}
@@ -1530,9 +1618,10 @@ def ledger_commits(top, col):
         return {r.get(col) for r in csv.DictReader(fh, delimiter="\t") if r.get(col)}
 
 
-def push(repo, sha, mine, on, what, before_push=None):
+def push(repo, sha, mine, on, what, before_push=None, reads=None):
     """Push sha to origin main when the switch is on and every commit it adds to origin/main is
-    one this step made (`mine`); off: what it would push. -> the ledger text."""
+    one this step made (`mine`); off: what it would push. -> the ledger text. `reads` reads those commits
+    first and says why they stay here, or None."""
     if not sha:
         return "no commit to push"
     if on:
@@ -1556,6 +1645,9 @@ def push(repo, sha, mine, on, what, before_push=None):
         return f"push refused: origin/{PUSH_BRANCH} {old[:8]} is not an ancestor of {sha[:8]} (rebase first — a person)"
     if others:
         return f"push refused: {span} — a push would publish commits this step did not make (first {others[-1][:8]})"
+    why = reads(repo, adds) if reads else None
+    if why:
+        return f"push refused: {why}"
     if before_push:
         why = before_push(adds)
         if why:
@@ -1743,7 +1835,7 @@ def bench_rebase(top, branch, sha, target, work):
         # after a held sitting the summary on disk is its own rebuild, and git moves no checkout over it: set aside, and back after
         saved = {}
         try:
-            for rel in sorted(paths_of(top, sha, "--", *BUILT) | paths_of(top, "--cached", sha, "--", *BUILT)):
+            for rel in sorted(paths_of(top, sha, "--", *BUILT, *FORMER) | paths_of(top, "--cached", sha, "--", *BUILT, *FORMER)):
                 path = os.path.join(top, rel)
                 saved[rel] = None
                 if os.path.isfile(path):
@@ -1774,7 +1866,7 @@ def push_bench(top, branch, sha, tree, sw, row, notes, tmp):
                 mine.update(commit for commit, _, _ in commits)
                 earlier = campaigns_of(commits) - set((row.get("dirs") or "").split())
     for attempt in range(1, 4):
-        status = push(top, sha, mine | {sha}, sw["push_bench"], "bench")
+        status = push(top, sha, mine | {sha}, sw["push_bench"], "bench", reads=ranks_runtimes)
         row["push_bench"] = status
         recoverable = status.startswith(("push refused: origin/", "push failed:", "page history push held:"))
         if attempt == 3 and recoverable:
@@ -2116,7 +2208,7 @@ def left_by(top, note):
     """What differs from HEAD among the paths of the move in NOTE -> ({path: is it new in the target?}, the first path that is
     somebody's or None). The move's own is a file that is the target's version, or a beginning of it (git writes straight into the
     file, so a cut leaves it half written or empty), or that is gone (git takes the old one away first). Every other one is
-    somebody's: edited since, on disk or in the index; but not one of BUILT, which any run since has built again."""
+    somebody's: edited since, on disk or in the index; but not one of BUILT or FORMER, which any run since has built again."""
     rc, out = git(top, "diff", "--raw", "-z", "--no-renames", "--no-abbrev", note["head"], note["target"])
     index_rc, index = git(top, "ls-files", "-s", "-z")
     if rc != 0 or index_rc != 0:
@@ -2136,7 +2228,7 @@ def left_by(top, note):
         if here == old and staged.get(path) == old:
             continue
         begun = lambda: new and new[0].startswith("100") and here[0].startswith("100") and begins(top, path, note["target"])     # noqa: E731
-        if path not in BUILT and (staged.get(path) not in (old, new) or not (here in (None, old, new) or begun())):
+        if path not in BUILT + FORMER and (staged.get(path) not in (old, new) or not (here in (None, old, new) or begun())):
             return found, path
         found[path] = old is None
     return found, None
@@ -2323,9 +2415,9 @@ def look_and_move(top, branch, head, target, span, dry, first, no, lock=None):
         log(f"would fast-forward {PUSH_BRANCH} {span} before the commit (origin/{PUSH_BRANCH} as last "
             f"fetched) [dry-run]")
         return None, None
-    # BUILT among the paths the fast-forward changes, other than HEAD has them on disk or in the index: the
+    # BUILT and FORMER among the paths the fast-forward changes, other than HEAD has them on disk or in the index: the
     # rebuild a sitting's `./bench matrix` left there (copy_summary replaces it after the commit)
-    rc, out = git(top, "diff", "--name-only", "-z", head, target, "--", *BUILT)
+    rc, out = git(top, "diff", "--name-only", "-z", head, target, "--", *BUILT, *FORMER)
     changed = [p for p in out.split("\0") if p] if rc == 0 else []
     saved = {}
     if changed:
@@ -3010,6 +3102,10 @@ def post_checked(top, dirs, sw, args, row, tmp, notes, check_user, busy, branch,
     results, waived, dirs_of, the_plan = seen
     verdicts = {r["name"]: verdict_of(r) for r in results}
     row["check"] = " ".join(f"{n}={verdicts.get(n, '?')}" for n in names)
+    # no launch of a phone named its CPU part: the ledger note says it once, and scripts/night_report.py calls for it
+    for text in dict.fromkeys(text for r in results for text in r.get("cpu_part_unread") or []):
+        notes.append(text)
+        log("WARN " + text)
     for n, left, what in waived:
         log(f"--allow-subset: {n}: {left} ({what}) left out of this commit")
     # a flag no reader knows costs its own runs, and holds the sitting only where it empties a row that had a number
