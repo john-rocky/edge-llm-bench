@@ -70,6 +70,12 @@ def compared(row):
             and bool(row["engine_version"]) and bool(row["decode_tps"] or row["prefill_tps"]) and timestamp(row) is not None)
 
 
+def cell(r):
+    """One configuration at one version: what two measurements must share before their records are asked (alike)."""
+    return (r["platform"], r["device"], r["runtime"], r["engine_version"], r["engine_artifact"], r["model_id"], r["task"],
+            ctx_key(r["context_tokens"]), r["prompt_version"], r["harness_stamp"], "_beside" in os.path.basename(r["source"]))
+
+
 class Records:
     """The raw record a summary row was made from."""
     def __init__(self, root):
@@ -138,9 +144,7 @@ def measurements(root, until=None):
     with open(os.path.join(root, "results", "summary", "device-runs.csv"), newline="") as fh:
         for r in csv.DictReader(fh):
             if admitted.get(r["campaign"], True) and compared(r) and (not until or r["timestamp"][:10] <= until):
-                key = (r["platform"], r["device"], r["runtime"], r["engine_version"], r["engine_artifact"], r["model_id"], r["task"],
-                       ctx_key(r["context_tokens"]), r["prompt_version"], r["harness_stamp"], "_beside" in os.path.basename(r["source"]))
-                groups[key][r["campaign"]].append(r)
+                groups[cell(r)][r["campaign"]].append(r)
     for key, by_campaign in groups.items():
         if len(by_campaign) > 1:
             found = [dict(at=min(map(timestamp, rows)), alike=alike(rows, records), side=side(rows)) for rows in by_campaign.values()]

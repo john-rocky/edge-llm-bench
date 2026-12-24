@@ -41,6 +41,7 @@ and says the same.
 """
 import csv
 import datetime
+import glob
 import hashlib
 import io
 import json
@@ -1555,6 +1556,73 @@ def moved_cases(tmp, raw):
         marks = [m["detail"] for m in r["marks"] if m["rule"] == "cell-moved"]
         ok(("cell-moved" in rules(r)) == held and bool(marks) != held and all("where the phone was hot" in m for m in marks),
            f"{what}: {'held' if held else 'marked'} ({sorted(rules(r))}; {marks})")
+        if marks:
+            said = subprocess.run([sys.executable, CHECK, d, "--history", history, "--user", "testuser", "--allow-list", os.devnull],
+                                  capture_output=True, text=True).stdout
+            ok(said.count("mark cell-moved: ") == len(marks), f"the console names it too: {[ln.strip() for ln in said.splitlines() if 'mark ' in ln]}")
+
+
+def phone_moved_cases(tmp):
+    import build_summary
+    print("--- a phone's row that moved further than it does by itself: a mark for every engine, never a hold")
+    raw = os.path.join(tmp, "phone-moved", "results", "raw")
+    os.makedirs(raw)
+    long = "long-context-1024-gen256"
+
+    def unit(name, speeds, minutes=0, task="short-chat", runtime="llama.cpp", two_pass=False, sha="a" * 64, prompt=1000, **conditions):
+        made = marked(gate_unit(raw, name, "fake/" + name.split("-")[6], [prompt] * 4, minutes=minutes, runtime=runtime, engine="b1", accel="log-dynamic",
+                                sha=sha, two_pass=two_pass), {}, phone=True, **conditions)
+        folder = os.path.join(made, "app-path-android")
+        for f, speed in zip(sorted(f for f in os.listdir(folder) if f.endswith(".json")), (99.0, *speeds)):
+            with open(os.path.join(folder, f)) as fh:
+                rec = json.load(fh)
+            rec["task"] = task
+            rec["metrics"].update(decodeTokensPerSecond=speed, **(dict(promptTokenCount=1355, generatedTokenCount=256) if task == long else {}))
+            rec["conditions"]["protocolFlags"] = []
+            with open(os.path.join(folder, f), "w") as fh:
+                json.dump(rec, fh)
+        return made
+
+    usual, fallen = (71.0, 71.5, 72.0), (42.0, 43.0, 44.0)
+    cases = (("fell by 40 %", usual, fallen, {}, {}, ["reply speed 43.0, 0.60 times the 71.5"]),
+             ("rose by 40 %", usual, (99.0, 100.0, 101.0), {}, {}, ["reply speed 100.0, 1.40 times the 71.5"]),
+             ("rose by 12 %, more than the row does by itself, but less than 1.25 times", usual, (79.0, 80.0, 81.0), {}, {}, []),
+             ("fell by 18 %, so too", usual, (58.0, 58.5, 59.0), {}, {}, []),
+             ("fell by 22 %", usual, (55.0, 55.5, 56.0), {}, {}, ["reply speed 55.5, 0.78 times the 71.5"]),
+             ("fell by 3 %, inside what the row does by itself", usual, (69.0, 69.2, 69.5), {}, {}, []),
+             ("a run of the old sitting among the new ones", (42.5, 71.5, 72.0), fallen, {}, {}, []),
+             ("two runs", usual, fallen[:2], {}, {}, []),
+             ("another file of the same name", usual, fallen, {}, dict(sha="b" * 64), None),
+             ("a second pass against a first one", usual, fallen, {}, dict(two_pass=True), None),
+             ("another number of threads", usual, fallen, dict(cpuThreads=4), dict(cpuThreads=8), None),
+             ("another engine, its prompt speed too", usual, fallen, dict(runtime="executorch-xnnpack", task=long, prompt=1000),
+              dict(runtime="executorch-xnnpack", task=long, prompt=100), ["reply speed 43.0", "prompt speed 100.0, 0.10 times the 1000.0"]),
+             ("the 1K text, where this engine moves by two thirds by itself, fell by a quarter", usual, (53.0, 54.0, 55.0), dict(task=long), dict(task=long), []),
+             ("the same, by 40 %", usual, fallen, dict(task=long), dict(task=long), ["reply speed 43.0, 0.60 times the 71.5"]),
+             ("stored records that are none", usual, fallen, {}, {}, None))
+    old, new = [], []
+    for n, (_, before, after, then, now_, _) in enumerate(cases):
+        old.append(unit(f"2099-08-02-dashboard-v1-s26-m{n}-android", before, minutes=-120, **then))
+        new.append(unit(f"2099-08-03-dashboard-v1-s26-m{n}-android", after if len(after) == 3 else (*after, 0), **now_))
+    history = os.path.join(tmp, "phone-moved.csv")
+    rows = [dict(build_summary.device_row(path, json.load(open(path)), {}, campaign=f"results/raw/{os.path.basename(d)}"),
+                 source=f"results/raw/{os.path.relpath(path, raw)}")
+            for d in old for path in sorted(glob.glob(os.path.join(d, "app-path-android", "*.json")))]
+    with open(history, "w", newline="") as fh:
+        table = csv.DictWriter(fh, list(rows[0]))
+        table.writeheader()
+        table.writerows(rows)
+    for path, broken in zip(sorted(glob.glob(os.path.join(old[-1], "app-path-android", "*.json"))), ("[]", "null", '{"conditions": "none"}', '{"conditions": {"launches": [null]}}')):
+        with open(path, "w") as fh:
+            fh.write(broken)
+    rc, res, out = run(new, history=history)
+    for d, (what, _, _, _, _, expected) in zip(new, cases):
+        r = res[os.path.basename(d)]
+        marks = [m["detail"] for m in r["marks"] if m["rule"] == "cell-moved"]
+        said = any(n.startswith("cell-moved: ") and "not compared" in n for n in r["notes"])
+        ok("cell-moved" not in rules(r) and len(marks) == len(expected or []) and all(e in m for e, m in zip(expected or [], marks)) and said == (expected is None),
+           f"{what}: {marks or [n for n in r['notes'] if n.startswith('cell-moved: ')] or 'no mark'}")
+        ok(all(("is named in any case" in m) == ("by up to 67 %" in m or "by up to 54 %" in m) for m in marks), f"{what}: the line of a third is said where it is the one")
 
 
 def pins_taken_cases(tmp, hist):
@@ -1755,6 +1823,7 @@ def main():
     another_bundle_cases(tmp, raw, hist)
     two_tries_cases(tmp, raw, hist)
     moved_cases(tmp, raw)
+    phone_moved_cases(tmp)
     pins_taken_cases(tmp, hist)
     pair_cases(tmp, raw, hist)
 

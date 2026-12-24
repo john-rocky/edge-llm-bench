@@ -78,6 +78,7 @@ from parsers import GPU_ACCELERATOR_PREBUILT, builds_weight_cache, litert_gpu_ac
 from render_leaderboard import (CPU_CAP_EXEMPT_ARMS, CPU_CAP_MAX_DROP_PCT, FIRST_TOKEN_APART, START_DROP, TOKENS_APART,  # noqa: E402                                 is_full_and_counted, on_lab_phone, place, shallow_cap)
                                 arm_row, is_full_and_counted, on_lab_phone, place, shallow_cap)
 import changed  # noqa: E402
+import count_moves  # noqa: E402
 import held_rows  # noqa: E402
 import lab_pairs  # noqa: E402
 import list_copy  # noqa: E402
@@ -1551,6 +1552,8 @@ class Check:
             self.check_cell_prefill(cell, items, when)
             if plat in ("mac", "ios"):
                 self.check_cell_moved(cell, items, when)
+            elif plat == "android":
+                self.check_phone_moved(cell, items, when)
             if plat == "android" and sha_fix:
                 late = [r for _, r in items if (parse_time(r.get("timestamp")) or sha_fix) >= sha_fix
                         and (r.get("provenance") or {}).get("modelShaSource") != "device"]
@@ -2333,6 +2336,67 @@ class Check:
                                   f"{os.path.basename(then['campaign'])}, the cell's last sitting on this build"
                                   + (", where the phone was hot" if heat else ""))
 
+    def check_phone_moved(self, cell, items, when):
+        """cell-moved on an Android phone, every arm: a mark, never a finding. How far a number moves there from one night to the
+        next by itself depends on the phone, the processor, the runtime and the prompt, so the line is the place's own
+        (changed.place_limit; at least MOVED times and at most the loss of a third, sitting_facts.phone_moved), and both sides are read as it was
+        counted (count_moves.py): the same build of the engine and of the runner, the same file by its content, every recorded
+        setting, changed.MIN_RUNS counted runs or more a side, and no run of one among those of the other. Held against the newest
+        earlier admitted sitting measured so; a cell without one is not compared, and a note says so. Up counts as down does. The
+        short chat's prompt speed is left out, as in sitting_facts.moved."""
+        records = self.ctx["hist_cache"].setdefault(("records", self.raw), count_moves.Records(os.path.dirname(os.path.dirname(self.raw))))
+        groups = collections.defaultdict(list)
+        for p, r in items:
+            row = device_row(p, r, self.ctx["screens"], campaign=f"results/raw/{self.name}")
+            if row is not None:
+                row = as_csv_row(row)
+                records.files[row["source"]] = r
+                groups[count_moves.cell(row)].append(row)
+        for key, mine in groups.items():
+            mark_first_ever_launches(mine)
+            try:
+                now, before, camp = count_moves.side(mine), None, None
+                for camp, same in self.alike_before(key, mine, when, records):
+                    before = count_moves.side(same)
+                    if changed.tells(before["decode"], before["decode"]):
+                        break
+                    before = None
+            except Exception as e:      # whatever a stored record holds: a mark never stops a post
+                self.note(f"cell-moved: {cell}: not compared ({type(e).__name__}: {e})")
+                continue
+            if before is None:
+                self.note(f"cell-moved: {cell}: no earlier admitted sitting measured the same way on this build, not compared")
+                continue
+            plat, device, arm, *_ = key
+            for speed, what in (("decode", "reply speed"), ("prefill", "prompt speed")):
+                old, new = before[speed], now[speed]
+                if speed == "prefill" and mine[0]["task"] == "short-chat" or not changed.apart(old, new):
+                    continue
+                where = device, changed.processor(plat, arm), changed.runtime(arm), mine[0]["task"], speed
+                pct = changed.percent(old, new)
+                limit = changed.place_limit(*where)
+                if abs(pct) > changed.least(sitting_facts.phone_moved(limit), pct):
+                    own = changed.least(limit, pct)
+                    self.mark("cell-moved", f"{cell} on {device}: {what} {new['median']:.1f}, {new['median'] / old['median']:.2f} times the "
+                                            f"{old['median']:.1f} of {camp}, the cell's last sitting on this build; "
+                              + (f"by itself it moves by up to {own:.0f} % there" if changed.known(*where) else
+                                 f"how far it moves by itself there is not counted yet, up to {own:.0f} % on other devices")
+                              + (", but a third less, or half as much again, is named in any case" if limit > sitting_facts.PHONE_MOVED else ""))
+
+    def alike_before(self, key, mine, when, records):
+        """(campaign, rows) of the earlier admitted sittings that measured the configuration `key` (count_moves.cell) with the file and
+        the settings of the rows `mine`, newest first. One whose records are not in this checkout is passed over."""
+        sitting, asked = self.ctx["sitting_of"](self.raw, self.name), count_moves.alike(mine, records)
+        for camp, t, rows in self.prefill_index().get(prefill_key(mine[0]), []):
+            if t is None or when and t >= when or self.ctx["sitting_of"](self.raw, camp) == sitting:
+                continue
+            same = [h for h in rows if count_moves.cell(h) == key and (h.get("counted_pass") or "") == (mine[0].get("counted_pass") or "")]
+            try:
+                if same and count_moves.alike(same, records) == asked:
+                    yield camp, same
+            except Exception:       # a record that is not here, or is none
+                continue
+
     def check_fell(self, recs, when):
         """reply-fell: an Android launch whose reply ran at a small share of what the same file does on
         the same phone (cell_gate.fell: its two bars and what it compares), against this dir's other
@@ -2739,10 +2803,10 @@ def main(argv=None):
             for f in r["findings"]:
                 tail = f"  [allowed: {f['allowed_by']['commit']}]" if f["allowed_by"] else ""
                 print(f"        {f['severity']} {f['rule']}: {f['detail']}{tail}")
-        for x in r["release_slower"]:
-            print("        " + x["detail"])
             for m in r["marks"]:
                 print(f"        mark {m['rule']}: {m['detail']}")
+        for x in r["release_slower"]:
+            print("        " + x["detail"])
         if r["text_screen"]:
             print("        " + screen_text(r["text_screen"]))
         for note in r["notes"]:

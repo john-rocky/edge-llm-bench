@@ -20,6 +20,15 @@ MARKS = frozenset({"too-few-passes", "no-first-pass", "sitting-span"})
 # How many times a number may be its cell's last one on the same build, up or down. Of 992 pairs of neighbouring sittings of one
 # cell and build in this repository 13 numbers lie further apart, in 8 of 151 sittings (2026-12-23).
 MOVED = 1.25
+# Use changed.place_limit on Android phones. Clamp the threshold between MOVED's percentage and PHONE_MOVED.
+PHONE_MOVED = 50.0
+
+
+def phone_moved(limit):
+    """The swing in percent that a phone's number must pass to be marked, from what its place does by itself."""
+    return min(max(limit, (MOVED - 1) * 100), PHONE_MOVED)
+
+
 # A row's number is read from three passes after a launch's first one. A cell is asked for four in all unless its line says runs=N
 PASSES, COUNTED = 4, 3
 # session_provenance.txt (bench_matrix_mac.sh): the Core AI folder a cell loads and the hash its export gave itself. A record names
