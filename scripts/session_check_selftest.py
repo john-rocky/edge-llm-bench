@@ -1340,6 +1340,107 @@ def check_fell_launches(tmp):
     ok(fell_file(one) is None and fell_file(low), "no launch of a dir fell any more: its file goes")
 
 
+def named_build_cases(tmp, raw, hist):
+    """A phone's list whose rows name the build they run (engine-build= without beside=), next to rows that run the pin."""
+    print("--- engine-stamp: a row that names its build answers for that build, the others for the pin")
+    registry = committed("android/engine-pins.json")
+    flat = PINS["llama.cpp"]
+    # the pinned release's other file, whose name begins as the pin's does, or any other that the registry has
+    own = f"{flat}-snapdragon" if f"{flat}-snapdragon" in registry["llama.cpp"] else "b13642-snapdragon"
+    renamed, stamped = next((label, entry["engine_version"]) for label, entry in registry["litert-lm"].items()
+                            if isinstance(entry, dict) and entry.get("engine_version", label).startswith("main@"))
+    old = min((label for label in registry["litert-lm"] if release(label)), key=release)
+    long, small, large = "native-benchmark-1024x256", "fake/Small-GGUF", "fake/Large-GGUF"
+    anchor = f"android llama.cpp {small} short-chat anchor=1 runs=3 file=small.gguf\n"
+    row = f"android llama.cpp {large} {long} file=large.gguf"
+    lite = f"android litert-lm fake/Lite {long} backend=cpu context-tokens=2048 file=lite.litertlm"
+
+    def runs(arm, model, task, *stamps, named=None):
+        """Three runs of a row; named: the build it was launched on, as the runner notes it."""
+        out = []
+        for i, stamp in enumerate(stamps * 3 if len(stamps) == 1 else stamps):
+            rec = ddp_record(i, arm, stamp, model, task, 19 if task == "short-chat" else 1024)
+            rec["conditions"].update({"contextTokens": 2048} if arm.startswith("litert-lm") else {}, **({"engineBuild": named} if named else {}))
+            if task != "short-chat":
+                rec["metrics"]["generatedTokenCount"] = rec["parameters"]["maxTokens"] = 256
+            out.append(rec)
+        return out
+
+    first = runs("llama.cpp", small, "short-chat", flat)
+    build, other = f" engine-build={own}\n", "android llama.cpp fake/Other-GGUF " + long + f" engine-build={own} file=other.gguf\n"
+    measured = runs("llama.cpp", large, long, own, named=own)
+    gpu = f"android llama.cpp {large} {long} backend=gpu engine-build={{}} file=large.gguf\n"
+    # engine-log compares the run's folder with its stamp too, by the release alone: two files of one release look the same to it
+    two, log = "one session, 2 engine stamps", {"engine-log": ""}
+    by_folder = {} if own.startswith(flat) else log
+    # what, the list, the runs of its rows, {rule: words of its finding}, how many records the finding names (None = the whole sitting)
+    cases = (("the pin's anchor beside two rows on a named build", anchor + row + build + other,
+              [first, measured, runs("llama.cpp", "fake/Other-GGUF", long, own, named=own)], {}, None),
+             ("one run of such a row on the pin", anchor + row + build, [first, runs("llama.cpp", large, long, own, flat, own, named=own)],
+              {"engine-stamp": f"engine-build={own}: stamps {own} x2, {flat} x1", **by_folder}, 1),
+             ("all its runs on the pin", anchor + row + build, [first, runs("llama.cpp", large, long, flat, named=own)],
+              {"engine-stamp": f"that build's records stamp {own}", **by_folder}, 3),
+             ("two stamps where no row names a build", anchor + row + "\n", [first, measured], {"engine-stamp": two}, None),
+             ("a row on the named build, the anchor on another one", anchor + row + build, [runs("llama.cpp", small, "short-chat", "b1"), measured],
+              {"engine-stamp": f"stamps b1 x3; registry {flat}"}, None),
+             ("a build that the registry does not have", anchor + row + " engine-build=b1-snapdragon\n",
+              [first, runs("llama.cpp", large, long, "b1-snapdragon", named="b1-snapdragon")], {"engine-stamp": two}, None),
+             ("a build whose entry gives its records another name", lite + f" engine-build={renamed}\n",
+              [runs("litert-lm-cpu", "fake/Lite", long, stamped, named=renamed)], {}, None),
+             ("the same, but the records stamp the pin", lite + f" engine-build={renamed}\n",
+              [runs("litert-lm-cpu", "fake/Lite", long, PINS["litert-lm"], named=renamed)], {"engine-stamp": f"records stamp {stamped}", **log}, 3),
+             ("an older release by its name is still no number of the page", lite + f" engine-build={old}\n",
+              [runs("litert-lm-cpu", "fake/Lite", long, old, named=old)], {"pin-drift": f"stamps {old} x3"}, None),
+             ("two files of one model, one of them on a named build", row + "\n" + row.replace("large.gguf", "large-2.gguf") + build,
+              [runs("llama.cpp", large, long, flat) + measured], {}, None),
+             ("the same, and a run on the named build stamps the pin", row + "\n" + row.replace("large.gguf", "large-2.gguf") + build,
+              [runs("llama.cpp", large, long, flat) + runs("llama.cpp", large, long, own, own, flat, named=own)],
+              {"engine-stamp": f"engine-build={own}: stamps {own} x2, {flat} x1", **by_folder}, 1),
+             ("runs of the pin's row on the build of the release beside it", f"{row}\n{row} beside=b13642 engine-build=b13642-snapdragon\n",
+              [runs("llama.cpp", large, long, flat) + runs("llama.cpp", large, long, "b13642-snapdragon", named="b13642-snapdragon")],
+              {"engine-stamp": two}, None),
+             ("the GPU's own arm with two builds", gpu.format(own) + gpu.format("b11469-snapdragon").replace("large.gguf", "large-2.gguf"),
+              [runs("llama.cpp-gpu", large, long, own, named=own) + runs("llama.cpp-gpu", large, long, "b11469-snapdragon", named="b11469-snapdragon")],
+              {"engine-stamp": two}, None))
+    units = []
+    for n, (_, rows, cells, _, _) in enumerate(cases):
+        units.append(ddp_unit(raw, f"2099-07-{n + 1:02d}-dashboard-v1-s26-named-android", cells=cells))
+        path = os.path.join(tmp, f"named-{n}.cells")
+        with open(path, "w") as fh:
+            fh.write(rows)
+        session = os.path.join(units[-1], "SESSION.json")
+        with open(session) as fh:
+            doc = json.load(fh)
+        with open(session, "w") as fh:
+            json.dump(dict(doc, cells=path), fh)
+    rc, res, out = run(units, history=hist)
+    for unit, (what, _, _, expected, named) in zip(units, cases):
+        r = res[os.path.basename(unit)]
+        found = {f["rule"]: f for f in r["findings"]}
+        ok(clean(r, expected, pin=True) and set(found) == set(expected) and all(words in found[rule]["detail"] for rule, words in expected.items())
+           and all((len(f.get("records") or ()) or None) == named for rule, f in found.items() if rule in PIN_RULES),
+           f"{what}: {r['verdict']} ({[f['detail'] for rule, f in found.items() if rule in PIN_RULES] or 'no pin rule'}; {sorted(found)})")
+
+    # a release beside the pin names its build too: its captures are its row's, and without that row they are no runs of the row that names a build
+    newer = "b13642"
+    theirs = runs("llama.cpp", large, long, newer, named=f"{newer}-snapdragon")
+    for day, line, expected in ((20, f"{row} beside={newer} engine-build={newer}-snapdragon\n", None), (21, "", two)):
+        unit = ddp_unit(raw, f"2099-07-{day}-dashboard-v1-s26-named-android", cells=[first, measured, theirs])
+        app, path = os.path.join(unit, "app-path-android"), os.path.join(tmp, f"named-{day}.cells")
+        for i in (7, 8, 9):
+            os.rename(os.path.join(app, f"run{i}.json"), os.path.join(app, f"llama.cpp_{large.replace('/', '_')}_{long}__beside{newer}_run{i}.json"))
+        with open(path, "w") as fh:
+            fh.write(anchor + row + build + line)
+        with open(os.path.join(unit, "SESSION.json")) as fh:
+            doc = json.load(fh)
+        with open(os.path.join(unit, "SESSION.json"), "w") as fh:
+            json.dump(dict(doc, cells=path), fh)
+        rc, res, out = run([unit], history=hist)
+        said = [f["detail"] for f in res[os.path.basename(unit)]["findings"] if f["rule"] == "engine-stamp"]
+        ok(len(said) == bool(expected) and all(expected in d for d in said),
+           f"a release beside the pin, {'with its row' if line else 'which no row asked for'}: {said or 'no engine-stamp'}")
+
+
 def beside_stamp_cases(tmp, raw, hist):
     print("--- engine-stamp: a beside release has its own slot, identified by the capture")
     et_pin = LOCK["arms"]["executorch"]["tag"]
@@ -1820,6 +1921,7 @@ def main():
     ok(res[os.path.basename(p)]["samples"] and "on-device" in res[os.path.basename(p)]["samples"][0]["text"].lower(),
        "a sample per cell is listed for a person to read")
 
+    named_build_cases(tmp, raw, hist)
     beside_stamp_cases(tmp, raw, hist)
     asked_cells_cases(tmp, raw, hist)
     another_bundle_cases(tmp, raw, hist)

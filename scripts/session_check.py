@@ -646,6 +646,28 @@ def stamp_matches(stamp, pin):
     return re.search(r"(?<![0-9A-Za-z.])v?" + p + r"(?![0-9A-Za-z])", stamp or "") is not None
 
 
+def named_builds(asked, pins, lock, day):
+    """{(platform, arm, model id, task): {build: the stamp of its records}} of the rows whose engine-build= names the build they run,
+    from that build's entry in android/engine-pins.json (its engine_version, else its label, as run_cell.py writes it). "" stands for
+    a row that names none, or one the registry does not have: such a row runs the pin. Left out: a beside= row, which answers for its
+    release, and an arm without a pin (llama.cpp-gpu, llama.cpp-npu, litert-lm-npu)."""
+    out = collections.defaultdict(dict)
+    for c in asked:
+        if c["platform"] == "android" and not c.get("base_arm") and registry_pin("android", c["arm"], pins, lock, day)[0]:
+            build = c["opts"].get("engine-build", "")
+            entry = (pins.get(c["runtime"]) or {}).get(build)
+            known = {build: entry.get("engine_version", build)} if isinstance(entry, dict) else {"": None}
+            out["android", c["arm"], c["model_id"], c["task"]].update(known)
+    return dict(out)
+
+
+def build_of_run(named, record):
+    """Which of the builds that the rows of its cell name (named_builds) a run was launched on. Two rows of one arm, model and task
+    differ in the file or the context, and may differ in the build: there the run's own conditions.engineBuild tells them apart."""
+    ran = (record.get("conditions") or {}).get("engineBuild")
+    return ran if ran in named else min(named, default="")
+
+
 def newest_litert(pins, lock, day):
     """(release, tag, [where]) of the newest LiteRT-LM release a platform's pin names on a sitting's
     day, and notes; (None, None, [], notes) when the registry names none. The pins: the lock's
@@ -1395,6 +1417,7 @@ class Check:
         for rule, detail in sitting_facts.bundle_facts(self.bundles_of(self.name), self.bundles_before()):
             self.add(rule, detail)
         stamps = collections.defaultdict(collections.Counter)
+        named, named_stamp, named_items = named_builds(asked, pins, lock, day), {}, collections.defaultdict(list)
         beside_runtimes = {}
         beside_items = collections.defaultdict(list)
         unresolved_beside = set()
@@ -1410,11 +1433,17 @@ class Check:
                 model = (r.get("model") or {}).get("id") or ""
                 c = beside_cell_of(cells, plat, rt, model, task, p)
                 tag = c["opts"]["beside"] if c else ""
-                slot = (plat, rt, tag)
+                unclaimed = not c and is_beside_capture(plat, rt, model, task, p)
+                rows = {} if c or unclaimed else named.get((plat, rt, model, task), {})
+                build = build_of_run(rows, r)
+                slot = (plat, rt, tag, build)
+                if build:
+                    named_stamp[slot] = rows[build]
+                    named_items[slot].append((p, r))
                 if c:
                     beside_runtimes[slot] = c["runtime"]
                     beside_items[slot].append((p, r))
-                elif is_beside_capture(plat, rt, model, task, p):
+                elif unclaimed:
                     # a beside capture no declared beside row claims (no cells file, or a row of the other
                     # regime only): never checked as a pinned record
                     unresolved_beside.add(slot)
@@ -1468,16 +1497,25 @@ class Check:
                 pass
             except (OSError, ValueError) as e:
                 self.add("engine-stamp", f"cannot read ops/beside-pins.json: {e}")
-        for (plat, rt, tag), c in sorted(stamps.items()):
+        for slot, c in sorted(stamps.items()):
+            plat, rt, tag, build = slot
             have = ", ".join(f"{v} x{n}" for v, n in c.most_common())
+            if build:
+                # the row says which build it runs: that one, not the pin, and exactly that one (b13368-snapdragon is not b13368)
+                want = named_stamp[slot]
+                if set(c) != {want}:
+                    self.add("engine-stamp", f"{plat} {rt} engine-build={build}: stamps {have}; that build's records stamp {want} "
+                                             f"(android/engine-pins.json at {where})",
+                             [(p, r) for p, r in named_items[slot] if r.get("engineVersion") != want])
+                continue
             if tag:
                 label = f"{plat} {rt} beside={tag}"
-                runtime = beside_runtimes[(plat, rt, tag)]
+                runtime = beside_runtimes[slot]
                 if len(c) > 1:
                     self.add("engine-stamp", f"{label}: one session, {len(c)} engine stamps ({have})",
-                             beside_items[(plat, rt, tag)])
+                             beside_items[slot])
                 elif not all(is_release(release_of_stamp(plat, stamp), tag) for stamp in c):
-                    self.add("engine-stamp", f"{label}: stamps {have}; cells release {tag}", beside_items[(plat, rt, tag)])
+                    self.add("engine-stamp", f"{label}: stamps {have}; cells release {tag}", beside_items[slot])
                 # a Mac beside release runs a build ops/beside-pins.json registers (the runner checks its
                 # sha256 there), so it needs its release there, as does any runtime the file names; an
                 # Android release the file does not name (llama.cpp) keeps the tag-only check above
@@ -1486,13 +1524,13 @@ class Check:
                 if (plat == "mac" or runtime in beside_pins) and (
                         not isinstance(entry, dict) or entry.get("engine_version", tag) != tag):
                     self.add("engine-stamp", f"{label}: release {tag} is not registered with that stamp "
-                                             f"in ops/beside-pins.json {runtime}", beside_items[(plat, rt, tag)])
+                                             f"in ops/beside-pins.json {runtime}", beside_items[slot])
                 continue
             pin, src = registry_pin(plat, rt, pins, lock, day)
             missing = f"; {cells_error}" if cells_error else ""
             if len(c) > 1:
                 self.add("engine-stamp", f"{plat} {rt}: one session, {len(c)} engine stamps ({have}){missing}")
-            elif (plat, rt, tag) in unresolved_beside:
+            elif slot in unresolved_beside:
                 self.add("engine-stamp", f"{plat} {rt}: beside capture stamps {have}; "
                                          f"{cells_error or 'no beside row of the cells file claims it'}")
             elif pin is None:
@@ -1949,9 +1987,10 @@ class Check:
         a number is held against its own release's, and a release without one against the pinned row, never against the line
         of a third release. A second pass is never held against a first one (same-state-rule): `counted` is the pass that
         this sitting's rows count. mine: this sitting's rows, for a number of theirs is held only against one that was measured in the same
-        way (same_way.py): what the bench itself changed since then is no fall of the engine. None: no such sitting."""
+        way (same_way.py): what the bench itself changed since then is no fall of the engine. How much longer a prompt may be is judged where
+        the two releases are laid side by side (TOKENS_APART). None: no such sitting."""
         now = point_of(mine) if mine else None
-        alike = lambda rows: bool(rows) and not (now and same_way.changes(point_of(rows), now, "prefill_tps", but=same_way.NOTED))  # noqa: E731
+        alike = lambda rows: bool(rows) and not (now and same_way.changes(point_of(rows), now, "prefill_tps", but=(*same_way.NOTED, "prompt")))  # noqa: E731
         sitting = self.ctx["sitting_of"](self.raw, self.name)
         other = None
         for camp, t, hrows in self.prefill_index().get(k, []):
