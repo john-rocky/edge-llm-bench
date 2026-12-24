@@ -94,6 +94,27 @@ class Orders(unittest.TestCase):
         line = self.pair(NEW, (drawn, 100), (LLAMA, 108))
         self.assertEqual((line["leads"], line["counts"], line["why"]), (None, False, [board.SAMPLER_COST]))
 
+    def test_prompt_lengths_and_reasoning(self):
+        rows = [dict(r, source=r["runtime"], harness_stamp="2026-07-30-protocol-r4",
+                     prompt_tokens="21" if r["runtime"] == "litert-lm" else "63",
+                     ttft_ms="900" if r["runtime"] == "litert-lm" else "100")
+                for r in runs(NEW, (LITERT, 100), (("mlx-swift", FOUR), 200))]
+        near = [dict(r, prompt_tokens="23") if r["prompt_tokens"] == "63" else r for r in rows]
+        with mock.patch.object(board, "_reply_starts", return_value={"answer"}):
+            plain, accepted = self.lines(rows)[0], self.lines(near)[0]
+            self.assertEqual(accepted["ttft_ms"]["leads"], 1)
+            self.assertIn("LiteRT-LM read 21 prompt tokens and MLX read 23", accepted["ttft_ms"]["notes"])
+        # who read more and is ahead had more to do and stays ahead, and the note has both counts
+        self.assertEqual(plain["ttft_ms"]["leads"], 1)
+        self.assertIn("LiteRT-LM read 21 prompt tokens and MLX read 63", plain["ttft_ms"]["notes"])
+        self.assertFalse(plain["decode_tps"]["notes"])
+        for arm in ("mlx-swift", "litert-lm"):
+            with mock.patch.object(board, "_reply_starts", lambda records: {"tag"} if records[0][0] == arm else {"answer"}):
+                self.assertIsNone(self.lines(rows)[0]["ttft_ms"]["leads"])     # one side thinks and the prompts differ: 16.11
+                for metric, line in self.lines(near)[0].items():
+                    self.assertEqual(line["leads"], accepted[metric]["leads"])
+                    self.assertIn(f"{board.runtime_name(arm)} (this runtime's reply begins with its reasoning)", line["notes"])
+
     def test_direction_and_kind(self):
         for mine, its, leads in ((20, 40, 1), (40, 20, 0)):
             line = self.pair(NEW, (LITERT, mine), (LLAMA, its))

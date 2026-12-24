@@ -45,7 +45,7 @@ other way, is not one of this repository's. The keys are those of the page's cel
            A number that was not measured is in no pair
   ahead_by_numbers   0 or 1 with "by the numbers", else null
   one_sitting   true: no order, and one more set of runs with both sides would decide it
-  notes    what an order rests on, in sentences for a reader (render_leaderboard.order_notes): the bits of two unlike files, the context length at which both are compared, and
+  notes    unequal prompt counts for an accepted first-token order, which reply begins with reasoning when only one does, and what an order rests on, in sentences for a reader (render_leaderboard.order_notes): the bits of two unlike files, the context length at which both are compared, and
            what may have held the slower side back or helped the faster one and is smaller than the lead
   why      the reasons, in words a reader can see: against any order, or against calling the runtime faster
 
@@ -218,6 +218,20 @@ def to_time(lines):
         yield {**dict(zip(("device", "platform", "backend", "unit", "runtime", "task", "earlier", "later"), key)), "metrics": sorted(metrics), "models": sorted(models), "pairs": len(two)}
 
 
+def pair_notes(task, one, other, metric, leads):
+    """Details of the two rows in the set of runs that gave the comparison."""
+    names = [board.runtime_name(arm) for arm, _ in (one, other)]
+    if names[0] == names[1]:
+        names = ["First row", "Second row"]
+    a, b = one[1], other[1]
+    notes = []
+    if leads is not None and metric == "ttft_ms" and a["prompt_tokens"] != b["prompt_tokens"]:
+        notes.append(f'{names[0]} read {a["prompt_tokens"]:g} prompt tokens and {names[1]} read {b["prompt_tokens"]:g}')
+    if board._one_thinks(task, a, b):
+        notes.extend(f"{name} ({note})" for name, row in zip(names, (a, b)) if (note := board.thinking_note(row)))
+    return notes
+
+
 def pairs(numbers, one_runtime=False):
     """numbers: [(cell, arm_row result)] -> the lines. one_runtime: those of two files of one runtime, in place of two runtimes."""
     groups = collections.defaultdict(list)
@@ -246,7 +260,8 @@ def pairs(numbers, one_runtime=False):
                                  "campaign": os.path.basename(a["campaign"]), "value": value} for (c, a), (arm, _), value in zip(two, sides, values)],
                        "leads": leads, "times": times, "counts": False, "depends_on_file": False, "kind": kind, "same": same, "set": os.path.basename(older), "shift": far and far[3],
                        "unlike_states": _states(plat, task, read, metric), "doubt": board.doubt(plat, task, *sides, metric),
-                       "step": step, "ahead_by_numbers": ahead if step == "by the numbers" else None, "one_sitting": sitting, "notes": board.order_notes(plat, task, *sides, metric),
+                       "step": step, "ahead_by_numbers": ahead if step == "by the numbers" else None, "one_sitting": sitting,
+                       "notes": board.order_notes(plat, task, *sides, metric) + pair_notes(task, *read, metric, leads),
                        "why": why}, _strength(kind, two), _size(two)))
         yield from counted(found)
 
