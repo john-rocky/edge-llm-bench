@@ -1492,7 +1492,7 @@ def missing(folder, lines, last):
     one, a release is named only if it alone was asked for that row, and a build of one's own always. A row that left no record and no
     reason is one too: nobody would see that it is gone. So is a version whose every run ended early or failed the text check. never: the
     device cannot run it at all, or its list leaves the row out and says why (exclude=), the same every week; where such a row names no file
-    and no processor, it speaks of the runtime alone and so of every task (listed). A row that failed stands before such a note. cut: the
+    and no processor, the default processor of that test applies (listed). A row that failed stands before such a note. cut: the
     limit that left it out, of money or of a Mac's week, else "". skipped: it was not started, for its model file is not there for example. second: it belongs to a model's second
     job, with each runtime's own file. label: "4-bit", or "(name of the file)", where the model has a number from another file in this run,
     or another file of the same job gave none, either."""

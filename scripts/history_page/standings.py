@@ -716,7 +716,13 @@ def why_empty(point, metric):
         return f"the answers failed the text check ({detail.split(': ', 1)[-1]})"
     if kind == "cpu-capped":
         return f"the phone lowered its CPU clock by more than {CPU_CAP_MAX_DROP_PCT:g} % during the runs"
-    if kind == "run-ended" or point["a"].get("run_ended_n"):
+    if metric == "ttft_ms" and point["decode_tps"]:
+        if point["a"].get("ttft_left_out"):
+            return point["a"]["ttft_left_out"]
+        if (point["platform"] == "android" and point["arm"].startswith("llama.cpp")
+                and point["task"].startswith("native-benchmark-") and not any(r.get("ttft_ms") for r in point["rows"])):
+            return "this llama.cpp test does not report time to the first token"
+    if kind == "run-ended" or (not point["decode_tps"] and point["a"].get("run_ended_n")):
         return f"the runs ended early ({detail or point['a']['run_ended_flags']})"
     if metric == "prefill_tps" and point["clock_early"]:
         return "the test app measured this number wrongly until 5 December 2026"

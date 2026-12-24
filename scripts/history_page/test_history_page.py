@@ -5680,17 +5680,39 @@ class HistoryPage(unittest.TestCase):
         """The device as the table of the rows without a number writes it."""
         return re.search(r"<small>(Galaxy S26 [^<,]*)", page.split('<section id="not-measured">')[1])[1]
 
-    def test_the_reason_of_the_list_stands_in_the_cell(self):
-        """The list has one row with exclude= for a runtime without a file: its reason holds for every processor and task of the model."""
-        self.results.session("2026-12-23", [(*side, {"model": model}) for model in ("Tiny-1B", "Other-1B") for side in (self.ours, self.theirs)
-                                            if (model, side) != ("Other-1B", self.theirs)], run="0001", rows_without_number=[
-            {"row": "android llama.cpp example/Other-1B native-benchmark-1024x256 exclude=its-file-is-over-the-size-this-run-takes turns=other-1b",
-             "reason": "its file is over the size this run takes"}])
+    def test_a_first_token_the_test_does_not_report(self):
+        self.results.session("2026-12-23", [self.theirs], run="0001")
+        point = self.points()["b13500"]
+        point["ttft_ms"] = None
+        for row in point["rows"]:
+            row["ttft_ms"] = ""
+        point["a"].update(run_ended_n=1, run_ended_flags="engine-exit-124")
+        self.assertEqual(standings.why_empty(point, "ttft_ms"), "this llama.cpp test does not report time to the first token")
+        point["status"] = "run-ended:engine-timeout"
+        self.assertIn("ended early", standings.why_empty(point, "decode_tps"))
+
+    def test_a_dash_uses_only_the_reason_for_its_own_test_and_processor(self):
+        row = "android llama.cpp example/Other-1B native-benchmark-1024x256 exclude=its-file-is-over-the-size-this-run-takes"
+        name = self.results.session("2026-12-23", [self.ours, self.theirs, (*self.ours, {"model": "Other-1B"})],
+                                    run="0001", list={"file": "week.cells"},
+                                    rows_without_number=[{"row": row, "reason": "its file is over the size this run takes"}])
+        self.note(name, "list.cells", row)
+        data = news.compute(records.read(self.results.path), "LiteRT-LM")
+        gpu = next(r for rows in data["tables"].values() for r in rows if r["model"] == "Other-1B")
+        cpu = dict(gpu, processor="CPU")
+        def reason(row):
+            return page_module.why_missing(data, row, "llama.cpp")
+
         page = self.page()
-        self.assertIn("llama.cpp: its file is over the size this run takes.", page)
-        self.assertNotIn("No run of llama.cpp with this model", page)
-        self.assertNotIn("over the size", self.digest()[0], "the short text does not repeat it every week")
+        self.assertIn("llama.cpp: not in the list.", page)
+        self.assertNotIn("llama.cpp: its file is over the size this run takes.", page)
         self.assertNotIn("LiteRT-LM: its file is over the size", page)
+        self.assertNotIn("over the size", self.digest()[0])
+        self.assertEqual(reason(cpu), "llama.cpp: its file is over the size this run takes.")
+        self.assertEqual(reason(gpu), "llama.cpp: not in the list.")
+        self.assertEqual(reason(dict(cpu, task="short-chat")), "llama.cpp: not in the list.")
+        data["missing"][0]["label"] = "4-bit"
+        self.assertEqual(reason(dict(cpu, label="mixed")), "llama.cpp: not in the list.")
 
     def test_the_reason_of_one_row_is_not_the_reason_of_another(self):
         """A row with exclude= that names a file or a processor speaks of that row alone."""

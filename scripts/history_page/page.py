@@ -614,7 +614,8 @@ def small_cell(row, rt, metric, versions, ranks, notes, last):
     line = row["cells"].get(rt)
     value = line and S.regression_value(line["current"], metric)
     if not value:
-        return '<td class="soft">—</td>'
+        why = sentence(S.why_empty(line["current"], metric)) if line else why_missing(notes.data, row, rt)
+        return f'<td class="soft">—{notes.mark(why)}</td>'
     point = line["current"]
     when = [version_name(point["engine"])] if point["engine"] != versions.get(rt) else []
     several = len({x["current"]["captured"] for x in row["cells"].values()}) > 1
@@ -1002,7 +1003,7 @@ def cell(data, row, rt, metric, versions, notes, ranks):
     """-> (css class, inner HTML) of one number."""
     line = row["cells"].get(rt)
     if line is None:
-        return "soft", f"—{notes.mark(why_missing(data, row, rt))}" if metric == "decode_tps" else "—"
+        return "soft", f"—{notes.mark(why_missing(data, row, rt))}"
     point = line["current"]
     value = S.regression_value(point, metric)
     old = point["sitting"] not in data["last"]
@@ -1050,11 +1051,14 @@ def step_words(step):
 
 def why_missing(data, row, rt):
     for m in data["missing"]:
-        if (m["device"], m["processor"], m["model"], m["task"], m["runtime"]) == (row["device"], row["processor"], row["model"], row["task"], rt):
-            return f"{rt}: {'not measured in the last run, ' if m['cut'] else ''}{m['why'].removeprefix('left out: ')}."
-    for m in data["missing"]:       # the list names the runtime once for the model, with the reason
-        if m["listed"] and (m["device"], m["model"]) == (row["device"], row["model"]) and rt.startswith(m["family"]):
-            return f"{rt}: {m['why']}."
+        if (m["device"], m["processor"], m["model"], m["task"], m["runtime"]) != (row["device"], row["processor"], row["model"], row["task"], rt):
+            continue
+        if row["label"] and m["label"] and row["label"].split(",")[0] != m["label"]:
+            continue
+        return f"{rt}: {'not measured in the last run, ' if m['cut'] else ''}{m['why'].removeprefix('left out: ')}."
+    # With no surviving list, an earlier failure and an unplanned row can look the same.
+    if all(line["current"]["sitting"] in data["folder"].planned for line in row["cells"].values()):
+        return f"{rt}: not in the list."
     return f"No run of {rt} with this model and task could be used."
 
 
@@ -1434,9 +1438,10 @@ def runs_table(p):
     if not p["runs"]:
         files = "".join(f"<li><code>{esc(r['_record'])}</code></li>" for r in p["rows"])
         return f"<p>Records:</p><ul>{files}</ul>"
+    first = f' title="{esc(sentence(S.why_empty(p, "ttft_ms")))}"' if p["ttft_ms"] is None else ""
     rows = []
     for i, run in enumerate(p["runs"], 1):
-        cells = "".join(f"<td>{number(m, run[m])}</td>" for m in S.METRICS) + gpu_cell(p["gpu_mem"], run["gpu"] and run["gpu"][1])
+        cells = "".join(f"<td{first if m == 'ttft_ms' else ''}>{number(m, run[m])}</td>" for m in S.METRICS) + gpu_cell(p["gpu_mem"], run["gpu"] and run["gpu"][1])
         rows.append(f'<tr><td>{i}</td>{cells}<td class="left"><code>{esc(os.path.basename(run["record"]))}</code></td></tr>')
     folder = os.path.dirname(p["runs"][0]["record"])
     head = "".join(f"<th>{esc(METRIC[m][0])}</th>" for m in S.METRICS) + ("<th>GPU memory</th>" if p["gpu_mem"] else "")
