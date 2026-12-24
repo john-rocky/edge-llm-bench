@@ -171,7 +171,7 @@ class Lines(unittest.TestCase):
         self.assertEqual((found["what"], found["beside_version"], found["model_file"], found["campaign"]), ("crashed", NEW, "m.litertlm", RAW))
         self.assertIn(f"{bf.NAME} (1 rows)", said.getvalue())
         with open(os.path.join(out, "README.md")) as fh:
-            self.assertIn(f"`{bf.NAME}` — 1 ", fh.read())
+            self.assertIn(f"`{bf.NAME}` (omitted with `--raw-dir`) — 1 ", fh.read())
 
 
 class Ends(unittest.TestCase):

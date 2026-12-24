@@ -15,6 +15,8 @@ record UUID, campaign shapes winning over flat.
 Outputs (overwritten each run — derived data, raw stays canonical):
   results/summary/quality.csv
   results/summary/device-runs.csv
+  results/summary/beside-failures.csv (omitted with --raw-dir)
+  results/summary/history.csv
   results/summary/own-past.json
   results/summary/README.md
 
@@ -1218,7 +1220,7 @@ def main(argv=None):
             f"- `quality.csv` — {qn} GSM8K report rows (all historical schema variants normalized)\n"
             f"- `device-runs.csv` — {dn} per-run device records (speed / memory / energy cells)\n"
             f"- `own-past.json` — for {pn} cells, which of a runtime's own runs may be compared with each other, and why the others may not\n"
-            f"- `{beside_failures.NAME}` — {bn} rows of a newer release that failed beside a pinned run that counts\n"
+            f"- `{beside_failures.NAME}` (omitted with `--raw-dir`) — {bn} rows of a newer release that failed beside a pinned run that counts\n"
             f"  (`scripts/beside_failures.py`; what a phone's campaign says of it, in fixed words)\n"
             f"- `history.csv` — {hn} regression verdicts flattened from "
             "`results/regression-reports/*/verdicts.json`\n\n"

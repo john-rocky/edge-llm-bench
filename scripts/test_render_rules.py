@@ -1399,6 +1399,8 @@ class CliAndUpstreamAdditions(unittest.TestCase):
                     return fh.read()
             head = "## Which runtime is measured on which device\n"
             self.assertNotIn(head, readme(empty_out))
+            self.assertNotIn("beside-failures.csv", os.listdir(empty_out))
+            self.assertIn("`beside-failures.csv` (omitted with `--raw-dir`)", readme(empty_out))
             own = os.path.join(tmp, "own")
             os.makedirs(own)
             with open(os.path.join(own, "coverage.md"), "w") as fh:
