@@ -452,6 +452,15 @@ def settled(row):
     return {rt: dict(p, a=judged[rt][1]) if rt in judged else p for rt, p in points.items()}
 
 
+def matching_file(row):
+    """Does a rival with a number have the reference file's bits? None if the widths leave that open."""
+    mine = row["cells"][row["against"]]["current"]["a"]
+    differences = [judge.bits_apart(mine, line["current"]["a"]) for _, line in rivals(row) if compared(row, line)]
+    if [] in differences:
+        return True
+    return False if differences and None not in differences else None
+
+
 def equals(row):
     """{runtime: point} of the row's reference and of every number held against it whose file has the same bits
     (judge.same_bits): only between these may a runtime be called the fastest."""

@@ -237,6 +237,21 @@ def headline(data):
                 if subject else f"With {task}, the last run has no two runtimes side by side{' in their newest versions' if older else ''}.")
     if len(rows) <= FEW:
         return f"With {task}: {' '.join(case_words(data, row) + '.' for row in rows)}"
+    groups = collections.defaultdict(list)
+    for row in rows:
+        groups[S.matching_file(row)].append(row)
+    same = groups[True]
+    text = (_count_cases(data, same, subject, task) if same else
+            f"With {task}, no case had two runtimes with files of the same bits." if not groups[None] else
+            f"With {task}, no case had two runtimes known to use the same bits.")
+    if other := len(groups[False]):
+        text += f" In {plural(other, 'more case' if same else 'case')}, only files with different bits ran."
+    if unknown := len(groups[None]):
+        text += f" In {plural(unknown, 'case')}, the files are not known to have the same bits."
+    return text
+
+
+def _count_cases(data, rows, subject, task):
     places = {m: [place(row, m) for row in rows] for m in S.SPEEDS}
     if not any(filter(None, places["decode_tps"] + places["prefill_tps"])):
         some = any(S.ranking(row, m) for row in rows for m in S.SPEEDS)     # two of three may have an order, and still nobody is the fastest

@@ -4251,6 +4251,16 @@ class HistoryPage(unittest.TestCase):
         self.assertIn("cannot be ranked in any of 3 cases (model and processor), most often for this reason: their numbers show no clear difference.",
                       self.digest()[0])
 
+    def test_the_headline_counts_only_cases_with_matching_files(self):
+        other = [(*self.ours, {"source": ("litert-community/gemma-4-E2B-it-litert-lm", "gemma-4-E2B-it.litertlm")}),
+                 (*self.theirs, {"source": ("ggml-org/gemma-4-E2B-it-GGUF", "gemma-4-E2B-it-Q4_0.gguf")})]
+        self.results.session("2026-12-23", [self.ours, self.theirs, *other], run="0001")
+        self.results.session("2026-12-23", [self.ours, self.theirs], run="0001", **self.pixel)
+        words = ("with a file of the same bits in 2 cases (model and processor): decode faster in 2; prompt speed not ranked in 2. "
+                 "In 1 more case, only files with different bits ran.")
+        self.assertIn(words, self.digest()[0])
+        self.assertIn(words, self.page())
+
     def test_a_faster_runtime_that_is_not_ranked_is_named(self):
         """Counted cases stand for the files of the same bits only; a higher number of another file is told beside the count."""
         faster = ("executorch-vulkan", "v1.5.1", 200, 400)
