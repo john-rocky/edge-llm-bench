@@ -3020,7 +3020,10 @@ The ledger lines of gap runs begin with `gap: ` and the day of the page their ce
 (`page of 2026-12-24`): an old page is taken like a new one, and the line shows it. They follow the week's line, and the morning
 report (`scripts/night_report.py`) judges a phone's nights without them: it shows them, and
 calls a person for one only when it names a step for a person or says `CONFIG`: then the gap
-runs themselves are broken, and the open cells stay open until somebody looks.
+runs themselves are broken, and the open cells stay open until somebody looks. One such line
+is about the page: it gives each empty cell a kind (`empty_kind`) and a sentence
+(`empty_reason`). When a cell waits for a run (`no-date`, `scheduled`) and its sentence is not
+known to `scripts/gap_fill.py`, no gap run takes the cell, and the line says which words to add there.
 
 **Reading and setting it.**
 

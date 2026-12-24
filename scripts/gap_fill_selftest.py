@@ -239,7 +239,11 @@ def case_classes(tmp):
     # what the page says of a cell decides whether a gap run may take it, word for word
     new = NO_LIST.replace("its weekly measurements do not run this model file yet", "no weekly measurement runs this model file on this workload")
     kept = "The test exists for this model file; no weekly list has it yet."
+    none = "excluded:The bench has a fixed-length test for this runtime on this device; this entry has no number from it."
+    listed, hand = "In this device's weekly list; that list has no number of it yet.", "Run only by hand, because it heats the phone; no result yet."
     for status, said, want in (
+            (none, kept, gf.GAP), (none, listed, gf.GAP), (none, "mlx-swift-lm 3.33.0, the version used here, cannot load this model.", gf.CANNOT),
+            (gf.OPEN, "It ran on Nov 4, but that result is not on this page.", gf.CANNOT),
             (gf.OPEN, "", gf.GAP), (NO_LIST, "", gf.GAP), (NO_LIST.replace("file yet", "file on this workload yet"), "", gf.GAP), (new, "", gf.GAP),
             (new, kept, gf.GAP), (gf.OPEN, kept, gf.GAP), (gf.OPEN, "No run is on record; the reason is not known yet.", gf.GAP),
             (gf.OPEN, "Its next run is planned for the night of Dec 30.", gf.GAP),
@@ -252,6 +256,22 @@ def case_classes(tmp):
             c = look(schedule, d)[1][0]
             words = said or status.split(":", 1)[-1]
             ok(c.word == want and (want == gf.GAP or c.why.endswith(words)), f"page: {want}: {status[:110]!r} {said!r} ({c.why[:160]})")
+    # a cell that waits for a run by the page's own word for it, in a sentence nobody wrote here: a person is told, once a firing
+    for kind, status, said, want in (
+            ("no-date", none, kept, gf.GAP), ("scheduled", gf.OPEN, listed, gf.GAP), ("no-date", gf.OPEN, hand, gf.CANNOT),
+            ("no-date", gf.OPEN, "It ran on Nov 4, but that result is not on this page.", gf.CANNOT),
+            ("left-out", gf.OPEN, "Nobody has tried it so far.", gf.CANNOT), ("", gf.OPEN, "Nobody has tried it so far.", gf.CANNOT),
+            ("no-date", gf.OPEN, "Nobody has tried it so far.", gf.NEEDS), ("scheduled", gf.OPEN, "It is on a list.", gf.NEEDS),
+            ("no-date", "excluded:There is a test; there is no number.", kept, gf.NEEDS)):
+        with machine(d, [page_cell(schedule, "pixel11pro", q17, **dict(protocol, status=status, empty_reason=said, empty_kind=kind))], **kw):
+            (book, got), lines = look(schedule, d, "pixel11pro"), []
+            with mock.patch.object(dj, "ledger", lines.append):
+                gf.tell_anew(book, "pixel11pro", "2099-01-05 02:00:00")
+            c = got[0]
+            ok(c.word == want and [ln["verdict"] for ln in lines] == ["CONFIG"] * (want == gf.NEEDS) and all(
+                ln["reason"].startswith("gap: 1 open cell not run: ") and said in ln["reason"] and ln["reason"].endswith(
+                    "; next: python3 scripts/gap_fill.py cells --device pixel11pro") for ln in lines),
+               f"page: {want}: {kind or 'no kind'}, {status[:60]!r} {said!r} ({c.why[:120]}; {lines})")
     said, folder = [], os.path.join(d, "builds")
     os.makedirs(folder)
     for why, local in (("", folder), ("", folder + "-gone"), ("another file is there", folder)):
@@ -1077,6 +1097,13 @@ def case_week_first(tmp):
                 mock.patch.object(gf, "sit", lambda *a: made.append(1) or (dj.EXIT_OK, True)):
             out = gf.fill(dj, schedule, "nb", dev, argparse.Namespace(started_at=at, release_by=None, skip_tonight=set()))
         ok(len(made) == want, f"week first: {'no gap run while ' + waits if waits else 'then a gap run'} ({out})")
+    made, lines, other = [], [], gf.Class(one.cell._replace(index=1, task="long-context-1024-gen256"), gf.NEEDS, f"{gf.ANEW}: 'x'")
+    with n.on(at), mock.patch.object(gf, "Book", lambda *a, **k: argparse.Namespace(dj=dj, schedule=schedule, classes=lambda: [one, other])), \
+            mock.patch.object(gf, "week_waits", lambda *a: ""), mock.patch.object(gf, "sittings", lambda *a: ([[one]], {})), \
+            mock.patch.object(gf, "sit", lambda *a: made.append(1) or (dj.EXIT_OK, True)), mock.patch.object(dj, "ledger", lines.append):
+        out = gf.fill(dj, schedule, "nb", dev, argparse.Namespace(started_at=at, release_by=None, skip_tonight=set()))
+    ok(made == [1] and out[2] == 1 and [ln["verdict"] for ln in lines] == ["CONFIG"],
+       f"firing: words of the page that are not known are told once, and the other open cells run ({out}, {lines})")
     lines = []
     with mock.patch.object(dj, "ledger", lines.append), mock.patch.object(dj, "local_path", lambda key: ""), \
             mock.patch.dict(os.environ, {"BENCH_PAGE_CELLS": ""}), mock.patch.object(gf, "fill") as fill, \

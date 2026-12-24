@@ -89,18 +89,26 @@ WEEKLY, GAP, NEEDS, LEFT, NO_TEST, CANNOT = "weekly", "gap", "needs", "left out"
 MONTHLY = "monthly"             # no empty cell: its number comes with a list of its own once a month (read_monthly)
 WORDS = {NEEDS: "needs something first", LEFT: "excluded on this phone alone",
          NO_TEST: "no test here", CANNOT: "cannot run"}
+ANEW = "the page says why it is empty in words that scripts/gap_fill.py does not know (NO_RUN_YET, SAID_NO_RUN_YET, SAID_NO_GAP_RUN)"
 OPEN = "not measured"           # the page's status of a cell with no record and no exclusion
 CAPPED = "cpu-capped"           # ... and of one whose runs all fell past the CPU clock line
 LONG_INPUT_TOKENS = 1024        # an Android CPU run with a fixed input of this many tokens counts at any clock fall
 # the page's words for a cell that is empty because no run of it came yet: its status, and the sentence a page may give beside it
-# (empty_reason). Every other word there is a reason against a run (it does not fit, there is no file, it is left out on purpose),
-# and so is one these two do not know: a page that words it anew gets no gap run for such a cell until its words are here.
+# (empty_reason). Every other word there is a reason against a run (it does not fit, there is no file, it is left out on purpose).
 NO_RUN_YET = re.compile(
-    r"not measured|excluded:The bench has a forced-prefill entry for this runtime on this device; (?:its weekly measurements do not run "
-    r"this model file(?: on this workload)? yet|no weekly measurement runs this model file on this workload)\.")
+    r"not measured|excluded:The bench has a (?:forced-prefill entry|fixed-length test) for this runtime on this device; (?:its weekly "
+    r"measurements do not run this model file(?: on this workload)? yet|no weekly measurement runs this model file on this workload"
+    r"|this entry has no number from it)\.")
 SAID_NO_RUN_YET = re.compile(
     r"|The test exists for this model file; no weekly list has it yet\.|No run is on record; the reason is not known yet\."
-    r"|In this device's weekly list; no number on this page yet\.|Its next run is planned for the night of [^.;]+\.")
+    r"|In this device's weekly list; (?:no number on this page yet|that list has no number of it yet)\."
+    r"|Its next run is planned for the night of [^.;]+\.")
+# The page also names the kind of each empty cell (empty_kind). These two say that it waits for a run. Of such a cell its sentence is
+# either one of the above, or one of these, after which no gap run is made, or worded anew: then a person is called (worded_anew),
+# because no gap run would ever take the cell and nothing else would say so.
+WAITS_FOR_A_RUN = ("no-date", "scheduled")
+SAID_NO_GAP_RUN = re.compile(
+    r"Run only by hand, because it heats the phone; no result yet\.|It ran on [A-Z][a-z]+ \d{1,2}, but that result is not on this page\.")
 FAILED_NIGHTS = 2               # a cell that failed on this many nights is not tried again
 TRIES_A_WEEK = 2                # gap runs of a cell that left no number, whatever ended them, before it waits for the next week
 SITTINGS_A_NIGHT = 4            # the gap sittings one firing makes at most
@@ -140,8 +148,8 @@ class Broken(Exception):
     """An input cannot be read: nothing runs."""
 
 
-# `said`: the page's sentence on why it is empty, "" where the page has none
-Cell = collections.namedtuple("Cell", "index key platform arm model_id task ctx file model status said", defaults=("",))
+# `said`: the page's sentence on why it is empty, `kind`: its word for that; "" where the page has none
+Cell = collections.namedtuple("Cell", "index key platform arm model_id task ctx file model status said kind", defaults=("", ""))
 Row = collections.namedtuple("Row", "list line text cells")     # a row of matrices/: where, as written, as load_cells reads it
 
 
@@ -217,6 +225,11 @@ def other_reason(cell):
     return cell.said or cell.status.removeprefix("excluded:")
 
 
+def worded_anew(cell):
+    """Whether the page counts an open cell among those that wait for a run, in words that are not known here."""
+    return cell.kind in WAITS_FOR_A_RUN and bool(other_reason(cell)) and not SAID_NO_GAP_RUN.fullmatch(cell.said)
+
+
 def page_path(dj):
     """The page's cells.json on this machine: "page_cells" of ops/local-paths.json, else, where the switches name the page's
     folder (page_repo, scripts/switches.py), the clone in which the page's own job keeps the newest page ("page_clone",
@@ -277,7 +290,8 @@ def read_page(dj, schedule):
     try:
         page = json.loads(page_text(path)[0])
         cells = [Cell(i, keys.get((c["platform"], c["device"]), c["device"]), c["platform"], c["arm"], c["model_id"], c["task"],
-                      str(c["context_tokens"] or ""), c["artifact_file"] or "", c["model"], c["status"], c.get("empty_reason") or "")
+                      str(c["context_tokens"] or ""), c["artifact_file"] or "", c["model"], c["status"], c.get("empty_reason") or "",
+                      c.get("empty_kind") or "")
                  for i, c in enumerate(page["cells"]) if is_open(c)]
         arms, models = collections.defaultdict(set), {}
         for c in sorted(page["cells"], key=lambda c: bool(c.get("quant"))):     # one with its precision has the last word
@@ -880,6 +894,8 @@ class Book:
             return say(NEEDS, "every run fell past the CPU clock line, and no weekly list has it", row)
         if cell.platform != "android":
             return say(NEEDS, "a run by hand: gap runs are made on the Android phones only", row)
+        if worded_anew(cell):
+            return say(NEEDS, f"{ANEW}: {other_reason(cell)!r} (status {cell.status!r})", row)
         if other_reason(cell):
             return say(CANNOT, f"the page has another reason for it: {other_reason(cell)}", row)
         if self.tasks and cell.task not in self.tasks:
@@ -1334,6 +1350,17 @@ def evening_runs(dj, schedule, key, dev, args, start, plan, ask, log):
     return []
 
 
+def tell_anew(book, key, started):
+    """One ledger line when the page words the reason of open cells anew: no gap run takes them, and the morning check calls a person."""
+    anew = [c for c in book.classes() if c.why.startswith(ANEW)]
+    if anew:
+        words = f"gap: {len(anew)} open cell{'s' if len(anew) > 1 else ''} not run: {anew[0].why}{next_step(key, 'cells')}"
+        book.dj.log(words)
+        book.dj.ledger({"started": started, "ended": time.strftime("%F %T"), "device": key, "campaign": "", "attempt": 1, "minutes": 0.0,
+                        "verdict": book.dj.VERDICT_NAME.get(book.dj.EXIT_CONFIG, str(book.dj.EXIT_CONFIG)), "exit": book.dj.EXIT_CONFIG,
+                        "reason": book.dj.one_line(words)})
+
+
 def firing(dj, schedule, largs):
     """The gap sittings of a phone's own firing, after its week (dashboard_job.own_firing). One ledger line a sitting, or
     one that says why there was none. No fault here reaches the firing."""
@@ -1392,6 +1419,8 @@ def fill(dj, schedule, key, dev, args):
     made, tried, words, code = 0, set(), {}, dj.EXIT_OK
     while made < SITTINGS_A_NIGHT:
         book = Book(dj, schedule, only=key)
+        if not tried:
+            tell_anew(book, key, time.strftime("%F %T"))
         now = dj.datetime.datetime.now()
         nxt = dj.next_firing(dj.slot_times(schedule, key), now.astimezone())
         again = nxt is not None and nxt.replace(tzinfo=None) < deadline
