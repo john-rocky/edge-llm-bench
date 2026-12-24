@@ -24,6 +24,39 @@ CONSOLE = (engines.ROOT / "android/bench/testdata/litert-lm/"
 
 
 class LinuxTest(unittest.TestCase):
+    def test_disk_and_log_must_agree_before_a_start_counts(self):
+        weights = cpu.cpu_weights
+        with tempfile.TemporaryDirectory() as tmp, patch.object(weights, "root", return_value=Path(tmp)):
+            folder = weights.folder("v1", "wheel", "a" * 64)
+            self.assertEqual(len({folder, weights.folder("v1", "wheel", "b" * 64),
+                                  weights.folder("v2", "wheel", "a" * 64), weights.folder("v1", "build", "a" * 64)}), 4)
+            path = folder / "a.xnnpack_cache"
+            empty = weights.Launch(folder)
+            (folder / "marker").touch()
+            path.touch()
+            loaded = f"VERBOSE: XNNPack weight cache loaded from '{path}'."
+            self.assertEqual(empty.state(loaded), "absent")
+            path.write_bytes(b"weights")
+            self.assertEqual(empty.state(loaded), "built")
+            again = weights.Launch(folder)
+            self.assertEqual(again.state(loaded), "loaded")
+            self.assertEqual(again.state("no evidence"), "absent")
+            self.assertEqual(again.state(loaded.replace("a.xnnpack", "other.xnnpack")), "absent")
+            self.assertEqual(again.state("LITERTLM_RUN {}\n" + loaded), "absent")
+            for said in (" build for", ": written to"):
+                self.assertEqual(again.state(loaded + "\nXNNPack weight cache" + said), "built")
+            path.write_bytes(b"other weights")
+            self.assertEqual(again.state(loaded), "built")
+            log = folder / "x.log"
+            log.write_text(loaded)
+            runs = [dict(metrics={}, conditions={}) for _ in range(4)]
+            with self.assertRaisesRegex(ValueError, "Not counted"):
+                again.finish(log, runs)
+            self.assertTrue(all(r["metrics"]["firstEver"] for r in runs))
+            self.assertEqual(len(log.with_suffix(".jsonl.rejected").read_text().splitlines()), 4)
+            path.unlink()
+            self.assertEqual(again.state(loaded), "absent")
+
     def test_pins_name_a_recorded_linux_file(self):
         found = engines.releases()
         self.assertEqual(set(found), {engines.LLAMA, engines.LITERT})
@@ -616,7 +649,7 @@ class Benchmark:
 '''
         with tempfile.TemporaryDirectory() as temp:
             (Path(temp) / "litert_lm.py").write_text(stand_in)
-            done = subprocess.run([sys.executable, str(cpu.INSTRUMENT), "--model", "m", "--threads", "3", "--context",
+            done = subprocess.run([sys.executable, str(cpu.INSTRUMENT), "--model", "m", "--cache-dir", "weights", "--threads", "3", "--context",
                                    "2048", "--prefill", "1024", "--decode", "256", "--runs", "4"],
                                   env=engines.engine_env(engines.LITERT, Path(temp)), capture_output=True, text=True)
         self.assertEqual(done.returncode, 0, done.stderr)
@@ -624,7 +657,7 @@ class Benchmark:
         self.assertEqual(lines[0], "severity VERBOSE")
         self.assertEqual(json.loads(lines[1].removeprefix("asked ")), ["m", {
             "backend": {"thread_count": 3}, "prefill_tokens": 1024, "decode_tokens": 256, "max_num_tokens": 2048,
-            "cache_dir": ":nocache", "speculative_decoding_config": "OFF"}])
+            "cache_dir": "weights", "speculative_decoding_config": "OFF"}])
         self.assertEqual((lines[2], lines[-1]), ("opened", "closed"))
         runs = [json.loads(line.removeprefix(cpu.RUN_MARK)) for line in lines[3:-1]]
         self.assertTrue(all(run.pop("seconds") >= 0 for run in runs))
@@ -667,10 +700,10 @@ class Engine:
         with tempfile.TemporaryDirectory() as temp:
             (Path(temp) / "litert_lm.py").write_text(stand_in)
             env = engines.engine_env(engines.LITERT, Path(temp))
-            texts = cpu.litert_answers([sys.executable, str(cpu.ASKS), "--model", "m", "--threads", "3", "--context", "2048"], env, Path(temp) / "log")
+            texts = cpu.litert_answers([sys.executable, str(cpu.ASKS), "--model", "m", "--cache-dir", "weights", "--threads", "3", "--context", "2048"], env, Path(temp) / "log")
             printed = (Path(temp) / "log").read_text()
             self.assertEqual(texts, [["What is the ", False], ["What is 12 p", False], ["What day com", True], ["What is the ", False]])
-            self.assertIn('made ["m", 3, {"max_num_tokens": 2048, "cache_dir": ":nocache", "enable_benchmark": true}]\n', printed)
+            self.assertIn('made ["m", 3, {"max_num_tokens": 2048, "cache_dir": "weights", "enable_benchmark": true}]\n', printed)
             self.assertIn('asked {"sampler_config": {"top_k": 1, "temperature": 0.0}, "max_output_tokens": 1024, "extra_context": '
                           '{"enable_thinking": false}}', printed)
             with self.assertRaisesRegex(ValueError, r"^LiteRT-LM gave no answers \(exit code 3\), see "):
@@ -691,7 +724,7 @@ class Engine:
             file = {"runtime": engines.LITERT, "ref": "a/m/m.litertlm"}
             with patch.object(cpu, "engine_command", return_value=([sys.executable, "-c", f"print({printed!r}); raise SystemExit(1)"], env)), \
                     contextlib.redirect_stdout(io.StringIO()) as out:
-                why = cpu.ask(Path(temp), file, "program", "path", {}, None)
+                why = cpu.ask(Path(temp), file, "program", "path", {"weights": temp}, None)
             self.assertEqual(why, f"LiteRT-LM with a/m/m.litertlm: it stopped with an error before it answered: {said}")
             self.assertEqual(out.getvalue(), f"=== QUESTIONS LiteRT-LM ===\nanswers: none: it stopped with an error before it answered: {said}\n")
 

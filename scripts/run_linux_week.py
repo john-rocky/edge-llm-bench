@@ -63,6 +63,7 @@ import zipfile
 
 import linux_engines as engines
 import linux_launch as cpu
+import cpu_weights
 import model_bits
 import validate_cells
 
@@ -364,8 +365,16 @@ class Week:
             wait = int(max(0, min(wait, end["until"] - begun)))
         done = False
         try:
-            records = cpu.capture_alone(self.folder, stem, runtime, ARMS[runtime], path, record_model, task,
-                                        conditions, self.device, thinking, asset, self.binaries[asset["tag"]], wait, **end)
+            args = (runtime, ARMS[runtime], path, record_model, task, conditions, self.device, thinking, asset,
+                    self.binaries[asset["tag"]], wait)
+            if runtime == engines.LITERT:
+                directory = cpu_weights.folder(asset["tag"], asset["artifact_sha256"], self.digests[path])
+                if cpu_weights.missing(directory, path):
+                    print(cpu_weights.NOTE, flush=True)
+                    cpu.launch(self.folder, stem + "__cache", *args, preparing=True, until=end.get("until", self.deadline))
+                    if time.monotonic() >= end.get("until", self.deadline):
+                        raise cpu.HostBusy("no time left after writing the CPU weight cache")
+            records = cpu.capture_alone(self.folder, stem, *args, **end)
             done = True
             return records
         finally:
@@ -565,8 +574,9 @@ def same_way(folder):
     """The records of an earlier call are taken as they are, so they have to be measured in the way of this one."""
     for path in sorted(folder.glob("*.jsonl")):
         with path.open() as records:
-            way = json.loads(records.readline())["metrics"].get("harnessStamp")
-        if way != cpu.STAMP:
+            record = json.loads(records.readline())
+            way = record["metrics"].get("harnessStamp")
+        if way != (cpu.LLAMA_STAMP if record.get("runtime") == engines.LLAMA else cpu.STAMP):
             raise ValueError(f"{folder.name}/{path.name} was measured in another way ({way}, now {cpu.STAMP}): take another campaign name")
 
 

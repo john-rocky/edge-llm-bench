@@ -3,7 +3,7 @@
 
 `litert-lm benchmark` of the same package calls the benchmark class (litert_lm.Benchmark), but prints only the average of
 its runs and the token counts it was asked for. Here each run prints the counts and speeds the engine reports. The engine
-is created once: run 1 is cold, the later runs are warm. No weight cache is read or written. The engine counts from its
+is created once: run 1 is cold, the later runs are warm. The CPU keeps its weight cache. The launch that writes it does not count. The engine counts from its
 own start to each run's first token, so a benchmark run also says how long after the engine's opening it began (after_open_in_second).
 
 With --prompt, a chat reply is one message in a new conversation on that engine, with the model file's own chat template and sampler. A
@@ -73,7 +73,7 @@ def replies(args, backend):
     """One reply per run to the prompt, each in a conversation of its own."""
     prompt = Path(args.prompt_file).read_text(encoding="utf-8") if args.prompt_file is not None else args.prompt
     context = None if args.thinking is None else {"enable_thinking": args.thinking in ("on", "true")}
-    engine = litert_lm.Engine(args.model, backend=backend, max_num_tokens=args.context, cache_dir=":nocache",
+    engine = litert_lm.Engine(args.model, backend=backend, max_num_tokens=args.context, cache_dir=args.cache_dir,
                               enable_benchmark=True, speculative_decoding_config=alone())
     ready = time.perf_counter()
     with engine:
@@ -114,7 +114,7 @@ def short_answers(engine):
 def benchmark(args, backend):
     """The package's own benchmark, once per run."""
     with litert_lm.Benchmark(args.model, backend=backend, prefill_tokens=args.prefill, decode_tokens=args.decode,
-                             max_num_tokens=args.context, cache_dir=":nocache", speculative_decoding_config=alone()) as engine:
+                             max_num_tokens=args.context, cache_dir=args.cache_dir, speculative_decoding_config=alone()) as engine:
         engine._get_or_create_engine()  # entering a Benchmark does not load it
         opened = time.perf_counter()
         for _ in range(args.runs):
@@ -122,7 +122,7 @@ def benchmark(args, backend):
             info = engine.run()
             yield dict(dataclasses.asdict(info), seconds=time.perf_counter() - began, after_open_in_second=began - opened)
     if args.ask:  # a Benchmark holds no conversation
-        with litert_lm.Engine(args.model, backend=backend, max_num_tokens=args.context, cache_dir=":nocache",
+        with litert_lm.Engine(args.model, backend=backend, max_num_tokens=args.context, cache_dir=args.cache_dir,
                               enable_benchmark=True, speculative_decoding_config=alone()) as engine:
             print_answers(engine)
 
@@ -157,6 +157,7 @@ def chat(engine, ready, prompt, budget, thinking=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", required=True)
+    parser.add_argument("--cache-dir", help="the CPU weight cache folder for this package and model")
     parser.add_argument("--backend", choices=("cpu", "gpu"), default="cpu")
     parser.add_argument("--threads", type=int, help="CPU threads (cpu; default: the engine's own number)")
     what = parser.add_mutually_exclusive_group(required=True)
@@ -168,6 +169,10 @@ def main():
     for name in ("context", "decode", "runs"):
         parser.add_argument(f"--{name}", type=int, required=True)
     args = parser.parse_args()
+    if args.backend == "gpu":
+        args.cache_dir = ":nocache"
+    elif not args.cache_dir:
+        parser.error("the CPU needs --cache-dir")
     # The lines that name the delegate each part of the model runs on are printed at this level only.
     litert_lm.set_min_log_severity(litert_lm.LogSeverity.VERBOSE)
     backend = (litert_lm.interfaces.GPU() if args.backend == "gpu" else

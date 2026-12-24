@@ -48,6 +48,7 @@ import build_summary
 import cell_gate
 import compare_extra
 import compare_screen
+import cpu_weights
 import compare_starts
 import dashboard_plan
 import fastest_forms
@@ -1959,6 +1960,9 @@ def comparison_rows(directory, manifest, hashes):
                                          for f in manifest["files"] if "local" in f})
     screens, rows = {}, []
     for source, record, key in run_mac_matrix.campaign_records(directory):
+        if manifest.get("platform") in ("windows", "linux-cpu") and record.get("runtime") in ("litert-lm", "litert-lm-cpu"):
+            if not cpu_weights.counted(record):
+                continue
         if (record.get("conditions") or {}).get("chatTemplate") == "bare":
             continue
         row = read_row(source, record, key, screens, directory)

@@ -195,7 +195,7 @@ class LaunchTest(unittest.TestCase):
                         found.update(" ".join(lines[n - 1].split()).encode())
         self.assertLessEqual(measuring | limits, seen)
         found = found.hexdigest()[:12]
-        self.assertEqual((cpu.STAMP, found), ("2026-12-linux-alone-v4", "de3b53bed19b"))
+        self.assertEqual((cpu.STAMP, found), ("2026-12-linux-alone-v4+cpu-weight-cache", "8914efaa24b3"))
 
     @unittest.skipUnless(sys.platform == "linux", "reads /proc")
     def test_other_work_on_this_host_is_seen(self):
@@ -295,7 +295,13 @@ class LaunchTest(unittest.TestCase):
         for runtime, runs, says in ((engines.LLAMA, "llama_runs", {"stopReason": "stop"}), (engines.LITERT, "litert_runs", {})):
             with self.subTest(runtime=runtime), tempfile.TemporaryDirectory() as folder, \
                     patch.object(cpu, runs, return_value=[(dict(speeds, **says), reply, {}, i == 0) for i in range(cpu.RUNS)]):
-                records = cpu.launch(Path(folder), "x", runtime, runtime, Path("m"), dict(id="org/a", sha256="b" * 64), "short-chat",
+                with patch.object(cpu.cpu_weights, "root", return_value=Path(folder)):
+                    directory = cpu.cpu_weights.folder("b1", engines.releases()[runtime]["artifact_sha256"], "b" * 64)
+                    directory.mkdir(parents=True)
+                    path = directory / "m.xnnpack_cache"
+                    path.write_bytes(b"weights")
+                    (Path(folder) / "x.log").write_text(f"XNNPack weight cache loaded from '{path}'")
+                    records = cpu.launch(Path(folder), "x", runtime, runtime, Path("m"), dict(id="org/a", sha256="b" * 64), "short-chat",
                                      dict(cpusAllowedList="0,1", cpuThreads=2, maxOutputTokens=256), dict(systemName="Linux"), None,
                                      engines.releases()[runtime], (Path("program"), "b1"), 1)
                 self.assertEqual({record_truth.reply_whole(record_truth.Run("", r, reply=r["outputSample"])) for r in records}, {""})
@@ -412,7 +418,7 @@ class Engine:
 def create_checked(lib, name, *args): return " ".join([name, *args])
 def get_checked(lib, name, kind, info): print(name, kind.__name__); return 1
 """)
-            ask = lambda *more: subprocess.run([sys.executable, str(cpu.INSTRUMENT), "--model", "m", "--threads", "4", "--context",
+            ask = lambda *more: subprocess.run([sys.executable, str(cpu.INSTRUMENT), "--model", "m", "--cache-dir", "weights", "--threads", "4", "--context",
                                                 "2048", "--prompt", "What is it?", "--decode", "128", "--runs", "2", *more],
                                                env=engines.engine_env(engines.LITERT, Path(temp)), capture_output=True, text=True)
             done = ask()
@@ -421,7 +427,7 @@ def get_checked(lib, name, kind, info): print(name, kind.__name__); return 1
         self.assertEqual(told, [f'conversation {{"max_output_tokens": 128, "thinking_config": {word}}}' for word in ("true", "false")])
         lines = done.stdout.splitlines()
         self.assertEqual(json.loads(lines[0].removeprefix("asked ")), ["m", {
-            "backend": {"thread_count": 4}, "max_num_tokens": 2048, "cache_dir": ":nocache", "speculative_decoding_config": "OFF",
+            "backend": {"thread_count": 4}, "max_num_tokens": 2048, "cache_dir": "weights", "speculative_decoding_config": "OFF",
             "enable_benchmark": True}])
         self.assertEqual(lines[1:6] + lines[-1:], [
             'conversation {"max_output_tokens": 128}', "sent What is it?", "litert_lm_benchmark_info_get_num_prefill_turns c_ulong",

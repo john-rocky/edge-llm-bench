@@ -2300,6 +2300,35 @@ if sys.argv[1] == 'script': print(open({self.tmp!r} + '/script').read())
         self.assertEqual(decode["groups"][0]["words"], words.MATMUL)
         self.assertAlmostEqual(decode["groups"][0]["share"], 1, delta=.01)
 
+    def test_linux_profile_uses_the_same_prepared_weights(self):
+        import phone
+        import run_linux_cpu as runner
+        model = runner.Path(self.tmp) / "a.litertlm"
+        model.write_bytes(b"model")
+        self.patch(runner.cpu_weights, "root", lambda: runner.Path(self.tmp) / "weights")
+        self.patch(self.host, "perf_allowed", lambda: None)
+        self.patch(runner, "machine", lambda: ({}, {"cpuThreads": 2, "cpusAllowedList": "0,1"}))
+        self.patch(runner.engines, "install", lambda runtime, asset, folder: (folder, asset["tag"]))
+        self.patch(phone, "own_model", lambda *args: str(model))
+        self.program("perf", "print('profile')")
+        logs = []
+
+        def runs(argv, env, log, wait, cpus):
+            path = runner.Path(argv[argv.index("--cache-dir") + 1]) / "a.xnnpack_cache"
+            logs.append(log.name)
+            if path.exists():
+                log.write_text(f"XNNPack weight cache loaded from '{path}'")
+            else:
+                path.write_bytes(b"weights")
+                log.write_text(f"XNNPack weight cache build for '{path}'")
+            yield {}, None, {}, {}, False
+        self.patch(runner, "litert_runs", runs)
+        rec = record("litert-lm", runner.engines.releases()["litert-lm"]["tag"], "org/a", model.name)
+        rec["device"] = {"modelIdentifier": "Xeon", "systemName": "Linux"}
+        out = os.path.join(self.tmp, "run")
+        self.host.linux(self.host.sides_for(rec, [], []), self.args(), self.host.Keep(out))
+        self.assertEqual(logs, ["a-cache.log", "a-control.log", "a-functions.log"])
+
     def test_a_dry_run_on_linux_goes_past_perf_and_downloads_nothing(self):
         import phone
         import run_linux_cpu as runner

@@ -3568,7 +3568,7 @@ class CompareTest(unittest.TestCase):
 
     RIGHT = ("The capital of France is Paris.", "42", "Tuesday", "H2O")
 
-    def linux_run(self, *args, quiet=(), others=(), litert=(), llama=(), made=(), log=None, replies=("fits",) * 4,
+    def linux_run(self, *args, cached=True, quiet=(), others=(), litert=(), llama=(), made=(), log=None, replies=("fits",) * 4,
                   thinking={"enable_thinking": False}, answers={}, server_log="", dies={}, context=2048, written=256, tokens=1355, files=(1, 1),
                   answer="A phone can run an on-device AI model to interpret a spoken command without sending any recordings to a cloud "
                          "service. It can sort the pictures of a holiday by the place where they were taken, even in a tunnel or on a plane. "
@@ -3590,6 +3590,8 @@ class CompareTest(unittest.TestCase):
 
         def gate(_max_wait, now, cores, first, patience):
             self.assertEqual(cores, 3)
+            if not cached and not began and not first:
+                return {"loadAverage": [9, 2, 3], "busyCoresBeforeLaunch": 0, "quietHost": True}
             seen = next(quiet, True)
             if not seen:
                 self.assertTrue(now)
@@ -3681,6 +3683,7 @@ class CompareTest(unittest.TestCase):
             self.assertEqual(cmd[:5], ["taskset", "-c", "1,3,5", sys.executable, str(linux.INSTRUMENT)])
             options = dict(zip(cmd[5::2], cmd[6::2]))
             self.assertTrue(Path(options.pop("--model")).is_file())
+            cache = Path(options.pop("--cache-dir")) / "toy.xnnpack_cache"
             self.assertEqual(options, {"--threads": "3", "--context": str(context), "--prefill": "1024", "--decode": "256",
                                        "--runs": "4"})
             self.assertEqual(kwargs["env"]["PYTHONPATH"], "package")
@@ -3691,6 +3694,11 @@ class CompareTest(unittest.TestCase):
                     for p, d in ((2, 2), (600, 60), (624, 62.4), (600, 60))]
 
             def lines():
+                if cache.exists():
+                    yield f"XNNPack weight cache loaded from '{cache}'\n"
+                else:
+                    cache.write_bytes(b"weights")
+                    yield f"XNNPack weight cache build for '{cache}'\n"
                 yield from log or [
                     "INFO: [magic_number_utils.cc:124]   config[0]: magic_number=32771, target_number=2048, signature_prefix=null\n",
                     "VERBOSE: Replacing 90 out of 100 node(s) with delegate (YNNPackDelegate) node, yielding 9 partitions for subgraph 2 "
@@ -3729,7 +3737,15 @@ class CompareTest(unittest.TestCase):
                 screen.write(line.encode())
             return code
 
-        with patch.object(compare, "queue_command", side_effect=AssertionError), \
+        def missing(directory, model):
+            if not cached:
+                return True
+            directory.mkdir(parents=True, exist_ok=True)
+            (directory / "toy.xnnpack_cache").write_bytes(b"weights")
+            return False
+
+        with patch.object(linux.cpu_weights, "missing", side_effect=missing), \
+                patch.object(compare, "queue_command", side_effect=AssertionError), \
                 patch.object(compare_screen.Screen, "step", step), \
                 patch.object(linux_engines, "install", side_effect=install), \
                 patch.object(linux, "request", side_effect=responses), \
@@ -3739,6 +3755,17 @@ class CompareTest(unittest.TestCase):
                 patch.object(linux, "Popen", side_effect=launch):
             rc, output, error = self.cli(*args)
         return rc, output, error, (began, [call.args[0] for call in pause.call_args_list])
+
+    def test_linux_cache_start_is_outside_the_rounds(self):
+        self.on_linux()
+        rc, output, error, (began, _) = self.linux_run("test/toy", cached=False)
+        self.assertEqual((rc, error), (0, ""), output)
+        self.assertIn(linux.cpu_weights.NOTE, output)
+        self.assertEqual(len(began), 7)
+        records = [r for _, r, _ in run_mac_matrix.campaign_records(self.private_record_dir()) if r["runtime"] == "litert-lm"]
+        self.assertEqual(len(records), 16)
+        self.assertEqual([r["conditions"]["engineCache"]["xnnpackWeightCache"] for r in records], ["built"] * 4 + ["loaded"] * 12)
+        self.assertEqual([r["metrics"]["firstEver"] for r in records], [True] * 4 + [False] * 12)
 
     def test_linux_cpu_private_capture_and_report(self):
         pins = linux_engines.releases()
@@ -3827,6 +3854,7 @@ class CompareTest(unittest.TestCase):
             "  llama.cpp: \"A phone can run an on-device AI model to interpret a spoken command without sending any recordings "
             "t...\"\n"
             "Sampler of the benchmark task: litert-lm engine-default, llama.cpp greedy.\n"
+            "LiteRT-LM on the CPU keeps its weight cache. The launch that wrote it does not count.\n"
             "LiteRT-LM on the CPU ran YNNPACK and XNNPACK. In the log's count for writing the answer, YNNPACK took 90 of the 100 "
             "operations, XNNPACK 7 of the rest.\n"
             f"Engines: LiteRT-LM {pins['litert-lm']['tag']}, llama.cpp {pins['llama.cpp']['tag']}.\n"), output)

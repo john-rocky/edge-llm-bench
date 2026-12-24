@@ -247,6 +247,7 @@ def linux(sides, args, keep):
     def wait():
         return runner.gate(600, cores=conditions["cpuThreads"])
 
+    caches = {}
     runner.RUNS = 2          # one cold run and the one that is read: the last one, as the samples are read from the end
     with tempfile.TemporaryDirectory(prefix="why-engines-") as tmp:
         for side in sides:
@@ -266,6 +267,18 @@ def linux(sides, args, keep):
                 side["env"] = runner.engines.engine_env(side["runtime"], program)
             side["argv"] = pinned + ([str(program), "-m", path, "-t", threads, "-tb", threads] if side["runtime"] == runner.engines.LLAMA
                                      else [sys.executable, str(runner.INSTRUMENT), "--model", path, "--threads", threads])
+            if side["runtime"] == runner.engines.LITERT:
+                side["argv"] += ["--context", str(runner.CONTEXT)]
+                if not args.dry_run:
+                    model = runner.Path(path)
+                    cache = runner.cpu_weights.folder(asset["tag"], asset["artifact_sha256"], runner.answer_check.content_key(model))
+                    caches[side["key"]] = cache
+                    side["argv"] += ["--cache-dir", str(cache)]
+                    if runner.cpu_weights.missing(cache, model):
+                        log = runner.Path(tmp) / f"{side['key']}-cache.log"
+                        launch = runner.cpu_weights.Launch(cache)
+                        list(runner.litert_runs(side["argv"], side["env"], log, wait, cpus))
+                        launch.finish(log, [], preparing=True)
         if args.dry_run:
             return refused
         for kind in ("control", "functions"):
@@ -281,8 +294,10 @@ def linux(sides, args, keep):
                         for metrics, *_ in runner.llama_runs(argv, side["env"], side["task"], None, log, wait, cpus):
                             pass
                     else:
-                        for metrics, *_ in runner.litert_runs(argv, side["env"], log, wait, cpus):
-                            pass
+                        launch = runner.cpu_weights.Launch(caches[side["key"]])
+                        runs = list(runner.litert_runs(argv, side["env"], log, wait, cpus))
+                        launch.finish(log, [])
+                        metrics = runs[-1][0]
                 except (ValueError, OSError) as e:
                     why = str(e)
                 stacks = None

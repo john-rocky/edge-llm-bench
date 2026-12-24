@@ -3,7 +3,7 @@ used for this list alone. ./bench compare on Linux has launches of its own (run_
 
 llama.cpp runs its pinned release server with four requests in one process (one cold, three warm).
 LiteRT-LM runs its pinned Python package (scripts/litertlm_package_bench.py), four runs in one process (one cold, three
-warm): its own benchmark, or a chat reply on one engine.
+warm): its own benchmark, or a chat reply on one engine. It keeps the CPU weight cache. The launch that writes it does not count.
 
 Every text run is stamped with a text check, as the Android runner does (parsers.text_integrity).
 
@@ -31,6 +31,7 @@ import time
 import uuid
 
 import compare
+import cpu_weights
 import gen_task_prompts
 import linux_engines as engines
 import run_linux_cpu
@@ -46,7 +47,8 @@ BUDGET = gen_task_prompts.PROMPTS[TEXT][1]
 CONTEXT = 2048
 RUNS = 4
 # metrics.harnessStamp, the way of measuring: another word whenever what follows measures in another way (test_linux_launch.py)
-STAMP = "2026-12-linux-alone-v4"
+LLAMA_STAMP = "2026-12-linux-alone-v4"
+STAMP = LLAMA_STAMP + "+cpu-weight-cache"
 OTHERS_LIMIT = 0.5   # cores all other work on the host may use: before a launch, and as the mean over each phase of a run
 PHASE_SECONDS = 1.0  # a shorter phase is judged on the second that ends with it: a reading takes half of one
 COVERED = 0.75       # of a phase the readings have to cover before it counts as watched
@@ -359,7 +361,7 @@ def litert_results(output):
 
 
 def litert_runs(argv, env, log, max_wait, cpus=(), until=math.inf, task=NATIVE, thinking=None):
-    """Four runs of the package in one process, which reads and writes no weight cache."""
+    """Four runs of the package in one process, with the CPU weight cache kept."""
     asked, budget = (["--prefill", "1024"], BUDGET) if task == NATIVE else (["--prompt", gen_task_prompts.PROMPTS[task][0]],
                                                                           gen_task_prompts.PROMPTS[task][1])
     if task != NATIVE and thinking is not None:
@@ -437,7 +439,7 @@ def capture_alone(directory, stem, *args, **until):
     raise Disturbed(f"{stem}: none of {LAUNCHES} launches ran alone; the last one: {why[0]}")
 
 
-def launch(directory, stem, runtime, arm, path, model, task, conditions, device, thinking, asset, engine, max_wait, until=math.inf):
+def launch(directory, stem, runtime, arm, path, model, task, conditions, device, thinking, asset, engine, max_wait, until=math.inf, preparing=False):
     """One process of an engine, RUNS runs in it: their records, written to <stem>.jsonl beside its <stem>.log."""
     program, version = engine
     # the caller's serve every cell; no helper model guesses ahead (llama_runs, litertlm_package_bench.py)
@@ -455,6 +457,8 @@ def launch(directory, stem, runtime, arm, path, model, task, conditions, device,
         instrument = program.name
     else:
         cmd = [*pinned, sys.executable, str(INSTRUMENT), "--model", str(path), "--threads", threads]
+        weights = cpu_weights.Launch(cpu_weights.folder(version, asset["artifact_sha256"], model["sha256"]))
+        cmd += ["--cache-dir", str(weights.directory)]
         runs = litert_runs(cmd, env, log, max_wait, cpus, until, task, thinking)
         sampler = "engine-default"
         instrument = INSTRUMENT.name
@@ -470,7 +474,7 @@ def launch(directory, stem, runtime, arm, path, model, task, conditions, device,
     records = []
     for i, (metrics, reply, alone, cold) in enumerate(runs, 1):
         metrics.update(coldRun=cold, prefillTokensPerSecond=metrics["promptTokensPerSecond"],
-                       contextTokensConfigured=CONTEXT, harnessStamp=STAMP)
+                       contextTokensConfigured=CONTEXT, harnessStamp=STAMP if runtime == engines.LITERT else LLAMA_STAMP)
         record = dict(schemaVersion=1, id=str(uuid.uuid4()), platform=RECORD_PLATFORM, device=device,
                       timestamp=datetime.datetime.now(datetime.timezone.utc).isoformat(),
                       runtime=arm, engineVersion=version, engineArtifact="sha256:" + asset["artifact_sha256"],
@@ -487,6 +491,8 @@ def launch(directory, stem, runtime, arm, path, model, task, conditions, device,
         records.append(record)
     if len(records) != RUNS or len({r["metrics"]["promptTokenCount"] for r in records}) != 1:
         raise ValueError(f"{task}: incomplete runs or inconsistent prefill counts")
+    if runtime == engines.LITERT:
+        weights.finish(log, records, preparing)
     part = directory / f"{stem}.jsonl.part"   # the records' own name says that the launch is whole
     part.write_text("".join(json.dumps(record, allow_nan=False) + "\n" for record in records))
     part.rename(directory / f"{stem}.jsonl")

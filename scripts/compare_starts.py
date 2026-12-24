@@ -34,7 +34,7 @@ def in_turns(engines, number):
 # ---------------------------------------------------------------- the number of a start
 def counted(rows):
     """The rows whose numbers count: arm_row's own choice, without a run that ended badly or a reply that failed."""
-    return [row for row in rows if not render_leaderboard.run_ended_flags(row)
+    return [row for row in rows if str(row.get("first_ever")) != "True" and not render_leaderboard.run_ended_flags(row)
             and not (row["text_check"] or "").startswith("FAIL")]
 
 

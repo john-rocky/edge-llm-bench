@@ -7,6 +7,7 @@ LiteRT-LM runs the pinned Python package's own benchmark (scripts/litertlm_packa
 one process (one cold, three warm), on the native-benchmark task only: for a text prompt the package reports the
 speed of the last prefill turn alone, which is not the prompt's. The report names a faster engine on that task only.
 
+LiteRT-LM keeps its CPU weight cache. A full start that writes it runs before the questions and does not count.
 Before anything is measured, each engine answers the four short questions of answer_check.py. A file that gives no usable
 answers is not measured: its speed says nothing.
 
@@ -51,6 +52,7 @@ import build_summary
 import compare
 import compare_screen
 import compare_starts
+import cpu_weights
 import gen_task_prompts
 import linux_engines as engines
 import litertlm_context
@@ -766,6 +768,8 @@ def ask(directory, file, program, path, conditions, thinking):
     name = compare_screen.with_file(compare_screen.NAMES[runtime], file)
     print(f"=== QUESTIONS {name} ===", flush=True)
     argv, env = engine_command(runtime, program, path, conditions, ASKS)
+    if runtime == engines.LITERT:
+        argv += ["--cache-dir", str(conditions["weights"])]
     log = directory / f"{compare_screen.side(file)}-questions.log"
     try:
         texts, length = llama_answers(argv, env, log, thinking) if runtime == engines.LLAMA else (litert_answers(argv, env, log), None)
@@ -857,7 +861,7 @@ def litert_results(output, runs=RUNS):
 
 
 def litert_runs(argv, env, log, wait, cpus, asked=CONTEXT, fixed=None):
-    """Four runs of the package's own benchmark in one process, which reads and writes no weight cache. What the other
+    """Four runs of the package's own benchmark in one process, with its own weight cache. What the other
     programs did in a run is read when its line comes. asked, fixed: made_context."""
     cmd = [*argv, "--prefill", "1024", "--decode", str(BUDGET), "--runs", str(RUNS)]
     output, seen = [], []
@@ -984,6 +988,8 @@ def capture(directory, plan, file, task, conditions, device, thinking, asset, en
         conditions["promptCache"] = False
         instrument = program.name
     else:
+        weights = cpu_weights.Launch(cache_for(file, asset))
+        cmd += ["--cache-dir", str(weights.directory)]
         runs = litert_runs(cmd, env, log, wait, cpus, conditions["contextTokens"], file.get("fixed_context"))
         sampler = "engine-default"
         instrument = INSTRUMENT.name
@@ -1024,6 +1030,11 @@ def capture(directory, plan, file, task, conditions, device, thinking, asset, en
         records.append(record)
     if len(records) != RUNS or len({r["metrics"]["promptTokenCount"] for r in records}) != 1:
         raise ValueError(f"{task}: incomplete runs or inconsistent prefill counts")
+    if runtime == engines.LITERT:
+        try:
+            weights.finish(log, records, preparing=start["start"] == 0)
+        except ValueError as exc:
+            raise StartDied(str(exc)) from exc
     with log.with_suffix(".jsonl").open("x") as stream:
         for record in records:
             print(json.dumps(record, allow_nan=False), file=stream)
@@ -1065,6 +1076,10 @@ def turns(starts, tasks, busy):
     yield from [(place, number, True) for place, number in starts if (tasks[place], number) in rounds]
 
 
+def cache_for(file, asset):
+    return cpu_weights.folder(asset["tag"], asset["artifact_sha256"], file["sha256"])
+
+
 def measure(args, directory, plan, manifest, files, rows):
     cells = [(rt, mid, task) for _, rt, mid, task, _ in rows]
     tasks, busy = [task for _, _, task in cells], []
@@ -1081,8 +1096,20 @@ def measure(args, directory, plan, manifest, files, rows):
     hashes = {}
     with tempfile.TemporaryDirectory() as temp:
         binaries = {rt: engines.install(rt, releases[rt], Path(temp)) for rt in runtimes}
-        asked = [ask(directory, file, binaries[rt][0], matrix.artifact_path(plan / "models", file), conditions, manifest.get("thinking"))
-                 for (rt, _), file in sorted(files.items())]
+        asked = []
+        for (rt, _), file in sorted(files.items()):
+            path = matrix.artifact_path(plan / "models", file)
+            how = conditions
+            if rt == engines.LITERT:
+                directory_for_weights = cache_for(file, releases[rt])
+                if cpu_weights.missing(directory_for_weights, path):
+                    print(cpu_weights.NOTE, flush=True)
+                    records = capture(directory, plan, file, NATIVE, conditions, device, manifest.get("thinking"),
+                                      releases[rt], binaries[rt], args.max_wait, args.now,
+                                      dict(start=0, starts=manifest["starts"], repeated=False, startPlace=0))
+                    hashes.update({r["id"]: file["sha256"] for r in records})
+                how = dict(conditions, weights=directory_for_weights)
+            asked.append(ask(directory, file, binaries[rt][0], path, how, manifest.get("thinking")))
         if any(asked):
             raise ValueError(f"no usable answers: {' '.join(filter(None, asked))}")
         left_out = too_long(directory, files, cells)
@@ -1299,7 +1326,7 @@ def stopped(directory, manifest):
     """The one line about a comparison that ended before its last measurement, or None."""
     if (directory / "artifact_hashes.json").is_file():
         return None
-    done = {path.stem.removesuffix("-again") for path in directory.glob("*.jsonl")}
+    done = {path.stem.removesuffix("-again") for path in directory.glob("*.jsonl") if not path.stem.endswith("-0")}
     planned = plan_starts([task for _, _, task in compare.requested_cells(manifest)], manifest.get("starts", 1))
     return f"stopped after {len(done)} of {len(planned)} measurements; there is no report"
 
@@ -1437,6 +1464,8 @@ def notes(directory, found):
     samplers = {runtime: one["nativeSampler"] for runtime, one in how.items() if one.get("nativeSampler")}
     if samplers:
         print("Sampler of the benchmark task: " + ", ".join(f"{runtime} {name}" for runtime, name in sorted(samplers.items())) + ".")
+    if any(one.get("engineCache") for one in ran.values()):
+        print(cpu_weights.NOTE)
     for cell, litert in sorted(ran.items()):
         if taken := (litert.get("cpuLibraries") or {}).get("decode"):
             (first, (took, of)), *rest = taken.items()

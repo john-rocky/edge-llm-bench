@@ -5,6 +5,7 @@ text prompt (scripts/litertlm_package_bench.py). llama.cpp runs its release serv
 CUDA where that build finds a GPU and through Vulkan elsewhere. Each engine starts three times for a task, the two in
 turns: A B, B A, A B. A start holds four runs of the task, and the median of the last three is its number.
 
+On the CPU LiteRT-LM keeps its weight cache. The launch that writes it comes before all turns and does not count.
 The model files are read where they are, with nothing copied or linked. The records stay in the private comparison cache
 in the user's folder: the shared summary and page do not read them. What the terminal shows names no folder of the user,
 so that it can be pasted into an issue.
@@ -35,6 +36,7 @@ import bench_setup
 import build_summary
 import compare
 import compare_screen
+import cpu_weights
 from compare_starts import (
     COUNTED, NO_CONTEXT, NUMBER, ONE_START, RUNS, STARTS, TO_THE_FIRST_TOKEN, ClockApart, Side, answer_lines, answer_starts,
     answers_kept, check_clock, few, foot, in_turns, judged_answers, missed, no_order, not_counted, not_known, not_run,
@@ -358,8 +360,8 @@ def litert_device(output, start):
 
 
 def litert_runs(engine, model, start, thinking, log, gate, ask=False):
-    """(the runs of one start, the answers to the short questions or why there are none) from one process, which reads and
-    writes no cache: the package's own benchmark, or the text prompt."""
+    """(the runs of one start, the answers to the short questions or why there are none) from one process, for the benchmark
+    or the text prompt. The CPU keeps its weight cache. The GPU still runs without a cache."""
     # In a virtual environment python.exe only starts the real one, which would miss full_speed.
     python = sys._base_executable if sys.prefix != sys.base_prefix else sys.executable
     command = [python, run_linux_cpu.INSTRUMENT, "--model", model.name, "--backend", start["on"].lower(),
@@ -375,7 +377,7 @@ def litert_runs(engine, model, start, thinking, log, gate, ask=False):
     if ask:
         command.append("--ask")
     if start["on"] == "CPU":
-        command += ["--threads", start.get("threads") or LITERT_THREADS]
+        command += ["--threads", start.get("threads") or LITERT_THREADS, "--cache-dir", start["weights"]]
     with log.open("xb") as stream:
         process, launch = start_engine(command, engine, model, stream, gate)
         try:
@@ -619,6 +621,10 @@ def keep(directory, manifest):
         stream.write(json.dumps(manifest, indent=2) + "\n")
 
 
+def cache_for(file, engine):
+    return cpu_weights.folder(engine.tag, engine.assets[0]["sha256"], file["sha256"])
+
+
 def measure(directory, manifest, starts, sources, found, devices, end=None):
     """Run every start until `end`. One that fails leaves its reason in FAILURES.txt and the next one runs."""
     gate, facts = windows_pc.QuietGate(), manifest["pc"]
@@ -629,13 +635,17 @@ def measure(directory, manifest, starts, sources, found, devices, end=None):
     pause = PAUSE_HEAVY_SECONDS if max(f["bytes"] for f in sources.values()) > model_list.HEAVY_BYTES else PAUSE_SECONDS
     began = ended = time.monotonic()
     begun, took = [], defaultdict(list)
-    for start in turns(starts, busy):
+    weights = cache_for(sources[engines.LITERT], found[engines.LITERT])
+    first = next(s for s in starts if s["runtime"] == LITERT_CPU and s["task"] == NATIVE)
+    extra = [dict(first, number=0)] if cpu_weights.missing(weights, paths[engines.LITERT]) else []
+    for start in itertools.chain(extra, turns(starts, busy)):
         file, engine, runtime = sources[start["file"]], found[start["engine"]], start["runtime"]
+        preparing = start["number"] == 0
         if left_out(manifest, start["task"]):
             continue
         if not in_time(end, ended, took, runtime):
             break
-        if len(begun) == len(starts) // manifest["starts"] / 2 and len(starts) > 8:
+        if len(begun) - len(extra) == len(starts) // manifest["starts"] / 2 and len(starts) > 8:
             to_go = [one for one in starts if one not in begun and not left_out(manifest, one["task"])]
             print(f"About {(ended - began) / 60 * len(to_go) / len(begun):.0f} minutes to go.", flush=True)
         if begun:
@@ -645,7 +655,7 @@ def measure(directory, manifest, starts, sources, found, devices, end=None):
         if manifest["starts"] >= STARTS and facts.get("logicalProcessors"):     # with --quick nobody is called faster
             most = render_leaderboard.cores_beside("windows", start["on"])
             gate.for_an_order(100 * most / facts["logicalProcessors"], run_linux_cpu.FOR_AN_ORDER[len(begun) > 1])
-        turn = "again" if start.get("repeated") else f"{starts.index(start) + 1}/{len(starts)}"
+        turn = "weight cache" if preparing else "again" if start.get("repeated") else f"{starts.index(start) + 1}/{len(starts)}"
         print(f"[{turn}] {runtime} on the {start['on']}: {start['task']}", flush=True)
         log = directory / (f"{runtime}-{'text' if start['task'] == TEXT else 'native'}-{start['number']}"
                            f"{'-again' if start.get('repeated') else ''}.log")
@@ -654,7 +664,10 @@ def measure(directory, manifest, starts, sources, found, devices, end=None):
         ask = runtime not in asked and (start["task"] == TEXT or bool(left_out(manifest, TEXT)))
         try:
             if start["file"] == "litert-lm":
-                runs, texts = litert_runs(engine, path, start, manifest["thinking"], log, gate, ask)
+                if runtime == LITERT_CPU:
+                    cache = cpu_weights.Launch(weights)
+                launch_start = dict(start, weights=weights) if runtime == LITERT_CPU else start
+                runs, texts = litert_runs(engine, path, launch_start, manifest["thinking"], log, gate, ask)
             else:
                 gpu_used = gpu_used or start["on"] == "GPU"
                 runs, texts = llama_runs(engine, path, start, gpu, manifest["thinking"], log, gate, ask)
@@ -662,6 +675,8 @@ def measure(directory, manifest, starts, sources, found, devices, end=None):
             after = gate.after()
             runs = [(metrics, reply, dict(launch, hostAfter=after)) for metrics, reply, launch in runs]
             records = records_of(start, file, engine, runs, manifest, log, device)
+            if runtime == LITERT_CPU:
+                cache.finish(log, records, preparing)
         except TextTooLong as exc:
             ended = time.monotonic()
             manifest["text_too_long"] = str(exc)
@@ -673,7 +688,7 @@ def measure(directory, manifest, starts, sources, found, devices, end=None):
         except NOT_RUN as exc:
             ended = time.monotonic()
             failed(directory, start, str(exc))
-            if isinstance(exc, ClockApart) and not start.get("repeated"):  # a moment in which the PC stood still is enough for it
+            if not preparing and isinstance(exc, ClockApart) and not start.get("repeated"):  # a moment in which the PC stood still is enough for it
                 busy.append(start)
             continue
         if ask and isinstance(texts, str):  # the next start of this task asks again
@@ -690,7 +705,7 @@ def measure(directory, manifest, starts, sources, found, devices, end=None):
         if runtime == LITERT_GPU and not gpu_used:
             # The GPU LiteRT-LM took is the one llama.cpp gets, when its build lists it, and then keeps.
             gpu = next((d for d in devices if same_gpu(launch["gpuName"], d)), gpu)
-        if not start.get("repeated"):
+        if not preparing and not start.get("repeated"):
             if windows_pc.busy(launch):
                 busy.append(start)
             elif (beside({number: how for number, (_, _, how) in enumerate(runs, 1)}, facts) or 0) >= most:
@@ -1069,6 +1084,8 @@ def notes(directory, manifest, records, starts):
         "" if left_out(manifest, TEXT) else f" {TEXT} asks a question. Its text check looks for empty, looping and off-topic replies. "
                                             "It does not judge whether the answer is right."))
     print(foot(manifest.get("starts", 1)))
+    if any(row["runtime"] == LITERT_CPU and record["conditions"].get("engineCache") for row, record in records):
+        print(cpu_weights.NOTE)
     samplers = {("LiteRT-LM" if row["runtime"].startswith("litert") else "llama.cpp"):
                 SAMPLERS.get(how.get("nativeSampler") or how.get("sampler")) for row, record in records
                 for how in [record["conditions"]]}

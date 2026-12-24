@@ -42,6 +42,7 @@ class Quiet(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.temp = Path(temp.name)
+        self.use(patch.object(cpu.cpu_weights, "root", return_value=self.temp / "weights"))
         self.out = io.StringIO()
         for name in ("sys.stdout", "sys.stderr"):
             self.use(patch(name, self.out))
@@ -67,7 +68,7 @@ class ListTest(Quiet):
         threads = {arm: {row[3].get("cpu-threads") for row in rows if row[0] == arm} for arm in (engines.LITERT, engines.LLAMA)}
         # Another number of threads, or another limit of other work, is another way of measuring and needs a new word: under the same
         # one, session_pct would hold every later list against the speeds of the old way. None: llama.cpp's own default.
-        self.assertEqual((cpu.STAMP, week.OTHERS_LIMIT, threads), ("2026-12-linux-alone-v4", 0.25, {engines.LITERT: {"6"}, engines.LLAMA: {None}}))
+        self.assertEqual((cpu.STAMP, week.OTHERS_LIMIT, threads), ("2026-12-linux-alone-v4+cpu-weight-cache", 0.25, {engines.LITERT: {"6"}, engines.LLAMA: {None}}))
         anchors = [(row[0], row[1], row[2]) for row in rows if row[3].get("anchor")]
         self.assertEqual({a[0] for a in anchors}, {engines.LLAMA, engines.LITERT})
         self.assertEqual({a[2] for a in anchors}, {cpu.NATIVE})
@@ -257,6 +258,7 @@ class HostTest(Quiet):
         self.use(patch.object(week, "host_facts", lambda device, conditions: dict(cpu=device["modelIdentifier"])))
         self.use(patch.object(week, "private_words", lambda: ["host.example", "192.0.2.7"]))
         self.use(patch.object(cpu, "capture_alone", self.capture))
+        self.missing = self.use(patch.object(cpu.cpu_weights, "missing", return_value=False))
         self.absent, self.wrong, self.launched, self.speed, self.told = set(), {}, [], {}, {}
         self.clock, self.minutes, self.hangs = 0.0, lambda path: 0, "none"
         self.cells = self.temp / "list.cells"
@@ -318,6 +320,34 @@ class HostTest(Quiet):
         told = lambda runtime: [self.told[week.capture_stem(runtime, f"org/{m}", week.SHORT)] for m in models]
         self.assertEqual(told("llama.cpp"), [True, False, None])
         self.assertEqual(told("litert-lm"), [True, None, None])   # a Gemma 4 file answers at once by itself
+
+    def test_build_once_per_file_and_release_before_both_tasks(self):
+        cpu.machine.return_value[1]["maxOutputTokens"] = 256
+        self.write("a", chats=True)
+        self.known["v2.0.0"] = dict(self.new, tag="v2.0.0")
+        lines = self.cells.read_text().splitlines()
+        self.cells.write_text("\n".join(lines + [line + " beside=v2.0.0" for line in lines if "litert-lm" in line]))
+        self.missing.side_effect = lambda directory, model: not cpu.cpu_weights.snapshot(directory)
+        built = []
+
+        def package(argv, env, log, wait, cpus, until, task, thinking):
+            path = Path(argv[argv.index("--cache-dir") + 1]) / "a.xnnpack_cache"
+            built.append(path)
+            path.write_bytes(b"weights")
+            log.write_text(f"XNNPack weight cache build for '{path}'")
+            self.assertEqual(task, cpu.NATIVE)
+            return [(dict(promptTokenCount=1024, generatedTokenCount=256, promptTokensPerSecond=99, decodeTokensPerSecond=9),
+                     None, {}, i == 0) for i in range(4)]
+
+        with patch.object(cpu, "litert_runs", package):
+            code, manifest, host = self.run_list()
+        self.assertEqual(code, 0, self.out.getvalue())
+        self.assertEqual((code, manifest["cells_with_records"], manifest["new_release_cells"]), (0, 4, 2), self.out.getvalue())
+        self.assertEqual(len(set(built)), 2)
+        self.assertEqual(len(built), 2)
+        first = [json.loads(line) for path in self.folder.glob("*__cache.jsonl") for line in path.read_text().splitlines()]
+        self.assertEqual(len(first), 8)
+        self.assertTrue(all(r["metrics"]["firstEver"] and r["conditions"]["engineCache"]["xnnpackWeightCache"] == "built" for r in first))
 
     def test_a_whole_list(self):
         self.speed["llama.cpp_org_a_native-benchmark-1024x256__turn2"] = 98.0
@@ -677,6 +707,12 @@ class ReaderTest(Quiet):
             stem = week.capture_stem(runtime, "org/a", task, tag)
             (folder / f"{stem}.log").write_text("log\n")
             asset = dict(pins[runtime], tag=tag or pins[runtime]["tag"])
+            if runtime == engines.LITERT:
+                directory = cpu.cpu_weights.folder(asset["tag"], asset["artifact_sha256"], "b" * 64)
+                directory.mkdir(parents=True, exist_ok=True)
+                path = directory / "a.xnnpack_cache"
+                path.write_bytes(b"weights")
+                (folder / f"{stem}.log").write_text(f"XNNPack weight cache loaded from '{path}'")
             with patch.object(cpu, "llama_runs", return_value=runs), patch.object(cpu, "litert_runs", return_value=runs):
                 cpu.launch(folder, stem, runtime, week.ARMS[runtime], Path("m"),
                            dict(id="org/a", file="a.gguf", quantization="Q4_K_M", sha256="b" * 64), task,
@@ -748,14 +784,14 @@ class ReaderTest(Quiet):
 
     def test_two_ways_of_measuring_never_share_a_number(self):
         """The same release and the same file, a week apart and measured in another way: the table takes the newer list alone."""
-        with patch.object(cpu, "STAMP", "the way before"):
+        with patch.object(cpu, "STAMP", "the way before"), patch.object(cpu, "LLAMA_STAMP", "the way before"):
             self.session(day="2026-12-16", more=50)
         self.assertEqual(self.table()["llama.cpp"], ("measured", "62.0"))
         self.session()
         self.assertEqual(self.table()["llama.cpp"], ("measured", "12.0"))   # of both lists together it would be 37.0
         with (self.temp / "summary/device-runs.csv").open(newline="") as fh:
             ways = {(r["campaign"][:10], r["harness_stamp"]) for r in csv.DictReader(fh)}
-        self.assertEqual(ways, {("2026-12-16", "the way before"), (self.DAY, cpu.STAMP)})
+        self.assertEqual(ways, {("2026-12-16", "the way before"), (self.DAY, cpu.STAMP), (self.DAY, cpu.LLAMA_STAMP)})
 
     def test_the_history_page_and_the_digest_show_the_column(self):
         folder, _, _ = self.session("b99999")

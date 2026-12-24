@@ -149,8 +149,19 @@ class Info:
 class Started:
     def __init__(self, model, backend, max_num_tokens, cache_dir, speculative_decoding_config):
         assert speculative_decoding_config.mode is SpeculativeDecodingMode.OFF
-        assert os.path.isfile(model) and os.sep not in model and cache_dir == ":nocache" and max_num_tokens == int(os.environ.get("STAND_IN_ASKED", 2048))
+        assert os.path.isfile(model) and os.sep not in model and max_num_tokens == int(os.environ.get("STAND_IN_ASKED", 2048))
         self.gpu, self.runs = isinstance(backend, interfaces.GPU), 0
+        if self.gpu:
+            assert cache_dir == ":nocache"
+        else:
+            assert os.path.isabs(cache_dir) and cache_dir != os.getcwd()
+            path = os.path.join(cache_dir, f"{model}_{int(os.stat(model).st_mtime)}_{os.stat(model).st_size}.xnnpack_cache")
+            if os.path.exists(path):
+                print(f"VERBOSE: XNNPack weight cache loaded from '{path}'.", file=sys.stderr)
+            else:
+                with open(path, "wb") as cache:
+                    cache.write(b"weights")
+                print(f"VERBOSE: XNNPack weight cache build for '{path}' started.", file=sys.stderr)
         assert self.gpu or backend.thread_count == int(os.environ["STAND_IN_THREADS"])
         if "STAND_IN_NAMES_NO_CONTEXT" not in os.environ:
             print("INFO: [magic_number_utils.cc:124]   config[0]: magic_number=32771, target_number="
@@ -798,8 +809,14 @@ class CompareTest(Temporary):
             answers[int(place[1:])] = answer
         self.environment(**{f"STAND_IN_SHORT_{on}": json.dumps(dict(zip([q for q, _ in answer_check.QUESTIONS], answers)))})
 
-    def compare(self, *extra, threads=4):
+    def compare(self, *extra, threads=4, cached=True):
         """threads: --threads, without which the CPU has no order; None leaves each engine its default."""
+        if cached and "--dry-run" not in extra and engines.LITERT in self.engines:
+            file = next(f for f in self.files if f["runtime"] == engines.LITERT)
+            model = self.temp / "models モデル" / engines.LITERT / file["file"]
+            directory = pc.cache_for(file, self.engines[engines.LITERT])
+            directory.mkdir(parents=True, exist_ok=True)
+            (directory / f"{model.name}_{int(model.stat().st_mtime)}_{model.stat().st_size}.xnnpack_cache").write_bytes(b"weights")
         extra += () if threads is None else ("--threads", str(threads))
         out, err = io.StringIO(), io.StringIO()
         with patch.dict(os.environ, STAND_IN_THREADS=str(threads or 4)), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
@@ -1563,6 +1580,24 @@ class CompareTest(Temporary):
         self.assertEqual((code, err), (0, ""), out)
         self.assertIn("| llama.cpp | CPU, 4 threads | 990.00 | - | 99.00 | - | 1 |", out)
 
+    def test_the_cache_is_written_before_the_first_turn(self):
+        # Exercise the package and both report readers even on hosts without a loopback socket.
+        with patch.object(pc, "llama_runs", side_effect=ValueError("server unavailable")):
+            code, out, err = self.compare("--quick", cached=False)
+        self.assertEqual((code, err), (2, ""), out)
+        self.assertIn("| litert-lm-cpu | CPU, 4 threads | 495.00 | - | 49.50 | - | 1 |", out)
+        self.assertIn(pc.cpu_weights.NOTE, out)
+        self.assertLess(out.index("[weight cache]"), out.index("[1/8]"))
+        records = [json.loads(line) for path in self.campaign().glob("*.jsonl") for line in path.read_text().splitlines()]
+        cpu = [r for r in records if r["runtime"] == pc.LITERT_CPU]
+        self.assertEqual(len(cpu), 12)
+        for r in cpu:
+            built = r["conditions"]["start"] == 0
+            self.assertIs(r["metrics"]["firstEver"], built)
+            self.assertEqual(r["conditions"]["engineCache"], {"xnnpackWeightCache": "built" if built else "loaded", "gpuCache": "absent"})
+        self.assertFalse(any("engineCache" in r["conditions"] for r in records if r not in cpu))
+        self.assertIn(pc.cpu_weights.NOTE, self.report(self.campaign().name)[1])
+
     def test_the_time_is_up(self):
         """Start 18 would end too late. The first task has all its starts, and the rows of the second say what they lack."""
         calls = iter(range(1, 100))
@@ -1751,6 +1786,7 @@ class OrderTest(unittest.TestCase):
         row = compare_starts.start_row(runs)
         self.assertEqual((float(row["prefill_tps"]), float(row["decode_tps"]), row["ttft_ms"]), (4520, 452, ""))
         self.assertIsNone(compare_starts.start_row({number: runs[number] for number in (1, 2, 3)}))
+        self.assertIsNone(compare_starts.start_row({n: dict(r, first_ever="True") for n, r in runs.items()}))
         runs[3]["text_check"] = "FAIL empty"
         self.assertIsNone(compare_starts.start_row(runs))
         shares = [{"hostDuring": {"quiet": quiet, "othersCpuPercent": share}} for quiet, share in
@@ -1918,7 +1954,7 @@ for number, used in enumerate((10, 20, 50, 30)):
 """)
         model.write_bytes(b"x")
         engine = stand_in_engines(self.temp / "engines")[engines.LITERT]
-        start, gate = {"on": "CPU", "task": pc.NATIVE}, types.SimpleNamespace(wait=lambda: {"quiet": True})
+        start, gate = {"on": "CPU", "task": pc.NATIVE, "weights": self.temp}, types.SimpleNamespace(wait=lambda: {"quiet": True})
         with patch.object(run_linux_cpu, "INSTRUMENT", script):
             runs, texts = pc.litert_runs(engine, model, start, None, self.temp / "x.log", gate)
         self.assertEqual((texts, runs[0][2]["runSeconds"]), ("it printed no answers", 142.0))
@@ -1974,7 +2010,7 @@ class InstrumentTest(Temporary):
             "def Benchmark(model, backend, **rest):\n    print(backend)\n    raise SystemExit(0)\n")
         for flags, seen in ((["--threads", "3"], "('cpu', 3)"), ([], "('cpu', None)"), (["--backend", "gpu"], "('gpu',)")):
             ran = subprocess.run([sys.executable, str(run_linux_cpu.INSTRUMENT), "--model", "m", "--context", "1", "--prefill",
-                                  "1", "--decode", "1", "--runs", "1", *flags], capture_output=True, text=True,
+                                  "1", "--decode", "1", "--runs", "1", "--cache-dir", "weights", *flags], capture_output=True, text=True,
                                  env=dict(os.environ, PYTHONPATH=str(self.temp)))
             self.assertEqual(ran.stdout.strip(), seen, ran.stderr)
 
