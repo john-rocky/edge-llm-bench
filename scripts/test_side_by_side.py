@@ -662,6 +662,36 @@ class Evening(Frame):
         self.assertIn("no room on the phone for it beside rerun-once", asked)
         self.assertNotIn("no room for rerun-once beside it and its weight caches", asked)
 
+    def test_a_list_keeps_its_own_newer_release_before_an_optional_copy(self):
+        nb, due = self.nb, row(GEMMA[0])
+        self.home(due, row(GEMMA[1]))
+        copy = next(f for f in nb.phone.files if f.endswith(FILES[GEMMA[1]]))
+        del nb.phone.files[copy], nb.phone.marks[copy]
+        with open(nb.x, "a") as fh:
+            fh.write("android litert-lm m/x1 short-chat backend=cpu file=x1.litertlm engine-build=v9.1.0 beside=v9.1.0\n")
+        nb.stage(nb.x)
+        now = TUESDAY - datetime.timedelta(hours=4)
+        with nb.on(now):
+            files = dj.week_reruns(nb.schedule, "nb", nb.dev, {"rerun": [due]}, f"{TUESDAY:%F}")
+            again, extra = dj.Part(next(iter(files)), 0.0, "rerun", dj.RERUN), dj.Part(nb.x, 2.0, "x", dj.EXTRA)
+            builds, phone = dj.NightBuilds(True, None), dj.PhoneNow(nb.dev)
+
+            def plan(free, *parts):
+                runs = [(p, 0.0) for p in (again, *parts)]
+                return dj.evening_next(nb.schedule, "nb", nb.dev, runs, None, builds, dj.PhoneNow(nb.dev, free=free),
+                                       TUESDAY, TUESDAY, now=now)[2]
+
+            # When neither is enough for a list, both stay, even if the newer release was in that list itself.
+            for before, file in (([extra], nb.b), ([], nb.x)):
+                self.assertEqual(plan(10.0, *before, dj.Part(file, 20.0, "large", dj.WHOLE)), [again, *before])
+                self.assertFalse(builds.without(nb.x))
+                self.assertEqual(dj.came_along(again.cells), [row(GEMMA[1])])
+            # Either the second engine's copy or the new release's cache fits, but not both.
+            free = sum(dj.part_takes(nb.schedule, nb.dev, p, phone)[1] for p in (again, extra)) - 0.5
+            self.assertEqual(plan(free, extra), [again, extra])
+            self.assertFalse(builds.without(nb.x))
+            self.assertEqual(dj.came_along(again.cells), [])
+
     def test_nothing_makes_way_for_a_repeat(self):
         """A repeat is an extra run: it waits, and the row that is due keeps the one it is compared with."""
         rows, real = [row(GEMMA[0]), row(GEMMA[1])], dj.night_runs

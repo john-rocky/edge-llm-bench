@@ -9581,6 +9581,7 @@ def evening_next(schedule, key, dev, runs, week, builds, phone, start, end, sent
     these take; what is there for them goes for any of these."""
     now = now or datetime.datetime.now()
     words, out, stuck_runs, dfloor = {}, set(), {}, free_floor_gb(dev)
+    own_lines = {}      # the list's own releases before it tried to fit without them
     way = {}        # {the list that had too little room: [(another list, its text before it made way)]}
     held = [schedule["anchors"], *(p.cells for p, *_ in runs if p.kind == RETAKE)]
     asked = set()
@@ -9665,11 +9666,6 @@ def evening_next(schedule, key, dev, runs, week, builds, phone, start, end, sent
             if not lacks and drops and gone >= short and p.tag not in roomed:
                 return Send(p, None, 0.0, 0.0, end, drops), words, nights, stuck_runs
             if short > gone and (phone.free is not None or lacks and dfloor is not None):
-                if p.kind not in (FIRST, REPEAT) and builds.leave(p.cells, dev, "no room for it and its weight caches"
-                                + ("" if phone.free is None else f" ({gb_short(short - gone)} GB too little)")):
-                    break
-                if step_aside(p.cells, dev, phone, "no room on the phone for all of its set"):
-                    break
                 # what only came along in the other lists makes way, the last one's first, one model file after the other: in the
                 # lists before it, and in those after it where the copy is on the phone already
                 q, copies = next(((q, k) for q in reversed(plan) if q != p for k in only_came(q.cells, dev)
@@ -9679,6 +9675,12 @@ def evening_next(schedule, key, dev, runs, week, builds, phone, start, end, sent
                         way.setdefault(p.cells, []).append((q.cells, fh.read()))
                     step_aside(q.cells, dev, phone, f"no room on the phone for it beside {p.tag}", copies)
                     break
+                own_lines.setdefault(p.cells, builds.left.get(p.cells, {}).copy())
+                if p.kind not in (FIRST, REPEAT) and builds.leave(p.cells, dev, "no room for it and its weight caches"
+                                + ("" if phone.free is None else f" ({gb_short(short - gone)} GB too little)")):
+                    break
+                if step_aside(p.cells, dev, phone, "no room on the phone for all of its set"):
+                    break
                 # before a list of the week stays without its files, a newer release in the runs before it gives up its own; not that of a
                 # first night or a repeat, which are nothing without it: the list behind them waits for another night. Nor does one of
                 # these take it from a list
@@ -9687,6 +9689,7 @@ def evening_next(schedule, key, dev, runs, week, builds, phone, start, end, sent
                                                               if q.kind not in (FIRST, REPEAT)):
                     break
                 builds.give_back(for_it)        # all of it was too little for the list
+                builds.left[p.cells] = own_lines.pop(p.cells)
                 for f, text in reversed(way.pop(p.cells, ())):       # it did not help
                     side_by_side.leave_out(os.path.join(ROOT, f), text, {})
                     phone.forget(f)
