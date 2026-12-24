@@ -470,6 +470,20 @@ class HistoryPage(unittest.TestCase):
             points = [p for line in standings.build_lines(records.read(self.results.path)) for p in line["every"]]
             self.assertEqual(sorted((p["engine"], round(p["decode_tps"], 1), p["n"]) for p in points), want)
 
+    def test_a_faster_file_measured_on_this_phone(self):
+        def file_row(kind):
+            source = ("litert-community/LFM3-1.7B-LiteRT", f"LFM3-1.7B_{kind}_ekv2048.litertlm")
+            return (*self.ours, {"source": source})
+
+        with unittest.mock.patch.object(judge.fastest_forms, "TABLE", "methodology/fastest-forms.tsv"):
+            self.results.session("2026-12-23", [file_row("mixed_int4_gpu"), file_row("int8")], run="0001")
+            self.results.session("2026-12-23", [file_row("int4_gpu")], run="0001", **self.pixel)
+            self.assertIn("it has not been measured here yet", self.page())
+            self.results.session("2026-12-24", [file_row("mixed_int4_gpu"), file_row("int4_gpu")], run="0002")
+            page = self.page()
+            self.assertNotIn("it has not been measured here yet", page)
+            self.assertIn("See LiteRT-LM in the LFM3 1.7B 4-bit row on the Galaxy S26 (cloud), GPU, 1,024 tokens in, 256 tokens out.", page)
+
     def test_a_number_says_what_is_known_to_hold_it_down(self):
         """Each speed of the release that is known for it, in the first tables and in those of the device, and no other number."""
         for day, phone, ort in (("2026-10-08", "SM-S942Q", "1.30.0"), ("2026-10-15", "Pixel 8a", "1.30.0"), ("2026-10-16", "Pixel 9", "1.31.0")):

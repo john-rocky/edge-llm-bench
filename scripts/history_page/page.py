@@ -186,7 +186,8 @@ def share_of_bandwidth(point, notes):
 class Notes:
     """The numbered notes under one table. The same text keeps its number; `about` is a heading several notes share."""
 
-    def __init__(self):
+    def __init__(self, data=None):
+        self.data = data
         self.found = []
         self.sizes = {}   # model file of a reply speed -> is the number of bytes a token reads from it recorded
         self.said = []    # what else keeps a share of the bandwidth away, one sentence each
@@ -231,11 +232,32 @@ class Notes:
         form = S.faster_form(point)
         if not form or metric not in form.gains:
             return ""
+        if self.data and form.line["proof"] == fastest_forms.MAKERS:
+            name = form.line["name"]
+            if where := self.file_row(point, metric, name):
+                return self.mark(f"The faster file is {name}. {where}", "Not measured in the fastest public form")
         return self.mark(fastest_forms.sentence(form, judge.runtime_name(point["arm"])), "Not measured in the fastest public form")
 
     def memory_apart(self, point, metric):
         """The mark at a memory that is compared with nothing, and why, or ''. Nothing compares it (regression_watch.compares)."""
         return self.mark(judge.MEM_APART[point["mem_apart"]]) if metric == "mem_peak_mb" and point["mem_apart"] else ""
+
+    def file_row(self, point, metric, name):
+        """Look for this exact file on the device, preferring the same test and processor."""
+        found = []
+        for tables in (self.data["tables"], self.data["pairs"]):
+            for (_, device, processor, task), rows in tables.items():
+                if device != point["device"]:
+                    continue
+                for row in rows:
+                    for line in (*row["cells"].values(), *row["older"]):
+                        p = line["current"]
+                        if os.path.basename(p["file"]) != name or not S.regression_value(p, metric):
+                            continue
+                        test = task_words(task, [row])[0]
+                        where = f"See {line['runtime']} in the {row_label(row)} row on the {digest.device(self.data, device)}, {processor}, {test}."
+                        found.append((task != point["task"], p["arm"] != point["arm"], where))
+        return min(found)[-1] if found else ""
 
     def html(self):
         groups = {}
@@ -526,13 +548,13 @@ def stand_tables(data, task, rows, alone, before, head_rows=()):
     out += library_line([*rows, *before])
     groups = [("", ordered), ("Not ranked, for the reason in the note" if ordered else "",
                               [r for r in rows if r not in ordered])]
-    runtimes, notes = runtimes_of(rows, first_table=True), Notes()
+    runtimes, notes = runtimes_of(rows, first_table=True), Notes(data)
     out += '<div class="pair">' + "".join(small_table(groups, runtimes, metric, notes, last) for metric in S.SPEEDS) + "</div>" + notes.html()
     if alone:
         out += (f'<details><summary>{plural(len(alone), "more model")} with a number of {f"{esc(subject)} only" if subject else "one runtime only"} '
                 f'in this test</summary><p>{", ".join(f"""<a href="#{r["id"]}">{esc(row_label(r))}</a>""" for r in alone)}</p></details>')
     if before:
-        runtimes, notes = runtimes_of(before, first_table=True), Notes()
+        runtimes, notes = runtimes_of(before, first_table=True), Notes(data)
         out += (f'<details><summary>{plural(len(before), "more model")} without two numbers of the last {S.STALE_WEEKS} weeks</summary><p>{OLDER}</p><div class="pair">'
                 + "".join(small_table([("", before)], runtimes, metric, notes, last, dated=True) for metric in S.SPEEDS) + "</div>" + notes.html() + "</details>")
     return out
@@ -917,7 +939,7 @@ def task_block(data, rows):
 def number_tables(data, rows, dated=False):
     """The same numbers as one wide table and, for a narrow screen, as a card a model. dated: with the version and day of each."""
     runtimes = runtimes_of(rows)
-    notes, out = Notes(), []
+    notes, out = Notes(data), []
     lead = [rt for rt in runtimes if rt == data["subject"]]
     others = [rt for rt in runtimes if rt != data["subject"]]
     size = RIVALS_PER_TABLE + (not lead)
