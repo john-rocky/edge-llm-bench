@@ -70,13 +70,13 @@ Get-OthersWords @{{ line = 0.5; beforeCores = 0.4; afterCores = 0.1 }} @{{ cores
 
     def test_the_run_is_made_again(self):
         self.time_left(240)
-        self.slowly("1.5")
+        self.one_by_one()
         job = self.start(*self.rows(CPU.replace("runs=1", "runs=2"), LLAMA))
         self.until(self.running("r00_run1 start"))
-        self.others("0.7")
-        self.until(self.running("r00_run1 disturbed: other programs at 0.7 of a core beside it"))
-        (self.scene / "others").unlink()
-        self.slowly("0.2")
+        # The first engine is held until its after sample is set, and the sample is consumed before any retry.
+        (self.scene / "others-once").write_text("0.7", encoding="utf-8")
+        self.ends("r00_run1")
+        self.as_they_come()
         self.ended(job, "2 of 2 rows, 1 disturbed run made again")
         first, second = (r["conditions"] for r in self.of("litert-lm-cpu"))
         self.assertEqual([len(first["repeated"]), "repeated" in second], [1, False])

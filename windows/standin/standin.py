@@ -32,7 +32,9 @@ HERE = pathlib.Path(__file__).resolve().parent
 REPLACED = {
     "Get-CpuBusyPercent": "function Get-CpuBusyPercent([double]$Seconds = 1) { return [double](Scene cpu 1) }",
     "Get-TopProcesses": "function Get-TopProcesses { if (Scene indexer) { return @(\"SearchIndexer 0.2\") }; "
-                        "if (Scene others) { return @(\"Others $(Scene others)\", \"powershell 3\") }; return @(\"System 0.05\") }",
+        "$once = Scene others-once; if ($once) { Remove-Item -LiteralPath (Join-Path $env:STANDIN 'scene/others-once'); "
+        "return @(\"Others $once\", \"powershell 3\") }; "
+        "if (Scene others) { return @(\"Others $(Scene others)\", \"powershell 3\") }; return @(\"System 0.05\") }",
     "Get-IndexerSeconds": "function Get-IndexerSeconds { if (Scene indexer) { return [Environment]::TickCount64 / 1000.0 + 1 * ($script:n = 1 + $script:n) }; return 0.0 }",
     "Get-Moved": "function Get-Moved { $script:moves = 1 + $script:moves; "
                  "return @{ adb = $(if (Scene adb) { 1.0 * $script:moves } else { 0.0 }); net = @{ air = $(if (Scene network) { 5e7 * $script:moves } else { 0.0 }) } } }",
