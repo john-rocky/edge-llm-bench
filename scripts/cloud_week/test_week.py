@@ -33,6 +33,8 @@ import fake_cloud
 import android
 import cloud
 import cloud_week_import
+import cloud_week_import_selftest as fixtures
+import store
 import files
 import release
 import run_ddp
@@ -2717,6 +2719,69 @@ class DefaultWeek(DryPlans, unittest.TestCase):
                 printed["The iPhone alone" + (", with it" if kind == "litert-lm" else "")] = re.search(
                     r"(?m)^about (\d+) minutes, ([\d.]+) dollars", single).groups()
         self.assertEqual(table, printed)
+
+
+class ImportWeeks(unittest.TestCase):
+    """The bucket's real list and read calls against the stand-in, without a server."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.top = Path(fixtures.checkout(tmp.name))
+        self.raw = self.top / "results/raw"
+        self.fake = fake_cloud.Fake(self.root / "fake", serve=False)
+        self.config = self.root / "phones.json"
+        self.config.write_text(json.dumps(dict(project="made-up-project", bucket="made-up-bucket/mine", name="daily")))
+        self.prefix = "mine/edge-llm-bench/daily/raw/"
+
+    def get(self, method, url, **kw):
+        self.assertEqual(method, "GET")
+        parts = fake_cloud.urlsplit(url)
+        query = {k: v[0] for k, v in fake_cloud.parse_qs(parts.query).items()}
+        status, body = self.fake.storage(method, parts.path, query, None, {})
+        return status, {}, body if isinstance(body, bytes) else json.dumps(body).encode()
+
+    def take(self, *flags, code=0):
+        said = io.StringIO()
+        with mock.patch.object(cloud_week_import, "ROOT", str(self.top)), mock.patch.object(store, "http", self.get), \
+                contextlib.redirect_stderr(said), contextlib.redirect_stdout(said):
+            result = cloud_week_import.main(["--new", str(self.config), *flags])
+        text = said.getvalue()
+        self.assertNotRegex(text, "made-up-(project|bucket)")
+        self.assertEqual(result, code, text)
+        return text.splitlines()
+
+    def put(self, name, data):
+        self.fake.objects[self.prefix + name + ".tar.gz"] = data
+
+    def test_one_week_here_then_nothing_new(self):
+        self.assertEqual(self.take(), ["cloud-week import: nothing new"])
+        self.put(fixtures.ULTRA, fixtures.packed(fixtures.make(self.root, fixtures.ULTRA)))
+        self.assertIn("would be taken", self.take("--check")[0])
+        self.assertFalse((self.raw / fixtures.ULTRA).exists())
+        self.assertEqual(self.take(), [f"cloud-week import: {fixtures.ULTRA}: taken"])
+        self.assertIn(fixtures.ULTRA, fixtures.git(self.top, "ls-tree", "-d", "--name-only", "HEAD", "results/raw/"))
+        self.fake.fetched.clear()
+        self.put(fixtures.SECOND, fixtures.packed(fixtures.make(self.root, fixtures.SECOND)))
+        self.assertEqual(self.take("--no-post"), [f"cloud-week import: {fixtures.ULTRA}: was here",
+                                                 f"cloud-week import: {fixtures.SECOND}: taken (--no-post)"])
+        self.assertEqual(self.take("--no-post"), ["cloud-week import: nothing new"])
+        self.assertEqual(self.fake.fetched, [self.prefix + fixtures.SECOND + ".tar.gz"])
+
+    def test_a_refusal_between_two_good_weeks(self):
+        for name in (fixtures.SECOND, fixtures.ULTRA):
+            self.put(name, fixtures.packed(fixtures.make(self.root, name)))
+        self.put("2026-12-21-cloud-week-made-up-bucket-android", b"broken")
+        lines = self.take("--no-post", code=1)
+        self.assertEqual(len(lines), 3)
+        self.assertIn(fixtures.ULTRA + ": taken", lines[0])
+        self.assertIn("not taken: cannot unpack", lines[1])
+        self.assertIn(fixtures.SECOND + ": taken", lines[2])
+        for name in (fixtures.SECOND, fixtures.ULTRA):
+            self.assertTrue((self.raw / name / "SESSION.json").is_file())
+        with mock.patch.object(self, "get", side_effect=store.StoreError(NAMES)):
+            self.assertIn("cannot list", self.take(code=2)[0])
 
 
 class PhoneArchives(unittest.TestCase):

@@ -2,7 +2,10 @@
 """cloud_week_import — one finished folder of `./bench cloud-week` into results/raw, then the post.
 
   python3 scripts/cloud_week_import.py FOLDER|FILE.tar.gz [--check | --no-post]
+  python3 scripts/cloud_week_import.py --new SETTINGS.json [--check | --no-post]
 
+--new reads the weekly run's bucket, oldest first. Committed runs are skipped. A held post is tried again.
+A refusal gives exit 1 even when a later archive succeeds. Otherwise the first nonzero code stands.
 An archive must contain a single folder of its own name, with at most 20,000 entries and 128 MiB of files.
 The folder is `<results>/raw/<date>-cloud-<word>-<device>-<android|ios>/`: records in app-path-*/, SESSION.json
 (cloud-week-session.v1), ddp/. The word is the setting `name` (week), or `release` for the run a new release starts.
@@ -45,6 +48,8 @@ next post looks into this folder too, nothing is to be done. The last line alway
 """
 import argparse
 import collections
+import contextlib
+import io
 import datetime
 import getpass
 import glob
@@ -60,6 +65,7 @@ import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
+import other_repository  # noqa: E402
 import measured_files  # noqa: E402
 from cloud_week import archives  # noqa: E402
 import switches  # noqa: E402
@@ -209,7 +215,7 @@ def session_faults(s, name):
     out += [f"SESSION.json: {k} {s.get(k)!r} is not a count" for k in ("records", "rows_planned", "rows_with_records")
             if not isinstance(s.get(k), int) or isinstance(s.get(k), bool) or s[k] < 0]
     if not out:
-        if any(not isinstance(sid, str) or not re.fullmatch(r"[a-zA-Z0-9_-]+", sid)
+        if any(not isinstance(sid, str) or not re.fullmatch(r"[a-zA-Z0-9_-][a-zA-Z0-9_.-]*", sid)
                for j in s["jobs"] if isinstance(j, dict) and (sid := j.get("session"))):
             out.append("SESSION.json: invalid session id")
         bad = [j for j in s["jobs"] if not isinstance(j, dict) or not j.get("name") or not j.get("state")]
@@ -559,21 +565,93 @@ def say(text):
 
 
 def run(args):
+    if args.new is not None:
+        return from_bucket(args)
     folder = os.path.realpath(args.folder)
     if os.path.isdir(folder):
-        return run_folder(args, folder)
-    if not args.folder.endswith(".tar.gz") or not os.path.isfile(folder):
-        say(f"no such folder or archive: {args.folder}")
-        return 2
-    name = os.path.basename(args.folder).removesuffix(".tar.gz")
+        code, line = run_folder(args, folder)
+    elif args.folder.endswith(".tar.gz") and os.path.isfile(folder):
+        name = os.path.basename(args.folder).removesuffix(".tar.gz")
+        try:
+            with open(folder, "rb") as source:
+                code, line = from_archive(args, name, source)
+        except OSError:
+            code, line = 1, f"REFUSED {name}: cannot read the archive"
+    else:
+        code, line = 2, f"no such folder or archive: {args.folder}"
+    say(line)
+    return code
+
+
+def from_archive(args, name, source):
     try:
-        with tempfile.TemporaryDirectory() as scratch, open(folder, "rb") as source:
-            unpacked = archives.unpack(source, name, scratch, archives.Limits())
-            return run_folder(args, unpacked)
-    except (archives.Invalid, OSError, ValueError, TypeError, LookupError, AttributeError, RecursionError, OverflowError) as exc:
-        reason = str(exc) if isinstance(exc, archives.Invalid) else "cannot read the archive or its records"
-        say(f"REFUSED {name}: {reason}")
-        return 1
+        with tempfile.TemporaryDirectory() as scratch:
+            folder = archives.unpack(source, name, scratch, archives.Limits())
+            return run_folder(args, folder)
+    except archives.Invalid as exc:
+        return 1, f"REFUSED {name}: {exc}"
+    except (OSError, ValueError, TypeError, LookupError, AttributeError, RecursionError, OverflowError):
+        return 1, f"REFUSED {name}: cannot read the archive or its records"
+
+
+def from_bucket(args):
+    """Only the outcome goes to the screen. Storage errors and the post can quote account names."""
+    drivers = os.path.join(os.path.dirname(__file__), "cloud_week")
+    if drivers not in sys.path:
+        sys.path.insert(0, drivers)
+    import settings
+    from store import Bucket
+    try:
+        with contextlib.redirect_stderr(io.StringIO()):
+            s = settings.load(args.new)
+            bucket = Bucket(s["bucket"], s["name"])
+            listed = sorted(bucket.list("raw/"))
+    except (Exception, SystemExit):
+        say("cannot list the archives, check the settings and the sign-in")
+        return 2
+
+    def report(line):
+        for value in (s["project"], s["bucket"].removeprefix("gs://").split("/")[0]):
+            if value:
+                line = line.replace(value, "<account>")
+        say(" ".join(line.splitlines()))
+
+    known = other_repository.folders(ROOT)
+    known.update(os.path.basename(d) for d in git(ROOT, "ls-tree", "-d", "--name-only", "HEAD", "--", RAW + "/")[1].splitlines())
+    if args.no_post or args.check:
+        known.update(os.path.basename(os.path.dirname(p)) for p in glob.glob(os.path.join(glob.escape(ROOT), RAW, "*", "SESSION.json")))
+    weeks = [(m[1], size) for path, size in listed if (m := re.fullmatch(r"raw/([^/]+)\.tar\.gz", path))
+             and not OTHER_NAME.fullmatch(m[1])]
+    if all(name in known for name, _ in weeks):
+        say("nothing new")
+        return 0
+    status = 0
+    for name, size in weeks:
+        if name in known:
+            report(f"{name}: was here")
+            continue
+        try:
+            with contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
+                if size > archives.MAX_BYTES:
+                    raise Refused("archive too large")
+                data = bucket.read(f"raw/{name}.tar.gz")
+                if data is None or len(data) != size:
+                    raise Refused("archive missing or incomplete")
+                code, line = from_archive(args, name, io.BytesIO(data))
+        except Refused as exc:
+            code, line = 1, str(exc)
+        except (Exception, SystemExit):
+            code, line = 1, "cannot read the archive from the bucket"
+        if code == 0:
+            result = "would be taken (--check)" if args.check else "taken" + (" (--no-post)" if args.no_post else "")
+        elif code == UNSEEN:
+            result = "taken, the check for drops failed"
+        else:
+            result = "not taken: " + line.removeprefix(f"REFUSED {name}: ").splitlines()[0]
+        report(f"{name}: {result}")
+        if code == 1 or not status:
+            status = code
+    return status
 
 
 def run_folder(args, folder):
@@ -581,15 +659,12 @@ def run_folder(args, folder):
     rel = os.path.join(RAW, name)
     there = os.path.join(ROOT, rel)
     if os.path.realpath(there) == folder:
-        say("the folder is in results/raw already: give the one `./bench cloud-week` wrote")
-        return 2
+        return 2, "the folder is in results/raw already: give the one `./bench cloud-week` wrote"
     if OTHER_NAME.fullmatch(name):
-        say(f"{name} is no lab phone's weekly run: nothing to do here")
-        return 0
+        return 0, f"{name} is no lab phone's weekly run: nothing to do here"
     branch = git(ROOT, "rev-parse", "--abbrev-ref", "HEAD")[1].strip()
     if not args.check and not args.no_post and branch != "main":
-        say(f"this checkout is on {branch or 'no branch'}; the page is made from main: nothing done")
-        return 2
+        return 2, f"this checkout is on {branch or 'no branch'}; the page is made from main: nothing done"
     try:
         session, records = read_folder(folder)
         before = counted_before(ROOT, name, records)
@@ -611,8 +686,7 @@ def run_folder(args, folder):
         reasons = str(e).splitlines()
         for line in reasons:
             say(f"  - {line}")
-        say(f"REFUSED {name}: {reasons[0]}" + (f" (and {len(reasons) - 1} more)" if len(reasons) > 1 else "") + "; nothing written")
-        return 1
+        return 1, f"REFUSED {name}: {reasons[0]}" + (f" (and {len(reasons) - 1} more)" if len(reasons) > 1 else "") + "; nothing written"
     what = (f"{name}: {len(records)} runs of {len(rows_in(records)[0])} configurations on {len({phone_of(r) for _, r in records})} lab phones"
             + (f", {len(session['rows_without_number'])} without a number and with a reason" if session["rows_without_number"] else ""))
     if left:
@@ -620,11 +694,9 @@ def run_folder(args, folder):
     if why:
         say(f"note: the version pins of its plan are not noted, {why}; the check reads the ones this checkout had at the first record")
     if args.check:
-        say(f"OK {what}; " + ("here already" if here else "not here yet") + "; nothing written (--check)")
-        return 0
+        return 0, f"OK {what}; " + ("here already" if here else "not here yet") + "; nothing written (--check)"
     if here and committed(ROOT, rel, contents):
-        say(f"here and committed already, nothing changed: {what}")
-        return 0
+        return 0, f"here and committed already, nothing changed: {what}"
     if other and pins:       # held before they were known
         path = os.path.join(there, "SESSION.json")
         with open(path + ".part", "wb") as fh:
@@ -635,25 +707,24 @@ def run_folder(args, folder):
         bring(there, contents)
         say(f"written: {rel} ({len(contents)} files)")
     if args.no_post:
-        say(f"in results/raw, not committed (--no-post): {what}")
-        return 0
-    rc = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "dashboard_post.py"), rel, "--user", args.user], cwd=ROOT).returncode
+        return 0, f"in results/raw, not committed (--no-post): {what}"
+    rc = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "dashboard_post.py"), rel, "--user", args.user],
+                        cwd=ROOT, capture_output=bool(args.new)).returncode
     on = nightly_still_on(ROOT, session["device"])
     if on:
         say(f"note: the weekly session {on[0]} measures the same lab phone and is still on (ddp_weekly in {os.path.dirname(SWITCH_REL)}/{on[1]}): both are paid for")
     if rc == UNSEEN:
-        say(f"done: {what}; {NO_DROPS}, the next post whose check works looks into them too")
-        return UNSEEN
+        return UNSEEN, f"done: {what}; {NO_DROPS}, the next post whose check works looks into them too"
     if rc:
-        say(f"HELD {what}: dashboard_post.py ended with {rc}; {rel} stays, and the same call posts it again")
-        return 3
-    say(f"done: {what}")
-    return 0
+        return 3, f"HELD {what}: dashboard_post.py ended with {rc}; {rel} stays, and the same call posts it again"
+    return 0, f"done: {what}"
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("folder", help="one finished folder of ./bench cloud-week or its .tar.gz archive")
+    source = ap.add_mutually_exclusive_group(required=True)
+    source.add_argument("--new", metavar="SETTINGS.json", help="take new archives from the bucket of these settings")
+    source.add_argument("folder", nargs="?", help="one finished folder of ./bench cloud-week or its .tar.gz archive")
     how = ap.add_mutually_exclusive_group()
     how.add_argument("--check", action="store_true", help="every check, nothing written")
     how.add_argument("--no-post", action="store_true", help="bring the folder into results/raw and stop there")
