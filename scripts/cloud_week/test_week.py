@@ -2769,6 +2769,30 @@ class ImportWeeks(unittest.TestCase):
         self.assertEqual(self.take("--no-post"), ["cloud-week import: nothing new"])
         self.assertEqual(self.fake.fetched, [self.prefix + fixtures.SECOND + ".tar.gz"])
 
+    def test_an_older_archive_needs_the_outputs_and_scrubs_them(self):
+        folder = Path(fixtures.make(self.root, fixtures.ULTRA))
+        def old(info):
+            return None if info.isdir() and info.name.startswith(fixtures.ULTRA + "/ddp/") else info
+        self.put(fixtures.ULTRA, fixtures.packed(str(folder), select=old))
+        self.assertIn("session outputs are no longer in the bucket", self.take("--no-post", code=1)[0])
+        self.assertFalse((self.raw / fixtures.ULTRA).exists())
+        for path in (folder / "ddp").rglob("turns.txt"):
+            base = "mine/automation/sessions/" + str(path.parent.relative_to(folder / "ddp"))
+            self.fake.objects[base + "/turns.txt"] = path.read_bytes()
+            self.fake.objects[base + "/provenance.txt"] = b"ro.serialno: TESTPHONE0001\n"
+            self.fake.objects[base + "/run1_logcat.txt"] = b"phone TESTPHONE0001 on 192.168.10.21\n"
+            self.fake.objects[base + "/system.log"] = b"TESTPHONE0001"
+        self.fake.objects[base + "/../../../../outside"] = b"bad"
+        self.assertIn("not taken", self.take("--check", code=1)[0])
+        del self.fake.objects[base + "/../../../../outside"]
+        self.assertEqual(self.take("--no-post"), [f"cloud-week import: {fixtures.ULTRA}: taken (--no-post)"])
+        taken = self.raw / fixtures.ULTRA
+        self.assertFalse((taken / "ddp-raw").exists())
+        self.assertEqual(json.loads((taken / "ddp/scrub.json").read_text())["total"]["files"], 2)
+        self.assertIn("ro.serialnoSha256", next(taken.rglob("provenance.txt")).read_text())
+        self.assertNotRegex(next(taken.rglob("run1_logcat.txt")).read_text(), "TESTPHONE|192.168")
+        self.assertFalse(any(name.endswith("/system.log") for name in self.fake.fetched))
+
     def test_a_refusal_between_two_good_weeks(self):
         for name in (fixtures.SECOND, fixtures.ULTRA):
             self.put(name, fixtures.packed(fixtures.make(self.root, name)))

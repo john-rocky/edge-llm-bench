@@ -225,7 +225,7 @@ def session_faults(s, name):
     return out
 
 
-def platform_faults(folder, session, records):
+def platform_faults(folder, session, records, restore=None):
     """ddp/ has the document and some output of each session that a record or a complete job names, whatever else a session left."""
     documents = set()
     for path in glob.glob(os.path.join(glob.escape(folder), "ddp", "session-*.json")):
@@ -234,11 +234,20 @@ def platform_faults(folder, session, records):
         except (OSError, ValueError, AttributeError):
             pass
     named = {r["conditions"]["ddp"]["sessionId"] for _, r in records} | {j["session"] for j in session["jobs"] if j["state"] == "complete" and j.get("session")}
-    bare = [s for s in named if s not in documents or not any(names for _, _, names in os.walk(os.path.join(folder, "ddp", s)))]
+
+    def has_output(s):
+        return any(not archives.LEFT_OUT.search(os.path.join(base, f)) for base, _, files in os.walk(os.path.join(folder, "ddp", s)) for f in files)
+
+    bare = [s for s in named if s not in documents or not has_output(s)]
+    if bare and restore and named <= documents:
+        restore(folder, session, bare)
+        if any(not has_output(s) for s in bare):
+            raise Refused("session outputs are no longer in the bucket")
+        return []
     return [f"ddp/ lacks the document or the output of {len(bare)} sessions ({shown(bare, 1)}): a cut folder"] if bare else []
 
 
-def read_folder(folder):
+def read_folder(folder, restore=None):
     """-> (SESSION.json, [(path in the folder, record)]); Refused with every reason found."""
     name = os.path.basename(folder)
     try:
@@ -281,7 +290,7 @@ def read_folder(folder):
     if not faults:
         if len(records) != session["records"]:
             faults.append(f"SESSION.json counts {session['records']} records, the folder holds {len(records)}: a cut folder")
-        faults += platform_faults(folder, session, records)
+        faults += platform_faults(folder, session, records, restore)
         numbers, none = rows_in(records)
         # a run that a flag keeps out of every number has a speed and is none, and so is a row that a table leaves empty; older sessions
         # counted them
@@ -583,11 +592,24 @@ def run(args):
     return code
 
 
-def from_archive(args, name, source):
+def from_archive(args, name, source, bucket=None):
+    limits = archives.Limits()
+
+    def restore(folder, session, missing):
+        import cloud
+        import run_ddp
+        try:
+            for sid in sorted(missing):
+                cloud.pull_outputs(bucket, os.path.join(folder, "ddp"), sid, sid, limits=limits)
+        except (cloud.StoreError, OSError, SystemExit) as exc:
+            raise Refused("session outputs are missing or unreadable") from exc
+        if session["platform"] == "android":
+            run_ddp.scrub_campaign(folder)
+
     try:
         with tempfile.TemporaryDirectory() as scratch:
-            folder = archives.unpack(source, name, scratch, archives.Limits())
-            return run_folder(args, folder)
+            folder = archives.unpack(source, name, scratch, limits)
+            return run_folder(args, folder, restore if bucket else None)
     except archives.Invalid as exc:
         return 1, f"REFUSED {name}: {exc}"
     except (OSError, ValueError, TypeError, LookupError, AttributeError, RecursionError, OverflowError):
@@ -637,7 +659,7 @@ def from_bucket(args):
                 data = bucket.read(f"raw/{name}.tar.gz")
                 if data is None or len(data) != size:
                     raise Refused("archive missing or incomplete")
-                code, line = from_archive(args, name, io.BytesIO(data))
+                code, line = from_archive(args, name, io.BytesIO(data), bucket)
         except Refused as exc:
             code, line = 1, str(exc)
         except (Exception, SystemExit):
@@ -654,7 +676,7 @@ def from_bucket(args):
     return status
 
 
-def run_folder(args, folder):
+def run_folder(args, folder, restore=None):
     name = os.path.basename(folder)
     rel = os.path.join(RAW, name)
     there = os.path.join(ROOT, rel)
@@ -666,7 +688,7 @@ def run_folder(args, folder):
     if not args.check and not args.no_post and branch != "main":
         return 2, f"this checkout is on {branch or 'no branch'}; the page is made from main: nothing done"
     try:
-        session, records = read_folder(folder)
+        session, records = read_folder(folder, restore)
         before = counted_before(ROOT, name, records)
         if before:
             raise Refused("measurements that are here already: " + ", ".join(f"{n} in {c}" for c, n in sorted(before.items())))

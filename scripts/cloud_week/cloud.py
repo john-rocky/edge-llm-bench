@@ -166,6 +166,38 @@ def may_start(project):
         raise SystemExit(f"Device Run turns this account away: {str((doc.get('error') or {}).get('message'))[:200]}")
 
 
+def pull_outputs(store, folder, session, job, phone_log=None, limits=None):
+    """The week and the import of an older week read the same files of a session."""
+    prefix = f"/automation/sessions/{session}/"
+    top = os.path.join(folder, session)
+    files = []
+    for name, size in store.list(prefix):
+        if name.endswith("/") or name.endswith("/" + PHONE_LOG) != bool(phone_log):
+            continue
+        rel = name[len(prefix):]
+        if not name.startswith(prefix) or "\\" in rel or any(part in ("", ".", "..") for part in rel.split("/")):
+            raise StoreError(f"{job}: an output file outside its folder")
+        if limits:
+            limits.add(size)
+        files.append((name, size, os.path.join(top, rel)))
+
+    def fetch(entry):
+        name, size, path = entry
+        if not os.path.isfile(path) or os.path.getsize(path) != size:
+            data = store.read(name)
+            if data is None or len(data) != size:
+                raise StoreError(f"{job}: a session output is missing or incomplete")
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path + ".part", "wb") as fh:
+                fh.write(data)
+            os.replace(path + ".part", path)
+    if phone_log and files:
+        mb = sum(size for _, size, _ in files) / 1e6
+        phone_log(f"{job}: an app ended without a word, the phone's log is fetched, {mb:.0f} MB")
+    with ThreadPoolExecutor(AT_ONCE) as pool:
+        list(pool.map(fetch, files))
+
+
 class Cloud:
     """The jobs of one run. others = the other runs of the same week: their money counts too."""
 
@@ -434,26 +466,8 @@ class Cloud:
     def _pull(self, item, folder, log=False):
         """The job's output, scrubbed later by the driver. A file that is here with its full size is not fetched again. The
         phone's own log stays in the bucket until it is asked for."""
-        session = item.sent["session"]
-        prefix = f"/automation/sessions/{session}/"
-        top = os.path.join(folder, session)
-
-        def fetch(entry):
-            name, size = entry
-            path = os.path.normpath(os.path.join(top, name[len(prefix):]))
-            if not path.startswith(top + os.sep):
-                raise StoreError(f"{item.name}: an output file outside its folder")
-            if not os.path.isfile(path) or os.path.getsize(path) != size:
-                os.makedirs(os.path.dirname(path), exist_ok=True)
-                with open(path + ".part", "wb") as fh:
-                    fh.write(self.store.read(name) or b"")
-                os.replace(path + ".part", path)
         self.lease.keep()
-        with ThreadPoolExecutor(AT_ONCE) as pool:
-            files = [e for e in self.store.list(prefix) if not e[0].endswith("/") and e[0].endswith("/" + PHONE_LOG) == log]
-            if log and files:
-                self.log(f"{item.name}: an app ended without a word, the phone's log is fetched, {sum(size for _, size in files) / 1e6:.0f} MB")
-            list(pool.map(fetch, files))
+        pull_outputs(self.store, folder, item.sent["session"], item.name, self.log if log else None)
 
     def _result(self, item):
         end = item.end or {}
