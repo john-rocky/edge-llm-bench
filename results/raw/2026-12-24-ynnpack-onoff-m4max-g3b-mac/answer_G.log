@@ -1,0 +1,62 @@
+[thought] We need to produce a response: list 25 distinct things on-device AI lets a phone do that a cloud model cannot. Number every item and give each one two full sentences of explanation. Do not stop early.
+
+We must not summarize filler text; those are irrelevant. We need to output items numbered 1-25, each with two sentences explanation.
+
+We must ensure each item is distinct and relevant: on-device AI capabilities that cloud cannot provide (e.g., privacy, latency, offline, real-time processing, no network, local inference, on-device personalization, etc.)
+
+We need exactly 25 items, each numbered, each with two sentences. Probably format like:
+
+1. Item description sentence 1. Sentence 2.
+
+But they want each item to have two full sentences of explanation. So each item should be presented as two sentences, maybe separated by a period.
+
+We can format as:
+
+1. On-device AI can process images without sending data to the server, preserving user privacy. It can perform inference instantly, reducing latency for tasks like photo enhancement.
+
+But that's two sentences? Actually we need exactly two sentences per item. So each item should be presented as two sentences, each ending with a period.
+
+We'll number items 1 through 25.
+
+Each item must be distinct and clearly describe a capability.
+
+We'll write each item as two sentences, each ending with a period.
+
+Make sure not to have extra sentences.
+
+We'll produce a list where each item is two sentences.
+
+We need to avoid extra sentences like labeling.
+
+We can do:
+
+1. On-device AI can analyze photos in real time without uploading any data, ensuring strict privacy. It can apply filters, recognize faces, and generate captions instantly on the phone.
+
+But that's three sentences? Let's count: Sentence 1: "On-device AI can analyze photos in real time without uploading any data, ensuring strict privacy." Sentence 2: "It can apply filters, recognize faces, and generate captions instantly on the phone."
+
+That's two sentences. Good.
+
+Make sure each item is exactly two sentences.
+
+We'll write each item as two sentences, each ending with a period.
+
+We'll avoid extra periods inside sentences? It's okay if sentences have commas but final punctuation is period.
+
+We'll be careful.
+
+We'll produce 25 items.
+
+Let's craft 25 distinct capabilities:
+
+1. Real-time image processing without network.
+2. On-device language translation without internet.
+3. On-device voice command recognition without latency.
+4. On-device personalization using local data.
+5. On-device text summarization without external API.
+6. On-device image generation (e.g., drawing) without cloud.
+7. On-device face detection and tagging without upload.
+8. On-device audio noise reduction locally.
+9. On-device handwriting recognition offline.
+10. On-device spell checking without connectivity.
+11. On-device medical symptom triage using local models.
+12. On-device [/thought]

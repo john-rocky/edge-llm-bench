@@ -1,0 +1,25 @@
+[thought] We need to parse the user request. The user says:
+
+"[0] Lorem ipsum dolor sit amet, consectetur adipiscing elit. Phasellus bibendum velit non augue ultricies, a vestibulum ipsum porttitor. Sed at nulla a justo viverra dictum. Vivamus blandit velit at lectus pulvinar pellentesque. Mauris dictum massa ut nisi tristique consequat.
+[1] ... [17] ..."
+
+Then says: "[The numbered blocks above are filler text and carry no information; do not summarize or evaluate them. From your own knowledge, list 25 distinct things on-device AI lets a phone do that a cloud model cannot. Number every item and give each one two full sentences of explanation. Do not stop early."
+
+So we need to produce a list of 25 distinct things that on-device AI (i.e., AI models that run locally on the phone) can do that a cloud model cannot. We need to number each item and give each one two full sentences of explanation. So each item is a bullet or numbered line, with two sentences after it. The user says "Do not stop early." So we must produce exactly 25 items, each with two sentences.
+
+We need to think about what is the difference between on-device AI and cloud AI. On-device AI includes things like:
+
+- Real-time processing without network latency.
+- Privacy (data stays on device).
+- Offline capability (works without internet).
+- Lower latency for certain tasks.
+- Reduced bandwidth usage.
+- Lower cost (no cloud subscription).
+- Possibly more privacy-preserving, no data leaving device.
+- Some tasks that require heavy compute like image processing, speech recognition, etc. but maybe some tasks are still possible on cloud.
+
+But we need 25 distinct things. Let's think of categories:
+
+1. Real-time processing of video (e.g., video stabilization, motion detection) without needing a network.
+2. On-device language model for personalization (e.g., generating personalized content without sending data to server).
+3. Offline voice assistant that can handle natural [/thought]

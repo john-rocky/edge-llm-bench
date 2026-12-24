@@ -1,0 +1,157 @@
+{
+  "schemaVersion": 1,
+  "id": "80de93ee-a7ab-4a16-addb-b317fe2fe62e",
+  "runtime": "litert-lm-cpu-xnnpack",
+  "engineVersion": "v0.21.0",
+  "engineArtifact": "310709c5b91c2ddad141830e1029de13f25ef872866a00e6d02d0d8b3fffff6d",
+  "model": {
+    "id": "litert-community/granite-4.2-3b",
+    "quantization": "unrecorded (artifact name carries no quant label)",
+    "file": "litert-community_granite-4.2-3b_granite-4.2-3b_int4_gpu_composite_v0200.litertlm",
+    "sha256": "62e42907b1b496a3e35a07e8d5a0c27cacda7816d280ae6a0f3baa68072f9dc5",
+    "bytes": 2203041792
+  },
+  "task": "native-benchmark-1024x256",
+  "timestamp": "2026-12-23T13:39:30Z",
+  "device": {
+    "modelIdentifier": "SM-S942Q",
+    "systemName": "Android",
+    "systemVersion": "16",
+    "securityPatch": "2026-08-05",
+    "soc": "SM8850",
+    "product": "m1q",
+    "batteryLevel": 0.79,
+    "batteryState": "charging",
+    "serialSha256": "ba2ac4288e9e43851f4ac49a6236c1fe7332c6aed901e6c377db517eaf14bc55"
+  },
+  "conditions": {
+    "sampler": "engine-default",
+    "cpuAffinity": "none",
+    "cpusAllowedList": "0-7",
+    "cpuMaxFreqMHz": {
+      "policy0": {
+        "min": 1996.8,
+        "start": 3628.8,
+        "hw": 3628.8,
+        "cpus": "0-5"
+      },
+      "policy6": {
+        "min": 1977.6,
+        "start": 4742.4,
+        "hw": 4742.4,
+        "cpus": "6-7"
+      }
+    },
+    "contextTokens": 2048,
+    "thermalRawStatus": 0,
+    "thermalRawStatusFinal": 0,
+    "screen": "on-usb",
+    "screenSource": "measured",
+    "stayOnWhilePluggedIn": "2",
+    "elapsedSeconds": 182.5,
+    "exitCode": 0,
+    "backendRegistered": [
+      "Choose backend: cpu",
+      "enable_ynnpack: 0",
+      "max_tokens: 2048",
+      "RegisterAccelerator: ptr=<addr>, name=YNNPackAccelerator",
+      "YNNPACK CPU accelerator registered.",
+      "RegisterAccelerator: ptr=<addr>, name=CpuAccelerator",
+      "XNNPACK CPU accelerator registered.",
+      "Replacing 748 out of 916 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 159 partitions for subgraph 0 (prefill_1024).",
+      "Replacing 748 out of 916 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 159 partitions for subgraph 1 (prefill_256).",
+      "Replacing 748 out of 916 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 159 partitions for subgraph 2 (prefill_64).",
+      "Replacing 748 out of 916 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 159 partitions for subgraph 3 (prefill_16).",
+      "Replacing 748 out of 916 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 159 partitions for subgraph 4 (prefill_4).",
+      "Replacing 709 out of 876 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 159 partitions for subgraph 5 (prefill_1).",
+      "Replacing 723 out of 894 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 162 partitions for subgraph 6 (decode).",
+      "Replacing 1 out of 4 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 0 (decode_embedder).",
+      "Replacing 1 out of 4 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 1 (prefill_embedder_1024).",
+      "Replacing 1 out of 4 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 2 (prefill_embedder_256).",
+      "Replacing 1 out of 4 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 3 (prefill_embedder_64).",
+      "Replacing 1 out of 4 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 4 (prefill_embedder_16).",
+      "Replacing 1 out of 4 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 5 (prefill_embedder_4).",
+      "Replacing 1 out of 4 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 6 (prefill_embedder_1).",
+      "RegisterAccelerator: ptr=<addr>, name=LiteRT GPU",
+      "Statically linked GPU accelerator registered.",
+      "Replacing 2286 out of 2690 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 159 partitions for subgraph 0 (prefill_1024).",
+      "Replacing 2123 out of 2534 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 162 partitions for subgraph 6 (decode)."
+    ],
+    "ynnpackMode": "0",
+    "ynnpackLines": {
+      "ops": 0,
+      "partitions": 0
+    },
+    "cpuKernels": "xnnpack",
+    "ynnpackRequested": "off",
+    "enableYnnpack": false,
+    "engineBuild": "v0.21.0",
+    "engineCommand": "LD_LIBRARY_PATH=/data/local/tmp/llmbench/engines/v0.21.0 /data/local/tmp/llmbench/engines/v0.21.0/litert_lm_advanced_main --backend=cpu --model_path=/data/local/tmp/llmbench/engines/v0.21.0/models/litert-community_granite-4.2-3b_granite-4.2-3b_int4_gpu_composite_v0200.litertlm --benchmark --benchmark_prefill_tokens=1024 --benchmark_decode_tokens=256 --async=false --max_num_tokens=2048 --enable_ynnpack=false --num_iterations=2 --sleep_between_iterations=120s",
+    "regime": "warm",
+    "warmupIteration": {
+      "promptTokensPerSecond": 88.32,
+      "decodeTokensPerSecond": 14.2,
+      "promptTokenCount": 1024,
+      "generatedTokenCount": 256,
+      "firstTokenLatencyMS": 11660.0
+    },
+    "nativeBenchmark": {
+      "iterationsRequested": 2,
+      "iterationsParsed": 2,
+      "measuredIteration": 2,
+      "requestedPrefillTokens": 1024,
+      "requestedDecodeTokens": 256,
+      "prefillTurns": 1,
+      "loggedPrefillTokens": [
+        1024
+      ],
+      "decodeTurns": 1,
+      "loggedDecodeTokens": [
+        256
+      ],
+      "countsMatch": true
+    },
+    "roundIndex": 2,
+    "launchIndex": 4,
+    "launchID": "166b97d6-b23e-4265-8fd3-0ab57550031f",
+    "elapsedScope": "whole-launch",
+    "stateAndMemoryScope": "whole-launch",
+    "batteryTemperatureInitialC": 30.0,
+    "batteryTemperatureFinalC": 32.2,
+    "batteryLevelFinal": 0.79,
+    "startTemperature": {
+      "gateC": 30.0,
+      "startC": 30.0,
+      "waitedSeconds": 60.8,
+      "warmStart": false
+    },
+    "thermalGateTimedOut": false,
+    "thermalGateTimeoutNonNominal": false,
+    "initialThermalNonNominal": false,
+    "outputTokenBudget": null,
+    "invalidDecodeCount": 0,
+    "protocolFlags": [
+      "cpu-capped"
+    ],
+    "iterationIndex": 1
+  },
+  "metrics": {
+    "firstTokenLatencyMS": 9960.0,
+    "promptTokensPerSecond": 103.43,
+    "decodeTokensPerSecond": 16.02,
+    "promptTokenCount": 1024,
+    "generatedTokenCount": 256,
+    "coldRun": false,
+    "harnessStamp": "2026-08-android-cli-v1",
+    "initialThermalState": "nominal",
+    "finalThermalState": "nominal",
+    "memoryPeakResidentMB": 5238.35546875,
+    "firstEver": false
+  },
+  "provenance": {
+    "rawLog": "litert-lm-cpu-xnnpack_litert-community_granite-4.2-3b_native-benchmark-1024x256__ctx2048_file83f331887cebd92722782791aca6caacd0c9f3505c2a69200610e459f0c57eaa__warm_2026-12-23T13-39-30.367622_run1.log",
+    "harness": "android/bench/run_cell.py",
+    "rssBasis": "VmRSS and VmHWM from /proc/<engine pid>/status, read every 0.5 s from 1 s after launch until the engine process exits (load, prefill and decode inside the window); memoryMedianResidentMB = median of the VmRSS reads, memoryPeakResidentMB = the largest VmHWM read (the kernel's resident high-water mark since process start); kB / 1024",
+    "modelShaSource": "device"
+  }
+}

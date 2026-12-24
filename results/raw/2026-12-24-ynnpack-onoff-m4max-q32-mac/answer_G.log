@@ -1,0 +1,35 @@
+1. **Local voice recognition**
+On-device AI can process spoken commands directly within the phone's microphone and neural engine, eliminating the need to transmit audio recordings to a remote server. This means your phone responds instantly to wake words and gestures without any network connection or potential privacy concerns associated with cloud processing.
+
+2. **Offline translation**
+When running translation models locally, a phone can convert text or speak between languages in real time without relying on internet connectivity. The device uses its own trained parameters to map words and grammar, allowing seamless communication while traveling in areas without cellular coverage.
+
+3. **Personalized image recognition**
+A phone's local models can identify objects, people, and landmarks directly from its camera feed using weights and activation functions stored on the chip. This enables features like real-time scene labeling and visual search without sending potentially private photos to a distant data center.
+
+4. **Local handwriting recognition**
+Device-based neural networks can analyze stylized pen strokes and convert them into typed text immediately, even when the user is offline. This capability allows notes and messages to be captured instantly, preserving the user's workflow without waiting for a network response.
+
+5. **On-device facial recognition**
+Phones can securely compare local facial features against a private gallery stored in the device's memory, ensuring that biometric data never leaves the hardware. This provides a robust method for unlocking phones and granting access to apps while maintaining strict user privacy.
+
+6. **Local music generation**
+A phone can compose and play original melodies using a neural network embedded in its processor, requiring no external audio assets or server connections. This allows users to create unique soundscapes and jingles directly, with the generated audio rendered locally by the device.
+
+7. **Local text generation**
+Device-based language models can draft emails, stories, and creative content using parameters stored on the phone, completely bypassing the need for an internet connection. This ensures that users can continue their writing tasks uninterrupted, even in remote locations where network services are unavailable.
+
+8. **Local game AI**
+A phone can make strategic decisions and control a game character using a neural network running on its dedicated AI accelerator, all without network traffic. This creates a responsive and immersive gaming experience where the device itself acts as the game engine and artificial intelligence.
+
+9. **Local anomaly detection**
+A phone can analyze sensor data from its microphone, camera, and vibration motor to detect unusual patterns locally, such as a dropped phone or a nearby explosion. This immediate local response can trigger safety mechanisms before any data reaches a cloud service, potentially saving a user from harm.
+
+10. **Local document classification**
+A phone can sort incoming files and messages into categories like invoice, photo, or contact using a model trained on local data, without exposing the file contents to a remote server. This improves the user's digital organization and reduces the risk of sensitive information being intercepted during transmission.
+
+11. **Local intent understanding**
+A phone can interpret the nuanced intent behind a voice command or a typed query using a local language model, allowing it to perform actions without a data connection. This provides a responsive assistant that understands context and can manage tasks immediately, rather than relying on a cloud service to parse the request.
+
+12. **Local object tracking**
+A phone can maintain a persistent list of tracked objects across multiple camera frames using a local model

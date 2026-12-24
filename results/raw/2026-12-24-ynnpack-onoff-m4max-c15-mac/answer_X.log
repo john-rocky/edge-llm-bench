@@ -1,0 +1,20 @@
+1. On-device AI can run inference using the phone's own neural processing unit without sending data to a remote server, which means latency is measured in milliseconds rather than the hundreds of milliseconds or seconds typical of cloud round-trips.
+
+2. On-device AI can operate fully offline, so a phone can still perform tasks like live translation, speech-to-text, and image tagging even when the user has no cellular or Wi-Fi connection.
+
+3. On-device AI can process sensitive personal data locally, allowing features such as voice recognition, face unlock, and keystroke prediction to work without uploading private information to third-party cloud services.
+
+4. On-device AI can react to immediate physical context by reading sensor data from the phone's own accelerometer, gyroscope, and proximity sensors to adjust screen brightness, orientation, or microphone mute state in real time.
+
+5. On-device AI can continuously learn from local usage patterns, such as typing habits and app interactions, to personalize suggestions and keyboard predictions without requiring a connection to a central training pipeline.
+
+6. On-device AI can perform real-time audio processing, including noise suppression, echo cancellation, and keyword spotting, which reduces battery and bandwidth use compared with streaming audio to a cloud model.
+
+7. On-device AI can enable private always-on assistants that wake only on local voice commands, keeping the raw audio on the device and transmitting only the recognized intent when necessary.
+
+8. On-device AI can run lightweight computer vision models to detect and classify objects, faces, or scenes locally, which is useful for features like photo organization, augmented reality, and accessibility tools for the visually impaired.
+
+9. On-device AI can support on-screen keyboard prediction and correction by analyzing local typing patterns, which allows it to suggest next words and correct errors without sending the user's keystrokes to a cloud service.
+
+10. On-device AI can perform on-device image enhancement, such asHDR rendering, scene optimization, and portrait blur, by applying neural networks directly on the device using its own GPU or NPU.
+

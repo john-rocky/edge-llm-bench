@@ -1,0 +1,12 @@
+{"round": 1, "launch": 1, "cell": "litert-lm-cpu litert-community/Qwen3.5-2B native-benchmark-1024x256 regime=warm context-tokens=2048 file=Qwen3.5-2B_int8_fp16_gpu_composite_v0200.litertlm"}
+{"round": 1, "launch": 2, "cell": "litert-lm-cpu-xnnpack litert-community/Qwen3.5-2B native-benchmark-1024x256 regime=warm context-tokens=2048 file=Qwen3.5-2B_int8_fp16_gpu_composite_v0200.litertlm"}
+{"round": 1, "launch": 3, "cell": "litert-lm-gpu litert-community/Qwen3.5-2B native-benchmark-1024x256 regime=warm context-tokens=2048 file=Qwen3.5-2B_int8_fp16_gpu_composite_v0200.litertlm"}
+{"round": 1, "launch": 4, "cell": "litert-lm-cpu litert-community/Qwen3.5-4B native-benchmark-1024x256 regime=warm context-tokens=2048 file=Qwen3.5-4B_mixed_int4_fp16_gpu_composite_v0200.litertlm"}
+{"round": 1, "launch": 5, "cell": "litert-lm-cpu-xnnpack litert-community/Qwen3.5-4B native-benchmark-1024x256 regime=warm context-tokens=2048 file=Qwen3.5-4B_mixed_int4_fp16_gpu_composite_v0200.litertlm"}
+{"round": 1, "launch": 6, "cell": "litert-lm-gpu litert-community/Qwen3.5-4B native-benchmark-1024x256 regime=warm context-tokens=2048 file=Qwen3.5-4B_mixed_int4_fp16_gpu_composite_v0200.litertlm"}
+{"round": 2, "launch": 7, "cell": "litert-lm-gpu litert-community/Qwen3.5-4B native-benchmark-1024x256 regime=warm context-tokens=2048 file=Qwen3.5-4B_mixed_int4_fp16_gpu_composite_v0200.litertlm"}
+{"round": 2, "launch": 8, "cell": "litert-lm-cpu-xnnpack litert-community/Qwen3.5-4B native-benchmark-1024x256 regime=warm context-tokens=2048 file=Qwen3.5-4B_mixed_int4_fp16_gpu_composite_v0200.litertlm"}
+{"round": 2, "launch": 9, "cell": "litert-lm-cpu litert-community/Qwen3.5-4B native-benchmark-1024x256 regime=warm context-tokens=2048 file=Qwen3.5-4B_mixed_int4_fp16_gpu_composite_v0200.litertlm"}
+{"round": 2, "launch": 10, "cell": "litert-lm-gpu litert-community/Qwen3.5-2B native-benchmark-1024x256 regime=warm context-tokens=2048 file=Qwen3.5-2B_int8_fp16_gpu_composite_v0200.litertlm"}
+{"round": 2, "launch": 11, "cell": "litert-lm-cpu-xnnpack litert-community/Qwen3.5-2B native-benchmark-1024x256 regime=warm context-tokens=2048 file=Qwen3.5-2B_int8_fp16_gpu_composite_v0200.litertlm"}
+{"round": 2, "launch": 12, "cell": "litert-lm-cpu litert-community/Qwen3.5-2B native-benchmark-1024x256 regime=warm context-tokens=2048 file=Qwen3.5-2B_int8_fp16_gpu_composite_v0200.litertlm"}

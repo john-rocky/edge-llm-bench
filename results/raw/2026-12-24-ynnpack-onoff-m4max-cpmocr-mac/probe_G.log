@@ -1,0 +1,300 @@
+Benchmarking model: MiniCPM-OCR-1.0-VL_int8_gpu_composite_v0200.litertlm (~/.cache/huggingface/hub/models--litert-community--MiniCPM-OCR-1.0/snapshots/fc072864494c20c3127d9ef87331685e08377de9/MiniCPM-OCR-1.0-VL_int8_gpu_composite_v0200.litertlm)
+Backend                    : gpu
+Number of tokens in prefill: 16
+Number of tokens in decode : 8
+Prompt                     : Read the following passages and summarize the main ideas.
+
+At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. 
+Max number of tokens       : 2048
+Cache                      : no
+Speculative decoding       : auto
+Running iteration 1 of 1..
+W0000 00:00:1798058417.274772 -2131141943 c_api_internal.h:86] Failed to get backend config for wait_for_weight_uploads: INVALID_ARGUMENT: Backend config is not valid. Expected type: N6litert2lm16GpuArtisanConfigEbut got: N6litert2lm9GpuConfigE
+=== Source Location Trace: === 
+./third_party/odml/litert_lm/runtime/executor/llm_executor_settings.h:549
+W0000 00:00:1798058417.274794 -2131141943 c_api_internal.h:86] Failed to get backend config for use_ringbuffers_local_attention: INVALID_ARGUMENT: Backend config is not valid. Expected type: N6litert2lm16GpuArtisanConfigEbut got: N6litert2lm9GpuConfigE
+=== Source Location Trace: === 
+./third_party/odml/litert_lm/runtime/executor/llm_executor_settings.h:549
+W0000 00:00:1798058417.275033 -2131141943 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1798058417.275060 -2131141943 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1798058417.275042 -2131141925 litert_lm_loader.cc:438] Section not found: SP_Tokenizer (tf_lite_prefill_decode)
+W0000 00:00:1798058417.275087 -2131141925 litert_lm_loader.cc:438] Section not found: SP_Tokenizer
+W0000 00:00:1798058417.275097 -2131141925 litert_lm_loader.cc:438] Section not found: HF_Tokenizer_Zlib (tf_lite_prefill_decode)
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x77442c5b60, name=GPU WebGPU
+VERBOSE: [tensor_buffer_registry.cc:54] Custom tensor buffer handler is registered for buffer type WebGpuBuffer
+VERBOSE: [tensor_buffer_registry.cc:54] Custom tensor buffer handler is registered for buffer type WebGpuBufferFp16
+VERBOSE: [tensor_buffer_registry.cc:54] Custom tensor buffer handler is registered for buffer type WebGpuTexture
+VERBOSE: [tensor_buffer_registry.cc:54] Custom tensor buffer handler is registered for buffer type WebGpuTextureFp16
+VERBOSE: [tensor_buffer_registry.cc:54] Custom tensor buffer handler is registered for buffer type WebGpuImageBuffer
+VERBOSE: [tensor_buffer_registry.cc:54] Custom tensor buffer handler is registered for buffer type WebGpuImageBufferFp16
+VERBOSE: [tensor_buffer_registry.cc:54] Custom tensor buffer handler is registered for buffer type WebGpuBufferPacked
+INFO: [gpu_registry.cc:121] Statically linked GPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x77442c5bc0, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x77442c5c20, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+VERBOSE: [ml_drift_delegate_create.cc:105] User provided gpu options found.
+INFO: [delegate_webgpu.cc:369] Create WebGPU environment (use_low_power=0, enable_host_mapped_pointer=1)
+I0000 00:00:1798058417.490226 -2131141943 environment.cc:565] Selected adapter: Apple M4 Max, arch=metal-3, vendor=apple, backend=Metal, adapterType=Integrated GPU
+INFO: [delegate_webgpu.cc:390] Created a WebGPU environment.
+INFO: [environment.cc:47] Adding options to the existing LiteRT environment
+INFO: [gpu_environment.cc:516] Failed to create OpenCL context.
+INFO: [gpu_environment.cc:485] Created default Metal device.
+INFO: [gpu_environment.h:174] Created LiteRT GpuEnvironment.
+INFO: [environment.cc:47] Adding options to the existing LiteRT environment
+I0000 00:00:1798058417.517437 -2131141943 delegate_webgpu.cc:809] # of threads to upload weights = 8
+I0000 00:00:1798058417.517512 -2131141943 delegate_webgpu.cc:817] # of threads to compile kernels = 4
+VERBOSE: Replacing 1056 out of 1056 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 0 (prefill_1024).
+I0000 00:00:1798058418.143837 -2131141943 delegate_kernel.cc:455] Total 49 external tensors are used for delegate inputs and outputs
+I0000 00:00:1798058418.143868 -2131141943 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1056 out of 1056 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 1 (prefill_256).
+I0000 00:00:1798058418.237588 -2131141943 delegate_kernel.cc:455] Total 49 external tensors are used for delegate inputs and outputs
+I0000 00:00:1798058418.237604 -2131141943 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1056 out of 1056 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 2 (prefill_64).
+I0000 00:00:1798058418.318162 -2131141943 delegate_kernel.cc:455] Total 49 external tensors are used for delegate inputs and outputs
+I0000 00:00:1798058418.318179 -2131141943 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1056 out of 1056 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 3 (prefill_16).
+I0000 00:00:1798058418.387704 -2131141943 delegate_kernel.cc:455] Total 49 external tensors are used for delegate inputs and outputs
+I0000 00:00:1798058418.387725 -2131141943 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1056 out of 1056 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 4 (prefill_4).
+I0000 00:00:1798058418.448687 -2131141943 delegate_kernel.cc:455] Total 49 external tensors are used for delegate inputs and outputs
+I0000 00:00:1798058418.448705 -2131141943 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1021 out of 1021 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 5 (prefill_1).
+I0000 00:00:1798058418.505677 -2131141943 delegate_kernel.cc:455] Total 49 external tensors are used for delegate inputs and outputs
+I0000 00:00:1798058418.505692 -2131141943 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1049 out of 1049 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 6 (decode).
+I0000 00:00:1798058418.788750 -2131141943 delegate_kernel.cc:455] Total 50 external tensors are used for delegate inputs and outputs
+I0000 00:00:1798058418.788776 -2131141943 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+VERBOSE: Replacing 1 out of 4 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 0 (main).
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `mask`.
+
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x7735b890e0, name=NpuAccelerator
+INFO: [npu_registry.cc:30] NPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x7735b88ea0, name=GPU WebGPU
+VERBOSE: [tensor_buffer_registry.cc:54] Custom tensor buffer handler is registered for buffer type WebGpuBuffer
+VERBOSE: [tensor_buffer_registry.cc:54] Custom tensor buffer handler is registered for buffer type WebGpuBufferFp16
+VERBOSE: [tensor_buffer_registry.cc:54] Custom tensor buffer handler is registered for buffer type WebGpuTexture
+VERBOSE: [tensor_buffer_registry.cc:54] Custom tensor buffer handler is registered for buffer type WebGpuTextureFp16
+VERBOSE: [tensor_buffer_registry.cc:54] Custom tensor buffer handler is registered for buffer type WebGpuImageBuffer
+VERBOSE: [tensor_buffer_registry.cc:54] Custom tensor buffer handler is registered for buffer type WebGpuImageBufferFp16
+VERBOSE: [tensor_buffer_registry.cc:54] Custom tensor buffer handler is registered for buffer type WebGpuBufferPacked
+INFO: [gpu_registry.cc:121] Statically linked GPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x7735b88e40, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x7735b88d80, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+W0000 00:00:1798058418.885631 -2131141943 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1798058418.885639 -2131141943 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+I0000 00:00:1798058418.885711 -2131141943 session_advanced.cc:104] Benchmark has num_prefill_tokens > 0; forcing apply_prompt_template_in_session to false.
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_21`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_11`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_20`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_10`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_2`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_5`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_18`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_18`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_7`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_1`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_9`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_13`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_17`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_5`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_0`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_12`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_22`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_6`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_15`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_22`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_17`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_9`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_19`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_0`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_10`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_12`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_13`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_7`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_4`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_19`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_14`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_16`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_3`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_20`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_21`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_8`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_23`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_11`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_6`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_1`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_2`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_4`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_14`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_15`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_16`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_3`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_8`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_23`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_21`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_11`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_20`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_10`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_2`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_5`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_18`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_18`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_7`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_1`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_9`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_13`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_17`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_5`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_0`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_12`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_22`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_6`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_15`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_22`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_17`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_9`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_19`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_0`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_10`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_12`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_13`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_7`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_4`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_19`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_14`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_16`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_3`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_20`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_21`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_c_8`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_23`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_11`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_6`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_1`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_2`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_4`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_14`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_15`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_16`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_3`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_r_8`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_23`.
+
+I0000 00:00:1798058418.918147 -2131141540 gpu_identification.cc:47] Apple GPU 'apple m4 max' identified from adapter info 'apple metal-3 Apple M4 Max Metal driver on macOS Version 27.0 (Build 26A428)'
+I0000 00:00:1798058418.937880 -2131141540 llm_litert_compiled_model_executor.cc:2359] Sampler handles decode input: false (can_handle_input=true, decode_takes_tokens=false, speculative_decoding_off=true, local_mask_ok=true)
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x77442c5c20, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x77442c5bc0, name=YNNPackAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x77442c5b60, name=GPU WebGPU
+----- Results -----
+Prefill speed:        587.94 tokens/s
+Decode speed:         128.47 tokens/s
+Init time:            1.6108 s
+Time to first token:  0.0350 s
+Init to first token:  1.6641 s
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x7735b88d80, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x7735b88e40, name=YNNPackAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x7735b88ea0, name=GPU WebGPU
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x7735b890e0, name=NpuAccelerator

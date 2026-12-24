@@ -1,0 +1,229 @@
+Benchmarking model: LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm (~/.cache/huggingface/hub/models--litert-community--LFM3-1.7B-LiteRT/snapshots/16aa359477b209fd123c21094604c9b880524b8b/LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm)
+Backend                    : cpu
+Number of tokens in prefill: 1024
+Number of tokens in decode : 256
+Prompt                     : Read the following passages and summarize the main ideas.
+
+At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. 
+Max number of tokens       : 2048
+Cache                      : no
+Speculative decoding       : auto
+Running warmup..
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/copy.cc:303 IsTensorSupported(output) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc Float to integer conversion is not supported
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/copy.cc:303 IsTensorSupported(output) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc Float to integer conversion is not supported
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/copy.cc:303 IsTensorSupported(output) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc Float to integer conversion is not supported
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/copy.cc:303 IsTensorSupported(output) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc Float to integer conversion is not supported
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/copy.cc:303 IsTensorSupported(output) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc Float to integer conversion is not supported
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/utils.cc:559 allow_blockwise was not true.
+CALL 1 prefill_tok_s=543.669 decode_tok_s=71.763 ttft_s=1.8974 init_s=1.4368 init_to_first_token_s=3.3392 prefill_tokens=1024 decode_tokens=256 wall_s=6.890
+Running iteration 1 of 3..
+CALL 2 prefill_tok_s=554.302 decode_tok_s=69.636 ttft_s=1.8617 init_s=1.4368 init_to_first_token_s=8.7523 prefill_tokens=1024 decode_tokens=256 wall_s=5.525
+Running iteration 2 of 3..
+CALL 3 prefill_tok_s=549.755 decode_tok_s=72.846 ttft_s=1.8764 init_s=1.4368 init_to_first_token_s=14.2932 prefill_tokens=1024 decode_tokens=256 wall_s=5.378
+Running iteration 3 of 3..
+CALL 4 prefill_tok_s=556.781 decode_tok_s=70.762 ttft_s=1.8533 init_s=1.4368 init_to_first_token_s=19.6484 prefill_tokens=1024 decode_tokens=256 wall_s=5.458
+----- Results -----
+Prefill speed:        553.61 tokens/s
+Decode speed:         71.08 tokens/s
+Init time:            1.4368 s
+Time to first token:  1.8638 s
+Init to first token:  3.3392 s

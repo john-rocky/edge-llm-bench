@@ -1,0 +1,393 @@
+Benchmarking model: LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm (~/.cache/huggingface/hub/models--litert-community--LFM3-1.7B-LiteRT/snapshots/16aa359477b209fd123c21094604c9b880524b8b/LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm)
+Backend                    : cpu
+Number of tokens in prefill: 16
+Number of tokens in decode : 8
+Prompt                     : Read the following passages and summarize the main ideas.
+
+At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. 
+Max number of tokens       : 2048
+Cache                      : no
+Speculative decoding       : auto
+Running iteration 1 of 1..
+W0000 00:00:1798049146.566659 -2135462560 c_api_internal.h:86] Failed to get backend config for use_ringbuffers_local_attention: INVALID_ARGUMENT: Backend config is not valid. Expected type: N6litert2lm16GpuArtisanConfigEbut got: N6litert2lm9CpuConfigE
+=== Source Location Trace: === 
+./third_party/odml/litert_lm/runtime/executor/llm_executor_settings.h:549
+W0000 00:00:1798049146.575758 -2135462560 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+W0000 00:00:1798049146.575776 -2135462560 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1798049146.575782 -2135462560 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1798049146.575786 -2135462560 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1798049146.575765 -2135462480 litert_lm_loader.cc:438] Section not found: SP_Tokenizer (tf_lite_prefill_decode)
+W0000 00:00:1798049146.575804 -2135462480 litert_lm_loader.cc:438] Section not found: SP_Tokenizer
+W0000 00:00:1798049146.575811 -2135462480 litert_lm_loader.cc:438] Section not found: HF_Tokenizer_Zlib (tf_lite_prefill_decode)
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x7805e9aee0, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x7805e9af40, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+VERBOSE: Replacing 359 out of 432 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 72 partitions for subgraph 0 (prefill_1024).
+VERBOSE: Replacing 359 out of 432 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 72 partitions for subgraph 1 (prefill_256).
+VERBOSE: Replacing 359 out of 432 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 72 partitions for subgraph 2 (prefill_64).
+VERBOSE: Replacing 359 out of 432 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 72 partitions for subgraph 3 (prefill_16).
+VERBOSE: Replacing 359 out of 432 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 72 partitions for subgraph 4 (prefill_4).
+VERBOSE: Replacing 344 out of 406 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 72 partitions for subgraph 5 (prefill_1).
+VERBOSE: Replacing 344 out of 406 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 72 partitions for subgraph 6 (decode).
+VERBOSE: Replacing 32 out of 34 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 8 (odml.short_conv_step.impl).
+VERBOSE: Replacing 32 out of 34 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 14 (odml.short_conv_step.impl_0).
+VERBOSE: Replacing 50 out of 52 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 20 (odml.qkv_norm_rope.impl).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 21 (odml.cache_update.impl).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 22 (odml.sdpa_transposed.impl).
+VERBOSE: Replacing 32 out of 34 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 28 (odml.short_conv_step.impl_1).
+VERBOSE: Replacing 46 out of 48 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 34 (odml.qkv_norm_rope.impl_0).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 35 (odml.cache_update.impl_0).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 36 (odml.sdpa_transposed.impl_0).
+VERBOSE: Replacing 32 out of 34 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 42 (odml.short_conv_step.impl_2).
+VERBOSE: Replacing 50 out of 52 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 48 (odml.qkv_norm_rope.impl_1).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 49 (odml.cache_update.impl_1).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 50 (odml.sdpa_transposed.impl_1).
+VERBOSE: Replacing 32 out of 34 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 56 (odml.short_conv_step.impl_3).
+VERBOSE: Replacing 46 out of 48 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 62 (odml.qkv_norm_rope.impl_2).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 63 (odml.cache_update.impl_2).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 64 (odml.sdpa_transposed.impl_2).
+VERBOSE: Replacing 32 out of 34 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 70 (odml.short_conv_step.impl_4).
+VERBOSE: Replacing 50 out of 52 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 76 (odml.qkv_norm_rope.impl_3).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 77 (odml.cache_update.impl_3).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 78 (odml.sdpa_transposed.impl_3).
+VERBOSE: Replacing 32 out of 34 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 84 (odml.short_conv_step.impl_5).
+VERBOSE: Replacing 46 out of 48 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 90 (odml.qkv_norm_rope.impl_4).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 91 (odml.cache_update.impl_4).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 92 (odml.sdpa_transposed.impl_4).
+VERBOSE: Replacing 32 out of 34 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 98 (odml.short_conv_step.impl_6).
+VERBOSE: Replacing 50 out of 52 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 104 (odml.qkv_norm_rope.impl_5).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 105 (odml.cache_update.impl_5).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 106 (odml.sdpa_transposed.impl_5).
+VERBOSE: Replacing 32 out of 34 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 112 (odml.short_conv_step.impl_7).
+VERBOSE: Replacing 46 out of 48 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 118 (odml.qkv_norm_rope.impl_6).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 119 (odml.cache_update.impl_6).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 120 (odml.sdpa_transposed.impl_6).
+VERBOSE: Replacing 32 out of 34 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 126 (odml.short_conv_step.impl_8).
+VERBOSE: Replacing 50 out of 52 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 132 (odml.qkv_norm_rope.impl_7).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 133 (odml.cache_update.impl_7).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 134 (odml.sdpa_transposed.impl_7).
+VERBOSE: Replacing 32 out of 34 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 140 (odml.short_conv_step.impl_9).
+VERBOSE: Replacing 46 out of 48 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 146 (odml.qkv_norm_rope.impl_8).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 147 (odml.cache_update.impl_8).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 148 (odml.sdpa_transposed.impl_8).
+VERBOSE: Replacing 32 out of 34 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 154 (odml.short_conv_step.impl_10).
+VERBOSE: Replacing 50 out of 52 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 160 (odml.qkv_norm_rope.impl_9).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 161 (odml.cache_update.impl_9).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 162 (odml.sdpa_transposed.impl_9).
+VERBOSE: Replacing 32 out of 34 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 168 (odml.short_conv_step.impl_11).
+VERBOSE: Replacing 32 out of 34 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 175 (odml.short_conv_step.impl_12).
+VERBOSE: Replacing 32 out of 34 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 181 (odml.short_conv_step.impl_13).
+VERBOSE: Replacing 50 out of 52 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 187 (odml.qkv_norm_rope.impl_10).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 188 (odml.cache_update.impl_10).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 189 (odml.sdpa_transposed.impl_10).
+VERBOSE: Replacing 32 out of 34 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 195 (odml.short_conv_step.impl_14).
+VERBOSE: Replacing 46 out of 48 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 201 (odml.qkv_norm_rope.impl_11).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 202 (odml.cache_update.impl_11).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 203 (odml.sdpa_transposed.impl_11).
+VERBOSE: Replacing 32 out of 34 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 209 (odml.short_conv_step.impl_15).
+VERBOSE: Replacing 50 out of 52 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 215 (odml.qkv_norm_rope.impl_12).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 216 (odml.cache_update.impl_12).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 217 (odml.sdpa_transposed.impl_12).
+VERBOSE: Replacing 32 out of 34 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 223 (odml.short_conv_step.impl_16).
+VERBOSE: Replacing 46 out of 48 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 229 (odml.qkv_norm_rope.impl_13).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 230 (odml.cache_update.impl_13).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 231 (odml.sdpa_transposed.impl_13).
+VERBOSE: Replacing 32 out of 34 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 237 (odml.short_conv_step.impl_17).
+VERBOSE: Replacing 50 out of 52 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 243 (odml.qkv_norm_rope.impl_14).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 244 (odml.cache_update.impl_14).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 245 (odml.sdpa_transposed.impl_14).
+VERBOSE: Replacing 32 out of 34 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 251 (odml.short_conv_step.impl_18).
+VERBOSE: Replacing 46 out of 48 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 257 (odml.qkv_norm_rope.impl_15).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 258 (odml.cache_update.impl_15).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 259 (odml.sdpa_transposed.impl_15).
+VERBOSE: Replacing 32 out of 34 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 265 (odml.short_conv_step.impl_19).
+VERBOSE: Replacing 50 out of 52 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 271 (odml.qkv_norm_rope.impl_16).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 272 (odml.cache_update.impl_16).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 273 (odml.sdpa_transposed.impl_16).
+VERBOSE: Replacing 32 out of 34 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 279 (odml.short_conv_step.impl_20).
+VERBOSE: Replacing 46 out of 48 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 285 (odml.qkv_norm_rope.impl_17).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 286 (odml.cache_update.impl_17).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 287 (odml.sdpa_transposed.impl_17).
+VERBOSE: Replacing 32 out of 34 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 293 (odml.short_conv_step.impl_21).
+VERBOSE: Replacing 50 out of 52 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 299 (odml.qkv_norm_rope.impl_18).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 300 (odml.cache_update.impl_18).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 301 (odml.sdpa_transposed.impl_18).
+VERBOSE: Replacing 32 out of 34 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 307 (odml.short_conv_step.impl_22).
+VERBOSE: Replacing 46 out of 48 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 313 (odml.qkv_norm_rope.impl_19).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 314 (odml.cache_update.impl_19).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 315 (odml.sdpa_transposed.impl_19).
+VERBOSE: Replacing 32 out of 34 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 321 (odml.short_conv_step.impl_23).
+VERBOSE: Replacing 50 out of 52 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 327 (odml.qkv_norm_rope.impl_20).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 328 (odml.cache_update.impl_20).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 329 (odml.sdpa_transposed.impl_20).
+VERBOSE: Replacing 32 out of 34 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 335 (odml.short_conv_step.impl_24).
+VERBOSE: Replacing 32 out of 34 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 342 (odml.short_conv_step.impl_25).
+VERBOSE: Replacing 32 out of 34 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 348 (odml.short_conv_step.impl_26).
+VERBOSE: Replacing 50 out of 52 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 354 (odml.qkv_norm_rope.impl_21).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 355 (odml.cache_update.impl_21).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 356 (odml.sdpa_transposed.impl_21).
+VERBOSE: Replacing 32 out of 34 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 362 (odml.short_conv_step.impl_27).
+VERBOSE: Replacing 46 out of 48 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 368 (odml.qkv_norm_rope.impl_22).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 369 (odml.cache_update.impl_22).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 370 (odml.sdpa_transposed.impl_22).
+VERBOSE: Replacing 32 out of 34 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 376 (odml.short_conv_step.impl_28).
+VERBOSE: Replacing 50 out of 52 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 382 (odml.qkv_norm_rope.impl_23).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 383 (odml.cache_update.impl_23).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 384 (odml.sdpa_transposed.impl_23).
+VERBOSE: Replacing 32 out of 34 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 390 (odml.short_conv_step.impl_29).
+VERBOSE: Replacing 46 out of 48 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 396 (odml.qkv_norm_rope.impl_24).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 397 (odml.cache_update.impl_24).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 398 (odml.sdpa_transposed.impl_24).
+VERBOSE: Replacing 32 out of 34 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 404 (odml.short_conv_step.impl_30).
+VERBOSE: Replacing 50 out of 52 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 410 (odml.qkv_norm_rope.impl_25).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 411 (odml.cache_update.impl_25).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 412 (odml.sdpa_transposed.impl_25).
+VERBOSE: Replacing 32 out of 34 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 418 (odml.short_conv_step.impl_31).
+VERBOSE: Replacing 46 out of 48 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 424 (odml.qkv_norm_rope.impl_26).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 425 (odml.cache_update.impl_26).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 426 (odml.sdpa_transposed.impl_26).
+VERBOSE: Replacing 32 out of 34 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 432 (odml.short_conv_step.impl_32).
+VERBOSE: Replacing 50 out of 52 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 438 (odml.qkv_norm_rope.impl_27).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 439 (odml.cache_update.impl_27).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 440 (odml.sdpa_transposed.impl_27).
+VERBOSE: Replacing 32 out of 34 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 446 (odml.short_conv_step.impl_33).
+VERBOSE: Replacing 46 out of 48 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 452 (odml.qkv_norm_rope.impl_28).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 453 (odml.cache_update.impl_28).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 454 (odml.sdpa_transposed.impl_28).
+VERBOSE: Replacing 32 out of 34 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 460 (odml.short_conv_step.impl_34).
+VERBOSE: Replacing 50 out of 52 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 466 (odml.qkv_norm_rope.impl_29).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 467 (odml.cache_update.impl_29).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 468 (odml.sdpa_transposed.impl_29).
+VERBOSE: Replacing 32 out of 34 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 474 (odml.short_conv_step.impl_35).
+VERBOSE: Replacing 46 out of 48 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 480 (odml.qkv_norm_rope.impl_30).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 481 (odml.cache_update.impl_30).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 482 (odml.sdpa_transposed.impl_30).
+VERBOSE: Replacing 32 out of 34 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 488 (odml.short_conv_step.impl_36).
+VERBOSE: Replacing 50 out of 52 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 494 (odml.qkv_norm_rope.impl_31).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 495 (odml.cache_update.impl_31).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 496 (odml.sdpa_transposed.impl_31).
+VERBOSE: Replacing 32 out of 34 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 502 (odml.short_conv_step.impl_37).
+VERBOSE: Replacing 32 out of 34 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 509 (odml.short_conv_step.impl_38).
+VERBOSE: Replacing 32 out of 34 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 515 (odml.short_conv_step.impl_39).
+VERBOSE: Replacing 50 out of 52 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 521 (odml.qkv_norm_rope.impl_32).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 522 (odml.cache_update.impl_32).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 523 (odml.sdpa_transposed.impl_32).
+VERBOSE: Replacing 32 out of 34 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 529 (odml.short_conv_step.impl_40).
+VERBOSE: Replacing 46 out of 48 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 535 (odml.qkv_norm_rope.impl_33).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 536 (odml.cache_update.impl_33).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 537 (odml.sdpa_transposed.impl_33).
+VERBOSE: Replacing 32 out of 34 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 543 (odml.short_conv_step.impl_41).
+VERBOSE: Replacing 50 out of 52 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 549 (odml.qkv_norm_rope.impl_34).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 550 (odml.cache_update.impl_34).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 551 (odml.sdpa_transposed.impl_34).
+VERBOSE: Replacing 32 out of 34 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 557 (odml.short_conv_step.impl_42).
+VERBOSE: Replacing 46 out of 48 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 563 (odml.qkv_norm_rope.impl_35).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 564 (odml.cache_update.impl_35).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 565 (odml.sdpa_transposed.impl_35).
+VERBOSE: Replacing 32 out of 34 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 571 (odml.short_conv_step.impl_43).
+VERBOSE: Replacing 50 out of 52 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 577 (odml.qkv_norm_rope.impl_36).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 578 (odml.cache_update.impl_36).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 579 (odml.sdpa_transposed.impl_36).
+VERBOSE: Replacing 32 out of 34 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 585 (odml.short_conv_step.impl_44).
+VERBOSE: Replacing 46 out of 48 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 591 (odml.qkv_norm_rope.impl_37).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 592 (odml.cache_update.impl_37).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 593 (odml.sdpa_transposed.impl_37).
+VERBOSE: Replacing 32 out of 34 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 599 (odml.short_conv_step.impl_45).
+VERBOSE: Replacing 50 out of 52 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 605 (odml.qkv_norm_rope.impl_38).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 606 (odml.cache_update.impl_38).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 607 (odml.sdpa_transposed.impl_38).
+VERBOSE: Replacing 32 out of 34 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 613 (odml.short_conv_step.impl_46).
+VERBOSE: Replacing 46 out of 48 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 619 (odml.qkv_norm_rope.impl_39).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 620 (odml.cache_update.impl_39).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 621 (odml.sdpa_transposed.impl_39).
+VERBOSE: Replacing 32 out of 34 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 627 (odml.short_conv_step.impl_47).
+VERBOSE: Replacing 50 out of 52 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 633 (odml.qkv_norm_rope.impl_40).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 634 (odml.cache_update.impl_40).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 635 (odml.sdpa_transposed.impl_40).
+VERBOSE: Replacing 32 out of 34 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 641 (odml.short_conv_step.impl_48).
+VERBOSE: Replacing 46 out of 48 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 647 (odml.qkv_norm_rope.impl_41).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 648 (odml.cache_update.impl_41).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 649 (odml.sdpa_transposed.impl_41).
+VERBOSE: Replacing 32 out of 34 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 655 (odml.short_conv_step.impl_49).
+VERBOSE: Replacing 50 out of 52 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 661 (odml.qkv_norm_rope.impl_42).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 662 (odml.cache_update.impl_42).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 663 (odml.sdpa_transposed.impl_42).
+VERBOSE: Replacing 32 out of 34 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 669 (odml.short_conv_step.impl_50).
+VERBOSE: Replacing 32 out of 34 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 676 (odml.short_conv_step.impl_51).
+VERBOSE: Replacing 32 out of 34 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 682 (odml.short_conv_step.impl_52).
+VERBOSE: Replacing 50 out of 52 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 688 (odml.qkv_norm_rope.impl_43).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 689 (odml.cache_update.impl_43).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 690 (odml.sdpa_transposed.impl_43).
+VERBOSE: Replacing 32 out of 34 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 696 (odml.short_conv_step.impl_53).
+VERBOSE: Replacing 46 out of 48 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 702 (odml.qkv_norm_rope.impl_44).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 703 (odml.cache_update.impl_44).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 704 (odml.sdpa_transposed.impl_44).
+VERBOSE: Replacing 32 out of 34 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 710 (odml.short_conv_step.impl_54).
+VERBOSE: Replacing 50 out of 52 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 716 (odml.qkv_norm_rope.impl_45).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 717 (odml.cache_update.impl_45).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 718 (odml.sdpa_transposed.impl_45).
+VERBOSE: Replacing 32 out of 34 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 724 (odml.short_conv_step.impl_55).
+VERBOSE: Replacing 46 out of 48 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 730 (odml.qkv_norm_rope.impl_46).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 731 (odml.cache_update.impl_46).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 732 (odml.sdpa_transposed.impl_46).
+VERBOSE: Replacing 32 out of 34 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 738 (odml.short_conv_step.impl_56).
+VERBOSE: Replacing 50 out of 52 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 744 (odml.qkv_norm_rope.impl_47).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 745 (odml.cache_update.impl_47).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 746 (odml.sdpa_transposed.impl_47).
+VERBOSE: Replacing 32 out of 34 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 752 (odml.short_conv_step.impl_57).
+VERBOSE: Replacing 46 out of 48 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 758 (odml.qkv_norm_rope.impl_48).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 759 (odml.cache_update.impl_48).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 760 (odml.sdpa_transposed.impl_48).
+VERBOSE: Replacing 32 out of 34 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 766 (odml.short_conv_step.impl_58).
+VERBOSE: Replacing 50 out of 52 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 772 (odml.qkv_norm_rope.impl_49).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 773 (odml.cache_update.impl_49).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 774 (odml.sdpa_transposed.impl_49).
+VERBOSE: Replacing 32 out of 34 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 780 (odml.short_conv_step.impl_59).
+VERBOSE: Replacing 46 out of 48 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 786 (odml.qkv_norm_rope.impl_50).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 787 (odml.cache_update.impl_50).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 788 (odml.sdpa_transposed.impl_50).
+VERBOSE: Replacing 32 out of 34 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 794 (odml.short_conv_step.impl_60).
+VERBOSE: Replacing 50 out of 52 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 800 (odml.qkv_norm_rope.impl_51).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 801 (odml.cache_update.impl_51).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 802 (odml.sdpa_transposed.impl_51).
+VERBOSE: Replacing 32 out of 34 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 808 (odml.short_conv_step.impl_61).
+VERBOSE: Replacing 46 out of 48 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 814 (odml.qkv_norm_rope.impl_52).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 815 (odml.cache_update.impl_52).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 816 (odml.sdpa_transposed.impl_52).
+VERBOSE: Replacing 32 out of 34 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 822 (odml.short_conv_step.impl_62).
+VERBOSE: Replacing 50 out of 52 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 828 (odml.qkv_norm_rope.impl_53).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 829 (odml.cache_update.impl_53).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 830 (odml.sdpa_transposed.impl_53).
+VERBOSE: Replacing 32 out of 34 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 836 (odml.short_conv_step.impl_63).
+VERBOSE: Replacing 33 out of 33 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 843 (odml.short_conv_step.impl_64).
+VERBOSE: Replacing 33 out of 33 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 849 (odml.short_conv_step.impl_65).
+VERBOSE: Replacing 47 out of 49 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 855 (odml.qkv_norm_rope.impl_54).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 856 (odml.cache_update.impl_54).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 857 (odml.sdpa_transposed.impl_54).
+VERBOSE: Replacing 33 out of 33 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 863 (odml.short_conv_step.impl_66).
+VERBOSE: Replacing 43 out of 45 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 869 (odml.qkv_norm_rope.impl_55).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 870 (odml.cache_update.impl_55).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 871 (odml.sdpa_transposed.impl_55).
+VERBOSE: Replacing 33 out of 33 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 877 (odml.short_conv_step.impl_67).
+VERBOSE: Replacing 47 out of 49 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 883 (odml.qkv_norm_rope.impl_56).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 884 (odml.cache_update.impl_56).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 885 (odml.sdpa_transposed.impl_56).
+VERBOSE: Replacing 33 out of 33 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 891 (odml.short_conv_step.impl_68).
+VERBOSE: Replacing 43 out of 45 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 897 (odml.qkv_norm_rope.impl_57).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 898 (odml.cache_update.impl_57).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 899 (odml.sdpa_transposed.impl_57).
+VERBOSE: Replacing 33 out of 33 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 905 (odml.short_conv_step.impl_69).
+VERBOSE: Replacing 47 out of 49 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 911 (odml.qkv_norm_rope.impl_58).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 912 (odml.cache_update.impl_58).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 913 (odml.sdpa_transposed.impl_58).
+VERBOSE: Replacing 33 out of 33 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 919 (odml.short_conv_step.impl_70).
+VERBOSE: Replacing 43 out of 45 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 925 (odml.qkv_norm_rope.impl_59).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 926 (odml.cache_update.impl_59).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 927 (odml.sdpa_transposed.impl_59).
+VERBOSE: Replacing 33 out of 33 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 933 (odml.short_conv_step.impl_71).
+VERBOSE: Replacing 47 out of 49 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 939 (odml.qkv_norm_rope.impl_60).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 940 (odml.cache_update.impl_60).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 941 (odml.sdpa_transposed.impl_60).
+VERBOSE: Replacing 33 out of 33 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 947 (odml.short_conv_step.impl_72).
+VERBOSE: Replacing 43 out of 45 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 953 (odml.qkv_norm_rope.impl_61).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 954 (odml.cache_update.impl_61).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 955 (odml.sdpa_transposed.impl_61).
+VERBOSE: Replacing 33 out of 33 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 961 (odml.short_conv_step.impl_73).
+VERBOSE: Replacing 47 out of 49 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 967 (odml.qkv_norm_rope.impl_62).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 968 (odml.cache_update.impl_62).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 969 (odml.sdpa_transposed.impl_62).
+VERBOSE: Replacing 33 out of 33 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 975 (odml.short_conv_step.impl_74).
+VERBOSE: Replacing 43 out of 45 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 981 (odml.qkv_norm_rope.impl_63).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 982 (odml.cache_update.impl_63).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 983 (odml.sdpa_transposed.impl_63).
+VERBOSE: Replacing 33 out of 33 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 989 (odml.short_conv_step.impl_75).
+VERBOSE: Replacing 47 out of 49 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 995 (odml.qkv_norm_rope.impl_64).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 996 (odml.cache_update.impl_64).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 997 (odml.sdpa_transposed.impl_64).
+VERBOSE: Replacing 33 out of 33 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 1003 (odml.short_conv_step.impl_76).
+VERBOSE: Replacing 33 out of 33 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 1010 (odml.short_conv_step.impl_77).
+VERBOSE: Replacing 33 out of 33 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 1016 (odml.short_conv_step.impl_78).
+VERBOSE: Replacing 47 out of 49 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 1022 (odml.qkv_norm_rope.impl_65).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 1023 (odml.cache_update.impl_65).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 1024 (odml.sdpa_transposed.impl_65).
+VERBOSE: Replacing 33 out of 33 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 1030 (odml.short_conv_step.impl_79).
+VERBOSE: Replacing 43 out of 45 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 1036 (odml.qkv_norm_rope.impl_66).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 1037 (odml.cache_update.impl_66).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 1038 (odml.sdpa_transposed.impl_66).
+VERBOSE: Replacing 33 out of 33 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 1044 (odml.short_conv_step.impl_80).
+VERBOSE: Replacing 47 out of 49 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 1050 (odml.qkv_norm_rope.impl_67).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 1051 (odml.cache_update.impl_67).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 1052 (odml.sdpa_transposed.impl_67).
+VERBOSE: Replacing 33 out of 33 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 1058 (odml.short_conv_step.impl_81).
+VERBOSE: Replacing 43 out of 45 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 1064 (odml.qkv_norm_rope.impl_68).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 1065 (odml.cache_update.impl_68).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 1066 (odml.sdpa_transposed.impl_68).
+VERBOSE: Replacing 33 out of 33 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 1072 (odml.short_conv_step.impl_82).
+VERBOSE: Replacing 47 out of 49 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 1078 (odml.qkv_norm_rope.impl_69).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 1079 (odml.cache_update.impl_69).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 1080 (odml.sdpa_transposed.impl_69).
+VERBOSE: Replacing 33 out of 33 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 1086 (odml.short_conv_step.impl_83).
+VERBOSE: Replacing 43 out of 45 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 1092 (odml.qkv_norm_rope.impl_70).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 1093 (odml.cache_update.impl_70).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 1094 (odml.sdpa_transposed.impl_70).
+VERBOSE: Replacing 33 out of 33 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 1100 (odml.short_conv_step.impl_84).
+VERBOSE: Replacing 47 out of 49 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 1106 (odml.qkv_norm_rope.impl_71).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 1107 (odml.cache_update.impl_71).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 1108 (odml.sdpa_transposed.impl_71).
+VERBOSE: Replacing 33 out of 33 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 1114 (odml.short_conv_step.impl_85).
+VERBOSE: Replacing 43 out of 45 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 1120 (odml.qkv_norm_rope.impl_72).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 1121 (odml.cache_update.impl_72).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 1122 (odml.sdpa_transposed.impl_72).
+VERBOSE: Replacing 33 out of 33 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 1128 (odml.short_conv_step.impl_86).
+VERBOSE: Replacing 47 out of 49 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 1134 (odml.qkv_norm_rope.impl_73).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 1135 (odml.cache_update.impl_73).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 1136 (odml.sdpa_transposed.impl_73).
+VERBOSE: Replacing 33 out of 33 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 1142 (odml.short_conv_step.impl_87).
+VERBOSE: Replacing 43 out of 45 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 1148 (odml.qkv_norm_rope.impl_74).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 1149 (odml.cache_update.impl_74).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 1150 (odml.sdpa_transposed.impl_74).
+VERBOSE: Replacing 33 out of 33 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 1156 (odml.short_conv_step.impl_88).
+VERBOSE: Replacing 47 out of 49 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 1162 (odml.qkv_norm_rope.impl_75).
+VERBOSE: Replacing 1 out of 3 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 1163 (odml.cache_update.impl_75).
+VERBOSE: Replacing 6 out of 10 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 5 partitions for subgraph 1164 (odml.sdpa_transposed.impl_75).
+VERBOSE: Replacing 33 out of 33 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 1170 (odml.short_conv_step.impl_89).
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x780e090660, name=NpuAccelerator
+INFO: [npu_registry.cc:30] NPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x780e0906c0, name=GPU WebGPU
+VERBOSE: [tensor_buffer_registry.cc:54] Custom tensor buffer handler is registered for buffer type WebGpuBuffer
+VERBOSE: [tensor_buffer_registry.cc:54] Custom tensor buffer handler is registered for buffer type WebGpuBufferFp16
+VERBOSE: [tensor_buffer_registry.cc:54] Custom tensor buffer handler is registered for buffer type WebGpuTexture
+VERBOSE: [tensor_buffer_registry.cc:54] Custom tensor buffer handler is registered for buffer type WebGpuTextureFp16
+VERBOSE: [tensor_buffer_registry.cc:54] Custom tensor buffer handler is registered for buffer type WebGpuImageBuffer
+VERBOSE: [tensor_buffer_registry.cc:54] Custom tensor buffer handler is registered for buffer type WebGpuImageBufferFp16
+VERBOSE: [tensor_buffer_registry.cc:54] Custom tensor buffer handler is registered for buffer type WebGpuBufferPacked
+INFO: [gpu_registry.cc:121] Statically linked GPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x780e090720, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x780e090780, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+W0000 00:00:1798049151.739796 -2135462560 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+W0000 00:00:1798049151.739804 -2135462560 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1798049151.739807 -2135462560 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1798049151.739809 -2135462560 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+I0000 00:00:1798049151.739865 -2135462560 session_advanced.cc:104] Benchmark has num_prefill_tokens > 0; forcing apply_prompt_template_in_session to false.
+VERBOSE: Replacing 1382 out of 1523 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 47 partitions for subgraph 3 (prefill_16).
+VERBOSE: Replacing 1347 out of 1451 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 46 partitions for subgraph 6 (decode).
+I0000 00:00:1798049153.131890 -2135459485 llm_litert_compiled_model_executor.cc:2359] Sampler handles decode input: false (can_handle_input=false, decode_takes_tokens=true, speculative_decoding_off=true, local_mask_ok=true)
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x7805e9af40, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x7805e9aee0, name=YNNPackAccelerator
+----- Results -----
+Prefill speed:        22.22 tokens/s
+Decode speed:         10.38 tokens/s
+Init time:            5.1731 s
+Time to first token:  0.8166 s
+Init to first token:  6.5653 s
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x780e090780, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x780e090720, name=YNNPackAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x780e0906c0, name=GPU WebGPU
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x780e090660, name=NpuAccelerator

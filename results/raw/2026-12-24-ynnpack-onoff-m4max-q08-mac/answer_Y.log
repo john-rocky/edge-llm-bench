@@ -1,0 +1,128 @@
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc Float to integer conversion is not supported
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc Float to integer conversion is not supported
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc Float to integer conversion is not supported
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc Float to integer conversion is not supported
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc Float to integer conversion is not supported
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc Float to integer conversion is not supported
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc Float to integer conversion is not supported
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc Float to integer conversion is not supported
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc Float to integer conversion is not supported
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc Float to integer conversion is not supported
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/elementwise.cc:44 IsTensorSupported(input) was not true.
+ERROR: third_party/tensorflow/lite/delegates/ynnpack/copy.cc:336 IsTensorSupported(input) was not true.
+1. **Real-time, offline data synchronization**
+   A cloud model cannot sync data because it requires a constant internet connection to fetch and store information, whereas a phone's local AI engine can process and store data entirely within the device's memory without needing an external server.
+
+2. **Instant, local video analysis**
+   Cloud models are limited by latency and bandwidth, often requiring a delay of seconds or minutes to process a video file, while a phone's on-device AI can analyze video frames in real-time with millisecond-level accuracy.
+
+3. **Context-aware, localized content filtering**
+   Cloud models often default to a global set of filters that may not align with the user's specific cultural, regional, or language preferences, whereas a phone's local AI can apply highly personalized filters based on the user's immediate environment and habits.
+
+4. **Dynamic, adaptive content generation**
+   Cloud models are static and cannot adapt to changing user needs or preferences in real-time, while a phone's AI can generate new content, adjust the tone of a message, or create a personalized story based on the user's current mood and interests.
+
+5. **Secure, encrypted data storage**
+   Cloud models rely on public cloud storage, which exposes data to potential breaches and requires the user to manually manage encryption keys, whereas a phone stores data in its secure, tamper-proof hardware and uses built-in encryption protocols.
+
+6. **Automatic, proactive security updates**
+   Cloud models do not have the capability to automatically update their internal security patches or software signatures, whereas a phone's AI can proactively scan for vulnerabilities and update its operating system and security software itself.
+
+7. **Real-time, low-latency voice synthesis**
+   Cloud models are constrained by their processing power and bandwidth, making it impossible to synthesize a voice in real-time without significant latency, while a phone's AI can generate high-quality, natural-sounding speech directly from the microphone with minimal delay.
+
+8. **Local, privacy-focused data retention**
+   Cloud models retain data indefinitely, which can lead to long-term privacy risks, whereas a phone's AI can automatically delete or anonymize personal data once it has been processed or stored for a specific, limited duration.
+
+9. **Contextual, multi-modal interaction**
+   Cloud models are generally single-modal, meaning they cannot understand or interact with images, text, or gestures simultaneously, whereas a phone's AI can process all three modalities (text, image, voice) together to understand the user's intent.
+
+10. **Automatic, adaptive content moderation**
+    Cloud models cannot automatically detect and remove malicious content or inappropriate language in real-time, while a phone's AI can continuously monitor the user's input stream and remove harmful content as it goes.
+
+11. **Local, hardware-based security**
+    Cloud models are vulnerable to hardware attacks and do not have the capability to encrypt data at rest, whereas a phone's AI operates entirely within the secure, encrypted hardware of the device itself.
+
+12. **Real-time, predictive analytics**
+    Cloud models are static and cannot predict future events or trends based on past data, whereas a phone's AI can analyze historical data to predict user behavior, suggest content, or identify potential security threats before they occur.
+
+13. **Local, offline-first capabilities**
+    Cloud models require

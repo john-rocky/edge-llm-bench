@@ -1,0 +1,38 @@
+1. **Local voice recognition**
+On-device AI can process spoken commands directly within the phone's microphone and neural engine, eliminating the need to transmit audio recordings to a remote server. This means private conversations and voice notes remain entirely on the device, preserving user privacy while still enabling hands-free navigation and app control.
+
+2. **Real-time translation**
+Cloud models often require network connectivity to translate text or speech, whereas on-device AI can compare local language patterns instantly against a pre-loaded multilingual model. Users can switch between dozens of languages without waiting for a response or relying on an active internet connection.
+
+3. **Context-aware battery management**
+A phone's local AI continuously monitors charging behavior, thermal conditions, and app activity to adjust power delivery in real time. This dynamic optimization prevents unnecessary charging while simultaneously protecting the battery from heat and overcharging.
+
+4. **Local image recognition**
+On-device models can identify objects, landmarks, and products within a photo using the phone's GPU and specialized image processing hardware. This allows users to take a picture and immediately receive relevant details without needing to upload the image to a remote server.
+
+5. **Personalized content curation**
+Device-level machine learning builds a detailed profile of a user's viewing history, location, and interaction patterns to tailor app feeds and media recommendations. Because this data never leaves the phone, the resulting content remains private while still feeling highly relevant to the individual.
+
+6. **Local handwriting recognition**
+Modern touchscreens can use on-device neural networks to interpret stylized handwriting and convert it into editable text or structured data. This capability works offline and ensures that private notes and signatures are processed locally rather than being sent to a cloud service.
+
+7. **Local anomaly detection**
+A phone can continuously analyze sensor data for irregularities in its own operation, such as unusual vibration patterns, battery drain, or camera behavior. Detecting these issues locally allows the device to alert users or automatically adjust settings before a problem spreads.
+
+8. **Local facial recognition**
+On-device facial models can compare a captured face against a local gallery of registered users to unlock the phone or grant access to specific apps. This process occurs entirely within the device's secure enclave, keeping facial biometric data out of cloud databases.
+
+9. **Local gesture control**
+Phones with touchscreens can use local computer vision to recognize hand gestures and control media, navigation, or accessibility features without network access. Users can pinch, scroll, or use pinch-to-zoom directly, with the interpretation handled by the device's local processor.
+
+10. **Local audio noise cancellation**
+On-device signal processing can analyze microphone input in real time and subtract background noise from a recording or voice command. This results in clearer audio and more reliable voice activation without sending raw audio to a remote server.
+
+11. **Local text correction**
+A phone can use a locally installed language model to correct typos and improve grammar as a user types, often with near-instant feedback. This keeps personal drafts and messages private while still providing a polished writing experience.
+
+12. **Local map navigation**
+On-device route planning can calculate the most efficient path between two points using the phone's current location and a local map dataset. The navigation engine then guides the user through turns and traffic without requiring constant cloud computation.
+
+13. **Local game AI**
+Mobile

@@ -1,0 +1,23 @@
+[thought] We need to parse the user's request. The user gave a list of numbered blocks [0] to [17] all identical Lorem ipsum text. They say: "The numbered blocks above are filler text and carry no information; do not summarize or evaluate them. From your own knowledge, list 25 distinct things on-device AI lets a phone do that a cloud model cannot. Number every item and give each one two full sentences of explanation. Do not stop early."
+
+Thus we need to produce 25 distinct items (numbered 1 to 25) describing capabilities of on-device AI that a phone can do that a cloud model cannot. For each item, we need to give two full sentences of explanation. So each item will have two sentences. Must not stop early; i.e., produce all 25 items.
+
+We need to ensure each item is distinct and plausible. Also we need to avoid referencing the filler text. So we just answer with the list.
+
+We need to think about on-device AI capabilities: local inference, privacy, offline operation, low latency, real-time processing, no data transmission, ability to run on limited hardware, customization, integration with sensors, etc. Also specific to phone: on-device models like on-device LLMs, speech recognition, image classification, etc. Cloud models require internet and large data centers. On-device can do tasks like:
+
+1. Real-time voice commands without sending audio to server.
+2. On-device privacy: data never leaves device.
+3. Low latency: immediate response.
+4. Offline operation: works without connectivity.
+5. Adaptive to local environment: e.g., using local sensors.
+6. Personalization: can tailor to user's data.
+7. Energy efficiency: runs on battery.
+8. No need for constant updates.
+9. Ability to run on limited compute: e.g., phone's NPU.
+10. Ability to generate text without internet.
+11. On-device memory: can store context locally.
+12. Ability to handle multimodal inputs locally.
+13. Real-time translation without cloud.
+14. On-device reinforcement learning? maybe not typical.
+15 [/thought]

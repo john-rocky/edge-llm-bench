@@ -1,0 +1,19 @@
+1. On-device AI can run continuous background sensing and always-on detection (e.g., wake-word or motion activation) without keeping a network connection alive, because the model and its inference run locally on the phone's own neural engine and sensors.
+
+2. On-device AI can process sensitive data such as voicemail transcripts, photos, and location history entirely locally, which a cloud model cannot do by default because cloud inference requires sending that data to external servers.
+
+3. On-device AI can perform real-time translation of spoken language in a conversation by continuously analyzing audio on the device and updating translations as the user speaks, whereas a cloud model would introduce latency and privacy risks.
+
+4. On-device AI can enable live, offline photo organization and search by analyzing images locally and matching them to the user's own metadata, which a cloud-only model cannot do without uploading every image.
+
+5. On-device AI can support instant on-device generation or manipulation of text, images, or code in a private loop, because the computation never leaves the device and does not depend on external API availability.
+
+6. On-device AI can adapt to the user's personal typing, language, and habits over time by fine-tuning or updating local models, which a cloud model cannot do without sending user data and without the cloud maintaining a private, per-user model.
+
+7. On-device AI can perform low-latency gesture, voice, and camera input handling directly from sensor streams, because it can read hardware directly and run inference at millisecond scale without network round trips.
+
+8. On-device AI can enforce strict privacy and security by keeping credentials, keys, and raw inputs local, which a cloud model cannot guarantee because the data and model execution are external.
+
+9. On-device AI can operate fully offline after initial setup, providing useful functionality without connectivity, whereas a cloud model cannot function at all without network access.
+
+10. On-device AI can run continuously in the background for tasks like notification triage, spam detection, and battery-aware optimization by using local sensors and

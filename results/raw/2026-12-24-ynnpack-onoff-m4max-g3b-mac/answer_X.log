@@ -1,0 +1,49 @@
+[thought] We need to produce a response that lists 25 distinct things on-device AI lets a phone do that a cloud model cannot. Must number every item and give each one two full sentences of explanation. No extra text. Must not summarize filler text. Must not stop early. Must obey instruction: "Do not stop early." So we need exactly 25 items, each item numbered, each with two sentences of explanation. Likely format:
+
+1. ... sentence1. sentence2.
+2. ... sentence1. sentence2.
+...
+
+Make sure each item has exactly two sentences (i.e., two sentences of explanation). Could be more than two? Usually they want exactly two sentences per item. We'll produce each item with two sentences, each ending with period.
+
+We need to ensure each item is distinct and relevant: on-device AI capabilities that cloud model cannot (e.g., privacy, latency, offline, real-time, no network, local processing, no data leakage, etc.)
+
+We'll list 25 items, numbered 1-25.
+
+Each item: "1. ..." then two sentences describing the capability.
+
+Make sure each item's explanation is exactly two sentences. Avoid extra sentences like "Here is item 1." Must just have the two sentences.
+
+We'll write like:
+
+1. On-device AI can process images without sending data to the server, ensuring privacy and immediate response. This allows the phone to perform tasks like face detection or object labeling instantly, without network delay.
+
+But that's two sentences? Actually that's two sentences? "On-device AI can process images without sending data to the server, ensuring privacy and immediate response." That's one sentence? It's a long sentence but counts as one. Then second sentence: "This allows the phone to perform tasks like face detection or object labeling instantly, without network delay." That's two sentences total. Good.
+
+We must be careful: each item must have exactly two sentences. Use period at end of each sentence.
+
+We'll produce each item with two sentences, each ending with period.
+
+Let's craft 25 distinct capabilities.
+
+We'll number them 1 through 25.
+
+Make sure each item's sentences are clear and not ambiguous.
+
+We'll avoid extra periods inside sentences. Use simple sentences.
+
+We'll write:
+
+1. On-device AI can analyze photos locally, keeping the image data private and avoiding network latency. This enables the phone to recognize faces or draw text overlays immediately, even without connectivity.
+
+But that's two sentences? Actually first sentence: "On-device AI can analyze photos locally, keeping the image data private and avoiding network latency." That's one sentence (though long). Then second sentence: "This enables the phone to recognize faces or draw text overlays immediately, even without connectivity." That's two sentences total. Good.
+
+But we must ensure each item has exactly two sentences. So each item will have two sentences, each ending with period.
+
+We'll write each item as:
+
+1. Sentence1. Sentence2.
+
+Make sure no extra periods inside sentences. Use simple phrasing.
+
+Let's design 25 items [/thought]

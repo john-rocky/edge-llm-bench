@@ -1,0 +1,654 @@
+Benchmarking model: MiniCPM5-15B-A2.5B_gpu.litertlm (MiniCPM5-15B-A2.5B_gpu.litertlm)
+Backend                    : gpu
+Number of tokens in prefill: 16
+Number of tokens in decode : 8
+Prompt                     : Read the following passages and summarize the main ideas.
+
+At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. At the beginning of spring, the town library opened its garden to readers. Volunteers planted herbs along the path, repaired the benches, and placed a small table near the entrance for exchanging books. Visitors discussed history, science, music, and the changing seasons. Each afternoon the librarian recorded the weather and the number of books borrowed. The records helped the town plan future events and understand which activities were popular with families. In the evening, sunlight moved across the brick walls and the garden grew quiet. 
+Max number of tokens       : 2048
+Cache                      : no
+Speculative decoding       : auto
+Running iteration 1 of 1..
+W0000 00:00:1798055294.636559 -2132331493 c_api_internal.h:86] Failed to get backend config for wait_for_weight_uploads: INVALID_ARGUMENT: Backend config is not valid. Expected type: N6litert2lm16GpuArtisanConfigEbut got: N6litert2lm9GpuConfigE
+=== Source Location Trace: ===
+./third_party/odml/litert_lm/runtime/executor/llm_executor_settings.h:549
+W0000 00:00:1798055294.636578 -2132331493 c_api_internal.h:86] Failed to get backend config for use_ringbuffers_local_attention: INVALID_ARGUMENT: Backend config is not valid. Expected type: N6litert2lm16GpuArtisanConfigEbut got: N6litert2lm9GpuConfigE
+=== Source Location Trace: ===
+./third_party/odml/litert_lm/runtime/executor/llm_executor_settings.h:549
+W0000 00:00:1798055294.636787 -2132331493 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+W0000 00:00:1798055294.636795 -2132331493 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1798055294.636795 -2132331360 litert_lm_loader.cc:438] Section not found: SP_Tokenizer (tf_lite_prefill_decode)
+W0000 00:00:1798055294.636800 -2132331493 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1798055294.636812 -2132331360 litert_lm_loader.cc:438] Section not found: SP_Tokenizer
+W0000 00:00:1798055294.636818 -2132331493 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1798055294.636826 -2132331360 litert_lm_loader.cc:438] Section not found: HF_Tokenizer_Zlib (tf_lite_prefill_decode)
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x7cd16a4a20, name=GPU WebGPU
+VERBOSE: [tensor_buffer_registry.cc:54] Custom tensor buffer handler is registered for buffer type WebGpuBuffer
+VERBOSE: [tensor_buffer_registry.cc:54] Custom tensor buffer handler is registered for buffer type WebGpuBufferFp16
+VERBOSE: [tensor_buffer_registry.cc:54] Custom tensor buffer handler is registered for buffer type WebGpuTexture
+VERBOSE: [tensor_buffer_registry.cc:54] Custom tensor buffer handler is registered for buffer type WebGpuTextureFp16
+VERBOSE: [tensor_buffer_registry.cc:54] Custom tensor buffer handler is registered for buffer type WebGpuImageBuffer
+VERBOSE: [tensor_buffer_registry.cc:54] Custom tensor buffer handler is registered for buffer type WebGpuImageBufferFp16
+VERBOSE: [tensor_buffer_registry.cc:54] Custom tensor buffer handler is registered for buffer type WebGpuBufferPacked
+INFO: [gpu_registry.cc:121] Statically linked GPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x7cd16a4b40, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x7cd16a4ba0, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+W0000 00:00:1798055294.709677 -2132331493 litert_lm_loader.cc:438] Section not found: ExecutorMetadataProto
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+VERBOSE: [ml_drift_delegate_create.cc:105] User provided gpu options found.
+INFO: [delegate_webgpu.cc:369] Create WebGPU environment (use_low_power=0, enable_host_mapped_pointer=1)
+I0000 00:00:1798055294.731950 -2132331493 environment.cc:565] Selected adapter: Apple M4 Max, arch=metal-3, vendor=apple, backend=Metal, adapterType=Integrated GPU
+INFO: [delegate_webgpu.cc:390] Created a WebGPU environment.
+INFO: [environment.cc:47] Adding options to the existing LiteRT environment
+INFO: [gpu_environment.cc:516] Failed to create OpenCL context.
+INFO: [gpu_environment.cc:485] Created default Metal device.
+INFO: [gpu_environment.h:174] Created LiteRT GpuEnvironment.
+INFO: [environment.cc:47] Adding options to the existing LiteRT environment
+I0000 00:00:1798055294.755037 -2132331493 delegate_webgpu.cc:809] # of threads to upload weights = 8
+I0000 00:00:1798055294.755108 -2132331493 delegate_webgpu.cc:817] # of threads to compile kernels = 4
+VERBOSE: Replacing 1293 out of 1293 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 0 (prefill_128).
+I0000 00:00:1798055301.035342 -2132331493 delegate_kernel.cc:455] Total 57 external tensors are used for delegate inputs and outputs
+I0000 00:00:1798055301.035370 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1223 out of 1223 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 1 (decode).
+I0000 00:00:1798055301.613686 -2132331493 delegate_kernel.cc:455] Total 58 external tensors are used for delegate inputs and outputs
+I0000 00:00:1798055301.613716 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 115 (odml.runtime_bmm.impl_0).
+I0000 00:00:1798055301.712196 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 116 (odml.runtime_bmm.impl_1).
+I0000 00:00:1798055301.713193 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 118 (odml.runtime_bmm.impl_2).
+I0000 00:00:1798055301.713670 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 119 (odml.runtime_bmm.impl_3).
+I0000 00:00:1798055301.714139 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 121 (odml.runtime_bmm.impl_4).
+I0000 00:00:1798055301.714410 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 122 (odml.runtime_bmm.impl_5).
+I0000 00:00:1798055301.714778 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 124 (odml.runtime_bmm.impl_6).
+I0000 00:00:1798055301.715008 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 125 (odml.runtime_bmm.impl_7).
+I0000 00:00:1798055301.715357 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 127 (odml.runtime_bmm.impl_8).
+I0000 00:00:1798055301.715584 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 128 (odml.runtime_bmm.impl_9).
+I0000 00:00:1798055301.715973 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 130 (odml.runtime_bmm.impl_10).
+I0000 00:00:1798055301.716224 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 131 (odml.runtime_bmm.impl_11).
+I0000 00:00:1798055301.716786 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 133 (odml.runtime_bmm.impl_12).
+I0000 00:00:1798055301.717183 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 134 (odml.runtime_bmm.impl_13).
+I0000 00:00:1798055301.717688 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 136 (odml.runtime_bmm.impl_14).
+I0000 00:00:1798055301.717986 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 137 (odml.runtime_bmm.impl_15).
+I0000 00:00:1798055301.718435 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 139 (odml.runtime_bmm.impl_16).
+I0000 00:00:1798055301.718706 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 140 (odml.runtime_bmm.impl_17).
+I0000 00:00:1798055301.719124 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 142 (odml.runtime_bmm.impl_18).
+I0000 00:00:1798055301.719384 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 143 (odml.runtime_bmm.impl_19).
+I0000 00:00:1798055301.719779 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 145 (odml.runtime_bmm.impl_20).
+I0000 00:00:1798055301.720065 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 146 (odml.runtime_bmm.impl_21).
+I0000 00:00:1798055301.720466 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 148 (odml.runtime_bmm.impl_22).
+I0000 00:00:1798055301.720718 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 149 (odml.runtime_bmm.impl_23).
+I0000 00:00:1798055301.721107 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 151 (odml.runtime_bmm.impl_24).
+I0000 00:00:1798055301.721362 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 152 (odml.runtime_bmm.impl_25).
+I0000 00:00:1798055301.721749 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 154 (odml.runtime_bmm.impl_26).
+I0000 00:00:1798055301.722008 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 155 (odml.runtime_bmm.impl_27).
+I0000 00:00:1798055301.722400 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 157 (odml.runtime_bmm.impl_28).
+I0000 00:00:1798055301.722658 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 158 (odml.runtime_bmm.impl_29).
+I0000 00:00:1798055301.723064 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 160 (odml.runtime_bmm.impl_30).
+I0000 00:00:1798055301.723318 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 161 (odml.runtime_bmm.impl_31).
+I0000 00:00:1798055301.723717 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 163 (odml.runtime_bmm.impl_32).
+I0000 00:00:1798055301.723970 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 164 (odml.runtime_bmm.impl_33).
+I0000 00:00:1798055301.724358 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 166 (odml.runtime_bmm.impl_34).
+I0000 00:00:1798055301.724609 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 167 (odml.runtime_bmm.impl_35).
+I0000 00:00:1798055301.724993 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 169 (odml.runtime_bmm.impl_36).
+I0000 00:00:1798055301.725238 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 170 (odml.runtime_bmm.impl_37).
+I0000 00:00:1798055301.725624 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 172 (odml.runtime_bmm.impl_38).
+I0000 00:00:1798055301.725886 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 173 (odml.runtime_bmm.impl_39).
+I0000 00:00:1798055301.726273 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 175 (odml.runtime_bmm.impl_40).
+I0000 00:00:1798055301.726527 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 176 (odml.runtime_bmm.impl_41).
+I0000 00:00:1798055301.726918 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 178 (odml.runtime_bmm.impl_42).
+I0000 00:00:1798055301.727171 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 179 (odml.runtime_bmm.impl_43).
+I0000 00:00:1798055301.727561 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 181 (odml.runtime_bmm.impl_44).
+I0000 00:00:1798055301.727821 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 182 (odml.runtime_bmm.impl_45).
+I0000 00:00:1798055301.728211 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 184 (odml.runtime_bmm.impl_46).
+I0000 00:00:1798055301.728470 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 185 (odml.runtime_bmm.impl_47).
+I0000 00:00:1798055301.729042 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 187 (odml.runtime_bmm.impl_48).
+I0000 00:00:1798055301.729397 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 188 (odml.runtime_bmm.impl_49).
+I0000 00:00:1798055301.729845 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 190 (odml.runtime_bmm.impl_50).
+I0000 00:00:1798055301.730104 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 191 (odml.runtime_bmm.impl_51).
+I0000 00:00:1798055301.730470 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 193 (odml.runtime_bmm.impl_52).
+I0000 00:00:1798055301.730696 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 194 (odml.runtime_bmm.impl_53).
+I0000 00:00:1798055301.731041 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 197 (odml.runtime_bmm.impl_54).
+I0000 00:00:1798055301.731267 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 198 (odml.runtime_bmm.impl_55).
+I0000 00:00:1798055301.731760 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 200 (odml.runtime_bmm.impl_56).
+I0000 00:00:1798055301.732265 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 201 (odml.runtime_bmm.impl_57).
+I0000 00:00:1798055301.732524 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 203 (odml.runtime_bmm.impl_58).
+I0000 00:00:1798055301.732767 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 204 (odml.runtime_bmm.impl_59).
+I0000 00:00:1798055301.732999 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 206 (odml.runtime_bmm.impl_60).
+I0000 00:00:1798055301.733248 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 207 (odml.runtime_bmm.impl_61).
+I0000 00:00:1798055301.733503 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 209 (odml.runtime_bmm.impl_62).
+I0000 00:00:1798055301.733774 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 210 (odml.runtime_bmm.impl_63).
+I0000 00:00:1798055301.734012 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 212 (odml.runtime_bmm.impl_64).
+I0000 00:00:1798055301.734261 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 213 (odml.runtime_bmm.impl_65).
+I0000 00:00:1798055301.734504 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 215 (odml.runtime_bmm.impl_66).
+I0000 00:00:1798055301.734750 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 216 (odml.runtime_bmm.impl_67).
+I0000 00:00:1798055301.734993 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 218 (odml.runtime_bmm.impl_68).
+I0000 00:00:1798055301.735243 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 219 (odml.runtime_bmm.impl_69).
+I0000 00:00:1798055301.735507 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 221 (odml.runtime_bmm.impl_70).
+I0000 00:00:1798055301.735758 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 222 (odml.runtime_bmm.impl_71).
+I0000 00:00:1798055301.735984 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 224 (odml.runtime_bmm.impl_72).
+I0000 00:00:1798055301.736225 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 225 (odml.runtime_bmm.impl_73).
+I0000 00:00:1798055301.736443 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 227 (odml.runtime_bmm.impl_74).
+I0000 00:00:1798055301.736655 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 228 (odml.runtime_bmm.impl_75).
+I0000 00:00:1798055301.736867 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 230 (odml.runtime_bmm.impl_76).
+I0000 00:00:1798055301.737074 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 231 (odml.runtime_bmm.impl_77).
+I0000 00:00:1798055301.737283 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 233 (odml.runtime_bmm.impl_78).
+I0000 00:00:1798055301.737500 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 234 (odml.runtime_bmm.impl_79).
+I0000 00:00:1798055301.737708 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 236 (odml.runtime_bmm.impl_80).
+I0000 00:00:1798055301.737938 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 237 (odml.runtime_bmm.impl_81).
+I0000 00:00:1798055301.738154 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 239 (odml.runtime_bmm.impl_82).
+I0000 00:00:1798055301.738366 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 240 (odml.runtime_bmm.impl_83).
+I0000 00:00:1798055301.738571 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 242 (odml.runtime_bmm.impl_84).
+I0000 00:00:1798055301.738942 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 243 (odml.runtime_bmm.impl_85).
+I0000 00:00:1798055301.739224 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 245 (odml.runtime_bmm.impl_86).
+I0000 00:00:1798055301.739488 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 246 (odml.runtime_bmm.impl_87).
+I0000 00:00:1798055301.739757 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 248 (odml.runtime_bmm.impl_88).
+I0000 00:00:1798055301.740004 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 249 (odml.runtime_bmm.impl_89).
+I0000 00:00:1798055301.740253 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 251 (odml.runtime_bmm.impl_90).
+I0000 00:00:1798055301.740503 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 252 (odml.runtime_bmm.impl_91).
+I0000 00:00:1798055301.740744 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 254 (odml.runtime_bmm.impl_92).
+I0000 00:00:1798055301.740987 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 255 (odml.runtime_bmm.impl_93).
+I0000 00:00:1798055301.741229 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 257 (odml.runtime_bmm.impl_94).
+I0000 00:00:1798055301.741470 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 258 (odml.runtime_bmm.impl_95).
+I0000 00:00:1798055301.741714 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 260 (odml.runtime_bmm.impl_96).
+I0000 00:00:1798055301.741963 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 261 (odml.runtime_bmm.impl_97).
+I0000 00:00:1798055301.742200 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 263 (odml.runtime_bmm.impl_98).
+I0000 00:00:1798055301.742440 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 264 (odml.runtime_bmm.impl_99).
+I0000 00:00:1798055301.742679 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 266 (odml.runtime_bmm.impl_100).
+I0000 00:00:1798055301.742913 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 267 (odml.runtime_bmm.impl_101).
+I0000 00:00:1798055301.743161 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 269 (odml.runtime_bmm.impl_102).
+I0000 00:00:1798055301.743409 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 270 (odml.runtime_bmm.impl_103).
+I0000 00:00:1798055301.743652 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 272 (odml.runtime_bmm.impl_104).
+I0000 00:00:1798055301.743893 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 273 (odml.runtime_bmm.impl_105).
+I0000 00:00:1798055301.744166 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 275 (odml.runtime_bmm.impl_106).
+I0000 00:00:1798055301.744406 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 276 (odml.runtime_bmm.impl_107).
+I0000 00:00:1798055301.744647 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 278 (odml.runtime_bmm.impl_108).
+I0000 00:00:1798055301.744885 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 279 (odml.runtime_bmm.impl_109).
+I0000 00:00:1798055301.745121 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1293 out of 1293 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 280 (prefill_1024).
+I0000 00:00:1798055301.752542 -2132331493 delegate_kernel.cc:455] Total 57 external tensors are used for delegate inputs and outputs
+I0000 00:00:1798055301.752550 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 283 (odml.runtime_bmm.impl_110).
+I0000 00:00:1798055301.916701 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 284 (odml.runtime_bmm.impl_111).
+I0000 00:00:1798055301.917303 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 288 (odml.runtime_bmm.impl_112).
+I0000 00:00:1798055301.917779 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 289 (odml.runtime_bmm.impl_113).
+I0000 00:00:1798055301.918251 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 293 (odml.runtime_bmm.impl_114).
+I0000 00:00:1798055301.918668 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 294 (odml.runtime_bmm.impl_115).
+I0000 00:00:1798055301.919075 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 298 (odml.runtime_bmm.impl_116).
+I0000 00:00:1798055301.919477 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 299 (odml.runtime_bmm.impl_117).
+I0000 00:00:1798055301.919872 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 303 (odml.runtime_bmm.impl_118).
+I0000 00:00:1798055301.920278 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 304 (odml.runtime_bmm.impl_119).
+I0000 00:00:1798055301.920673 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 308 (odml.runtime_bmm.impl_120).
+I0000 00:00:1798055301.921067 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 309 (odml.runtime_bmm.impl_121).
+I0000 00:00:1798055301.921458 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 313 (odml.runtime_bmm.impl_122).
+I0000 00:00:1798055301.921860 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 314 (odml.runtime_bmm.impl_123).
+I0000 00:00:1798055301.925072 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 318 (odml.runtime_bmm.impl_124).
+I0000 00:00:1798055301.926492 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 319 (odml.runtime_bmm.impl_125).
+I0000 00:00:1798055301.927854 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 323 (odml.runtime_bmm.impl_126).
+I0000 00:00:1798055301.928958 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 324 (odml.runtime_bmm.impl_127).
+I0000 00:00:1798055301.929540 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 328 (odml.runtime_bmm.impl_128).
+I0000 00:00:1798055301.930020 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 329 (odml.runtime_bmm.impl_129).
+I0000 00:00:1798055301.930450 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 333 (odml.runtime_bmm.impl_130).
+I0000 00:00:1798055301.930860 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 334 (odml.runtime_bmm.impl_131).
+I0000 00:00:1798055301.931258 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 338 (odml.runtime_bmm.impl_132).
+I0000 00:00:1798055301.931661 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 339 (odml.runtime_bmm.impl_133).
+I0000 00:00:1798055301.932056 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 343 (odml.runtime_bmm.impl_134).
+I0000 00:00:1798055301.932465 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 344 (odml.runtime_bmm.impl_135).
+I0000 00:00:1798055301.932855 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 348 (odml.runtime_bmm.impl_136).
+I0000 00:00:1798055301.933288 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 349 (odml.runtime_bmm.impl_137).
+I0000 00:00:1798055301.933700 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 353 (odml.runtime_bmm.impl_138).
+I0000 00:00:1798055301.934100 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 354 (odml.runtime_bmm.impl_139).
+I0000 00:00:1798055301.934499 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 358 (odml.runtime_bmm.impl_140).
+I0000 00:00:1798055301.934891 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 359 (odml.runtime_bmm.impl_141).
+I0000 00:00:1798055301.935285 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 363 (odml.runtime_bmm.impl_142).
+I0000 00:00:1798055301.935685 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 364 (odml.runtime_bmm.impl_143).
+I0000 00:00:1798055301.936081 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 368 (odml.runtime_bmm.impl_144).
+I0000 00:00:1798055301.936468 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 369 (odml.runtime_bmm.impl_145).
+I0000 00:00:1798055301.936856 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 373 (odml.runtime_bmm.impl_146).
+I0000 00:00:1798055301.937245 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 374 (odml.runtime_bmm.impl_147).
+I0000 00:00:1798055301.937656 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 378 (odml.runtime_bmm.impl_148).
+I0000 00:00:1798055301.938043 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 379 (odml.runtime_bmm.impl_149).
+I0000 00:00:1798055301.938433 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 383 (odml.runtime_bmm.impl_150).
+I0000 00:00:1798055301.938829 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 384 (odml.runtime_bmm.impl_151).
+I0000 00:00:1798055301.939221 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 388 (odml.runtime_bmm.impl_152).
+I0000 00:00:1798055301.939621 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 389 (odml.runtime_bmm.impl_153).
+I0000 00:00:1798055301.940023 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 393 (odml.runtime_bmm.impl_154).
+I0000 00:00:1798055301.940422 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 394 (odml.runtime_bmm.impl_155).
+I0000 00:00:1798055301.940813 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 398 (odml.runtime_bmm.impl_156).
+I0000 00:00:1798055301.941203 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 399 (odml.runtime_bmm.impl_157).
+I0000 00:00:1798055301.941604 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 403 (odml.runtime_bmm.impl_158).
+I0000 00:00:1798055301.942008 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 404 (odml.runtime_bmm.impl_159).
+I0000 00:00:1798055301.942443 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 408 (odml.runtime_bmm.impl_160).
+I0000 00:00:1798055301.942853 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 409 (odml.runtime_bmm.impl_161).
+I0000 00:00:1798055301.943262 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 413 (odml.runtime_bmm.impl_162).
+I0000 00:00:1798055301.943667 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (LITERT_WEBGPU) node, yielding 1 partitions for subgraph 414 (odml.runtime_bmm.impl_163).
+I0000 00:00:1798055301.944400 -2132331493 delegate_kernel.cc:1244] Initializing WebGPU-based API from graph.
+W0000 00:00:1798055301.946288 -2132331493 litert_lm_loader.cc:438] Section not found: ExecutorMetadataProto
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+VERBOSE: Replacing 1 out of 4 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 0 (decode_embedder).
+VERBOSE: Replacing 1 out of 4 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 2 partitions for subgraph 1 (prefill_embedder_128).
+W0000 00:00:1798055301.981096 -2132331493 embedding_lookup_text.cc:445] No signature key was provided. The Embedding model is expected to have exactly one signature but got 2. Using the first signature: decode_embedder
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x7cd4ffc660, name=NpuAccelerator
+INFO: [npu_registry.cc:30] NPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x7cd4ffc540, name=GPU WebGPU
+VERBOSE: [tensor_buffer_registry.cc:54] Custom tensor buffer handler is registered for buffer type WebGpuBuffer
+VERBOSE: [tensor_buffer_registry.cc:54] Custom tensor buffer handler is registered for buffer type WebGpuBufferFp16
+VERBOSE: [tensor_buffer_registry.cc:54] Custom tensor buffer handler is registered for buffer type WebGpuTexture
+VERBOSE: [tensor_buffer_registry.cc:54] Custom tensor buffer handler is registered for buffer type WebGpuTextureFp16
+VERBOSE: [tensor_buffer_registry.cc:54] Custom tensor buffer handler is registered for buffer type WebGpuImageBuffer
+VERBOSE: [tensor_buffer_registry.cc:54] Custom tensor buffer handler is registered for buffer type WebGpuImageBufferFp16
+VERBOSE: [tensor_buffer_registry.cc:54] Custom tensor buffer handler is registered for buffer type WebGpuBufferPacked
+INFO: [gpu_registry.cc:121] Statically linked GPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x7cd4ffc600, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0x7cd4ffc5a0, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+W0000 00:00:1798055301.986581 -2132331493 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+W0000 00:00:1798055301.986592 -2132331493 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1798055301.986597 -2132331493 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1798055301.986601 -2132331493 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+I0000 00:00:1798055301.986666 -2132331493 session_advanced.cc:104] Benchmark has num_prefill_tokens > 0; forcing apply_prompt_template_in_session to false.
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_18`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_20`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_23`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_21`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_3`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_19`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_27`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_14`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_1`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_2`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_7`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_9`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_15`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_27`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_4`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_19`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_2`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_8`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_14`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_1`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_10`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_0`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_20`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_4`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_0`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_22`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_26`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_11`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_17`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_3`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_6`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_9`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_25`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_16`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_18`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_26`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_5`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_12`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_21`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_25`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_23`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_24`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_10`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_11`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_12`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_17`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_13`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_8`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_22`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_5`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_6`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_13`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_15`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_16`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_7`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_24`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_18`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_20`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_23`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_21`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_3`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_19`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_27`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_14`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_1`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_2`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_7`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_9`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_15`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_27`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_4`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_19`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_2`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_8`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_14`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_1`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_10`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_0`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_20`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_4`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_0`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_22`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_26`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_11`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_17`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_3`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_6`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_9`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_25`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_16`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_18`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_26`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_5`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_12`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_21`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_25`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_23`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_24`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_10`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_11`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_12`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_17`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_13`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_8`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_22`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_5`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_6`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_13`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_15`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_16`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_v_7`.
+
+WARNING: [compiled_model.cc:2403] Failed to get buffer requirements for tensor `kv_cache_k_24`.
+
+I0000 00:00:1798055302.101134 -2132327044 gpu_identification.cc:47] Apple GPU 'apple m4 max' identified from adapter info 'apple metal-3 Apple M4 Max Metal driver on macOS Version 27.0 (Build 26A428)'
+I0000 00:00:1798055302.112189 -2132327044 llm_litert_compiled_model_executor.cc:2359] Sampler handles decode input: false (can_handle_input=true, decode_takes_tokens=false, speculative_decoding_off=true, local_mask_ok=true)
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x7cd16a4ba0, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x7cd16a4b40, name=YNNPackAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x7cd16a4a20, name=GPU WebGPU
+----- Results -----
+Prefill speed:        148.36 tokens/s
+Decode speed:         99.90 tokens/s
+Init time:            7.3500 s
+Time to first token:  0.1179 s
+Init to first token:  7.4763 s
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x7cd4ffc5a0, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x7cd4ffc600, name=YNNPackAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x7cd4ffc540, name=GPU WebGPU
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0x7cd4ffc660, name=NpuAccelerator

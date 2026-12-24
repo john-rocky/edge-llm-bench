@@ -1,0 +1,7 @@
+seq	arm	block	status	seconds	peak_mib	thermal	load1	log	waited_s	others_call2	others_call2_high	others_calls2_4	others_performance_call2
+1	G	1	OK	6	1618	0	9.17	01_G_b1.log	0	3.09	3.3	3.05	2.03
+2	Y	1	OK	18	1615	0	8.53	02_Y_b1.log	5	2.04	2.8	3.32	1.53
+3	X	1	OK	25	6831	0	7.71	03_X_b1.log	5	3.19	4.7	2.81	2.43
+4	X	1	OK	25	6829	0	8.39	04_X_b1.log	5	2.12	4.7	2.63	1.62
+5	Y	1	OK	18	1617	0	7.14	05_Y_b1.log	5	2.80	4.5	3.09	2.19
+6	G	1	OK	6	1614	0	6.92	06_G_b1.log	0	3.17	3.4	3.08	2.44
