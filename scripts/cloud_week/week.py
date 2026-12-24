@@ -45,6 +45,7 @@ import run_cell
 import run_ddp
 import session
 import measured_files        # scripts/, on the path since settings
+from cloud_week import archives
 from engine_bisect_lib.digest_falls import typed
 from release import same_row
 from store import Bucket, Folder, MissingBucket, StoreError, read_doc, write_doc
@@ -332,14 +333,11 @@ class Week:
 
     def into_bucket(self, folders):
         """The folders, and what this start made: the table, the page, the short text with its data. page/<run>.* stays as it is;
-        page/index.html, digest.txt and changes.json are the newest. Session outputs are there already."""
-        def left_out(info):
-            parts = info.name.split("/")[1:]
-            return None if parts[:1] == ["ddp-raw"] or (parts[:1] == ["ddp"] and len(parts) == 2 and info.isdir()) else info
+        page/index.html, digest.txt and changes.json are the newest."""
         for folder in folders:
             packed = io.BytesIO()
             with tarfile.open(fileobj=packed, mode="w:gz") as tar:
-                tar.add(folder, os.path.basename(folder), filter=left_out)
+                tar.add(folder, os.path.basename(folder), filter=archives.member)
             self.store.create(f"raw/{os.path.basename(folder)}.tar.gz", packed.getvalue(), "application/gzip")
         old = []
         for path in self.made:

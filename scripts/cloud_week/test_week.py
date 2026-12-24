@@ -2719,6 +2719,26 @@ class DefaultWeek(DryPlans, unittest.TestCase):
         self.assertEqual(table, printed)
 
 
+class PhoneArchives(unittest.TestCase):
+    def test_session_outputs_travel_with_the_records(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            run = SimpleNamespace(store=Folder(Path(tmp, "bucket")), made=[], unmade={})
+            for system in ("android", "ios"):
+                folder = Path(tmp, f"2026-12-01-cloud-week-phone-{system}")
+                base = "ddp/session/job/execution-000/"
+                keep = ["SESSION.json", "ddp/session-1.json", base + ("ddp-out/run1_logcat.txt" if system == "android" else "artifacts/run.json")]
+                logs = ["logcat.txt", "system.log", "crash.ips", "crash.ips.gz", ".DS_Store", "._file"]
+                for rel in keep + [base + log for log in logs] + ["ddp-raw/run1_logcat.txt"]:
+                    path = folder / rel
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_text(rel)
+                week.Week.into_bucket(run, [str(folder)])
+                with tarfile.open(fileobj=io.BytesIO(run.store.read(f"raw/{folder.name}.tar.gz"))) as tar:
+                    found = {m.name.partition("/")[2]: tar.extractfile(m).read().decode() for m in tar if m.isfile()}
+                self.assertEqual(found, {rel: rel for rel in keep})
+                self.assertEqual(set(found), set(cloud_week_import.files_of(str(folder))[0]))
+
+
 class EarlierRun(unittest.TestCase):
     def test_a_look_at_a_job_of_an_earlier_run_ends_within_the_lease(self):
         """Nobody renews the lease while the platform is asked what the job of a run that stopped has cost."""

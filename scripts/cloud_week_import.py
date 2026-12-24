@@ -59,6 +59,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import measured_files  # noqa: E402
+from cloud_week.archives import LEFT_OUT  # noqa: E402
 import switches  # noqa: E402
 from bench_common import DEVICE_DISPLAY  # noqa: E402
 import render_leaderboard  # noqa: E402
@@ -78,7 +79,6 @@ OS_NAME = {"android": "android", "ios": "ios"}      # the folder's last word -> 
 TOP_FILES = re.compile(r"(?:SESSION\.json|list\.cells|extra-pins\.json|FAILURES\.txt|FLAGGED\.txt|SKIPPED\.txt|console_[^/]+\.txt)")
 TOP_DIRS = re.compile(r"app-path-[\w-]+|device-jsonl|ddp")
 RECORDS = ("app-path-*", "device-jsonl")           # where scripts/build_summary.py reads them
-LEFT_OUT = re.compile(r"(^|/)(execution-[^/]+/logcat\.txt|system\.log|[^/]*\.ips(?:\.\w+)?|\.DS_Store|\._[^/]*)$")
 POST_WRITES = {"REVIEW.md", "text_screen.json", "reply_fell.json"}     # files the post adds to a dir
 HOURS = datetime.timedelta(hours=1)
 SPEEDS = ("decodeTokensPerSecond", "promptTokensPerSecond")
@@ -339,7 +339,7 @@ def files_of(folder):
                 rel = os.path.relpath(file, folder)
                 if os.path.islink(file):
                     raise Refused(f"{rel} is a link")
-                if not LEFT_OUT.search("/" + rel.replace(os.sep, "/")):
+                if not LEFT_OUT.search(rel.replace(os.sep, "/")):
                     out[rel] = file
     return out, left
 
