@@ -96,7 +96,7 @@ def make_page(out):
     import where
     with open(os.path.join(out, "row.json"), encoding="utf-8") as fh:
         row = json.load(fh)
-    print("\n".join(where.lines(row["record"], row["stored"])), flush=True)
+    print("\n".join(where.lines(row["record"], rows_mod.of_today(row["record"], row["stored"]))), flush=True)
     return result
 
 

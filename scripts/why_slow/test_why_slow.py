@@ -702,6 +702,20 @@ class WhereTheRowStands(unittest.TestCase):
             self.assertEqual(rows._stored(rows_[:1], rows_)["newest"], "2026-12-21")
             self.assertEqual(rows._stored(rows_[2:], rows_[2:])["newest"], "2026-12-03")
 
+    def test_the_row_was_measured_again_since(self):
+        """row.json keeps what the table had on the day of the profile. The terminal's last lines are of today's table."""
+        import rows
+        rows_ = [dict({k: "" for k in rows.CONFIG}, platform="android", device="Pixel 8a", runtime=runtime, model_id="m/x", task="short-chat",
+                      timestamp=f"2026-12-{day}T03:00:00Z", source=source) for runtime, day, source in
+                 (("litert-lm-cpu", "14", "a.jsonl"), ("litert-lm-gpu", "15", "a.jsonl"), ("litert-lm-cpu", "20", "b.json"), ("litert-lm-gpu", "22", "c.json"))]
+        mine = dict(record(), model={"id": "m/x"}, task="short-chat", runtime="litert-lm-cpu", conditions={}, metrics={})
+        with unittest.mock.patch.object(rows, "load", lambda: rows_):
+            self.assertEqual(rows.of_today(mine, {"source": "a.jsonl", "date": "2026-12-14"}), {"source": "a.jsonl", "date": "2026-12-14", "newest": "2026-12-20"})
+            self.assertEqual(rows.of_today(mine, {"source": "c.json"})["newest"], "2026-12-22")
+            self.assertEqual(rows.of_today(mine, {"source": "own.json"}), {"source": "own.json"})
+        with unittest.mock.patch.object(rows, "RUNS", os.path.join(self.tmp, "none.csv")):
+            self.assertEqual(rows.of_today(mine, {"source": "a.jsonl"}), {"source": "a.jsonl"})
+
     def test_a_change_of_the_schedule(self):
         """While it holds, some lists rest, by their own name or because one of the change has their rows, and the change has lists of its own."""
         self.put("x.cells", self.line)
@@ -1461,16 +1475,47 @@ class OnThePhone(unittest.TestCase):
         self.assertNotIn(self.tmp, page.partition("What ran")[0])
 
     def test_the_page_says_what_comes_next(self):
-        """The same three steps as the last lines of the terminal, each command alone in a box to copy."""
+        """Three steps, each command alone in a box to copy. What another day would change is in the terminal only."""
+        import report
+        import rows
         import where
+        import why
         self.run_all()
         with open(os.path.join(self.out, "row.json"), encoding="utf-8") as fh:
             row = json.load(fh)
         with open(os.path.join(self.out, "profile.html"), encoding="utf-8") as fh:
-            section = fh.read().partition("<h2>What comes next</h2>")[2].partition("</section>")[0]
-        for words_, command in where.steps(row["record"], row["stored"]):
+            page = fh.read()
+        section = page.partition("<h2>What comes next</h2>")[2].partition("</section>")[0]
+        on_page = where.steps(row["record"], row["stored"], kept=self.out)
+        for words_, command in on_page:
             self.assertIn(html.escape(words_), section)
             self.assertIn(f"<code>{html.escape(command)}</code>" if command else "", section)
+        self.assertEqual(on_page[-1][1], "./bench profile --page path/to/the/folder/of/this/page")
+        self.assertNotIn(self.tmp, section)
+        inside = os.path.join(why.ROOT, "results", "raw", "2026-12-24-profile-x")
+        self.assertEqual(where.steps(row["record"], row["stored"], kept=inside)[-1][1], "./bench profile --page results/raw/2026-12-24-profile-x")
+        self.assertEqual(on_page[:-2], where.steps(row["record"], row["stored"])[:-2])
+        said = set()
+        for day, last, schedule in ((datetime.date(2026, 12, 24), "2026-12-01", where.SCHEDULE), (datetime.date(2027, 3, 1), "2027-03-01", where.SCHEDULE),
+                                    (datetime.date(2027, 3, 1), "2027-03-01", os.path.join(self.tmp, "none.json"))):
+            with unittest.mock.patch.object(where, "today", lambda: day), unittest.mock.patch.object(where, "SCHEDULE", schedule), \
+                    unittest.mock.patch.object(rows, "of_today", lambda record, stored: dict(stored, newest=last)):
+                self.assertEqual(report.made(self.out)[1]["profile.html"], page)
+                with contextlib.redirect_stdout(io.StringIO()) as out:
+                    why.make_page(self.out)
+                said.add(out.getvalue().splitlines()[-1])
+        self.assertEqual(len(said), 3, said)
+
+    def test_the_stored_example_is_what_its_command_makes(self):
+        """The guide's command leaves no changed file. After a change of the page: ./bench profile --page <the folder>, and commit the page with it."""
+        import report
+        import why
+        folder = os.path.join(why.ROOT, "results", "raw", "2026-12-23-profile-pixel-8a-litert-lm-cpu-gemma-4-e2b-it-litert-lm")
+        if not os.path.isfile(os.path.join(folder, "row.json")):
+            self.skipTest("this clone has left results/raw/ out")
+        for name, text in report.made(folder)[1].items():
+            with open(os.path.join(folder, name), encoding="utf-8") as fh:
+                self.assertTrue(fh.read() == text, f"{name} is not what ./bench profile --page {os.path.relpath(folder, why.ROOT)} makes")
 
     def test_the_page_says_that_a_second_prompt_turn_is_taken_off(self):
         ops = {k: (ms * 2, n * 2) for k, (ms, n) in PRE_OPS.items()}
