@@ -1,9 +1,7 @@
 # Galaxy S26 × llama.cpp — why the first-session numbers were wrong, with proof
 
 The 2026-08-25-s26-first-session campaign put llama.cpp Qwen3-0.6B at
-16.7→15.7→12.8 tok/s (declining, nominal thermal) — slower than the Pixel 8a
-(30.1) on the same official b8999 arm64 binary, while every litert-lm cell on
-the device gained 2-4x. Six single-run probes, same binary / model
+16.7→15.7→12.8 tok/s (declining, nominal thermal) on the official b8999 arm64 binary. Six single-run probes, same binary / model
 (`unsloth Qwen3-0.6B Q4_K_M`) / prompt / flags (`-c 4096 -n 128 --temp 0
 --top-p 1 -st`), varying only CPU affinity and thread count:
 

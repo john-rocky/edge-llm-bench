@@ -97,6 +97,7 @@ results/raw/*/ddp/*/*/execution-*/logcat.txt
 /docs/charts/crossarm_table.png
 /docs/charts/demo_models_table.png
 /docs/charts/pixel8a_model_demo.png
+/docs/charts/s26_model_demo.png
 # the dashboard table (scripts/render_dashboard.py), generated too
 /DASHBOARD.md
 /.dashboard/
@@ -132,3 +133,29 @@ ios/AsrBench/Frameworks/
 # Local pair files and their output (scripts/pair.py)
 /results/pairs/
 /pairs/local/
+
+# Results from Pixel phones are not published here (devices/unpublished.tsv)
+/results/raw/**/*[Pp]ixel*/
+/results/trials/**/*[Pp]ixel*/
+/results/raw/**/*akita*/
+/results/trials/**/*akita*/
+/results/raw/**/*p8a*/
+/results/trials/**/*p8a*/
+/results/raw/**/*tokay*/
+/results/trials/**/*tokay*/
+/results/raw/**/*caiman*/
+/results/trials/**/*caiman*/
+/results/raw/**/*grizzly*/
+/results/trials/**/*grizzly*/
+/results/raw/**/*p11pro*/
+/results/trials/**/*p11pro*/
+/results/raw/**/*panther*/
+/results/trials/**/*panther*/
+/results/raw/**/*shiba*/
+/results/trials/**/*shiba*/
+/results/raw/**/*komodo*/
+/results/trials/**/*komodo*/
+/results/raw/**/*blazer*/
+/results/trials/**/*blazer*/
+/results/raw/**/*cubs*/
+/results/trials/**/*cubs*/

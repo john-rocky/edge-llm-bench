@@ -1,3 +1,0 @@
-===ENGINE_OUTPUT===
-CANNOT LINK EXECUTABLE "./llama-cli": library "libllama-cli-impl.so" not found: needed by main executable
-EXIT_CODE=1

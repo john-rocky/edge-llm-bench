@@ -46,9 +46,7 @@ frame count as the Mac leg's output.
 1. **The public Qwen3-TTS LiteRT pipeline runs at RTF 8.6 on the Galaxy S26 CPU at the Android
    app's defaults** — 80 s for 9.3 s of speech, thermal nominal, and the cost sits where the Mac
    leg found it: the MTP loop (17 invokes of the 440 MB fp32 graph per frame; the app gives it 2
-   threads, the Python sample 1). The talker and codec together are 15 %. The card's own phone
-   figure for this configuration is "Pixel 8a … RTF ≈ 6.7" on a different text and a different
-   phone; it is not this row.
+   threads, the Python sample 1). The talker and codec together are 15 %.
 2. **The audio is intelligible and complete.** whisper-tiny returns the 27 input words exactly
    (WER 0.000 ×3). The protocol instrument (parakeet-tdt-0.6b-v3, 5 s chunks, 0.4 overlap,
    timestamp merger) returns 0.148 ×3 — 1 substitution ("used a command") and 3 insertions, the

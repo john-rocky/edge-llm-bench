@@ -1,2 +1,0 @@
-session start 2026-10-07 18:23:40 cells=<work>/cells/a_llama_rm_qwen.cells cooldown=120s
-rounds=3 alternate=1 gate=off launches-per-cell-per-round=1 litert-context-iterations=2 llama-regime=cold-process

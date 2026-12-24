@@ -3,14 +3,12 @@
 **No, not on this phone.** On the v0.17.0 Android GPU path the published `litert-community/Qwen3-1.7B` GPU build
 (`Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm`, sha256 `2eeffef7…`, `odml.rope` ×55) answers the short-chat prompt
 with thinking, and so do the four 2026-09-14 dtype-only exports (rope composite on / rope inlined, int8 / int4).
-The same files swapped back to v0.16.0 on the same phone the same hour repeat the 2026-09-13 off-prompt sentence.
+The two v0.16.0 controls on this phone gave off-prompt answers with the published file (cell 7) and the int8 rope composite (cell 8).
 Two independent 0.17.0 runtimes agree: the OSS `litert_lm_main` (android_arm64 source build at the tag) and the
 `litertlm-android` 0.17.0 Maven AAR (through the Route B APK). Nothing here to file upstream; the
 defect is a property of the v0.16.0 pin this bench measured on 2026-09-13/14.
 
-Not measured: the Pixel 8a (Mali) on 0.17.0 — the phone was off the adb bus all afternoon (`adb devices` and
-`system_profiler SPUSBDataType` both empty for it), so the Mali leg of this question is still open. The 0.6B
-published GPU build was not run either. One prompt, one run per cell — a correctness sitting, not a speed one.
+All cells use Qwen3-1.7B on the Galaxy S26. One prompt and one run per cell check correctness.
 
 ## Cells (all `diag/`, short-chat "Explain what on-device AI means in simple terms.", engine-default sampling, thinking as the bundle declares it, unmasked CPU, one process at a time under the S26 hold)
 
@@ -40,8 +38,8 @@ first APK pass), `diag/driver_control_v0160.log` (7–8), `diag/driver_apk.log` 
   the v0.16.0 runs' own copies and caches were never read or written). The one variable between cells 1/4 and
   7/8 is the engine binary + its `.so` set: `v0.17.0` (`litert_lm_main` sha256 `9a3f5abd…`, vendoring LiteRT
   `9fe5be45564c868408e6514c8aabb83e211a0911`) vs `v0.16.0` (`37d6b9d6…`, LiteRT `0ff28117f1cb5556d0e015bf80b773f74e2bee51`).
-- The CPU backend answers on both engines (cell 2 here; v0.16.0 CPU on the Pixel in the sitting-1 `diag/`), so the
-  files are right and the difference is in the GPU path of the older build.
+- Cell 2 returns an on-topic CPU answer. The CPU app in cell 10 reaches its budget while thinking.
+  For the GPU controls compare 1 with 7 and 4 with 8. Each pair uses the same file.
 - What is not established: which LiteRT / ML Drift change between the two pins made the difference (not bisected),
   the engine-default sampler being identical across the two versions (both records say `engine-default`; the
   v0.16.0 output is the same 58-token text across four runs on this file (three on 2026-09-13, cell 7), the v0.17.0 thought channel is coherent and

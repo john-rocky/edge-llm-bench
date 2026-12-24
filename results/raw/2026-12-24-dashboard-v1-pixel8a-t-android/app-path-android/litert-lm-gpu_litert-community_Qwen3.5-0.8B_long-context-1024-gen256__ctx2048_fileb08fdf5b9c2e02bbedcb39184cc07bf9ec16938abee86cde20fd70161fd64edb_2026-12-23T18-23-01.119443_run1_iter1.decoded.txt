@@ -1,6 +1,0 @@
-1. **Automatic Camera Capture**: A phone camera can instantly snap photos, zoom, and focus on specific subjects in real-time, whereas a cloud model might struggle to capture the exact focal point or adjust its zoom level instantly without manual intervention.
-2. **Real-Time Translation**: The cloud model can translate text between languages instantly, but the on-device AI often requires a second step, manual translation, or a different device to perform the actual translation in that specific environment.
-3. **Automatic Video Editing**: You can edit video clips on your phone, but a cloud model may need you to manually upload a video file to process it, and the on-device version might not be able to automatically stitch multiple videos together in the same manner.
-4. **Instant File Storage**: Your phone can save photos, apps, and files directly to your device storage, whereas a cloud model might require you to upload the file to the cloud server first before it can be stored locally.
-5. **Automatic OCR**: The on-device AI can read text on a barcode, QR code, or map, but the cloud model might need you to upload the image to read the text, and the on-device version might not be able to read text in a different language.
-6. **

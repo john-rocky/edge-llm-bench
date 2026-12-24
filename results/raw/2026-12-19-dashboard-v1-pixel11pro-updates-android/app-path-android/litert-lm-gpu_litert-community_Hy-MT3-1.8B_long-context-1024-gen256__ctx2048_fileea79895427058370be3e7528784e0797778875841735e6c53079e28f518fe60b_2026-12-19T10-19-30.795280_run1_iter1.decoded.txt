@@ -1,6 +1,0 @@
-1.  **Real-time image upscaling and generation** – An on-device AI can instantly upscale low-resolution photos or generate new, realistic images from a single image prompt without waiting for a cloud server to process them, whereas cloud models require multiple requests and longer processing times.
-2.  **Context-aware voice commands** – The AI can understand and respond to voice commands in real time, adapting to the user's current context and mood, which cloud models typically require a full conversation history to interpret.
-3.  **On-device data encryption** – The AI can encrypt sensitive data locally, ensuring that even if the device is stolen, the data remains secure, whereas cloud models rely on third-party security protocols.
-4.  **Offline navigation and maps** – The AI can provide offline navigation and map data, allowing users to navigate without an internet connection, which cloud-based maps require constant connectivity.
-5.  **Personalized content recommendation** – The AI can generate highly personalized content recommendations based on the user's specific preferences and behavior, which cloud models cannot do without broad, generic data.
-6.  **Real-time translation of spoken language** – The AI can translate spoken language in real time, enabling instant communication across languages, which
