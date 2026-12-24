@@ -4,6 +4,7 @@
   python3 scripts/count_moves.py [--root DIR] [--until YYYY-MM-DD]     # print the counts
   python3 scripts/count_moves.py --write                               # and write the file
   python3 scripts/count_moves.py --check                               # count again up to the file's own day; exit 1 = a difference
+  python3 scripts/count_moves.py --own "My phone" --write              # and that device's counts go into version_moves.local.json, which git ignores
 
 Two measurements are alike when the device, the runtime's version and binaries, the model file (by its content where the
 records have it, else by name, quantization and commit), the task text, context, method and every recorded setting are the
@@ -427,6 +428,8 @@ def main():
     ap.add_argument("--until", help="the last day (UTC) to count; without it the newest record's")
     ap.add_argument("--write", action="store_true")
     ap.add_argument("--check", action="store_true")
+    ap.add_argument("--own", action="append", default=[], metavar="DEVICE", help="a device of your own, as the summary names it (repeat for more): it counts in no "
+                    "limit of the shared file")
     args = ap.parse_args()
     kept = json.loads(changed.MOVES.read_text(encoding="utf-8")) if args.check else None
     until = kept["until"] if kept else args.until
@@ -434,6 +437,7 @@ def main():
         with open(os.path.join(args.root, "results", "summary", "device-runs.csv"), newline="") as fh:
             until = max(r["timestamp"][:10] for r in itertools.chain(csv.DictReader(fh), spread_rows(args.root)))
     every = list(measurements(args.root, until))
+    mine, every = ([m for m in every if (m[0][1] in args.own) is own] for own in (True, False))
     found, thin = places(count(every)), thin_limits(thin_pairs(every))
     print("device, processor, runtime, prompt, speed: comparisons (counted), runs apart, over 1 %, over 5 %, limit of one night | "
           "a real loss of 10 and of 20 % is called on one night in; of 20 % on two nights in about")
@@ -462,6 +466,9 @@ def main():
         lines, few = (",\n".join("  " + json.dumps(p) for p in entries) for entries in (found, thin))
         changed.MOVES.write_text(f'{{\n "schema": 1,\n "until": {json.dumps(until)},\n "thin": [\n{few}\n ],\n "places": [\n{lines}\n ]\n}}\n',
                                  encoding="utf-8")
+        if args.own:
+            lines = ",\n".join("  " + json.dumps(p) for p in places(count(mine)))
+            changed.own_moves().write_text(f'{{\n "schema": 1,\n "until": {json.dumps(until)},\n "places": [\n{lines}\n ]\n}}\n', encoding="utf-8")
     return 0
 
 

@@ -126,6 +126,8 @@ ios/AsrBench/Frameworks/
 /ops/local-paths.json
 # what this one checkout may push, publish or spend (scripts/switches.py, docs/dashboard-autopilot-v1.md section 3); never commit
 /ops/autopilot/switch.local.json
+# how far the numbers of your own devices move by themselves (scripts/count_moves.py --own); never commit
+/scripts/data/version_moves.local.json
 
 # Local pair files and their output (scripts/pair.py)
 /results/pairs/

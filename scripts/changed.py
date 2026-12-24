@@ -18,11 +18,13 @@ one night with the next (thin_limit: counted by count_moves.py for each kind of 
 speed and peak memory). Else the words are "cannot tell", not "no change". A new night begins with the first run that starts NEW_NIGHT
 hours or more after the first run of the night before it. No hour of the day cuts a night in two.
 
-Why one night needs more: three runs against three fall apart by chance in 2 of 20 orders, and two measurements of ONE
-version do so in 1 of 6 cases on this bench's machines. data/version_moves.json beside this file counts them by device,
-processor, length of the prompt and speed (count_moves.py), and lists the size of every one, so that the limit of a place can
-be read back from it: all but 1 in 20 of its comparisons of one version stay at or below it. A place without a count gets the
-largest limit that any device has for the same processor, prompt and speed, not the smallest.
+data/version_moves.json lists swings by device, processor, prompt length and speed. count_moves.py
+computes them from comparisons within one version. Without local history, place_limit uses the largest
+one-night limit for that processor, prompt class and metric, falling back to all processors if needed.
+For two nights in agreement, night_limit uses MORE_NIGHTS when local history is missing.
+The counts of a device of your own can stand in data/version_moves.local.json, a file of the
+same form that git ignores (count_moves.py --own).
+Use nights() to group nearby starts. Sessions close together can share the same conditions.
 
 For comparisons of session medians, repetition alone cannot overcome a restless place's limit. The stronger answer is two
 versions in turns in one job, read pair by pair (lab_pairs.py): each launch is held only against the launch of the other version beside
@@ -227,10 +229,16 @@ def move_limit(pairs, sizes):
     return sorted(sizes, reverse=True)[allowed] if len(sizes) > allowed else 0.0
 
 
+def own_moves():
+    """The file for the counts of your own devices, beside the shared one."""
+    return MOVES.with_name("version_moves.local.json")
+
+
 def places():
     if not _places:
-        for p in json.loads(MOVES.read_text(encoding="utf-8"))["places"]:
-            _places[p["device"], p["processor"], p["runtime"], p["prompt"], p["metric"]] = p
+        for path in (MOVES, *[own_moves()] * own_moves().exists()):
+            for p in json.loads(path.read_text(encoding="utf-8"))["places"]:
+                _places[p["device"], p["processor"], p["runtime"], p["prompt"], p["metric"]] = p
     return _places
 
 

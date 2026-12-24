@@ -308,6 +308,18 @@ class Counts(unittest.TestCase):
                 self.assertLessEqual(sum(s > limit for s in p["sizes"]) / p["pairs"], changed.WRONG)
                 self.assertEqual(changed.blind(*where), p["seen"]["20"] / p["pairs"] < 0.5)
 
+    def test_a_device_of_your_own_has_its_counts_in_a_file_of_its_own(self):
+        where = "My phone", "CPU", "LiteRT-LM", SHORT, "prefill"
+        with moves(entry("Shared phone", sizes=[30.0] * 5)):
+            self.assertEqual((changed.known(*where), changed.place_limit(*where)), (False, 30.0))
+            changed._places.clear()
+            changed.own_moves().write_text(json.dumps(dict(places=[entry("My phone", sizes=[90.0] * 5)])), encoding="utf-8")
+            self.assertEqual((changed.known(*where), changed.place_limit(*where)), (True, 90.0))
+            self.assertEqual(changed.place_limit("Shared phone", *where[1:]), 30.0)
+        self.assertEqual(changed.own_moves(), Path(changed.__file__).resolve().parent / "data/version_moves.local.json")
+        with open(Path(changed.__file__).resolve().parent.parent / ".gitignore", encoding="utf-8") as fh:
+            self.assertIn("/scripts/data/version_moves.local.json\n", fh.readlines())
+
     def test_the_limits_for_few_runs(self):
         """A Mac's scatter is no phone's limit; a kind of machine without a count gets the largest one of the others."""
         with moves(thin=[dict(machine=on, processor="GPU", metric="decode", pairs=400, limit=limit) for on, limit in (("phone", 20), ("Mac", 40))]):
@@ -675,6 +687,17 @@ class Tree(unittest.TestCase):
         with patch.object(sys, "argv", ["count_moves.py", "--root", self.root]), contextlib.redirect_stdout(io.StringIO()) as said:
             self.assertEqual(count_moves.main(), 0)
         self.assertIn("Phone, CPU, LiteRT-LM, short, decode (reply 1): 5 from 1 ", said.getvalue())
+
+    def test_the_counts_of_a_device_of_your_own_are_written_to_their_own_file(self):
+        for day, speed in ((1, 100), (2, 130)):
+            self.sitting(f"2026-12-0{day}-dashboard-a", day, 1, speed)
+        self.counted()
+        for own, want in (([], ({"Phone"}, None)), (["--own", "Phone"], (set(), {"Phone"}))):
+            with moves(), patch.object(changed, "MIN_PAIRS", 1), contextlib.redirect_stdout(io.StringIO()), \
+                    patch.object(sys, "argv", ["count_moves.py", "--root", self.root, "--write", *own]):
+                self.assertEqual(count_moves.main(), 0)
+                self.assertEqual(tuple({p["device"] for p in json.loads(f.read_text(encoding="utf-8"))["places"]} if f.exists() else None
+                                       for f in (changed.MOVES, changed.own_moves())), want)
 
     def test_two_versions_in_such_a_night_are_not_one(self):
         self.night("2026-12-01-dashboard-a", 1, 100, 110, build="v1.1.0")
