@@ -2,7 +2,7 @@
 # free storage cannot hold the whole set at once: the runner pushes every model in
 # round 1 and LiteRT writes an XNNPACK cache of ~0.6-0.8x the model size beside each
 # CPU-run bundle, so the original set needed ~28 GB on the device (measured on the S26,
-# 2026-09-05) and the Pixel 8a had 19 GB free. Each half carries the session anchor;
+# 2026-09-05). Each half carries the session anchor;
 # rows are byte-identical to the parent file. Delete the pushed models of half A
 # before half B on a tight device (/data/local/tmp/llmbench/models/), never the raw records.
 #   ./bench matrix matrices/dashboard-text-v1-android-a.cells --platform android

@@ -13,9 +13,9 @@
           "backend": "cpu",
           "cooldown": "300",
           "file": "gemma-4-E4B-it.litertlm",
-          "exclude-on": "pixel8a:pixel8a-8gb-4b-class-does-not-fit-swap-thrash"
+          "exclude-on": "pixel8a:pixel8a-model-over-size-limit"
         },
-        "row": "android litert-lm litert-community/gemma-4-E4B-it-litert-lm short-chat backend=cpu cooldown=300 file=gemma-4-E4B-it.litertlm exclude-on=pixel8a:pixel8a-8gb-4b-class-does-not-fit-swap-thrash"
+        "row": "android litert-lm litert-community/gemma-4-E4B-it-litert-lm short-chat backend=cpu cooldown=300 file=gemma-4-E4B-it.litertlm exclude-on=pixel8a:pixel8a-model-over-size-limit"
       },
       "cellId": "litert-lm-cpu litert-community/gemma-4-E4B-it-litert-lm short-chat context-tokens=default file=gemma-4-E4B-it.litertlm",
       "stem": "litert-lm-cpu_litert-community_gemma-4-E4B-it-litert-lm_short-chat",
@@ -145,9 +145,9 @@
           "engine-build": "v0.21.0-pregpu",
           "cooldown": "300",
           "file": "gemma-4-E4B-it.litertlm",
-          "exclude-on": "pixel8a:pixel8a-8gb-4b-class-does-not-fit-swap-thrash"
+          "exclude-on": "pixel8a:pixel8a-model-over-size-limit"
         },
-        "row": "android litert-lm litert-community/gemma-4-E4B-it-litert-lm short-chat backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=gemma-4-E4B-it.litertlm exclude-on=pixel8a:pixel8a-8gb-4b-class-does-not-fit-swap-thrash"
+        "row": "android litert-lm litert-community/gemma-4-E4B-it-litert-lm short-chat backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=gemma-4-E4B-it.litertlm exclude-on=pixel8a:pixel8a-model-over-size-limit"
       },
       "cellId": "litert-lm-gpu litert-community/gemma-4-E4B-it-litert-lm short-chat context-tokens=default file=gemma-4-E4B-it.litertlm",
       "stem": "litert-lm-gpu_litert-community_gemma-4-E4B-it-litert-lm_short-chat",
@@ -285,9 +285,9 @@
           "cooldown": "300",
           "file": "gemma-4-E4B-it.litertlm",
           "context-tokens": "2048",
-          "exclude-on": "pixel8a:pixel8a-8gb-4b-class-does-not-fit-swap-thrash"
+          "exclude-on": "pixel8a:pixel8a-model-over-size-limit"
         },
-        "row": "android litert-lm litert-community/gemma-4-E4B-it-litert-lm long-context-1024-gen256 backend=cpu cooldown=300 file=gemma-4-E4B-it.litertlm context-tokens=2048 exclude-on=pixel8a:pixel8a-8gb-4b-class-does-not-fit-swap-thrash"
+        "row": "android litert-lm litert-community/gemma-4-E4B-it-litert-lm long-context-1024-gen256 backend=cpu cooldown=300 file=gemma-4-E4B-it.litertlm context-tokens=2048 exclude-on=pixel8a:pixel8a-model-over-size-limit"
       },
       "cellId": "litert-lm-cpu litert-community/gemma-4-E4B-it-litert-lm long-context-1024-gen256 context-tokens=2048 file=gemma-4-E4B-it.litertlm",
       "stem": "litert-lm-cpu_litert-community_gemma-4-E4B-it-litert-lm_long-context-1024-gen256__ctx2048_filecb88dbeb35e5074022aa826f5cd4906132bbce8f214cb274028f52b699ca9c37",
@@ -418,9 +418,9 @@
           "cooldown": "300",
           "file": "gemma-4-E4B-it.litertlm",
           "context-tokens": "2048",
-          "exclude-on": "pixel8a:pixel8a-8gb-4b-class-does-not-fit-swap-thrash"
+          "exclude-on": "pixel8a:pixel8a-model-over-size-limit"
         },
-        "row": "android litert-lm litert-community/gemma-4-E4B-it-litert-lm long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=gemma-4-E4B-it.litertlm context-tokens=2048 exclude-on=pixel8a:pixel8a-8gb-4b-class-does-not-fit-swap-thrash"
+        "row": "android litert-lm litert-community/gemma-4-E4B-it-litert-lm long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=gemma-4-E4B-it.litertlm context-tokens=2048 exclude-on=pixel8a:pixel8a-model-over-size-limit"
       },
       "cellId": "litert-lm-gpu litert-community/gemma-4-E4B-it-litert-lm long-context-1024-gen256 context-tokens=2048 file=gemma-4-E4B-it.litertlm",
       "stem": "litert-lm-gpu_litert-community_gemma-4-E4B-it-litert-lm_long-context-1024-gen256__ctx2048_filecb88dbeb35e5074022aa826f5cd4906132bbce8f214cb274028f52b699ca9c37",

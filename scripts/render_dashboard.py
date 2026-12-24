@@ -382,8 +382,12 @@ def left_out(r):
 def devices_for(plat, schedule, rows):
     """(csv device identifier, display) per platform: the schedule's devices
     first, then anything else the accumulation layer has seen there."""
+    from published_devices import pattern
+    unpublished = pattern()
     out = []
     for dev in schedule.get("devices", {}).values():
+        if unpublished.search(dev["identifier"]) and not any(r["device"] == dev["identifier"] for r in rows):
+            continue
         if CSV_PLATFORM.get({"iphone": "ios"}.get(dev["platform"], dev["platform"])) == plat:
             out.append((dev["identifier"], dev.get("display") or dev["identifier"]))
     seen = {d for d, _ in out}
@@ -467,10 +471,11 @@ def bw_of(c):
 MEM_NOTE = ("mem MB / mem peak MB = the median over the session's runs of each run's median "
             "sample / high-water mark: phys_footprint on Apple rows (sampled every 100 ms over "
             "the generation, load excluded), VmRSS / VmHWM of the engine process on Android rows "
-            "(read every 0.5 s over the whole launch, load included; a GPU or NPU arm's device "
-            "buffers sit outside RSS; before 2026-10-06 only the BENCH_STRICT_SMOKE sittings read VmHWM, so "
-            "older Android short-chat cells show —), the process RSS high-water on uzu rows "
-            "(load included, decimal MB) — methodology/memory.md \"Peak memory\".")
+            "(read every 0.5 s over the whole launch, load included). GPU coverage varies by driver. "
+            "On the Galaxy S26, RSS includes GPU pages the CPU wrote and excludes NPU buffers "
+            "(before 2026-10-06 only BENCH_STRICT_SMOKE sessions read VmHWM, so "
+            "older Android short-chat cells show —). For uzu the peak is the process RSS "
+            "high-water mark (load included, decimal MB). See methodology/memory.md, \"Peak memory\".")
 
 
 def _long_input_exception(c):

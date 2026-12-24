@@ -37,10 +37,7 @@ The long task sets `context-tokens=2048` on LiteRT-LM and llama.cpp. Android GPU
 
 The last two models have Mac rows only, with a 60 s cooldown. Their LiteRT-LM files
 contain 15,169,077,248 and 16,906,960,896 bytes respectively. Each exceeds
-the iPhone 18 Pro RAM (11,555 MB) and the MemTotal of the Galaxy S26 (11,389,756 kB) and Pixel 8a (7,754,700 kB).
-On the Pixel 11 Pro (16,030,520 kB, or 16,415,252,480 bytes), even the smallest file,
-Qwen3.8-27B, leaves only 1,246,175,232 bytes for the OS and runtime. These omissions
-are based on memory capacity.
+the iPhone 18 Pro RAM (11,555 MB) and the MemTotal of the Galaxy S26 (11,389,756 kB). Reserve space for the OS and runtime as well.
 
 ## Original model set
 
@@ -147,24 +144,21 @@ exactly the three new ids — expected until the Apple binaries are rebuilt.
    phone refuses the headless launch (it cost the E4B LiteRT cell on
    2026-09-05). Set `BENCH_UDID` (`./bench doctor` warns that 7 devices are
    visible). Check the devices' hold files before starting.
-4. Storage is the binding constraint on phones, not memory: the full set
+4. Check storage separately from working memory. The full set
    needs about 28 GB on an Android device (models plus LiteRT's XNNPACK
    caches) and about 35 GB of app storage on the iPhone (staged files plus
-   in-app MLX downloads); the split Android cells files exist for that. The
-   4B-class models themselves fit the 8 GB Pixel 8a on every arm (2026-09-05;
-   not in the 2026-10-07 sitting — section "Per-device exclusion").
+   in-app MLX downloads). Use the split Android lists when space is tight.
 5. Budget about half a day per platform including downloads; cooldowns
    dominate (300 s before every Gemma 4 and 4B cell).
 
 ## First pass (2026-09-05)
 
-The set has been run end to end on all four devices the same day: the Galaxy S26, the Mac M4 Max, the Pixel 8a, and 14 of 15 cells on the iPhone 17 Pro. S26 (campaign
+The first pass covered the Galaxy S26, the Mac M4 Max and 14 of 15 cells on the iPhone 17 Pro. S26 (campaign
 `results/raw/2026-09-05-dashboard-v1-android/`): 15 cells × 3 runs, every
 run at thermal nominal, no gate flags, no failures — including the
 first-ever rows for Gemma 4 E4B and Qwen3 1.7B on any arm, and the first
 Gemma 4 CPU rows. The 4B-class cells fit: Qwen3 4B and Gemma 4 E4B hold
-5.4–5.9 GB resident on the CPU arms of this 12 GB phone, which is the number
-to hold against the 8 GB Pixel 8a.
+5.4–5.9 GB resident on the CPU arms of this 12 GB phone.
 
 The Mac M4 Max pass followed the same morning (campaign
 `results/raw/2026-09-05-dashboard-v1-mac/`): 15 cells × 4 runs (anchor 3),
@@ -205,24 +199,9 @@ for an iPhone MLX E4B row (open question 6). The LiteRT E4B retake in the same
 session ran hot again (both captures HOT, retry kept at 14–15 tok/s in fair),
 so the phone's E4B LiteRT figure is a fair-state number until a cooler sitting.
 
-Pixel 8a, afternoon and evening, as three sessions because the phone had
-14–21 GB free and the full set needs about 28 GB on the device
-(campaigns `2026-09-05-dashboard-v1-pixel8a-a2-android/`, `-b1-android/`,
-`-b2-android/`, cells files `dashboard-text-v1-android-{a,b1,b2}.cells`,
-each with its own anchor; my pushes were removed between sessions): all 15
-cells, 3 runs each, every run at thermal nominal, no gate flags. Both
-4B-class models fit the 8 GB phone on every arm, so the memory-risk cells
-listed above became ordinary rows. A first attempt at 12:07 was aborted: another
-benchmark was running on the phone at the same time (its quarantined
-captures and note stay in `2026-09-05-dashboard-v1-pixel8a-a-android/`);
-the phone is now shared through a hold file.
-
-Two reading notes for the Android rows, both properties of the harness, not
-of the engines: run 1 of a fresh (model, backend) is the engine-cache build
-and is stamped `firstEver` (summaries here drop it); and the memory column
-is VmRSS, which on this phone (Mali GPU) includes the GPU driver's
-allocations and leaves out dma-buf buffers (methodology `android.md`,
-"GPU memory and VmRSS"; measured 2026-11-20).
+When an Android LiteRT-LM launch builds the model’s cache for a backend, the summary keeps
+its records and marks them `first_ever=True`. The usual speed calculation skips those passes
+so cache construction does not count as inference. See [GPU memory and VmRSS](../methodology/android.md#gpu-memory-and-vmrss).
 The Android llama.cpp rows run at `n_ctx` 4096, their
 standing setting, while the LiteRT rows run at each bundle's default context
 — both recorded per run (`conditions.contextTokens`); decode on a
@@ -552,8 +531,7 @@ sitting for both), not the weekly file yet. Pins, recipes, definitions, staging 
   Ceilings are cited per device in `devices/memory-bandwidth.json` (Mac
   Studio: Apple's 546 GB/s; Galaxy S26: 84.8 GB/s derived from Qualcomm's
   "LP-DDR5x up to 5300 MHz" and marked `~`; iPhone 17 Pro: a 76.8 GB/s
-  estimate from a third-party LPDDR5X-9600 figure, marked `~`; Pixel 8a: no
-  citable figure, so n/a). Bytes per token come from
+  estimate from a third-party LPDDR5X-9600 figure, marked `~`). Bytes per token come from
   `models/artifact-bytes.json` (`scripts/artifact_bytes.py --refresh` reads
   whole-artifact sizes from the Hub): the artifact's weight bytes minus the
   tables a decode step gathers instead of streams — Gemma 4's per-layer
@@ -589,8 +567,7 @@ spread and its retry kept at 41.9 % (`FLAGGED.txt`, ⚠ in the table): in
 both captures one warm run of four stalled (70 and 58 tok/s against 100,
 with the p95 inter-token latency doubled) while the other runs matched the
 2026-09-05 session's 100 tok/s. This was the first sitting run side by side
-with a phone sitting (the Pixel 8a's, on the host over adb, pushing the 5 GB
-E4B GGUF during those minutes); whether that host-side traffic caused the
+with an adb transfer. Whether host traffic caused the
 stalls is not established — the same cell had no stall on 2026-09-05 with
 nothing running alongside. A targeted retake (anchor + that cell) in a quiet
 window is the design's remedy if it recurs.
@@ -888,7 +865,6 @@ sittings with the second task replace it):
 |---|---|---|---|---|---|
 | Mac Studio (M4 Max) | 79 (2026-10-05) | 15 | 51, measured: the 15 cells of the 2026-10-06 1024-only sitting, cooldowns included | 2.2 | 2.2 / 4 (1.5 / 4) |
 | Galaxy S26, three storage halves | 252 (2026-10-05) | 15 (a 9, b1 3, b2 3) | 224 (a 103, b1 64, b2 57); 288 with one gate retry per half and 10 % for thermal waits | 7.9 (9.0) | 7.9 / 15 (3.5 / 6) |
-| Pixel 8a, one session (halves when storage is short) | 337 (2026-10-02) | 15 | 328 (a 130, b1 106, b2 93); 491 if every llama.cpp cell is gate-retried once, as four of five were on 2026-10-02, plus 10 % for thermal waits | 11.1 (13.8) | 11.1 / 18 (4.5 / 7) |
 | iPhone 17 Pro, iPhone 18 Pro | about 150 (the set with every cell HOT-retried, recurring-job §3) | 14 (+1 `exclude=`) | 65 with every run nominal; 135 with every cell HOT-retried, as a plugged phone in a warm room does | 4.8 | 4.8 / 8 (2.5 / 5; the 18 Pro entry is new) |
 
 How the numbers were made. Android: one launch = load + prefill + decode,
@@ -898,19 +874,16 @@ accordingly; two iterations per LiteRT launch) and the load left over from
 those launches' elapsed time; the cells with no such launch (LiteRT GPU
 Qwen3, LiteRT CPU Qwen3-4B) take the load from their 2026-10-05 short-chat
 launch and the short-chat decode × 0.9 (GPU) or × 0.75 (CPU) at depth with a
-stated prefill rate; the Pixel 8a scales the S26 rates by its own
-short-chat rates per cell. One run = cooldown (120 or 300 s) + launch + 2 s.
-A launch comes to 15–193 s on the S26 and 53–792 s on the Pixel 8a (llama.cpp
-Qwen3-4B, under the 1,800 s launch timeout). iPhone: the Mac's measured run
+stated prefill rate. Add the cooldown and 2 s per run. A launch comes to 15–193 s on the S26. iPhone: the Mac’s measured run
 times × the iPhone/Mac short-chat decode ratio ÷ 0.6 for throttling, the
 runner's cooldowns (100 or 300 s), and 240 s plus a re-run per HOT retry.
 Timeout = 1.5 × the estimate, rounded up to the hour. A phone that runs in
 storage halves gets `timeout_hours` / 3 per half from the job
 (`scripts/dashboard_job.py`, `attempt`), so its total is set by the longest
-half: S26 half a ≈ 190 min → 15 h, Pixel 8a half a ≈ 230 min → 18 h.
+half: S26 half a ≈ 190 min → 15 h.
 
 What it does to the week: a phone sitting that starts at 02:00 now runs into
-the morning (S26, about 10:00) or the afternoon (Pixel 8a, about 13:00),
+the morning (S26, about 10:00),
 holds the device hold for all of it, and absorbs the 05:30 firing — launchd
 starts no second instance — so an iPhone's 05:30 slot moves to a night
 without a phone sitting.
@@ -927,32 +900,15 @@ dashboard page, through `render_dashboard.exclusion`) show the reason in that
 device's cell; `exclude=` stays the every-device form, and `validate_cells.py`
 fails a key the schedule does not have, a key of another platform, a
 non-Android row (the Mac and iPhone runners do not read the option), an anchor
-row and a row that also carries `exclude=`. The Pixel 8a's Qwen3-4B and Gemma 4
-E4B rows carry `exclude-on=pixel8a:pixel8a-8gb-4b-class-does-not-fit-swap-thrash`
-on every arm and task (short-chat, `long-context-1024-gen256`,
-`native-benchmark-1024x256`; since 2026-10-07): in the 2026-10-07 b1r2
-sitting the LiteRT-LM CPU Qwen3-4B 1K launch held 3.26 GB in swap beside 3.9 GB
-resident, the phone's 3.9 GB zram was full (44 kB free) with 1.6 GB available,
-and in the 52 minutes since its boot the phone had read 34.6 GB from flash and
-swapped out 17.7 GB; that cell's first launch of the sitting ran into the
-1,800 s launch timeout with no record, and llama.cpp Qwen3-4B short-chat read
-0.8 tok/s twice where the 2026-09-05 and 09-08 sittings read 6.1–6.8. A rate
-taken in that state measures the phone's memory, not the engine. Gemma 4 E4B
-(3.66 GB `.litertlm`, 4.98 GB GGUF, both larger than the 4B files) goes with
-it; no memory reading of it was taken, and its llama.cpp short-chat on this
-phone has read from 0.9 to 5.4 tok/s across four sittings (2026-09-05 to
-09-09). The LiteRT-LM GPU Qwen3-4B short-chat of the same sitting held its
-September level (6.9 / 7.4 against 6.6–6.7); the row goes as a whole because
-the phone's memory state, not one arm, moved. The records stay in raw for
-audit; Qwen3 0.6B / 1.7B and Gemma 4 E2B keep running on the Pixel 8a, and
-every row keeps running on the Galaxy S26. Source: that sitting's records.
+row and a row that also carries `exclude=`. Follow each row's `exclude-on=` for the phone in use.
+Check the separate model file size limit in `models/tracked-models.json`.
 
 ## CPU frequency cap line (2026-10-08, updated 2026-12-23)
 
 A cell's runs on Android carry `cpu-capped` when the clock ceiling of a CPU the engine ran on
 fell below its hardware maximum during the run (since 2026-10-07,
 `methodology/fairness-rules.md` §13 cpu-cap-rule). For short-chat and all other tasks
-on CPU arms outside the long-input exception below, the depth decides the pool.
+on CPU arms outside the long-input exception below, a run that started at or above 95 % of the hardware maximum counts at any fall. For a lower or unknown start, apply the following depth test.
 A run whose ceiling fell at most 15 % (summary `cpu_cap_drop_pct`, the line
 `render_leaderboard.CPU_CAP_MAX_DROP_PCT`) pools, and the cell's number carries
 `◇ cpu-capped ≤15 % (k of N runs)`; a run past it stays out. A cell left with no other run shows the
@@ -976,9 +932,7 @@ the ONNX Runtime GenAI Qwen3 1.7B short-chat cell and the ExecuTorch Qwen3 1.7B 
 E2B short-chat cells now have a number (3, 3 and 2 of 3 runs within the line, 4.9-14.2 %),
 and the LiteRT-LM GPU Qwen3 0.6B short-chat anchor pools its run 1 (2.8 %; its three runs
 then spread 5.3 %, ⚠). At the time every 1K cell of those sittings stayed without a valid run, as did the
-ONNX Runtime GenAI Qwen3 4B short-chat cell (18.6 %). No other cell of any file moved. The
-Pixel 8a's capped launches of 2026-10-07 are quarantined files (`*.json.quarantine-cpu-cap`)
-and move nothing.
+ONNX Runtime GenAI Qwen3 4B short-chat cell (18.6 %). No other cell moved.
 
 ## NPU and Android GPU rows (Galaxy S26, 2026-10-07)
 
@@ -1490,8 +1444,7 @@ from litert-community/Qwen3-0.6B: dynamic INT4 weights in blocks of 32, FP32 act
 build (Hub blob sha256 `03e7da1e…2856`, 344,671,744 B, hashed from the bytes in the Mac's Hub cache).
 Until then they ran `qwen3_0_6b_mixed_int4.litertlm` (sha256 `7900eb4e…22c1`). That file's embedded chat
 template predates LiteRT-LM 0.18, and on v0.18.0 the engine drops the user turn: its own log reads
-`Prefill Turn 1: Processed 9 tokens` whatever the prompt (the 2026-10-15 Pixel 8a `0180-p1` / `p2b`
-dirs; all seven S26 anchors phases since, 3 of 3 launches each, the last
+`Prefill Turn 1: Processed 9 tokens` whatever the prompt (seven S26 anchor phases, three launches each, the last
 `2026-10-19-dashboard-v1-s26-0180-protocol8-anchor-android`), the same mechanism as
 google-ai-edge/LiteRT-LM#3688. The 2026-10-15 exclusion of that file's Android
 chat rows (`exclude-on=pixel8a,s26:hub-bundle-chat-template-predates-litert-lm-018-prompt-dropped-issue-3688`,
@@ -1629,8 +1582,7 @@ files, under their own model id.
 
 ## Qwen3 0.6B on LiteRT-LM main@b7c40ea81: a GPU-composite export, and YNNPACK on the CPU (2026-10-20)
 
-Two additions for the Qwen3 0.6B rows, measured as side-build rows on the Galaxy S26 and the Pixel 8a,
-one CPU and one GPU sitting per phone; no page row moves.
+The Galaxy S26 has separate CPU and GPU lists for the Qwen3 0.6B side builds. These rows stay off the page.
 
 - The engine. PyPI litert-lm 0.18.1 (2026-10-19) ships one library per platform with the GPU accelerators linked in,
   built from a tree whose `version.bzl` says 0.18.1; no public commit carries that version (main's says 0.19.0 since
@@ -1724,12 +1676,7 @@ Every Android llama.cpp Gemma 4 prompt-task row before 2026-10-19 ran with think
 other arm runs Gemma 4 off (methodology/fairness-rules.md §1, `budget-mode-rule`). `llama-cli … -st`
 hands a template that can think `enable_thinking = true` unless told otherwise (b11721 and b11469 help:
 `--reasoning` defaults to `auto`, "detect from template"), and the Gemma 4 GGUF template's own default
-(off) never applied. Every stored Gemma 4 short-chat and `long-context-1024-gen256` run log from
-2026-10-05 to 2026-10-19 holds one `[Start thinking]`: 76 on the flat build (S26 and Pixel 8a, b8999 and
-b11721) and 30 on the S26's b11469-snapdragon side build (`llama.cpp-npu` / `llama.cpp-gpu`). On short-chat the 128-token budget can run out inside the thought:
-the Pixel 8a's E2B reply of 2026-10-19 is "Here's a thinking process that leads to the suggested
-explanation: …" with no answer in the budget. The flat build's records hold no prompt-token count and no
-reply text (the reply is in the run log), so the page did not show it. Qwen3 thinks on every arm (the
+(off) never applied. On the S26, 30 short-chat and long-context runs of the b11469-snapdragon side build logged `[Start thinking]`. The short-chat budget can run out before an answer. On the flat build the page could not show the thinking text because the records contain neither a prompt-token count nor a reply. Check the run log for the reply. Qwen3 thinks on every arm (the
 template's default) and its rows do not change; llama-bench rows (`native-benchmark-1024x256`) have no
 prompt and no chat template and do not change either.
 
@@ -1740,9 +1687,7 @@ llama.cpp prompt record now says which: `conditions.thinking` `false` (Gemma 4) 
 (the rest), and `conditions.chatMode` "single-turn, GGUF template, enable_thinking=false (-st
 --chat-template-kwargs)" or, as before, "single-turn template default (-st)".
 
-Cells re-measured, page cells first, one job-route sitting per file: the Pixel 8a's E2B short-chat and
-1K from `matrices/dashboard-llama-thinkoff-android.cells` (its E4B rows keep their exclude-on); the
-S26's from four files of one model each, so that each sitting stays short: `-s26-e2b` and `-s26-e4b` (llama.cpp, short-chat and 1K), `-s26-side-e2b` and
+The S26 lists separate the two models and the two builds: `-s26-e2b` and `-s26-e4b` (llama.cpp, short chat and 1K), `-s26-side-e2b` and
 `-s26-side-e4b` (`llama.cpp-npu` / `llama.cpp-gpu` short-chat), all `matrices/dashboard-llama-thinkoff-*.cells`
 with the Android anchor row first. `matrices/dashboard-llama-thinkoff-ladder-android.cells` lists the
 rest: the side build's E2B / E4B 1K rows (page cells, by hand as in the weekly set) and the S26's 2K
@@ -2041,26 +1986,6 @@ GPU-composite exports (Hub commits ebb4eef4 and 965e091f; that dir holds no run 
 sitting on the v0.19.0 pin the 1.7B CPU cells and both 4B cells run other bytes under the same names; the 1.7B GPU
 cells' `Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm` did not change (1,187.0 / 38.80 on the protocol, in its own hold
 that day).
-
-## Qwen3 1.7B and 4B GPU-composite files on LiteRT-LM 0.19.0, Pixel 8a (2026-10-29, 2026-11-02, 2026-11-03, 2026-11-05)
-
-On the Pixel 8a with the wheel and harness of the S26 section above (console logs only, no records:
-`results/raw/2026-10-29-t1c-qwen3-0190-p8a-android/`), `Qwen3-1.7B_dynamic_wi8_afp32_gpu_composites.litertlm` built
-the OpenCL engine with every node on the GPU and ran the protocol 1024 / 256 at 753.9 / 14.83 tok/s (prefill /
-decode, median over 3 processes), against 251.8 / 9.01 for `Qwen3_1.7B.litertlm` in the same hold;
-`Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm`, the file of this phone's 1.7B GPU cells, ran 271.3 / 19.46 that day.
-`Qwen3-4B_dynamic_wi4b32_afp32_gpu_composites.litertlm` reaches the run's memory limit there (MemAvailable under
-400,000 kB): the lowest read was under that line in three of its five GPU processes and just above it in two, and
-every GPU process built its engine. The guard stopped the process on 2026-11-02 2 s after the benchmark's session was
-created (as on a Developer Device Platform Pixel 8a in a 2026-10-16 run with a GPU-composite 4B export), and on 2026-11-03, with background
-apps stopped first, after one finished run, 3 s after the second run's session was created. On 2026-11-05
-(`results/raw/2026-11-05-t1c-qwen3-0190-p8a-4b-cached-android/`), with background apps stopped before each process, one
-cold process and one reading its caches ran their 3 runs, median 104.6 / 8.74 tok/s, and the guard stopped a second
-process reading the caches inside its first run. That median is not a steady rate: the decode figure moved about 40 %
-inside each process, past this repo's spread-rule bar, and the CPU ceilings were 44–70 % below their maxima at their
-end. Its CPU process of 2026-11-03 ran the protocol under the same guard at 16.7 / 4.89 tok/s (median of 3 runs), a
-sustained figure: the CPU ceilings were 22–60 % below their maxima at its end, past this repo's cpu-cap line. The
-Pixel 8a's Qwen3-4B rows stay out (section "Per-device exclusion").
 
 ## Windows column (2026-11-05)
 

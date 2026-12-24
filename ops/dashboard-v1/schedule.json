@@ -1061,7 +1061,7 @@
           "env": {
             "GATE_RETRY": "0"
           },
-          "_doc": "Qwen3 0.6B and 1.7B on the CPU in the 1,024 / 256 task, both engines: no other list of the week has these rows. expected_hours: their seconds on record (scripts/testdata/native-row-seconds.json) with the runner's rests."
+          "_doc": "Qwen3 0.6B and 1.7B on the CPU in the 1,024 / 256 task, both engines: no other list of the week has these rows. expected_hours: this part's time budget, in steps of a quarter of an hour."
         },
         {
           "cells": "matrices/dashboard-tracked-v1-android-1.cells",
@@ -1171,7 +1171,7 @@
           "expected_hours": 0.75,
           "timeout_hours": 3,
           "every_week": true,
-          "_doc": "Gemma 4 E2B on the 1,024 / 256 protocol task (since 2026-12-23), its own tagged session (-native-e2b); the other models of splits t and a take the task at the same bits in the tracked parts. expected_hours 1.4: the E2B share of -native-a's estimate. min_free_gb: its two files, the CPU weight cache and the anchor's GGUF."
+          "_doc": "Gemma 4 E2B on the 1,024 / 256 protocol task (since 2026-12-23), its own tagged session (-native-e2b); the other models of splits t and a take the task at the same bits in the tracked parts. expected_hours: this part's time budget, in steps of a quarter of an hour."
         },
         {
           "cells": "matrices/dashboard-native-v1-android-t.cells",
@@ -1202,7 +1202,7 @@
           "env": {
             "GATE_RETRY": "0"
           },
-          "_doc": "Qwen3 0.6B and 1.7B on the CPU in the 1,024 / 256 task, both engines: no other list of the week has these rows. expected_hours: their seconds on record (scripts/testdata/native-row-seconds.json) with the runner's rests."
+          "_doc": "Qwen3 0.6B and 1.7B on the CPU in the 1,024 / 256 task, both engines: no other list of the week has these rows. expected_hours: this part's time budget, in steps of a quarter of an hour."
         },
         {
           "cells": "matrices/dashboard-tracked-v1-android-1.cells",

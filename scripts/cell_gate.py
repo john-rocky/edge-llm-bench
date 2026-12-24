@@ -29,38 +29,27 @@ spread-rule, same 5% bar as render_leaderboard):
                    both passed every other check.
   HOT <states>     an initialThermalState outside --ok-thermal
   SPREAD <pct>     warm decode (max-min)/median exceeded --spread-flag
-  COLLAPSE <pct>   cold-only capture (Android regime has no warm runs, so
-                   SPREAD can never fire) with the contended-device
-                   signature: the slowest cold decode under half the median
-                   (measured 2026-08-27 Pixel: 0.3-1.4 tok/s junk beside
-                   22-26 clean in one session) OR the median under half the
-                   fastest run (2026-09-09 Pixel 8a: 4.9 then 1.6 / 1.4 —
-                   two slow runs move the median itself, and the
-                   slowest/median test read 87%). <pct> is the lower of the
-                   two ratios. The bar is 50%, not --spread-flag: Android
-                   cold trials legitimately spread 15-30% and a 5% bar would
-                   flag every capture. --no-spread puts the warm runs under
-                   this bar too, in place of SPREAD (the Android runner's
-                   CPU cells).
+  COLLAPSE <pct>   when no warm runs qualify for SPREAD, compare the slowest
+                   decode with the median and the median with the fastest.
+                   Report the smaller ratio as a percentage if it is under
+                   half. Two slow runs can pull down the median itself.
+                   --basis counted and --no-spread both use this test even
+                   for warm runs.
   FELL <n> <pct>   only with --history (earlier records of this phone, runtime and
                    model file, any task): n of the judged runs replied at a
                    small share of what the same file does on the same phone
                    (fell(), below); <pct> = the lowest share. COLLAPSE cannot
-                   see a capture whose runs all fell: Gemma 4 E4B, llama.cpp
-                   b11721, Pixel 11 Pro, 1K text, 2026-10-27 and 2026-11-13,
-                   0.4-1.2 tok/s in all six launches, 11-12 in the short chat.
+                   see a capture whose runs all fell.
                    A row with a fallen launch gets no order and says so.
   LEVEL <pct>      only with --previous (the quarantined capture this retry
                    replaces): the retry's judged median under half the
                    median of the previous capture's un-collapsed runs (those
-                   at or above half its fastest). A block re-run that is
-                   uniformly slow passes every within-capture test
-                   (2026-09-08 Pixel 8a: 1.3 / 0.9 / 1.3 after 5.2 / 5.3 /
-                   2.5, slowest/median 69%) and stood at 26% of the cell's
-                   previous week; this is the cross-capture check the
-                   within-capture rules cannot make. <pct> = retry median /
-                   reference x 100. Same basis as the retry (warm runs when
-                   the regime has them, else cold). Judged before HOT, SPREAD
+                   at or above half its fastest). A uniformly slow retry
+                   can pass checks of its internal spread. Report its
+                   median as a percentage of that previous median, on the
+                   retry's basis; a warm retry is held against the cold runs
+                   where the previous capture has no warm ones. Judged
+                   before HOT, SPREAD
                    and COLLAPSE are said: those three let the number stand, and
                    a retry at a tenth of the level must not read only HOT.
   OK
@@ -69,22 +58,18 @@ Input: schema-v1 records — --jsonl <cell.jsonl> (mac runner) or positional
 per-run .json files (iPhone device-jsonl pulls). Only the newest --runs
 records are judged: a retried cell is judged on its retry, not its history.
 
---basis cold (the Android runner, for a context-prompt LiteRT cell): one
-launch of litert_lm_advanced_main --num_iterations=2 writes two records,
-iteration 1 cold and iteration 2 warm, so the newest --runs records were 1.5
-launches and the warm SPREAD test ran on two values. With --basis cold only
-the coldRun records are read — one per launch, the newest --runs of them —
-and so are the --previous records: SHORT / DEAD / DEGENERATE / HOT / COLLAPSE
-/ LEVEL are judged on them, and the warm iterations are not judged (no
-SPREAD). Android's headline regime is cold (docs/dashboard-recurring-job-v1.md
-§4, render_dashboard.REGIME); the warm iteration is information. The default
---basis auto reads every record, as before (Mac and iPhone callers).
+--basis cold keeps only coldRun records, including for --previous. Use it
+when the first pass counts. With --num_iterations=2, LiteRT-LM writes a
+cold and a warm record per launch. Filtering before taking the latest --runs
+gives one record per launch and skips SPREAD. For Android text cells that
+count a later pass use --basis counted below. The default --basis auto
+considers both passes (Mac and iPhone callers).
 
 --basis counted (the Android runner, for a text cell whose launch makes two
 passes; same-state-rule): only the records of the pass that counts are read
 (conditions.iterationIndex = conditions.countedPass), one per launch. They are
 judged as --basis cold judges its own, SPREAD left out: each comes from a
-launch of its own, and Android launches spread 15-30 %.
+launch of its own, and the CPU clock can vary between launches.
 
 Runners act on the verdict by quarantining the flagged capture (mac:
 <cell>.jsonl.attempt1, outside build_summary's *.jsonl glob; iPhone:
@@ -107,7 +92,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import stored_reply  # noqa: E402
 
 FELL_SAME_TASK = 0.30       # fell(): the bar against the same task's launches
-FELL_OTHER_TASK = 0.15      # fell(): the bar against the file's other tasks (healthy long inputs reply at 0.23-2.5 times a short one)
+FELL_OTHER_TASK = 0.15      # fell(): the bar against the file's other tasks (after a long input a healthy reply can be several times slower)
 OK_THERMAL = "nominal"      # the default --ok-thermal (comma list); compare.py reads the same value
 
 
@@ -237,7 +222,7 @@ def main():
                          "records of the pass that counts (its launches of two passes)")
     ap.add_argument("--no-spread", action="store_true",
                     help="judge warm runs by COLLAPSE's 50%% bar, never by --spread-flag (a phone's CPU cells: "
-                         "the clock alone spreads their launches by 15 to 30 %%)")
+                         "the clock can vary between launches)")
     ap.add_argument("files", nargs="*")
     a = ap.parse_args()
 

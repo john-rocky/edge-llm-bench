@@ -27,9 +27,7 @@ def adb(args, serial=None, timeout=30, retries=3, until=None):
     `adb retry after device loss: <command head> (<error>)`.
 
     retries=1 = no retry: run_cell.run_once passes it for the engine shell,
-    which must never run twice — on 2026-10-07 the Pixel 8a rebooted under a
-    running engine, the shell was replayed after wait-for-device on the
-    rebooted phone, and the replay's record read as one run.
+    which must never run twice. Replaying it after a reboot hides the interruption.
 
     until (epoch seconds): the command, its retries and the waits between them
     are over by then; a try still running is killed (TimeoutExpired)."""

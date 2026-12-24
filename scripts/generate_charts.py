@@ -4,9 +4,7 @@
 Reads results/summary/device-runs.csv.
 Cell values come from render_leaderboard.arm_row — the same latest-session
 aggregation that renders LEADERBOARD.md — so a chart and the leaderboard cannot
-show two numbers for one cell. (Until 2026-08-26 charts pooled cold runs across
-sessions: a few percent off the leaderboard on Pixel cells, and wrong by 2× on
-any device whose history holds pre-fix sessions — the S26 mask-artifact rows.)
+show two numbers for one cell.
 
 Palette: dataviz-validated defaults (categorical #2a78d6/#eb6834/#1baf7a passes
 CVD+normal-vision checks on the #fcfcfb surface; the contrast WARN on aqua is
@@ -51,10 +49,9 @@ def style_ax(ax):
 
 
 # Every table in this file is a per-DEVICE view (its column headers name the
-# device), so every filter must pin the device, not just the platform — the
-# Galaxy S26's first session (platform=android) silently pooled into the
-# "Pixel 8a" columns the day it landed. Same-device-class rule.
-DEV = {"mac": "Mac16,9", "ios": "iPhone18,1", "android": "Pixel 8a"}
+# device), so every filter must pin the device, not just the platform — otherwise
+# the Android column could pool sessions from several different phones.
+DEV = {"mac": "Mac16,9", "ios": "iPhone18,1", "android": "SM-S942Q"}
 
 
 
@@ -86,8 +83,8 @@ def cell_num(rows, plat, rt, msub, field="cold_median"):
     return f"{v:.1f}" if v else "—"
 
 
-def chart_pixel_demo():
-    """Pixel 8a — one panel per model, arms compared WITHIN each model only.
+def chart_s26_demo():
+    """Galaxy S26 — one panel per model, arms compared WITHIN each model only.
     A single sorted axis across models implied a cross-model race (a 1B and a
     1.5B are not competitors); small multiples remove that reading."""
     rows = load_rows()
@@ -140,10 +137,10 @@ def chart_pixel_demo():
     axes[-1].set_xlabel("decode tok/s — short-chat, fresh process (cold); latest capture "
                         "session per cell, the same numbers as LEADERBOARD.md",
                         fontsize=9, color=MUTED)
-    fig.suptitle("Pixel 8a — arms compared within each model (each model = one "
+    fig.suptitle("Galaxy S26 — arms compared within each model (each model = one "
                  "config line; recipes stated per arm)", fontsize=11, color=INK,
                  x=0.02, ha="left")
-    fig.savefig(os.path.join(OUT, "pixel8a_model_demo.png"),
+    fig.savefig(os.path.join(OUT, "s26_model_demo.png"),
                 facecolor=SURFACE, bbox_inches="tight")
     plt.close(fig)
     return sum(heights)
@@ -302,7 +299,7 @@ def chart_crossarm_table():
         "Warm where the protocol defines it, else cold · the recipe travels with "
         "every cell · cross-recipe cells are different deployment profiles, not one race",
         ["model", "Mac Studio M4 Max", "iPhone 17 Pro",
-         "Pixel 8a · llama.cpp", "Pixel 8a · LiteRT-LM"],
+         "Galaxy S26 · llama.cpp", "Galaxy S26 · LiteRT-LM"],
         [1.55, 2.55, 2.85, 1.95, 2.75],
         table_rows,
         "Values are the leaderboard render's (shipped raw -> build_summary -> render_leaderboard): latest capture session per cell, never pooled "
@@ -355,7 +352,7 @@ def chart_demo_models_table():
         "recipes differ per cell and are stated in it — different deployment "
         "profiles, not one race",
         ["model", "Mac Studio M4 Max", "iPhone 17 Pro",
-         "Pixel 8a · llama.cpp", "Pixel 8a · LiteRT-LM"],
+         "Galaxy S26 · llama.cpp", "Galaxy S26 · LiteRT-LM"],
         [1.85, 2.55, 2.85, 1.95, 2.75],
         table_rows,
         "Values are the leaderboard render's (shipped raw -> build_summary -> render_leaderboard): latest capture session per cell, never pooled "
@@ -365,7 +362,7 @@ def chart_demo_models_table():
 
 
 if __name__ == "__main__":
-    n2 = chart_pixel_demo()
+    n2 = chart_s26_demo()
     chart_crossarm_table()
     chart_demo_models_table()
-    print(f"wrote {OUT}: pixel8a_model_demo.png ({n2} bars), crossarm_table.png")
+    print(f"wrote {OUT}: s26_model_demo.png ({n2} bars), crossarm_table.png")

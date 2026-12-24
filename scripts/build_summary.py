@@ -308,7 +308,7 @@ def cpu_cap_of(d):
     hardware maximum during the run), "false" when the runner read the caps
     (conditions.cpuMaxFreqMHz) and raised no flag, "" when it did not read them (Android
     records before 2026-10-07, every other writer). cpu_max_freq: "p<N> <min>/<hw>" per
-    cpufreq policy in MHz, e.g. "p0 1704/1704 p4 1418/2367 p8 2914/2914". A capped run
+    cpufreq policy in MHz, e.g. "p0 1800/1800 p4 1440/2400 p8 3000/3000". A capped run
     stays a row here; render_leaderboard.arm_row keeps it out of every metric pool when its
     cpu_cap_drop_pct (cpu_cap_drop_of) is above the line."""
     c = d.get("conditions")
@@ -414,7 +414,7 @@ def cpu_setup_of(d):
     """(cpu_mask, cpu_threads) of an Android record: how the bench started the engine on the phone's cores.
     cpu_mask: the core mask of conditions.cpuAffinity, "f0" or "none"; "" when the record does not say. An engine that never binds
     itself (picks_its_cores) and yet ran on other cores than that gives (cpusAllowedList) was bound by somebody else, and
-    the cores follow: "none, ran on 0-3". One that does bind itself chose them: "none, picked 4-8", and then our mask did not count.
+    the cores follow: "none, ran on 0-3". One that does bind itself chose them: "none, picked 2-5", and then our mask did not count.
     cpu_threads: the number in the command, or in each launch's; else what the engine said it took (cpuThreads); "default" when a
     command names none; "" when the record has neither. Two launches that differ give both: "1 / 4".
     "not recorded" in place of "": the runner that wrote the record names both (conditions.cpuSetupForm), and here it is missing."""
@@ -1064,10 +1064,8 @@ def launch_pass_rows(row, d):
 
 def as_csv_row(row):
     """A device_row as a reader of device-runs.csv gets it back: csv.DictWriter writes str(value) and
-    None as ''. render_leaderboard.arm_row compares those strings (first_ever "True", cold_run "True" /
-    "False"), so a row that never went through the file comes through here first: a bool True is not
-    "True" (2026-11-05: prefill-drop pooled a firstEver run, read 96.7 tok/s where the page read 78.18,
-    and passed a 28.7 % fall)."""
+    None as ''. render_leaderboard.arm_row compares first_ever and cold_run as strings.
+    Convert in-memory rows too so a Boolean cache flag cannot slip into a speed median."""
     return {k: "" if v is None else str(v) for k, v in row.items()}
 
 
@@ -1403,7 +1401,7 @@ def main(argv=None):
             "`cpu_mask` and `cpu_threads` (2026-12-23), Android rows only: the core mask the bench started the engine with\n"
             "(`none`, or hexadecimal: `f0` = cores 4 to 7) and the number of threads in its command (`default` = the command names\n"
             "none). `, ran on 0-3` after the mask: an engine that never picks its cores was held on others than the mask gives.\n"
-            "`, picked 4-8`: LiteRT-LM chose these cores itself (it does on Google's chips), so the mask did not count and is not compared.\n"
+            "`, picked 2-5`: LiteRT-LM chose these cores itself (it does on Google's chips), so the mask did not count and is not compared.\n"
             "Empty = not recorded. An order on a phone's CPU asks for the same mask on both sides and for the engine's own number\n"
             "of threads (`render_leaderboard.THREADS`).\n\n"
             "`cpu_library` (before `source_record`, 2026-12-23), LiteRT-LM on the CPU only: which library did the arithmetic, XNNPACK or\n"

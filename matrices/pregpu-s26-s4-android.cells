@@ -10,4 +10,4 @@
 # row (about 19 min) it fills a 45-min hold.
 #   BENCH_SITTING=1 python3 scripts/dashboard_job.py s26 --cells matrices/pregpu-s26-s4-android.cells --suffix build-pregpu-s4 --once --hold-held-by <keeper pid> --no-post
 android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf
-android litert-lm litert-community/Qwen3-4B long-context-1024-gen256 backend=gpu engine-build=v0.19.0-pregpu cooldown=300 file=qwen3_4b_mixed_int4.litertlm context-tokens=2048 exclude-on=pixel8a:pixel8a-8gb-4b-class-does-not-fit-swap-thrash
+android litert-lm litert-community/Qwen3-4B long-context-1024-gen256 backend=gpu engine-build=v0.19.0-pregpu cooldown=300 file=qwen3_4b_mixed_int4.litertlm context-tokens=2048 exclude-on=pixel8a:pixel8a-model-over-size-limit

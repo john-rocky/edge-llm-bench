@@ -14,7 +14,7 @@
           "cooldown": "300",
           "file": "qwen3_4b_mixed_int4.litertlm",
           "context-tokens": "2048",
-          "exclude-on": "pixel8a:pixel8a-8gb-4b-class-does-not-fit-swap-thrash"
+          "exclude-on": "pixel8a:pixel8a-model-over-size-limit"
         }
       },
       "cellId": "litert-lm-gpu litert-community/Qwen3-4B long-context-1024-gen256 context-tokens=2048 file=qwen3_4b_mixed_int4.litertlm",

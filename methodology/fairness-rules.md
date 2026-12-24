@@ -15,7 +15,7 @@ The benchmark is only useful if the comparisons are honest. The full rules:
 > | 3. Never mix modes or budgets across arms | `budget-mode-rule` |
 > | 4. Decode trials must agree within a few percent | `spread-rule` |
 > | 5. A number without a stored report is not a measurement | `stored-report-rule` |
-> | 6. CPU clock ceiling falls past 15 % exclude runs, except Android long-input CPU tasks and accelerator arms | `cpu-cap-rule` |
+> | 6. For Android CPU caps check the starting ceiling, size of the drop, task, build and accelerator (§13) | `cpu-cap-rule` |
 
 ## 1. Same prompt, same token budget  <!-- slug: same-budget -->
 
@@ -143,10 +143,7 @@ for a text task on Android, warm on Mac and iPhone, warm for a protocol cell who
 session has warm runs, on Windows warm for a text task whose launches make four passes or more, see below, and on Android
 for one whose records name the second pass of their launch as the one that counts, `conditions.countedPass`:
 `methodology/android.md`, "Regimes"). Before that day prefill and TTFT pooled both regimes, and a cell whose cold and
-warm prefill read apart moved with the mix of its runs: the Pixel 11 Pro's Qwen3 0.6B CPU
-long-context-1024 cell read 168.6 and then 119.3 tok/s in two sittings (a first-ever cold run left
-the first pool; one warm run read like a cold one in the second) where cold against cold read
-−3.5 %.
+warm prefill read apart could move simply because the mix of its runs changed.
 
 Windows text tasks with `--passes 5`: a launch of either runtime makes five passes of the task in one process (without the option
 it makes two, and the row is read like the older ones, below), and
@@ -360,22 +357,10 @@ that passed every timing check.
   `text_check` by the table above (`FAIL:` / `MARKED:<flags>` / `PASS:screen`; `docs/session-check-v1.md`, "The text
   screen").
 
-## 13. CPU clock ceiling falls past 15 % exclude runs, except Android long-input CPU tasks and accelerator arms  <!-- slug: cpu-cap-rule -->
+## 13. Android CPU caps above 15 % exclude runs unless the start was free, the input qualifies or the arm uses an accelerator  <!-- slug: cpu-cap-rule -->
 
 A phone can lower a CPU cluster's frequency ceiling (`scaling_max_freq`) during a run while
-the thermal status a runner gates on stays at 0. On the Pixel 8a (Tensor G3) charging on AC
-at 100 %, policy4 — cpu4-7, the four A715 cores the llama.cpp arm runs on under
-`taskset f0` — fell from 2367 MHz to 1418-2130 MHz 20-30 s after a heavy prefill, with the
-battery at 33.5-37.2 °C and `Thermal Status` 0 throughout (at the start of that sitting the
-HAL's `VIRTUAL-SKIN-CHARGE` sensor read 35.8 °C at mStatus 2; which policy lowered the cap
-was not traced). Of 21 llama.cpp launches on 2026-10-07, the 7 capped ones decoded at 2.9-4.6
-tok/s and the 14 uncapped ones at the cells' 2026-10-02 rates (Qwen3-1.7B 1K: 11.1 uncapped,
-3.3 / 3.6 capped; same build and settings, no difference in the memory counters). A read
-before the run does not see it: the cap fell during the run and had lifted by the next
-launch 120 s later. LiteRT-LM sets its own affinity to cpu4-8 on this SoC (the X3 core
-included), so the rule reads where the engine was allowed to run instead of assuming the
-launch mask (the capped records are kept as
-`results/raw/2026-10-07-dashboard-v1-pixel8a-a-llama-retake*-android/**/*.json.quarantine-cpu-cap`).
+the thermal status stays at 0. The ceiling can recover before the next check. Sample throughout the launch and use every CPU list the process reports, because an engine can change its own affinity.
 
 - Before each launch on the CPU the Android runner (`android/bench/run_cell.py`) waits up to
   20 minutes for every cpufreq policy's `scaling_max_freq` to be back at 95 % of its
@@ -398,15 +383,14 @@ launch mask (the capped records are kept as
   of every metric pool after the text check (§12). A cell in which no other run counts shows the middle
   of these runs, with a note and in no order (below).
 - The line (2026-10-08). The flag stays the fact — any fall below the
-  hardware maximum, judged by the runner as before; how far the ceiling fell decides the
-  pool. `cpu_cap_drop_pct` is the largest `(1 − min / hw) × 100` over the policies of the
+  hardware maximum. A run that starts at 95 % or more counts at any fall. For a lower or
+  unknown start, check the depth and the exceptions below. `cpu_cap_drop_pct` is the largest `(1 − min / hw) × 100` over the policies of the
   engine's CPUs (`conditions.cpusAllowedList`, else the launch mask, else every CPU), one
   decimal (`0.0` = read, none fell). Where the line applies, a flagged run at or below
   `render_leaderboard.CPU_CAP_MAX_DROP_PCT` (15, the one place the line is set) pools like an
   uncapped run and stays marked: `cpu_capped` stays `true` in the summary and in raw, and the
-  dashboard's number carries `◇ cpu-capped ≤15 % (k of N runs)`. A run past the line stays
-  out, as every flagged run did from 2026-10-07, and so does a flagged row of a summary built
-  before the column existed. A counted run's rate is not corrected for its cap; the mark is
+  dashboard's number carries `◇ cpu-capped ≤15 % (k of N runs)`. Without an exception, a flagged run stays out
+  if the drop exceeds 15 % or the summary lacks the column. A counted run's rate is not corrected for its cap; the mark is
   the disclosure. Material: the Galaxy S26 sittings of 2026-10-08 (USB, not charging,
   thermal status 0 at every start; in the ONNX Runtime GenAI sitting every CPU launch whose
   load lasted beyond about 3 s was capped), where the prime cluster
@@ -417,9 +401,7 @@ launch mask (the capped records are kept as
   short-chat runs, an ExecuTorch Gemma 4 E2B short-chat run and an ExecuTorch Qwen3 0.6B 1K
   run, and 34-58 % in the other 1K launches, both clusters capped — past it
   (`results/raw/2026-10-08-dashboard-ortgenai-v1-s26-*-android/`,
-  `results/raw/2026-10-08-dashboard-executorch-v1-s26{,-b}-android/`). The Pixel 8a's capped
-  launches of 2026-10-07 (above) were renamed `*.json.quarantine-cpu-cap` before the runner
-  read the caps: they carry no `cpuMaxFreqMHz` and stay out of the summary whatever the line.
+  `results/raw/2026-10-08-dashboard-executorch-v1-s26{,-b}-android/`).
 - The accelerator arms (2026-10-08). On the Android arms whose engine places
   the model on the NPU or the GPU — `llama.cpp-npu` (Hexagon NPU, `--device HTP0`),
   `llama.cpp-gpu` (Adreno GPU through OpenCL), `litert-lm-npu` (NPU through the Qualcomm
@@ -429,7 +411,7 @@ launch mask (the capped records are kept as
   `◇ cpu-capped, counted (accelerator arm), max drop D % (k of N runs)`, D the largest
   `cpu_cap_drop_pct` among those runs. The CPU arms (`llama.cpp`, `litert-lm-cpu`,
   `executorch-xnnpack`, `onnxruntime-genai-cpu`, `litert-cpu`) keep the line for short-chat
-  and other tasks outside the Android long-input exception below. The runner, the
+  and other tasks outside the Android long-input exception below unless the start was free. The runner, the
   flag and the summary columns do not change: an accelerator arm's run is flagged on the CPUs
   its process may run on, as every arm's. Why: on these arms the capped CPUs carry the
   engine's host side, and the cap on the Galaxy S26 is the phone's, not a setting's. Measured:
@@ -448,13 +430,12 @@ launch mask (the capped records are kept as
   `native-benchmark-*` entries on 2026-12-23). A long-input task is one whose fixed input is
   1,024 tokens or more (`render_leaderboard.LONG_INPUT_TOKENS`, `is_long_input_task`): the
   `long-context-<P>-gen<D>` prompts and `native-benchmark-<P>x<D>` with P at or above it. On
-  Android, a capped CPU run of such a task pools at any fall. The cell carries
+  Android, a capped CPU run of such a task pools at any fall subject to the release limits below. The cell carries
   `◇ cpu-capped, counted (long input), max drop D % (k of N runs)`, where D is the
-  deepest clock-ceiling fall among the counted runs. Short chats and every task with a
-  shorter input keep the 15 % line on CPU arms.
+  deepest clock-ceiling fall among the counted runs. For shorter CPU tasks the 15 % line applies unless the start was free.
   - A `native-benchmark-*` run counts so only from a fixed release of its engine on: LiteRT-LM v0.21.0, llama.cpp b13368,
     ExecuTorch v1.5.1, ONNX Runtime GenAI 0.17.0 (`render_leaderboard.PROTOCOL_CAP_FLOOR`). A run of an older release,
-    or of a build from a branch, keeps the 15 % line. The protocol task is measured seldom, so without a floor capped runs
+    or of a build from a branch, follows the usual CPU rule. The protocol task is measured seldom, so without a floor capped runs
     of an older release would stand as today's number: on the Galaxy S26's CPU Qwen3 1.7B read 10.1 tok/s in this task with
     LiteRT-LM v0.18.0 on 2026-10-18.
   - Evidence, `long-context-*`: on 2026-12-20 a Galaxy S26 ran Qwen3 0.6B
@@ -470,10 +451,7 @@ launch mask (the capped records are kept as
     18 sittings of 2026-10-15 to 2026-12-01 that had such a fall (LiteRT-LM CPU 66, its
     YNNPACK variant 33, llama.cpp 15, ONNX Runtime GenAI 3 of the 117); in the same sittings
     8 of 48 short-chat CPU runs did (in 3 of them). Fifteen S26 runs of the task in the
-    sittings of 2026-11-21, 2026-12-20 and 2026-12-21 stayed within the line. On the other
-    phones with such runs, 24 of 126 fell past it: Pixel 8a 13 of 54 (17.8-40.1 %),
-    Pixel 11 Pro 3 of 18 (21.6-35.5 %), and two lab units, a Pixel 9 4 of 27 (18.1-31.0 %)
-    and a Galaxy S25 Ultra 4 of 27 (56.2 %).
+    sittings of 2026-11-21, 2026-12-20 and 2026-12-21 stayed within the line. On a lab Galaxy S25 Ultra, 4 of 27 fell past it (56.2 %).
   - Under the former rule, a long-input CPU cell whose every run fell that far could never
     show a number; on the Galaxy S26 that was the usual case. The measured rates pool and the
     deepest fall is stated next to the number.
@@ -485,7 +463,7 @@ launch mask (the capped records are kept as
   on neither exemption.
 - A launch that starts under a free ceiling counts at any fall (2026-12-23): `cpu_cap_start_drop_pct` of 5 or less. How far the ceiling
   falls afterwards is the engine's own work, and its user gets exactly that speed. The number carries
-  `◇ cpu-capped, counted (free at the start), max drop D % (k of N runs)`. The line stays for launches whose start is not on record or was lowered.
+  `◇ cpu-capped, counted (free at the start), max drop D % (k of N runs)`. For a lower or unknown start, check the other exceptions above.
 - A cell of DASHBOARD.md or LEADERBOARD.md never stays empty for this line alone (2026-12-23). When no launch of its newest set of
   runs counts and some are out only for the 15 % line, it shows the middle of those (`render_leaderboard.cell_row`), with the note "the clock's
   ceiling fell by more than 15 % during these launches"; for a phone of a device lab that was held down from the start the note says so,
@@ -586,11 +564,8 @@ then a llama-bench record held their mean, and a warm LiteRT-LM record one pass,
   |---|---|---|---|---|---|
   | Galaxy S26, Qwen3.5 0.8B (2026-12-23) | 10.0 | 6.6 | 11.6 | 11.0 | (6.5) |
   | Galaxy S26, LFM3 1.7B (2026-12-23) | 12.2 | 10.7 | 15.5 | 18.1 | (10.2) |
-  | Pixel 11 Pro, Qwen3.5 0.8B (2026-12-20) | 18.1 | 7.6 | 20.8 | 13.0 | (7.8) |
-  | Pixel 11 Pro, LFM3 1.7B (2026-12-20) | 24.8 | 11.1 | 30.1 | 20.3 | (11.5) |
 
-  For the generation the second repetition is the nearer one in all four; on the Pixel 11 Pro LiteRT-LM has still worked
-  longer. What remains different: before its counted prompt LiteRT-LM has also generated D tokens, and before its counted
+  For generation the second repetition is nearer in both cases. Before its counted prompt LiteRT-LM has also generated D tokens, and before its counted
   generation it has read one more prompt of P tokens, where llama-bench puts the context of a later repetition back from
   memory. A cold LiteRT-LM row has nothing before its prompt and is not in the same state as a llama-bench row.
 - The first repetition is not always the fastest: Galaxy S26, 2026-10-06, Qwen3 4B, CPU, prompt: 17.1, 32.6, 29.4, 29.3,
@@ -607,9 +582,9 @@ then a llama-bench record held their mean, and a warm LiteRT-LM record one pass,
 - The CPU cap of a run (cpu-cap-rule) is read over the whole launch: on a record of five repetitions the fall it states
   can lie after the counted one.
 - The spread gate (`scripts/cell_gate.py`, 5 %, one re-run) reads the generation rate of the record, so the counted
-  repetition. It does not read the prompt rate. A phone's CPU cells are not under its 5 %: their clock alone spreads the
-  launches by 15 to 30 %, and a re-run as one block no longer alternates with the engine beside it. They run again only
-  when a launch falls to half the level of the others (`COLLAPSE`).
+  repetition. It does not read the prompt rate. The 5 % test skips phone CPU cells because the clock can vary
+  between launches and a block retry breaks the alternation between engines. The `COLLAPSE` check still
+  applies when a launch falls to half the level of the others.
 - Not under this rule: the Mac and iPhone rows (four passes in one process on one loaded engine, the first reported as
   cold, the median of the others, for every runtime of the app). For LiteRT-LM this holds since 2026-12-23, harness stamp
   `+litert-one-engine`: the app loads the model once with the forced token counts and opens a new conversation for each
@@ -720,11 +695,11 @@ between them.
   list shows nothing, and there the masks are compared. An engine that never picks its cores and yet ran
   on others than its mask gives was bound by somebody else: no order. A record whose runner names both
   (`conditions.cpuSetupForm`) and that lacks one of them has no order; an older record is not held to it. Without a number
-  ExecuTorch takes every core: 9 threads on the Pixel 8a, 8 on the Galaxy S26. Such a number stays, with its date, and has no
+  ExecuTorch takes every core: 8 threads on the Galaxy S26. Such a number stays, with its date, and has no
   order. Beside a number of ExecuTorch with 4 threads it is another setting, so a difference between the two says nothing
   about a version of ExecuTorch. How far the ceilings fall during the launch (§13) is shown
   and is no condition: that fall is the engine's own work. For llama.cpp with any other file than Q4_0 one question is
-  always open there: Q4_0 may be faster. A second one is open on the Galaxy S26 and the Pixels where llama.cpp ran its general Android
+  always open there: Q4_0 may be faster. A second one is open on the Galaxy S26 where llama.cpp ran its general Android
   build: its Snapdragon build, kept on the CPU, read a 1K prompt more than three times as fast on a Galaxy S26 with Qwen3 0.6B and Gemma 4 E2B, and whether its reply is
   faster is not settled. Until a row has that build, llama.cpp keeps its orders there, and another engine is called faster only with a
   larger lead than `SNAPDRAGON_GAIN`. The sentence for the row is `build_note`.
@@ -770,8 +745,8 @@ between them.
   `./bench compare` on Linux and Windows times each call or request itself (`conditions.runSeconds`), and its benchmark is held to that
   time in the same way. A request to llama.cpp's local server may take 0.05 s longer than the engine's own times; a call of LiteRT-LM's package has no such cost.
 - The effect of a state is known in one case (`FIRST_TO_FULL`): LiteRT-LM on an Android GPU, a first pass beside an engine
-  that had made a full one. In 238 sittings of the 1K and 2K text tasks its second pass was 0.68 to 1.23 times the first on
-  the reply and 0.88 to 2.17 times on the prompt. Its first pass is read as that span, and an order has to hold for all of
+  that had made a full one. In 146 groups of runs (one set of runs, model file, context and task each) of the 1K and 2K text tasks its second pass was 0.76 to 1.11 times the first on
+  the reply and 0.78 to 1.40 times on the prompt. Its first pass is read as that span, and an order has to hold for all of
   it. That is for two rows of the older form only: beside a row whose launches name the pass that counts, a first pass has no order. Every other unlike state (a start-up run, a new engine for each pass, any first pass on a CPU or on Windows) leaves two
   numbers without an order.
 - An order is of one of two kinds. `same bits`: the weights of both files have the same bits, and the order says that one

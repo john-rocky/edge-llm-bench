@@ -191,7 +191,7 @@ while [ $n -lt "$PASSES" ]; do
   # The answer goes to a file. Descriptor 3 keeps the co-process pipe open as long as nc lives and nothing is written to it, so
   # the read below sleeps through the pass: it wakes when nc or the server ends, or at the limit. The pipe is read from
   # descriptor 6, not by `read -p`: when such a read runs out of time the shell closes the pipe, and every later one comes back
-  # at once, a loop without a pause on the engine's own cores (Pixel 8a, 2026-12-23: 1.7 instead of 51 tokens a second).
+  # at once, a loop without a pause on the engine's own cores.
   nc 127.0.0.1 "$PORT" 3>&1 >"${OUT}_$n.out" 2>/dev/null |&
   CLIENT_PID=$!
   exec 6<&p

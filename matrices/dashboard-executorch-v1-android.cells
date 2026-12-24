@@ -9,9 +9,9 @@
 # quantization label (android/bench/parsers.py EXECUTORCH_RECIPES), checked against the
 # recipe.json. The KV cache is allocated at export (2048 tokens): the 1K rows name it as
 # context-tokens=2048, the short-chat rows record it too. Cold fresh-process runs, the
-# Android regime. Each model: short-chat then the 1K text task; Gemma 4 and 4B cooldown=300;
-# the Qwen3-4B and Gemma 4 E4B rows exclude-on=pixel8a as in dashboard-text-v1.cells (they do
-# not fit the Pixel 8a's 8 GB). Since 2026-12-20 the file opens with dashboard-text-v1.cells'
+# Android regime. Each model: short-chat then the 1K text task; Gemma 4 and 4B cooldown=300.
+# Qwen3-4B and Gemma 4 E4B skip Pixel 8a, as in dashboard-text-v1.cells.
+# Since 2026-12-20 the file opens with dashboard-text-v1.cells'
 # session anchor row, so it runs as a session of its own (the weekly job's S26 extra session
 # "executorch", ops/dashboard-v1/schedule.json).
 # The Gemma 4 rows run through gemma4_e2e_runner, built for Android since 2026-10-08 beside
@@ -34,9 +34,9 @@ android executorch own-export/gemma-4-E2B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048 
 android executorch own-export/gemma-4-E2B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048 long-context-1024-gen256 backend=xnnpack local=1 file=gemma-4-E2B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte recipe=et1.5.1-gemma4-xnnpack-8da4w-g128-emb8 cooldown=300 context-tokens=2048 exclude-on=pixel11pro,pixel8a:file-over-this-device-limit-models-tracked-models-json
 
 # --- Qwen3-4B ---
-android executorch own-export/Qwen3-4B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048 short-chat backend=xnnpack local=1 file=Qwen3-4B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte recipe=et1.5.1-xnnpack-8da4w-g128-emb8 cooldown=300 exclude-on=pixel8a:pixel8a-8gb-4b-class-does-not-fit-swap-thrash
-android executorch own-export/Qwen3-4B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048 long-context-1024-gen256 backend=xnnpack local=1 file=Qwen3-4B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte recipe=et1.5.1-xnnpack-8da4w-g128-emb8 cooldown=300 context-tokens=2048 exclude-on=pixel8a:pixel8a-8gb-4b-class-does-not-fit-swap-thrash
+android executorch own-export/Qwen3-4B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048 short-chat backend=xnnpack local=1 file=Qwen3-4B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte recipe=et1.5.1-xnnpack-8da4w-g128-emb8 cooldown=300 exclude-on=pixel8a:pixel8a-model-over-size-limit
+android executorch own-export/Qwen3-4B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048 long-context-1024-gen256 backend=xnnpack local=1 file=Qwen3-4B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte recipe=et1.5.1-xnnpack-8da4w-g128-emb8 cooldown=300 context-tokens=2048 exclude-on=pixel8a:pixel8a-model-over-size-limit
 
 # --- Gemma 4 E4B ---
-android executorch own-export/gemma-4-E4B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048 short-chat backend=xnnpack local=1 file=gemma-4-E4B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte recipe=et1.5.1-gemma4-xnnpack-8da4w-g128-emb8 cooldown=300 exclude-on=pixel8a:pixel8a-8gb-4b-class-does-not-fit-swap-thrash;pixel11pro,s26:file-over-this-device-limit-models-tracked-models-json
-android executorch own-export/gemma-4-E4B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048 long-context-1024-gen256 backend=xnnpack local=1 file=gemma-4-E4B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte recipe=et1.5.1-gemma4-xnnpack-8da4w-g128-emb8 cooldown=300 context-tokens=2048 exclude-on=pixel8a:pixel8a-8gb-4b-class-does-not-fit-swap-thrash;pixel11pro,s26:file-over-this-device-limit-models-tracked-models-json
+android executorch own-export/gemma-4-E4B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048 short-chat backend=xnnpack local=1 file=gemma-4-E4B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte recipe=et1.5.1-gemma4-xnnpack-8da4w-g128-emb8 cooldown=300 exclude-on=pixel8a:pixel8a-model-over-size-limit;pixel11pro,s26:file-over-this-device-limit-models-tracked-models-json
+android executorch own-export/gemma-4-E4B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048 long-context-1024-gen256 backend=xnnpack local=1 file=gemma-4-E4B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte recipe=et1.5.1-gemma4-xnnpack-8da4w-g128-emb8 cooldown=300 context-tokens=2048 exclude-on=pixel8a:pixel8a-model-over-size-limit;pixel11pro,s26:file-over-this-device-limit-models-tracked-models-json

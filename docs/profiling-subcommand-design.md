@@ -26,27 +26,22 @@ so far; the last table says how far each device is.
 On Linux your user has to be allowed to record with `perf`, which many systems leave to root; `./bench doctor` says whether
 it is.
 
-**See one first, without a phone:** [`profile.html`](../results/raw/2026-12-23-profile-pixel-8a-litert-lm-cpu-gemma-4-e2b-it-litert-lm/profile.html) of Gemma 4 E2B on LiteRT-LM v0.19.0, on the CPU of a Pixel 8a. GitHub
-shows the file as text; the first line brings the page here, to open in a browser. The README's clone leaves `results/raw/` out;
-the other two lines fetch the whole run and make its page again.
+In a sparse checkout, add the chosen run with `git sparse-checkout add /results/raw/<run>/`.
+To rebuild its page, run `./bench profile --page <profile-directory>`.
+
+**Choose a row from your summary or a local record**
 
 ```
-curl -LO https://raw.githubusercontent.com/john-rocky/edge-llm-bench/main/results/raw/2026-12-23-profile-pixel-8a-litert-lm-cpu-gemma-4-e2b-it-litert-lm/profile.html
-git sparse-checkout add '/results/raw/2026-12-23-profile-pixel-8a-litert-lm-cpu-gemma-4-e2b-it-litert-lm/'
-./bench profile --page results/raw/2026-12-23-profile-pixel-8a-litert-lm-cpu-gemma-4-e2b-it-litert-lm
-```
-
-**Then a row of your own choice:**
-
-```
-./bench profile "Pixel 8a litert-lm-cpu litert-community/Qwen3-0.6B Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm long-context-1024-gen256" --beside llama.cpp
+./bench profile "SM-S942Q litert-lm-cpu litert-community/Qwen3-0.6B Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm long-context-1024-gen256" --beside llama.cpp
 ./bench profile results/raw/<campaign>/app-path-android/<record>.json --beside <runtime>
-./bench profile <row> --ddp akita-35              # a phone of a device lab (billed; at most 15 device minutes)
+./bench profile <row> --ddp akita-35              # billed lab job
 ./bench profile <a comparison's folder>           # the place where LiteRT-LM is furthest behind, beside the runtime ahead of it
 ./bench profile <row> --beside path/to/the/new.litertlm    # a repaired model file beside the row's own
 ./bench profile <file>.cells --campaign <name>    # its Android rows: LiteRT-LM, and llama.cpp on the CPU
 ./bench profile --page <folder>                   # the page again, from what an earlier run left
 ```
+
+The default lab execution timeout is 900 seconds. Change it with `--max-minutes`.
 
 A row is a record file, or words of the row as `results/summary/device-runs.csv` has them. Words that fit no
 row, or rows that differ, are answered with what to add. `--beside` takes an engine version, a runtime, a model file or another
@@ -70,10 +65,10 @@ phone's CPU) or `--controls 3` (its GPU) runs more of them in turns.
 ## The row behind a number: `./bench where`
 
 ```
-./bench where Qwen3-0.6B "Pixel 8a" litert-lm-cpu
+./bench where Qwen3-0.6B "Galaxy S26" litert-lm-cpu
 ```
 
-It answers from this checkout alone, in under two seconds: no network, no phone, nothing is measured. The words name the model,
+The lookup reads this checkout offline. It needs no phone and runs no benchmark. The words name the model,
 the device, the runtime, CPU or GPU, the task or the file, in any order; a record file works too. For each row that fits:
 
 | line | what it says |
@@ -130,8 +125,7 @@ where `kernel.perf_event_paranoid` allows it, `sample` on a Mac.
   threads have a table of their own: four threads that share a step are not four times its length.
 - **By operation** is the engine's table. Sampling, copies and handing work to a delegate are in none of its rows; they are
   the row "between the operations", so that the parts add up. An operation's time holds everything that happens while it runs,
-  waiting for the other threads and repacking too. By function those have lines of their own, so the two tables give the same
-  kind of work different shares: 6.8 % and 16 % for the attention of the stored example.
+  including waits for other threads and time spent repacking. The function table lists those separately, so its share for attention can differ from the share charged to the attention operation.
 - LiteRT-LM's prompt and decode are told apart by names on the stacks (`Tasks::Prefill`, `Tasks::Decode`). llama.cpp's
   stacks have none: its own two durations are laid back from its last computation.
 - The page's notes say what is wrong or missing: samples the profiler's report left out, a launch that ran on another
@@ -156,9 +150,6 @@ Galaxy S26. Example: `matrices/profile-example-android.cells`.
 | Linux | tested on stored profiler output, not yet end to end. Many systems let only root record with `perf`: `./bench doctor` and `--dry-run` say so and name the setting |
 | iPhone | not covered; `skills/profile-litert-lm-system/SKILL.md` has the way by hand |
 
-Pairs captured before 2026-12-23 are a control and a `--enable_profiling` twin
-(`results/raw/2026-09-11-catalog-x13-s26-android/profiles/`, `results/raw/2026-09-12-profile-smoke-android/profiles/`,
-`results/raw/2026-09-13-profile-smoke-mac/profiles/`). They have no page: `PROFILE.md` in each folder is their table, made by
-`scripts/profile/profile_report.py <profiles folder>`.
+For a control and a `--enable_profiling` twin captured before 2026-12-23, read the [Android table](../results/raw/2026-09-11-catalog-x13-s26-android/profiles/PROFILE.md) or the [Mac table](../results/raw/2026-09-13-profile-smoke-mac/profiles/PROFILE.md). These pairs use `PROFILE.md` from `scripts/profile/profile_report.py <profiles folder>`.
 
 Code: `scripts/why_slow/`. Tests: `python3 scripts/why_slow/test_why_slow.py` (no phone, no network).

@@ -1,9 +1,5 @@
 # The DTYPE-ONLY Qwen3-1.7B pair on the Pixel 8a (Mali), SECOND
-# pair with the rope composite inlined (use_rope_composite off in BOTH files). The first pair
-# (catalog-int4-vs-int8-pixel8a-dtypeonly.cells, odml.rope on) decoded 5 garbage tokens on the
-# int8 file and answered off-prompt on the int4 file on this phone's v0.16.0 GPU path; the bisect
-# (results/raw/2026-09-14-catalog-int4-vs-int8-pixel8a-dtypeonly-android/diag/) named the rope
-# composite. Everything else below is as in the first pair's header.
+# pair with the rope composite inlined in both files.
 # The 2026-09-13 pair (catalog-int4-vs-int8-pixel8a.cells) set the published CPU-recipe
 # INT8 file against the published GPU-graph wi4b32 file, so its whole-model difference
 # mixed the attention/KV graph into the weight dtype. These two bundles were exported
@@ -12,8 +8,7 @@
 # (magic 4099, header max_num_tokens 4096; rope inlined) — and only the quantization recipe changed:
 # dynamic_wi8_afp32 vs dynamic_wi4b32_afp32. Side-loaded
 # (local=1); the litert-local ids never pool with the published files' rows.
-# Reboot first when uptime exceeds 2 h (devices/pixel-8a.md; the sitting driver does it
-# under the hold):
+# To repeat the original procedure, reboot manually if uptime exceeds 2 h.
 #
 #   BENCH_ANDROID_SERIAL=<serial> BENCH_CPU_MASK=f0 ./bench matrix matrices/catalog-int4-vs-int8-pixel8a-dtypeonly-norope.cells --platform android --campaign <date>-catalog-int4-vs-int8-pixel8a-dtypeonly-norope
 #

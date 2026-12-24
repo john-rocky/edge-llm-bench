@@ -1678,9 +1678,7 @@ def respond(doc, sitting, root, state_dir, cfg, now=None, dry=False, device=None
                 if result != "red-stays":
                     continue
                 # the model file first: a red that stays across a change of the file's bytes (the records'
-                # model.sha256) is no engine build's alone, even when the engine changed too (2026-11-04: the
-                # Pixel 8a Qwen3 0.6B CPU reds compared v0.18.0 + the file Hub commit 2670e142 replaced under its
-                # name with v0.19.0 + the new file) — no bisect request, no draft
+                # hashes) cannot be attributed to a change of engine alone.
                 moved = next((r["file_changed"] for r in staying if r.get("file_changed")), None)
                 if moved:
                     e["file_changed"] = moved

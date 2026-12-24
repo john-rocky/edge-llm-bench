@@ -38,7 +38,7 @@ stops where a human is needed:
 | choose (`auto` only) | the device to measure at this firing (§3): pending this week, attached, unheld, inside its window; oldest last-admitted first | a candidate whose preflight says busy or not ready is passed over for the next; every pending device busy → poll and choose again; nothing pending → exit 0 |
 | preflight | device attached (adb / devicectl), iPhone unlocked (`devicectl device info lockState`), no hold of another process with a live pid, no foreign `litert_lm*`/`llama*`/`ortgenai_run`/`model_benchmark` process on the phone, campaign lock free, no CPU-frequency cap (charge/thermal throttle), host runner idle (a `run_campaign.py` / `run_cell.py` driver on the host counts as this phone's unless it names another phone: `run_cell.py --serial` in argv, a campaign driver's `BENCH_ANDROID_SERIAL` in its environment), Mac heavy-pipeline guard, `bench doctor --platform mac`; free space on `/data`; on a phone, the side builds the cells files launch (rows with `engine-build=<tag>`: the tool under `engines/<tag>/`, `android/README.md` "Side builds"); the flat build's `llama-server`, which the anchor and the text rows of llama.cpp run in | busy → exit 3 and poll; not ready → exit 5, human; the rows whose side build, or whose tool in it, is missing are left out by themselves and the rest runs (exit 5 when no file is left, §5, or when the flat `llama-server` is missing) |
 | hold | take the phone's hold file (`hold` in `schedule.json`, through `hold_cli.py acquire`, owner pid = the job); from then on the hold also says when the sitting expects to release it, rewritten as the sitting moves (`expected_release`, §10) | refused → busy |
-| reboot (opt-in) | on a phone whose entry carries `reboot_before`: when uptime exceeds `uptime_hours`, `adb reboot`, wait for `sys.boot_completed`, settle `settle_seconds`, `am kill-all`; uptime / MemAvailable / swap in use logged before and after (§3, the Pixel 8a memory finding) | not booted within `boot_timeout_seconds`, or the model directory unreadable (first unlock pending) → exit 5 |
+| reboot (opt-in) | on a phone whose entry carries `reboot_before`: when uptime exceeds `uptime_hours`, `adb reboot`, wait for `sys.boot_completed`, settle `settle_seconds`, `am kill-all`; uptime / MemAvailable / swap in use logged before and after (§3, reboot settings) | not booted within `boot_timeout_seconds`, or the model directory unreadable (first unlock pending) → exit 5 |
 | phase A | `./bench matrix matrices/anchors.cells --platform P --campaign <base>-anchor` | timeout → exit 6 |
 | admission | the fresh primary anchor against the newest **admitted** session's anchor on the same device and the same engine build (§4) | not admitted → exit 4, retried once after a cooldown |
 | phase B | `./bench matrix matrices/dashboard-text-v1.cells --platform P --campaign <base>` — or one run per storage half on a phone whose free space is below the whole set (§3) — then the device's extra files, one session each (§3, "Per-device extra files") | runner exit codes are recorded, never fatal: failed cells stay (`FAILURES.txt`) |
@@ -95,8 +95,7 @@ Why weekly and not nightly:
   makes it newer. Devices drift 16–25% between sittings, and every session
   carries its own anchor, so a weekly point per device is a usable drift
   series while a nightly one would mostly be a thermal-state series.
-- Cost lands on phones and on people. A full pass is 1.2 h (Mac) to 4 h
-  (Pixel 8a, three halves) of device time — measured, §3 — under USB, phone
+- A full pass occupies the host and the phone. Keep the USB cable connected, the phone
   unlocked, the iPhone's screen on (an Android phone's screen may be on or
   off; the runner reads and stamps it per launch); the phones are shared with
   other processes on this host; and
@@ -139,8 +138,7 @@ llama.cpp rows, byte-identical; the Pixel 8a skips the four 4B-class rows by the
 session anchor is itself a llama.cpp row, so each phone's first sitting on b11721 is the build's first
 session there (§4: no same-build reference; a hot start is refused).
 
-A coverage sitting takes the same route outside the weekly firings (2026-10-15, the Pixel 8a
-ONNX Runtime GenAI cells, `results/raw/2026-10-15-dashboard-v1-pixel8a-ortgenai-*`). Each slot is a
+The ONNX Runtime GenAI coverage job outside the weekly firings uses the same route. Each slot is a
 cells file with the session anchor row and one or two payload rows, each byte-identical to its
 source (`matrices/dashboard-ortgenai-v1-android-ort.cells` line 7 for the anchor,
 `matrices/dashboard-ortgenai-v1.cells` for the payload), sized so that one hold lasts 45 minutes or
@@ -154,16 +152,14 @@ runs as in a weekly sitting. Before it queues, the keeper reads the CPU clock ce
 them: on a phone that runs use back to back, that reading is often another run's load,
 so a keeper that waits there for full clocks stays out of line. It waits inside
 the hold instead: idle, one read a minute for up to 10 minutes against the cpu-cap-rule's 15 %
-line, then it releases, waits 15 minutes and queues again. On 2026-10-15 the cap had lifted when
-the hold came or one minute into it. The job's own preflight line (a ceiling under 0.6 × the
+line, then it releases, waits 15 minutes and queues again.
+The job's own preflight line (a ceiling under 0.6 × the
 hardware maximum: busy, exit 3 under `--once`) still applies, and the preflight reads a host
 `run_campaign.py` as a driver on this phone unless it names another one (`--serial` in
 `run_cell.py`'s argv, or `BENCH_ANDROID_SERIAL` in the driver's environment, read since
 2026-10-15): a by-hand driver without the variable makes every phone busy. A driver is a process that
 runs the script (`scripts/running_script.py`); one that only names it in its command line, such as an
-ssh client, is none (since 2026-12-23). On 2026-10-15 five such
-holds took 27 to 40 minutes each (anchors phase 11.5–16.9 min, payload 15.2–25.8 min), and all
-ten sessions were admitted.
+ssh client, does not count.
 
 A bundle replacement is re-measured the same way (2026-10-19): when a page row's file changes with no
 engine bump, the moved rows run as cells files of the session anchor row and those rows byte for byte,
@@ -276,8 +272,6 @@ bench host's):
 |---|---|---|---|---|
 | Mac Studio (M4 Max) | any firing with no export pipeline running (the runner refuses while one runs; the job passes the Mac over until it is quiet); since 2026-11-10 also not while the USB HDD that holds model files of the sitting carries 3 or more data streams (`hdd_gate`: the hub-cache files the cells read that resolve to that disk; Busy, and not ready while the HDD is gone) | 1 h 13 min (15 cells × 4 runs, 1 gate retry); v2 set 1 h 04 min (18 cells × 4 runs, 1 gate retry, 2026-09-08) | `bench doctor --platform mac` green, no yardstick running; Core AI bundles staged (advisory, `doctor` warns) | none (host); side by side with a phone sitting since 2026-09-08 (§3) |
 | Galaxy S26 | any firing; USB, screen on or off (read and stamped per launch), unmasked (`BENCH_CPU_MASK=`) | 3 h 23 min (15 cells × 3 runs, one session) | attached, campaign lock free, no foreign engine process, no frequency cap, ≥28 GB free or it falls back to halves | hold `.device_hold` |
-| Pixel 8a | any firing; USB, screen on or off (read and stamped per launch), `taskset f0` | 4 h 02 min as three sessions (a 1 h 41, b1 1 h 15, b2 1 h 06) + pushes | as S26; free space below 28 GB → halves with rotation | hold `.device_hold.pixel8a` (+ `.device_hold.<serial>`) |
-| Pixel 11 Pro (entry since 2026-10-27) | any firing (from 05:30 its `release_by` 08:00 leaves no room, §11); USB, screen on or off (read and stamped per launch), no core mask (`devices/pixel-11-pro.md`) | 9 h 47 min as one session (its first sitting, by hand on 2026-10-27: ten model files' first push and two gate re-runs included); since 2026-10-31 the S26's three halves in two sittings, a, then b1 + b2 (§11) | as S26; under `release_by` the halves run whatever the free space (459.1 GB free at registration as the job reads it: no half's floor rotates a copy out) | hold `.device_hold.pixel11pro` (+ `.device_hold.<serial>`) |
 | iPhone 17 Pro | never by `auto` (`auto: false` since 2026-10-18); by hand, `./bench dashboard-job iphone17pro` — plugged, unlocked (Auto-Lock Never), one hold at a time | 1 h 53 min for 12 cells with every cell HOT-retried; about 25 min more for the E4B cells | attached, `lockState` unlocked, app installed, no `bench_matrix_iphone` running | hold `.iphone_hold` (+ `.device_hold.iphone`) |
 | iPhone 18 Pro (entry since 2026-10-06; the bench iPhone, kept on USB) | the 05:30 firing only (`auto_window` 05:00–08:00), after ≥4 h without a record; unlocked (Auto-Lock Never); since 2026-11-04 one part of its set per firing, given back by 08:00 (`release_by`, §11) | the whole set 4.1 h (2026-11-04) and 4.7 h (2026-10-29), its runs in the job logs; since 2026-11-04 two parts of about 2.2 and 2.0 h ("The iPhone 18 Pro set in two parts", below) | attached, `lockState` unlocked, app installed, no `bench_matrix_iphone` running; `udid` is the UDID `devicectl list devices` prints | its `hold` in `schedule.json` + the iPhone 17 Pro's two names |
 | Galaxy S26 lab unit on the Developer Device Platform (`s26-ddp`, pool m1q-36 of SM-S942U1, since 2026-10-18) | never the firing's device: after its attached sitting (or a firing with none), while `ddp_weekly` is true in the checkout's `ops/autopilot/switch.local.json`, at most once in `interval_days` (6) | 2026-10-16 by hand: 12 of its 16 jobs in 151 device-min, 92 min wall in three streams; first job sitting 2026-10-18: 42.9 min, 2 sessions (15.3 + 25.2 min), 193.0 device-min | doctor.py `check_ddp` (gcloud signed in, huggingface_hub, the pinned engine files); the plan's Device Run sessions within `ddp_max_sessions`; no phone of this host listed or touched | none on the host |
@@ -302,17 +296,11 @@ On the Galaxy S26, the Pixel 8a and the Pixel 11 Pro the job installs nothing on
 `/data/local/tmp/llmbench` is replaced by hand with `android/scripts/deploy_litert_lm_android.sh`,
 which also resets the engine caches and markers.
 
-Wall times are the span from the session's first to last record in
-`results/summary/device-runs.csv` for the 2026-09-05 campaigns; the Android
-figures include the first-time pushes, so steady-state sessions should be
-somewhat shorter. Cooldowns dominate everywhere (300 s before every Gemma 4
-and 4B cell). A phone sitting started at 02:00 is still running at 05:30;
-launchd skips that firing, so on such a night the iPhone waits for the next
-05:30 — with four phones and a Mac to fit into seven nights that is the
-expected shape of a week, not a lost slot.
+For a campaign's wall time, compare the first and last records in `results/summary/device-runs.csv`.
+Allow for initial pushes and cooldowns. If a job still holds the phone at the next firing,
+read the job log before planning another set of runs.
 
-The wall times above are the short-chat set. Since 2026-10-06 every sitting
-also measures the 1024 / 256 cells, which roughly doubles it; estimated
+For the short-chat and 1024 / 256 cells together, use the following estimates for
 sitting length, hours (`docs/dashboard-cells-v1.md`, "Second task in the
 weekly set", has the derivation): Mac Studio 3.8 (the added 51 minutes of
 the 1K task measured; +1.0 for the ExecuTorch rows since 2026-10-08, "ExecuTorch
@@ -320,12 +308,7 @@ arm in the weekly set, Mac leg"; +0.6 for the ONNX Runtime rows since 2026-10-09
 GenAI arm in the weekly set"), Galaxy S26 10.3 in three halves plus the ONNX Runtime session and,
 since 2026-10-09, the NPU / GPU session (+2.1, "NPU and Android GPU rows in the weekly set";
 11.5 with a gate retry per session),
-Pixel 8a 11.1 (13.8 at the 2026-10-02 retry rate), Pixel 11 Pro 10.2 in the
-S26's three halves over two sittings since 2026-10-31 (its first sitting,
-2026-10-27, took 9.8 as one session; that day's launches and two gate
-re-runs, cut into the halves' rows, give a 4.45, b1 2.63 and b2 2.72 with each
-half's own anchor block, and each of the two sittings adds its anchor phase,
-0.2; timeout 20 = 1.5 × a × 3), iPhone 4.8 with every
+iPhone 4.8 with every
 cell HOT-retried (the iPhone 18 Pro 5.8 since 2026-10-09: +1.0 for the ONNX Runtime
 rows, "ONNX Runtime GenAI arm in the weekly set"). `schedule.json` carries them as `expected_hours`, and
 `timeout_hours` = 1.5 × the estimate — for a phone in storage halves, 1.5 ×
@@ -384,29 +367,14 @@ job log carries, per half, the free space before and
 after it ran and the on-device footprint of its copies with their caches;
 that footprint is the measured floor.
 
-Memory is the second constraint on the Pixel 8a, and it shows only after
-hours of uptime. llama.cpp Gemma 4 E4B (Q4_K_M) declares about 8 GB of
-buffers on the 7.5 GB phone (4.7 GB of weights plus a 2.6 GB CPU repack
-buffer). On 2026-09-05 it read 5.0 tok/s on all three cold runs; on
-2026-09-08 (4.5 h into the sitting) and 2026-09-09 (13 h of uptime, 1 GB of
-swap in use, 2.5 GB of resident user apps) the first run read about 5 and
-every later run 0.9-1.6, with the same engine, OS, recipe and thermal state;
-nine minutes after a reboot plus `am kill-all` the same cell read 5.1 / 5.0 /
-5.4. The mechanism is not measured (the records carry no page-fault
-counter); the remedy is. A device entry may therefore carry `reboot_before`
-(no entry does now; the Pixel 8a's did from 2026-09-09 to 2026-10-17 —
-`uptime_hours` 2, `settle_seconds` 300 — and lost it because a phone with a
-screen lock stays RUNNING_LOCKED after an unattended reboot, the model directory
-unreadable, until a person unlocks it): after the hold
+An entry may carry `reboot_before`. Leave it unset if a person has to unlock the phone after reboot for the runner to read its files. After the hold
 is taken and before the anchor probe, a phone past the uptime limit is
 rebooted, waited for, settled, and its background apps dropped, with the
 memory figures logged before and after so every sitting adds a data point.
-A dry run only reports. The S26 (more memory, no such reading) has no entry.
+A dry run only reports. No phone in the current schedule opts into automatic reboot.
 The driver now also drops an artifact's markers on any
 real re-push, because a marker that outlives its cache turns the next run 1
-into an unlabelled cache build that would pool as speed (found on the Pixel
-8a on 2026-09-07: 10 markers, 3 bundles; fixed in `run_cell.py`, proven by
-selftest campaign B2). The iPhone's storage is read the evening before and at
+into an unlabelled cache build that would pool as speed (selftest campaign B2). The iPhone’s storage is read the evening before and at
 the start of a sitting (§17).
 
 The iPhone is the device that stays half manual: a headless launch needs
@@ -459,10 +427,10 @@ the other halves' pushed copies are rotated out first, as between halves). An ex
 retake never fans out into them. First use: the ONNX Runtime GenAI short-chat cells on the
 Galaxy S26 (`docs/dashboard-cells-v1.md`, "ONNX Runtime GenAI arm in the weekly set").
 
-The same-bits table (`models/tracked-models.json`) runs in parts since 2026-12-23 (tags `-tracked1` and so on, each a
-session of its own): with the 1,024 / 256 rows it takes 9 to 11 hours, longer than a night, on each of the three phones. The parts are cut by the
-size of the files (`part_gb`, `docs/model-list.md`), small enough to go to the phone ahead of a night. Each entry's
-`expected_hours` is the sum of its launches, each as long as the phone's logs show; a llama-bench row has two launches a run.
+Split the same-bits table (`models/tracked-models.json`) across firings. Each part (`-tracked1` and so on)
+has its own session. Choose the parts by file size (`part_gb`, `docs/model-list.md`) so the files can go
+to the phone ahead of a night. A new or changed part gets its `expected_hours` from the planning times in `phone-week.json`.
+Count two launches per llama-bench run.
 
 The 1,024 / 256 protocol task, 1,024 tokens in and 256 out with each runtime's own benchmark and warm runs, is in every week since
 2026-12-23. In the standing week the Android extras include `native-e2b`, `native-t` and
@@ -491,9 +459,7 @@ parts hold the 8-bit files alone: list `t` has their 4-bit ones and runs whole o
 **A week that does not hold every run** (2026-12-23). By these lengths the S26's week is a few hours over what seven
 nights hold. After the set, the entries marked `every_week` (the 1,024 / 256 lists) therefore run first, in their order,
 and then the others, the longest without a session first (§16): what one week leaves out, for want of room or for
-a lost night, is among the first in the next. The self-test `whole_weeks` runs three weeks of each phone by the job's own
-code, with and without a lost night a week, and fails when a run never comes in the three. One gap is known and allowed: with
-the 21.5 and 21.8 GB free of 2026-12-22 and 12-23 the Pixel 8a never gets its part `a`; with 25.3 GB it does.
+a lost night, is among the first in the next. The `whole_weeks` self-test simulates the schedule with and without lost nights. It checks which rows the job can finish under the time and storage limits, using planning estimates from `scripts/testdata/phone-week.json`.
 
 An entry in `extra_cells`, `split` or `parts` may set `extra_catalog` to a single catalog JSON path
 (for example `models/updates-pairs-catalog.json`, relative to the repo or absolute). Its payload
@@ -670,7 +636,7 @@ same basis as `arm_row`. Thresholds live in `schedule.json` `admission`.
 | rule | test | default | source |
 |---|---|---|---|
 | short | fewer than `min_anchor_runs` usable runs (crash, timeout, zero decode) | 2 | no-cherry-pick |
-| collapse | median below `collapse_ratio` × the newest admitted session's anchor median on this device, same engine build | 0.5 | the cell gate's COLLAPSE bar: a contended device halves decode (measured 0.4–2.7 tok/s against 31 on 2026-09-05) |
+| collapse | median below `collapse_ratio` × the newest admitted session's anchor median on this device, same engine build | 0.5 | half, as in the cell gate's COLLAPSE: that one compares the runs of one cell, this one the anchor medians of two sessions |
 | thermal | any anchor run started outside nominal → admitted only if the median is within `thermal_tolerance_pct` of the newest **all-nominal** admitted session's anchor on the same build | 5% | the iPhone 17 Pro rule (`devices/iphone-17-pro.md`): a plugged phone reports "fair" regardless of load; fair-at-full-speed is admissible, fair-with-throttling is not |
 | second pass | where a launch does its task twice, the pass that counts is held to the three rules above as well, against the newest session that has one (`counted` in `SESSION.json`) | as above | a second pass can fall while the first stays; the page shows the second |
 | first session | no earlier admitted session on this device, or none whose anchor ran this engine build | admitted, `reference: null` | a new device's first sessions establish its anchors; so do a build's |
@@ -688,13 +654,7 @@ device — the retry, or the next firing that starts nominal, establishes
 the build's baseline. Rows without a stamp (pre-v1) never match; a session
 whose own anchor rows carry no stamp is judged against any build and its
 reason says so. `SESSION.json` also keeps the build-blind choice, as
-`reference_any_version`, so an excluded session can be read back. Why
-(2026-09-13, Pixel 8a): the llama.cpp anchor had run on
-b10903 (55 tok/s) two days earlier; the sitting ran the pin b8999 (22–31
-tok/s in every other Pixel session, 28.2 that day), read 0.513 against that
-session and passed the collapse bar by 0.013, where the build-matched
-reference reads 0.95. The phone is shared with jobs that run newer
-builds, so the same pairing recurs; the fix is in the job, not in the rows.
+`reference_any_version`, so a rejected session can be reviewed. Match the build to avoid mistaking a different binary for device drift.
 
 The verdict, the anchor medians, the reference session and the ratio go to
 `SESSION.json` (`"admitted": true/false`). `scripts/render_dashboard.py`
@@ -718,10 +678,10 @@ began after the probe still marks that session `admitted: false`.
 | layer | condition | automatic action | what stays on disk | human step |
 |---|---|---|---|---|
 | run | crash / hang / zero decode | the runner records it; `gtimeout` bounds a cell | record + console log | none |
-| cell | HOT / SPREAD / DEAD / COLLAPSE (`scripts/cell_gate.py`; COLLAPSE = the slowest cold run under half the median, or the median under half the fastest — two slow runs beside one fast move the median itself, Pixel 8a 2026-09-09; a phone's CPU cell and a text task's counted passes are judged by COLLAPSE and not by SPREAD) | quarantine the capture (`.attempt1`, `device-jsonl-flagged/`), cool down, re-run **once**; a flagged retry stands with `FLAGGED.txt` and renders ⚠ | both captures | none |
-| cell (retry) | LEVEL (`cell_gate.py --previous`, Android runner): the block re-run's median under half the median of the quarantined capture's un-collapsed runs — a uniformly slow re-run passes every within-capture test (Pixel 8a 2026-09-08: 1.3 / 0.9 / 1.3 after 5.2 / 5.3 / 2.5); judged before HOT, SPREAD and COLLAPSE are said, which let the number stand | the retry stands with `FLAGGED.txt` and renders ⚠; never a third run | both captures | a targeted retake in a fresher window; on a phone with `reboot_before`, the next sitting reboots first |
+| cell | HOT / SPREAD / DEAD / COLLAPSE (`scripts/cell_gate.py`; COLLAPSE = the slowest eligible run under half the median, or the median under half the fastest — two slow runs beside one fast move the median itself; a phone's CPU cell and a text task's counted passes are judged by COLLAPSE and not by SPREAD) | quarantine the capture (`.attempt1`, `device-jsonl-flagged/`), cool down, re-run **once**; a flagged retry stands with `FLAGGED.txt` and renders ⚠ | both captures | none |
+| cell (retry) | LEVEL (`cell_gate.py --previous`, Android runner): the block re-run's median under half the median of the quarantined capture's un-collapsed runs — a uniformly slow re-run passes every within-capture test; judged before HOT, SPREAD and COLLAPSE are said, which let the number stand | the retry stands with `FLAGGED.txt` and renders ⚠; never a third run | both captures | a targeted retake in a fresher window; on a phone with `reboot_before`, the next sitting reboots first if uptime exceeds the limit |
 | cell (first capture) | LEVEL against the last weekly sitting in which the cell counted, on the same phone with the same engine version (`run_campaign.last_sitting`, Android, payload rows; since 2026-12-23): the median under half of it. Three equally slow runs pass every test inside the capture | as HOT: quarantine, cool down, re-run **once**; a re-run that is back stands without a mark, one that is as slow stands with `FLAGGED.txt` (LEVEL, the row above) | both captures | none, or as above |
-| cell | FELL (`cell_gate.py --history <earlier records of the phone, runtime and file>`; the rule is `cell_gate.fell`): a launch fell when its reply ran under 0.30 of the upper quarter of the other launches of the same phone, runtime, file, task and context, or under 0.15 of that of one of the file's other tasks, this sitting's and earlier launches only. A row with a fallen launch gets no order and says so (Gemma 4 E4B, llama.cpp b11721, Pixel 11 Pro, 1K text, 2026-10-27 and 2026-11-13: all six launches at 0.4-1.2 tok/s, 11-12 in the short chat, which COLLAPSE cannot see) | flag only | the capture | measure the row again |
+| cell | FELL (`cell_gate.py --history <earlier records of the phone, runtime and file>`; the rule is `cell_gate.fell`): a launch fell when its reply ran under 0.30 of the upper quarter of the other launches of the same phone, runtime, file, task and context, or under 0.15 of that of one of the file's other tasks, this sitting's and earlier launches only. A row with a fallen launch gets no order and says so | flag only | the capture | measure the row again |
 | cell | SHORT (crash / timeout) | never retried in the session (failed-runs-stay) | record(s), `FAILURES.txt` | none |
 | cell | DEGENERATE (the reply repeats itself, by the one rule for stored replies, `stored_reply.repeats`, over the whole reply; `scripts/cell_gate.py`, added 2026-09-08 after a Core AI export decoded garbage at a fast rate) | flag only, said when nothing else is — a re-run reproduces it; the capture stays, `FLAGGED.txt` names it | the capture | none: the number stands with the reason beside it, in no order. A reply of broken characters has no number: fix or retire the artifact, never quote the rate |
 | session | anchor short / collapse / thermal (§4) | refuse the sitting (exit 4); retry **once** after `abort_retry_after_minutes` (collapse 30, thermal 60) | anchor campaign + `SESSION.json admitted:false` | none |
@@ -766,20 +726,14 @@ LlmMetadata for litert-lm 0.18.0: a chat template with content parts,
 weights unchanged) changed both files at the same byte size —
 `Qwen3_1.7B.litertlm` 66064a4e… → 362ec1c9… (2,056,729,520 bytes),
 `Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm` 2eeffef7… → 2a72330b…
-(977,184,032 bytes) — so it never reached the Pixel 8a: the Qwen3 1.7B
-records of its 2026-10-13 sitting and of the campaigns
-`2026-10-15-dashboard-v1-pixel8a-0180-p3a-android` / `-p3b-android` name the
-new sha but ran the copy pushed on 2026-09-05 (the phone's sha256sum on
-2026-10-15: 66064a4e… and 2eeffef7…, the old files; deleted then, the later
-campaigns pushed the new ones). The same day's
+(977,184,032 bytes). A size check alone misses such changes. The same day’s
 `qwen3_4b_mixed_int4.litertlm` update (f0794bc7… → 569fe029…) changed the size (2,659,057,664 → 2,659,053,760 bytes) and was
 pushed; on the Galaxy S26 the 2026-10-11 sitting's rotation had deleted the
 copies, and its 2026-10-14 sitting pushed all three new files (job log).
 The template and the engine must match: on v0.16.0 the old template received
 the prompt (Prefill Turn 1 = 19 tokens for short-chat, 1,338 for the 1024
 task) and the new one did not (8 tokens for both tasks, the reply unrelated to
-the question: the S26 2026-10-14 Qwen3 1.7B and 4B rows); on v0.18.0 the old
-template drops it (8 tokens, the Pixel 8a `…-0180-p3a-android` rows). The
+the question on the S26 on 2026-10-14, Qwen3 1.7B and 4B). The
 S26 2026-10-14 1024 rows fail the text check; short-chat rows carry no text
 check.
 Since 2026-10-15 `push_verified` compares sha256: the phone's sha is cached
@@ -886,7 +840,7 @@ What v2 changed, and why it fits the job without special-casing:
 - The first v2 sitting was also the first run side by side with a phone
   sitting (the per-device lock, §3). One cell was gate-flagged (LiteRT
   Gemma 4 E4B, one stalled warm run in each capture) during the minutes the
-  Pixel 8a sitting pushed a 5 GB artifact over adb from this host; the same
+  host pushed an artifact over adb. The same
   cell was clean on 2026-09-05. Not established as the cause — the note is in
   `docs/dashboard-cells-v1.md` — but if it recurs, the Mac guard should
   treat an active `adb push` as busy, or the phone job should pause pushes
@@ -1067,11 +1021,10 @@ and the hold came back at 08:07:52.
 A device with `release_by` in schedule.json (`"HH:MM"`, local time) gets its
 hold back by the first such time after the firing began. Set on the Galaxy
 S26, the Pixel 8a, the Pixel 11 Pro and, since 2026-11-04, the iPhone 18 Pro,
-all 08:00; the reasons are in `_release_by_doc` in schedule.json.
+all 08:00. See `_release_by_doc` in schedule.json for how to apply the deadline.
 
 Why: on 2026-10-26 the 02:00 sitting of the S26 (10.8 h) gave the hold back at 12:48.
-The Pixel 11 Pro got the same time later on 2026-10-31
-(its first weekly sitting ran 13:46–23:33, 2026-10-27),
+The schedule added the Pixel 11 Pro on 2026-10-31 and
 the iPhone 18 Pro on 2026-11-04 (that day
 the 05:30 sitting of the whole set, 4.1 h, gave it back at 09:38:58). Its set runs in two
 parts, one per 05:30 firing (§3, "The iPhone 18 Pro set in two parts"); since
@@ -1132,10 +1085,7 @@ What the job does (`scripts/dashboard_job.py`):
   08:07:52. Under the deadline the runner defers the second (counted at
   about 19 min from 07:53, past 07:58), and the hold comes back at about 07:53
   (`scripts/testdata/hold-eta/` holds that night's log with the tail the
-  runner now prints; the selftest replays it). In the phones' job logs from
-  2026-09-25 to 2026-11-02 the gate
-  re-ran 0 to 5 cells after a run's last round, 7 to 34 min each with its
-  cooldown, at most 65 min in one run (Pixel 8a, 2026-10-02).
+  runner now prints and the selftest replays it). Budget cooldown time for each possible retry.
 - The iPhone runner (`scripts/bench_matrix_iphone.sh`, since 2026-11-07)
   re-runs a flagged cell right after it, so a re-run pushes every later cell
   back, and a test of the re-run alone does not keep the hold's time: on
@@ -1292,11 +1242,7 @@ step commits it with the deferral counted. That device's next sitting logs
 week — the rerun run over logs/dashboard-job/rerun-<date>-<key>.cells after
 the anchor phase` and runs `<base>-rerun` before its other runs. The
 day's auto log (`logs/dashboard-job/<date>-auto.log`) names the device each
-firing took. The Pixel 11 Pro's first sitting under release_by (on the night
-auto's order gives it) should log `running its storage halves instead`, run
-a only, give the hold back about 06:20 (06:35 with a gate re-run) and leave
-b1 and b2; its second should run b1 + b2 and give the hold back about 07:05
-(07:40), in `logs/dashboard-job/<date>-pixel11pro.log`. The iPhone 18 Pro's
+firing took. The iPhone 18 Pro’s
 next sitting (a 05:30 firing) logs `the gate starts a re-run only when it and
 the cells after it end by 07:58 (BENCH_GATE_DEADLINE)`, its run's env carries
 `BENCH_GATE_DEADLINE`, the runner prints `gate deadline 07:58:00` before its
@@ -1309,19 +1255,7 @@ top, in `logs/dashboard-job/<date>-iphone18pro.log`.
 ## 12. One firing per phone (2026-12-23)
 
 Until 2026-12-23 every firing took one device (§2, §3), so at most two phones
-sat on a night and the week's phone work queued behind itself. At the 02:00
-firing of 2026-12-22 the S26, the Pixel 8a and the Pixel 11 Pro were all
-candidates; the firing took the Pixel 11 Pro, which ran split t and left a,
-b1, b2 and tracked for later firings, and the S26 waited for the 05:30
-firing, which ran its split t and left eight runs (`ledger.tsv`, that day's
-auto log). One weekly round needs about 16.7 h on the S26, 16.8 h on the
-Pixel 8a and 16.6 h on the Pixel 11 Pro (`expected_hours`) and 7.2 h on the
-iPhone 18 Pro (its five parts), and every phone gives its hold back by 08:00.
-Nothing on the host needs the phones in turn: sittings on different devices
-have run side by side since 2026-09-08 (§3), the host-driver check reads which
-phone a driver drives, and the three phones sat side by side on
-2026-12-19 (`ledger.tsv`: the S26 and the Pixel 11 Pro from 16:13, the
-Pixel 8a from 16:58, all three 23:36-01:16).
+sat on a night. On 2026-12-22 the S26 had to wait until 05:30 and left eight runs for later. The host can run phones concurrently because its guard checks which device each driver uses.
 
 **What changed.** A slot in `schedule.json` may name a phone (`"only":
 "<key>"`). The slots that name the same phone are that phone's own firing: a
@@ -1571,8 +1505,7 @@ one part. A device with storage halves always runs them as parts. After the
 part, the sitting checks the phone's line. If a keeper waits there, the sitting
 gives the phone back and the firing joins the line again for the next part.
 If none waits, the next part follows under the same anchor phase. A new
-sitting would run the anchor phase again: 20 to 25 min on the Pixel 8a, from
-its logs of 2026-12-15 and 2026-12-16. Set `own_firing_part_yield` to
+sitting repeats the anchor phase. Set `own_firing_part_yield` to
 `"always"` to give the phone back after every part. Each sitting writes its
 own ledger line and goes to the post.
 
@@ -1600,9 +1533,7 @@ part left for a file this one runs on the GPU only is not in its footprint, so
 it does not count as held. Free space less that amount
 must stay at or above the floor; free space that cannot be read fails the
 check. A part that would go below is skipped that night, and the log line gives
-the figures. For example, the Pixel 8a's half `a` (13.1 GB) needs about 29 GB
-free before it starts when none of its copies is on the phone, since 15 GiB is
-16.1 GB. When no part passes, the firing runs nothing and writes a DEVICE
+the figures. When no part passes, the firing runs nothing and writes a DEVICE
 ledger line with the figures.
 
 The footprint is the entry's `min_free_gb`, a measured value (the job logs what
@@ -1653,21 +1584,21 @@ line repeats it beside the copies that are missing.
 Step 2 of the evening is what gets a phone from one week into the next: on a
 Monday nothing of the new week is done, and the last week's copies still fill
 the phone. `scripts/dashboard_job_selftest.py` walks whole weeks of evenings and
-nights with the real schedule, file sizes and run lengths
-(`scripts/testdata/phone-week.json`) and prints for each phone which parts ran,
+nights with the real schedule and file sizes. It uses the run lengths in `scripts/testdata/phone-week.json`
+(synthetic for both Pixels) and prints for each phone which parts ran,
 which never did and why. `scripts/model_list.py write` puts the size of a new
 followed model's files there; a file in a hand-written list needs its size added.
 
 **The followed models' table in parts.** `matrices/dashboard-tracked-v1-android.cells`
-takes about 38 GB on the Pixel 8a and 45 GB on the S26, more than either can
+takes about 45 GB on the S26, more than the phone can
 make free. `scripts/model_list.py write` also writes it in parts by size,
 `matrices/dashboard-tracked-v1-android-<n>.cells` (`docs/model-list.md`,
 `part_gb`). A phone runs the parts when its `extra_cells` name all of them in
 place of the whole table, each with a tag of its own and without a
 `min_free_gb`. `write` keeps those entries in step with the parts, with the
-hours counted from the phone's own launches in `phone-week.json`.
+hours of a new or changed part estimated from `phone-week.json`.
 
-**The send limit** (`pc_send_limit`: 8 MB/s for the two Pixels). This host
+**The send limit** (`pc_send_limit` in the schedule). This host
 reaches the Pixels through the Windows PC's adb server, over a link that
 other work on the PC shares. `adb push` has no rate option, so the job puts a
 proxy in front of that server (`scripts/adb_throttle.py`). The proxy passes
@@ -2156,8 +2087,7 @@ before the others (§16).
 rows of Qwen3 0.6B, on the Pixels of Qwen3 1.7B too. On the Galaxy S26 those of Qwen3 1.7B and Gemma 4 E2B follow in the second.
 They are in lists of one model each, `beside-qwen17`,
 `beside-qwen06` and `beside-e2b`, with LiteRT-LM's CPU rows in each but the S26's `beside-qwen06`, which leaves the first night room to
-spare. With these lines the text list `a` takes a whole night on the Pixel 8a and more than one on the other two, so for those two it
-has them no more (`exclude-on=`). For the same reason `t` has none on the Pixel 8a.
+spare. Check `exclude-on=` for the phones that omit these extra rows in `a` and `t`.
 Qwen3 0.6B's short chat on the CPU has b13642 beside LiteRT-LM in turns, in `a`, in the S26's `native-gpu-2` and in the Pixels'
 `beside-qwen06`. The pinned llama.cpp runs it as the anchor, three times at the start, and a list names a row once. So that the two builds
 are in turns too, the pinned one has a line with `beside=b13368` of its own in these lists, not in `a`: its records are in the data under
@@ -2179,7 +2109,7 @@ llama.cpp needs there has not been measured. Qwen3 4B's text rows are in the wee
 `native-cpu-w8` (Qwen3.5 0.8B on the CPU, the 8-bit file of each engine) stands behind these: the first night or day with room
 takes it. `npu1k-qwen06`, a list of every week, comes after it.
 
-On the Pixel 11 Pro LiteRT-LM's GPU rows of `a` and `b1` come first, in `gpu-text`: that phone's numbers for them are v0.19.0's. `a`
+On the Pixel 11 Pro LiteRT-LM's GPU rows of `a` and `b1` come first, in `gpu-text`. `a`
 (on the Pixels its halves `a1` and `a2`) rests, because its other rows are in `beside-qwen17`, `beside-qwen06` and `gemma2b-text`; the last one gives LiteRT-LM's CPU rows of
 Gemma 4 E2B a llama.cpp beside them, with a file inside this phone's size limit. `gpu-text` and `beside-qwen17` have the first night,
 `beside-qwen06`, `native-gemma2b` and `gemma2b-text` the second, `native-qwen4b` and `native-qwen06` the third. By day come `qwen4b-1k`
@@ -2220,9 +2150,9 @@ a phone's week with every row kept from it is left out by the job itself (`has_r
 Not every list of the week fits into these nights: the S26 leaves `t`, `b1`, `b2`, `npu`, the tracked table and ExecuTorch to
 the hours by day or to the next week. A run that the last night of a week does not start is said as "not this week" in its ledger line, any other as "left for a later firing this week" (`later_words`).
 
-The hours of these lists come from `scripts/testdata/native-row-seconds.json`: the seconds of each row on record, with the
-runner's own rounds and rests. The self-test `native_hours_case` fails when a list is written shorter than that; `native_nights`
-runs the three nights and the one after them for each state the phones can be in.
+For the Galaxy S26, `native_hours_case` checks each list's hours against the row times in
+`scripts/testdata/native-row-seconds.json` and the runner's rounds and rests. Other phones use planning
+allowances. `native_nights` simulates the three nights and the following night for each phone state.
 
 ## 16. The order of a week (2026-12-23)
 
@@ -2435,8 +2365,7 @@ CPU and one for the GPU on a phone, and one can be well while the other is not.
 - **It hangs.** A reply of a `beside=` row gets a limit of its own: four times a reply
   of the newest good launch of its pinned row in this run, at least 600 s, at most 1,800 s
   (1,800 s while the pinned row has none). On a llama.cpp row with a text of 1,000 tokens
-  or more it is at least 1,200 s: 6 of 330 launches of `long-context-1024-gen256`
-  (2026-10-26 to 12-23, one reply each) took 657 to 1,029 s and ended well. A launch of
+  or more it is at least 1,200 s. A launch of
   two replies may take twice that and its rest: 1,320 s on the CPU at the least, 2,520 s
   with such a text on llama.cpp. Of a llama-bench run, which is two launches, the longer
   one counts. The first launch that reaches its limit leaves the build out for the rest of

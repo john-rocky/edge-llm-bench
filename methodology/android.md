@@ -9,7 +9,7 @@ every difference below is disclosed here once so tables don't have to.
 | arm | recorded runtime | acquisition | backend |
 |---|---|---|---|
 | LiteRT-LM | `litert-lm-cpu` / `litert-lm-gpu` / `litert-lm-npu` | per-release bazel+NDK source build (`android/scripts/build_litert_lm_main.sh`) — releases ship no arm64 Android binary (none from v0.12.0 to v0.21.0 of 2026-12-17); upstream build bug + fix flag: google-ai-edge/LiteRT-LM#3247 (closed 2026-09-22) | cpu, gpu (ML Drift .so set). NPU (`litert-lm-npu`, Galaxy S26): an own runtime build with the Qualcomm dispatch libraries (a side build, cells `engine-build=`) and an own SM8850 export (Qwen3 0.6B only), `use_hw_cache_update_for_npu` off; a launch counts only when the engine's own lines show the NPU chosen, registered and dispatched to; the other models `exclude=` with the reason — `docs/dashboard-cells-v1.md` "LiteRT-LM on the NPU" |
-| llama.cpp | `llama.cpp` (CPU) / `llama.cpp-npu` / `llama.cpp-gpu` | official release artifact `llama-<tag>-bin-android-arm64.tar.gz`, same tag as the Apple arm (official-sdk rule) | CPU: the official `android-arm64` artifact at the pinned tag. NPU and GPU on Snapdragon phones (`llama.cpp-npu` / `llama.cpp-gpu`): the release's official `android-arm64-snapdragon` artifact as a side build (cells `engine-build=`), Hexagon HTP / Adreno OpenCL, run with the official wrapper's settings; a launch counts only when the engine's own lines show the device — `docs/dashboard-cells-v1.md` "NPU and Android GPU rows" |
+| llama.cpp | `llama.cpp` (CPU) / `llama.cpp-npu` / `llama.cpp-gpu` | official Android release archives at the pinned tag unless the row specifies a build | For the CPU, `android/phone-settings.json` selects the Snapdragon archive on the Galaxy S26, Pixel 8a and Pixel 11 Pro. Other phones use `android-arm64` by default. NPU and GPU on Snapdragon phones (`llama.cpp-npu` / `llama.cpp-gpu`): the release's official `android-arm64-snapdragon` artifact as a side build (cells `engine-build=`), Hexagon HTP / Adreno OpenCL, run with the official wrapper's settings; a launch counts only when the engine's own lines show the device — `docs/dashboard-cells-v1.md` "NPU and Android GPU rows" |
 | MLX / Core AI | — | Apple-only; render as n/a | |
 | Cactus | — | phase 2 slot (`environment.lock.json` `arms.cactus.android: planned`) | |
 
@@ -125,51 +125,42 @@ short chats before v0.21.0.
 
 ### GPU memory and VmRSS
 
-Measured 2026-11-20 on two phones: 256 MiB allocations through OpenCL, Vulkan
+Measured 2026-11-20 on the Galaxy S26: 256 MiB allocations through OpenCL, Vulkan
 and AHardwareBuffer in a small test process, and a LiteRT-LM GPU run of
 Gemma 4 E2B (engine build `v0.19.0-pregpu`, its OpenCL path) through this
 runner's command, read from `/proc/<pid>/status`, `smaps_rollup`, `smaps` and
 `fdinfo`.
 
-- Pixel 8a (Mali-G715): memory allocated through OpenCL or Vulkan is in VmRSS
-  from the allocation on, as RssFile pages, while `smaps_rollup`'s Rss does
-  not move. In the engine run, VmRSS minus `smaps_rollup` Rss was a median of
-  1,210 MiB, of a VmRSS that peaked near 2,000 MiB: that part of the resident
-  figure is GPU memory.
 - Galaxy S26 (Adreno 840): memory allocated through OpenCL or Vulkan is not in
   VmRSS until the CPU writes it; the pages the CPU wrote enter VmRSS as
   RssFile. In the engine run the GPU mappings (`kgsl-3d0`) held 1,399 MiB, of
   which 134 MiB were resident.
-- AHardwareBuffer (dma-buf) memory is in VmRSS on neither phone; the Pixel 8a
-  engine run held about 390 MiB of dma-bufs (listed in `fdinfo`).
+- Check AHardwareBuffer allocations in `fdinfo` because VmRSS can miss shared buffers (dma-bufs).
 - NPU: a llama.cpp NPU launch on the S26 (2026-10-07) peaked at a VmHWM of
   217 MiB with 406 MiB of weights and 448 MiB of KV cache in its HTP0 buffers
   (`android/bench/run_cell.py`).
 
-So a GPU row's resident figure is not the engine's whole memory on either
-phone, and the part it leaves out differs by GPU.
+VmRSS alone can miss GPU allocations. Adding the full GPU counter can count resident pages twice.
 
 With `BENCH_GPU_MEMORY=1` a GPU launch's record has the GPU memory in fields of
 its own (`android/bench/gpu_memory.py`, since 2026-12-23). It is off without
 that: what the reads cost a launch's speed has not been measured yet.
-`memoryPeakGpuMB` is the largest read,
-`memoryGpuNotInResidentMB` the part of it that VmRSS does not hold: the resident
-peak plus that part counts no page twice. The two are not read at the same
-moment, so the sum is close to the engine's peak, not exactly it.
+`memoryPeakGpuMB` is the largest reading of the GPU counter; on Adreno, where that counter
+leaves out the dma-bufs, those of the longest settled reading are added. To estimate the part outside VmRSS
+(`memoryGpuNotInResidentMB`), the sampler uses the settled reading that lasted longest.
+Adding that estimate to the resident peak gives only an approximate total. The readings
+can come from different times, and the driver rules below can misjudge the overlap.
 `conditions.gpuMemory` names the counter, or says why there is no number. Older
 records have none and get none.
 
 | GPU driver | counter | what it includes | of it in VmRSS |
 |---|---|---|---|
-| Mali (Pixel 8a) | `dumpsys gpu --gpumem`, the process's line | the driver's allocations and the imported dma-bufs | all but the dma-bufs |
-| PowerVR (Pixel 11 Pro) | the same | the same | taken as nothing: VmHWM peaked at 1,069,664 kB in a process that held 5,775,868 kB on the GPU (2026-12-05) |
+| Mali (Pixel 8a) | `dumpsys gpu --gpumem`, the process's line | driver allocations and imported dma-bufs | the sampler counts driver allocations as resident and dma-bufs separately |
+| PowerVR (Pixel 11 Pro) | the same | the same | the sampler assumes no overlap with VmRSS |
 | Adreno (Galaxy S26) | size of the `kgsl-3d0` mappings in `/proc/<pid>/smaps`, plus the process's dma-bufs | OpenCL and Vulkan memory: each 256 MiB allocation above showed as 256 MiB of mappings | the pages the CPU wrote (the mappings' `Rss`) |
 
 - `dumpsys gpu --gpumem` prints what the driver reports through the kernel's
-  `gpu_mem_total` tracepoint. Read at the same moment, it equals the EGL mtrack
-  and GL mtrack lines of `dumpsys meminfo` together: 1,761,710,080 bytes and
-  1,720,420 kB on the Pixel 8a (2026-11-09), 5,914,488,832 bytes and
-  5,775,868 kB on the Pixel 11 Pro (2026-12-05). Qualcomm's driver reports only
+  `gpu_mem_total` tracepoint. Qualcomm’s driver reports only
   the whole phone there.
 - The files that would give a process's figure directly
   (`/sys/class/kgsl/kgsl/proc/<pid>/`) are closed to the adb shell on the
@@ -203,10 +194,9 @@ records have none and get none.
   that won in turns: `android/phone-settings.json`, none so far);
   LiteRT-LM (4) and ONNX Runtime (half the cores) keep their own. No core mask, except
   `taskset f0` on the Pixel 8a (its four middle cores, the mask LiteRT-LM's build guide
-  names for benchmarks on Android): without it that phone lowers its clock during a 1K
-  text. The mask is the same for every engine that leaves its cores to Android.
-  LiteRT-LM does not: on Google's Tensor chips it sets its own cores (4-8 on the
-  Pixel 8a), so it gets no mask there. The launch mask is in
+  names for benchmarks on Android). Use that mask for engines that leave placement to Android.
+  On Google's Tensor chips LiteRT-LM sets its own cores, so it gets no mask there.
+  The launch mask is in
   `conditions.cpuAffinity`. The sampler also reads the engine's
   `Cpus_allowed_list` during the run and the record keeps the last read in
   `conditions.cpusAllowedList` (since 2026-10-07; for a two-launch llama-bench
@@ -216,23 +206,15 @@ records have none and get none.
   of them its CPU rows run, the anchor row too, and with which `ubatch=`. The Galaxy S26
   (SM-S942Q) runs the Snapdragon file, held on the CPU (`-ngl 0 --device none`): in turns
   with the plain file on 2026-12-23 it read a 1K prompt of Qwen3 0.6B and Gemma 4 E2B faster
-  there; the speed of the reply is not shown to differ. The record of that comparison is not
-  in this repository yet. The Pixel 11
-  Pro runs it too: in turns with the plain file, the same day, it read a 1K prompt of Qwen3
-  0.6B in the Q4_0 file faster there (its record is not here yet either);
-  a Q4_K_M file is still to be measured. The Pixel 8a runs it too, since 2026-12-24: it read
-  the same prompt and file faster there (no record here yet), and a Q4_K_M file is still to
-  be measured. The own libOpenCL.so of both, which the file is linked to, lies in
+  there. See builds A and C in the [S26 CPU trial](../results/trials/2026-12-23-llama.cpp-files-s26-cpu/).
+  Pixel 8a and Pixel 11 Pro also use that build. Their OpenCL library lies in
   `/vendor/lib64`, so this folder stands behind the file's own in `LD_LIBRARY_PATH`. A phone
   without a line runs the plain file. The record names the file (`engineVersion`,
   `conditions.engineBuild`). A row that names a build (`engine-build=`) or a step
   (`ubatch=`) keeps it. A newer release beside the pinned one runs the same kind of file as
   the phone's other rows.
-- llama.cpp on the CPU, prompt tokens a step: a row can name them (`ubatch=60`, the
-  engine's `-ub`; `conditions.ubatch`; without it the engine's 512). On a Pixel 8a and a
-  Pixel 11 Pro the plain Android file reads a 1K prompt of Qwen3 0.6B faster in steps of
-  60 than in steps of 512. The Snapdragon file takes no `ubatch=`: on a Galaxy S26 it
-  was slower with 60.
+- llama.cpp on the CPU uses a default microbatch of 512 tokens. An explicit `ubatch=60` selects
+  the plain build and passes `-ub 60`. The record stores the value in `conditions.ubatch`.
 - Thermal: `dumpsys thermalservice` status int; 0 → `"nominal"` so the repo's
   nominal gate works unchanged; the raw int rides along in
   `conditions.thermalRawStatus`. Gate: wait for status 0 up to `THERMAL_WAIT`
@@ -243,8 +225,7 @@ records have none and get none.
   records carry `batteryMaxC` and the battery's temperature before and after. 36 °C is the limit of
   `android/scripts/executorch_smoke_s26.sh`; the 15 minutes are chosen, not measured.
 - CPU frequency cap (cpu-cap-rule, `fairness-rules.md` §13): status 0 does not mean
-  the clock is free — a charging Pixel 8a held cpu4-7 at 1418-2130 MHz of 2367 during
-  runs with the status at 0 (2026-10-07). Before each CPU launch `run_cell.py` waits up to
+  the clock is free. Before each CPU launch `run_cell.py` waits up to
   20 minutes for every cpufreq policy's `scaling_max_freq` to be back at 95 % of its
   `cpuinfo_max_freq` or more, the start an order between two numbers asks for
   (`cpu-capped-at-start` and a `THERMAL_GATE.txt` line when it is not;
@@ -254,9 +235,7 @@ records have none and get none.
   record keeps each policy's lowest read (`conditions.cpuMaxFreqMHz`, min / hw / cpus in
   MHz; for a two-launch llama-bench run the lower of its two launches, each launch's own
   reads in `conditions.launches`), and a run during which a policy of the engine's CPUs sat
-  below its hardware maximum is flagged `cpu-capped`. It pools into no number when that
-  ceiling fell more than 15 % (summary `cpu_cap_drop_pct` above
-  `render_leaderboard.CPU_CAP_MAX_DROP_PCT`), and pools, marked, when it fell less. On a long-input
+  below its hardware maximum is flagged `cpu-capped`. A flagged CPU run passes the cap check if it started at 95 % of the hardware maximum or higher, or if its largest fall was at most 15 % (summary `cpu_cap_drop_pct`). On a long-input
   task (a fixed input of 1,024 tokens or more; a `native-benchmark-*` run only from the engine
   release on that `methodology/fairness-rules.md` §13 names) and on the NPU and GPU arms it pools at any fall, marked with
   the largest. A cell that has only runs past the line shows their middle with a note, in no order.
@@ -282,12 +261,7 @@ records have none and get none.
 - Context of the short chat: 2,048 tokens for both engines in the two-pass
   form (4,096 before: LiteRT-LM's own, and this runner's for llama.cpp).
 - Decode span: **up to v0.19.0, `litert_lm_main` ignored `--max_output_tokens`** — the driver passed the 128-token task
-  budget and the engine still ran to the model's own stop (probe 2026-08-27, Pixel 8a: `--max_output_tokens=128` →
-  441 generated tokens; raw in `results/raw/2026-08-27-audit-probes-android/probe-litert-cap/`). llama-cli honors `-n 128`,
-  so Android llama↔litert rows of those versions compare a 128-token decode against a 441–1037-token one (per-run counts
-  in every litert record). The asymmetry was disclosed rather than corrected because (a) no working cap existed on that
-  binary and (b) the litert decode rates it produced reproduced within ~1% across sessions. The engine-default
-  generations were deterministic per (model, backend). From v0.21.0 on the cap works: LiteRT-LM's short chats stop at
+  budget but the engine ran to its own stop. Check the recorded token counts before comparing it with llama-cli, which honors `-n 128`. From v0.21.0 LiteRT-LM short chats stop at
   128 tokens too.
 - Prompts: byte-identical to the Swift tasks via committed `prompts/text/*.txt`
   (`scripts/gen_task_prompts.py`).

@@ -8,13 +8,6 @@
       "source": "Apple publishes no figure in GB/s for A-series chips; its announcement says of the A18 Pro 'A 17 percent increase in total system memory bandwidth' (apple.com/newsroom/2024/09/apple-debuts-iphone-16-pro-and-iphone-16-pro-max). Derived from LPDDR5X-7500 on a 64-bit interface: 7500 MT/s x 64 bit / 8 = 60.0 GB/s. The data rate and the width are third-party (lowendmac.com, 'Apple Silicon - A18 Pro chip specs': 'Memory Bus Width: 64-Bit', 'Memory Type: LPDDR5X-7500', '~Bandwidth: 60 GB/s'). Neither is vendor-confirmed. Apple's 17 percent over the A17 Pro agrees: 51.2 GB/s for that chip (lowendmac.com, 'Apple A17 Pro Tech Specs', also third-party) x 1.17 = 59.9. Treat utilization on this device as indicative.",
       "checked": "2026-12-24"
     },
-    "Pixel 9 (DDP tokay-35)": {
-      "display": "Pixel 9 (Tensor G4, 12 GB, DDP tokay-35)",
-      "gbps": 68.3,
-      "basis": "estimate",
-      "source": "No vendor figure read. Derived from LPDDR5X-8533 on a 64-bit interface: 8533 MT/s x 64 bit / 8 = 68.3 GB/s. The memory part is third-party and was read on the sister phone with the same Tensor G4: iFixit, 'Google Pixel 9 Pro XL Chip ID' (ifixit.com/Guide/Google+Pixel+9+Pro+XL+Chip+ID/176196, 2024-08-29) names a Micron MT62F2G64D8ZA-023 (64 bits wide) under the processor; Micron's LPDDR5X data sheet gives the speed grade -023 as 8533 Mb/s per pin. Wikipedia's table of Google Tensor gives 4 x 16 bits, 4266 MHz and 68.2 GB/s for the Tensor G4; a spec database (cpu-monkey.com) gives the same chip LPDDR5-6400, 51.2 GB/s. Not known: the memory part fitted in the Pixel 9 itself and the rate the phone runs it at; treat utilization on this device as indicative.",
-      "checked": "2026-12-24"
-    },
     "Mac16,9": {
       "display": "Mac Studio (M4 Max, 16-core CPU / 40-core GPU, 128 GB)",
       "cpu_cores": 16,
@@ -44,32 +37,24 @@
       "source": "Qualcomm, 'Snapdragon 8 Elite Gen 5 (SM8850-5-AC) Product Brief' (qualcomm.com, PDF), Memory: 'Support for LP-DDR5x memory, up to 5300MHz', 'Memory Density: Up to 24GB'. Derived: 5300 MHz DDR = 10.6 Gbps per pin x 64-bit / 8 = 84.8 GB/s.",
       "checked": "2026-10-16"
     },
-    "Pixel 8a": {
-      "display": "Pixel 8a (Tensor G3, 8 GB)",
-      "gbps": null,
-      "basis": "unknown",
-      "source": "No vendor figure. Google's Pixel 8a tech specs state only '8 GB LPDDR5X' (Google Store spec sheet, as cited by the Pixel 8a Wikipedia article, read 2026-09-08); TechInsights' 'Google Pixel 8 Tensor G3 SoC Digital Floorplan Analysis' identifies 'a Micron LPDDR5 memory' on the Pixel 8 package and gives no data rate or bus width. With the memory generation itself contested and no clock published, no ceiling is stated; the column renders n/a for this device rather than a number nobody printed.",
-      "checked": "2026-09-08"
-    },
     "iPhone19,2": {
       "display": "iPhone 18 Pro (12 GB)",
       "gbps": null,
       "basis": "unknown",
-      "source": "No vendor figure (Apple publishes no memory-bandwidth figure for A-series chips), and no third-party data rate for this phone's LPDDR has been read yet (2026-10-06); the chip name is not in the records either (device.modelIdentifier iPhone19,2, physicalMemoryMB 11543, iOS 27.0, results/raw/2026-10-06-dashboard-longctx1024-v1-iphone18pro-c1-ios). The column renders n/a for this device until a citable data rate and bus width are read, as for the Pixel 8a.",
+      "source": "No vendor figure (Apple publishes no memory-bandwidth figure for A-series chips), and no third-party data rate for this phone's LPDDR has been read yet (2026-10-06); the chip name is not in the records either (device.modelIdentifier iPhone19,2, physicalMemoryMB 11543, iOS 27.0, results/raw/2026-10-06-dashboard-longctx1024-v1-iphone18pro-c1-ios). The column renders n/a for this device until a citable data rate and bus width are read.",
       "checked": "2026-10-06"
-    },
-    "Pixel 11 Pro": {
-      "display": "Pixel 11 Pro (Tensor G6, 16 GB)",
-      "gbps": null,
-      "basis": "unknown",
-      "source": "No vendor figure read. Google has published no memory data rate or bus width for a Tensor chip that this repo has found (the Pixel 8a entry); the Google Store tech-spec page did not render as text to a fetcher on 2026-10-27, so its memory line is unread here. The phone itself reports ro.soc.model 'Tensor G6' and MemTotal 16,030,780 kB (adb getprop and /proc/meminfo, 2026-10-27). A memory generation alone is not a data rate; with neither a clock nor a bus width, no ceiling is stated and the column renders n/a for this device.",
-      "checked": "2026-10-27"
     },
     "Stealth 16 AI+ B3WI (Core Ultra 9 386H / RTX 5080 Laptop)": {
       "display": "Windows laptop (Core Ultra 9 386H / RTX 5080 Laptop GPU)",
       "gbps": 89.6,
       "basis": "derived-from-vendor-spec",
-      "arms": ["litert-lm-cpu", "litert-lm-cpu-ynnpack", "litert-lm-gpu-igpu", "litert-lm-npu", "llama.cpp"],
+      "arms": [
+        "litert-lm-cpu",
+        "litert-lm-cpu-ynnpack",
+        "litert-lm-gpu-igpu",
+        "litert-lm-npu",
+        "llama.cpp"
+      ],
       "source": "The memory that the CPU, the Intel GPU and the NPU share. Derived: two modules of DDR5-5600, 64 bits each, as Windows lists them on this PC (read 2026-12-22): 5600 MT/s x 8 bytes x 2 channels = 89.6 GB/s, by the rule of Intel's support article 000056722 (memory frequency x bytes of width x number of channels). Intel's specifications of the Core Ultra 9 386H: 'Max # of Memory Channels 2', 'Up to LPDDR5X 9600MT/s Up to DDR5 7200 MT/s', which are the chip's maximum and not what this PC holds.",
       "checked": "2026-12-22",
       "read_test": {
@@ -84,7 +69,11 @@
         "of": "RTX 5080 Laptop GPU",
         "gbps": 896,
         "basis": "vendor",
-        "arms": ["litert-lm-gpu", "llama.cpp-gpu", "llama.cpp-cuda"],
+        "arms": [
+          "litert-lm-gpu",
+          "llama.cpp-gpu",
+          "llama.cpp-cuda"
+        ],
         "source": "NVIDIA, 'GeForce RTX 50 Series Laptops' (nvidia.com/en-us/geforce/laptops/50-series), GeForce RTX 5080 Laptop GPU: 'Memory Bandwidth 896 GB/s'.",
         "checked": "2026-12-22"
       }

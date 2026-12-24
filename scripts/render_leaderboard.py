@@ -223,9 +223,8 @@ def headline_reply(plat, task, a, what="beside"):
     return beside_words(a, side) if what == "beside" else a[f"{side}_{what}"]
 
 
-# LiteRT-LM files that the page of their model names for the GPU (litert-community on Hugging Face, read on 2026-12-24), and that have
-# stored runs on a CPU. On a phone's CPU the replies of three of them went round in circles (MiniCPM-V-4.7-1B, MiniCPM-OCR-1.0,
-# LFM3-Omni-2B). Where the file for the CPU ran in the same session, they were slower or faster than it, by model and by phone.
+# LiteRT-LM files the model pages name for the GPU (litert-community on Hugging Face, read on 2026-12-24).
+# Mark the file choice on CPU independently of the speed.
 FOR_THE_GPU = (
     "LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm", "LFM3-Omni-2B_int8_gpu.litertlm", "LFM3-VL-2B_int4_gpu_composite_v0210.litertlm",
     "MiniCPM-OCR-1.0-VL_int8_gpu_composite_v0200.litertlm", "MiniCPM-V-4.7-1B-VL_int8_gpu_composite_v0200.litertlm",
@@ -271,10 +270,10 @@ ONE_LAUNCH_VARIES, ONE_LAUNCH_APART = ("mac", "GPU", "long-context-1024-gen256",
 FIRST_TOKEN_APART = 10  # ms, how far apart two times to the first token have to be besides: 5 % of 20 ms is less than one row differs
 IPHONE_17_PRO = "iPhone18,1"  # there and on a Mac's CPU one launch a side gave false orders
 HEAVY = 12e9            # bytes of a model file that heats the machine: one runtime after the other cost 24 to 43 % on a Mac
-# How many times its first pass LiteRT-LM's second pass in the same process was, least and most: 238 sittings of the 1K and
-# 2K text tasks on Android GPUs in this repository. The only effect of a state that is known here; every other unlike state
+# How many times its first pass LiteRT-LM's second pass in the same process was, least and most, in 146 groups of runs
+# (one set of runs, model file, context and task each) of the 1K and 2K text tasks on Android GPUs. The only effect of a state that is known here; every other unlike state
 # leaves two numbers without an order.
-FIRST_TO_FULL = {("android", "GPU"): {"decode_tps": (0.68, 1.23), "prefill_tps": (0.88, 2.17)}}
+FIRST_TO_FULL = {("android", "GPU"): {"decode_tps": (0.76, 1.11), "prefill_tps": (0.78, 1.40)}}
 SAME_BITS, AS_PUBLISHED = "same bits", "with each runtime's own file"  # the two kinds of an order (order)
 RANK_AS_PUBLISHED = False  # does the second kind name a best and a worst number too?
 # What has to stand above a table that names a best number by the second kind; the bits of each file stand in its row
@@ -712,12 +711,8 @@ def unlike(plat, task, one, other, metric="decode_tps"):
 # llama.cpp's general Android build on the CPU of a phone. How many times better its Snapdragon build may be there, kept on the CPU: (after a
 # prompt of 64 tokens or more, after a shorter one). b13368 on a Galaxy S26, 2026-12-23, 4 threads, in turns, two launches a side, Qwen3 0.6B
 # and Gemma 4 E2B: the middle of the launches, and the larger of the two models' gains. Only the prompt's is settled (3.4 times or more against
-# every launch of the general build); the others are bounds, on a phone that got warm. The Pixels have not run that build and are asked with
-# the same numbers. Other phones are not asked: what makes the difference depends on the chip.
+# every launch of the general build); the others are bounds, on a phone that got warm. Other phones are not asked: what makes the difference depends on the chip.
 SNAPDRAGON_GAIN = {"prefill_tps": (5.7, 1.27), "ttft_ms": (5.7, 1.27), "decode_tps": (1.95, 1.08)}
-# What the general build itself gained there with a prompt step of 60 tokens (-ub 60): b13368, 2026-12-23, in turns, two launches a side,
-# Qwen3 0.6B, 1,355 tokens: 49.5 to 84.0 and 76.3 to 142.5 tok/s, the reply alike.
-PROMPT_STEP_GAIN = {"Pixel 8a": "1.7", "Pixel 11 Pro": "1.9"}
 TRIED_BUILD, TRIED_ON, TRIED_WITH = "b13368", "Galaxy S26", "Qwen3 0.6B and Gemma 4 E2B"    # another model may gain less: the sentences name them
 
 
@@ -729,7 +724,7 @@ def _asked_phone(plat, arm, a):
         return ""
     phone = a["device"].split(" (DDP ")[0]
     phone = TRIED_ON if phone.startswith("SM-S942") else phone
-    if phone != TRIED_ON and phone not in PROMPT_STEP_GAIN or any(str(c.get("engineBuild") or "").endswith("-snapdragon") for c in _conditions(a)):
+    if phone != TRIED_ON or any(str(c.get("engineBuild") or "").endswith("-snapdragon") for c in _conditions(a)):
         return ""
     return phone
 
@@ -764,19 +759,14 @@ def build_note(plat, task, arm, a):
     if not phone or _short_prompt(task) or _own_prompt_step(a):
         return ""
     here, same = f"a {phone}" if a["lab_phone"] else "this phone", a["engine"] == TRIED_BUILD
-    if phone == TRIED_ON:
-        return (f"llama.cpp ran its general Android build here. With {TRIED_WITH} the Snapdragon build of {'the same release' if same else TRIED_BUILD} read a 1K prompt "
-                f"more than three times as fast on {here}'s CPU (23 December 2026); this row has not run with it yet.")
-    return (f"llama.cpp ran with its default prompt step here. With a step of 60 tokens {'the same build' if same else TRIED_BUILD} read a 1K prompt of Qwen3 0.6B "
-            f"{PROMPT_STEP_GAIN[phone]} times as fast on {here} (23 December 2026); this row has not run with it yet.")
+    return (f"llama.cpp ran its general Android build here. With {TRIED_WITH} the Snapdragon build of {'the same release' if same else TRIED_BUILD} read a 1K prompt "
+            f"more than three times as fast on {here}'s CPU (23 December 2026); this row has not run with it yet.")
 
 
 def _build_question(phone, task, a, metric):
     """Why no other engine is called faster than the general build within what the Snapdragon build may gain (SNAPDRAGON_GAIN)."""
     release = "the same release" if a["engine"] == TRIED_BUILD else TRIED_BUILD
     prompt = metric != "decode_tps" and not _short_prompt(task)
-    if phone != TRIED_ON:
-        return (f"another public build of {release} has not been tried on this phone yet" + (f"; on a {TRIED_ON} it read the prompt much faster with {TRIED_WITH}" if prompt else ""))
     return "llama.cpp ran its general Android build here, and " + (
         f"with {TRIED_WITH} the Snapdragon build of {release} read a 1K prompt more than three times as fast" if prompt else
         f"whether the Snapdragon build of {release} is faster at this is not settled")
@@ -1039,14 +1029,13 @@ def known_low(plat, arm, a):
     setting of the bench. No number here says how much faster a row would be, so an order cannot allow for it. It counts for all three
     speeds: a reply comes after its prompt, on a warmer phone. ONNX Runtime 1.30.0 works through a long prompt in the smallest steps where
     a phone does not say how large its L2 cache is: with 1,338 tokens of Qwen3 0.6B a Galaxy S26 reads 32.5 and 25.8 tok/s, and 425 and
-    416 with the fix added to the same release (results/raw/2026-10-09-ortgenai-33202-rebench-s26-android); a Pixel 8a reads 1,355 tokens at
-    28 tok/s, and at 196 with 1.32.0. ExecuTorch on the Pixel 8a: bench_common.KNOWN_WRONG."""
+    416 with the fix added to the same release (results/raw/2026-10-09-ortgenai-33202-rebench-s26-android)."""
     if plat != "android":
         return ""
     engine, where, s26, p8a = a["engine"] or "", place(plat, arm), a["device"].startswith("SM-S942"), a["device"].startswith("Pixel 8a")
     if (arm.startswith("onnxruntime-genai") and where == "CPU" and (a["prompt_tokens"] or 0) >= LONG_INPUT_TOKENS
             and re.search(r"\bonnxruntime-android 1\.30\.0(?![.\d])", engine)):
-        phone = "this phone" if s26 or p8a else "a Galaxy S26 and a Pixel 8a, not checked on this phone"
+        phone = "this phone" if s26 else "a Galaxy S26 in the published comparison"
         return f"a release that reads a long prompt too slowly on {phone} (microsoft/onnxruntime#33196)"
     if arm.startswith("executorch") and where == "CPU" and p8a:
         for threads, mask in ((t, m.split(",")[0]) for t in a["cpu_threads"] for m in a["cpu_masks"]):
@@ -1870,12 +1859,10 @@ def arm_row(rows, include_cpu_capped=False, later=False):
     text_fail = [r for r in meas if text_fail_flags(r)]
     text_checked = sum(1 for r in meas if r.get("text_check") or text_fail_flags(r))
     meas = [r for r in meas if not text_fail_flags(r)]
-    # cpu-cap-rule: a run during which the ceiling of a CPU the engine ran on fell
-    # more than CPU_CAP_MAX_DROP_PCT below its hardware maximum measured the phone's
-    # cap, not the engine — same treatment again, after the text check (a run that
-    # failed both counts as a text failure); a shallower cap pools, counted below, and
-    # so does any cap on an accelerator arm, an Android long-input task (shallow_cap),
-    # or when include_cpu_capped=True; summaries built before 2026-10-07 have no cpu_capped
+    # Check caps after text so a run failing both counts as a text failure.
+    # shallow_cap accepts shallow drops, free starts and qualifying long inputs
+    # or accelerator arms. include_cpu_capped also admits deeper drops.
+    # Summaries before 2026-10-07 have no cpu_capped field.
     cpu_capped = [r for r in meas
                   if r.get("cpu_capped") == "true"
                   and not shallow_cap(r, include_cpu_capped=include_cpu_capped)]
@@ -1925,14 +1912,11 @@ def arm_row(rows, include_cpu_capped=False, later=False):
     # printed the session's last cold run.
     cmed = statistics.median(cold) if cold else None
     cspread = ((max(cold) - min(cold)) / cmed * 100) if cmed and len(cold) > 1 else 0.0
-    # cold-warm-split for prefill and TTFT as for decode (2026-11-06): one median over
-    # the runs of the regime the cell headlines (headline_regime: its platform's for a text
-    # task, warm for a protocol cell whose session has warm runs), never over both. Pooled
-    # together, a cell whose cold and warm prefill read apart moved with the mix of its runs:
-    # the Pixel 11 Pro's Qwen3 0.6B CPU long-context-1024 cell (cold 113-123 tok/s, warm
-    # 169-176) read 168.6 on 2026-11-05 (its first-ever cold run out of the pool) and 119.3 on
-    # the 2026-11-06 retake (none out; one warm run at 115.2), a 29.3 % fall that held the post
-    # (prefill-drop) where cold against cold read -3.5 % and warm against warm +4.0 %. A session
+    # Select prefill and TTFT from the same regime as decode. For text tasks
+    # headline_regime uses the later pass that counts where a launch has one
+    # (pass 2 on a phone, the middle of passes 2 to 4 on a Windows PC) and the
+    # platform default otherwise. Protocol cells use warm runs when available.
+    # A shift in the share of warm runs alone could trigger prefill-drop if we mixed passes. A session
     # whose platform or task is not one value, or a text task on a platform REGIME does not
     # name, keeps the pool of all its runs (prefill_regime "").
     plats = {r.get("platform") or "" for r in sess}

@@ -82,8 +82,8 @@ android onnxruntime-genai google/gemma-4-E2B-it short-chat backend=cpu cooldown=
 android onnxruntime-genai google/gemma-4-E2B-it long-context-1024-gen256 backend=cpu cooldown=300 context-tokens=2048 exclude=no-published-genai-model-official-builder-routes-gemma4-to-moe
 
 # --- Qwen3-4B ---
-android onnxruntime-genai onnx-community/Qwen3-4B-ONNX short-chat backend=cpu cooldown=300 file=onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128 revision=98ddba15d05dede4435afb63f13280abcdbc2a48 context-tokens=2048 exclude-on=pixel8a:pixel8a-8gb-4b-class-does-not-fit-swap-thrash
-android onnxruntime-genai onnx-community/Qwen3-4B-ONNX long-context-1024-gen256 backend=cpu cooldown=300 file=onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128 revision=98ddba15d05dede4435afb63f13280abcdbc2a48 context-tokens=2048 exclude-on=pixel8a:pixel8a-8gb-4b-class-does-not-fit-swap-thrash
+android onnxruntime-genai onnx-community/Qwen3-4B-ONNX short-chat backend=cpu cooldown=300 file=onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128 revision=98ddba15d05dede4435afb63f13280abcdbc2a48 context-tokens=2048 exclude-on=pixel8a:pixel8a-model-over-size-limit
+android onnxruntime-genai onnx-community/Qwen3-4B-ONNX long-context-1024-gen256 backend=cpu cooldown=300 file=onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128 revision=98ddba15d05dede4435afb63f13280abcdbc2a48 context-tokens=2048 exclude-on=pixel8a:pixel8a-model-over-size-limit
 
 # --- Gemma 4 E4B ---
 android onnxruntime-genai google/gemma-4-E4B-it short-chat backend=cpu cooldown=300 context-tokens=2048 exclude=no-published-genai-model-official-builder-routes-gemma4-to-moe

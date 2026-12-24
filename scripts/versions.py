@@ -347,11 +347,11 @@ def cell_of(line):
 
 
 def minutes(lines, size, rest, runs, identifier=""):
-    """About how long the launches take, by the speeds of this phone, or of the slowest one known."""
+    """About how long the launches take, by the speeds of this phone, or by the planning defaults."""
     import turns
     with open(os.path.join(ROOT, "android", "ddp", "devices.json"), encoding="utf-8") as fh:
         phones = {k: d for k, d in json.load(fh).items() if isinstance(d, dict) and d.get("speeds")}
-    speeds = next((d["speeds"] for d in phones.values() if d.get("display") == identifier), phones["akita-35"]["speeds"])
+    speeds = next((d["speeds"] for d in phones.values() if d.get("display") == identifier), turns.DEFAULT_SPEEDS)
     seconds = 0
     for cell in map(cell_of, lines):
         both = run_cell.llama_bench_two_launch(cell["runtime"], cell["task"])

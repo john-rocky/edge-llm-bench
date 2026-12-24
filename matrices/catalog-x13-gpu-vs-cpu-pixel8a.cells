@@ -2,11 +2,9 @@
 # CPU? Thermal-gated, ALTERNATING cpu/gpu pairs on one device in one session.
 # Pixel 8a copy of catalog-x13-gpu-vs-cpu-s26.cells (same rows; the device is
 # the runner env). First used 2026-09-11, concurrently with the S26 sitting.
-# Pixel rules from the dashboard job: reboot before the sitting when uptime
-# exceeds 2 h (memory pressure, devices/pixel-8a.md), BENCH_CPU_MASK=f0, and
-# the pushed Gemma 4 E4B copies of the dashboard's b2 half rotated out first
-# (26 GB free is short of this set with its CPU + Mali weight caches; the job
-# re-pushes them from the host cache next time).
+# To repeat the original procedure, reboot manually if uptime exceeds 2 h.
+# Set BENCH_CPU_MASK=f0 and
+# rotate out Gemma 4 E4B first to leave room for CPU and Mali weight caches.
 #
 # Six "losers" from the 2026-09-08 S26 session (GPU at or below
 # CPU): Gemma 4 E2B (wNa8o8), MiniCPM5-1B (wi4b32 / _gpu_opt), LFM2.5-1.2B

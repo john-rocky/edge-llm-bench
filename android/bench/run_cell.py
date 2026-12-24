@@ -303,11 +303,7 @@ SIDE_RSS_NOTE = ("; the host process only: the device's buffers (HTP0 / OpenCL: 
 # not counted in VmHWM)
 LITERT_NPU_RSS_NOTE = ("; the host process only: the NPU's buffers (Hexagon, through the Qualcomm "
                        "dispatch and QNN) are not in VmRSS / VmHWM")
-# cpu-cap-rule (methodology/fairness-rules.md). On a charging Pixel 8a the mid cluster's
-# scaling_max_freq fell from 2367 to 1418-2130 MHz 20-30 s into heavy runs, with the
-# thermal status at 0, and every such llama.cpp run decoded at a third to a quarter of the
-# uncapped runs' rate (2026-10-07, 7 of 21 launches). A launch waits for a cap to lift
-# (clock_limits; those caps had lifted by the next launch, 120 s later), then runs
+# A CPU clock can be capped even at thermal nominal. Wait, then run
 # anyway, flagged. CPUCAP_WAIT: the longest wait of a GPU or NPU launch and of a lab phone
 # (android/ddp/run_ddp.py), in seconds; set in the environment it holds for every launch.
 CPUFREQ = "/sys/devices/system/cpu/cpufreq"
@@ -856,13 +852,7 @@ def hub_blob_sha(local):
     the links to it (measured_files.blob_sha256); None for any other file (a side-loaded artifact, a
     small file whose blob is named by its git sha1, a file of the store all repos share when no blob
     of a repo names it).
-    2026-11-10: push_verified hashed the host file on every launch, and the unsloth GGUFs the disk
-    cleanup of 2026-10-28 moved to the USB HDD read at a few MB/s while the HDD was saturated: the
-    Pixel 11 Pro's llama.cpp cells took 10.5 min on average against 4.1 on 2026-11-05 (the LiteRT-LM
-    cells, on the SSD, 4.2 against 4.0), and the sitting gave its hold back at 08:06, past release_by
-    08:00. Every record of that sitting named the blob's own name as model.sha256 (the bytes hashed),
-    and the phone still hashes its copy after a push, so a blob whose bytes are not its name fails
-    there (push verification failed) instead of being measured."""
+    Hashing on every launch can stall a slow host disk. The phone still verifies pushed bytes."""
     return measured_files.blob_sha256(local)
 
 
@@ -1096,12 +1086,9 @@ def push_verified(local, dev_path, serial, want_sha=None):
 
     The phone's sha256 is cached in <dev_path>.sha256 ("<size> <mtime> <sha256>") and
     trusted while stat still reads that size and mtime; otherwise the phone hashes the file
-    once. A size check (before 2026-10-15) kept a same-size file whose bytes had changed:
-    the Hub's metadata-only updates of 2026-10-11 (Qwen3 1.7B, a new chat template, the
-    byte size unchanged) never reached the Pixel 8a, whose records named the host file's new
-    sha. A bare existence check (before that) kept a truncated file forever after a
-    mid-push USB drop (measured: 188 MB of a 1.8 GB .litertlm -> every run died on bad
-    magic). want_sha = the host file's sha256 when the caller holds it already; a hub-cache
+    once. A size check alone misses changed bytes in a same-size file, such as a
+    new chat template. A bare existence check can reuse a partial file after a USB
+    drop. want_sha = the host file's sha256 when the caller holds it already. A hub-cache
     blob's is its name (hub_blob_sha), so its bytes are read only to push them."""
     want_sha = want_sha or hub_blob_sha(local) or sha256_file(local)
     if STRICT_SMOKE:
@@ -1129,9 +1116,7 @@ def push_verified(local, dev_path, serial, want_sha=None):
         # A real (re)push means the engine caches that lived beside the old copy
         # are gone or stale, so this artifact's firstEver markers must go too —
         # otherwise the next run 1 rebuilds the cache with the marker still saying
-        # "built" and pools as the engine's speed. Observed on the Pixel 8a
-        # (2026-09-07): 10 markers present, 7 of their bundles deleted between the
-        # split dashboard sessions to free storage. The old copy's engine caches
+        # "built" and pools as speed. The old copy's engine caches
         # (<file>_<mtime>_<size>…, what dashboard_job.android_drop deletes too) and its
         # sha256 marker go with them.
         adb(["shell", f"rm -f {dev_path}.sha256 {dev_path}_* "
@@ -2379,7 +2364,7 @@ def sampler_shell(cmd, binname, output_file, env="LD_LIBRARY_PATH=.", taskset_pr
     # cat looked for run_out.txt in the wrong cwd while the engine ran fine).
     # VmHWM is the kernel's high-water mark, so a peak between two 0.5 s
     # VmRSS reads is not lost; Cpus_allowed_list is where the engine may run
-    # (LiteRT-LM sets its own affinity, 4-8 on the Pixel 8a's Tensor G3)
+    # (LiteRT-LM sets its own affinity)
     rss_command = "grep -E 'VmRSS|VmHWM|Cpus_allowed_list'"
     # cpu-cap-rule: each policy's hardware maximum and CPUs once, then every
     # policy's scaling_max_freq at launch and on each tick, printed with its time
@@ -2679,7 +2664,7 @@ def two_pass_launch(console, runtime, context_tokens, budget, rest, mask=None, c
     pass_cpu_conditions'. A pass that did not come keeps an empty place: its record says what is missing, and nothing is
     filled from the other. A pass after the counted one (a trial's) carries a flag that keeps it out of every number.
     sent = the computer's time when it sent the launch: passStartedAt is then by its clock, as the record's timestamp is. A phone's own
-    can be months off (a Pixel 8a's: 271 days, seen 2026-12-23).
+    can be months off.
     et = parsers.executorch_inputs' of an executorch launch. "read" of a pass = what the reader of the bench's own programs
     gives beside that (own_pass_results), {} for the other engines."""
     count, read = count or PASSES, []
@@ -2744,7 +2729,7 @@ def cpu_conditions(console, mask=None):
 
     conditions.cpusAllowedList = the engine's last Cpus_allowed_list read: where it was
     allowed to run, which conditions.cpuAffinity (the launch mask) is not when the engine
-    sets its own affinity (LiteRT-LM: 4-8 on the Pixel 8a's Tensor G3, under taskset f0).
+    sets its own affinity, as LiteRT-LM does.
     conditions.cpuMaxFreqMHz = {policy: {"min": the lowest scaling_max_freq the sampler
     read, "start": the first scaling_max_freq read at launch, "hw": cpuinfo_max_freq,
     "cpus": the policy's CPUs}} in MHz. capped = the

@@ -1,8 +1,5 @@
 # 2026-11-04 engine A/B, one by-hand Pixel 8a sitting (not dashboard rows: the campaign name holds no `dashboard`, so
-# the dashboard never reads it as a weekly sitting): is the Pixel 8a Qwen3 0.6B CPU short-chat decode drop of
-# 2026-11-03 (10.25 -> 8.75 tok/s, LiteRT-LM v0.18.0 + the old Hub file -> v0.19.0 + the new one) the engine? The file
-# A/B of the same morning (matrices/qwen306b-pixel8a-file-ab-android.cells, commit 6a118468) ran both files on
-# the flat v0.19.0 in one set of runs: short-chat 9.05 on the old file, 9.01 / 8.97 on the new one, so the file is not it.
+# the dashboard never reads it as a weekly sitting). Hold the file fixed while comparing engine versions.
 # Here the OLD file (Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm at Hub revision e6bb3e4a, sha256
 # 03e7da1eb1108b50dffaa9bb52cc7bcbad2eb0c66ca990267f480c1e545d2856) runs on two engines in one set of runs:
 # - LiteRT-LM v0.18.0, the Android pin from 2026-10-15 to 2026-10-31 and the 2026-10-27 sitting's engine: the build

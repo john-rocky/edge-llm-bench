@@ -80,7 +80,8 @@ llama-bench -m model.gguf -t 4 -p 0 -n 256 -d 1024 -r 2 -o jsonl >> theirs.jsonl
   device and is not compared.
 - Leave the other options alone. A row with another value (`-ub 64`, `-fa 0`) or an option that the tool does not know is
   not compared; the report names it. `--no-warmup`, `--prio` and `--delay` do not stand in the file, so nobody sees them.
-- Our Pixel 11 Pro CPU rows run under `taskset 7c`: start both commands that way and add `--set settings="taskset 7c"`.
+- The Pixel 11 Pro has no scheduled CPU mask. If you set one, use it for both commands and record it
+  with `--set settings="taskset <mask>"`.
 
 If your columns have other names, write a map and pass it with `--map my-map.json`:
 
@@ -223,10 +224,10 @@ With `--table`, `--html` writes this form. `--csv` and the exit code are those o
 ## Differences you already know
 
 A difference that somebody has looked at goes into a file. It stays in the report and no
-longer fails the job:
+longer fails the job. Here is a made-up example.
 
 ```json
-[{"device": "Pixel 8a", "model": "Qwen3 0.6B", "runtime": "LiteRT-LM", "accelerator": "CPU",
+[{"device": "Example phone", "model": "Qwen3 0.6B", "runtime": "LiteRT-LM", "accelerator": "CPU",
   "task": "long-context-1024-gen256", "run": "second", "number": "decode", "diff_pct": 17.4,
   "reason": "their phone was charging, ours was not", "date": "2026-12-23"}]
 ```

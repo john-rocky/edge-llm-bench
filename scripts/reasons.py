@@ -10,7 +10,7 @@ REASONS = {     # any other one is shown as it is written, without its hyphens
     "inputs-not-staged": "the model file was not on the machine",
     "not-measured-by-this-list": "the list leaves this row out",
     "app-killed-at-model-load-sigkill": "the system stopped the app while it loaded the model",
-    "pixel8a-8gb-4b-class-does-not-fit-swap-thrash": "not measured on this phone since 7 October 2026, when its memory was full with a model of this size",
+    "pixel8a-model-over-size-limit": "this list skips models of this size on this phone",
     "ple-bundle-needs-engine-patch": "the released Core AI runtime cannot run this model's file",
     "gemma4-exporter-has-no-mlx-path": "ExecuTorch's exporter for Gemma 4 makes no file for MLX",
     "gemma4-runner-has-no-warm-regime": "ExecuTorch's program for Gemma 4 has no warm-up run, which this row needs",

@@ -4,7 +4,7 @@ as code: PASS / HOLD / FAIL per dir.
 
   python3 scripts/session_check.py <campaign dir>... [--json <out>] [--markdown <out>]
                                    [--no-text-screen]
-  python3 scripts/session_check.py results/raw/2026-10-15-dashboard-v1-pixel8a-0180-p4{-anchor,}-android
+  python3 scripts/session_check.py results/raw/2026-12-04-dashboard-v1-s26-b1-android
 
 Rules, their sources (commit hashes, doc sections) and the allow-list format:
 docs/session-check-v1.md. Verdicts:
@@ -185,11 +185,9 @@ PREFILL_DROP_PCT = 25.0
 # a newer release that is slower (2026-12-23): a prefill-drop against an older release's number is that release's own speed, a
 # note and no finding, where the older release ran in turns beside it on the same phone and shows that the phone was well
 # (check_release_prefill, slower_in_turns). Every number of the rule:
-# the older release may stand this far below its own earlier number. Up to 2026-12-23 a cell read that far below its last
-# sitting on one and the same release in 11 of 392 sittings (GPU) and 26 of 146 (CPU)
+# Largest allowed drop of the older release against its own previous sitting.
 SLOWER_OLD_DROP_PCT = 10.0
-# from here on the note says that the phone was slower too, and its entry asks for another night (repeat). In 5 of 100 sittings
-# that pass on a phone as fast as always the older release reads that far down, in 82 of 100 on a phone made 10 % slower
+# At this smaller drop, ask for a repeat even if the release comparison passes.
 SLOWER_OLD_LOW_PCT = 5.0
 # in every round the newer one reads at least this far below the older one's launch right beside it: half of PREFILL_DROP_PCT,
 # so that one round in which both read alike keeps the finding
@@ -201,15 +199,10 @@ SLOWER_MIN_ROUNDS, SLOWER_MIN_COUNTED = lab_pairs.MIN_PAIRS, 2
 # (a pair whose clocks at the start are unlike is left out: unlike_start)
 SLOWER_GAP_MINUTES = 30
 # a release that reads less than half of the older one beside it, in one cell of the night, stays a finding whatever its rounds
-# say, and with it every fall of that release and arm in the night. All nine such falls between two releases up to 2026-12-23
-# were the build (v0.19.0 with the GPU accelerator linked in: 34 to 82 % low in every launch, on a phone that was well) or the
-# prompt (v0.18.0: 9 tokens for 20), never the release
+# say, and with it every fall of that release and arm in the night.
 SLOWER_MAX_PCT = 50.0
 # the arms prefill-drop reads: LiteRT-LM's (litert-lm, -cpu, -cpu-ynnpack, -cpu-xnnpack, -gpu, -npu: the page's subject,
-# ops/autopilot/regression-watch.json subject_arms). llama.cpp's short-chat prefill fell 25-61 % between admitted
-# sittings, mostly the anchor's Qwen3 0.6B row on the Pixel 8a (the dry run of 2026-11-03 over every Android
-# dashboard sitting since 2026-10-01: 19 of the 27 dirs the line would have held on every arm, 18 of them Pixel 8a
-# sittings), which the admission ratio and the regression watch read
+# ops/autopilot/regression-watch.json subject_arms).
 PREFILL_DROP_ARM_PREFIX = "litert-lm"
 # the rules whose finding means "do not commit"; every other rule's finding is a HOLD
 FAIL_RULES = {"session-missing", "not-admitted", "stopped-sitting", "logcat-unscrubbed",

@@ -61,12 +61,10 @@ Order and discipline (fairness rules as code):
     row, for a later sitting (docs/dashboard-recurring-job-v1.md §11). An
     anchor row's re-run is never deferred. A phone's CPU cell, a text task's
     counted passes and any cold-only cell trip COLLAPSE (50% bar, slowest/median
-    or median/fastest), not SPREAD: the clock alone spreads their launches by
-    15-30%, and a block re-run no longer alternates with the engine it is
-    compared with. The retry is also judged for LEVEL: its
+    or median/fastest), not SPREAD. The clock can vary between launches, and a
+    block re-run breaks the alternation between engines. The retry is also judged for LEVEL: its
     median under half the quarantined capture's un-collapsed median (a
-    uniformly slow block re-run passes every within-capture test; Pixel 8a
-    2026-09-08) is flagged and kept, never re-run a third time.
+    uniformly slow retry can pass every within-capture test) is flagged and kept, never re-run a third time.
     A first capture is judged for LEVEL too, against the cell's last
     sitting on the same phone with the same engine version
     (last_sitting): three equally slow runs pass every other test.
@@ -975,8 +973,7 @@ def main():
     if os.environ.get("BENCH_TEST_LOCK_DIR") and SERIAL != "FAKESELF":
         ap.error("BENCH_TEST_LOCK_DIR is only for the FAKESELF selftest fixture")
     # One driver per device. Two campaigns interleaving on one phone poison
-    # BOTH sets of numbers (measured 2026-08-27: a contended anchor read 0.4
-    # tok/s against a clean 22-26, and a payload cell 5.0 against 25.9) — and
+    # BOTH sets of numbers, and
     # the round-robin runner outlives its last log line, so "looks finished"
     # is not finished. The lock makes the mistake impossible instead of rare.
     # Key the lock on the EFFECTIVE serial, not the raw env: with one device

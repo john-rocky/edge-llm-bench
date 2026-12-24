@@ -3642,7 +3642,7 @@ def hand_nights(schedule, since, now, seen, rows, posts, sessions, lost, there, 
 
 
 def hand_words(schedule, nights, lo, hi):
-    """"S26 4 of 5 nights, Pixel 8a 5 of 5, all phones 0 of 5" for the nights from `lo` to before `hi` (dates)."""
+    """"Per-phone and joint counts" for the nights from `lo` to before `hi` (dates)."""
     bits, every = [], collections.defaultdict(list)
     for k, got in nights.items():
         got = {d: v for d, (v, _) in got.items() if lo <= d < hi}

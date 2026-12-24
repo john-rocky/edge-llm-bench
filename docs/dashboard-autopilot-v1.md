@@ -886,14 +886,8 @@ for example `{"ddp_max_sessions": 4}` (§3). Without it no session starts and no
   the page's devices), so the red points are the page's, from the attached phones' sittings.
 
 **From a clean Ubuntu 24.04 container** (2026-10-18, colima's `ubuntu:24.04`, aarch64):
-README steps 1 and 2 (the gcloud CLI by Google's apt
-route, the venv, the release asset), the repository cloned from a git bundle, git's identity set (without it `git commit-tree` stops: "unable to auto-detect email address"), the model's
-Hugging Face cache entry copied in (huggingface_hub 2.2.0 read the 1.8.0 layout and downloaded nothing);
-`./bench doctor --platform ddp` ready; the selftests with the system python3 and no `huggingface_hub`; the README line
-above as the dry run (no gcloud command); then two billed sittings on `akita-35`, with the gen-budget
-allow-list line (63ec5615) and its `.gitignore` line for an execution's own `logcat.txt` (6e3d5908) applied in the
-clone: the first's job FAILED on its unit before its second run (held FAIL, nothing committed; why the run stopped is
-not known from the pulled files), the second PASSED, was committed in the clone and came out as a bundle.
+The check used steps 1 and 2 of [the DDP guide](ddp-phone.md), a clone from a Git bundle, a Git identity and a model already in the Hugging Face cache. It ran `./bench doctor --platform ddp`, the self-tests with the system Python and the `./bench autopilot --ddp <id>` command above with `--dry-run`. The live `akita-35` route also produced a bundle
+with the generation budget exception and the ignore rule for each execution's `logcat.txt` in place.
 
 ## 11. Protocol rules (2026-10-19)
 

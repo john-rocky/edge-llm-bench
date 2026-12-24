@@ -888,11 +888,7 @@ def android_reboot_if_stale(dev, dry):
     before the sitting when its uptime exceeds `uptime_hours`, wait for
     sys.boot_completed, settle `settle_seconds`, drop background apps
     (`am kill-all`), and log uptime / MemAvailable / swap in use before and
-    after, so each sitting adds a data point. Basis, Pixel 8a 2026-09-09:
-    llama.cpp Gemma 4 E4B (about 8 GB of buffers on a 7.5 GB phone) read 4.9
-    then 1.6 / 1.4 tok/s at 13 h uptime with 1 GB of swap in use, and 5.1 /
-    5.0 / 5.4 nine minutes after a reboot — same engine, OS, recipe, thermal
-    state. Called after the hold is taken, so no other job starts on the
+    after. Called after the hold is taken, so no other job starts on the
     phone across the reboot. Returns True when it rebooted; a dry run only
     reports."""
     cfg = dev.get("reboot_before")
@@ -1168,7 +1164,6 @@ def preflight_android(dev, dry, cells_files=()):
     m = re.search(r"Thermal Status: (\d+)", out)
     log(f"thermal status {m.group(1) if m else '?'} (the runner waits for 0 itself)")
     # a charge-throttle cap shows as scaling_max_freq far below cpuinfo_max_freq
-    # (2026-09-05 Pixel 8a: 1065/1164 MHz caps under VIRTUAL-SKIN-CHARGE)
     rc, out = sh(adb_cmd(serial, "shell",
                          "for p in /sys/devices/system/cpu/cpufreq/policy*; do "
                          "echo $(cat $p/scaling_max_freq) $(cat $p/cpuinfo_max_freq); done"))
@@ -5024,10 +5019,7 @@ def admit(schedule, dev, campaign_rel_path, platform, sitting=()):
             return {"campaign": camp, "median": cmed, "n": cn} if cn >= min_runs else None
 
         # The reference must have run the anchor on the same engine build as
-        # this session (the stamped witness, not the pin): on 2026-09-13 the
-        # Pixel 8a's newest admitted session had run the llama.cpp anchor on
-        # b10903 (55 tok/s) while the sitting ran the pin b8999 (22-31 in every
-        # other Pixel session), and the collapse bar passed at 0.513 by luck.
+        # this session (its stamped build).
         # No admitted session on this build = first session on it. The session
         # the build-blind rule would have taken stays in the record as
         # reference_any_version, so the exclusion can be read back. Rows with
@@ -5504,7 +5496,6 @@ def android_present_gb(serial, cells_file, dev=None, sizes=None):
 # A run file with no measured floor (schedule.json min_free_gb: a single --cells file, the whole set) starts
 # only with room for the model copies it still has to push plus this much. A policy margin for the run's
 # engine caches, logs and records, not a measurement (the measured floors are the halves' min_free_gb).
-# 2026-12-19: the Pixel 8a started a --cells run with 0.0 GB free on /data and "preflight ok".
 PUSH_HEADROOM_GB = 1.0
 
 

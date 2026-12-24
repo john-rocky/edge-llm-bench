@@ -52,13 +52,7 @@ profiler (`taskset f0` is the Pixel 8a's mask here; the thread reading holds und
 adb shell "cd /data/local/tmp/llmbench && LD_LIBRARY_PATH=. taskset f0 ./litert_lm_advanced_main --backend=cpu --model_path=/data/local/tmp/llmbench/models/litert-community_Qwen3-0.6B_qwen3_0_6b_mixed_int4.litertlm --benchmark --benchmark_prefill_tokens=128 --benchmark_decode_tokens=256 --async=false --max_num_tokens=1024"
 ```
 
-**2. Android: sample the whole process, then attach during decode.** The first
-form covers load and prefill too and costs the CPU-backend rate 13 % at 1000 Hz;
-the second waits for the engine's end-of-prefill line (`tasks.cc:490 Failed to
-get prefill profile summary`, both backends, printed when profiling is off) and
-samples 8 s of decode for 2-9 % - never a fixed sleep: load took 7 s for a 0.5 GB
-bundle and 32 s for a 2.6 GB one on the same phone. Frame-pointer stacks are flat
-on this binary (use `dwarf` for callers). First `adb shell pgrep -l litert_lm` must print nothing:
+**2. Android.** Sample the whole process to include load and prefill, or attach for 8 s of decode. Load time varies with the bundle, so the second command waits for `prefill profile summary` in the engine log. With profiling off, both backends print `Failed to get prefill profile summary` at the end of prefill. Use `dwarf` for callers because frame-pointer stacks are flat on this binary. Before starting, check that `adb shell pgrep -l litert_lm` prints nothing.
 
 ```bash
 adb shell "cd /data/local/tmp/llmbench && LD_LIBRARY_PATH=. simpleperf record -o /data/local/tmp/llmbench/perf_cpu.data -e cpu-clock:u -f 1000 --call-graph fp -- taskset f0 ./litert_lm_advanced_main --backend=cpu --model_path=/data/local/tmp/llmbench/models/litert-community_Qwen3-0.6B_qwen3_0_6b_mixed_int4.litertlm --benchmark --benchmark_prefill_tokens=128 --benchmark_decode_tokens=256 --async=false --max_num_tokens=1024"
@@ -71,7 +65,7 @@ adb shell "cd /data/local/tmp/llmbench && rm -f /data/local/tmp/llmbench/run_out
 adb shell "simpleperf report -i /data/local/tmp/llmbench/perf_cpu.data --sort dso,symbol -n --percent-limit 0.5"
 adb shell "simpleperf report -i /data/local/tmp/llmbench/perf_cpu.data --sort comm,tid -n"
 adb shell "simpleperf report -i /data/local/tmp/llmbench/perf_gpu_decode_dwarf.data --sort dso,symbol -n --percent-limit 0.5"
-adb shell "simpleperf report -i /data/local/tmp/llmbench/perf_cpu_decode_dwarf.data -g caller --sort symbol --percent-limit 8"
+adb shell "simpleperf report -i /data/local/tmp/llmbench/perf_gpu_decode_dwarf.data -g caller --sort symbol --percent-limit 8"
 ```
 
 **3. Mac: attach Instruments to the harness's runner.** `xctrace record
@@ -116,19 +110,9 @@ xcrun xctrace record --template 'Metal System Trace' --device $XDEV --time-limit
 
 **4. Read.** Four questions, in order:
 
-- *What code?* Top self symbols and their shared objects. On the CPU backend
-  on 2026-09-12 (v0.16.0, Pixel 8a): the M=1 int4 GEMM kernel 36 %, the thread-pool worker loop itself
-  31 % (waiting, not computing), a weight-packing kernel 7 % inside the decode
-  step, `memmove` 7 %. On the GPU backend: 38 % in the (stripped) GPU
-  accelerator library, 33 % in the vendor OpenCL driver setting kernel arguments,
-  20 % libc mutex and malloc - submission, not math.
-- *Which threads?* `--sort comm,tid`: three pool threads and the calling main
-  thread at 23-26 % each on the CPU backend; 94 % on one thread plus the
-  driver's event thread on the GPU backend. Samples over window x threads x
-  rate = the user-space share (65 % and 69 % here); the remainder is kernel or
-  waiting, and this tool cannot see it.
-- *Who calls it?* The dwarf caller tree: pool worker → `xnn_compute_qp8gemm` →
-  the kernel; pool worker → `xnn_compute_batched_packw_gemm_goi` → the packer.
+- *Where does CPU time go?* Sort by library and symbol to find the busiest kernels.
+- *Which threads do the work?* Sort by thread name and ID. Check core placement separately before drawing conclusions about the mask.
+- *Who calls the hot functions?* Use the `dwarf` caller report. User CPU samples can show spinning. To measure time asleep, check a scheduler trace.
 - *Is the GPU busy?* (Mac, iPhone) Compute-channel occupancy over the process's
   own window: 99.7 % on the Mac with 1 µs median gaps and the CPU side in WebGPU
   bookkeeping and locking; 91.8 % on the iPhone with 55 µs gaps and 92 % of the
@@ -155,7 +139,7 @@ files and a `SYSTEM.md` with the rates and the reading, under `results/raw/<camp
 | simpleperf `Samples recorded: 0` from an attached capture | attached before decode (a fixed sleep on a bigger bundle); wait for the end-of-prefill line as in step 2 |
 | `--attach` trace holds nothing from the process (only WindowServer rows) | the run ended before the recorder started - seen at 128x256 here; lengthen the decode (`128x1024`) |
 | `yardstick: WARNING native benchmark context_tokens=288` and fewer decode tokens than asked | pass `--context-tokens`; the stock default truncates the decode |
-| the profiled rate is far below the control | the profiler's own cost (whole-process 1000 Hz on the CPU backend: 13 % here); the control's rate is the number, the profile is the shape |
+| the profiled rate is far below the control | sampling can slow the run down. Repeat with the same settings and a lower sampling frequency. Use the unprofiled control for speed and the samples to locate work |
 
 ## Watch for
 
@@ -181,5 +165,5 @@ Tested on: Pixel 8a (Android 16, LiteRT-LM v0.16.0 pinned binary, cpu and gpu,
 simpleperf 1.build.15081906), Mac Studio M4 Max (macOS 27, Xcode 27.0, v0.16.0
 vendored) and iPhone 17 Pro (iOS 27, the signed harness app, Instruments over
 USB), 2026-09-12/13, Qwen3-0.6B; repeated
-on Gemma 4 E2B on the phone and the Mac (`results/raw/2026-09-12-blind-test-profile-*`).
+on Gemma 4 E2B on Android and the Mac. See the [Mac profile](../../results/raw/2026-09-12-blind-test-profile-mac/profiles/system/SYSTEM.md).
 [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM) on [LiteRT](https://github.com/google-ai-edge/litert).

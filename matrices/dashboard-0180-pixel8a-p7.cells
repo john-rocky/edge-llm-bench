@@ -3,7 +3,6 @@
 # pass on the Pixel 8a: the session anchor row, then the rows below, each byte-identical to its
 # weekly-set source (runs, cooldown, context-tokens and every other option unchanged).
 # Source: matrices/dashboard-text-v1-android-a.cells line 10 (anchor); matrices/dashboard-text-v1-android-a.cells line(s) 25
-# Estimate: 35.5 min (anchors.cells phase 11.9 + this file's anchor row 5.0 + 3 x the slowest launch of each row in the 2026-10-13 Pixel 8a weekly sitting + 1.0 job overhead); +5.5 on a reboot
 # Run, inside the device hold a keeper took (the job neither takes nor releases it):
 #   python3 scripts/dashboard_job.py pixel8a --cells matrices/dashboard-0180-pixel8a-p7.cells --suffix 0180-p7 --once --hold-held-by <keeper pid>
 # (scripts/dashboard_job.py itself: the ./bench dashboard-job wrapper does not forward --hold-held-by)

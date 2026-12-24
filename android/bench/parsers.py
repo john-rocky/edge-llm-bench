@@ -119,11 +119,7 @@ def litert_first_steps(text):
 
     So the value is right for the time from the start of the conversation to the first token. Added to the prompt's own
     clock it is an upper bound: a part of it lies outside the decode's clock too, before the prompt or after it, and the log
-    does not say which. That part (first token less the decode's start, which is the time of the "BenchmarkInfo:" line less
-    the decode turn) is 1 to 30 ms in the middle of each phone, processor and task (578 logs of 2026-12, v0.21.0). The
-    exceptions are on the GPU, in the text tasks: Qwen3.5-0.8B, 0.8 of 0.9 to 1.0 s on the Pixel 11 Pro and 0.1 of 0.1 to
-    0.4 s on the Galaxy S26; MiniCPM-OCR-1.0, MiniCPM-V-4.7-1B and Xiaomi-OCR-0, 0.13 of 0.25 s in the second pass on the
-    Pixel 11 Pro."""
+    does not say which. On the Galaxy S26 GPU this includes 0.1 s for Qwen3.5-0.8B in text tasks."""
     text = cut_aggregated(text)
     marks = list(RE_BENCHMARK_INFO.finditer(text))
     opened = _logged_at(text, text.find(LINE_OPENING))

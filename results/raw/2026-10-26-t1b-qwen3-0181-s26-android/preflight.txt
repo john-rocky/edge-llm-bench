@@ -25,10 +25,6 @@ prompts/gsm: 100 gn*.txt, = SHA256SUMS: 100 OK; # RENDER_CHECK — gn1.txt (host
   render check: API render (str): 471 B -> IDENTICAL;API render (content-parts mapping): 471 B -> IDENTICAL;
 
 ## holds: legs and estimates (seconds; the plan's per-process figures, + REST_S 60 before each timing process)
-Pixel 8a, ticket t1b-qwen3-p8a-r3 (driver run_p8a.sh; leftovers -> t1b-qwen3-p8a-r3b): prep (kit 8 files + helpfull) ~130 s with the 4 bundle pushes;
-  g_gpu E2: dash (text gate) + proto A cold / B / C = 4 processes; g_gpu OWN: proto A / B / C + dash = 4  -> 1680 s
-  g_8q gpu E2: 8 questions -> 390 s; g_cpu E2 x 1 + g_cpu OWN x 1 -> 560 s; g_peak E2 + OWN (gpu + cpu each) -> 340 s
-  total ~ 3100 s = 51 min (hold budget: legs end by LEG_END_S 2520 s, kill at 2640 s)
 Galaxy S26 hold A, ticket t1b-qwen3-s26-r4a (run_s26_a.sh; chain -> r4b run_s26_b.sh -> r4c run_s26_c.sh): prep ~130 s;
   g_gpu E2 (dash first) + g_gpu OWN (dash last): 8 processes -> 1280 s; 8Q gpu E2 -> 260 s; g_cpu E2 x 2 + OWN x 2 -> 960 s; peak -> 340 s
   total ~ 2970 s = 49 min

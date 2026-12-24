@@ -101,7 +101,7 @@ that sets it. A finding carries the rule id and a detail; one finding per cell o
 | `prompt-newtag` | HOLD | edab6ed9 (the first v0.18.0 sitting read 9 where v0.16.0 read 20) | as above | with no history on this build, the count is within 10 % of some other build's mode. In the committed history the largest difference between builds for one cell is 5 % (Qwen3 4B short-chat 20 → 19, v0.16.0 → v0.18.0); a prompt that did not reach the engine reads 55 % low |
 | `reply-empty` / `reply-loop` / `reply-off-task` | `reply-empty` HOLD on Android, the other two a note there; on the Mac and the iPhone all are a note (the text screen, `text_screen.json`) | e3010721 ("the replies read as answers to the prompt"), edab6ed9 ("answer the question"); fairness-rules §12 (`parsers.text_integrity`: empty, off the task's subject, repetition loop) and §4 (a loop is a failed run); 6dbaa099 (`cell_gate` DEGENERATE); the note, 2026-10-19: 8ac9b8bb (the 2026-10-12 Mac sitting's two failing cells set aside by hand, which left the page with those cells' older numbers) and the rule of that day (a number that disappears from the page instead of being marked leaves its comparisons one-sided: a failed run is marked, not dropped) | the reply of each run (above), for cells the runner's own text check did not judge | `text_integrity` finds words and no repeated lines, `stored_reply.repeats` is false, and `stored_reply.off_task` is false (of a reply that the record cut, it asks only for a refusal). The task prompts' subject is on-device AI, so a reply naming none of its terms is off the prompt. A Mac / iPhone cell that fails is a note, "screened text-fail: `<cell>` (`<rules>`): the page shows the cell as text-fail" (or "`<k>` of `<n>` runs, which the page leaves out of the cell's number"), once `text_screen.json` carries its runs; it stays HOLD when the file is not written (a write that fails) or a failed run has no record id |
 | `gen-budget` | HOLD | 8bd4cd71 (thought-channel tokens decoded past the 128 / 256 cap: the rate's window held them); b6ddcb2c (`litert_lm_main` v0.16.0 ignores `--max_output_tokens`) | `generatedTokenCount` vs `parameters.maxTokens` / `conditions.outputTokenBudget` | no run past its budget (where the record names one) |
-| `prefill-drop` | HOLD | 2026-11-03: the 2026-11-02 Galaxy S26 GPU prefill fell 34–68 % against the 2026-10-26 sitting on the same files (Qwen3 1.7B, Gemma 4 E2B) and was committed and published; nobody compared it | the cell's runs read as `results/summary` reads them (`build_summary.device_row`, `as_csv_row`), pooled by `render_leaderboard.arm_row` (`prefill`); the committed summary (git HEAD) of admitted dashboard sittings (`-dashboard-v1-` in the name, `SESSION.json` not refusing it) for the same device, arm, model id, task, context and prompt version, and the `model.sha256` of its records | LiteRT-LM arms outside the Mac and iPhone, plus the separate Mac NPU runner (`PREFILL_DROP_ARM_PREFIX`, the page's subject: llama.cpp's short-chat prefill fell 25–61 % between admitted sittings, mostly the anchor's Qwen3 0.6B row on the Pixel 8a — 19 of the 27 dirs the line would have held on every arm from 2026-10-01 to 2026-11-03, 18 of them Pixel 8a sittings; the admission ratio reads the device). The prefill is at most `PREFILL_DROP_PCT` (25, `scripts/session_check.py`, the one place) below the same cell's in its newest earlier admitted sitting with the same model sha256 (not this one). Since 2026-12-23 that is the newest one on the same release where there is one, else on another, and of a sitting that held two releases (`beside=`) the pinned row: pooled, the older row was held against the newer release's number the week after. A fall between two releases can be a note instead ("A newer release that is slower"). A record without `model.sha256` and a cell without such a sitting (a new file, a first sitting) are not compared. One finding per cell: both values, the fall, the earlier campaign. A person reads the cause; an allow-list line passes a fall that is the cell's real speed. Since 2026-11-06 `arm_row`'s `prefill` is the median over the runs of the regime the cell headlines (`render_leaderboard.headline_regime`: cold for an Android text task), so the line compares cold with cold. Before, it was one median over a cell's cold and warm runs, and a cell whose two regimes read apart moved with the mix of its runs: the Pixel 11 Pro's Qwen3 0.6B CPU long-context-1024 cell (cold 113–123 tok/s, warm 169–176) read 168.6 on 2026-11-05 (its first-ever cold run out of the pool) and 119.3 on the 2026-11-06 retake (no first-ever run; one warm run at 115.2), a 29.3 % fall with cold against cold −3.5 % and warm against warm +4.0 %, on the same file and engine; that HOLD was passed by an allow-list line for its dir (e52daeca). On 2026-11-09 the line held a fall against the top of a cell's own spread: the Pixel 8a's Gemma 4 E2B CPU short-chat cell (file 181938105e0e, 20 prompt tokens) read 12.8 tok/s (cold runs 12.82, 12.83, 13.40) against 18.8 on 2026-10-15 (17.34 and 20.24; the first-ever run, 19.11, out of the pool), 31.7 % below. Both sittings ran the XNNPACK CPU accelerator at thermal nominal; the engine went from v0.18.0 to v0.19.0. The cell's fifteen runs on this file from 2026-09-05 to 2026-10-15 read 12.42–20.24 tok/s (the twelve on v0.16.0: 12.42–18.15), so the runs do not tell the engine change from the cell's spread; the number is the cell's measured speed on v0.19.0 and is published with its red. That HOLD was passed by an allow-list line for its dir |
+| `prefill-drop` | HOLD | 2026-11-03: the 2026-11-02 Galaxy S26 GPU prefill fell 34–68 % against the 2026-10-26 sitting on the same files (Qwen3 1.7B, Gemma 4 E2B) and was committed and published; nobody compared it | the cell's runs read as `results/summary` reads them (`build_summary.device_row`, `as_csv_row`), pooled by `render_leaderboard.arm_row` (`prefill`); the committed summary (git HEAD) of admitted dashboard sittings (`-dashboard-v1-` in the name, `SESSION.json` not refusing it) for the same device, arm, model id, task, context and prompt version, and the `model.sha256` of its records | LiteRT-LM arms outside the Mac and iPhone, plus the separate Mac NPU runner (`PREFILL_DROP_ARM_PREFIX`, the admission ratio reads the device). The prefill is at most `PREFILL_DROP_PCT` (25, `scripts/session_check.py`, the one place) below the same cell's in its newest earlier admitted sitting with the same model sha256 (not this one). Since 2026-12-23 that is the newest one on the same release where there is one, else on another, and of a sitting that held two releases (`beside=`) the pinned row: pooled, the older row was held against the newer release's number the week after. A fall between two releases can be a note instead ("A newer release that is slower"). A record without `model.sha256` and a cell without such a sitting (a new file, a first sitting) are not compared. One finding per cell: both values, the fall, the earlier campaign. A person reads the cause; an allow-list line passes a fall that is the cell's real speed. `arm_row` takes the median prefill in each cell's headline regime (`render_leaderboard.headline_regime`). For Android text tasks check each session separately. A counted second pass means warm, otherwise cold. |
 | `invalid-decode` | HOLD | aaf64c5e ("invalid decode results at normal throughput"); ee240588 ("0 Invalid decode"); schema `vlInvalidDecodeLines` ("any > 0 voids the rate") | `conditions.invalidDecodeCount`, `metrics.vlInvalidDecodeLines`, `Invalid decode` lines of the run's log | none |
 | `model-sha-source` | HOLD | job doc §4 "Model bytes on the phone (correction, 2026-10-15)"; f41b3661 (`push_verified` hashes the phone's copy); 0efecb01, d6077c6b ("modelShaSource device") | Android records after f41b3661: `provenance.modelShaSource` | `device` (the bytes on the phone were hashed) |
 | `debug-build` | HOLD | fairness-rules §7 same-build-config; 5ad10ba8 (a Debug-build launch set aside) | `device.buildConfiguration` | not a Debug build |
@@ -190,20 +190,17 @@ this holds for the same phone, file, task and context:
 
 - the older release reads at most 10 % below its own earlier number;
 - every launch of the newer one stands right beside a counted launch of the older one: no other launch between them, at most 30
-  minutes apart, each partner used once. A re-run in one block has none (Pixel 11 Pro, 2026-10-27: 1.8 where 18 to 19 is usual);
+  minutes apart, each partner used once. Alternate releases so that every new launch has a partner. Two blocks can pair only at their boundary.
 - on a phone's CPU the two launches of a pair began under the same clock: on a lab phone, which holds its clocks down, as
   `scripts/lab_pairs.py` reads it (every group of cores within 2 points); on an attached phone both within 5 % of the maximum. A pair
   without that, or without a recorded start, is left out, and the note says how many were and why;
-- on the GPU both releases ran the same accelerator by their records (`conditions.gpuAccelerator`). The v0.19.0 build of 2026-11-02
-  ran the one it was compiled with (`static-source`) and read 34 to 68 % lower than v0.18.0 with the shipped one
-  (`prebuilt-dynamic`). Its replies passed the text check, and its program was the pinned one;
+- on the GPU both releases ran the same accelerator by their records (`conditions.gpuAccelerator`). Check for a change between `static-source` and `prebuilt-dynamic` even if both replies passed the text check.
 - three such pairs or more are left, two of them counted: a pair in which a launch built the engine's cache is not, by its record
   (`firstEver`, `engineCache`) or by the engine's own log (`parsers.builds_weight_cache`);
 - the prompts of the two are at most 10 % apart in tokens;
 - in every pair that is left the newer one is at least 12.5 % below its partner, and in one of them at least it ran first;
 - no cell of that release and arm reads less than half of the older one beside it, in this dir or in another one of the same phone that
-  began less than 12 hours before or after it. All nine such falls up to 2026-12-23 were the build or the prompt; then all falls of
-  that release and arm stay findings.
+  began less than 12 hours before or after it. Otherwise all falls of that release and arm stay findings.
 
 Anything else stays a HOLD, and its detail says which of these failed.
 
@@ -214,16 +211,14 @@ first token later", it takes a first token more than 10 ms later in each counted
 
 Where the older release stands 5 % or more below its own earlier number, the phone was slower too: the note then says by how much, and
 its entry in `release_slower` has `"repeat": true` (`older_drop`: the percentage). Such a note is one night's reading, and the row wants
-another one. Counted on 529 real sittings with a newer release set 32 % slower: of those that pass, the older release reads that far
-down in 5 of 100 on a phone as fast as always and in 82 of 100 on one made 10 % slower.
+another one. To simulate a slower release, lower all its prompt speeds by the same fraction and keep its partners fixed.
 
 Two things are read otherwise than for an order between two numbers, because this lets a number out and makes no claim: the launch
 that built the engine's cache counts as a pair that has to agree (else no release could pass in its first sitting, where two of three
 launches are counted), and a launch without a partner is not left out but keeps the hold, since a row is run again because of what
 it read.
 
-The clock alone does not say that a phone was well: every CPU launch on the three phones here with a recorded start (since
-2026-12-04, some 280) began within 5 % of the maximum, slow rows among them. So the older release's own earlier number is read as well.
+A normal starting clock can still accompany a slow launch. Check the older release against its own earlier result too.
 
 What the records of a sitting do not settle; there the HOLD stays:
 
@@ -260,18 +255,10 @@ LiteRT-LM short-chat cells at v0.18.0, dad937b1, and at v0.19.0, cde05ae1: the D
 none; one line per tag, taken after a pin move once one log reads as a whole reply), and per-dir
 lines for committed sittings whose commit message explained the finding.
 
-One more known exception that holds for any dir: `prefill-drop` in the LiteRT-LM CPU short-chat
-prefill of Gemma 4 E2B (file 181938105e0e) and Qwen3 1.7B (file e40599625f3e) on the Pixel 11 Pro on
-v0.19.0. First-ever runs left out, each launch of either model reads one of two prefill speeds, and
-both speeds have occurred within one night, on the same file, prompt, LiteRT-LM build and CPUs. A
-night's median moves with how many of its launches read each speed. What sets a launch's speed is
-not known. One allow-list line excuses this `prefill-drop` in any dir matching
-`*-dashboard-v1-pixel11pro-*-android` and names the commit that added this paragraph.
-
-The same holds since 2026-12-23 for LFM3 1.7B (file 309897ee0d75) on the Galaxy S26 on v0.21.0. The 18 launches of its
-CPU short chat from 12-20 to 12-23, a prompt of 21 tokens, read 34 to 46 tok/s eight times and 103 to 187 tok/s ten times.
-Both speeds occurred within one night on the same file, prompt and build, and the decode speed stayed at 35 to 38 tok/s.
-What sets a launch's speed is not known. Its allow-list line matches `*-dashboard-v1-s26-*-android`.
+One exception since 2026-12-23 covers LFM3 1.7B (file 309897ee0d75) on the attached Galaxy S26 on v0.21.0.
+In the CPU short chats from 12-20 to 12-23, three launches read the prompt at 34 to 41 tok/s and six at
+103 to 176 tok/s, including the cache build. Both groups occurred in one session.
+The allow-list line matches `*-dashboard-v1-s26-*-android`.
 
 A release can move the speed itself. On the lab Galaxy S26 of 2026-12-23 the 1K-prompt prefill of the CPU arm read 366, 435
 and 426 tok/s on Gemma 4 E2B and 104, 136 and 162 on E4B with v0.21.0; the same files read 475, 615 and 610, and 208, 204 and
