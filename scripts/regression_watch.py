@@ -1391,6 +1391,10 @@ def judge_pair(e, s, payload, ask, now=None):
     """What ./bench digest says of the two versions of a pair, in e["judged"] -> its note. Without a number of one of them it is measured again."""
     older, newer = e["pair"]["older"], e["engine"]
     point = next((p for p in s["points"] if p["campaign"] == payload), None) if s else None
+    if point and point["engine"] != newer:      # the pin moved since the drop was seen: this session says nothing of `newer`
+        hand = by_hand(e, older, newer, [m["metric"] for m in e["metrics"]])
+        e.update(judged=[], status="superseded", superseded=f"{point['engine']} ran beside {older}, not {newer}")
+        return f"retake {e['id']}: {e['superseded']}: no answer for {newer}" + (f", {hand}" if hand else "")
     found = []
     for m in e["metrics"]:
         value = regression_value(point, m["metric"])
