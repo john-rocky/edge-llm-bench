@@ -50,6 +50,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import answer_check  # noqa: E402
+import litertlm_context  # noqa: E402
 import long_inputs  # noqa: E402
 import model_bits  # noqa: E402
 import model_files  # noqa: E402
@@ -784,6 +785,22 @@ def extra_arms(m: dict, s: str, platform: str):
             yield r, f, opts
 
 
+def too_short(f: dict, task: str) -> list[str]:
+    """[reason] for a row of a LiteRT-LM file that was made for fewer tokens (models/litertlm-context.json) than the task puts
+    in and asks for, else []. A larger context-tokens= does not help: the length stands in the file."""
+    asked = re.search(r"-(\d+)(?:x|-gen)(\d+)$", task)
+    made = litertlm_context.listed().get(f.get("sha256")) if asked and f["runtime"] == "litert-lm" else None
+    if not made or not made["fixed"] or made["tokens"] >= int(asked[1]) + int(asked[2]):
+        return []
+    why = (f"rejects-the-{asked[1]}-token-prompt" if made["tokens"] <= int(asked[1])
+           else f"has-no-room-for-{asked[1]}-tokens-and-a-reply-of-{asked[2]}")
+    return [f"litertlm-static-max-num-tokens-{made['tokens']}-{why}"]
+
+
+def left_out(f: dict, task: str) -> list[str]:
+    return [f"exclude={why}" for why in too_short(f, task)]
+
+
 def platform_rows(d: dict, platform: str, weekly: bool | None = None,
                   by_model: dict[str, list[str]] | None = None) -> tuple[list[str], list[dict]]:
     """(the lines of one platform's table, the files they run). `weekly`: only the models in, or not in, the weekly
@@ -884,7 +901,9 @@ def platform_rows(d: dict, platform: str, weekly: bool | None = None,
                     if excluded := exclusions.get(r, out):
                         o.append(f"exclude-on={','.join(sorted(excluded))}:file-over-this-device-limit-models-tracked-models-json")
                     model = f["repo"] if platform == "android" and r != "executorch" else catalog_id(f, compiled)
-                    lines.append(" ".join([platform, r, model, task, *o]))
+                    if short := left_out(f, task):      # pin_bump.py moves no excluded row: it names no build
+                        o = [x for x in o if not x.startswith("engine-build=")]
+                    lines.append(" ".join([platform, r, model, task, *o, *short]))
                     used.append(f)
                     if task in TASKS[platform]:
                         text_refs.add(ref_of(f))
@@ -1357,7 +1376,7 @@ def week_rows(where: str, label: str, arms: dict, missing: dict[str, str], base:
                  *(["regime=warm"] if runtime == "litert-lm" and task != WEEK_TEXT else []), f"file={f['file']}", *o]
         elif backend == "cpu":
             o.insert(0, "backend=cpu")
-        return " ".join([where, runtime, f["repo"] if where == "android" else catalog_id(f, compiled), task, *o, *last])
+        return " ".join([where, runtime, f["repo"] if where == "android" else catalog_id(f, compiled), task, *o, *last, *left_out(f, task)])
 
     order, out = list(arms), []
     if where == "android":
@@ -1384,7 +1403,8 @@ def week_rows(where: str, label: str, arms: dict, missing: dict[str, str], base:
             at = turn % len(order)
             out += [row(a, task, "runs=4", *(["cooldown=60"] if arms[a]["bytes"] > HEAVY_BYTES else [])) for a in order[at:] + order[:at]]
     for r, why in missing.items():
-        out.append(" ".join([where, r, base, WEEK_FORCED, f"exclude={re.sub(r'[^A-Za-z0-9]+', '-', why)}", *last]))
+        for place in (["backend=cpu"], ["backend=gpu"]) if (where, r) == ("android", "litert-lm") else ([],):  # its rows there name one
+            out.append(" ".join([where, r, base, WEEK_FORCED, *place, f"exclude={re.sub(r'[^A-Za-z0-9]+', '-', why)}", *last]))
     return out
 
 
@@ -1449,6 +1469,9 @@ def week(where: str, d: dict | None = None) -> dict:
         if why:
             not_yet.append({"model": m["id"], "name": shown(m), "reason": why, "placed": "order" in week_plan(m)})
             continue
+        if where == "android":  # every row there has 1,024 tokens in: a file made for fewer is none for this list
+            missing = {**missing, **{r: why for (r, _), f in arms.items() for why in too_short(f, WEEK_FORCED)}}
+            arms = {arm: f for arm, f in arms.items() if arm[0] not in missing}
         label = m["id"].removeprefix("nvidia-").removesuffix("-it")[:WEEK_LABEL].rstrip("-.")
         note = week_plan(m).get("note") if s is None else None
         if made := next((f for (r, _), f in arms.items() if r == "executorch"), None):

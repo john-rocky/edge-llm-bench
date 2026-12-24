@@ -606,6 +606,23 @@ def cut_cases(d: dict) -> None:
     for x in [x for m in unsized["models"] for x in m.get("follow", [])]:
         x.pop("bytes", None)
     raises("a file with no size stops the write", lambda: ml.android_cuts(unsized), "no size in the list")
+    # a LiteRT-LM file is made for a number of tokens: a task that needs more of them does not run, whatever the row asks for
+    made = {"a": {"tokens": 1024, "fixed": True}, "b": {"tokens": 1100, "fixed": True}, "c": {"tokens": 1280, "fixed": True}, "d": {"tokens": 1024, "fixed": False}}
+    with patch.object(ml.litertlm_context, "listed", lambda: made):
+        said = {(sha, task): why for sha in (*made, "unread") for task in (ml.WEEK_FORCED, ml.WEEK_TEXT, ml.WEEK_SHORT, "native-benchmark-20x128")
+                if (why := ml.too_short({"runtime": "litert-lm", "sha256": sha}, task))}
+        eq(ml.too_short({"runtime": "llama.cpp", "sha256": "a"}, ml.WEEK_FORCED), [], "only LiteRT-LM's files are made for a number of tokens")
+    short, room = ("litertlm-static-max-num-tokens-" + why for why in (
+        "1024-rejects-the-1024-token-prompt", "1100-has-no-room-for-1024-tokens-and-a-reply-of-256"))
+    eq(said, {(sha, task): [why] for sha, why in (("a", short), ("b", room)) for task in (ml.WEEK_FORCED, ml.WEEK_TEXT)},
+       "a file made for too few tokens: its rows with 1,024 tokens in and 256 out say why they do not run, no other row does")
+    sha = next(f["sha256"] for j in ml.week("android", d)["jobs"] if j["compare"] for f in j["files"] if f["runtime"] == "litert-lm")
+    model = next(j["model"] for j in ml.week("android", d)["jobs"] if any(f["sha256"] == sha for f in j["files"]))
+    with patch.object(ml.litertlm_context, "listed", lambda: {sha: {"tokens": 1024, "fixed": True}}):
+        job = next(j for j in ml.week("android", d)["jobs"] if j["model"] == model)
+    eq((job["compare"], job["missing"], any(f["sha256"] == sha for f in job["files"]), [place for x in job["rows"] if f" exclude={short}" in x for place in ("cpu", "gpu") if f" backend={place} " in x]),
+       (False, {"litert-lm": short}, False, ["cpu", "gpu"]),
+       "a cloud Android job whose LiteRT-LM file is made for too few tokens says so for the CPU and the GPU, and is not ranked between runtimes")
     free = copy.deepcopy(d)
     for v in free["devices"].values():
         v.pop("part_gb", None)

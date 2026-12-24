@@ -120,7 +120,7 @@ ios llama.cpp mlboydaisuke/edge-llm-bench-files/MiniCPM5-1B/MiniCPM5-1B-Q4_0-hea
 ios mlx-swift mlboydaisuke/MiniCPM5-1B-MLX-w4h8 short-chat runs=4 context-tokens=2048 turns=minicpm5-1b
 ios mlx-swift mlboydaisuke/MiniCPM5-1B-MLX-w4h8 native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=minicpm5-1b
 ios llama.cpp mlboydaisuke/edge-llm-bench-files/MiniCPM5-1B/MiniCPM5-1B-Q4_0-head-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=minicpm5-1b
-ios litert-lm litert-community/MiniCPM5-1B/minicpm_wi4b32_wi8_afp32 native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=minicpm5-1b
+ios litert-lm litert-community/MiniCPM5-1B/minicpm_wi4b32_wi8_afp32 native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=minicpm5-1b exclude=litertlm-static-max-num-tokens-1024-rejects-the-1024-token-prompt
 
 # --- LFM2.5-350M (Q4_K_M) w8
 ios litert-lm litert-community/LFM2.5-350M/LFM2.5-350M_int8 short-chat runs=4 context-tokens=2048 turns=lfm2.5-350m

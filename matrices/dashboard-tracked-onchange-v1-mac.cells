@@ -75,10 +75,10 @@ mac mlx-swift mlx-community/MiniCPM5-1B-8bit native-benchmark-1024x256 runs=4 co
 #   litert-community/MiniCPM5-1B/minicpm_wi4b32_wi8_afp32.litertlm revision 4f39a7a6864d content ee1b70697ef5
 #   mlboydaisuke/edge-llm-bench-files/MiniCPM5-1B/MiniCPM5-1B-Q4_0-head-emb-Q8_0.gguf revision ce8c9ba8f94d content d7b69642a443
 #   mlboydaisuke/MiniCPM5-1B-MLX-w4h8 revision 13d7343006a6 content a3554faa56f6
-mac litert-lm litert-community/MiniCPM5-1B/minicpm_wi4b32_wi8_afp32 long-context-1024-gen256 runs=4 context-tokens=2048
+mac litert-lm litert-community/MiniCPM5-1B/minicpm_wi4b32_wi8_afp32 long-context-1024-gen256 runs=4 context-tokens=2048 exclude=litertlm-static-max-num-tokens-1024-rejects-the-1024-token-prompt
 mac llama.cpp mlboydaisuke/edge-llm-bench-files/MiniCPM5-1B/MiniCPM5-1B-Q4_0-head-emb-Q8_0.gguf long-context-1024-gen256 runs=4 context-tokens=2048
 mac mlx-swift mlboydaisuke/MiniCPM5-1B-MLX-w4h8 long-context-1024-gen256 runs=4 context-tokens=2048
-mac litert-lm litert-community/MiniCPM5-1B/minicpm_wi4b32_wi8_afp32 native-benchmark-1024x256 runs=4 context-tokens=2048
+mac litert-lm litert-community/MiniCPM5-1B/minicpm_wi4b32_wi8_afp32 native-benchmark-1024x256 runs=4 context-tokens=2048 exclude=litertlm-static-max-num-tokens-1024-rejects-the-1024-token-prompt
 mac llama.cpp mlboydaisuke/edge-llm-bench-files/MiniCPM5-1B/MiniCPM5-1B-Q4_0-head-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 context-tokens=2048
 mac mlx-swift mlboydaisuke/MiniCPM5-1B-MLX-w4h8 native-benchmark-1024x256 runs=4 context-tokens=2048
 

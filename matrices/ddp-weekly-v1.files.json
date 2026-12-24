@@ -277,13 +277,6 @@
    "revision": "03502067c64ce32ac4fe87b0cec0310a1a13d3e9"
   }
  },
- "litert-community/MiniCPM5-1B": {
-  "minicpm_wi4b32_wi8_afp32.litertlm": {
-   "bytes": 792619648,
-   "sha256": "ee1b70697ef583c46d26df5772055946d4ca2a9a80b059149bb51f4ab9646863",
-   "revision": "4f39a7a6864dd0cc1ed9361b4ae51e7acd46d86c"
-  }
- },
  "litert-community/LFM2.5-350M": {
   "LFM2.5-350M_int8.litertlm": {
    "bytes": 403734528,
