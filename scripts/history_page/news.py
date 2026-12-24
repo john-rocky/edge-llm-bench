@@ -1463,8 +1463,8 @@ def _days(a, b):
 
 QUIET_REASONS = ("no-session-anchor-on-ddp",)   # a row that only checks the device, not a result
 # rows that a device can never run: the page has them with the reason, and the short text does not repeat them every week
-NEVER = ("llama.cpp's GPU build runs on Adreno GPUs only, this phone has none", "llama.cpp opencl needs an adreno gpu",
-         "the first night saw no change in it", "no new build beside it")      # what a first look leaves to the week (cloud_week/first_look.py)
+NEVER = ("llama.cpp's GPU build runs on Adreno GPUs only, this phone has none", "llama.cpp opencl needs an adreno gpu")
+LEFT_TO_THE_WEEK = ("the first night saw no change in it", "no new build beside it")      # by a first look: cloud_week/first_look.py
 
 
 def less(folder, last):
@@ -1515,6 +1515,7 @@ def missing(folder, lines, last):
 
     def add(sitting, arm, model_id, file, task, why, beside=None, line="", listed=False, second=False, never=False, *, inferred=False):
         platform, ident, arms = place(sitting, arm, model_id, task, line)
+        never = never or listed or why in NEVER or why in LEFT_TO_THE_WEEK
         failed = line == "FAILURES.txt"
         for one in arms:
             numbers = [p for p in counted.get((ident, one, model_id, task), ())
@@ -1527,9 +1528,9 @@ def missing(folder, lines, last):
                 named = numbers or own_build(version)
                 key = (ident, f"{family} ({variant})" if variant else family, processor if one else "", model, task,
                        named and version or "", label, "" if one else why, second)    # each reason is a row of its own where the row is not known
-                if key not in seen or seen[key]["never"] and not (inferred or never or listed or why in NEVER):      # a failure stands before a note
+                if key not in seen or seen[key]["never"] and not (inferred or never):      # a failure stands before a note
                     seen[key] = dict(zip(("device", "runtime", "processor", "model", "task", "version", "label"), key), family=family, why=why,
-                                     sitting=sitting, never=never or listed or why in NEVER, listed=listed, second=second, cut=limit_of(why), file=os.path.basename(file),
+                                     sitting=sitting, never=never, listed=listed, second=second, cut=limit_of(why), file=os.path.basename(file),
                                      skipped=line == "SKIPPED.txt")
                 if not named:
                     asked.setdefault(key, set()).add(version if release else "")

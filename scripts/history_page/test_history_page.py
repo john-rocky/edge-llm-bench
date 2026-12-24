@@ -5585,7 +5585,7 @@ class HistoryPage(unittest.TestCase):
         self.assertNotIn("sent row", self.digest()[0] + self.page())
         with open(os.path.join(HERE, "..", "cloud_week", "first_look.py"), encoding="utf-8") as fh:
             source = fh.read()
-        for why in news.NEVER[2:]:       # what a first look leaves to the week
+        for why in news.LEFT_TO_THE_WEEK:
             self.assertIn(f'"{why}"', source)
 
     def test_rows_without_a_number_are_named_with_the_reason(self):
