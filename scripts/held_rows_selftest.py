@@ -350,7 +350,7 @@ def plan_cases():
     # DOWN: a reply off the prompt is the model's answer, no sign that the release does not work
     lost = [r for r in REPLY_RULES if not (r in held.PERSON and r in held.WORDS and (r in held.DOWN or r == "reply-off-task"))]
     ok(REPLY_RULES and not lost, f"every rule the checker has for a reply is known here: PERSON, WORDS, DOWN (missing: {lost})")
-    ok(set(held.TRUTH) == set(RULES), f"and every rule of a record that cannot be true ({sorted(set(held.TRUTH) ^ set(RULES))})")
+    ok({*held.TRUTH, "reply-cut", "reply-count"} == set(RULES), f"and every rule of a record that cannot be true ({sorted({*held.TRUTH, 'reply-cut', 'reply-count'} ^ set(RULES))})")
     anchor = ("llama.cpp", "fake/anchor", "short-chat")
     new = (*A, NEW)
     d = made("d1", {anchor: 50, A: 60, new: 58, B: 100, C: 100, D: 100, G1: 100})
@@ -367,6 +367,25 @@ def plan_cases():
     p = plan(finding("prefill-drop", d, A))
     ok(not p.whole and [r.group for r in p.rows] == [A] and p.rows[0].partners == {new} and len(p.rows[0].files["d1"]) == 2,
        "a pinned row held: the release measured beside it stays too, nothing else")
+    # a doubt about one reply: its row alone, also where the row is the anchor's and where the run has none
+    for row in (A, anchor):
+        p = plan(finding("reply-cut", d, row))
+        ok(not p.whole and [r.group for r in p.rows] == [row] and not p.rows[0].repeat, f"a reply that may be cut keeps back {' '.join(row)} alone ({p.whole})")
+    # a token count that is wrong makes the decode speed wrong: the anchor's row carries the run
+    p = plan(finding("reply-count", d, A))
+    ok(not p.whole and [r.group for r in p.rows] == [A], f"a token count that does not fit its reply keeps back its row ({p.whole})")
+    p = plan(finding("reply-count", d, anchor))
+    ok(p.whole and not p.rows, f"on the anchor's row it holds the run whole ({[r.group for r in p.rows]})")
+    own = made("dw", {A: 60, B: 100, C: 100}, platform="linux", anchor=None, own_anchor="its first rows read the same at its end")
+    for rule in ("text-fail", "flagged-text", "reply-empty", "reply-loop", "reply-off-task", "reply-cut"):
+        named = finding("flagged", own, detail=f"{' '.join(B)} DEGENERATE 3 of 3") if rule == "flagged-text" else finding(rule, own, B)
+        p = plan(named, d=own)
+        ok(not p.whole and [r.group for r in p.rows] == [B], f"{rule} in a run that is its own measure: that row alone ({p.whole})")
+    for rule in ("prefill-drop", "reply-count"):
+        p = plan(finding(rule, own, B), d=own)
+        ok(p.whole and not p.rows, f"{rule} holds such a run whole: a doubt about a speed, and nobody knows which rows its admission rests on")
+    p = plan(finding("speed-log", d, A))
+    ok(p.whole and not p.rows, "a record that does not agree with its log holds the run whole, as before")
     p = plan(finding("text-fail", d, new))
     ok(not p.whole and [r.group for r in p.rows] == [new] and not p.rows[0].partners and not p.rows[0].repeat
        and len(p.rows[0].files["d1"]) == 1, "the release's text broken: its row alone stays, a person's; the pinned row goes out")
@@ -946,12 +965,12 @@ def beside_cases(tmp):
     ok(b.code == 0 and rows_of(b) == set(ALL) and rows_of(b, NEW) == set(ALL) - {A} and f"beside {NEW}: 1 line held, " in b.note
        and [e["status"] for e in b.held()] == ["person"], "one model fails alone: its row stays, the release's others go in")
     c = post("cut", speeds=fine, cut=[(A, NEW)])
-    ok(c.code == 0 and rows_of(c) == set(ALL) and rows_of(c, NEW) == set(ALL) - {A} and f"beside {NEW}: 1 line held, {held.WORDS['reply-cut']}" in c.note
-       and [e["status"] for e in c.held()] == ["person"], f"a reply of the release is cut: its row stays, every pinned row goes in (exit {c.code}: {c.note[:200]})")
+    ok(c.code == 0 and rows_of(c) == set(ALL) and rows_of(c, NEW) == set(ALL) - {A} and f"beside {NEW}: 1 line held, {held.WORDS['reply-count']}" in c.note
+       and [e["status"] for e in c.held()] == ["person"], f"a reply of the release is far shorter than its count: its row stays, every pinned row goes in (exit {c.code}: {c.note[:200]})")
     c = post("cut-and-crash", **dict(crash, cut=cpu))
     ok(c.code == 0 and rows_of(c) == set(ALL) and not rows_of(c, NEW), f"it crashes with its replies cut: every pinned row on main, none of the release (exit {c.code})")
     c = post("cut-pinned", speeds=fine, cut=[A])
-    ok(c.code == 1 and not rows_of(c) and "reply-cut" in c.note, "a pinned row's reply is cut: held whole")
+    ok(c.code == 1 and not rows_of(c) and "reply-count" in c.note, "a pinned row's reply is: held whole while the switch is off")
     import night_report
     sheet = lambda b, days=0: night_report.held_list(datetime.datetime.now() + datetime.timedelta(days=days), b.top)[0]  # noqa: E731
     got = [sheet(b), sheet(b, 1), sheet(b, 20)]

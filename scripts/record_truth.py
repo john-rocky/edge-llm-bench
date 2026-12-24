@@ -52,6 +52,15 @@ LETTERS_A_TOKEN = 2.0       # a reply of N tokens in Latin letters has at least 
 MEMORY_CEILING = 100.0      # % of the memory's bandwidth that reading the weights once a token may take
 SAMPLE = 190                # the Mac and iPhone runners store the reply's first 200 letters: a shorter one is the whole reply
 SENTENCE_END = tuple(".!?。！？:：…*`)\"'”’』」）|>]}-")
+# whose own word metrics.stopReason is on a phone or a PC. The runners of the others conclude "stop" from a count below the budget, and a
+# reply that was cut has that, too
+SAYS_WHY = ("llama.cpp", "onnxruntime-genai")
+# the kinds of line that need no full stop: an item of a list, a line that begins in bold, a row of a table, a heading. Such a line is
+# through where the others of its kind have none either
+NO_STOP = tuple(re.compile(begin) for begin in (r"[-*+\u2022\u2013]\s+", r"\d{1,3}[.)]\s+", r"\*\*", r"\|", r"#{1,6}\s+"))
+LINE_END = tuple(".!?。！？…|")
+HALF = "\ufffd\u200d"      # what a letter or an emoji leaves that was cut in its middle
+SENTENCE_INSIDE = re.compile(r"[.!?]\s|[。！？]")
 
 FILE_TODO = ("if the Hub replaced the file, read its bits (scripts/model_files.py <base model>), so that models/file-bits.json knows it; "
              "else push the right file and retake the row")
@@ -320,25 +329,61 @@ def kept_whole(run):
     return bool(sample and whole) and hashlib.sha256(sample.encode(errors="replace")).hexdigest() == whole
 
 
-def reply_whole(run):
-    """The reply is as long as its count says, and it stopped at the budget or at an end of its own."""
-    text, made = (run.reply or "").strip(), run.number("generatedTokenCount")
-    if run.platform in ("mac", "ios") and str(run.record.get("task")).startswith(("short-chat", "long-context-")):
-        if run.reply is None: return "no reply is stored: nobody can read what this speed wrote"
-        if not (text and made): return None     # an empty reply: the text screen reads that
-        need = made * (LETTERS_A_TOKEN if sum(c < "\u0250" for c in text) > 0.9 * len(text) else 0.5)
-        return "" if len(text) >= min(SAMPLE, need) else f"{made:g} tokens counted, but the reply has {len(text)} letters"
-    budget = run.number("outputTokenBudget") or (run.record.get("parameters") or {}).get("maxTokens")
+def may_end_here(text):
+    """Whether a model can have ended its reply with these letters, where nobody says that it did. A list item, a heading and a table row
+    go without a full stop, an emoji stands in its place, and other scripts than the Latin one often leave it out. What is left breaks
+    off: a Latin sentence, an item whose list has full stops, a block of code or bold words that nobody closed, half a letter."""
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    last, sign = lines[-1], lines[-1][-1] > "\u024f"
+    if last[-1] in HALF:
+        return False
+    if text.endswith(SENTENCE_END) or sign and not last[-1].isalpha():
+        return True
+    if text.count("```") % 2 or last.count("**") % 2:
+        return False
+    if kind := next((k for k in NO_STOP if k.match(last)), None):
+        others = [line.rstrip("*_`\"'”’)」』）") for line in lines[:-1] if kind.match(line)]
+        return not SENTENCE_INSIDE.search(kind.sub("", last, count=1)) and not any(line.endswith(LINE_END) for line in others)
+    return sign
+
+
+def _of_an_app(run):
+    return run.platform in ("mac", "ios") and str(run.record.get("task")).startswith(("short-chat", "long-context-"))
+
+
+def _budget(run):
+    return run.number("outputTokenBudget") or (run.record.get("parameters") or {}).get("maxTokens")
+
+
+def reply_counted(run):
+    """The stored reply has the letters that its token count needs. Where the count is wrong, the decode speed is wrong with it."""
+    text, made, budget, app = (run.reply or "").strip(), run.number("generatedTokenCount"), _budget(run), _of_an_app(run)
+    if app and run.reply is None: return "no reply is stored: nobody can read what this speed wrote"
+    if not text or app and not made: return None     # an empty reply: the text screen reads that
     # most runners cut an outputSample at 200 letters
-    if not text or run.record.get("outputSample") is not None and not kept_whole(run): return None
+    if not app and run.record.get("outputSample") is not None and not kept_whole(run): return None
     # a launch that ignored its budget (litert_lm_main) counted its hidden thinking too, which is not in the reply: gen-budget reads that
-    if not budget or made and made > budget: return None
-    latin = sum(c < "\u0250" for c in text) > 0.9 * len(text)
-    if made and len(text) < made * (LETTERS_A_TOKEN if latin else 0.5): return f"{made:g} tokens counted, but the reply has {len(text)} letters"
+    if not app and (not budget or made and made > budget): return None
+    need = (made or 0) * (LETTERS_A_TOKEN if sum(c < "\u0250" for c in text) > 0.9 * len(text) else 0.5)
+    return "" if len(text) >= (min(SAMPLE, need) if app else need) else f"{made:g} tokens counted, but the reply has {len(text)} letters"
+
+
+def reply_ended(run):
+    """The reply stopped at its budget or at an end of its own. That says nothing about its speed."""
+    counted = reply_counted(run)
+    if counted != "" or _of_an_app(run): return None if counted is None else ""     # those runners keep a reply's first letters
+    text, made, budget = run.reply.strip(), run.number("generatedTokenCount"), _budget(run)
     short = made < budget if made else len(text) < budget * 2
-    if short and not text.endswith(SENTENCE_END):
+    says = run.metrics.get("stopReason") if run.runtime.startswith(SAYS_WHY) else None
+    # an engine that names a limit is believed as well: then only a sentence that is through speaks for the reply
+    if short and says != "stop" and not (text.endswith(SENTENCE_END) if says else may_end_here(text)):
         return f"the reply stops in the middle ({text[-30:]!r}) after {f'{made:g} tokens' if made else f'{len(text)} letters'} of {budget:g} tokens allowed"
     return ""
+
+
+def reply_whole(run):
+    """Both questions about one reply."""
+    return reply_counted(run) or reply_ended(run)
 
 
 def _tool(run):
@@ -354,7 +399,8 @@ def _tool(run):
 
 QUESTIONS = (("file-unknown", file_known), ("file-name", file_name), ("file-label", file_label),
              ("engine-file", engine_file), ("engine-log", engine_log), ("engine-place", engine_place),
-             ("speed-log", speed_log), ("speed-time", speed_time), ("memory-size", memory_size), ("prompt-cut", prompt_whole), ("reply-cut", reply_whole))
+             ("speed-log", speed_log), ("speed-time", speed_time), ("memory-size", memory_size), ("prompt-cut", prompt_whole),
+             ("reply-count", reply_counted), ("reply-cut", reply_ended))
 RULES = tuple(name for name, _ in QUESTIONS) + ("two-clocks", "changed-midway")
 
 

@@ -1585,7 +1585,7 @@ class Check:
                       "decides, never a verdict here")
 
     def check_truth(self, by_cell, hist, when):
-        """file-*, engine-*, speed-*, memory-size, two-clocks, prompt-cut, reply-cut, changed-midway: can the record be true? Its fields against the
+        """file-*, engine-*, speed-*, memory-size, two-clocks, prompt-cut, reply-count, reply-cut, changed-midway: can the record be true? Its fields against the
         engine's own log, the lists of the engines' builds and of the model files, and the launch's clock
         (scripts/record_truth.py). A run that is in no number is not asked. A question that could not be asked of a runtime
         is a note: not known, never fine."""

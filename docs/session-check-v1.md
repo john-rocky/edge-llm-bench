@@ -169,6 +169,8 @@ every engine alike. Runs that are in no number (`firstEver`, a run that ended ba
 | `two-clocks` | prompt and reply speed by the engine's own clock | the runner's clock beside them, over a cell's later passes: 0.8 to 1.25 times | find which of the two clocks starts or stops at the wrong place; until then the row has no speed |
 | `memory-size` | the memory a run held | the memory the device has | look for another unit (KB, bytes) |
 | `prompt-cut` | the prompt speed, from an engine that prints no token count | the launch's clock: too short to have read the whole prompt | check the prompt file on the device |
+| `reply-count` | how many tokens were made, and with it the reply speed | the letters of the stored reply (a Mac or iPhone record must have one; it holds the first 200 letters, a Linux record holds all of it) | read the log's end; a row whose count is wrong has no reply speed |
+| `reply-cut` | that the reply is whole | its last line: a reply below its budget that ends in the middle of a sentence. Where llama.cpp's server or ONNX Runtime says that the model ended it (`stopReason` "stop"), it is whole. LiteRT-LM and ExecuTorch do not say it: there an item of a list without full stops, a heading, a table row, an emoji or a script that is not Latin may end a reply too | read the log's end |
 | `changed-midway` | one engine and one file a row | the launches in their order | the launches are no repeats of one number: retake the row |
 
 How far a true record strays was read on every stored record from 2026-11-23 to 2026-12-23 (277 sittings; Android, Mac and

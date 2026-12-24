@@ -34,19 +34,23 @@ WITHHELD_HEAD = "# Measured in this run and not in this folder's data, one per l
 # file does the same thing again): the row stays back and a person decides
 REPEAT = ("prefill-drop", "failures", "partial", "flagged")
 PERSON = ("text-fail", "reply-empty", "reply-loop", "reply-off-task", "prompt-tokens", "prompt-newtag", "gen-budget",
-          "invalid-decode", "model-sha-source", "flagged-text", "engine-stamp")
+          "invalid-decode", "model-sha-source", "flagged-text", "engine-stamp", "reply-cut", "reply-count")
+# of these, what one row's replies say. It is no word about the speed of the machine, on which a run's admission rests.
+# A token count that does not fit its reply (reply-count) is one: the decode speed comes from it
+REPLY = ("text-fail", "flagged-text", "reply-empty", "reply-loop", "reply-off-task", "reply-cut")
 # what the commit message and WITHHELD.txt say of a rule (public wording: no percentage, no standing word)
 WORDS = {"prefill-drop": "prompt speed far below its last run", "failures": "a run failed", "partial": "no record",
          "flagged": "the spread check found no steady speed", "flagged-text": "the reply repeats itself",
          "text-fail": "the reply failed the text check", "reply-empty": "an empty reply", "reply-loop": "the reply repeats itself",
-         "reply-off-task": "the reply is off the prompt", "prompt-tokens": "another prompt length",
+         "reply-off-task": "the reply is off the prompt", "reply-cut": "the reply may be cut", "reply-count": "its token count does not fit its reply",
+         "prompt-tokens": "another prompt length",
          "prompt-newtag": "another prompt length", "gen-budget": "more output than its budget",
          "invalid-decode": "invalid decode lines", "model-sha-source": "the file on the phone was not hashed",
          "engine-stamp": "another engine build than the one named", "left-out": "left out part way through the run",
          "release-down": "its release failed on other rows of this run"}
 # the rules of a record that does not agree with its log, its file or its clock (scripts/record_truth.py)
 TRUTH = ("file-unknown", "file-name", "file-label", "engine-file", "engine-log", "engine-place", "speed-log", "speed-time", "memory-size",
-         "prompt-cut", "reply-cut", "two-clocks", "changed-midway")
+         "prompt-cut", "two-clocks", "changed-midway")
 WORDS.update(dict.fromkeys(TRUTH, "its record does not agree with its log or its file"))
 # a run of a release beside the pinned one that gave nothing to read. TOGETHER rows of one release with one of these, or a
 # line that was left out (session_check.py left_out), are the release: all its rows stay out, the sound ones too. A row
@@ -317,7 +321,10 @@ def plan(results, dirs):
             if rule == "failures" and set(groups) == {d.anchor_group()} and d.anchor_stands():
                 stands.append(d.anchor_stands())
                 continue
-            if not release and (None in anchors or anchors & set(groups)):
+            # a doubt about a reply's end keeps back that row and never more; the other findings about replies do so where a run is its
+            # own measure (own_anchor: its first rows read the same at its end) and names no row of an anchor
+            by_row = rule == "reply-cut" or rule in REPLY and d.session.get("own_anchor")
+            if not release and not by_row and (None in anchors or anchors & set(groups)):
                 whole.append(f"{d.name}: {f['rule']} on the row the admission rests on")
                 continue
             for g in sorted(groups):
