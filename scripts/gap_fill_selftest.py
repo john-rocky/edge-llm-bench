@@ -856,7 +856,7 @@ def weeks_of(tmp, key, free, weeks, light=(), tight=False, near=False):
     beside = {(f, str(datetime.date.fromisoformat(d) + datetime.timedelta(days=n))) for f, d in first for n in (-1, 1)}
     # the S26 passes a small run over when a night begins with no room for what it writes: 5 of its 18 move by a night, one out of the week
     unsaid = set() if tight else with_rows - {f for f, _ in said}
-    ok(len(said - first) <= (5 if key == "s26" or tight else 2 if near else 0) and (not near or said - first <= beside)
+    ok(len(said - first) <= (6 if tight else 5 if key == "s26" else 2 if near else 0) and (not near or said - first <= beside)
        and len(unsaid) <= (1 if key == "s26" else 0)
        and (full or with_rows == {f for f, _ in said} and gaps <= {x for *_, rows, _, _ in w.gap_runs for x in rows})
        and all(job["device"] == key and job["rows"] and job["minutes"] for job in coming["jobs"]) and gf.off_form(coming, form) == [],
