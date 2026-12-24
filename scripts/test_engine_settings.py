@@ -1,0 +1,232 @@
+"""Offline checks for what a counted call can pass to an engine."""
+import ast
+import csv
+import hashlib
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+from types import SimpleNamespace
+import unittest
+
+import build_summary
+from engine_settings import reported, settings
+import same_way
+
+ROOT = Path(__file__).resolve().parents[1]
+TABLE = ROOT / "methodology/engine-settings.tsv"
+PRINTS = Path(__file__).with_name("engine_settings.sha256")
+with TABLE.open(encoding="utf-8") as file:
+    ROWS = list(csv.DictReader(file, delimiter="\t"))
+
+
+def sites():
+    found = {}
+    for number, row in enumerate(ROWS, 2):
+        for site in row["code"].split(","):
+            found.setdefault(site, []).append(str(number))
+    return found
+
+
+def function(site):
+    name, symbol = site.split(":")
+    source = (ROOT / name).read_text(encoding="utf-8")
+    if name.endswith(".py"):
+        assert re.search(r"^ *def " + symbol + r"\(", source, re.M), site
+        return None
+    if name.endswith(".sh"):
+        start = symbol + r"\(\)\s*\{"
+    elif symbol == "init":
+        start = r"init\(promptCount:"
+    else:
+        start = r"(?:[\w()]+[ \t]+)*(?:func|var|fun)[ \t]+" + symbol + r"\b"
+    match = re.search(r"^([ \t]*)" + start, source, re.M)
+    assert match, site
+    lines = source[match.start():].splitlines()
+    for i, line in enumerate(lines):
+        if line.startswith(match[1] + "}") or (i == 0 and "{" in line and line.endswith("}")):
+            return "\n".join(lines[:i + 1])
+    raise ValueError(f"Cannot find end of {site}")
+
+
+def fingerprints():
+    for site in sorted(sites()):
+        code = function(site)
+        if code:
+            yield site, hashlib.sha256(code.encode()).hexdigest()
+
+
+# Recognise the SDK calls even in a new tool. The few inputs that are passed by
+# keyword are data or printing controls. All other keywords must come from settings().
+SDK = set("""Engine Benchmark CPU GPU SamplerConfig ThinkingConfig SpeculativeDecodingConfig
+             create_conversation send_message send_message_stream set_search_options
+             apply_chat_template stream_generate generate Qwen3TtsPipeline synthesize
+             from_pretrained""".split())
+BINARY = re.compile(r"(?:llama-(?:bench|server|cli)|litert_lm_(?:advanced|endurance)_main|ortgenai_run|llama_main|gemma4_main)\b")
+LAUNCH = {"llama_runs", "llama_server", "engine_command", "runner_command", "ask_llama",
+          "lab_args", "server_args", "server_request", "llama_request", "llama_server_request", "short_question"}
+
+
+def called(node):
+    return getattr(node, "attr", getattr(node, "id", ""))
+
+
+def problems(path, source):
+    tree = ast.parse(source, path)
+    parents = {child: node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)}
+
+    def scope(node):
+        while node in parents and not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            node = parents[node]
+        return getattr(node, "name", "")
+
+    origins = {(scope(n), called(t)) for n in ast.walk(tree) if isinstance(n, ast.Assign)
+               and isinstance(n.value, ast.Call) and called(n.value.func) == "settings" for t in n.targets}
+    # A worker may pass the plan it has just built into its inner loop.
+    for file, method, name in (("litertlm_package_bench.py", "replies", "plan"),
+                               ("litertlm_package_bench.py", "benchmark", "plan"),
+                               ("litertlm_package_windows.py", "one_message", "turn"),
+                               ("mlxlm_mac.py", "generate", "plan")):
+        if path.name == file:
+            origins.add((method, name))
+
+    def planned(node):
+        if not isinstance(node, ast.Attribute):
+            return False
+        obj = node.value
+        return ((scope(node), called(obj)) in origins or
+                isinstance(obj, ast.Call) and called(obj.func) == "settings")
+
+    for node in ast.walk(tree):
+        where = f"{path}:{getattr(node, 'lineno', 1)}"
+        if isinstance(node, ast.Call) and called(node.func) in SDK:
+            for kw in node.keywords:
+                if kw.arg is None and (planned(kw.value) or (scope(node) == "run_bf16" and called(kw.value) == "ids")):
+                    continue
+                if called(node.func) == "generate" and kw.arg in ("prompt", "verbose"):
+                    continue
+                yield f"{where} {called(node.func)} takes {ast.unparse(kw)} outside settings()"
+        if isinstance(node, ast.Call) and called(node.func).startswith("with_") and "import uzu" in source:
+            if called(node.func) != "with_text":
+                yield f"{where} SDK option outside settings()"
+        if isinstance(node, (ast.List, ast.Tuple, ast.JoinedStr, ast.Constant)):
+            parts = getattr(node, "elts", getattr(node, "values", [node]))
+            strings = [n.value for n in parts if isinstance(n, ast.Constant) and isinstance(n.value, str)]
+            words = " ".join(strings)
+            if isinstance(parents.get(node), ast.keyword) and parents[node].arg == "help":
+                continue
+            command = re.match(r"^(?:\S*/)?" + BINARY.pattern + r"(?:\.exe)?\s+-", words)
+            if scope(node) in LAUNCH or command:
+                # The Linux comparison also starts the Python worker and taskset.
+                if scope(node) == "engine_command" and path.name == "run_linux_cpu.py":
+                    if words in {"--model", "--threads", "--context", "-c", "--model --threads --context", "taskset -c"}:
+                        continue
+                if words != "--version" and re.search(r"(?:^|\s)--?[a-zA-Z]", words) and "\n" not in words:
+                    yield f"{where} engine command outside settings()"
+        if isinstance(node, ast.Dict) and "messages" in {getattr(key, "value", None) for key in node.keys}:
+            if scope(node) in LAUNCH or "chat/completions" in source:
+                yield f"{where} builds a request outside settings()"
+        if isinstance(node, (ast.Assign, ast.AugAssign)):
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            for t in targets:
+                if isinstance(t, ast.Subscript) and ((planned(t.value) and t.value.attr != "record") or
+                        (scope(t) in LAUNCH and called(t.value) in {"payload", "body", "options", "args", "cmd"})):
+                    yield f"{where} changes an engine argument"
+        if isinstance(node, ast.Call) and called(node.func) in {"update", "append", "extend", "setdefault"}:
+            obj = node.func.value
+            if (planned(obj) and obj.attr != "record") or (scope(node) in LAUNCH and called(obj) in {"payload", "body", "options"}):
+                yield f"{where} changes an engine argument"
+
+
+class Rules(unittest.TestCase):
+    def test_summary_command_stops(self):
+        with tempfile.TemporaryDirectory() as folder:
+            raw = Path(folder) / "invented.jsonl"
+            raw.write_text(json.dumps({"id": "test", "conditions": {"engineSettings": {"invented": 1}}}) + "\n")
+            result = subprocess.run([sys.executable, "-B", str(ROOT / "scripts/build_summary.py"),
+                                     "--raw-dir", str(raw), "--out-dir", folder], text=True, capture_output=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("invented.jsonl", result.stderr)
+            self.assertIn("engine-settings.tsv: invented", result.stderr)
+
+    def test_missing_is_unknown(self):
+        old = {"conditions": {}}
+        build_summary.check_engine_settings(old, "old")
+        self.assertFalse(same_way.settings_of(old))
+        self.assertEqual(old["conditions"], {})
+        self.assertEqual(reported('RUN {"pass": 1}', "RUN "), {})
+        for value in (None, [], "default"):
+            with self.assertRaises(ValueError):
+                build_summary.check_engine_settings({"conditions": {"engineSettings": value}}, "bad")
+
+    def test_invented_tools(self):
+        for source in ('lm.Engine(path, magic=1)', 'kwargs = {"magic": 1}\nlm.Benchmark(path, **kwargs)',
+                       'subprocess.run(["llama-server", "--magic", "1"])',
+                       'plan = settings("request", "text", prompt, 10)\nplan.options["magic"] = 1',
+                       'def server_request():\n    return {"messages": [], "magic": 1}',
+                       'def llama_runs():\n    payload.update(magic=1)'):
+            self.assertTrue(list(problems(Path("invented.py"), source)), source)
+
+    def test_tools(self):
+        errors = []
+        tools = [*ROOT.glob("*.py")]
+        for folder in ("scripts", "android", "windows", "tools", "apple", "ios", "ops"):
+            tools.extend((ROOT / folder).rglob("*.py"))
+        for path in tools:
+            if path.name.startswith("test_") or "selftest" in path.name or path.name == "engine_settings.py":
+                continue
+            if path.relative_to(ROOT).as_posix() == "scripts/executorch/make_prompts.py":
+                continue  # prepares input files
+            text = path.read_text(encoding="utf-8")
+            if BINARY.search(text) or any(word + "(" in text for word in SDK | LAUNCH) or "settings(" in text:
+                errors.extend(problems(path, text))
+        self.assertFalse(errors, "\n" + "\n".join(errors))
+
+    def test_table(self):
+        keys = set()
+        for row in ROWS:
+            key = tuple(list(row.values())[:5])
+            self.assertNotIn(key, keys)
+            keys.add(key)
+            self.assertTrue(all(v for k, v in row.items() if k != "why"), row)
+            if row["in_the_record_as"].startswith("conditions.engineSettings."):
+                self.assertEqual(row["in_the_record_as"], "conditions.engineSettings." + row["setting"])
+
+    def test_other_languages(self):
+        saved = dict(line.split() for line in PRINTS.read_text().splitlines())
+        now = dict(fingerprints())
+        changed = [f"{site} at methodology/engine-settings.tsv lines {', '.join(lines)}"
+                   for site, lines in sites().items() if now.get(site) != saved.get(site)]
+        self.assertTrue(saved == now, "\nReview " + "\n".join(changed) +
+                         "\nThen run python3 -B scripts/test_engine_settings.py --renew")
+
+    def test_package(self):
+        lm = SimpleNamespace(interfaces=SimpleNamespace(CPU=dict, GPU=dict),
+                             SpeculativeDecodingMode=SimpleNamespace(OFF="OFF"), SpeculativeDecodingConfig=dict)
+        for backend in ("cpu", "gpu"):
+            plan = settings("package", lm, backend, 2048, "cache", 4, prefill=1024, decode=256)
+            cpu = backend == "cpu"
+            self.assertEqual(plan.options, dict(backend={"thread_count": 4} if cpu else {}, prefill_tokens=1024,
+                                                decode_tokens=256, max_num_tokens=2048, cache_dir="cache" if cpu else ":nocache",
+                                                speculative_decoding_config={"mode": "OFF"}))
+            self.assertEqual(plan.record, {"backend": backend, "prefill_tokens": 1024, "decode_tokens": 256,
+                                           "max_num_tokens": 2048, "cache_dir": "directory" if cpu else ":nocache",
+                                           "speculative_decoding_config.mode": "OFF", **({"thread_count": 4} if cpu else {})})
+            build_summary.check_engine_settings({"conditions": {"engineSettings": plan.record}}, "package")
+
+    def test_request(self):
+        plan = settings("request", "matrix", "hello\n", thinking=False, top_1=True)
+        self.assertEqual(plan.options, dict(messages=[dict(role="user", content="hello")], stream=True,
+                                            timings_per_token=True, cache_prompt=False, temperature=0, top_k=1,
+                                            repeat_penalty=1.0, chat_template_kwargs={"enable_thinking": False}))
+        self.assertEqual(plan.record, dict(stream=True, cache_prompt=False, temperature=0, top_k=1,
+                                           repeat_penalty=1.0, enable_thinking=False))
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--renew"]:
+        PRINTS.write_text("".join(f"{site} {digest}\n" for site, digest in fingerprints()))
+    else:
+        unittest.main()

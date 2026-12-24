@@ -206,6 +206,9 @@ jobs:
       - name: which repetition of a llama-bench test counts, from the record to the tables
         if: ${{ !cancelled() }}
         run: python scripts/test_same_pass.py
+      - name: what the tools pass to an engine and record for the summary
+        if: ${{ !cancelled() }}
+        run: python scripts/test_engine_settings.py
       - name: what an engine had done before the counted pass, from the summary to the mark in the tables
         if: ${{ !cancelled() }}
         run: python scripts/test_same_state.py
