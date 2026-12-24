@@ -6,8 +6,11 @@ for querying, regression tracking, and leaderboard export — regenerate any
 time with `python3 scripts/build_summary.py`.
 
 - `quality.csv` — 0 GSM8K report rows (all historical schema variants normalized)
-- `device-runs.csv` — 20845 per-run device records (speed / memory / energy cells)
-- `history.csv` — 32 pairs of numbers of an older and a newer version, flattened from
+- `device-runs.csv` — 17350 per-run device records (speed / memory / energy cells)
+- `own-past.json` — for 952 cells, which of a runtime's own runs may be compared with each other, and why the others may not
+- `beside-failures.csv` (omitted with `--raw-dir`) — 0 rows of a newer release that failed beside a pinned run that counts
+  (`scripts/beside_failures.py`; what a phone's campaign says of it, in fixed words)
+- `history.csv` — 26 pairs of numbers of an older and a newer version, flattened from
   `results/regression-reports/*/verdicts.json`. No verdict: the rule that gave them is gone, and today's
   compares a version only with runs made before it, of which `results/raw` holds none for these pairs
 
@@ -27,9 +30,6 @@ there. A device without a line has no stored run that counts. "Newest run" is th
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Galaxy S25 Ultra | CPU 5, GPU 5 | – | – | – | – | – | – | 2026-10-28 |
 | Galaxy S26 | CPU 23, GPU 26, NPU 1 | CPU 8, GPU 12, NPU 5 | – | – | CPU 3 | CPU 3 | – | 2026-12-23 |
-| Pixel 8a | CPU 16, GPU 18 | CPU 11 | – | – | CPU 3 | CPU 2 | – | 2026-12-23 |
-| Pixel 9 | CPU 4, GPU 5 | – | – | – | – | – | – | 2026-10-23 |
-| Pixel 11 Pro | CPU 16, GPU 17 | CPU 7 | – | – | – | – | – | 2026-12-23 |
 | iPhone 16 Pro | CPU 2, GPU 2 | – | – | – | – | – | – | 2026-10-16 |
 | iPhone 17 Pro | GPU 27 | GPU 6 | GPU 5 | – | – | – | GPU 3, NPU 3 | 2026-12-10 |
 | iPhone 18 Pro | CPU 4, GPU 7 | CPU 7, GPU 11 | GPU 7 | – | CPU 3 | CPU 3 | GPU 3, NPU 4 | 2026-12-24 |
@@ -42,7 +42,7 @@ Runs of these tasks are stored too. The page of a task says how it is measured.
 
 | Task | Runtime | Devices |
 | --- | --- | --- |
-| [A long chat](../../methodology/endurance.md), `endurance-chat-*` | LiteRT-LM | Galaxy S26: GPU; Pixel 8a: GPU; iPhone 17 Pro: GPU; Mac Studio (M4 Max): GPU |
+| [A long chat](../../methodology/endurance.md), `endurance-chat-*` | LiteRT-LM | Galaxy S26: GPU; iPhone 17 Pro: GPU; Mac Studio (M4 Max): GPU |
 | [Speech recognition](../../docs/asr-rtf-v1.md), `asr-rtf-*` | LiteRT-LM | Galaxy S26: CPU, GPU; iPhone 18 Pro: CPU, GPU; Mac Studio (M4 Max): CPU, GPU |
 | [A question about an image](../../docs/vl-response-v1.md), `vl-*` | LiteRT-LM | Galaxy S26: CPU, GPU; Mac Studio (M4 Max): CPU, GPU |
 | [Speech output](../../docs/tts-rtf-v1.md), `tts-rtf-*` | LiteRT | Galaxy S26: CPU; Mac Studio (M4 Max): CPU |
@@ -54,6 +54,10 @@ Engine version is absent from pre-v1 rows (see the gap audit). Builds from
 (`stamp_engine_pins.sh` -> bundled engine-pins.json -> BenchmarkResult),
 surfaced here as `engine_version`/`engine_artifact`; new writers must emit
 `schema/result.v1.json`.
+
+`security_patch` (Android) and `os_build` (the last two columns, 2026-12-24) say with `os_version` which system the
+device ran, empty where nobody wrote it down (`scripts/device_system.py`). Two rows from before and after an update of a
+device's system say nothing about a runtime: `same_way.same_system` answers it with `yes`, `no` or `not recorded`.
 
 Peak memory (the two columns after `os_version` in `device-runs.csv`, 2026-10-06):
 `mem_footprint_peak_mb` = `memoryPeakDuringDecodeMB`, the phys_footprint
@@ -90,10 +94,11 @@ Unlike the Android runner's check, written into the record at capture time from 
 stored decoded text, the screen runs on the sitting's dir before its commit and is kept
 beside the records (the same lexical tests, `android/bench/parsers.text_integrity`,
 and the loop test). Since 2026-12-23 the stored reply sets either verdict right (`scripts/stored_reply.py`):
-`FAIL:reply-without-its-prompt` and `FAIL:reply-broken` give no number; `MARKED:reply-repeats-itself` and
+`FAIL:reply-without-its-prompt`, `FAIL:reply-broken` and `FAIL:reply-one-word` give no number; `MARKED:reply-repeats-itself` and
 `MARKED:reply-off-task` give one that stands with the reason beside it and is in no order. The screen cannot call a
 reply off the question by its beginning, and where the record keeps no more nobody can: `FAIL:reply-not-checked`,
 no number.
+Where that beginning restates the request, the number stands: `MARKED:reply-read-by-its-beginning`.
 
 `cpu_capped` / `cpu_max_freq` (after `text_check`, 2026-10-07) are the CPU frequency
 cap the Android runner read during the run: `cpu_capped` = `true` when a cpufreq
@@ -138,7 +143,8 @@ which its prompt was read (`+mlx-chunk-1024`, from the record's `conditions.mlxP
 2026-12-23 and the program's own stamp did not. No median holds two of them and no series is compared across them.
 
 The flags named `reply-*` are read off the stored reply of a text task when this file is built (2026-12-23,
-`scripts/stored_reply.py`). `reply-without-its-prompt` and `reply-broken`: the run pools into no number.
+`scripts/stored_reply.py`). `reply-without-its-prompt`, `reply-broken` and `reply-one-word` (the same word over and over):
+the run pools into no number. `reply-one-word-by-the-model`: every engine that ran the model does it, so the run counts.
 `reply-repeats-itself`, `reply-off-task` and `reply-not-an-answer` (a person read it): the run counts, every table says
 so beside its number, and no order is
 read from it. `reply-stopped-58-of-256`: the reply ended before its token budget; the same holds for its decode
@@ -175,7 +181,19 @@ number is the middle one of passes 2 to 4, for the prompt speed, the reply speed
 pass is in no number. A cell of launches of fewer passes reads the first one (`bench_common.launch_rows`,
 `methodology/fairness-rules.md` cold-warm-split). On a phone a launch makes two, and `counted_pass` names the second,
 which is the number. `start_to_first_word_ms`, on the first pass of a phone's launch: the wall clock from the start of
-the engine's program to the first word, loading inside.
+the engine's program to the first word, loading inside. A `native-benchmark-*` launch on Windows is one record from
+2026-12-23 on and has a row for each of its passes all the same (`conditions.launchPasses`).
+
+`run_settings` (before `source_record`, 2026-12-23) is what the bench set for the engine, as far as the record says it:
+`program=llama-bench; threads=4; ubatch=512`. An option that is not there ran at the engine's own default. `picked=2-5/f0`:
+LiteRT-LM bound itself to these cores, under this mask of ours (it does on Google's chips). `gpu library` says how the GPU
+library of an Android build came in: `prebuilt-dynamic` = Google's own file, loaded at run time, `static-source` = compiled in, as
+the source of v0.19.0 does it. **Two rows of one runtime
+say something about the runtime only where they were measured in the same way**: the same `harness_stamp`, `prompt_version`,
+`run_settings`, `cpu_mask` and `context_tokens`, the same pass of a launch (`pass_state`, `counted_pass`, `cold_run`), and the same file
+of the release (`b13368` and `b13368-snapdragon` are two files of one llama.cpp release). Else the bench changed something
+between them, not the runtime (`scripts/same_way.py`, which every comparison here over time or versions asks).
+`own-past.json` holds its answer for every two runs of a cell; `same_way.may_compare` reads it.
 
 `pass_state` (before `source_record`, 2026-12-23) is the record's `conditions.passState`: what the engine
 had done in its process before the pass (`first pass`, `after a start-up run`, `after a full pass`,
@@ -189,7 +207,7 @@ generator's creation. Empty: not said. One median holds one clock (`render_leade
 `cpu_mask` and `cpu_threads` (2026-12-23), Android rows only: the core mask the bench started the engine with
 (`none`, or hexadecimal: `f0` = cores 4 to 7) and the number of threads in its command (`default` = the command names
 none). `, ran on 0-3` after the mask: an engine that never picks its cores was held on others than the mask gives.
-`, picked 4-8`: LiteRT-LM chose these cores itself (it does on Google's chips), so the mask did not count and is not compared.
+`, picked 2-5`: LiteRT-LM chose these cores itself (it does on Google's chips), so the mask did not count and is not compared.
 Empty = not recorded. An order on a phone's CPU asks for the same mask on both sides and for the engine's own number
 of threads (`render_leaderboard.THREADS`).
 
@@ -233,7 +251,6 @@ empty where there is no number; the record says why. `methodology/android.md` "G
 
 Stored numbers known to read wrong until they are measured again:
 
-- Too low: ExecuTorch v1.5.1 on the Pixel 8a's CPU with Qwen3 0.6B, rows of 2026-10-07 and 10-08. ExecuTorch counts all 9 cores of this phone and starts 9 threads, but our launch leaves it 4 cores (`taskset f0`). With `--cpu_threads=4` the same file replies at 59.3 and 58.9 tok/s against 33.4 and 32.9 (launches in turn, 2026-12-23; their records are not in this repository). Short chat: reply 32.6 tok/s (low by 44 %), prompt 204.3 (by 7 %); 1K text: reply 11.6 (by 30 %), prompt 203.9 (by 9 %). The other ExecuTorch rows of this phone ran with 9 threads too; 4 were not tried with them.
 - Too high: the memory of LiteRT-LM v0.21.0's GPU runs on the Mac Studio, rows of 2026-12-20 to 12-22. Our Mac runner deletes the GPU weight cache after every launch, so every launch builds it again, which takes more memory; speed is not touched. With the cache kept the same files need: LFM3 1.7B (mixed_int4_gpu_ekv2048) short chat 715 to 718 MB, not 990, 1K text 774 to 792, not 1,048; Qwen3.5 0.8B (mixed48_h1024) short chat 569 to 576, not 721, 1K text 642 to 651, not 786; Qwen3 0.6B (dynamic_wi4b32_afp32) short chat 582 to 618, not 676. The total (`mem_total_median_mb`) is off by more: 3,712 MB for the short chat of LFM3 1.7B, 2,147 to 2,150 with the cache kept. The other LiteRT-LM GPU rows of this Mac since 2026-12-19, 15:00 UTC, built the cache too (in the native-benchmark tests only the first pass did), and so did those of that day from 09:25 to 09:41 UTC, LFM3 1.7B (mixed_int4_ekv2048) and LFM3 VL 2B (int4 and int4_gpu_composite) among them, but not LFM3 1.7B's mixed_int4_gpu_ekv2048. Of the older rows some did and some did not, so compare the memory of two rows only when both did or neither (methodology/memory.md).
 
 `beside_cores` (before `source_record`, 2026-12-23), Windows, Mac and Linux rows: how many cores other programs kept busy
