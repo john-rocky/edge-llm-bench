@@ -2664,10 +2664,11 @@ def other_programs(devices, rows, now, cut):
       went well; the last one of each asks for a person when it says so.
     - the programs this machine names in ops/local-paths.json, "morning_logs": [{"name", "log": a file with lines
       `<date> <time> <what> <step> <text>`, or "ledger": its device column in ledger.tsv, "last": a file that starts with
-      the time of the last complete run, "silent_hours", "person": {word: days}}]. A step that begins with a word of
-      `person` on that many days of the last seven, the last of them this night, is a person's. Whether a program runs
-      is judged by the time of its last complete run (`last`, else its ledger line, else its log's last line), never by
-      an error that is not there: older than silent_hours, or none = it does not run."""
+      the time of the last complete run, "silent_hours", "person": {word: days}, "errors": the file its errors go to}]. A
+      step that begins with a word of `person` on that many days of the last seven, the last of them this night, is a
+      person's. Whether a program runs is judged by the time of its last complete run (`last`, else its ledger line, else
+      its log's last line), never by an error that is not there: older than silent_hours, or none = it does not run, and
+      why is what its log says, else the last line of `errors` since then."""
     lines, out = [], []
     for key in dict.fromkeys(r["device"] for r in rows if r["device"] not in devices and r["device"] != "auto"):
         mine = [r for r in rows if r["device"] == key]
@@ -2746,6 +2747,9 @@ def named_program(e, rows, now, cut):
         lines.append(f"{name}: last complete run {life:%m-%d %H:%M} {said[20:]}".rstrip())
     if e.get("silent_hours") and (life is None or now - life > datetime.timedelta(hours=float(e["silent_hours"]))):
         why = next((text for t, _, text in reversed(steps) if text.startswith("stopped") and (life is None or t > life)), None)
+        errors = os.path.expanduser(e.get("errors") or "")
+        if why is None and (life is None or (written(errors) or life) > life):
+            why = next((ln for ln in reversed(read_lines(errors)) if ln.strip()), None)
         step, after = typed(e.get("start"), path or "logs/dashboard-job/ledger.tsv")
         out.append(Finding(f"silent:{name}", True, f"{name} does not run to its end: "
                            + (f"last complete run {life:%m-%d %H:%M}" if life else "no complete run on record")

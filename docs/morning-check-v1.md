@@ -288,10 +288,11 @@ In `ops/local-paths.json` (untracked):
   `{"name", "files": a pattern, "hours", "step"}`. Each file older than its hours (24) is a finding: since when, its first
   line, and the command `step` (`{file}` is the path); without one, the file to look at.
 - `morning_logs`: other programs whose lines belong in the sheet, as a list of
-  `{"name", "log" or "ledger", "last", "silent_hours", "person": {word: days}, "step", "start"}`. `step` is the command for a
+  `{"name", "log" or "ledger", "last", "silent_hours", "person": {word: days}, "step", "start", "errors"}`. `step` is the command for a
   line that needs a person, `start` the one for a program that is silent. A line of a log is
   `<date> <time> <what> <step> <text>`. Whether a program runs is judged by the time of its last complete run (`last`: a
-  file that starts with that time), never by an error that is not there.
+  file that starts with that time), never by an error that is not there. `errors` is the file its errors go to: the last line in it
+  since that run is what a silent program says when its log gives no reason.
 - `morning_asks`: programs of this computer that are asked each morning whether a person has something to do, as a list of
   `{"name", "command", "step"}`. One that ends with 1 is a finding with its last line, and `step` is the command that belongs to it;
   0 and 2 (not known yet) are nothing; any other end, or no answer in 20 seconds, is a line and no call.
