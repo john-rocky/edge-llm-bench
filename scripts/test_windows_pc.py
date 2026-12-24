@@ -104,7 +104,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         speed = (100.0 if device == "none" else 400.0) * float(os.environ["STAND_IN_SPEED"]) * (
             [0.5, 1, float(os.environ.get("STAND_IN_THIRD", "1")), 1][Handler.asked])
         Handler.asked += 1
-        self.reply({"timings": {"cache_n": 0, "prompt_n": 1024 if native else 1300, "predicted_n": 256,
+        self.reply({"timings": {"cache_n": 0, "prompt_n": 1024 if native else 1355, "predicted_n": 256,
                                 "prompt_per_second": speed * 10, "predicted_per_second": speed},
                     "choices": [{"message": {"content": os.environ.get("STAND_IN_ANSWER", "")}}]})
     def log_message(self, *_):
@@ -854,14 +854,15 @@ class CompareTest(Temporary):
         self.assertEqual(sum(5 < seconds <= pc.PAUSE_SECONDS for seconds in self.sleeps), 23)  # between any two starts
         # 5000 tok/s to the end of the prompt are 4952 to the first token of the answer
         self.assertEqual([line for line in out.splitlines() if line.startswith("On the ")], [
-            "On the GPU (LiteRT-LM through WebGPU on Direct3D 12, llama.cpp through CUDA), no order at reading the prompt: too near each other (LiteRT-LM 3937 to 4016, llama.cpp 3960 to 4040 tok/s).",
+            "On the GPU (LiteRT-LM through WebGPU on Direct3D 12, llama.cpp through CUDA), the two are about the same at reading the prompt, within 5 %: LiteRT-LM 3937 to 4016, llama.cpp 3960 to 4040 tok/s.",
             "On the GPU (LiteRT-LM through WebGPU on Direct3D 12, llama.cpp through CUDA), LiteRT-LM is 1.25 times as fast as llama.cpp at writing the answer.",
-            "On the CPU, with 4 threads each, llama.cpp is 2.51 times as fast as LiteRT-LM at reading the prompt.",
-            "On the CPU, with 4 threads each, llama.cpp is 2.00 times as fast as LiteRT-LM at writing the answer.",
+            # the line of 6 threads in methodology/fastest-forms.tsv: a size for Qwen3 0.6B on this task, and one for its other tasks
+            "On the CPU, with 4 threads each, llama.cpp is 2.51 times as fast as LiteRT-LM at reading the prompt; another public form of LiteRT-LM may be faster (v0.21.0 with 6 threads); with another model, text, phone or release it was up to 1.23 times as fast; not measured here yet.",
+            "On the CPU, with 4 threads each, llama.cpp is 2.00 times as fast as LiteRT-LM at writing the answer; another public form of LiteRT-LM may be faster (v0.21.0 with 6 threads); with another model, text, phone or release it was up to 1.15 times as fast; not measured here yet.",
             "On the GPU (LiteRT-LM through WebGPU on Direct3D 12, llama.cpp through CUDA), LiteRT-LM is 1.24 times as fast as llama.cpp at reading the prompt.",
             "On the GPU (LiteRT-LM through WebGPU on Direct3D 12, llama.cpp through CUDA), LiteRT-LM is 1.25 times as fast as llama.cpp at writing the answer.",
-            "On the CPU, with 4 threads each, llama.cpp is 2.02 times as fast as LiteRT-LM at reading the prompt.",
-            "On the CPU, with 4 threads each, llama.cpp is 2.00 times as fast as LiteRT-LM at writing the answer."])
+            "On the CPU, with 4 threads each, llama.cpp is 2.02 times as fast as LiteRT-LM at reading the prompt; another public form of LiteRT-LM was measured here, up to 1.23 times as fast (v0.21.0 with 6 threads): the lead is larger.",
+            "On the CPU, with 4 threads each, llama.cpp is 2.00 times as fast as LiteRT-LM at writing the answer; another public form of LiteRT-LM was measured here, up to 1.15 times as fast (v0.21.0 with 6 threads): the lead is larger."])
         self.assertEqual(out.count(f"\n{compare_starts.TO_THE_FIRST_TOKEN}\n"), 2)
         self.assertEqual(self.last(out), "All checks passed. Under each table stands which engine is faster, or why neither is called so.")
         self.assertIn("\nWarm: each engine started 3 times for a task, the engines in turns. The number of a start is the median of "
@@ -987,7 +988,7 @@ class CompareTest(Temporary):
         self.assertIn("Failed: llama.cpp long-context-1024-gen256, start 2: it did not load the model", out)
         self.assertIn("| llama.cpp | CPU, 4 threads | 1000.00 | 2.00 | 100.00 | 2.00 | 2 | 0 fail / 8 checked |", out)
         self.assertIn(self.FEW + "1 more of llama.cpp.", out)
-        self.assertEqual(out.count("times as fast"), 5)
+        self.assertEqual(out.count("times as fast as "), 5)
         self.assertEqual(self.last(out), "Not all checks passed. For llama.cpp on the long text, 2 of the 3 starts count. The lines under the "
                                          "tables say why.")
         self.assertEqual(err, "")
@@ -1206,7 +1207,7 @@ class CompareTest(Temporary):
         self.assertEqual(out.count("On the GPU, no order between LiteRT-LM and llama.cpp: LiteRT-LM's GPU path took 3 of the "
                                    "312 operations for writing the answer."), 2)
         self.assertIn("LiteRT-LM on the GPU: 3 of the 312 operations for writing the answer ran there.", out)
-        self.assertEqual(out.count("times as fast"), 4)
+        self.assertEqual(out.count("times as fast as "), 4)
 
     def test_a_cpu_library_that_took_little(self):
         self.environment(STAND_IN_TAKEN="9 out of 400")
@@ -1382,7 +1383,8 @@ class CompareTest(Temporary):
         self.assertRegex(out, r"\nFailed: litert-lm-gpu long-context-1024-gen256, start 1: by its own speeds the engine took .* s\. "
                               r"It ran once more\.\n")
         self.assertRegex(out, r"\| litert-lm-gpu \| .* \| 3 \| 0 fail / 12 checked \|")
-        self.assertEqual(re.findall("no order at (.*):", out), ["reading the prompt"])     # the GPU's are too near each other
+        self.assertEqual(re.findall("about the same at (.*), within", out), ["reading the prompt"])     # the GPU's
+        self.assertNotIn("no order at ", out)
         with patch.object(pc, "check_clock", side_effect=lambda metrics, seconds: real(metrics, seconds + 60)):
             code, out, err = self.compare()
         self.assertEqual(code, 2)
@@ -1406,7 +1408,7 @@ class CompareTest(Temporary):
                 text, _ = out.split("| native-benchmark-1024x256 |", 1)
                 self.assertEqual(len(re.findall("On the CPU, with 4 threads each, llama.cpp is .* times as fast", text)), orders, text)
                 self.assertEqual(text.count("On the CPU, with 4 threads each, no order at "), 2 - orders)
-                held = "; other programs ran beside llama.cpp; it was faster all the same." if orders else "other programs ran beside a launch (0.8 cores)."
+                held = "; other programs ran beside llama.cpp; it was faster all the same" if orders else "other programs ran beside a launch (0.8 cores, seen just before it)."
                 self.assertEqual(text.count(held), 2, text)
         self.assertEqual([call.args for call in waits.call_args_list], ([(6.25, 300)] + [(6.25, 30)] + [(3.125, 30)] * 2 + (
             [(6.25, 30)] * 2 + [(3.125, 30)] * 2) * 5))
@@ -1515,7 +1517,7 @@ class CompareTest(Temporary):
                               r"CPU: long-context.*\n\[again\] llama\.cpp on the CPU: long-context")
         self.assertIn("| llama.cpp | CPU, 4 threads | 1000.00 | 2.00 | 100.00 | 2.00 | 3 | 0 fail / 16 checked |", out)
         self.assertIn("| litert-lm-cpu | CPU, 4 threads | 400.00 | 2.00 | 50.00 | 2.00 | 3 | 0 fail / 16 checked |", out)
-        self.assertEqual(out.count("times as fast"), 7)
+        self.assertEqual(out.count("times as fast as "), 7)
         self.assertIn("Not counted: litert-lm-cpu, long-context-1024-gen256, start 1. The PC was busy before it started "
                       "(processor 61 %, GPU 4 %; most by WSL). It ran once more.", out)
         self.assertIn("`wsl --shutdown` stops it", out)
@@ -1537,7 +1539,7 @@ class CompareTest(Temporary):
                                                      "compare line again."))
         self.assertIn("| litert-lm-cpu | CPU, 4 threads | 402.00 | 1.00 | 50.25 | 1.00 | 2 | 0 fail / 16 checked |", out)
         self.assertEqual(out.count(self.FEW + "1 more of LiteRT-LM."), 1)
-        self.assertEqual(out.count("times as fast"), 5)
+        self.assertEqual(out.count("times as fast as "), 5)
         self.assertIn("start 1. The PC was busy before it started (processor 61 %, GPU 4 %; most by another app). This start is a "
                       "repeat.", out)
 
@@ -1619,7 +1621,7 @@ class CompareTest(Temporary):
             code, out, err = self.compare("--minutes", "30")
         self.assertEqual(code, 2)
         self.assertIn("The time is up: 7 of 24 starts did not run.", out)
-        self.assertEqual(out.count("times as fast"), 3)  # the prompts on the GPU are within 5 %
+        self.assertEqual(out.count("times as fast as "), 3)  # the prompts on the GPU are within 5 %
         self.assertIn("Not run, the time was up: litert-lm-gpu, native-benchmark-1024x256, start 2, 3.", out)
         self.assertIn("Not run, the time was up: llama.cpp-cuda, native-benchmark-1024x256, start 3.", out)
         self.assertIn(self.FEW + "2 more of LiteRT-LM and 2 more of llama.cpp.", out)
@@ -1687,7 +1689,7 @@ class CompareTest(Temporary):
         self.assertEqual(out.count("On the GPU, no order between LiteRT-LM and llama.cpp: nobody could tell whether the "
                                    "PC was busy."), 2)
         self.assertEqual(out.count("On the CPU, no order between LiteRT-LM and llama.cpp: nobody could tell"), 1)
-        self.assertEqual(out.count("times as fast"), 2)
+        self.assertEqual(out.count("times as fast as "), 2)
         self.assertEqual(out.count("Not known: "), 5)  # the four rows on the GPU and that start
 
     def test_a_run_that_nobody_read(self):
@@ -1698,7 +1700,7 @@ class CompareTest(Temporary):
         self.assertIn("Not known: litert-lm-cpu, long-context-1024-gen256, start 1. How busy the PC was could not be read, so "
                       "this row has no order.\n", out)
         self.assertEqual(out.count("On the CPU, no order between LiteRT-LM and llama.cpp: nobody could tell"), 1)
-        self.assertEqual((out.count("Not known: "), out.count("times as fast")), (1, 5))
+        self.assertEqual((out.count("Not known: "), out.count("times as fast as ")), (1, 5))
 
     def test_a_model_file_that_changes_leaves_no_result(self):
         real, launch = pc.model_path, pc.llama_runs

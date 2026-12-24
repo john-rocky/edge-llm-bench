@@ -552,7 +552,8 @@ def records_of(start, file, engine, runs, manifest, log, device):
         record = {"schemaVersion": 1, "id": str(uuid.uuid4()), "platform": PLATFORM, "device": device,
                   "timestamp": now,
                   "runtime": start["runtime"], "engineVersion": engine.tag,
-                  "engineArtifact": "sha256:" + engine.assets[0]["sha256"], "task": task, "model": model,
+                  # the file's name too: by it methodology/fastest-forms.tsv knows the maker's own package from a build of ours
+                  "engineArtifact": f"{engine.assets[0]['artifact']} sha256:{engine.assets[0]['sha256']}", "task": task, "model": model,
                   "metrics": dict(metrics, coldRun=cold, harnessStamp=HARNESS[start["file"]],
                                   prefillTokensPerSecond=metrics["promptTokensPerSecond"],
                                   contextTokensConfigured=context_of(start)),
@@ -718,7 +719,7 @@ def measure(directory, manifest, starts, sources, found, devices, end=None):
         if not preparing and not start.get("repeated"):
             if windows_pc.busy(launch):
                 busy.append(start)
-            elif (beside({number: how for number, (_, _, how) in enumerate(runs, 1)}, facts) or 0) >= most:
+            elif (beside({number: how for number, (_, _, how) in enumerate(runs, 1)}, facts)[0] or 0) >= most:
                 busy.append(dict(start, beside=True))
         with log.with_suffix(".jsonl").open("x", encoding="utf-8") as stream:
             for record in records:
@@ -887,13 +888,13 @@ def busiest(conditions):
 
 
 def beside(ran, facts):
-    """How many cores other programs kept busy beside a start: just before it or while it ran, whichever is more. The start's number
-    is the middle one of the runs that count, so the middle one of what ran beside those runs goes with it: two of the three have to
-    be disturbed before either moves. ran: {run: its conditions}. "" when nobody could read it."""
+    """(how many cores other programs kept busy beside a start, which look says it: the column beside_read): just before it or while it
+    ran, whichever is more. The start's number is the middle one of the runs that count, so the middle one of what ran beside those runs
+    goes with it: two of the three have to be disturbed before either moves. ran: {run: its conditions}. ("", "") when nobody could read it."""
     during = [share for number in COUNTED if (share := (ran.get(number, {}).get("hostDuring") or {}).get("othersCpuPercent")) is not None]
     before = (next(iter(ran.values())).get("hostBefore") or {}).get("cpuPercent")
-    found = [windows_pc.cores(share, facts) for share in (before, statistics.median(during) if during else None)]
-    return max((cores for cores in found if cores is not None), default="")
+    looks = (before, build_summary.BESIDE_LOOK), (statistics.median(during) if during else None, build_summary.BESIDE_PASSES)
+    return max(((cores, read) for share, read in looks if (cores := windows_pc.cores(share, facts)) is not None), default=("", ""))
 
 
 def starts_of(records, facts):
@@ -903,8 +904,8 @@ def starts_of(records, facts):
         cell = row["runtime"], row["model_id"], row["task"]
         runs[record["provenance"]["rawLog"], cell][record["conditions"]["run"]] = row, record["conditions"]
     for (log, cell), ran in runs.items():
-        cores = beside({number: how for number, (_, how) in ran.items()}, facts)
-        rows = {number: dict(build_summary.as_csv_row(row), beside_cores=str(cores)) for number, (row, _) in ran.items()}
+        cores, read = beside({number: how for number, (_, how) in ran.items()}, facts)
+        rows = {number: dict(build_summary.as_csv_row(row), beside_cores=str(cores), beside_read=read) for number, (row, _) in ran.items()}
         how = busiest([ran[number][1] for number in COUNTED if number in ran] or [ran[max(ran)][1]])
         found[log] = Start(cell, start_row(rows), how, windows_pc.busy(how), len(found), list(rows.values()))
     return found
