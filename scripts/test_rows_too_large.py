@@ -104,6 +104,30 @@ class Rows(unittest.TestCase):
             asked = [run_cell.over_limit("m/x", "llama.cpp", "x.gguf", None, "s26", "gpu", night=night) for night in (False, True)]
         self.assertEqual(asked, ["", WORDS.format("x.gguf", 101) + "; it is let through by day only, from 8:00 to 20:00"], "a plan of the night, made by day")
 
+    def test_a_file_the_week_lets_through_reaches_the_launch(self):
+        row = "android llama.cpp m/x short-chat file=x.gguf"
+        line = {"phone": "s26", "engine": "llama.cpp", "place": "cpu", "file": "m/x/x.gguf", "bytes": 101, "sha256": "a" * 64}
+        copy = run_cell.Copy("/data/m_x_x.gguf", "p", self.file(101), line["sha256"])
+        with mock.patch.object(run_cell, "size_exceptions", lambda: [line]):
+            self.assertEqual(self.out(row, copies=lambda *a: [copy]), (False, []))
+            self.assertTrue(self.out(row, copies=lambda *a: [copy._replace(sha="b" * 64)])[0])
+            self.assertTrue(self.out(row + " backend=gpu", copies=lambda *a: [copy])[0])
+            self.assertEqual(self.out(row, sizes={"m_x_x.gguf": 101}), (False, []))     # checked again when it is here
+            local = dict(line, name="m_x_x.gguf", day_only=True)
+            with mock.patch.object(phone_settings, "large_files", lambda: [local]), mock.patch.object(run_cell, "cell_copies", lambda *a: [copy]):
+                self.assertIn("by day only", run_cell.over_limit("m/x", "llama.cpp", "x.gguf", None, "s26", night=True))
+
+            # The host may know only the size. The copy on the phone has a hash even if a later stat fails.
+            with mock.patch.multiple(run_cell, ensure_model=lambda *a: (copy.path, copy.local), load_pins=lambda s: {},
+                                     cell_copies=lambda *a: [copy._replace(sha=None)], device_bytes=lambda *a: None,
+                                     push_prompt=mock.Mock(side_effect=AssertionError("started with another file"))), \
+                    mock.patch.dict(run_cell.DEVICE_SHA, {copy.path: "b" * 64}), \
+                    mock.patch.multiple(phone_settings, key_of=lambda s: "s26", phone_of=lambda s: "Phone"), \
+                    mock.patch.object(sys, "argv", ["run_cell.py", "--runtime", "llama.cpp", "--model-id", "m/x", "--task", "short-chat",
+                                                    "--file", "x.gguf", "--out", self.dir]):
+                with self.assertRaisesRegex(SystemExit, "size limit"):
+                    run_cell.main()
+
     def test_where_the_table_is_named(self):
         paths, table = os.path.join(self.dir, "local-paths.json"), os.path.join(self.dir, "t.json")
         line = {k: 1 for k in phone_settings.LARGE_KEYS}

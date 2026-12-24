@@ -2080,8 +2080,10 @@ file larger than any it has run, so this bench sets a size limit for each phone 
 `exclude-on=`; the runner asks once more before it starts any row, because a repeat has
 its row from the list that ran before and a list made by hand has none. The row gets
 one `CELL_TOO_LARGE <row> | <sizes>` line in `SKIPPED.txt`, and the rest of the list
-runs. A phone that is not in the schedule has no limit. To let one file through, name
-it in a table of this computer (`"phone_large_files"` in `ops/local-paths.json`, a path to
+runs. A phone that is not in the schedule has no limit. The week's exceptions in
+`models/phone-size-exceptions.json` apply here too. The runner checks the file's
+content on the phone before launch. A local restriction to daytime still applies.
+To let another file through, name it in a table of this computer (`"phone_large_files"` in `ops/local-paths.json`, a path to
 `{"files": [{"phone", "engine", "place", "name", "bytes", "sha256", "day_only"}]}`;
 `place` is `cpu`, `gpu` or `npu`, `name` the file's name on the phone): only that
 content on that phone, engine and processor goes on, with `day_only` from 8:00 to

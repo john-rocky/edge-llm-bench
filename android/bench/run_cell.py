@@ -737,13 +737,13 @@ def lacks(model_id, runtime, file, revision=None, repo=None):
             + (f" ({measured_files.public(why)})" if why != measured_files.ABSENT else ""))
 
 
-def over_limit(model_id, runtime, file, revision, key, backend=None, repo=None, night=False):
+def over_limit(model_id, runtime, file, revision, key, backend=None, repo=None, night=False, checked_sha=None):
     """Why the phone `key` (its name in the schedule) does not get a row's model file, in words, or "" (validate_cells.over_limit:
     the phone can go down with it). The size is that of the file on this host, a folder's files together, else the one on record
     (validate_cells.phone_sizes); a size nobody knows yet is asked for again when the file is here (main). A phone without a
     limit in models/tracked-models.json takes every file, one that is not in the schedule too. A file above the limit goes on
-    when this host's table names it for this phone, engine and processor (phone_settings.let_through; `night`: for a run at
-    night, not for now)."""
+    when the week's table or this host's names it for this phone, engine and processor. The host can keep it to the day
+    (phone_settings.let_through; `night`: for a run at night, not for now)."""
     limits = validate_cells.phone_limits()
     if key not in limits or not file:
         return ""
@@ -751,9 +751,16 @@ def over_limit(model_id, runtime, file, revision, key, backend=None, repo=None, 
     size = (sum(os.path.getsize(c.local) for c in copies) if all(c.local for c in copies)
             else validate_cells.file_bytes(model_id, file, validate_cells.phone_sizes()))
     why = validate_cells.over_limit(file, size, key, limits) if size else ""
-    if why and len(copies) == 1 and copies[0].local:
-        go, words = phone_settings.let_through(key, runtime, backend or "cpu", os.path.basename(copies[0].path), size, copies[0].sha, night)
-        return "" if go else why + words
+    if why and len(copies) == 1:
+        copy = copies[0]
+        sha = checked_sha or copy.sha
+        if copy.local:
+            go, words = phone_settings.let_through(key, runtime, backend or "cpu", os.path.basename(copy.path), size, sha, night)
+            if go or words:
+                return "" if go else why + words
+        # Before the download only the size may be known. At launch push_verified has checked the copy on the phone.
+        if validate_cells.let_through(size_exceptions(), key, runtime, backend, f"{model_id}/{file}", size, sha):
+            return ""
     return why
 
 
@@ -2900,7 +2907,8 @@ def main():
         model_dev, model_local = ensure_model(args.model_id, args.file, args.runtime, args.serial, args.revision)
     if et:
         args.file = cell_file
-    large = over_limit(args.model_id, args.runtime, args.file, args.revision, phone_settings.key_of(args.serial), args.backend)
+    large = over_limit(args.model_id, args.runtime, args.file, args.revision, phone_settings.key_of(args.serial), args.backend,
+                       checked_sha=DEVICE_SHA.get(model_dev))
     if large:
         raise SystemExit(large)
     # model.sha256 = the sha256 push_verified checked on the phone (since 2026-10-15; before,
