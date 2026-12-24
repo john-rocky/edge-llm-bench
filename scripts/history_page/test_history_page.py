@@ -2435,8 +2435,8 @@ class HistoryPage(unittest.TestCase):
         page = self.page().replace("\u00a0", " ")
         self.assertIn("LiteRT-LM and llama.cpp are not ranked for decode: the CPU clock at the start was not the same in all runs "
                       "(LiteRT-LM began at 72 % of the maximum, llama.cpp at 47 %); for prompt speed: ", page)
-        self.assertEqual(page.count("Before 3 of 3 runs the phone was still too warm for its usual CPU clock when the wait of up to two minutes ended. One program times the prompt, "
-                                    "and a second one right after it the reply: in 3 of 3 runs the second began with the CPU clock up to 34 % lower."), 1)
+        self.assertEqual(page.count("Before 3 of 3 counted runs the phone was still too warm for its usual CPU clock when the wait of up to two minutes ended. One program times the prompt, "
+                                    "and a second one right after it the reply: in 3 of 3 counted runs the second began with the CPU clock up to 34 % lower."), 1)
         self.assertRegex(self.digest()[0], r"not ranked: the CPU clock at the start was not the same in all runs[;.]")
 
     def test_no_order_on_a_phone_cpu_between_two_sittings(self):
@@ -3016,6 +3016,17 @@ class HistoryPage(unittest.TestCase):
         self.assertIn("below its maximum from the start in 3 of 3 counted runs.", page)
         self.change_record("*_run2.json", lambda conditions: conditions.update(protocolFlags=[], cpuMaxFreqMHz={"policy0": {"start": 3600.0, "min": 3600.0, "hw": 3600.0, "cpus": "0-5"}}))
         self.assertIn("below its maximum from the start in 2 of 3 counted runs.", self.page())
+
+    def test_a_warm_start_is_counted_against_the_runs_that_count(self):
+        """LiteRT-LM's first run fills its cache and is left out, so the clock it began with says nothing about the number."""
+        self.results.session("2026-12-23", [("litert-lm-cpu", "v0.21.0", 20, 100, {"protocolFlags": ["clock-not-back-at-start"]})], run="0001", runs=4)
+        self.change_record("*_run1.json", lambda conditions: conditions.update(launchFirstEver=True))
+        self.assertIn("Before 3 of 3 counted runs the phone was still too warm", self.page())
+        for run in (2, 3):
+            self.change_record(f"*_run{run}.json", lambda conditions: conditions.update(protocolFlags=[]))
+        self.assertIn("Before 1 of 3 counted runs the phone was still too warm", self.page())
+        self.change_record("*_run4.json", lambda conditions: conditions.update(protocolFlags=[]))
+        self.assertNotIn("still too warm", self.page())
 
     def test_the_first_run_left_out_has_an_owner(self):
         """Only LiteRT-LM writes a cache in its first run after an install; the first runs of llama.cpp count."""
