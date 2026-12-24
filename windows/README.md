@@ -221,10 +221,39 @@ keeps the passes in `conditions.launchPasses`: `pass`, the three speeds, the two
 LiteRT-LM's are 1 to 5, llama.cpp's 2 to 5, and `samples_ts` in `conditions.launches` has all ten repetitions. The fifth pass
 is in no number; it shows whether a launch was still getting faster. A run with a flag keeps its passes and has no speed.
 The first run of a row builds the engine's or the driver's caches (`conditions.launchFirstEver`, `metrics.firstEver`) and
-counts in no number, except for llama.cpp on the CPU, which builds none: `runs=4` gives three that count. A llama.cpp record
-without `launchPasses` is an older one. With `-r` in its commands it holds the last repetition of each launch, the one with a
-whole pass before it (`methodology/fairness-rules.md` same-pass-rule); without, it holds the mean of five, and the summary
-reads the repetition that counts from its log. A llama.cpp label needs its `llama_bench_files` in `windows/engine-pins.json`.
+counts in no number, except for llama.cpp on the CPU, which builds none: `runs=4` gives three that count.
+
+Work that other programs do beside a launch takes it out of no number. Where a job made a launch again because of it, the earlier
+one lies in `host-logs/<invocation>/disturbed/`, the last one's JSON names it with the reason (`repeated`), and both have a
+record; the earlier one's says the reason (`conditions.madeAgainFor`). That holds for a login to the PC too, and the number says
+during how many of its launches there was one. A launch that ended badly has no record where the job made it again. The clock says
+which launch was the first and built the caches, also when it is one that was made again. llama.cpp's prompt and reply are launches of their own, so one of the two may have been made more often: the k-th
+of each by the clock are run k, and the last runs of a row have a prompt or a reply alone. A llama.cpp label
+needs its `llama_bench_files` in `windows/engine-pins.json`.
+
+An older record has no `conditions.launchPasses`. LiteRT-LM's holds the second of two iterations. llama.cpp's holds the mean of
+five repetitions where its commands have no `-r`, and the summary reads the middle one of the same three from its log
+(`methodology/fairness-rules.md` same-pass-rule). A record with too few repetitions keeps one, and its cell says
+`(one repetition only)`.
+
+`--native-passes 4` leaves out the fifth pass of both engines, which no number reads; for a list with slow rows.
+
+### Google's package
+
+A LiteRT-LM row with `engine=package` runs Google's own wheel for Windows, `litert-lm-api` on PyPI, instead of the program that
+`windows/build_litert_lm.ps1` builds. `windows/litertlm_package_windows.py` drives it: one process, one engine, `--passes` passes, one
+line `LITERTLM_RUN` for each. The row passes the model file, the place and the context and nothing else, so its number is what a user of
+the package gets. The package reads and writes no weight cache here, so no launch of these rows is left out for building one.
+
+`litert-lm-package` in `windows/engine-pins.json` names the wheel, its sha256 and the sha256 of `litert-lm.dll` in it, and the folder under
+`<root>\engines` where all of it lies: the wheel, its contents unpacked in `package\`, the script beside them, `py\` (a link to
+Python 3.11 or later) and `pyreal\` (a copy of `python.exe`). Nothing is installed. A row with `adapter=igpu` starts the copy, because
+Windows keeps its GPU preference under the whole path of a program; `BENCH_WINDOWS_PYTHON_HOME` names the Python it belongs to.
+
+On the CPU the engine chooses between YNNPACK and XNNPACK by what is in the model file. `ynnpack_by_file` holds what one run of each file
+showed. To add a file, run it once and read `Replacing ... with delegate (YNNPackDelegate)` in its log. A launch does not count when its log
+shows the other state, when the wheel or the library is not the pinned one, when a thread count was passed, when a pass is missing, or
+when a GPU row ran on another GPU or names none.
 
 ### Several passes of a text task
 
@@ -335,7 +364,7 @@ at 88, 88 and 94 %, while a read of the processes' CPU time over the same second
 
 Each record also carries two reads the job took on the host around its engine process: the SSH connections that
 reached the host meanwhile (`conditions.sshConnections`) and the logical processors' counters over it
-(`conditions.hostCpu`); nothing in the harness judges either. `conditions.sshConnections` holds the SSH connections the
+(`conditions.hostCpu`); neither takes a run out of a number, and the pages say during how many launches there was a login. `conditions.sshConnections` holds the SSH connections the
 host's sshd accepted from the run's start to its end: their number (`accepted`) and each one's second into the run
 (`atSeconds`), read after the run from the host's `OpenSSH/Operational` event log, where OpenSSH writes one `Accepted`
 event per connection; a session opened before the run and still open during it is not counted. The executor's wait

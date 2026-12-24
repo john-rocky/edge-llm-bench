@@ -48,3 +48,85 @@ public struct EngineOpening: Sendable {
             .firstStepAtMost(sent: openingTook, span: span, openingTook: openingTook, promptTook: promptTook)
     }
 }
+
+/// What kept the processors of a Mac busy from one moment to the next: the kernel's own count for the whole machine, and
+/// the processor time of this process, which holds the engine. The rest is what other programs used, those that lived for
+/// a moment too: a list of processes misses them (`busyOthers`, scripts/mac_host_busy.py, which writes the same keys for
+/// the engines that Python starts). In a record: `conditions.hostLoad.pass`.
+public struct HostLoad: Codable, Sendable {
+    /// The time of all processors together, in 1/100 s, by what they did.
+    public struct Ticks: Codable, Sendable {
+        public let user, system, idle, nice: UInt32
+
+        public init(user: UInt32, system: UInt32, idle: UInt32, nice: UInt32) {
+            self.user = user
+            self.system = system
+            self.idle = idle
+            self.nice = nice
+        }
+    }
+
+    /// One end of a window.
+    public struct Moment: Sendable {
+        public let at: Double
+        public let ticks: Ticks
+        /// Processor seconds of this process so far.
+        public let own: Double
+
+        public init(at: Double, ticks: Ticks, own: Double) {
+            self.at = at
+            self.ticks = ticks
+            self.own = own
+        }
+
+        /// `nil` where the system does not say, and on an iPhone, where nobody has checked what it says.
+        public static func now() -> Moment? {
+            #if os(macOS)
+            var info = host_cpu_load_info()
+            var count = mach_msg_type_number_t(MemoryLayout<host_cpu_load_info>.size / MemoryLayout<integer_t>.size)
+            let host = mach_host_self()
+            defer { mach_port_deallocate(mach_task_self_, host) }
+            let answer = withUnsafeMutablePointer(to: &info) {
+                $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { host_statistics(host, HOST_CPU_LOAD_INFO, $0, &count) }
+            }
+            var used = rusage()
+            guard answer == KERN_SUCCESS, getrusage(RUSAGE_SELF, &used) == 0 else { return nil }
+            func seconds(_ t: timeval) -> Double { Double(t.tv_sec) + Double(t.tv_usec) / 1_000_000 }
+            return Moment(at: SteadyClock.seconds(),
+                          ticks: Ticks(user: info.cpu_ticks.0, system: info.cpu_ticks.1, idle: info.cpu_ticks.2, nice: info.cpu_ticks.3),
+                          own: seconds(used.ru_utime) + seconds(used.ru_stime))
+            #else
+            return nil
+            #endif
+        }
+    }
+
+    public let seconds: Double
+    /// Processors in use on average: by every program, by this process, by the others.
+    public let busyCores: Double
+    public let engineCores: Double
+    public let othersCores: Double
+    public let ticks: Ticks
+    /// The load averages over 1, 5 and 15 minutes at the end of the window.
+    public let loadAverage: [Double]
+
+    /// `nil` without both ends.
+    public init?(from first: Moment?, to last: Moment?) {
+        guard let first, let last, last.at > first.at else { return nil }
+        let span = last.at - first.at
+        func rounded(_ value: Double) -> Double { (value * 1000).rounded() / 1000 }
+        // the counters start again at 2^32
+        let ticks = Ticks(user: last.ticks.user &- first.ticks.user, system: last.ticks.system &- first.ticks.system,
+                          idle: last.ticks.idle &- first.ticks.idle, nice: last.ticks.nice &- first.ticks.nice)
+        let busy = (Double(ticks.user) + Double(ticks.system) + Double(ticks.nice)) / 100 / span
+        let engine = (last.own - first.own) / span
+        var load = [Double](repeating: 0, count: 3)
+        getloadavg(&load, 3)
+        self.seconds = rounded(span)
+        self.busyCores = rounded(busy)
+        self.engineCores = rounded(engine)
+        self.othersCores = rounded(max(busy - engine, 0))
+        self.ticks = ticks
+        self.loadAverage = load.map { ($0 * 100).rounded() / 100 }
+    }
+}

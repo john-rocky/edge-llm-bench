@@ -12,7 +12,7 @@ from standings import HEAD_TASK, HIGHER
 
 # metric: name, unit, unit in a narrow column
 METRIC = {"decode_tps": ("Decode", "tokens per second", "tok/s"), "prefill_tps": ("Prompt speed", "tokens per second", "tok/s"),
-          "ttft_ms": ("First token", "ms", "ms"), "mem_peak_mb": ("Memory", "MB", "MB")}
+          "ttft_ms": ("First token", "ms", "ms"), "mem_peak_mb": ("Peak memory", "MB", "MB")}
 
 
 def number(metric, value):
@@ -250,10 +250,14 @@ def pass_words(text, means=()):
     is the number (build_summary). means: the speeds ("prefill", "decode") of which the record itself holds the mean, so that a
     reader who opens it finds other values (records.means_held)."""
     found = dict(re.findall(r"(prefill|decode) (\d+ of \d+)", text))
-    if len(found) < 2:
+    middle = {speed: f"{first} to {last}" for speed, first, last in re.findall(r"(prefill|decode) middle of (\d+) to (\d+) of", text)}
+    if max(len(found), len(middle)) < 2:
         return f"The program repeats its test within a run; read here: {text.replace('prefill', 'prompt speed')}."
     other = "" if not means else "; the two speeds in the record are the means of all of them" if len(means) == 2 else (
         f"; {'the prompt speed' if 'prefill' in means else 'decode'} in the record is the mean of all of them")
+    if len(middle) == 2:
+        return (f"The program repeats its test within a run. The prompt speed here is the middle one of repetitions {middle['prefill']}, decode is the "
+                f"middle one of repetitions {middle['decode']}{other}.")
     return (f"The program repeats its test within a run. The prompt speed here is repetition {found['prefill']}, decode is repetition "
             f"{found['decode']}{other}.")
 
@@ -273,15 +277,16 @@ SHORTER = {   # its reasons in plain words; one that is not here is shown as it 
     "not measured in turns that change direction": "the runs did not take turns in both orders",
     "a model of 12 GB or more heats the machine, and these were not measured in turns that change direction":
         "a model this large heats the machine, and the runs did not take turns in both orders",
-    "measured in different sittings, and how far two of them differ here by themselves is not known":
+    "the size of a model file is not known, and a large one heats the machine, and these were not measured in turns that change direction":
+        "the size of a file is not known, a large model heats the machine, and the runs did not take turns in both orders",
+    "measured in different sessions, and how far two of them differ here by themselves is not known":
         "measured in different sessions, and how far two sessions differ here is not known",
-    "measured in different sittings, one side with two builds of its engine": "measured in different sessions, with two builds on one side",
+    "measured in different sessions, one side with two builds of its engine": "measured in different sessions, with two builds on one side",
     "the launches of one side are not one build": "the runs of one side are not all of one build",
     "other programs ran beside a launch": "other programs were busy beside a run",
     "the clock's ceiling fell by more than 15 % during the launches of one side":
         "the phone lowered its CPU clock by more than 15 % during the runs of one side",
     "each of the launches of one side also built the engine's file cache": "every run of one side also built the engine's cache files",
-    "somebody logged into the PC during each of the launches of one side": "somebody logged into the PC during every run of one side",
     "not known to be measured inside one job on one phone of the lab": "not known to have run on the same phone of the lab",
     "one side has a single launch": "a single run on one side",
     "one side has a single launch, and here one launch a side gave false orders": "the program was started only once on one side, which is not enough here",
@@ -309,7 +314,11 @@ def shorter(why):
     why, *lead = re.split("(?=, and a lead of )", why)
     plain = re.sub(r" \(.*\)$", "", why)
     plain = re.sub(r"^one side has fewer than (\d+) (?:counted passes|launches)$", r"fewer than \1 runs on one side", SHORTER.get(plain, plain))
-    return plain.replace("sittings", "sessions").replace("a single launch", "a single run") + "".join(lead)
+    plain = re.sub(r"^(one side (?:slowed down|did not hold its speed) during its runs): (?:the|a) counted pass is (\S+) % slower than the pass before it$", r"\1, by \2 % from one run to the next", plain)
+    plain = re.sub(r"'s reply is that of the second pass alone: the middle one of passes 2 to 4 was up to (\S+) times as fast$",
+                   r"'s reply was timed on its second run alone, and the middle one of its later runs was up to \1 times as fast", plain)
+    plain = re.sub(r"\blaunch(es)?\b", lambda m: "runs" if m[1] else "run", plain)
+    return plain.replace("sittings", "sessions") + "".join(lead)
 
 
 def why_no_order(reasons, one, other, own_files=True):

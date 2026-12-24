@@ -341,10 +341,11 @@ mac mlx-lm mlx-community/gemma-4-e2b-it-4bit long-context-1024-gen256 revision=<
 - Every record stamps `runtime` `mlx-lm`, `engineVersion` = the entry's MLX core release, and the package versions,
   library hashes, interpreter and slot (`pinned` / `beside`) in `conditions`; the capture file of a beside line ends
   in `_beside<version>` before the folder hash, so the page and the session check keep the two rows apart.
-- The measurement is mlx-lm's own benchmark loop: one load, one unmeasured warm-up, then `runs=` generations in the
-  same process (all warm), each decoding exactly the task budget with the stop tokens emptied, greedy, prefill step
-  2048; the prompt is the task's text as one user turn under the folder's chat template. Tasks: `short-chat` and
-  `long-context-1024-gen256`.
+- The measurement is mlx-lm's own benchmark loop: one load, one generation the loop calls its warm-up, then `runs=` more
+  in the same process. The first is a whole pass of the task and has a record too (cold, `passState` `first pass`), so
+  that a launch shows where it begins; no number counts it. Each decodes exactly the task budget with the stop tokens emptied, greedy, prefill step
+  2048; the prompt is the task's text as one user turn under the folder's chat template. Tasks: `short-chat`,
+  `long-context-1024-gen256` and `long-context-2048-gen256`.
 - Alternate the two versions within the sitting: list the pinned and the beside line of each model next to each
   other and run the file with `ROUNDS=2` (the second round runs the list backwards, so each version is measured first
   once).
@@ -446,6 +447,35 @@ their settings are downloaded and entered; a phone whose file the release does n
 anchor or the regression alert (`render_dashboard.is_beside_capture`). When LiteRT-LM's pin moves to the
 release, `scripts/pin_bump.py` takes its beside lines out. For the other runtimes nothing does that: take them out in the commit
 that moves the pin. The records stay.
+
+### LiteRT-LM on the Mac's GPU: the released library and the Metal build (`engine-build=<release>-metal`, 2026-12-23)
+
+LiteRT-LM's release for the Mac brings a library that runs its GPU work on WebGPU; the arm `litert-lm` is that library. The same
+source, built with `--config=macos_arm64 -c opt --//runtime/executor:gpu_accelerator=metal`, gives a library that runs on Metal. Both
+stamp the release's tag as `engineVersion`, and the program writes `runtime` `litert-lm` for both. Which one ran stands in
+`engineArtifact`: the words of the program's `engine-pins.json`, with the build's flags.
+
+- In the summary and in every table such a record is the arm `litert-lm-metal` (`build_summary.record_arm`), so its runs never enter the
+  released library's medians, sessions, orders or history, nor the other way round. The record itself stays as it was written.
+- The engine column says which it is: "v0.21.0, Metal build of the release's source (the released package runs on
+  WebGPU, which uses Metal underneath)".
+- A line of a cells file asks for it with the release and `-metal`. It is a cell of its own, and its capture file ends in the build's name:
+
+```
+mac litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 context-tokens=2048
+mac litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 context-tokens=2048 engine-build=v0.21.0-metal
+```
+
+- `scripts/bench_matrix_mac.sh` runs that line only with a program whose `engine-pins.json` names this build
+  (`python3 scripts/mac_program.py --litert-build <engine-pins.json>`). With any other program the line is SKIPPED with its reason, so
+  the released library is never measured under the build's name. One program holds one library, so the two lines need two runs with two
+  programs (`YS_BIN`). A line without `engine-build=` runs in either program; its records say which library ran, and with the build's
+  program they fill the build's cell and never the released library's. Its capture file follows the program too: with the build's it is
+  the file of the line with `engine-build=`. So the build measures its cell once where a list holds both lines, and the released library,
+  run later into the same folder, still finds its own cell to do.
+- The weekly look for regressions (`ops/autopilot/regression-watch.json`, `subject_arms`) reads the released library alone.
+- A comparison of one's own (`./bench compare`) runs one program and keeps the name `litert-lm`; its report says when that program
+  holds the Metal build.
 
 ## Core AI arm (v3, 2026-10-08): the stock arm
 
@@ -1465,7 +1495,7 @@ The rows took the wi4b32 file: it keeps them at INT4 and is the family of the Qw
 - Android (Galaxy S26, Pixel 8a, the DDP lab units): only `file=` changed. The model id stays
   `litert-community/Qwen3-0.6B`, since the runner fetches `hf_hub_download(model_id, file)` and the id
   is the Hub repo; the quantization label is `android/bench/run_cell.py` `ANDROID_QUANT_LABELS`'s "INT4
-  (dynamic, block-32 weights, FP32 act; GPU-graph build 2026-08-04)". Rows in `dashboard-text-v1.cells`,
+  (dynamic, block-32 weights, activations FP32, FP16 on a GPU; GPU-graph build 2026-08-04)". Rows in `dashboard-text-v1.cells`,
   `dashboard-text-v1-android-a.cells`, `dashboard-longctx1024-v1-android-a.cells`,
   `dashboard-protocol1024-v1-android.cells` and `dashboard-ddp-v1-android-s26.cells`.
 - The Android LiteRT-LM session anchor moved with them (`anchors.cells` and the `anchor=1` rows of the
@@ -1481,7 +1511,7 @@ The rows took the wi4b32 file: it keeps them at INT4 and is the family of the Qw
   none, as the lab units hold their CPU clock ceilings below the cpu-cap-rule line (the file's header).
 - Mac and iPhone: the rows name a catalog id, not a file. The catalog already had
   `litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32` for this file (`ModelCatalog.swift`; label "INT4
-  (dynamic, block-32 weights, FP32 act; GPU-graph build 2026-08-04)", the Android label's string; the Mac
+  (dynamic, block-32 weights, activations FP32, FP16 on a GPU; GPU-graph build 2026-08-04)", the Android label's string; the Mac
   long-context ladder's id since 2026-09-18), and the 12 page rows moved to it:
   `dashboard-text-v1.cells` 4, `dashboard-longctx1024-v1.cells` 2, `dashboard-protocol1024-v1.cells` 2,
   `dashboard-coreai-v1-mac.cells` 2, `dashboard-coreai-v1-ios.cells` 2. The catalog is unchanged, so
@@ -1557,7 +1587,7 @@ files, under their own model id.
   2026-08-05 graph has no `odml.swiglu` composite (the current one has 28 per signature) and its prefill signatures output
   no logits; both carry `odml.rope`, `odml.rms_norm`, `odml.runtime_bmm` and `odml.cache_update`.
 - Apple: catalog id `litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32_r0805meta018` (label "INT4 (dynamic, block-32
-  weights, FP32 act; 2026-08-05 graph, 0.18.0 metadata, not on the Hub)"), side-loaded into
+  weights, activations FP32, FP16 on a GPU; 2026-08-05 graph, 0.18.0 metadata, not on the Hub)"), side-loaded into
   `Documents/models/litert-lm/litert-local__Qwen3-0.6B-r0805meta018/`. Its hfRepoId is a litert-local one, not the Hub
   repo: `HFDownloader.snapshot` returns `Documents/models/litert-lm/litert-community__Qwen3-0.6B/` for every entry of the
   repo as soon as that directory holds a file, and `MediaPipeRuntime.locateModelFile` falls back to another `.litertlm`

@@ -1383,6 +1383,8 @@ def check_captures():
         and r["metrics"]["memoryPeakResidentMB"] >= r["metrics"]["memoryMedianResidentMB"]
         and "VmHWM" in r["provenance"].get("rssBasis", "") for _, r in lit + lla),
        "memoryPeakResidentMB = largest VmHWM read / 1024 >= the VmRSS median, rssBasis recorded")
+    ok(["depends on the GPU (methodology/android.md" in r["provenance"]["rssBasis"] for _, r in lit + lla] == [True] * 2 + [False] * 2,
+       "LiteRT-LM on a phone's GPU: rssBasis says that the GPU's buffers may be missing; llama.cpp on the CPU does not")
     ok(len(lit + lla) == 4 and all(
         r["conditions"].get("screen") == "on-usb" and r["conditions"].get("screenSource") == "measured"
         and r["conditions"].get("stayOnWhilePluggedIn") == "0" for _, r in lit + lla),
@@ -1420,7 +1422,7 @@ def check_captures():
     c6 = records(os.path.join(raw_root, "selftest-c6", "app-path-android"), "litert-lm-gpu_")
     cand_dev = "litert-community_Qwen3-0.6B_dynamic_wi4b32_afp32_r0805meta018_" + os.path.basename(cand)
     got_c6 = [(r["model"]["id"], r["model"]["quantization"], r["model"]["file"], r["model"]["sha256"]) for _, r in c6]
-    ok(got_c6 == [(cand_id, "INT4 (dynamic, block-32 weights, FP32 act; 2026-08-05 graph, 0.18.0 metadata, not on the Hub)",
+    ok(got_c6 == [(cand_id, "INT4 (dynamic, block-32 weights, activations FP32, FP16 on a GPU; 2026-08-05 graph, 0.18.0 metadata, not on the Hub)",
                    cand_dev, hashlib.sha256(open(cand, "rb").read()).hexdigest())]
        and os.path.exists(os.path.join(dev, "models", cand_dev)),
        f"candidate: one record with its id, its label, the pushed copy's name and sha256 (got {got_c6})")
@@ -3069,6 +3071,14 @@ def check_side_builds():
        and litert_reply("no conversation started") == "",
        "litert_reply on the build's own consoles (no BenchmarkInfo, QNN lines, a thought channel; the "
        "HW-cache-update garbage fails the screen)")
+
+    # what a GGUF file adds to temperature 0 stands in the record
+    said = [run_cell.engine_command("llama.cpp", backend, f"/m/{name}", "short-chat", "/p", 128, None, None,
+                                    engine_dir=folder)[2]
+            for name in ("LiquidAI_LFM3-1.7B-GGUF_LFM3-1.7B-Q4_K_M.gguf", "unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf")
+            for backend, folder in ((None, None), (None, "/e/b"), ("gpu", "/e/b13368-snapdragon"))]
+    ok(said == ["greedy, repeat penalty 1.1 from the model file"] * 3 + ["greedy"] * 3,
+       f"llama.cpp's sampler: LFM3 1.7B's file adds a repeat penalty, Qwen3's adds nothing (got {said})")
 
     # LiteRT-LM v0.18.0's consoles (android/bench/testdata/litert-lm): advanced_main prints
     # BenchmarkInfo on a glog line, echoes the reply on another and ends with an Aggregated

@@ -17,7 +17,7 @@ import fastest_forms
 import records
 import profile_next
 import render_leaderboard as judge
-from bench_common import (KNOWN_WRONG, KNOWN_WRONG_AT, KNOWN_WRONG_HEAD, bandwidth_ceiling, bandwidth_utilization,
+from bench_common import (KNOWN_WRONG, KNOWN_WRONG_AT, KNOWN_WRONG_HEAD, build_words, bandwidth_ceiling, share_of_rows, bandwidth_utilization,
                           fmt_bw, logical_model)
 import standings as S
 import steps
@@ -161,14 +161,13 @@ def bandwidth_head(metric, under):
 
 def share_of_bandwidth(point, notes):
     """The line under a reply speed: the share by the function and the two tables of the dashboard's `bw`
-    (bench_common.bandwidth_utilization; devices/memory-bandwidth.json, models/artifact-bytes.json). Where the function
+    (bench_common.share_of_rows; devices/memory-bandwidth.json, models/artifact-bytes.json). Where the function
     gives none, nothing stands at the number: the notes keep the reason and say it once below the table."""
-    listed = [c["opts"].get("file", "") for c in LISTED.get(point["sitting"], [])
-              if (c["arm"], c["model_id"], c["task"]) == (point["arm"], point["model_id"], point["task"])]
-    file = next((f for f in listed if f and os.path.basename(f) == os.path.basename(point["file"])), point["file"])
-    what = (point["arm"], point["model_id"], point["platform"], file, point["captured"])
-    used = bandwidth_utilization(point["decode_tps"], what[0], what[1], point["device"], *what[2:], session_file=point["file"],
-                                 sha256=point["sha256"])
+    listed = next((c["opts"].get("file", "") for c in LISTED.get(point["sitting"], [])
+                   if (c["arm"], c["model_id"], c["task"]) == (point["arm"], point["model_id"], point["task"])), "")
+    file = point["file"] or listed
+    used = share_of_rows(point["decode_tps"], point["arm"], point["model_id"], point["device"], point["platform"], point["file"],
+                         point["captured"], point["sha256"], listed)
     which = (point["model_id"], os.path.basename(file))
     if used:
         notes.size(which, True)
@@ -233,6 +232,10 @@ class Notes:
         if not form or metric not in form.gains:
             return ""
         return self.mark(fastest_forms.sentence(form, judge.runtime_name(point["arm"])), "Not measured in the fastest public form")
+
+    def memory_apart(self, point, metric):
+        """The mark at a memory that is compared with nothing, and why, or ''. Nothing compares it (regression_watch.compares)."""
+        return self.mark(judge.MEM_APART[point["mem_apart"]]) if metric == "mem_peak_mb" and point["mem_apart"] else ""
 
     def html(self):
         groups = {}
@@ -597,7 +600,7 @@ def small_cell(row, rt, metric, versions, ranks, notes, last):
     small = [", ".join(when), runs_apart(point, metric), low_words(point), *own_bits(row, line), library(line)] \
         + (S.number_notes(point) if metric == "decode_tps" else [judge.file_words(point["rows"])])
     small += [load_note(point)] if metric in S.SPEEDS else []
-    out = (f'<td class="{ranks[rt]}">' if rt in ranks else "<td>") + number(metric, value) + notes.no_order(row, rt, metric) + notes.faster_form(point, metric) \
+    out = (f'<td class="{ranks[rt]}">' if rt in ranks else "<td>") + number(metric, value) + notes.no_order(row, rt, metric) + notes.faster_form(point, metric) + notes.memory_apart(point, metric) \
         + cap_mark(point) + rank_word(ranks.get(rt)) + "".join(f"<small>{esc(t)}</small>" for t in small if t)
     if metric == "decode_tps":
         share = share_of_bandwidth(point, notes)
@@ -986,7 +989,7 @@ def cell(data, row, rt, metric, versions, notes, ranks):
     if value is None:
         why = point["not_again"] if point["decode_tps"] is None else ""       # nothing of the row is shown: the reason alone
         return " ".join(classes + ["soft"]), "—" + notes.mark(sentence(why or S.why_empty(point, metric))) + gpu
-    inner = (f'<a href="#{row["id"]}">{number(metric, value)}</a>' + (notes.no_order(row, rt, metric) if metric in S.SPEEDS else "") + notes.faster_form(point, metric)
+    inner = (f'<a href="#{row["id"]}">{number(metric, value)}</a>' + (notes.no_order(row, rt, metric) if metric in S.SPEEDS else "") + notes.faster_form(point, metric) + notes.memory_apart(point, metric)
              + rank_word(ranks.get(rt)))
     classes += [ranks[rt]] if rt in ranks else []
     small = [step_words(step) for step in (*line["steps"].get(metric, []), line["files"].get(metric), line["again"].get(metric)) if step and step["verdict"] in CALLED]
@@ -1294,7 +1297,7 @@ def mark_lines(p):
     """What stands beside an earlier number, in the chart and in the table: what changed, and what the replies say of it."""
     mark = p["mark"].get("decode_tps") or {}
     way = [same_way.sentence(p["captured"], mark["way_changed"])] if mark.get("way_changed") and mark.get("prev_value") is None else []
-    return way + change_lines(mark, p["captured"]) + list(filter(None, [p["reply_note"]]))
+    return way + change_lines(mark, p["captured"]) + list(filter(None, [p["reply_note"], p["cache_words"]]))
 
 
 def change_lines(mark, captured=None):
@@ -1348,6 +1351,8 @@ def run_block(data, rt, line, older=False):
     out = [f"<h4>{esc(rt)} {esc(version_name(p['engine']))}{' (another model file)' if older else ''}</h4>"]
     facts = [f"File: <code>{esc(p['file'] or p['model_id'])}</code> from <code>{esc(line['repo'])}</code>, {esc(p['bits']['text'])}.",
              esc(f"Measured {day(p['captured'])}, {plural(len(p['runs']), 'run')} counted of {len(p['rows'])}.")]
+    if build_words(p["arm"]):
+        facts.append(esc(f"{build_words(p['arm'])}."))
     if p["build"] and p["build"] != p["engine"]:
         facts.append(f"Program: build <code>{esc(p['build'])}</code>.")
     if p["cpu_library"]:
@@ -1408,16 +1413,13 @@ def runs_table(p):
         files = "".join(f"<li><code>{esc(r['_record'])}</code></li>" for r in p["rows"])
         return f"<p>Records:</p><ul>{files}</ul>"
     rows = []
-    for i, run in enumerate(p["all_runs"], 1):
+    for i, run in enumerate(p["runs"], 1):
         cells = "".join(f"<td>{number(m, run[m])}</td>" for m in S.METRICS) + gpu_cell(p["gpu_mem"], run["gpu"] and run["gpu"][1])
         rows.append(f'<tr><td>{i}</td>{cells}<td class="left"><code>{esc(os.path.basename(run["record"]))}</code></td></tr>')
-    folder = os.path.dirname(p["all_runs"][0]["record"])
+    folder = os.path.dirname(p["runs"][0]["record"])
     head = "".join(f"<th>{esc(METRIC[m][0])}</th>" for m in S.METRICS) + ("<th>GPU memory</th>" if p["gpu_mem"] else "")
-    note = "" if len(p["runs"]) == len(p["all_runs"]) else (
-        '<p class="soft">A run with memory only: the first answer after the program starts and the later ones are two kinds of speed. '
-        "The speeds here are of one kind; the memory is the middle value of all the runs.</p>")
     return (f'<div class="scroll"><table class="log"><thead><tr><th>Run</th>{head}<th class="left">Record in <code>{esc(folder)}</code></th></tr></thead>'
-            f'<tbody>{"".join(rows)}</tbody></table></div>{note}')
+            f'<tbody>{"".join(rows)}</tbody></table></div>')
 
 
 def gpu_cell(shown, value):

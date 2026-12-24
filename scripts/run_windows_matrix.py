@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 """Runs the windows rows of cells files through a pluggable executor.
 LiteRT-LM CPU rows use the engine default unless ynnpack=1 requests --enable_ynnpack=true.
+A LiteRT-LM row runs the program that windows/build_litert_lm.ps1 builds; with engine=package it runs Google's own wheel for Windows
+(scripts/windows_package.py), several passes in one process for both tasks.
 
 A native-benchmark-<P>x<D> row runs each engine's own benchmark with the counts forced, by the phones' rules
 (android/bench/run_cell.py): LiteRT-LM's --benchmark flags, with regime=warm five iterations in one process;
 llama.cpp's llama-bench of the same release asset, two launches per run (the prefill one, then the decode one on a P-token
-context) with five repetitions each. One record a run: the middle one of passes 2 to 4, and all passes (NATIVE_PASSES).
+context) with five repetitions each. One record a run: the middle one of passes 2 to 4, and all passes (NATIVE_PASSES; --native-passes 4
+leaves out the fifth, which no number reads).
 
 The Windows counterpart of scripts/run_mac_matrix.py and android/ddp/run_ddp.py. It plans the
 `windows` rows of one or more cells files (matrices/README.md grammar) using android/bench/run_cell.py's
@@ -30,6 +33,7 @@ import argparse
 import dataclasses
 import datetime
 import hashlib
+import itertools
 import json
 import os
 import pathlib
@@ -51,6 +55,7 @@ import parsers  # noqa: E402
 import record_conditions  # noqa: E402
 import run_cell  # noqa: E402
 import validate_cells  # noqa: E402
+import windows_package  # noqa: E402
 
 LITERT_EXE = "litert_lm_advanced_main_windows.exe"
 HARNESS = "scripts/run_windows_matrix.py"
@@ -61,7 +66,7 @@ RSS_BASIS = "PeakWorkingSet64 of the engine process, read every 0.5 s while it r
 NAMESPACE = uuid.UUID("5d3f8a2e-1c47-4b8e-9a51-7e2c0f6b9d14")
 GPU_SUBSTR = "NVIDIA"
 ROW_KEYS = {"backend", "context-tokens", "runs", "ynnpack", "local", "file", "exclude", "manual", "adapter", "regime",
-            "beside", "cpu-threads", "threads", "threads-prompt"}
+            "beside", "cpu-threads", "threads", "threads-prompt", "engine"}
 # A LiteRT-LM GPU row's adapter= (validate_cells.ADAPTERS) -> what the host is told and what the run's log has to show.
 # LiteRT-LM's WebGPU path asks Dawn by a power preference (use_low_power=0, from the GPU priority) and reads no device
 # flag, so a row without adapter= runs on the discrete GPU (the run's `Selected adapter:` line has to name NVIDIA,
@@ -162,6 +167,10 @@ def model_identity(metas: list, model_file: str, device_sha: str | None = None) 
 # (run_cell.WARM_ITERATIONS).
 NATIVE_PASSES = 5
 NATIVE_STAMP = "+passes-2-4"
+# engine=package rows: the word that stands for the package's folder until its pin names it (windows/engine-pins.json), and the part of
+# their harnessStamp that keeps their series apart from the one of the program that we build
+PACKAGE_TOOL = "litert-package"
+PACKAGE_STAMP = "+package"
 # a pass in conditions.launchPasses, field by field, and the summary's column of it that launch_rows reads
 PASS_SPEEDS = {"promptTokensPerSecond": "prefill_tps", "decodeTokensPerSecond": "decode_tps", "firstTokenLatencyMS": "ttft_ms"}
 
@@ -193,6 +202,7 @@ class WinRow:
     cpu_threads: int = 0  # --num_cpu_threads=<N>; 0: no flag, the engine's own count
     threads: int = 0  # the CPU threads of the reply (threads=), of the prompt too unless the next one says another count
     threads_prompt: int = 0  # llama.cpp's for the prompt (threads-prompt=)
+    engine: str = ""
 
     def asked_threads(self, phase: str | None = None) -> int:
         """The count this row, or one launch of its llama-bench run, was told; 0: none, the engine's own."""
@@ -207,7 +217,13 @@ class WinRow:
         # a warm row's captures keep a name of their own, as run_cell.capture_stem's do
         return (f"{self.arm}_{self.model_id.replace('/', '_')}_{self.task}"
                 + (f"__beside{self.beside}" if self.beside else "")
-                + ("__warm" if self.regime == "warm" else ""))
+                + ("__warm" if self.regime == "warm" else "") + ("__package" if self.package else ""))
+
+    @property
+    def package(self) -> bool:
+        """Does the row run Google's own package (engine=package)? Its arm is the one of the program we build: the record's
+        engineArtifact and harnessStamp tell the two apart."""
+        return self.engine == "package"
 
     @property
     def native(self) -> tuple | None:
@@ -231,12 +247,14 @@ class WinRow:
 
     @property
     def tool(self) -> str:
+        if self.package:
+            return PACKAGE_TOOL
         return ("litert" if self.runtime == "litert-lm" else LLAMA_TOOL[self.backend]) + (f"@{self.beside}" if self.beside else "")
 
     @property
     def cell(self) -> tuple:
         """What a row and its beside= rows share."""
-        return (self.arm, self.model_id, self.task, self.file_opt, self.ctx, self.regime)
+        return (self.arm, self.model_id, self.task, self.file_opt, self.ctx, self.regime, self.engine)
 
 
 @dataclasses.dataclass
@@ -248,6 +266,20 @@ class Plan:
     labels: dict  # tool -> pinned label
     job: dict
     passes: int = TEXT_PASSES  # of every text launch of the job
+    native_passes: int = NATIVE_PASSES  # of every native-benchmark launch of the job, 4 or 5
+    package: dict = dataclasses.field(default_factory=dict)  # the pin of Google's package that engine=package rows run
+
+
+def package_row_problems(row: dict) -> list:
+    """What an engine=package row cannot be."""
+    out = []
+    if (row["runtime"], row["backend"]) not in (("litert-lm", "cpu"), ("litert-lm", "gpu")):
+        out.append("engine=package is a litert-lm backend=cpu|gpu row's word only")
+    if row["ynnpack"]:
+        out.append("no ynnpack= with engine=package (the package chooses the CPU library by the model file)")
+    if row["native"] and row["regime"] != "warm":
+        out.append("a native-benchmark row with engine=package needs regime=warm (its launches make several passes)")
+    return out
 
 
 def model_key(row: WinRow) -> str:
@@ -419,13 +451,17 @@ def load_rows(cells_files: list, engines: list | None = None) -> list:
                 problems.append(f"{where}: cpu-threads=<N, 1 or more> is for litert-lm backend=cpu rows only")
             if adapter and ((rt, backend) != ("litert-lm", "gpu") or adapter not in ADAPTERS):
                 problems.append(f"{where}: adapter= is {'|'.join(sorted(ADAPTERS))} on a litert-lm backend=gpu row only")
+            engine = opts.get("engine", "")
+            if engine:
+                problems += [f"{where}: {why}" for why in package_row_problems(
+                    {"runtime": rt, "backend": backend, "ynnpack": ynnpack, "native": native, "regime": regime})]
             problems += [f"{where}: {why}" for why in validate_cells.windows_threads("windows", rt, opts)]
             threads = [int(v) if str(v := opts.get(k, "0")).isdigit() else 0 for k in ("threads", "threads-prompt")]
             arm = (run_cell.arm_name(rt, backend or None, ynnpack or None) + (f"-{adapter}" if adapter else "")
                    + (f"-threads{cpu_threads}" if cpu_threads else ""))
             runs = int(opts.get("runs", "3"))
             rows.append(WinRow(len(rows), rt, backend, mid, task, runs, int(ctx or 0),
-                               ynnpack, arm, opts.get("file", ""), adapter, regime, opts.get("beside", ""), cpu_threads, *threads))
+                               ynnpack, arm, opts.get("file", ""), adapter, regime, opts.get("beside", ""), cpu_threads, *threads, engine))
     seen = {}
     for row in rows:
         if row.stem in seen:
@@ -451,7 +487,7 @@ def task_budget(task: str) -> int:
 
 
 def lab_args(row: WinRow, model_filename: str, budget: int | None, gpu_substr: str = GPU_SUBSTR,
-             bench_phase: str | None = None, passes: int = TEXT_PASSES) -> list:
+             bench_phase: str | None = None, passes: int = TEXT_PASSES, native_passes: int = NATIVE_PASSES) -> list:
     """run_cell.engine_command's argv for a Windows row, less Android-specific flags. The CUDA row takes the GPU
     row's line (every layer on the device, flash attention on): the --device it names is an Android device and is
     dropped here, and each release asset loads one GPU backend, so both GPU rows run the same words on their own asset.
@@ -482,11 +518,11 @@ def lab_args(row: WinRow, model_filename: str, budget: int | None, gpu_substr: s
         else:
             out.append(word)
     if row.native and row.regime == "warm":
-        out = [f"--num_iterations={NATIVE_PASSES}" if w.startswith("--num_iterations=") else w for w in out]
+        out = [f"--num_iterations={native_passes}" if w.startswith("--num_iterations=") else w for w in out]
     if row.two_launch:  # said out loud, whatever number of repetitions the phones' command line has
         while "-r" in out:
             del out[out.index("-r"):out.index("-r") + 2]
-        out += ["-r", str(NATIVE_PASSES)]
+        out += ["-r", str(native_passes)]
     if row.two_launch and row.backend:
         out += ["--device", LLAMA_BENCH_DEVICE[row.backend]]
     if row.cpu_threads or row.threads and row.runtime == "litert-lm":
@@ -638,8 +674,12 @@ def releases_in_turn(rows: list, launches: dict) -> list:
 def plan_job(cells_files: list, campaign: str, pins: dict, model_specs: dict,
              engines: list | None = None, run_timeout_s: int = 1800,
              llama_tag: str | None = None, ctx_checkpoints: int | None = None, take_turns: bool = False,
-             passes: int = TEXT_PASSES) -> Plan:
-    rows, turns = load_rows(cells_files, engines), {}
+             passes: int = TEXT_PASSES, native_passes: int = NATIVE_PASSES) -> Plan:
+    if native_passes not in (4, 5):
+        raise ValueError(f"native_passes={native_passes}: a native-benchmark launch makes 4 passes or 5 (its number is the middle of 2 to 4)")
+    rows, turns, package = load_rows(cells_files, engines), {}, windows_package.pinned(pins_path=PINS_PATH)
+    if not package and any(row.package for row in rows):
+        raise ValueError("windows/engine-pins.json: no litert-lm-package label in windows_pins, so an engine=package row has no program")
     if take_turns:
         ordered = in_turn(rows)
         rows, turns = [row for row, _ in ordered], {row.row_id: turn for row, turn in ordered if turn}
@@ -670,16 +710,25 @@ def plan_job(cells_files: list, campaign: str, pins: dict, model_specs: dict,
                         "tool": row.tool,
                         "exe": LLAMA_BENCH_EXE,
                         "runs": 1,
-                        "args": lab_args(row, name, None, bench_phase=phase),
+                        "args": lab_args(row, name, None, bench_phase=phase, native_passes=native_passes),
                     })
             continue
         budget = None if row.native else task_budget(row.task)
+        if row.package:
+            launch = {"id": row.row_id, "stem": row.stem, "runs": row.runs, **windows_package.launch(
+                row, models[key][0].name, budget, native_passes if row.native else passes, package)}
+            if row.adapter:
+                launch["gpuPreference"] = ADAPTERS[row.adapter]["preference"]
+            if row.row_id in turns:
+                launch["turn"] = turns[row.row_id]
+            launches[row.index].append(launch)
+            continue
         launch = {
             "id": row.row_id,
             "stem": row.stem,
             "tool": row.tool,
             "runs": row.runs,
-            "args": lab_args(row, name, budget, passes=passes),
+            "args": lab_args(row, name, budget, passes=passes, native_passes=native_passes),
         }
         if row.server:
             if not pins[labels[row.tool]].get("llama_server_files"):
@@ -705,7 +754,7 @@ def plan_job(cells_files: list, campaign: str, pins: dict, model_specs: dict,
         "engines": {t: pins[lb]["artifact"] for t, lb in labels.items()},
         "launches": releases_in_turn(rows, launches),
     }
-    return Plan(rows, models, labels, job, passes)
+    return Plan(rows, models, labels, job, passes, native_passes, package)
 
 
 def read_json(path: pathlib.Path) -> dict:
@@ -838,30 +887,53 @@ def llama_bench_samples(console: str) -> list:
     return [float(v) for v in found[0].split(",")] if len(found) == 1 and found[0].strip() else []
 
 
-def llama_bench_passes(launches: list, native: tuple, counts: dict) -> list:
-    """Passes 2 to 5 of a llama-bench run: prompt repetitions 1 to 4 of its prefill launch beside reply repetitions 2 to 5 of
-    its decode launch. Prompt repetition 5 and reply repetition 1 are in conditions.launches (samples_ts) alone. counts: the
+def llama_bench_passes(launches: list, native: tuple, counts: dict, made: int = NATIVE_PASSES) -> list:
+    """Passes 2 to 5 (made: how many repetitions there are) of a llama-bench run: prompt repetitions 1 to 4 of its prefill launch
+    beside reply repetitions 2 to 5 of its decode launch. The last prompt repetition and the first reply repetition are in
+    conditions.launches (samples_ts) alone. A run of one of the two launches (runs_of) has passes with its speed alone. counts: the
     token counts that the launches' JSON showed."""
-    prompt, reply = ({x["phase"]: llama_bench_samples(x["console"]) for x in launches}.get(phase, [])
-                     for phase in run_cell.LLAMA_BENCH_PHASES)
-    return [_one_pass(n, {"promptTokensPerSecond": prompt[n - 2], "decodeTokensPerSecond": reply[n - 1],
-                          **counts}, native)
-            for n in range(2, NATIVE_PASSES + 1) if n - 2 < len(prompt) and n - 1 < len(reply)]
+    made_by = [(LAUNCH_SPEED[x["phase"]], 2 if x["phase"] == "prefill" else 1, llama_bench_samples(x["console"])) for x in launches]
+    return [_one_pass(n, {**{speed: samples[n - before] for speed, before, samples in made_by}, **counts}, native)
+            for n in range(2, made + 1) if all(n - before < len(samples) for _, before, samples in made_by)]
 
 
-def launch_number(passes: list) -> dict:
+# the speed that each of llama-bench's two launches measures; an engine that has one launch for both measures both in it
+LAUNCH_SPEED = {"prefill": "promptTokensPerSecond", "decode": "decodeTokensPerSecond"}
+
+
+def launch_number(passes: list, speeds=tuple(LAUNCH_SPEED.values())) -> dict:
     """The speeds of a launch from its conditions.launchPasses: what bench_common.launch_rows makes of them, {} when one of
-    passes 2 to 4 is missing or lacks its prompt or reply speed."""
+    passes 2 to 4 is missing or lacks one of the speeds that the launch was to measure."""
     rows = [{"source": "launch", "timestamp": "", "counted_pass": NATIVE_PASSES, "launch_pass": p["pass"],
              **{column: p[k] for k, column in PASS_SPEEDS.items()}} for p in passes]
     number = next((r for r in bench_common.launch_rows(rows) if r["launch_pass"] == "2-4"), {})
     out = {k: float(number[column]) for k, column in PASS_SPEEDS.items() if number.get(column)}
-    return out if {"promptTokensPerSecond", "decodeTokensPerSecond"} <= set(out) else {}
+    return out if set(speeds) <= set(out) else {}
 
 
-def _native_fields(row: WinRow, launches: list) -> tuple:
+def _package_native_fields(row: WinRow, read: dict, passes: int) -> tuple:
+    """The same four for a launch of Google's package (windows_package.read), whose passes hold what the package reports."""
+    flags, made = list(read["flags"]), []
+    for n, sample in enumerate(read["samples"], 1):
+        counts = (sample.get("promptTokenCount"), sample.get("generatedTokenCount"))
+        wrong = [name for name, was, asked in zip(("prompt-token-count-mismatch", "decode-token-count-mismatch"), counts, row.native) if was != asked]
+        made.append(_one_pass(n, sample, row.native, wrong))
+        flags += wrong
+    cond = {
+        **read["conditions"], "regime": "warm", "launchPasses": made,
+        "warmupIteration": {k: v for k, v in made[0].items() if k in PASS_SPEEDS or k.endswith("TokenCount")} if made else None,
+        "nativeBenchmark": {
+            "iterationsRequested": passes, "iterationsParsed": len(made), "measuredIterations": [2, 3, 4],
+            "requestedPrefillTokens": row.native[0], "requestedDecodeTokens": row.native[1],
+            "countsMatch": bool(made) and not any(p["flags"] for p in made)},
+    }
+    metrics = {k: made[-1][k] for k in ("promptTokenCount", "generatedTokenCount") if made and made[-1][k] is not None}
+    return metrics, cond, list(dict.fromkeys(flags)), read["off"]
+
+
+def _native_fields(row: WinRow, launches: list, asked: int = NATIVE_PASSES) -> tuple:
     """A native-benchmark run's launches ({"phase", "console"} each) -> (metrics, conditions, flags, off). The five passes are
-    read here (litert_passes, llama_bench_passes) into conditions.launchPasses; metrics holds the token counts, the speeds
+    read here (litert_passes, llama_bench_passes; asked: how many the launch was to make) into conditions.launchPasses; metrics holds the token counts, the speeds
     come from write_native_records. The counts of a llama-bench launch are read by the phones' function
     (run_cell.llama_bench_rates), and so is a row without regime=warm. The allocation a LiteRT-LM launch logs has to be the
     row's, as on the prompt rows (parsers.context_prompt_results)."""
@@ -873,15 +945,15 @@ def _native_fields(row: WinRow, launches: list) -> tuple:
                 reads.append({"phase": launch["phase"], "console": launch["console"]})
             except (ValueError, AttributeError):  # no whole JSON of llama-bench's: no test, and the count flags say so
                 reads.append({"phase": launch["phase"], "console": "[]"})
-        metrics, flags = run_cell.llama_bench_rates(reads, row.native)
+        metrics, flags = run_cell.llama_bench_rates(reads, row.native, middle=True)
         for launch, read in zip(launches, reads):
             launch["tests"] = read["tests"]
         metrics = {k: v for k, v in metrics.items() if k not in PASS_SPEEDS}  # the mean of the repetitions is no number here
         made = [len(llama_bench_samples(launch["console"])) for launch in launches]
-        if not flags and set(made) != {NATIVE_PASSES}:
-            flags.append(f"benchmark-iteration-count-{min(made)}-expected-{NATIVE_PASSES}")
+        if not flags and set(made) != {asked}:
+            flags.append(f"benchmark-iteration-count-{min(made)}-expected-{asked}")
         flags += list(dict.fromkeys(f for launch in launches for f in thread_flags(row, launch["console"], launch["phase"])))
-        cond = {"launchPasses": llama_bench_passes(launches, row.native, metrics),
+        cond = {"launchPasses": llama_bench_passes(launches, row.native, metrics, asked),
                 "contextTokens": run_cell.llama_bench_context(row.task, run_cell.LLAMA_BENCH_PHASES[-1]),
                 "contextTokensBasis": run_cell.LLAMA_BENCH_CONTEXT_BASIS}
         if not row.backend:
@@ -892,15 +964,15 @@ def _native_fields(row: WinRow, launches: list) -> tuple:
     if row.regime == "warm":
         passes, last = litert_passes(console, row.native), parsers.litert_native_counts(console, *row.native)
         flags = list(dict.fromkeys(f for p in passes for f in p["flags"])) if passes else list(last["flags"])
-        if len(passes) != NATIVE_PASSES:
-            flags.insert(0, f"benchmark-iteration-count-{len(passes)}-expected-{NATIVE_PASSES}")
+        if len(passes) != asked:
+            flags.insert(0, f"benchmark-iteration-count-{len(passes)}-expected-{asked}")
         metrics = {k: passes[-1][k] for k in ("promptTokenCount", "generatedTokenCount") if passes and passes[-1][k] is not None}
         cond = {
             "regime": "warm",
             "launchPasses": passes,
             "warmupIteration": {k: v for k, v in passes[0].items() if k in PASS_SPEEDS or k.endswith("TokenCount")} if passes else None,
             "nativeBenchmark": {
-                "iterationsRequested": NATIVE_PASSES, "iterationsParsed": len(passes), "measuredIterations": [2, 3, 4],
+                "iterationsRequested": asked, "iterationsParsed": len(passes), "measuredIterations": [2, 3, 4],
                 "requestedPrefillTokens": row.native[0], "requestedDecodeTokens": row.native[1],
                 # the last iteration's turns
                 "prefillTurns": last["prefillTurns"], "loggedPrefillTokens": last["prefillTokens"],
@@ -961,6 +1033,19 @@ def _launch_fields(row: WinRow, console: str, ctx: dict, gpu_substr: str = GPU_S
     return samples, cond, texts, off
 
 
+def _adapter_substr(row: WinRow) -> str:
+    """What the log's `Selected adapter:` line has to hold for a GPU row."""
+    return ADAPTERS[row.adapter]["line"] if row.adapter else GPU_SUBSTR
+
+
+def _package_text_fields(row: WinRow, read: dict, budget: int, passes: int) -> tuple:
+    """_launch_fields of a text launch of Google's package (windows_package.read)."""
+    samples = read["samples"]
+    flags = read["flags"] + [flag for n, sample in enumerate(samples, 1) for flag in parsers.pass_flags(n, sample, row.ctx, budget)]
+    return (samples + [{}] * max(0, passes - len(samples)), {**read["conditions"], "protocolFlags": list(dict.fromkeys(flags))},
+            read["texts"], read["off"])
+
+
 _ISO_FRACTION = re.compile(r":\d{2}(\.\d+)")
 
 
@@ -974,10 +1059,10 @@ def epoch_seconds(text: str) -> float | None:
     return base + (float(fraction.group(1)) if fraction else 0.0)
 
 
-def tool_folder(words: str) -> str:
-    """The folder of the first .exe of a command line, "" when the line names the .exe alone."""
+def tool_folder(words: str, up: int = 1) -> str:
+    """The folder of the first .exe of a command line, "" when the line names the .exe alone. up=2: the folder above that one."""
     parts = re.split(r"[\\/]", words.partition(".exe")[0])
-    return parts[-2] if len(parts) > 1 and ".exe" in words else ""
+    return parts[-1 - up] if len(parts) > up and ".exe" in words else ""
 
 
 def engine_folder(tool: str, litert_dir: str) -> str:
@@ -1020,20 +1105,27 @@ def check_runs(plan: Plan, logs: pathlib.Path, litert_dir: str = "") -> int:
     unasked = {path.stem for path in logs.glob("*_run*.json")}
     for row in plan.rows:
         for run_idx in range(1, row.runs + 1):
-            for _, name in row.run_logs(run_idx):
+            for kept, name in ((kept, x["name"]) for phase, kept in row.run_logs(run_idx) for x in made_of(logs, kept, phase)):
                 unasked.discard(name)
                 run = read_json(logs / f"{name}.json")
                 command = run.get("command")
                 if not command:
                     continue
                 compared += 1
-                folder = tool_folder(started.get(name, "")) or tool_folder(command)
+                up = 2 if row.package else 1  # the package's folder holds python.exe in a folder of its own
+                # the run's JSON names the program without its folder, and an environment before it holds another path
+                folder = tool_folder(started.get(kept, ""), up) or ("" if row.package else tool_folder(command))
                 if row.tool == "litert" and not litert_dir:
                     litert_dir = folder
-                wanted = [("model file", command_file(command, ("--model_path=", "-m")),
+                wanted = [("model file", command_file(command, ("--model_path=", "-m", "--model")),
                            plan.models[model_key(row)][0].name),
-                          ("engine folder", folder, engine_folder(row.tool, litert_dir))]
-                if row.server:
+                          ("engine folder", folder, plan.package["folder"] if row.package else engine_folder(row.tool, litert_dir))]
+                if row.package:
+                    wanted += [("pass count", command_file(command, ("--passes",)), str(plan.native_passes if row.native else plan.passes)),
+                               ("context size", command_file(command, ("--context",)), str(row.ctx))]
+                    if not row.native:
+                        wanted.append(("prompt file", command_file(command, ("--chat",)), prompt_file(row.task).name))
+                elif row.server:
                     wanted += [("pass count", str((run.get("server") or {}).get("passes") or ""), str(plan.passes)),
                                ("context size", command_file(command, ("-c",)), str(row.ctx))]
                 elif not row.native:
@@ -1109,8 +1201,62 @@ HOST_READS = {"hostBefore": "before", "hostAfter": "after", "sshConnections": "s
               "engineQos": "engineQos", "othersBeside": "othersBeside"}
 
 
+def made_of(logs: pathlib.Path, name: str, phase: str | None = None) -> list:
+    """Every launch the job made for this one of its list: first those that it made again, then the last one, which lies under the
+    list's own name. What the job makes again because of the work beside it (another program, the network) it keeps in
+    disturbed/, and the last one's JSON names it with the reason ("repeated"). {"phase", "name", "again": that reason, "" for the last
+    one, "meta", "console"} each; meta is {} for one that the host did not run."""
+    def launch(name, again=""):
+        log_file = logs / f"{name}.log"
+        return {"phase": phase, "name": name, "again": again, "meta": read_json(logs / f"{name}.json"),
+                "console": log_file.read_text(errors="replace") if log_file.is_file() else ""}
+    last = launch(name)
+    before = [launch(x["log"].removesuffix(".log"), x.get("why") or "reason not recorded") for x in last["meta"].get("repeated") or [] if x.get("log")]
+    return [x for x in before if x["meta"]] + [last]
+
+
+def not_run(plan: Plan, logs: pathlib.Path) -> list:
+    """The runs of a plan of which the host did not run a launch: [(row, number of the run)]."""
+    return [(row, k) for row in plan.rows for k in range(1, row.runs + 1)
+            if not all(read_json(logs / f"{name}.json") for _, name in row.run_logs(k))]
+
+
+def runs_of(row: WinRow, logs: pathlib.Path, key: tuple, built: set):
+    """The runs of a row: (its number, its launches) each, in the order of time.
+
+    Work beside a launch takes it out of no number, it is written beside it (conditions.madeAgainFor, sshConnections, hostBefore and
+    hostAfter): one that the job made again for that alone, a login to the PC included, counts like the one that followed. One that
+    ended badly stays out where the job made it again. The clock says which launch built the caches, the first of all of them that
+    wrote them: `built` is kept up to that.
+    A run of llama-bench is two launches, and the job makes only the one again that work ran beside: the k-th prompt launch and the
+    k-th reply launch by the clock are run k, and where one of the two was made more often, the last runs have that one alone."""
+    kinds = {}
+    for run_idx in range(1, row.runs + 1):
+        for phase, name in row.run_logs(run_idx):
+            made = made_of(logs, name, phase)
+            if not made[-1]["meta"]:
+                print(f"  {row.stem} run {run_idx}: not run on the host{f' ({phase})' if phase else ''}")
+            kinds.setdefault(phase, []).extend(x for x in made if x["meta"])
+    for made in kinds.values():
+        for x in made:
+            if epoch_seconds(str(x["meta"].get("start") or "")) is None:
+                print(f"  {x['name']}: when it began is not on record, so it is read as the first launch of its row")
+        made.sort(key=lambda x: epoch_seconds(str(x["meta"].get("start") or "")) or 0)
+    for number, run in enumerate(itertools.zip_longest(*kinds.values()), 1):
+        run = [x for x in run if x]
+        if any(x["meta"].get("gpuCacheWrite") for x in run):
+            # the job found no GPU cache of the file before this launch (removed at the job's start, or when the
+            # adapter changed): it compiled and wrote them, whatever ran before it
+            built.discard(key)
+        failed = [x for x in run if x["again"] and (x["meta"].get("exitCode") != 0 or x["meta"].get("timedOut"))]
+        for x in failed:
+            print(f"  {x['name']}: in no number, it ended badly, and the job made it again")
+        if left := [x for x in run if x not in failed]:
+            yield number, left
+
+
 def write_native_records(row: WinRow, campaign_dir: pathlib.Path, log_rel: str, common: dict, build: str,
-                         harness: str, built: set, stamp: str = HARNESS_STAMP) -> tuple:
+                         harness: str, built: set, stamp: str = HARNESS_STAMP, native_passes: int = NATIVE_PASSES, package: dict | None = None) -> tuple:
     """The records of a native-benchmark row, one per run, in the phones' form (android/bench/run_cell.py), appended to
     `<campaign_dir>/<stem>.jsonl` -> (runs the host ran, runs that are clean).
 
@@ -1120,24 +1266,22 @@ def write_native_records(row: WinRow, campaign_dir: pathlib.Path, log_rel: str, 
     The run that built the engine's or the driver's caches says so (conditions.launchFirstEver, metrics.firstEver) and is in no
     pool; llama.cpp on the CPU builds none.
     LiteRT-LM, regime=warm: conditions.regime "warm", iteration 1 in conditions.warmupIteration too. llama.cpp: the prompt speed
-    of the run's first launch and the reply speed of its second; conditions.launches holds both with every repetition
+    of the run's first launch and the reply speed of its second, or one of them where the run has one launch (runs_of);
+    conditions.launches holds both with every repetition
     (samples_ts), metrics.coldRun is false and conditions carries no regime, as on the phones. Both consoles of such a run are
     joined in one log, which provenance.rawLog names. No text: the engines print none."""
     ran = clean = 0
-    key = (row.arm, common["model"]["file"], row.ctx, row.beside)
+    key = (row.arm, row.engine, common["model"]["file"], row.ctx, row.beside)
     logs = campaign_dir / log_rel
-    for run_idx in range(1, row.runs + 1):
-        launches = []
-        for phase, name in row.run_logs(run_idx):
-            log_file = logs / f"{name}.log"
-            launches.append({"phase": phase, "name": name, "meta": read_json(logs / f"{name}.json"),
-                             "console": log_file.read_text(errors="replace") if log_file.is_file() else ""})
-        missing = [launch["phase"] or "its launch" for launch in launches if not launch["meta"]]
-        if missing:
-            print(f"  {row.stem} run {run_idx}: not run on the host ({', '.join(missing)})")
-            continue
+    for run_idx, launches in runs_of(row, logs, key, built):
         first, last = launches[0]["meta"], launches[-1]["meta"]
-        metrics, fields, flags, off = _native_fields(row, launches)
+        speeds = [LAUNCH_SPEED[launch["phase"]] for launch in launches] if row.two_launch else [*LAUNCH_SPEED.values()]
+        version, artifact = common["engineVersion"], common["engineArtifact"]
+        if row.package:
+            read = windows_package.read(row, launches[0]["console"], common["model"]["file"], native_passes, package or {}, _adapter_substr(row))
+            (version, artifact), (metrics, fields, flags, off) = read["engine"], _package_native_fields(row, read, native_passes)
+        else:
+            metrics, fields, flags, off = _native_fields(row, launches, native_passes)
         for launch in launches:
             if launch["meta"].get("timedOut"):
                 flags.append("engine-timeout")
@@ -1149,13 +1293,12 @@ def write_native_records(row: WinRow, campaign_dir: pathlib.Path, log_rel: str, 
             fields.setdefault("backendOffReason", f"no {want_pref} on the tool for the run (the job read back "
                                                   f"{first.get('gpuPreference')!r})")
             off = True
-        if first.get("repeated"):
-            built.add(key)
         if first.get("gpuCacheWrite"):
             built.discard(key)
         cold = not row.two_launch and row.regime != "warm"
         passes = fields.get("launchPasses")
-        builds = key not in built and (row.runtime == "litert-lm" or bool(row.backend))
+        # Google's package runs here without a cache, so none of its launches builds one
+        builds = key not in built and not row.package and (row.runtime == "litert-lm" or bool(row.backend))
         first_ever = builds if passes is not None else cold and key not in built
         exits = [launch["meta"].get("exitCode") for launch in launches]
         starts = [epoch_seconds(str(launch["meta"].get("start") or "")) for launch in launches]
@@ -1165,20 +1308,20 @@ def write_native_records(row: WinRow, campaign_dir: pathlib.Path, log_rel: str, 
             # from the first launch's start to the last one's end, as run_cell.two_launch_run counts it
             elapsed = round(starts[-1] + last["elapsedSeconds"] - starts[0], 3)
         named, told = model_identity([launch["meta"] for launch in launches], common["model"]["file"], common.get("device_sha"))
-        run_stamp = (stamp + (run_cell.LLAMA_BENCH_STAMP.format(depth=row.native[0]) if row.two_launch else "")
+        run_stamp = (stamp + (PACKAGE_STAMP if row.package else "") + (run_cell.LLAMA_BENCH_STAMP.format(depth=row.native[0]) if row.two_launch else "")
                      + (NATIVE_STAMP if passes is not None else "") + thread_stamp(row))
         if passes is not None:
             fields["launchFirstEver"] = first_ever
             if not flags:
                 flags += [f"iteration-{n}-incomplete-metrics" for n in (2, 3, 4)
-                          if not any(p["pass"] == n and p["promptTokensPerSecond"] and p["decodeTokensPerSecond"] for p in passes)]
+                          if not any(p["pass"] == n and all(p[speed] for speed in speeds) for p in passes)]
             if not flags and not off:
-                metrics.update(launch_number(passes))
+                metrics.update(launch_number(passes, speeds))
         metrics.update(coldRun=cold, harnessStamp=run_stamp, firstEver=first_ever)
         peaks = [p for p in (launch["meta"].get("peakWorkingSetBytes") for launch in launches) if isinstance(p, int)]
         if peaks and max(peaks) > 0:
             metrics["memoryPeakResidentMB"] = max(peaks) / 2**20
-        run_name = f"{row.row_id}_run{run_idx}"
+        run_name = f"{row.row_id}_run{run_idx}" if row.two_launch else launches[0]["name"]
         cond = {
             "sampler": parsers.LLAMA_BENCH_SAMPLER if row.two_launch else "engine-default",
             **thread_fields(row, launches),
@@ -1192,9 +1335,10 @@ def write_native_records(row: WinRow, campaign_dir: pathlib.Path, log_rel: str, 
             cond["launches"] = [{
                 "phase": launch["phase"],
                 "engineCommand": launch["meta"].get("command"),
+                **({"madeAgainFor": launch["again"]} if launch["again"] else {}),
                 **({"cooldownBeforeSeconds": round(starts[n] - starts[n - 1]
                                                    - launches[n - 1]["meta"]["elapsedSeconds"], 1)}
-                   if n and in_order and launches[n - 1]["meta"].get("elapsedSeconds") is not None else {}),
+                   if n and None not in starts and starts[n - 1] < starts[n] and launches[n - 1]["meta"].get("elapsedSeconds") is not None else {}),
                 "startedAt": utc_timestamp(str(launch["meta"].get("start") or "")),
                 "elapsedSeconds": launch["meta"].get("elapsedSeconds"),
                 "exitCode": launch["meta"].get("exitCode"),
@@ -1209,8 +1353,9 @@ def write_native_records(row: WinRow, campaign_dir: pathlib.Path, log_rel: str, 
                           for n, launch in enumerate(launches, 1)), encoding="utf-8")
         else:
             cond.update(engineCommand=first.get("command"), **run_cell.guessing_conditions(first.get("command")))
-            # The last pass of the process. For a warm launch measuredIterations names the passes behind the number.
-            cond["run"] = cond["runs"] = NATIVE_PASSES if row.regime == "warm" else 1
+            cond["run"] = cond["runs"] = native_passes if row.regime == "warm" else 1
+            if launches[0]["again"]:
+                cond["madeAgainFor"] = launches[0]["again"]
             cond.update({k: first[m] for k, m in HOST_READS.items() if first.get(m)})
             if first.get("repeated"):
                 cond["repeated"] = first["repeated"]
@@ -1231,18 +1376,19 @@ def write_native_records(row: WinRow, campaign_dir: pathlib.Path, log_rel: str, 
                 "schemaVersion": 1,
                 "id": str(uuid.uuid5(NAMESPACE, f"{logs.name}/{run_name}/1")),
                 "runtime": row.arm,
-                "engineVersion": common["engineVersion"],
-                "engineArtifact": common["engineArtifact"],
+                "engineVersion": version,
+                "engineArtifact": artifact,
                 "model": model,
                 "task": row.task,
                 "timestamp": start,
                 "device": common["device"],
                 "conditions": cond,
                 "metrics": metrics,
-                "provenance": {"rawLog": raw_log, "harness": harness, "rssBasis": RSS_BASIS, **told},
+                "provenance": {"rawLog": raw_log, "harness": harness, "rssBasis": RSS_BASIS,
+                               **told, **({"instrument": f"windows/{windows_package.SCRIPT}"} if row.package else {})},
             }) + "\n")
         prefill, decode = metrics.get("promptTokensPerSecond"), metrics.get("decodeTokensPerSecond")
-        ok = bool(not flags and prefill and decode)
+        ok = not flags and all(metrics.get(speed) for speed in speeds)
         if ok:
             built.add(key)
         ran, clean = ran + 1, clean + ok
@@ -1284,7 +1430,10 @@ def write_records(plan: Plan, campaign_dir: pathlib.Path, invocation: str, *,
         path, size = plan.models[model_key(row)]
         read = (model_shas or {}).get(path.name)
         quant = catalog_quantization(row.runtime, row.model_id, extra_catalog, path.name)
-        if row.runtime == "litert-lm":
+        if row.package:
+            build = f"{plan.package['artifact']} ({plan.package['label']})"
+            version = artifact = ""  # each launch's own log names them
+        elif row.runtime == "litert-lm":
             build = version = row.beside or litert_label
             exe = f"{row.tool}/{LITERT_EXE}" if row.beside else LITERT_EXE      # as the job's host.json names it
             lpin = litert_pins.get(build)
@@ -1313,7 +1462,7 @@ def write_records(plan: Plan, campaign_dir: pathlib.Path, invocation: str, *,
             model = {"id": row.model_id, "quantization": quant, "file": path.name, "onDiskSizeBytes": size}
             ran, good = write_native_records(row, campaign_dir, f"{log_subdir}/{invocation}", {
                 "engineVersion": version, "engineArtifact": artifact, "model": model, "device": device, "device_sha": read,
-            }, build, harness, built, stamp)
+            }, build, harness, built, stamp, plan.native_passes, plan.package)
             clean, total = clean + good, total + ran
             continue
         ctx = {
@@ -1322,17 +1471,16 @@ def write_records(plan: Plan, campaign_dir: pathlib.Path, invocation: str, *,
             "model": path.name,
         }
         prompt_ver = run_cell.prompt_version(row.task)
-        key = (row.arm, path.name, row.ctx, row.beside)
-        for run_idx in range(1, row.runs + 1):
-            name = f"{row.row_id}_run{run_idx}"
-            meta = read_json(logs / f"{name}.json")
-            if not meta:
-                print(f"  {row.stem} run {run_idx}: not run on the host")
-                continue
-            log_file = logs / f"{name}.log"
-            console = log_file.read_text(errors="replace") if log_file.is_file() else ""
-            samples, checks, texts, off = _launch_fields(row, console, ctx, passes=plan.passes)
-            named, told = model_identity([meta], path.name, read)
+        key = (row.arm, row.engine, path.name, row.ctx, row.beside)
+        for run_idx, (launch,) in runs_of(row, logs, key, built):
+            name, meta, console = launch["name"], launch["meta"], launch["console"]
+            named, told = model_identity([meta], path.name, (model_shas or {}).get(path.name))
+            if row.package:
+                read = windows_package.read(row, console, path.name, plan.passes, plan.package, _adapter_substr(row))
+                samples, checks, texts, off = _package_text_fields(row, read, ctx["budget"], plan.passes)
+                version, artifact = read["engine"]
+            else:
+                samples, checks, texts, off = _launch_fields(row, console, ctx, passes=plan.passes)
             exit_code, timed_out = meta.get("exitCode"), bool(meta.get("timedOut"))
             flags = list(checks.get("protocolFlags") or []) + thread_flags(row, console)
             if row.server:
@@ -1349,14 +1497,11 @@ def write_records(plan: Plan, campaign_dir: pathlib.Path, invocation: str, *,
                 checks.setdefault("backendOffReason", f"no {want_pref} on the tool for the run (the job read back "
                                                      f"{meta.get('gpuPreference')!r})")
                 off = True
-            if meta.get("repeated"):
-                # the job made this run before and moved it aside (run_job.ps1 -Undisturbed): that one built the caches
-                built.add(key)
             if meta.get("gpuCacheWrite"):
                 # the job found no GPU cache of the file before this run (removed at the job's start, or when the
                 # adapter changed): this run compiled and wrote them, whatever ran before it
                 built.discard(key)
-            first_ever = key not in built and (row.runtime == "litert-lm" or bool(row.backend))
+            first_ever = key not in built and not row.package and (row.runtime == "litert-lm" or bool(row.backend))
             paired = row.runtime == "litert-lm"
             start = str(meta.get("start") or "")
             # The label of the content the run loaded: a Hub file replaced in place under the same name (the
@@ -1367,7 +1512,7 @@ def write_records(plan: Plan, campaign_dir: pathlib.Path, invocation: str, *,
             peak = meta.get("peakWorkingSetBytes")
             text_failed = False
             first_word, load = start_to_first_text_from_log(row, console, meta), load_seconds(row, console)
-            text_stamp = stamp + pass_stamp(row, plan.passes)
+            text_stamp = stamp + (PACKAGE_STAMP if row.package else "") + pass_stamp(row, plan.passes)
             with open(campaign_dir / f"{row.stem}.jsonl", "a", encoding="utf-8") as fh:
                 for i, sample in enumerate(samples, 1):
                     value = texts[i - 1] if i <= len(texts) else ""
@@ -1382,7 +1527,7 @@ def write_records(plan: Plan, campaign_dir: pathlib.Path, invocation: str, *,
                     cond = {
                         **checks,
                         "sampler": "engine-default" if paired else LLAMA_SAMPLER,
-                        "threads": engine_threads(console),
+                        "threads": checks["threads"] if row.package else engine_threads(console),
                         "contextTokens": row.ctx or (
                             f"aot-fixed-{NPU_CACHE_TOKENS[path.name]}" if path.name in NPU_CACHE_TOKENS
                             else "aot-fixed (cache length unrecorded)"),
@@ -1403,6 +1548,8 @@ def write_records(plan: Plan, campaign_dir: pathlib.Path, invocation: str, *,
                         "restBeforeSecondPassSeconds": 0,
                         "protocolFlags": pflags,
                     }
+                    if launch["again"]:
+                        cond["madeAgainFor"] = launch["again"]
                     if load is not None:
                         cond["loadSeconds"] = load
                     if first_word and i == 1:
@@ -1435,7 +1582,7 @@ def write_records(plan: Plan, campaign_dir: pathlib.Path, invocation: str, *,
                         cond["textOutputSHA256"] = hashlib.sha256(value.encode()).hexdigest()
                     if off:
                         pflags.append("backend-not-registered")
-                    text_rel = f"decoded/{row.stem}_run{run_idx}_iter{i}.decoded.txt"
+                    text_rel = f"decoded/{row.stem}_run{name.rpartition('_run')[2]}_iter{i}.decoded.txt"
                     (campaign_dir / text_rel).write_text(value, encoding="utf-8")
                     fh.write(json.dumps({
                         "schemaVersion": 1,
@@ -1462,6 +1609,7 @@ def write_records(plan: Plan, campaign_dir: pathlib.Path, invocation: str, *,
                             "harness": harness,
                             "rssBasis": RSS_BASIS,
                             **told,
+                            **({"instrument": f"windows/{windows_package.SCRIPT}"} if row.package else {}),
                         },
                     }) + "\n")
             ok = bool((exit_code == 0 or row.server) and not timed_out and not flags and not off
@@ -1511,6 +1659,9 @@ def main(argv=None) -> int:
     ap.add_argument("--passes", type=int, default=TEXT_PASSES, choices=sorted(PASS_STAMP), metavar="N",
                     help="how often every text launch, of either runtime, does its task in one process (default %(default)s); of "
                          "2 or 3 the first one counts, of 4 or 5 the middle of passes 2 to 4; conditions.countedPass names the last")
+    ap.add_argument("--native-passes", type=int, default=NATIVE_PASSES, choices=(4, 5), metavar="N",
+                    help="how often a native-benchmark launch does its task in one process, 4 or 5 (default %(default)s): its number is "
+                         "the middle of passes 2 to 4 either way")
     ap.add_argument("--in-turn", action="store_true",
                     help="the runs of one model on one place of compute take turns between the runtimes (in_turn)")
     ap.add_argument("--extra-catalog", default=os.environ.get("BENCH_EXTRA_CATALOG") or None)
@@ -1544,7 +1695,7 @@ def main(argv=None) -> int:
         specs = parse_model_specs(args.model_file)
         plan = plan_job(args.cells, campaign, pins, specs, engines, llama_tag=args.llama_tag,
                         ctx_checkpoints=args.ctx_checkpoints, take_turns=args.in_turn,
-                        passes=args.passes)
+                        passes=args.passes, native_passes=args.native_passes)
     except (ValueError, OSError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2

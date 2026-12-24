@@ -1,0 +1,287 @@
+#!/usr/bin/env python3
+"""Can anybody download the model file behind a number, and does a faster export of the same weights exist? models/public-files.tsv.
+
+  python3 scripts/public_files.py --check              # files that a stored number ran and that have no line (exit 1; CI runs it on every push)
+  python3 scripts/public_files.py --refresh            # ask the Hugging Face Hub about them and write their lines
+  python3 scripts/public_files.py --refresh OWNER/NAME # about one repository
+
+An order between two numbers needs both files in reach of any reader (methodology/fairness-rules.md, public-file-rule), for every
+runtime alike. The table has one line for each content of a file:
+  sha256, file      the content, and its path in the repository
+  repository, revision, since   where that content can be fetched, and since when; of a content that another one has replaced, a day on which it stood there
+  grade             1  anybody can fetch it: from an open repository, or from one that opens after a click on its licence
+                    2  anybody can make it: `command` makes it from public inputs, and somebody who did not make it got this sha256 (`made_again`)
+                    3  neither, also where a person has to approve each reader
+                    ?  the records do not say which file it was
+  newer_*           a newer export of the same weights for the same engine: its name, whether it is public (yes or no), the place of compute of a
+                    run in turns of the two, and how many times as fast it read the prompt and replied there. Without such a run the columns stay "-"
+  run_as            the model ids of records that name no repository of the Hub (Core AI, own exports), or id/file where they name another file of
+                    its folder, with ", " between them
+  known_by          how the file behind the records is known to be this content: its sha256, its name and day, its size, or whoever read it
+A record without a sha256 is found by its model id in run_as, else by its repository, its file's name and its day.
+"""
+import argparse
+import concurrent.futures
+import csv
+import functools
+import json
+import os
+import re
+import sys
+import time
+import urllib.error
+import urllib.request
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TABLE = os.path.join(ROOT, "models", "public-files.tsv")
+COLUMNS = ("sha256", "file", "repository", "revision", "since", "grade", "run_as", "known_by", "made_again", "command",
+           "newer_form", "newer_public", "newer_on", "newer_prompt", "newer_reply")
+FASTER = 1.05       # a newer export counts from this gain on
+NOT_PUBLISHED, NOT_KNOWN = "this file is not published", "whether anybody can download this file is not known"
+HUB = "https://huggingface.co/api/models/"
+WEIGHTS = re.compile(r"\.(litertlm|gguf|safetensors|onnx|pte|task|tflite|bin|mlirb)$", re.I)
+NO_SUMS = "name and day: its repository shows no sums without a login"
+OURS = ("own-export", "litert-local")      # the owners that our records give to files of our own; --refresh writes these lines as grade 3
+NO_HUB_NAME = ("core-ai",)                 # ids that say nothing of where the file is: their lines are written by hand
+
+
+def named_file(model_file):
+    """The file that a record names, "" where it names a folder by its commit: MLX's Python package runs the snapshot of a whole repository."""
+    return "" if re.fullmatch("[0-9a-f]{40}", model_file) else model_file
+
+
+class Broken(Exception):
+    """A table that does not say what it has to."""
+
+
+def _whole(x, where):
+    """Does a line say what its grade needs?"""
+    said = lambda *keys: all(x[k] != "-" for k in keys)  # noqa: E731
+    if x["grade"] not in ("1", "2", "3", "?"):
+        raise Broken(f"{where}: grade {x['grade']!r}, not 1, 2, 3 or ?")
+    if x["grade"] == "1" and not (said("repository", "revision", "since") and (re.fullmatch("[0-9a-f]{64}", x["sha256"]) or x["known_by"].startswith(NO_SUMS))):
+        raise Broken(f"{where}: grade 1 without a repository, revision, day and sha256")
+    if x["grade"] == "2" and not (said("command", "made_again") and re.fullmatch("[0-9a-f]{64}", x["sha256"])):
+        raise Broken(f"{where}: grade 2 without the command, the sha256 and who made the file again")
+    if said("newer_prompt") or said("newer_reply"):
+        if not said("newer_form", "newer_on") or x["newer_public"] not in ("yes", "no"):
+            raise Broken(f"{where}: a gain without the newer export, whether it is public, and where the two ran")
+
+
+@functools.lru_cache(maxsize=None)
+def load(path):
+    """({sha256: line}, {repository in small letters: [lines]}, {model id of run_as: line}) of the table."""
+    by_sha, by_repository, by_id = {}, {}, {}
+    with open(path, encoding="utf-8", newline="") as fh:
+        rows = csv.DictReader(fh, delimiter="\t")
+        if tuple(rows.fieldnames or ()) != COLUMNS:
+            raise Broken(f"{path}: the first line has to name the columns {', '.join(COLUMNS)}")
+        for n, x in enumerate(rows, 2):
+            if None in x or not all(x.values()):
+                raise Broken(f"{path}:{n}: an empty cell, or more or fewer cells than columns; \"-\" says that there is nothing")
+            _whole(x, f"{path}:{n}")
+            old = by_sha.get(x["sha256"])
+            if x["sha256"] != "-" and (old is None or x["grade"] < old["grade"]):
+                by_sha[x["sha256"]] = x
+            by_repository.setdefault(x["repository"].lower(), []).append(x)
+            for name in x["run_as"].split(", ") if x["run_as"] != "-" else ():
+                if by_id.setdefault(name, x) is not x:
+                    raise Broken(f"{path}:{n}: {name} stands in two lines")
+    if not by_sha:      # an empty table would take every order away without a word
+        raise Broken(f"{path} has no line with a sha256: git checkout -- models/public-files.tsv, or scripts/public_files.py --refresh")
+    return by_sha, by_repository, by_id
+
+
+def repository(model_id):
+    """The Hub's part of a record's model id: "litert-community/Qwen3-0.6B/dynamic_int8" has a name of ours behind it."""
+    return "/".join(model_id.split("/")[:2])
+
+
+def find(model_id, model_file, sha256, day):
+    """The line of the file that a number ran, None = the table does not know it. Its sha256 alone decides where the record has one. Else the content that
+    stood on the number's day in the repository under the file's name, or under a folder of that name (ONNX Runtime); an engine whose model is the whole
+    repository (MLX) records no file."""
+    by_sha, by_repository, by_id = load(TABLE)
+    commit, model_file = model_file, named_file(model_file)
+    if sha256:
+        return by_sha.get(sha256)
+    for name in (f"{model_id}/{os.path.basename(model_file)}", model_id):
+        if name in by_id:
+            return by_id[name]
+    repo = repository(model_id)
+    name = model_file.removeprefix(repo.replace("/", "_") + "_").lower()
+    mine = [x for x in by_repository.get(repo.lower(), ()) if (not name or name in x["file"].lower().split("/")) and (x["since"] == "-" or x["since"] <= day)]
+    return max(mine, key=lambda x: (x["revision"] == commit, x["since"].replace("-", "") or "0"), default=None)
+
+
+def not_public(model_id, model_file, sha256, day):
+    """Why a number's file is in nobody's reach but ours, in words for a reader; "" = anybody can fetch it or make it."""
+    lines = [find(model_id, model_file, s, day) for s in (sha256 or "").split(" / ")]
+    grades = {x["grade"] if x else "?" for x in lines}
+    return NOT_PUBLISHED if "3" in grades else NOT_KNOWN if "?" in grades else ""
+
+
+def older_export(model_id, model_file, sha256, day, place):
+    """What a reader is told of a number whose file is an older export, "" = nothing: a run in turns at this place of compute has to have shown that
+    a newer export of the same weights is more than 5 % faster."""
+    for s in (sha256 or "").split(" / "):
+        x = find(model_id, model_file, s, day)
+        if x and x["newer_on"] == place and max(float(x[k]) if x[k] != "-" else 0 for k in ("newer_prompt", "newer_reply")) > FASTER:
+            return "an older export of this model" + (
+                "" if x["newer_public"] == "yes" else "; a newer export of the same weights ran faster in our trial and is not published")
+    return ""
+
+
+def _get(url):
+    """(the JSON answer or None where there is nothing for us, the next page's address or "")."""
+    for wait in (2, 5, 20, 60, 60, 0):
+        try:
+            with urllib.request.urlopen(url, timeout=60) as answer:
+                link = answer.headers.get("Link") or ""
+                return json.load(answer), link.split(";")[0].strip("<> ") if 'rel="next"' in link else ""
+        except urllib.error.HTTPError as e:
+            if e.code in (401, 403, 404):
+                return None, ""
+            if e.code == 429:       # so many calls in five minutes, for each address: the answer says how many seconds are left
+                left = re.search(r"\bt=(\d+)", e.headers.get("ratelimit") or "")
+                wait = int(left[1]) + 1 if left else 60
+        except (OSError, ValueError):
+            pass
+        time.sleep(wait)
+    raise SystemExit(f"{url}: no answer")
+
+
+def _pages(url):
+    out = []
+    while url:
+        got, url = _get(url)
+        out += got or []
+    return out
+
+
+def _contents(repo, revision, expand=False):
+    """[(path, sha256, the day and the revision that brought the content; both "" without expand)] of the weights files at one revision."""
+    out = []
+    for f in _pages(f"{HUB}{repo}/tree/{revision}?recursive=true" + ("&expand=true" if expand else "")):
+        sha, last = (f.get("lfs") or {}).get("oid"), f.get("lastCommit") or {}
+        if sha and WEIGHTS.search(f["path"]):
+            # who has not signed in sees stars in place of the sums of a repository that asks for it
+            out.append((f["path"], sha if re.fullmatch("[0-9a-f]{64}", sha) else "-", last.get("date", "")[:10], last.get("id", "")))
+    return out
+
+
+def _named(repo, model_file, path):
+    """Is a path of a repository the file, or in the folder, that a record names? A record without a name ran the whole repository."""
+    name = model_file.removeprefix(repo.replace("/", "_") + "_").lower()
+    return name in path.lower().split("/") if name else path.endswith(".safetensors")
+
+
+def history(repo, wanted):
+    """What a repository of the Hub has and, where that does not answer for every file of `wanted`, all that it ever had: (its gate: False, "auto" or
+    "manual"; None = nobody can see it, [(path, sha256, day, revision)] in the order of time)."""
+    info, _ = _get(HUB + repo) if repo.split("/")[0] not in OURS else (None, "")
+    if info is None or info.get("private"):
+        return None, []
+    now = _contents(repo, "main", expand=True)
+    if now and all(c[1] == "-" for c in now):
+        return info.get("gated"), now
+
+    def settled(model_id, name, sha, day):
+        return any(sha == c[1] if sha else _named(repo, name, c[0]) for c in now) and (
+            sha or all(c[2] <= day for c in now if _named(repo, name, c[0])))      # replaced after the first run: which content was it?
+    if all(settled(*w) for w in wanted):
+        return info.get("gated"), sorted(now, key=lambda c: c[2])
+    commits, out, last = _pages(f"{HUB}{repo}/commits/main?limit=100")[::-1], [], {}
+    have, first = {c[1] for c in now}, min(day for *_, day in wanted)
+    if all(sha in have for _, _, sha, _ in wanted if sha):      # only what stood there on the first day, and since
+        commits = commits[max((n for n, c in enumerate(commits) if c["date"][:10] < first), default=0):]
+    for commit in commits:
+        for path, sha, *_ in _contents(repo, commit["id"]):
+            if last.get(path) != sha:
+                last[path] = sha
+                out.append((path, sha, commit["date"][:10], commit["id"]))
+    since = {c[:2]: c[2:] for c in now}     # a content that is still there says itself when it came
+    return info.get("gated"), [(*c[:2], *min(c[2:], since.get(c[:2], c[2:]))) for c in out]
+
+
+def ran(summary):
+    """{(model id, file, sha256): the first day} of every number with a reply speed in the summary."""
+    out = {}
+    with open(summary, encoding="utf-8", newline="") as fh:
+        for r in csv.DictReader(fh):
+            if r["decode_tps"] and not r["runtime"].startswith("apple-foundation"):
+                key = r["model_id"], named_file(r["model_file"]), r.get("model_sha256") or ""
+                out[key] = min(out.get(key, "9"), r["timestamp"][:10])
+    return out
+
+
+def lines_of(repo, wanted, found):
+    """The table's lines for what ran from one repository. wanted: [(model id, file, sha256, first day)]; found: history(repo)."""
+    gate, contents = found
+    grade, out = "3" if gate in (None, "manual") else "1", []
+    empty = dict.fromkeys(COLUMNS, "-")
+    for model_id, name, sha, day in wanted:
+        no_sums = bool(contents) and all(c[1] == "-" for c in contents)
+        by_name = [c for c in contents if _named(repo, name, c[0])]
+        mine = [c for c in contents if c[1] == sha][:1] if sha and not no_sums else by_name
+        known = "sha256" if sha else "name and day"
+        if no_sums:     # nothing in the repository has changed since before the first run: it is the file of that name
+            sure = [c for c in by_name if c[2] <= day]
+            path, _, since, rev = sure[0] if sure else (name or "-", "", "-", "-")
+            out.append(dict(empty, sha256=sha or "-", file=path, repository=repo, since=since, revision=rev, grade=grade if sure or grade == "3" else "?", known_by=NO_SUMS))
+            continue
+        out += [dict(empty, sha256=s, file=path, repository=repo, revision=rev, since=since, grade=grade, known_by=known) for path, s, since, rev in mine]
+        if not mine:    # "not published" can be said of a file with weights alone: a record that names a settings file (ONNX Runtime's genai_config.json) does not say what it ran
+            told = sha or WEIGHTS.search(name) or gate is None
+            out.append(dict(empty, sha256=sha or "-", file=name or "-", repository="-" if repo.split("/")[0] in OURS else repo, grade="3" if told else "?",
+                            run_as="-" if sha else model_id, known_by=known))
+    return out
+
+
+def write(path, lines):
+    reached = [x for x in lines if x["grade"] in ("1", "2")]
+    open_to_all, named = {x["sha256"] for x in reached}, {name for x in reached for name in x["run_as"].split(", ")} - {"-"}
+    keep = {}
+    for x in lines:     # one content that nobody can get has one line, whatever names it was run under, and none where it is public in another place
+        if x["grade"] in ("3", "?") and x["run_as"] in named:
+            continue    # the record's name says "own-export", and a line says where that very file can be fetched
+        if x["grade"] != "3" or x["sha256"] == "-":
+            keep[tuple(x[k] for k in COLUMNS)] = x
+        elif x["sha256"] not in open_to_all:
+            keep.setdefault(x["sha256"], x)
+    with open(path, "w", encoding="utf-8", newline="") as fh:
+        out = csv.DictWriter(fh, COLUMNS, delimiter="\t", lineterminator="\n")
+        out.writeheader()
+        out.writerows(sorted(keep.values(), key=lambda x: (x["repository"].lower(), x["file"].lower(), x["since"], x["sha256"])))
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--check", action="store_true")
+    ap.add_argument("--refresh", nargs="?", const="", metavar="OWNER/NAME")
+    ap.add_argument("--summary", default=os.path.join(ROOT, "results", "summary", "device-runs.csv"))
+    args = ap.parse_args(argv)
+    if args.check == (args.refresh is not None):
+        ap.error("one of --check and --refresh")
+    files = ran(args.summary)
+    missing = [(*k, day) for k, day in sorted(files.items()) if not os.path.exists(TABLE) or find(*k, day) is None]
+    if args.check:
+        for model_id, name, sha, day in missing:
+            print(f"no line: {model_id} {name or '(the repository)'} {sha[:12] or 'no sha256'} (first run {day})")
+        print(f"{len(files) - len(missing)} of {len(files)} files that a number ran have a line in {os.path.relpath(TABLE, ROOT)}")
+        return 1 if missing else 0
+    old = [x for some in load(TABLE)[1].values() for x in some] if os.path.exists(TABLE) else []
+    groups = {}
+    for m in missing if not args.refresh else [(*k, day) for k, day in files.items() if repository(k[0]) == args.refresh]:
+        if m[0].split("/")[0] not in NO_HUB_NAME:
+            groups.setdefault(repository(m[0]), []).append(m)
+    with concurrent.futures.ThreadPoolExecutor(4) as pool:
+        for done in concurrent.futures.as_completed([pool.submit(lambda g: lines_of(*g, history(*g)), g) for g in groups.items()]):
+            old += done.result()
+            write(TABLE, old)       # a run that is cut off goes on where it stopped
+    print(f"{len(old)} lines in {os.path.relpath(TABLE, ROOT)}; asked about {len(groups)} repositories")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

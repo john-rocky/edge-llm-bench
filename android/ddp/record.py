@@ -70,6 +70,13 @@ def read(path):
         return fh.read()
 
 
+def system_build(fingerprint):
+    """{"systemBuild": "<build id>/<incremental>"} out of a unit's ro.build.fingerprint (brand/product/device:version/id/incremental:
+    type/keys), as device_probe.device_info names it on an attached phone; {} for a line of another form."""
+    m = re.fullmatch(r"[^:]+:[^/:]+/([^/:]+/[^/:]+):[^:]+", fingerprint or "")
+    return {"systemBuild": m[1]} if m else {}
+
+
 def parse_provenance(text):
     """ddp_cell.sh's provenance.txt -> {"props": {getprop name: value}, "args": [argv],
     "sha": {device path: sha256}}."""
@@ -331,8 +338,7 @@ def records_for_execution(job, exec_dir, out_dir, meta):
                    and isinstance(pushed.get("bytes"), int) else None)
     dev = {"modelIdentifier": props["ro.product.model"], "systemName": "Android",
            "systemVersion": props["ro.build.version.release"],
-           "securityPatch": props["ro.build.version.security_patch"],
-           "systemBuild": "/".join(part.split(":")[0] for part in props["ro.build.fingerprint"].split("/")[3:5]),     # as device_probe names it
+           "securityPatch": props["ro.build.version.security_patch"], **system_build(props["ro.build.fingerprint"]),
            "soc": props["ro.soc.model"], "product": props["ro.product.device"]}
     ddp_device = {"deviceId": job["deviceId"], "buildFingerprint": props["ro.build.fingerprint"],
                   "serialSha256": props["ro.serialnoSha256"]}
@@ -717,7 +723,9 @@ def records_for_execution(job, exec_dir, out_dir, meta):
                            **side_cond, **bench_cond, **warm_cond},
             "metrics": metrics,
             "provenance": {"rawLog": console_name, "harness": HARNESS,
-                           "rssBasis": run_cell.RSS_BASIS + (run_cell.SIDE_RSS_NOTE if engine_dir else ""),
+                           "rssBasis": run_cell.RSS_BASIS + (run_cell.SIDE_RSS_NOTE if engine_dir
+                                                             else run_cell.LITERT_GPU_RSS_NOTE if job["arm"] == "litert-lm-gpu"
+                                                             else ""),
                            "modelShaSource": "device",
                            "ddpSessionDir": meta["ddpSessionDir"], "wrapper": WRAPPER_REL,
                            "wrapperSha256": job["wrapper"]["sha256"],

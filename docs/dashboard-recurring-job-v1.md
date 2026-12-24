@@ -758,10 +758,10 @@ it), and `model.sha256` is the sha checked on the phone
 | regression response state | `logs/dashboard-job/retakes.json` (pending / done / expired / abandoned / superseded retakes, their verdicts), `bisect-requests.json` (requests: engine labels, row, verdict, route, command), `regression-<date>-<slug>.md` (issue drafts, EN + JA, never posted by the job), `retake-<date>-<device>.cells` (each retake sitting's generated cells file; its rows are also in the payload's `SESSION.json` `retake`) | no |
 
 The commit subject is public text and must state what ran and what
-reproduced, not a runtime-versus-runtime ordering, and someone reads
-`FLAGGED.txt` / `FAILURES.txt` / `SESSION.json` before the numbers enter the
-record. Until 2026-10-18 that was a person for every sitting; since then the
-session checker (`scripts/session_check.py`, the points those people read,
+reproduced, not a runtime-versus-runtime ordering, and
+`FLAGGED.txt` / `FAILURES.txt` / `SESSION.json` are read before the numbers enter the
+record. Until 2026-10-18 that happened outside the job for every session; since then the
+session checker (`scripts/session_check.py`, the same points,
 `docs/session-check-v1.md`) reads them, and a sitting it passes whole is
 committed by the post step with a generated one-line message of that kind
 (`docs/dashboard-autopilot-v1.md`). A HOLD or a FAIL stays a person's step, as

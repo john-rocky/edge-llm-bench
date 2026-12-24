@@ -303,6 +303,9 @@ SIDE_RSS_NOTE = ("; the host process only: the device's buffers (HTP0 / OpenCL: 
 # not counted in VmHWM)
 LITERT_NPU_RSS_NOTE = ("; the host process only: the NPU's buffers (Hexagon, through the Qualcomm "
                        "dispatch and QNN) are not in VmRSS / VmHWM")
+# and for LiteRT-LM on a phone's GPU: a Mali driver adds its pool to VmRSS, Adreno's and PowerVR's do not or only in part
+LITERT_GPU_RSS_NOTE = ("; the engine process only: how much of the GPU's buffers (weights, KV cache, compute) is in "
+                       "VmRSS / VmHWM depends on the GPU (methodology/android.md, GPU memory and VmRSS)")
 # A CPU clock can be capped even at thermal nominal. Wait, then run
 # anyway, flagged. CPUCAP_WAIT: the longest wait of a GPU or NPU launch and of a lab phone
 # (android/ddp/run_ddp.py), in seconds; set in the environment it holds for every launch.
@@ -1764,14 +1767,14 @@ def warm_launch(console, native):
     }
 
 
-def llama_bench_rates(launches, native):
+def llama_bench_rates(launches, native, middle=False):
     """A llama-bench run's launches ({"phase", "console"} each, LLAMA_BENCH_PHASES) -> (metrics, flags);
     sets each launch's "tests". Read by main() and by scripts/run_windows_matrix.py.
 
     The prefill rate comes from the prefill launch's own JSON, the decode rate from the decode
     launch's, each the repetition that counts (parsers.llama_bench_rate); a launch whose JSON is
     not the one test it was started for (P prompt tokens; D generated at depth P) gives no rate
-    and flags the run (parsers.llama_bench_launch_test)."""
+    and flags the run (parsers.llama_bench_launch_test). middle: on a computer, the middle one of three."""
     metrics, run_flags = {}, []
     for launch in launches:
         try:
@@ -1781,10 +1784,10 @@ def llama_bench_rates(launches, native):
         test, flags = parsers.llama_bench_launch_test(launch["tests"], launch["phase"], *native)
         run_flags += flags
         if test and launch["phase"] == "prefill":
-            metrics["promptTokensPerSecond"] = parsers.llama_bench_rate(test)[0]
+            metrics["promptTokensPerSecond"] = parsers.llama_bench_rate(test, middle)[0]
             metrics["promptTokenCount"] = test["n_prompt"]
         elif test:
-            metrics["decodeTokensPerSecond"] = parsers.llama_bench_rate(test)[0]
+            metrics["decodeTokensPerSecond"] = parsers.llama_bench_rate(test, middle)[0]
             metrics["generatedTokenCount"] = test["n_gen"]
     return metrics, run_flags
 
@@ -1794,6 +1797,17 @@ def llama_bench_tests(launch):
     (every repetition's rate) says which of them the record's rate is."""
     return [{f: t.get(f) for f in ("n_prompt", "n_gen", "n_depth", "avg_ts", "stddev_ts", "samples_ts")}
             for t in launch["tests"]]
+
+
+# llama.cpp takes from the GGUF file what no flag names. LFM3 1.7B's names a repeat penalty of 1.1, so its rows do not
+# simply take the most likely token. A part of the file's name -> what it adds
+LLAMA_FILE_SAMPLING = {"LFM3-1.7B-": "repeat penalty 1.1 from the model file"}
+
+
+def llama_sampler(model):
+    """conditions.sampler of a llama-cli row: greedy (temperature 0), and what the model file adds."""
+    name = os.path.basename(model)
+    return ", ".join(["greedy", *(says for part, says in LLAMA_FILE_SAMPLING.items() if part in name)])
 
 
 def ubatch_problem(runtime, backend, engine_build):
@@ -1984,7 +1998,7 @@ def engine_command(runtime, backend, model_dev, task, prompt_dev, budget, max_to
             think = f" {llama_thinking_flags(thinking(model_dev))}".rstrip()
             return (f"{tool_dir}/llama-cli{'' if log else llama_log_flag(engine_dir)} -m {model_dev} {cpu_threads} -c {ctx} -f {prompt_dev} "
                     f"-n {max_tokens or budget} --temp 0 --top-p 1 -st{think}{log}{stay}"), \
-                "llama-cli", "greedy", ctx
+                "llama-cli", llama_sampler(model_dev), ctx
         if engine_dir:
             # Side build, the wrapper's defaults (script_settings). -lv 4 comes before
             # --device: b11469's llama-cli logs errors only by default, ggml / llama INFO lines
@@ -2009,7 +2023,7 @@ def engine_command(runtime, backend, model_dev, task, prompt_dev, budget, max_to
             think = f" {llama_thinking_flags(thinking(model_dev))}".rstrip()
             return (f"{tool_dir}/{SNAPDRAGON_CHAT_TOOL} -lv 4{flags} -m {model_dev} -t {threads} "
                     f"-c {ctx} -f {prompt_dev} -n {max_tokens or budget} --temp 0 --top-p 1 -st{think} "
-                    f"-ngl 99 -fa on -ub {SIDE_UBATCH} --device {device}"), SNAPDRAGON_CHAT_TOOL, "greedy", ctx
+                    f"-ngl 99 -fa on -ub {SIDE_UBATCH} --device {device}"), SNAPDRAGON_CHAT_TOOL, llama_sampler(model_dev), ctx
         if task.startswith("native-benchmark-"):
             return (f"./llama-bench -m {model_dev} {cpu_threads} {llama_bench_counts(task, bench_phase)} -o json"), \
                 "llama-bench", parsers.LLAMA_BENCH_SAMPLER, llama_bench_context(task, bench_phase)
@@ -2024,7 +2038,7 @@ def engine_command(runtime, backend, model_dev, task, prompt_dev, budget, max_to
         think = f" {llama_thinking_flags(thinking(model_dev))}".rstrip()
         return (f"./llama-cli{llama_log_flag()} -m {model_dev} {cpu_threads} -c {ctx} -f {prompt_dev} "
                 f"-n {max_tokens or budget} --temp 0 --top-p 1 -st{think}"), \
-            "llama-cli", "greedy", ctx
+            "llama-cli", llama_sampler(model_dev), ctx
     if runtime == "executorch":
         # The family's runner (parsers.executorch_runner_for: the name; the recipe.json must
         # agree, run_cell main), run through sh -c so that its stderr goes to its own file
@@ -3522,6 +3536,7 @@ def main():
                            "rssBasis": RSS_BASIS + (LITERT_NPU_RSS_NOTE if litert_npu
                                                     else SIDE_RSS_NOTE if engine_dir and args.backend
                                                     and not litert_side
+                                                    else LITERT_GPU_RSS_NOTE if arm == "litert-lm-gpu"
                                                     else ""),
                            "modelShaSource": model_sha_source, **pass_files},
         }
@@ -3792,24 +3807,24 @@ ANDROID_QUANT_LABELS = {
     # litert-community/Qwen3-{0.6B,1.7B} recipe files — the Mac catalog strings
     # (ModelCatalog liteRTLM) for the wi4b32 builds; the 1.7B INT8 file's label
     # is the repo manifest's recipe name (dynamic_wi8_afp32)
-    "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm": "INT4 (dynamic, block-32 weights, FP32 act; GPU-graph build 2026-08-04)",
+    "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm": "INT4 (dynamic, block-32 weights, activations FP32, FP16 on a GPU; GPU-graph build 2026-08-04)",
     # 2026-10-19, side-loaded by a file= path (not on the Hub): the 2026-08-05 revision of the
     # file above (Hub 8414150f) with the current file's LlmMetadata (Hub a3c5d805) — the Mac catalog string of
     # litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32_r0805meta018
-    "Qwen3-0.6B_dynamic_wi4b32_afp32.r0805meta018.litertlm": "INT4 (dynamic, block-32 weights, FP32 act; 2026-08-05 graph, 0.18.0 metadata, not on the Hub)",
+    "Qwen3-0.6B_dynamic_wi4b32_afp32.r0805meta018.litertlm": "INT4 (dynamic, block-32 weights, activations FP32, FP16 on a GPU; 2026-08-05 graph, 0.18.0 metadata, not on the Hub)",
     # 2026-10-20 local export, side-loaded by a file= path (not on the Hub): litert-torch 0a81bf6f
     # export_hf --apply_gpu_composites=True (its GPU flag set: fused qkv / gate_up, qkv_norm_rope,
     # sdpa, swiglu, bool mask, dynamic cache), dynamic_wi4b32_afp32, prefill 128 + 1024, the official
     # Qwen3 LlmMetadata (sha256 fbbf0657…5b79, 343,466,928 B; export E2, named for its recipe)
-    "Qwen3-0.6B_dynamic_wi4b32_afp32.gpucomposites-e2.litertlm": "INT4 (dynamic, block-32 weights, FP32 act; GPU-composite export 2026-10-13, prefill 128 + 1024, not on the Hub)",
+    "Qwen3-0.6B_dynamic_wi4b32_afp32.gpucomposites-e2.litertlm": "INT4 (dynamic, block-32 weights, activations FP32, FP16 on a GPU; GPU-composite export 2026-10-13, prefill 128 + 1024, not on the Hub)",
     # the Hub file of that export (litert-community/Qwen3-0.6B commit e6bb3e4a, 2026-10-27 22:56 UTC; 343,466,928 B,
     # lfs 691ad7b8…):
     # the same graph with Qwen/Qwen3-0.6B's tokenizer.json as its tokenizer section; its card: the GPU path needs a
     # LiteRT-LM newer than 0.18.1
-    "Qwen3-0.6B_dynamic_wi4b32_afp32_gpu_composites.litertlm": "INT4 (dynamic, block-32 weights, FP32 act; GPU-composite export 2026-10-13, prefill 128 + 1024)",
+    "Qwen3-0.6B_dynamic_wi4b32_afp32_gpu_composites.litertlm": "INT4 (dynamic, block-32 weights, activations FP32, FP16 on a GPU; GPU-composite export 2026-10-13, prefill 128 + 1024)",
     "Qwen3-0.6B.litertlm": "INT8 (dynamic weights, float KV; metadata for 0.18.0, 2026-10-12)",  # the iOS ModelCatalog string of litert-community/Qwen3-0.6B/dynamic_int8, the same Hub file (ios/BenchmarkApp/Sources/Models/ModelCatalog.swift); side-loaded by the oct20 YNNPACK control cells (2026-10-21)
-    "Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm": "INT4 (dynamic, block-32 weights, FP32 act; GPU-graph build)",
-    "Qwen3.5-0.8B_wi4b32_afp32_gpu_cpu.litertlm": "INT4 (dynamic_wi4b32_afp32: block-32 weights, FP32 act; GPU+CPU composite export, cache 32768)",
+    "Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm": "INT4 (dynamic, block-32 weights, activations FP32, FP16 on a GPU; GPU-graph build)",
+    "Qwen3.5-0.8B_wi4b32_afp32_gpu_cpu.litertlm": "INT4 (dynamic_wi4b32_afp32: block-32 weights, activations FP32, FP16 on a GPU; GPU+CPU composite export, cache 32768)",
     # litert-community/Qwen3.5-0.8B's text file: the iOS ModelCatalog string of that id, the same Hub file
     # (ios/BenchmarkApp/Sources/Models/ModelCatalog.swift; its card's File / Recipe table: int8, the 36
     # GatedDeltaNet decay/gate projections float since 2026-10-12)
@@ -3817,7 +3832,7 @@ ANDROID_QUANT_LABELS = {
     # the same repo's mixed 4/8-bit file (Hub commit 544ffe2c, 2026-11-20): the iOS ModelCatalog string of
     # litert-community/Qwen3.5-0.8B/mixed48_h1024, the weight types read from the file
     "Qwen3.5-0.8B_mixed48_h1024.litertlm": "mixed int4 / int8, Hadamard 1024 (qwen3_5_mixed48_h1024 + dynamic_wi8_afp32): int4 channelwise on the embedding / lm_head, in_proj, gate_up and qkv weights; int8 channelwise on down_proj, out_proj, o_proj and the 1024 x 1024 Hadamard matrices",
-    "Qwen3.8-27B_wi4b32_32k.litertlm": "INT4 (block-32 weights with FP16 scales, FP32 act) on every fully connected weight, the embedding and lm_head included; norms, the GatedDeltaNet short-conv weights and the gated-delta constants FP32",
+    "Qwen3.8-27B_wi4b32_32k.litertlm": "INT4 (block-32 weights with FP16 scales, activations FP32, FP16 on a GPU) on every fully connected weight, the embedding and lm_head included; norms, the GatedDeltaNet short-conv weights and the gated-delta constants FP32",
     "gemma-4-26B-A4B-it.litertlm": "QAT INT4 (blockwise weights, model card)",
     "qwen4-35b-a3b.litertlm": "Q4 (model card: about 4.1 bits per weight on average; dense layers 8-bit, MoE experts lower)",
     "LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm": "mixed: MLP gate/up INT4 block-32, other fully connected and embedding weights INT8 per channel",
@@ -3828,27 +3843,27 @@ ANDROID_QUANT_LABELS = {
     # qwen3, no declaration, so the runtime's fp16 default; b0 LiteRT-LM's own Qwen3.5 metadata, generic, no declaration). b6 / b7 = the
     # same forms of b2 / b1 from 65aafa4 (gated_delta_update with 6 inputs, for the v0.19.0 GPU parser). c1 / c0 = main 54b7962, cache
     # 32768, prefill 128 + 1024, the forms of b1 / b0. a1 = the Hub file with llm_model_type qwen3 in its metadata, its TFLite bytes unchanged.
-    "Qwen3.5-0.8B_int8_composites_b2.litertlm": "INT8 (dynamic_wi8_afp32: int8 weights, FP32 act; GPU-composite export 2026-11-05 main 54b7962, Hub file's metadata, fp32 declared, not on the Hub)",
-    "Qwen3.5-0.8B_int8_composites_b1.litertlm": "INT8 (dynamic_wi8_afp32: int8 weights, FP32 act; GPU-composite export 2026-11-05 main 54b7962, exporter's metadata, no activation declared, not on the Hub)",
-    "Qwen3.5-0.8B_int8_composites_b0.litertlm": "INT8 (dynamic_wi8_afp32: int8 weights, FP32 act; GPU-composite export 2026-11-05 main 54b7962, official metadata, no activation declared, not on the Hub)",
-    "Qwen3.5-0.8B_int8_composites_b6.litertlm": "INT8 (dynamic_wi8_afp32: int8 weights, FP32 act; GPU-composite export 2026-11-05 65aafa4, Hub file's metadata, fp32 declared, not on the Hub)",
-    "Qwen3.5-0.8B_int8_composites_b7.litertlm": "INT8 (dynamic_wi8_afp32: int8 weights, FP32 act; GPU-composite export 2026-11-05 65aafa4, exporter's metadata, no activation declared, not on the Hub)",
-    "Qwen3.5-0.8B_int8_composites_b8.litertlm": "INT8 (dynamic_wi8_afp32: int8 weights, FP32 act; GPU-composite export 2026-11-05 65aafa4, Hub file's metadata, fp32 declared, not on the Hub)",
-    "Qwen3.5-0.8B_wi4b32_composites_c1.litertlm": "INT4 (dynamic_wi4b32_afp32: block-32 weights, FP32 act; GPU-composite export 2026-11-05 main 54b7962, cache 32768, prefill 128 + 1024, exporter's metadata, no activation declared, not on the Hub)",
-    "Qwen3.5-0.8B_wi4b32_composites_c0.litertlm": "INT4 (dynamic_wi4b32_afp32: block-32 weights, FP32 act; GPU-composite export 2026-11-05 main 54b7962, cache 32768, prefill 128 + 1024, official metadata, no activation declared, not on the Hub)",
-    "Qwen3.5-0.8B_wi4b32_composites_c6.litertlm": "INT4 (dynamic_wi4b32_afp32: block-32 weights, FP32 act; GPU-composite export 2026-11-05 65aafa4, cache 32768, prefill 128 + 1024, exporter's metadata, no activation declared, not on the Hub)",
+    "Qwen3.5-0.8B_int8_composites_b2.litertlm": "INT8 (dynamic_wi8_afp32: int8 weights, activations FP32; GPU-composite export 2026-11-05 main 54b7962, Hub file's metadata, fp32 declared, not on the Hub)",
+    "Qwen3.5-0.8B_int8_composites_b1.litertlm": "INT8 (dynamic_wi8_afp32: int8 weights, activations FP32, FP16 on a GPU; GPU-composite export 2026-11-05 main 54b7962, exporter's metadata, no activation declared, not on the Hub)",
+    "Qwen3.5-0.8B_int8_composites_b0.litertlm": "INT8 (dynamic_wi8_afp32: int8 weights, activations FP32, FP16 on a GPU; GPU-composite export 2026-11-05 main 54b7962, official metadata, no activation declared, not on the Hub)",
+    "Qwen3.5-0.8B_int8_composites_b6.litertlm": "INT8 (dynamic_wi8_afp32: int8 weights, activations FP32; GPU-composite export 2026-11-05 65aafa4, Hub file's metadata, fp32 declared, not on the Hub)",
+    "Qwen3.5-0.8B_int8_composites_b7.litertlm": "INT8 (dynamic_wi8_afp32: int8 weights, activations FP32, FP16 on a GPU; GPU-composite export 2026-11-05 65aafa4, exporter's metadata, no activation declared, not on the Hub)",
+    "Qwen3.5-0.8B_int8_composites_b8.litertlm": "INT8 (dynamic_wi8_afp32: int8 weights, activations FP32; GPU-composite export 2026-11-05 65aafa4, Hub file's metadata, fp32 declared, not on the Hub)",
+    "Qwen3.5-0.8B_wi4b32_composites_c1.litertlm": "INT4 (dynamic_wi4b32_afp32: block-32 weights, activations FP32, FP16 on a GPU; GPU-composite export 2026-11-05 main 54b7962, cache 32768, prefill 128 + 1024, exporter's metadata, no activation declared, not on the Hub)",
+    "Qwen3.5-0.8B_wi4b32_composites_c0.litertlm": "INT4 (dynamic_wi4b32_afp32: block-32 weights, activations FP32, FP16 on a GPU; GPU-composite export 2026-11-05 main 54b7962, cache 32768, prefill 128 + 1024, official metadata, no activation declared, not on the Hub)",
+    "Qwen3.5-0.8B_wi4b32_composites_c6.litertlm": "INT4 (dynamic_wi4b32_afp32: block-32 weights, activations FP32, FP16 on a GPU; GPU-composite export 2026-11-05 65aafa4, cache 32768, prefill 128 + 1024, exporter's metadata, no activation declared, not on the Hub)",
     "Qwen3.5-0.8B_int8_nocomposites_d6.litertlm": "INT8 (dynamic_wi8_afp32; export 2026-11-05 65aafa4 with the GPU composites off, cache 4096, Hub metadata and tokenizer, fp32 declared, not on the Hub)",
     "Qwen3.5-0.8B_int8_hub_typed_a1.litertlm": "int8 dynamic on linears + embedding (convs, delta rule, GatedDeltaNet decay/gate projections float); the Hub file's weights with llm_model_type qwen3; this file is not on the Hub",
-    "Qwen3_1.7B.litertlm": "INT8 (dynamic_wi8_afp32: int8 weights, FP32 act; CPU-recipe file)",
+    "Qwen3_1.7B.litertlm": "INT8 (dynamic_wi8_afp32: int8 weights, activations FP32, FP16 on a GPU; CPU-recipe file)",
     # 2026-09-14 dtype-only pair: one litert-torch main (6d4c622) GPU-graph export of
     # Qwen3-1.7B per recipe (fused qkv/gate_up, odml.rope + cache composites, bool mask,
     # prefill 1024, cache 4096); the two files differ in the quantization recipe only
-    "Qwen3-1.7B_wi8_gpuflags.litertlm": "INT8 (dynamic_wi8_afp32: int8 weights, FP32 act; GPU-graph export 2026-09-14, dtype-only twin of the wi4b32 file)",
-    "Qwen3-1.7B_wi4b32_gpuflags.litertlm": "INT4 (dynamic_wi4b32_afp32: block-32 weights, FP32 act; GPU-graph export 2026-09-14, dtype-only twin of the INT8 file)",
+    "Qwen3-1.7B_wi8_gpuflags.litertlm": "INT8 (dynamic_wi8_afp32: int8 weights, activations FP32, FP16 on a GPU; GPU-graph export 2026-09-14, dtype-only twin of the wi4b32 file)",
+    "Qwen3-1.7B_wi4b32_gpuflags.litertlm": "INT4 (dynamic_wi4b32_afp32: block-32 weights, activations FP32, FP16 on a GPU; GPU-graph export 2026-09-14, dtype-only twin of the INT8 file)",
     # second pair of the same day: the same export with use_rope_composite off in both files (the
     # odml.rope composite broke the int8 file on the v0.16.0 Android GPU path; rope inlined)
-    "Qwen3-1.7B_wi8_gpuflags_norope.litertlm": "INT8 (dynamic_wi8_afp32: int8 weights, FP32 act; GPU-graph export 2026-09-14, rope inlined, dtype-only twin of the wi4b32 file)",
-    "Qwen3-1.7B_wi4b32_gpuflags_norope.litertlm": "INT4 (dynamic_wi4b32_afp32: block-32 weights, FP32 act; GPU-graph export 2026-09-14, rope inlined, dtype-only twin of the INT8 file)",
+    "Qwen3-1.7B_wi8_gpuflags_norope.litertlm": "INT8 (dynamic_wi8_afp32: int8 weights, activations FP32, FP16 on a GPU; GPU-graph export 2026-09-14, rope inlined, dtype-only twin of the wi4b32 file)",
+    "Qwen3-1.7B_wi4b32_gpuflags_norope.litertlm": "INT4 (dynamic_wi4b32_afp32: block-32 weights, activations FP32, FP16 on a GPU; GPU-graph export 2026-09-14, rope inlined, dtype-only twin of the INT8 file)",
     "gemma-4-E2B-it.litertlm": "wNa8o8 (int2/int4/int8 + int8 activations, QAT)",
     "gemma-4-E4B-it.litertlm": "wNa8o8 (int2/int4/int8 + int8 activations, QAT)",
     # the repo's NPU bundle for Intel Panther Lake (Google's LiteRT-LM NPU page: context 4096); the repo states no

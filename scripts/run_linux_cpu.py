@@ -77,11 +77,11 @@ PROMPT, BUDGET = gen_task_prompts.PROMPTS[TEXT]
 CONTEXT = 2048  # tokens; in the benchmark another length where LiteRT-LM's file is made for one (context_of)
 RUNS, STARTS = compare_starts.RUNS, compare_starts.STARTS
 # A quiet machine: other programs take at most this part of the engine's cores, right before a start and in each of its runs
-# that count. Not render_leaderboard.BESIDE_CPU there: on a quiet machine with 8 cores this share was 2 to 6 %, up to half a core, so
+# that count. Not what an order asks for (order_line): on a quiet machine with 8 cores this share was 2 to 6 %, up to half a core, so
 # quiet starts would not count. The load of the last minute also counts what waits for a core or a disk. It is read before the first start
 # only: later it is the load of the start before.
 OTHERS_PERCENT, LOAD_PER_CORE = 10, 0.25
-# From render_leaderboard.BESIDE_CPU cores of other programs on, a speed stands and an order needs a larger lead or is none. So the
+# From order_line() cores of other programs on, a speed stands and an order needs a larger lead or is none. So the
 # first start of the benchmark waits this many seconds for less than that, and each later one the second number. Then it runs all the
 # same. The long text runs in one start, which gives no order, and so does the benchmark with --quick: they wait for nothing.
 FOR_AN_ORDER = 300, 30
@@ -521,10 +521,15 @@ def busy_words(load, busy, programs, cores, first):
     return (f"its load is {load[0]:.1f}, " if first else "") + now, f"Quiet is {quiet} at most.{where}"
 
 
+def order_line():
+    """From how many cores of other programs on an order needs a larger lead or is none (devices/other-programs.tsv)."""
+    return render_leaderboard.cores_beside("linux", "CPU")
+
+
 def beside_words(busy, programs):
     """What other programs take on a quiet machine, and what that means for the report."""
     names = ", ".join(f"{name} {used:.1f}" for name, used in program_names.mask([p for p in programs if p[1] >= 0.1]))
-    return (f"other programs take {busy:.1f} processor threads{f' ({names})' if names else ''}. From {render_leaderboard.BESIDE_CPU:g} on "
+    return (f"other programs take {busy:.1f} processor threads{f' ({names})' if names else ''}. From {order_line():g} on "
             "the report may not say which engine is faster.")
 
 
@@ -539,7 +544,7 @@ def gate(max_wait, now=False, cores=USUAL_THREADS, first=True, patience=0):
         load = os.getloadavg()
         print(f"load average {load[0]:.2f} {load[1]:.2f} {load[2]:.2f}, busy cores {busy:.2f}", flush=True)
         quiet = busy <= cores * OTHERS_PERCENT / 100 and (not first or load[0] <= cores * LOAD_PER_CORE)
-        beside = patience and round(busy, 3) >= render_leaderboard.BESIDE_CPU      # as the record keeps it
+        beside = patience and round(busy, 3) >= order_line()      # as the record keeps it
         waited, (what, limits) = time.monotonic() - begun, busy_words(load, busy, programs, cores, first)
         if now or quiet and (not beside or waited >= patience):
             if not quiet:
@@ -1260,7 +1265,7 @@ def order_of(found, one, other, cells):
         or next(filter(None, (unsteady(found.counts[cell], name) for cell, name in zip(pair, names))), None))
     if why:
         return False, [f"On the CPU, no order between {' and '.join(names)}: {why}."]
-    sides = [(cell[0], render_leaderboard.arm_row([row for start in found.counts[cell] for row in start.runs.values()]),
+    sides = [(cell[0], dict(render_leaderboard.arm_row([row for start in found.counts[cell] for row in start.runs.values()]), own_run=True),
               compare.warm_arm([start.row for start in found.counts[cell]])) for cell in pair]
     asked = [("On the CPU", RECORD_PLATFORM, NATIVE, sides, metric, names) for metric in ("prefill_tps", "decode_tps")]
     lines = [compare.faster_line(*speed) for speed in asked]

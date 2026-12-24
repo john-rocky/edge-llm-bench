@@ -457,15 +457,31 @@ with fewer runs. A Mac report ends with the engine versions that ran. When this 
 names them too. A row of ExecuTorch or Core AI has a line of its own there: the version, whether it ran on the GPU or the
 CPU, and what else is different from the other rows.
 
-Under each ratio stand two lines, one for the prompt and one for the reply. Each says which runtime is faster, or why these
-numbers do not decide it, for example `reply: mlx-swift is faster (same bits)` or `prompt: no order: one side has fewer than
-3 counted passes`. A ratio followed by `(≠ … / …)` compares two numbers that were not measured alike.
+Under each ratio stand two lines, one for the prompt and one for the reply. Each says which runtime is faster, that the two are about
+the same, or why these numbers do not decide it. Three examples: `reply: mlx-swift is faster (same bits)`,
+`reply: about the same (within 5 %)` and `prompt: no order: one side has fewer than 3 counted passes`.
+A ratio followed by `(≠ … / …)` compares two numbers that were not measured alike.
 
 Where a runtime has a faster public form than the one that runs here, the plan and the report name it, with how much faster it was
 where somebody measured it ([what the numbers mean](what-the-numbers-mean.md#before-you-call-one-faster)).
 
-With the Mac and iPhone programs released up to 19 December 2026, the benchmark task names no faster runtime against
-LiteRT-LM: there LiteRT-LM's own benchmark loads the model again for every run, the others do not. On a Mac no runtime is
+With three runtimes or more on one processor, two lines about all of them follow, for example `On the GPU, all 3 together:` and
+`prompt: A is the fastest, B the slowest`. Between the CPU and the GPU nothing is said: a phone's table can have both.
+
+- Numbers that lie close together share the word: at most 5 % apart. On an Android phone the same run moves more, and it is 10 % on the
+  CPU, and on the GPU and the NPU 20 % for the reply and 30 % for the prompt. These are the lines for `text` in
+  [widths.tsv](../methodology/widths.tsv); a comparison runs no short chat.
+- A ※ points to a note below. Beside a name it is about that number, beside `prompt` or `reply` it is about all of them, for example
+  that they were not measured the same way.
+- Where the first word of one runtime was not timed, its prompt speed is a range. It has an order only with a number that lies outside
+  the whole range. If it has none with one of the others, none is called the fastest or the slowest at the prompt.
+- A number that is known to be wrong, or whose reply is no answer at all, is not compared.
+
+With the Mac and iPhone programs released up to 19 December 2026, LiteRT-LM's own benchmark loads the model again for every
+run of the benchmark task, and the others do not. So against LiteRT-LM a faster runtime is named there only on a device where
+one of its files was timed both ways, and only where the lead is larger than 1.5 times the largest difference that this made
+([the rule](../methodology/fairness-rules.md#1611-how-our-tables-read-these-rules)); the words then say
+"taken in unlike states". Everywhere else the task names none against it. On a Mac no runtime is
 called faster for a model file of 12 GB or more either: it heats the Mac, and the runtimes do not take turns. LiteRT-LM is
 set against each of the others, so a set without a file for it has speeds and no ratio.
 
@@ -515,7 +531,8 @@ In the report:
   `(rough)`, the last line names it, and how many times as fast an engine is, is said as a range. Run the command again
   when the computer is quiet.
 - When every number may be used, the last line says `All checks passed`. On Linux it then says which engine is faster, or why
-  neither is called so. On a Windows PC that stands under each table.
+  neither is called so. With three runtimes or more it names the fastest of all. Where one of them has no order with the first
+  ones, it says who is faster than whom, and who is left out. On a Windows PC that stands under each table.
 - `--report` on the folder of a comparison ends with the same last line and the same exit code.
 - On Windows, a start on a busy PC does not count, and a model file that changed during the comparison leaves no report.
 - A phone session that did not pass its own start checks exits with 2, and its numbers are not a comparison.

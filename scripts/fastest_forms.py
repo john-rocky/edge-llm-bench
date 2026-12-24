@@ -144,6 +144,20 @@ def table(path=None):
     return _loaded(path, os.stat(path).st_mtime_ns) if os.path.isfile(path) else []
 
 
+_AT_PLACE = [None, {}]     # the lines that were sorted last, and {place: its lines}
+
+
+def lines_at(place):
+    """The lines of table() for one place (place_of), in the table's order: sorted once, for as long as table() gives the same list."""
+    lines = table()
+    if _AT_PLACE[0] is not lines:
+        found = collections.defaultdict(list)
+        for x in lines:
+            found[place_of(x)].append(x)
+        _AT_PLACE[:] = lines, dict(found)
+    return _AT_PLACE[1].get(place, [])
+
+
 def cells_of(trial):
     """The list rows in a `trial`: those between " | " that begin with a platform."""
     return [part.strip() for part in trial.split(" | ") if part.split()[0] in PLATFORMS and part.split()[0] != "linux"]
@@ -171,6 +185,7 @@ def engine(arm):
     return next((rt for rt in sorted(validate_cells.RUNTIMES, key=len, reverse=True) if arm == rt or arm.startswith((rt + "-", rt + " "))), arm)
 
 
+@functools.cache
 def numbers(version):
     """The numbers of a release, the first one in the text (v0.21.0, b13368-snapdragon, "onnxruntime-genai 0.17.1 + ..."); None
     for a build that is no release (main-20260821-selfbuilt), for a commit, and for a text that says that nobody knows the version ("unknown (b13368?)")."""

@@ -1,0 +1,30 @@
+[2026-12-23T21:51:00.8923999+09:00] week week-20261223-215056, pid 26068
+[2026-12-23T21:51:39.2639672+09:00] the host is free and quiet: started
+[2026-12-23T21:52:41.5242811+09:00] 10 model files read and as registered, in 60 s
+[2026-12-23T21:52:41.5401204+09:00] list: started (20261223-215056-1)
+[2026-12-23T22:02:41.8017402+09:00] list: 1 launches done
+[2026-12-23T22:12:41.9704927+09:00] list: 14 launches done
+[2026-12-23T22:22:43.9732917+09:00] list: 26 launches done
+[2026-12-23T22:32:44.1708202+09:00] list: 31 launches done
+[2026-12-23T22:42:44.7704806+09:00] list: 31 launches done
+[2026-12-23T22:52:46.7805141+09:00] list: 46 launches done
+[2026-12-23T23:02:47.5235819+09:00] list: 49 launches done
+[2026-12-23T23:12:49.5424053+09:00] list: 56 launches done
+[2026-12-23T23:22:51.5266465+09:00] list: 75 launches done
+[2026-12-23T23:32:53.1367434+09:00] list: 76 launches done
+[2026-12-23T23:42:54.8388208+09:00] list: 78 launches done
+[2026-12-23T23:52:54.8972292+09:00] list: 87 launches done
+[2026-12-24T00:02:54.9128967+09:00] list: 95 launches done
+[2026-12-24T00:12:55.0431059+09:00] list: 101 launches done
+[2026-12-24T00:22:56.9986366+09:00] list: 106 launches done
+[2026-12-24T00:32:58.9787608+09:00] list: 118 launches done
+[2026-12-24T00:42:59.0957563+09:00] list: 123 launches done
+[2026-12-24T00:52:59.3329111+09:00] list: 128 launches done
+[2026-12-24T01:02:59.5477994+09:00] list: 134 launches done
+[2026-12-24T01:13:01.5020765+09:00] list: 141 launches done
+[2026-12-24T01:23:01.5698137+09:00] list: 148 launches done
+[2026-12-24T01:33:02.3497318+09:00] list: 155 launches done
+[2026-12-24T01:43:02.7600546+09:00] list: 166 launches done
+[2026-12-24T01:46:05.0509385+09:00] list: OK
+[2026-12-24T01:46:05.0670881+09:00] mark removed: C:\Users\USER\pcup\busy.txt
+[2026-12-24T01:46:05.0670881+09:00] mark removed: C:\Users\USER\pcup\active\edge-bench-week.txt

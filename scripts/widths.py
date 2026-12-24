@@ -1,0 +1,307 @@
+#!/usr/bin/env python3
+"""How far apart two numbers have to lie before they count as different: one width for each kind of device, processor, number and task.
+
+The widths stand in methodology/widths.tsv, each with the count behind it. Every place that needs one asks here:
+
+    width("android", "litert-lm-gpu", "prefill_tps")                 -> 30.0      the runtime as device-runs.csv writes it, or its processor ("GPU")
+    width("android", "litert-lm-gpu", "prefill_tps", "short-chat")   -> 20.0      the short chat, a question of 19 tokens, has widths of its own
+    width("android", "litert-lm-cpu", "prefill_tps", "short-chat")   -> 110.0     more than 2.1 times: one file has read twice as fast in one launch as in another there
+    said("linux", "CPU", "decode_tps")                               -> "5 %, not measured yet"
+
+A place without a line of its own has 5 %. The count holds one model file against itself: the launches of one program, version, file, task and
+context on one device in one session, dealt out in turn (the 1st, 3rd, 5th ... against the 2nd, 4th, 6th ...), as two files that run in turns are.
+The move of a set is the larger of the two middle values over the smaller one, in percent. A set needs four launches that
+the pages count, and a launch gives one number, whatever passes it made. On the GPU of an Android phone and on the Windows PC a launch that built the
+engine's file cache is in the count too (WITH_THE_BUILDER; the column with_the_launch_that_built_the_cache), because few sets would be left without it.
+
+The short chat has fewer than FEWEST sets on most devices, because a session starts it once or twice there. Those places are counted from one session to the
+next: the same program, version, file and context, measured in the same way on another day (since NEXT_SINCE). That holds what changes from day to day too, so
+it is rather too wide than too narrow. A place with too few of both, and one of the texts with fewer than FEWEST sets, has the widest width of its neighbours
+(BESIDE) and says so. The width of a short chat is the smallest multiple of 5 % that at most one set in twenty lies past (one_in_twenty). On a phone's
+processor that is past 100 % for the prompt speed and the first word: one number can be twice the other for one and the same file there. Such a width is that
+place's own and stands in for no neighbour. Every number of every place has a width. The widths of the texts are set by hand beside their counts, and the
+column `note` says why where the two are far apart. Sessions that devices/conditions-left-out.tsv or devices/disturbed-runs.tsv names are in no count.
+
+Two numbers that were timed in two states (render_leaderboard.pass_state: in the first run of a program, say, and after a full one) lie apart by that as well. The
+file has a second kind of line for them, "timed in two states": one for each device, processor, runtime, number, task and pair of states in which one model file
+of that runtime, in one version, was timed both ways. width_percent is STATE_ROOM times the largest move among them, faster over slower and whichever way it went.
+Both are written to one decimal after the line is worked out. largest_launches names the sets of runs of that move. A lead made smaller by it has to be an order
+still (render_leaderboard.state_line). A runtime that nobody timed both ways there has no line, and nothing stands in for it: no other runtime, no other task,
+no other device.
+
+    python3 scripts/widths.py          prints the table with the counts from results/summary/device-runs.csv; the widths stay as they are, the lines of two states are counted anew
+    python3 scripts/widths.py --moves  prints every move between two states behind those lines, with the sets of runs it came from
+"""
+import collections
+import csv
+import functools
+import itertools
+import os
+import re
+import statistics
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+WIDTHS_TSV = os.path.join(ROOT, "methodology", "widths.tsv")
+ELSEWHERE = 5.0        # %, for a place without a line
+KIND = {"mac": "Mac", "ios": "iPhone", "android": "Android", "windows": "Windows PC", "linux": "Linux PC"}
+NUMBER = {"decode_tps": "reply speed", "prefill_tps": "prompt speed", "ttft_ms": "time to the first word"}
+PLACES = ("CPU", "GPU", "NPU", "integrated GPU")
+TEXT, CHAT = "text", "short chat"
+WITH_THE_BUILDER = (("Android", "GPU"), ("Windows PC", "CPU"), ("Windows PC", "GPU"))
+SET = ("platform", "device", "runtime", "model_id", "model_file", "model_sha256", "task", "context_tokens", "engine_version", "engine_artifact", "campaign")
+DEVICES = (("SM-S942Q", "Galaxy S26"), ("Pixel 8a (DDP akita-35)", "Pixel 8a (lab phone)"), ("SM-S942U1", "Galaxy S26 (lab phone)"), ("Mac16,9", "Mac Studio (M4 Max)"), ("iPhone18,1", "iPhone 17 Pro"), ("iPhone19,2", "iPhone 18 Pro"))
+FEWEST = 5              # sets, or steps from one session to the next, below which a place is not counted
+OWN = 100               # a width of so many percent and more stands in for no neighbour that nobody has counted
+NEXT_SINCE = "2026-11-01"
+WAY = ("harness_stamp", "prompt_version", "cpu_mask", "cpu_threads", "run_settings")     # what two sessions have alike before a step between them counts
+CHAT_SINCE = {"Windows PC": "2026-12-15"}       # the short chat is measured in another way there since then
+WITHIN, NEXT, NOT_COUNTED = "in one session", "from one session to the next", "not counted, the widest of its neighbours"
+BESIDE = {"Linux PC": ("Mac", "Windows PC")}    # whose lines of the same processor stand in; elsewhere the other processors of the same devices
+
+
+IN_TWO_STATES = "timed in two states: "      # how_counted of the second kind of line, before the two states
+STATES = ("first pass", "after a start-up run", "new engine in a used process", "after a full pass")      # render_leaderboard.pass_state, by how much had run before
+STATE_ROOM = 1.5       # times the largest move on record: so far a lead has to go beyond it
+
+
+def task_kind(task):
+    return CHAT if task == "short-chat" or "-20x" in task else TEXT
+
+
+def _read(path):
+    with open(path, newline="", encoding="utf-8") as fh:
+        return list(csv.DictReader(fh, delimiter="\t"))
+
+
+@functools.lru_cache(maxsize=None)
+def lines(path=WIDTHS_TSV):
+    """{(kind of device, processor, number, task): its line of the file}, the widths alone"""
+    return {(r["device_kind"], r["processor"], r["number"], r["task"]): r for r in _read(path) if not r["how_counted"].startswith(IN_TWO_STATES)}
+
+
+@functools.lru_cache(maxsize=None)
+def state_lines(path=WIDTHS_TSV):
+    """{(device, processor, runtime, number, task, the earlier state, the later one): its line of the file}"""
+    return {(r["measured_on"], r["processor"], r["runtimes"], r["number"], r["task"], *r["how_counted"][len(IN_TWO_STATES):].split(", ")): r
+            for r in _read(path) if r["how_counted"].startswith(IN_TWO_STATES)}
+
+
+def state_line(platform, device, arm, metric, task, earlier, later):
+    """The line for a lead between two numbers of which the one of this arm (runtime of device-runs.csv) was timed in the earlier of two states; None = nobody timed
+    a file of that runtime both ways for this task and number on this device."""
+    from changed import runtime
+    from render_leaderboard import place
+    return state_lines().get((device_name(device), place(platform, arm), runtime(arm) or arm, NUMBER[metric], task, earlier, later))
+
+
+def device_name(device):
+    """The name of a device in this file."""
+    return next((words for begins, words in DEVICES if device.startswith(begins)), device)
+
+
+def line(platform, runtime, metric, task=""):
+    place = runtime
+    if runtime not in PLACES:
+        from changed import processor
+        place = processor(platform, runtime)
+    at = [(KIND.get(platform, platform), p, NUMBER[metric], task_kind(task)) for p in (place, place.split()[-1])]       # an integrated GPU has the line of the GPU
+    return next((lines()[k] for k in at if k in lines()), None)
+
+
+def width(platform, runtime, metric, task=""):
+    """The width in percent. platform, metric and task as device-runs.csv writes them; without a task, that of a text of 1,000 tokens and more."""
+    found = line(platform, runtime, metric, task)
+    return float(found["width_percent"]) if found else ELSEWHERE
+
+
+def said(platform, runtime, metric, task=""):
+    """The width in words, with what a page has to add where nobody has measured it."""
+    found = line(platform, runtime, metric, task)
+    return f"{width(platform, runtime, metric, task):g} %" + ("" if found and int(found["sets"]) else ", not measured yet")
+
+
+# ---------------------------------------------------------------- the count
+
+def apart(a, b):
+    return (max(a, b) / min(a, b) - 1) * 100
+
+
+def move(values):
+    """How far one half of the launches lies from the other, in percent."""
+    return apart(statistics.median(values[::2]), statistics.median(values[1::2]))
+
+
+def one_in_twenty(moves):
+    """The smallest multiple of 5 % that at most one move in twenty lies past; "" without moves."""
+    if not moves:
+        return ""
+    percent = 5
+    while sum(m > percent for m in moves) > len(moves) // 20:
+        percent += 5
+    return percent
+
+
+def launches(rows):
+    """The passes of each launch, in time order. On a Mac, an iPhone and Linux a cold pass begins a launch, or every pass is one where the program is started
+    anew for each. On a PC the passes of a launch have one start time. On Android each pass has a record of its own, <name>_iter<n>, and those of one launch
+    have one name."""
+    out, began = [], None
+    for r in sorted(rows, key=lambda r: (r["timestamp"], int(r.get("launch_pass") or 0))):
+        when = (r["source"], r["timestamp"])
+        if r["platform"] in ("mac", "ios", "linux") and not r["runtime"].startswith("executorch"):
+            new = began is None or r["cold_run"] == "True"
+        elif r["platform"] == "android" and re.search(r"_iter\d+", r["source"]):
+            when = re.sub(r"_iter\d+", "", r["source"])
+            new = when != began
+        else:
+            new = when != began
+        if new:
+            out.append([])
+        out[-1].append(r)
+        began = when
+    return out
+
+
+def numbers(at, rows):
+    """(what the page's number is the speed of, the three numbers) of these rows, as the pages read them."""
+    import regression_watch as watch
+    from render_leaderboard import arm_row
+    a = arm_row(rows)
+    regime, decode, _, _ = watch.headline(at["platform"], at["task"], a)
+    return regime, {"decode_tps": decode, "prefill_tps": a["prefill"], "ttft_ms": a["ttft"]}
+
+
+def left_out(root=ROOT):
+    """(campaign, runtime or processor) of the sessions that count nowhere: something else took the computer, or it was a check; "*" = all of the campaign."""
+    out = set()
+    for name, column in (("conditions-left-out.tsv", "runtime"), ("disturbed-runs.tsv", "place")):
+        with open(os.path.join(root, "devices", name), newline="", encoding="utf-8") as fh:
+            out |= {(r["campaign"], r[column]) for r in csv.DictReader(fh, delimiter="\t") if r.get("number", "all") == "all"}
+    return out
+
+
+def sets(rows, without=frozenset()):
+    """One dict for each number of each set of four launches or more, and for each step of the short chat from one session to the next. without: left_out()."""
+    from changed import processor, runtime
+    groups, days = collections.defaultdict(list), collections.defaultdict(list)
+    for r in rows:
+        name = os.path.basename(r["campaign"])
+        if r["timestamp"] and r["engine_version"] and not without & {(name, "*"), (name, r["runtime"]), (name, processor(r["platform"], r["runtime"]))}:
+            groups[tuple(r[k] or "" for k in SET)].append(r)
+    for key, some in groups.items():
+        at = dict(zip(SET, key))
+        kind, place, task = KIND.get(at["platform"], at["platform"]), processor(at["platform"], at["runtime"]), task_kind(at["task"])
+        day = min(r["timestamp"] for r in some)[:10]
+        one = {"device_kind": kind, "processor": place, "task": task, "runtime": runtime(at["runtime"]) or at["runtime"], "file": at["model_file"].split("/")[-1], "day": day,
+               "device": device_name(at["device"])}
+        if task == CHAT and day >= NEXT_SINCE:
+            days[key[:-1] + tuple(" / ".join(sorted({r.get(k) or "" for r in some})) for k in WAY)].append((day, numbers(at, some)[1], one))
+        if task == CHAT and day < CHAT_SINCE.get(kind, ""):
+            continue
+        started = launches([dict(r, first_ever="") for r in some] if (kind, place) in WITH_THE_BUILDER else some)
+        if len(started) < 4:
+            continue
+        regime, values = numbers(at, some)[0], collections.defaultdict(list)
+        for passes in started:
+            same, got = numbers(at, passes)
+            if same == regime:
+                for metric, value in got.items():
+                    if value:
+                        values[metric].append(float(value))
+        for metric, vs in values.items():
+            if len(vs) >= 4:
+                yield {**one, "how": WITHIN, "number": NUMBER[metric], "move": round(move(vs), 1),
+                       "launches": " against ".join(", ".join(f"{v:.4g}" for v in half) for half in (vs[::2], vs[1::2]))}
+    for some in days.values():
+        some.sort(key=lambda x: x[0])
+        for metric, name in NUMBER.items():
+            shown = [(day, float(got[metric]), one) for day, got, one in some if got[metric]]
+            for (day, a, _), (then, b, one) in zip(shown, shown[1:]):
+                if day != then:
+                    yield {**one, "how": NEXT, "number": name, "move": round(apart(a, b), 1), "launches": f"{a:.4g} on {day}, then {b:.4g}"}
+
+
+def beside(key, table):
+    """The width of a place that nobody has counted: the widest of its neighbours' under OWN, which are the other processors of the same devices or
+    the same processor of the devices that BESIDE names. table: {key: line}."""
+    kind, place, number, task = key
+    near = [(k, place) for k in BESIDE[kind]] if kind in BESIDE else [(kind, p) for p in PLACES if p != place]
+    return max(float(at["width_percent"]) for k, p in near if (at := table.get((k, p, number, task))) and float(at["width_percent"]) < OWN)
+
+
+def counted(found, old):
+    """The lines of the file with their counts made anew from the sets; the widths of `old`."""
+    for key, was in old.items():
+        mine = [x for x in found if (x["device_kind"], x["processor"], x["number"], x["task"]) == key]
+        some = [x for x in mine if x["how"] == WITHIN]
+        if len(some) < FEWEST:
+            some = [x for x in mine if x["how"] == NEXT]
+            some = some if len(some) >= FEWEST else []
+        top = max(some, key=lambda x: (x["move"], x["day"], x["file"]), default={})
+        how = some[0]["how"] if some else NOT_COUNTED
+        yield {**{k: was[k] for k in ("device_kind", "processor", "number", "task", "width_percent")}, "sets": len(some), "sets_past_the_width": sum(x["move"] > float(was["width_percent"]) for x in some),
+               "how_counted": how, "one_in_twenty_lies_past_percent": one_in_twenty([x["move"] for x in some]), "measured_on": ", ".join(sorted({x["device"] for x in some})),
+               "with_the_launch_that_built_the_cache": "yes" if how == WITHIN and key[:2] in WITH_THE_BUILDER else "",
+               "runtimes": ", ".join(sorted({x["runtime"] for x in some})), "model_files": len({x["file"] for x in some}), "days": len({x["day"] for x in some}), "largest_percent": top.get("move", ""),
+               **{f"largest_{k}": top.get(k, "") for k in ("file", "device", "day", "launches")}, "note": was.get("note") or ""}
+
+
+def state_moves(rows, without=frozenset()):
+    """One dict for each move of one number between two states: one program, version, file, task and context on one device, measured in the same way but for the
+    state, in two sets of runs or in one whose launches made both kinds of passes. Each set gives the number the tables show and the other pass where its launches
+    made one. without: left_out()."""
+    import render_leaderboard as board
+    from changed import runtime
+    alike, groups = tuple(k for k in (*SET, *WAY) if k not in ("campaign", "harness_stamp")), collections.defaultdict(lambda: collections.defaultdict(list))
+    for r in rows:
+        name = os.path.basename(r["campaign"])
+        if r["timestamp"] and r["engine_version"] and not without & {(name, "*"), (name, r["runtime"]), (name, board.place(r["platform"], r["runtime"]))}:
+            groups[tuple(r.get(k) or "" for k in alike)][name].append(r)
+    for key, campaigns in groups.items():
+        at, timed = dict(zip(alike, key)), []
+        plat, arm, task = at["platform"], at["runtime"], at["task"]
+        for name, some in campaigns.items():
+            day, a = min(r["timestamp"] for r in some)[:10], board.arm_row(some)
+            timed.append((board.headline_state(plat, task, a), day, name, {m: board.ordered_number(plat, task, (arm, a), m) for m in NUMBER}))
+            warm = board._reads_warm(plat, task, a)
+            if warm and any(r["cold_run"] == "True" for r in some):
+                a = board.arm_row(some, first=True)
+                timed.append((a["cold_state"], day, name, {"decode_tps": a["cold_median"], "prefill_tps": a["prefill_ordered"], "ttft_ms": a["ttft"]}))
+            elif not warm and any(r["cold_run"] == "False" for r in some):
+                a = board.arm_row(some, later=True)
+                timed.append((a["warm_state"], day, name, {"decode_tps": a["warm"], "prefill_tps": a["prefill_ordered"], "ttft_ms": a["ttft"]}))
+        timed = sorted((x for x in timed if x[0] in STATES), key=lambda x: (STATES.index(x[0]), *x[1:3]))
+        for (one, _, name, before), (other, day, its, after) in itertools.combinations(timed, 2):
+            for metric, number in NUMBER.items() if one != other else ():
+                if before[metric] and after[metric]:
+                    yield {"device_kind": KIND.get(plat, plat), "processor": board.place(plat, arm), "number": number, "task": task, "states": f"{one}, {other}", "device": device_name(at["device"]),
+                           "runtime": runtime(arm) or arm, "file": at["model_file"].split("/")[-1], "day": day, "move": apart(before[metric], after[metric]),
+                           "launches": " against ".join(f"{v:.{0 if v >= 1000 else 1 if v >= 10 else 2}f} in {where}" for v, where in ((before[metric], name), (after[metric], its)))}
+
+
+def states_counted(moves):
+    """The lines of the file for two numbers of two states, with the largest move and its line written to one decimal."""
+    groups = collections.defaultdict(list)
+    for x in moves:
+        groups[x["device_kind"], x["device"], x["processor"], x["runtime"], x["task"], x["states"], x["number"]].append(x)
+    for (kind, device, place, name, task, states, number), some in sorted(groups.items()):
+        top = max(some, key=lambda x: (x["move"], x["day"], x["file"], x["launches"]))
+        yield {"device_kind": kind, "processor": place, "number": number, "task": task, "width_percent": f"{STATE_ROOM * top['move']:.1f}", "sets": len(some), "sets_past_the_width": 0,
+               "how_counted": IN_TWO_STATES + states, "measured_on": device, "runtimes": name, "model_files": len({x["file"] for x in some}), "days": len({x["day"] for x in some}),
+               "largest_percent": f"{top['move']:.1f}", **{f"largest_{k}": top[k] for k in ("file", "device", "day", "launches")}}
+
+
+def main(argv=None):
+    with open(os.path.join(ROOT, "results", "summary", "device-runs.csv"), newline="", encoding="utf-8") as fh:
+        every = list(csv.DictReader(fh))
+    moves = list(state_moves(every, left_out()))
+    rows = ([dict(x, move=f"{x['move']:.1f}") for x in moves] if "--moves" in (sys.argv[1:] if argv is None else argv)
+            else [*counted(list(sets(every, left_out())), lines()), *states_counted(moves)])
+    out = csv.DictWriter(sys.stdout, fieldnames=list(rows[0]), delimiter="\t", lineterminator="\n", restval="")
+    out.writeheader()
+    out.writerows(rows)
+
+
+if __name__ == "__main__":
+    main()

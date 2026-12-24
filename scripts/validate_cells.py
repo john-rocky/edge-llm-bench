@@ -79,6 +79,8 @@ NATIVE_TASK = re.compile(r"^native-benchmark-\d+x\d+$")
 # duration is part of the task id, like the long-context sweep variants.
 ENDURANCE_TASK = re.compile(r"^endurance-chat-\d+m$")
 # b13368-snapdragon: llama.cpp's build for the GPU, as its records name it; own-: a build that is no release
+# engine-build= of a mac litert-lm GPU row: LiteRT-LM's library built from that release's source with the Metal backend
+METAL_BUILD = re.compile(r"v\d+(\.\d+)+-metal")
 BESIDE_TAG = re.compile(r"^(v?\d+(\.\d+)+|b\d+(-snapdragon)?|own-[a-z0-9][a-z0-9._-]*)$")
 
 
@@ -197,9 +199,13 @@ STR_KEYS = {"exclude", "exclude-on", "file", "backend", "recipe", "thinking", "e
             # regime=warm: an android / windows litert-lm native-benchmark-<P>x<D> row on cpu / gpu measured after a
             # warmup iteration in the same process (android/bench/run_cell.py --regime warm,
             # --num_iterations=2, the record from iteration 2); cold = the default, every row before it
-            "regime"}
+            "regime",
+            # engine=package: a windows litert-lm row on cpu / gpu runs Google's own wheel, not the program built by
+            # windows/build_litert_lm.ps1 (scripts/windows_package.py); same arm, a capture file of its own
+            "engine"}
 OUTPUT_CAPS = {"engine", "drain"}
 REGIMES = {"cold", "warm"}
+ENGINES = {"package"}
 # adapter=igpu: the integrated GPU, reached through Windows' per-app graphics preference GpuPreference=1;
 # on the tool's exe: LiteRT-LM's WebGPU path picks the discrete GPU by a power preference and no flag of the
 # tool moves it (windows/README.md "Two GPUs")
@@ -236,7 +242,7 @@ ORTGENAI_BACKENDS = {"mac": {"cpu", "webgpu"}, "android": {"cpu"}, "ios": {"cpu"
 ORTGENAI_TASKS = {"short-chat", "long-context-1024-gen256"}
 HF_REVISION = re.compile(r"^[0-9a-f]{40}$")
 # mlx-lm: the tasks of v1 and the registries its versions come from (scripts/mlxlm_mac.py)
-MLXLM_TASKS = {"short-chat", "long-context-1024-gen256"}
+MLXLM_TASKS = {"short-chat", "long-context-1024-gen256", "long-context-2048-gen256"}
 LOCK_PATH = os.path.join(ROOT, "environment.lock.json")
 BESIDE_PINS_PATH = os.path.join(ROOT, "ops", "beside-pins.json")
 
@@ -408,10 +414,14 @@ def cell_key(plat, rt, mid, task, opts):
             opts.get("context-tokens", ""), opts.get("file", ""), opts.get("recipe", ""),
             opts.get("thinking", "model-default") if rt == "uzu" else "",
             opts.get("ynnpack", ""), opts.get("adapter", ""),
+            # the release's library and the Metal build of its source are two arms of one model file on a Mac
+            opts.get("engine-build", "") if plat == "mac" else "",
             # a warm row and a cold row of one cell are two cells (run_cell.capture_stem)
             opts.get("regime", "cold"),
             # the two halves of a pair with and without a helper model, and the row without the word (run_cell.arm_name)
             opts.get("drafter", ""),
+            # the maker's package and our own build of one release are two cells of one arm
+            opts.get("engine", ""),
             # a beside= line is another slot of the same cell (the newer release's records)
             opts.get("beside", ""),
             # a thread count that was asked for (another arm)
@@ -486,6 +496,8 @@ def parse_line(line):
                 raise ValueError(f"regime={v!r} (want {'|'.join(sorted(REGIMES))})")
             if k == "drafter" and v not in ("on", "off"):
                 raise ValueError(f"drafter={v!r} (want on|off)")
+            if k == "engine" and v not in ENGINES:
+                raise ValueError(f"engine={v!r} (want {'|'.join(sorted(ENGINES))})")
             if k == "beside" and not BESIDE_TAG.match(v):
                 raise ValueError(f"beside={v!r} (want a release tag: v1.6.0, b13368)")
         else:
@@ -878,6 +890,12 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
                     except ValueError as e:
                         errors.append(f"{where}: beside={opts['beside']}: {e}")
             errors += [f"{where}: {why}" for why in windows_threads(plat, rt, opts)]
+            if opts.get("engine") and not (plat == "windows" and rt == "litert-lm" and opts.get("backend") in CPU_GPU):
+                errors.append(f"{where}: engine=package is a windows litert-lm backend=cpu|gpu row's word only "
+                              "(scripts/windows_package.py)")
+            elif opts.get("engine") and NATIVE_TASK.match(task) and opts.get("regime") != "warm":
+                errors.append(f"{where}: a native-benchmark row with engine=package needs regime=warm "
+                              "(its launches make several passes in one process)")
             if opts.get("adapter") and plat != "windows":
                 errors.append(f"{where}: adapter= is a windows litert-lm backend=gpu row's word only "
                               "(scripts/run_windows_matrix.py ADAPTERS)")
@@ -962,10 +980,18 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
                               "onnxruntime-genai one (model_benchmark -w 1); llama-bench is warm by itself, the NPU build has "
                               "no such form")
             # executorch: the build label names the runner dirs (executorch-<label>[-<backend>]/)
-            if opts.get("engine-build") and not (
+            # mac litert-lm: v0.21.0-metal = the library built from that release's source with the Metal backend; the runner measures the
+            # row only with a program that has it (scripts/mac_program.py litert_build), and its records are the arm litert-lm-metal
+            metal = plat == "mac" and rt == "litert-lm" and METAL_BUILD.fullmatch(opts.get("engine-build", ""))
+            if metal and (opts.get("backend", "gpu") != "gpu" or "ynnpack" in opts or "beside" in opts
+                          or task.startswith(("asr-", "vl-", "tts-"))):
+                errors.append(f"{where}: engine-build={opts['engine-build']} is a Mac GPU row of a text or protocol task, "
+                              "without ynnpack= and beside=")
+            if opts.get("engine-build") and not metal and not (
                     plat == "android" and rt in ("llama.cpp", "litert-lm", "executorch")):
                 errors.append(f"{where}: engine-build= is read for android llama.cpp, litert-lm and "
-                              "executorch rows only (android/bench/run_cell.py --engine-build)")
+                              "executorch rows only (android/bench/run_cell.py --engine-build); "
+                              "a mac litert-lm GPU row takes <release>-metal")
             if opts.get("ynnpack") and not (plat == "android" and rt == "litert-lm"):
                 # mac: a litert-lm backend=cpu row (bench_matrix_mac.sh -> yardstick
                 # --litert-ynnpack on; a yardstick built with YS_SWIFT_CONDITIONS=LITERTLM_YNNPACK

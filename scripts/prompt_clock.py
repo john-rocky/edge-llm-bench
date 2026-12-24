@@ -5,7 +5,11 @@ reports. Which clock stops where, with the lines of the source: methodology/meas
 LiteRT-LM leaves the last prompt token to the first step of the reply and stops its prompt clock before it, so its own rate
 is too high beside the others by that step: about 1 % on a phone's CPU and a prompt of 1,000 tokens, up to a third on its
 GPU in a new process, where the first step also sets the sampler up. The step comes from the records, in this order:
-  1. the run's own pass has it measured (first_step_ms: this pass, whichever it is);
+  1. the run's own pass has it measured (first_step_in_reply_ms: this pass, whichever it is), without the work that lies between the
+     prompt's clock and the reply's. That work is no reading of the prompt: LiteRT-LM copies a recurrent model's state there for a
+     later message (runtime/conversation/conversation.cc:1295-1302). The time to the
+     first token holds it, the prompt speed does not. Where the log cannot part the two, the step is an average one and the speed an
+     estimate (_step);
   2. the median of the measured steps of the same device, runtime, model file, engine version and task, in the same state;
   3. nobody measured it. The speed is then an estimate with an average reply step, and it is a span: at most the engine's own
      rate, at least the rate with the longest first step the records allow. That is the run's own upper bound (first_step_max_ms,
@@ -14,6 +18,9 @@ GPU in a new process, where the first step also sets the sampler up. The step co
 
 llama.cpp's clock includes the first token. Where a program around it timed the whole request (./bench compare on Linux and Windows), what
 the engine's own times leave of it may belong to the prompt (first_step_max_ms), so the speed is a span too: a few ms wide as a rule.
+
+The time to the first output token is read by the same step (shown_first_token). What LiteRT-LM prints under that name is no time: it
+adds one average reply step to the prompt's time (runtime/engine/io_types.cc GetTimeToFirstToken, v0.16.0 to v0.21.0).
 """
 import collections
 import math
@@ -28,7 +35,7 @@ AT_THE_FIRST_TOKEN = {
     "android": ("llama.cpp", "executorch", "onnxruntime-genai"),
     "windows": ("llama.cpp",),
     "linux": ("llama.cpp",),
-    "mac": ("llama.cpp", "mlx-swift", "core-ai", "executorch", "onnxruntime-genai"),
+    "mac": ("llama.cpp", "mlx-swift", "mlx-lm", "core-ai", "executorch", "onnxruntime-genai"),
     "ios": ("llama.cpp", "mlx-swift", "core-ai", "executorch", "onnxruntime-genai"),
 }
 # The clock of the test app (Mac, iPhone) beside the engine's own. TEXT_STEPS: so many reply steps the first text of a long text may come after
@@ -42,12 +49,15 @@ UNKNOWN_CLOCK = "it is not known where this runtime's prompt clock stops"
 NO_COUNT = "a LiteRT-LM run does not say how many tokens its prompt had"
 LONGER_REQUEST = "llama.cpp's request took longer than its own times for the prompt and the reply"
 NO_STEP = "LiteRT-LM's first output token was not timed, and nothing on record says how long it took"
+NO_START = "this runtime's own clock starts after the question was handed over, and nothing on record says how long after"
+NOT_TIMED = "LiteRT-LM's first output token was not timed"
+NOT_PARTED = "LiteRT-LM's log does not say how long its first reply step alone took"
 
 
-class Speed(collections.namedtuple("Speed", "least value most engines why open", defaults=("", "LiteRT-LM's first output token was not timed"))):
+class Speed(collections.namedtuple("Speed", "least value most engines why", defaults=("",))):
     """One run's prompt speed in tokens a second, the least and the most it may truly be (all three the same where the first output
-    token was timed), and the rate its engine reports. None in the first three = no speed that may be held against another, and
-    why. open: why the least and the most are not the same."""
+    token was timed), and the rate its engine reports. None in the first three = no speed that may be held against another. why:
+    why there is none, or why it is an estimate."""
 
 
 def latest_first_text(prompt, rate):
@@ -83,21 +93,214 @@ def own_bound(r):
     return _number(first - tokens / rate * 1e3) if first and rate and tokens else None
 
 
+class FirstToken(collections.namedtuple("FirstToken", "least value most")):
+    """One run's time to the first output token in ms, the least and the most it may truly be: all three the same where a clock
+    stopped at it. most None = nothing on record says how late it can be."""
+
+    @property
+    def timed(self):
+        return self.least == self.value == self.most
+
+
+TIMED, ESTIMATE = "timed", "estimate"       # summary column ttft_how
+
+
+def _by_a_clock(r):
+    """Is ttft_ms of the run a time that a clock read? Of LiteRT-LM's only where our own program timed the first text: the text
+    tasks on the Mac and the iPhone, and the endurance runs. All others hold the engine's sum (3,300 of 3,300 Android rows,
+    all Windows rows and every forced run on the Mac and the iPhone, to 2026-12-23)."""
+    return not _is_litert(r) or (r.get("task") or "").startswith("endurance") or r.get("platform") in ("mac", "ios") and not _is_forced(r)
+
+
+def _clock_starts_late(r):
+    """Does the clock of the time to the first token in the run's record start after the question was handed over? Asked on Android, where
+    each engine's own program reads it: ONNX Runtime's starts when the generator is made, that of ExecuTorch's Gemma 4 runner when the
+    question is cut into tokens. A record that says how long that took has it in ttft_before_ms (build_summary.before_its_clock)."""
+    runtime = r.get("runtime") or ""
+    return r.get("platform") == "android" and not _is_litert(r) and (
+        r.get("ttft_before_ms") not in (None, "") or runtime.startswith("onnxruntime-genai")
+        or runtime.startswith("executorch") and "gemma-4" in (r.get("model_id") or "").lower())
+
+
+def shown_first_token(r, steps):
+    """The FirstToken of one summary row whose ttft_ms is the record's own number; None where it has none. steps() -> FirstSteps.
+    It counts from the opening of a new conversation with the question at hand, for every engine: what an engine does before its own
+    clock starts belongs to it (ttft_before_ms). Where a clock started late and the record does not say by how much, the number is an
+    estimate without an upper end.
+    The step of the run's own pass gives a time. Without it the number is an estimate: the prompt's time and the median step of
+    runs that are alike, else the engine's own sum. It lies between the prompt's time and that time with the longest first step the
+    records allow (FirstSteps.longest)."""
+    shown, before = _number(r.get("ttft_ms")), _number(r.get("ttft_before_ms")) or 0
+    if shown and _clock_starts_late(r) and r.get("ttft_before_ms") in (None, ""):
+        return FirstToken(shown, shown, None)
+    if not shown or _by_a_clock(r):
+        return shown and FirstToken(*[shown + before] * 3)
+    rate, tokens, own = (_number(r.get(k)) for k in ("prefill_tps", "prompt_tokens", "first_step_ms"))
+    if not (rate and tokens):
+        return FirstToken(0, shown, None)
+    prompt = tokens / rate * 1e3
+    if own:
+        return FirstToken(*[before + prompt + own] * 3)
+    alike, longest = steps().median(r), own_bound(r) or steps().longest(r)
+    value = prompt + alike if alike else shown
+    return FirstToken(min(prompt, value), value, max(before + prompt + longest, value) if longest else None)
+
+
+def first_token_columns(r, steps):
+    """What the summary holds of a row's time to the first token: ttft_ms becomes the FirstToken's value, ttft_how says whether a
+    clock read it, and where it is an estimate the two ends stand beside it (no upper end = not known). ttft_engine_ms keeps
+    the record's own number where it was the engine's sum, or read by a clock that started late."""
+    got = shown_first_token(r, steps)
+    if not got:
+        return {}
+    keep = {} if _by_a_clock(r) and not _clock_starts_late(r) else {"ttft_ms": r["ttft_ms"] if got.value == _number(r["ttft_ms"]) else round(got.value, 3),
+                                         "ttft_engine_ms": r["ttft_ms"]}
+    if got.timed:
+        return {**keep, "ttft_how": TIMED}
+    return {**keep, "ttft_how": ESTIMATE, "ttft_least_ms": round(got.least, 3), "ttft_most_ms": "" if got.most is None else round(got.most, 3)}
+
+
+def reply_speed(r, steps):
+    """The reply speed of one summary row as (least, value, most): the steps after the first output token over the time of those steps.
+    None without a rate. A runtime whose record counts the steps keeps its rate, and one that counts the first token too has the
+    right one in reply_tps already (build_summary.reply_counts_first_token).
+    LiteRT-LM's reply clock starts before the first token: N tokens in N steps, the first of them with the sampler's set-up in a new
+    process on a phone's GPU. That step is taken out: the part of it that is sure to lie inside the clock (_inside) gives the value, the
+    whole step the most, because the log does not say how much of the rest came after the reply. In the text tasks on the Mac and the
+    iPhone our program timed the texts of every runtime alike, from the first to the last, and the steps between them give the number
+    (build_summary.reply_by_our_clock). Where nobody timed the step, the engine's own rate is the value, which is right for a first
+    step as long as the others; the least is for one that took no time, the most for the longest on record (0 = not known)."""
+    rate, right, tokens = (_number(r.get(k)) for k in ("decode_tps", "reply_tps", "gen_tokens"))
+    if not rate:
+        return None
+    ends = [_number(r.get(k)) for k in ("reply_least_tps", "reply_most_tps")]
+    if right and all(ends):
+        return ends[0], right, ends[1]
+    if right or not _is_litert(r) or (r.get("task") or "").startswith("endurance") or not tokens or tokens < 2:
+        return (right or rate,) * 3
+    clock = tokens / rate * 1e3
+
+    def without(ms):
+        return (tokens - 1) / (clock - ms) * 1e3 if ms < clock else 0
+    inside, whole = _inside(r), _number(r.get("first_step_ms"))
+    if whole:
+        least = without(inside) if inside else min(rate, without(whole) or rate)
+        return least, least if inside else rate, max(without(whole), least)
+    longest = own_bound(r) or steps().longest(r)
+    return without(0), rate, max(without(longest), rate) if longest else 0
+
+
+def reply_columns(r, steps):
+    """What the summary holds of a row's reply speed (reply_speed)."""
+    got = reply_speed(r, steps)
+    if not got:
+        return {}
+    least, value, most = (round(v, 6) for v in got)
+    return {"reply_tps": value, **({} if least == value == most else {"reply_least_tps": least, "reply_most_tps": most or ""})}
+
+
+ENGINE_REPLY = "decode_engine_tps"      # in a row of one_clock: the reply speed that the engine itself reported
+EARLY_CLOCK = 0.995                     # a reply clock below this part of our program's own started before the first token
+
+
+def one_clock(r):
+    """A summary row of the Mac or an iPhone with the reply speed of reply_speed as its decode_tps, for every runtime, and the engine's own as ENGINE_REPLY. The tables and the
+    orders read it so (render_leaderboard.arm_row). Any other row comes back itself, and so does a row that was read so before. Android and Windows still show the engines' numbers.
+    llama.cpp up to b12359 keeps its own there: its reply clock starts well before the first token (up to 14 % under our program's clock of the same run), so one token less
+    does not make it the same clock."""
+    right, wall = _number(r.get("reply_tps")), _number(r.get("decode_tps_wall"))
+    if r.get("platform") not in ("mac", "ios") or not right or not _number(r.get("decode_tps")) or r.get(ENGINE_REPLY) or (
+            wall and (r.get("runtime") or "").startswith("llama.cpp") and right < EARLY_CLOCK * wall):
+        return r
+    return dict(r, decode_tps=r["reply_tps"], **{ENGINE_REPLY: r["decode_tps"]})
+
+
+def engine_sum(r):
+    """The time to the first token that the engine itself printed for a summary row, where the table shows another one: LiteRT-LM computes it,
+    and some clocks start late. None where the two are one. A row without a word in ttft_how is from before they were parted: its ttft_ms
+    holds the printed number."""
+    return _number(r.get("ttft_engine_ms") if r.get("ttft_how") else None if _by_a_clock(r) and not _clock_starts_late(r) else r.get("ttft_ms"))
+
+
+def by_the_engine(r):
+    """A summary row with the time to the first token its record holds. For two versions of one engine: LiteRT-LM's first step is on
+    record from v0.21.0 on, so the measured time beside an older version's sum would show a change that nobody measured."""
+    return dict(r, ttft_ms=r["ttft_engine_ms"]) if r.get("ttft_engine_ms") else r
+
+
+def estimate_words(rows):
+    """What stands behind the time to the first token of a number's runs: "" where a clock read every one, else "estimate" with the medians
+    of the least and the most it may be. One run without an upper end leaves the number without one."""
+    runs = [r for r in rows if _number(r.get("ttft_ms"))]
+    if not any(r.get("ttft_how") == ESTIMATE for r in runs):
+        return ""
+    ends = [[_number(r.get(key)) or without if r["ttft_how"] == ESTIMATE else _number(r["ttft_ms"]) for r in runs]
+            for key, without in (("ttft_least_ms", 0), ("ttft_most_ms", math.inf))]
+    least, most = statistics.median(ends[0]), math.inf if math.inf in ends[1] else statistics.median(ends[1])
+    return f"estimate, {least:,.0f} to {most:,.0f} ms" if most < math.inf else f"estimate, {least:,.0f} ms or more"
+
+
+def _inside(r):
+    """The part of the run's first step that is sure to lie in its reply's clock, in ms. It comes out short after a reply that held a thinking
+    part: the engine then copies the model's state back and reads the reply again without that part (conversation.cc:1151-1160, 1624),
+    before the log line the clocks are parted by. A second prompt turn in the log shows that it did, but not how long the copy took.
+    None where the log has no such part, or one of less than half an average reply step, which is no step any more."""
+    inside, rate = _number(r.get("first_step_in_reply_ms")), _number(r.get("decode_tps"))
+    return inside if inside and (not rate or inside >= 500 / rate) else None
+
+
+def _step(r):
+    """The run's own first step in ms as (the least, the value, the most); None where its pass has none on record. All three are the part in
+    the reply's clock, or the whole where the log has no such part. Where too little of it is left (_inside), the value is an average
+    reply step, between what is left and the whole. The log's times are right to 5 ms, so the whole of a short step may read less than the
+    average."""
+    whole, inside, rate = _number(r.get("first_step_ms")), _inside(r), _number(r.get("decode_tps"))
+    if not whole or inside or not rate or r.get("first_step_in_reply_ms") in (None, ""):
+        return whole and (inside or whole,) * 3
+    average = 1e3 / rate
+    return _number(r["first_step_in_reply_ms"]) or 0, average, max(whole, average)
+
+
+COPIED_STATE = ("qwen3.5", "lfm3")     # models with a recurrent state
+
+
+def generator_words(rows):
+    """What a reader has to know of ONNX Runtime's time to the first token on Android: how long it is where a program makes the generator
+    earlier (it sets the room for the context aside), and what is not in it."""
+    own = [float(r["ttft_engine_ms"]) for r in rows if (r.get("runtime") or "").startswith("onnxruntime-genai") and r.get("platform") == "android"
+           and r.get("ttft_before_ms") not in (None, "") and _number(r.get("ttft_engine_ms"))]
+    return (f"an app can make ONNX Runtime's generator before the question arrives, then it is {statistics.median(own):,.0f} ms; without the time to "
+            "cut the question into tokens") if own else ""
+
+
+def state_copy_words(rows):
+    """How much of LiteRT-LM's time to the first token goes into a copy of the model's state for a later message (conversation.cc:1295-1302),
+    where it is 20 ms or more: phones' GPUs. It is the engine's default and a person waits for it, so it stays in the time. "Up to":
+    the copy back after a reply with a thinking part is in the figure too (_inside)."""
+    copies = [_number(r["first_step_ms"]) - _step(r)[0] for r in rows if _is_litert(r) and _step(r) and r.get("first_step_in_reply_ms") not in (None, "")
+              and any(name in (r.get("model_id") or "").lower() for name in COPIED_STATE)]
+    ms = statistics.median(copies) if copies else 0
+    return f"up to {ms:,.0f} ms of it copy the model's state for a later message" if ms >= 20 else ""
+
+
 class FirstSteps:
     """What the rows of the summary hold about LiteRT-LM's first step, for the runs whose own pass was not timed.
     state(row): what the engine had done before the pass; model(model_id): one name for all files of a model."""
 
     def __init__(self, rows, state, model):
         self._state, self._model = state, model
-        steps, self._longest = collections.defaultdict(list), collections.defaultdict(float)
+        steps, alone, self._longest = collections.defaultdict(list), collections.defaultdict(list), collections.defaultdict(float)
         for r in filter(_is_litert, rows):
             step, bound = _number(r.get("first_step_ms")), own_bound(r)
             if step:
                 steps[self._alike(r)].append(step)
+                least, _, most = _step(r)
+                if least == most:       # an estimate is no measured step for the others
+                    alone[self._alike(r)].append(least)
             if step or bound:
                 for place in self._places(r, state(r)) + ([] if _is_forced(r) else self._places(r, None)):
                     self._longest[place] = max(self._longest[place], step or bound)
-        self._median = {k: statistics.median(v) for k, v in steps.items()}
+        self._median, self._alone = ({k: statistics.median(v) for k, v in found.items()} for found in (steps, alone))
 
     def _alike(self, r):
         return tuple(r.get(k) for k in ("device", "runtime", "model_file", "engine_version", "task")) + (self._state(r),)
@@ -106,9 +309,9 @@ class FirstSteps:
         """The keys of a longest step: the engine's own version first, then any (None). The state None = any pass of the text tasks."""
         return [(r.get("device"), r["runtime"], self._model(r.get("model_id") or ""), state, v) for v in (r.get("engine_version"), None)]
 
-    def median(self, r):
-        """The median measured step of runs like `r`, in ms, or None."""
-        return self._median.get(self._alike(r))
+    def median(self, r, alone=False):
+        """The median measured step of runs like `r`, in ms, or None. alone: without what lies before the reply's clock (_step)."""
+        return (self._alone if alone else self._median).get(self._alike(r))
 
     def longest(self, r):
         """The longest step or bound on record for the device, runtime and model of `r`, in ms, or None. For the first pass of a process:
@@ -139,12 +342,12 @@ def speed(r, steps):
         if not known:
             return none(UNKNOWN_CLOCK)
         beyond = tokens and own_bound(r)
-        return Speed(with_step(beyond) if beyond else rate, rate, rate, rate, "", LONGER_REQUEST)
+        return Speed(with_step(beyond) if beyond else rate, rate, rate, rate, LONGER_REQUEST if beyond else "")
     if not tokens:
         return none(NO_COUNT)
-    step = _number(r.get("first_step_ms")) or steps().median(r)
-    if step:
-        return Speed(*[with_step(step)] * 3, rate)
+    step = _step(r) or (steps().median(r, alone=True),) * 3
+    if step[1]:
+        return Speed(*map(with_step, reversed(step)), rate, "" if step[0] == step[2] else NOT_PARTED)
     own, reply = own_bound(r), _number(r.get("decode_tps"))
     longest = own or steps().longest(r)
     if not longest:
@@ -152,13 +355,19 @@ def speed(r, steps):
     average = 1e3 / reply if reply else longest
     if own:
         average = min(average, own)
-    return Speed(with_step(max(longest, average)), with_step(average), rate, rate)
+    return Speed(with_step(max(longest, average)), with_step(average), rate, rate, NOT_TIMED)
 
 
 def first_token(r, s):
     """(the least, the most) ms from the start of the prompt to the first output token, from the run's Speed `s`, where the time the run
     reports was not measured: a forced pass of LiteRT-LM reports its prompt's time plus an average reply step. (None, None): nobody
-    knows how long the first step took. None where a clock timed it."""
+    knows how long the first step took. None where a clock timed it. A row of the summary says so itself (first_token_columns), and the
+    span that is shown is the one an order has to hold over; the Speed leaves out what lies between the prompt's clock and the reply's."""
+    if r.get("ttft_how") == TIMED:
+        return None
+    if r.get("ttft_how") == ESTIMATE:
+        least, most = _number(r.get("ttft_least_ms")), _number(r.get("ttft_most_ms"))
+        return (least, most) if least and most else (None, None)
     if not (_is_litert(r) and _is_forced(r)) or s is None:
         return None
     return (None, None) if s.value is None else tuple(_number(r["prompt_tokens"]) / v * 1e3 for v in (s.most, s.least))
@@ -172,14 +381,14 @@ def middle(launches):
     return statistics.median(mids), [min(ends), max(ends), sum(map(len, launches))]
 
 
-def first_token_of_runs(launches):
+def first_token_of_runs(launches, runs=()):
     """first_token of a number's runs, launch by launch -> {"ends": (the longest, the shortest), each as `middle` gives it, "words":
-    [what a reader is told]}; ends None where every run was timed (no words), or where one run's time is not known."""
+    [what a reader is told]}; ends None where every run was timed (no words), or where one run's time is not known. runs: their rows."""
     found = [t for launch in launches for t in launch]
     if not found or None in found:
         return {"ends": None, "words": []}
     if (None, None) in found:
-        return {"ends": None, "words": [NO_STEP]}
+        return {"ends": None, "words": [NO_START if runs and not _is_litert(runs[0]) else NO_STEP]}
     least, most = (middle([[t[i] for t in launch] for launch in launches]) for i in (0, 1))
     return {"ends": (most, least), "words": [] if least == most else [
         f"LiteRT-LM's first output token was not timed: its time is an estimate, between {least[0]:,.0f} and {most[0]:,.0f} ms"]}
@@ -195,7 +404,8 @@ def of_runs(launches):
         return {"value": None, "runs": None, "ends": None, "words": why}
     least, value, most, engines = (middle([[s[i] for s in launch] for launch in launches]) for i in range(4))
     words = []
-    if any(s.least < s.most for s in speeds):
-        words = [f"{speeds[0].open}: its prompt speed is an estimate, "
+    if any(s.least < s.most for s in speeds) and f"{least[0]:,.1f}" != f"{most[0]:,.1f}":   # one open launch of three may leave the middle where it is
+        reason = "; ".join(dict.fromkeys(s.why for s in speeds if s.least < s.most))
+        words = [f"{reason}: its prompt speed is an estimate, "
                  f"between {least[0]:,.1f} and {most[0]:,.1f} tok/s"]
     return {"value": value[0], "runs": value[1], "ends": (least, most, engines), "words": words}

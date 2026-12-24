@@ -12,7 +12,8 @@ Hub files are read by HTTP range requests (scripts/model_bits.py), without a ful
     limit      the most tokens (prompt and answer together) the file can be asked to hold
     form       fixed: the cache has the length it was exported with, whatever --max_num_tokens asks for
                sized at load: the length is a prime placeholder (32771) or an open dimension, and LiteRT-LM
-               puts --max_num_tokens there (magic_number_configs_helper.cc: a prime of 11 or more)
+               puts --max_num_tokens there (magic_number_configs_helper.cc: a prime of 11 or more). So is a cache in
+               blocks whose number is such a prime, since v0.21
     default    the file's own max_num_tokens, used when the command names no length
     prefill    the prompt lengths its prefill signatures take; a longer prompt runs as several of them
     kv         the bytes one token of context takes at the types the file states (a GPU may store it narrower)
@@ -122,7 +123,9 @@ def summary(raw: dict) -> dict:
     opened = raw["open_mask"] or any(-1 in o for _, _, o, _ in raw["kv"])
     if not length and not opened:
         length = max((d for _, s, _, _ in raw["kv"] for d in s), default=0)
-    sized = opened or prime(length)
+    # a cache in blocks: where the number of blocks is the prime, LiteRT-LM (since v0.21) resizes it, and the length with it
+    blocks = next((s[1] for n, s, _, _ in raw["kv"] if "idx_block" in n and len(s) > 1 and prime(s[1])), 0)
+    sized = opened or prime(length) or bool(blocks and length % blocks == 0)
     per_token = 0.0
     for name, shape, o, kind in raw["kv"]:
         if length and length in shape:
@@ -167,14 +170,15 @@ def fixed(path) -> int | None:
 
 
 def listed() -> dict:
-    """models/litertlm-context.json: {sha256 of a file: {"tokens": the most it holds, "fixed": was it made for that length}}."""
+    """models/litertlm-context.json: {sha256 of a file: {"tokens": the most it holds, "fixed": was it made for that length}}.
+    "commits": for a name that files of both kinds had, the commits of its repository at which it was this one."""
     return json.loads(TABLE.read_text()) if TABLE.exists() else {}
 
 
 def write(results, shas) -> int:
     """Put what was read into models/litertlm-context.json, by the sha256 the model list has for the file -> how many are new."""
     table = listed()
-    new = {shas[r["file"]]: {"tokens": r["limit"], "fixed": r["form"] == "fixed", "read_from": r["file"]}
+    new = {shas[r["file"]]: {**table.get(shas[r["file"]], {}), "tokens": r["limit"], "fixed": r["form"] == "fixed", "read_from": r["file"]}
            for r in results if "error" not in r and r["file"] in shas}
     TABLE.write_text(json.dumps(dict(sorted({**table, **new}.items())), indent=1) + "\n")
     return len(new.keys() - table.keys())

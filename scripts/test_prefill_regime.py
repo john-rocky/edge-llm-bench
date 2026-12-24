@@ -5,7 +5,8 @@ regimes, a cell can move with the mix of its runs.
 
   python3 scripts/test_prefill_regime.py
 
-Synthetic rows only (no device, no summary, no network)."""
+Synthetic rows, and the cells of the committed summary in PoolsByName (no device, no network)."""
+import collections
 import csv
 import datetime
 import os
@@ -235,6 +236,50 @@ class PrefillRegime(unittest.TestCase):
         self.assertIs(render_dashboard.headline_regime, render_leaderboard.headline_regime)
         self.assertIs(render_dashboard.REGIME, render_leaderboard.REGIME)
         self.assertIs(render_dashboard.PROTOCOL_TASK_PREFIX, render_leaderboard.PROTOCOL_TASK_PREFIX)
+
+
+class PoolsByName(unittest.TestCase):
+    """Whoever shows a number may take the runs behind it from arm_row's own lists, by their names, when it returns. A name that holds the
+    finished number there instead of the runs breaks that."""
+    POOLS = {"warm": "warm", "cold": "cold_median", "prefill": "prefill", "ttft": "ttft", "mem": "mem", "mem_peak": "mem_peak"}
+
+    def read(self, rows):
+        """-> (arm_row's result, its lists by name)."""
+        kept = {}
+
+        def at_return(frame, event, _):
+            if event == "return" and frame.f_code is arm_row.__code__:
+                kept.update({name: frame.f_locals.get(name) for name in self.POOLS})
+
+        before = sys.getprofile()
+        sys.setprofile(at_return)
+        try:
+            return arm_row(rows), kept
+        finally:
+            sys.setprofile(before)
+
+    def test_two_launches_leave_the_runs_of_both(self):
+        rows = [row(p, i % 4 == 0, platform="mac", task="short-chat", minute=i, ttft=t)
+                for i, (p, t) in enumerate([(50.0, 90), (300.0, 31), (310.0, 33), (320.0, 32),
+                                            (55.0, 95), (330.0, 41), (340.0, 45), (350.0, 42)])]
+        a, pools = self.read(rows)
+        self.assertEqual(pools["ttft"], [31, 33, 32, 41, 45, 42])
+        self.assertEqual(pools["prefill"], [300, 310, 320, 330, 340, 350])
+        self.assertEqual(a["ttft"], 37)          # the middle one of 32 and 42, the launches' own numbers
+
+    def test_every_cell_of_the_table_has_lists(self):
+        cells = collections.defaultdict(list)
+        for r in render_leaderboard.load("device-runs.csv"):
+            cells[tuple(r[k] for k in ("device", "runtime", "model_id", "task", "context_tokens"))].append(r)
+        self.assertGreater(len(cells), 100)
+        for cell, rows in cells.items():
+            a, pools = self.read(rows)
+            for name, number in self.POOLS.items():
+                runs = pools[name]
+                self.assertIsInstance(runs, list, (cell, name))
+                self.assertTrue(all(isinstance(v, float) for v in runs), (cell, name))
+                if a[number] is not None:
+                    self.assertTrue(runs and min(runs) <= a[number] <= max(runs), (cell, name, a[number], runs))
 
 
 if __name__ == "__main__":

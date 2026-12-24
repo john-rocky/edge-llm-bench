@@ -23,6 +23,8 @@ import time
 
 import rows as rows_mod
 from rows import ROOT, CannotProfile
+from bench_common import build_words
+from build_summary import record_arm
 
 PARANOID = "/proc/sys/kernel/perf_event_paranoid"
 MATRIX = os.path.join(ROOT, "scripts", "bench_matrix_mac.sh")
@@ -45,6 +47,8 @@ def sides_for(record, beside, all_rows):
     for n, rec in enumerate(records):
         if rec["device"].get("systemName") != record["device"].get("systemName"):
             raise CannotProfile("a row beside this one has to be of the same machine")
+        if words := build_words(record_arm(rec)):
+            raise CannotProfile(f"this row ran a {words}, and `profile` runs the released one")
         runtime, backend, _ = rows_mod.arm(rec["runtime"])
         model = rec["model"]
         if backend is None and rec["device"].get("systemName") == "macOS":

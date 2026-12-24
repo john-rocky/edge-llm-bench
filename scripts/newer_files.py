@@ -28,7 +28,6 @@ from pathlib import Path
 
 import build_summary
 import changed
-import lab_pairs
 
 CLOUD, NIGHT = "the cloud phones", "an attached phone"
 WAIT_DAYS = 14  # so long after its answers a newer file waits for the second kind of phone
@@ -144,10 +143,10 @@ def counts(path: Path, r: dict, task: str) -> bool:
     """A run of this task that says how fast its file is: it ended well, printed both speeds, no check speaks against it,
     and it is not one that wrote the engine's cache files, by its marks or by its log (build_summary.device_row)."""
     c, x = r.get("conditions") or {}, r.get("metrics") or {}
-    return (r.get("task") == task and c.get("exitCode") == 0 and not x.get("firstEver")
+    return (r.get("task") == task and c.get("exitCode") == 0
             and bool(x.get("promptTokensPerSecond")) and bool(x.get("decodeTokensPerSecond"))
             and not any(v for k, v in c.items() if k.endswith("Flags"))
-            and not (c.get("launchFirstEver") or lab_pairs.built_cache(r) or build_summary.wrote_cache(str(path), r)))
+            and not build_summary.first_ever_of(str(path), r))
 
 
 def measured(p: dict, new: dict, raw: Path, task: str) -> tuple[list[dict], list[str]]:

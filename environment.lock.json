@@ -135,14 +135,14 @@
         "since": "2026-12-21",
         "artifact": "llama-b13368-bin-android-arm64.tar.gz",
         "artifact_sha256": "a0c7515f835dcc79ee53e67d4153fe90c7737539ef4d77ecacbe7ed3233f8c84",
-        "note": "official release binary at the same tag as the Apple and Windows arms (official-sdk rule); CPU-only — GPU/NPU use the b13368-snapdragon side build. The two tools are 7 KB launchers byte-identical to b10903/b11721: the witness (android/bench/run_cell.py observed_engine) tells the builds apart by android/engine-pins.json llama.cpp.b13368.so_files",
+        "note": "official release binary at the same tag as the Apple and Windows arms (official-sdk rule); CPU-only — a GPU or NPU row runs the Snapdragon build its list names (engine-build=). The two tools are 7 KB launchers byte-identical to b10903/b11721: the witness (android/bench/run_cell.py observed_engine) tells the builds apart by android/engine-pins.json llama.cpp.b13368.so_files",
         "llama_bench_sha256": "3298b48a78f09dd20b8b8995d70b18eddc9fa7e4e120f20fae55b24d6b5ac867",
         "llama_cli_sha256": "edf21345a3abf767656767d8644f809e132e7ad2f94b906a04e9a3ee618849c3",
         "previous": {
           "artifact": "llama-b12986-bin-android-arm64.tar.gz",
           "artifact_sha256": "20dd938f647f10974b6b2928410017fcf908076c685f53f8a784c6c3d3a2981f",
           "since": "2026-12-16",
-          "note": "official release binary at the same tag as the Apple and Windows arms (official-sdk rule); CPU-only — GPU/NPU use the b12986-snapdragon side build. The two tools are 7 KB launchers byte-identical to b10903/b11721: the witness (android/bench/run_cell.py observed_engine) tells the builds apart by android/engine-pins.json llama.cpp.b12986.so_files",
+          "note": "official release binary at the same tag as the Apple and Windows arms (official-sdk rule); CPU-only — a GPU or NPU row runs the Snapdragon build its list names (engine-build=). The two tools are 7 KB launchers byte-identical to b10903/b11721: the witness (android/bench/run_cell.py observed_engine) tells the builds apart by android/engine-pins.json llama.cpp.b12986.so_files",
           "llama_bench_sha256": "3298b48a78f09dd20b8b8995d70b18eddc9fa7e4e120f20fae55b24d6b5ac867",
           "llama_cli_sha256": "edf21345a3abf767656767d8644f809e132e7ad2f94b906a04e9a3ee618849c3",
           "tag": "b12986",
@@ -218,7 +218,7 @@
           "artifact": "llama-b12986-bin-android-arm64.tar.gz",
           "artifact_sha256": "20dd938f647f10974b6b2928410017fcf908076c685f53f8a784c6c3d3a2981f",
           "since": "2026-12-16",
-          "note": "official release binary at the same tag as the Apple and Windows arms (official-sdk rule); CPU-only — GPU/NPU use the b12986-snapdragon side build. The two tools are 7 KB launchers byte-identical to b10903/b11721: the witness (android/bench/run_cell.py observed_engine) tells the builds apart by android/engine-pins.json llama.cpp.b12986.so_files",
+          "note": "official release binary at the same tag as the Apple and Windows arms (official-sdk rule); CPU-only — a GPU or NPU row runs the Snapdragon build its list names (engine-build=). The two tools are 7 KB launchers byte-identical to b10903/b11721: the witness (android/bench/run_cell.py observed_engine) tells the builds apart by android/engine-pins.json llama.cpp.b12986.so_files",
           "llama_bench_sha256": "3298b48a78f09dd20b8b8995d70b18eddc9fa7e4e120f20fae55b24d6b5ac867",
           "llama_cli_sha256": "edf21345a3abf767656767d8644f809e132e7ad2f94b906a04e9a3ee618849c3"
         },
@@ -488,7 +488,7 @@
         "mlx-lm"
       ],
       "doc": "docs/dashboard-cells-v1.md, \"MLX in two versions in one session (mlx-lm, 2026-12-23)\"",
-      "note": "Python MLX on the Mac GPU (Metal), the arm a newer MLX core release is measured with beside the pinned one in the same session (cells beside=<version>; the newer release's entry is in ops/beside-pins.json). engine_version is the MLX core release (the mlx and mlx-metal packages); mlx-lm stays 0.32.2 in both environments, so the two rows differ in the core alone. The Swift arm (mlx-swift-lm above) is a separate arm: mlx-swift 0.33.0 carries MLX core 0.32.4. scripts/mlxlm_mac.py refuses to run unless the interpreter's mlx, mlx-metal and mlx-lm versions and the sha256 of every engine_libraries file equal this entry.",
+      "note": "Python MLX on the Mac GPU (Metal), the arm a newer MLX core release is measured with beside the pinned one in the same session (cells beside=<version>; the newer release's entry is in ops/beside-pins.json). engine_version is the MLX core release (the mlx and mlx-metal packages); mlx-lm stays 0.32.2 in both environments, so the two rows differ in the core alone. The Swift arm (mlx-swift-lm above) is a separate arm: mlx-swift 0.33.0 carries MLX core 0.32.4 (0.33.1: 0.32.5). scripts/mlxlm_mac.py refuses to run unless the interpreter's mlx, mlx-metal and mlx-lm versions and the sha256 of every engine_libraries file equal this entry.",
       "mac": {
         "engine_version": "0.32.5",
         "runner": "scripts/mlxlm_mac.py (the venv's interpreter; MLXLM_PYTHON names another)",

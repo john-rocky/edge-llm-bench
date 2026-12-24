@@ -53,7 +53,7 @@ class Reasons(unittest.TestCase):
 
     def test_the_notes_of_the_judge_are_known(self):
         """What render_leaderboard keeps as a sentence of its own: a new one needs a line in REASONS."""
-        notes = [getattr(judge, name, "") for name in ("CACHE_NOTE", "LOGIN_NOTE", "CEILING_NOTE")]
+        notes = [getattr(judge, name, "") for name in ("CACHE_NOTE", "CEILING_NOTE")]
         for why in filter(None, [*notes, *(words for places in getattr(judge, "OUR_BUILDS_LACK", {}).values() for words, _ in places.values())]):
             self.assertNotEqual(remeasure.classify(why)[0], "unknown", why)
 

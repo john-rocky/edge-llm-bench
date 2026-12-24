@@ -116,6 +116,7 @@ def main(argv=None):
     import names
     import news
     import records
+    import render_leaderboard
     from bench_common import GET_ALL_RECORDS, atomic_write, left_out_records
     own = os.path.join(records.ROOT, "results")
     results = os.path.abspath(args.results or own)
@@ -133,6 +134,7 @@ def main(argv=None):
     if mine and left_out_records(records.ROOT):
         print(f"bench: this clone leaves out records of results/raw; ./bench {args.command} reads only those that are on the disk. "
               f"For all of them: {GET_ALL_RECORDS}.", file=sys.stderr)
+    render_leaderboard.ORDER_LINES_OWN = os.path.join(results, "order-lines.tsv")
     subject = names.runtime_named(args.subject) if args.subject else None
     if args.subject and not subject:
         return stop(f"--subject {args.subject}: give one of {', '.join(name for _, name in names.RUNTIMES)}")

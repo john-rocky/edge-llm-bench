@@ -186,7 +186,7 @@ def apply_verdicts(series, metrics):
                 cell_key, device_key = (index, metric), (*group, metric)
                 shows = enough_runs(p, prev, metric, cell.get("platform"), cell["backend"])
                 comparisons.append((vp, sittings, new_build, shows, cell_key, device_key, (cell["points"], prev, p, metric)))
-                if new_build is False and (same_way.step_note(prev, p, metric) or {}).get("kind") != "system":
+                if new_build is False and (same_way.step_note(prev, p, metric) or {}).get("kind") not in ("system", "programs"):
                     magnitude = abs(vp["pct"])
                     cell_samples[cell_key].append((sittings, magnitude))
                     device_samples[device_key].append((sittings, magnitude))

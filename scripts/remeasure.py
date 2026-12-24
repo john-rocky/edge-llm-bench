@@ -72,11 +72,10 @@ REASONS = (
     (r"clock ceiling", "sitting", "a start with a free clock, on record"),
     (r"the clock's ceiling fell", "maybe", "launches in which the clock's ceiling does not fall"),
     (r"also built the engine's file cache", "sitting", "launches after the one that builds the engine's file cache"),
-    (r"somebody logged into the PC", "sitting", "with nobody logging into the PC"),
     (r"reply repeats itself|reply names nothing|reply is empty|prompt did not reach", "cannot", "the reply itself is at fault"),
     (r"one side has fewer than \d+|one side has a single launch", "sitting", "three launches a side"),
     (r"not measured in turns|12 GB or more heats", "sitting", "the runtimes in turns"),
-    (r"measured on different days|measured in different sittings|no more than .* apart", "sitting", "both in one session"),
+    (r"measured on different days|measured in different sessions|no more than .* apart", "sitting", "both in one session"),
     (r"clock at the start was not recorded|clock was already lowered|did not hold the processor's clock|heat state nominal",
      "sitting", "a start with a free clock, on record"),
     (r"not the same wording of the text", "sitting", "both on today's text"),
@@ -98,6 +97,15 @@ REASONS = (
     (r"clock in the test app was wrong", "sitting", "the fixed test app"),
     (r"still rising", "maybe", "still getting faster after the counted passes; more passes may be needed"),
     (r"Q4_0 file: not measured", "cannot", NO_Q4_0),
+    (r"slowed down during its runs|did not hold its speed during its runs", "maybe", "a run whose speed holds from pass to pass"),
+    (r"another public form of ", "maybe", "with the faster form of that runtime"),
+    (r"whether anybody can download the model file", "read", "where the public file is has to be looked up"),
+    (r"the model file of one side is not published", "maybe", "with a file that anybody can download"),
+    (r"the file of .* is heavier: a reply step reads", "cannot", "the lead is no larger than the difference between the two files' sizes"),
+    (r"a slower file of this model; the comparison reads", "cannot", "the table compares the faster file of this model"),
+    (r"another form of .*; for this model the comparison reads|a slower form of .*; the comparison reads", "cannot", "the table compares the other form of this runtime"),
+    (r"the slower side started warmer", "sitting", "both started equally warm"),
+    (r"reply is that of the second pass alone", "sitting", "with four passes a launch"),
 )
 ORDER_OF_KINDS = ("cannot", "unknown", "maybe", "read", "sitting")
 

@@ -184,3 +184,19 @@ release-morning-selftest	13	python scripts/test_spread_only.py	a list that is on
 none	-	android/ddp-bench/app/src/androidTest/kotlin/io/github/johnrocky/edgellmbench/LitertlmBenchTest.kt	a measurement in the form of a test: it needs a phone and a model file. android/ddp-bench/run_local.sh runs it on a phone
 none	-	android/tts-rtf/TtsRtfBench.kt	a measurement in the form of a test: it needs a phone and a speech model
 none	-	ios/BenchmarkApp/Tests/DDP/DDPBenchmarkTests.swift	a measurement in the form of a test: it needs an iPhone and Xcode 27. ios/ddp/build_xctest.sh builds it, the lab runs it
+cells-valid	1	python scripts/test_model_bits_onnx.py	bits per weight of ONNX files (small files made by the test)
+cells-valid	2	python scripts/test_bench_middle.py	the middle one of three llama-bench repetitions on a computer, from the record to the tables
+cells-valid	2	python scripts/test_own_file.py	one model file for each runtime and files of one size in an order, and what a table says of a file
+cells-valid	2	python scripts/test_pair_orders.py	every pair of numbers and its order, for a page to hold itself against
+cells-valid	2	python scripts/test_count_conditions.py	how far conditions that were not alike have moved one row, and which orders that allows
+cells-valid	2	python scripts/test_count_sittings_differ.py	how far two sets of runs of one program lie apart, and which runs are left out of that count
+cells-valid	2	python scripts/test_context_length.py	a LiteRT-LM file that runs with a context length of its own, and the orders beside it
+cells-valid	2	python scripts/test_file_bits.py	the stored bits of ExecuTorch, ONNX Runtime and Core AI files: none that the file cannot hold, and every record finds its file
+cells-valid	1	python scripts/test_public_file_rows.py	every model file that a stored number ran has its line in models/public-files.tsv
+cells-valid	5	python scripts/test_metal_arm.py	LiteRT-LM on a Mac in two libraries of one release: the released one and the Metal build of its source never share a number, an order or a history
+cells-valid	3	python scripts/test_loaded_memory.py	the memory of a row: which reads count, and the counted runs behind the steady value and the peak
+cells-valid	2	python scripts/test_memory_moves.py	which memory may be called more or less: two sessions of one version against two others
+cells-valid	8	python scripts/test_order_lines.py	how far two sides have to lie apart, counted from the runs of any results folder
+weekly-job-selftest	1	python scripts/test_widths.py	how far apart two numbers have to lie on each kind of device, and the count behind it (made-up launches; no device, no network)
+apple-driver-selftest	30	python scripts/test_mac_weight_cache.py	the weekly Mac runner builds LiteRT-LM's weight cache once a row, keeps it through the row and takes it away
+macos-selftest	10	bash scripts/test_coreai_export.sh	Core AI's forced task takes the exports that the catalog names, and no other model (Swift compiler; no engine, no model)

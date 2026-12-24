@@ -15,6 +15,11 @@ gained and a tenth (PACKAGE_ROOM), and a larger one stays. A model without a siz
 The line does that only for models whose file the engine runs the same way as the measured one; every other model takes none, and its order stays. package_gain() is the
 one place where an order gets that size from.
 
+A form that was measured here in one task and did not run in another has no size there. For a lighter file the column `most` says how much it may gain there: the larger of what
+was measured and of how many times fewer bytes a step of the reply reads. It counts like a measured size in the tasks that are not measured: a lead that the form may turn is no order
+until it ran. The bytes of a step do not depend on the release, so it counts for a number of another release too, even in the task that was measured, where the measured
+size itself makes only a note. A lead that is larger even so stays, with the note. Answer.most says that the size is of this kind, so that a page does not call it measured.
+
 Two sizes that nobody measured together ("adds?" in the column `joins`) are never multiplied here: such a product is a calculation, and it takes no order away. The
 largest single one counts.
 
@@ -22,12 +27,12 @@ The fastest form itself, the columns and the joins are in fastest_forms.py; scri
 import collections
 import re
 
-from fastest_forms import MAKERS, PROOFS, Estimate, factors, fits, in_form, joined, numbers, older, on_device, one_model, place_of
+from fastest_forms import MAKERS, PROOFS, Estimate, factors, fits, in_form, joined, numbers, older, on_device, one_model, place_of, read_times
 
 MEASURED = PROOFS[:2]
 WIDTH = re.compile(r"(?:mixed_?int|mixed|int|wi|q|w)([48])|([48])-?bit")      # the bits of a file by its name
 
-Answer = collections.namedtuple("Answer", "factor used notes")      # factor: what the measured sizes make, 1 without any; used: their lines; notes: [Note]
+Answer = collections.namedtuple("Answer", "factor used notes most", defaults=[False])      # factor: what the measured sizes make, 1 without any; used: their lines; notes: [Note]; most: one of the sizes is at_most(), not measured in this task
 Note = collections.namedtuple("Note", "line name size by says", defaults=[""])      # name: the form in a few words; size: how many times faster, None for not known; by: "maker", "elsewhere", "bound" or ""; says: the words for a page where the ones for "faster form" and "newer release" are wrong
 PACKAGE_ROOM = 1.10      # how much has to be left of a lead over our own build, once what the maker's package gained is taken off
 GAINED = {"prefill_tps": "reads", "decode_tps": "replies", "ttft_ms": "gives its first word"}
@@ -45,8 +50,13 @@ def width(r):
 
 def compared(x, row):
     """Were the sizes of a line measured on this device, against the release that the number ran?"""
-    on, _, releases = x["against"].partition(": ")
-    return x["proof"] in MEASURED and (on == "all" or row["shown"] in on.split(", ")) and any(ran(row["engine_version"], r) for r in releases.split(", "))
+    return x["proof"] in MEASURED and measured_on(x, row["shown"]) and any(ran(row["engine_version"], r) for r in x.get("against", "").partition(": ")[2].split(", "))
+
+
+def measured_on(x, device):
+    """Does the column `against` name this device?"""
+    on = x.get("against", "").partition(": ")[0]
+    return on == "all" or device in on.split(", ")
 
 
 def measured(x, row, metric):
@@ -56,6 +66,14 @@ def measured(x, row, metric):
         if models and tasks and one_model(row["model"]) in map(one_model, models) and row["task"] in tasks:
             size = sizes.get(metric, size)
     return size is not None and not isinstance(size, Estimate) and compared(x, row)
+
+
+def at_most(x, row, metric):
+    """How much a form may gain for a number in whose task it has not run here, by the column `most` ("Gemma 4 E4B: decode_tps 1.157"); None where the line gives
+    no such size, where the task is measured, or where the form was not measured in any task on this device."""
+    if x["proof"] not in MEASURED or not on_device(x, row["shown"]) or not measured_on(x, row["shown"]) or measured(x, row, metric):
+        return None
+    return next((got[metric] for models, _, got in read_times(x.get("most") or "-", x["id"]) if metric in got and one_model(row["model"]) in map(one_model, models)), None)
 
 
 def ran(version, release):
@@ -112,27 +130,30 @@ def answer(row, lines, metric, newer=None):
     mine = [x for x in lines if place_of(x) == row["place"] and on_device(x, row["shown"])]
     first = next((x for x in mine if x["status"] == "fastest"), None)
     build, package, (gain, own) = own_build(row, mine), package_of(row, mine), package_size(row, mine, metric)
-    sizes, notes = [], []
+    sizes, notes, ends = [], [], []
     for x in mine:
         if x.get("package", "-") != "-":
             if x is package and gain:
                 sizes.append((x, {metric: gain}))
             if x is package and own:
-                notes.append(Note(x, x["name"], gain, "", f"the maker's own package {GAINED[metric]} {gain:.{1 if gain >= 1.1 else 2}f} times as fast as our build here"))
+                notes.append(Note(x, x.get("name") or x["form"], gain, "", f"the maker's own package {GAINED[metric]} {gain:.{1 if gain >= 1.1 else 2}f} times as fast as our build here"))
             elif x is package and gain:
-                notes.append(Note(x, x["name"], None, "", f"our own build; the maker's package is faster, {gain:.{1 if gain >= 1.1 else 2}f} times with {borrowed(row, mine, metric)}"))
+                notes.append(Note(x, x.get("name") or x["form"], None, "", f"our own build; the maker's package is faster, {gain:.{1 if gain >= 1.1 else 2}f} times with {borrowed(row, mine, metric)}"))
             elif x is package and build:
-                notes.append(Note(x, x["name"], None, "", SAYS[build]))
+                notes.append(Note(x, x.get("name") or x["form"], None, "", SAYS[build]))
             continue
         if x["status"] not in ("fastest", "open", "file") or (in_form(x, row) if x is first else x["shows"] and fits(x["shows"], row)) or x["status"] == "file" and width(row) != x["form"][0]:
             continue
-        got = factors(x, row)
-        if metric in got:
-            size = got[metric]
+        got, most = factors(x, row), at_most(x, row, metric)
+        if metric in got or most:
+            size = got.get(metric)
             if measured(x, row, metric):
                 sizes.append((x, {metric: size}))
             else:
-                notes.append(Note(x, x["name"], size, "" if size is None else "maker" if x["proof"] == MAKERS else "elsewhere" if isinstance(size, Estimate) or x["proof"] in MEASURED else "bound"))
+                if most:
+                    sizes.append((x, {metric: most}))
+                    ends.append(x["id"])
+                notes.append(Note(x, x.get("name") or x["form"], size, "" if size is None else "maker" if x["proof"] == MAKERS else "elsewhere" if isinstance(size, Estimate) or x["proof"] in MEASURED else "bound"))
         elif not (got and compared(x, row)) and older(row["engine_version"], x["release"]) and (x is first or not x["times"] and first and (numbers(first["release"]) or ()) < (numbers(x["release"]) or ())):
             notes.append(Note(x, x["release"].partition("=")[0], None, ""))      # only newer: nobody has said what the release brings to this number
     out = (newer or {}).get(row["place"][2])
@@ -140,7 +161,7 @@ def answer(row, lines, metric, newer=None):
         notes.append(Note(first, out, None, ""))
     sure = [t for t in sizes if "?" not in t[0]["joins"]]
     factor, used = max([joined(sure, metric)] + [joined([t], metric) for t in sizes if "?" in t[0]["joins"]], key=lambda t: t[0])
-    return Answer(factor, used, notes)
+    return Answer(factor, used, notes, any(x["id"] in ends for x in used))
 
 
 def kind(got, lead, line=1.05):

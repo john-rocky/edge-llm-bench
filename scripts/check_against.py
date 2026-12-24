@@ -47,11 +47,12 @@ from types import SimpleNamespace
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
-from bench_common import DEVICE_DISPLAY, atomic_write, get_records, launch_rows, left_out_here, left_out_records  # noqa: E402
-from build_summary import as_csv_row, device_row, iter_device_records, keyed_jsonl, mark_first_ever_launches  # noqa: E402
+from bench_common import DEVICE_DISPLAY, MIDDLE, atomic_write, get_records, launch_rows, left_out_here, left_out_records  # noqa: E402
+from build_summary import as_csv_row, device_row, iter_device_records, keyed_jsonl, mark_first_ever_launches, with_first_tokens  # noqa: E402
 from parsers import llama_bench_rate  # noqa: E402  (android/bench, on the path since build_summary)
-from render_leaderboard import (PROTOCOL_TASK_PREFIX, REGIME, REPEATS_APART_PCT, SPREAD_FLAG, agreement, arm_row, file_words,  # noqa: E402
-                                ceilings_alike, fnum, why_not_counted, place, reply_counted, sets_apart)
+from prompt_clock import TIMED, engine_sum  # noqa: E402
+from render_leaderboard import (MEM_APART, PROTOCOL_TASK_PREFIX, REGIME, REPEATS_APART_PCT, SPREAD_FLAG, agreement,  # noqa: E402
+                                arm_row, file_words, ceilings_alike, fnum, memory_apart, why_not_counted, place, reply_counted, sets_apart)
 import hub_history  # noqa: E402
 import measured_files  # noqa: E402
 import record_conditions  # noqa: E402
@@ -69,6 +70,11 @@ NEAR = 2.0          # percent; a row of ours with lengths this near is looked at
 
 NUMBERS = {"decode": ("decode", "tok/s"), "prefill": ("prompt speed", "tok/s"),
            "first_token": ("first token", "ms"), "memory": ("memory", "MB")}
+# The two times to the first token of a run (methodology/measurement.md, TTFT): from the question to the token, and what the engine prints.
+# LiteRT-LM computes that one, and some clocks start late. They lie up to 4.8 times apart. None = the column does not say
+MEASURED, PRINTED = "measured", "printed"
+TWO_TIMES = {"litert-lm": "LiteRT-LM prints a time that it computes", "onnxruntime-genai": "ONNX Runtime's own clock starts when its generator is made",
+             "executorch": "the clock of ExecuTorch's Gemma 4 runner starts when the question is cut into tokens"}
 KEYS = ("device", "model", "runtime", "accelerator")
 # the order in which "the first condition that differs" is looked for
 CONDITIONS = ("chip", "version", "file", "threads", "run", "prompt_tokens", "output_tokens", "bits", "context", "unit", "clock",
@@ -148,6 +154,17 @@ def device_key(text):
         if word and _squash(word) in names:
             return _squash(names[_squash(word)])
     return _squash(bare)
+
+
+_HANDHELD = re.compile(r"\b(pixel|galaxy|sm-[a-z]\d|s2\d|iphone|ipad|android|phone|tablet|oneplus|xiaomi|redmi|poco|oppo|vivo|realme|honor|huawei|"
+                       r"moto(rola)?|xperia|fairphone|rog phone|snapdragon (?!x)|dimensity|exynos|tensor g\d)", re.I)
+
+
+def handheld(device):
+    """Whether a device's name says a phone or a tablet, by itself or by our tables ("akita"). Any other name is a computer's: most llama-bench
+    files come from one, and few of their names say so ("AMD EPYC 7763", "MacBookPro18,3")."""
+    text = f"{device} {device_names().get(device_key(device), '')}"
+    return bool(_HANDHELD.search(text)) and not re.search(r"book|laptop|desktop|\bpc\b", text, re.I)
 
 
 # words in a model's name that say how a file was made, not which model it is
@@ -540,10 +557,6 @@ def load_set(path, map_name, side, fixed=None, where=None, capped=False, said=No
     read_as, hints = {}, []
     if m.get("reader") == "llama-bench":
         singles, unread = list(_llama_bench(records)), []
-        taken = sorted({s["counted"] for s in singles if s.get("counted") and "mean" not in s["counted"]})
-        if taken:
-            read_as["counted"] = ("of each llama-bench test one repetition is taken, the one that our own numbers are, and not the "
-                                  f"mean in avg_ts ({' / '.join(taken[:3])})")
     else:
         unread = [h for h in header if h]
         singles = list(_table(records, header, m, path, {**(said or {}), **(fixed or {})}, unread, read_as, semicolons, hints))
@@ -555,6 +568,10 @@ def load_set(path, map_name, side, fixed=None, where=None, capped=False, said=No
     out.runs = _RunNumbers(singles, whole, m, fixed or {})
     for s in singles:
         _name(s, m, fixed or {}, out, said or {})
+    taken = sorted({s["counted"] for s in singles if s.get("counted") and "mean" not in s["counted"]}) if m.get("reader") == "llama-bench" else []
+    if taken:
+        read_as["counted"] = ("of each llama-bench test one repetition is taken, the one that our own numbers are, and not the "
+                              f"mean in avg_ts ({' / '.join(taken[:3])})")
     if not out.singles and out.left_out:
         raise CannotCompare(f"{path}: {out.left_out[0][1]}")
     here = os.path.abspath(path)
@@ -617,11 +634,24 @@ def _raw_records(folder):
         row = device_row(path, record, screens, raw_dirs=[folder])
         if row is not None:
             row["source_record"] = key
-            rows.append({**as_csv_row(row), None: len(rows) + 1})
+            rows.append(row)
     if not rows:
         raise CannotCompare(f"{folder} holds no device-runs.csv and no record of a run")
     mark_first_ever_launches(rows)
-    return rows
+    return [{**as_csv_row(row), None: i} for i, row in enumerate(with_first_tokens(rows), 1)]
+
+
+def _by_its_clock(numbers, record):
+    """Puts the time to the first token of a row of our own table under the clock it was read by. Where the engine printed another number
+    (prompt_clock.engine_sum), the row holds that one, and beside it the measured time where there is one. Every other time is measured; a
+    sheet that says nothing means that."""
+    shown, printed = numbers.pop(("first_token", None), None), engine_sum(record)
+    if printed:
+        numbers["first_token", PRINTED] = printed
+    if shown and (not printed or record.get("ttft_how") == TIMED):
+        numbers["first_token", MEASURED] = shown
+    if shown and not printed:
+        numbers["first_token", None] = shown
 
 
 _CALLED = {"device": "Device", "model": "Model", "runtime": "Runtime", "accelerator": "Accelerator", "decode": "Decode (tok/s)", "prefill": "Prefill (tok/s)", "first_token": "TTFT (ms)",
@@ -702,6 +732,10 @@ def _table(records, header, m, path, fixed, unread, read_as, semicolons=False, h
                         raw = hit.group(1)
                     if row.get(field) in (None, ""):
                         row[field] = raw
+            if m.get("counting") == "bench":
+                if record.get("mem_way", MIDDLE) != MIDDLE:     # a middle with the load in it is no steady value: the peak counts
+                    row["numbers"] = {f: v for f, v in row["numbers"].items() if f[0] != "memory" or "peak" in str(f[1])}
+                _by_its_clock(row["numbers"], record)
             if not row["numbers"] and not row["words"]:
                 row["skip"] = "holds no number"
             elif m.get("counting") == "bench" and record.get("ttft_left_out"):
@@ -770,7 +804,7 @@ def _llama_bench(records):
             yield {"line": r[None], "skip": "is a test of prompt and reply together, which measures neither" if speed else "holds no speed"}
             continue
         build, layers = number(get.get("build_number")), number(get.get("n_gpu_layers"))
-        name, device = os.path.basename(str(get.get("model_filename") or "")), str(get.get("devices") or "")
+        name, device = re.split(r"[\\/]", str(get.get("model_filename") or ""))[-1], str(get.get("devices") or "")
         accel = next((w for w in re.findall(r"[a-z0-9]+", f"{device} {get.get('backends') or ''}".lower())
                       if _ACCELERATOR_OF.get(w) in ("gpu", "npu")), "cpu")
         quant = re.search(r"(?:UD-)?I?Q\d+(?:_[A-Z0-9]+)*|BF16|F16|F32", name, re.I)
@@ -781,8 +815,9 @@ def _llama_bench(records):
                "version": f"b{build:.0f}" if build else get.get("build_commit"), "threads": get.get("n_threads"),
                "bits": quant.group(0) if quant else None, "run": "later", "date": get.get("test_time")}
         samples = samples if all(map(number, samples)) else []
-        rate, which = llama_bench_rate({"n_gen": int(n or 0), "avg_ts": speed, "samples_ts": [number(v) for v in samples]})
-        test = SimpleNamespace(row=row, line=r[None], speed=rate, which=which, repetitions=len(samples), depth=int(d or 0),
+        read = {"n_gen": int(n or 0), "avg_ts": speed, "samples_ts": [number(v) for v in samples]}
+        rate, which = llama_bench_rate(read)
+        test = SimpleNamespace(row=row, line=r[None], speed=rate, which=which, computer=llama_bench_rate(read, middle=True), repetitions=len(samples), depth=int(d or 0),
                                passes=passes, earlier=earlier, said=get)
         same = tuple((k, str(v)) for k, v in sorted(get.items()) if k not in result)
         groups[same][0 if p else 1][int(p) if p else (int(n), int(d or 0))].append(test)
@@ -802,7 +837,7 @@ def _llama_bench(records):
                        "line": (prompt or reply)[0].line, "source": {}, "numbers": {}, "parts": set()}
                 if p and n:
                     row["task"] = f"{PROTOCOL_TASK_PREFIX}{p}x{n}"
-                counted = []
+                counted, numbers, middle = [], {}, []
                 for field, tests in (("prefill", prompt), ("decode", reply)):
                     if len(tests) > 1:
                         row["words"][field] = f"has {len(tests)} rows for it ({_lines(t.line for t in tests)}), so none is taken"
@@ -816,9 +851,12 @@ def _llama_bench(records):
                         other = tests[0].earlier - sum(t.passes for t in own)
                         after = " and ".join(f"{k} {word} passes" for k, word in ((before, "prompt"), (other, "other")) if k)
                         counted.append(f"{field} {tests[0].which}" + (f" after {after}" if after else ""))
+                        numbers[(field, None)] = tests[0].computer[0]
+                        middle.append(f"{field} {tests[0].computer[1]}" + (f" after {after}" if after else ""))
                     if tests:
                         row["parts"].add((field, tests[0].line))
                 row["counted"] = "; ".join(counted) or None
+                row["on_a_computer"] = (numbers, "; ".join(middle) or None)  # _key takes these once it knows the device
                 yield row
 
 
@@ -1092,6 +1130,8 @@ def _heed_the_runtime_cell(s, fixed, taken, runs):
 def _key(s, m, fixed, out, said):
     words = {f: {str(k).lower(): v for k, v in w.items()} for f, w in (m.get("words") or {}).items()}
     taken = set()  # what the options --their-… fill in
+    if s.get("on_a_computer") and not handheld(fixed.get("device") or s.get("device") or said.get("device") or ""):
+        s["numbers"], s["counted"] = s["on_a_computer"]  # same-pass-rule: there our number is the middle one of three repetitions
     for field in FIELDS:
         value = fixed.get(field, s.get(field))
         if field == "settings" and fixed.get(field) and s.get(field):  # what a llama-bench file says stays beside what --set adds
@@ -1123,6 +1163,8 @@ def _key(s, m, fixed, out, said):
     if re.fullmatch(r"\s*\d+(\s+(launches|runs))?\s*", str(s["launches"]), re.I):
         s["launches"] = None  # how many they made, not which of them count
     s["accel"], s["family"] = accel, family
+    if family not in TWO_TIMES:     # one time to the first token, whatever the column of a sheet with several runtimes is called
+        s["numbers"] = {("first_token", None) if f[0] == "first_token" else f: v for f, v in s["numbers"].items()}
     s["key"] = (device_key(s["device"]), model_key(s["model"]), family, accel)
     if re.fullmatch(r"\s*\d+\s*", str(s["run"])):
         n = int(s["run"])
@@ -1195,7 +1237,7 @@ def passes(text):
         m = re.fullmatch(r"(?:(prefill|prompt|decode|reply)(?: speed)?:?\s+)?(.+)", part.strip())
         if not m:
             continue
-        read = re.fullmatch(r"(?:(first|\d+) of \d+|(?:the )?mean of (\d+))(?: after (.+) pass(?:es)?)?", m[2])
+        read = re.fullmatch(r"(?:(first|\d+|only \d+|middle of \d+ to \d+) of \d+|(?:the )?mean of (\d+))(?: after (.+) pass(?:es)?)?", m[2])
         if read and read[3] and not re.fullmatch(r"\d+ (prompt|other)( passe?s? and \d+ other)?", read[3]):
             read = None
         which = (m[2], None)
@@ -1274,7 +1316,7 @@ def collect(data, keys=None):
                              "decode is a few percent too low")
         first = runs[0]
         row = SimpleNamespace(**{f: first[f] for f in FIELDS}, key=key, family=first["family"], accel=first["accel"],
-                              sitting=sitting, line=first["line"], notes=notes, values={}, medians={}, words={},
+                              sitting=sitting, line=first["line"], notes=notes, values={}, medians={}, words={}, mem_apart="",
                               parts=first.get("parts"), record=None, absent=None, origin=set(), side=data, file_open=None, settles=None, serial=None, origin_text="",
                               day=max(s["day"] for s in runs), job=None, rest=None, heat=set(), met=None, singles=[first], lines=[first["line"]], counted_reply=False,
                               ceiling=None if first["clock"] is None else [first["clock"]] * 2, stamp=first["stamp"], runs=[])
@@ -1298,6 +1340,7 @@ def collect(data, keys=None):
             row.ceiling = None if None in down else [min(down), max(down)]
             row.clock = statistics.median(down) if row.ceiling else None
             row.heat = {s["source"].get("thermal_initial") or "" for s in counted}
+            row.mem_apart = next((why for s in counted if (why := memory_apart(s["source"]))), "")
             row.origin = {(os.path.basename(s["source"].get("source") or ""), s["source"].get("source_record"), s["date"])
                           for s in counted}
             row.runs = [(s["source"].get("source"), s["source"].get("source_record")) for s in counted]
@@ -1325,6 +1368,8 @@ def _medians(counted, data):
         for field, value in s["numbers"].items():
             if not (field[0] == "prefill" and data.counting and clock_early(s["source"])):
                 values.setdefault(field, []).append(value)
+    if len(values.get(("first_token", MEASURED), ())) < len(values.get(("first_token", PRINTED), ())):
+        values.pop(("first_token", MEASURED), None)     # a number is a measured one only when every run of it is
     return values, {field: v[0] if len(v) == 1 else statistics.median(v) for field, v in values.items()}
 
 
@@ -1855,11 +1900,36 @@ def pick_memory(t, o):
     """(the memory number both sides have, None), or (None, why there is none). A kind is resident, footprint, resident
     peak, …: a number whose kind is not said, or only half ("peak"), stands beside none."""
     theirs, ours = ([f[1] for f in r.medians if f[0] == "memory"] for r in (t, o))
+    if theirs and ours and (t.mem_apart or o.mem_apart):
+        return None, MEM_APART[t.mem_apart or o.mem_apart]
     both = next((k for k in theirs if k and k in ours), None)
     if both:
         return ("memory", both), None
     return None, f"not the same kind of memory: {' and '.join(k or 'kind not said' for k in theirs)} theirs, " \
                  f"{' and '.join(k or 'kind not said' for k in ours)} ours" if theirs and ours else None
+
+
+def pick_first_token(t, o):
+    """(the time to the first token both sides have by one clock, None), or (None, why there is none)."""
+    theirs, ours = ({f[1]: v for f, v in r.medians.items() if f[0] == "first_token"} for r in (t, o))
+    both = next((("first_token", k) for k in (MEASURED, None, PRINTED) if k in theirs and k in ours), None)
+    if both or not theirs or not ours:
+        return both, None
+
+    def said(times):
+        return " and ".join(f"{value_text(v)} ms {k or 'without a word on its clock'}" for k, v in times.items() if k or len(times) == 1)
+    return None, (f"not by the same clock: {said(theirs)} theirs, {said(ours)} ours. {TWO_TIMES[t.family]}"
+                  + (f": name the column TTFT {PRINTED} or TTFT {MEASURED}" if [None] in (list(theirs), list(ours)) else ""))
+
+
+def by_which_clock(t, o, field):
+    """What is said where one side has only the number the engine printed, and the other a measured one too; else None."""
+    lacks = [who for who, r in (("theirs", t), ("ours", o)) if ("first_token", MEASURED) not in r.medians]
+    if field != ("first_token", PRINTED) or len(lacks) != 1:
+        return None
+    other, r = ("ours", o) if lacks == ["theirs"] else ("theirs", t)
+    return (f"both are the engine's own number ({TWO_TIMES[t.family]}); {lacks[0]} has no measured one, {other} is "
+            f"{value_text(r.medians['first_token', MEASURED])} ms measured")
 
 
 def hint(field, theirs, ours, same_tool):
@@ -1909,7 +1979,8 @@ def compare(t, o, rows, tolerance, max_spread):
     if why_none:
         pair.only.append(why_none)
     for name in NUMBERS if not why_none else ():
-        field, why = pick_memory(t, o) if name == "memory" else ((name, None), None)
+        pick = {"memory": pick_memory, "first_token": pick_first_token}.get(name)
+        field, why = pick(t, o) if pick else ((name, None), None)
         a, b = t.medians.get(field), o.medians.get(field)
         if a is None or b is None:
             said = [f"{who} {r.words[name]}" for who, r in (("theirs", t), ("ours", o))
@@ -1923,7 +1994,7 @@ def compare(t, o, rows, tolerance, max_spread):
         near = agreement(a, b, low, high, tolerance[name], max_spread)
         verdict = near if pair.comparable else "not compared"
         same_tool = t.side.counting and o.side.counting
-        notes = [n for n in (hint(name, a, b, same_tool) if verdict in ("differ", "not compared") else None,) if n]
+        notes = [n for n in (hint(name, a, b, same_tool) if verdict in ("differ", "not compared") else None, by_which_clock(t, o, field)) if n]
         rest = o.rest[0].get(field, ()) if o.rest and not t.launches and not same_tool and runs > 2 else ()
         if rest and value_text(statistics.median(rest)) != value_text(b):
             notes.append(f"ours is the median of {runs} launches; without the first it is {value_text(statistics.median(rest))}")

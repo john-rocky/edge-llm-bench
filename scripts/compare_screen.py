@@ -265,6 +265,9 @@ def on_task(task):
     return "its own benchmark" if NATIVE.match(task) else "the long text" if task.startswith("long-context-") else task
 
 
+task_words = on_task
+
+
 def subject(runtime, task, file=None):
     """A runtime's number on a task, in the middle of a sentence."""
     return f"{with_file(named(runtime), file)} on {on_task(task)}"

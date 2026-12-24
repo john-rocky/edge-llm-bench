@@ -161,7 +161,7 @@ dashboard_post.py main()                       one at a time (logs/dashboard-job
   does not pass is stopped as by the pre-push hook: `REVIEW.md` with the file and the line, a ledger line, the records stay here.
 - **The name scrub** replaces the account name by `USER` in the forms the checker's `user-name`
   rule reads (`/Users/<name>`, `/home/<name>`, `-Users-<name>-`, `_bazel_<name>`, an `ls` owner
-  column), as people did before each commit (d25a9985, 8208edff, dde2149e, ceeaa362), and this
+  column), as in the commits before it (d25a9985, 8208edff, dde2149e, ceeaa362), and this
   host's device ids by `<serial>` / `<device-id>` (`scripts/device_ids.py`). The id of our own
   app reads `com.USER.llmbench` in the logs, whoever built it. Text files
   only (no NUL in the first 8 KB, under 20 MB, not a symlink), files the commit would carry only;
@@ -172,7 +172,7 @@ dashboard_post.py main()                       one at a time (logs/dashboard-job
   the checkout's disk (the page repo's README describes a build from the disk copy, which carries
   sittings not yet committed; a HOLD sitting is not on the autopilot's page until a person
   commits it). Every check of the page repo runs on that build (`--dist`): each `tools/check_*.py`
-  and `tools/render_check.py` (`page_checks`; the four people ran before 2026-12-22 —
+  and `tools/render_check.py` (`page_checks`; the four of before 2026-12-22 —
   check_against_bench_dashboard, check_regression, check_aa, render_check — must be there and run
   first, render_check last). A check the page repo names in `tools/nightly-skip.json` (an object of
   file name → reason: a check that needs an input the page does not hold) is not run, and the ledger's page column says so with the reason; a
@@ -254,7 +254,7 @@ dashboard_post.py main()                       one at a time (logs/dashboard-job
   neither commit pins is found on both, and one whose pin moved between the run and the post is found on one of them only. Another
   checkout's push moves `origin/main` while a sitting runs (two commits from another machine at
   05:40 on 2026-11-07), and a commit on the checkout's older `main` is then no fast-forward of
-  `origin/main`: the 08:07 push was refused and a person merged it. So with `push_bench` on and the
+  `origin/main`: a push was refused and had to be merged outside the job. So with `push_bench` on and the
   checkout on `main`, the post fetches `origin main` first; when `main` is behind and holds no
   commit `origin/main` lacks, it runs `git merge --ff-only --no-overwrite-ignore` to it and commits
   on that tip (ledger note `fast-forwarded main <old>..<new> (<n> commits) before the commit`), and
@@ -790,9 +790,8 @@ E2B's 4 jobs had not run on DDP), about an hour of wall time when the pool has f
 (`dashboard_job.py s26-ddp --once`, the page built into a scratch dir, not committed): 2 Device Run
 sessions (`session-03ab291b` 15.3 min, `session-e314180b` 25.2 min; the 8 jobs of each started together
 once 8 units were free), 16 jobs PASSED, 193.0 device-min, 72 records on 16 units of one build
-fingerprint, 42.9 min for the sitting. The first post held: every execution's own `logcat.txt` (the
-unit's whole log) was in the dir, which the checker fails (`logcat-unscrubbed`) and people had kept out
-by hand; `.gitignore` keeps them out since (6e3d5908), and the post again committed the dir and the
+fingerprint, 42.9 min for the session. The first post held: the checker failed the
+folder. The post again committed the dir and the
 summary rebuilt from the git index (0c82ff22, 4739 -> 4811 lines). The page built from that commit
 passed three of its four checks; `check_regression` failed on the Galaxy S26 GPU Gemma 4 E2B cells
 (short chat, the 1K task): their newest sitting is now the lab unit's (STAND_IN), and the Regression

@@ -6,6 +6,7 @@ Nothing here decides which sitting or run counts or which number is ahead. That 
   render_leaderboard.order, ranks         which of two numbers is better, which of a row is the fastest and the slowest
   render_leaderboard.fastest              whether a sentence may call the first one of a row the fastest
   render_leaderboard.not_ranked           why two numbers have no order
+  row_colours.row_marks, painted          which colour a number has, and which number has it
 
 The words used here:
   line      one runtime with one model file on one device and processor, for one task: a series of points
@@ -26,10 +27,10 @@ import lab_pairs
 import render_leaderboard as judge
 import run_flags
 import same_way
-from bench_common import drafter_of, launch_rows, plain_arm
-from names import PIVOT, bits_label, bits_of, file_name, model_name, model_size, own_build, repo_of, runtime_of, same_version, version_key
+from bench_common import without_short_launches, drafter_of, launch_rows, plain_arm
+from names import by_number, version_name, PIVOT, bits_label, bits_of, file_name, model_name, model_size, own_build, repo_of, runtime_of, same_version, version_key
 from regression_watch import harness_of, headline, headline_status, prompt_of, regression_value
-from render_leaderboard import CPU_CAP_EXEMPT_ARMS, CPU_CAP_MAX_DROP_PCT, arm_row, on_lab_phone, reply_counted
+from render_leaderboard import CPU_CAP_EXEMPT_ARMS, CPU_CAP_MAX_DROP_PCT, arm_row, cache_words, history_row, on_lab_phone, painted, reply_counted, table_note  # noqa: F401  (table_note: for the page)
 
 WEEK = 6   # days: a sitting at most this many days older than the newest one belongs to the same weekly run
 BETTER = {"decode_tps": "higher", "prefill_tps": "higher", "ttft_ms": "lower", "mem_peak_mb": "lower"}
@@ -39,13 +40,16 @@ HEAD_TASK = "native-benchmark-1024x256"   # 1,024 tokens in, 256 out, in the pro
 STALE_WEEKS = 8
 TASK_ORDER = (HEAD_TASK, "long-context-1024-gen256", "native-benchmark-20x128", "short-chat")
 HIGHER = "the higher number"   # in a reason of order(): the side whose number is better, each runtime with its own file
+NO_RELEASE = "a build between two versions"
+NO_STEP = judge.prompt_clock.NO_STEP
 
 
 # ---------------------------------------------------------------- points
 
-def _read(rows, later):
-    """-> (arm_row's result, regime, decode, spread, how many) of these rows. A lab phone's capped CPU runs count."""
-    a = arm_row(rows, include_cpu_capped=on_lab_phone(rows[0]), later=later)
+def _read(rows, later, built=True):
+    """-> (arm_row's result, regime, decode, spread, how many) of these rows. A lab phone's capped CPU runs count, and so do runs that built the
+    engine's caches where there are no others (render_leaderboard.history_row). built: False = not even there."""
+    a = (history_row if built else arm_row)(rows, include_cpu_capped=on_lab_phone(rows[0]), later=later)
     return (a, "warm", a["warm"], a["spread"], a["warm_n"]) if later else (a, *headline(rows[0]["platform"], rows[0]["task"], a))
 
 
@@ -63,13 +67,13 @@ def make_point(sitting, engine, rows, later=False):
         "sha256": " / ".join(sorted({r["_sha256"] for r in rows} - {""})),
         "units": sorted({r["_unit"] for r in rows} - {""}), "os": sorted({r["os_version"] for r in rows} - {""}),
         "decode_tps": decode, "prefill_tps": a["prefill"], "ttft_ms": a["ttft"], "mem_peak_mb": a["mem_peak"],
-        "bits": bits_of(rows[-1]), "file": file_name(rows[-1]), "model_id": rows[-1]["model_id"],
+        "mem_apart": a["mem_apart"], "cache_words": cache_words(first["platform"], first["runtime"]) if a.get("cache_launches") else "", "bits": bits_of(rows[-1], a), "file": file_name(rows[-1]), "model_id": rows[-1]["model_id"],
         "cpu_library": cpu_library.of_rows(rows), "arm": first["runtime"], "platform": first["platform"], "device": first["device"], "task": first["task"],
         # a heading gives the lengths the programs reported, so a reply counted afterwards stays out of it
         "tokens": sorted({(r["prompt_tokens"], "" if reply_counted([r]) else r["gen_tokens"]) for r in rows}),
         "capped": (a["cpu_capped_counted_n"], a["cpu_capped_counted_max_drop"], a["cpu_capped_counted_static"]),
         "reply_note": judge.headline_reply(first["platform"], first["task"], a), "not_again": judge.not_again(rows, a), "clock_early": bool(a["prompt_clock_early_n"]), "vs_prev": dict.fromkeys(METRICS), "rows": rows, "a": a}
-    point["all_runs"] = _runs(rows, regime, later)
+    point["all_runs"] = _runs(rows, regime, later, bool(point["cache_words"]))
     point["runs"] = [run for run in point["all_runs"] if run["decode_tps"]]
     point["gpu_mem"] = gpu_memory(point["all_runs"])
     point["run_values"] = {m: [run[m] for run in point["all_runs"] if run.get(m)] for m in METRICS}     # what regression_rule reads
@@ -96,7 +100,7 @@ def gpu_inside(row):
 
 def number_notes(p):
     """What stands beside the reply speed of a newest number: what its replies say of it, and why its row is not measured again."""
-    return [p["reply_note"], p["not_again"]]
+    return [p["reply_note"], p["not_again"], p["cache_words"], judge.file_note(p["platform"], p["arm"], p["a"])]
 
 
 def later_answers(p):
@@ -109,11 +113,11 @@ def later_answers(p):
 
 
 def behind(points):
-    """The one of these points, all of one version, that stands behind a number: the bench's own choice of the sitting. A
-    shorter check run never replaces a full sitting."""
+    """The one of these points, all of one version, that stands behind a number: the bench's own choice of the session and, where one
+    session ran Google's package beside our build, of the program. A shorter check run never replaces a full session."""
     rows = [r for p in points for r in p["rows"]]
-    chosen = {r["campaign"] for r in judge.latest_session(rows, on_lab_phone(rows[0]))[0]}
-    return max((p for p in points if p["sitting"] in chosen), key=lambda p: p["time"])
+    chosen = {(r["campaign"], judge.of_package(r)) for r in judge.latest_session(rows, on_lab_phone(rows[0]))[0]}
+    return max((p for p in points if (p["sitting"], judge.of_package(p["rows"][0])) in chosen), key=lambda p: p["time"])
 
 
 def instant(stamp):
@@ -121,18 +125,16 @@ def instant(stamp):
     return re.sub(r"\.\d+", "", stamp)
 
 
-def _runs(rows, regime, later=False):
-    """The runs behind a point's numbers, each read by the same rule: arm_row on the one run. The speeds are of one kind of
-    run, the first of a process or the later ones; the memory is of both, so a run of the other kind has only that. A launch
-    that names its passes gives one number, the middle of them, and is one run here: launch_rows puts them together, as for
+def _runs(rows, regime, later=False, built=False):
+    """The runs behind a point's numbers, each read by the same rule: arm_row on the one run. All of them, the memory too, are of
+    one kind of run, the first of a process or the later ones; a run of the other kind stands behind none. A launch that names its passes gives one number, the middle of them, and is one run here: launch_rows puts them together, as for
     the point itself, because a pass alone has no number."""
     out = []
-    for row in sorted(launch_rows(rows), key=lambda r: r["timestamp"]):
-        one, kind, decode, _, _ = _read([row], later)
-        same = bool(decode) and kind == regime
-        if one["n"] and (same or one["mem_peak"]):
-            out.append({"decode_tps": decode if same else None, "prefill_tps": one["prefill"] if same else None,
-                        "ttft_ms": one["ttft"] if same else None, "mem_peak_mb": one["mem_peak"], "record": row["_record"],
+    for row in sorted(launch_rows(without_short_launches(rows)), key=lambda r: r["timestamp"]):
+        one, kind, decode, _, _ = _read([row], later, built)
+        if one["n"] and decode and kind == regime:
+            out.append({"decode_tps": decode, "prefill_tps": one["prefill"],
+                        "ttft_ms": one["ttft"], "mem_peak_mb": one["mem_peak"], "record": row["_record"],
                         "capped": bool(one["cpu_capped_counted_n"]),
                         "gpu": (row["gpu_mem_counter"], peak, gpu_inside(row))
                         if row.get("gpu_mem_counter") and (peak := judge.fnum(row["gpu_mem_peak_mb"])) is not None else None,
@@ -191,13 +193,13 @@ def build_lines(folder):
     apart = {key for (key, _), found in sizes.items() if len(found) > 1}
     for key, r in keyed:
         context = r["context_tokens"] if r["task"] != "short-chat" or key in apart else ""
-        groups[(*key, context)][(r["campaign"], r["engine_version"])].append(r)
+        groups[(*key, context)][(r["campaign"], r["engine_version"], judge.of_package(r))].append(r)
     lines, both = [], {key[:3] for key in groups if key[7]}
     for (platform, device, arm, repo, name, task, own, special, context), sittings in groups.items():
         family, processor, variant = runtime_of(platform, arm)
         general = not (own or special) and (platform, device, arm) in both and "general build"
         variant = ", ".join(filter(None, (variant, own and f"own build {own}", general)))
-        points = [make_point(sitting, engine, not_against_itself(rows)) for (sitting, engine), rows in sittings.items()]
+        points = [make_point(sitting, engine, not_against_itself(rows)) for (sitting, engine, _), rows in sittings.items()]
         # a build under a label (a nightly, a side build) never stands in for a release (latest_session)
         if any(version_key(p["engine"]) for p in points):
             points = [p for p in points if version_key(p["engine"])]
@@ -236,9 +238,21 @@ def as_measured(line, last):
     older version is held against its own past (news.changes), though the line stands with a newer version."""
     here = [p for p in line["every"] if p["sitting"] in last and regression_value(p, "decode_tps")]
     version = max((order_of(line, p["engine"]) for p in here), default=None)
-    if version is None or version == order_of(line, line["current"]["engine"]):
+    if version is None:
         return None
-    return at_version(line, version)
+    if version != order_of(line, line["current"]["engine"]):
+        return at_version(line, version)
+    # A full pair on the phone can confirm or withdraw a change even when a longer session supplies the table.
+    # Hold the paired releases against each other on a copy, keeping every earlier round for the count.
+    if line["current"]["sitting"] not in last and len({p["engine"] for p in here}) > 1:
+        fresh = at_version(line, version)
+        pairs = [p for p in fresh["every"] if p["sitting"] in last and p["launches"] and judge.is_full_and_counted(p["rows"])]
+        newest = [p for p in pairs if order_of(line, p["engine"]) == version and
+                  any(q["sitting"] == p["sitting"] and q["engine"] != p["engine"] for q in pairs)]
+        if newest:
+            _stand(fresh, newest)
+            return fresh
+    return None
 
 
 def at_version(line, version):
@@ -324,17 +338,20 @@ def mark_newest(lines, last):
     def place(line):
         p = (line["stands"] or line)["current"]
         return _column(line), (p["sitting"] in last, version_key(p["engine"]) or (), p["time"])
-    newest = {}
+    newest, most = {}, collections.defaultdict(tuple)
     for line in lines:
         column, order = place(line)
         shown = (line["stands"] or line)["current"]
         if shown["decode_tps"] and (column not in newest or order > newest[column][0]):
             newest[column] = order, shown["engine"]
+        if shown["decode_tps"] and not line["own"]:
+            most[line["device"], line["family"]] = max(most[line["device"], line["family"]], order[1])
     for line in lines:
         column, order = place(line)
         found, shown = newest.get(column), line["stands"] or line
         line["newest"] = shown["newest"] = (shown["current"]["sitting"] in last if line["own"] else
                                             not found or order > found[0] or same_version(shown["current"]["engine"], found[1]))
+        line["outdated"] = shown["outdated"] = not line["own"] and (order[1] < most[line["device"], line["family"]] if order[1] else not line["newest"])
         line["old"] = shown["old"] = not line["newest"] and bool(end) and (day_of(end) - day_of(shown["current"]["captured"])).days > 7 * STALE_WEEKS
 
 
@@ -382,9 +399,28 @@ def _asked(point):
     return point["arm"], point["a"]
 
 
+def printed(point, metric):
+    """-> (the number that a table prints large, the range (from, to) that it may lie in, or None). It is the one that the colour of the cell goes by
+    (row_colours.painted). A prompt speed therefore counts up to the first output token, one step longer than LiteRT-LM's own clock. Where nobody timed that
+    step the number is an estimate, and the engine's own number is the upper end of its range. An end that nobody knows is None: then the estimate
+    takes one average reply step. What changed between two versions is read from the engine's own number on both sides (news.changes)."""
+    if metric == "mem_peak_mb" or regression_value(point, metric) is None:
+        return regression_value(point, metric), None
+    a, where = point["a"], (point["platform"], point["task"])
+    value, words = painted(*where, _asked(point), metric), {"prefill_tps": a["prompt_words"], "ttft_ms": a["ttft_words"]}.get(metric, [])
+    if NO_STEP in words and a["prompt_tokens"] and a["prefill"]:
+        reading = a["prompt_tokens"] / a["prefill"]     # seconds
+        if metric == "ttft_ms":
+            return value, (reading * 1e3, None)
+        return a["prompt_tokens"] / (reading + 1 / point["decode_tps"]), (None, a["prefill"])
+    ends = a["prompt_ends" if metric == "prefill_tps" else "ttft_ends"] if words else None
+    low, high = sorted(end for end, _ in ends[:2]) if ends else (None, None)
+    return value, (min(low, value), max(high, value)) if low != high else None     # the engine's own time may be rounded to 10 ms
+
+
 def decimals(points, metric):
     """How many decimals the page shows of these numbers: a difference it does not show is none."""
-    return 0 if metric == "ttft_ms" or min((p[metric] for p in points if p[metric]), default=0) >= 100 else 1
+    return 0 if metric == "ttft_ms" or min((value for p in points if (value := printed(p, metric)[0])), default=0) >= 100 else 1
 
 
 def reference(row):
@@ -436,6 +472,25 @@ def fastest(row, metric):
     return _of_the_line(judge.fastest, row, metric) or (None, {})
 
 
+def marks(row, metric, runtimes=None):
+    """The colours of a row's numbers and the notes beside them (row_colours.row_marks), by the names of row["cells"]. runtimes: the columns that the table
+    shows, None = all of them. An older version, and a build from the source between two versions, which nobody can fetch by a number, keep their colour
+    and have a note. A build of one's own has no mark at all, for its column says what it is, and takes no colour from the others. Memory has no order and
+    no colour here, because the programs do not hold their files in the same kind of memory (methodology/memory.md): it is grey where it is known to be
+    wrong, else it has notes only."""
+    cells = {rt: line for rt, line in row["cells"].items() if (runtimes is None or rt in runtimes) and not line["own"] and printed(line["current"], metric)[0]}
+    points, where = settled(row), (row["platform"], row["task"])
+    line, shown = {rt: _asked(points[rt]) for rt in cells}, {rt: printed(points[rt], metric) for rt in cells}
+    if metric == "mem_peak_mb":
+        why = {rt: reason for rt, one in line.items() if (reason := judge.known_wrong(*where, *one, metric))}
+        notes = {rt: [note] for rt, one in line.items() if rt not in why and (note := judge.memory_note(row["platform"], *one))}
+        return judge.RowMarks(dict.fromkeys(why, "grey"), why, notes, None, {}, None)
+    return judge.row_marks(*where, line, metric, decimals((points[rt] for rt in cells), metric),
+                           estimate={rt: value for rt, (value, span) in shown.items() if span and None in span},
+                           unlike={rt: f"older version {version_name(engine)}" if by_number(engine) else NO_RELEASE
+                                   for rt, x in cells.items() if x["outdated"] or not by_number(x["current"]["engine"]) for engine in [x["current"]["engine"]]})
+
+
 def _of_the_line(rule, row, metric):
     points = {rt: p for rt, p in equals(row).items() if regression_value(p, metric)}
     if metric == "mem_peak_mb" or len(points) < 2:
@@ -459,12 +514,12 @@ def order(one, other, metric):
         return None, []
     pair = one["platform"], one["task"], _asked(one), _asked(other), metric
     digits = decimals((one, other), metric)
-    better = judge.order(*pair, digits)
+    better = judge.own_order(*pair, digits)       # this page has no place for the words that the other orders need beside them
     if better and better[1] == judge.SAME_BITS:
         return ("ahead", "behind")[better[0]], []
     unalike = judge.unlike(*pair)      # these come with the words of each side, which not_ranked adds in brackets
     why = [next((found for found in unalike if words == found[0] or words.startswith(found[0] + " (")), (words, "", ""))
-           for words in judge.not_ranked(*pair, digits)]
+           for words in judge.not_ranked(*pair, digits, plain=True)]
     if better:
         why = [(words, *(HIGHER if side == better[0] else "" for side in (0, 1))) for words, _, _ in why]
     return (None, why) if why else ("level", [])
@@ -475,7 +530,7 @@ def against_fastest(row, metric):
     'level', or None where no order may be named."""
     points = equals(row)
     others = [p for rt, p in points.items() if rt != row["against"] and regression_value(p, metric)]
-    return order(points[row["against"]], max(others, key=lambda p: p[metric]), metric)[0] if others else None
+    return order(points[row["against"]], max(others, key=lambda p: printed(p, metric)[0]), metric)[0] if others else None
 
 
 def higher_unranked(row, metric, stands):
@@ -484,8 +539,8 @@ def higher_unranked(row, metric, stands):
     leader = stands and row["cells"][row["against"] if row["subject"] else stands]["current"]
     alike, out = equals(row), {}
     for rt, line in row["cells"].items() if leader else ():
-        value = regression_value(line["current"], metric)
-        if rt not in alike and compared(row, line) and value and value > leader[metric]:
+        value = printed(line["current"], metric)[0]
+        if rt not in alike and compared(row, line) and value and value > printed(leader, metric)[0]:
             apart = judge.bits_apart(leader["a"], line["current"]["a"])
             out[rt] = "the model files are not known to have the same bits" if apart is None else "the model files have different bits"
     return out
@@ -519,8 +574,12 @@ def build_rows(lines, last, subject=None):
 
 def _rows(lines, last, subject):
     tables = collections.defaultdict(list)
-    slots = collections.defaultdict(lambda: collections.defaultdict(list))
+    slots, runs, failed = collections.defaultdict(lambda: collections.defaultdict(list)), collections.defaultdict(str), collections.defaultdict(set)
     for line in lines:
+        if line["current"]["a"]["text_fail_n"]:
+            failed[line["platform"], line["device"]].add((line["arm"], judge.file_of(line["current"]["a"])))
+        key = line["platform"], line["arm"], judge.file_of(line["current"]["a"])
+        runs[key] = max(runs[key], *(p["captured"] for p in line["points"]))
         slots[(line["platform"], line["device"], line["processor"], line["task"], line["model"])][line["runtime"]].append(line)
     for (platform, device, processor, task, model), columns in slots.items():
         live, older = {}, []
@@ -531,6 +590,12 @@ def _rows(lines, last, subject):
                 same = [x for x in found if x["current"]["bits"]["class"] == size]
                 live[runtime] += [x for x in same if x["current"]["sitting"] in last] or same[:1]
             older += [x for x in found if not any(x is y for y in live[runtime])]
+        # of several files of one runtime and size, the comparison reads the one with the fastest whole task (render_leaderboard.read_files)
+        shown = [x for found in live.values() for x in found]
+        read = judge.read_files(platform, task, {n: _asked(x["current"]) for n, x in enumerate(shown) if x["current"]["decode_tps"]},
+                                failed[platform, device], runs)
+        for n, x in enumerate(shown):
+            x["current"]["a"] = read[n][1] if n in read else x["current"]["a"]
         for number, (label, cells, spare) in enumerate(_split(live, subject or PIVOT)):
             row = {"model": model, "label": label, "cells": cells, "older": (spare + older) if number == 0 else spare,
                    "platform": platform, "device": device, "processor": processor, "task": task, "subject": subject}
@@ -573,9 +638,10 @@ def _split(live, pivot):
 
 
 def _closest(found, main):
-    """The other runtime's line for the pivot's: one with the bits of its file, then one with its context size, then the newest."""
-    return min(found, key=lambda line: (not judge.same_bits(line["current"]["a"], main["current"]["a"]), line["context"] != main["context"])
-               ) if main else found[0]
+    """The other runtime's line for the pivot's: one with the bits of its file, then the file that the comparison reads, then one with its context
+    size, then the newest."""
+    return min(found, key=lambda line: (bool(main) and not judge.same_bits(line["current"]["a"], main["current"]["a"]), bool(line["current"]["a"].get("other_file")),
+                                        bool(main) and line["context"] != main["context"]))
 
 
 def rivals(row):
@@ -671,7 +737,7 @@ def load_beside(point):
 
 
 def _load_line(point):
-    return judge.BESIDE_CPU if judge.place(point["platform"], point["arm"]) == "CPU" else judge.BESIDE_OTHER
+    return judge.cores_beside(point["platform"], judge.place(point["platform"], point["arm"]))
 
 
 def loads_apart(old, new):

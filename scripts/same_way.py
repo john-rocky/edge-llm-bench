@@ -182,8 +182,8 @@ def short_prompt(task, tokens):
     """The length of a prompt that is too short for its speed to be judged (OF_THE_PROMPT), in words, else "". Where no record says how many
     tokens it had the task does."""
     from prompt_clock import FEWEST_TOKENS
-    from render_leaderboard import _short_prompt
-    few = tokens < FEWEST_TOKENS if tokens else _short_prompt(task)
+    match = re.search(r"-(\d+)x\d+$", task or "")
+    few = tokens < FEWEST_TOKENS if tokens else task == "short-chat" or bool(match) and int(match[1]) < FEWEST_TOKENS
     return "" if not few else f"{tokens:,.0f} tokens" if tokens else "some 20 tokens"
 
 
@@ -193,10 +193,10 @@ def too_short(few, metric="prefill_tps"):
 
 def way(rows, a):
     """{part: value} of one number, from its summary rows and from what arm_row made of them. A part that nobody recorded is left out."""
-    from bench_common import launch_rows
+    from bench_common import launch_rows, without_short_launches
     from render_leaderboard import UNSAID, context_words, headline_state
     from stored_reply import task_budgets
-    plat, task, counted = rows[0].get("platform") or "", rows[0].get("task") or "", launch_rows(rows)
+    plat, task, counted = rows[0].get("platform") or "", rows[0].get("task") or "", launch_rows(without_short_launches(rows))
     files = {release_file(r.get("engine_version")) for r in counted}
     room = context_words(plat, task, (rows[0].get("runtime") or "", a))     # an engine that takes what the work needs has none
     out = {"state": headline_state(plat, task, a), "file": together(FILES.get(f, f) for f in files) if None not in files else "",

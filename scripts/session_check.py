@@ -69,16 +69,16 @@ sys.path.insert(0, os.path.join(ROOT, "scripts"))
 sys.path.insert(0, os.path.join(ROOT, "android", "bench"))
 sys.path.insert(0, os.path.join(ROOT, "android", "ddp"))
 from build_summary import (REPLY_FELL, TEXT_SCREEN, TEXT_SCREEN_SCHEMA, as_csv_row, cell_key_of, context_tokens_of,  # noqa: E402
-                           cpu_cap_drop_of, device_row, mark_first_ever_launches, platform_of, prompt_version_of)
-from bench_common import logical_model, plain_arm, release_of_stamp  # noqa: E402
+                           cpu_cap_drop_of, device_row, mark_first_ever_launches, platform_of, prompt_version_of, record_arm)
+from bench_common import logical_model, METAL_ARM, without_metal, plain_arm, release_of_stamp  # noqa: E402
 from version_pins import (RELEASE_TAG_RE, block_applies, llama_before, registry_files, registry_pin as pin_for_arm,  # noqa: E402
                           release_of)
 from cell_gate import fell  # noqa: E402
 from parsers import llama_cpu_part_unsaid, llama_launch_parts, llama_looks, llama_part_elsewhere  # noqa: E402
 from dashboard_job import anchor_cells, beside_cell_of, counted_stats, is_beside_capture, load_cells, session_stats  # noqa: E402
 from parsers import GPU_ACCELERATOR_PREBUILT, builds_weight_cache, litert_gpu_accelerator, text_integrity  # noqa: E402
-from render_leaderboard import (CPU_CAP_EXEMPT_ARMS, CPU_CAP_MAX_DROP_PCT, FIRST_TOKEN_APART, START_DROP, TOKENS_APART,  # noqa: E402
-                                arm_row, is_full_and_counted, on_lab_phone, place, shallow_cap)
+from render_leaderboard import (CPU_CAP_EXEMPT_ARMS, CPU_CAP_MAX_DROP_PCT, FIRST_TOKEN_APART, START_DROP, arm_row,  # noqa: E402
+                                is_full_and_counted, on_lab_phone, place, prompts_unlike, shallow_cap)
 import changed  # noqa: E402
 import count_moves  # noqa: E402
 import held_rows  # noqa: E402
@@ -98,7 +98,7 @@ from render_dashboard import ctx_key, same_file  # noqa: E402
 import sitting_facts  # noqa: E402
 import stored_reply  # noqa: E402
 from stored_reply import read_text  # noqa: E402
-from validate_cells import is_release  # noqa: E402
+from validate_cells import METAL_BUILD, is_release  # noqa: E402
 
 ALLOW_LIST = os.path.join(ROOT, "ops", "session-check", "allow-list.tsv")
 SESSION_SCHEMA = "dashboard-job-session.v1"
@@ -160,7 +160,7 @@ PROTOCOL_CONTEXT, PROTOCOL_PREFILL, PROTOCOL_DECODE = 2048, 1024, 256
 # a declared context ladder of the protocol: one model id per allocation, ..._ctx<N> (protocol-off reads N)
 DECLARED_LADDER_RE = re.compile(r"_ctx(\d+)$")
 # LiteRT-LM's arms on the release build (registry_pin leaves litert-lm-npu out: a side build)
-LITERT_RUNTIMES = ("litert-lm", "litert-lm-cpu", "litert-lm-cpu-ynnpack", "litert-lm-cpu-xnnpack", "litert-lm-gpu")
+LITERT_RUNTIMES = ("litert-lm", "litert-lm-cpu", "litert-lm-cpu-ynnpack", "litert-lm-cpu-xnnpack", "litert-lm-gpu", METAL_ARM)
 # the platform blocks of environment.lock.json arms.litert-lm, each a pin from its since day (before
 # the ios block's since the iPhones read default_tag)
 LITERT_PIN_BLOCKS = ("mac", "android", "ios")
@@ -641,7 +641,7 @@ def sitting_day(name, when):
 
 
 def registry_pin(platform, runtime, pins, lock, day=None):
-    return pin_for_arm(platform, plain_arm(runtime), pins, lock, day)
+    return pin_for_arm(platform, without_metal(plain_arm(runtime)), pins, lock, day)
 
 
 def is_pair_capture(path, record):
@@ -715,6 +715,32 @@ def newest_litert(pins, lock, day):
     best = max(release_of(t) for t, _ in cands)
     tag = next(t for t, _ in cands if release_of(t) == best)
     return best, tag, [w for t, w in cands if release_of(t) == best], notes
+
+
+# the runtimes check_pin_drift compares beside LiteRT-LM, each with an arm its pins are read by. An MLX or Core AI
+# revision is no number that can be compared; engine-stamp holds it to its own pin.
+DRIFT_ENGINES = {"llama.cpp": "llama.cpp", "onnxruntime-genai": "onnxruntime-genai-cpu", "executorch": "executorch-xnnpack",
+                 "mlx-lm": "mlx-lm"}
+
+
+def release_number(stamp):
+    """The release a stamp or a pin names, as numbers: b13368 and b13368-snapdragon -> (13368,), v1.5.0 and
+    "onnxruntime-genai 0.17.0 (release ios xcframework)" -> (1, 5, 0) and (0, 17, 0); None when it names none."""
+    m = re.match(r"b(\d+)(?![0-9a-f])", str(stamp or ""))
+    if m:
+        return (int(m.group(1)),)
+    m = re.search(r"(?<![0-9A-Za-z.])v?(\d+(?:\.\d+)+)(?![0-9A-Za-z])", str(stamp or ""))
+    return tuple(int(n) for n in m.group(1).split(".")) if m else None
+
+
+def newest_pin(engine, pins, lock, day):
+    """(release, tag, registry key) of the newest release a platform's pin names for this engine on the day, or None."""
+    found = []
+    for plat in ("mac", "ios", "android"):
+        tag, where = registry_pin(plat, DRIFT_ENGINES[engine], pins, lock, day)
+        if release_number(tag):
+            found.append((release_number(tag), tag, where))
+    return max(found, key=lambda f: f[0]) if found else None
 
 
 def as_count(v):
@@ -1282,13 +1308,16 @@ class Check:
         if len(parts) < 3:
             return []
         rt, model, task = parts[:3]
+        build = any(METAL_BUILD.fullmatch(word.removeprefix("engine-build=")) for word in parts[3:])
         # a line of the flat Android build names the bare runtime, its records the backend arm; a side build's line
         # names its own arm, so the arms only a side build has are never counted for another name
         side_only = ("litert-lm-npu", "litert-lm-cpu-ynnpack", "litert-lm-cpu-xnnpack")
         tag = next((w[7:] for w in parts[3:] if w.startswith("beside=")), None)
-        return [(p, r) for p, r in recs
-                if (r.get("runtime") == rt or (r.get("runtime") or "").startswith(rt + "-")
-                    and r["runtime"] not in side_only)
+
+        def named(arm):
+            of_build = arm != without_metal(arm)    # LiteRT-LM's Metal build: its line names it, and no other line means it
+            return of_build == build and (build or arm == rt or arm.startswith(rt + "-") and arm not in side_only)
+        return [(p, r) for p, r in recs if named(record_arm(r) or "")
                 and (r.get("model") or {}).get("id") == model and r.get("task") == task
                 and (of_release(p, tag) if tag else not is_beside_capture(platform_of(r), r["runtime"], model, task, p))]
 
@@ -1321,7 +1350,7 @@ class Check:
                  "launch_pass": (r.get("conditions") or {}).get("iterationIndex"),
                  "thermal_initial": (r.get("metrics") or {}).get("initialThermalState") or ""}
                 for p, r in recs
-                if r.get("runtime") == c["arm"] and (r.get("model") or {}).get("id") == c["model_id"]
+                if record_arm(r) == c["arm"] and (r.get("model") or {}).get("id") == c["model_id"]
                 and r.get("task") == c["task"]]
         regime = "cold" if plat == "android" else "warm"
         return min(stats[1] for stats in (session_stats(rows, regime), counted_stats(rows)) if stats)
@@ -1448,7 +1477,7 @@ class Check:
         parts_seen = {}
         for cell, items in by_cell.items():
             p0, r0 = items[0]
-            rt, task = r0.get("runtime") or "", r0.get("task") or ""
+            rt, task = record_arm(r0) or "", r0.get("task") or ""
             plat = platform_of(r0)
             for p, r in items:
                 model = (r.get("model") or {}).get("id") or ""
@@ -2150,7 +2179,7 @@ class Check:
         few, many = min(tokens[old] + tokens[mine]), max(tokens[old] + tokens[mine])
         if not few:
             return "a launch does not say how long its prompt was: nothing shows that the two read the same one", None
-        if many - few > few * TOKENS_APART / 100:
+        if prompts_unlike(few, many):
             return (f"the prompt has {', '.join(map(str, tokens[mine]))} tokens in {mine} and {', '.join(map(str, tokens[old]))} in "
                     f"{old}: the prompt comes before the release"), None
         of = lambda run, tag: [row for row in run["rows"].get(at, ()) if row["engine_version"] == tag]  # noqa: E731
@@ -2449,6 +2478,14 @@ class Check:
         protocol cell read 25.9 tok/s decode on v0.16.0 and 44-47 on 0.18-era builds, same phone and
         file). One finding per platform and arm; a stamp that is no release tag is a note. An older
         release a cells row names (beside=) is a row of its own, on the page under its release only."""
+        for (plat, rt), c in sorted(stamps.items()):
+            engine = next((e for e in DRIFT_ENGINES if rt == e or rt.startswith(e + "-")), None)
+            newest = newest_pin(engine, pins, lock, day) if engine else None
+            old = {v: n for v, n in c.items() if newest and (release_number(v) or newest[0]) < newest[0]}
+            if old:
+                self.note(f"pin-drift: {plat} {rt} stamps {', '.join(f'{v} x{n}' for v, n in sorted(old.items()))}: older "
+                          f"than {newest[1]}, the newest {engine} release a platform's pin names on {day or 'the day of the runs'} "
+                          f"({newest[2]}). A note only: this platform may have no newer release to run")
         arms = [(plat, rt, c) for (plat, rt), c in sorted(stamps.items()) if plain_arm(rt) in LITERT_RUNTIMES
                 and not registry_pin(plat, rt, pins, lock, day)[1].startswith("side build")]
         if not arms:

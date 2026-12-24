@@ -118,7 +118,7 @@ from render_dashboard import (ctx_key, device_keys, exclusion, headline_regime, 
 import measured_files  # noqa: E402
 import run_flags  # noqa: E402
 import side_by_side  # noqa: E402
-from render_leaderboard import (CPU_CAP_MAX_DROP_PCT, arm_row, latest_session, newer_release, run_ended_reason,  # noqa: E402
+from render_leaderboard import (CPU_CAP_MAX_DROP_PCT, arm_row, cache_words, history_row, latest_session, newer_release, run_ended_reason,  # noqa: E402
                                 run_values, would_pool)
 from validate_cells import parse_line  # noqa: E402
 
@@ -302,6 +302,13 @@ def regression_value(p, key):
     return value if value is not None and math.isfinite(value) else None
 
 
+def compares(p, key):
+    """May this number of a point be held against another point's? Not a memory that has a reason in
+    render_leaderboard.MEM_APART (a new engine in each run, a weight cache built in the launch): the version did not make it. Nor any
+    number of a point whose launches all built the engine's caches (render_leaderboard.history_row): it only stands there, with cache_words."""
+    return regression_value(p, key) is not None and not p.get("cache_words") and not (key == "mem_peak_mb" and p.get("mem_apart"))
+
+
 def prompt_of(crows):
     """A point's prompt version: the summary's prompt_version of its campaign's rows of the cell ('' =
     the task's first text); the versions joined by '+' when a sitting holds two, which equals no single
@@ -377,9 +384,9 @@ def link_previous(shown, metrics, better, eligible=None):
     for i, p in enumerate(same_way.fill_in(shown)):
         for key in metrics:
             v = regression_value(p, key)
-            if v is None:
+            if not compares(p, key):
                 continue
-            earlier = [q for q in shown[:i] if regression_value(q, key) is not None]
+            earlier = [q for q in shown[:i] if compares(q, key)]
             if eligible:
                 earlier = eligible(p, earlier)
             changed = False
@@ -472,7 +479,7 @@ def build_series(defs, devices, rows, cfg):
                 raise Config(f"two campaigns share a name in the series {ident} {d['arm']} {d['model_id']} {d['task']}")
             points = []
             for crows in sittings.values():
-                a = arm_row(crows)
+                a = history_row(crows)
                 regime, dec, spread, n = headline(plat, d["task"], a)
                 status = headline_status(a, dec)
                 points.append({
@@ -484,6 +491,8 @@ def build_series(defs, devices, rows, cfg):
                     "decode_tps": dec, "n": n, "spread_pct": None if status.startswith(NO_NUMBER) else spread,
                     "prefill_tps": a["prefill"], "mem_peak_mb": a["mem_peak"],
                     "run_values": run_values(crows, regime),      # what regression_rule reads where a sitting has few runs
+                    "mem_apart": a["mem_apart"],
+                    "cache_words": cache_words(plat, d["arm"]) if a.get("cache_launches") else "",
                     # the point's records (the summary's source column): a retake's verdict reads their
                     # model.sha256 (point_files), which the summary does not carry
                     "sources": sorted({r["source"] for r in crows if r.get("source")}),
@@ -753,7 +762,7 @@ def with_page_files(doc, page_doc, cfg):
                     continue
                 prev, found = None, page_vp.get("prev_campaign") is None
                 for q in reversed(shown[:i]):
-                    if regression_value(q, key) is None or same_way.apart(q, p, key):
+                    if not compares(q, key) or same_way.apart(q, p, key):
                         continue
                     words = file_words(theirs.get(q["campaign"]), page_point)
                     if q["campaign"] == page_vp.get("prev_campaign"):
@@ -1367,6 +1376,8 @@ def judge(entry, s, retake_name, cfg, root=None):
             row.update(why=f"the retake has no {VERDICT_WORD[key]} value ({p['status'].split(':', 1)[0]})", empty=True)
         elif pv is None:
             row["why"] = f"the previous point {m['prev_campaign']} has no value"
+        elif said := next((f"in the {which} {q['cache_words']}" for which, q in (("retake", p), ("previous point", prev)) if q.get("cache_words")), ""):
+            row["why"] = said
         elif p["prompt"] != prev["prompt"]:
             row["why"] = (f"the retake's prompt version is {prompt_word(p['prompt'])}, the previous point's "
                           f"{prompt_word(prev['prompt'])}")
@@ -1738,6 +1749,12 @@ def respond(doc, sitting, root, state_dir, cfg, now=None, dry=False, device=None
                     if said_of(x).get("never"):
                         out["notes"].append(f"{x['device']} {x['model']} {x['backend']} {x['task']} {drop_note(x)}: no retake ({said_of(x)['words']})")
                         continue
+                    out["notes"].append(f"{x['device']} {x['model']} {x['backend']} {x['task']} {VERDICT_WORD[x['metric']]} {fmt_pct(x['pct'])} % "
+                                        f"in {x['campaign']}: {x['note']['said']}, no retake"
+                                        + (f": it would run {x['engine']} again. Start {x['prev_engine']} on this system to know" if x["note"]["kind"] in same_way.WAITS else ""))
+            mine = [x for x in mine if not x["note"] or x["note"]["kind"] == "programs"]
+            for x in mine:
+                if x["note"] and x["note"]["kind"] != "programs":
                     out["notes"].append(f"{x['device']} {x['model']} {x['backend']} {x['task']} {VERDICT_WORD[x['metric']]} {fmt_pct(x['pct'])} % "
                                         f"in {x['campaign']}: {x['note']['said']}, no retake"
                                         + (f": it would run {x['engine']} again. Start {x['prev_engine']} on this system to know" if x["note"]["kind"] in same_way.WAITS else ""))

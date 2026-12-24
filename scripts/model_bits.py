@@ -7,10 +7,11 @@
     python3 scripts/model_bits.py /local/path/model.gguf
     python3 scripts/model_bits.py /local/path/model.pte
     python3 scripts/model_bits.py /local/path/coreai-bundle
+    python3 scripts/model_bits.py onnx-community/Qwen3-0.6B-ONNX/onnxruntime/webgpu/webgpu-int4-kld-block-32/model.onnx
     python3 scripts/model_bits.py --compare A B [C ...]                        # group by group; exit 1 = they differ, 2 = one is not read
 
 Hub files are read by HTTP range requests for headers and metadata, without a full download.
-Five formats, one output. Each large weight (rank >= 2, at least 65,536 elements) falls in one group:
+Six formats, one output. Each large weight (rank >= 2, at least 65,536 elements) falls in one group:
 
     embedding   the token embedding table (a tied table is also the output head)
     head        the output projection, when it is stored on its own
@@ -888,6 +889,8 @@ def decoder_shapes(config: dict, fused: bool, head: bool) -> tuple[collections.C
     `fused`: Q, K and V are one matrix. `head`: the output table is stored on its own even when the config ties it."""
     c = config.get("text_config") or config
     kind = c.get("model_type")
+    if kind == "gemma4_text":
+        return _gemma4_shapes(c, head)
     _require(kind in ("qwen3", "qwen3_5_text"), f"no known export of a {kind} model")
     hidden, ff, heads, d = (c[k] for k in ("hidden_size", "intermediate_size", "num_attention_heads", "head_dim"))
     query, kv = heads * d, c["num_key_value_heads"] * d
@@ -917,6 +920,38 @@ def decoder_shapes(config: dict, fused: bool, head: bool) -> tuple[collections.C
     return collections.Counter(tables + [("body", s) for s in body]), collections.Counter(other)
 
 
+def _gemma4_shapes(c: dict, head: bool) -> tuple[collections.Counter, collections.Counter]:
+    """The same for a Gemma 4 decoder with per-layer embeddings. The last layers use the keys and values of earlier ones, so they
+    have no matrices for them. The norms of queries and keys are not listed: an export keeps equal ones once."""
+    _require(c.get("tie_word_embeddings") and c.get("hidden_size_per_layer_input") and not c.get("num_experts"), "no known export of this Gemma 4 model")
+    hidden, layers, per = c["hidden_size"], c["layer_types"], c["hidden_size_per_layer_input"]
+    own = len(layers) - c["num_kv_shared_layers"]
+    _require(len(layers) == c["num_hidden_layers"], "config.json: layer_types and num_hidden_layers disagree")
+    body = [(per * len(layers), hidden)]
+    for i, layer in enumerate(layers):
+        full = layer == "full_attention"
+        d = c.get("global_head_dim") if full and c.get("global_head_dim") else c["head_dim"]
+        kv = d * (c.get("num_global_key_value_heads") if full and c.get("num_global_key_value_heads") else c["num_key_value_heads"])
+        ff = c["intermediate_size"] * (2 if i >= own and c.get("use_double_wide_mlp") else 1)
+        query = d * c["num_attention_heads"]
+        body += [(query, hidden), (hidden, query), (ff, hidden), (ff, hidden), (hidden, ff), (per, hidden), (hidden, per)]
+        body += [(kv, hidden), (kv, hidden)] if i < own else []
+    table = (c["vocab_size"], hidden)
+    tables = [("embedding", table), ("head", table)] if head else [("embedding and head", table)]
+    tables.append(("ple", (c["vocab_size_per_layer_input"], per * len(layers))))
+    return collections.Counter(tables + [("body", s) for s in body]), collections.Counter([(hidden,)] * (5 * len(layers) + 1) + [(per,)])
+
+
+def _head_norms(stored: dict, config: dict) -> None:
+    """Drop the norms of Gemma 4's queries and keys from what is stored: an export keeps equal ones once, so their number is not known."""
+    c = config.get("text_config") or config
+    if c.get("model_type") == "gemma4_text":
+        for d in {c["head_dim"], c.get("global_head_dim") or c["head_dim"]}:
+            found = [key for key, shape in stored.items() if tuple(shape) == (d,)]
+            for key in found[int(d == c["hidden_size_per_layer_input"]):]:  # one more norm of that width stays on the list
+                del stored[key]
+
+
 def reaching(steps: list, wanted) -> set[int]:
     """The steps, as (written values, read values), whose result is still in one of the `wanted` values at the end. A value
     written again no longer holds what an earlier step put there."""
@@ -931,11 +966,13 @@ def reaching(steps: list, wanted) -> set[int]:
 
 def close_count(rows: list[dict], stored: dict, expected: tuple, fmt: str, **extra) -> dict:
     """The tally of `rows`, the matrices in use, when they and the other `stored` constants ({bytes: shape}) are the expected ones."""
-    label, (matrices, vectors) = {"pte": "PTE", "coreai": "Core AI"}[fmt], expected
+    label, (matrices, vectors) = {"pte": "PTE", "coreai": "Core AI", "onnx": "ONNX"}[fmt], expected
     found = collections.Counter((r["role"], tuple(r["shape"])) for r in rows)
     wrong = [f"{n} {role} {'x'.join(map(str, shape))} {word}" for word, some in (
         ("missing", matrices - found), ("too many", found - matrices)) for (role, shape), n in some.items()]
     _require(not wrong, f"{label}: the matrices in use are not those of config.json: {', '.join(wrong[:4])}")
+    tables = [r["storage"] for r in rows if r["role"] == "embedding"]     # an output that is the token table itself, codes and scales, is a tied head
+    rows = [r for r in rows if r["role"] != "head" or r["storage"] not in tables]
     counted = {x for r in rows for x in r["storage"]}
     _require(len(counted) == sum(len(r["storage"]) for r in rows), f"{label}: two matrices share one stored constant")
     rest = collections.Counter(tuple(shape) for x, shape in stored.items() if x not in counted)
@@ -1051,12 +1088,14 @@ class _Pte:
                                           bits=8 * (codes[1] + sum(n for _, n in scales)), evidence=evidence)
 
 
-# Bits per element: ExecuTorch ScalarType (uint8, int8, int32, int64, half, float, bool, uint32), XNNPACK datatype (FP32, FP16, per-channel INT8 and INT4, INT4 per block).
-_ET_BITS = {0: 8, 1: 8, 3: 32, 4: 64, 5: 16, 6: 32, 11: 8, 28: 32}
+# Bits per element: ExecuTorch ScalarType (uint8, int8, int32, int64, half, float, bool, bfloat16, uint32), XNNPACK datatype (FP32, FP16, per-channel INT8 and INT4, INT4 per block).
+_ET_BITS = {0: 8, 1: 8, 3: 32, 4: 64, 5: 16, 6: 32, 11: 8, 15: 16, 28: 32}
+_ET_FLOAT = {5: "FP16", 6: "FP32", 15: "BF16"}
 _XNN_BITS = {1: 32, 2: 16, 6: 8, 8: 4, 10: 4}
 # XNNPACK node: the slots of its tensors, the output last.
 _XNN = {1: (0, 1, 2), 2: (0, 1, 2, 3), 4: (0, 1), 5: (2, 3), 13: (15, 16, 17, 18), 15: (0, 1, 2), 16: (0, 1, 2), 18: (0, 1),
-        20: (2, 3), 27: (0, 1), 28: (0, 1), 32: (1, 2, 5), 35: (3, 4), 40: (0, 1), 44: (0, 1)}
+        20: (2, 3), 27: (0, 1), 28: (0, 1), 32: (1, 2, 5), 35: (3, 4), 40: (0, 1), 44: (0, 1),
+        **dict.fromkeys((8, 37), (0, 1, 2)), **dict.fromkeys((6, 42, 43, 45, 47), (0, 1))}
 _XNN_LINEAR = 2
 
 
@@ -1113,8 +1152,16 @@ def _pte_xnn(pte, payload, args):
 # MLX node: the slots of the tensors it reads, and of the one it writes.
 _MLX = {2: ((0,), 1), 4: ((0,), None), 8: ((0,), 1), 9: ((0, 1), 2), 11: ((0, 4), 1), 12: ((0, 1, 2, 5), 3), 13: ((0, 1), 2),
         14: ((), None), 18: ((0,), None), 19: ((0, 1), 2), 27: ((0,), 1), 40: ((0,), 1), 41: ((0,), 1), 45: ((0,), 1),
-        51: ((0, 1), 2), 121: ((0, 1, 2), 3)}
-_MLX_LINEAR = 121
+        51: ((0, 1), 2), 53: ((0, 1, 3), 2), 121: ((0, 1, 2), 3)}
+_MLX_LINEAR, _MLX_TAKE, _MLX_DEQUANTIZE = 121, 8, 53
+
+
+def _mlx_packed(codes, scales, group, bits):
+    """(shape, form) of a matrix that MLX keeps as codes and scales; each of the two = (shape, type, where)."""
+    (packed, dtype, _), (scale_shape, scale_dtype, _) = codes, scales
+    _require(dtype == 28 and scale_dtype in _ET_FLOAT and packed[0] == scale_shape[0] and packed[1] * 32 == scale_shape[1] * group * bits,
+             "MLX packed shape, bits and scale groups disagree")
+    return [packed[0], scale_shape[1] * group], f"affine uint32 {bits}-bit group {group}" + (f", {_ET_FLOAT[scale_dtype]} scales" if scale_dtype != 6 else "")
 
 
 def _pte_mlx(pte, payload, args):
@@ -1136,17 +1183,27 @@ def _pte_mlx(pte, payload, args):
         pte.hold(loc, tensors[-1][0], _ET_BITS[tensors[-1][1]])
     # Tensors are numbered constants first, then the arguments, the state and the temporary ones.
     name = lambda i: args[i - constants] if constants <= i < constants + len(args) else (start, i)
+    taken = {}      # rows looked up in a constant: {the tensor they went to: (that constant, the step)}
     for ins in f.tables(f.tables(g, 7)[f.scalar(g, 8)], 0):
         op, t = f.scalar(ins, 0, "B"), f.table(ins, 1)
         _require(op in _MLX, f"mlx-delegate-format-unverified: op {op}")
         reads, out = _MLX[op]
         if op == _MLX_LINEAR:
-            (packed, dtype, codes), (scale_shape, scale_dtype, scales) = (tensors[f.num(t[k])] for k in (1, 2))
-            group, bits = f.scalar(t, 5, "i"), f.scalar(t, 6, "i")
-            _require((dtype, scale_dtype) == (28, 6) and packed[0] == scale_shape[0] and packed[1] * 32 == scale_shape[1] * group * bits,
-                     "MLX packed shape, bits and scale groups disagree")
-            pte.matrix("body", [packed[0], scale_shape[1] * group], bits, f"affine uint32 {bits}-bit group {group}", codes, [scales],
-                       f"QuantizedMatmulNode at {ins[1]}")
+            codes, scales, bits = tensors[f.num(t[1])], tensors[f.num(t[2])], f.scalar(t, 6, "i")
+            shape, form = _mlx_packed(codes, scales, f.scalar(t, 5, "i"), bits)
+            pte.matrix("body", shape, bits, form, codes[2], [scales[2]], f"QuantizedMatmulNode at {ins[1]}")
+        elif op == _MLX_TAKE and f.num(t[0]) < constants and len(tensors[f.num(t[0])][0]) == 2:
+            shape, dtype, table = tensors[f.num(t[0])]
+            taken[f.num(t[1])] = tensors[f.num(t[0])], len(pte.steps)
+            if dtype in _ET_FLOAT:      # a token table inside the graph, not quantized, unless the rows are the scales of one (_MLX_DEQUANTIZE)
+                pte.matrix("embedding", shape, _ET_BITS[dtype], _ET_FLOAT[dtype], table, [], f"TakeNode at {ins[1]}")
+        elif op == _MLX_DEQUANTIZE:     # a quantized token table: the rows of its codes and those of its scales, made numbers here
+            _require(all(f.num(t[k]) in taken for k in (0, 1)), "mlx-delegate-format-unverified: a DequantizeNode of something else than looked-up rows")
+            (codes, _), (scales, step) = (taken[f.num(t[k])] for k in (0, 1))
+            bits = f.scalar(t, 5, "i")
+            shape, form = _mlx_packed(codes, scales, f.scalar(t, 4, "i"), bits)
+            pte.rows.pop(step)
+            pte.matrix("embedding", shape, bits, form, codes[2], [scales[2]], f"DequantizeNode at {ins[1]}")
         pte.steps.append(([] if out is None else [name(f.num(t[out]))], [name(f.num(t[k])) for k in reads if k in t]))
 
 
@@ -1156,7 +1213,8 @@ _PTE_KERNELS = {"aten::copy_": 0, "llama::update_cache": 1, **dict.fromkeys(
         f"quantized_decomposed::embedding_{k}" for k in ("byte", "4bit")] + [
         f"aten::{k}" for k in ("sym_size", "select_copy", "_local_scalar_dense", "slice_copy", "mean", "unsqueeze_copy",
                                "alias_copy", "cat", "index", "eq", "_to_copy", "slice_scatter", "split_with_sizes_copy", "gt",
-                               "log1p", "sum", "where", "copy", "expand_copy")])}
+                               "log1p", "sum", "where", "copy", "expand_copy", "bitwise_or", "ge", "lt", "full_like", "logical_and", "add",
+                               "permute_copy")] + [f"dim_order_ops::{k}" for k in ("_clone_dim_order", "_to_dim_order_copy")])}
 
 
 def _pte_plan(pte, plan) -> tuple[str, int]:
@@ -1218,6 +1276,7 @@ def _rotary_tables(pte, config) -> None:
         del pte.stored[loc]
 
 
+NO_CONFIG = "no config.json beside the .onnx: its base model is not named"
 NO_RECIPE = "no .recipe.json beside the .pte: its exporter, version and base model are not named"
 
 
@@ -1237,9 +1296,21 @@ def read_pte(src, recipe: dict, config: dict | None = None) -> dict:
         plans = [p for p in pte.fb.tables(pte.program, 1) if pte.fb.count(p, 3)]  # the others only return a constant
         _require(len(plans) == 1, "PTE: no decoder method, or more than one")
         backend, logits = _pte_plan(pte, plans[0])
-        if backend == "XnnpackBackend":  # MLX computes them
+        text = config.get("text_config") or config
+        gemma = text["model_type"] == "gemma4_text"
+        if backend == "XnnpackBackend" and not gemma:  # MLX and the Gemma 4 export compute them
             _rotary_tables(pte, config)
         rows = [pte.rows[i] for i in sorted(reaching(pte.steps, [logits]) & pte.rows.keys())]
+        if gemma:
+            n = recipe["export_args"]["max_seq_len"]
+            for loc in [loc for loc, shape in pte.stored.items() if tuple(shape) == (n, n)]:
+                del pte.stored[loc]  # which position may look at which: the two kinds of attention
+            _head_norms(pte.stored, config)
+            for row in rows:
+                if tuple(row["shape"]) == (text["vocab_size"], text["hidden_size"]) and row["role"] == "body":
+                    row["role"] = "head"  # the logits are capped after it, so it does not write them itself
+                elif row["role"] == "embedding" and tuple(row["shape"]) == (text["vocab_size_per_layer_input"], text["hidden_size_per_layer_input"] * text["num_hidden_layers"]):
+                    row["role"] = "ple"
         for i, row in pte.rows.items():
             if logits in pte.steps[i][0]:
                 row["role"] = "head"
@@ -1248,21 +1319,230 @@ def read_pte(src, recipe: dict, config: dict | None = None) -> dict:
         raise ValueError(f"PTE: missing or invalid field or index ({e!r})") from e
 
 
+# ---------------------------------------------------------------- ONNX (.onnx with its .onnx.data)
+# protobuf field numbers of onnx.proto; large byte fields are skipped by their length
+# TensorProto.DataType: (name, bits)
+ONNX_TYPES = {1: ("FLOAT", 32), 2: ("UINT8", 8), 3: ("INT8", 8), 5: ("INT16", 16), 6: ("INT32", 32), 7: ("INT64", 64), 9: ("BOOL", 8),
+              10: ("FLOAT16", 16), 11: ("DOUBLE", 64), 12: ("UINT32", 32), 13: ("UINT64", 64), 16: ("BFLOAT16", 16), 21: ("UINT4", 4), 22: ("INT4", 4)}
+ONNX_MAKERS = ("onnxruntime-genai",)
+_PASS_ON = ("Cast", "Reshape", "Identity", "Squeeze", "Unsqueeze")  # between the output matrix and the logits
+_ROTARY = {"GroupQueryAttention": (7, 8), "RotaryEmbedding": (2, 3)}  # the inputs that hold the cosine and sine tables
+
+
+def _varint(src, pos: int, end: int) -> tuple[int, int]:
+    value = shift = 0
+    for b in src.read(pos, min(10, end - pos)):
+        pos += 1
+        value |= (b & 127) << shift
+        if b < 128:
+            return value, pos
+        shift += 7
+    raise ValueError(f"ONNX: a number cut off at {pos}")
+
+
+def _message(src, pos: int, end: int):
+    """(field, value) of one protobuf message; a field of bytes is (begin, end)."""
+    while pos < end:
+        key, pos = _varint(src, pos, end)
+        kind = key & 7
+        if kind == 0:
+            value, pos = _varint(src, pos, end)
+        elif kind in (1, 5):
+            value, pos = (pos, pos + (8 if kind == 1 else 4)), pos + (8 if kind == 1 else 4)
+        elif kind == 2:
+            size, pos = _varint(src, pos, end)
+            value, pos = (pos, pos + size), pos + size
+        else:
+            raise ValueError(f"ONNX: unknown wire type {kind}")
+        _require(pos <= end, "ONNX: a field runs past its message")
+        yield key >> 3, value
+
+
+def _text(src, at: tuple) -> str:
+    return src.read(at[0], at[1] - at[0]).decode()
+
+
+def _onnx_tensor(src, at: tuple, data_size: int | None) -> dict:
+    """Name, shape, type and stored place of one TensorProto; its bytes must be as many as shape and type ask for."""
+    t, outside = {"name": "", "shape": [], "type": 0, "where": None}, {}
+    for field, v in _message(src, *at):
+        if field == 1 and isinstance(v, tuple):  # packed
+            pos = v[0]
+            while pos < v[1]:
+                d, pos = _varint(src, pos, v[1])
+                t["shape"].append(d)
+        elif field == 1:
+            t["shape"].append(v)
+        elif field == 2:
+            t["type"] = v
+        elif field == 8:
+            t["name"] = _text(src, v)
+        elif field == 9:
+            t["where"] = v
+        elif field == 13:
+            pair = {f: _text(src, x) for f, x in _message(src, *v)}
+            outside[pair[1]] = pair.get(2, "")
+        elif field in (4, 5, 7, 10, 11):  # numbers written out one by one: small tables only
+            t["listed"] = True
+    _require(t["type"] in ONNX_TYPES, f"ONNX: {t['name']}: unknown data type {t['type']}")
+    t["label"], t["width"] = ONNX_TYPES[t["type"]]
+    t["bytes"] = (numel(t["shape"]) * t["width"] + 7) // 8
+    if outside:
+        begin, size = int(outside.get("offset") or 0), int(outside.get("length") or -1)
+        _require(data_size is not None and size == t["bytes"] and begin + size <= data_size,
+                 f"ONNX: {t['name']}: {size} bytes at {begin} of the data file do not hold {t['shape']} at {t['width']} bits")
+        t["key"] = ("data", begin, size)
+    elif t["where"]:
+        _require(t["where"][1] - t["where"][0] == t["bytes"],
+                 f"ONNX: {t['name']}: {t['where'][1] - t['where'][0]} bytes stored for {t['shape']} at {t['width']} bits")
+        t["key"] = ("file", *t["where"])
+    else:
+        _require(t.get("listed") or not t["bytes"], f"ONNX: {t['name']}: no bytes stored")
+        t["key"] = ("listed", *at)
+    return t
+
+
+def _onnx_node(src, at: tuple, data_size: int | None) -> dict:
+    n = {"in": [], "out": [], "op": "", "name": "", "set": {}, "held": []}
+    for field, v in _message(src, *at):
+        if field in (1, 2):
+            n["in" if field == 1 else "out"].append(_text(src, v))
+        elif field == 3:
+            n["name"] = _text(src, v)
+        elif field == 4:
+            n["op"] = _text(src, v)
+        elif field == 5:
+            a, loose = {}, 0
+            for f, x in _message(src, *v):
+                if f == 1:
+                    name = _text(src, x)
+                elif f == 3:
+                    a["i"] = x
+                elif f in (5, 10):  # one constant, or a list of them
+                    n["held"].append(_onnx_tensor(src, x, data_size))
+                elif f in (6, 11):
+                    raise ValueError(f"ONNX: {n['op']} holds a graph of its own: this form is not read")
+                elif f in (22, 23):
+                    raise ValueError("ONNX: sparse weights: this form is not read")
+                else:  # numbers or bytes written into the node
+                    loose += x[1] - x[0] if isinstance(x, tuple) else 1
+            _require(loose < MIN_WEIGHTS // 2, f"ONNX: {n['op']} holds {loose} bytes of its own: this form is not read")
+            n["set"][name] = a.get("i")
+    return n
+
+
+def _onnx_blocks(n: dict, table: dict, scales: dict, zeros: dict | None, rows: int, cols: int) -> tuple[int, int, str]:
+    """(width, stored bits, words) of one matrix in blocks: codes, scales and zero points have to fit its rows, columns and block."""
+    width, block = n["set"].get("bits") or 4, n["set"]["block_size"]
+    blocks = -(-cols // block)
+    packed = table["bytes"] * 8 / width
+    _require(width in (2, 4, 8) and packed in (rows * blocks * block, rows * cols),
+             f"ONNX: {table['name']}: {table['bytes']} bytes do not hold {rows} x {cols} at {width} bits in blocks of {block}")
+    _require(numel(scales["shape"]) == rows * blocks, f"ONNX: {table['name']}: {scales['shape']} scales for {rows} x {blocks} blocks")
+    if zeros:
+        _require(zeros["bytes"] in (rows * -(-blocks * width // 8), -(-rows * blocks * width // 8), rows * blocks),
+                 f"ONNX: {table['name']}: {zeros['bytes']} bytes of zero points for {rows} x {blocks} blocks")
+    form = f"INT{width} block {block}, {'zero points' if zeros else 'symmetric'}, {scales['label']} scales"
+    return width, 8 * (table["bytes"] + scales["bytes"] + (zeros["bytes"] if zeros else 0)), form
+
+
+def read_onnx(src, config: dict, data_size: int | None = None) -> dict:
+    """`config`: the config.json of the file's folder; `data_size`: the size of the .onnx.data beside it, which holds the weights of a
+    large model. Both products and look-ups are counted in blocks of weights with a scale each (MatMulNBits, GatherBlockQuantized), or as
+    floating-point matrices."""
+    try:
+        maker, graph = "", None
+        for field, v in _message(src, 0, src.size):
+            if field == 2:
+                maker = _text(src, v)
+            elif field == 7:
+                graph = v
+            elif field in (20, 25):
+                raise ValueError("ONNX: functions or a training graph beside the graph: this form is not read")
+        _require(graph, "ONNX: no graph in the file")
+        _require(maker in ONNX_MAKERS, f"ONNX: made by {maker or 'an unnamed program'}: only files of {', '.join(ONNX_MAKERS)} are read")
+        nodes, tensors, outputs = [], {}, []
+        for field, v in _message(src, *graph):
+            if field == 1:
+                nodes.append(_onnx_node(src, v, data_size))
+            elif field == 5:
+                t = _onnx_tensor(src, v, data_size)
+                tensors[t["name"]] = t
+            elif field == 12:
+                outputs += [_text(src, x) for f, x in _message(src, *v) if f == 1]
+            elif field == 15:
+                raise ValueError("ONNX: sparse weights: this form is not read")
+        _require("logits" in outputs, "ONNX: no output named logits")
+        stored = {t["key"]: tuple(t["shape"]) for t in tensors.values()}
+        stored.update({t["key"]: tuple(t["shape"]) for n in nodes for t in n["held"]})
+        rotary = {tensors[n["in"][i]]["key"] for n in nodes for i in _ROTARY.get(n["op"], ()) if len(n["in"]) > i and n["in"][i] in tensors}
+        steps = [(n["out"], n["in"]) for n in nodes]
+        for n in nodes:  # one table for the embedding and the output head: the head reads it in another shape
+            if n["op"] == "Reshape" and n["in"][0] in tensors:
+                tensors[n["out"][0]] = tensors[n["in"][0]]
+        rows, last = {}, {"logits"}
+        for i in sorted(reaching(steps, ["logits"]), reverse=True):
+            n = nodes[i]
+            at_the_end = bool(last.intersection(n["out"]))
+            if at_the_end and n["op"] in _PASS_ON:
+                last.add(n["in"][0])
+            held = [tensors.get(x) for x in n["in"]]
+            if n["op"] == "MatMulNBits":
+                table, scales, zeros = held[1], held[2], held[3] if len(held) > 3 else None
+                shape = (n["set"]["N"], n["set"]["K"])
+            elif n["op"] == "GatherBlockQuantized":
+                table, scales, zeros = held[0], held[2], held[3] if len(held) > 3 else None
+                rows_of, width = table["shape"][0], n["set"].get("bits") or 4  # its columns may stand in blocks, as the output head reads them
+                shape = (rows_of, table["bytes"] * 8 // (width * rows_of))
+                _require(not n["set"].get("gather_axis"), f"ONNX: {table['name']}: not a table of rows")
+            elif n["op"] in ("MatMul", "Gemm", "Gather") and any(t and len(t["shape"]) == 2 and numel(t["shape"]) >= MIN_WEIGHTS for t in held[:2]):
+                table = next(t for t in held[:2] if t and len(t["shape"]) == 2)
+                shape = tuple(table["shape"]) if n["op"] == "Gather" else tuple(table["shape"][::-1])  # stored as inputs x outputs
+                rows[i] = dict(role="embedding" if n["op"] == "Gather" else "head" if at_the_end else "body", shape=shape, width=table["width"],
+                               form=table["label"], storage=[table["key"]], bits=8 * table["bytes"], evidence=n["name"])
+                continue
+            else:
+                continue
+            _require(table and scales and (zeros or len(n["in"]) < 4 or not n["in"][3]), f"ONNX: {n['name']}: its weights are not stored in the file")
+            width, bits, form = _onnx_blocks(n, table, scales, zeros, *shape)
+            rows[i] = dict(role="embedding" if n["op"] != "MatMulNBits" else "head" if at_the_end else "body", shape=shape, width=width, form=form,
+                           storage=[t["key"] for t in (table, scales, zeros) if t], bits=bits, evidence=n["name"])
+        half = (config.get("text_config") or config)["head_dim"] // 2
+        for key in rotary:
+            _require(len(stored[key]) == 2 and stored[key][1] == half, f"ONNX: a rotary table of the shape {stored[key]}")
+            del stored[key]
+        found, rows, tables = [rows[i] for i in sorted(rows)], [], {}
+        for r in found:  # a table counts once, whoever reads it: a look-up, a second one, the output head
+            table = tables.setdefault((*r["storage"], r["width"], r["form"]), r)
+            if table is r or r["role"] == "body" or not table["role"].startswith("embedding"):
+                rows.append(r)
+            elif r["role"] == "head":
+                table["role"] = "embedding and head"
+        own = any(r["role"] == "head" for r in rows)
+        # Whether one table serves both is read here from the graph: the config.json of a quantized folder can say "not tied" of one that is.
+        return close_count(rows, stored, decoder_shapes({**config, "tie_word_embeddings": not own}, fused=False, head=own), "onnx")
+    except (IndexError, KeyError, TypeError, UnicodeDecodeError, struct.error) as e:
+        raise ValueError(f"ONNX: missing or invalid field or index ({e!r})") from e
+
+
 # ---------------------------------------------------------------- Core AI source assets
 def _coreai_asset(path):
-    """(the source asset, the base model its bundle names)"""
-    base = None
+    """(the source asset, the base model its bundle names, the file with the per-layer embeddings or None)"""
+    base = per_layer = None
     if path.suffix in (".aimodel", ".aimodelc"):
         asset = path
     else:
         manifests = [path / "metadata.json"] if (path / "metadata.json").is_file() else list(path.glob("*/metadata.json"))
         _require(len(manifests) == 1, "Core AI: missing or ambiguous bundle manifest")
         meta = json.loads(manifests[0].read_text())
-        _require(set(meta["assets"]) == {"main"} and not meta.get("auxiliary_assets"),
-                 "Core AI: unresolved extra assets or per-layer embeddings")
+        _require(set(meta["assets"]) == {"main"} and set(meta.get("auxiliary_assets") or ()) <= {"per_layer_embeddings"}, "Core AI: unresolved extra assets")
         main = meta["assets"]["main"]
         _require(Path(main).name == main, "Core AI: invalid main asset path")
         asset, base = manifests[0].parent / main, (meta.get("source") or {}).get("hf_model_id")
+        beside = (meta.get("auxiliary_assets") or {}).get("per_layer_embeddings")
+        if beside:
+            _require(Path(beside).name == beside and (asset.parent / beside).is_file(), "Core AI: no file with the per-layer embeddings")
+            per_layer = asset.parent / beside
     _require(asset.suffix != ".aimodelc", "coreai-compiled-opaque: compiled main asset")
     source = asset / "main.mlirb"
     _require(asset.suffix == ".aimodel" and source.is_file(), "Core AI: missing source asset")
@@ -1273,7 +1553,81 @@ def _coreai_asset(path):
             for block in iter(lambda: f.read(1 << 22), b""):
                 found.update(block)
         _require(found.digest() == digest.read_bytes(), "Core AI: main.hash mismatch")
-    return asset, base
+    return asset, base, per_layer
+
+
+def _per_layer_table(path: Path) -> dict:
+    """The one table of a safetensors file beside a Core AI asset."""
+    with local_files([path]) as (f,):
+        n = struct.unpack("<Q", f.read(0, 8))[0]
+        head = {k: v for k, v in json.loads(f.read(8, n)).items() if k != "__metadata__"}
+        _require(len(head) == 1, "Core AI: the per-layer embeddings are not one table")
+        t = next(iter(head.values()))
+        begin, end = t["data_offsets"]
+        width = ST_BITS[t["dtype"]]
+        _require(begin == 0 and end == numel(t["shape"]) * width // 8 and f.size == 8 + n + end, "Core AI: the per-layer embeddings do not fill their file")
+    return dict(role="ple", shape=tuple(t["shape"]), width=width, storage=[path.name], bits=8 * end, form=f"INT{width} one scale")
+
+
+def _coreai_static(graphs: list, stored: dict, config: dict, dtypes: dict, per_layer: Path | None) -> dict:
+    """The static form for the Neural Engine: one graph for every length and chunk. The body's matrices are codes with small tables of
+    values (lut_to_dense); `load_embeddings` hands the vocabulary table, INT8 with one scale, to the graphs that look up tokens and to
+    those that write the logits."""
+    from_table = [c for g in graphs if g.name == "load_embeddings" for c in g.constants.values()]
+    _require(len(from_table) == 1 and len(from_table[0].shape) == 3, "Core AI: load_embeddings does not hold one table")
+    table = from_table[0]
+    whole = {tuple(d for d in table.shape if d != 1)}  # vocabulary x hidden
+    found = []
+    for g in [g for g in graphs if g.name.startswith(("extend", "prompt"))]:
+        made = {v: op for op in g.ops for v in op.results}
+        live = [g.ops[i] for i in sorted(reaching([(op.results, op.operands) for op in g.ops[:-1]], g.ops[-1].operands))]
+        rows, tables, used = [], 0, collections.defaultdict(set)
+        for op in live:
+            for i, v in enumerate(op.operands):
+                used[v].add((op.name, i))
+        for op in live:
+            uses = set().union(*(used[v] for v in op.results))
+            if op.name == "primitive.lut_to_dense_v1":
+                codes, values = (g.constants[v] for v in op.operands[:2])
+                width, (n, cols, *ones) = dtypes[codes.dtype], codes.shape
+                groups = values.shape[0]
+                _require(set(ones) == {1} and codes.bytes * 8 == n * cols * width and values.shape[-2:] == (2 ** width, 1)
+                         and numel(values.shape) == groups * 2 ** width and n % groups == 0, "Core AI: the lookup tables do not match their matrix")
+                _require(uses == {("primitive.conv2d_v1", 1)}, f"Core AI: a matrix with lookup tables used by {sorted(uses)}")
+                rows.append(dict(role="body", shape=(n, cols), width=width, storage=[codes.key, values.key], bits=8 * (codes.bytes + values.bytes),
+                                 form=f"UINT{width} codes, one table of {2 ** width} for " + (f"{n // groups} outputs" if groups > 1 else "the matrix")))
+            elif op.name == "primitive.conv2d_v1" and op.operands[1] in g.constants:
+                c = g.constants[op.operands[1]]
+                n, cols, *ones = c.shape
+                _require(set(ones) == {1}, "Core AI: a convolution that is not a matrix product")
+                rows.append(dict(role="body", shape=(n, cols), width=dtypes[c.dtype], storage=[c.key], bits=8 * c.bytes, form=f"FLOAT{dtypes[c.dtype]}"))
+            elif op.name == "primitive.blockwise_shift_scale_v2" and op.operands[0] in made:  # else the tokens' per-layer values, given to the graph
+                source = made.get(op.operands[0])
+                _require(source.name.endswith(".copy_discarding_constraints_v1") and source.operands[0] not in made
+                         and {n.split(".")[-1] for n, _ in uses} == {"broadcasting_batch_matmul_v1"}, "Core AI: a scaled table that is not the vocabulary's")
+                tables += 1
+        found.append((g.name, tables, sorted(rows, key=lambda r: r["storage"])))
+    heads = [f for f in found if f[0].startswith("extend")]
+    _require(heads and all(t == 1 for _, t, _ in heads) and all(r == heads[0][2] for _, _, r in heads), "Core AI: the graphs that write logits differ in their weights")
+    first = {r["storage"][0] for r in heads[0][2]}
+    _require(all(r["storage"][0] in first for _, _, rows in found for r in rows), "Core AI: a graph that reads the prompt has weights of its own")
+    width = dtypes[table.dtype]
+    embedding = dict(role="embedding and head", shape=next(iter(whole)), width=width, storage=[table.key], bits=8 * table.bytes, form=f"INT{width} one scale")
+    text = config.get("text_config") or config
+    widths = {text["head_dim"], text.get("global_head_dim") or text["head_dim"]}
+    for g in graphs:
+        for op in g.ops:
+            if op.name == "dataflow.invoke_v1":  # the cosine and sine tables: positions x head width, handed to a look-up
+                for c in (g.constants.get(v) for v in op.operands):
+                    if c and len(c.shape) == 2 and c.shape[1] in widths:
+                        stored.pop(c.key, None)
+    for g in graphs:  # written into the graph: the zeros of a chunk of prompt, and the masks of the attention
+        for c in g.constants.values():
+            if isinstance(c.key, tuple) and (g.name.startswith("gather_embeddings") or len(c.shape) == 4 and c.shape[:2] == (1, 1)):
+                stored.pop(c.key, None)
+    _head_norms(stored, config)
+    beside = [_per_layer_table(per_layer)] if per_layer else []
+    return close_count([embedding, *heads[0][2], *beside], stored, decoder_shapes(config, fused=False, head=False), "coreai")
 
 
 def read_coreai(path: str | Path, config: dict | None = None) -> dict:
@@ -1284,12 +1638,16 @@ def read_coreai(path: str | Path, config: dict | None = None) -> dict:
     else:
         import coreai_bytecode
     try:
-        asset, base = _coreai_asset(Path(path))
+        asset, base, per_layer = _coreai_asset(Path(path))
         _known(json.loads((asset / "metadata.json").read_text())["producer"])
         _require(config or base, "Core AI: the bundle names no base model")
         expected = decoder_shapes(config or repo_json(base), fused=True, head=False)
         graphs, resources = coreai_bytecode.read(asset / "main.mlirb")
         stored = {name: (size,) for name, size in resources.items()}
+        if any(g.name == "load_embeddings" for g in graphs):
+            stored.update({c.key: c.shape for g in graphs for c in [*g.constants.values(), *g.nested]})
+            return _coreai_static(graphs, stored, config or repo_json(base), coreai_bytecode.DTYPES, per_layer)
+        _require(not per_layer, "Core AI: per-layer embeddings beside a graph with states")
         quantized = {}  # the codes of a matrix: every constant used with them, in any graph
         for g in graphs:
             stored.update({c.key: c.shape for c in [*g.constants.values(), *g.nested]})
@@ -1385,6 +1743,11 @@ def read_model(ref: str, revision: str = "main", config: dict | None = None) -> 
             with src.fh:
                 _require(recipe.is_file(), NO_RECIPE)
                 return {"ref": ref, **read_pte(src, json.loads(recipe.read_text()), config)}
+        if path.suffix == ".onnx":
+            beside, data = path.with_name("config.json"), path.with_name(path.name + ".data")
+            _require(config or beside.is_file(), NO_CONFIG)
+            with local_files([path]) as (file,):
+                return {"ref": ref, **read_onnx(file, config or json.loads(beside.read_text()), data.stat().st_size if data.exists() else None)}
         if path.suffix == ".gguf":
             names = shard_names(path.name, [p.name for p in path.parent.iterdir()])
             with local_files(path.parent / n for n in names) as shards:
@@ -1411,6 +1774,12 @@ def read_model(ref: str, revision: str = "main", config: dict | None = None) -> 
         if name.endswith(".pte"):
             _require(pte_recipe(name) in files, NO_RECIPE)
             weights, out = [name], read_pte(opened(name), repo_json(repo, pte_recipe(name), commit))
+        elif name.endswith(".onnx"):
+            beside, data = name.rpartition("/")[0] + "/config.json", name + ".data"
+            beside = beside if beside in files else "config.json"
+            _require(beside in files, NO_CONFIG)
+            weights = [n for n in (name, data) if n in files]
+            out = read_onnx(opened(name), repo_json(repo, beside, commit), files[data]["size"] if data in files else None)
         else:
             weights = shard_names(name, files)
             out = read_gguf([opened(n) for n in weights]) if name.endswith(".gguf") else read_litertlm(opened(name))
@@ -1423,6 +1792,17 @@ def group_width(model: dict, name: str) -> str | None:
     groups = model["groups"]
     g = groups.get(name) or (groups.get("embedding") if name == "head" else None)
     return None if g is None else g["width"]
+
+
+def size_class(model: dict) -> int:
+    """The size a file is sold as, by the width of the middle one of its body's weights: 4 for 4 bits or fewer, else that width. A file with 69 % of
+    its body in 4 bits and 31 % in 8 is a 4-bit file, one with 60 % in 2 bits too."""
+    share = 0
+    for width, part in sorted(((int(w), p) for w, p in model["groups"]["body"]["widths"].items())):
+        share += part
+        if share >= .5:
+            break
+    return max(4, width)
 
 
 def differences(a: dict, b: dict) -> list[str]:

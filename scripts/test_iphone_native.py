@@ -136,6 +136,25 @@ class TaskBackend(unittest.TestCase):
                                         base_args + ["--llama-backend", "gpu"]])
             self.assertEqual(record_runtimes, ["llama.cpp-cpu", "llama.cpp", "llama.cpp"])
 
+    def test_a_line_for_another_release_is_refused_before_the_phone_is_touched(self):
+        """The phone has one app. A beside= line that ran would be the installed version once more, and nothing would say so."""
+        line = "ios litert-lm org/m short-chat runs=3"
+        # Validation checks the whole list, even rows excluded for this run. A comment is never a row.
+        for cells, refused in ((f"{line}\n{line} beside=v0.0.1\n", True),
+                               (f"{line}\n{line} beside=v0.0.1 exclude=not-now\n", True),
+                               (f"{line}   # beside=v0.0.1 later\n", False)):
+            with self.subTest(refused=refused), tempfile.TemporaryDirectory() as temp:
+                matrix = Path(temp) / "test.cells"
+                matrix.write_text(cells)
+                env = dict(os.environ, BENCH_UDID="fixture", CAMPAIGN="fixture", TMPDIR=temp,
+                           DRY_RUN="1", DRY_RUN_PLAN="", BENCH_GATE_DEADLINE="", CATALOG_JSON="")
+                result = subprocess.run(["bash", str(SCRIPTS / "bench_matrix_iphone.sh"), "run", str(matrix)],
+                                        env=env, capture_output=True, text=True, timeout=120)
+                said = result.stdout + result.stderr
+                self.assertEqual(result.returncode, 1 if refused else 0, said)
+                self.assertEqual("devicectl" in result.stdout, not refused, said)
+                self.assertEqual("an ios row takes no beside=" in result.stdout, refused, said)
+
 
     def test_a_loop_in_a_hot_capture(self):
         """The hot capture is measured again; the loop of the one that stands is flagged, and nothing is measured for it."""

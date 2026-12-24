@@ -83,7 +83,7 @@ PASS_FIELDS = ["counted_pass", "launch_pass", "launch_index"]
 # appended on 2026-12-23 (scripts/test_one_engine.py)
 STATE_FIELDS = ["pass_state", "ttft_clock"]
 # appended on 2026-12-23: other programs beside a launch on Windows
-BESIDE_FIELDS = ["beside_cores"]
+BESIDE_FIELDS = ["beside_cores", "beside_read", "beside_host_cores", "beside_gpu_pct"]
 # appended on 2026-12-23: how a run was started on an Android phone's cores (_cores_and_threads)
 SETUP_FIELDS = ["cpu_mask", "cpu_threads"]
 # before source_record: the GPU memory of an Android GPU run, behind its counter (android/bench/gpu_memory.py)
@@ -93,8 +93,18 @@ LIBRARY_FIELDS = ["cpu_library"]
 # appended on 2026-12-23 (where the token counts of llama.cpp's text runs come from; scripts/test_llama_lengths.py)
 LENGTH_FIELDS = ["prompt_tokens_from", "gen_tokens_from"]
 WORD_FIELDS = ["start_to_first_word_ms"]
+# behind them: what a phone's launch of LiteRT-LM did with the engine's file cache, by its log (2026-12-24)
+CACHE_FIELDS = ["engine_cache", "engine_cache_from"]
+# appended on 2026-12-23: the repetition of llama-bench before the one that counts (slowed_down)
+# the last two appended on 2026-12-24: the three repetitions whose middle one a computer's number is (scripts/test_bench_middle.py)
+BEFORE_FIELDS = ["decode_tps_before", "prefill_tps_counted", "decode_tps_counted"]
 # appended on 2026-12-23: what the bench set for the engine (scripts/test_same_way.py)
 SETTINGS_FIELDS = ["run_settings"]
+# appended on 2026-12-23: how the time to the first token came about, and one rule for the reply speed of every runtime
+FIRST_TOKEN_FIELDS = ["ttft_how", "ttft_least_ms", "ttft_most_ms", "ttft_engine_ms"]
+REPLY_FIELDS = ["first_step_in_reply_ms", "reply_tps", "reply_least_tps", "reply_most_tps"]
+# appended on 2026-12-23: what an engine does with the question before its own clock starts
+QUESTION_FIELDS = ["ttft_before_ms"]
 # appended on 2026-12-24, behind source_record: which system the device ran (scripts/test_device_system.py)
 SYSTEM_FIELDS = ["security_patch", "os_build"]
 
@@ -106,6 +116,8 @@ def setUpModule():
     # the scripts under test read with json.load(open(...)) and leave the file to the
     # collector; unittest's default filter would print a ResourceWarning per fixture
     warnings.simplefilter("ignore", ResourceWarning)
+    unittest.addModuleCleanup(patch.stopall)
+    patch.object(render_leaderboard.public_files, "not_public", return_value="").start()      # the made-up records name files that no table has
 
 
 def row(decode, cold=True, text_check="", first_ever=False, runtime="litert-lm-gpu",
@@ -320,7 +332,9 @@ class LeaderboardColumns(unittest.TestCase):
         for arms, said in ((("mlx-swift", "llama.cpp"), True), (("mlx-swift", "mlx-lm"), False), (("mlx-swift", "mlx-lm v0.33.0"), False), (("llama.cpp",), False)):
             rows = [r for arm in arms for r in self.rows("mac", arm, "org/two")]
             with patch.object(render_leaderboard, "load", lambda name: rows if name == "device-runs.csv" else []):
-                self.assertEqual("No row of its Python package (mlx-lm) is in this repository yet." in render_leaderboard.generate(), said, arms)
+                text = render_leaderboard.generate()
+                self.assertEqual("No row of its Python package (mlx-lm) is in this repository yet." in text, said, arms)
+                self.assertEqual("two forms of one runtime" in text, len({arm.split(" ")[0] for arm in arms} & {"mlx-swift", "mlx-lm"}) == 2, arms)
 
     def test_the_guides_say_what_has_no_row_only_while_that_is_so(self):
         """The tables lose the sentence on MLX's Python package by themselves (mlx_words). These three pages are written by hand."""
@@ -388,10 +402,10 @@ class SummaryColumn(unittest.TestCase):
         # then backend_registered, then the cap's drop, then memory, then initial cap drop, then the run's flags,
         # then the llama-bench repetition, the times of single steps and the place of the launch)
         self.assertEqual(header, FIELDS + CPU_FIELDS + BACKEND_FIELDS + DROP_FIELDS + MEMORY_FIELDS + CAP_START_FIELDS
-                         + ["run_flags"] + BENCH_FIELDS + ["model_sha256", "model_disk_mb"] + FIRST_STEP_FIELDS
+                         + ["run_flags"] + BENCH_FIELDS + ["model_sha256", "model_disk_mb", "model_bytes", "mem_peak_since_start_mb", "mem_way", "mem_state"] + FIRST_STEP_FIELDS
                          + PASS_FIELDS + STATE_FIELDS + BESIDE_FIELDS + SETUP_FIELDS + GPU_MEMORY_FIELDS
-                         + LIBRARY_FIELDS + LENGTH_FIELDS + WORD_FIELDS
-                         + ["session_rejected"] + SETTINGS_FIELDS + ["source_record"] + SYSTEM_FIELDS)
+                         + LIBRARY_FIELDS + LENGTH_FIELDS + WORD_FIELDS + ["session_rejected"] + CACHE_FIELDS + BEFORE_FIELDS + SETTINGS_FIELDS
+                         + FIRST_TOKEN_FIELDS + REPLY_FIELDS + QUESTION_FIELDS + ["source_record"] + SYSTEM_FIELDS)
         by_name = {os.path.basename(r["source"]): r["text_check"] for r in got}
         self.assertEqual(by_name, {"pass.json": "PASS",
                                    "fail.json": "FAIL:text-empty-or-degenerate",
@@ -693,7 +707,7 @@ class Dashboard(unittest.TestCase):
         grid = [ln for ln in md.split("### `short-chat`")[1].split("<details>")[0].splitlines()
                 if ln.startswith("| **") and "ceiling fell" in ln]
         self.assertEqual(len(grid), 1)
-        self.assertIn(f"3.3 ⚠ 21% {mark}", grid[0])
+        self.assertIn(f"3.3 ⚠ not tried with a Q4_0 file ⚠ 21% {mark}", grid[0])
         text = "3 of 5 cells measured (1 only with launches whose clock ceiling was more than 15 % down, in no order (⚠)), 1 excluded with a reason, 1 failed the text check"
         self.assertIn(text, md)
         self.assertIn(text, page)
@@ -942,7 +956,7 @@ class Dashboard(unittest.TestCase):
         mark = "◇ cpu-capped, counted (long input), max drop 50.0 % (2 of 2 runs)"
         self.assertEqual(render_dashboard.cap_mark(c), mark)
         self.assertEqual(render_dashboard.cap_mark(dict(c, include_cpu_capped=True)), mark)
-        self.assertIn(f"| 21.0 {mark} |", md)
+        self.assertIn(f"| 21.0 ⚠ not tried with a Q4_0 file {mark} |", md)
         self.assertIn(mark, page)
         self.assertIn("1 with runs cpu-capped on an Android long-input CPU task, counted, ◇", md)
         self.assertEqual({h["model_id"]: h["cpu_capped_counted"] for h in history if h["model_id"] == "org/long"},
@@ -1123,11 +1137,13 @@ class Dashboard(unittest.TestCase):
                 got = {(r["arm"], r["model_id"]): r for r in csv.DictReader(fh)}
         # appended last: the text-check and CPU-cap counts, then (2026-10-08) a warm cell's cold_tps, then (2026-12-23) the
         # runs that ended badly, why a cell has no time to first token, the first passes' prefill and TTFT, what was still getting faster,
-        # what the replies say of the number, the time from the program's start to the first word, and prompt speeds far apart
-        self.assertEqual(render_dashboard.CSV_FIELDS[-16:], ["text_fail", "cpu_capped", "cpu_capped_counted", "cold_tps",
+        # what the replies say of the number, the time from the program's start to the first word, the highest memory value since the start and
+        # why the memory is compared with nothing, that nobody timed the first token, and what it is
+        self.assertEqual(render_dashboard.CSV_FIELDS[-21:], ["text_fail", "cpu_capped", "cpu_capped_counted", "cold_tps",
                                                              "run_ended", "pass_state", "state_mark", "ttft_left_out",
                                                              "cold_prefill_tps", "cold_ttft_ms", "still_rising",
-                                                             "reply_note", "text_left_out", "faster_form", "start_to_first_word_ms", "prefill_apart"])
+                                                             "reply_note", "text_left_out", "faster_form", "start_to_first_word_ms", "prefill_apart", "file_note",
+                                                             "mem_peak_since_start_mb", "mem_apart", "ttft_estimate", "ttft_about"])
         self.assertEqual(got[("litert-lm-gpu", "org/model")]["status"], "text-fail")
         self.assertEqual(got[("litert-lm-gpu", "org/model")]["decode_tps"], "")
         self.assertEqual(got[("litert-lm-cpu", "org/model")]["text_fail"], "2/5")
@@ -2109,8 +2125,8 @@ class WindowsRunnerRows(unittest.TestCase):
     def test_the_hub_int4_label_on_the_iphone_18_pro(self):
         mid = "litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32"
         fname = "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm"
-        old = "INT4 (dynamic, block-32 weights, FP32 act; GPU-graph build 2026-08-04)"
-        new = "INT4 (dynamic, block-32 weights, FP32 act; GPU-composite export; Hub file of 2026-10-31)"
+        old = "INT4 (dynamic, block-32 weights, activations FP32, FP16 on a GPU; GPU-graph build 2026-08-04)"
+        new = "INT4 (dynamic, block-32 weights, activations FP32, FP16 on a GPU; GPU-composite export; Hub file of 2026-10-31)"
         row = {"platform": "ios", "device": "iPhone19,2", "timestamp": "2026-12-01T15:55:44Z", "model_file": fname}
         for arm in ("litert-lm", "litert-lm-cpu"):
             with self.subTest(arm=arm):
@@ -2129,8 +2145,8 @@ class WindowsRunnerRows(unittest.TestCase):
     def test_the_hub_int4_label_on_the_mac_studio(self):
         mid = "litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32"
         fname = "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm"
-        old = "INT4 (dynamic, block-32 weights, FP32 act; GPU-graph build 2026-08-04)"
-        new = "INT4 (dynamic, block-32 weights, FP32 act; GPU-composite export; Hub file of 2026-10-31)"
+        old = "INT4 (dynamic, block-32 weights, activations FP32, FP16 on a GPU; GPU-graph build 2026-08-04)"
+        new = "INT4 (dynamic, block-32 weights, activations FP32, FP16 on a GPU; GPU-composite export; Hub file of 2026-10-31)"
         row = {"platform": "mac", "device": "Mac16,9", "timestamp": "2026-12-05T04:00:00Z", "model_file": fname}
         self.assertEqual(bench_common.corrected_quant("litert-lm", mid, old, row), (new, True))
         self.assertEqual(bench_common.corrected_quant("litert-lm-cpu", mid, old, row), (old, False))
@@ -2145,6 +2161,12 @@ class WindowsRunnerRows(unittest.TestCase):
                  ("INT4 (dynamic; GPU-composite export, external weights; Hub file of 2026-10-31)",
                   "INT4 (dynamic; GPU-composite export; Hub file of 2026-10-31)"),
                  ("INT4 (dynamic; 2026-08-05 graph, local candidate)", "INT4 (dynamic; 2026-08-05 graph, not on the Hub)"),
+                 # the engine computes in FP16 on a GPU, whatever the file's name says
+                 ("INT4 (dynamic, FP32 " + "act; CPU-recipe file)", "INT4 (dynamic, activations FP32, FP16 on a GPU; CPU-recipe file)"),
+                 ("INT8 (dynamic, FP32 " + "act)", "INT8 (dynamic, activations FP32, FP16 on a GPU)"),
+                 # but in FP32 where the file declares it
+                 ("INT8 (FP32 " + "act; GPU-composite export 2026-11-05 65aafa4, Hub file's metadata, fp32 declared, not on the Hub)",
+                  "INT8 (activations FP32; GPU-composite export 2026-11-05 65aafa4, Hub file's metadata, fp32 declared, not on the Hub)"),
                  ("int8 dynamic; with llm_model_type qwen3, local candidate", "int8 dynamic; with llm_model_type qwen3, not on the Hub")]
         for old, new in pairs:
             with self.subTest(old=old):
@@ -2898,6 +2920,69 @@ class ArtifactRegistry(unittest.TestCase):
         self.assertEqual(bench_common.artifact_entry(*args, file, "2026-12-05"), old)
         self.assertEqual(bench_common.artifact_entry(*args, "", "2026-12-05", device="Mac16,9",
                                                      session_file="another.litertlm"), old)
+
+    def test_a_processor_row_of_a_replaced_file_has_the_size_of_its_day(self):
+        model, file = "litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32", "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm"
+        for day, size in (("2026-09-18", 344437808), ("2026-09-20", 344437808), ("2026-09-21", 344671744), ("2026-10-19", 344671744), ("2026-10-30", 344671744),
+                          ("2026-10-31", 343490560), ("2026-12-21", 343490560)):
+            for platform in ("mac", "ios"):
+                with self.subTest(day=day, platform=platform):
+                    self.assertEqual(bench_common.artifact_entry("litert-lm-cpu", model, platform, file, day)["bytes"], size)
+                    self.assertEqual(bench_common.artifact_entry("litert-lm-cpu", model, platform, "", day, session_file=file)["bytes"], size)
+
+    def test_a_row_that_names_its_content_is_looked_up_by_it_and_not_by_its_day(self):
+        file, e2b, e4b = "gemma-4-%s-it.litertlm", "litert-community/gemma-4-E2B-it-litert-lm", "litert-community/gemma-4-E4B-it-litert-lm"
+        registry = bench_common._load_json(bench_common.ARTIFACT_BYTES_JSON)
+        contents = {(e["model_id"], e["bytes"]): e["sha256"] for e in registry["artifacts"] + registry["contents"] if e.get("sha256")}
+        for model, name, old, new in ((e2b, file % "E2B", (2588147712, 777983264), (2481831936, 778143884)),
+                                      (e4b, file % "E4B", (3659530240, 2197937652), (3486040064, 2198098244))):
+            for arm, platform in (("litert-lm-cpu", "windows"), ("litert-lm-gpu", "windows"), ("litert-lm-cpu", "linux"),
+                                  ("litert-lm-gpu", "android"), ("litert-lm", "mac"), ("litert-lm-metal", "mac"), ("litert-lm", "ios")):
+                for day in ("2026-11-10", "2026-12-23"):
+                    look = lambda **content: bench_common.artifact_entry(arm, model, platform, name, day, **content)  # noqa: E731
+                    with self.subTest(model=model, arm=arm, platform=platform, day=day):
+                        for size, step in (old, new):
+                            for found in (look(sha256=contents[model, size]), look(file_bytes=size), look(sha256=contents[model, size], file_bytes=1)):
+                                self.assertEqual((found["bytes"], found["streamed_bytes"]), (size, step))
+                        # a third content of the same name: no size, and no share of the bandwidth, instead of another content's
+                        self.assertIsNone(look(sha256="0" * 64))
+                        self.assertIsNone(look(file_bytes=2500000000))
+            self.assertIsNone(bench_common.bandwidth_utilization(60.0, "litert-lm-gpu", model, "SM-S942Q", "android", name, "2026-12-23",
+                                                                 sha256="0" * 64))
+        # a file whose entries name no content is looked up as before
+        named = {(e["arm"], e["model_id"]) for e in registry["artifacts"] if e.get("sha256")}
+        args = next((e["arm"], e["model_id"], e.get("platform") or "mac", e["files"][0]) for e in registry["artifacts"]
+                    if (e["arm"], e["model_id"]) not in named and not e.get("since") and e.get("files"))
+        self.assertIsNotNone(bench_common.artifact_entry(*args), args)
+        self.assertEqual(bench_common.artifact_entry(*args, sha256="0" * 64), bench_common.artifact_entry(*args))
+
+    def test_one_content_has_one_size_wherever_it_is_registered(self):
+        sizes = {}
+        for e in bench_common._load_json(bench_common.ARTIFACT_BYTES_JSON)["artifacts"]:
+            if e.get("sha256"):
+                sizes.setdefault(e["sha256"], set()).add((e["bytes"], e.get("streamed_bytes")))
+        self.assertGreaterEqual(len(sizes), 10)
+        self.assertEqual({sha: s for sha, s in sizes.items() if len(s) > 1}, {})
+
+    def test_a_cell_hands_on_the_one_content_its_counted_runs_name(self):
+        runs = lambda *named: arm_row([dict(row(30.0, minute=i), task="short-chat", model_sha256=s, model_bytes=b)  # noqa: E731
+                                       for i, (s, b) in enumerate(named)])["content"]
+        self.assertEqual(runs(("a" * 64, ""), ("a" * 64, "")), {"sha256": "a" * 64, "file_bytes": 0})
+        self.assertEqual(runs(("", "2481831936")), {"sha256": "", "file_bytes": 2481831936})
+        self.assertEqual(runs(("a" * 64, ""), ("b" * 64, "")), {})
+        self.assertEqual(runs(("a" * 64, ""), ("", "")), {})
+
+    def test_a_record_without_a_size_gets_the_one_listed_for_its_sha256(self):
+        listed, name = "f85156f26c564155117de1e435c57b77828bf6b3d40eb2a051fefb0a661aea9c", "Qwen3-4B-ET1.5.1-mlx-4w-emb8-ctx2048"
+        size = lambda **model: build_summary.device_row("results/raw/s/1.json", {  # noqa: E731
+            "metrics": {"coldRun": True}, "model": {"id": f"own-export/{name}", "file": f"{name}.pte", **model}}, {})["model_bytes"]
+        self.assertEqual(size(sha256=listed), 2527502976)
+        self.assertIsNone(size(sha256="0" * 64))        # another content under the same name
+        self.assertIsNone(size())
+        self.assertEqual(size(sha256=listed, bytes=5), 5)       # what the record says itself comes first
+        # a size alone says nothing of what a step reads: no bandwidth from it
+        self.assertIsNone(bench_common.bandwidth_utilization(120.2, "executorch-mlx", f"own-export/{name}", "Mac16,9", "mac", f"{name}.pte",
+                                                             sha256=listed, file_bytes=2527502976))
 
     def test_a_dated_entry_without_device_applies_as_before(self):
         args = ("litert-lm-gpu", "litert-community/Qwen3-0.6B", "android",

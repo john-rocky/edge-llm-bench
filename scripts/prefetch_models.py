@@ -530,14 +530,14 @@ def runtime_cache(row, location=None, files=None, snapshot=None):
         return RuntimeCache(Path(directory).expanduser().resolve(), model, size, 0)
     elif row.task.startswith("vl-"):
         directory = os.environ.get("VL_CACHE_ROOT") or ROOT / ".build/vl-cache"
-        # The direct VL driver bypasses drop_big_caches and keeps both files
+        # The direct VL driver bypasses drop_weight_caches and keeps both files
         # under its own model-specific subdirectory.
         name = target.repo.split("/")[-1]
         directory = Path(directory) / re.sub(r"[^A-Za-z0-9_.-]", "_", f"{name}_{target.primary}")
     else:
         directory = os.environ.get("BENCH_LITERT_CACHE_DIR") or os.environ.get("TMPDIR") or "/tmp"
         # bench_matrix_mac.sh drops newly written, unused weight caches after
-        # each launch. The model's program cache remains for later cells.
+        # each row. The model's program cache remains for later cells.
     directory = Path(directory).expanduser().resolve()
     # On 2026-12-21 the 15.38 GB 27B bundle wrote 4.51 GB of GPU programs;
     # smaller bundles also used less than 30% of their model file size.

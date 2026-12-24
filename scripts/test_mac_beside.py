@@ -309,8 +309,9 @@ class Pair(Checkout):
         self.run_cells(*lines())
         path, count = build_summary.build_device([str(self.camp.parent)], str(self.work / "summary"))
         self.assertEqual(count, 3 * 3 * RUNS)
-        pinned = {rt: 100.0 for rt in MODELS}
-        both = {**pinned, **{f"{rt} {tag}": 110.0 for rt, tag in TAGS.items()}}
+        # MLX times the 127 steps after its first token. The fixture's b100 predates that clock in llama.cpp.
+        pinned = {rt: 100.0 * 127 / 128 if rt == "mlx-swift" else 100.0 for rt in MODELS}
+        both = {**pinned, **{f"{rt} {tag}": 110.0 * 127 / 128 if rt == "mlx-swift" else 110.0 for rt, tag in TAGS.items()}}
         for cells, want in ((lines(), both), (lines()[::2], pinned)):
             (self.work / "page.cells").write_text("\n".join(cells) + "\n")
             with patch.object(render_dashboard, "ROOT", str(self.work)), pins(OLD):
@@ -336,11 +337,12 @@ class Pair(Checkout):
         with patch.object(render_dashboard, "ROOT", str(self.work)), pins(NEW):
             out, _ = render_dashboard.build(str(self.work / "page.cells"), str(self.work / "none.json"), 10,
                                             datetime.date.today(), path, raw)
-        pinned = {rt: 100.0 for rt in MODELS}
+        # MLX times the 127 steps after its first token. The fixture's b100 predates that clock in llama.cpp.
+        pinned = {rt: 100.0 * 127 / 128 if rt == "mlx-swift" else 100.0 for rt in MODELS}
         self.assertEqual({c["arm"]: c["decode_tps"] for c in out if c["arm"] in MODELS}, pinned)
         with self.subTest("the history of the table"), pins(NEW):
             history = render_dashboard_html.history_rows(json.loads(json.dumps(out)), path, raw)
-            self.assertEqual({(h["arm"], h["decode_tps"]) for h in history}, set(pinned.items()))
+            self.assertEqual({(h["arm"], h["decode_tps"]) for h in history}, {(arm, round(speed, 2)) for arm, speed in pinned.items()})
         for rt in MODELS:
             page = [dict(r, task=render_leaderboard.HEADLINE_TASK, source=r["source"].replace(TASK, render_leaderboard.HEADLINE_TASK))
                     for r in rows if r["runtime"] == rt]
@@ -349,7 +351,9 @@ class Pair(Checkout):
                     patch.object(render_leaderboard, "load", lambda name: page if name == "device-runs.csv" else []), \
                     patch.object(render_leaderboard, "beside_tags", lambda: (claims, {})):
                 text = render_leaderboard.generate()
-                self.assertTrue("100.0" in text and "110.0" in text, text[:3000])
+                speeds = ("99.2", "109.1") if rt == "mlx-swift" else ("100.0", "110.0")
+                for speed in speeds:
+                    self.assertIn(speed, text)
 
     def test_other_work_beside_one_release_is_a_note(self):
         note = "NOTE llama.cpp beside=b200: other programs used the CPU beside the launches (old new new old): "

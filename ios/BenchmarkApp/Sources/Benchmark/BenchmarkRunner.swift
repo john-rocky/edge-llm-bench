@@ -219,6 +219,7 @@ public actor BenchmarkRunner {
         //    energy tasks the runtime is re-prompted until the battery tick
         //    window completes (two 5%-step transitions) or `sustainSeconds`
         //    elapses. Run-once tasks (sustainSeconds == nil) execute once.
+        let loadAtStart = HostLoad.Moment.now()
         let generationStart = CFAbsoluteTimeGetCurrent()
         let generationStartSteady = SteadyClock.seconds()
         var firstTokenDecoded: (at: Double, slack: Double)?   // of the first call, from the engine's clock
@@ -320,6 +321,7 @@ public actor BenchmarkRunner {
         // snapshot and the 200 ms settle sleep below are not generation time, and
         // on a short run they inflated `totalGenerationTimeSeconds` by ~8%.
         let generationEnd = CFAbsoluteTimeGetCurrent()
+        let hostLoad = HostLoad(from: loadAtStart, to: .now())
 
         emit(.finalizing)
         await memorySampler.stop()
@@ -453,7 +455,8 @@ public actor BenchmarkRunner {
             conditions: RunConditions.record(await configuration.runtime.recordConditions,
                                              promptVersion: configuration.task.promptVersion,
                                              passState: passState,
-                                             restBeforeSeconds: configuration.restBeforeSeconds)
+                                             restBeforeSeconds: configuration.restBeforeSeconds,
+                                             hostLoad: hostLoad)
         )
     }
 

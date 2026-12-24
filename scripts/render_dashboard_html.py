@@ -44,11 +44,11 @@ from reasons import reason_text  # noqa: E402
 from render_dashboard import (ONCE_HEAD, ONCE_NOTE, grid_text, measured_once, on_grid, aside_mark, CAP_LINE, MEM_NOTE, SUMMARY_CSV, cache_mark, cap_mark,  # noqa: E402
                               cap_marked_text, ctx_key, FORM_LEGEND, form_mark, form_notes, grid_sections, is_beside_capture, left_out_mark, last_measured, load_admission, pass_mark,
                               rel, rising_mark, same_file, size_words)
-from bench_common import KNOWN_WRONG, KNOWN_WRONG_HEAD, bandwidth_beside  # noqa: E402
+from bench_common import KNOWN_WRONG, KNOWN_WRONG_HEAD, engine_words, bandwidth_beside  # noqa: E402
 import fastest_forms  # noqa: E402
 import same_way  # noqa: E402
 from regression_watch import point_of  # noqa: E402
-from render_leaderboard import (CACHE_NOTE, CEILING_NOTE, LOGIN_NOTE, MARK_LEGEND, PROMPT_APART, SPREAD_FLAG, arm_row, beside_words, note_beside,  # noqa: E402
+from render_leaderboard import (CACHE_NOTE, CEILING_NOTE, cache_words, history_row, mem_note, MARK_LEGEND, PROMPT_APART, SPREAD_FLAG, arm_row, beside_words, note_beside,  # noqa: E402
                                 prompt_note, run_ended_reason, text_fail_reason, ttft_note, with_place, would_pool)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -61,7 +61,7 @@ HISTORY_FIELDS = ["platform", "device", "device_display", "regime", "model", "ar
                   "task", "campaign", "captured", "decode_tps", "spread_pct", "n",
                   "prefill_tps", "ttft_ms", "mem_mb", "quant", "engine", "thermal_initial",
                   "context_tokens", "mem_peak_mb", "text_fail", "cpu_capped_counted", "run_ended", "ttft_left_out",
-                  "reply_note", "text_left_out", "new_way", "prefill_apart"]
+                  "reply_note", "text_left_out", "new_way", "prefill_apart", "ttft_estimate", "ttft_about"]
 
 
 def esc(s):
@@ -122,7 +122,7 @@ def history_rows(cells, summary_csv=None, raw_dirs=None, include_cpu_capped=Fals
         for r in sel:
             by_campaign.setdefault(r["campaign"], []).append(r)
         for camp, group in by_campaign.items():
-            a = arm_row(group, include_cpu_capped=include_cpu_capped)
+            a = history_row(group, include_cpu_capped=include_cpu_capped)
             if c["regime"] == "warm":
                 dec, spread, n = a["warm"], a["spread"], a["warm_n"]
             else:
@@ -153,9 +153,9 @@ def history_rows(cells, summary_csv=None, raw_dirs=None, include_cpu_capped=Fals
                 "cpu_capped_counted": f"{a['cpu_capped_counted_n']}/{would}" if a["cpu_read_n"] else "",
                 # the dashboard's run_ended ("" = no run ended badly)
                 "run_ended": run_ended_reason(a),
-                "ttft_left_out": a["ttft_left_out"], "prefill_apart": a["prefill_apart"],
+                "ttft_left_out": a["ttft_left_out"], "prefill_apart": a["prefill_apart"], "ttft_estimate": a["ttft_estimate"], "ttft_about": a["ttft_about"],
                 # the dashboard's reply_note and text_left_out
-                "reply_note": beside_words(a, "warm" if c["regime"] == "warm" else "cold"),
+                "reply_note": "; ".join(filter(None, (beside_words(a, "warm" if c["regime"] == "warm" else "cold"), a.get("cache_launches") and cache_words(c["platform"], c["arm"])))),
                 "text_left_out": text_fail_reason(a),
             }
             if include_cpu_capped:
@@ -286,9 +286,9 @@ def grid_entry(c, dmax):
     if c.get("bw_util_pct") is not None:
         approx = "~" if c.get("bw_basis") not in ("vendor",) else ""
         meta_bits.append(f"bw {approx}{c['bw_util_pct']:.0f}%")
-    tip = (f"{c['model_id']} · {c['quant']} · engine {c['engine']} · n={c['n']} · "
-           f"prefill {fmt(c['prefill_tps'])} tok/s{prompt_note(c.get('prefill_apart'))} · TTFT {fmt(c['ttft_ms'], 0)} ms{ttft_note(c.get('ttft_left_out'))} · "
-           f"mem {fmt(c['mem_mb'], 0)} MB · peak {fmt(c['mem_peak_mb'], 0)} MB · "
+    tip = (f"{c['model_id']} · {c['quant']} · engine {engine_words(c['arm'], c['engine'])} · n={c['n']} · "
+           f"prefill {fmt(c['prefill_tps'])} tok/s{prompt_note(c.get('prefill_apart'))} · TTFT {fmt(c['ttft_ms'], 0)} ms{ttft_note(c)} · "
+           f"mem {fmt(c['mem_mb'], 0)} MB{mem_note(c.get('mem_left_out'))} · peak {fmt(c['mem_peak_mb'], 0)} MB{mem_note(c.get('mem_peak_left_out'))}{mem_note(c.get('mem_apart'))} · "
            + (f"ctx {c['context_tokens']} · " if c["context_tokens"] else "")
            + "".join(f"{mark} · " for mark in (cap_mark(c), cache_mark(c), rising_mark(c), left_out_mark(c), aside_mark(c), pass_mark(c)) if mark)
            + os.path.basename(c["campaign"]))
@@ -314,6 +314,8 @@ def grid_entry(c, dmax):
         flags.append(f"<span class=\"flag\">{esc(pass_mark(c))}</span>")
     if note_beside(c.get("reply_note") or "", c["state_mark"]):
         flags.append(f"<span class=\"flag\">{esc(c['reply_note'])}</span>")
+    if c.get("file_note"):
+        flags.append(f"<span class=\"flag\">{esc(c['file_note'])}</span>")
     if c["state_mark"]:
         flags.append(f"<span class=\"flag\">{esc(c['state_mark'])}</span>")
     if form_mark(c):
@@ -380,7 +382,7 @@ def render(cells, bandwidth, generated, stale_days, history, open_details, head,
              f"· ⚠ {esc(CEILING_NOTE)} = every launch of the cell ran while the phone held the clock ceiling of a CPU the "
              f"engine ran on more than {CAP_LINE} below its hardware maximum: the number is the middle of those launches and stands in no order "
              f"· ⚠ {esc(CACHE_NOTE)} = the same for a cell with no other launches "
-             f"· ⚠ {esc(LOGIN_NOTE)} = the same for a cell with no other launches "
+             "· ⚠ somebody logged into the PC during k of these N launches = they count, and the order stays "
              f"{f'· {fastest_forms.MARK}1 = {FORM_LEGEND} ' if form_notes(cells) else ''}"
              "· ✕ left out = that many of the session's runs ended badly, were not the run the cell asks for (a crash, "
              "a timeout, other token counts, another device) or printed a reply that failed the text check, so the number is "
@@ -514,13 +516,14 @@ def render(cells, bandwidth, generated, stale_days, history, open_details, head,
                     approx = "~" if c.get("bw_basis") not in ("vendor",) else ""
                     bwc = f"{approx}{c['bw_util_pct']:.1f}%" if c.get("bw_util_pct") is not None else f"n/a{size_words(c) and f' ({size_words(c)})'}"
                     L.append(
-                        lead + f"<td>{esc(c['quant'])}</td><td><code>{esc(c['engine'])}</code></td>"
-                        f"<td class=\"n\">{esc(' '.join(filter(None, (fmt(c['decode_tps']), pass_mark(c)))) + note_beside(c.get('reply_note') or '') + form_mark(c, 'decode_tps'))}</td>"
+                        lead + f"<td>{esc(c['quant'])}</td><td><code>{esc(engine_words(c['arm'], c['engine']))}</code></td>"
+                        f"<td class=\"n\">{esc(' '.join(filter(None, (fmt(c['decode_tps']), pass_mark(c)))) + note_beside(c.get('reply_note') or '') + note_beside(c.get('file_note') or '') + form_mark(c, 'decode_tps'))}</td>"
                         f"<td class=\"n\">{fmt(c['spread_pct'])}</td>"
                         f"<td class=\"n\">{c['n']}</td><td class=\"n\">{esc(c['text_fail'] or '—')}</td>"
                         f"<td class=\"n\">{fmt(c['prefill_tps'])}{esc(prompt_note(c.get('prefill_apart')))}{form_mark(c, 'prefill_tps') if c['prefill_tps'] else ''}</td>"
-                        f"<td class=\"n\">{fmt(c['ttft_ms'], 0)}{esc(ttft_note(c.get('ttft_left_out')))}{form_mark(c, 'ttft_ms') if c['ttft_ms'] else ''}</td><td class=\"n\">{fmt(c['mem_mb'], 0)}</td>"
-                        f"<td class=\"n\">{fmt(c['mem_peak_mb'], 0)}</td>"
+                        f"<td class=\"n\">{fmt(c['ttft_ms'], 0)}{esc(ttft_note(c))}{form_mark(c, 'ttft_ms') if c['ttft_ms'] else ''}</td>"
+                        f"<td class=\"n\">{fmt(c['mem_mb'], 0)}{esc(mem_note(c.get('mem_left_out')) + mem_note(c.get('mem_apart')))}</td>"
+                        f"<td class=\"n\">{fmt(c['mem_peak_mb'], 0)}{esc(mem_note(c.get('mem_peak_left_out')) + mem_note(c.get('mem_apart')))}</td>"
                         f"<td class=\"n\">{esc(bwc)}</td><td>{esc(c['thermal_initial'])}</td>"
                         f"<td>{esc(c['captured'])}{f' ({last_measured(c)})' if c['stale'] else ''}</td>"
                         f"<td><code>{esc(os.path.basename(c['campaign']))}</code></td><td class=\"n\">{ns}</td></tr>")

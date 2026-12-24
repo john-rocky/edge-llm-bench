@@ -223,7 +223,7 @@ def check_litert_build(plan: rwm.Plan, label: str, runner=subprocess.run) -> Non
     The label has to be in windows/engine-pins.json or BENCH_EXTRA_PINS, and the files in <root>\\engines\\<dir> have to
     be that label's build: a rebuild of the same commit differs by sha256, and its records would say unknown.
     """
-    if not any(row.runtime == "litert-lm" for row in plan.rows):
+    if not any(row.runtime == "litert-lm" and not row.package for row in plan.rows):
         return
     pin = rwm.load_litert_pins().get(label)
     if pin is None:
@@ -241,6 +241,20 @@ def check_litert_build(plan: rwm.Plan, label: str, runner=subprocess.run) -> Non
     if bad:
         raise RuntimeError(f"{engine_dir} is not the build of --litert-label {label!r} ({', '.join(bad)} differ or "
                            "are missing): pass that build's own label and its pins.json (windows/README.md, Setup 2)")
+
+
+def check_package(plan: rwm.Plan) -> None:
+    """Refuses, before anything runs, engine=package rows whose package is not the pinned one on the host, and puts this repository's
+    script beside it (windows/README.md, Google's package)."""
+    if not any(row.package for row in plan.rows):
+        return
+    pin, script = plan.package, REPO / "windows" / rwm.windows_package.SCRIPT
+    folder = f"{root()}\\engines\\{pin['folder']}"
+    bad = host_mismatch(folder, {pin["artifact"]: pin["sha256"], f"package\\litert_lm\\{pin['library']}": pin["library_sha256"]})
+    if bad:
+        raise RuntimeError(f"{folder} does not hold {pin['label']} of Google's package ({', '.join(bad)} differ or are missing): unpack the "
+                           "wheel of windows/engine-pins.json there (windows/README.md, Google's package)")
+    scp_up(script, f"{folder}\\{script.name}")
 
 
 def openvino_dir(label: str) -> str:
@@ -541,8 +555,13 @@ def dry_command(launch: dict) -> str:
     environment variable names shows as %USERPROFILE%\\...: a dry run asks the host for nothing."""
     engines = env("BENCH_WINDOWS_ROOT", "%USERPROFILE%\\bench") + "\\engines"
     models = env("BENCH_WINDOWS_MODEL_DIR", "%USERPROFILE%\\models")
-    tool_dir = f"{engines}\\{rwm.engine_folder(launch['tool'], env('BENCH_WINDOWS_LITERT_DIR', 'litert'))}"
-    exe = rwm.LITERT_EXE if launch["tool"].startswith("litert") else launch.get("exe") or "llama-cli.exe"
+    if launch["tool"].partition("@")[0] == "litert":
+        tool_dir = f"{engines}\\{rwm.engine_folder(launch['tool'], env('BENCH_WINDOWS_LITERT_DIR', 'litert'))}"
+        exe = rwm.LITERT_EXE
+    else:
+        # {tool_dir} is the folder of the program itself: the package's python.exe lies in a folder of its own (Split-Path in run_job.ps1)
+        inner, _, exe = (launch.get("exe") or "llama-cli.exe").rpartition("\\")
+        tool_dir = f"{engines}\\{launch['tool']}" + (f"\\{inner}" if inner else "")
     words = []
     for arg in launch["args"]:
         word = arg.replace("{job}", "<job dir>").replace("{tool_dir}", tool_dir)
@@ -568,7 +587,7 @@ def run(plan: rwm.Plan, campaign_dir: pathlib.Path, args) -> int:
                   + (f"   [Windows graphics preference of the exe: {launch['gpuPreference']}]"
                      if launch.get("gpuPreference") else ""))
         print("== the job's own options: " + (" ".join(job_options()) or "none, run_job.ps1's defaults"))
-        if any(row.runtime == "litert-lm" for row in plan.rows) and args.litert_label not in litert_pins:
+        if any(row.runtime == "litert-lm" and not row.package for row in plan.rows) and args.litert_label not in litert_pins:
             print(f"warning: --litert-label {args.litert_label!r} is in neither windows/engine-pins.json nor "
                   "BENCH_EXTRA_PINS; a real run refuses it", file=sys.stderr)
         return 0
@@ -590,6 +609,7 @@ def run(plan: rwm.Plan, campaign_dir: pathlib.Path, args) -> int:
     print(f"== host {host()}, invocation {invocation}")
     ssh(f"New-Item -ItemType Directory -Force '{root()}\\engines','{root()}\\jobs','{root()}\\logs' | Out-Null")
     stage_llama(plan, args)
+    check_package(plan)
     scp_up(RUN_JOB, f"{root()}\\run_job.ps1")
     if env("BENCH_WINDOWS_INVOCATION"):
         check_kept_runs(plan, logs_remote, job_remote)
@@ -615,12 +635,13 @@ def run(plan: rwm.Plan, campaign_dir: pathlib.Path, args) -> int:
     marker.write_text(datetime.datetime.now().isoformat() + "\n", encoding="utf-8")
     planned = sum(row.runs for row in plan.rows)
     print(f"== {clean}/{total} runs clean, records in {campaign_dir}")
-    if total < planned:
+    missing = rwm.not_run(plan, logs_local)
+    if missing:
         # A job that Windows stops (the Windows Update restart of 2026-11-06 17:31 JST) ends through its `finally`,
         # which writes OK into job.done: the records alone would read as a clean sitting.
-        print(f"== {planned - total} of {planned} planned runs did not run on the host (job.done {status!r}): "
+        print(f"== {len(missing)} of {planned} planned runs did not run on the host (job.done {status!r}): "
               "the sitting is incomplete; retake it under a new --campaign")
-    return 0 if status == "OK" and clean == total == planned else 1
+    return 0 if status == "OK" and clean == total and not missing else 1
 
 
 rwm.register_executor("ssh", run)

@@ -19,6 +19,7 @@ import tempfile
 import subprocess
 import sys
 import time
+from types import SimpleNamespace
 import unittest
 import urllib.error
 from unittest.mock import MagicMock, Mock, patch
@@ -32,6 +33,7 @@ import model_bits
 import model_files
 import model_list
 import render_leaderboard
+import row_colours
 import run_mac_matrix
 import run_linux_cpu as linux
 import linux_engines
@@ -1027,7 +1029,7 @@ class CompareTest(unittest.TestCase):
                 ("litert-lm", 2, 1, (), ("llama.cpp",), 0, ("llama.cpp has no speed below: the system's Low Power Mode was on.",)),
                 ("litert-lm", 2, 1, (), both, 0, ("LiteRT-LM has no speed below: the system's Low Power Mode was on.",)),
                 ("litert-lm", 2, 1, (), ("litert-lm",), 0, ("LiteRT-LM has no speed below: the system's Low Power Mode was on.",)),
-                ("litert-lm", 2, 1, ("compiler:780%",), (), 0, ("other programs ran beside a launch (7.8 cores)",))):
+                ("litert-lm", 2, 1, ("compiler:780%",), (), 0, ("other programs ran beside a launch (7.8 cores, seen just before it)",))):
             def record(runtime, model, task, i, _speed, revision=""):
                 out, mine = self.mac_record(runtime, model, task, i, 1, revision), runtime == who  # noqa: B023
                 reply, over = (100 + i / 10) * (true if mine else 1), says if mine else 1  # noqa: B023
@@ -1144,7 +1146,8 @@ class CompareTest(unittest.TestCase):
                            for i in range(3 if "anchor=1" in options else 4)]
                 for record, speed in zip(records[1:], reading.get((runtime, task), ())):
                     record["metrics"]["promptTokensPerSecond"] = speed
-                for record, speed in zip(records[1:], writing.get((runtime, task), ())):
+                speeds = writing.get((runtime, task), ())
+                for record, speed in zip(records, (*speeds[:1], *speeds)):      # the first run, which does not count, holds the speed of the second
                     record["metrics"]["decodeTokensPerSecond"] = speed
                 for i, record in enumerate(records):
                     record["timestamp"] = f"2026-12-21T00:{number:02d}:{i:02d}Z"      # one measurement after the other
@@ -1176,6 +1179,171 @@ class CompareTest(unittest.TestCase):
         """The words of a reader, in lines that a pipe and a file can take."""
         self.assertEqual(self.INTERNAL.findall(output.replace("2026-", "")), [])
         self.assertEqual(re.findall(r"[\x00-\x09\x0b-\x1f\x7f]", output), [])
+
+    def test_the_fastest_and_the_slowest_of_three_runtimes(self):
+        """Numbers that are about the same share the word, and a chain of them has nobody at an end that is not clear. A reply that goes round in circles
+        keeps its place, with a sign and the reason below, and then the last line names nobody."""
+        known = next(e for e in render_leaderboard._known_bits()[0].values() if e["read_from"].endswith("Qwen3-0.6B-Q8_0.gguf"))
+        names, loop = {"litert-lm": "LiteRT-LM", "mlx-swift": "MLX", "llama.cpp": "llama.cpp"}, "The phone answers at once. " * 40
+        doing, apart = r"(?:reading the prompt and at )?writing the answer", "\n  \u203b LiteRT-LM, (?:prompt and )?reply: the reply repeats itself"
+        for speeds, loops, says, last in (
+                ((300, 200, 100), (), "LiteRT-LM is the fastest, llama.cpp the slowest", f"LiteRT-LM is the fastest of all 3 on the GPU at {doing}"),
+                ((100, 200, 300), (), "llama.cpp is the fastest, LiteRT-LM the slowest", f"llama.cpp is the fastest of all 3 on the GPU at {doing}"),
+                ((204, 200, 100), (), "LiteRT-LM and MLX are the fastest (about the same), llama.cpp the slowest",
+                 rf"LiteRT-LM and MLX are the fastest of all 3 on the GPU at {doing} \(about the same\)"),
+                ((98, 100, 200), (), "llama.cpp is the fastest, LiteRT-LM and MLX the slowest (about the same)", f"llama.cpp is the fastest of all 3 on the GPU at {doing}"),
+                ((200, 201, 202), (), "LiteRT-LM, llama.cpp and MLX are about the same", f"all 3 on the GPU are about the same at {doing}"),
+                ((200, 192, 184), (), "LiteRT-LM and MLX are the fastest (about the same); llama.cpp is about the same as MLX", None),
+                ((300, 200, 100), ("litert-lm",), "LiteRT-LM \u203b is the fastest, llama.cpp the slowest", None),
+                ((195, 200, 100), ("litert-lm",), "LiteRT-LM \u203b and MLX are the fastest (about the same), llama.cpp the slowest", None),
+                ((50, 200, 100), ("litert-lm",), "MLX is the fastest, LiteRT-LM \u203b the slowest", None)):
+            with self.subTest(speeds=speeds, loops=loops), patch.object(render_leaderboard, "_bits", lambda _: known):
+                one = CompareTest("measured")   # a comparison has a checkout of its own
+                one.setUp()
+                try:
+                    one.published_mlx()
+                    replies = {(runtime, task): [speed, speed * 1.001, speed * 1.002] for runtime, speed in zip(names, speeds) for task in compare.TASKS}
+                    _, out, err, _ = one.measured(writing=replies, replies=dict.fromkeys(loops, loop))
+                finally:
+                    one.doCleanups()
+                table = out.split(f"| {compare.TASKS[0]} |")[1].split("\n\n")[0]
+                line, = (line for line in table.split("On the GPU, all 3 together:\n")[1].splitlines() if line.startswith("  reply: "))
+                self.assertEqual(line, f"  reply: {says}", err)
+                (self.assertRegex if loops else self.assertNotRegex)(table, apart)
+                sentences = re.findall(rf"On the long text, ([^.]*(?:llama\.cpp[^.]*)*{doing}[^.]*)\.", out.splitlines()[-1])
+                self.assertEqual(len(sentences), bool(last), out.splitlines()[-1])
+                if last:
+                    self.assertRegex(sentences[0], f"^{last}$")
+                self.assert_plain(line)
+
+    @staticmethod
+    def speeds(prompt, reply, file="", ordered=None):
+        return {"prefill": prompt, "prefill_ordered": ordered or prompt, "warm": reply, "cold_median": reply, "model_file": file}
+
+    def test_what_the_rule_for_a_whole_table_is_asked(self):
+        """The CPU's numbers among themselves and the GPU's among themselves, three or more. A number that is wrong by its own records, one that lies far from
+        an earlier one, and a table with first runs of one runtime and later runs of the others, are told to the rule; a speed that is not there is not."""
+        task, asked, alone = compare.TASKS[0], [], set()
+
+        def marks(_platform, _task, line, metric, outside, unlike):
+            asked.append((metric, list(line), outside, unlike))
+            return SimpleNamespace(marks={next(iter(line)): "best", **dict.fromkeys(outside, "grey")}, why=outside, note=("different days", "all of it") if alone else None,
+                                   wide=None, notes={key: [("other bits", "all of it")] for key in alone},
+                                   pairs={(a, b): "numbers" if {a, b} & {*alone, *outside, *unlike} else "order" for a in line for b in line if a != b and not {a, b} & {*outside}})     # a grey number has no pair
+
+        def lines(platform, *rows):
+            asked.clear()
+            with patch.object(render_leaderboard, "row_marks", marks), contextlib.redirect_stdout(io.StringIO()) as out:
+                return compare.print_whole_table(platform, task, [(*row[:4], self.speeds(*row[2:4]), *(row[4:] or [[]])) for row in rows]), out.getvalue(), list(asked)
+        wrong = "mlx-swift", "warm", 2, 2, [f"mlx-swift org/m {task}: its clock is wrong"]
+        litert, llama = ("litert-lm", "warm", 3, 3), ("llama.cpp", "warm", None, 1)
+        self.assertEqual(lines("mac", litert, wrong, llama), (
+            ["On the long text, LiteRT-LM is faster than llama.cpp on the GPU at writing the answer (MLX left out)."],
+            "On the GPU, all 3 together:\n  reply: LiteRT-LM is the fastest; MLX is not compared: its clock is wrong\n",
+            [("decode_tps", ["litert-lm", "mlx-swift", "llama.cpp"], {"mlx-swift": "its clock is wrong"}, {})]))
+        moved = f"decode 9.0, but 2.0{compare_screen.EARLIER}earlier"
+        _, _, ((*_, outside, unlike),) = lines("mac", litert, (*wrong[:4], [f"mlx-swift org/m {task}: {moved}"]), llama)
+        self.assertEqual((outside, unlike), ({}, {"mlx-swift": moved}))
+        alone.update(("llama.cpp", "litert-lm"))      # the sign and its reason below, and no word of it in the last line
+        self.assertEqual(lines("mac", litert, (*wrong[:4], []), llama)[:2], (
+            [], "On the GPU, all 3 together:\n  reply \u203b: LiteRT-LM \u203b is the fastest\n  \u203b reply: different days\n  \u203b LiteRT-LM, reply: other bits\n"))
+        alone.clear()
+        cpu = [("litert-lm-cpu", "cold", 9, 9), ("llama.cpp", "cold", 8, 8), ("executorch-cpu", "cold", 7, 7)]
+        gpu = [("litert-lm-gpu", "cold", 3, 3), ("llama.cpp-gpu", "cold", 2, 2), ("mlx-gpu", "warm", 1, 1)]
+        self.assertEqual(lines("android", cpu[0], gpu[0], cpu[1], gpu[1]), ([], "", []))        # two on each
+        found, out, questions = lines("android", *cpu[:2], *gpu)
+        self.assertEqual([question[1:] for question in questions], 2 * [([row[0] for row in gpu], {}, {
+            "litert-lm-gpu": "first runs", "llama.cpp-gpu": "first runs", "mlx-gpu": "later runs"})])
+        self.assertEqual((out.count("together:"), found), (1, []))
+        found, out, _ = lines("android", *cpu, *(row[:1] + ("cold",) + row[2:] for row in gpu))
+        self.assertEqual(re.findall("On the (.PU), all 3 together:", out), ["CPU", "GPU"])
+        self.assertEqual(found, [f"On the long text, LiteRT-LM is the fastest of all 3 on the {place} at reading the prompt and at writing the answer." for place in ("CPU", "GPU")])
+
+    def test_two_that_share_the_word_and_still_have_an_order(self):
+        """On a phone's GPU the same run moves so much that two numbers 15 % apart count as close. The words do not say "about the same" where the
+        two have an order, and the last line goes by the orders."""
+        names = {"a": "LiteRT-LM", "b": "MLX", "c": "llama.cpp"}
+        pairs = {pair: "order" for pair in (("a", "b"), ("b", "a"), ("a", "c"), ("c", "a"), ("b", "c"), ("c", "b"))}
+        row = SimpleNamespace(marks={"a": "best", "b": "best", "c": "worst"}, notes={}, note=None, wide=None, why={}, pairs=pairs)
+        self.assertEqual(compare.marked_words(row, names, names), "LiteRT-LM and MLX are the fastest (close together), llama.cpp the slowest")
+        self.assertEqual(compare.fastest_by_order(row, {"a": 115, "b": 100, "c": 50}), (("a",), ("b", "c"), True))
+        row.marks = dict.fromkeys(names, "best")
+        self.assertEqual(compare.marked_words(row, names, names), "LiteRT-LM, MLX and llama.cpp are close together")
+        row.pairs = dict.fromkeys(pairs, "same")
+        self.assertEqual(compare.marked_words(row, names, names), "LiteRT-LM, MLX and llama.cpp are about the same")
+        self.assertEqual(compare.fastest_by_order(row, {"a": 103, "b": 101, "c": 100}), (("a", "b", "c"), (), True))
+        row.pairs = {**pairs, ("a", "b"): "numbers", ("b", "a"): "numbers", ("a", "c"): "numbers", ("c", "a"): "numbers"}
+        self.assertIsNone(compare.fastest_by_order(row, {"a": 115, "b": 100, "c": 50}))      # the highest was measured in another way
+        row.marks = {"b": "best", "a": "worst"}
+        self.assertEqual(compare.fastest_by_order(row, {"a": 40, "b": 100, "c": 50}), (("b",), ("c",), False))
+        row.marks = {"a": "best", "b": "best", "c": "worst"}      # one that is as fast by the numbers has no order with the first
+        self.assertIsNone(compare.fastest_by_order(row, {"a": 97, "b": 100, "c": 50}))
+        row.marks = {}                  # where the rule names nobody, there is no first one
+        self.assertIsNone(compare.fastest_by_order(row, {"a": 40, "b": 100, "c": 50}))
+        # the row says why two numbers that far apart count as close
+        row.wide = "this much from launch to launch", "all of it"
+        shown = [(name, "warm", None, speed, self.speeds(None, speed), []) for name, speed in zip(("litert-lm-gpu", "mlx-gpu", "llama.cpp-gpu"), (115, 100, 50))]
+        row.marks, row.pairs = {}, {(a, b): "order" for a, *_ in shown for b, *_ in shown if a != b}
+        with patch.object(render_leaderboard, "row_marks", lambda *_, **__: row), contextlib.redirect_stdout(io.StringIO()) as out:
+            compare.print_whole_table("android", compare.TASKS[0], shown)
+        self.assertRegex(out.getvalue(), "(?s)  reply \u203b: .*\n  \u203b reply: this much from launch to launch\n$")
+
+    def test_what_is_said_of_a_number_that_has_no_order_with_each_of_the_others(self):
+        """The table shows 120 for LiteRT-LM's prompt speed, and 40 is the number that orders are read from. Where its first word was not timed and one
+        of the others has no order with it, it could be the first or the last of all. It is not said to have no order with one that it has an order with."""
+        names = ("litert-lm", "mlx-swift", "llama.cpp")
+        shown = [(name, "warm", speed, None, self.speeds(speed, None, ordered=ordered), []) for name, speed, ordered in zip(names, (120, 100, 50), (40, 100, 50))]
+        first, slow = "MLX is the fastest", "LiteRT-LM \u203b the slowest"
+        nobody = "so none is called the fastest or the slowest"
+        for few, without, line, last in (
+                (row_colours.UNTIMED, names[1:], f"LiteRT-LM \u203b has no order, {nobody}", []),
+                (row_colours.UNTIMED, names[2:], f"LiteRT-LM \u203b has no order with llama.cpp, {nobody}", []),
+                (row_colours.UNTIMED, (), f"{first}, {slow}", [f"On the long text, {first} of all 3 on the GPU at reading the prompt."]),
+                ("other bits", names[1:], f"{first}, {slow}", ["On the long text, MLX is faster than llama.cpp on the GPU at reading the prompt (LiteRT-LM left out)."])):
+            pairs = {(a, b): "numbers" if "litert-lm" in (a, b) and {a, b} & {*without} else "order" for a in names for b in names if a != b}
+            row = SimpleNamespace(marks={"mlx-swift": "best", "litert-lm": "worst"}, notes={"litert-lm": [(few, "all of it")]}, note=None, wide=None, why={}, pairs=pairs)
+            with self.subTest(few=few, without=without), patch.object(render_leaderboard, "row_marks", lambda *_, **__: row), \
+                    patch.object(render_leaderboard, "order", lambda _plat, _task, one, other, _metric: pairs[one[0], other[0]] == "order"), \
+                    contextlib.redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(compare.print_whole_table("mac", compare.TASKS[0], shown), last)
+                self.assertEqual(out.getvalue().splitlines()[1], f"  prompt: {line}")
+        # two that are about the same, and a third that is not held against both
+        pairs.update({("mlx-swift", "llama.cpp"): "same", ("llama.cpp", "mlx-swift"): "same"})
+        row.marks = {"mlx-swift": "best", "llama.cpp": "best", "litert-lm": "worst"}
+        with patch.object(render_leaderboard, "row_marks", lambda *_, **__: row), contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(compare.print_whole_table("mac", compare.TASKS[0], shown),
+                             ["On the long text, MLX and llama.cpp on the GPU are about the same at reading the prompt (LiteRT-LM left out)."])
+
+    def test_two_files_of_one_runtime_are_two_numbers(self):
+        shown = [("litert-lm", "warm", None, speed, self.speeds(None, speed, file), []) for file, speed in (("new.litertlm", 200), ("old.litertlm", 100))]
+        shown.append(("mlx-swift", "warm", None, 50, self.speeds(None, 50), []))
+        asked = []
+
+        def marks(_platform, _task, line, _metric, **_):
+            asked.append([runtime for runtime, _ in line.values()])
+            return SimpleNamespace(marks=dict(zip(line, ("best", None, "worst"))), notes={}, note=None, wide=None, why={}, pairs={(a, b): "order" for a in line for b in line if a != b})
+        with patch.object(render_leaderboard, "row_marks", marks), contextlib.redirect_stdout(io.StringIO()) as out:
+            last = compare.print_whole_table("mac", compare.TASKS[0], shown)
+        self.assertEqual((asked, out.getvalue()), ([["litert-lm", "litert-lm", "mlx-swift"]],
+                                                   "On the GPU, all 3 together:\n  reply: LiteRT-LM (new.litertlm) is the fastest, MLX the slowest\n"))
+        self.assertEqual(last, ["On the long text, LiteRT-LM (new.litertlm) is the fastest of all 3 on the GPU at writing the answer."])
+
+    def test_the_guide_has_the_widths_of_the_table(self):
+        guide = " ".join((Path(compare.__file__).resolve().parents[1] / "docs/compare.md").read_text(encoding="utf-8").split())
+        usual, cpu, reply, prompt = map(int, re.search(
+            r"at most (\d+) % apart\. On an Android phone .*? (\d+) % on the CPU, and on the GPU and the NPU (\d+) % for the reply and (\d+) % for the prompt", guide).groups())
+        for task in compare.TASKS:
+            for platform in ("mac", "ios", "linux"):
+                for metric in ("decode_tps", "prefill_tps"):
+                    self.assertEqual({row_colours.width(platform, place, metric, task) for place in ("CPU", "GPU")}, {usual})
+            self.assertEqual([row_colours.width("android", place, metric, task) for place in ("CPU", "GPU", "NPU") for metric in ("decode_tps", "prefill_tps")],
+                             [cpu, cpu, reply, prompt, reply, prompt])
+
+    def test_two_runtimes_have_no_line_about_all_of_them(self):
+        _, out, err, _ = self.measured()
+        self.assertIn("LiteRT-LM / llama.cpp", out, err)
+        self.assertNotIn("together:", out)
+        self.assertNotIn("the fastest", out)
 
     def test_no_word_of_ours_in_what_a_person_reads(self):
         """The help of the everyday commands, the list and the refusals. (The tests of a run, a dry run and a download check their
@@ -1237,8 +1405,8 @@ class CompareTest(unittest.TestCase):
         self.assertIn("  during the whole comparison: about 1.5 cores, taken by PerfPowerServices (1.5)\n"
                       "  beside some of them: tar (up to 1.0 cores, 1 of 5)\n", output)
         # the numbers carry the mark that every table gives them
-        self.assertIn("| 202.00 ⚠ other programs ran beside a launch (1.5 cores); ", output)
-        self.assertIn("| 302.00 ⚠ other programs ran beside a launch (2.5 cores); ", output)
+        self.assertIn("| 202.00 ⚠ other programs ran beside a launch (1.5 cores, seen just before it); ", output)
+        self.assertIn("| 302.00 ⚠ other programs ran beside a launch (2.5 cores, seen just before it); ", output)
         self.assertNotIn("Other programs", self.measured("--private")[1])
 
     def test_screen_of_a_repeat(self):
@@ -1325,6 +1493,7 @@ class CompareTest(unittest.TestCase):
             with self.subTest(words=words):
                 pair = [(runtime, {"launches": list(range(count))}) for runtime, count in zip(("litert-lm", "llama.cpp"), starts)]
                 self.assertEqual(compare.starts_first(f"no order: {words}", pair), f"no order: {said}")
+        self.assertEqual(compare.starts_first("no order: about the same (within 5 %)", pair), "about the same (within 5 %)")
 
     def test_an_order_over_a_rough_speed_says_a_range(self):
         """Who is faster is the leaderboard's own rule. Where a speed is rough, how many times as fast is said from its slowest run to its
@@ -1842,8 +2011,9 @@ class CompareTest(unittest.TestCase):
 
     def test_the_runner_drops_weight_caches_where_the_program_writes_them(self):
         runner = (Path(compare.__file__).with_name("bench_matrix_mac.sh")).read_text()
-        function = runner[runner.index("drop_big_caches(){"):]
-        function = function[:function.index("\n}\n") + 3]
+        functions = runner[runner.index("weight_cache_folder(){"):]
+        end = functions.index("\ndrop_weight_caches(){")
+        functions = functions[:functions.index("\n}\n", end) + 3]
         tools, asked, named, out = (self.work / name for name in ("bin", "darwin", "named", "out"))
         for folder in (tools, asked, named, out):
             folder.mkdir()
@@ -1851,14 +2021,14 @@ class CompareTest(unittest.TestCase):
         (tools / "lsof").write_text("#!/bin/sh\nexit 1\n")
         for tool in tools.iterdir():
             tool.chmod(0o755)
-        (out / "session_provenance.txt").write_text("")
-        os.utime(out / "session_provenance.txt", (1, 1))
+        (out / "since").write_text("")
+        os.utime(out / "since", (1, 1))
         for env, used, other in (({}, asked, named), ({"BENCH_LITERT_CACHE_DIR": str(named)}, named, asked)):
             for folder in (asked, named):
                 (folder / "toy_mldrift_weight_cache.bin").write_text("weights")
                 (folder / "toy_mldrift_program_cache.bin").write_text("programs")
-            subprocess.run(["bash", "-euo", "pipefail", "-c", f"{function}\nrt=litert-lm\ndrop_big_caches"], check=True,
-                           stdout=subprocess.PIPE, env={"PATH": f"{tools}:{os.environ['PATH']}", "OUT": str(out),
+            subprocess.run(["bash", "-euo", "pipefail", "-c", f"{functions}\ndrop_weight_caches"], check=True,
+                           stdout=subprocess.PIPE, env={"PATH": f"{tools}:{os.environ['PATH']}", "CACHES_SINCE": str(out / "since"),
                                                         "TMPDIR": str(self.work), **env})
             self.assertEqual([p.name for p in used.iterdir()], ["toy_mldrift_program_cache.bin"])
             self.assertEqual(len(list(other.iterdir())), 2)
@@ -2348,7 +2518,8 @@ class CompareTest(unittest.TestCase):
                     str(copied / f"{runtime}-{task}.jsonl"), r, {}, raw_dirs=[str(copied.parent)]))
                     for r in records if r["runtime"] == runtime and r["task"] == task]
                 arm = render_leaderboard.arm_row(rows)
-                expected = (f"| {runtime} | {arm['prefill']:.2f} (rough) | {arm['warm']:.2f} (rough) | "
+                beside = render_leaderboard.note_beside(render_leaderboard.beside_words(arm, "warm"))
+                expected = (f"| {runtime} | {arm['prefill']:.2f} (rough) | {arm['warm']:.2f} (rough){beside} | "
                             f"{arm['warm_n']} |")
                 self.assertIn(expected, task_block)
 
@@ -3476,7 +3647,7 @@ class CompareTest(unittest.TestCase):
             else:
                 self.assertEqual(payload["messages"][0]["content"], linux.PROMPT)
                 self.assertEqual(payload.get("chat_template_kwargs"), thinking)
-            p, d = (speed[0] * one[i] for one in ((1, 300, 999, 300), (1, 30, 99, 30)))
+            p, d = (speed[0] * one[i] for one in ((1, 300, 312, 300), (1, 30, 31.2, 30)))
             read, wrote = (1024, 256) if native else (tokens or 1355, written)
             clock[0] += read / p + wrote / d
             return {"choices": [{"message": {"content": {"fits": answer}.get(replies[i], replies[i])}}],
@@ -3517,7 +3688,7 @@ class CompareTest(unittest.TestCase):
             rows = [{"last_prefill_token_count": 1024, "last_prefill_tokens_per_second": p * speed,
                      "last_decode_token_count": 256, "last_decode_tokens_per_second": d * speed,
                      "time_to_first_token_in_second": (1024 / p + 1 / d) / speed}
-                    for p, d in ((2, 2), (600, 60), (900, 90), (600, 60))]
+                    for p, d in ((2, 2), (600, 60), (624, 62.4), (600, 60))]
 
             def lines():
                 yield from log or [
@@ -3924,9 +4095,8 @@ class CompareTest(unittest.TestCase):
         comparable = "Within one table, the speeds can be compared with each other.\n"
         output, lines = self.linux_order(**same)
         self.assertIn(comparable, output)
-        self.assertIn(linux.compare_starts.TO_THE_FIRST_TOKEN, output)     # the table says 600 where the line says 599
-        self.assertEqual(lines, ["On the CPU, no order at reading the prompt: too near each other (LiteRT-LM 599 to 599, llama.cpp 600 to 600 tok/s).",
-                                 "On the CPU, no order at writing the answer: too near each other (LiteRT-LM 60 to 60, llama.cpp 60 to 60 tok/s)."])
+        self.assertEqual(lines, ["On the CPU, the two are about the same at reading the prompt, within 5 %: LiteRT-LM 599 to 599, llama.cpp 600 to 600 tok/s.",
+                                 "On the CPU, the two are about the same at writing the answer, within 5 %: LiteRT-LM 60 to 60, llama.cpp 60 to 60 tok/s."])
         # An older package does not count the time to the first token, and LiteRT-LM's own prompt speed stops before it.
         with patch.object(self, "first_token", False):
             output, lines = self.linux_order()
@@ -3940,9 +4110,10 @@ class CompareTest(unittest.TestCase):
                                                      ("reading the prompt", "writing the answer")])
         self.assertEqual({call.args[:2] for call in rule.call_args_list}, {("linux", linux.NATIVE)})
         # Starts far apart make a rough speed: how many times as fast an engine is, is said as a range.
-        near = "On the CPU, no order at writing the answer: too near each other (LiteRT-LM 60 to 60, llama.cpp 36 to 60 tok/s)."
+        no = "On the CPU, no order at writing the answer: "
+        apart_runs, overlap = f"{no}{render_leaderboard.SCATTER}.", f"{no}the runs of the two overlap: 60.0 to 60.0 against 36.0 to 60.0 tok/s."
         for llama, apart, order in (
-                ((2, 1.2, 2), "40.0", near), ((2, 1.2, 1.4), "57.1", near),
+                ((2, 1.2, 2), "40.0", apart_runs), ((2, 1.2, 1.4), "57.1", overlap),
                 ((1, 0.6, 0.7), "57.1", "On the CPU, LiteRT-LM is 2.00 to 3.33 times as fast as llama.cpp at writing the answer."),
                 ((8.4, 4.8, 6), "60.0", "On the CPU, llama.cpp is 2.40 to 4.20 times as fast as LiteRT-LM at writing the answer.")):
             output, lines = self.linux_order(llama=llama)
@@ -3961,7 +4132,7 @@ class CompareTest(unittest.TestCase):
         # Other programs beside one start of the faster engine, and of the slower one: every speed counts, and the order is the leaderboard's.
         for quiet, said in (([True, 0.6], "On the CPU, LiteRT-LM is 2.00 times as fast as llama.cpp at writing the answer; other programs ran beside "
                                           "LiteRT-LM; it was faster all the same."),
-                            ([True, True, 0.6], "On the CPU, no order at writing the answer: other programs ran beside a launch (0.6 cores).")):
+                            ([True, True, 0.6], "On the CPU, no order at writing the answer: other programs ran beside a launch (0.6 cores, seen just before it).")):
             output, lines = self.linux_order(quiet=quiet)
             self.assertIn("| llama.cpp | 300.00 | 0.00 | 3413.33 | 30.00 | 0.00 | 3 |", output)
             self.assertEqual(lines[1], said)
@@ -4598,7 +4769,7 @@ exist in English, and"""
             arms = {runtime: (runtime, compare.warm_arm(rows)) for (runtime, _), rows in sides.items()}
             for other in arms.keys() - {"litert-lm"} if "litert-lm" in arms else ():
                 named |= {metric for metric in ("prefill_tps", "decode_tps") if render_leaderboard.order_words(
-                    "mac", task, arms["litert-lm"], arms[other], metric).endswith(" is faster (same bits)")}
+                    "mac", task, arms["litert-lm"], arms[other], metric).split("; ")[0].endswith(" is faster (same bits)")}
         self.assertEqual(named, {"prefill_tps", "decode_tps"})
 
     def test_every_listed_name_is_taken(self):
@@ -4967,8 +5138,9 @@ class PhoneCompareTest(unittest.TestCase):
         """Launched in turns, with files of the same bits: twice as fast is said, either way round, and 3 % is not."""
         files = {sha: {"read_from": "example/toy/toy.gguf", **entry} for sha, entry in json.loads(self.bits_file.read_text()).items()}
         for litert, llama, words in ((40, 20, "litert-lm-cpu is faster (same bits)"), (20, 40, "llama.cpp is faster (same bits)"),
-                                     (20.6, 20, "no order: too near each other")):
-            with self.subTest(litert=litert, llama=llama), patch.object(render_leaderboard, "_known_bits", return_value=(files, {})):
+                                     (20.6, 20, "no order: no more than 10 % apart, and one program has been that far from itself here inside one set of runs")):
+            with self.subTest(litert=litert, llama=llama), patch.object(render_leaderboard, "_known_bits", return_value=(files, {})), \
+                    patch.object(render_leaderboard.fastest_forms, "table", return_value=[]):       # what other public forms bring changes with every release
                 rc, output, error = self.cli("--report", str(self.two_pass_records(
                     {"litert-lm-cpu": litert, "litert-lm-gpu": 30, "llama.cpp": llama})))
                 self.assertEqual(rc, 0, error)
@@ -5123,6 +5295,19 @@ class PhoneCompareTest(unittest.TestCase):
         self.assertIn("Flagged: GATE_FAIL llama.cpp test/toy long-context-1024-gen256 retry='SPREAD 13.2'", output)
         self.assertIn("Flagged: GATE_FAIL a line only the session names", output)
         self.assertIn("Sitting verdict: DEVICE, 5 of 6 cells with records", output)
+
+    def test_a_phone_s_fastest_number_that_was_not_measured_like_the_others(self):
+        """The iPhone's records do not say how long LiteRT-LM's first token took. Its prompt speed has no order, so nobody is the fastest or the slowest
+        at the prompt, neither in that line nor in the last one."""
+        known = next(e for e in render_leaderboard._known_bits()[0].values() if e["read_from"].endswith("Qwen3-0.6B-Q8_0.gguf"))
+        with patch.object(render_leaderboard, "_bits", lambda _: known):
+            rc, output, error = self.cli("--report", str(self.iphone_records({})))
+        self.assertEqual(rc, 0, error)
+        prompt, reply, note = output.split("On the GPU, all 3 together:\n")[1].splitlines()[:3]
+        self.assertEqual(prompt, "  prompt: LiteRT-LM \u203b has no order, so none is called the fastest or the slowest")
+        self.assertEqual(reply, "  reply: LiteRT-LM is the fastest, llama.cpp the slowest")
+        self.assertEqual(note, "  \u203b LiteRT-LM, prompt: the first word was not timed in this run")
+        self.assertTrue(output.splitlines()[-1].endswith("All checks passed. On the long text, LiteRT-LM is the fastest of all 3 on the GPU at writing the answer."), output)
 
     def test_phone_reports_of_an_answer_in_other_words_than_the_question_s(self):
         """It has nothing against it, and it ends early: every file keeps its numbers on both tasks."""

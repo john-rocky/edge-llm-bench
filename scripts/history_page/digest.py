@@ -286,19 +286,52 @@ def in_the_way(data, rows):
                 continue
             what, speeds = METRIC[metric][0].lower(), _speeds(row, metric, [best, *above])
             why = {rt: listing(dict.fromkeys(map(shorter, found))).replace(f"{rt}'s ", "its ") for rt, found in above.items()}
-            both = listing(f"{rt} {number(metric, speeds[rt])}" for rt in sorted(speeds, key=lambda rt: -speeds[rt]))
+            both = listing(f"{rt} {_number(row, rt, metric)}" for rt in sorted(speeds, key=lambda rt: -speeds[rt]))
             words += f" {case_name(data, row)}: {what} {both} tokens per second, {'; '.join(f'{rt} not ranked: {why[rt]}' for rt in above)}."
             first = max(above, key=speeds.get)
-            count[first, what, why[first]] += 1
+            count[first, "has" if speeds[first] >= speeds.get(best, 0) else "may have", what, why[first]] += 1       # "about 990" beside 995 may be 1,000
     if sum(count.values()) <= FEW:
         return words
-    return "".join(f" {rt} has the highest {what} number in {n} of them, but it is not ranked: {why}." for (rt, what, why), n in count.most_common())
+    return "".join(f" {rt} {has} the highest {what} number in {n} of them, but it is not ranked: {why}." for (rt, has, what, why), n in count.most_common())
 
 
 def _speeds(row, metric, names):
-    """{runtime: its number}, without the runtimes that have none."""
-    found = ((rt, S.regression_value(row["cells"][rt]["current"], metric)) for rt in names)
+    """{runtime: its number as the tables print it}, without the runtimes that have none."""
+    found = ((rt, S.printed(row["cells"][rt]["current"], metric)[0]) for rt in names)
     return {rt: value for rt, value in found if value}
+
+
+def _number(row, runtime, metric):
+    """That number in words: "about 990" where it is an estimate (standings.printed)."""
+    value, span = S.printed(row["cells"][runtime]["current"], metric)
+    return f"{'about ' if span else ''}{number(metric, value)}"
+
+
+def painted(rows, subject, runtimes=None):
+    """'In decode, LiteRT-LM is the fastest in 12 rows, level with the fastest in 9 and behind in 7; 20 of these 28 rows carry ※.': what the colours of
+    these rows add up to, counted by the function that paints them (standings.marks), "" = they have none. It counts what a reader sees. Which
+    runtime is faster is another question, and only the rows with an order answer it (who_counts)."""
+    out = []
+    for metric in S.SPEEDS:
+        count, noted = collections.Counter(), 0
+        for row in rows:
+            found, mine = S.marks(row, metric, runtimes), row["against"]
+            green = [rt for rt, rank in found.marks.items() if rank == "best"]
+            if not green or subject and not any(mine in pair for pair in found.pairs):
+                continue        # a number alone has no colour, and a grey one is held against no other
+            count[("ahead" if green == [mine] else "level" if mine in green else "behind") if subject else green[0] if len(green) == 1 else "level"] += 1
+            noted += bool(found.note or found.wide or found.notes)
+        if not count:
+            continue
+        every, level = sum(count.values()), 0 if subject else count.pop("level", 0)
+        named = [(words, count[key]) for key, words in (("ahead", "the fastest in"), ("level", "level with the fastest in"), ("behind", "behind in")) if count[key]] if subject else [
+            (f"{rt} in", n) for rt, n in sorted(count.items(), key=lambda found: (-found[1], found[0]))]
+        said = [f"{words} {n if at else plural(n, 'row')}" for at, (words, n) in enumerate(named)]
+        said = [f"{subject} is {listing(said)}" if subject else f"the fastest is {listing(said)}"] if said else []
+        said += [f"several are level in {level if said else plural(level, 'row')}"] if level else []
+        said += ["it carries ※" if every == 1 else "all of them carry ※" if noted == every else f"{noted} of these {every} rows carr{'ies' if noted == 1 else 'y'} ※"] if noted else []
+        out.append(f"In {METRIC[metric][0].lower()}, {'; '.join(said)}.")
+    return " ".join(out)
 
 
 def place(row, metric):
@@ -334,12 +367,11 @@ def case_words(data, row):
             continue
         what, others = METRIC[metric][0].lower(), [rt for rt in speeds if rt != first]
         ways = {rt: S.stands(row, rt, metric)[0] for rt in others}
-        turned |= any(way in WAYS and (speeds[first] > speeds[rt]) != (way == "ahead") for rt, way in ways.items())
         if set(ways.values()) in ({"ahead"}, {"behind"}):
             one, way, rest = first, ways[others[0]], others
             if way == "behind" and not (row["subject"] or verdicts or others[1:]):      # told from no side: the one that is ahead comes first
                 one, way, rest = others[0], "ahead", [first]
-            what += f" ({number(metric, speeds[one])} to {listing(number(metric, speeds[rt]) for rt in rest)}{unit})"
+            what += f" ({_number(row, one, metric)} to {listing(_number(row, rt, metric) for rt in rest)}{unit})"
             if before and before[1] == rest:
                 verdicts[-1] += f" and {what if before[0] == way else f'{way} in {what}'}"
             else:
@@ -347,13 +379,11 @@ def case_words(data, row):
             before = way, rest
         else:
             named = not listed or len(speeds) < len(names)
-            listed.append(f"{what} {listing((f'{name(rt)} ' if named else '') + number(metric, v) for rt, v in speeds.items())}{unit}")
+            listed.append(f"{what} {listing((f'{name(rt)} ' if named else '') + _number(row, rt, metric) for rt in speeds)}{unit}")
             reasons.append(_judged(row, metric, others))
     once = f"; {reasons[0]}" if not verdicts and len(set(reasons)) == 1 and reasons[0] else ""
     listed = ", ".join(part if once or not why else f"{part} ({why})" for part, why in zip(listed, reasons))
     said = "; ".join(filter(None, (*verdicts, listed))).replace(unit, " tokens per second", 1).replace(unit, "") + once
-    if turned:
-        said += "; the order counts the first output token too, which LiteRT-LM's prompt speed leaves out"
     drop = max((line["current"]["capped"][1] or 0 for line in row["cells"].values() if row["processor"] == "CPU"), default=0)
     return f"{case_name(data, row)}{f' (clock up to {drop:.0f} % down)' if drop else ''}: {said}{_faster_words(row)}"
 

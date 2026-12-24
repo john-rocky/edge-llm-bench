@@ -592,6 +592,7 @@ struct YardstickApp {
             let deviceAtStart = DeviceSnapshot.capture()
             let sampler = MemorySampler()
             await sampler.start()
+            let loadAtStart = HostLoad.Moment.now()
             let callStart = CFAbsoluteTimeGetCurrent()
             do {
                 let info = oneEngine
@@ -599,6 +600,7 @@ struct YardstickApp {
                     : try await litert.nativeBenchmark(
                         model, prefillTokens: spec.prefill, decodeTokens: spec.decode, maxNumTokens: ctx)
                 let wallSeconds = CFAbsoluteTimeGetCurrent() - callStart
+                let hostLoad = HostLoad(from: loadAtStart, to: .now())
                 await sampler.stop()
                 let thermalFinal = ThermalMonitor.describe(ProcessInfo.processInfo.thermalState)
                 let peakMB = await sampler.peakMB
@@ -661,7 +663,8 @@ struct YardstickApp {
                         instrument: "litert-lm \(oneEngine ? "forced benchmark on one engine" : "native benchmark()") via yardstick",
                         run: run, runs: runs, passState: passState,
                         sampler: tokenPick,
-                        enginePackage: MediaPipeRuntime.nativePackageNote(engineArtifact: EnginePins.artifact(for: runtime.kind))))
+                        enginePackage: MediaPipeRuntime.nativePackageNote(engineArtifact: EnginePins.artifact(for: runtime.kind)),
+                        hostLoad: hostLoad))
                 try writeNativeOutput(outputPath: outputPath, rawLine: line, record: record)
             } catch {
                 await sampler.stop()
@@ -704,6 +707,7 @@ struct YardstickApp {
             let deviceAtStart = DeviceSnapshot.capture()
             let sampler = MemorySampler()
             await sampler.start()
+            let loadAtStart = HostLoad.Moment.now()
             let callStart = CFAbsoluteTimeGetCurrent()
             let r: MLXRuntime.NativeBenchmarkResult
             do {
@@ -713,6 +717,7 @@ struct YardstickApp {
                 throw error
             }
             let wallSeconds = CFAbsoluteTimeGetCurrent() - callStart
+            let hostLoad = HostLoad(from: loadAtStart, to: .now())
             await sampler.stop()
             let thermalFinal = ThermalMonitor.describe(ProcessInfo.processInfo.thermalState)
             let peakMB = await sampler.peakMB
@@ -769,7 +774,7 @@ struct YardstickApp {
                     instrument: "mlx-swift MLXRuntime.nativeBenchmark via yardstick",
                     run: run, runs: runs, passState: passState,
                     mlxModelClass: r.modelClass, mlxPrefillSplit: r.prefillSplit,
-                    mlxWiredLimitBytes: r.wiredLimitBytes))
+                    mlxWiredLimitBytes: r.wiredLimitBytes, hostLoad: hostLoad))
             try writeNativeOutput(outputPath: outputPath, rawLine: line, record: record)
         }
         if mismatch {
@@ -803,6 +808,7 @@ struct YardstickApp {
             let deviceAtStart = DeviceSnapshot.capture()
             let sampler = MemorySampler()
             await sampler.start()
+            let loadAtStart = HostLoad.Moment.now()
             let callStart = CFAbsoluteTimeGetCurrent()
             let r: LlamaCppRuntime.NativeBenchmarkResult
             do {
@@ -812,6 +818,7 @@ struct YardstickApp {
                 throw error
             }
             let wallSeconds = CFAbsoluteTimeGetCurrent() - callStart
+            let hostLoad = HostLoad(from: loadAtStart, to: .now())
             await sampler.stop()
             let thermalFinal = ThermalMonitor.describe(ProcessInfo.processInfo.thermalState)
             let peakMB = await sampler.peakMB
@@ -867,7 +874,8 @@ struct YardstickApp {
                     memoryAccounting: accounting),
                 conditions: .init(
                     instrument: "llama.cpp LlamaCppRuntime.nativeBenchmark via yardstick",
-                    run: run, runs: runs, passState: passState, contextTokensAllocated: contextTokensAllocated))
+                    run: run, runs: runs, passState: passState, contextTokensAllocated: contextTokensAllocated,
+                    hostLoad: hostLoad))
             try writeNativeOutput(outputPath: outputPath, rawLine: line, record: record)
         }
         if mismatch {
@@ -893,6 +901,11 @@ struct YardstickApp {
             throw CLIError.invalidArgument(
                 "--coreai-native-benchmark requires --runtime core-ai (got '\(runtimeID)') — it measures the Core AI stock path")
         }
+        // A model whose catalog entry names its export (`ModelInfo.coreAIAppleExport`) stands beside the other runtimes' rows: `--runs 4`
+        // is four passes there too, the warmup trial being the first, and each pass is a whole record.
+        let wholeRecords = model.coreAIAppleExport != nil
+        let trials = wholeRecords ? max(trials - 1, 1) : trials
+        let device = DeviceSnapshot.capture()
         let begin = "YARDSTICK_BEGIN native_benchmark model=\(model.id) prefill=\(spec.prefill) decode=\(spec.decode) runtime=core-ai trials=\(trials)"
         print(begin)
         fflush(stdout)
@@ -901,6 +914,12 @@ struct YardstickApp {
         ) { setup, trial in
             print(CoreAINativeBenchmark.line(setup, trial, harness: BenchmarkRunner.harnessStamp))
             fflush(stdout)
+        }
+        if wholeRecords {
+            print(CoreAINativeBenchmark.summaryLine(result))
+            try await writeCoreAIRecords(result, runtime: runtime, model: model, device: device,
+                                         contextTokens: contextTokens, outputPath: outputPath)
+            return
         }
         // The bundle fixes the context; the lines carry its value, never a forced one.
         if let forced = contextTokens, forced != result.setup.contextTokens {
@@ -926,6 +945,64 @@ struct YardstickApp {
             "--coreai-native-benchmark unavailable in this build")
         #endif
     }
+
+    #if !YARDSTICK_SPM
+    /// The passes of one Core AI launch as records, like MLX's and llama.cpp's.
+    private static func writeCoreAIRecords(
+        _ result: CoreAINativeBenchmark.Result, runtime: any LLMRuntime, model: ModelInfo, device: DeviceSnapshot,
+        contextTokens: Int?, outputPath: String?
+    ) async throws {
+        let setup = result.setup
+        let label = await runtime.recordRuntimeLabel
+        // The export's own size where that is fixed, else the asked one (`recordedContextTokens`); coreAIExport has the bundle's maximum.
+        let context = await runtime.recordedContextTokens ?? contextTokens ?? setup.contextTokens
+        let runs = result.trials.count + 1
+        var mismatch = false
+        for trial in [result.warmup] + result.trials {
+            let run = trial.index + 1
+            if trial.promptTokens != setup.prefill || trial.tokens != setup.decode {
+                print("YARDSTICK_NATIVE_COUNT_MISMATCH runtime=core-ai run=\(run) prefill_tokens=\(trial.promptTokens) want=\(setup.prefill) decode_tokens=\(trial.tokens) want=\(setup.decode)")
+                mismatch = true
+                continue
+            }
+            let record = NativeBenchmarkRecord(
+                timestamp: trial.endedAt, device: device, runtime: label,
+                engineVersion: EnginePins.version(for: runtime.kind),
+                engineArtifact: EnginePins.artifact(for: runtime.kind),
+                model: model, modelRevision: HFDownloader.resolvedRevision(hfRepoId: model.hfRepoId),
+                task: "native-benchmark-\(setup.prefill)x\(setup.decode)",
+                metrics: .init(
+                    coldRun: trial.cold,
+                    promptTokenCount: trial.promptTokens,
+                    generatedTokenCount: trial.tokens,
+                    promptTokensPerSecond: trial.promptTokensPerSecond,
+                    decodeTokensPerSecond: trial.decodeTokensPerSecond,
+                    firstTokenLatencyMS: trial.promptSeconds * 1000,
+                    loadTimeSeconds: trial.cold ? setup.prepare.seconds : 0,
+                    memoryPeakDuringDecodeMB: trial.peakMB,
+                    memoryMedianMB: trial.medianMB > 0 ? trial.medianMB : nil,
+                    memoryMedianResidentMB: trial.medianResidentMB > 0 ? trial.medianResidentMB : nil,
+                    memorySampleCount: trial.samples,
+                    memoryPostTeardownFootprintMB: trial.footprintAfterMB,
+                    contextTokensConfigured: context,
+                    wallSeconds: trial.wallSeconds,
+                    initialThermalState: trial.thermalInitial,
+                    finalThermalState: trial.thermalFinal,
+                    harnessStamp: BenchmarkRunner.harnessStamp,
+                    firstEver: trial.cold && !setup.prepare.cached ? true : nil),   // as the importer marks the stock arm's
+                conditions: .init(
+                    instrument: "core-ai CoreAIRuntime.nativeBenchmarkStock (Apple's llm-benchmark) via yardstick",
+                    run: run, runs: runs, passState: trial.cold ? .afterStartUpRun : .afterFullPass,
+                    coreAIExport: setup.export))
+            try writeNativeOutput(
+                outputPath: outputPath,
+                rawLine: CoreAINativeBenchmark.line(setup, trial, harness: BenchmarkRunner.harnessStamp), record: record)
+        }
+        if mismatch {
+            throw CLIError.invalidArgument("--coreai-native-benchmark: a pass's counts were not \(setup.prefill)x\(setup.decode)")
+        }
+    }
+    #endif
 
     static var buildFlavor: String {
         #if YARDSTICK_MAC_RELEASE

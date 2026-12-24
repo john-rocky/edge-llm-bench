@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The Windows runner without a Windows PC: its native-benchmark-<P>x<D> rows (the plan, each arm's command line, and the
-records written from saved engine logs, scripts/testdata/windows-native), and llama.cpp's text rows (TextRows). Exit 1 when
-anything differs.
+records written from saved engine logs, scripts/testdata/windows-native), llama.cpp's text rows (TextRows) and the rows of Google's
+package (PackageRows). Exit 1 when anything differs.
 
   python3 scripts/run_windows_matrix_selftest.py
 
@@ -38,6 +38,7 @@ import hide_windows_account  # noqa: E402
 import model_bits  # noqa: E402
 import record_conditions  # noqa: E402
 import render_dashboard  # noqa: E402
+import render_leaderboard  # noqa: E402
 import run_windows_matrix as rwm  # noqa: E402
 import session_check  # noqa: E402
 from run_windows_matrix import parsers, run_cell  # noqa: E402
@@ -140,6 +141,8 @@ def console_of(launch: dict) -> str:
     """The saved log of a launch of the six rows; a text row's server launch has none (TextRows writes its own)."""
     if launch.get("passes"):
         return ""
+    if launch["tool"].startswith("google-"):
+        return package_console(launch)
     if launch["tool"] != "litert":
         phase = launch["id"].rsplit("-", 1)[1]
         text = saved(f"llama-{phase}")
@@ -781,6 +784,9 @@ class Records(Case):
         self.assertEqual(({r["platform"] for r in rows}, len(rows)), ({"windows"}, 9 * 5 + 9 * 4))
         self.assertEqual({(r["runtime"].split("-")[0], r["launch_pass"]) for r in rows if r["cold_run"] == "True"}, {("litert", "1")})
         self.assertEqual({r["counted_pass"] for r in rows}, {"5"})
+        # no row repeats the repetitions that have rows; the one reply repetition without a row stands on the pass after it
+        self.assertEqual({r["prefill_tps_counted"] + r["decode_tps_counted"] for r in rows}, {""})
+        self.assertEqual({(r["runtime"].split("-")[0], r["launch_pass"]) for r in rows if r["decode_tps_before"]}, {("llama.cpp", "2")})
         cells = json.loads((dash / "dashboard-v1.json").read_text(encoding="utf-8"))["cells"]
         got = {c["arm"]: (c["status"], c["decode_tps"], c["n"]) for c in cells}
         # run 1 built the caches and counts in no number, so two of the three are left; the one of llama.cpp's CPU row builds none
@@ -996,8 +1002,13 @@ class Records(Case):
         def stopped(launch, run, console, meta):
             return None if launch["id"] in ("r05-3-decode", "r05-2-prefill", "r05-2-decode") else (console, meta)
         clean, total, planned, by_arm = self.records(change=stopped)
-        self.assertEqual((clean, total, planned, len(by_arm["llama.cpp-gpu"])), (16, 16, 18, 1))
+        # the prompt launch of run 3 ran: it counts for the prompt, as run 2 of what there is
+        self.assertEqual((clean, total, planned, len(by_arm["llama.cpp-gpu"])), (17, 17, 18, 2))
         self.assertIn("run 3: not run on the host (decode)", self.said)
+        alone = by_arm["llama.cpp-gpu"][1]
+        self.assertEqual([x["phase"] for x in alone["conditions"]["launches"]], ["prefill"])
+        self.assertEqual({k for k in alone["metrics"] if k.endswith("PerSecond")}, {"promptTokensPerSecond"})
+        self.assertNotIn("protocolFlags", alone["conditions"])
 
     def test_run_on_another_device(self):
         intel = "Intel(R) Graphics"
@@ -1197,6 +1208,125 @@ class JobScriptHash(unittest.TestCase):
         self.assertTrue([line for line in said if line.startswith("SAID no sha256 of gone.bin")], said)
 
 
+class MadeAgain(Case):
+    """A launch that the job made again because of the work beside it counts like the one that followed (rwm.runs_of)."""
+    WHY = "other programs at 1.2 of a core beside it"
+
+    def before(self, logs: pathlib.Path, name: str, at: str, factor: float = 1.0, **more) -> None:
+        """The job made the launch `name` once before, at `at` of the day of host_run, `factor` times as fast, and set it aside."""
+        last = json.loads((logs / f"{name}.json").read_text(encoding="utf-8"))
+        aside = f"disturbed/{name}-{len(last.get('repeated') or []) + 1}"
+        def times(m):
+            return m[1] + ", ".join(f"{float(v) * factor:.4f}" for v in m[2].split(",")) + (m[3] if m.lastindex > 2 else "")
+        console = (logs / f"{name}.log").read_text(encoding="utf-8")
+        console = re.sub(r'("samples_ts": \[)([^\]]*)(\])', times, re.sub(r"(Speed: )([\d.]+)", times, console))
+        (logs / "disturbed").mkdir(exist_ok=True)
+        start = f"2026-12-23T{at}.5000000+09:00"
+        (logs / f"{aside}.log").write_text(console, encoding="utf-8")
+        (logs / f"{aside}.json").write_text(json.dumps({**last, "start": start, "repeated": [], **more}), encoding="utf-8")
+        last["repeated"] = [*(last.get("repeated") or []), {"why": self.WHY, "start": start, "exitCode": 0, "log": f"{aside}.log"}]
+        (logs / f"{name}.json").write_text(json.dumps(last), encoding="utf-8")
+
+    def written(self, *launches, text: str = SIX) -> dict:
+        """{arm: its records} of the six rows after the job made `launches` before (arguments of before, a dict last)."""
+        plan, campaign = self.plan(text), self.tmp / "raw" / f"again-{len(list((self.tmp / 'raw').glob('*'))) if (self.tmp / 'raw').exists() else 0}"
+        logs = campaign / "host-logs" / "inv"
+        self.host_run(plan, logs)
+        for *where, more in launches:
+            self.before(logs, *where, **more)
+        with contextlib.redirect_stdout(io.StringIO()) as said:
+            self.count = rwm.write_records(plan, campaign, "inv", litert_label=LITERT_LABEL, pins=self.pins, litert_pins=LITERT_PINS)
+        self.said, self.campaign = said.getvalue(), campaign
+        self.assertEqual(rwm.not_run(plan, logs), [])
+        return {f.name.split("_")[0]: [json.loads(x) for x in f.read_text(encoding="utf-8").splitlines()] for f in campaign.glob("*.jsonl")}
+
+    def test_both_launches_count_and_the_load_stands_beside_them(self):
+        # r00 = LiteRT-LM on the CPU: its three launches begin at 10:15:00, 10:15:30 and 10:16:00
+        recs = self.written(("r00_run3", "10:15:45", 0.5, {}))["litert-lm-cpu"]
+        self.assertEqual(self.count, (19, 19), self.said)
+        self.assertEqual([r["timestamp"][11:19] for r in recs], ["01:15:00", "01:15:30", "01:15:45", "01:16:00"])
+        self.assertEqual([r["conditions"].get("madeAgainFor") for r in recs], [None, None, self.WHY, None])
+        self.assertEqual([r["conditions"]["launchFirstEver"] for r in recs], [True, False, False, False])
+        again, last = recs[2:]
+        self.assertAlmostEqual(again["metrics"]["decodeTokensPerSecond"], last["metrics"]["decodeTokensPerSecond"] / 2, delta=0.01)
+        self.assertTrue(again["provenance"]["rawLog"].endswith("/disturbed/r00_run3-1.log"))
+        self.assertEqual(len({r["id"] for r in recs}), 4)
+
+    def test_the_clock_says_which_launch_built_the_caches(self):
+        recs = self.written(("r00_run2", "10:14:00", 1.0, {}))["litert-lm-cpu"]
+        self.assertEqual([(r["conditions"]["launchFirstEver"], r["metrics"]["firstEver"]) for r in recs], [(True, True)] + [(False, False)] * 3)
+        self.assertEqual(recs[0]["conditions"]["madeAgainFor"], self.WHY)
+
+    def test_one_with_a_login_counts_too(self):
+        """A login is work beside the launch like any other: the launch counts, and the number says so."""
+        recs = self.written(("r00_run3", "10:15:45", 0.5, {"sshConnections": {"accepted": 1, "atSeconds": [3.0]}}))["litert-lm-cpu"]
+        self.assertEqual([(r["conditions"].get("sshConnections") or {}).get("accepted") or 0 for r in recs], [0, 0, 1, 0])
+        self.assertEqual([r["conditions"].get("madeAgainFor") for r in recs], [None, None, self.WHY, None])
+        a = render_leaderboard.cell_row(self.summary("litert-lm-cpu"))
+        self.assertEqual((len(a["launches"]), a["login_launches"]), (3, (1, 3)))      # the first one built the caches
+        self.assertEqual(render_leaderboard.login_note(a), "somebody logged into the PC during 1 of these 3 launches")
+
+    def test_one_without_a_start_on_record_is_named(self):
+        self.written(("r00_run2", "10:14:00", 1.0, {"start": ""}))
+        self.assertIn("disturbed/r00_run2-1: when it began is not on record, so it is read as the first launch of its row", self.said)
+
+    def test_one_that_ended_badly_stays_out(self):
+        recs = self.written(("r00_run2", "10:14:00", 1.0, {"exitCode": 1}))["litert-lm-cpu"]
+        self.assertEqual([r["conditions"]["launchFirstEver"] for r in recs], [True, False, False])
+        self.assertIn("disturbed/r00_run2-1: in no number, it ended badly", self.said)
+
+    def test_half_a_run_of_llama_bench(self):
+        arm, name = next((row.arm, row.run_logs(2)) for row in self.plan().rows if row.arm == "llama.cpp-cuda")
+        prompt, reply = (n for _, n in name)
+        at = {n: json.loads(x.read_text())["start"][11:19] for n in (prompt, reply) for x in [self.first_logs() / f"{n}.json"]}
+        recs = self.written((reply, at[prompt], 0.5, {}))[arm]
+        self.assertEqual(self.count, (19, 19), self.said)
+        self.assertEqual([[x["phase"] for x in r["conditions"]["launches"]] for r in recs], [["prefill", "decode"]] * 3 + [["decode"]])
+        speeds = [(r["metrics"].get("promptTokensPerSecond"), r["metrics"].get("decodeTokensPerSecond")) for r in recs]
+        # the second reply launch by the clock is the slow one, and the last run has a reply alone
+        self.assertEqual([p is None for p, _ in speeds], [False] * 3 + [True])
+        self.assertAlmostEqual(speeds[1][1], speeds[0][1] / 2, delta=0.01)
+        self.assertEqual((speeds[2][1], speeds[3][1]), (speeds[0][1], speeds[0][1]))
+        self.assertEqual([x.get("madeAgainFor") for r in recs for x in r["conditions"]["launches"]], [None, None, None, self.WHY, None, None, None])
+        self.assertEqual([r["conditions"]["launchFirstEver"] for r in recs], [True, False, False, False])
+        self.assertEqual({p["promptTokensPerSecond"] for p in recs[3]["conditions"]["launchPasses"]}, {None})
+        self.assertFalse([r for r in recs if "protocolFlags" in r["conditions"]])
+        return arm, speeds
+
+    def first_logs(self) -> pathlib.Path:
+        logs = self.tmp / "times"
+        if not logs.exists():
+            self.host_run(self.plan(), logs)
+        return logs
+
+    def summary(self, arm: str) -> list:
+        """The summary's rows of an arm, made from the records written last."""
+        with patch.object(build_summary, "ROOT", str(self.tmp)), contextlib.redirect_stdout(io.StringIO()):
+            build_summary.main(["--raw-dir", str(self.tmp / "raw"), "--out-dir", str(self.tmp / "summary")])
+        with open(self.tmp / "summary" / "device-runs.csv", newline="", encoding="utf-8") as fh:
+            return [r for r in csv.DictReader(fh) if r["runtime"] == arm]
+
+    def test_the_number_of_a_row_reads_them(self):
+        arm, speeds = self.test_half_a_run_of_llama_bench()
+        rows = self.summary(arm)
+        a = render_leaderboard.arm_row(rows)
+        launches = rwm.bench_common.launch_rows([r for r in rows if r["first_ever"] != "True"])
+        for column, n in (("prefill_tps", 2), ("decode_tps", 3)):
+            self.assertEqual(sum(bool(r[column]) for r in launches), n, column)
+        self.assertAlmostEqual(a["prefill"], speeds[1][0], places=6)
+        self.assertAlmostEqual(a["warm"], speeds[2][1], places=6)
+
+    def test_the_log_set_aside_is_held_to_its_row_too(self):
+        plan, logs = self.plan(), self.tmp / "raw" / "other" / "host-logs" / "inv"
+        self.host_run(plan, logs)
+        self.before(logs, "r00_run2", "10:14:00")
+        aside = logs / "disturbed" / "r00_run2-1.json"
+        meta = json.loads(aside.read_text(encoding="utf-8"))
+        aside.write_text(json.dumps({**meta, "command": re.sub(r"--model_path=\S+", "--model_path=another.litertlm", meta["command"])}), encoding="utf-8")
+        with self.assertRaisesRegex(RuntimeError, r"disturbed/r00_run2-1: the run's model file is another\.litertlm"):
+            rwm.check_runs(plan, logs)
+
+
 class TextRows(Case):
     """A llama.cpp text row (2026-12-23): one llama-server answers the same request twice and the second pass counts."""
     CUDA_LOG = ("0.00.100.000 I llama_prepare_model_devices: using device CUDA0 (NVIDIA GeForce RTX 5080 Laptop GPU) (0000:01:00.0)\n"
@@ -1346,7 +1476,7 @@ class TextRows(Case):
         # the fifth pass is in no number, and the cell says that its prompt was still getting faster
         self.assertIn("prompt 22 %", cell["still_rising"])
         self.assertNotIn("reply", cell["still_rising"])
-        self.assertEqual(render_dashboard.grid_text(cell), "470.0 (warm) ↗")
+        self.assertEqual(render_dashboard.grid_text(cell), "470.0 (warm) (whether anybody can download this file is not known) ↗")
 
     def test_a_launch_that_lost_its_last_pass_gives_no_number(self):
         plan = self.text_plan(runs=2, passes=3)
@@ -1444,6 +1574,220 @@ class TextRows(Case):
                 clean, total, recs = self.text_records(self.text_plan(runs=1), [console], name)
                 self.assertEqual((clean, total, len(recs)), (0, 1, 2))
                 self.assertIn(flag, recs[1]["conditions"]["protocolFlags"])
+
+
+# Google's package: the lines of its log in the form v0.21.0 prints them, with round numbers. Pass 2 is 10 % slower than the number
+# that counts, pass 3 is 10 % faster, pass 4 is that number, and pass 5 is faster than all.
+PACKAGE_PIN = rwm.windows_package.pinned()
+PACKAGE_HEAD = {"wheel": [{"name": PACKAGE_PIN["artifact"], "sha256": PACKAGE_PIN["sha256"]}],
+                "library": {"name": PACKAGE_PIN["library"], "sha256": PACKAGE_PIN["library_sha256"]},
+                "threads": "default", "ynnpack": "auto", "context": 2048, "weight_cache": "none"}
+PACKAGE_NUMBERS = {"cpu": (200.0, 60.0), "gpu": (10000.0, 400.0)}
+
+
+def package_console(launch: dict, head: dict | None = None, ynnpack: bool = True, adapter: str | None = None, runs=lambda lines: lines) -> str:
+    """The log of a launch of Google's package. head: changes to its first line; runs: what becomes of its LITERTLM_RUN lines."""
+    words = launch["args"]
+    place, passes = "gpu" if "--backend=gpu" in words else "cpu", int(words[words.index("--passes") + 1])
+    prompt, reply = PACKAGE_NUMBERS[place]
+    counts = (19, 128) if "--chat" in words else (1024, 256)
+    model = words[words.index("--model") + 1].removeprefix("{model:").removesuffix("}")
+    out = ["LITERTLM_PACKAGE " + json.dumps({**PACKAGE_HEAD, "model": model, "backend": place, "threads": "default", "passes": passes, **(head or {})}),
+           "INFO: [magic_number_utils.cc:124]   config[0]: magic_number=32771, target_number=2048, signature_prefix=null"]
+    if place == "cpu":
+        out += ["VERBOSE: Replacing 1921 out of 2091 node(s) with delegate (YNNPackDelegate) node, yielding 284 partitions for subgraph 2 (decode).",
+                "VERBOSE: Replacing 113 out of 312 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 226 partitions for subgraph 2 (decode)."
+                ] if ynnpack else [
+                "VERBOSE: Replacing 2108 out of 2343 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 2 (decode)."]
+    elif adapter != "":
+        card = adapter or (NVIDIA + ", backend=Direct3D 12, adapterType=Discrete GPU" if "pyreal" not in launch["tool"] else
+                           "Intel(R) Graphics, backend=Direct3D 12, adapterType=Integrated GPU")
+        out.append(f"INFO: [environment.cc:559] Selected adapter: {card}")
+    lines = []
+    for n, factor in enumerate((0.5, *PASSES)[:passes], 1):
+        run = {"pass": n, "init_time_in_second": 2.5, "time_to_first_token_in_second": counts[0] / (prompt * factor),
+               "last_prefill_token_count": counts[0], "last_prefill_tokens_per_second": prompt * factor,
+               "last_decode_token_count": counts[1], "last_decode_tokens_per_second": reply * factor}
+        if "--chat" in words:
+            run.update(first_text_in_second=0.5, max_output_tokens=128, reached_max_output=True,
+                       answer=f"Answer {n}: a phone can answer offline, and no word of the question leaves it.")
+        lines.append("LITERTLM_RUN " + json.dumps(run))
+    return "\n".join(out + runs(lines)) + "\n"
+
+
+def edited(at: int, **values):
+    """For package_console: the LITERTLM_RUN line number `at` with other values."""
+    def runs(lines):
+        run = {**json.loads(lines[at][len("LITERTLM_RUN "):]), **values}
+        return [*lines[:at], "LITERTLM_RUN " + json.dumps(run), *lines[at + 1:]]
+    return runs
+
+
+class PackageRows(Case):
+    """engine=package: LiteRT-LM from Google's own wheel."""
+
+    CPU = f"windows litert-lm litert-community/Qwen3-0.6B {TASK} backend=cpu regime=warm runs=3 file={LITERT_FILE} context-tokens=2048"
+    CHAT = f"windows litert-lm litert-community/Qwen3-0.6B short-chat backend=cpu runs=3 file={LITERT_FILE} context-tokens=2048 engine=package"
+    GPU = CPU.replace("backend=cpu", "backend=gpu") + " engine=package"
+    INTEL = CPU.replace("backend=cpu", "backend=gpu adapter=igpu") + " engine=package"
+
+    def package_plan(self, *lines, specs=SPECS, native_passes: int = 4, passes: int = 4):
+        return rwm.plan_job([self.cells("\n".join(lines) + "\n")], "c", self.pins, rwm.parse_model_specs(specs), llama_tag="b13368",
+                            passes=passes, native_passes=native_passes)
+
+    def package_records(self, plan, name: str, older: str | None = None, **console) -> tuple:
+        """The logs of a plan as the host leaves them, and their records. older: the folder the package ran from, when it was another."""
+        campaign, starts = self.tmp / "raw" / name, []
+
+        def on_host(launch, run, text, meta):
+            said = ex.dry_command(launch)
+            starts.append(f"{launch['id']}_run{run} start: {said}" if older is None else f"{launch['id']}_run{run} start: {said}".replace(PACKAGE_PIN["folder"], older))
+            # run_job.ps1 writes the program without its folder there, and the whole path into job.log
+            meta["command"] = "python.exe " + said.split("python.exe ", 1)[1] if "python.exe " in said else said
+            if launch["tool"].startswith("google-"):
+                text = package_console(launch, **console)
+            return text, meta
+        self.host_run(plan, campaign / "host-logs" / "inv", on_host)
+        (campaign / "host-logs" / "inv" / "job.log").write_text("\n".join(starts) + "\n", encoding="utf-8")
+        with contextlib.redirect_stdout(io.StringIO()) as said:
+            clean, total = rwm.write_records(plan, campaign, "inv", litert_label=LITERT_LABEL, pins=self.pins, litert_pins=LITERT_PINS)
+        self.said, self.campaign = said.getvalue(), campaign
+        return clean, total, {path.stem: [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()] for path in campaign.glob("*.jsonl")}
+
+    def test_command_lines(self):
+        plan = self.package_plan(self.CPU + " engine=package", self.CHAT, self.GPU, self.INTEL)
+        script, model = r"C:\b\engines\google-0.21.0\{}\..\litertlm_package_windows.py", rf"C:\m\{LITERT_FILE}"
+        long, chat = "--context 2048 --passes 4 --prefill 1024 --decode 256", r"--context 2048 --passes 4 --chat"
+        said = [ex.dry_command(launch) for launch in plan.job["launches"]]
+        self.assertIn(rf"C:\b\engines\google-0.21.0\py\python.exe {script.format('py')} --model {model} --backend=cpu --threads=default {long}", said[0])
+        self.assertIn(rf"--backend=cpu --threads=default {chat} ", said[1])
+        self.assertTrue(said[1].endswith('\\prompts\\short-chat.txt" --max-output 128'), said[1])
+        self.assertIn(rf"C:\b\engines\google-0.21.0\py\python.exe {script.format('py')} --model {model} --backend=gpu {long}", said[2])
+        self.assertIn(rf"C:\b\engines\google-0.21.0\pyreal\python.exe {script.format('pyreal')} --model {model} --backend=gpu {long}", said[3])
+        self.assertEqual([launch.get("gpuPreference") for launch in plan.job["launches"]], [None, None, None, "GpuPreference=1;"])
+        self.assertIn("PYTHONHOME", plan.job["launches"][3]["env"])
+        self.assertEqual(plan.job["engines"], {})  # no zip of llama.cpp to unpack
+
+    def test_the_package_beside_our_own_build(self):
+        clean, total, found = self.package_records(self.package_plan(self.CPU, self.CPU + " engine=package"), "both")
+        self.assertEqual((clean, total), (3, 6), self.said)  # the saved log of our build has five iterations, the plan asks for four
+        clean, total, found = self.package_records(self.package_plan(self.CPU, self.CPU + " engine=package", native_passes=5), "both-5")
+        self.assertEqual((clean, total), (6, 6), self.said)
+        ours, theirs = found[f"litert-lm-cpu_litert-community_Qwen3-0.6B_{TASK}__warm"], found[f"litert-lm-cpu_litert-community_Qwen3-0.6B_{TASK}__warm__package"]
+        self.assertEqual([r["conditions"]["launchFirstEver"] for r in ours], [True, False, False])
+        self.assertEqual([r["conditions"]["launchFirstEver"] for r in theirs], [False] * 3)  # it writes no cache
+        for rec in theirs:
+            m, c = rec["metrics"], rec["conditions"]
+            self.assertEqual((m["promptTokensPerSecond"], m["decodeTokensPerSecond"], m["firstTokenLatencyMS"]), (200.0, 60.0, 5120.0))
+            self.assertEqual((m["promptTokenCount"], m["generatedTokenCount"], m["harnessStamp"]), (1024, 256, rwm.HARNESS_STAMP + "+package+passes-2-4"))
+            self.assertEqual((rec["runtime"], rec["engineVersion"]), ("litert-lm-cpu", "v0.21.0"))
+            self.assertEqual(rec["engineArtifact"], f"{PACKAGE_PIN['artifact']} sha256:{PACKAGE_PIN['sha256']} / litert-lm.dll sha256:{PACKAGE_PIN['library_sha256']}")
+            self.assertEqual((c["threads"], c["cpuLibrary"], c["contextTokens"], c["contextRead"], c["weightCache"]), (4, "both 1921/2091 113/312", 2048, True, "none"))
+            self.assertEqual([p["decodeTokensPerSecond"] for p in c["launchPasses"]], [30.0, 54.0, 66.0, 60.0, 78.0])
+            self.assertEqual((c["regime"], c["nativeBenchmark"]["countsMatch"]), ("warm", True))
+            self.assertNotIn("protocolFlags", c)
+            self.assertEqual(rec["provenance"]["instrument"], "windows/litertlm_package_windows.py")
+        self.assertNotEqual(ours[0]["engineArtifact"], theirs[0]["engineArtifact"])
+        # the summary keeps the two programs apart by the same words
+        shutil.rmtree(self.tmp / "raw" / "both")
+        out = self.tmp / "summary"
+        with patch.object(build_summary, "ROOT", str(self.tmp)), contextlib.redirect_stdout(io.StringIO()):
+            build_summary.main(["--raw-dir", str(self.tmp / "raw"), "--out-dir", str(out)])
+        with open(out / "device-runs.csv", newline="", encoding="utf-8") as fh:
+            rows = list(csv.DictReader(fh))
+        package = [r for r in rows if "litert_lm_api" in r["engine_artifact"]]
+        self.assertEqual((len(rows), len(package)), (30, 15))
+        self.assertEqual({(r["runtime"], r["engine_version"], r["engine_artifact"], r["cpu_library"], r["counted_pass"]) for r in package},
+                         {("litert-lm-cpu", "v0.21.0", theirs[0]["engineArtifact"], "both 1921/2091 113/312", "5")})
+        ours = [r for r in rows if r not in package]
+        self.assertEqual({r["engine_artifact"].split(" ")[0] for r in ours}, {rwm.LITERT_EXE})
+        # and so do the tables: the row shows the package, also when our build ran after it, and our build where the package has two launches
+        later = [{**r, "campaign": "later", "timestamp": r["timestamp"].replace("2026-12-23", "2026-12-24")} for r in ours]
+        two = [r for r in package if r["timestamp"] != max(p["timestamp"] for p in package)]
+        for shown, want in ((rows, package), (package + later, package), (two + later, later), (ours, ours)):
+            self.assertEqual({(r["timestamp"], r["engine_artifact"]) for r in render_leaderboard.latest_session(shown)[0]},
+                             {(r["timestamp"], r["engine_artifact"]) for r in want})
+
+    def test_four_passes_are_enough(self):
+        clean, total, found = self.package_records(self.package_plan(self.CPU + " engine=package", self.CHAT, self.GPU, self.INTEL), "four")
+        self.assertEqual((clean, total), (12, 12), self.said)
+        for stem, (prompt, reply) in ((f"litert-lm-cpu_litert-community_Qwen3-0.6B_{TASK}__warm__package", PACKAGE_NUMBERS["cpu"]),
+                                      (f"litert-lm-gpu_litert-community_Qwen3-0.6B_{TASK}__warm__package", PACKAGE_NUMBERS["gpu"]),
+                                      (f"litert-lm-gpu-igpu_litert-community_Qwen3-0.6B_{TASK}__warm__package", PACKAGE_NUMBERS["gpu"])):
+            for rec in found[stem]:
+                self.assertEqual((rec["metrics"]["promptTokensPerSecond"], rec["metrics"]["decodeTokensPerSecond"]), (prompt, reply), stem)
+                self.assertEqual(len(rec["conditions"]["launchPasses"]), 4)
+        self.assertIn(NVIDIA, found[f"litert-lm-gpu_litert-community_Qwen3-0.6B_{TASK}__warm__package"][0]["conditions"]["gpuAdapter"])
+        chat = found["litert-lm-cpu_litert-community_Qwen3-0.6B_short-chat__package"]
+        self.assertEqual([(r["conditions"]["iterationIndex"], r["metrics"]["coldRun"], r["conditions"]["countedPass"]) for r in chat[:4]],
+                         [(1, True, 4), (2, False, 4), (3, False, 4), (4, False, 4)])
+        self.assertEqual({r["conditions"]["launchFirstEver"] for r in chat}, {False})
+        self.assertEqual(chat[3]["metrics"]["decodeTokensPerSecond"], 60.0)
+        self.assertTrue(chat[2]["outputSample"].startswith("Answer 3: "))
+        self.assertTrue((self.campaign / chat[2]["provenance"]["decodedText"]).read_text(encoding="utf-8").startswith("Answer 3: "))
+        self.assertEqual(chat[0]["metrics"]["harnessStamp"], rwm.HARNESS_STAMP + "+package+four-pass")
+        four = rwm.plan_job([self.cells(SIX)], "c", self.pins, rwm.parse_model_specs(SPECS), llama_tag="b13368", native_passes=4)
+        self.assertIn("--num_iterations=4", four.job["launches"][0]["args"])
+        self.assertEqual({x["args"][x["args"].index("-r") + 1] for x in four.job["launches"] if "-r" in x["args"]}, {"4"})
+        with self.assertRaisesRegex(ValueError, "4 passes or 5"):
+            self.package_plan(self.CPU, native_passes=3)
+
+    def test_what_does_not_count(self):
+        other = {"name": PACKAGE_PIN["library"], "sha256": "0" * 64}
+        for name, line, flag, console in (
+                ("another CPU library than the file showed", self.CPU, "cpu-library-not-the-expected-one", {"ynnpack": False}),
+                ("a thread count was passed", self.CPU, "threads-not-the-default", {"head": {"threads": 6}}),
+                ("another library file", self.CPU, "engine-not-the-pinned-one", {"head": {"library": other}}),
+                ("another context", self.CPU, "allocation-witness-mismatch", {"head": {"context": 4096}}),
+                ("a pass is missing", self.CPU, "benchmark-iteration-count-3-expected-4", {"runs": lambda lines: lines[:3]}),
+                ("the last line was cut", self.CPU, "benchmark-iteration-count-3-expected-4", {"runs": lambda lines: [*lines[:3], lines[3][:60]]}),
+                ("another number of tokens", self.CPU, "decode-token-count-mismatch", {"runs": edited(2, last_decode_token_count=255)}),
+                ("a speed that is no number", self.CPU, "iteration-3-incomplete-metrics", {"runs": edited(2, last_decode_tokens_per_second=float("nan"))}),
+                ("no speed", self.CPU, "iteration-3-incomplete-metrics", {"runs": edited(2, last_decode_tokens_per_second=None)}),
+                ("a pass stands twice", self.CPU, "passes-not-in-order", {"runs": edited(3, **{"pass": 2})}),
+                ("the log of another model", self.CPU, "package-line-names-another-model", {"head": {"model": "another.litertlm"}}),
+                ("the log of another place", self.CPU, "package-line-names-another-backend", {"head": {"backend": "gpu"}}),
+                ("another GPU", self.GPU, "backend-not-registered", {"adapter": "Intel(R) Graphics, backend=Direct3D 12, adapterType=Integrated GPU"}),
+                ("no word on the GPU", self.GPU, "backend-not-registered", {"adapter": ""})):
+            with self.subTest(name):
+                row = line if "engine=" in line else line + " engine=package"
+                clean, total, found = self.package_records(self.package_plan(row), name.replace(" ", "-"), **console)
+                recs, = found.values()
+                self.assertEqual((clean, total, len(recs)), (0, 3, 3))
+                for rec in recs:
+                    if flag == "engine-not-the-pinned-one":
+                        self.assertRegex(rec["engineVersion"], r"^unknown \([^\d]*\)$")  # no release number that a reader could take for one
+                    else:
+                        self.assertEqual(rec["engineVersion"], "v0.21.0")
+                    self.assertIn(flag, rec["conditions"]["protocolFlags"])
+                    self.assertNotIn("decodeTokensPerSecond", rec["metrics"])
+        unknown = self.CPU.replace(LITERT_FILE, "another.litertlm") + " engine=package"
+        clean, total, found = self.package_records(self.package_plan(unknown, specs=["litert-lm:litert-community/Qwen3-0.6B=another.litertlm:10"]), "unknown")
+        self.assertEqual((clean, next(iter(found.values()))[0]["conditions"]["protocolFlags"]), (0, ["cpu-library-not-known-for-file"]))
+
+    def test_a_short_chat_without_a_speed_still_becomes_records(self):
+        for value in (None, float("nan")):
+            clean, total, found = self.package_records(self.package_plan(self.CHAT), f"chat-{value}", runs=edited(2, last_decode_tokens_per_second=value))
+            recs, = found.values()
+            self.assertEqual((clean, total, len(recs)), (0, 3, 12))
+            self.assertNotIn("decodeTokensPerSecond", recs[2]["metrics"])
+            for rec in recs:
+                self.assertIn("iteration-3-incomplete-metrics", rec["conditions"]["protocolFlags"])
+
+    def test_another_release_of_the_package_is_not_this_row(self):
+        with self.assertRaisesRegex(RuntimeError, "engine folder is google-0.20.2, the row's is google-0.21.0"):
+            self.package_records(self.package_plan(self.CPU + " engine=package"), "older", older="google-0.20.2")
+
+    def test_rows_refused(self):
+        llama = f"windows llama.cpp unsloth/Qwen3-0.6B-GGUF {TASK} runs=3 file={GGUF} engine=package"
+        for line, words in ((llama, "engine=package is a"), (self.CPU.replace(" regime=warm", "") + " engine=package", "needs regime=warm"),
+                            (self.CPU + " ynnpack=1 engine=package", "no ynnpack=")):
+            with self.subTest(line), self.assertRaisesRegex(ValueError, words):
+                rwm.load_rows([self.cells(line + "\n")])
+        with self.assertRaisesRegex(ValueError, "want package"):
+            validate_cells.parse_line(self.CPU + " engine=ours")
+        ours, theirs = (validate_cells.cell_key(*validate_cells.parse_line(self.CPU + more)) for more in ("", " engine=package"))
+        self.assertNotEqual(ours, theirs)
 
 
 if __name__ == "__main__":

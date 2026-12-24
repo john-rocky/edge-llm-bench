@@ -1,0 +1,7 @@
+name	day	platforms	engines	tasks	models	before	stamp_has	stamp_lacks	moved	what
+Windows: the engine at full power	2026-11-10	windows	*	*	*	2026-11-10T14:00			yes	until then Windows ran the engine as a background task
+Mac: a set of runs has the machine to itself	2026-10-19	mac	*	*	*	2026-10-19T03:47				until then other work could run beside it, and did on that day
+Mac and iPhone: LiteRT-LM stops at the counted tokens	2026-11-09	mac,ios	litert-lm,litert-lm-cpu	short-chat*,long-context*	*			litert-cap-engine		until then the engine wrote on, untimed, past the counted tokens, and the next pass began at once
+Mac and iPhone: llama.cpp's prompt clock	2026-12-05	mac,ios	llama.cpp*	*	*		prompt-clock-early			until then the clock of the prompt stopped before its last step was done, and the reply was billed for it
+Android: llama.cpp answers Gemma 4 without thinking	2026-10-19	android	llama.cpp*	*	*gemma-4*	2026-10-19T03:14				until then its replies held hidden thinking, as no other engine's did
+iPhone: a pause before each pass of the fixed task	2026-10-20	ios	*	native-benchmark*	*	2026-10-20T01:18				until then one pass followed the other without a rest

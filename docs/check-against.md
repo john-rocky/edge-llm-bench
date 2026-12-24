@@ -23,7 +23,7 @@ A short sheet is enough: `Model`, `Repository` and `File` on the Hugging Face Hu
 A CSV, TSV or JSON file. A sheet with one row per measurement works as it is:
 
 ```
-Device,Model,Runtime,Version,Accelerator,File,SHA256,Threads,Prompt tokens,Output tokens,Context size,Run,Clock limit,Decode (tok/s),Prefill (tok/s),TTFT (s),Peak RSS (MB)
+Device,Model,Runtime,Version,Accelerator,File,SHA256,Threads,Prompt tokens,Output tokens,Context size,Run,Clock limit,Decode (tok/s),Prefill (tok/s),TTFT printed (s),Peak RSS (MB)
 ```
 
 | Needed | Without it |
@@ -44,7 +44,7 @@ These have to be there too, or the row is shown and not compared:
 | Context size | `Context size` |
 | A phone's CPU: its clock limit | `Clock limit`: how many percent below its maximum the limit stood when the run started, 0 for a free one |
 | A Galaxy phone: which chip | Its model number as the device (`SM-S942Q`), or `Chip`. One name is sold with two chips |
-| llama-bench: which repetition the speeds are | `Which repetition counts`, written as `prefill 1 of 5; decode 2 of 5` or `mean of 5`, and `Tokens before the reply` |
+| llama-bench: which repetition the speeds are | `Which repetition counts`, written as `prefill 1 of 5; decode 2 of 5`, `prefill middle of 1 to 3 of 5; decode middle of 2 to 4 of 5` or `mean of 5`, and `Tokens before the reply`. A file that llama-bench wrote itself is read the first way where the device's name says a phone or a tablet, and the second way on any other |
 | llama.cpp on a Mac or an iPhone: which runs of one process the speeds are | `Which repetition counts`, written as `runs 2 to 4` or `run 1` |
 
 Other conditions are read when the sheet has them. The report lists the columns it did not read, with their words
@@ -54,6 +54,14 @@ Decimal commas are read when the columns are separated by `;` or the number is i
 
 A 0 or a negative number is no measurement: the report names it and does not use it. A memory number needs its kind in the
 column's name (`RSS`, `Peak RSS`).
+
+LiteRT-LM prints a time to the first token that it computes: the prompt's time and one average reply step. On a phone's GPU
+the measured time can be more than four times as long (`methodology/measurement.md`, TTFT). Our table holds both, so a
+column that is compared with it says which one it is: `TTFT printed (ms)` or `TTFT measured (ms)`, or `"kind"` in a map. Without
+that word both numbers are shown and not compared. This holds for LiteRT-LM on Android, Windows and Linux and for its
+1,024 / 256 benchmark, and on Android for ONNX Runtime and ExecuTorch's Gemma 4 runner, whose own clocks start after the
+question was handed over; elsewhere there is only a measured time. A `device-runs.csv` of this repository needs no word: one
+from before the measured time was read holds the printed number, and ours is then taken by the same.
 
 `Run` says which run of its process a row is: `first` or `second`, `cold` or `warm`. A number is read the same way: 1 is
 the first run of a process, 2 and up are later ones. When a 0 stands under the same conditions too (device, model,
@@ -175,7 +183,7 @@ DIFFER
   SM-S942Q | litert-community/Qwen3.5-0.8B | litert-lm cpu | long-context-1024-gen256 | second or later in a process
     decode            35.8 theirs      43.4 ours tok/s   +21.2 %  differ
     prompt speed     556.9 theirs     579.2 ours tok/s    +4.0 %  agree
-    first token      2,470 theirs     2,370 ours ms       -4.0 %  agree
+    first token      2,487 theirs     2,370 ours ms       -4.7 %  agree
     memory           1,364 theirs     1,364 ours MB       +0.0 %  agree
     first condition that differs: none, all known ones are the same
     theirs: 2 runs, 2026-12-19, 2026-12-20-dashboard-v1-s26-t-android; the clock limit fell in 2 of 2 runs, by up to 44 %; 1 more run did not count
@@ -207,9 +215,10 @@ THE SAME CONDITIONS
                             theirs      ours
     decode, tok/s             81.9      85.3
     prompt speed, tok/s      258.8     252.8
-    first token, ms          100.0     100.0
+    first token, ms          423.9     394.8
     memory, MB               441.9     464.9
     both: version v0.21.0, file litert-community_Qwen3.5-0.8B_Qwen3.5-0.8B_mixed48_h1024.litertlm, bits …, context size the file's default
+    first token: their 2 runs lie 18 % apart
     theirs: 2026-12-19; 1 more run did not count
     ours: 2026-12-22, 3 runs
     our record: results/raw/…

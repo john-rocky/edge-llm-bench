@@ -1,18 +1,9 @@
 {
-  "_doc": "Windows x64 engine pins for scripts/run_windows_matrix.py. windows_pins names the default llama.cpp release tag when multiple tags exist for a flavor (--llama-tag / BENCH_WIN_LLAMA_TAG overrides it). llama.cpp: the GitHub release asset (artifact, url, size, sha256) and the sha256s of llama-cli.exe and its DLLs, checked by the witness against the binaries observed on the host; a CUDA asset names the same release's CUDA runtime zip in cudart (artifact, url, size, sha256), which the executor expands into the same dir, and its dll_files hold that zip's DLLs too. llama_bench_files: the same archive's llama-bench.exe, a small launcher, and the DLL its code is in; a native-benchmark row needs them (its witness = these and dll_files). litert-lm: LiteRT-LM's GitHub release ships no Windows binary, so an entry names a build made on the bench host by windows/build_litert_lm.ps1, which writes this entry as pins.json; the sha256s are that build's (litert_lm_advanced_main_windows_sha256, dll_files). A build on another host is another label: BENCH_EXTRA_PINS registers it under windows_litert-lm, or windows_llama.cpp for an unlisted llama.cpp (add-only). litert-lm-package: LiteRT-LM's Python package for Windows on PyPI, which ./bench setup windows downloads for ./bench compare on the PC itself (scripts/windows_engines.py); windows_pins names its tag.",
+  "_doc": "Windows x64 engine pins for scripts/run_windows_matrix.py. windows_pins names the default llama.cpp release tag when multiple tags exist for a flavor (--llama-tag / BENCH_WIN_LLAMA_TAG overrides it). llama.cpp: the GitHub release asset (artifact, url, size, sha256) and the sha256s of llama-cli.exe and its DLLs, checked by the witness against the binaries observed on the host; a CUDA asset names the same release's CUDA runtime zip in cudart (artifact, url, size, sha256), which the executor expands into the same dir, and its dll_files hold that zip's DLLs too. llama_bench_files: the same archive's llama-bench.exe, a small launcher, and the DLL its code is in; a native-benchmark row needs them (its witness = these and dll_files). litert-lm: LiteRT-LM's GitHub release ships no Windows binary, so an entry names a build made on the bench host by windows/build_litert_lm.ps1, which writes this entry as pins.json; the sha256s are that build's (litert_lm_advanced_main_windows_sha256, dll_files). A build on another host is another label: BENCH_EXTRA_PINS registers it under windows_litert-lm, or windows_llama.cpp for an unlisted llama.cpp (add-only). litert-lm-package: Google's own wheel for Windows (engine=package rows, scripts/windows_package.py): the wheel and its library by sha256, the folder under <engines> it lies unpacked in, the thread count that the package takes when none is passed, and for each model file whether the engine takes YNNPACK for it on the CPU, read from a run's log; a launch that shows another state does not count.",
   "windows_pins": {
     "litert-lm": "v0.21.0",
     "llama.cpp": "b13368",
     "litert-lm-package": "v0.21.0"
-  },
-  "litert-lm-package": {
-    "v0.21.0": {
-      "tag": "v0.21.0",
-      "artifact": "litert_lm_api-0.21.0-py3-none-win_amd64.whl",
-      "url": "https://files.pythonhosted.org/packages/6f/31/b4b2ef6b65193ee61dcb6aeb1c211bfc86f4f063596948710fe4785e75af/litert_lm_api-0.21.0-py3-none-win_amd64.whl",
-      "size": 30906538,
-      "sha256": "61cb47b03af6fb0627dd3e426aa3d98577ef35c33ed2a82d4d212014d3c73dde"
-    }
   },
   "litert-lm": {
     "v0.19.0": {
@@ -46,6 +37,28 @@
         "dxil.dll": "058f2f52a680c38b223a5615b7df969def21f77e577562e5099d971dede992de",
         "LiteRtDispatch_IntelOpenvino.dll": "4d24cf8d85524ddea4dc93c9490539d42d4ef493e3b8b408be19bbfba4d84874",
         "webgpu_dawn.dll": "8b694074db202ecc19a68a7e683f3d296b6ccdc75130fb42d6e2b03f6588070f"
+      }
+    }
+  },
+  "litert-lm-package": {
+    "v0.21.0": {
+      "tag": "v0.21.0",
+      "size": 30906538,
+      "engine_version": "v0.21.0",
+      "artifact": "litert_lm_api-0.21.0-py3-none-win_amd64.whl",
+      "url": "https://files.pythonhosted.org/packages/6f/31/b4b2ef6b65193ee61dcb6aeb1c211bfc86f4f063596948710fe4785e75af/litert_lm_api-0.21.0-py3-none-win_amd64.whl",
+      "sha256": "61cb47b03af6fb0627dd3e426aa3d98577ef35c33ed2a82d4d212014d3c73dde",
+      "library": "litert-lm.dll",
+      "library_sha256": "303336effbb8e427dd385a1b0ff1f41700138e87213d7274964d7dde569a1877",
+      "folder": "google-0.21.0",
+      "default_threads": 4,
+      "ynnpack_by_file": {
+        "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm": true,
+        "qwen3_4b_mixed_int4.litertlm": true,
+        "Qwen3_1.7B.litertlm": true,
+        "Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm": false,
+        "gemma-4-E2B-it.litertlm": false,
+        "gemma-4-E4B-it.litertlm": false
       }
     }
   },

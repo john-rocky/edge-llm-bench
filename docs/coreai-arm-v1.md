@@ -160,6 +160,14 @@ line says this launch's load specialized the bundle (`PreparedModel.isCached`, 4
 load), and the importer marks that launch's first record `firstEver` (fairness rule 2: a cache
 build is never the engine's speed).
 
+**Exports for the Mac that a catalog entry names (since 2026-12-23).** An entry with `coreAIAppleExport`
+(`ModelInfo`) says that Apple's tool made the export unmodified and names its folder under
+`BENCH_COREAI_MODELS_DIR`. It is loaded on the same stock path and has the same forced task; every other own
+export is refused as before. Two entries have it, both `coreai.llm.export <preset> --platform macOS` (4-bit
+preset, any length, GPU): `core-ai/qwen3-0.6b-macos-4bit` and `core-ai/qwen3-1.7b-macos-4bit`. Their rows take no
+`backend=` (runtime `core-ai`), `--runs N` is N passes with the warmup trial as the first, and yardstick writes each
+pass as a whole record whose `conditions.coreAIExport` says which export ran.
+
 **The yardstick LiteRT-LM rows of the same cells** use LiteRT-LM's own forced benchmark for the protocol
 (`--litert-native-benchmark 1024x256 --context-tokens 2048`; `MediaPipeRuntime.nativeBenchmarkPass`): the engine's `BenchmarkInfo`, on the engine's clock — prefill tok/s = the prefill turn's
 tokens ÷ its duration, decode tok/s = the decode turn's tokens ÷ its duration, TTFT = the prefill
@@ -285,7 +293,7 @@ the detected signature (e.g. `prefill_128`). Missing evidence fails the run with
 - Mac memory is drawn and not ranked: on the Neural Engine path the weights are not charged to
   the process's `phys_footprint` (a 4-bit and an unpalettized export of the same model peak at
   about the same footprint), so the figure does not compare with the GPU arms' figures. The
-  iPhone figure is the same `phys_footprint` window as every Apple arm's and ranks with them.
+  iPhone figure is the same `phys_footprint` window as every Apple arm's; it is not ranked either.
 - The weekly job runs the Mac cells since 2026-12-19 (`matrices/dashboard-coreai-v1-mac.cells`); the iPhone
   cells run by hand.
 - Name a sitting `<date>-dashboard-coreai-v1-<device>`: the dashboard page reads only campaigns

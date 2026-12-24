@@ -643,7 +643,7 @@ def measure(directory, manifest, starts, sources, found, devices, end=None):
         begun.append(start)
         most = math.inf
         if manifest["starts"] >= STARTS and facts.get("logicalProcessors"):     # with --quick nobody is called faster
-            most = render_leaderboard.BESIDE_CPU if start["on"] == "CPU" else render_leaderboard.BESIDE_OTHER
+            most = render_leaderboard.cores_beside("windows", start["on"])
             gate.for_an_order(100 * most / facts["logicalProcessors"], run_linux_cpu.FOR_AN_ORDER[len(begun) > 1])
         turn = "again" if start.get("repeated") else f"{starts.index(start) + 1}/{len(starts)}"
         print(f"[{turn}] {runtime} on the {start['on']}: {start['task']}", flush=True)

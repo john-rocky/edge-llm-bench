@@ -29,6 +29,8 @@
 # --runs N (N timed trials after the warmup trial), the lines appended to the cell's
 # .jsonl as console lines; native_import lifts them into app-path-native/ records after the
 # cell (scripts/import_native_benchmark.py --schema-v1, docs/coreai-arm-v1.md; since 2026-12-20).
+# An export of Apple's tool that its catalog entry names (ModelInfo.coreAIAppleExport) takes the same way, without
+# backend=: --runs N is N passes there, the first right after the load, each a whole record in the cell's .jsonl.
 # mlx-swift native-benchmark-* rows run yardstick --mlx-native-benchmark <P>x<D> --runs N
 # (MLXRuntime.nativeBenchmark: forced counts, token ids, one model load, run 1 cold), the
 # same line shape with runtime=mlx-swift, appended to the cell's .jsonl.
@@ -135,6 +137,21 @@ export BENCH_FULL_OUTPUT_SAMPLE="${BENCH_FULL_OUTPUT_SAMPLE:-1}"
 
 log(){ printf '\n=== %s ===\n' "$*"; }
 
+litert_library(){ # the LiteRT-LM this program holds, as a cells file names it: v0.21.0, or v0.21.0-metal
+  python3 "$REPO/scripts/mac_program.py" --litert-build "$BENCH_ENGINE_PINS_FILE"
+}
+
+metal_build_ready(){
+  # A row with engine-build=<release>-metal (run_cell local `build`) measures LiteRT-LM's library built from that release's source with the
+  # Metal backend, so it runs only in a program whose engine-pins.json names that build: never the released library under its name.
+  local has
+  [ -n "$build" ] || return 0
+  has="$(litert_library)"
+  [ "$has" = "$build" ] && return 0
+  echo "SKIPPED $rt $mid $task engine-build=$build reason=not-this-programs-litert-lm (${has:-unnamed})"
+  return 1
+}
+
 coreai_folder(){ # <model-id> -> bundle folder, mirroring CoreAIRuntime.bundleSpec for the dashboard ids
   case "$1" in
     core-ai/qwen3-0.6b-gpu) echo qwen3_0_6b_gpu ;;
@@ -149,13 +166,26 @@ coreai_folder(){ # <model-id> -> bundle folder, mirroring CoreAIRuntime.bundleSp
     core-ai/qwen3-0.6b-stock-ctx2048) echo stock_qwen3_0_6b_ctx2048 ;;
     core-ai/qwen3-1.7b-stock-ctx2048) echo stock_qwen3_1_7b_ctx2048 ;;
     core-ai/qwen3-4b-stock-ctx2048)   echo stock_qwen3_4b_ctx2048 ;;
-    *) echo "" ;;   # other ids: no preflight here; yardstick reports the miss itself
+    *) coreai_export_folder "$1" ;;   # "" = no preflight here; yardstick reports the miss itself
   esac
+}
+
+coreai_export_folder(){ # <model-id> -> the folder its catalog entry names (ModelInfo.coreAIAppleExport), or ""
+  sed -n "s|.*ModelInfo(id: \"$1\",.*coreAIAppleExport: \"\([^\"]*\)\".*|\1|p" "$REPO/ios/BenchmarkApp/Sources/Models/ModelCatalog.swift"
+}
+
+capture_kind(){ # what the loop cell's launch writes: "records" for a Core AI export its catalog entry names (each forced pass is a
+  # whole record, as MLX's), else <runtime>:<task>; core-ai:native-benchmark-* = the stock arm's console lines, for native_import
+  if [ "$rt" = "core-ai" ] && [ -n "$(coreai_export_folder "$mid")" ]; then echo records; else echo "$rt:$task"; fi
 }
 
 coreai_is_stock(){ # <model-id> -> 0 for the Core AI stock arm's ids (Apple's exports, folder stock_*)
   case "$(coreai_folder "$1")" in stock_*) return 0 ;; esac
   return 1
+}
+
+coreai_has_forced_task(){ # <model-id> -> 0 when yardstick measures native-benchmark-* itself: the stock arm and the exports the catalog names
+  coreai_is_stock "$1" || [ -n "$(coreai_export_folder "$1")" ]
 }
 
 coreai_stock_provenance(){ # <model-id> -> one session_provenance.txt line for a staged stock bundle
@@ -308,9 +338,9 @@ run_ys_cell(){
   if [ "$rt" = "litert-lm" ] && [ "$backend" = "cpu" ]; then
     to=(run_ys_cpu_cell ${to[@]+"${to[@]}"})
   fi
-  local output="$OUT/${slug}.jsonl" offset=0 busy=""
+  local output="$OUT/${slug}.jsonl" offset=0 look="" started=""
   comparison_write_target "$output" || exit 2
-  case "$rt:$task" in
+  case "$(capture_kind)" in
     core-ai:native-benchmark-*) ;;  # This output contains console lines for the native importer.
     *)
       if [ -f "$output" ]; then
@@ -318,17 +348,31 @@ run_ys_cell(){
       fi
       if [ -n "$offset" ]; then
         # The runner and its descendants include the launch wrappers and engine tree.
-        busy=$(python3 "$REPO/scripts/mac_host_busy.py" snapshot "$$" --log "$OUT/other-programs.local.txt") || busy=""
+        look=$(python3 "$REPO/scripts/mac_host_busy.py" snapshot "$$" --log "$OUT/other-programs.local.txt") || look=""
       fi ;;
   esac
+  weight_cache_ours && started="$(mktemp "${TMPDIR:-/tmp}/bench-launch.XXXXXX")"
   ${to[@]+"${to[@]}"} ${launch_env[@]+"${launch_env[@]}"} "$YS" run --runtime "$rt" --model-id "$mid" --task "$task_arg" --runs "$runs" \
     ${extra[@]+"${extra[@]}"} --output "$OUT/${slug}.jsonl" 2>&1 \
     | LC_ALL=C awk '{ l[NR] = $0; if (/^error|[Ee]rror:|^yardstick: run=/) keep[NR]; if (!((NR - 4) in keep)) delete l[NR - 4] }
            END { for (i = 1; i <= NR; i++) if (i in l) print l[i] }'   # errors, run lines and the last four lines
   local rc=$?
-  if [ -n "$busy" ] && ! python3 "$REPO/scripts/mac_host_busy.py" merge "$output" "$busy" --offset "$offset"; then
+  if [ "${release_list:-0}" = 1 ] && [ "$rt" = "litert-lm" ]; then drop_weight_caches; fi
+  # The merge reads the GPU once more: what other programs used of it since the look.
+  if [ -n "$look" ] && ! python3 "$REPO/scripts/mac_host_busy.py" merge "$output" "$look" --offset "$offset" --exclude "$$"; then
     echo "error: busyOthers annotation failed for $output (launch rc=$rc)" >&2
     [ "$rc" = 0 ] && rc=1
+  fi
+  if [ -n "$started" ]; then
+    # metrics.firstEver, as on the phones: true = this launch wrote the weight cache, so its memory is not the row's
+    local built=false
+    [ -n "$(weight_caches -size +1024k -newer "$started")" ] && built=true
+    rm -f "$started"
+    [ "$built" = true ] && echo "this launch wrote the weight cache itself: firstEver"
+    if [ -f "$output" ] && ! python3 "$REPO/scripts/mac_host_busy.py" first-ever "$output" "$built" --offset "${offset:-0}"; then
+      echo "error: firstEver annotation failed for $output (launch rc=$rc)" >&2
+      [ "$rc" = 0 ] && rc=1
+    fi
   fi
   # What the program does not write of the conditions a comparison needs: which run of the launch a record is, the CPU
   # threads, the sha256 of the model file, looked up where the program looks (its own home, model_launch_env).
@@ -338,28 +382,158 @@ run_ys_cell(){
     echo "error: the conditions were not added to $output (launch rc=$rc)" >&2
     [ "$rc" = 0 ] && rc=1
   fi
-  drop_big_caches
   return $rc
 }
 
-drop_big_caches(){
-  # LiteRT-LM keeps a GPU weight cache per model file beside its other caches, as large as the weights: three
-  # models left 90 GB on 2026-12-19, and the model-updates sitting's 19 smaller ones 27 GB the same evening.
-  # Every one written since this campaign began and open in no process goes after its launch; every launch
-  # then builds it again (load time only, before the timed runs). The CPU path's XNNPACK weight cache is as large
-  # (Qwen3.6-27B int8: 25.7 GB on 2026-12-22, which took the internal disk below its floor) and goes the same way.
-  [ "$rt" = "litert-lm" ] || return 0
-  local f r o folder="${BENCH_LITERT_CACHE_DIR:-}"
-  # Without that name the program takes macOS's own folder for this user, whatever TMPDIR says. Under another TMPDIR the
-  # caches stayed there, and a launch with another context size doubled them (2026-12-23: 298 MB, then 596).
+# LiteRT-LM keeps a weight cache per model file beside its other caches, as large as the weights: three models left 90 GB on
+# 2026-12-19, and the CPU path's XNNPACK cache of one 27B file 25.7 GB on 2026-12-22. So at most one row's is on the disk:
+#   - one launch of one pass, not recorded, writes it before the row's first counted launch (build_weight_cache). A launch that
+#     writes it has the weights in memory twice: LFM3 1.7B read 988 to 996 MB with the cache dropped after every launch
+#     (2026-12-20 to 12-23), 715 to 718 MB with the cache there.
+#   - it stays while the next LiteRT-LM launch of the list is of the same row, and goes after the row's last one, or when the
+#     runner ends or is stopped (drop_weight_caches). Only files written since this runner began, and open in no process.
+#   - a runner that is killed outright cannot do that. So two files beside the caches say when it began and which model files it
+#     launched; the next runner takes away what those name (drop_left_over_caches), and nothing else.
+# BENCH_LITERT_CACHE_KEEP=1: a caller that starts this runner once per launch does both itself.
+CACHES_SINCE=""     # a file as old as this run of the runner, in the folder of the caches: edge-llm-bench-runner.<pid>
+CACHE_LINE=""       # the row whose cache is on the disk
+
+weight_cache_ours(){ # run_cell's row is a LiteRT-LM row of the yardstick, and the caches are this runner's to keep
+  # A release comparison has its own cache folders and a fixed sequence of launches.
+  [ "${release_list:-0}" = 0 ] || return 1
+  [ "$rt" = "litert-lm" ] && [ "${BENCH_LITERT_CACHE_KEEP:-0}" != 1 ] || return 1
+  case "$task" in asr-rtf-*|vl-*|tts-rtf-*) return 1 ;; esac
+}
+
+weight_cache_folder(){
+  # Without BENCH_LITERT_CACHE_DIR the program takes macOS's own folder for this user, whatever TMPDIR says. Under another TMPDIR
+  # the caches stayed there, and a launch with another context size doubled them (2026-12-23: 298 MB, then 596).
+  local folder="${BENCH_LITERT_CACHE_DIR:-}"
   [ -n "$folder" ] || folder="$(getconf DARWIN_USER_TEMP_DIR 2>/dev/null)" || folder="${TMPDIR:-/tmp}"
-  find "$folder" -maxdepth 1 -type f \
-    \( -name '*_mldrift_weight_cache.bin' -o -name '*.xnnpack_cache' \) \
-    -newer "$OUT/session_provenance.txt" -print0 2>/dev/null | while IFS= read -r -d '' f; do
+  printf '%s' "$folder"
+}
+
+weight_caches(){ # [find's tests] -> the weight caches of LiteRT-LM that fit them, one path a line
+  find "$(weight_cache_folder)" -maxdepth 1 -type f \( -name '*_mldrift_weight_cache.bin' -o -name '*.xnnpack_cache' \) "$@" 2>/dev/null || true
+}
+
+row_model_files(){ # [find's action] -> the .litertlm files of the row's repo in the Hub cache
+  local hub="${HF_HUB_CACHE:-${HF_HOME:-$HOME/.cache/huggingface}/hub}"
+  find -L "$hub/models--$(cut -d/ -f1-2 <<<"$mid" | sed 's,/,--,')/snapshots" -name '*.litertlm' -type f "$@" 2>/dev/null || true
+}
+
+weight_cache_room(){ # 0 = the row's cache fits and BENCH_DISK_FLOOR_GB stay free
+  # 4 = less than the 5 GB that compare.py and cloud_week/this_mac.py leave free: a list that they let start loses no row here.
+  # The row's weights: the largest .litertlm of its repo, at most too much.
+  local need free
+  need="$(row_model_files -exec du -kL {} + | sort -rn | awk 'NR == 1 { print $1 }')" || need=""
+  free="$(df -Pk "$(weight_cache_folder)" 2>/dev/null | awk 'NR == 2 { print $4 }')" || free=""
+  [ -n "$free" ] || return 0
+  [ $((free - ${need:-0})) -ge $((${BENCH_DISK_FLOOR_GB:-4} * 1000000)) ]
+}
+
+build_weight_cache(){ # before the row's cooldown -> 1 when the row cannot run
+  weight_cache_ours && [ "$CACHE_LINE" != "$line" ] || return 0
+  drop_weight_caches
+  if ! weight_cache_room; then
+    echo "SKIPPED $rt $mid $task${backend:+ backend=$backend} reason=no-room-for-the-weight-cache (BENCH_DISK_FLOOR_GB=${BENCH_DISK_FLOOR_GB:-4})" \
+      | tee -a "$OUT/SKIPPED.txt"
+    return 1
+  fi
+  CACHE_LINE="$line"
+  row_model_files | sed 's,.*/,,' >> "$CACHES_SINCE.files"      # before the engine writes: it may be killed while it does
+  local -a to=() launch_env=()
+  local folder rc=0 t0=$SECONDS
+  model_launch_env
+  command -v gtimeout >/dev/null && to=(gtimeout "${CELL_TIMEOUT:-1800}")
+  folder="$(mktemp -d "${TMPDIR:-/tmp}/bench-build.XXXXXX")"
+  ${to[@]+"${to[@]}"} ${launch_env[@]+"${launch_env[@]}"} "$YS" run --runtime "$rt" --model-id "$mid" --task "$task_arg" --runs 1 \
+    ${extra[@]+"${extra[@]}"} --output "$folder/build.jsonl" > "$folder/build.log" 2>&1 || rc=$?
+  [ "$rc" = 0 ] || tail -4 "$folder/build.log"
+  log "weight cache of $mid${backend:+ ($backend)}: one pass, not recorded, $((SECONDS - t0))s, exit $rc"
+  rm -rf "$folder"
+  first=0       # the first row of a session has no cooldown before it, unless a model has just run
+  return 0
+}
+
+drop_unless_open(){ # paths on stdin
+  local f r o
+  while IFS= read -r f; do
     # lsof with status 1 and nothing printed = nobody has the file open; anything else keeps the file
     r=0; o=$(lsof -t "$f" 2>&1) || r=$?
-    [ "$r" = 1 ] && [ -z "$o" ] && rm -f "$f" && echo "dropped a weight cache: $f"
-  done || true
+    if [ "$r" = 1 ] && [ -z "$o" ]; then rm -f "$f" && echo "dropped a weight cache: $f"; else echo "kept a weight cache that is open: $f"; fi
+  done
+}
+
+drop_weight_caches(){
+  [ -n "$CACHES_SINCE" ] && [ "${BENCH_LITERT_CACHE_KEEP:-0}" != 1 ] || return 0
+  CACHE_LINE=""
+  weight_caches -newer "$CACHES_SINCE" | drop_unless_open || true
+  return 0
+}
+
+left_over_caches(){ # <note file of a runner> -> the caches written since, of the model files it launched
+  local f name
+  weight_caches -newer "$1" | while IFS= read -r f; do
+    name="$(basename "$f")"
+    # <model file>_<time>_<size>_mldrift_weight_cache.bin or <model file>_....xnnpack_cache
+    if grep -qxF "${name%%.litertlm*}.litertlm" "$1.files" 2>/dev/null; then printf '%s\n' "$f"; fi
+  done
+}
+
+drop_left_over_caches(){ # of runners that were killed outright (kill -9, a crash of the machine)
+  [ "${BENCH_LITERT_CACHE_KEEP:-0}" != 1 ] || return 0
+  local since pid
+  for since in "$(weight_cache_folder)"/edge-llm-bench-runner.*; do
+    pid="${since##*.}"
+    case "$pid" in *[!0-9]*) continue ;; esac                   # the list of files beside it
+    [ -f "$since" ] && ! kill -0 "$pid" 2>/dev/null || continue
+    echo "a runner (pid $pid) was killed before it could take its weight cache away"
+    left_over_caches "$since" | drop_unless_open || true
+    # its engine may still run and hold the cache: then the notes stay, for the runner after this one
+    [ -n "$(left_over_caches "$since")" ] || rm -f "$since" "$since.files"
+  done
+  return 0
+}
+
+ys_args(){
+  # run_cell's options as the yardstick's arguments: extra and task_arg (run_cell / dry_run_ys_cell locals). 1 = backend= is not for this runtime.
+  extra=() task_arg="$task"
+  [ -n "$ctx" ] && extra+=(--context-tokens "$ctx")
+  [ -n "$maxtok" ] && extra+=(--max-tokens "$maxtok")
+  # backend= on a mac litert-lm row selects the engine's compute backend
+  # (cpu rows stamp runtime litert-lm-cpu — a separate arm, as on Android).
+  if [ -n "$backend" ]; then
+    if [ "$rt" = "litert-lm" ]; then
+      extra+=(--litert-backend "$backend")
+      # ynnpack=1 on a litert-lm cpu row: YNNPACK kernels instead of XNNPACK's
+      # (yardstick --litert-ynnpack on; the iOS app's flag, Android's ynnpack=1).
+      [ "$ynnpack" = "1" ] && extra+=(--litert-ynnpack on)
+    elif [ "$rt" = "llama.cpp" ]; then
+      extra+=(--llama-backend "$backend")
+    elif [ "$rt" != "core-ai" ] || [ "$backend" != "ane" ]; then
+      return 1  # the Core AI stock arm's ane is arm identity only (core-ai-ane); the engine picks the Neural Engine
+    fi
+  fi
+  # output-cap= on a mac litert-lm row (engine | drain), with or without backend= (a GPU row names none)
+  [ -n "$outcap" ] && [ "$rt" = "litert-lm" ] && extra+=(--litert-output-cap "$outcap")
+  [ -n "$drafter" ] && extra+=(--litert-drafter "$drafter")
+  case "$task" in native-benchmark-*)
+    # The native benchmark runs INSTEAD of a task (yardstick resolves --task
+    # before the native branch, so it must still name a real task id): LiteRT-LM's
+    # benchmark(), MLXRuntime.nativeBenchmark, LlamaCppRuntime.nativeBenchmark, or for
+    # the Core AI stock arm Apple's llm-benchmark measurement.
+    if [ "$rt" = "core-ai" ]; then
+      extra+=(--coreai-native-benchmark "${task#native-benchmark-}")
+    elif [ "$rt" = "mlx-swift" ]; then
+      extra+=(--mlx-native-benchmark "${task#native-benchmark-}")
+    elif [ "$rt" = "llama.cpp" ]; then
+      extra+=(--llama-native-benchmark "${task#native-benchmark-}")
+    else
+      extra+=(--litert-native-benchmark "${task#native-benchmark-}")
+    fi
+    task_arg="short-chat" ;;
+  esac
   return 0
 }
 
@@ -367,11 +541,11 @@ dry_run_ys_cell(){
   # --dry-run for a row the yardstick (or a task driver) runs: its resolved command, read
   # only — no cooldown, no capture file, no SKIPPED.txt / session_provenance.txt line.
   # bash dynamic scope: rt/mid/task/runs/ctx/maxtok/backend/slug are run_cell locals. The
-  # argument assembly mirrors the capture path in run_cell; keep the two in step.
+  # arguments are the capture path's (ys_args).
   local extra=() task_arg="$task" dir
   if [ "$rt" = "core-ai" ]; then
     case "$task" in native-benchmark-*)
-      if ! coreai_is_stock "$mid"; then
+      if ! coreai_has_forced_task "$mid"; then
         printf 'DRY-RUN %s -> %s %s %s %s %s\n' "$rt" "$REPO/scripts/coreai_mac_wrapper.sh" "$mid" "$task" "$runs" "$OUT"
         return
       fi ;;
@@ -389,37 +563,15 @@ dry_run_ys_cell(){
     printf 'DRY-RUN SKIPPED %s %s %s reason=no-mac-arm\n' "$rt" "$mid" "$task"
     return
   fi
+  local why; why="$(metal_build_ready)" || { printf 'DRY-RUN %s\n' "$why"; return; }
   case "$task" in asr-rtf-*|vl-*|tts-rtf-*)
     printf 'DRY-RUN %s %s %s -> its task driver (scripts/{asr_rtf,vl_response,tts_rtf}_mac.py), no dry run of its own\n' "$rt" "$mid" "$task"
     return ;;
   esac
-  [ -n "$ctx" ] && extra+=(--context-tokens "$ctx")
-  [ -n "$maxtok" ] && extra+=(--max-tokens "$maxtok")
-  if [ -n "$backend" ]; then
-    if [ "$rt" = "litert-lm" ]; then
-      extra+=(--litert-backend "$backend")
-      [ "$ynnpack" = "1" ] && extra+=(--litert-ynnpack on)
-    elif [ "$rt" = "llama.cpp" ]; then
-      extra+=(--llama-backend "$backend")
-    elif [ "$rt" != "core-ai" ] || [ "$backend" != "ane" ]; then
-      printf 'DRY-RUN SKIPPED %s %s %s reason=backend-option-is-litert-lm-only\n' "$rt" "$mid" "$task"
-      return
-    fi
+  if ! ys_args; then
+    printf 'DRY-RUN SKIPPED %s %s %s reason=backend-option-is-litert-lm-only\n' "$rt" "$mid" "$task"
+    return
   fi
-  [ -n "$outcap" ] && [ "$rt" = "litert-lm" ] && extra+=(--litert-output-cap "$outcap")
-  [ -n "$drafter" ] && extra+=(--litert-drafter "$drafter")
-  case "$task" in native-benchmark-*)
-    if [ "$rt" = "core-ai" ]; then
-      extra+=(--coreai-native-benchmark "${task#native-benchmark-}")
-    elif [ "$rt" = "mlx-swift" ]; then
-      extra+=(--mlx-native-benchmark "${task#native-benchmark-}")
-    elif [ "$rt" = "llama.cpp" ]; then
-      extra+=(--llama-native-benchmark "${task#native-benchmark-}")
-    else
-      extra+=(--litert-native-benchmark "${task#native-benchmark-}")
-    fi
-    task_arg="short-chat" ;;
-  esac
   local xs=""
   [ ${#extra[@]} -gt 0 ] && xs=" ${extra[*]}"   # bash 3.2 + set -u: an empty "${extra[@]}" is unbound
   local -a launch_env=()
@@ -498,8 +650,6 @@ leg_setup(){ # once, in cmd_run: declare when a window is open and the cell form
   python3 "$LEG_MARK" cell-open --help >/dev/null 2>&1 || return 0
   if python3 "$LEG_MARK" declare --pid $$ >/dev/null 2>&1; then
     LEG_MARK_ON=1; echo "leg marks: declared for pid $$"
-    # the declaration outlives the runner otherwise (readers skip a dead pid, but the file stays)
-    trap 'rm -f "${LEG_LOCK:-$HOME/code/coreai/_GPU_LOCK}.legs/sitting-$$.json"' EXIT
   fi
 }
 leg_open(){ # -> a handle on stdout (empty when off); the mark lives while this runner lives
@@ -625,7 +775,7 @@ run_capture(){
   # each launch that printed one gets its UTC start in app-path-native/<slug>.launch_times, which
   # native_import passes to scripts/import_native_benchmark.py (--launch-times counts launches).
   local native_t0="" ok0=0 ok1=0 rc=0
-  case "$rt:$task" in core-ai:native-benchmark-*)
+  case "$(capture_kind)" in core-ai:native-benchmark-*)
     native_t0="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
     ok0="$(grep -c '^YARDSTICK_NATIVE_OK' "$OUT/${slug}.jsonl" 2>/dev/null)" || true
     # a fresh capture file (none before, or the gate moved it to .attempt1) starts a fresh list
@@ -790,7 +940,7 @@ run_cell(){
   local rt mid task rest
   read -r rt mid task rest <<<"$line"
   read -r -a opts <<<"${rest:-}"
-  local runs cool ctx maxtok backend ynnpack outcap drafter slug beside is_local
+  local runs cool ctx maxtok backend ynnpack outcap drafter slug beside is_local build
   runs="$(cell_opt runs "$DEFAULT_RUNS" ${opts[@]+"${opts[@]}"})"
   is_local="$(cell_opt local 0 ${opts[@]+"${opts[@]}"})"
   beside="$(cell_opt beside "" ${opts[@]+"${opts[@]}"})"
@@ -801,6 +951,7 @@ run_cell(){
   ynnpack="$(cell_opt ynnpack "" ${opts[@]+"${opts[@]}"})"
   outcap="$(cell_opt output-cap "" ${opts[@]+"${opts[@]}"})"
   drafter="$(cell_opt drafter "" ${opts[@]+"${opts[@]}"})"   # with or without the helper model that guesses the next tokens
+  build="$(cell_opt engine-build "" ${opts[@]+"${opts[@]}"})"
   # Capture file = cell identity. backend= and context-tokens= are part of it
   # (2026-09-18): the long-context column runs one (arm, model, task) at several
   # KV allocations, and the litert cpu/gpu arms never pool — without the suffix
@@ -815,6 +966,16 @@ run_cell(){
   [ -n "$beside" ] && slug="${slug}_beside$(echo "$beside" | tr '.' '_')"
   case "$rt:$beside" in *:) ;; litert-lm:*|llama.cpp:*|mlx-swift:*) pair=1 ;; esac
   [ "$pair" = 1 ] || LAST_SLUG=""
+  # A row without engine-build= that the Metal build's program runs is that build's row: it gets the build's file, and the released
+  # library's program finds its own cell still to do. Under one name the second program would call the row captured and leave it empty.
+  # The speech and image tasks run in LiteRT-LM's own command line, whatever library this program holds.
+  case "$rt:$build:$task" in
+    litert-lm::asr-rtf-*|litert-lm::vl-*) ;;
+    litert-lm::*)
+      build="$(litert_library)"
+      case "$build" in *-metal) ;; *) build="" ;; esac ;;
+  esac
+  [ -n "$build" ] && slug="${slug}_$(echo "$build" | tr '.' '_')"
 
   if [ "$rt" = "uzu" ]; then
     local uzu_file recipe thinking
@@ -951,13 +1112,15 @@ run_cell(){
     return
   fi
 
+  local extra=() task_arg="$task"
+  if weight_cache_ours && ys_args && ! captured; then build_weight_cache || return; fi
   # a pair has a cooldown before each of its launches (run_beside_pair)
   [ "$pair" = 1 ] || { [ "$first" = 1 ] && first=0 || { log "cooldown ${cool}s"; sleep "$cool"; }; }
 
   if [ "$rt" = "core-ai" ]; then
     case "$task" in
       native-benchmark-*)
-        if ! coreai_is_stock "$mid"; then
+        if ! coreai_has_forced_task "$mid"; then
           # Engine-native synthetic benchmark of an own export = Apple's external
           # llm-benchmark binary (own timing, no --context-tokens; the caveat travels
           # in the wrapper's provenance note).
@@ -977,11 +1140,9 @@ run_cell(){
     echo "SKIPPED $rt $mid $task reason=no-mac-arm" | tee -a "$OUT/SKIPPED.txt"
     return
   fi
+  local why; why="$(metal_build_ready)" || { echo "$why" | tee -a "$OUT/SKIPPED.txt"; return; }
 
-  # Resume-safe: a JSONL that already holds >= runs records (x rounds so far)
-  # is a finished cell for this round.
-  if [ "${FORCE:-0}" != "1" ] && [ -f "$OUT/${slug}.jsonl" ] \
-     && [ "$(grep -c '"task"' "$OUT/${slug}.jsonl" 2>/dev/null || echo 0)" -ge $((runs * round)) ]; then
+  if captured; then
     log "SKIP $slug round $round (already captured; FORCE=1 to redo)"
     return
   fi
@@ -1081,52 +1242,16 @@ run_cell(){
     return
   fi
 
-  local extra=() task_arg="$task"
-  [ -n "$ctx" ] && extra+=(--context-tokens "$ctx")
-  [ -n "$maxtok" ] && extra+=(--max-tokens "$maxtok")
-  # backend= on a mac litert-lm row selects the engine's compute backend
-  # (cpu rows stamp runtime litert-lm-cpu — a separate arm, as on Android).
-  if [ -n "$backend" ]; then
-    if [ "$rt" = "litert-lm" ]; then
-      extra+=(--litert-backend "$backend")
-      # ynnpack=1 on a litert-lm cpu row: YNNPACK kernels instead of XNNPACK's
-      # (yardstick --litert-ynnpack on; the iOS app's flag, Android's ynnpack=1).
-      [ "$ynnpack" = "1" ] && extra+=(--litert-ynnpack on)
-    elif [ "$rt" = "llama.cpp" ]; then
-      extra+=(--llama-backend "$backend")
-    elif [ "$rt" = "core-ai" ] && [ "$backend" = "ane" ]; then
-      :   # the Core AI stock arm: arm identity only (core-ai-ane); the engine picks the Neural Engine
-    else
-      echo "SKIPPED $rt $mid $task reason=backend-option-is-litert-lm-only" | tee -a "$OUT/SKIPPED.txt"
-      return
-    fi
+  if ! ys_args; then
+    echo "SKIPPED $rt $mid $task reason=backend-option-is-litert-lm-only" | tee -a "$OUT/SKIPPED.txt"
+    return
   fi
-  # output-cap= on a mac litert-lm row (engine | drain), with or without backend= (a GPU row names none)
-  [ -n "$outcap" ] && [ "$rt" = "litert-lm" ] && extra+=(--litert-output-cap "$outcap")
-  [ -n "$drafter" ] && extra+=(--litert-drafter "$drafter")
-  case "$task" in native-benchmark-*)
-    # The native benchmark runs INSTEAD of a task (yardstick resolves --task
-    # before the native branch, so it must still name a real task id): LiteRT-LM's
-    # benchmark(), MLXRuntime.nativeBenchmark, LlamaCppRuntime.nativeBenchmark, or for
-    # the Core AI stock arm Apple's llm-benchmark measurement.
-    if [ "$rt" = "core-ai" ]; then
-      extra+=(--coreai-native-benchmark "${task#native-benchmark-}")
-    elif [ "$rt" = "mlx-swift" ]; then
-      extra+=(--mlx-native-benchmark "${task#native-benchmark-}")
-    elif [ "$rt" = "llama.cpp" ]; then
-      extra+=(--llama-native-benchmark "${task#native-benchmark-}")
-    else
-      extra+=(--litert-native-benchmark "${task#native-benchmark-}")
-    fi
-    task_arg="short-chat" ;;
-  esac
-
   if [ "$pair" = 1 ]; then
     run_beside_pair
     LAST_SLUG=""
     return
   fi
-  log "CELL $rt / $mid / $task${backend:+ backend=$backend}${ctx:+ ctx=$ctx} runs=$runs round=$round ($(date +%H:%M:%S))"
+  log "CELL $rt / $mid / $task${backend:+ backend=$backend}${ctx:+ ctx=$ctx} ${build:+engine-build=$build }runs=$runs round=$round ($(date +%H:%M:%S))"
   took=$SECONDS
   if run_capture; then
     LAST_SLUG="$slug"
@@ -1135,7 +1260,13 @@ run_cell(){
   fi
   LAST_SECS=$(( SECONDS - took ))
   post_capture_gate
-  case "$rt:$task" in core-ai:native-benchmark-*) native_import ;; esac
+  case "$(capture_kind)" in core-ai:native-benchmark-*) native_import ;; esac
+}
+
+captured(){
+  # Resume-safe: a JSONL that already holds >= runs records (x rounds so far) is a finished cell for this round.
+  [ "${FORCE:-0}" != "1" ] && [ -f "$OUT/${slug}.jsonl" ] \
+    && [ "$(grep -c '"task"' "$OUT/${slug}.jsonl" 2>/dev/null || echo 0)" -ge $((runs * round)) ]
 }
 
 # A re-run repeats a reply that repeats itself: the capture is flagged and kept, never retried. Asked last, of the capture that
@@ -1160,16 +1291,38 @@ post_capture_gate(){
       log "gate: $gate — quarantine + cooldown ${GATE_COOLDOWN:-180}s, re-run once"
       mv "$OUT/${slug}.jsonl" "$OUT/${slug}.jsonl.attempt1"
       sleep "${GATE_COOLDOWN:-180}"
-      run_capture || echo "FAIL $rt $mid $task (gate retry)" >> "$OUT/FAILURES.txt"
+      run_capture || echo "FAIL $rt $mid $task${build:+ engine-build=$build} (gate retry)" >> "$OUT/FAILURES.txt"
       gate2="$(python3 "$REPO/scripts/cell_gate.py" --runs "$runs" --jsonl "$OUT/${slug}.jsonl" 2>/dev/null)" || true
       case "$gate2" in HOT*|SPREAD*|DEAD*|COLLAPSE*)
-        echo "GATE_FAIL $rt $mid $task first='$gate' retry='$gate2' (retry kept; ⚠ downstream)" \
+        echo "GATE_FAIL $rt $mid $task${build:+ engine-build=$build} first='$gate' retry='$gate2' (retry kept; ⚠ downstream)" \
           | tee -a "$OUT/FLAGGED.txt" ;;
       esac
       gate="$gate2" ;;
     esac
     flag_loop "$gate"
   fi
+}
+
+at_end(){ # every end of cmd_run, a stop from outside too
+  drop_weight_caches
+  rm -f "$CACHES_SINCE" "$CACHES_SINCE.files"
+  # the declaration outlives the runner otherwise (readers skip a dead pid, but the file stays)
+  [ "$LEG_MARK_ON" = 1 ] && rm -f "${LEG_LOCK:-$HOME/code/coreai/_GPU_LOCK}.legs/sitting-$$.json"
+  return 0
+}
+
+launch_row(){ # <round> <index of the row> <index of the row that is launched next, or empty>...
+  # The weight cache of a LiteRT-LM row stays while the next LiteRT-LM launch is of the same row.
+  local round="$1" idx="$2" next; shift 2
+  run_cell "$round" "${cell_lines[$idx]}"
+  [ -n "$CACHE_LINE" ] || return 0
+  for next in "$@"; do
+    case "${cell_lines[$next]}" in
+      "$CACHE_LINE") return 0 ;;
+      "litert-lm "*) break ;;
+    esac
+  done
+  drop_weight_caches
 }
 
 cmd_run(){
@@ -1194,6 +1347,11 @@ cmd_run(){
   comparison_write_target "$OUT" "$OUT/session_provenance.txt" "$OUT/SKIPPED.txt" \
     "$OUT/FAILURES.txt" "$OUT/FLAGGED.txt" "$OUT/host_load.log" "$OUT/list.cells" || return 2
   mkdir -p "$OUT"
+  drop_left_over_caches
+  CACHES_SINCE="$(weight_cache_folder)/edge-llm-bench-runner.$$"
+  : > "$CACHES_SINCE"
+  trap at_end EXIT
+  trap 'exit 129' HUP; trap 'exit 130' INT; trap 'exit 143' TERM
   leg_setup
   local shown   # a published record names no folder of this computer
   shown="$(python3 "$REPO/scripts/list_copy.py" lay "$cells_file" "$OUT")" || shown="${cells_file##*/}"
@@ -1217,11 +1375,24 @@ cmd_run(){
     echo "rounds: $rounds alternate=$alternate runs-per-launch=$DEFAULT_RUNS gate=off" >> "$OUT/session_provenance.txt"
     GATE_RETRY=0
   fi
-  local first=1 round k idx n=${#cell_lines[@]}
+  local first=1 round k idx p n=${#cell_lines[@]} release_list=0
+  for line in "${cell_lines[@]}"; do
+    case " $line " in *" beside="*) release_list=1 ;; esac
+  done
   drop_left_beside_caches
   beside_programs "$cells_file"
-  for round in $(seq 1 "$rounds"); do
-    if [ "$rounds" -gt 1 ]; then
+  # The launches in their order: a round and a row each.
+  local -a at=() in_round=()
+  for ((round = 1; round <= rounds; round++)); do
+    for ((k = 0; k < n; k++)); do
+      idx=$k
+      [ "$alternate" = 1 ] && [ $((round % 2)) -eq 0 ] && idx=$((n - 1 - k))
+      at+=("$idx"); in_round+=("$round")
+    done
+  done
+  for ((p = 0; p < ${#at[@]}; p++)); do
+    round="${in_round[$p]}"
+    if [ "$rounds" -gt 1 ] && [ $((p % n)) -eq 0 ]; then
       log "ROUND $round/$rounds ($(date +%H:%M:%S), $(uptime | sed 's/.*load/load/'))"
       # Host-idleness audit trail (the ynnpack A/B logged the same): load and
       # the top CPU consumers at every round start, next to the records.
@@ -1229,14 +1400,7 @@ cmd_run(){
         ps -Ao pcpu,pid,comm -r | head -5 | python3 "$REPO/scripts/program_names.py" ps --log "$OUT/other-programs.local.txt"
       } >> "$OUT/host_load.log"
     fi
-    for ((k = 0; k < n; k++)); do
-      if [ "$rounds" -gt 1 ] && [ "$alternate" = 1 ] && [ $((round % 2)) -eq 0 ]; then
-        idx=$((n - 1 - k))
-      else
-        idx=$k
-      fi
-      run_cell "$round" "${cell_lines[$idx]}"
-    done
+    launch_row "$round" "${at[$p]}" "${at[@]:$((p + 1))}"
   done
 
   log "campaign dir: $OUT"

@@ -40,6 +40,7 @@ from reasons import reason_text  # noqa: E402
 import build_summary  # noqa: E402
 from build_summary import DEVICE_FIELDS  # noqa: E402
 
+judge.set_line = lambda plat, where, metric, task="": judge.APART
 judge.fastest_forms.TABLE = "none"      # the records here are made up, and the repository's own table says nothing of them
 IPHONE = {"modelIdentifier": "iPhone17,1", "systemName": "iOS", "systemVersion": "26.2", "ddp": {"deviceId": "iphone16pro"}}
 HEAD, LONG = "native-benchmark-1024x256", "long-context-1024-gen256"
@@ -353,6 +354,11 @@ class NoticeTest(unittest.TestCase):
         self.assertEqual(([line.split("  ")[0] for line in lines], len(out["respond"]["queued"]), out["meta"]["digest_error"]), (["no verdict"], 1, "KeyError: 'a field'"))
 
 
+def setUpModule():
+    unittest.addModuleCleanup(unittest.mock.patch.stopall)
+    unittest.mock.patch.object(judge.public_files, "not_public", return_value="").start()       # the made-up records name files that no table has
+
+
 class HistoryPage(unittest.TestCase):
     def setUp(self):
         scratch = tempfile.TemporaryDirectory()
@@ -593,8 +599,8 @@ class HistoryPage(unittest.TestCase):
                          ["adb:s26", "ddp:m1q-36", "ddp:caiman-35", None])
 
     def test_what_a_reason_says_of_another_build_links_to_its_runs(self):
-        judge = page_module.S.judge
-        said = judge._build_question(judge.TRIED_ON, "long-context-1024-gen256", {"engine": judge.TRIED_BUILD}, "prefill_tps")
+        # A reason in an older report. Current build gains come from the table of public forms.
+        said = "the Snapdragon build of the same release read a 1K prompt more than three times as fast"
         self.assertEqual(said.count(page_module.BUILD_WORDS), 1, said)
         self.assertEqual(page_module.linked(said + " <b>"), said.replace(page_module.BUILD_WORDS, f'<a href="{page_module.BUILD_PAGE}">{page_module.BUILD_WORDS}</a>') + " &lt;b&gt;")
         self.assertEqual(page_module.linked("not timed in the same state"), "not timed in the same state")
@@ -1990,8 +1996,18 @@ class HistoryPage(unittest.TestCase):
         changes = self.iphone("23", 700.0)[1]
         self.assertEqual((changes["cells"], {c["metric"] for c in changes["open"]}, changes["tell"]), ([], {"prefill_tps"}, True))
 
+    def test_a_new_engine_for_every_pass_gives_no_memory_order_on_an_iphone(self):
+        text, changes = self.iphone("09", 1000.0, memory=1200.0)
+        self.assertEqual(changes["cells"], [])
+        self.assertIn("with both versions a new engine was opened for each run", text)
+
     def test_the_order_does_not_matter_for_the_memory_of_an_iphone(self):
-        self.assertEqual([(c["metric"], c["direction"]) for c in self.iphone("09", 1000.0, memory=1200.0)[1]["cells"]], [("mem_peak_mb", "more memory")])
+        # Both versions reuse one engine for the later passes. Either can run first.
+        rows = [("litert-lm", version, 100.0, 1000.0, {"memory": memory, "way": judge.prompt_clock.ONE_ENGINE})
+                for version, memory in (("v1.4.0", 900.0), ("v1.5.0", 1200.0))]
+        self.results.session("2026-12-09", rows, run="0009", phone=IPHONE)
+        changes = self.digest("--next", "2026-12-30")[1]
+        self.assertEqual([(c["metric"], c["direction"]) for c in changes["cells"]], [("mem_peak_mb", "more memory")])
 
     def test_on_a_lab_phone_a_first_answer_is_not_held_against_a_later_one(self):
         self.lab_phone()
@@ -2763,7 +2779,7 @@ class HistoryPage(unittest.TestCase):
         self.results.session("2026-12-23", [("litert-lm-cpu", "v0.21.0", 35, 800), ("llama.cpp", "b13368", 30, 200),
                                             ("llama.cpp", "b13368-snapdragon", 45, 900, {"task": "short-chat"})], run="0001")
         text, _ = self.digest()
-        self.assertIn("decode llama.cpp (general build) 30.0 and LiteRT-LM 35.0 tokens per second", re.sub(r"\s+", " ", text.replace("\u00a0", " ")))
+        self.assertIn("llama.cpp (general build) is behind LiteRT-LM in decode (30.0 to 35.0 tokens per second)", re.sub(r"\s+", " ", text.replace("\u00a0", " ")))
         page = self.page().replace("\u00a0", " ")
         self.assertNotIn("There is no measurement of llama.cpp with", page)
         self.assertIn("llama.cpp (general build)", re.sub(r"<[^>]+>", "", page))
@@ -3430,7 +3446,7 @@ class HistoryPage(unittest.TestCase):
                 self.assertEqual((len(changes["back"]), [c["direction"] for c in changes["still"]]), (1, []) if ends else (0, ["more memory"]), text)
                 self.assertEqual([f[0] for f in self.falls()], [] if ends else ["mem_peak_mb"])
                 self.assertEqual(f"Alone it read {memory:.0f} on 19 Nov." in text, not ends, text)
-                self.assertEqual("Higher since 12 Nov, until a session with both versions decides: LiteRT-LM memory with " in text, not ends, text)
+                self.assertEqual("Higher since 12 Nov, until a session with both versions decides: LiteRT-LM peak memory with " in text, not ends, text)
         text, changes = self.lower(100.0, (100.0, {"memory": 900.0}), (100.0, {"memory": 900.0}), arm="litert-lm-cpu", memory=1100.0)
         self.assertEqual((changes["back"], changes["still"], self.falls()), ([], [], []), text)      # said once
         self.lower(100.0, (100.0, {"memory": 900.0, "sha": "b" * 64}), arm="litert-lm-cpu", memory=1100.0)
@@ -3541,7 +3557,7 @@ class HistoryPage(unittest.TestCase):
             return self.digest()
         text, changes = weeks(800.0, 800.0, 880.0)
         self.assertEqual(([c["metric"] for c in changes["back"]], changes["tell"]), (["mem_peak_mb"], False))
-        self.assertIn("No longer clearly less memory: LiteRT-LM memory with Qwen 3 0.6B on the Galaxy S26 (cloud), CPU: 900 with v1.4.0, 880 MB with v1.5.0; "
+        self.assertIn("No longer clearly less memory: LiteRT-LM peak memory with Qwen 3 0.6B on the Galaxy S26 (cloud), CPU: 900 with v1.4.0, 880 MB with v1.5.0; "
                       "on 16 Dec it needed 11 % less memory.", text)
         self.results = Results(tempfile.mkdtemp(dir=os.path.dirname(self.results.path)))
         self.assertIn("No longer clearly slower: LiteRT-LM decode with ", self.weeks_of_two((80.0,), (80.0,), (97.0,))[0])
@@ -3961,11 +3977,11 @@ class HistoryPage(unittest.TestCase):
             return [re.findall(r'<th colspan="\d+" class="first left">(?:<a [^>]+>)?([^<]+)', table) for table in re.findall(r'<table class="wide">.*?</table>', page, re.S)]
         rows = [("litert-lm-gpu", "v0.21.0", 100, 1000), ("llama.cpp-gpu", "b13500", 80, 800)]
         self.results.session("2026-12-23", rows, run="0001")
-        self.assertEqual(heads(self.page()), [["Decode", "Prompt speed", "First token", "Memory"]])
+        self.assertEqual(heads(self.page()), [["Decode", "Prompt speed", "First token", "Peak memory"]])
         self.results.session("2026-12-24", rows + [("executorch-vulkan", "v1.6.0", 60, 600)], run="0002")
         page = self.page()
         self.assertIn("thead a { overflow-wrap: normal; }", page)       # the head that is a link: "Mem / ory" on a phone's width
-        self.assertEqual(heads(page), [["Decode", "Prompt speed"], ["First token", "Memory"]])
+        self.assertEqual(heads(page), [["Decode", "Prompt speed"], ["First token", "Peak memory"]])
         self.assertEqual(page.count('<p class="soft">LiteRT-LM v0.21.0; ExecuTorch v1.6.0; llama.cpp b13500.</p>'), 1)
 
     def test_runs_two_fold_apart_stand_beside_their_number(self):
@@ -4083,7 +4099,7 @@ class HistoryPage(unittest.TestCase):
         text = self.digest()[0]
         self.assertIn("LiteRT-LM on Galaxy S26 (cloud) in more than one version, 23 December 2026", text)
         self.assertNotRegex(text, r"LiteRT-LM v1\.5\.0[^.]* on Galaxy S26 \(cloud\)")
-        self.assertIn("CPU: decode LiteRT-LM v1.4.0 30.0", text)
+        self.assertIn("CPU: LiteRT-LM v1.4.0 is ahead of llama.cpp in decode (30.0 to 20.0 tokens per second)", text)
         self.assertIn("New versions: LiteRT-LM v1.5.0 (before: v1.4.0).", text)
         self.results.session("2026-12-30", [("litert-lm-cpu", "v1.5.0", 30.0, 300.0), *rows("v1.5.0")[1:]], run="0003")
         self.assertIn("LiteRT-LM v1.5.0 on Galaxy S26 (cloud), 30 December 2026", self.digest()[0])       # the phone has run it before
@@ -4162,6 +4178,21 @@ class HistoryPage(unittest.TestCase):
         self.assertIn("not ranked: not known to have run on the same phone of the lab", self.digest()[0])
         self.results.session("2026-12-24", [(*row, {"ddp": {"jobId": job}}) for row, job in zip(rows, ("one", "one"))], run="0002")
         self.assertEqual(self.ranked(self.page().split('<section id="changed">')[0]), (["40.0"], ["20.0"]))
+
+    def test_the_makers_package_and_our_build_of_one_release_are_two_points(self):
+        """2026-12-24: one list on the laptop runs both in turns. No point holds runs of both, and the line stands with the package, though our build ran last and is
+        the faster one here."""
+        import records
+        self.results.session("2026-12-21", [("litert-lm-gpu", "v0.21.0", 50, 500, {"build": "-package"}), ("litert-lm-gpu", "v0.21.0", 100, 1000, {"build": "-ours"})], run="0001")
+        folder = records.read(self.results.path)
+        for r in folder.rows:
+            r["platform"] = "windows"
+            if r["engine_artifact"].endswith("-package"):
+                r["harness_stamp"] += "+package"
+        line, = news.compute(folder, "LiteRT-LM")["lines"]
+        self.assertEqual(sorted((p["decode_tps"], p["n"], p["engine_artifact"]) for p in line["every"]),
+                         [(50, 3, ["sha-v0.21.0-package"]), (100, 3, ["sha-v0.21.0-ours"])])
+        self.assertEqual((line["current"]["decode_tps"], [run["decode_tps"] for run in line["current"]["runs"]]), (50, [49.5, 50.0, 50.5]))
 
     def test_two_builds_under_one_version_are_one_number(self):
         """The judge has to see both: with another set of runs on the other side they have no order."""
@@ -4252,11 +4283,11 @@ class HistoryPage(unittest.TestCase):
         for ours, words in (
                 ([self.ours] * 3, "decode LiteRT-LM 3; prompt speed not ranked in 3. LiteRT-LM has the highest prompt speed number in 3 of them, "
                                   "but it is not ranked: its first output token was not timed."),
-                ([self.ours, timed, timed], "decode LiteRT-LM 3; prompt speed LiteRT-LM 2, not ranked in 1. " + case + "prompt speed LiteRT-LM 1,000 and llama.cpp "
+                ([self.ours, timed, timed], "decode LiteRT-LM 3; prompt speed LiteRT-LM 2, not ranked in 1. " + case + "prompt speed LiteRT-LM about 990 and llama.cpp "
                                             "800 tokens per second, LiteRT-LM not ranked: its first output token was not timed."),
                 ([loop, timed, timed], "decode LiteRT-LM 2, not ranked in 1; prompt speed LiteRT-LM 2, not ranked in 1. " + case + "decode LiteRT-LM 100 and "
                                        "llama.cpp 80.0 tokens per second, LiteRT-LM not ranked: the reply repeats itself. " + case + "prompt speed LiteRT-LM "
-                                       "1,000 and llama.cpp 800 tokens per second, LiteRT-LM not ranked: the reply repeats itself."),
+                                       "999 and llama.cpp 800 tokens per second, LiteRT-LM not ranked: the reply repeats itself."),
                 ([lower] * 3, "decode LiteRT-LM 3; prompt speed llama.cpp 3. ")):       # a lower one is in nobody's way
             self.fresh()
             for mine, phone in zip(ours, self.phones):
@@ -4266,8 +4297,29 @@ class HistoryPage(unittest.TestCase):
             self.assertEqual(text.count("not ranked: "), words.count("not ranked: "))
             self.assertIn(words.strip(), html.unescape(self.page()))
 
+    def test_a_number_that_may_be_as_high_as_the_best_one(self):
+        """LiteRT-LM's own clock says 1,000, and nobody timed its first output token: it may be ahead of 995, and the tables print about 990. With 300 ms on
+        record for that token it is 773 and in nobody's way."""
+        self.same_bits(FILES["onnxruntime"][:2])
+        self.subject = ()
+        near, late, untimed = (*self.theirs[:2], 80, 995), (*self.ours, {"first_step": 300}), "LiteRT-LM not ranked: its first output token was not timed."
+        loop = (*self.ours, {"first_step": 300, "protocolFlags": ["text-repetition-loop"]})
+        for ours, theirs, said, never in (
+                ([self.ours, late, late], near, "prompt speed llama.cpp 995 and LiteRT-LM about 990 tokens per second, " + untimed, "the highest prompt speed"),
+                ([self.ours] * 3, near, "LiteRT-LM may have the highest prompt speed number in 3 of them, but it is not ranked: ", "LiteRT-LM has the highest prompt"),
+                ([loop] * 3, self.theirs, "prompt speed llama.cpp 3.", "the highest prompt speed|prompt speed LiteRT-LM")):
+            self.fresh()
+            for mine, phone in zip(ours, self.phones):
+                self.results.session("2026-12-23", [mine, theirs, self.third], run="0001", **phone)
+            text = self.digest()[0]
+            self.assertIn(said, text)
+            self.assertNotRegex(text, never)
+
     def test_the_count_above_a_table_names_nobody_beside_a_higher_number_in_no_order(self):
         rows = []
+        own = unittest.mock.patch.object(judge, "own_length", lambda *_: 0)      # the made-up files take the context length that is asked
+        own.start()
+        self.addCleanup(own.stop)
         for model in ("One-1B", "Two-2B"):
             self.same_bits((f"litert-community/{model}", f"{model}_int4.litertlm"), (f"ggml-org/{model}-GGUF", f"{model}-Q4_0.gguf"))
             rows += [(*row, {"model": model}) for row in (self.ours, self.theirs, self.third)]
@@ -4288,7 +4340,7 @@ class HistoryPage(unittest.TestCase):
         self.subject = ()
         text = self.digest()[0]
         self.assertIn(f"With 1,024 tokens in, 256 tokens out, no runtime can be called the fastest {why}", text)
-        self.assertIn(" LiteRT-LM has the highest prompt speed number in 3 of them, but it is not ranked: its first output token was not timed.", text)
+        self.assertIn(" LiteRT-LM may have the highest prompt speed number in 3 of them, but it is not ranked: its first output token was not timed.", text)
         self.fresh()
         for phone in self.phones:       # LiteRT-LM is in no order, the two others are
             self.results.session("2026-12-23", [(*self.ours, {"protocolFlags": ["text-repetition-loop"]}), self.theirs, self.third], run="0001", **phone)
@@ -4300,21 +4352,20 @@ class HistoryPage(unittest.TestCase):
         step, case = {"first_step": 1}, "Qwen 3 0.6B on the Galaxy S26 (cloud), GPU: "
         # without a subject the one that is ahead comes first
         from_no_side = {(60, 600): "llama.cpp is ahead of LiteRT-LM in decode (80.0 to 60.0 tokens per second) and prompt speed (800 to 600)",
-                        (78, 1000): "LiteRT-LM is ahead of llama.cpp in prompt speed (1,000 to 800 tokens per second); decode llama.cpp 80.0 and LiteRT-LM 78.0 (no clear difference)",
+                        (78, 1000): "LiteRT-LM is ahead of llama.cpp in prompt speed (999 to 800 tokens per second); decode llama.cpp 80.0 and LiteRT-LM 78.0 (no clear difference)",
                         (78, 600): "llama.cpp is ahead of LiteRT-LM in prompt speed (800 to 600 tokens per second); decode llama.cpp 80.0 and LiteRT-LM 78.0 (no clear difference)"}
         for ours, words in (
-                ((100, 1000, step), "LiteRT-LM is ahead of llama.cpp in decode (100 to 80.0 tokens per second) and prompt speed (1,000 to 800)"),
+                ((100, 1000, step), "LiteRT-LM is ahead of llama.cpp in decode (100 to 80.0 tokens per second) and prompt speed (999 to 800)"),
                 ((60, 600, step), "LiteRT-LM is behind llama.cpp in decode (60.0 to 80.0 tokens per second) and prompt speed (600 to 800)"),
                 ((100, 600, step), "LiteRT-LM is ahead of llama.cpp in decode (100 to 80.0 tokens per second) and behind in prompt speed (600 to 800)"),
-                ((78, 1000, step), "LiteRT-LM is ahead of llama.cpp in prompt speed (1,000 to 800 tokens per second); "
+                ((78, 1000, step), "LiteRT-LM is ahead of llama.cpp in prompt speed (999 to 800 tokens per second); "
                                    "decode LiteRT-LM 78.0 and llama.cpp 80.0 (no clear difference)"),
                 ((78, 600, step), "LiteRT-LM is behind llama.cpp in prompt speed (600 to 800 tokens per second); "
                                   "decode LiteRT-LM 78.0 and llama.cpp 80.0 (no clear difference)"),
                 ((100, 1000, {}), "LiteRT-LM is ahead of llama.cpp in decode (100 to 80.0 tokens per second); "
-                                  "prompt speed LiteRT-LM 1,000 and llama.cpp 800 (not ranked: LiteRT-LM's first output token was not timed)"),
-                # shown higher, and behind by the clock that the order reads
-                ((100, 840, {"first_step": 300}), "LiteRT-LM is ahead of llama.cpp in decode (100 to 80.0 tokens per second) and behind in prompt speed (840 to 800); "
-                                                  "the order counts the first output token too, which LiteRT-LM's prompt speed leaves out")):
+                                  "prompt speed LiteRT-LM about 990 and llama.cpp 800 (not ranked: LiteRT-LM's first output token was not timed)"),
+                # LiteRT-LM's own clock says 840, and it stops before the first output token
+                ((100, 840, {"first_step": 300}), "LiteRT-LM is ahead of llama.cpp in decode (100 to 80.0 tokens per second) and behind in prompt speed (674 to 800)")):
             for self.subject in ((), ("--subject", "litert-lm")):
                 self.fresh()
                 self.results.session("2026-12-23", [(*self.ours[:2], *ours), self.theirs], run="0001")
@@ -4325,23 +4376,113 @@ class HistoryPage(unittest.TestCase):
         self.fresh()
         self.results.session("2026-12-23", [(*self.ours, step), self.theirs, ("litert-lm-cpu", "v0.21.0", 20, 100), ("llama.cpp", "b13500", 40, 400)], run="0001")
         text, page = self.digest()[0], html.unescape(self.page())
-        said = f"{case}LiteRT-LM is ahead of llama.cpp in decode (100 to 80.0 tokens per second) and prompt speed (1,000 to 800)."
+        said = f"{case}LiteRT-LM is ahead of llama.cpp in decode (100 to 80.0 tokens per second) and prompt speed (999 to 800)."
         self.assertIn(said, text)
         self.assertIn(f"<li>{said}</li>", page)
+
+    def marks(self, metric="decode_tps", runtimes=None, where="GPU"):
+        """({runtime: g(reen), r(ed), x for grey, - for no colour}, the judge's answer, the row) of the only row on one processor."""
+        tables = news.compute(records.read(self.results.path), "LiteRT-LM")["tables"]
+        ((row,),) = [rows for (_, _, processor, _), rows in tables.items() if processor == where]
+        found = standings.marks(row, metric, runtimes)
+        return {rt: {"best": "g", "worst": "r", "grey": "x", None: "-"}[found.marks.get(rt)] for rt in row["cells"]}, found, row
+
+    def test_a_row_has_the_colours_of_the_one_painting_function(self):
+        """Numbers that are about the same are all green, on a phone's GPU up to 20 % in decode, and one between green and red has no colour."""
+        three = "LiteRT-LM", "llama.cpp", "ONNX Runtime"
+        for speeds, letters, counted in (((100, 99, 98), "ggg", "level with the fastest in 1 row"), ((100, 70, 50), "g-r", "the fastest in 1 row"),
+                                         ((100, 95, 50), "ggr", "level with the fastest in 1 row"), ((50, 100, 99), "rgg", "behind in 1 row"), ((100,), "-", None)):
+            self.fresh()
+            self.results.session("2026-12-23", [(*one[:2], speed, 1000) for one, speed in zip((self.ours, self.theirs, self.third), speeds)], run="0001")
+            said, found, row = self.marks()
+            self.assertEqual("".join(said[rt] for rt in three[:len(speeds)]), letters, speeds)
+            # what the page counts is what it paints
+            text = digest.painted([row], "LiteRT-LM")
+            self.assertEqual(re.findall(r"In decode, LiteRT-LM is (.*?)(?:; it carries ※)?\.", text), [counted] if counted else [], text)
+            self.assertEqual("; it carries ※" in text.split(". In ")[0], bool(found.note or found.wide or found.notes))
+            self.assertEqual(standings.marks(row, "mem_peak_mb")[:3], ({}, {}, {}))
+        # a table of two columns has the colours of two
+        self.fresh()
+        self.results.session("2026-12-23", [self.ours, (*self.theirs[:2], 70, 1000), self.third], run="0001")
+        self.assertEqual([self.marks(runtimes=some)[0] for some in (None, three[:2], three[1:])],
+                         [dict(zip(three, letters)) for letters in ("g-r", "gr-", "-gr")])
+
+    def test_the_count_of_the_colours_of_several_rows(self):
+        rows = []
+        for model, (mine, its) in {"One-1B": (100, 50), "Two-2B": (100, 99), "Three-3B": (50, 100), "Four-4B": (40, 80)}.items():
+            rows += [(*self.ours[:2], mine, 1000, {"model": model}), (*self.theirs[:2], its, 1000, {"model": model})]
+        self.results.session("2026-12-23", rows, run="0001")
+        (rows,) = news.compute(records.read(self.results.path), "LiteRT-LM")["tables"].values()
+        noted = r"(; (all|\d) of (them|these 4 rows) carr(y|ies) ※)?\. "
+        self.assertRegex(digest.painted(rows, "LiteRT-LM"), r"^In decode, LiteRT-LM is the fastest in 1 row, level with the fastest in 1 and behind in 2" + noted + "In prompt speed, "
+                         "LiteRT-LM is level with the fastest in 4 rows")
+        self.assertRegex(digest.painted(rows, None), "^In decode, the fastest is llama.cpp in 2 rows and LiteRT-LM in 1; several are level in 1" + noted
+                         + "In prompt speed, several are level in 4 rows")
+        self.assertEqual(digest.painted([], "LiteRT-LM"), "")
+        # a row counts as marked for each of the three kinds of marks
+        one = standings.marks(rows[0], "decode_tps")._replace(note=None, wide=None, notes={})
+        for more, said in (({}, ""), ({"note": ("a", "b")}, "; it carries ※"), ({"wide": ("a", "b")}, "; it carries ※"), ({"notes": {"llama.cpp": [("a", "b")]}}, "; it carries ※")):
+            with unittest.mock.patch.object(standings, "marks", lambda *_: one._replace(**more)):
+                self.assertRegex(digest.painted(rows[:1], None), f"^In decode, the fastest is [^;]* in 1 row{said}\\. In prompt")
+
+    def test_an_older_version_and_a_build_between_two_versions_keep_their_colour(self):
+        """With a note. Older: the phone has a number of a newer version, here on its CPU. A build of one's own takes no colour from the others."""
+        self.results.session("2026-12-16", [self.ours, self.theirs], run="0001")
+        self.results.session("2026-12-23", [self.ours, ("llama.cpp", "b13600", 40, 400), ("litert-lm-gpu", "own-head-12345678", 300, 3000),
+                                            ("executorch-vulkan", "1.5.1-10-gbd3c539", 200, 2000)], run="0002")
+        said, found, row = self.marks()
+        self.assertEqual(said, {"LiteRT-LM": "-", "llama.cpp": "r", "LiteRT-LM (own build head)": "-", "ExecuTorch": "g"})
+        self.assertEqual([found.notes[rt][0] for rt in ("llama.cpp", "ExecuTorch")], [("older version b13500",) * 2, ("a build between two versions",) * 2])
+        self.assertEqual((found.why, "LiteRT-LM" in found.notes), ({}, False))
+        import names
+        for engine, fetched in (("v0.21.0", True), ("ca661dc6885f8603e911746838b60d312439a368", True), ("b11469-snapdragon", True), ("0.22.0.dev20261222", True), ("onnxruntime-genai 0.17.1 + onnxruntime 1.30.0", True), ("", True),
+                                ("1.0.0-10-gbd3c539", False), ("main-5dcf06020", False), ("main@1dadd00c (LiteRT-LM main 2026-09-17)", False), ("f" * 40, False),
+                                ("0.2.0+static-inputs-patch", False), ("own-head-12345678", False)):
+            self.assertEqual(names.by_number(engine), fetched, engine)
+
+    def test_a_table_prints_the_number_that_its_colour_goes_by(self):
+        """LiteRT-LM's own clock stops one step before the first output token. With that step on record the number is lower than the engine's own. Else it is an
+        estimate with one average step of the reply, and the engine's own number is the most that it may be."""
+        rounded = lambda ends: ends and tuple(end and round(end) for end in ends)  # noqa: E731
+        for step, longest, value, span, time in ((300, None, 773, None, None), (None, None, 990, (None, 1000), (1024, None)), (None, 100, 990, (911, 1000), (1024, 1124))):
+            self.fresh()
+            self.results.session("2026-12-23", [(*self.ours, {"first_step": step}), (*self.theirs[:2], 80, 1295)], run="0001")
+            with unittest.mock.patch.object(judge.prompt_clock, "own_bound", lambda r: longest if r["runtime"].startswith("litert") else None):
+                said, found, row = self.marks("prefill_tps")
+                (got, ends), (_, times) = (standings.printed(row["cells"]["LiteRT-LM"]["current"], metric) for metric in ("prefill_tps", "ttft_ms"))
+                text = self.digest()[0]
+            self.assertEqual((round(got), rounded(ends), rounded(times)), (value, span, time))
+            # 1,295 is within 30 % of the engine's own 1,000, and not of the number up to the first output token
+            self.assertEqual((said, [few for few, _ in found.notes.get("LiteRT-LM", [])]), ({"LiteRT-LM": "r", "llama.cpp": "g"}, [judge.UNTIMED] * bool(span)))
+            self.assertRegex(text, rf"prompt speed (\(|LiteRT-LM ){'about ' * bool(span)}{value} (to|and llama.cpp) 1,295")
+
+    def test_a_memory_that_is_known_to_be_wrong_is_grey(self):
+        """Only on a Mac's GPU was it measured what building the weight cache adds. Any other memory of that kind has a note."""
+        for word in (judge.CACHE_BUILT, judge.NEW_ENGINE_MEMORY, ""):
+            with unittest.mock.patch.object(judge, "memory_apart", lambda r: word if r["runtime"].startswith("litert") else ""):
+                self.fresh()
+                self.results.session("2026-12-23", [self.ours, self.theirs], run="0001")
+                _, phone, row = self.marks("mem_peak_mb")
+                mac = standings.marks({**row, "platform": "mac"}, "mem_peak_mb")
+            few = {judge.CACHE_BUILT: "built its weight cache too", judge.NEW_ENGINE_MEMORY: "a new engine for each run"}.get(word)
+            noted = {"LiteRT-LM": [(few, judge.MEM_APART[word])]} if word else {}
+            self.assertEqual((phone.marks, phone.notes), ({}, noted))
+            grey = {"LiteRT-LM": "too high, the launch built its weight cache"} if word == judge.CACHE_BUILT else {}
+            self.assertEqual((mac.marks, mac.why, mac.notes), (dict.fromkeys(grey, "grey"), grey, {} if grey else noted))
 
     def test_three_runtimes_and_who_is_ahead_of_whom(self):
         self.same_bits(FILES["onnxruntime"][:2])
         step, unknown = {"first_step": 1}, ("executorch-vulkan", "v1.5.1", 200, 400)
         for rows, words in (
                 ([(*self.ours, step), self.theirs, self.third], "LiteRT-LM is ahead of llama.cpp and ONNX Runtime in decode (100 to 80.0 and 50.0 tokens per second) "
-                                                                "and prompt speed (1,000 to 800 and 400)."),
+                                                                "and prompt speed (999 to 800 and 400)."),
                 ([(*self.ours[:2], 60, 600, step), self.theirs, self.third], "decode LiteRT-LM 60.0, llama.cpp 80.0 and ONNX Runtime 50.0 tokens per second, prompt speed 600, "
                                                                              "800 and 400; LiteRT-LM is ahead of ONNX Runtime and behind llama.cpp."),
-                ([(*self.ours, step), self.theirs, unknown], "decode LiteRT-LM 100, ExecuTorch 200 and llama.cpp 80.0 tokens per second, prompt speed 1,000, 400 and 800; "
+                ([(*self.ours, step), self.theirs, unknown], "decode LiteRT-LM 100, ExecuTorch 200 and llama.cpp 80.0 tokens per second, prompt speed 999, 400 and 800; "
                                                              "LiteRT-LM is ahead of llama.cpp; ExecuTorch not ranked: the files are not known to have the same bits."),
                 # the one it is about is in no order, the two others are
                 ([(*self.ours, {"first_step": 1, "protocolFlags": ["text-repetition-loop"]}), self.theirs, self.third],
-                 "decode LiteRT-LM 100, llama.cpp 80.0 and ONNX Runtime 50.0 tokens per second, prompt speed 1,000, 800 and 400; LiteRT-LM not ranked: "
+                 "decode LiteRT-LM 100, llama.cpp 80.0 and ONNX Runtime 50.0 tokens per second, prompt speed 999, 800 and 400; LiteRT-LM not ranked: "
                  "a reply repeats itself or does not address the question; llama.cpp is ahead of ONNX Runtime.")):
             self.fresh()
             self.results.session("2026-12-23", rows, run="0001")
@@ -4449,19 +4590,26 @@ class HistoryPage(unittest.TestCase):
         """What the judge says to those who know the bench: a sitting, a launch, a pass."""
         import inspect
         import words
-        source = "".join(inspect.getsource(f) for f in (judge.unlike, judge._phone_cpu_unlike, judge._cores_and_threads, judge._blocked, judge.held_back, judge._own_files, judge.not_ranked, judge._asked))
+        source = "".join(inspect.getsource(f) for f in (judge.unlike, judge._phone_cpu_unlike, judge._cores_and_threads, judge._blocked, judge.held_back, judge._own_files, judge._heat_words, judge.not_ranked, judge._asked, judge.slowed_words, judge._out_of_reach))
         bench_words = r"sitting|launch|\bpass(es)?\b|direction|heat state|kind of number"
         phrases = {re.sub(r"\{[^}]*\}", "3", p) for p in re.findall(r'"([a-z][^"]{14,})"', source)}
         # without the words of one side, which the page does not show, and a part of the two notes below
         phrases = {p for p in phrases if re.search(bench_words, p)} - {"one counted pass", "the launches of one side"}
-        phrases |= {note.replace("these launches", "the launches of one side") for note in (judge.CEILING_NOTE, judge.CACHE_NOTE, judge.LOGIN_NOTE)}
+        phrases |= {note.replace("these launches", "the launches of one side") for note in (judge.CEILING_NOTE, judge.CACHE_NOTE)}
         self.assertGreater(len(phrases), 10)
         for phrase in sorted(phrases):
             self.assertNotRegex(words.shorter(phrase), bench_words)
         self.assertEqual(words.shorter("one side has fewer than 2 counted passes"), "fewer than 2 runs on one side")
         self.assertEqual(words.shorter("one side has fewer than 3 launches"), "fewer than 3 runs on one side")
-        self.assertEqual(words.shorter("other programs ran beside a launch (1.2 cores), and a lead of 10 % or less beside them proves nothing"),
-                         "other programs were busy beside a run, and a lead of 10 % or less beside them proves nothing")
+        self.assertEqual(words.shorter("one side slowed down during its runs: the counted pass is 21 % slower than the pass before it"), "one side slowed down during its runs, by 21 % from one run to the next")
+        self.assertEqual(words.shorter("one side did not hold its speed during its runs: a counted pass is 12 % slower than the pass before it"), "one side did not hold its speed during its runs, by 12 % from one run to the next")
+        self.assertEqual(words.shorter("LiteRT-LM's reply is that of the second pass alone: the middle one of passes 2 to 4 was up to 1.044 times as fast"),
+                         "LiteRT-LM's reply was timed on its second run alone, and the middle one of its later runs was up to 1.044 times as fast")
+        for cores in ("1.2 cores", "1.2 cores, seen just before it", "2.6 cores, 0.1 beside the other side"):
+            why = f"other programs ran beside a launch ({cores})"
+            self.assertEqual(words.shorter(why), "other programs were busy beside a run")
+            self.assertEqual(words.shorter(why + ", and a lead of 10 % or less proves nothing then"),
+                             "other programs were busy beside a run, and a lead of 10 % or less proves nothing then")
         # without the words of each side it is true of every pair of states, not of a first run and a later one only
         self.assertEqual(words.shorter("not timed in the same state"), "timed at different points after the start of the program")
 
@@ -4570,7 +4718,7 @@ class HistoryPage(unittest.TestCase):
         self.assertNotIn("<b>Other versions.</b>", page)
         self.assertRegex(page, r"(?s)1 model last measured more than 8 weeks before the last run.*LiteRT-LM v0\.16\.0; llama\.cpp b11000\..*31\.0")
         text = self.digest()[0]
-        self.assertIn("decode LiteRT-LM 60.0 and llama.cpp b13500 36.0", text)
+        self.assertIn("LiteRT-LM is ahead of llama.cpp b13500 in decode (60.0 to 36.0 tokens per second)", text)
         self.assertIn("decode LiteRT-LM 41.0 and llama.cpp b13368 (30 Nov) 28.0 tokens per second", text)
         self.assertNotIn("Mid-1B", text)
         # an old number of the newest version stays: nothing newer has taken its place
@@ -4597,8 +4745,8 @@ class HistoryPage(unittest.TestCase):
     def test_the_memory_column_and_the_foot_say_where_the_words_are_explained(self):
         self.results.session("2026-12-23", [self.ours, self.theirs], run="0001")
         page = self.page()
-        memory = '<a href="https://github.com/john-rocky/edge-llm-bench/blob/main/methodology/memory.md#peak-memory">Memory</a>'
-        heads = re.findall(r"<th[^>]*>(?:(?!</th>).)*Memory(?:(?!</th>).)*<small>(?:(?!</th>).)*</th>", page)
+        memory = '<a href="https://github.com/john-rocky/edge-llm-bench/blob/main/methodology/memory.md#peak-memory">Peak memory</a>'
+        heads = re.findall(r"<th[^>]*>(?:(?!</th>).)*Peak memory(?:(?!</th>).)*<small>(?:(?!</th>).)*</th>", page)
         self.assertTrue(heads and all(memory in head for head in heads), heads[:3])
         self.assertIn("do not compare two programs by it", page)
         self.assertIn('/blob/main/docs/what-the-numbers-mean.md">What the numbers mean</a>', page[page.index("<footer>"):])
@@ -4957,19 +5105,92 @@ class HistoryPage(unittest.TestCase):
                 changes = self.digest()[1]
                 self.assertEqual(([c["metric"] for c in changes["cells"]], changes["open"]), (["prefill_tps"] * found, []), task)
 
-    def test_the_runs_table_holds_every_run_behind_the_memory(self):
-        """The first run of a process has its own kind of speed and stays out of it; its memory counts."""
+    def test_the_memory_is_of_the_runs_behind_the_speed(self):
+        """The first run of a process has its own kind of speed and can hold another amount of memory: it stands behind neither."""
         self.results.session("2026-12-23", [("litert-lm-gpu", "v0.21.0", 50, 500, {"cold": True, "memory": 1200.0}),
                                             ("litert-lm-gpu", "v0.21.0", 100, 1000, {"memory": 900.0})], run="0001")
         page = self.page()
         table = page[page.index('<table class="log">'):]
         table = table[:table.index("</table>")]
         rows = [re.findall(r"<td>([^<]*)</td>", tr) for tr in re.findall(r"<tr>(.*?)</tr>", table)[1:]]
-        self.assertEqual([row[1:] for row in rows if row[1] == "—"], [["—", "—", "—", "1,200"]] * 3)
-        self.assertEqual([row[4] for row in rows if row[1] != "—"], ["900"] * 3)
-        self.assertRegex(page, r'<a href="#[^"]*">1,050</a>')       # the middle value of all six
+        self.assertEqual([row[4] for row in rows], ["900"] * 3)
+        self.assertRegex(page, r'<a href="#[^"]*">900</a>')         # over all six it was 1,050
+        rows = [{**dict.fromkeys(DEVICE_FIELDS + ["_build", "_sha256", "_unit"], ""), **dict(
+            campaign="c", source="r.jsonl", _record=str(i), platform="mac", device="Mac", runtime="litert-lm-gpu", engine_version="v1", model_id="org/M",
+            model_file="m.litertlm", task=LONG, timestamp=f"2026-12-23T10:0{i}:00Z", cold_run=str(i == 0), decode_tps="100", prefill_tps="1000",
+            mem_footprint_median_mb=str(mb), mem_footprint_peak_mb=str(mb))} for i, mb in enumerate((1200, 900, 910, 920))]
+        self.assertEqual(news._side(standings.make_point("c", "v1", rows), "mem_peak_mb"), {"median": 910, "low": 900, "high": 920, "n": 3})
         self.assertIn("3\u00a0runs counted of 6.", page)
-        self.assertIn("A run with memory only:", page)
+        self.assertNotIn("1,200", table)
+
+    def test_a_memory_that_the_way_of_running_made_has_no_order(self):
+        """The number stays with a mark, and no version is said to need more or less. Any other memory is compared: in one session that ran
+        both versions, or over two nights of the newer one. After its first night the change is open."""
+        for arm, beside, nights in (("litert-lm-gpu", True, 1), ("litert-lm-gpu", False, 1), ("litert-lm-cpu", False, 1), ("litert-lm-cpu", False, 2)):
+            for word in (judge.NEW_ENGINE_MEMORY, judge.CACHE_BUILT, ""):
+                with self.subTest(arm=arm, word=word, beside=beside, nights=nights), unittest.mock.patch.object(judge, "memory_apart", lambda r: word):
+                    self.setUp()
+                    rows = [(arm, version, 100, 1000, {"memory": memory}) for version, memory in (("v0.20.0", 900.0), ("v0.21.0", 1800.0))]
+                    for at, some in enumerate([rows] if beside else [rows[:1]] * 6 + [rows[1:]] * nights):
+                        self.results.session(f"2026-12-{10 + at}", some, run=f"{at + 1:04d}")
+                    changes = self.digest()[1]
+                    told = [] if word else ["mem_peak_mb"]
+                    self.assertEqual([[c["metric"] for c in changes[k]] for k in ("cells", "open")], [told, []] if beside or nights > 1 else [[], told])
+                    page = self.page()
+                    self.assertEqual([page_module.esc(why) in page for why in judge.MEM_APART.values()], [word == one for one in judge.MEM_APART])
+                    self.assertIn("1,800", page)
+
+    def test_a_memory_compared_with_none_is_named_with_its_reason(self):
+        """The versions lie on two days. A memory that is set apart, of the new version, of the old one or of both, has no order, and "What
+        changed" says why, in words and not with the mark's name."""
+        engine, cache = "a new engine was opened for each run", "each launch prepared the model's weights anew"
+        for word, of, why in ((judge.NEW_ENGINE_MEMORY, ("v0.20.0", "v0.21.0"), f"with both versions {engine}"),
+                              (judge.NEW_ENGINE_MEMORY, ("v0.21.0",), f"with v0.21.0 {engine}"), (judge.NEW_ENGINE_MEMORY, ("v0.20.0",), f"with v0.20.0 {engine}"),
+                              (judge.CACHE_BUILT, ("v0.20.0", "v0.21.0"), f"with both versions {cache}"),
+                              (judge.CACHE_BUILT, ("v0.21.0",), f"with v0.21.0 {cache}"), (judge.CACHE_BUILT, ("v0.20.0",), f"with v0.20.0 {cache}"), ("", (), None)):
+            with self.subTest(word=word, of=of), unittest.mock.patch.object(judge, "memory_apart", lambda r: word if r["engine_version"] in of else ""):
+                self.fresh()
+                for n, (version, memory) in enumerate((("v0.20.0", 900.0), ("v0.21.0", 1800.0))):
+                    self.results.session(f"2026-12-{10 + n}", [("litert-lm-gpu", version, 100, 1000, {"memory": memory})], run=f"{n + 1:04d}")
+                changes = news.compute(records.read(self.results.path), "LiteRT-LM")["changes"]
+                self.assertEqual([(c["metric"], c["prev_engine"], c["why"][0].split(", and ")[0]) for c in changes["unlike"]],
+                                 [("mem_peak_mb", "v0.20.0", f"the peak memory: {why}")] if why else [])
+                self.assertEqual(len(changes["open"] + changes["few"]), 0 if why else 1)       # any other memory is compared, once
+                text = html.unescape(self.page())
+                changed = text[text.index('<section id="changed">'):].split("</section>")[0]
+                self.assertEqual(f"Not comparable with v0.20.0: LiteRT-LM v0.21.0 on the Galaxy S26 (cloud), GPU: the peak memory: {why}" in changed, bool(why))
+                self.assertFalse([w for w in judge.MEM_APART if w in changed])
+
+    def test_a_night_of_which_every_launch_built_the_caches_keeps_its_number_and_calls_nothing(self):
+        """The first night of v0.21.0 compiled the GPU's programs in every launch: its numbers stand with these words, and no version is said to be slower. The next night has launches that count and
+        gives the number of the version; a third one that compiled again changes nothing of that."""
+        words, seen = "every launch compiled its GPU programs first", []
+        for n, (version, speed, built) in enumerate((("v0.20.0", 100, False), ("v0.21.0", 50, True), ("v0.21.0", 70, False), ("v0.21.0", 40, True)), 1):
+            self.results.session(f"2026-12-{7 * n:02d}", [("litert-lm-gpu", version, speed, 10 * speed, {"launchFirstEver": True} if built else {})], run=f"{n:04d}")
+            data = news.compute(records.read(self.results.path), "LiteRT-LM")
+            line, page = data["lines"][0], html.unescape(self.page())
+            called = [c for key in ("new", "still", "back", "open", "moved", "few") for c in data["changes"][key]]
+            seen.append((line["current"]["decode_tps"], line["current"]["cache_words"], sorted({(c["metric"], c["prev_engine"]) for c in called if c["metric"] == "decode_tps"}), words in page))
+            if built:
+                self.assertEqual([c for c in called if c["point"]["cache_words"] or c["prev"]["cache_words"]], [])
+                self.assertEqual({p["decode_tps"] for p in line["points"] if p["cache_words"]}, {50} if n == 2 else {50, 40})
+                self.assertEqual({len(p["runs"]) for p in line["points"]}, {3})
+            if n == 2:
+                self.assertEqual({(c["metric"], c["why"][0]) for c in data["changes"]["unlike"]} >= {("decode_tps", f"with v0.21.0 {words}")}, True, [(c["metric"], c["why"]) for c in data["changes"]["unlike"]])
+        self.assertEqual([x[0] for x in seen], [100, 50, 70, 70])
+        self.assertEqual([x[1] for x in seen], ["", words, "", ""])
+        self.assertEqual([x[3] for x in seen], [False, True, True, True])
+        self.assertEqual(seen[2][2], [("decode_tps", "v0.20.0")])       # the night with launches that count is held against the version before
+
+    def test_every_memory_that_is_set_apart_stands_in_a_list(self):
+        """In the repository's own records: of the last run none is left out without a word."""
+        found = news.compute(records.read(os.path.join(records.ROOT, "results")), "LiteRT-LM")
+        named = {(id(c["line"]), c["metric"]) for items in found["changes"].values() if isinstance(items, list) for c in items if "line" in c and "metric" in c}
+        apart = [line for line in found["lines"] if line["family"] == "LiteRT-LM" and line["current"]["sitting"] in found["last"]
+                 and not news.compares(line["current"], "mem_peak_mb") and news.regression_value(line["current"], "mem_peak_mb")
+                 and any(news.regression_value(p, "mem_peak_mb") for p in line["points"]
+                         if news.order_of(line, p["engine"]) < news.order_of(line, line["current"]["engine"]))]
+        self.assertEqual([(line["device"], line["model"], line["task"]) for line in apart if (id(line), "mem_peak_mb") not in named], [])
 
     def memory_cells(self, page):
         """The memory of every row, in the wide table and in the narrow cards: the cell's own number and the line under it."""
@@ -5980,8 +6201,10 @@ class HistoryPage(unittest.TestCase):
         self.assertNotIn(absent, page)
         self.results.session("2026-12-23", [("litert-lm-gpu", "v0.21.0", 100, 1000, {"cold": True, "launchFirstEver": True, **text})], run="0002", runs=1)
         page = self.page()
-        self.assertIn("The only run with a number does not count: it was the first run after an install.", page)
+        self.assertIn("every launch compiled its GPU programs first", page)       # the number stands, with these words
         self.assertNotIn(absent, page)
+        built = next(r for r in records.read(self.results.path).rows if r["first_ever"] == "True")
+        self.assertEqual("the only run with a number does not count: it was the first run after an install", standings.run_kind_words([built], "decode_tps", "cold"))
         # the other way round on a Mac, whose numbers are those of later runs
         run = {**records.read(self.results.path).rows[0], "platform": "mac", "cold_run": "True", "first_ever": ""}
         self.assertIn("only a first run after a start gave a number", standings.run_kind_words([run], "decode_tps", "warm"))
@@ -6152,7 +6375,7 @@ class HistoryPage(unittest.TestCase):
         point = {"arm": "litert-lm-cpu-drafter-on", "model_id": FILES["litert-lm"][0], "platform": "android",
                  "file": FILES["litert-lm"][1], "captured": "2026-12-23", "sitting": "s", "task": "short-chat",
                  "decode_tps": 100.0, "device": "SM-S942U1 (DDP m1q-36)", "sha256": ""}
-        with unittest.mock.patch.object(page_module, "bandwidth_utilization", return_value=None):
+        with unittest.mock.patch.object(page_module, "share_of_rows", return_value=None):
             self.assertEqual(page_module.share_of_bandwidth(point, notes), "")
         self.assertEqual(notes.share_line(), "With a helper model one pass over the file gives several tokens, "
                                              "so those speeds say nothing of the bandwidth.")

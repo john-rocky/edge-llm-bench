@@ -21,6 +21,7 @@ import os
 import re
 import statistics
 
+from build_summary import record_arm
 import changed
 import count_moves
 import lab_pairs
@@ -33,11 +34,11 @@ import prompt_clock
 import run_flags
 import same_way
 from regression_rule import SPREAD_FLAG, THIN_METRIC, apply_verdicts, change_verdict, confirmed, numbers_by_night, unconfirmed
-from regression_watch import OTHER_FILE, diff_pct, link_previous, measured_beside, regression_value, version_before
-from render_leaderboard import first_full_pass, headline_state, on_lab_phone, same_start, slowed_start
+from regression_watch import OTHER_FILE, compares, diff_pct, link_previous, measured_beside, regression_value, version_before
+from render_leaderboard import CACHE_BUILT, NEW_ENGINE_MEMORY, first_full_pass, headline_state, on_lab_phone, same_start, slowed_start
 from run_flags import told_words
 from standings import BETTER, METRICS, SPEEDS, as_measured, at_version, build_lines, build_pairs, build_rows, last_run, later_answers, loads_apart, mark_newest, mark_standing, order, order_of, why_empty
-from words import day, limit_of, number, shorter, size_of, too_few
+from words import METRIC, day, limit_of, number, shorter, size_of, too_few
 
 JUDGED = ("decode_tps", "prefill_tps", "mem_peak_mb")   # regression_watch's three; the first token follows from them
 CALLED = ("slower", "faster")                            # verdicts that are a change; for memory: more, less
@@ -465,7 +466,7 @@ def _moved(line, release, metric, last):
 
 
 def _runs(point, metric):
-    return [run[metric] for run in point["all_runs"] if run[metric]]
+    return [run[metric] for run in point["runs"] if run[metric]]
 
 
 def _step(old, new, metric, **more):
@@ -508,7 +509,7 @@ def _side_by_side(line, engine, metric, last):
     """The newest version against `engine` in every session that measured both, or None. What one session said, a later one answers
     (_answered), also where the later one was measured in another way."""
     both = [(old, new) for old, new in measured_beside(line["every"], engine, line["current"]["engine"], metric)
-            if regression_value(old, metric) and regression_value(new, metric)]
+            if all(regression_value(p, metric) and compares(p, metric) for p in (old, new))]
     pairs = [_answers(old, new, metric) for old, new in both]
     if not pairs:
         return None
@@ -839,7 +840,7 @@ def _different_days(line, metric, last):
     """The newest version against the version directly before it, each from its own day, or None."""
     vp = line["current"]["vs_prev"].get(metric)
     if not vp or vp["pct"] is None or not vp["engine_changed"]:
-        return _unlike(line, metric, last) if vp else None
+        return (_unlike(line, metric, last) if vp else None) or _set_apart(line, metric, last)
     prev = next(p for p in line["points"] if p["campaign"] == vp["prev_campaign"])
     engine, limit = line["current"]["engine"], max(SPREAD_FLAG, vp["spread"] or 0)
 
@@ -961,7 +962,7 @@ def _between_days(line, old, new, metric, verdict):
         return "open", [FIRST_ANSWERS]
     if why := _start(line, old, new, metric):
         return "open", [why]
-    days = [regression_value(p, metric) for p in line["points"] if p["engine"] == old["engine"] and regression_value(p, metric)
+    days = [regression_value(p, metric) for p in line["points"] if p["engine"] == old["engine"] and regression_value(p, metric) and compares(p, metric)
             and (p is old or not why_unlike(line, p, new, metric))]
     up, value = regression_value(new, metric) > regression_value(old, metric), regression_value(new, metric)
     past = sum(1 for one in days if abs(value / one - 1) * 100 > SPREAD_FLAG and (value > one) == up)
@@ -976,6 +977,32 @@ def _between_days(line, old, new, metric, verdict):
     if past < len(days):
         return "open", [f"the older version alone gave {number(metric, min(days))} to {number(metric, max(days))} on its {len(days)} days"]
     return verdict, ["too few repeats of one version to know how much this row varies"] if verdict == "open" else []
+
+
+SET_APART = {NEW_ENGINE_MEMORY: "with {} a new engine was opened for each run, and the later ones often use less memory than the first",
+             CACHE_BUILT: "with {} each launch prepared the model's weights anew, and that can stay in its memory"}
+
+
+def _set_apart(line, metric, last):
+    """The step of a memory that is held against no other (regression_watch.compares), of the newest version or of the one before it: it
+    has no change, and it is named with the reason all the same. None where one of the two has no memory, or none that is set apart."""
+    new = line["current"]
+    older = [p for p in line["points"] if order_of(line, p["engine"]) < order_of(line, new["engine"]) and regression_value(p, metric)]
+    if not older or not regression_value(new, metric):
+        return None
+    prev = max(older, key=lambda p: (order_of(line, p["engine"]), p["time"]))
+    before = [p for p in older if order_of(line, p["engine"]) == order_of(line, prev["engine"])]
+    if compares(new, metric) and any(compares(p, metric) for p in before):
+        return None
+    if new["cache_words"] or prev["cache_words"]:       # why_unlike says it, of every number
+        return _step(prev, new, metric, beside=False, times=1, verdict="unlike", limit=None, news=new["sitting"] in last and is_fresh(line, last),
+                     why=[why_unlike(line, prev, new, metric)])
+    mark, version = (new["mem_apart"], new["engine"]) if not compares(new, metric) else (prev["mem_apart"], prev["engine"])
+    both = new["mem_apart"] == prev["mem_apart"]
+    why = "" if both else why_unlike(line, prev, new, metric)
+    why = why or SET_APART.get(mark, mark).format("both versions" if both else version_name(version))
+    return _step(prev, new, metric, beside=False, times=1, verdict="unlike", limit=None, news=new["sitting"] in last and is_fresh(line, last),
+                 why=[f"the {METRIC[metric][0].lower()}{', ' if why.startswith(NEW_WAY) else ': '}{why}"])
 
 
 def _unlike(line, metric, last):
@@ -1025,6 +1052,8 @@ def _unlike_runs(line, metric, last):
 
 def why_unlike(line, old, new, metric="decode_tps"):
     """What keeps the numbers of two runs or versions apart, whatever their size, or ''."""
+    if said := [f"with {version_name(p['engine'])} {p['cache_words']}" for p in (new, old) if p.get("cache_words")]:
+        return f"with both versions {new['cache_words']}" if len(said) > 1 else said[0]
     if old["sha256"] and new["sha256"] and old["sha256"] != new["sha256"]:
         return OTHER_FILE
     if found := same_way.changes(old, new, metric):

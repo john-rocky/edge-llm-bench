@@ -934,7 +934,7 @@ def check_release(tmp):
             "gap-in": [o(1010), first(690, wait=30), n(680), o(990, wait=30), o(1000), n(700, wait=30)],
             "gap-out": [o(1010), first(690, wait=31), n(680), o(990, wait=31), o(1000), n(700, wait=31)],
             "half-in": flat(1000, 505), "half-out": flat(1000, 495),
-            "tokens-in": only(flat(1000, 690), NEWER, tokens=1126), "tokens-out": only(flat(1000, 690), NEWER, tokens=1127)}.items():
+            "tokens-in": only(flat(1000, 690), NEWER, tokens=1034), "tokens-out": only(flat(1000, 690), NEWER, tokens=1035)}.items():
         case(key, launches)
     # half is asked of the line beside, not of last week's number
     case("half-beside", turned((1010, 990, 1000), (480, 470, 490)), before=[o(800)] * 3)
@@ -1076,8 +1076,8 @@ def check_release(tmp):
     held("gap-out", "3 of its 3 launches had no counted", "31 minutes between the two")
     note("half-in", "by 50 %", "49.5 % below the one beside it")
     held("half-out", "reads less than half of the older one", "50.5 % below the one beside it")
-    note("tokens-in", in_two, "a prompt 10.0 % longer (1126 tokens for 1024)")
-    held("tokens-out", f"the prompt has 1127 tokens in {NEWER} and 1024 in {OLDER}", "a prompt 10.1 % longer")
+    note("tokens-in", in_two, "a prompt 1.0 % longer (1034 tokens for 1024)")
+    held("tokens-out", f"the prompt has 1035 tokens in {NEWER} and 1024 in {OLDER}", "a prompt 1.1 % longer")
     held("half-beside", "40.0 % below 800.0", "40 % below last week's number, 52 % below the older one beside it")
     note("half-last-week", "52.0 % below 1000.0", "52 % below last week's number, 47 % below the older one beside it", repeat=True)
     held("night", "reads less than half of the older one (" + os.path.basename(cases["night-half"]) + ")",
@@ -2563,6 +2563,23 @@ def main():
        + f" ({drift[:1]})")
     ok(res[os.path.basename(ia)]["verdict"] == "PASS" and clean(res[os.path.basename(ia)], set()),
        "its anchor phase without a LiteRT-LM cell: PASS")
+    # every other runtime's older release is a note, so that a platform without a newer release holds nothing back
+    oa = anchor_dir(raw, "2099-08-03-dashboard-v1-m4max-anchor-mac")
+    od = payload_dir(raw, "2099-08-03-dashboard-v1-m4max-mac", os.path.basename(oa), records=cell("llama.cpp", LLAMA_MODEL, "b8999"))
+    ora = ios_anchor(raw, "2099-08-03-dashboard-v1-iphone18pro-anchor-ios")
+    orp = campaign(raw, "2099-08-03-dashboard-v1-iphone18pro-ios")
+    session(orp, "payload", os.path.basename(ora))
+    ort = "onnxruntime-genai 0.9.0 (release ios xcframework)"
+    write_jsonl(orp, "onnxruntime-genai-cpu_onnx-community_Qwen3-0_6B-ONNX_short-chat.jsonl",
+                [dict(r, device=dict(IOS_DEVICE)) for r in cell("onnxruntime-genai-cpu", "onnx-community/Qwen3-0.6B-ONNX", ort)])
+    rc, res, out = run([oa, od, ora, orp], history=hist)
+    for d, arm, stamp in ((od, "mac llama.cpp", "b8999"), (orp, "ios onnxruntime-genai-cpu", ort)):
+        r = res[os.path.basename(d)]
+        said = [n for n in r["notes"] if n.startswith(f"pin-drift: {arm} stamps {stamp} x4: older than ")]
+        ok(len(said) == 1 and "pin-drift" not in rules(r),
+           f"{arm} stamping an older release than a platform's pin: a pin-drift note, no finding ({said[:1]})")
+    ok(not any(n.startswith("pin-drift") for d in (oa, ora) for n in res[os.path.basename(d)]["notes"]),
+       "a runtime at its newest pin, or one without a release number (MLX's revision): no such note")
     newer = [s for t, s in PIN_BLOCKS if release(t) and release(t) > release(OLD)]
     android_block = any(k == "android" for k in LITERT)
     if OLD == LITERT_APPLE and newer and all(newer) and (android_block or release(PINS.get("litert-lm")) <= release(OLD)):

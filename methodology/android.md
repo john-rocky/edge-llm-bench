@@ -43,7 +43,10 @@ short chats before v0.21.0.
   speaks of (a cache deleted to make room), so since 2026-12-23 the launch's own
   log has the last word on LiteRT-LM's CPU arm: a launch that prints
   `XNNPack weight cache build for` is `firstEver` whatever the marker says
-  (`parsers.builds_weight_cache`). `firstEver` rows stay in raw
+  (`parsers.builds_weight_cache`). A marker can also be missing where the cache is there: its name holds the engine build and the
+  context length, the cache's does not. So since 2026-12-24 the summary asks the log of every LiteRT-LM launch on the CPU and the GPU,
+  both ways (`build_summary.first_ever_of`): a launch that built the cache is out, marked or not, and one that read it back counts,
+  marked or not. The mark stands where the log says nothing. `firstEver` rows stay in raw
   and in `device-runs.csv`, and are excluded from every metric pool
   (leaderboard `arm_row`, which `./bench digest` reads too). One-time cold-start
   behavior, verified on the S26 2026-08-31: a device whose caches predate
@@ -120,7 +123,7 @@ short chats before v0.21.0.
 | TTFT | engine-reported (excludes init, like iOS loadTime split), **computed, not measured**: the prompt's time + one mean decode step | the prompt's time, engine-reported (`prompt_ms`); absent with llama-cli | **absent** |
 | first output token after the prompt | from v0.21.0 on measured, `firstStepMS` ([measurement.md](measurement.md) "TTFT") | **absent** | **absent** |
 | prompt and reply length in tokens | engine-reported | from its log (`-lv 4`; Snapdragon builds already log on the CPU, other phone CPU builds from b10903 need `BENCH_LLAMA_LENGTHS=1` because the cost of logging is unmeasured). Other CPU runs print none: the prompt's was counted later with the same build and file ([models/llama-prompt-tokens.tsv](../models/llama-prompt-tokens.tsv)), the reply's from the stored reply with the tokenizer of the same file ([models/llama-reply-tokens.tsv](../models/llama-reply-tokens.tsv)) | the counts asked for |
-| memory | driver RSS sampler (`/proc/<pid>/status` VmRSS, 0.5 s, median) → `memoryMedianResidentMB`; `memoryMedianMB` (phys_footprint) has **no Android equivalent — never fabricated**. Whether a GPU arm's device memory is in VmRSS depends on the GPU, and an NPU arm's buffers are not in it ("GPU memory and VmRSS" below); a side build's records (llama.cpp, LiteRT-LM on the NPU) note their device buffers in `provenance.rssBasis` | same | same |
+| memory | driver RSS sampler (`/proc/<pid>/status` VmRSS, 0.5 s, median) → `memoryMedianResidentMB` (the summary takes the middle after the load, [memory.md](memory.md)); `memoryMedianMB` (phys_footprint) has **no Android equivalent — never fabricated**. Whether a GPU arm's device memory is in VmRSS depends on the GPU, and an NPU arm's buffers are not in it ("GPU memory and VmRSS" below); a side build's records (llama.cpp, LiteRT-LM on the NPU) note their device buffers in `provenance.rssBasis` | same | same |
 | energy | manual only (batterystats delta, unplugged) — phase 2 protocol, owner-triggered | same | same |
 
 ### GPU memory and VmRSS

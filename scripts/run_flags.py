@@ -88,8 +88,6 @@ TABLE = [
     (r"drafter-did-not-run", ENDS, RUN_ENDED, "the row asks for a helper model, and the engine's lines show none at work in a reply"),
     (r"drafter-ran-unasked", ENDS, RUN_ENDED, "a helper model guessed tokens in a row without one"),
     # the state of the machine
-    (r"login-while-running", ENDS, RUN_ENDED,
-     "somebody logged into the PC while the launch ran, and a login starts programs of its own (conditions.sshConnections)"),
     (r"low-power-mode", ENDS, RUN_ENDED, "the system's Low Power Mode was on: it holds the processors down"),
     # the build the row names
     (r"no-cpu-part-for-this-phone", ENDS, RUN_ENDED, "the llama.cpp release carries no CPU part for this phone"),
@@ -116,8 +114,13 @@ TABLE = [
      "llama-bench times the prompt and the reply with two programs, and the second one started with a clock ceiling so much lower than the first"),
     (r"warm-start", TELLS, NONE, "the phone was over the start temperature when the wait before the launch ran out"),
     (r"start-temperature-unread", TELLS, NONE, "the phone's temperature was not read before the launch"),
+    (r"left-to-cool", TELLS, NONE,
+     "the launch waited until the phone was below a set temperature (conditions.startTemperature), which no other launch here does: its set of runs gives a "
+     "number only where no other set of that release and file has one, with these words beside it (render_leaderboard._without_cooled)"),
     (r"battery-low-at-start-\d+", TELLS, NONE, "an iPhone's run started with so many percent of its battery, less than 20 (same-state-rule)"),
     (r"sampled-at-temperature-[\d.e-]+", TELLS, NONE, "the engine drew its tokens at this temperature, where the task takes the most likely one"),
+    (r"login-while-running", TELLS, NONE,
+     "somebody logged into the PC while the launch ran, and a login starts programs of its own (conditions.sshConnections): the number says so (login_note)"),
     (r"end-state-unavailable", TELLS, NONE, "the phone's temperature and battery were not read after the run"),
     (r"reply-fell-\d+", TELLS, NONE, "the reply ran at that percentage of what this file and engine do on this phone "
      "(cell_gate.fell, reply_fell.json): the number stays with the run in it, and no order is read from it"),
@@ -175,8 +178,8 @@ SAID = {NO_PROMPT: "the prompt did not reach the model",
         NO_ANSWER: "the reply does not answer the question", OTHER_WORDS: "the reply uses almost no word of the question"}
 OTHER_PART, NO_PART = re.compile(r"engine-part-of-another-build(?:-(\S+))?"), "engine-part-not-said"
 OF_THE_BUILD = "whose build a number shows is not certain"       # why such a number is in no order, where there is no room for its words
-LOGIN = "login-while-running"
 WITHDRAWN = "withdrawn"
+LOGIN, COOLED = "login-while-running", "left-to-cool"
 _COMPILED = [(re.compile(pattern), does, rule) for pattern, does, rule, _ in TABLE]
 
 # Until commit fffa0d85e the Mac and iPhone app stopped llama.cpp's prompt clock when llama_decode() returned
@@ -294,6 +297,8 @@ def flags_of(record):
     # Get-SshAccepted). A record that could not read the log, or a PC without an SSH server, says nothing here
     if any((c.get("sshConnections") or {}).get("accepted") for c in (conditions, *launches) if isinstance(c, dict)):
         flags.append(LOGIN)
+    if left_to_cool(conditions.get("startTemperature")):
+        flags.append(COOLED)
     if metrics.get("stopReason") not in (None, "", "stop", "length"):
         flags.append(f"stop-{metrics['stopReason']}")
     guessed = (conditions.get("drafter") if isinstance(conditions.get("drafter"), dict) else {}).get("guessedTokens")
@@ -314,6 +319,18 @@ def flags_of(record):
         flags.append(PROMPT_CLOCK_EARLY)
     flags += state_flags(record)
     return list(dict.fromkeys(flags))
+
+
+def left_to_cool(gate):
+    """Did a launch wait for the phone to cool to a temperature that was set before? gate: conditions.startTemperature, which android/bench/run_cell.py writes only where a limit was
+    set (gateC). A launch that found the phone cool enough counts, for the limit was its condition; one that began over it without a wait does not. How warm the phone was
+    at the start and at the end stands in every record of today (batteryTemperatureInitialC, batteryTemperatureFinalC) and says nothing of a wait. A record of two launches: either one."""
+    if not isinstance(gate, dict):
+        return False
+    if isinstance(gate.get("launches"), list):
+        return any(map(left_to_cool, gate["launches"]))
+    limit, waited = gate.get("gateC"), gate.get("waitedSeconds") or 0
+    return isinstance(limit, (int, float)) and limit > 0 and (waited >= 1 or gate.get("warmStart") is False)
 
 
 def row_flags(row):

@@ -117,7 +117,12 @@ def known_files():
     for model in _json("models/tracked-models.json")["models"]:
         for f in model["files"]:
             if f.get("sha256"): out[f["sha256"]]["names"].add((f["repo"].lower(), os.path.basename(f["file"]).lower()))
-    for sha in SHA.findall(json.dumps(_json("models/ortgenai-recipes.json"))): out[sha]     # a folder, named by its recipe
+    recipes = _json("models/ortgenai-recipes.json")
+    for sha in SHA.findall(json.dumps(recipes)): out[sha]
+    # The record names the recipe folder. The bits table names model.onnx inside it.
+    for recipe in recipes["recipes"]:
+        if sha := recipe.get("model_onnx_sha256"):
+            out[sha]["names"].add((recipe["model_id"].lower(), os.path.basename(recipe["folder"]).lower()))
     return dict(out)
 
 

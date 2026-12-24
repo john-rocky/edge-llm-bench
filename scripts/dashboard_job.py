@@ -4920,9 +4920,9 @@ def campaign_rows(rel_path):
     for source, record, key in run_mac_matrix.campaign_records(Path(os.path.join(ROOT, rel_path))):
         row = build_summary.device_row(source, record, screens, campaign=rel_path)
         if row is not None:
-            rows.append(build_summary.as_csv_row(build_summary.with_record(row, key)))
+            rows.append(build_summary.with_record(row, key))
     build_summary.mark_first_ever_launches(rows)
-    return rows
+    return [build_summary.as_csv_row(row) for row in build_summary.with_first_tokens(rows)]
 
 
 def sitting_rows(dirs):
@@ -5704,6 +5704,8 @@ def mac_capture_name(c):
         stem += "_ctx" + opts["context-tokens"]
     if opts.get("beside"):
         stem += "_beside" + opts["beside"].replace(".", "_")
+    if opts.get("engine-build"):
+        stem += "_" + opts["engine-build"].replace(".", "_")
     if rt == "executorch":
         artifact = f"{opts.get('file', '')}|{opts.get('recipe', '')}"
     elif rt == "uzu":

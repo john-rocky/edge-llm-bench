@@ -168,7 +168,7 @@ class ModelList(unittest.TestCase):
         swift = (st.ROOT / "ios/BenchmarkApp/Sources/Models/ModelCatalog.swift").read_text(encoding="utf-8")
         body = swift[swift.index("public struct ModelInfo"):swift.index("    public init(")]
         fields = dict(re.findall(r"public let (\w+): ([\w\[\]?]+)", body))
-        self.assertEqual((len(fields), fields["id"], fields["hfFilePatterns"]), (9, "String", "[String]"), fields)
+        self.assertEqual((len(fields), fields["id"], fields["hfFilePatterns"]), (10, "String", "[String]"), fields)
         kind = {"String": str, "[String]": list, "Double": (int, float), "Bool": bool}
         entries = [(rt, m) for rt, models in json.loads(self.PATH.read_text(encoding="utf-8")).items() if rt[0] != "_" for m in models]
         self.assertGreater(len(entries), 100)

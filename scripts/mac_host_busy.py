@@ -1,18 +1,83 @@
 #!/usr/bin/env python3
-"""Read pre-launch CPU load, annotate the JSONL records from one launch, and say what the readings of a comparison saw."""
+"""What else keeps a Mac busy beside a launch, for the records of that launch, and what the readings of a comparison saw.
+
+Two readings. `busyOthers` names the programs that `ps` shows at 20 % of a core or more just before the start. A program that
+lives for a moment is in no such list, so what it says is a lower bound. `hostLoad` is the
+kernel's own count of the time of all processors, so every program is in it: for one second before the launch, and, less what the
+engine used itself, while the counted pass ran (`pass`; `launch` where a program makes one pass and ends). The app and yardstick
+write `pass` themselves (HostLoad in ios/BenchmarkApp/Sources/Benchmark/EngineClock.swift). `hostGpu` is the same question for
+the GPU: how long it worked for programs other than the engine, from macOS's own totals before and after. It is "at least so
+much": the time of a program that ended in between is lost. It holds sums and counts, no program's name.
+"""
 import argparse
 from collections import Counter
+import functools
 import json
 import os
-from pathlib import Path
 import re
+from pathlib import Path
 import stat
 import statistics
 import subprocess
 import sys
+import time
 
 from bench_common import atomic_write
+from cloud_week import quiet_mac
 import program_names
+
+LOOK = 1.0      # seconds before a launch over which the whole machine is read
+
+
+@functools.cache
+def _mac():
+    return quiet_mac.Mac()
+
+
+def host_ticks():
+    """The time that all processors together spent in user, system, idle and nice since the start of the Mac, in ticks of 1/100 s; None on
+    another system, or where macOS does not say. It starts no process."""
+    try:
+        return _mac().ticks()
+    except (OSError, AttributeError):
+        return None
+
+
+def own_seconds():
+    """The processor time of this process so far: that of an engine that runs in it."""
+    import resource     # not on Windows, where the tests import this file
+    used = resource.getrusage(resource.RUSAGE_SELF)
+    return used.ru_utime + used.ru_stime
+
+
+def moment(own=None):
+    """One end of a window (between): now, the ticks of the machine, and the processor seconds that the engine has used, None = it does not run."""
+    return time.monotonic(), host_ticks(), own
+
+
+def between(first, last):
+    """What kept the processors busy from one moment to the next, as conditions.hostLoad holds it; None where macOS did not say."""
+    seconds = last[0] - first[0]
+    if first[1] is None or last[1] is None or seconds <= 0:
+        return None
+    ticks = {name: (new - old) % 2 ** 32 for name, old, new in zip(("user", "system", "idle", "nice"), first[1], last[1])}
+    busy = (ticks["user"] + ticks["system"] + ticks["nice"]) / quiet_mac.TICKS / seconds
+    load = {"seconds": round(seconds, 3), "busyCores": round(busy, 3)}
+    if first[2] is not None and last[2] is not None:
+        engine = (last[2] - first[2]) / seconds
+        load.update(engineCores=round(engine, 3), othersCores=round(max(busy - engine, 0), 3))
+    return {**load, "ticks": ticks, "loadAverage": [round(x, 2) for x in os.getloadavg()]}
+
+
+def before_launch(seconds=LOOK):
+    """The whole machine over the last second before a launch, {"beforeLaunch": ...}; {} where macOS does not say. Read it before any list of
+    processes: `ps` is work too."""
+    first = moment()
+    if first[1] is None:
+        return {}
+    time.sleep(seconds)
+    load = between(first, moment())
+    return {"beforeLaunch": load} if load else {}
 
 
 def busy_others(exclude_pids=(), log=None):
@@ -76,15 +141,68 @@ def beside_runs(records):
     return lines
 
 
-def annotate_records(output, busy, offset=0):
-    """Merge the reading into records appended at or after the byte offset."""
+def gpu_moment(exclude_pids=()):
+    """One end of a window (gpu_between): now, and {client of the GPU: the seconds it has used so far} without the given process trees. A
+    client's number is never given twice while the Mac runs. {} where macOS does not say. Never inside a timed pass: it runs `ps` and `ioreg`."""
+    try:
+        mac = _mac()
+        table = mac.say("ps", "-Axo", "pid=,ppid=,time=,comm=")
+        own = set().union(*(quiet_mac.process_table(table, pid)[1] for pid in {os.getpid(), *exclude_pids}))
+        clients = quiet_mac.gpu_table(mac.say("ioreg", "-r", "-c", "AGXDeviceUserClient", "-w0"), own)
+    except (OSError, AttributeError, ValueError):
+        clients = {}
+    return time.monotonic(), {client: used for client, (used, _) in clients.items()}
+
+
+def gpu_between(first, last):
+    """What other programs used of the GPU from one moment to the next, as conditions.hostGpu holds it; None where macOS did not say.
+    A client that has gone takes nothing off: its last seconds are not known (`gone`)."""
+    seconds = last[0] - first[0]
+    if not first[1] or not last[1] or seconds <= 0:
+        return None
+    used = [more for client, total in last[1].items() if (more := total - first[1].get(client, 0)) > 0]
+    return {"seconds": round(seconds, 3), "othersGpuSeconds": round(sum(used), 4), "othersGpuPercent": round(100 * sum(used) / seconds, 2),
+            "clients": len(used), "gone": len(first[1].keys() - last[1].keys())}
+
+
+def gpu_use():
+    """How busy the GPU is now, all programs together, in percent, by macOS's own word (`Device Utilization %`); None where it does not say."""
+    try:
+        found = re.findall(r'"Device Utilization %"\s*=\s*(\d+)', _mac().say("ioreg", "-r", "-d", "1", "-c", "IOAccelerator", "-w0"))
+    except (OSError, AttributeError):
+        return None
+    return max(map(int, found), default=None)
+
+
+def gpu_before_launch():
+    use = gpu_use()
+    return {} if use is None else {"beforeLaunch": {"deviceUtilizationPercent": use}}
+
+
+def annotate_records(output, look, offset=0, exclude_pids=()):
+    """Merge the look before a launch into records appended at or after the byte offset: {"busyOthers": [...], "hostLoad": {...},
+    "hostGpu": {...}, "gpuMoment": [...]}, or the list of programs alone. gpuMoment is no part of a record: the GPU is read once more here, and
+    the difference is. What a record says itself of the time of its pass stays."""
+    look = look if isinstance(look, dict) else {"busyOthers": look}
+    busy, load, gpu = look.get("busyOthers"), look.get("hostLoad") or {}, look.get("hostGpu") or {}
+    beside = gpu_between(look["gpuMoment"], gpu_moment(exclude_pids)) if look.get("gpuMoment") else None
+    if beside:
+        gpu = {**gpu, "launch": beside}
     if not isinstance(busy, list) or not all(isinstance(p, str) for p in busy):
         raise ValueError("busyOthers must be a JSON list of strings")
-    merge_conditions(output, {"busyOthers": busy}, offset)
+    if not isinstance(load, dict) or not isinstance(gpu, dict):
+        raise ValueError("hostLoad and hostGpu must be JSON objects")
+    change_records(output, "conditions", {"busyOthers": busy}, offset, {"hostLoad": load, "hostGpu": gpu})
 
 
 def merge_conditions(output, found, offset=0):
     """Put these conditions into every record appended at or after the byte offset."""
+    change_records(output, "conditions", found, offset)
+
+
+def change_records(output, part, words, offset=0, beneath=None):
+    """Put `words` into the object `part` of every record appended at or after the byte offset. Each object of `beneath` goes under what
+    the record says itself in it."""
     if not output.exists():
         return
     raw = output.read_bytes()
@@ -108,7 +226,8 @@ def merge_conditions(output, found, offset=0):
                     fh.write(line)
                     continue
                 raise
-            record["conditions"] = {**(record.get("conditions") or {}), **found}
+            old = record.get(part) or {}
+            record[part] = {**old, **words, **{key: {**read, **(old.get(key) or {})} for key, read in (beneath or {}).items() if read}}
             fh.write(json.dumps(record, ensure_ascii=False).encode("utf-8") + b"\n")
 
 
@@ -120,14 +239,23 @@ def main():
     snapshot.add_argument("--log", help=f"where the exact names go ({program_names.LOCAL_LOG} of the run's folder)")
     merge = commands.add_parser("merge")
     merge.add_argument("output", type=Path)
-    merge.add_argument("busy", type=json.loads)
+    merge.add_argument("look", type=json.loads)
     merge.add_argument("--offset", type=int, default=0)
+    merge.add_argument("--exclude", type=int, nargs="*", default=[], metavar="PID", help="the same process trees as for the snapshot")
+    first = commands.add_parser("first-ever", help="metrics.firstEver of the records of one launch: did it write the engine's weight cache?")
+    first.add_argument("output", type=Path)
+    first.add_argument("built", choices=("true", "false"))
+    first.add_argument("--offset", type=int, default=0)
     args = parser.parse_args()
     try:
         if args.command == "snapshot":
-            print(json.dumps(busy_others(args.exclude_pids, args.log)))
+            load, use = before_launch(), gpu_before_launch()        # first, for the reads below are work too
+            print(json.dumps({"busyOthers": busy_others(args.exclude_pids, args.log), **({"hostLoad": load} if load else {}), **({"hostGpu": use} if use else {}),
+                              "gpuMoment": gpu_moment(args.exclude_pids)}))
+        elif args.command == "first-ever":
+            change_records(args.output, "metrics", {"firstEver": args.built == "true"}, args.offset)
         else:
-            annotate_records(args.output, args.busy, args.offset)
+            annotate_records(args.output, args.look, args.offset, args.exclude)
     except (OSError, subprocess.SubprocessError, ValueError) as exc:
         print(f"mac_host_busy: {exc}", file=sys.stderr)
         return 1

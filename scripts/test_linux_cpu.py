@@ -160,7 +160,7 @@ class LinuxTest(unittest.TestCase):
 
         printed = io.StringIO()
         with patch.object(cpu.os, "getloadavg", side_effect=lambda: (current[0], 0, 0)), \
-                patch.object(cpu.render_leaderboard, "BESIDE_CPU", self.beside), patch.object(cpu, "busy_cores", side_effect=busy), patch.object(cpu.os, "cpu_count", return_value=24), \
+                patch.object(cpu, "order_line", return_value=self.beside), patch.object(cpu, "busy_cores", side_effect=busy), patch.object(cpu.os, "cpu_count", return_value=24), \
                 patch.object(cpu.time, "monotonic", side_effect=lambda: clock[0]), contextlib.redirect_stdout(printed):
             launch = cpu.gate(max_wait, now, cores, first, patience)
         return launch, printed.getvalue().splitlines(), clock[0]
@@ -246,7 +246,7 @@ class LinuxTest(unittest.TestCase):
             self.assertEqual((Path(folder) / names.LOCAL_LOG).read_text().count("cc1plus"), len(said))
 
     def test_the_guide_names_the_report_s_limit(self):
-        words = {0.5: "half a core", 1: "one core"}[cpu.render_leaderboard.BESIDE_CPU]
+        words = {0.5: "half a core", 1: "one core"}[cpu.order_line()]
         guide = " ".join((Path(cpu.matrix.REPO) / "docs/compare.md").read_text().split())
         self.assertIn(f"With other programs on {words} or more, the speeds stand", guide)
         self.assertIn(f"waits up to {compare_screen.pause(cpu.FOR_AN_ORDER[0])} for less than {words}, and each later one up to "

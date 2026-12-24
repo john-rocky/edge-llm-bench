@@ -1771,7 +1771,10 @@ class OrderTest(unittest.TestCase):
 
     def test_what_leaves_no_order(self):
         good = self.side("llama.cpp", (1, 2, 3))
-        self.assertIsNone(compare_starts.no_order(good, self.side("litert-lm-cpu", (1, 2, 3), tokens=1100)))
+        self.assertIsNone(compare_starts.no_order(good, self.side("litert-lm-cpu", (1, 2, 3), tokens=1034)))
+        for tokens in (1035, 1100):
+            self.assertIn(f"their prompts are 1024 and {tokens} tokens long",
+                          compare_starts.no_order(good, self.side("litert-lm-cpu", (1, 2, 3), tokens=tokens)))
         for other, why in ((self.side("litert-lm-cpu", (1, 2, 3), known=False), "nobody could tell"),
                            (self.side("litert-lm-cpu", (1, 2)), "too few starts. An order needs 3 of each engine that count: 1 more of LiteRT-LM"),
                            (self.side("litert-lm-cpu", (1, 2, 3), places=(0, 3, 12)), "did not take turns"),
