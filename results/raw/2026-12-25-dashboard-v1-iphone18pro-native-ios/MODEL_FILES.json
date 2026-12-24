@@ -1,0 +1,117 @@
+{
+ "litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32": {
+  "files": [
+   {
+    "bytes": 343490560,
+    "file": "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm",
+    "sha256": "bf1aba9ce8d963124407353c6aa4cbf72eba78db21ae133de983eac672ce83e0"
+   }
+  ],
+  "revision": "8d42ab5f1db14cad987fac57aeb17d070f9e180d"
+ },
+ "litert-lm litert-community/gemma-4-E2B-it-litert-lm": {
+  "files": [
+   {
+    "bytes": null,
+    "file": "gemma-4-E2B-it.litertlm",
+    "sha256": null
+   }
+  ],
+  "revision": "ee5aff3ceb300961612fa38b314dd4ff8dfabea0"
+ },
+ "litert-lm litert-community/gemma-4-E4B-it-litert-lm": {
+  "files": [
+   {
+    "bytes": null,
+    "file": "gemma-4-E4B-it.litertlm",
+    "sha256": null
+   }
+  ],
+  "revision": "b36a48015f01c40eb6f973fc4dd3b7e67d1f734e"
+ },
+ "llama.cpp bartowski/Qwen_Qwen3.5-0.8B-GGUF/Q4_K_M": {
+  "files": [
+   {
+    "bytes": 579615840,
+    "file": "Qwen_Qwen3.5-0.8B-Q4_K_M.gguf",
+    "sha256": "fb044e93939a70469c905781334f5de1e6c8b608ced6cbc8c9249bd4127d9526"
+   }
+  ],
+  "revision": "f36b1ea49a332ede8fe5f389bbf5b3575ef71f48"
+ },
+ "llama.cpp unsloth/Qwen3-0.6B-GGUF/Q4_K_M": {
+  "files": [
+   {
+    "bytes": 396705472,
+    "file": "Qwen3-0.6B-Q4_K_M.gguf",
+    "sha256": "ac2d97712095a558e31573f62f466a3f9d93990898b0ec79d7c974c1780d524a"
+   }
+  ],
+  "revision": "50968a4468ef4233ed78cd7c3de230dd1d61a56b"
+ },
+ "llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M": {
+  "files": [
+   {
+    "bytes": 3106738272,
+    "file": "gemma-4-E2B-it-Q4_K_M.gguf",
+    "sha256": "740185b21d22ceb83a11c3aa62ad5842ef32c70f6096d756bbee85a1e4ec34b8"
+   }
+  ],
+  "revision": "0314792d7f1f7e229411f620751375812bb9faf2"
+ },
+ "llama.cpp unsloth/gemma-4-E4B-it-GGUF/Q4_K_M": {
+  "files": [
+   {
+    "bytes": 4977171584,
+    "file": "gemma-4-E4B-it-Q4_K_M.gguf",
+    "sha256": null
+   }
+  ],
+  "revision": null
+ },
+ "mlx-swift mlx-community/Qwen3-0.6B-4bit": {
+  "files": [
+   {
+    "bytes": 335450584,
+    "file": null,
+    "sha256": "392e8d466d56100ada00eb82031fb854297fc9e389b7d303eba3af114e87bce2"
+   },
+   {
+    "bytes": 11422654,
+    "file": null,
+    "sha256": "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4"
+   }
+  ],
+  "revision": "73e3e38d981303bc594367cd910ea6eb48349da8"
+ },
+ "mlx-swift mlx-community/gemma-4-e2b-it-4bit": {
+  "files": [
+   {
+    "bytes": 3550670554,
+    "file": null,
+    "sha256": "038e39a37a7667373d2c3991375446b10c96ae1d717a68674870343db376b76e"
+   },
+   {
+    "bytes": 32169626,
+    "file": null,
+    "sha256": "cc8d3a0ce36466ccc1278bf987df5f71db1719b9ca6b4118264f45cb627bfe0f"
+   }
+  ],
+  "revision": "238767527555cb75a05732a84dff5d6ba0dd6809"
+ },
+ "mlx-swift mlx-community/gemma-4-e4b-it-4bit": {
+  "files": [
+   {
+    "bytes": 5146800534,
+    "file": null,
+    "sha256": "932b8271fc3fe65adcc78b96c10c6268bbfb13e8f67d1358727c0d6ee97e1eff"
+   },
+   {
+    "bytes": 32169626,
+    "file": null,
+    "sha256": "cc8d3a0ce36466ccc1278bf987df5f71db1719b9ca6b4118264f45cb627bfe0f"
+   }
+  ],
+  "revision": "475b9088d29754a3379866cf5aeb6b41acd313c2"
+ }
+}

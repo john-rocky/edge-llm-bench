@@ -1,0 +1,63 @@
+{
+  "conditions": {
+    "contextTokensAllocated": 2048,
+    "instrument": "llama.cpp LlamaCppRuntime.nativeBenchmark via BenchmarkApp --task native-benchmark-1024x256",
+    "run": 1,
+    "runs": 4
+  },
+  "device": {
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineArtifact": "llama-b13368-xcframework.zip",
+  "engineVersion": "b13368",
+  "id": "AE85E421-2C91-4876-9A34-C5E4CE0B8896",
+  "metrics": {
+    "coldRun": true,
+    "contextTokensConfigured": 2048,
+    "decodeTokensPerSecond": 31.54775106311124,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 804.5330047607422,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4",
+    "initialThermalState": "nominal",
+    "loadTimeSeconds": 2.772062063217163,
+    "memoryMedianMB": 363.6306686401367,
+    "memoryMedianResidentMB": 5056.28125,
+    "memoryPeakDuringDecodeMB": 391.2556686401367,
+    "memoryPeakResidentMB": 5074.5,
+    "memoryPostTeardownFootprintMB": 361.6462936401367,
+    "memorySampleCount": 85,
+    "promptTokenCount": 1024,
+    "promptTokensPerSecond": 1272.7880570972031,
+    "wallSeconds": 8.888902068138123
+  },
+  "model": {
+    "chatTemplateThinking": false,
+    "displayName": "Gemma 4 E4B Q4_K_M (GGUF)",
+    "hfFilePatterns": [
+      "gemma-4-E4B-it-Q4_K_M.gguf"
+    ],
+    "hfRepoId": "unsloth/gemma-4-E4B-it-GGUF",
+    "id": "unsloth/gemma-4-E4B-it-GGUF/Q4_K_M",
+    "onDiskSizeMB": 3300,
+    "parameterCountB": 4,
+    "primaryFile": "gemma-4-E4B-it-Q4_K_M.gguf",
+    "quantization": "Q4_K_M"
+  },
+  "provenance": {
+    "runnerForm": 2
+  },
+  "runtime": "llama.cpp",
+  "schemaVersion": 1,
+  "task": "native-benchmark-1024x256",
+  "timestamp": "2026-12-24T21:05:42Z"
+}

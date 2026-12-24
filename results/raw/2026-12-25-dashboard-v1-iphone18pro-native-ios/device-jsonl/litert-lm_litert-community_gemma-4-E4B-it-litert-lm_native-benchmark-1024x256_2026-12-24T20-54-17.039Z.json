@@ -1,0 +1,64 @@
+{
+  "conditions": {
+    "instrument": "litert-lm native benchmark() via BenchmarkApp --task native-benchmark-1024x256",
+    "run": 1,
+    "runs": 4
+  },
+  "device": {
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "buildConfiguration": "Release",
+    "initialThermalState": "nominal",
+    "isLowPowerModeEnabled": false,
+    "modelIdentifier": "iPhone19,2",
+    "physicalMemoryMB": 11555,
+    "processorCount": 6,
+    "systemName": "iOS",
+    "systemVersion": "27.2"
+  },
+  "engineArtifact": "CLiteRTLM.xcframework.zip@v0.21.0 sha256:1bc82b9f478bd4dff4435adf8c23ebf499aa1891c44240a79476b916c7fa5ec5",
+  "engineVersion": "v0.21.0",
+  "id": "6BC22296-565A-4BEC-B622-EFA3F8F887A9",
+  "metrics": {
+    "coldRun": true,
+    "contextTokensConfigured": 2048,
+    "decodeTokensPerSecond": 37.39957993466763,
+    "finalThermalState": "nominal",
+    "firstTokenLatencyMS": 665.775351,
+    "generatedTokenCount": 256,
+    "harnessStamp": "2026-07-30-protocol-r4",
+    "initialThermalState": "nominal",
+    "loadTimeSeconds": 0.846997792,
+    "memoryMedianMB": 855.1751174926758,
+    "memoryMedianResidentMB": 836.46875,
+    "memoryPeakDuringDecodeMB": 877.0813674926758,
+    "memoryPeakResidentMB": 840.765625,
+    "memoryPostTeardownFootprintMB": 120.86193084716797,
+    "memorySampleCount": 84,
+    "promptTokenCount": 1024,
+    "promptTokensPerSecond": 1602.4109198683234,
+    "wallSeconds": 8.654890060424805
+  },
+  "model": {
+    "displayName": "Gemma 4 E4B (.litertlm)",
+    "hfFilePatterns": [
+      "gemma-4-E4B-it.litertlm"
+    ],
+    "hfRepoId": "litert-community/gemma-4-E4B-it-litert-lm",
+    "id": "litert-community/gemma-4-E4B-it-litert-lm",
+    "onDiskSizeMB": 3750,
+    "parameterCountB": 4,
+    "primaryFile": "gemma-4-E4B-it.litertlm",
+    "quantization": "INT4 (QAT)",
+    "sha256": "5fe10535721076d52470ace26f54952b1648fbbaf5e56f707e5432a74dc5bd1d"
+  },
+  "modelRevision": "b36a48015f01c40eb6f973fc4dd3b7e67d1f734e",
+  "provenance": {
+    "modelShaSource": "commit",
+    "runnerForm": 2
+  },
+  "runtime": "litert-lm",
+  "schemaVersion": 1,
+  "task": "native-benchmark-1024x256",
+  "timestamp": "2026-12-24T20:54:17Z"
+}

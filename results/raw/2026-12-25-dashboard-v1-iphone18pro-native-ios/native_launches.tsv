@@ -1,0 +1,10 @@
+2026-12-24T20:37:47Z	2026-12-24T20:38:03Z	litert-lm	litert-community/gemma-4-E2B-it-litert-lm	native-benchmark-1024x256	4	4	0	console_litert-lm_litert-community_gemma-4-E2B-it-litert-lm_native-benchmark-1024x256.txt
+2026-12-24T20:43:11Z	2026-12-24T20:43:30Z	mlx-swift	mlx-community/gemma-4-e2b-it-4bit	native-benchmark-1024x256	4	4	0	console_mlx-swift_mlx-community_gemma-4-e2b-it-4bit_native-benchmark-1024x256.txt
+2026-12-24T20:48:38Z	2026-12-24T20:48:59Z	llama.cpp	unsloth/gemma-4-E2B-it-GGUF/Q4_K_M	native-benchmark-1024x256	4	4	0	console_llama_cpp_unsloth_gemma-4-E2B-it-GGUF_Q4_K_M_native-benchmark-1024x256.txt
+2026-12-24T20:54:08Z	2026-12-24T20:54:40Z	litert-lm	litert-community/gemma-4-E4B-it-litert-lm	native-benchmark-1024x256	4	4	0	console_litert-lm_litert-community_gemma-4-E4B-it-litert-lm_native-benchmark-1024x256.txt
+2026-12-24T20:59:48Z	2026-12-24T21:00:22Z	mlx-swift	mlx-community/gemma-4-e4b-it-4bit	native-benchmark-1024x256	4	4	0	console_mlx-swift_mlx-community_gemma-4-e4b-it-4bit_native-benchmark-1024x256.txt
+2026-12-24T21:05:30Z	2026-12-24T21:06:10Z	llama.cpp	unsloth/gemma-4-E4B-it-GGUF/Q4_K_M	native-benchmark-1024x256	4	4	0	console_llama_cpp_unsloth_gemma-4-E4B-it-GGUF_Q4_K_M_native-benchmark-1024x256.txt
+2026-12-24T21:11:18Z	2026-12-24T21:11:27Z	litert-lm	litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32	native-benchmark-1024x256	4	4	0	console_litert-lm_litert-community_Qwen3-0_6B_dynamic_wi4b32_afp32_native-benchmark-1024x256.txt
+2026-12-24T21:16:35Z	2026-12-24T21:16:45Z	mlx-swift	mlx-community/Qwen3-0.6B-4bit	native-benchmark-1024x256	4	4	0	console_mlx-swift_mlx-community_Qwen3-0_6B-4bit_native-benchmark-1024x256.txt
+2026-12-24T21:21:52Z	2026-12-24T21:22:01Z	llama.cpp	unsloth/Qwen3-0.6B-GGUF/Q4_K_M	native-benchmark-1024x256	4	4	0	console_llama_cpp_unsloth_Qwen3-0_6B-GGUF_Q4_K_M_native-benchmark-1024x256.txt
+2026-12-24T21:27:09Z	2026-12-24T21:27:19Z	llama.cpp	bartowski/Qwen_Qwen3.5-0.8B-GGUF/Q4_K_M	native-benchmark-1024x256	4	4	0	console_llama_cpp_bartowski_Qwen_Qwen3_5-0_8B-GGUF_Q4_K_M_native-benchmark-1024x256.txt
