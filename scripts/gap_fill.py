@@ -945,16 +945,15 @@ class Book:
                                   f"the file here holds {held[0]} tokens and the row asks for {asked}")
 
     def too_large(self, key, dev, text):
-        """Why a row's model file is too large for the phone (validate_cells.over_limit), or "". Asked of every row of a gap run,
-        whatever ran on the phone before: no list of the schedule names a gap list, so nothing else asks. A folder's files count
-        together; a file that is not here is left to `missing`."""
-        limits, trial = validate_cells.phone_limits(), self.trial(dev, [text])
-        for c, repo in self.dj.part_rows(trial, dev):
-            size = sum(os.path.getsize(x.local) for x in self.dj.row_copies(c, repo) if x.local)
-            why = "" if c["anchor"] else validate_cells.over_limit(c["opts"].get("file", ""), size, key, limits)
-            if why:
-                return why
-        return ""
+        """Why a row's model file is too large for the phone, or "": what the runner asks before it starts a row
+        (android/bench/run_cell.py over_limit), asked here of every row of a gap run, whatever ran on the phone before, so that
+        no night is planned for it. A phone without a limit gets no gap run."""
+        limits = validate_cells.phone_limits()
+        if key not in limits:
+            return validate_cells.over_limit("", 0, key, limits)
+        return next(filter(None, (self.dj.phone_runner().over_limit(c["model_id"], c["runtime"], c["opts"].get("file"), c["opts"].get("revision"),
+                                                                    key, c["opts"].get("backend"), repo, night=True)
+                                  for c, repo in self.dj.part_rows(self.trial(dev, [text]), dev) if not c["anchor"])), "")
 
     def missing(self, cell, dev, row):
         """What a gap run of a row lacks, in words, or ""."""

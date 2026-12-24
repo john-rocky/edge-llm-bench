@@ -38,6 +38,8 @@ Order and discipline (fairness rules as code):
     against the serial this driver locks), logged with its key.
   - a payload cell whose model file is not on this host, while nothing is downloaded, is not
     started: one CELL_NO_FILE line in SKIPPED.txt (no_file), no failure;
+  - nor is one whose model file is larger than the largest one the phone loads
+    (models/tracked-models.json): one CELL_TOO_LARGE line (too_large), no failure;
   - a beside=<tag> row (a newer release beside the pinned row) never costs the pinned rows
     their turn: a limit of its own per launch, and a build that hangs or keeps crashing is
     left out of the rest of the run, one CELL_LEFT_OUT line per row in SKIPPED.txt
@@ -122,6 +124,7 @@ BATTERY_WAIT = int(os.environ.get("BENCH_BATTERY_WAIT", "1800"))
 BATTERY = {"rise": float(os.environ.get("BENCH_BATTERY_RISE_C") or "0"), "start": None}
 LAUNCH_WALL = {}   # cell id -> seconds of each of its one-run launches this session (run_cell_once)
 NO_FILE = {}       # id(row) -> the row, for those of this run that lack a model file on this host (no_file)
+TOO_LARGE = {}     # id(row) -> the row, for those of this run whose model file is too large for the phone (too_large)
 GUARD = None       # beside_guard.Guard of this run: the beside= rows that a sick release takes out of it (main)
 SERIAL = os.environ.get("BENCH_ANDROID_SERIAL")
 STRICT_SMOKE = os.environ.get("BENCH_STRICT_SMOKE") == "1"
@@ -403,9 +406,23 @@ def run_cell_once(cell, out_dir, runs, rnd=None, launch=None, gate_timed_out=Fal
 
 
 def left_out(cell):
-    """Whether this row runs no more in this run: it lacks its model file (no_file), drop_row took it out, or it
-    is a beside= row of a build that is left out."""
-    return id(cell) in NO_FILE or bool(cell.get("left_out")) or GUARD is not None and GUARD.out(cell)
+    """Whether this row runs no more in this run: it lacks its model file (no_file), the file is too large for the phone
+    (too_large), drop_row took it out, or it is a beside= row of a build that is left out."""
+    return id(cell) in NO_FILE or id(cell) in TOO_LARGE or bool(cell.get("left_out")) or GUARD is not None and GUARD.out(cell)
+
+
+def too_large(cell, out_dir, key):
+    """Take a row out of the run when its model file is larger than the largest one the phone loads (`key`: its name in the
+    schedule; run_cell.over_limit). The weekly lists keep such a row off the phone by exclude-on=, but a repeat has its row from
+    the list that ran before, and a list made by hand has none: every list passes here. It is no failure: one CELL_TOO_LARGE
+    line in SKIPPED.txt has the row as its list has it and the sizes, and scripts/not_run.py does not ask for it again."""
+    if id(cell) in TOO_LARGE:
+        return
+    why = run_cell.over_limit(cell["model_id"], cell["runtime"], cell["opts"].get("file"), cell["opts"].get("revision"), key,
+                              cell["opts"].get("backend"))
+    if why:
+        TOO_LARGE[id(cell)] = cell
+        note(out_dir, "SKIPPED.txt", f"CELL_TOO_LARGE {cell['row']} | {why}")
 
 
 def no_file(cell, out_dir):
@@ -981,6 +998,10 @@ def main():
         print(line)
         with open(os.path.join(out_dir, "SKIPPED.txt"), "a") as fh:
             fh.write(line + "\n")
+    key = phone_settings.key_of(lock_key)
+    for cell in payload:
+        too_large(cell, out_dir, key)
+    payload = [c for c in payload if not left_out(c)]
     for cell in payload:
         no_file(cell, out_dir)
     payload = [c for c in payload if not left_out(c)]

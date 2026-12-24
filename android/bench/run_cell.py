@@ -136,6 +136,7 @@ import beside_guard  # noqa: E402  (what a newer release beside the pinned row m
 import measured_files  # noqa: E402  (which model file a row measures, and where this host has it)
 import ortgenai_recipe  # noqa: E402  (stdlib lookup of the recipe registry)
 from phone_host_gate import WAIT_TOOL, host_stage, report  # noqa: E402
+import validate_cells  # noqa: E402
 from validate_cells import beside_builds, named_on_phone, size_exceptions, stamped_release  # noqa: E402
 
 DEV_DIR = "/data/local/tmp/llmbench"
@@ -733,6 +734,26 @@ def lacks(model_id, runtime, file, revision=None, repo=None):
     at = revision or (measured_files.recorded(repo or model_id, file) or {}).get("revision")
     return (f"{repo or model_id} {file}" + ("/*" if runtime == "onnxruntime-genai" else "") + (f"@{at}" if at else "")
             + (f" ({measured_files.public(why)})" if why != measured_files.ABSENT else ""))
+
+
+def over_limit(model_id, runtime, file, revision, key, backend=None, repo=None, night=False):
+    """Why the phone `key` (its name in the schedule) does not get a row's model file, in words, or "" (validate_cells.over_limit:
+    the phone can go down with it). The size is that of the file on this host, a folder's files together, else the one on record
+    (validate_cells.phone_sizes); a size nobody knows yet is asked for again when the file is here (main). A phone without a
+    limit in models/tracked-models.json takes every file, one that is not in the schedule too. A file above the limit goes on
+    when this host's table names it for this phone, engine and processor (phone_settings.let_through; `night`: for a run at
+    night, not for now)."""
+    limits = validate_cells.phone_limits()
+    if key not in limits or not file:
+        return ""
+    copies = cell_copies(model_id, runtime, file, revision, repo)
+    size = (sum(os.path.getsize(c.local) for c in copies) if all(c.local for c in copies)
+            else validate_cells.file_bytes(model_id, file, validate_cells.phone_sizes()))
+    why = validate_cells.over_limit(file, size, key, limits) if size else ""
+    if why and len(copies) == 1 and copies[0].local:
+        go, words = phone_settings.let_through(key, runtime, backend or "cpu", os.path.basename(copies[0].path), size, copies[0].sha, night)
+        return "" if go else why + words
+    return why
 
 
 def ortgenai_folder_here(model_id, folder, revision, repo=None):
@@ -2856,6 +2877,9 @@ def main():
         model_dev, model_local = ensure_model(args.model_id, args.file, args.runtime, args.serial, args.revision)
     if et:
         args.file = cell_file
+    large = over_limit(args.model_id, args.runtime, args.file, args.revision, phone_settings.key_of(args.serial), args.backend)
+    if large:
+        raise SystemExit(large)
     # model.sha256 = the sha256 push_verified checked on the phone (since 2026-10-15; before,
     # the host file's, which a same-size copy on the phone need not match). Only a caller that
     # stubs ensure_model (test_longctx.py) leaves none: the host file's, named as such.

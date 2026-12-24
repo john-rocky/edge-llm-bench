@@ -273,6 +273,12 @@ def named_on_phone(rows, identifier, engine, place, file, size, sha, limits=None
     return f"let through by name: {file}, {size:,} bytes, sha256 {sha[:12]}, {engine} on the {r['place'].upper()}: above the limit of {r['phone']} ({limits[r['phone']]:,}); since {r['allowed']}"
 
 
+def phone_sizes():
+    """{name on the phone: bytes} of the model files the lists name."""
+    with open(SIZES_PATH, encoding="utf-8") as fh:
+        return json.load(fh)["sizes"]
+
+
 def file_bytes(mid, name, sizes):
     """The size of a row's model file, a folder's files together, from {name on the phone: bytes}; None when it is not there."""
     whole = f"{mid.replace('/', '_')}_{name}"
@@ -282,6 +288,16 @@ def file_bytes(mid, name, sizes):
     inside = [n for k, n in sizes.items() if k.startswith((whole + "/", folder))]
     alike = [n for k, n in sizes.items() if k.endswith("_" + os.path.basename(name))]
     return sum(inside) or (max(alike) if alike else None)
+
+
+def over_limit(name, size, key, limits):
+    """Why a phone does not get a model file of this size, in words, "" when it may: the phone can go down with a file larger
+    than the largest one it loads. One question for the lists of the schedule (limit_errors), for a list a job writes, and for
+    the runner before it starts a row (android/bench/run_cell.py over_limit)."""
+    if key not in limits:
+        return f"no limit for {key} in models/tracked-models.json"
+    return "" if size <= limits[key] else (f"{name} has {size:,} bytes, above the largest file {key} loads ({limits[key]:,}, "
+                                           "models/tracked-models.json)")
 
 
 def limit_errors(path, schedule_path=DEFAULT_SCHEDULE, limits=None, sizes=None, named=None):
@@ -299,8 +315,7 @@ def limit_errors(path, schedule_path=DEFAULT_SCHEDULE, limits=None, sizes=None, 
     if not phones:
         return []
     if sizes is None:
-        with open(SIZES_PATH, encoding="utf-8") as fh:
-            sizes = json.load(fh)["sizes"]
+        sizes = phone_sizes()
     errors = []
     named = size_exceptions() if named is None else named
     with open(path, encoding="utf-8") as fh:
@@ -317,6 +332,9 @@ def limit_errors(path, schedule_path=DEFAULT_SCHEDULE, limits=None, sizes=None, 
                 if size is None:
                     errors.append(f"{path}:{n}: no size of {opts['file']} in {os.path.relpath(SIZES_PATH, ROOT)}: add it")
                     break
+                why = over_limit(opts["file"], size, k, limits)
+                if why and not let_through(named, k, words[1], opts.get("backend"), f"{words[2]}/{opts['file']}", size):
+                    errors.append(f"{path}:{n}: {why}: exclude-on={k}:{OVER_LIMIT}")
     return errors
 
 

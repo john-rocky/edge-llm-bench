@@ -1974,6 +1974,7 @@ whether it is due again (`again`), as `scripts/not_run.py` has them. The week, t
 |---|---|---|---|
 | `no-model` | did not start: its model is not on the phone (§17) | `no` | excused |
 | `no-file` | did not start: its model file is not on this host (`CELL_NO_FILE` in `SKIPPED.txt`) | `week` on a phone; `no` on the Mac | excused |
+| `file-too-large` | did not start: its model file is larger than the largest one the phone loads (`CELL_TOO_LARGE` in `SKIPPED.txt`; `models/tracked-models.json`) | `no` | excused |
 | `no-tool` | did not start: its engine is not on the phone | `week`: until a session has it | excused |
 | `release-left-out` | of a newer release beside the pinned one that was left out | `no` | excused |
 | `gate-deferred` | its gate re-run did not fit before release_by (§11), or the list was cut before it (an Android phone's rows are judged after the last round) | `week` | excused; counted when its runs are on record |
@@ -1986,6 +1987,19 @@ same session. A word the check does not know counts as excused and is named in i
 A row that the runner skipped (`CELL_SKIP`) is in no list. The check counts rows, not
 entries, and a row that has a record all the same is marked `recorded`, so none counts
 twice.
+
+**A row whose model file is too large for the phone.** A phone can go down with a model
+file larger than the largest one it loads (`max_file_bytes` in
+`models/tracked-models.json`). The lists of the schedule keep such a row off by
+`exclude-on=`; the runner asks once more before it starts any row, because a repeat has
+its row from the list that ran before and a list made by hand has none. The row gets
+one `CELL_TOO_LARGE <row> | <sizes>` line in `SKIPPED.txt`, and the rest of the list
+runs. A phone that is not in the schedule has no limit. To let one file through, name
+it in a table of this computer (`"phone_large_files"` in `ops/local-paths.json`, a path to
+`{"files": [{"phone", "engine", "place", "name", "bytes", "sha256", "day_only"}]}`;
+`place` is `cpu`, `gpu` or `npu`, `name` the file's name on the phone): only that
+content on that phone, engine and processor goes on, with `day_only` from 8:00 to
+20:00 alone.
 
 **A row without its model file.** A row whose model file is not on this host is not
 started while nothing is downloaded (an ExecuTorch export, which never is, at any

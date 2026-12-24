@@ -322,6 +322,9 @@ jobs:
       - name: following a model by its name, bench track (stand-in Hub and answers; no network, no model)
         if: ${{ !cancelled() }}
         run: python scripts/test_track.py
+      - name: a phone does not start a row whose model file is larger than the largest one it loads, the rest of its list stands (no device, no network)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_rows_too_large.py
       - name: a row whose model file is not here is left out, the rest of its list stands (no device, no network)
         if: ${{ !cancelled() }}
         run: python scripts/test_rows_without_file.py

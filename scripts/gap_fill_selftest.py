@@ -276,6 +276,13 @@ def case_classes(tmp):
                 ok(c.word == word and (word == gf.GAP or f"above the largest file {key} loads" in c.why),
                    f"limit: {key}, a file of 10**9 bytes that ran there before, limit {limit}: {word} ({c.why})")
                 ok(word == gf.GAP or not gf.open_runs(book, datetime.date.today()), f"limit: {key}, no gap run takes a file above the limit")
+        name = dj.phone_runner().device_name(cells[at]["model_id"], {"s26": e4b, "pixel11pro": q17}[key].cells["runtime"], {"s26": e4b, "pixel11pro": q17}[
+            key].cells["opts"]["file"])
+        for size, word in ((100, gf.NEEDS), (101, gf.LEFT)):
+            with machine(d, cells, here=lambda model_id: model_id != cells[at]["model_id"]), mock.patch.object(gf.validate_cells, "phone_sizes", lambda: {name: size}), \
+                    mock.patch.object(gf.validate_cells, "phone_limits", lambda path=None: {k: 100 if k == key else 10**11 for k in ("s26", "pixel8a", "pixel11pro")}):
+                c = look(schedule, d)[1][at]
+                ok(c.word == word, f"limit: {key}, a file that is not here and has {size} bytes on record, limit 100: {word} ({c.why})")
     row = next(r for r in gf.rows_of("matrices/dashboard-native-v1-android-a.cells").values() if not r.cells["anchor"])
     for limits, words in (({"s26": 10**9}, ""), ({"s26": 10**9 - 1}, "above the largest file s26 loads"), ({}, "no limit for s26")):
         with machine(d, cells, **kw), mock.patch.object(gf.validate_cells, "phone_limits", lambda path=None: limits):
