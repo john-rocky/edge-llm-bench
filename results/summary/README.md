@@ -6,7 +6,7 @@ for querying, regression tracking, and leaderboard export — regenerate any
 time with `python3 scripts/build_summary.py`.
 
 - `quality.csv` — 0 GSM8K report rows (all historical schema variants normalized)
-- `device-runs.csv` — 20809 per-run device records (speed / memory / energy cells)
+- `device-runs.csv` — 20845 per-run device records (speed / memory / energy cells)
 - `history.csv` — 32 pairs of numbers of an older and a newer version, flattened from
   `results/regression-reports/*/verdicts.json`. No verdict: the rule that gave them is gone, and today's
   compares a version only with runs made before it, of which `results/raw` holds none for these pairs

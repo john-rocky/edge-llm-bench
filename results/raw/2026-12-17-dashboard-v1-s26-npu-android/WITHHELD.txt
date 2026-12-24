@@ -1,0 +1,2 @@
+# Measured in this run and not in this folder's data, one per line (runtime, model, task: why).
+litert-lm-gpu litert-community/Qwen3-0.6B short-chat: a run failed
