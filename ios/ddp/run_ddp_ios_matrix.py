@@ -80,7 +80,9 @@ class IosCell:
     def name(self) -> str:
         backend = self.opts.get("backend")
         arm = f"{self.runtime}-{backend}" if backend else self.runtime
-        return f"{arm}-ynnpack" if self.opts.get("ynnpack") == "1" else arm
+        if self.opts.get("ynnpack") == "1":
+            arm += "-ynnpack"
+        return f"{arm}-sampler-{self.opts['sampler']}" if self.opts.get("sampler") else arm
 
     @property
     def app_args(self) -> tuple:
@@ -89,6 +91,8 @@ class IosCell:
             args += ["--litert-ynnpack", "on"]
         if self.runtime == "litert-lm" and self.opts.get("output-cap"):
             args += ["--litert-output-cap", self.opts["output-cap"]]
+        if self.opts.get("sampler"):
+            args += ["--litert-sampler", self.opts["sampler"]]
         return tuple(args)
 
 

@@ -42,3 +42,42 @@ cell_opt() {
   done
   printf '%s\n' "$def"
 }
+
+plan_launches(){ # [iphone] Read cell_lines and rounds, fill at, in_round and labels in the caller.
+  # The launches in their order: a round and a row each. Rows in turns (turns=<label>, 2026-12-23): neighbouring rows with
+  # one label run forwards and then backwards, A B C, C B A: two launches a row, none of them always behind the same other
+  # one. The rest of the list runs once. With ROUNDS > 1 the whole list already runs so, and the label changes nothing.
+  local -a opts=()
+  local k last idx round n=${#cell_lines[@]}
+  if [ "$rounds" -eq 1 ]; then
+    for ((k = 0; k < n; k++)); do
+      read -r -a opts <<<"${cell_lines[$k]}"
+      # An attached phone leaves the lab's own turns alone.
+      if [ "${1:-}" = iphone ] && [ -z "$(cell_opt sampler "" "${opts[@]}")" ]; then
+        labels+=("")
+      else
+        labels+=("$(cell_opt turns "" "${opts[@]}")")
+      fi
+    done
+    for ((k = 0; k < n; k = last + 1)); do
+      last=$k
+      while [ -n "${labels[$k]}" ] && [ $((last + 1)) -lt "$n" ] && [ "${labels[$((last + 1))]}" = "${labels[$k]}" ]; do
+        last=$((last + 1))
+      done
+      for ((idx = k; idx <= last; idx++)); do at+=("$idx"); in_round+=(1); done
+      [ "$last" -gt "$k" ] || continue
+      for ((idx = last; idx >= k; idx--)); do at+=("$idx"); in_round+=(2); done
+      [ "${DRY_RUN:-0}" = 1 ] && continue
+      log "TURNS ${labels[$k]}: $((last - k + 1)) rows, forwards and then backwards"
+      echo "turns: ${labels[$k]} rows=$((last - k + 1)) launches-per-row=2 gate=off" >> "$OUT/session_provenance.txt"
+    done
+  else
+    for ((round = 1; round <= rounds; round++)); do
+      for ((k = 0; k < n; k++)); do
+        idx=$k
+        [ "$alternate" = 1 ] && [ $((round % 2)) -eq 0 ] && idx=$((n - 1 - k))
+        at+=("$idx"); in_round+=("$round")
+      done
+    done
+  fi
+}

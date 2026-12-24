@@ -3257,6 +3257,8 @@ def _sets(rows):
     for r in rows:
         sittings.setdefault((r["campaign"] or (r["timestamp"] or "")[:10], of_package(r)), []).append(r)
     def one_way(s):
+        # The top-1 control measures the cost of the file sampler. It must not enter that sampler's median.
+        s = [r for r in s if "+litert-top1" not in (r.get("harness_stamp") or "")] or s
         s = _one_chunk([r for r in s if prompt_clock.ONE_ENGINE in (r.get("harness_stamp") or "")] or s)
         # launches that count a later pass never share a median with shorter ones (two jobs of one day on Windows, two forms on a
         # phone, the anchor row on a Mac and an iPhone)

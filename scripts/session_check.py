@@ -98,7 +98,7 @@ from render_dashboard import ctx_key, same_file  # noqa: E402
 import sitting_facts  # noqa: E402
 import stored_reply  # noqa: E402
 from stored_reply import read_text  # noqa: E402
-from validate_cells import METAL_BUILD, is_release  # noqa: E402
+from validate_cells import METAL_BUILD, is_release, sampler_of  # noqa: E402
 
 ALLOW_LIST = os.path.join(ROOT, "ops", "session-check", "allow-list.tsv")
 SESSION_SCHEMA = "dashboard-job-session.v1"
@@ -1317,11 +1317,13 @@ class Check:
         # names its own arm, so the arms only a side build has are never counted for another name
         side_only = ("litert-lm-npu", "litert-lm-cpu-ynnpack", "litert-lm-cpu-xnnpack")
         tag = next((w[7:] for w in parts[3:] if w.startswith("beside=")), None)
+        pick = next((w[8:] for w in parts[3:] if w.startswith("sampler=")), None)
 
         def named(arm):
             of_build = arm != without_metal(arm)    # LiteRT-LM's Metal build: its line names it, and no other line means it
             return of_build == build and (build or arm == rt or arm.startswith(rt + "-") and arm not in side_only)
         return [(p, r) for p, r in recs if named(record_arm(r) or "")
+                and (not pick or sampler_of(r) == pick)
                 and (r.get("model") or {}).get("id") == model and r.get("task") == task
                 and (of_release(p, tag) if tag else not is_beside_capture(platform_of(r), r["runtime"], model, task, p))]
 

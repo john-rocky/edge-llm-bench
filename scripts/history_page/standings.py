@@ -27,6 +27,7 @@ import lab_pairs
 import render_leaderboard as judge
 import run_flags
 import same_way
+from validate_cells import sampler_of
 from bench_common import without_short_launches, drafter_of, launch_rows, plain_arm
 from names import version_name, PIVOT, bits_label, bits_of, file_name, model_name, model_size, own_build, repo_of, runtime_of, same_version, version_key
 from regression_watch import harness_of, headline, headline_status, prompt_of, regression_value
@@ -177,7 +178,8 @@ def build_lines(folder):
     groups = collections.defaultdict(lambda: collections.defaultdict(list))
     keyed, gone = [], []
     for r in folder.rows:
-        key = (r["platform"], r["device"], r["runtime"], repo_of(r["model_id"]), file_name(r), r["task"], own_build(r["engine_version"]), special_build(r))
+        key = (r["platform"], r["device"], r["runtime"], repo_of(r["model_id"]), file_name(r), r["task"], own_build(r["engine_version"]), special_build(r),
+               sampler_of(r) == "top1" and not drafter_of(r["runtime"]))
         if r["campaign"] not in folder.rejected:
             keyed.append((key, r))
         elif r["campaign"] in folder.withdrawn:
@@ -194,10 +196,10 @@ def build_lines(folder):
         context = r["context_tokens"] if r["task"] != "short-chat" or key in apart else ""
         groups[(*key, context)][(r["campaign"], r["engine_version"], judge.of_package(r))].append(r)
     lines, both = [], {key[:3] for key in groups if key[7]}
-    for (platform, device, arm, repo, name, task, own, special, context), sittings in groups.items():
+    for (platform, device, arm, repo, name, task, own, special, top1, context), sittings in groups.items():
         family, processor, variant = runtime_of(platform, arm)
         general = not (own or special) and (platform, device, arm) in both and "general build"
-        variant = ", ".join(filter(None, (variant, own and f"own build {own}", general)))
+        variant = ", ".join(filter(None, (variant, own and f"own build {own}", general, top1 and "top-1")))
         points = [make_point(sitting, engine, not_against_itself(rows)) for (sitting, engine, _), rows in sittings.items()]
         # a build under a label (a nightly, a side build) never stands in for a release (latest_session)
         if any(version_key(p["engine"]) for p in points):

@@ -1,0 +1,39 @@
+# Measure how much time LiteRT-LM spends drawing tokens on the Mac.
+# Each pair runs file, top1, top1, file so each sampler goes first once.
+# Run once by hand, about 85 minutes with the models ready.
+# ./bench matrix matrices/sampler-mac.cells --platform mac --campaign sampler
+
+mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat runs=4 context-tokens=2048 turns=q06-gpu-chat sampler=file
+mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat runs=4 context-tokens=2048 turns=q06-gpu-chat sampler=top1
+mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 long-context-1024-gen256 runs=4 context-tokens=2048 turns=q06-gpu-text sampler=file
+mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 long-context-1024-gen256 runs=4 context-tokens=2048 turns=q06-gpu-text sampler=top1
+mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=q06-gpu-forced sampler=file
+mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 native-benchmark-1024x256 runs=4 context-tokens=2048 turns=q06-gpu-forced sampler=top1
+
+mac litert-lm litert-community/Qwen3-1.7B short-chat runs=4 context-tokens=2048 turns=q17-gpu-chat sampler=file
+mac litert-lm litert-community/Qwen3-1.7B short-chat runs=4 context-tokens=2048 turns=q17-gpu-chat sampler=top1
+mac litert-lm litert-community/Qwen3-1.7B long-context-1024-gen256 runs=4 context-tokens=2048 turns=q17-gpu-text sampler=file
+mac litert-lm litert-community/Qwen3-1.7B long-context-1024-gen256 runs=4 context-tokens=2048 turns=q17-gpu-text sampler=top1
+mac litert-lm litert-community/Qwen3-1.7B native-benchmark-1024x256 runs=4 context-tokens=2048 turns=q17-gpu-forced sampler=file
+mac litert-lm litert-community/Qwen3-1.7B native-benchmark-1024x256 runs=4 context-tokens=2048 turns=q17-gpu-forced sampler=top1
+
+mac litert-lm litert-community/gemma-4-E2B-it-litert-lm short-chat runs=4 cooldown=60 context-tokens=2048 turns=e2b-gpu-chat sampler=file
+mac litert-lm litert-community/gemma-4-E2B-it-litert-lm short-chat runs=4 cooldown=60 context-tokens=2048 turns=e2b-gpu-chat sampler=top1
+mac litert-lm litert-community/gemma-4-E2B-it-litert-lm long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048 turns=e2b-gpu-text sampler=file
+mac litert-lm litert-community/gemma-4-E2B-it-litert-lm long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048 turns=e2b-gpu-text sampler=top1
+mac litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 turns=e2b-gpu-forced sampler=file
+mac litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 turns=e2b-gpu-forced sampler=top1
+
+mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat backend=cpu runs=4 context-tokens=2048 turns=q06-cpu-chat sampler=file
+mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat backend=cpu runs=4 context-tokens=2048 turns=q06-cpu-chat sampler=top1
+mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 long-context-1024-gen256 backend=cpu runs=4 context-tokens=2048 turns=q06-cpu-text sampler=file
+mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 long-context-1024-gen256 backend=cpu runs=4 context-tokens=2048 turns=q06-cpu-text sampler=top1
+mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 native-benchmark-1024x256 backend=cpu runs=4 cooldown=100 context-tokens=2048 turns=q06-cpu-forced sampler=file
+mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 native-benchmark-1024x256 backend=cpu runs=4 cooldown=100 context-tokens=2048 turns=q06-cpu-forced sampler=top1
+
+mac litert-lm litert-community/gemma-4-E2B-it-litert-lm short-chat backend=cpu runs=4 cooldown=60 context-tokens=2048 turns=e2b-cpu-chat sampler=file
+mac litert-lm litert-community/gemma-4-E2B-it-litert-lm short-chat backend=cpu runs=4 cooldown=60 context-tokens=2048 turns=e2b-cpu-chat sampler=top1
+mac litert-lm litert-community/gemma-4-E2B-it-litert-lm long-context-1024-gen256 backend=cpu runs=4 cooldown=60 context-tokens=2048 turns=e2b-cpu-text sampler=file
+mac litert-lm litert-community/gemma-4-E2B-it-litert-lm long-context-1024-gen256 backend=cpu runs=4 cooldown=60 context-tokens=2048 turns=e2b-cpu-text sampler=top1
+mac litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 backend=cpu runs=4 cooldown=300 context-tokens=2048 turns=e2b-cpu-forced sampler=file
+mac litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 backend=cpu runs=4 cooldown=300 context-tokens=2048 turns=e2b-cpu-forced sampler=top1

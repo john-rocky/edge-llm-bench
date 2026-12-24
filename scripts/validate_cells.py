@@ -180,7 +180,7 @@ INT_KEYS = {"runs", "context-tokens", "context-was", "max-tokens", "cooldown", "
             "ubatch", "battery-max", "threads", "threads-prompt", "cpu-threads"}
 FLAG_KEYS = {"anchor", "manual", "local", "first"}        # value must be 1
 STR_KEYS = {"exclude", "exclude-on", "file", "backend", "recipe", "thinking", "engine-counters",
-            "engine-build", "revision", "drafter", "drafter-file",
+            "engine-build", "revision", "drafter", "drafter-file", "sampler",
             # a competitor's release newer than the bench's pin, shown beside the pinned row: the cell's slot is
             # "<arm> <tag>" and takes only records stamped engineVersion=<tag>; the standing cell of the same arm
             # and model leaves those records out (docs/dashboard-cells-v1.md, "A newer release beside the pinned row")
@@ -409,6 +409,21 @@ def limit_errors(path, schedule_path=DEFAULT_SCHEDULE, limits=None, sizes=None, 
     return errors
 
 
+def sampler_of(row):
+    """The LiteRT-LM sampler named by a summary row or an Apple device record, or '' when unknown."""
+    stamp = row.get("harness_stamp") or (row.get("metrics") or {}).get("harnessStamp") or ""
+    if "+litert-top1" in stamp:
+        return "top1"
+    if "+litert-file-sampler" in stamp:
+        return "file"
+    # MediaPipeRuntime.nativeHarnessSuffix adds only the top1 override to the forced task's stamp.
+    if "+litert-one-engine" in stamp and row.get("task", "").startswith("native-benchmark-"):
+        if ((row.get("conditions") or {}).get("sampler") or "").startswith("model file") or any(
+                word.startswith("sampler=model file") for word in (row.get("run_settings") or "").split("; ")):
+            return "file"
+    return ""
+
+
 def cell_key(plat, rt, mid, task, opts):
     """The identity of a cell: two lines of one file with the same key are a duplicate cell."""
     # context-tokens is part of the cell identity: the Mac runner keys the
@@ -429,7 +444,7 @@ def cell_key(plat, rt, mid, task, opts):
             # a beside= line is another slot of the same cell (the newer release's records)
             opts.get("beside", ""),
             # a thread count that was asked for (another arm)
-            opts.get("cpu-threads", ""))
+            opts.get("cpu-threads", "")) + ((opts["sampler"],) if "sampler" in opts else ())
 
 
 # the processors of the bench's Windows PC (Core Ultra 9 386H, no second thread on any of its cores)
@@ -504,6 +519,8 @@ def parse_line(line):
                 raise ValueError(f"adapter={v!r} (want {'|'.join(sorted(ADAPTERS))})")
             if k == "regime" and v not in REGIMES:
                 raise ValueError(f"regime={v!r} (want {'|'.join(sorted(REGIMES))})")
+            if k == "sampler" and v not in ("file", "top1"):
+                raise ValueError(f"sampler={v!r} (want file|top1)")
             if k == "drafter" and v not in ("on", "off"):
                 raise ValueError(f"drafter={v!r} (want on|off)")
             if k == "engine" and v not in ENGINES:
@@ -513,6 +530,12 @@ def parse_line(line):
         else:
             raise ValueError(f"unknown option key {k!r}")
         opts[k] = v
+    if "sampler" in opts:
+        if (plat not in ("mac", "ios") or rt != "litert-lm" or opts.get("backend", "gpu") not in CPU_GPU
+                or not (task == "short-chat" or task.startswith("long-context") or NATIVE_TASK.match(task))):
+            raise ValueError("sampler= needs a Mac or iPhone LiteRT-LM text or native benchmark row on the CPU or GPU")
+        if "drafter" in opts and opts["sampler"] != "top1":
+            raise ValueError("drafter= always takes the most likely token, so sampler=file cannot run")
     return plat, rt, mid, task, opts
 
 
@@ -572,7 +595,7 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
     platforms_in_file = set()
     rests = []  # (where, model id, cool-wait) of the ios CPU text rows
     halves = {}  # {(a row without its drafter=, its other options): {on or off: where}}
-    mac_rows = []  # (line number, turns= label or None, task) of the rows a Mac runs, in order
+    apple_rows = {"mac": [], "ios": []}  # line number, turns label and task in launch order
     with open(path) as fh:
         for lineno, raw in enumerate(fh, 1):
             line = raw.split("#", 1)[0].strip()
@@ -1037,9 +1060,11 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
                                   "excluded/manual")
             if "first" in opts and (plat != "android" or opts.get("anchor") == "1"):
                 errors.append(f"{where}: first=1 is an option of android payload rows (android/bench/run_campaign.py round_order)")
-            if plat == "mac" and not opts.get("exclude") and opts.get("manual") != "1":
-                mac_rows.append((lineno, opts.get("turns"), task))
-                if "turns" in opts and opts.get("anchor") == "1":
+            if plat in apple_rows and not opts.get("exclude") and opts.get("manual") != "1":
+                # On an attached iPhone only sampler rows take turns. Lab lists use turns= across tasks.
+                label = opts.get("turns") if plat == "mac" or "sampler" in opts else None
+                apple_rows[plat].append((lineno, label, task))
+                if label and opts.get("anchor") == "1":
                     errors.append(f"{where}: the anchor cell runs once, first: no turns=")
             if "exclude-on" in opts:
                 if plat != "android":
@@ -1076,17 +1101,17 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
     errors.extend(f"{where}: drafter={half} stands alone: the same row with drafter={'off' if half == 'on' else 'on'} belongs into this file"
                   for found in halves.values() if len(found) == 1 for half, where in found.items())
     errors.extend(rest_errors(rests))
-    # turns= on the Mac: the rows of one label stand next to each other, two or more, with one task
-    blocks = [(label, list(rows)) for label, rows in groupby(mac_rows, key=lambda r: r[1]) if label]
-    for label in dict.fromkeys(label for label, _ in blocks):
-        mine = [rows for other, rows in blocks if other == label]
-        where = f"{path}:{mine[0][0][0]}"
-        if len(mine) > 1:
-            errors.append(f"{where}: the mac rows of turns={label} do not stand next to each other")
-        elif len(mine[0]) < 2:
-            errors.append(f"{where}: turns={label} stands on one mac row only: in turns with what?")
-        elif len({task for _, _, task in mine[0]}) > 1:
-            errors.append(f"{where}: the mac rows of turns={label} are not of one task")
+    for plat, launches in apple_rows.items():
+        blocks = [(label, list(rows)) for label, rows in groupby(launches, key=lambda r: r[1]) if label]
+        for label in dict.fromkeys(label for label, _ in blocks):
+            mine = [rows for other, rows in blocks if other == label]
+            where = f"{path}:{mine[0][0][0]}"
+            if len(mine) > 1:
+                errors.append(f"{where}: the {plat} rows of turns={label} do not stand next to each other")
+            elif len(mine[0]) < 2:
+                errors.append(f"{where}: turns={label} stands on one {plat} row only: in turns with what?")
+            elif len({task for _, _, task in mine[0]}) > 1:
+                errors.append(f"{where}: the {plat} rows of turns={label} are not of one task")
     if require_anchor:
         for plat in sorted(platforms_in_file - anchors_by_platform):
             errors.append(f"{path}: no anchor=1 cell for platform {plat!r} "

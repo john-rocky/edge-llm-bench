@@ -591,6 +591,7 @@ ys_args(){
   fi
   # output-cap= on a mac litert-lm row (engine | drain), with or without backend= (a GPU row names none)
   [ -n "$outcap" ] && [ "$rt" = "litert-lm" ] && extra+=(--litert-output-cap "$outcap")
+  [ -n "$sampler" ] && extra+=(--litert-sampler "$sampler")
   [ -n "$drafter" ] && extra+=(--litert-drafter "$drafter")
   case "$task" in native-benchmark-*)
     # The native benchmark runs INSTEAD of a task (yardstick resolves --task
@@ -1015,7 +1016,7 @@ run_cell(){
   local rt mid task rest coreai_copy=""
   read -r rt mid task rest <<<"$line"
   read -r -a opts <<<"${rest:-}"
-  local runs cool ctx maxtok backend ynnpack outcap drafter slug beside is_local build
+  local runs cool ctx maxtok backend ynnpack outcap drafter sampler slug beside is_local build
   # a row in turns (turns=, cmd_run) has two launches in one capture file: no gate that would move the file away
   [ -z "$(cell_opt turns "" ${opts[@]+"${opts[@]}"})" ] || local GATE_RETRY=0
   runs="$(cell_opt runs "$DEFAULT_RUNS" ${opts[@]+"${opts[@]}"})"
@@ -1027,6 +1028,7 @@ run_cell(){
   backend="$(cell_opt backend "" ${opts[@]+"${opts[@]}"})"
   ynnpack="$(cell_opt ynnpack "" ${opts[@]+"${opts[@]}"})"
   outcap="$(cell_opt output-cap "" ${opts[@]+"${opts[@]}"})"
+  sampler="$(cell_opt sampler "" ${opts[@]+"${opts[@]}"})"
   drafter="$(cell_opt drafter "" ${opts[@]+"${opts[@]}"})"   # with or without the helper model that guesses the next tokens
   build="$(cell_opt engine-build "" ${opts[@]+"${opts[@]}"})"
   # Capture file = cell identity. backend= and context-tokens= are part of it
@@ -1037,6 +1039,7 @@ run_cell(){
   slug="$(echo "${rt}_${mid}_${task}" | tr '/.' '__')"
   [ -n "$backend" ] && slug="${slug}_${backend}"
   [ "$ynnpack" = "1" ] && slug="${slug}_ynnpack"
+  [ -n "$sampler" ] && slug="${slug}_sampler-$sampler"
   [ -n "$drafter" ] && slug="${slug}_drafter-${drafter}"
   [ -n "$ctx" ] && slug="${slug}_ctx${ctx}"
   local start
@@ -1337,12 +1340,12 @@ run_cell(){
     LAST_SLUG=""
     return
   fi
-  log "CELL $rt / $mid / $task${backend:+ backend=$backend}${ctx:+ ctx=$ctx} ${build:+engine-build=$build }runs=$runs round=$round ($(date +%H:%M:%S))"
+  log "CELL $rt / $mid / $task${backend:+ backend=$backend}${sampler:+ sampler=$sampler}${ctx:+ ctx=$ctx} ${build:+engine-build=$build }runs=$runs round=$round ($(date +%H:%M:%S))"
   took=$SECONDS
   if run_capture; then
     LAST_SLUG="$slug"
   else
-    echo "FAIL $rt $mid $task${backend:+ backend=$backend}${ctx:+ ctx=$ctx} round=$round" >> "$OUT/FAILURES.txt"
+    echo "FAIL $rt $mid $task${backend:+ backend=$backend}${sampler:+ sampler=$sampler}${ctx:+ ctx=$ctx} round=$round" >> "$OUT/FAILURES.txt"
   fi
   LAST_SECS=$(( SECONDS - took ))
   post_capture_gate
@@ -1361,7 +1364,7 @@ captured(){
 # stands. The tables keep the number with the reason beside it, in no order (scripts/stored_reply.py). rt/mid/task are run_cell's.
 flag_loop(){ # <verdict>
   case "$1" in DEGENERATE*)
-    echo "GATE_FAIL $rt $mid $task verdict='$1' (the reply repeats itself — not retried, a re-run repeats it too)" \
+    echo "GATE_FAIL $rt $mid $task${sampler:+ sampler=$sampler} verdict='$1' (the reply repeats itself — not retried, a re-run repeats it too)" \
       | tee -a "$OUT/FLAGGED.txt" ;;
   esac
 }
@@ -1379,10 +1382,10 @@ post_capture_gate(){
       log "gate: $gate — quarantine + cooldown ${GATE_COOLDOWN:-180}s, re-run once"
       mv "$OUT/${slug}.jsonl" "$OUT/${slug}.jsonl.attempt1"
       sleep "${GATE_COOLDOWN:-180}"
-      run_capture || echo "FAIL $rt $mid $task${build:+ engine-build=$build} (gate retry)" >> "$OUT/FAILURES.txt"
+      run_capture || echo "FAIL $rt $mid $task${sampler:+ sampler=$sampler}${build:+ engine-build=$build} (gate retry)" >> "$OUT/FAILURES.txt"
       gate2="$(python3 "$REPO/scripts/cell_gate.py" --runs "$runs" --jsonl "$OUT/${slug}.jsonl" 2>/dev/null)" || true
       case "$gate2" in HOT*|SPREAD*|DEAD*|COLLAPSE*)
-        echo "GATE_FAIL $rt $mid $task${build:+ engine-build=$build} first='$gate' retry='$gate2' (retry kept; ⚠ downstream)" \
+        echo "GATE_FAIL $rt $mid $task${sampler:+ sampler=$sampler}${build:+ engine-build=$build} first='$gate' retry='$gate2' (retry kept; ⚠ downstream)" \
           | tee -a "$OUT/FLAGGED.txt" ;;
       esac
       gate="$gate2" ;;
@@ -1413,40 +1416,6 @@ launch_row(){ # <round> <index of the row> <index of the row that is launched ne
     esac
   done
   drop_weight_caches
-}
-
-plan_launches(){
-  # The launches in their order: a round and a row each. Rows in turns (turns=<label>, 2026-12-23): neighbouring rows with
-  # one label run forwards and then backwards, A B C, C B A: two launches a row, none of them always behind the same other
-  # one. The rest of the list runs once. With ROUNDS > 1 the whole list already runs so, and the label changes nothing.
-  local -a opts=()
-  local k last idx round n=${#cell_lines[@]}
-  if [ "$rounds" -eq 1 ]; then
-    for ((k = 0; k < n; k++)); do
-      read -r -a opts <<<"${cell_lines[$k]}"
-      labels+=("$(cell_opt turns "" "${opts[@]}")")
-    done
-    for ((k = 0; k < n; k = last + 1)); do
-      last=$k
-      while [ -n "${labels[$k]}" ] && [ $((last + 1)) -lt "$n" ] && [ "${labels[$((last + 1))]}" = "${labels[$k]}" ]; do
-        last=$((last + 1))
-      done
-      for ((idx = k; idx <= last; idx++)); do at+=("$idx"); in_round+=(1); done
-      [ "$last" -gt "$k" ] || continue
-      for ((idx = last; idx >= k; idx--)); do at+=("$idx"); in_round+=(2); done
-      [ "$DRY_RUN" = 1 ] && continue
-      log "TURNS ${labels[$k]}: $((last - k + 1)) rows, forwards and then backwards"
-      echo "turns: ${labels[$k]} rows=$((last - k + 1)) launches-per-row=2 gate=off" >> "$OUT/session_provenance.txt"
-    done
-  else
-    for ((round = 1; round <= rounds; round++)); do
-      for ((k = 0; k < n; k++)); do
-        idx=$k
-        [ "$alternate" = 1 ] && [ $((round % 2)) -eq 0 ] && idx=$((n - 1 - k))
-        at+=("$idx"); in_round+=("$round")
-      done
-    done
-  fi
 }
 
 cmd_run(){

@@ -193,7 +193,7 @@ import night_plan as night_notes  # noqa: E402
 import flat_build  # noqa: E402
 from phone_host_gate import MIN_TRANSFER, RELEASE_BY, WAIT_TOOL, host_stage, light_step, window_open  # noqa: E402
 from phone_line import pid_alive, same_pid  # noqa: E402
-from validate_cells import MAC_BESIDE_PROGRAMS, MAC_BESIDE_RUNTIMES, canonical_cell_line, measured_mac_rows  # noqa: E402
+from validate_cells import MAC_BESIDE_PROGRAMS, MAC_BESIDE_RUNTIMES, canonical_cell_line, measured_mac_rows, sampler_of  # noqa: E402
 import gap_fill  # noqa: E402
 import gone_runs  # noqa: E402
 import repeat_moved  # noqa: E402
@@ -5698,6 +5698,8 @@ def mac_capture_name(c):
         stem += "_" + opts["backend"]
     if opts.get("ynnpack") == "1":
         stem += "_ynnpack"
+    if opts.get("sampler"):
+        stem += "_sampler-" + opts["sampler"]
     if opts.get("drafter"):
         stem += "_drafter-" + opts["drafter"]
     if opts.get("context-tokens"):
@@ -5755,27 +5757,36 @@ def beside_cell_of(cells, platform, arm, model, task, source):
     return None
 
 
+def measured_cell_key(c):
+    """Beside and sampler rows of one arm, model and task each have a separate capture."""
+    line = c["line"] if c.get("base_arm") or c["opts"].get("sampler") else None
+    return c["arm"], c["model_id"], c["task"], line
+
+
 def failed_cells(rel_path, cells_file, dev, out=()):
     """[(cell, why)] of an iPhone run's cells without a record, in the app's own words (the cell's console file); a row
     that did not start (`out`), and one whose re-run the gate deferred, is not among them."""
     d = os.path.join(ROOT, rel_path)
-    rows = {(c["arm"], c["model_id"], c["task"]): c for c in load_cells(os.path.join(ROOT, cells_file))}
+    rows = {measured_cell_key(c): c for c in load_cells(os.path.join(ROOT, cells_file))}
     want, have = recorded_cells(rel_path, cells_file, dev["platform"], dev["identifier"])
     later = {g["cell"] for sub in ("app-path-android", "")
              for g in not_run.gate_lines(read_lines(os.path.join(d, sub, "GATE_DEFERRED.txt")))}
     failed = []
-    for arm, model, task, _ in sorted(want - have, key=lambda c: (rows[c[:3]]["line"], c[:3])):
-        runtime = rows[arm, model, task]["runtime"]
+    for key in sorted(want - have, key=lambda k: (rows[k]["line"], k[:3])):
+        arm, model, task, _ = key
+        runtime = rows[key]["runtime"]
+        pick = rows[key]["opts"].get("sampler")
         cell = f"{runtime} {model} {task}"
         if f"{runtime} {model}" in out or cell in later:
             continue
         said = ""
         for name in dict.fromkeys((runtime, arm)):
-            path = os.path.join(d, "console_" + re.sub(r"[/.]", "_", f"{name}_{model}_{task}") + ".txt")
+            suffix = f"_sampler-{pick}" if pick else ""
+            path = os.path.join(d, "console_" + re.sub(r"[/.]", "_", f"{name}_{model}_{task}") + suffix + ".txt")
             if os.path.exists(path):
                 with open(path, encoding="utf-8", errors="replace") as fh:
                     said = iphone_store.error_words(fh.read()) or "the app printed no error"
-        failed.append((cell, said or "not started"))
+        failed.append((cell + (f" sampler={pick}" if pick else ""), said or "not started"))
     return failed
 
 
@@ -5806,7 +5817,7 @@ def cells_wanted(cells, plat, key=None):
     """{cell: it} of a list's cells that a device was to run: the rows of the platform (`plat`, a row's first word) minus
     its excluded/manual rows and, on Android, the rows exclude-on= names for that device. The Mac skips unsupported
     beside rows."""
-    return {(c["arm"], c["model_id"], c["task"], c["line"] if c.get("base_arm") else None): c
+    return {measured_cell_key(c): c
             for c in cells if c["platform"] == plat and not c["exclude"]
             and not (plat == "android" and key and key in c["exclude_on"])
             and not (plat == "mac" and c.get("base_arm") and c["runtime"] not in MAC_BESIDE_RUNTIMES)}
@@ -5818,6 +5829,10 @@ def cells_measured(rel_path, cells_file, platform, ident, key=None, numbers=Fals
     plat = PLATFORM_TOKEN[platform]
     cells = load_cells(os.path.join(ROOT, cells_file))
     want = cells_wanted(cells, plat, key)
+    sampled = collections.defaultdict(list)
+    for k, cell in want.items():
+        if cell["opts"].get("sampler"):
+            sampled[k[:3]].append(cell)
     have = collections.Counter()
     for r in sitting_rows([rel_path]):
         if r["campaign"] == rel_path and r["device"] == ident:
@@ -5827,7 +5842,14 @@ def cells_measured(rel_path, cells_file, platform, ident, key=None, numbers=Fals
             c = beside_cell_of(cells, plat, r["runtime"], r["model_id"], r["task"], r.get("source"))
             if c is None and is_beside_capture(plat, r["runtime"], r["model_id"], r["task"], r.get("source")):
                 continue
-            have[c["arm"] if c else r["runtime"], r["model_id"], r["task"], c["line"] if c else None] += 1
+            slot = c["arm"] if c else r["runtime"], r["model_id"], r["task"]
+            if slot in sampled:
+                matches = [cell for cell in sampled[slot] if cell["opts"]["sampler"] == sampler_of(r)
+                           and (not cell["context_tokens"] or cell["context_tokens"] == r.get("context_tokens"))]
+                if len(matches) != 1:
+                    continue
+                c = matches[0]
+            have[(*slot, c["line"] if c else None)] += 1
     return want, have
 
 

@@ -517,6 +517,11 @@ class Small(unittest.TestCase):
             self.assertGreaterEqual(len({r.model for r in rows}), 2)
             self.assertEqual([r.line for r in rows if r.line not in weekly], [])  # each row is one of the week's, with its options
 
+    def test_sampler_rows(self):
+        rows = b.rows_of(Path(__file__).resolve().parents[1] / "matrices/sampler-iphone.cells", "litert-lm")
+        self.assertEqual(len({r.slug for r in rows}), 12)
+        self.assertEqual([r.warm_up()[-2:] for r in rows[:2]], [("--litert-sampler", pick) for pick in ("file", "top1")])
+
     def test_rows(self):
         with mock.patch.object(Path, "read_text", lambda self, encoding: """ios litert-lm m/1 short-chat anchor=1
 ios litert-lm m/1 short-chat backend=cpu cool-wait=5

@@ -34,13 +34,13 @@ import names  # noqa: E402
 import rows as stored_rows  # noqa: E402
 import run_flags  # noqa: E402
 import standings  # noqa: E402
-from bench_common import get_records, left_out_here, left_out_records  # noqa: E402
+from bench_common import drafter_of, get_records, left_out_here, left_out_records  # noqa: E402
 from cloud_week import settings as cloud_settings  # noqa: E402
 from reasons import reason_text  # noqa: E402
 from dashboard_plan import cells_key, plan_entries, turn_began  # noqa: E402
 from records import SPEED_TASK  # noqa: E402
 from render_dashboard import arm_of, ctx_key, same_file, withdrawn_words  # noqa: E402
-from validate_cells import parse_exclude_on, parse_line  # noqa: E402
+from validate_cells import parse_exclude_on, parse_line, sampler_of  # noqa: E402
 from words import day, number, plural, task_words  # noqa: E402
 
 WHOLE = 4      # so many rows are told in full
@@ -52,19 +52,22 @@ class Row:
     """A device, a runtime, a model file, a task and a context size: one number of a table. runs = its rows of the summary (none
     when nobody measured it), lists = where the scheduled lists name it."""
 
-    def __init__(self, platform, device, arm, model_id, file, task, context, shown_device):
+    def __init__(self, platform, device, arm, model_id, file, task, context, shown_device, top1=False):
         self.platform, self.device, self.arm, self.model_id = platform, device, arm, model_id
         self.file, self.task, self.context = file, task, context
         self.runs, self.lists = [], []
         self.runtime, self.processor, self.variant = names.runtime_of(platform, arm)
+        self.top1 = top1
+        if top1:
+            self.variant = ", ".join(filter(None, (self.variant, "top1")))
         self.model = names.model_name(model_id)
         self.shown_device = shown_device
-        parts = [self.shown_device, arm, model_id, file, task, f"ctx{context}" if context else ""]
+        parts = [self.shown_device, arm, model_id, file, task, f"ctx{context}" if context else "", "sampler=top1" if top1 else ""]
         self.name = " ".join(p for p in parts if p)
 
     def fields(self, keys):
         """What the words are held against: {kind: the names of that kind}"""
-        return {"device": [self.shown_device, self.device, *keys.get(self.device, ())], "runtime": [self.arm, self.runtime, self.processor],
+        return {"device": [self.shown_device, self.device, *keys.get(self.device, ())], "runtime": [self.arm, self.runtime, self.processor] + (["top1"] if self.top1 else []),
                 "model": [self.model, self.model_id, self.file], "task": [self.task, f"ctx{self.context}", self.platform]}
 
 
@@ -172,6 +175,7 @@ def fits(line, row):
     _, platform, arm, model_id, task, opts = line
     context = ctx_key(opts.get("context-tokens"))
     return ((platform, arm, model_id, task) == (row.platform, row.arm, row.model_id, row.task)
+            and (opts.get("sampler") == "top1") == row.top1
             and context in ("", row.context) and (not row.runs or same_file(platform, model_id, opts.get("file"), row.runs[0]["model_file"]))
             and (bool(row.runs) or os.path.basename(opts.get("file") or "") == row.file))
 
@@ -185,9 +189,11 @@ def load(root, lists):
                 continue
             key = (run["platform"], run["device"], run["runtime"], run["model_id"], stored_rows.short_file(run), run["task"],
                    ctx_key(run["context_tokens"]))
-            if key not in table:
-                table[key] = Row(*key, lists.device_name(run["device"]))
-            table[key].runs.append(run)
+            top1 = sampler_of(run) == "top1" and not drafter_of(run["runtime"])
+            slot = (*key, top1)
+            if slot not in table:
+                table[slot] = Row(*key, lists.device_name(run["device"]), top1)
+            table[slot].runs.append(run)
     by_line = {}
     for row in table.values():
         by_line.setdefault((row.device, row.arm, row.model_id, row.task), []).append(row)
@@ -200,7 +206,7 @@ def load(root, lists):
             found = [max(found, key=lambda row: max((run["timestamp"] for run in row.runs), default=""))]
         if not found:
             found = [Row(platform, device, arm, model_id, os.path.basename(opts.get("file") or ""), task,
-                         ctx_key(opts.get("context-tokens")), lists.device_name(device))]
+                         ctx_key(opts.get("context-tokens")), lists.device_name(device), opts.get("sampler") == "top1")]
             same += found
             table[id(found[0])] = found[0]
         for row in found:
@@ -507,6 +513,9 @@ def now_line(row, lists):
         path, number = next(iter(lists.others(row)), (None, None))
     cloud = re.search(r"\(DDP ([^)]*)\)$", row.device)
     take = f"sed -n {number}p {path} > {ROW_FILE}\n" if path else ""
+    if path and any(n == number and o.get("sampler") and o.get("turns") for n, *_, o in lists.lines(path)):
+        # A single launch has no partner to take turns with.
+        take = f"sed -n '{number}s/[[:space:]]turns=[^[:space:]]*//p' {path} > {ROW_FILE}\n"
     if row.platform == "windows":
         return take + "windows/README.md has the steps: a Windows row runs over SSH"
     if not path or cloud and row.platform != "android":

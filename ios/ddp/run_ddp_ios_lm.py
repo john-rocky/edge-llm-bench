@@ -335,9 +335,11 @@ def yardstick_args(model_id: str, task: str, runs: int, context_tokens, backend,
     return args + ([flag, backend] if flag and backend else [])
 
 
-def console_name(model_id: str, task: str, runtime: str = RUNTIME) -> str:
-    """scripts/bench_matrix_iphone.sh: console_$(echo "${rt}_${mid}_${task}" | tr '/.' '__').txt"""
-    return "console_" + re.sub(r"[/.]", "_", f"{runtime}_{model_id}_{task}") + ".txt"
+def console_name(model_id: str, task: str, runtime: str = RUNTIME, app_args=()) -> str:
+    """Use the attached phone runner's name for each sampler."""
+    suffix = next((f"_sampler-{v}" for k, v in zip(app_args, app_args[1:])
+                   if k == "--litert-sampler" and v in ("file", "top1")), "")
+    return "console_" + re.sub(r"[/.]", "_", f"{runtime}_{model_id}_{task}") + suffix + ".txt"
 
 
 def timeout_minutes(text: str) -> int:
@@ -448,7 +450,7 @@ def plan(args) -> dict:
             "push": [{"source": m["url"], "dest": f"{bundle}:{m['dest']}"} for m in model_list] + extra_push
                     + [{"source": str(args_file), "dest": f"{bundle}:{ARGS_DEST}"}],
             "pull": [f"{bundle}:{p}" for p in PULL],
-            "consoleName": console_name(args.model_id, args.task, runtime)}
+            "consoleName": console_name(args.model_id, args.task, runtime, args.app_arg or ())}
 
 
 def submit_command(p: dict) -> list:

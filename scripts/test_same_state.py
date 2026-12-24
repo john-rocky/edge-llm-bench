@@ -408,6 +408,57 @@ class SameState(unittest.TestCase):
         self.assertIn("tokens drawn at random", board.order_words("mac", LONG, bad, other))
         self.assertIn("tokens drawn at temperature 0.8", board.unlike_marks("mac", LONG, {0: bad, 1: other})[0])
 
+    def test_sampler_lists(self):
+        import dashboard_job
+        import validate_cells
+
+        widths, runs = board.widths, []
+        for plat, runner, pairs in (("mac", "mac", 15), ("ios", "iphone", 9)):
+            path = ROOT / "matrices" / f"sampler-{runner}.cells"
+            cells = render_dashboard.load_cells(path)
+            self.assertEqual(len(cells), pairs * 2)
+            self.assertEqual(len({c["opts"]["turns"] for c in cells}), pairs)
+            for a, b in zip(cells[::2], cells[1::2]):
+                self.assertEqual((a["opts"]["sampler"], b["opts"]["sampler"]), ("file", "top1"))
+                self.assertEqual(dict(a, opts=dict(a["opts"], sampler="top1"), line=b["line"]), b)
+                task, arm, mid = a["task"], a["arm"], a["model_id"]
+                file = validate_cells.catalog_file(mid)
+                self.assertTrue(file)
+                for i, c in enumerate((a, b, b, a)):
+                    top = c["opts"]["sampler"] == "top1"
+                    # The forced task on one engine stamps only the override. Text tasks stamp both choices.
+                    stamp = "app" + ("+litert-one-engine" if task == NATIVE else "")
+                    stamp += "+litert-top1" if top else "" if task == NATIVE else "+litert-file-sampler"
+                    for j in range(int(c["opts"]["runs"])):
+                        runs.append(row(plat, arm, task, j == 0, 108 if top else 100, i * 4 + j, model_id=mid,
+                                        model_file=file, context_tokens=c["opts"]["context-tokens"], harness_stamp=stamp,
+                                        prompt_tokens="20" if task == SHORT else "1024", ttft_ms="200" if task == SHORT else "10260",
+                                        run_settings="sampler=greedy" if top else "sampler=model file: top-k 20, temperature 0.6"))
+            for pick in ("file", "top1"):
+                half = [r for r in runs if r["platform"] == plat and validate_cells.sampler_of(r) == pick]
+                self.assertFalse(list(widths.sampler_moves(half)))
+                with patch.object(dashboard_job, "sitting_rows", return_value=half):
+                    self.assertEqual(dashboard_job.cells_with_records(half[0]["campaign"], str(path), runner, half[0]["device"]),
+                                     (2 * pairs, pairs))
+
+        with tempfile.TemporaryDirectory() as folder:
+            path = pathlib.Path(folder) / "widths.tsv"
+            widths.write_group(path, runs, widths.lines(), frozenset())
+            lines = [r for r in widths._read(path) if r["how_counted"] == "two samplers"]
+            expected = {(device, processor, task, number): files
+                        for device, processor, files in (("FIXTURE-MAC", "CPU", 2), ("FIXTURE-MAC", "GPU", 3), ("FIXTURE-IOS", "GPU", 3))
+                        for task in (SHORT, LONG, NATIVE) for metric, number in widths.NUMBER.items()
+                        if task != SHORT or metric != "prefill_tps"}  # too few prompt tokens to compare
+            self.assertEqual(len(lines), len(expected))
+            self.assertEqual({(r["measured_on"], r["processor"], r["task"], r["number"]): int(r["sets"]) for r in lines}, expected)
+            one = cell("mac", "litert-lm", [100] * 3, LONG, harness_stamp="app+litert-file-sampler")
+            other = cell("mac", "llama.cpp", [112] * 3, LONG, **PURE)
+            with patch.object(widths, "sampler_lines", return_value={}):
+                self.assertEqual(board.order("mac", LONG, one, other)[0], 1)
+            with patch.object(widths, "sampler_lines", return_value=widths.sampler_lines(path)):
+                self.assertEqual(widths.sampler_line("mac", "FIXTURE-MAC", "litert-lm", "decode_tps", LONG), 8)
+                self.assertIsNone(board.order("mac", LONG, one, other))
+
     def test_the_sampler_line_comes_from_one_program_run_both_ways_in_turn(self):
         widths = board.widths
         runs = [row("mac", "litert-lm", LONG, cold, 100 if file else 108, 2 * i + int(not cold), **FOUR,

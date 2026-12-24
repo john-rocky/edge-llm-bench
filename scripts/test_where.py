@@ -12,6 +12,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -106,6 +107,17 @@ class Where(unittest.TestCase):
         return "\n".join(re.sub(r"^ {12}", "", x) for x in re.search(rf"^  {label} +(.*(?:\n {{12}}.*)*)", text, re.M).group(1).split("\n"))
 
     CHAT = ("Tiny-1B", "Phone One", "litert-lm-cpu", "short-chat")
+
+    def test_two_samplers(self):
+        path = self.root / "matrices/sampler.cells"
+        path.write_text("".join(f"mac litert-lm acme/Tiny-1B short-chat turns=chat sampler={pick}\n" for pick in ("file", "top1")))
+        for stamp in ("+litert-file-sampler", "+litert-top1"):
+            self.measured("sampler-mac", "2026-12-23", [100, 101, 102], device="D-1", runtime="litert-lm", platform="mac",
+                          harness_stamp="app" + stamp)
+        now = self.line("Now", "Desk", "Tiny-1B", "top1")
+        self.assertIn("matrices/sampler.cells", now)
+        text = subprocess.check_output(shlex.split(now.split(" > ")[0]), cwd=self.root, text=True)
+        self.assertEqual(text, "mac litert-lm acme/Tiny-1B short-chat sampler=top1\n")
 
     def test_a_small_clone(self):
         """docs/cloud-week.md leaves out results/, the README results/raw/. Each command that is printed, typed as it stands, brings what is missing."""

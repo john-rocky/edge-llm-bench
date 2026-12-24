@@ -969,6 +969,13 @@ def check_native(tmp, archive, template):
     argv = mat.session_argv(task_cell, mat.pathlib.Path(archive), ns)
     ok("--app-arg=--cool-wait" in argv and "--app-arg=--native-cool-wait" not in argv,
        f"session_argv: a task row keeps --cool-wait ({argv})")
+    for pick in ("file", "top1"):
+        cell = mat.IosCell("litert-lm", mid, NATIVE_TASK, {"sampler": pick}, ())
+        argv = mat.session_argv(cell, mat.pathlib.Path(archive), ns)
+        log = mat.run_ddp_ios_lm.console_name(mid, NATIVE_TASK, cell.runtime, cell.app_args)
+        ok(cell.name.endswith("-sampler-" + pick) and log.endswith("_sampler-" + pick + ".txt")
+           and argv[argv.index("--app-arg=--litert-sampler") + 1] == "--app-arg=" + pick,
+           f"the iPhone matrix names and passes sampler={pick}")
     # output-cap= forwarding + MediaPipeRuntime single-turn parity defaults
     cap_cells = os.path.join(tmp, "outcap.cells")
     write(cap_cells, f"ios litert-lm {mid} short-chat backend=gpu output-cap=drain runs=2\n")

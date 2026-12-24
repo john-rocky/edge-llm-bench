@@ -5858,6 +5858,42 @@ class HistoryPage(unittest.TestCase):
         with open(os.path.join(self.results.path, "raw", sitting, name), "w") as fh:
             fh.write("".join(line + "\n" for line in lines))
 
+    def test_sampler_rows_keep_their_own_records_and_commands(self):
+        name = "sampler-mac"
+        folder = Path(self.results.path, "raw", name)
+        folder.mkdir()
+        path = "matrices/sampler-mac.cells"
+        self.note(name, "session_provenance.txt", f"cells: {path}")
+        cells = records.list_lines(os.path.join(records.ROOT, path))[:2]
+        self.note(name, "FAILURES.txt", f"FAIL litert-lm {cells[0]['model_id']} short-chat sampler=top1 rc=137")
+        for i, c in enumerate(cells + cells[::-1]):
+            pick = c["opts"]["sampler"]
+            top = pick == "top1"
+            with (folder / f"{pick}.jsonl").open("a") as out:
+                for j in range(4):
+                    r = self.results.record("litert-lm", "v0.21.0", 120 if top else 100, 1000, f"2026-12-23T01:0{i}:0{j}Z",
+                                            task=c["task"], cold=j == 0, source=(c["model_id"], FILES["litert-lm"][1]),
+                                            stamp="app+litert-top1" if top else "app+litert-file-sampler",
+                                            sampler="greedy" if top else "model file: top-k 20, temperature 0.6")
+                    r["device"] = dict(modelIdentifier="Mac16,9", systemName="macOS", systemVersion="27")
+                    print(json.dumps(r), file=out)
+        read = records.read(self.results.path)
+        self.assertEqual(len(read.rows), 16)
+        self.assertEqual(judge.arm_row(read.rows)["warm"], 100)
+        lines = standings.build_lines(read)
+        self.assertEqual(len(lines), 2)
+        for line in lines:
+            point = line["current"]
+            pick = "top1" if point["decode_tps"] == 120 else "file"
+            self.assertEqual({records.sampler_of(r) for r in point["rows"]}, {pick})
+            here = {(name, line["arm"], point["model_id"], line["task"]): set(map(news._what_ran, point["rows"]))}
+            self.assertEqual(news._failed(read, line, point, here)[0], int(pick == "top1"))
+            self.assertIn(f"sampler={pick}", news.list_row(read, line, point)["row"])
+            self.assertIn(f"sampler={pick}", page_module.command_block({"folder": read}, point))
+        read.planned[name] = cells
+        read.rows = [r for r in read.rows if records.sampler_of(r) == "file"]
+        self.assertIn("sampler=top1", news._vanished(read, name)[0][-1])
+
     def test_a_row_shows_its_own_line_of_the_list(self):
         """Two files of one model, and one file with two context sizes: the line of the other row would measure something else."""
         head, made = "android litert-lm litert-community/Tiny-1B native-benchmark-1024x256 backend=gpu", []

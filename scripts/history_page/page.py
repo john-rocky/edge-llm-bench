@@ -1441,7 +1441,7 @@ def command_block(data, p):
     where it runs as it stands: the list lies in this checkout, and the device is one that can hang on the reader's computer."""
     commands = [r["_command"] for r in p["rows"] if r["_command"]]
     listed = [c for c in data["folder"].commands.get(p["sitting"], []) if c["arm"] == p["arm"] and c["model_id"] == p["model_id"]
-              and c["task"] == p["task"] and os.path.basename(c["opts"].get("file", p["file"])) == os.path.basename(p["file"])]
+              and c["task"] == p["task"] and records.matches_sampler(c, p) and os.path.basename(c["opts"].get("file", p["file"])) == os.path.basename(p["file"])]
     listed.sort(key=lambda c: c["opts"].get("context-tokens") != p["rows"][-1]["context_tokens"])
     out = ""
     if commands:

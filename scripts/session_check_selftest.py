@@ -2052,6 +2052,15 @@ def main():
         ok(r["verdict"] == "HOLD" and rule in rules(r) and clean(r, {rule}, pin=rule in PIN_RULES),
            f"{rule}: HOLD ({sorted(rules(r))})")
         ok(rc == 1, f"{rule}: exit 1")
+    from session_check import Check
+    model = "litert-community/Qwen3-1.7B"
+    records = cell("litert-lm", model, LITERT_MAC, n=2)
+    for record, stamp in zip(records, ("+litert-file-sampler", "+litert-top1")):
+        record["metrics"]["harnessStamp"] = "app" + stamp
+    runs = [("a.jsonl", records[0]), ("b.jsonl", records[1])]
+    ok(Check.row_records(f"FAIL litert-lm {model} short-chat sampler=top1 round=1", runs) == runs[1:],
+       "A failed top-1 launch cannot count the file sampler's records.")
+
     aa = anchor_dir(raw, "2099-03-01-dashboard-v1-m4max-anchor-mac")
     pp = payload_dir(raw, "2099-03-01-dashboard-v1-m4max-mac", os.path.basename(aa))
     with open(os.path.join(pp, "FAILURES.txt"), "w") as fh:

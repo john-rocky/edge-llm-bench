@@ -164,11 +164,19 @@ pull_new(){ # records (*.json) + endurance turn sidecars (*.turns.ndjson, next t
 cell_files(){ # <runtime> <model-id> <task> -> matching device-jsonl paths, sorted
   # the Core AI stock arm's records stamp core-ai-ane, which names their files (ResultStore)
   case "$1/$2" in core-ai/core-ai/*-stock-ctx*) set -- core-ai-ane "$2" "$3" ;; esac
-  RT="$1" MID="$2" TASK="$3" OUT="$OUT" python3 - <<'PY'
-import glob, os
+  RT="$1" MID="$2" TASK="$3" OUT="$OUT" PICK="$sampler" python3 - "$REPO/scripts" <<'PY'
+import glob, json, os, sys
+pick = os.environ["PICK"]
+if pick:
+    sys.path.insert(0, sys.argv[1])
+    from validate_cells import sampler_of
 pat = (os.environ["RT"] + "_" + os.environ["MID"].replace("/", "_")
        + "_" + os.environ["TASK"] + "_*.json")
 for f in sorted(glob.glob(os.path.join(os.environ["OUT"], "device-jsonl", pat))):
+    if pick:
+        with open(f) as fh:
+            if sampler_of(json.load(fh)) != pick:
+                continue
     print(f)
 PY
 }
@@ -209,9 +217,15 @@ launch_app(){ # <command of one launch>: ended when the app has begun nothing in
   fi
 }
 
+console_path(){ # <runtime> <model-id> <task>
+  local stem="${1}_${2}_${3}"
+  printf '%s/console_%s%s.txt\n' "$OUT" "${stem//[\/.]/_}" "${sampler:+_sampler-$sampler}"
+}
+
 run_cell(){ # <runtime> <model-id> <task> <runs> [extra launch args...]
   local rt="$1" mid="$2" task="$3" runs="$4"; shift 4
-  local logf="$OUT/console_$(echo "${rt}_${mid}_${task}" | tr '/.' '__').txt"
+  local logf; logf="$(console_path "$rt" "$mid" "$task")"
+  if [ "${DRY_RUN:-0}" = 1 ] && [ -n "$sampler" ]; then echo "DRY-RUN console: $logf" >&3; fi
   local quiet0; quiet0="$(count_lines YARDSTICK_SILENT "$logf")"
   log "CELL $rt / $mid / $task runs=$runs $* ($(clock_hms))"
   local rc=0
@@ -235,7 +249,7 @@ launch_refused(){ # <runtime> <model-id> <task> -> 0 when the cell's launch was 
   # The device-side reasons a launch fails without the app running: the trusted USB
   # session gone (error 4016, seen 2026-09-09 06:42 — 13 cells then cycled through
   # their cooldowns for 47 min), a locked phone, a device no longer listed.
-  local logf="$OUT/console_$(echo "${1}_${2}_${3}" | tr '/.' '__').txt"
+  local logf; logf="$(console_path "$1" "$2" "$3")"
   [ -f "$logf" ] || return 1
   tail -40 "$logf" | grep -qE "CoreDeviceError error 4016|not able to fulfill the requested usage assertion|could not be, unlocked|specified device was not found|Device is not connected"
 }
@@ -285,7 +299,7 @@ native_cell(){ # <runtime> <model-id> <task> <runs> [extra launch args...] — o
   done
   local console_rt="$arm"
   [ "$rt" = core-ai ] && console_rt="$rt"
-  local logf="$OUT/console_$(echo "${console_rt}_${mid}_${task}" | tr '/.' '__').txt"
+  local logf; logf="$(console_path "$console_rt" "$mid" "$task")"
   local ok0 fatal0 t0 t1 ok fatal quiet0
   quiet0="$(count_lines YARDSTICK_SILENT "$logf")"
   ok0="$(count_lines YARDSTICK_NATIVE_OK "$logf")"; fatal0="$(count_lines YARDSTICK_FATAL "$logf")"
@@ -444,8 +458,14 @@ cmd_run(){
       | tee -a "$OUT/session_provenance.txt"
   fi
   # cells_for prints anchors first and logs CELL_SKIP lines to stderr.
-  while read -r rt mid task rest; do
-    ci=$(( ci + 1 ))
+  local -a cell_lines=() at=() in_round=() labels=()
+  local rounds=1 sampler
+  while IFS= read -r line; do cell_lines+=("$line"); done < <(cells_for ios "$cells_file" 2> >(tee -a "$OUT/SKIPPED.txt" >&2))
+  plan_launches iphone
+  ALL_CELLS=()
+  for ci in "${at[@]}"; do ALL_CELLS+=("${cell_lines[$ci]}"); done
+  for ((ci = 0; ci < ${#ALL_CELLS[@]}; ci++)); do
+    read -r rt mid task rest <<<"${ALL_CELLS[$ci]}"
     read -r -a opts <<<"${rest:-}"
     local runs cool ctx maxtok comparison_start
     comparison_start="$(cell_opt start "" ${opts[@]+"${opts[@]}"})"
@@ -459,6 +479,8 @@ cmd_run(){
     [ -n "$ctx" ] && extra+=(--context-tokens "$ctx")
     [ -n "$maxtok" ] && extra+=(--max-tokens "$maxtok")
     [ -n "$counters" ] && extra+=(--litert-engine-counters "$counters")
+    sampler="$(cell_opt sampler "" ${opts[@]+"${opts[@]}"})"
+    [ -n "$sampler" ] && extra+=(--litert-sampler "$sampler")
     local outcap
     outcap="$(cell_opt output-cap "" ${opts[@]+"${opts[@]}"})"   # litert-lm: engine|drain (MediaPipeRuntime.engineOutputCap)
     [ -n "$outcap" ] && [ "$rt" = litert-lm ] && extra+=(--litert-output-cap "$outcap")
@@ -541,9 +563,13 @@ cmd_run(){
       refused=0
     fi
     if [[ "$verdict" == HOT* || "$verdict" == SPREAD* || "$verdict" == DEAD* || "$verdict" == COLLAPSE* || "$verdict" == GATE_ERROR* ]]; then
-      # A comparison keeps all starts. Quarantining this file would also remove earlier rounds.
       if [ -n "$comparison_start" ]; then
+        # A comparison keeps all starts. Quarantining this file would also remove earlier rounds.
         echo "GATE_FAIL $rt $mid $task verdict='$verdict' (kept in turns)" | tee -a "$OUT/FLAGGED.txt"
+        continue
+      elif [ -n "${labels[${at[$ci]}]}" ]; then
+        # A retry would break the order and could take an earlier launch away with it.
+        echo "no gate retry $rt $mid $task sampler=$sampler verdict=$verdict" | tee -a "$OUT/FLAGGED.txt"
         continue
       fi
       if [ -n "$GATE_DEADLINE" ] && [ "$(cell_opt anchor "" ${opts[@]+"${opts[@]}"})" != 1 ]; then
@@ -569,16 +595,16 @@ cmd_run(){
       echo "pulled=$pulled verdict=$verdict"
       case "$verdict" in *serious*|*critical*) serious_wait="$SERIOUS_COOLDOWN" ;; esac
       [[ "$verdict" == HOT* || "$verdict" == SPREAD* || "$verdict" == DEAD* || "$verdict" == COLLAPSE* || "$verdict" == GATE_ERROR* ]] \
-        && echo "GATE_FAIL $rt $mid $task retry='$verdict' (retry kept; flagged capture in device-jsonl-flagged/)" \
+        && echo "GATE_FAIL $rt $mid $task${sampler:+ sampler=$sampler} retry='$verdict' (retry kept; flagged capture in device-jsonl-flagged/)" \
         | tee -a "$OUT/FLAGGED.txt"
     fi
     if [[ "$verdict" == DEGENERATE* ]]; then
       # A re-run repeats a reply that repeats itself: flag, keep, never retry. The tables keep the number with the reason
       # beside it, in no order (stored_reply.py).
-      echo "GATE_FAIL $rt $mid $task verdict='$verdict' (the reply repeats itself — not retried, a re-run repeats it too)" \
+      echo "GATE_FAIL $rt $mid $task${sampler:+ sampler=$sampler} verdict='$verdict' (the reply repeats itself — not retried, a re-run repeats it too)" \
         | tee -a "$OUT/FLAGGED.txt"
     fi
-  done < <(cells_for ios "$cells_file" 2> >(tee -a "$OUT/SKIPPED.txt" >&2))
+  done
   [ "${DRY_RUN:-0}" = 1 ] && printf 'DRY-RUN clock at the end of the cells: %s\n' "$(clock_hms)" >&3
   cmd_pull
   cmd_report
@@ -602,13 +628,17 @@ cmd_pull(){
 
 cmd_report(){
   export OUT
-  light "iPhone results report" python3 - <<'PY'
-import json, glob, os, statistics, collections
+  light "iPhone results report" python3 - "$REPO/scripts" <<'PY'
+import json, glob, os, statistics, collections, sys
+sys.path.insert(0, sys.argv[1])
+from validate_cells import sampler_of
 out = os.environ["OUT"]
+samplers = glob.glob(os.path.join(out, "console_*_sampler-*.txt"))
 cells = collections.defaultdict(list)
 for f in sorted(glob.glob(os.path.join(out, "device-jsonl", "*.json"))):
     d = json.load(open(f))
-    key = (d["runtime"], d["model"]["id"], d["task"])
+    pick = sampler_of(d) if samplers else ""
+    key = (d["runtime"] + (f" sampler={pick}" if pick else ""), d["model"]["id"], d["task"])
     cells[key].append(d)
 lines = ["| runtime | model | task | cold (run1) | warm (med r2-4) | n | thermal |",
          "|---|---|---|---|---|---|---|"]

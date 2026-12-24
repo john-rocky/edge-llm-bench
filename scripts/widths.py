@@ -42,6 +42,7 @@ import statistics
 import sys
 
 import published_devices
+from validate_cells import sampler_of
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WIDTHS_TSV = os.path.join(ROOT, "methodology", "widths.tsv")
@@ -357,14 +358,15 @@ def sampler_moves(rows, without=frozenset()):
     groups = collections.defaultdict(lambda: ([], []))
     for r in rows:
         stamp, arm, plat = r.get("harness_stamp") or "", r["runtime"], r["platform"]
-        if not arm.startswith("litert-lm") or not ("+litert-file-sampler" in stamp or "+litert-top1" in stamp):
+        if not arm.startswith("litert-lm") or not (pick := sampler_of(r)):
             continue
         name = os.path.basename(r["campaign"])
         if without & {(name, "*"), (name, arm), (name, board.place(plat, arm))}:
             continue
-        alike = dict(r, run_settings=_settings(r, both=True), harness_stamp=stamp.replace("+litert-top1", "+litert-file-sampler"))
+        # The forced task records the file setting without a sampler suffix. Keep every other part of the stamp.
+        alike = dict(r, run_settings=_settings(r, both=True), harness_stamp=stamp.replace("+litert-top1", "").replace("+litert-file-sampler", ""))
         file, top = groups[tuple(alike.get(k) for k in (*SET, *WAY))]
-        (top if "+litert-top1" in stamp else file).append(r)
+        (top if pick == "top1" else file).append(r)
     for file, top in groups.values():
         if not file or not top:
             continue

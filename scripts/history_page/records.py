@@ -22,7 +22,7 @@ import list_copy  # noqa: E402
 import measured_files  # noqa: E402
 import run_flags  # noqa: E402
 from render_dashboard import arm_of, load_admission, withdrawn_words  # noqa: E402
-from validate_cells import parse_exclude_on, parse_line, stamped_release  # noqa: E402
+from validate_cells import parse_exclude_on, parse_line, sampler_of, stamped_release  # noqa: E402
 
 # the tasks that measure decode and prompt speed; speech, image and energy tasks have their own reports
 SPEED_TASK = re.compile(r"^(short-chat|long-context(-.+)?|native-benchmark-\d+x\d+)$")
@@ -248,19 +248,33 @@ def _read_notes(folder, name):
                 continue
             backend = re.search(r"\bbackend=(\S+)", line)
             code, context = re.search(r"\brc=(-?\d+)", line), re.search(r"\b(?:ctx|context-tokens)=(\d+)", line)
+            pick = next((w[8:] for w in words[3:] if w.startswith("sampler=")), "")
             failures[(_with_backend(words[0], backend), words[1], file_of(line), words[2], code.group(1) if code else "", beside_of(line),
-                      _stopped(line, code and int(code.group(1))), context.group(1) if context else "")] += 1
-        for (arm, model_id, file, task, code, beside, why, context), times in failures.items():
+                      _stopped(line, code and int(code.group(1))), context.group(1) if context else "", pick)] += 1
+        for (arm, model_id, file, task, code, beside, why, context, pick), times in failures.items():
             folder.failed.append({"sitting": name, "arm": arm, "model_id": model_id, "file": file, "task": task,
-                                  "code": code, "times": times, "beside": beside, "why": why, "context": context})
+                                  "code": code, "times": times, "beside": beside, "why": why, "context": context, **({"sampler": pick} if pick else {})})
     session = folder.sessions.get(name, {})
     listed = session.get("list")
     cells = session.get("cells") or (listed.get("file") if isinstance(listed, dict) else None)
+    # A matrix run by hand has no SESSION.json. Its runner names the list in the provenance file.
+    manual = not cells and not session
+    if manual:
+        cells = next((line[7:] for line in _lines(os.path.join(base, "session_provenance.txt")) if line.startswith("cells: ")), None)
     if isinstance(cells, str) and re.fullmatch(r"[\w./-]+\.cells", cells) and ".." not in cells:
         copy = os.path.join(base, "list.cells")   # the list as it was run; the one of the checkout may be newer
         own = os.path.isfile(copy)
-        folder.copied.update([name] if own else [])
         shown = os.path.basename(cells) if os.path.isabs(cells) else cells      # a place on somebody's computer is not for a page
+        if manual:
+            rows = _cells(copy if own else os.path.join(ROOT, cells), shown)
+            if not any(c["opts"].get("sampler") for c in rows):
+                return
+            folder.commands[name] = rows
+            folder.planned[name] = [c for c in rows if not c["opts"].get("manual")]
+            if own:
+                folder.copied.add(name)
+            return
+        folder.copied.update([name] if own else [])
         previous = _weekly_lists()
         if not own and previous.get("sessions", {}).get(name) == cells:
             folder.commands[name] = _cells(("weekly", cells), shown, previous["lists"][cells])
@@ -311,6 +325,12 @@ def _parse(text):
         if platform not in PLATFORMS:
             raise
         return platform, runtime, model_id, task, dict(option.split("=", 1) for option in more)
+
+
+def matches_sampler(cell, point):
+    """Match the list option to the program's stamp, even when the file itself specifies greedy decoding."""
+    pick = cell["opts"].get("sampler")
+    return not pick or all(sampler_of(r) == pick for r in point["rows"])
 
 
 def row_of(text):

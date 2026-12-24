@@ -113,6 +113,40 @@ else:
 
 
 class TaskBackend(unittest.TestCase):
+    def test_sampler_turns(self):
+        import dashboard_job
+        import validate_cells
+
+        for bad in ("ios llama.cpp org/m short-chat", "android litert-lm org/m short-chat backend=gpu",
+                    "mac litert-lm org/m short-chat backend=npu", "mac litert-lm org/m endurance-chat-10m"):
+            with self.assertRaisesRegex(ValueError, "sampler="):
+                validate_cells.parse_line(bad + " sampler=top1")
+        with self.assertRaisesRegex(ValueError, "sampler="):
+            validate_cells.parse_line("ios litert-lm org/m short-chat sampler=random")
+        with tempfile.TemporaryDirectory() as temp:
+            matrix, plan = Path(temp) / "test.cells", Path(temp) / "plan.tsv"
+            plan.write_text("litert-lm org/m short-chat\t60\tHOT serious\n")
+            env = dict(os.environ, BENCH_UDID="fixture", CAMPAIGN="fixture", TMPDIR=temp, ROUNDS="1",
+                       DRY_RUN="1", DRY_RUN_PLAN=str(plan), BENCH_GATE_DEADLINE="", CATALOG_JSON="")
+            for runner, plat in (("iphone", "ios"), ("mac", "mac")):
+                head = f"{plat} litert-lm org/m short-chat context-tokens=2048 turns=chat"
+                matrix.write_text("".join(f"{head} sampler={pick}\n" for pick in ("file", "top1")))
+                cmd = ["bash", str(SCRIPTS / f"bench_matrix_{runner}.sh"), "run", str(matrix)]
+                result = subprocess.run(cmd + (["--dry-run"] if plat == "mac" else []), env=env, capture_output=True, text=True, timeout=120)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                lines = result.stdout.splitlines()
+                picks = [line.split("--litert-sampler ")[1].split()[0] for line in lines if line.startswith("DRY-RUN ") and "--litert-sampler " in line]
+                self.assertEqual(picks, ["file", "top1", "top1", "file"])
+                if plat == "mac":
+                    names = [Path(line.split("--output ")[1]).name for line in lines if "--output " in line]
+                    cells = dashboard_job.load_cells(str(matrix))
+                    self.assertEqual(names, [dashboard_job.mac_capture_name(c) for c in cells + cells[::-1]])
+                else:
+                    names = [Path(line.split(": ")[1]).name for line in lines if line.startswith("DRY-RUN console: ")]
+                    self.assertEqual(result.stdout.count("no gate retry "), 4)
+                self.assertEqual(len(set(names)), 2)
+                self.assertEqual(names, names[::-1])
+
     def test_llama_backend_arguments_and_record_runtime(self):
         with tempfile.TemporaryDirectory() as temp:
             matrix = Path(temp) / "test.cells"

@@ -322,6 +322,9 @@ With multiple explicit rounds, the round order applies to the whole list. LiteRT
 cache with one unrecorded pass before the cooldown and keeps it through the reverse launch. The runner
 drops closed caches after the group. A cache still open at exit keeps its cleanup note for the next run.
 
+On the Mac and attached iPhones, give adjacent LiteRT-LM rows the same `turns=` label and set
+`sampler=file` (the model's sampler) then `sampler=top1` (the most likely token) to run file, top1, top1, file.
+
 ### MLX in two versions in one session (mlx-lm, 2026-12-23)
 
 The `mlx-lm` arm runs Python MLX (mlx, mlx-metal, mlx-lm) on the Mac GPU through `scripts/mlxlm_mac.py`, so a newer

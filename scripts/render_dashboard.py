@@ -85,7 +85,7 @@ from render_leaderboard import (CPU_CAP_EXEMPT_ARMS, CPU_CAP_MAX_DROP_PCT,  # no
 import set_aside  # noqa: E402
 from reasons import LIST_ONLY, reason_text  # noqa: E402
 from validate_cells import (MAC_BESIDE_PROGRAMS, METAL_BUILD, MAC_BESIDE_RUNTIMES, KEEPS_LAST_NUMBER, is_release, parse_exclude_on,  # noqa: E402
-                            parse_line)
+                            parse_line, sampler_of)
 import fastest_forms  # noqa: E402
 from render_leaderboard import (marked_value, sampler_detail, table_notes, CACHE_NOTE, CEILING_NOTE, HELPER_OFF, MEM_APART_NOTE, mem_note, file_note, file_of, login_note, read_files, MARK_LEGEND, START_DROP, beside_mark, cell_row,  # noqa: E402                                 text_fail_reason, unlike_marks)      # (same-state-rule)
                                 faster_form, headline_reply, headline_state, mlx_words, note_beside, runtime_name,
@@ -240,6 +240,7 @@ def context_of(plat, arm, mid, task, opts, rows=None):
     before, since = set(), {}
     for r in rows:
         if ((r["platform"], r["runtime"], r["model_id"], r["task"]) == (plat, arm, mid, task)
+                and (not opts.get("sampler") or opts["sampler"] == sampler_of(r))
                 and same_file(plat, mid, opts.get("file"), r.get("model_file"))
                 and not is_beside_capture(plat, arm, mid, task, r.get("source"))):
             if ctx_key(r.get("context_tokens")) == new:
@@ -378,6 +379,7 @@ def left_out(r):
     slots, keys_of = _left_out()
     found = [exclusion(c, keys_of.get(r["device"], ())) for c in slots.get((r["platform"], r["runtime"], r["model_id"], r["task"]), ())
              if (not c.get("base_arm") or (r.get("engine_version") or "") == c["opts"]["beside"])
+             and (not c["opts"].get("sampler") or c["opts"]["sampler"] == sampler_of(r))
              and (not c["context_tokens"] or ctx_key(r.get("context_tokens")) == c["context_tokens"])
              and same_file(r["platform"], r["model_id"], c["opts"].get("file"), r.get("model_file"))]
     return found[0] if found and all(found) and not LIST_ONLY.intersection(found) else None
@@ -705,7 +707,7 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
     # device where the beside cell itself is not excluded (claimed(), per device)
     def slot_key(c):
         return (c["platform"], c.get("base_arm", c["arm"]), c["model_id"], c["task"], c["context_tokens"],
-                c["opts"].get("file") or "")
+                c["opts"].get("file") or "", c["opts"].get("sampler"))
     beside_cells = {}
     for c in cells:
         if c.get("base_arm"):
@@ -734,6 +736,7 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
                             and not newer_than_pin(r)
                             and not is_beside_capture(plat, c["arm"], c["model_id"], c["task"], r.get("source")))
                        and r["task"] == c["task"]
+                       and (not c["opts"].get("sampler") or c["opts"]["sampler"] == sampler_of(r))
                        and (not context or ctx_key(r.get("context_tokens")) == context)
                        and same_file(plat, r["model_id"], c["opts"].get("file"), r.get("model_file"))]
                 rec = {

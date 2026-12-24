@@ -48,6 +48,7 @@ import iphone_store
 import mac_beside
 import mac_build
 from mac_beside import Refused
+from validate_cells import sampler_of
 
 ROOT = Path(__file__).resolve().parents[1]
 RUNNER = "scripts/bench_matrix_iphone.sh"
@@ -111,11 +112,12 @@ class Row:
 
     @property
     def name(self):
-        return f"{self.arm} {self.model} {self.task}"
+        pick = self.opts.get("sampler")
+        return f"{self.arm} {self.model} {self.task}" + (f" sampler={pick}" if pick else "")
 
     @property
     def slug(self):
-        return self.name.replace("/", "_").replace(".", "_").replace(" ", "_")
+        return self.name.replace("/", "_").replace(".", "_").replace(" ", "_").replace("sampler=", "sampler-")
 
     @property
     def seconds(self):
@@ -124,6 +126,8 @@ class Row:
     def warm_up(self):
         """The launch that builds this model's caches: one run of the short chat, with the row's context and backend."""
         flags = {"context-tokens": "--context-tokens", "backend": {"litert-lm": "--litert-backend", "llama.cpp": "--llama-backend"}.get(self.runtime)}
+        if self.runtime == "litert-lm":
+            flags["sampler"] = "--litert-sampler"
         more = [word for key, flag in flags.items() if flag and self.opts.get(key) for word in (flag, self.opts[key])]
         return ("--yardstick-autorun", "--runtime", self.runtime, "--model-id", self.model, "--task", "short-chat", "--runs", "1", *more)
 
@@ -239,7 +243,7 @@ def folder_of(out, n):
 def launch_of(row, folder):
     """The row's records of one block: the newest launch's."""
     mine = [(p, r) for p, r in records_of(folder) if r.get("runtime") == row.arm and mac_beside.field(r, "model.id") == row.model
-            and r.get("task") == row.task]
+            and r.get("task") == row.task and (not row.opts.get("sampler") or sampler_of(r) == row.opts["sampler"])]
     return sorted((r for _, r in mine), key=lambda r: r["timestamp"])[-row.runs:]
 
 
