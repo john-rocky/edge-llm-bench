@@ -562,16 +562,19 @@
       "split": [
         {
           "cells": "matrices/dashboard-text-v1-android-t.cells",
+          "env": {"GATE_RETRY": "0"},
           "min_free_gb": 6.6,
           "expected_hours": 1.5,
           "_doc": "expected_hours: the pinned rows with one reply a launch, by the newest log of each. The plan adds the second replies, their rests and the lines of a newer release (docs/dashboard-recurring-job-v1.md)."
         },
         {
           "cells": "matrices/dashboard-text-v1-android-a.cells",
+          "env": {"GATE_RETRY": "0"},
           "min_free_gb": 18
         },
         {
           "cells": "matrices/dashboard-text-v1-android-b1.cells",
+          "env": {"GATE_RETRY": "0"},
           "min_free_gb": 10
         },
         {
@@ -741,24 +744,28 @@
         {
           "tag": "l4a",
           "cells": "matrices/dashboard-longinput-v1-android-s26-4k-qwen3.5-0.8b.cells",
+          "env": {"GATE_RETRY": "0"},
           "own_set": "matrices/dashboard-longinput-v1-android-s26-4k-qwen3.5-0.8b.cells",
           "expected_hours": 1.7
         },
         {
           "tag": "l4b",
           "cells": "matrices/dashboard-longinput-v1-android-s26-4k-qwen3-1.7b.cells",
+          "env": {"GATE_RETRY": "0"},
           "own_set": "matrices/dashboard-longinput-v1-android-s26-4k-qwen3-1.7b.cells",
           "expected_hours": 1.9
         },
         {
           "tag": "l8a",
           "cells": "matrices/dashboard-longinput-v1-android-s26-8k-qwen3.5-0.8b.cells",
+          "env": {"GATE_RETRY": "0"},
           "own_set": "matrices/dashboard-longinput-v1-android-s26-8k-qwen3.5-0.8b.cells",
           "expected_hours": 1.9
         },
         {
           "tag": "l8b",
           "cells": "matrices/dashboard-longinput-v1-android-s26-8k-qwen3-1.7b.cells",
+          "env": {"GATE_RETRY": "0"},
           "own_set": "matrices/dashboard-longinput-v1-android-s26-8k-qwen3-1.7b.cells",
           "expected_hours": 2.3
         }
@@ -787,12 +794,14 @@
       "split": [
         {
           "cells": "matrices/dashboard-text-v1-android-t.cells",
+          "env": {"GATE_RETRY": "0"},
           "min_free_gb": 6.6,
           "expected_hours": 2.0,
           "_doc": "expected_hours: this part's time budget, in steps of a quarter of an hour."
         },
         {
           "cells": "matrices/dashboard-text-v1-android-a.cells",
+          "env": {"GATE_RETRY": "0"},
           "min_free_gb": 13.1
         }
       ],
@@ -879,16 +888,19 @@
       "split": [
         {
           "cells": "matrices/dashboard-text-v1-android-t.cells",
+          "env": {"GATE_RETRY": "0"},
           "min_free_gb": 6.6,
           "expected_hours": 1.5,
           "_doc": "expected_hours: this part's time budget, in steps of a quarter of an hour."
         },
         {
           "cells": "matrices/dashboard-text-v1-android-a.cells",
+          "env": {"GATE_RETRY": "0"},
           "min_free_gb": 18
         },
         {
           "cells": "matrices/dashboard-text-v1-android-b1.cells",
+          "env": {"GATE_RETRY": "0"},
           "min_free_gb": 10,
           "expected_hours": 2.25,
           "_doc": "expected_hours: this part's time budget, in steps of a quarter of an hour."

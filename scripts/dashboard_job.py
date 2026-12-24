@@ -178,6 +178,7 @@ import measured_files  # noqa: E402
 import not_run  # noqa: E402
 import dashboard_plan  # noqa: E402
 import regression_watch  # noqa: E402
+import side_by_side  # noqa: E402
 import adb_throttle  # noqa: E402
 import device_ids  # noqa: E402
 import phone_line  # noqa: E402
@@ -3048,6 +3049,12 @@ def half_limit(dev, plan):
     return float(dev.get("timeout_hours", 6)) * 3600 / max(sum(p.kind in (HALF, WHOLE) for p in plan), 1)
 
 
+def list_env(dev, cells_file):
+    """What the entry of a list adds to the environment of its runs (`env`), wherever the device names the list: a half of the
+    set, a part, an extra file, or a monthly list that is started by hand (--cells)."""
+    return next((e["env"] for f in LIST_FIELDS for e in dev.get(f) or [] if e.get("cells") == cells_file and e.get("env")), {})
+
+
 def list_limit(dev, part, plan):
     """Seconds the run `part` of `plan` may take before run_matrix ends it: an extra file has its entry's timeout_hours (one
     hour without), every other run a half's."""
@@ -5240,7 +5247,8 @@ def rows_not_run(rel_path, cells_file, platform, ident, key=None, out=None, open
     runner's GATE_DEFERRED.txt and SKIPPED.txt and from `out` ({row name: why} of the models that are not on the phone:
     iphone_start). `open_rows`: also those without a number and without a reason, and those that lost a run (a launch that
     failed, a phone that went away, a list its limit stopped); they are due again, once (week_rerun). The Mac's runner names those
-    whose model file is not here, and no others. `ended`: the runner came to its end; else gate_owed is asked too."""
+    whose model file is not here, and no others. `ended`: the runner came to its end, or its
+    list runs no row again (turns_env); else gate_owed is asked too."""
     path = os.path.join(ROOT, rel_path)
     lines = {name: [ln for sub in ("app-path-android", "") for ln in read_lines(os.path.join(path, sub, name))]
              for name in ("GATE_DEFERRED.txt", "SKIPPED.txt")}
@@ -5970,6 +5978,28 @@ def beside_env(args, info, cells_file, dev, st, dry):
     return {**env, beside_guard.ENV: json.dumps(out)}
 
 
+def turns_env(key, dev, cells_file, run_env, base):
+    """`run_env` with the block re-runs of a phone's run off (GATE_RETRY=0) or on, as the rows of its list say: off when one of them is
+    there twice, by two engines or by two builds of one (side_by_side.in_turns). A row that is run again after the last round has
+    nothing beside it, and the pair is lost. So no program that writes a newer release's line into a list has to change its entry:
+    what schedule.json says does not count, and a word that says something else is named in the log. `base`: the environment without
+    the entry's (list_env). The builds that the run leaves out (beside_env) have the names the phone's runner gives them (on_phone)."""
+    path, left_out = os.path.join(ROOT, cells_file), json.loads(run_env.get(beside_guard.ENV) or "{}")
+    rows = [c for c in on_phone(load_cells(path), dev) if not (c["anchor"] or c["exclude"] or key in c["exclude_on"])]
+    gone = {c["line"] for c in rows if beside_guard.build_of(c) in left_out}
+    try:
+        off = side_by_side.in_turns(path, key, gone)
+    except Exception as e:      # noqa: BLE001 (the names of the page are no reason to lose a run)
+        # without them two engines are two, whatever their models: a pair that is lost costs more than a re-run that is not made
+        off = any(c["opts"].get("beside") for c in rows if c["line"] not in gone) or len({c["runtime"] for c in rows if c["line"] not in gone}) > 1
+        log(f"WARN {cells_file}: its models have no names ({type(e).__name__}: {e}); by its engines it {'compares two' if off else 'compares nothing'}")
+    word, now = run_env.get("GATE_RETRY"), {"GATE_RETRY": "0"} if off else {k: v for k, v in base.items() if k == "GATE_RETRY"}
+    if word is not None and word != now.get("GATE_RETRY", "1"):
+        log(f"{cells_file}: its entry says GATE_RETRY={word}; by its rows it {'compares two' if off else 'compares nothing'}, so it runs "
+            f"{'no row' if off else 'a flagged row'} again")
+    return {**{k: v for k, v in run_env.items() if k != "GATE_RETRY"}, **now}
+
+
 def beside_became(args, key, dev, cells_file, rel_path):
     """What the ledger says of the newer releases beside the pinned rows after a run (beside_guard.said_of), "" when each ran
     whole or there is none. A build this run was the last try of is named with what gives it another one, that once; the runs
@@ -6326,7 +6356,6 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
         # each runs after the set as its own tagged session with its own timeout
         # (the tag: the entry's "tag", else from the file name as for a half);
         # an explicit --cells retake never fans out into them
-        extras = {e["cells"]: e for e in dev.get("extra_cells") or []}
         plan = payload_plan(schedule, dev, args, info)
         one_part = getattr(args, "one_part", False)
         worst = EXIT_OK
@@ -6388,9 +6417,8 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
                     break
                 log(f"between parts (§13): no keeper waits in the phone's line; {tag} follows at once"
                     + (" [dry-run]" if dry else ""))
-            run_env = dict(env, **(gap or {}).get("env", {}))
-            if kind == EXTRA:
-                run_env.update(extras[cells_file].get("env") or {})
+            base_env = dict(env, **(gap or getattr(args, "repeat", None) or {}).get("env", {}))
+            run_env = dict(base_env, **list_env(dev, cells_file))
             catalog = entry_catalog(dev, cells_file)
             if catalog:
                 run_env["BENCH_EXTRA_CATALOG"] = os.environ.get("BENCH_EXTRA_CATALOG") or catalog
@@ -6462,6 +6490,8 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
                 mark_comparison(rel_path, comparison)
             prof_rc, log_at = None, log_size()
             run_env.update(beside_env(args, info, cells_file, dev, st, dry))
+            if platform == "android":
+                run_env = turns_env(key, dev, cells_file, run_env, base_env)
             try:
                 if platform == "android" and not dry:
                     send_first(hold, dev, phone, cells_file, run_env, session_timeout)
@@ -6534,7 +6564,8 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
             if platform == "iphone" and rc != 124:
                 iphone_model_files(dev, rel_path, cells_file, env)
             lacking = rows_not_run(rel_path, cells_file, platform, dev["identifier"], key, rows_out,
-                                   platform in FIRING_PLATFORMS and cells_file not in rerun_files and not args.cells, not rc)
+                                   platform in FIRING_PLATFORMS and cells_file not in rerun_files and not args.cells,
+                                   not rc or run_env.get("GATE_RETRY") == "0")
             no_file = [d for d in lacking if d["why"] == not_run.NO_FILE]
             if no_file:
                 no_files.append((cells_file, no_file))

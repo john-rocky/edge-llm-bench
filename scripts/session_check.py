@@ -1276,6 +1276,9 @@ class Check:
                 self.note(f"FLAGGED (the reply repeats itself; the number stands with that beside it, in no order): {short(line, 160)}")
             else:
                 self.note(f"FLAGGED (retry kept, renders ⚠): {short(line, 160)}")
+        for line in self.lines("session_provenance.txt"):
+            if line.startswith("no gate retry "):       # measured in turns: the number stands, and the gate's word with it
+                self.note(f"gate: {short(line.partition('retry ')[2], 200)}")
         for line in self.lines("NATIVE_IMPORT_PENDING.txt"):
             # a native cell's console lines with no records in app-path-native: its row would be missing
             self.add("native-import", short(line, 200))

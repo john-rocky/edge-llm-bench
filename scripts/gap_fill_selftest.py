@@ -425,6 +425,15 @@ def case_jobs(tmp):
            and job["minutes"] > alone["minutes"] and set(job) == {"device", "date", "reason", "model", "bits", "rows", "minutes", "gb"},
            f"jobs: with its rows, minutes, files and reason ({({k: v for k, v in job.items() if k != 'rows'})})")
         gargs = gf.gap_args(argparse.Namespace(), "x", run, book, "pixel11pro")
+        env = lambda *of, kind="": gf.gap_args(argparse.Namespace(), "x", [argparse.Namespace(cell=run[0].cell, row=run[0].row, kind=kind)],  # noqa: E731
+                                               argparse.Namespace(rows=lambda items: of, lengths=book.lengths), "pixel11pro").gap["env"]
+        (cpu, gpu), other = ([r for r in week.values() if r.cells["arm"] == f"litert-lm-{p}"][0] for p in ("cpu", "gpu")), run[0].row
+        text = other._replace(cells=dict(other.cells, task=gf.TEXT_TASK))
+        ok(gargs.gap["env"] == {"GATE_RETRY": "0"} == env(other, cpu), f"jobs: a list with two engines runs no row again after its last round ({gargs.gap['env']})")
+        ok(env(other) == env(cpu, gpu) == env(other, gpu) == env(text, cpu) == {},
+           "jobs: a list with one engine stays as it is, and so does one whose engines have no task and processor in common")
+        ok(env(other, kind="2k") == {"ROUNDS": "3"} and env(other, cpu, kind="2k") == {"ROUNDS": "3", "GATE_RETRY": "0"} and gf.KINDS["2k"] == {"ROUNDS": "3"},
+           "jobs: with what its kind of row asks for")
         ok(gargs.gap["rows"] == [run[0].row.text], "jobs: only the open cell is on record as its cell: a partner that fails is no failed night")
     # rows of the 1,024 / 256 task that no week runs: their files in matrices/ give them
     real, lists = real_schedule(), gf.task_lists()

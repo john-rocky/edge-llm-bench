@@ -1002,8 +1002,18 @@ class Book:
 
 # ---------------------------------------------------------------- a night
 
+def in_turns(rows):
+    """Whether a list has two engines for one task at one place of compute: it compares them, launch by launch in turn."""
+    engines = collections.defaultdict(set)
+    for r in rows:
+        engines[r.cells["task"], place(r.cells["arm"])].add(r.cells["runtime"])
+    return any(len(e) > 1 for e in engines.values())
+
+
 def gap_args(args, path, items, book, key, suffix="gap"):
-    """The arguments of a gap sitting: a run of one cells file, as a retake is one."""
+    """The arguments of a gap sitting: a run of one cells file, as a retake is one. A list that compares two engines runs no row
+    again after its last round (GATE_RETRY, android/bench/run_campaign.py): the block re-run of one engine alone, minutes later
+    on a warm phone, would end the turns."""
     known = {}
     for r in book.rows(items):
         known.update(book.lengths.row(key, r.cells)[2])
@@ -1011,7 +1021,7 @@ def gap_args(args, path, items, book, key, suffix="gap"):
         vars(args), cells=path, suffix=suffix, part=None, part_entry=None, week_left=None, rerun_files={}, skip_tonight=set(),
         profile=False, one_part=True, retake=None, comparison=None,
         gap={"cells": [name_of(c.cell) for c in items], "rows": [c.row.text for c in items], "launches": known,
-             "env": KINDS[items[0].kind]}))
+             "env": {**KINDS[items[0].kind], **({"GATE_RETRY": "0"} if in_turns(book.rows(items)) else {})}}))
 
 
 def longer_rests(dj, path):

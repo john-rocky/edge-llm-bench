@@ -1858,7 +1858,10 @@ def main():
                  "GATE_FAIL llama.cpp unsloth/Qwen3-4B-GGUF short-chat first='LEVEL 34' "
                  "retry='HOT light' (retry kept; ⚠ downstream)\n")
     with open(os.path.join(pp, "session_provenance.txt"), "w") as fh:
-        fh.write("cwd /Users/testuser/code/edge-llm-bench\n")
+        fh.write("cwd /Users/testuser/code/edge-llm-bench\n"
+                 "gate retry llama.cpp unsloth/Qwen3-1.7B-GGUF short-chat verdict=SPREAD 6.4 (block re-run, not interleaved)\n"
+                 "no gate retry llama.cpp unsloth/Qwen3-4B-GGUF short-chat verdict=LEVEL 42 (below half of its last night; the re-runs are off "
+                 "for this list: its records stay as they were measured)\n")
     rc, res, out = run([aa, pp], history=hist)
     r = res[os.path.basename(pp)]
     ok({"failures", "flagged", "user-name"} <= rules(r) and r["verdict"] == "HOLD"
@@ -1866,6 +1869,9 @@ def main():
        f"a FAILURES line, a LEVEL retry and the account name in a path: HOLD ({sorted(rules(r))})")
     ok(any("SPREAD" in n for n in r["notes"]) and sum(f["rule"] == "flagged" for f in r["findings"]) == 1,
        "a SPREAD retry is a note (renders ⚠), the LEVEL retry the one flagged finding")
+    ok([n for n in r["notes"] if n.startswith("gate: ")] == [
+        "gate: llama.cpp unsloth/Qwen3-4B-GGUF short-chat verdict=LEVEL 42 (below half of its last night; the re-runs are off for this list: "
+        "its records stay as they were measured)"], "a row the gate found slow and left as it is, its re-runs being off: a note, no finding")
     ok(sum("first='LEVEL 34'" in n for n in r["notes"]) == 2,
        "a slow first capture whose second one is back at its speed, uneven or warm, is a note")
 

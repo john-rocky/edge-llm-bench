@@ -2051,10 +2051,19 @@ before this change.
 - `waits_for` in an entry: the name of an engine build. While no row of its cells file has it as `engine-build=`, the entry is
   not in the week, and the lists of its `instead_of` run, unless another entry names them too. The day the rows name the build, the
   list is there.
-- `env` in an entry, of the standing week too: for the runs of this list alone. `GATE_RETRY: "0"` turns the block re-runs
-  off. Every extra list with LiteRT-LM and llama.cpp in one task has it: a row that is run again after the last round has no
-  other engine beside it, and the pair is lost. Its rows keep their scatter mark. The halves of the weekly set keep the
-  re-runs.
+- `env` in an entry, of the standing week too: for the runs of this list alone, whether it is an extra file, a half of the
+  weekly set or a monthly list started with `--cells`.
+- **No block re-runs where two are compared.** A phone's list with one row twice, by two engines or by two builds of one, runs
+  with `GATE_RETRY=0`: a row that is run again after the last round has nothing beside it, and the pair is lost. That goes for
+  every run of a phone: the week's lists, the rerun run, a retake, a gap run, a list by hand. The job reads
+  it from the rows before each run (`turns_env`, `scripts/side_by_side.py`), so a program that writes a newer release's line
+  into a list changes nothing else. A newer release that the run leaves out does not count, nor do two builds without `beside=`
+  (the S26's `stress`). An entry may say `GATE_RETRY: "0"`; the word does not count, and one that is not what the
+  rows say is named in the log. Its rows keep their scatter mark, and a list that its limit ended owes no re-run. The gate
+  still looks at each row: a row below half of its last
+  night, a launch at less than half of the others, a start on a warm device each get a line in the run's
+  `session_provenance.txt` (`no gate retry <row> verdict=LEVEL 42 (below half of its last night; …)`), nothing runs again, no
+  record is put aside, and `scripts/session_check.py` repeats the line as a note.
 - `again`: `{"t": "2026-12-24T12:00"}`, standing lists that run once more this week when a newer release has lines in them
   (`beside=`) that no session of the week has captures of. The moment says from when on the lines can be there: a list that
   has had its sessions before it, one or more, runs once after it. When the week's only session is a later one and has no
@@ -2624,7 +2633,8 @@ GPU or NPU) whose files are here. For a cell of the 1,024 / 256 task that no wee
 files `matrices/dashboard-native-v1-android*.cells` give these rows, and the cell's own:
 they hold the task as the phones measure it, whether a week runs them or not. A phone takes only
 the arms its page has. The runner goes through the list round by round,
-which puts them in turn. The bits are the file's own (`models/file-bits.json`), else
+which puts them in turn, and a list with two engines runs no row again after its last
+round (`GATE_RETRY: "0"`): one engine alone, minutes later, would end the turns. The bits are the file's own (`models/file-bits.json`), else
 what the page, a record or the file's name says; a file halfway between two widths is
 left to its name.
 

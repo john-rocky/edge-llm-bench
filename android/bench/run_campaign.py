@@ -50,7 +50,9 @@ Order and discipline (fairness rules as code):
     (block_rest); a flagged retry stands
     with a FLAGGED.txt note. SHORT never retries (failed-runs-stay), nor does a row
     that is launched in turns with a newer release, or that release's row (in_turns).
-    GATE_RETRY=0 disables. BENCH_GATE_DEADLINE=<epoch s> (the dashboard
+    GATE_RETRY=0 turns the re-runs off and not the look: the verdict of a flagged
+    row stands in session_provenance.txt, and its records stay as they were
+    measured (judge_only). BENCH_GATE_DEADLINE=<epoch s> (the dashboard
     job's release_by, scripts/dashboard_job.py): a payload cell's block
     re-run expected to end later is not started; its flagged capture is
     quarantined all the same and GATE_DEFERRED.txt names the cell and its
@@ -644,6 +646,24 @@ def rerun_block(cell, out_dir, runs):
             return
 
 
+# a verdict in words, for the reader of session_provenance.txt; scripts/cell_gate.py has them whole
+VERDICT_SAID = {"LEVEL": "below half of its last night", "COLLAPSE": "a launch at less than half of the others",
+                "SPREAD": "launches far apart", "HOT": "a start on a warm device", "DEAD": "a run without a number"}
+
+
+def judge_only(cell, out_dir, runs):
+    """What the gate does under GATE_RETRY=0: the list measures its rows in turns, and a block re-run would end that, so nothing
+    runs again, no record is put aside and nothing is flagged. The verdict is written down beside the records;
+    scripts/session_check.py repeats it as a note."""
+    verdict = gate_verdict(cell, out_dir, runs)
+    word = verdict.split()[0]
+    if word in RETRY_VERDICTS or verdict == "GATE_ERROR":
+        why = VERDICT_SAID.get(word, "the gate crashed, the row is not judged")
+        note(out_dir, "session_provenance.txt", f"no gate retry {cell_id(cell)} verdict={verdict} ({why}; the re-runs are off for this "
+             "list: its records stay as they were measured)")
+        print(f"gate off: {cell_id(cell)}: {verdict}, {why}; its records stay")
+
+
 def apply_gate(cell, out_dir, runs, deadline=None):
     """Judge a completed cell; quarantine + re-run ONCE if flagged (spread-rule
     as code, mac/iPhone parity). The retry is a consecutive block — disclosed
@@ -653,6 +673,7 @@ def apply_gate(cell, out_dir, runs, deadline=None):
     re-run expected to end past it is not started (defer_rerun): judged before
     the cooldown, and again after it and the thermal wait."""
     if not GATE_RETRY:
+        judge_only(cell, out_dir, runs)
         return
     verdict = gate_verdict(cell, out_dir, runs)
     if verdict == "GATE_ERROR":
