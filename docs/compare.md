@@ -508,6 +508,8 @@ With three runtimes or more on one processor, two lines about all of them follow
 - Where the first word of one runtime was not timed, its prompt speed is a range. It has an order only with a number that lies outside
   the whole range. If it has none with one of the others, none is called the fastest or the slowest at the prompt.
 - A number that is known to be wrong, or whose reply is no answer at all, is not compared.
+  If a reply is garbled or the clocks disagree, the report also leaves that engine and file out of the order on its other tasks.
+  A change in the speed of one prompt, which might have come from a cache, concerns only that task.
 
 With the Mac and iPhone programs released up to 19 December 2026, LiteRT-LM's own benchmark loads the model again for every
 run of the benchmark task, and the others do not. So against LiteRT-LM a faster runtime is named there only on a device where

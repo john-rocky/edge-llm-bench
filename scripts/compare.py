@@ -18,7 +18,7 @@ swapping files during a sitting.
 """
 import argparse
 import csv
-from collections import defaultdict
+from collections import defaultdict, namedtuple
 import contextlib
 import datetime
 import functools
@@ -790,19 +790,22 @@ def show_report(directory, screen):
         import run_linux_cpu
         return run_linux_cpu.show_report(directory, manifest, screen)
     records = list(comparison_rows(directory, manifest, run_mac_matrix.captured_hashes(directory)))
-    checks, arms = mac_checks(directory, manifest, records)
+    report = mac_checks(directory, manifest, records)
+    arms = report.arms
     platform = {build_summary.as_csv_row(r)["platform"] for r, _ in records}   # a Mac's compare.json names none
     # of the runtimes on one part of the machine; the screen names one that ran on another (compare_screen.comparable)
     alike = not any(render_leaderboard.not_ranked(*platform, a[2], (a[0], arms[a]), (b[0], arms[b]), metric)
                     for a, b in itertools.combinations(arms, 2)
                     if a[2] == b[2] and len({render_leaderboard.place(*platform, key[0]) for key in (a, b)}) == 1
                     for metric in ("prefill_tps", "decode_tps"))
-    return screen.report(compare_screen.verdict(screen.rows, checks, screen.repeats, alike), lambda: report_campaign(directory))
+    return screen.report(compare_screen.verdict(screen.rows, report.checks, screen.repeats, alike), lambda: report_campaign(directory, report))
+
+
+MacReport = namedtuple("MacReport", "checks records arms told flagged reasons")
 
 
 def mac_checks(directory, manifest, records):
-    """(what the records of a Mac's comparison say against its numbers, {key: its aggregate}), from what is stored beside them alone:
-    --report says the same as the measurement did."""
+    """Read the checks once for the verdict, the tables and the last line, whether measuring or reading a saved report."""
     import dashboard_job
     rows = [compare_screen.Measurement(model_list.MAC_ANCHOR)] if "anchor" in manifest else []
     names = {run_mac_matrix.identity_of(file): file for file in manifest["files"]}
@@ -823,9 +826,11 @@ def mac_checks(directory, manifest, records):
     checks = compare_screen.checked(
         rows, arms, problems, {row.key: speed[0] for row in rows if (speed := read_speed(directory, row))},
         {row.key for row in rows if row.cell in ended}, flagged)
-    said = [compare_screen.doubt_lines(key, words, names.get(key[:2])) for key, words in doubts(records).items() if key not in problems]
-    return checks._replace(wrong=[*checks.wrong, *(line for false, _ in said for line in false)],
-                           notes=[*checks.notes, *(line for _, moved in said for line in moved)]), arms
+    local, reasons = doubts(records, arms)
+    said = [compare_screen.doubt_lines(key, words, names.get(key[:2])) for key, words in local.items() if key not in problems]
+    checks = checks._replace(wrong=[*checks.wrong, *(line for false, _ in said for line in false)],
+                             notes=[*checks.notes, *(line for _, moved in said for line in moved)])
+    return MacReport(checks, records, arms, told, flagged, reasons)
 
 
 def flagged_cells(directory, manifest):
@@ -2159,23 +2164,46 @@ def phone_clocks(records, arms, doubted):
             arm["clock_room"] = max(room, arm.get("clock_room", 1))
 
 
-def doubts(records):
-    """{(runtime, model id, task): [words]}: the numbers of a Mac or phone sitting that cannot be true by its own records
-    (record_truth, sitting_facts), or that lie far from the cell's last number in this repository on the same build, where the chip is
-    ours too. No field of a record says that a GPU's row ran on the CPU, or that a prompt came from a cache. Such a number stays in the table and is in
-    no order; scripts/session_check.py holds a sitting of the dashboard for the same findings."""
+# These checks concern the engine, file or clock behind every task. A short prompt, a cut reply, the order
+# of launches or a change from an earlier speed says something about that task alone.
+FILE_RULES = {"file-unknown", "file-name", "file-label", "engine-file", "engine-log", "engine-place",
+              "speed-log", "speed-time", "two-clocks", "changed-midway"}
+
+
+def order_doubts(local, shared, arms):
+    """Keep the original finding in the checks. Give each other task of that file the reason it cannot be ranked."""
+    reasons = dict(local)
+    files = dict(shared)
+    for cell, arm in arms.items():
+        unfit, _ = render_leaderboard._second_clock(cell[2], tuple(arm["records"]))
+        if unfit:
+            reasons.setdefault(cell, [render_leaderboard.UNFIT])
+            files.setdefault(cell, "its speeds do not fit the time its runs took")
+        elif render_leaderboard.reply_clocks_apart(arm):
+            files.setdefault(cell, "the engine and the wall clock disagree on the reply speed")
+    for source, words in files.items():
+        why = words.removeprefix(" ".join(source) + ": ")
+        for cell in arms:
+            if cell[:2] == source[:2]:
+                reasons.setdefault(cell, [f"{compare_screen.subject(source[0], source[2])}: {why}"])
+    return reasons
+
+
+def doubts(records, arms):
+    """Two maps from (runtime, model id, task) to reasons. The checks name the task that showed the problem.
+    The orders also take account of what another task showed about the same engine and file."""
     import record_truth
     import session_check
     import sitting_facts
     if not records or records[0][0]["platform"] not in ("mac", "ios", "android"):
-        return {}
+        return {}, {}
     android = records[0][0]["platform"] == "android"
 
     def build_of(row):
         key = session_check.prefill_key(row)      # MLX's context is a limit, no allocation: the dashboard gives it another one
         return (key[:5] + ("",) + key[6:] if row["runtime"] == "mlx-swift" else key), row["engine_version"]
     runs, mine, older = defaultdict(list), defaultdict(list), defaultdict(lambda: defaultdict(list))
-    logs, found = {}, defaultdict(list)
+    logs, found, shared = {}, defaultdict(list), {}
     for row, record in records:
         cell = row["runtime"], row["model_id"], row["task"]
         source = row.get("source") or ""
@@ -2186,6 +2214,7 @@ def doubts(records):
             for flag in (run_flags.BROKEN, run_flags.ONE_WORD, run_flags.REPEATS):
                 if flag in flags:
                     found[cell].append(run_flags.said(flag))
+                    shared.setdefault(cell, run_flags.said(flag))
         else:
             mine[build_of(row)].append(build_summary.as_csv_row(row))
         if run_flags.left_out(row):
@@ -2196,15 +2225,21 @@ def doubts(records):
             if raw := (record.get("provenance") or {}).get("rawLog"):
                 log = session_check.cache_text(str(Path(source).with_name(os.path.basename(raw))), logs)
         if reply and cell[2].startswith(TEXT_TASKS) and stored_reply.garbled(reply):
-            found[cell].append("the words of the reply are out of order")
+            shared[cell] = "the words of the reply are out of order"
+            found[cell].append(shared[cell])
         runs[cell].append(record_truth.Run(source, record, log, reply=reply, ordered=True))
     for cell, cell_runs in runs.items():
-        found[cell] += [words for _, words, _ in record_truth.doubts({" ".join(map(str, cell)): cell_runs})[0]]
+        for rule, words, _ in record_truth.doubts({" ".join(map(str, cell)): cell_runs})[0]:
+            found[cell].append(words)
+            if rule in FILE_RULES:
+                shared.setdefault(cell, words)
     if android:
-        return {cell: words for cell, words in found.items() if words}
+        phone_clocks(records, arms, found)
+        return dict(found), order_doubts(found, shared, arms)
     for _, words in sitting_facts.pass_facts([record for _, record in records]):
-        for cell in found:
-            found[cell] += [words] if " ".join(map(str, cell)) in words else []
+        for cell in runs:
+            if " ".join(map(str, cell)) in words:
+                found[cell].append(words)
     summary = ROOT / "results" / "summary" / "device-runs.csv"
     if summary.is_file() and not any(another_chip(record) for _, record in records):
         with open(summary, newline="", encoding="utf-8") as fh:
@@ -2217,7 +2252,8 @@ def doubts(records):
             cell = tuple(key[0][i] for i in (2, 3, 4))
             found[cell] += [f"{' '.join(cell)}: {what} {now:.1f}, but {then:.1f}{compare_screen.EARLIER}{Path(before[0]['campaign']).name}{update and f'; {update}'}"
                             for what, now, then, update in sitting_facts.moved_alike(key[0][0], cell[2], rows, before)]
-    return {cell: words for cell, words in found.items() if words}
+    local = {cell: words for cell, words in found.items() if words}
+    return local, order_doubts(local, shared, arms)
 
 
 def marked_speeds(arm, decode, rough):
@@ -2314,7 +2350,9 @@ def print_orders(platform, task, one, another, passes="runs", regime="warm", dou
     """Under a ratio: which of the two is faster, or why neither is called so, for the prompt and for the reply. `doubted`: what
     speaks against one of the two numbers (doubts). names: faster's."""
     if doubted:
-        print(f"  no order: {doubted[0]}")
+        # A finding on another task must not hide what the clocks here say about this pair.
+        clocks = [why for metric in compare_screen.DOING for why in render_leaderboard._clocks_differ(platform, task, one, another, metric)]
+        print("  no order: " + "; ".join(dict.fromkeys([doubted[0], *clocks])))
         return
     for word, metric in (("prompt", "prefill_tps"), ("reply", "decode_tps")):
         rough = any(metric in compare_screen.rough_speeds(arm, passes, regime) for _, arm in (one, another))
@@ -2389,7 +2427,7 @@ def marked_words(row, names, speeds, claim, untimed=()):
     """Say what the pairs prove, using the same claim as the last line. A sign points to a note below the table."""
     signed = {key: names[key] + (SIGN if row.notes.get(key) else "") for key in speeds}
     valid = [key for key in speeds if key not in row.why]
-    apart = [f"{names[key]} is not compared: {row.why[key]}" for key in speeds if key in row.why]
+    apart = [f"{names[key]} is not compared: {row.why[key].removeprefix(names[key] + ' ')}" for key in speeds if key in row.why]
     if untimed:
         said = [f"{signed[key]} has no order" + ("" if len(others) == len(valid) - 1 else f" with {compare_screen.listing([names[other] for other in others])}")
                 for key, others in untimed.items()]
@@ -2546,12 +2584,11 @@ def report_phone(directory, manifest):
     for row in selected:
         cells[row["runtime"], row["model_id"], row["task"]].append(build_summary.as_csv_row(row))
     requested = requested_cells(manifest)
-    refused, doubted = refused_cells(requested, rows), doubts(rows)
+    refused = refused_cells(requested, rows)
     told = reply_words(rows)
     aggregate = render_leaderboard.cell_row if manifest["platform"] == "android" else render_leaderboard.arm_row
     arms = {cell: with_replies(dict(aggregate(cells[cell]), own_run=True), cell, told) for cell in requested if cells[cell]}
-    if manifest["platform"] == "android":
-        phone_clocks(rows, arms, doubted)
+    local, doubted = doubts(rows, arms)
     regimes = {cell: render_leaderboard.headline_regime(manifest["platform"], cell[2], arm) for cell, arm in arms.items()}
     missing = unmeasured_cells(manifest, rows, {cell for cell, regime in regimes.items() if regime == "cold"})
     wrong, rough, remarks, first = [], [], [], []
@@ -2609,7 +2646,7 @@ def report_phone(directory, manifest):
         first += print_whole_table(manifest["platform"], task, [(runtime, regime, prefill, decode, one[1], why)
                                                                 for runtime, regime, prefill, decode, one, why in results])
     for cell in (cell for cell in arms if cell not in missing):
-        false, moved = compare_screen.doubt_lines(cell, doubted.get(cell, []))
+        false, moved = compare_screen.doubt_lines(cell, local.get(cell, []))
         wrong, remarks = wrong + false, remarks + moved
     planned = planned_runs(manifest)
     wrong += lost_runs(manifest["platform"], planned, {cell: arms[cell] for cell in arms if cell not in missing}, cells, regimes, len(requested))
@@ -2637,7 +2674,7 @@ def print_mac_engines(records):
 
 
 @profile_next.closes
-def report_campaign(directory):
+def report_campaign(directory, mac=None):
     manifest_path = directory / "compare.json"
     if not directory.is_dir() or not manifest_path.is_file():
         raise ValueError("no comparison is in this folder. --report takes the folder with compare.log and "
@@ -2660,9 +2697,11 @@ def report_campaign(directory):
                 for _, record, _ in run_mac_matrix.campaign_records(directory)}
         planned = len(requested_cells(manifest)) + bool(manifest.get("anchor"))
         raise ValueError(f"stopped after {min(len(done), planned)} of {planned} measurements; there is no report")
-    records = list(comparison_rows(directory, manifest, run_mac_matrix.captured_hashes(directory)))
-    refused, told, doubted = refused_cells(requested_cells(manifest), records), reply_words(records), doubts(records)
-    flagged = flagged_cells(directory, manifest)
+    if mac is None:
+        records = list(comparison_rows(directory, manifest, run_mac_matrix.captured_hashes(directory)))
+        mac = mac_checks(directory, manifest, records)
+    records, told, doubted, flagged = mac.records, mac.told, mac.reasons, mac.flagged
+    refused = refused_cells(requested_cells(manifest), records)
     groups, asked, first = defaultdict(lambda: defaultdict(list)), [], []
     for row, record in records:
         identity = row["runtime"], row["model_id"]
@@ -2726,7 +2765,7 @@ def report_campaign(directory):
     compare_extra.print_notes("mac", records)
     for line in mac_host_busy.beside_runs(record for _, record, _ in run_mac_matrix.campaign_records(directory)):
         print(line)
-    return mac_checks(directory, manifest, records)[0]._replace(found=(*answer, *gain, *first))
+    return mac.checks._replace(found=(*answer, *gain, *first))
 
 
 def record_folder(path):

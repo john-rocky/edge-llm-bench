@@ -919,12 +919,12 @@ class CompareTest(unittest.TestCase):
             steps.append(command)
             return next(codes)
 
-        def report(directory):
+        def report(directory, mac):
             steps.append(directory)
             return compare_screen.Checks(wrong, [])
 
         with patch.object(compare.sys, "platform", "darwin"), patch.object(compare_screen.Screen, "step", step), \
-                patch.object(compare, "mac_checks", return_value=(compare_screen.Checks(wrong, []), {})), \
+                patch.object(compare, "mac_checks", return_value=SimpleNamespace(checks=compare_screen.Checks(wrong, []), arms={})), \
                 patch.object(compare, "report_campaign", report), patch.object(compare, "submit_queue") as submit:
             rc, output, error = self.cli("test/toy", *args)
         submit.assert_not_called()
@@ -1035,6 +1035,29 @@ class CompareTest(unittest.TestCase):
         self.assertIsNotNone(compare_starts.start_row(rows))
         for metric in ("prefill_tps", "decode_tps"):
             self.assertIsNone(compare_starts.start_row({**rows, 3: dict(rows[3], **{metric: ""})}))
+
+    def test_a_garbled_answer_rules_out_the_same_file_on_its_own_benchmark(self):
+        broken = "The phone of of cloud the was battery seven green to into local an ran quickly beside memory chair about offline."
+        rc, output, error, _ = self.measured("--private", replies={"llama.cpp": broken})
+        self.assertEqual((rc, error), (2, ""), output)
+        text, benchmark = output.split(f"| {compare.TASKS[1]} |")
+        why = "the words of the reply are out of order"
+        self.assertIn(f"  no order: {why}", text)
+        self.assertIn(f"  no order: llama.cpp on the long text: {why}", benchmark)
+        self.assertNotIn("is faster", output)
+        self.assert_read_again(self.private_campaign(), output, rc)
+
+    def test_only_the_same_engine_and_file_share_a_finding(self):
+        text, benchmark = compare.TASKS
+        source = ("llama.cpp", "one", text)
+        other = ("llama.cpp", "one", benchmark)
+        arms = dict.fromkeys((source, other, ("llama.cpp", "two", benchmark), ("litert-lm", "one", benchmark)),
+                             dict(records=(), reply_clocks=None))
+        local = {source: ["the prompt came from a cache"]}
+        self.assertEqual(compare.order_doubts(local, {}, arms), local)
+        broken = {source: "the words of the reply are out of order"}
+        self.assertEqual(compare.order_doubts(local, broken, arms),
+                         {**local, other: ["llama.cpp on the long text: the words of the reply are out of order"]})
 
     def test_a_mac_report_names_nobody_by_a_wrong_clock_or_in_low_power_mode(self):
         """Two engines, files with the same bits, from the records to the lines under the tables. LiteRT-LM is the faster one, or both are equally
@@ -2921,9 +2944,9 @@ class CompareTest(unittest.TestCase):
             table = csv.DictWriter(fh, list(earlier[0]))
             table.writeheader()
             table.writerows(earlier)
-        self.assertEqual(compare.doubts(rows(23, 250, 14)), {})
+        self.assertEqual(compare.doubts(rows(23, 250, 14), {})[0], {})
         for cores in (16, None):        # our chip, and a record that does not say
-            self.assertIn("on the same build in 2026-12-20-x-mac", str(compare.doubts(rows(23, 250, cores))))
+            self.assertIn("on the same build in 2026-12-20-x-mac", str(compare.doubts(rows(23, 250, cores), {})[0]))
 
     def test_mlx_is_compared_with_its_last_number_whatever_its_context(self):
         """A prompt answered from MLX's cache: no field says it, and the dashboard runs MLX at another context than a comparison."""
@@ -2942,8 +2965,10 @@ class CompareTest(unittest.TestCase):
             table = csv.DictWriter(fh, list(earlier[0]))
             table.writeheader()
             table.writerows(earlier)
-        self.assertEqual(compare.doubts(rows(21, 9300, 2048)), {})
-        found = compare.doubts(rows(21, 113585, 2048))
+        self.assertEqual(compare.doubts(rows(21, 9300, 2048), {})[0], {})
+        arms = {("mlx-swift", "org/mlx", task): dict(records=(), reply_clocks=None) for task in compare.TASKS}
+        found, orders = compare.doubts(rows(21, 113585, 2048), arms)
+        self.assertEqual(orders, found)  # The prompt on the long text says nothing about the benchmark.
         self.assertEqual(list(found), [("mlx-swift", "org/mlx", "long-context-1024-gen256")])
         self.assertIn("prompt speed 113585.0, but 9465.0 on the same build in 2026-12-20-x-mac", found["mlx-swift", "org/mlx", "long-context-1024-gen256"][0])
 
@@ -5517,6 +5542,19 @@ class PhoneCompareTest(unittest.TestCase):
         rc, output, error = self.cli("--report", str(folder))
         self.assertEqual(rc, 0, error)
         self.assertRegex(output, r"\| llama\.cpp \| \S+ \| cold \| 100\.00 \| 11\.00 \(rough\) \| 3 \| 18\.18 \| 0 fail / 3 checked")
+
+    def test_a_false_reply_clock_rules_out_the_iphone_benchmark_without_a_second_clock(self):
+        folder = self.iphone_records({})
+        for path in (folder / "device-jsonl").glob("llama.cpp_long-context-*.json"):
+            record = json.loads(path.read_text())
+            record["metrics"]["decodeTokensPerSecondWallClock"] = 20
+            path.write_text(json.dumps(record))
+        rc, output, error = self.cli("--report", str(folder))
+        self.assertEqual((rc, error), (2, ""), output)
+        benchmark = output.split(f"| {compare.TASKS[1]} |")[1]
+        self.assertIn("  no order: llama.cpp on the long text: reply speed 42 by the engine's clock, 20 by the runner's", benchmark)
+        self.assertIn("llama.cpp is not compared", benchmark)
+        self.assertNotIn("llama.cpp the slowest", benchmark)
 
     def test_an_iphone_speed_that_does_not_fit_its_clock(self):
         """The time of the whole call stands in the record: as long as the engine's two times together, then twice as long."""

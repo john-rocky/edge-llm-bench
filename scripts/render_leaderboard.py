@@ -1904,6 +1904,11 @@ def _build_lacks(plat, one, metric):
     return why if then == "none" and not (asked.get("package") and asked.get("times")) else ""
 
 
+def reply_clocks_apart(arm):
+    """Do the engine and the wall clock disagree enough to withhold an order?"""
+    return arm["reply_clocks"] and not 1 / CLOCKS_APART <= arm["reply_clocks"] <= CLOCKS_APART
+
+
 def _blocked(plat, task, one, other, metric):
     """What keeps two numbers from having an order at all, whatever they are: phrases a reader can see, [] = nothing."""
     a, b, where = one[1], other[1], [place(plat, x[0]) for x in (one, other)]
@@ -1922,7 +1927,7 @@ def _blocked(plat, task, one, other, metric):
             out.append(f"a launch did not start at the heat state nominal ({', '.join(warm)})")
         if not by_table and plat in ("android", "windows") and min(len(a["launches"]), len(b["launches"])) < 3 <= min((x["ranges"][metric] or [0, 0, 0])[2] for x in (a, b)):
             out.append("one side has fewer than 3 launches")
-    if metric == "decode_tps" and any(not 1 / CLOCKS_APART <= x["reply_clocks"] <= CLOCKS_APART for x in (a, b) if x["reply_clocks"]):
+    if metric == "decode_tps" and any(reply_clocks_apart(x) for x in (a, b)):
         out.append("the two clocks of one side's reply disagree: its engine's speed and its tokens by the wall clock are more than 10 % apart")
     out += _clocks_differ(plat, task, one, other, metric)
     out += filter(None, [_length_unknown(plat, task, one, other, metric), _warm_start_unknown(plat, task, one, other, metric)])
