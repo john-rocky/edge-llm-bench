@@ -3546,7 +3546,7 @@ def beside_lines(cells_file, dev):
     return dict(out)
 
 
-def beside_turns_had(schedule, key, dev):
+def beside_turns_had(schedule, key, dev, known=None):
     """{cells file: {newer release: how often it had its try in all its lines there}} of every list of the phone's week that has
     lines of one beside the pinned rows: in how many admitted sessions (load_session_gate), and of whichever list, so that lines
     that a list of its own measured by day need no turn at night."""
@@ -3554,8 +3554,10 @@ def beside_turns_had(schedule, key, dev):
     lines = {f: beside_lines(f, dev) for f in [*halves, *(e["cells"] for e in dev.get("extra_cells") or [])]}
     had = collections.Counter()
     if any(lines.values()):
-        cells, gate = load_session_cells(), load_session_gate()
-        for _, camp in device_sessions({"devices": {key: dev}}, load_rows(), load_admission(), regression_watch.retake_sitting_dirs(ROOT))[key]:
+        known = known or dict(rows=load_rows(), admitted=load_admission(), skip=regression_watch.retake_sitting_dirs(ROOT),
+                              session_cells=load_session_cells(), session_gate=load_session_gate())
+        cells, gate = known["session_cells"], known["session_gate"]
+        for _, camp in device_sessions({"devices": {key: dev}}, known["rows"], known["admitted"], known["skip"])[key]:
             releases, f = (gate.get(camp) or {}).get("releases") or (), cells.get(camp)
             files = (halves if f in whole else [f]) if releases else []
             for x in files:
@@ -3613,7 +3615,9 @@ def rotation_of(schedule, key, dev, args, info, sittings, night, left, deadline,
             for f in stages if f in weekly and not one_version(f)}
     if not any(tags.values()):
         return
-    rows = {f: hold_eta.stage_rows(os.path.join(ROOT, f), "android", key, {**beside_out(args, dict(info, beside_rest={}), f, dev), **before})
+    # Match the builds in part_rows: a phone can run a different file of the same release.
+    rows = {f: hold_eta.stage_rows(os.path.join(ROOT, f), "android", key,
+                                   {**beside_out(args, dict(info, beside_rest={}), f, dev), **before}, dev.get("identifier"))
             if tags.get(f) else st.rows for f, st in stages.items()}
     had = getattr(args, "beside_turns", None)
     had = beside_turns_had(schedule, key, dev) if had is None else had

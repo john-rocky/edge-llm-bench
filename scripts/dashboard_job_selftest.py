@@ -8745,8 +8745,11 @@ class WeekBench(NightBench):
     def releases(self, rel, cells, ident):
         """A run has records of every line it had."""
         gone = self.left_out.get(self.tags.get(cells, cells), {})
-        return sorted({r.beside.split("/")[1].removesuffix("-pregpu") for r in self.dj.hold_eta.stage_rows(
-            os.path.join(self.base, cells), "android", self.key, gone) if r.beside})
+        return self.ran_releases(cells, gone)
+
+    def ran_releases(self, cells, out):
+        return sorted({c["opts"]["beside"] for c, _ in self.dj.part_rows(os.path.join(self.base, cells), self.dev)
+                       if c["opts"].get("beside") and self.dj.beside_guard.build_of(c) not in out})
 
     def pass_time(self, seconds):
         self.clock.at += datetime.timedelta(seconds=seconds)
@@ -8770,9 +8773,7 @@ class WeekBench(NightBench):
         need = self.takes(cells, out)
         self.pass_time(min(need, timeout_s))
         if cells in self.tags:
-            ran = {c["opts"]["beside"] for c, _ in self.dj.part_rows(cells, self.dev)
-                   if c["opts"].get("beside") and self.dj.beside_guard.build_of(c) not in out}
-            self.with_lines.extend(((self.tags[cells], v), self.time_for) for v in sorted(ran))
+            self.with_lines.extend(((self.tags[cells], v), self.time_for) for v in self.ran_releases(cells, out))
         self.held(cells, out=out)
         if out:
             self.left_out[self.tags.get(cells, cells)] = {build: said["cause"] for build, said in out.items()}
@@ -9556,6 +9557,17 @@ def turns_case(tmp, dj):
             got[key] = [dj.turns_env(key, dev, path, e, {}).get("GATE_RETRY") for e in ({}, env)]
     ok(len(got) >= 3 and set(map(str, got.values())) == {"['0', None]"},
        f"a list of llama.cpp and its newer release runs no row again, and again as ever when the run leaves the release out ({got})")
+    # The rotation reads the list again. It has to leave out the phone's build by the same name as the runner.
+    phone = {"identifier": "one", "platform": "android", "extra_cells": [{"cells": path, "expected_hours": 1}]}
+    args = argparse.Namespace(cells=None, beside_turns={})
+    info = {"beside_space": (True, {}, {}), "beside_here": {path}}
+    with mock.patch.dict(dj.phone_runner().phone_settings.LLAMA_CPU, {"one": {"file": "snapdragon"}}):
+        stages = dj.hold_eta.plan_stages([("matrix", path, "one")], phone, "one", {"stages": {}})
+        sitting = dj.hold_eta.Sitting([dj.hold_eta.Stage("matrix", "anchor", "anchor", rows=[]), *stages])
+        room = dj.pinned_need(sitting, path)[1] + dj.hold_eta.GATE_RESERVE_S
+        dj.beside_rotation({}, "one", phone, args, info, [sitting], room, room, datetime.datetime(2099, 1, 11), ran=set())
+    ok(info.get("beside_rest") == {path: {"llama.cpp/b99999-snapdragon": dj.beside_guard.NO_WEEK}}
+       and len(stages[0].rows) == 1, f"the turn that has no time leaves out this phone's file of the release ({info})")
     with mock.patch.object(dj.side_by_side, "in_turns", side_effect=ImportError("no names")), contextlib.redirect_stdout(io.StringIO()) as said:
         s26 = schedule["devices"]["s26"]
         rough = [dj.turns_env("s26", s26, f, {**e, "A": "1"}, {"A": "1"}) for f, e in (
@@ -10388,6 +10400,9 @@ def release_order_cases(tmp, dj):
     ok(before and len(with_lines) > 1 and with_lines[0] in ran and said.intersection(ran) and all(
         nights.get(tag) and nights[tag][0] <= monday + datetime.timedelta(days=n) for n, tag in enumerate(with_lines)),
        f"a release whose lines are new in {with_lines}: its first numbers come the first night, these lists one a night at least ({ran}; {nights})")
+
+    ok(w.ran_releases(path["h2"], {}) == ["v9.0.0"] and not w.ran_releases(path["h2"], {"litert-lm/v9.0.0"}),
+       "only a build that ran gives the list a turn of its release")
 
     # Two lists of one hour each and one hour left for a release. A list that waits its turn still has time.
     f, g = list(w.tags)[:2]

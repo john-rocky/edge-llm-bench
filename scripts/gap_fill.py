@@ -1686,6 +1686,16 @@ def forecast_nights(book, key, args, classes, now, nights, least):
             if not more or not dj.device_parts(dev) or dev.get("auto_idle_hours"):
                 break
         left, lean = [p for p in runs if p.cells not in tight], set()   # lean: the runs without a newer release's lines tonight
+        # Settle the order before the evening chooses which files to send (dashboard_job.night_runs).
+        rotating = shelf and any(needs[p.cells] != bare[p.cells] for p in left)
+        if rotating:
+            roomy = shelf.room is None or shelf.used(shelf.models_of(weekly_lists(dev))) <= shelf.room
+            info = {"window_halves": True, "beside_space": (roomy, {}, tight), "beside_here": set(needs)}
+            largs.beside_turns = dj.beside_turns_had(book.schedule, key, dev, known)
+            s = dj.planned_sitting(book.schedule, key, dev, largs, info, deadline, send=False, start=t)
+            order = [st.cells for st in s.stages]
+            runs.sort(key=lambda p: order.index(p.cells))
+            left.sort(key=lambda p: order.index(p.cells))
         if shelf:
             without, p = set(tight), True
             while p is not None:        # a run without room gives its hours to the next one (dashboard_job.evening_next)
@@ -1704,12 +1714,34 @@ def forecast_nights(book, key, args, classes, now, nights, least):
             for m in sorted(idle, key=lambda m: -shelf.sizes.get(m, 0.0)):
                 if lists and shelf.room is not None and shelf.used() > shelf.room:
                     shelf.there.discard(m)
+        releases = {p.cells: set() if p.cells in lean else hold_eta.releases_beside(os.path.join(dj.ROOT, p.cells), key) for p in left}
+        if rotating:
+            # At night the files actually there decide which lines still have a turn.
+            here = {p.cells for p in left if dj.no_send_until(t) is None or shelf.models(p.cells) <= shelf.there}
+            info.update(beside_space=(roomy, dict.fromkeys(lean, 0), tight), beside_here=here)
+            seconds = (deadline - t).total_seconds() - s.start_length(s.stages[0])
+            # Missing files count against later nights in the rotation. The run itself adds its sends below.
+            s.send = {st.key: shelf.send_seconds(st.cells) for st in s.stages[1:]}
+            dj.rotation_of(book.schedule, key, dev, largs, info, [s], seconds, seconds, deadline, gone=needs.keys() - here)
+            order = [st.cells for st in s.stages]
+            left.sort(key=lambda p: order.index(p.cells))
         late = set()
         while True:
             p = next((p for p in left if p.cells not in late and (
                 not shelf or shelf.models(p.cells) <= shelf.there or shelf.sends(p.cells, [q.cells for q in left], t))), None)
             if p is None:
                 break
+            if rotating:
+                # Like the firing, ask again before each run with the time actually left.
+                ran = {f for _, f, _, _ in week if f}
+                remains = (deadline - t).total_seconds() if ran else seconds
+                dj.rotation_of(book.schedule, key, dev, largs, info, [s], seconds, remains, deadline, ran=ran, gone=needs.keys() - here)
+                sends, s.send = s.send, {}
+                needs[p.cells] = dj.first_need(s, p.cells)
+                s.send = sends
+                dropped = info.get("beside_rest", {}).get(p.cells, {})
+                releases[p.cells] = {c["opts"]["beside"] for c, _ in dj.part_rows(p.cells, dev)
+                                     if c["opts"].get("beside") and dj.beside_guard.build_of(c) not in dropped}
             anchor, need = needs[p.cells]
             follows = any(f for _, f, _, _ in week) and one_after_another(book, [(1.0, 0.0)] * 2) == 1.0
             end = t + datetime.timedelta(seconds=need + (0.0 if follows else anchor) + (shelf.send_seconds(p.cells) if shelf else 0.0))
@@ -1731,8 +1763,7 @@ def forecast_nights(book, key, args, classes, now, nights, least):
                                       .strftime("%Y-%m-%dT%H:%M:%SZ")})
                 known["session_cells"][camp] = cells
                 # the newer releases whose lines it ran have their numbers then: the list goes first for them no more
-                known["session_gate"][camp] = {"deferred": [], "carries": [], "missing": [], "releases": [] if cells in lean else sorted(
-                    hold_eta.releases_beside(os.path.join(dj.ROOT, cells), key))}
+                known["session_gate"][camp] = {"deferred": [], "carries": [], "missing": [], "releases": sorted(releases[cells])}
         gaps = []
         if shelf:
             held = {} if not left else spoken_for(book, key, dev, args, left, (), shelf=shelf)

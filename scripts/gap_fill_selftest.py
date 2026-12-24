@@ -1618,6 +1618,32 @@ def case_changed_week(tmp):
     ok([[tag for tag, *_ in n.week] for n in nights[:2]] == [["t", "b1"], ["a"]],
        f"plan: a list too long for the rest of a night holds up no shorter one after it ({[[w[0] for w in n.week] for n in nights[:2]]})")
 
+    # Sunday has time for one set of extra rows, then for neither. The first list has had two turns to the second list's one.
+    halves = [os.path.join(home, f"dashboard-text-v1-android-{tag}.cells") for tag in ("t", "a")]
+    for n, f in enumerate(halves):
+        line = f"android llama.cpp m/{n} short-chat file=f.gguf cooldown=120"
+        with open(f, "w") as fh:
+            fh.write(f"{line}\n{line} engine-build=b99999 beside=b99999\n")
+    dev = plain["devices"][key]
+    page = page_cell(plain, key, row)
+    with machine(os.path.join(home, "turns"), [page]), mock.patch.object(gf.Shelf, "models", lambda self, f: set()):
+        book, _ = look(plain, os.path.join(home, "turns"))
+        for day, f in enumerate((halves[0], halves[0], halves[1]), 1):
+            past = summary_row(plain, key, page, f"2099-01-0{day}-dashboard-v1-pixel11pro-half")
+            book.known["rows"].append(past)
+            book.known["session_cells"][past["campaign"]] = f
+            book.known["session_gate"][past["campaign"]] = {"releases": ["b99999"]}
+        for hours, turns in ((1.4, ["b99999"]), (1.6, [])):
+            book.took.clear()
+            dev.update(split=[{"cells": f, "min_free_gb": 0, "expected_hours": hours} for f in halves], extra_cells=[])
+            with mock.patch.object(gf, "week_look", wraps=gf.week_look) as ask:
+                nights, _ = gf.forecast(book, key, dev, argparse.Namespace(only=None, release_by=None), [], datetime.datetime(2099, 1, 10, 12), least=1)
+            known = ask.call_args.args[5]
+            got = {f: known["session_gate"][c]["releases"] for c, f in known["session_cells"].items() if c not in book.known["session_cells"]}
+            ran = {f: (end - begin).total_seconds() for _, f, begin, end in nights[0].week}
+            ok(got == {halves[0]: [], halves[1]: turns} and (ran[halves[0]] < ran[halves[1]]) == bool(turns),
+               f"the forecast gives only the list with fewer turns the extra time when it fits ({hours}, {got}, {ran})")
+
 
 def case_sittings(tmp):
     """Which cells one night's sittings take."""
