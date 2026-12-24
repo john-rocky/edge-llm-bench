@@ -511,6 +511,15 @@ def _is_deep_cpu_cap_counted(c):
         bool(c.get("include_cpu_capped")) and drop is None)
 
 
+def cap_fields(a):
+    """The clock readings of a leaderboard row in the form cap_mark reads."""
+    would = would_pool(a)
+    return {"cpu_capped": f"{a['cpu_capped_n']}/{would}",
+            "cpu_capped_counted": f"{a['cpu_capped_counted_n']}/{would}",
+            **{k: a[k] for k in ("cpu_capped_counted_max_drop", "cpu_capped_counted_start_drop", "cpu_capped_counted_static")},
+            **({"ceiling_fell": a["ceiling_fell"]} if a.get("ceiling_fell") else {})}
+
+
 def cap_mark(c):
     """The mark a measured cell carries when runs of its pool ran under a CPU frequency cap
     (cpu-cap-rule): "◇ cpu-capped ≤15 % (k of N runs)" for the runs within the line, on an
@@ -845,13 +854,7 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
                     if a["text_checked_n"]:
                         rec["text_fail"] = f"{a['text_fail_n']}/{would}"
                     if a["cpu_read_n"]:
-                        if a.get("ceiling_fell"):
-                            rec["ceiling_fell"] = a["ceiling_fell"]
-                        rec["cpu_capped"] = f"{a['cpu_capped_n']}/{would}"
-                        rec["cpu_capped_counted"] = f"{a['cpu_capped_counted_n']}/{would}"
-                        rec["cpu_capped_counted_max_drop"] = a["cpu_capped_counted_max_drop"]
-                        rec["cpu_capped_counted_start_drop"] = a["cpu_capped_counted_start_drop"]
-                        rec["cpu_capped_counted_static"] = a["cpu_capped_counted_static"]
+                        rec.update(cap_fields(a))
                     if not dec and a["text_fail_n"]:
                         # text-check-rule: no headline because the text check emptied
                         # the pool — the reason is the datum, never the rate

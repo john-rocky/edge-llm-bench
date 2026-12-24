@@ -2484,6 +2484,8 @@ def order_notes(plat, task, one, other, metric, names=(), files=True):
     if not (got := order(plat, task, one, other, metric)):
         return []
     names, out, (ahead, behind) = names or [runtime_name(x[0]) for x in (one, other)], [set_words(older)] if older else [], (got[0], 1 - got[0])
+    if plat == "android":
+        out += [f"{name}: {note}" for name, (arm, a) in zip(names, (one, other)) for note in android_marks(task, arm, a)]
     if files and (said := files_note(one, other, names)):
         out.append(said)
     if far := beyond_conditions(plat, task, one, other, metric):
@@ -3458,6 +3460,19 @@ def prompt_note(apart):
     return f" (runs {apart})" if apart else ""
 
 
+def android_marks(task, arm, a):
+    """The page's clock mark and the heat states the phone reported. Neither changes the order."""
+    notes = []
+    if a.get("cpu_capped_counted_n"):
+        from render_dashboard import cap_fields, cap_mark
+        notes.append(cap_mark(dict(cap_fields(a), platform="android", task=task, arm=arm, engine=a["engine"])))
+    initial = sorted(set(a.get("start_heat", ())) | set(a.get("thermal_initial", ())))
+    for when, states in (("at the start", initial), ("at the end", a.get("end_heat", []))):
+        if warm := [state for state in states if state and state != "nominal"]:
+            notes.append(f"heat {when}: {', '.join(warm)}")
+    return notes
+
+
 def row_notes(plat, task, one, line=()):
     """What a reader has to know of the runs behind a row, in sentences that need nothing beside them, [] = nothing. one: (arm, its cell_row result);
     line: the numbers it is compared with. A note gives no order and takes none away: of a pair, order and not_ranked say that. The words that
@@ -3488,6 +3503,8 @@ def row_notes(plat, task, one, line=()):
         notes.append(COOLED_WORDS)
     if a["start_battery"] is not None:
         notes.append(f"a run started with {a['start_battery']} % of the battery")
+    if plat == "android":
+        notes += android_marks(task, arm, a)
     if warm := [h for h in a["start_heat"] if h != "nominal"] if plat == "ios" else []:
         notes.append(f"a run started when the phone was warm already (heat state {', '.join(warm)})")
     notes += [f"{why}, so it is in no order" for why in (a.get("ceiling_fell"), a.get("cache_launches") and CACHE_NOTE) if why]
@@ -3846,6 +3863,7 @@ def arm_row(rows, include_cpu_capped=False, later=False, first=False):
         # each pass records the heat it started at, and a launch started at that of its first pass; where none is marked as the
         # first, that of the runs behind the number
         "start_heat": sorted({r.get("thermal_initial") or "" for r in [r for r in sess if r["cold_run"] == "True"] or p_runs} - {""}),
+        "end_heat": sorted({r.get("thermal_final") or "" for r in p_runs} - {""}),
         # the temperatures above 0 at which runs behind the number drew their tokens
         "sampled": sorted({run_flags.sampled_at(r) for r in p_runs} - {""}),
         # the lowest battery level that a run behind the number started at, where one was too low (None: none was)

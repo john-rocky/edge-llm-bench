@@ -5266,6 +5266,30 @@ class PhoneCompareTest(unittest.TestCase):
                 self.assertIn(why, output)
                 self.assertNotIn("is faster", output)
 
+    def test_android_orders_carry_the_pages_clock_and_heat_notes(self):
+        for start, low, initial, final, words in (
+                (1, .6, "nominal", "nominal", "◇ cpu-capped, counted (long input), max drop 40.0 %"),
+                (.6, .6, "nominal", "nominal", "the processor's clock was already lowered at the start"),
+                (1, 1, "serious", "serious", "heat at the start: serious"),
+                (1, 1, "nominal", "severe", "heat at the end: severe")):
+            with self.subTest(words=words):
+                folder = self.two_pass_records({"litert-lm-cpu": 40, "litert-lm-gpu": 30, "llama.cpp": 20})
+                for path in (folder / "app-path-android").glob("llama.cpp*.json"):
+                    record = json.loads(path.read_text())
+                    record["metrics"].update(initialThermalState=initial, finalThermalState=final)
+                    if low < 1:
+                        c = record["conditions"]
+                        c["protocolFlags"] = ["cpu-capped"]
+                        for field in ("cpuMaxFreqMHz", "cpuMaxFreqPassMHz"):
+                            for policy in c[field].values():
+                                policy.update(start=start * policy["hw"], min=low * policy["hw"])
+                    path.write_text(json.dumps(record))
+                rc, output, error = self.phone_order(folder)
+                self.assertEqual(rc, 0, output + error)
+                reply = output.split("litert-lm-cpu / llama.cpp: ")[1].splitlines()[2]
+                self.assertIn(words, reply)
+                self.assertEqual("is faster" in reply, start == 1)
+
     def test_android_reads_the_counted_reply_even_after_a_passing_screen(self):
         for text, why in (("The phone offers the of privacy and and fast offline answers from a local model on the device.",
                            "words of the reply are out of order"), (LOOP, "reply repeats itself"), ("", "reply was empty")):

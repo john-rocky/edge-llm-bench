@@ -2522,7 +2522,8 @@ def report_phone(directory, manifest):
     requested = requested_cells(manifest)
     refused, doubted = refused_cells(requested, rows), doubts(rows)
     told = reply_words(rows)
-    arms = {cell: with_replies(dict(render_leaderboard.arm_row(cells[cell]), own_run=True), cell, told) for cell in requested if cells[cell]}
+    aggregate = render_leaderboard.cell_row if manifest["platform"] == "android" else render_leaderboard.arm_row
+    arms = {cell: with_replies(dict(aggregate(cells[cell]), own_run=True), cell, told) for cell in requested if cells[cell]}
     if manifest["platform"] == "android":
         phone_clocks(rows, arms, doubted)
     regimes = {cell: render_leaderboard.headline_regime(manifest["platform"], cell[2], arm) for cell, arm in arms.items()}
@@ -2555,6 +2556,8 @@ def report_phone(directory, manifest):
             print(f"| {runtime} | {mid} | {regime} | {shown[0]} | {shown[1]}{words} | {count} | "
                   f"{number(spread if count else None)} | {text_label(arm, flags=cell in missing)} | "
                   f"{arm['cpu_capped_counted_n']} counted, {arm['cpu_capped_n']} left out |")
+            if cell in missing and arm.get("ceiling_fell"):
+                print(f"{runtime}: {arm['ceiling_fell']}, no order")
             if cell not in missing:
                 results.append((runtime, regime, prefill, decode, (runtime, arm), doubted.get(cell, [])))
                 rough += [compare_screen.rough_phrase(compare_screen.subject(runtime, task), unlike)] if unlike else []
