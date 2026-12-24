@@ -1425,7 +1425,10 @@ anything. The phones run from one checkout, so an evening step that finds
 another phone made ready stays on that one's commit. Each sitting writes the
 version pins it began with into its `SESSION.json` (`pins`: their commit, and when
 it was origin/main's), and `scripts/session_check.py` reads the sitting by them,
-also when it is checked again after the pin moved.
+also when it is checked again after the pin moved. A pin that moved before the
+evening step is the night's pin: the evening step puts the pinned LiteRT-LM or
+llama.cpp build into the phone's own folder too, or says why it does not
+("The phone's own builds" below).
 
 **Every other firing begins on origin/main.** A firing (`auto`, the evening step
 too, not a dry run) first brings its checkout to origin/main and starts itself
@@ -1770,6 +1773,46 @@ and that is not on the phone goes over before the list's model files:
 - The free-space floor counts a build like a model file.
 - Builds on the phone that no pin and no weekly list of the device names are
   named in the log. The step deletes none.
+
+**The phone's own builds in the evening step** (since 2026-12-23,
+`scripts/flat_build.py`). Rows without `engine-build=` run the LiteRT-LM and
+llama.cpp files that lie directly in `/data/local/tmp/llmbench`. They were put
+there by hand, so after a pin had moved a night was measured to its end on the
+build before it, and then held. The evening step reads them now, before anything
+else, and puts the pinned build into the place of the one before it:
+
+- It does so only when the pin's commit is on origin/main and every file there is
+  the one of the pin before it, by SHA-256. Any other files are a person's: nothing
+  is changed, and one ledger line says so with the command. The next evening step
+  looks again.
+- The pinned build gets a file that it lacks, or in whose place a program of another
+  release lies. The one before it gets a program that it lacks, and is then replaced;
+  without a library or `llama-cli` it is no known build, and a person's. No list is
+  left out for a missing file alone; the preflight and the runner say which rows need
+  it, and after two evenings that could not put it in the morning check calls a person.
+- It takes a turn of its own in the phone's line, and first asks for the room: the
+  new build twice and the old one once, above the phone's floor.
+- The new build goes to `flat/<engine>-<tag>` as a side build goes to `engines/`:
+  whole or not at all. The old one is copied to `flat/` on the phone and read back.
+  For LiteRT-LM the engine caches and their markers go then
+  (`deploy_litert_lm_android.sh --reset-caches`).
+- One command on the phone renames the new files into place. The programs go first
+  and come last. A cut before it leaves the old build as it was. A cut inside it
+  leaves no program, so no row runs on a mixture of the two, and the second try or
+  the next evening does it again. After two tries the old build is put back. A TERM
+  to the job ends the change where it is, as a cut does.
+- Files that only the old build had leave the folder, as on a phone that was set up
+  new. For llama.cpp that is every `libggml-*.so`, which its programs load by that
+  pattern.
+- The old build stays in `flat/` until a sitting with rows of the new one has been
+  admitted. The next evening step deletes it.
+- While a phone has another build than the pin's, the lists that run it are left
+  out, in the evening and at night (every sitting reads it again before its anchor
+  phase), and the others run. The anchor row on Android runs llama.cpp: with
+  another build of that one no list starts. A phone that does not answer that
+  question keeps its lists; the runner looks before each row. The sitting's ledger
+  line names the build and the lists, and the morning check calls a person when the
+  evening step had tried and could not change it.
 
 **A timing run on this computer.** A send costs this host some CPU time, which
 a timing run on it would count as noise. When `ops/local-paths.json` (this

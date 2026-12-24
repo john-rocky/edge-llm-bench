@@ -53,7 +53,7 @@ class Bench(unittest.TestCase):
         sha = {n: bench.hashlib.sha256(b).hexdigest() for n, b in self.files.items()}
         self.pins = {"litert-lm": {NEW: {"litert_lm_main_sha256": sha["litert_lm_main"], "so_files": {"libdawn.so": sha["libdawn.so"]},
                                          "litert_lm_advanced_main_sha256": sha["litert_lm_advanced_main"]}},
-                     "llama.cpp": {}, "executorch": {}}
+                     "llama.cpp": {}, "executorch": {}, "android_pins": {"litert-lm": "v9.9.8"}}
         for name, what in (("load_pins", lambda serial=None: self.pins), ("ANDROID_BIN_DIR", self.bins)):
             patched = mock.patch.object(nb.rc, name, what)
             patched.start()

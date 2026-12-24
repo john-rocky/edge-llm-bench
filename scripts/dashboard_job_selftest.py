@@ -2285,7 +2285,6 @@ def run_group(name):
     tmp, dj, state = set_up()
     for cases in GROUPS[name]:
         cases(tmp, dj, *([state] if cases in (choice_cases, own_firing_cases) else []))
-    goes_on_case(dj)
     if _fails:
         print(f"\n{len(_fails)} failure(s); temp dir kept: {tmp}")
         return 1
@@ -5888,7 +5887,7 @@ class NightBench:
                                                           for r in self.missing.get(f, [])],
                       "post_sitting": lambda *a, **k: None, "ledger": self.ledger.append,
                       "line_join": self.join, "check_holds": lambda *a, **k: None, "line_waiting": lambda d: "",
-                      "pgrep": lambda p: [], **patches}
+                      "pgrep": lambda p: [], "flat_builds": lambda *a: [], **patches}
         for name, value in everything.items():
             stack.enter_context(mock.patch.object(dj, name, value))
         stack.enter_context(mock.patch.object(dj.hold_eta, "history", lambda *a, **k: self.lengths))
@@ -6054,7 +6053,59 @@ def gone_list_cases(tmp, dj):
        f"the shared firing says it for a phone it takes, and leaves it to the phone's own firing ({[s[:3] for s in shared]})")
 
 
-def goes_on_case(dj):
+def flat_build_cases(tmp, dj):
+    """The phone's own builds (no engine-build=) against the pin, and what the evening step says of another one."""
+    print("--- the evening step: the phone's own builds are the pinned ones, or it says so")
+    nb, rc = NightBench(tmp, dj, "flat"), dj.phone_runner()
+    pins = {"android_pins": {"litert-lm": "v2", "llama.cpp": "b2"}}
+    real, asked = dj.flat_builds, []
+
+    def on_phone(tag):
+        def observed(tool, given, serial, engine_dir=None):
+            asked.append((tool, serial, engine_dir))
+            if tag is None:
+                raise SystemExit("adb: device offline")
+            return tag, "0" * 64
+        with nb.on(datetime.datetime(2099, 1, 1, 21), flat_builds=real), mock.patch.object(rc, "load_pins", lambda *a: pins), \
+                mock.patch.object(rc, "observed_engine", observed):
+            return dj.flat_builds("NB", nb.schedule, nb.dev)
+    unknown = on_phone("unknown (on-device a litert_lm_main; unmatched in android/engine-pins.json)")[0]
+    ok(dj.flat_words(*unknown) == "LiteRT-LM: unknown on the phone, v2 is the pin" and "LiteRT-LM on the phone: unknown (on-device a litert_lm_main; unmatched in"
+       in nb.said.getvalue(), f"a build that no release has: one word in the ledger, the files in the log ({dj.flat_words(*unknown)}; {nb.said.getvalue()[-200:]})")
+    asked.clear()
+    got = [on_phone(tag) for tag in ("v1", "v2", None)]
+    ok(got == [[("litert-lm", "v1", "v2")], [], [("litert-lm", None, "v2")]]
+       and set(asked) == {("litert_lm_advanced_main", "NB", None)}, f"the build of the engines its lists run is read, and no other ({got}; {set(asked)})")
+    rows = {}
+    for f in dj.weekly_files(nb.schedule, nb.dev):
+        path = Path(nb.base, f)
+        rows[path] = path.read_text()
+        path.write_text(rows[path].replace(" backend=cpu", " backend=cpu engine-build=v1"))
+    side = on_phone("v1")
+    for path, text in rows.items():
+        path.write_text(text)
+    ok(side == [], f"a phone whose lists run side builds alone has none of its own to compare ({side})")
+    for dry in (False, True):
+        nb.ledger.clear()
+        nb.evening(datetime.datetime(2099, 1, 1, 21), dry=dry, flat_builds=lambda *a: [("litert-lm", "v1", "v2")],
+                   flat_change=lambda *a: "why not")
+        said = [x["reason"] for x in nb.ledger if "LiteRT-LM: v1 on the phone, v2 is the pin" in x["reason"]]
+        ok(len(said) == (not dry) and all("not changed: why not" in x and "by a person: ./bench setup android --replace" in x for x in said)
+           and "WARN the phone's own builds are not the pinned ones" in nb.said.getvalue(),
+           f"another build than the pin's: the log says it{'' if dry else ', and one ledger line with the command'} ({said})")
+
+    looks, read = [], []
+
+    def held(dev, dry):
+        looks.append(dry)
+        if len(looks) <= busy:
+            raise dj.Busy("the phone is taken")
+    for busy in (1, 9):
+        looks.clear()
+        nb.evening(datetime.datetime(2099, 1, 1, 21), plan=[], check_holds=held, flat_builds=lambda *a: read.append(busy) or [])
+    ok(read == [1] and "not compared with the pins: the phone was taken" in nb.said.getvalue(),
+       f"a phone that is taken is not read: once more at the end, then the log says so ({read})")
+
     print("--- a post between two sittings of a firing says that the firing goes on")
     said = []
     for more in (True, False):
@@ -6670,6 +6721,337 @@ class BuildPhone(FakePhone):
                 for d, _, names in os.walk(top) for f in names}
 
 
+class FlatPhone(BuildPhone):
+    """BuildPhone with the engine builds of its own folder. `cuts`: the cable is out after so many steps of the next command that renames
+    a build into place, until the job waits for the phone; `dead` "for good": it does not come back. `told`: {how many cuts
+    are left then, or "wait": the exception that comes there}. `spoils`: [(a command's word, the file that is damaged after it)]."""
+
+    def __init__(self, base, *builds):
+        super().__init__(base)
+        self.cuts, self.dead, self.gone, self.told, self.asked, self.spoils = [], False, False, {}, [], []
+        for files in builds:
+            for name, data in files.items():
+                Path(self.dir, name.rpartition("/")[2]).write_bytes(data)
+
+    def of_builds(self, cmd):
+        return super().of_builds(cmd) or "/models" not in cmd and any(x in cmd for x in ("/flat", "litert_lm_", "llama-", "libggml"))
+
+    def adb(self, args, serial=None, timeout=30, retries=3, until=None):
+        if args == ["wait-for-device"] and self.dead != "for good":
+            if "wait" in self.told:
+                raise self.told["wait"]
+            self.gone = False
+        if self.gone:
+            raise subprocess.CalledProcessError(1, "adb")
+        if args[0] == "shell" and "mv -f" in args[1] and self.cuts:
+            super().adb(["shell", " && ".join(args[1].split(" && ")[:self.cuts.pop(0)])], serial, timeout, retries, until)
+            if len(self.cuts) in self.told:
+                raise self.told[len(self.cuts)]
+            self.gone = True
+            raise subprocess.CalledProcessError(1, "adb")
+        out = super().adb(args, serial, timeout, retries, until)
+        if args[0] == "shell" and self.spoils and self.spoils[0][0] in args[1]:
+            with open(os.path.join(self.dir, self.spoils.pop(0)[1]), "ab") as fh:
+                fh.write(b"!")
+        return out
+
+    def sh(self, cmd, timeout=60, env=None, cwd=None):
+        if cmd[0] == "bash":
+            self.asked.append(([os.path.basename(cmd[1]), *cmd[2:]], self.own()))
+        return super().sh(cmd, timeout, env, cwd)
+
+    def own(self):
+        return {f.name: f.read_bytes() for f in Path(self.dir).iterdir() if f.is_file()}
+
+    def kept(self):
+        """{folder below flat/: {file: bytes}} without the time of the change"""
+        top = Path(self.dir, "flat")
+        return {d.name: {f.name: f.read_bytes() for f in d.rglob("*") if f.is_file() and f.name != "changed-at"}
+                for d in (top.iterdir() if top.is_dir() else [])}
+
+
+def flat_change_cases(tmp, dj):
+    """The evening step puts the pinned build into the phone's own folder, when the one pinned before it lies there and nothing else."""
+    print("--- the evening step: the pinned build into the place of the one before it")
+    import flat_build
+    nb, rc = NightBench(tmp, dj, "flat-change"), dj.phone_runner()
+    bins, phones = Path(nb.base, "bin"), os.path.join(nb.base, "phones")
+    os.makedirs(phones)
+    sha = lambda b: hashlib.sha256(b).hexdigest()  # noqa: E731
+    lite = lambda v, *libs: {n: f"{v} {n}".encode() for n in ("litert_lm_main", "litert_lm_advanced_main", "libdawn.so", *libs)}  # noqa: E731
+    # llama.cpp's programs are launchers with the same bytes in many releases: the libraries tell its builds apart
+    llama = lambda v, *libs: {n: f"{'any' if n.startswith('bin/') else v} {n}".encode() for n in ("bin/llama-cli", "bin/llama-bench", "lib/libllama.so", *libs)}  # noqa: E731
+    plain = lambda files: {n.rpartition("/")[2]: b for n, b in files.items()}  # noqa: E731
+    V0, V1, V2 = lite("v0"), lite("v1", "libGone.so"), lite("v2", "libNew.so")
+    B1, B2 = llama("b1", "lib/libggml-old.so"), llama("b2", "lib/libggml-new.so")
+    B2_ALL = {**B2, "lib/libmtmd.so": b"b2, in no pin"}
+    entry = lambda files: {**{f"{n.replace('-', '_')}_sha256": sha(b) for n, b in plain(files).items() if not n.endswith(".so")},  # noqa: E731
+                           "so_files": {n: sha(b) for n, b in plain(files).items() if n.endswith(".so")}}
+    pins = {"android_pins": {"litert-lm": "v2", "llama.cpp": "b2"}, "executorch": {}, "litert-lm": {"v0": entry(V0), "v1": entry(V1), "v2": entry(V2)},
+            "llama.cpp": {"b0": entry({"bin/llama-bench": b"an older launcher"}), "b1": entry(B1), "b2": entry(B2)}}
+    for folder, files in (("v2", V2), ("llama-b1", B1), ("llama-b2", B2_ALL)):
+        for name, data in files.items():
+            (bins / folder / name).parent.mkdir(parents=True, exist_ok=True)
+            (bins / folder / name).write_bytes(data)
+    Path(nb.anchors).write_text("android llama.cpp m/anchor short-chat file=anchor.litertlm\n")
+    Path(nb.x).write_text("android llama.cpp m/x1 short-chat file=x1.litertlm\n")
+    evening = datetime.datetime(2099, 1, 1, 21)
+    before = {"litert-lm": ("v1", "c" * 40), "llama.cpp": ("b1", "c" * 40)}
+
+    def step(phone, now=evening, dry=False, **more):
+        nb.phone = phone
+        nb.stage(nb.anchors)
+        nb.ledger.clear()
+        real = {"flat_builds": dj_flat_builds, **more}
+        with mock.patch.object(rc, "load_pins", lambda serial=None: pins), mock.patch.object(rc, "ANDROID_BIN_DIR", str(bins)), \
+                mock.patch.object(flat_build, "pinned_before", lambda git, engine, label: raised(before[engine])):
+            nb.evening(now, dry=dry, **real)
+        return list(dict.fromkeys("/".join(n.split("/")[:2]) for n, _ in nb.phone.pushed)), nb.said.getvalue(), [x["reason"] for x in nb.ledger]
+
+    def raised(x):
+        if isinstance(x, Exception):
+            raise x
+        return x
+    dj_flat_builds = dj.flat_builds
+    models = ["m_a1_a1.litertlm", "m_a2_a2.litertlm", "m_b1_b1.litertlm", "m_x1_x1.litertlm"]
+
+    phone = FlatPhone(phones, V1, B2_ALL)
+    sent, said, _ = step(phone, dry=True)
+    ok(sent == [] and phone.own() == {**V1, **plain(B2_ALL)} and not phone.kept() and "would put LiteRT-LM v2 into the place of v1" in said,
+       f"own build: a dry run says it and changes nothing ({said[-300:]!r})")
+    sent, said, lines = step(phone)
+    reset = ["deploy_litert_lm_android.sh", "v1", "NB", "--check", "--reset-caches"]
+    ok(phone.own() == {**V2, **plain(B2_ALL)} and phone.kept() == {"litert-lm-v1": V1} and lines == [] and phone.asked == [(reset, {**V1, **plain(B2_ALL)})],
+       f"own build: v2 is in the place of v1, whole, with nothing of v1 beside it; v1 lies whole in flat/; the engine caches went before the "
+       f"change ({sorted(phone.own())}; {sorted(phone.kept())}; {lines}; {phone.asked and phone.asked[0][0]})")
+    ok(sent == ["flat/litert-lm-v2.part", *models] and len(nb.turns) == 5 and all(os.access(Path(phone.dir, t), os.X_OK) for t in V2 if t.startswith("litert")),
+       f"own build: in one turn of its own, before the model files of the night's lists ({sent}; {len(nb.turns)} turns)")
+    rows = [dict(campaign="results/raw/2099-dashboard-v1-nb", platform="android", device="NB", timestamp="2099-01-02T03:00:00Z")]
+    later = dict(load_rows=lambda path=None: rows, load_session_cells=lambda: {rows[0]["campaign"]: nb.a}, cut_sitting=lambda *a: False)
+    night = evening + datetime.timedelta(days=1)
+    kept = []
+    for more in ({}, dict(later, load_session_cells=lambda: {rows[0]["campaign"]: nb.x}), dict(later, load_admission=lambda: {rows[0]["campaign"]: False}),
+                 dict(later, load_rows=lambda path=None: [dict(rows[0], timestamp="2026-12-01T03:00:00Z")]), later):
+        sent, said, lines = step(phone, night, **more)
+        kept.append((sorted(phone.kept()), sent, lines))
+    ok(kept == [(["litert-lm-v1"], [], [])] * 4 + [([], [], [])] and "a night has passed with it" in said and phone.own() == {**V2, **plain(B2_ALL)},
+       f"own build: v1 stays in flat/ until a sitting with rows of the new one was admitted ({kept})")
+
+    phone = FlatPhone(phones, V2, B1, {"libggml-older.so": b"of an older release"})
+    sent, said, lines = step(phone)
+    ok(phone.own() == {**V2, **plain(B2_ALL)} and phone.kept() == {"llama.cpp-b1": {**plain(B1), "libggml-older.so": b"of an older release"}} and lines == []
+       and phone.asked == [], f"own build: llama.cpp gets every library of its release, no libggml-*.so of an older one stays, no engine cache "
+       f"goes ({sorted(phone.own())}; {sorted(phone.kept())}; {lines})")
+
+    print("--- the evening step: a build that lacks a file is made whole")
+    bench, whole, got = "llama-bench", {**V2, **plain(B2_ALL)}, {}
+    without = lambda files, *names: {n: b for n, b in plain(files).items() if n not in names}  # noqa: E731
+    for name, files, more in (("a program is missing", without(B2_ALL, bench), {}), ("a library is missing", without(B2_ALL, "libllama.so"), {}),
+                              ("a program of another release", without(B2_ALL, bench), {bench: b"an older launcher"})):
+        phone = FlatPhone(phones, V2, files, more)
+        with mock.patch.object(rc, "load_pins", lambda serial=None: pins), nb.on(evening, flat_builds=dj_flat_builds, sh=phone.sh):
+            with mock.patch.object(rc, "adb", phone.adb):
+                seen = dj.flat_builds("NB", nb.schedule, nb.dev)
+        sent, said, lines = step(phone)
+        got[name] = len(seen), sent[:1], phone.own() == whole and os.access(Path(phone.dir, bench), os.X_OK), phone.kept(), phone.asked, lines, said.count("the phone's own llama.cpp: ")
+    ok(got == dict.fromkeys(got, (1, ["flat/llama.cpp-b2.part"], True, {}, [], [], 1)), f"own build: the pinned build gets what it lacks, nothing is kept beside it "
+       f"and no cache goes ({got})")
+    phone = FlatPhone(phones, V2, without(B1, bench))
+    sent, said, lines = step(phone)
+    ok(phone.own() == whole and phone.kept() == {"llama.cpp-b1": plain(B1)} and sent[:2] == ["flat/llama.cpp-b1.part", "flat/llama.cpp-b2.part"] and lines == [],
+       f"own build: the one before the pin lacks a file: it gets it first, then the pinned one goes into its place ({sent}; {sorted(phone.kept())}; {lines})")
+    phone = FlatPhone(phones, V2, without(B2_ALL, bench), {bench: b"nobody knows it"})
+    sent, said, lines = step(phone)
+    ok(phone.own()[bench] == b"nobody knows it" and sent == models and lines == [], f"own build: a program that no pin names is a person's ({sent}; {lines})")
+    phone = FlatPhone(phones, V0, {"libdawn.so": V2["libdawn.so"]}, without(B2_ALL, bench))
+    with mock.patch.object(rc, "adb", phone.adb):
+        at = flat_build.Phone(rc, "NB")
+        old, new = (flat_build.pinned(rc, "litert-lm", v, pins) for v in ("v1", "v2"))
+        older = flat_build.place(at, old, new, "flat/none", flat_build.spare(rc, "litert-lm", pins))
+        with mock.patch.object(flat_build.Phone, "shell", lambda self, command, timeout=300: ""):
+            silent = flat_build.lacking(at, "llama.cpp", "b2", pins)
+        with mock.patch.object(flat_build.Phone, "sums", lambda self, folder, names: {}):
+            empty = flat_build.place(at, old, new, "flat/none", flat_build.spare(rc, "litert-lm", pins))
+        lacks = flat_build.lacking(at, "llama.cpp", "b2", pins)
+    ok((older, empty, silent, lacks) == ("other", "other", [], [bench]), f"own build: an older build is not a part of the pinned one for a library they share; "
+       f"an empty answer is none, and names no missing file ({older}, {empty}, {silent}, {lacks})")
+    phone, half = FlatPhone(phones, V2, without(B2_ALL, bench)), without(whole, bench)
+    sent, said, lines = step(phone, plan=[], send_one=lambda *a, **k: (False, "exit 1: gone", 0.0))
+    ok(phone.own() == half and len(lines) == 1 and "llama.cpp: b2 without its llama-bench on the phone, b2 is the pin; not changed: RuntimeError: it was not sent "
+       "(exit 1: gone); b2 is still not whole): left out until they are: no list;" in lines[0], f"own build: when that fails, one line says so and no list is left "
+       f"out for it ({lines})")
+
+    ends = {}
+    for cuts in ([3], [3, 3]):
+        phone = FlatPhone(phones, V2, without(B2_ALL, bench))
+        phone.cuts = list(cuts)
+        sent, said, lines = step(phone)
+        ends[len(cuts)] = phone.own() == whole, len(lines)
+        sent, said, lines = step(phone, night)
+        ends[len(cuts), "next"] = phone.own() == whole, len(lines)
+    ok(ends == {1: (True, 0), (1, "next"): (True, 0), 2: (False, 1), (2, "next"): (True, 0)}, f"own build: cut while it is made whole: the second try, else the "
+       f"next evening, puts it in ({ends})")
+
+    # the second try finds files of the new build alone, and no room: the old build comes back, though such a phone could also be one that lacks files
+    puts, rooms = [], iter([None, None, flat_build.Refused("no room")])
+
+    def room():
+        full = next(rooms)
+        if full:
+            raise full
+    with mock.patch.multiple(flat_build, place=mock.Mock(side_effect=["old", "other", "part", "other", "old"]), keep_old=lambda *a: None,
+                             put_in=lambda phone, source, *a: puts.append(source)), \
+            mock.patch.multiple(flat_build.Phone, whole=lambda *a: False, shell=lambda *a, **k: "", flat=lambda *a: {}, back=lambda *a: None):
+        try:
+            flat_build.change(flat_build.Phone(rc, "NB"), "llama.cpp", "b1", "b2", pins, lambda build: None, lambda label: None, room, lambda text: None)
+            end = "changed"
+        except (RuntimeError, flat_build.Refused) as e:
+            end = f"{type(e).__name__}: {e}"
+    ok(end == "RuntimeError: no room; b1 is in place again" and [os.path.basename(p) for p in puts] == ["llama.cpp-b2", "llama.cpp-b1"],
+       f"own build: what a change that was cut left there is never taken for a build that lacks files ({end}; {puts})")
+
+    print("--- the evening step: any other build in the phone's own folder is a person's")
+    damaged = {**V1, "libdawn.so": b"another library"}
+    for name, files, why in (("a build that no pin named last", V0, "v1 was pinned before v2, and only that one is replaced"),
+                             ("one other library", damaged, "the files there are not those of v1, which was pinned before")):
+        phone = FlatPhone(phones, files, B2_ALL)
+        sent, said, lines = step(phone)
+        ok(phone.own() == {**files, **plain(B2_ALL)} and not phone.kept() and phone.asked == [] and sent == [models[3]] and len(lines) == 1 and why in lines[0]
+           and lines[0].startswith("evening step: the phone's own builds are not the pinned ones, the next evening step tries again (LiteRT-LM: v")
+           and "left out until they are: night-android-a.cells, night-android-b.cells, night-android-whole.cells; by a person" in lines[0]
+           and "a: not run tonight, nothing sent for it: LiteRT-LM: v" in said,
+           f"own build: {name}: nothing is changed or sent for it, one line says why and which lists are left out, the other list gets its files "
+           f"({sent}; {lines})")
+    phone = FlatPhone(phones, V1, B2_ALL)
+    before["litert-lm"] = flat_build.Refused("the pin v2 is not on origin/main")
+    sent, said, lines = step(phone)
+    before["litert-lm"] = ("v1", "c" * 40)
+    ok(phone.own() == {**V1, **plain(B2_ALL)} and nb.turns[1:] == [] and "the pin v2 is not on origin/main" in lines[0],
+       f"own build: a pin that is not public changes no phone ({lines})")
+    nb.dev["free_floor_gib"] = 99
+    phone = FlatPhone(phones, V1, B2_ALL)
+    sent, said, lines = step(phone, plan=[])
+    del nb.dev["free_floor_gib"]
+    ok(phone.own() == {**V1, **plain(B2_ALL)} and not phone.kept() and sent == [] and "above the phone's floor of" in lines[0],
+       f"own build: without the room for it nothing is sent ({lines})")
+
+    phone, tidied = FlatPhone(phones, V1, B2_ALL), mock.Mock(return_value=[])
+    with mock.patch.object(flat_build, "tidy", tidied):
+        sent, said, lines = step(phone, flat_builds=lambda *a: [("litert-lm", None, "v2"), ("llama.cpp", None, "b2")])
+    ok(sent == models and lines == [] and phone.own() == {**V1, **plain(B2_ALL)} and not tidied.called and "did not say which build of its own" in said,
+       f"own build: with no answer about a build nothing is changed or cleaned, and every list gets its files ({sent}; {lines})")
+
+    print("--- the evening step: a cut while the pinned build goes to its place")
+    OLD, NEW, ends = {**V1, **plain(B2_ALL)}, {**V2, **plain(B2_ALL)}, {}
+    for steps in (1, 2, 3, 4):
+        phone = FlatPhone(phones, V1, B2_ALL)
+        phone.cuts = [steps]
+        sent, said, lines = step(phone)
+        ends[f"once {steps}"] = phone.own() == NEW and lines == [] and phone.kept() == {"litert-lm-v1": V1}
+        phone = FlatPhone(phones, V1, B2_ALL)
+        phone.cuts = [steps, steps]
+        sent, said, lines = step(phone)
+        ends[f"twice {steps}"] = phone.own() == OLD and len(lines) == 1 and "v1 is in place again" in lines[0] and models[0] not in sent and models[3] in sent
+        phone = FlatPhone(phones, V1, B2_ALL)
+        phone.cuts, phone.dead = [steps], "for good"
+        with contextlib.suppress(subprocess.CalledProcessError):
+            step(phone, plan=[])
+        half, phone.gone, phone.dead = phone.own(), False, False
+        runs = steps > 1 and not any(t in half for t in ("litert_lm_main", "litert_lm_advanced_main")) or steps == 1 and half == OLD
+        sent, said, lines = step(phone, night)
+        ends[f"dead {steps}"] = runs and phone.own() == NEW and lines == [] and phone.kept() == {"litert-lm-v1": V1}
+    ok(all(ends.values()), f"own build: cut anywhere in the renames, no program is left to run on a mixture; the second try, or the next evening, puts "
+       f"the new build in; after two cuts the old one is in place again, whole, and only the lists that run it are left out ({ends})")
+    ends = {}
+    for cuts, at in (([1], 0), ([2], 0), ([3], 0), ([4], 0), ([2, 2, 3], 0), ([3], "wait")):
+        phone, name = FlatPhone(phones, V1, B2_ALL), f"{cuts} {at}"
+        phone.cuts, phone.told = list(cuts), {at: dj.Stopped(143)}
+        with contextlib.suppress(dj.Stopped):
+            step(phone)
+            ends[name] = "it went on"
+        free, phone.gone, phone.told = not os.path.exists(nb.dev["hold"]), False, {}
+        _, said, lines = step(phone, night)
+        ends[name] = ends.get(name) or (free, phone.own() == NEW and lines == [] and phone.kept() == {"litert-lm-v1": V1})
+    with mock.patch.object(rc, "observed_engine", mock.Mock(side_effect=dj.Stopped(143))), contextlib.suppress(dj.Stopped):
+        ends["asked"] = dj_flat_builds("NB", nb.schedule, nb.dev)
+    ok(len(ends) == 6 and set(ends.values()) == {(True, True)}, f"own build: a TERM to the job ends the change at once, whatever it was doing, and the "
+       f"phone is given back; the next evening puts the new build in ({ends})")
+    ends = {}
+    for name, spoil, words in (("the copy of the old build", ("cp -p ", "flat/litert-lm-v1.part/libdawn.so"), "the copy of the old build is not whole"),
+                               ("the copy of the new files", ("flat/ready && cd", "flat/ready/libdawn.so"), "the copy of the new files is not whole"),
+                               ("a file in place", ("mv -f", "libdawn.so"), "the files in place are not the pin's after the change")):
+        phone = FlatPhone(phones, V1, B2_ALL)
+        phone.spoils = [spoil]
+        _, said, lines = step(phone, plan=[])
+        once = words in said and phone.own() == NEW and lines == [] and phone.kept() == {"litert-lm-v1": V1}
+        phone = FlatPhone(phones, V1, B2_ALL)
+        phone.spoils = [spoil, spoil]
+        _, said, lines = step(phone, plan=[])
+        ends[name] = once, phone.own() == OLD and len(lines) == 1 and words + "; v1 is in place again" in lines[0]
+    ok(ends == {n: (True, True) for n in ends}, f"own build: a file that differs after a copy or in its place is seen: the second try, else the old build ({ends})")
+    phone, broken = FlatPhone(phones, V1, B2_ALL), []
+
+    def not_sent(hold, dev, send, end, env=None):
+        broken.append(send.copy.path)
+        return False, "exit 1: gone", 0.0
+    sent, said, lines = step(phone, plan=[], send_one=not_sent)
+    ok(phone.own() == OLD and len(broken) == 2 and len(lines) == 1 and "it was not sent (exit 1: gone); v1 is in place again" in lines[0],
+       f"own build: a send that fails is tried twice, the old build has not moved ({broken}; {lines})")
+
+    print("--- a sitting: the lists of a build that is not the pinned one are left out, the others run")
+    nb.phone = FlatPhone(phones, V1, B2_ALL)
+    nb.stage(nb.anchors, nb.a, nb.b, nb.x)
+    at = datetime.datetime(2099, 1, 2, 2)
+    got = {name: nb.sit(at, flat_builds=lambda *a, w=wrong: w)[1] for name, wrong in (
+        ("right", []), ("part", [("llama.cpp", "b2 without its llama-bench", "b2")]), ("lite", [("litert-lm", "v1", "v2")]), ("silent", [("litert-lm", None, "v2")]), ("anchor", [("llama.cpp", "b1", "b2")]))}
+    ok(got == {"right": ["anchors", "a", "b", "x"], "part": ["anchors", "a", "b", "x"], "lite": ["anchors", "x"], "silent": ["anchors", "a", "b", "x"], "anchor": []},
+       f"own build: with another LiteRT-LM its lists are left out; a phone that did not answer keeps them, and one whose build lacks a file; with "
+       f"another build for the anchors nothing starts ({got})")
+    nb.builds = {nb.b: {"engines/v9/tool": "not there"}}
+    (_, reason, *_), _ = nb.sit(at, flat_builds=lambda *a: [("litert-lm", "v1", "v2")])
+    nb.builds = {}
+    ok(reason == "ok; skipped, the phone's own build is not the pinned one (LiteRT-LM: v1 on the phone, v2 is the pin): night-android-a.cells, "
+       "night-android-b.cells", f"own build: the sitting's reason says which build it was, and names the lists ({reason!r})")
+    with mock.patch.object(rc, "load_pins", lambda serial=None: pins), nb.on(at, flat_builds=dj_flat_builds):
+        whole = dj.flat_builds("NB", nb.schedule, nb.dev)
+        Path(nb.phone.dir, "litert_lm_advanced_main").unlink()
+        gone = dj.flat_builds("NB", nb.schedule, nb.dev)
+    ok(whole == [("litert-lm", "v1", "v2")] and gone == [("litert-lm", "no build", "v2")],
+       f"own build: a folder without its program has no build, which is no missing answer ({whole}; {gone})")
+
+    print("--- which build was pinned before, and is the pin public")
+    repo = Path(nb.base, "history")
+    git = lambda *a: (lambda p: (p.returncode, p.stdout))(subprocess.run(["git", "-C", str(repo), *a], capture_output=True, text=True))  # noqa: E731
+    (repo / "android").mkdir(parents=True)
+    git("init", "-qb", "main")
+    git("config", "user.name", "t")
+    git("config", "user.email", "t@example.com")
+
+    def pinned(lite, note=""):
+        (repo / "android/engine-pins.json").write_text(json.dumps({"android_pins": {"litert-lm": lite}, "note": note}))
+        git("add", "android/engine-pins.json")
+        git("commit", "-qm", lite + note)
+        return git("rev-parse", "HEAD")[1].strip()
+
+    def asked(label="v2"):
+        try:
+            return flat_build.pinned_before(git, "litert-lm", label)
+        except flat_build.Refused as e:
+            return str(e)
+    pinned("v1")
+    got = [asked("v1")]
+    moved = pinned("v2")
+    pinned("v2", " another entry")
+    git("update-ref", "refs/remotes/origin/main", "HEAD~2")
+    got.append(asked())
+    git("update-ref", "refs/remotes/origin/main", "HEAD")
+    got.append(asked())
+    (repo / "android/engine-pins.json").write_text("{}")
+    got.append(asked())
+    ok(got == ["what was pinned before v1 is not in the history of android/engine-pins.json", "the pin v2 is not on origin/main", ("v1", moved),
+               "android/engine-pins.json has changes that are not committed"], f"own build: the pin before comes from the file's history ({got})")
+
+
 def cache_marker_cases(tmp, dj):
     """A CPU weight cache that is deleted while its model file stays takes the markers that say it is built with it
     (android_drop, the cleanup at a sitting's end): the run that builds it again is firstEver in its records."""
@@ -6741,9 +7123,9 @@ def side_build_cases(tmp, dj):
     rc, real_missing = dj.phone_runner(), dj.android_side_builds_missing
     bins, phones = os.path.join(nb.base, "bin"), os.path.join(nb.base, "phones")
     os.makedirs(phones)
-    pins = {"litert-lm": {}, "llama.cpp": {}, "executorch": {}}
-    sha = lambda b: hashlib.sha256(b).hexdigest()  # noqa: E731
     GPU, CPU, SNAP = "v9.9.9-pregpu", "v9.9.9", "b9999-snapdragon"
+    pins = {"litert-lm": {}, "llama.cpp": {}, "executorch": {}, "android_pins": {"litert-lm": CPU, "llama.cpp": "b9999"}}
+    sha = lambda b: hashlib.sha256(b).hexdigest()  # noqa: E731
 
     def files_of(label):
         return {n: f"{label} {n}".encode() for n in ("litert_lm_main", "litert_lm_advanced_main", "libGpu.so", "libdawn.so")}
@@ -11557,6 +11939,8 @@ comparison_twice_case
 cut_cases
 cut_list_cases
 day_cases
+flat_build_cases
+flat_change_cases
 for_now_cases
 gate_deadline_cases
 gone_list_cases
@@ -11607,7 +11991,7 @@ window_cases
 # {name: its functions of cases}, the longest first; each group is a process of its own, and any of them can run alone
 GROUPS = {
     "line": (own_firing_cases, line_cases, hold_cases),
-    "side-builds": (side_build_cases,),
+    "side-builds": (side_build_cases, flat_build_cases, flat_change_cases),
     "ios": (ios_gate_cases, missing_id_cases),
     "pause": (pause_cases, told_cases, host_step_cases, owed_cases),
     "choice": (choice_cases, hold_estimate_cases),      # the second reads the first one's cells files

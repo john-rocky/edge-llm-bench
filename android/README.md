@@ -136,6 +136,10 @@ and with `--reset-caches` deletes every LiteRT-LM bundle's engine caches and fir
 the phone (the same paths the dashboard job's storage rotation deletes; models and records stay).
 `--check` compares without pushing.
 
+A phone of the recurring job gets the pinned LiteRT-LM and llama.cpp from its evening step when it still has
+exactly the ones that were pinned before (`docs/dashboard-recurring-job-v1.md` section 13). The files here are for
+every other phone.
+
 llama.cpp (the tag in `android/engine-pins.json` `android_pins`; a folder that is not in `android/bin/` comes with
 `LLAMA_TAG=$T android/scripts/fetch_llama_android.sh`):
 

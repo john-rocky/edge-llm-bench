@@ -529,6 +529,52 @@ def cause_cases(nr):
     w.night(1, "r2")
     ok(not w.calls(at(1)), "the build is back and the next sitting says nothing: the finding leaves by itself")
 
+    own = "the phone's own build is not the pinned one (LiteRT-LM: v1 on the phone, v2 is the pin)"
+    w = Week(nr, files=2)
+    w.night(0, "r1", words=f"ok; skipped, {own}: dashboard-text-v1-android-r2.cells")
+    w.row("p1", at(-1, "20:29"), at(-1, "20:40"), "DEVICE", "evening step: no room on the phone for r7: 16.4 GB free, needs 18.0 GB, evening 1", campaign="")
+    f, (v, words) = {x.id: x for x in w.facts(at(0))["findings"]}, w.verdict(at(0))
+    ok(f["build:p1"].what == f"p1: {own}, so dashboard-text-v1-android-r2.cells was left out; the next evening step tries again" and not f["build:p1"].person
+       and v != "stopped" and "never" not in words, f"the phone's own build is another one and no evening step has tried to change it: said, no person ({f}; {v}, {words})")
+    count = dict(w.facts(at(0))["counts"])["nights without a hand, this week"]
+    ok(count.startswith("Phone 1 0 of 1"), f"a night that left a list out for it is no whole night ({count})")
+    said = ("evening step: the phone's own builds are not the pinned ones, the next evening step tries again (LiteRT-LM: v1 on the phone, v2 is the pin; not "
+            "changed: the files there are another person's): left out until they are: r2; by a person: ./bench setup android --replace")
+    w.row("p1", at(-1, "20:30"), at(-1, "20:41"), "DEVICE", said, campaign="")
+    c, (v, words) = w.calls(at(0)), w.verdict(at(0))
+    ok(c["build:p1"].step == f"cd {w.root} && ./bench setup android --replace" and "2026-03-01-p1-evening.log" in c["build:p1"].then and v == "stopped"
+       and "without a person never: r2" in words, f"the evening step could not change it: a person, with the command and where the reason is ({c}; {words})")
+    w.night(1, "r2")
+    ok("build:p1" not in {x.id for x in w.facts(at(1))["findings"]}, "the pinned build is there and the next sitting says nothing: the finding leaves by itself")
+    from dashboard_job import flat_words
+    unknown = ("unknown (on-device b13368 llama-cli with lib libggml-cpu.so; on-device b13642 llama-cli with lib libllama.so; unmatched in "
+               "android/engine-pins.json)")
+    own_2 = f"the phone's own build is not the pinned one ({flat_words('llama.cpp', unknown, 'b13642')})"
+    w = Week(nr, files=2)
+    w.night(0, "r1", words=f"ok; skipped, {own_2}: dashboard-text-v1-android-r2.cells")
+    w.row("p1", at(-1, "20:30"), at(-1, "20:41"), "DEVICE", said.replace("LiteRT-LM: v1 on the phone, v2 is the pin", flat_words("llama.cpp", unknown, "b13642")), campaign="")
+    c, (v, words), count = w.calls(at(0)), w.verdict(at(0)), dict(w.facts(at(0))["counts"])["nights without a hand, this week"]
+    ok("(llama.cpp: unknown on the phone, b13642 is the pin), so dashboard-text-v1-android-r2.cells was left out" in c["build:p1"].what
+       and words.rstrip(".").endswith("without a person never: r2") and count.startswith("Phone 1 0 of 1"),
+       f"a build that no release has: the list is named all the same, and no other one ({c['build:p1'].what}; {words}; {count})")
+    part = said.replace("v1 on the phone", "v2 without its litert_lm_main on the phone").replace("until they are: r2", "until they are: no list")
+    found = {}
+    for evenings in ((-1,), (-2, -1), (-3, -2)):
+        w = Week(nr, files=2)
+        w.night(-1, "r1")
+        w.night(0, "r2")
+        for day in evenings:
+            w.row("p1", at(day, "20:30"), at(day, "20:41"), "DEVICE", part, campaign="")
+        found[evenings] = {f.id: f for f in w.facts(at(0))["findings"]}.get("build:p1")
+    f = found[-2, -1]
+    ok(found[-1,] is None and found[-3, -2] is None and f.person and f.step == f"cd {w.root} && ./bench setup android --replace" and "v2 without its litert_lm_main on "
+       "the phone, v2 is the pin; not changed: the files there are another person's" in f.what and "left out" not in f.what,
+       f"the pinned build lacks a file and no list is left out: a person after the second evening that could not make it whole, not before and not after a good one ({found})")
+    w = Week(nr, files=2)
+    w.night(0, "r1", verdict="DEVICE", words=f"no part left to run now: r1: {own}; r2: {own}: nothing started")
+    f = {x.id: x for x in w.facts(at(0))["findings"]}
+    ok("so every list was left out" in f["build:p1"].what, f"a night in which no list could start for it says so ({f['build:p1'].what})")
+
     w = Week(nr, files=2)
     w.night(0, "r1", words="ok; a setting was not restored; next: by a person: ./bench phone-settings p1 --restore")
     c = w.calls(at(0))

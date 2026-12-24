@@ -244,6 +244,9 @@ NOT_HERE = re.compile(r"left out, model file not here: ([^;]+)")       # dashboa
 # until that needs a person: the evening step sends what this Mac has
 ROWS_LEFT_OUT = re.compile(re.escape(job.ROWS_LEFT_OUT) + r": ((?:\S+ \([^()]*\)(?:, )?)+)")
 ROWS_NIGHTS = 2
+# the same for the LiteRT-LM or llama.cpp of the phone's own folder: which build, and the lists (none named: no list could start)
+OWN_BUILD = re.compile(r"the phone's own build is not the pinned one \(([^)]*)\)(?:: ([^;]+))?")
+OTHER_BUILDS = "the phone's own builds are not the pinned ones"      # the evening step's line when it could not change them
 BY_PERSON = re.compile(r"\bby a person: ([^;]+)")
 CPU_PART_UNREAD = re.compile(r"no llama\.cpp launch on (.+?) named its CPU part: [^;]+")      # the session check's sentence, in a post's note
 NO_ROOM = re.compile(r"(\S+): ([\d.]+) GB free, needs ([\d.]+) GB, evening (\d+)")      # the evening step's line, one part per list
@@ -669,7 +672,7 @@ def cause_of(words):
     """A failure's words without what differs each time (dates, times, pids, sizes, the retakes' names): the same cause
     reads the same."""
     w = re.sub(r"^retake [^:]*: ", "", words or "")
-    w = re.split(r"; release_by|; the retry not started|; skipped, side build", w)[0]
+    w = re.split(r"; release_by|; the retry not started|; skipped, (?:side build|the phone's own build)", w)[0]
     w = re.sub(r"\([^)]*\)|\S*/\S+|\d[\d:.,-]*", " ", w)
     return " ".join(w.split())[:80].strip(" :;,-") or "no words"
 
@@ -974,9 +977,9 @@ def crashed(only, due, now):
 def passed_over(words):
     """{run (its tag, or its cells file): (why, nights until a person is needed)} that a sitting left out, from its ledger line."""
     out = {}
-    for rx, why, nights in (*PASSED, (SKIPPED, "its side build is not on the phone", 1)):
+    for rx, why, nights in (*PASSED, (SKIPPED, "its side build is not on the phone", 1), (OWN_BUILD, "the phone's own build is not the pinned one", 1)):
         m = rx.search(words)
-        out.update({x.strip(): (why, nights) for x in re.sub(r" \([^)]*\)", "", m.group(1)).split(", ")} if m else {})
+        out.update({x.strip(): (why, nights) for x in re.sub(r" \([^)]*\)", "", m.group(m.re.groups) or "").split(", ") if x} if m else {})
     return out
 
 
@@ -2377,6 +2380,26 @@ def build(schedule, now, probes, before=None, earlier=None):
             blocked[k] = {f for f in plan[k]["left"] if os.path.basename(f) in files}
             findings.append(Finding(f"build:{k}", True, f"{k}: a side build is not on the phone, so {', '.join(files)} is skipped every night",
                                     look("android/README.md"), ",".join(files), f"its part 'Side builds' has the lines that put the build on {k}"))
+        m = OWN_BUILD.search(last["words"])
+        if m and last["started"] >= monday and k in plan:
+            files = sorted(f.strip() for f in (m.group(2) or "").split(",") if f.strip())
+            # the evening step before that night says so when it could not change the build: the next one finds the same then
+            tried = next((r for r in reversed(evening) if r["device"] == k and r["started"] < last["started"] and OTHER_BUILDS in r["words"]
+                          and last["started"] - r["started"] < datetime.timedelta(hours=24)), None)
+            if tried:
+                blocked[k] = {f for f in plan[k]["left"] if not files or os.path.basename(f) in files}
+            findings.append(Finding(f"build:{k}", bool(tried), f"{k}: the phone's own build is not the pinned one ({m.group(1)}), so "
+                                    f"{', '.join(files) or 'every list'} was left out; the next evening step tries again",
+                                    here("./bench setup android --replace") if tried else look("docs/dashboard-recurring-job-v1.md"), m.group(1),
+                                    f"with the phone's --serial; why the evening step could not: logs/dashboard-job/{tried['started']:%F}-{k}-evening.log"
+                                    if tried else "its section 13 says how the evening step puts the pinned build on the phone"))
+        # the pinned build that lacks a file leaves no list out: that no evening can make it whole, only the evenings themselves say
+        lately = [r for r in evening if r["device"] == k and OTHER_BUILDS in r["words"] and now - r["started"] < datetime.timedelta(hours=48)]
+        if len({f"{r['started']:%F}" for r in lately}) > 1 and not any(f.id == f"build:{k}" for f in findings):
+            why = re.search(re.escape(OTHER_BUILDS) + r"[^(]*\((.*?)\): left out until", lately[-1]["words"])
+            findings.append(Finding(f"build:{k}", True, f"{k}: two evenings in a row could not put the pinned build on the phone "
+                                    f"({job.one_line(why.group(1), 300) if why else 'no reason given'})", here("./bench setup android --replace"), "evenings",
+                                    f"with the phone's --serial; the whole reason: logs/dashboard-job/{lately[-1]['started']:%F}-{k}-evening.log"))
         # a gap run can leave something for a person too, and the next one's line does not take that back
         since_last = [r for r in reversed(mine) if of_gap(r) and r["started"] >= last["started"]]
         said, m = next(((r, m) for r in [last, *since_last] if (m := BY_PERSON.search(r["words"]))), (None, None))

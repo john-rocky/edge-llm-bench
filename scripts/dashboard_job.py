@@ -183,6 +183,7 @@ import running_script  # noqa: E402
 import iphone_screen  # noqa: E402
 import iphone_store  # noqa: E402
 import night_plan as night_notes  # noqa: E402
+import flat_build  # noqa: E402
 from phone_host_gate import MIN_TRANSFER, RELEASE_BY, WAIT_TOOL, host_stage, light_step, window_open  # noqa: E402
 from phone_line import pid_alive, same_pid  # noqa: E402
 from validate_cells import MAC_BESIDE_RUNTIMES, canonical_cell_line, measured_mac_rows  # noqa: E402
@@ -1009,9 +1010,11 @@ def side_build_tools(cells_file, dev=None, beside=None):
 
 def nothing_left(cells_file, dev, wrong):
     """Whether the file does not run without the tools of `wrong` ({tool: words}): its anchor row launches one, or every
-    other row does. A newer release's rows (beside=) keep no file going: they say something beside the pinned ones only."""
+    other row does. A newer release's rows (beside=) keep no file going: they say something beside the pinned ones only.
+    A program of the phone's own folder among them stops the file whole: the anchors measured with it may run it (flat_missing)."""
     rows = phone_tools(cells_file, dev) if wrong else []
-    return bool(wrong) and (any(tool in wrong for c, tool in rows if c["anchor"])
+    return bool(wrong) and (any(os.path.dirname(tool) == ANDROID_DEV_DIR for tool in wrong)
+                            or any(tool in wrong for c, tool in rows if c["anchor"])
                             or all(tool in wrong for c, tool in rows if not c["anchor"] and not c["opts"].get("beside")))
 
 
@@ -1104,6 +1107,12 @@ def tool_build(tool):
 def note_builds(info, missing, dev):
     """Keep android_side_builds_missing's answer for this sitting in `info`, in builds_apart's two parts."""
     info["side_build_missing"], info["beside_missing"] = builds_apart(missing, dev)
+
+
+def own_build_words(tools):
+    """What is wrong with the builds in the phone's own folder, of one cells file's entry (flat_missing), or ""."""
+    said = ", ".join(why for tool, why in (tools or {}).items() if os.path.dirname(tool) == ANDROID_DEV_DIR)
+    return f"the phone's own build is not the pinned one ({said})" if said else ""
 
 
 def preflight_android(dev, dry, cells_files=()):
@@ -2790,7 +2799,8 @@ def part_state_without(schedule, key, dev, args, info, part, later, phone, now, 
         return PartState(TOO_LATE, info["late"][part.cells], [])
     tools = info.get("side_build_missing", {}).get(part.cells)
     if nothing_left(part.cells, dev, tools):
-        return PartState(NO_BUILD, f"side build not on the phone ({builds_words(tools)}; android/README.md, 'Side builds')", [])
+        return PartState(NO_BUILD, own_build_words(tools) or
+                         f"side build not on the phone ({builds_words(tools)}; android/README.md, 'Side builds')", [])
     if phone is None:
         return PartState(RUNS, "", [])
     why = send_block(key, phone, part.cells, now)
@@ -2929,8 +2939,11 @@ def first_part_gate(schedule, key, dev, args, info, dry):
     (all of them wait for a send): the anchor phase never runs for nothing. The side builds are asked again too: with the
     phone held their files are read, so a run whose build differs from its pin is skipped, as without one."""
     if not dry:
-        note_builds(info, android_side_builds_missing(
-            dev["serial"], [p.cells for p in payload_plan(schedule, dev, args, info)], mine=True, dev=dev), dev)
+        files = [p.cells for p in payload_plan(schedule, dev, args, info)]
+        # the phone's own builds too; when it did not answer, the runner's own look at each row decides
+        own = flat_missing(schedule, dev, files, [b for b in flat_builds(dev["serial"], schedule, dev) if flat_other(*b[1:])])
+        note_builds(info, android_side_builds_missing(dev["serial"], files, mine=True, dev=dev), dev)
+        info["side_build_missing"].update(own)
     phone = PhoneNow(dev, mine=not dry, free=info.get("free_gb") if dry else None)
     why = send_block(key, phone, schedule["anchors"])
     if why:
@@ -6438,9 +6451,11 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
                            (UNDER_FLOOR, "skipped tonight, the free space during the part would fall below the phone's "
                                          f"floor ({dev.get('free_floor_gib')} GiB)"),
                            (HELD_BACK, "not started, model copies not on the phone in the no-send window")):
-            if out[word]:
-                reason += f"; {said}: " + ", ".join(os.path.basename(p.cells) if word == NO_BUILD else p.tag
-                                                    for p in out[word])
+            by = {}
+            for p in out[word]:
+                own = own_build_words(info.get("side_build_missing", {}).get(p.cells)) if word == NO_BUILD else ""
+                by.setdefault(f"skipped, {own}" if own else said, []).append(os.path.basename(p.cells) if word == NO_BUILD else p.tag)
+            reason += "".join(f"; {why}: {', '.join(names)}" for why, names in by.items())
         reason += "".join(f"; not started, {p.tag}: {info['long'][p.cells]}" for p in out[TOO_LONG])
         if no_files:
             reason += f"; left out, model file not here: {no_file_words(no_files)}"
@@ -7955,6 +7970,7 @@ class NightBuilds:
     def __init__(self, dry, end, sick=()):
         self.dry, self.end, self.copies, self.read, self.pins = dry, end, {}, {}, phone_runner().load_pins()
         self.sick, self.out, self.left = set(sick), {}, {}      # out: {build: why}; left: {cells file: {build: why}}
+        self.own = lambda cells_file: {}        # flat_missing of one run
 
     def without(self, cells_file):
         """The builds whose rows the night leaves out of a run, as the evening knows it."""
@@ -8009,6 +8025,8 @@ class NightBuilds:
         `gave_up`: paths whose send did not go through."""
         self.dev = phone.dev
         wrong, side_build = phone.builds(cells_file), phone_runner().side_build
+        if self.own(cells_file):
+            return [], self.own(cells_file)
         if phone.mine:
             self.read.update({t: wrong.get(t) for t in side_build_tools(cells_file, phone.dev)})
         else:       # what is not there shows by name: only what was read in a file is carried over
@@ -8102,6 +8120,170 @@ def stray_builds(serial, schedule, dev):
     return sorted(set(out.split()) - known)
 
 
+def flat_engines(cells_file, dev):
+    """The engines whose build in the phone's own folder a cells file's rows run (flat_build.ENGINES; no engine-build=)."""
+    path, key = os.path.join(ROOT, cells_file), device_key_of(dev)
+    return {c["runtime"] for c in (load_cells(path) if os.path.isfile(path) else []) if c["platform"] == "android" and not c["exclude"]
+            and key not in c["exclude_on"] and not c["opts"].get("engine-build")} & set(flat_build.ENGINES)
+
+
+def flat_engines_of_week(schedule, dev):
+    return set().union(*(flat_engines(f, dev) for f in weekly_files(schedule, dev)))
+
+
+def flat_builds(serial, schedule, dev):
+    """[(engine, what is on the phone, the pin)] of the builds in the phone's own folder that rows of its weekly lists run and that are
+    another version than android/engine-pins.json pins, or a version without some of its files ("b1 without its llama-server"); the
+    second is None when the phone did not answer."""
+    rc, out = phone_runner(), []
+    pins = rc.load_pins()
+    for engine in sorted(flat_engines_of_week(schedule, dev)):
+        tool = flat_build.ENGINES[engine][1]
+        try:
+            found = rc.observed_engine(tool, pins, serial)[0]
+            lacks = flat_build.lacking(flat_build.Phone(rc, serial), engine, found, pins) if found in pins.get(engine, {}) else []
+            found += f"{WITHOUT}{', '.join(lacks)}" if lacks else ""
+        except (Exception, SystemExit) as e:  # noqa: BLE001 - asked again below
+            flat_build.failed(e)
+            _, said = sh(adb_cmd(serial, "shell", f"ls {ANDROID_DEV_DIR}/{tool} 2>/dev/null; echo asked"))
+            found = "no build" if said.split() == ["asked"] else None
+        if found != pins["android_pins"][engine]:
+            out.append((engine, found, pins["android_pins"][engine]))
+            if " (" in (found or ""):
+                log(f"{flat_build.ENGINES[engine][0]} on the phone: {found}")
+    return out
+
+
+WITHOUT = " without its "
+
+
+def flat_other(found, pin):
+    """The phone has another build than the pin's. The pin's without a file is none: whether a row can run without it is for the preflight
+    and the runner to say."""
+    return bool(found) and found.partition(WITHOUT)[0] != pin
+
+
+def flat_words(engine, found, pin):
+    """One bracket of a ledger line, which the morning check reads: of a build it does not know the runner says the files too, in brackets
+    of their own; those stand in the log (flat_builds)."""
+    return f"{flat_build.ENGINES[engine][0]}: {(found or 'no answer').partition(' (')[0]} on the phone, {pin} is the pin"
+
+
+def flat_missing(schedule, dev, files, wrong):
+    """{cells file: {the program: what is wrong}} of the runs that cannot be good while the phone's own builds are the ones of `wrong`
+    (flat_builds): their own rows run one, or the anchors measured with them do."""
+    anchors, out = flat_engines(schedule["anchors"], dev), {}
+    for f in files:
+        bad = {f"{ANDROID_DEV_DIR}/{flat_build.ENGINES[e][1]}": flat_words(e, found, pin) for e, found, pin in wrong
+               if e in anchors | flat_engines(f, dev)}
+        if bad:
+            out[f] = bad
+    return out
+
+
+def flat_change(schedule, key, dev, engine, found, pin, dry, end, builds):
+    """The pinned build of ENGINE whole into the phone's own folder (flat_build.change), in a turn of its own in the phone's line -> ""
+    when it is there, else why the phone keeps what it has. A build that lacks files (WITHOUT) gets them first, the one before the pin
+    too: only a whole one can be kept."""
+    import dashboard_post as post
+    rc, serial, name, hold = phone_runner(), dev["serial"], flat_build.ENGINES[engine][0], None
+    has, _, lacks = found.partition(WITHOUT)
+    try:
+        before, _ = flat_build.pinned_before(lambda *a: post.git(ROOT, *a), engine, pin)
+        if has not in (before, pin) and has in builds.pins[engine]:
+            return f"{before} was pinned before {pin}, and only that one is replaced"
+        steps = [(before, has, f"beside what is there of it, which lacks {lacks}")] if lacks else []
+        steps += [(before, pin, f"into the place of {before}")] if has != pin else []
+        copies = {label: builds.copy(flat_build.build(rc, engine, label)) for _, label, _ in steps}
+        for copy in copies.values():
+            if copy.local is None:
+                return copy.said
+        words = " and ".join(f"{name} {label} {where}" for _, label, where in steps)
+        size = {label: send_bytes(copy) / 1e9 for label, copy in copies.items()}
+        if dry:
+            log(f"would put {words} ({sum(size.values()):.2f} GB, {', '.join(c.said for c in copies.values())}) in a turn of its own in the "
+                "phone's line [dry-run]")
+            return ""
+        seconds = sum(size.values()) * 1e9 / send_pace(key)
+
+        def room(gb):
+            free, floor = android_free_gb(serial), free_floor_gb(dev) or 0.0
+            if free is None or free - 3 * gb < floor:       # the new build twice and the old one once
+                raise flat_build.Refused(f"free {'unknown' if free is None else f'{free:.1f} GB'}, and it needs {3 * gb:.1f} GB above "
+                                         f"the phone's floor of {floor:.1f} GB")
+
+        def send(build):
+            done, text, _ = send_one(hold, dev, Send(None, copies[build.label], size[build.label], size[build.label] * 1e9 / send_pace(key), None), end)
+            if not done:
+                raise RuntimeError(f"it was not sent ({text})")
+
+        def reset(label):
+            if engine == "litert-lm":
+                code, said = sh(["bash", os.path.join(ROOT, "android/scripts/deploy_litert_lm_android.sh"), label, serial, "--check",
+                                 "--reset-caches"], timeout=900)
+                if code != 0:
+                    raise RuntimeError(f"the engine caches did not go ({one_line(said, 200)})")
+        hold = hold_acquire(schedule, dev, line=line_join(
+            schedule, dev, end - datetime.timedelta(seconds=seconds + 300), seconds / 60 + 5,
+            f"the sends end by {end:%H:%M}, less {words}, first"))
+        for old, label, where in steps:
+            flat_build.change(flat_build.Phone(rc, serial), engine, old, label, builds.pins, send, reset, lambda gb=size[label]: room(gb), log)
+            log(f"the phone's own {name}: {label} {where}" + ("" if label == has else f"; {old} stays in flat/ until a night has passed with it"))
+        return ""
+    except (flat_build.Refused, RuntimeError, NoRoom, Busy, OSError, subprocess.SubprocessError) as e:
+        return one_line(str(e), 400)
+    finally:
+        hold_release(hold)
+
+
+def flat_passed(key, dev, engine, since):
+    """A sitting of the phone with rows of ENGINE's own build was measured after `since` (seconds) and admitted."""
+    cells = load_session_cells()
+    sessions = device_sessions({"devices": {key: dev}}, load_rows(), load_admission(), regression_watch.retake_sitting_dirs(ROOT))[key]
+    return any(t.timestamp() > since and engine in flat_engines(cells.get(camp, ""), dev) for t, camp in sessions)
+
+
+def own_builds(schedule, key, dev, dry, began, t0, end, builds):
+    """The phone's own builds become the pinned ones (flat_change) -> those that are not, as flat_builds has them, or None while somebody
+    else has the phone: reading them takes some of its time. What stays another build is said in the log and in one ledger line. A build
+    that could not be read is none of them: its lists stay, and the sitting asks again (first_part_gate)."""
+    try:
+        check_holds(dev, True)
+    except Busy:
+        return None
+    wrong, left = flat_builds(dev["serial"], schedule, dev), []
+    silent = {engine for engine, found, _ in wrong if found is None}
+    if silent:
+        log(f"WARN the phone did not say which build of its own it has ({', '.join(flat_build.ENGINES[e][0] for e in sorted(silent))}): the sitting asks again")
+    for engine, found, pin in wrong:
+        if engine in silent:
+            continue
+        why = flat_change(schedule, key, dev, engine, found, pin, dry, end, builds)
+        if why:
+            left.append((engine, found, pin, why))
+    if left:
+        out = flat_missing(schedule, dev, sorted(weekly_files(schedule, dev) - {schedule["anchors"]}), [x[:3] for x in left if flat_other(*x[1:3])])
+        said = ("the phone's own builds are not the pinned ones, the next evening step tries again (" + "; ".join(f"{flat_words(*x[:3])}; not changed: {x[3]}" for x in left)
+                + f"): left out until they are: {', '.join(os.path.basename(f) for f in out) or 'no list'}; by a person: ./bench setup android --replace")
+        log(f"WARN {said} --serial {dev['serial']}")
+        if not dry:
+            ledger({"started": began, "ended": time.strftime("%F %T"), "device": key, "campaign": "", "verdict": VERDICT_NAME[EXIT_DEVICE],
+                    "exit": EXIT_DEVICE, "minutes": round((time.time() - t0) / 60, 1), "attempt": 1, "reason": f"evening step: {said}"})
+    if not dry:
+        pins = builds.pins["android_pins"]
+        for engine in sorted(flat_engines_of_week(schedule, dev) - {x[0] for x in left} - silent):
+            try:
+                gone = flat_build.tidy(flat_build.Phone(phone_runner(), dev["serial"]), engine, pins[engine],
+                                       lambda since, e=engine: flat_passed(key, dev, e, since))
+            except (OSError, subprocess.SubprocessError) as e:
+                gone = []
+                log(f"flat/ on the phone was not looked through ({type(e).__name__}): the next evening does it")
+            if gone:
+                log(f"flat/ on the phone: {', '.join(gone)} deleted, {pins[engine]} is in place"
+                    + (" and a night has passed with it" if any(n != f"{engine}-{pins[engine]}" for n in gone) else ""))
+    return [x[:3] for x in left]
+
+
 def evening_window(win, now=None):
     """The end (until) of the evening window `win` {"from", "until"} when `now` is inside it, else None (a window
     past midnight wraps)."""
@@ -8154,8 +8336,10 @@ def night_runs(schedule, key, dev, args, start, builds):
             whole = nothing_left(p.cells, dev, lost)
             if whole:
                 info["side_build_missing"][p.cells] = lost
-            wrong = {t: why for t, why in lost.items() if phone_runner().side_build(t).path not in {c.path for c in stuck}}
-            log(f"{p.tag}: " + ("not run tonight, nothing sent for it: side build " if whole else
+            own = builds.own(p.cells)       # programs of the phone's own folder, which is no side build
+            wrong = {} if own else {t: why for t, why in lost.items() if phone_runner().side_build(t).path not in {c.path for c in stuck}}
+            log(f"{p.tag}: not run tonight, nothing sent for it: {', '.join(own.values())}" if own else
+                f"{p.tag}: " + ("not run tonight, nothing sent for it: side build " if whole else
                                 f"rows left out tonight, the others run ({rows_without_tool(p.cells, dev, lost)}): side build ")
                 + "; ".join([f"on the phone, not as android/engine-pins.json has it, and never written over: {builds_words(wrong)}"]
                             * bool(wrong) + [f"not on the phone and not to be had here: "
@@ -8296,9 +8480,11 @@ def evening_next(schedule, key, dev, runs, week, builds, phone, start, end, sent
                 continue
             lost, stuck = builds.lost(phone, p.cells, gave_up)
             if nothing_left(p.cells, dev, lost):
-                wrong = {t: why for t, why in lost.items() if phone_runner().side_build(t).path not in {c.path for c in stuck}}
+                own = {t: why for t, why in lost.items() if os.path.dirname(t) == ANDROID_DEV_DIR}
+                wrong = {t: why for t, why in lost.items() if t not in own and phone_runner().side_build(t).path not in {c.path for c in stuck}}
                 failed = [copy_name(c) for c in stuck if c.local]
                 words[p.tag] = (
+                    f"nothing sent for it: {', '.join(own.values())}" if own else
                     "nothing sent for it: its side build on the phone is not as android/engine-pins.json has "
                     f"it and is never written over, its list is skipped: {builds_words(wrong)}" if wrong else
                     f"not sent ahead any more this evening: {', '.join(failed)} did not go through" if failed else
@@ -8516,6 +8702,8 @@ def evening_turns(schedule, key, dev, args, start, end):
         log("side builds on the phone that no pin and no weekly list names (only named here, nothing is deleted): "
             + ", ".join(strays))
     builds = NightBuilds(dry, end, beside_out_before(key, start))
+    own = own_builds(schedule, key, dev, dry, began, t0, end, builds)
+    builds.own = lambda f: flat_missing(schedule, dev, [f], own or []).get(f, {})
     runs = night_runs(schedule, key, dev, args, start, builds)
     why = flat_server_missing(serial, [schedule["anchors"], *(p.cells for p, *_ in runs)] if runs else [], dev)
     if why:
@@ -8660,6 +8848,8 @@ def evening_turns(schedule, key, dev, args, start, end):
                 "minutes": round((time.time() - t0) / 60, 1), "attempt": 1,
                 "reason": f"evening step: {sick}; its lines are left out tonight, the lists run without them; the next evening "
                           "tries again by itself; by hand: android/README.md, 'Side builds'"})
+    if own is None and own_builds(schedule, key, dev, dry, began, t0, end, builds) is None:
+        log("the phone's own builds were not compared with the pins: the phone was taken")
     if stuck and not dry:
         ledger({"started": began, "ended": time.strftime("%F %T"), "device": key, "campaign": "",
                 "verdict": VERDICT_NAME[EXIT_DEVICE], "exit": EXIT_DEVICE, "minutes": round((time.time() - t0) / 60, 1),

@@ -54,7 +54,9 @@ summary and `LEADERBOARD.md` as they are.
      (exit 1 on any mismatch) and deletes the bundles' engine caches with their firstEver
      markers; `--check` later compares without pushing. Bump the tag in
      `android/engine-pins.json` `android_pins` (what `BENCH_SITTING=1`'s pin check expects)
-     and `environment.lock.json` `arms.litert-lm.android`. Then attach `android/bin/<tag>/` (+ a full
+     and `environment.lock.json` `arms.litert-lm.android`. A phone of the recurring job that
+     still has the tag pinned before gets the new one from its next evening step
+     (`docs/dashboard-recurring-job-v1.md` section 13). Then attach `android/bin/<tag>/` (+ a full
      SHA256SUMS) to a GitHub release `android-litert-lm-<tag>` — upstream
      ships no arm64 Android binary, so the release asset is what lets anyone else
      skip the bazel+NDK build.
