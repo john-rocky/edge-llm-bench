@@ -1694,7 +1694,37 @@ def check_turns(tmp):
            f"a phone that stays warm costs the wait once, not before each of its launches ({waits})")
 
 
+def check_checksums():
+    text = """309897ee0d757f68bb9026c2a18c0379bbfad7d7c4161b556b484ed129d0ade3  /data/local/tmp/llmbench/models/litert-community_LFM3-1.7B-LiteRT_LFM3-1.7B_mixed_int4_ekv2048.litertlm
+e8c6469c94b13bc713dee589ffa52dcffcd2d66dff416e8923467cbb9b718b64  /data/local/tmp/llmbench/models/litert-community_LFM3-1.7Bsha256sum: /data/local/tmp/llmbench/models/*/*: No such file or directory
+sha256sum: /data/local/tmp/llmbench/prompts/*: No such file or directory
+-LiteRT_LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm
+e3b22fac7544f1e3d66f2b169909920987cc127ba59fb60e7fbad86a91ad472a  /data/local/tmp/llmbench/turns.sh
+"""
+    cpu, first = text.splitlines()[0].split()
+    gpu = "e8c6469c94b13bc713dee589ffa52dcffcd2d66dff416e8923467cbb9b718b64"
+    second = first.replace("_int4_", "_int4_gpu_")
+    script = "/data/local/tmp/llmbench/turns.sh"
+    paths = {first, second, script}
+    ok(record.parse_provenance(text, paths)["sha"] == {first: cpu, second: gpu, script: text.splitlines()[-1].split()[0]},
+       "two diagnostics inside the model path leave all three checksums whole")
+
+    line = f"{gpu}  {second}"
+    error = "sha256sum: /data/local/tmp/llmbench/prompts/*: No such file or directory\n"
+    ok(all(record.parse_provenance(line[:n] + error + line[n:] + "\n", paths)["sha"] == {second: gpu}
+           for n in range(len(line) + 1)), "a diagnostic at every position of a checksum line")
+    missing = f"sha256sum: {second}: No such file or directory\n"
+    absent = record.parse_provenance(text.splitlines()[0] + "\n" + missing, paths)
+    ok(absent["sha"] == {first: cpu}, "a missing model has no checksum even beside a similar file")
+    other = f"{gpu}  {second}.other"
+    bad = [missing, line[1:], "0" + line, "g" + line[1:], line[:20] + "\n" + line[20:], other[:70] + error + other[70:] + "\n"]
+    ok(all(not record.parse_provenance(one, paths)["sha"] for one in bad),
+       "no checksum for a missing file, an invalid digest, an unplanned path or a broken line")
+    ok(record.parse_provenance(other, paths)["sha"] == {second + ".other": gpu}, "a line that nothing interrupted counts for every file")
+
+
 def check_wrapper_host_run(tmp):
+    check_checksums()
     print("--- 2b. ddp_cell.sh on this host with stand-in device tools")
     tools = os.path.join(tmp, "host-tools")
     for name, text in FAKE_DEVICE_TOOLS.items():
@@ -1750,6 +1780,10 @@ def check_wrapper_host_run(tmp):
     r = run(out)
     prov = record.parse_provenance(open(os.path.join(out, "provenance.txt")).read()) \
         if os.path.exists(os.path.join(out, "provenance.txt")) else {"props": {}, "args": [], "sha": {}}
+    sums = record.read(os.path.join(out, "provenance.txt")).split("sha256:\n")[-1].splitlines()
+    ok(any(line.startswith("sha256sum: ") for line in sums) and
+       all(line.startswith("sha256sum: ") for line in sums[len(prov["sha"]):]),
+       "the wrapper writes the errors after all the checksums")
     logs = [open(os.path.join(out, f"run{i}.log")).read() if os.path.exists(os.path.join(out, f"run{i}.log")) else ""
             for i in (1, 2)]
     ok(r.returncode == 0 and all("===ENGINE_OUTPUT===" in t and "EXIT_CODE=0" in t and "BenchmarkInfo:" in t

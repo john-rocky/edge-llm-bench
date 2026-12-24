@@ -77,16 +77,23 @@ def system_build(fingerprint):
     return {"systemBuild": m[1]} if m else {}
 
 
-def parse_provenance(text):
+def parse_provenance(text, paths=None):
     """ddp_cell.sh's provenance.txt -> {"props": {getprop name: value}, "args": [argv],
     "sha": {device path: sha256}}."""
     props, args, shas = {}, [], {}
-    for line in text.splitlines():
+    # Older wrappers let sha256sum's errors interrupt a line, even inside a digest or a path. Take out the error with its own
+    # newline. An ordinary line break never joins two fragments, and a line put together again counts only for one of `paths`.
+    header, marker, sums = text.partition("sha256:\n")
+    if not marker:
+        header, sums = "", text
+    whole = set(sums.splitlines())
+    sums = re.sub(r"sha256sum: [^\r\n]+: [^\r\n]+\r?\n", "", sums)
+    for line in (header + marker + sums).splitlines():
         if line.startswith("arg: "):
             args.append(line[len("arg: "):])
             continue
         parts = line.split()
-        if len(parts) == 2 and run_cell.is_sha256(parts[0]):
+        if len(parts) == 2 and run_cell.is_sha256(parts[0]) and (line in whole or paths is None or parts[1] in paths):
             shas[parts[1]] = parts[0]
             continue
         name, sep, value = line.partition(": ")
@@ -310,7 +317,11 @@ def records_for_execution(job, exec_dir, out_dir, meta):
     if not os.path.isfile(prov_path):
         notes.append(f"{where}: no provenance.txt pulled (result {meta['resultType']}) — no record")
         return [(None, False)] * job["runs"], notes
-    prov = parse_provenance(read(prov_path))
+    paths = {job["modelDevice"]}
+    for pushed in job.get("push", []):
+        paths.add(pushed["device"])
+        paths.update(member["device"] for member in pushed.get("files", []))
+    prov = parse_provenance(read(prov_path), paths)
     if meta.get("side"):
         ddp_out = os.path.join(ddp_out, meta["side"])
     missing = []
