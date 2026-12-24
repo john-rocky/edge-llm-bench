@@ -143,7 +143,7 @@ class ArmRow(unittest.TestCase):
         self.assertEqual((a["n"], a["warm_n"], a["cold_n"]), (0, 0, 0))
         self.assertEqual(a["text_fail_n"], 5)        # the firstEver run was never in the pool
         self.assertEqual(a["text_checked_n"], 5)
-        self.assertEqual(a["text_fail_flags"], "the reply is empty or meaningless")
+        self.assertEqual(a["text_fail_flags"], "the reply was empty or only broken characters, so the model did not run correctly here")
         self.assertIsNone(a["prefill"])              # no metric of a failed run survives
         self.assertIsNone(a["mem"])
         self.assertEqual(a["campaign"], "results/raw/2026-10-06-fixture-android")
@@ -161,7 +161,7 @@ class ArmRow(unittest.TestCase):
         mixed[-1]["text_check"] = "FAIL:text-empty-or-degenerate"
         mixed[-3]["text_check"] = "FAIL:reply-without-its-prompt"
         a = arm_row(mixed)
-        self.assertEqual(a["text_fail_flags"], "the prompt did not reach the model, the reply is empty or meaningless")
+        self.assertEqual(a["text_fail_flags"], "the prompt did not reach the model, the reply was empty or only broken characters, so the model did not run correctly here")
         self.assertEqual((a["warm"], a["warm_n"], a["cold_median"], a["cold_n"]), (20.0, 1, 21.5, 2))
 
     def test_a_summary_without_the_column_and_an_unchecked_cell(self):
@@ -228,7 +228,7 @@ class LeaderboardColumns(unittest.TestCase):
         line = {arm: next(row for row in text.splitlines() if row.startswith(f"| {arm} (")) for arm in rows}
         for arm, cold, words in (("litert-lm-cpu", "21.0", "⚠ the clock's ceiling fell by more than 15 % during these launches, no order"),
                                  ("litert-lm-gpu", "21.0", "⚠ each of these launches also built the engine's file cache, no order"),
-                                 ("llama.cpp", "—", "✕ left out: the reply is empty or meaningless (6 of 6 runs)"), ("executorch-xnnpack", "21.0", "")):
+                                 ("llama.cpp", "—", "✕ left out: the reply was empty or only broken characters, so the model did not run correctly here (6 of 6 runs)"), ("executorch-xnnpack", "21.0", "")):
             self.assertEqual(line[arm].split("|")[6].split()[0], cold, arm)
             self.assertIn(words, line[arm])
         self.assertNotIn("no order", line["executorch-xnnpack"])
@@ -375,7 +375,7 @@ class Dashboard(unittest.TestCase):
         out, md, history, page = self.render()
         gpu = out[("litert-lm-gpu", "org/model")]
         self.assertEqual(gpu["status"], "text-fail")
-        self.assertEqual(gpu["reason"], "not counted: the reply is empty or meaningless (5 of 5 runs)")
+        self.assertEqual(gpu["reason"], "not counted: the reply was empty or only broken characters, so the model did not run correctly here (5 of 5 runs)")
         self.assertIsNone(gpu["decode_tps"])
         self.assertEqual((gpu["n"], gpu["text_fail"]), (0, "5/5"))
         self.assertEqual(gpu["campaign"], "results/raw/2026-10-06-fixture-android")
@@ -387,9 +387,9 @@ class Dashboard(unittest.TestCase):
         # an exclude= cell keeps its structural reason; the text rule never re-labels it
         self.assertEqual(out[("litert-lm-gpu", "org/other")]["status"], "excluded")
 
-        self.assertIn("— (not counted: the reply is empty or meaningless (5 of 5 runs))", md)
+        self.assertIn("— (not counted: the reply was empty or only broken characters, so the model did not run correctly here (5 of 5 runs))", md)
         self.assertIn("2 of 4 cells measured, 1 excluded with a reason, 1 failed the text check", md)
-        self.assertIn("not counted: the reply is empty or meaningless (5 of 5 runs)", page)
+        self.assertIn("not counted: the reply was empty or only broken characters, so the model did not run correctly here (5 of 5 runs)", page)
         self.assertNotIn("25.7", md.split("### ")[1].split("<details>")[0])   # the rate never shows
         # history: no row for the session the text check emptied, "k/N" on the kept one
         self.assertEqual({(h["arm"], h["model_id"]): h["text_fail"] for h in history},
@@ -934,10 +934,10 @@ class Dashboard(unittest.TestCase):
             self.assertTrue(all(q["times"] is None for q in got["open"].values()))
             return got["shown"], got["answer"], bool(got["open"])
         self.assertEqual(open_(self.long_answer()), (True, "answer passed", False))
-        self.assertEqual(open_(self.long_answer(text=OFF)), (False, "answer failed: the reply is empty or meaningless (1 of 1 runs)", True))
+        self.assertEqual(open_(self.long_answer(text=OFF)), (False, "answer failed: the reply was empty or only broken characters, so the model did not run correctly here (1 of 1 runs)", True))
         # the Mac runs each answer four times: one failed, unchecked or crashed run is enough
         self.assertEqual(open_(self.long_answer() + self.long_answer(text=OFF)),
-                         (False, "answer failed: the reply is empty or meaningless (1 of 2 runs)", True))
+                         (False, "answer failed: the reply was empty or only broken characters, so the model did not run correctly here (1 of 2 runs)", True))
         self.assertEqual(open_(self.long_answer() + self.long_answer(text="")), (True, "its answer was not checked", True))
         self.assertEqual(open_(self.long_answer() + self.long_answer(run_flags="engine-exit-139")),
                          (True, "its answer run ended badly: engine-exit-139", True))
@@ -983,7 +983,7 @@ class Dashboard(unittest.TestCase):
                 out.append((runtime, a))
             return ("android", "native-benchmark-7168x256", *out)
         self.assertEqual(render_leaderboard.order(*numbers(self.long_answer))[0], 0)
-        failed = "answer failed: the reply is empty or meaningless (1 of 1 runs)"
+        failed = "answer failed: the reply was empty or only broken characters, so the model did not run correctly here (1 of 1 runs)"
         for answers, words in ((lambda runtime: [], "no answer at this length"),
                                (lambda runtime: self.long_answer(runtime, text=OFF), failed),
                                (lambda runtime: self.long_answer(runtime, text=OFF if runtime == "llama.cpp-gpu" else "PASS"), failed)):

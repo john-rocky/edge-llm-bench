@@ -25,7 +25,7 @@ import argparse, csv, functools, glob, hashlib, io, json, os, re, subprocess, sy
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "android", "bench"))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
-from bench_common import (GET_ALL_RECORDS, KNOWN_WRONG, KNOWN_WRONG_HEAD, atomic_write, corrected_engine,  # noqa: E402
+from bench_common import (GET_ALL_RECORDS, KNOWN_WRONG, KNOWN_WRONG_HEAD, logical_model, engine_of, atomic_write, corrected_engine,  # noqa: E402
                           current_label, left_out_records)
 import cpu_library  # noqa: E402
 import beside_failures  # noqa: E402
@@ -847,7 +847,7 @@ def device_row(f, d, screens, campaign=None, raw_dirs=None):
     text_check = text_check_of(d, text_screen_of(f, screens, raw_dirs=raw_dirs))
     flags, stamp = stored_reply.run_flags_of(f, d) + reply_fell_of(f, d, raw_dirs=raw_dirs), m.get("harnessStamp")
     # the runner's own check, where it has one, compares whole lines only and counts no prompt tokens
-    text_check = stored_reply.verdict(text_check, flags)
+    text_check = stored_reply.verdict(text_check, flags, lambda: stored_reply.restates_the_request(stored_reply.stored(f, d)[1] or "", d.get("task")))
     source, found = _source_and_campaign(f, raw_dirs)
     prompt_tokens, gen_tokens, prompt_from, reply_from = lengths_of(f, d)
     if campaign is None:
@@ -1030,6 +1030,29 @@ def mark_first_ever_launches(rows):
             r["first_ever"] = "True" if isinstance(r["first_ever"], str) else True      # arm_row compares the text of a row that was in a file
 
 
+def mark_the_models_word(rows):
+    """Where every engine that ran a model on one prompt, two at least, answered with the same word over and over, the model does it and
+    no engine is at fault: those runs count (run_flags.BY_THE_MODEL). One reply with more words, with whatever file of the model, on
+    whatever device, and it is the engine's doing again: its beginning is enough, and so is one in another language than the question.
+    rows: device_row dicts, changed in place."""
+    stuck, fine = {}, set()
+    for r in rows:
+        flags, asked = (r["run_flags"] or "").split(","), (logical_model(r["model_id"] or ""), r["task"], r["prompt_version"])
+        if run_flags.BY_THE_MODEL in flags:       # a row of the committed summary, decided anew with the others
+            flags = [run_flags.ONE_WORD if f == run_flags.BY_THE_MODEL else f for f in flags]
+            r["run_flags"], r["text_check"] = ",".join(flags), "FAIL:" + run_flags.ONE_WORD
+        if run_flags.ONE_WORD in flags:
+            stuck.setdefault(asked, []).append(r)
+        elif (r["text_check"] or "").startswith(("PASS", "MARKED:" + run_flags.BEGINNING)) or set(run_flags.LANGUAGE) & set(flags):
+            fine.add(asked)
+    for asked, runs in stuck.items():
+        if asked not in fine and len({engine_of(r["runtime"]) for r in runs}) > 1:
+            for r in runs:
+                r["run_flags"] = ",".join(run_flags.BY_THE_MODEL if f == run_flags.ONE_WORD else f for f in r["run_flags"].split(","))
+                left = [f for f in r["text_check"].partition(":")[2].split(",") if f != run_flags.ONE_WORD]
+                r["text_check"] = "FAIL:" + ",".join(left) if left else "PASS"
+
+
 def committed_rows(left_out):
     """The committed summary's rows of the records in `left_out`: a clone without them on its disk keeps their rows
     and adds its own, instead of writing a summary of its own rows alone."""
@@ -1061,6 +1084,7 @@ def build_device(raw_dirs=None, out_dir=None):
             rows += launch_pass_rows(row, d)
     mark_first_ever_launches(rows)
     cpu_library.fill(rows)
+    mark_the_models_word(rows)
     rows.sort(key=lambda r: (r["campaign"], r["timestamp"] or ""))
     path = os.path.join(target_out, "device-runs.csv")
     fields = list(rows[0].keys()) if rows else DEVICE_FIELDS
@@ -1199,10 +1223,11 @@ def main(argv=None):
             "stored decoded text, the screen runs on the sitting's dir before its commit and is kept\n"
             "beside the records (the same lexical tests, `android/bench/parsers.text_integrity`,\n"
             "and the loop test). Since 2026-12-23 the stored reply sets either verdict right (`scripts/stored_reply.py`):\n"
-            "`FAIL:reply-without-its-prompt` and `FAIL:reply-broken` give no number; `MARKED:reply-repeats-itself` and\n"
+            "`FAIL:reply-without-its-prompt`, `FAIL:reply-broken` and `FAIL:reply-one-word` give no number; `MARKED:reply-repeats-itself` and\n"
             "`MARKED:reply-off-task` give one that stands with the reason beside it and is in no order. The screen cannot call a\n"
             "reply off the question by its beginning, and where the record keeps no more nobody can: `FAIL:reply-not-checked`,\n"
-            "no number.\n\n"
+            "no number.\n"
+            "Where that beginning restates the request, the number stands: `MARKED:reply-read-by-its-beginning`.\n\n"
             "`cpu_capped` / `cpu_max_freq` (after `text_check`, 2026-10-07) are the CPU frequency\n"
             "cap the Android runner read during the run: `cpu_capped` = `true` when a cpufreq\n"
             "policy of the engine's CPUs sat below its hardware maximum (the record's\n"
@@ -1241,7 +1266,8 @@ def main(argv=None):
             "which its prompt was read (`+mlx-chunk-1024`, from the record's `conditions.mlxPrefillSplit`). The chunks changed on\n"
             "2026-12-23 and the program's own stamp did not. No median holds two of them and no series is compared across them.\n\n"
             "The flags named `reply-*` are read off the stored reply of a text task when this file is built (2026-12-23,\n"
-            "`scripts/stored_reply.py`). `reply-without-its-prompt` and `reply-broken`: the run pools into no number.\n"
+            "`scripts/stored_reply.py`). `reply-without-its-prompt`, `reply-broken` and `reply-one-word` (the same word over and over):\n"
+            "the run pools into no number. `reply-one-word-by-the-model`: every engine that ran the model does it, so the run counts.\n"
             "`reply-repeats-itself`, `reply-off-task` and `reply-not-an-answer` (a person read it): the run counts, every table says\n"
             "so beside its number, and no order is\n"
             "read from it. `reply-stopped-58-of-256`: the reply ended before its token budget; the same holds for its decode\n"

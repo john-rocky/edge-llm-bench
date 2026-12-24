@@ -46,7 +46,7 @@ import statistics
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from bench_common import (COUNTED_PASSES, DEVICE_DISPLAY, LATER_GAIN, RISE_LIMIT, artifact_entry, atomic_write,  # noqa: E402
+from bench_common import (COUNTED_PASSES, DEVICE_DISPLAY, LATER_GAIN, RISE_LIMIT, artifact_entry, atomic_write, engine_of,  # noqa: E402
                           bandwidth_utilization, corrected_quant, fmt_bw, launch_rows, logical_model, other_pass,
                           KNOWN_WRONG, KNOWN_WRONG_HEAD)
 from regression_rule import SPREAD_FLAG as SPREAD_FLAG  # noqa: E402
@@ -781,17 +781,12 @@ def _whys(found):
     return [why + (f" ({mine} / {others})" if mine and others and mine != others else "") for why, mine, others in found]
 
 
-def _engine(arm):
-    """The engine of an arm, whatever it runs on: "litert-lm" for litert-lm-gpu and litert-lm-cpu-xnnpack."""
-    return re.sub(r"(-(cpu|gpu|igpu|npu|ane|cuda|vulkan|webgpu|mlx|xnnpack|ynnpack))+$", "", arm.split(" ")[0])
-
-
 def settled(plat, task, line):
     """line: {key: (arm, arm_row result)}, every number of one comparison -> the same, as its orders are read. A number whose
     reply repeats itself or is off the question is in none (unlike). Where several engines ran the model and the same reason
     stands beside every number, the model does it, so their order stands, and the rows say so."""
     told = {run_flags.reason_words(headline_reply(plat, task, a, "told")) for _, a in line.values()}
-    if len(told) != 1 or not told < set(run_flags.SAID.values()) or len({_engine(arm) for arm, _ in line.values()}) < 2:
+    if len(told) != 1 or not told < set(run_flags.SAID.values()) or len({engine_of(arm) for arm, _ in line.values()}) < 2:
         return line     # "(2 of 4 runs)" is not every one
     return {key: (arm, dict(a, every_reply=True)) for key, (arm, a) in line.items()}
 

@@ -19,6 +19,7 @@ import answer_check  # noqa: E402
 import build_summary  # noqa: E402
 import cell_gate  # noqa: E402
 import compare_starts  # noqa: E402
+import record_truth  # noqa: E402
 import run_flags  # noqa: E402
 import session_check  # noqa: E402
 import stored_reply  # noqa: E402
@@ -330,6 +331,13 @@ class Rule(unittest.TestCase):
         self.assertTrue(stored_reply.repeats(items[:200]))
         self.assertFalse(stored_reply.repeats("Yes, yes, yes."))
 
+    def test_the_same_word_over_and_over(self):
+        for reply, tokens, want in (("the " * 40, 256, True), ("yes no " * 20, 40, True), ("Yes, " * 10, 32, True), ("Yes, " * 10, 31, False),
+                                    ("the " * 40, None, True), ("the " * 20, None, False), ("Yes.", 256, False), ("<pad>the " * 40, 256, True),
+                                    ("the " * 39 + "th", 256, True), ("\u662f\u7684" * 30, 60, True), ("red green blue " * 20, 256, False),
+                                    ("\n".join(f"{n}. [Item {n}]" for n in range(1, 26)), 256, False), (STUCK_LIST, 256, False), (GOOD, 256, False), (CHINESE, 256, False), ("", 256, False)):
+            self.assertEqual(stored_reply.one_word(reply, tokens), want, (reply[:30], tokens))
+
     def test_no_prompt(self):
         def missed(tokens, task="short-chat"):
             return stored_reply.no_prompt({"task": task, "metrics": {"promptTokenCount": tokens}})
@@ -510,6 +518,61 @@ class Stored(unittest.TestCase):
             with self.subTest(check, found=found):
                 self.assertEqual(stored_reply.verdict(check, found), want)
 
+    def test_a_beginning_that_restates_the_request_keeps_its_number(self):
+        task = "long-context-1024-gen256"
+        thinks = "We should read the user's request. There are eighteen numbered blocks of filler text, and I must not summarize or evaluate them. After them stands a "
+        quotes = "The request begins like this: [0] Lorem ipsum dolor sit amet, consectetur adipiscing elit. "
+        greets, echo = "Hello! Do you have a question or a request for me today? ", quotes.partition(": ")[2]
+        four = "The user sent numbered blocks of filler that I should not summarize. "
+        declines = "As a Large Language Model, I must inform you that the provided text is a block of repetitive 'Lorem Ipsum' placeholder text. "
+        for reply, want in ((thinks, True), (quotes, True), (thinks.upper(), True), (greets, False), (echo * 3, False), (four, False), ("", False),
+                            ("user\n" + echo, False), ("<|im_start|>user\n" + echo, False), ("Prompt: " + echo, False), ("What is your question? " + echo, False), (declines, False)):
+            with self.subTest(reply[:30]):
+                self.assertEqual(stored_reply.restates_the_request(reply, task), want)
+        self.assertFalse(stored_reply.restates_the_request(thinks, "a-task-without-a-prompt"))
+        more = "I will go through it step by step and write down what I find, so that nothing is left out and every part of it has its place in the end, one after the other."
+        def read(reply, minute=0, **over):       # the screen, which reads what the record keeps, found the subject nowhere
+            with unittest.mock.patch.object(build_summary, "text_check_of", return_value="FAIL:reply-off-task"):
+                return self.row(minute, outputSample=(reply + more)[:200], **over)
+        noted = "only the first 200 characters of the reply are kept, so it cannot be judged"
+        self.assertEqual([read(reply)["text_check"] for reply in (thinks, greets, echo, declines)], ["MARKED:reply-read-by-its-beginning"] + ["FAIL:reply-not-checked"] * 3)
+        # one that declines has no number either where it names the request and quotes the prompt
+        names = "As a Large Language Model, I must inform you that this request holds numbered blocks of filler text and asks not to summarize or evaluate them. "
+        self.assertTrue(stored_reply.restates_the_request(names, task))
+        self.assertEqual(read(names)["text_check"], "FAIL:reply-not-checked")
+        # nor in other words, wherever they stand
+        rest = " The numbered blocks are filler text, and the instructions say not to summarize or evaluate them."
+        for start in ("Sorry, I can't help with that request.", "Unfortunately, I cannot process this request.", "I apologize, but this request is not possible.",
+                      "This request cannot be completed.", "Your request is unclear to me.", "I must decline this request.", "I refuse this request.",
+                      "The request does not contain a question.", "I see your request, but I am unable to answer it.", "I won\u2019t answer this request.",
+                      "There is no question in this request.", "My apologies, this request is more than I am able to do.", "I will not answer that request."):
+            with self.subTest(start):
+                self.assertFalse(stored_reply.restates_the_request(start + rest, task))
+                self.assertEqual(read(start + rest)["text_check"], "FAIL:reply-not-checked")
+        # what the prompt says itself declines nothing
+        for start in ("The request asks for things that a cloud model cannot do.", "The request: I won't summarize them.", "The request holds blocks that do not contain any information."):
+            with self.subTest(start):
+                self.assertTrue(stored_reply.restates_the_request(start + rest, task))
+        # where nothing more came, the reply never got to the subject
+        self.assertEqual([self.row(0, **{key: thinks[:150]})["text_check"] for key in ("outputSample", "decodedText")], ["MARKED:reply-off-task"] * 2)
+        rows = [read(thinks, i) for i in range(3)]
+        self.assertEqual((run_flags.noted_words(rows), run_flags.told_words(rows)), (noted, ""))
+        self.assertEqual(run_flags.noted_words(rows + [self.row(5, decodedText=GOOD)]), noted + " (3 of 4 runs)")
+        self.assertIsNotNone(arm_row(rows)["warm"])
+        # such a beginning also shows that the engine does not say one word over and over
+        stuck = [self.row(i, runtime=name, decodedText="the " * 60) for i, name in enumerate(("litert-lm", "llama.cpp"))]
+        build_summary.mark_the_models_word(stuck + [read(thinks, 5, runtime="mlx-swift")])
+        self.assertEqual([r["text_check"] for r in stuck], ["FAIL:reply-one-word"] * 2)
+
+        # the number and its order stand; where it goes in circles in there, that is what is said, and the order is gone
+        def arm(name, decode, reply):
+            made = [dict(read(reply, i, decode=decode + i / 10, runtime=name), context_tokens="2048", os_version="27.0", model_sha256="a" * 64, model_disk_mb="900") for i in range(3)]
+            return arm_row(made + [dict(made[0], cold_run="True", timestamp=f"2026-12-23T05:0{t}:00Z") for t in range(2)])
+        line = {"a": ("mlx-swift", arm("mlx-swift", 40.0, thinks)), "b": ("litert-lm", arm("litert-lm", 30.0, thinks))}
+        self.assertEqual([board.headline_reply("mac", task, one) for _, one in line.values()], [noted] * 2)
+        self.assertEqual(board.ranks("mac", task, line), {"a": "best", "b": "worst"})
+        self.assertEqual(arm("mlx-swift", 40.0, greets)["warm"], None)
+
     def row(self, minute, made=256, tokens=1355, decode=20.0, campaign="results/raw/2026-12-23-x-mac", **over):
         """The summary row of one run of `made` tokens on `tokens` prompt tokens."""
         metrics = {"decodeTokensPerSecond": decode, "promptTokensPerSecond": 100.0, "coldRun": False,
@@ -525,7 +588,7 @@ class Stored(unittest.TestCase):
                          [("PASS", ""), ("MARKED:reply-repeats-itself", "reply-repeats-itself"), ("PASS", "reply-not-kept-whole"),
                           ("FAIL:reply-without-its-prompt", "reply-without-its-prompt"), ("FAIL:reply-broken", "reply-broken")])
         a = arm_row(rows)
-        why = "the prompt did not reach the model, the reply is empty or meaningless"
+        why = "the prompt did not reach the model, the reply was empty or only broken characters, so the model did not run correctly here"
         self.assertEqual((a["warm"], a["warm_n"], a["text_fail_n"], a["text_fail_flags"], a["run_ended_n"]), (22.0, 3, 2, why, 0))
         self.assertEqual(a["warm_told"], "the reply repeats itself (1 of 3 runs)")
         self.assertEqual(board.left_out_note(a), f" ✕ left out: {why} (2 of 5 runs)")
@@ -534,6 +597,52 @@ class Stored(unittest.TestCase):
         failed["conditions"]["textCheck"] = {"status": "FAIL", "flags": ["text-off-task-screen"]}
         kept = build_summary.as_csv_row(build_summary.device_row(self.path, failed, {}, campaign="c"))
         self.assertEqual(kept["text_check"], "MARKED:reply-repeats-itself")       # the runner found no English subject in it
+
+    def test_one_word_over_and_over_is_no_number_unless_every_engine_says_it(self):
+        def row(minute, runtime, reply, made=256, model="org/model-x", **over):
+            return self.row(minute, made, runtime=runtime, model={"id": model, "file": "m"}, decodedText=reply, **over)
+        def marked(*rows):
+            build_summary.mark_the_models_word(rows)
+            return [(r["text_check"], r["run_flags"]) for r in rows]
+        lone, model, fine = ("FAIL:reply-one-word", "reply-one-word"), ("PASS", "reply-one-word-by-the-model"), ("PASS", "")
+        word = "the " * 60
+        self.assertEqual(marked(row(0, "litert-lm-gpu", word)), [lone])
+        self.assertEqual(marked(row(0, "litert-lm-gpu", word), row(1, "litert-lm-cpu", word)), [lone, lone])      # one engine, in two places
+        self.assertEqual(marked(row(0, "litert-lm-gpu", word), row(1, "llama.cpp", "yes no " * 40)), [model, model])
+        self.assertEqual(marked(row(0, "litert-lm-gpu", word), row(1, "llama.cpp", word), row(2, "mlx-swift", GOOD)), [lone, lone, fine])
+        # what says nothing of the model: another model, another task, a reply that goes in circles
+        others = [row(2, "mlx-swift", GOOD, model="org/model-y"), row(3, "mlx-swift", GOOD, task="short-chat"), row(5, "mlx-swift", STUCK_LIST)]
+        self.assertEqual(marked(row(0, "litert-lm-gpu", word), row(1, "llama.cpp", word), *others)[:2], [model, model])
+        # a good beginning shows it as well, and so does a reply in another language, which the runner's English check fails
+        begun = self.row(4, runtime="mlx-swift", model={"id": "org/model-x", "file": "m"}, outputSample=GOOD[:200])
+        self.assertEqual(begun["run_flags"], "reply-not-kept-whole")
+        for other in (begun, row(4, "mlx-swift", CHINESE)):
+            self.assertEqual(marked(row(0, "litert-lm-gpu", word), row(1, "llama.cpp", word), other)[:2], [lone, lone])
+        # rows that an earlier summary called the model's are decided anew, with the run that came since
+        earlier = [row(0, "litert-lm-gpu", word), row(1, "llama.cpp", word)]
+        self.assertEqual((marked(*earlier), marked(*earlier), marked(*earlier, row(2, "mlx-swift", GOOD))), ([model] * 2, [model] * 2, [lone, lone, fine]))
+        # the runner's own check stands beside it: the reply has no English word more, and it repeats itself
+        checked = record(6, runtime="llama.cpp", model={"id": "org/model-x", "file": "m"}, decodedText=word, metrics={"decodeTokensPerSecond": 20.0, "generatedTokenCount": 256, "promptTokenCount": 1355})
+        checked["conditions"]["textCheck"] = {"status": "FAIL", "flags": ["text-empty-or-degenerate", "text-off-task-screen", "text-repetition-loop"]}
+        checked["conditions"]["protocolFlags"] = ["text-empty-or-degenerate", "text-off-task-screen", "text-repetition-loop"]
+        checked = build_summary.as_csv_row(build_summary.device_row(self.path, checked, {}, campaign="results/raw/2026-12-23-x-mac"))
+        self.assertEqual(marked(checked), [lone])
+        self.assertEqual(marked(checked, row(1, "litert-lm-gpu", word)), [model, model])
+
+    def test_what_the_tables_say_of_one_word_over_and_over(self):
+        plat, task, word = "mac", "long-context-1024-gen256", "the " * 60
+        a = arm_row([self.row(i, decodedText=word) for i in range(3)])
+        self.assertEqual((a["warm"], board.left_out_note(a)),
+                         (None, " ✕ left out: the reply was the same word over and over, so the model did not run correctly here (3 of 3 runs)"))
+        def arm(name, decode, reply):
+            rows = [dict(self.row(i, decode=decode + i / 10, runtime=name, decodedText=reply), context_tokens="2048", os_version="27.0", model_sha256="a" * 64, model_disk_mb="900") for i in range(3)]
+            return rows + [dict(rows[0], cold_run="True", timestamp=f"2026-12-23T05:0{t}:00Z") for t in range(2)]
+        fast, slow = arm("mlx-swift", 40.0, word), arm("litert-lm", 30.0, word)
+        build_summary.mark_the_models_word(fast + slow)
+        line = {"a": ("mlx-swift", arm_row(fast)), "b": ("litert-lm", arm_row(slow))}
+        self.assertEqual([board.headline_reply(plat, task, one) for _, one in line.values()], ["the model itself repeats this word"] * 2)
+        self.assertEqual(board.ranks(plat, task, line), {"a": "best", "b": "worst"})
+        self.assertFalse(any(board.unlike_marks(plat, task, line).values()))
 
     TOLD = "a reply repeats itself or does not address the question"
 
@@ -587,7 +696,7 @@ class Stored(unittest.TestCase):
             self.assertIsNone(board.order(plat, task, line["a"], line["b"]))
         line = board.settled(plat, task, {"a": stuck, "b": own})
         self.assertIsNone(board.order(plat, task, line["a"], line["b"]))
-        self.assertEqual([board._engine(arm) for arm in ("litert-lm-gpu", "litert-lm-cpu-xnnpack", "llama.cpp-gpu", "core-ai-ane",
+        self.assertEqual([board.engine_of(arm) for arm in ("litert-lm-gpu", "litert-lm-cpu-xnnpack", "llama.cpp-gpu", "core-ai-ane",
                                                          "onnxruntime-genai-webgpu", "mlx-swift")],
                          ["litert-lm", "litert-lm", "llama.cpp", "core-ai", "onnxruntime-genai", "mlx-swift"])
 
@@ -671,7 +780,7 @@ class Stored(unittest.TestCase):
         self.assertIn("20.0 (the reply ended after 58 tokens (limit 256))", text["org/short"])
         self.assertIn("20.0 (the reply repeats itself)", text["org/stuck"])
         self.assertIn("— (not counted: the prompt did not reach the model (2 of 2 runs))", text["org/lost"])
-        self.assertIn("20.0 ✕ left out: the reply is empty or meaningless (1 of 2 runs)", text["org/mixed"])
+        self.assertIn("20.0 ✕ left out: the reply was empty or only broken characters, so the model did not run correctly here (1 of 2 runs)", text["org/mixed"])
         self.assertEqual([by[f"org/{name}"]["decode_tps"] for name in ("stuck", "lost")], [20.0, None])
         self.assertEqual([by[f"org/{name}"]["reply_note"] for name in ("stuck", "lost")], ["the reply repeats itself", ""])
         page = {name: render_dashboard_html.grid_entry(c, 100.0)[1] for name, c in by.items()}
@@ -703,7 +812,7 @@ class MadeUpTables(unittest.TestCase):
         (REFUSAL, 1355, True, None, "", "only the first 200 characters of each reply were saved, and they say nothing about the topic of the prompt"),
         (REFUSAL, 1355, True, ["reply-off-task"], "", "only the first 200 characters of each reply were saved, and they say nothing about the topic of the prompt"),
         (STORY, 9, False, None, "", "the prompt did not reach the model"),
-        ("handling" * 60, 1355, False, None, "", "the reply is empty or meaningless"),
+        ("handling" * 60, 1355, False, None, "", "the reply was empty or only broken characters, so the model did not run correctly here"),
         (LIST * 3, 1355, True, ["reply-off-task"], "", "only the first 200 characters of each reply were saved, and they say nothing about the topic of the prompt"),
         (LIST * 3, 1355, True, [], "", ""),
         ("\n".join(f"{i}. 手机可以实时查看视频通话，无需等待。" for i in range(1, 19)), 1355, False, ["reply-empty", "reply-loop", "reply-off-task"],
@@ -743,7 +852,7 @@ class MadeUpTables(unittest.TestCase):
         self.assertEqual((a["campaign"], round(a["warm"], 2), a["warm_told"]), ("results/raw/2026-12-19-x-mac", 92.1, "the reply never mentions what was asked"))
         broken = [dict(r, text_check="FAIL:reply-broken", run_flags="reply-broken") if "12-19" in r["campaign"] else r for r in off]
         none = arm_row(broken)
-        self.assertEqual((none["campaign"], none["warm"], none["text_fail_flags"]), (a["campaign"], None, "the reply is empty or meaningless"))
+        self.assertEqual((none["campaign"], none["warm"], none["text_fail_flags"]), (a["campaign"], None, "the reply was empty or only broken characters, so the model did not run correctly here"))
 
     def test_the_language_stands_beside_the_number(self):
         rows = self.cell(PORTUGUESE, 1355, False, None)
@@ -769,6 +878,30 @@ class StoredRecords(unittest.TestCase):
               "reply-repeats-itself": 11,
               "reply-stopped": 51,
               "reply-without-its-prompt": 11}
+
+    def test_two_launches_with_only_the_beginning_of_their_reply_keep_their_number(self):
+        """One of a Mac and one of an iPhone, 19 December 2026: 200 characters are kept, and they restate the request. The number stands with
+        these words beside it, and no check calls the reply cut, going in circles or off the question."""
+        for name in ("2026-12-19-dashboard-v1-m4max-t-mac/litert-lm_litert-community_LFM3-1_7B-LiteRT_mixed_int4_gpu_ekv2048_long-context-1024-gen256_ctx2048.jsonl",
+                     "2026-12-19-dashboard-v1-iphone18pro-updates-ios/device-jsonl/"
+                     "litert-lm_litert-community_LFM3-1.7B-LiteRT_mixed_int4_gpu_ekv2048_long-context-1024-gen256_2026-12-19T08-31-15.714Z.json"):
+            path = os.path.join(build_summary.ROOT, "results", "raw", name)
+            with self.subTest(name), open(path, encoding="utf-8") as fh:
+                record = json.loads(fh.read() if name.endswith(".json") else fh.readlines()[-1])
+                row = build_summary.as_csv_row(build_summary.device_row(path, record, {}))
+                self.assertEqual((len(record["outputSample"]), row["text_check"]), (200, "MARKED:reply-read-by-its-beginning"))
+                self.assertGreater(float(row["decode_tps"]), 0)
+                self.assertEqual((run_flags.noted_words([row]), run_flags.told_words([row])), (run_flags.BEGINNING_WORDS, ""))
+                self.assertIn(record_truth.reply_whole(record_truth.Run(path, record, reply=record["outputSample"])), ("", None))
+
+    def test_a_launch_whose_kept_beginning_declines_the_task_has_no_number(self):
+        """A Mac, 6 October 2026: "As a Large Language Model, I must inform you that the provided text is a block of repetitive ..." """
+        path = os.path.join(build_summary.ROOT, "results", "raw", "2026-10-06-dashboard-v1-m4max-longctx1024-mac",
+                            "mlx-swift_mlx-community_gemma-4-e4b-it-qat-OptiQ-4bit_long-context-1024-gen256.jsonl")
+        with open(path, encoding="utf-8") as fh:
+            records = [json.loads(line) for line in fh if line.strip()]
+        self.assertEqual([len(r["outputSample"]) for r in records], [200] * 4)
+        self.assertEqual({build_summary.device_row(path, r, {})["text_check"] for r in records}, {"FAIL:reply-not-checked"})
 
     def test_how_many_runs_get_which_flag(self):
         with open(os.path.join(build_summary.ROOT, "results", "summary", "device-runs.csv"), encoding="utf-8", newline="") as fh:

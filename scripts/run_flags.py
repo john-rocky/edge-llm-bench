@@ -90,6 +90,7 @@ TABLE = [
     (r"no-cpu-part-for-this-phone", ENDS, RUN_ENDED, "the llama.cpp release carries no CPU part for this phone"),
     # the reply
     (r"text-empty-or-degenerate|reply-empty|reply-broken", ENDS, TEXT, "the reply is empty, or broken characters only"),
+    (r"reply-one-word", ENDS, TEXT, "the reply is the same word over and over: the engine did not answer"),
     (r"reply-not-checked", ENDS, TEXT, "a check failed the reply on its beginning alone, which is all the record keeps"),
     (r"reply-without-its-prompt", ENDS, TEXT, "the prompt did not reach the model: no more tokens than it has words"),
     # conditions of a run that counts
@@ -118,6 +119,11 @@ TABLE = [
     (r"reply-in-other-words", TELLS, NONE,
      "the check on Linux finds fewer than two words of the question in the reply, and the filler text again or hardly a small word "
      "such as \"the\": the number stands with that reason beside it, in no order (told_words)"),
+    (r"reply-one-word-by-the-model", TELLS, NONE,
+     "the reply is the same word over and over with every engine that ran the model: the number and its order stay (noted_words)"),
+    (r"reply-read-by-its-beginning", TELLS, NONE,
+     "the record keeps only the beginning of the reply, which restates the request: the reply cannot be judged, and the number stands with "
+     "that beside it (noted_words)"),
     (r"reply-in-(chinese|portuguese)", TELLS, NONE,
      "the reply is in that language, to an English question: these words stand beside the number (noted_words), its order stays"),
     (r"reply-not-kept-whole", TELLS, NONE,
@@ -132,15 +138,24 @@ NATIVE_COUNTS = re.compile(r"native-benchmark-(\d+)x(\d+)")
 COUNT_FLAGS = ("prompt-token-count-mismatch", "decode-token-count-mismatch")
 STOPPED, OVER = re.compile(r"reply-stopped-(\d+)-of-(\d+)"), re.compile(r"reply-over-(\d+)-of-(\d+)")
 # What a reply can say of its run (scripts/stored_reply.py), and the names the runners and the session check have for the same
-NO_PROMPT, BROKEN, UNCHECKED = "reply-without-its-prompt", "reply-broken", "reply-not-checked"      # no number, only the reason
+# no number, only the reason
+NO_PROMPT, BROKEN, ONE_WORD, UNCHECKED = "reply-without-its-prompt", "reply-broken", "reply-one-word", "reply-not-checked"
 # the number with the reason beside it, in no order
 REPEATS, OFF_TASK, NO_ANSWER, OTHER_WORDS = TOLD = ("reply-repeats-itself", "reply-off-task", "reply-not-an-answer",
                                                     "reply-in-other-words")
 ASKED = "; the question was in English"
-LANGUAGE = {"reply-in-chinese": "Chinese", "reply-in-portuguese": "Portuguese"}      # a word beside the number, no more
+# a word beside the number, no more
+LANGUAGE = {"reply-in-chinese": "Chinese", "reply-in-portuguese": "Portuguese"}
+BY_THE_MODEL, MODEL_WORDS = "reply-one-word-by-the-model", "the model itself repeats this word"      # build_summary.mark_the_models_word
+# stored_reply.verdict
+BEGINNING, BEGINNING_WORDS = "reply-read-by-its-beginning", "only the first 200 characters of the reply are kept, so it cannot be judged"
+NOTES = {BY_THE_MODEL: MODEL_WORDS, BEGINNING: BEGINNING_WORDS}
 SAME = {"text-repetition-loop": REPEATS, "reply-loop": REPEATS, "text-off-task-screen": OFF_TASK,
         "text-empty-or-degenerate": BROKEN, "reply-empty": BROKEN}
-SAID = {NO_PROMPT: "the prompt did not reach the model", BROKEN: "the reply is empty or meaningless",
+# each reads on after "No number:" and "not counted:" as one sentence
+SAID = {NO_PROMPT: "the prompt did not reach the model",
+        BROKEN: "the reply was empty or only broken characters, so the model did not run correctly here",
+        ONE_WORD: "the reply was the same word over and over, so the model did not run correctly here",
         UNCHECKED: "only the first 200 characters of each reply were saved, and they say nothing about the topic of the prompt",
         REPEATS: "the reply repeats itself", OFF_TASK: "the reply never mentions what was asked",
         NO_ANSWER: "the reply does not answer the question", OTHER_WORDS: "the reply uses almost no word of the question"}
@@ -330,7 +345,9 @@ def _replies(rows):
             spoken.update(dict.fromkeys(same, set()))
     return told, [f"the reply is in {LANGUAGE[flag]}, to an English question" if len(runs) == len(rows) else
                   f"{len(runs)} of {len(rows)} replies {'is' if len(runs) == 1 else 'are'} in {LANGUAGE[flag]}, to an English question"
-                  for flag, runs in spoken.items() if runs]
+                  for flag, runs in spoken.items() if runs] + [
+                      words + (f" ({same} of {len(rows)} runs)" if same < len(rows) else "") for flag, words in NOTES.items()
+                      if (same := sum(flag in flags for flags in every))]
 
 
 def told_words(rows):
@@ -363,8 +380,9 @@ def told_kind(words):
 
 
 def noted_words(rows):
-    """What stands beside a number whose replies answer in another language than the question; "" when none does. It says
-    nothing against the speed, so the number keeps its order."""
+    """What stands beside a number whose replies answer in another language than the question, are one word over and over with
+    every engine, or are kept by their beginning alone; "" when none does. It says nothing against the engine, so the number
+    keeps its order."""
     return "; ".join(_replies(rows)[1])
 
 

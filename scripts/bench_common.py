@@ -136,6 +136,14 @@ def logical_model(model_id: str) -> str:
     return model_id
 
 
+import re as _re
+
+
+def engine_of(arm: str) -> str:
+    """The engine of an arm or a runtime, whatever it runs on: "litert-lm" for litert-lm-gpu and litert-lm-cpu-xnnpack."""
+    return _re.sub(r"(-(cpu|gpu|igpu|npu|ane|cuda|vulkan|webgpu|mlx|xnnpack|ynnpack))+$", "", arm.split(" ")[0])
+
+
 def runtime_display(runtime: str) -> str:
     return {
         "mlx-swift": "mlx-swift",

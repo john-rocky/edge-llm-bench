@@ -2141,7 +2141,7 @@ def report_phone(directory, manifest):
                 if reply is not None:
                     off = session_check.reply_rules(reply, whole)
                     row["text_check"] = stored_reply.verdict("FAIL:" + ",".join(off) if off else "PASS:screen",
-                                                             row["run_flags"].split(","))
+                                                             row["run_flags"].split(","), lambda: stored_reply.restates_the_request(reply, row["task"]))
             rows.append((row, record))
             cells[row["runtime"], row["model_id"], row["task"]].append(build_summary.as_csv_row(row))
     build_summary.mark_first_ever_launches([row for row, _ in rows])

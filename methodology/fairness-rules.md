@@ -284,8 +284,11 @@ that passed every timing check.
   | The reply | Flag | What the tables show |
   |---|---|---|
   | answers an empty message, because the prompt never reached the model: the engine counted no more prompt tokens than the prompt has words, so only the chat markup was in there | `reply-without-its-prompt` | no number, "the prompt did not reach the model" |
-  | is empty or broken characters only: no word, one sign or one piece of a word again and again without a space, or a whole reply that is one string without a space | `reply-broken` | no number, "the reply is empty or meaningless" |
+  | is empty or broken characters only: no word, one sign or one piece of a word again and again without a space, or a whole reply that is one string without a space | `reply-broken` | no number, "the reply was empty or only broken characters, so the model did not run correctly here" |
+  | is the same word over and over: at most two different words in 32 tokens or more | `reply-one-word` | no number, "the reply was the same word over and over, so the model did not run correctly here" |
+  | is that with every engine that ran the model on this prompt, two at least | `reply-one-word-by-the-model` | the number, "the model itself repeats this word" beside it; its order stays |
   | failed the screen by its first 200 characters, or begins with a refusal that does not name the subject and went on to its token budget, and the record keeps no more | `reply-not-checked` | no number, "only the first 200 characters of each reply were saved, and they say nothing about the topic of the prompt" |
+  | failed the screen by its first 200 characters, and those restate the request | `reply-read-by-its-beginning` | the number, "only the first 200 characters of the reply are kept, so it cannot be judged" beside it; its order stays |
   | goes round in circles | `reply-repeats-itself` | the number, "the reply repeats itself" beside it, in no order |
   | never mentions what was asked | `reply-off-task` | the number, "the reply never mentions what was asked" beside it, in no order |
   | does not answer the question, as a person read it | `reply-not-an-answer` | the number, "the reply does not answer the question" beside it, in no order |
@@ -305,6 +308,9 @@ that passed every timing check.
   replies repeated one thought to the end of the budget. The second line lets through a list whose items share their
   beginning and end, code, and a poem with a refrain. A reply in Chinese that repeats itself is a loop, not an empty reply,
   although the runner's screen counts English words.
+- **One word over and over** is no work of the model that a speed could be read from: the engine did not answer. A short right answer
+  ("Yes.") has fewer than 32 tokens and is never meant. In a script without spaces each character counts as a word. One engine that
+  answers the same prompt with any file of that model shows that the model can, and the others have no number.
 - **Off the question** is asked of a whole reply in the prompt's letters. Of a beginning it is asked only where the model
   refuses ("I must inform you that I cannot …"): any other reply can name the subject later.
 - **A reply that ended before its token limit** keeps its speed, with "the reply ended after 58 tokens (limit 256)" beside it,
@@ -320,7 +326,11 @@ that passed every timing check.
 - Whether a reply repeats itself or names the subject takes the whole reply: the first 200 characters of a reply
   that repeats itself look healthy. A record that keeps only the beginning is flagged `reply-not-kept-whole`. The
   run counts, and nobody can say of it that it does not repeat itself. Where the screen of the first 200 characters missed
-  the subject, nobody can say either whether the reply is any good: `FAIL:reply-not-checked`, no number.
+  the subject, nobody can say either whether the reply is any good: `FAIL:reply-not-checked`, no number. A model that thinks
+  first restates the request before it names the subject. Where the beginning speaks of the user's request and has at least five
+  different words of more than four letters from the prompt, nothing speaks against the reply and nothing for it: that number
+  stands, and the words beside it say that the reply cannot be judged. A beginning that declines the task ("cannot", "sorry", "unable" and
+  the like), a greeting, a bare echo of the prompt and an empty reply have no number.
 - The Mac and iPhone runners write no `conditions.textCheck`, so the session checker screens each
   run's stored reply with the same tests when the sitting is checked for its commit and keeps the
   verdicts beside the records in the campaign dir's `text_screen.json`, which the summary reads into
