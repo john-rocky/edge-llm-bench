@@ -146,7 +146,7 @@ With `"new_models": true` a run also takes the newest list of models from here, 
 
 If your version cannot read the newest index or list, or it cannot be fetched, a run goes by the one of its own version. It says so every time, in the last line and through `tell`, and its exit code is 1.
 
-We build LiteRT-LM for Android from the tag of its release. A new release is measured in the first week that begins after our build is out. With `first_look` it does not wait for that week. A new llama.cpp is measured on the Android phones, beside the old one, in the first week after we have checked it and named it in the index; its files come from its maker. On the iPhone, llama.cpp and MLX (Swift package) are inside our app, so their versions change only when we release a new app.
+We build LiteRT-LM for Android from the tag of its release. A new release is measured in the first week that begins after our build is out. With `first_look` it does not wait for that week. A new llama.cpp is measured on the Android phones, beside the old one, in the first week after we have checked it and named it in the index; its files come from its maker. On the iPhone, llama.cpp and MLX (Swift package) each have their own app, so their versions change only when we release new apps.
 
 ## Settings
 

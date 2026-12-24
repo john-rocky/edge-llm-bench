@@ -63,17 +63,21 @@ class Phones(fake_cloud.Fake):
         assert {p["devicePath"] for p in pull["paths"]} == {"/Documents/results", "/Documents/out"}
         base = f"automation/sessions/{key}/{job['displayName']}/execution-000"
         log, bundles, there = ["Dec 23 kernel: iPhone SERIAL-OF-THE-PHONE starts"], set(), {}
+        installed = set()        # the lab installs each app folder only once per job
         with zipfile.ZipFile(io.BytesIO(data(job["action"]["iosXcTest"]["testsZip"]))) as z:
             manifest = plistlib.loads(z.read(next(n for n in z.namelist() if n.endswith(".xctestrun"))))
             for n, target in enumerate(manifest["TestConfigurations"][0]["TestTargets"]):
                 app = target["TestHostPath"].replace("__TESTROOT__/", "")
                 z.getinfo(f"{app}/_CodeSignature/CodeResources")        # an app without a signature is refused
-                there = self.install({i.filename[len(app) + 1:]: i for i in z.infolist() if i.filename.startswith(f"{app}/")}, z, there)
+                if app not in installed:
+                    files = {i.filename[len(app) + 1:]: i for i in z.infolist() if i.filename.startswith(f"{app}/")}
+                    there = self.install(files, z, there)
+                    installed.add(app)
                 bundles.add(plistlib.loads(there["Info.plist"][2])["CFBundleIdentifier"])
                 assert len(bundles) == 1, "another bundle id is another folder on the phone"
                 if n not in self.again:
                     given = target["TestingEnvironmentVariables"]
-                self.launch(json.loads(given["YARDSTICK_DDP_ARGS"]), json.loads(there["engine-pins.json"][2])["version"], documents,
+                self.launch(json.loads(given["YARDSTICK_DDP_ARGS"]), json.loads(there["engine-pins.json"][2]), documents,
                             f"{base}/artifacts", n, given["YARDSTICK_DDP_LAUNCH"], log)
         self.objects[f"{base}/system.log"] = "\n".join(log).encode()
         self.objects[f"{base}/BenchmarkAppDDP-2026-12-23.ips"] = b'{"crashReporterKey": "SERIAL-OF-THE-PHONE"}'
@@ -84,19 +88,22 @@ class Phones(fake_cloud.Fake):
         return {name: there[name] if there.get(name, ())[:2] == (i.file_size, i.date_time) else (i.file_size, i.date_time, z.read(i))
                 for name, i in files.items()}
 
-    def launch(self, words, version, documents, out, n, name, log):
+    def launch(self, words, pins, documents, out, n, name, log):
         """One start of a published app: a record per run, in the app's own form."""
         said = dict(zip(words, words[1:]))
         runtime, model, task = said["--runtime"], said["--model-id"], said["--task"]
         assert any(path.startswith(f"/Documents/models/{runtime}/") for _, path in documents), "no model file on the phone"
         done = {f"{name}.console.txt": "YARDSTICK_NOTE made up", f"{name}.thermal_gate.txt": "waited_s=90\nstate=nominal\ntimed_out=0\n"}
         crash = self.crash.get(n, self.crash.get(runtime))
-        if crash is not None:
+        if pins["engine"] != iphone.published_app.ENGINES[runtime]:
+            done = {f"{name}.yardstick.done": "2", f"{name}.console.txt": f"YARDSTICK_FATAL runtime={runtime} not_available"}
+        elif crash is not None:
             if crash == "memory":
                 log.append("Dec 23 kernel: memorystatus: BenchmarkAppDDP [77] exceeded mem limit: ActiveHard 3376 MB (fatal)")
             elif crash == "says why":
                 done = {f"{name}.yardstick.done": "8", f"{name}.console.txt": "x\nYARDSTICK_FATAL model_file_missing path=Documents/a"}
         else:
+            version = pins["version"]
             done[f"{name}.yardstick.done"] = "0"
             label = runtime + ("-cpu" if said.get("--litert-backend") == "cpu" else "")
             day, part = time.strftime("%Y-%m-%d", time.gmtime(1798000000 + self.ahead)), self.slower.get("next", 1) ** n * self.slower.get(version, 1)
@@ -194,6 +201,21 @@ class IphoneTest(unittest.TestCase):
         self.assertIn("nothing due", self.week())
         self.assertEqual(len(self.fake.paid), 1)
 
+    def test_return_to_an_engine_after_another_app(self):
+        # The weekly list goes out and back. Both LiteRT-LM backends use the same app.
+        order = ["litert-lm", "litert-lm-cpu", "llama.cpp", "mlx-swift"]
+        rows = []
+        for form, labels in ((TEXT, order), (FORCED, reversed(order))):
+            for label in labels:
+                runtime = label.removesuffix("-cpu")
+                rows.append(form.format(runtime, QWEN[runtime]) + (" backend=cpu" if label.endswith("-cpu") else ""))
+        self.write(rows)
+        self.week()
+        doc, records = self.results()
+        self.assertEqual((len(self.fake.paid), doc["rows_with_records"], doc["rows_without_number"]), (1, 8, []))
+        self.assertEqual({(label, task): len(runs) for (label, task, _), runs in records.items()},
+                         {(label, task): 2 for label in order for task in ("short-chat", "native-benchmark-1024x256")})
+
     def phone_logs(self):
         """How often a job's log of the whole phone was fetched."""
         return sum(name.endswith("system.log") for name in self.fake.fetched)
@@ -276,6 +298,20 @@ class IphoneTest(unittest.TestCase):
         self.assertEqual(self.phone_logs(), 1)
         self.week()
         self.assertEqual(len(self.fake.paid), 1, "a job that ran is not paid twice")
+
+    def test_the_phone_starts_another_engines_app(self):
+        row = TEXT.format("litert-lm", QWEN["litert-lm"])
+        self.write([TEXT.format("llama.cpp", QWEN["llama.cpp"]), row])
+        # Keep the first app on the phone even when the lab gets a fresh folder.
+        self.fake.install = lambda files, z, there: there or Phones.install(files, z, there)
+        why = "the phone started another engine's app"
+        self.assertIn(why, self.week(code=1))
+        doc, _ = self.results()
+        self.assertEqual((doc["state"], doc["rows_with_records"], doc["rows_without_number"]),
+                         ("partial", 1, [{"row": row, "reason": why}]))
+        self.assertIn(b"YARDSTICK_FATAL runtime=litert-lm not_available",
+                      [data for name, data in self.fake.objects.items() if name.endswith(".console.txt")])
+        self.assertIn(b"2", [data for name, data in self.fake.objects.items() if name.endswith(".yardstick.done")])
 
     def test_an_app_says_itself_what_went_wrong(self):
         self.fake.crash = {"mlx-swift": "says why"}

@@ -525,6 +525,7 @@ def why_not(part, written, unused, doubts, instead, output, platform_says, fetch
             f"none of its runs counts: {doubts[row['launch']][0]}" if doubts.get(row["launch"]) else
             "it ran and printed no speed" if written[row["launch"]] else
             left[row["launch"]] if left[row["launch"]] else
+            "the phone started another engine's app" if fatal and re.fullmatch(r"runtime=\S+ not_available\s*", fatal[-1]) else
             fatal[-1][:200] if fatal else
             f"the app ended with code {done.read_text(errors='replace').strip()}" if done else
             instead[row["launch"]] if row["launch"] in instead else
