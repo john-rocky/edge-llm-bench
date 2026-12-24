@@ -62,8 +62,10 @@ def build(where):
 
 
 def measured(where, name):
-    """A sitting's run, a quality report and a verdict NAME, and the files built from all that lies there, as ./bench matrix leaves them."""
+    """A sitting's run, a newer release that failed beside it, a quality report and a verdict
+    NAME, and the files built from all that lies there, as ./bench matrix leaves them."""
     put(where / f"results/raw/{name}/app-path-android/run1.json", json.dumps(dict(RUN, id=name, task=f"chat-{name}")))
+    put(where / f"results/raw/{name}/app-path-android/FAILURES.txt", f"litert-lm-cpu a/model chat-{name} beside=v2 rc=139\n")
     put(where / f"results/quality/{name}.json", json.dumps(dict(mode=name, results=[], n=1, ok=1)))
     put(where / f"results/regression-reports/{name}/verdicts.json", json.dumps(dict(verdicts=[dict(cell=name)])))
     build(where)

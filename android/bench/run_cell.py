@@ -131,6 +131,7 @@ import phone_settings  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
+import beside_failures  # noqa: E402  (what a newer release's failed row ends with)
 import beside_guard  # noqa: E402  (what a newer release beside the pinned row may cost)
 import measured_files  # noqa: E402  (which model file a row measures, and where this host has it)
 import ortgenai_recipe  # noqa: E402  (stdlib lookup of the recipe registry)
@@ -2311,6 +2312,18 @@ def run_once(cmd, binname, serial, timeout, env="LD_LIBRARY_PATH=.", sockets=Fal
     return out, exit_code, (statistics.median(rss_kb) / 1024 if rss_kb else None)
 
 
+def night_cuts(begun, limit):
+    """Does the campaign's deadline end a launch that began at BEGUN before its own LIMIT (run_once)?"""
+    return float(os.environ.get("BENCH_SESSION_DEADLINE", "inf")) - begun - 8 < limit
+
+
+def end_of_cut(serial, begun, limit):
+    """What a newer release's launch that was cut ends with, once the phone shows no engine any more (beside_guard.end_engine). When the
+    night's end came before its own LIMIT, that says nothing about the release."""
+    left = beside_guard.end_engine(lambda command: adb(["shell", command], serial, timeout=30, retries=1))
+    return 1 if left == beside_guard.CUT and night_cuts(begun, limit) else left
+
+
 def khz(text):
     return int(text) if text.isdigit() else None
 
@@ -3000,7 +3013,7 @@ def main():
 
     os.makedirs(args.out, exist_ok=True)
     gpu_memory.start(args.backend)
-    ok = 0
+    ok, ends = 0, []
     # same-state-rule: the launch that builds the engine's caches is no run of the cell, and one more takes its place. Not in
     # round mode, whose rounds hold one launch of every cell
     runs = args.runs + (1 if two_pass and args.round_index is None and (args.first_ever or not cache_built) else 0)
@@ -3042,8 +3055,7 @@ def main():
                 # no record, and no return before the phone's process list shows the engine gone (scripts/beside_guard.py)
                 print(f"CUT {arm} {args.model_id} {args.task} beside={args.beside}: the launch did not end within "
                       f"{limit} s", flush=True)
-                return beside_guard.end_engine(
-                    lambda command: adb(["shell", command], args.serial, timeout=30, retries=1))
+                return end_of_cut(args.serial, t0, limit)
             elapsed = time.time() - t0
             if et:
                 console += "\n===ENGINE_STDERR===\n" + executorch_stderr(args.serial)
@@ -3466,7 +3478,7 @@ def main():
             printed_texts = [et_fields["text"] or ""]
         else:
             printed_texts = None
-        any_text_failure = False
+        any_text_failure = text_failed = False
         for iteration, sample in enumerate(samples, 1):
             row = {**rec, "id": str(uuid.uuid4()) if paired else rec["id"],
                    "metrics": {**metrics, **sample}, "conditions": dict(rec["conditions"]),
@@ -3502,6 +3514,7 @@ def main():
                     fh.write(value)
                 row["provenance"]["decodedText"] = text_name
                 any_text_failure |= bool(row["conditions"]["protocolFlags"])
+                text_failed |= bool(verdict["flags"])
             if ort and args.task.startswith("long-context-") and not two_pass:  # two passes: checked above, each by its own text
                 # text-check-rule: the screen the LiteRT-LM context-prompt launches carry,
                 # unchanged (the same bar for every arm)
@@ -3510,6 +3523,7 @@ def main():
                 row["conditions"]["textCheck"] = verdict
                 row["conditions"]["textOutputSHA256"] = hashlib.sha256((ort_text or "").encode()).hexdigest()
                 any_text_failure |= bool(verdict["flags"])
+                text_failed |= bool(verdict["flags"])
             row_cpu_flags = (pass_cpu_flags(passes[iteration - 1], cpu_flags) + passes[iteration - 1]["flags"]
                              if two_pass else cpu_flags)
             if row_cpu_flags or backend_flags or bench_flags or part_flags:
@@ -3552,7 +3566,16 @@ def main():
                 fh.write(line + "\n")
         if clean:
             ok += 1
-    return 0 if ok == runs else 1
+        else:
+            cut = [launch for launch in launches if launch["exitCode"] in (124, 137)]     # `timeout -k` ends with one of these
+            ends.append(beside_failures.end_code(
+                exit_code, text_failed, d, over=any(launch["elapsed"] >= limit - 1 for launch in cut),
+                ours=any("HOST_ADB_FAILURE" in launch["console"] for launch in launches)
+                or any(night_cuts(launch["started"], limit) for launch in cut)))
+    if ok == runs:
+        return 0
+    known = collections.Counter(end for end in ends if end != 1) if args.beside else None
+    return known.most_common(1)[0][0] if known else 1
 
 
 # Exact labels for known artifacts — same strings as the iOS ModelCatalog, so

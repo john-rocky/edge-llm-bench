@@ -7,6 +7,8 @@ time with `python3 scripts/build_summary.py`.
 
 - `quality.csv` — 0 GSM8K report rows (all historical schema variants normalized)
 - `device-runs.csv` — 19950 per-run device records (speed / memory / energy cells)
+- `beside-failures.csv` — 0 rows of a newer release that failed beside a pinned run that counts
+  (`scripts/beside_failures.py`; what a phone's campaign says of it, in fixed words)
 - `history.csv` — 32 regression verdicts flattened from `results/regression-reports/*/verdicts.json`
 
 ## Which runtime is measured on which device

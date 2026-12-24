@@ -449,6 +449,10 @@ def engine(cmd):
         print("EXIT_CODE=%%d" %% et_engine(cmd))
         return 0
     else:
+        broken = os.path.join(STATE, "broken_engine")       # "<part of the command> <exit code>": that engine ends so and says nothing
+        if os.path.exists(broken) and open(broken).read().split()[0] in cmd:
+            print("EXIT_CODE=" + open(broken).read().split()[1])
+            return 0
         if "/litert_lm_advanced_main " in cmd and "--input_prompt_file=" in cmd:
             print("I0000 00:00:1.000000 1 litert_lm_lib.cc:1612] Running single-turn conversation")
             print("[thought] " + ON_TASK + "[/thought]")
@@ -2158,6 +2162,7 @@ def main():
 
     sys.path.insert(0, os.path.join(ROOT, "scripts"))
     from unittest.mock import patch
+    import beside_failures  # noqa: E402
     import build_summary
     from render_leaderboard import arm_row
     with patch.object(build_summary, "ROOT", sum_root), \
@@ -3890,6 +3895,25 @@ def main():
     ok(rc == 0 and sorted(g[1:] for g in got) == sorted(one * 2),
        f"beside: both rows of the release ran, stamped v9.9.0 with the build each ran, in captures of their own "
        f"(rc {rc}, got {[g[1:] for g in got]})")
+    # a release whose engine a signal ends, or that ends with an error: its row says so in FAILURES.txt, and the summary has its line
+    with open(cells_bs, "w") as fh:
+        fh.write("\n".join([pinned[1], twins[1]]) + "\n")
+    for code, end, word in ((139, 139, "crashed"), (1, beside_failures.NO_START, "did not start")):
+        with open(os.path.join(state, "broken_engine"), "w") as fh:
+            fh.write(f"engines/v9.9.0 {code}")
+        schedule([40.0] * 8)
+        rc = run_campaign(dict(env_bs, CAMPAIGN=f"selftest-broken-{code}"), cells_bs)
+        folder = os.path.join(raw_root, f"selftest-broken-{code}")
+        with open(os.path.join(folder, "app-path-android", "FAILURES.txt")) as fh:
+            said = fh.read()
+        rows = [build_summary.as_csv_row(build_summary.device_row(path, r, {}, campaign="x"))
+                for path, r in records(os.path.join(folder, "app-path-android"), "litert-lm-cpu_")]
+        found = [(r["beside_version"], r["what"]) for r in beside_failures.of_campaign(folder, "x", rows)]
+        # its two launches: a row in turns with the pinned one is not run again
+        ok(rc == 0 and said == f"litert-lm-cpu fake/side short-chat beside=v9.9.0 context-tokens=default file={litert_model} rc={end}\n" * 2
+           and found == [("v9.9.0", word)],
+           f"beside: an engine that ends with {code} is the release's own failure, and the pinned row's runs count (rc {rc}, {said!r}, {found})")
+    os.remove(os.path.join(state, "broken_engine"))
     bs_pins["litert-lm"]["v9.9.0-pregpu"]["engine_version"] = "v9.8.0"
     json.dump(bs_pins, open(bs_pins_path, "w"))
     base = [sys.executable, os.path.join(ROOT, "android", "bench", "run_cell.py"), "--runtime", "litert-lm", "--model-id", "fake/side", "--file", litert_model,

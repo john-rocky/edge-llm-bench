@@ -162,7 +162,7 @@ class Runner(unittest.TestCase):
         self.assertEqual(self.lines(phone), [
             f"CELL_LEFT_OUT litert-lm-cpu org/{m} short-chat beside={NEW} cause=hung limit=1320 launches={n} build={NEW}"
             for m, n in zip("ABCD", (1, 1, 0, 0))])         # ten minutes a reply, and the rest between the two
-        self.assertEqual(phone.notes["FAILURES.txt"], [f"litert-lm-cpu org/B short-chat beside={NEW} rc=124"])
+        self.assertEqual(phone.notes["FAILURES.txt"], [f"litert-lm-cpu org/B short-chat beside={NEW} context-tokens=default file=B.litertlm rc=124"])
 
     def test_the_other_build_of_the_release_goes_on(self):
         phone = self.run_list([*pairs("AB"), row("A", backend="gpu"), row("A", beside=GPU, backend="gpu")], {"A'": ["hang"]})

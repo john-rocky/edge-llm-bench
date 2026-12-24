@@ -390,10 +390,10 @@ def run_cell_once(cell, out_dir, runs, rnd=None, launch=None, gate_timed_out=Fal
         with open(os.path.join(out_dir, "FAILURES.txt"), "a") as fh:
             # a side build's line names its arm (llama.cpp-npu …), every other line keeps
             # the bare runtime it always had
-            identity = (cell_id(cell, True) if rnd is not None else
+            # a newer release's line says which of a model's files it means (scripts/beside_failures.py)
+            identity = (cell_id(cell, True) if rnd is not None or cell["opts"].get("beside") else
                         f"{arm_of(cell) if cell['opts'].get('engine-build') else cell['runtime']} "
-                        f"{cell['model_id']} {cell['task']}"
-                        + (f" beside={cell['opts']['beside']}" if cell["opts"].get("beside") else ""))
+                        f"{cell['model_id']} {cell['task']}")
             fh.write(f"{identity} rc={rc}\n")
     if GUARD is not None and rnd is None:
         beside_after(cell, out_dir, rc, before, limit, max(time.time() - t0 - rests, 0))

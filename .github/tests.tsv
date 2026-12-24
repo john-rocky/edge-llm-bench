@@ -25,6 +25,7 @@ cells-valid	2	python scripts/test_newer_files.py	a newer file of a model beside 
 
 leaderboard-check	3	python scripts/test_render_rules.py	the rules of the tables: which runs count, and when one runtime is called faster
 leaderboard-check	4	python scripts/test_run_flags.py	how a run ended: every flag a runner can write has its line in the table
+leaderboard-check	1	python scripts/test_beside_failures.py	a newer release that failed beside the pinned one: which launches are its own failures
 leaderboard-check	2	python scripts/test_same_pass.py	which repetition of a llama-bench test counts, from the record to the tables
 leaderboard-check	2	python scripts/test_same_state.py	what an engine had done before the counted pass, from the summary to the mark in the tables
 leaderboard-check	3	python scripts/test_remeasure.py	./bench remeasure: which runs would give more pairs of numbers an order (made-up rows; no device)

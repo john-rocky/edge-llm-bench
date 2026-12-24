@@ -28,6 +28,7 @@ sys.path.insert(0, os.path.join(ROOT, "scripts"))
 from bench_common import (GET_ALL_RECORDS, KNOWN_WRONG, KNOWN_WRONG_HEAD, atomic_write, corrected_engine,  # noqa: E402
                           current_label, left_out_records)
 import cpu_library  # noqa: E402
+import beside_failures  # noqa: E402
 import lab_pairs  # noqa: E402
 import run_flags  # noqa: E402
 import stored_reply  # noqa: E402
@@ -1055,6 +1056,23 @@ def build_device(raw_dirs=None, out_dir=None):
     return path, len(rows)
 
 
+def build_beside_failures(device_runs, out_dir):
+    """beside-failures.csv from the rows of the device-runs.csv just written and the campaigns' FAILURES.txt."""
+    with open(device_runs, newline="") as fh:
+        rows = list(csv.DictReader(fh))
+    left_out, committed = left_out_records(ROOT), ""
+    if left_out:
+        shown = subprocess.run(["git", "-C", ROOT, "show", f"HEAD:results/summary/{beside_failures.NAME}"], stdout=subprocess.PIPE,
+                               stderr=subprocess.DEVNULL)
+        committed = shown.stdout.decode("utf-8")        # empty in a checkout from before this file
+    found = beside_failures.build(ROOT, rows, committed, left_out)
+    path = os.path.join(out_dir, beside_failures.NAME)
+    with atomic_write(path, "w", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=beside_failures.FIELDS)
+        w.writeheader(); w.writerows(found)
+    return path, len(found)
+
+
 def build_history(out_dir=None):
     """Flatten results/regression-reports/*/verdicts.json into history.csv —
     the per-cell verdict series behind release-over-release tracking. The
@@ -1101,6 +1119,8 @@ def main(argv=None):
     os.makedirs(target_out, exist_ok=True)
     qp, qn = build_quality(out_dir=target_out)
     dp, dn = build_device(raw_dirs=args.raw_dir, out_dir=target_out)
+    # other folders' records have no campaigns here to read
+    bp, bn = build_beside_failures(dp, target_out) if args.raw_dir is None else (None, 0)
     hp, hn = build_history(out_dir=target_out)
     own = args.raw_dir is None and args.out_dir is None    # this repository's summary, not one of somebody's runs
     table = ""
@@ -1300,6 +1320,8 @@ def main(argv=None):
         )
     print(f"wrote {qp} ({qn} rows)")
     print(f"wrote {dp} ({dn} rows)")
+    if bp:
+        print(f"wrote {bp} ({bn} rows)")
     print(f"wrote {hp} ({hn} rows)")
     print(f"wrote {readme}")
 
