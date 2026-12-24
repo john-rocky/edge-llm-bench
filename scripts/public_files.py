@@ -24,6 +24,7 @@ import argparse
 import concurrent.futures
 import csv
 import functools
+import glob
 import json
 import os
 import re
@@ -114,10 +115,41 @@ def find(model_id, model_file, sha256, day):
     return max(mine, key=lambda x: (x["revision"] == commit, x["since"].replace("-", "") or "0"), default=None)
 
 
+def download(repo, name, revision, sha):
+    """The checksum of a file with a download address, or None for a local or incomplete entry."""
+    if (isinstance(repo, str) and re.fullmatch(r"[\w.-]+/[\w.-]+", repo)
+            and repo.split("/")[0].lower() not in OURS + NO_HUB_NAME
+            and isinstance(name, str) and name.strip() and name != "-"
+            and isinstance(revision, str) and revision.strip() and revision != "-"
+            and isinstance(sha, str) and re.fullmatch("[0-9a-f]{64}", sha)):
+        return sha
+
+
+@functools.cache
+def listed(root):
+    """The files the lists download, including the files beside an ExecuTorch model in the same repository."""
+    found = set()
+    for path in glob.glob(os.path.join(root, "matrices", "*.files.json")):
+        with open(path, encoding="utf-8") as fh:
+            lists = json.load(fh)
+        for model, files in lists.items():
+            for name, item in files.items():
+                repo, revision = item.get("repo", model), item.get("revision")
+                for part in (item, item.get("tokenizer"), item.get("how")):
+                    if part and (sha := download(repo, part.get("file", name), revision, part.get("sha256"))):
+                        found.add(sha)
+    return found
+
+
 def not_public(model_id, model_file, sha256, day):
     """Why a number's file is in nobody's reach but ours, in words for a reader; "" = anybody can fetch it or make it."""
-    lines = [find(model_id, model_file, s, day) for s in (sha256 or "").split(" / ")]
-    grades = {x["grade"] if x else "?" for x in lines}
+    grades = set()
+    for sha in (sha256 or "").split(" / "):
+        line = find(model_id, model_file, sha, day)
+        if line:
+            grades.add(line["grade"])
+        elif not sha or sha not in listed(ROOT):
+            grades.add("?")
     return NOT_PUBLISHED if "3" in grades else NOT_KNOWN if "?" in grades else ""
 
 

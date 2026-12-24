@@ -1119,8 +1119,10 @@ One runtime is called faster only when all of these hold:
      revision and the sha256 that we name (a repository that opens after a click on its license counts, one where a person has
      to approve each reader does not). Or it can be made from public files with public tools by a command that we give, and a
      second, separate build with that command gave the same sha256. The command names the public release of the tool, and the
-     list says on which day and on what kind of computer the second build was made. The list is `models/public-files.tsv`. A
-     record without a sha256 is read as the content that its repository had under that name on its day. The number of any other
+     list says on which day and on what kind of computer the second build was made. The list is `models/public-files.tsv`.
+     Where the table has no entry, a file also counts if a list in `matrices/` or the run itself gives the repository,
+     file path, revision and matching SHA-256 for its download.
+     A record without a sha256 is read as the content that its repository had under that name on its day. The number of any other
      file stays, with the words "this file is not published", and so does that of a file which the list does not know. It has no
      order and no place in a count until the file is published, or the row is measured again with a file that readers can get.
      This is the same for every runtime, LiteRT-LM too. `./bench compare` on your own machine asks nothing about files.
