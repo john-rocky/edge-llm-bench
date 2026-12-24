@@ -224,7 +224,7 @@ def load_schedule_devices(path=DEFAULT_SCHEDULE):
 
 
 def phone_limits(path=MODELS_PATH):
-    """{device key: bytes}: the largest model file a phone loads (models/tracked-models.json devices.<key>.max_file_bytes)."""
+    """{device key: bytes}: the model file size limit this bench sets for each phone (models/tracked-models.json devices.<key>.max_file_bytes)."""
     with open(path, encoding="utf-8") as fh:
         return {k: d["max_file_bytes"] for k, d in json.load(fh)["devices"].items() if d["platform"] == "android"}
 

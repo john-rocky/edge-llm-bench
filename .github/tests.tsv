@@ -7,7 +7,7 @@
 
 cells-valid	26	python scripts/model_list_selftest.py	model list selftest (no network, no model)
 weekly-job-selftest	15	python scripts/test_track.py	following a model by its name, bench track (stand-in Hub and answers; no network, no model)
-cells-valid	2	python scripts/test_phone_limits.py	no list of a phone holds a model file above the largest one that phone loads
+cells-valid	2	python scripts/test_phone_limits.py	a list respects the size limit this bench sets for the phone and its named exceptions
 cells-valid	2	python scripts/model_bits_selftest.py	bits per weight of a LiteRT-LM file whose decoder is stored without its graph
 cells-valid	1	python scripts/test_model_bits_pte.py -v	bits per weight of ExecuTorch files (small files made by the test; the test on real exports skips without them)
 cells-valid	1	python scripts/test_model_bits_coreai.py -v	bits per weight of Core AI files (the same)
@@ -19,7 +19,7 @@ leaderboard-check	5	python scripts/test_list_copy.py	a sitting's list in its pub
 cells-valid	5	python scripts/test_long_inputs.py	the monthly long-input lists (no network, no device)
 cells-valid	2	python scripts/test_list_builds.py	the check of the builds that the lists name (lists made by the test; no network)
 cells-valid	1	python scripts/test_measured_files.py	which model file a row measures and where this host has it (made-up Hub caches; no device, no network)
-weekly-job-selftest	5	python scripts/test_rows_too_large.py	a phone does not start a row whose model file is larger than the largest one it loads, the rest of its list stands (no device, no network)
+weekly-job-selftest	5	python scripts/test_rows_too_large.py	a row above the size limit this bench sets for a phone needs an exception, the rest of its list stands (no device, no network)
 weekly-job-selftest	5	python scripts/test_rows_without_file.py	a row whose model file is not here is left out, the rest of its list stands (no device, no network)
 cells-valid	4	python scripts/test_hash_ddp_serials.py	phone serials are stored as their hash
 cells-valid	5	python scripts/test_every_test_runs.py	the table of tests and the check that every test file is in it

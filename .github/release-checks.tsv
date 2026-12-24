@@ -19,7 +19,7 @@ needs-powershell	python scripts/windows_week_selftest.py --jobs 8	it runs the sc
 needs-powershell	python scripts/windows_week_others_selftest.py --jobs 8	it runs the scripts of the Windows computer
 always-holds	python scripts/validate_cells.py matrices/*.cells	the lists: a line that the runners cannot read costs its whole list
 always-holds	python scripts/validate_cells.py --check-builds	the lists: a line may name only a build that is on record
-always-holds	python scripts/test_phone_limits.py	the lists: a model file that is too large for a phone ends its night
+always-holds	python scripts/test_phone_limits.py	the lists: a file above the size limit this bench sets for a phone needs an exception
 always-holds	python scripts/dashboard_job_selftest.py	the plan of a night, what is sent to a phone, and the time limits
 always-holds	python scripts/test_beside_nights.py	the plan of a night in which a newer release is sick, slow or not there
 always-holds	python android/bench/selftest.py	the runner on the phone, and the time limit of a launch

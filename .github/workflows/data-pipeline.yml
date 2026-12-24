@@ -59,7 +59,7 @@ jobs:
       - name: model list selftest (no network, no model)
         if: ${{ !cancelled() }}
         run: python scripts/model_list_selftest.py
-      - name: no list of a phone holds a model file above the largest one that phone loads
+      - name: a list respects the size limit this bench sets for the phone and its named exceptions
         if: ${{ !cancelled() }}
         run: python scripts/test_phone_limits.py
       - name: bits per weight of a LiteRT-LM file whose decoder is stored without its graph
@@ -358,7 +358,7 @@ jobs:
       - name: following a model by its name, bench track (stand-in Hub and answers; no network, no model)
         if: ${{ !cancelled() }}
         run: python scripts/test_track.py
-      - name: a phone does not start a row whose model file is larger than the largest one it loads, the rest of its list stands (no device, no network)
+      - name: a row above the size limit this bench sets for a phone needs an exception, the rest of its list stands (no device, no network)
         if: ${{ !cancelled() }}
         run: python scripts/test_rows_too_large.py
       - name: a row whose model file is not here is left out, the rest of its list stands (no device, no network)

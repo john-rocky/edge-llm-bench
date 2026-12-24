@@ -2227,8 +2227,10 @@ LFM2.5 1.2B on the CPU, both engines with files of the same bits.
 For Qwen3 4B, Qwen3 0.6B and Gemma 4 E2B these lists add llama.cpp's Q4_0 file: whether it is
 faster than the Q4_K_M file on a phone's CPU is an open question (`methodology/fairness-rules.md`). On the S26's GPU Qwen3 1.7B, LFM3 1.7B and MiniCPM5 2B have both files too. Gemma 4 E2B and E4B get the UD-Q4_K_XL file, made from the weights trained for 4 bits: E4B's Q4_K_M is above the
 size limit that this bench sets for the S26, E2B's above the one for the Pixel 11 Pro. A list has every file of its models, because two engines are compared
-on a phone's CPU only within one set of runs; with too little room on the phone a whole model waits a night. No row runs twice in
-the three nights, with one exception: the GPU row of an `npu1k-` list, there the NPU row's partner in the same session.
+on a phone's CPU only within one set of runs; with too little room on the phone a whole model waits a night. Some lists repeat rows on purpose.
+The GPU row of an `npu1k-` list is the NPU row's partner in the same session. The `beside-` lists bring two builds of llama.cpp
+together. On the Pixel 8a, `selfpairs1` and `selfpairs2` come last. Each runs the same LiteRT-LM version from two folders to measure
+the spread by chance. The corresponding lists for the S26 and the Pixel 11 Pro run by hand.
 
 The evening step reckons which lists the night holds, one behind the other under one anchor phase, and sends their files. A list
 that would end after `release_by` is passed over with a line in the log, and the next one that fits takes its hours, as in the night

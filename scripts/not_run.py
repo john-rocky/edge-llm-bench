@@ -6,8 +6,8 @@
     why               the row                                                             again    session check
     no-model          did not start: its model is not on the phone                        no       excused
     no-file           did not start: its model file is not on this host                   week     excused
-    file-too-large    did not start: its model file is larger than the largest one the    no       excused
-                      phone loads (models/tracked-models.json)
+    file-too-large    did not start: its model file is above the size limit this bench    no       excused
+                      sets for the phone (models/tracked-models.json)
     no-tool           did not start: the engine it starts is not on the phone             week     excused
     release-left-out  of a newer release beside the pinned one, which was left out        no       excused
     battery-stop      left out: the phone's battery was too warm for a row with battery-max=,     no       excused, counted
