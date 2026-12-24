@@ -689,6 +689,10 @@ class Benchmark:
         self.assertTrue(all(run.pop("seconds") >= 0 for run in runs))
         began = [run.pop("after_open_in_second") for run in runs]
         self.assertTrue(0 <= began[0] < began[1] < began[2] < began[3] < 60, began)
+        for run in runs:
+            self.assertEqual(run.pop("engineSettings"), {"backend": "cpu", "thread_count": 3, "prefill_tokens": 1024,
+                                                       "decode_tokens": 256, "max_num_tokens": 2048, "cache_dir": "directory",
+                                                       "speculative_decoding_config.mode": "OFF"})
         self.assertEqual(runs, [{"last_decode_token_count": 256}] * 4)
 
     def test_the_short_questions_to_the_package(self):

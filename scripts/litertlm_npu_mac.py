@@ -5,6 +5,7 @@ Run with LITERTLM_NPU_PYTHON through bench_matrix_mac.sh (docs/coreai-arm-v1.md)
 One process per cell, one schema-v1 line per run. Exit 75 means missing inputs.
 """
 import argparse
+from engine_settings import settings
 from contextlib import contextmanager, ExitStack
 import datetime as dt
 import hashlib
@@ -148,11 +149,12 @@ def benchmark(bench, metrics, opened):
     return info
 
 
-def generate(lm, engine, metrics):
+def generate(lm, engine, metrics, record):
+    turn = settings("conversation", lm, BUDGET, "mac")
+    record.update(turn.record)
     # the app's clock: from its call, which opens the conversation, to the first text (a chunk can come without any)
     start = time.perf_counter()
-    with engine.create_conversation(sampler_config=lm.SamplerConfig(top_k=1, temperature=0.0),
-                                    max_output_tokens=BUDGET, enable_speculative_decoding=False) as conv:
+    with engine.create_conversation(**turn.options) as conv:
         metrics["conversationMS"] = (time.perf_counter() - start) * 1000
         parts = []
         for chunk in conv.send_message_stream(PROMPT):
@@ -246,20 +248,21 @@ def run_cell(args, path):
                     hit = cache_built(args.cache_dir)
                     conditions.update(cachePopulatedBefore=hit, cacheHit=hit)
                     metrics["firstEver"] = metrics["firstEver"] or not hit
-                    options = dict(backend=lm.Backend.NPU(), max_num_tokens=CONTEXT, cache_dir=str(args.cache_dir))
+                    plan = settings("package", lm, "npu", CONTEXT, str(args.cache_dir), api="mac",
+                                    prefill=1024 if native else None, decode=256)
                     start = time.perf_counter()
                     if native:
-                        engine = stack.enter_context(lm.Benchmark(str(path), **options, prefill_tokens=1024,
-                                                                  decode_tokens=256, enable_speculative_decoding=False))
+                        engine = stack.enter_context(lm.Benchmark(str(path), **plan.options))
                         engine._get_or_create_engine()  # entering a Benchmark does not load it
                     else:
-                        engine = stack.enter_context(lm.Engine(str(path), **options, enable_benchmark=True))
+                        engine = stack.enter_context(lm.Engine(str(path), **plan.options))
                     opened = time.perf_counter()
                     metrics["engineCreateSeconds"] = opened - start
+                conditions["engineSettings"] = dict(plan.record)
                 if native:
                     info = benchmark(engine, metrics, opened)
                 else:
-                    info, text = generate(lm, engine, metrics)
+                    info, text = generate(lm, engine, metrics, conditions["engineSettings"])
                     decoded = logs / f"{log_path.stem}_run{k}.decoded.txt"
                     decoded.write_text(text)
                     record["provenance"]["decodedText"] = rel(decoded)

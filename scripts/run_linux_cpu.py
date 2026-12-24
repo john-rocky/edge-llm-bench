@@ -27,6 +27,7 @@ import functools
 import hashlib
 import http.client
 import json
+from engine_settings import reported, settings
 import math
 import statistics
 import os
@@ -624,15 +625,15 @@ def request(sock, route, payload=None):
         connection.close()
 
 
-def llama_request(task, thinking):
-    options = dict(temperature=0, cache_prompt=False, stream=False)
+def llama_plan(task, thinking):
     if task == NATIVE:
-        # Raw token IDs bypass tokenization and chat templating. Decode on the filled context.
-        return "/completion", dict(options, prompt=[1] * 1024, n_predict=BUDGET, ignore_eos=True)
-    if thinking is not None:
-        options["chat_template_kwargs"] = {"enable_thinking": thinking}
-    return "/v1/chat/completions", dict(options, messages=[dict(role="user", content=PROMPT)],
-                                        max_tokens=BUDGET)
+        return settings("request", "native", None, BUDGET)
+    return settings("request", "text", PROMPT, BUDGET, thinking)
+
+
+def llama_request(task, thinking):
+    plan = llama_plan(task, thinking)
+    return plan.endpoint, plan.options
 
 
 def llama_result(task, response):
@@ -661,10 +662,10 @@ def llama_server(argv, env, log, wait):
     """A server that is ready: (its socket, its process, what wait() read before it started, the open log, its memory)."""
     with tempfile.TemporaryDirectory() as temp, log.open("x") as stream:
         sock = Path(temp) / "server.sock"
-        cmd = [*argv, "--host", str(sock), "--offline", "--device", "none", "-ngl", "0",
-               "-np", "1", "--no-warmup", "--no-cache-prompt",
-               "--cache-ram", "0", "--no-context-shift", "--jinja", "--reasoning-format", "none", "--spec-type", "none"]
+        plan = settings("server", "linux", prefix=argv, host=sock)
+        cmd = plan.args
         launch = wait()
+        launch["engineSettings"] = plan.record
         server = Popen(cmd, env=env, cwd=temp, stdout=stream, stderr=subprocess.STDOUT)
         memory = Memory(server.pid)
         try:
@@ -701,8 +702,10 @@ def llama_server(argv, env, log, wait):
 def llama_runs(argv, env, task, thinking, log, wait, cpus):
     """(metrics, reply, what the records keep of the launch and of this run, its memory, cold) of each run. wait: gate(), with
     its words."""
-    route, payload = llama_request(task, thinking)
+    body = llama_plan(task, thinking)
+    route, payload = body.endpoint, body.options
     with llama_server(argv, env, log, wait) as (sock, server, launch, stream, memory):
+        launch["engineSettings"].update(body.record)
         made = request(sock, "/props")["default_generation_settings"]["n_ctx"]
         others = Others(cpus, server.pid)
         for i in range(RUNS):
@@ -724,11 +727,13 @@ def text_tokens(sock, thinking):
 
 def llama_answers(argv, env, log, thinking):
     """([(text, did the limit cut it)]: llama.cpp's answers to the short questions, the tokens of the long text)."""
-    with llama_server(argv, env, log, dict) as (sock, *_):
-        choices = [request(sock, "/v1/chat/completions", {
-            "messages": [{"role": "user", "content": question}], "temperature": 0, "max_tokens": answer_check.LIMIT,
-            "cache_prompt": False, "chat_template_kwargs": {"enable_thinking": False}})["choices"][0]
-            for question, _ in answer_check.QUESTIONS]
+    with llama_server(argv, env, log, dict) as (sock, _, launch, stream, _):
+        choices = []
+        for question, _ in answer_check.QUESTIONS:
+            body = settings("request", "answers", question, answer_check.LIMIT)
+            choices.append(request(sock, body.endpoint, body.options)["choices"][0])
+        launch["engineSettings"].update(body.record)
+        print("\nANSWER_SETTINGS " + json.dumps(launch), file=stream, flush=True)
         length = text_tokens(sock, thinking)
     return [(choice["message"].get("content") or "", choice.get("finish_reason") == "length") for choice in choices], length
 
@@ -787,9 +792,10 @@ def ask(directory, file, program, path, conditions, thinking):
     except NoAnswer as exc:
         print(f"answers: none: {exc}", flush=True)
         return f"{compare_screen.NAMES[runtime]} with {file['ref']}: {exc}"
+    how = reported(log.read_text(errors="replace"), "ANSWER_SETTINGS ")
     answers = compare_starts.judged_answers(texts)
     with (directory / f"{compare_screen.side(file)}.answers.json").open("x") as stream:
-        json.dump({"runtime": runtime, "file": file["ref"], "answers": answers, **({"textTokens": length} if length else {})},
+        json.dump({"runtime": runtime, "file": file["ref"], "answers": answers, "conditions": how, **({"textTokens": length} if length else {})},
                   stream, indent=2)
     wrong = "".join(f' Wrong: {compare_starts.said(answer)} to "{answer["question"]}"' for answer in answers if not answer["right"])
     if compare_starts.one_answer([answer["text"] for answer in answers]):
@@ -901,7 +907,7 @@ def litert_runs(argv, env, log, wait, cpus, asked=CONTEXT, fixed=None):
         raise ValueError(f"LiteRT-LM did not finish its {RUNS} runs in {compare_screen.minutes(START_SECONDS)}")
     if code or len(seen) < RUNS:
         raise StartDied(f"LiteRT-LM ended after {len(seen)} of its {RUNS} runs (exit code {code})")
-    launch = dict(launch, **launch_checks("".join(output), asked, fixed))
+    launch = dict(launch, **reported("".join(output), RUN_MARK), **launch_checks("".join(output), asked, fixed))
     for i, (metrics, (run, reads)) in enumerate(zip(list(litert_results("".join(output))), seen)):
         yield metrics, None, dict(launch, **run), reads, i == 0
 
@@ -977,7 +983,7 @@ def engine_command(runtime, program, path, conditions, script=INSTRUMENT):
     """(how an engine starts with a file on the comparison's cores and with its context, its environment). script: what drives
     LiteRT-LM."""
     threads, context = str(conditions["cpuThreads"]), str(conditions["contextTokens"])
-    words = ([str(program), "-m", str(path), "-t", threads, "-tb", threads, "-c", context] if runtime == engines.LLAMA else
+    words = (settings("server", "prefix", str(path), prefix=[str(program)], threads=threads, context=context).args if runtime == engines.LLAMA else
              [sys.executable, str(script), "--model", str(path), "--threads", threads, "--context", context])
     return ["taskset", "-c", conditions["cpusAllowedList"], *words], engines.engine_env(runtime, program)
 

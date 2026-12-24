@@ -16,6 +16,7 @@ import datetime
 import hashlib
 import http.client
 import json
+from engine_settings import reported, settings
 import math
 import os
 from pathlib import Path
@@ -233,15 +234,15 @@ class Limit:
             raise ValueError(f"the engine was still at work after {self.minutes:.0f} minutes and was ended")
 
 
-def llama_request(task, thinking):
-    options = dict(temperature=0, cache_prompt=False, stream=False)
+def llama_plan(task, thinking):
     if task == NATIVE:
-        # Raw token IDs bypass tokenization and chat templating. Decode on the filled context.
-        return "/completion", dict(options, prompt=[1] * 1024, n_predict=BUDGET, ignore_eos=True)
-    if thinking is not None:
-        options["chat_template_kwargs"] = {"enable_thinking": thinking}
-    prompt, budget = gen_task_prompts.PROMPTS[task]
-    return "/v1/chat/completions", dict(options, messages=[dict(role="user", content=prompt)], max_tokens=budget)
+        return settings("request", "native", None, BUDGET)
+    return settings("request", "text", *gen_task_prompts.PROMPTS[task], thinking)
+
+
+def llama_request(task, thinking):
+    plan = llama_plan(task, thinking)
+    return plan.endpoint, plan.options
 
 
 def llama_result(task, response):
@@ -261,16 +262,14 @@ def llama_result(task, response):
 
 
 def llama_runs(argv, env, task, thinking, log, max_wait, cpus=(), until=math.inf):
-    route, payload = llama_request(task, thinking)
+    body = llama_plan(task, thinking)
+    route, payload = body.endpoint, body.options
     with tempfile.TemporaryDirectory() as temp, log.open("x") as stream:
         sock = Path(temp) / "server.sock"
-        cmd = [*argv, "--host", str(sock), "--offline", "--device", "none", "-ngl", "0",
-               "-np", "1", "-c", str(CONTEXT), "--no-warmup", "--no-cache-prompt",
-               "--cache-ram", "0", "--no-context-shift", "--jinja", "--reasoning-format", "none",
-               "--spec-type", "none",   # no helper model guesses ahead
-               "--ctx-checkpoints", "0",   # no copies of the state for a later turn: making them cuts Gemma 4's prompt into steps
-               "-lv", "4"]   # the log names the threads, the CPU's features and the cache's type; no line for each token
+        plan = settings("server", "linux", prefix=argv, host=sock, context=str(CONTEXT))
+        cmd = plan.args
         launch = gate(max_wait)
+        launch["engineSettings"] = {**plan.record, **body.record}
         server = Popen(cmd, env=env, cwd=temp, stdout=stream, stderr=subprocess.STDOUT)
         limit = Limit(server, until)
         watch = Watch(server.pid, cpus)
@@ -391,7 +390,7 @@ def litert_runs(argv, env, log, max_wait, cpus=(), until=math.inf, task=NATIVE, 
     output = "".join(output)
     if process.returncode:
         raise ValueError(f"LiteRT-LM exit {process.returncode}, see {log}")
-    launch = dict(launch, **launch_checks(output))
+    launch = dict(launch, **reported(output, RUN_MARK), **launch_checks(output))
     for i, (metrics, reply) in enumerate(litert_results(output)):
         check_metrics(metrics, task)
         yield metrics, reply, dict(launch, **watch.during(ends[i], ends[i + 1], metrics)), i == 0
@@ -450,7 +449,7 @@ def launch(directory, stem, runtime, arm, path, model, task, conditions, device,
     threads = str(conditions["cpuThreads"])
     env = engines.engine_env(runtime, program)
     if runtime == engines.LLAMA:
-        cmd = [*pinned, str(program), "-m", str(path), "-t", threads, "-tb", threads]
+        cmd = settings("server", "prefix", str(path), prefix=[*pinned, str(program)], threads=threads).args
         runs = llama_runs(cmd, env, task, thinking, log, max_wait, cpus, until)
         sampler = "greedy"
         conditions["promptCache"] = False

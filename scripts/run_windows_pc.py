@@ -18,6 +18,7 @@ import http.client
 from http.client import HTTPException
 import itertools
 import json
+from engine_settings import reported, settings
 import math
 import os
 from pathlib import Path
@@ -393,7 +394,7 @@ def litert_runs(engine, model, start, thinking, log, gate, ask=False):
     mark, answers = run_linux_cpu.RUN_MARK, "LITERTLM_ANSWERS "
     output = log.read_text(encoding="utf-8", errors="replace").replace(mark, "\n" + mark).replace(answers, "\n" + answers)
     metrics = list(run_linux_cpu.litert_results(output, RUNS))
-    launch.update(litert_device(output, start))
+    launch.update(litert_device(output, start), **reported(output, mark))
     if start["on"] == "CPU":
         launch["threads"] = start.get("threads") or LITERT_THREADS
     printed = [json.loads(line[len(mark):]) for line in output.splitlines() if line.startswith(mark)]
@@ -450,25 +451,20 @@ def llama_evidence(text, start, device):
 
 def short_question(port, question):
     """(the answer of a server, whether the limit cut it), greedy and without thinking, as answer_check.py asks."""
-    choice = request(port, "/v1/chat/completions", {
-        "messages": [{"role": "user", "content": question}], "temperature": 0, "max_tokens": answer_check.LIMIT,
-        "cache_prompt": False, "chat_template_kwargs": {"enable_thinking": False}})["choices"][0]
+    body = settings("request", "answers", question, answer_check.LIMIT)
+    choice = request(port, body.endpoint, body.options)["choices"][0]
     return choice["message"].get("content") or "", choice.get("finish_reason") == "length"
 
 
 def llama_runs(engine, model, start, device, thinking, log, gate, ask=False):
     """(the runs of one start, the answers to the short questions or why there are none): requests to one server, the first
     one cold."""
-    route, payload = run_linux_cpu.llama_request(start["task"], thinking)
+    body = run_linux_cpu.llama_plan(start["task"], thinking)
+    route, payload = body.endpoint, body.options
     port = free_port()
-    where = ["--device", device.id, "-ngl", "99"] if start["on"] == "GPU" else ["--device", "none", "-ngl", "0"]
-    if start.get("threads"):
-        where += ["-t", start["threads"], "-tb", start["threads"]]
-    # -lv 4: the lines that say which device the model is on and how many threads run
-    command = engines.llama_server(
-        engine, "-m", model.name, "--host", "127.0.0.1", "--port", port, "--offline", *where, "-np", "1", "-c", context_of(start),
-        "--no-warmup", "--no-cache-prompt", "--cache-ram", "0", "--no-context-shift", "--jinja", "--reasoning-format",
-        "none", "--spec-type", "none", "-lv", "4")
+    plan = settings("server", "pc", model.name, "127.0.0.1", port, start.get("threads"), context_of(start),
+                    device.id if start["on"] == "GPU" else None)
+    command = engines.llama_server(engine, *plan.args)
     runs, texts = [], None
     with log.open("xb") as stream:
         process, launch = start_engine(command, engine, model, stream, gate)
@@ -486,6 +482,7 @@ def llama_runs(engine, model, start, device, thinking, log, gate, ask=False):
                     raise ValueError(f"it did not load the model in {START_SECONDS} s (log: {log.name})")
                 time.sleep(0.2)
             launch.update(llama_evidence(log.read_text(encoding="utf-8", errors="replace"), start, device))
+            launch["engineSettings"] = {**plan.record, **body.record}
             timings = []
             for _ in range(RUNS):
                 before, began = windows_pc.processor_times(process), time.perf_counter()  # monotonic() goes in steps of 16 ms
@@ -503,6 +500,8 @@ def llama_runs(engine, model, start, device, thinking, log, gate, ask=False):
             if ask:
                 try:
                     texts = [short_question(port, question) for question, _ in answer_check.QUESTIONS]
+                    answers = settings("request", "answers", "", answer_check.LIMIT)
+                    stream.write(("\nANSWER_SETTINGS " + json.dumps({"engineSettings": {**plan.record, **answers.record}}) + "\n").encode())
                 except NOT_RUN as exc:
                     texts = str(exc) or type(exc).__name__
         except ConnectionError as exc:
@@ -708,7 +707,7 @@ def measure(directory, manifest, starts, sources, found, devices, end=None):
             asked.add(runtime)
             kept = {"ref": file["ref"], "runtime": start["file"], "sha256": file["sha256"], "on": "Windows",
                     "backend": start["on"].lower(), "engine": engine.tag, "token_limit": answer_check.LIMIT,
-                    "answers": judged_answers(texts)}
+                    "answers": judged_answers(texts), "conditions": reported(log.read_text(errors="replace"), "ANSWER_SETTINGS ")}
             (directory / f"{runtime}.answers.json").write_text(
                 json.dumps(kept, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
         took[runtime].append(ended - since)

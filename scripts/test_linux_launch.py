@@ -196,7 +196,7 @@ class LaunchTest(unittest.TestCase):
                         found.update(" ".join(lines[n - 1].split()).encode())
         self.assertLessEqual(measuring | limits, seen)
         found = found.hexdigest()[:12]
-        self.assertEqual((cpu.STAMP, found), ("2026-12-linux-alone-v4+cpu-weight-cache", "df5a05da20cd"))
+        self.assertEqual((cpu.STAMP, found), ("2026-12-linux-alone-v4+cpu-weight-cache", "622ddf95f12a"))
 
     @unittest.skipUnless(sys.platform == "linux", "reads /proc")
     def test_other_work_on_this_host_is_seen(self):

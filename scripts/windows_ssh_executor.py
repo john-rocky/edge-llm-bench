@@ -254,6 +254,7 @@ def check_package(plan: rwm.Plan) -> None:
     if bad:
         raise RuntimeError(f"{folder} does not hold {pin['label']} of Google's package ({', '.join(bad)} differ or are missing): unpack the "
                            "wheel of windows/engine-pins.json there (windows/README.md, Google's package)")
+    scp_up(REPO / "scripts" / "engine_settings.py", f"{folder}\\engine_settings.py")
     scp_up(script, f"{folder}\\{script.name}")
 
 

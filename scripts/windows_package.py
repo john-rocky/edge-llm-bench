@@ -140,8 +140,11 @@ def read(row, console: str, file: str, passes: int, pin: dict, adapter_substr: s
     if head and head.get("context") != row.ctx or made not in (None, row.ctx):
         flags.append("allocation-witness-mismatch")
     cond, off = _place(row, console)
-    cond.update(contextTokens=row.ctx, contextRead=made is not None, allocationWitnessTokens=[made] if made else [],
-                weightCache=head.get("weight_cache") or "none")
+    cond.update(contextTokens=row.ctx, contextRead=made is not None, allocationWitnessTokens=[made] if made else [])
+    if head.get("weight_cache") is not None:
+        cond["weightCache"] = head["weight_cache"]
+    if runs and "engineSettings" in runs[0]:
+        cond["engineSettings"] = runs[0]["engineSettings"]
     if source:
         cond["contextReadFrom"] = source
     if row.backend == "cpu":

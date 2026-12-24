@@ -38,14 +38,10 @@ import time
 
 import litert_lm
 
+from engine_settings import settings
 import windows_pc
 
 MARK, ANSWERS = "LITERTLM_RUN ", "LITERTLM_ANSWERS "
-
-
-def alone():
-    """No second model guesses the next tokens for the large one."""
-    return litert_lm.SpeculativeDecodingConfig(mode=litert_lm.SpeculativeDecodingMode.OFF)
 
 
 def first_turn(chat):
@@ -69,62 +65,64 @@ def first_turn(chat):
         chat._lib.litert_lm_benchmark_info_delete(info)
 
 
-def replies(args, backend):
+def replies(args, plan):
     """One reply per run to the prompt, each in a conversation of its own."""
     prompt = Path(args.prompt_file).read_text(encoding="utf-8") if args.prompt_file is not None else args.prompt
-    context = None if args.thinking is None else {"enable_thinking": args.thinking in ("on", "true")}
-    engine = litert_lm.Engine(args.model, backend=backend, max_num_tokens=args.context, cache_dir=args.cache_dir,
-                              enable_benchmark=True, speculative_decoding_config=alone())
+    thinking = None if args.thinking is None else args.thinking in ("on", "true")
+    engine = litert_lm.Engine(args.model, **plan.options)
     ready = time.perf_counter()
     with engine:
         opened = time.perf_counter()
         for _ in range(args.runs):
             if args.prompt is not None:
-                yield chat(engine, ready, prompt, args.decode, None if context is None else context["enable_thinking"])
+                yield chat(engine, ready, prompt, args.decode, thinking, plan.record)
                 continue
-            with engine.create_conversation(max_output_tokens=args.decode, extra_context=context) as conversation:
+            turn = settings("conversation", litert_lm, args.decode, "file", thinking)
+            with engine.create_conversation(**turn.options) as conversation:
                 began = time.perf_counter()
                 message = conversation.send_message(prompt)
                 seconds = time.perf_counter() - began
                 # A thinking model's thoughts come in a channel of their own. They are part of what it wrote.
                 reply = "".join([*message.channels.values(), str(message.contents)])
-                yield dict(first_turn(conversation), reply=reply, seconds=seconds, after_open_in_second=began - opened)
+                yield dict(first_turn(conversation), engineSettings={**plan.record, **turn.record}, reply=reply, seconds=seconds, after_open_in_second=began - opened)
         if args.ask:
-            print_answers(engine)
+            print_answers(engine, plan.record)
 
 
-def print_answers(engine):
+def print_answers(engine, base):
     try:
-        answers = list(short_answers(engine))
+        record = dict(base)
+        answers = list(short_answers(engine, record))
+        print("ANSWER_SETTINGS " + json.dumps({"engineSettings": record}), flush=True)
     except Exception as exc:  # the runs before it stay; whoever reads the line gets the reason
         answers = f"{type(exc).__name__}: {exc}"
     print(ANSWERS + json.dumps(answers), flush=True)
 
 
-def short_answers(engine):
+def short_answers(engine, record):
     import answer_check
     for question, _ in answer_check.QUESTIONS:
-        with engine.create_conversation(sampler_config=litert_lm.SamplerConfig(top_k=1, temperature=0.0),
-                                        max_output_tokens=answer_check.LIMIT,
-                                        extra_context={"enable_thinking": False}) as chat:
+        turn = settings("conversation", litert_lm, answer_check.LIMIT, "answers")
+        record.update(turn.record)
+        with engine.create_conversation(**turn.options) as chat:
             text = str(chat.send_message(question).contents)
             yield text, first_turn(chat)["last_decode_token_count"]
 
 
-def benchmark(args, backend):
+def benchmark(args, plan):
     """The package's own benchmark, once per run."""
-    with litert_lm.Benchmark(args.model, backend=backend, prefill_tokens=args.prefill, decode_tokens=args.decode,
-                             max_num_tokens=args.context, cache_dir=args.cache_dir, speculative_decoding_config=alone()) as engine:
+    with litert_lm.Benchmark(args.model, **plan.options) as engine:
         engine._get_or_create_engine()  # entering a Benchmark does not load it
         opened = time.perf_counter()
         for _ in range(args.runs):
             began = time.perf_counter()
             info = engine.run()
-            yield dict(dataclasses.asdict(info), seconds=time.perf_counter() - began, after_open_in_second=began - opened)
+            yield dict(dataclasses.asdict(info), engineSettings=plan.record, seconds=time.perf_counter() - began, after_open_in_second=began - opened)
     if args.ask:  # a Benchmark holds no conversation
-        with litert_lm.Engine(args.model, backend=backend, max_num_tokens=args.context, cache_dir=args.cache_dir,
-                              enable_benchmark=True, speculative_decoding_config=alone()) as engine:
-            print_answers(engine)
+        check = settings("package", litert_lm, args.backend, args.context, args.cache_dir, args.threads,
+                         device=plan.options["backend"])
+        with litert_lm.Engine(args.model, **check.options) as engine:
+            print_answers(engine, check.record)
 
 
 def prefill_turns(conversation):
@@ -138,19 +136,19 @@ def prefill_turns(conversation):
         lib.litert_lm_benchmark_info_delete(info)
 
 
-def chat(engine, ready, prompt, budget, thinking=None):
+def chat(engine, ready, prompt, budget, thinking=None, base=None):
     """One reply -> the engine's counts and speeds, the seconds to the first token and to the first piece of text, the reply with
     what the model thought. ready: when the engine had been loaded, on this program's clock. thinking: what the model's chat template
     is told, None = nothing."""
-    told = {} if thinking is None else dict(thinking_config=litert_lm.interfaces.ThinkingConfig(enable_thinking=thinking))
-    with engine.create_conversation(max_output_tokens=budget, **told) as conversation:
+    turn = settings("conversation", litert_lm, budget, thinking=thinking)
+    with engine.create_conversation(**turn.options) as conversation:
         pieces, first, start = [], None, time.perf_counter()
         for piece in conversation.send_message_stream(prompt):
             first = first or time.perf_counter() - start
             pieces += [*piece.channels.values(), str(piece)]
         info = dataclasses.asdict(conversation.get_benchmark_info())
         token = ready - info["init_time_in_second"] + info["init_to_first_token_time_in_second"] - start
-        return dict(info, prefill_turns=prefill_turns(conversation), first_token_in_second=token, first_text_in_second=first,
+        return dict(info, engineSettings={**(base or {}), **turn.record}, prefill_turns=prefill_turns(conversation), first_token_in_second=token, first_text_in_second=first,
                     reply="".join(pieces))
 
 
@@ -169,16 +167,14 @@ def main():
     for name in ("context", "decode", "runs"):
         parser.add_argument(f"--{name}", type=int, required=True)
     args = parser.parse_args()
-    if args.backend == "gpu":
-        args.cache_dir = ":nocache"
-    elif not args.cache_dir:
+    if args.backend == "cpu" and not args.cache_dir:
         parser.error("the CPU needs --cache-dir")
     # The lines that name the delegate each part of the model runs on are printed at this level only.
     litert_lm.set_min_log_severity(litert_lm.LogSeverity.VERBOSE)
-    backend = (litert_lm.interfaces.GPU() if args.backend == "gpu" else
-               litert_lm.interfaces.CPU(thread_count=args.threads))
+    plan = settings("package", litert_lm, args.backend, args.context, args.cache_dir, args.threads,
+                    prefill=args.prefill, decode=args.decode)
     before = windows_pc.processor_times()
-    for row in (replies if args.prompt_file is not None or args.prompt is not None else benchmark)(args, backend):
+    for row in (replies if args.prompt_file is not None or args.prompt is not None else benchmark)(args, plan):
         after = windows_pc.processor_times()
         print(MARK + json.dumps(dict(row, processor=[before, after]) if after else row), flush=True)
         before = after

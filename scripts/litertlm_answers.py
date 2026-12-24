@@ -11,15 +11,16 @@ import json
 import litert_lm
 
 import answer_check
+from engine_settings import settings
 
 MARK = "LITERTLM_ANSWERS "
 
 
-def answers(engine):
+def answers(engine, record):
     for question, _ in answer_check.QUESTIONS:
-        with engine.create_conversation(sampler_config=litert_lm.SamplerConfig(top_k=1, temperature=0.0),
-                                        max_output_tokens=answer_check.LIMIT,
-                                        extra_context={"enable_thinking": False}) as chat:
+        turn = settings("conversation", litert_lm, answer_check.LIMIT, "answers")
+        record.update(turn.record)
+        with engine.create_conversation(**turn.options) as chat:
             text = str(chat.send_message(question).contents)
             # chat.token_count leaves out a thought that the engine hides, and that can use up the limit alone.
             yield text, answer_check.reply_tokens(chat) >= answer_check.LIMIT
@@ -32,10 +33,11 @@ def main():
     parser.add_argument("--context", type=int, required=True)
     parser.add_argument("--cache-dir", required=True)
     args = parser.parse_args()
-    with litert_lm.Engine(args.model, backend=litert_lm.interfaces.CPU(thread_count=args.threads),
-                          max_num_tokens=args.context, cache_dir=args.cache_dir, enable_benchmark=True) as engine:  # it counts then
-        # On a line of its own, whatever the engine's log wrote before it.
-        print("\n" + MARK + json.dumps(list(answers(engine))), flush=True)
+    plan = settings("package", litert_lm, "cpu", args.context, args.cache_dir, args.threads, api="answers")
+    with litert_lm.Engine(args.model, **plan.options) as engine:
+        rows = list(answers(engine, plan.record))
+        print("\nANSWER_SETTINGS " + json.dumps({"engineSettings": plan.record}), flush=True)
+        print(MARK + json.dumps(rows), flush=True)
 
 
 if __name__ == "__main__":
