@@ -3454,12 +3454,198 @@ def host_step_cases(tmp, dj):
        f"host steps: `bench matrix` leaves the summary to the job when it says so, and builds it by hand ({ran})")
 
 
+def release_sitting_cases(tmp, dj):
+    """The Mac can measure a pair after its part has run, and the week keeps its turn."""
+    import release_sitting as rs
+    root = Path(tmp) / "release-mac"
+    logs = root / "logs/dashboard-job"
+    logs.mkdir(parents=True)
+    anchor = "mac mlx-swift org/a short-chat anchor=1"
+    chat = "mac llama.cpp org/x short-chat"
+    native = "mac llama.cpp org/x native-benchmark-1024x256"
+    tag = "b99999"
+    def beside(line):
+        return f"{line} beside={tag}"
+    path = root / "a.cells"
+    path.write_text("\n".join([anchor, chat, beside(chat), native, beside(native)]) + "\n")
+    (root / "b.cells").write_text(anchor + "\n")
+    dev = dict(platform="mac", identifier="Desk", display="Desk", queue=dict(lane="desk", mem_gb=1),
+               parts=[dict(tag=t, cells=t + ".cells", expected_hours=0.2) for t in "ab"])
+    schedule = dict(cells="whole.cells", devices={"desk": dev}, slots=[dict(at="02:00", device="auto")])
+    day = datetime.timedelta(days=1)
+    wed = datetime.datetime(2026, 3, 4, 18).astimezone()
+    rows, docs = [], {}
+    args = argparse.Namespace(cells=None, part=None)
+    switch = dict(hours=1.5, a_week=3, numbers=[1, 2])
+    with open(dj.SUMMARY_CSV) as f:
+        columns = f.readline().strip().split(",")
+
+    def measured(start, cells, line=chat, speed=90, counted=True, admitted=True):
+        camp = f"results/raw/{start:%F}-dashboard-v1-desk-{'release' if 'release-' in cells else cells[0]}-mac"
+        docs[camp] = dict(started=start.isoformat(), device_key="desk", cells=cells, admitted=admitted)
+        folder = root / camp
+        folder.mkdir(parents=True, exist_ok=True)
+        task = (line or chat).split()[3]
+        slug = f"llama_cpp_org_x_{task}"
+        pairs = [] if not line else [dict(slug=slug, tag=tag, counts=counted)]
+        (folder / "beside_pairs.json").write_text(json.dumps(dict(pairs=pairs)))
+        for version, value in [("b1", 100), (tag, speed)] if counted else [("b1", 100)]:
+            for n in range(4):
+                name = slug + (f"_beside{tag}" if version == tag else "")
+                rows.append(dict(dict.fromkeys(columns, ""), campaign=camp, device="Desk", platform="mac",
+                                 timestamp=(start + datetime.timedelta(minutes=n)).isoformat(), runtime="llama.cpp",
+                                 task=task, model_id="org/x", source=f"{camp}/{name}.jsonl", cold_run="False",
+                                 first_ever="False", engine_version=version, decode_tps=str(value), prefill_tps=str(value)))
+
+    def known():
+        return dict(rows=rows, admitted={k: s["admitted"] for k, s in docs.items()}, skip=set(),
+                    session_cells={k: s["cells"] for k, s in docs.items()}, session_gate={})
+
+    def choose(at=wed):
+        return dj.sitting_part(schedule, "desk", dev, args, now=at, **known())
+
+    def report(at=wed):
+        return dj.resolve_device(schedule, "auto", now=at, retakes={}, **known())[2][0]
+
+    def generated(part):
+        return (root / part["cells"]).read_text().splitlines() if part and part["tag"] == "release" else []
+
+    catalog = {("mlx-swift", "org/a"): dict(hfRepoId="org/a"), ("llama.cpp", "org/x"): dict(hfRepoId="org/x", hfFilePatterns=["x.gguf"], primaryFile="x.gguf")}
+    with mock.patch.multiple(dj, ROOT=str(root), LOG_DIR=str(logs), session_docs=lambda: docs, mac_catalog=lambda *a: catalog), \
+            mock.patch.object(rs.mac_beside, "second_program") as program, \
+            mock.patch.object(rs.prefetch_models, "staged_location", return_value=True) as staged, \
+            mock.patch.object(rs.repeat_moved.changed, "place_limit", return_value=5.0):
+        measured(wed - day, "a.cells", admitted=False)
+        dev["release_sitting"] = switch
+        ok(choose()[0]["tag"] == "a" and report()["todo"] == ["a", "b"], "the next part brings its pairs")
+        ok(rs.coming(dj, schedule, ["b", "c", "a"], wed) == {"b", "c"}, "a part more than a day away cannot bring the first pair in time")
+        measured(wed - 2 * day, "a.cells", None, counted=False)
+        dev.pop("release_sitting")
+        with contextlib.redirect_stdout(io.StringIO()) as buf:
+            off, queue = choose(), report()
+        ok(off == (dev["parts"][1], "the first part pending this week (pending: b; a admitted 2026-03-02 18:03)")
+           and queue["todo"] == ["b"] and not buf.getvalue() and not list(logs.iterdir()) and not program.called,
+           "without the switch the plan is the same byte for byte and no file is made")
+        dev["release_sitting"] = switch
+        part, why = choose()
+        ok(part["cells"] == "logs/dashboard-job/release-2026-03-04-desk.cells" and "pending: release, b" in why
+           and report()["todo"] == ["release", "b"] and generated(part) == [anchor, native, beside(native), chat, beside(chat)],
+           "Wednesday after its part ran, a release goes first with the anchor and whole pairs in page order")
+        schedule["anchors"] = "anchors.cells"
+        (root / "anchors.cells").write_text(anchor + "\n")
+        (root / "whole.cells").write_text(path.read_text())
+        named = argparse.Namespace(cells=None, dry_run=True, part="release", suffix=None)
+        actual = dj.sitting_part
+        with mock.patch.object(dj, "sitting_part", lambda *a: actual(*a, now=wed, **known())), \
+                mock.patch.dict(dj.PREFLIGHT, {"mac": lambda *a: {}}), mock.patch.object(dj, "load_rows", return_value=rows), \
+                mock.patch.object(dj, "load_admission", return_value=known()["admitted"]), \
+                mock.patch.object(dj, "sitting_left", return_value=None), contextlib.redirect_stdout(io.StringIO()) as buf:
+            code, _, _, _ = dj.attempt(schedule, "desk", dev, 1, named)
+        runs = [line for line in buf.getvalue().splitlines() if "bench matrix " in line]
+        ok(code == 0 and len(runs) == 2 and "anchors.cells" in runs[0] and "-desk-release" in runs[1]
+           and "BENCH_BESIDE_MINUTES='51'" in runs[1] and "-desk.cells" in runs[1],
+           f"the job runs the anchors and then the generated list with its pair budget ({runs})")
+        switch["hours"] = 0.5
+        ok(generated(choose()[0]) == [anchor, native, beside(native)], "only the first whole pair fits the half hour")
+        switch["hours"] = 1.5
+        dev["parts"][0]["beside_minutes"] = 20
+        ok(generated(choose()[0]) == [anchor, native, beside(native)], "the extra turns must also fit in the part's minutes for pairs")
+        del dev["parts"][0]["beside_minutes"]
+        for absent in ("program", "model"):
+            program.side_effect = rs.mac_beside.Refused("gone", "program missing") if absent == "program" else None
+            staged.return_value = False
+            with mock.patch.object(rs.prefetch_models, "without_hub", return_value=(None, {})), contextlib.redirect_stdout(io.StringIO()) as buf:
+                pending = choose()[0]
+            ok(pending["tag"] == "b" and buf.getvalue().count("waits:") == 1 and absent in buf.getvalue(),
+               f"one line for the missing {absent} and the week goes ahead")
+        staged.return_value = True
+        path.write_text("\n".join([anchor, chat, beside(chat)]) + "\n")
+        dev["parts"][0]["expected_hours"] = 0.1
+        measured(wed, part["cells"])
+        path.write_text("\n".join([anchor, chat, beside(chat), native, beside(native)]) + "\n")
+        ok(generated(choose(wed + day)[0]) == [anchor, native, beside(native), chat, beside(chat)],
+           "a first pair comes before a second session in the same set of runs")
+        path.write_text("\n".join([anchor, chat, beside(chat)]) + "\n")
+        ok(report(wed + datetime.timedelta(hours=11))["todo"] == ["b"] and report(wed + day)["todo"] == ["b", "release"],
+           "a second session waits twelve hours and goes behind the week's parts")
+        ok(report(wed + day)["release"]["number"] == 2 and part["number"] == 1, "each kind of entry has its own number in the queue")
+        measured(wed + 2 * day, "a.cells", speed=100)
+        with mock.patch.object(rs.repeat_moved, "due", return_value=[argparse.Namespace(new=beside(chat), old=chat)]):
+            plan = rs.due(dj, schedule, "desk", dev, wed + 3 * day, (), rows, known()["admitted"])
+        ok(not plan.first + plan.second and [(p.new, since, why) for p, since, why in plan.left] == [
+            (beside(chat), (wed + 2.5 * day).replace(tzinfo=None), "still open after two sessions")], f"no third sitting for a pair ({plan.left})")
+        del docs[f"results/raw/{wed + 2 * day:%F}-dashboard-v1-desk-a-mac"]
+        rows[:] = [r for r in rows if f"{wed + 2 * day:%F}" not in r["campaign"]]
+        (root / "monthly.cells").write_text(anchor + "\n")
+        dev["monthly"] = [dict(tag="m", cells="monthly.cells", expected_hours=1)]
+        ok(report(wed + day)["todo"] == ["b", "release", "m"], "only the week's open parts go before the second session")
+        del dev["monthly"]
+        args.part = "release"
+        ok(choose(wed + datetime.timedelta(hours=12))[0]["tag"] == "release" and choose()[0] is None
+           and not dj.device_sessions(schedule, rows, known()["admitted"])["desk"][0][1].endswith("-release-mac"),
+           "a queued release is checked again and never counts for the week")
+        args.part = None
+        measured(wed + day, "b.cells", None, counted=False)
+        ok(report(wed + day)["state"] == "queue" and report(wed + day)["todo"] == ["release"],
+           "the shared firing still asks for the second session after the week is done")
+        switch["a_week"] = 1
+        ok(report(wed + day)["state"] == "done", "the Mac takes no more release sittings than its week allows")
+        switch["a_week"] = 3
+        measured(wed + day, "logs/dashboard-job/release-2026-03-05-desk.cells")
+        ok(report(wed + 2 * day)["state"] == "done", "two sessions that agree settle the row")
+        rows.clear()
+        docs.clear()
+        measured(wed, "a.cells", speed=99)
+        ok(report(wed + day)["todo"] == ["b"], "a change small enough to judge in one session takes no sitting")
+        path.write_text("\n".join([anchor, chat, beside(chat), native, beside(native)]) + "\n")
+        stopped = "results/raw/2026-03-05-dashboard-v1-desk-release-anchor-mac"
+        docs[stopped] = dict(started=(wed + day).isoformat(), device_key="desk", admitted=False, cells="anchors.cells")
+        ok(report(wed + day)["todo"] == ["b"], "a sitting that stopped at the anchor took the day's turn")
+        del docs[stopped]
+        measured(wed + day, part["cells"], counted=False)
+        ok(report(wed + day)["todo"] == ["b"], "one sitting a day even with a first pair still waiting")
+        measured(wed + 2 * day, "a.cells", native, counted=False, admitted=False)
+        measured(wed + 3 * day, "a.cells", native, counted=False)
+        ok(report(wed + 4 * day)["todo"] == ["b"], "a pair without a number twice is left to its part")
+
+        path.write_text("\n".join([anchor, chat, beside(chat)]) + "\n")
+        # A free queue with one weekly part, first on Monday at 02:00.
+        dev["parts"] = dev["parts"][:1]
+        for on in (False, True):
+            if not on:
+                dev.pop("release_sitting")
+            else:
+                dev["release_sitting"] = switch
+            waits = []
+            for n in range(7):
+                rows.clear()
+                docs.clear()
+                mon = wed - 2 * day
+                landed = mon + n * day
+                measured(mon.replace(hour=2), "a.cells", None, counted=False)
+                times = []
+                for i in range(1, 15):
+                    at = (landed + i * day).replace(hour=2)
+                    entry = report(at)
+                    if entry["state"] == "done":
+                        continue
+                    p = choose(at)[0]
+                    times.append((at - landed).total_seconds() / 3600)
+                    measured(at, p["cells"])
+                    if len(times) == 2:
+                        break
+                waits.append(times)
+            ok(waits == ([[8, 32]] * 7 if on else [[152 - n * 24, 320 - n * 24] for n in range(7)]),
+               f"Mac hours from 18:00 to the two sessions Monday through Sunday, switch {on}: {waits}")
+
+
 def parts_cases(tmp, dj):
     """A device whose weekly set is in parts (schedule.json "parts": the Mac since 2026-10-28, design §3
     "The Mac set in two parts"): the week is done when every part has an admitted session this week, and
     a session of another cells file (the whole set, a hand run) covers every part; a sitting runs the
     first part pending in the week's order, under the campaign base <date>-dashboard-v1-<key>-<tag>;
     schedule.json's parts hold the set's rows, the session anchor row first in each."""
+    release_sitting_cases(tmp, dj)
     print("--- a weekly set in parts: one part per sitting, the week done when every part is")
     with open(dj.SCHEDULE) as fh:
         real = json.load(fh)

@@ -1725,6 +1725,16 @@ def check_parts(schedule):
     one payload file, so no storage halves (split) or extra files (extra_cells) beside parts."""
     for key, dev in (schedule.get("devices") or {}).items():
         parts = device_parts(dev)
+        if "release_sitting" in dev:
+            switch = dev["release_sitting"]
+            numbers = switch.get("numbers", [1, 1]) if isinstance(switch, dict) else None
+            if (dev.get("platform") != "mac" or not parts or not isinstance(switch, dict)
+                    or not isinstance(numbers, list) or len(numbers) != 2 or any(type(n) is not int or n < 1 for n in numbers)
+                    or type(switch.get("hours")) not in (int, float) or not 0 < switch["hours"] <= 12
+                    or type(switch.get("a_week")) is not int or not 1 <= switch["a_week"] <= 7
+                    or any(p.get("tag") == "release" for p in parts)):
+                raise ValueError(f"devices.{key}.release_sitting needs Mac parts, the tag release free, hours in (0, 12], a_week in 1..7 and, "
+                                 "with numbers, two of them from 1")
         if not parts:
             continue
         tags = [p.get("tag") if isinstance(p, dict) else None for p in parts]
@@ -6801,13 +6811,16 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
     suffix = ("-" + args.suffix.strip("-")) if args.suffix else ""   # always one leading dash
     # a device whose weekly set is in parts runs one part per sitting, named in its campaigns
     part, part_why = sitting_part(schedule, key, dev, args)
+    if not part and getattr(args, "part", None) == "release":
+        return EXIT_OK, part_why, None, []
     # the weekly plan's runs that earlier sittings this week left (a sitting stopped at release_by, §11)
     left = sitting_left(schedule, key, dev, args)
     cuts = "" if args.dry_run or args.cells else (cuts_untold(key, dev, week_start(datetime.datetime.now()))
                                                   + behind_untold(schedule, key, dev, datetime.datetime.now())
                                                   + moved_untold(key, dev, left, datetime.datetime.now()))
     # the rows the week's runs left open (week_rerun), grouped by catalog after the anchor phase
-    rerun_files = week_reruns(schedule, key, dev, left, date)
+    release = part and part["tag"] == "release"
+    rerun_files = {} if release else week_reruns(schedule, key, dev, left, date)
     # the runs made or given up, not tried again: this firing's (own_firing's set, one for all its sittings) or, for a
     # firing of one sitting, this sitting's
     skip_tonight = getattr(args, "skip_tonight", None)
@@ -7129,7 +7142,7 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
             gone = info.get("side_build_missing", {}).get(cells_file) if platform == "android" else None
             if gone:
                 run_env["BENCH_TOOLS_NOT_THERE"] = " ".join(sorted(gone))
-            minutes = (plan_entry(dev, cells_file) or {}).get("beside_minutes")
+            minutes = (part if release else plan_entry(dev, cells_file) or {}).get("beside_minutes")
             if minutes:    # what this part's new releases beside the pinned ones may take (bench_matrix_mac.sh)
                 run_env["BENCH_BESIDE_MINUTES"] = str(int(minutes))
             if getattr(args, "no_beside", False):
@@ -8205,7 +8218,8 @@ def device_sessions(schedule, rows, admitted, skip=(), lost=None):
             if (DASHBOARD_CAMPAIGN not in camp or re.search(ANCHOR_CAMPAIGN_RE, camp) or camp in skip
                     or plat == "ios" and "-beside-" in camp
                     or r["platform"] != plat or r["device"] != dev["identifier"]
-                    or not admitted.get(camp, True) and not in_no_table(camp) or gap_fill.is_campaign(camp) or repeat_moved.is_campaign(camp)):
+                    or not admitted.get(camp, True) and not in_no_table(camp) or gap_fill.is_campaign(camp) or repeat_moved.is_campaign(camp)
+                    or plat == "mac" and re.search(r"-release(-r\d+)?-mac$", camp)):
                 continue    # (neither is a session of the week, whatever it left: without its SESSION.json it would be all of it)
             t = parse_ts(r["timestamp"])
             if t and (camp not in ended or t > ended[camp]):
@@ -8533,6 +8547,22 @@ def parts_pending(parts, covered, monday):
     return [p["tag"] for p in parts if not (covered[p["tag"]] and covered[p["tag"]][0][0] >= dashboard_plan.turn_began(p, monday))]
 
 
+def release_part(schedule, key, dev, now, pending, rows, admitted):
+    """Add the Mac's release list only to this turn, leaving weekly coverage and order alone."""
+    if not dev.get("release_sitting"):
+        return None
+    try:
+        import release_sitting
+        part = release_sitting.sitting(sys.modules[__name__], schedule, key, dev, now, pending, rows, admitted)
+    except Exception as exc:  # noqa: BLE001 — no fault in a release may cost the Mac its weekly list
+        log(f"{key} release sitting waits: {type(exc).__name__}: {one_line(exc)}")
+        return None
+    if part:
+        weekly = {p["tag"] for p in dev["parts"]}
+        pending.insert(0 if part["first"] else sum(t in weekly for t in pending), part["tag"])
+    return part
+
+
 def sitting_part(schedule, key, dev, args, now=None, rows=None, admitted=None, skip=None,
                  session_cells=None, session_gate=None):
     """(the part of the device's weekly set this sitting runs, why), or (None, "") for a device without
@@ -8544,7 +8574,8 @@ def sitting_part(schedule, key, dev, args, now=None, rows=None, admitted=None, s
     if not parts or args.cells:
         return None, ""
     want = getattr(args, "part", None)
-    if want:
+    named_release = want == "release" and dev.get("release_sitting")
+    if want and not named_release:
         part = next((p for p in parts if p["tag"] == want), None)
         if part is None:
             raise ConfigError(f"--part {want}: the parts of {key} are {', '.join(p['tag'] for p in parts)}")
@@ -8557,12 +8588,19 @@ def sitting_part(schedule, key, dev, args, now=None, rows=None, admitted=None, s
     sessions = device_sessions({"devices": {key: dev}}, rows, admitted, skip)[key]
     covered = part_sessions(parts, sessions, session_cells, schedule.get("cells"))
     pending = parts_pending(parts, covered, week_start(now))
+    release = release_part(schedule, key, dev, now, pending, rows, admitted)
+    if named_release:
+        return (release, "named by --part") if release else (None, "no release sitting due")
+    if release:
+        log(f"release sitting: {release['cells']} {release['expected_hours']} h" + (f", number {release['number']}" if release["number"] else ""))
     if pending:
         done = [f"{p['tag']} admitted {covered[p['tag']][0][0]:%F %H:%M}" for p in parts
                 if p["tag"] not in pending]
         # a part this firing made or gave up is not its next one, nor one too long for a night (all of them: the first,
         # which part_state skips); one that starts once more goes first
         left = parts_in_order(schedule, dev, [p for p in parts if p["tag"] in pending], covered, now)
+        if release:
+            left.insert(pending.index("release"), release)
         again, long = long_parts(schedule, key, dev, args, left, now.replace(tzinfo=None))
         tried = set(getattr(args, "skip_tonight", None) or ()) | set(long)
         return (next((p for p in sorted(left, key=lambda p: p["cells"] != again) if p["cells"] not in tried), left[0]),
@@ -8893,6 +8931,10 @@ def resolve_device(schedule, key, exclude=None, now=None, rows=None, admitted=No
         week_done, todo, said = week_state(schedule, dev, sessions[k], session_cells, monday, session_gate)
         if said:
             entry["detail"] += f"; {said} pending this week"
+        release = release_part(schedule, k, dev, now, todo, rows, admitted)
+        if release:
+            entry.update(release=release)
+            week_done = False
         gone = [camp for t, camp in lost[k] if t >= monday]
         why = gone_runs.unavailable(ROOT, gone)
         where = f"here ({why})" if why else "here or in the last commit"
@@ -8983,6 +9025,8 @@ def queued_by_stacker(key, dev, labels):
     """{part: the label it has there} of the parts that scripts/weekly_mac/stack.sh has in the timing queue: a whole part
     (weekly-mac-part-<tag>) or one of its rungs (weekly-mac-rung-<the rung's file, without the device's name>)."""
     out = {}
+    if dev.get("release_sitting") and "weekly-mac-part-release" in labels:
+        out["release"] = "weekly-mac-part-release"
     for p in device_parts(dev) if dev.get("platform") == "mac" else ():
         rungs = [os.path.basename(r).removesuffix(".cells").removeprefix(f"{key}-") for r in p.get("rungs", [])]
         there = [x for x in (f"weekly-mac-part-{p['tag']}", *(f"weekly-mac-rung-{r}" for r in rungs)) if x in labels]
@@ -9059,13 +9103,19 @@ def queue_sittings(schedule, report, dry=False, flags=()):
             elif there is False and todo and all(t in theirs for t in todo):
                 out[key] = f"every open part is in the timing queue already ({', '.join(theirs[t] for t in todo)})"
             elif there is False:
-                part = next((p for p in device_parts(dev) if p["tag"] in todo and p["tag"] not in theirs), dev)   # the one it will run
-                retakes = e.get("retakes") and "--no-retake" not in flags
+                parts = device_parts(dev)
+                if e.get("release"):
+                    parts = sorted([*parts, e["release"]], key=lambda p: todo.index(p["tag"]) if p["tag"] in todo else len(todo))
+                part = next((p for p in parts if p["tag"] in todo and p["tag"] not in theirs), dev)
+                release = part is e.get("release")
+                retakes = not release and e.get("retakes") and "--no-retake" not in flags
                 only = bool(e.get("weekly_done"))
                 hours = 0.75 if only else (part_budget(dev, part) or 3600) / 3600
-                pairs = 0 if only else beside_minutes(part) * 60
+                pairs = 0 if only or release else beside_minutes(part) * 60
                 again = 2700 if retakes and not only else 0
-                plain = int(hours * 1.4 * 3600) + 900      # what the pinned rows may take
+                # what the pinned rows may take; a release's sitting as long as the weekly stacker holds it (scripts/weekly_mac/stack.sh)
+                plain = math.ceil(hours * 4500) if release else int(hours * 1.4 * 3600) + 900
+                number = release and part.get("number") or q.get("number")
                 limit = plain + again + pairs
                 without, alone, room = "", "", queue_hours(base) if again or pairs else None
                 if room is not None and plain <= room < limit:      # one whose pinned rows alone do not fit waits whole, for longer hours
@@ -9087,7 +9137,7 @@ def queue_sittings(schedule, report, dry=False, flags=()):
                         *(["--no-beside"] if alone else []), *flags]
                 cmd = base + ["add", "--lane", q["lane"], "--kind", "bench", "--label", label,
                               "--hold-max", str(limit), "--mem-need", str(mem),
-                              "--cwd", ROOT, *(["--number", str(q["number"])] if q.get("number") else []),
+                              "--cwd", ROOT, *(["--number", str(number)] if number else []),
                               *[str(a) for a in q.get("add_args", [])],
                               "--released-only", "the weekly set: every runtime at its pinned release",
                               "--form", (f"audience=the weekly page; use=the weekly set of {dev['display']}; backend, "
@@ -11408,6 +11458,8 @@ def main():
     if args.retake_only and dev.get("platform") == "ddp":
         ap.error("--retake-only: a lab unit (platform ddp) has no retakes")
     tags = [p["tag"] for p in device_parts(dev)] if not auto else []
+    if not auto and dev.get("release_sitting"):
+        tags.append("release")
     if args.part is not None and args.part not in tags:
         ap.error(f"--part {args.part}: the weekly set of {key} has "
                  + (f"the parts {', '.join(tags)}" if tags else "no parts"))
