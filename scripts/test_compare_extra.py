@@ -144,19 +144,36 @@ class ExtraCompareTest(unittest.TestCase):
     def rows(self, output):
         return [line for line in output.splitlines() if line.startswith("mac ")]
 
+    def check_plan(self, output, *extra, quick=False, standard=("litert-lm", "llama.cpp"), platform="mac"):
+        """One reference, then the files of each task in order, reversed, and in order again."""
+        anchor, *rows = [line for line in output.splitlines() if line.startswith(platform + " ")]
+        self.assertEqual(anchor, model_list.ANCHORS[platform])
+        first = [row.removesuffix(" start=1") for row in rows if row.endswith(" start=1")]
+        expected = []
+        for task, runtimes in ((TEXT, (*standard, *extra)), (NATIVE, standard)):
+            group = [row for row in first if row.split()[3] == task]
+            self.assertEqual([row.split()[1] for row in group], list(runtimes))
+            for row in group:
+                self.assertIn("runs=4", row.split())
+            for start, order in enumerate([group] if quick else [group, group[::-1], group], 1):
+                expected.extend(f"{row} start={start}" for row in order)
+        self.assertEqual(rows, expected)
+        return first
+
     def dry(self, *extra):
         rc, output, error = self.cli("test/toy", "--dry-run", *extra)
         self.assertEqual(rc, 0, error)
         return output
 
     # ------------------------------------------------------------ which files join
-    def test_a_list_with_both_files_adds_one_text_row_each(self):
-        without = self.rows(self.dry())
+    def test_a_list_with_both_files_adds_them_to_each_text_round(self):
+        without = self.check_plan(self.dry())
         self.listed("executorch", "core-ai")
         output = self.dry()
         rows = self.rows(output)
-        self.assertEqual([row for row in rows if row in without], without)
-        self.assertEqual([row for row in rows if row not in without], [
+        first = self.check_plan(output, "executorch", "core-ai")
+        self.assertEqual([row for row in first if row in without], without)
+        self.assertEqual([row for row in first if row not in without], [
             f"mac executorch {ET_ID} {TEXT} runs=4 backend=xnnpack local=1 file={STEM}.pte "
             "recipe=et1.5.1-xnnpack-dyn8-emb8 context-tokens=2048",
             f"mac core-ai {CORE_ID} {TEXT} runs=4 local=1 context-tokens=2048"])
@@ -169,11 +186,14 @@ class ExtraCompareTest(unittest.TestCase):
         for name in ("ET_MODEL_DIR=", "BENCH_EXTRA_RECIPES=", "BENCH_COREAI_MODELS_DIR="):
             self.assertIn(name, command)
 
+    def test_quick_starts_each_file_once_on_its_tasks(self):
+        self.listed("executorch", "core-ai")
+        self.check_plan(self.dry("--quick"), "executorch", "core-ai", quick=True)
+
     def test_a_list_with_one_file_adds_its_row_and_does_not_name_the_other(self):
         self.listed("core-ai")
         output = self.dry()
-        self.assertEqual([row.split()[1] for row in self.rows(output)],
-                         ["mlx-swift", "litert-lm", "llama.cpp", "core-ai", "litert-lm", "llama.cpp"])
+        self.check_plan(output, "core-ai")
         self.assertNotIn("executorch", output.lower())
         self.assertNotIn("ET_MODEL_DIR", output)
 
@@ -188,7 +208,7 @@ class ExtraCompareTest(unittest.TestCase):
         data = json.loads(self.list_file.read_text())
         data["models"][0]["files"][-1]["answers"] = {"cpu": {"result": "fail"}}
         self.list_file.write_text(json.dumps(data))
-        self.assertEqual({row.split()[1] for row in self.rows(self.dry())}, {"mlx-swift", "litert-lm", "llama.cpp"})
+        self.check_plan(self.dry())
         # An entry whose bits were read as another set stops the plan, as for the other runtimes.
         data["models"][0]["files"][-1]["answers"] = {"cpu": {"result": "pass"}}
         self.list_file.write_text(json.dumps(data))
@@ -202,12 +222,10 @@ class ExtraCompareTest(unittest.TestCase):
 
     def test_a_listed_file_this_mac_cannot_run_is_left_out_with_its_reason(self):
         self.listed("executorch", "core-ai", place=False)
-        three = ["mlx-swift", "litert-lm", "llama.cpp", "litert-lm", "llama.cpp"]
 
         def reasons():
             output = self.dry()
-            self.assertEqual([row.split()[1] for row in self.rows(output)
-                              if row.split()[1] not in model_files.EXTRA_RUNTIMES], three)
+            self.check_plan(output)
             return {line.split(":")[0]: line for line in output.splitlines() if " left out: " in line}
 
         (self.runners / "llama_main").rename(self.runners / "other")
@@ -267,10 +285,10 @@ class ExtraCompareTest(unittest.TestCase):
         rc, output, error = self.cli("test/Qwen3-toy", "--dry-run", "--file", f"executorch={pte}", "--file", f"core-ai={bundle}")
         self.assertEqual(rc, 0, error)
         rows = self.rows(output)
-        self.assertEqual([row.split()[1] for row in rows if TEXT in row], ["litert-lm", "llama.cpp", "executorch", "core-ai"])
-        self.assertRegex("\n".join(rows), rf"mac executorch local/\S+-mac-executorch-ctx2048 {TEXT} runs=4 backend=xnnpack "
+        first = self.check_plan(output, "executorch", "core-ai")
+        self.assertRegex("\n".join(first), rf"mac executorch local/\S+-mac-executorch-ctx2048 {TEXT} runs=4 backend=xnnpack "
                                           rf"local=1 file={STEM}\.pte recipe=et1\.5\.1-xnnpack-dyn8-emb8 context-tokens=2048\n")
-        self.assertIn(f"mac core-ai {CORE_ID} {TEXT} runs=4 local=1 context-tokens=2048", rows)
+        self.assertIn(f"mac core-ai {CORE_ID} {TEXT} runs=4 local=1 context-tokens=2048", first)
         self.assertIn(f"executorch: {pte} (w8; ", output)
         self.assertNotIn("--released-only", output)
         matrix = self.work / "own.cells"
@@ -285,7 +303,7 @@ class ExtraCompareTest(unittest.TestCase):
         for name in ("myteam/MyModel", "MyModel"):
             rc, output, error = self.cli(name, "--dry-run", "--file", f"llama.cpp={mine}", "--file", f"executorch={pte}")
             self.assertEqual(rc, 0, error)
-            self.assertEqual([row.split()[1] for row in self.rows(output) if TEXT in row], ["llama.cpp", "executorch"])
+            self.check_plan(output, "executorch", standard=["llama.cpp"])
             rc, _, error = self.cli(name, "--dry-run", "--file", f"llama.cpp={mine}", "--file", f"core-ai={bundle}")
             self.assertEqual(rc, 2)
             self.assertIn("the benchmark program does not know this model at these bits (core-ai/", error)
@@ -369,14 +387,14 @@ class ExtraCompareTest(unittest.TestCase):
         core_ai, pte = self.listed_file("core-ai"), self.listed_file("executorch")
         everything = {(core_ai["repo"], core_ai["revision"]): files, (pte["repo"], pte["revision"]): self.executorch_files(),
                       ("test/toy", CHECKPOINT): {"tokenizer.json": self.tokenizer, "tokenizer_config.json": b"{}"}}
-        self.assertEqual(self.dry().count("mac core-ai "), 1)  # nothing says it before the download
+        self.check_plan(self.dry(), "executorch", "core-ai")  # the cache shape is unknown before the download
         with self.hub_with(everything):
             rc, output, error = self.cli("test/toy", "--fetch", "--verbose")
         self.assertEqual((rc, error), (0, ""))
         self.assertIn(f"Dropped core-ai {core_ai['repo']}/bundle: {why}\n", output)
         output = self.dry()
         self.assertNotIn("mac core-ai ", output)
-        self.assertEqual(output.count("mac executorch "), 1)
+        self.check_plan(output, "executorch")
         with patch.object(compare, "submit_queue", return_value="queued"):
             rc, _, error = self.cli("test/toy", "--private")
         self.assertEqual(rc, 0, error)
@@ -544,7 +562,8 @@ class ExtraCompareTest(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertIn("run --runtime core-ai --model-id " + CORE_ID, done.stdout)
         launches = [json.loads(line) for line in done.stdout.splitlines() if line.startswith('{"run"')]
-        self.assertEqual([launch["regime"] for launch in launches], ["cold", "warm", "warm", "warm"])
+        self.assertEqual([(launch["run"], launch["regime"]) for launch in launches],
+                         [(1, "cold"), (2, "warm"), (3, "warm"), (4, "warm")] * 3)
         self.assertTrue(all(str(models) in launch["command"] for launch in launches))
         self.assertTrue(all(str(self.runners / "llama_main") in launch["command"] for launch in launches))
         # A folder that has the program for several passes in one process needs no such setting.
@@ -691,6 +710,11 @@ class ExtraCompareTest(unittest.TestCase):
         cells.write_text(next(row for row in Path(plan).read_text().splitlines() if f" {runtime} " in row) + "\n")
         return cells
 
+    def runtime_rows(self, plan, runtime):
+        cells = self.work / f"{runtime}.cells"
+        cells.write_text("".join(line for line in Path(plan).read_text().splitlines(True) if line.startswith(f"mac {runtime} ")))
+        return cells
+
     def shell_run(self, cells, campaign, env):
         """bench_matrix_mac.sh over the rows, with stand-in programs -> (the finished process, its records' folder)."""
         tools = self.work / "tools-on-path"
@@ -708,7 +732,7 @@ class ExtraCompareTest(unittest.TestCase):
     def test_executorch_records_go_nowhere_but_into_the_comparison_s_own_folder(self):
         self.listed("executorch")
         env, args = self.queued_capture()
-        cells, calls = self.one_row(args[0], "executorch"), self.work / "calls"
+        cells, calls = self.runtime_rows(args[0], "executorch"), self.work / "calls"
         python = self.work / "et-python"
         python.write_text(f'#!/bin/sh\necho "$@" >> {calls}\n')
         python.chmod(0o755)
@@ -716,14 +740,15 @@ class ExtraCompareTest(unittest.TestCase):
         campaign = "2026-12-01-compare-a-mac"
         done, records = self.shell_run(cells, campaign, env)
         self.assertEqual(done.returncode, 0, done.stderr)
-        row, = [found.groups()[:3] for line in done.stdout.splitlines() if (found := compare_screen.STARTED.match(line))]
-        self.assertEqual(row, ("executorch", ET_ID, TEXT))
-        command = calls.read_text().split()
-        output = Path(command[command.index("--output") + 1])
-        self.assertEqual(output.parent, records)
+        rows = [found.groups()[:3] for line in done.stdout.splitlines() if (found := compare_screen.STARTED.match(line))]
+        self.assertEqual(rows, [("executorch", ET_ID, TEXT)] * 3)
+        commands = [line.split() for line in calls.read_text().splitlines() if "executorch_mac.py" in line]
+        outputs = [Path(command[command.index("--output") + 1]) for command in commands]
+        self.assertEqual([path.parent for path in outputs], [records] * 3)
+        self.assertEqual([path.stem.split("_")[-2] for path in outputs], ["start1", "start2", "start3"])
         calls.unlink()
         outside = self.work / "outside.jsonl"
-        output.symlink_to(outside)
+        outputs[0].symlink_to(outside)
         done, _ = self.shell_run(cells, campaign, env)
         self.assertEqual(done.returncode, 2, done.stdout)
         self.assertIn("private write outside comparison cache", done.stderr)
@@ -773,31 +798,40 @@ sys.exit("--runtime" in sys.argv and "core-ai" in sys.argv and "--runs" in sys.a
         self.assertEqual([launch[launch.index("--runs") + 1] for launch in launches], ["4"])
 
     # ------------------------------------------------------------ the capture and the report
-    def record(self, file, task, index, catalog, fail):
+    def record(self, file, task, index, catalog, fail, number):
         runtime = run_mac_matrix.identity_of(file)[0]
         speed = {"litert-lm": 40, "llama.cpp": 20, "executorch-xnnpack": 10, "core-ai": 32}[runtime]
-        hour = 2 * [40, 20, 10, 32].index(speed) + (task == NATIVE)       # one after the other, no two at once
-        record = {"schemaVersion": 1, "id": f"{runtime}-{task}-{index}", "runtime": runtime, "engineVersion": "v1.5.1",
-                  "timestamp": f"2026-12-23T{hour:02d}:0{index}:00Z", "task": task,
+        record = {"schemaVersion": 1, "id": f"{runtime}-{task}-{number}-{index}", "runtime": runtime, "engineVersion": "v1.5.1",
+                  "timestamp": f"2026-12-23T{number:02d}:0{index}:00Z", "task": task,
                   "outputSample": "On-device AI answers without a network, so the phone stays useful on a plane or in a tunnel. It also keeps "
                                   "private data where it is, costs nothing per question, and shows its first words sooner.",
                   "model": dict(catalog[file["runtime"]][0]),
                   "device": {"systemName": "macOS", "modelIdentifier": "Mac16,9"},
                   "parameters": {"maxTokens": 256, "temperature": 0, "topP": 1},
-                  "conditions": {"promptVersion": "noref-2026-10-19"},
+                  "conditions": {"promptVersion": "noref-2026-10-19", "busyOthers": []},
                   "metrics": {"promptTokensPerSecond": 10 * speed, "decodeTokensPerSecond": speed, "coldRun": index == 0,
                               "contextTokensConfigured": 2048, "initialThermalState": "nominal",
                               "promptTokenCount": 1024 if task == NATIVE else 1355, "generatedTokenCount": 256}}
         if runtime == "core-ai":  # the program's own catalog entry, whichever bundle lies in the folder
+            record["engineVersion"] = "v1.0.0"
             record["model"] = {"id": file["model_id"], "displayName": "x", "hfRepoId": "", "primaryFile": "",
                                "quantization": "INT4 (dynamic)", "onDiskSizeMB": 327}
         if runtime.startswith("executorch"):
             del record["parameters"], record["metrics"]["contextTokensConfigured"]
+            record["metrics"]["harnessStamp"] = executorch_mac.STAMP
+            record["conditions"]["runIndex"] = index + 1
             record["model"] = {"id": file["model_id"], "sha256": file["sha256"], "file": Path(file["file"]).name,
                                "quantization": compare.bit_label(file["bits"]), "hfRevision": CHECKPOINT}
             record["conditions"].update(sampler="greedy (--temperature 0: argmax)", maxOutputTokens=256, contextTokens=2048,
                                         textCheck={"status": "FAIL" if fail else "PASS", "flags": ["empty"] if fail else []})
         return record
+
+    def write_start(self, directory, file, task, catalog, fail, number, start):
+        arm, mid = run_mac_matrix.identity_of(file)
+        records = [self.record(file, task, i, catalog, arm in fail, number) for i in range(4)]
+        slug = f"{file['runtime']}_{mid}_{task}".translate(str.maketrans("/.", "__"))
+        (directory / f"{slug}_start{start}.jsonl").write_text("".join(json.dumps(r) + "\n" for r in records))
+        return records
 
     def capture(self, fail=(), runtimes=("executorch", "core-ai")):
         """The run with stand-in records -> (exit code, its folder, error)."""
@@ -809,14 +843,15 @@ sys.exit("--runtime" in sys.argv and "core-ai" in sys.argv and "--runs" in sys.a
         everything, failed = [], set()
 
         def executor(*unused):
-            for file in manifest["files"]:
-                arm, mid = run_mac_matrix.identity_of(file)
-                for task in (task for runtime, model, task in manifest["requested_cells"] if (runtime, model) == (arm, mid)):
-                    records = [self.record(file, task, i, catalog, arm in fail) for i in range(4)]
-                    failed.update(r["id"] for r in records if arm in fail)
-                    everything.extend(records)
-                    slug = f"{file['runtime']}_{mid}_{task}".translate(str.maketrans("/.", "__"))
-                    (directory / f"{slug}.jsonl").write_text("".join(json.dumps(r) + "\n" for r in records))
+            files = {(f["runtime"], f["model_id"]): f for f in manifest["files"]}
+            for number, line in enumerate(Path(args[0]).read_text().splitlines()):
+                _, runtime, mid, task, *options = line.split()
+                if "anchor=1" in options:
+                    continue
+                start = dict(word.split("=", 1) for word in options)["start"]
+                records = self.write_start(directory, files[runtime, mid], task, catalog, fail, number, start)
+                failed.update(r["id"] for r in records if r["runtime"] in fail)
+                everything.extend(records)
             _, runtime, mid, task, *_ = fixtures.model_list.MAC_ANCHOR.split()
             (directory / "reference.jsonl").write_text("".join(json.dumps(
                 {"id": f"reference-{i}", "runtime": runtime, "task": task, "model": {"id": mid}, "timestamp": f"2026-12-23T00:00:0{i}Z",
@@ -839,14 +874,14 @@ sys.exit("--runtime" in sys.argv and "core-ai" in sys.argv and "--runs" in sys.a
         self.assertIn(f"| {TEXT} | ctx=2048 |", text)
         self.assertEqual(re.findall(r"^\| (\S+) \| [\d.]+ \|", text, re.M),
                          ["litert-lm", "llama.cpp", "core-ai", "executorch-xnnpack"])
-        self.assertIn(f"| executorch-xnnpack | 100.00 | 10.00 | 3 | 0.00 | 0 fail / 4 checked | "
+        self.assertIn(f"| executorch-xnnpack | 100.00 | 10.00 | 3 | 0.00 | 0 fail / 12 checked | "
                       f"mlboydaisuke/Qwen3-toy-ExecuTorch-w8/{STEM}.pte | body 8, ", text)
         self.assertRegex(text, r"LiteRT-LM / executorch-xnnpack \(.*\): prefill 4\.00x, decode 4\.00x")
         self.assertRegex(text, r"LiteRT-LM / core-ai \(.*\): prefill 1\.25x, decode 1\.25x")
         self.assertEqual(re.findall(r"^\| (\S+) \| [\d.]+ \|", native, re.M), ["litert-lm", "llama.cpp"])
         self.assertIn("executorch-xnnpack: ExecuTorch v1.5.1 on the CPU (XNNPACK, its runner chooses the number of threads); "
                       "the other runtimes use the GPU. It runs the text task only.", output)
-        self.assertIn("core-ai: Core AI v1.5.1 on the GPU. It runs the text task only. Its first load compiles the model for "
+        self.assertIn("core-ai: Core AI v1.0.0 on the GPU. It runs the text task only. Its first load compiles the model for "
                       "this Mac and is in no number.", output)
 
     def test_report_of_own_files(self):
@@ -889,7 +924,7 @@ sys.exit("--runtime" in sys.argv and "core-ai" in sys.argv and "--runs" in sys.a
         self.assertEqual(rc, 0, error)
         self.assertNotIn("ExecuTorch", output)
         self.assertEqual(re.findall(r"^core-ai: .*(?:GPU|CPU).*$", output, re.M), [
-            "core-ai: Core AI v1.5.1 on the GPU. It runs the text task only. Its first load compiles the model for this Mac "
+            "core-ai: Core AI v1.0.0 on the GPU. It runs the text task only. Its first load compiles the model for this Mac "
             "and is in no number."])
 
     # ------------------------------------------------------------ the screen
@@ -904,7 +939,7 @@ sys.exit("--runtime" in sys.argv and "core-ai" in sys.argv and "--runs" in sys.a
         self.no_local_tools()
         self.listed(*runtimes)
         pins = self.work / "engine-pins.json"
-        pins.write_text(json.dumps({"core-ai": {"version": "1.0.0-10-gabc"}}))
+        pins.write_text(json.dumps({"core-ai": {"version": "v1.0.0"}}))
         logs = []
 
         def step(screen, name, command, _cwd):
@@ -926,7 +961,10 @@ sys.exit("--runtime" in sys.argv and "core-ai" in sys.argv and "--runs" in sys.a
             for number, (_, runtime, mid, task, *options) in enumerate(rows):
                 if number:
                     say("cooldown 30s")
-                if runtime == "core-ai":
+                start = int(dict(word.split("=", 1) for word in options).get("start", "1"))
+                if runtime in lost and start > 1:
+                    continue
+                if runtime == "core-ai" and start == 1:
                     say(f"first load of {mid}, which compiles the model for this Mac (not counted, 10:00:00)")
                     if runtime in lost:
                         screen.write(b"error: the bundle cannot be read\n")
@@ -934,15 +972,16 @@ sys.exit("--runtime" in sys.argv and "core-ai" in sys.argv and "--runs" in sys.a
                         say(f"first load of {mid} failed (exit 1)")
                         continue
                     say("cooldown 30s")
-                say(f"CELL {runtime} / {mid} / {task} ctx=2048 runs=4 round=1 (10:00:00)")
+                say(f"CELL {runtime} / {mid} / {task} ctx=2048 runs=4 round={start} (10:00:00)")
                 file = files[runtime, mid]
-                if runtime in broken:
-                    failures.append(f"FAIL {runtime} {mid} {task} backend=xnnpack round=1")
-                records = ([self.mac_record(runtime, {"id": mid, "hfRepoId": file["repo"]}, task, i, 100 + i, file["revision"])
-                            for i in range(3)] if "anchor=1" in options else
-                           [self.record(file, task, i, catalog, run_mac_matrix.identity_of(file)[0] in fail) for i in range(4)])
-                slug = f"{runtime}_{mid}_{task}".translate(str.maketrans("/.", "__"))
-                (directory / f"{slug}.jsonl").write_text("".join(json.dumps(r) + "\n" for r in records))
+                if runtime in broken and start == 2:
+                    failures.append(f"FAIL {runtime} {mid} {task} backend=xnnpack round={start}")
+                if "anchor=1" in options:
+                    records = [self.mac_record(runtime, {"id": mid, "hfRepoId": file["repo"]}, task, i, 100 + i, file["revision"])
+                               for i in range(3)]
+                    (directory / "reference.jsonl").write_text("".join(json.dumps(r) + "\n" for r in records))
+                else:
+                    records = self.write_start(directory, file, task, catalog, fail, number, start)
                 hashes.update({record["id"]: file["sha256"] for record in records})
                 if run_mac_matrix.identity_of(file)[0] in fail:
                     failed.update(record["id"] for record in records)
@@ -969,25 +1008,32 @@ sys.exit("--runtime" in sys.argv and "core-ai" in sys.argv and "--runs" in sys.a
         rc, output, error, log = self.measured()
         self.assertEqual((rc, error), (0, ""))
         self.assert_plain(output)
-        start, _, end = output.partition("1 of 7  ")
+        start, _, end = output.partition("1 of 19  ")
         self.assertIn(f"  ExecuTorch v1.5.1, on the CPU: {STEM}.pte from mlboydaisuke/Qwen3-toy-ExecuTorch-w8, ", start)
-        self.assertIn("  Core AI 1.0.0-10-gabc: bundle from mlboydaisuke/Qwen3-toy-CoreAI-w8, ", start)
+        self.assertIn("  Core AI v1.0.0: bundle from mlboydaisuke/Qwen3-toy-CoreAI-w8, ", start)
         self.assertNotIn("ExecuTorch is left out", start)
         self.assertIn("Core AI loads its model once before its measurement. macOS compiles a model at its first load, which can "
                       "take minutes. That time does not count.\n", start)
-        self.assertRegex(start, r"this takes about \d+ minutes, without that first load; other Macs take longer\. If measurements "
-                                r"have to be repeated or the first load is slow, it can take up to \d+ minutes\.\n")
-        self.assertRegex(end, r"4 of 7  ExecuTorch reads a long text and writes an answer\n"
+        self.assertRegex(start, r"this takes about \d+ minutes, without that first load\. Allow up to \d+ minutes on a slower Mac\.\n")
+        self.assertRegex(end, r"4 of 19  ExecuTorch reads a long text and writes an answer\n"
                               r"        Reads 100 and writes 10 tokens per second\. About \d+ minutes? left, without Core AI's "
                               r"first load\.\n"
-                              r"5 of 7  Core AI loads its model once\. At the first load macOS compiles it, which can take "
+                              r"5 of 19  Core AI loads its model once\. At the first load macOS compiles it, which can take "
                               r"minutes and does not count\.\n        Loaded after \d+ seconds\.\n"
                               r"        Core AI reads a long text and writes an answer\n"
-                              r"        Reads 320 and writes 32 tokens per second\. About \d+ minutes? left\.\n6 of 7  ")
+                              r"        Reads 320 and writes 32 tokens per second\. About \d+ minutes? left\.\n6 of 19  ")
+        self.assertEqual(re.findall(r"^(\d+) of 19  ", output, re.M), [str(n) for n in range(1, 20)])
+        self.assertEqual(re.findall(r"^\d+ of 19  (.+?) (?:reads|loads) ", output, re.M),
+                         ["LiteRT-LM", "llama.cpp", "ExecuTorch", "Core AI", "Core AI", "ExecuTorch", "llama.cpp", "LiteRT-LM",
+                          "LiteRT-LM", "llama.cpp", "ExecuTorch", "Core AI"])
+        self.assertEqual(end.count("Reads 100 and writes 10 tokens per second."), 3)
+        self.assertEqual(end.count("Reads 320 and writes 32 tokens per second."), 3)
         self.assertIn("All checks passed: every run finished, every answer passed the text check", end)
         # The toy files are not in the list of read bits, so the report calls no runtime faster (render_leaderboard.py).
         self.assertIn("\nNot every two of the speeds below can be compared: under each ratio stands which is faster, or why "
                       "neither is called so. ExecuTorch ran on the CPU and the others on the GPU.\n", end)
+        self.assertIn("core-ai: Core AI v1.0.0 on the GPU.", end)
+        self.assertIn("executorch-xnnpack: ExecuTorch v1.5.1 on the CPU", end)
         self.assertIn("Run: env ", log)
 
     def test_screen_without_a_cpu_row_compares_all(self):
@@ -1024,22 +1070,25 @@ sys.exit("--runtime" in sys.argv and "core-ai" in sys.argv and "--runs" in sys.a
         self.assert_plain(output)
         self.assertNotIn("All checks passed", output)
         self.assertNotIn("can be compared", output)
-        self.assertIn("Not all checks passed.\n  ExecuTorch has no speed below: all 4 answers to the long text are empty or "
+        self.assertIn("Not all checks passed.\n  ExecuTorch has no speed below: all 12 answers to the long text are empty or "
                       "meaningless, or the text never reached the model, and a fast wrong answer is not a result.\n", output)
 
     def test_screen_when_the_executorch_program_ends_with_an_error(self):
         rc, output, error, _ = self.measured(broken={"executorch"})
-        self.assertEqual((rc, error), (0, ""))  # every number is there and can be used
-        self.assertTrue(output.endswith("\nEverything was measured. The program of ExecuTorch on the long text ended with an error after "
-                                        "its runs. All its runs are recorded; the log has the error.\n"), output)
+        self.assertEqual((rc, error), (2, ""))
+        self.assertIn("| executorch-xnnpack | 100.00 | 10.00 | 3 | 0.00 | 0 fail / 12 checked |", output)
+        self.assertIn("no order: a start did not count", output)
+        last = output.splitlines()[-1]
+        self.assertIn(f"Failed start: executorch {ET_ID} {TEXT} backend=xnnpack round=2.", last)
+        self.assertIn("The program of ExecuTorch on the long text ended with an error in one of its starts", last)
 
     def test_screen_when_core_ai_cannot_load_its_model(self):
         rc, output, error, _ = self.measured(lost={"core-ai"})
         self.assertEqual((rc, error), (2, ""))
         self.assert_plain(output)
-        self.assertIn("5 of 7  Core AI loads its model once. At the first load macOS compiles it, which can take minutes and does "
+        self.assertIn("5 of 19  Core AI loads its model once. At the first load macOS compiles it, which can take minutes and does "
                       "not count.\n        No speed: Core AI could not load the model. The program said: the bundle cannot be "
-                      "read\n6 of 7  ", output)
+                      "read\n7 of 19  ", output)
         self.assertIn("Not all checks passed.\n  Core AI has no speed below: the measurement did not finish.\n", output)
 
     def test_screen_names_what_is_left_out_and_what_is_missing(self):
@@ -1091,8 +1140,11 @@ sys.exit("--runtime" in sys.argv and "core-ai" in sys.argv and "--runs" in sys.a
     def test_core_ai_records_name_the_file_that_ran(self):
         rc, directory, error = self.capture()
         self.assertEqual(rc, 0, error)
-        path, = directory.glob("core-ai_*.jsonl")
-        for record in map(json.loads, path.read_text().splitlines()):
+        paths = sorted(directory.glob("core-ai_*.jsonl"))
+        self.assertEqual([p.stem.split("_")[-1] for p in paths], ["start1", "start2", "start3"])
+        records = [json.loads(line) for path in paths for line in path.read_text().splitlines()]
+        self.assertEqual(len(records), 12)
+        for record in records:
             self.assertEqual((record["model"]["id"], record["model"]["hfRepoId"], record["model"]["quantization"]),
                              (CORE_ID, "mlboydaisuke/Qwen3-toy-CoreAI-w8", compare.bit_label(self.bits)))
             self.assertEqual(record["model"]["sha256"], answer_check.content_key(
@@ -1104,7 +1156,7 @@ sys.exit("--runtime" in sys.argv and "core-ai" in sys.argv and "--runs" in sys.a
         self.assertIn(f"no speed for {arm} {mid} {TEXT}", error)
         rc, output, _ = self.cli("--report", str(directory))
         self.assertEqual(rc, 2)
-        self.assertRegex(output, rf"\| {arm} \| — \| — \| 0 \| — \| 4 fail / 4 checked")
+        self.assertRegex(output, rf"\| {arm} \| — \| — \| 0 \| — \| 12 fail / 12 checked")
         self.assertNotIn(f"LiteRT-LM / {arm}", output)
         self.assertIn("LiteRT-LM / llama.cpp", output)
 
@@ -1125,6 +1177,7 @@ class ExtraPhoneTest(unittest.TestCase):
     """The phones run the rows model_list writes for them, so a runtime a phone cannot run has none."""
     cli = fixtures.CompareTest.cli
     dry = fixtures.PhoneCompareTest.dry
+    check_plan = ExtraCompareTest.check_plan
     write_size_line = fixtures.PhoneCompareTest.write_size_line
     phone_folder = fixtures.PhoneCompareTest.phone_folder
     write = ExtraCompareTest.write
@@ -1213,7 +1266,7 @@ class ExtraPhoneTest(unittest.TestCase):
     def test_an_iphone_has_no_executorch_and_holds_core_ai(self):
         rc, output, error = self.dry("iphone18pro", "--verbose")
         self.assertEqual(rc, 0, error)
-        self.assertEqual(self.arms(output, "ios"), {"litert-lm", "llama.cpp", "mlx-swift"})
+        self.check_plan(output, standard=("litert-lm", "llama.cpp", "mlx-swift"), platform="ios")
         self.assertNotIn("executorch", output)
         self.assertIn("held on iphone18pro: nothing reads which Core AI bundle lies on the phone, so it may be another one than "
                       f"mlboydaisuke/Qwen3-toy-CoreAI-w8/bundle: ios core-ai {CORE_ID} ", output)

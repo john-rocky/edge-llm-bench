@@ -197,7 +197,8 @@ class LaunchTest(unittest.TestCase):
                         found.update(" ".join(lines[n - 1].split()).encode())
         self.assertLessEqual(measuring | limits, seen)
         found = found.hexdigest()[:12]
-        self.assertEqual((cpu.STAMP, found), ("2026-12-linux-alone-v4+cpu-weight-cache", "2b39cbdad76e"))
+        # Only comparisons check for cache changes between starts. This launch still measures one start.
+        self.assertEqual((cpu.STAMP, found), ("2026-12-linux-alone-v4+cpu-weight-cache", "346a98efd82e"))
 
     @unittest.skipUnless(sys.platform == "linux", "reads /proc")
     def test_other_work_on_this_host_is_seen(self):
