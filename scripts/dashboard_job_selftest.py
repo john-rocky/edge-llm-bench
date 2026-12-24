@@ -9786,12 +9786,12 @@ def native_nights(tmp, dj):
         ok(not alone, f"native nights: {key}: each list has both engines of every model on the CPU, and LiteRT-LM beside llama.cpp on the "
            f"GPU ({alone})")
     # the S26's lists for the GPU, all but the first, wait until their rows name the build they are for: until then the lists with CPU
-    # rows have their nights
+    # rows have their nights; from then on the GPU lists go first, and Gemma 4 E2B's and Qwen3 0.6B's other CPU rows follow in the week after
     first = [e for e in schedule["for_now"]["devices"]["s26"]["first"] if isinstance(e, dict)]
     s26 = ({"native-cpu": 1, "qwen06-1k": 2, "native-cpu-e2b": 2, "native-cpu-w8": 2} if any(map(dj.for_now_waits, first))
-           else {"native-gpu-1": 1, "native-cpu-e2b": 2, "native-gpu-2": 2, "gpu-text": 2})
+           else {"native-gpu-1": 1, "gpu-text": 1, "native-gpu-2": 2, "native-cpu": 2, "native-cpu-w8": 2})
     s26 = {"native-gpu-first": 0, "beside-qwen06": 0, "beside-e2b": 1, "beside-qwen17": 1, **s26}
-    tight = {t: n for t, n in s26.items() if t != "gpu-text"}       # with less room its files wait for the day
+    tight = {t: n for t, n in s26.items() if t != "native-cpu-w8" or "native-gpu-1" not in s26}      # with less room its files wait for the day
     # the lengths of the Pixels' lists are invented (testdata/phone-week.json): their nights here follow from those
     pixel11 = {"gpu-text": 0, "beside-qwen17": 0, "beside-qwen06": 0, "native-gemma2b": 0, "gemma2b-text": 1, "native-qwen4b": 1, "lfm3-gpu": 1,
                "native-qwen06": 2, "cpu-hymt3": 2, "qwen4b-1k": 2, "qwen4b-chat": 2}

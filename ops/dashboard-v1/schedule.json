@@ -121,6 +121,26 @@
             }
           },
           {
+            "cells": "matrices/nights-1225-s26-gpu-2.cells",
+            "tag": "native-gpu-2",
+            "waits_for": "b13642-snapdragon",
+            "expected_hours": 2.3,
+            "timeout_hours": 4,
+            "env": {
+              "GATE_RETRY": "0"
+            }
+          },
+          {
+            "cells": "matrices/nights-1225-s26-gpu-text.cells",
+            "tag": "gpu-text",
+            "waits_for": "b13642-snapdragon",
+            "expected_hours": 1.05,
+            "timeout_hours": 3,
+            "env": {
+              "GATE_RETRY": "0"
+            }
+          },
+          {
             "cells": "matrices/nights-1225-s26-cpu.cells",
             "tag": "native-cpu",
             "expected_hours": 2.65,
@@ -152,26 +172,6 @@
             "instead_of": [
               "native-e2b"
             ]
-          },
-          {
-            "cells": "matrices/nights-1225-s26-gpu-2.cells",
-            "tag": "native-gpu-2",
-            "waits_for": "b13642-snapdragon",
-            "expected_hours": 2.3,
-            "timeout_hours": 4,
-            "env": {
-              "GATE_RETRY": "0"
-            }
-          },
-          {
-            "cells": "matrices/nights-1225-s26-gpu-text.cells",
-            "tag": "gpu-text",
-            "waits_for": "b13642-snapdragon",
-            "expected_hours": 1.05,
-            "timeout_hours": 3,
-            "env": {
-              "GATE_RETRY": "0"
-            }
           },
           "npu1k-qwen06",
           {
