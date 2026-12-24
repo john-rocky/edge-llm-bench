@@ -1424,6 +1424,7 @@ class Check:
         for rule, detail in sitting_facts.bundle_facts(self.bundles_of(self.name), self.bundles_before()):
             self.add(rule, detail)
         stamps = collections.defaultdict(collections.Counter)
+        self.note_llama_builds(asked, pins)
         named, named_stamp, named_items = named_builds(asked, pins, lock, day), {}, collections.defaultdict(list)
         beside_runtimes = {}
         beside_items = collections.defaultdict(list)
@@ -2414,6 +2415,19 @@ class Check:
                                  "about": "record id -> the reply's percentage of what the same file does on the same phone "
                                           "(cell_gate.fell); the runs count, marked", "runs": runs}, indent=1) + "\n")
         os.replace(path + ".tmp", path)
+
+    def note_llama_builds(self, asked, pins):
+        """One note for each older llama.cpp build the phone's list names outside its beside rows."""
+        pin = (pins.get("android_pins") or {}).get("llama.cpp") or ""
+        pinned = re.fullmatch(r"b([0-9]+)", pin)
+        if not pinned:
+            return
+        builds = [c["opts"].get("engine-build", "") for c in asked
+                  if c["platform"] == "android" and c["runtime"] == "llama.cpp" and not c.get("base_arm")]
+        for build in sorted(set(builds)):
+            number = re.match(r"b([0-9]+)(?:-|$)", build)
+            if number and int(number[1]) < int(pinned[1]):
+                self.note(f"llama.cpp build: names {build}, the pin is {pin}")
 
     def check_pin_drift(self, stamps, pins, lock, where, day):
         """pin-drift: a LiteRT-LM arm's records stamp an older release than the newest one a

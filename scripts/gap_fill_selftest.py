@@ -894,6 +894,24 @@ def case_plan_form(tmp):
         form = json.load(fh)
     GapWeek.files = (ORT, ET)
     w = GapWeek(tmp, "pixel8a", "gapform", 41.9, ("t",), (ORT, ET), not_here=("Qwen3-4B-ONNX",))
+    at, serial = datetime.datetime(2016, 1, 3, 12), w.dev.get("serial")
+
+    def live_plan():
+        with w.week_on(at, android_state=dj.android_state):
+            book = gf.Book(dj, w.schedule, only=w.key)
+            args = argparse.Namespace(only=None, release_by=None)
+            nights = gf.print_plan(book, args, at, say=lambda *_: None, least=gf.PLAN_DAYS)
+            return gf.night_plan(book, args, at, nights=nights)
+
+    with mock.patch.object(dj, "_adb_devices", return_value={}) as adb:
+        offline = live_plan()
+        w.dev.pop("serial", None)
+        adb.reset_mock()
+        try:
+            ok(offline["jobs"] and live_plan() == offline and not adb.called,
+               f"plan form: no serial plans as for an offline phone, without adb ({adb.call_count} calls)")
+        finally:
+            w.dev["serial"] = serial
     coming = w.coming(datetime.datetime(2099, 1, 4, 12))
     asked, real_forms = [], dj.forms_there
     ours = lambda k, d: asked.append(k) or real_forms(k, d)  # noqa: E731
@@ -1092,6 +1110,15 @@ def case_week_first(tmp):
 
 def case_storage(tmp):
     """A gap run's copies: kept until its night, never in the way of the week, first to go afterwards."""
+    with mock.patch.object(dj, "sh", return_value=(1, "more than one device")) as adb:
+        for device in ({}, {"serial": ""}, {"serial": None}):
+            try:
+                free = dj.PhoneNow(device).free
+            except KeyError as e:
+                free = str(e)
+            ok(free is None and not adb.called, f"space: no serial means unknown space without adb ({free}, {adb.call_count} calls)")
+            adb.reset_mock()
+        ok(dj.PhoneNow({}, free=12.0).free == 12.0 and not adb.called, "space: a supplied reading needs no serial")
     print("--- the phone's space")
     n = jobtest.NightBench(tmp, dj, "gapspace")
     gap = os.path.join(n.base, "gap-2099-01-05-nb.cells")
@@ -1099,6 +1126,12 @@ def case_storage(tmp):
         out.write(fh.read())
     at = datetime.datetime(2099, 1, 5, 3)
     n.stage(n.anchors, n.a, n.b, n.x, gap)
+    with n.on(at, android_state=dj.android_state, _adb_devices=lambda *_: {}):
+        args = argparse.Namespace(release_by="08:00")
+        offline = gf.fill(dj, n.schedule, "nb", n.dev, args)
+        without_serial = {k: v for k, v in n.dev.items() if k != "serial"}
+        ok(offline[0] == dj.EXIT_DEVICE and gf.fill(dj, n.schedule, "nb", without_serial, args) == offline,
+           "space: a firing without a serial ends as it does for an offline phone")
     args = argparse.Namespace(suffix=None, dry_run=False, cells=None, part=None, one_part=True, skip_tonight=set(), week_left=None,
                               part_entry=None, rerun_files={})
     gargs = argparse.Namespace(**dict(vars(args), cells=gap, gap={"rows": [], "cells": [], "launches": {}, "env": {}}))
@@ -1534,6 +1567,56 @@ def case_daily(tmp):
     t.join(60)
     ok(seen["before"] == 0 and 5 <= seen["still"] == seen["still later"] < 60 and beats() == 60 and got[0][0] == 0 and got[0][2] == ["new"] * 3,
        f"daily: it waits for a timing run, stands still beside one and goes on after it ({seen}, {got})")
+    # The first plan waits after writing, so the two starts cannot miss each other.
+    opened, release, finished = (os.path.join(d, name) for name in ("opened", "release", "finished"))
+    first = ("import os, sys, time\n"
+             "sys.stdout.write('first half '); sys.stdout.flush()\n"
+             f"open({opened!r}, 'w').close()\n"
+             f"while not os.path.exists({release!r}): time.sleep(0.01)\n"
+             "for f in (sys.argv[2], sys.argv[4]): open(f, 'w').write('first plan')\n"
+             "sys.stdout.write('second half'); sys.stdout.flush()\n"
+             f"open({finished!r}, 'w').close()\n")
+    second = "print('a different plan')"
+    code = (f"import sys\nsys.path.insert(0, {os.path.join(ROOT, 'scripts')!r})\n"
+            f"import dashboard_job as dj, gap_fill as gf\ndj.LOG_DIR = {logs!r}\n"
+            "gf.adb_throttle.TimingRun.POLL_S = 0.05\n"
+            "rc, words = gf.daily(dj, [sys.executable, '-c', sys.argv[1]])\nprint(words)\nsys.exit(rc)\n")
+    env = dict(os.environ, BENCH_PAGE_CELLS=os.path.join(d, "cells.json"), BENCH_MAC_TIMING_LOCK=lock)
+
+    def await_file(path):
+        end = time.monotonic() + 10
+        while not os.path.exists(path) and time.monotonic() < end:
+            time.sleep(0.01)
+        assert os.path.exists(path), f"the plan did not write {os.path.basename(path)}"
+
+    def start(body):
+        return subprocess.Popen([sys.executable, "-c", code, body], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env)
+
+    with start(first) as one:
+        try:
+            await_file(opened)
+            two = subprocess.run([sys.executable, "-c", code, second], capture_output=True, text=True, env=env, timeout=10)
+        finally:
+            open(release, "w").close()
+        stdout, stderr = one.communicate(timeout=10)
+    made = [open(f).read() for f in files]
+    ok((one.returncode, two.returncode, made) == (0, 0, ["first plan", "first plan", "first half second half"])
+       and two.stdout.strip() == "not made: another start is making it",
+       f"daily: one at a time ({one.returncode}, {two.returncode}, {made}, {stdout.strip()}, {two.stdout.strip()}, {stderr.strip()})")
+    # The plan holds the turn even after the process that started it ends.
+    for path in (opened, release, finished):
+        os.remove(path)
+    with start(first) as one:
+        try:
+            await_file(opened)
+            one.kill()
+            one.wait()
+            two = subprocess.run([sys.executable, "-c", code, second], capture_output=True, text=True, env=env, timeout=10)
+            ok(two.returncode == 0 and two.stdout.strip() == "not made: another start is making it",
+               f"daily: the running plan keeps its turn after its starter ends ({two.returncode}, {two.stdout.strip()})")
+        finally:
+            open(release, "w").close()
+    await_file(finished)
     # killed while the plan stands still: the plan goes with it
     os.remove(beat)
     body = f"import os\nopen({beat + '.pid'!r}, 'w').write(str(os.getpid()))\n" + work
@@ -1563,7 +1646,7 @@ def case_daily(tmp):
     ok(gone and 5 <= n < 3000, f"daily: ended while the plan stands still, it leaves no plan behind ({n})")
     code, words, _ = run("-c", work, "1", DAILY_WAIT_S=0.3)
     ok(code == 1 and "a timing run used this computer" in words, f"daily: no free moment all day is said ({words})")
-    ok(sorted(os.listdir(logs)) == sorted(gf.DAILY_FILES), f"daily: nothing else is left in the logs ({sorted(os.listdir(logs))})")
+    ok(sorted(os.listdir(logs)) == sorted([*gf.DAILY_FILES, gf.DAILY_LOCK]), f"daily: nothing else is left in the logs ({sorted(os.listdir(logs))})")
     # the morning check starts it, whatever came of the check; somebody's look with options does not
     top = os.path.join(d, "checkout")
     os.makedirs(os.path.join(top, "scripts"))

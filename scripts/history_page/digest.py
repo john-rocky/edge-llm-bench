@@ -11,7 +11,7 @@ import steps
 from engine_bisect_lib import digest_falls
 from changed import MIN_RUNS
 from names import device_name, model_name, own_build, runtime_of, same_version, shown_model, version_key, version_name
-from news import CALLED, FIRST_ANSWERS, before_run, list_row, newest, nights_of, not_counted, open_falls, versions_here
+from news import CALLED, FIRST_ANSWERS, before_run, list_row, newest, nights_of, not_counted, open_falls, speed_before_fall, versions_here
 from regression_rule import SPREAD_FLAG
 from run_flags import told_words
 from words import (ANSWERS, METRIC, change_words, day, days, few_runs, how_measured, listing, lower, natural_change, not_decided_yet, number, plural, recovered, sentence, sessions,
@@ -496,7 +496,10 @@ def change_line(data, items, word):
     kinds = {"worse": ("Slower" if c["beside"] else "Lower", "More memory"), "better": ("Faster" if c["beside"] else "Higher", "Less memory")}
     more = others(items, [c])
     days_ = numbers([x for x in more if not x["beside"] and not x["same"]]) if c["beside"] or c["same"] else 0
-    return (f"{kinds[word][c['metric'] == 'mem_peak_mb']}: {change_sentence(data, c, fell_again(c))}"
+    head, then = kinds[word][c["metric"] == "mem_peak_mb"], fell_again(c)
+    if head == "Faster" and not c["line"]["own"] and not c.get("file") and (version := speed_before_fall(c)):
+        then = f" It is back at the speed of {version_name(version)}."
+    return (f"{head}: {change_sentence(data, c, then)}"
             + (f" {plural(numbers(more), 'more number')} got {word} ({by_runtime(data, more)}){f', {days_} of them between two days' if days_ else ''}." if more else ""))
 
 

@@ -333,7 +333,7 @@ def choices(dj, schedule, key, dev, args, start, evening):
 
 def plan(dj, schedule, key, dev, args, start, runs):
     deadline = dj.release_deadline(dev, start)
-    if dev["platform"] != "android" or not deadline or dj.behind():
+    if dev["platform"] != "android" or not dev.get("serial") or not deadline or dj.behind():
         return []
     left = (deadline - start).total_seconds() - dj.night_seconds(runs, dj.night_plan(runs, dev, start))
     out = []
@@ -357,7 +357,7 @@ def night(dj, schedule, args):
     dev = schedule["devices"][key]
     date = dj.night_of(start)
     deadline = dj.release_deadline(dev, getattr(args, "started_at", None) or start, getattr(args, "release_by", None))
-    if dev["platform"] != "android" or not deadline or dj.behind() or dj.outside_window(dev, start):
+    if dev["platform"] != "android" or not dev.get("serial") or not deadline or dj.behind() or dj.outside_window(dev, start):
         return True
     if not getattr(args, "release_by", None) and dj.late_firing(schedule, key, dev, start.astimezone(), key):
         return True

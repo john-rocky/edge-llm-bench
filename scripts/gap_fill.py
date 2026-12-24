@@ -61,6 +61,7 @@ import collections
 import contextlib
 import datetime
 import difflib
+import fcntl
 import functools
 import glob
 import json
@@ -993,7 +994,7 @@ class Book:
                 return (f"{big[1]} is {big[0] / 1e9:.2f} GB, no record of this phone names it, and "
                         + ("this machine has no size line for the phone (\"phone_size_line\" in ops/local-paths.json)"
                            if line is None else f"the largest file that ran on this phone is {line / 1e9:.2f} GB"))
-        if self.phone and dj.android_state(dev["serial"]) == "device":
+        if self.phone and dj.android_state(dev.get("serial")) == "device":
             tools = {t: why for t, why in (dj.android_side_builds_missing(dev["serial"], [path], dev=dev).get(path) or {}).items()
                      if why or not os.path.isdir(dj.phone_runner().side_build(t).local)}    # one that is here is sent
             if tools:
@@ -1385,7 +1386,7 @@ def fill(dj, schedule, key, dev, args):
     deadline = dj.release_deadline(dev, getattr(args, "started_at", None) or now, getattr(args, "release_by", None))
     if late or deadline is None:
         return dj.EXIT_OK, f"nothing run: {late or 'the phone has no release_by, so no time is free'}", 0
-    if dj.android_state(dev["serial"]) != "device":
+    if dj.android_state(dev.get("serial")) != "device":
         return dj.EXIT_DEVICE, "nothing run: the phone is not ready; the next firing asks again", 0
     dj.use_adb_server(dev["serial"], key)
     made, tried, words, code = 0, set(), {}, dj.EXIT_OK
@@ -1630,7 +1631,7 @@ def forecast_nights(book, key, args, classes, now, nights, least):
     dev = book.schedule["devices"][key]
     todo, waiting = [c for c in classes if c.word == GAP], [c for c in classes if c.word == WEEKLY]
     phone = None
-    if book.phone and dev["platform"] == "android" and dj.android_state(dev["serial"]) == "device":
+    if book.phone and dev["platform"] == "android" and dj.android_state(dev.get("serial")) == "device":
         phone = dj.PhoneNow(dev)
         if phone.free is None:
             phone = None
@@ -1801,7 +1802,7 @@ def no_room(book, key, dev):
         return out
     if key in book.free:
         room = book.free[key]
-    elif not book.phone or dj.android_state(dev["serial"]) != "device":
+    elif not book.phone or dj.android_state(dev.get("serial")) != "device":
         return out
     else:
         phone = dj.PhoneNow(dev)
@@ -2027,13 +2028,15 @@ def jobs_text(jobs):
 
 
 DAILY_FILES = "night-plan.json", "open-cells.tsv", "night-plan.txt"     # in the job's logs: night_plan, plan_lines, print_plan
+DAILY_LOCK = ".night-plan.lock"
 DAILY_WORK_S, DAILY_WAIT_S = 1800, 36000            # what the plan may take of a processor's time; how long it waits for its turn
 
 
 def daily(dj, command=()):
     """DAILY_FILES made new, once a day after the morning check (scripts/night_report_guard.py) -> (exit code, words; "" where this
     machine makes no gap runs). The plan takes minutes of one processor, so it is a process of its own that begins when no timing
-    run uses this computer and stands still while one does. A plan that failed or took too long leaves the files of the day before."""
+    run uses this computer and stands still while one does. A plan that failed or took too long leaves the files of the day before.
+    One at a time: a morning check that somebody starts by hand comes here too."""
     try:
         page_path(dj)
     except Off:
@@ -2041,7 +2044,11 @@ def daily(dj, command=()):
     files = [os.path.join(dj.LOG_DIR, n) for n in DAILY_FILES]
     text = files[2] + ".new"      # one name: what a killed one left goes with the next
     timing, p, still, worked, end = adb_throttle.TimingRun(dj.timing_run_file()), None, False, 0.0, time.monotonic() + DAILY_WAIT_S
-    with tempfile.TemporaryFile("w+", encoding="utf-8", errors="replace") as said:
+    with open(os.path.join(dj.LOG_DIR, DAILY_LOCK), "a") as turn, tempfile.TemporaryFile("w+", encoding="utf-8", errors="replace") as said:
+        try:
+            fcntl.flock(turn, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return 0, "not made: another start is making it"
         try:
             while timing.on() and time.monotonic() < end:
                 time.sleep(timing.POLL_S)
@@ -2051,7 +2058,7 @@ def daily(dj, command=()):
             with open(text, "w", encoding="utf-8") as out:
                 p = subprocess.Popen([*(command or (sys.executable, os.path.abspath(__file__), "plan", "--no-phone")),
                                       "--json", files[0], "--tsv", files[1]], stdin=subprocess.DEVNULL, stdout=out, stderr=said,
-                                     preexec_fn=os.setpgrp)
+                                     preexec_fn=os.setpgrp, pass_fds=(turn.fileno(),))     # the turn lasts as long as the plan, also without us
             while p.poll() is None:
                 if timing.on() != still:
                     still = not still

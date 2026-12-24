@@ -858,7 +858,7 @@ def no_send_until(now=None):
 def android_state(serial):
     """adb's state word for the serial ('device', 'unauthorized', ...) or None, from the Mac's
     server or the PC's."""
-    return android_server(serial)[1]
+    return android_server(serial)[1] if serial else None
 
 
 def android_uptime_hours(serial):
@@ -2754,7 +2754,7 @@ class PhoneNow:
     run. `free`: the free GB, when the caller has it (a dry run: the preflight's)."""
 
     def __init__(self, dev, mine=False, free=None):
-        self.dev, self.serial, self.mine = dev, dev["serial"], mine
+        self.dev, self.serial, self.mine = dev, dev.get("serial"), mine
         self._got = {} if free is None else {"free": free}
 
     def _once(self, name, read):
@@ -2770,7 +2770,7 @@ class PhoneNow:
 
     @property
     def free(self):
-        return self._once("free", lambda: android_free_gb(self.serial))
+        return self._once("free", lambda: android_free_gb(self.serial) if self.serial else None)
 
     @property
     def sizes(self):

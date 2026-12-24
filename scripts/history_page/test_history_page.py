@@ -2472,6 +2472,11 @@ class HistoryPage(unittest.TestCase):
         self.assertFalse(changes["tell"] or changes["changed"])
         self.assertEqual(self.files({"a": 100}, {"a": 100, "b": 101}, {"a": 100, "b": 101})[1]["other_files"], [])     # said in the first run of the two
 
+    def test_a_faster_model_file_is_not_a_version_return(self):
+        text, _ = self.files({"a": 65}, {"a": 65, "b": 100})
+        self.assertIn("Faster: LiteRT-LM with file bbbbbbbb", text)
+        self.assertNotIn("back at the speed of", text)
+
     def test_a_line_in_the_chart_joins_only_what_may_be_compared(self):
         for n, sha in enumerate("aaabb"):
             self.results.session(f"2026-12-{n + 1:02d}", [("litert-lm-gpu", "v0.21.0", 100, 1000, {"sha": sha * 64})], run=f"{n + 1:04d}")
@@ -3068,6 +3073,26 @@ class HistoryPage(unittest.TestCase):
             self.assertEqual((changes["changed"], changes["tell"], len(changes["back"]), changes["open"]), (*found, []))
             changes = self.weeks_of_two(second)[1]
             self.assertEqual((changes["changed"], changes["tell"], changes["back"]), (False, False, []))
+
+    def test_a_faster_version_names_the_speed_it_returned_to(self):
+        for before, speed, options, want in ((65.0, 100.0, {}, True), (65.0, 95.0, {}, True), (65.0, 90.0, {}, False), (65.0, 125.0, {}, False),
+                                             (112.0, 100.0, {}, False), (65.0, 100.0, {"way": "+three-pass"}, False)):
+            with self.subTest(before=before, speed=speed, options=options):
+                self.results = Results(tempfile.mkdtemp(dir=os.path.dirname(self.results.path)))
+                self.pair((100.0, 1000.0), (before, 1000.0), "litert-lm-gpu", names=("v0.19.0", "v0.20.0"), day="2026-10-07", run="0001")
+                self.pair((65.0, 1000.0), (speed, 1000.0), "litert-lm-gpu", names=("v0.20.0", "v0.21.0"), more=(options, options), day="2026-10-14", run="0002")
+                text, _ = self.digest()
+                faster = next(line for line in text.splitlines() if line.startswith("Faster:"))
+                self.assertIn("v0.21.0", faster)
+                self.assertIn("v0.20.0", faster)
+                self.assertEqual("back at the speed of v0.19.0" in faster, want, text)
+
+    def test_a_slower_version_is_not_a_return_from_a_fall(self):
+        self.pair((100.0, 1000.0), (60.0, 1000.0), "litert-lm-gpu", names=("v0.19.0", "v0.20.0"), day="2026-10-07", run="0001")
+        self.pair((150.0, 1000.0), (100.0, 1000.0), "litert-lm-gpu", names=("v0.20.0", "v0.21.0"), day="2026-10-14", run="0002")
+        text, _ = self.digest()
+        self.assertIn("Slower: LiteRT-LM v0.21.0", text)
+        self.assertNotIn("back at the speed of", text)
 
     def test_a_fall_that_was_taken_back_and_comes_again_is_told_again(self):
         """As a new one: told, and confirmed by the session after it."""

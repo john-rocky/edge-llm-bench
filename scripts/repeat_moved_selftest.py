@@ -1958,6 +1958,7 @@ def older_cases(tmp):
             def now(cls, tz=None):
                 return cls.at
 
+        real_choices = ob.choices
         with mock.patch.object(ob, "choices", candidates), mock.patch.object(rm, "week_open", return_value=True), \
                 mock.patch.object(dj.datetime, "datetime", Clock), mock.patch.object(rm, "sit", return_value=(0, "", "", True, False, False, {})) as sit, \
                 mock.patch.multiple(dj, behind=lambda: "", outside_window=lambda *a: "", late_firing=lambda *a: "",
@@ -1966,7 +1967,25 @@ def older_cases(tmp):
                                     android_side_builds_missing=lambda *a, **k: {}, PhoneNow=lambda *a: phone, load_rows=lambda: [],
                                     load_admission=lambda: {}, beside_out_before=lambda k: {}, beside_used=lambda k: {},
                                     part_state=lambda *a, **k: types.SimpleNamespace(word=dj.RUNS)):
+            desk.write("open-falls.json", json.dumps(dict(schema="bench-open-falls.v1", falls=[dict(loss, id="twelve")])))
+            with mock.patch.object(ob, "choices", real_choices), mock.patch.object(rm, "week_open", return_value=False), \
+                    mock.patch.object(rm, "seconds_of", return_value=(18 * 60, path)):
+                for minutes in (10, 50):
+                    with mock.patch.object(dj, "release_deadline", return_value=start + datetime.timedelta(minutes=minutes)):
+                        planned = ob.evening(dj, desk.schedule, "p", desk.dev, args, start, [])
+                        ran = ob.firing(dj, desk.schedule, args)
+                        ok(ran and bool(planned) == sit.called == (minutes == 50),
+                           f"12 percent fall with {minutes} minutes left, 20 needed: plan {bool(planned)}, sit {sit.called}")
+            sit.reset_mock()
             ok(not ob.plan(dj, desk.schedule, "p", desk.dev, args, start, [(part, 10000)]), "evening reserves weekly minutes")
+            with mock.patch.object(ob, "choices") as choose:
+                for serial in ("", None):
+                    offline = dict(desk.dev, serial=serial)
+                    if serial is None:
+                        del offline["serial"]
+                    ok(not ob.plan(dj, desk.schedule, "p", offline, args, start, [])
+                       and ob.night(dj, dict(desk.schedule, devices={"p": offline}), args) and not choose.called,
+                       "no older comparison without a serial")
             ob.night(dj, desk.schedule, args)
             ok(not sit.called, "no minute of the next weekly firing")
             with mock.patch.object(dj, "late_firing", return_value="late"), mock.patch.object(rm, "week_open", return_value=False):
