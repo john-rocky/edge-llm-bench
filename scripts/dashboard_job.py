@@ -142,6 +142,7 @@ import fcntl
 import functools
 import glob
 import hashlib
+import importlib
 import importlib.util
 import io
 import json
@@ -177,6 +178,7 @@ import regression_watch  # noqa: E402
 import adb_throttle  # noqa: E402
 import device_ids  # noqa: E402
 import phone_line  # noqa: E402
+import phone_host_gate  # noqa: E402
 import running_script  # noqa: E402
 import iphone_screen  # noqa: E402
 import iphone_store  # noqa: E402
@@ -203,7 +205,7 @@ DASHBOARD_CAMPAIGN = "-dashboard-v1-"
 ANCHOR_CAMPAIGN_RE = r"-dashboard-v1-.*-anchor-"
 # bench --platform name -> cells-file platform token (= campaign dir suffix); a DDP lab unit runs the
 # android rows (bench matrix --ddp writes <campaign>-android)
-PLATFORM_TOKEN = {"mac": "mac", "iphone": "ios", "android": "android", "ddp": "android"}
+PLATFORM_TOKEN = {"mac": "mac", "iphone": "ios", "android": "android", "ddp": "android", "windows": "windows"}
 RUNS_OF_A_ROW = {"android": 3, "iphone": 4}     # a line without runs= (run_campaign.py, bench_matrix_iphone.sh)
 ANDROID_DEV_DIR = "/data/local/tmp/llmbench"
 ANDROID_LOCK_DIR = "/tmp"
@@ -1780,6 +1782,105 @@ FIRING_LABEL = "com.edge-llm-bench.dashboard-v1"
 # the devices a slot's "only" may name: the phones. The Mac's week goes through this machine's timing queue (one
 # sitting at a time, queue_sittings), which only the shared firing asks; a lab unit runs after the shared firing.
 FIRING_PLATFORMS = ("android", "iphone")
+# a machine of its own that this host reaches over the network, by its platform: the module whose
+# firing(schedule, key, dev, args) -> exit code runs its week. Such a machine is measured by its own firing on the
+# weekdays its slots name ("only" and "weekday"), never by the shared firing.
+HOST_RUNNERS = {"windows": "windows_week"}
+WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")   # as datetime counts them, Monday first
+
+
+def host_runner(platform):
+    """The module that runs the week of a machine of this platform (HOST_RUNNERS); it uses this very module, whose name is
+    __main__ when the job runs as a script."""
+    sys.modules.setdefault("dashboard_job", sys.modules[__name__])
+    return importlib.import_module(HOST_RUNNERS[platform])
+
+
+LEFTOVER_WAIT_S = 60          # the shared firing waits so long for the machines' modules, all together
+LEFTOVER_END_S = 3 * 3600     # and one that never ends is over then: longer than a week's summary and post may take
+LEFTOVER_LOADED = "its code is read; it closes what is left"   # the module's process says so before it begins
+
+
+def load_late_imports():
+    """Import what the loaded modules of this checkout import inside their functions only."""
+    here, seen = ROOT + os.sep, set()
+    while late := {n: m.__file__ for n, m in list(sys.modules.items())
+                   if n not in seen and str(getattr(m, "__file__", None) or "").startswith(here)}:
+        seen |= late.keys()
+        for path in late.values():
+            for node in ast.walk(ast.parse(Path(path).read_text(encoding="utf-8"))):
+                names = ([a.name for a in node.names] if isinstance(node, ast.Import) else
+                         [node.module, *(f"{node.module}.{a.name}" for a in node.names)]
+                         if isinstance(node, ast.ImportFrom) and node.module and not node.level else [])
+                for name in names:
+                    try:
+                        spec = None if name in sys.modules else importlib.util.find_spec(name)
+                        if spec and str(spec.origin or "").startswith(here):
+                            importlib.import_module(name)
+                    except ImportError:     # a name in a module, or a module of another machine's
+                        pass
+
+
+def leftover(platform, schedule, args):
+    """The process leftovers() starts: this platform's module closes what its last firing left. It may outlive its firing, and
+    it is no sitting (its argument --leftover says so): a post may move the checkout meanwhile. So all code is read before
+    the module begins, the program that waits for this host from a copy, and what it commits goes through dashboard_post.py."""
+    signal.alarm(LEFTOVER_END_S)
+    module = host_runner(platform)
+    load_late_imports()
+    with tempfile.TemporaryDirectory(prefix="leftover-") as own:
+        phone_host_gate.HELPER = shutil.copy2(phone_host_gate.__file__, own)
+        print(LEFTOVER_LOADED, flush=True)
+        module.leftover(schedule, args)
+
+
+def leftovers(schedule, argv, *, wait=LEFTOVER_WAIT_S, command=(PY, os.path.abspath(__file__))):
+    """The shared nightly firing lets each machine of its own close what a firing of it left. Its module works in a process
+    of its own (this command line with --leftover PLATFORM): one that lacks the function, throws or is at it longer than
+    `wait` seconds costs one ledger line and nothing of this firing. A slow one is not ended, for it may be in the middle
+    of a commit: it goes on by itself, also when this firing is over. One that is still reading its code has begun nothing
+    and is ended. BENCH_JOB_ENDED names the file in which this firing itself tells ./bench how it ended: not theirs."""
+    env = {name: value for name, value in os.environ.items() if name != "BENCH_JOB_ENDED"}
+    keys, running, began = {}, {}, time.monotonic()
+    for key, dev in (schedule.get("devices") or {}).items():
+        if dev.get("platform") in HOST_RUNNERS:
+            keys.setdefault(dev["platform"], []).append(key)
+
+    def line(platform, code, words):
+        log(f"{', '.join(keys[platform])}: {words}")
+        ledger({"started": started, "ended": time.strftime("%F %T"), "device": ", ".join(keys[platform]), "campaign": "",
+                "verdict": VERDICT_NAME[code], "reason": f"what its last firing left: {words}", "exit": code,
+                "minutes": round((time.monotonic() - began) / 60, 1), "attempt": 1})
+    started = time.strftime("%F %T")
+    for platform in sorted(keys):
+        said = os.path.join(LOG_DIR, f"{started[:10]}-leftover-{platform}.log")
+        try:
+            os.makedirs(LOG_DIR, exist_ok=True)
+            with open(said, "a") as out:
+                running[platform] = said, out.tell(), subprocess.Popen(
+                    [*command, *argv, "--leftover", platform], stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT,
+                    start_new_session=True, env=env)
+        except OSError as e:
+            line(platform, EXIT_CONFIG, f"its module did not start: {one_line(e, 200)}")
+    for platform, (said, start, child) in running.items():
+        try:
+            code = child.wait(max(0, wait - (time.monotonic() - began)))
+        except subprocess.TimeoutExpired:
+            code = None
+        with open(said, "rb") as out:
+            out.seek(start)
+            words = [ln for ln in out.read().decode(errors="replace").splitlines() if ln.strip()] or ["no word"]
+        if code is None and LEFTOVER_LOADED in words:
+            line(platform, EXIT_TIMEOUT, f"its module is at it longer than {wait} s and goes on by itself (pid {child.pid}); "
+                                         "this firing does not wait")
+        elif code is None:
+            child.kill()
+            child.wait()
+            line(platform, EXIT_TIMEOUT, f"its code was not read within {wait} s: it is ended and had begun nothing; the next "
+                                         "shared firing tries again")
+        elif code:
+            words = words[-1]
+            line(platform, EXIT_CONFIG, f"its module ended with exit {code}: {one_line(words, 200)}")
 
 
 def firing_label(only=None):
@@ -1788,8 +1889,9 @@ def firing_label(only=None):
 
 def check_slots(schedule):
     """ValueError unless every slot is {"at": "HH:MM", "device": "auto"} or, a phone's own firing, the same with
-    "only": <key> of a phone (platform android or iphone, not `auto`: false); no slot twice; and with an own
-    firing, a shared slot too (the Mac's week, the lab units and a phone whose own firing is not loaded go there)."""
+    "only": <key> of a phone (platform android or iphone, not `auto`: false), or, a machine of its own (HOST_RUNNERS),
+    the same with "only": <its key> and "weekday": one of WEEKDAYS; no slot twice; and with an own firing, a shared
+    slot too (the Mac's week, the lab units and a phone whose own firing is not loaded go there)."""
     devices = schedule.get("devices") or {}
     slots = schedule.get("slots")
     if slots is None:
@@ -1809,15 +1911,22 @@ def check_slots(schedule):
             dev = devices.get(only) if isinstance(only, str) else None
             if dev is None:
                 raise ValueError(f"slots[{i}].only: {only!r} is no device key of the schedule")
-            if dev.get("platform") not in FIRING_PLATFORMS:
+            if dev.get("platform") not in FIRING_PLATFORMS + tuple(HOST_RUNNERS):
                 raise ValueError(f"slots[{i}].only: {only} is not a phone (platform {dev.get('platform')}): the Mac's "
                                  "week goes through the timing queue the shared firing asks, a lab unit runs after it")
             if dev.get("auto") is False:
                 raise ValueError(f"slots[{i}].only: {only} says auto: false (by hand only)")
-        if (at, only) in seen:
-            raise ValueError(f"slots[{i}]: {at} {'for ' + only if only else 'shared'} twice")
-        seen.add((at, only))
-    if seen and all(only is not None for _, only in seen):
+        day, weekly = slot.get("weekday"), bool(only) and devices[only].get("platform") in HOST_RUNNERS
+        if weekly and day not in WEEKDAYS:
+            raise ValueError(f"slots[{i}].weekday: {only} is measured once a week, on one of {', '.join(WEEKDAYS)} "
+                             f"(got {day!r})")
+        if day is not None and not weekly:
+            raise ValueError(f"slots[{i}].weekday: only a machine of its own ({', '.join(HOST_RUNNERS)}) has a weekday; "
+                             "every other firing is nightly")
+        if (at, only, day) in seen:
+            raise ValueError(f"slots[{i}]: {day + ' ' if day else ''}{at} {'for ' + only if only else 'shared'} twice")
+        seen.add((at, only, day))
+    if seen and all(only is not None for _, only, _ in seen):
         raise ValueError("slots: own firings and no shared slot: the Mac's week, the lab units and a phone whose own "
                          "firing is not loaded have no firing")
 
@@ -2044,9 +2153,18 @@ def later_words(schedule, key, now=None):
             else "not this week")
 
 
+def split_time(text):
+    """A firing time of slot_times -> (weekday as datetime counts it or None, hour, minute)."""
+    day, _, at = text.rpartition(" ")
+    return WEEKDAYS.index(day) if day else None, int(at[:2]), int(at[3:])
+
+
 def slot_times(schedule, only=None):
-    """The daily local times ("HH:MM", sorted) of the firing whose slots name `only` (None: the shared firing)."""
-    return sorted({s["at"] for s in schedule.get("slots") or [] if s.get("only") == only})
+    """The local times, in order, of the firing whose slots name `only` (None: the shared firing): "HH:MM" for a
+    nightly one, "tue HH:MM" for a slot with a weekday."""
+    return sorted({f"{s['weekday']} {s['at']}" if s.get("weekday") else s["at"]
+                   for s in schedule.get("slots") or [] if s.get("only") == only},
+                  key=lambda t: (split_time(t)[0] or 0, *split_time(t)[1:]))
 
 
 def launchd_loaded(label):
@@ -2074,14 +2192,16 @@ def own_firings(schedule, loaded=None):
 
 
 def next_firing(times, now):
-    """The first of the daily local times ("HH:MM") after `now` (aware: the firing at this minute is not next), or
-    None with no times."""
+    """The first of the local times (slot_times: "HH:MM" every day, "tue HH:MM" every week) after `now` (aware: the
+    firing at this minute is not next), or None with no times."""
     best = None
     for t in times:
-        h, m = (int(x) for x in t.split(":"))
+        day, h, m = split_time(t)
         at = now.replace(hour=h, minute=m, second=0, microsecond=0)
+        if day is not None:
+            at += datetime.timedelta(days=(day - now.weekday()) % 7)
         if at <= now:
-            at += datetime.timedelta(days=1)
+            at += datetime.timedelta(days=1 if day is None else 7)
         if best is None or at < best:
             best = at
     return best
@@ -2131,6 +2251,11 @@ def firing_note(schedule, key, dev, own, now, only=None):
     if dev.get("auto") is False:
         return ""
     info = (own or {}).get(key)
+    if dev.get("platform") in HOST_RUNNERS:
+        nxt = next_firing(slot_times(schedule, key), now)
+        off = f"; {info['label']} is not loaded in launchd, so nothing takes it" if info and not info["loaded"] else ""
+        return (f"[own firing {', '.join(slot_times(schedule, key))}: next {nxt:%F %H:%M}{off}] " if nxt else
+                "[no slot of its own: by hand only] ")
     if only is not None or (info and info["loaded"]):
         times = slot_times(schedule, key)
         nxt = next_firing(times, now)
@@ -3692,7 +3817,7 @@ _quiet_tool_missing_logged = False
 
 
 def phone_gate_env(dev, args, *, after_release=False):
-    if dev["platform"] not in ("android", "iphone") or args.dry_run:
+    if dev["platform"] not in ("android", "iphone", *HOST_RUNNERS) or args.dry_run:
         return {}
     global _quiet_tool_missing_logged
     directory = quiet_tools_dir()
@@ -5225,13 +5350,14 @@ def leave_post(key, dev, args, code, dirs):
                            functools.partial(post_noted, key, lot, extra)))
 
 
-def post_sitting(code, dirs, dry, extra=()):
+def post_sitting(code, dirs, dry, extra=(), *, gate=None):
     """Hand a sitting that exited 0 to scripts/dashboard_post.py over the campaign dirs it wrote
     SESSION.json in (docs/dashboard-autopilot-v1.md) -> the command, or None when there is
     nothing to hand over (another exit code, no dir). A dry run prints the command and runs
     nothing. The post's output goes to this job log; its exit code, a HOLD or a failure is one
     line here and its own ledger line (logs/dashboard-job/autopilot-ledger.tsv), never the
-    sitting's exit code or ledger line. `extra`: post_args."""
+    sitting's exit code or ledger line. `extra`: post_args. `gate`: the wait for this host's measurement window
+    (phone_gate_env), held around the post alone; None where the caller holds it already (after_phone)."""
     if code != EXIT_OK or not dirs:
         return None
     cmd = [PY, POST] + list(extra) + list(dirs)
@@ -5241,8 +5367,9 @@ def post_sitting(code, dirs, dry, extra=()):
     if dry or NO_POST:
         return cmd
     try:
-        rc = subprocess.run(cmd, cwd=ROOT, stdout=_LOG or None, stderr=subprocess.STDOUT,
-                            timeout=POST_TIMEOUT_S, env=dict(os.environ, PYTHONUNBUFFERED="1")).returncode
+        with contextlib.nullcontext() if gate is None else host_stage("post-sitting", env=gate, logger=log):
+            rc = subprocess.run(cmd, cwd=ROOT, stdout=_LOG or None, stderr=subprocess.STDOUT,
+                                timeout=POST_TIMEOUT_S, env=dict(os.environ, PYTHONUNBUFFERED="1")).returncode
     except subprocess.TimeoutExpired:
         rc = 124
     except OSError as e:
@@ -5294,14 +5421,46 @@ def owed_posts(key):
         return []
 
 
-def owe_post(key, args, code, dirs):
-    """Note the posts of a sitting (sitting_posts) that are still to come, in the place of those noted for a part of it."""
-    if NO_POST or args.dry_run or not dirs:
+def note_posts(key, posts, instead_of=()):
+    """Note these posts, [(campaign dirs, the post's options)], as still to come, in the place of what was noted for their dirs
+    or for those of `instead_of`. It does not look at the folders: a list's is noted before it is moved into results/raw."""
+    posts = [(list(lot), list(extra)) for lot, extra in posts if lot]
+    dirs = set(instead_of).union(*(lot for lot, _ in posts))
+    if NO_POST or not dirs:
         return
     if f".post.lock.{key}" not in _LOCKS:
         _try_lock(f".post.lock.{key}")      # no other firing takes them up while this process lives (take_owed)
-    _write_owed(key, [o for o in owed_posts(key) if not set(o["dirs"]) <= set(dirs)]
-                + [{"dirs": lot, "extra": extra, "tries": 0} for lot, extra in sitting_posts(args, code, dirs)])
+    _write_owed(key, [o for o in owed_posts(key) if not set(o["dirs"]) <= dirs]
+                + [{"dirs": lot, "extra": extra, "tries": 0} for lot, extra in posts])
+
+
+def owe_post(key, args, code, dirs):
+    """Note the posts of a sitting (sitting_posts) that are still to come, in the place of those noted for a part of it."""
+    if not (NO_POST or args.dry_run) and dirs:
+        note_posts(key, sitting_posts(args, code, dirs), dirs)
+
+
+def post_owed(key, dirs=(), extra=(), *, gate=None):
+    """The post of this firing's own dirs, then of each list an earlier firing still owes, one post for each: a list that is
+    held holds no other."""
+    dirs = list(dirs)
+    own = [{"dirs": dirs, "extra": list(extra), "tries": 0}] if dirs else []
+    for owed in own + [o for o in owed_posts(key) if o["dirs"] != dirs and o["tries"] < POST_TRIES and not NO_POST]:
+        if not NO_POST:
+            _write_owed(key, [dict(o, tries=o["tries"] + (o["dirs"] == owed["dirs"])) for o in owed_posts(key)])
+        post_sitting(EXIT_OK, owed["dirs"], False, owed["extra"], gate=gate)
+    if not NO_POST:
+        _write_owed(key, owed_posts(key))
+
+
+def owed_words(owed):
+    """What a firing's ledger line says about the lists earlier firings still owe."""
+    if NO_POST:
+        return ""
+    names = lambda some: " ".join(d for o in some for d in o["dirs"])
+    late, stuck = [o for o in owed if o["tries"] < POST_TRIES], [o for o in owed if o["tries"] >= POST_TRIES]
+    return (f"; the post of {names(late)} had not ended, it follows now" if late else "") + (
+        f"; NOT PUBLIC after {POST_TRIES} posts, a person runs: python3 scripts/dashboard_post.py {names(stuck)}" if stuck else "")
 
 
 def post_noted(key, dirs, extra=()):
@@ -7291,6 +7450,12 @@ def resolve_device(schedule, key, exclude=None, now=None, rows=None, admitted=No
         if dev.get("no_list"):
             entry.update(state="not-ready", detail=f"{dev['no_list']}; {entry['detail']}")
             continue
+        if dev.get("platform") in HOST_RUNNERS:
+            # a machine of its own: its own weekly firing measures it, never this one
+            done, _, said = week_state(schedule, dev, sessions[k], session_cells, monday, session_gate)
+            entry.update(state="host", detail=("its week is done" if done else "its week is not done"
+                                               + (f" ({said} pending)" if said else "")) + f"; {entry['detail']}")
+            continue
         pending = retakes.get(k, 0)
         retake_text = f"{pending} retake{'s' if pending != 1 else ''} pending"
         week_done, todo, said = week_state(schedule, dev, sessions[k], session_cells, monday, session_gate)
@@ -8917,6 +9082,7 @@ def main():
     ap.add_argument("--no-post", action="store_true",
                     help="print the post command after a sitting that exits 0 and run nothing: no "
                          "check, commit, page or push (a person runs it after review)")
+    ap.add_argument("--leftover", choices=sorted(HOST_RUNNERS), help=argparse.SUPPRESS)   # leftovers() alone calls this
     ap.add_argument("--release-by", metavar="HH:MM|none",
                     help="give the hold back by this local time (the first after this invocation began) "
                          "instead of the device's schedule.json release_by; none: no such time")
@@ -8963,7 +9129,19 @@ def main():
         return EXIT_CONFIG
     for k, lists in gone.items():
         print(f"WARN {k}: {gone_words(lists)}", file=sys.stderr)
+    if args.leftover:
+        leftover(args.leftover, schedule, args)
+        return EXIT_OK
     auto = args.device == "auto"
+    machine = schedule.get("devices", {}).get(args.only if auto else args.device) or {}
+    if machine.get("platform") in HOST_RUNNERS:
+        # a machine of its own, by its own firing (auto --only <key>) or by hand (<key>): its module runs its week
+        if args.starts:
+            host_runner(machine["platform"])
+            return starts(schedule)
+        return host_runner(machine["platform"]).firing(schedule, args.only if auto else args.device, machine, args)
+    if auto and args.only is None and not args.dry_run and not args.starts:
+        leftovers(schedule, sys.argv[1:])
     if args.only is not None:
         odev = schedule.get("devices", {}).get(args.only)
         if odev is None or odev.get("platform") not in FIRING_PLATFORMS:
@@ -9238,7 +9416,7 @@ def main():
 if __name__ == "__main__":
     FROM_COMMAND_LINE = True
     EXIT = main()
-    if behind() and LINE_ENV not in os.environ:     # whatever kind of firing it was, a machine's too: a stuck checkout is said
+    if behind() and LINE_ENV not in os.environ and "--leftover" not in sys.argv:     # whatever kind of firing it was, a machine's too: a stuck checkout is said
         ledger({"started": time.strftime("%F %T"), "ended": time.strftime("%F %T"), "campaign": "", "verdict": NOTHING, "exit": EXIT,
                 "device": sys.argv[sys.argv.index("--only") + 1] if "--only" in sys.argv[:-1] else "auto",
                 "reason": f"no line of its own, exit {EXIT}", "minutes": 0, "attempt": 1})

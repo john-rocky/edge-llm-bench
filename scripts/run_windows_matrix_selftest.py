@@ -445,6 +445,13 @@ class KeptRuns(Case):
         self.refused(self.plan(), logs, "r02_run3: the run's engine folder is litert, the row's is litert-v0.21.0",
                      litert_dir="")
 
+    def test_a_release_beside_the_pinned_one_has_a_folder_of_its_own(self):
+        """As run_job.ps1 names them; windows_week_selftest.py runs two releases through a whole week."""
+        tools = ("litert", "litert@v0.22.0", "llama-gpu", "llama-gpu@b99999")
+        self.assertEqual([rwm.engine_folder(tool, "litert-v0.21.0") for tool in tools],
+                         ["litert-v0.21.0", "litert-v0.22.0", "llama-gpu", "llama-gpu@b99999"])
+        self.assertIn(f"\\engines\\litert-v0.22.0\\{rwm.LITERT_EXE}", ex.dry_command({"tool": "litert@v0.22.0", "args": []}))
+
     def test_another_backend_and_another_prompt(self):
         rows = [line for line in SIX.splitlines() if "llama.cpp" in line]
         logs = self.logs_of("\n".join(rows) + "\n", "order")

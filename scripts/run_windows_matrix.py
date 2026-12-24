@@ -776,6 +776,13 @@ def tool_folder(words: str) -> str:
     return parts[-2] if len(parts) > 1 and ".exe" in words else ""
 
 
+def engine_folder(tool: str, litert_dir: str) -> str:
+    """The folder under engines that a launch's tool runs from, as run_job.ps1 names it (Get-ToolDir): litert_dir is the
+    pinned LiteRT-LM's, litert@<release> runs from litert-<release>, every other tool from the folder of its own name."""
+    name, _, release = tool.partition("@")
+    return tool if name != "litert" else f"litert-{release}" if release else litert_dir
+
+
 def command_file(command: str, options: tuple) -> str:
     """The value an option of a run's command names ("--model_path=<path>" or "-m <path>"), a path cut to its file
     name; "" when it names none."""
@@ -821,7 +828,7 @@ def check_runs(plan: Plan, logs: pathlib.Path, litert_dir: str = "") -> int:
                     litert_dir = folder
                 wanted = [("model file", command_file(command, ("--model_path=", "-m")),
                            plan.models[model_key(row)][0].name),
-                          ("engine folder", folder, litert_dir if row.tool == "litert" else row.tool)]
+                          ("engine folder", folder, engine_folder(row.tool, litert_dir))]
                 if row.server:
                     wanted += [("pass count", str((run.get("server") or {}).get("passes") or ""), str(plan.passes)),
                                ("context size", command_file(command, ("-c",)), str(row.ctx))]

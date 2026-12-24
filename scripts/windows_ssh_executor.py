@@ -530,10 +530,8 @@ def dry_command(launch: dict) -> str:
     environment variable names shows as %USERPROFILE%\\...: a dry run asks the host for nothing."""
     engines = env("BENCH_WINDOWS_ROOT", "%USERPROFILE%\\bench") + "\\engines"
     models = env("BENCH_WINDOWS_MODEL_DIR", "%USERPROFILE%\\models")
-    if launch["tool"] == "litert":
-        tool_dir, exe = f"{engines}\\{env('BENCH_WINDOWS_LITERT_DIR', 'litert')}", rwm.LITERT_EXE
-    else:
-        tool_dir, exe = f"{engines}\\{launch['tool']}", launch.get("exe") or "llama-cli.exe"
+    tool_dir = f"{engines}\\{rwm.engine_folder(launch['tool'], env('BENCH_WINDOWS_LITERT_DIR', 'litert'))}"
+    exe = rwm.LITERT_EXE if launch["tool"].startswith("litert") else launch.get("exe") or "llama-cli.exe"
     words = []
     for arg in launch["args"]:
         word = arg.replace("{job}", "<job dir>").replace("{tool_dir}", tool_dir)

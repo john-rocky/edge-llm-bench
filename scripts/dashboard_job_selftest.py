@@ -4580,6 +4580,116 @@ def missing_id_cases(tmp, dj):
     ok(calls == [("adb", "FAKE-WITHID")], f"adb or devicectl is called only for the phone with its id ({calls})")
 
 
+def leftover_cases(tmp, dj):
+    """The shared firing and the machines of their own: a module that lacks the function, does not import, throws, ends its
+    process or never ends costs one ledger line each; the firing has the rest of its night."""
+    base = os.path.join(tmp, "leftover")
+    os.makedirs(base)
+    schedule = os.path.join(base, "schedule.json")
+    machine = {"platform": "windows", "display": "Fake PC", "identifier": "FakePC"}
+    with open(schedule, "w") as fh:
+        json.dump({"devices": {"pc": machine}}, fh)
+
+    def shared(name, body, wait, end=None):
+        """What the shared firing's step leaves with this module: (its ledger lines, its seconds, the module's own words)."""
+        logs = os.path.join(base, name)
+        os.makedirs(logs)
+        with open(os.path.join(logs, f"{time.strftime('%F')}-leftover-windows.log"), "w") as fh:
+            fh.write(dj.LEFTOVER_LOADED + "\nthe words of an earlier firing\n")
+        with open(os.path.join(base, f"{name}_week.py"), "w") as fh:
+            fh.write(f"import json, os, time\nLOGS = {logs!r}\n{body}\n")
+        child = ("import os, sys; sys.path[:0] = " + repr([base, os.path.join(ROOT, "scripts")]) + "; import dashboard_job as dj; "
+                 f"dj.HOST_RUNNERS = {{'windows': '{name}_week'}}; dj.check_parts = dj.check_extra_catalogs = lambda s: None; "
+                 f"dj.LEFTOVER_END_S = {end} or dj.LEFTOVER_END_S; dj.ROOT = {base!r}; "
+                 "sys.exit(dj.main())")
+        t0, old = time.monotonic(), dj.LOG_DIR
+        dj.LOG_DIR = logs
+        try:
+            dj.leftovers(json.load(open(schedule)), ["auto", "--schedule", schedule, "--no-post"], wait=wait,
+                         command=(sys.executable, "-B", "-c", child))
+        finally:
+            dj.LOG_DIR = old
+        took = time.monotonic() - t0
+        ledger = os.path.join(logs, "ledger.tsv")
+        rows = [ln.split("\t") for ln in open(ledger).read().splitlines()[1:]] if os.path.exists(ledger) else []
+        return rows, took, logs
+    good, _, logs = shared("good", "def leftover(schedule, args):\n    json.dump([list(schedule['devices']), args.no_post, args.device], "
+                           "open(LOGS + '/ran', 'w'))", 300)
+    ran = os.path.join(logs, "ran")
+    ok(good == [] and os.path.exists(ran) and json.load(open(ran)) == [["pc"], True, "auto"],
+       "the shared firing: a machine's module closes what is left in a process of its own, with the firing's own options, and "
+       "no ledger line of the firing's")
+    with open(os.path.join(base, "late_part.py"), "w") as fh:
+        fh.write("def word():\n    import late_end\n    return late_end.WORD\n")
+    with open(os.path.join(base, "late_end.py"), "w") as fh:
+        fh.write("WORD = 'read in time'\n")
+    with mock.patch.dict(os.environ, BENCH_JOB_ENDED=os.path.join(base, "ended")):
+        moved, _, logs = shared("moved", "import dashboard_job as dj\ndef leftover(schedule, args):\n    for name in ('late_part.py', 'late_end.py'):\n"
+                                f"        os.remove(os.path.join({base!r}, name))\n    import late_part\n    helper = dj.phone_host_gate.HELPER\n"
+                                "    json.dump([late_part.word(), helper.startswith(os.path.dirname(dj.__file__)), os.path.isfile(helper), "
+                                "'BENCH_JOB_ENDED' in os.environ], open(LOGS + '/ran', 'w'))", 300)
+    ran = os.path.join(logs, "ran")
+    got = json.load(open(ran)) if os.path.exists(ran) else None
+    ok(moved == [] and got == ["read in time", False, True, False],
+       "the checkout moves under a module at work: what it imports late is read before it begins, the program that waits for this host "
+       f"is a copy, and the file in which the firing tells ./bench how it ended is not the module's ({got}; {moved})")
+    lacks, _, _ = shared("lacks", "def firing(*a):\n    return 0", 300)
+    ok(len(lacks) == 1 and lacks[0][2] == "pc" and lacks[0][4] == "CONFIG" and "has no attribute 'leftover'" in lacks[0][5],
+       f"a module without the function: one ledger line that says so ({lacks})")
+    throws, _, _ = shared("throws", "def leftover(schedule, args):\n    raise SystemExit('the PC said no')", 300)
+    ok(len(throws) == 1 and throws[0][4] == "CONFIG" and "the PC said no" in throws[0][5],
+       f"a module that throws, SystemExit too: one ledger line with its words ({throws})")
+    imports, _, _ = shared("imports", "raise ImportError('no such part')", 300)
+    ok(len(imports) == 1 and imports[0][4] == "CONFIG" and "no such part" in imports[0][5],
+       f"a module that does not import: one ledger line with its words ({imports})")
+    hangs, took, logs = shared("hangs", "def leftover(schedule, args):\n    open(LOGS + '/pid', 'w').write(str(os.getpid()))\n"
+                               "    time.sleep(600)", 45)     # its code has to be read by then
+    pid = int(re.search(r"\(pid (\d+)\)", hangs[0][5]).group(1)) if hangs else 0
+    alive = bool(pid) and dj.pid_alive(pid)
+    own = alive and os.getpgid(pid) == pid
+    if alive:
+        os.killpg(pid, 9)
+    ok(len(hangs) == 1 and hangs[0][4] == "TIMEOUT" and took < 90 and alive and own,
+       f"a module that never ends: one ledger line after the wait, {took:.1f} s in all; it is not ended (it may be in a commit) and "
+       "has a process group of its own, so the end of the firing does not end it")
+    slow, took, logs = shared("slow", "open(LOGS + '/pid', 'w').write(str(os.getpid()))\ntime.sleep(600)", 20)
+    pid = os.path.join(logs, "pid")
+    ok(len(slow) == 1 and slow[0][4] == "TIMEOUT" and "had begun nothing" in slow[0][5] and took < 90
+       and not (os.path.exists(pid) and dj.pid_alive(int(open(pid).read()))),
+       f"a module whose code is not read in time is ended: it has begun nothing ({slow})")
+    ends, took, _ = shared("ends", "def leftover(schedule, args):\n    time.sleep(600)", 300, end=2)
+    ok(len(ends) == 1 and ends[0][4] == "CONFIG" and f"exit {-signal.SIGALRM}" in ends[0][5] and took < 200,
+       f"and it does not stay for ever: over by itself after LEFTOVER_END_S ({ends})")
+    logs, old = os.path.join(base, "gone"), dj.LOG_DIR
+    dj.LOG_DIR = logs
+    try:
+        dj.leftovers({"devices": {"pc": machine}}, [], command=(os.path.join(base, "no-such-program"),))
+        dj.leftovers({"devices": {"phone": {"platform": "android"}}}, [], command=(os.path.join(base, "no-such-program"),))
+    finally:
+        dj.LOG_DIR = old
+    gone = open(os.path.join(logs, "ledger.tsv")).read().splitlines()[1:]
+    ok(len(gone) == 1 and "did not start" in gone[0], "a process that does not start: one ledger line; a schedule without such a machine: none")
+
+    class Choosing(Exception):
+        pass
+    asked, saved = [], sys.argv
+    sys.argv = ["dashboard_job.py", "auto", "--schedule", schedule, "--no-post"]
+    try:
+        with mock.patch.object(dj, "leftovers", lambda *a: asked.append(a[1])), mock.patch.object(dj, "check_parts"), \
+                mock.patch.object(dj, "check_extra_catalogs"), mock.patch.object(dj, "host_runner", side_effect=AssertionError), \
+                mock.patch.object(dj, "open_log"), mock.patch.object(dj, "choose_lock", side_effect=Choosing):
+            dj.main()
+        went = "ended"
+    except Choosing:
+        went = "chose"
+    except Exception as e:  # noqa: BLE001
+        went = f"{type(e).__name__}: {e}"
+    finally:
+        sys.argv = saved
+    ok(went == "chose" and asked == [["auto", "--schedule", schedule, "--no-post"]],
+       f"the shared firing asks for what is left once, never inside itself, and then goes on to choose its phone ({went}; {asked})")
+
+
 def own_firing_cases(tmp, dj, state):
     """Each phone's own firing (design §12): schedule.json slots with "only" are launchd firings of their own,
     `auto --only <key>` chooses among that one phone, the shared firing leaves a phone to its own firing only while
@@ -4648,7 +4758,12 @@ def own_firing_cases(tmp, dj, state):
        and own_real["s26"]["label"] == "com.edge-llm-bench.dashboard-v1.s26" and dj.slot_times(real) == ["02:00", "05:30"]
        and not any(v["loaded"] for v in own_real.values()),
        f"schedule.json: an own firing for each phone (the S26 and the Pixels at 02:00 and 05:30, the iPhone 18 Pro "
-       f"at 05:30), none for the Mac; the shared firing keeps 02:00 and 05:30 ({sorted(own_real)})")
+       f"at 05:30), one for the Windows PC, Tuesday and Friday 08:30, and one for the Linux machine, Friday and Sunday "
+       f"05:30, none for the Mac; the shared firing keeps 02:00 and 05:30 ({sorted(own_real)})")
+    ok(all(callable(getattr(dj.host_runner(p), word)) for p in dj.HOST_RUNNERS for word in ("firing", "leftover")),
+       "each machine's module has what the job calls: firing at its own slots, leftover at the shared firing")
+
+    leftover_cases(tmp, dj)
 
     # the next firing
     day = datetime.datetime.now().astimezone().replace(hour=1, minute=0, second=0, microsecond=0)
@@ -4660,6 +4775,53 @@ def own_firing_cases(tmp, dj, state):
        and nf([], day) is None,
        "next_firing: 01:00 -> 02:00; at 02:00 the next is 05:30; 06:00 -> tomorrow 02:00 (an iPhone's 05:30 only: "
        "tomorrow 05:30); no times -> None")
+
+    # a machine of its own (platform windows): a weekday for its slots, and only for its
+    pc = {"platform": "windows", "display": "Fake PC", "identifier": "FakePC",
+          "parts": [{"tag": "chat", "cells": "chat.cells"}, {"tag": "task", "cells": "task.cells"}]}
+    weekly = dict(sched, devices=dict(sched["devices"], pc=pc), slots=slots + [
+        {"at": "08:30", "device": "auto", "only": "pc", "weekday": "fri"},
+        {"at": "08:30", "device": "auto", "only": "pc", "weekday": "tue"}])
+    dj.check_slots(weekly)
+    refused = []
+    for slot in ({"at": "08:30", "device": "auto", "only": "pc"},
+                 {"at": "08:30", "device": "auto", "only": "pc", "weekday": "Tue"},
+                 {"at": "08:30", "device": "auto", "only": "pc", "weekday": 2},
+                 {"at": "02:00", "device": "auto", "only": "pb", "weekday": "tue"},
+                 {"at": "03:00", "device": "auto", "weekday": "tue"},
+                 {"at": "08:30", "device": "auto", "only": "pc", "weekday": "tue"}):
+        try:
+            dj.check_slots(dict(weekly, slots=weekly["slots"] + [slot]))
+        except ValueError as e:
+            refused.append(str(e))
+    times = dj.slot_times(weekly, "pc")
+    monday = dj.week_start(day)
+    ok(len(refused) == 6 and all(r.startswith("slots[") for r in refused) and "twice" in refused[-1],
+       f"check_slots: a machine of its own needs a weekday of the list, no other firing takes one, no weekday and time "
+       f"twice ({len(refused)} of 6 refused)")
+    ok(times == ["tue 08:30", "fri 08:30"] and dj.split_time(times[0]) == (1, 8, 30) and dj.split_time("05:30") == (None, 5, 30)
+       and nf(times, monday) == monday.replace(hour=8, minute=30) + datetime.timedelta(days=1)
+       and nf(times, monday.replace(hour=8, minute=30) + datetime.timedelta(days=1))
+       == monday.replace(hour=8, minute=30) + datetime.timedelta(days=4)
+       and nf(times, monday + datetime.timedelta(days=5)) == monday.replace(hour=8, minute=30) + datetime.timedelta(days=8),
+       f"slot_times and next_firing: the weekday slots in the week's order; Monday -> Tuesday 08:30, Tuesday 08:30 -> "
+       f"Friday, Saturday -> next Tuesday ({times})")
+    aside = {k: ("waiting", "not this test's") for k in ("pa", "pb", "ip", "desk")}
+    off = dj.own_firings(weekly, loaded=lambda label: not label.endswith(".pc"))
+    chosen, _, seen = dj.resolve_device(weekly, "auto", now=day, rows=[], admitted={}, retakes={}, skip=(),
+                                        session_cells={}, session_gate={}, exclude=aside, own=off)
+    line = next(e for e in seen if e["key"] == "pc")
+    ok(chosen is None and line["state"] == "host" and "its week is not done (parts chat, task pending)" in line["detail"]
+       and "own firing tue 08:30, fri 08:30: next" in line["firing"]
+       and "is not loaded in launchd, so nothing takes it" in line["firing"],
+       f"the shared firing never takes a machine of its own; its line says what of its week is pending and when its "
+       f"firing comes ({line['firing']}{line['detail']})")
+    with open(dashboard_plists.TEMPLATE, encoding="utf-8") as fh:
+        drawn = plistlib.loads(dashboard_plists.render(weekly, fh.read(), "/r", "/h")[
+            "com.edge-llm-bench.dashboard-v1.pc"].encode())
+    ok(drawn["StartCalendarInterval"] == [{"Weekday": 2, "Hour": 8, "Minute": 30}, {"Weekday": 5, "Hour": 8, "Minute": 30}]
+       and drawn["ProgramArguments"][2].endswith("./bench dashboard-job auto --only pc"),
+       f"dashboard_plists: a weekday slot renders with launchd's Weekday, Monday 1 ({drawn['StartCalendarInterval']})")
 
     # the choice
     with open(os.path.join(state, "devices.txt"), "w") as fh:
@@ -4990,7 +5152,11 @@ def own_firing_cases(tmp, dj, state):
     plists = dashboard_plists.render(real, template, "/r", "/h")
     parsed = {label: plistlib.loads(text.encode()) for label, text in plists.items()}
     shared, s26, iph = (parsed.get(f"com.edge-llm-bench.dashboard-v1{x}") or {} for x in ("", ".s26", ".iphone18pro"))
-    ok(sorted(k for k in parsed if not k.endswith(".evening")) == [
+    ends = lambda word: sorted(k.split(".")[-2] for k in parsed if k.endswith(f".{word}"))      # noqa: E731
+    ok((ends("evening"), ends("files"), len(parsed)) == (["iphone18pro", "pixel11pro", "pixel8a", "s26"], ["winpc"], 12),
+       f"dashboard_plists: an evening step for each phone and for no machine of its own, a look at the files for a machine with files_at; "
+       f"twelve labels in all ({ends('evening')}; {ends('files')}; {len(parsed)})")
+    ok(sorted(k for k in parsed if not k.endswith((".evening", ".files"))) == [
                           "com.edge-llm-bench.dashboard-v1", "com.edge-llm-bench.dashboard-v1.iphone18pro",
                           "com.edge-llm-bench.dashboard-v1.pixel11pro", "com.edge-llm-bench.dashboard-v1.pixel8a",
                           "com.edge-llm-bench.dashboard-v1.s26"]
@@ -5001,7 +5167,7 @@ def own_firing_cases(tmp, dj, state):
        and iph["StartCalendarInterval"] == [{"Hour": 5, "Minute": 30}]
        and shared["StandardOutPath"] == "/r/logs/dashboard-job/launchd.out"
        and s26["StandardErrorPath"] == "/r/logs/dashboard-job/launchd.s26.err" and s26["RunAtLoad"] is False,
-       f"dashboard_plists: five well-formed firing plists (the evening steps apart), the shared firing's command and times as before, each phone's "
+       f"dashboard_plists: seven well-formed firing plists (the evening steps and the files apart), the shared firing's command and times as before, each phone's "
        f"`auto --only <key>` at its slots' times with its own log ({sorted(parsed)})")
     odd = {label: plistlib.loads(text.encode())
            for label, text in dashboard_plists.render(real, template, "/r/My Repo & co", "/h/A&B").items()}
@@ -7997,7 +8163,7 @@ def day_cases(tmp, dj):
        f"by day: when the look itself fails, the phone goes back and the firing says so ({unseen.end}; {unseen.rows})")
     asks = []
     for flag in ("--day-waits", "--only pixel8a --by-day", "--only pixel8a"):
-        with mock.patch.multiple(dj, FROM_COMMAND_LINE=True, begin_on_main=lambda: asks.append(flag) or sys.exit(0), day_waits=lambda: "",
+        with mock.patch.multiple(dj, FROM_COMMAND_LINE=True, begin_on_main=lambda *a: asks.append(flag) or sys.exit(0), day_waits=lambda: "",
                                  day_firing=lambda schedule, args: asks.append(f"runs {args.only}") or 0, use_adb_server=lambda *a, **k: None), \
                 mock.patch.object(sys, "argv", ["x", "auto", *flag.split()]), contextlib.redirect_stdout(io.StringIO()), contextlib.suppress(SystemExit):
             dj.main()

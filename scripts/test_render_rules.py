@@ -492,6 +492,22 @@ class Dashboard(unittest.TestCase):
         self.assertEqual([render_leaderboard.beside_label(r, "android", (claims, {})) for r in (rows[0], rows[-1])],
                          ["llama.cpp-gpu", "llama.cpp-gpu b300"])
 
+    def test_a_release_beside_the_pin_on_a_machine_of_its_own_never_fills_the_pinned_cell(self):
+        for platform, options, build in (("windows", "context-tokens=2048", "{}-win-cpu-x64"), ("linux", f"file=m.gguf revision={'a' * 40}", "{}")):
+            line = f"{platform} llama.cpp org/new short-chat {options}"
+            rows = []
+            for n, (rate, tag, name) in enumerate([(20.0, "b13368", "")] * 3 + [(90.0, "b99999", "__besideb99999")] * 3):
+                r = row(rate, runtime="llama.cpp", model_id="org/new", minute=n, campaign=f"results/raw/2026-10-06-fixture-{platform}")
+                # the Windows column counts cold runs, the Linux column warm ones
+                rows.append(dict(r, platform=platform, device=f"FIXTURE-{platform}", task="short-chat", model_file="m.gguf",
+                                 engine_version=build.format(tag), cold_run=str(platform == "windows"),
+                                 source=f"{r['campaign']}/llama.cpp_org_new_short-chat{name}.jsonl"))
+            for extra, want in ((f"{line}\n{line} beside=b99999\n", {"llama.cpp": 20.0, "llama.cpp b99999": 90.0}),
+                                (line + "\n", {"llama.cpp": 20.0})):    # the pin has moved, or the line is gone
+                with self.subTest(platform=platform, beside="beside" in extra):
+                    out = self.render(extra, rows)[0]
+                    self.assertEqual({arm: c["decode_tps"] for (arm, model), c in out.items() if model == "org/new"}, want)
+
     def test_every_run_cpu_capped_gives_a_number_without_an_order(self):
         # cpu-cap-rule, record -> summary column -> arm_row -> dashboard, in the shape of the
         # 2026-10-07 Pixel 8a: llama.cpp on the A715 cores (taskset f0), policy4 capped from

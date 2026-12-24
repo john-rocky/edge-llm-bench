@@ -1317,6 +1317,16 @@ and the iPhone 18 Pro at 05:30 (its window). The shared firing keeps 02:00 and
 - launchd starts no second instance of a label while it runs. A long sitting
   therefore absorbs only its own phone's 05:30; the other phones' firings start
   on time.
+- A machine of its own (`HOST_RUNNERS`) may have a week open that its last firing left. The shared firing lets its
+  module close it in a process of its own (`leftovers`) and waits a minute at most. A module that lacks the function,
+  throws or takes longer costs one ledger line; a slow one goes on by itself, and the phones have their night.
+  That process is no sitting: its argument `--leftover` says so, and a post may move the checkout while it is at work. It
+  has read all its code before it begins, writes no summary of its own, and commits through `dashboard_post.py` only.
+- The lists of such a machine come once a week, so a firing notes in `logs/dashboard-job/<key>-post.json` that a list still
+  owes its post, before anything says that the list is done. When the firing ends before its post did (a restart, a post
+  that gave up behind another one), the next firing of that machine posts the list, whatever it finds to do itself. After
+  three posts that left no commit its line names the command for a person. A list with a `REVIEW.md` is a person's
+  already, and one measured with `--no-post` gets no note.
 - The shared firing alone asks the timing queue for the Mac's week. The queue
   still holds one Mac sitting at a time (`queue_sittings`). It enters the first
   open part that `scripts/weekly_mac/stack.sh` does not have there, whole or in
@@ -1706,7 +1716,9 @@ that firing, one sitting each, counted as the firing counts them.
   those copies that night. The step's log is
   `logs/dashboard-job/<date>-<key>-evening.log`.
 - `scripts/dashboard_plists.py` renders one evening plist per phone
-  with an own firing, the iPhone's for its own check of §17 (label `com.edge-llm-bench.dashboard-v1.<key>.evening`).
+  with an own firing, the iPhone's for its own check of §17 (label
+  `com.edge-llm-bench.dashboard-v1.<key>.evening`), and none for a
+  machine of its own (§22).
   Installing it is the owner's step, as in §12.
 
 **Side builds in the evening step** (`android/README.md`, "Side builds"). A
@@ -2636,3 +2648,103 @@ first words of their name. With that key set and the file unreadable nothing run
 `scripts/gap_fill_selftest.py` pins all of this. Its longest cases run simulated weeks of
 each Android phone twice, without gap runs and with them, and fail when a run of the week
 comes later or not at all.
+
+## 22. A machine of its own: the Windows PC's week (2026-12-23)
+
+A PC reached over SSH measures its week alone. Its firing is a slot with `only`
+and, for such a machine alone, a `weekday`:
+
+```json
+{"at": "08:30", "device": "auto", "only": "winpc", "weekday": "tue"}
+```
+
+`scripts/dashboard_plists.py` renders the slots into one plist
+(`com.edge-llm-bench.dashboard-v1.winpc`, `Weekday` entries), and
+`HOST_RUNNERS` in `scripts/dashboard_job.py` names the module that runs the
+week of a platform: `scripts/windows_week.py` here. The shared firing never
+measures such a machine; its report says what of the week is pending. By hand:
+`./bench dashboard-job winpc`, with `--part`, `--cells`, `--release-by` and
+`--dry-run` as for a phone.
+
+**One firing** sends one folder to the PC, opens one SSH session that starts
+`windows/run_week.ps1` there and waits for its end, and copies the folder back
+once. The PC does the rest:
+
+- It waits, `start_within_minutes` at most, until it is free and quiet: no
+  mark of another user of the PC, enough free memory, an idle WSL, an idle CPU
+  and NVIDIA GPU. It then sets its own marks and looks once more. Not free in
+  time: nothing runs, no mark stays, one ledger line, and the next slot tries
+  again.
+- It fetches a llama.cpp release or a model file it lacks from the address in
+  `windows/engine-pins.json` or `windows/model-files.json` and keeps it only
+  with the registered sha256. What cannot be had leaves out its own rows.
+  With `files_at` in schedule.json it does this at that time on the day before
+  each slot too (`auto --only <key> --evening-send`, label
+  `com.edge-llm-bench.dashboard-v1.<key>.files`): the
+  files of the slot's lists, no run, and one ledger line that says what was
+  fetched or cannot be had, and how many rows that would cost.
+- It runs each list with `run_job.ps1 -Undisturbed`. A run that an SSH
+  connection fell into, during which adb.exe worked or the network moved much,
+  or beside which Windows' search indexer was at work, is moved aside and made again, twice at most. A run that finds the indexer
+  or, for the NPU and the Intel GPU, any use of the GPU and NPU engines is put
+  off to the end of the list, where all of them together wait 45 minutes at
+  most. The rest is left out, with the reason.
+- It takes its marks away on every way out. A second process beside it does so
+  when the first one is killed. After a restart of the PC, which ends both, the
+  waiting session does it as soon as the PC answers, and the next week's start
+  removes a mark no running week holds.
+
+**The records.** A row has records only when all its runs are there and
+undisturbed. The other rows stand in `SESSION.json` under `gate_deferred` with
+the reason, and the second slot of the week takes them (`-rerun-`), together
+with a list that did not start. There is no anchor phase: `session_check.py`
+reads the session as `job payload (own machine)`, and the post step commits it
+like any other.
+
+**A short chat runs five times in one process**, with either engine, as the 1,024 / 256 task does. The middle of passes 2 to 4 is
+the launch's number. The fifth is in no number: it shows whether the launch was still getting faster
+(`methodology/fairness-rules.md` cold-warm-split).
+
+**Memory is read before every run and twice a second during it.** None starts with less than 12 GiB free, and one during
+which less than 4 GiB were free is made again: another program can take all of it within a minute.
+
+**At the start, memory is Windows' own two numbers**, what is free and what is left of its commit limit: an engine does not load without
+the second, however much of the first there is. A Linux on the same PC keeps the files it read in memory. With
+`"wsl_drop_cache": true` in the host file it gives them back when the PC is otherwise free: once if memory is short, and once
+when the marks are set. Its programs go on.
+
+**A row starts only when it can end.** The job keeps what each row took the last time it was whole
+(`logs/dashboard-job/<key>-seconds.json`). With every row's time known, no row starts that would not end three minutes before
+`release_by`; a shorter one after it still does. Without, no run starts in the last ten minutes.
+
+**A list by hand goes on from where it was cut.** `./bench dashboard-job winpc --cells <file> --suffix <word>` measures the
+rows of the file; the same command again takes only those that no earlier session of the same file and word has records of.
+
+**When this host goes away** the PC finishes by itself. The next firing, or the
+shared one that night, copies the folder, writes the records and gives back the
+hold file this host's other jobs heed. When the PC does not answer, the week
+stays noted in `logs/dashboard-job/<key>-week.json` until it does.
+
+In a week whose lists hold a release beside the pinned one (`beside=`), the part with `first_with_release` runs first:
+the 1,024 / 256 task, which the page's first screen compares. In the other weeks the lists of a device with
+`parts_take_turns` change places from week to week: together they nearly fill the slot, and what the time does not hold is
+missing from the one that runs last. The week's second slot takes what the first one left.
+
+Every firing leaves one ledger line per list, or one that says why nothing ran.
+Three firings in a row that end for the same cause wait for a person, except
+when the PC was in use: that is tried at every slot.
+
+The PC's own settings (its SSH name, folders, marks) stand in a file
+outside the repo that `ops/local-paths.json` names under `windows_host`; the
+head of `scripts/windows_week.py` lists its fields.
+
+**A new release.** For llama.cpp, a person registers the release's assets in
+`windows/engine-pins.json` and moves `windows_pins`; the PC fetches it at the
+next slot. LiteRT-LM has no Windows asset: the release is built on the PC
+(`windows/build_litert_lm.ps1`), its `pins.json` becomes the registry entry,
+and `windows_pins` names the label, whose build stands in
+`engines\litert-<label>`.
+
+`python3 scripts/windows_week_selftest.py` runs all of this against a stand-in
+PC (`windows/standin/`, PowerShell 7 on Linux): the PC in use, gone in the
+middle and back, this host gone, disturbed runs, a busy NPU.

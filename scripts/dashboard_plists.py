@@ -5,9 +5,11 @@
   python3 scripts/dashboard_plists.py --out DIR            # write <label>.plist for each into DIR
 
 A firing is the slots that share an "only" (design §12, docs/dashboard-recurring-job-v1.md): the shared
-firing (no "only": `./bench dashboard-job auto`, label com.edge-llm-bench.dashboard-v1) and each phone's
-own firing (`./bench dashboard-job auto --only <key>`, label com.edge-llm-bench.dashboard-v1.<key>), each
-with its slots' times; the evening steps; and the firings by day of this computer's own hours (§19). The plists come from ops/dashboard-v1/com.edge-llm-bench.dashboard-v1.plist.template
+firing (no "only": `./bench dashboard-job auto`, label com.edge-llm-bench.dashboard-v1) and the own firing of
+each phone, every night, and of each machine of its own (a Windows PC), on its slots' weekdays
+(`./bench dashboard-job auto --only <key>`, label com.edge-llm-bench.dashboard-v1.<key>), each with its slots'
+times; the evening steps; and the firings by day of this computer's own hours (§19). The plists come from
+ops/dashboard-v1/com.edge-llm-bench.dashboard-v1.plist.template
 with this checkout as the job's folder (--repo) and $HOME (--home). Nothing is installed: with --out the
 script prints, per label, the lines that install, check and disable it (an owner's step), and writes into
 DIR only. Exit 0, or 2 when the schedule's slots do not pass dashboard_job.check_slots.
@@ -30,7 +32,7 @@ PLACEHOLDER = re.compile(r"__(?:WHAT|LABEL|ARGS|TIMES|LOG|REPO_SH|REPO|HOME)__")
 
 
 def firings(schedule):
-    """[(only or None, [times])] — the shared firing first, then the phones in schedule order of their first slot."""
+    """[(only or None, [times])] — the shared firing first, then the devices in schedule order of their first slot."""
     import dashboard_job as dj
     keys = [None] + list(dict.fromkeys(s["only"] for s in schedule.get("slots") or [] if s.get("only")))
     return [(k, dj.slot_times(schedule, k)) for k in keys if dj.slot_times(schedule, k)]
@@ -39,11 +41,29 @@ def firings(schedule):
 def evening_firings(schedule):
     """[(phone key, [time])]: the evening step of each phone with an own firing (schedule.json evening_send,
     docs/dashboard-recurring-job-v1.md §13, the iPhone's §17: `./bench dashboard-job auto --only <key> --evening-send` at its "from"
-    time, label com.edge-llm-bench.dashboard-v1.<key>.evening); none when evening_send is off."""
+    time, label com.edge-llm-bench.dashboard-v1.<key>.evening); none when evening_send is off. A machine of its own has a
+    firing and no such step."""
+    import dashboard_job as dj
     win = schedule.get("evening_send")
     if not isinstance(win, dict) or not isinstance(win.get("from"), str):
         return []
-    return [(k, [win["from"]]) for k, _ in firings(schedule) if k is not None]
+    devices = schedule.get("devices") or {}
+    return [(k, [win["from"]]) for k, _ in firings(schedule)
+            if k is not None and (devices.get(k) or {}).get("platform") in dj.FIRING_PLATFORMS]
+
+
+def files_firings(schedule):
+    """[(machine key, [times])]: the look at the files of each machine with files_at (§22), at that time on the day before each
+    of its slots; label com.edge-llm-bench.dashboard-v1.<key>.files."""
+    import dashboard_job as dj
+    devices = schedule.get("devices") or {}
+    out = []
+    for k, times in firings(schedule):
+        at = (devices.get(k) or {}).get("files_at")
+        if at:
+            days = [dj.split_time(t)[0] for t in times]
+            out.append((k, [at if d is None else f"{dj.WEEKDAYS[d - 1]} {at}" for d in days]))
+    return out
 
 
 def day_firings(schedule):
@@ -56,7 +76,7 @@ def day_firings(schedule):
 
 
 def all_firings(schedule):
-    """[(label, only, times, args, what, log)] for every plist: the firings, the evening steps, then the firings by day."""
+    """[(label, only, times, args, what, log)] for every plist: the firings, the evening steps, the machines' files, then the firings by day."""
     import dashboard_job as dj
     devices = schedule.get("devices") or {}
     out = []
@@ -73,6 +93,10 @@ def all_firings(schedule):
         dev = devices.get(only) or {}
         out.append((dj.firing_label(only) + ".day", only, times, f" --only {shlex.quote(only)} --by-day",
                     f"the firing by day of {only} ({dev.get('display', only)})", f"launchd.{only}.day"))
+    for only, times in files_firings(schedule):
+        dev = devices.get(only) or {}
+        out.append((dj.firing_label(only) + ".files", only, times, f" --only {shlex.quote(only)} --evening-send",
+                    f"the files of {only}'s next lists ({dev.get('display', only)})", f"launchd.{only}.files"))
     return out
 
 
@@ -83,14 +107,12 @@ def render(schedule, template, repo, home):
     out = {}
     for label, only, times, args, what, logname in all_firings(schedule):
         what += " at " + " and ".join(times)
-        entries = []
-        for t in times:     # "HH:MM" every day, "sat HH:MM" on that day (launchd: Sunday is 0)
-            day, hhmm = t.split() if " " in t else ("", t)
-            entries.append("\t\t<dict>\n" + (f"\t\t\t<key>Weekday</key><integer>{(dj.DAYS.index(day) + 1) % 7}</integer>\n"
-                                             if day else "")
-                           + f"\t\t\t<key>Hour</key><integer>{int(hhmm[:2])}</integer>\n"
-                           f"\t\t\t<key>Minute</key><integer>{int(hhmm[3:])}</integer>\n\t\t</dict>")
-        entries = "\n".join(entries)
+        # launchd counts Sunday as 0 and Monday as 1, datetime Monday as 0
+        entries = "\n".join("\t\t<dict>\n"
+                            + (f"\t\t\t<key>Weekday</key><integer>{(day + 1) % 7}</integer>\n" if day is not None else "")
+                            + f"\t\t\t<key>Hour</key><integer>{hour}</integer>\n"
+                            f"\t\t\t<key>Minute</key><integer>{minute}</integer>\n\t\t</dict>"
+                            for day, hour, minute in map(dj.split_time, times))
         # every value XML-escaped, the shell's operands quoted (a checkout path with a space or an &), the comment's
         # text without "--" (XML comments cannot hold it), and one pass, so no value is read as a placeholder
         x = xml_escape

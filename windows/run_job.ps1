@@ -257,6 +257,94 @@ function Wait-Quiet([switch]$Engines) {
     }
 }
 
+# The CPU seconds Windows' search indexer and its helpers have used so far.
+function Get-IndexerSeconds {
+    $s = 0.0
+    foreach ($p in @(Get-Process SearchIndexer, SearchProtocolHost, SearchFilterHost -ErrorAction SilentlyContinue)) { if ($p.CPU) { $s += $p.CPU } }
+    return $s
+}
+
+# The memory Windows can give a program now. One system call, so that a running engine does not notice it; $null when it
+# cannot be read, which the job's log says once.
+function Get-FreeGiB {
+    if ($false -eq $MemoryReader) { return $null }
+    try {
+        if ($null -eq $MemoryReader) {
+            Add-Type -AssemblyName Microsoft.VisualBasic
+            $script:MemoryReader = New-Object Microsoft.VisualBasic.Devices.ComputerInfo
+        }
+        return [math]::Round($MemoryReader.AvailablePhysicalMemory / 1GB, 2)
+    } catch {
+        $script:MemoryReader = $false
+        Say "free memory is not read on this host, so no run is held or repeated for it: $_"
+        return $null
+    }
+}
+
+# What moves without a connection to this host, counted from the start of each: the processor seconds of every adb.exe, and
+# each network adapter's bytes (the same bytes can pass through several: the filters over an adapter, a Linux's switch).
+function Get-Moved {
+    $adb = 0.0
+    foreach ($p in @(Get-Process adb -ErrorAction SilentlyContinue)) { if ($p.CPU) { $adb += $p.CPU } }
+    $net = @{}
+    foreach ($n in [Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces()) {
+        if ("$($n.NetworkInterfaceType)" -eq "Loopback") { continue }
+        try { $s = $n.GetIPStatistics() } catch { continue }      # an adapter that keeps no count says nothing
+        $net[$n.Id] = [double]$s.BytesReceived + [double]$s.BytesSent
+    }
+    return @{ adb = $adb; net = $net }
+}
+
+function Get-MovedSince($Before) {
+    $now = Get-Moved
+    $mb = 0.0
+    foreach ($id in $now.net.Keys) { if ($Before.net.ContainsKey($id)) { $mb = [math]::Max($mb, ($now.net[$id] - $Before.net[$id]) / 1e6) } }
+    return [ordered]@{ adbCpuSeconds = [math]::Round([math]::Max(0, $now.adb - $Before.adb), 2); networkMB = [math]::Round($mb, 1) }
+}
+
+# What of that is work, over $Seconds: more than an adb.exe that passes a phone's commands on (under a twentieth of one
+# processor), and than Windows' own small talk. A file sent from another host shows in the network too. The records hold
+# both numbers, so the line can be drawn lower later.
+function Get-MovedWork($Moved, [double]$Seconds, [double]$AdbLeast, [double]$MbLeast) {
+    if ($null -eq $Moved) { return }
+    if ($Moved.adbCpuSeconds -ge [math]::Max($AdbLeast, 0.05 * $Seconds)) { "adb.exe at work ($($Moved.adbCpuSeconds) s of a processor)" }
+    if ($Moved.networkMB -ge [math]::Max($MbLeast, 0.5 * $Seconds)) { "the network busy ($($Moved.networkMB) MB)" }
+}
+
+# -Undisturbed: waits until nothing else uses the host -> "", or what still did. Others' work (the CPU, NVIDIA memory) is
+# waited for at most -QuietWaitMinutes a run. Windows' own (its search indexer; with -Engines also what uses the GPU
+# engines, the NPU's among them) can go on for an hour: at most $Minutes.
+function Wait-Alone([switch]$Engines, [double]$Minutes) {
+    $since = [Diagnostics.Stopwatch]::StartNew()
+    $last = ""
+    while ($true) {
+        $indexer = Get-IndexerSeconds
+        $moved = Get-Moved
+        $sample = [Diagnostics.Stopwatch]::StartNew()
+        $cpu = (@(1..3 | ForEach-Object { Get-CpuBusyPercent }) | Measure-Object -Maximum).Maximum
+        $indexer = [math]::Abs((Get-IndexerSeconds) - $indexer)
+        $moved = @(Get-MovedWork (Get-MovedSince $moved) $sample.Elapsed.TotalSeconds 0.15 2)
+        $gpu = Get-GpuMemoryMiB
+        $free = Get-FreeGiB
+        $others = $moved
+        if ($null -ne $free -and $free -lt $MinFreeMemoryGiB) { $others += "memory at $free GiB free, $MinFreeMemoryGiB needed" }
+        $own = @()
+        if ($cpu -ge $QuietCpuPercent) { $others += "processors at $cpu %" }
+        if ($gpu -ge $QuietGpuMiB) { $others += "$gpu MiB of the NVIDIA memory in use" }
+        if ($indexer -ge 0.05) { $own += "Windows' search indexer at work" }
+        if ($Engines) {
+            $eng = Get-GpuEnginePercent
+            if ($null -ne $eng -and $eng -ge $QuietGpuEnginePercent) { $own += "GPU and NPU engines at $eng % ($(Get-GpuEngineUsers))" }
+        }
+        if (-not $others.Count -and -not $own.Count) { return "" }
+        $text = ($others + $own) -join ", "
+        if ($since.Elapsed.TotalMinutes -ge $(if ($own.Count) { $Minutes } else { $QuietWaitMinutes })) { return $text }
+        if ($null -ne $stopTime -and [DateTime]::UtcNow -ge $stopTime) { return $text }
+        if ($text -ne $last) { Say "waiting: $text"; $last = $text }
+        Start-Sleep -Seconds $QuietPollSeconds
+    }
+}
+
 # Windows' per-app graphics preference of one exe (the value named its full path), through the registry API: the
 # provider cmdlets read -Name as a wildcard.
 function Get-GpuPreference([string]$Exe) {
@@ -910,6 +998,73 @@ function Invoke-Run($Launch, [int]$RowIndex, [int]$RunIndex, [int]$TimeoutSecond
     if ($want -and -not $prefGone) {
         throw "the GpuPreference value on $tool is still set after ${name}: every later run of the tool would take that GPU"
     }
+}
+
+# -Undisturbed: why the host cannot run this launch today (not-ready.json), "" when it can.
+function Get-NotReady($Launch) {
+    $path = Join-Path $JobDir "not-ready.json"
+    if (-not (Test-Path $path)) { return "" }
+    $lacks = Get-Content $path -Raw -Encoding UTF8 | ConvertFrom-Json
+    foreach ($p in $lacks.tools.PSObject.Properties) { if ($p.Name -eq $Launch.tool) { return [string]$p.Value } }
+    foreach ($p in $lacks.models.PSObject.Properties) { if ($p.Name -in @($Launch.args | ForEach-Object { [regex]::Match($_, '\{model:(?:@[^\\]+\\)?([^}]+)\}').Groups[1].Value })) { return [string]$p.Value } }
+    return ""
+}
+
+# -Undisturbed: "" when what is left of the time is enough, else why not. A launch may say what it takes (seconds, longest:
+# with its pause) and which launches make one row with it (group): a row starts only when all of it can end by -StopAt, and
+# a row that has started goes on as long as its next launch can.
+function Get-TimeLack($X, $Runs) {
+    if ($null -eq $stopTime -or -not $X.launch.seconds) { return "" }
+    $own = @($Runs | Where-Object { $_.launch.group -eq $X.launch.group })
+    $need = [double]$X.launch.longest
+    if (-not @($own | Where-Object { $_.ran }).Count) { $need = ($own | ForEach-Object { [double]$_.launch.seconds } | Measure-Object -Sum).Sum }
+    $left = ($stopTime - [DateTime]::UtcNow).TotalSeconds
+    if ($need -le $left) { return "" }
+    return "not enough time left: it takes $([math]::Ceiling($need / 60)) min, $([math]::Max(0, [math]::Floor($left / 60))) were left"
+}
+
+# -Undisturbed: what disturbed the run of this name, "" for nothing.
+function Get-Disturbance([string]$Name) {
+    $m = Get-Content (Join-Path $LogDir "$Name.json") -Raw -Encoding UTF8 | ConvertFrom-Json
+    $why = @()
+    $n = [int]$m.sshConnections.accepted
+    if ($n -gt 0) { $why += "$n SSH connection$(if ($n -gt 1) { 's' }) inside it" }
+    $why += @(Get-MovedWork $m.otherWork ([double]$m.elapsedSeconds) 0.3 10 | ForEach-Object { "$_ inside it" })
+    $low = $m.freeMemoryGiB.lowest
+    if ($null -ne $low -and [double]$low -lt $MemoryFloorGiB) { $why += "free memory down to $low GiB inside it" }
+    if (@(@($m.before.topProcesses) + @($m.after.topProcesses) | Where-Object { $_ -like "SearchIndexer *" }).Count) { $why += "Windows' search indexer beside it" }
+    return ($why -join ", ")
+}
+
+# -Undisturbed: one run -> "" when an undisturbed one is on disk, else why there is none. -Last: the list is through,
+# and the run waits for Windows' own work as long as -WindowsWaitMinutes leaves.
+function Invoke-Undisturbed($Launch, [int]$RowIndex, [int]$RunIndex, [int]$TimeoutSeconds, [switch]$Last) {
+    $name = "$($Launch.id)_run$RunIndex"
+    if (Test-Path (Join-Path $LogDir "$name.json")) { Say "$name kept from an earlier start"; return "" }
+    $why = ""
+    for ($try = 0; $try -le $Repeats; $try++) {
+        if ($null -ne $stopTime -and [DateTime]::UtcNow -ge $stopTime) { return $(if ($why) { $why } else { "the time was up" }) }
+        $minutes = $(if ($Last) { [math]::Max(0.0, $WindowsWaitMinutes - $WindowsWaited.Elapsed.TotalMinutes) } else { 0 })
+        if ($Last) { $WindowsWaited.Start() }
+        $busy = Wait-Alone -Engines:(Test-NeedsEngines $Launch) -Minutes $minutes
+        $WindowsWaited.Stop()
+        if ($busy) { return $busy }
+        Invoke-Run $Launch $RowIndex $RunIndex $TimeoutSeconds | Out-Null   # what it might print is no return value
+        $why = Get-Disturbance $name
+        Start-Sleep -Seconds $BetweenRunsSeconds
+        if (-not $why) { return "" }
+        $aside = Join-Path $LogDir "disturbed"
+        New-Item -ItemType Directory -Force $aside | Out-Null
+        $n = 1
+        while (Test-Path (Join-Path $aside "$name-$n.json")) { $n++ }
+        $m = Get-Content (Join-Path $LogDir "$name.json") -Raw -Encoding UTF8 | ConvertFrom-Json
+        foreach ($end in "json", "log") {
+            if (Test-Path (Join-Path $LogDir "$name.$end")) { Move-Item (Join-Path $LogDir "$name.$end") (Join-Path $aside "$name-$n.$end") }
+        }
+        $Repeated[$name] = @($Repeated[$name] | Where-Object { $_ }) + [ordered]@{ why = $why; start = [string]$m.start; exitCode = $m.exitCode; log = "disturbed/$name-$n.log" }
+        Say "$name disturbed: $why (kept as disturbed\$name-$n)"
+    }
+    return $why
 }
 
 New-Item -ItemType Directory -Force $LogDir | Out-Null
