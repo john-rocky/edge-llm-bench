@@ -181,7 +181,7 @@ STAYED = "stayed behind origin/main"      # the job's words when it could not be
 SWITCH_CMD = """test -e {path} || echo '{{"push_bench": true, "push_page": true, "publish": true}}' > {path}"""
 HISTORY = hold_eta.history
 # what a person reads first: nothing leaves this computer; the next night is lost too; what was measured waits; the rest
-URGENT = (("switch",), ("self", "input", "drops", "agent", "firing", "start", "crash", "phone", "sign", "person", "config", "hold", "space", "evening", "checkout", "room", "build", "part"),
+URGENT = (("switch",), ("self", "input", "drops", "agent", "firing", "start", "crash", "phone", "nothing", "sign", "person", "config", "hold", "space", "evening", "checkout", "room", "build", "part"),
           ("unposted",))
 AGAIN = "its last lines name the place; the next firing starts by itself, and breaks again as long as the cause is there"
 QUIET_DAYS = 7          # the same finding is called again after this long
@@ -272,6 +272,8 @@ OWN_BUILD = re.compile(r"the phone's own build is not the pinned one \(([^)]*)\)
 OTHER_BUILDS = "the phone's own builds are not the pinned ones"      # the evening step's line when it could not change them
 BY_PERSON = re.compile(r"\bby a person: ([^;]+)")
 CPU_PART_UNREAD = re.compile(r"no llama\.cpp launch on (.+?) named its CPU part: [^;]+")      # the session check's sentence, in a post's note
+NOTHING_TONIGHT = re.compile(re.escape(job.NOTHING_TONIGHT) + r": ([^;]+)")      # the evening step's line: the night after it could measure nothing
+RAN = {job.VERDICT_NAME[e] for e in (job.EXIT_OK, job.EXIT_ABORTED, job.EXIT_TIMEOUT)}      # a firing that ended so had begun to measure
 NO_ROOM = re.compile(r"(\S+): ([\d.]+) GB free, needs ([\d.]+) GB, evening (\d+)")      # the evening step's line, one part per list
 # `step`: the one command to type next, whole, with its folder; or "no command: look at <file>". `then`: what follows on it.
 # `names`: the runs it is about, where other ones at the same number are news
@@ -2039,57 +2041,6 @@ def ask_upstream(probes):
         return lambda: probes.given.get("upstream") or {}
     if not hasattr(release_watch, "look") or not hasattr(check_again, "report"):
         return lambda: {"again": ["not looked at: this checkout has no scripts/check_again.py yet"]}
-    said, end = tempfile.TemporaryFile("w+", encoding="utf-8", errors="replace"), time.monotonic() + UPSTREAM_S
-    p = subprocess.Popen([sys.executable, "-c", UPSTREAM, ROOT, str(UPSTREAM_S + 5)], cwd=ROOT, stdin=subprocess.DEVNULL, stdout=said, stderr=subprocess.STDOUT, start_new_session=True)
-PUBLIC_FILES = os.path.join(ROOT, "scripts", "public_files.py")       # says for which files behind the numbers it is written down where anybody can fetch them
-PUBLIC_FILES_S = 20
-FILES_WAIT_DAYS = 14        # what an evening step found and no commit took for so long: the line says so
-
-
-def beside(argv, limit):
-    """Starts a program the sheet does not wait for -> a function that gives (its lines, its exit code, "" or why there is none), `limit` seconds after the start at the latest."""
-    said, end = tempfile.TemporaryFile("w+", encoding="utf-8", errors="replace"), time.monotonic() + limit
-    p = subprocess.Popen(argv, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=said, stderr=subprocess.STDOUT, start_new_session=True)
-
-    def answer():
-        why = ""
-        try:
-            p.wait(max(0.1, end - time.monotonic()))
-        except subprocess.TimeoutExpired:
-            why = f"no answer in {limit} s"
-            os.killpg(p.pid, signal.SIGKILL)        # what it started too
-            p.wait()
-        said.seek(0)
-        lines = said.read().splitlines()
-        said.close()
-        return lines, p.returncode, why
-    return answer
-
-
-def ask_public_files(probes):
-    """-> a function that gives the last line of `scripts/public_files.py --check` ("N of M files ..."), "" where this checkout has no such script."""
-    if probes.given is not None or not os.path.exists(PUBLIC_FILES):
-        return lambda: (probes.given or {}).get("public_files") or ""
-    asked = beside([sys.executable, PUBLIC_FILES, "--check"], PUBLIC_FILES_S)
-
-    def answer():
-        lines, code, why = asked()
-        last = job.one_line(lines[-1], 200) if lines else "it said nothing"
-        if not why and code in (0, 1) and re.match(r"\d+ of \d+ files", last):        # 1: some have no line yet
-            new = job.public_files_waiting()        # an evening step found them
-            return f"{last.rstrip('.')}{f'; {len(new)} more in logs/dashboard-job/public-files.tsv, not committed yet' if new else ''}."
-        return f"Where the model files can be fetched: not read ({why or f'exit {code}: {last}'})."
-    return answer
-
-
-def ask_upstream(probes):
-    """Asks for the newest versions of all engines (release_watch.look) and which lines of the table of fastest forms have to be checked again (check_again.report), in a
-    process of its own: both ask the network for some ten seconds, and the sheet goes on meanwhile -> a function that gives {"releases": [Found as an object, with its
-    places], "again": [sentence]} and never waits beyond UPSTREAM_S."""
-    if probes.given is not None:        # as of another time
-        return lambda: probes.given.get("upstream") or {}
-    if not hasattr(release_watch, "look") or not hasattr(check_again, "report"):
-        return lambda: {"again": ["not looked at: this checkout has no scripts/check_again.py yet"]}
     asked = beside([sys.executable, "-c", UPSTREAM, ROOT, str(UPSTREAM_S + 5)], UPSTREAM_S)
 
     def answer():
@@ -2913,6 +2864,13 @@ def build(schedule, now, probes, before=None, earlier=None):
         findings.append(Finding(f"list:{path}", True, f"{path} is not in this checkout, so {', '.join(k for k in missing if path in missing[k])} "
                                 "cannot measure it; the other lists run", f"git -C {shlex.quote(ROOT)} log --oneline -3 -- {shlex.quote(path)}", "missing",
                                 "the first line is the commit that took it away: bring the file back, or take its entry out of ops/dashboard-v1/schedule.json"))
+    for k in devices:       # the evening before, nothing could start on the phone, and no sitting came after it
+        r = next((r for r in reversed(evening) if r["device"] == k and r["ended"] >= cut and NOTHING_TONIGHT.search(r["words"])), None)
+        if r and not any(x["device"] == k and x["started"] >= r["ended"] and x["verdict"] in RAN for x in rows):
+            why = NOTHING_TONIGHT.search(r["words"])[1]
+            findings.append(Finding(f"nothing:{k}", True, f"{k} measured nothing after the evening of {day(r['started'])}: {begin(why, 300)}",
+                                    here(f"./bench dashboard-job auto --only {k} --evening-send --dry-run"), cause_of(why),
+                                    "it says what the phone lacks now; the next evening step sends what this computer has, a phone that adb does not list needs its cable or network"))
     for k in devices:       # the lists the phone had no room for, whatever else goes: the evening step asks again every evening
         r = next((r for r in reversed(evening) if r["device"] == k and r["ended"] >= cut and NO_ROOM.search(r["words"])), None)
         short = [(tag, float(free), float(needs), int(n)) for tag, free, needs, n in NO_ROOM.findall(r["words"]) if int(n) > 1] if r else []

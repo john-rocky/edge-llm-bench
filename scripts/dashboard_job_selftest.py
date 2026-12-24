@@ -6292,9 +6292,14 @@ def flat_build_cases(tmp, dj):
     ok(side == [], f"a phone whose lists run side builds alone has none of its own to compare ({side})")
     for dry in (False, True):
         nb.ledger.clear()
+        nb.stage(nb.anchors)
         nb.evening(datetime.datetime(2099, 1, 1, 21), dry=dry, flat_builds=lambda *a: [("litert-lm", "v1", "v2")],
                    flat_change=lambda *a: "why not")
-        said = [x["reason"] for x in nb.ledger if "LiteRT-LM: v1 on the phone, v2 is the pin" in x["reason"]]
+        nothing = [x["reason"] for x in nb.ledger if dj.NOTHING_TONIGHT in x["reason"]]
+        ok(len(nothing) == (not dry) and all("tonight: the phone's own build is not the pinned one (LiteRT-LM: v1 on the phone, v2 is the pin) (" in x
+                                             for x in nothing),
+           f"and when all lists of the night run in it, the night measures nothing, which is a line of its own{'; not in a dry run' if dry else ''} ({nothing})")
+        said = [x["reason"] for x in nb.ledger if "LiteRT-LM: v1 on the phone, v2 is the pin" in x["reason"] and x["reason"] not in nothing]
         ok(len(said) == (not dry) and all("not changed: why not" in x and "by a person: ./bench setup android --replace" in x for x in said)
            and "WARN the phone's own builds are not the pinned ones" in nb.said.getvalue(),
            f"another build than the pin's: the log says it{'' if dry else ', and one ledger line with the command'} ({said})")
@@ -7007,7 +7012,7 @@ def flat_change_cases(tmp, dj):
         nb.phone = phone
         nb.stage(nb.anchors)
         nb.ledger.clear()
-        real = {"flat_builds": dj_flat_builds, **more}
+        real = {"flat_builds": dj_flat_builds, "flat_server_missing": lambda *a: None, **more}      # these phones have no llama-server
         with mock.patch.object(rc, "load_pins", lambda serial=None: pins), mock.patch.object(rc, "ANDROID_BIN_DIR", str(bins)), \
                 mock.patch.object(flat_build, "pinned_before", lambda git, engine, label: raised(before[engine])):
             nb.evening(now, dry=dry, **real)
@@ -7092,6 +7097,8 @@ def flat_change_cases(tmp, dj):
         phone.cuts = list(cuts)
         sent, said, lines = step(phone)
         ends[len(cuts)] = phone.own() == whole, len(lines)
+        ok(sent[-len(models):] == models and "not run tonight" not in said, f"own build: its lists run without the missing file's rows, so they get their "
+           f"model files, whether it could be made whole or not ({len(cuts)}; {sent})")
         sent, said, lines = step(phone, night)
         ends[len(cuts), "next"] = phone.own() == whole, len(lines)
     ok(ends == {1: (True, 0), (1, "next"): (True, 0), 2: (False, 1), (2, "next"): (True, 0)}, f"own build: cut while it is made whole: the second try, else the "
@@ -7413,6 +7420,164 @@ def side_build_cases(tmp, dj):
     code, sent, said = step(phone, evening.replace(hour=22))
     ok(code == dj.EXIT_OK and sent == [] and nb.turns == [] and "a: every copy on the phone" in said,
        f"side build: the next evening sends nothing and takes no turn ({sent}; {len(nb.turns)})")
+
+    # --- a send that fails, a connection that breaks, a phone on which the night would measure nothing
+    calls, keys = os.path.join(nb.base, "calls"), os.path.join(nb.base, "keys.json")
+    with open(keys, "w") as fh:
+        json.dump({"morning_call": f"cat >> {calls}"}, fh)
+    only = [dj.Part(nb.a, 8.0, "a", dj.HALF)]
+
+    def fails(times, gone=0, of=None, **more):
+        """An evening whose first `times` sends of the build (`of`: its label) fail, adb not listing the phone for `gone` minutes after each
+        -> (exit code, what was pushed, the log, the tries, when it ended, the lines on a night of nothing, who was called)"""
+        real, tries, cut, back = {n: getattr(rc, n) for n in ("push_side_build", "push_verified")}, [], [], [evening]
+
+        def push(name):
+            def send(*args):
+                if name == more.get("what", "push_side_build") and len(cut) < times and of in (None, getattr(args[0], "label", None)):
+                    tries.append(name)
+                    cut.append(name)
+                    back[0] = nb.clock.at + datetime.timedelta(minutes=gone)
+                    raise SystemExit("the connection broke")
+                tries.append(name)
+                return real[name](*args)
+            return send
+        nb.ledger.clear()
+        with contextlib.suppress(FileNotFoundError):
+            os.unlink(calls)
+        with mock.patch.object(rc, "push_side_build", push("push_side_build")), mock.patch.object(rc, "push_verified", push("push_verified")):
+            code, sent, said = step(fresh(), **{"LOCAL_PATHS": keys, "android_state": lambda s: None if nb.clock.at < back[0] else "device",
+                                                **{k: v for k, v in more.items() if k != "what"}})
+        lines = [r["reason"] for r in nb.ledger if dj.NOTHING_TONIGHT in r["reason"]]
+        return (code, sent, said, tries.count(more.get("what", "push_side_build")), nb.clock.at, lines,
+                open(calls).read() if os.path.exists(calls) else "")
+    once, twice, broke = fails(1), fails(2), fails(1, gone=30)
+    ok(once[:2] == (dj.EXIT_OK, [part, *A, *B, *X]) and once[3] == 2 and once[4] < evening + datetime.timedelta(minutes=5),
+       f"side build: a send that fails is made again at once, before anything else goes ({once[1]}; {once[3]} tries)")
+    ok(twice[:2] == (dj.EXIT_OK, [*A, *B, *X, part]) and twice[3] == 3 and twice[4] >= evening + datetime.timedelta(hours=1)
+       and f"one more try in 60 min: engines/{GPU}" in twice[2] and "1 side build sent ahead" in twice[2],
+       f"side build: one that fails twice is tried once more when the rest of the evening is over ({twice[1]}; {twice[3]} tries)")
+    window = nb.schedule["evening_send"]
+    with mock.patch.dict(window, {"until": "21:10"}):
+        close = fails(2)
+    ok(close[3] == 2 and close[1] == [*A, *B, *X] and close[4] < evening.replace(hour=21, minute=10) and "one more try" not in close[2],
+       f"side build: no last try when the step ends before it ({close[1]}; {close[3]} tries; {close[4]:%H:%M})")
+    ok(broke[:2] == (dj.EXIT_OK, [part, *A, *B, *X]) and "adb lists NB again" in broke[2],
+       f"evening: a connection that breaks while a build goes over: the step waits for it and goes on ({broke[1]})")
+    file = fails(1, gone=30, what="push_verified")
+    ok(file[:2] == (dj.EXIT_OK, [part, *A, *B, *X]) and not file[5], f"evening: the same with a model file ({file[1]}; {file[5]})")
+    lost = fails(1, what="push_verified")
+    ok(lost[1] == [part, *B, *X] and lost[3] == 3, f"evening: a model file that fails while the phone is there is not sent again ({lost[1]})")
+    host(CPU, cpu)
+    with open(nb.b) as fh:
+        rows_of_b = fh.read()
+    with open(nb.b, "a") as fh:
+        fh.write(f"android litert-lm m/b1 short-chat backend=cpu file=b1.litertlm engine-build={CPU} beside={CPU}\n")
+    newer = fails(3, of=CPU)
+    late = fails(2, of=CPU)
+    with open(nb.b, "w") as fh:
+        fh.write(rows_of_b)
+    shutil.rmtree(os.path.join(bins, CPU))
+    ok(late[1] == [part, *B, *A, *X, f"engines/{CPU}.part"] and "left out tonight, their lists run without them" not in late[2]
+       and newer[1] == [part, *B, *A, *X] and "left out tonight, their lists run without them" in newer[2],
+       f"evening: the build of a newer release has its last try too, and is left out only after it ({late[1]}; {newer[1]})")
+    ok(not any(r[5] or r[6] for r in (once, twice, broke, file, lost, late, newer)), "evening: a night that measures something calls nobody")
+    ended = fails(1, gone=24 * 60)
+    ok(ended[:2] == (dj.EXIT_BUSY, []) and "stopped: adb does not list the phone any more" in ended[2] and len(ended[5]) == 1
+       and "adb does not list it as ready" in ended[5][0] and ended[6].count(dj.NOTHING_TONIGHT) == 1,
+       f"evening: a phone that is gone for the rest of the evening: one line and one call, not two ({ended[0]}; {ended[1]}; {ended[5]})")
+
+    # every list that is left needs the build: it is never there, it comes with the last try, another list runs without it
+    with open(nb.a) as fh:
+        both = fh.read()
+    with open(nb.a, "w") as fh:
+        fh.writelines(ln + "\n" for ln in both.splitlines() if "engine-build=" in ln)
+    never, last, other = fails(9, plan=only), fails(2, plan=only), fails(9, plan=[*only, dj.Part(nb.x, 2.0, "x", dj.EXTRA)])
+    why = f"{dj.NOTHING_TONIGHT}: side build not on the phone as android/engine-pins.json has it: litert-lm/{GPU} (a)"
+    ok(never[3] == 3 and len(never[5]) == 1 and never[5][0].startswith("evening step: " + why + "; by hand: ./bench ")
+       and nb.dev["display"] in never[6] and why.split(": ", 1)[1] in never[6] and "--only nb --evening-send" in never[6]
+       and never[6].count(dj.NOTHING_TONIGHT) == 1 and "a person was called (exit 0)" in never[2],
+       f"evening: a night in which no list could start is one line in the ledger and one call, with the cause and the command "
+       f"({never[3]} tries; {never[5]}; {never[6]!r})")
+    ok(last[1] == [part, A[0]] and not last[5] + [last[6]][:bool(last[6])], f"evening: not when the last try brings it ({last[1]}; {last[5]})")
+    ok(not other[5] and not other[6], f"evening: not while one list of the night can start ({other[5]})")
+    beyond = fails(9, night_runs=lambda *a, **k: [(only[0], 0.0), (dj.Part(nb.x, 2.0, "x", dj.EXTRA), 24 * 3600.0)])
+    ok(len(beyond[5]) == 1 and beyond[5][0].startswith("evening step: " + why + "; by hand: "),
+       f"evening: a list too long for the night is none that could start, and none that lacks something ({beyond[5]})")
+    with open(nb.a, "w") as fh:
+        fh.write(both)
+
+    # every list of the night needs the build, and its one fetch fails: the night's own runs are asked, not a plan made up here
+    away = os.path.join(nb.base, "away")
+    os.rename(os.path.join(bins, GPU), away)
+    names(nb.x, ("litert-lm", "gpu", GPU))
+    for f in (nb.a, nb.b, nb.x):
+        with open(f) as fh:
+            rows = [ln for ln in fh if "engine-build=" in ln]
+        shutil.copy(f, f + ".whole")
+        with open(f, "w") as fh:
+            fh.writelines(rows)
+    found = SimpleNamespace(name="its archive", bytes=1)
+    no_net = mock.patch.object(side_build_fetch, "fetch", side_effect=OSError("the network is away"))
+    with mock.patch.object(side_build_fetch, "source", lambda build: found), no_net as fetch:
+        unfetched = fails(0)
+        fetches = fetch.call_count
+    os.rename(away, os.path.join(bins, GPU))
+    ok(unfetched[:2] == (dj.EXIT_OK, []) and fetches == 1 and len(unfetched[5]) == 1 and "the network is away" in unfetched[2]
+       and unfetched[5][0].startswith("evening step: " + why.replace("(a)", "(a, b, x)") + "; by hand: ") and unfetched[6].count(dj.NOTHING_TONIGHT) == 1,
+       f"evening: a build that could not be fetched, and no list starts without it: one line and one call ({unfetched[:2]}; {fetches}; {unfetched[5]})")
+
+    # a retake waits for a build that is not to be had: with another list the night measures, alone it does not
+    nb.retake(evening, f"android litert-lm m/x1 short-chat backend=gpu engine-build={CPU} file=x1.litertlm")
+    beside, alone = fails(0), fails(0, week_state=lambda *a, **k: (True, "done"))
+    nb.retake(evening)
+    ok(not beside[5] and not beside[6] and len(alone[5]) == 1 and f"side build not on the phone as android/engine-pins.json has it: litert-lm/{CPU} (retake)"
+       in alone[5][0] and alone[6].count(dj.NOTHING_TONIGHT) == 1,
+       f"evening: a retake without its build is the night's only run: said and called; beside a list that starts it is not ({beside[5]}; {alone[5]})")
+    for f in (nb.a, nb.b, nb.x):
+        os.replace(f + ".whole", f)
+    names(nb.x)
+
+    # the only list's model file has no copy on this computer: at night the run is held back, so nothing starts
+    lost = nb.hub.pop(("m/x1", "x1.litertlm"))
+    x_only = [dj.Part(nb.x, 2.0, "x", dj.EXTRA)]
+    uncopied, others = fails(0, plan=x_only), fails(0)
+    nb.hub[("m/x1", "x1.litertlm")] = lost
+    ok(uncopied[1] == [] and len(uncopied[5]) == 1 and "model files this computer has no copy of: m_x1_x1.litertlm (x); by hand: " in uncopied[5][0]
+       and uncopied[6].count(dj.NOTHING_TONIGHT) == 1 and not others[5] and not others[6],
+       f"evening: a list whose model file is not on this computer cannot start: said and called when it is the night's only one ({uncopied[5]}; {others[5]})")
+
+    # adb does not list the phone as the step begins: for a moment, for a while, all evening
+    def unseen(minutes):
+        return fails(0, android_state=lambda s: None if nb.clock.at < evening + datetime.timedelta(minutes=minutes) else "device")
+    short, long, whole = unseen(30), unseen(90), unseen(24 * 60)
+    looks = []
+
+    def blinks(serial):
+        # gone right behind the second look, before its files are read, back half an hour later
+        looks.append(serial)
+        nb.phone.readable = len(looks) != 2 and (nb.phone.readable or nb.clock.at >= evening + datetime.timedelta(minutes=30))
+        return "device" if nb.phone.readable or len(looks) == 2 else None
+    blink = fails(0, android_state=blinks)
+    said_state = fails(0, android_state=lambda s: None if nb.clock.at < evening + datetime.timedelta(hours=2) else "offline")
+    ok(len(said_state[5]) == 1 and said_state[6].count("Until 01:50") == 1, f"evening: adb's two words for a phone it does not have are one cause ({said_state[5]})")
+    turns = []
+
+    def flaps(serial):
+        """There at one look, away at the next."""
+        turns.append(serial)
+        return "device" if len(turns) % 2 == 0 or len(turns) == 1 else None
+    flap = fails(0, android_state=flaps, plan=[])
+    ok(flap[4] <= evening.replace(hour=2) + datetime.timedelta(days=1) and len(turns) < 1000, f"evening: a phone that comes and goes at every look ends with the step ({flap[4]:%H:%M}, {len(turns)} looks)")
+    ok(blink[:2] == (dj.EXIT_OK, [part, *A, *B, *X]) and not blink[5],
+       f"evening: a phone that goes before its files are read has not all it needs: the step waits and asks again ({blink[0]}; {blink[1]}; {blink[5]})")
+    ok(short[:2] == (dj.EXIT_OK, [part, *A, *B, *X]) and not short[5] and not short[6] and long[:2] == short[:2]
+       and len(long[5]) == 1 and "adb does not list it as ready" in long[5][0] and long[6].count("Until 01:50") == 1,
+       f"evening: a phone that adb does not list is waited for, a person is called at the second look ({short[1]}; {long[1]}; {long[5]})")
+    ok(whole[:2] == (dj.EXIT_DEVICE, []) and len(whole[5]) == 1 and whole[4] >= evening.replace(hour=1, minute=50) + datetime.timedelta(days=1),
+       f"evening: one that never comes ends the step with its window, one line and one call ({whole[0]}; {whole[5]}; {whole[4]:%H:%M})")
+    code, sent, said = step(fresh(), dry=True, android_state=lambda s: None)
+    ok(code == dj.EXIT_DEVICE and "nothing sent" in said and "looking again" not in said, "evening: a dry run waits for no phone")
 
     # --- a pending retake that launches one: the firing runs it first, so its build goes first of all
     nb.retake(evening, f"android litert-lm m/x1 short-chat backend=gpu engine-build={CPU} file=x1.litertlm")
@@ -8262,7 +8427,7 @@ def room_cases(tmp, dj):
        f"first; also for a run whose copies are all there and that lacks room for its caches "
        f"({ends['later'][:4]}; {ends['later, all there'][:4]})")
     # a run that no evening has room for is said to a person, one that waits for its turn is not
-    said = {}
+    said, nothing = {}, {}
     for what, free, on_it, done, plan in (("stuck", 9.0, (nb.a,), (nb.a,), [x, b]), ("its turn", 20.0, (), (), [x, b]),
                                           ("fits", 16.5, (nb.a,), (nb.a,), [b]),
                                           ("its own files", 9.0, (nb.a, nb.b), (nb.a,), [b])):
@@ -8270,6 +8435,7 @@ def room_cases(tmp, dj):
         nb.ledger.clear()
         nb.evening(evening, plan=plan, **sessions(*done))
         lines = [(r["device"], r["verdict"], r["reason"]) for r in nb.ledger]
+        nothing[what], lines = [r for r in lines if dj.NOTHING_TONIGHT in r[2]], [r for r in lines if dj.NOTHING_TONIGHT not in r[2]]
         with nb.on(night, **sessions(*done)):
             short = dj.evening_short(dj.night_list("nb"))
             state = dj.part_state(nb.schedule, "nb", nb.dev, argparse.Namespace(cells=None), {}, plan[-1],
@@ -8298,6 +8464,9 @@ def room_cases(tmp, dj):
        f"fits, gets none ({said})")
     ok(counts == ["1", "2", None] and dry_rows == [],
        f"evening: the line counts the evenings in a row without room, one evening once, a dry run none ({counts}; {dry_rows})")
+    ok([len(nothing[w]) for w in said] == [1, 0, 0, 0] and "no room on the phone (x, b); by hand" in nothing["stuck"][0][2],
+       f"evening: when the night's lists all lack the room, the night measures nothing, which is a line of its own; not when their files "
+       f"are there and the firing makes the room with copies that no list names ({nothing})")
     own = re.search(form, said["its own files"][0][0][2] if said["its own files"][0] else "")
     ok(own and own[2] == "10.4", f"evening: the copies of the run itself are not taken as gone ({said['its own files'][0]})")
     holding(16.5, nb.a)

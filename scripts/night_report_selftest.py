@@ -981,6 +981,36 @@ def public_files_cases(nr):
     ok("can be fetched" not in nr.render(w.facts(at(0)), [], {}, at(0)), "no answer of that time: nothing")
 
 
+def asked_programs_cases(nr):
+    """A program of this computer that is asked each morning: it ends with 1 and a line when a person has something to do, else it is silent."""
+    w, live = Week(nr, files=2), types.SimpleNamespace(given=None)
+
+    def says(*entries, limit=20):
+        w.write("ops/local-paths.json", json.dumps({"morning_asks": list(entries)}))
+        with mock.patch.object(nr, "ASK_S", limit):
+            return nr.ask_programs(live)()
+    due = {"name": "faster file", "command": "echo looking; echo 'Qwen3 4B: b.gguf replies 12 % faster, the weekly list has a.gguf'; exit 1", "step": "bash lines.sh"}
+    (f,), = [says(due)]
+    ok((f.id, f.person, f.what, f.step) == ("asks:faster file", True, "faster file: Qwen3 4B: b.gguf replies 12 % faster, the weekly list has a.gguf", f"cd {w.root} && bash lines.sh"), f"it ends with 1: its last line as it is, and the command ({f})")
+    again = says(dict(due, command=due["command"].replace("12 %", "13 %")))
+    state = nr.to_call([f], {}, at(0))[1]
+    ok(not nr.to_call(again, state, at(1))[0] and nr.to_call(says(dict(due, command=due["command"].replace("Qwen3 4B", "Gemma 4"))), state, at(1))[0], "another number is the same thing, another model is a new one")
+    ok(says(dict(due, step=""))[0].step.startswith("no command: look at /"), "without a step it says that there is none")
+    ok(not says({"name": "x", "command": "echo fine"}, {"name": "y", "command": "echo not yet; exit 2"}), "0 and 2: nothing")
+    ok([(x.person, x.what) for x in says({"name": "x", "command": "echo two things; echo; exit 1"})] == [(True, "x: two things")], "an empty line behind it is not what it said")
+    got = says({"name": "x", "command": "exit 1"}, {"name": "y", "command": f"{sys.executable} -c 'import no_such_module'"})
+    ok([(x.person, x.what) for x in got] == [(False, "x: not asked (exit 1: it said nothing)"), (False, "y: not asked (exit 1: ModuleNotFoundError: No module named 'no_such_module')")],
+       f"it ends with 1 and says nothing, or it is a program that breaks: a line, no call ({got})")
+    got = says({"name": "broken", "command": "echo no such file >&2; exit 127"}, {"name": "slow", "command": "sleep 300"}, limit=1)
+    ok([(x.person, x.what) for x in got] == [(False, "broken: not asked (exit 127: no such file)"), (False, "slow: not asked (no answer in 1 s)")], f"it breaks or hangs: a line, no call ({got})")
+    w.write("ops/local-paths.json", json.dumps({"morning_asks": [{"name": "x"}, "y", due]}))
+    n = len(nr.UNREAD)
+    ok([x.id for x in nr.ask_programs(live)()] == ["asks:faster file"] and len(nr.UNREAD) == n + 2, "an entry without its command is named, and the others count")
+    nr.UNREAD.clear()
+    w.given = {"asks": [list(f)]}
+    ok("asks:faster file" in w.calls(at(0)), "it stands in the sheet like any other")
+
+
 def switch_cases(nr):
     """What was measured and does not leave this computer looks like a good night: said first."""
     own, off = "ops/autopilot/switch.local.json", "would push bench 0a1b2c3d..4e5f6a7b (1 commit)"
@@ -1599,6 +1629,46 @@ def look():
     ok(got == {"again": ["not looked at: ValueError: no table"]}, f"one that breaks: its error ({got})")
     with mock.patch.multiple(nr, release_watch=mock.Mock(spec=[]), check_again=None):
         ok(nr.ask_upstream(nr.Probes())() == {"again": ["not looked at: this checkout has no scripts/check_again.py yet"]}, "a checkout without them: one line")
+
+
+def follow_cases(nr):
+    """What follows from another call: when it is called itself, and that nobody is said to have left it lying."""
+    F, day = nr.Finding, datetime.timedelta(days=1)
+    first, x = at(0), F("x", True, "the cause", "step", "x")
+    follows = lambda print_, *after: F("follow", True, "what follows", "step", print_, after=tuple((a,) for a in after))        # noqa: E731
+    calls, state = nr.to_call([x, follows("a", "x")], {}, first)
+    ok([c.id for c in calls] == ["x"] and state["follow"].get("by"), "what follows goes with its cause")
+    for print_, after, want in (("a", ("x", "y"), []), ("a; b", ("x",), []), ("a; b", ("x", "y"), ["follow"])):
+        ok([c.id for c in nr.to_call([x, follows(print_, *after)], state, first + day)[0]] == want,
+           f"the next day {'it grew' if ';' in print_ else 'it is the same'}, for {'a reason nobody was told of' if 'y' in after else 'the reason told'}: {'a call' if want else 'none'}")
+
+    # several releases off the lists, morning after morning
+    state, out = {}, []
+    for d in range(40):
+        calls, state = nr.to_call([F("several:versions", True, "2 versions, day {d}", "step", "several")], state, first + d * day)
+        out.append(len(calls))
+    ok(out == ([1] + [0] * 6) * 5 + [1] + [0] * 4, "several versions off the lists: one call in seven days, as long as there are several")
+
+    # a row the post kept back, of a release that is off that phone's lists
+    w = Week(nr, files=7)
+    w.night(0, "r1", words="ok; beside v9.9.9: 1 of 6 lines, exit 139 twice, left out from now on")
+    def row(tag, device="p1"):
+        return {"device": device, "what": f"litert-lm m/x short-chat at {tag} of r1", "kind": "row", "why": "crashed", "since": at(0, "05:40"), "next": "", "person": True, "step": "look", "then": ""}
+    with mock.patch.object(nr, "held_now", lambda *a, **k: ([row("v9.9.9"), row("v8.8.8"), row("v9.9.9", "p2")], [])):
+        got = [x.what for x in w.build(at(0))["findings"] if x.person and "short-chat at" in x.what]
+    ok(sum(x.count("at v9.9.9 of r1") for x in got) == 1 and any("v8.8.8" in x for x in got), f"a kept-back row of a release that is off that phone: nobody's step ({got})")
+
+    # what only follows is not taken up by nobody: it waits with its cause
+    w = Week(nr, files=7)
+    w.write("ops/local-paths.json", json.dumps({"morning_call": "cat > /dev/null"}))
+    seen = []
+    w.night(0, "r1")
+    for d in range(2):      # the second night has no firing: a call, and the list that has no night left goes with it
+        with mock.patch.object(nr, "standing", side_effect=nr.standing) as said:
+            w.main_run(at(d))
+        kept = json.load(open(w.saved("state.json"), encoding="utf-8"))
+        seen.append(({f.id for f in said.call_args.args[0] if f.person}, {i for i, x in kept.items() if x.get("by")}))
+    ok(any(by for _, by in seen) and all(not ids & by for ids, by in seen), f"what goes with another call is not counted as taken up by nobody ({seen})")
 
 
 def newer_cases(nr):
@@ -3165,6 +3235,21 @@ def join_cases(nr):
        and c["room:p1"].then.startswith("free 1.6 GB for r3 on p1") and c["room:p1"].step == f"no command: look at {w.root}/logs/dashboard-job/2026-03-04-p1-evening.log" and not starts(c, "person"), "two evenings in a row: a person, for that list alone")
     w.row("p1", at(2, "15:00"), at(2, "15:09"), "DEVICE", room.format(1), campaign="")
     ok(not [x for x in w.facts(at(3))["ran"] if "by hand" in x], "an evening step at another hour is known by its words")
+    # a phone on which nothing could start: the evening step's own line; a sitting after it takes it back
+    none = f"evening step: {nr.job.NOTHING_TONIGHT}: side build not on the phone as android/engine-pins.json has it: llama.cpp/b1 (r3, r4); by hand: x"
+    w.row("p1", at(3, "20:30"), at(3, "20:41"), "DEVICE", none, campaign="")
+    c = w.calls(at(4))
+    ok("nothing:p1" in c and "p1 measured nothing after the evening of" in c["nothing:p1"].what and "llama.cpp/b1 (r3, r4)" in c["nothing:p1"].what
+       and c["nothing:p1"].step.endswith("./bench dashboard-job auto --only p1 --evening-send --dry-run"), "nothing could start: a person, with the cause and the command")
+    ok(list(c).index("nothing:p1") < min([list(c).index(i) for i in c if i.split(":")[0] not in nr.URGENT[0] + nr.URGENT[1]] or [99]) and "nothing" in nr.URGENT[1],
+       f"and it stands among the first ({list(c)})")
+    w.row("p1", at(4, "02:00"), at(4, "02:00"), "DEVICE", "side build not on the phone for r3")
+    ok("nothing:p1" in w.calls(at(4)), "a firing that could not start takes nothing back")
+    w.row("p1", at(4, "05:30"), at(4, "07:30"), "ABORTED", "cut after 9 runs")
+    ok("nothing:p1" not in w.calls(at(4)), "a sitting that began to measure and was cut is not a night of nothing")
+    w.ledger.pop()
+    w.night(4, "r3", only="p1")
+    ok("nothing:p1" not in w.calls(at(4)), "a sitting ran after all: no finding")
     w.schedule.pop("evening_send")
     ok(not said(at(1)) and not said(at(1), "stopped"), "no evening step in the schedule: nothing about it")
 
@@ -4119,7 +4204,7 @@ def main():
         import night_report as nr
         assert nr.ROOT == tmp == nr.job.ROOT, (nr.ROOT, nr.job.ROOT)
         nr.load_sessions = (lambda real: lambda *a, **k: {n: Record(d) for n, d in real(*a, **k).items()})(nr.load_sessions)
-        cases = (week_cases, machine_cases, forecast_now_cases, for_now_case, firing_cases, gone_list_cases, cause_cases, main_cases, switch_cases, for_ever_cases, own_turn_cases, too_long_cases, shared_firing_cases, held_row_cases, versions_block_cases, upstream_cases, newer_cases, one_event_cases, standing_cases, no_room_cases, unread_cases, silent_cases, closing_cases, own_lists_cases, one_cause_cases, left_out_cases, new_lists_cases, missing_setup_cases, release_cases, release_watch_cases, untold_cases, program_cases, phone_cases, call_cases, sheet_cases, job_cases, second_firing_cases, cut_night_cases, guard_cases, unanswered_cases, under_way_cases, other_runs_cases, one_state_cases, join_cases, count_cases, besides_cases, typed_cases, cloud_cases, passed_cases, cut_list_cases, left_row_cases, failed_run_cases, young_cut_cases, record_name_cases)
+        cases = (week_cases, machine_cases, forecast_now_cases, for_now_case, beside_cases, held_repeat_cases, firing_cases, gone_list_cases, cause_cases, main_cases, page_off_cases, public_files_cases, asked_programs_cases, switch_cases, for_ever_cases, own_turn_cases, too_long_cases, shared_firing_cases, held_row_cases, later_post_cases, versions_block_cases, upstream_cases, follow_cases, newer_cases, one_event_cases, standing_cases, no_room_cases, unread_cases, silent_cases, closing_cases, own_lists_cases, one_cause_cases, left_out_cases, new_lists_cases, missing_setup_cases, release_cases, release_watch_cases, untold_cases, program_cases, phone_cases, call_cases, sheet_cases, job_cases, second_firing_cases, cut_night_cases, clone_cases, guard_cases, unanswered_cases, under_way_cases, other_runs_cases, one_state_cases, join_cases, count_cases, besides_cases, typed_cases, cloud_cases, stands_once_cases, passed_cases, cut_list_cases, left_row_cases, failed_run_cases, young_cut_cases, record_name_cases)
         for case in [c for c in cases if c.__name__ in sys.argv[1:] or not sys.argv[1:]]:
             print(f"-- {case.__name__}")
             case(nr)

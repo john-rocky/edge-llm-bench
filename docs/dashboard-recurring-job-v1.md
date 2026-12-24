@@ -1721,8 +1721,20 @@ that firing, one sitting each, counted as the firing counts them.
   retake's never.
 - When a sitting by hand has the phone as the step begins, the step looks again
   every `busy_poll_minutes` until its end.
+- When adb does not list the phone, as the step begins or while it sends, the
+  step looks again every `busy_poll_minutes` until its end and then goes on.
 - It sends one file, or one side build, per turn in the phone's line and gives
   the phone back in between, so short phone checks can get in.
+- A side build whose send fails is sent again at once, and a third time
+  `busy_poll_minutes` after everything else is over. A model file has its second
+  send only when the connection to the phone broke.
+- When the coming night would measure nothing on the phone (adb does not list it,
+  or none of the night's runs could start: a side build or a model file that is
+  not there, no room; asked as the firing asks it at its start), the step
+  writes a DEVICE line into the ledger, "nothing would start on the phone
+  tonight" and the cause, and calls a person at once with the command of
+  `morning_call` (`ops/local-paths.json`). The morning report has it among
+  the first findings, unless a sitting ran on the phone after all.
 - What to send is decided with the phone held, from the files and the free
   space as they are then. The floor is held against everything this part and
   the parts before it still add, their caches included.
