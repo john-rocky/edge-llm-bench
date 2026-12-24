@@ -195,7 +195,8 @@ class Case(unittest.TestCase):
         at = datetime.datetime(2026, 12, 23, 10, 15, 0)
         caches = set()
         for launch in plan.job["launches"]:
-            for run in range(1, launch["runs"] + 1):
+            start = launch.get("firstRun", 1)
+            for run in range(start, start + launch["runs"]):
                 meta = {
                     "exitCode": 0, "timedOut": False, "start": at.strftime("%Y-%m-%dT%H:%M:%S") + ".5000000+09:00",
                     "elapsedSeconds": 10.25, "peakWorkingSetBytes": 1000 * 2**20 + run * 2**20,
@@ -262,9 +263,59 @@ class Planning(Case):
             # three runs that count, and one before them where a run builds caches
             self.assertEqual((row.arm, row.runs, row.task), (arms[i % 6], 3 if row.arm == "llama.cpp" else 4, TASK))
             self.assertEqual((row.regime, row.ctx), ("warm", 2048) if row.runtime == "litert-lm" else ("cold", 0))
-            # one count for LiteRT-LM and two for llama.cpp, the same in every CPU row, none elsewhere
-            self.assertEqual((row.threads, row.threads_prompt, row.cpu_threads),
-                             {"litert-lm-cpu": (4, 0, 0), "llama.cpp": (16, 16, 0)}.get(row.arm, (0, 0, 0)))
+            # Qwen3 4B still runs on the local build, with four explicit threads.
+            local = row.arm == "litert-lm-cpu" and not row.package
+            self.assertEqual((row.threads, row.threads_prompt, row.cpu_threads), (4 if local else 0, 0, 0))
+            self.assertEqual(row.passes, 4 if row.package or row.arm == "llama.cpp" else 0)
+
+    def test_weekly_files_and_commands(self):
+        import bench_common
+        import measured_files
+        import windows_week as ww
+        files = measured_files.load_record()
+        cpu = {}
+        for path, size in ((LIST, 30), (LIST.with_name("dashboard-windows-v1.cells"), 31)):
+            self.assertEqual(validate_cells.validate_file(str(path))[0], [])
+            week = ww.Week({}, "fixture", {}, None)
+            state = dict(id="week", llama_tag=rwm.default_llama_tag(), text_passes=ww.TEXT_PASSES)
+            plan = week.plan_of(path, state)
+            self.assertEqual(len([r for r in plan.rows if not r.beside]), size)
+            for row in plan.rows:
+                f = ww.model_file(row.model_id, row.file_opt)
+                org, repo, *path_parts = row.model_id.split("/")
+                pin = files[org + "/" + repo, "/".join([*path_parts, row.file_opt])]
+                for key in ("bytes", "sha256", "revision"):
+                    self.assertEqual(f[key], pin[key], row.file_opt)
+                if row.runtime == "llama.cpp":
+                    self.assertEqual(bench_common.artifact_entry(row.arm, row.model_id, "windows", row.file_opt)["bytes"], f["bytes"])
+                    self.assertEqual(row.runs, 4 if row.backend else 3)
+                    keep = row.two_launch and not row.backend and any(x in row.model_id for x in ("1.7B", "Qwen3-4B", "E4B"))
+                    suffix = "Q4_K_M" if keep else "qat-UD-Q4_K_XL" if "gemma" in row.model_id else (
+                        "Q4_0" if "0.6B" in row.model_id else "Q4_0-pure")
+                    self.assertTrue(row.file_opt.endswith(suffix + ".gguf"))
+                elif row.backend == "cpu":
+                    if "Qwen3-4B" not in row.model_id:
+                        self.assertTrue(row.package)
+                    if "Qwen3-1.7B" in row.model_id:
+                        self.assertEqual(row.file_opt, "Qwen3_1.7B.litertlm")
+                    self.assertEqual((row.ctx, row.runs), (2048, 4))
+                    self.assertEqual(cpu.setdefault(row.model_id, row.package), row.package)
+                else:
+                    self.assertFalse(row.package)
+                if row.package or row.arm == "llama.cpp":
+                    self.assertEqual(plan.passes_for(row), 4)
+                    for launch in (x for x in plan.job["launches"] if x["stem"] == row.stem):
+                        args = launch["args"]
+                        if row.package:
+                            self.assertIn("--threads=default", args)
+                            self.assertEqual(args[args.index("--passes") + 1], "4")
+                        elif row.native:
+                            self.assertEqual(args[args.index("-r") + 1], "4")
+                            self.assertNotIn("-t", args)
+                        else:
+                            self.assertEqual(launch["passes"], 4)
+        with self.assertRaises(ValueError):
+            validate_cells.parse_line(SIX.strip().splitlines()[0] + " passes=3")
 
     def test_launches(self):
         plan = self.plan()
@@ -868,7 +919,10 @@ class Records(Case):
         import windows_week as ww
         path, head = self.tmp / "winpc-cpu-threads.json", '{"schema":"windows-cpu-threads.v1"'
         both = {"litert-lm": {"threads": 8}, "llama.cpp": {"threads": 8, "threads-prompt": 16}}
-        rows = [line for line in LIST.read_text(encoding="utf-8").splitlines() if line.startswith("windows ")]
+        # A list that opts into thread overrides. The weekly package rows use the defaults.
+        rows = [line + (" threads=4" if "backend=cpu" in line else " threads=16 threads-prompt=16" if "backend=" not in line else "")
+                for line in SIX.strip().splitlines()]
+        original = rwm.load_rows([self.cells("\n".join(rows))])
         self.assertEqual(ww.cpu_threads(path), ({}, "CPU threads: the rows' own numbers (no winpc-cpu-threads.json)"))
         for text, want, words in (
                 (head + ',"litert-lm":8,"llama.cpp":{"prompt":16,"reply":8}}', both,
@@ -888,7 +942,7 @@ class Records(Case):
             self.assertEqual(got, want, text)
             self.assertIn(words, said)
             sent = [ww.with_threads(row, got) for row in rows]
-            for row, new in zip(rwm.load_rows([LIST]), rwm.load_rows([self.cells("\n".join(sent))])):
+            for row, new in zip(original, rwm.load_rows([self.cells("\n".join(sent))])):
                 own = {"litert-lm-cpu": ("litert-lm", (4, 4)), "llama.cpp": ("llama.cpp", (16, 16))}.get(row.arm, ("", (0, 0)))
                 other = want.get(own[0])
                 asked = (other.get("threads-prompt", other["threads"]), other["threads"]) if other else own[1]
@@ -1635,7 +1689,7 @@ class PackageRows(Case):
         return rwm.plan_job([self.cells("\n".join(lines) + "\n")], "c", self.pins, rwm.parse_model_specs(specs), llama_tag="b13368",
                             passes=passes, native_passes=native_passes)
 
-    def package_records(self, plan, name: str, older: str | None = None, states=(), **console) -> tuple:
+    def package_records(self, plan, name: str, older: str | None = None, states=(), stamp=rwm.HARNESS_STAMP, **console) -> tuple:
         """The logs of a plan as the host leaves them, and their records. older: the folder the package ran from, when it was another."""
         campaign, starts = self.tmp / "raw" / name, []
 
@@ -1645,7 +1699,12 @@ class PackageRows(Case):
             # run_job.ps1 writes the program without its folder there, and the whole path into job.log
             meta["command"] = "python.exe " + said.split("python.exe ", 1)[1] if "python.exe " in said else said
             if launch["tool"].startswith("google-"):
-                text = package_console(launch, **console)
+                settings = dict(console)
+                if launch["tool"] != PACKAGE_PIN["folder"] and not launch.get("gpuPreference"):
+                    pin = next(p for p in plan.packages.values() if p["folder"] == launch["tool"])
+                    settings.setdefault("head", dict(wheel=[dict(name=pin["artifact"], sha256=pin["sha256"])],
+                                                     library=dict(name=pin["library"], sha256=pin["library_sha256"])))
+                text = package_console(launch, **settings)
                 if "--cache-dir" in launch["args"]:
                     path = r"C:\job\weights\file_1_2.xnnpack_cache"
                     state = states[run - 1] if states else "loaded"
@@ -1660,7 +1719,7 @@ class PackageRows(Case):
         self.host_run(plan, campaign / "host-logs" / "inv", on_host)
         (campaign / "host-logs" / "inv" / "job.log").write_text("\n".join(starts) + "\n", encoding="utf-8")
         with contextlib.redirect_stdout(io.StringIO()) as said:
-            clean, total = rwm.write_records(plan, campaign, "inv", litert_label=LITERT_LABEL, pins=self.pins, litert_pins=LITERT_PINS)
+            clean, total = rwm.write_records(plan, campaign, "inv", litert_label=LITERT_LABEL, pins=self.pins, litert_pins=LITERT_PINS, stamp=stamp)
         self.said, self.campaign = said.getvalue(), campaign
         return clean, total, {path.stem: [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()] for path in campaign.glob("*.jsonl")}
 
@@ -1833,7 +1892,36 @@ Stop-Lists
             self.assertIn("Refusing a link", run())
             self.assertEqual((cache / name).read_bytes(), b"outside")
 
-    def test_week_checks_the_wheel_and_reserves_one_file_across_tasks(self):
+    def test_release_wheels_keep_separate_weights_and_records(self):
+        tag = "v9.0.0"
+        other = dict(PACKAGE_PIN, label=tag, tag=tag, engine_version=tag, folder="google-9.0.0",
+                     artifact="other.whl", sha256="d" * 64, library_sha256="e" * 64)
+        pins = self.tmp / "pins.json"
+        doc = json.loads(rwm.PINS_PATH.read_text())
+        doc["litert-lm-package"][tag] = other
+        pins.write_text(json.dumps(doc))
+        for i, line in enumerate((self.CPU + " engine=package", self.CHAT)):
+            row = line.replace("runs=3", "runs=4") + " passes=4"
+            with patch.object(rwm, "PINS_PATH", pins):
+                plan = self.package_plan(row, f"{row} beside={tag}", passes=5, native_passes=5)
+            self.assertEqual(len({w["folder"] for w in plan.job["cpuWeights"]}), 2)
+            self.assertEqual([x["tool"] for x in plan.job["launches"]], [PACKAGE_PIN["folder"], other["folder"],
+                                                                        other["folder"], PACKAGE_PIN["folder"]] * 2)
+            self.assertEqual(len(plan.job["models"]), 1)
+            with patch.object(ex, "host_mismatch", return_value=[]) as check, patch.object(ex, "scp_up"):
+                ex.check_package(plan)
+                self.assertEqual(check.call_count, 2)
+            clean, total, found = self.package_records(plan, f"pair{i}", states=("built", "loaded", "loaded", "loaded"), stamp=rwm.WEEK_STAMP)
+            self.assertEqual((clean, total), (6, 6), self.said)
+            for side in plan.rows:
+                records = found[side.stem]
+                self.assertEqual(len(records), 3 if side.native else 12)
+                self.assertEqual({r["engineVersion"] for r in records}, {side.beside or PACKAGE_PIN["label"]})
+                self.assertEqual({r["conditions"]["engineCache"]["xnnpackWeightCache"] for r in records}, {"loaded"})
+        with self.assertRaisesRegex(ValueError, "no litert-lm-package"):
+            self.package_plan(self.CHAT + " beside=v9.9.9")
+
+    def test_week_checks_the_wheel_and_reserves_each_tasks_weights(self):
         import windows_week as ww
         cells = self.cells(self.CPU + " engine=package\n" + self.CHAT)
         with patch.object(ww.dj, "LOG_DIR", self.tmp), patch.object(ww.dj, "log"):
@@ -1848,7 +1936,11 @@ Stop-Lists
         self.assertEqual(engine["scripts"], [rwm.windows_package.SCRIPT, "engine_settings.py", "litertlm_timing.py"])
         for script in engine["scripts"]:
             self.assertTrue((folder / script).is_file())
-        self.assertEqual(doc["parts"][0]["weightBytes"], doc["models"][0]["bytes"])
+        self.assertEqual(engine["wheel"], dict(name=PACKAGE_PIN["artifact"], url=PACKAGE_PIN["url"],
+                                               bytes=PACKAGE_PIN["size"], sha256=PACKAGE_PIN["sha256"]))
+        self.assertEqual(doc["parts"][0]["weightBytes"], 2 * doc["models"][0]["bytes"])
+        job = json.loads((folder / "jobs/list/job.json").read_text())
+        self.assertEqual(len({w["folder"] for w in job["cpuWeights"]}), 2)
         self.assertIn("-MinFreeDiskGiB", doc["parts"][0]["options"])
         for name in ("cpu_weights.py", "package_cache.ps1"):
             self.assertTrue((folder / "jobs/list" / name).is_file())

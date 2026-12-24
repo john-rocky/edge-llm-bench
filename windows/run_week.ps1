@@ -268,9 +268,7 @@ function Get-WrongFiles([string]$Dir, $Files) {
     }
 }
 
-# One file from its address to $To, there only once its size and sha256 are the registered ones.
-function Get-Download($File, [string]$To) {
-    $ErrorActionPreference = "Continue"
+function Test-FreeSpace([string]$To, [long]$Bytes) {
     $drive = [IO.Path]::GetPathRoot($To)
     $free = (New-Object IO.DriveInfo($drive)).AvailableFreeSpace
     $reserve = [double]$week.minFreeDiskGiB * 1GB
@@ -278,7 +276,13 @@ function Get-Download($File, [string]$To) {
         # Lists run one at a time and release their weights between lists.
         $reserve += [int64]($week.parts | Measure-Object -Property weightBytes -Maximum).Maximum
     }
-    if ($free - $File.bytes -lt $reserve) { throw "$(Split-Path $To -Leaf) not fetched: the disk has $free bytes free, $reserve stay" }
+    if ($free - $Bytes -lt $reserve) { throw "$(Split-Path $To -Leaf) not fetched: the disk has $free bytes free, $reserve stay" }
+}
+
+# One file from its address to $To, there only once its size and sha256 are the registered ones.
+function Get-Download($File, [string]$To) {
+    $ErrorActionPreference = "Continue"
+    Test-FreeSpace $To $File.bytes
     $limit = @()
     $speed = 300000
     if ($week.maxDownloadMBps -gt 0) {
@@ -300,14 +304,52 @@ function Get-Download($File, [string]$To) {
     Move-Item -LiteralPath "$To.part" -Destination $To -Force
 }
 
+# Leave a working install alone. A missing or damaged unpack can be restored from the verified wheel.
+function Install-Wheel($Engine, [string]$Dir, $Wrong) {
+    $wheel = $Engine.wheel
+    $path = Join-Path $Dir $wheel.name
+    $null = New-Item -ItemType Directory -Force $Dir
+    if ($wheel.name -in $Wrong) {
+        Get-Download $wheel $path
+        Say "$($wheel.name): fetched"
+    }
+    if ($Wrong.Count) {
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        $zip = [IO.Compression.ZipFile]::OpenRead($path)
+        try { Test-FreeSpace $path ($zip.Entries | Measure-Object -Property Length -Sum).Sum }
+        finally { $zip.Dispose() }
+        $stage = Join-Path $Dir "package.new"
+        if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
+        try {
+            [IO.Compression.ZipFile]::ExtractToDirectory($path, $stage)
+            foreach ($file in $Engine.files.PSObject.Properties) {
+                if ($file.Name -eq $wheel.name) { continue }
+                $dll = Join-Path $stage $file.Name.Substring("package\".Length)
+                if ((Get-FileHash -Algorithm SHA256 -LiteralPath $dll).Hash -ne $file.Value) { throw "Wrong library in $path" }
+            }
+            $package = Join-Path $Dir "package"
+            if (Test-Path -LiteralPath $package) { Remove-Item -LiteralPath $package -Recurse -Force }
+            Move-Item -LiteralPath $stage -Destination $package
+        } finally {
+            if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
+        }
+    }
+    $py = Join-Path $Dir "py"
+    if (-not (Test-Path -LiteralPath (Join-Path $py "python.exe") -PathType Leaf)) {
+        $python = Join-Path $Engine.pythonHome "python.exe"
+        if (-not (Test-Path -LiteralPath $python -PathType Leaf)) { throw "Missing $python for $path" }
+        $kind = if ($env:OS -eq "Windows_NT") { "Junction" } else { "SymbolicLink" }
+        $null = New-Item -ItemType $kind -Path $py -Target $Engine.pythonHome
+    }
+    foreach ($script in $Engine.scripts) { Copy-Item -LiteralPath (Join-Path $WeekDir $script) -Destination $Dir -Force }
+}
+
 # The engine's dir as the registry names it: left as it is when it is that, else fetched whole beside it, then exchanged.
 function Install-Engine($Engine) {
     $dir = Join-Path $week.engineDir $Engine.dir
     $wrong = @(Get-WrongFiles $dir $Engine.files)
-    if (-not $wrong.Count) {
-        foreach ($script in $Engine.scripts) { Copy-Item -LiteralPath (Join-Path $WeekDir $script) -Destination $dir -Force }
-        return
-    }
+    if ($Engine.wheel) { Install-Wheel $Engine $dir $wrong; return }
+    if (-not $wrong.Count) { return }
     if (-not @($Engine.zips).Count) { throw "engines\$($Engine.dir) is not the registered build ($($wrong -join ', ')), and it is built, not fetched" }
     $new = "$dir.new"
     if (Test-Path -LiteralPath $new) { Remove-Item -LiteralPath $new -Recurse -Force }
@@ -340,6 +382,16 @@ function Install-Model($Model) {
         $sha = (Get-FileHash -Algorithm SHA256 -LiteralPath $path).Hash.ToLower()
         if ($sha -eq $Model.sha256) { return $sha }
         Say "$($Model.name) has the registered size and another sha256, $sha"
+    }
+    $null = [IO.Directory]::CreateDirectory($week.modelDir)
+    # A previous list may have used another name for the same bytes.
+    foreach ($other in Get-ChildItem -LiteralPath $week.modelDir -File) {
+        if ($other.Length -ne [int64]$Model.bytes -or $other.FullName -eq $path) { continue }
+        if ((Get-FileHash -Algorithm SHA256 -LiteralPath $other.FullName).Hash -eq $Model.sha256) {
+            Test-FreeSpace $path $Model.bytes
+            Copy-Item -LiteralPath $other.FullName -Destination $path -Force
+            return $Model.sha256
+        }
     }
     if (-not $Model.url) { throw "$($Model.name) as registered is not on this host, and no address is registered" }
     Get-Download $Model $path

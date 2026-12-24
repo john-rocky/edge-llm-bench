@@ -248,16 +248,14 @@ def check_litert_build(plan: rwm.Plan, label: str, runner=subprocess.run) -> Non
 def check_package(plan: rwm.Plan) -> None:
     """Refuses, before anything runs, engine=package rows whose package is not the pinned one on the host, and puts this repository's
     script beside it (windows/README.md, Google's package)."""
-    if not any(row.package for row in plan.rows):
-        return
-    pin = plan.package
-    folder = f"{root()}\\engines\\{pin['folder']}"
-    bad = host_mismatch(folder, rwm.windows_package.files(pin))
-    if bad:
-        raise RuntimeError(f"{folder} does not hold {pin['label']} of Google's package ({', '.join(bad)} differ or are missing): unpack the "
-                           "wheel of windows/engine-pins.json there (windows/README.md, Google's package)")
-    for script in rwm.windows_package.WORKER_FILES:
-        scp_up(script, f"{folder}\\{script.name}")
+    for pin in plan.packages.values():
+        folder = f"{root()}\\engines\\{pin['folder']}"
+        bad = host_mismatch(folder, rwm.windows_package.files(pin))
+        if bad:
+            raise RuntimeError(f"{folder} does not hold {pin['label']} of Google's package ({', '.join(bad)} differ or are missing): unpack the "
+                               "wheel of windows/engine-pins.json there (windows/README.md, Google's package)")
+        for script in rwm.windows_package.WORKER_FILES:
+            scp_up(script, f"{folder}\\{script.name}")
 
 
 def openvino_dir(label: str) -> str:

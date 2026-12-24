@@ -42,7 +42,7 @@ from render_dashboard import arm_of
 import side_build_fetch
 from validate_cells import (BESIDE_TAG, ENDURANCE_TASK, MAC_BESIDE_PROGRAMS, beside_builds, cell_key, is_release, mac_pair_errors,
                             parse_exclude_on, parse_line)
-from run_windows_matrix import LLAMA_FLAVOR, native_counts
+from run_windows_matrix import LLAMA_FLAVOR, native_counts, windows_package
 
 ROOT = Path(__file__).resolve().parents[1]
 RUNTIMES = {
@@ -368,8 +368,10 @@ def mac_program_options(root, name, runtime, model, task, opts, version, lock):
     return {"beside": version}, None
 
 
-def windows_program(registry, runtime, backend, tag):
+def windows_program(registry, runtime, backend, tag, engine=None):
     """The entry of windows/engine-pins.json that a Windows row of this backend runs at this release, or None."""
+    if engine == "package":
+        return registry.get("litert-lm-package", {}).get(tag)
     entries = registry.get(runtime, {})
     return entries.get(tag) if runtime == "litert-lm" else next(
         (e for e in entries.values() if (e.get("tag"), e.get("flavor")) == (tag, LLAMA_FLAVOR.get(backend or ""))), None)
@@ -448,10 +450,16 @@ def twin_options(platform, runtime, model, task, opts, version, android, beside,
     if "beside" in opts:
         return None, "already a beside line"
     if platform == "windows" and windows is not None:
-        pin = windows.get("windows_pins", {}).get(runtime)
+        pin = windows.get("windows_pins", {}).get("litert-lm-package" if opts.get("engine") == "package" else runtime)
         if pin and at_least(runtime, pin, version):
             return None, f"Windows already runs {pin} (windows_pins in windows/engine-pins.json)"
-        entry = windows_program(windows, runtime, opts.get("backend"), version)
+        entry = windows_program(windows, runtime, opts.get("backend"), version, opts.get("engine"))
+        if opts.get("engine") == "package":
+            current = windows_program(windows, runtime, opts.get("backend"), pin, "package")
+            if not windows_package.ready(current, pin, opts) or not windows_package.ready(entry, version, opts):
+                return None, f"no checked pair of Windows packages for {opts.get('file')} at {pin} and {version} in windows/engine-pins.json"
+            if current["folder"] == entry["folder"] or current["sha256"] == entry["sha256"]:
+                return None, f"Windows packages {pin} and {version} need different wheels and folders"
         if entry is None:
             return None, f"no Windows program of {version} for backend {opts.get('backend') or 'cpu'} in windows/engine-pins.json"
         if opts.get("backend") == "npu" and not entry.get("openvino_dir"):
@@ -709,7 +717,7 @@ def queue_twins(root, runtime, version, pinned, day, logs, lengths=None, out_on=
                     and (on is None or key in (on.get("android") or models))} if platform == "android" else ()
             options, reason = twin_options(platform, runtime, model, task, opts, version, android, beside, lock,
                                            [models[key] for key in sorted(runs)], linux, windows if mornings else None)
-            if platform == "windows" and not mornings and windows_program(windows, runtime, opts.get("backend"), version):
+            if platform == "windows" and not mornings and windows_program(windows, runtime, opts.get("backend"), version, opts.get("engine")):
                 reason = "the Windows PC's release mornings are off, and its weekday has no time for a second release (ops/dashboard-v1/schedule.json)"
             program = platform == "mac" and RUNTIMES[runtime] in MAC_BESIDE_PROGRAMS
             if options and program:

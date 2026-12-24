@@ -961,6 +961,27 @@ class TwinTest(test_linux_week.Quiet):
         self.assertEqual(step("llama.cpp", "b2"), ([f"{rows[0]} beside=b2"], {"no Windows program of b2 for backend gpu in windows/engine-pins.json": 1}))
         self.assertEqual(step("litert-lm", "v1.2.0")[0], [f"{rows[2]} beside=v1.2.0"])
         self.assertEqual(step("litert-lm", "v1.1.0"), ([], {"the v1.1.0 entry in windows/engine-pins.json names no OpenVINO runtime (openvino_dir)": 1}))
+        cpu = "windows litert-lm org/a short-chat backend=cpu engine=package file=a.litertlm context-tokens=2048 runs=4 passes=4"
+        rows.append(cpu)
+        self.assertEqual(step("litert-lm", "v1.2.0")[0], [f"{rows[2]} beside=v1.2.0"])
+        pins["windows_pins"]["litert-lm-package"] = "v1.1.0"
+        def wheel(tag, digit):
+            return dict(tag=tag, engine_version=tag, sha256=digit * 64, library_sha256="b" * 64,
+                        artifact=f"{tag}.whl", folder=tag, url=f"https://example.invalid/{tag}.whl", size=123,
+                        library="litert-lm.dll", default_threads=4, ynnpack_by_file={"a.litertlm": False})
+        pins["litert-lm-package"] = {"v1.1.0": wheel("v1.1.0", "1"), "v1.3.0": wheel("v1.3.0", "1")}
+        self.assertEqual(step("litert-lm", "v1.3.0")[0], [])
+        fresh = pins["litert-lm-package"]["v1.3.0"] = wheel("v1.3.0", "3")
+        del fresh["url"]
+        self.assertEqual(step("litert-lm", "v1.3.0")[0], [])
+        fresh["url"] = "https://example.invalid/v1.3.0.whl"
+        fresh["ynnpack_by_file"].clear()
+        self.assertEqual(step("litert-lm", "v1.3.0")[0], [])
+        fresh["ynnpack_by_file"]["a.litertlm"] = False
+        self.assertEqual(step("litert-lm", "v1.3.0")[0], [f"{cpu} beside=v1.3.0"])
+        pins["windows_pins"]["litert-lm"] = "v1.3.0"
+        self.assertEqual(step("litert-lm", "v1.3.0")[0], [f"{cpu} beside=v1.3.0"])
+        rows.pop()
         # with the mornings off the program on record makes no line: the lines of the other platforms go their way as before
         machine["release_mornings"]["on"] = False
         old = "no beside= support on this platform's runner; this line gets the new release with the pin move"

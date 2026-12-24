@@ -160,6 +160,11 @@ def lacks_release(row, llama_tag):
     llama.cpp entry that does not name the llama-server a text row runs."""
     _, rt, _, task, opts = rwm.validate_cells.parse_line(row)
     beside = opts.get("beside")
+    if opts.get("engine") == "package":
+        pin = rwm.windows_package.pinned(beside or "", pins_path=rwm.PINS_PATH)
+        if not rwm.windows_package.ready(pin, pin.get("label"), opts):
+            return f"windows/engine-pins.json has no package for {beside or 'the pin'} and {opts.get('file')}"
+        return ""
     if rt == "litert-lm":
         return "" if not beside or beside in rwm.load_litert_pins() else f"windows/engine-pins.json has no {rt} {beside}"
     want = (beside or llama_tag, rwm.LLAMA_FLAVOR.get(opts.get("backend", "")))
@@ -174,7 +179,7 @@ def lacks_release(row, llama_tag):
 def kept_as(row, passes=TEXT_PASSES):
     """The name a row's time is kept under: the pinned row's, and behind a llama-server row the passes of its launches, because
     the times without them are llama-cli's."""
-    return (row.stem.replace(f"__beside{row.beside}", "") if row.beside else row.stem) + (rwm.pass_stamp(row, passes) if row.server else "")
+    return (row.stem.replace(f"__beside{row.beside}", "") if row.beside else row.stem) + (rwm.pass_stamp(row, row.passes or passes) if row.server else "")
 
 
 def releases_of(rows):
@@ -182,7 +187,7 @@ def releases_of(rows):
     pins, found = read_json(rwm.PINS_PATH).get("windows_pins") or {}, {}
     for row in rows:
         _, rt, _, _, opts = rwm.validate_cells.parse_line(row)
-        tag = opts.get("beside") or pins.get(rt)
+        tag = opts.get("beside") or pins.get("litert-lm-package" if opts.get("engine") == "package" else rt)
         if tag and "exclude" not in opts and not lacks_release(row if opts.get("beside") else f"{row} beside={tag}", pins.get("llama.cpp")):
             found.setdefault(rt, set()).add(tag)
     return {rt: sorted(tags) for rt, tags in found.items()}
@@ -194,7 +199,7 @@ def by_release(rows):
     for row in rows:
         _, rt, mid, task, opts = rwm.validate_cells.parse_line(row)
         same = (rt, mid, task, *sorted((k, v) for k, v in opts.items() if k not in ("beside", "runs")))
-        groups.setdefault(same, {})[row] = rt, opts.get("beside") or pins.get(rt)
+        groups.setdefault(same, {})[row] = rt, opts.get("beside") or pins.get("litert-lm-package" if opts.get("engine") == "package" else rt)
     return list(groups.values())
 
 
@@ -216,7 +221,7 @@ def with_pairs(left, rows):
 
 def of_models(row, names):
     """Whether a row's model is one of these: "gemma-4-E2B-it" is in its LiteRT-LM and in its GGUF repository."""
-    name = rwm.validate_cells.parse_line(row)[2].split("/")[1]
+    name = rwm.validate_cells.parse_line(row)[2].split("/")[-1]
     return any(name == n or name.startswith(n + "-") for n in names)
 
 
@@ -337,8 +342,9 @@ def give_hold(path, text):
 # ---------------------------------------------------------------- one device's week
 
 def passes_of(row, text=TEXT_PASSES):
-    """How often one launch of a row does its task in its process: `text` times for a text row; with forced token counts as often
-    as LiteRT-LM's --num_iterations says, else once (llama-bench's repeats never changed)."""
+    """A row can name its pass count. Older timings count a fixed set of llama-bench repeats as one."""
+    if row.passes:
+        return row.passes
     if not row.native:
         return text
     words = rwm.lab_args(row, "m", None) if row.runtime == "litert-lm" else []
@@ -606,7 +612,8 @@ class Week:
             f = model_file(row.model_id, row.file_opt)
             specs.append(f"{row.runtime}:{row.model_id}={f['file']}:{f['bytes']}")
         return rwm.plan_job([cells], state["id"], rwm.load_pins(), rwm.parse_model_specs(specs), run_timeout_s=RUN_TIMEOUT,
-                            llama_tag=state["llama_tag"], passes=state.get("text_passes", rwm.TEXT_PASSES))
+                            llama_tag=state["llama_tag"], package_label=state.get("package_label", ""), private_weights=True,
+                            passes=state.get("text_passes", rwm.TEXT_PASSES))
 
     def compose(self, state, facts, start_by, stop_at):
         """The week's folder on this host (LOG_DIR/<key>-weeks/<id>), as the PC gets it."""
@@ -650,15 +657,19 @@ class Week:
             ex.write_job(plan, job_dir, state["litert_label"])
             for row in plan.rows:
                 f = model_file(row.model_id, row.file_opt)
+                org, repo, *path = f["repo"].split("/")
+                remote = "/".join([*path, f["file"]])
                 models[f["file"]] = {"name": f["file"], "bytes": f["bytes"], "sha256": f["sha256"],
-                                     "url": f"https://huggingface.co/{f['repo']}/resolve/main/{f['file']}"}
+                                     "url": f"https://huggingface.co/{org}/{repo}/resolve/{f['revision']}/{remote}"}
                 if row.package:
-                    pin = plan.package
+                    pin = plan.packages[row.beside]
                     tool = pin["folder"] + ("\\pyreal" if row.adapter else "")
                     if tool not in engines:
                         scripts = rwm.windows_package.WORKER_FILES
                         engines[tool] = dict(tool=tool, dir=pin["folder"], files=rwm.windows_package.files(pin),
-                                             scripts=[p.name for p in scripts], zips=[])
+                                             scripts=[p.name for p in scripts], zips=[],
+                                             pythonHome=rwm.windows_package.PYTHON_HOME,
+                                             wheel=dict(name=pin["artifact"], url=pin["url"], bytes=pin["size"], sha256=pin["sha256"]))
                         for script in scripts:
                             shutil.copy2(script, folder)
                     continue
@@ -913,7 +924,12 @@ class Week:
             raise End(dj.EXIT_DEVICE, f"the files were not read; the PC: {dj.one_line(done, 200)}")
         refused = {text: why for run in state["runs"] for text, why in run["refused"].items()}     # never asked of the PC
         rows = [pair for run in state["runs"] for pair in zip(windows_rows(ROOT / run["cells"]), rwm.load_rows([ROOT / run["cells"]]))]
-        asked = {text: (row.tool, model_file(row.model_id, row.file_opt)["file"]) for text, row in rows if text not in refused}
+        def tool(row):
+            if not row.package:
+                return row.tool
+            pin = rwm.windows_package.pinned(row.beside or state.get("package_label", ""), pins_path=rwm.PINS_PATH)
+            return pin["folder"] + ("\\pyreal" if row.adapter else "")
+        asked = {text: (tool(row), model_file(row.model_id, row.file_opt)["file"]) for text, row in rows if text not in refused}
         lost = len(refused) + sum(tool in lacks["tools"] or name in lacks["models"] for tool, name in asked.values())
         why = [f"{name} ({dj.one_line(text, 160)})" for part in ("tools", "models") for name, text in lacks[part].items()]
         why += sorted(set(refused.values()))
@@ -975,7 +991,7 @@ class Week:
         return {"id": week_id, **({"release_morning": self.new.asks} if self.new else {}),
                 "started": self.started, "release": release.isoformat(timespec="minutes"), "runs": runs,
                 "litert_label": pins.get("litert-lm", ""), "llama_tag": os.environ.get("BENCH_WIN_LLAMA_TAG") or pins.get("llama.cpp"),
-                "text_passes": TEXT_PASSES}
+                "package_label": pins.get("litert-lm-package", ""), "text_passes": TEXT_PASSES}
 
     def run(self):
         left = read_json(self.state_path)

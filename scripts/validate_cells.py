@@ -478,6 +478,9 @@ def parse_line(line):
         if k == "start" and plat in ("mac", "ios"):
             if not v.isdigit() or int(v) < 1:
                 raise ValueError(f"start={v!r} must be a positive number")
+        elif k == "passes" and plat == "windows":
+            if v not in ("4", "5"):
+                raise ValueError("Windows passes must be 4 or 5")
         elif k in INT_KEYS:
             if not v.isdigit():
                 raise ValueError(f"{k}={v!r} is not an integer")

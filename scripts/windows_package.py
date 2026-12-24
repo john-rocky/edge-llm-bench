@@ -48,22 +48,35 @@ def pinned(label: str = "", pins_path: pathlib.Path = PINS_PATH) -> dict:
     return {**pins[label], "label": label} if label in pins else {}
 
 
+def ready(pin, tag, opts):
+    """Only queue a release the week can install and verify for this file."""
+    if not pin or pin.get("tag") != tag or pin.get("engine_version") != tag:
+        return False
+    if not all(pin.get(k) for k in ("artifact", "size", "url", "folder", "library", "default_threads")):
+        return False
+    if not all(re.fullmatch(r"[a-fA-F0-9]{64}", pin.get(k) or "") for k in ("sha256", "library_sha256")):
+        return False
+    return opts.get("backend") != "cpu" or isinstance((pin.get("ynnpack_by_file") or {}).get(opts.get("file")), bool)
+
+
 def files(pin):
     return {pin["artifact"]: pin["sha256"], f"package\\litert_lm\\{pin['library']}": pin["library_sha256"]}
 
 
-def cache_name(pin, file):
-    """Text and forced passes share the same short path inside this job."""
+def cache_name(pin, file, task=""):
+    """Weekly retries can put both tasks in one job. Each still starts with empty weights."""
+    if task:
+        file = f"{task}/{file}"
     key = hashlib.sha256(f"{pin['sha256']}/{file}".encode()).hexdigest()[:20]
     return "weights-" + key
 
 
-def launch(row, file: str, budget: int | None, passes: int, pin: dict) -> dict:
+def launch(row, file: str, budget: int | None, passes: int, pin: dict, cache: str) -> dict:
     """What job.json says of the row's launch: its program and its words."""
     folder = pin["folder"]
     args = ["{tool_dir}\\..\\" + SCRIPT, "--model", f"{{model:{file}}}", f"--backend={row.backend}"]
     if row.backend == "cpu":
-        args += ["--threads=default", "--cache-dir", "{job}\\" + cache_name(pin, file)]
+        args += ["--threads=default", "--cache-dir", "{job}\\" + cache]
     args += ["--context", str(row.ctx), "--passes", str(passes)]
     if row.native:
         args += ["--prefill", str(row.native[0]), "--decode", str(row.native[1])]

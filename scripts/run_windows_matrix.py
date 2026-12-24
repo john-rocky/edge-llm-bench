@@ -67,7 +67,7 @@ RSS_BASIS = "PeakWorkingSet64 of the engine process, read every 0.5 s while it r
 NAMESPACE = uuid.UUID("5d3f8a2e-1c47-4b8e-9a51-7e2c0f6b9d14")
 GPU_SUBSTR = "NVIDIA"
 ROW_KEYS = {"backend", "context-tokens", "runs", "ynnpack", "local", "file", "exclude", "manual", "adapter", "regime",
-            "beside", "cpu-threads", "threads", "threads-prompt", "engine"}
+            "beside", "cpu-threads", "threads", "threads-prompt", "engine", "passes"}
 # A LiteRT-LM GPU row's adapter= (validate_cells.ADAPTERS) -> what the host is told and what the run's log has to show.
 # LiteRT-LM's WebGPU path asks Dawn by a power preference (use_low_power=0, from the GPU priority) and reads no device
 # flag, so a row without adapter= runs on the discrete GPU (the run's `Selected adapter:` line has to name NVIDIA,
@@ -98,8 +98,8 @@ CPU_THREADS_DROPPED = 1  # any number: the -t of a GPU row goes with the flags a
 LLAMA_SERVER_EXE = "llama-server.exe"
 # How often a text launch of either runtime does its task in one process. Every pass is a record, and conditions.countedPass
 # names the last one: of four or five the middle of passes 2 to 4 is the launch's number, with fewer the first is
-# (bench_common.launch_rows). The first is kept as the cold one. main's --passes sets another count for a whole job, the same
-# for both runtimes.
+# (bench_common.launch_rows). The first is kept as the cold one. --passes sets the job default for both runtimes.
+# A row with passes= uses that count instead.
 TEXT_PASSES = 2
 # conditions.sampler of a llama.cpp text row: what we ask for, and that nothing else is ours
 LLAMA_SAMPLER = f"temperature 0 ({parsers.LLAMA_SAMPLER_FLAGS}), the rest from the model file"
@@ -160,7 +160,7 @@ def model_identity(metas: list, model_file: str, device_sha: str | None = None) 
     return {"sha256": key}, {**provenance, "modelShaSource": "host"}
 
 
-# A launch of a native-benchmark row makes five passes in one process, and its number is the middle one of passes 2 to 4, for
+# By default a launch of a native-benchmark row makes five passes in one process, and its number is the middle one of passes 2 to 4, for
 # the prompt speed, the reply speed and the first token each (bench_common.launch_rows; methodology/fairness-rules.md
 # cold-warm-split). A pass is one iteration of LiteRT-LM (regime=warm), and one repetition of llama-bench, whose launches run
 # one whole untimed prompt before the first timed prompt repetition and one untimed token before the first timed reply
@@ -204,6 +204,7 @@ class WinRow:
     threads: int = 0  # the CPU threads of the reply (threads=), of the prompt too unless the next one says another count
     threads_prompt: int = 0  # llama.cpp's for the prompt (threads-prompt=)
     engine: str = ""
+    passes: int = 0  # 0 takes the job default
 
     def asked_threads(self, phase: str | None = None) -> int:
         """The count this row, or one launch of its llama-bench run, was told; 0: none, the engine's own."""
@@ -266,10 +267,13 @@ class Plan:
     models: dict  # model_key(row) -> (Path, size_bytes)
     labels: dict  # tool -> pinned label
     job: dict
-    passes: int = TEXT_PASSES  # of every text launch of the job
-    native_passes: int = NATIVE_PASSES  # of every native-benchmark launch of the job, 4 or 5
-    package: dict = dataclasses.field(default_factory=dict)  # the pin of Google's package that engine=package rows run
+    passes: int = TEXT_PASSES  # default for text launches
+    native_passes: int = NATIVE_PASSES  # default for native launches
+    packages: dict = dataclasses.field(default_factory=dict)  # beside tag (empty for the weekly pin) -> wheel pin
     choices: dict = dataclasses.field(default_factory=dict)
+
+    def passes_for(self, row):
+        return row.passes or (self.native_passes if row.native else self.passes)
 
 
 def package_row_problems(row: dict) -> list:
@@ -463,7 +467,7 @@ def load_rows(cells_files: list, engines: list | None = None) -> list:
                    + (f"-threads{cpu_threads}" if cpu_threads else ""))
             runs = int(opts.get("runs", "3"))
             rows.append(WinRow(len(rows), rt, backend, mid, task, runs, int(ctx or 0),
-                               ynnpack, arm, opts.get("file", ""), adapter, regime, opts.get("beside", ""), cpu_threads, *threads, engine))
+                               ynnpack, arm, opts.get("file", ""), adapter, regime, opts.get("beside", ""), cpu_threads, *threads, engine, int(opts.get("passes", 0))))
     seen = {}
     for row in rows:
         if row.stem in seen:
@@ -491,7 +495,7 @@ def task_budget(task: str) -> int:
 def lab_args(row: WinRow, model_filename: str, budget: int | None, gpu_substr: str = GPU_SUBSTR,
              bench_phase: str | None = None, passes: int = TEXT_PASSES, native_passes: int = NATIVE_PASSES) -> list:
     return settings("windows", sys.modules[__name__], row, model_filename, budget, gpu_substr,
-                    bench_phase, passes, native_passes).args
+                    bench_phase, row.passes or passes, row.passes or native_passes).args
 
 
 PASS_STAMP = {2: "+two-pass", 3: "+three-pass", 4: "+four-pass", 5: "+five-pass"}
@@ -605,24 +609,31 @@ def releases_in_turn(rows: list, launches: dict) -> list:
 def plan_job(cells_files: list, campaign: str, pins: dict, model_specs: dict,
              engines: list | None = None, run_timeout_s: int = 1800,
              llama_tag: str | None = None, ctx_checkpoints: int | None = None, take_turns: bool = False,
-             passes: int = TEXT_PASSES, native_passes: int = NATIVE_PASSES) -> Plan:
+             passes: int = TEXT_PASSES, native_passes: int = NATIVE_PASSES,
+             package_label: str = "", private_weights: bool = False) -> Plan:
     if native_passes not in (4, 5):
         raise ValueError(f"native_passes={native_passes}: a native-benchmark launch makes 4 passes or 5 (its number is the middle of 2 to 4)")
-    rows, turns, package = load_rows(cells_files, engines), {}, windows_package.pinned(pins_path=PINS_PATH)
-    if not package and any(row.package for row in rows):
-        raise ValueError("windows/engine-pins.json: no litert-lm-package label in windows_pins, so an engine=package row has no program")
+    rows, turns, packages = load_rows(cells_files, engines), {}, {}
+    for version in {row.beside for row in rows if row.package}:
+        pin = windows_package.pinned(version or package_label, pins_path=PINS_PATH)
+        if not pin:
+            raise ValueError(f"windows/engine-pins.json: no litert-lm-package entry for {version or package_label or 'the pin'}")
+        if any(other["folder"] == pin["folder"] or other["sha256"] == pin["sha256"] for other in packages.values()):
+            raise ValueError("Two Windows package releases need different wheels and folders")
+        packages[version] = pin
     if take_turns:
         ordered = in_turn(rows)
         rows, turns = [row for row, _ in ordered], {row.row_id: turn for row, turn in ordered if turn}
-    models, labels, links = {}, {}, {}
+    models, labels, links, weights = {}, {}, {}, {}
     choices = {}
     launches = {row.index: [] for row in rows}
     for row in rows:
+        count = row.passes or (native_passes if row.native else passes)
         key = model_key(row)
         if key not in models:
             models[key] = resolve_model(row, model_specs)
         name = models[key][0].name
-        if row.beside and row.runtime == "litert-lm":
+        if row.beside and row.runtime == "litert-lm" and not row.package:
             # the engine writes its caches beside the model file: another release gets the file under a folder of its own
             name = f"@{row.beside}\\{name}"
             links[name] = {"name": name, "bytes": models[key][1], "parts": [], "link": models[key][0].name}
@@ -635,7 +646,7 @@ def plan_job(cells_files: list, campaign: str, pins: dict, model_specs: dict,
                 raise ValueError(f"windows/engine-pins.json: {labels[row.tool]} lists no llama_bench_files, so a "
                                  f"{row.task} record could not name its llama-bench")
             phases = {phase: settings("windows", sys.modules[__name__], row, name, None, GPU_SUBSTR,
-                                      phase, passes, native_passes) for phase, _ in row.run_logs(1)}
+                                      phase, passes, count) for phase, _ in row.run_logs(1)}
             choices[row.index] = settings("phases", list(phases.values()))
             for run_idx in range(1, row.runs + 1):
                 for phase, log in row.run_logs(run_idx):
@@ -650,8 +661,12 @@ def plan_job(cells_files: list, campaign: str, pins: dict, model_specs: dict,
             continue
         budget = None if row.native else task_budget(row.task)
         if row.package:
+            pin = packages[row.beside]
+            cache = windows_package.cache_name(pin, name, row.task if private_weights else "")
+            if row.backend == "cpu":
+                weights[cache] = dict(folder=cache, model=name, bytes=models[key][1])
             launch = {"id": row.row_id, "stem": row.stem, "runs": row.runs, **windows_package.launch(
-                row, models[key][0].name, budget, native_passes if row.native else passes, package)}
+                row, name, budget, count, pin, cache)}
             if row.adapter:
                 adapter = settings("adapter", ADAPTERS[row.adapter]["preference"])
                 launch["gpuPreference"] = adapter.record["GpuPreference"]
@@ -660,7 +675,7 @@ def plan_job(cells_files: list, campaign: str, pins: dict, model_specs: dict,
                 launch["turn"] = turns[row.row_id]
             launches[row.index].append(launch)
             continue
-        choice = settings("windows", sys.modules[__name__], row, name, budget, GPU_SUBSTR, None, passes, native_passes)
+        choice = settings("windows", sys.modules[__name__], row, name, budget, GPU_SUBSTR, None, count, count)
         launch = {
             "id": row.row_id,
             "stem": row.stem,
@@ -678,7 +693,7 @@ def plan_job(cells_files: list, campaign: str, pins: dict, model_specs: dict,
                             thinking=run_cell.thinking(name))
             choice.record.update(body.record)
             choice.options = body.options
-            launch.update(exe=LLAMA_SERVER_EXE, args=choice.args, passes=passes,
+            launch.update(exe=LLAMA_SERVER_EXE, args=choice.args, passes=count,
                           request=f"requests\\{row.row_id}.json")
         if (row.runtime, row.backend) == ("litert-lm", "gpu"):
             # run_job.ps1: the adapter the run asks for ("" = the engine's own choice), the per-app preference that
@@ -700,11 +715,9 @@ def plan_job(cells_files: list, campaign: str, pins: dict, model_specs: dict,
         "engines": {t: pins[lb]["artifact"] for t, lb in labels.items()},
         "launches": releases_in_turn(rows, launches),
     }
-    weights = {path.name: dict(folder=windows_package.cache_name(package, path.name), model=path.name, bytes=size)
-               for row in rows if row.package and row.backend == "cpu" for path, size in [models[model_key(row)]]}
     if weights:
         job["cpuWeights"] = list(weights.values())
-    plan = Plan(rows, models, labels, job, passes, native_passes, package)
+    plan = Plan(rows, models, labels, job, passes, native_passes, packages)
     plan.choices = choices
     return plan
 
@@ -1080,17 +1093,17 @@ def check_runs(plan: Plan, logs: pathlib.Path, litert_dir: str = "") -> int:
                     litert_dir = folder
                 wanted = [("model file", command_file(command, ("--model_path=", "-m", "--model")),
                            plan.models[model_key(row)][0].name),
-                          ("engine folder", folder, plan.package["folder"] if row.package else engine_folder(row.tool, litert_dir))]
+                          ("engine folder", folder, plan.packages[row.beside]["folder"] if row.package else engine_folder(row.tool, litert_dir))]
                 if row.package:
-                    wanted += [("pass count", command_file(command, ("--passes",)), str(plan.native_passes if row.native else plan.passes)),
+                    wanted += [("pass count", command_file(command, ("--passes",)), str(plan.passes_for(row))),
                                ("context size", command_file(command, ("--context",)), str(row.ctx))]
                     if not row.native:
                         wanted.append(("prompt file", command_file(command, ("--chat",)), prompt_file(row.task).name))
                 elif row.server:
-                    wanted += [("pass count", str((run.get("server") or {}).get("passes") or ""), str(plan.passes)),
+                    wanted += [("pass count", str((run.get("server") or {}).get("passes") or ""), str(plan.passes_for(row))),
                                ("context size", command_file(command, ("-c",)), str(row.ctx))]
                 elif not row.native:
-                    wanted += [("pass count", command_file(command, ("--num_iterations=",)), str(plan.passes)),
+                    wanted += [("pass count", command_file(command, ("--num_iterations=",)), str(plan.passes_for(row))),
                                ("prompt file", command_file(command, ("--input_prompt_file=",)), prompt_file(row.task).name)]
                 for what, ran, planned in wanted:
                     if not ran:
@@ -1251,6 +1264,8 @@ def write_native_records(row: WinRow, campaign_dir: pathlib.Path, log_rel: str, 
         version, artifact = common["engineVersion"], common["engineArtifact"]
         if row.package:
             read = windows_package.read(row, launches[0]["console"], common["model"]["file"], native_passes, package or {}, _adapter_substr(row), first)
+            if stamp == WEEK_STAMP and builds_cache(row, read["conditions"], False):
+                continue  # Keep the cache writer in the host logs alone.
             (version, artifact), (metrics, fields, flags, off) = read["engine"], _package_native_fields(row, read, native_passes)
         else:
             metrics, fields, flags, off = _native_fields(row, launches, native_passes)
@@ -1406,8 +1421,10 @@ def write_records(plan: Plan, campaign_dir: pathlib.Path, invocation: str, *,
         choice = plan.choices.get(row.index)
         chosen = {"engineSettings": choice.record} if choice else {}
         quant = catalog_quantization(row.runtime, row.model_id, extra_catalog, path.name)
+        passes = plan.passes_for(row)
+        package = plan.packages.get(row.beside) if row.package else None
         if row.package:
-            build = f"{plan.package['artifact']} ({plan.package['label']})"
+            build = f"{package['artifact']} ({package['label']})"
             version = artifact = ""  # each launch's own log names them
         elif row.runtime == "litert-lm":
             build = version = row.beside or litert_label
@@ -1438,7 +1455,7 @@ def write_records(plan: Plan, campaign_dir: pathlib.Path, invocation: str, *,
             model = {"id": row.model_id, "quantization": quant, "file": path.name, "onDiskSizeBytes": size}
             ran, good = write_native_records(row, campaign_dir, f"{log_subdir}/{invocation}", {
                 "settings": chosen, "engineVersion": version, "engineArtifact": artifact, "model": model, "device": device, "device_sha": read,
-            }, build, harness, built, stamp, plan.native_passes, plan.package)
+            }, build, harness, built, stamp, passes, package)
             clean, total = clean + good, total + ran
             continue
         ctx = {
@@ -1452,13 +1469,15 @@ def write_records(plan: Plan, campaign_dir: pathlib.Path, invocation: str, *,
             name, meta, console = launch["name"], launch["meta"], launch["console"]
             named, told = model_identity([meta], path.name, (model_shas or {}).get(path.name))
             if row.package:
-                read = windows_package.read(row, console, path.name, plan.passes, plan.package, _adapter_substr(row), meta)
-                samples, checks, texts, off = _package_text_fields(row, read, ctx["budget"], plan.passes)
+                read = windows_package.read(row, console, path.name, passes, package, _adapter_substr(row), meta)
+                if stamp == WEEK_STAMP and builds_cache(row, read["conditions"], False):
+                    continue
+                samples, checks, texts, off = _package_text_fields(row, read, ctx["budget"], passes)
                 version, artifact = read["engine"]
                 if choice and "engineSettings" in checks:
                     checks["engineSettings"].update(choice.record)
             else:
-                samples, checks, texts, off = _launch_fields(row, console, ctx, passes=plan.passes)
+                samples, checks, texts, off = _launch_fields(row, console, ctx, passes=passes)
             exit_code, timed_out = meta.get("exitCode"), bool(meta.get("timedOut"))
             flags = list(checks.get("protocolFlags") or []) + thread_flags(row, console)
             if row.server:
@@ -1490,7 +1509,7 @@ def write_records(plan: Plan, campaign_dir: pathlib.Path, invocation: str, *,
             peak = meta.get("peakWorkingSetBytes")
             text_failed = False
             first_word, load = start_to_first_text_from_log(row, console, meta), load_seconds(row, console)
-            text_stamp = stamp + (PACKAGE_STAMP if row.package else "") + pass_stamp(row, plan.passes)
+            text_stamp = stamp + (PACKAGE_STAMP if row.package else "") + pass_stamp(row, passes)
             with open(campaign_dir / f"{row.stem}.jsonl", "a", encoding="utf-8") as fh:
                 for i, sample in enumerate(samples, 1):
                     value = texts[i - 1] if i <= len(texts) else ""
@@ -1519,11 +1538,11 @@ def write_records(plan: Plan, campaign_dir: pathlib.Path, invocation: str, *,
                         "launchID": str(uuid.uuid5(NAMESPACE, f"{invocation}/{name}")),
                         "iterationIndex": i,
                         "run": i,
-                        "runs": plan.passes,
+                        "runs": passes,
                         "regime": "cold" if i == 1 else "warm",
                         # the pass of its launch that a number reads, the phones' fields for it (methodology/android.md);
                         # launchFirstEver: this launch built the engine's or the driver's caches, so none of its passes counts
-                        "countedPass": plan.passes,
+                        "countedPass": passes,
                         "launchFirstEver": first_ever,
                         "restBeforeSecondPassSeconds": 0,
                         "protocolFlags": pflags,

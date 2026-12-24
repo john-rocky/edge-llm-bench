@@ -7336,6 +7336,46 @@
   },
   {
    "arm": "llama.cpp",
+   "model_id": "mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B",
+   "source": "hf:mlboydaisuke/edge-llm-bench-files",
+   "files": [
+    "Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf"
+   ],
+   "note": "Windows model ID with the folder of the GGUF",
+   "bytes": 1149231488,
+   "checked": "2026-12-24",
+   "revision": "cca7f1c6c40a98b68901b36242ce2264d7a7d847",
+   "resolved_files": [
+    "Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf"
+   ],
+   "streamed_bytes": 968249344,
+   "streamed_basis": "gguf: tensor bytes 1,143,279,616 minus 175,030,272 B that a text decode step only looks up or does not run: token_embd.weight",
+   "streamed_tool": "scripts/artifact_streamed_bytes.py",
+   "streamed_checked": "2026-12-24",
+   "sha256": "a713fb11a774da7302a23e15373cdcb15c973bd0dbb1eb7863cc4f1a91da5470"
+  },
+  {
+   "arm": "llama.cpp",
+   "model_id": "mlboydaisuke/edge-llm-bench-files/Qwen3-4B",
+   "source": "hf:mlboydaisuke/edge-llm-bench-files",
+   "files": [
+    "Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf"
+   ],
+   "note": "Windows model ID with the folder of the GGUF",
+   "bytes": 2269269408,
+   "checked": "2026-12-24",
+   "revision": "cca7f1c6c40a98b68901b36242ce2264d7a7d847",
+   "resolved_files": [
+    "Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf"
+   ],
+   "streamed_bytes": 2263312384,
+   "streamed_basis": "gguf: tensor bytes 2,263,312,384 (all read once a token; a tied embedding is the output head)",
+   "streamed_tool": "scripts/artifact_streamed_bytes.py",
+   "streamed_checked": "2026-12-24",
+   "sha256": "30c0bdbc1ccb8bac35b958281dc0fab1b8f975fb0fc1391096f5d6d2f953731b"
+  },
+  {
+   "arm": "llama.cpp",
    "model_id": "mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf",
    "source": "hf:mlboydaisuke/edge-llm-bench-files",
    "files": [

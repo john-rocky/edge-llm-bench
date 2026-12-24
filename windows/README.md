@@ -122,13 +122,9 @@ default `winpc`) and `<yours>` a name of yours for your build. The `powershell` 
    (Get-FileHash -Algorithm SHA256 <models>\gemma-4-E2B-it.litertlm).Hash.ToLower()
    ```
 
-   The Hub's sha256 and size of each file in one repo, read on the Mac (the command reads
-   `litert-community/gemma-4-E2B-it-litert-lm`; put another repo's id in its place for the other files). The Gemma 4
-   E2B rows' files are in that repo and `unsloth/gemma-4-E2B-it-GGUF`; the Gemma 4 E4B rows' in
-   `litert-community/gemma-4-E4B-it-litert-lm` and `unsloth/gemma-4-E4B-it-GGUF`; the Qwen3 rows' in
-   `litert-community/Qwen3-0.6B`, `litert-community/Qwen3-1.7B` and `litert-community/Qwen3-4B` (LiteRT-LM) and
-   `unsloth/Qwen3-0.6B-GGUF`, `-1.7B-GGUF` and `-4B-GGUF` (llama.cpp); the cells file names each row's file with
-   `file=`:
+   The example below reads one Hub repository. For the files each list needs, look up the
+   `file=` values in `windows/model-files.json`. The first two parts of `repo` name the Hub repository.
+   Any later part names a folder inside that revision, as for the Qwen3 pure Q4_0 files.
 
    ```bash
    curl -s https://huggingface.co/api/models/litert-community/gemma-4-E2B-it-litert-lm/tree/main | python3 -c 'import json, sys; [print(f["lfs"]["oid"], f["size"], f["path"]) for f in json.load(sys.stdin) if "lfs" in f]'
@@ -142,23 +138,23 @@ BENCH_WINDOWS_DEVICE_MODEL='<model> (<CPU> / <GPU>)' BENCH_WINDOWS_VK_DEVICES=0 
 BENCH_EXTRA_PINS=pins-v0.19.0-<yours>.json \
 python3 scripts/windows_ssh_executor.py matrices/dashboard-windows-v1.cells --campaign <date>-windows \
     --litert-label v0.19.0-<yours> \
-    --model-file litert-lm:litert-community/gemma-4-E2B-it-litert-lm=gemma-4-E2B-it.litertlm:2588147712 \
-    --model-file litert-lm:litert-community/gemma-4-E2B-it-litert-lm=gemma-4-E2B-it_intel_PTL.litertlm:2948333568 \
-    --model-file llama.cpp:unsloth/gemma-4-E2B-it-GGUF=gemma-4-E2B-it-Q4_K_M.gguf:3106738272 \
     --model-file litert-lm:litert-community/Qwen3-0.6B=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm:343490560 \
+    --model-file llama.cpp:ggml-org/Qwen3-0.6B-GGUF=Qwen3-0.6B-Q4_0.gguf:428970080 \
     --model-file litert-lm:litert-community/Qwen3-1.7B=Qwen3_1.7B.litertlm:1754890240 \
     --model-file litert-lm:litert-community/Qwen3-1.7B=Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm:977184032 \
+    --model-file llama.cpp:mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B=Qwen3-1.7B-Q4_0-pure.gguf:1149231488 \
+    --model-file litert-lm:litert-community/gemma-4-E2B-it-litert-lm=gemma-4-E2B-it.litertlm:2481831936 \
+    --model-file litert-lm:litert-community/gemma-4-E2B-it-litert-lm=gemma-4-E2B-it_intel_PTL.litertlm:2948333568 \
+    --model-file llama.cpp:unsloth/gemma-4-E2B-it-qat-GGUF=gemma-4-E2B-it-qat-UD-Q4_K_XL.gguf:2620370976 \
     --model-file litert-lm:litert-community/Qwen3-4B=qwen3_4b_mixed_int4.litertlm:2272935936 \
-    --model-file llama.cpp:unsloth/Qwen3-0.6B-GGUF=Qwen3-0.6B-Q4_K_M.gguf:396705472 \
-    --model-file llama.cpp:unsloth/Qwen3-1.7B-GGUF=Qwen3-1.7B-Q4_K_M.gguf:1107409472 \
-    --model-file llama.cpp:unsloth/Qwen3-4B-GGUF=Qwen3-4B-Q4_K_M.gguf:2497281312 \
-    --model-file litert-lm:litert-community/gemma-4-E4B-it-litert-lm=gemma-4-E4B-it.litertlm:3659530240 \
-    --model-file llama.cpp:unsloth/gemma-4-E4B-it-GGUF=gemma-4-E4B-it-Q4_K_M.gguf:4977171584
+    --model-file llama.cpp:mlboydaisuke/edge-llm-bench-files/Qwen3-4B=Qwen3-4B-Q4_0-pure.gguf:2269269408 \
+    --model-file litert-lm:litert-community/gemma-4-E4B-it-litert-lm=gemma-4-E4B-it.litertlm:3486040064 \
+    --model-file llama.cpp:unsloth/gemma-4-E4B-it-qat-GGUF=gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf:4215695776
 python3 scripts/build_summary.py
 python3 scripts/render_dashboard.py --cells matrices/dashboard-windows-v1.cells
 ```
 
-This runs the dashboard's whole Windows column and needs every file its `--model-file` lines name in `<models>`; a job
+This standalone command needs the package described below and every file its `--model-file` lines name in `<models>`. A job
 whose model file is missing stops before its first run. For one cell, the skill has the block
 (`skills/run-edge-llm-bench/SKILL.md`, "A Windows PC over SSH"), with how to read the records. They land in
 `results/raw/<campaign>/`: one `.jsonl` per row with a line per record, the generated texts in `decoded/`, the host's
@@ -175,7 +171,7 @@ on the host into `<root>\engines\llama-cpu`, `<root>\engines\llama-gpu` (the Vul
 `error: ...` when any of them still differs after the copy. A record names the label in `engineVersion` only when the
 files in the run's dir matched it (`unknown (<files> unmatched in <label>)` otherwise).
 
-`--litert-label` names the build the LiteRT-LM rows run: your own label with `BENCH_EXTRA_PINS`, or `v0.19.0` on the host
+`--litert-label` names the local build for LiteRT-LM rows without `engine=package`. Use your own label with `BENCH_EXTRA_PINS`, or `v0.19.0` on the host
 whose build `windows/engine-pins.json` lists. Before the job is staged, the executor stops with `error: ...` and exit 1
 when the label is in neither registry or when the files in `<root>\engines\litert` are not that label's build. It stops too
 when `BENCH_EXTRA_PINS` holds a label `windows/engine-pins.json` has already. After the
@@ -254,8 +250,18 @@ Older logs that timed only the first text put that time in `firstTokenLatencyMS`
 On the CPU, only launches that log a load of an unchanged weight cache count. Any launch that writes it is out,
 including a repeat. The log and the files before and after each launch give `conditions.engineCache.xnnpackWeightCache`
 (`built`, `loaded` or `absent`). The GPU package leaves caching off. A comparison keeps its own files across runs.
-A job shares a private folder per model between tasks and removes its weights on exit. Allow one model file's size
-per CPU model above the free space minimum (5 GB for a standalone job).
+A standalone job shares a private folder per model and wheel across tasks and leaves 5 GB free.
+The weekly job separates the two tasks even on a retry. Each CPU package row takes four launches.
+The cache writer stays in the host logs alone. The three remaining launches need evidence of a load.
+Each list reserves one model file's size per private folder above the weekly minimum of 45 GiB.
+The job removes its weights when the list ends.
+
+The weekly job reads model subfolders and revisions from `windows/model-files.json`. It checks the
+local files by SHA-256 and downloads missing content. For a missing package it downloads the pinned
+wheel, unpacks it, checks the library and links `py` to the host Python. The default installation is
+`C:\Program Files\Python313`. Set `BENCH_WINDOWS_PYTHON_HOME` on the sending host for another location.
+A release comparison requires a separate wheel entry, including its library hash and the CPU library
+observed for each file. A registered local build alone only supplies the rows that run that build.
 
 `litert-lm-package` in `windows/engine-pins.json` names the wheel, its sha256 and the sha256 of `litert-lm.dll` in it, and the folder under
 `<root>\engines` where all of it lies: the wheel, its contents unpacked in `package\`, the worker, `engine_settings.py` and `litertlm_timing.py` beside them, `py\` (a link to
@@ -498,14 +504,14 @@ job that took one every 5 s while a GPU row's engine ran (none for a run of abou
   counts above 6 and a process affinity on the P cores, measured only before the job set High QoS). Measure a count
   before passing one: `cpu-threads=<N>` on a LiteRT-LM CPU row passes `--num_cpu_threads=<N>`, and its records are an arm
   of their own (`litert-lm-cpu-threads<N>`).
-  The CPU rows of the 1,024 / 256 list name their counts, one for each engine and never for a model: `threads=<N>` on
+  CPU rows with explicit counts use `threads=<N>` on a local build of
   LiteRT-LM (`--num_cpu_threads`), `threads=<reply> threads-prompt=<prompt>` on llama.cpp (`-t` of each `llama-bench` launch).
   4 and 16 are what the engines take by themselves. The rows stay the engine's own cells; the record holds the count the engine's
   log states (`conditions.threads`, for llama.cpp the reply's, and `threadsPrompt`), what the row asked for
   (`conditions.threadsAsked`) and both in the end of `harnessStamp` (`+threads-4`, `+threads-16-16`: prompt, reply). For one weekly
   run `logs/dashboard-job/<device>-cpu-threads.json` on the bench's host can say other counts, 1 to 16:
   `{"schema":"windows-cpu-threads.v1","litert-lm":8,"llama.cpp":{"prompt":16,"reply":8}}`. An engine that is not in it keeps its
-  rows' counts; a file that is missing, empty or of another form changes nothing and the job's log says so; one that was used
+  rows' counts. The file applies only to rows with `threads=`. A file that was used
   moves into the folder of its run.
 - **YNNPACK.** `--enable_ynnpack=true` is refused by the tag's Windows build (`the YNNPACK accelerator is not registered
   or linked`), and `--define=litert_enable_ynnpack=true` does not build with MSVC: its dependency slinky stops at

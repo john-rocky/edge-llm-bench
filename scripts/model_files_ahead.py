@@ -158,7 +158,7 @@ def needs(schedule, devices=None):
                     if c["runtime"] == "executorch" or not name or name.startswith(("/", "~")):
                         continue   # a file built here, not one of the Hub
                     revision = c["opts"].get("revision")
-                    if platform == "linux":
+                    if platform in ("linux", "windows"):     # the model id may name a folder of its repo
                         parts = repo.split("/")
                         repo, name = "/".join(parts[:2]), "/".join([*parts[2:], name])
                     name = measured_files.hub_name(name, revision)

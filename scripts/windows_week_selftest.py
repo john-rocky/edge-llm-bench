@@ -1131,8 +1131,8 @@ Get-GpuEngineUsers"""
         """The time a row took is of launches with the passes of that day: with more of them now it is not enough."""
         import argparse
         rows = native.rwm.load_rows([ROOT / "matrices" / "dashboard-windows-native-v1.cells"])
-        litert, llama = (next(r for r in rows if r.runtime == rt) for rt in ("litert-lm", "llama.cpp"))
-        chat = next(r for r in native.rwm.load_rows([ROOT / "matrices" / "dashboard-windows-v1.cells"]) if r.runtime == "litert-lm")
+        litert, llama = (next(r for r in rows if r.runtime == rt and not r.passes) for rt in ("litert-lm", "llama.cpp"))
+        chat = next(r for r in native.rwm.load_rows([ROOT / "matrices" / "dashboard-windows-v1.cells"]) if r.runtime == "litert-lm" and not r.passes)
         dev = self.schedule["devices"][KEY]
         week = windows_week.Week(self.schedule, KEY, dev, argparse.Namespace(device=KEY, cells=None, part=None))
         week.seconds_path = self.tmp / "seconds.json"
@@ -1190,6 +1190,46 @@ $launch = [pscustomobject]@{ group = $null; seconds = $null }
         self.assertRegex(" | ".join(r["reason"] for r in self.ledger()), r"left out \(the time was up\)|did not start, the time was up")
 
     # ------------------------------------------------------------ what the PC lacks
+
+    def test_evening_installs_a_wheel_and_reuses_the_download(self):
+        self.schedule["devices"][KEY]["files_at"] = "19:30"
+        self.write()
+        home = self.pc / "python"
+        home.mkdir()
+        (home / "python.exe").touch()
+        self.pc_env["BENCH_WINDOWS_PYTHON_HOME"] = str(home)
+        pins = self.pins["litert-lm-package"]
+        pin = pins[self.pins["windows_pins"]["litert-lm-package"]]
+        archive = self.pc / "net" / pin["artifact"]
+        with zipfile.ZipFile(archive, "w") as z:
+            z.writestr("litert_lm/litert-lm.dll", b"fixture")
+        pin.update(size=archive.stat().st_size, sha256=sha(archive), library_sha256=hashlib.sha256(b"fixture").hexdigest())
+        self.pins_path.write_text(json.dumps(self.pins))
+        real = json.loads((ROOT / "ops/dashboard-v1/schedule.json").read_text())["devices"]["winpc"]
+        self.schedule["devices"][KEY]["parts"] = real["parts"]
+        self.write()
+        nested = next(f for f in self.files["files"] if f["file"] == "Qwen3-1.7B-Q4_0-pure.gguf")
+        name = nested["file"]
+        shutil.move(self.pc / "models" / name, self.pc / "net" / name)
+        other = self.pc / "models/Qwen3-0.6B-Q4_0.gguf"
+        other.rename(other.with_suffix(".saved"))
+        words = ("auto", "--only", KEY, "--evening-send")
+        self.fire(*words)
+        folder = self.pc / "bench/engines" / pin["folder"]
+        self.assertEqual(sha(folder / pin["artifact"]), sha(archive))
+        self.assertTrue((folder / "py/python.exe").is_file())
+        for script in native.rwm.windows_package.WORKER_FILES:
+            self.assertEqual(sha(folder / script.name), sha(script))
+        dll = folder / "package/litert_lm/litert-lm.dll"
+        dll.write_bytes(b"damage")
+        archive.unlink()
+        self.fire(*words)
+        self.assertEqual(dll.read_bytes(), b"fixture")
+        downloads = [s for s in (self.pc / "curl.log").read_text().splitlines() if s.startswith("https://")]
+        repo, subdir = nested["repo"].rsplit("/", 1)
+        self.assertCountEqual(downloads, [pin["url"], f"https://huggingface.co/{repo}/resolve/{nested['revision']}/{subdir}/{name}"])
+        self.assertEqual(sha(other), sha(other.with_suffix(".saved")))
+        self.assertEqual(sha(self.pc / "models" / name), nested["sha256"])
 
     def test_evening_download_limit(self):
         self.schedule["devices"][KEY]["files_at"] = "19:30"
