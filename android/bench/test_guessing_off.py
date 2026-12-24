@@ -1,4 +1,4 @@
-"""Every engine that can guess ahead with a second, smaller model (speculative decoding) is told not to, and the record says so.
+"""Speculative decoding stays off outside the “With and without a helper model” table.
 
 The engines' own default is off today. These tests hold the command and the record to it whatever a later release's default is.
 """

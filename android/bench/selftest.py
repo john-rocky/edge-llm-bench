@@ -1149,7 +1149,7 @@ def check_pair_witness_helpers():
     # command before the option existed); warm is the same command with --num_iterations=2 appended
     cold_cmd = ("./litert_lm_advanced_main --backend=gpu --model_path=/m --benchmark --benchmark_prefill_tokens=1024 "
                 "--benchmark_decode_tokens=256 --async=false --max_num_tokens=2048")
-    off = " --speculative_decoding=off"  # run_cell.GUESSING_OFF, the last words of every command
+    off = " --speculative_decoding=off"  # run_cell.GUESSING_OFF for both native commands
     got = [run_cell.engine_command("litert-lm", "gpu", "/m", task, None, None, None, 2048, regime=regime)[0]
            for regime in ("cold", "warm")]
     ok(got == [cold_cmd + off, cold_cmd + " --num_iterations=2" + off]

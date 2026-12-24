@@ -1740,9 +1740,8 @@ def ubatch_problem(runtime, backend, engine_build):
     return None
 
 
-# No number here is taken while a second, smaller model guesses the next tokens (speculative decoding). Every engine's own
-# default is off; the command says it too, so a release with another default changes nothing. {tool: (flag, the first release
-# that takes it, how a build's tag names its release)}; llama-bench has no such option.
+# Only drafter=on in the “With and without a helper model” table enables speculative decoding.
+# GUESSING_OFF gives the flag, first supporting release and version pattern for each tool.
 # A row with drafter=on or drafter=off in its list (matrices/README.md) is one half of a pair: the same command twice, and only
 # DRAFTER_ON's words in GUESSING_OFF's place differ. Both halves take the likeliest token each time (llama.cpp's rows always do).
 GUESSING_OFF = {"litert_lm_advanced_main": ("--speculative_decoding=off", (0, 19), r"(\d+)\.(\d+)"),

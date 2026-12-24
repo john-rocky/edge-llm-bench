@@ -2292,8 +2292,9 @@ def mlx_words(arms):
 
 
 # At the head of LEADERBOARD.md and DASHBOARD.md
-HELPER_OFF = ("Speculative decoding, where a small helper model guesses the next tokens and the large model checks them, is off in every speed on "
-              "this page. That holds also for a model file that brings such a helper, as some Gemma 4 files for LiteRT-LM do (MTP).")
+HELPER_OFF = ("Speculative decoding, where a small helper model guesses the next tokens and the large model checks them, "
+              "is off except in the “With and without a helper model” table. "
+              "That holds also for a model file that brings such a helper, as some Gemma 4 files for LiteRT-LM do (MTP).")
 
 
 def drafter_lines(device_rows):
