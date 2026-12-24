@@ -456,7 +456,7 @@ class Week:
             here, later = {release.label_of(what) for what, _ in has}, {name for doc in now.values() for name in doc["list"].get("later", ())}
             for (what, build), number in had.items():
                 if number and not build and (name := release.label_of(what)) not in here:
-                    gone.append((what, f"it is no longer one of the first {self.s['models']} models of the list" if name in later
+                    gone.append((what, f"it is no longer one of the first {settings.models_of(self.s, device)} models of the list" if name in later
                                  else "it is no longer in the list"))
         return tuple(in_words(rows, has) for rows in (gone, new, left))
 

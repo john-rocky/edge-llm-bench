@@ -521,9 +521,10 @@ class Measured(Case):
 
     def test_rows_behind_the_models_that_a_cloud_week_measures_are_said_to_wait(self):
         jobs = [{"model": f"m{n}"} for n in range(19)] + [{"model": self.m["id"]}]
+        model_list.leave_place(self.d, self.m)      # the made-up jobs have none either, so they stay in this order
         rows = [("android", "a/b", "", f"matrices/{model_list.WEEK['android'][0]}.cells")] * 3 + [("android", "a/b", "", "matrices/x.cells")]
         with mock.patch.object(model_list, "week", lambda where, d: {"jobs": jobs}):
-            self.assertEqual(track.far_down(self.d, self.m, rows), "; 3 of them wait: the week on cloud Android phones measures the first 5 models of its list, "
+            self.assertEqual(track.far_down(self.d, self.m, rows), "; 3 of them wait: the week on cloud Android phones measures the first 6 models of its list, "
                                                                    "and this is number 20")
             self.assertEqual(track.far_down(self.d, self.m, rows[3:]), "")
             jobs[4] = jobs.pop()
@@ -719,11 +720,27 @@ class Command(Case):
             print(f"NOTE today's schedule waits for {line}", file=sys.stderr)
 
     def test_a_model_that_a_new_place_moves_out_of_the_cloud_week_is_named(self):
-        jobs = model_list.week("android", self.d)["jobs"]
-        late, fifth = jobs[7], jobs[4]
+        jobs = track.jobs_of(self.d, "android")
+        late, last = jobs[7], jobs[track.MEASURED["android"] - 1]
         with hub([]):
             _, out, _ = self.main(late["model"], "--place", "3", "--dry-run")
-        self.assertRegex(out, f"cloud Android phones: place 3 of .*, and now no longer {fifth['name']}\n")
+        self.assertRegex(out, f"cloud Android phones: place 3 of .*, and now no longer {last['name']}\n")
+
+    def test_android_phones_take_one_model_more_and_that_one_early(self):
+        """Gemma 4 E4B stands behind the others in the list and is taken second, on Android phones alone. The place that the command names
+        has to bring a model into the week there too."""
+        e4b = next(m for m in self.d["models"] if m["id"] == "gemma-4-e4b-it")
+        e4b["week"] = {**model_list.week_plan(e4b), "order": 7, "first": 2, "only": ["android"]}
+        five = list(FIRST[:5])
+        self.assertEqual([list(track.measured_first(self.d, w)) for w in track.CLOUD], [[five[0], "gemma-4-e4b-it", *five[1:]], five])
+        with hub([]):
+            waits, moved = (self.main("minicpm5-2b", *more, "--dry-run")[1] for more in ((), ("--place", "5")))
+        self.assertRegex(waits, r"cloud Android phones: place 7 of \d+; a week measures the first 6, so give it a place: --place 5\n")
+        self.assertRegex(waits, r"cloud iPhones: place 6 of \d+; a week measures the first 5, so give it a place: --place 5\n")
+        out = next(m["name"] for m in self.d["models"] if m["id"] == five[4])
+        self.assertRegex(moved, rf"cloud Android phones: place 6 of \d+; a week measures the first 6, and now no longer {out}; the Pixel 9 measures the "
+                                r"first 5, so not this one\n")
+        self.assertRegex(moved, rf"cloud iPhones: place 5 of \d+; a week measures the first 5, and now no longer {out}\n")
 
     def test_a_phone_whose_week_is_full_is_named(self):
         def nights(schedule, key):
@@ -764,12 +781,12 @@ class Command(Case):
         self.assertEqual({p: track.weekly_lines(d, m, p) for p in model_list.PLATFORMS}, dict.fromkeys(model_list.PLATFORMS, []))
         places = sorted(p["order"] for x in d["models"] if "order" in (p := model_list.week_plan(x)))
         self.assertEqual(places, list(range(1, len(places) + 1)))
-        sixth = model_list.week("android", self.d)["jobs"][track.MEASURED]["name"]
+        after = track.jobs_of(self.d, "android")[track.MEASURED["android"]]["name"]
         self.assertIn("LFM3-1.7B: LiquidAI/LFM3-1.7B leaves cloud Android phones (place 2), cloud iPhones (place 2), a Mac's own week (place 2), ", out)
         self.assertIn("Galaxy S26 (6 rows)", out)
         self.assertIn("to undo: ./bench track LiquidAI/LFM3-1.7B --again --place 2", out)
         self.assertNotIn("matrices/rungs/", out, "a list that the command writes waits for nobody")
-        self.assertIn(f"cloud Android phones: a week now measures {sixth} in its place", out)
+        self.assertIn(f"cloud Android phones: a week now measures {after} in its place", out)
 
     def test_stop_names_the_lists_by_hand_that_still_measure_the_model(self):
         with tempfile.TemporaryDirectory(dir=track.ROOT / "matrices") as t:
@@ -905,6 +922,7 @@ class Command(Case):
         import release
         import settings
         self.assertEqual((settings.FILE, settings.DEFAULTS[track.NEWEST]), (track.SETTINGS, False))
+        self.assertEqual({"android": track.MEASURED["android"], "iphone": track.MEASURED["ios"], "tokay-35": track.FEWER["Pixel 9"]}, settings.DEFAULTS["models"])
         self.assertIn(f"/{track.MAIN}/main/", release.pin_bump.PUBLIC_INDEX)
 
     def test_words_that_do_not_go_together(self):

@@ -62,7 +62,8 @@ def plan(ctx):
     path = ctx.settings["lists"][ctx.device]
     rows, later, over = rows_of(path, ctx.settings["executorch"]), [], {}       # over = {model: its rows} of those the money does not pay for
     if ctx.own_list and not ctx.settings.get("look"):      # a look has its few rows, whatever the setting models says
-        rows, later = release.first_models([row for row in rows if ctx.second_jobs or not release.is_second(row)], ctx.settings["models"])
+        rows, later = release.first_models([row for row in release.taken_first(path, rows) if ctx.second_jobs or not release.is_second(row)],
+                                           settings.models_of(ctx.settings, ctx.device))
     if not rows:
         raise SystemExit(f"{path}: no Android row")
     bin_dir = os.environ.get("BENCH_ANDROID_BIN_DIR") or run_cell.ANDROID_BIN_DIR

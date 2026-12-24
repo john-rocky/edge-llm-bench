@@ -124,6 +124,18 @@ def own_builds(lines):
     return " and ".join(dict.fromkeys(filter(None, map(own_build, lines))))
 
 
+TAKEN_FIRST = "# Taken first, and left out last:"
+
+
+def taken_first(path, lines):
+    """The rows of a list with the models in front that its head names. They stand further down in the file, because a version of this program
+    from before 25 December 2026 takes the first five models of the file as they stand."""
+    with open(path) as fh:
+        named = next((line.removeprefix(TAKEN_FIRST).split(",") for line in fh if line.startswith(TAKEN_FIRST)), [])
+    place = {name.strip(): n for n, name in enumerate(named)}
+    return sorted(lines, key=lambda line: len(place) if is_second(line) else place.get(label_of(line), len(place)))
+
+
 def first_models(lines, count):
     """(the rows of the first models of a list, the names of the others)"""
     names = list(dict.fromkeys(map(label_of, lines)))

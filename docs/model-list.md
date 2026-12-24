@@ -146,6 +146,11 @@ from the end. `week` of a model is one of:
 - `{"order": 1, "all_tasks": true}`: on the cloud Android phones it runs the real text and the short prompt too, and not only
   the 1,024 and 256 tokens of every model. Two models have it. It stays with the model when the order changes;
 - `{"order": 3, "set": {"mac": "w8"}}`: a set chosen by hand for a platform;
+- `{"order": 6, "only": ["android"]}`: the place, and all that stands beside it, holds for these kinds of device; for the others
+  the model has no `week`;
+- `"first": 2` beside `only` with `android` alone: a week takes the model as if its place were 2, before the one that has it, and
+  leaves it out that late. Its rows stay at the place of `order`, and the head of the list names the models taken first. Versions of the program from
+  before 25 December 2026 do not read that line: they take the first five models of the file, and those stay the same;
 - `{"order": 3, "files": {"android": [REF, REF]}, "note": "how their bits differ"}`: files that are no set, never ranked;
 - `{"order": 4, "also": {"android": [FILE]}}`: an ExecuTorch file that only the cloud phones run, and only with `"executorch": true` in the
   settings of `./bench cloud-week`: one row on the CPU beside the job's others, in the list behind the word `#executorch:`. It must have the bits of its set and answers that passed. A job whose set has other bits leaves it out. `week` names it in
@@ -160,9 +165,9 @@ from the end. `week` of a model is one of:
 A model whose `why` is `pipeline` alone needs a `week` to be in. The list says so only where that is all it lacks.
 
 To put your own model in: `./bench track NAME --place 3` ([Adding a model](#adding-a-model)). The models from that place on
-move back by one. A cloud week measures the first five of the list unless its settings say otherwise, so a model without a
+move back by one. A cloud week measures the first six of the list on Android phones (five on the Pixel 9) and the first five on an iPhone unless its settings say otherwise, so a model without a
 place is followed on the phones and the Mac, and waits in the cloud list. The command names the model that a new place moves
-out of the first five.
+out.
 
 ### A newer file of a model
 

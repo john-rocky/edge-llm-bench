@@ -195,6 +195,13 @@
    }
   }
  },
+ "litert-community/gemma-4-E4B-it-litert-lm": {
+  "gemma-4-E4B-it.litertlm": {
+   "bytes": 3486040064,
+   "sha256": "5fe10535721076d52470ace26f54952b1648fbbaf5e56f707e5432a74dc5bd1d",
+   "revision": "b36a48015f01c40eb6f973fc4dd3b7e67d1f734e"
+  }
+ },
  "litert-community/MiniCPM5-2B": {
   "MiniCPM5-2B_int4.litertlm": {
    "bytes": 1553670064,

@@ -15,7 +15,7 @@ THIS_MAC = "this-mac"
 PHONES = ("m1q-36", "iphone16pro-18-3", "tokay-35")     # of a week whose settings name none, if this version can drive them
 # The one place of the money limit. test_week.py names the texts that have to follow a change (docs/cloud-week.md, README.md).
 # What a week costs follows from this limit and from the list of models, so without "new_models": true both are of the same commit.
-LIMITS = {"normal": 35, "release": 55}
+LIMITS = {"normal": 36, "release": 55}
 FILE = "cloud-week.json"        # it may be missing: every setting has its default then
 # Google's list, dollars a minute on a phone: https://cloud.google.com/products/developer-device-platform (read 2026-12-23: "April 2027")
 PRICE, NEXT_PRICE, NEXT_FROM = 0.083, 0.2, calendar.timegm((2027, 4, 1, 0, 0, 0))
@@ -23,7 +23,7 @@ DEFAULTS = {
     "project": "", "bucket": "", "name": "week",
     "devices": [],
     "dollars_per_week": LIMITS, "days_between_runs": 7, "dollars_per_minute": None,
-    "models": 5, "new_releases": True, "new_models": False, "engines": [], "lists": {}, "hook": "", "tell": "", "page_url": "",
+    "models": {"android": 6, "iphone": 5, "tokay-35": 5}, "new_releases": True, "new_models": False, "engines": [], "lists": {}, "hook": "", "tell": "", "page_url": "",
     "subject": "litert-lm", "executorch": False, "gpu_memory": False, "first_look": False,
     "dollars_per_release": 5,
     "results": "cloud-week-results", THIS_MAC: {}}
@@ -128,7 +128,11 @@ def load(path, dry_run=False, env=os.environ):
     need(number(s["dollars_per_release"]) and s["dollars_per_release"] >= 0, "dollars_per_release", "a number")
     need(s["dollars_per_minute"] is None or number(s["dollars_per_minute"]) and s["dollars_per_minute"] > 0, "dollars_per_minute", "a number above 0")
     need(isinstance(s["days_between_runs"], int) and s["days_between_runs"] >= 1, "days_between_runs", "a whole number of days")
-    need(isinstance(s["models"], int) and s["models"] >= 1, "models", "how many models of the bench's own list a week takes, from its top")
+    for key, n in (s["models"] if isinstance(s["models"], dict) else {"": s["models"]}).items():
+        need(isinstance(n, int) and not isinstance(n, bool) and n >= 1, "models",
+             'how many models of the bench\'s own list a week takes, from its top: a number, or one for a kind of phone, {"android": 6}')
+        need(not key or key in (*FIRST_LISTS, *DEFAULTS["models"], *s["devices"]), "models",
+             f"{key} is no device of these settings and none of {', '.join(FIRST_LISTS)}")
     need(re.fullmatch(r"[a-z0-9]{1,16}", str(s["name"])) and s["name"] not in ("first", "release"), "name",
          "1 to 16 small letters and digits, not first or release")
     for key in ("hook", "tell"):
@@ -160,6 +164,15 @@ def load(path, dry_run=False, env=os.environ):
     s["folder"] = os.path.dirname(os.path.abspath(path))
     s["results"] = os.path.join(s["folder"], os.path.expanduser(s["results"]))
     return s
+
+
+def models_of(s, device):
+    """How many models of the bench's own list this device measures in a week: one number for all, or that of its id or its kind.
+    What the setting does not name keeps its default, but its number for a kind holds for every phone of that kind."""
+    n = s["models"]
+    if not isinstance(n, dict):
+        return n
+    return next(given[key] for given in (n, DEFAULTS["models"]) for key in (device, kind_of(device)) if key in given)
 
 
 def list_of(s, device, first=False):

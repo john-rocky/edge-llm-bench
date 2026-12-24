@@ -1485,6 +1485,7 @@ WEEK_SETS = ("w4", "w4e8", "w4h8", "w8")  # the fewest bytes first: what a phone
 BODY_BITS = {"w4": "4", "w4e8": "4", "w4h8": "4", "w8": "8"}
 WEEK_FORCED, WEEK_TEXT, WEEK_SHORT = "native-benchmark-1024x256", "long-context-1024-gen256", "short-chat"
 WEEK_LABEL = 23  # letters a turns= label may have
+WEEK_FIRST = "# Taken first, and left out last:"    # scripts/cloud_week/release.py reads it
 WEEK_OWN = "-own"  # ends the label of a model's second job (scripts/cloud_week/release.py, OWN)
 WEEK_ROWS = 26  # rows one job in turns may have (android/ddp/turns.py)
 RUNTIME_NAMES = {"litert-lm": "LiteRT-LM", "llama.cpp": "llama.cpp", "mlx-swift": "MLX"}
@@ -1492,11 +1493,13 @@ WEEK_ASKED = "#executorch:"  # scripts/cloud_week/settings.py reads it
 ALSO = {"runtime", "set", "repo", "file", "revision", "sha256", "bytes", "backend", "recipe", "tokenizer", "how", "made_from"}
 
 
-def week_plan(m: dict) -> dict:
-    """`week` of a model as {order, all_tasks, set, files, also, own, pair, note, skip}: a number is its place, {"skip": why} keeps
-    it out. all_tasks: on the cloud Android phones it also has the real text and the short prompt."""
+def week_plan(m: dict, where: str | None = None) -> dict:
+    """`week` of a model as {order, first, only, all_tasks, set, files, also, own, pair, note, skip}: a number is its place, {"skip": why}
+    keeps it out. all_tasks: on the cloud Android phones it also has the real text and the short prompt. only: the kinds of device it
+    holds for; for another one (`where`) the model has no `week`."""
     w = m.get("week")
-    return {"order": w} if type(w) is int else dict(w or {})
+    plan = {"order": w} if type(w) is int else dict(w or {})
+    return {} if where and where not in plan.get("only", (where,)) else plan
 
 
 def put_in_place(d: dict, m: dict, place: int) -> None:
@@ -1509,8 +1512,9 @@ def put_in_place(d: dict, m: dict, place: int) -> None:
 
 
 def set_place(m: dict, place: int) -> None:
-    plan = week_plan(m)
-    m["week"] = {"order": place, **{k: v for k, v in plan.items() if k != "order"}} if set(plan) - {"order", "skip"} else place
+    """A place in front of `first` takes that word out: it says that a week takes the model earlier than its place."""
+    plan = {k: v for k, v in week_plan(m).items() if k not in ("order", "skip") and not (k == "first" and v >= place)}
+    m["week"] = {"order": place, **plan} if plan else place
 
 
 def leave_place(d: dict, m: dict) -> None:
@@ -1540,9 +1544,13 @@ def week_errors(d: dict, known: dict | None = None) -> list[str]:
         if w is None:
             continue
         p = week_plan(m) if type(w) in (int, dict) else {}
-        if isinstance(w, bool) or not p or set(p) - {"order", "all_tasks", "set", "files", "also", "own", "pair", "note", "skip"}:
-            errors.append(f"{m['id']}: week is a number, or an object with order, all_tasks, set, files, also, own, pair, note or skip")
+        if isinstance(w, bool) or not p or set(p) - {"order", "first", "only", "all_tasks", "set", "files", "also", "own", "pair", "note", "skip"}:
+            errors.append(f"{m['id']}: week is a number, or an object with order, first, only, all_tasks, set, files, also, own, pair, note or skip")
             continue
+        if "only" in p and (not isinstance(p["only"], list) or not p["only"] or set(p["only"]) - set(WEEK)):
+            errors.append(f"{m['id']}: week only is a list of {', '.join(WEEK)}")
+        if "first" in p and (p.get("only") != ["android"] or type(p["first"]) is not int or not 0 < p["first"] < p.get("order", math.inf)):
+            errors.append(f"{m['id']}: week first is a place before `order`, for a model with only android")
         if p.get("all_tasks", True) is not True:
             errors.append(f"{m['id']}: week all_tasks is true, or is left out")
         if "skip" in p and (len(p) > 1 or not isinstance(p["skip"], str) or not p["skip"].strip()):
@@ -1612,12 +1620,12 @@ def week_ran(d: dict, m: dict) -> list[dict]:
     return list({ref_of(f): f for (runtime, _), f in arms.items() if runtime in model_files.RUNTIMES}.values())
 
 
-def week_order(d: dict) -> list[dict]:
+def week_order(d: dict, where: str | None = None) -> list[dict]:
     """The rule of the list's head (`week`.`order`): the models with a number, then the others, the newest first."""
     models = [m for m in d["models"] if not m.get("retired")]
     models.sort(key=lambda m: m["id"])
     models.sort(key=lambda m: m["released"], reverse=True)
-    return sorted(models, key=lambda m: week_plan(m).get("order", math.inf))
+    return sorted(models, key=lambda m: week_plan(m, where).get("order", math.inf))
 
 
 def no_week_file(m: dict, sets: tuple[str, ...], limit: int) -> str:
@@ -1643,7 +1651,7 @@ def no_week_file(m: dict, sets: tuple[str, ...], limit: int) -> str:
 
 def week_files(d: dict, m: dict, where: str) -> tuple[str | None, dict[tuple[str, str], dict], dict[str, str], str | None]:
     """(set or None, {(runtime, backend): file}, {runtime: why it has none}, why the model gives no job or None)."""
-    plan, runtimes = week_plan(m), WEEK[where][1]
+    plan, runtimes = week_plan(m, where), WEEK[where][1]
     if plan.get("skip"):
         return None, {}, {}, plan["skip"]
     if "order" not in plan and not set(m["why"]) & INTEREST:
@@ -1855,14 +1863,14 @@ def week(where: str, d: dict | None = None) -> dict:
     about to replace; without room the older one has no row."""
     d = d or load()
     jobs, not_yet = [], []
-    for m in week_order(d):
+    for m in week_order(d, where):
         run, older = newer_files.in_turns(m, usable_in(m)) if where == "android" else (m, {})
         s, arms, missing, why = week_files(d, run, where)
         if why:
-            not_yet.append({"model": m["id"], "name": shown(m), "reason": why, "placed": "order" in week_plan(m)})
+            not_yet.append({"model": m["id"], "name": shown(m), "reason": why, "placed": "order" in week_plan(m, where)})
             continue
         label = m["id"].removeprefix("nvidia-").removesuffix("-it")[:WEEK_LABEL].rstrip("-.")
-        note = week_plan(m).get("note") if s is None else None
+        note = week_plan(m, where).get("note") if s is None else None
         if made := next((f for (r, _), f in arms.items() if r == "executorch"), None):
             note = ('ExecuTorch, only with "executorch": true in the settings: made for this bench from the model\'s own weights, '
                     f"https://huggingface.co/{made['repo']}")
@@ -1882,6 +1890,25 @@ def week(where: str, d: dict | None = None) -> dict:
     return {"jobs": jobs, "not_yet": not_yet}
 
 
+def as_taken(d: dict, where: str, jobs: list[dict]) -> list[dict]:
+    """The jobs of week() in the order in which a week takes them: a model with `first` stands before the one that has that place."""
+    early = firsts(d, where)
+    order = {m["id"]: week_plan(m, where).get("order", math.inf) for m in d["models"]}
+    return sorted(jobs, key=lambda j: (early.get(j["model"], order.get(j["model"], math.inf)), j["model"] not in early))
+
+
+def firsts(d: dict, where: str) -> dict[str, int]:
+    """{id: `first`} of the models that a week takes earlier than their place says. Without a place the word waits."""
+    return {m["id"]: p["first"] for m in d["models"] if "order" in (p := week_plan(m, where)) and "first" in p}
+
+
+def taken_first(d: dict, where: str, jobs: list[dict]) -> list[str]:
+    """The labels of the jobs that a week takes before all others, up to the last model with `first`; [] when none has it. The rows
+    themselves stay in the order of `order`: a version of the program that does not know this line takes the first models of the file."""
+    jobs, early = as_taken(d, where, jobs), firsts(d, where)
+    return [j["label"] for j in jobs[:max((n for n, j in enumerate(jobs, 1) if j["model"] in early), default=0)]]
+
+
 def week_table(d: dict, where: str) -> str:
     got = week(where, d)
     lines = [f"# The weekly list of ./bench cloud-week, {'cloud iPhones' if where == 'ios' else 'cloud Android phones'}: one job per model, in the "
@@ -1889,6 +1916,7 @@ def week_table(d: dict, where: str) -> str:
              "# GENERATED by scripts/model_list.py write from models/tracked-models.json: edit the list, not this file.",
              f"# The order: {d['week']['order']}",
              f"# The files, by repository, revision, sha256 and size: {WEEK[where][0]}.files.json"]
+    lines += [f"{WEEK_FIRST} {', '.join(first)}"] if (first := taken_first(d, where, got["jobs"])) else []
     for j in got["jobs"]:
         lines += ["", f"# --- {j['name']}" + (f" {j['set']}" if j["set"] else "")
                   + ("" if j["compare"] else ": followed from release to release, not ranked between runtimes")]
