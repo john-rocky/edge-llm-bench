@@ -1205,7 +1205,7 @@ class CompareTest(unittest.TestCase):
 
     def test_the_fastest_and_the_slowest_of_three_runtimes(self):
         """Numbers that are about the same share the word, and a chain of them has nobody at an end that is not clear. A reply that goes round in circles
-        keeps its place, with a sign and the reason below, and then the last line names nobody."""
+        has no place in the order. The sign beside it points to the reason below."""
         known = next(e for e in render_leaderboard._known_bits()[0].values() if e["read_from"].endswith("Qwen3-0.6B-Q8_0.gguf"))
         names, loop = {"litert-lm": "LiteRT-LM", "mlx-swift": "MLX", "llama.cpp": "llama.cpp"}, "The phone answers at once. " * 40
         doing, apart = r"(?:reading the prompt and at )?writing the answer", "\n  \u203b LiteRT-LM, (?:prompt and )?reply: the reply repeats itself"
@@ -1216,10 +1216,10 @@ class CompareTest(unittest.TestCase):
                  rf"LiteRT-LM and MLX are the fastest of all 3 on the GPU at {doing} \(about the same\)"),
                 ((98, 100, 200), (), "llama.cpp is the fastest, LiteRT-LM and MLX the slowest (about the same)", f"llama.cpp is the fastest of all 3 on the GPU at {doing}"),
                 ((200, 201, 202), (), "LiteRT-LM, llama.cpp and MLX are about the same", f"all 3 on the GPU are about the same at {doing}"),
-                ((200, 192, 184), (), "LiteRT-LM and MLX are the fastest (about the same); llama.cpp is about the same as MLX", None),
-                ((300, 200, 100), ("litert-lm",), "LiteRT-LM \u203b is the fastest, llama.cpp the slowest", None),
-                ((195, 200, 100), ("litert-lm",), "LiteRT-LM \u203b and MLX are the fastest (about the same), llama.cpp the slowest", None),
-                ((50, 200, 100), ("litert-lm",), "MLX is the fastest, LiteRT-LM \u203b the slowest", None)):
+                ((200, 192, 184), (), "no order; MLX is about the same as LiteRT-LM and llama.cpp", None),
+                ((300, 200, 100), ("litert-lm",), "no order for LiteRT-LM \u203b", None),
+                ((195, 200, 100), ("litert-lm",), "no order for LiteRT-LM \u203b", None),
+                ((50, 200, 100), ("litert-lm",), "MLX is faster than llama.cpp (LiteRT-LM \u203b left out)", None)):
             with self.subTest(speeds=speeds, loops=loops), patch.object(render_leaderboard, "_bits", lambda _: known):
                 one = CompareTest("measured")   # a comparison has a checkout of its own
                 one.setUp()
@@ -1262,14 +1262,14 @@ class CompareTest(unittest.TestCase):
         litert, llama = ("litert-lm", "warm", 3, 3), ("llama.cpp", "warm", None, 1)
         self.assertEqual(lines("mac", litert, wrong, llama), (
             ["On the long text, LiteRT-LM is faster than llama.cpp on the GPU at writing the answer (MLX left out)."],
-            "On the GPU, all 3 together:\n  reply: LiteRT-LM is the fastest; MLX is not compared: its clock is wrong\n",
+            "On the GPU, all 3 together:\n  reply: LiteRT-LM is faster than llama.cpp; MLX is not compared: its clock is wrong\n",
             [("decode_tps", ["litert-lm", "mlx-swift", "llama.cpp"], {"mlx-swift": "its clock is wrong"}, {})]))
         moved = f"decode 9.0, but 2.0{compare_screen.EARLIER}earlier"
         _, _, ((*_, outside, unlike),) = lines("mac", litert, (*wrong[:4], [f"mlx-swift org/m {task}: {moved}"]), llama)
         self.assertEqual((outside, unlike), ({}, {"mlx-swift": moved}))
         alone.update(("llama.cpp", "litert-lm"))      # the sign and its reason below, and no word of it in the last line
         self.assertEqual(lines("mac", litert, (*wrong[:4], []), llama)[:2], (
-            [], "On the GPU, all 3 together:\n  reply \u203b: LiteRT-LM \u203b is the fastest\n  \u203b reply: different days\n  \u203b LiteRT-LM, reply: other bits\n"))
+            [], "On the GPU, all 3 together:\n  reply \u203b: no order for LiteRT-LM \u203b and llama.cpp \u203b\n  \u203b reply: different days\n  \u203b LiteRT-LM and llama.cpp, reply: other bits\n"))
         alone.clear()
         cpu = [("litert-lm-cpu", "cold", 9, 9), ("llama.cpp", "cold", 8, 8), ("executorch-cpu", "cold", 7, 7)]
         gpu = [("litert-lm-gpu", "cold", 3, 3), ("llama.cpp-gpu", "cold", 2, 2), ("mlx-gpu", "warm", 1, 1)]
@@ -1282,20 +1282,25 @@ class CompareTest(unittest.TestCase):
         self.assertEqual(re.findall("On the (.PU), all 3 together:", out), ["CPU", "GPU"])
         self.assertEqual(found, [f"On the long text, LiteRT-LM is the fastest of all 3 on the {place} at reading the prompt and at writing the answer." for place in ("CPU", "GPU")])
 
-    def test_two_that_share_the_word_and_still_have_an_order(self):
-        """On a phone's GPU the same run moves so much that two numbers 15 % apart count as close. The words do not say "about the same" where the
-        two have an order, and the last line goes by the orders."""
+    def test_the_words_follow_the_pairs_even_when_two_numbers_share_a_colour(self):
+        """On a phone's GPU two numbers 15 % apart can share a colour and still have an order."""
         names = {"a": "LiteRT-LM", "b": "MLX", "c": "llama.cpp"}
         pairs = {pair: "order" for pair in (("a", "b"), ("b", "a"), ("a", "c"), ("c", "a"), ("b", "c"), ("c", "b"))}
         row = SimpleNamespace(marks={"a": "best", "b": "best", "c": "worst"}, notes={}, note=None, wide=None, why={}, pairs=pairs)
-        self.assertEqual(compare.marked_words(row, names, names), "LiteRT-LM and MLX are the fastest (close together), llama.cpp the slowest")
+        speeds = {"a": 115, "b": 100, "c": 50}
+
+        def words():
+            return compare.marked_words(row, names, speeds, compare.fastest_by_order(row, speeds))
+
+        self.assertEqual(words(), "LiteRT-LM is the fastest, llama.cpp the slowest")
         self.assertEqual(compare.fastest_by_order(row, {"a": 115, "b": 100, "c": 50}), (("a",), ("b", "c"), True))
         row.marks = dict.fromkeys(names, "best")
-        self.assertEqual(compare.marked_words(row, names, names), "LiteRT-LM, MLX and llama.cpp are close together")
+        self.assertEqual(words(), "LiteRT-LM is the fastest, llama.cpp the slowest")
         row.pairs = dict.fromkeys(pairs, "same")
-        self.assertEqual(compare.marked_words(row, names, names), "LiteRT-LM, MLX and llama.cpp are about the same")
+        self.assertEqual(words(), "LiteRT-LM, MLX and llama.cpp are about the same")
         self.assertEqual(compare.fastest_by_order(row, {"a": 103, "b": 101, "c": 100}), (("a", "b", "c"), (), True))
         row.pairs = {**pairs, ("a", "b"): "numbers", ("b", "a"): "numbers", ("a", "c"): "numbers", ("c", "a"): "numbers"}
+        self.assertEqual(words(), "no order")
         self.assertIsNone(compare.fastest_by_order(row, {"a": 115, "b": 100, "c": 50}))      # the highest was measured in another way
         row.marks = {"b": "best", "a": "worst"}
         self.assertEqual(compare.fastest_by_order(row, {"a": 40, "b": 100, "c": 50}), (("b",), ("c",), False))
@@ -1311,6 +1316,17 @@ class CompareTest(unittest.TestCase):
             compare.print_whole_table("android", compare.TASKS[0], shown)
         self.assertRegex(out.getvalue(), "(?s)  reply \u203b: .*\n  \u203b reply: this much from launch to launch\n$")
 
+    def test_a_pair_without_an_order_cannot_supply_the_slowest_engine(self):
+        names = ("litert-lm", "mlx-swift", "llama.cpp")
+        shown = [(name, "warm", None, speed, self.speeds(None, speed), []) for name, speed in zip(names, (100, 100, 45))]
+        pairs = {(a, b): "numbers" if "llama.cpp" in (a, b) else "same" for a in names for b in names if a != b}
+        row = SimpleNamespace(marks=dict(zip(names, ("best", "best", "worst"))), notes={}, note=("started warm", ""), wide=None, why={}, pairs=pairs)
+        with patch.object(render_leaderboard, "row_marks", return_value=row), contextlib.redirect_stdout(io.StringIO()) as out:
+            last = compare.print_whole_table("ios", compare.TASKS[0], shown)
+        self.assertIn("LiteRT-LM and MLX are about the same (llama.cpp left out)", out.getvalue())
+        self.assertNotRegex(out.getvalue(), "fastest|slowest")
+        self.assertEqual(last, ["On the long text, LiteRT-LM and MLX on the GPU are about the same at writing the answer (llama.cpp left out)."])
+
     def test_what_is_said_of_a_number_that_has_no_order_with_each_of_the_others(self):
         """The table shows 120 for LiteRT-LM's prompt speed, and 40 is the number that orders are read from. Where its first word was not timed and one
         of the others has no order with it, it could be the first or the last of all. It is not said to have no order with one that it has an order with."""
@@ -1322,7 +1338,7 @@ class CompareTest(unittest.TestCase):
                 (row_colours.UNTIMED, names[1:], f"LiteRT-LM \u203b has no order, {nobody}", []),
                 (row_colours.UNTIMED, names[2:], f"LiteRT-LM \u203b has no order with llama.cpp, {nobody}", []),
                 (row_colours.UNTIMED, (), f"{first}, {slow}", [f"On the long text, {first} of all 3 on the GPU at reading the prompt."]),
-                ("other bits", names[1:], f"{first}, {slow}", ["On the long text, MLX is faster than llama.cpp on the GPU at reading the prompt (LiteRT-LM left out)."])):
+                ("other bits", names[1:], "MLX is faster than llama.cpp (LiteRT-LM ※ left out)", ["On the long text, MLX is faster than llama.cpp on the GPU at reading the prompt (LiteRT-LM left out)."])):
             pairs = {(a, b): "numbers" if "litert-lm" in (a, b) and {a, b} & {*without} else "order" for a in names for b in names if a != b}
             row = SimpleNamespace(marks={"mlx-swift": "best", "litert-lm": "worst"}, notes={"litert-lm": [(few, "all of it")]}, note=None, wide=None, why={}, pairs=pairs)
             with self.subTest(few=few, without=without), patch.object(render_leaderboard, "row_marks", lambda *_, **__: row), \

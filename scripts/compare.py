@@ -2324,8 +2324,8 @@ def print_orders(platform, task, one, another, passes="runs", regime="warm", dou
 
 def print_whole_table(platform, task, shown):
     """Under a table with three speeds of one kind or more from one place of compute (CPU, GPU, NPU): which one is the fastest of them, and which
-    one the slowest, by the rule of every surface (render_leaderboard.row_marks). Numbers that are about the same share the word. One that was not
-    measured as the others were keeps it, with a sign and the reason below; one that is wrong is not compared. Two numbers have their own lines
+    one the slowest, by the pairs in render_leaderboard.row_marks. Numbers that are about the same share the word only when each has an order
+    with everyone else. A sign points to the reason below when a comparison is missing. Two numbers have their own lines
     (print_orders), and between two places nothing is said. shown: [(runtime, regime, prompt speed, reply speed, arm_row result, what speaks
     against its numbers (doubts))], as the table has them. -> the sentences for the last line, only from numbers that have an order."""
     places, found = defaultdict(list), []
@@ -2353,7 +2353,9 @@ def print_whole_table(platform, task, shown):
             untimed = {key: open_to for key, one in there.items() if row.marks.get(key) != "grey" and row_colours.UNTIMED in [few for few, _ in row.notes.get(key, ())]
                        and (open_to := [other for other, its in there.items() if other != key and row.marks.get(other) != "grey"
                                         and not render_leaderboard.order(platform, task, (one[0], one[4]), (its[0], its[4]), metric)])}
-            line = marked_words(row, names, there, untimed)
+            speeds = {key: row_colours.painted(platform, task, (one[0], one[4]), metric) for key, one in there.items()}
+            claim = None if untimed else fastest_by_order(row, speeds)
+            line = marked_words(row, names, speeds, claim, untimed)
             whole = [few for few, _ in filter(None, (row.note, None if untimed else row.wide))]      # what concerns the row, not one number
             lines.append(f"  {word}{SIGN if whole else ''}: {line}")
             for few in whole:
@@ -2362,8 +2364,7 @@ def print_whole_table(platform, task, shown):
                 if whose := [names[key] for key in there if names[key] + SIGN in line and few in [words for words, _ in row.notes.get(key, ())]]:
                     notes[compare_screen.listing(whose), NOT_TIMED if few == row_colours.UNTIMED else few].append(word)
             most = max(most, len(there))
-            speeds = {key: row_colours.painted(platform, task, (one[0], one[4]), metric) for key, one in there.items()}
-            if not untimed and (claim := fastest_by_order(row, speeds)):
+            if claim:
                 claims[claim].append(compare_screen.DOING[metric])
         if lines:
             print("\n".join([f"On the {place}, all {most} together:", *lines, *(
@@ -2384,49 +2385,73 @@ SIGN, ALIKE = " \u203b", " (about the same)"
 NOT_TIMED = "the first word was not timed in this run"
 
 
-def marked_words(row, names, keys, untimed=()):
-    """What the marks of a row say in words: "A and B are the fastest (about the same), C the slowest". A name with a note of its
-    own has the sign. untimed: {number that could stand anywhere in the row: those that it has no order with}; beside one the marks say nothing."""
-    signed = {key: names[key] + (SIGN if row.notes.get(key) else "") for key in keys}
-    best, worst, grey, rest = ([key for key in keys if row.marks.get(key) == mark] for mark in ("best", "worst", "grey", None))
-    apart = [f"{names[key]} is not compared: {row.why[key]}" for key in grey]
+def marked_words(row, names, speeds, claim, untimed=()):
+    """Say what the pairs prove, using the same claim as the last line. A sign points to a note below the table."""
+    signed = {key: names[key] + (SIGN if row.notes.get(key) else "") for key in speeds}
+    valid = [key for key in speeds if key not in row.why]
+    apart = [f"{names[key]} is not compared: {row.why[key]}" for key in speeds if key in row.why]
     if untimed:
-        valid = len(keys) - len(grey)
-        said = [f"{signed[key]} has no order" + ("" if len(others) == valid - 1 else f" with {compare_screen.listing([names[other] for other in others])}")
+        said = [f"{signed[key]} has no order" + ("" if len(others) == len(valid) - 1 else f" with {compare_screen.listing([names[other] for other in others])}")
                 for key, others in untimed.items()]
         return "; ".join([f"{compare_screen.listing(said)}, so none is called the fastest or the slowest", *apart])
 
-    def shared(some):       # on a phone's GPU two numbers can share the word and still have an order
-        return "" if len(some) < 2 else " (close together)" if any(row.pairs.get(pair) == "order" for pair in itertools.permutations(some, 2)) else ALIKE
-    if best and len(best) == len(keys) - len(grey):
-        said = [f"{who(signed, best)} {shared(best).strip(' ()') or 'alone'}"]
-    else:
-        said = [f"{who(signed, best)} the fastest{shared(best)}"] if best else []
-        said += [f"{who(signed, worst, *(('', '') if best else ()))} the slowest{shared(worst)}"] if worst else []
-    said = [", ".join(said) or "none is called the fastest or the slowest"]
-    level, told = {key: [other for other in keys if other != key and row.pairs.get((key, other)) == "same"] for key in rest}, set()
-    for key in sorted(rest, key=lambda key: -len(level[key])):      # one in between can be about the same as either; each two are named once
+    first, behind, whole = claim or ((), (), False)
+    last = ordered_end(row, speeds, min)
+    slow = last[0] if last and last[2] and last[1] else ()
+    said = []
+    if first and not behind:
+        said.append(f"{who(signed, first)} about the same")
+    elif whole:
+        said.append(f"{who(signed, first)} the fastest{ALIKE if len(first) > 1 else ''}")
+    elif first:
+        said.append(f"{who(signed, first)} faster than {who(signed, behind, '', '')}")
+    if slow:
+        words = f"{who(signed, slow, *(('', '') if said else ()))} the slowest{ALIKE if len(slow) > 1 else ''}"
+        said = [", ".join([*said, words])]
+    left = [key for key in valid if key not in (*first, *behind)]
+    if left and first:
+        said[0] += f" ({who(signed, left, '', '')} left out)"
+    elif not said:
+        marked = [signed[key] for key in valid if row.notes.get(key)]
+        said.append("no order" + (f" for {compare_screen.listing(marked)}" if marked else ""))
+
+    # Two neighbours can each be close to a third without being close to each other.
+    rest = [key for key in valid if key not in (*first, *slow)]
+    level = {key: [other for other in valid if row.pairs.get((key, other)) == "same"] for key in rest}
+    told = set()
+    for key in sorted(rest, key=lambda key: -len(level[key])):
         if near := [other for other in level[key] if (other, key) not in told]:
-            said.append(f"{signed[key]} is about the same as {compare_screen.listing([names[other] for other in near])}")
+            said.append(f"{signed[key]} is about the same as {compare_screen.listing([signed[other] for other in near])}")
             told.update((key, other) for other in near)
     return "; ".join([*said, *apart])
 
 
+def ordered_end(row, speeds, pick):
+    """The highest or lowest speed and its peers must agree with each other and beat (or trail) each remaining rival.
+    Return the peers, their rivals and whether they cover the row. A pair judged by the numbers alone proves neither."""
+    valid = [key for key in speeds if key not in row.why and speeds[key] is not None]
+    if len(valid) < 2:
+        return None
+    top = pick(valid, key=speeds.get)
+    first = tuple(key for key in valid if key == top or row.pairs.get((top, key)) == "same")
+    behind = tuple(key for key in valid if key not in first and row.pairs.get((top, key)) == "order")
+    if len(first) + len(behind) < 2 or any(row.pairs.get(pair) != "same" for pair in itertools.permutations(first, 2)):
+        return None
+    for key in first:
+        for other in behind:
+            ahead = speeds[key] > speeds[other] if pick is max else speeds[key] < speeds[other]
+            if not ahead or row.pairs.get((key, other)) != "order":
+                return None
+    return first, behind, len(first) + len(behind) == len(speeds)
+
+
 def fastest_by_order(row, speeds):
-    """(the first ones, the ones behind them, do these make the whole row), from the orders alone: the highest speed and those level with it, where
-    each of them is ahead of every other one that was measured as they were. None where that cannot be said, and where the rule names nobody.
-    speeds: the numbers that the orders and the marks are read from (row_colours.painted), not the table's: LiteRT-LM's prompt speed can lack a step."""
-    valid = [key for key in speeds if row.marks.get(key) != "grey"]
-    if len(valid) < 2 or "best" not in row.marks.values():
-        return None
-    top = max(valid, key=speeds.get)
-    first = [key for key in valid if key == top or row.pairs.get((top, key)) == "same"]
-    behind = [key for key in valid if key not in first and row.pairs.get((top, key)) == "order"]
-    if len(first) + len(behind) < 2 or any(row.pairs.get(pair) != "same" for pair in itertools.permutations(first, 2)) \
-            or any(row.pairs.get((key, other)) != "order" for key in first for other in behind) \
-            or any(row.marks.get(key) == "best" for key in valid if key not in (*first, *behind)):      # as fast by the numbers, measured in another way
-        return None
-    return tuple(first), tuple(behind), len(first) + len(behind) == len(speeds)
+    """What the last line can say, using the speeds the orders were read from. Leave out no other contender for first place."""
+    claim = ordered_end(row, speeds, max)
+    if claim and "best" in row.marks.values():
+        first, behind, _ = claim
+        if not any(mark == "best" and key not in (*first, *behind) for key, mark in row.marks.items()):
+            return claim
 
 
 def who(names, keys, one="is", more="are"):

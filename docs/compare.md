@@ -498,7 +498,9 @@ where somebody measured it ([what the numbers mean](what-the-numbers-mean.md#bef
 With three runtimes or more on one processor, two lines about all of them follow, for example `On the GPU, all 3 together:` and
 `prompt: A is the fastest, B the slowest`. Between the CPU and the GPU nothing is said: a phone's table can have both.
 
-- Numbers that lie close together share the word: at most 5 % apart. On an Android phone the same run moves more, and it is 10 % on the
+- An engine is called the fastest only if it beats every other engine or shares first place with engines that beat all the rest.
+  The same rule applies to the slowest. When only some engines can be compared, the report names the ones it leaves out.
+- Two speeds can count as about the same when they are at most 5 % apart. On an Android phone the same run moves more, and it is 10 % on the
   CPU, and on the GPU and the NPU 20 % for the reply and 30 % for the prompt. These are the lines for `text` in
   [widths.tsv](../methodology/widths.tsv); a comparison runs no short chat.
 - A ※ points to a note below. Beside a name it is about that number, beside `prompt` or `reply` it is about all of them, for example
