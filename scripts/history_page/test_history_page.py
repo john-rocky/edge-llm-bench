@@ -415,6 +415,11 @@ class HistoryPage(unittest.TestCase):
             self.assertGreaterEqual(page.count(f"<small>{words}</small>"), 2)          # the first table and the device's own
             self.assertEqual((page.replace(f"<small>{words}</small>", ""), self.digest()[0]), (plain, told))
 
+    def test_what_the_text_check_looks_for(self):
+        for task in ("short-chat", LONG):
+            self.assertIn("The text check looks for empty or broken replies, repetition and missing topic words.",
+                          page_module.task_words(task)[1])
+
     def test_a_row_of_one_day_waits_for_its_chart(self):
         self.results.weeks(["v0.21.0"])
         self.assertIn("1 model without a chart: not measured a second time yet.", self.page().replace("\xa0", " "))

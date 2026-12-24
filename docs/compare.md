@@ -445,7 +445,7 @@ LiteRT-LM / mlx-swift (litert-community/Qwen3-0.6B/Qwen3-0.6B_dynamic_wi4b32_afp
 | Decode tok/s | Answer tokens written per second, the median of the counted runs |
 | Warm n, n | How many runs were counted. On Windows: how many starts |
 | Decode spread %, Prefill spread % (Windows) | The fastest counted run minus the slowest, as a share of the median. On Windows: the fastest start minus the slowest. A wide spread means that they disagree: measure again |
-| Text check | How many answers are empty or meaningless. `unchecked`, or `no text` on Windows, stands on the benchmark task, which has no question to answer. An answer that repeats itself or is off the question does not fail: the reason stands beside the speed, and no order is read from that speed unless every runtime has the same reason |
+| Text check | The text check looks for empty or broken replies, repetition and missing topic words. `unchecked`, or `no text` on Windows, stands on the benchmark task, which has no question to answer. An answer that repeats itself or is off the question does not fail: the reason stands beside the speed, and no order is read from that speed unless every runtime has the same reason |
 | Bits | The bits read from the file: body, output head, token embedding |
 | Runs on (Windows) | The CPU with the engine's number of threads, or the GPU the engine named |
 | Regime (phone) | `warm`: the engine had already run once in that process. `cold`: each run is a new process |

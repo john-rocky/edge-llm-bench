@@ -338,6 +338,9 @@ def why_no_order(reasons, one, other, own_files=True):
 
 # ---------------------------------------------------------------- tasks
 
+TEXT_CHECK = "The text check looks for empty or broken replies, repetition and missing topic words."
+
+
 def task_words(task, rows=()):
     """-> (what the task is, how it is run). The lengths of a real text are the middle values of the records."""
     forced = re.match(r"native-benchmark-(\d+)x(\d+)$", task)
@@ -348,10 +351,10 @@ def task_words(task, rows=()):
     asked, given = ([float(t[i]) for t in tokens if t[i]] for i in (0, 1))
     size = f"about {statistics.median(asked):,.0f} tokens in, about {statistics.median(given):,.0f} out" if asked and given else ""
     if task == "short-chat":
-        return f"Short question{': ' + size if size else ''}", "A real question; the answer is checked for sense."
+        return f"Short question{': ' + size if size else ''}", "A real question. " + TEXT_CHECK
     long = re.match(r"long-context-(\d+)", task)
     return (f"Long text: {size or f'about {int(long.group(1)):,} tokens in'}" if long else task,
-            "A real text with a question about it; the answer is checked for sense.")
+            "A real text with a question about it. " + TEXT_CHECK)
 
 
 def task_name(task):

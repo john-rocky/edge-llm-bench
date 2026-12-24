@@ -155,6 +155,7 @@ The [full steps](docs/ddp-phone.md) include a dry run and what it costs.
 ## How the numbers are checked
 
 - Every row names its quantization recipe and engine version.
+- The text check looks for empty or broken replies, repetition and missing topic words. It cannot tell whether a reply is correct.
 - Trials that disagree too much give no verdict.
 - A crash, an out-of-memory run or an unsupported configuration stays in the table with its reason.
 - Device performance can drift between sets of runs. Each set starts with a reference benchmark. The harness uses changes in the reference to adjust comparisons between sets.
