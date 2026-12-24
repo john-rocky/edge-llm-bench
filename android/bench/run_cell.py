@@ -3489,11 +3489,15 @@ def main():
             rec["provenance"]["recipe"] = "models/ortgenai-recipes.json (scripts/ortgenai_recipe.py)"
         if args.backend in (None, "", "cpu", "xnnpack"):
             policies = cpu_reads(console)[0]
-            rec["conditions"].update(cpu_thread_conditions(
+            thread_info = cpu_thread_conditions(
                 args.runtime,
                 [x["command"] for x in launches] if two_launch else [shown_cmd if engine_dir else shown_bare],
                 console, engine_version, len(set().union(*(p["cpus"] for p in policies.values()))), ort_threads,
-                rec["conditions"].get("cpuThreads")))
+                rec["conditions"].get("cpuThreads"))
+            if ort and "threads" in thread_info:
+                # Preserve the existing policy field for both ORT record forms.
+                thread_info["intraOpThreads"] = thread_info.pop("threads")
+            rec["conditions"].update(thread_info)
         if cool:
             rec["conditions"]["startTemperature"] = cool
         if os.environ.get("BENCH_ROUND_PLACE"):  # run_campaign's normal mode: which launch of which round this is

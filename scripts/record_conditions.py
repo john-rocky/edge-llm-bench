@@ -81,7 +81,7 @@ def llama_threads(cores):
 def threads(record):
     """(the CPU threads of a CPU run, what says so), (None, None) where nothing does and for a GPU run."""
     conditions, cores = record.get("conditions") or {}, (record.get("device") or {}).get("processorCount")
-    said = conditions.get("threads") or conditions.get("cpuThreads")
+    said = conditions.get("intraOpThreads") or conditions.get("threads") or conditions.get("cpuThreads")
     if said:
         return said, "the record"
     if conditions.get("cpuThreadsPolicy"):   # ExecuTorch: the number is the engine's, and this build did not log it
@@ -262,7 +262,7 @@ def fill(record, run=None, runs=None, sha256=None, sha_source=None):
     count, said_by = threads(record)
     if count == ENGINE_DEFAULT and family(record) == "litert-lm":    # the number this version of the engine sets itself
         count = LITERT_CPU_THREADS.get(record.get("engineVersion"), count)
-    if count:
+    if count and "intraOpThreads" not in conditions:
         conditions["threads"] = count
         if isinstance(count, int) and said_by != "the record":
             conditions["threadsChosenBy"] = "engine" if family(record) == "litert-lm" else "bench"

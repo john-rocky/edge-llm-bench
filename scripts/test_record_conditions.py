@@ -152,6 +152,11 @@ class Threads(unittest.TestCase):
         self.assertEqual(self.app("llama.cpp-cpu", "b13642", cores=6), (4, "bench"))
         self.assertEqual(rc.threads(record("litert-lm-cpu")), ("engine default", "the program sets no number"))  # older: as before
 
+    def test_ort_thread_count_leaves_the_label_in_place(self):
+        r = record("onnxruntime-genai", threads="engine default", intraOpThreads=2)
+        self.assertEqual(rc.threads(rc.fill(r)), (2, "the record"))
+        self.assertEqual(r["conditions"]["threads"], "engine default")
+
     def test_the_phone_runners_launches(self):
         sys.path.insert(0, os.path.join(rc.measured_files.ROOT, "android", "bench"))
         import run_cell

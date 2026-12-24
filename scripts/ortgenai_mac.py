@@ -413,11 +413,13 @@ def effective_config(model_dir, overlay):
 
 
 def threads_conditions(config, processors=None):
-    """conditions.threads and threadsChosenBy: the folder's genai_config.json ("model"), else the engine's own rule."""
+    """Keep the policy label and report intraOpThreads and threadsChosenBy: the folder's genai_config.json ("model"), else the engine's own rule."""
     intra = config["model"]["decoder"]["session_options"].get("intra_op_num_threads")
     if intra is not None:
-        return {"threads": intra, "threadsChosenBy": "model"}
-    return {"threads": bench_common.ortgenai_threads(processors or os.cpu_count()), "threadsChosenBy": "engine"}
+        return {"threads": f"intra_op_num_threads {intra} (genai_config)",
+                "intraOpThreads": intra, "threadsChosenBy": "model"}
+    return {"threads": "engine default", "intraOpThreads": bench_common.ortgenai_threads(processors or os.cpu_count()),
+            "threadsChosenBy": "engine"}
 
 
 # ---------------------------------------------------------------- engine process

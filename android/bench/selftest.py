@@ -2219,7 +2219,8 @@ def check_caps_and_ort():
     ok(len(ort_recs) == 3 and all(
         r["conditions"]["contextTokens"] == 2048 and r["conditions"]["sampler"] == "greedy"
         and r["conditions"]["telemetry"].startswith("off: ORT_DISABLE_TELEMETRY=1")
-        and r["conditions"]["chatMode"].startswith("single-turn") and r["conditions"]["threads"] == 4
+        and r["conditions"]["chatMode"].startswith("single-turn") and r["conditions"]["threads"] == "engine default"
+        and r["conditions"]["intraOpThreads"] == 4
         and r["conditions"]["threadsChosenBy"] == "engine"
         and "AppendTokenSequences" in r["conditions"]["metricDefinitions"]
         and r["conditions"]["engineReport"].get("threads") == "default"
