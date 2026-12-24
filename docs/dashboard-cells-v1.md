@@ -1407,6 +1407,8 @@ Android cell whose records name the second pass of their launch as the one that 
 reads it, `(warm)`, with the first pass beside it (`cold_tps`, `cold_prefill_tps`,
 `cold_ttft_ms`). `start_to_first_word_ms` is the wall clock from the start of the program to the first word of the
 first pass. Where no second pass is valid the cell has no number and says so.
+A later set of runs of the same release whose launches make one pass (an anchor row may) never takes the place of one that counts the
+second. The first set of runs of a new release has its number, and its `pass_state` says what it is.
 One rule for this repo's dashboard table and the dashboard page: `scripts/render_dashboard.py`
 `headline_regime` (its detail table gives the cold value; a grid cell that reads another regime
 than its device's header says `(cold)` / `(warm)`; one whose launches' fifth pass was still more than 5 % faster than the

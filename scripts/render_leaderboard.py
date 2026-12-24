@@ -1613,6 +1613,15 @@ def latest_session(rows, include_cpu_capped=False):
     sittings = [_one_chunk([r for r in s if prompt_clock.ONE_ENGINE in (r.get("harness_stamp") or "")] or s) for s in sittings.values()]
     # launches that count a later pass never share a median with shorter ones (two jobs of one day on Windows, two forms on a phone)
     sittings = [[r for r in s if _later_pass_due([r])] or s for s in sittings]
+    # On a phone a first reply never replaces a later one of the same release: the anchor row of a list may make one reply a launch.
+    # The first set of runs of another release has its number, and headline_state says that it is a first pass.
+    due = [s for s in sittings if s[0].get("platform") == "android" and _later_pass_due(s)]
+    if due:
+        ran = {r["engine_version"] for s in due for r in s}
+
+        def reads_later(s):
+            return _reads_warm("android", s[0]["task"] or "", {"warm_n": sum(r["cold_run"] == "False" for r in s), "second_pass_due": _later_pass_due(s)})
+        sittings = [s for s in sittings if reads_later(s) or not releases and ran.isdisjoint(r["engine_version"] for r in s)]
     sittings.sort(key=lambda s: max(r["timestamp"] or "" for r in s), reverse=True)
     sess, older = sittings[0], sittings[1:]
     if _of_two_versions(sess):

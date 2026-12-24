@@ -136,6 +136,91 @@ class Anchor(unittest.TestCase):
         self.assertEqual(self.usable([record(m, 1, 80, 40, 250, counted=None) for m in range(3)]), 3, "one pass, as before")
 
 
+class Anchors(unittest.TestCase):
+    """The first row of every list on a phone is an anchor: Qwen3 0.6B's short chat, a cell of the page as well. The anchor phase
+    before a night makes two passes a launch, the anchor row inside a list may make one."""
+    ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    PHONES = {"s26": "SM-S942Q", "pixel11pro": "Pixel 11 Pro", "pixel8a": "Pixel 8a"}
+    RUN = {"llama.cpp": "b13368", "litert-lm-gpu": "v0.21.0"}
+
+    def sitting(self, phone, runtime, day, second=True, file=None, **changed):
+        """Three launches of one night: a prompt of 80 and a reply of 40 in the first pass, 100 and 36 in the second."""
+        records = [r for m in (0, 5, 10) for r in (launch(m, (80, 40, 250), (100, 36, 200), day=day, runtime=runtime) if second
+                                                   else [record(m, 1, 80, 40, 250, day=day, runtime=runtime, counted=None)])]
+        for r in records:
+            r["device"]["modelIdentifier"] = self.PHONES[phone]
+            r["engineVersion"] = changed.get("engine") or self.RUN[runtime]
+            if file:
+                r["model"].update(file=file, sha256="b" * 64)
+        return rows(records, f"{day}-dashboard-v1-{phone}-{'anchor' if second else 'a'}-android")
+
+    def read(self, all_rows):
+        a = arm_row(all_rows)
+        return a["date"], a["engine"], render_leaderboard.headline_state("android", TASK, a), a["warm"], a["prefill"]
+
+    def test_a_first_reply_never_replaces_a_later_one_of_its_release(self):
+        other = {"llama.cpp": "b13368-snapdragon", "litert-lm-gpu": "v0.21.0"}
+        for phone in self.PHONES:
+            for runtime, release in self.RUN.items():
+                night = self.sitting(phone, runtime, "2026-12-28")
+                want = ("2026-12-28", release, render_leaderboard.FULL_PASS, 36, 100)
+                for name, changed in (("the same version, build and file", {}), ("another build of the version", {"engine": other[runtime]}),
+                                      ("another file", {"file": "other.gguf"})):
+                    later = self.sitting(phone, runtime, "2026-12-29", second=False, **changed)
+                    with self.subTest(phone, runtime=runtime, later=name):
+                        self.assertEqual(self.read(night + later), want)
+                        self.assertEqual(self.read(later + night), want)
+
+    def test_a_new_release_with_first_replies_alone_is_shown_as_that(self):
+        # the newer one is the pinned one; an engine whose version is no release name (ONNX Runtime GenAI's) has the newest sitting
+        for runtime, old, new in (("llama.cpp", "b13100", "b13368"), ("litert-lm-gpu", "v0.20.0", "v0.21.0"),
+                                  ("onnxruntime-genai-cpu", "onnxruntime-genai 0.17.0 (aar)", "onnxruntime-genai 0.18.0 (aar)")):
+            with self.subTest(runtime):
+                night = self.sitting("pixel8a", runtime, "2026-12-28", engine=old)
+                got = arm_row(night + self.sitting("pixel8a", runtime, "2026-12-29", second=False, engine=new))
+                self.assertEqual((got["engine"], got["cold_median"], got["warm"]), (new, 40, None))
+                self.assertTrue(render_leaderboard.first_full_pass("android", TASK, got))
+                # and its own first night with two passes takes its place
+                got = self.read(night + self.sitting("pixel8a", runtime, "2026-12-29", second=False, engine=new)
+                                + self.sitting("pixel8a", runtime, "2026-12-30", engine=new))
+                self.assertEqual(got, ("2026-12-30", new, render_leaderboard.FULL_PASS, 36, 100))
+
+    def test_a_sitting_after_a_full_pass_of_its_own_is_no_first_reply(self):
+        # llama-bench names no counted pass: its runs follow a full pass, and the newest sitting stands
+        task = "native-benchmark-1024x256"
+        two = [r for m in (0, 5, 10) for r in launch(m, (80, 40, 250), (100, 36, 200), task=task)]
+        bench = [record(m, 1, 120, 38, 0, day="2026-12-29", task=task, counted=None) for m in (0, 5, 10)]
+        for r in two + bench:
+            r["metrics"].update(promptTokenCount=1024, generatedTokenCount=256)
+        for r in bench:
+            r["metrics"]["coldRun"] = False
+        a = arm_row(rows(two, "2026-12-28-two-android") + rows(bench, "2026-12-29-bench-android"))
+        self.assertEqual((a["date"], a["warm"], a["prefill"]), ("2026-12-29", 38, 120))
+
+    def test_the_anchor_of_a_list_is_the_anchor_of_the_night(self):
+        """The same model, file, processor and build, so that both are runs of one cell; else the row is named here."""
+        with open(os.path.join(self.ROOT, "ops", "dashboard-v1", "schedule.json")) as fh:
+            schedule = json.load(fh)
+
+        def lists(o):
+            if isinstance(o, (dict, list)):
+                return [x for v in (o.values() if isinstance(o, dict) else o) for x in lists(v)]
+            return [o] if isinstance(o, str) and o.endswith(".cells") and os.path.exists(os.path.join(self.ROOT, o)) else []
+
+        def anchors(path):
+            with open(os.path.join(self.ROOT, path)) as fh:
+                for n, line in enumerate(fh, 1):
+                    words = line.split("#")[0].split()
+                    if words[:1] == ["android"] and "anchor=1" in words:
+                        yield n, (*words[1:4], *sorted(w for w in words[4:] if w.startswith(("backend=", "engine-build=", "file=", "context-tokens="))))
+        night, odd = {row for _, row in anchors(schedule["anchors"])}, []
+        for phone in self.PHONES:
+            found = lists(schedule["devices"][phone]) + lists((schedule.get("for_now") or {}).get("devices", {}).get(phone, {}))
+            self.assertTrue(found, phone)
+            odd += [f"{phone} {path}:{n} {' '.join(row)}" for path in sorted(set(found)) for n, row in anchors(path) if row not in night]
+        self.assertEqual(odd, [])
+
+
 class Clocks(unittest.TestCase):
     def test_a_pass_is_judged_by_its_own_ceilings(self):
         # the ceiling fell in pass 1 and was back for pass 2: the record's flag and its fall are the pass's
