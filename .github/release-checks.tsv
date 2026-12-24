@@ -61,3 +61,7 @@ always-holds	python scripts/test_pin_bump.py	it reads the weekly lists
 always-holds	python scripts/test_pin_watch.py	it reads the weekly lists
 always-holds	python scripts/test_linux_week.py	it reads the weekly lists
 always-holds	python scripts/test_weekly_starts.py	it reads the weekly lists
+always-holds	python scripts/repeat_moved_selftest.py	it reads the weekly lists
+always-holds	python scripts/test_side_by_side.py	it reads the weekly lists
+always-holds	python scripts/gap_fill_selftest.py derive page_day page_clone classes jobs tasks monthly file_tokens no (cut)	it reads the weekly lists
+always-holds	python scripts/test_iphone_beside.py	it reads the weekly lists
