@@ -598,7 +598,8 @@ def judge(raw, log_dir, devices, cells, records, arms):
     refused: a sitting ran the cell and its FLAGGED.txt keeps the output out as no measurement, with no record left;
     waits: a gap run has a record of it that the page does not show yet;
     failed: the nights it left no record, by a runner's FAILURES.txt or as a row of a gap run;
-    pause: after TRIES_A_WEEK gap runs of one week without a record, a phone that was taken away among them, the next Monday."""
+    pause: after TRIES_A_WEEK gap runs of one week without a record, a phone that was taken away among them, the next Monday; after a
+    night it left no record in, the next night: a later firing of the same night does not take it again."""
     refused, waits, failed, tries = {}, {}, collections.defaultdict(dict), collections.Counter()
     by_key = collections.defaultdict(list)
     for c in cells:
@@ -647,6 +648,8 @@ def judge(raw, log_dir, devices, cells, records, arms):
     for (c, monday), n in tries.items():
         if n >= TRIES_A_WEEK:
             pause[c] = max(pause.get(c, datetime.date.min), monday + datetime.timedelta(days=7))
+    for c, nights in failed.items():
+        pause[c] = max(pause.get(c, datetime.date.min), datetime.date.fromisoformat(max(nights)) + datetime.timedelta(days=1))
     return Judged(refused, waits, dict(failed), pause, {c for c, _ in tries})
 
 

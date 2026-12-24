@@ -525,6 +525,11 @@ def case_records(tmp):
     g1, g2 = "2099-01-05-dashboard-v1-pixel11pro-gap-android", "2099-01-06-dashboard-v1-pixel11pro-gap-android"
     _, got = after("one", (g1, "pixel11pro", dict(rows=[row.text], failures=[fail], verdict="COMPLETED")))
     ok(got[0].word == gf.GAP and got[0].tried and not got[1].tried and list(got[0].failed) == ["2099-01-05"], f"records: one bad night, it runs again ({got[0].failed})")
+    ok([c.first_day for c in got.values()] == [datetime.date(2099, 1, 6), datetime.date.min],
+       f"records: a later firing of that night does not take it again, its first day is the next one ({[c.first_day for c in got.values()]})")
+    _, got = after("one-weekly", ("2099-01-05-dashboard-v1-pixel11pro-a-android", "pixel11pro", dict(failures=[fail], verdict="COMPLETED")))
+    ok(got[0].word == gf.GAP and got[0].first_day == datetime.date(2099, 1, 6),
+       f"records: the same when a run of the week failed on it that night ({got[0].word}, {got[0].first_day})")
     book, got = after("two", (g1, "pixel11pro", dict(rows=[row.text], failures=[fail], verdict="COMPLETED")),
                       (g2, "pixel11pro", dict(rows=[row.text], verdict="TIMEOUT", reason="late")))
     ok(got[0].word == gf.CANNOT and "failed on 2 nights" in got[0].why and got[0].evidence.endswith(g2),
@@ -893,7 +898,7 @@ def case_bad_cell(tmp):
     print("--- a cell that fails")
     GapWeek.files = (ORT,)
     w = GapWeek(tmp, "pixel11pro", "gapweek-bad", 232.6, ("t",), (ORT,), bad=("Qwen3-0.6B-ONNX",), not_here=("Qwen3-4B-ONNX",),
-                light=("native", "tracked", "executorch", "a"))      # the first night with hours left has time for two models
+                light=("native", "tracked", "executorch", "a"))      # the first night with hours left has time for two models, for one while a release's lines take hours
     w.week(datetime.datetime(2099, 1, 4))
     w.week(datetime.datetime(2099, 1, 11))
     tries = [(f"{b:%m-%d}", rows) for b, _, _, rows, *_ in w.gap_runs if any("Qwen3-0.6B-ONNX long" in r for r in rows)]
@@ -902,7 +907,7 @@ def case_bad_cell(tmp):
        f"bad cell: the line of its second try names the next command, once a cell ({said})")
     left = w.reasons(datetime.datetime(2099, 1, 18, 12))
     bad = {n: v for n, v in left.items() if "Qwen3-0.6B-ONNX long" in n}
-    ok(len(tries) == 2 and len({d for d, _ in tries}) == 2 and len(tries[0][1]) > len(tries[1][1])
+    ok(len(tries) == 2 and len({d for d, _ in tries}) == 2 and set(tries[0][1]) >= set(tries[1][1])
        and all("0.6B" in r and "long-context-1024" in r for r in tries[1][1]),
        f"bad cell: two nights, the second only with the rows it is compared with ({tries})")
     ok([v for v, _ in bad.values()] == [gf.CANNOT] and "failed on 2 nights" in list(bad.values())[0][1], f"bad cell: then its reason ({bad})")
