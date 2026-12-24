@@ -163,8 +163,8 @@ def env_for(tmp, gcloud=True, extra=None):
            "BENCH_RAW_ROOT": os.path.join(tmp, "raw"), "HF_HUB_CACHE": os.path.join(tmp, "hf"),
            "HF_HUB_OFFLINE": "1", "PATH": f"{fake}:/usr/bin:/bin" if gcloud else empty}
     env.pop("HF_HOME", None)
-    env.pop("BENCH_DDP_PROJECT", None)
-    env.pop("BENCH_DDP_BUCKET", None)
+    for name in ("BENCH_CLOUD_PROJECT", "BENCH_CLOUD_BUCKET", "BENCH_DDP_PROJECT", "BENCH_DDP_BUCKET"):
+        env.pop(name, None)
     env.update(extra or {})
     return env
 
@@ -507,7 +507,8 @@ def check_billed(tmp, archive, shas):
         got = by_name.get(name) or {}
         cond = (got.get("conditions") or {}).get("ddp") or {}
         dd = (got.get("device") or {}).get("ddp")
-        rest = {k: v for k, v in got.items() if k != "conditions"}
+        rest = {k: v for k, v in got.items() if k not in ("conditions", "provenance")}
+        added = [got.get("conditions", {}).get("run"), got.get("model", {}).pop("sha256", None), got.get("provenance", {}).get("modelShaSource")]
         rest["device"] = {k: v for k, v in (got.get("device") or {}).items() if k != "ddp"}
         good &= (dd == {"deviceId": DEVICE, "displayName": "iPhone 16 Pro", "osVersion": "18.3"}
                  and cond.get("runIndex") == idx and cond.get("sessionId") == SID and cond.get("jobId") == "job-000"
@@ -515,9 +516,11 @@ def check_billed(tmp, archive, shas):
                  and cond.get("xcodeVersion") == "xcode-26-2" and cond.get("resultType") == "PASSED"
                  and cond.get("modelSha256") == sha and cond.get("archiveBuildInfo", {}).get("litert_lm") == "v0.18.0"
                  and cond.get("argv", [])[:2] == ["--yardstick-autorun", "--runtime"]
-                 and rest == json.loads(json.dumps(rec)) and set(got) - set(template) == {"conditions"})
+                 and added == [idx, sha, "host"]
+                 and rest == json.loads(json.dumps(rec)) and set(got) - set(template) == {"conditions", "provenance"})
     ok(good, "each record: device.ddp {deviceId, displayName, osVersion}, conditions.ddp (session, job, execution, "
-             "timeout, Xcode, result, runIndex 1-4 in timestamp order, model sha, BUILD_INFO, argv); every other key "
+             "timeout, Xcode, result, runIndex 1-4 in timestamp order, model sha, BUILD_INFO, argv); the run's number and the "
+             "sha256 of the pushed file (scripts/record_conditions.py); every other key "
              "as the app wrote it; id kept")
     console = os.path.join(camp, "console_litert-lm_litert-community_Qwen3-1_7B_short-chat.txt")
     text = open(console).read() if os.path.exists(console) else ""
@@ -552,26 +555,26 @@ def check_billed(tmp, archive, shas):
     ok(r.returncode == 5 and "no record" in r.stderr, f"a passed job with no record: exit 5 ({r.returncode}; {r.stderr[-150:]!r})")
     # exit 3: no gcloud
     r = driver(["--device", DEVICE, "--model-id", "litert-community/Qwen3-1.7B", "--backend", "gpu", "--archive", archive,
-                "--campaign", "selftest-ios-ddp-nogcloud"], env_for(tmp, gcloud=False))
+                "--campaign", "selftest-ios-ddp-nogcloud", "--project", PROJECT], env_for(tmp, gcloud=False))
     ok(r.returncode == 3 and "gcloud is not on PATH" in r.stderr, f"no gcloud: exit 3 ({r.returncode})")
-    # no --project, no --bucket: gcloud's active project, gs://<project>-devicerun; none active: refused
+    # no --project, no --bucket: the exported project, gs://<project>-devicerun; none exported: refused, whatever gcloud is set to
     no_flags = ["--device", DEVICE, "--model-id", "litert-community/Qwen3-1.7B", "--backend", "gpu",
                 "--archive", archive, "--campaign", "selftest-ios-ddp-gcloud-project"]
     stage_fake(tmp, describe_json())
     stage_execution(tmp, recs, stale)
-    write(os.path.join(tmp, "fake", "project"), PROJECT + "\n")
+    write(os.path.join(tmp, "fake", "project"), "another-project\n")
     open(os.path.join(tmp, "gcloud.log"), "w").close()
-    r = driver(no_flags, env_for(tmp))
+    r = driver(no_flags, env_for(tmp, extra={"BENCH_CLOUD_PROJECT": PROJECT}))
     calls = gcloud_calls(tmp)
-    ok(r.returncode == 0 and "config get-value project" in calls
+    ok(r.returncode == 0 and "config get-value project" not in calls and not any("another-project" in c for c in calls)
+       and r.stdout.startswith("Billed to Cloud project $PROJECT (BENCH_CLOUD_PROJECT). ") and PROJECT not in r.stdout + r.stderr
        and any("device-run sessions submit xctest" in c and f"--project={PROJECT}" in c
                and f"gs://{PROJECT}-devicerun/" in c for c in calls),
-       f"no --project, no --bucket: the submit carries gcloud's active project and its devicerun bucket (rc {r.returncode}, {r.stderr[-300:]!r})")
-    os.remove(os.path.join(tmp, "fake", "project"))
+       f"no --project, no --bucket: the submit carries the exported project and its devicerun bucket (rc {r.returncode}, {r.stderr[-300:]!r})")
     open(os.path.join(tmp, "gcloud.log"), "w").close()
     r = driver(no_flags[:-1] + ["selftest-ios-ddp-no-project"], env_for(tmp))
-    ok(r.returncode == 2 and "--project: none named" in r.stderr and gcloud_calls(tmp) == ["config get-value project"],
-       f"no active project: exit 2 before any other gcloud call (rc {r.returncode}, {gcloud_calls(tmp)})")
+    ok(r.returncode == 2 and "BENCH_CLOUD_PROJECT is not set" in r.stderr and gcloud_calls(tmp) == [],
+       f"no project named: exit 2 before any gcloud call (rc {r.returncode}, {gcloud_calls(tmp)})")
     # exit 2: the catalog says the id is not an iPhone
     stage_fake(tmp, describe_json(), devices_platform="ANDROID")
     r = billed(tmp, archive, "selftest-ios-ddp-android")

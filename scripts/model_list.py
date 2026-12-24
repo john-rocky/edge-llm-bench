@@ -321,6 +321,8 @@ def add(d: dict, base: str, why: list[str], name: str | None, today: str, litert
     entry["why"] = sorted(set(entry["why"]) | set(why))
     entry["files"] = merge_files(entry["files"], found["files"])
     entry["sets"] = found["sets"]
+    if "by_processor" in entry:  # what was found out about a file that is gone, or has other bits now, goes with it
+        entry["by_processor"] = [x for x in entry["by_processor"] if not by_processor_errors({**entry, "by_processor": [x]})]
     prune_extras(entry)
     entry["unread"] = found["unread"]
     for line in newer_files.note(entry, ran, listed, today, week_plan(entry).get("files", {}).get("android", ())):
@@ -375,10 +377,15 @@ def published(d: dict | None = None) -> tuple[dict, dict]:
     return hub, base_of, text
 
 
+def litert_cards(packages) -> dict[str, list[str]]:
+    """{repo: its tags} of the repos of the two accounts whose card names one of these packages as a base."""
+    return {x["id"]: x.get("tags", []) for author in model_files.LITERT_ORGS for package in packages
+            for x in model_bits.hub_pages(f"models?author={author}&filter=base_model:{urllib.parse.quote(package)}&limit=1000")}
+
+
 def litert_repos_of(packages) -> list[str]:
     """The repos of the two accounts whose card names one of these packages as its base."""
-    return sorted({x["id"] for author in model_files.LITERT_ORGS for package in packages
-                   for x in model_bits.hub_pages(f"models?author={author}&filter=base_model:{urllib.parse.quote(package)}&limit=1000")})
+    return sorted(litert_cards(packages))
 
 
 def intake(d: dict, today: str, dry_run: bool) -> tuple[list[dict], bool]:
@@ -776,11 +783,87 @@ def mac_speeds() -> tuple[set[str], dict[str, str]]:
     return shas, ids
 
 
+MADE_FOR_AN_ENGINE = re.compile(r"_v0\d{3}(?!\d)|composite", re.I)  # a GPU file made for some versions of the engine: GPU_FORM says where it loads
+
+
+def _without(word: str, f: dict) -> str:
+    """The file's name without this word between two marks: X_int8 of X_int8_gpu, X_int8_ekv2048 of X_int8_gpu_ekv2048."""
+    return re.sub(rf"[-_]{word}([-_]opt)?(?![a-z0-9])", "", f["file"].lower())
+
+
+def says_gpu(f: dict) -> bool:
+    return f["runtime"] == "litert-lm" and _without("gpu", f) != f["file"].lower()
+
+
+def twins(made: dict, plain: dict) -> bool:
+    """Whether the first is the second made for GPUs, by their names: X_int8_gpu and X_int8, or X_gpu and X_cpu."""
+    return made["repo"] == plain["repo"] and says_gpu(made) and not says_gpu(plain) and _without("gpu", made) == _without("cpu", plain)
+
+
+def file_for_gpus(m: dict, f: dict) -> dict | None:
+    """The file with "gpu" in its name that a GPU runs in the place of this LiteRT-LM file: its twin, else one of its repository that is no other
+    file's twin, X_int4_gpu beside X_int8 (of several the one nearest in size). None for a file for GPUs and where there is none. A form made
+    for some versions of the engine (GPU_FORM) is not meant."""
+    if f["runtime"] != "litert-lm" or says_gpu(f):
+        return None
+    made = [g for g in m["files"] if says_gpu(g) and g["repo"] == f["repo"] and not MADE_FOR_AN_ENGINE.search(g["file"])]
+    plain = [p for p in m["files"] if p["runtime"] == "litert-lm" and not says_gpu(p)]
+    fits = [g for g in made if twins(g, f)] or [g for g in made if not any(twins(g, p) for p in plain)]
+    return min(fits, key=lambda g: abs(g["bytes"] - f["bytes"]), default=None)
+
+
+def on_processor(m: dict, s: str, runtime: str, processor: str) -> dict:
+    """What `./bench track` found out for the rows of this runtime on this processor, "cpu" or "gpu" (`by_processor`); {} for nothing."""
+    return next((x for x in m.get("by_processor", []) if (x["set"], x["runtime"], x["on"]) == (s, runtime, processor)), {})
+
+
+def no_gpu_row(m: dict, s: str, platform: str | None = None) -> str:
+    """Why the set has no row of LiteRT-LM on a GPU although a file of it may run on the CPU: the one made for GPUs cannot be used, and the plain
+    one is its twin, so it is not made for them. "" when it has one, or when a plain file without a twin stays."""
+    ref = on_processor(m, s, "litert-lm", "gpu").get("ref")
+    f = next((f for f in m["files"] if ref_of(f) == ref), None)
+    if f is None or passed(f) or not any(twins(f, p) for p in members(m, s, "litert-lm")):
+        return ""
+    if (runs := pick(m, s, "litert-lm", "gpu", platform)) and any(x in runs["file"] for x in GPU_FORM.get(platform, ())):
+        return ""
+    return f"{f['file']}, the file for GPUs, " + ("was not asked yet" if not f["answers"] else "did not pass the answer check")
+
+
+def rival_on_gpu(m: dict, s: str, runtime: str, platform: str) -> dict | None:
+    """Where LiteRT-LM's file on a GPU has the bits of another set: the file that another runtime has in that set. None where the bits are the
+    same, or that runtime has none there: then its file of this set stays, and the list says that the bits differ (processor_notes())."""
+    lm = pick(m, s, "litert-lm", "gpu", platform)
+    return pick(m, lm["set"], runtime, "gpu", platform) if lm and lm["set"] not in (None, s) else None
+
+
+def processor_notes(m: dict, s: str, files: list[dict]) -> list[str]:
+    """What a list says above its rows about files that differ from processor to processor."""
+    have = {ref_of(f) for f in files}
+    return [f"#   {RUNTIME_NAMES[x['runtime']]} on the {x['on'].upper()} runs {x['ref']}: {x['why']}" + (f"; {x['bits']}" if x.get("bits") else "")
+            for x in m.get("by_processor", []) if x["set"] == s and x["ref"] in have]
+
+
+def by_processor_errors(m: dict) -> list[str]:
+    errors, files = [], {ref_of(f): f for f in m["files"]}
+    for x in m.get("by_processor", []):
+        if set(x) - {"speeds", "machine", "bits"} != {"set", "runtime", "on", "ref", "why"} or x["on"] not in ("cpu", "gpu") or not x["why"]:
+            errors.append("by_processor has set, runtime, on (cpu or gpu), ref and why; ./bench track writes it")
+            continue
+        for ref in sorted({x["ref"], *x.get("speeds", {})}):
+            f = files.get(ref)
+            if f is None or f["runtime"] != x["runtime"]:
+                errors.append(f"by_processor names {ref}, no {x['runtime']} file of this model")
+            elif ref == x["ref"] and f["set"] != x["set"] and not x.get("bits"):
+                errors.append(f"by_processor names {ref}, which is not in the set {x['set']}, without a word about its bits")
+    return errors + [f"by_processor says {k} twice" for k in twice(f"{x.get('set')} {x.get('runtime')} {x.get('on')}" for x in m.get("by_processor", []))]
+
+
 def pick(m: dict, s: str, runtime: str, backend: str = "gpu", platform: str | None = None) -> dict | None:
     """The file a row runs: one with usable answers, and of those one that has them all right first. For LiteRT-LM a plain file first, as the weekly tables run:
     a GPU build made for one engine version fails to load on another (Mac, v0.21.0 and a v0190 build, 2026-12-19).
     A GPU row of a platform in GPU_FORM takes those forms first, and the plain file where no such file passed.
-    A file named in `choose` for this platform and set goes before all of them, if it passed too."""
+    What `./bench track` found out about the files of a processor goes before that (on_processor()); for the rows of a platform that can be a file
+    with other bits. A file named in `choose` for this platform and set goes before all of them, if it passed too."""
     candidates = members(m, s, runtime)
     if not candidates:
         return None
@@ -795,6 +878,13 @@ def pick(m: dict, s: str, runtime: str, backend: str = "gpu", platform: str | No
     if runtime == "executorch":
         files.sort(key=lambda f: f["backend"] != "xnnpack")  # one pick for both Mac and Android when available
     files.sort(key=lambda f: not all_right(f))  # the same bits: a file with every answer right first
+    # llama.cpp has one file on an Android phone, and its rows there begin on the CPU
+    found = on_processor(m, s, runtime, "cpu" if backend == "cpu" or (runtime, platform) == ("llama.cpp", "android") else "gpu").get("ref")
+    if runtime == "litert-lm" and backend == "gpu" and files and any(x in files[0]["file"] for x in GPU_FORM.get(platform, ())):
+        found = None    # the card names that form for the GPU of the pinned engine, and it was seen to load here
+    if platform:
+        files = [f for f in m["files"] if f["set"] != s and ref_of(f) == found and passed(f) and f["sha256"] not in failed] + files
+    files.sort(key=lambda f: ref_of(f) != found)
     later = newer_files.behind(m)
     files.sort(key=lambda f: ref_of(f) in later)
     named = {c["ref"] for c in chosen(m, s, platform)} if backend == "gpu" else set()
@@ -987,6 +1077,15 @@ def platform_rows(d: dict, platform: str, weekly: bool | None = None,
             if not licence_ok(m):
                 lines += ["", f"# --- {m['name']} {s}: no rows, the licence is not read yet"]
                 continue
+            on_gpu = next((f for r, f, opts in arms if r == "litert-lm" and "backend=cpu" not in opts), None)
+            elsewhere = on_gpu["set"] if on_gpu and on_gpu["set"] not in (None, s) and states[on_gpu["set"]] == "complete" else ""
+            if no_gpu := no_gpu_row(m, s, platform) or elsewhere and f"{on_gpu['file']}, the file for GPUs, runs among the rows of {elsewhere}":
+                arms = [a for a in arms if a[0] != "litert-lm" or "backend=cpu" in a[2]]
+                if not any(r == "litert-lm" for r, _, _ in arms):
+                    lines += ["", f"# --- {m['name']} {s}: no rows, LiteRT-LM on the GPU: {no_gpu}"]
+                    continue
+            elif platform != "android":  # where every runtime runs on the GPU
+                arms = [(r, r != "litert-lm" and rival_on_gpu(m, s, r, platform) or f, opts) for r, f, opts in arms]
             files = [f for _, f, _ in arms]
             out = {dev: why for dev in devices if (why := holds(d, m, dev, files))}
             if len(out) == len(devices) or (out and platform != "android"):  # only Android rows take exclude-on
@@ -1006,6 +1105,8 @@ def platform_rows(d: dict, platform: str, weekly: bool | None = None,
                       for f in {ref_of(f): f for f in files}.values()]
             lines += [f"#   {c['ref']} is chosen by hand: {c['why']}" for c in chosen(m, s, platform)
                       if c["ref"] in {ref_of(f) for f in files}]
+            lines += [f"#   LiteRT-LM on the GPU has no row here: {no_gpu}"] if no_gpu else []
+            lines += processor_notes(m, s, files)
             if held and native:
                 lines += [f"#   its other rows are in {m['rows_in']}"]
             for task in tasks:
@@ -1381,8 +1482,10 @@ WEEK = {"android": ("ddp-weekly-v1", ("litert-lm", "llama.cpp")),
         "ios": ("ddp-iphone-weekly-v1", model_files.RUNTIMES),
         "mac": ("mac-weekly-v1", model_files.RUNTIMES)}  # its text comes from scripts/cloud_week/mac_list.py
 WEEK_SETS = ("w4", "w4e8", "w4h8", "w8")  # the fewest bytes first: what a phone is given to run
+BODY_BITS = {"w4": "4", "w4e8": "4", "w4h8": "4", "w8": "8"}
 WEEK_FORCED, WEEK_TEXT, WEEK_SHORT = "native-benchmark-1024x256", "long-context-1024-gen256", "short-chat"
 WEEK_LABEL = 23  # letters a turns= label may have
+WEEK_FIRST = "# Taken first, and left out last:"    # scripts/cloud_week/release.py reads it
 WEEK_OWN = "-own"  # ends the label of a model's second job (scripts/cloud_week/release.py, OWN)
 WEEK_ROWS = 26  # rows one job in turns may have (android/ddp/turns.py)
 RUNTIME_NAMES = {"litert-lm": "LiteRT-LM", "llama.cpp": "llama.cpp", "mlx-swift": "MLX"}
@@ -1390,11 +1493,13 @@ WEEK_ASKED = "#executorch:"  # scripts/cloud_week/settings.py reads it
 ALSO = {"runtime", "set", "repo", "file", "revision", "sha256", "bytes", "backend", "recipe", "tokenizer", "how", "made_from"}
 
 
-def week_plan(m: dict) -> dict:
-    """`week` of a model as {order, all_tasks, set, files, also, own, pair, note, skip}: a number is its place, {"skip": why} keeps
-    it out. all_tasks: on the cloud Android phones it also has the real text and the short prompt."""
+def week_plan(m: dict, where: str | None = None) -> dict:
+    """`week` of a model as {order, first, only, all_tasks, set, files, also, own, pair, note, skip}: a number is its place, {"skip": why}
+    keeps it out. all_tasks: on the cloud Android phones it also has the real text and the short prompt. only: the kinds of device it
+    holds for; for another one (`where`) the model has no `week`."""
     w = m.get("week")
-    return {"order": w} if type(w) is int else dict(w or {})
+    plan = {"order": w} if type(w) is int else dict(w or {})
+    return {} if where and where not in plan.get("only", (where,)) else plan
 
 
 def put_in_place(d: dict, m: dict, place: int) -> None:
@@ -1407,8 +1512,9 @@ def put_in_place(d: dict, m: dict, place: int) -> None:
 
 
 def set_place(m: dict, place: int) -> None:
-    plan = week_plan(m)
-    m["week"] = {"order": place, **{k: v for k, v in plan.items() if k != "order"}} if set(plan) - {"order", "skip"} else place
+    """A place in front of `first` takes that word out: it says that a week takes the model earlier than its place."""
+    plan = {k: v for k, v in week_plan(m).items() if k not in ("order", "skip") and not (k == "first" and v >= place)}
+    m["week"] = {"order": place, **plan} if plan else place
 
 
 def leave_place(d: dict, m: dict) -> None:
@@ -1438,9 +1544,13 @@ def week_errors(d: dict, known: dict | None = None) -> list[str]:
         if w is None:
             continue
         p = week_plan(m) if type(w) in (int, dict) else {}
-        if isinstance(w, bool) or not p or set(p) - {"order", "all_tasks", "set", "files", "also", "own", "pair", "note", "skip"}:
-            errors.append(f"{m['id']}: week is a number, or an object with order, all_tasks, set, files, also, own, pair, note or skip")
+        if isinstance(w, bool) or not p or set(p) - {"order", "first", "only", "all_tasks", "set", "files", "also", "own", "pair", "note", "skip"}:
+            errors.append(f"{m['id']}: week is a number, or an object with order, first, only, all_tasks, set, files, also, own, pair, note or skip")
             continue
+        if "only" in p and (not isinstance(p["only"], list) or not p["only"] or set(p["only"]) - set(WEEK)):
+            errors.append(f"{m['id']}: week only is a list of {', '.join(WEEK)}")
+        if "first" in p and (p.get("only") != ["android"] or type(p["first"]) is not int or not 0 < p["first"] < p.get("order", math.inf)):
+            errors.append(f"{m['id']}: week first is a place before `order`, for a model with only android")
         if p.get("all_tasks", True) is not True:
             errors.append(f"{m['id']}: week all_tasks is true, or is left out")
         if "skip" in p and (len(p) > 1 or not isinstance(p["skip"], str) or not p["skip"].strip()):
@@ -1510,12 +1620,12 @@ def week_ran(d: dict, m: dict) -> list[dict]:
     return list({ref_of(f): f for (runtime, _), f in arms.items() if runtime in model_files.RUNTIMES}.values())
 
 
-def week_order(d: dict) -> list[dict]:
+def week_order(d: dict, where: str | None = None) -> list[dict]:
     """The rule of the list's head (`week`.`order`): the models with a number, then the others, the newest first."""
     models = [m for m in d["models"] if not m.get("retired")]
     models.sort(key=lambda m: m["id"])
     models.sort(key=lambda m: m["released"], reverse=True)
-    return sorted(models, key=lambda m: week_plan(m).get("order", math.inf))
+    return sorted(models, key=lambda m: week_plan(m, where).get("order", math.inf))
 
 
 def no_week_file(m: dict, sets: tuple[str, ...], limit: int) -> str:
@@ -1541,7 +1651,7 @@ def no_week_file(m: dict, sets: tuple[str, ...], limit: int) -> str:
 
 def week_files(d: dict, m: dict, where: str) -> tuple[str | None, dict[tuple[str, str], dict], dict[str, str], str | None]:
     """(set or None, {(runtime, backend): file}, {runtime: why it has none}, why the model gives no job or None)."""
-    plan, runtimes = week_plan(m), WEEK[where][1]
+    plan, runtimes = week_plan(m, where), WEEK[where][1]
     if plan.get("skip"):
         return None, {}, {}, plan["skip"]
     if "order" not in plan and not set(m["why"]) & INTEREST:
@@ -1557,8 +1667,13 @@ def week_files(d: dict, m: dict, where: str) -> tuple[str | None, dict[tuple[str
 
     def arms(s: str) -> dict:
         backends = {"android": ("cpu", "gpu"), "ios": ("gpu", "cpu") if (m["params_b"] or 9) < 1 else ("gpu",), "mac": ("gpu",)}
-        return {(r, b): f for r in runtimes for b in (backends[where] if r == "litert-lm" else ("",))
-                if (f := pick(m, s, r, b, where)) and runs(f)}
+        got = {(r, b): f for r in runtimes for b in (backends[where] if r == "litert-lm" else ("",))
+               if (f := pick(m, s, r, b, where)) and runs(f) and not ((r, b) == ("litert-lm", "gpu") and no_gpu_row(m, s, where))}
+        for r in {r for r, _ in got if ("litert-lm", "gpu") in got} - {"litert-lm"}:
+            rival = rival_on_gpu(m, s, r, where)
+            if rival and runs(rival):
+                got[r, "gpu" if where == "android" else ""] = rival     # an Android phone runs llama.cpp's own file on the CPU
+        return got
 
     if named := plan.get("files", {}).get(where):
         files = {f["runtime"]: f for f in m["files"] if ref_of(f) in named and runs(f)}
@@ -1573,7 +1688,8 @@ def week_files(d: dict, m: dict, where: str) -> tuple[str | None, dict[tuple[str
         tries = [(s, arms(s)) for s in sets]
         tries = [(s, a) for s, a in tries if any(r == "litert-lm" for r, _ in a)]
         if not tries:
-            return None, {}, {}, no_week_file(m, sets, limit)
+            no_gpu = next((why for s in sets if pick(m, s, "litert-lm", "cpu", where) and (why := no_gpu_row(m, s, where))), "")
+            return None, {}, {}, f"LiteRT-LM on the GPU: {no_gpu}" if no_gpu else no_week_file(m, sets, limit)
         fits = [(s, a) for s, a in tries if max(f["bytes"] for f in a.values()) <= limit]
         if not fits:
             small = min(max(f["bytes"] for f in a.values()) for _, a in tries)
@@ -1612,13 +1728,15 @@ def llama_gpu_build() -> str:
     return build
 
 
-def week_rows(where: str, label: str, arms: dict, missing: dict[str, str], base: str, full: bool, older: dict | None = None) -> list[str]:
-    """The rows of one job, in the order the device starts them. A runtime without a file has an excluded row that says why.
+def week_rows(where: str, label: str, arms: dict, missing: dict[str, str], base: str, full: bool, older: dict | None = None,
+              no_gpu: str = "") -> list[str]:
+    """The rows of one job, in the order the device starts them. A runtime without a file has an excluded row that says why, and so has
+    LiteRT-LM on the GPU (`no_gpu`) when its files run on the CPU alone.
     `older` {ref of a file: the one it is about to replace}: that one's forced row follows the newer one's."""
     compiled = compiled_ids()
     last = ["context-tokens=2048", *([f"turns={label}"] if where != "mac" else [])]
 
-    file_of = lambda arm: arms[arm[0], "" if arm[0] == "llama.cpp" else arm[1]]  # noqa: E731
+    file_of = lambda arm: arms.get(arm) or arms[arm[0], ""]  # noqa: E731     llama.cpp has one file for both, unless its GPU row has another
 
     def row(arm: tuple[str, str], task: str, *opts: str, file: dict | None = None) -> str:
         if arm[0] == "executorch":  # as the tables of the phones here name such a file (docs/executorch-arm-v1.md)
@@ -1638,7 +1756,7 @@ def week_rows(where: str, label: str, arms: dict, missing: dict[str, str], base:
     order, out = list(arms), []
     if where == "android":
         # CPU beside CPU, then GPU beside GPU; llama.cpp's GPU build needs an Adreno GPU: the driver leaves it out elsewhere
-        order = [(r, b) for b in ("cpu", "gpu") for r in ("litert-lm", "llama.cpp") if any(x == r for x, _ in arms)]
+        order = [(r, b) for b in ("cpu", "gpu") for r in ("litert-lm", "llama.cpp") if (r, b) in arms or (r, "") in arms]
         order = [(r, "" if (r, b) == ("llama.cpp", "cpu") else b) for r, b in order]
         extra = [a for a in arms if a[0] == "executorch"]  # its row stands with the CPU rows, on the forced counts only
         rest = "cooldown=45" if max(f["bytes"] for f in arms.values()) > 3_000_000_000 else "cooldown=30"
@@ -1659,8 +1777,9 @@ def week_rows(where: str, label: str, arms: dict, missing: dict[str, str], base:
         for turn, task in enumerate((WEEK_FORCED, WEEK_TEXT, WEEK_SHORT)):
             at = turn % len(order)
             out += [row(a, task, "runs=4", *(["cooldown=60"] if arms[a]["bytes"] > HEAVY_BYTES else [])) for a in order[at:] + order[:at]]
-    for r, why in missing.items():
-        out.append(" ".join([where, r, base, WEEK_FORCED, f"exclude={re.sub(r'[^A-Za-z0-9]+', '-', why)}", *last]))
+    for r, why, on in [*((r, why, []) for r, why in missing.items()),
+                       *([("litert-lm", no_gpu, ["backend=gpu"] if where == "android" else [])] if no_gpu else [])]:
+        out.append(" ".join([where, r, base, WEEK_FORCED, *on, f"exclude={re.sub(r'[^A-Za-z0-9]+', '-', why)}", *last]))
     return out
 
 
@@ -1744,18 +1863,21 @@ def week(where: str, d: dict | None = None) -> dict:
     about to replace; without room the older one has no row."""
     d = d or load()
     jobs, not_yet = [], []
-    for m in week_order(d):
+    for m in week_order(d, where):
         run, older = newer_files.in_turns(m, usable_in(m)) if where == "android" else (m, {})
         s, arms, missing, why = week_files(d, run, where)
         if why:
-            not_yet.append({"model": m["id"], "name": shown(m), "reason": why, "placed": "order" in week_plan(m)})
+            not_yet.append({"model": m["id"], "name": shown(m), "reason": why, "placed": "order" in week_plan(m, where)})
             continue
         label = m["id"].removeprefix("nvidia-").removesuffix("-it")[:WEEK_LABEL].rstrip("-.")
-        note = week_plan(m).get("note") if s is None else None
+        note = week_plan(m, where).get("note") if s is None else None
         if made := next((f for (r, _), f in arms.items() if r == "executorch"), None):
             note = ('ExecuTorch, only with "executorch": true in the settings: made for this bench from the model\'s own weights, '
                     f"https://huggingface.co/{made['repo']}")
-        rows = functools.partial(week_rows, where, label, arms, missing, m["base"], bool(week_plan(m).get("all_tasks")))
+        rows = functools.partial(week_rows, where, label, arms, missing, m["base"], bool(week_plan(m).get("all_tasks")),
+                                 no_gpu=no_gpu_row(m, s, where) if s else "")
+        said = [x.removeprefix("#   ") for x in processor_notes(m, s, list(arms.values()))] if s else []
+        note = "; ".join(filter(None, [note, *said])) or None
         older = {ref: newer_files.aside(old, ref) for ref, old in older.items() if any(ref_of(f) == ref for f in arms.values())}
         room = not older or fits_together(d, rows(older), [*arms.values(), *older.values()])
         newer = [{"new": ref, "old": old, "room": room} for ref, old in older.items()]
@@ -1768,6 +1890,25 @@ def week(where: str, d: dict | None = None) -> dict:
     return {"jobs": jobs, "not_yet": not_yet}
 
 
+def as_taken(d: dict, where: str, jobs: list[dict]) -> list[dict]:
+    """The jobs of week() in the order in which a week takes them: a model with `first` stands before the one that has that place."""
+    early = firsts(d, where)
+    order = {m["id"]: week_plan(m, where).get("order", math.inf) for m in d["models"]}
+    return sorted(jobs, key=lambda j: (early.get(j["model"], order.get(j["model"], math.inf)), j["model"] not in early))
+
+
+def firsts(d: dict, where: str) -> dict[str, int]:
+    """{id: `first`} of the models that a week takes earlier than their place says. Without a place the word waits."""
+    return {m["id"]: p["first"] for m in d["models"] if "order" in (p := week_plan(m, where)) and "first" in p}
+
+
+def taken_first(d: dict, where: str, jobs: list[dict]) -> list[str]:
+    """The labels of the jobs that a week takes before all others, up to the last model with `first`; [] when none has it. The rows
+    themselves stay in the order of `order`: a version of the program that does not know this line takes the first models of the file."""
+    jobs, early = as_taken(d, where, jobs), firsts(d, where)
+    return [j["label"] for j in jobs[:max((n for n, j in enumerate(jobs, 1) if j["model"] in early), default=0)]]
+
+
 def week_table(d: dict, where: str) -> str:
     got = week(where, d)
     lines = [f"# The weekly list of ./bench cloud-week, {'cloud iPhones' if where == 'ios' else 'cloud Android phones'}: one job per model, in the "
@@ -1775,6 +1916,7 @@ def week_table(d: dict, where: str) -> str:
              "# GENERATED by scripts/model_list.py write from models/tracked-models.json: edit the list, not this file.",
              f"# The order: {d['week']['order']}",
              f"# The files, by repository, revision, sha256 and size: {WEEK[where][0]}.files.json"]
+    lines += [f"{WEEK_FIRST} {', '.join(first)}"] if (first := taken_first(d, where, got["jobs"])) else []
     for j in got["jobs"]:
         lines += ["", f"# --- {j['name']}" + (f" {j['set']}" if j["set"] else "")
                   + ("" if j["compare"] else ": followed from release to release, not ranked between runtimes")]
@@ -2247,7 +2389,7 @@ def validate(d: dict, known: dict | None = None) -> list[str]:
             errors.append(f"{where}: retired needs a date and a reason")
         errors += [f"{where}: skip names the device {k}, not in the list" for k in m["skip"] if k not in d["devices"]]
         errors += [f"{where}: skip {k} has no reason" for k, v in m["skip"].items() if not v]
-        errors += [f"{where}: {e}" for e in choose_errors(m)]
+        errors += [f"{where}: {e}" for e in choose_errors(m) + by_processor_errors(m)]
         if "rows_in_sets" in m and not (m.get("rows_in") and m["rows_in_sets"] and set(m["rows_in_sets"]) <= set(model_files.SETS)):
             errors.append(f"{where}: rows_in_sets names sets of the table in rows_in")
         if "not_made" in m and not (isinstance(m["not_made"], str) and m["not_made"].strip()):

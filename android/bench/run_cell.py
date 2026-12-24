@@ -132,10 +132,12 @@ import phone_settings  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import beside_guard  # noqa: E402  (what a newer release beside the pinned row may cost)
+import bench_common  # noqa: E402  (what an engine takes where nothing gives it a number of threads)
 import measured_files  # noqa: E402  (which model file a row measures, and where this host has it)
 import ortgenai_recipe  # noqa: E402  (stdlib lookup of the recipe registry)
+from bench_common import plain_arm  # noqa: E402
 from phone_host_gate import WAIT_TOOL, host_stage, report  # noqa: E402
-from validate_cells import beside_builds, stamped_release  # noqa: E402
+from validate_cells import beside_builds, drafter_build, stamped_release  # noqa: E402
 
 DEV_DIR = "/data/local/tmp/llmbench"
 # ONNX Runtime GenAI: ortgenai_run + model_benchmark + the AAR's libonnxruntime-genai.so
@@ -1273,6 +1275,15 @@ def remove_ortgenai_folder(dev_dir, serial):
         print(f"could not remove {dev_dir}: {exc}", file=sys.stderr)
 
 
+def ortgenai_folder_threads(folder):
+    """The intra-op threads the folder's genai_config.json names, None when it names none."""
+    try:
+        with open(os.path.join(folder, "genai_config.json")) as fh:
+            return json.load(fh)["model"]["decoder"]["session_options"]["intra_op_num_threads"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
 def ortgenai_search(folder):
     """The folder's genai_config.json "search" block (the pick model_benchmark leaves to the
     folder), or {"unreadable": <why>}."""
@@ -1430,6 +1441,20 @@ def litert_chat_conditions(cmd):
     return {"thinking": m.group(1) == "true"} if m else {}
 
 
+LLAMA_LOG_SINCE = 10903     # b8999 also logs every token at this level, in the middle of the reply; b10903 and later do not
+
+
+def llama_log_flag(engine_dir=None):
+    """" -lv 4" for a llama-cli prompt row on the CPU with BENCH_LLAMA_LENGTHS=1, else "". With the flag the log says how many
+    tokens the prompt and the reply had (parsers.parse_llama_cli); without it llama-cli prints two rates and no count. Off
+    unless asked for: the program writes its log while it is timed, and what that costs on a phone is not measured. Always
+    "" for a side build (the folder's name is its tag) before LLAMA_LOG_SINCE."""
+    if os.environ.get("BENCH_LLAMA_LENGTHS") != "1":
+        return ""
+    build = re.match(r"b(\d+)", os.path.basename(engine_dir or ""))
+    return "" if build and int(build[1]) < LLAMA_LOG_SINCE else " -lv 4"
+
+
 def llama_chat_conditions(model, two_pass=False):
     """conditions.chatMode / thinking of a llama.cpp prompt row: llama-cli's flags, or two_pass's request body."""
     value = thinking(model)
@@ -1522,13 +1547,20 @@ def llama_two_pass_command(tool_dir, flags, prompt_dev, model_dev, backend):
             f"{second_pass_rest('llama.cpp', backend)} {PASS_LIMIT} {tool_dir} {flags} {parsers.LLAMA_SERVER_FLAGS}")
 
 
-def arm_name(runtime, backend, ynnpack=None):
+def arm_name(runtime, backend, ynnpack=None, drafter=None):
     """The recorded runtime = arm identity: litert-lm-<backend> (suffix -ynnpack or -xnnpack
     for explicit CPU requests), llama.cpp-<backend> for a llama.cpp side build on the npu / gpu device,
-    the bare runtime otherwise (the CPU llama.cpp arm stays `llama.cpp`)."""
+    the bare runtime otherwise (the CPU llama.cpp arm stays `llama.cpp`). A row with drafter= ends in -drafter-on or
+    -drafter-off: neither half of such a pair is the row without the word (bench_common.plain_arm)."""
+    half = f"-drafter-{drafter}" if drafter else ""
     if runtime == "litert-lm":
-        return f"litert-lm-{backend}" + {None: "", True: "-ynnpack", False: "-xnnpack"}[ynnpack]
-    return f"{runtime}-{backend}" if backend else runtime
+        return f"litert-lm-{backend}" + {None: "", True: "-ynnpack", False: "-xnnpack"}[ynnpack] + half
+    return (f"{runtime}-{backend}" if backend else runtime) + half
+
+
+def drafter_file_conditions(path, sha256=None):
+    """The helper model's own file in a record's conditions.drafter; nothing where the model's file holds the helper."""
+    return {"file": os.path.basename(path), "sha256": sha256 or DEVICE_SHA.get(path)} if path else {}
 
 
 def litert_marker(model_dev, arm, side_build):
@@ -1537,8 +1569,8 @@ def litert_marker(model_dev, arm, side_build):
 
 
 def capture_stem(runtime, backend, model_id, task, file_hint=None,
-                 context_tokens=None, round_mode=False, ynnpack=None, regime="cold", beside=None):
-    arm = arm_name(runtime, backend, ynnpack)
+                 context_tokens=None, round_mode=False, ynnpack=None, regime="cold", beside=None, drafter=None):
+    arm = arm_name(runtime, backend, ynnpack, drafter)
     stem = f"{arm}_{model_id.replace('/', '_')}_{task}"
     # Preserve legacy filenames, including native/endurance captures. The new
     # round path keys both allocation and the exact explicit artifact choice.
@@ -1708,29 +1740,49 @@ def ubatch_problem(runtime, backend, engine_build):
     return None
 
 
-# No number here is taken while a second, smaller model guesses the next tokens (speculative decoding). Every engine's own
-# default is off; the command says it too, so a release with another default changes nothing. {tool: (flag, the first release
-# that takes it, how a build's tag names its release)}; llama-bench has no such option.
+# Only drafter=on in the “With and without a helper model” table enables speculative decoding.
+# GUESSING_OFF gives the flag, first supporting release and version pattern for each tool.
+# A row with drafter=on or drafter=off in its list (matrices/README.md) is one half of a pair: the same command twice, and only
+# DRAFTER_ON's words in GUESSING_OFF's place differ. Both halves take the likeliest token each time (llama.cpp's rows always do).
 GUESSING_OFF = {"litert_lm_advanced_main": ("--speculative_decoding=off", (0, 19), r"(\d+)\.(\d+)"),
                 **dict.fromkeys(("llama-cli", "llama-server"), ("--spec-type none", (11469,), r"\bb(\d+)"))}
+DRAFTER_ON = {"litert_lm_advanced_main": "--speculative_decoding=on",
+              **dict.fromkeys(("llama-cli", "llama-server"), "--spec-type draft-mtp")}
 
 
 def guessing_off(make):
     """engine_command's commands with GUESSING_OFF's flag at their end. The flat build is the pinned one; a side build older
-    than the flag, or with no release in its tag, gets none (it refuses unknown words)."""
+    than the flag, or with no release in its tag, gets none (it refuses unknown words). drafter = "on" or "off" for a half of a
+    pair, None for every other row; drafter_dev = llama.cpp's helper model on the phone where it is a file of its own."""
     @functools.wraps(make)
-    def command(*args, engine_build=None, **options):
+    def command(*args, engine_build=None, drafter=None, drafter_dev=None, **options):
         cmd, binname, *rest = make(*args, engine_build=engine_build, **options)
         flag, since, tag = GUESSING_OFF.get(binname, ("", (), ""))
         release = re.search(tag, engine_build or "")
-        if flag and (not engine_build or release and tuple(map(int, release.groups())) >= since):
+        takes = flag and (not engine_build or release and tuple(map(int, release.groups())) >= since)
+        if drafter:
+            llama = binname in ("llama-cli", "llama-server")
+            if binname not in DRAFTER_ON or not drafter_build(args[0], engine_build) or not llama and "--benchmark_prefill_tokens=0" not in cmd:
+                raise SystemExit(f"drafter={drafter}: no helper model with {binname}{f' of {engine_build}' if engine_build else ''} "
+                                 "in this task (matrices/README.md)")
+            if llama and " -lv " not in cmd:
+                cmd = cmd.replace(" -m ", " -lv 4 -m ", 1)
+            if not llama:
+                if LITERT_GREEDY_FLAG not in cmd:
+                    cmd += f" {LITERT_GREEDY_FLAG}"
+                rest[0] = "greedy"
+            if drafter == "on":
+                flag = (f"-md {drafter_dev} " if drafter_dev else "") + DRAFTER_ON[binname]
+        if takes:
             cmd += f" {flag}"
         return (cmd, binname, *rest)
     return command
 
 
 def guessing_conditions(cmd):
-    """conditions.speculativeDecoding, read from the command that ran: false where it holds the flag, else nothing."""
+    """conditions.speculativeDecoding, read from the command that ran: true or false where it says it, else nothing."""
+    if any(f" {flag}" in (cmd or "") for flag in DRAFTER_ON.values()):
+        return {"speculativeDecoding": True}
     return {"speculativeDecoding": False} if any(f" {flag}" in (cmd or "") for flag, *_ in GUESSING_OFF.values()) else {}
 
 
@@ -1863,7 +1915,7 @@ def engine_command(runtime, backend, model_dev, task, prompt_dev, budget, max_to
                 return llama_two_pass_command(tool_dir, cpu_flags + log + stay, prompt_dev, model_dev, backend), \
                     "llama-server", sampler, ctx
             think = f" {llama_thinking_flags(thinking(model_dev))}".rstrip()
-            return (f"{tool_dir}/llama-cli -m {model_dev} {cpu_threads} -c {ctx} -f {prompt_dev} "
+            return (f"{tool_dir}/llama-cli{'' if log else llama_log_flag(engine_dir)} -m {model_dev} {cpu_threads} -c {ctx} -f {prompt_dev} "
                     f"-n {max_tokens or budget} --temp 0 --top-p 1 -st{think}{log}{stay}"), \
                 "llama-cli", "greedy", ctx
         if engine_dir:
@@ -1903,7 +1955,7 @@ def engine_command(runtime, backend, model_dev, task, prompt_dev, budget, max_to
         # ON), the models of THINKING with their setting said aloud, disclosed
         # via conditions.chatMode / thinking.
         think = f" {llama_thinking_flags(thinking(model_dev))}".rstrip()
-        return (f"./llama-cli -m {model_dev} {cpu_threads} -c {ctx} -f {prompt_dev} "
+        return (f"./llama-cli{llama_log_flag()} -m {model_dev} {cpu_threads} -c {ctx} -f {prompt_dev} "
                 f"-n {max_tokens or budget} --temp 0 --top-p 1 -st{think}"), \
             "llama-cli", "greedy", ctx
     if runtime == "executorch":
@@ -2074,6 +2126,34 @@ def executorch_fields(console, et, budget, declared_context, cpu_threads=None):
     return fields
 
 
+def cpu_thread_conditions(runtime, commands, console, engine_version, processors, folder_threads, logged):
+    """conditions.threads (a number) and conditions.threadsChosenBy of a launch on the CPU: "bench" = its command gives the
+    number, "engine" = the engine took it by itself, "model" = the model's own folder names it. {} where nothing says the
+    number. commands: the launch's, or a llama-bench run's two; logged: the number an ExecuTorch runner printed."""
+    given = {int(n) for c in commands for n in re.findall(r"(?:^|\s)(?:-t|--num_cpu_threads|--cpu_threads)[ =](-?\d+)", c)}
+    if given - {-1}:    # -1 = ExecuTorch's own choice
+        return {"threads": given.pop(), "threadsChosenBy": "bench"} if len(given) == 1 and min(given) > 0 else {}
+    if runtime == "onnxruntime-genai" and folder_threads:
+        return {"threads": folder_threads, "threadsChosenBy": "model"}
+    count = None
+    if runtime.startswith("litert-lm"):     # the settings the engine prints, else what its version sets
+        # Only the main executor's own settings, before conversation output.
+        setup = console.partition(parsers.LINE_RUNNING)[0]
+        said = re.search(r"(?m)^" + parsers.GLOG_PREFIX + r"executor_settings: backend: CPU\r?\n"
+                         r"(?:[a-z_]+:[^\n]*\n)*?number_of_threads: (\d{1,6})\r?$", setup)
+        count = int(said[1]) if said else bench_common.LITERT_CPU_THREADS.get(engine_version)
+    elif runtime == "executorch":
+        count = logged
+    elif runtime == "onnxruntime-genai" and processors:
+        count = bench_common.ortgenai_threads(processors)
+    return {"threads": count, "threadsChosenBy": "engine"} if count else {}
+
+
+def drafter_path(args):
+    """Where llama.cpp's helper model lies on the phone, for a row that runs with one that is a file of its own."""
+    return f"{DEV_DIR}/models/{device_name(args.model_id, args.runtime, args.drafter_file)}" if args.drafter == "on" and args.drafter_file else None
+
+
 def dry_run(args, arm, engine_dir):
     """--dry-run: the launch this invocation would make, with no device call — one JSON line
     with the on-device command as run_once starts it (a llama-bench row: each run's two in
@@ -2103,6 +2183,7 @@ def dry_run(args, arm, engine_dir):
                                               budget, args.max_tokens, args.context_tokens,
                                               engine_dir=engine_dir, ynnpack=args.ynnpack,
                                               engine_build=args.engine_build, regime=args.regime,
+                                              drafter=args.drafter, drafter_dev=drafter_path(args),
                                               two_pass=counts_second_pass(args.runtime, args.task), ubatch=args.ubatch)
     mask = phone_settings.cpu_mask(args.runtime, phone_settings.phone_of(args.serial), CPU_MASK)
     affinity = f"taskset {mask} " if mask else ""
@@ -2656,6 +2737,11 @@ def main():
     ynn.add_argument("--no-ynnpack", dest="ynnpack", action="store_false",
                      help="litert-lm cpu side build: --enable_ynnpack=false, arm litert-lm-cpu-xnnpack "
                           "(ynnpack=0)")
+    ap.add_argument("--drafter", default=None, choices=["on", "off"],
+                    help="a text task with (on) or without (off) the helper model that guesses the next tokens, the likeliest token "
+                         "each time in both (cells drafter=); without the flag no helper model and the engine's own choice of tokens")
+    ap.add_argument("--drafter-file", default=None,
+                    help="llama.cpp: the helper model's file in the model's repository, where it is a file of its own")
     ap.add_argument("--model-id", required=True)
     ap.add_argument("--file", default=None, help="artifact filename inside the HF repo "
                                                  "(onnxruntime-genai: the GenAI folder's path in it)")
@@ -2718,6 +2804,10 @@ def main():
                  f"{ENGINES_DIR}/<tag>)")
     if args.ynnpack is not None and endurance_cell.ENDURANCE_TASK.match(args.task):
         ap.error("endurance-chat takes neither --ynnpack nor --no-ynnpack")
+    if args.drafter and (args.runtime not in ("litert-lm", "llama.cpp") or args.task.startswith(("native-", "endurance-"))):
+        ap.error("--drafter is for a text task of litert-lm or llama.cpp")
+    if args.drafter_file and not (args.drafter and args.runtime == "llama.cpp"):
+        ap.error("--drafter-file names llama.cpp's helper model for --drafter")
     if args.beside and args.task.startswith("endurance-"):
         ap.error("--beside takes no endurance task: its driver runs the flat pinned build")
     if args.beside and args.engine_build not in beside_builds(args.runtime, args.backend, args.beside):
@@ -2759,7 +2849,7 @@ def main():
     # and its log is checked against (onnxruntime-genai: model_benchmark's own lines)
     native = (tuple(int(n) for n in args.task[len("native-benchmark-"):].split("x"))
               if args.task.startswith("native-benchmark-") else None)
-    arm = arm_name(args.runtime, args.backend, args.ynnpack)
+    arm = arm_name(args.runtime, args.backend, args.ynnpack, args.drafter)
     # an executorch build label names its runner dirs (executorch-<label>[-<backend>]/ under
     # DEV_DIR, as EXECUTORCH_TAG does), not an {ENGINES_DIR} side build
     engine_dir = (f"{ENGINES_DIR}/{args.engine_build}"
@@ -2803,7 +2893,7 @@ def main():
         # ensure_model pushes the staged .pte from its local path; capture_stem keys the
         # records on the cells' file=, as run_campaign does
         cell_file, args.file = args.file, et["pte"]
-    ort_model = None
+    ort_model = ort_threads = None
     if ort:
         tool = "model_benchmark" if native else "ortgenai_run"
         if not ortgenai_present(args.serial, tool):
@@ -2817,6 +2907,7 @@ def main():
                              + ortgenai_recipe.register_command(local, args.model_id, args.file, args.revision))
         model_dev, model_local = ortgenai_dev_dir(args.model_id, args.file), os.path.join(local, "model.onnx")
         ort_search = ortgenai_search(local) if native else None
+        ort_threads = ortgenai_folder_threads(local)
         push_ortgenai_folder(local, files, model_dev, args.serial)
         if os.environ.get("BENCH_ORTGENAI_KEEP_MODEL") != "1":
             # the folder leaves the phone when this invocation ends (run_campaign.py sets
@@ -2830,6 +2921,8 @@ def main():
                      "files": files}
     else:
         model_dev, model_local = ensure_model(args.model_id, args.file, args.runtime, args.serial, args.revision)
+        if drafter_path(args):
+            ensure_model(args.model_id, args.drafter_file, args.runtime, args.serial)
     if et:
         args.file = cell_file
     # model.sha256 = the sha256 push_verified checked on the phone (since 2026-10-15; before,
@@ -2861,7 +2954,8 @@ def main():
     cmd, binname, sampler, ctx_note = engine_command(
         args.runtime, args.backend, model_cmd, args.task,
         prompt_dev, budget, args.max_tokens, args.context_tokens, engine_dir=engine_dir,
-        ynnpack=args.ynnpack, engine_build=args.engine_build, regime=args.regime, two_pass=two_pass, ubatch=args.ubatch)
+        ynnpack=args.ynnpack, engine_build=args.engine_build, regime=args.regime,
+        drafter=args.drafter, drafter_dev=drafter_path(args), two_pass=two_pass, ubatch=args.ubatch)
     dev = device_info(args.serial)
     mask = phone_settings.cpu_mask(args.runtime, dev.get("modelIdentifier"), CPU_MASK)
     if CPU_MASK is None:
@@ -3143,7 +3237,7 @@ def main():
                          "engineCommand": f"{env} {cmd}", "backendRegistered": lines}
             if not parsers.litert_npu_registered(lines):
                 backend_flags = ["backend-not-registered"]
-        elif litert_side or arm == "litert-lm-cpu":
+        elif litert_side or plain_arm(arm) == "litert-lm-cpu":
             side_cond = parsers.litert_backend_conditions(console, args.backend, args.ynnpack, litert_side)
             # the command of the pinned build too: it says that no thread count was given
             side_cond["engineCommand"] = f"{env} {cmd}" if litert_side else cmd
@@ -3180,10 +3274,12 @@ def main():
         # the engine's line (parsers.litert_gpu_accelerator); scripts/session_check.py holds a GPU
         # row that is not prebuilt-dynamic (gpu-accelerator-static, docs/session-check-v1.md)
         accel_cond = {}
-        if arm == "litert-lm-gpu":
+        if plain_arm(arm) == "litert-lm-gpu":
             accel_value, accel_line = parsers.litert_gpu_accelerator(console)
             accel_cond = {"gpuAccelerator": accel_value, "gpuAcceleratorLine": accel_line}
 
+        drafts = parsers.drafted(console)
+        drafter_flags = parsers.drafter_flags(drafts, args.drafter)
         if extended and not (paired or litert_chat):
             invalid = console.lower().count("invalid decode")
             launch_checks = {"invalidDecodeCount": invalid,
@@ -3243,7 +3339,7 @@ def main():
             # the record is never firstEver; the marker below still follows the first clean launch
             metrics["firstEver"] = False
         if (exit_code == 0 and not cache_built and not launch_checks.get("protocolFlags")
-                and not backend_flags):
+                and not backend_flags and not drafter_flags):
             adb(["shell", f"mkdir -p {DEV_DIR}/markers && touch {marker}"], args.serial)
             cache_built = True
 
@@ -3256,7 +3352,7 @@ def main():
         stamp = now.strftime("%Y-%m-%dT%H-%M-%S.%f")
         stem = capture_stem(args.runtime, args.backend, args.model_id, args.task,
                             args.file, args.context_tokens, args.round_index is not None,
-                            ynnpack=args.ynnpack, regime=args.regime, beside=args.beside)
+                            ynnpack=args.ynnpack, regime=args.regime, beside=args.beside, drafter=args.drafter)
         console_name = f"{stem}_{stamp}_run{i}.log"
         with open(os.path.join(args.out, console_name), "w") as fh:
             fh.write(console)
@@ -3391,6 +3487,17 @@ def main():
                 fh.write(ort_text or "")
             rec["provenance"]["decodedText"] = ort_text_name
             rec["provenance"]["recipe"] = "models/ortgenai-recipes.json (scripts/ortgenai_recipe.py)"
+        if args.backend in (None, "", "cpu", "xnnpack"):
+            policies = cpu_reads(console)[0]
+            thread_info = cpu_thread_conditions(
+                args.runtime,
+                [x["command"] for x in launches] if two_launch else [shown_cmd if engine_dir else shown_bare],
+                console, engine_version, len(set().union(*(p["cpus"] for p in policies.values()))), ort_threads,
+                rec["conditions"].get("cpuThreads"))
+            if ort and "threads" in thread_info:
+                # Preserve the existing policy field for both ORT record forms.
+                thread_info["intraOpThreads"] = thread_info.pop("threads")
+            rec["conditions"].update(thread_info)
         if cool:
             rec["conditions"]["startTemperature"] = cool
         if os.environ.get("BENCH_ROUND_PLACE"):  # run_campaign's normal mode: which launch of which round this is
@@ -3488,20 +3595,23 @@ def main():
                 row["conditions"]["textCheck"] = verdict
                 row["conditions"]["textOutputSHA256"] = hashlib.sha256((ort_text or "").encode()).hexdigest()
                 any_text_failure |= bool(verdict["flags"])
+            if drafter_path(args) or any(drafts):
+                row["conditions"]["drafter"] = {**drafter_file_conditions(drafter_path(args)),
+                                                **((drafts[iteration - 1] if iteration <= len(drafts) else None) or {})}
             row_cpu_flags = (pass_cpu_flags(passes[iteration - 1], cpu_flags) + passes[iteration - 1]["flags"]
                              if two_pass else cpu_flags)
-            if row_cpu_flags or backend_flags or bench_flags or part_flags:
+            if row_cpu_flags or backend_flags or bench_flags or part_flags or drafter_flags:
                 # cpu-cap-rule / a side build off its device: the record stays, arm_row
                 # keeps it out of every pool; a llama-bench launch off its counts: the
                 # record stays without that launch's rate
                 row["conditions"]["protocolFlags"] = (list(row["conditions"].get("protocolFlags", []))
-                                                      + row_cpu_flags + backend_flags + bench_flags + part_flags)
+                                                      + row_cpu_flags + backend_flags + bench_flags + part_flags + drafter_flags)
             name = f"{stem}_{stamp}_run{i}{'_iter' + str(iteration) if paired else ''}.json"
             with open(os.path.join(args.out, name), "w") as fh:
                 json.dump(row, fh, indent=2)
         d = (iteration_metrics[1] if two_pass else metrics).get("decodeTokensPerSecond")
         clean = (exit_code == 0 and d and not launch_checks.get("protocolFlags") and not any_text_failure
-                 and not backend_flags and not bench_flags)
+                 and not backend_flags and not bench_flags and not drafter_flags)
         status = "OK" if clean else f"FAIL(exit={exit_code})"
         print(f"run {i}/{runs} {status} decode={d} thermal={thermal_name}->{end_name}"
               + (f" passes={PASSES}" if two_pass else ""))      # scripts/hold_eta.py tells by it how long such a list takes
@@ -3510,6 +3620,9 @@ def main():
                   "engine built it again — labelled firstEver, no cold number pools it")
         if launch_checks.get("protocolFlags"):
             print("protocol flags: " + ", ".join(launch_checks["protocolFlags"]))
+        if drafter_flags:
+            print(f"{drafter_flags[0]} {stem}_{stamp}_run{i}: the engine's lines on a helper model are not what the row asks for — "
+                  "the record stays, no number pools it")
         if bench_flags:
             print(f"llama-bench counts {stem}_{stamp}_run{i}: " + ", ".join(bench_flags)
                   + " — the record stays, without that launch's rate")

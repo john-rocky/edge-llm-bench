@@ -995,7 +995,7 @@ def history(log_dir, key, before=None, n=HISTORY_LOGS, want=None, deep=HISTORY_D
 def launch_row(platform, runtime, model_id, task, opts):
     """The Row of a cells row; a beside=<tag> row's label is its pinned row's with the tag (BESIDE)."""
     backend, engine = opts.get("backend"), runtime
-    if platform == "android" and "ynnpack" in opts:
+    if platform == "android" and ("ynnpack" in opts or "drafter" in opts):
         runtime, backend = arm_of(platform, runtime, opts), None
     # two processes a run: android/bench/run_cell.py llama_bench_two_launch
     processes = 2 if runtime == "llama.cpp" and task.startswith("native-benchmark-") else 1

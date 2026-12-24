@@ -9,7 +9,7 @@ import os
 import re
 
 from records import ROOT
-from bench_common import DEVICE_DISPLAY, LOGICAL_MODELS
+from bench_common import DEVICE_DISPLAY, LOGICAL_MODELS, drafter_of
 from render_dashboard import model_row
 
 PIVOT = "LiteRT-LM"   # where a runtime ran several files of a model, the rows are laid out around this one's
@@ -40,6 +40,8 @@ def runtime_of(platform, arm):
         processor = "GPU" if platform in ("mac", "ios") else "CPU"
     # the first word is the processor itself, but for llama.cpp-cuda, which stands beside llama.cpp-gpu
     extra = [EXTRA_WORDS[w] for i, w in enumerate(words) if w in EXTRA_WORDS and (i or base == "llama.cpp")]
+    extra += [{"on": "with a helper model that guesses ahead", "off": "without a helper model, the likeliest word each time"}[half]
+              for half in [drafter_of(arm)] if half]
     return name, processor, ", ".join(extra)
 
 

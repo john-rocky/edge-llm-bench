@@ -13,10 +13,10 @@ engine and wants it faster. What the page can say depends on the device:
 | a Mac | no | not yet |
 
 An Android row needs a phone on a USB cable and `adb`, or `--ddp <device>` for a phone of a device lab, with `gcloud` signed
-in. The lab is billed to `--project` (default: `$BENCH_DDP_PROJECT`, else the project `gcloud` is set to), and the files go
-through `--bucket` (default: `$BENCH_DDP_BUCKET`, else `gs://<project>-devicerun`). The engine build of each side has to be
-in `android/bin/<version>/`; a fresh clone has none. When one is missing, the command prints the line that
-gets it ([android/README.md](../android/README.md)).
+in. The lab is billed to `--project` (default: `$BENCH_CLOUD_PROJECT`), and the files go through `--bucket` (default:
+`$BENCH_CLOUD_BUCKET`, else `gs://<project>-devicerun`). The project `gcloud` is set to does not pay unasked. The engine build
+of each side has to be in `android/bin/<version>/`; a fresh clone has none. When one is missing, the command prints the line
+that gets it ([android/README.md](../android/README.md)).
 A run that stops early leaves its folder under `results/raw/`. When a lab run was cut off on your side, `./bench profile --page
 <folder>` still fetches what the lab measured; that session is paid for already. Otherwise delete the folder, or name another
 with `--out`, before you run again. `--dry-run` needs the builds too. On an attached phone the model file stays in `/data/local/tmp/llmbench/models`, as
@@ -56,7 +56,8 @@ what would run. Exit: 0 the page is complete, 1 something is missing in it (the 
 driver is on the phone.
 
 **From a slow number to its reason, and on to the next number.** Where LiteRT-LM is behind, the report of
-[`./bench compare`](compare.md) has the finished `./bench profile` line above its last lines. The profile ends with three lines: the
+[`./bench compare`](compare.md) has the finished `./bench profile` line above its last lines. On a Mac and an iPhone, which
+`profile` does not run on yet, it names the guide for Instruments there. The profile ends with three lines: the
 command that runs a changed model file beside the row's own on the same machine, where the row stands on the page of
 `./bench page` or in its comparison, and by which day its next run is planned or how to measure it now. Its page has them under
 "What comes next". The page is kept, so there the third one is the command that says it for today: `./bench profile --page <folder>`.

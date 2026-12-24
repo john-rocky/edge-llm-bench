@@ -65,7 +65,7 @@ Do fifteen things once. You have 1, 2, 4, 6 and 8 from the first result, and 12 
 
 To start the first run at once, open your repository on github.com, go to the Actions tab, choose "LLM speed on cloud phones" and press "Run workflow". Else wait for the schedule.
 
-The workflow starts every day. Once a week it measures, on all other days it ends within minutes and costs nothing. The first week also copies 23 GB of model files into the bucket; Google bills the storage separately.
+The workflow starts every day. Once a week it measures, on all other days it ends within minutes and costs nothing. The first week also copies 27 GB of model files into the bucket; Google bills the storage separately.
 
 A run that was cut off goes on at the next start, and its jobs are not paid again. A run that gave no number at all is started anew, at most twice, and those phone minutes are paid again.
 
@@ -89,25 +89,29 @@ That computer has to stay signed in. A company can let a sign-in with `gcloud au
 
 ## What it costs
 
-On the three phones your first week costs what every week costs, about 32 dollars by the estimate. If a release is out that is newer than the one this version starts from, the week measures both, for about 52 dollars and 55 at most. `./bench cloud-week --dry-run` says which of the two it is, before anything is paid. The next week may begin six and a half days after the last one began. A start before that measures nothing and costs nothing, unless the last run is not finished or gave no number at all.
+On the three phones your first week costs what every week costs, about 33 dollars by the estimate. If a release is out that is newer than the one this version starts from, the week measures both, for about 53 dollars and 55 at most. `./bench cloud-week --dry-run` says which of the two it is, before anything is paid. The next week may begin six and a half days after the last one began. A start before that measures nothing and costs nothing, unless the last run is not finished or gave no number at all.
 
 | | Phone minutes | Dollars |
 |---|---|---|
-| A week on a Galaxy S26, an iPhone 16 Pro and a Pixel 9 | 381 | 31.61 |
+| A week on a Galaxy S26, an iPhone 16 Pro and a Pixel 9 | 395 | 32.77 |
 | The iPhone alone | 103 | 8.54 |
-| The three phones, with a new LiteRT-LM release beside the old one | 624 | 51.82 |
+| The three phones, with a new LiteRT-LM release beside the old one | 634 | 52.61 |
 | The iPhone alone, with it | 144 | 11.94 |
-| The three phones, with ExecuTorch too (`"executorch": true`) | 392 | 32.54 |
+| The three phones, with ExecuTorch too (`"executorch": true`) | 402 | 33.40 |
 
-These are the estimates of `./bench cloud-week --dry-run`, at 0.083 dollars a minute. That is Google's price during the public preview. [From April 2027 Google names 0.20](https://cloud.google.com/products/developer-device-platform), and from 1 April on the command counts with that. The limit stays and pays for fewer models: for the same rows, `dollars_per_week` has to be about 84 then, and about 133 in a week with a new release. The text of `tell` says so once in March and once in April.
+These are the estimates of `./bench cloud-week --dry-run`, at 0.083 dollars a minute, with the limits of the default. The limit of a week with a new LiteRT-LM release does not pay for every job in both releases, so the default week does not ask for all of them: the second job of Qwen3.5 0.8B runs with the old release alone, and that of LFM3 1.7B is left out. Each of the two gets the new release in the weeks after. With `"release": 58` one week measures everything, for 55.23 dollars by the estimate. If llama.cpp has a new release in such a week too, the limit still leaves something out, and the run ends with exit code 3.
 
-Two of the five models, Qwen3.5 0.8B and LFM3 1.7B, have a second job. It runs on the first Android phone alone, with a smaller published file for each runtime, between 4 and 8 bits. The files differ in their bits, so these numbers say how fast each runtime is with its own file, not which runtime is faster. For LFM3 1.7B it also compares two LiteRT-LM files on the GPU, an older and a newer one, in turns.
+The price of a minute is Google's during the public preview. [From April 2027 Google names 0.20](https://cloud.google.com/products/developer-device-platform), and from 1 April on the command counts with that. The limit stays and pays for fewer models: for the same rows, `dollars_per_week` has to be about 87 then, and about 133 in a week with a new release. The text of `tell` says so once in March and once in April.
+
+The weekly list does not measure Qwen3 1.7B on the Pixel 9: with it, the second job of LFM3 1.7B would no longer fit into the limit. To measure it there too, set `"models": {"android": 6}` and `"dollars_per_week": {"normal": 37, "release": 61}`. By the estimate a week then costs 34.27 dollars, and 57.92 with a new release.
+
+Two of the models, Qwen3.5 0.8B and LFM3 1.7B, have a second job. It runs on the first Android phone alone, with a smaller published file for each runtime, between 4 and 8 bits. The files differ in their bits, so these numbers say how fast each runtime is with its own file, not which runtime is faster. For LFM3 1.7B it also compares two LiteRT-LM files on the GPU, an older and a newer one, in turns.
 
 In a week with a new version, each row that both versions run on an Android phone's CPU starts once more than usual, in both versions: a phone sometimes lowers its CPU clock between two starts, and such a pair does not count.
 
-The lab holds the CPU clock of the Galaxy S26 below its maximum, and a run on the CPU can lower it further for a minute or two. So each run on its CPU first waits until the clock is back, for two minutes at most. On cool phones this takes no time. On warm ones it can add up to 58 minutes and 4.78 dollars to a week, more in a week with a new release: `--dry-run` says how much. The limit counts these minutes too, so in a week on warm phones the last jobs of the list can fall out: `--dry-run` names them, and the run itself then ends with exit code 3.
+The lab holds the CPU clock of the Galaxy S26 below its maximum, and a run on the CPU can lower it further for a minute or two. So each run on its CPU first waits until the clock is back, for two minutes at most. On cool phones this takes no time. On warm ones it can add up to 61 minutes and 5.03 dollars to a week, more in a week with a new release: `--dry-run` says how much. The limit counts these minutes too, so in a week on warm phones the last jobs of the list can fall out: `--dry-run` names them, and the run itself then ends with exit code 3.
 
-`dollars_per_week` is the limit: 35 dollars, and 55 in a week with a new release. A new release is measured beside the old one for two weeks, because a fall that the first week cannot decide is decided in the second. Each of these weeks costs about 20 dollars more on the three phones. Then the new release runs alone, and a week costs what it did before. On a computer without the results of these weeks, `--dry-run` shows a week with both. A job is sent only if the most it can cost still fits. If the money is short, the second jobs are left out first, then new versions, then models, each from the end of the list. [A build of your own](#settings) is never left out while its model is measured. `--dry-run` names what is left out. This order follows the estimates: when the phones are slower than estimated, the last model can be left out although a new version was measured before it. The limit binds this program only; nothing in Google Cloud stops the bill.
+`dollars_per_week` is the limit: 36 dollars, and 55 in a week with a new release. A new release is measured beside the old one for two weeks, because a fall that the first week cannot decide is decided in the second. Each of these weeks costs about 20 dollars more on the three phones. Then the new release runs alone, and a week costs about what it did before. On a computer without the results of these weeks, `--dry-run` shows a week with both. A job is sent only if the most it can cost still fits. If the money is short, the second jobs are left out first, then new versions, then models, each from the end of the list. [A build of your own](#settings) is never left out while its model is measured. `--dry-run` names what is left out. This order follows the estimates: when the phones are slower than estimated, the last model can be left out although a new version was measured before it. The limit binds this program only; nothing in Google Cloud stops the bill.
 
 On an iPhone the old and the new version start one after the other, once for each row. They change places from week to week, because a phone can be slower in the second of two starts. So no change is called on an iPhone before both orders are measured, which takes two weeks.
 
@@ -143,11 +147,11 @@ A file `cloud-week.json` changes the defaults. It lies where you start the comma
 |---|---|---|
 | `project`, `bucket` | | or the two variables above |
 | `devices` | `["m1q-36", "iphone16pro-18-3", "tokay-35"]` | Device Run's ids; these are a Galaxy S26, an iPhone 16 Pro and a Pixel 9. Android: only the phones of [android/ddp/devices.json](../android/ddp/devices.json), which names the phone of each id |
-| `dollars_per_week` | `{"normal": 35, "release": 55}` | or one number |
+| `dollars_per_week` | `{"normal": 36, "release": 55}` | or one number |
 | `dollars_per_minute` | `0.083`, from April 2027 `0.2` | Google's price for a phone; write your own if you pay another one |
 | `days_between_runs` | `7` | the next run may begin this many days after the last one began, less 12 hours. A start before that measures nothing and costs nothing, unless the last run gave no number at all |
 | `name` | `"week"` | small letters and digits; also the folder in the bucket. A second settings file needs its own; one for your Mac alone needs its own `results` instead |
-| `models` | `5` | how many models of our list, from its top |
+| `models` | `{"android": 6, "iphone": 5, "tokay-35": 5}` | how many models of our list, from its top: one number for all phones, or one for a kind of phone or for one phone's id. What you do not name keeps its default, but a number for `android` holds for the Pixel 9 (`tokay-35`) too |
 | `lists` | | your own lists of measurements, `{"android": "my.cells", "iphone": "other.cells"}`, in the form of ours for [Android](../matrices/ddp-weekly-v1.cells) and for the [iPhone](../matrices/ddp-iphone-weekly-v1.cells) |
 | `gpu_memory` | `false` | `true`: the records of the GPU rows on Android phones also hold the GPU memory of the engine's process ([how it is read](../methodology/android.md)). What the reads cost a run's speed has not been measured yet, so it is off |
 | `executorch` | `false` | `true` also runs ExecuTorch for two models: [ExecuTorch beside them](#executorch-beside-them) |
@@ -168,7 +172,7 @@ T=cloud-week-results/summary/device-runs.csv
 
 For each row of the newest run it prints both numbers and how many percent they lie apart; `theirs` is the first label. It gives no verdict, because two builds are two programs, and it ends with exit code 3.
 
-With the default list, one build of your own adds about 17 dollars to a week. Set `"dollars_per_week": {"normal": 55, "release": 70}` for it, or the limit leaves some models out. With the limit of 35 dollars, a week on the three phones above costs 32.41 dollars by the dry run, which is an estimate and not a bill: your build then runs with four models on the Galaxy S26 and with two, Gemma 4 E2B and Qwen3.5 0.8B, on the Pixel 9. In such a week your build comes first: the limit leaves out a new release before it, and then whole models from the end of the list. On a model that stays, your build and the release it is compared with are both measured. Under a limit that leaves your build no job at all, nothing starts and nothing is billed: the last line names the smallest limit that is enough, and the exit code is 2.
+With the default list, one build of your own adds about 19 dollars to a week. Set `"dollars_per_week": {"normal": 55, "release": 76}` for it, or the limit leaves some models out. With the limit of 36 dollars, a week on the three phones above costs 33.79 dollars by the dry run, which is an estimate and not a bill: your build then runs with four models on the Galaxy S26 and with three, Gemma 4 E2B, Gemma 4 E4B and Qwen3.5 0.8B, on the Pixel 9. In such a week your build comes first: the limit leaves out a new release before it, and then whole models from the end of the list. On a model that stays, your build and the release it is compared with are both measured. Under a limit that leaves your build no job at all, nothing starts and nothing is billed: the last line names the smallest limit that is enough, and the exit code is 2.
 
 A nightly build can be measured too, but the command does not find it by itself: after each build, copy the archive into your bucket and write its address and sha256 into `engines`, always with the label `nightly`. The records name it `own-nightly-` and the first 8 digits of the sha256. The page compares it with the release beside it. A number that is lower than in the run before is told too, with what the release read beside both, and the text says when `nightly` is another archive than before.
 
@@ -194,7 +198,7 @@ They are in `cloud-week-results/` beside your settings, and in the bucket under 
 | `raw/` | the records of every phone and run; in the bucket one `.tar.gz` each |
 | `summary/` | all records as one table (CSV) |
 
-No speed in these results uses speculative decoding, where a small helper model guesses the next tokens and the large model checks them. Some Gemma 4 files bring such a helper for LiteRT-LM (MTP). It is off by default, and we leave it off.
+Speculative decoding is off except in the “With and without a helper model” table. A small model guesses the next tokens and the large model checks them. Some Gemma 4 files for LiteRT-LM include the helper (MTP). A [list](../matrices/README.md) can request both runs with `drafter=on` and `drafter=off`. Their names end in `-drafter-on` and `-drafter-off`.
 
 `./bench page` writes `index.html`, and `./bench digest` writes `digest.txt` and `changes.json`. Every run calls both; with `--results <folder>` you can call them for any results folder. `digest` ends with exit code 0 when no change is certain, 10 when a number changed (no error), and 2 when it cannot read the folder. Two versions with fewer than three runs a side are "cannot tell" there (`cannot_tell` in `changes.json`): neither changed nor unchanged. With `--run` and the name of a folder in `raw/`, `digest` says what that run said when it was made, also after later runs.
 

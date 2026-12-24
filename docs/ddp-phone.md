@@ -13,7 +13,7 @@
       | tar xz -C android/bin && mv android/bin/litert-lm-$T-android-arm64 android/bin/$T
   done
   ```
-- Check: `./bench doctor --platform ddp` (gcloud and its sign-in, `huggingface_hub`, the engine files) and `./android/ddp/selftest.py` (no network, nothing billed; 17 s).
+- Check: `./bench doctor --platform ddp` (gcloud and its sign-in, `huggingface_hub`, who pays, the engine files) and `./android/ddp/selftest.py` (no network, nothing billed; 17 s).
 - Dry run, nothing billed: `./bench matrix matrices/dashboard-text-v1.cells --ddp akita-35 --dry-run --project <your project> --bucket gs://<your bucket>`.
   Its line that starts with `{"summary"` says how many jobs and sessions the run has and, as `deviceMinutes`, how many minutes of phone
   time by its estimate. You pay Google's price for each minute ([docs/cloud-week.md](cloud-week.md#what-it-costs)). On 2026-12-24 it
@@ -35,17 +35,22 @@ Android SDK.
 
 **1. What the machine needs.**
 
-- gcloud, signed in, with your project set:
-  `gcloud auth login && gcloud config set project <your project>`. The driver
-  uses `gcloud auth print-access-token` and `gcloud storage`. A run takes its
-  project from `--project`, then `$BENCH_DDP_PROJECT`, then gcloud's active project.
+- gcloud, signed in: `gcloud auth login`. The driver uses
+  `gcloud auth print-access-token` and `gcloud storage`.
+- The project that pays, and the bucket, named by you: `--project` and
+  `--bucket` as below, or once for every command
+  `export BENCH_CLOUD_PROJECT=<your project> BENCH_CLOUD_BUCKET=<your bucket>`.
+  The bucket's name counts with or without `gs://` in front.
+  The first line of a run on your terminal says which project it is billed to
+  (in a pipe or a file only where the name was read). A run that names none ends
+  there: the project gcloud is set to does not pay unasked.
+  (`BENCH_DDP_PROJECT` and `BENCH_DDP_BUCKET`, the older names, still work.)
 - A Cloud project where the Device Run API is enabled
   (`gcloud services enable devicerun.googleapis.com --project <your project>`),
   your account allowed to create sessions there, and a bucket in it you can
   read and write (`gs://<your project>-devicerun` is the name
-  `gcloud beta device-run` uses, and the run's default without `--bucket` or
-  `$BENCH_DDP_BUCKET`). A dry run calls no gcloud: without the flag or the
-  variable its plan shows `$PROJECT`.
+  `gcloud beta device-run` uses, and the run's default when you name a project
+  and no bucket). A dry run needs no project: its plan shows `$PROJECT` then.
 - python3 >= 3.10 as `python3` on the PATH (`bench` starts with
   `#!/usr/bin/env python3`) and `huggingface_hub`, for instance in a venv:
   `python3 -m venv ~/elb-venv && . ~/elb-venv/bin/activate && pip install huggingface_hub`

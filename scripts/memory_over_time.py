@@ -26,7 +26,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path[:0] = [HERE, os.path.join(HERE, "why_slow")]
-from bench_common import DEVICE_DISPLAY  # noqa: E402
+from bench_common import DEVICE_DISPLAY, plain_arm  # noqa: E402
 import rows  # noqa: E402
 
 FIRST_READ = 1.0    # android/bench/run_cell.py sampler_shell: "sleep 1" before the first read, "sleep 0.5" after each
@@ -318,7 +318,7 @@ def tell_reads(record, reads, parts, notes):
     for note in notes:
         print(note)
     print("This is the memory of the engine's process: VmRSS at each read, and VmHWM for the highest.")
-    if record["runtime"].endswith(("-gpu", "-npu")):
+    if plain_arm(record["runtime"]).endswith(("-gpu", "-npu")):
         print("Memory of the GPU or NPU is not all in it. How much is missing depends on the phone: methodology/android.md, "
               '"GPU memory and VmRSS".')
     return True

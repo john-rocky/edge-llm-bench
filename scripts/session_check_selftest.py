@@ -572,6 +572,20 @@ def marked(unit, flags, beside=False, file=None, phone=False, **conditions):
     return unit
 
 
+def check_mac_prefill(tmp):
+    import session_check
+    for arm, device, expected in (("litert-lm-npu", None, 1), ("litert-lm", None, 0), ("litert-lm-npu", IOS_DEVICE, 0)):
+        rec = mac_record(arm, "fake/model", "0.21.0")
+        if device:
+            rec["device"] = device
+        rec["model"]["sha256"] = "a" * 64
+        rec["metrics"]["promptTokensPerSecond"] = 500
+        check = session_check.Check(tmp, {"repos": {}, "screens": {}, "prefill_seen": []})
+        with patch.object(check, "earlier_prefill", return_value=("previous", 1000, "0.20.1")):
+            check.check_cell_prefill(arm, [(os.path.join(tmp, "run.json"), rec)], now())
+        ok(len(check.falls) == expected, f"{arm} on {rec['device']['systemName']}: only the separate Mac NPU runner records the fall")
+
+
 def check_gpu_gate(tmp):
     """2026-11-03: gpu-accelerator-static and prefill-drop on lab-unit sittings of their own temp
     results/raw, the committed history a csv of build_summary.device_row rows of the earlier sittings."""
@@ -1445,6 +1459,7 @@ def moved_cases(tmp, raw):
 
 def main():
     tmp = tempfile.mkdtemp(prefix="session-check-selftest-")
+    check_mac_prefill(tmp)
     raw = os.path.join(tmp, "results", "raw")
     os.makedirs(raw)
     hist = os.path.join(tmp, "device-runs.csv")
@@ -1470,9 +1485,13 @@ def main():
     recs_new = cell("llama.cpp", LLAMA_MODEL, LLAMA)
     for r in recs_new:
         r.setdefault("model", {})["file"] = "new-file.gguf"
+        r["metrics"]["harnessStamp"] = "2026-07-30-protocol-r4"
+        r["provenance"] = {"runnerForm": 2}
     fp = payload_dir(raw, "2099-01-03-dashboard-v1-m4max-mac", os.path.basename(fa), records=recs_new)
     rc, res, out = run([fa, fp], history=hist)
     r = res[os.path.basename(fp)]
+    ok(r["verdict"] == "PASS" and any("4 of 4 records do not say" in n and "model.sha256" in n for n in r["notes"]),
+       "missing conditions in form 2 get a note and the sitting passes")
     ok("prompt-tokens" not in rules(r) and clean(r, set()),
        f"a cell on a file the history has not seen reads its own prompt count, not another file's ({sorted(rules(r))})")
     recs_old = cell("llama.cpp", LLAMA_MODEL, LLAMA)

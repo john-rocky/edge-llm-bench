@@ -254,6 +254,16 @@ struct YardstickApp {
                     exit(2)
                 }
                 MediaPipeRuntime.samplerPick = pick
+            case "--litert-drafter":
+                // The same text task with or without the helper model in the file that guesses the next tokens; both
+                // take the most likely token each time, so nothing else differs between the two.
+                let raw = argv.value(after: &i).lowercased()
+                guard let half = MediaPipeRuntime.Drafter(rawValue: raw) else {
+                    FileHandle.standardError.write(Data(
+                        "bad --litert-drafter '\(raw)' — expected on|off\n".utf8))
+                    exit(2)
+                }
+                MediaPipeRuntime.drafter = half
             case "--output":
                 outputPath = argv.value(after: &i)
             case "--warm":
@@ -296,6 +306,13 @@ struct YardstickApp {
             FileHandle.standardError.write(Data(
                 "--litert-backend applies to --runtime litert-lm only (got '\(runtimeID)')\n".utf8))
             exit(2)
+        }
+        if MediaPipeRuntime.drafter != nil {
+            guard ["litert-lm", "mediapipe"].contains(runtimeID), nativeBenchmark == nil else {
+                FileHandle.standardError.write(Data("--litert-drafter is for a text task of --runtime litert-lm\n".utf8))
+                exit(2)
+            }
+            MediaPipeRuntime.samplerPick = .top1
         }
         let runtime = try makeRuntime(id: runtimeID, litertBackend: litertBackend)
         let task = try makeTask(id: taskID)

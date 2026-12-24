@@ -17,7 +17,7 @@ here pools across campaigns (one sitting per call).
 import argparse, csv, glob, json, os, statistics, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from bench_common import current_label  # noqa: E402
+from bench_common import current_label, plain_arm  # noqa: E402
 from build_summary import cpu_cap_drop_of  # noqa: E402
 from render_leaderboard import CPU_CAP_EXEMPT_ARMS  # noqa: E402
 import run_flags  # noqa: E402
@@ -74,7 +74,7 @@ def load(campaign, task, review=None):
                 "thermal_flag": c.get("initialThermalNonNominal", False),
             })
             capped = own & CAP_FLAGS
-            if capped and not voided and d.get("runtime") in CPU_CAP_EXEMPT_ARMS:
+            if capped and not voided and plain_arm(d.get("runtime")) in CPU_CAP_EXEMPT_ARMS:
                 rows[-1]["flags"] = ["◇" + f if f in capped else f for f in flags]   # pooled, marked
                 rows[-1]["cap_drop"] = cpu_cap_drop_of(d)
             elif voided or capped:

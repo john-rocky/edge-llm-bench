@@ -162,6 +162,8 @@ from pathlib import Path
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
+sys.path.append(os.path.join(ROOT, "android", "ddp"))
+import billing  # noqa: E402
 from render_dashboard import CSV_PLATFORM, REGIME, is_beside_capture, load_admission, load_cells  # noqa: E402
 import beside_guard  # noqa: E402
 import build_summary  # noqa: E402
@@ -1551,6 +1553,7 @@ def cells_files_wanted(cells_files, dev=None):
             known = catalog.get((runtime, model)) or (mac or {}).get((runtime, model)) or {}
             file = measured_files.hub_name(opts.get("file"), opts.get("revision"))
             patterns = [file, file + "/*"] if file else known.get("hfFilePatterns")
+            patterns = patterns and [*patterns, *filter(None, [opts.get("drafter-file")])]
             if runtime != "mlx-swift":  # MLX uses the model id itself for Hub requests
                 model = known.get("hfRepoId", model)
             if "/" in model:
@@ -4294,7 +4297,10 @@ def part_rows(cells_file, dev=None, every=False):
 
 def row_copies(c, repo):
     """The model files one row (part_rows) needs on the phone: [run_cell.Copy]."""
-    return phone_runner().cell_copies(c["model_id"], c["runtime"], c["opts"].get("file"), c["opts"].get("revision"), repo)
+    copies = phone_runner().cell_copies(c["model_id"], c["runtime"], c["opts"].get("file"), c["opts"].get("revision"), repo)
+    if c["opts"].get("drafter") == "on" and c["opts"].get("drafter-file"):      # its helper model, a second file
+        copies += phone_runner().cell_copies(c["model_id"], c["runtime"], c["opts"]["drafter-file"], None, repo)
+    return copies
 
 
 def part_copies(cells_file, dev=None):
@@ -4344,6 +4350,8 @@ def android_names(cells_file, dev=None, every=False):
             files.add(name)
             if c["runtime"] == "litert-lm" and c["opts"].get("backend", "cpu") == "cpu":
                 cached.add(f"{name}@{c['opts'].get('engine-build', '')}")
+        if c["opts"].get("drafter-file"):
+            files.add(phone_runner().device_prefix(c["model_id"], c["runtime"], c["opts"]["drafter-file"]))
     return files, cached
 
 
@@ -4740,6 +4748,8 @@ def mac_capture_name(c):
         stem += "_" + opts["backend"]
     if opts.get("ynnpack") == "1":
         stem += "_ynnpack"
+    if opts.get("drafter"):
+        stem += "_drafter-" + opts["drafter"]
     if opts.get("context-tokens"):
         stem += "_ctx" + opts["context-tokens"]
     if opts.get("beside"):
@@ -6133,16 +6143,22 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
                 log(f"hold kept by keeper pid {HOLD_KEEPER} (not acquired / not released by the job)")
 
 
-def retake_groups(key, dev, write=True):
+def retake_groups(key, dev, write=True, builds=True, due=None):
     """The device's pending retakes -> {entry catalog: [retake]}, one sitting each (retake_sitting; the evening step asks
-    too: night_runs); {} when there is none or the retake state is unusable. `write`: mark the expired and superseded."""
+    too: night_runs); {} when there is none or the retake state is unusable. `write`: mark the expired and superseded.
+    `builds`: a pair of versions whose older build is not on this computer stays out and pending. The evening step takes
+    it along (False), and so gets the build for the night (NightBuilds). `due`: when the sitting begins, if not now."""
     try:
         gone = []
-        entries = regression_watch.pending_retakes(LOG_DIR, key, write=write, root=ROOT, gone=gone)
+        entries = regression_watch.pending_retakes(LOG_DIR, key, write=write, root=ROOT, gone=gone, due=due)
         for rid, why in gone:
             log(f"retake {rid} superseded: {why} (the cell's row changed after it was queued; not run)")
         groups = {}
         for entry in entries:
+            label = regression_watch.missing_build(ROOT, entry) if builds else ""
+            if label:
+                log(f"retake {entry['id']} waits: the build {label} of its pair is not on this computer (the evening step fetches it)")
+                continue
             session = read_session_json(entry["red_campaign"]) if entry.get("red_campaign") else {}
             source = entry.get("cells_file")
             catalog = session.get("extra_catalog") or (entry_catalog(dev, source) if source else None)
@@ -6297,7 +6313,8 @@ def one_line(text, n=400):
 
 
 def log_tail(n=3):
-    """The last lines of this sitting's log (a runner prints into it through the pipe), for a reason."""
+    """The last lines of this sitting's log (a runner prints into it through the pipe), for a reason. SESSION.json, which is
+    published, holds it: so without the names of the Cloud project, the bucket and the account."""
     if not _LOG:
         return ""
     try:
@@ -6305,7 +6322,7 @@ def log_tail(n=3):
             lines = [ln.strip() for ln in fh if ln.strip()]
     except OSError:
         return ""
-    return one_line(" | ".join(lines[-n:]))
+    return one_line(billing.nameless(" | ".join(lines[-n:])))
 
 
 def ddp_doctor():
@@ -7763,7 +7780,7 @@ def night_runs(schedule, key, dev, args, start, builds):
     info = {"window_halves": True} if dev.get("split") else {}
     sittings = []
     for catalog, entries in ({} if getattr(args, "no_retake", False) else
-                             retake_groups(key, dev, write=not args.dry_run)).items():
+                             retake_groups(key, dev, write=not args.dry_run, builds=False, due=start)).items():
         made = retake_file(schedule, key, dev, catalog, entries, date)
         if made is not None:
             rargs = argparse.Namespace(**dict(vars(largs), cells=made[0],

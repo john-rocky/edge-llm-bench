@@ -48,6 +48,7 @@ import parsers  # noqa: E402
 import run_cell  # noqa: E402
 import scrub  # noqa: E402
 import turns  # noqa: E402
+from bench_common import plain_arm  # noqa: E402
 from device_probe import THERMAL_NAMES  # noqa: E402
 
 HARNESS = "android/ddp/run_ddp.py"
@@ -595,7 +596,7 @@ def records_for_execution(job, exec_dir, out_dir, meta):
                              "protocolFlags": ["invalid-decode"] if invalid else []}
         side_cond, backend_flags = {}, []
         if litert_build or (runtime == "litert-lm" and job["backend"] == "cpu"):
-            ynnpack = {"litert-lm-cpu-ynnpack": True, "litert-lm-cpu-xnnpack": False}.get(job["arm"])
+            ynnpack = {"litert-lm-cpu-ynnpack": True, "litert-lm-cpu-xnnpack": False}.get(plain_arm(job["arm"]))
             side_cond = parsers.litert_backend_conditions(console, job["backend"], ynnpack,
                                                           side=bool(engine_build or litert_build))
             if litert_build:
@@ -628,7 +629,7 @@ def records_for_execution(job, exec_dir, out_dir, meta):
                 backend_flags = ["backend-not-registered"]
         # as run_cell: every LiteRT-LM GPU run, flat or side build, names where its GPU accelerator
         # came from, with the engine's line (scripts/session_check.py gpu-accelerator-static)
-        if job["arm"] == "litert-lm-gpu":
+        if plain_arm(job["arm"]) == "litert-lm-gpu":
             accel_value, accel_line = parsers.litert_gpu_accelerator(console)
             side_cond = dict(side_cond, gpuAccelerator=accel_value, gpuAcceleratorLine=accel_line)
         remarks = []        # flags that only tell something: such a run counts and is clean
@@ -641,6 +642,8 @@ def records_for_execution(job, exec_dir, out_dir, meta):
                 (launch_checks["protocolFlags"] if exit_code else remarks).extend(part_flags)
         if exit_code != 0:
             launch_checks["protocolFlags"].append(f"engine-exit-{exit_code}")
+        drafts = parsers.drafted(console)
+        launch_checks["protocolFlags"] += parsers.drafter_flags(drafts, job.get("drafter"))
         stamp_suffix = (run_cell.executorch_stamp(job["backend"]) + (run_cell.TWO_PASS_STAMP if two_pass else "") if et
                         else run_cell.LLAMA_BENCH_STAMP.format(depth=native[0]) if two_launch
                         else run_cell.TWO_PASS_STAMP if two_pass else "")
@@ -797,6 +800,10 @@ def records_for_execution(job, exec_dir, out_dir, meta):
             row["conditions"]["iterationIndex"] = iteration
             row["conditions"]["regime"] = (("cold" if iteration == 1 else "warm") if paired
                                            else "warm" if warm else "cold-process")
+            helper = next((p for p in job.get("push", []) if p.get("kind") == "drafter"), {}) if job.get("drafter") == "on" else {}
+            if helper or any(drafts):
+                row["conditions"]["drafter"] = {**run_cell.drafter_file_conditions(helper.get("device"), helper.get("sha256")),
+                                                **((drafts[iteration - 1] if iteration <= len(drafts) else None) or {})}
             if printed_texts is not None:
                 value = printed_texts[iteration - 1] if iteration <= len(printed_texts) else ""
                 verdict = parsers.text_integrity(value)

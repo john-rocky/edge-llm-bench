@@ -506,9 +506,13 @@ a bisect request.
 the same row with `engine-build=<older> beside=<older>`, both on the new file. The two are judged by `./bench digest` and on
 the history page, as measured side by side; a row with `beside=` is in no series of the dashboard page, and the note says so.
 The retake's note then gives that verdict. It runs for the CPU and GPU rows of an Android phone whose older build is in
-`android/engine-pins.json`; if that build is not in `android/bin/` of the computer that measures, the row runs alone. In every
+`android/engine-pins.json`; while that build is not in `android/bin/` of the computer that measures, the pair stays pending and out
+of every session, the note gives the command that gets the build, and the evening step fetches a published one by itself. In every
 other case the note says why there is no pair and, on a phone, which command a person can start:
 `./bench bisect <list>:<line> --good <older> --bad <newer> --metric <decode|prefill> --route adb:<device>`.
+Where the digest says "not decided yet", the pair runs once more in a session that begins twelve hours or more after the first
+one ended, and then its answer stands. That is no failed try, so the second night has both of its own. A pair that found no
+change is told for two days in `./bench digest` and the morning report, with the drop that it takes off the version.
 
 **The retake sitting (`dashboard_job.py`).** Before a device's weekly set, its pending retakes run
 as one sitting of their own: `logs/dashboard-job/retake-<date>-<device>.cells` = the platform's rows
@@ -521,7 +525,10 @@ since `validate_cells.py` refuses a cell twice in one file; an identical row is 
 is model, backend and task, or `<n>cells`). Exit 0 marks the retakes `done` with the payload
 campaign; a busy exit (3: the device or the Mac measurement window was not free, nothing ran) is
 logged and not counted (2026-10-20: two busy windows had abandoned a Mac retake that never ran);
-another exit counts an attempt, and two counted attempts mark them `abandoned`; a pending retake older
+another exit counts an attempt, and two counted attempts mark them `abandoned`. A retake is not `done` for
+good before its numbers were read: where the post holds its sitting, or the sitting left no number of the row
+(for a pair: of one of the two versions), the same entry is `pending` again, says so in the ledger, and runs once
+more within those two attempts. A pending retake older
 than seven days is `expired` (the weekly set has re-measured the cell by then), and one whose row has
 left the cells file it was queued from is `superseded` and not run (the page's cell is another row
 now; 2026-10-20: a retake re-ran the S26 Qwen3 0.6B protocol row on the file the page had left an
@@ -618,6 +625,10 @@ If another host runs the weekly DDP set, set
 it false: the slot stops, by `auto` and by hand. `ddp_max_sessions` (0 as committed) caps the sitting: the plan
 of `bench matrix --ddp --dry-run` (no gcloud, no network) counts the Device Run sessions before
 anything is billed, and a plan over the cap starts nothing (exit 2).
+
+**Who pays.** The job passes no project. Its environment names the project and the bucket, as for `./bench cloud-week`:
+`BENCH_CLOUD_PROJECT` and `BENCH_CLOUD_BUCKET`. Without them the sitting ends before anything is billed, and the ledger
+says which one is missing.
 
 When the weekly run with every runtime (`./bench cloud-week`, below) covers `m1q-36`, set `ddp_weekly` false in the
 `switch.local.json` that turns it on, once that run's first folder is on the page: until then the slot is the only source of
@@ -743,7 +754,7 @@ functions (`job_overrides`); `scripts/dashboard_job.py` is unchanged.
 - The switch's `ddp_weekly` is not read: it turns the bench host's nightly lab-unit slot on and
   off. `ddp_max_sessions` still caps the plan before anything is billed. It is 0 as
   committed, so the first run on a host needs it in that checkout's `switch.local.json` (§3).
-- `--project` / `--bucket` reach `bench matrix --ddp` as `BENCH_DDP_PROJECT` / `BENCH_DDP_BUCKET`:
+- `--project` / `--bucket` reach `bench matrix --ddp` as `BENCH_CLOUD_PROJECT` / `BENCH_CLOUD_BUCKET`:
   the job's plan and run pass neither flag, and `bench matrix --ddp` reads the variables when its
   flags are absent (the plan's summary line names the project and bucket it uses).
 - A host without `gtimeout` (GNU coreutils' name on macOS; Linux calls it `timeout`) gets GNU

@@ -25,13 +25,13 @@ import argparse, csv, functools, glob, hashlib, io, json, os, re, subprocess, sy
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "android", "bench"))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
-from bench_common import (GET_ALL_RECORDS, KNOWN_WRONG, KNOWN_WRONG_HEAD, atomic_write, corrected_engine,  # noqa: E402
+from bench_common import (GET_ALL_RECORDS, arm_of_record, KNOWN_WRONG, KNOWN_WRONG_HEAD, atomic_write, corrected_engine,  # noqa: E402
                           current_label, left_out_records)
 import cpu_library  # noqa: E402
 import lab_pairs  # noqa: E402
 import run_flags  # noqa: E402
 import stored_reply  # noqa: E402
-from parsers import RE_LLAMA_BRACKET, RE_LLAMA_EVAL, RE_LLAMA_PROMPT, is_llama_bench_record, llama_bench_counted  # noqa: E402
+from parsers import llama_timings, RE_LLAMA_BRACKET, is_llama_bench_record, llama_bench_counted  # noqa: E402
 
 OUT = os.path.join(ROOT, "results", "summary")
 
@@ -795,9 +795,10 @@ def counted_later(d):
 
 def lengths_of(f, d):
     """(prompt tokens, reply tokens, where the first is from, where the second is from: None = the record) of the record d stored
-    at f. The records of llama.cpp's text runs on Android and Windows have neither. The GPU and NPU runs print both into their
-    stored logs. The CPU runs print neither: their prompt was counted later (counted_later), and their reply from its text in
-    the log (reply_counted). A run without a prompt rate read nothing and gets none."""
+    at f. A runner writes both where llama-cli's log has them; older records of llama.cpp's text runs on Android and Windows have
+    neither. Older GPU and NPU runs print both into their stored logs. CPU runs without a timing log print neither: their
+    prompt was counted later (counted_later), and their reply from its text in the log (reply_counted). A run without a prompt
+    rate read nothing and gets none."""
     m = d.get("metrics", {})
     prompt, reply = m.get("promptTokenCount"), m.get("generatedTokenCount")
     if (prompt is not None or not m.get("promptTokensPerSecond") or platform_of(d) not in ("android", "windows")
@@ -809,7 +810,7 @@ def lengths_of(f, d):
     if path:
         with open(path, encoding="utf-8", errors="replace") as fh:
             text = fh.read()
-    read, wrote = RE_LLAMA_PROMPT.search(text), RE_LLAMA_EVAL.search(text)
+    _, read, wrote = llama_timings(text)
     prompt, prompt_from = (int(read[1]), FROM_THE_LOG) if read else (counted_later(d), COUNTED_LATER)
     reply_from = None
     if reply is None:
@@ -869,7 +870,7 @@ def device_row(f, d, screens, campaign=None, raw_dirs=None):
         "campaign": campaign,
         "platform": platform_of(d),
         "timestamp": d.get("timestamp"),
-        "runtime": d.get("runtime"),
+        "runtime": arm_of_record(d),
         "schema_version": d.get("schemaVersion"),
         "engine_version": corrected_engine(campaign, platform_of(d), d.get("runtime") or "", d.get("engineVersion"))[0],
         "engine_stamped": d.get("engineVersion"),
@@ -1227,7 +1228,11 @@ def main(argv=None):
             "read from it. `reply-stopped-58-of-256`: the reply ended before its token budget; the same holds for its decode\n"
             "speed, and for that of `reply-over-492-of-128`, a reply past its token budget. `reply-in-chinese` and `reply-in-portuguese`: a coherent reply to an English question, said beside the number, which\n"
             "keeps its order. `reply-not-kept-whole`: the record keeps only the beginning of the reply (the first 200 characters, most\n"
-            "often), so nobody can check it.\n\n"
+            "often), so nobody can check it. Of these an answer about an image and a\n"
+            "transcript of speech can only get `reply-broken`. A single letter or number can be a complete reply.\n\n"
+            "One flag comes from a list of runs whose text was read, not from a check: `reply-does-not-fit-its-input`, for whole\n"
+            "words that do not fit the recording or the image. `results/failures-found-by-reading.tsv` says what is wrong with each\n"
+            "of these runs and where its record shows it. They pool into no number.\n\n"
             "`bench_pass` / `prefill_tps_mean` / `decode_tps_mean` (after `run_flags`, 2026-12-23) are filled on\n"
             "llama-bench rows only (Android and Windows `llama.cpp*`, `native-benchmark-<P>x<D>`): which repetition\n"
             "`prefill_tps` and `decode_tps` are (`prefill 1 of 5; decode 2 of 5`), and the means of the repetitions,\n"
@@ -1237,7 +1242,7 @@ def main(argv=None):
             "counted runs (`render_leaderboard.arm_row`). `after 5 prompt passes` marks the records whose two tests\n"
             "shared one launch (`methodology/fairness-rules.md` same-pass-rule).\n\n"
             "`model_sha256` (after `decode_tps_mean`, 2026-12-23) is the sha256 of the model file where the record has one: the\n"
-            "Android runner writes it, the Mac's for some engines. Files replaced under the same name are told apart by it.\n"
+            "Android runner writes it, the Mac and iPhone runners add it in form 2 where available. Files replaced under the same name are told apart by it.\n"
             "`model_disk_mb` (2026-12-23) is the size of the model file in megabytes where the record has it (`model.onDiskSizeMB`), often\n"
             "rounded. An order reads it for a file that `models/artifact-bytes.json` does not name: one of 12 GB or more heats the machine.\n\n"
             "`session_rejected` (2026-12-23) is why the whole session of a run does not count: the reason in its SESSION.json where that says\n"
@@ -1301,7 +1306,7 @@ def main(argv=None):
             "beside the launch. Windows: the larger of one second before it and one second after it. Mac and Linux: just before it (Mac:\n"
             "the programs at 20 % of a core or more). Empty: not on record, which is not zero.\n\n"
             "`prompt_tokens_from`, `gen_tokens_from` (before `source_record`, 2026-12-23): where `prompt_tokens` and `gen_tokens` come\n"
-            "from; empty = the record itself. Filled on llama.cpp's text runs on Android and Windows, whose records have no lengths.\n"
+            "from; empty = the record itself. Filled on llama.cpp's text runs on Android and Windows, where the record has no lengths.\n"
             "`the run's log`: `llama-cli` printed the number in this run (GPU and NPU).\n"
             "`counted later`: the prompt's length was not read from this run, whose log has no count (CPU). The same build counted the\n"
             "same text with the same model file afterwards: `models/llama-prompt-tokens.tsv` (sha256 of the file and of the text,\n"
@@ -1311,7 +1316,7 @@ def main(argv=None):
             "file and of the reply). Such a count can be a few tokens off, because a text can be cut into tokens in more than one\n"
             "way; a count above the task's limit is the limit, where `llama-cli` stops. A log without the whole reply gives none. A\n"
             "table that uses such a length says \"counted\".\n"
-            "No record is changed.\n\n"
+            "No record is changed. Newer GPU and NPU runs write both numbers themselves, as do CPU runs with a timing log (Snapdragon or `BENCH_LLAMA_LENGTHS=1`).\n\n"
 
             "What changed between two versions: `./bench digest` for speed and memory, `scripts/regression_diff.py quality` for GSM8K\n"
             "scores (joined on tag).\n"

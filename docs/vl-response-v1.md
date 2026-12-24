@@ -208,6 +208,27 @@ NOTES.md there: SmolVLM2 produces text on OpenCL, both LFM2.5-VL GPU rows stop
 at the same `RESIZE_BILINEAR` compile error as on the Mac, InternVL3-1B's GPU row
 stops on `BROADCAST_TO` / `GATHER_ND`, and TTFT excludes the vision encoder).
 
+## GPU runs that gave no answer
+
+21 GPU runs gave no answer. `results/summary/device-runs.csv` marks all of them
+`reply-broken`, and `engine-exit-13` where the engine stopped.
+
+- **LFM2.5-VL-450M, LFM2.5-VL-1.6B and InternVL3-1B** (18 runs): the reason is in
+  the model files. Their vision encoder holds operations that LiteRT's GPU path
+  does not take, and LiteRT-LM runs the encoder on the GPU as a whole or not at
+  all. The LFM2.5-VL files got theirs from the converter, which was repaired on
+  8 November 2026 ([litert-torch#1370](https://github.com/google-ai-edge/litert-torch/pull/1370));
+  the files measured here are older. With `--vision_backend=cpu` the
+  LFM2.5-VL-450M file answered on the same Mac.
+- **SmolVLM2-500M** (3 runs on the Mac): they ended with exit code 0 and wrote only
+  end-of-text tokens. Each of their logs shows 128 refused GPU buffers ("not
+  aligned to 4096"), the error of
+  [LiteRT-LM#4046](https://github.com/google-ai-edge/LiteRT-LM/issues/4046), which
+  was repaired in v0.19.1. With v0.21.0 the same file answered on the GPU of the
+  same Mac (one run on 24 December 2026,
+  `results/raw/2026-12-24-smolvlm2-gpu-v0210-mac/`). On the GPU of the Galaxy S26
+  it had answered in September.
+
 ## Not covered in v1
 
 - iPhone leg: not wired. LiteRT-LM's released Swift API has an image input (v0.16.0 and later).

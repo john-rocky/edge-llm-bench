@@ -23,6 +23,7 @@ import track  # noqa: E402
 
 PASS = {"cpu": {"result": "pass", "usable": True, "right": 4}}
 FAIL = {"cpu": {"result": "fail", "usable": False, "right": 1}}
+KNOWN = json.loads(model_files.BITS_FILE.read_text())
 
 
 def card(repo: str, *bases: str) -> dict:
@@ -49,7 +50,12 @@ FIRST = ("qwen3.5-0.8b", "lfm3-1.7b", "gemma-4-e2b-it", "qwen3-0.6b", "qwen3-1.7
 
 class Case(unittest.TestCase):
     """The checked-in list with these six models in its first places, whoever has a place there today and whoever was stopped."""
+    NEWS = staticmethod(lambda m: [])       # the Hub has nothing new, and nobody asks it
+
     def setUp(self):
+        quiet = mock.patch.object(track, "new_on_hub", self.NEWS)
+        quiet.start()
+        self.addCleanup(quiet.stop)
         self.d = model_list.load()      # with one file a model and platform: a newer one beside it has rows of its own
         self.d["models"] = [{k: v for k, v in newer_files.before(m).items() if k != "first_run"} for m in self.d["models"]]
         for m in self.d["models"]:
@@ -194,6 +200,407 @@ class Answers(Case):
             track.ask(f, 1)
 
 
+class Processors(Case):
+    """A repository with X_int8 and X_int8_gpu: which one runs where, and what is said when none does."""
+    CARD = "| `New_int8.litertlm` | int8 weights |\n| `New_int8_gpu.litertlm` | the same int8 weights, made for GPUs |\n"
+
+    def setUp(self):
+        super().setUp()
+        one = {r: next(f for f in self.m["files"] if (f["runtime"], f["set"]) == (r, "w8")) for r in model_files.RUNTIMES}
+        self.plain = {**one["litert-lm"], "file": "New_int8.litertlm", "answers": PASS}
+        self.made = {**self.plain, "file": "New_int8_gpu.litertlm", "sha256": "1" * 64}
+        self.llama, self.mlx = {**one["llama.cpp"], "answers": PASS}, {**one["mlx-swift"], "answers": PASS}
+        self.m["files"] = [self.plain, self.made, self.llama, self.mlx]
+        for key in ("follow", "choose", "beside", "rows_in", "cloud_sets"):
+            self.m.pop(key, None)
+        self.m.update(skip={}, week=1, params_b=0.3)        # small enough for a CPU row on an iPhone
+        for change in (mock.patch.object(model_list, "broken_contents", lambda m: set()),
+                       mock.patch.object(track.model_bits, "open_hub", lambda url: io.BytesIO(self.CARD.encode()))):
+            change.start()
+            self.addCleanup(change.stop)
+
+    def week(self, where: str) -> dict:
+        return model_list.week(where, {**self.d, "models": [self.m]})
+
+    def table(self, where: str) -> list[str]:
+        return model_list.platform_rows({**self.d, "models": [self.m]}, where)[0]
+
+    def files(self, where: str) -> dict[str, set[str]]:
+        """{processor: the LiteRT-LM files of the model's rows} of the table and the week of one kind of device."""
+        rows = model_list.row_lines("\n".join(self.table(where))) + [x for j in self.week(where)["jobs"] for x in j["rows"]]
+        out: dict[str, set[str]] = {}
+        for x in rows:
+            track.validate_cells.parse_line(x)
+            if " litert-lm " in x and " exclude=" not in x:
+                out.setdefault("cpu" if "backend=cpu" in x else "gpu", set()).add("gpu" if "New_int8_gpu" in x else "plain")
+        return out
+
+    EVERYWHERE = {"android": {"cpu": {"plain"}, "gpu": {"gpu"}}, "ios": {"cpu": {"plain"}, "gpu": {"gpu"}}, "mac": {"gpu": {"gpu"}}}
+
+    def test_each_processor_runs_its_own_file(self):
+        self.assertEqual({p: self.files(p) for p in self.EVERYWHERE}, {p: dict.fromkeys(x, {"plain"}) for p, x in self.EVERYWHERE.items()},
+                         "without a word of the trial nothing changes")
+        self.m["by_processor"] = track.gpu_files(self.m, KNOWN)
+        self.assertEqual({p: self.files(p) for p in self.EVERYWHERE}, self.EVERYWHERE)
+        self.assertNotIn("bits", self.m["by_processor"][0])
+        self.m["by_processor"].append({"set": "w8", "runtime": "litert-lm", "on": "cpu", "ref": model_list.ref_of(self.made), "why": "the faster one"})
+        self.assertEqual(self.files("android"), {"cpu": {"gpu"}, "gpu": {"gpu"}})
+        self.assertEqual(model_list.by_processor_errors(self.m), [])
+
+    def test_a_file_for_gpus_with_padding_runs_with_the_bits_of_its_card(self):
+        self.made["set"] = None
+        self.m["by_processor"] = track.gpu_files(self.m, KNOWN)
+        self.assertEqual(self.m["by_processor"][0]["bits"], "8 bits (bits read from the card; counted in the file: not read)")
+        self.assertEqual({p: self.files(p) for p in self.EVERYWHERE}, self.EVERYWHERE)
+        self.assertEqual(model_list.by_processor_errors(self.m), [])
+        words = f"LiteRT-LM on the GPU runs {model_list.ref_of(self.made)}: made for GPUs by its name, beside New_int8.litertlm; 8 bits (bits read from the card; "
+        for where in self.EVERYWHERE:
+            self.assertIn(words, "\n".join(self.table(where)))
+            self.assertIn(words, self.week(where)["jobs"][0]["note"])
+        for text, bits in (("no such line", ("8", "bits read from the file's name")), ("| `New_int8_gpu.litertlm` | wi4 beside `New_int8.litertlm` |", ("4", "bits read from the card"))):
+            self.CARD = text
+            self.assertEqual(track.told_bits(self.made), bits)
+
+    def test_a_file_for_gpus_with_other_bits_meets_the_rivals_files_of_those_bits(self):
+        known = json.loads(model_files.BITS_FILE.read_text())
+        mine = model_files.describe(known[self.plain["sha256"]])
+        self.made.update(set="w4", sha256=next(k for k, v in known.items() if v["format"] == "litertlm" and not {"mixed", mine} & {model_files.describe(v)}
+                                               and "mixed" not in model_files.describe(v)))
+        four = {**self.llama, "file": "New-Q4_0.gguf", "set": "w4", "sha256": "2" * 64}
+        self.m["files"].append(four)
+        self.m["week"] = {"order": 1, "set": dict.fromkeys(model_list.WEEK, "w8")}
+        self.m["by_processor"] = track.gpu_files(self.m, KNOWN)
+        self.assertEqual(self.m["by_processor"][0]["bits"], f"other bits: {model_files.describe(known[self.made['sha256']])} against {mine}")
+        self.assertEqual({p: self.files(p) for p in self.EVERYWHERE}, self.EVERYWHERE)
+        llama = [x for x in self.week("android")["jobs"][0]["rows"] if " llama.cpp " in x]
+        self.assertEqual([("backend=gpu" in x, "file=New-Q4_0.gguf" in x) for x in llama], [(False, False), (True, True)], "the CPU keeps the set's own bits")
+        self.assertTrue(any("New-Q4_0" in x for x in self.week("ios")["jobs"][0]["rows"]))
+        self.assertIn(model_list.ref_of(four), {model_list.ref_of(f) for f in self.week("ios")["jobs"][0]["files"]})
+        self.m["files"].append({**self.mlx, "repo": self.mlx["repo"] + "-4", "set": "w4", "sha256": "3" * 64})
+        self.assertIn(" w8: no rows, LiteRT-LM on the GPU: New_int8_gpu.litertlm, the file for GPUs, runs among the rows of w4", "\n".join(self.table("mac")))
+        rows = model_list.row_lines("\n".join(self.table("mac")))
+        self.assertEqual(len(rows), len(set(rows)), "no row stands there twice")
+
+    def test_a_file_for_gpus_that_fails_does_not_bring_the_plain_one_back(self):
+        self.m["by_processor"] = track.gpu_files(self.m, KNOWN)
+        self.made["answers"] = FAIL
+        self.assertEqual(self.files("android"), {"cpu": {"plain"}})
+        self.assertEqual(self.files("ios"), {"cpu": {"plain"}})
+        why = "New_int8_gpu.litertlm, the file for GPUs, did not pass the answer check"
+        self.assertEqual(model_list.no_gpu_row(self.m, "w8"), why)
+        self.assertTrue(any(x.startswith("android litert-lm ") and " backend=gpu exclude=New-int8-gpu-litertlm-the-file-for-GPUs-did-not-pass-" in x
+                            for x in self.week("android")["jobs"][0]["rows"]))
+        self.assertEqual([x["reason"] for x in self.week("mac")["not_yet"]], [f"LiteRT-LM on the GPU: {why}"], "a Mac runs the GPU alone")
+        self.assertIn(f" w8: no rows, LiteRT-LM on the GPU: {why}", "\n".join(self.table("mac")))
+
+    def test_a_file_for_the_web_is_not_for_a_phones_gpu(self):
+        self.CARD = "  * Web on LiteRT-LM uses a [specially optimized model](https://huggingface.co/o/r/blob/main/New_int8_gpu.litertlm) for Web\n"
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(track.gpu_files(self.m, KNOWN), [])
+        self.assertEqual(out.getvalue(), "  New_int8_gpu.litertlm: a file for the web by its card, so the GPU rows keep the plain one\n")
+        self.CARD = "| `New_int8_gpu.litertlm` | for the GPU of a phone or a Mac (WebGPU) | see https://example.org/web/New |\n"
+        self.assertEqual(len(track.gpu_files(self.m, KNOWN)), 1)
+
+    def test_a_card_that_does_not_come_ends_the_command(self):
+        """A repository without a card says nothing about its files. A card that the network kept back must not pass for one that says nothing."""
+        def answer(error):
+            return mock.patch.object(track.model_bits, "open_hub", side_effect=error)
+        with answer(urllib.error.HTTPError("u", 404, "Not Found", None, None)):
+            self.assertEqual(track.on_card(self.made), [])
+        for error in (urllib.error.HTTPError("u", 503, "Busy", None, None), urllib.error.URLError("no network"), TimeoutError()):
+            with answer(error), self.assertRaises(OSError):
+                track.gpu_files(self.m, KNOWN)
+
+    def test_a_mac_keeps_the_form_made_for_its_engine(self):
+        """GPU_FORM: X_int8_v0200 was seen to load on a Mac, and the card names it for the GPU there. A phone runs X_int8_gpu."""
+        self.m["files"].append({**self.plain, "file": "New_int8_v0200.litertlm", "sha256": "5" * 64})
+        self.m["by_processor"] = track.gpu_files(self.m, KNOWN)
+        runs = lambda where: model_list.week_files(self.d, self.m, where)[1].get(("litert-lm", "gpu"), {}).get("file")  # noqa: E731
+        self.assertEqual([runs(x) for x in ("mac", "android", "ios")], ["New_int8_v0200.litertlm", "New_int8_gpu.litertlm", "New_int8_gpu.litertlm"])
+        self.assertIn("New_int8_v0200", "\n".join(model_list.row_lines("\n".join(self.table("mac")))))
+        self.made["answers"] = FAIL
+        self.assertEqual([runs(x) for x in ("mac", "android", "ios")], ["New_int8_v0200.litertlm", None, None])
+        self.assertIn("New_int8_v0200", "\n".join(model_list.row_lines("\n".join(self.table("mac")))))
+
+    def test_the_name_says_which_file_is_for_gpus(self):
+        for name, plain, fits in (("a_int8_gpu", "a_int8", True), ("a-gpu", "a", True), ("a_GPU", "a_cpu", True), ("a_int4_gpu", "a_int8", True),
+                                  ("a_int8_gpu_ekv2048", "a_int8_ekv2048", True), ("a_int8_gpu_opt", "a_int8", True),
+                                  ("a_int8_gpu_composite_v0200", "a_int8", False), ("a", "a_int8", False)):
+            self.made["file"], self.plain["file"] = f"{name}.litertlm", f"{plain}.litertlm"
+            self.assertEqual(model_list.file_for_gpus(self.m, self.plain) is self.made, fits, name)
+            if fits:
+                self.assertIsNone(model_list.file_for_gpus(self.m, self.made), "it is itself the one")
+
+    def test_a_file_for_gpus_without_a_twin_stands_for_the_plain_one(self):
+        """X_int8 and X_int4_gpu: a GPU runs the second. When its answers cannot be used the plain one stays, for nobody said that GPUs do not
+        take it. Where X_int4 is there too, X_int4_gpu is that one's."""
+        self.made.update(file="New_int4_gpu.litertlm", set=None)
+        self.m["by_processor"] = track.gpu_files(self.m, KNOWN)
+        self.assertEqual([(x["ref"], x["bits"]) for x in self.m["by_processor"]],
+                         [(model_list.ref_of(self.made), "4 bits against " + model_files.describe(json.loads(model_files.BITS_FILE.read_text())[self.plain["sha256"]])
+                           + " (bits read from the file's name; counted in the file: not read)")])
+        runs = lambda: {f["file"] for (r, b), f in model_list.week_files(self.d, self.m, "android")[1].items() if (r, b) == ("litert-lm", "gpu")}  # noqa: E731
+        self.assertEqual(runs(), {"New_int4_gpu.litertlm"})
+        self.made["answers"] = FAIL
+        self.assertEqual((runs(), model_list.no_gpu_row(self.m, "w8")), ({"New_int8.litertlm"}, ""))
+        self.m["files"].append({**self.plain, "file": "New_int4.litertlm", "set": "w4", "sha256": "4" * 64})
+        self.assertIsNone(model_list.file_for_gpus(self.m, self.plain))
+
+    def timed(self, plain: float, made: float, wrong: str = "", again: tuple[float, float] | None = None) -> tuple[list[dict], list[str]]:
+        """faster_files() where the plain file was asked and the other one was not yet; `again`: what a second round shows, else the same."""
+        with tempfile.TemporaryDirectory() as t:
+            got, plain_name, made_name = {}, "New_int8.litertlm", "New_int8_gpu.litertlm"
+            for turn, name, rate in ((1, plain_name, plain), (1, made_name, made), (2, plain_name, (again or (plain, made))[0]), (2, made_name, (again or (plain, made))[1])):
+                texts = ["Paris.", "50" if name == wrong else "42", "Tuesday", "H2O"]
+                r = {"runtime": "litert-lm", "answers": [{"question": q, "text": x, "tokens": 6, "seconds": 6 / rate, "hit_the_limit": False}
+                                                         for (q, _), x in zip(answer_check.QUESTIONS, texts)]}
+                path = Path(t) / f"{turn}-{name}"
+                path.write_text(json.dumps(r))
+                got[turn, name] = {"cpu": {"result": answer_check.verdict(r), "right": answer_check.right(r), "usable": answer_check.usable(r), "record": str(path)}}
+            self.plain["answers"], self.made["answers"] = got[1, plain_name], {}
+            asked = []
+
+            def ask(f, threads):
+                asked.append(f["file"])
+                f["answers"] = got[1 if len(asked) == 1 else 2, f["file"]]
+                return "pass"
+            with mock.patch.multiple(track, ask=ask, refresh=lambda d: None), contextlib.redirect_stdout(io.StringIO()):
+                out = track.faster_files(self.m, 1, KNOWN)
+            second = made >= 1.2 * plain and wrong != plain_name        # where the plain one is wrong the other one is the first choice already
+            self.assertEqual(asked, [made_name, *([made_name, plain_name] if second else [])], "llama.cpp has one file, so nothing of it is asked")
+        return out
+
+    def test_of_two_files_at_the_same_bits_the_faster_one_runs_on_the_cpu(self):
+        plain, made = (model_list.ref_of(f) for f in (self.plain, self.made))
+        for rates, takes in (((10, 90), made), ((90, 10), plain), ((10, 11), plain)):
+            (one,), waits = self.timed(*rates)
+            self.assertEqual((one["ref"], one["on"], one["speeds"], waits), (takes, "cpu", {plain: rates[0], made: rates[1]}, []))
+        (one,), _ = self.timed(10, 90, again=(95, 90))
+        self.assertEqual((one["ref"], one["why"]), (plain, "no other file is faster by a difference that counts"), "something else slowed the first one down")
+        self.assertEqual(one["speeds"], {plain: 95, made: 90})
+        self.made["set"] = None         # padding keeps it out of the set, and its card says the same bits
+        (one,), _ = self.timed(10, 90)
+        self.assertEqual((one["ref"], one["bits"][:7]), (made, "8 bits "))
+        self.m["by_processor"] = [one]
+        self.made["answers"] = self.plain["answers"] = PASS
+        self.assertEqual(self.files("android")["cpu"], {"gpu"})
+        out, (words,) = self.timed(10, 90, "New_int8_gpu.litertlm")
+        self.assertEqual(out, [])
+        self.assertIn("a person to say which file runs on a CPU", words)
+        for rate in (10, 90):
+            (one,), waits = self.timed(10, rate, "New_int8.litertlm")
+            self.assertEqual((one["ref"], waits), (made, []), "the one with every answer right goes first, and nobody has to say so")
+        self.assertIsNone(answer_check.speed({"answers": [{"text": "Paris."}] * 4}), "a record from before the times")
+
+    def test_a_new_model_gets_both_and_a_listed_one_keeps_its_rows(self):
+        args = track.argparse.Namespace(licence_read=None, dry_run=False, no_answers=False, again=False, threads=1)
+        timed = {"set": "w8", "runtime": "litert-lm", "on": "cpu", "ref": model_list.ref_of(self.made), "why": "the faster one", "speeds": {}, "machine": "x"}
+        # a start that was cut off: its answers are on the disk, and the list does not have them
+        read = lambda d: [f.update(answers=PASS) for f in self.m["files"]]  # noqa: E731
+        for asked_before, refresh, new, on in ((False, lambda d: None, False, ["gpu", "cpu"]), (True, lambda d: None, False, None),
+                                               (False, read, False, ["gpu", "cpu"]), (True, read, True, ["gpu", "cpu"])):
+            self.m.pop("by_processor", None)
+            for f in self.m["files"]:
+                f["answers"] = PASS if asked_before else {}
+            d = {**self.d, "models": [m for m in self.d["models"] if not new or m is not self.m]}
+            with mock.patch.object(model_list, "add", lambda *_, **__: self.m), mock.patch.object(model_list, "litert_cards", lambda _: {}), \
+                    mock.patch.object(track, "find", return_value=self.m["base"]), mock.patch.multiple(track, refresh=refresh, ask_all=lambda d, m, threads: [f.update(answers=PASS) for f in m["files"]],
+                                     faster_files=lambda m, threads, known: ([dict(timed)], [])), hub([]), \
+                    mock.patch.object(track.platform, "system", lambda: "Linux"), mock.patch.object(track.platform, "machine", lambda: "x86_64"), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                track.follow(d, "LFM3-1.7B", None, {}, args)
+            self.assertEqual([x["on"] for x in self.m["by_processor"]] if "by_processor" in self.m else None, on)
+
+
+class NewerFiles(Case):
+    """A listed model whose repository has something that the list does not."""
+    NEWS = staticmethod(track.new_on_hub)
+
+    def look(self, change, add=lambda *a, **k: None) -> tuple[list[str], str, int]:
+        lm = [f for f in self.m["files"] if f["runtime"] == "litert-lm"]
+        there: dict = {}
+        for f in lm:
+            there.setdefault(f["repo"], {})[f["file"]] = {"size": f["bytes"], "sha256": f["sha256"]}
+        change(there[lm[0]["repo"]], lm[0]["file"])
+        with mock.patch.object(model_files, "listing", lambda repo: there.get(repo, {})), mock.patch.object(model_list, "add", side_effect=add) as read, \
+                contextlib.redirect_stdout(io.StringIO()) as out:
+            news = track.new_on_hub(self.m)
+            track.look_again(self.d, self.m, {})
+        return news, out.getvalue(), read.call_count
+
+    def test_only_a_new_file_makes_it_read_the_model_again(self):
+        ref = model_list.ref_of(next(f for f in self.m["files"] if f["runtime"] == "litert-lm"))
+        repo = ref.rsplit("/", 1)[0]
+        for change, news in ((lambda t, name: None, []),
+                             (lambda t, name: t.update({"README.md": {"size": 1, "sha256": None}, "copy.litertlm": t[name]}), []),
+                             (lambda t, name: t.update({"New.litertlm": {"size": 1, "sha256": "9" * 64}}), [f"{repo}/New.litertlm is new"]),
+                             (lambda t, name: t.update({name: {"size": 1, "sha256": "9" * 64}}), [f"{ref} has other content now"])):
+            got, said, reads = self.look(change)
+            self.assertEqual((got, reads), (news, len(news)))
+            self.assertEqual(said, f"  since the list last read the Hub: {news[0]}. Reading its files anew, minutes when the Hub is slow\n" if news else "")
+
+    def test_a_new_file_for_gpus_waits_for_a_word(self):
+        self.m["files"] = [f for f in self.m["files"] if not model_list.says_gpu(f)]
+        plain = next(f for f in self.m["files"] if f["runtime"] == "litert-lm" and f["set"])
+        made = {**plain, "file": plain["file"].replace(".litertlm", "_gpu.litertlm"), "sha256": "9" * 64, "answers": {}}
+        before = track.weekly_lines(self.d, self.m, "android")
+        _, said, _ = self.look(lambda t, name: t.update({made["file"]: {"size": 1, "sha256": "9" * 64}}), lambda *a, **k: self.m["files"].append(made))
+        self.assertIn(f"  {model_list.ref_of(made)} is made for GPUs by its name. The GPU rows keep the file they have until a person names this one", said)
+        self.assertEqual(track.weekly_lines(self.d, self.m, "android"), before)
+
+    def test_a_computer_that_asks_no_file_changes_no_row(self):
+        """New content under an old name has no answers, and a row waits for them: read anew on a Mac, the model lost rows by a mere question."""
+        lm = [f for f in self.m["files"] if f["runtime"] == "litert-lm"]
+        there: dict = {}
+        for f in lm:
+            there.setdefault(f["repo"], {})[f["file"]] = {"size": 1, "sha256": "9" * 64}
+        for system, *words in (("Darwin",), ("Linux", "--dry-run"), ("Linux", "--no-answers"), ("Linux",)):
+            read = mock.Mock(side_effect=track.Stop("read anew"))
+            with self.subTest(system=system, words=words), mock.patch.object(track.platform, "system", return_value=system), hub([]), \
+                    mock.patch.object(track.platform, "machine", return_value="x86_64"), mock.patch.object(model_list, "add", read), \
+                    mock.patch.object(model_files, "listing", lambda repo: there.get(repo, {})), mock.patch.object(model_list, "write"), \
+                    mock.patch.object(model_list, "check", return_value=[]), contextlib.redirect_stderr(io.StringIO()), \
+                    contextlib.redirect_stdout(io.StringIO()) as out:
+                track.main(["LFM3-1.7B", *words])
+            asks = system == "Linux" and not words
+            self.assertEqual((read.call_count, "The rows keep their files; ./bench track LiquidAI/LFM3-1.7B on a Linux x86-64 computer" in out.getvalue()),
+                             (int(asks), not asks))
+
+    def test_a_hub_that_gives_no_answer_stops_nothing(self):
+        with mock.patch.object(model_files, "listing", side_effect=urllib.error.URLError("no network")), contextlib.redirect_stdout(io.StringIO()) as out:
+            track.look_again(self.d, self.m, {})
+        self.assertEqual(out.getvalue(), "  the Hub gave no answer, so nobody looked for newer files of it\n")
+
+
+class Measured(Case):
+    """A person asks first: is this model, or this very file, measured?"""
+    def about(self, name: str, *cards: dict) -> tuple[list[str], str]:
+        with hub([*cards, *(card(f["repo"], m["base"]) for m in self.d["models"] for f in m["files"])]):
+            return track.about(self.d, name)
+
+    def test_every_generated_row_runs_a_file_of_its_model(self):
+        ids = track.ids_of(self.d)
+        for m in self.d["models"]:
+            files = {track.key_of(f) for f in track.files_of(m)}
+            for where in model_list.PLATFORMS:
+                for line in model_list.row_lines("\n".join(model_list.platform_rows({**self.d, "models": [m]}, where)[0])):
+                    x = line.split()
+                    self.assertIn(track.file_run(ids, x[2], next((w[5:] for w in x if w.startswith("file=")), "")), files, line)
+
+    def test_a_file_is_answered_first_by_every_way_to_name_it_also_where_a_person_wrote_its_rows(self):
+        """unsloth's Q4_K_M is in no model list: its rows stand in lists written by hand, on Android by the file's name, elsewhere by the app's id."""
+        repo, file = "unsloth/Qwen3-0.6B-GGUF", "Qwen3-0.6B-Q4_K_M.gguf"
+        text = "\n".join((track.ROOT / x).read_text() for x in track.validate_cells.lists_that_run(model_list.SCHEDULE, track.ROOT)) + "\n"
+        rows = [x for x in text.splitlines() if not x.startswith("#") and (f" {repo} " in x and f"file={file}" in x or f" {repo}/Q4_K_M " in x)]
+        self.assertTrue(rows)
+        for name in (f"{repo}/{file}", f"https://huggingface.co/{repo}/blob/main/{file}?download=true", f"huggingface.co/{repo}/resolve/main/{file}"):
+            said, without = self.about(name, card(repo, "Qwen/Qwen3-0.6B"))
+            self.assertEqual((said[0], without), (f"{repo}/{file}", ""))
+            self.assertRegex(said[1], r"^  stored: [\d,]+ runs, newest 20\d\d-\d\d-\d\d, on .*Galaxy S26")
+            self.assertTrue(said[2].startswith(f"  planned: {len(rows)} rows (Android phones "), said[2])
+            self.assertEqual(said[3], "Qwen3-0.6B, every file")
+            self.assertTrue(all(x.startswith("    ") and " row" in x for x in said[6:]) and any(repo in x for x in said[6:]), said)
+        # an MLX folder of a base that the list does not have, and a folder of ONNX files whose publisher is nobody the list reads
+        optiq, onnx = "mlx-community/gemma-4-e2b-it-qat-OptiQ-4bit", "onnx-community/Qwen3-0.6B-ONNX"
+        for name, base in ((optiq, "google/gemma-4-E2B-it-qat-q4_0-unquantized"), (onnx, "Qwen/Qwen3-0.6B"),
+                           (onnx + "/onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128/model.onnx", "Qwen/Qwen3-0.6B")):
+            said, without = self.about(name, card("/".join(name.split("/")[:2]), base))
+            self.assertRegex("\n".join(said[:3]), rf"^{track.re.escape(name)}\n  stored: \d+ runs, .*\n  planned: \d+ rows ", "it has runs and rows")
+            self.assertRegex(said[4], r"^  stored: [\d,]+ runs", "and they are its model's")
+            self.assertEqual(without, "")
+
+    def test_a_model_gets_three_lines_and_no_file(self):
+        for name in ("LFM3-1.7B", self.m["base"], f"https://huggingface.co/{self.m['base']}"):
+            said, without = self.about(name)
+            self.assertEqual((said[0], len(said), without), (self.m["name"], 3, ""))
+            self.assertRegex(said[1], r"^  stored: [\d,]+ runs, newest 20")
+            self.assertRegex(said[2], r"^  planned: \d+ rows \(Android phones \d+, iPhones \d+, Macs \d+\) in the lists that run$")
+        said, without = self.about("maker/New-1B", {"id": "maker/New-1B", "tags": []})
+        self.assertEqual((said, without), (["maker/New-1B", "  stored: no run", "  planned: in no list that runs; ./bench track maker/New-1B puts it into the "
+                                            "weekly lists, when it finds its files on the Hub"], "model"))
+
+    def test_rows_behind_the_models_that_a_cloud_week_measures_are_said_to_wait(self):
+        jobs = [{"model": f"m{n}"} for n in range(19)] + [{"model": self.m["id"]}]
+        model_list.leave_place(self.d, self.m)      # the made-up jobs have none either, so they stay in this order
+        rows = [("android", "a/b", "", f"matrices/{model_list.WEEK['android'][0]}.cells")] * 3 + [("android", "a/b", "", "matrices/x.cells")]
+        with mock.patch.object(model_list, "week", lambda where, d: {"jobs": jobs}):
+            self.assertEqual(track.far_down(self.d, self.m, rows), "; 3 of them wait: the week on cloud Android phones measures the first 6 models of its list, "
+                                                                   "and this is number 20")
+            self.assertEqual(track.far_down(self.d, self.m, rows[3:]), "")
+            jobs[4] = jobs.pop()
+            self.assertEqual(track.far_down(self.d, self.m, rows), "")
+
+    def test_a_file_of_the_list_is_answered_without_the_hub(self):
+        f = next(f for f in self.m["files"] if f["runtime"] == "llama.cpp" and f["repo"].split("/")[0] != self.m["base"].split("/")[0])
+        with mock.patch.object(track.model_bits, "hub_json", side_effect=urllib.error.URLError("no network")):
+            lines, _ = track.about(self.d, model_list.ref_of(f))
+            self.assertTrue(lines[0].startswith(model_list.ref_of(f)))
+            self.assertIn(model_list.shown(self.m) + ", every file", lines)
+            with self.assertRaises(OSError):
+                track.about(self.d, "maker/nobody-has-this")
+
+    def test_what_nobody_wrote_down_is_said(self):
+        runs = [("i", "f", sha, "2026-12-01", "iPhone18,1") for sha in ("a" * 64, "b" * 64, "", "")]
+        self.assertTrue(track.stored(runs, "a" * 64).endswith("; 1 of them with another version of the file under the same name; 2 without a record of the version"))
+        with mock.patch.object(track, "STORED", track.ROOT / "results/summary/no-such.csv"), self.assertRaisesRegex(track.Stop, "no-such.csv is not in this copy"):
+            track.stored_runs()
+
+    def test_the_stored_runs_in_one_line(self):
+        runs = [("a/b", "x.gguf", "1" * 64, "2026-12-01", "SM-S942Q"), ("a/b", "x.gguf", "", "2026-12-20", "SM-S942Q"), ("a/b", "x.gguf", "2" * 64, "2026-11-01", "Pixel 8a")]
+        self.assertEqual(track.stored(runs, "1" * 64), "stored: 3 runs, newest 2026-12-20, on Galaxy S26, Pixel 8a; 1 of them with another version of the file under the same name; "
+                                                       "1 without a record of the version")
+        self.assertEqual(track.stored(runs[:1]), "stored: 1 run, newest 2026-12-01, on Galaxy S26")
+        self.assertEqual(track.stored([]), "stored: no run")
+
+    def test_a_file_without_a_row_says_why(self):
+        f = next(f for f in self.m["files"] if f["runtime"] == "litert-lm" and f["set"] == "w8" and f["answers"])
+        better = {**f, "file": "better.litertlm", "answers": {}}
+        why = lambda now=False, **change: track.why_no_row(self.d, self.m, {**f, **change}, lambda _: now)  # noqa: E731
+        away = f"{self.m['name']} is not in the weekly lists: ./bench track {self.m['base']} puts it there"
+        rows = lambda *files, lines=(): mock.patch.multiple(model_list, pick=lambda *_: None, platform_rows=lambda *_: (lines, files))  # noqa: E731
+        with rows():
+            self.assertIn("its bits (", why(set=None))
+            self.assertEqual(why(answers={}), "its answer check has not run yet")
+            with mock.patch.object(model_list, "set_state", lambda *_: "no file: mlx-swift"):
+                self.assertEqual(why(), "at these bits (w8) there is no file: mlx-swift")
+            self.assertEqual(why(), "the lists do not say why")
+        with rows(lines=[f"# --- {self.m['name']} w8: no rows, the licence is not read yet", f"# --- {self.m['name']} w4: no rows, another reason"]):
+            self.assertEqual(why(), "no rows, the licence is not read yet", "the lists' own words")
+        with rows(better):
+            self.assertEqual(why(True), f"at these bits (w8) the lists run {better['repo']}/better.litertlm")
+            self.assertEqual(why(), f"at these bits (w8) the lists would take {better['repo']}/better.litertlm")
+            self.m["weekly_round"] = False
+            self.assertEqual(why(), f"at these bits (w8) the lists would take {better['repo']}/better.litertlm, and {away}")
+        with rows(f, better):
+            self.assertEqual(why(), f"the model list has it, but {away}")
+        with mock.patch.object(model_list, "passed", lambda _: False), mock.patch.object(track, "may_run", lambda _: "this file stays out of the lists, with 3 of 4 right"):
+            self.assertEqual(why(), "this file stays out of the lists, with 3 of 4 right", "the sentence of the answer check, with its count")
+        repo, base = f["repo"], self.m["base"]
+        for name, words in ((f"{repo}/x-web.litertlm", 'its name holds "web": files made for one chip, '), ("someone/x-GGUF/x-Q4_0.gguf", "for llama.cpp the search reads the accounts "),
+                            ("unsloth/x-GGUF/LFM3-1.7B-Q5_K_M.gguf", "of the GGUF files the list takes those with Q4_0, Q8_0 or Q4_K "),
+                            (f"{repo}/new.litertlm", f"scripts/model_list.py add {base} reads the Hub again"), (f"{repo}/a.bin", "it is no .litertlm or .gguf file")):
+            said, without = self.about(name, card("someone/x-GGUF", base), card("unsloth/x-GGUF", base))
+            self.assertEqual((said[0], without), (name, "file"))
+            self.assertTrue(said[2].startswith("  planned: no row; the model list does not have it; ") and words in said[2], said[2])
+        said, without = self.about("litert-community/New-1B/a.litertlm", card("litert-community/New-1B", "maker/New-1B-Instruct"))
+        self.assertEqual((said[2], without), ("  planned: no row; its model, maker/New-1B-Instruct, is not in the model list", "file"))
+
+    def test_a_repo_that_spells_the_name_in_its_own_way_is_found_by_its_card(self):
+        """litert-community/OLMo-2-1B-Instruct holds allenai/OLMo-2-0425-1B-Instruct. A model trained from this one, or made from two, is another."""
+        cards = [card("litert-community/OLMo-2-1B-Instruct", "allenai/OLMo-2-0425-1B-Instruct"), card("litert-community/Mix", "allenai/OLMo-2-0425-1B-Instruct", "x/y"),
+                 {"id": "litert-community/Tuned", "tags": ["base_model:allenai/OLMo-2-0425-1B-Instruct", "base_model:finetune:allenai/OLMo-2-0425-1B-Instruct"]}]
+        cards.append(card("litert-community/OLMo-2-CoreAI", "allenai/OLMo-2-0425-1B-Instruct"))      # files of another program
+        files = lambda repo: {"config.json": {}} if repo.endswith("CoreAI") else {"a.litertlm": {}}  # noqa: E731
+        with mock.patch.object(track.model_bits, "hub_pages", lambda path: cards if "author=litert-community&" in path else []), \
+                mock.patch.object(model_files, "listing", files):
+            self.assertEqual(track.named_by_card("allenai/OLMo-2-0425-1B-Instruct"), (["litert-community/OLMo-2-1B-Instruct"], ["litert-community/Tuned"]))
+            asked = {}
+            with mock.patch.object(model_list, "add", lambda *_, **more: asked.update(more) or {**copy.deepcopy(self.m), "files": []}), \
+                    mock.patch.object(track, "find", return_value="allenai/OLMo-2-0425-1B-Instruct"), contextlib.redirect_stdout(io.StringIO()):
+                track.follow(self.d, "OLMo", None, {}, track.argparse.Namespace(licence_read=None, dry_run=True, no_answers=True, again=False, threads=1))
+        self.assertEqual(asked["litert_repos"], ["litert-community/OLMo-2-1B-Instruct"])
+
+
 class Command(Case):
     def main(self, *args: str) -> tuple[int, str, str]:
         out, err = io.StringIO(), io.StringIO()
@@ -208,6 +615,17 @@ class Command(Case):
         self.assertEqual(code, 0)
         for words in ("Galaxy S26: 6 rows", "cloud Android phones: place 2 of", "cloud iPhones: place 2 of", "a Mac's own week: place 2 of"):
             self.assertIn(words, out)
+
+    def test_a_file_without_a_row_ends_with_the_way_to_ask_for_it(self):
+        base = next(m["base"] for m in model_list.load()["models"] if m["name"] == "LFM3-1.7B")
+        for file, asks in (("LFM3-1.7B-Q5_K_M.gguf", True), (None, False)):
+            with mock.patch.object(model_list, "write") as write, hub([card("unsloth/LFM3-1.7B-GGUF", base)]):
+                code, out, _ = self.main(f"unsloth/LFM3-1.7B-GGUF/{file}" if file else "LFM3-1.7B", "--dry-run")
+            write.assert_not_called()
+            self.assertEqual(code, 0)
+            self.assertEqual("To ask for this file to be measured: open an issue with its Hugging Face link, https://github.com/" in out, asks, out)
+            self.assertEqual(out.startswith("unsloth/LFM3-1.7B-GGUF/LFM3-1.7B-Q5_K_M.gguf\n  stored: no run\n  planned: no row; "), asks, out)
+            self.assertEqual(out.startswith("LFM3-1.7B\n  stored: "), not asks, out)
 
     def test_a_clone_without_the_stored_answers_asks_nothing(self):
         """Without results/answer-check no file has an answer: the command would download them all, and then refuse to write the lists."""
@@ -270,7 +688,7 @@ class Command(Case):
                 (Path(t) / "results" / "answer-check" / "2026-01-01").mkdir(parents=True)
                 (Path(t) / "results" / "answer-check" / "2026-01-01" / "a.json").write_text("{}")
                 raise ConnectionError("HTTP 504")
-            with mock.patch.object(track, "ROOT", Path(t)), mock.patch.object(track, "follow", follow), mock.patch.object(model_list, "write") as write:
+            with mock.patch.multiple(track, ROOT=Path(t), follow=follow, about=lambda *_: ([], "")), mock.patch.object(model_list, "write") as write:
                 code, out, _ = self.main("New-1B")
         write.assert_not_called()
         self.assertEqual((code, out), (1, "no list was changed. The answers of 1 file stay in results/answer-check and are not asked for again\n"))
@@ -283,7 +701,7 @@ class Command(Case):
                                "; the Hub has 2 that this command could not read, for example litert-community/New-1B/a.litertlm")):
             m = {**copy.deepcopy(self.m), "base": "example/New-1B", "files": [], "unread": unread}
             args = track.argparse.Namespace(licence_read=None, dry_run=True, no_answers=True, again=False, threads=1)
-            with mock.patch.object(model_list, "add", return_value=m), mock.patch.object(track, "find", return_value="example/New-1B"), \
+            with mock.patch.multiple(model_list, add=lambda *_, **__: m, litert_cards=lambda _: {}), mock.patch.object(track, "find", return_value="example/New-1B"), \
                     contextlib.redirect_stdout(io.StringIO()) as out:
                 waits = track.follow(self.d, "New-1B", None, {}, args)
             self.assertIn(track.NO_FILE + words, waits)
@@ -302,11 +720,27 @@ class Command(Case):
             print(f"NOTE today's schedule waits for {line}", file=sys.stderr)
 
     def test_a_model_that_a_new_place_moves_out_of_the_cloud_week_is_named(self):
-        jobs = model_list.week("android", self.d)["jobs"]
-        late, fifth = jobs[7], jobs[4]
+        jobs = track.jobs_of(self.d, "android")
+        late, last = jobs[7], jobs[track.MEASURED["android"] - 1]
         with hub([]):
             _, out, _ = self.main(late["model"], "--place", "3", "--dry-run")
-        self.assertRegex(out, f"cloud Android phones: place 3 of .*, and now no longer {fifth['name']}\n")
+        self.assertRegex(out, f"cloud Android phones: place 3 of .*, and now no longer {last['name']}\n")
+
+    def test_android_phones_take_one_model_more_and_that_one_early(self):
+        """Gemma 4 E4B stands behind the others in the list and is taken second, on Android phones alone. The place that the command names
+        has to bring a model into the week there too."""
+        e4b = next(m for m in self.d["models"] if m["id"] == "gemma-4-e4b-it")
+        e4b["week"] = {**model_list.week_plan(e4b), "order": 7, "first": 2, "only": ["android"]}
+        five = list(FIRST[:5])
+        self.assertEqual([list(track.measured_first(self.d, w)) for w in track.CLOUD], [[five[0], "gemma-4-e4b-it", *five[1:]], five])
+        with hub([]):
+            waits, moved = (self.main("minicpm5-2b", *more, "--dry-run")[1] for more in ((), ("--place", "5")))
+        self.assertRegex(waits, r"cloud Android phones: place 7 of \d+; a week measures the first 6, so give it a place: --place 5\n")
+        self.assertRegex(waits, r"cloud iPhones: place 6 of \d+; a week measures the first 5, so give it a place: --place 5\n")
+        out = next(m["name"] for m in self.d["models"] if m["id"] == five[4])
+        self.assertRegex(moved, rf"cloud Android phones: place 6 of \d+; a week measures the first 6, and now no longer {out}; the Pixel 9 measures the "
+                                r"first 5, so not this one\n")
+        self.assertRegex(moved, rf"cloud iPhones: place 5 of \d+; a week measures the first 5, and now no longer {out}\n")
 
     def test_a_phone_whose_week_is_full_is_named(self):
         def nights(schedule, key):
@@ -347,12 +781,12 @@ class Command(Case):
         self.assertEqual({p: track.weekly_lines(d, m, p) for p in model_list.PLATFORMS}, dict.fromkeys(model_list.PLATFORMS, []))
         places = sorted(p["order"] for x in d["models"] if "order" in (p := model_list.week_plan(x)))
         self.assertEqual(places, list(range(1, len(places) + 1)))
-        sixth = model_list.week("android", self.d)["jobs"][track.MEASURED]["name"]
+        after = track.jobs_of(self.d, "android")[track.MEASURED["android"]]["name"]
         self.assertIn("LFM3-1.7B: LiquidAI/LFM3-1.7B leaves cloud Android phones (place 2), cloud iPhones (place 2), a Mac's own week (place 2), ", out)
         self.assertIn("Galaxy S26 (6 rows)", out)
         self.assertIn("to undo: ./bench track LiquidAI/LFM3-1.7B --again --place 2", out)
         self.assertNotIn("matrices/rungs/", out, "a list that the command writes waits for nobody")
-        self.assertIn(f"cloud Android phones: a week now measures {sixth} in its place", out)
+        self.assertIn(f"cloud Android phones: a week now measures {after} in its place", out)
 
     def test_stop_names_the_lists_by_hand_that_still_measure_the_model(self):
         with tempfile.TemporaryDirectory(dir=track.ROOT / "matrices") as t:
@@ -488,6 +922,7 @@ class Command(Case):
         import release
         import settings
         self.assertEqual((settings.FILE, settings.DEFAULTS[track.NEWEST]), (track.SETTINGS, False))
+        self.assertEqual({"android": track.MEASURED["android"], "iphone": track.MEASURED["ios"], "tokay-35": track.FEWER["Pixel 9"]}, settings.DEFAULTS["models"])
         self.assertIn(f"/{track.MAIN}/main/", release.pin_bump.PUBLIC_INDEX)
 
     def test_words_that_do_not_go_together(self):

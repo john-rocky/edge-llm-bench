@@ -253,7 +253,38 @@ class NoticeTest(unittest.TestCase):
             self.write(f"results/raw/{name}/app-path-android/{record}", json.dumps(held))
         lines, notes, out = self.notice(name)
         self.assertEqual((lines, out["respond"]["queued"], len(notes)), ([], [], 1))
-        self.assertIn("no pair of v1.4.0 and v1.5.0 on one file came of it, started by hand: ./bench bisect", notes[0])
+        self.assertIn("no pair of v1.4.0 and v1.5.0 on one file came of it: v1.4.0 left no number in its session, started by hand: ./bench bisect", notes[0])
+
+    def test_the_text_of_this_checkout_names_the_pair_and_the_command(self):
+        """The line comes from the weekly job's own list, so it stands under the text of this checkout's results only, and not under that of one run."""
+        self.before()
+        name = self.night("2026-10-08", "v1.5.0")
+        now = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        row = "android litert-lm litert-community/Qwen3-0.6B short-chat backend=gpu file=a.litertlm"
+        entry = {"id": "x", "device": "s26", "display": "Galaxy S26", "platform": "android", "model": "Qwen 3 0.6B", "backend": "GPU", "task": "short-chat", "engine": "v1.5.0",
+                 "cells_file": "matrices/some.cells", "line": 1, "row": row, "pair": {"older": "v1.4.0", "row": f"{row} engine-build=v1.4.0 beside=v1.4.0"}, "status": "pending",
+                 "created": now, "metrics": [{"metric": "decode_tps", "value": 75.0, "prev_value": 100.0}]}
+
+        def last(*more, results=(), **now_so):
+            self.write("logs/dashboard-job/retakes.json", json.dumps({"retakes": [dict(entry, **now_so), {"id": "y"}]}))
+            with unittest.mock.patch("records.ROOT", self.root), unittest.mock.patch.dict(os.environ), contextlib.redirect_stdout(io.StringIO()):
+                os.environ.pop("BENCH_ANDROID_BIN_DIR", None)
+                history.main(["digest", *results, *more])
+            with open(os.path.join(self.root, ".dashboard", "history", "digest.txt")) as fh:
+                return fh.read().splitlines()[-1]
+        os.makedirs(os.path.join(self.root, "android", "bin", "v1.4.0"))
+        self.assertEqual(last(), "Qwen 3 0.6B on the Galaxy S26, GPU (short chat 20/128): LiteRT-LM v1.4.0 and v1.5.0 run side by side on one model file in its next "
+                                 "session; reply speed fell by 25 % between them, and the model file was another one.")
+        slower = {"status": "done", "judged_at": now, "judged": [{"metric": "decode_tps", "said": {"word": "slower", "words": "slower than with v1.4.0", "worse": True, "beside": True}}]}
+        self.assertIn("LiteRT-LM v1.5.0 beside v1.4.0 on one model file: reply speed slower than with v1.4.0. Next: ./bench bisect matrices/some.cells:1 --good v1.4.0 "
+                      "--bad v1.5.0 --metric decode --route adb:s26 (it looks for the change behind it: first it says its plan and the minutes", last(**slower))
+        same = dict(slower, judged=[{"metric": "decode_tps", "said": {"word": "no change", "words": "no change", "worse": False, "beside": True}}])
+        self.assertTrue(last(**same).endswith("LiteRT-LM v1.5.0 beside v1.4.0 on one model file: reply speed no change; the 25 % fall in reply speed between the "
+                                              "two model files does not come from the version."), last(**same))
+        self.assertNotIn("side by side on one model file", last("--run", name))
+        self.write("logs/dashboard-job/retakes.json", "{")
+        with unittest.mock.patch("records.ROOT", self.root):
+            self.assertIn("is not known", history.side_by_side(self.root))
 
     def test_no_pair_for_a_number_that_nobody_judges(self):
         self.write("android/engine-pins.json", json.dumps({"litert-lm": {"v1.4.0": {}, "v1.5.0": {}}}))
@@ -2983,6 +3014,7 @@ class HistoryPage(unittest.TestCase):
         self.assertTrue(heads and all(memory in head for head in heads), heads[:3])
         self.assertIn("do not compare two programs by it", page)
         self.assertIn('/blob/main/docs/what-the-numbers-mean.md">What the numbers mean</a>', page[page.index("<footer>"):])
+        self.assertIn("Is your file missing? <code>./bench track ORG/REPOSITORY --dry-run</code> says ", page[page.index("<footer>"):])
         for name in ("methodology/memory.md", "docs/what-the-numbers-mean.md"):   # the two pages linked to are in the repository
             self.assertTrue(os.path.isfile(os.path.join(records.ROOT, *name.split("/"))), name)
         with open(os.path.join(records.ROOT, "methodology", "memory.md"), encoding="utf-8") as fh:
@@ -3726,21 +3758,21 @@ class HistoryPage(unittest.TestCase):
     def test_what_the_limit_left_out_is_named(self):
         """A model without any number, the new version of one that has a number, and a second job: each once by name, not row by row."""
         head = "android litert-lm litert-community/{} native-benchmark-1024x256 backend=gpu file={} turns={}"
-        qwen, over = "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm", "over the limit of 35 dollars"
+        qwen, over = "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm", "over the limit of 36 dollars"
         cut = [(head.format("Other-1B", "Other-1B_int4.litertlm", "other-1b"), over + " by the estimate"),
                ("android llama.cpp ggml-org/Other-1B-GGUF native-benchmark-1024x256 file=Other-1B-Q4_0.gguf turns=other-1b", over + " by the estimate"),
                (head.format("Qwen3-0.6B", qwen, "qwen3-0.6b") + " beside=v0.22.0", over),
                (head.format("Qwen3-0.6B", "Qwen3-0.6B_mixed.litertlm", "qwen3-0.6b-own"), over)]
         rows = [{"row": row, "reason": why} for row, why in cut]
         name = self.results.session("2026-12-23", [self.ours, self.theirs], run="0001", rows_without_number=rows)
-        said = ("Not measured in the last run, over the limit of 35 dollars: Other-1B on the Galaxy S26 (cloud), LiteRT-LM v0.22.0 with Qwen 3 0.6B on the "
+        said = ("Not measured in the last run, over the limit of 36 dollars: Other-1B on the Galaxy S26 (cloud), LiteRT-LM v0.22.0 with Qwen 3 0.6B on the "
                 "Galaxy S26 (cloud), Qwen 3 0.6B with each runtime's own file on the Galaxy S26 (cloud).")
         text, page = self.digest()[0], self.page()
         self.assertIn(said, text)
         self.assertNotIn("No number for", text)
         self.assertIn(html.escape(said), page.split('<section id="changed">')[0], "at the top, before the changes")
         table = [re.sub(r"<[^>]+>", " ", row).split() for row in re.findall(r"<tr>.*?</tr>", page.split('<section id="not-measured">')[1])[1:]]
-        why = "Not measured in the last run: over the limit of 35 dollars"
+        why = "Not measured in the last run: over the limit of 36 dollars"
         self.assertEqual(sorted(" ".join(row).replace("\u00a0", " ") for row in table), [
             f"Other-1B {self.where(page)} LiteRT-LM and llama.cpp 2 rows {why} by the estimate.",
             f"Qwen 3 0.6B {self.where(page)} LiteRT-LM v0.22.0 1 row {why}.",
@@ -3761,13 +3793,13 @@ class HistoryPage(unittest.TestCase):
             ("litert-lm", "litert-community/Slow-4B/Slow-4B_int4", "left out: 41 minutes do not fit into what is left of the 6 hours of a week (hours)"),
             ("litert-lm", "litert-community/Huge-30B/Huge-30B_int4", "too large for this Mac: 32.9 GB file, 48 GB memory"))]
         self.results.session("2026-12-23", [self.ours, self.theirs], run="0001", rows_without_number=[
-            {"row": "android litert-lm litert-community/Other-1B native-benchmark-1024x256 backend=gpu file=x.litertlm", "reason": "over the limit of 35 dollars"}])
+            {"row": "android litert-lm litert-community/Other-1B native-benchmark-1024x256 backend=gpu file=x.litertlm", "reason": "over the limit of 36 dollars"}])
         self.results.session("2026-12-23", [], run="0001", tag="mac", at="10:00", device="this-mac", device_name="Mac16,5 (Apple M4 Max, 128 GB)", platform="mac",
                              device_identifier="Mac16,5", rows_without_number=rows)
         text, page = self.digest()[0], self.page()
         top, table = page.split('<section id="changed">')[0], page.split('<section id="not-measured">')[1]
         mac = " on the Mac16,5 (Apple M4 Max, 128 GB)"
-        for where, limit, model, words in (("", "35 dollars", "Other-1B on the Galaxy S26 (cloud)", "over the limit of 35 dollars"),
+        for where, limit, model, words in (("", "36 dollars", "Other-1B on the Galaxy S26 (cloud)", "over the limit of 36 dollars"),
                                            (mac, "200 GB of files a week", "Big-7B", "19 GB of files do not fit into what is left of the 200 GB of a week"),
                                            (mac, "6 hours a week", "Slow-4B", "41 minutes do not fit into what is left of the 6 hours of a week")):
             said = f"Not measured in the last run{where}, over the limit of {limit}: {model}."
@@ -4208,8 +4240,10 @@ class HistoryPage(unittest.TestCase):
                                             ("llama.cpp-gpu", "b13368", 90, 900)], run="0001")
         self.results.session("2026-12-23", [("litert-lm-cpu", "v0.21.0", 21, 100, {"task": "short-chat"})], run="0002", tag="own", phone={"ddp": None},
                              device_identifier="SM-S942U1")
-        named = []
-        for block in self.page().split("<h4>")[1:]:
+        self.results.session("2026-12-23", [("litert-lm-gpu", "main-5dcf06020", 90, 900, {"model": "Other-1B"})], run="0003")
+        named, page = [], self.page()
+        self.assertIn("main-5dcf06020", page)              # nobody else can get that build: its row has no line
+        for block in page.split("<h4>")[1:]:
             command = re.search(r"<pre>(\./bench profile [^<]*)</pre>", block)
             if not command:
                 continue

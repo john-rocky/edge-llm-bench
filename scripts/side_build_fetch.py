@@ -11,6 +11,7 @@ import fcntl
 import os
 from pathlib import Path
 import re
+import shlex
 import shutil
 import subprocess
 import tarfile
@@ -18,7 +19,7 @@ import sys
 from tempfile import TemporaryDirectory
 
 import pin_bump
-from release_manifest import LICENCE_FILES, PLATFORMS, SHA256, by_key, read_json, require
+from release_manifest import LICENCE_FILES, SHA256, android_litert_release, by_key, read_json, require
 
 ROOT = Path(__file__).resolve().parents[1]
 INDEX = ROOT / "releases/index.json"
@@ -35,7 +36,7 @@ def source(build, index=None):
     if build.engine == "litert-lm":
         index = read_json(INDEX) if index is None else index
         version, gpu = build.label.removesuffix("-pregpu"), build.label.endswith("-pregpu")
-        choice = index["latest"].get(PLATFORMS["android"], {}).get(version, {}).get("pregpu" if gpu else "standard")
+        choice = android_litert_release(index, build.label)
         if not choice:
             return None
         require(len(choice["archives"]) == 1, f"{build.label}: expected one Android archive in the release index")
@@ -55,6 +56,24 @@ def source(build, index=None):
     if build.engine == "llama.cpp" and release:
         return Source(f"{LLAMA_FETCH.name} {build.label}", 0, lambda folder, pause: llama(folder, build, *release.groups("")))
     return None
+
+
+def how_to_get(runtime, tag, bin_dir):
+    """The finished command that puts a published build into the folder of the builds, None for a build that is not published."""
+    default = str(ROOT / "android" / "bin")
+    where = "android/bin" if os.path.abspath(bin_dir) == default else shlex.quote(os.path.abspath(bin_dir))
+    if runtime == "llama.cpp":
+        release = re.fullmatch(r"(b\d+)(-snapdragon)?", tag)
+        return release and (f"LLAMA_TAG={release[1]} " + ("LLAMA_FLAVOR=snapdragon " if release[2] else "") +
+                            (f"BENCH_BIN_ROOT={where} " if where != "android/bin" else "") + "android/scripts/fetch_llama_android.sh")
+    if runtime != "litert-lm":
+        return None
+    build = android_litert_release(read_json(INDEX), tag)
+    if not build:
+        return None
+    archive = build["archives"][0]
+    return (f"mkdir -p {where} && curl -fL {pin_bump.RELEASE_DOWNLOAD}/{build['tag']}/{archive} | tar xz -C {where} && "
+            f"mv {where}/{archive.removesuffix('.tar.gz')} {where}/{tag}")
 
 
 # Runs argv[1:] in a process group of its own and ends it once standard input does: whoever holds the other end is gone then.

@@ -256,10 +256,8 @@ def main(argv=None) -> int:
     ap.add_argument("cells", nargs="+", type=pathlib.Path, help="cells files; their ios rows run")
     ap.add_argument("--campaign", help="campaign dir name (default: <date>-ddp-ios)")
     ap.add_argument("--device", default=os.environ.get("BENCH_IOS_DDP_DEVICE", DEFAULT_DEVICE))
-    ap.add_argument("--project", default=os.environ.get("BENCH_DDP_PROJECT") or None,
-                    help="the Cloud project (default: $BENCH_DDP_PROJECT, else run_ddp_ios_lm.py's)")
-    ap.add_argument("--bucket", default=os.environ.get("BENCH_DDP_BUCKET") or None,
-                    help="gs://<bucket>[/<prefix>] (default: $BENCH_DDP_BUCKET, else run_ddp_ios_lm.py's)")
+    ap.add_argument("--project", help="the Cloud project the sessions are billed to (default: $BENCH_CLOUD_PROJECT)")
+    ap.add_argument("--bucket", help="gs://<bucket>[/<prefix>] (default: $BENCH_CLOUD_BUCKET, else gs://<project>-devicerun)")
     ap.add_argument("--runs", type=int, default=DEFAULT_RUNS,
                     help="default runs per cell when the row sets no runs= (default: %(default)s)")
     ap.add_argument("--cool-wait", type=int, default=0,
@@ -292,6 +290,13 @@ def main(argv=None) -> int:
         ap.error(f"--jobs {args.jobs}: must be >= 1")
     if not args.campaign:
         args.campaign = os.environ.get("CAMPAIGN") or f"{datetime.date.today().isoformat()}-ddp-ios"
+    try:
+        print(run_ddp_ios_lm.billing.who_pays(args), flush=True)
+    except run_ddp_ios_lm.billing.NotNamed as why:
+        print(f"run_ddp_ios_matrix: {why}", file=sys.stderr)
+        return 2
+    if not args.dry_run:
+        run_ddp_ios_lm.billing.hide_names(args)
 
     try:
         model_dirs = parse_model_dirs(args.model_dir)

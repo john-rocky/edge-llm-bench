@@ -341,7 +341,7 @@ class Sections(unittest.TestCase):
         records = types.SimpleNamespace(of=lambda row: rec[row])
         a, b, c = (count_moves.alike([s], records) for s in rec)
         self.assertTrue(a == b != c)
-        a, b, c = (types.SimpleNamespace(file_sha256=s) for s in rec)
+        a, b, c = (types.SimpleNamespace(file_sha256=s, family="litert-lm", file="m.litertlm") for s in rec)
         self.assertEqual([check_against._file_status(a, x) for x in (b, c)], [check_against.SAME, check_against.DIFFERS])
 
 

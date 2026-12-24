@@ -387,11 +387,15 @@ def pair_cases(tmp, root, cfg, doc, sitting, now):
     note = got["notes"][0]
     ok("v0.16.0 runs beside v0.19.0 on this file in the device's next session" in note and "the answer stands in ./bench digest" in note and "; " not in note,
        f"the note says what runs and where the answer will stand ({note[-230:]})")
+    ok("once the build v0.16.0 is on this computer (the evening step fetches it, by hand: " in note and rw.missing_build(root, e) == "v0.16.0"
+       and rw.pending_counts(state) == {"s26": 1} and rw.pending_counts(state, root=root) == {},
+       f"the older build is not here: the note says so and how to get it, and no session is made for it ({note[-420:-230]})")
+    ok("https://" in rw.get_build(root, "v0.21.0") and "android/README.md" in rw.get_build(root, "v0.0.1"), "a published build: the finished command; another one: where it says how to build it")
     again = rw.respond(doc, sitting, root, state, cfg, now=now)
     ok(not again["queued"] and "covers it" in again["notes"][0], "the same sitting again: no second pair")
-    text, rows = rw.retake_cells_text(root, "matrices/anchors.cells", "android", [e])
-    ok(want not in rows and "its build is not on this computer" in text, "without the older build here the row runs alone: one that cannot run would hold up every retake of its session")
     os.makedirs(os.path.join(bins, "v0.16.0"))
+    note = rw.respond(doc, sitting, root, os.path.join(tmp, "state-pair-here"), cfg, now=now)["notes"][0]
+    ok("once the build" not in note and not rw.missing_build(root, e) and rw.pending_counts(state, root=root) == {"s26": 1}, "with the older build here it runs in the next session")
     text, rows = rw.retake_cells_text(root, "matrices/anchors.cells", "android", [e])
     ok(rows[-2:] == [CPU_ROW, want], "the session's list: the row, and right after it the older version")
     path = os.path.join(tmp, "pair.cells")
@@ -410,7 +414,82 @@ def pair_cases(tmp, root, cfg, doc, sitting, now):
         said = {"word": word, "words": word + (" than with v0.16.0" if worse else ""), "worse": worse, "beside": beside}
         note = rw.judge_pair(json.loads(json.dumps(e)), s, payload, lambda *about: said)
         ok(expected in note and ("./bench bisect matrices/st-text.cells:3 --good v0.16.0 --bad v0.19.0" in note) == (word != "no change"), f"the pair's note: {note[:150]}")
+    # one version left no number: the pair runs once more, then no more; without an answer of the digest nobody can say that a number is missing
+    half = dict(json.loads(json.dumps(e)), status="done", retake_campaign=f"results/raw/{payload}", attempts=[{"exit": 0, "reason": "ok"}])
+    for ask, point, words, status in ((None, payload, "./bench digest gave no answer, started by hand", "done"),
+                                      (lambda *about: None, payload, "v0.16.0 left no number in its session, measured again in the device's next session, started by hand", "pending"),
+                                      (lambda *about: None, "no-such-session", "v0.19.0 left no number in its session, measured again", "pending")):
+        one = dict(json.loads(json.dumps(half)), retake_campaign=f"results/raw/{point}")
+        note = rw.judge_pair(one, s, point, ask, now)
+        ok(f"came of it: {words}" in note and one["status"] == status, f"no pair came of it, now {status}: {note[:190]}")
+    # the first session was held and is posted after the second one was judged
+    late, st_late = "2026-09-16-dashboard-v1-s26-retake-pair-android", os.path.join(tmp, "state-pair-late")
+    session(root, late, "s26", retake={"ids": [e["id"]], "cells_file": "x", "rows": rows[-2:]})
+    told = [{"metric": "decode_tps", "said": {"word": "no change", "words": "no change", "worse": False, "beside": True}}]
+    rw.save_state(st_late, rw.RETAKES, [dict(half, retake_campaign="results/raw/the-second", ended="2026-09-17 20:00:00", judged_at="2026-09-17 21:00:00", judged=told)])
+    note = rw.respond(doc, [late], root, st_late, cfg, now=now, ask=lambda *about: None)["notes"][-1]
+    ok("its later session the-second is judged already" in note and rw.load_state(st_late, rw.RETAKES)[0]["judged"] == told, f"a pair's first session, posted after the second was judged, changes nothing ({note[-90:]})")
+    second_night_cases(tmp, root, cfg, doc, sitting, e)
     os.remove(pins)
+
+
+def second_night_cases(tmp, root, cfg, doc, sitting, first):
+    """What one night leaves open runs on a second one, on another night, and then the answer stands. first: the pair as it was queued."""
+    state, hours = os.path.join(tmp, "state-nights"), lambda n: datetime.datetime(2026, 12, 7, 2) + datetime.timedelta(hours=n)
+    payload, read = os.path.basename(sitting[-1]), rw.read_session
+    rw.save_state(state, rw.RETAKES, [dict(json.loads(json.dumps(first)), created=rw.now_text(hours(-20)))])
+    entry = lambda: rw.load_state(state, rw.RETAKES)[0]  # noqa: E731
+
+    def night(at, judged_at, word, code=0):
+        """One session of the pair that ended `at`, judged later: every number of it gets the digest's `word`."""
+        rw.finish_retakes(state, [first["id"]], code, "ok" if code == 0 else "ended early", f"results/raw/{payload}", now=hours(at))
+        said = {"word": word, "words": word, "worse": word == "slower", "beside": True}
+        return "" if code else look(judged_at, said)
+
+    def look(at, said):
+        notes = rw.respond(doc, sitting, root, state, cfg, now=hours(at), ask=lambda *about: dict(said))["notes"]
+        return next(n for n in notes if first["id"] in n)
+
+    def due(at):
+        return len(rw.pending_retakes(state, first["device"], now=hours(at), write=False))
+    rw.read_session = lambda root, name: {"device_key": first["device"], "phase": "payload" if name == os.path.basename(sitting[-1]) else "anchor",
+                                          "retake": {"ids": [first["id"]]}}
+    try:
+        note = night(3, 13, "not decided yet")      # it ended at 05:00 and was judged by hand at 15:00
+        ok(entry()["status"] == "pending" and "measured once more on another night" in note and entry()["not_before"] == rw.now_text(hours(15)),
+           f"one night left it open: once more, twelve hours after its session ended ({note[-90:]})")
+        ok((due(14), due(15), due(24)) == (0, 1, 1) and rw.pending_retakes(state, first["device"], now=hours(14), due=hours(24), write=False)
+           and entry()["pair"]["nights"][0]["attempts"][0]["exit"] == 0 and "attempts" not in entry(), "not in the same night, in the next one yes, also when the evening before plans it")
+        words = rw.open_pairs([entry()], root, now=hours(14))[0]["words"]
+        ok("once more, on another night, so far: " in words and "not decided yet" in words, f"who reads the digest sees both ({words[-120:]})")
+        opened = {"word": "not decided yet", "words": "not decided yet", "worse": False, "beside": True}
+        look(14, opened)
+        ok(entry()["status"] == "pending" and len(entry()["pair"]["nights"]) == 1 and entry()["not_before"] == rw.now_text(hours(15)), "the same session looked at twice is one night")
+        first_payload, payload = payload, os.path.basename(sitting[0]) if len(sitting) > 1 else payload + "-second"
+        night(24, 24, "", code=1)
+        ok(entry()["status"] == "pending" and len(entry()["attempts"]) == 1, "a session of the second night that ended early: one more try is left")
+        rw.finish_retakes(state, [first["id"]], 0, "ok", f"results/raw/{payload}", now=hours(48))
+        held = rw.held_retakes(state, [payload], "its sitting is held (toy)", now=hours(49))
+        ok(entry()["status"] == "abandoned" and "given up after 2 sessions" in held[0], f"the second night held as well: given up ({held[0][-60:]})")
+        rw.save_state(state, rw.RETAKES, [dict(entry(), status="done", attempts=[{"exit": 0, "reason": "ok"}])])
+        e = entry()
+        e["judged"] = [{"metric": "decode_tps", "said": {"word": "not decided yet", "words": "not decided yet", "worse": False}}]
+        ok(rw.second_night(e, payload, hours(50)) == "" and e["status"] == "done" and [n["session"] for n in e["pair"]["nights"]] == [first_payload, payload],
+           "after the second night the answer stands, whatever it is")
+        rw.save_state(state, rw.RETAKES, [dict(e, judged=[{"metric": "decode_tps", "said": {"word": "slower", "words": "slower", "worse": True}}],
+                                               retake_campaign=f"results/raw/{payload}", judged_at=rw.now_text(hours(50)))])
+        note = look(60, opened)
+        ok(entry()["judged"][0]["said"]["word"] == "slower" and entry()["status"] == "done" and "changes nothing" in note, f"a late look at the first night leaves the answer of the second ({note[-60:]})")
+        soon = rw.now_text(datetime.datetime.now() + datetime.timedelta(hours=1))
+        rw.save_state(state, rw.RETAKES, [dict(entry(), status="pending", not_before=soon)])
+        ok(rw.pending_counts(state) == {}, "no session is chosen for a pair that has to wait")
+        e = dict(entry(), status="done", retake_campaign="results/raw/the-second", judged=[{"metric": "decode_tps", "said": opened}],
+                 pair=dict(first["pair"], nights=[{"session": first_payload}]))
+        ok(rw.second_night(e, first_payload, hours(50)) == "" and e["status"] == "done", "a look at the first night while the second waits for its judgement orders no third one")
+        e = dict(entry(), pair=dict(first["pair"]), judged=[{"metric": "decode_tps", "said": {"word": "no change", "words": "no change", "worse": False}}])
+        ok(rw.second_night(e, payload, hours(50)) == "" and "nights" not in e["pair"], "an answer in the first night needs no second one")
+    finally:
+        rw.read_session = read
 
 
 def main():
@@ -1078,6 +1157,51 @@ def main():
         session(root, name, "s26", cells=gen_rel, retake={"ids": [e["id"]], "cells_file": gen_rel, "rows": [CPU_ROW]})
         session(root, name.replace("-android", "-anchor-android"), "s26", phase="anchor")
         return rw.compute(root, path, cfg)
+    # a session that left no number of the cell, and one that the post step held: once more, then no more, and the drop is never queued a second time
+    nothing = os.path.join(tmp, "retake-nothing.csv")
+    write_summary(nothing, rows)
+    session(root, RT, "s26", cells=gen_rel, retake={"ids": [e["id"]], "cells_file": gen_rel, "rows": [CPU_ROW]})
+    session(root, RTA, "s26", phase="anchor")
+    for how in ("empty", "held"):
+        st_again, words = os.path.join(tmp, f"state-again-{how}"), []
+        rw.save_state(st_again, rw.RETAKES, [{k: v for k, v in e.items() if k not in ("attempts", "retake_campaign", "ended")} | {"status": "pending"}])
+        for n, status in ((1, "pending"), (2, "abandoned")):
+            rw.finish_retakes(st_again, [e["id"]], 0, "ok", f"results/raw/{RT}", now=now)
+            for look in range(2):       # a post can look at one sitting twice
+                words.append(rw.respond(rw.compute(root, nothing, cfg), [RTA, RT], root, st_again, cfg, now=now)["notes"][0] if how == "empty"
+                             else " ".join(rw.held_retakes(st_again, [RTA, RT], "its sitting is held (reply-cut)", now)))
+            left = rw.load_state(st_again, rw.RETAKES)
+            ok(len(left) == 1 and left[0]["status"] == status and len(left[0]["attempts"]) == n
+               and ("left no point" if how == "empty" else "reply-cut") in left[0]["attempts"][-1]["reason"], f"{how}, session {n}: {status} ({left[0]['attempts'][-1]['reason'][:90]})")
+            if n == 1:
+                same = rw.respond(doc, sitting, root, st_again, cfg, now=now)
+                ok(not [x for x in same["queued"] if x["series"] == e["series"]] and any(f"retake {e['id']} (pending) covers it" in x for x in same["notes"]), f"{how}: the drop is not queued a second time")
+        ok(["measured again in the device's next session" in w for w in words] == [True, False, False, False] and "given up after 2 sessions" in words[2]
+           and "given up" not in words[3], f"{how}: said once for each session ({[w[-70:] for w in words]})")
+    rw.save_state(st_again, rw.RETAKES, [dict(e, status="done", retake_campaign=f"results/raw/{RT}", ended="2026-09-16 10:00:00", judged_at="2026-09-16 10:05:00")])
+    ok(rw.held_retakes(st_again, [RT], "x", now) == [] == rw.held_retakes(st_again, ["another-folder"], "x", now), "one that is judged already, or of another set of runs, stays as it is")
+    # the first session is held, the second one is judged, and then the first is posted after all: the second one has the word
+    second, st_late, at = RT.replace("2026-09-16", "2026-09-17"), os.path.join(tmp, "state-late"), lambda day, hour: datetime.datetime(2026, 9, day, hour)
+    both = os.path.join(tmp, "retake-late.csv")
+    write_summary(both, rows + [r for name, day, speed in ((RT, 16, 9.0), (second, 17, 9.5)) for r in runs(name, S, "android", cpu, GEMMA, "short-chat", day, 18, "v0.18.0", speed, 50.0, 2000)])
+    session(root, second, "s26", cells=gen_rel, retake={"ids": [e["id"]], "cells_file": gen_rel, "rows": [CPU_ROW]})
+    both = rw.compute(root, both, cfg)
+    fresh = {k: v for k, v in e.items() if k not in ("attempts", "retake_campaign", "ended")} | {"status": "pending"}
+    for read, result, asked in ((True, "cleared", 0), (False, "red-stays", 1)):
+        rw.save_state(st_late, rw.RETAKES, [dict(fresh)])
+        rw.finish_retakes(st_late, [e["id"]], 0, "ok", f"results/raw/{RT}", now=at(16, 20))
+        rw.held_retakes(st_late, [RT], "its sitting is held (reply-cut)", at(16, 21))
+        rw.finish_retakes(st_late, [e["id"]], 0, "ok", f"results/raw/{second}", now=at(17, 20))
+        if read:
+            rw.respond(both, [second], root, st_late, cfg, now=at(17, 21))
+        else:       # the second one is held too, and nobody has read it
+            rw.held_retakes(st_late, [second], "its sitting is held (reply-cut)", at(17, 21))
+        rw.respond(both, [RT], root, st_late, cfg, now=at(18, 12))
+        left, n = rw.load_state(st_late, rw.RETAKES)[0], len(rw.load_state(st_late, rw.REQUESTS))
+        ok((left["result"], left["status"], n) == (result, "done", asked), f"the held first session posted late, the second {'judged' if read else 'held too'}: {left['result']}, {n} bisect requests")
+    rw.save_state(st_late, rw.RETAKES, [dict(fresh, status="done", retake_campaign=f"results/raw/{RT}", attempts=[{"at": "x", "exit": rw.RETAKE_BUSY_EXIT, "reason": "busy", "campaign": ""}])])
+    left = (rw.held_retakes(st_late, [RT], "x", now), rw.load_state(st_late, rw.RETAKES)[0])
+    ok(len(left[0]) == 1 and left[1]["status"] == "pending" and [a["reason"] for a in left[1]["attempts"]] == ["busy"], "only busy tries on record: pending again, and the record of the tries stays as it is")
     later_day = retake_world(9.0, 16)    # 2026-09-16 UTC: a later day than the red point's (09-15)
     rp = point(series_of(later_day, S, cpu, "short-chat"), RT)
     ok(rp["shown"] and rp["vs_prev"]["decode_tps"]["prev_campaign"] == W3 and not rp["vs_prev"]["decode_tps"]["regression"],

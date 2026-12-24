@@ -313,6 +313,9 @@ class WeekTest(unittest.TestCase):
         with mock.patch.dict("os.environ", FAKE_OWN_LIST="1"):
             text = self.fake.week(self.folder / "cloud-week.json", "--dry-run")[1]
             self.assertEqual(text.count("  not in this week, further down in the list: b\n"), 2, text)
+            self.settings(models={"m1q-36": 1})
+            self.assertEqual(self.fake.week(self.folder / "cloud-week.json", "--dry-run")[1].count("further down in the list: b\n"), 1)
+            self.settings(models=1)
             self.assertIn("run 0001: complete", self.week())
             self.assertEqual(sorted(paid()), ["m1q-36-a", "m1q-36-a-own", "tokay-35-a"])
             self.assertEqual([self.session(phone)["rows_with_records"] for phone in ("m1q-36", "tokay-35")], [3, 1])
@@ -359,7 +362,7 @@ class WeekTest(unittest.TestCase):
             weekly = Path(settings.ROOT, settings.LISTS[settings.kind_of(phone)]).read_text().splitlines()
             every = [line for line in weekly if line.startswith(begins)]
             listed[phone] = set(map(release.label_of, every))
-            rows, _ = release.first_models(every, settings.DEFAULTS["models"])
+            rows, _ = release.first_models(every, settings.models_of(settings.DEFAULTS, phone))
             parts[phone] = [{"rows": list(job)} for _, job in itertools.groupby(rows, lambda row: release.options(row)["turns"])]
         jobs = week.in_order(parts)
         models = [release.model_of(job["rows"]) for job in jobs if not release.is_second(job["rows"][0])]
@@ -369,8 +372,13 @@ class WeekTest(unittest.TestCase):
         first, other = ([name for name in dict.fromkeys(release.label_of(job["rows"][0]) for job in part) if name in both] for part in parts.values())
         few = min(len(first), len(other))
         self.assertEqual(first[:few], other[:few], "the first models of our two lists are the same")
-        self.assertGreaterEqual(few, settings.DEFAULTS["models"] - 1)
+        self.assertGreaterEqual(few, min(settings.DEFAULTS["models"].values()) - 1)
         self.assertTrue(all(release.is_second(job["rows"][0]) for job in jobs[len(models):]), "a model's second job stands behind all others")
+
+    def test_the_number_of_models_for_a_kind_of_phone(self):
+        for given, want in ((3, (3, 3, 3)), (settings.DEFAULTS["models"], (6, 5, 5)), ({}, (6, 5, 5)), ({"iphone": 3}, (6, 5, 3)), ({"android": 6}, (6, 6, 5)),
+                            ({"tokay-35": 6}, (6, 6, 5)), ({"iphone": 2, "tokay-35": 1}, (6, 1, 2)), ({"android": 6, "tokay-35": 4}, (6, 4, 5))):
+            self.assertEqual(tuple(settings.models_of({"models": given}, x) for x in ("m1q-36", "tokay-35", "iphone16pro-18-3")), want, given)
 
     def test_the_texts_name_the_defaults(self):
         """A limit or a phone that changes in settings.py changes here too, or a reader sets up another week than the one that runs."""
@@ -379,6 +387,7 @@ class WeekTest(unittest.TestCase):
         self.assertIn(f"`dollars_per_week` is the limit: {normal} dollars, and {new} in a week with a new release.", guide)
         self.assertIn(f"costs at most {normal} dollars. A new LiteRT-LM release is measured beside the old one for two weeks, and each of these weeks costs at most {new}.",
                       readme)
+        self.assertIn(f"a week at most {normal} ({new} with a new LiteRT-LM release)", readme)
         dearer = settings.NEXT_PRICE / settings.PRICE
         self.assertIn(f"`dollars_per_week` has to be about {normal * dearer:.0f} then, and about {new * dearer:.0f} in a week with a new release.", guide)
         self.assertIn(f"| `dollars_per_minute` | `{settings.PRICE}`, from April 2027 `{settings.NEXT_PRICE}` |", guide)
@@ -400,6 +409,22 @@ class WeekTest(unittest.TestCase):
                 cache = runtime == "litert-lm" or opts.get("backend") == "gpu" and not task.startswith("native-benchmark")
                 self.assertGreaterEqual(int(opts["runs"]) - cache, 3, f"three launches count: {row}")
                 self.assertTrue(opts["turns"], row)
+
+    def test_a_list_can_name_the_models_that_a_week_takes_first(self):
+        """The rows stay where they are, for a version from before this line: it reads the newest list too, and takes the first models of the file."""
+        labels = lambda rows: list(dict.fromkeys(map(release.label_of, rows)))  # noqa: E731
+        rows = [f"{LITERT.format(CPU, name)} turns={name}" for name in ("a", "b", "c", "a-own")]
+        self.write_list(rows)
+        path = self.folder / "my.cells"
+        self.assertEqual(release.taken_first(path, rows), rows, "a list whose head names none")
+        path.write_text(f"# A list.\n{release.TAKEN_FIRST} a, c\n" + path.read_text())
+        self.assertEqual((android.rows_of(path), release.taken_first(path, rows)), (rows, [rows[0], rows[2], rows[1], rows[3]]))
+        path = Path(settings.ROOT, settings.LISTS["android"])
+        rows = android.rows_of(path)
+        now = release.taken_first(path, rows)
+        self.assertEqual((sorted(now), [row for row in now if release.is_second(row)]), (sorted(rows), [row for row in rows if release.is_second(row)]))
+        if "gemma-4-e4b" in labels(rows):
+            self.assertLess(labels(now).index("gemma-4-e4b"), labels(rows).index("gemma-4-e4b"), "it is taken earlier than it stands")
 
     def test_the_first_models_of_a_list(self):
         rows = [LITERT.format(CPU, "tiny") + " turns=a", LLAMA.format("", "tiny") + " turns=a", LITERT.format(CPU, "b") + " turns=b",
@@ -1365,6 +1390,7 @@ class WeekTest(unittest.TestCase):
 
     def test_wrong_settings_bill_nothing(self):
         for more, words in (({"bukket": "gs://x"}, "unknown setting bukket"), ({"devices": []}, "devices"), ({"project": ""}, "project"),
+                            ({"models": {"androit": 6}}, "androit is no device"), ({"models": {"android": 0}}, "models"), ({"models": True}, "models"),
                             ({"days_between_runs": 0}, "days_between_runs"), ({"engines": [{"label": "x"}]}, "engines"),
                             ({"gpu_memory": "yes"}, "gpu_memory"),
                             ({"engines": [{"label": "head", "archive": "gs://x/y", "sha256": digit * 64} for digit in "ab"]},
@@ -1473,6 +1499,58 @@ class WeekTest(unittest.TestCase):
                                 *[(40, 5, 5, ["v0.21.0", "v0.23.0"], {"litert-lm": "v0.23.0"})] * 2])
         self.assertEqual([line for line in self.lines("told.txt") if "gave no number" in line], [])
         self.assertRegex(self.fake.week(self.folder / "cloud-week.json", "--dry-run")[1], r"\n  m1q-36-gpu +1 (.*\n)*.*, limit 30; ")
+
+    def test_what_the_default_limit_does_not_pay_for_beside_a_new_release(self):
+        """That is known before the start, so the week does not ask for it and ends with 0. The second jobs get the new release in the weeks after, and
+        then every week is a normal one. Whoever changes the settings gets the whole list."""
+        self.write_list([LITERT.format(CPU, name) + f" turns={job}" for name, job in (("tiny", "a"), ("newer", "b"), ("own", "a-own"), ("other", "b-own"))])
+        self.fake.litert("v0.22.0", 501.25, 33.75, pinned=False)
+        self.fake.litert("v0.22.0-pregpu", 2501.25, 85.75, pinned=False)
+        self.index(litert=["v0.21.0", "v0.22.0"])
+        limits, seen = {"normal": 30, "release": 40}, []
+        short = [f"m1q-36: the default limit does not pay for every job beside a new LiteRT-LM release, so in this week {words}. What is missing comes in the weeks after"
+                 for words in ("the second jobs run on the old release alone and b-own is left out", "b-own runs on the old release alone")]
+        with mock.patch.dict("os.environ", FAKE_OWN_LIST="1", FAKE_ASIDE="b-own"):
+            for more, less in (({}, True), ({"models": 3}, False), ({"dollars_per_week": {**limits, "release": 41}}, False)):
+                self.settings(**{"devices": ["m1q-36"], "dollars_per_week": limits, **more})
+                code, text = self.fake.week(self.folder / "cloud-week.json", "--dry-run")
+                self.assertEqual((code, short[0] in text, "\n  m1q-36-b-own " in text), (0, less, not less), text)
+            self.settings(devices=["m1q-36"], dollars_per_week=limits)
+            for tags in [["v0.21.0"]] * 2 + [["v0.21.0", "v0.22.0"]] * 6:
+                self.index(litert=tags)
+                text = self.week()
+                doc = self.session("m1q-36")
+                self.assertEqual(doc["rows_without_number"], [])
+                seen.append((doc["money"]["limit"], {job["name"].removeprefix("m1q-36-"): len(job["rows"]) for job in doc["jobs"]},
+                             [n for n, words in enumerate(short) if words in text]))
+                self.fake.ahead += 7 * DAY
+        main = [{"a": n, "b": n} for n in range(3)]
+        self.assertEqual(seen, [(30, {**main[1], "a-own": 1, "b-own": 1}, [])] * 2 + [(40, {**main[2], "a-own": 1}, [0])] * 2 + [
+            (30, {**main[1], "a-own": 2, "b-own": 1}, [1]), (40, {**main[1], "a-own": 2, "b-own": 2}, []), (40, {**main[1], "a-own": 1, "b-own": 2}, []),
+            (30, {**main[1], "a-own": 1, "b-own": 1}, [])])
+        self.assertEqual(self.lines("told.txt"), [], "a job that had numbers before is left out: nobody has to do anything")
+
+    def test_a_row_without_a_number_from_the_new_release_keeps_no_other_job_out(self):
+        """It stands beside the old one in every week then. The second jobs still get their numbers from both releases, only later."""
+        rows = [LITERT.format(CPU, name) + f" turns={job}" for name, job in (("tiny", "a"), ("own", "a-own"), ("other", "b-own"))]
+        ctx = SimpleNamespace(own_list=True, device="m1q-36", settings=settings.DEFAULTS, log=lambda words: None, cloud=SimpleNamespace(limit=0))
+        nights, both, seen = {}, None, []
+        with mock.patch.object(settings, "ASIDE", "b-own"):
+            for _ in range(8):
+                measured = {row for row, count in nights.items() if count == 2}
+                ctx.cloud.limit = settings.LIMITS["release" if both is None or both - measured else "normal"]       # as week.still_beside has it
+                asked = [line for row in rows for line in ([row] if (row, "v0.99.0") in measured else [row, f"{row} engine-build=v0.99.0 beside=v0.99.0"])]
+                out = release.set_aside(asked, ctx)
+                both = {(row, "v0.99.0") for row in rows[1:] if f"{row} engine-build=v0.99.0 beside=v0.99.0" in out}
+                nights.update({row: nights.get(row, 0) + 1 for row in both})
+                seen.append((ctx.cloud.limit, [release.options(row)["turns"] for row in out]))
+            for ctx.cloud.limit in settings.LIMITS.values():        # a new llama.cpp alone costs less: nothing is left out
+                llama = [f"{LLAMA.format('', 'tiny')} turns={job}{more}" for job in ("a", "a-own", "b-own") for more in ("", " engine-build=b99999 beside=b99999")]
+                self.assertEqual(release.set_aside(llama, ctx), llama)
+        new, normal = settings.LIMITS["release"], settings.LIMITS["normal"]
+        self.assertEqual(seen, [(new, ["a", "a", "a-own"]), (normal, ["a", "a", "a-own", "a-own", "b-own"]), (new, ["a", "a", "a-own"]),
+                                (normal, ["a", "a", "a-own", "a-own", "b-own"]), (normal, ["a", "a", "a-own", "b-own", "b-own"]), (new, ["a", "a", "a-own"]),
+                                (normal, ["a", "a", "a-own", "b-own", "b-own"]), (normal, ["a", "a", "a-own", "b-own"])])
 
     def test_a_fall_that_one_night_cannot_decide(self):
         """The new release reads the prompt 18 % slower. The first week says that the next one decides, the second week decides, and its

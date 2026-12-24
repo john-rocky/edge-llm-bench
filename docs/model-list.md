@@ -84,6 +84,7 @@ embedding at 6 bits and some layers at 5, and an MLX "4bit" folder can hold modu
 | `cloud_sets` | the set of this model that only the cloud phones' week runs: the project's own phones have no time left for its rows in their week |
 | `rows_in` | the hand-written table that already holds this model's same-bits rows; none are generated |
 | `rows_in_sets` | the sets that table covers (optional; all of them when absent). The other sets get generated rows |
+| `by_processor` | what `./bench track` found out when the model came in and a runtime had more than one file for a set (`set`, `runtime`), for the CPU or the GPU (`on`): the file whose rows run there (`ref`) and the reason (`why`). On a GPU it is LiteRT-LM's file with `gpu` in its name beside the plain one, also when it has other bits; `bits` says so then, the lists repeat it above the rows, and the other runtimes set their file of those bits against it where they have one. On a CPU it is the faster one by the times of the answer check, with the `speeds` of all of them in tokens a second and the `machine`; a difference counts from 20 % on, and only when a second round, the other way round, shows it too. These speeds only tell two files apart, and no page shows them |
 | `choose` | files a person named for one platform (`on`) and one `set`, each with its reason (`why`), printed in the table; at most one per runtime. The rows of LiteRT-LM on a CPU keep the usual order, and so does every row whose named file has not passed the answer check. `export` does not read this field |
 
 ## When a row is written
@@ -145,6 +146,11 @@ from the end. `week` of a model is one of:
 - `{"order": 1, "all_tasks": true}`: on the cloud Android phones it runs the real text and the short prompt too, and not only
   the 1,024 and 256 tokens of every model. Two models have it. It stays with the model when the order changes;
 - `{"order": 3, "set": {"mac": "w8"}}`: a set chosen by hand for a platform;
+- `{"order": 6, "only": ["android"]}`: the place, and all that stands beside it, holds for these kinds of device; for the others
+  the model has no `week`;
+- `"first": 2` beside `only` with `android` alone: a week takes the model as if its place were 2, before the one that has it, and
+  leaves it out that late. Its rows stay at the place of `order`, and the head of the list names the models taken first. Versions of the program from
+  before 25 December 2026 do not read that line: they take the first five models of the file, and those stay the same;
 - `{"order": 3, "files": {"android": [REF, REF]}, "note": "how their bits differ"}`: files that are no set, never ranked;
 - `{"order": 4, "also": {"android": [FILE]}}`: an ExecuTorch file that only the cloud phones run, and only with `"executorch": true` in the
   settings of `./bench cloud-week`: one row on the CPU beside the job's others, in the list behind the word `#executorch:`. It must have the bits of its set and answers that passed. A job whose set has other bits leaves it out. `week` names it in
@@ -159,9 +165,9 @@ from the end. `week` of a model is one of:
 A model whose `why` is `pipeline` alone needs a `week` to be in. The list says so only where that is all it lacks.
 
 To put your own model in: `./bench track NAME --place 3` ([Adding a model](#adding-a-model)). The models from that place on
-move back by one. A cloud week measures the first five of the list unless its settings say otherwise, so a model without a
+move back by one. A cloud week measures the first six of the list on Android phones (five on the Pixel 9) and the first five on an iPhone unless its settings say otherwise, so a model without a
 place is followed on the phones and the Mac, and waits in the cloud list. The command names the model that a new place moves
-out of the first five.
+out.
 
 ### A newer file of a model
 
@@ -198,6 +204,8 @@ table has one such pair at a time, for a week of nights has no hours for more: t
 counted runs of both files in one night are the comparison there. Where both kinds of phone run a pair, the older file leaves after a comparison
 on each, or on one of them from two weeks after the answer check. A file that a model follows is followed to its new name.
 Tables written by hand keep the names they have.
+
+`./bench track NAME` looks for new LiteRT-LM files of a listed model too. On a Linux x86-64 computer, where it can ask a file, it reads the model anew when there is one; every other start names the file and changes no row.
 
 So after a new file: `newer`, the answer check of the file, `answer` with its record, the next weekly run, and `newer` again.
 [One command](#every-day-without-a-person) does all of it.
@@ -261,8 +269,11 @@ One command takes a model from its name to its rows in every weekly list:
 
     ./bench track LFM3-1.7B
 
-The name can also be `ORG/NAME`, a link, or a converted repo, which stands for the model its card names. A name that fits
-several models is not guessed: the command lists them. Or write the name on a line of `models/wanted.txt` and run
+The name can also be `ORG/NAME`, a link, or a converted repo, which stands for the model its card names. The
+first lines say whether it is measured: how many runs are stored, the newest day and the devices, and which rows the lists
+that run have, or why there is none. For a file (`./bench track ORG/REPO/FILE --dry-run`, or a link to it) they speak of this
+very file first, then of its model. With `--dry-run` nothing is written. A name that fits several models is not guessed: the
+command lists them. Or write the name on a line of `models/wanted.txt` and run
 `./bench track`: it takes in every line that is not followed yet. The command
 
 1. finds the model's files on the Hub and reads their bits and the licence (`add`, below);
@@ -270,7 +281,9 @@ several models is not guessed: the command lists them. Or write the name on a li
    pinned engines by itself, and fetches the files one at a time (it prints their size first) and deletes them afterwards.
    Under a wrong answer stand the question, what was expected and what came, and after the last file whether the other
    runtimes' files got it wrong too, and whether the lists may run the file.
-   On another computer the model is listed, and the last lines say what to run where;
+   On another computer the model is listed, and the last lines say what to run where. Where a repository has a file for GPUs beside
+   the plain one, the GPU rows run that one. Where a runtime has several files at the same bits, each is asked, and the faster one
+   runs on the CPU (`by_processor` in the list);
 3. writes every file that is made from the list: the tables, the phones' parts with their hours in `schedule.json`, the cloud
    lists, the app's catalog;
 4. says for each phone and each weekly run how many rows the model has, in which night they come, or why it has none.

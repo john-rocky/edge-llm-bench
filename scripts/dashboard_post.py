@@ -1436,8 +1436,9 @@ def red_step(top, tree, page_out, dirs, dry, tmp):
     if dry:
         cmd.append("--dry-run")
     try:
+        # the builds are looked for in this checkout: the commit's tree has none
         p = subprocess.run(cmd, cwd=tree, capture_output=True, text=True, timeout=600,
-                           env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
+                           env={"BENCH_ANDROID_BIN_DIR": os.path.join(top, "android", "bin"), **os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
         rc, text = p.returncode, ((p.stdout or "") + (p.stderr or "")).strip()
     except subprocess.TimeoutExpired:
         return "red: error (regression_watch.py ran past 600 s)", False
@@ -1472,6 +1473,15 @@ def red_step(top, tree, page_out, dirs, dry, tmp):
     except (OSError, ValueError, AttributeError, KeyError, TypeError, RecursionError) as e:
         return f"red: error (its output unreadable: {e})", False
     return note, equal
+
+
+def held_retakes(top, names, rules):
+    """Tells the watch that the sitting of these folders is held: its retakes, done for the job, are measured again -> the notes."""
+    import regression_watch as watch
+    try:
+        return watch.held_retakes(os.path.join(top, LOG_REL), names, f"its sitting is held ({', '.join(rules)})")
+    except (watch.Config, OSError, ValueError, KeyError, TypeError, AttributeError) as e:
+        return [f"its retakes stay as they are: {short(str(e), 160)}"]
 
 
 # ---------------------------------------------------------------- what the pre-push hook stops
@@ -3144,8 +3154,9 @@ def post_checked(top, dirs, sw, args, row, tmp, notes, check_user, busy, branch,
                + ("a sitting is committed whole or not at all" if not sw[ROWS_KEY] or the_plan is None else
                   "the whole sitting stays: " + "; ".join(the_plan.whole)))
         step = flag_step(results, held_dirs, dirs)      # the ledger line ends with it
+        told = [] if args.dry_run or again or set(rules) <= WAITS else held_retakes(top, names, rules)
         would = rows_would(the_plan, dirs_of) if the_plan is not None and not sw[ROWS_KEY] else ""
-        notes.append("held: " + why + (f"; {would}" if would else "") + step)
+        notes.append("held: " + "; ".join([why, *filter(None, [would]), *told]) + step)
         why += step
         if would:
             log(would)

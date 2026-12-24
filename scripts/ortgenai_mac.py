@@ -106,6 +106,7 @@ import time
 import traceback
 import uuid
 
+import bench_common  # noqa: E402
 import ortgenai_recipe
 import program_names
 
@@ -411,9 +412,14 @@ def effective_config(model_dir, overlay):
     return config if overlay is None else deep_merge(config, overlay)
 
 
-def threads_condition(config):
+def threads_conditions(config, processors=None):
+    """Keep the policy label and report intraOpThreads and threadsChosenBy: the folder's genai_config.json ("model"), else the engine's own rule."""
     intra = config["model"]["decoder"]["session_options"].get("intra_op_num_threads")
-    return "engine default" if intra is None else f"intra_op_num_threads {intra} (genai_config)"
+    if intra is not None:
+        return {"threads": f"intra_op_num_threads {intra} (genai_config)",
+                "intraOpThreads": intra, "threadsChosenBy": "model"}
+    return {"threads": "engine default", "intraOpThreads": bench_common.ortgenai_threads(processors or os.cpu_count()),
+            "threadsChosenBy": "engine"}
 
 
 # ---------------------------------------------------------------- engine process
@@ -787,7 +793,7 @@ def run_cell(args, prompt, budget, quant, libs):
             "telemetry": ("off: ORT_DISABLE_TELEMETRY=1 before init + disable_telemetry_events()" if args.telemetry == "off"
                           else "ON (comparison run: neither ORT_DISABLE_TELEMETRY nor disable_telemetry_events)"),
             "metricDefinitions": METRIC_DEFINITIONS, "firstTokenClock": "call to first text",
-            "threads": threads_condition(genai_config),
+            **threads_conditions(genai_config),
             "executionProvider": EPS[args.backend], "gpuAccelerator": gpu_accel,
             "providerOptions": genai_config["model"]["decoder"]["session_options"]["provider_options"],
             "ortLogging": "ORTGENAI_ORT_VERBOSE_LOGGING=1 (identity evidence; timing perturbed)" if args.ort_verbose else "engine default (ERROR)",
@@ -999,7 +1005,7 @@ def main():
                 print("  genai_config.json diff (both re-serialized with indent 4):")
                 print("\n".join(f"    {line}" for line in diff) if diff else "    (none)")
                 providers = config["model"]["decoder"]["session_options"]["provider_options"]
-                print(f"  engine reads: provider_options {json.dumps(providers)}; threads {threads_condition(config)}; "
+                print(f"  engine reads: provider_options {json.dumps(providers)}; threads {threads_conditions(config)}; "
                       f"past_present_share_buffer {config['search'].get('past_present_share_buffer')}")
             finally:
                 shutil.rmtree(stage, ignore_errors=True)

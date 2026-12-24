@@ -20,18 +20,24 @@ import io
 import json
 import os
 import pathlib
+import re
 import shutil
 import sys
+import subprocess
 import tempfile
 import unittest
+from unittest import mock
 from unittest.mock import patch
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import fastest_forms  # noqa: E402
 import build_summary  # noqa: E402
 import hide_windows_account  # noqa: E402
+import model_bits  # noqa: E402
+import record_conditions  # noqa: E402
 import render_dashboard  # noqa: E402
 import run_windows_matrix as rwm  # noqa: E402
+import session_check  # noqa: E402
 import validate_cells  # noqa: E402
 import windows_ssh_executor as ex  # noqa: E402
 
@@ -124,6 +130,15 @@ def console_of(launch: dict) -> str:
                         "adapterType=Integrated GPU")
 
 
+def model_of(launch: dict) -> list:
+    """The model file a launch names, as run_job.ps1 finds it in the launch's words."""
+    return re.findall(r"\{model:([^}]+)\}", " ".join(launch["args"]))
+
+
+def sha_of(name: str) -> str:
+    return hashlib.sha256(name.encode()).hexdigest()
+
+
 class Case(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory(prefix="windows-native-")
@@ -162,6 +177,7 @@ class Case(unittest.TestCase):
                     "engineQos": {"mode": "on", "state": "high"},
                     "gpuPreference": launch.get("gpuPreference"), "gpuCacheWrite": None, "gpuCachePurge": [],
                     "server": {"passes": launch["passes"], "why": "ok"} if launch.get("passes") else None,
+                    "runnerForm": 2, "modelSha256": {model: sha_of(model) for model in model_of(launch)},
                 }
                 if launch["tool"] == "litert" and "--backend=gpu" in launch["args"]:
                     meta["gpuCacheWrite"] = launch["stem"] not in caches
@@ -788,6 +804,152 @@ class Records(Case):
         self.assertEqual(n, 26)
 
 
+class Identity(Case):
+    """What a record says about the run and the model file behind its numbers (record_conditions.missing)."""
+
+    def refused(self, record: dict) -> tuple:
+        """(the findings, the notes) of the record check on one record."""
+        check = mock.Mock(spec=session_check.Check, found=[], said=[])
+        check.add.side_effect = lambda *words: check.found.append(words)
+        check.note.side_effect = check.said.append
+        session_check.Check.check_cell_conditions(check, "cell", [("r.jsonl", record)])
+        return check.found, check.said
+
+    def test_every_record_names_its_file_and_its_run(self):
+        *_, by_arm = self.records()
+        for arm, recs in by_arm.items():
+            for rec in recs:
+                name = LITERT_FILE if arm.startswith("litert") else GGUF
+                self.assertEqual((rec["model"]["sha256"], rec["provenance"]["modelShaSource"],
+                                  rec["provenance"]["runnerForm"]), (sha_of(name), "host", 2), arm)
+                # warm: the second iteration of one process; a llama-bench record is two processes, its tests say which
+                self.assertEqual((rec["conditions"].get("run"), rec["conditions"].get("runs")),
+                                 (2, 2) if arm.startswith("litert") else (None, None), arm)
+                self.assertEqual(record_conditions.missing(rec), [], arm)
+                self.assertEqual(self.refused(rec), ([], []), arm)
+
+    def test_a_missing_file_is_noted_for_both_forms_of_the_job(self):
+        def no_sha(launch, run, console, meta):
+            return console, {**meta, "modelSha256": {}}                  # the job could not read the file
+
+        def older(launch, run, console, meta):
+            return console, {k: v for k, v in meta.items() if k not in ("runnerForm", "modelSha256")}
+
+        for name, change, new in (("unread", no_sha, True), ("older", older, False)):
+            *_, by_arm = self.records(change=change, name=name)
+            for arm, recs in by_arm.items():
+                rec = recs[0]
+                self.assertEqual(("sha256" in rec["model"], "runnerForm" in rec["provenance"]), (False, new), (name, arm))
+                found, said = self.refused(rec)
+                self.assertEqual((len(found), len(said)), (0, 1), (name, arm))
+                self.assertIn("model.sha256", said[0])
+                self.assertNotIn("conditions.run)", said[0])
+        self.assertNotIn("conditions-missing", session_check.FAIL_RULES)
+
+    def test_the_record_check_reads_a_set_run_by_hand(self):
+        def no_sha(launch, run, console, meta):
+            return console, {**meta, "modelSha256": {}}
+
+        for name, change in (("whole", None), ("unread", no_sha)):
+            self.records(change=change, name=name)
+            run = subprocess.run([sys.executable, str(rwm.REPO / "scripts" / "session_check.py"), str(self.campaign)],
+                                 capture_output=True, text=True, timeout=200)
+            self.assertIn("hand run", run.stdout, run.stderr)
+            self.assertIn("HOLD 1", run.stdout)
+            self.assertIn("FAIL 0", run.stdout)
+
+    def test_the_job_writes_what_the_records_read(self):
+        script = (rwm.REPO / "windows" / "run_job.ps1").read_text(encoding="utf-8")
+        meta = script[script.index("Write-Json $metaPath"):]
+        meta = meta[:meta.index("})")]
+        self.assertRegex(meta, r"\brunnerForm\s*=\s*2\b")
+        self.assertRegex(meta, r"\bmodelSha256\s*=\s*\$modelSha\b")
+        self.assertIn("{ $modelSha = Get-ModelShas $Matches[1] }", script)
+        first = script.index("foreach ($model in @($job.models)) { $null = Get-ModelShas $model.name }")
+        self.assertLess(first, script.index("foreach ($step in (Get-RunOrder"))   # before the first run
+
+    def test_a_resumed_pair_keeps_the_highest_form_but_needs_both_hashes(self):
+        first = {"runnerForm": 2, "modelSha256": {GGUF: sha_of(GGUF)}}
+        for other, form in (({}, 2), ({"runnerForm": None}, 2), ({"runnerForm": "3"}, 3)):
+            for pair in ([first, other], [other, first]):
+                self.assertEqual(rwm.model_identity(pair, GGUF), ({}, {"runnerForm": form}))
+
+    def test_two_launches_that_read_different_files_name_none(self):
+        def swapped(launch, run, console, meta):
+            decode = launch["id"].endswith("-decode")
+            return console, {**meta, "modelSha256": {m: sha_of(m + "new") for m in model_of(launch)}} if decode else meta
+        *_, by_arm = self.records(change=swapped)
+        self.assertNotIn("sha256", by_arm["llama.cpp"][0]["model"])
+        self.assertIn("sha256", by_arm["litert-lm-cpu"][0]["model"])
+
+    def test_a_file_in_shards_is_one_hash_of_all(self):
+        parts = {f"m-{i:05d}-of-00002.gguf": sha_of(str(i)) for i in (1, 2)}
+        meta = {"runnerForm": 2, "modelSha256": parts}
+        named, told = rwm.model_identity([meta], "m-00001-of-00002.gguf")
+        self.assertEqual((named["sha256"], told), (model_bits.content_key(parts), {"runnerForm": 2, "modelShaSource": "host"}))
+        one = {"runnerForm": 2, "modelSha256": dict(list(parts.items())[:1])}
+        self.assertEqual(rwm.model_identity([one], "m-00001-of-00002.gguf"), ({}, {"runnerForm": 2}))
+
+
+@unittest.skipUnless(shutil.which("pwsh"), "no PowerShell here (the PC runs the job under Windows PowerShell 5.1)")
+class JobScriptHash(unittest.TestCase):
+    """run_job.ps1's own functions, taken from the script and run in PowerShell."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory(prefix="windows-job-")
+        self.addCleanup(tmp.cleanup)
+        self.tmp = pathlib.Path(tmp.name)
+        self.script = (rwm.REPO / "windows" / "run_job.ps1").read_text(encoding="utf-8")
+
+    def powershell(self, text: str) -> list:
+        path = self.tmp / "t.ps1"
+        path.write_text(text, encoding="utf-8")
+        run = subprocess.run(["pwsh", "-NoProfile", "-NonInteractive", "-File", str(path)], capture_output=True, text=True,
+                             timeout=200, env={**os.environ, "DOTNET_SYSTEM_GLOBALIZATION_INVARIANT": "1"})
+        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+        return run.stdout.splitlines()
+
+    def test_the_script_parses_and_reads_a_file_once(self):
+        job = rwm.REPO / "windows" / "run_job.ps1"
+        self.assertEqual(self.powershell(f"$e = $null; $null = [System.Management.Automation.Language.Parser]::ParseFile("
+                                         f"'{job}', [ref]$null, [ref]$e); $e.Count"), ["0"])
+        functions = "\n".join(re.search(rf"^function {name}\b.*?^}}$", self.script, re.M | re.S)[0]
+                              for name in ("Write-Utf8", "Write-Json", "Get-ModelSha", "Get-ModelShas"))
+        models = self.tmp / "models"
+        models.mkdir()
+        for name, data in (("a.bin", b"one"), ("m-00001-of-00002.gguf", b"first"), ("m-00002-of-00002.gguf", b"second")):
+            (models / name).write_bytes(data)
+        head = (f"$ErrorActionPreference = 'Stop'; $ModelDir = '{models}'; $ModelShas = @{{}}\n"
+                "function Say([string]$Text) { Write-Output \"SAID $Text\" | Out-Host }\n" + functions + "\n")
+        ask = "(Get-ModelShas 'a.bin') | ConvertTo-Json -Compress\n"
+        sha = lambda data: hashlib.sha256(data).hexdigest()
+
+        said = self.powershell(head + ask + ask)
+        self.assertEqual(said[-2:], [json.dumps({"a.bin": sha(b"one")}, separators=(",", ":"))] * 2)
+        self.assertEqual(len([line for line in said if line.startswith("SAID read the sha256")]), 1, said)
+        kept = json.loads((models / "a.bin.sha256.json").read_text(encoding="utf-8"))
+        self.assertEqual((kept["bytes"], kept["sha256"]), (3, sha(b"one")))
+
+        # a new job: the hash beside the file is taken while its size and time of writing are those it was read at
+        written = os.stat(models / "a.bin").st_mtime_ns
+        (models / "a.bin").write_bytes(b"two")
+        os.utime(models / "a.bin", ns=(written, written))
+        said = self.powershell(head + ask)
+        self.assertEqual(said, [json.dumps({"a.bin": sha(b"one")}, separators=(",", ":"))])
+        os.utime(models / "a.bin", ns=(written + 10**9, written + 10**9))
+        said = self.powershell(head + ask)
+        self.assertEqual(said[-1], json.dumps({"a.bin": sha(b"two")}, separators=(",", ":")), said)
+        (models / "a.bin.sha256.json").write_text("not json", encoding="utf-8")
+        self.assertEqual(self.powershell(head + ask)[-1], said[-1])
+
+        said = self.powershell(head + "(Get-ModelShas 'm-00001-of-00002.gguf') | ConvertTo-Json -Compress\n"
+                                      "(Get-ModelShas 'gone.bin') | ConvertTo-Json -Compress\n")
+        self.assertIn(json.dumps({"m-00001-of-00002.gguf": sha(b"first"), "m-00002-of-00002.gguf": sha(b"second")},
+                                 separators=(",", ":")), said)
+        self.assertEqual(said[-1], "{}", said)
+        self.assertTrue([line for line in said if line.startswith("SAID no sha256 of gone.bin")], said)
+
+
 class TextRows(Case):
     """A llama.cpp text row (2026-12-23): one llama-server answers the same request twice and the second pass counts."""
     CUDA_LOG = ("0.00.100.000 I llama_prepare_model_devices: using device CUDA0 (NVIDIA GeForce RTX 5080 Laptop GPU) (0000:01:00.0)\n"
@@ -827,6 +989,13 @@ class TextRows(Case):
             clean, total = rwm.write_records(plan, self.tmp / "raw" / name, "inv", pins=self.pins, litert_pins=LITERT_PINS)
         path = self.tmp / "raw" / name / "llama.cpp-cuda_unsloth_Qwen3-0.6B-GGUF_short-chat.jsonl"
         return clean, total, [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+
+    def test_a_text_record_counts_its_passes_as_runs(self):
+        answers = [self.answer(400.0, 50.0), self.answer(900.0, 60.0, cached=18)]
+        *_, records = self.text_records(self.text_plan(runs=1), [self.console(answers)], "text")
+        self.assertEqual([(r["conditions"]["run"], r["conditions"]["runs"], r["model"]["sha256"]) for r in records],
+                         [(1, 2, sha_of(GGUF)), (2, 2, sha_of(GGUF))])
+        self.assertEqual([record_conditions.missing(r) for r in records], [[], []])
 
     def test_the_command_line_is_llama_clis_with_the_prompt_in_the_request(self):
         launch, = self.text_plan().job["launches"]

@@ -67,7 +67,7 @@ sys.path.insert(0, os.path.join(ROOT, "android", "bench"))
 sys.path.insert(0, os.path.join(ROOT, "android", "ddp"))
 from build_summary import (TEXT_SCREEN, TEXT_SCREEN_SCHEMA, as_csv_row, cell_key_of, context_tokens_of,  # noqa: E402
                            cpu_cap_drop_of, device_row, mark_first_ever_launches, platform_of, prompt_version_of)
-from bench_common import logical_model  # noqa: E402
+from bench_common import logical_model, plain_arm  # noqa: E402
 from parsers import llama_cpu_part_unsaid, llama_launch_parts, llama_looks, llama_part_elsewhere  # noqa: E402
 from dashboard_job import anchor_cells, beside_cell_of, is_beside_capture, load_cells, session_stats  # noqa: E402
 from parsers import GPU_ACCELERATOR_PREBUILT, builds_weight_cache, litert_gpu_accelerator, text_integrity  # noqa: E402
@@ -79,6 +79,7 @@ import measured_files  # noqa: E402
 import not_run  # noqa: E402
 import prompt_clock  # noqa: E402
 import record_truth  # noqa: E402
+import record_conditions  # noqa: E402
 import run_flags  # noqa: E402
 from scrub import scrub_text  # noqa: E402
 from regression_watch import DEFINITIONS, headline, load_definitions  # noqa: E402
@@ -625,7 +626,7 @@ def registry_pin(platform, runtime, pins, lock, day=None):
     since day on and its previous.tag before it (llama_before); Android, android_pins from that
     since day on and previous.tag before it. MLX: the Mac's and the iPhones' arms.mlx-swift-lm.mac /
     .ios revision when that block applies, else arms.mlx-swift-lm.revision."""
-    arms = (lock or {}).get("arms") or {}
+    arms, runtime = (lock or {}).get("arms") or {}, plain_arm(runtime)
     if platform == "android":
         ap = (pins or {}).get("android_pins") or {}
         if runtime in ("llama.cpp-npu", "llama.cpp-gpu", "litert-lm-npu"):
@@ -1007,6 +1008,13 @@ class Check:
             # comparison run by hand enters the summary as a stored report, and without the sidecar
             # its text-fail runs would pool into a number on the page)
             self.check_text_only(recs)
+            # the Windows sets are run by hand, and their runner writes the conditions itself: the same rule as in a job
+            cells = collections.defaultdict(list)
+            for p, r in recs:
+                if record_conditions.is_windows(r):
+                    cells[f"{r.get('runtime')} {(r.get('model') or {}).get('id')} {r.get('task')}"].append((p, r))
+            for cell, items in cells.items():
+                self.check_cell_conditions(cell, items)
             self.screen_out()
         self.ledger_row = self.find_ledger()
         self.apply_allow_list()
@@ -1117,7 +1125,7 @@ class Check:
         for row in rows:
             name, phone = os.path.basename(row.get("campaign") or ""), page["stand_in"].get(row.get("device"))
             if (admitted.get(name, True) and (page["page_campaigns_contain"] in name or row.get("platform") == "windows")
-                    and (not phone or row["runtime"] in CPU_CAP_EXEMPT_ARMS)):
+                    and (not phone or plain_arm(row["runtime"]) in CPU_CAP_EXEMPT_ARMS)):
                 yield dict(row, device=phone) if phone else row
 
     def check_stopped(self):
@@ -1398,6 +1406,7 @@ class Check:
             self.check_cell_prefill(cell, items, when)
             if plat in ("mac", "ios"):
                 self.check_cell_moved(cell, items, when)
+            self.check_cell_conditions(cell, items)
             if plat == "android" and sha_fix:
                 late = [r for _, r in items if (parse_time(r.get("timestamp")) or sha_fix) >= sha_fix
                         and (r.get("provenance") or {}).get("modelShaSource") != "device"]
@@ -1727,7 +1736,7 @@ class Check:
         record without the field (written before 2026-11-03) is read from its raw log with the same
         parser (parsers.litert_gpu_accelerator); no log reads unknown. One finding per cell: the runs
         off, their values and the first line read for the first value off (none: no line in the log)."""
-        if plat != "android" or rt not in GPU_ACCELERATOR_ARMS:
+        if plat != "android" or plain_arm(rt) not in GPU_ACCELERATOR_ARMS:
             return
         items = self.without_crashed(items)
         values, lines, from_log = collections.Counter(), {}, 0
@@ -1893,12 +1902,16 @@ class Check:
         the summary reads them: build_summary.device_row, as_csv_row) is more than PREFILL_DROP_PCT below the same
         cell's in an earlier admitted sitting of the committed summary (earlier_prefill): same device, arm, model
         id, model sha256 (read from that set of runs' records), task, context, prompt version and counted pass,
-        another set of runs. LiteRT-LM arms only (PREFILL_DROP_ARM_PREFIX). A record without model.sha256 (the Mac and
-        iPhone runners record none) and a cell without such a sitting (a new file, a first sitting, a new
+        another set of runs. LiteRT-LM arms only (PREFILL_DROP_ARM_PREFIX), excluding the Mac and iPhone app runners.
+        A record without model.sha256 and a cell without such a sitting (a new file, a first sitting, a new
         prompt version) are not compared. One fall per cell; check_release_prefill says which are findings."""
         groups = collections.defaultdict(list)
         for p, r in items:
             if not (r.get("runtime") or "").startswith(PREFILL_DROP_ARM_PREFIX):
+                continue
+            # The separate Mac NPU runner already supplied hashes before the app changed.
+            platform = platform_of(r)
+            if platform == "ios" or (platform == "mac" and r["runtime"] != "litert-lm-npu"):
                 continue
             row = device_row(p, r, self.ctx["screens"], campaign=f"results/raw/{self.name}")
             if row is not None:
@@ -2146,7 +2159,7 @@ class Check:
         protocol cell read 25.9 tok/s decode on v0.16.0 and 44-47 on 0.18-era builds, same phone and
         file). One finding per platform and arm; a stamp that is no release tag is a note. An older
         release a cells row names (beside=) is a row of its own, on the page under its release only."""
-        arms = [(plat, rt, c) for (plat, rt), c in sorted(stamps.items()) if rt in LITERT_RUNTIMES
+        arms = [(plat, rt, c) for (plat, rt), c in sorted(stamps.items()) if plain_arm(rt) in LITERT_RUNTIMES
                 and not registry_pin(plat, rt, pins, lock, day)[1].startswith("side build")]
         if not arms:
             return
@@ -2167,6 +2180,19 @@ class Check:
                                       f"platform's pin names on {day or 'the sitting day'}: {tag} "
                                       f"({'; '.join(sources)}; registry at {where}): an older "
                                       f"release's cell is no number of the page")
+
+    def check_cell_conditions(self, cell, items):
+        """Note missing conditions for a later comparison. They do not invalidate the measurement."""
+        for new in (True, False):
+            lacks = [words for _, r in items if record_conditions.new_form(r) == new and (words := record_conditions.missing(r))]
+            if not lacks:
+                continue
+            words = "; ".join(dict.fromkeys(word for words in lacks for word in words))
+            said = f"{cell}: {len(lacks)} of {len(items)} records do not say {words}"
+            suffix = "" if new else ": an older form of the runner wrote them"
+            self.note(f"conditions: {said}{suffix}")
+        if bare := sum(map(record_conditions.no_hash, (r for _, r in items))):
+            self.note(f"conditions: {cell}: {bare} of {len(items)} records name no model file: {record_conditions.NO_HASH}")
 
     def check_cell_protocol(self, cell, items, rt, task):
         """protocol-off: a LiteRT-LM headline cell off the protocol (methodology/

@@ -209,7 +209,7 @@ def first_jobs(ctx, jobs):
     lines = [group[0]["row"] for group in jobs]         # one job of that list is one model
     pinned = {release.label_of(line): that_run(group, beside=False) for line, group in zip(lines, jobs)}
     dollars = {model: job(model, runs)["minutes"] * ctx.cloud.price for model, runs in pinned.items() if runs}
-    lines, later = release.first_models(lines, ctx.settings["models"])
+    lines, later = release.first_models(lines, settings.models_of(ctx.settings, ctx.device))
     lines, more = release.first_models(lines, release.affordable(lines, dollars, ctx.cloud.limit, ctx.phones))
     return jobs[:len(lines)], later, {model: pinned[model] for model in more}
 

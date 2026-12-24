@@ -19,6 +19,8 @@ Behind = collections.namedtuple("Behind", "times platform task metric ours their
 
 SYSTEMS = {"Android": "android", "Linux": "linux", "macOS": "mac", "iOS": "ios"}      # as a record names it -> as a report does
 
+BY_HAND = {"mac": "a Mac", "ios": "an iPhone"}        # where no command of ours looks for the reason yet
+
 _heard = None     # [Behind, ...] of the report that is being made, None outside of one
 
 
@@ -78,6 +80,16 @@ def place(directory, behind):
     return None
 
 
+def by_hand(behind):
+    """For a comparison without a place that `profile` can run: the furthest one on a Mac or an iPhone, and what to do there. None without one."""
+    for b in behind:
+        if b.platform in BY_HAND:
+            return (f"LiteRT-LM is {'furthest ' if b is behind[0] else ''}behind at {DOING[b.metric]} in {b.task}: the number of {b.theirs} is {b.said} "
+                    f"times as high. `./bench profile` does not run on {BY_HAND[b.platform]} yet; to see where the time goes, attach Instruments by "
+                    "hand, as skills/profile-litert-lm-system/SKILL.md says.")
+    return None
+
+
 def closes(report):
     """For the function that prints a comparison's tables, its folder first: the line stands under them. What the report ends with
     (compare_screen.ending) comes after it and stays the last line."""
@@ -91,6 +103,8 @@ def closes(report):
             words, record, beside = found
             print(f"\n{words} Where the time goes{', in both' if beside else ''}:\n  "
                   + _why_slow("rows").command(record, *(word for name in beside for word in ("--beside", name))))
+        elif words := by_hand(behind):
+            print(f"\n{words}")
         return result
     return told
 

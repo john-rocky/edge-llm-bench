@@ -97,11 +97,14 @@ def ask_litert(path: Path, a) -> tuple[str, list[dict]]:
                     sampler_config=litert_lm.SamplerConfig(top_k=1, temperature=0.0),
                     thinking_config=litert_lm.ThinkingConfig(enable_thinking=False)) as c:
                 text = thought = ""
+                began = time.monotonic()
                 for part in c.send_message_stream(q, max_output_tokens=LIMIT):
                     text += "".join(x.get("text", "") for x in part.get("content", []) if x.get("type") == "text")
                     thought += "".join((part.get("channels") or {}).values())  # a thought the engine keeps out of the text
+                seconds = time.monotonic() - began
                 tokens = reply_tokens(c)
-                out.append({"text": text, "full": tokens >= LIMIT, "tokens": tokens, **({"thought": thought} if thought else {})})
+                out.append({"text": text, "full": tokens >= LIMIT, "tokens": tokens, "seconds": round(seconds, 3),
+                            **({"thought": thought} if thought else {})})
     return "litert-lm " + importlib.metadata.version("litert-lm-api"), out
 
 
@@ -132,9 +135,12 @@ def ask_llama(path: Path, a) -> tuple[str, list[dict]]:
                     "chat_template_kwargs": {"enable_thinking": False}}
             req = urllib.request.Request(f"http://127.0.0.1:{port}/v1/chat/completions", json.dumps(body).encode(),
                                          {"Content-Type": "application/json"})
+            began = time.monotonic()
             with urllib.request.urlopen(req, timeout=1800) as r:
-                choice = json.load(r)["choices"][0]
-            out.append({"text": choice["message"].get("content") or "", "full": choice["finish_reason"] == "length"})
+                said = json.load(r)
+            choice = said["choices"][0]
+            out.append({"text": choice["message"].get("content") or "", "full": choice["finish_reason"] == "length",
+                        "tokens": said["usage"]["completion_tokens"], "seconds": round(time.monotonic() - began, 3)})
         return f"llama.cpp {version}", out
     finally:
         p.terminate()
@@ -259,6 +265,15 @@ def unreadable(record: dict, answer: dict, want: str) -> bool:
                 or cell_gate.degenerate(said, LOOP_RATIO))
 
 
+def speed(record: dict) -> float | None:
+    """Reply tokens a second over the questions, the reading of each question included; None for a record that kept no times. It is
+    good for one thing: two files that one machine asked the same questions. The first question stays out, for some of what an engine
+    does only once falls into it."""
+    got = (record.get("answers") or [])[1:]
+    seconds = sum(x.get("seconds") or 0 for x in got)
+    return round(sum(x["tokens"] for x in got) / seconds, 1) if seconds and all("seconds" in x and "tokens" in x for x in got) else None
+
+
 def usable(record: dict) -> bool:
     """A file whose answers can be read: every question was asked and got an answer that ends, holds no loop and is not empty,
     and at least half are right (a file that breaks its weights answers none). A small model's wrong answer is a fact about
@@ -295,7 +310,7 @@ def main() -> int:
     try:
         record["engine"], answers = ask(a.path, a)
         record["answers"] = [{"question": q, "expects": want, "text": r["text"], "hit_the_limit": r["full"],
-                              "right": judge(r["text"], want), **{k: r[k] for k in ("tokens", "thought") if k in r},
+                              "right": judge(r["text"], want), **{k: r[k] for k in ("tokens", "seconds", "thought") if k in r},
                               **({"marks_removed": True} if unmarked(r["text"]) != r["text"] else {})}
                              for (q, want), r in zip(QUESTIONS, answers)]
     except Exception as e:  # a file that does not load is a result, kept like any other

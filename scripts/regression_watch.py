@@ -62,9 +62,12 @@ State files under --state-dir:
                         had come back since (fell_again). A drop between two model files says nothing
                         of the versions: its retake runs both on the new file, side by side ("pair"),
                         and ./bench digest judges them, for a row with beside= is in no series here.
-                        Where that cannot run, the note names the command to start by hand.
+                        It waits while the older build is not on this computer. Where no pair can
+                        run, the note names the command to start by hand.
                         scripts/dashboard_job.py runs pending retakes as one
                         sitting before its weekly set (retake_cells_text) and marks them done.
+                        One whose sitting the post step held, or that brought no number to decide
+                        by, is pending again and runs once more, then no more (measure_again).
   bisect-requests.json  a retake sitting's point still below the original comparison's previous
                         point by more than 5% and any saved spread, on another engine label than that
                         point's and on the same model file (the two points' records' model.sha256;
@@ -884,19 +887,26 @@ def row_gone(root, e):
     return None if (e.get("row") or "").split("#", 1)[0].strip() in rows else f"its row is no longer in {rel}"
 
 
-def pending_retakes(state_dir, key, now=None, write=True, root=None, gone=None):
+def waits(e, due=None):
+    """Is `due` (now, without it) too early for this retake? The second night of a pair is another one than the first (second_night)."""
+    due = due or datetime.datetime.now()
+    return (parse_now(e.get("not_before")) or due) > due
+
+
+def pending_retakes(state_dir, key, now=None, write=True, root=None, gone=None, due=None):
     """The device's pending retakes, oldest first. A pending one older than RETAKE_MAX_AGE_DAYS is
     marked expired (when `write`): the weekly set has re-measured the cell by then. With `root`, one
     whose row has left its cells file is marked superseded (row_gone; `gone` collects (id, why)): a
-    retake of the old row would measure a cell the page no longer shows."""
+    retake of the old row would measure a cell the page no longer shows. `due`: when the session begins that
+    could take them, for who plans it earlier; one that has to wait longer than that stays out and pending (waits)."""
     now = now or datetime.datetime.now()
     with state_lock(state_dir):
         entries = load_state(state_dir, RETAKES)
         out, changed = [], False
         for e in entries:
-            if e.get("device") != key or e.get("status") != "pending":
+            if e.get("device") != key or e.get("status") != "pending" or waits(e, due or now):
                 continue
-            made = parse_now(e.get("created"))
+            made = parse_now(e.get("not_before") or e.get("created"))
             if made and (now - made).days >= RETAKE_MAX_AGE_DAYS:
                 e.update(status="expired", ended=now_text(now))
                 changed = True
@@ -915,14 +925,14 @@ def pending_retakes(state_dir, key, now=None, write=True, root=None, gone=None):
 
 
 def pending_counts(state_dir, root=None):
-    """device key -> pending retakes (auto's choice reads it); with `root`, none whose row has left its
-    cells file (the device's retake sitting would mark it superseded and run nothing)."""
+    """device key -> pending retakes (auto's choice reads it); with `root`, none that the device's retake sitting would not
+    run: its row has left its cells file (superseded), or the older build of its pair is not on this computer."""
     try:
         entries = load_state(state_dir, RETAKES)
     except Config:
         return {}
-    return dict(collections.Counter(e.get("device") for e in entries if e.get("status") == "pending"
-                                    and not (root and row_gone(root, e))))
+    return dict(collections.Counter(e.get("device") for e in entries if e.get("status") == "pending" and not waits(e)
+                                    and not (root and (row_gone(root, e) or missing_build(root, e)))))
 
 
 def cell_key_of(line):
@@ -950,10 +960,21 @@ def pair_row(root, row, older):
     return " ".join([*words, f"engine-build={label}", f"beside={older}"]), ""
 
 
-def pair_here(root, e):
-    """Is the older build of a pair on this computer? A row that cannot run would leave its whole session one record short."""
-    label = parse_line(e["pair"]["row"])[4]["engine-build"]
-    return os.path.isdir(os.path.join(os.environ.get("BENCH_ANDROID_BIN_DIR") or os.path.join(root, "android", "bin"), label))
+def builds_folder(root):
+    return os.environ.get("BENCH_ANDROID_BIN_DIR") or os.path.join(root, "android", "bin")
+
+
+def missing_build(root, e):
+    """The older build of a pair where this computer does not have it, else "". Its row cannot run then, and would leave its whole session
+    one record short, so the pair waits; the evening step takes it along and gets the build (dashboard_job.night_runs)."""
+    label = parse_line(e["pair"]["row"])[4]["engine-build"] if e.get("pair") else ""
+    return label if label and not os.path.isdir(os.path.join(builds_folder(root), label)) else ""
+
+
+def get_build(root, label):
+    """The command with which a person gets a build that is not here, or where it says how to make one that is not published."""
+    from side_build_fetch import how_to_get
+    return how_to_get("litert-lm", label, builds_folder(root)) or "android/README.md says how to build it"
 
 
 def retake_slug(entries):
@@ -965,7 +986,7 @@ def retake_cells_text(root, anchors_rel, platform_token, entries):
     anchors file byte for byte (the payload re-judges its own anchor rows), then each retake's row
     byte for byte. A retake row that is the same cell as an anchor row (validate_cells refuses a
     cell twice in one file) takes that anchor row's place; an identical row is written once. A retake
-    with a "pair" has a second row, the older version beside it, where that build is on this computer."""
+    with a "pair" has a second row, the older version beside it."""
     with open(os.path.join(root, anchors_rel)) as fh:
         raw = [ln.rstrip("\n") for ln in fh]
     anchors = [ln for ln in raw if ln.split("#", 1)[0].strip()
@@ -985,9 +1006,7 @@ def retake_cells_text(root, anchors_rel, platform_token, entries):
         else:
             take.append(e["row"])
         taken.add(k)
-        if e.get("pair") and not pair_here(root, e):
-            notes.append(f"# {e['id']}: without the older version beside it: its build is not on this computer")
-        elif e.get("pair") and e["pair"]["row"] not in take:
+        if e.get("pair") and e["pair"]["row"] not in take:
             take.append(e["pair"]["row"])
     head = ["# generated by scripts/dashboard_job.py: a retake sitting of the autopilot "
             "(docs/dashboard-autopilot-v1.md section 8); not a committed matrix",
@@ -1030,6 +1049,43 @@ def finish_retakes(state_dir, ids, code, reason, campaign, cells_file=None, suff
                   >= RETAKE_MAX_ATTEMPTS):
                 e.update(status="abandoned", ended=now_text(now))
         save_state(state_dir, RETAKES, entries)
+
+
+def measure_again(e, payload, why, now=None):
+    """A retake whose session (`payload`, its folder's name) ended well and gave nothing to decide by, because of `why`: pending again, or
+    abandoned once RETAKE_MAX_ATTEMPTS sessions have run. The same entry goes on, so the drop is not queued a second time. -> the words for
+    the note, "" where another session of it has the word now (a post can look at one sitting twice)."""
+    if e.get("status") != "done" or os.path.basename(e.get("retake_campaign") or "") != payload:
+        return ""
+    tries = [a for a in e.get("attempts") or [] if a.get("exit") != RETAKE_BUSY_EXIT]
+    if tries:       # none where the job ended before it could note its session
+        tries[-1]["reason"] = why       # the morning report tells the last one of a retake that was given up
+    if len(tries) >= RETAKE_MAX_ATTEMPTS:
+        e.update(status="abandoned", ended=now_text(now))
+        return f"given up after {len(tries)} sessions"
+    e["status"] = "pending"
+    return AGAIN_NEXT
+
+
+def judged_since(e):
+    """Were the numbers of a retake's last session read already? Its next session (finish_retakes) has to be read again."""
+    return bool(e.get("judged_at")) and e["judged_at"] >= (e.get("ended") or "")
+
+
+def held_retakes(state_dir, names, why, now=None):
+    """The post step holds the sitting of these folders, so nobody reads its numbers: its retakes are measured again -> the notes. A retake
+    that was judged since its session ended stays as it is."""
+    out = []
+    with state_lock(state_dir):
+        entries = load_state(state_dir, RETAKES)
+        for e in entries:
+            payload = os.path.basename(e.get("retake_campaign") or "")
+            words = measure_again(e, payload, why, now) if payload in names and not judged_since(e) else ""
+            if words:
+                out.append(f"retake {e['id']}: {why}, {words}")
+        if out:
+            save_state(state_dir, RETAKES, entries)
+    return out
 
 
 def profile_plan(platform, entries):
@@ -1200,9 +1256,9 @@ def judge(entry, s, retake_name, cfg, root=None):
         if s is None:
             row["why"] = "the cells files define this cell no more (its row changed after the retake was queued)"
         elif p is None:
-            row["why"] = "the retake sitting left no point of this cell"
+            row.update(why="the retake sitting left no point of this cell", empty=True)
         elif v is None:
-            row["why"] = f"the retake has no {VERDICT_WORD[key]} value ({p['status'].split(':', 1)[0]})"
+            row.update(why=f"the retake has no {VERDICT_WORD[key]} value ({p['status'].split(':', 1)[0]})", empty=True)
         elif pv is None:
             row["why"] = f"the previous point {m['prev_campaign']} has no value"
         elif p["prompt"] != prev["prompt"]:
@@ -1314,6 +1370,9 @@ def fell_again(x, s, retakes, better):
     return None
 
 
+BY_HAND = "started by hand: "
+
+
 def by_hand(entry, older, newer, metrics):
     """The command with which a person has two versions measured in turns on the file of a row, or ""."""
     metric = next((m for m in metrics if m in BISECT_VERDICTS), None)
@@ -1321,15 +1380,15 @@ def by_hand(entry, older, newer, metrics):
     if (entry["platform"] != "android" or not metric or not (bisect_ref(older) and bisect_ref(newer)) or opts.get("backend") == "npu"
             or any(opts.get(k) for k in PROBE_REFUSED_OPTS)):
         return ""
-    return (f"started by hand: ./bench bisect {entry['cells_file']}:{entry['line']} --good {older} --bad {newer} "
+    return (f"{BY_HAND}./bench bisect {entry['cells_file']}:{entry['line']} --good {older} --bad {newer} "
             f"--metric {VERDICT_WORD[metric]} --route adb:{entry['device']}")
 
 
 WHERE_PAIR = "the answer stands in ./bench digest and on the history page, as measured side by side, and in no series of the dashboard page"
 
 
-def judge_pair(e, s, payload, ask):
-    """What ./bench digest says of the two versions of a pair, in e["judged"] -> its note."""
+def judge_pair(e, s, payload, ask, now=None):
+    """What ./bench digest says of the two versions of a pair, in e["judged"] -> its note. Without a number of one of them it is measured again."""
     older, newer = e["pair"]["older"], e["engine"]
     point = next((p for p in s["points"] if p["campaign"] == payload), None) if s else None
     found = []
@@ -1341,10 +1400,86 @@ def judge_pair(e, s, payload, ask):
     e["judged"] = found
     hand = by_hand(e, older, newer, [m["metric"] for m in e["metrics"]])
     if not found:
-        return f"retake {e['id']}: no pair of {older} and {newer} on one file came of it" + (f", {hand}" if hand else "")
+        left = newer if all(regression_value(point, m["metric"]) is None for m in e["metrics"]) else older
+        why = f"{left} left no number in its session" if ask else "./bench digest gave no answer"
+        again = measure_again(e, payload, why, now) if ask else ""
+        return (f"retake {e['id']}: no pair of {older} and {newer} on one file came of it: {why}" + (f", {again}" if again else "")
+                + (f", {hand}" if hand else ""))
     more = f", {hand}" if hand and any(f["said"]["worse"] or f["said"]["word"] == "not decided yet" for f in found) else ""
     return (f"retake {e['id']}: {newer} beside {older} on one file: " + ", ".join(f"{VERDICT_WORD[f['metric']]} {f['said']['words']}" for f in found)
             + f" (./bench digest, measured side by side){more}")
+
+
+PLAIN = {"decode_tps": "reply speed", "prefill_tps": "prompt speed", "mem_peak_mb": "memory"}
+
+
+PAIR_CLEARED = datetime.timedelta(days=2)       # how long a pair without a change is told: whoever heard of the fall hears its end, and has nothing to do
+PAIR_NIGHTS = 2         # nights of a pair at most: what one night leaves open a second one can decide, and then the answer stands
+NIGHT_APART = datetime.timedelta(hours=12)      # two sessions nearer than this are one night (changed.nights)
+
+
+def second_night(e, payload, now=None):
+    """A judged pair that ./bench digest leaves open runs once more, on another night -> the words for the note, "" where its answer stands.
+    A session that gave an answer is no failed attempt: it moves with its attempts into e["pair"]["nights"], so the next night has all of
+    its tries. The same session looked at twice counts once."""
+    if not any(f["said"]["word"] == "not decided yet" for f in e["judged"]):
+        return ""
+    now, nights = now or datetime.datetime.now(), e["pair"].setdefault("nights", [])
+    if payload not in [n["session"] for n in nights]:
+        nights.append({"session": payload, "at": now_text(now), "judged": e["judged"], "attempts": e.pop("attempts", [])})
+        e["not_before"] = now_text((parse_now(e.get("ended")) or now) + NIGHT_APART)      # its end: a sitting can be judged by hand hours later
+    if len(nights) >= PAIR_NIGHTS or os.path.basename(e.get("retake_campaign") or payload) != payload:      # the second one has run already
+        return ""
+    e["status"] = "pending"
+    return "measured once more on another night"
+
+
+def pair_words(found):
+    """The answer of a pair in plain words: 'reply speed slower than with v1.4.0, needs more memory than with v1.4.0'."""
+    return ", ".join(("needs" if f["said"]["words"].startswith(("more memory", "less memory")) else PLAIN[f["metric"]]) + f" {f['said']['words']}" for f in found)
+
+
+def moved_words(metrics):
+    """'the 29 % fall in prompt speed and the 8 % rise in memory': what stood between the two model files before the pair ran."""
+    return " and ".join(f"the {abs(m['value'] / m['prev_value'] - 1) * 100:.0f} % {'fall' if m['value'] < m['prev_value'] else 'rise'} in {PLAIN[m['metric']]}" for m in metrics)
+
+
+def open_pairs(entries, root, now=None):
+    """The pairs of versions among `entries` (retakes.json) that wait for their session, those that found the newer version worse, or nothing
+    yet, in the last RETAKE_MAX_AGE_DAYS, and for PAIR_CLEARED those that did not find it worse -> [{"id", "words", "command", "then"}], for who reads ./bench digest or the morning report. "command"
+    is for a person, those that have one come first; without one nobody has to do anything: the next session runs the pair."""
+    now, out = now or datetime.datetime.now(), []
+    for e in entries:
+        if not e.get("pair"):
+            continue
+        older, newer, command, then = e["pair"]["older"], e["engine"], "", ""
+        where = f"{e['model']} on the {e['display']}, {e['backend']} ({TASK_LABEL.get(e['task'], e['task'])}): LiteRT-LM"
+        found, since_judged = e.get("judged") or [], now - (parse_now(e.get("judged_at")) or now)
+        said = pair_words(found)
+        if e.get("status") == "pending":
+            label, since = missing_build(root, e), parse_now(e.get("created")) or now
+            fell = " and ".join(f"{PLAIN[m['metric']]} {'fell' if m['value'] < m['prev_value'] else 'rose'} by {abs(m['value'] / m['prev_value'] - 1) * 100:.0f} %"
+                                for m in e["metrics"])
+            when = "once more, on another night" if e["pair"].get("nights") else "in its next session"
+            words = (f"{where} {older} and {newer} run side by side on one model file {when}" + (f", so far: {said}" if said else
+                     f"; {fell} between them, and the model file was another one"))
+            if label:
+                words += f". The build {label} is not on this computer; the evening step fetches it"
+                if now - since >= datetime.timedelta(days=1):       # an evening went by
+                    words, command, then = f"{words}, and did not", get_build(root, label), "the pair runs in the next session of that phone"
+        elif e.get("status") == "done" and any(f["said"]["worse"] or f["said"]["word"] == "not decided yet" for f in found) \
+                and since_judged < datetime.timedelta(days=RETAKE_MAX_AGE_DAYS):
+            words = f"{where} {newer} beside {older} on one model file: {said}"
+            command = by_hand(e, older, newer, [m["metric"] for m in e["metrics"]]).removeprefix(BY_HAND)
+            then = "it looks for the change behind it: first it says its plan and the minutes, then it takes the phone; with --dry-run it says them only"
+        elif e.get("status") == "done" and found and since_judged < PAIR_CLEARED and not any(f["said"]["worse"] or f["said"]["word"] == "not decided yet" for f in found):
+            before = [m for m in e["metrics"] if m["metric"] in [f["metric"] for f in found]]
+            words = (f"{where} {newer} beside {older} on one model file: {said}; {moved_words(before)} between the two model files "
+                     f"{'does' if len(before) == 1 else 'do'} not come from the version")
+        else:
+            continue
+        out.append({"id": e["id"], "words": words, "command": command, "then": then})
+    return sorted(out, key=lambda x: not x["command"])
 
 
 def day_words(captured):
@@ -1394,10 +1529,16 @@ def respond(doc, sitting, root, state_dir, cfg, now=None, dry=False, device=None
             if not retake_ids and reds:
                 out["notes"].append(f"{len(reds)} drops in a retake sitting without a queued retake (by hand): logged")
             for e in targets:
+                last = os.path.basename(e.get("retake_campaign") or "")
+                if last not in ("", payload) and judged_since(e):       # this sitting was held, and is posted after its second one
+                    out["notes"].append(f"retake {e['id']}: its later session {last} is judged already, this one changes nothing")
+                    continue
                 s = by_key.get(tuple(e["series"]))
                 if e.get("pair"):
-                    out["notes"].append(judge_pair(e, s, payload, ask))
-                    e.update(result="pair", judged_at=now_text(now))
+                    out["notes"].append(judge_pair(e, s, payload, ask, now))
+                    e.update(result="pair", judged_at=now_text(now), **({"status": "done"} if e["judged"] else {}))
+                    if again := second_night(e, payload, now):
+                        out["notes"][-1] += f", {again}"
                     out["judged"].append({"id": e["id"], "result": "pair", "metrics": e["judged"]})
                     continue
                 result, judged = judge(e, s, payload, cfg, root=root)
@@ -1408,8 +1549,12 @@ def respond(doc, sitting, root, state_dir, cfg, now=None, dry=False, device=None
                     if "pct" in r and ask:
                         r["said"] = ask(s, payload, r["engine"], r["metric"], r["value"], r["prev_engine"])
                 text = ", ".join(drop_words(r) if "pct" in r else f"{VERDICT_WORD[r['metric']]}: {r['why']}" for r in judged)
+                empty = [f"{VERDICT_WORD[r['metric']]}: {r['why']}" for r in judged if r.get("empty")] if result == "unjudged" else []
+                again = measure_again(e, payload, ", ".join(empty), now) if empty else ""
+                if not empty:       # judged now, also where its sitting was held before
+                    e["status"] = "done"
                 out["judged"].append({"id": e["id"], "result": result, "metrics": judged})
-                out["notes"].append(f"retake {e['id']}: {RESULT_WORDS[result]}: {text}")
+                out["notes"].append(f"retake {e['id']}: {RESULT_WORDS[result]}: {text}" + (f", {again}" if again else ""))
                 if result != "red-stays":
                     continue
                 # the model file first: a red that stays across a change of the file's bytes (the records'
@@ -1521,7 +1666,9 @@ def respond(doc, sitting, root, state_dir, cfg, now=None, dry=False, device=None
                         out["notes"].append(f"{desc}: no retake ({why}), no pair with the same file exists yet" + (f", {hand}" if hand else ""))
                         continue
                     e["pair"] = {"row": second, "older": older}
-                    again = f"{older} runs beside {newer} on this file in the device's next session (retake {rid} queued), {WHERE_PAIR}"
+                    label = missing_build(root, e)
+                    once = f" once the build {label} is on this computer (the evening step fetches it, by hand: {get_build(root, label)})" if label else ""
+                    again = f"{older} runs beside {newer} on this file in the device's next session (retake {rid} queued){once}, {WHERE_PAIR}"
                 retakes.append(e)
                 out["queued"].append(e)
                 out["notes"].append(f"{desc}: {again}")

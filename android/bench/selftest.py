@@ -318,6 +318,12 @@ def engine(cmd):
         if side:
             for line in side_build_lines(cmd) + side_chat_reply(cmd):
                 print(line)
+        elif " -lv 4 " in cmd:
+            print("0.01.288.347 I slot   operator(): id  0 | task 0 | new prompt, n_ctx_slot = 4096, n_keep = 0, task.n_tokens = 19\\n"
+                  "0.02.617.260 I slot print_timing: id  0 | task 0 | prompt eval time =      95.00 ms /    19 tokens (    5.00 ms per token,   200.00 tokens per second)\\n"
+                  "0.02.617.268 I slot print_timing: id  0 | task 0 |        eval time =    1302.87 ms /   128 tokens (   10.26 ms per token,    97.48 tokens per second)")
+        if "--spec-type draft-mtp" in cmd and not os.path.exists(os.path.join(STATE, "idle_helper")):
+            print("3.10.865.650 I slot print_timing: id  0 | task 0 | draft acceptance = 0.33333 (   10 accepted /    30 generated), mean len =  1.77")
         print("[ Prompt: 200.0 t/s | Generation: %%s t/s ]" %% d)
     elif (side and "/litert_lm_advanced_main " in cmd and "--backend=npu" in cmd
           and re.search(r"--benchmark_prefill_tokens=[1-9]", cmd)):
@@ -467,6 +473,10 @@ def engine(cmd):
             print("[thought] " + ON_TASK + "[/thought]")
             print("I0000 00:00:2.000000 1 litert_lm_lib.cc:261] Captured model output: " + ON_TASK)
             print("BenchmarkInfo:")
+            if "--speculative_decoding=on" in cmd and not os.path.exists(os.path.join(STATE, "idle_helper")):
+                print("  Speculative Decoding (MTP):")
+                print("    Acceptance rate:   55.6%% (40 of 72 drafted tokens)")
+                print("    Tokens per round:  2.67 (64 emitted)")
         print("Prefill Turn 1: Processed 21 tokens in 100.00ms duration.")
         print("Decode Turn 1: Processed 128 tokens")
         print("Time to first token: 0.42 s")
@@ -906,7 +916,7 @@ CPU_LLAMA_KEYS = {
               "conditions.thermalRawStatus conditions.thermalRawStatusFinal "
               "conditions.batteryTemperatureInitialC conditions.batteryTemperatureFinalC conditions.clockWait "
               "conditions.screen conditions.screenSource conditions.stayOnWhilePluggedIn conditions.elapsedSeconds "
-              "conditions.exitCode conditions.engineParts metrics.promptTokensPerSecond metrics.decodeTokensPerSecond "
+              "conditions.exitCode conditions.engineParts conditions.threads conditions.threadsChosenBy metrics.promptTokensPerSecond metrics.decodeTokensPerSecond "
               "metrics.coldRun metrics.harnessStamp metrics.initialThermalState metrics.finalThermalState "
               "metrics.memoryMedianResidentMB metrics.memoryPeakResidentMB metrics.firstEver provenance.rawLog "
               "provenance.harness provenance.rssBasis provenance.modelShaSource".split(),
@@ -917,7 +927,7 @@ CPU_LLAMA_KEYS = {
              "conditions.cpuMaxFreqMHz conditions.contextTokens conditions.chatMode conditions.thinking "
              "conditions.thermalRawStatus conditions.thermalRawStatusFinal "
              "conditions.batteryTemperatureInitialC conditions.batteryTemperatureFinalC conditions.clockWait "
-             "conditions.screen conditions.screenSource conditions.elapsedSeconds conditions.exitCode conditions.engineParts "
+             "conditions.screen conditions.screenSource conditions.elapsedSeconds conditions.exitCode conditions.engineParts conditions.threads conditions.threadsChosenBy "
              "conditions.roundIndex conditions.launchIndex conditions.launchID conditions.elapsedScope "
              "conditions.stateAndMemoryScope conditions.batteryLevelFinal conditions.thermalGateTimedOut "
              "conditions.thermalGateTimeoutNonNominal conditions.initialThermalNonNominal "
@@ -946,7 +956,7 @@ def check_llama_layout(got, n, form, payload=()):
     row without backend=. payload: what campaign A's launches say besides, their place in the round and the rest before them; an
     anchor says none."""
     layouts, keys = [key_layout(r) for _, r in got], CPU_LLAMA_KEYS[form]
-    at = keys.index("conditions.engineParts") + 1
+    at = keys.index("conditions.threadsChosenBy") + 1
     wanted = keys[:at] + list(payload) + keys[at:]
     ok(len(layouts) == n and all(k == wanted for k in layouts),
        f"{n} CPU llama.cpp {form} record(s): the key layout of 3d5655c (got {[k for k in layouts if k != wanted][:1]})")
@@ -1139,7 +1149,7 @@ def check_pair_witness_helpers():
     # command before the option existed); warm is the same command with --num_iterations=2 appended
     cold_cmd = ("./litert_lm_advanced_main --backend=gpu --model_path=/m --benchmark --benchmark_prefill_tokens=1024 "
                 "--benchmark_decode_tokens=256 --async=false --max_num_tokens=2048")
-    off = " --speculative_decoding=off"  # run_cell.GUESSING_OFF, the last words of every command
+    off = " --speculative_decoding=off"  # run_cell.GUESSING_OFF for both native commands
     got = [run_cell.engine_command("litert-lm", "gpu", "/m", task, None, None, None, 2048, regime=regime)[0]
            for regime in ("cold", "warm")]
     ok(got == [cold_cmd + off, cold_cmd + " --num_iterations=2" + off]
@@ -1366,6 +1376,8 @@ def check_captures():
         and r["conditions"].get("stayOnWhilePluggedIn") == "0" for _, r in lit + lla),
        "screen read before every launch: Awake -> on-usb, screenSource measured, Stay awake setting beside it")
     if len(lla) == 2:
+        ok(not any({"promptTokenCount", "generatedTokenCount"} & set(r["metrics"]) for _, r in lla),
+           "without BENCH_LLAMA_LENGTHS llama-cli prints no lengths, and the record has none")
         ok(all(r["metrics"].get("firstEver") is False for _, r in lla),
            "llama.cpp never labelled firstEver (no persistent compile cache)")
         ok(lla[0][1]["metrics"]["decodeTokensPerSecond"] == 20.6, "llama bracket summary parsed")
@@ -1400,6 +1412,36 @@ def check_captures():
                    cand_dev, hashlib.sha256(open(cand, "rb").read()).hexdigest())]
        and os.path.exists(os.path.join(dev, "models", cand_dev)),
        f"candidate: one record with its id, its label, the pushed copy's name and sha256 (got {got_c6})")
+
+    # --- drafter=on|off: a row with and without the helper model that guesses the next tokens. LiteRT-LM's helper lies in the
+    # model's file, llama.cpp's is a second file that only the on row sends; a launch whose log shows none at work is flagged
+    print("--- campaign C7 (one row with and without a helper model)")
+    helper = os.path.join(tmp, "cand", "mtp-fake.gguf")
+    with open(helper, "w") as fh:
+        fh.write("weights of a helper model")
+    pair = [f"android litert-lm fake/lit short-chat backend=gpu local=1 runs=1 file={litert_model} drafter=",
+            f"android llama.cpp fake/gg short-chat local=1 runs=1 file={gguf_model} drafter-file={helper} drafter="]
+    helper_dev = "fake_gg_mtp-fake.gguf"
+    lit_did = {"guessedTokens": 72, "acceptedTokens": 40, "acceptedPct": 55.6, "tokensPerRound": 2.67}
+    lla_did = {"guessedTokens": 30, "acceptedTokens": 10, "acceptedPct": 33.3, "tokensPerRound": 1.77}
+    helper_file = {"file": helper_dev, "sha256": hashlib.sha256(open(helper, "rb").read()).hexdigest()}
+    for name, idle in (("c7", False), ("c7-idle", True)):
+        cells_c7 = os.path.join(tmp, f"{name}.cells")
+        with open(cells_c7, "w") as fh:
+            fh.write("".join(f"{row}{half}\n" for half in ("off", "on") for row in pair))
+        if idle:
+            open(os.path.join(state, "idle_helper"), "w").close()
+        schedule([30.0, 31.0, 50.0, 51.0])
+        rc, said = run_campaign_out(dict(env, CAMPAIGN=f"selftest-{name}"), cells_c7)
+        got = {r["runtime"]: (r["conditions"].get("speculativeDecoding"), r["conditions"].get("drafter"), r["conditions"].get("protocolFlags", []))
+               for _, r in records(os.path.join(raw_root, f"selftest-{name}", "app-path-android"), "l")}
+        lost_it = ["drafter-did-not-run"] if idle else []
+        ok(got == {"litert-lm-gpu-drafter-off": (False, None, []), "llama.cpp-drafter-off": (False, None, []),
+                   "litert-lm-gpu-drafter-on": (True, None if idle else lit_did, lost_it),
+                   "llama.cpp-drafter-on": (True, helper_file if idle else {**helper_file, **lla_did}, lost_it)}
+           and ("drafter-did-not-run" in said) == idle and os.path.exists(os.path.join(dev, "models", helper_dev)),
+           f"{name}: each record says which half it is and what the helper did{', and an idle helper is flagged' if idle else ''} (exit {rc}; got {got})")
+    os.remove(os.path.join(state, "idle_helper"))
 
     # --- push_verified by sha256 (2026-10-15): a same-size copy whose bytes differ is pushed
     # again (the Hub's metadata-only updates of 2026-10-11 never reached the Pixel 8a under the
@@ -2178,6 +2220,8 @@ def check_caps_and_ort():
         r["conditions"]["contextTokens"] == 2048 and r["conditions"]["sampler"] == "greedy"
         and r["conditions"]["telemetry"].startswith("off: ORT_DISABLE_TELEMETRY=1")
         and r["conditions"]["chatMode"].startswith("single-turn") and r["conditions"]["threads"] == "engine default"
+        and r["conditions"]["intraOpThreads"] == 4
+        and r["conditions"]["threadsChosenBy"] == "engine"
         and "AppendTokenSequences" in r["conditions"]["metricDefinitions"]
         and r["conditions"]["engineReport"].get("threads") == "default"
         and r["conditions"]["engineReport"].get("max_length") == 2048
@@ -2701,11 +2745,11 @@ def check_side_builds():
         os.remove(cmds)
     schedule([14.1, 20.0, 73.0])
     print("--- campaign T (thinking per model family: Gemma 4 off on the flat and the side build, Qwen3 the template's)")
-    rc = run_campaign(dict(env, CAMPAIGN="selftest-t", BENCH_RAW_ROOT=think_raw), cells_t)
+    rc = run_campaign(dict(env, CAMPAIGN="selftest-t", BENCH_RAW_ROOT=think_raw, BENCH_LLAMA_LENGTHS="1"), cells_t)
     ok(rc == 0, f"campaign T exits 0 (got {rc})")
     shells_t = open(cmds).read().splitlines() if os.path.exists(cmds) else []
-    flat_g4 = [s for s in shells_t if f" ./llama-cli -m {g4_dev} " in s]
-    flat_q3 = [s for s in shells_t if " ./llama-cli -m /data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_" in s]
+    flat_g4 = [s for s in shells_t if f" ./llama-cli -lv 4 -m {g4_dev} " in s]
+    flat_q3 = [s for s in shells_t if " ./llama-cli -lv 4 -m /data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_" in s]
     side_g4 = [s for s in shells_t if f" {eng_dev}/bin/llama-cli -lv 4 -m {g4_dev} " in s]
     words = shlex.split(flat_g4[0]) if flat_g4 else []
     ok(len(shells_t) == 3 and len(flat_g4) == len(flat_q3) == len(side_g4) == 1
@@ -2726,6 +2770,11 @@ def check_side_builds():
        and kwargs in conds_t.get(("llama.cpp-npu", "unsloth/gemma-4-E2B-it-GGUF"), {}).get("engineCommand", ""),
        f"thinking: conditions.chatMode / thinking per family, the side build's engineCommand carries the "
        f"flag (got {got})")
+    lengths = {k[1]: (m.get("promptTokenCount"), m.get("generatedTokenCount")) for k, m in
+               (((r["runtime"], r["model"]["id"]), r["metrics"])
+                for _, r in records(os.path.join(think_raw, "selftest-t", "app-path-android"), "llama.cpp")) if k[0] == "llama.cpp"}
+    ok(lengths == {"unsloth/gemma-4-E2B-it-GGUF": (19, 128), "unsloth/Qwen3-0.6B-GGUF": (19, 128)},
+       f"BENCH_LLAMA_LENGTHS=1: the lengths of the prompt and of the reply come from llama-cli's log (got {lengths})")
     p = subprocess.run([sys.executable, os.path.join(ROOT, "android", "bench", "run_campaign.py"), cells_t,
                         "--dry-run"], env=dict(env, ROUNDS="1"), capture_output=True, text=True)
     plan = [json.loads(line) for line in p.stdout.splitlines() if line.startswith("{")]

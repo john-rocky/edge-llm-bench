@@ -145,7 +145,8 @@ class StagingTests(unittest.TestCase):
                     self.assertIn(info["files"][name]["method"].split(" ")[0], ("clonefile", "hardlink"))
                 staged = json.loads((stage / "genai_config.json").read_text())
                 self.assertEqual(staged, ortgenai_mac.deep_merge(CONFIG, overlay))
-                self.assertEqual(ortgenai_mac.threads_condition(staged), "intra_op_num_threads 16 (genai_config)")
+                self.assertEqual(ortgenai_mac.threads_conditions(staged), {
+                    "threads": "intra_op_num_threads 16 (genai_config)", "intraOpThreads": 16, "threadsChosenBy": "model"})
                 self.assertEqual(info["files"]["genai_config.json"]["method"], "written (overlay applied)")
             finally:
                 import shutil
@@ -153,7 +154,8 @@ class StagingTests(unittest.TestCase):
             after = {p.name: (p.resolve(), p.resolve().read_bytes()) for p in folder.iterdir()}
             self.assertEqual(before, after)  # the cache's links, targets and bytes are unchanged
             self.assertEqual(json.loads((folder / "genai_config.json").read_text()), CONFIG)
-            self.assertEqual(ortgenai_mac.threads_condition(CONFIG), "engine default")
+            self.assertEqual(ortgenai_mac.threads_conditions(CONFIG, 8), {
+                "threads": "engine default", "intraOpThreads": 4, "threadsChosenBy": "engine"})
 
     def test_dry_run_prints_the_staged_config_diff_and_removes_the_copy(self):
         overlay = '{"search": {"past_present_share_buffer": false}}'

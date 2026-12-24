@@ -10,13 +10,14 @@ import sys
 import tempfile
 import unittest
 
+import record_conditions
 from import_iphone_native import console_name, reconcile
 
 SCRIPTS = Path(__file__).resolve().parent
 TASK = "native-benchmark-1024x256"
 RUNNER = ("bench_matrix_iphone.sh", "lib/matrix_common.sh", "validate_cells.py", "cell_gate.py", "import_native_benchmark.py",
           "import_iphone_native.py", "phone_host_gate.py", "iphone_screen.py", "iphone_store.py", "prefetch_models.py",
-          "measured_files.py")
+          "measured_files.py", "record_conditions.py", "model_bits.py", "bench_common.py")
 
 # Stand-in for 'devicectl device': the app writes files while launched, while
 # host files only appear on copy. The last call's second file appears one pull late.
@@ -40,6 +41,8 @@ elif "launch" in args:
     assert "--litert-native-benchmark" not in args
     if "cpu" in args:
         rt += "-cpu"
+    if rt == "core-ai":
+        rt += "-ane"
     n = int(arg("--runs"))
     # like the app: beside the models of its build it knows those of the list in its Documents
     known = phone.parent / "Documents/models/extra-catalog.json"
@@ -55,6 +58,12 @@ elif "launch" in args:
         time.sleep(60)
     if not task.startswith("native-"):
         print(f"YARDSTICK_BEGIN runtime={rt} model={model} task={task} runs={n}")
+    if "--coreai-native-benchmark" in args:     # its lines are imported from the console
+        print(f"YARDSTICK_BEGIN native_benchmark runtime=core-ai model={model} prefill=1024 decode=256 trials={n}")
+        for trial in range(n):
+            print(f"YARDSTICK_NATIVE_OK runtime=core-ai trial={trial} cold={int(trial == 0)} trials={n} prefill_tokens=1024 "
+                  "prefill_tok_s=900 decode_tokens=256 decode_tok_s=30 context_tokens=2048 harness=2026-07-30-protocol-r4")
+        sys.exit()
     if task.startswith("native-"):
         print(f"YARDSTICK_BEGIN native_benchmark runtime={rt} model={model} prefill=1024 decode=256 runs={n}")
     for run in range(1, n+1):
@@ -63,12 +72,14 @@ elif "launch" in args:
         file = phone / f"{rt}_{model.replace('/', '_')}_{task}_{stamp}.json"
         prefill, decode = 1234 + run, 45 + run
         row = dict(schemaVersion=1, id=str(uuid.uuid4()), runtime=rt, engineVersion=f"fixture-{rt}",
-                   model=dict(id=model, quantization="fixture recipe"), device=dict(modelIdentifier="iPhone19,2"),
+                   model=dict(id=model, quantization="fixture recipe", hfRepoId=model, primaryFile="" if rt == "mlx-swift" else "m.gguf"),
+                   modelRevision="a" * 40, device=dict(modelIdentifier="iPhone19,2", processorCount=6),
                    task=task, timestamp=now.strftime("%Y-%m-%dT%H:%M:%SZ"),
                    metrics=dict(coldRun=run == 1, promptTokenCount=1024, generatedTokenCount=256,
-                                promptTokensPerSecond=prefill, decodeTokensPerSecond=decode),
-                   conditions=dict(run=run, runs=n, instrument="fixture"))
+                                promptTokensPerSecond=prefill, decodeTokensPerSecond=decode, contextTokensConfigured=2048,
+                                harnessStamp="2026-07-30-protocol-r4"))
         if task.startswith("native-"):
+            row["conditions"] = dict(run=run, runs=n, instrument="fixture")
             print(f"YARDSTICK_NATIVE_OK runtime={rt} run={run} runs={n} cold={int(run == 1)} "
                   f"prefill_tokens=1024 prefill_tok_s={prefill} decode_tokens=256 decode_tok_s={decode}")
         if rt == "litert-lm-cpu" and run == 2:
@@ -86,8 +97,11 @@ elif args[1:4] == ["device", "copy", "to"]:
         sys.exit("ERROR: The copy to Somebody's iPhone failed.")
     (phone.parent / arg("--destination")).parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(arg("--source"), phone.parent / arg("--destination"))
+elif "copy" in args and arg("--source") != "Documents/results":
+    at = "Documents/CoreAIModels/stock_qwen3_0_6b_ctx2048/"
+    files = {at + "metadata.json": b'{"assets": {"main": "m.aimodel"}}', at + "m.aimodel/main.hash": bytes.fromhex("c" * 64)}
+    pathlib.Path(arg("--destination")).write_bytes(files[arg("--source")])
 elif "copy" in args:
-    assert arg("--source") == "Documents/results"
     for f in phone.glob("*.json"):
         shutil.copy2(f, pathlib.Path(arg("--destination")) / f.name)
     for f in phone.glob("*.late"):
@@ -178,6 +192,8 @@ class AttachedNative(unittest.TestCase):
                                   metrics=dict(coldRun=i == 1, promptTokenCount=1024, generatedTokenCount=256,
                                                promptTokensPerSecond=1700+i, decodeTokensPerSecond=60+i))
                     if i == 1:
+                        record["model"].update(hfRepoId="org/files", primaryFile="m.bin", sha256="d" * 64)
+                        record["modelRevision"] = "a" * 40
                         path.write_text(json.dumps(record))
                     else:
                         originals.append((path, record))
@@ -191,6 +207,8 @@ class AttachedNative(unittest.TestCase):
             for data in fallbacks.values():
                 row = json.loads(data)
                 self.assertEqual(row["engineVersion"], "pin-" + row["runtime"])
+                self.assertEqual((row["model"]["hfRepoId"], row["model"]["file"], row["modelRevision"], row["model"]["sha256"]),
+                                 ("org/files", "m.bin", "a" * 40, "d" * 64))
                 self.assertEqual(row["conditions"]["run"], 2)
                 self.assertEqual(row["conditions"]["passState"], "after a full pass")
                 one = row["runtime"].startswith("litert-lm")
@@ -214,6 +232,9 @@ class AttachedNative(unittest.TestCase):
             (scripts / "lib").mkdir(parents=True)
             for f in RUNNER:
                 shutil.copy2(SCRIPTS / f, scripts / f)
+            swift = "ios/BenchmarkApp/Sources/Runtimes/CoreAIRuntime.swift"
+            (root / swift).parent.mkdir(parents=True)
+            shutil.copy2(SCRIPTS.parent / swift, root / swift)      # it names the folder of each Core AI bundle
             phone = root / "phone"
             phone.mkdir()
             for exe, body in (("xcrun", f"#!{sys.executable}\n" + FAKE_DEVICE),
@@ -221,11 +242,16 @@ class AttachedNative(unittest.TestCase):
                 path = root / exe
                 path.write_text(body)
                 path.chmod(0o755)
+            snapshot = root / "hub/models--org--m/snapshots" / ("a" * 40)
+            snapshot.mkdir(parents=True)
+            (snapshot.parents[1] / "blobs").mkdir()
+            (snapshot / "m.gguf").symlink_to(snapshot.parents[1] / "blobs" / ("b" * 64))
             matrix = root / "test.cells"
             matrix.write_text("ios mlx-swift org/m short-chat runs=1 anchor=1\n" +
                               "".join(f"ios {rt} org/m {TASK} runs=2 {backend}\n" for rt, backend in
                                       (("llama.cpp", ""), ("llama.cpp", "backend=cpu"), ("mlx-swift", ""),
-                                       ("litert-lm", ""), ("litert-lm", "backend=cpu"))))
+                                       ("litert-lm", ""), ("litert-lm", "backend=cpu"))) +
+                              "".join(f"ios core-ai core-ai/qwen3-0.6b-stock-ctx2048 {task} runs=2 backend=ane\n" for task in ("short-chat", TASK)))
             # a measurement runs on the host all the while: the wait tool would never return
             asked, listed = root / "asked", root / "listed"
             tool = root / "quiet_wait.py"
@@ -235,7 +261,8 @@ class AttachedNative(unittest.TestCase):
             env = dict(os.environ, PATH=str(root) + os.pathsep + os.environ["PATH"],
                        BENCH_UDID="fixture", CAMPAIGN="fixture", TMPDIR=temp, DRY_RUN="0", FAKE_LISTED=str(listed),
                        BASE_COOLDOWN="0", THERMAL_COOLDOWN="0", FAKE_RESULTS=str(phone),
-                       BENCH_PHONE_WAIT_TOOL=str(tool), QUIET_RANKS=str(ranks), BENCH_PHONE_RELEASE_BY="")
+                       BENCH_PHONE_WAIT_TOOL=str(tool), QUIET_RANKS=str(ranks), BENCH_PHONE_RELEASE_BY="",
+                       HF_HUB_CACHE=str(root / "hub"), HF_HUB_OFFLINE="1")
             result = subprocess.run(["bash", str(scripts / "bench_matrix_iphone.sh"), "run", str(matrix)],
                                     env=env, capture_output=True, text=True, timeout=120)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -248,7 +275,11 @@ class AttachedNative(unittest.TestCase):
             self.assertIn("litert-lm-cpu org/m " + TASK + " records=1/2 missing=1", audit)
             self.assertIn("NATIVE_IMPORTED", audit)
             self.assertIn("litert-lm-cpu org/m " + TASK + " records=2/2 missing=0", audit)
-            self.assertFalse(list((out / "app-path-native").glob("*.json")))
+            bundled = [json.loads(f.read_text()) for folder in ("app-path-native", "device-jsonl") for f in (out / folder).glob("*core-ai*.json")]
+            self.assertEqual([(r["model"]["sha256"], r["provenance"]["modelShaSource"], record_conditions.missing(r)) for r in bundled],
+                             [("c" * 64, "bundle", [])] * 4, result.stdout + result.stderr)
+            self.assertEqual((out / "session_provenance.txt").read_text().count("core-ai bundle "), 1)
+            self.assertFalse(list((out / "app-path-native").glob("*m_native*.json")))
             rows = [json.loads(f.read_text()) for f in (out / "device-jsonl").glob("*_native-*.json")]
             self.assertEqual(len(rows), 10)
             self.assertEqual({(r["runtime"], r["conditions"]["run"]) for r in rows},
@@ -256,6 +287,10 @@ class AttachedNative(unittest.TestCase):
                                                 "litert-lm", "litert-lm-cpu") for i in (1, 2)})
             for r in rows:
                 self.assertEqual(r["engineVersion"], "fixture-" + r["runtime"])
+                self.assertEqual(r["conditions"].get("threads"), {"llama.cpp-cpu": 4, "litert-lm-cpu": "engine default"}.get(r["runtime"]))
+                self.assertEqual(r["model"].get("sha256"), None if r["runtime"] == "mlx-swift" else "b" * 64)
+            rows += [json.loads(f.read_text()) for f in (out / "device-jsonl").glob("*_m_short-chat_*.json")]
+            self.assertEqual([record_conditions.missing(r) for r in rows], [[]] * 11)   # what session_check.py asks of them
 
     def test_a_launch_that_begins_nothing_ends_the_session(self):
         """The first launch of a session, or two in a row; one alone in the middle costs its own row only."""

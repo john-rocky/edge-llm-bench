@@ -126,6 +126,8 @@ class RecordTruth(unittest.TestCase):
         self.planted(litert(), "engine-place", lambda r: r["conditions"].update(backendRegistered=["Choose backend: cpu"]))
         self.planted(litert("cpu"), "engine-place", lambda r: r["conditions"].update(backendRegistered=["Choose backend: gpu"]))
         self.planted(litert(), "engine-place", lambda r: litert()[1].replace("436 out of", "300 out of"))
+        for half in ("on", "off"):      # with and without a helper model: the name of the arm goes on after the processor
+            self.planted(litert(), "engine-place", lambda r: r.update(runtime=f"litert-lm-gpu-drafter-{half}", conditions={**r["conditions"], "backendRegistered": ["Choose backend: cpu"]}))
         gpu, log = llama()
         gpu.update(runtime="llama.cpp-gpu", engineVersion="b13368-snapdragon", engineArtifact="")
         gpu["conditions"]["backendRegistered"] = ['llama-bench json: {"devices": "GPUOpenCL", "backends": "OpenCL,HTP", "n_gpu_layers": 99}']

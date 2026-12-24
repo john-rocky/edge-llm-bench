@@ -352,7 +352,7 @@ class IphoneTest(unittest.TestCase):
             doc, _ = self.results()
             pairs = [any("beside=v0.22.0" in row for row in doc["jobs"][0]["rows"] if f" {task} " in row) for task in ("short-chat", "native-benchmark-1024x256")]
             self.assertEqual((pairs, doc["rows_with_records"]), (beside, 6 + sum(beside)))
-        self.assertEqual((doc["engines"]["litert-lm"], doc["beside"], doc["money"]["limit"]), (["v0.22.0"], {}, 35))
+        self.assertEqual((doc["engines"]["litert-lm"], doc["beside"], doc["money"]["limit"]), (["v0.22.0"], {}, settings.LIMITS["normal"]))
 
     def test_the_money_is_short_for_a_newer_release(self):
         """The pinned rows get their numbers, in a job without the newer app."""

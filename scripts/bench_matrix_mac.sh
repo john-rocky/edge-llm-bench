@@ -315,6 +315,14 @@ run_ys_cell(){
     echo "error: busyOthers annotation failed for $output (launch rc=$rc)" >&2
     [ "$rc" = 0 ] && rc=1
   fi
+  # What the program does not write of the conditions a comparison needs: which run of the launch a record is, the CPU
+  # threads, the sha256 of the model file, looked up where the program looks (its own home, model_launch_env).
+  case "$rt:$task" in core-ai:native-benchmark-*) offset="" ;; esac
+  if [ -n "$offset" ] && ! ${launch_env[@]+"${launch_env[@]}"} python3 "$REPO/scripts/record_conditions.py" launch "$output" \
+      --offset "$offset" --runs "$runs"; then
+    echo "error: the conditions were not added to $output (launch rc=$rc)" >&2
+    [ "$rc" = 0 ] && rc=1
+  fi
   drop_big_caches
   return $rc
 }
@@ -384,6 +392,7 @@ dry_run_ys_cell(){
     fi
   fi
   [ -n "$outcap" ] && [ "$rt" = "litert-lm" ] && extra+=(--litert-output-cap "$outcap")
+  [ -n "$drafter" ] && extra+=(--litert-drafter "$drafter")
   case "$task" in native-benchmark-*)
     if [ "$rt" = "core-ai" ]; then
       extra+=(--coreai-native-benchmark "${task#native-benchmark-}")
@@ -587,6 +596,7 @@ native_import(){ # the Core AI native cell's console lines -> schema-v1 records 
     --like "$like" --launch-times "$(paste -sd, "$times")" --device "$dev" \
     --instrument "core-ai llm-benchmark measurement (CoreAIRuntime.nativeBenchmarkStock) via yardstick --coreai-native-benchmark" \
     2>> "$OUT/native_import.log" || rc=$?
+  python3 "$REPO/scripts/record_conditions.py" folder "$OUT/app-path-native" 2>> "$OUT/native_import.log" || rc=$?
   if [ "$rc" = 0 ]; then
     echo "NATIVE_IMPORTED ${slug}.jsonl -> app-path-native/ (--like $(basename "$like"))"
     # an earlier round's or launch's pending line for this cell no longer holds
@@ -673,7 +683,7 @@ run_cell(){
   local rt mid task rest
   read -r rt mid task rest <<<"$line"
   read -r -a opts <<<"${rest:-}"
-  local runs cool ctx maxtok backend ynnpack outcap slug beside is_local
+  local runs cool ctx maxtok backend ynnpack outcap drafter slug beside is_local
   runs="$(cell_opt runs "$DEFAULT_RUNS" ${opts[@]+"${opts[@]}"})"
   is_local="$(cell_opt local 0 ${opts[@]+"${opts[@]}"})"
   beside="$(cell_opt beside "" ${opts[@]+"${opts[@]}"})"
@@ -683,6 +693,7 @@ run_cell(){
   backend="$(cell_opt backend "" ${opts[@]+"${opts[@]}"})"
   ynnpack="$(cell_opt ynnpack "" ${opts[@]+"${opts[@]}"})"
   outcap="$(cell_opt output-cap "" ${opts[@]+"${opts[@]}"})"
+  drafter="$(cell_opt drafter "" ${opts[@]+"${opts[@]}"})"   # with or without the helper model that guesses the next tokens
   # Capture file = cell identity. backend= and context-tokens= are part of it
   # (2026-09-18): the long-context column runs one (arm, model, task) at several
   # KV allocations, and the litert cpu/gpu arms never pool — without the suffix
@@ -691,6 +702,7 @@ run_cell(){
   slug="$(echo "${rt}_${mid}_${task}" | tr '/.' '__')"
   [ -n "$backend" ] && slug="${slug}_${backend}"
   [ "$ynnpack" = "1" ] && slug="${slug}_ynnpack"
+  [ -n "$drafter" ] && slug="${slug}_drafter-${drafter}"
   [ -n "$ctx" ] && slug="${slug}_ctx${ctx}"
   # a beside= line is another release of the same cell: its own capture file
   [ -n "$beside" ] && slug="${slug}_beside$(echo "$beside" | tr '.' '_')"
@@ -978,6 +990,7 @@ run_cell(){
   fi
   # output-cap= on a mac litert-lm row (engine | drain), with or without backend= (a GPU row names none)
   [ -n "$outcap" ] && [ "$rt" = "litert-lm" ] && extra+=(--litert-output-cap "$outcap")
+  [ -n "$drafter" ] && extra+=(--litert-drafter "$drafter")
   case "$task" in native-benchmark-*)
     # The native benchmark runs INSTEAD of a task (yardstick resolves --task
     # before the native branch, so it must still name a real task id): LiteRT-LM's

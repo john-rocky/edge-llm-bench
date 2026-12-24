@@ -82,6 +82,9 @@ TABLE = [
     # the device the cell asks for
     (r"backend-not-registered", ENDS, BACKEND, "the engine's own lines do not show the cell's device"),
     (r"gpu-preference-not-applied", ENDS, BACKEND, "Windows did not run the tool on the GPU the row asks for"),
+    # the helper model that guesses the next tokens
+    (r"drafter-did-not-run", ENDS, RUN_ENDED, "the row asks for a helper model, and the engine's lines show none at work in a reply"),
+    (r"drafter-ran-unasked", ENDS, RUN_ENDED, "a helper model guessed tokens in a row without one"),
     # the state of the machine
     (r"login-while-running", ENDS, RUN_ENDED,
      "somebody logged into the PC while the launch ran, and a login starts programs of its own (conditions.sshConnections)"),
@@ -92,6 +95,8 @@ TABLE = [
     (r"text-empty-or-degenerate|reply-empty|reply-broken", ENDS, TEXT, "the reply is empty, or broken characters only"),
     (r"reply-not-checked", ENDS, TEXT, "a check failed the reply on its beginning alone, which is all the record keeps"),
     (r"reply-without-its-prompt", ENDS, TEXT, "the prompt did not reach the model: no more tokens than it has words"),
+    (r"reply-does-not-fit-its-input", ENDS, TEXT,
+     "the reply is whole words that do not fit the recording or the image: found by reading (stored_reply.found_by_reading)"),
     # conditions of a run that counts
     (r"engine-part-of-another-build(-\S+)?", TELLS, NONE, "llama.cpp loaded a CPU library, or another part of itself, from another "
      "build's folder: the number stands with that reason beside it, in no order (told_words). The name of that build, where its folder has one"),
@@ -134,6 +139,7 @@ COUNT_FLAGS = ("prompt-token-count-mismatch", "decode-token-count-mismatch")
 STOPPED, OVER = re.compile(r"reply-stopped-(\d+)-of-(\d+)"), re.compile(r"reply-over-(\d+)-of-(\d+)")
 # What a reply can say of its run (scripts/stored_reply.py), and the names the runners and the session check have for the same
 NO_PROMPT, BROKEN, UNCHECKED = "reply-without-its-prompt", "reply-broken", "reply-not-checked"      # no number, only the reason
+UNFIT = "reply-does-not-fit-its-input"      # the same
 # the number with the reason beside it, in no order
 REPEATS, OFF_TASK, NO_ANSWER, OTHER_WORDS = TOLD = ("reply-repeats-itself", "reply-off-task", "reply-not-an-answer",
                                                     "reply-in-other-words")
@@ -143,6 +149,7 @@ SAME = {"text-repetition-loop": REPEATS, "reply-loop": REPEATS, "text-off-task-s
         "text-empty-or-degenerate": BROKEN, "reply-empty": BROKEN}
 SAID = {NO_PROMPT: "the prompt did not reach the model", BROKEN: "the reply is empty or meaningless",
         UNCHECKED: "only the first 200 characters of each reply were saved, and they say nothing about the topic of the prompt",
+        UNFIT: "the reply does not fit the recording or the image",
         REPEATS: "the reply repeats itself", OFF_TASK: "the reply never mentions what was asked",
         NO_ANSWER: "the reply does not answer the question", OTHER_WORDS: "the reply uses almost no word of the question"}
 OTHER_PART, NO_PART = re.compile(r"engine-part-of-another-build(?:-(\S+))?"), "engine-part-not-said"
@@ -258,7 +265,8 @@ def flags_of(record):
     flags = [str(flag).partition(": ")[0].replace(",", ";") or "empty-flag" for flag in written]
     launches = conditions.get("launches") if isinstance(conditions.get("launches"), list) else []
     if not any(flag.startswith("engine-exit-") for flag in flags):
-        flags += [f"engine-exit-{code}" for code in (conditions.get("exitCode"), *(
+        # the runners of the image and speech tasks write the code among the metrics
+        flags += [f"engine-exit-{code}" for code in (conditions.get("exitCode"), metrics.get("exitCode"), *(
             launch.get("exitCode") for launch in launches if isinstance(launch, dict))) if code not in (None, 0)]
     # Windows: the logins between the launch's start and its end, from the PC's own OpenSSH log (windows/run_job.ps1
     # Get-SshAccepted). A record that could not read the log, or a PC without an SSH server, says nothing here
@@ -266,6 +274,9 @@ def flags_of(record):
         flags.append(LOGIN)
     if metrics.get("stopReason") not in (None, "", "stop", "length"):
         flags.append(f"stop-{metrics['stopReason']}")
+    guessed = (conditions.get("drafter") if isinstance(conditions.get("drafter"), dict) else {}).get("guessedTokens")
+    if bool(guessed) != (conditions.get("speculativeDecoding") is True):
+        flags.append("drafter-ran-unasked" if guessed else "drafter-did-not-run")
     asked = NATIVE_COUNTS.fullmatch(str(record.get("task") or ""))
     if asked:
         ran = metrics.get("promptTokenCount"), metrics.get("generatedTokenCount")

@@ -10,7 +10,7 @@ A neutral, reproducible benchmark harness for local LLM engines on real devices.
 | Is my model in the weekly run? If not, why? | `./bench track <model> --dry-run`, with the name it has on Hugging Face. It counts planned rows, not stored numbers |
 | Which operation takes the time when a model is slow? | `./bench profile "<row>"` measures one row again on an Android phone and shows it. [An example](docs/profiling-subcommand-design.md) needs no phone |
 | Do my numbers agree with yours? | `./bench check-against mine.csv`, with your numbers in [these columns](docs/check-against.md) |
-| Can this run every week, on phones in my own cloud project? | yes: write [two values](docs/cloud-week.md), the project and a bucket. A first run costs about 0.81 dollars, a week at most 35 (55 with a new LiteRT-LM release). `./bench cloud-week --first --dry-run` needs no account. With `--stand-in` in place of `--dry-run` you see a whole run, also without an account, with made-up numbers |
+| Can this run every week, on phones in my own cloud project? | yes: write [two values](docs/cloud-week.md), the project and a bucket. A first run costs about 0.81 dollars, a week at most 36 (55 with a new LiteRT-LM release). `./bench cloud-week --first --dry-run` needs no account. With `--stand-in` in place of `--dry-run` you see a whole run, also without an account, with made-up numbers |
 | Will I be told when a speed falls? | yes, by that weekly run: its job turns red, or your own command gets the text ([Every week](docs/cloud-week.md#every-week)) |
 | Can it measure by itself, and how do I see that it ran? | yes, once you switch it on: a [nightly job](docs/OPERATIONS.md#runbook-the-dashboard-recurring-job-each-device-once-a-week-first-free-device-first) on the computer with your devices. Each run leaves a line in `logs/dashboard-job/ledger.tsv` ([what stays by hand](docs/OPERATIONS.md#what-stays-manual-and-why)) |
 
@@ -53,13 +53,13 @@ export BENCH_CLOUD_PROJECT=<Cloud project> BENCH_CLOUD_BUCKET=<bucket>
 ./bench cloud-week --first
 ```
 
-This first run costs about 0.81 dollars. A week on a Galaxy S26, an iPhone 16 Pro and a Pixel 9 costs at most 35 dollars. A new LiteRT-LM release is measured beside the old one for two weeks, and each of these weeks costs at most 55. You can set other limits. [docs/cloud-week.md](docs/cloud-week.md) says what you need, and how it runs every week by itself.
+This first run costs about 0.81 dollars. A week on a Galaxy S26, an iPhone 16 Pro and a Pixel 9 costs at most 36 dollars. A new LiteRT-LM release is measured beside the old one for two weeks, and each of these weeks costs at most 55. You can set other limits. [docs/cloud-week.md](docs/cloud-week.md) says what you need, and how it runs every week by itself.
 
 ## Check an engine release
 
 Use the harness to check whether a new engine release changed speed on your devices, or to measure a model and keep every raw log.
 
-This repo publishes no rankings between runtimes. Every raw record is here, so you can build a leaderboard yourself with no device. With or without the raw records, this writes `LEADERBOARD.md`, which git ignores:
+This repo publishes no rankings between runtimes. The raw records are here, so you can build a leaderboard yourself with no device. With or without the raw records, this writes `LEADERBOARD.md`, which git ignores:
 
 ```bash
 python3 scripts/build_summary.py && python3 scripts/render_leaderboard.py

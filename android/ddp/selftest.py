@@ -99,6 +99,7 @@ SHORT_FIXTURE = os.path.join(FIXTURES, "pixel8a-v0.21.0-cpu-qwen3-0.6b-short-cha
 LONG_FIXTURE = os.path.join(FIXTURES, "pixel8a-v0.18.0-gpu-qwen3-0.6b-long-context-1024-gen256.console.txt")
 PROJECT = "fake-project"
 BUCKET = "gs://fake-bucket"
+PAYING = [name for two in run_ddp.billing.PAIRS for name in two]    # a caller's own project and bucket stay out of every case
 # the request's field paths, from the SDK's devicerun v1alpha messages (SessionConfig, JobConfig,
 # JobAction, AndroidNativeBinary, InputFile, GcsPath, AllocationConfig, DeviceConfig,
 # DeviceRequirement, DeviceAction, AndroidPushFilesDeviceAction(+FileConfig),
@@ -423,9 +424,8 @@ def check_bench_dry_run(tmp, bin_dir):
     marker = os.path.join(tmp, "gcloud-was-called")
     write(os.path.join(trap, "gcloud"), f"#!/bin/sh\necho \"$@\" >> {marker}\nexit 1\n", 0o755)
     env = dict(os.environ, PATH=trap + os.pathsep + "/usr/bin:/bin", BENCH_ANDROID_BIN_DIR=bin_dir)
-    env.pop("BENCH_DDP_ALL_RUNTIMES", None)
-    env.pop("BENCH_DDP_PROJECT", None)
-    env.pop("BENCH_DDP_BUCKET", None)
+    for name in ("BENCH_DDP_ALL_RUNTIMES", *PAYING):
+        env.pop(name, None)
     summary_csv = os.path.join(ROOT, "results", "summary", "device-runs.csv")
     before = os.path.getmtime(summary_csv) if os.path.exists(summary_csv) else None
     r = subprocess.run([sys.executable, os.path.join(ROOT, "bench"), "matrix", DASHBOARD, "--ddp", "akita-35",
@@ -476,9 +476,9 @@ def check_bench_dry_run(tmp, bin_dir):
     r4 = subprocess.run([sys.executable, os.path.join(ROOT, "bench"), "matrix", DASHBOARD, "--project", "x"],
                         env=env, capture_output=True, text=True)
     r5 = subprocess.run([sys.executable, os.path.join(ROOT, "bench"), "matrix", DASHBOARD, "--ddp", "akita-35",
-                         "--dry-run", "--bucket", "other-team-bucket"], env=env, capture_output=True, text=True)
+                         "--dry-run", "--project", "x", "--bucket", "s3://other-team-bucket"], env=env, capture_output=True, text=True)
     ok(r4.returncode == 2 and "for --ddp only" in r4.stderr and r5.returncode != 0 and "gs://<bucket>" in r5.stderr,
-       f"--project without --ddp refuses (rc {r4.returncode}); a --bucket without gs:// refuses (rc {r5.returncode})")
+       f"--project without --ddp refuses (rc {r4.returncode}); a --bucket of another store refuses (rc {r5.returncode})")
     ok(not os.path.exists(marker), "none of the dry runs ran gcloud")
 
 
@@ -1888,6 +1888,19 @@ esac
     ok(j2["runs"] == 1 and budget - (2 * limit + j2["cooldown"] + 60) >= 240,
        f"a row that starts once: its two launches and the 60 s of the wrapper leave the unit minutes to get ready ({limit} of {budget} s a launch)")
 
+    # drafter=on|off: llama.cpp's helper model is a second file, pushed to the unit for the half that runs with it
+    helper_cells = os.path.join(tmp, "helper.cells")
+    write(helper_cells, "".join(f"android llama.cpp org/m short-chat engine-build={eng_tag} file=m2l.gguf runs=1 drafter-file=h.gguf drafter={half}\n"
+                                for half in ("off", "on")))
+    with patch.object(run_cell, "load_pins", lambda serial=None: copy.deepcopy(temp_pins)), \
+            patch.object(run_ddp, "model_file", fake_model):
+        off, on = run_ddp.plan(helper_cells, "m1q-36", "selftest-helper-android", args_2l)["jobs"]
+    helper = f"{run_cell.DEV_DIR}/models/org_m_h.gguf"
+    pushed = [[f["device"] for f in j["push"] if f["kind"] == "drafter"] for j in (off, on)]
+    ok(pushed == [[], [helper]] and off["command"].replace("--spec-type none", f"-md {helper} --spec-type draft-mtp") == on["command"]
+       and len({off["stem"], on["stem"], off["arm"], on["arm"]}) == 4,
+       f"drafter=: the two jobs differ in the switch alone, and only the one with the helper model gets its file ({pushed})")
+
     # a side build starts in its own folder (run_cell.start_dir): the plan of a row that is one launch, and the wrapper's shell
     one_cells = os.path.join(tmp, "one-launch.cells")
     write(one_cells, f"android llama.cpp org/m long-context-1024-gen256 engine-build={eng_tag} file=m2l.gguf runs=1\n")
@@ -2293,6 +2306,7 @@ ROOT = %(bucket_root)r
 LOG = %(log)r
 a = sys.argv[1:]
 open(LOG, "a").write(" ".join(a) + "\\n")
+open(LOG + ".for", "a").write(os.environ.get("CLOUDSDK_CORE_PROJECT", "the-one-gcloud-is-set-to") + " " + " ".join(a) + "\\n")
 
 
 def local(url):
@@ -2448,6 +2462,7 @@ class FakeDeviceRun(http.server.BaseHTTPRequestHandler):
 
     def do_POST(self):
         st = self.server.st
+        st.setdefault("urls", []).append(self.path)
         st["auth"].append(self.headers.get("Authorization"))
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         if self.path != f"/projects/{PROJECT}/locations/global/sessions":
@@ -2472,6 +2487,7 @@ class FakeDeviceRun(http.server.BaseHTTPRequestHandler):
 
     def do_GET(self):
         st = self.server.st
+        st.setdefault("urls", []).append(self.path)
         st["auth"].append(self.headers.get("Authorization"))
         if st.get("down"):
             return self.send(503, {"error": {"code": 503}})
@@ -2778,28 +2794,51 @@ def check_billed_path(tmp, raw_root, bin_dir, models, sampler_head, att_short, a
        and operation("again-older") == given,
        f"the same command in an older run's folder (no creates.json): nothing POSTed, the stored operation kept "
        f"(posts {second[1]}: {second[0]})")
-    # no --project, no --bucket, nothing in the environment: gcloud's active project and that project's
-    # devicerun bucket; no active project, or no gcloud: refused before any POST
+    # no --project, no --bucket: the exported project and its devicerun bucket, for every call, although gcloud is set to another one;
+    # nothing exported, or --resume of another project's session: refused before anything is asked
     bare = ["--device", "akita-35", "--endpoint", endpoint, "--poll-seconds", "0.05", "--bin-dir", bin_dir]
     os.symlink(os.path.join(bucket_root, "fake-bucket"), os.path.join(bucket_root, f"{PROJECT}-devicerun"))  # the fake writes under one name
-    n_posts = len(st["posts"])
+    env = dict(env, FAKE_GCLOUD_PROJECT="another-project")
+    gcloud_for = glog + ".for"
+
+    def asked(argv, **given):
+        """-> (exit code, what was printed, errors last, gcloud's calls with the project they were for, the paths asked of the service)."""
+        n_calls, n_urls, errors = len(open(gcloud_for).read().splitlines()), len(st["urls"]), io.StringIO()
+        with contextlib.redirect_stderr(errors):
+            rc_, printed_ = run_driver([cells] + argv + bare, dict(env, **given))
+        return rc_, printed_ + errors.getvalue(), open(gcloud_for).read().splitlines()[n_calls:], st["urls"][n_urls:]
     with patch.dict(os.environ), patch.object(run_ddp, "model_file", fake_model):
-        os.environ.pop("BENCH_DDP_PROJECT", None)
-        os.environ.pop("BENCH_DDP_BUCKET", None)
-        rc5, _ = run_driver([cells, "--campaign", "selftest-ddp-gcloud-project-android"] + bare,
-                            dict(env, FAKE_GCLOUD_PROJECT=PROJECT))
-        posted5 = st["posts"][-1] if len(st["posts"]) == n_posts + 1 else {}
+        for name in PAYING:
+            os.environ.pop(name, None)
+        run_ddp._TOKEN_CACHE["token"] = None
         n_posts = len(st["posts"])
-        rc6, _ = run_driver([cells, "--campaign", "selftest-ddp-no-project-android"] + bare,
-                            dict(env, FAKE_GCLOUD_PROJECT=""))
-        rc7, _ = run_driver([cells, "--campaign", "selftest-ddp-no-gcloud-android"] + bare,
-                            dict(env, PATH=os.path.join(tmp, "no-gcloud-bin")))
+        rc5, said5, calls5, urls5 = asked(["--campaign", "selftest-ddp-exported-android"], BENCH_CLOUD_PROJECT=PROJECT)
+        posted5 = st["posts"][-1] if len(st["posts"]) == n_posts + 1 else {}
+        rc6, _, calls6, urls6 = asked(["--campaign", "selftest-ddp-no-project-android"])
+        rc7, _, calls7, urls7 = asked(["--campaign", "selftest-ddp-other-project-android", "--project", PROJECT, "--resume",
+                                       "projects/another-project/locations/global/operations/operation-test-1"])
+        n_posts = len(st["posts"])
+        rc8, _, _, urls8 = asked(["--campaign", "selftest-ddp-not-its-project-android", "--project", "another-project", "--resume",
+                                  "projects/$PROJECT/locations/global/operations/operation-test-1"])
     out5 = posted5.get("sessionConfig", {}).get("outputDirectoryConfig", {}).get("gcsOutputDirectory", {}).get("path")
-    ok(rc5 in (0, 1) and out5 == f"gs://{PROJECT}-devicerun/automation/sessions",
-       f"no --project, no --bucket: the session POSTed to gcloud's active project, in gs://<project>-devicerun (rc {rc5}, {out5})")
-    ok(getattr(rc6, "code", None) == 2 and getattr(rc7, "code", None) == 2 and len(st["posts"]) == n_posts
-       and not os.path.exists(os.path.join(raw_root, "selftest-ddp-no-project-android")),
-       f"no active project, or no gcloud: exit 2 before any POST or campaign dir ({rc6!r}, {rc7!r})")
+    ok(rc5 in (0, 1) and out5 == f"gs://{PROJECT}-devicerun/automation/sessions" and said5.splitlines()[0]
+       == "Billed to Cloud project $PROJECT (BENCH_CLOUD_PROJECT). Files go through gs://$BUCKET (the default, no bucket is named)."
+       and PROJECT not in said5,
+       f"BENCH_CLOUD_PROJECT alone: the first line says so, the session is POSTed to it, in gs://<project>-devicerun, and what is not "
+       f"printed on a terminal names neither (rc {rc5}, {out5}, {[x for x in said5.splitlines() if PROJECT in x][:3]})")
+    last5, listed5 = said5.splitlines()[-1], os.path.join(raw_root, "selftest-ddp-exported-android", "app-path-android", "FAILURES.txt")
+    ok(rc5 == 1 and re.fullmatch(r"error: [1-9]\d* of [1-9]\d* runs did not end well: (.*) names them", last5) and listed5 in last5
+       and os.path.isfile(listed5), f"runs that did not end well: the last line counts them and names the file that lists them ({last5!r})")
+    ok(any(" storage cp " in c for c in calls5) and all(c.startswith(PROJECT + " ") and " config " not in c for c in calls5)
+       and urls5 and all(u.startswith(f"/projects/{PROJECT}/") for u in urls5),
+       f"gcloud set to another project: each of its {len(calls5)} calls and of the {len(urls5)} questions to the service is for the named one "
+       f"({[c for c in calls5 if not c.startswith(PROJECT + ' ')]})")
+    ok(rc6 == 2 and not calls6 and not urls6 and not os.path.exists(os.path.join(raw_root, "selftest-ddp-no-project-android")),
+       f"no project named: exit 2 before gcloud, the service or a campaign dir ({rc6!r}, {calls6}, {urls6})")
+    ok(rc8 not in (0, 2) and "Was it started in another Cloud project? Name that one with --project" in str(rc8) and len(st["posts"]) == n_posts
+       and urls8, f"--resume of a stored name with another project given: the service does not know it, that is said, and no session is "
+                  f"started in its place ({rc8!r}, {len(st['posts']) - n_posts} new)")
+    ok(rc7 == 2 and not calls7 and not urls7, f"--resume of a session of another project: exit 2, nothing asked ({rc7!r}, {calls7}, {urls7})")
     # the witness of a changed sha: one .so, then the tool itself
     session = json.load(open(os.path.join(ddp, "session-1.json")))
     plan_s = json.load(open(os.path.join(ddp, "plan-1.json")))
@@ -2842,6 +2881,7 @@ def check_billed_path(tmp, raw_root, bin_dir, models, sampler_head, att_short, a
        f"({[r['provenance'].get('ddpMissing') for r in r1]})")
     check_build_name(tmp, ddp, plan_s, session, recs)
     check_gpu_accelerator(tmp, ddp, plan_s, session)
+    check_drafter(tmp, ddp, plan_s, session)
     check_side_build_row(tmp, ddp, plan_s, session)
     server.shutdown()
     return out
@@ -2895,6 +2935,36 @@ def check_gpu_accelerator(tmp, ddp, plan_s, session):
     cpu = records("cpu", "cpu")
     ok(cpu and all("gpuAccelerator" not in r["conditions"] for r in cpu),
        f"DDP cpu: no gpuAccelerator ({len(cpu)} records)")
+
+
+def check_drafter(tmp, ddp, plan_s, session):
+    """A lab record of a row with drafter= says which half it is and what the helper model did, from the engine's own lines; a run
+    whose log does not show what the row asks for is flagged."""
+    job = next(j for j in plan_s["jobs"] if j.get("backend") == "gpu")
+    jr = next(r for r in session["sessionReport"]["jobReports"] if r["displayName"] == job["displayName"])
+    ex, rel = record.execution_dirs("session-test0001", jr)[0]
+    meta = {"sessionId": "session-test0001", "jobId": jr["id"], "jobDisplayName": jr["displayName"], "executionId": ex["id"],
+            "jobStartTime": jr["startTime"], "jobEndTime": jr["endTime"], "executionStartTime": ex["startTime"],
+            "executionEndTime": ex["endTime"], "resultType": "PASSED", "ddpSessionDir": f"ddp/{rel}"}
+    block = ("BenchmarkInfo:\n  Speculative Decoding (MTP):\n    Acceptance rate:   55.6% (40 of 72 drafted tokens)\n"
+             "    Tokens per round:  2.67 (64 emitted)\n")
+    did = {"guessedTokens": 72, "acceptedTokens": 40, "acceptedPct": 55.6, "tokensPerRound": 2.67}
+    for name, half, helped, want in (("on", "on", True, (True, did, [])), ("idle", "on", False, (True, None, ["drafter-did-not-run"])),
+                                     ("off", "off", False, (False, None, [])), ("unasked", None, True, (False, did, ["drafter-ran-unasked"]))):
+        copy_dir, out = os.path.join(tmp, f"drafter-{name}"), os.path.join(tmp, f"drafter-out-{name}")
+        shutil.copytree(os.path.join(ddp, rel), copy_dir)
+        os.makedirs(out)
+        for log in glob.glob(os.path.join(copy_dir, "artifacts", "**", "run*.log"), recursive=True):
+            if helped:
+                write(log, open(log).read().replace("BenchmarkInfo:\n", block))
+        asked = dict(job, command=job["command"].replace("--speculative_decoding=off", f"--speculative_decoding={half or 'off'}"),
+                     **({"drafter": half, "arm": f"{job['arm']}-drafter-{half}"} if half else {}))
+        record.records_for_execution(asked, copy_dir, out, meta)
+        recs = [json.load(open(f)) for f in sorted(glob.glob(os.path.join(out, "*.json")))]
+        got = [(r["conditions"].get("speculativeDecoding"), r["conditions"].get("drafter"),
+                [f for f in r["conditions"].get("protocolFlags", []) if f.startswith("drafter-")]) for r in recs]
+        ok(got and all(g == want for g in got) and {r["runtime"] for r in recs} == {asked["arm"]} and all(
+            r["conditions"].get("gpuAccelerator") for r in recs), f"DDP, {name}: {want} in every record of {asked['arm']} (got {got[:1]})")
 
 
 def check_build_name(tmp, ddp, plan_s, session, flat_recs):

@@ -144,7 +144,12 @@ so beside its number, and no order is
 read from it. `reply-stopped-58-of-256`: the reply ended before its token budget; the same holds for its decode
 speed, and for that of `reply-over-492-of-128`, a reply past its token budget. `reply-in-chinese` and `reply-in-portuguese`: a coherent reply to an English question, said beside the number, which
 keeps its order. `reply-not-kept-whole`: the record keeps only the beginning of the reply (the first 200 characters, most
-often), so nobody can check it.
+often), so nobody can check it. Of these an answer about an image and a
+transcript of speech can only get `reply-broken`. A single letter or number can be a complete reply.
+
+One flag comes from a list of runs whose text was read, not from a check: `reply-does-not-fit-its-input`, for whole
+words that do not fit the recording or the image. `results/failures-found-by-reading.tsv` says what is wrong with each
+of these runs and where its record shows it. They pool into no number.
 
 `bench_pass` / `prefill_tps_mean` / `decode_tps_mean` (after `run_flags`, 2026-12-23) are filled on
 llama-bench rows only (Android and Windows `llama.cpp*`, `native-benchmark-<P>x<D>`): which repetition
@@ -156,7 +161,7 @@ counted runs (`render_leaderboard.arm_row`). `after 5 prompt passes` marks the r
 shared one launch (`methodology/fairness-rules.md` same-pass-rule).
 
 `model_sha256` (after `decode_tps_mean`, 2026-12-23) is the sha256 of the model file where the record has one: the
-Android runner writes it, the Mac's for some engines. Files replaced under the same name are told apart by it.
+Android runner writes it, the Mac and iPhone runners add it in form 2 where available. Files replaced under the same name are told apart by it.
 `model_disk_mb` (2026-12-23) is the size of the model file in megabytes where the record has it (`model.onDiskSizeMB`), often
 rounded. An order reads it for a file that `models/artifact-bytes.json` does not name: one of 12 GB or more heats the machine.
 
@@ -236,7 +241,7 @@ beside the launch. Windows: the larger of one second before it and one second af
 the programs at 20 % of a core or more). Empty: not on record, which is not zero.
 
 `prompt_tokens_from`, `gen_tokens_from` (before `source_record`, 2026-12-23): where `prompt_tokens` and `gen_tokens` come
-from; empty = the record itself. Filled on llama.cpp's text runs on Android and Windows, whose records have no lengths.
+from; empty = the record itself. Filled on llama.cpp's text runs on Android and Windows, where the record has no lengths.
 `the run's log`: `llama-cli` printed the number in this run (GPU and NPU).
 `counted later`: the prompt's length was not read from this run, whose log has no count (CPU). The same build counted the
 same text with the same model file afterwards: `models/llama-prompt-tokens.tsv` (sha256 of the file and of the text,
@@ -246,7 +251,7 @@ log, and the tokenizer of the same model file read that text again: `models/llam
 file and of the reply). Such a count can be a few tokens off, because a text can be cut into tokens in more than one
 way; a count above the task's limit is the limit, where `llama-cli` stops. A log without the whole reply gives none. A
 table that uses such a length says "counted".
-No record is changed.
+No record is changed. Newer GPU and NPU runs write both numbers themselves, as do CPU runs with a timing log (Snapdragon or `BENCH_LLAMA_LENGTHS=1`).
 
 What changed between two versions: `./bench digest` for speed and memory, `scripts/regression_diff.py quality` for GSM8K
 scores (joined on tag).

@@ -6829,7 +6829,7 @@
      "why": "the file this model's GPU rows on the phones already run; the same bits"
     }
    ],
-   "week": 6
+   "week": 7
   },
   {
    "id": "lfm2-2.6b",
@@ -11744,7 +11744,20 @@
    "base_revision": "4ecc2ba63bcac23ba4a767fc87025b1450f84c9c",
    "litert_repos": [
     "mlboydaisuke/gemma-4-E4B-it-litert-lm-rope-composite"
-   ]
+   ],
+   "week": {
+    "order": 6,
+    "first": 2,
+    "only": [
+     "android"
+    ],
+    "files": {
+     "android": [
+      "litert-community/gemma-4-E4B-it-litert-lm/gemma-4-E4B-it.litertlm"
+     ]
+    },
+    "note": "With LiteRT-LM alone: llama.cpp's file is over the size this run takes. The numbers follow it from release to release"
+   }
   },
   {
    "id": "nvidia-nemotron-3.5-bolt-e4b-4gb",
@@ -14824,7 +14837,7 @@
    "unread": [],
    "weekly_round": true,
    "base_revision": "4d7ae4984b7db7de8f8457170b3f1a419ee76d52",
-   "week": 7
+   "week": 8
   },
   {
    "id": "inkling-2-mini",
@@ -15663,7 +15676,7 @@
    "unread": [],
    "weekly_round": true,
    "base_revision": "37561816e66b5b9153b1b64c10968c18c1e6f4a0",
-   "week": 8
+   "week": 9
   },
   {
    "id": "muse-glimmer-1.5-30b",

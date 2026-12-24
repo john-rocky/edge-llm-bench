@@ -7,6 +7,7 @@ case-insensitive substring of model.id to a canonical display name. Order
 matters — first hit wins, so more specific patterns come first (see the OptiQ
 and CQ4 comments: builds that must not pool stay distinct).
 """
+import re as _re
 
 DEVICE_DISPLAY = {
     "m4max": "Mac M4 Max",
@@ -91,6 +92,40 @@ LOGICAL_MODELS: list[tuple[str, str]] = [
     ("llama-3.3-3b",    "Llama 3.3 3B"),
     ("smollm3-3b",      "SmolLM 3B"),
 ]
+
+
+# The CPU threads an engine takes where nothing gives it a number, by the engine's version. LiteRT-LM:
+# runtime/executor/llm_executor_settings.cc, LlmExecutorSettings::CreateDefault, read at each tag listed here.
+LITERT_CPU_THREADS = {"v0.21.0": 4}
+
+
+def ortgenai_threads(processors: int) -> int:
+    """ONNX Runtime GenAI's intra-op threads where the model folder's genai_config.json names none
+    (src/models/model.cpp of v0.17.0 and v0.17.1): half of the processors, at most 16."""
+    return min(max(1, processors // 2), 16)
+
+
+# The two halves of a pair with and without a helper model that guesses the next tokens (drafter=on|off in a list, matrices/README.md) end in
+# these words, so whatever goes by the arm keeps them apart from each other and from the row without the word
+_DRAFTER = _re.compile(r"-drafter-(on|off)(?= |$)")
+
+
+def drafter_of(arm):
+    """"on" or "off" for the arm of such a half, None for every other arm."""
+    half = _DRAFTER.search(arm or "")
+    return half and half[1]
+
+
+def plain_arm(arm):
+    """An arm without these words: the engine and the processor it ran on."""
+    return _DRAFTER.sub("", arm or "")
+
+
+def arm_of_record(record):
+    """The arm of a record. One that says a helper model guessed ahead never goes by the plain arm's name, whatever program wrote it."""
+    arm = record.get("runtime")
+    helped = (record.get("conditions") or {}).get("speculativeDecoding") is True
+    return f"{arm}-drafter-on" if helped and arm and not drafter_of(arm) else arm
 
 
 def tilde(path: str) -> str:
@@ -206,7 +241,6 @@ def atomic_write(path, mode="w", **kwargs):
 
 import json as _json
 import os as _os
-import re as _re
 import subprocess as _subprocess
 import sys as _sys
 
@@ -340,6 +374,7 @@ def artifact_entry(arm: str, model_id: str, platform: str = "",
     None, whatever the file is called and whenever it ran. Without it, a row of a
     file that the Hub has `replaced` by its day has None too, unless an entry with
     `since` covers it: its name does not say which content it ran."""
+    arm = plain_arm(arm)
     best, dated, named = None, None, []
     registry = _load_json(ARTIFACT_BYTES_JSON)
     for e in registry.get("artifacts", []):
@@ -406,7 +441,7 @@ def bandwidth_utilization(decode_tps, arm: str, model_id: str,
     any input is missing. pct = decode_tps * bytes / (gbps * 1e9) * 100, with
     bytes = the per-token figure (streamed_bytes if registered, else the
     artifact). model_file / captured / session_file / sha256: artifact_entry."""
-    if not decode_tps:
+    if not decode_tps or drafter_of(arm) == "on":       # one pass over the weights then gives several tokens
         return None
     e = artifact_entry(arm, model_id, platform, model_file, captured,
                        device=device_identifier if arm.startswith("litert-lm") else "",
@@ -509,7 +544,7 @@ def corrected_quant(runtime: str, model_id: str, quant: str, row=None) -> tuple[
                             and runtime == "litert-lm")
         else:
             in_scope = (row.get("platform") in ("android", "windows")
-                        and runtime in ("litert-lm-cpu", "litert-lm-cpu-ynnpack", "litert-lm-cpu-xnnpack", "litert-lm-gpu",
+                        and plain_arm(runtime) in ("litert-lm-cpu", "litert-lm-cpu-ynnpack", "litert-lm-cpu-xnnpack", "litert-lm-gpu",
                                     "litert-lm-gpu-igpu"))
         if in_scope:
             for mid, fname, since, carried, label in REPLACED_FILE_LABELS:

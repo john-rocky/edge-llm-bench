@@ -316,6 +316,14 @@ carries the run's values. `host.json` lists each logical processor's efficiency 
 (`llc`: processors with the same index share that cache) and `maxMhz` (`cpuSets`), by which to read the keys of
 `hostCpu`. Records from the sets of runs up to `2026-11-07-windows-igpu` carry neither key: the job read neither then.
 
+Before its first run the job reads the sha256 of every model file of its list and keeps it beside the file
+(`<file>.sha256.json`, with the size and the time of writing it was read at), so that a file is read again only when one of
+the two changes. Each run's JSON holds the hash of the file it loads (`modelSha256`), and its records carry it
+(`model.sha256`), with which run of its process each is (`conditions.run`, `runs`; a llama-bench record is two processes and
+says in `llamaBenchTests` which repetition each number is) and `provenance.runnerForm` 2. `scripts/session_check.py`
+refuses a record of that form that lacks one of these, the CPU threads or the context size (`conditions-missing`). The job
+that reads a new file holds it in Windows' file cache afterwards, so the first load of that job may be from memory.
+
 Right after the job finds a run's engine process, it sets that process to High QoS (`SetProcessInformation`,
 `ProcessPowerThrottling`: `ControlMask` `PROCESS_POWER_THROTTLING_EXECUTION_SPEED`, `StateMask` 0) and reads the value
 back (the state before the set is not read); the value belongs to that process and ends with it. Without it, Windows'

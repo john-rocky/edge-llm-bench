@@ -915,6 +915,9 @@ case "$1" in shell) shift; exec sh -c "$*" ;; push) cp "$2" "$3" ;; pull) cp -r 
         script(os.path.join(d, "SHA256SUMS"), f"{builds.sha256_file(os.path.join(d, builds.TOOL))}  {builds.TOOL}\n")
         sets.append({"label": a, "folder": d})
     order = judge.turns(["v1", "own-x"], 1)
+    said = report.takes(case(), adb, argparse.Namespace(turns=2))       # 11 s a launch here, 2 of them write the caches
+    check("adb: what a session takes is said: the launches, the minutes, and that it takes the phone", "v1.0.0 and v1.3.0 in turns: 10 launches, about 7 minutes. It takes the phone x:" in said
+          and "Ctrl-C stops the session and gives the phone back" in said, said)
     try:
         s, = adb.sessions("q", sets, order, False, 0, os.path.join(root, "adb-out"))
         check("adb: hold taken and given back, the launches came back in turns, nothing of ours stays on the phone",

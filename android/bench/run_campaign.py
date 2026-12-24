@@ -152,6 +152,8 @@ def parse_cells(path):
             raise SystemExit(f"{path}:{lineno}: beside=<tag> requires engine-build=<tag> (the same label, or "
                              "<tag>-pregpu on a litert-lm backend=gpu row, <tag>-snapdragon on a llama.cpp CPU row) and no endurance task (its driver runs the "
                              "flat pinned build)")
+        if opts.get("drafter", "on") not in ("on", "off"):
+            raise SystemExit(f"{path}:{lineno}: drafter={opts['drafter']} (want on|off)")
         reason = cell["opts"].get("exclude") or ("manual" if cell["opts"].get("manual") else None)
         if reason:
             skipped.append((cell, reason))
@@ -338,6 +340,9 @@ def run_cell_once(cell, out_dir, runs, rnd=None, launch=None, gate_timed_out=Fal
     ynnpack = ynnpack_option(cell["opts"])
     if ynnpack is not None:
         cmd += ["--ynnpack" if ynnpack else "--no-ynnpack"]
+    for word in ("drafter", "drafter-file"):
+        if cell["opts"].get(word):
+            cmd += [f"--{word}", cell["opts"][word]]
     if cell["runtime"] == "executorch" and cell["opts"].get("recipe"):
         cmd += ["--recipe", cell["opts"]["recipe"]]
     if cell["opts"].get("file"):
@@ -374,7 +379,7 @@ def run_cell_once(cell, out_dir, runs, rnd=None, launch=None, gate_timed_out=Fal
             # a side build's line names its arm (llama.cpp-npu …), every other line keeps
             # the bare runtime it always had
             identity = (cell_id(cell, True) if rnd is not None else
-                        f"{arm_of(cell) if cell['opts'].get('engine-build') else cell['runtime']} "
+                        f"{arm_of(cell) if {'engine-build', 'drafter'} & set(cell['opts']) else cell['runtime']} "
                         f"{cell['model_id']} {cell['task']}"
                         + (f" beside={cell['opts']['beside']}" if cell["opts"].get("beside") else ""))
             fh.write(f"{identity} rc={rc}\n")
@@ -458,14 +463,14 @@ def launch_label(cell):
     """Launch label with the full arm for an explicit CPU override, runtime[/backend] otherwise; a
     beside= row says its release."""
     tail = f" beside={cell['opts']['beside']}" if cell["opts"].get("beside") else ""
-    if "ynnpack" in cell["opts"]:
+    if "ynnpack" in cell["opts"] or "drafter" in cell["opts"]:
         return f"{arm_of(cell)} {cell['model_id']} {cell['task']}{tail}"
     backend = cell["opts"].get("backend")
     return f"{cell['runtime']}{'/' + backend if backend else ''} {cell['model_id']} {cell['task']}{tail}"
 
 
 def arm_of(cell):
-    return arm_name(cell["runtime"], cell["opts"].get("backend"), ynnpack_option(cell["opts"]))
+    return arm_name(cell["runtime"], cell["opts"].get("backend"), ynnpack_option(cell["opts"]), cell["opts"].get("drafter"))
 
 
 def cell_id(cell, round_mode=False):
@@ -492,7 +497,7 @@ def cell_records(cell, out_dir):
     regime = opts.get("regime", "cold")
     stem = capture_stem(cell["runtime"], opts.get("backend"), cell["model_id"],
                         cell["task"], opts.get("file"), ctx, ynnpack=ynnpack_option(opts),
-                        regime=regime, beside=opts.get("beside"))
+                        regime=regime, beside=opts.get("beside"), drafter=opts.get("drafter"))
     paths = glob.glob(os.path.join(out_dir, stem + "_*.json"))
     if regime != "warm":
         # the cold pattern <stem>_*.json also matches the warm captures <stem>__warm_*.json
@@ -786,6 +791,12 @@ def rest_before(cell, neighbour):
     return (own, "own") if own >= neighbour else (neighbour, "neighbour")
 
 
+def drafter_dev(cell):
+    """Where a row's helper model lies on the phone, for a row that runs with one that is a file of its own (llama.cpp)."""
+    name = cell["opts"].get("drafter-file") if cell["opts"].get("drafter") == "on" else None
+    return f"{DEV_DIR}/models/{cell['model_id'].replace('/', '_')}_{name}" if name else None
+
+
 def planned_command(cell, own_link=True, bench_phase=None, flat_build=None, phone=None):
     """Pure command construction: no downloads, probes, locks or device calls. own_link=False
     keeps a LiteRT-LM cpu / gpu side build on the flat model path (the DDP route: one job = one
@@ -818,6 +829,7 @@ def planned_command(cell, own_link=True, bench_phase=None, flat_build=None, phon
         int(budgets[cell["task"]]) if cell["task"] in budgets else None, limit, ctx,
         engine_dir=engine_dir, ynnpack=ynnpack_option(opts),
         engine_build=opts.get("engine-build") or flat_build, bench_phase=bench_phase, regime=opts.get("regime", "cold"),
+        drafter=opts.get("drafter"), drafter_dev=drafter_dev(cell),
         two_pass=counts_second_pass(cell["runtime"], cell["task"]), ubatch=int(opts["ubatch"]) if opts.get("ubatch") else None)
     mask = phone_settings.cpu_mask(cell["runtime"], phone, CPU_MASK)
     affinity = f"taskset {mask} " if mask else ""
@@ -915,7 +927,7 @@ def main():
     os.makedirs(out_dir, exist_ok=True)
     for cell, reason in skipped:
         beside = f" beside={cell['opts']['beside']}" if cell["opts"].get("beside") else ""
-        line = (f"CELL_SKIP {arm_of(cell) if 'ynnpack' in cell['opts'] else cell['runtime']} {cell['model_id']} "
+        line = (f"CELL_SKIP {arm_of(cell) if {'ynnpack', 'drafter'} & set(cell['opts']) else cell['runtime']} {cell['model_id']} "
                 f"{cell['task']}{beside} reason={reason}")
         print(line)
         with open(os.path.join(out_dir, "SKIPPED.txt"), "a") as fh:

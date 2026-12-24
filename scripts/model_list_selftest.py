@@ -971,6 +971,18 @@ def place_cases() -> None:
     eq([m.get("week") for m in d["models"]], [1, {"set": {"mac": "w8"}}, 2, 3, None], "a set chosen by hand stays without the place")
     ml.leave_place(d, d["models"][1])
     eq([m.get("week") for m in d["models"]], [1, {"set": {"mac": "w8"}}, 2, 3, None], "a model without a place moves nobody")
+    early = {"order": 6, "first": 2, "only": ["android"]}
+    d = {"models": [*({"id": i, "week": n} for n, i in enumerate("abcde", 1)), {"id": "x", "week": early}, {"id": "n"}]}
+    jobs = lambda: [{"model": m["id"], "label": m["id"]} for m in sorted(d["models"], key=lambda m: ml.week_plan(m).get("order", 99))]  # noqa: E731
+    taken = lambda where: "".join(j["model"] for j in ml.as_taken(d, where, jobs()))  # noqa: E731
+    eq((taken("android"), taken("ios"), ml.taken_first(d, "android", jobs()), ml.taken_first(d, "ios", jobs())), ("axbcden", "abcdexn", ["a", "x"], []),
+       "a model with `first` is taken before the one that has that place, on its own kind of device alone")
+    ml.put_in_place(d, d["models"][-1], 5)
+    eq((taken("android"), d["models"][5]["week"]), ("axbcdne", {**early, "order": 7}), "a model put in place: the word `first` stays with its model")
+    ml.leave_place(d, d["models"][5])
+    eq((taken("android"), d["models"][5]["week"]), ("abcdnex", {"first": 2, "only": ["android"]}), "without a place it is taken last, and keeps the word")
+    ml.put_in_place(d, d["models"][5], 2)
+    eq((taken("android"), d["models"][5]["week"]), ("axbcdne", {"order": 2, "only": ["android"]}), "the place itself is as early: the word goes")
 
 
 def beside_cases(d: dict, known: dict, root: Path, snapshot) -> None:
@@ -1033,11 +1045,15 @@ def week_cases(d: dict) -> None:
     place_cases()
     onchange_cases(d)
     d = followed(d)
-    order = [i for _, i in sorted((ml.week_plan(m)["order"], m["id"]) for m in d["models"] if "order" in ml.week_plan(m))]
+    e4b = next(m for m in d["models"] if m["id"] == "gemma-4-e4b-it")
+    eq([bool(ml.week_plan(e4b, where)) for where in ("android", "ios", "mac")], [True, False, False], "week: a place with only android holds there alone")
+    without = {**d, "models": [{k: v for k, v in m.items() if k != "week"} if m is e4b else m for m in d["models"]]}
+    eq([ml.week(where, without) == ml.week(where, d) for where in ("android", "ios", "mac")], [False, True, True], "week: ... and changes no other list")
     for where in ml.WEEK:
         got = ml.week(where, d)
         names = [j["model"] for j in got["jobs"]]
-        first = [n for n in order if n in names]
+        placed = {m["id"]: ml.week_plan(m, where)["order"] for m in d["models"] if "order" in ml.week_plan(m, where)}
+        first = [n for n in sorted(placed, key=placed.get) if n in names]
         eq(names[:len(first)], first, f"week {where}: the numbered models stand first, in order")
         eq(sorted(names + [x["model"] for x in got["not_yet"]]), sorted(m["id"] for m in d["models"] if not m.get("retired")),
            f"week {where}: every model has a job or a reason")
@@ -1059,8 +1075,8 @@ def week_cases(d: dict) -> None:
             "why": ["named"]}
     late.pop("week", None)
     more = {**d, "models": [*d["models"], late]}
-    numbered = {m["id"] for m in d["models"] if "order" in ml.week_plan(m)}
     for where in ml.WEEK:
+        numbered = {m["id"] for m in d["models"] if "order" in ml.week_plan(m, where)}
         names = [j["model"] for j in ml.week(where, more)["jobs"]]
         eq(names.index("new-model-1b"), len([n for n in names if n in numbered]), f"week {where}: a new model is the first after the numbered ones")
 
@@ -1169,6 +1185,8 @@ def week_cases(d: dict) -> None:
     eq(ml.week_errors(d), [], "week: the list's own places are right")
     for bad, what in ((True, "true"), ({"skip": "x", "order": 99}, "skip beside a place"), ({"order": 0}, "place 0"),
                       ({"order": 99, "all_tasks": False}, "all_tasks that is not true"),
+                      ({"order": 99, "only": ["watch"]}, "only with a device that is none"), ({"order": 99, "only": []}, "only without a device"),
+                      ({"order": 99, "first": 2}, "first for every device"), ({"first": 0, "only": ["android"]}, "first 0"), ({"order": 99, "only": ["android"], "first": 99}, "first that is not before its place"),
                       ({"set": {"ios": "w5"}}, "a set of no list"), ({"files": {"mac": ["example/none"]}, "note": "x"}, "a file that is not listed"),
                       ({"order": 99, "own": {"files": ["example/none"], "note": "x"}}, "an own file that is not listed"),
                       ({"order": 99, "pair": one["week"]["pair"]}, "a pair without its second job"),

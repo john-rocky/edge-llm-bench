@@ -46,7 +46,9 @@ for _p in (REPO / "scripts", REPO / "android" / "bench"):
         sys.path.insert(0, str(_p))
 
 import bench_common  # noqa: E402
+import model_bits  # noqa: E402
 import parsers  # noqa: E402
+import record_conditions  # noqa: E402
 import run_cell  # noqa: E402
 import validate_cells  # noqa: E402
 
@@ -117,6 +119,28 @@ def file_sha256(path: pathlib.Path) -> str:
         for chunk in iter(lambda: fh.read(1 << 20), b""):
             h.update(chunk)
     return h.hexdigest()
+
+
+def model_identity(metas: list, model_file: str) -> tuple:
+    """What the host wrote into every launch of one run about the model file and about itself -> (the fields of the
+    record's model, those of its provenance). Keep the highest form but only a unanimous hash. A file in
+    numbered shards: one hash of all of them (model_bits.content_key)."""
+    forms = []
+    for meta in metas:
+        version = meta.get("runnerForm")
+        if version is not None:
+            try:
+                forms.append(int(version))
+            except (TypeError, ValueError, OverflowError):
+                forms.append(record_conditions.RUNNER_FORM)
+    said = [meta.get("modelSha256") or {} for meta in metas]
+    # A resumed job can have a launch from before the host upgrade.
+    # Keep the stricter form and require evidence from both launches.
+    provenance = {"runnerForm": max(forms)} if forms else {}
+    shas = said[0]
+    if any(other != shas for other in said) or sorted(shas) != sorted(record_conditions.parts(model_file)):
+        return {}, provenance
+    return {"sha256": model_bits.content_key(shas)}, {**provenance, "modelShaSource": "host"}
 
 
 def native_counts(task: str) -> tuple | None:
@@ -412,8 +436,8 @@ def lab_args(row: WinRow, model_filename: str, budget: int | None, gpu_substr: s
     words, out = cmd.split()[1:], []
     while words:
         word = words.pop(0)
-        if row.runtime == "llama.cpp" and word in ANDROID_FLAGS:
-            words.pop(0)
+        if row.runtime == "llama.cpp" and (word in ANDROID_FLAGS or word == "-lv" and not row.backend):
+            words.pop(0)    # on the CPU -lv comes from BENCH_LLAMA_LENGTHS, a switch for the phones
         else:
             out.append(word)
     if row.two_launch and row.backend:
@@ -944,6 +968,7 @@ def write_native_records(row: WinRow, campaign_dir: pathlib.Path, log_rel: str, 
         if row.two_launch and None not in starts and last.get("elapsedSeconds") is not None:
             # from the first launch's start to the last one's end, as run_cell.two_launch_run counts it
             elapsed = round(starts[-1] + last["elapsedSeconds"] - starts[0], 3)
+        named, told = model_identity([launch["meta"] for launch in launches], common["model"]["file"])
         stamp = HARNESS_STAMP + (run_cell.LLAMA_BENCH_STAMP.format(depth=row.native[0]) if row.two_launch else "")
         metrics.update(coldRun=cold, harnessStamp=stamp, firstEver=first_ever)
         peaks = [p for p in (launch["meta"].get("peakWorkingSetBytes") for launch in launches) if isinstance(p, int)]
@@ -979,6 +1004,9 @@ def write_native_records(row: WinRow, campaign_dir: pathlib.Path, log_rel: str, 
                           for n, launch in enumerate(launches, 1)), encoding="utf-8")
         else:
             cond.update(engineCommand=first.get("command"), **run_cell.guessing_conditions(first.get("command")))
+            # the run of its process that the numbers are: warm is the second iteration of one process. A llama-bench run is
+            # two processes, and each launch's llamaBenchTests say which repetition its number is
+            cond["run"] = cond["runs"] = 2 if row.regime == "warm" else 1
             cond.update({k: first[m] for k, m in HOST_READS.items() if first.get(m)})
             raw_log = f"{log_rel}/{launches[0]['name']}.log"
             if row.backend == "gpu":
@@ -988,7 +1016,7 @@ def write_native_records(row: WinRow, campaign_dir: pathlib.Path, log_rel: str, 
         start = utc_timestamp(str(first.get("start") or ""))
         model = {**common["model"], "quantization": bench_common.corrected_quant(
             row.arm, row.model_id, common["model"]["quantization"],
-            {"platform": "windows", "timestamp": start or "", "model_file": common["model"]["file"]})[0]}
+            {"platform": "windows", "timestamp": start or "", "model_file": common["model"]["file"]})[0], **named}
         flags = list(dict.fromkeys(flags)) + (["backend-not-registered"] if off else [])
         if flags:
             cond["protocolFlags"] = flags
@@ -1005,7 +1033,7 @@ def write_native_records(row: WinRow, campaign_dir: pathlib.Path, log_rel: str, 
                 "device": common["device"],
                 "conditions": cond,
                 "metrics": metrics,
-                "provenance": {"rawLog": raw_log, "harness": harness, "rssBasis": RSS_BASIS},
+                "provenance": {"rawLog": raw_log, "harness": harness, "rssBasis": RSS_BASIS, **told},
             }) + "\n")
         prefill, decode = metrics.get("promptTokensPerSecond"), metrics.get("decodeTokensPerSecond")
         ok = bool(not flags and prefill and decode)
@@ -1094,6 +1122,7 @@ def write_records(plan: Plan, campaign_dir: pathlib.Path, invocation: str, *,
             log_file = logs / f"{name}.log"
             console = log_file.read_text(errors="replace") if log_file.is_file() else ""
             samples, checks, texts, off = _launch_fields(row, console, ctx, passes=plan.passes)
+            named, told = model_identity([meta], path.name)
             exit_code, timed_out = meta.get("exitCode"), bool(meta.get("timedOut"))
             flags = list(checks.get("protocolFlags") or [])
             if row.server:
@@ -1151,6 +1180,8 @@ def write_records(plan: Plan, campaign_dir: pathlib.Path, invocation: str, *,
                         "engineCommand": meta.get("command"), **run_cell.guessing_conditions(meta.get("command")),
                         "launchID": str(uuid.uuid5(NAMESPACE, f"{invocation}/{name}")),
                         "iterationIndex": i,
+                        "run": i,
+                        "runs": plan.passes,
                         "regime": "cold" if i == 1 else "warm",
                         # the pass of its launch that a number reads, the phones' fields for it (methodology/android.md);
                         # launchFirstEver: this launch built the engine's or the driver's caches, so none of its passes counts
@@ -1202,6 +1233,7 @@ def write_records(plan: Plan, campaign_dir: pathlib.Path, invocation: str, *,
                             "quantization": run_quant,
                             "file": path.name,
                             "onDiskSizeBytes": size,
+                            **named,
                         },
                         "task": row.task,
                         "timestamp": utc_timestamp(start),
@@ -1214,6 +1246,7 @@ def write_records(plan: Plan, campaign_dir: pathlib.Path, invocation: str, *,
                             "decodedText": text_rel,
                             "harness": harness,
                             "rssBasis": RSS_BASIS,
+                            **told,
                         },
                     }) + "\n")
             ok = bool((exit_code == 0 or row.server) and not timed_out and not flags and not off

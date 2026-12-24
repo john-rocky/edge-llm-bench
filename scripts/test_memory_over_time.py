@@ -195,6 +195,8 @@ class CommandTest(unittest.TestCase):
         self.assertIn("within 2 % of it in the load or in the prompt or in the reply: it rose between two reads", self.told(path))
         self.write("run.json", record("litert-lm-gpu", 4.8), log=log)
         self.assertIn("Memory of the GPU or NPU is not all in it.", text)
+        self.write("run.json", record("litert-lm-gpu-drafter-on", 4.8), log=log)
+        self.assertIn("Memory of the GPU or NPU is not all in it.", self.told(path))
         self.write("run.json", record("litert-lm-cpu", 4.8))
         self.assertNotIn("GPU", self.told(path))
 

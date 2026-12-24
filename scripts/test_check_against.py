@@ -390,6 +390,41 @@ class PublicSittings(Case):
             self.assertIn(want, text)
 
 
+class MacAndIPhone(Case):
+    """A sheet that gives every condition, beside stored runs of the Mac and the iPhone: ours has to know its own side of each."""
+    MAC = "results/raw/2026-12-23-dashboard-v1-m4max-oc-qwen3-5-9b-w8-mac"
+    PHONE = "results/raw/2026-12-04-dashboard-v1-iphone18pro-v0201-r9-ctx-ios"
+    LFM3 = "results/raw/2026-12-23-dashboard-v1-iphone18pro-lfm3native-ios"
+    HEAD = SHEET[:-1] + ",Model revision,Which repetition counts\n"
+
+    def beside(self, campaign, revision="", counted="", **row):
+        if not os.path.isdir(os.path.join(ROOT, campaign)):
+            self.skipTest("the raw records are not here")
+        theirs = line(run="second", **row)[:-1] + f",{revision},{counted}\n"
+        _, text, rows = self.bench(self.file("t.csv", self.HEAD + theirs), "--ours-where", f"campaign={campaign}")
+        self.assertTrue(rows, text)
+        return rows[0]["not_known"], rows[0]["all_differences"], text
+
+    def test_every_runtime(self):
+        gguf = dict(device="iPhone 18 Pro", model="LiquidAI/LFM2-2.6B-GGUF", runtime="llama.cpp", version="b12973", accelerator="CPU", bits="Q4_K_M",
+                    file="LFM2-2.6B-Q4_K_M.gguf", sha="384bc877b6c37064982f96885bef69e4475919f5969218ed4e3b9399ae0340df")
+        mlx = dict(device='"Mac16,9"', model="mlx-community/Qwen3.5-9B-MLX-8bit", runtime="mlx-swift", accelerator="GPU", bits="8bit", file="", sha="",
+                   version="ca661dc6885f8603e911746838b60d312439a368", threads="", context="", clock="")
+        lfm3 = dict(device="iPhone 18 Pro", model="litert-community/LFM3-1.7B-LiteRT/mixed_int4_gpu_ekv2048", version="0.21.0", bits="", threads="default",
+                    file="LFM3-1.7B_mixed_int4_gpu_ekv2048.litertlm", sha="e8c6469c94b13bc713dee589ffa52dcffcd2d66dff416e8923467cbb9b718b64")
+        for campaign, more, row in (
+                (self.PHONE, dict(counted="runs 2 to 4 of 4"), gguf), (self.PHONE, dict(counted="run 3 of 4"), gguf),
+                (self.MAC, dict(counted="runs 2-4"), dict(gguf, device='"Mac16,9"', model="unsloth/Qwen3.5-9B-GGUF/Qwen3.5-9B-Q8_0", version="b13368", accelerator="GPU",
+                                                          bits="Q8_0", file="Qwen3.5-9B-Q8_0.gguf", sha="809626574d0cb43d4becfa56169980da2bb448f2299270f7be443cb89d0a6ae4")),
+                (self.MAC, dict(revision="84f7c2deea248d8df56240f88102def51c7ed5d6"), mlx), (self.LFM3, {}, lfm3)):
+            unknown, differs, text = self.beside(campaign, **more, **row)
+            self.assertEqual((differs, "NOT COMPARED" in text), ("", False), text)
+        for more, row, want in ((dict(counted="run 1 of 4"), gguf, "repetition"), (dict(counted="mean of 5"), gguf, "repetition"),
+                                (dict(counted="runs 2 to 4"), dict(gguf, threads=6), "threads"), (dict(counted="runs 2 to 4"), dict(gguf, clock=30), "clock")):
+            unknown, differs, text = self.beside(self.PHONE, **more, **row)
+            self.assertTrue(want in differs + unknown and "NOT COMPARED" in text, (want, text))
+
+
 class CloudWeek(Case):
     """The folder a weekly run on cloud phones leaves: records in app-path-*/ and a SESSION.json."""
 
@@ -958,7 +993,7 @@ class LlamaBench(Case):
     def test_a_run_whose_launches_had_other_threads(self):
         record, tests = self.own_run()
         record["conditions"]["launches"][1]["engineCommand"] = record["conditions"]["launches"][1]["engineCommand"].replace("-t 4", "-t 6")
-        row = SimpleNamespace(record=("r.json", None), side=SimpleNamespace(roots=[self.dir]), accel="cpu", threads=None, revision=None,
+        row = SimpleNamespace(repository=None, record=("r.json", None), side=SimpleNamespace(roots=[self.dir]), accel="cpu", threads=None, revision=None,
                               file_sha256="ab", context=None, chip=None, depth=1024, prompt_tokens=1024, output_tokens=256,
                               counted="prefill 1 of 5; decode 2 of 5", settings=None)
         record["conditions"].update(contextTokens="llama-bench-managed", ubatch="1024")
@@ -976,7 +1011,9 @@ class LlamaBench(Case):
                            ("mean of 5 without the first", "mean of 5", ca.UNKNOWN), ("best of 5", ours, ca.UNKNOWN),
                            ("prefill 1 of 5 after 5 other passes; decode 2 of 5", ours, ca.DIFFERS),
                            (ours + " after 5 prompt passes and 5 other passes", ours + " after 5 prompt passes", ca.DIFFERS),
-                           (ours + " after a pause of 5 passes", ours, ca.UNKNOWN), (ours + " after 5 prompt passes",) * 2 + (ca.SAME,),
+                           ("runs 2 to 4 of 4", "runs 2-10", ca.SAME), ("run 3", "runs 2 to 4", ca.SAME), ("run 1 of 4", "runs 2 to 4", ca.DIFFERS),
+                           ("runs 1 to 5", "runs 2 to 4", ca.DIFFERS), ("runs 1 to 5", "run 1", ca.DIFFERS),
+                           ("runs 2 to 4", ours, ca.DIFFERS), (ours + " after a pause of 5 passes", ours, ca.UNKNOWN), (ours + " after 5 prompt passes",) * 2 + (ca.SAME,),
                            ("decode mean, no log; prefill mean, no log",) * 2 + (ca.UNKNOWN,)):
             rows = [SimpleNamespace(counted=c, medians={("prefill", None): 1.0, ("decode", None): 1.0}) for c in (a, b)]
             self.assertEqual(ca.status("counted", *rows), want, (a, b))
@@ -1782,6 +1819,27 @@ class NamedFile(FakeHub):
                 _, text, rows = self.bench(self.file("t.csv", sheet), "--ours", self.file("o.csv", SHEET + "".join(line(device=f"Pixel {i}", sha=self.A, file="m.litertlm") for i in (5, 6, 7))))
             self.assertEqual((len(self.asked), sum(r["result"] == "agree" for r in rows)), (asked, agree), text)
 
+    def test_a_folder_and_a_file_in_parts(self):
+        """Ours is one hash of all files of such a model. The hash of one of them says neither that it is the same nor that it is another."""
+        both = dict(runtime="MLX", accelerator="GPU", threads="", clock="", model="acme/Qwen3-0.6B")
+        self.publish("acme/Qwen3-0.6B", ("2026-02-01", {"model.safetensors": self.A, "m-00001-of-00002.gguf": self.B}))
+        for file in ("", "model.safetensors", "Qwen3-0.6B"):
+            _, text, rows = self.pair(line(file=file, sha="", **both), line(file="", sha=self.C, **both))
+            self.assertEqual((rows[0]["result"], self.asked), ("not compared", []), text)
+            self.assertIn("file (an MLX model is a folder: give the commit on the Hub, with all 40 digits)", text)
+            self.assertIn("needs to be compared: Model revision (1)", text)
+        part = dict(file="m-00001-of-00002.gguf", model="acme/Qwen3-0.6B", runtime="llama.cpp")
+        for sha, said in (("", "the file is one part of its model: give the commit on the Hub, with all 40 digits"),
+                          (self.B, "same name, but the sha256 of theirs is that of one part or of other files")):
+            _, text, rows = self.pair(line(sha=sha, **part), line(sha=self.C, **part))
+            self.assertEqual((rows[0]["result"], self.asked), ("not compared", []), text)
+            self.assertIn(f"file ({said})", text)
+            self.assertNotIn("first condition that differs: file", text)
+        sheet = lambda name, sha, commit: self.file(name, f"{SHEET.strip()},Model revision\n{line(sha=sha, **part).strip()},{commit}\n")
+        for commit, compared in (("a" * 40, True), ("b" * 40, False)):
+            _, text, rows = self.bench(sheet("t.csv", "", commit), "--ours", sheet("o.csv", self.C, "a" * 40))
+            self.assertEqual((rows[0]["result"] != "not compared", self.asked), (compared, []), text)
+
     def test_what_is_not_asked(self):
         self.publish("acme/Qwen3-0.6B", ("2026-02-01", {"m.litertlm": self.A}))
         self.ask("SHA256", self.A)                                   # the sheet says it
@@ -1904,6 +1962,69 @@ class SaidOnce(FakeHub):
                 if cell in stopped:
                     self.assertEqual(code, 2, (cell, text))
                     self.assertIn("in a column of its own", text)
+
+    def test_threads_or_context_without_a_number(self):
+        """In "Snapdragon 8 threads" the 8 may be the chip's or the threads'. Then no option says how many threads there were."""
+        for option, value, field, stopped, plain in (
+                ("--their-threads", "4", "threads", ("Snapdragon 8 threads", "Tensor 8 threads", "Android 16 threads", "Python 3.8 threads", "Gen 8 threads", "driver 8 threads", "int8 threads"),
+                 ("Snapdragon 8 Gen 3, 4 threads", "Android 16, 4 threads", "int4, 4 threads", "Snapdragon 8 Elite")),
+                ("--their-context", "2048", "context", ("Snapdragon 8 context", "Adreno 840 ctx", "driver 4096 context"), ("Tensor G3, ctx 2048", "int4, context 2048", "Android 16"))):
+            for cell in stopped + plain:
+                code, text, rows = self.pair(line(runtime=f"LiteRT-LM CPU, {cell}".replace(",", ";"), accelerator="", **{field: ""}), line(), option, value)
+                self.assertEqual({r["result"] for r in rows}, set() if cell in stopped else {"agree"}, (cell, text))
+                if cell in stopped:
+                    self.assertIn("in a column of its own", text)
+
+    def runs(self, sheet, *more, header="Run", words=None, column=None):
+        """sheet: (cell for the run, "f" or "l" for what is true, more). Ours: 20 tok/s in a first run, 40 in a later one, so a row that is read wrongly differs."""
+        ours = self.file("ours.csv", SHEET + line() + line(run="later", decode=40))
+        rows = [line(run=cell, decode=dict(f=20, l=40)[true], date=f"2026-12-{i:02}", **dict(*rest)) for i, (cell, true, *rest) in enumerate(sheet, 1)]
+        own = self.file("m.json", {**({"words": {"run": words}} if words else {}), **({"columns": {**ca.load_map("sheet")["columns"], "run": column}} if column else {})})
+        _, text, rows = self.bench(self.file("theirs.csv", SHEET.replace("Run,", header + ",") + "".join(rows)), "--ours", ours, *more, *(("--map", own) if words or column else ()))
+        self.assertNotIn("differ", {r["result"] for r in rows}, (sheet, more, header, text))
+        return sorted(r["run"][0] for r in rows if r["result"] == "agree" and "decode" in r["number"].lower()), text
+
+    def test_a_numbered_run_on_another_device_does_not_reverse_a_cold_flag(self):
+        sheet = [(0, "l"), (1, "f"), (2, "l", dict(device="Pixel 9"))]
+        self.assertEqual(self.runs(sheet, header="Cold or warm")[0], ["f", "s"])
+
+    def test_runs_that_count_from_0(self):
+        """0 is the first run of a process, and 1 a later one."""
+        zero, one = "Read as: their run 0 is read as the first run of a process, run 1 and up as later runs of", "Read as: their run 1 is read as the first run of a process, run 2 and up as later runs of"
+        yes = "Read as: in their column for the run a 1 is read as the first run of a process, and a 0 as a later one"
+        other, named, bare = dict(runtime="llama.cpp"), lambda x: dict(runtime=f"LiteRT-LM CPU {x}", accelerator=""), dict(accelerator="")
+        both, turned = [(0, "f"), (1, "l")], [(1, "f"), (0, "l")]
+        for sheet, more, want, said in (
+                (both, {}, "fs", zero), ([(0, "f")], {}, "f", zero), ([(1, "l"), (2, "l"), (0, "f")], {}, "fs", zero), ([(1, "f"), (2, "l")], {}, "fs", one), ([(1, "f")], {}, "f", one),
+                ([("0 (cold)", "f"), (1, "l")], {}, "fs", zero),
+                # two programs in one sheet: a 1 without a 0 beside it is not clear, a 2 is
+                ([(1, "f"), (2, "l"), (0, "f", other), (1, "l", other)], {}, "s", zero), ([(1, "f"), (2, "l"), (0, "f", dict(device="Pixel 9"))], {}, "s", zero),
+                *(([(0, "f", more), (1, "l", more), (2, "l"), (1, "f")], {}, "s", zero) for more in (dict(accelerator="GPU"), dict(version="0.20.0"), dict(threads=8), dict(context=4096), dict(sha="b" * 64))),
+                ([("1 (cold)", "f"), (0, "l")], {}, "f", None),
+                # the name of the column says it
+                (both, dict(header="Run (0 = cold; 1 = warm)"), "fs", zero), (both, dict(header="Iteration (0 = first)"), "fs", zero), (both, dict(header="Run [cold = 0]"), "fs", zero),
+                (turned, dict(header="Run (0 = warm)"), "fs", yes), ([(1, "l")], dict(header="Cold or warm (warm = 1)"), "s", zero), ([(1, "f"), (2, "l")], dict(header="Run (1 = cold; 2 = warm)"), "fs", one),
+                (turned, dict(header="Cold or warm"), "fs", yes), ([(1, "f"), (2, "l")], dict(header="Cold or warm"), "fs", one),
+                (both, dict(header="Run (0/1 = cold/warm)"), "", None), (both, dict(header="Run (0-based)"), "", None),
+                (turned, dict(header="isCold", column="isCold"), "fs", yes), (turned, dict(header="First run", column="First run"), "fs", yes), (both, dict(header="Trial", column="Trial"), "fs", zero),
+                (both, dict(header="Warm", column="Warm"), "", None), ([(1, "l")], dict(header="Warm", column="Warm"), "", None), (both, dict(header="Runs since cold start", column="Runs since cold start"), "", None),
+                (both, dict(header="Not first", column="Not first"), "", None), ([("i0", "f"), ("i1", "l")], dict(column={"column": "Run", "pattern": "i(\\d)"}), "fs", zero),
+                # and so does a map
+                (both, dict(words={"0": "first"}), "fs", zero), (both, dict(words={"1": "warm"}), "fs", zero), (turned, dict(words={"0": "warm"}), "fs", yes), (turned, dict(words={"1": "cold"}), "fs", yes),
+                (both, dict(words={"0": "1", "1": "2"}), "fs", one), ([("A", "f"), ("B", "l")], dict(words={"A": "0", "B": "1"}), "fs", zero)):
+            found, text = self.runs(sheet, **more)
+            self.assertEqual((found, [x for x in (zero, one, yes) if x in text]), (list(want), [said] if said else []), (sheet, more, text))
+            if not want:
+                self.assertIn("does not make clear whether that is a first or a later one: write first or later there", text)
+        for sheet, options, want in (
+                (both, ("--where", "Run=1"), "s"), ([(1, "l"), (0, "f", dict(prefill="", ttft="", device="Pixel 8a"))], (), "fs"),  # the 0 stands in a row that is left aside
+                ([("", "f")], ("--their-run", "0"), "f"), ([(0, "f"), ("", "l")], ("--their-run", "1"), "fs"), ([(1, "f"), ("", "f")], ("--their-run", "0"), "f"), ([(0, "f"), (1, "f")], ("--set", "run=1"), "f"),
+                # behind the runtime's name
+                ([("", "f", named("run 0"))], ("--their-run", "first"), "f"), ([("", "f", named("run 0"))], ("--their-run", "later"), ""), ([("", "f", named("run 0")), ("", "l", named("run 1"))], ("--their-run", "later"), "s"),
+                ([("", "f", named("run 0")), ("", "l", named("run 1"))], ("--their-run", "first", "--where", "Runtime=*run 1"), ""), ([(0, "f", named("run 0")), (1, "l", named("run 1"))], (), "fs"),
+                ([("", "f", named("run 1")), ("", "f", dict(runtime="llama.cpp CPU run 0", **bare))], ("--their-run", "later"), ""), ([("first", "f", named("run 1")), ("first", "f", dict(runtime="llama.cpp CPU run 0", **bare))], (), "f"), ([("", "f", named("run 1")), ("", "l", named("run 2"))], ("--their-run", "first"), "f")):
+            self.assertEqual(self.runs(sheet, *options)[0], list(want), (sheet, options))
+        self.assertIn(one, self.runs(both[:1], "--set", "run=1")[1])  # the line speaks of the option then, and not of the column
 
     def test_the_runtime_cell_against_the_columns(self):
         """The cell and the column of one row name two things: one of them is wrong. Words are no matter here, for the column says it."""
@@ -2281,7 +2402,7 @@ class OurRecords(Case):
             r = self.record()
             r["provenance"]["harness"], r["conditions"]["cpuAffinity"] = harness, mask
             self.file("r.json", r)
-            row = SimpleNamespace(record=("r.json", None), side=SimpleNamespace(roots=[self.dir]), family="litert-lm", accel="cpu", threads=None,
+            row = SimpleNamespace(repository=None, record=("r.json", None), side=SimpleNamespace(roots=[self.dir]), family="litert-lm", accel="cpu", threads=None,
                                   revision=None, file_sha256="ab", context=2048, chip=None, depth=None, counted=None, settings=None, notes=[])
             ca.from_record(row)
             self.assertEqual((row.threads, row.settings), want)

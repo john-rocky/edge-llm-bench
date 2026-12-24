@@ -237,7 +237,9 @@ def build_record(args, inputs, index, cold, stdout, stderr, exit_code, maxrss_by
                "initialThermalState": before["thermal"], "finalThermalState": after["thermal"]}
     if isinstance(maxrss_bytes, int) and maxrss_bytes > 0:
         metrics["memoryPeakResidentMB"] = maxrss_bytes / 2 ** 20
-    conditions = {**fields["conditions"], "warm": not cold, "regime": "cold" if cold else "warm",
+    logged = fields["conditions"].get("cpuThreads")   # the runner's own line; llama_main of the XNNPACK build prints none
+    conditions = {**fields["conditions"], **({"threads": logged, "threadsChosenBy": "engine"} if logged else {}),
+                  "warm": not cold, "regime": "cold" if cold else "warm",
                   "thermalInitial": before["thermal"], "thermalFinal": after["thermal"],
                   "loadAverage": before["loadAverage"][0], "loadAverages": before["loadAverage"],
                   "cpuSpeedLimit": before["cpuSpeedLimit"],

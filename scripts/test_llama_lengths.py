@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""How many tokens llama.cpp's text runs read and wrote on Android and Windows. The records have neither number. The summary takes both
-from the run's log where it has them; else the prompt's from models/llama-prompt-tokens.tsv, counted later, and the reply's from
-models/llama-reply-tokens.tsv, counted from the stored reply (build_summary.lengths_of). No phone, no model."""
+"""How many tokens llama.cpp's text runs read and wrote on Android and Windows. The runner writes both numbers where the log has them
+(android/bench/parsers.py parse_llama_cli; on the CPU with BENCH_LLAMA_LENGTHS=1). For the other runs the summary takes them from the
+run's log; else the prompt's from models/llama-prompt-tokens.tsv, counted later, and the reply's from models/llama-reply-tokens.tsv,
+counted from the stored reply (build_summary.lengths_of). No phone, no model."""
 import collections
 import contextlib
 import csv
@@ -19,6 +20,9 @@ from unittest import mock
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [os.path.join(ROOT, "scripts"), os.path.join(ROOT, "android", "bench")]
 import build_summary  # noqa: E402
+import parsers  # noqa: E402
+import run_cell  # noqa: E402
+import run_windows_matrix as windows  # noqa: E402
 
 TABLE = os.path.join(ROOT, build_summary.LLAMA_PROMPT_TOKENS)
 COUNTED_UNTIL = "2026-12-22T23"       # the runs stored before this time were counted for the two tables
@@ -73,6 +77,51 @@ def logged(text, d, folder):
     return build_summary.device_row(os.path.join(folder, "x.json"), {**d, "provenance": {"rawLog": "run1.log"}}, {})
 
 
+class Runner(unittest.TestCase):
+    def test_reply_cannot_supply_a_count_or_break_the_summary(self):
+        for speed in ("..", "333.3"):
+            text = f"An example: eval time = 3 ms / 888 tokens ({speed} tokens per second)"
+            self.assertEqual(parsers.parse_llama_cli(text + SUMMARY), parsers.parse_llama_cli(SUMMARY))
+        self.assertEqual(parsers.parse_llama_cli(LOG.replace("729.6", "..") + SUMMARY)["promptTokensPerSecond"], 729.6)
+
+    def test_both_lengths_come_from_the_log(self):
+        want = {"promptTokenCount": 19, "generatedTokenCount": 128, "promptTokensPerSecond": 729.6, "decodeTokensPerSecond": 97.5}
+        self.assertEqual(parsers.parse_llama_cli(LOG + SUMMARY), want)
+        bare = re.sub(r"(?m)^\d+\.\d+\.\d+\.\d+ I ", "", LOG)
+        self.assertNotEqual(bare, LOG)
+        self.assertEqual(parsers.parse_llama_cli(bare + SUMMARY), want)
+
+    def test_no_log_no_length(self):
+        self.assertEqual(parsers.parse_llama_cli("> a question\n\nan answer\n" + SUMMARY),
+                         {"promptTokensPerSecond": 729.6, "decodeTokensPerSecond": 97.5})
+
+    def test_a_cpu_launch_asks_for_the_log_only_with_the_switch(self):
+        def command(backend, folder, **switch):
+            with mock.patch.dict(os.environ, switch):
+                if not switch:
+                    os.environ.pop("BENCH_LLAMA_LENGTHS", None)
+                return run_cell.engine_command("llama.cpp", backend, "m.gguf", "short-chat", "p.txt", 128, None, None, engine_dir=folder)[0]
+        for backend, folder in ((None, None), (None, "/data/x/b10903"), (None, "/data/x/b13368-own"), (None, "/data/x/src-0123abc"), (None, "E"),
+                                ("gpu", "/data/x/b13368-snapdragon"), ("npu", "/data/x/b13368-snapdragon")):
+            on = command(backend, folder, BENCH_LLAMA_LENGTHS="1")
+            self.assertIn("llama-cli -lv 4 -m ", on, (backend, folder))
+            for off in (command(backend, folder), command(backend, folder, BENCH_LLAMA_LENGTHS="0"), command(backend, folder, BENCH_LLAMA_LENGTHS="")):
+                self.assertEqual(off, on if backend else on.replace(" -lv 4", ""), (backend, folder))      # nothing else moves
+        self.assertIn("llama-cli -m ", command(None, "/data/x/b8999", BENCH_LLAMA_LENGTHS="1"))      # it would log every token into the reply
+
+    def test_the_switch_reaches_no_windows_launch(self):
+        rows = [r for r in windows.load_rows([os.path.join(ROOT, "matrices", "dashboard-windows-v1.cells")])
+                if r.runtime == "llama.cpp" and not r.task.startswith("native-")]
+        self.assertTrue({"", "gpu"} <= {r.backend or "" for r in rows})
+        for r in rows:
+            words = []
+            for value in ("0", "1"):
+                with mock.patch.dict(os.environ, BENCH_LLAMA_LENGTHS=value):
+                    words.append(windows.lab_args(r, "m.gguf", 128))
+            self.assertEqual(words[0], words[1], r)
+            self.assertEqual("-lv" in words[1], bool(r.backend), r)
+
+
 class Table(unittest.TestCase):
     def test_a_line_names_what_was_counted(self):
         with open(os.path.join(ROOT, "prompts", "text", "versions.tsv"), encoding="utf-8") as fh:
@@ -102,7 +151,7 @@ class Summary(unittest.TestCase):
     def test_the_log_of_the_run_comes_first(self):
         row = next(r for r in rows() if r["prompt_tokens"] != "19")
         for text, want in ((LOG + SUMMARY, (19, build_summary.FROM_THE_LOG, 128)),
-                           ("an answer\n" + SUMMARY, (int(row["prompt_tokens"]), build_summary.COUNTED_LATER, None))):
+                           ("An example: prompt eval time = 3 ms / 888 tokens (333.3 tokens per second)\n" + SUMMARY, (int(row["prompt_tokens"]), build_summary.COUNTED_LATER, None))):
             with tempfile.TemporaryDirectory() as folder:
                 with open(os.path.join(folder, "run1.log"), "w", encoding="utf-8") as fh:
                     fh.write(text)

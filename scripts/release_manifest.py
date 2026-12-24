@@ -30,6 +30,12 @@ def read_json(path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def android_litert_release(index, tag):
+    """Look up the standard or GPU build of an Android LiteRT-LM release."""
+    published = index["latest"].get(PLATFORMS["android"], {})
+    return published.get(tag.removesuffix("-pregpu"), {}).get("pregpu" if tag.endswith("-pregpu") else "standard")
+
+
 def write_json(path, data):
     payload = json.dumps(data, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
     with NamedTemporaryFile(dir=path.parent, prefix=f".{path.name}.", delete=False) as stream:

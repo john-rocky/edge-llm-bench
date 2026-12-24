@@ -1185,6 +1185,43 @@ def unread_cases(nr):
     ok([nr.unread_findings(f, days, at(d))[0][-1].person for d in range(4)] == [False, False, True, True], "the releases: the same")
 
 
+def pair_cases(nr):
+    # two versions side by side: what waits is a line, what a person can type is a finding with the command
+    pair = {"id": "x1", "device": "p1", "display": "Phone A", "platform": "android", "model": "Model A", "backend": "CPU", "task": "short-chat", "engine": "v0.21.0",
+            "created": "2026-03-02 01:00:00", "status": "pending", "cells_file": "matrices/a.cells", "line": 3, "row": "android litert-lm m/a short-chat backend=cpu file=a.litertlm",
+            "pair": {"older": "v0.19.0", "row": "android litert-lm m/a short-chat backend=cpu file=a.litertlm engine-build=v0.19.0 beside=v0.19.0"},
+            "metrics": [{"metric": "prefill_tps", "value": 500.0, "prev_value": 700.0}, {"metric": "mem_peak_mb", "value": 614.0, "prev_value": 570.0}]}
+
+    def beside(here=True, **more):
+        w = Week(nr, files=7)
+        w.night(0)
+        w.write("logs/dashboard-job/retakes.json", json.dumps({"retakes": [dict(pair, **more)]}))
+        with mock.patch.object(nr.job.regression_watch, "missing_build", lambda root, e: "" if here else "v0.19.0"):
+            facts = w.facts(at(0))
+        return [x for x in facts["findings"] if x.id.startswith("pair:")], [x for x in facts["next"] if "Model A" in x]
+    f, line = beside()
+    ok(not f and line == ["Model A on the Phone A, CPU (short chat 20/128): LiteRT-LM v0.19.0 and v0.21.0 run side by side on one model file in its next session; "
+                          "prompt speed fell by 29 % and memory rose by 8 % between them, and the model file was another one"], f"a pair that waits: a line, nobody has to do anything ({line})")
+    f, line = beside(False)
+    ok(not f and line[0].endswith("The build v0.19.0 is not on this computer; the evening step fetches it"), "its older build is missing since tonight: a line, the evening step gets it")
+    f, line = beside(False, created="2026-02-28 01:00:00")
+    ok(not line and f[0].person and f[0].what.endswith("the evening step fetches it, and did not") and "mkdir -p " in f[0].step and "litert-lm-v0.19.0-android-arm64.tar.gz" in f[0].step,
+       f"it is missing after an evening: a person, with the command that gets it ({[x.step for x in f]})")
+    worse = {"status": "done", "judged_at": "2026-03-02 03:00:00", "judged": [{"metric": "prefill_tps", "said": {"word": "slower", "words": "slower than with v0.19.0", "worse": True, "beside": True}}]}
+    f, line = beside(**worse)
+    ok(not line and f[0].person and f[0].what.endswith("LiteRT-LM v0.21.0 beside v0.19.0 on one model file: prompt speed slower than with v0.19.0")
+       and f[0].step.endswith("./bench bisect matrices/a.cells:3 --good v0.19.0 --bad v0.21.0 --metric prefill --route adb:p1") and "--dry-run" in f[0].then,
+       f"side by side it is slower: a person, with the command that looks for the change ({[x.step for x in f]})")
+    same = [{"metric": "prefill_tps", "said": {"word": "no change", "words": "no change", "worse": False, "beside": True}}]
+    f, line = beside(**dict(worse, judged=same))
+    ok(not f and line == ["Model A on the Phone A, CPU (short chat 20/128): LiteRT-LM v0.21.0 beside v0.19.0 on one model file: prompt speed no change; "
+                          "the 29 % fall in prompt speed between the two model files does not come from the version"], f"no change: whoever heard of the fall hears its end ({line})")
+    ok(beside(**dict(worse, judged=same, judged_at="2026-02-27 03:00:00")) == beside(**dict(worse, judged_at="2026-02-20 03:00:00")) == ([], []), "no change told for two days, or worse told for a week: nothing")
+    more = [{"metric": "mem_peak_mb", "said": {"word": "more memory", "words": "more memory than with v0.19.0", "worse": True, "beside": True}}]
+    f, line = beside(**dict(worse, judged=worse["judged"] + more))
+    ok(f[0].what.endswith("prompt speed slower than with v0.19.0, needs more memory than with v0.19.0"), f"memory in words that can be read ({f[0].what[-90:]})")
+
+
 def closing_cases(nr):
     """A phone's own firing asks once more after its last run, and ends with a line that is no OK."""
     room = "line: no room left: release_by 08:00 less the anchor phase ~12m and r{} ~3h30m: the latest start 04:17 has passed; the line not joined"
@@ -2863,7 +2900,7 @@ def main():
         import night_report as nr
         assert nr.ROOT == tmp == nr.job.ROOT, (nr.ROOT, nr.job.ROOT)
         nr.load_sessions = (lambda real: lambda *a, **k: {n: Record(d) for n, d in real(*a, **k).items()})(nr.load_sessions)
-        cases = (week_cases, forecast_now_cases, for_now_case, firing_cases, gone_list_cases, cause_cases, main_cases, switch_cases, for_ever_cases, own_turn_cases, too_long_cases, standing_cases, no_room_cases, unread_cases, closing_cases, own_lists_cases, left_out_cases, new_lists_cases, missing_setup_cases, release_cases, release_watch_cases, untold_cases, program_cases, phone_cases, call_cases, job_cases, second_firing_cases, cut_night_cases, guard_cases, unanswered_cases, under_way_cases, other_runs_cases, one_state_cases, join_cases, count_cases, besides_cases, typed_cases, cloud_cases, passed_cases, cut_list_cases, left_row_cases, failed_run_cases, young_cut_cases, record_name_cases)
+        cases = (week_cases, forecast_now_cases, for_now_case, firing_cases, gone_list_cases, cause_cases, main_cases, switch_cases, for_ever_cases, own_turn_cases, too_long_cases, standing_cases, no_room_cases, unread_cases, pair_cases, closing_cases, own_lists_cases, left_out_cases, new_lists_cases, missing_setup_cases, release_cases, release_watch_cases, untold_cases, program_cases, phone_cases, call_cases, job_cases, second_firing_cases, cut_night_cases, guard_cases, unanswered_cases, under_way_cases, other_runs_cases, one_state_cases, join_cases, count_cases, besides_cases, typed_cases, cloud_cases, passed_cases, cut_list_cases, left_row_cases, failed_run_cases, young_cut_cases, record_name_cases)
         for case in [c for c in cases if c.__name__ in sys.argv[1:] or not sys.argv[1:]]:
             print(f"-- {case.__name__}")
             case(nr)

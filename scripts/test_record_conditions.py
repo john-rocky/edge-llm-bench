@@ -1,0 +1,338 @@
+#!/usr/bin/env python3
+"""The conditions of Mac and iPhone records (scripts/record_conditions.py): what a runner adds, what the check asks for, and what
+an old record's own session proves."""
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+import measured_files  # noqa: E402
+import record_conditions as rc  # noqa: E402
+import session_check  # noqa: E402
+
+COMMIT = "a" * 40
+
+
+def record(runtime="litert-lm", cold=False, task="short-chat", repo="org/model", file="model.litertlm", at="2026-12-30T00:00:00Z", **conditions):
+    return {"schemaVersion": 1, "runtime": runtime, "task": task, "timestamp": at, "modelRevision": COMMIT,
+            "model": {"id": repo, "hfRepoId": repo, "primaryFile": file, "quantization": "int4"},
+            "device": {"modelIdentifier": "Mac16,9", "processorCount": 16},
+            "metrics": {"harnessStamp": "2026-07-30-protocol-r4", "coldRun": cold, "contextTokensConfigured": 2048},
+            **({"conditions": conditions} if conditions else {})}
+
+
+class Folders(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.home = Path(folder.name)
+        variables = mock.patch.dict(os.environ, {"HF_HUB_CACHE": str(self.home / "hub"), "HF_HUB_OFFLINE": "1",
+                                                  "BENCH_MODELS_DIR": str(self.home / "models")})
+        variables.start()
+        self.addCleanup(variables.stop)
+
+    def cached(self, name, data, repo="org/model"):
+        """A file as the Hub cache holds it: a link in the commit's snapshot to a blob named by its sha256."""
+        sha = hashlib.sha256(data).hexdigest()
+        top = Path(measured_files.repo_dir(repo))
+        for folder in (top / "blobs", top / "snapshots" / COMMIT):
+            folder.mkdir(parents=True, exist_ok=True)
+        (top / "blobs" / sha).write_bytes(data)
+        (top / "snapshots" / COMMIT / name).symlink_to(top / "blobs" / sha)
+        return sha
+
+
+class New(Folders):
+    def test_a_mac_launch(self):
+        sha, output = self.cached("model.litertlm", b"weights"), self.home / "cell.jsonl"
+        before = json.dumps(record(cold=True)) + "\n"
+        cut = '{"runtime": "litert-lm-cpu", "ta'
+        output.write_text(before + "".join(json.dumps(record("litert-lm-cpu", i == 0)) + "\n" for i in range(3)) + cut)
+        self.assertEqual(rc.main(["launch", str(output), "--offset", str(len(before)), "--runs", "4"]), 0)
+        text = output.read_text()
+        self.assertTrue(text.startswith(before) and text.endswith("\n" + cut))   # nothing else is touched
+        new = [json.loads(line) for line in text[len(before):].splitlines()[:-1]]
+        self.assertEqual([r["conditions"] for r in new], [{"run": i, "runs": 4, "threads": "engine default"} for i in (1, 2, 3)])
+        self.assertEqual({(r["model"]["sha256"], r["provenance"]["modelShaSource"]) for r in new}, {(sha, "host")})
+        self.assertEqual([rc.missing(r) for r in new], [[]] * 3)
+
+    def test_the_mac_runner_adds_them(self):
+        """bench_matrix_mac.sh with a stand-in for the program: its records come out with every condition."""
+        sha, program, cells = self.cached("model.litertlm", b"weights"), self.home / "yardstick", self.home / "test.cells"
+        lines = "".join(json.dumps(record(cold=i == 0)) + "\n" for i in range(3))
+        program.write_text(f"#!{sys.executable}\nimport sys\nif 'run' in sys.argv:\n"
+                           f"    open(sys.argv[sys.argv.index('--output') + 1], 'a').write({lines!r})\n")
+        program.chmod(0o755)
+        cells.write_text("mac litert-lm org/model short-chat runs=3 cooldown=0 context-tokens=2048\n")
+        for folder in ("scripts", "android", "models"):    # so that the runner's results go into this folder
+            (self.home / "repo").mkdir(exist_ok=True)
+            (self.home / "repo" / folder).symlink_to(ROOT / folder)
+        run = subprocess.run(["bash", str(self.home / "repo/scripts/bench_matrix_mac.sh"), "run", str(cells)], capture_output=True, text=True,
+                             timeout=120, env={**os.environ, "HOME": str(self.home), "YS_BIN": str(program), "CAMPAIGN": "test", "BASE_COOLDOWN": "0",
+                                               "BENCH_LEG_MARK": "0", "GATE_RETRY": "0"})
+        found = [json.loads(line) for path in self.home.glob("repo/results/raw/test/*.jsonl") for line in path.read_text().splitlines()]
+        self.assertEqual([(r["conditions"]["run"], r["conditions"]["runs"], r["model"]["sha256"]) for r in found],
+                         [(1, 3, sha), (2, 3, sha), (3, 3, sha)], run.stdout + run.stderr)
+        self.assertEqual([(rc.new_form(r), rc.missing(r)) for r in found], [(True, [])] * 3)
+
+    def test_the_folder_the_program_reads_first(self):
+        self.cached("model.litertlm", b"in the cache")
+        staged = self.home / "models/litert-lm/org__model/model.litertlm"
+        staged.parent.mkdir(parents=True)
+        staged.write_bytes(b"put there by hand")
+        self.assertEqual(rc.here(record()), (hashlib.sha256(b"put there by hand").hexdigest(), "host"))
+
+    def test_a_file_in_shards_and_a_folder_are_one_hash_of_their_files(self):
+        shards = {f"m-0000{i}-of-00002.gguf": self.cached(f"m-0000{i}-of-00002.gguf", b"%d" % i) for i in (1, 2)}
+        sha, _ = rc.here(record("llama.cpp", file="m-00001-of-00002.gguf"))
+        self.assertEqual(sha, rc.model_bits.content_key(shards))
+        folder = {n: self.cached(n, n.encode(), "org/mlx") for n in ("config.json", "model.safetensors")}
+        self.assertEqual(rc.here(record("mlx-swift", repo="org/mlx", file="")), (rc.model_bits.content_key(folder), "host"))
+        (Path(measured_files.repo_dir("org/model")) / "snapshots" / COMMIT / "m-00002-of-00002.gguf").unlink()
+        self.assertEqual(rc.here(record("llama.cpp", file="m-00001-of-00002.gguf"))[0], None)
+
+    def test_an_iphone_sitting(self):
+        folder = self.home / "device-jsonl"
+        folder.mkdir()
+        sha = self.cached("model.gguf", b"gguf")
+        cells = {"a": record("llama.cpp-cpu", True, file="model.gguf", at="2026-12-30T00:00:01Z"),
+                 "b": record("llama.cpp-cpu", file="model.gguf", at="2026-12-30T00:00:09Z"),
+                 "lone": record("llama.cpp-cpu", file="model.gguf", task="long-context-1024-gen256"),
+                 "other": {"runtime": "litert-lm", "task": "asr", "metrics": {}}}
+        for name, r in cells.items():
+            r.setdefault("device", {})["processorCount"] = 6
+            (folder / f"{name}.json").write_text(json.dumps(r))
+        with mock.patch.object(rc, "ask_hub", side_effect=AssertionError("the cache has it")):
+            self.assertEqual(rc.main(["folder", str(folder)]), 0)
+        a, b, lone, other = (json.loads((folder / f"{n}.json").read_text()) for n in cells)
+        self.assertEqual([r["conditions"] for r in (a, b)], [{"run": n, "threads": 4, "threadsChosenBy": "bench"} for n in (1, 2)])
+        self.assertEqual((a["model"]["sha256"], a["provenance"]), (sha, {"runnerForm": 2, "modelShaSource": "commit"}))
+        self.assertEqual(rc.missing(lone), ["which run of its process it is (conditions.run)"])   # its first run is not here
+        self.assertEqual(other, cells["other"])
+        stamp = (folder / "a.json").stat().st_mtime_ns
+        rc.fill_folder(folder)
+        self.assertEqual((folder / "a.json").stat().st_mtime_ns, stamp)   # a second pull changes nothing
+
+    def test_a_late_pull_renumbers_only_inferred_runs(self):
+        for name in ("a", "c", "d", "b"):
+            r = record("mlx-swift", cold=name == "a", file="", at=name)
+            if name == "d":
+                r["conditions"] = {"run": 7}
+            (self.home / f"{name}.json").write_text(json.dumps(r))
+            rc.fill_folder(self.home)
+        rc.fill_folder(self.home)
+        rows = [json.loads(p.read_text()) for p in sorted(self.home.glob("*.json"))]
+        self.assertEqual([r["conditions"]["run"] for r in rows], [1, 2, 3, 7])
+
+    def test_the_hub_is_asked_for_a_file_no_list_and_no_cache_has(self):
+        with mock.patch.object(rc, "ask_hub", return_value="b" * 64) as ask:
+            self.assertEqual(rc.on_the_hub(record()), ("b" * 64, "commit"))
+        ask.assert_called_once_with("org/model", "model.litertlm", COMMIT)
+
+    def test_the_threads_are_those_of_the_program(self):
+        """The two rules of record_conditions.threads, held to the lines of the program they repeat."""
+        runtimes = ROOT / "ios/BenchmarkApp/Sources/Runtimes"
+        rule = re.search(r"let nThreads = (.+)", (runtimes / "LlamaCppRuntime.swift").read_text())[1]
+        self.assertEqual(rule, "max(1, min(8, ProcessInfo.processInfo.processorCount - 2))")
+        self.assertEqual([rc.llama_threads(n) for n in (2, 6, 10, 16)], [1, 4, 8, 8])
+        self.assertEqual(set(re.findall(r"\.cpu\(.*?\)", (runtimes / "MediaPipeRuntime.swift").read_text())), {".cpu()"})
+
+
+class Threads(unittest.TestCase):
+    """The number of CPU threads in a new record, and who chose it."""
+
+    def app(self, runtime, version, cores=None):
+        r = record(runtime)
+        r["engineVersion"] = version
+        if cores:
+            r["device"] = {**(r.get("device") or {}), "processorCount": cores}
+        conditions = rc.fill(r, run=1).get("conditions") or {}
+        return conditions.get("threads"), conditions.get("threadsChosenBy")
+
+    def test_the_apps_records(self):
+        self.assertEqual(self.app("litert-lm-cpu", "v0.21.0"), (4, "engine"))
+        self.assertEqual(self.app("litert-lm-cpu", "v0.99.0"), ("engine default", None))    # a version nobody has read
+        self.assertEqual(self.app("llama.cpp-cpu", "b13642", cores=6), (4, "bench"))
+        self.assertEqual(rc.threads(record("litert-lm-cpu")), ("engine default", "the program sets no number"))  # older: as before
+
+    def test_ort_thread_count_leaves_the_label_in_place(self):
+        r = record("onnxruntime-genai", threads="engine default", intraOpThreads=2)
+        self.assertEqual(rc.threads(rc.fill(r)), (2, "the record"))
+        self.assertEqual(r["conditions"]["threads"], "engine default")
+
+    def test_the_phone_runners_launches(self):
+        sys.path.insert(0, os.path.join(rc.measured_files.ROOT, "android", "bench"))
+        import run_cell
+        said = run_cell.cpu_thread_conditions
+        for other in ("vision_executor_settings: backend: CPU", "] Running single-turn conversation\nexecutor_settings: backend: CPU"):
+            log = other + "\nbackend_config:\nnumber_of_threads: 97\n"
+            self.assertEqual(said("litert-lm", ["tool"], log, "v0.21.0", 8, None, None)["threads"], 4)
+        dump = "executor_settings: backend: CPU\nbackend_config:\nnumber_of_threads: 4\n"
+        for want, args in (
+                ((4, "engine"), ("litert-lm", ["x --backend=cpu"], dump, "v9", 8, None, None)),
+                ((4, "engine"), ("litert-lm", ["x --backend=cpu"], "", "v0.21.0", 8, None, None)),
+                (None, ("litert-lm", ["x --backend=cpu"], "", "v9", 8, None, None)),
+                ((6, "bench"), ("llama.cpp", ["./llama-cli -m f -t 6 -c 2048 --temp 0"], "", "b1", 8, None, None)),
+                (None, ("llama.cpp", ["./llama-bench -m f -t 4", "./llama-bench -m f -t 6"], "", "b1", 8, None, None)),
+                ((4, "engine"), ("executorch", ["sh -c 'exec ./llama_main --model_path=f'"], "", "v1", 8, None, 4)),
+                ((4, "engine"), ("onnxruntime-genai", ["ortgenai_run -i f"], "", "v", 8, None, None)),
+                ((16, "engine"), ("onnxruntime-genai", ["ortgenai_run -i f"], "", "v", 64, None, None)),
+                ((2, "model"), ("onnxruntime-genai", ["ortgenai_run -i f"], "", "v", 8, 2, None))):
+            got = said(*args)
+            self.assertEqual((got.get("threads"), got.get("threadsChosenBy")) if got else None, want, args)
+
+
+class Notes(unittest.TestCase):
+    def findings(self, *records):
+        check = mock.Mock(spec=session_check.Check, found=[], said=[])
+        check.add.side_effect = lambda *words: check.found.append(words)
+        check.note.side_effect = check.said.append
+        session_check.Check.check_cell_conditions(check, "cell", [("r.json", r) for r in records])
+        self.said = check.said
+        return check.found
+
+    def test_missing_conditions_are_notes_for_every_form(self):
+        whole = record("litert-lm-cpu", run=2, threads="engine default")
+        whole["model"]["sha256"], whole["provenance"] = "b" * 64, {"runnerForm": 2}
+        self.assertEqual((self.findings(whole), self.said), ([], []))
+        for what, part, key in (("which run", "conditions", "run"), ("threads", "conditions", "threads"),
+                                ("sha256", "model", "sha256"), ("context", "metrics", "contextTokensConfigured")):
+            less = json.loads(json.dumps(whole))
+            del less[part][key]
+            for version in (1, 2, 3, "2", None):
+                less["provenance"]["runnerForm"] = version
+                self.assertEqual(self.findings(whole, less), [])
+                note, = self.said
+                self.assertIn("conditions: cell: 1 of 2 records do not say", note)
+                self.assertIn(what, note)
+                self.assertEqual("older form" in note, version in (1, None))
+        self.assertEqual((self.findings({**record("litert-lm", task="energy"), "provenance": {"runnerForm": 2}}), self.said), ([], []))
+
+    def test_every_runner_marks_its_records(self):
+        self.assertTrue(rc.new_form(rc.fill(record())))
+        self.assertFalse(rc.new_form(record()))
+
+    def test_only_a_core_ai_bundle_can_declare_no_hash(self):
+        r = record(run=2)
+        r["provenance"] = {"runnerForm": "2", "modelShaSource": "none"}
+        self.assertTrue(rc.new_form(r))
+        self.assertEqual(self.findings(r), [])
+        self.assertIn("model.sha256", self.said[0])
+        self.assertFalse(rc.no_hash(r))
+
+    def test_what_is_not_asked(self):
+        self.assertEqual(rc.missing(record("mlx-swift", file="", run=2)), [])   # its commit names the whole folder
+        self.assertEqual(rc.missing(record(repo="local/mine", run=2)), [])      # nobody else has the file
+
+
+class BundleOnThePhone(unittest.TestCase):
+    """A stand-in for devicectl whose phone is a folder."""
+    ID, FOLDER = "core-ai/qwen3-0.6b-stock-ctx2048", "Documents/CoreAIModels/stock_qwen3_0_6b_ctx2048"
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.home = Path(temp.name)
+        (self.home / "xcrun").write_text(f"""#!{sys.executable}
+import json, os, shutil, sys
+a, phone = sys.argv, {str(self.home / 'phone')!r} + "/"
+if "info" in a:
+    found = os.listdir(phone + a[a.index("--subdirectory") + 1])
+    json.dump({{"result": {{"files": [{{"relativePath": name, "resources": {{"isDirectory": False}}}} for name in found]}}}}, open(a[a.index("-j") + 1], "w"))
+elif os.path.exists(phone + "busy") and a[a.index("--source") + 1].endswith("main.hash"):
+    sys.exit("ERROR: The connection was interrupted.")
+else:
+    shutil.copy(phone + a[a.index("--source") + 1], a[a.index("--destination") + 1])
+""")
+        (self.home / "xcrun").chmod(0o755)
+        self.asset = self.home / "phone" / self.FOLDER / "m.aimodel"
+        self.asset.mkdir(parents=True)
+        (self.asset / "main.mlirb").write_bytes(b"program")
+        (self.asset.parent / "metadata.json").write_text('{"assets": {"main": "m.aimodel"}}')
+        change = mock.patch.dict(os.environ, {"PATH": f"{self.home}{os.pathsep}{os.environ['PATH']}"})
+        change.start()
+        self.addCleanup(change.stop)
+
+    def record_of(self, line):
+        """A new record of a sitting whose notes have this line."""
+        folder = self.home / "sitting/device-jsonl"
+        folder.mkdir(parents=True)
+        (folder.parent / "session_provenance.txt").write_text(line + "\n")
+        new = {**record("core-ai-ane", cold=True), "model": {"id": self.ID, "hfRepoId": ""}}
+        (folder / "r.json").write_text(json.dumps(new))
+        rc.fill_folder(folder)
+        return json.loads((folder / "r.json").read_text())
+
+    def test_its_hash(self):
+        (self.asset / "main.hash").write_bytes(bytes.fromhex("c" * 64))
+        new = self.record_of(rc.bundle_on_phone(self.ID, "phone", "app"))
+        self.assertEqual((new["model"]["sha256"], new["provenance"]["modelShaSource"], rc.missing(new)), ("c" * 64, "bundle", []))
+
+    def test_a_bundle_without_one_is_taken_with_a_note(self):
+        new = self.record_of(rc.bundle_on_phone(self.ID, "phone", "app"))
+        self.assertEqual((new["model"].get("sha256"), new["provenance"]["modelShaSource"], rc.missing(new)), (None, "none", []))
+        refused = Notes()
+        self.assertEqual((refused.findings(new), refused.said),
+                         ([], ["conditions: cell: 1 of 1 records name no model file: the bundle carries no hash"]))
+
+    def test_a_hash_that_is_there_and_was_not_read_is_no_bundle_without_one(self):
+        (self.asset / "main.hash").write_bytes(bytes.fromhex("c" * 64))
+        (self.home / "phone/busy").touch()
+        with self.assertRaisesRegex(ValueError, "main.hash was not read from the phone: ERROR: The connection"):
+            rc.bundle_on_phone(self.ID, "phone", "app")
+
+    def test_an_empty_list_of_files_is_no_answer(self):
+        (self.asset / "main.mlirb").unlink()
+        with self.assertRaisesRegex(ValueError, "were not listed"):
+            rc.bundle_on_phone(self.ID, "phone", "app")
+
+    def test_a_phone_that_does_not_answer_is_no_bundle_without_a_hash(self):
+        (self.asset.parent / "metadata.json").unlink()
+        with self.assertRaisesRegex(ValueError, "was not read from the phone"):
+            rc.bundle_on_phone(self.ID, "phone", "app")
+        self.assertEqual(rc.missing(self.record_of("")), ["the sha256 of the model file (model.sha256)"])
+
+
+class Old(unittest.TestCase):
+    def test_what_the_notes_of_a_session_say_is_there(self):
+        data = json.loads(Path(rc.OLD_FILES).read_text())
+        for e in data["sessions"]:
+            notes = ROOT / "results/raw" / e["session"] / e["said_in"]
+            if not notes.parent.is_dir():
+                self.skipTest("this clone has no raw records")
+            self.assertTrue(any(e["sha256"] in part and Path(e["file"]).stem.split(".")[-1] in part
+                                for part in re.split(r"\n(?=\S+ model |\n)", notes.read_text())), e)
+        for e in data["commits"]:
+            self.assertTrue(measured_files.is_sha256(e["sha256"]) and rc.COMMIT.fullmatch(e["revision"]), e)
+            self.assertIsNone(measured_files.content_at(e["repo"], e["file"], e["revision"]), "a list of ours has it")
+
+    def test_a_record_and_its_session(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder, "raw", "device-jsonl", "r.json")
+            path.parent.mkdir(parents=True)
+            Path(folder, "raw", "session_provenance.txt").write_text(
+                f"core-ai bundle core-ai/m: /x main=m.aimodel main.hash={'c' * 64} asset_bytes=1\n" * 2)
+            read = rc.read({"runtime": "core-ai-ane", "model": {"id": "core-ai/m", "hfRepoId": ""}}, str(path))
+            self.assertEqual((read.sha256, read.why["file"]), ("c" * 64, "main.hash in session_provenance.txt"))
+            new = {**record("core-ai-ane", cold=True), "model": {"id": "core-ai/m", "hfRepoId": ""}}
+            path.write_text(json.dumps(new))
+            rc.fill_folder(path.parent)
+            new = json.loads(path.read_text())
+            self.assertEqual((new["model"]["sha256"], new["provenance"]["modelShaSource"], rc.missing(new)), ("c" * 64, "bundle", []))
+            self.assertEqual(rc.threads({"conditions": {"cpuThreadsPolicy": "engine heuristic"}}), ("engine default", "the record"))
+            unknown = record("llama.cpp-cpu", file="m.gguf")
+            del unknown["modelRevision"], unknown["device"]
+            read = rc.read(unknown, str(path))
+            self.assertEqual((read.sha256, read.revision, read.threads, read.run), (None,) * 4)   # nothing is guessed
+
+
+if __name__ == "__main__":
+    unittest.main()

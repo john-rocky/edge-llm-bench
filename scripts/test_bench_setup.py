@@ -1307,5 +1307,53 @@ class CommandTest(unittest.TestCase):
         self.assertIn("not a Mac", ran.stderr)
 
 
+DRIVER = '''import os, sys
+folder = os.path.join("results", "raw", os.environ["CAMPAIGN"], "app-path-android")
+os.makedirs(folder, exist_ok=True)
+for n in range(int(os.environ["STORED"])):
+    open(os.path.join(folder, f"run{n}.json"), "w").write("{}")
+print("campaign dir: " + folder, flush=True)
+if int(os.environ["CODE"]):
+    print("error: a made-up reason", file=sys.stderr)
+sys.exit(int(os.environ["CODE"]))
+'''
+
+
+class ALabRun(unittest.TestCase):
+    """./bench matrix --ddp, with stand-ins for the driver and for the programs that build the tables."""
+
+    def ended(self, stored, code, summary=""):
+        """The driver stores so many records and ends with this code -> (exit code, lines on the screen, what was built)."""
+        with tempfile.TemporaryDirectory() as folder:
+            work = Path(folder)
+            for name, text in {
+                    "bench": (REPO / "bench").read_text(encoding="utf-8"), "android/ddp/run_ddp.py": DRIVER, "scripts/validate_cells.py": "",
+                    "scripts/build_summary.py": "open('built', 'a').write('summary ')\nprint('wrote the summary')\n" + summary,
+                    "scripts/render_leaderboard.py": "open('built', 'a').write('table ')\nprint('wrote LEADERBOARD.md')\n",
+                    "one.cells": "android litert-lm org/m short-chat backend=cpu\n"}.items():
+                (work / name).parent.mkdir(parents=True, exist_ok=True)
+                (work / name).write_text(text, encoding="utf-8")
+            env = {k: v for k, v in os.environ.items() if k not in ("BENCH_RAW_ROOT", "BENCH_SUMMARY_LATER")}
+            r = subprocess.run([sys.executable, "bench", "matrix", "one.cells", "--ddp", "akita-35", "--campaign", "c"], cwd=work, text=True,
+                               env={**env, "STORED": str(stored), "CODE": str(code)}, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            built = (work / "built").read_text().split() if (work / "built").exists() else []
+        return r.returncode, [line for line in r.stdout.splitlines() if line.strip()], built
+
+    def test_the_reason_is_the_last_line_and_nothing_is_rebuilt_for_nothing(self):
+        for stored, code, built in ((0, 1, []), (0, 2, []), (2, 1, ["summary", "table"])):
+            with self.subTest(stored=stored, code=code):
+                got, lines, made = self.ended(stored, code)
+                self.assertEqual((got, lines[-1], made), (code, "error: a made-up reason", built), lines)
+
+    def test_a_run_that_went_well(self):
+        code, lines, built = self.ended(2, 0)
+        self.assertEqual((code, lines[-1], built), (0, "wrote LEADERBOARD.md", ["summary", "table"]), lines)
+
+    def test_a_table_that_cannot_be_built_is_said_after_a_failure_too(self):
+        code, lines, _ = self.ended(2, 1, "raise SystemExit('the summary cannot be read')")
+        self.assertEqual(code, 1)
+        self.assertIn("the summary cannot be read", lines)
+
+
 if __name__ == "__main__":
     unittest.main()

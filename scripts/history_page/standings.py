@@ -23,7 +23,7 @@ import changed
 import cpu_library
 import render_leaderboard as judge
 import run_flags
-from bench_common import launch_rows
+from bench_common import drafter_of, launch_rows, plain_arm
 from names import PIVOT, bits_label, bits_of, file_name, model_name, model_size, own_build, repo_of, runtime_of, same_version, version_key
 from regression_watch import harness_of, headline, headline_status, prompt_of, regression_value
 from render_leaderboard import CPU_CAP_EXEMPT_ARMS, CPU_CAP_MAX_DROP_PCT, arm_row, on_lab_phone, reply_counted
@@ -411,9 +411,19 @@ def no_order(row, runtime, metric):
 
 # ---------------------------------------------------------------- rows and tables
 
+def build_pairs(lines, last, subject=None):
+    """The rows of build_rows for the runs with and without a helper model (drafter=). They get tables of their own: beside the plain rows
+    they would give every other model two empty columns."""
+    return _rows([line for line in lines if drafter_of(line["arm"])], last, subject)
+
+
 def build_rows(lines, last, subject=None):
     """Lines -> {(platform, device, processor, task): [row]}. A row holds one line per runtime; the files of one model
-    get rows of their own when a runtime ran it at two sizes."""
+    get rows of their own when a runtime ran it at two sizes. Without the runs of build_pairs."""
+    return _rows([line for line in lines if not drafter_of(line["arm"])], last, subject)
+
+
+def _rows(lines, last, subject):
     tables = collections.defaultdict(list)
     slots = collections.defaultdict(lambda: collections.defaultdict(list))
     for line in lines:
@@ -591,6 +601,6 @@ def cap_text(point):
         return ""
     held = sum(run["capped"] for run in point["runs"])      # 0: only runs that gave no speed were held down
     how = f"up to {drop:.0f} % below its maximum" if drop is not None else "below its maximum"
-    side = " The model ran on another processor; the CPU only feeds it." if point["arm"] in CPU_CAP_EXEMPT_ARMS else ""
+    side = " The model ran on another processor; the CPU only feeds it." if plain_arm(point["arm"]) in CPU_CAP_EXEMPT_ARMS else ""
     return (f"The phone held its CPU clock {how}" + (" from the start" if static else "")
             + (f" in {held} of {len(point['runs'])} counted run{'s' * (len(point['runs']) != 1)}." if held else ".") + side)

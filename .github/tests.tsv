@@ -49,6 +49,7 @@ leaderboard-check	5	python scripts/test_import_native_benchmark.py	import of nat
 leaderboard-check	3	python scripts/test_import_litert_cli.py	import of LiteRT-LM command line logs
 leaderboard-check	1	python scripts/test_memory_over_time.py	one run's memory with the load, the prompt and the reply apart, from the words each engine prints (small logs made by the test)
 leaderboard-check	5	python scripts/test_stored_reply.py	what a stored reply says of its speed: a reply that repeats itself, one that stopped early, a lost prompt
+leaderboard-check	8	python scripts/test_drafter.py	one row with and without a helper model that guesses the next tokens: the commands, the list check, and that no number mixes the two
 leaderboard-check	45	python scripts/test_check_against.py	comparison with another set of numbers (sets of runs of this repository against each other, small files made by the test; no network)
 leaderboard-check	12	python scripts/test_fastest_forms.py	the fastest public form of each runtime: every runtime of the lists has a line, no new record runs an older or slower form without a reason
 leaderboard-check	150	python scripts/cloud_week/test_first_look.py	a first look at a new release on lab phones, from the day it is out to its second set of runs (stand-ins for the lab and the bucket; no account, no network)
@@ -75,6 +76,7 @@ android-driver-selftest	3	python android/bench/test_own_passes.py	the bench's ow
 android-driver-selftest	3	python android/bench/test_own_passes_runner.py	the same programs in the phone runner: commands, files a phone needs, records and limits (every device function is a stand-in)
 android-driver-selftest	2	python android/ddp/test_two_pass_ddp.py	two passes on a lab phone: what is pushed, the time a job needs, the records (fake gcloud)
 android-driver-selftest	5	python android/ddp/test_token_refresh.py	an access token that runs out during a long session (made-up tokens and answers)
+android-driver-selftest	8	python android/ddp/test_billing.py	who pays for a run on a lab phone, and that every command stops before it asks the cloud when nobody is named (a stand-in gcloud that is set to another project; no network)
 android-driver-selftest	4	BENCH_ANDROID_BIN_DIR="$RUNNER_TEMP/android-bin" python scripts/autopilot_selftest.py	the one command on a DDP lab unit (bench autopilot --ddp; the dry run through the real plan with gcloud, adb, xcrun and curl trapped, sittings against a fake bench in a temp git checkout; no device, no network)
 android-driver-selftest	3	python android/bench/test_gpu_memory.py	the GPU memory of an Android GPU run (stand-in phone tools)
 
@@ -83,6 +85,7 @@ weekly-job-selftest	21	python scripts/dashboard_post_selftest.py	post-sitting st
 cells-valid	150	python scripts/held_rows_selftest.py	rows kept back: the checker's prompt speed of each release, the post step's rows, the job's rerun (temp git checkouts; no device, no network)
 weekly-job-selftest	8	python scripts/session_check_selftest.py	session checker verdicts (synthetic campaign dirs in a temp dir; no device, network or git history)
 weekly-job-selftest	2	python scripts/test_sitting_facts.py	whether the records of one Mac or iPhone run set belong together: device, time, passes, context (made-up records)
+weekly-job-selftest	2	python scripts/test_record_conditions.py	the conditions a Mac or iPhone record names for a comparison (made-up records and Hub caches; no device, no network)
 weekly-job-selftest	9	python scripts/night_report_selftest.py	morning check (made-up weeks in a temp dir, the live answers injected; no device, no launchd, no network)
 weekly-job-selftest	20	python scripts/test_still_measuring.py	the look from outside whether the computer that measures is alive (a small web server in the place of GitHub; no network)
 weekly-job-selftest	11	python scripts/test_heartbeat.py	the sign of life of the computer that measures (a temp git repo; no network)

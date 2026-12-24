@@ -495,6 +495,7 @@ def run_week(arguments):
     import release
     import run_cell
     import run_ddp
+    import settings
     import short_waits
     import side_build_fetch
     import week
@@ -504,6 +505,9 @@ def run_week(arguments):
     short_waits.shorten(run_ddp, release, files, cloud, week, waits=(0.05, 0.05, 0.1))
     if os.environ.get("FAKE_OWN_LIST"):         # the list of the test counts as one of this repository
         release.ours = lambda path: True
+    if os.environ.get("FAKE_ASIDE"):            # the settings of the test count as the default ones, with this job as the one that is too dear
+        settings.ASIDE, settings.DEFAULTS["devices"] = os.environ["FAKE_ASIDE"], ["m1q-36"]
+        settings.LIMITS.update(normal=30, release=40)
     real = run_cell.load_pins
     os.environ["BENCH_TEST_PINS"] = os.environ["FAKE_PINS"]
     run_cell.load_pins = lambda serial=None: real("FAKESELF")

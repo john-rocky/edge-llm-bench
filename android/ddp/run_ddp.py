@@ -65,6 +65,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(ROOT, "android", "bench"))
 sys.path.insert(0, HERE)
+import billing  # noqa: E402
 import gpu_memory  # noqa: E402
 import run_campaign  # noqa: E402
 import run_cell  # noqa: E402
@@ -477,7 +478,7 @@ def elapsed_basis(cell, stem, identifier, tag, expect, held=None):
     ctx = int(opts["context-tokens"]) if opts.get("context-tokens") else None
     stems = {stem, run_cell.capture_stem(cell["runtime"], opts.get("backend"), cell["model_id"],
                                          cell["task"], opts.get("file"), ctx, round_mode=True,
-                                         ynnpack=run_campaign.ynnpack_option(opts))}
+                                         ynnpack=run_campaign.ynnpack_option(opts), drafter=opts.get("drafter"))}
     found = []
     for s in sorted(stems):
         for path in (os.path.join(folder, n) for folder, names in held.items() for n in names if n.startswith(s + "_")):
@@ -510,7 +511,7 @@ def capture_names(cells):
         return run_cell.capture_stem(cell["runtime"], opts.get("backend"), cell["model_id"], cell["task"],
                                      filename, ctx, round_mode=round_mode,
                                      ynnpack=run_campaign.ynnpack_option(opts), regime=opts.get("regime", "cold"),
-                                     beside=opts.get("beside"))
+                                     beside=opts.get("beside"), drafter=opts.get("drafter"))
 
     names, sets = [], {}
     for i, cell in enumerate(cells):
@@ -695,7 +696,7 @@ def plan(cells_file, device_id, campaign, args):
             raise SystemExit(f"{run_campaign.cell_id(cell)}: {runs} runs + cooldowns leave {per_run} s per launch "
                              f"in {'pair job timeout' if paired_job else '--job-timeout'} {job_timeout}")
         ynnpack = run_campaign.ynnpack_option(opts)
-        arm = run_cell.arm_name(rt, opts.get("backend"), ynnpack)
+        arm = run_cell.arm_name(rt, opts.get("backend"), ynnpack, opts.get("drafter"))
         if rt == "executorch":
             def here(path, of):
                 """Where a file is: on this computer, or, named by the list, on the Hub."""
@@ -728,6 +729,15 @@ def plan(cells_file, device_id, campaign, args):
                           **({"uncached": m["uncached"]} if m.get("uncached") else {}),
                           **({"hub": m["hub"]} if m.get("hub") else {})}
             push = job_engines + [model_push]
+            if run_campaign.drafter_dev(cell):      # llama.cpp's helper model, a second file of the repository
+                dkey = (cell["model_id"], opts["drafter-file"], None)
+                if dkey not in models:
+                    models[dkey] = named_file(getattr(args, "files", None), *dkey) or model_file(*dkey[:2], args.dry_run)
+                d = models[dkey]
+                push.append({"kind": "drafter", "name": opts["drafter-file"], "local": d["local"], "bytes": d["bytes"], "sha256": d["sha256"],
+                             "device": run_campaign.drafter_dev(cell),
+                             "object": f"{INPUTS}/models/{d['sha256'] or 'UNCACHED'}/{opts['drafter-file']}",
+                             **{key: d[key] for key in ("uncached", "hub") if d.get(key)}})
             # a native-benchmark row forces its token counts and reads no prompt file (run_cell.engine_command)
             if not cell["task"].startswith("native-benchmark-"):
                 prompt_local = os.path.join(ROOT, "prompts", "text", f"{cell['task']}.txt")
@@ -777,6 +787,7 @@ def plan(cells_file, device_id, campaign, args):
                                                     f"{cell['model_id'].split('/')[-1]}-{cell['task']}{warm_sfx}"),
             "cell": cell, "cellId": run_campaign.cell_id(cell, True), "stem": stem, "arm": arm,
             "runtime": rt, "backend": opts.get("backend"), "engineBuild": opts.get("engine-build"),
+            **({"drafter": opts["drafter"]} if opts.get("drafter") else {}),
             "recipe": opts.get("recipe"), "modelId": cell["model_id"], **({"listed": listed} if listed else {}),
             "file": filename, "task": cell["task"], "contextTokens": ctx, "ctxNote": ctx_note,
             "budget": budget, "maxTokens": max_tokens,
@@ -1275,7 +1286,7 @@ def session_of(operation, campaign_dir, args):
         store(os.path.join(campaign_dir, "ddp", "resume-error.json"), op, args)
         raise SystemExit(f"--resume {operation}: GET answered {status} (ddp/resume-error.json)")
     if status >= 400 or not isinstance(op, dict):
-        raise SystemExit(f"--resume {operation}: GET answered {status}")
+        raise SystemExit(f"--resume {operation}: GET answered {status}{elsewhere(status)}")
     config = (op.get("response") or {}).get("sessionConfig") or {}
     if config.get("displayName") is None:
         status, sess = look(f"{args.endpoint}/{op['metadata']['target']}")
@@ -1330,7 +1341,7 @@ def run_session(s, campaign_dir, args, operation=None):
         status, op = look(f"{args.endpoint}/{operation}")
         store(os.path.join(ddp, f"operation-{n}.json"), op, args)
         if status >= 400:
-            raise SystemExit(f"session {n}: GET operation answered {status} (ddp/operation-{n}.json)")
+            raise SystemExit(f"session {n}: GET operation answered {status} (ddp/operation-{n}.json){elsewhere(status)}")
         if op.get("done"):
             break
         print(f"session {n}: not done ({time.strftime('%H:%M:%S')})", flush=True)
@@ -1478,18 +1489,12 @@ def register_executor(name, fn):
     EXECUTORS[name] = fn
 
 
-# A dry run calls no gcloud: without --project or BENCH_DDP_PROJECT its plan shows this in their place.
-PROJECT_PLACEHOLDER = "$PROJECT"
+PROJECT_PLACEHOLDER = billing.PROJECT_PLACEHOLDER
 
 
-def active_gcloud_project():
-    """`gcloud config get-value project`; None when none is set or gcloud is missing."""
-    try:
-        r = subprocess.run(["gcloud", "config", "get-value", "project"], capture_output=True, text=True,
-                           stdin=subprocess.DEVNULL)
-    except OSError:
-        return None
-    return r.stdout.strip() or None
+def elsewhere(status):
+    """The end of a refusal: a session is known only to the project it was started in."""
+    return ". Was it started in another Cloud project? Name that one with --project" if status in (403, 404) else ""
 
 
 def main(argv=None):
@@ -1519,11 +1524,9 @@ def main(argv=None):
     ap.add_argument("--engine-build", metavar="LABEL",
                     help="the litert-lm entry of android/engine-pins.json whose files <bin-dir>/<LABEL>/ holds, "
                          "instead of android_pins' tag (android/scripts/pins_add.py writes the entry)")
-    ap.add_argument("--bucket", default=os.environ.get("BENCH_DDP_BUCKET") or None,
-                    help="gs://<bucket>[/<prefix>] for the inputs and the session outputs "
-                         "(default: $BENCH_DDP_BUCKET, else gs://<project>-devicerun)")
-    ap.add_argument("--project", default=os.environ.get("BENCH_DDP_PROJECT") or None,
-                    help="the Cloud project of the sessions (default: $BENCH_DDP_PROJECT, else gcloud's active project)")
+    ap.add_argument("--bucket", help="gs://<bucket>[/<prefix>] for the inputs and the session outputs "
+                                     "(default: $BENCH_CLOUD_BUCKET, else gs://<project>-devicerun)")
+    ap.add_argument("--project", help="the Cloud project the sessions are billed to (default: $BENCH_CLOUD_PROJECT)")
     ap.add_argument("--endpoint", default="https://devicerun.googleapis.com/v1alpha")
     ap.add_argument("--poll-seconds", type=float, default=30)
     args = ap.parse_args(argv)
@@ -1536,20 +1539,25 @@ def main(argv=None):
     if args.engine_build is not None and not ENGINE_BUILD.fullmatch(args.engine_build):
         ap.error(f"--engine-build {args.engine_build!r}: a pins label, ^[A-Za-z0-9][A-Za-z0-9._-]*$ "
                  "(android/scripts/pins_add.py)")
-    if args.project is None:
-        args.project = active_gcloud_project() if args.executor == "rest" and not args.dry_run else PROJECT_PLACEHOLDER
-        if args.project is None:
-            ap.error("--project: none named: pass it, set BENCH_DDP_PROJECT, or `gcloud config set project <id>`")
-    if args.bucket is None:
-        args.bucket = f"gs://{args.project}-devicerun"
-    if args.executor == "rest":
-        args.bucket = args.bucket.rstrip("/")
-        if not re.fullmatch(r"gs://[^/\s]+(/\S+)?", args.bucket):
-            ap.error(f"--bucket {args.bucket!r}: gs://<bucket>[/<prefix>]")
-        if not args.project or re.search(r"[/\s]", args.project):
-            ap.error(f"--project {args.project!r}: a Cloud project id")
+    billed = args.executor == "rest" and not args.dry_run
+    try:
+        pays = billing.who_pays(args, billed)
+    except billing.NotNamed as why:
+        print(f"error: {why}", file=sys.stderr)
+        return 2
+    if args.executor == "rest":     # another executor may need no Cloud project
+        print(pays, flush=True)
+    if billed:
+        billing.hide_names(args)
+    args.project = args.project or PROJECT_PLACEHOLDER
+    args.bucket = args.bucket or f"gs://{args.project}-devicerun"
     if args.resume:  # a name copied from a stored operation file holds the placeholder
         args.resume = args.resume.replace(PROJECT_PLACEHOLDER, args.project)
+        began = re.match(r"projects/([^/]+)/", args.resume)     # by its name, or by a number that says nothing here
+        if billed and began and not began.group(1).isdigit() and began.group(1) != args.project:
+            print(f"error: --resume: this session was started in Cloud project {began.group(1)}, and this run names another one. "
+                  f"Add --project {began.group(1)} and the bucket of that run", file=sys.stderr)
+            return 2
     if not 60 <= args.job_timeout <= JOB_TIMEOUT_CAP:
         ap.error("--job-timeout must be within the API's [1 min, 3 hours]")
     if not 1 <= args.jobs_per_session <= 8:
@@ -1581,15 +1589,19 @@ def main(argv=None):
         store(os.path.join(campaign_dir, "ddp", f"plan-{s['index']}.json"), stored_plan(s), args)
         store(os.path.join(campaign_dir, "ddp", f"request-{s['index']}.json"), s["request"], args)
     executor_fn = EXECUTORS[args.executor]
-    failed = 0
+    ended = []
     for s, session in executor_fn(p, campaign_dir, args):
         written, notes = record.write_session(s, session, campaign_dir, out_dir)
         for line in notes:
             print(line)
-        failed += sum(1 for _, clean in written if not clean)
-    print(f"\ncampaign dir: {campaign_dir}")
-    return 1 if failed else 0
+        ended += [clean for _, clean in written]
+    print(f"\ncampaign dir: {campaign_dir}", flush=True)
+    if all(ended):
+        return 0
+    print(f"error: {ended.count(False)} of {len(ended)} runs did not end well: {os.path.join(out_dir, 'FAILURES.txt')} names them", file=sys.stderr)
+    return 1
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(line_buffering=True)     # in a file too, the reason of a stop is the last line
     sys.exit(main())

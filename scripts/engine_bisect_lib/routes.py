@@ -329,11 +329,11 @@ class Ddp(Phone):
 
     def sessions(self, question, arms, order, fresh, again, out):
         d = self.d
-        args = argparse.Namespace(endpoint=self.endpoint, project=self.project or os.environ.get("BENCH_DDP_PROJECT") or d.active_gcloud_project(),
-                                  bucket=self.bucket or os.environ.get("BENCH_DDP_BUCKET"), poll_seconds=60)
-        if not args.project:
-            raise Halt("usage", "no Cloud project: --project, BENCH_DDP_PROJECT or `gcloud config set project <id>`")
-        args.bucket = (args.bucket or f"gs://{args.project}-devicerun").rstrip("/")
+        args = argparse.Namespace(endpoint=self.endpoint, project=self.project, bucket=self.bucket, poll_seconds=60, dry_run=False)
+        try:
+            d.billing.who_pays(args)
+        except d.billing.NotNamed as why:
+            raise Halt("usage", str(why))
         self.row.fetch("sha256")
         name = f"{self.case['name']}-{os.path.basename(out)}"
         ddp = os.path.join(out, "ddp")

@@ -127,6 +127,11 @@ public actor MediaPipeRuntime: LLMRuntime {
     /// `top1` takes the most likely token. The endurance session keeps the sampler of its own protocol.
     public enum SamplerPick: String, Sendable { case file, top1 }
     public nonisolated(unsafe) static var samplerPick: SamplerPick = .file
+    /// `--litert-drafter on|off`: a text task with or without the helper model that guesses the next tokens for the large
+    /// one to check (`SpeculativeDecodingConfig`). Both take the most likely token each time (`samplerPick`). `nil` (no
+    /// flag) says nothing, and the engine's default holds: off. With `on` a file without a helper model fails to load.
+    public enum Drafter: String, Sendable { case on, off }
+    public nonisolated(unsafe) static var drafter: Drafter?
     /// The two switches in a native record's harness stamp: rows of two settings never read as one series, and a
     /// row without either suffix is `benchmark()` with the model file's sampler.
     public nonisolated static var nativeHarnessSuffix: String {
@@ -183,8 +188,9 @@ public actor MediaPipeRuntime: LLMRuntime {
     public nonisolated let backend: ComputeBackend
     /// `litert-lm` for the Metal GPU arm (every Apple row so far), `litert-lm-cpu` for
     /// the CPU arm — the same spelling as the Android CLI's records.
+    /// A run with `--litert-drafter` ends in `-drafter-on` or `-drafter-off`: an arm of its own.
     public var recordRuntimeLabel: String {
-        backend == .cpu ? "\(kind.rawValue)-cpu" : kind.rawValue
+        (backend == .cpu ? "\(kind.rawValue)-cpu" : kind.rawValue) + (Self.drafter.map { "-drafter-\($0.rawValue)" } ?? "")
     }
     /// `LLMRuntime.harnessSuffix`: where a task run stops at its output budget (`engineOutputCap`:
     /// the engine's turn ends at the budget and decode reads the engine's counters; drain: the app
@@ -216,6 +222,8 @@ public actor MediaPipeRuntime: LLMRuntime {
     private var nativeEngineLoaded: Engine?
     private var nativeOpening: EngineOpening?
     private var modelPath: String?
+    /// What the helper model did in the last task run, by the engine's own counters; `nil` where it guessed nothing.
+    private var drafted: DrafterReport?
     /// `enable_thinking` handed to the model file's chat template (`ModelInfo.chatTemplateThinking`,
     /// the setting every arm of the family runs: budget-mode-rule); `nil` = nothing passed, the
     /// template's own default decides.
@@ -276,7 +284,8 @@ public actor MediaPipeRuntime: LLMRuntime {
                 modelPath: modelFile.path,
                 backend: engineBackend,
                 maxNumTokens: contextBudget,
-                cacheDir: cacheDirectory
+                cacheDir: cacheDirectory,
+                speculativeDecodingConfig: Self.drafter.map { SpeculativeDecodingConfig(mode: $0 == .on ? .on : .off) }
             )
             // An OSS-built framework has no built-in GPU accelerator; give the registry the
             // embedded prebuilt dylib (no-op with the released framework, see the type doc).
@@ -322,7 +331,10 @@ public actor MediaPipeRuntime: LLMRuntime {
     /// What the chat template was told about thinking when the catalog sets it; otherwise no
     /// conditions, as before.
     public var recordConditions: RunConditions? {
-        get async { RunConditions(chatTemplate: nil, thinking: templateThinking.map { .passed($0) }, sampler: samplerWords) }
+        get async {
+            RunConditions(chatTemplate: nil, thinking: templateThinking.map { .passed($0) }, sampler: samplerWords,
+                          speculativeDecoding: Self.drafter.map { $0 == .on }, drafter: drafted)
+        }
     }
 
     /// LiteRT-LM's own benchmark entry point (`LiteRTLM.benchmark`), which prefills
@@ -794,6 +806,7 @@ public actor MediaPipeRuntime: LLMRuntime {
             with: Self.conversationConfig(sampler, thinking: templateThinking)
         )
 
+        drafted = nil
         let prefillStart = CFAbsoluteTimeGetCurrent()
         var firstTokenAt: CFAbsoluteTime?
         var tokenCount = 0
@@ -830,6 +843,8 @@ public actor MediaPipeRuntime: LLMRuntime {
             Message(prompt), maxOutputTokens: Self.engineOutputCap ? parameters.maxTokens : nil
         ) {
             try Task.checkCancellation()
+            // The turn's last message holds the counters and no text (v0.21.0 `runtime/executor/executor_stats.cc`).
+            if let counted = chunk.executorStats?.metrics { drafted = DrafterReport(counted) }
             if capped {
                 // Cap reached: DRAIN the stream silently instead of breaking out.
                 // Abandoning the stream leaves its callback task queued and the NEXT
@@ -968,6 +983,8 @@ public final class MediaPipeRuntime: LLMRuntime, @unchecked Sendable {
     public nonisolated(unsafe) static var nativeEngine: NativeEngine = .one
     public enum SamplerPick: String, Sendable { case file, top1 }
     public nonisolated(unsafe) static var samplerPick: SamplerPick = .file
+    public enum Drafter: String, Sendable { case on, off }
+    public nonisolated(unsafe) static var drafter: Drafter?
     public nonisolated(unsafe) static var enableYnnpack: Bool?
     public nonisolated(unsafe) static var filterChannelContentFromKvCache = false
     public enum ComputeBackend: String, Sendable { case cpu, gpu }

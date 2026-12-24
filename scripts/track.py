@@ -24,8 +24,12 @@ such a machine. Text: docs/model-list.md, "Adding a model".
 from __future__ import annotations
 
 import argparse
+from collections import Counter
+from collections.abc import Callable
 import copy
+import csv
 import datetime
+import functools
 import http.client
 import json
 import os
@@ -42,6 +46,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import answer_check  # noqa: E402
 import bench_common  # noqa: E402
+import bench_setup  # noqa: E402
 import hold_eta  # noqa: E402
 import linux_engines  # noqa: E402
 import measured_files  # noqa: E402
@@ -58,9 +63,14 @@ WORK = Path.home() / ".cache" / "edge-llm-bench" / "answers"
 SPARE_BYTES = 10_000_000_000   # what a download leaves free on the disk
 MLX = ("mlx-lm==0.32.2", "mlx[cpu]")   # what the stored records of MLX files on Linux were made with
 TRIES = 2                      # files of one runtime that are asked for one set before a person looks
-MEASURED = 5                   # how many models of the list a cloud week measures unless its settings say otherwise
+FASTER = 1.2                   # so many times as fast is a difference; less is within what four short replies vary from run to run
+BITS_WORD = re.compile(r"(?<![a-z0-9])(?:int|wi|w|q)([248])(?!\d)", re.I)    # int8, wi4, q8 in a file's name or on its card
+MEASURED = {"android": 6, "ios": 5}    # how many models of the list a cloud week measures unless its settings say otherwise
 WEEKS = {"android": "cloud Android phones", "ios": "cloud iPhones", "mac": "a Mac's own week"}
 CLOUD = ("android", "ios")
+FEWER = {"Pixel 9": 5}               # of the cloud Android phones this one measures fewer
+FIRST = (f"the first {MEASURED['android']} on {WEEKS['android']} ({', '.join(f'{n} on the {phone}' for phone, n in FEWER.items())}) and "
+         f"the first {MEASURED['ios']} on {WEEKS['ios']}")
 SETTINGS, NEWEST = "cloud-week.json", "new_models"    # the file of a cloud week and a Mac's week, and its word for "the newest list"
 MAIN = "/".join(PUBLIC_INDEX.split("/")[3:5])         # whose main that newest list is on
 NO_FILE = "no LiteRT-LM file of it is in the list"
@@ -108,7 +118,8 @@ def find(name: str, d: dict) -> str:
     if "/" in text:
         info = hub_model(text)
         made_from = bases_of(info)
-        if text.split("/")[0].lower() in CONVERTERS and made_from:   # a converted file's repo: the model it was made from
+        converted = any(t.startswith("base_model:quantized:") for t in info.get("tags", []))
+        if made_from and (converted or text.split("/")[0].lower() in CONVERTERS):   # a converted file's repo: the model it was made from
             if len(made_from) > 1:
                 raise Stop(f"{text} is made from {', '.join(made_from)}: name one of them")
             return made_from[0]
@@ -126,6 +137,224 @@ def find(name: str, d: dict) -> str:
     if len(fits) > 1:
         raise Stop(f"several models are named {text}: say which one, {', '.join(list(fits)[:6])}")
     return next(iter(fits))
+
+
+# ---------------------------------------------------------------- is it measured? What is stored, and what the lists run
+def file_named(name: str) -> str:
+    """The file of a repo that a person named, behind ORG/NAME or in a link to it; "" when only a repo or a model is named."""
+    text = re.sub(r"^(https?://)?(www\.)?huggingface\.co/", "", name.strip()).split("?")[0].strip("/")
+    return re.sub(r"^(blob|resolve|tree|raw)/[^/]+/?", "", "/".join(text.split("/")[2:]))
+
+
+def files_of(m: dict) -> list[dict]:
+    """The files of a model, and behind them the ones that are only followed: those have a row each week, whatever their bits."""
+    have = {model_list.ref_of(f) for f in m["files"]}
+    return [*m["files"], *({"runtime": "litert-lm", "repo": x["ref"].rsplit("/", 1)[0], "file": x["ref"].rsplit("/", 1)[1], "sha256": None, "set": None, "answers": {}}
+                           for x in m.get("follow", []) if x["ref"] not in have)]
+
+
+def stem(path: str) -> str:
+    """A file's path in its repo as one word without its ending, for a row names it by the path, by its last part or without the ending."""
+    return re.sub(r"(-\d{5}-of-\d{5})?\.(gguf|litertlm|pte|onnx|tflite)$", "", path, flags=re.I).replace("/", "_").lower()
+
+
+def key_of(f: dict) -> tuple[str, str]:
+    return f["repo"].lower(), stem(f["file"])
+
+
+def ids_of(d: dict) -> dict[str, tuple[str, str]]:
+    """{the app's id: (repo, file)} of its compiled list and of the files of the model list."""
+    compiled = model_list.compiled_ids()
+    out = {i: ref for ref, i in compiled.items()}
+    for m in d["models"]:
+        for f in files_of(m):
+            out.setdefault(model_list.catalog_id(f, compiled), (f["repo"], f["file"]))
+    return out
+
+
+def file_run(ids: dict, model_id: str, file: str) -> tuple[str, str]:
+    """(repo, stem) of the file that a row of a list or a stored run names by its id and, on some platforms, by the file's name. The stem is
+    "" for a folder of MLX weights."""
+    repo = "/".join(model_id.split("/")[:2])
+    rest, known = model_id[len(repo) + 1:], ids.get(model_id)
+    if known and (not file or stem(known[1]) == stem(file) or stem(known[1]).endswith("_" + stem(file))):
+        repo, file = known
+    elif "/" in rest and stem(rest).endswith("_" + stem(file)):     # the files made here: a folder for each model
+        file = rest
+    return repo.lower(), stem(file or rest)
+
+
+def lines_that_run() -> list[tuple[str, str, str, str]]:
+    """(platform, id, file, list) of the rows of every list that runs, those written by hand too."""
+    rows = [(name, x.split()) for name in validate_cells.lists_that_run(model_list.SCHEDULE, ROOT)
+            for x in (ROOT / name).read_text(encoding="utf-8").splitlines() if x.strip() and not x.startswith("#")]
+    return [(x[0], x[2], next((w[len("file="):] for w in x if w.startswith("file=")), ""), name) for name, x in rows if len(x) > 3]
+
+
+STORED = ROOT / "results" / "summary" / "device-runs.csv"    # one line for each stored run
+
+
+def stored_runs() -> list[tuple[str, str, str, str, str]]:
+    """(id, file, sha256, day, device) of every stored run."""
+    from names import file_name
+    if not STORED.is_file():
+        name = STORED.relative_to(ROOT)
+        raise Stop(f"{name} is not in this copy, so nobody can say what is stored; "
+                   + (bench_common.left_out_here(STORED.parent, root=ROOT) or f"git checkout -- {name} brings it back"))
+    with open(STORED, encoding="utf-8", newline="") as fh:
+        rows = csv.reader(fh)
+        head = next(rows)
+        at = [head.index(x) for x in ("model_id", "model_file", "model_sha256", "timestamp", "device")]
+        cut = [[x[i] for i in at] for x in rows]
+    return [(i, file_name({"model_id": i, "model_file": file}) if file else "", sha, day[:10], device) for i, file, sha, day, device in cut]
+
+
+def is_named(repo: str, file: str) -> Callable[[tuple[str, str]], bool]:
+    """Whether a (repo, stem) of file_run() is the file that a person named, or a file of the repo they named."""
+    parts = file.split("/")
+    fits = {stem(x) for n in range(len(parts), 0, -1) for x in ("/".join(parts[:n]), parts[n - 1])}   # a file inside a folder that a row runs
+    fits |= {""} if file.endswith((".safetensors", ".json")) else set()
+    return lambda key: key[0] == repo.lower() and (not file or key[1] in fits)
+
+
+def is_model(base: str, m: dict | None, ids: dict) -> Callable[[str, str], bool]:
+    """Whether a row or a stored run, by its id and file, is of this model, whoever converted the file: by the files of the list, by the name
+    that the pages give it (history_page/names.py), or by the repo's name without its words for a format. A name of the pages that stands
+    for several models (LFM2.5 1.2B, of which there are four) is not used."""
+    from names import _without_format, model_name
+    org, name = base.split("/")
+    ours, shown = {key_of(f) for f in files_of(m)} if m else set(), model_name(base)
+    exact = model_files.norm(name).removeprefix(model_files.norm(shown)) in ("", "it", "instruct")
+    called = {model_files.norm(x) for x in (name, f"{org}_{name}")}
+    return functools.lru_cache(None)(lambda i, file: file_run(ids, i, file) in ours or exact and model_name(i, file) == shown
+                                     or model_files.norm(_without_format((i.split("/") + [""])[1])) in called)
+
+
+PLATFORMS = {"android": "Android phones", "ios": "iPhones", "mac": "Macs", "linux": "Linux", "windows": "Windows"}
+
+
+def planned(rows: list[tuple[str, str, str, str]]) -> str:
+    """11 rows (Android phones 4, iPhones 3, Macs 4)"""
+    by = Counter(x[0] for x in rows)
+    return f"{len(rows)} row{'s' * (len(rows) > 1)} ({', '.join(f'{PLATFORMS.get(p, p)} {n}' for p, n in sorted(by.items()))})"
+
+
+def far_down(d: dict, m: dict | None, rows: list[tuple[str, str, str, str]]) -> str:
+    """What to add where a model's rows stand in a cloud week's list behind the models that a week measures."""
+    out = ""
+    for where in CLOUD:
+        n = sum(x[3] == f"matrices/{model_list.WEEK[where][0]}.cells" for x in rows)
+        place = next((k for k, j in enumerate(jobs_of(d, where), 1) if m and j["model"] == m["id"]), 0) if n else 0
+        if place > MEASURED[where]:
+            out += f"; {n} of them wait: the week on {WEEKS[where]} measures the first {MEASURED[where]} models of its list, and this is number {place}"
+    return out
+
+
+def stored(runs: list[tuple[str, str, str, str, str]], sha256: str | None = None) -> str:
+    """How many runs, the newest day and the devices, those with the most runs first."""
+    from names import device_name
+    if not runs:
+        return "stored: no run"
+    devices = list(dict.fromkeys(device_name(x, [])[0] for x, _ in Counter(r[4] for r in runs).most_common()))
+    more = f" and {len(devices) - 6} more" if len(devices) > 6 else ""
+    other = sum(bool(r[2] and sha256) and measured_files.model_sha256(r[2]) != measured_files.model_sha256(sha256) for r in runs)
+    unsaid = sum(not r[2] for r in runs) if sha256 else 0
+    return (f"stored: {len(runs):,} run{'s' * (len(runs) > 1)}, newest {max(r[3] for r in runs)}, on {', '.join(devices[:6])}{more}"
+            + (f"; {other:,} of them with another version of the file under the same name" if other else "")
+            + (f"; {unsaid:,} without a record of the version" if unsaid else ""))
+
+
+def why_no_row(d: dict, m: dict, f: dict, runs_now: Callable[[dict], bool]) -> str:
+    """Why no list has a row with this file of the model list, by the rules that write the lists."""
+    if m.get("retired"):
+        return left_on(m)
+    if f["answers"] and not model_list.passed(f):
+        return may_run(f)
+    if f["set"] is None:
+        known = json.loads(model_files.BITS_FILE.read_text(encoding="utf-8")).get(f["sha256"])
+        return "its bits" + (f" ({model_files.describe(known)})" if known else "") + " and its number of weights fit no set that the tables compare"
+    # what the generator writes for this model once it is in the weekly lists: the files it takes, or its reason for no rows
+    would = [model_list.platform_rows({**d, "models": [{**m, "weekly_round": True}]}, p, True) for p in model_list.PLATFORMS]
+    takes = [g for _, used in would for g in used if (g["set"], g["runtime"]) == (f["set"], f["runtime"])]
+    bits, away = f"at these bits ({f['set']})", f"{model_list.shown(m)} is not in the weekly lists: ./bench track {m['base']} puts it there"
+    refs = {x["ref"] for x in m.get("by_processor", []) if (x["set"], x["runtime"]) == (f["set"], f["runtime"])}
+    for g in (*takes, *(g for g in m["files"] if model_list.ref_of(g) in refs), model_list.pick(m, f["set"], f["runtime"])):
+        if g and key_of(g) != key_of(f) and runs_now(g):
+            return f"{bits} the lists run {model_list.ref_of(g)}"
+    if any(key_of(g) == key_of(f) for g in takes) and not m["weekly_round"]:
+        return f"the model list has it, but {away}"
+    if takes and key_of(takes[0]) != key_of(f):
+        return f"{bits} the lists would take {model_list.ref_of(takes[0])}" + ("" if m["weekly_round"] else f", and {away}")
+    if not f["answers"]:
+        return "its answer check has not run yet"
+    if (state := model_list.set_state(m, f["set"])) != "complete":
+        return f"{bits} there is {state}"
+    head = f"# --- {m['name']} {f['set']}: "
+    return "; ".join(dict.fromkeys(x.removeprefix(head) for lines, _ in would for x in lines if x.startswith(head))) or "the lists do not say why"
+
+
+def why_not_listed(m: dict, repo: str, file: str) -> str:
+    """Why the model list does not have this file of a listed model, as far as its name or the list says it."""
+    if gone := next((u for u in m.get("unread") or [] if u["ref"] == f"{repo}/{file}".rstrip("/")), None):
+        return f"it could not be read: {gone['error']}"
+    if mark := model_files.TARGETED.search(file):
+        return f'its name holds "{mark[0]}": files made for one chip, for the browser, for pictures or as a draft model are left out'
+    owner = repo.split("/")[0]
+    for end, runtime, orgs in ((".litertlm", "LiteRT-LM", model_files.LITERT_ORGS), (".gguf", "llama.cpp", (m["base"].split("/")[0], *model_files.GGUF_ORGS))):
+        if file.endswith(end):
+            if owner not in orgs:
+                return f"for {runtime} the search reads the accounts {', '.join(dict.fromkeys(orgs))}"
+            if end == ".gguf" and not model_files.gguf_name(file, m["base"]):
+                return "of the GGUF files the list takes those with Q4_0, Q8_0 or Q4_K behind the model's name"
+            return f"nobody has read it since it was published, or its card names another model: python3 scripts/model_list.py add {m['base']} reads the Hub again"
+    return "it is no .litertlm or .gguf file and no MLX folder" if file else "it is not among the repositories that the search of this model reads"
+
+
+def about(d: dict, name: str) -> tuple[list[str], str]:
+    """What a person asks first: is this measured? For a file, or a repo of converted files, that very file comes first, then its model:
+    the stored runs, and the rows in the lists that run. -> (the lines, "file" or "model" when no list has a row of what was named, else "")."""
+    sys.path.insert(0, str(ROOT / "scripts" / "history_page"))
+    repo, file, ids = plain(name), file_named(name), ids_of(d)
+    lines, runs = lines_that_run(), stored_runs()
+    named = is_named(repo, file)
+    mine = [x for x in lines if named(file_run(ids, x[1], x[2]))]
+    ran = [x for x in runs if named(file_run(ids, x[0], x[1]))]
+    try:
+        base = listed(d, name)["base"] if listed(d, name) and not file else find(repo, d)
+    except (Stop, OSError, http.client.HTTPException):      # a row's own name, as core-ai/qwen3-4b-gpu, or the Hub gives no answer
+        of_list = {x["base"] for x in d["models"] if any(named(key_of(f)) for f in files_of(x))}
+        if not (mine or ran or of_list):
+            raise
+        base = of_list.pop() if len(of_list) == 1 else None
+    m = next((x for x in d["models"] if base and x["base"].lower() == base.lower()), None)
+    out, without = [], ""
+    if file or base is None or "/" in repo and base.lower() != repo.lower():
+        known = [f for f in files_of(m) if named(key_of(f))] if m else []
+        one = known[0] if len(known) == 1 else None
+        running = {file_run(ids, x[1], x[2]) for x in lines}
+        why = [] if mine else [f"{model_list.ref_of(f)}: {why_no_row(d, m, f, lambda g: key_of(g) in running)}" for f in known] or [
+            f"the model list does not have it; {why_not_listed(m, repo, file)}" if m else f"its model{f', {base},' if base else ''} is not in the model list"]
+        out = [f"{repo}/{file}".rstrip("/") + (f" (sha256 {one['sha256'][:12]})" if one and one["sha256"] else ""),
+               "  " + stored(ran, one and one["sha256"]),
+               "  planned: " + (f"{planned(mine)} in the lists that run{far_down(d, m, mine)}" if mine else f"no row; {why[0].removeprefix(f'{model_list.ref_of(one)}: ') if one else why[0]}"),
+               *(f"    {x}" for x in why[1:])]
+        without = "" if mine else "file"
+    if base is None:
+        return out, without
+    of = is_model(base, m, ids)
+    rows = [x for x in lines if of(x[1], x[2]) or out and named(file_run(ids, x[1], x[2]))]     # what was named is a file of this model
+    all_runs = [x for x in runs if of(x[0], x[1]) or out and named(file_run(ids, x[0], x[1]))]
+    how = left_on(m) if m and m.get("retired") else f"./bench track {base} puts it into the weekly lists" + (
+        "" if m else ", when it finds its files on the Hub")
+    out += [f"{model_list.shown(m) if m else base}" + ", every file" * bool(out), "  " + stored(all_runs),
+            "  planned: " + (f"{planned(rows)} in the lists that run{far_down(d, m, rows)}" if rows else f"in no list that runs; {how}")]
+    if len(out) > 3 and rows:      # a file was named: which ones does the model run?
+        by: dict[tuple[str, str], list] = {}
+        for x in rows:
+            by.setdefault(file_run(ids, x[1], x[2]), []).append(x)
+        shown = {key_of(f): model_list.ref_of(f) for f in files_of(m)} if m else {}
+        out += [f"    {shown.get(k) or f'{x[0][1]}/{x[0][2]}'.rstrip('/')}: {planned(x)}" for k, x in sorted(by.items(), key=lambda i: -len(i[1]))]
+    return out, without or ("" if rows else "model")
 
 
 # ---------------------------------------------------------------- the answers
@@ -274,6 +503,104 @@ def ask_all(d: dict, m: dict, threads: int) -> None:
             print(f"  {line}", flush=True)
 
 
+def on_card(f: dict) -> list[str]:
+    """The lines of the repository's card that name this file, without the names of files and links in them."""
+    try:
+        with model_bits.open_hub(f"{model_bits.HUB}/{f['repo']}/resolve/{f['revision']}/README.md") as r:
+            lines = r.read().decode("utf-8", "replace").splitlines()
+    except urllib.error.HTTPError as e:
+        if e.code != 404:       # no card says nothing; a card that did not come must not pass for one that says nothing
+            raise
+        return []
+    return [re.sub(r"\S*\.litertlm\S*|https?://\S+", " ", x) for x in lines if f["file"] in x]
+
+
+def told_bits(f: dict) -> tuple[str, str]:
+    """(the bits of a file's weights by its card, else by its name, where that was read); ("", "") when neither says it."""
+    for line in on_card(f):
+        if word := BITS_WORD.search(line):
+            return word[1], "bits read from the card"
+    word = BITS_WORD.search(f["file"])
+    return (word[1], "bits read from the file's name") if word else ("", "")
+
+
+def bits_note(made: dict, plain: dict, known: dict) -> tuple[str, bool]:
+    """(what a list says of the bits of a file that is not in the set of the plain one beside it, whether the two have the same by the card).
+    The reader counts every number stored in a file, so one that keeps padding beside its weights is "mixed" to it: then the card tells."""
+    ours, theirs = (model_files.describe(known[f["sha256"]]) if f["sha256"] in known else "not read" for f in (made, plain))
+    if "mixed" not in ours and ours != "not read":
+        return f"other bits: {ours} against {theirs}", False
+    bits, source = told_bits(made)
+    same = bool(bits) and bits == model_list.BODY_BITS.get(plain["set"])
+    return (f"{bits} bits{'' if same else f' against {theirs}'} ({source}; counted in the file: {ours})" if bits else f"other bits: {ours} against {theirs}"), same
+
+
+def gpu_files(m: dict, known: dict) -> list[dict]:
+    """by_processor for LiteRT-LM on a GPU, read from the names in the repository: the file made for GPUs, with a word about its bits where they are not
+    those of the set. One that the card gives to the web (Gemma 4 E2B's) is not meant: then the plain file stays."""
+    out = []
+    for s in model_files.SETS:
+        both = [(made, f) for f in model_list.members(m, s, "litert-lm") if (made := model_list.file_for_gpus(m, f))]
+        if web := {made["file"] for made, _ in both if any(re.search(r"\bweb\b", x, re.I) for x in on_card(made))}:
+            print(f"  {', '.join(sorted(web))}: a file for the web by its card, so the GPU rows keep the plain one", flush=True)
+            both = [x for x in both if x[0]["file"] not in web]
+        if both:
+            made, plain = min(both, key=lambda x: (not model_list.twins(*x), x[0]["set"] != s, abs(x[0]["bytes"] - x[1]["bytes"])))
+            out.append({"set": s, "runtime": "litert-lm", "on": "gpu", "ref": model_list.ref_of(made), "why": f"made for GPUs by its name, beside {plain['file']}",
+                        **({"bits": bits_note(made, plain, known)[0]} if made["set"] != s else {})})
+    return out
+
+
+def speed_of(f: dict) -> float | None:
+    """The speed that the file's record of this machine's CPU shows."""
+    answer = f["answers"].get("cpu")
+    return answer_check.speed(json.loads((ROOT / answer["record"]).read_text(encoding="utf-8"))) if answer else None
+
+
+def faster_files(m: dict, threads: int, known: dict) -> tuple[list[dict], list[str]]:
+    """(by_processor for the CPU rows, what a person has to settle). Where a runtime has several files at the bits of a set that has rows, each is
+    asked the same questions on this machine, and the faster one runs. A difference counts when both are asked again, the other way round, and show
+    it a second time: other programs may slow down one of the two. Files whose answers contradict each other are left to a person."""
+    out, waits, machine = [], [], f"{platform.system()} {platform.machine()}"
+    for s in model_files.SETS:
+        for runtime in ("litert-lm", linux_engines.LLAMA):
+            first = model_list.pick(m, s, runtime, "cpu", "android")
+            files, notes = [f for f in model_list.members(m, s, runtime) if not model_list.MADE_FOR_AN_ENGINE.search(f["file"])], {}
+            for f in list(files) if runtime == "litert-lm" else ():    # the file for GPUs, too, where only padding keeps it out of the set
+                if (made := model_list.file_for_gpus(m, f)) and made["set"] is None and (note := bits_note(made, f, known))[1]:
+                    files.append(made)
+                    notes[model_list.ref_of(made)] = note[0]
+            if first is None or len(files) < 2 or speed_of(first) is None:      # no row, one file, or asked before the records kept times
+                continue
+            for f in [f for f in files if not f["answers"]]:
+                print(f"  asking {model_list.ref_of(f)} too ({f['bytes'] / 1e9:.1f} GB): of files at the same bits the faster one runs on a CPU", flush=True)
+                print(f"    {ask(f, threads)}", flush=True)
+            refresh({"models": [m]})
+            files = [f for f in files if model_list.passed(f) and speed_of(f)]
+            if len(files) < 2:
+                continue
+            first = min(files, key=lambda f: (not model_list.all_right(f), f is not first))      # the others' answers are known now
+            speeds, best = {model_list.ref_of(f): speed_of(f) for f in files}, max(files, key=speed_of)
+            if better := speed_of(best) >= FASTER * speed_of(first):
+                print(f"  asking {model_list.ref_of(best)} and {model_list.ref_of(first)} once more: the first one was faster, and a second round has to show it too", flush=True)
+                for f in (best, first):
+                    print(f"    {ask(f, threads)}", flush=True)
+                refresh({"models": [m]})
+                again = [speed_of(f) or 0 for f in (best, first)]
+                better = again[0] >= FASTER * again[1]
+                speeds.update({model_list.ref_of(f): max(speeds[model_list.ref_of(f)], v) for f, v in zip((best, first), again)})
+            told = ", ".join(f"{ref} {v:g}" for ref, v in speeds.items())
+            if better and model_list.all_right(first) and not model_list.all_right(best):
+                waits.append(f"a person to say which file runs on a CPU: {model_list.ref_of(best)} is the faster one ({told} tokens a second here), and only "
+                             f"{model_list.ref_of(first)} has every answer right. Until then the lists run that one")
+                continue
+            takes = model_list.ref_of(best if better else first)
+            out.append({"set": s, "runtime": runtime, "on": "cpu", "ref": takes,
+                        "why": "the faster one in the answer check" if better else "no other file is faster by a difference that counts",
+                        **({"bits": notes[takes]} if takes in notes else {}), "speeds": speeds, "machine": machine})
+    return out, waits
+
+
 # ---------------------------------------------------------------- the files on the computer that measures
 def weekly_lines(d: dict, m: dict, where: str) -> list[str]:
     return model_list.row_lines("\n".join(model_list.platform_rows({**d, "models": [m]}, where, True)[0]))
@@ -330,9 +657,20 @@ def part_rows_of(d: dict, m: dict, key: str) -> list[str]:
             if key not in x.partition("exclude-on=")[2].split(":")[0].split(",")]
 
 
+def jobs_of(d: dict, where: str) -> list[dict]:
+    """The jobs of a week in the order in which it takes them."""
+    return model_list.as_taken(d, where, model_list.week(where, d)["jobs"])
+
+
 def measured_first(d: dict, where: str) -> dict[str, str]:
     """{id: name} of the models that a cloud week measures."""
-    return {j["model"]: j["name"] for j in model_list.week(where, d)["jobs"][:MEASURED]}
+    return {j["model"]: j["name"] for j in jobs_of(d, where)[:MEASURED[where]]}
+
+
+def last_place(d: dict, where: str) -> int:
+    """The place to give to a model so that a cloud week measures it: that of the last model it measures now."""
+    last = list(measured_first(d, where))[-1]
+    return next(model_list.week_plan(m, where).get("order", MEASURED[where]) for m in d["models"] if m["id"] == last)
 
 
 def standing(d: dict, m: dict, written: bool, before: dict | None = None) -> list[str]:
@@ -357,25 +695,81 @@ def standing(d: dict, m: dict, written: bool, before: dict | None = None) -> lis
                                                               if not why or "over this" in why else why))
     for where, what in WEEKS.items():
         week = model_list.week(where, d)
-        at = next((n for n, j in enumerate(week["jobs"], 1) if j["model"] == m["id"]), None)
+        at = next((n for n, j in enumerate(model_list.as_taken(d, where, week["jobs"]), 1) if j["model"] == m["id"]), None)
         if at is None:
             out.append(f"{what}: not in the list: " + next(x["reason"] for x in week["not_yet"] if x["model"] == m["id"]))
         else:
             more = ""
-            if where != "mac" and at > MEASURED:
-                more = f"; a week measures the first {MEASURED}, so give it a place: --place {MEASURED}"
+            if where != "mac" and at > MEASURED[where]:
+                more = f"; a week measures the first {MEASURED[where]}, so give it a place: --place {last_place(d, where)}"
             elif where != "mac" and before:
                 now = measured_first(d, where)
                 gone = [name for i, name in measured_first(before, where).items() if i not in now]
-                more = f"; a week measures the first {MEASURED}, and now no longer {', '.join(gone)}" if gone else ""
+                more = f"; a week measures the first {MEASURED[where]}, and now no longer {', '.join(gone)}" if gone else ""
+            if where == "android":
+                more += "".join(f"; the {phone} measures the first {n}, so not this one" for phone, n in FEWER.items() if n < at <= MEASURED[where])
             out.append(f"{what}: place {at} of {len(week['jobs'])}{more}")
     return out
+
+
+def named_by_card(base: str) -> tuple[list[str], list[str]]:
+    """(the LiteRT-LM repos that hold this model under another spelling of its name, those that may hold a model trained from it). The card
+    names the base of both. The Hub marks a plain conversion as "finetune" too when its card does not say how it was made, so such a repo is
+    this model only by its name, which the search by name has read."""
+    others, tuned = [], []
+    for repo, tags in sorted(model_list.litert_cards([base]).items()):
+        if model_files.own_name("litert-lm", repo, base) or len([t for t in tags if re.fullmatch(r"base_model:[^:]+/[^:]+", t)]) != 1:
+            continue
+        if not any(x.endswith(".litertlm") for x in model_files.listing(repo)):     # the accounts hold files for other programs too
+            continue
+        (tuned if any(re.match(r"base_model:(finetune|adapter|merge):", t) for t in tags) else others).append(repo)
+    return others, tuned
+
+
+def new_on_hub(m: dict) -> list[str]:
+    """What the Hub has of a listed model's LiteRT-LM files where the list has it otherwise, a sentence each. Reads listings, no file."""
+    ours = {model_list.ref_of(f): f["sha256"] for f in m["files"] if f["runtime"] == "litert-lm"}
+    known, out = {*ours, *(u["ref"] for u in m.get("unread") or [])}, []
+    for repo in sorted({f["repo"] for f in m["files"] if f["runtime"] == "litert-lm"} | set(m.get("litert_repos", []))):
+        for name, x in sorted(model_files.listing(repo).items()):
+            ref = f"{repo}/{name}"
+            if ref in ours and x["sha256"] != ours[ref]:
+                out.append(f"{ref} has other content now")
+            elif name.endswith(".litertlm") and ref not in known and x["sha256"] not in ours.values() and not model_files.TARGETED.search(name):
+                out.append(f"{ref} is new")
+    return out
+
+
+def look_again(d: dict, m: dict, known: dict, asks: bool = True) -> None:
+    """Read a listed model anew when the Hub has a LiteRT-LM file that the list does not. The rows keep their files: a newer one of the same kind runs
+    beside the old one first (newer_files.py), and one for GPUs takes the GPU rows when a person names it. A file with other content under its old
+    name has no answers, and a row waits for them: so only a computer that can ask it reads the model anew."""
+    try:
+        news = new_on_hub(m)
+    except (OSError, http.client.HTTPException):
+        print("  the Hub gave no answer, so nobody looked for newer files of it", flush=True)
+        return
+    if not news:
+        return
+    print(f"  since the list last read the Hub: {'; '.join(news)}. " + ("Reading its files anew, minutes when the Hub is slow" if asks else
+          f"The rows keep their files; ./bench track {m['base']} on a Linux x86-64 computer reads the new ones and asks them"), flush=True)
+    if not asks:
+        return
+    had = {model_list.ref_of(f) for f in m["files"]}
+    model_list.add(d, m["base"], [], None, datetime.datetime.now(datetime.timezone.utc).date().isoformat(), known=known, quiet=True)
+    for f in m["files"]:
+        made = model_list.file_for_gpus(m, f) if f["runtime"] == "litert-lm" and f["set"] else None
+        if made and model_list.ref_of(made) not in had:
+            print(f"  {model_list.ref_of(made)} is made for GPUs by its name. The GPU rows keep the file they have until a person names this one for "
+                  "them: `choose` in models/tracked-models.json, docs/model-list.md", flush=True)
 
 
 def follow(d: dict, name: str, place: int | None, known: dict, a) -> list[str]:
     """Take one model in -> the lines that say what still waits for a person."""
     base = find(name, d)
     m = next((x for x in d["models"] if x["base"].lower() == base.lower()), None)
+    # nobody has asked a file of it yet, as far as the list knows; a start that was cut off leaves answers on the disk and none in the list
+    unasked = m is None or not any(f["answers"] for f in m["files"])
     back = m is not None and bool(m.get("retired"))
     if back:
         if not a.again:
@@ -385,9 +779,12 @@ def follow(d: dict, name: str, place: int | None, known: dict, a) -> list[str]:
     if new := m is None:
         print("  reading its files on the Hub: about a hundred questions, minutes when the Hub is slow", flush=True)
         today = datetime.datetime.now(datetime.timezone.utc).date().isoformat()
-        m = model_list.add(d, base, ["named"], None, today, known=known, quiet=True)
+        others, tuned = named_by_card(base)
+        m = model_list.add(d, base, ["named"], None, today, known=known, quiet=True, litert_repos=others or None)
         for r in model_files.RUNTIMES:
             print(f"  {model_list.RUNTIME_NAMES[r]}: {sum(f['runtime'] == r for f in m['files'])} files")
+    else:
+        look_again(d, m, known, not (a.dry_run or a.no_answers) and (platform.system(), platform.machine()) == ("Linux", "x86_64"))
     if a.licence_read:
         m["licence"].update(read=datetime.date.today().isoformat(), note=a.licence_read)
     if not back:    # a stopped model comes back to the runs it had
@@ -396,23 +793,38 @@ def follow(d: dict, name: str, place: int | None, known: dict, a) -> list[str]:
         model_list.put_in_place(d, m, place)
     refresh(d)
     waits = []
+    if unasked:      # what a list runs now is not changed by asking for the model again
+        m["by_processor"] = gpu_files(m, known)
+        for x in m["by_processor"]:
+            print(f"  LiteRT-LM on a GPU: {x['ref']}: {x['why']}" + (f"; {x['bits']}" if "bits" in x else ""), flush=True)
     if not model_list.licence_ok(m):
         waits.append(f"a person to read the licence, https://huggingface.co/{m['base']}, and to say what it allows: "
                      f"./bench track {m['base']} --licence-read \"...\"")
+    asks = not (a.dry_run or a.no_answers) and (platform.system(), platform.machine()) == ("Linux", "x86_64")
     if left := files_to_ask(d, m):
         size = f"{len(left)} files, {sum(f['bytes'] for f in left) / 1e9:.1f} GB"
-        if a.dry_run or a.no_answers or (platform.system(), platform.machine()) != ("Linux", "x86_64"):
-            waits.append(f"the answer check of {size}: ./bench track {m['base']} on a Linux x86-64 computer")
-        else:
+        if asks:
             print(f"  the answer check: {size}, one at a time", flush=True)
             ask_all(d, m, a.threads)
-            if left := files_to_ask(d, m):
-                waits.append(f"files that failed the answer check, see results/answer-check: "
-                             + ", ".join(sorted({f['runtime'] for f in left})))
+        else:
+            waits.append(f"the answer check of {size}: ./bench track {m['base']} on a Linux x86-64 computer")
+    if asks and unasked:      # also when a start was cut off after the last answer, so that none is left to ask
+        timed, more = faster_files(m, a.threads, known)
+        m["by_processor"] += timed
+        waits += more
+        for x in timed:
+            print(f"  {model_list.RUNTIME_NAMES[x['runtime']]} on a CPU: {x['ref']}: {x['why']}; tokens a second here: "
+                  + ", ".join(f"{ref} {v:g}" for ref, v in x["speeds"].items()), flush=True)
+    if asks and (left := files_to_ask(d, m)):
+        waits.append(f"files that failed the answer check, see results/answer-check: "
+                     + ", ".join(sorted({f['runtime'] for f in left})))
+    if not m.get("by_processor", True):
+        del m["by_processor"]
     if not any(f["runtime"] == "litert-lm" for f in m["files"]):
         shut = [u["ref"] for u in m.get("unread") or [] if u["runtime"] == "litert-lm"]
         waits.append(NO_FILE + (f"; the Hub has {len(shut)} that this command could not read, for example {shut[0]}" if shut else
-                                "; the search of the Hub just now found none" if new else ""))
+                                "; the search of the Hub just now found none" + (f", only {', '.join(tuned[:3])}: made from this model, and called a fine-tune "
+                                                                                 "or marked as one by the Hub" if tuned else "") if new else ""))
     return waits
 
 
@@ -436,7 +848,7 @@ def runs_of(d: dict) -> dict[str, dict[str, str]]:
     """{id: {run: its place or its number of rows}} for every model that a weekly run has."""
     out: dict[str, dict[str, str]] = {}
     for where, what in WEEKS.items():
-        for n, j in enumerate(model_list.week(where, d)["jobs"], 1):
+        for n, j in enumerate(jobs_of(d, where), 1):
             out.setdefault(j["model"], {})[what] = f"place {n}"
     names = {k: v.get("display", k) for k, v in json.loads(model_list.SCHEDULE.read_text())["devices"].items()}
     for m in d["models"]:
@@ -475,7 +887,7 @@ def show(d: dict) -> None:
     for m in here:
         cells = (runs[m["id"]].get(h, "-").removeprefix("place ") for h in heads)
         print(f"{m['base']:{wide}}  " + "  ".join(f"{c:>{len(h)}}" for c, h in zip(cells, heads)).rstrip())
-    print(f"\nThe first three columns are places: a cloud week measures the first {MEASURED} unless its settings say otherwise, a Mac's "
+    print(f"\nThe first three columns are places: a cloud week measures {FIRST} unless its settings say otherwise, a Mac's "
           "week goes down the list as long as its time lasts.\nThe phones and the Mac also run lists written by hand, which are not in "
           f"this table: {model_list.SCHEDULE.relative_to(ROOT)} names them.")
     if waiting := len(order) - len(here):
@@ -553,7 +965,7 @@ def own_list(path: Path, on: bool) -> int:
     path.write_text(text if same else json.dumps(want, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(whose_list(path))
     if on:
-        print(f"  models that the bench adds reach your weeks only when you update this checkout; a week measures the first {MEASURED} models "
+        print(f"  models that the bench adds reach your weeks only when you update this checkout; a week measures {FIRST} "
               "unless its settings say otherwise: ./bench track --list")
         print(f"  a workflow measures the list at the commit whose sha it names, so it has to name one of your own repository: docs/cloud-week.md")
     print(f"  to undo: ./bench track --own-list {'off' if on else 'on'}{again}")
@@ -665,6 +1077,9 @@ def main(argv=None) -> int:
     for name, place in asked:
         before = copy.deepcopy(d)
         try:
+            said, without = about(d, name) if a.model else ([], "")
+            for line in said:
+                print(line, flush=True)
             waits = follow(d, name, place, known, a)
             for m in d["models"]:
                 model_list.prune_extras(m)
@@ -682,13 +1097,16 @@ def main(argv=None) -> int:
         shown = if_all_passed(d, m)[1] if a.dry_run else m
         if a.dry_run:
             d = {**d, "models": [shown if x is m else x for x in d["models"]]}
-            print("  once its files have passed the answer check and its licence is read:")
+            weekly = any(x["base"].lower() == base.lower() and x["weekly_round"] for x in before["models"])
+            print("  " + "in the weekly lists it would have, " * (not weekly) + "once its files have passed the answer check and its licence is read:")
         else:
             model_list.write(d, known)
         for line in standing(d, shown, not a.dry_run, before):
             print(f"  {line}")
         for line in waits + ([] if a.dry_run else too_long(d, m)):
             print(f"  WAITS for {line}" if not line.startswith(NO_FILE) else f"  {line}")
+        if a.dry_run and without:
+            print(f"  To ask for this {without} to be measured: open an issue with its Hugging Face link, {bench_setup.ISSUES}")
         if not a.dry_run and (away := not_here(d, m)):
             print(f"  then, on the computer the phones hang on: ./bench track {m['base']} --fetch ({len(away)} files are not on this one)")
         code = code or bool(waits or not a.dry_run and too_long(d, m))
