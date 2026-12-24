@@ -67,6 +67,7 @@ leaderboard-check	21	python scripts/test_check_against.py	comparison with anothe
 leaderboard-check	12	python scripts/test_fastest_forms.py	the fastest public form of each runtime: every runtime of the lists has a line, no new record runs an older or slower form without a reason
 leaderboard-check	300	python scripts/cloud_week/test_first_look.py	a first look at a new release on lab phones, from the day it is out to its second set of runs (stand-ins for the lab and the bucket; no account, no network)
 android-driver-selftest	22	python android/bench/selftest.py	Android driver, end to end (fake adb)
+android-driver-selftest	95	python scripts/cloud_week/test_this_phone.py	the weekly comparison on a USB phone, through a stop and the next start (stand-in adb and saved engine output)
 android-driver-selftest	2	python android/bench/test_longctx.py	long-context tasks (no phone; every device function is a stand-in)
 android-driver-selftest	1	python android/bench/test_longctx1024.py	the 1K text with 256 tokens of reply (the same)
 android-driver-selftest	1	python android/bench/test_round_order.py	the order of a list's launches, round by round, and the rest before each (no phone)

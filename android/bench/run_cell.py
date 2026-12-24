@@ -2704,10 +2704,18 @@ def main():
 
     pins = load_pins(args.serial)
 
+    listed = None
+    if manifest := os.environ.get("BENCH_WEEK_FILES"):
+        with open(manifest) as fh:
+            listed = json.load(fh)[args.model_id][args.file]
     et = cell_file = None
     if args.runtime == "executorch":
         try:
-            et = parsers.executorch_inputs(EXECUTORCH_MODEL_DIR, args.file, args.task, args.recipe, ROOT)
+            if listed:
+                et = parsers.executorch_listed(listed, args.file, args.task, args.recipe)
+                et.update(pte=listed["local"], tokenizer=listed["tokenizer"]["local"])
+            else:
+                et = parsers.executorch_inputs(EXECUTORCH_MODEL_DIR, args.file, args.task, args.recipe, ROOT)
         except ValueError as e:
             raise SystemExit(f"executorch: {e}")
         # ensure_model pushes the staged .pte from its local path; capture_stem keys the
@@ -2739,6 +2747,10 @@ def main():
                      # the weights the engine loads: model.onnx and its external data file
                      "bytes": sum(files[n]["bytes"] for n in ("model.onnx", "model.onnx.data") if n in files),
                      "files": files}
+    elif listed:
+        model_local = listed["local"]
+        model_dev = f"{DEV_DIR}/models/{device_name(args.model_id, args.runtime, cell_file or args.file)}"
+        push_verified(model_local, model_dev, args.serial, want_sha=listed["sha256"])
     else:
         model_dev, model_local = ensure_model(args.model_id, args.file, args.runtime, args.serial, args.revision)
         if drafter_path(args):
@@ -3227,7 +3239,7 @@ def main():
             "device": {**dev, "batteryLevel": batt["batteryLevel"],
                        "batteryState": batt["batteryState"],
                        **({"serialSha256": hashlib.sha256(args.serial.encode()).hexdigest()}
-                          if args.serial else {})},
+                          if args.serial and not listed else {})},
             "conditions": {"sampler": sampler,
                            "cpuAffinity": f"taskset {mask}" if mask else "none",
                            "cpuSetupForm": CPU_SETUP_FORM,

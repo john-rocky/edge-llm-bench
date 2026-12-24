@@ -225,6 +225,13 @@ def leave_out(cells):
     return [c for c, tool in launched if tool not in gone], [(c, tool) for c, tool in launched if tool in gone]
 
 
+def low_battery(serial):
+    """A weekly run can wait for another night when the battery is running down."""
+    power = battery(serial)
+    return (power["batteryLevel"] is not None and power["batteryLevel"] < 0.2
+            and power["rawStatus"] != 2 and power["batteryState"] != "charging")
+
+
 def wait_nominal(out_dir):
     t0 = time.time()
     name = "unavailable"
@@ -237,6 +244,8 @@ def wait_nominal(out_dir):
             return name
         print(f"thermal gate: status={name} — waiting…")
         time.sleep(min(30, max(0, deadline - time.time())))
+    if os.environ.get("BENCH_WEEK_FILES"):
+        raise SystemExit("the phone is still too hot")
     with open(os.path.join(out_dir, "THERMAL_GATE.txt"), "a") as fh:
         fh.write(f"gate timeout after {THERMAL_WAIT}s at {time.strftime('%F %T')}; ran anyway\n")
     return name
@@ -287,7 +296,12 @@ def run_payload_once(cell, out_dir, made):
     finally:
         if newer:
             GUARD.wait_until = None
+    weekly = os.environ.get("BENCH_WEEK_FILES")
+    if weekly and low_battery(SERIAL):
+        raise SystemExit("the battery is low and not charging")
     rc = run_cell_once(cell, out_dir, 1)
+    if weekly and rc and not newer:
+        raise SystemExit("a launch did not finish")
     battery_rise()
     if rc == TOO_WARM:
         drop_row(cell, out_dir, f"battery-over-{cell['opts']['battery-max']}C-between-the-two-launches-of-a-run", made)
@@ -475,7 +489,7 @@ def no_file(cell, out_dir):
     run_cell.lacks, which looks as the launch does, so a row whose files cannot be told beforehand is tried. It is no failure: one
     CELL_NO_FILE line in SKIPPED.txt has the row as its list has it and the file, and scripts/not_run.py
     keeps the row due."""
-    if id(cell) in NO_FILE or not (cell["runtime"] == "executorch" or run_cell.no_send_window()):
+    if os.environ.get("BENCH_WEEK_FILES") or id(cell) in NO_FILE or not (cell["runtime"] == "executorch" or run_cell.no_send_window()):
         return
     said = run_cell.lacks(cell["model_id"], cell["runtime"], cell["opts"].get("file"), cell["opts"].get("revision"))
     if said is None:
@@ -958,7 +972,11 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("cells_file")
     ap.add_argument("--dry-run", action="store_true", help="print round plan without ANY device/network access")
+    ap.add_argument("--week-files", help="the weekly list's checked downloads, by repository and file")
+    ap.add_argument("--lock-fd", type=int, help="keep the weekly driver's lock through the campaign")
     args = ap.parse_args()
+    if args.week_files:
+        os.environ["BENCH_WEEK_FILES"] = args.week_files
     cells_file = args.cells_file
     rounds = int(os.environ["ROUNDS"]) if "ROUNDS" in os.environ else None
     if rounds is not None and rounds < 1:
@@ -1034,7 +1052,10 @@ def main():
         name_first_pass_only(anchors, payload)
     payload, no_tool = leave_out(payload)
     lock_dir = os.environ.get("BENCH_LOCK_DIR") or os.environ.get("BENCH_TEST_LOCK_DIR", "/tmp")
-    lock = open(os.path.join(lock_dir, f"edge-llm-bench-android-{lock_key}.lock"), "w")
+    path = os.path.join(lock_dir, f"edge-llm-bench-android-{lock_key}.lock")
+    lock = open(path if args.lock_fd is None else args.lock_fd, "a")
+    if not os.path.samestat(os.stat(path), os.fstat(lock.fileno())):
+        ap.error("the lock belongs to another phone")
     try:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:
