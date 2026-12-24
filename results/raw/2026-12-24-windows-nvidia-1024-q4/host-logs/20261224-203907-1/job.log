@@ -1,0 +1,66 @@
+[2026-12-24T20:39:15.5759018+09:00] job pkg-nv-q4: 20 launches
+[2026-12-24T20:39:15.5759018+09:00] no run starts at or after 2026-12-24T12:34:00Z (-StopAt)
+[2026-12-24T20:39:15.5759018+09:00] GPU reads while a GPU run's engine runs: none (-GpuSampleSeconds 0)
+[2026-12-24T20:39:15.7989744+09:00] engine QoS: High QoS on every run's engine process (-EngineQos on)
+[2026-12-24T20:39:31.1110226+09:00] Processor Information counters loaded in 5254 ms (the job's first read)
+[2026-12-24T20:39:42.5597897+09:00] r00_run1 start: C:\bench\engines\litert-v0.21.0\litert_lm_advanced_main_windows.exe --backend=gpu --model_path=C:\models\qwen3_4b_mixed_int4.litertlm --benchmark --benchmark_prefill_tokens=1024 --benchmark_decode_tokens=256 --async=false --max_num_tokens=2048 --num_iterations=5 --preferred_device_substr=NVIDIA
+[2026-12-24T20:40:13.0152900+09:00] r00_run1 exit=0 timedOut=False elapsed=27.2 peakMB=1608 engineQos=high 0.108 s after the engine started
+[2026-12-24T20:40:27.4908632+09:00] r01-1-prefill_run1 start: C:\bench\engines\llama-cuda\llama-bench.exe -m C:\models\Qwen3-4B-Q4_0-pure.gguf -p 1024 -n 0 -r 5 -o json -ngl 99 --device CUDA0
+[2026-12-24T20:40:34.3648320+09:00] r01-1-prefill_run1 exit=0 timedOut=False elapsed=3.7 peakMB=2665 engineQos=high 0.067 s after the engine started
+[2026-12-24T20:40:48.7404614+09:00] r01-1-decode_run1 start: C:\bench\engines\llama-cuda\llama-bench.exe -m C:\models\Qwen3-4B-Q4_0-pure.gguf -p 0 -n 256 -d 1024 -r 5 -o json -ngl 99 --device CUDA0
+[2026-12-24T20:41:03.5770840+09:00] r01-1-decode_run1 exit=0 timedOut=False elapsed=11.8 peakMB=2804 engineQos=high 0.067 s after the engine started
+[2026-12-24T20:41:17.9570582+09:00] r02-1-prefill_run1 start: C:\bench\engines\llama-gpu\llama-bench.exe -m C:\models\Qwen3-4B-Q4_0-pure.gguf -p 1024 -n 0 -r 5 -o json -ngl 99 --device Vulkan0
+[2026-12-24T20:41:28.8659579+09:00] r02-1-prefill_run1 exit=0 timedOut=False elapsed=7.8 peakMB=2642 engineQos=high 0.071 s after the engine started
+[2026-12-24T20:41:42.8676531+09:00] r02-1-decode_run1 start: C:\bench\engines\llama-gpu\llama-bench.exe -m C:\models\Qwen3-4B-Q4_0-pure.gguf -p 0 -n 256 -d 1024 -r 5 -o json -ngl 99 --device Vulkan0
+[2026-12-24T20:41:58.8916555+09:00] r02-1-decode_run1 exit=0 timedOut=False elapsed=13 peakMB=2671 engineQos=high 0.072 s after the engine started
+[2026-12-24T20:42:03.9417519+09:00] r02-1-decode_run1 disturbed: 1 SSH connection inside it, other programs at 1.08 of a core before it (kept as disturbed\r02-1-decode_run1-1)
+[2026-12-24T20:42:07.9651448+09:00] r02-1-decode_run1 put off: Windows' search indexer at work
+[2026-12-24T20:42:17.4493921+09:00] r00_run2 start: C:\bench\engines\litert-v0.21.0\litert_lm_advanced_main_windows.exe --backend=gpu --model_path=C:\models\qwen3_4b_mixed_int4.litertlm --benchmark --benchmark_prefill_tokens=1024 --benchmark_decode_tokens=256 --async=false --max_num_tokens=2048 --num_iterations=5 --preferred_device_substr=NVIDIA
+[2026-12-24T20:42:38.3542416+09:00] r00_run2 exit=0 timedOut=False elapsed=17.8 peakMB=567 engineQos=high 0.074 s after the engine started
+[2026-12-24T20:42:52.7563732+09:00] r01-2-prefill_run1 start: C:\bench\engines\llama-cuda\llama-bench.exe -m C:\models\Qwen3-4B-Q4_0-pure.gguf -p 1024 -n 0 -r 5 -o json -ngl 99 --device CUDA0
+[2026-12-24T20:42:59.6420490+09:00] r01-2-prefill_run1 exit=0 timedOut=False elapsed=3.7 peakMB=2665 engineQos=high 0.085 s after the engine started
+[2026-12-24T20:43:14.0032419+09:00] r01-2-decode_run1 start: C:\bench\engines\llama-cuda\llama-bench.exe -m C:\models\Qwen3-4B-Q4_0-pure.gguf -p 0 -n 256 -d 1024 -r 5 -o json -ngl 99 --device CUDA0
+[2026-12-24T20:43:28.8422422+09:00] r01-2-decode_run1 exit=0 timedOut=False elapsed=11.8 peakMB=2803 engineQos=high 0.067 s after the engine started
+[2026-12-24T20:43:43.2653836+09:00] r02-2-prefill_run1 start: C:\bench\engines\llama-gpu\llama-bench.exe -m C:\models\Qwen3-4B-Q4_0-pure.gguf -p 1024 -n 0 -r 5 -o json -ngl 99 --device Vulkan0
+[2026-12-24T20:43:51.5577420+09:00] r02-2-prefill_run1 exit=0 timedOut=False elapsed=5.2 peakMB=2619 engineQos=high 0.058 s after the engine started
+[2026-12-24T20:44:11.4965827+09:00] r02-2-decode_run1 start: C:\bench\engines\llama-gpu\llama-bench.exe -m C:\models\Qwen3-4B-Q4_0-pure.gguf -p 0 -n 256 -d 1024 -r 5 -o json -ngl 99 --device Vulkan0
+[2026-12-24T20:44:26.9853977+09:00] r02-2-decode_run1 exit=0 timedOut=False elapsed=12.4 peakMB=2671 engineQos=high 0.07 s after the engine started
+[2026-12-24T20:44:41.3760425+09:00] r02-3-prefill_run1 start: C:\bench\engines\llama-gpu\llama-bench.exe -m C:\models\Qwen3-4B-Q4_0-pure.gguf -p 1024 -n 0 -r 5 -o json -ngl 99 --device Vulkan0
+[2026-12-24T20:44:50.0633645+09:00] r02-3-prefill_run1 exit=0 timedOut=False elapsed=5.6 peakMB=2619 engineQos=high 0.411 s after the engine started
+[2026-12-24T20:45:04.4564360+09:00] r02-3-decode_run1 start: C:\bench\engines\llama-gpu\llama-bench.exe -m C:\models\Qwen3-4B-Q4_0-pure.gguf -p 0 -n 256 -d 1024 -r 5 -o json -ngl 99 --device Vulkan0
+[2026-12-24T20:45:20.4958111+09:00] r02-3-decode_run1 exit=0 timedOut=False elapsed=13 peakMB=2672 engineQos=high 0.068 s after the engine started
+[2026-12-24T20:45:34.8741479+09:00] r01-3-prefill_run1 start: C:\bench\engines\llama-cuda\llama-bench.exe -m C:\models\Qwen3-4B-Q4_0-pure.gguf -p 1024 -n 0 -r 5 -o json -ngl 99 --device CUDA0
+[2026-12-24T20:45:41.7293360+09:00] r01-3-prefill_run1 exit=0 timedOut=False elapsed=3.7 peakMB=2665 engineQos=high 0.076 s after the engine started
+[2026-12-24T20:45:56.1144475+09:00] r01-3-decode_run1 start: C:\bench\engines\llama-cuda\llama-bench.exe -m C:\models\Qwen3-4B-Q4_0-pure.gguf -p 0 -n 256 -d 1024 -r 5 -o json -ngl 99 --device CUDA0
+[2026-12-24T20:46:10.9443868+09:00] r01-3-decode_run1 exit=0 timedOut=False elapsed=11.8 peakMB=2803 engineQos=high 0.074 s after the engine started
+[2026-12-24T20:46:25.3828206+09:00] r00_run3 start: C:\bench\engines\litert-v0.21.0\litert_lm_advanced_main_windows.exe --backend=gpu --model_path=C:\models\qwen3_4b_mixed_int4.litertlm --benchmark --benchmark_prefill_tokens=1024 --benchmark_decode_tokens=256 --async=false --max_num_tokens=2048 --num_iterations=5 --preferred_device_substr=NVIDIA
+[2026-12-24T20:46:46.6942873+09:00] r00_run3 exit=0 timedOut=False elapsed=18.2 peakMB=568 engineQos=high 0.393 s after the engine started
+[2026-12-24T20:46:51.7612210+09:00] r00_run3 disturbed: the network busy (20.8 MB) inside it, other programs at 0.5 of a core after it (kept as disturbed\r00_run3-1)
+[2026-12-24T20:46:55.8151679+09:00] waiting: the network busy (39.2 MB)
+[2026-12-24T20:47:31.3128594+09:00] waiting: the network busy (2.3 MB)
+[2026-12-24T20:48:12.8918047+09:00] r00_run3 start: C:\bench\engines\litert-v0.21.0\litert_lm_advanced_main_windows.exe --backend=gpu --model_path=C:\models\qwen3_4b_mixed_int4.litertlm --benchmark --benchmark_prefill_tokens=1024 --benchmark_decode_tokens=256 --async=false --max_num_tokens=2048 --num_iterations=5 --preferred_device_substr=NVIDIA
+[2026-12-24T20:48:33.8818066+09:00] r00_run3 exit=0 timedOut=False elapsed=17.9 peakMB=568 engineQos=high 0.082 s after the engine started
+[2026-12-24T20:48:38.9110664+09:00] r00_run3 disturbed: 1 SSH connection inside it (kept as disturbed\r00_run3-2)
+[2026-12-24T20:48:48.3259601+09:00] r00_run3 start: C:\bench\engines\litert-v0.21.0\litert_lm_advanced_main_windows.exe --backend=gpu --model_path=C:\models\qwen3_4b_mixed_int4.litertlm --benchmark --benchmark_prefill_tokens=1024 --benchmark_decode_tokens=256 --async=false --max_num_tokens=2048 --num_iterations=5 --preferred_device_substr=NVIDIA
+[2026-12-24T20:49:09.2429883+09:00] r00_run3 exit=0 timedOut=False elapsed=17.9 peakMB=567 engineQos=high 0.053 s after the engine started
+[2026-12-24T20:49:23.5941475+09:00] r00_run4 start: C:\bench\engines\litert-v0.21.0\litert_lm_advanced_main_windows.exe --backend=gpu --model_path=C:\models\qwen3_4b_mixed_int4.litertlm --benchmark --benchmark_prefill_tokens=1024 --benchmark_decode_tokens=256 --async=false --max_num_tokens=2048 --num_iterations=5 --preferred_device_substr=NVIDIA
+[2026-12-24T20:49:44.5160932+09:00] r00_run4 exit=0 timedOut=False elapsed=17.8 peakMB=567 engineQos=high 0.069 s after the engine started
+[2026-12-24T20:49:58.9318105+09:00] r01-4-prefill_run1 start: C:\bench\engines\llama-cuda\llama-bench.exe -m C:\models\Qwen3-4B-Q4_0-pure.gguf -p 1024 -n 0 -r 5 -o json -ngl 99 --device CUDA0
+[2026-12-24T20:50:05.7796102+09:00] r01-4-prefill_run1 exit=0 timedOut=False elapsed=3.7 peakMB=2665 engineQos=high 0.066 s after the engine started
+[2026-12-24T20:50:20.1510092+09:00] r01-4-decode_run1 start: C:\bench\engines\llama-cuda\llama-bench.exe -m C:\models\Qwen3-4B-Q4_0-pure.gguf -p 0 -n 256 -d 1024 -r 5 -o json -ngl 99 --device CUDA0
+[2026-12-24T20:50:34.9280227+09:00] r01-4-decode_run1 exit=0 timedOut=False elapsed=11.8 peakMB=2803 engineQos=high 0.081 s after the engine started
+[2026-12-24T20:50:39.9401579+09:00] r01-4-decode_run1 disturbed: other programs at 0.56 of a core before it (kept as disturbed\r01-4-decode_run1-1)
+[2026-12-24T20:50:49.3508344+09:00] r01-4-decode_run1 start: C:\bench\engines\llama-cuda\llama-bench.exe -m C:\models\Qwen3-4B-Q4_0-pure.gguf -p 0 -n 256 -d 1024 -r 5 -o json -ngl 99 --device CUDA0
+[2026-12-24T20:51:04.3061171+09:00] r01-4-decode_run1 exit=0 timedOut=False elapsed=11.8 peakMB=2803 engineQos=high 0.069 s after the engine started
+[2026-12-24T20:51:09.3316982+09:00] r01-4-decode_run1 disturbed: other programs at 0.91 of a core before it (kept as disturbed\r01-4-decode_run1-2)
+[2026-12-24T20:51:18.7198980+09:00] r01-4-decode_run1 start: C:\bench\engines\llama-cuda\llama-bench.exe -m C:\models\Qwen3-4B-Q4_0-pure.gguf -p 0 -n 256 -d 1024 -r 5 -o json -ngl 99 --device CUDA0
+[2026-12-24T20:51:33.4739496+09:00] r01-4-decode_run1 exit=0 timedOut=False elapsed=11.7 peakMB=2803 engineQos=high 0.406 s after the engine started
+[2026-12-24T20:51:47.8926063+09:00] r02-4-prefill_run1 start: C:\bench\engines\llama-gpu\llama-bench.exe -m C:\models\Qwen3-4B-Q4_0-pure.gguf -p 1024 -n 0 -r 5 -o json -ngl 99 --device Vulkan0
+[2026-12-24T20:51:56.1302938+09:00] r02-4-prefill_run1 exit=0 timedOut=False elapsed=5.2 peakMB=2619 engineQos=high 0.05 s after the engine started
+[2026-12-24T20:52:01.1532906+09:00] r02-4-prefill_run1 disturbed: 1 SSH connection inside it (kept as disturbed\r02-4-prefill_run1-1)
+[2026-12-24T20:52:10.5476909+09:00] r02-4-prefill_run1 start: C:\bench\engines\llama-gpu\llama-bench.exe -m C:\models\Qwen3-4B-Q4_0-pure.gguf -p 1024 -n 0 -r 5 -o json -ngl 99 --device Vulkan0
+[2026-12-24T20:52:18.8870080+09:00] r02-4-prefill_run1 exit=0 timedOut=False elapsed=5.2 peakMB=2619 engineQos=high 0.077 s after the engine started
+[2026-12-24T20:52:33.2992158+09:00] r02-4-decode_run1 start: C:\bench\engines\llama-gpu\llama-bench.exe -m C:\models\Qwen3-4B-Q4_0-pure.gguf -p 0 -n 256 -d 1024 -r 5 -o json -ngl 99 --device Vulkan0
+[2026-12-24T20:52:49.3430131+09:00] r02-4-decode_run1 exit=0 timedOut=False elapsed=13 peakMB=2671 engineQos=high 0.065 s after the engine started
+[2026-12-24T20:53:03.7618833+09:00] r02-1-decode_run1 start: C:\bench\engines\llama-gpu\llama-bench.exe -m C:\models\Qwen3-4B-Q4_0-pure.gguf -p 0 -n 256 -d 1024 -r 5 -o json -ngl 99 --device Vulkan0
+[2026-12-24T20:53:20.3354362+09:00] r02-1-decode_run1 exit=0 timedOut=False elapsed=13.5 peakMB=2671 engineQos=high 0.079 s after the engine started

@@ -1,0 +1,298 @@
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1798130374.654607    7300 litert_lm_lib.cc:917] Choose backend: cpu
+I0000 00:00:1798130374.655082    7300 litert_lm_lib.cc:1243] executor_settings: backend: CPU
+backend_config:
+kv_increment_size: 16
+prefill_chunk_size: -1
+number_of_threads: 4
+enable_ynnpack: auto
+
+max_tokens: 2048
+activation_data_type: Not set
+max_num_images: 4
+lora_rank: 0
+pad_token_id: -1
+cache_dir: 
+cache_file: Not set
+litert_dispatch_lib_dir: Not set
+litert_compiler_lib_dir: Not set
+model_assets: model_path: C:\models\gemma-4-E4B-it.litertlm
+fake_weights_mode: FAKE_WEIGHTS_NONE
+
+advanced_settings: prefill_batch_sizes: []
+num_output_candidates: 1
+configure_magic_numbers: true
+allow_context_length_expansion: false
+verify_magic_numbers: false
+clear_kv_cache_before_prefill: true
+num_logits_to_print_after_decode: 0
+gpu_madvise_original_shared_tensors: true
+gpu_enable_metal_residency_set: false
+is_benchmark: true
+enable_profiling: false
+preferred_device_substr: 
+num_threads_to_upload: -1
+num_threads_to_compile: -1
+num_steps_of_command_buffer_preparations: -1
+convert_weights_on_gpu: true
+wait_for_weights_conversion_complete_in_benchmark: true
+optimize_shader_compilation: true
+cache_compiled_shaders_only: false
+share_constant_tensors: true
+sampler_handles_input: true
+allow_src_quantized_fc_conv_ops: Not set
+hint_waiting_for_completion: Not set
+gpu_context_low_priority: Not set
+enable_speculative_decoding: false
+disable_delegate_clustering: false
+hint_kernel_batch_size: Not set
+error_on_invalid_sampled_token_id: false
+mtp_gating_config: Not set
+
+speculative_decoding_config: SpeculativeDecodingConfig{mode: Not set, lenience: Not set}
+
+I0000 00:00:1798130374.656179    7300 litert_lm_lib.cc:1250] vision_executor_settings: not set
+I0000 00:00:1798130374.656211    7300 litert_lm_lib.cc:1256] audio_executor_settings: not set
+I0000 00:00:1798130374.656245    7300 litert_lm_lib.cc:1281] Creating engine
+W0000 00:00:1798130374.659058    8884 litert_lm_loader.cc:438] Section not found: SP_Tokenizer (tf_lite_prefill_decode)
+W0000 00:00:1798130374.719192    7300 magic_number_configs_helper.cc:420] Too many prefill batch sizes=1 for magic numbers of prefill lengths=0. 1 small prefill batch sizes won't be used.
+INFO: [external/litert/litert/core/environment.cc:36] Creating LiteRT environment with options
+INFO: [external/litert/litert/runtime/accelerator_registry.cc:54] RegisterAccelerator: ptr=000001F3527A7B90, name=CpuAccelerator
+INFO: [external/litert/litert/runtime/accelerators/cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+W0000 00:00:1798130374.719360    7300 litert_lm_loader.cc:438] Section not found: ExecutorMetadataProto
+INFO: [external/litert/litert/runtime/magic_number_utils.cc:105] Loaded: num_subgraphs=1566, num_signatures=4
+INFO: [external/litert/litert/runtime/magic_number_utils.cc:113]   signature=decode, subgraph_index=0, num_tensors=3015, num_inputs=53, num_outputs=50, num_ops=2219
+INFO: [external/litert/litert/runtime/magic_number_utils.cc:113]   signature=verify, subgraph_index=1, num_tensors=3063, num_inputs=53, num_outputs=50, num_ops=2266
+INFO: [external/litert/litert/runtime/magic_number_utils.cc:113]   signature=prefill_1024, subgraph_index=2, num_tensors=1918, num_inputs=53, num_outputs=48, num_ops=1389
+INFO: [external/litert/litert/runtime/magic_number_utils.cc:113]   signature=prefill_128, subgraph_index=3, num_tensors=1918, num_inputs=53, num_outputs=48, num_ops=1389
+INFO: [external/litert/litert/runtime/magic_number_utils.cc:117] Magic number configs: num_configs=1
+INFO: [external/litert/litert/runtime/magic_number_utils.cc:124]   config[0]: magic_number=32003, target_number=2048, signature_prefix=null
+INFO: [external/litert/litert/runtime/magic_number_utils.cc:850] 577 tensors of signature decode have been updated for magic numbers
+INFO: [external/litert/litert/runtime/magic_number_utils.cc:850] 581 tensors of signature verify have been updated for magic numbers
+INFO: [external/litert/litert/runtime/magic_number_utils.cc:850] 445 tensors of signature prefill_1024 have been updated for magic numbers
+INFO: [external/litert/litert/runtime/magic_number_utils.cc:850] 426 tensors of signature prefill_128 have been updated for magic numbers
+INFO: [external/litert/litert/runtime/compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+W0000 00:00:1798130374.846672    7300 litert_lm_loader.cc:438] Section not found: ExecutorMetadataProto
+INFO: [external/litert/litert/runtime/magic_number_utils.cc:105] Loaded: num_subgraphs=1, num_signatures=1
+INFO: [external/litert/litert/runtime/magic_number_utils.cc:113]   signature=embedder, subgraph_index=0, num_tensors=16, num_inputs=1, num_outputs=1, num_ops=8
+INFO: [external/litert/litert/runtime/magic_number_utils.cc:117] Magic number configs: num_configs=1
+INFO: [external/litert/litert/runtime/magic_number_utils.cc:124]   config[0]: magic_number=32003, target_number=2048, signature_prefix=null
+INFO: [external/litert/litert/runtime/compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: [external/litert/litert/runtime/magic_number_utils.cc:105] Loaded: num_subgraphs=1, num_signatures=1
+INFO: [external/litert/litert/runtime/magic_number_utils.cc:113]   signature=eoi, subgraph_index=0, num_tensors=1, num_inputs=0, num_outputs=1, num_ops=0
+INFO: [external/litert/litert/runtime/magic_number_utils.cc:117] Magic number configs: num_configs=1
+INFO: [external/litert/litert/runtime/magic_number_utils.cc:124]   config[0]: magic_number=32003, target_number=2048, signature_prefix=null
+INFO: [external/litert/litert/runtime/compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: [external/litert/litert/runtime/compiled_model.cc:2783] Tracked constant output tensor eoi_embedding with locked address
+INFO: [external/litert/litert/runtime/magic_number_utils.cc:105] Loaded: num_subgraphs=1, num_signatures=1
+INFO: [external/litert/litert/runtime/magic_number_utils.cc:113]   signature=eoa, subgraph_index=0, num_tensors=1, num_inputs=0, num_outputs=1, num_ops=0
+INFO: [external/litert/litert/runtime/magic_number_utils.cc:117] Magic number configs: num_configs=1
+INFO: [external/litert/litert/runtime/magic_number_utils.cc:124]   config[0]: magic_number=32003, target_number=2048, signature_prefix=null
+INFO: [external/litert/litert/runtime/compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: [external/litert/litert/runtime/compiled_model.cc:2783] Tracked constant output tensor eoa_embedding with locked address
+INFO: [external/litert/litert/runtime/magic_number_utils.cc:105] Loaded: num_subgraphs=1, num_signatures=1
+INFO: [external/litert/litert/runtime/magic_number_utils.cc:113]   signature=per_layer_embedder, subgraph_index=0, num_tensors=97, num_inputs=1, num_outputs=1, num_ops=49
+INFO: [external/litert/litert/runtime/magic_number_utils.cc:117] Magic number configs: num_configs=1
+INFO: [external/litert/litert/runtime/magic_number_utils.cc:124]   config[0]: magic_number=32003, target_number=2048, signature_prefix=null
+INFO: [external/litert/litert/runtime/compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+INFO: [external/litert/litert/core/environment.cc:36] Creating LiteRT environment with options
+WARNING: [external/litert/litert/runtime/accelerators/npu_registry.cc:34] NPU accelerator could not be loaded and registered: kLiteRtStatusErrorNotFound.
+INFO: [external/litert/litert/runtime/accelerator_registry.cc:54] RegisterAccelerator: ptr=000001F3017CBD60, name=GPU WebGPU
+INFO: [external/litert/litert/runtime/accelerators/gpu_registry.cc:121] Statically linked GPU accelerator registered.
+INFO: [external/litert/litert/runtime/accelerator_registry.cc:54] RegisterAccelerator: ptr=000001F3594C8DF0, name=CpuAccelerator
+INFO: [external/litert/litert/runtime/accelerators/cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+I0000 00:00:1798130374.919676    7300 litert_lm_lib.cc:1595] Creating conversation
+W0000 00:00:1798130374.920480    7300 mel_filterbank.cc:163] Missing 10 bands  starting at 0 in mel-frequency design. Perhaps too many channels or not enough frequency resolution in spectrum. (fft_length: 257 sample_rate: 16000 mel_channel_count: 128 lower_frequency_limit: 0 upper_frequency_limit: 8000
+I0000 00:00:1798130374.920533    7300 litert_lm_lib.cc:1612] Running single-turn conversation
+I0000 00:00:1798130376.196591    7300 llm_litert_compiled_model_executor.cc:2314] Sampler handles decode input: false (can_handle_input=false, decode_takes_tokens=false, speculative_decoding_off=true, local_mask_ok=true)
+In the simplest terms, **on-device AI** means that an artificial intelligence program or "smart feature" runs directly **on your device** (like your smartphone, laptop, or smart speaker) instead of sending data off to a big company's distant server.
+
+To understand it better, let's look at the difference between the **"Old Way"** and the **"New Way"**:
+
+### 🚗 The Old Way (Cloud AI)
+
+Imagine you want your phone to translate a foreign word.
+*   **What happens:** Your phone has to grab your question, send it over the internet to Google
+I0000 00:00:1798130383.314100    7300 litert_lm_lib.cc:261] Captured model output: In the simplest terms, **on-device AI** means that an artificial intelligence program or "smart feature" runs directly **on your device** (like your smartphone, laptop, or smart speaker) instead of sending data off to a big company's distant server.
+
+To understand it better, let's look at the difference between the **"Old Way"** and the **"New Way"**:
+
+### 🚗 The Old Way (Cloud AI)
+
+Imagine you want your phone to translate a foreign word.
+*   **What happens:** Your phone has to grab your question, send it over the internet to Google
+
+I0000 00:00:1798130383.314192    7300 litert_lm_lib.cc:582] BenchmarkInfo:
+  Init Phases (7):
+    - Init Conversation: 0.11 ms
+    - Init Executor: 260.85 ms
+    - Init LLM metadata: 0.12 ms
+    - Init Model assets: 2.10 ms
+    - Init Tokenizer: 85.42 ms
+    - Init Total: 263.37 ms
+--------------------------------------------------
+  Time to first token: 1.12 s
+  Init to first token: 1.54 s
+--------------------------------------------------
+  Prefill Turns (Total 1 turns):
+    Prefill Turn 1: Processed 20 tokens in 1.0630903s duration.
+      Prefill Speed: 18.81 tokens/sec.
+--------------------------------------------------
+  Decode Turns (Total 1 turns):
+    Decode Turn 1: Processed 128 tokens in 7.32971s duration.
+      Decode Speed: 17.46 tokens/sec.
+--------------------------------------------------
+  TextToTokenIds Turns (Total 0 turns):
+    No text to token ids turns recorded.
+--------------------------------------------------
+I0000 00:00:1798130383.314325    7300 litert_lm_lib.cc:1595] Creating conversation
+W0000 00:00:1798130383.314851    7300 mel_filterbank.cc:163] Missing 10 bands  starting at 0 in mel-frequency design. Perhaps too many channels or not enough frequency resolution in spectrum. (fft_length: 257 sample_rate: 16000 mel_channel_count: 128 lower_frequency_limit: 0 upper_frequency_limit: 8000
+I0000 00:00:1798130383.314876    7300 litert_lm_lib.cc:1612] Running single-turn conversation
+In the simplest terms, **on-device AI** means that an artificial intelligence program or "smart feature" runs directly **on your device** (like your smartphone, laptop, or smart speaker) instead of sending data off to a big company's distant server.
+
+To understand it better, let's look at the difference between the **"Old Way"** and the **"New Way"**:
+
+### 🚗 The Old Way (Cloud AI)
+
+Imagine you want your phone to translate a foreign word.
+*   **What happens:** Your phone has to grab your question, send it over the internet to Google
+I0000 00:00:1798130391.278059    7300 litert_lm_lib.cc:261] Captured model output: In the simplest terms, **on-device AI** means that an artificial intelligence program or "smart feature" runs directly **on your device** (like your smartphone, laptop, or smart speaker) instead of sending data off to a big company's distant server.
+
+To understand it better, let's look at the difference between the **"Old Way"** and the **"New Way"**:
+
+### 🚗 The Old Way (Cloud AI)
+
+Imagine you want your phone to translate a foreign word.
+*   **What happens:** Your phone has to grab your question, send it over the internet to Google
+
+I0000 00:00:1798130391.278165    7300 litert_lm_lib.cc:582] BenchmarkInfo:
+  Init Phases (7):
+    - Init Conversation: 0.05 ms
+    - Init Executor: 260.85 ms
+    - Init LLM metadata: 0.12 ms
+    - Init Model assets: 2.10 ms
+    - Init Tokenizer: 85.42 ms
+    - Init Total: 263.37 ms
+--------------------------------------------------
+  Time to first token: 0.94 s
+  Init to first token: 9.60 s
+--------------------------------------------------
+  Prefill Turns (Total 1 turns):
+    Prefill Turn 1: Processed 20 tokens in 881.0193ms duration.
+      Prefill Speed: 22.70 tokens/sec.
+--------------------------------------------------
+  Decode Turns (Total 1 turns):
+    Decode Turn 1: Processed 128 tokens in 7.0815709s duration.
+      Decode Speed: 18.08 tokens/sec.
+--------------------------------------------------
+  TextToTokenIds Turns (Total 0 turns):
+    No text to token ids turns recorded.
+--------------------------------------------------
+I0000 00:00:1798130391.278292    7300 litert_lm_lib.cc:1595] Creating conversation
+W0000 00:00:1798130391.278820    7300 mel_filterbank.cc:163] Missing 10 bands  starting at 0 in mel-frequency design. Perhaps too many channels or not enough frequency resolution in spectrum. (fft_length: 257 sample_rate: 16000 mel_channel_count: 128 lower_frequency_limit: 0 upper_frequency_limit: 8000
+I0000 00:00:1798130391.278846    7300 litert_lm_lib.cc:1612] Running single-turn conversation
+In the simplest terms, **on-device AI** means that an artificial intelligence program or "smart feature" runs directly **on your device** (like your smartphone, laptop, or smart speaker) instead of sending data off to a big company's distant server.
+
+To understand it better, let's look at the difference between the **"Old Way"** and the **"New Way"**:
+
+### 🚗 The Old Way (Cloud AI)
+
+Imagine you want your phone to translate a foreign word.
+*   **What happens:** Your phone has to grab your question, send it over the internet to Google
+I0000 00:00:1798130399.282437    7300 litert_lm_lib.cc:261] Captured model output: In the simplest terms, **on-device AI** means that an artificial intelligence program or "smart feature" runs directly **on your device** (like your smartphone, laptop, or smart speaker) instead of sending data off to a big company's distant server.
+
+To understand it better, let's look at the difference between the **"Old Way"** and the **"New Way"**:
+
+### 🚗 The Old Way (Cloud AI)
+
+Imagine you want your phone to translate a foreign word.
+*   **What happens:** Your phone has to grab your question, send it over the internet to Google
+
+I0000 00:00:1798130399.282527    7300 litert_lm_lib.cc:582] BenchmarkInfo:
+  Init Phases (7):
+    - Init Conversation: 0.05 ms
+    - Init Executor: 260.85 ms
+    - Init LLM metadata: 0.12 ms
+    - Init Model assets: 2.10 ms
+    - Init Tokenizer: 85.42 ms
+    - Init Total: 263.37 ms
+--------------------------------------------------
+  Time to first token: 0.94 s
+  Init to first token: 17.56 s
+--------------------------------------------------
+  Prefill Turns (Total 1 turns):
+    Prefill Turn 1: Processed 20 tokens in 887.871ms duration.
+      Prefill Speed: 22.53 tokens/sec.
+--------------------------------------------------
+  Decode Turns (Total 1 turns):
+    Decode Turn 1: Processed 128 tokens in 7.1151884s duration.
+      Decode Speed: 17.99 tokens/sec.
+--------------------------------------------------
+  TextToTokenIds Turns (Total 0 turns):
+    No text to token ids turns recorded.
+--------------------------------------------------
+I0000 00:00:1798130399.282690    7300 litert_lm_lib.cc:1595] Creating conversation
+W0000 00:00:1798130399.283419    7300 mel_filterbank.cc:163] Missing 10 bands  starting at 0 in mel-frequency design. Perhaps too many channels or not enough frequency resolution in spectrum. (fft_length: 257 sample_rate: 16000 mel_channel_count: 128 lower_frequency_limit: 0 upper_frequency_limit: 8000
+I0000 00:00:1798130399.283456    7300 litert_lm_lib.cc:1612] Running single-turn conversation
+In the simplest terms, **on-device AI** means that an artificial intelligence program or "smart feature" runs directly **on your device** (like your smartphone, laptop, or smart speaker) instead of sending data off to a big company's distant server.
+
+To understand it better, let's look at the difference between the **"Old Way"** and the **"New Way"**:
+
+### 🚗 The Old Way (Cloud AI)
+
+Imagine you want your phone to translate a foreign word.
+*   **What happens:** Your phone has to grab your question, send it over the internet to Google
+I0000 00:00:1798130407.302375    7300 litert_lm_lib.cc:261] Captured model output: In the simplest terms, **on-device AI** means that an artificial intelligence program or "smart feature" runs directly **on your device** (like your smartphone, laptop, or smart speaker) instead of sending data off to a big company's distant server.
+
+To understand it better, let's look at the difference between the **"Old Way"** and the **"New Way"**:
+
+### 🚗 The Old Way (Cloud AI)
+
+Imagine you want your phone to translate a foreign word.
+*   **What happens:** Your phone has to grab your question, send it over the internet to Google
+
+I0000 00:00:1798130407.302457    7300 litert_lm_lib.cc:582] BenchmarkInfo:
+  Init Phases (7):
+    - Init Conversation: 0.07 ms
+    - Init Executor: 260.85 ms
+    - Init LLM metadata: 0.12 ms
+    - Init Model assets: 2.10 ms
+    - Init Tokenizer: 85.42 ms
+    - Init Total: 263.37 ms
+--------------------------------------------------
+  Time to first token: 0.94 s
+  Init to first token: 25.57 s
+--------------------------------------------------
+  Prefill Turns (Total 1 turns):
+    Prefill Turn 1: Processed 20 tokens in 881.9217ms duration.
+      Prefill Speed: 22.68 tokens/sec.
+--------------------------------------------------
+  Decode Turns (Total 1 turns):
+    Decode Turn 1: Processed 128 tokens in 7.1361375s duration.
+      Decode Speed: 17.94 tokens/sec.
+--------------------------------------------------
+  TextToTokenIds Turns (Total 0 turns):
+    No text to token ids turns recorded.
+--------------------------------------------------
+I0000 00:00:1798130407.302619    7300 litert_lm_lib.cc:835] Aggregated BenchmarkInfo (median of 4 iterations):
+  Init Phases (7):
+    - Init Conversation: 0.06 ms
+    - Init Executor: 260.85 ms
+    - Init LLM metadata: 0.12 ms
+    - Init Model assets: 2.10 ms
+    - Init Session: 0.02 ms
+    - Init Tokenizer: 85.42 ms
+    - Init Total: 263.37 ms
+--------------------------------------------------
+  Time to first token: 0.94 s
+  Init to first token: 13.58 s
+--------------------------------------------------
+    Prefill Turn 1:
+      Prefill Speed: 22.60 tokens/sec.
+    Decode Turn 1:
+      Decode Speed: 17.96 tokens/sec.
+--------------------------------------------------
+INFO: [external/litert/litert/runtime/accelerator_registry.cc:43] DestroyAccelerator: ptr=000001F3527A7B90, name=CpuAccelerator
+INFO: [external/litert/litert/runtime/accelerator_registry.cc:43] DestroyAccelerator: ptr=000001F3017CBD60, name=GPU WebGPU
+INFO: [external/litert/litert/runtime/accelerator_registry.cc:43] DestroyAccelerator: ptr=000001F3594C8DF0, name=CpuAccelerator

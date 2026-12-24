@@ -1,0 +1,6 @@
+windows litert-lm litert-community/Qwen3-1.7B native-benchmark-1024x256 backend=cpu regime=warm runs=4 file=Qwen3_1.7B.litertlm context-tokens=2048 engine=package
+windows litert-lm litert-community/Qwen3-1.7B native-benchmark-1024x256 backend=cpu regime=warm runs=4 file=Qwen3_1.7B.litertlm context-tokens=2048
+windows llama.cpp unsloth/Qwen3-1.7B-GGUF native-benchmark-1024x256 runs=3 file=Qwen3-1.7B-Q4_K_M.gguf
+windows litert-lm litert-community/Qwen3-1.7B short-chat backend=cpu runs=4 file=Qwen3_1.7B.litertlm context-tokens=2048 engine=package
+windows litert-lm litert-community/Qwen3-1.7B short-chat backend=cpu runs=4 file=Qwen3_1.7B.litertlm context-tokens=2048
+windows llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B short-chat runs=3 file=Qwen3-1.7B-Q4_0-pure.gguf context-tokens=2048

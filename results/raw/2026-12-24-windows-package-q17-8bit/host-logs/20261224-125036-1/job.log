@@ -1,0 +1,54 @@
+[2026-12-24T12:50:43.2614417+09:00] job pkg-q17-q40: 21 launches
+[2026-12-24T12:50:43.2813271+09:00] no run starts at or after 2026-12-24T05:04:00Z (-StopAt)
+[2026-12-24T12:50:43.2813271+09:00] GPU reads while a GPU run's engine runs: none (-GpuSampleSeconds 0)
+[2026-12-24T12:50:43.4990558+09:00] engine QoS: High QoS on every run's engine process (-EngineQos on)
+[2026-12-24T12:50:58.9959431+09:00] Processor Information counters loaded in 5249 ms (the job's first read)
+[2026-12-24T12:51:09.1406762+09:00] r00_run1 start: C:\bench\engines\google-0.21.0\py\python.exe C:\bench\engines\google-0.21.0\py\..\litertlm_package_windows.py --model C:\models\Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm --backend=cpu --threads=default --context 2048 --passes 4 --prefill 1024 --decode 256
+[2026-12-24T12:53:00.7293637+09:00] r00_run1 exit=0 timedOut=False elapsed=106.9 peakMB=4370 engineQos=high 0.105 s after the engine started
+[2026-12-24T12:53:19.4637869+09:00] r01_run1 start: C:\bench\engines\google-0.21.0\py\python.exe C:\bench\engines\google-0.21.0\py\..\litertlm_package_windows.py --model C:\models\Qwen3_1.7B.litertlm --backend=cpu --threads=default --context 2048 --passes 4 --prefill 1024 --decode 256
+[2026-12-24T12:54:16.4841902+09:00] r01_run1 exit=0 timedOut=False elapsed=52.5 peakMB=4598 engineQos=high 0.055 s after the engine started
+[2026-12-24T12:54:28.9289393+09:00] r02-1-prefill_run1 start: C:\bench\engines\llama-cpu\llama-bench.exe -m C:\models\Qwen3-1.7B-Q4_0-pure.gguf -p 1024 -n 0 -r 4 -o json
+[2026-12-24T12:54:49.8551387+09:00] r02-1-prefill_run1 exit=0 timedOut=False elapsed=16.4 peakMB=2106 engineQos=high 0.063 s after the engine started
+[2026-12-24T12:55:02.2469348+09:00] r02-1-decode_run1 start: C:\bench\engines\llama-cpu\llama-bench.exe -m C:\models\Qwen3-1.7B-Q4_0-pure.gguf -p 0 -n 256 -d 1024 -r 4 -o json
+[2026-12-24T12:55:31.4096478+09:00] r02-1-decode_run1 exit=0 timedOut=False elapsed=24.6 peakMB=2237 engineQos=high 0.044 s after the engine started
+[2026-12-24T12:55:43.8037963+09:00] r02-2-prefill_run1 start: C:\bench\engines\llama-cpu\llama-bench.exe -m C:\models\Qwen3-1.7B-Q4_0-pure.gguf -p 1024 -n 0 -r 4 -o json
+[2026-12-24T12:56:04.1113085+09:00] r02-2-prefill_run1 exit=0 timedOut=False elapsed=15.8 peakMB=2106 engineQos=high 0.056 s after the engine started
+[2026-12-24T12:56:16.5376294+09:00] r02-2-decode_run1 start: C:\bench\engines\llama-cpu\llama-bench.exe -m C:\models\Qwen3-1.7B-Q4_0-pure.gguf -p 0 -n 256 -d 1024 -r 4 -o json
+[2026-12-24T12:56:44.9760182+09:00] r02-2-decode_run1 exit=0 timedOut=False elapsed=23.9 peakMB=2236 engineQos=high 0.07 s after the engine started
+[2026-12-24T12:56:57.3547515+09:00] r01_run2 start: C:\bench\engines\google-0.21.0\py\python.exe C:\bench\engines\google-0.21.0\py\..\litertlm_package_windows.py --model C:\models\Qwen3_1.7B.litertlm --backend=cpu --threads=default --context 2048 --passes 4 --prefill 1024 --decode 256
+[2026-12-24T12:57:49.8074787+09:00] r01_run2 exit=0 timedOut=False elapsed=47.9 peakMB=4259 engineQos=high 0.052 s after the engine started
+[2026-12-24T12:58:02.2046701+09:00] r00_run2 start: C:\bench\engines\google-0.21.0\py\python.exe C:\bench\engines\google-0.21.0\py\..\litertlm_package_windows.py --model C:\models\Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm --backend=cpu --threads=default --context 2048 --passes 4 --prefill 1024 --decode 256
+[2026-12-24T12:59:51.7209110+09:00] r00_run2 exit=0 timedOut=False elapsed=105 peakMB=4370 engineQos=high 0.061 s after the engine started
+[2026-12-24T13:00:04.8845516+09:00] r00_run3 start: C:\bench\engines\google-0.21.0\py\python.exe C:\bench\engines\google-0.21.0\py\..\litertlm_package_windows.py --model C:\models\Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm --backend=cpu --threads=default --context 2048 --passes 4 --prefill 1024 --decode 256
+[2026-12-24T13:01:55.4916667+09:00] r00_run3 exit=0 timedOut=False elapsed=106 peakMB=4370 engineQos=high 0.402 s after the engine started
+[2026-12-24T13:02:08.6222460+09:00] r01_run3 start: C:\bench\engines\google-0.21.0\py\python.exe C:\bench\engines\google-0.21.0\py\..\litertlm_package_windows.py --model C:\models\Qwen3_1.7B.litertlm --backend=cpu --threads=default --context 2048 --passes 4 --prefill 1024 --decode 256
+[2026-12-24T13:02:59.5958260+09:00] r01_run3 exit=0 timedOut=False elapsed=46.4 peakMB=4050 engineQos=high 0.415 s after the engine started
+[2026-12-24T13:03:12.0061570+09:00] r02-3-prefill_run1 start: C:\bench\engines\llama-cpu\llama-bench.exe -m C:\models\Qwen3-1.7B-Q4_0-pure.gguf -p 1024 -n 0 -r 4 -o json
+[2026-12-24T13:03:32.3285977+09:00] r02-3-prefill_run1 exit=0 timedOut=False elapsed=15.8 peakMB=2106 engineQos=high 0.069 s after the engine started
+[2026-12-24T13:03:44.7019043+09:00] r02-3-decode_run1 start: C:\bench\engines\llama-cpu\llama-bench.exe -m C:\models\Qwen3-1.7B-Q4_0-pure.gguf -p 0 -n 256 -d 1024 -r 4 -o json
+[2026-12-24T13:04:14.2168754+09:00] r02-3-decode_run1 exit=0 timedOut=False elapsed=25 peakMB=2237 engineQos=high 0.056 s after the engine started
+[2026-12-24T13:04:26.6359715+09:00] r03_run1 start: C:\bench\engines\google-0.21.0\py\python.exe C:\bench\engines\google-0.21.0\py\..\litertlm_package_windows.py --model C:\models\Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm --backend=cpu --threads=default --context 2048 --passes 4 --chat C:\bench\jobs\pkg-20261224-125036-q17-q40\job\prompts\short-chat.txt --max-output 128
+[2026-12-24T13:05:16.2480296+09:00] r03_run1 exit=0 timedOut=False elapsed=45.1 peakMB=3979 engineQos=high 0.079 s after the engine started
+[2026-12-24T13:05:21.2843535+09:00] r03_run1 disturbed: other programs at 0.57 of a core before it (kept as disturbed\r03_run1-1)
+[2026-12-24T13:05:25.3197241+09:00] r03_run1 put off: Windows' search indexer at work
+[2026-12-24T13:05:32.7398989+09:00] r04_run1 start: C:\bench\engines\google-0.21.0\py\python.exe C:\bench\engines\google-0.21.0\py\..\litertlm_package_windows.py --model C:\models\Qwen3_1.7B.litertlm --backend=cpu --threads=default --context 2048 --passes 4 --chat C:\bench\jobs\pkg-20261224-125036-q17-q40\job\prompts\short-chat.txt --max-output 128
+[2026-12-24T13:05:56.7543480+09:00] r04_run1 exit=0 timedOut=False elapsed=19.5 peakMB=3946 engineQos=high 0.061 s after the engine started
+[2026-12-24T13:06:01.7918630+09:00] r04_run1 disturbed: other programs at 0.5 of a core before it (kept as disturbed\r04_run1-1)
+[2026-12-24T13:06:09.1837687+09:00] r04_run1 start: C:\bench\engines\google-0.21.0\py\python.exe C:\bench\engines\google-0.21.0\py\..\litertlm_package_windows.py --model C:\models\Qwen3_1.7B.litertlm --backend=cpu --threads=default --context 2048 --passes 4 --chat C:\bench\jobs\pkg-20261224-125036-q17-q40\job\prompts\short-chat.txt --max-output 128
+[2026-12-24T13:06:33.2080870+09:00] r04_run1 exit=0 timedOut=False elapsed=19.5 peakMB=3945 engineQos=high 0.057 s after the engine started
+[2026-12-24T13:06:45.6280549+09:00] r05_run1 start: C:\bench\engines\llama-cpu\llama-server.exe -m C:\models\Qwen3-1.7B-Q4_0-pure.gguf -c 2048 -n 128 --temp 0 --top-p 1 -np 1 --no-cache-prompt --cache-ram 0 --ctx-checkpoints 0 --no-context-shift --host localhost --port 0
+[2026-12-24T13:07:00.4355020+09:00] r05_run1 exit=1 timedOut=False elapsed=10.1 peakMB=2158 engineQos=high 0.064 s after the engine started
+[2026-12-24T13:07:12.8003391+09:00] r05_run2 start: C:\bench\engines\llama-cpu\llama-server.exe -m C:\models\Qwen3-1.7B-Q4_0-pure.gguf -c 2048 -n 128 --temp 0 --top-p 1 -np 1 --no-cache-prompt --cache-ram 0 --ctx-checkpoints 0 --no-context-shift --host localhost --port 0
+[2026-12-24T13:07:28.0048173+09:00] r05_run2 exit=1 timedOut=False elapsed=10.7 peakMB=2157 engineQos=high 0.068 s after the engine started
+[2026-12-24T13:07:40.3865864+09:00] r04_run2 start: C:\bench\engines\google-0.21.0\py\python.exe C:\bench\engines\google-0.21.0\py\..\litertlm_package_windows.py --model C:\models\Qwen3_1.7B.litertlm --backend=cpu --threads=default --context 2048 --passes 4 --chat C:\bench\jobs\pkg-20261224-125036-q17-q40\job\prompts\short-chat.txt --max-output 128
+[2026-12-24T13:08:04.3951710+09:00] r04_run2 exit=0 timedOut=False elapsed=19.5 peakMB=3945 engineQos=high 0.079 s after the engine started
+[2026-12-24T13:08:16.8068686+09:00] r03_run2 start: C:\bench\engines\google-0.21.0\py\python.exe C:\bench\engines\google-0.21.0\py\..\litertlm_package_windows.py --model C:\models\Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm --backend=cpu --threads=default --context 2048 --passes 4 --chat C:\bench\jobs\pkg-20261224-125036-q17-q40\job\prompts\short-chat.txt --max-output 128
+[2026-12-24T13:09:06.3295088+09:00] r03_run2 exit=0 timedOut=False elapsed=45 peakMB=3980 engineQos=high 0.064 s after the engine started
+[2026-12-24T13:09:24.3041398+09:00] r03_run3 start: C:\bench\engines\google-0.21.0\py\python.exe C:\bench\engines\google-0.21.0\py\..\litertlm_package_windows.py --model C:\models\Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm --backend=cpu --threads=default --context 2048 --passes 4 --chat C:\bench\jobs\pkg-20261224-125036-q17-q40\job\prompts\short-chat.txt --max-output 128
+[2026-12-24T13:10:14.2326139+09:00] r03_run3 exit=0 timedOut=False elapsed=45.4 peakMB=3978 engineQos=high 0.061 s after the engine started
+[2026-12-24T13:10:26.6755084+09:00] r04_run3 start: C:\bench\engines\google-0.21.0\py\python.exe C:\bench\engines\google-0.21.0\py\..\litertlm_package_windows.py --model C:\models\Qwen3_1.7B.litertlm --backend=cpu --threads=default --context 2048 --passes 4 --chat C:\bench\jobs\pkg-20261224-125036-q17-q40\job\prompts\short-chat.txt --max-output 128
+[2026-12-24T13:10:50.5263483+09:00] r04_run3 exit=0 timedOut=False elapsed=19.4 peakMB=3946 engineQos=high 0.398 s after the engine started
+[2026-12-24T13:11:02.9281890+09:00] r05_run3 start: C:\bench\engines\llama-cpu\llama-server.exe -m C:\models\Qwen3-1.7B-Q4_0-pure.gguf -c 2048 -n 128 --temp 0 --top-p 1 -np 1 --no-cache-prompt --cache-ram 0 --ctx-checkpoints 0 --no-context-shift --host localhost --port 0
+[2026-12-24T13:11:17.6684899+09:00] r05_run3 exit=1 timedOut=False elapsed=10.2 peakMB=2158 engineQos=high 0.076 s after the engine started
+[2026-12-24T13:11:30.0790342+09:00] r03_run1 start: C:\bench\engines\google-0.21.0\py\python.exe C:\bench\engines\google-0.21.0\py\..\litertlm_package_windows.py --model C:\models\Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm --backend=cpu --threads=default --context 2048 --passes 4 --chat C:\bench\jobs\pkg-20261224-125036-q17-q40\job\prompts\short-chat.txt --max-output 128
+[2026-12-24T13:12:21.0836137+09:00] r03_run1 exit=0 timedOut=False elapsed=46.4 peakMB=3979 engineQos=high 0.069 s after the engine started

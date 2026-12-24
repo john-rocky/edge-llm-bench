@@ -1,0 +1,60 @@
+C:\bench\engines\google-0.21.0\py\..\cache-litertlm_package_windows.py:11: SyntaxWarning: invalid escape sequence '\<'
+  its own beside this file (cache\<model file>), so that no other program's cache is touched; the first launch of a file writes it.
+LITERTLM_PACKAGE {"wheel": [{"name": "litert_lm_api-0.21.0-py3-none-win_amd64.whl", "sha256": "61cb47b03af6fb0627dd3e426aa3d98577ef35c33ed2a82d4d212014d3c73dde"}], "library": {"name": "litert-lm.dll", "sha256": "303336effbb8e427dd385a1b0ff1f41700138e87213d7274964d7dde569a1877"}, "python": "3.13.17", "model": "Qwen3_1.7B.litertlm", "backend": "cpu", "threads": "default", "ynnpack": "auto", "context": 2048, "passes": 4, "prefill": null, "decode": null, "chat": "short-chat.txt", "weight_cache": "none", "cache_before": []}
+WARNING: Logging before InitGoogle() is written to STDERR
+W0000 00:00:1798128070.593837   25284 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1798128070.593919   25284 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1798128070.593927   25284 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1798128070.593932   25284 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+W0000 00:00:1798128070.594435   21604 litert_lm_loader.cc:438] Section not found: SP_Tokenizer (tf_lite_prefill_decode)
+W0000 00:00:1798128070.594459   21604 litert_lm_loader.cc:438] Section not found: SP_Tokenizer
+W0000 00:00:1798128070.594466   21604 litert_lm_loader.cc:438] Section not found: HF_Tokenizer_Zlib (tf_lite_prefill_decode)
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=00000172962FB840, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=00000172962FB360, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+INFO: [magic_number_utils.cc:105] Loaded: num_subgraphs=510, num_signatures=3
+INFO: [magic_number_utils.cc:113]   signature=prefill_128, subgraph_index=0, num_tensors=820, num_inputs=60, num_outputs=57, num_ops=436
+INFO: [magic_number_utils.cc:113]   signature=prefill_1024, subgraph_index=1, num_tensors=820, num_inputs=60, num_outputs=57, num_ops=436
+INFO: [magic_number_utils.cc:113]   signature=decode, subgraph_index=2, num_tensors=787, num_inputs=60, num_outputs=57, num_ops=406
+INFO: [magic_number_utils.cc:117] Magic number configs: num_configs=1
+INFO: [magic_number_utils.cc:124]   config[0]: magic_number=32771, target_number=2048, signature_prefix=null
+INFO: [magic_number_utils.cc:850] 534 tensors of signature prefill_128 have been updated for magic numbers
+INFO: [magic_number_utils.cc:850] 534 tensors of signature prefill_1024 have been updated for magic numbers
+INFO: [magic_number_utils.cc:850] 534 tensors of signature decode have been updated for magic numbers
+INFO: [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+VERBOSE: Replacing 2205 out of 2262 node(s) with delegate (YNNPackDelegate) node, yielding 59 partitions for subgraph 0 (prefill_128).
+VERBOSE: Replacing 2205 out of 2262 node(s) with delegate (YNNPackDelegate) node, yielding 59 partitions for subgraph 1 (prefill_1024).
+VERBOSE: Replacing 2034 out of 2091 node(s) with delegate (YNNPackDelegate) node, yielding 59 partitions for subgraph 2 (decode).
+INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+INFO: [environment.cc:36] Creating LiteRT environment with options
+WARNING: [npu_registry.cc:34] NPU accelerator could not be loaded and registered: kLiteRtStatusErrorNotFound.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=000001729C336900, name=GPU WebGPU
+VERBOSE: [tensor_buffer_registry.cc:54] Custom tensor buffer handler is registered for buffer type WebGpuBuffer
+VERBOSE: [tensor_buffer_registry.cc:54] Custom tensor buffer handler is registered for buffer type WebGpuBufferFp16
+VERBOSE: [tensor_buffer_registry.cc:54] Custom tensor buffer handler is registered for buffer type WebGpuTexture
+VERBOSE: [tensor_buffer_registry.cc:54] Custom tensor buffer handler is registered for buffer type WebGpuTextureFp16
+VERBOSE: [tensor_buffer_registry.cc:54] Custom tensor buffer handler is registered for buffer type WebGpuImageBuffer
+VERBOSE: [tensor_buffer_registry.cc:54] Custom tensor buffer handler is registered for buffer type WebGpuImageBufferFp16
+VERBOSE: [tensor_buffer_registry.cc:54] Custom tensor buffer handler is registered for buffer type WebGpuBufferPacked
+INFO: [gpu_registry.cc:121] Statically linked GPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0000017314E373E0, name=YNNPackAccelerator
+INFO: [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0000017314E374A0, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+W0000 00:00:1798128070.882978   25284 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1798128070.883097   25284 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1798128070.883118   25284 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+W0000 00:00:1798128070.883132   25284 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+I0000 00:00:1798128071.957137    2952 llm_litert_compiled_model_executor.cc:2359] Sampler handles decode input: false (can_handle_input=false, decode_takes_tokens=true, speculative_decoding_off=true, local_mask_ok=true)
+LITERTLM_RUN {"pass": 1, "init_time_in_second": 0.2902193, "time_to_first_token_in_second": 1.0681415162499999, "last_prefill_token_count": 19, "last_prefill_tokens_per_second": 18.287236663792044, "last_decode_token_count": 128, "last_decode_tokens_per_second": 34.28706648189866, "init_to_first_token_time_in_second": 1.3643612, "first_text_in_second": 1.1620913000078872, "max_output_tokens": 128, "reached_max_output": true, "channels": ["thought"], "answer": "Okay, the user is asking for a simple explanation of what on-device AI is. Let me start by recalling what I know about AI. AI refers to machines that can perform tasks that typically require human intelligence, like learning, reasoning, and problem-solving. \n\nNow, the term \"on-device AI\" probably means that the AI is running on the device itself, not in the cloud. So, when you use a smartphone or a smart home device, instead of sending data to a server, the AI processes it locally. \n\nI should break it down. Maybe start by defining AI in simple terms first. Then explain that on"}
+LITERTLM_RUN {"pass": 2, "init_time_in_second": 0.2902193, "time_to_first_token_in_second": 0.39982723425, "last_prefill_token_count": 19, "last_prefill_tokens_per_second": 51.2935698380851, "last_decode_token_count": 128, "last_decode_tokens_per_second": 34.00153793206259, "init_to_first_token_time_in_second": 5.8406197, "first_text_in_second": 0.4857966999989003, "max_output_tokens": 128, "reached_max_output": true, "channels": ["thought"], "answer": "Okay, the user is asking for a simple explanation of what on-device AI is. Let me start by recalling what I know about AI. AI refers to machines that can perform tasks that typically require human intelligence, like learning, reasoning, and problem-solving. \n\nNow, the term \"on-device AI\" probably means that the AI is running on the device itself, not in the cloud. So, when you use a smartphone or a smart home device, instead of sending data to a server, the AI processes it locally. \n\nI should break it down. Maybe start by defining AI in simple terms first. Then explain that on"}
+LITERTLM_RUN {"pass": 3, "init_time_in_second": 0.2902193, "time_to_first_token_in_second": 0.40164116, "last_prefill_token_count": 19, "last_prefill_tokens_per_second": 51.006177384988455, "last_decode_token_count": 128, "last_decode_tokens_per_second": 34.320316825859756, "init_to_first_token_time_in_second": 10.3594087, "first_text_in_second": 0.49671949999174103, "max_output_tokens": 128, "reached_max_output": true, "channels": ["thought"], "answer": "Okay, the user is asking for a simple explanation of what on-device AI is. Let me start by recalling what I know about AI. AI refers to machines that can perform tasks that typically require human intelligence, like learning, reasoning, and problem-solving. \n\nNow, the term \"on-device AI\" probably means that the AI is running on the device itself, not in the cloud. So, when you use a smartphone or a smart home device, instead of sending data to a server, the AI processes it locally. \n\nI should break it down. Maybe start by defining AI in simple terms first. Then explain that on"}
+LITERTLM_RUN {"pass": 4, "init_time_in_second": 0.2902193, "time_to_first_token_in_second": 0.40854003275, "last_prefill_token_count": 19, "last_prefill_tokens_per_second": 50.13171448352725, "last_decode_token_count": 128, "last_decode_tokens_per_second": 33.85419958965536, "init_to_first_token_time_in_second": 14.8447118, "first_text_in_second": 0.49240330001339316, "max_output_tokens": 128, "reached_max_output": true, "channels": ["thought"], "answer": "Okay, the user is asking for a simple explanation of what on-device AI is. Let me start by recalling what I know about AI. AI refers to machines that can perform tasks that typically require human intelligence, like learning, reasoning, and problem-solving. \n\nNow, the term \"on-device AI\" probably means that the AI is running on the device itself, not in the cloud. So, when you use a smartphone or a smart home device, instead of sending data to a server, the AI processes it locally. \n\nI should break it down. Maybe start by defining AI in simple terms first. Then explain that on"}
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=00000172962FB360, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=00000172962FB840, name=YNNPackAccelerator
+LITERTLM_CACHE {"weight_cache": "none", "cache_after": []}
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0000017314E374A0, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0000017314E373E0, name=YNNPackAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=000001729C336900, name=GPU WebGPU

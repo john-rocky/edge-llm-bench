@@ -1,0 +1,7 @@
+launch	in the records as	start	what
+r00_run3-1	r00_run3-1	2026-12-24T20:46:25.3828206+09:00	made again because of load or a login; both launches are in the records
+r00_run3-2	r00_run3-2	2026-12-24T20:48:12.8918047+09:00	made again because of load or a login; both launches are in the records
+r01-4-decode_run1-1		2026-12-24T20:50:20.1510092+09:00	half of llama-bench's pair, made again; the records count it as a launch of its own, a prompt or a reply alone
+r01-4-decode_run1-2		2026-12-24T20:50:49.3508344+09:00	half of llama-bench's pair, made again; the records count it as a launch of its own, a prompt or a reply alone
+r02-1-decode_run1-1		2026-12-24T20:41:42.8676531+09:00	half of llama-bench's pair, made again; the records count it as a launch of its own, a prompt or a reply alone
+r02-4-prefill_run1-1		2026-12-24T20:51:47.8926063+09:00	half of llama-bench's pair, made again; the records count it as a launch of its own, a prompt or a reply alone

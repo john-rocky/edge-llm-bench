@@ -1,0 +1,19 @@
+[2026-12-24T19:59:38.8048568+09:00] job 2026-12-24-windows-two-pass-two-starts-cpu: 2 launches
+[2026-12-24T19:59:38.8048568+09:00] no run starts at or after 2026-12-24T12:34:00Z (-StopAt)
+[2026-12-24T19:59:38.8048568+09:00] GPU reads while a GPU run's engine runs: none (-GpuSampleSeconds 0)
+[2026-12-24T19:59:39.0275744+09:00] engine QoS: High QoS on every run's engine process (-EngineQos on)
+[2026-12-24T19:59:54.4204480+09:00] Processor Information counters loaded in 5228 ms (the job's first read)
+[2026-12-24T19:59:54.4677537+09:00] purged gemma-4-E2B-it.litertlm_1797976656_2481831936_mldrift_program_cache.bin (11 MB)
+[2026-12-24T19:59:54.4677537+09:00] purged gemma-4-E2B-it.litertlm_1797976656_2481831936_mldrift_weight_cache.bin (742 MB)
+[2026-12-24T20:00:04.3668136+09:00] r00_run1 start: C:\bench\engines\llama-cpu\llama-server.exe -m C:\models\Qwen3-0.6B-Q4_K_M.gguf -c 2048 -n 128 --temp 0 --top-p 1 -np 1 --no-cache-prompt --cache-ram 0 --ctx-checkpoints 0 --no-context-shift --host localhost --port 0
+[2026-12-24T20:00:15.0824282+09:00] r00_run1 exit=1 timedOut=False elapsed=7.4 peakMB=894 engineQos=high 0.102 s after the engine started
+[2026-12-24T20:00:53.8288370+09:00] r00_run2 start: C:\bench\engines\llama-cpu\llama-server.exe -m C:\models\Qwen3-0.6B-Q4_K_M.gguf -c 2048 -n 128 --temp 0 --top-p 1 -np 1 --no-cache-prompt --cache-ram 0 --ctx-checkpoints 0 --no-context-shift --host localhost --port 0
+[2026-12-24T20:01:04.0303650+09:00] r00_run2 exit=1 timedOut=False elapsed=7.1 peakMB=894 engineQos=high 0.054 s after the engine started
+[2026-12-24T20:01:42.8048221+09:00] r00_run3 start: C:\bench\engines\llama-cpu\llama-server.exe -m C:\models\Qwen3-0.6B-Q4_K_M.gguf -c 2048 -n 128 --temp 0 --top-p 1 -np 1 --no-cache-prompt --cache-ram 0 --ctx-checkpoints 0 --no-context-shift --host localhost --port 0
+[2026-12-24T20:01:55.3156525+09:00] r00_run3 exit=1 timedOut=False elapsed=7.7 peakMB=894 engineQos=high 0.071 s after the engine started
+[2026-12-24T20:02:34.0467765+09:00] r01_run1 start: C:\bench\engines\llama-cpu\llama-server.exe -m C:\models\gemma-4-E2B-it-Q4_K_M.gguf -c 2048 -n 128 --temp 0 --top-p 1 -np 1 --no-cache-prompt --cache-ram 0 --ctx-checkpoints 0 --no-context-shift --host localhost --port 0
+[2026-12-24T20:03:02.9252005+09:00] r01_run1 exit=1 timedOut=False elapsed=24.3 peakMB=2680 engineQos=high 0.372 s after the engine started
+[2026-12-24T20:03:41.7354535+09:00] r01_run2 start: C:\bench\engines\llama-cpu\llama-server.exe -m C:\models\gemma-4-E2B-it-Q4_K_M.gguf -c 2048 -n 128 --temp 0 --top-p 1 -np 1 --no-cache-prompt --cache-ram 0 --ctx-checkpoints 0 --no-context-shift --host localhost --port 0
+[2026-12-24T20:04:06.6920129+09:00] r01_run2 exit=1 timedOut=False elapsed=20.3 peakMB=2680 engineQos=high 0.052 s after the engine started
+[2026-12-24T20:04:46.5069139+09:00] r01_run3 start: C:\bench\engines\llama-cpu\llama-server.exe -m C:\models\gemma-4-E2B-it-Q4_K_M.gguf -c 2048 -n 128 --temp 0 --top-p 1 -np 1 --no-cache-prompt --cache-ram 0 --ctx-checkpoints 0 --no-context-shift --host localhost --port 0
+[2026-12-24T20:05:11.4426541+09:00] r01_run3 exit=1 timedOut=False elapsed=20.3 peakMB=2680 engineQos=high 0.069 s after the engine started

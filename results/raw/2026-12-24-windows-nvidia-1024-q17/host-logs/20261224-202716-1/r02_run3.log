@@ -1,0 +1,111 @@
+===LAUNCH 1/2 prefill===
+load_backend: loaded RPC backend from C:\bench\engines\llama-gpu\ggml-rpc.dll
+ggml_vulkan: Found 2 Vulkan devices:
+ggml_vulkan: 0 = NVIDIA GeForce RTX 5080 Laptop GPU (NVIDIA) | uma: 0 | rebar: 1 | fp16: 1 | bf16: 1 | fp8: 1 | fp4: 0 | warp size: 32 | shared memory: 49152 | int dot: 1 | matrix cores: NV_coopmat2
+ggml_vulkan: 1 = Intel(R) Graphics (Intel Corporation) | uma: 1 | rebar: 1 | fp16: 1 | bf16: 0 | fp8: 1 | fp4: 0 | warp size: 32 | shared memory: 49152 | int dot: 1 | matrix cores: KHR_coopmat
+load_backend: loaded Vulkan backend from C:\bench\engines\llama-gpu\ggml-vulkan.dll
+load_backend: loaded CPU backend from C:\bench\engines\llama-gpu\ggml-cpu-alderlake.dll
+[
+  {
+    "build_commit": "7b923e60a",
+    "build_number": 13368,
+    "cpu_info": "Intel(R) Core(TM) Ultra 9 386H",
+    "gpu_info": "NVIDIA GeForce RTX 5080 Laptop GPU, Intel(R) Graphics",
+    "backends": "Vulkan",
+    "model_filename": "C:\\models\\Qwen3-1.7B-Q4_0-pure.gguf",
+    "model_type": "qwen3 1.7B Q4_0",
+    "model_size": 1143279616,
+    "model_n_params": 2031739904,
+    "n_batch": 2048,
+    "n_ubatch": 512,
+    "n_threads": 16,
+    "cpu_mask": "0x0",
+    "cpu_strict": false,
+    "poll": 50,
+    "type_k": "f16",
+    "type_v": "f16",
+    "n_gpu_layers": 99,
+    "n_cpu_moe": 0,
+    "split_mode": "layer",
+    "main_gpu": 0,
+    "no_kv_offload": false,
+    "flash_attn": -1,
+    "devices": "Vulkan0",
+    "tensor_split": "0.00",
+    "tensor_buft_overrides": "none",
+    "load_mode": "auto",
+    "lazy_mode": "auto",
+    "embeddings": false,
+    "no_op_offload": 0,
+    "no_host": false,
+    "repack": true,
+    "fit_target": 0,
+    "fit_min_ctx": 0,
+    "n_prompt": 1024,
+    "n_gen": 0,
+    "n_depth": 0,
+    "test_time": "2026-12-24T11:31:57Z",
+    "avg_ns": 65920760,
+    "stddev_ns": 3082896,
+    "avg_ts": 15562.813870,
+    "stddev_ts": 775.489502,
+    "samples_ns": [ 60431400, 67575200, 67311900, 67478400, 66806900 ],
+    "samples_ts": [ 16944.8, 15153.5, 15212.8, 15175.2, 15327.8 ]
+  }
+]
+
+===LAUNCH 2/2 decode===
+load_backend: loaded RPC backend from C:\bench\engines\llama-gpu\ggml-rpc.dll
+ggml_vulkan: Found 2 Vulkan devices:
+ggml_vulkan: 0 = NVIDIA GeForce RTX 5080 Laptop GPU (NVIDIA) | uma: 0 | rebar: 1 | fp16: 1 | bf16: 1 | fp8: 1 | fp4: 0 | warp size: 32 | shared memory: 49152 | int dot: 1 | matrix cores: NV_coopmat2
+ggml_vulkan: 1 = Intel(R) Graphics (Intel Corporation) | uma: 1 | rebar: 1 | fp16: 1 | bf16: 0 | fp8: 1 | fp4: 0 | warp size: 32 | shared memory: 49152 | int dot: 1 | matrix cores: KHR_coopmat
+load_backend: loaded Vulkan backend from C:\bench\engines\llama-gpu\ggml-vulkan.dll
+load_backend: loaded CPU backend from C:\bench\engines\llama-gpu\ggml-cpu-alderlake.dll
+[
+  {
+    "build_commit": "7b923e60a",
+    "build_number": 13368,
+    "cpu_info": "Intel(R) Core(TM) Ultra 9 386H",
+    "gpu_info": "NVIDIA GeForce RTX 5080 Laptop GPU, Intel(R) Graphics",
+    "backends": "Vulkan",
+    "model_filename": "C:\\models\\Qwen3-1.7B-Q4_0-pure.gguf",
+    "model_type": "qwen3 1.7B Q4_0",
+    "model_size": 1143279616,
+    "model_n_params": 2031739904,
+    "n_batch": 2048,
+    "n_ubatch": 512,
+    "n_threads": 16,
+    "cpu_mask": "0x0",
+    "cpu_strict": false,
+    "poll": 50,
+    "type_k": "f16",
+    "type_v": "f16",
+    "n_gpu_layers": 99,
+    "n_cpu_moe": 0,
+    "split_mode": "layer",
+    "main_gpu": 0,
+    "no_kv_offload": false,
+    "flash_attn": -1,
+    "devices": "Vulkan0",
+    "tensor_split": "0.00",
+    "tensor_buft_overrides": "none",
+    "load_mode": "auto",
+    "lazy_mode": "auto",
+    "embeddings": false,
+    "no_op_offload": 0,
+    "no_host": false,
+    "repack": true,
+    "fit_target": 0,
+    "fit_min_ctx": 0,
+    "n_prompt": 0,
+    "n_gen": 256,
+    "n_depth": 1024,
+    "test_time": "2026-12-24T11:32:19Z",
+    "avg_ns": 873398040,
+    "stddev_ns": 23532261,
+    "avg_ts": 293.273318,
+    "stddev_ts": 7.667981,
+    "samples_ns": [ 854445200, 914248600, 869739800, 866197800, 862358800 ],
+    "samples_ts": [ 299.61, 280.011, 294.341, 295.545, 296.86 ]
+  }
+]

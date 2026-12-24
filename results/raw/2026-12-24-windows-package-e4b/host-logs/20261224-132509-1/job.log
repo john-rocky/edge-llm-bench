@@ -1,0 +1,39 @@
+[2026-12-24T13:25:16.5854726+09:00] job pkg-e4b-q40: 15 launches
+[2026-12-24T13:25:16.6012780+09:00] no run starts at or after 2026-12-24T05:04:00Z (-StopAt)
+[2026-12-24T13:25:16.6012780+09:00] GPU reads while a GPU run's engine runs: none (-GpuSampleSeconds 0)
+[2026-12-24T13:25:16.8405174+09:00] engine QoS: High QoS on every run's engine process (-EngineQos on)
+[2026-12-24T13:25:32.3994736+09:00] Processor Information counters loaded in 5288 ms (the job's first read)
+[2026-12-24T13:25:43.1554495+09:00] r00_run1 start: C:\bench\engines\google-0.21.0\py\python.exe C:\bench\engines\google-0.21.0\py\..\litertlm_package_windows.py --model C:\models\gemma-4-E4B-it.litertlm --backend=cpu --threads=default --context 2048 --passes 4 --prefill 1024 --decode 256
+[2026-12-24T13:27:16.6700605+09:00] r00_run1 exit=0 timedOut=False elapsed=88.8 peakMB=9372 engineQos=high 0.103 s after the engine started
+[2026-12-24T13:27:29.8757317+09:00] r01-1-prefill_run1 start: C:\bench\engines\llama-cpu\llama-bench.exe -m C:\models\gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf -p 1024 -n 0 -r 4 -o json
+[2026-12-24T13:28:02.1373783+09:00] r01-1-prefill_run1 exit=0 timedOut=False elapsed=27.7 peakMB=5352 engineQos=high 0.07 s after the engine started
+[2026-12-24T13:28:14.5306235+09:00] r01-1-decode_run1 start: C:\bench\engines\llama-cpu\llama-bench.exe -m C:\models\gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf -p 0 -n 256 -d 1024 -r 4 -o json
+[2026-12-24T13:29:12.2884950+09:00] r01-1-decode_run1 exit=0 timedOut=False elapsed=53.2 peakMB=5368 engineQos=high 0.087 s after the engine started
+[2026-12-24T13:29:17.3210189+09:00] r01-1-decode_run1 disturbed: other programs at 0.58 of a core before it (kept as disturbed\r01-1-decode_run1-1)
+[2026-12-24T13:29:21.3265276+09:00] r01-1-decode_run1 put off: Windows' search indexer at work
+[2026-12-24T13:29:28.8238027+09:00] r01-2-prefill_run1 start: C:\bench\engines\llama-cpu\llama-bench.exe -m C:\models\gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf -p 1024 -n 0 -r 4 -o json
+[2026-12-24T13:29:59.5600407+09:00] r01-2-prefill_run1 exit=0 timedOut=False elapsed=26.2 peakMB=5352 engineQos=high 0.062 s after the engine started
+[2026-12-24T13:30:11.9551914+09:00] r01-2-decode_run1 start: C:\bench\engines\llama-cpu\llama-bench.exe -m C:\models\gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf -p 0 -n 256 -d 1024 -r 4 -o json
+[2026-12-24T13:31:09.2037176+09:00] r01-2-decode_run1 exit=0 timedOut=False elapsed=52.6 peakMB=5368 engineQos=high 0.066 s after the engine started
+[2026-12-24T13:31:21.5829581+09:00] r00_run2 start: C:\bench\engines\google-0.21.0\py\python.exe C:\bench\engines\google-0.21.0\py\..\litertlm_package_windows.py --model C:\models\gemma-4-E4B-it.litertlm --backend=cpu --threads=default --context 2048 --passes 4 --prefill 1024 --decode 256
+[2026-12-24T13:32:47.6819838+09:00] r00_run2 exit=0 timedOut=False elapsed=81.6 peakMB=9370 engineQos=high 0.069 s after the engine started
+[2026-12-24T13:33:00.8500729+09:00] r00_run3 start: C:\bench\engines\google-0.21.0\py\python.exe C:\bench\engines\google-0.21.0\py\..\litertlm_package_windows.py --model C:\models\gemma-4-E4B-it.litertlm --backend=cpu --threads=default --context 2048 --passes 4 --prefill 1024 --decode 256
+[2026-12-24T13:34:26.9615627+09:00] r00_run3 exit=0 timedOut=False elapsed=81.6 peakMB=9370 engineQos=high 0.07 s after the engine started
+[2026-12-24T13:34:40.0911075+09:00] r01-3-prefill_run1 start: C:\bench\engines\llama-cpu\llama-bench.exe -m C:\models\gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf -p 1024 -n 0 -r 4 -o json
+[2026-12-24T13:35:10.7466650+09:00] r01-3-prefill_run1 exit=0 timedOut=False elapsed=26.1 peakMB=5352 engineQos=high 0.072 s after the engine started
+[2026-12-24T13:35:23.1524345+09:00] r01-3-decode_run1 start: C:\bench\engines\llama-cpu\llama-bench.exe -m C:\models\gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf -p 0 -n 256 -d 1024 -r 4 -o json
+[2026-12-24T13:36:20.1707258+09:00] r01-3-decode_run1 exit=0 timedOut=False elapsed=52.5 peakMB=5368 engineQos=high 0.076 s after the engine started
+[2026-12-24T13:36:32.5473272+09:00] r02_run1 start: C:\bench\engines\google-0.21.0\py\python.exe C:\bench\engines\google-0.21.0\py\..\litertlm_package_windows.py --model C:\models\gemma-4-E4B-it.litertlm --backend=cpu --threads=default --context 2048 --passes 4 --chat C:\bench\jobs\pkg-20261224-132509-e4b-q40\job\prompts\short-chat.txt --max-output 128
+[2026-12-24T13:37:14.9527768+09:00] r02_run1 exit=0 timedOut=False elapsed=37.8 peakMB=9061 engineQos=high 0.062 s after the engine started
+[2026-12-24T13:37:27.3782209+09:00] r03_run1 start: C:\bench\engines\llama-cpu\llama-server.exe -m C:\models\gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf -c 2048 -n 128 --temp 0 --top-p 1 -np 1 --no-cache-prompt --cache-ram 0 --ctx-checkpoints 0 --no-context-shift --host localhost --port 0
+[2026-12-24T13:37:57.1910104+09:00] r03_run1 exit=1 timedOut=False elapsed=25.2 peakMB=5237 engineQos=high 0.077 s after the engine started
+[2026-12-24T13:38:09.5407269+09:00] r03_run2 start: C:\bench\engines\llama-cpu\llama-server.exe -m C:\models\gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf -c 2048 -n 128 --temp 0 --top-p 1 -np 1 --no-cache-prompt --cache-ram 0 --ctx-checkpoints 0 --no-context-shift --host localhost --port 0
+[2026-12-24T13:38:39.7426076+09:00] r03_run2 exit=1 timedOut=False elapsed=25.6 peakMB=5237 engineQos=high 0.061 s after the engine started
+[2026-12-24T13:38:52.1701582+09:00] r02_run2 start: C:\bench\engines\google-0.21.0\py\python.exe C:\bench\engines\google-0.21.0\py\..\litertlm_package_windows.py --model C:\models\gemma-4-E4B-it.litertlm --backend=cpu --threads=default --context 2048 --passes 4 --chat C:\bench\jobs\pkg-20261224-132509-e4b-q40\job\prompts\short-chat.txt --max-output 128
+[2026-12-24T13:39:34.0964265+09:00] r02_run2 exit=0 timedOut=False elapsed=37.4 peakMB=9063 engineQos=high 0.075 s after the engine started
+[2026-12-24T13:39:46.5604895+09:00] r02_run3 start: C:\bench\engines\google-0.21.0\py\python.exe C:\bench\engines\google-0.21.0\py\..\litertlm_package_windows.py --model C:\models\gemma-4-E4B-it.litertlm --backend=cpu --threads=default --context 2048 --passes 4 --chat C:\bench\jobs\pkg-20261224-132509-e4b-q40\job\prompts\short-chat.txt --max-output 128
+[2026-12-24T13:40:27.8562589+09:00] r02_run3 exit=0 timedOut=False elapsed=36.8 peakMB=9062 engineQos=high 0.076 s after the engine started
+[2026-12-24T13:40:40.2380007+09:00] r03_run3 start: C:\bench\engines\llama-cpu\llama-server.exe -m C:\models\gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf -c 2048 -n 128 --temp 0 --top-p 1 -np 1 --no-cache-prompt --cache-ram 0 --ctx-checkpoints 0 --no-context-shift --host localhost --port 0
+[2026-12-24T13:41:10.5807440+09:00] r03_run3 exit=1 timedOut=False elapsed=25.7 peakMB=5236 engineQos=high 0.08 s after the engine started
+[2026-12-24T13:41:22.9456056+09:00] r01-1-decode_run1 start: C:\bench\engines\llama-cpu\llama-bench.exe -m C:\models\gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf -p 0 -n 256 -d 1024 -r 4 -o json
+[2026-12-24T13:42:20.1860993+09:00] r01-1-decode_run1 exit=0 timedOut=False elapsed=52.7 peakMB=5368 engineQos=high 0.061 s after the engine started

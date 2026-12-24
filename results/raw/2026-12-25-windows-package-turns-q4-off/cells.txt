@@ -1,0 +1,2 @@
+windows litert-lm litert-community/Qwen3-4B native-benchmark-1024x256 backend=cpu regime=warm runs=3 file=qwen3_4b_mixed_int4.litertlm context-tokens=2048 engine=package
+windows litert-lm litert-community/Qwen3-4B short-chat backend=cpu runs=3 file=qwen3_4b_mixed_int4.litertlm context-tokens=2048 engine=package

@@ -1,0 +1,4 @@
+launch	in the records as	start	what
+r00_run1-1	r00_run1-1	2026-12-24T13:12:54.6279840+09:00	made again because of load or a login; both launches are in the records
+r01-2-prefill_run1-1	r01_run2	2026-12-24T13:15:09.9557178+09:00	the prompt of a llama-bench pair, made again because of load or a login; both are in the records, the second in r01_run3
+r01-2-decode_run1-1	r01_run2	2026-12-24T13:16:00.7687769+09:00	the reply of a llama-bench pair, made again because of load or a login; both are in the records, the second in r01_run4

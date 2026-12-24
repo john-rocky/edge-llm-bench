@@ -1,0 +1,2 @@
+windows litert-lm litert-community/Qwen3-1.7B native-benchmark-1024x256 backend=cpu regime=warm runs=3 file=Qwen3_1.7B.litertlm context-tokens=2048 engine=package
+windows litert-lm litert-community/Qwen3-1.7B short-chat backend=cpu runs=3 file=Qwen3_1.7B.litertlm context-tokens=2048 engine=package

@@ -1,0 +1,3 @@
+windows litert-lm litert-community/gemma-4-E4B-it-litert-lm native-benchmark-1024x256 backend=gpu regime=warm runs=4 file=gemma-4-E4B-it.litertlm context-tokens=2048
+windows llama.cpp unsloth/gemma-4-E4B-it-qat-GGUF native-benchmark-1024x256 backend=cuda runs=4 file=gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf
+windows llama.cpp unsloth/gemma-4-E4B-it-qat-GGUF native-benchmark-1024x256 backend=gpu runs=4 file=gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf
