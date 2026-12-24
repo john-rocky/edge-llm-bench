@@ -23,6 +23,7 @@ cells-valid	1	python scripts/test_measured_files.py	which model file a row measu
 weekly-job-selftest	5	python scripts/test_rows_without_file.py	a row whose model file is not here is left out, the rest of its list stands (no device, no network)
 cells-valid	4	python scripts/test_hash_ddp_serials.py	phone serials are stored as their hash
 cells-valid	5	python scripts/test_every_test_runs.py	the table of tests and the check that every test file is in it
+cells-valid	1	python scripts/test_ask_again.py	when to ask for a runner again (made-up GitHub replies)
 cells-valid	2	python scripts/test_newer_files.py	a newer file of a model beside the older one (a made-up Hub answer, no network)
 
 leaderboard-check	3	python scripts/test_render_rules.py	the rules of the tables: which runs count, and when one runtime is called faster

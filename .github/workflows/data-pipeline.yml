@@ -3,6 +3,7 @@ name: data pipeline
 # The tests stand in .github/tests.tsv: one line there gives a test its job, `python3 scripts/every_test_runs.py --write` puts it
 # here, and the job every-test-runs is red for a test file without a line. The jobs run beside each other; in a job a test runs
 # after a red one too. ./bench version-trigger checks runs these steps on your own computer.
+# On main we ask again only when every job that did not pass or skip was cancelled before it got a runner, up to three attempts in all.
 
 on:
   pull_request:
@@ -104,6 +105,9 @@ jobs:
       - name: the table of tests and the check that every test file is in it
         if: ${{ !cancelled() }}
         run: python scripts/test_every_test_runs.py
+      - name: when to ask for a runner again (made-up GitHub replies)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_ask_again.py
       - name: a newer file of a model beside the older one (a made-up Hub answer, no network)
         if: ${{ !cancelled() }}
         run: python scripts/test_newer_files.py
