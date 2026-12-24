@@ -11,7 +11,6 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [os.path.join(HERE, "history_page"), HERE]
 import names  # noqa: E402
 from records import PLATFORMS, SPEED_TASK  # noqa: E402
-from render_dashboard import left_out  # noqa: E402
 from render_leaderboard import on_lab_phone, place, why_not_counted  # noqa: E402
 
 PROCESSORS = ("CPU", "GPU", "integrated GPU", "NPU")
@@ -83,7 +82,7 @@ def section(rows):
         cell, model, day = models[device, runtime, where], names.model_name(row["model_id"], row["model_file"]), row["timestamp"][:10]
         if model in cell and day <= newest[device] or not (row["decode_tps"] or row["prefill_tps"]):
             continue
-        if not names.version_key(row["engine_version"]) and _line(row) in released or why_not_counted(row, on_lab_phone(row)) or left_out(row):
+        if not names.version_key(row["engine_version"]) and _line(row) in released or why_not_counted(row, on_lab_phone(row)):
             continue
         cell.add(model)
         newest[device] = max(newest.get(device, ""), day)

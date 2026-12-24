@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""A cell without a number has the same reason on every page, in plain words: a row that a device cannot run gives no speed anywhere, a run that was
-set aside is named beside the older number, and an older version's number stands where the newest version has none. Offline, made-up records."""
+"""A cell without a number has the same reason on every page, in plain words: a number whose row is not measured again keeps its place with the reason
+beside it, a run that was set aside is named beside the older number, and an older version's number stands where the newest version has none. Offline, made-up records."""
 import datetime
 import csv
 import json
@@ -14,6 +14,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [os.path.join(HERE, "history_page"), HERE]
 import build_summary  # noqa: E402
 import coverage_table  # noqa: E402
+import page  # noqa: E402
 import reasons  # noqa: E402
 import render_dashboard as dash  # noqa: E402
 import render_dashboard_html  # noqa: E402
@@ -34,7 +35,7 @@ def row(device="Pixel 8a", runtime="litert-lm-gpu", speed=6.7, **extra):
 
 
 class LeftOut(unittest.TestCase):
-    def test_the_dashboards_list_says_which_rows_a_device_cannot_run(self):
+    def test_the_dashboards_list_says_which_rows_a_device_no_longer_runs(self):
         self.assertEqual(dash.left_out(row()), CODE)
         for other in (row("SM-S942Q"), row(model_file="another.litertlm"), row(model_id="litert-community/Qwen3-0.6B"), row(task="native-benchmark-1024x256"), row(platform="mac")):
             self.assertIsNone(dash.left_out(other))
@@ -44,7 +45,7 @@ class LeftOut(unittest.TestCase):
             with patch.object(dash, "_left_out", lambda: ({("android", "litert-lm-gpu", BIG["model_id"], "short-chat"): [cell, second]}, {"Pixel 8a": {"p"}})):
                 self.assertEqual(dash.left_out(row()), want)
 
-    def test_a_line_that_only_the_list_skips_takes_no_number_away(self):
+    def test_a_line_that_only_the_list_skips_gives_no_remark(self):
         mac = {"platform": "mac", "model_id": "litert-community/Qwen4-35B-A3B", "model_file": "qwen4-35b-a3b.litertlm"}
         self.assertIsNone(dash.left_out(row("Mac16,9", "litert-lm", **mac)))
         mac = {"platform": "mac", "model_id": "org/a-model", "model_file": "a-model.litertlm"}
@@ -54,22 +55,35 @@ class LeftOut(unittest.TestCase):
                 self.assertEqual(dash.left_out(row("Mac16,9", "litert-lm", speed=10, **mac)), want)
         self.assertEqual({code for code in reasons.LIST_ONLY if "measured" in reasons.reason_text(code)}, set())     # beside a number "not measured" is wrong
 
-    def test_no_page_has_a_speed_for_such_a_row(self):
+    def test_a_number_from_before_stays_with_the_reason_beside_it(self):
+        """Qwen 3 4B on the Pixel 8a's GPU, measured in September; the list leaves the row out there since October."""
         rows = [row(), row("SM-S942Q", speed=20.5)]
         with patch.object(board, "load", lambda name: rows if name == "device-runs.csv" else []), patch.object(board, "structural_exclusions", lambda: {}), \
              patch.object(board, "beside_tags", lambda: ({}, {})):
             text = board.generate()
-        self.assertNotIn("6.7", text)
-        self.assertIn("| 20.5", text)
-        self.assertIn(f"- `litert-lm-gpu litert-community/Qwen3-4B short-chat` — on the Pixel 8a: {WORDS}\n", text)
-        covered = coverage_table.page(rows)
-        self.assertNotIn("Pixel 8a", covered)
-        self.assertIn("GPU 1", covered)
+            with patch.object(dash, "_left_out", lambda: ({}, {})):
+                plain = board.generate()
+        ours, other = (next(line for line in text.splitlines() if speed in line) for speed in ("| 6.7", "| 20.5"))
+        self.assertTrue(ours.endswith(f"| 2026-12-05 ({WORDS}) |"), ours)
+        self.assertNotIn(WORDS, other)
+        self.assertEqual(text.replace(f" ({WORDS})", ""), plain)                        # nothing else moves
+        self.assertEqual(coverage_table.section(rows).count("Pixel 8a"), 1)
+        point = self.point(rows[0])
+        self.assertEqual([point[k] for k in ("decode_tps", "prefill_tps", "ttft_ms", "status")], [6.7, 100.0, 300.0, "measured"])
+        self.assertEqual([words for words in standings.number_notes(point) if words], [WORDS])
+        self.assertFalse(any(standings.number_notes(self.point(rows[1]))))
+
+    def point(self, r):
         with patch.object(standings, "_runs", lambda *a: [{"decode_tps": 6.7, "gpu": None}]):
-            point = standings.make_point("2026-12-05-fixture", "v0.21.0", [{**rows[0], "_build": "", "_sha256": "", "_unit": ""}])
-        self.assertEqual([point[k] for k in ("decode_tps", "prefill_tps", "ttft_ms", "mem_peak_mb")], [None] * 4)
-        self.assertEqual([run["decode_tps"] for run in point["runs"]], [6.7])       # the entry of the model still has the runs that were made
-        self.assertEqual(standings.why_empty(point, "decode_tps"), WORDS)
+            return standings.make_point("2026-12-05-fixture", "v0.21.0", [{**r, "_build": "", "_sha256": "", "_unit": ""}])
+
+    def test_a_cell_without_any_number_shows_the_reason_alone(self):
+        said = []
+        notes = type("Notes", (), {"mark": lambda self, words: said.append(words) or ""})()
+        for device, alone in (("Pixel 8a", True), ("SM-S942Q", False)):
+            point = {**self.point(row(device)), "decode_tps": None}
+            page.cell({"last": []}, {"cells": {"LiteRT-LM": {"current": point}}, "processor": "GPU"}, "LiteRT-LM", "decode_tps", {}, notes, {})
+            self.assertEqual(said.pop(), page.sentence(WORDS if alone else standings.why_empty(point, "decode_tps")))
 
 
 class Words(unittest.TestCase):

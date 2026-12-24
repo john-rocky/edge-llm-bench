@@ -30,9 +30,12 @@ REASONS = {     # any other one is shown as it is written, without its hyphens
     "phone-measured-only-when-free": "this phone is measured only when it is free; no date",
     "not-in-this-devices-list": "not measured: the lists scheduled for this device do not hold this row",
     "in-a-list-that-starts-by-itself": "not measured yet; it is in a list that starts by itself",
+    "this-row-is-in-a-list-of-its-own": "a list of its own measures this row",
+    "the-list-would-take-longer-than-a-night": "with this row the list would take longer than a night",
+    "file-over-this-device-limit-models-tracked-models-json": "not measured any more: the model file is larger than the largest one that this phone loads",
 }
-# Reasons that say what a list runs and nothing of the device: a number that the row has from before stays on every page.
-LIST_ONLY = {"not-measured-by-this-list"}
+# Reasons that say what a list runs and nothing of the device: they are no remark beside a number that the row has from before.
+LIST_ONLY = {"not-measured-by-this-list", "this-row-is-in-a-list-of-its-own", "the-list-would-take-longer-than-a-night"}
 
 
 def reason_text(reason):

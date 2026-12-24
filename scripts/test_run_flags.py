@@ -544,7 +544,7 @@ class Surfaces(unittest.TestCase):
                          " ✕ left out: engine-timeout (1 of 3 runs)")
         self.assertEqual(render_leaderboard.left_out_note(arm_row(self.rows[:1])), "")
         source = (ROOT / "scripts/render_leaderboard.py").read_text(encoding="utf-8")
-        self.assertEqual(source.count("{a['date']}{left_out_note(a)} |"), 2)  # both tables' last column
+        self.assertEqual(source.count("{left_out_note(a)} |"), 2)  # both tables' last column
 
     def test_the_regression_watch_reads_no_value_and_the_reason(self):
         a = arm_row(self.rows[3:5])

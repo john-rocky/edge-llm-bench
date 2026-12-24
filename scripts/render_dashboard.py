@@ -348,9 +348,9 @@ def _left_out():
 
 
 def left_out(r):
-    """Why a row of device-runs.csv is no measurement on its device, or None: the dashboard's list leaves out there every line that the row
-    can belong to (exclusion). LEADERBOARD.md, coverage.md and ./bench page ask this, so that no page has a speed where the dashboard says
-    that the device cannot run the row. A line that only the list skips (LIST_ONLY) says nothing of the kind."""
+    """Why the dashboard's list no longer measures a row of device-runs.csv on its device, or None: it leaves out there every line that the
+    row can belong to (exclusion). This takes the row out of what is measured next, not out of what is shown: LEADERBOARD.md and ./bench page
+    keep the number that it has and say this beside it (render_leaderboard.not_again). A line that only the list skips (LIST_ONLY) gives None."""
     slots, keys_of = _left_out()
     found = [exclusion(c, keys_of.get(r["device"], ())) for c in slots.get((r["platform"], r["runtime"], r["model_id"], r["task"]), ())
              if (not c.get("base_arm") or (r.get("engine_version") or "") == c["opts"]["beside"])

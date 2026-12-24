@@ -585,7 +585,7 @@ def small_cell(row, rt, metric, versions, ranks, notes, last):
     when = [version_name(point["engine"])] if point["engine"] != versions.get(rt) else []
     several = len({x["current"]["captured"] for x in row["cells"].values()}) > 1
     when += [day(point["captured"], short=True)] if several or not versions or point["sitting"] not in last else []
-    small = [", ".join(when), runs_apart(point, metric), low_words(point), *own_bits(row, line), library(line)] + ([point["reply_note"]] if metric == "decode_tps" else [])
+    small = [", ".join(when), runs_apart(point, metric), low_words(point), *own_bits(row, line), library(line)] + (S.number_notes(point) if metric == "decode_tps" else [])
     small += [load_note(point)] if metric in S.SPEEDS else []
     out = (f'<td class="{ranks[rt]}">' if rt in ranks else "<td>") + number(metric, value) + notes.no_order(row, rt, metric) + notes.faster_form(point, metric) \
         + cap_mark(point) + rank_word(ranks.get(rt)) + "".join(f"<small>{esc(t)}</small>" for t in small if t)
@@ -863,8 +863,7 @@ def task_block(data, rows):
     out = [number_tables(data, fresh)] if fresh else []
     if before:
         out += [f"<p><b>Other versions.</b> {OTHER}</p>", number_tables(data, before, dated=True)]
-    charts = [(row, chart(row, data["last"])) for row in rows]
-    drawn = [c for _, c in charts if c]
+    drawn = [c for c in (chart(row, data["last"]) for row in rows) if c]
     if drawn:
         shown = dict.fromkeys(rt for row in rows for rt in chart_pair(row, data["last"]))
         keys = " &nbsp; ".join(f'<span class="key {colour(rt)}"></span>{esc(rt)}' for rt in shown)
@@ -877,9 +876,8 @@ def task_block(data, rows):
                  if any(mark in c for c in drawn)]
         out.append(f'<p class="soft">{keys}. {" ".join(said)}</p>')
         out.append(f'<div class="charts">{"".join(drawn)}</div>')
-    once = [row for row, c in charts if not c and not all(S.taken_out(line["current"]) for line in row["cells"].values())]
-    if once:
-        out.append(f'<p class="soft">{plural(len(once), "model")} without a chart: not measured a second time yet.</p>')
+    if len(drawn) < len(rows):
+        out.append(f'<p class="soft">{plural(len(rows) - len(drawn), "model")} without a chart: not measured a second time yet.</p>')
     out += [run_details(data, row) for row in rows]
     return "\n".join(out)
 
@@ -957,7 +955,8 @@ def cell(data, row, rt, metric, versions, notes, ranks):
     classes = ["old"] if old else []
     gpu = f'<small class="gpu">{esc(gpu_words(row, line))}</small>' if metric == "mem_peak_mb" and row["processor"] == "GPU" else ""
     if value is None:
-        return " ".join(classes + ["soft"]), "—" + notes.mark(sentence(S.why_empty(point, metric))) + gpu
+        why = point["not_again"] if point["decode_tps"] is None else ""       # nothing of the row is shown: the reason alone
+        return " ".join(classes + ["soft"]), "—" + notes.mark(sentence(why or S.why_empty(point, metric))) + gpu
     inner = (f'<a href="#{row["id"]}">{number(metric, value)}</a>' + (notes.no_order(row, rt, metric) if metric in S.SPEEDS else "") + notes.faster_form(point, metric)
              + rank_word(ranks.get(rt)))
     classes += [ranks[rt]] if rt in ranks else []
@@ -974,7 +973,7 @@ def cell(data, row, rt, metric, versions, notes, ranks):
         if cap_mark(point):
             small.append(cap_mark(point).strip())
         small += filter(None, [esc(load_note(point))])
-        small += filter(None, [esc(point["reply_note"])])
+        small += filter(None, map(esc, S.number_notes(point)))
         small += [esc(text) for text in (*own_bits(row, line), library(line)) if text]
         small += filter(None, [share_of_bandwidth(point, notes)])
     return " ".join(classes), inner + gpu + "".join(f"<small>{s}</small>" for s in small)
@@ -1321,7 +1320,7 @@ def run_block(data, rt, line, older=False):
         facts.append(f"Other programs kept up to {cores:.1f} processor cores busy beside these runs.")
     facts += map(esc, S.start_texts(p))
     if p["status"] != "measured":
-        facts.append(esc(sentence(no_number(p))))
+        facts.append(esc(sentence("no number: " + S.why_empty(p, "decode_tps"))))
     out.append(f"<p>{' '.join(facts)}</p>")
     out.append(command_block(data, p))
     out.append(profile_block(data, p))
@@ -1384,16 +1383,11 @@ def gpu_cell(shown, value):
     return "" if not shown else "<td>not measured</td>" if value is None else f"<td>{number('mem_peak_mb', value)}</td>"
 
 
-def no_number(p):
-    """Why a point has no reply speed on this page. One that the tables leave out had its speeds, so it is not called missing."""
-    return ("not in the tables: " if S.taken_out(p) else "no number: ") + S.why_empty(p, "decode_tps")
-
-
 def history_table(line):
     rows, gpu = [], any(p["gpu_mem"] for p in line["points"])
     for p in reversed(line["points"]):
         cells = "".join(f"<td>{number(m, S.regression_value(p, m))}</td>" for m in S.METRICS) + gpu_cell(gpu, p["gpu_mem"] and p["gpu_mem"][0])
-        note = "; ".join(mark_lines(p) if p["status"] == "measured" else [no_number(p)])
+        note = "; ".join(mark_lines(p) if p["status"] == "measured" else ["no number: " + S.why_empty(p, "decode_tps")])
         rows.append(f'<tr><td class="left">{esc(day(p["captured"], short=True))}</td><td class="left">{esc(version_name(p["engine"]))}'
                     + (f'<small>{esc(cpu_library.words(p["cpu_library"]))}</small>' if p["cpu_library"] else "") + f'</td>{cells}'
                     f'<td class="left"><code>{esc(p["sitting"])}</code>{f"<small>{esc(note)}</small>" if note else ""}</td></tr>')

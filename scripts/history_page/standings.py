@@ -20,8 +20,6 @@ import re
 import statistics
 
 import changed
-from reasons import reason_text  # noqa: E402
-from render_dashboard import left_out  # noqa: E402
 import cpu_library
 import render_leaderboard as judge
 import run_flags
@@ -66,12 +64,10 @@ def make_point(sitting, engine, rows, later=False):
         # a heading gives the lengths the programs reported, so a reply counted afterwards stays out of it
         "tokens": sorted({(r["prompt_tokens"], "" if reply_counted([r]) else r["gen_tokens"]) for r in rows}),
         "capped": (a["cpu_capped_counted_n"], a["cpu_capped_counted_max_drop"], a["cpu_capped_counted_static"]),
-        "reply_note": judge.headline_reply(first["platform"], first["task"], a), "clock_early": bool(a["prompt_clock_early_n"]), "vs_prev": dict.fromkeys(METRICS), "rows": rows, "a": a}
+        "reply_note": judge.headline_reply(first["platform"], first["task"], a), "not_again": judge.not_again(rows, a), "clock_early": bool(a["prompt_clock_early_n"]), "vs_prev": dict.fromkeys(METRICS), "rows": rows, "a": a}
     point["all_runs"] = _runs(rows, regime, later)
     point["runs"] = [run for run in point["all_runs"] if run["decode_tps"]]
     point["gpu_mem"] = gpu_memory(point["all_runs"])
-    if why := left_out(first):
-        point.update(dict.fromkeys(("decode_tps", "prefill_tps", "ttft_ms", "mem_peak_mb", "gpu_mem")), status=f"left-out:{why}")
     return point
 
 
@@ -90,6 +86,11 @@ def gpu_inside(row):
     the launch stayed in longest, so it is a part of that total: the peak, as a rule in the load, can be far above it."""
     outside, steady = judge.fnum(row["gpu_mem_not_resident_mb"]), row.get("_gpu_steady_mb")
     return None if outside is None or not steady else min(1, max(0, 1 - outside / steady))
+
+
+def number_notes(p):
+    """What stands beside the reply speed of a newest number: what its replies say of it, and why its row is not measured again."""
+    return [p["reply_note"], p["not_again"]]
 
 
 def later_answers(p):
@@ -514,17 +515,10 @@ def head_task(tables, platform, device, processor):
 
 # ---------------------------------------------------------------- numbers that are not there, and the clock mark
 
-def taken_out(p):
-    """Do the tables leave a point out, whatever speeds its runs gave (left_out)?"""
-    return p["status"].startswith("left-out")
-
-
 def why_empty(point, metric):
     """Why a point has no number for a metric, in words."""
     kind, _, detail = point["status"].partition(":")
     lost = [r for r in point["rows"] if run_flags.lost_question(r)]
-    if kind == "left-out":
-        return reason_text(detail)
     if kind == "text-fail" and lost:
         read = " or ".join(str(n) for n in sorted({int(float(r["prompt_tokens"])) for r in lost}))
         return f"the question did not reach the model, which read {read} tokens ({len(lost)} of {len(point['rows'])} runs)"

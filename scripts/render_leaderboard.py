@@ -1721,6 +1721,14 @@ def note_beside(words, mark=""):
     return f" ({words})" if words else ""
 
 
+def not_again(rows, a):
+    """Why the dashboard's list no longer measures the row of a number on its device, in words, "" where it does. The number (arm_row result
+    `a` of these rows) stays, with these words beside it; no order reads them."""
+    from render_dashboard import left_out    # here: render_dashboard imports this module
+    whys = {left_out(r) for r in rows if a["model_file"] in ("", r.get("model_file") or "")}
+    return reason_text(whys.pop()) if len(whys) == 1 and all(whys) else ""
+
+
 def ttft_note(why):
     """Behind an empty time to first token: why it is empty (arm_row "ttft_left_out")."""
     return f" ({why})" if why else ""
@@ -2253,7 +2261,7 @@ def generate():
     qlook = quality_lookup(load("quality.csv"))
     excl = structural_exclusions()
     beside = beside_tags()
-    from render_dashboard import is_beside_capture, left_out    # here: render_dashboard imports this module
+    from render_dashboard import is_beside_capture    # here: render_dashboard imports this module
 
     # (platform, device) -> logical model -> (runtime, model_id) -> rows
     tree = {}
@@ -2266,10 +2274,6 @@ def generate():
         label = beside_label(r, plat, beside)
         if label == r["runtime"] and is_beside_capture(plat, label, r["model_id"], r["task"], r.get("source")):
             continue    # measured beside the pinned release by a line that is gone, or left out on this device
-        if why := left_out(r):
-            shown = _shown_devices().get(r["device"], device_name(r["device"]))
-            excl.setdefault(plat, set()).add((label, r["model_id"], r["task"], f"on the {shown}: {reason_text(why)}"))
-            continue
         tree.setdefault((plat, r["device"]), {}) \
             .setdefault(logical_model(r["model_id"]), {}) \
             .setdefault((label, r["model_id"]), []).append(r)
@@ -2392,7 +2396,7 @@ def generate():
                         f"| {with_place(plat, rt)} | `{mid}` | {a['quant']} | {a['engine']} | {warm_txt} | "
                         f"{cold_txt} | {bw} | {fmt(a['prefill'])}{at.get('prefill_tps', '')} | "
                         f"{fmt(a['ttft'])}{ttft_note(a['ttft_left_out'])}{at.get('ttft_ms', '')} | "
-                        f"{fmt(a['mem'])} | {qtxt} | {a['date']}{left_out_note(a)} |")
+                        f"{fmt(a['mem'])} | {qtxt} | {a['date']}{note_beside(not_again(arms[rt, mid], a))}{left_out_note(a)} |")
                 lines.append("")
             if single:
                 lines.append("<details><summary>single-arm cells (no cross-runtime comparison)</summary>")
@@ -2415,7 +2419,8 @@ def generate():
                         at = forms.mark(form_of(plat, rt, a), runtime_name(rt)) if headline else ""
                         lines.append(f"| {model} | {with_place(plat, rt)} | `{mid}` | {a['quant']} | {a['engine']} | "
                                      f"{warm_txt}{note_beside(beside_words(a, 'warm'))}{at if plat != 'android' else ''} | {fmt(a['cold_median'])}"
-                                     f"{note_beside(beside_words(a, 'cold'))}{at if plat == 'android' else ''} | {a['date']}{left_out_note(a)} |")
+                                     f"{note_beside(beside_words(a, 'cold'))}{at if plat == 'android' else ''} | {a['date']}"
+                                     f"{note_beside(not_again(rows, a))}{left_out_note(a)} |")
                 lines.append("")
                 lines.append("</details>")
                 lines.append("")

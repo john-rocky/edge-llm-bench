@@ -289,15 +289,14 @@ class HistoryPage(unittest.TestCase):
             patch.start()
             self.addCleanup(patch.stop)
 
-    def test_a_row_that_the_tables_leave_out_is_not_called_missing(self):
-        """Its days stand in the list with the reason, and it is not one that waits for a second day."""
+    def test_a_row_that_is_not_measured_again_keeps_its_numbers(self):
+        """Its reason stands under the reply speed; no number, order or count moves."""
         self.results.weeks(["v0.20.0", "v0.21.0"])
-        code = "pixel8a-8gb-4b-class-does-not-fit-swap-thrash"
-        with unittest.mock.patch.object(standings, "left_out", return_value=code):
-            page = self.page().replace("\xa0", " ")
-        self.assertEqual(page.count(f"<small>not in the tables: {reason_text(code)}</small>"), 2)
-        self.assertNotIn("no number: ", page)
-        self.assertNotIn("without a chart", page)
+        plain, told, words = self.page(), self.digest()[0], "not measured on this phone since 7 October 2026"
+        with unittest.mock.patch.object(judge, "not_again", return_value=words):
+            page = self.page()
+            self.assertGreaterEqual(page.count(f"<small>{words}</small>"), 2)          # the first table and the device's own
+            self.assertEqual((page.replace(f"<small>{words}</small>", ""), self.digest()[0]), (plain, told))
 
     def test_a_row_of_one_day_waits_for_its_chart(self):
         self.results.weeks(["v0.21.0"])
