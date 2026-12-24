@@ -61,7 +61,7 @@ def package(lm, backend, context, cache=None, threads=None, ynnpack="auto",
     if native and api == "shared":
         s.options.update(s.keywords(prefill_tokens=prefill, decode_tokens=decode))
     s.options.update(s.keywords(max_num_tokens=context))
-    if api == "windows" or api == "shared" and backend == "gpu":
+    if api in ("windows", "shared") and backend == "gpu":
         cache = ":nocache"
     if cache is not None:
         s.options["cache_dir"] = cache

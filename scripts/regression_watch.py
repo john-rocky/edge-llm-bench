@@ -118,7 +118,7 @@ from render_dashboard import (ctx_key, device_keys, exclusion, headline_regime, 
 import measured_files  # noqa: E402
 import run_flags  # noqa: E402
 import side_by_side  # noqa: E402
-from render_leaderboard import (CPU_CAP_MAX_DROP_PCT, arm_row, cache_words, history_row, latest_session, newer_release, run_ended_reason,  # noqa: E402
+from render_leaderboard import (CPU_CAP_MAX_DROP_PCT, arm_row, cache_words, history_row, latest_session, newer_release, of_package, run_ended_reason,  # noqa: E402
                                 run_values, would_pool)
 from validate_cells import parse_line  # noqa: E402
 
@@ -341,8 +341,17 @@ def began(rows):
     return min((r["timestamp"] for r in rows if r.get("timestamp")), default="")
 
 
+def program_rows(rows):
+    """The settings and individual runs of a mixed Windows list must belong to the program that gave its number."""
+    if len({of_package(r) for r in rows}) > 1:
+        chosen = of_package(latest_session(rows)[0][0])
+        return [r for r in rows if of_package(r) == chosen]
+    return rows
+
+
 def point_of(rows):
     """What same_way compares of the summary rows of one number: its way, text, stamp and regime, and its model file."""
+    rows = program_rows(rows)
     a = arm_row(rows)
     return {"files": files_of(rows, rows[0].get("model_id") or ""), "sha256": sorted({r.get("model_sha256") for r in rows} - {"", None}),
             "way": same_way.way(rows, a), "prompt": prompt_of(rows), "harness": harness_of(rows), "captured": a["date"], "began": began(rows),
@@ -479,6 +488,7 @@ def build_series(defs, devices, rows, cfg):
                 raise Config(f"two campaigns share a name in the series {ident} {d['arm']} {d['model_id']} {d['task']}")
             points = []
             for crows in sittings.values():
+                crows = program_rows(crows)
                 a = history_row(crows)
                 regime, dec, spread, n = headline(plat, d["task"], a)
                 status = headline_status(a, dec)

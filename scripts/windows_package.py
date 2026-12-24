@@ -1,10 +1,8 @@
 """LiteRT-LM on Windows from Google's own wheel (litert-lm-api on PyPI): the engine=package rows of scripts/run_windows_matrix.py, how
 such a launch is started and what its log says.
 
-On the PC windows/litertlm_package_windows.py drives the unpacked wheel: one process, one engine, a line `LITERTLM_RUN {...}` for each pass
-(the names of scripts/litertlm_package_bench.py) and before them one line `LITERTLM_PACKAGE {...}`: the wheel, its library, the settings. The
-row passes the model, the place and the context alone, so that its number is what a user of the package gets: the thread count and the CPU
-library are the package's own choice. No weight cache is read or written, so no launch of these rows builds one.
+The PC takes a snapshot of the CPU weights before starting LiteRT-LM and after it exits. Read both with the log,
+as for a local comparison. GPU rows leave caching off.
 
 windows/engine-pins.json, "litert-lm-package", names for each release the wheel and the library by their sha256, the folder they lie in, the
 thread count that the source gives when nobody passes one, and the CPU library that the engine takes for each model file (`ynnpack_by_file`,
@@ -14,6 +12,7 @@ file that was exported again. A launch that shows another state than this list d
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import os
@@ -26,10 +25,12 @@ for _p in (pathlib.Path(__file__).resolve().parent, pathlib.Path(__file__).resol
         sys.path.insert(0, str(_p))
 
 import cpu_library  # noqa: E402
+import cpu_weights  # noqa: E402
 import parsers  # noqa: E402
 
 PINS_PATH = pathlib.Path(__file__).resolve().parents[1] / "windows" / "engine-pins.json"
 SCRIPT = "litertlm_package_windows.py"
+WORKER_FILES = (PINS_PATH.with_name(SCRIPT), pathlib.Path(__file__).with_name("engine_settings.py"))
 MARK = "LITERTLM_PACKAGE "
 ADAPTER_LINE = "Selected adapter: "
 RE_CHOSEN = re.compile(r"Choose backend: (\w+)")
@@ -46,12 +47,22 @@ def pinned(label: str = "", pins_path: pathlib.Path = PINS_PATH) -> dict:
     return {**pins[label], "label": label} if label in pins else {}
 
 
+def files(pin):
+    return {pin["artifact"]: pin["sha256"], f"package\\litert_lm\\{pin['library']}": pin["library_sha256"]}
+
+
+def cache_name(pin, file):
+    """Text and forced passes share the same short path inside this job."""
+    key = hashlib.sha256(f"{pin['sha256']}/{file}".encode()).hexdigest()[:20]
+    return "weights-" + key
+
+
 def launch(row, file: str, budget: int | None, passes: int, pin: dict) -> dict:
     """What job.json says of the row's launch: its program and its words."""
     folder = pin["folder"]
     args = ["{tool_dir}\\..\\" + SCRIPT, "--model", f"{{model:{file}}}", f"--backend={row.backend}"]
     if row.backend == "cpu":
-        args.append("--threads=default")
+        args += ["--threads=default", "--cache-dir", "{job}\\" + cache_name(pin, file)]
     args += ["--context", str(row.ctx), "--passes", str(passes)]
     if row.native:
         args += ["--prefill", str(row.native[0]), "--decode", str(row.native[1])]
@@ -112,7 +123,29 @@ def _place(row, console: str) -> tuple:
             off or (f"a signature on {', '.join(others)}" if others else None))
 
 
-def read(row, console: str, file: str, passes: int, pin: dict, adapter_substr: str) -> dict:
+def cache_state(meta, console):
+    """Use Windows paths even when importing the logs on another system."""
+    def snapshot(key):
+        files = json.loads(meta[key])
+        if not isinstance(files, dict):
+            raise ValueError
+        found = {}
+        for name, info in files.items():
+            path = pathlib.PureWindowsPath(name)
+            if (not path.is_absolute() or path.suffix.lower() != ".xnnpack_cache" or not isinstance(info, list)
+                    or len(info) != 4 or not all(type(x) is int for x in info) or info[0] <= 0):
+                raise ValueError
+            found[path] = info
+        return found
+
+    try:
+        before, after = snapshot("weightsBefore"), snapshot("weightsAfter")
+    except (KeyError, TypeError, ValueError):
+        return "absent"
+    return cpu_weights.evidence(before, after, console, pathlib.PureWindowsPath)
+
+
+def read(row, console: str, file: str, passes: int, pin: dict, adapter_substr: str, meta: dict) -> dict:
     """A launch's log -> {"samples": a metrics dict for each pass, "texts": their answers, "conditions", "flags": why it does not count,
     "off": did it run on another device than its row's, "engine": (version, artifact)}. adapter_substr: what the log's line on the chosen
     GPU has to hold."""
@@ -141,13 +174,13 @@ def read(row, console: str, file: str, passes: int, pin: dict, adapter_substr: s
         flags.append("allocation-witness-mismatch")
     cond, off = _place(row, console)
     cond.update(contextTokens=row.ctx, contextRead=made is not None, allocationWitnessTokens=[made] if made else [])
-    if head.get("weight_cache") is not None:
-        cond["weightCache"] = head["weight_cache"]
     if runs and "engineSettings" in runs[0]:
         cond["engineSettings"] = runs[0]["engineSettings"]
     if source:
         cond["contextReadFrom"] = source
     if row.backend == "cpu":
+        state = cache_state(meta, console)
+        cond["engineCache"] = dict(xnnpackWeightCache=state, gpuCache="absent")
         library = cpu_library.of_log(console)
         cond.update(cpuLibrary=library or cpu_library.UNKNOWN, threads=pin.get("default_threads"),
                     threadsFrom=f"the package's default in {pin.get('label')}; its log names none")

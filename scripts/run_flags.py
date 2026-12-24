@@ -46,6 +46,7 @@ TABLE = [
     # what the engine printed
     (r"benchmark-iteration-count-\d+-expected-\d+", ENDS, RUN_ENDED, "a launch with another number of iterations"),
     (r"iteration-\d+-incomplete-metrics", ENDS, RUN_ENDED, "an iteration without a rate or a token count"),
+    (r"cpu-weight-cache-not-loaded", ENDS, RUN_ENDED, "LiteRT-LM did not show that it loaded an unchanged CPU weight cache"),
     (r"invalid-decode", ENDS, RUN_ENDED, "the engine logged an invalid decode"),
     (r"model-benchmark-output-missing", ENDS, RUN_ENDED, "model_benchmark printed no whole report"),
     (r"(iteration-\d+-)?(stats-line-count-\d+|stats-line-unparsable|stats-report-(missing|incomplete))", ENDS, RUN_ENDED,

@@ -240,6 +240,29 @@ class EveryPlace(Case):
         self.assertEqual((code or bool(changes["open"]), "v0.21.0" in text), (True if changes["open"] else 10, True), text)
         self.assertEqual(changes["not_comparable"], [])
 
+    def test_older_windows_package_records_read_like_comparisons(self):
+        def settings(stamp, **conditions):
+            return same_way.settings_of(dict(platform="windows", runtime="litert-lm-cpu", metrics=dict(harnessStamp=stamp),
+                                             conditions=conditions))
+        loaded = settings("compare-windows", engineCache={"xnnpackWeightCache": "loaded"})
+        self.assertIn("CPU weight cache=loaded", loaded)
+        self.assertEqual(settings("cli+package", weightCache="kept", weightCacheBuilt=False), loaded)
+        self.assertEqual(settings("cli+package+weight-cache-kept"), loaded)
+        self.assertEqual(settings("cli+package", weightCache="none"), settings("compare-windows"))
+        self.assertIn("CPU weight cache=built", settings("cli+package", weightCache="kept", weightCacheBuilt=True))
+        self.assertIn("CPU weight cache=absent", settings("cli+package", weightCache="kept", engineCache={"xnnpackWeightCache": "absent"}))
+
+    def test_windows_package_cache_change_is_no_version_change(self):
+        for day, cache, version in ((21, "none", "v0.20.0"), (22, "kept", "v0.20.0"), (23, "kept", "v0.21.0")):
+            self.night(f"2026-12-{day}", "litert-lm-cpu", version, 100, 1000, FORCED,
+                       {"device.systemName": "Windows", "device.modelIdentifier": "fixture", "device.systemVersion": "10.0.26100.1",
+                        "metrics.harnessStamp": "cli+package", "conditions.weightCache": cache})
+        off, kept, newer = self.points()
+        for metric in same_way.METRICS:
+            for point in (kept, newer):
+                self.assertIn("weight cache", same_way.reason(off, point, metric))
+            self.assertFalse(same_way.apart(kept, newer, metric))
+
     def test_the_memory_of_a_launch_that_builds_the_weight_cache_is_compared_with_its_like_only(self):
         """Until 19 December a launch on the Mac found the cache that the one before it had left, then the runner deleted it each time, and since the
         records say which it was the first launch builds it and is left out."""

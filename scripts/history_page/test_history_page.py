@@ -4248,6 +4248,18 @@ class HistoryPage(unittest.TestCase):
                          [(50, 3, ["sha-v0.21.0-package"]), (100, 3, ["sha-v0.21.0-ours"])])
         self.assertEqual((line["current"]["decode_tps"], [run["decode_tps"] for run in line["current"]["runs"]]), (50, [49.5, 50.0, 50.5]))
 
+    def test_windows_package_cache_modes_make_two_points(self):
+        import records
+        self.windows("2026-12-24", {"v0.21.0": [50] * 4})
+        folder = records.read(self.results.path)
+        for r in folder.rows:
+            r.update(runtime="litert-lm-cpu", harness_stamp="cli+package")
+        folder.rows += [dict(r, run_settings="CPU weight cache=loaded", timestamp=r["timestamp"].replace("T09:", "T10:"), decode_tps="100")
+                        for r in folder.rows]
+        line, = news.compute(folder, "LiteRT-LM")["lines"]
+        self.assertEqual([(p["decode_tps"], p["n"]) for p in line["every"]], [(51, 3), (100, 3)])
+        self.assertEqual([r["decode_tps"] for r in line["current"]["runs"]], [100.0] * 3)
+
     def test_two_builds_under_one_version_are_one_number(self):
         """The judge has to see both: with another set of runs on the other side they have no order."""
         self.results.session("2026-12-20", [("litert-lm-gpu", "v0.21.0", 100, 1000)], run="0001")

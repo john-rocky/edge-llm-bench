@@ -100,6 +100,18 @@ def missing(directory, model=None):
     return directory / f"{model.name}_{int(stat.st_mtime)}_{stat.st_size}.xnnpack_cache" not in files
 
 
+def evidence(before, after, output, path=Path):
+    """Classify a launch on the host or from its saved snapshots, using the host's path rules."""
+    # A model's reply can quote a log message. Only the load before the first pass counts.
+    lines = [line for line in output.splitlines() if not line.startswith(("LITERTLM_RUN ", "LITERTLM_ANSWERS "))]
+    if BUILD.search("\n".join(lines)) or any(before.get(p) != value for p, value in after.items()):
+        return "built"
+    opened = output.partition("LITERTLM_RUN ")[0]
+    if after and before == after and any(path(name) in after for name in LOAD.findall(opened)):
+        return "loaded"
+    return "absent"
+
+
 class Launch:
     """Take the evidence on both sides of the process, including its exit."""
 
@@ -110,14 +122,7 @@ class Launch:
 
     def state(self, output):
         after = snapshot(self.directory)
-        # A model's reply can quote a log message. An engine opened for questions behind the runs cannot prove a load either.
-        lines = [line for line in output.splitlines() if not line.startswith(("LITERTLM_RUN ", "LITERTLM_ANSWERS "))]
-        if BUILD.search("\n".join(lines)) or any(self.before.get(p) != value for p, value in after.items()):
-            return "built"
-        opened = output.partition("LITERTLM_RUN ")[0]
-        if after and self.before == after and any(Path(name) in after for name in LOAD.findall(opened)):
-            return "loaded"
-        return "absent"
+        return evidence(self.before, after, output)
 
     def finish(self, log, records, preparing=False):
         """Keep the evidence of a rejected start outside the tables, even when it was meant to count."""
@@ -136,8 +141,60 @@ class Launch:
         raise ValueError(f"Not counted because {reason}.")
 
 
+LEGACY_STAMP = "weight-cache-kept"
+
+
+def recorded(record):
+    """The CPU package's state, or None for a run with caching off. Only older Windows lists used kept/none."""
+    c = record.get("conditions") or {}
+    system = (record.get("device") or {}).get("systemName") or record.get("platform") or ""
+    if not system.lower().startswith(("windows", "linux")) or record.get("runtime") not in ("litert-lm", "litert-lm-cpu"):
+        return None
+    cache = c.get("engineCache")
+    if isinstance(cache, dict):
+        return cache.get("xnnpackWeightCache")
+    m = record.get("metrics") or {}
+    if system.lower().startswith("windows") and (c.get("weightCache") == "kept" or
+            "weightCache" not in c and LEGACY_STAMP in (m.get("harnessStamp") or "").split("+")):
+        return "built" if c.get("weightCacheBuilt") or c.get("launchFirstEver") or m.get("firstEver") else "loaded"
+    return None
+
+
+def state_of_row(row):
+    """Read the same state from a summary, including summaries that only stamped the cache mode."""
+    for setting in (row.get("run_settings") or "").split("; "):
+        if setting.startswith("CPU weight cache="):
+            return setting.split("=", 1)[1]
+    if row.get("platform") == "windows" and LEGACY_STAMP in (row.get("harness_stamp") or "").split("+"):
+        return "built" if row.get("first_ever") == "True" else "loaded"
+    return None
+
+
+def windows_package(row):
+    """One group per cache mode for the Windows package. Other programs have an empty key."""
+    if row.get("platform") != "windows":
+        return ""
+    stamp = row.get("harness_stamp") or ""
+    if "+package" in stamp or stamp.startswith("compare-windows") and row.get("runtime") == "litert-lm-cpu":
+        return "on" if state_of_row(row) else "off"
+    return ""
+
+
+def excluded(row):
+    state = state_of_row(row)
+    return bool(state and (state != "loaded" or row.get("first_ever") == "True"))
+
+
 def counted(record):
     """Old comparisons have no engineCache. A first launch has no place in a round, even in a busy comparison."""
+    if state := recorded(record):
+        return state == "loaded" and not (record.get("metrics") or {}).get("firstEver")
     cache = (record.get("conditions") or {}).get("engineCache")
     return not (record.get("metrics") or {}).get("firstEver") and (
         cache is None or isinstance(cache, dict) and cache.get("xnnpackWeightCache") == "loaded")
+
+
+if __name__ == "__main__":
+    # run_job.ps1 saves one snapshot on either side of the process.
+    import sys
+    print(json.dumps({str(p): values for p, values in snapshot(Path(sys.argv[1])).items()}))

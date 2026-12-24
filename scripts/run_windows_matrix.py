@@ -700,6 +700,10 @@ def plan_job(cells_files: list, campaign: str, pins: dict, model_specs: dict,
         "engines": {t: pins[lb]["artifact"] for t, lb in labels.items()},
         "launches": releases_in_turn(rows, launches),
     }
+    weights = {path.name: dict(folder=windows_package.cache_name(package, path.name), model=path.name, bytes=size)
+               for row in rows if row.package and row.backend == "cpu" for path, size in [models[model_key(row)]]}
+    if weights:
+        job["cpuWeights"] = list(weights.values())
     plan = Plan(rows, models, labels, job, passes, native_passes, package)
     plan.choices = choices
     return plan
@@ -859,9 +863,16 @@ def launch_number(passes: list, speeds=tuple(LAUNCH_SPEED.values())) -> dict:
     return out if set(speeds) <= set(out) else {}
 
 
+def _package_flags(read):
+    flags = list(read["flags"])
+    if read["conditions"].get("engineCache", {}).get("xnnpackWeightCache") == "absent":
+        flags.append("cpu-weight-cache-not-loaded")
+    return flags
+
+
 def _package_native_fields(row: WinRow, read: dict, passes: int) -> tuple:
     """The same four for a launch of Google's package (windows_package.read), whose passes hold what the package reports."""
-    flags, made = list(read["flags"]), []
+    flags, made = _package_flags(read), []
     for n, sample in enumerate(read["samples"], 1):
         counts = (sample.get("promptTokenCount"), sample.get("generatedTokenCount"))
         wrong = [name for name, was, asked in zip(("prompt-token-count-mismatch", "decode-token-count-mismatch"), counts, row.native) if was != asked]
@@ -989,7 +1000,7 @@ def _adapter_substr(row: WinRow) -> str:
 def _package_text_fields(row: WinRow, read: dict, budget: int, passes: int) -> tuple:
     """_launch_fields of a text launch of Google's package (windows_package.read)."""
     samples = read["samples"]
-    flags = read["flags"] + [flag for n, sample in enumerate(samples, 1) for flag in parsers.pass_flags(n, sample, row.ctx, budget)]
+    flags = _package_flags(read) + [flag for n, sample in enumerate(samples, 1) for flag in parsers.pass_flags(n, sample, row.ctx, budget)]
     return (samples + [{}] * max(0, passes - len(samples)), {**read["conditions"], "protocolFlags": list(dict.fromkeys(flags))},
             read["texts"], read["off"])
 
@@ -1207,6 +1218,13 @@ def runs_of(row: WinRow, logs: pathlib.Path, key: tuple, built: set):
             yield number, left
 
 
+def builds_cache(row, conditions, first):
+    """The package has direct evidence even for a repeat or a resumed job."""
+    if row.package:
+        return conditions.get("engineCache", {}).get("xnnpackWeightCache") == "built"
+    return first and (row.runtime == "litert-lm" or bool(row.backend))
+
+
 def write_native_records(row: WinRow, campaign_dir: pathlib.Path, log_rel: str, common: dict, build: str,
                          harness: str, built: set, stamp: str = HARNESS_STAMP, native_passes: int = NATIVE_PASSES, package: dict | None = None) -> tuple:
     """The records of a native-benchmark row, one per run, in the phones' form (android/bench/run_cell.py), appended to
@@ -1230,7 +1248,7 @@ def write_native_records(row: WinRow, campaign_dir: pathlib.Path, log_rel: str, 
         speeds = [LAUNCH_SPEED[launch["phase"]] for launch in launches] if row.two_launch else [*LAUNCH_SPEED.values()]
         version, artifact = common["engineVersion"], common["engineArtifact"]
         if row.package:
-            read = windows_package.read(row, launches[0]["console"], common["model"]["file"], native_passes, package or {}, _adapter_substr(row))
+            read = windows_package.read(row, launches[0]["console"], common["model"]["file"], native_passes, package or {}, _adapter_substr(row), first)
             (version, artifact), (metrics, fields, flags, off) = read["engine"], _package_native_fields(row, read, native_passes)
         else:
             metrics, fields, flags, off = _native_fields(row, launches, native_passes)
@@ -1249,8 +1267,7 @@ def write_native_records(row: WinRow, campaign_dir: pathlib.Path, log_rel: str, 
             built.discard(key)
         cold = not row.two_launch and row.regime != "warm"
         passes = fields.get("launchPasses")
-        # Google's package runs here without a cache, so none of its launches builds one
-        builds = key not in built and not row.package and (row.runtime == "litert-lm" or bool(row.backend))
+        builds = builds_cache(row, fields, key not in built)
         first_ever = builds if passes is not None else cold and key not in built
         exits = [launch["meta"].get("exitCode") for launch in launches]
         starts = [epoch_seconds(str(launch["meta"].get("start") or "")) for launch in launches]
@@ -1433,7 +1450,7 @@ def write_records(plan: Plan, campaign_dir: pathlib.Path, invocation: str, *,
             name, meta, console = launch["name"], launch["meta"], launch["console"]
             named, told = model_identity([meta], path.name, (model_shas or {}).get(path.name))
             if row.package:
-                read = windows_package.read(row, console, path.name, plan.passes, plan.package, _adapter_substr(row))
+                read = windows_package.read(row, console, path.name, plan.passes, plan.package, _adapter_substr(row), meta)
                 samples, checks, texts, off = _package_text_fields(row, read, ctx["budget"], plan.passes)
                 version, artifact = read["engine"]
                 if choice and "engineSettings" in checks:
@@ -1460,7 +1477,7 @@ def write_records(plan: Plan, campaign_dir: pathlib.Path, invocation: str, *,
                 # the job found no GPU cache of the file before this run (removed at the job's start, or when the
                 # adapter changed): this run compiled and wrote them, whatever ran before it
                 built.discard(key)
-            first_ever = key not in built and not row.package and (row.runtime == "litert-lm" or bool(row.backend))
+            first_ever = builds_cache(row, checks, key not in built)
             paired = row.runtime == "litert-lm"
             start = str(meta.get("start") or "")
             # The label of the content the run loaded: a Hub file replaced in place under the same name (the
@@ -1478,7 +1495,9 @@ def write_records(plan: Plan, campaign_dir: pathlib.Path, invocation: str, *,
                     metrics = {"harnessStamp": text_stamp, **sample, "coldRun": i == 1}
                     if isinstance(peak, int) and peak > 0:
                         metrics["memoryPeakResidentMB"] = peak / 2**20
-                    if first_ever and i == 1:
+                    if "engineCache" in checks:
+                        metrics["firstEver"] = first_ever
+                    elif first_ever and i == 1:
                         metrics["firstEver"] = True
                     if first_word and i == 1:
                         metrics["startToFirstTextFromLogMS"] = first_word["startToFirstTextFromLogMS"]

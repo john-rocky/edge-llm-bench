@@ -60,6 +60,12 @@ class Conditions(unittest.TestCase):
         beside = [dict(r, campaign=ours[-1]["campaign"]) for r in package]      # in one folder with our build they are no set of both
         self.assertEqual(self.times(ours + beside, place="CPU", device="FIXTURE-WINDOWS"), (1.15, 6, 1))
 
+    def test_windows_package_cache_modes_are_no_pair(self):
+        laptop = {"plat": "windows", "arm": "litert-lm-cpu"}
+        off = sets(20, 21, 22, 23, **laptop, harness_stamp="cli+package")
+        kept = sets(60, first=4, **laptop, harness_stamp="cli+package+weight-cache-kept")
+        self.assertEqual(self.times(off + kept, place="CPU", device="FIXTURE-WINDOWS"), (1.15, 6, 1))
+
     def test_sets_that_take_no_part(self):
         rows = sets(20, 21, 22, 23, 80)
         self.assertEqual(self.times(rows)[0], 4.0)

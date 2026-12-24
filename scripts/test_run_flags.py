@@ -55,7 +55,7 @@ ENDING = ["low-power-mode", "engine-exit-1", "engine-exit-None", "engine-exit--9
           "run raised", "warm-up raised", "stop-error", "stop-cancelled", "stop-hang",
           "stop-max_length", "status-failed", "withdrawn", "cloud-week-incomplete",
           "endurance-crash", "benchmark-iteration-count-1-expected-2", "iteration-1-incomplete-metrics",
-          "invalid-decode", "model-benchmark-output-missing", "stats-line-count-2", "stats-line-unparsable",
+          "cpu-weight-cache-not-loaded", "invalid-decode", "model-benchmark-output-missing", "stats-line-count-2", "stats-line-unparsable",
           "stats-report-missing", "stats-report-incomplete", "stats-rate-mismatch",
           "counter-prompt_tps-not-positive-finite", "echo-mismatch", "prompt-token-count-mismatch",
           "no-cpu-part-for-this-phone",

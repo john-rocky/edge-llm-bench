@@ -31,6 +31,8 @@ import json
 import os
 import re
 
+import cpu_weights
+
 METRICS = ("decode_tps", "prefill_tps", "mem_peak_mb", "ttft_ms")
 MEMORY = "mem"      # the start of a metric's name: the memory is that of the whole run, whichever pass counts for the speeds
 # what a run had whose record names no such option
@@ -85,7 +87,7 @@ STAMPS = (("mlx-default-step", "MLX reads the prompt in steps of its package's o
           ("threads-", "the number of threads is another one"), ("ddp-route", "it runs on a phone in a device lab"),
           ("litert-one-engine", "all passes of a launch use one loaded model"),
           *((f"{word}-pass", f"each launch does the task {word} times") for word in ("two", "three", "four", "five")))
-SILENT_STAMPS = {"mlx-step-1024"}      # it says of a run what every run before it did without a word
+SILENT_STAMPS = {"mlx-step-1024", cpu_weights.LEGACY_STAMP}      # already the default or in run_settings
 
 
 # ---------------------------------------------------------------- what a record says
@@ -128,11 +130,8 @@ def settings_of(record, picks=False):
         "qos": ("on" if c["engineQos"].get("state") == "high" else "off") if isinstance(c.get("engineQos"), dict) else None,
         "app": (record.get("device") or {}).get("buildConfiguration") if (record.get("device") or {}).get("buildConfiguration") == "Debug" else None,
         "rest": first(*(c.get(k) for k in ("restBeforeSecondPassSeconds", "restBeforeSeconds", "pauseBetweenRunsSeconds")))}
-    system = (record.get("device") or {}).get("systemName") or record.get("platform") or ""
-    cache = c.get("engineCache")
-    if (system.lower().startswith(("windows", "linux")) and record.get("runtime") in ("litert-lm", "litert-lm-cpu")
-            and isinstance(cache, dict) and cache.get("xnnpackWeightCache") in ("loaded", "built")):
-        found["CPU weight cache"] = cache["xnnpackWeightCache"]
+    if state := cpu_weights.recorded(record):
+        found["CPU weight cache"] = state
     return "; ".join(f"{name}={value}" for name, value in found.items() if value)
 
 
@@ -219,6 +218,9 @@ def way(rows, a):
         built = [b for b, r in zip(built, counted) if r.get("first_ever") != "True"] or built
         out["weight cache"] = "anew" if any(built) else "in place"
     named = [dict(part.split("=", 1) for part in (r.get("run_settings") or "").split("; ") if "=" in part) for r in counted]
+    for settings, row in zip(named, counted):
+        if state := cpu_weights.state_of_row(row):
+            settings["CPU weight cache"] = state
     for name in {k for one in named for k in one}:
         out[name] = together(one.get(name) or DEFAULTS.get(name) for one in named)
     ran = [r for r in counted if str(r.get("first_ever")) != "True"] or counted

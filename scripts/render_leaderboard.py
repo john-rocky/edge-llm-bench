@@ -326,8 +326,8 @@ def sampler_detail(a):
 
 def _noted(rows):
     """Words beside a number that take no order away. Private comparisons give the cache rule under the table."""
-    weekly = any(r.get("platform") == "linux" and r.get("runtime") == "litert-lm-cpu"
-                 and "CPU weight cache=loaded" in (r.get("run_settings") or "") for r in rows)
+    weekly = any((r.get("platform") == "linux" or "+package" in (r.get("harness_stamp") or ""))
+                 and r.get("runtime") == "litert-lm-cpu" and cpu_weights.state_of_row(r) == "loaded" for r in rows)
     return "; ".join(filter(None, (run_flags.noted_words(rows), file_words(rows), cpu_weights.NOTE if weekly else "")))
 
 
@@ -3148,8 +3148,8 @@ def _reads_later(sess, include_cpu_capped=False):
 
 
 def of_package(r):
-    """Did the run start Google's own package for Windows (engine=package of the cells files), and not the program we build from the same release?"""
-    return r.get("platform") == "windows" and "+package" in (r.get("harness_stamp") or "")
+    """Group Windows package rows by cache mode. Either mode takes precedence over a local build."""
+    return cpu_weights.windows_package(r)
 
 
 def _same_engine_and_file(sess, other):
@@ -3374,7 +3374,7 @@ def latest_session(rows, include_cpu_capped=False):
     sets = _without_fallen(_without_built(_without_cooled(sets, include_cpu_capped), include_cpu_capped), include_cpu_capped)
     if any(map(of_package, rows)):
         takes = all(map(of_package, rows)) or any(of_package(s[0]) and is_full_and_counted(s, include_cpu_capped) for s in sets)
-        sets = [s for s in sets if of_package(s[0]) == takes]
+        sets = [s for s in sets if bool(of_package(s[0])) == takes]
     sess, *older = sets
     if _of_two_versions(sess):
         week = next((s for s in older if not _of_two_versions(s) and _same_engine_and_file(s, sess)), None)
@@ -4273,7 +4273,12 @@ def login_note(a):
 
 
 def _prepared_cpu_weights(row):
-    return row.get("first_ever") == "True" and "CPU weight cache=" in (row.get("run_settings") or "")
+    return cpu_weights.excluded(row)
+
+
+def _allow_cache_builds(rows):
+    # A fallback for other programs never admits a CPU package launch that lacked a load.
+    return [r if _prepared_cpu_weights(r) else dict(r, first_ever="") for r in rows]
 
 
 def cell_row(rows, include_cpu_capped=False):
@@ -4285,8 +4290,7 @@ def cell_row(rows, include_cpu_capped=False):
     a = arm_row(rows, include_cpu_capped)
     if _headline(rows[0], a) is not None:
         return a
-    # The package makes a separate CPU launch solely to write the weights. Even alone it is no measurement.
-    unmarked = [r if _prepared_cpu_weights(r) else dict(r, first_ever="") for r in rows]
+    unmarked = _allow_cache_builds(rows)
     for these, capped, why in ((rows, True, {"ceiling_fell": True}), (unmarked, include_cpu_capped, {"cache_launches": True}),
                                (unmarked, True, {"cache_launches": True, "ceiling_fell": True})):
         if these is unmarked and would_pool(a) > a["cpu_capped_n"]:
@@ -4308,7 +4312,7 @@ def history_row(rows, include_cpu_capped=False, later=False):
         return x["warm"] if later else _headline(rows[0], x)
     if shown(a) is not None or would_pool(a) > a["cpu_capped_n"]:       # a number, or a launch that failed: the point says that instead
         return a
-    b = arm_row([dict(r, first_ever="") for r in rows], include_cpu_capped, later)
+    b = arm_row(_allow_cache_builds(rows), include_cpu_capped, later)
     if shown(b) is None:
         return a
     built = _weight_cache(rows[0].get("runtime") or "") and (b["mem"] or b["mem_peak"]) and not b["mem_apart"]

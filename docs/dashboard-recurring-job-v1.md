@@ -3091,6 +3091,9 @@ once. The PC does the rest:
   `com.edge-llm-bench.dashboard-v1.<key>.files`): the
   files of the slot's lists, no run, and one ledger line that says what was
   fetched or cannot be had, and how many rows that would cost.
+- For LiteRT-LM CPU rows with `engine=package`, allow one model file's size per distinct model in the largest list
+  above `minFreeDiskGiB` on the job disk. Only launches that load unchanged weights count, as in `./bench compare`.
+  Each list clears its private weights at both ends. The guard clears them after a stop.
 - It runs each list with `run_job.ps1 -Undisturbed`. A run that an SSH
   connection fell into, during which adb.exe worked or the network moved much,
   or beside which Windows' search indexer was at work, is moved aside and made again, twice at most. A run that finds the indexer

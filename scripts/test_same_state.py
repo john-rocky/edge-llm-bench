@@ -1111,6 +1111,32 @@ class SameState(unittest.TestCase):
                         notes = [n for n in board.order_notes("mac", LONG, *pair, "decode_tps", ("LiteRT-LM", "llama.cpp")) if "package" in n]
                         self.assertEqual(notes, ["the maker's own package replies 1.5 times as fast as our build here; llama.cpp is ahead even so"] if who == 1 else [], v)
 
+    def test_windows_package_cache_modes_never_share_a_number(self):
+        def runs(name, start, speed, stamp):
+            return [row("windows", "litert-lm-cpu", LONG, n == 0, speed, minute=start + m, campaign=name, engine_version="v0.21.0",
+                        harness_stamp="cli+package" + stamp, launch_pass=str(n + 1), counted_pass="4", source="one.jsonl", **FOUR)
+                    for m in range(3) for n in range(4)]
+
+        off = runs("before", 0, 20, "")
+        for folder in ("before", "after"):
+            kept = runs(folder, 3, 80, "+weight-cache-kept")
+            for r in kept[4:]:
+                r.update(harness_stamp="cli+package", run_settings="CPU weight cache=loaded")
+            both = off + kept
+            self.assertEqual([board.arm_row(s)["warm"] for s in board._sets(both)], [80, 20])
+            self.assertEqual(board.arm_row(both)["warm"], 80)
+            import regression_watch
+            self.assertEqual(regression_watch.point_of(both)["way"]["CPU weight cache"], "loaded")
+            self.assertEqual(board.other_sets(kept, both), {})
+            for state in ("built", "absent", None):
+                failed = [dict(r, run_settings="CPU weight cache=" + state if state else "", first_ever="True") for r in kept[:4]]
+                for read in (board.cell_row, board.history_row):
+                    self.assertIsNone(read(failed)["warm"])
+            cell = {"raw_path": folder, "platform": "windows", "device": "FIXTURE-WINDOWS", "arm": "litert-lm-cpu", "model_id": FOUR["model_id"],
+                    "artifact_file": FOUR["model_file"], "task": LONG, "context_tokens": "2048", "engine": "v0.21.0"}
+            (_, selected), = pair_orders.of_page([cell], both)
+            self.assertEqual(selected, kept)
+
     @patch.object(board, "_pin", lambda platform, runtime: "v0.22.0")
     def test_the_makers_package_and_our_build_in_one_list_are_two_numbers(self):
         """2026-12-24: one list on the laptop runs Google's Windows package and our own build of the release in turns, with one model file. No number

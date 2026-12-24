@@ -309,6 +309,14 @@ class Rules(unittest.TestCase):
                                            "speculative_decoding_config.mode": "OFF", **({"thread_count": 4} if cpu else {})})
             build_summary.check_engine_settings({"conditions": {"engineSettings": plan.record}}, "package")
 
+    def test_windows_package(self):
+        lm = SimpleNamespace(interfaces=SimpleNamespace(CPU=dict, GPU=dict))
+        for backend in ("cpu", "gpu"):
+            for counts in ({}, dict(prefill=1024, decode=256)):
+                plan = settings("package", lm, backend, 2048, "job" if backend == "cpu" else None, api="windows", **counts)
+                self.assertEqual(plan.options["cache_dir"], "job" if backend == "cpu" else ":nocache")
+                self.assertEqual(plan.record["cache_dir"], "directory" if backend == "cpu" else ":nocache")
+
     def test_launch_order(self):
         parts = [settings("server", "prefix", threads=4, context=2048),
                  settings("server", "prefix", threads=2)]

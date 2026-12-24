@@ -4,8 +4,7 @@ Runs the `windows` rows of a cells file on a Windows PC reached over SSH, one fr
 writes the same `schema/result.v1.json` records as benchmarks on the other platforms.
 
 To compare one model on the PC you sit at, see [compare.md](../docs/compare.md#on-a-windows-pc).
-That command uses the LiteRT-LM Python package. On the CPU it keeps the weight cache in the bench's own folder,
-separate from the program built here. The launch that wrote it does not count. The GPU comparison leaves its cache off.
+That command and the weekly lists use the same [CPU weight cache rule](#googles-package) for the LiteRT-LM Python package.
 
 | file | what it does |
 |---|---|
@@ -222,14 +221,15 @@ A run is one record, and its speeds are the middle one of passes 2 to 4, for the
 keeps the passes in `conditions.launchPasses`: `pass`, the three speeds, the two token counts, `endReason`, `flags`.
 LiteRT-LM's are 1 to 5, llama.cpp's 2 to 5, and `samples_ts` in `conditions.launches` has all ten repetitions. The fifth pass
 is in no number; it shows whether a launch was still getting faster. A run with a flag keeps its passes and has no speed.
-The first run of a row builds the engine's or the driver's caches (`conditions.launchFirstEver`, `metrics.firstEver`) and
-counts in no number, except for llama.cpp on the CPU, which builds none: `runs=4` gives three that count.
+Allow `runs=4` for three counted launches when one prepares caches (`conditions.launchFirstEver`, `metrics.firstEver`).
+llama.cpp on the CPU builds none.
 
 Work that other programs do beside a launch takes it out of no number. Where a job made a launch again because of it, the earlier
 one lies in `host-logs/<invocation>/disturbed/`, the last one's JSON names it with the reason (`repeated`), and both have a
 record; the earlier one's says the reason (`conditions.madeAgainFor`). That holds for a login to the PC too, and the number says
-during how many of its launches there was one. A launch that ended badly has no record where the job made it again. The clock says
-which launch was the first and built the caches, also when it is one that was made again. llama.cpp's prompt and reply are launches of their own, so one of the two may have been made more often: the k-th
+during how many of its launches there was one. A failed launch that the job repeated has no record.
+For a local LiteRT-LM build the earliest successful launch marks the cache build.
+llama.cpp's prompt and reply are separate launches. One may have run more often than the other. The k-th
 of each by the clock are run k, and the last runs of a row have a prompt or a reply alone. A llama.cpp label
 needs its `llama_bench_files` in `windows/engine-pins.json`.
 
@@ -243,12 +243,17 @@ five repetitions where its commands have no `-r`, and the summary reads the midd
 ### Google's package
 
 A LiteRT-LM row with `engine=package` runs Google's own wheel for Windows, `litert-lm-api` on PyPI, instead of the program that
-`windows/build_litert_lm.ps1` builds. `windows/litertlm_package_windows.py` drives it: one process, one engine, `--passes` passes, one
-line `LITERTLM_RUN` for each. The row passes the model file, the place and the context and nothing else, so its number is what a user of
-the package gets. The package reads and writes no weight cache here, so no launch of these rows is left out for building one.
+`windows/build_litert_lm.ps1` builds. `windows/litertlm_package_windows.py` runs all passes in one process.
+
+`conditions.engineSettings.cache_dir` says `directory` on the CPU and `:nocache` on the GPU.
+On the CPU, only launches that log a load of an unchanged weight cache count. Any launch that writes it is out,
+including a repeat. The log and the files before and after each launch give `conditions.engineCache.xnnpackWeightCache`
+(`built`, `loaded` or `absent`). The GPU package leaves caching off. A comparison keeps its own files across runs.
+A job shares a private folder per model between tasks and removes its weights on exit. Allow one model file's size
+per CPU model above the free space minimum (5 GB for a standalone job).
 
 `litert-lm-package` in `windows/engine-pins.json` names the wheel, its sha256 and the sha256 of `litert-lm.dll` in it, and the folder under
-`<root>\engines` where all of it lies: the wheel, its contents unpacked in `package\`, the script beside them, `py\` (a link to
+`<root>\engines` where all of it lies: the wheel, its contents unpacked in `package\`, the worker and `engine_settings.py` beside them, `py\` (a link to
 Python 3.11 or later) and `pyreal\` (a copy of `python.exe`). Nothing is installed. A row with `adapter=igpu` starts the copy, because
 Windows keeps its GPU preference under the whole path of a program; `BENCH_WINDOWS_PYTHON_HOME` names the Python it belongs to.
 

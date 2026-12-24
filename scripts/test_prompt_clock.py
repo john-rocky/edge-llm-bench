@@ -184,6 +184,16 @@ class PromptClock(unittest.TestCase):
         for other in (dict(cold=True), dict(task=LONG), dict(engine_version="v0.19.0"), dict(model_file="other"), dict(device="another")):
             self.assertNotEqual(speed(**other), speed(), other)
 
+    def test_windows_package_first_steps_stay_with_their_cache_mode(self):
+        def run(stamp="cli+package", **more):
+            return row("windows", "litert-lm-cpu", 1000, harness_stamp=stamp, **more)
+        kept = run(run_settings="CPU weight cache=loaded", step=60)
+        steps = prompt_clock.FirstSteps([run("cli", step=80), run(step=20), kept,
+                                         run(run_settings="CPU weight cache=built", step=200)], board.pass_state, board.logical_model)
+        for example, want in ((run("cli"), 80), (run(), 20), (run("cli+package+weight-cache-kept"), 60),
+                              (run("compare-windows", run_settings="CPU weight cache=loaded"), 60)):
+            self.assertEqual((steps.median(example), steps.longest(example)), (want, want))
+
     def test_the_longest_step_on_record_bounds_an_estimate(self):
         first = [row("mac", "litert-lm", 1000, task=LONG, cold=True, most=m) for m in (90, 150)]
         later = [row("mac", "litert-lm", 1000, task=LONG, most=m) for m in (20, 30)]

@@ -250,14 +250,14 @@ def check_package(plan: rwm.Plan) -> None:
     script beside it (windows/README.md, Google's package)."""
     if not any(row.package for row in plan.rows):
         return
-    pin, script = plan.package, REPO / "windows" / rwm.windows_package.SCRIPT
+    pin = plan.package
     folder = f"{root()}\\engines\\{pin['folder']}"
-    bad = host_mismatch(folder, {pin["artifact"]: pin["sha256"], f"package\\litert_lm\\{pin['library']}": pin["library_sha256"]})
+    bad = host_mismatch(folder, rwm.windows_package.files(pin))
     if bad:
         raise RuntimeError(f"{folder} does not hold {pin['label']} of Google's package ({', '.join(bad)} differ or are missing): unpack the "
                            "wheel of windows/engine-pins.json there (windows/README.md, Google's package)")
-    scp_up(REPO / "scripts" / "engine_settings.py", f"{folder}\\engine_settings.py")
-    scp_up(script, f"{folder}\\{script.name}")
+    for script in rwm.windows_package.WORKER_FILES:
+        scp_up(script, f"{folder}\\{script.name}")
 
 
 def openvino_dir(label: str) -> str:
@@ -289,6 +289,9 @@ def job_for_host(plan: rwm.Plan, root_dir: str, litert_label: str = "") -> dict:
 def write_job(plan: rwm.Plan, job_dir: pathlib.Path, litert_label: str = "") -> None:
     """job.json + prompts\\<task>.txt, what run_job.ps1 reads (a native-benchmark row has no prompt)."""
     (job_dir / "job.json").write_text(json.dumps(job_for_host(plan, root(), litert_label), indent=1), encoding="utf-8")
+    if plan.job.get("cpuWeights"):
+        shutil.copy2(rwm.REPO / "scripts" / "cpu_weights.py", job_dir)
+        shutil.copy2(rwm.REPO / "windows" / "package_cache.ps1", job_dir)
     prompts = job_dir / "prompts"
     prompts.mkdir(parents=True, exist_ok=True)
     for row in plan.rows:

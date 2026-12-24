@@ -7,7 +7,7 @@ LITERTLM_RUN line for each pass, the mark and the names of scripts/litertlm_pack
 --prefill P --decode D: the package's own benchmark (litert_lm.Benchmark), the counts forced.
 --chat FILE: the text of FILE as one user message in a new conversation for each pass.
 Everything that is not passed is the package's default: --threads=default passes no count, --ynnpack auto passes nothing.
-No weight cache is read or written, as on Linux.
+The job supplies a private CPU weight cache for each model. GPU launches leave caching off.
 """
 import argparse
 import dataclasses
@@ -57,7 +57,10 @@ def main():
     parser.add_argument("--decode", type=int)
     parser.add_argument("--chat")
     parser.add_argument("--max-output", type=int, default=128)
+    parser.add_argument("--cache-dir")
     args = parser.parse_args()
+    if (args.backend == "cpu") != bool(args.cache_dir):
+        parser.error("--cache-dir is required on the CPU and only there")
     if bool(args.chat) == bool(args.prefill and args.decode):
         parser.error("either --chat or --prefill and --decode")
     threads = None if args.threads == "default" else int(args.threads)
@@ -72,12 +75,12 @@ def main():
         "python": platform.python_version(), "model": os.path.basename(args.model), "backend": args.backend,
         "threads": args.threads if threads is None else threads, "ynnpack": args.ynnpack, "context": args.context,
         "passes": args.passes, "prefill": args.prefill, "decode": args.decode,
-        "chat": os.path.basename(args.chat) if args.chat else None, "weight_cache": "none"}), flush=True)
+        "chat": os.path.basename(args.chat) if args.chat else None}), flush=True)
 
     import litert_lm
     # Only at this level the engine names the GPU, and the library each part of the model runs on.
     litert_lm.set_min_log_severity(litert_lm.LogSeverity.VERBOSE)
-    plan = settings("package", litert_lm, args.backend, args.context, None, threads,
+    plan = settings("package", litert_lm, args.backend, args.context, args.cache_dir, threads,
                     args.ynnpack, args.prefill, args.decode, api="windows")
     if args.chat:
         with open(args.chat, encoding="utf-8") as f:

@@ -26,6 +26,8 @@ import collections
 import math
 import statistics
 
+import cpu_weights
+
 FEWEST_TOKENS = 128     # LiteRT-LM reads a prompt in steps of 128 tokens and fills the last one up, so 2 tokens take as long as 100
 ONE_ENGINE = "+litert-one-engine"   # harness stamp of the Mac and iPhone programs: all forced passes of a launch ran on one engine
 NEW_ENGINE = "new engine in a used process"     # the state of such a pass where each built its own (render_leaderboard.pass_state)
@@ -291,6 +293,8 @@ class FirstSteps:
         self._state, self._model = state, model
         steps, alone, self._longest = collections.defaultdict(list), collections.defaultdict(list), collections.defaultdict(float)
         for r in filter(_is_litert, rows):
+            if cpu_weights.excluded(r):
+                continue
             step, bound = _number(r.get("first_step_ms")), own_bound(r)
             if step:
                 steps[self._alike(r)].append(step)
@@ -303,11 +307,11 @@ class FirstSteps:
         self._median, self._alone = ({k: statistics.median(v) for k, v in found.items()} for found in (steps, alone))
 
     def _alike(self, r):
-        return tuple(r.get(k) for k in ("device", "runtime", "model_file", "engine_version", "task")) + (self._state(r),)
+        return tuple(r.get(k) for k in ("device", "runtime", "model_file", "engine_version", "task")) + (self._state(r), cpu_weights.windows_package(r))
 
     def _places(self, r, state):
         """The keys of a longest step: the engine's own version first, then any (None). The state None = any pass of the text tasks."""
-        return [(r.get("device"), r["runtime"], self._model(r.get("model_id") or ""), state, v) for v in (r.get("engine_version"), None)]
+        return [(r.get("device"), r["runtime"], self._model(r.get("model_id") or ""), state, cpu_weights.windows_package(r), v) for v in (r.get("engine_version"), None)]
 
     def median(self, r, alone=False):
         """The median measured step of runs like `r`, in ms, or None. alone: without what lies before the reply's clock (_step)."""

@@ -1104,8 +1104,7 @@ class Identity(Case):
 
     def test_the_job_writes_what_the_records_read(self):
         script = (rwm.REPO / "windows" / "run_job.ps1").read_text(encoding="utf-8")
-        meta = script[script.index("Write-Json $metaPath"):]
-        meta = meta[:meta.index("})")]
+        meta = script[script.index("$meta = [ordered]@{"):script.index("Write-Json $metaPath $meta")]
         self.assertRegex(meta, r"\brunnerForm\s*=\s*2\b")
         self.assertRegex(meta, r"\bmodelSha256\s*=\s*\$modelSha\b")
         self.assertIn("{ $modelSha = Get-ModelShas $Matches[1] }", script)
@@ -1581,7 +1580,7 @@ class TextRows(Case):
 PACKAGE_PIN = rwm.windows_package.pinned()
 PACKAGE_HEAD = {"wheel": [{"name": PACKAGE_PIN["artifact"], "sha256": PACKAGE_PIN["sha256"]}],
                 "library": {"name": PACKAGE_PIN["library"], "sha256": PACKAGE_PIN["library_sha256"]},
-                "threads": "default", "ynnpack": "auto", "context": 2048, "weight_cache": "none"}
+                "threads": "default", "ynnpack": "auto", "context": 2048}
 PACKAGE_NUMBERS = {"cpu": (200.0, 60.0), "gpu": (10000.0, 400.0)}
 
 
@@ -1605,7 +1604,8 @@ def package_console(launch: dict, head: dict | None = None, ynnpack: bool = True
         out.append(f"INFO: [environment.cc:559] Selected adapter: {card}")
     lines = []
     for n, factor in enumerate((0.5, *PASSES)[:passes], 1):
-        run = {"pass": n, "init_time_in_second": 2.5, "time_to_first_token_in_second": counts[0] / (prompt * factor),
+        run = {"pass": n, "engineSettings": {"backend": place, "cache_dir": "directory" if place == "cpu" else ":nocache"},
+               "init_time_in_second": 2.5, "time_to_first_token_in_second": counts[0] / (prompt * factor),
                "last_prefill_token_count": counts[0], "last_prefill_tokens_per_second": prompt * factor,
                "last_decode_token_count": counts[1], "last_decode_tokens_per_second": reply * factor}
         if "--chat" in words:
@@ -1635,7 +1635,7 @@ class PackageRows(Case):
         return rwm.plan_job([self.cells("\n".join(lines) + "\n")], "c", self.pins, rwm.parse_model_specs(specs), llama_tag="b13368",
                             passes=passes, native_passes=native_passes)
 
-    def package_records(self, plan, name: str, older: str | None = None, **console) -> tuple:
+    def package_records(self, plan, name: str, older: str | None = None, states=(), **console) -> tuple:
         """The logs of a plan as the host leaves them, and their records. older: the folder the package ran from, when it was another."""
         campaign, starts = self.tmp / "raw" / name, []
 
@@ -1646,6 +1646,16 @@ class PackageRows(Case):
             meta["command"] = "python.exe " + said.split("python.exe ", 1)[1] if "python.exe " in said else said
             if launch["tool"].startswith("google-"):
                 text = package_console(launch, **console)
+                if "--cache-dir" in launch["args"]:
+                    path = r"C:\job\weights\file_1_2.xnnpack_cache"
+                    state = states[run - 1] if states else "loaded"
+                    before = {path: [10, 1, 2, 3]}
+                    meta["weightsBefore"] = json.dumps({} if state == "built" else before)
+                    meta["weightsAfter"] = json.dumps({} if state == "missing" else {path: [10, 2, 2, 3]} if state == "rewrite" else before)
+                    if state != "unread":
+                        text = f"XNNPack weight cache loaded from '{path}'.\n" + text
+                    if state == "message":
+                        text += "XNNPack weight cache: written to disk\n"
             return text, meta
         self.host_run(plan, campaign / "host-logs" / "inv", on_host)
         (campaign / "host-logs" / "inv" / "job.log").write_text("\n".join(starts) + "\n", encoding="utf-8")
@@ -1659,14 +1669,159 @@ class PackageRows(Case):
         script, model = r"C:\b\engines\google-0.21.0\{}\..\litertlm_package_windows.py", rf"C:\m\{LITERT_FILE}"
         long, chat = "--context 2048 --passes 4 --prefill 1024 --decode 256", r"--context 2048 --passes 4 --chat"
         said = [ex.dry_command(launch) for launch in plan.job["launches"]]
-        self.assertIn(rf"C:\b\engines\google-0.21.0\py\python.exe {script.format('py')} --model {model} --backend=cpu --threads=default {long}", said[0])
-        self.assertIn(rf"--backend=cpu --threads=default {chat} ", said[1])
+        weights, = plan.job["cpuWeights"]
+        self.assertEqual(weights["bytes"], plan.models[rwm.model_key(plan.rows[0])][1])
+        arg = rf'--cache-dir "<job dir>\{weights["folder"]}"'
+        self.assertIn(rf"C:\b\engines\google-0.21.0\py\python.exe {script.format('py')} --model {model} --backend=cpu --threads=default {arg} {long}", said[0])
+        self.assertIn(rf"--backend=cpu --threads=default {arg} {chat} ", said[1])
         self.assertTrue(said[1].endswith('\\prompts\\short-chat.txt" --max-output 128'), said[1])
         self.assertIn(rf"C:\b\engines\google-0.21.0\py\python.exe {script.format('py')} --model {model} --backend=gpu {long}", said[2])
         self.assertIn(rf"C:\b\engines\google-0.21.0\pyreal\python.exe {script.format('pyreal')} --model {model} --backend=gpu {long}", said[3])
         self.assertEqual([launch.get("gpuPreference") for launch in plan.job["launches"]], [None, None, None, "GpuPreference=1;"])
         self.assertIn("PYTHONHOME", plan.job["launches"][3]["env"])
         self.assertEqual(plan.job["engines"], {})  # no zip of llama.cpp to unpack
+
+    PWSH = os.environ.get("BENCH_PWSH") or shutil.which("pwsh")
+
+    @unittest.skipUnless(PWSH, "needs PowerShell 7")
+    def test_interrupted_job_removes_only_its_cpu_weights(self):
+        plan = self.package_plan(self.CPU + " engine=package", self.CHAT, specs=[f"litert-lm:litert-community/Qwen3-0.6B={LITERT_FILE}:5"])
+        ex.write_job(plan, self.tmp)
+        entry, = plan.job["cpuWeights"]
+        cache = self.tmp / entry["folder"]
+        name = f"{entry['model']}_123_456.xnnpack_cache"
+        cache.mkdir()
+        (cache / ".bench-weights").write_text(entry["model"])
+        (cache / name).write_bytes(b"old")
+        (self.tmp / name).write_bytes(b"beside the model")
+        model = self.tmp / entry["model"]
+        model.write_bytes(b"model")
+        # Keep the actual job's disk check, purge and finally block.
+        job = (rwm.REPO / "windows/run_job.ps1").read_text()
+        start = job.index("New-Item -ItemType Directory -Force $LogDir")
+        script = self.tmp / "test.ps1"
+        script.write_text(job[:start] + r"""
+function Get-StopTime {}
+function Wait-Busy {}
+function Clear-Busy {}
+function Say {}
+function Get-HostFacts {}
+function Write-Json {}
+function Initialize-EngineQos {}
+function Read-CpuCounters {}
+function Get-GpuPreference {}
+function Get-StopReason {}
+function Get-ModelShas {}
+function Get-RunOrder { @{row=0;run=1} }
+function Invoke-Run {
+    $entry = $job.cpuWeights[0]
+    $path = Get-WeightPath $JobDir $entry
+    $file = Join-Path $path ($entry.model + '_123_456.xnnpack_cache')
+    if (Test-Path -LiteralPath $file) { throw 'old cache still there' }
+    [IO.File]::WriteAllText($file, 'new')
+    if ($BetweenRunsSeconds) {
+        [IO.File]::WriteAllText((Join-Path $path 'other.xnnpack_cache'), 'other')
+        throw 'stopped during run'
+    }
+}
+""" + job[start:])
+        args = [self.PWSH, "-NoProfile", "-File", str(script), "-JobDir", str(self.tmp),
+                "-LogDir", str(self.tmp), "-EngineDir", str(self.tmp), "-ModelDir", str(self.tmp), "-PurgeEngineCaches"]
+        def run(*options):
+            subprocess.run([*args, *options], check=True, capture_output=True)
+            return (self.tmp / "job.done").read_text().strip()
+        self.assertIn("CPU weight cache needs", run("-MinFreeDiskGiB", "10000000"))
+        self.assertFalse(cache.exists())
+        self.assertEqual(run("-MinFreeDiskGiB", "0", "-BetweenRunsSeconds", "0"), "OK")
+        self.assertFalse(cache.exists())
+        self.assertEqual(run("-MinFreeDiskGiB", "0", "-BetweenRunsSeconds", "1"), "FAILED stopped during run")
+        self.assertFalse((cache / name).exists())
+        self.assertEqual((cache / "other.xnnpack_cache").read_text(), "other")
+        self.assertEqual((self.tmp / name).read_bytes(), b"beside the model")
+        # A forced stop bypasses finally. Run the weekly guard with only the process and host queries replaced.
+        (cache / name).write_bytes(b"interrupted")
+        week = (rwm.REPO / "windows/run_week.ps1").read_text()
+        guard = self.tmp / "guard.ps1"
+        guard.write_text(week[week.index("function Stop-Lists"):week.index("function Quote-Word")] + r"""
+function Get-CimInstance {}
+function Get-OtherMarks { 'busy' }
+function Say { throw $args[0] }
+$WeekDir = $PSScriptRoot
+$week = @{parts = @(@{weightBytes = 5; invocation = 'list'})}
+Stop-Lists
+""")
+        jobs = self.tmp / "jobs/list"
+        jobs.mkdir(parents=True)
+        ex.write_job(plan, jobs)
+        cache.rename(jobs / cache.name)
+        subprocess.run([*args[:3], str(guard)], check=True, capture_output=True)
+        (jobs / cache.name).rename(cache)
+        self.assertFalse((cache / name).exists())
+        self.assertEqual((cache / "other.xnnpack_cache").read_text(), "other")
+        if os.name != "nt":
+            cache.rename(self.tmp / "elsewhere")
+            cache.symlink_to(self.tmp / "elsewhere", target_is_directory=True)
+            (cache / name).write_bytes(b"outside")
+            self.assertIn("Refusing a link", run())
+            self.assertEqual((cache / name).read_bytes(), b"outside")
+
+    def test_week_checks_the_wheel_and_reserves_one_file_across_tasks(self):
+        import windows_week as ww
+        cells = self.cells(self.CPU + " engine=package\n" + self.CHAT)
+        with patch.object(ww.dj, "LOG_DIR", self.tmp), patch.object(ww.dj, "log"):
+            week = ww.Week({}, "fixture", {"identifier": "PC"}, None)
+            now = datetime.datetime.now(datetime.timezone.utc)
+            state = dict(id="one", litert_label=LITERT_LABEL, llama_tag="b13368",
+                         runs=[dict(cells=str(cells), invocation="list", tag="cpu")])
+            folder = week.compose(state, dict(root="bench", models="models", label="test"), now, now)
+        doc = json.loads((folder / "week.json").read_text())
+        engine, = doc["engines"]
+        self.assertEqual(engine["files"], rwm.windows_package.files(PACKAGE_PIN))
+        self.assertEqual(engine["scripts"], [rwm.windows_package.SCRIPT, "engine_settings.py"])
+        for script in engine["scripts"]:
+            self.assertTrue((folder / script).is_file())
+        self.assertEqual(doc["parts"][0]["weightBytes"], doc["models"][0]["bytes"])
+        self.assertIn("-MinFreeDiskGiB", doc["parts"][0]["options"])
+        for name in ("cpu_weights.py", "package_cache.ps1"):
+            self.assertTrue((folder / "jobs/list" / name).is_file())
+
+    def test_cache_writes_and_missing_loads_in_either_task(self):
+        for row, passes in ((self.CPU + " engine=package", 1), (self.CHAT, 4)):
+            plan = self.package_plan(row)
+            for n, states in enumerate((("built", "rewrite", "loaded"), ("loaded", "message", "unread"),
+                                        ("missing", "unread", "loaded"))):
+                clean, total, found = self.package_records(plan, f"cache-{passes}-{n}", states=states)
+                self.assertEqual((clean, total), (3 - n, 3), self.said)
+                records, = found.values()
+                self.assertEqual(len(records), 3 * passes)
+                for i, record in enumerate(records):
+                    state = states[i // passes]
+                    want = "absent" if state in ("missing", "unread") else "loaded" if state == "loaded" else "built"
+                    c, m = record["conditions"], record["metrics"]
+                    self.assertEqual(c["engineSettings"]["cache_dir"], "directory")
+                    self.assertEqual(c["engineCache"], dict(xnnpackWeightCache=want, gpuCache="absent"))
+                    self.assertFalse({"weightCache", "weightCacheBuilt"} & c.keys())
+                    self.assertNotIn("weight-cache-kept", m["harnessStamp"])
+                    self.assertEqual((c["launchFirstEver"], m["firstEver"]), (want == "built",) * 2)
+                    self.assertEqual("cpu-weight-cache-not-loaded" in c.get("protocolFlags", []), want == "absent")
+                with patch.object(build_summary, "ROOT", str(self.tmp)):
+                    path, _ = build_summary.build_device([str(self.campaign)], str(self.tmp / "summary"))
+                with open(path, newline="", encoding="utf-8") as fh:
+                    rows = list(csv.DictReader(fh))
+                self.assertEqual(render_leaderboard.cell_row(rows)["warm_n"], 1)
+
+    def test_only_a_load_of_the_same_nonempty_file_before_the_first_pass_counts(self):
+        path = r"C:\weights\model.xnnpack_cache"
+        said = f"XNNPack weight cache loaded from '{path}'"
+        state = rwm.windows_package.cache_state
+        for files in ({}, {path: [0, 1, 2, 3]}, {path: [1]}, {"other": [1, 2, 3, 4]}):
+            self.assertEqual(state(dict(weightsBefore=json.dumps(files), weightsAfter=json.dumps(files)), said), "absent")
+        files = json.dumps({path: [1, 2, 3, 4]})
+        meta = dict(weightsBefore=files, weightsAfter=files)
+        for log in ("", "LITERTLM_RUN {}\n" + said, said.replace("model.", "other.")):
+            self.assertEqual(state(meta, log), "absent")
+        self.assertEqual(state(dict(weightsBefore=files), said), "absent")
+        self.assertEqual(state(meta, said.lower()), "loaded")
 
     def test_the_package_beside_our_own_build(self):
         clean, total, found = self.package_records(self.package_plan(self.CPU, self.CPU + " engine=package"), "both")
@@ -1675,14 +1830,15 @@ class PackageRows(Case):
         self.assertEqual((clean, total), (6, 6), self.said)
         ours, theirs = found[f"litert-lm-cpu_litert-community_Qwen3-0.6B_{TASK}__warm"], found[f"litert-lm-cpu_litert-community_Qwen3-0.6B_{TASK}__warm__package"]
         self.assertEqual([r["conditions"]["launchFirstEver"] for r in ours], [True, False, False])
-        self.assertEqual([r["conditions"]["launchFirstEver"] for r in theirs], [False] * 3)  # it writes no cache
+        self.assertEqual([r["conditions"]["launchFirstEver"] for r in theirs], [False] * 3)  # all three loaded the file
         for rec in theirs:
             m, c = rec["metrics"], rec["conditions"]
             self.assertEqual((m["promptTokensPerSecond"], m["decodeTokensPerSecond"], m["firstTokenLatencyMS"]), (200.0, 60.0, 5120.0))
             self.assertEqual((m["promptTokenCount"], m["generatedTokenCount"], m["harnessStamp"]), (1024, 256, rwm.HARNESS_STAMP + "+package+passes-2-4"))
             self.assertEqual((rec["runtime"], rec["engineVersion"]), ("litert-lm-cpu", "v0.21.0"))
             self.assertEqual(rec["engineArtifact"], f"{PACKAGE_PIN['artifact']} sha256:{PACKAGE_PIN['sha256']} / litert-lm.dll sha256:{PACKAGE_PIN['library_sha256']}")
-            self.assertEqual((c["threads"], c["cpuLibrary"], c["contextTokens"], c["contextRead"], c["weightCache"]), (4, "both 1921/2091 113/312", 2048, True, "none"))
+            self.assertEqual((c["threads"], c["cpuLibrary"], c["contextTokens"], c["contextRead"], c["engineCache"]["xnnpackWeightCache"]),
+                             (4, "both 1921/2091 113/312", 2048, True, "loaded"))
             self.assertEqual([p["decodeTokensPerSecond"] for p in c["launchPasses"]], [30.0, 54.0, 66.0, 60.0, 78.0])
             self.assertEqual((c["regime"], c["nativeBenchmark"]["countsMatch"]), ("warm", True))
             self.assertNotIn("protocolFlags", c)
@@ -1717,6 +1873,9 @@ class PackageRows(Case):
             for rec in found[stem]:
                 self.assertEqual((rec["metrics"]["promptTokensPerSecond"], rec["metrics"]["decodeTokensPerSecond"]), (prompt, reply), stem)
                 self.assertEqual(len(rec["conditions"]["launchPasses"]), 4)
+                if "gpu" in stem:
+                    self.assertEqual(rec["conditions"]["engineSettings"]["cache_dir"], ":nocache")
+                    self.assertNotIn("engineCache", rec["conditions"])
         self.assertIn(NVIDIA, found[f"litert-lm-gpu_litert-community_Qwen3-0.6B_{TASK}__warm__package"][0]["conditions"]["gpuAdapter"])
         chat = found["litert-lm-cpu_litert-community_Qwen3-0.6B_short-chat__package"]
         self.assertEqual([(r["conditions"]["iterationIndex"], r["metrics"]["coldRun"], r["conditions"]["countedPass"]) for r in chat[:4]],

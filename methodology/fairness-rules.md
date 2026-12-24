@@ -76,9 +76,8 @@ as run like the next one that does. `scripts/build_summary.py` writes the answer
 `results/summary/own-past.json`.
 
 **LiteRT-LM on a Linux or Windows CPU through the Python package (2026-12-24).** Earlier package
-records with no cache setting ran with the weight cache off. Now the engine keeps it. The history starts a new
-series on the first day it was loaded, even across a version change. This applies to every metric. The weekly Linux
-stamp adds `+cpu-weight-cache`. The Windows GPU comparison still runs with the cache off.
+records with no cache setting ran with the weight cache off. Both `./bench compare` and the weekly lists keep it.
+The first load starts a new series for every metric, even across a version change. The Windows GPU package leaves caching off.
 
 **A step between two versions is slower or faster only when it was seen twice (2026-12-24).** Either both versions ran in turn
 in one session, three starts or more of each, and no run of the one overlaps the other's; or each was measured on at least two
@@ -162,10 +161,10 @@ was purely protocol):
   cards, Core AI marketing numbers) and the headline for cross-vendor comparison.
 
 The Linux and Windows package runners give each LiteRT-LM CPU build and model file its own weight cache.
-They keep all four passes of the launch that wrote it, each with `metrics.firstEver=true`. None contributes speed,
-time to first token, opening time or memory, even if it was the only launch. The log and files determine
-`conditions.engineCache.xnnpackWeightCache` (`built`, `loaded` or `absent`). Only `loaded` counts. A build message
-or a changed file rules out a load. A first pass on an unchanged cache is still cold.
+Only `conditions.engineCache.xnnpackWeightCache=loaded` counts. LiteRT-LM must log a load before the first pass
+and the file must stay nonempty and unchanged. A build message or a new or changed file means `built`
+(`metrics.firstEver=true`). Missing evidence means `absent`. Neither contributes speed, time or memory, even alone.
+The first pass after a load is cold.
 
 Warm-up gains are **engine-dependent** (LiteRT-LM on Android GPUs: the second pass read the prompt 0.78 to 1.40 times as fast as
 the first, §16.11), so cold rankings do not imply warm rankings — a table that compares engines must hold the regime fixed, and
@@ -514,7 +513,7 @@ the thermal status stays at 0. The ceiling can recover before the next check. Sa
   note "the clock's ceiling fell by more than 15 % during these launches"; for a phone of a device lab that was held down from
   the start the note says so, and at how much of the maximum (`ceiling_note`). When there are none of them either, it shows the
   middle of the launches that built the engine's file cache, with the note "each of these launches also built the engine's file
-  cache"; a cell in which another launch failed says that instead. This fallback excludes the separate CPU cache launch of the Linux and Windows
+  cache"; a cell in which another launch failed says that instead. This fallback excludes every CPU weight cache build by the Linux and Windows
   package runners (§2). A number with one of these notes stands in no order.
 - With `--include-cpu-capped`, the dashboard also pools capped runs that would otherwise
   be excluded by the 15 % line and marks them with a warning and the deepest fall.
@@ -1422,8 +1421,8 @@ And LiteRT-LM on the Galaxy S26's NPU and two cells at 1,024 / 256 run builds of
 |---|---|---|---|---|
 | LiteRT-LM | CPU threads | one per core in Linux comparisons, 4 or requested count on Windows | 4 (Python None, command line 0) | same for all - match core budgets or compare thread counts |
 | LiteRT-LM | drafting | off, on only in paired tests | off | trial - change only drafting between runs |
-| LiteRT-LM | weight and program cache | shared CPU and Mac NPU folders, Swift temporary or staged, Kotlin per file and processor | beside model if writable | place - reuse cached files and separate numbered app builds |
-| LiteRT-LM | weight and program cache | no cache (:nocache) on the shared GPU worker and in standalone Windows runs | beside model if writable | open - not compared yet with a kept cache |
+| LiteRT-LM | weight and program cache | CPU and Mac NPU folders, a private one per Windows job, Swift temporary or staged, Kotlin per file and processor | beside model if writable | place - reuse cached files and separate numbered app builds |
+| LiteRT-LM | weight and program cache | no cache (:nocache) on the GPU of Linux and Windows | beside model if writable | open - not compared yet with a kept cache |
 | LiteRT-LM | passes and rest | normally 2 text passes, Android CPU rests 120 s unless changed | one pass, no rest | same for all - let the CPU cool before repeating the prompt |
 | llama.cpp | CPU cores | Android mask f0 on Pixel 8a, otherwise as configured | no mask | same for all - give each runtime the same cores |
 | llama.cpp | CPU threads | Android 4, Swift logical CPUs minus 2 clamped to 1–8 | tools detect cores, C API 4 | maker - follow Android and Swift examples for prompt and reply |

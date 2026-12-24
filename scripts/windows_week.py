@@ -652,6 +652,16 @@ class Week:
                 f = model_file(row.model_id, row.file_opt)
                 models[f["file"]] = {"name": f["file"], "bytes": f["bytes"], "sha256": f["sha256"],
                                      "url": f"https://huggingface.co/{f['repo']}/resolve/main/{f['file']}"}
+                if row.package:
+                    pin = plan.package
+                    tool = pin["folder"] + ("\\pyreal" if row.adapter else "")
+                    if tool not in engines:
+                        scripts = rwm.windows_package.WORKER_FILES
+                        engines[tool] = dict(tool=tool, dir=pin["folder"], files=rwm.windows_package.files(pin),
+                                             scripts=[p.name for p in scripts], zips=[])
+                        for script in scripts:
+                            shutil.copy2(script, folder)
+                    continue
                 entry = engines.setdefault(row.tool, {"tool": row.tool, "dir": row.tool, "files": {}, "zips": []})
                 if row.runtime == "litert-lm":
                     label = row.beside or state["litert_label"]
@@ -672,7 +682,10 @@ class Week:
                                  "-OthersCoresLimit", str(limits["othersCoresLimit"])]
             options += ["-BetweenRunsSeconds", str(run["pause"])] if run.get("pause") else []
             options += repeat_beside_others(plan)
-            parts.append({"tag": run["tag"] or "list", "invocation": run["invocation"], "options": options})
+            if plan.job.get("cpuWeights"):
+                options += ["-MinFreeDiskGiB", str(limits["minFreeDiskGiB"])]
+            parts.append({"tag": run["tag"] or "list", "invocation": run["invocation"], "options": options,
+                          "weightBytes": sum(w["bytes"] for w in plan.job.get("cpuWeights", []))})
         if not parts:
             raise End(dj.EXIT_CONFIG, "windows/model-files.json has no entry for any row of the list: nothing ran. A person adds "
                       "them", "config")

@@ -180,7 +180,7 @@ class LaunchTest(unittest.TestCase):
         limits = {"RUNS", "CONTEXT", "OTHERS_LIMIT", "PHASE_SECONDS", "COVERED", "QUIET_READINGS", "WATCH_SECONDS", "LAUNCHES"}
         found, seen = hashlib.sha256(), set()
         shared = {Path(cpu.__file__).with_name("engine_settings.py"): {"server", "request", "package", "conversation"},
-                  Path(cpu.cpu_weights.__file__): {"Launch", "snapshot", "missing", "folder", "BUILD", "LOAD"},
+                  Path(cpu.cpu_weights.__file__): {"Launch", "evidence", "snapshot", "missing", "folder", "BUILD", "LOAD"},
                   Path(run_linux_cpu.__file__): {"machine", "request"}}   # what a launch takes from the comparison's file
         for path in (Path(cpu.__file__), *shared, Path(engines.__file__), cpu.INSTRUMENT):
             text = path.read_text()
@@ -197,7 +197,7 @@ class LaunchTest(unittest.TestCase):
                         found.update(" ".join(lines[n - 1].split()).encode())
         self.assertLessEqual(measuring | limits, seen)
         found = found.hexdigest()[:12]
-        self.assertEqual((cpu.STAMP, found), ("2026-12-linux-alone-v4+cpu-weight-cache", "8fef153c8cc7"))
+        self.assertEqual((cpu.STAMP, found), ("2026-12-linux-alone-v4+cpu-weight-cache", "2b39cbdad76e"))
 
     @unittest.skipUnless(sys.platform == "linux", "reads /proc")
     def test_other_work_on_this_host_is_seen(self):
