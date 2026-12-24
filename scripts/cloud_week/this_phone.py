@@ -130,7 +130,8 @@ def plan(ctx, *, downloading=False):
         return partial(f"this phone measures from {limits['start']} to {limits['end_by']} only")
     note = ""
     try:
-        phone = probe(serial_of(ctx))
+        serial = serial_of(ctx)
+        phone = probe(serial)
     except setup.Stop as exc:
         if not (ctx.dry_run or downloading):
             return partial(str(exc))
@@ -146,6 +147,12 @@ def plan(ctx, *, downloading=False):
     rows, extra, beside, lost, skips = release.prepare(rows, ctx, run_cell.ANDROID_BIN_DIR, attached=phone)
     skips += [{"row": r, "reason": release.options(r)["exclude"].replace("-", " ")} for r in notes]
     listed, unread = android.listed_files(path, rows)
+    if phone["model"] and sizes(e for files in listed.values() for e in files.values()) > phone["room"]:
+        try:
+            phone["room"] += sum(held(serial, name, listed, k) for name, k in dict(models(rows)).items())
+        except ERRORS:
+            if save:
+                return partial(LOST)
     parts = select(rows, listed, unread, phone, limits, ctx.first, skips)
     planned = {"device_name": " ".join(filter(None, (phone["model"], phone["chip"]))), "model": phone["model"],
                "parts": parts, "skips": skips, "beside": beside, "extra_pins": extra, "listed": listed,
@@ -262,23 +269,39 @@ def models(rows):
         yield run_cell.device_name(repo, row.split()[1], file), (repo, file)
 
 
+def held(serial, name, listed, k):
+    """Count only a file the runner verified and whose marker still agrees with it."""
+    entry = listed.get(k[0], {}).get(k[1])
+    if not entry or not re.fullmatch(r"[a-zA-Z0-9._+-]+", name):
+        return 0
+    stat, marker = run_cell.device_file_state(f"{MODELS}/{name}", serial)
+    return stat[0] if run_cell.copy_state(stat, marker, entry["sha256"]) == run_cell.HELD else 0
+
+
+def earlier(folder, model):
+    """A later week can reuse or remove a finished model from an earlier one."""
+    for path in folder.parent.glob("*-this-phone-android/SESSION.json"):
+        if path.parent != folder:
+            doc = json.loads(path.read_text())
+            if doc.get("device_identifier") == model and doc.get("device") == DEVICE:
+                yield from doc["jobs"]
+
+
 def make_room(serial, listed, done, needed, rows=()):
     """Remove only checked copies from finished models, and only while short of room."""
-    keep = dict(models(rows))
-
-    def held(name, k):
-        stat, marker = run_cell.device_file_state(f"{MODELS}/{name}", serial)
-        return stat and marker and stat == marker[:2] and marker[2] == listed[k[0]][k[1]]["sha256"]
-
     if room(serial) >= needed:
         return
-    needed -= sum(listed[r][f]["bytes"] for name, (r, f) in keep.items() if held(name, (r, f)))
+    keep = dict(models(rows))
+    needed -= sum(held(serial, name, listed, k) for name, k in keep.items())
     for job in done:
         for name, k in dict(models(job["rows"])).items():
             if room(serial) >= needed:
                 return
-            if name not in keep and held(name, k):
+            if name not in keep and held(serial, name, listed, k):
                 file = shlex.quote(name)
+                if name.endswith(".pte"):
+                    token, _ = run_cell.executorch_device_paths(file, "")
+                    shell(serial, f"rm -f {MODELS}/{token}")
                 shell(serial, f"rm -f {MODELS}/{file} {MODELS}/{file}.sha256 {MODELS}/{file}_* "
                               f"{run_cell.DEV_DIR}/markers/{file}.*.cachebuilt {run_cell.ENGINES_DIR}/*/models/{file}_*cache*")
     if room(serial) < needed:
@@ -349,6 +372,8 @@ def measure(ctx, planned, part, folder, serial, lock, until):
                 missing.append({"row": cell["row"], "reason": why})
         out = folder / "app-path-android"
         out.mkdir(exist_ok=True)
+        with atomic_write(folder / ".pending", "w") as log:
+            json.dump({"name": part["name"], "files": [p.name for p in captures.iterdir() if p.suffix != ".txt"]}, log)
         for file in captures.iterdir():
             if file.suffix == ".txt":
                 with (out / file.name).open("a") as log:
@@ -357,6 +382,17 @@ def measure(ctx, planned, part, folder, serial, lock, until):
                 with atomic_write(out / file.name, "wb") as target:
                     target.write(file.read_bytes() if file.suffix == ".json" else file.read_bytes().replace(serial.encode(), b"<phone>"))
         return {"name": part["name"], "rows": part["rows"], "state": "complete", "missing": missing}
+
+
+def finish_copy(folder, jobs):
+    """Discard a cut copy unless the session already includes the whole model."""
+    path = folder / ".pending"
+    if path.exists():
+        pending = json.loads(path.read_text())
+        if pending["name"] not in {job["name"] for job in jobs}:
+            for name in pending["files"]:
+                (folder / "app-path-android" / Path(name).name).unlink(missing_ok=True)
+        path.unlink()
 
 
 def save(ctx, folder, planned, started, jobs, reason):
@@ -375,6 +411,7 @@ def save(ctx, folder, planned, started, jobs, reason):
            "jobs": jobs, "rows_planned": count + len(without), "rows_with_records": count, "records": len(records),
            "rows_without_number": without, "changed": None, **session.less_of(planned["less"])}
     session.write(folder, doc)
+    finish_copy(folder, jobs)
     why = reason or next((r["reason"] for r in without), "")
     line = f"{state}, " + (reason or session.row_counts(count, doc["rows_planned"], len(missing), len(planned["skips"])))
     return {"state": state, "line": line, "why": why, "open": bool(remaining), "folders": [str(folder)],
@@ -404,11 +441,13 @@ def run(ctx, planned):
     (folder / "list.cells").write_text("".join(r + "\n" for r in rows))
     if not planned["parts"]:
         return save(ctx, folder, planned, started, jobs, "")
+    done = list(earlier(folder, planned["model"]))
     serial = ""
     try:
         serial = serial_of(ctx)
         with setup.phone_lock(serial, {}) as lock, tempfile.TemporaryDirectory() as work, \
                 android.extra_pins(planned["extra_pins"], work), android.gpu_memory_read(ctx.settings["gpu_memory"]):
+            finish_copy(folder, jobs)
             if run_campaign.low_battery(serial):
                 raise setup.Stop("the battery is low and not charging")
             run_campaign.wait_nominal(None, serial=serial, until=until)
@@ -416,7 +455,7 @@ def run(ctx, planned):
                 raise setup.Stop("attach the phone that began this week")
             def space(n, rows=()):
                 check_time(ctx, until)
-                make_room(serial, planned["listed"], jobs, n, rows)
+                make_room(serial, planned["listed"], done + jobs, n, rows)
 
             install(ctx, planned, serial, space)
             for part in planned["parts"][len(jobs):]:
@@ -426,8 +465,13 @@ def run(ctx, planned):
                 if not answer["open"]:
                     return answer
     except ERRORS as exc:
+        finish_copy(folder, jobs)
         why = LOST if isinstance(exc, subprocess.SubprocessError) else (str(exc).splitlines() or [LOST])[0]
         if serial:
             why = why.replace(serial, "<phone>")
         return save(ctx, folder, planned, started, jobs, why)
+    except BaseException:
+        finish_copy(folder, jobs)
+        save(ctx, folder, planned, started, jobs, "the run was stopped")
+        raise
     return save(ctx, folder, planned, started, jobs, "")

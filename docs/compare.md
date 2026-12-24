@@ -427,6 +427,8 @@ remove everything, delete the checkout, that folder and the model files.
 
 ## On a phone
 
+For a weekly comparison on your own Android phone, including models outside this table, see [the USB guide](weekly-on-your-phone.md).
+
 The phone is attached to a Mac. It works with these phones. One with another model number is refused before anything runs on it:
 
 | `--device` | Model number |

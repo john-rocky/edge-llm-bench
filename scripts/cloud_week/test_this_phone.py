@@ -29,10 +29,12 @@ ROW = ("android litert-lm org/Tiny native-benchmark-1024x256 backend=cpu regime=
 
 class StandIn(unittest.TestCase):
     def setUp(self):
-        tmp, state, dev, raw, env, _, model, _ = selftest.phone(True)
+        tmp, state, dev, raw, env, _, model, _ = selftest.phone(False)
         self.addCleanup(shutil.rmtree, tmp)
         self.top, self.state, self.dev, self.raw = map(Path, (tmp, state, dev, raw))
         self.env = dict(env, BENCH_LOCK_DIR=tmp, HOME=tmp, GATE_RETRY="0", CAMPAIGN="test")
+        if "PYTHONPYCACHEPREFIX" not in os.environ:
+            self.env.pop("PYTHONPYCACHEPREFIX", None)
         self.cells = self.top / "list.cells"
         self.cells.write_text(ROW + "\n")
         self.files = self.top / "list.files.json"
@@ -68,6 +70,7 @@ def main(args):
         cmd = " ".join(args[3:])
         if cmd.startswith("settings ") and not cmd.startswith("settings get"):
             open(STATE + "/changed", "w").write(cmd)
+            return 0
         if cmd == "cat /proc/meminfo":
             print("MemTotal: 8000000 kB")
         elif cmd.startswith("dumpsys SurfaceFlinger"):
@@ -76,7 +79,7 @@ def main(args):
             short = os.environ.get("SMALL") and os.path.exists(mp(DEV + "/models/org_Tiny_tiny.litertlm"))
             print("disk 100000000 90000000", 10000000 if short else 80000000, "10% /data")
         elif cmd == "dumpsys battery" and os.environ.get("FLAT"):
-            print("level: 4\nstatus: 3")
+            print("level: 4\nstatus: 4\nUSB powered: true")
         elif cmd == "dumpsys thermalservice" and os.environ.get("HOT"):
             print("Thermal Status: 4")
         elif cmd.startswith("cd ") and "&& sha256sum " in cmd:
@@ -137,7 +140,8 @@ class Week(StandIn):
                 target.write_text("sha256=" + sha)
 
     def start(self, *args, **env):
-        self.config.write_text(json.dumps(self.options))
+        if self.options is not None:
+            self.config.write_text(json.dumps(self.options))
         return subprocess.Popen([sys.executable, ROOT / "bench", "cloud-week", *args], cwd=self.top, text=True,
                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=dict(self.env, **env))
 
@@ -165,11 +169,28 @@ class Week(StandIn):
         self.assertIn("FakePhone", (self.results / "page/index.html").read_text())
         self.assertIn("FakePhone", (self.results / "page/digest.txt").read_text())
         self.assertIn("nothing due", self.week())
+        file = next(self.results.glob("raw/*/app-path-android/*.json"))
+        record = json.loads(file.read_text())
+        record["device"]["ddp"] = {"deviceId": "rented"}
+        rented = this_phone.android.build_summary.device_row(str(file), record, {}, campaign="rented")
+        self.assertEqual(rented["device"], doc["device_identifier"] + " (DDP rented)")
         self.assertIn("llama.cpp", next(self.results.glob("raw/*/runner.log")).read_text())
         self.assertIn("FakePhone", (self.results / "summary/device-runs.csv").read_text())
         for file in self.results.rglob("*"):
             if file.is_file():
                 self.assertNotIn(b"FAKESELF", file.read_bytes(), str(file))
+
+    def test_a_cut_while_copying_leaves_only_whole_models(self):
+        folder = self.top / "app-path-android"
+        folder.mkdir()
+        record = folder / "one.json"
+        pending = self.top / ".pending"
+        for done in (True, False):
+            record.write_text("{}")
+            pending.write_text(json.dumps({"name": "tiny", "files": [record.name]}))
+            this_phone.finish_copy(self.top, [{"name": "tiny"}] if done else [])
+            self.assertEqual(record.exists(), done)
+            self.assertFalse(pending.exists())
 
     def test_a_cut_costs_only_the_unfinished_model(self):
         proc = self.start(STOP="1")
@@ -188,6 +209,7 @@ class Week(StandIn):
                 proc.wait()
         self.assertFalse((self.state / "changed").exists())
         self.assertEqual(len(self.doc()["jobs"]), 1)
+        self.assertIn("stopped", self.doc()["rows_without_number"][0]["reason"])
         before = path.read_text().splitlines()
         self.assertEqual(before[-1], "other")
         self.assertIn("complete", self.week())
@@ -206,6 +228,7 @@ class Week(StandIn):
             fcntl.flock(lock, fcntl.LOCK_EX)
             self.assertIn("benchmark is running", self.week())
         self.assertFalse((self.state / "starts").exists())
+        self.assertFalse(list(self.results.glob("raw/*/runner.log")))
         self.assertEqual(len(list(self.results.glob("state/*/claim.json"))), 1)
 
     def test_a_release_runs_beside_the_pin(self):
@@ -261,7 +284,8 @@ class Week(StandIn):
 
     def test_the_first_list_with_and_without_a_phone(self):
         args = "--first", "--device", "this-phone", "--dry-run"
-        self.options = {}
+        self.options = None
+        self.assertIn("partial", self.week(*args[:-1], PHONES=""))
         text = self.week(*args, PHONES="")
         self.assertIn("No phone is attached", text)
         self.assertIn("Qwen3.5", text)

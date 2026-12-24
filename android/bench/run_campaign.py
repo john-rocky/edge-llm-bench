@@ -229,7 +229,7 @@ def low_battery(serial):
     """A weekly run can wait for another night when the battery is running down."""
     power = battery(serial)
     return (power["batteryLevel"] is not None and power["batteryLevel"] < 0.2
-            and power["rawStatus"] != 2 and power["batteryState"] != "charging")
+            and (power["rawStatus"] in (3, 4) or power["rawStatus"] is None and power["batteryState"] != "charging"))
 
 
 def wait_nominal(out_dir, *, serial=None, until=None):
@@ -237,8 +237,8 @@ def wait_nominal(out_dir, *, serial=None, until=None):
     t0 = time.time()
     name = "unavailable"
     deadline = float(os.environ.get("BENCH_SESSION_DEADLINE", "inf"))
-    if until is not None:
-        deadline = min(deadline, until, t0 + THERMAL_WAIT)
+    if until is not None or os.environ.get("BENCH_WEEK_FILES"):
+        deadline = min(deadline, until or deadline, t0 + THERMAL_WAIT)
     if GUARD is not None and GUARD.wait_until is not None:
         deadline = min(deadline, GUARD.wait_until)
     while time.time() - t0 < THERMAL_WAIT and time.time() < deadline:
@@ -303,8 +303,6 @@ def run_payload_once(cell, out_dir, made):
     if weekly and low_battery(SERIAL):
         raise SystemExit("the battery is low and not charging")
     rc = run_cell_once(cell, out_dir, 1)
-    if weekly and rc and not newer and not cell_records(cell, out_dir):
-        raise SystemExit("a launch did not finish")
     battery_rise()
     if rc == TOO_WARM:
         drop_row(cell, out_dir, f"battery-over-{cell['opts']['battery-max']}C-between-the-two-launches-of-a-run", made)
@@ -449,6 +447,8 @@ def run_cell_once(cell, out_dir, runs, rnd=None, launch=None, gate_timed_out=Fal
     rc = subprocess.call(cmd)
     if rc == TOO_WARM:
         return rc
+    if rc and os.environ.get("BENCH_WEEK_FILES") and not cell["opts"].get("beside") and not set(cell_records(cell, out_dir)) - before:
+        raise SystemExit("a launch did not finish")
     elapsed = max(time.time() - t0, time.monotonic() - start if start is not None else 0)
     if runs == 1:
         LAUNCH_WALL.setdefault(cell_id(cell, True), []).append(elapsed)
@@ -1048,9 +1048,11 @@ def main():
         got = r.stdout.strip()
         lock_key = got if r.returncode == 0 and got and got != "unknown" else "default"
     # exclude-on= is per device: the device is the one this driver locks
-    anchors, payload, skipped_on = skip_on_device(anchors, payload, lock_key)
-    # which build and which step a row gets on this phone, the anchor row too
-    anchors, payload = (phone_settings.on_phone(rows, phone_settings.phone_of(lock_key)) for rows in (anchors, payload))
+    if args.week_files:
+        skipped_on = []
+    else:
+        anchors, payload, skipped_on = skip_on_device(anchors, payload, lock_key)
+        anchors, payload = (phone_settings.on_phone(rows, phone_settings.phone_of(lock_key)) for rows in (anchors, payload))
     if rounds is None:
         name_first_pass_only(anchors, payload)
     payload, no_tool = leave_out(payload)
@@ -1086,7 +1088,7 @@ def main():
         print(line)
         with open(os.path.join(out_dir, "SKIPPED.txt"), "a") as fh:
             fh.write(line + "\n")
-    key = phone_settings.key_of(lock_key)
+    key = None if args.week_files else phone_settings.key_of(lock_key)
     for cell in payload:
         too_large(cell, out_dir, key)
     payload = [c for c in payload if not left_out(c)]

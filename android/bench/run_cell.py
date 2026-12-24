@@ -2648,7 +2648,9 @@ def main():
                  "(--engine-build alone is a CPU side build of the `llama.cpp` arm)")
     if args.runtime == "llama.cpp" and not args.backend:
         # started without the list's runner, a row gets the same build and step on this phone (phone_settings.row_options)
-        phone = phone_settings.phone_of(args.serial) or (None if args.dry_run else device_info(args.serial)["modelIdentifier"])
+        phone = None if os.environ.get("BENCH_WEEK_FILES") else phone_settings.phone_of(args.serial)
+        if not phone and not args.dry_run:
+            phone = device_info(args.serial)["modelIdentifier"]
         own = phone_settings.row_options(args.runtime, {"engine-build": args.engine_build, "beside": args.beside, "ubatch": args.ubatch}, phone)
         args.engine_build, args.ubatch = own.get("engine-build"), int(own["ubatch"]) if own.get("ubatch") else None
     if args.launch_cooldown < 0:
@@ -2757,7 +2759,7 @@ def main():
             ensure_model(args.model_id, args.drafter_file, args.runtime, args.serial)
     if et:
         args.file = cell_file
-    large = over_limit(args.model_id, args.runtime, args.file, args.revision, phone_settings.key_of(args.serial), args.backend,
+    large = over_limit(args.model_id, args.runtime, args.file, args.revision, None if listed else phone_settings.key_of(args.serial), args.backend,
                        checked_sha=DEVICE_SHA.get(model_dev))
     if large:
         raise SystemExit(large)
