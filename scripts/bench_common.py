@@ -573,6 +573,9 @@ PASS_METRICS = ("prefill_tps", "decode_tps", "ttft_ms")
 LATER_GAIN = "later_pass_gain"
 COUNTED_PASSES = "counted_passes"
 RISE_LIMIT = 1.05
+# the campaign of a phone's night that holds two versions of one runtime against each other (docs/dashboard-recurring-job-v1.md, section 20);
+# group 1: it was a new version's first night
+VERSION_NIGHT = _re.compile(r"-dashboard-v1-.+-repeat(-first)?(-r\d+)?(-anchor)?-(android|ios)$")
 
 
 def launch_rows(rows, counted=None):

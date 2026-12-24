@@ -982,6 +982,33 @@ class SameState(unittest.TestCase):
         # names without a release number go by time, as before
         self.assertEqual(board.latest_session(sitting("mac", "mlx-swift", "f" * 40, 21, 20) + sitting("mac", "mlx-swift", "0" * 40, 22, 20))[1], "2026-12-22")
 
+    def test_a_night_for_two_versions_gives_no_table_its_number(self):
+        """A phone's night with two versions of one runtime has no other runtime in it. Its number of the old version is newer than the
+        one of the weekly sitting, and an order on a phone's processor needs both sides from one set of runs."""
+        week, night, first = (f"results/raw/2026-12-{day}-dashboard-v1-s26-{name}-android" for day, name in ((20, "t"), (22, "repeat"), (23, "repeat-first")))
+
+        INT4, Q4 = FOUR["model_file"], "m-Q4_K_M.gguf"
+
+        def runs(arm, values, campaign, minutes, version="v1", **extra):
+            return [row("android", arm, NATIVE, False, v, timestamp=f"{campaign[12:22]}T01:{m:02d}:00Z", campaign=campaign, engine_version=version,
+                        model_id=FOUR["model_id"], model_file=Q4 if arm == "llama.cpp" else INT4,
+                        cpu_capped="true", cpu_cap_drop_pct="12", cpu_cap_start_drop_pct="0",
+                        harness_stamp="cli+llama-bench-d1024", device="SM-S942Q", **extra) for v, m in zip(values, minutes)]
+        other = "llama.cpp", board.arm_row(runs("llama.cpp", (20, 21), week, (5, 9)))
+        weekly, again = runs("litert-lm-cpu", (40, 41), week, (0, 10)), runs("litert-lm-cpu", (50, 51, 52), night, (0, 10, 20))
+        for rows in (weekly, weekly + again, weekly + again + runs("litert-lm-cpu", (60, 61, 62), first, (0, 10, 20))):
+            ours = "litert-lm-cpu", board.arm_row(rows)
+            self.assertEqual((ours[1]["campaign"], ours[1]["warm"]), (week, 40.5))
+            self.assertEqual(board.unlike("android", NATIVE, ours, other), [])
+        # where the weekly sitting has no number of this version and file, the night's one stands
+        for name, rows in (("no other sitting", []), ("another version", runs("litert-lm-cpu", (40, 41), week, (0, 10), "v0")),
+                           ("a check run", weekly[:1]), ("its runs ended badly", [dict(r, run_flags="WRONG_EXIT") for r in weekly])):
+            self.assertEqual(board.arm_row(rows + again)["campaign"], night, name)
+        # a computer's second morning runs the other runtime again too: its newest sitting stands
+        pc = [[dict(r, platform="windows", campaign=c, timestamp=f"{c[:10]}T01:{i:02d}:00Z") for i, r in enumerate(again)]
+              for c in ("2026-12-20-dashboard-v1-windows", "2026-12-22-dashboard-v1-repeat-windows")]
+        self.assertEqual(board.latest_session(pc[0] + pc[1])[1], "2026-12-22")
+
     def test_three_passes_of_one_launch_are_not_three_launches(self):
         # the passes of a launch carry one time, the start of the launch, in every stored record of a phone and of the PC
         for plat, arms in (("android", ("litert-lm-gpu", "llama.cpp-gpu")), ("windows", ("litert-lm-gpu", "llama.cpp-cuda")),

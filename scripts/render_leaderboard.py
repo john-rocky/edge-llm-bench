@@ -47,7 +47,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import version_pins  # noqa: E402
-from bench_common import (COUNTED_PASSES, DEVICE_DISPLAY, LATER_GAIN, RISE_LIMIT, artifact_entry, atomic_write, engine_of,  # noqa: E402
+from bench_common import (COUNTED_PASSES, DEVICE_DISPLAY, LATER_GAIN, RISE_LIMIT, VERSION_NIGHT, artifact_entry, atomic_write, engine_of,  # noqa: E402
                           bandwidth_utilization, corrected_quant, fmt_bw, launch_rows, logical_model, other_pass,
                           KNOWN_WRONG, KNOWN_WRONG_HEAD)
 from regression_rule import SPREAD_FLAG as SPREAD_FLAG  # noqa: E402
@@ -1566,6 +1566,11 @@ def _same_engine_and_file(sess, other):
     return ran[0] == ran[1] and {r.get("device") for r in sess} == {r.get("device") for r in other} and (not all(sha) or sha[0] == sha[1])
 
 
+def _of_two_versions(sess):
+    """Is a sitting one of the nights that hold two versions of one runtime against each other (bench_common.VERSION_NIGHT)?"""
+    return bool(VERSION_NIGHT.search(sess[0]["campaign"] or ""))
+
+
 def latest_session(rows, include_cpu_capped=False):
     """Rows of the capture SESSION that stands behind one (device, runtime, model) cell: the newest full one (_is_full) among those
     with the newest one's engine version and model file, else the newest. So a shorter check run never replaces a full
@@ -1575,6 +1580,8 @@ def latest_session(rows, include_cpu_capped=False):
     those on one engine (prompt_clock.ONE_ENGINE): two ways never share a median. An MLX run with an option that is
     not the default (_mlx_trial) stands here only where the cell has no other. Nor do two ways of cutting a long prompt
     (_one_chunk).
+    A phone's night that measured two versions of one runtime (_of_two_versions) has no other runtime in it, and an order needs both
+    sides from one set of runs: the newest other sitting of the same version and file stays, as long as it has its passes.
     Cross-session pooling is invalid. A session is a
     campaign dir (one sitting), not a calendar date: two sittings on one day
     must not pool (2026-08-24, a fair-thermal morning + a nominal evening
@@ -1608,6 +1615,10 @@ def latest_session(rows, include_cpu_capped=False):
     sittings = [[r for r in s if _later_pass_due([r])] or s for s in sittings]
     sittings.sort(key=lambda s: max(r["timestamp"] or "" for r in s), reverse=True)
     sess, older = sittings[0], sittings[1:]
+    if _of_two_versions(sess):
+        week = next((s for s in older if not _of_two_versions(s) and _same_engine_and_file(s, sess)), None)
+        if week and _is_full(week, lambda r: _counts(r, include_cpu_capped) and fnum(r.get("decode_tps"))):
+            sess = week
     if not _is_full(sess, lambda r: True):      # its passes were not all made: a check run
         later = _reads_later(sess, include_cpu_capped)      # first passes never stand in for later ones
         sess = next((s for s in older if _same_engine_and_file(s, sess)
