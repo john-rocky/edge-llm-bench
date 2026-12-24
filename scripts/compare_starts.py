@@ -76,8 +76,9 @@ def check_clock(metrics, seconds):
 # ---------------------------------------------------------------- which engine is faster
 # The starts of one row of a table that count, one row each. known: whether the computer was busy could be told. places: which
 # start each one was, in the order all starts of the comparison ran
-# name: what the words call it where the engine's name does not do (two files of one engine).
-Side = namedtuple("Side", "runtime runs gpu file known places name", defaults=("",))
+# name: what the words call it where the engine's name does not do (two files of one engine). launches: the runs of each of
+# these starts, {number: row}.
+Side = namedtuple("Side", "runtime runs gpu file known places name launches", defaults=("", ()))
 
 
 # Under the sentences on who is faster, and under the tables.
@@ -127,6 +128,24 @@ def short_reply(name, tokens):
     return f"a reply of {name} is only {tokens:.0f} tokens long" if tokens < REPLY_TOKENS else None
 
 
+def unsteady(one, other):
+    """Why the numbers of two engines do not decide, or None: in every start of one of them the last run is far above the first
+    one that counts, or far below it, and by its last runs it would not be ahead, or behind, as its numbers say."""
+    def stands(speed, rival):     # 1 ahead, -1 behind, 0 about the same
+        return (speed > rival * (1 + MEDIANS_APART)) - (rival > speed * (1 + MEDIANS_APART))
+
+    for doing, metric in (("reading the prompt", "prefill_tps"), ("writing the answer", "decode_tps")):
+        for side, rival in ((one, other), (other, one)):
+            ends = [(float(runs[COUNTED[0]][metric]), float(runs[RUNS][metric])) for runs in side.launches]
+            for sign, word in ((1, "faster"), (-1, "slower")):
+                if not ends or not all(sign * (last / first - 1) > MEDIANS_APART for first, last in ends):
+                    continue
+                number, against = (statistics.median(float(row[metric]) for row in each.runs) for each in (side, rival))
+                if not (now := stands(number, against)) or now != stands(statistics.median(last for _, last in ends), against):
+                    return f"{side_name(side)} still gets {word} from run to run at {doing}, in each of its starts"
+    return None
+
+
 def no_order(one, other, computer="PC", sides=2):
     """Why neither engine may be called faster, whatever the numbers say; None when the numbers may. sides: took_turns."""
     if min(len(side.runs) for side in (one, other)) < STARTS:
@@ -142,7 +161,7 @@ def no_order(one, other, computer="PC", sides=2):
         low, high = sorted(statistics.median(float(row[tokens]) for row in side.runs) for side in (one, other))
         if render_leaderboard.prompts_unlike(low, high) if words == "prompts" else high > low * (1 + TOKENS_APART):
             return f"their {words} are {low:.0f} and {high:.0f} tokens long"
-    return None
+    return unsteady(one, other)
 
 
 # ---------------------------------------------------------------- the short questions of answer_check.py

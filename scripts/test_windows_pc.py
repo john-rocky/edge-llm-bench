@@ -1839,6 +1839,17 @@ class OrderTest(unittest.TestCase):
             with self.subTest(prompt=prompt, answer=answer), self.assertRaisesRegex(ValueError, "and the run took 12.100 s"):
                 compare_starts.check_clock(wrong, 12.1)
 
+    def test_an_engine_that_still_climbs_in_each_start(self):
+        """The middle one of its runs is not its speed."""
+        steady, climbs = ([{run: {"prefill_tps": "500", "decode_tps": str(speed)} for run, speed in zip(compare_starts.COUNTED, speeds)}] * 3
+                          for speeds in ((30, 30, 30), (24, 27, 30)))
+        litert = self.side("litert-lm-cpu", (30, 30, 30))._replace(launches=steady)
+        llama = self.side("llama.cpp", (27, 27, 27))
+        self.assertIsNone(compare_starts.no_order(litert, llama._replace(launches=steady)))
+        self.assertEqual(compare_starts.no_order(litert, llama._replace(launches=climbs)),
+                         "llama.cpp still gets faster from run to run at writing the answer, in each of its starts")
+        self.assertIsNone(compare_starts.no_order(self.side("litert-lm-cpu", (60, 60, 60)), llama._replace(launches=climbs)))     # behind to the end
+
     def test_what_leaves_no_order(self):
         good = self.side("llama.cpp", (1, 2, 3))
         self.assertIsNone(compare_starts.no_order(good, self.side("litert-lm-cpu", (1, 2, 3), tokens=1034)))

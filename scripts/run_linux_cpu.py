@@ -1202,17 +1202,6 @@ def lacking_cells(found):
     return [cell for cell in found.requested if len(found.counts[cell]) < found.planned[cell]]
 
 
-def unsteady(starts, name):
-    """Why an engine's starts give no steady speed, or None: in every one of them the last run is far above the first one that
-    counts, or far below it."""
-    for doing, metric in (("reading the prompt", "prefill_tps"), ("writing the answer", "decode_tps")):
-        apart = [float(start.runs[RUNS][metric]) / float(start.runs[compare_starts.COUNTED[0]][metric]) - 1 for start in starts]
-        for sign, word in ((1, "faster"), (-1, "slower")):
-            if all(sign * share > compare_starts.MEDIANS_APART for share in apart):
-                return f"{name} still gets {word} from run to run at {doing}, in each of its starts"
-    return None
-
-
 def unanswered(file, answers, name):
     """Why nobody knows that an engine's file answers as it should, or None."""
     if (mine := compare_screen.side(file)) not in answers:
@@ -1274,7 +1263,8 @@ def order_of(found, one, other, cells):
     if found.marked:
         return False, [f"{' / '.join(names)}: {compare_screen.NOT_A_RESULT}"]
     a, b = (compare_starts.Side(cell[0], [start.row for start in found.counts[cell]], "", found.files[cell[:2]], True,
-                                [start.place for start in found.counts[cell]], name) for cell, name in zip(pair, names))
+                                [start.place for start in found.counts[cell]], name, [start.runs for start in found.counts[cell]])
+            for cell, name in zip(pair, names))
     # Under these the numbers cannot be set against each other, however often an engine starts.
     made, once = contexts(a.runs + b.runs), found.manifest.get("starts", 1) < STARTS
     apart = short_text_reply(found) or told_reply(pair, cells, found) or (
@@ -1285,8 +1275,7 @@ def order_of(found, one, other, cells):
         return False, [f"{' / '.join(names)}: {first:.2f}x up to the first token, decode {wrote:.2f}x", compare_starts.ONE_START]
     why = apart if once else (
         next(filter(None, (unanswered(found.files[cell[:2]], found.answers, name) for cell, name in zip(pair, names))), None)
-        or compare_starts.no_order(a, b, "machine", len([cell for cell in found.requested if cell[2] == NATIVE])) or apart
-        or next(filter(None, (unsteady(found.counts[cell], name) for cell, name in zip(pair, names))), None))
+        or compare_starts.no_order(a, b, "machine", len([cell for cell in found.requested if cell[2] == NATIVE])) or apart)
     if why:
         return False, [f"On the CPU, no order between {' and '.join(names)}: {why}."]
     sides = [(cell[0], dict(render_leaderboard.arm_row([row for start in found.counts[cell] for row in start.runs.values()]), own_run=True),

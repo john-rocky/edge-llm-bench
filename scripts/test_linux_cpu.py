@@ -408,7 +408,8 @@ class LinuxTest(unittest.TestCase):
             self.assertEqual(memory.of_run(metrics)["parts"], [])
 
     def test_an_engine_that_is_not_steady_within_its_starts(self):
-        """No run comes after the last one, so it shows whether the numbers still climb."""
+        """No run comes after the last one, so it shows whether the numbers still climb. Where the last runs say the same as the
+        numbers about who is ahead, the order stands."""
         def start(*speeds):
             runs = {run: {"prefill_tps": "500", "decode_tps": str(speed), "ttft_ms": "9", "text_check": "", "run_flags": ""}
                     for run, speed in enumerate(speeds, 1)}
@@ -418,8 +419,13 @@ class LinuxTest(unittest.TestCase):
         for speeds, word in (((12, 18, 24, 30), "faster"), ((30, 28, 24, 20), "slower"), ((12, 30, 12, 12), "slower"),
                              ((12, 30, 29, 30.5), None)):
             words = word and f"llama.cpp still gets {word} from run to run at writing the answer, in each of its starts"
-            self.assertEqual(cpu.unsteady([start(*speeds)] * 3, "llama.cpp"), words)
-            self.assertIsNone(cpu.unsteady([start(*speeds), start(30, 30, 30, 30), start(*speeds)], "llama.cpp"))
+            for starts, rival, said in (([start(*speeds)] * 3, speeds[-1], words), ([start(*speeds)] * 3, 5, None),
+                                        ([start(*speeds)] * 3, 90, None),
+                                        ([start(*speeds), start(30, 30, 30, 30), start(*speeds)], speeds[-1], None)):
+                side, other = (cpu.compare_starts.Side(name, [one.row for one in ran], "", {}, True, [], launches=[one.runs for one in ran])
+                               for name, ran in (("llama.cpp", starts), ("litert-lm", [start(*[rival] * 4)] * 3)))
+                self.assertEqual(cpu.compare_starts.unsteady(side, other), said)
+                self.assertEqual(cpu.compare_starts.unsteady(other, side), said)
 
     def test_the_programs_behind_the_load(self):
         """From /proc: the time that each program got while it looked, added up by name."""

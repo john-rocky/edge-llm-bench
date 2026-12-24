@@ -816,7 +816,7 @@ class AppleStarts:
             runtime, mid, task = cell
             file = files.get((runtime, mid), {})
             name = compare_screen.subject(runtime, task, file)
-            starts, kept = {}, []
+            starts, kept, launches = {}, [], []
             for n, (when, passes) in enumerate(bench_common._places(cells.get(cell, [])), 1):
                 runs = dict(passes)
                 first = passes[0][1]
@@ -841,13 +841,14 @@ class AppleStarts:
                 if start := compare_starts.start_row(runs):
                     starts[number] = dict(start, timestamp=when)
                     kept.extend(runs.values())
+                    launches.append(runs)
             for number in range(1, self.rounds + 1):
                 if number not in starts:
                     self.missing.append(f"{name}, start {number} is missing or incomplete.")
             good = [row for row in starts.values() if row]
             self.rows[cell] = kept
             known = all(row["platform"] != "mac" or row.get("beside_cores") not in (None, "") for row in kept)
-            self.sides[cell] = compare_starts.Side(runtime, good, "", file, known, [], file.get("name", ""))
+            self.sides[cell] = compare_starts.Side(runtime, good, "", file, known, [], file.get("name", ""), launches)
         places = {when: i for i, when in enumerate(sorted(times))}
         for side in self.sides.values():
             side.places.extend(places[r["timestamp"]] for r in side.runs)

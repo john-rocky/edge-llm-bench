@@ -1648,6 +1648,38 @@ class CompareTest(unittest.TestCase):
         self.assertIn("the runs of the two overlap", out)
         self.assertNotRegex(out, r"is faster \(|is faster than|is the fastest|times as fast as")
 
+    def climbing(self, last, steady):
+        """The report of a comparison in which llama.cpp's runs climb to `last` in every start, beside engines that stay at `steady`."""
+        self.published_mlx()
+        original = self.mac_record
+
+        def record(runtime, model, task, i, speed, revision=""):
+            rate = 100 * (.7, .8, .9, last)[i % 4] if runtime == "llama.cpp" else steady
+            row = original(runtime, model, task, i, rate, revision)
+            row["metrics"].update(timeToFirstTokenMS=1000 * (1024 / (10 * rate) + 1 / rate))
+            if task == compare.TASKS[0]:
+                row["metrics"].update(decodeTokensPerSecondWallClock=rate * .995, promptTokensPerSecondWallClock=9.8 * rate)
+            if runtime == "litert-lm":
+                row["metrics"].update(firstStepAtMostMS=1000 / rate, harnessStamp="r4+litert-one-engine")
+            return row
+
+        with patch.object(self, "mac_record", record):
+            code, out, error, _ = self.measured()
+        self.assertEqual((code, error), (0, ""))
+        return out
+
+    def test_an_engine_that_still_climbs_on_the_mac(self):
+        """Its last run is as fast as the other engine, so the middle one of its runs is not its speed."""
+        out = self.climbing(last=1, steady=100)
+        self.assertIn("llama.cpp still gets faster from run to run at reading the prompt, in each of its starts", out)
+        self.assertNotRegex(out, r"litert-lm is faster \(|(?:faster than|as fast as) llama\.cpp|is the fastest")
+
+    def test_an_engine_that_climbs_on_the_mac_and_stays_behind(self):
+        """Its last runs say the same as its numbers: the order stands."""
+        out = self.climbing(last=1.05, steady=200)
+        self.assertNotIn("still gets faster", out)
+        self.assertEqual(out.count("the higher number is litert-lm's, with each runtime's own file"), 4)     # prompt and reply of both tasks
+
     def test_a_missing_middle_start_on_the_mac(self):
         rc, output, error, _ = self.measured("--private", lost=(("llama.cpp", compare.TASKS[1], 2),))
         self.assertEqual((rc, error), (2, ""))
@@ -4378,21 +4410,17 @@ class CompareTest(unittest.TestCase):
         self.assertIn("no order at writing the answer: the faster side leaves 0.423 s", lines[1])
 
     def test_an_engine_that_still_climbs_on_linux(self):
-        """Its last run is far above its number in every start: that number is not its speed."""
+        """Its last run is as fast as the other engine, so the middle one of its runs is not its speed."""
         self.on_linux()
-        real = linux.llama_result
-
-        def climbs(task, response):
-            metrics, reply = real(task, response)
-            self.runs = getattr(self, "runs", -1) + 1
-            if task == linux.NATIVE and self.runs % 4 > 1:
-                metrics["decodeTokensPerSecond"] = {2: 34, 3: 40}[self.runs % 4]  # after 30
-            return metrics, reply
-
-        with patch.object(linux, "llama_result", climbs):
-            _, lines = self.linux_order()
+        _, lines = self.linux_order(reply_rates=(30, 30, 50, 60))
         self.assertEqual(lines, ["On the CPU, no order between LiteRT-LM and llama.cpp: llama.cpp still gets faster from run to run at "
                                  "writing the answer, in each of its starts."])
+
+    def test_an_engine_that_climbs_on_linux_and_stays_behind(self):
+        """Its last runs say the same as its numbers: the order stands."""
+        self.on_linux()
+        _, lines = self.linux_order(reply_rates=(30, 30, 34, 40))
+        self.assertIn("On the CPU, LiteRT-LM is 1.76 times as fast as llama.cpp at writing the answer.", lines)
 
     # A thought that the token limit cuts: every sentence says something new, so it is no loop.
     NO_END = """Paris, the question seems to want, but let me look at it from the beginning. France is a country in the west of Europe. Its north

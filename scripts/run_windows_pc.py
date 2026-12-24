@@ -817,7 +817,8 @@ def report(directory, manifest):
             used = {route(runtime, one) if is_gpu(cell) else one.get("threads") for one in how}
             settings[runtime] = used.pop() if len(used) == 1 else None
             sides[runtime] = Side(runtime, counts, gpu, file, all(judged(start) for start in mine),
-                                  [start.place for start in valid.values()])
+                                  [start.place for start in valid.values()],
+                                  launches=[dict(zip(COUNTED, start.runs[-len(COUNTED):])) for start in valid.values()])
             if len(counts) < rounds:
                 short[cell] = len(counts)
             if not counts:
