@@ -183,12 +183,13 @@ Compared 2 of their 2 rows, 8 numbers: 1 differs, 0 differ and are known, 0 clos
 DIFFER
 
   SM-S942Q | litert-community/Qwen3.5-0.8B | litert-lm cpu | long-context-1024-gen256 | second or later in a process
-    decode            35.8 theirs      43.4 ours tok/s   +21.2 %  differ
-    prompt speed     556.9 theirs     579.2 ours tok/s    +4.0 %  agree
-    first token      2,487 theirs     2,370 ours ms       -4.7 %  agree
-    memory           1,364 theirs     1,364 ours MB       +0.0 % (median)  agree
+    decode            37.0 theirs      43.4 ours tok/s   +17.4 %  differ
+      their 3 runs lie 29 % apart
+    prompt speed     577.5 theirs     579.2 ours tok/s    +0.3 %  agree
+    first token      2,395 theirs     2,370 ours ms       -1.0 %  agree
+    memory           1,362 theirs     1,364 ours MB       +0.2 % (median)  agree
     first condition that differs: none, all known ones are the same
-    theirs: 2 runs, 2026-12-19, 2026-12-20-dashboard-v1-s26-t-android; the clock limit fell in 2 of 2 runs, by up to 44 %; 1 more run did not count
+    theirs: 3 runs, 2026-12-19, 2026-12-20-dashboard-v1-s26-t-android; the clock limit fell in 3 of 3 runs, by up to 44 %
     ours: 3 runs, 2026-12-22, 2026-12-23-dashboard-v1-s26-t-android; the clock limit fell in 3 of 3 runs, by up to 39 %
 ```
 
@@ -212,16 +213,16 @@ open question and no number:
 
 ```
 THE SAME CONDITIONS
-
+…
   SM-S942Q | litert-community/Qwen3.5-0.8B | litert-lm gpu | short-chat | first of a process
                             theirs      ours
-    decode, tok/s             81.9      85.3
-    prompt speed, tok/s      258.8     252.8
-    first token, ms          423.9     394.8
-    memory, MB               441.9     464.9
+    decode, tok/s             83.3      85.3
+    prompt speed, tok/s      255.9     252.8
+    first token, ms          385.0     394.8
+    memory, MB               446.0     481.0
     both: version v0.21.0, file litert-community_Qwen3.5-0.8B_Qwen3.5-0.8B_mixed48_h1024.litertlm, bits …, context size the file's default
-    first token: their 2 runs lie 18 % apart
-    theirs: 2026-12-19; 1 more run did not count
+    first token: their 3 runs lie 25 % apart
+    theirs: 2026-12-19
     ours: 2026-12-22, 3 runs
     our record: results/raw/…
 
