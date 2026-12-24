@@ -2582,20 +2582,36 @@ def beside_night_cases(tmp, dj):
     reserve = hold_eta.GATE_RESERVE_S
     ok([hold_eta.night_holds(needs, 10000) for needs in ([5000 - reserve] * 3, [20000, 1], [])] == [2, 0, 0]
        and hold_eta.night_holds([1e9], None) == 1,
-       "a night holds the runs that end in it, in their order: one too long holds up those after it")
+       "night_holds: the runs of a night in their order, up to the first that would not end in it")
+    runs = [(5, 4, False), (9, 8, False), (3, 2, False), (4, 3, True), (3, 2, False)]
+    ok([hold_eta.fill(runs, rooms) for rooms in ((7, 9, 7), (None,), (2, 8), ())] ==
+       [([[0, 2], [1], [3, 4]], []), ([[0, 1, 2, 3, 4]], []), ([[], [0, 2]], [1, 3, 4]), ([], [0, 1, 2, 3, 4])]
+       and hold_eta.fill(runs[2:], [9])[0] == [[0, 1]],
+       "the turns of a phone's runs: a room takes those that end in it, a shorter one goes ahead of one that would not, which is asked "
+       "first in the next room; behind another run of its sitting a run needs no anchor phase, a sitting of its own does")
     week = hold_eta.PhoneWeek.__new__(hold_eta.PhoneWeek)
     week.lengths, week.anchor, week.room = {"launches": {}, "stages": {}, "rounds": {}, "leads": {}}, hold_eta.Stage("matrix", "x", "anchor", rows=[]), 10000
     phase = hold_eta.Sitting([week.anchor], week.lengths).start_length(week.anchor)
-    three, whole = (10000 - phase - hold_eta.CAP_WAIT_S - reserve) / 3, 9000.0
+    week.by_day, three, whole = (), (9999 - phase - 2 * hold_eta.CAP_WAIT_S - 3 * reserve) / 3, 9000.0
 
     def nights(*runs, groups=None):
         week.groups = groups or [2] * len(runs)
         return week.nights([phase + s for s in runs])
-    ok([nights(*runs) for runs in ([three] * 3, [three] * 4, [three, three, three + 1], [20000, 1], [])] == [1, 2, 2, 2, 0],
-       "the nights of a week: the runs of a night follow under one anchor phase, each while it ends in time")
-    # the last short one has no night in the first week: in the next it goes first and shares its night with the other
-    ok([nights(3000.0, *[whole] * 6, 3000.0, groups=[g] * 8) for g in (2, 0, 1)] == [7, 7, 8],
+    ok([nights(*runs) for runs in ([three] * 3, [three] * 4, [three, three, three + 2], [three, whole, three], [20000, 1], [])] == [1, 2, 2, 2, 8, 0],
+       "the nights of a week: the runs of a night follow under one anchor phase, each while it ends in time, a shorter one ahead of one "
+       "that does not; a run too long for every night has no turn in the week")
+    # the last one has no night in the first week: in the next it goes first and shares its night with the shortest one
+    ok([nights(2500.0, 3000.0, *[whole] * 5, 5500.0, 5500.0, groups=[g] * 9) for g in (2, 0, 1)] == [7, 7, 8],
        "the nights of a week: what one week had no night for begins the next, the every_week lists in their own order")
+    needs, turns = [phase + s for s in [whole] * 9], []
+    for by_day in ((), [[6, 10000, False]], [[5, 10000, True], [6, 10000, False]], [[5, 10000, True]], [[2, 9000, False], [5, 10000, True], [6, 10000, False]]):
+        week.by_day = by_day
+        turns.append([list(week.turns(needs[:n]).values()) for n in (7, 8, 9)])
+    week.by_day, seven = (), [1, 2, 3, 4, 5, 6, 7]
+    ok(turns == [[seven, [*seven, 8], [*seven, 8, 9]], [seven, [*seven, 7], [*seven, 7, 8]], [seven, [*seven, 7], [1, 2, 3, 4, 5, 6, 6, 7, 7]],
+                 [seven, [1, 2, 3, 4, 5, 6, 6, 7], [1, 2, 3, 4, 5, 6, 6, 7, 8]], [seven, [*seven, 7], [1, 2, 3, 4, 5, 6, 6, 7, 7]]],
+       f"the turns of a week: the hours by day come behind the night of their date, those kept back only in a week that is short without "
+       f"them, and hours that hold no run change nothing ({turns})")
 
     # the builds and the space of the rows a phone runs
     big, small = ({"platform": "android", "serial": "X", "identifier": k} for k in ("big", "small"))
@@ -8700,7 +8716,7 @@ def day_cases(tmp, dj):
         nb.phone = FakePhone()
         nb.stage(nb.anchors, *(on_it if on_it is not None else (nb.a, nb.b, nb.x)))
         if window is not None:
-            hours({"nb": [window]})
+            hours({"nb": window if isinstance(window, list) else [window]})
         nb.made.clear()
         nb.ledger.clear()
         nb.turns, steps, windows, book = [], [], [], os.path.join(nb.base, "a-day.log")
@@ -8915,7 +8931,8 @@ def day_cases(tmp, dj):
     # --- the file of the hours
     wrong = {"days": dict(weekend, days=["saturday"]), "no days": dict(weekend, days=[]), "at": dict(weekend, at=["9:00"]),
              "in the night": dict(weekend, at=["07:30"]), "after until": dict(weekend, at=["20:00"]),
-             "evening": dict(weekend, until="20:01"), "wait": dict(weekend, wait_minutes=11), "no wait": dict(weekend, wait_minutes=True)}
+             "evening": dict(weekend, until="20:01"), "wait": dict(weekend, wait_minutes=11), "no wait": dict(weekend, wait_minutes=True),
+             "word": dict(weekend, only="never"), "empty word": dict(weekend, only=None)}
     said = {}
     with nb.on(nine, LOCAL_PATHS=paths):
         for k, v in [(k, {"nb": [v]}) for k, v in wrong.items()] + [("phone", {"other": [weekend]}), ("list", {"nb": weekend}), ("top", [])]:
@@ -8926,6 +8943,9 @@ def day_cases(tmp, dj):
                 said[k] = str(e).replace(file, "")
         hours({"nb": [weekend]})
         good = dj.day_hours(nb.schedule)
+        hours({"nb": [dict(weekend, days=["sun", "sat"], only="behind"), dict(weekend, at=["12:00", "10:30"], days=["wed"])]})
+        counted = [dj.week_hours(nb.schedule, "nb"), dj.week_hours(nb.schedule, "nb", os.path.join(nb.base, "not-there.json")), dj.week_hours(nb.schedule, "other")]
+    ok(counted == [[[2, 34200, False], [5, 39600, True], [6, 39600, True]], [], []], f"by day: the hours of a week, as its count takes them ({counted})")
     ok(good == {"nb": [weekend]} and all(v and v != "taken" for v in said.values()) and "evening step" in said["evening"],
        f"by day: hours that reach into a night, end less than half an hour before the evening step or cannot be read are refused ({said})")
 
@@ -8933,11 +8953,11 @@ def day_cases(tmp, dj):
     nb.lengths["launches"].update({label("a1"): [3000], label("a2"): [3000], label("x1"): [700]})      # a takes 5 h: b and x have no room at night
     friday = saturday.replace(hour=20, minute=30) - delta(days=1)
 
-    def evening(at, free=40.0, window=weekend, there=()):
+    def evening(at, free=40.0, window=weekend, there=(), **patches):
         nb.phone = FakePhone(free)
         nb.stage(*there)
-        hours({"nb": [window]})
-        code, sent, night = nb.evening(at, LOCAL_PATHS=paths)
+        hours({"nb": window if isinstance(window, list) else [window]})
+        code, sent, night = nb.evening(at, LOCAL_PATHS=paths, **patches)
         return [n.split("_")[1] for n, _ in sent], sorted(os.path.basename(f) for f in night), nb.said.getvalue()
     before, thursday = evening(friday), evening(friday - delta(days=1))
     nb.dev["free_floor_gib"] = 15
@@ -8960,6 +8980,38 @@ def day_cases(tmp, dj):
     ok(together == ["d1", "d2"] and apart == ["d1"],
        f"evening: a list behind another one of the same hours needs no anchor phase, the first one of the next hours does; one that is too long is passed over ({together}; {apart})")
     ok(one[0] == ["anchor", "a1", "a2"] and stays, f"evening: no list of the day loses its copies to another one of the same day ({one[0]}; {stays})")
+
+    # --- hours that are kept back: a, b and x take five hours each, so a night or a day holds one of them, eleven hours two
+    was = dict(nb.lengths["launches"])
+    nb.lengths["launches"].update({label("a1"): [3000], label("a2"): [3000], label("b1"): [6000], label("x1"): [6000]})
+    kept, sunday = dict(weekend, days=["sat"], only="behind"), dict(weekend, days=["sun"], at=["09:00"], until="15:00")
+
+    def ran(*cells):
+        """The week has admitted sessions of these lists."""
+        rows = [{"campaign": dj.campaign_rel(f"2099-01-0{6 + n}-dashboard-v1-nb-{n}", "android"), "platform": "android", "device": "NB",
+                 "timestamp": f"2099-01-0{6 + n}T03:00:00Z"} for n in range(len(cells))]
+        return {"load_rows": lambda path=None: [dict(r) for r in rows], "load_session_cells": lambda: {r["campaign"]: f for r, f in zip(rows, cells)}}
+    eves = {"no loss": evening(friday, window=kept, **ran(nb.a)), "a loss": evening(friday, window=kept),
+            "a loss, Sunday": evening(friday, window=[kept, sunday]), "two losses": evening(friday - delta(days=1), window=kept)}
+    ok({k: v[0] for k, v in eves.items()} == {"no loss": ["anchor", "b1"], "a loss": ["anchor", "a1", "a2", "b1", "x1"],
+                                              "a loss, Sunday": ["anchor", "a1", "a2"], "two losses": ["anchor", "a1", "a2"]}
+       and f"expected by day on {saturday:%F}, after the night's: nothing" in eves["no loss"][2]
+       and f"expected by day on {saturday:%F}, after the night's: b, x" in eves["a loss"][2],
+       f"evening: files go for hours that are kept back only when the nights left and the other hours do not hold every list still open "
+       f"({ {k: v[0] for k, v in eves.items()} })")
+    days = {"no loss": by_day(window=kept, **ran(nb.a, nb.b)), "the night before lost": by_day(window=kept, **ran(nb.a)),
+            "lost, Sunday": by_day(window=[kept, sunday], **ran(nb.a)), "not kept back": by_day(window=dict(weekend, days=["sat"]), **ran(nb.a, nb.b))}
+    ok({k: r.made for k, r in days.items()} == {"no loss": [], "the night before lost": ["anchors", "b", "x"], "lost, Sunday": [], "not kept back": ["anchors", "x"]}
+       and all(only(days[k], "NOTHING", "these hours are kept back, and the week has time") for k in ("no loss", "lost, Sunday")),
+       f"by day: hours that are kept back are left alone while the week has time without them, and taken when a night was lost "
+       f"({ {k: (r.made, r.rows) for k, r in days.items()} })")
+    nb.lengths["launches"][label("x1")] = [16000]       # x takes more than any night or day has
+    with open(os.path.join(nb.base, "sent-ahead-nb.json"), "w") as fh:
+        json.dump({"night": "x", "key": "nb", "short": [{"cells": nb.b, "free": 1.0, "needs": 2.0, "evenings": 1}]}, fh)
+    never = by_day(window=kept, **ran(nb.a))
+    ok(never.made == [] and only(never, "NOTHING", "kept back"),
+       f"by day: a list that is too long for every hour, and one without room on the phone, take no hours that are kept back ({never.made}; {never.rows})")
+    nb.lengths["launches"] = was
 
     # --- a stop with a real process: over on this computer and on the phone, the hold still the job's until it goes back
     nb.phone = FakePhone()
@@ -9308,6 +9360,26 @@ def native_hours_case(tmp, dj):
                     wrong.append(f"{key} {tag}: {e['expected_hours']} h written, {total / 3600:.2f} h reckoned")
     ok(len(said) >= 12 and not wrong, f"the hours of the 1,024 / 256 lists hold what their rows took on record ({'; '.join(wrong or said)}"
        f"{'; with lines of a newer release: ' + '; '.join(beside) if beside else ''})")
+
+
+def week_time_case(tmp, dj):
+    """The weekly lists of each phone, by fixture lengths and scheduled hours: whether the week has time for all of them. A list
+    more, or a longer one, can make this red: then the week it names needs a list less, or more hours by day."""
+    with open(os.path.join(ROOT, "scripts", "testdata", "phone-week.json"), encoding="utf-8") as fh:
+        lengths = json.load(fh)["lengths"]
+    with open(os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json"), encoding="utf-8") as fh:
+        schedule = json.load(fh)
+    sunday = [[6, 7 * 3600, False]]
+
+    def late(key, by_day):
+        week = dj.hold_eta.PhoneWeek(schedule, key, {**lengths[key], "by_day": by_day})
+        needs = [week.need(run) for run in week.runs]
+        return [week.runs[n].tag for n, night in sorted(week.turns(needs).items()) if night > 7], week.nights(needs)
+    without, given, kept = (late("s26", by_day) for by_day in ([], sunday, [[5, 7 * 3600, True]]))
+    others = {key: late(key, []) for key in lengths if key != "s26"}
+    ok(given == ([], 7) == kept and without[0] and without[1] > 7 and not any(tags for tags, _ in others.values()),
+       f"the week of each phone has time for all its lists, the S26's with seven hours by day; without them it leaves out some, by name "
+       f"(the S26 without: {without}; the others: {others})")
 
 
 def list_limit_cases(tmp, dj):
@@ -12540,6 +12612,7 @@ told_cases
 turns_case
 unknown_flag_cases
 week_cases
+week_time_case
 whole_weeks
 window_cases
 """.split()
@@ -12553,7 +12626,7 @@ GROUPS = {
     "choice": (choice_cases, hold_estimate_cases),      # the second reads the first one's cells files
     **{f"weeks-{n + 1}": (functools.partial(whole_weeks, share=n, shares=WEEK_SHARES),) for n in range(WEEK_SHARES)},
     "nights": (part_cases, gone_list_cases, week_cases, room_cases, retake_cases, window_cases, schedule_hours_case, beside_hours_case,
-               night_cases, for_now_cases, native_hours_case, list_limit_cases, native_nights,
+               night_cases, for_now_cases, native_hours_case, week_time_case, list_limit_cases, native_nights,
                turns_case),
     "parts": (beside_count_cases, parts_cases, comparison_sitting_cases, comparison_twice_case, beside_night_cases,
               cache_marker_cases, unknown_flag_cases, own_records_cases, host_wait_cases),

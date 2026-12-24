@@ -49,6 +49,9 @@ FIRST = ("qwen3.5-0.8b", "lfm3-1.7b", "gemma-4-e2b-it", "qwen3-0.6b", "qwen3-1.7
 class Case(unittest.TestCase):
     """The checked-in list with these six models in its first places, whoever has a place there today and whoever was stopped."""
     def setUp(self):
+        hours = mock.patch.object(track, "hours_by_day", lambda schedule, key: [[6, 7 * 3600, False]] if key == "s26" else [])
+        hours.start()       # what this computer has set for itself is no part of a test
+        self.addCleanup(hours.stop)
         self.d = model_list.load()
         for m in self.d["models"]:
             model_list.leave_place(self.d, m)
@@ -314,6 +317,15 @@ class Command(Case):
             code, out, _ = self.main("LFM3-1.7B")
         self.assertEqual((code, out.count("WAITS for a person to shorten the week of")), (1, 1))
         self.assertRegex(out, r"the week of Galaxy S26: .*: late \(")
+
+    def test_the_hours_by_day_count_for_a_week(self):
+        schedule = json.loads(model_list.SCHEDULE.read_text())
+        self.assertLessEqual(max(track.nights(schedule, "s26").values()), 7)
+        with mock.patch.object(track, "hours_by_day", lambda schedule, key: []):
+            late = [Path(cells).stem for cells, night in track.nights(schedule, "s26").items() if night > 7]
+            (line,) = [x for x in track.too_long(self.d, self.m) if "Galaxy S26" in x]
+        self.assertTrue(late)
+        self.assertIn(", ".join(late), line)
 
     def test_the_wanted_file(self):
         with tempfile.TemporaryDirectory() as t:

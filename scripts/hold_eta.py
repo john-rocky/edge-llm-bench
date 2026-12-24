@@ -1272,7 +1272,7 @@ def plan_stages(runs, dev, key, lengths, root=ROOT, platform_token="android", bu
 def night_holds(needs, room):
     """How many of the runs a phone's firing makes in their order, one session each, end within `room` seconds of its
     start (None: no end): `needs` = the seconds of each with its anchor phase, GATE_RESERVE_S on top of each. It stops
-    at the first that does not fit; the firing itself passes over a run no night holds (dashboard_job.long_list)."""
+    at the first that does not fit; fill() passes over it, as the job does."""
     t = 0.0
     for n, need in enumerate(needs):
         t += need + GATE_RESERVE_S
@@ -1309,7 +1309,8 @@ NOT_RUN_YET = 1.5
 
 class PhoneWeek:
     """A phone's weekly runs, one session each in the firing's order, by the lengths of its job logs: whether a night
-    holds a run and how many nights they all take, with rows added to them too (scripts/version_trigger.py)."""
+    holds a run and how many nights they all take, with rows added to them too (scripts/version_trigger.py). `lengths` may
+    have the phone's hours by day of a week (dashboard_job.week_hours) as "by_day"."""
 
     def __init__(self, schedule, key, lengths, root=ROOT):
         dev, self.lengths = schedule["devices"][key], lengths
@@ -1320,7 +1321,7 @@ class PhoneWeek:
         slots = schedule.get("slots") or []
         first = min([s["at"] for s in slots if s.get("only") == key] or [s["at"] for s in slots if not s.get("only")]
                     or [None], key=str)
-        self.room = None
+        self.room, self.by_day = None, lengths.get("by_day") or ()
         if first and dev.get("release_by"):
             a, b = (datetime.timedelta(hours=int(x[:2]), minutes=int(x[3:])) for x in (first, dev["release_by"]))
             self.room = (b - a).total_seconds() % 86400
@@ -1385,23 +1386,14 @@ class PhoneWeek:
         return out
 
     def nights(self, needs):
-        """The nights the week's runs (`needs`: need() of each of self.runs) take as the job makes them. A night has one
-        anchor phase, the first run's, and the next run follows under it while it ends in time (the job's start test:
-        CAP_WAIT_S after another run, and GATE_RESERVE_S); one too long for a night has a night of its own. The first week
-        goes in the schedule's order, the next begin inside each group with what the one before had no night for: the
-        most nights of the second and the third week."""
-        anchor = Sitting([self.anchor], self.lengths).start_length(self.anchor)
+        """The nights the week's runs (`needs`: need() of each of self.runs) take as the job makes them (turns); its hours by day
+        are none of them. The first week goes in the schedule's order, the next begin inside each group with what the one
+        before had no time for: the most nights of the second and the third week."""
         order, most = list(range(len(needs))), 0
         for week in range(3):
-            night, t, late = 0, 0.0, set()
-            for i in order:
-                run = needs[i] - anchor
-                if not night or self.room is not None and t + run + CAP_WAIT_S + GATE_RESERVE_S > self.room:
-                    night, t = night + 1, anchor
-                t += run
-                late |= {i} if night > 7 else set()
-            most = max(most, night if week else 0)
-            order.sort(key=lambda i: (self.groups[i], i if self.groups[i] == 1 else 0, i not in late))
+            at = self.turns(needs, order)
+            most = max([most, *at.values()]) if week else 0
+            order.sort(key=lambda i: (self.groups[i], i if self.groups[i] == 1 else 0, at[i] <= 7))
         return most
 
 

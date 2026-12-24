@@ -1875,8 +1875,10 @@ lines in the same session, and the nights count them:
   grows as the list does (`run_limit`).
 - How many lines a release brings: the trigger adds lines while the list still ends
   in one night and the week takes no more nights than without them, or seven
-  (`hold_eta.PhoneWeek`). A night has one anchor phase, and what one week had no
-  night for begins the next, as in the job itself.
+  (`hold_eta.PhoneWeek`). The week is counted as the job runs it: a night has one
+  anchor phase, a list that no longer fits lets a shorter one go ahead, the
+  phone's hours by day (§19) take lists too, and what one week had no time for
+  begins the next.
 - Space: LiteRT-LM writes a second weight cache for a file that the release
   runs on the CPU, in the side build's own folder. It counts for the run on top
   of its footprint. When a list with such lines has ended, clean or not, the
@@ -2615,6 +2617,16 @@ there:
 - `at`: when a firing looks at the phone. `until`: when the phone is free again
   at the latest. `wait_minutes` (0 to 10): how long another program may be made
   to wait for the end of a list.
+- `"only": "behind"` keeps hours back. They are taken only in a week that is short
+  without them: when the nights left and the other hours of the week do not hold
+  every list still open (`kept_back_needed`). A week that loses no night leaves the
+  phone alone then, and a lost night is made up for. The evening step asks before it
+  sends a file for such hours, the firing when they begin; one that leaves them alone
+  says so in its ledger line. A list that is too long for each of these nights and
+  hours does not count, nor one that the phone has no room for.
+- The count of a phone's week has these hours in it (`week_hours`,
+  `hold_eta.PhoneWeek`): `./bench track` names the lists it has no time for, and a new
+  release gets no line that would push a list out.
 - Only an Android phone with a firing of its own and a hold can have such hours. A
   start before the phone's `release_by`, or an `until` less than 30 minutes before
   the evening step, is refused (`dashboard_job.day_hours`).

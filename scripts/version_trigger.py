@@ -591,13 +591,24 @@ def takes_beside(schedule, key, runtime, model, opts):
     return not gpu_line(runtime, opts) or model in gpu_models(schedule, key)
 
 
+def hours_by_day(schedule, key, logs):
+    """The hours by day (dashboard_job.week_hours) in which the computer of the job logs in LOGS measures the phone: its own file
+    beside them names the file of the hours. [] without one."""
+    own = Path(logs).resolve().parents[1] / "ops/local-paths.json"
+    path = read_json(own).get("phone_day_hours") if own.exists() else None
+    if not path:
+        return []
+    import dashboard_job
+    return dashboard_job.week_hours(schedule, key, os.path.expanduser(path))
+
+
 def fit_phones(root, twins, logs, given=None, named=None):
     """Which phone runs which line beside, by the time its week has: first the lines of the phone's first table on the page
     (PAGE_TASKS), then the others in the order of its lists. A run takes one more of them while it still ends in one night
     (LATE_START_S to spare) and in its list's time limit, and the phone's week in WEEK_NIGHTS (or in the nights it takes without them). What has no time stands
     in the phone's "wanted", in the same order. Each phone has its own nights, so none takes another's; PHONES is the order they are looked at and named.
-    twins: {file: {line number: (the line beside, its identity, the pinned line)}}; the lengths are read from the job logs in LOGS, or
-    are GIVEN. NAMED: the only phones that get such lines. -> {phone: what the request says of it}, {(identity, build): [the phones
+    twins: {file: {line number: (the line beside, its identity, the pinned line)}}; the lengths are read from the job logs in LOGS, the
+    hours by day from this computer's file, or both are GIVEN. NAMED: the only phones that get such lines. -> {phone: what the request says of it}, {(identity, build): [the phones
     without the time for it]}, the same of the phones that run it and of those that NAMED leaves out. With the build: two phones'
     own lists can hold the same row, each on its file of the release."""
     schedule = read_json(root / pin_watch.SCHEDULE)
@@ -605,7 +616,7 @@ def fit_phones(root, twins, logs, given=None, named=None):
     keys = [key for key, device in schedule["devices"].items() if device["platform"] == "android"]
     for key in sorted(keys, key=lambda key: PHONES.index(key) if key in PHONES else len(PHONES)):
         want = [f"matrix|{entry['cells']}" for entry in dashboard_plan.plan_entries(schedule["devices"][key])]
-        lengths = (hold_eta.history(str(logs), key, want=want) if given is None else
+        lengths = ({**hold_eta.history(str(logs), key, want=want), "by_day": hours_by_day(schedule, key, logs)} if given is None else
                    given.get(key) or hold_eta.history(os.devnull, key))
         week = hold_eta.PhoneWeek(schedule, key, lengths, root=str(root))
         before = [week.need(run) for run in week.runs]

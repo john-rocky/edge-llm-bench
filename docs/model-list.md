@@ -218,8 +218,8 @@ several models is not guessed: the command lists them. Or write the name on a li
 
 It ends with exit code 0 when nothing waits. What can wait for a person: a licence that is no standard text (the line names
 the command to run after reading it), a model without a LiteRT-LM file in the list, and a phone whose week is now longer than
-seven nights (the line names the lists that no longer fit). The nights are counted by hours alone; a phone short of room
-leaves lists out as well. `python3 scripts/dashboard_job_selftest.py` plays the weeks with the room each phone had and
+its seven nights and its hours by day on this computer (the line names the lists that no longer fit). They are counted by hours
+alone; a phone short of room leaves lists out as well. `python3 scripts/dashboard_job_selftest.py` plays the weeks with the room each phone had and
 prints what never ran: run it after adding a model of more than about 2 GB. Then commit what it wrote, and run
 `./bench track NAME --fetch` once on the computer the phones hang on: at night the job downloads nothing.
 `--dry-run` shows all of this and writes nothing.

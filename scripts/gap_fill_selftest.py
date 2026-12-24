@@ -442,11 +442,11 @@ def case_jobs(tmp):
         ok(env(other, kind="2k") == {"ROUNDS": "3"} and env(other, cpu, kind="2k") == {"ROUNDS": "3", "GATE_RETRY": "0"} and gf.KINDS["2k"] == {"ROUNDS": "3"},
            "jobs: with what its kind of row asks for")
         ok(gargs.gap["rows"] == [run[0].row.text], "jobs: only the open cell is on record as its cell: a partner that fails is no failed night")
-    # rows of the 1,024 / 256 task that no week runs: their files in matrices/ give them
+    # rows of the 1,024 / 256 task that the week of these phones does not run: their files in matrices/ give them
     real, lists = real_schedule(), gf.task_lists()
     cpu = {k for f in lists for k, r in gf.rows_of(f).items() if "Qwen3-0.6B" in r.text and gf.place(k[1]) == "cpu" and not r.cells["anchor"]}
     warm = next(gf.rows_of(f)[k] for f in lists for k in cpu if k in gf.rows_of(f) and k[1] == "litert-lm-cpu")
-    for key in ("pixel11pro", "s26"):
+    for key in ("pixel11pro", "pixel8a"):
         ok(not any(k in gf.rows_of(f) for f in gf.weekly_lists(real["devices"][key]) for k in cpu), f"jobs: {key}: no weekly list has them")
         page = [dict(c, device=real["devices"][key]["identifier"]) for c in cells]
         with machine(d, page):
@@ -585,6 +585,7 @@ class GapWeek(jobtest.WeekBench):
             del self.tags[f], self.need[f]
         for dev in (self.dev, self.real["devices"][key]) if light else ():
             dev["extra_cells"] = [e for e in dev["extra_cells"] if not e.get("tag", "").startswith(tuple(light))]
+            dev["split"] = [e for e in dev.get("split") or [] if not dj.run_tag(e["cells"], {}).startswith(tuple(light))]
         self.cells = [page_cell(self.real, key, r) for f in files for k, r in gf.rows_of(f).items() if k[0] == "android"]
         # the page names a model the same on every runtime, and holds the weekly rows' numbers too
         weekly = {k: r for f in gf.weekly_lists(self.real["devices"][key]) for k, r in gf.rows_of(f).items()
@@ -738,11 +739,12 @@ class GapWeek(jobtest.WeekBench):
             return {gf.name_of(c.cell): (c.word, c.why) for c in gf.Book(dj, self.schedule, only=self.key).classes()}
 
 
-def weeks_of(tmp, key, free, weeks, light=(), tight=False):
+def weeks_of(tmp, key, free, weeks, light=(), tight=False, near=False):
     """Simulated weeks of a phone with gap runs in, beside the same weeks without them: each run of the week has had as many
     nights by any day as without them (one may come sooner: a gap run's files are there for it too; on the S26 by any week), and every open cell gets a
     number or a reason. `light`: beginnings of tags taken out of its week. `tight`: hardly any room, so cells may wait
-    longer, and which run of the week finds room on which night is not known days before."""
+    longer, and which run of the week finds room on which night is not known days before. `near`: little room, where the
+    evening leaves one run for the next night that the plan has room for: two of a week may come one night beside its word."""
     name, sunday = key + ("-light" if light else f"-{free:g}"), datetime.datetime(2099, 1, 4)
     files = GapWeek.files = (ORT, ET) + ((NPU,) if key == "s26" else ())
     noon, ran, unnamed = sunday + datetime.timedelta(hours=12), {}, {}
@@ -814,16 +816,18 @@ def weeks_of(tmp, key, free, weeks, light=(), tight=False):
     with open(gf.PLAN_FORM, encoding="utf-8") as fh:
         form = json.load(fh)
     print(f"  {name}: the coming nights: said, not so: {sorted(said - first)}; so, not said: {sorted(first - said)}")
+    beside = {(f, str(datetime.date.fromisoformat(d) + datetime.timedelta(days=n))) for f, d in first for n in (-1, 1)}
     # the S26 passes a small run over when a night begins with no room for what it writes: 5 of its 18 move by a night, one out of the week
     unsaid = set() if tight else with_rows - {f for f, _ in said}
-    ok(len(said - first) <= (5 if key == "s26" or tight else 0) and len(unsaid) <= (1 if key == "s26" else 0)
+    ok(len(said - first) <= (5 if key == "s26" or tight else 2 if near else 0) and (not near or said - first <= beside)
+       and len(unsaid) <= (1 if key == "s26" else 0)
        and (full or with_rows == {f for f, _ in said} and gaps <= {x for *_, rows, _, _ in w.gap_runs for x in rows})
        and all(job["device"] == key and job["rows"] and job["minutes"] for job in coming["jobs"]) and gf.off_form(coming, form) == [],
        f"night plan: {name}: the jobs of the week's lists with their nights, those of the gap runs, in the page's form (said, "
        f"not so: {sorted(said - first)}; not said at all: {sorted(unsaid)}; {len(coming['jobs'])} jobs)")
     off = {i: abs((planned[i] - w.nights[i]).days) for i in late if i in planned and i in w.nights}
     ok(set(w.nights) <= set(planned) and (full or set(planned) == set(w.nights)) and max(off.values(), default=0) < 7
-       and (full or len(late) <= len(planned) / (3 if key == "s26" else 8)),
+       and (full or len(late) <= len(planned) / (3 if key == "s26" or near else 8)),
        f"plan: {name}: it names the cells that get a number and a last day that holds ({late}; {text.splitlines()[-1]})")
     return w
 
@@ -835,7 +839,7 @@ def case_weeks_pixel8a(tmp):
 
 def case_weeks_pixel8a_24(tmp):
     print("--- whole weeks with gap runs: Pixel 8a with less room")
-    weeks_of(tmp, "pixel8a", 24.8, 2)
+    weeks_of(tmp, "pixel8a", 24.8, 2, near=True)
 
 
 def case_weeks_pixel8a_21(tmp):
@@ -1131,7 +1135,7 @@ def case_by_day(tmp):
     before, end = at.replace(day=4, hour=21), at.replace(hour=1, minute=50)
     x, b, own = dj.Part(n.x, 2.0, "x", dj.EXTRA), dj.Part(n.b, 3.0, "b", dj.HALF), dj.Part(gap, 0.0, "gap", dj.GAP)
     # x takes the night's first hour, b is too long for the rest of it and runs by day
-    runs, windows = [(x, hour), (b, 5.5 * hour), (own, 0.0)], [(at.replace(hour=9), at.replace(hour=20), 600)]
+    runs, windows = [(x, hour), (b, 5.5 * hour), (own, 0.0)], [(at.replace(hour=9), at.replace(hour=20), 600, False)]
     longer = [(p, s, s) for p, s in runs]       # a run of the night with one more figure (night_runs) is taken as well
     ok([[p.tag for p in dj.day_plan(some, night, windows)] for some in (runs, longer) for night in ([x, own], [x])] == [["b"]] * 4
        and [p.tag for p in dj.night_plan(longer, n.dev, at)] == ["x", "gap"],
@@ -1435,13 +1439,13 @@ def case_changed_week(tmp):
     # (late_parts); the plan ahead too. Here the phone has every file
     home = os.path.join(tmp, "past")
     os.makedirs(home)
-    plain, hours = small_week(home), {"t": 4.0, "a": 5.0, "b1": 1.0}
+    plain, hours = small_week(home), {"t": 4.0, "a1": 5.0, "b1": 1.0}
     with machine(os.path.join(home, "page"), [page_cell(plain, key, row)]), mock.patch.object(gf.Shelf, "models", lambda self, f: set()), \
             mock.patch.object(gf, "run_seconds", lambda book, k, dev, largs, runs, need="": [(600.0, 3600 * hours.get(p.tag, 5.0)) for p in runs]):
         book, got = look(plain, os.path.join(home, "page"))
         nights = gf.forecast(book, key, plain["devices"][key], argparse.Namespace(only=None, release_by=None), list(got.values()),
                              datetime.datetime.combine(datetime.date.today(), datetime.time(12)), least=2)[0]
-    ok([[tag for tag, *_ in n.week] for n in nights[:2]] == [["t", "b1"], ["a"]],
+    ok([[tag for tag, *_ in n.week] for n in nights[:2]] == [["t", "b1"], ["a1"]],
        f"plan: a list too long for the rest of a night holds up no shorter one after it ({[[w[0] for w in n.week] for n in nights[:2]]})")
 
 

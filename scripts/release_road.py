@@ -1259,10 +1259,10 @@ class Road:
             new = folder + ".new"
             shutil.rmtree(new, ignore_errors=True)
             os.makedirs(new)
-            devices = read(os.path.join(self.top, "ops/dashboard-v1/schedule.json"))["devices"]
+            schedule = read(os.path.join(self.top, "ops/dashboard-v1/schedule.json"))
             logs = os.path.join(self.top, "logs", "dashboard-job")
-            write(os.path.join(new, "lengths.json"), {k: hold_eta.history(logs, k) for k, d in devices.items()
-                                                       if d["platform"] == "android"})
+            write(os.path.join(new, "lengths.json"), {k: {**hold_eta.history(logs, k), "by_day": self.hours_by_day(schedule, k)}
+                                                       for k, d in schedule["devices"].items() if d["platform"] == "android"})
             write(os.path.join(new, "index.json"), index)
             if rel.runtime == LLAMA and upstream.get(LLAMA) != rel.version:       # a newer build goes on beside this one
                 upstream = {**upstream, LLAMA: rel.version, "releases": {**upstream.get("releases", {}), LLAMA: rel.state.get("facts") or {}}}
@@ -1274,6 +1274,17 @@ class Road:
                 shutil.copyfile(last, os.path.join(new, "last.json"))
             os.rename(new, folder)
         return folder
+
+    def hours_by_day(self, schedule, key):
+        """The hours in which this computer measures the phone by day (dashboard_job.week_hours): the request counts them as the job does."""
+        path = self.local_paths().get("phone_day_hours")
+        if not path:
+            return []
+        import dashboard_job
+        try:
+            return dashboard_job.week_hours(schedule, key, os.path.expanduser(path))
+        except ValueError as e:
+            raise Held(f"the phones' hours by day cannot be read ({e})", person=True) from None
 
     def last_checked(self):
         """The newest request here whose checks say how long each took, or None: the short ones run first in the next preparation."""

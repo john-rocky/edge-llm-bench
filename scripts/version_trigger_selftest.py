@@ -195,7 +195,7 @@ def fixture(temp):
     put(root, "matrices/page.cells", "# page\n")
     put(root, "matrices/anchors.cells", CPU + " anchor=1\n")
     put(root, "matrices/ddp.cells", CPU + "\n")
-    # what the validator holds a phone's rows against: the largest file the phone loads, and the size of each file
+    # what the validator holds a phone's rows against: the size limit of the phone, and the size of each file
     put(root, "models/tracked-models.json", {"devices": {"phone": {"platform": "android", "max_file_bytes": 4_000_000_000}}})
     files = {word[5:] for list_ in (root / "matrices").glob("*.cells") for word in list_.read_text().split() if word.startswith("file=")}
     put(root, "scripts/testdata/phone-week.json", {"sizes": {f"example_{name}": 1_000_000_000 for name in sorted(files)}})
@@ -1027,7 +1027,7 @@ def phone_weeks(temp, case):
             return twin(line, build) + f" exclude-on={left}:no-time-in-the-week"
         return (line.replace("v0.20.0-pregpu", build) if "engine-build=" in line else f"{line} engine-build={build}") + " beside=v0.21.0"
 
-    def tree(name, seconds, longs=0, on=None, limit=None):
+    def tree(name, seconds, longs=0, on=None, limit=None, by_day=()):
         root = temp / name
         pins = engine_pins("v0.21.0")
         pins["android_pins"]["litert-lm"] = "v0.20.0"
@@ -1049,7 +1049,7 @@ def phone_weeks(temp, case):
             "litert-lm/cpu example/cpu", "litert-lm/gpu example/gpu", "litert-lm/cpu example/big")}
             | {"litert-lm/cpu example/other native-benchmark-1024x256|1": [s], "llama.cpp example/anchor short-chat|3": [600]}
             | {f"llama.cpp example/long{n} short-chat|1": [18000] for n in range(longs)},
-            "stages": {}, "leads": {}, "rounds": {"seen": [1]}} for key, s in seconds.items()}
+            "stages": {}, "leads": {}, "rounds": {"seen": [1]}, "by_day": by_day} for key, s in seconds.items()}
         got = version_trigger.queue_twins(root, "litert-lm", "v0.21.0", "v0.20.0", DAY, root / "no-logs", lengths, on=on)
         return root, *got
 
@@ -1134,6 +1134,15 @@ def phone_weeks(temp, case):
     with mock.patch.object(version_trigger, "PAGE_TASKS", ("another-task",)):
         *_, other = tree("full-2", *week[1:])
     assert other["s26"]["left_out"] == [f"native: litert-lm-cpu example/other native-benchmark-1024x256 {late}"], other["s26"]
+    *_, sunday = tree("full-3", *week[1:], by_day=[[6, 21600, False]])
+    assert (sunday["s26"]["nights"], sunday["s26"]["left_out"]) == ([7, 7], []), sunday["s26"]
+    hours, logs = temp / "hours.json", temp / "computer/logs/dashboard-job"
+    schedule = {"slots": [{"at": "02:00", "only": "s26"}], "devices": {"s26": {"platform": "android", "hold": "h", "release_by": "08:00"}}}
+    assert version_trigger.hours_by_day(schedule, "s26", logs) == []
+    put(temp, "computer/ops/local-paths.json", {"phone_day_hours": str(hours)})
+    write_json(hours, {"s26": [{"days": ["sun"], "at": ["08:05"], "until": "15:05", "wait_minutes": 10}]})
+    assert version_trigger.hours_by_day(schedule, "s26", logs) == [[6, 25200, False]]
+    case("the hours by day of the computer that has the job logs give a phone's week time for more lines")
     # and what is left is written down, both rows word for word
     assert [(w["cells"], w["pinned"], w["beside"], w["pair"]) for w in s26["wanted"]] == [
         (text, gpu, twin(gpu, "v0.21.0-pregpu"), ["litert-lm-gpu", "example/gpu", "gpu.litertlm", "short-chat"])], s26["wanted"]

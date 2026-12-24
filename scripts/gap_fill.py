@@ -18,8 +18,8 @@ machine that builds none there are no gap runs). A row of a list the device runs
   weekly   a row of one of the phone's weekly lists: it comes with that list's run
   gap      a row of no weekly list, the page gives no other reason for the empty cell, and nothing is missing: a gap run
   needs    something has to come first: a file, a side build, the check of a stored reply; `why` names it
-  left out the row is excluded on this phone alone (exclude-on=), or its model file is larger than the largest one the phone
-           loads (too_large): never run here, shown with what it would cost
+  left out the row is excluded on this phone alone (exclude-on=), or its model file is larger than the limit this bench sets
+           for the phone (too_large): never run here, shown with what it would cost
   no test  the harness has no fixed-length test for the runtime or the model: a test to write, no limit of the runtime
   cannot   it does not run: an exclusion, another reason of the page (other_reason), a phone no night measures, a record that
            says so, or two failed nights
@@ -1352,7 +1352,7 @@ def day_room(book, key, dev, args, now, phone):
         return [], 0.0
     runs = [p for p in runs if not any(c.local for c, _ in phone.lacks(p.cells) or ())]
     lists = dj.day_plan([(p, sum(need) + dj.hold_eta.GATE_RESERVE_S) for p, need in zip(
-        runs, run_seconds(book, key, dev, largs, runs))], [], windows)
+        runs, run_seconds(book, key, dev, largs, runs))], [], windows, later=dj.later_rooms(book.schedule, key, dev, now) if windows else ())
     return [p.tag for p in lists], sum(dj.part_takes(book.schedule, dev, p, phone)[1] for p in lists)
 
 
