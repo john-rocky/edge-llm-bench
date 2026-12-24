@@ -1913,7 +1913,9 @@ def phone_file_later(w):
     found, base = read(w.newest), w.top / rr.STATES_REL
     w.push({"matrices/other.cells": "android llama.cpp example/gguf short-chat file=x.gguf context-tokens=2048 beside=b305 engine-build=b305 "
                                     "exclude-on=phone2:release-without-this-phones-file\n"})
-    day, plain, whole = "2026-12-18 10:00:00", "llama-b305-bin-android-arm64.tar.gz", "llama-b305-bin-android-arm64-snapdragon.tar.gz"
+    ago = lambda days: (datetime.datetime.now() - datetime.timedelta(days=days)).strftime("%F 10:00:00")        # noqa: E731
+    day, later = ago(5), ago(1)         # inside the week of b305: b310 does not come along
+    plain, whole = "llama-b305-bin-android-arm64.tar.gz", "llama-b305-bin-android-arm64-snapdragon.tar.gz"
 
     def first(lacks, **state):      # the round whose lines are on main; its own way goes no further here
         put(base, "llama.cpp-b305/STATE.json", {"runtime": "llama.cpp", "version": "b305", "round": 1, "steps": {"found": {"at": day}, "prepared": {"at": day}, "landed": {"at": day, "by": "a person"}},
@@ -1930,21 +1932,21 @@ def phone_file_later(w):
     waits = lambda: rr.waiting_files(str(w.top))        # noqa: E731
     assert rr.waiting_files(str(w.temp)) == [], "no release here yet"
     first({"phone2": "b305-snapdragon", "a-phone": "b305-snapdragon"})
-    one = {"tag": "b305", "file": "b305-snapdragon", "phones": ["a-phone", "phone2"], "since": "2026-12-18", "waits_since": "2026-12-18"}
+    one = {"tag": "b305", "file": "b305-snapdragon", "phones": ["a-phone", "phone2"], "since": day[:10], "waits_since": day[:10]}
     assert waits() == [one], waits()
     # a newer release closes the one before it: a phone without a file of either has waited since the first
-    after = {**read(base / "llama.cpp-b305/STATE.json"), "version": "b310", "steps": {k: {"at": "2026-12-25 10:00:00"} for k in ("found", "prepared", "landed")}}
+    after = {**read(base / "llama.cpp-b305/STATE.json"), "version": "b310", "steps": {k: {"at": later} for k in ("found", "prepared", "landed")}}
     lacks = {"platforms": {"android": {"twins": 1, "without_file": {"phone2": "b310-snapdragon"}}}, "beside": {"patch": "beside.patch", "phones": {}}, "out_on": None}
     put(base, "llama.cpp-b310/STATE.json", after)
     put(base, "llama.cpp-b310/request/REQUEST.json", lacks)
     first({"phone2": "b305-snapdragon"}, closed="b310 is out")
-    new = {"tag": "b310", "file": "b310-snapdragon", "phones": ["phone2"], "since": "2026-12-25"}
-    assert waits() == [{**new, "waits_since": "2026-12-18"}], waits()
+    new = {"tag": "b310", "file": "b310-snapdragon", "phones": ["phone2"], "since": later[:10]}
+    assert waits() == [{**new, "waits_since": day[:10]}], waits()
     first({"a-phone": "b305-snapdragon"}, closed="b310 is out")
-    assert waits() == [{**new, "waits_since": "2026-12-25"}], "this phone had the older one's file"
+    assert waits() == [{**new, "waits_since": later[:10]}], "this phone had the older one's file"
     first({"phone2": "b305-snapdragon"}, closed="b310 is out")
     put(base, "llama.cpp-b305-round2/STATE.json", {"runtime": "llama.cpp", "version": "b305", "round": 2, "on": ["android:phone2"], "steps": {}})
-    assert waits() == [{**new, "waits_since": "2026-12-25"}], "the older one's file came"
+    assert waits() == [{**new, "waits_since": later[:10]}], "the older one's file came"
     for name in ("llama.cpp-b310", "llama.cpp-b305-round2"):
         shutil.rmtree(base / name)
     first({"phone2": "b305-snapdragon"})
