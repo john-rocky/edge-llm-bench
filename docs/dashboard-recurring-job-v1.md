@@ -3335,3 +3335,10 @@ drops failed. HOLD means a post needs another try, REFUSED means the import
 turned a run down, CONFIG means the settings or bucket could not be read,
 and TIMEOUT means the import was cut. A second start while one is already
 running leaves a BUSY line and gives the first one its turn.
+
+**The morning sheet** shows the last completed look and the newest folder
+for this week on origin/main. It calls a person for a held, refused, misconfigured
+or cut import, for a look more than 30 hours overdue, or for a week more than
+three days past its usual interval (`days_between_runs`, seven days by default).
+For an overdue week, the sheet gives the import check and points to the
+weekly run's Actions page on GitHub.

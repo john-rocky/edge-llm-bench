@@ -359,6 +359,7 @@ class Probes:
 
     def __init__(self, given=None):
         self.given, self.tree, self.lists, self.spent, self.silent = given, None, {}, 0, []
+        self.main_tree = None
         self.came = None        # new_lists
         self.heads, self.schedules = None, {}       # schedule_on
         self.unknown = set()        # the phones that were asked for and got no answer
@@ -420,13 +421,24 @@ class Probes:
             return False
         return pid.isdigit() and job.pid_alive(pid) and "dashboard_job" in (self.run(["ps", "-o", "command=", "-p", pid]) or "")
 
-    def on_main(self, names):
-        """The campaign dirs of `names` origin/main holds, as this checkout last fetched it, or None."""
+    def main_folders(self):
+        """The campaign dirs on this checkout's origin/main as last fetched, or None."""
         if self.given is not None:
-            return None if self.given.get("on_main") is None else set(names) & set(self.given["on_main"])
-        if self.tree is None:       # asked once for every checkout
+            return None if self.given.get("on_main") is None else set(self.given["on_main"])
+        if self.main_tree is None:
             out = self.run(["git", "ls-tree", "-d", "--name-only", "origin/main", "results/raw/"])
-            self.tree = None if out is None else {os.path.basename(p) for p in out.splitlines()}
+            if out is not None:
+                self.main_tree = {os.path.basename(p) for p in out.splitlines()}
+        return self.main_tree
+
+    def on_main(self, names):
+        """Which of these campaign dirs are on main here or in the other checkout, or None."""
+        if self.given is not None:
+            folders = self.main_folders()
+            return None if folders is None else set(names) & folders
+        if self.tree is None:
+            folders = self.main_folders()
+            self.tree = None if folders is None else set(folders)
             if self.tree is not None and dashboard_post.other.route(ROOT):
                 self.tree.update(dashboard_post.other.folders(ROOT, switch_state(ROOT)[0].get("push_bench")))
         return None if self.tree is None else set(names) & self.tree
@@ -594,16 +606,19 @@ class Probes:
 
 # ---------------------------------------------------------------- what the logs say
 
-def ledger_rows(since, now, top=None):
+def ledger_rows(since, now, top=None, older_device=None):
     out = []
     for ln in read_lines(os.path.join(top, "logs", "dashboard-job", "ledger.tsv") if top else os.path.join(job.LOG_DIR, "ledger.tsv"))[1:]:
         f = ln.split("\t")
-        if len(f) < 9 or when(f[0]) is None or not since <= when(f[0]) <= now:
+        if len(f) < 9:
             continue
-        ended = when(f[1]) or when(f[0])
+        started = when(f[0])
+        if started is None or started > now or (started < since and f[2] != older_device):
+            continue
+        ended = when(f[1]) or started
         if ended > now:         # as of an earlier time (--at): not written yet
             continue
-        out.append(dict(started=when(f[0]), ended=ended, device=f[2], campaign=f[3], verdict=f[4], words=f[5], exit=f[6]))
+        out.append(dict(started=started, ended=ended, device=f[2], campaign=f[3], verdict=f[4], words=f[5], exit=f[6]))
     return sorted(out, key=lambda r: r["started"])
 
 
@@ -2682,6 +2697,59 @@ def cloud_week(now, probes):
     return f"the cloud week: {said}", out
 
 
+def newest_cloud_week(folders, settings, now):
+    """The newest dated folder of this named week on main, or (None, None)."""
+    name = settings.get("name", "week")
+    runs = []
+    for folder in folders or ():
+        date, sep, rest = folder.partition(f"-cloud-{name}-")
+        if sep and rest and len(date) == 10:
+            t = when(f"{date} 00:00:00")
+            if t and t <= now:
+                runs.append((t, folder))
+    return max(runs, default=(None, None))
+
+
+def cloud_week_import(now, probes, settings, rows):
+    """The last completed look and newest week on main, with a call per cause and day."""
+    try:
+        with open(settings, encoding="utf-8") as fh:
+            s = json.load(fh)
+    except (OSError, ValueError):
+        s = None
+    done = sorted((r for r in rows if r["verdict"] in job.CLOUD_WEEK_VERDICTS.values() or r["verdict"] == "TIMEOUT"),
+                  key=lambda r: r["ended"])
+    last = done[-1] if done else None
+    again = here("./bench dashboard-job auto --take-weeks")
+    out = []
+
+    def call(cause, words, step=again, then=""):
+        out.append(Finding(f"cloud-import:{cause}:{now:%F}", True, words, step, cause, then))
+
+    looked = f"{last['ended']:%F %H:%M} ({last['verdict']})" if last else "never"
+    if last and last["verdict"] != "OK":
+        call(last["verdict"], f"the cloud week import ended {last['verdict']}: {last['words']}")
+    installed = probes.installed(job.firing_label(job.CLOUD_WEEK))
+    last_at = last["ended"] if last else installed
+    if last_at is None or now - last_at > datetime.timedelta(hours=30):
+        words = f"last look {last['ended']:%F %H:%M}, more than 30 hours ago" if last else "no look is recorded"
+        call("late", f"the cloud week import has not looked lately ({words})")
+
+    folders = probes.main_folders() if isinstance(s, dict) else None
+    newest, name = newest_cloud_week(folders, s, now) if folders is not None else (None, None)
+    week = name or ("none" if folders is not None else "unknown")
+    if folders is not None:
+        days = s.get("days_between_runs", 7)
+        limit = (days if type(days) is int and days >= 1 else 7) + 3
+        since = newest or min(filter(None, [installed, done[0]["ended"] if done else None]), default=None)
+        if since and (now.date() - since.date()).days > limit:
+            words = f"the newest is {name}" if name else f"none on main since the import was set up on {since:%F}"
+            call("old", f"no cloud week has reached main for more than {limit} days ({words})",
+                 here(f"python3 scripts/cloud_week_import.py --new {shlex.quote(settings)} --check"),
+                 "look at the weekly run's Actions page on GitHub")
+    return f"cloud week import: last look {looked}; newest on main: {week}", out
+
+
 def pair_directions(now):
     """(the line of the counts, [a phone whose launches began to lean with the newest night]): where the directions of all pairs of launches may
     decide between two versions (changed.by_signs), from the records of this checkout's last DIRECTION_DAYS days."""
@@ -2850,7 +2918,10 @@ def build(schedule, now, probes, before=None, earlier=None):
     cut = max(min(before or a_day, a_day), now - datetime.timedelta(days=7))
     last_week = monday - datetime.timedelta(days=7)
     since = now - datetime.timedelta(days=LOOKBACK_DAYS)
-    rows, posted = ledger_rows(since, now), post_rows(since, now)
+    settings = job.local_path("cloud_week_settings", os.path.join(ROOT, "ops", "local-paths.json"))
+    rows = ledger_rows(since, now, older_device=job.CLOUD_WEEK if settings else None)
+    cloud_rows = [r for r in rows if r["device"] == job.CLOUD_WEEK]
+    rows, posted = [r for r in rows if r["device"] != job.CLOUD_WEEK], post_rows(since, now)
     seen, sessions = choices(since, now), load_sessions(since)
     unlisted, rows = [r for r in rows if r["verdict"] == job.NO_LIST], [r for r in rows if r["verdict"] != job.NO_LIST]     # no sittings
     posts = [p for p in posted if p.get("dirs") != "page job"]      # the page's own job writes into the same ledger
@@ -3002,6 +3073,10 @@ def build(schedule, now, probes, before=None, earlier=None):
     ran, findings = ran + more, findings + [Finding(*x) for x in told]
     line, f = each("the week on rented phones", cloud_week, now, probes, other=("", []))
     ran, findings = ran + ([line] if line else []), findings + f
+    if settings:
+        line, f = cloud_week_import(now, probes, os.path.join(ROOT, settings), cloud_rows)
+        ran.append(line)
+        findings += f
     more, told = news()      # the same week as its bucket has it, whichever computer ran it
     ran, findings = ran + more, findings + [Finding(*x) for x in told if not f or x[0] in week_news.RESULTS]
 

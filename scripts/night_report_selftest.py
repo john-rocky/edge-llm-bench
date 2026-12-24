@@ -3561,6 +3561,100 @@ def cloud_cases(nr):
     ok("cloud:old" not in w.calls(at(8)) and "cloud:old" in w.calls(at(9, "09:00")), "no result for nine days, whatever it says every night: a person")
 
 
+def cloud_import_cases(nr):
+    """The morning sheet reads the import's ledger and the weekly folders on main."""
+    w = Week(nr, files=1)
+    now = at(12)
+    newest = "2026-03-12-cloud-lab-p1-android"
+    w.main.update({newest: True, "2026-03-11-cloud-lab-p2-ios": True,
+                   "2026-03-13-cloud-other-p1-android": True, "2026-03-13-cloud-release-p1-android": True,
+                   "2026-03-15-cloud-lab-p1-android": True})
+    w.write("results/raw/2026-03-13-cloud-lab-p1-android/SESSION.json", "{}")
+    settings = w.write("weekly settings.json", '{"name":"lab"}')
+    paths = "ops/local-paths.json"
+    baseline = w.main_run(now, "--print-only")
+    w.row("cloud-week", at(11), at(11), "HOLD", "cloud-week import: not taken: post held", campaign="")
+    w.row("cloud-week", at(11, "10:00"), at(11, "10:00"), "DIED", "job ended without a word (exit 1): the import broke", campaign="")
+    w.write(paths, '{"cloud_week_at":"09:20"}')
+    ok(baseline[0] == 0 and w.main_run(now, "--print-only") == baseline,
+       "without the settings key, even old import rows leave the sheet byte for byte the same")
+
+    w.write(paths, json.dumps({"cloud_week_settings": settings}))
+    last = at(12, "08:12")
+    label = LABEL + ".cloud-week"
+
+    def report():
+        code, text = w.main_run(now, "--print-only")
+        return text if code == 0 else f"report exit {code}\n{text}"
+
+    def row(verdict, words, ended=last):
+        w.ledger.clear()
+        w.row("cloud-week", ended - datetime.timedelta(minutes=2), ended, verdict, words, campaign="")
+
+    row("OK", "cloud-week import: nothing new")
+    text = report()
+    line = f"- cloud week import: last look {last:%F %H:%M} (OK); newest on main: {newest}"
+    ok(text.count(line) == 1 and "the cloud week import ended" not in text, f"one quiet line after an OK look ({line})")
+    for verdict, words in (("HOLD", "not taken: post held"), ("REFUSED", "not taken: archive incomplete"),
+                           ("CONFIG", "cannot list the archives"), ("TIMEOUT", "checking archives")):
+        row(verdict, f"cloud-week import: {words}")
+        w.row("cloud-week", at(12, "08:19"), at(12, "08:19"), "BUSY", "another import is running", campaign="")
+        text = report()
+        call = f"the cloud week import ended {verdict}: cloud-week import: {words}"
+        ok(call in text and f"({verdict})" in text
+           and "./bench dashboard-job auto --take-weeks" in text and "another import is running" not in text,
+           f"{verdict} calls a person even after a busy start ({call})")
+
+    row("TIMEOUT", "checking archives")
+    f = w.facts(now)
+    calls, state = nr.to_call(f["findings"], {}, now)
+    row("TIMEOUT", "checking another archive")
+    later = now + H
+    same, _ = nr.to_call(w.facts(later)["findings"], state, later)
+    tomorrow = at(13, "07:00")
+    again, _ = nr.to_call(w.facts(tomorrow)["findings"], state, tomorrow)
+    ok([x.print for x in calls if x.id.startswith("cloud-import:")] == ["TIMEOUT"]
+       and not [x for x in same if x.id.startswith("cloud-import:")]
+       and [x.print for x in again if x.id.startswith("cloud-import:")] == ["TIMEOUT"],
+       "one call for the same cause on the same day, and another the next morning")
+
+    stale = "the cloud week import has not looked lately"
+    row("OK", "nothing new", now - 30 * H)
+    ok(stale not in report(), "a look exactly 30 hours ago is still recent")
+    row("OK", "nothing new", now - 30 * H - datetime.timedelta(minutes=1))
+    text = report()
+    line = f"{stale} (last look 2026-03-13 02:29, more than 30 hours ago)"
+    ok(line in text and "./bench dashboard-job auto --take-weeks" in text, f"a missed look calls a person ({line})")
+    row("OK", "nothing new", now - 20 * D)
+    ok("last look 2026-02-22 08:30 (OK)" in report(), "the last look is shown even outside the nights' lookback")
+    w.ledger.clear()
+    w.given["installed"] = {label: (now - H).timestamp()}
+    ok("last look never" in report() and stale not in report(), "a newly installed timer has time for its first look")
+    w.given["installed"][label] = (now - 31 * H).timestamp()
+    ok(f"{stale} (no look is recorded)" in report(), "a timer older than 30 hours with no look calls a person")
+
+    row("OK", "nothing new")
+    w.main.clear()
+    old = "2026-03-04-cloud-lab-p1-android"
+    w.main[old] = True
+    ok("no cloud week has reached main" not in report(), "with the default, ten days since the newest week is still in time")
+    w.main.clear()
+    old = "2026-03-03-cloud-lab-p1-android"
+    w.main[old] = True
+    line = f"no cloud week has reached main for more than 10 days (the newest is {old})"
+    text = report()
+    ok(line in text and "the weekly run's Actions page on GitHub" in text
+       and f"python3 scripts/cloud_week_import.py --new '{settings}' --check" in text,
+       f"an overdue week calls a person with its GitHub page and the import check ({line})")
+    w.write("weekly settings.json", '{"name":"lab","days_between_runs":12}')
+    ok("no cloud week has reached main" not in report(), "the settings can give a week longer to arrive")
+    w.main.clear()
+    w.given["installed"][label] = (now - 16 * D).timestamp()
+    text = report()
+    ok("newest on main: none" in text and "no cloud week has reached main for more than 15 days" in text,
+       "an installation without a first week calls a person when that week is overdue")
+
+
 def stands_once_cases(nr):
     """One thing that stands is one call: a computer whose timer never comes, a list left out for two reasons."""
     w = Week(nr, files=1)
@@ -4348,7 +4442,7 @@ def main():
         assert nr.ROOT == tmp == nr.job.ROOT, (nr.ROOT, nr.job.ROOT)
         nr.load_sessions = (lambda real: lambda *a, **k: {n: Record(d) for n, d in real(*a, **k).items()})(nr.load_sessions)
         cases = (week_cases, machine_cases, forecast_now_cases, for_now_case, beside_cases, held_repeat_cases, firing_cases, gone_list_cases, cause_cases, main_cases, page_off_cases, public_files_cases, asked_programs_cases, switch_cases, for_ever_cases, own_turn_cases, too_long_cases, shared_firing_cases, held_row_cases, later_post_cases, versions_block_cases, upstream_cases, follow_cases, newer_cases, one_event_cases, standing_cases, no_room_cases, unread_cases, silent_cases, pair_cases, closing_cases, own_lists_cases, one_cause_cases, left_out_cases, new_lists_cases, missing_setup_cases, release_cases, release_watch_cases, untold_cases, program_cases, phone_cases, call_cases, call_deadline_cases, sheet_cases, job_cases, second_firing_cases, cut_night_cases, clone_cases, guard_cases, unanswered_cases, under_way_cases, other_runs_cases, one_state_cases, join_cases, count_cases, besides_cases, typed_cases, cloud_cases, stands_once_cases, passed_cases, cut_list_cases, together_cases, left_row_cases, failed_run_cases, young_cut_cases, record_name_cases)
-        for case in [c for c in cases if c.__name__ in sys.argv[1:] or not sys.argv[1:]]:
+        for case in [c for c in (*cases, cloud_import_cases) if c.__name__ in sys.argv[1:] or not sys.argv[1:]]:
             print(f"-- {case.__name__}")
             case(nr)
         p = subprocess.run([sys.executable, os.path.join(tmp, "scripts", "night_report.py"), "--at", "2026-03-02 08:30"], capture_output=True, text=True)
