@@ -81,6 +81,8 @@ TABLE = [
     (r"cpu-threads-mismatch", ENDS, RUN_ENDED, "ExecuTorch's log shows another number of threads than it was asked for, or none"),
     # the device the cell asks for
     (r"backend-not-registered", ENDS, BACKEND, "the engine's own lines do not show the cell's device"),
+    (r"gpu-kernel-library-not-loaded", ENDS, RUN_ENDED,
+     "the sampler did not find the GPU maker's kernel library in llama.cpp's memory"),
     (r"gpu-preference-not-applied", ENDS, BACKEND, "Windows did not run the tool on the GPU the row asks for"),
     # the helper model that guesses the next tokens
     (r"drafter-did-not-run", ENDS, RUN_ENDED, "the row asks for a helper model, and the engine's lines show none at work in a reply"),

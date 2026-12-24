@@ -64,6 +64,7 @@ android-driver-selftest	1	python android/bench/test_round_order.py	the order of 
 android-driver-selftest	2	python android/bench/test_script_settings.py	a llama.cpp Snapdragon build runs with the threads and the poll value of its own release's script (no phone)
 android-driver-selftest	27	python android/bench/test_beside_guard.py	a newer release that hangs, crashes, is slow or falls never costs the pinned rows their launches (no phone)
 android-driver-selftest	1	python android/bench/test_snapdragon_cpu.py	llama.cpp's Snapdragon release file in a CPU row stays on the CPU, and the record says so (no phone)
+android-driver-selftest	3	python android/bench/test_snapdragon_gpu.py	the GPU maker's kernel library that a llama.cpp Snapdragon file brings was in the engine's memory, or no number counts the run (no phone)
 android-driver-selftest	1	python android/bench/test_guessing_off.py	every engine is told not to guess ahead with a second model
 android-driver-selftest	4	python android/bench/test_two_pass.py	two passes of a text in one engine process: commands, records and limits (no phone; the tests of llama_two_pass.sh itself skip without a phone's shell)
 android-driver-selftest	1	python android/bench/test_thinking.py	what a model's chat template is told about thinking, one table for every runner

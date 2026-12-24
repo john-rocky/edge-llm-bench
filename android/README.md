@@ -196,6 +196,7 @@ build whose folder on the phone lacks a tool (`llama-server`, in a folder laid
 before the text rows ran in it) gets the missing files from that step too.
 
 ```bash
+# Read engine-build=<tag>-snapdragon on the row you will run. The example below uses b11469.
 LLAMA_FLAVOR=snapdragon LLAMA_TAG=b11469 android/scripts/fetch_llama_android.sh
 #   -> android/bin/llama-b11469-snapdragon/{bin,lib}, pin "b11469-snapdragon"
 E=/data/local/tmp/llmbench/engines/b11469-snapdragon

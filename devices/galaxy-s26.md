@@ -31,10 +31,10 @@
   and an Adreno 840 GPU (OpenCL 3.0). Since 2026-10-07 two llama.cpp arms run
   on them, `llama.cpp-npu` (`--device HTP0`) and `llama.cpp-gpu`
   (`--device GPUOpenCL`), from llama.cpp's official Snapdragon release asset
-  as a side build (`b11469-snapdragon`, in
-  `/data/local/tmp/llmbench/engines/b11469-snapdragon/`) with the official
-  wrapper's settings; a launch counts only when the engine's own lines show
-  the device. LiteRT-LM on the NPU (`litert-lm-npu`) needs a runtime built
+  as side builds in `/data/local/tmp/llmbench/engines/<build>/`. The NPU uses the pinned release.
+  Since 2026-12-26 the GPU normally uses `b13642-snapdragon`. Weekly Gemma 4 E4B rows
+  and 4K and 8K inputs stay pinned. One-off lists specify their own build. Use the official
+  wrapper's settings. A launch counts only if the engine log confirms the device. LiteRT-LM on the NPU (`litert-lm-npu`) needs a runtime built
   with the Qualcomm dispatch libraries and a bundle compiled for SM8850: this
   repo has one, its own export of Qwen3 0.6B (KV cache fixed at 1,024
   tokens), run on its own build of `litert_lm_advanced_main` (LiteRT-LM main

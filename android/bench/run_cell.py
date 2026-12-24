@@ -406,6 +406,32 @@ def load_pins(serial=None):
     return pins
 
 
+# Qualcomm's own prompt kernels for the Adreno GPU, a file of llama.cpp's Snapdragon releases from b13400 on. When the engine
+# cannot load it, it runs its built-in kernels, and at the settings of our rows its log does not say which. So the sampler looks
+# into the engine's memory map (sampler_shell), at most four times, 1.0 to 2.5 s after the start: the library is loaded within
+# the first second and no pass is timed before 3.4 s (Galaxy S26, 19 launches of b13642 on 2026-12-23).
+KERNEL_LIBRARY = "libadreno-opencl-kernels.so"
+KERNEL_LOOKS = 4
+
+
+def kernel_library(engine_dir, backend):
+    """The kernel library a launch of this build is looked at for: one that its entry in the registry pins, on the GPU; else None."""
+    if not engine_dir or backend != "gpu":
+        return None
+    entry = load_pins("FAKESELF" if os.environ.get("BENCH_TEST_PINS") else None).get("llama.cpp", {}).get(os.path.basename(engine_dir), {})
+    return KERNEL_LIBRARY if KERNEL_LIBRARY in entry.get("so_files", {}) else None
+
+
+def kernel_library_seen(console, launches=1):
+    """(conditions, flags) of a run from the sampler's lines, one a launch. No line, no field: nobody looked to the end."""
+    looks = re.findall(r"^GPUKERNELS (\S+)$", console, re.M)
+    if len(looks) < launches:
+        return {}, []
+    loaded = all(name == KERNEL_LIBRARY for name in looks)
+    flags = [] if loaded else ["gpu-kernel-library-not-loaded"]
+    return {"gpuKernelLibrary": "loaded" if loaded else "not loaded"}, flags
+
+
 class NoScriptSettings(SystemExit):
     """A Snapdragon build of llama.cpp for which the registry does not say what its own start script passes."""
 
@@ -2335,7 +2361,7 @@ def start_dir(env):
 
 
 def sampler_shell(cmd, binname, output_file, env="LD_LIBRARY_PATH=.", taskset_prefix="",
-                  timeout_prefix="", sockets=False):
+                  timeout_prefix="", sockets=False, kernels=None):
     """The on-device shell of one launch: the engine in the background with its output in
     output_file, the RSS / CPU (/ socket) sampler around it, then ===ENGINE_OUTPUT===, the
     output and EXIT_CODE=. run_once sends it over adb; android/ddp/ddp_cell.sh builds the
@@ -2343,7 +2369,7 @@ def sampler_shell(cmd, binname, output_file, env="LD_LIBRARY_PATH=.", taskset_pr
 
     $! is the backgrounded subshell, not the engine (measured: sampling it
     reads ~1.7 MB forever) — resolve the real pid with pgrep -n on the binary
-    name and sample that."""
+    name and sample that. kernels = a library to look for in the engine's memory map (kernel_library)."""
     # Engine output goes to an on-device file, cat'ed AFTER wait: a backgrounded
     # engine's stdout is block-buffered and its exit-time flush races the adb
     # pty teardown — a 7-minute gemma GPU run lost its entire BenchmarkInfo
@@ -2379,16 +2405,22 @@ def sampler_shell(cmd, binname, output_file, env="LD_LIBRARY_PATH=.", taskset_pr
                      "for l in $(grep -o '/[^ ]*libggml-cpu[^ ]*' /proc/$epid/maps 2>/dev/null); do "
                      "case \" $bk\" in *\" $l \"*) ;; *) bk=\"$bk$l \";; esac; done; "
                      "[ -z \"$bk\" ] || [ \"$bk\" = \"$pk\" ] || echo \"CPUPART $bk\"; }; ")
+    # one line a launch: the library's name once it is mapped, "-" when the last look did not find it; nothing when the engine's
+    # own process was not found ($epid is then the subshell) or the launch was over before the last look
+    kernel_tick = (f"[ $kn -ge {KERNEL_LOOKS} ] || [ $epid = $pid ] || {{ kn=$((kn+1)); if grep -q {kernels} /proc/$epid/maps 2>/dev/null; "
+                   f"then echo 'GPUKERNELS {kernels}'; kn={KERNEL_LOOKS}; elif [ $kn = {KERNEL_LOOKS} ] && kill -0 $epid 2>/dev/null; "
+                   "then echo 'GPUKERNELS -'; fi; }; ") if kernels else ""
+    kernel_head = "kn=0; " if kernels else ""
     return (f"cd {start_dir(env)} && {env} {taskset_prefix}{timeout_prefix}{cmd} "
             f">{output_file} 2>&1 </dev/null & pid=$!; " + cpu_head + cpu_tick +
             f"sleep 1; epid=$(pgrep -n -f {binname}); [ -z \"$epid\" ] && epid=$pid; "
-            f"sk=; {part_head}while kill -0 $pid 2>/dev/null; do {part_tick}"
+            f"sk=; {part_head}{kernel_head}while kill -0 $pid 2>/dev/null; do {part_tick}{kernel_tick}"
             f"{rss_command} /proc/$epid/status 2>/dev/null; " + (sock_tick if sockets else "") + cpu_tick
             + "sleep 0.5; done; "
             f"wait $pid; ec=$?; echo ===ENGINE_OUTPUT===; cat {output_file}; echo EXIT_CODE=$ec")
 
 
-def run_once(cmd, binname, serial, timeout, env="LD_LIBRARY_PATH=.", sockets=False, mask=None):
+def run_once(cmd, binname, serial, timeout, env="LD_LIBRARY_PATH=.", sockets=False, mask=None, kernels=None):
     """One engine process with an RSS sampler wrapped around it on-device (sampler_shell). mask = this launch's CPU mask
     ("" = none), CPU_MASK when not given."""
     mask = CPU_MASK if mask is None else mask
@@ -2400,7 +2432,7 @@ def run_once(cmd, binname, serial, timeout, env="LD_LIBRARY_PATH=.", sockets=Fal
         # Native timeout bounds only this launch's child, including USB loss.
         timeout_prefix = f"timeout -k 2 {max(1, int(min(timeout, remaining - 8)))} "
         timeout = min(timeout, max(1, remaining - 2))
-    shell = sampler_shell(cmd, binname, output_file, env, taskset_prefix, timeout_prefix, sockets)
+    shell = sampler_shell(cmd, binname, output_file, env, taskset_prefix, timeout_prefix, sockets, kernels)
     shell = gpu_memory.with_reads(shell)
     if STRICT_SMOKE:
         shell = "set -C; " + shell  # refuse even an accidental output-path collision
@@ -3080,6 +3112,7 @@ def main():
             push_exact(et["prompt"], rendered_dev, args.serial)
         executorch_binary_on_device(binname, args.serial)
     engine_version, engine_artifact = observed_engine(binname, pins, args.serial, engine_dir)
+    kernels = kernel_library(engine_dir, args.backend) if args.runtime == "llama.cpp" else None
     engine_tag = engine_version
     if not engine_tag.startswith("unknown"):
         # a pins entry may name its build for the record (ORT GenAI: the release AAR's
@@ -3200,7 +3233,7 @@ def main():
             limit = longest_launch(args.timeout, two_pass, rest, passes_asked(args))
             hung, console = "", None
             try:
-                console, exit_code, rss_mb = run_once(launch_cmd, binname, args.serial, limit, env, sockets=ort, mask=mask)
+                console, exit_code, rss_mb = run_once(launch_cmd, binname, args.serial, limit, env, sockets=ort, mask=mask, kernels=kernels)
                 if args.beside and binname == "llama-server":   # its script has a limit too (PASS_LIMIT), which may come first
                     hung = parsers.llama_two_pass_gave_up(console)
             except subprocess.TimeoutExpired:
@@ -3363,6 +3396,10 @@ def main():
             if not parsers.llama_backend_registered(lines, device, LLAMA_DEVICE_BUFFERS[device],
                                                     binname, tests):
                 backend_flags = ["backend-not-registered"]
+            if kernels:
+                kernel_cond, kernel_flags = kernel_library_seen(console, len(phase_cmds))
+                side_cond.update(kernel_cond)
+                backend_flags += kernel_flags
         # every LiteRT-LM GPU launch, flat or side build: where its GPU accelerator came from, with
         # the engine's line (parsers.litert_gpu_accelerator); scripts/session_check.py holds a GPU
         # row that is not prebuilt-dynamic (gpu-accelerator-static, docs/session-check-v1.md)
@@ -3732,8 +3769,10 @@ def main():
         if backend_flags:
             shown = ("the NPU dispatch" if litert_npu
                      else f"the {arm} launch it asked for ({side_cond.get('backendOffReason')})" if litert_side
-                     else LLAMA_DEVICES.get(args.backend, "that everything stayed on the CPU"))
-            print(f"backend-not-registered {stem}_{stamp}_run{i}: the engine's lines do not show "
+                     else LLAMA_DEVICES.get(args.backend, "that everything stayed on the CPU")
+                     if "backend-not-registered" in backend_flags
+                     else f"{kernels}, the GPU's own prompt kernels, in the engine's memory")
+            print(f"{', '.join(backend_flags)} {stem}_{stamp}_run{i}: the launch checks did not confirm "
                   f"{shown} — the record stays, no number pools it")
         if cpu_capped:
             line = f"cpu-capped {stem}_{stamp}_run{i}: " + "; ".join(cpu_capped)

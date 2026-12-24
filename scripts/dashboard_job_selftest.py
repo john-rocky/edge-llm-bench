@@ -9481,9 +9481,10 @@ IN_TWO_LISTS = {"pixel8a": {"litert-lm-gpu Qwen3-1.7B_dynamic_wi4b32_afp32.liter
 
 
 def npu_partners(rows):
-    """The GPU rows of a list (protocol_rows) that stand beside an NPU row of the same file, build and task: its partners,
-    measured in its session."""
-    return {(arm, *row) for arm, *row in rows if arm.endswith("-gpu") and (arm.removesuffix("-gpu") + "-npu", *row) in rows}
+    """The GPU rows of a list (protocol_rows) that stand beside an NPU row of the same file and task: its partners, measured
+    in its session. The builds may differ. Some Galaxy S26 GPU rows use a newer build than the pinned NPU release."""
+    npu = {(arm.removesuffix("-npu"), name, task) for arm, name, _, task in rows if arm.endswith("-npu")}
+    return {row for row in rows if row[0].endswith("-gpu") and (row[0].removesuffix("-gpu"), row[1], row[3]) in npu}
 
 
 def both_engines(cells, key):

@@ -1016,6 +1016,20 @@ b11469 while the pin went to b12986 and b13368. `scripts/validate_cells.py
 --check-builds` (CI) stops a list that runs with another build and gives no
 reason, and `--check-builds --write` moves the rows when the pin moves.
 
+From 2026-12-26 the regular GPU rows use `b13642-snapdragon`, with the exceptions below. The release includes Qualcomm's own
+prompt kernels for this GPU (`lib/libadreno-opencl-kernels.so`, in the release's assets from b13400 on;
+`docs/backend/OPENCL.md` at b13642). Its entry in `android/engine-pins.json` pins that library too. The
+engine's log does not say at our settings whether it was loaded, so the runner looks into the engine's
+memory map before the first timed pass and writes `conditions.gpuKernelLibrary`: `loaded`, or `not loaded`
+with the flag `gpu-kernel-library-not-loaded`, and then no number counts the run. No field: nobody looked.
+On this GPU b13642 computes the prompt of Q4_0, Q4_K, Q5_K and Q8_0 files with 8-bit activations unless told
+otherwise (`ggml-opencl.cpp`, `ops/mul_mat_adreno.cpp`); b11469 and b13368 did so for Q6_K files only. It is
+the maker's default, so the rows keep it. Three kinds of rows stay on the pinned release: the NPU's, because
+only the GPU's kernels are the reason to go ahead; the weekly rows of Gemma 4 E4B on the GPU (its 4.98 GB
+file), because the newer build has not started that file on this phone yet; and the long inputs (4K and 8K), because it has not run a prompt of
+that length here. Lists that run only once keep the release they are measured on: `nights-1225-s26-gpu-first`, `s26-gemma-4-e2b-gpu-by-day`.
+So one table of the Galaxy S26 shows llama.cpp in several builds, and each number names its own.
+
 Settings. A side build runs with the official wrapper's defaults
 (`scripts/snapdragon/run.py` of its own release: the settings the vendor
 intends), not the bare binaries': the chat tool `-ngl 99 -fa on -ub 1024`;
@@ -1028,7 +1042,7 @@ between releases, so they stand beside each build in `android/engine-pins.json`
 |---|---|---|
 | b11469 | 6 | 1: poll without a limit |
 | b12986, b13098, b13132 | 6 | not set |
-| b13368 | 4 | not set |
+| b13368, b13642 | 4 | not set |
 
 Where it is not set, these engines poll for up to 50 ms and then sleep, if the
 phone's driver can read without blocking; else they sleep at once
@@ -2207,8 +2221,7 @@ On an attached phone, a llama.cpp `native-benchmark-<P>x<D>` run is two llama-be
 the decode launch, `llama-bench -m <model> -t 4 -p 0 -n 256 -d 1024 -o json`. The cooldown is the one the runner keeps
 before the row's launches (`run_campaign.launch_cooldown`): the row's `cooldown=`, else `COOLDOWN` (120 s), and
 `COOLDOWN` in round mode. With `-d 1024` llama-bench fills a 1024-token context before each repetition's timer starts,
-so the 256 tokens are timed on top of that context. The GPU / NPU side build (`b11469-snapdragon`) runs the same two
-launches with its own flags on both (`-t <its script's> -ngl 99 [-ub 1024] --device GPUOpenCL | HTP0`). Before, a run was one
+so the 256 tokens are timed on top of that context. Each GPU or NPU side build (`<tag>-snapdragon`) runs the same two launches with its own flags on both (`-t <its script's> -ngl 99 [-ub 1024] --device GPUOpenCL | HTP0`). Before, a run was one
 launch, `-p 1024 -n 256`: llama-bench ran its prefill test and then its decode test in one process, and the decode test
 started from an empty context (`n_depth` 0). The protocol names LiteRT-LM's `benchmark()` entry
 (`methodology/protocol-gemma4.md`, "The spec"), which runs one conversation: the 1024-token prefill, then the 256-token
