@@ -593,7 +593,8 @@ pass, its second.
 - What counts on a phone. llama-bench warms up with the whole prompt, so the prompt launch counts its first repetition (`-r 1`).
   For the generation it warms up with one token only, so the generation launch counts its second (`-r 2`): the first is
   the whole pass before it. LiteRT-LM with `regime=warm`: iteration 2 of 2. One pass per run counts, and a cell is the
-  median of its runs.
+  median of its runs. Since 23 December 2026 the Android runner stops at the counted repetition.
+  Earlier runs with the default of five repetitions per phase still contribute the same two positions where logged.
 - On the Mac, Linux and Windows the number of a launch is the middle one of its passes 2 to 4, for every engine that makes that
   many. llama-bench's passes 2 to 4 are its prompt repetitions 1 to 3 and its reply repetitions 2 to 4, so there the middle one
   of these three counts (`parsers.LLAMA_BENCH_MIDDLE_OF`), and the Windows runner asks for five of each. One repetition alone
@@ -732,9 +733,11 @@ Not yet, these rows are measured the older way:
   that rest the distance between two engines changes, and the heat state does not show it: on the iPhone 18 Pro (Qwen3 0.6B, 1K
   text, 2026-12-23; these records are not in this repository) LiteRT-LM replied 1.9 % slower and ONNX Runtime 4.7 %, while the
   phone still said "nominal". GPUs, NPUs, Windows, Linux and the Mac get no such rest, unless their passes show a falling clock.
-- The 1,024 / 256 task has no rest inside a launch, for any runtime, because llama-bench cannot rest between its
-  repetitions. Each launch starts after the phone's rest, and every runtime counts the pass right after one full pass. Such a
-  row never stands in one order with a row that had the rest.
+- The 1,024 / 256 task normally has no rest inside a launch, because llama-bench cannot rest between its repetitions.
+  Each launch starts after the phone's rest, and every runtime counts the pass right after one full pass.
+  On Android `BENCH_WARM_REST` sets a rest before the second iteration (normally zero). Some iPhone lists also asked
+  for a rest (below).
+  A row with a rest never stands in one order with a row without it.
 - Before a launch on the CPU of our own phones we wait until the clock ceilings of the small and the big cores are back at 95 %
   or more of the hardware's maximum, for at most 20 minutes. After that the launch runs all the same, and its number stands
   without an order. Before a launch on the GPU or the NPU it is 5 minutes at most, for the whole of the maximum (§13). On an
@@ -790,7 +793,7 @@ Not yet, these rows are measured the older way:
 
 Not yet:
 
-- On Android a row whose records name no counted pass had no rest (16.1), and LiteRT-LM before v0.21.0 cannot rest between two
+- On Android a text row whose records name no counted pass had no rest (16.1), and LiteRT-LM before v0.21.0 cannot rest between two
   passes. On the iPhones a list can ask for a rest in the text tasks since 2026-12-23 (`cool-wait=`, §9). No text row of our
   lists asks for one yet.
 - 21 of our 40 iPhone lists with 1,024 / 256 rows let them rest before each pass, for 15 to 240 s.
@@ -841,6 +844,11 @@ first step and reply of a cell come from one pass.
 - The timers of llama-bench, ONNX Runtime and ExecuTorch's Gemma 4 program stop when the scores of the last prompt token are
   ready. Nothing is added: what is missing is the pick of one token, far less than a millisecond.
 - llama-bench times prompt and reply in two separate runs.
+- For text on Android and in the Windows matrix, `llama-server` reports `prompt_ms` as `firstTokenLatencyMS`.
+  It times the prompt through the first pick. Delivery to the client is outside that time. The older `llama-cli`
+  and the Android and Windows `llama-bench` records lack the field.
+  The Windows matrix keeps the server's empty warm-up at load. The separate PC comparison and Linux runs
+  pass `--no-warmup`. The empty run is separate from the numbered passes.
 - The time to the first token is counted from the moment the question is handed over, with the model loaded and after the rest
   (16.2). Whatever a phone needs to wake up is in it, for every runtime alike. On Android that includes what an engine does
   before its own clock starts (`measurement.md`, "One start on Android").
@@ -1410,7 +1418,7 @@ Known faster forms that are not settled yet, so each of these numbers is a span 
   (`unsloth/gemma-4-E2B-it-qat-mobile-GGUF` and its E4B sibling) are lighter than the files we run. We have not run them.
 
 In older rows ExecuTorch ran with its own count of threads on the phones, 8 on the Galaxy S26.
-New rows run with 4. An older number stays, with its date, and has no order (16.7, no. 2). Beside a
+Since 23 December 2026 the Android CPU runner asks for 4. An older number stays, with its date, and has no order (16.7, no. 2). Beside a
 later number of ExecuTorch with 4 threads it is another setting, so a difference between the two says nothing about a version of
 ExecuTorch.
 
@@ -1426,16 +1434,16 @@ And LiteRT-LM on the Galaxy S26's NPU and two cells at 1,024 / 256 run builds of
 | LiteRT-LM | drafting | off, on only in paired tests | off | trial - change only drafting between runs |
 | LiteRT-LM | weight and program cache | CPU and Mac NPU folders, a private one per Windows job, Swift temporary or staged, Kotlin per file and processor | beside model if writable | place - reuse cached files and separate numbered app builds |
 | LiteRT-LM | weight and program cache | no cache (:nocache) on the GPU of Linux and Windows | beside model if writable | open - not compared yet with a kept cache |
-| LiteRT-LM | passes and rest | normally 2 text passes, Android CPU rests 120 s unless changed | one pass, no rest | same for all - let the CPU cool before repeating the prompt |
+| LiteRT-LM | passes and rest | normally 2 text passes, Android CPU rests 120 s unless changed, warm native CPU runs rest only with BENCH_WARM_REST | one pass, no rest | same for all - let the CPU cool before repeating the prompt |
 | llama.cpp | CPU cores | Android mask f0 on Pixel 8a, otherwise as configured | no mask | same for all - give each runtime the same cores |
-| llama.cpp | CPU threads | Android 4, Swift logical CPUs minus 2 clamped to 1–8 | tools detect cores, C API 4 | maker - follow Android and Swift examples for prompt and reply |
+| llama.cpp | CPU threads | Android CPU 4, Snapdragon GPU and NPU follow the release script (6 in b11469, 4 in b13368), Swift logical CPUs minus 2 clamped to 1–8 | tools detect cores, C API 4 | maker - follow Android and Swift examples for prompt and reply |
 | llama.cpp | prompt reuse | off for server and request, 0 MiB and 0 checkpoints where set except Windows trials | on, requests inherit server, 8192 MiB, 32 checkpoints | same for all - process every prompt in full |
 | llama.cpp | flash attention | on for Snapdragon GPU and NPU chat | auto in tools, on in script | maker - follow the Snapdragon chat command |
 | llama.cpp | flash attention | on for Windows Vulkan and CUDA chat | auto | open - not compared yet with auto |
 | llama.cpp | micro-batch | Snapdragon accelerator chat and NPU bench 1024, Swift 512, GPU bench keeps 512 | 512, Snapdragon script 1024 for chat and NPU bench | maker - follow the Snapdragon script and Swift library defaults |
 | MLX | prompt step | Swift up to 1023 on Mac or 1024 on iPhone, package or trial override | model chooses step, balanced chunks | place - balance chunks and avoid large steps on affected GPUs |
 | ONNX Runtime | passes and rest | Android CPU normally 2 passes with 120 s rest | local runner 1 pass, no rest | same for all - let the CPU cool before repeating the prompt |
-| ExecuTorch | CPU threads | Android 4, optional Mac override | -1 (automatic) | maker - follow the mobile recommendation on Android |
+| ExecuTorch | CPU threads | Android CPU 4 since 23 December 2026 (before: automatic, 8 on Galaxy S26), optional Mac override | -1 (automatic) | maker - follow the mobile recommendation on Android |
 
 ### 16.9 Versions: official releases, named in our files of pins
 

@@ -10,10 +10,13 @@ import sys
 import tempfile
 from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
 import build_summary
 from engine_settings import reported, settings
 import same_way
+import parsers
+import run_cell
 
 ROOT = Path(__file__).resolve().parents[1]
 TABLE = ROOT / "methodology/engine-settings.tsv"
@@ -286,6 +289,30 @@ class Rules(unittest.TestCase):
         expected = ["| " + " | ".join(row[k] for k in COLUMNS[:5]) + " |" for row in ROWS
                     if choices.get(row["runtime"], set()).intersection(row["names"].split())]
         self.assertEqual(lines[2:], expected)
+
+    def test_launch_settings_and_clocks(self):
+        # The matrix uses the phone server flags. The separate PC comparison disables warm-up.
+        matrix = settings("windows-server", SimpleNamespace(parsers=parsers), ["-m", "file"], None)
+        self.assertNotIn("--no-warmup", matrix.args)
+        for route in ("pc", "linux"):
+            self.assertIn("--no-warmup", settings("server", route).args)
+        timings = dict(prompt_ms=7, prompt_n=12, predicted_n=2, prompt_per_second=1700, predicted_per_second=50)
+        answer = json.dumps(dict(timings=timings))
+        self.assertEqual(parsers.parse_llama_server(answer)[0]["firstTokenLatencyMS"], timings["prompt_ms"])
+        for name in ("fairness-rules.md", "measurement.md"):
+            words = TABLE.with_name(name).read_text(encoding="utf-8")
+            for key in ("prompt_ms", "--no-warmup", "BENCH_WARM_REST", "23 December 2026", "b11469"):
+                self.assertIn(key, words, name)
+        task = "native-benchmark-1024x256"
+        for phase, count in (("prefill", 1), ("decode", 2)):
+            self.assertTrue(run_cell.llama_bench_counts(task, phase).endswith(f"-r {count}"))
+        for release, threads in (("b11469", 6), ("b13368", 4)):
+            self.assertEqual(run_cell.script_settings(release + "-snapdragon")["threads"], threads)
+        self.assertEqual(run_cell.executorch_threads_flag("xnnpack", "SM-S942Q"), " --cpu_threads=4")
+        for rest, place in ((0, "cpu"), (120, "cpu"), (120, "gpu")):
+            with patch.object(run_cell, "WARM_REST", rest):
+                cmd = settings("android", run_cell, "litert-lm", place, "file", task, None, 256, None, None, regime="warm").command[0]
+                self.assertEqual("--sleep_between_iterations=120s" in cmd, rest == 120 and place == "cpu")
 
     def test_other_languages(self):
         saved = dict(line.split() for line in PRINTS.read_text().splitlines())

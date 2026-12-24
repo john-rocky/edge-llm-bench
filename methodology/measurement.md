@@ -19,8 +19,9 @@ In the text tasks on the Mac and iPhone this is the test app's own clock. It sto
 | LiteRT-LM on Android and Windows, and every LiteRT-LM native benchmark | the engine's "Time to first token" = the prompt's time + one **mean** decode step (`runtime/engine/io_types.cc`, `GetTimeToFirstToken`, v0.19.0 to v0.21.0) | no, computed; the tables show another number, below |
 | ONNX Runtime GenAI | the prompt + the first `GenerateNextToken` | yes; on Android the tables add what lies before, below |
 | ExecuTorch | `first_token_ms - inference_start_ms`, taken when the prompt call returns | yes; same window as prefill. The clock of its Gemma 4 runner starts after the question is cut into tokens, below |
-| MLX, llama.cpp and Core AI native benchmarks | the prompt's time | yes; same window as prefill |
-| llama.cpp's own tools on Android and Windows | absent | - |
+| MLX, llama.cpp and Core AI native benchmarks in the Mac and iPhone app | the prompt's time | yes; same window as prefill |
+| `llama-server` on Android and in the Windows matrix | `timings.prompt_ms` in the reply stream (`android/bench/parsers.py`, `parse_llama_server`) | yes, from the start of the server's prompt pass through the first pick, excluding delivery to the client |
+| `llama-cli` and `llama-bench` on Android and Windows | absent | - |
 
 LiteRT-LM leaves the prompt's last token to the first decode step. On the Galaxy S26 GPU this step can include sampler setup in a new process. For v0.21.0 text tasks through 2026-12-23 UTC, the attached SM-S942Q and the SM-S942U1 lab pool together had 198 first passes and 111 second passes with an explicit `conditions.iterationIndex`. Each pass covered 15 model IDs. The first step took 181 to 378 ms on pass one and 15 to 170 ms on pass two.
 
@@ -75,6 +76,13 @@ Where `generate_time` excludes the prefill window. This is the steady-state gene
 The summary column `reply_tps` holds one number for all of them: the steps after the first output token over the time of those steps. `decode_tps` stays what the record holds. In the text tasks on the Mac and iPhone the number of LiteRT-LM is the steps between the first text and the last over the time that our program's clock read between them (`reply_by_our_clock`). From v0.17.0 on LiteRT-LM hands each text over one step late, and at the token limit the last two together, so N texts are N - 2 steps there; our program's own number for them, which counts N - 1, reads 0.8 % too high for 128 tokens and 0.4 % for 256. The corrected numbers of the other runtimes there are the same as that clock. On Android LiteRT-LM's first step is taken out where the log has it; `reply_least_tps` and `reply_most_tps` say how far the number may be off where the log does not say how much of the step lies inside the reply's clock, or where nobody timed it (`scripts/prompt_clock.py`, `reply_speed`; `scripts/build_summary.py`, `reply_counts_first_token`).
 
 The tables and the orders of the Mac and the iPhones read `reply_tps` (`scripts/prompt_clock.py`, `one_clock`). Those of Android and Windows still show `decode_tps`. llama.cpp up to b12359 keeps its own number on the Mac and the iPhones: its reply clock starts before the first token there, so it reads up to 14 % lower than our program's clock of the same run.
+
+### Launch settings that affect the clocks
+
+- The Windows matrix keeps the empty warm-up of `llama-server` at load, before pass one. The separate Windows PC comparison and Linux runs pass `--no-warmup`.
+- Since 23 December 2026 the Android runner asks `llama-bench` for one prompt repetition and two reply repetitions. Earlier runs with five each count the first prompt and second reply where the log gives them.
+- There is normally no rest inside a 1,024 / 256 launch. Some iPhone lists asked for one, and on Android `BENCH_WARM_REST` sets one.
+- On Android llama.cpp uses four threads on the CPU. Its Snapdragon GPU and NPU runs follow the release script (six for b11469, four for b13368). Since the same day the Android runner asks ExecuTorch for four CPU threads. Its earlier automatic choice was eight on the Galaxy S26.
 
 ### Total time
 
