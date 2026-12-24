@@ -1014,6 +1014,10 @@ def ff_cases(tmp, tools):
                and row["bench_commit"] == at(b) and at(b, "HEAD~1") == base and row["bench_commit"] != remote_main(r)
                and remote_main(pr) == page_base and not os.path.exists(marker),
                "repeated: three attempts, two rebases, then the final local commit stands with page push and publish held")
+            said = (f"remote: error: cannot lock ref 'refs/heads/main': is at {target} but expected {base}\nTo /{'long/' * 60}main.git\n"
+                    f" ! [remote rejected] {target} -> main (failed to update ref)\nerror: failed to push some refs to 'main.git'\n")
+            ok("rejected]" in dp.reason_lines(said) and "cannot lock ref" in dp.reason_lines(said),
+               f"repeated: that the remote refused it is read however long its address is ({dp.reason_lines(said)[:90]})")
             old_bench = at(b)
             os.remove(hook)
             # each way the checkout moves waits for the one that is under way

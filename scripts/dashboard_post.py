@@ -369,10 +369,11 @@ HOOK_STOPS = "the pre-push check stops it: "       # a ledger note with these wo
 
 def reason_lines(out):
     """The lines of what a hook or a refused push said that give the reason: from the first that says it stops on, else the
-    last ones, without git's own closing lines."""
+    last ones, without git's own closing lines. The one with which the remote refuses a push comes first: the post goes by its
+    "rejected]", and the address before it can be longer than this short text."""
     lines = [ln for ln in out.splitlines() if ln.strip() and not ln.startswith(("hint:", "error: failed to push"))]
     at = next((i for i, ln in enumerate(lines) if re.search(r"\bstop", ln, re.I)), max(len(lines) - 4, 0))
-    return short("\n".join(lines[at:at + 4]), 400)
+    return short("\n".join(sorted(lines[at:at + 4], key=lambda ln: "rejected]" not in ln)), 400)
 
 
 def puts_in_order(text):
