@@ -266,6 +266,26 @@ def booked(ask, seconds):
     return None
 
 
+def short_tmp():
+    """Where the temporary folders of the checks' steps lie (version_trigger.own_tmp): right in /tmp, as on a fresh machine, or right in
+    /dev/shm when this run's own are in there, so that they leave a slow disk alone."""
+    shm = "/dev/shm"
+    return shm if os.path.realpath(tempfile.gettempdir()).startswith(shm + "/") else os.path.realpath("/tmp")
+
+
+def clear_tmp():
+    """Take away those that runs left there which were ended by force: the process whose number the name holds is gone."""
+    for left in glob.glob("/tmp/bench-check-*-*") + glob.glob("/dev/shm/bench-check-*-*"):
+        number = os.path.basename(left).split("-")[2]
+        try:
+            if number.isdigit() and not os.path.islink(left) and os.stat(left).st_uid == os.getuid():
+                os.kill(int(number), 0)
+        except ProcessLookupError:
+            shutil.rmtree(left, ignore_errors=True)
+        except (OSError, OverflowError):
+            pass        # gone in this moment, or the process is another user's
+
+
 def measured(ask):
     """Whether something is measured on this computer, or begins in a moment."""
     return bool(ask.get("mark") and os.path.lexists(ask["mark"]) or booked(ask, MEASURED_BEFORE_S))
@@ -418,6 +438,9 @@ def watch(folder, kept, parent):
 def look_here(folder):
     """There.look, on that computer. "gone" only when nothing of the preparation is left there."""
     home, run = os.path.dirname(os.path.dirname(folder)), os.path.basename(folder)
+    ask = os.path.join(folder, "free.json")
+    if not (os.path.exists(ask) and measured(read(ask))):
+        clear_tmp()
     found = Here(home).look(run)
     if found not in ("runs", "gone") or not os.path.exists(os.path.join(folder, "pid")):
         return found

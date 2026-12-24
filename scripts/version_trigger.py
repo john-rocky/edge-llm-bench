@@ -37,6 +37,7 @@ import pin_bump
 import mac_program
 import pin_watch
 from release_manifest import read_json, require, write_json
+import release_road
 from render_dashboard import arm_of
 import side_build_fetch
 from validate_cells import (BESIDE_TAG, ENDURANCE_TASK, MAC_BESIDE_PROGRAMS, beside_builds, cell_key, is_release, mac_pair_errors,
@@ -1113,6 +1114,13 @@ def run_step(step, cwd, env, limits, used=None):
         return ("PASS" if code == 0 else f"FAIL(signal {by})" if code < 0 or by in FROM_OUTSIDE else f"FAIL({code})"), output
 
 
+def own_tmp():
+    """A step's TMPDIR: a new folder right in /tmp, as on a fresh machine (release_road.short_tmp). The address of a socket holds 107
+    characters, and the way to a folder in a run's own can be longer than that; a short link to such a folder is no way out, as some
+    checks refuse links. The name holds the number of this process, for release_road.clear_tmp."""
+    return tempfile.mkdtemp(prefix=f"bench-check-{os.getpid()}-", dir=release_road.short_tmp())
+
+
 def red_lines(output):
     """What the report keeps of a red step: its lines that begin with FAIL or ERROR, wherever they stand, and its last twelve,
     indented, so that none of them reads as a step's result."""
@@ -1288,19 +1296,18 @@ class Tree:
         cwd, env = self.places[job]
         self.limits = limits
         for i in range(1 + AGAIN):
-            own = self.temp / f"tmp-{number}{name}{f'-{i}' if i else ''}"
-            own.mkdir()
-            began, used = time.monotonic(), []
+            began, used, own = time.monotonic(), [], own_tmp()
             if self.name:
                 print(f"{self.name}: at work: {title(step)}", flush=True)
-            status, output = run_step(step, cwd, dict(env, TMPDIR=str(own)), limits, used)
+            try:
+                status, output = run_step(step, cwd, dict(env, TMPDIR=own), limits, used)
+            finally:
+                shutil.rmtree(own, ignore_errors=True)      # a later step takes what it needs from RUNNER_TEMP
             took = round(time.monotonic() - began), used[0]
             self.took[number] = max(self.took.get(number, took), took)
             self.said[number].append(status)
             if self.name:       # several trees: what has ended is said at once, the reports come at the end
                 print(f"{self.name}: {status} in {took[0]} s ({took[1]} s of processor time): {title(step)}", flush=True)
-            if status == "PASS":
-                shutil.rmtree(own, ignore_errors=True)      # a later step takes what it needs from RUNNER_TEMP
             if not status.startswith("FAIL(signal") or self.ended.is_set():
                 break
             self.lines[number] += [f"ended from outside: {status} {title(step)}", *red_lines(output)]
@@ -1503,6 +1510,7 @@ def check_trees(scratch, refs, directory, folder, at_once=1, lengths=None):
     {name: its result}. What the base says tells which failures a part brings ("new_failures") and which were there before. They
     run in two waves: first the steps that took less than SHORT seconds by LENGTHS (last_lengths), then the others, one without a
     length among them. A part that is red in the first wave does not begin the second, and without a part main does not either."""
+    release_road.clear_tmp()
     trees = {}
     for name, ref in refs.items():
         temp = directory / f"checks-{name}"
