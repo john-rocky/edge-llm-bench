@@ -395,9 +395,12 @@ def _artifact_matches(model_file, model_id, files):
                 or (name.endswith(".gguf") and path == name.rsplit("/", 1)[-1]):
             return True
     # ONNX Runtime's matrix selects the directory containing the ONNX and external data.
-    # (a record keeps the last folder of that path, a list the whole of it)
-    return bool(files and path) and (all(name.startswith(path + "/") for name in files)
-                                     or all(("/" + name).rsplit("/", 1)[0].endswith("/" + path) for name in files))
+    # The summary keeps just the last directory name. Require the same parent for every component.
+    if files and path and "/" not in path and any(name.endswith("/model.onnx") for name in files):
+        folder = _os.path.dirname(files[0])
+        if path == _os.path.basename(folder):
+            path = folder
+    return bool(files and path) and all(name.startswith(path + "/") for name in files)
 
 
 @_functools.lru_cache(maxsize=4)

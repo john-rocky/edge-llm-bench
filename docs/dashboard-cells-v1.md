@@ -572,6 +572,8 @@ sitting for both), not the weekly file yet. Pins, recipes, definitions, staging 
   (`scripts/artifact_streamed_bytes.py` reads the containers; the numbers and
   the rule per entry are in the registry). Tied embeddings stay counted as
   the LM head. Without that subtraction the Gemma 4 rows read above 100%.
+  For ONNX Runtime, the tables and the page count the files in the model folder
+  even when the summary keeps only the folder name.
   An own-export arm next to published-artifact arms is readable only when the
   recipe is visible in the number: a 4-bit and an 8-bit artifact of one model
   are different byte counts, and the column shows that instead of hiding it

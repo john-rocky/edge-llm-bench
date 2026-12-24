@@ -3005,6 +3005,17 @@ class ArtifactRegistry(unittest.TestCase):
                     self.assertIsNone(bench_common.bandwidth_utilization(64.583804, arm, model,
                                                                          "SM-S942Q", "android", name))
 
+    def test_onnx_bandwidth_with_the_directory_name_kept_by_the_summary(self):
+        folder = "onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128"
+        args = (256.7, "onnxruntime-genai-cpu", "onnx-community/Qwen3-0.6B-ONNX", "Mac16,9", "mac")
+        entry = bench_common.artifact_entry(args[1], args[2], "mac", folder)
+        for name in (folder, os.path.basename(folder)):
+            share = bench_common.bandwidth_utilization(*args, name, sha256=entry["sha256"])
+            self.assertEqual(bench_common.fmt_bw(share), "24.7%")
+            self.assertIsNone(bench_common.bandwidth_utilization(*args, name, sha256="0" * 64))
+        for other in ("cpu_and_mobile", "other/" + os.path.basename(folder), "webgpu-int4-kld-block-32"):
+            self.assertIsNone(bench_common.bandwidth_utilization(*args, other))
+
     def test_onnx_directory_selects_its_registered_components(self):
         folder = "onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128"
         args = ("onnxruntime-genai-cpu", "onnx-community/Qwen3-4B-ONNX", "android")
