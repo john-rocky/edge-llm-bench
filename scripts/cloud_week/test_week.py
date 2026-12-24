@@ -1248,7 +1248,11 @@ class WeekTest(unittest.TestCase):
     def test_a_bucket_that_does_not_exist(self):
         self.settings(bucket="gs://made-up-bukket")
         self.assertRegex(self.week(code=2).splitlines()[-1],
-                         r"nothing was billed: there is no bucket <bucket>\. .* gcloud storage buckets create gs://<bucket> ")
+                         r"nothing was billed: there is no bucket made-up-bukket\. .* gcloud storage buckets create gs://made-up-bukket ")
+        with mock.patch.dict(os.environ, CI="true"):
+            text = self.week(code=2)
+            self.assertNotIn("made-up-bukket", text)
+            self.assertIn("there is no bucket <bucket>.", text)
         self.assertEqual((self.fake.paid, self.fake.objects), ([], {}))
 
     def test_an_account_that_can_start_no_phone(self):
@@ -2641,6 +2645,33 @@ class DryPlans:
 
 
 class DefaultWeek(DryPlans, unittest.TestCase):
+    def test_the_readme_says_where_to_run_the_cloud_commands(self):
+        instructions = Path(settings.ROOT, "README.md").read_text().split("## Compare on cloud phones")[1]
+        self.assertIn("top of your clone", instructions.split("export BENCH_CLOUD_PROJECT")[0])
+
+    def test_a_missing_bucket_names_only_the_bucket_and_only_here(self):
+        config = self.folder / settings.FILE
+        config.write_text(json.dumps({"project": "my-project", "bucket": "gs://my-bukket/private"}))
+        with mock.patch.object(run_ddp, "access_token", return_value="unused"), mock.patch("store.http", return_value=(404, {}, b"")):
+            for ci in (False, True):
+                os.environ.pop("CI", None)
+                if ci:
+                    os.environ["CI"] = "true"
+                with contextlib.redirect_stdout(io.StringIO()) as out:
+                    self.assertEqual(week.main(["--settings", str(config)]), 2)
+                text = out.getvalue()
+                self.assertNotRegex(text, r"my-project|private")
+                self.assertEqual(text.count("my-bukket"), 0 if ci else 2, text)
+                self.assertEqual(text.count("<bucket>"), 2 if ci else 0, text)
+
+    def test_the_dry_run_names_the_runtimes_of_each_job(self):
+        text, _, jobs = self.plan("normal", executorch=True)
+        for job in jobs:
+            line = next(line for line in text.splitlines() if line.startswith("  " + job["name"] + " "))
+            self.assertEqual(int(line.split()[1]), len(job["rows"]))
+            for runtime, label in (("litert-lm", "LiteRT-LM"), ("llama.cpp", "llama.cpp"), ("mlx-swift", "MLX"), ("executorch", "ExecuTorch")):
+                self.assertEqual(label in line, any(r.split()[1] == runtime for r in job["rows"]), line)
+
     def test_default_weeks_fit_and_cost_what_the_guide_says(self):
         guide = Path(settings.ROOT, "docs/cloud-week.md").read_text().split("## What it costs")[1].split("\n## ")[0]
         table = {name: (minutes, dollars) for name, minutes, dollars in re.findall(r"^\| (.+?) \| (\d+) \| (\d+\.\d\d) \|$", guide, re.M)}
@@ -2851,8 +2882,14 @@ class StandInTest(unittest.TestCase):
             self.assertRegex(page.read_text(), r"<body[^>]*><p [^>]*>MADE-UP NUMBERS FROM THE STAND-IN\.")
             self.assertTrue(short.read_text().startswith("Made-up numbers from the stand-in: "), short.read_text())
             self.assertNotIn("made-up-bucket", short.read_text(), "no address that leads nowhere")
+            self.assertIn("8-bit", page.read_text())
+            self.assertNotIn("not known to have the same bits", page.read_text())
             results = short.parent.parent
             (folder,) = os.listdir(results / "raw")
+            files = Path(settings.ROOT, settings.FIRST_LISTS["android"]).with_suffix(".files.json")
+            expected = {(f["sha256"], f["bytes"]) for repo in json.loads(files.read_text()).values() for f in repo.values()}
+            models = [json.loads(p.read_text())["model"] for p in (results / "raw" / folder / "app-path-android").glob("*.json")]
+            self.assertEqual({(m["sha256"], m["bytes"]) for m in models}, expected)
             subprocess.run([sys.executable, os.path.join(settings.ROOT, "bench"), "digest", "--results", results, "--run", folder], check=True, capture_output=True)
             self.assertTrue(short.read_text().startswith("Made-up numbers from the stand-in: "), short.read_text())    # the words of the run's folder
         self.assertEqual(sorted(path.name for path in self.here.iterdir()), ["cloud-week-stand-in", "cloud-week-stand-in-2"])

@@ -46,7 +46,9 @@ This clone leaves out the raw records, which take about 1 GB of disk space. `git
 
 ## Compare on cloud phones, every week
 
-`./bench cloud-week` measures LiteRT-LM and llama.cpp in turns on the same phones, on an iPhone MLX (Swift package) too, rented in your own Google Cloud project. Write two values, the project and a bucket, and start with one phone and one model:
+`./bench cloud-week` measures LiteRT-LM and llama.cpp in turns on the same phones, on an iPhone MLX (Swift package) too, rented in your own Google Cloud project. Write two values, the project and a bucket, and start with one phone and one model.
+
+Run these commands from the top of your clone.
 
 ```bash
 export BENCH_CLOUD_PROJECT=<Cloud project> BENCH_CLOUD_BUCKET=<bucket>

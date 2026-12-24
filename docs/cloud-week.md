@@ -35,11 +35,11 @@ export BENCH_CLOUD_PROJECT=<Cloud project> BENCH_CLOUD_BUCKET=<bucket>
 ./bench cloud-week --first
 ```
 
-This measures one model, Qwen3.5 0.8B, on one Galaxy S26: about 10 phone minutes and 0.81 dollars, 2.24 dollars at most. The clone takes about 65 MB of disk space; the raw records of our own measurements, about 1 GB, stay out. The dry run downloads the engine programs, 0.8 GB unpacked. The first run sends them and 1.6 GB of model files through your computer into the bucket. On a slow line that takes longer than the measurement. Later runs find them there.
+This measures one model, Qwen3.5 0.8B, on one Galaxy S26: about 10 phone minutes and 0.81 dollars, 2.24 dollars at most. The clone takes about 65 MB of disk space; the raw records of our own measurements, about 1 GB, stay out. The dry run lists the runtimes in each job. It downloads the engine programs, 0.8 GB unpacked. The first run sends them and 1.6 GB of model files through your computer into the bucket. On a slow line that takes longer than the measurement. Later runs find them there. If the bucket does not exist, check the spelling in the error message. With `CI` set, the message hides the name.
 
 For an iPhone, add `--device iphone16pro-18-3`: Qwen3 1.7B in LiteRT-LM, llama.cpp and MLX (Swift package) on an iPhone 16 Pro, about 14 phone minutes and 1.18 dollars, 2.41 dollars at most, with 3.1 GB of model files.
 
-To see a whole run without an account or `gcloud`, `./bench cloud-week --first --stand-in` runs the real program with the real list against a stand-in for Google's services on your own computer, in about a minute: the page, the short text and the last line say that these are made-up numbers from the stand-in.
+To see a whole run without an account or `gcloud`, `./bench cloud-week --first --stand-in` runs the real program with the real list against a stand-in for Google's services on your own computer, in about a minute: the page, the short text and the last line say that these are made-up numbers from the stand-in. The model names, file sizes and hashes come from the list. No model files are downloaded.
 
 The last line of the output says how it ended and where the page is.
 
