@@ -75,14 +75,14 @@ def size_of(c):
 
 
 def change_words(metric, before, now, short=False, beside=True, few=False):
-    """'21 % slower', '1.9 times as fast', '17 % more memory'; short for a cell. A version is called slower or faster only
+    """'21 % slower', '1.9 times as fast', '17 % more peak memory'; short for a cell. A version is called slower or faster only
     when both were measured side by side; else its number is lower or higher. few: too few runs to say that nothing changed."""
     pct = natural_change(before, now)
     if not short and not round(pct):
         return "about the same" if few else "no change"
     if metric == "mem_peak_mb":
         word = "more" if pct > 0 else "less"
-        return f"{abs(pct):.0f} % {word}" + ("" if short else " memory")
+        return f"{abs(pct):.0f} % {word} peak memory"
     if metric == "ttft_ms":
         return f"{abs(pct):.0f} % {'later' if pct > 0 else 'sooner'}"
     if pct >= 100:

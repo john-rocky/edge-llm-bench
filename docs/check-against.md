@@ -53,7 +53,9 @@ Decimal commas are read when the columns are separated by `;` or the number is i
 `Settings` holds what else was special, such as `taskset f0`; a row where only one side has a setting is not compared.
 
 A 0 or a negative number is no measurement: the report names it and does not use it. A memory number needs its kind in the
-column's name (`RSS`, `Peak RSS`).
+column's name (`RSS`, `Peak RSS`). For repeated runs the report compares the medians.
+For the bench's own records, `check-against` compares the middle memory reading during a run.
+`./bench page` compares the peak, the highest reading during a run.
 
 LiteRT-LM prints a time to the first token that it computes: the prompt's time and one average reply step. On a phone's GPU
 the measured time can be more than four times as long (`methodology/measurement.md`, TTFT). Our table holds both, so a
@@ -184,7 +186,7 @@ DIFFER
     decode            35.8 theirs      43.4 ours tok/s   +21.2 %  differ
     prompt speed     556.9 theirs     579.2 ours tok/s    +4.0 %  agree
     first token      2,487 theirs     2,370 ours ms       -4.7 %  agree
-    memory           1,364 theirs     1,364 ours MB       +0.0 %  agree
+    memory           1,364 theirs     1,364 ours MB       +0.0 % (median)  agree
     first condition that differs: none, all known ones are the same
     theirs: 2 runs, 2026-12-19, 2026-12-20-dashboard-v1-s26-t-android; the clock limit fell in 2 of 2 runs, by up to 44 %; 1 more run did not count
     ours: 3 runs, 2026-12-22, 2026-12-23-dashboard-v1-s26-t-android; the clock limit fell in 3 of 3 runs, by up to 39 %

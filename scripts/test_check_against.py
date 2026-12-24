@@ -798,7 +798,9 @@ class Sheets(Case):
     def test_memory_units_and_kinds(self):
         head = "Device,Model,Runtime,Accelerator,Prompt tokens,Output tokens,{}\nPixel 8a,Qwen3 0.6B,LiteRT-LM,CPU,1024,256,{}\n"
         ours = self.file("o.csv", SHEET[:-1] + ",RSS (MB)\n" + line()[:-1] + ",2048\n")
-        self.assertEqual(self.bench(self.file("t.csv", head.format("RSS (GB)", "2")), "--ours", ours, *GIVEN)[0], 0)
+        code, text, _ = self.bench(self.file("t.csv", head.format("RSS (GB)", "2")), "--ours", ours, *GIVEN)
+        self.assertEqual(code, 0)
+        self.assertIn("+0.0 % (median)  agree", text)
         for column, kind in (("Peak RSS (MB)", "resident peak"), ("Memory (MB)", "kind not said"), ("Peak memory (MB)", "peak")):
             for value in ("2048", "999"):
                 code, text, rows = self.bench(self.file("t.csv", head.format(column, value)), "--ours", ours, *GIVEN)

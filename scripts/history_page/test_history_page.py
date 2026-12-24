@@ -3558,7 +3558,7 @@ class HistoryPage(unittest.TestCase):
         text, changes = weeks(800.0, 800.0, 880.0)
         self.assertEqual(([c["metric"] for c in changes["back"]], changes["tell"]), (["mem_peak_mb"], False))
         self.assertIn("No longer clearly less memory: LiteRT-LM peak memory with Qwen 3 0.6B on the Galaxy S26 (cloud), CPU: 900 with v1.4.0, 880 MB with v1.5.0; "
-                      "on 16 Dec it needed 11 % less memory.", text)
+                      "on 16 Dec it needed 11 % less peak memory.", text)
         self.results = Results(tempfile.mkdtemp(dir=os.path.dirname(self.results.path)))
         self.assertIn("No longer clearly slower: LiteRT-LM decode with ", self.weeks_of_two((80.0,), (80.0,), (97.0,))[0])
 
@@ -3952,7 +3952,9 @@ class HistoryPage(unittest.TestCase):
     def test_the_sentence_says_when_what_got_worse_is_memory(self):
         for week, (version, held) in enumerate([("v0.20.0", 900.0)] * 6 + [("v0.21.0", 1400.0)] * 2):
             self.results.session(str(datetime.date(2026, 10, 1) + datetime.timedelta(days=7 * week)), [("litert-lm-cpu", version, 100, 1000, {"memory": held})], run=f"{week + 1:04d}")
-        self.assertIn("<b>1 number worse</b>, of memory, 0 better", self.page())
+        page = self.page()
+        self.assertIn("<b>1 number worse</b>, of memory, 0 better", page)
+        self.assertIn("56 % more peak memory", page.replace("\u00a0", " "))
 
     def test_without_a_change_of_speed_there_is_no_picture(self):
         self.results.weeks(["v0.20.0"] * 3)

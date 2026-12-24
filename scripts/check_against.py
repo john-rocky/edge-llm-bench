@@ -2543,7 +2543,7 @@ def text_report(result):
             label, unit = NUMBERS[n.name]
             word = "known" if n.known else n.verdict if pair.comparable else ""
             out.append(f"    {label:<13}{value_text(n.theirs):>9} theirs {value_text(n.ours):>9} ours {unit:<6}"
-                       f"{percent(n.diff, result.tolerance[n.name]):>9}  {word}".rstrip())
+                       f"{percent(n.diff, result.tolerance[n.name]):>9}{' (median)' if n.name == 'memory' else ''}  {word}".rstrip())
             if n.known:
                 out.append(f"      reason: {n.known['reason']} ({n.known['date']})")
             out += [f"      {x}" for x in [n.moved] + n.notes if x]
