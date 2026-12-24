@@ -731,6 +731,7 @@ class CutLaunch(unittest.TestCase):
             words = re.findall(r'fail "([^"]* (?:after \$LIMIT|within \$START) s)"', fh.read())
         self.assertEqual(len(words), 2)
         ends = [w.replace("$LIMIT", "1800").replace("$START", "300").replace("$n", "2") for w in words]
+        ends.append("the server was not ready after 1800 s")     # earlier two-pass scripts waited the full limit
         for why, hung in [(w, True) for w in ends] + [("the server ended in pass 1", False)]:
             with self.subTest(why):
                 code, files, asked, said = self.run_cell("--beside", NEW, runtime="llama.cpp",
