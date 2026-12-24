@@ -10,6 +10,7 @@ repository; it runs the check, passes its output and its exit code on, and when 
 line in FAILED it writes that line and makes the call (ops/local-paths.json "morning_call", the text on its standard
 input; while that file cannot be read, as the last whole report found it: morning/local-paths.json). The call is made once in QUIET_DAYS, as the check's own about itself is; the two keep one note of it, "self" in
 morning/state.json. morning/broken.json then holds when it was and whether the call stands; the next whole report removes it. With --print-only or --at nobody is called.
+When the check is over it starts the plan of the coming nights (scripts/gap_fill.py daily), and waits for nothing of it.
 """
 import datetime
 import json
@@ -81,7 +82,8 @@ def tell(why, now):
                 f"   Type: cd '{ROOT}' && python3 scripts/night_report.py --print-only\n"
                 "   Then: it shows the error whole. When a script of the nightly job is broken, tonight's firings do not start either\n")
         # while that file cannot be read: the copy the last whole report kept of it
-        command = (read_json(os.path.join(ROOT, "ops", "local-paths.json")) or read_json(os.path.join(MORNING, "local-paths.json"))).get("morning_call")
+        keys, kept = (read_json(f) for f in (os.path.join(ROOT, "ops", "local-paths.json"), os.path.join(MORNING, "local-paths.json")))
+        command = (keys if isinstance(keys.get("morning_call"), str) else kept).get("morning_call")
         if not isinstance(command, str) or not command:
             print(text, end="")
             return sys.stdout.isatty()
@@ -114,6 +116,20 @@ def send_heartbeat():
         print(f"the heartbeat was not started ({type(e).__name__})", file=sys.stderr)
 
 
+def plan_the_nights():
+    """The plan of the coming nights is made new once a day (scripts/gap_fill.py daily): after the check, in a process of its own
+    that nothing waits for. It does nothing on a machine that makes no gap runs."""
+    script = os.path.join(ROOT, "scripts", "gap_fill.py")
+    if not os.path.exists(script):
+        return
+    try:
+        with open(os.path.join(LOGS, "morning-check.out"), "a", encoding="utf-8") as out:
+            subprocess.Popen([sys.executable, script, "daily"], cwd=ROOT, stdin=subprocess.DEVNULL, stdout=out,
+                             stderr=subprocess.STDOUT, start_new_session=True)
+    except (OSError, subprocess.SubprocessError) as e:
+        print(f"the plan of the coming nights was not started ({type(e).__name__})", file=sys.stderr)
+
+
 def main(argv):
     failed = os.path.join(MORNING, "FAILED")
     before = size(failed)
@@ -140,4 +156,7 @@ def main(argv):
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    ended = main(sys.argv[1:])
+    if not sys.argv[1:]:        # the morning's own start; with options it is somebody's look
+        plan_the_nights()
+    sys.exit(ended)

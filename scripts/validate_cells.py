@@ -26,8 +26,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_SCHEDULE = os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json")
 MODELS_PATH = os.path.join(ROOT, "models", "tracked-models.json")
 SIZES_PATH = os.path.join(ROOT, "scripts", "testdata", "phone-week.json")
+EXCEPTIONS_PATH = os.path.join(ROOT, "models", "phone-size-exceptions.json")
 OVER_LIMIT = "file-over-this-device-limit-models-tracked-models-json"
-PLATFORMS = {"ios", "mac", "android", "windows"}
+PLATFORMS = {"ios", "mac", "android", "windows", "linux"}
 RUNTIMES = {"mlx-swift", "llama.cpp", "coreml-llm", "litert-lm", "executorch",
             "anemll", "apple-fm", "core-ai", "cactus",
             # the LiteRT runtime itself (ai-edge-litert CompiledModel) driven by a
@@ -60,8 +61,14 @@ TASKS = {"short-chat", "long-context-512", "long-context-1024",
          # scripts/vl_response_mac.py TASK_SETS) and TTS real-time factor over a pinned text
          # (docs/tts-rtf-v1.md; scripts/tts_rtf_mac.py TASK_SETS).
          "vl-describe-catcouch-gen64", "tts-rtf-libri1272-2sent"}
-# the Mac runtimes whose beside= lines bench_matrix_mac.sh runs (mac_cells drops the others)
+# the Mac runtimes whose beside= lines bench_matrix_mac.sh runs by a package of its own: rows like any other, which a
+# session has to bring
 MAC_BESIDE_RUNTIMES = ("executorch", "mlx-lm")
+# those it runs by a second yardstick, as a pair with the pinned line above them (scripts/mac_beside.py). A pair can be
+# refused, so no session and no rung ever waits for one: these rows count in no "have we measured everything"
+MAC_BESIDE_PROGRAMS = ("litert-lm", "llama.cpp", "mlx-swift")
+MAC_BESIDE_TASKS = ("native-benchmark-", "short-chat", "long-context-")
+MAC_BESIDE_TAGS = {"litert-lm": re.compile(r"^v\d"), "llama.cpp": re.compile(r"^b\d"), "mlx-swift": re.compile(r"^\d")}
 ASR_TASK = re.compile(r"^asr-rtf-")
 VL_TASK = re.compile(r"^vl-")
 TTS_TASK = re.compile(r"^tts-rtf-")
@@ -165,7 +172,7 @@ def is_release(engine_version, tag):
 INT_KEYS = {"runs", "context-tokens", "context-was", "max-tokens", "cooldown", "cool-wait",
             # llama.cpp's plain Android file on the CPU: -ub, the prompt tokens of one step (android/bench/run_cell.py
             # ubatch_problem). Not part of the cell's identity: one list measures a cell in one form
-            "ubatch", "battery-max"}
+            "ubatch", "battery-max", "threads", "threads-prompt", "cpu-threads"}
 FLAG_KEYS = {"anchor", "manual", "local", "first"}        # value must be 1
 STR_KEYS = {"exclude", "exclude-on", "file", "backend", "recipe", "thinking", "engine-counters",
             "engine-build", "revision", "drafter", "drafter-file",
@@ -278,9 +285,59 @@ def load_schedule_devices(path=DEFAULT_SCHEDULE):
 
 
 def phone_limits(path=MODELS_PATH):
-    """{device key: bytes}: the largest model file a phone loads (models/tracked-models.json devices.<key>.max_file_bytes)."""
+    """{device key: bytes}: the model file size limit this bench sets for each phone (models/tracked-models.json devices.<key>.max_file_bytes)."""
     with open(path, encoding="utf-8") as fh:
         return {k: d["max_file_bytes"] for k, d in json.load(fh)["devices"].items() if d["platform"] == "android"}
+
+
+def size_exceptions(path=None):
+    """The model files above a phone's limit that this phone runs all the same, by name (models/phone-size-exceptions.json); [] without
+    the file. Raises ValueError on a line that is not whole."""
+    path = path or EXCEPTIONS_PATH
+    if not os.path.exists(path):
+        return []
+    with open(path, encoding="utf-8") as fh:
+        rows = json.load(fh)["files"]
+    for r in rows:
+        if not (set(r) == {"phone", "engine", "place", "file", "bytes", "sha256", "allowed"} and r["engine"] in ("llama.cpp", "litert-lm")
+                and r["place"] in ("cpu", "gpu", "npu") and type(r["bytes"]) is int and re.fullmatch(r"[0-9a-f]{64}", str(r["sha256"]))
+                and re.fullmatch(r"\d{4}-\d\d-\d\d", str(r["allowed"]))):
+            raise ValueError(f"{os.path.relpath(path, ROOT)}: a line is not whole: {r}")
+    return rows
+
+
+def let_through(rows, phone, engine, place, file, size, sha=None):
+    """The line of size_exceptions() for this file (<repo>/<file>) in this place on this phone, None without one. No place = the CPU, as in
+    a llama.cpp row. Without `sha` the bytes stand for the content: the runner compares the sha256 (named_on_phone)."""
+    return next((r for r in rows if (r["phone"], r["engine"], r["place"], r["file"], r["bytes"]) == (phone, engine, place or "cpu", file, size)
+                 and sha in (None, r["sha256"])), None)
+
+
+def named_on_phone(rows, identifier, engine, place, file, size, sha, limits=None, schedule_path=DEFAULT_SCHEDULE):
+    """What the runner prints before the first launch of a file above the limit that a line of size_exceptions() names on this phone
+    (`identifier` = its ro.product.model); None when no line names it there. A phone the schedule does not know starts as without the
+    lines, with a sentence that says what nobody checked. Raises ValueError when the copy on a phone of a line has another content."""
+    if not rows:
+        return None
+    limits = phone_limits() if limits is None else limits
+    keys = {k for k, d in load_schedule_devices(schedule_path).items() if d.get("identifier") == identifier}
+    here = [r for r in rows if (r["engine"], r["place"], r["file"]) == (engine, place or "cpu", file)]
+    if here and not keys:       # somebody else's phone: its limit is not known, and the lines are not about it
+        return (f"{identifier} is not in {os.path.relpath(DEFAULT_SCHEDULE, ROOT)}: how large a model file it can load is not known, and the content of "
+                f"{file} was not compared with {os.path.relpath(EXCEPTIONS_PATH, ROOT)}")
+    named = [r for r in here if r["phone"] in keys and size > limits[r["phone"]]]
+    if not named:
+        return None
+    r = named[0]
+    if (r["bytes"], r["sha256"]) != (size, sha):
+        raise ValueError(f"{file} on this phone has {size:,} bytes, sha256 {sha[:12]}: models/phone-size-exceptions.json lets through {r['bytes']:,} bytes, {r['sha256'][:12]}")
+    return f"let through by name: {file}, {size:,} bytes, sha256 {sha[:12]}, {engine} on the {r['place'].upper()}: above the limit of {r['phone']} ({limits[r['phone']]:,}); since {r['allowed']}"
+
+
+def phone_sizes():
+    """{name on the phone: bytes} of the model files the lists name."""
+    with open(SIZES_PATH, encoding="utf-8") as fh:
+        return json.load(fh)["sizes"]
 
 
 def file_bytes(mid, name, sizes):
@@ -295,17 +352,18 @@ def file_bytes(mid, name, sizes):
 
 
 def over_limit(name, size, key, limits):
-    """Why a phone does not get a model file of this size, in words, "" when it may: the phone can go down with a file larger
-    than the largest one it loads. One question for the lists of the schedule (limit_errors) and for a list a job writes."""
+    """Why a phone does not get a model file of this size, in words, "" when it may: the limit is this bench's own, set for safety; the phone may
+    well load a larger file. One question for the lists of the schedule (limit_errors), for a list a job writes, and for
+    the runner before it starts a row (android/bench/run_cell.py over_limit)."""
     if key not in limits:
         return f"no limit for {key} in models/tracked-models.json"
-    return "" if size <= limits[key] else (f"{name} has {size:,} bytes, above the largest file {key} loads ({limits[key]:,}, "
-                                           "models/tracked-models.json)")
+    return "" if size <= limits[key] else (f"{name} has {size:,} bytes, above the size limit this bench sets for {key} "
+                                           f"({limits[key]:,}, models/tracked-models.json)")
 
 
-def limit_errors(path, schedule_path=DEFAULT_SCHEDULE, limits=None, sizes=None):
+def limit_errors(path, schedule_path=DEFAULT_SCHEDULE, limits=None, sizes=None, named=None):
     """A row of a list the weekly job runs on a phone, whose model file is larger than that phone's limit: the phone can go down
-    with it. Such a row stays off that phone by exclude-on=. A file no list of the schedule names has no phone to check."""
+    with it. Such a row stays off that phone by exclude-on=, except where the file is let through by name (size_exceptions). A file no list of the schedule names has no phone to check."""
     if not (os.path.exists(schedule_path) and os.path.exists(MODELS_PATH)):     # a copy of this script beside a few lists only
         return []
     with open(schedule_path, encoding="utf-8") as fh:
@@ -313,14 +371,14 @@ def limit_errors(path, schedule_path=DEFAULT_SCHEDULE, limits=None, sizes=None):
     here = os.path.join("matrices", os.path.basename(path))
     limits = phone_limits() if limits is None else limits
     changed = (schedule.get("for_now") or {}).get("devices") or {}
-    phones = [k for k in limits if any(isinstance(e, dict) and e.get("cells") == here for d in (schedule["devices"].get(k) or {}, changed.get(k) or {})
+    phones = [k for k in limits if any(isinstance(e, dict) and e.get("cells") == here for d in (schedule["devices"].get(k) or {}, changed.get(k) or {}, (changed.get(k) or {}).get("week") or {})
                                        for part in ("split", "extra_cells", "first") for e in d.get(part) or [])]
     if not phones:
         return []
     if sizes is None:
-        with open(SIZES_PATH, encoding="utf-8") as fh:
-            sizes = json.load(fh)["sizes"]
+        sizes = phone_sizes()
     errors = []
+    named = size_exceptions() if named is None else named
     with open(path, encoding="utf-8") as fh:
         for n, line in enumerate(fh, 1):
             words = line.split("#", 1)[0].split()
@@ -336,7 +394,7 @@ def limit_errors(path, schedule_path=DEFAULT_SCHEDULE, limits=None, sizes=None):
                     errors.append(f"{path}:{n}: no size of {opts['file']} in {os.path.relpath(SIZES_PATH, ROOT)}: add it")
                     break
                 why = over_limit(opts["file"], size, k, limits)
-                if why:
+                if why and not let_through(named, k, words[1], opts.get("backend"), f"{words[2]}/{opts['file']}", size):
                     errors.append(f"{path}:{n}: {why}: exclude-on={k}:{OVER_LIMIT}")
     return errors
 
@@ -355,7 +413,33 @@ def cell_key(plat, rt, mid, task, opts):
             # the two halves of a pair with and without a helper model, and the row without the word (run_cell.arm_name)
             opts.get("drafter", ""),
             # a beside= line is another slot of the same cell (the newer release's records)
-            opts.get("beside", ""))
+            opts.get("beside", ""),
+            # a thread count that was asked for (another arm)
+            opts.get("cpu-threads", ""))
+
+
+# the processors of the bench's Windows PC (Core Ultra 9 386H, no second thread on any of its cores)
+WINDOWS_CPU_THREADS = 16
+
+
+def windows_threads(plat, rt, opts):
+    """What is wrong with threads= and threads-prompt= of a row, in words. They say how many CPU threads the row's engine runs
+    with, and the row stays the engine's own cell (cpu-threads=<N> makes another one, for a trial): the record names the number,
+    and so does its harnessStamp. threads= is the count of the reply, and of the prompt too where threads-prompt= is not there;
+    LiteRT-LM has one count for both."""
+    got = {k: opts[k] for k in ("threads", "threads-prompt") if k in opts}
+    if not got:
+        return []
+    out = []
+    if plat != "windows" or not (rt == "llama.cpp" and not opts.get("backend") or rt == "litert-lm" and opts.get("backend") == "cpu"):
+        out.append("threads= is an option of the windows CPU rows of litert-lm and llama.cpp")
+    if "threads-prompt" in got and (rt != "llama.cpp" or "threads" not in got):
+        out.append("threads-prompt= goes with threads= on a llama.cpp row (LiteRT-LM has one count for prompt and reply)")
+    if "cpu-threads" in opts:
+        out.append("threads= and cpu-threads= are two ways to say one thing")
+    out += [f"{k}={v}: a whole number from 1 to {WINDOWS_CPU_THREADS}" for k, v in got.items()
+            if not (str(v).isdigit() and 1 <= int(v) <= WINDOWS_CPU_THREADS)]
+    return out
 
 
 def parse_line(line):
@@ -428,10 +512,40 @@ def rest_errors(rests):
     return out
 
 
+def same_line(opts):
+    """A line's options without the two that a pair's second line may add or leave out."""
+    return {k: v for k, v in opts.items() if k not in ("beside", "anchor")}
+
+
+def mlx_programs():
+    """The mlx-swift releases ops/beside-pins.json names a Mac program for. The others can come as published programs."""
+    try:
+        with open(BESIDE_PINS_PATH, encoding="utf-8") as fh:
+            return set(json.load(fh).get("mlx-swift", {}))
+    except (OSError, ValueError):
+        return set()
+
+
+def mac_pair_errors(rt, mid, task, opts, above):
+    """What is wrong with a mac beside= line of a yardstick runtime, given the mac line above it."""
+    out = []
+    if above is None or above[:3] != (rt, mid, task) or "beside" in above[3] or same_line(above[3]) != same_line(opts):
+        out.append("a mac beside= line of litert-lm, llama.cpp and mlx-swift comes right after its pinned line, with the "
+                   "same options: the two run in turns as one pair (scripts/mac_beside.py)")
+    if not task.startswith(MAC_BESIDE_TASKS):
+        out.append(f"beside= pairs on the Mac are for native-benchmark-, short-chat and long-context- tasks (got {task!r})")
+    if not MAC_BESIDE_TAGS[rt].match(opts["beside"]):
+        out.append(f"beside={opts['beside']} is no release of {rt} (v0.21.0 LiteRT-LM, b13368 llama.cpp, 0.33.0 MLX Swift)")
+    if opts.get("anchor") or opts.get("backend") == "npu" or "ynnpack" in opts:
+        out.append("a mac beside= line is no anchor, and no NPU or YNNPACK row (the released programs have neither)")
+    return out
+
+
 def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAULT_SCHEDULE):
     errors, warnings = [], []
     devices = None  # schedule.json devices, read at the first exclude-on= row
     seen = {}
+    mac_line = None  # (runtime, model, task, options) of the mac line above, for a pair's second line
     anchors_by_platform = set()
     platforms_in_file = set()
     rests = []  # (where, model id, cool-wait) of the ios CPU text rows
@@ -618,10 +732,10 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
                     elif opts["beside"] not in registered:
                         errors.append(f"{where}: beside={opts['beside']} is not an mlx-lm release in "
                                       f"ops/beside-pins.json (registered: {', '.join(sorted(registered)) or 'none'})")
-            elif "revision" in opts:
+            elif "revision" in opts and plat != "linux":
                 if plat != "android" or rt not in ("litert-lm", "llama.cpp"):
                     errors.append(f"{where}: revision= is for onnxruntime-genai, mlx-lm, Mac LiteRT-LM NPU and Android LiteRT-LM "
-                                  "or llama.cpp cells only")
+                                  "or llama.cpp, or linux cells only")
                 elif not opts.get("file") or not HF_REVISION.match(opts["revision"]):
                     errors.append(f"{where}: revision= on Android needs file= and a 40-hex HF commit")
             if rt == "core-ai":
@@ -701,7 +815,7 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
                 errors.append(f"{where}: energy task requires manual=1 "
                               "(unplug discipline is a human step)")
             if opts.get("backend") and not (
-                    plat in ("android", "windows")
+                    plat in ("android", "windows", "linux")
                     or (plat in ("mac", "ios") and rt in ("litert-lm", "onnxruntime-genai", "core-ai"))
                     or (plat == "mac" and rt == "llama.cpp" and opts["backend"] == "cpu")
                     or (plat == "ios" and rt == "llama.cpp" and opts["backend"] in CPU_GPU)
@@ -741,6 +855,29 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
                 elif (not opts.get("exclude") and opts.get("manual") != "1" and not int(opts.get("context-tokens", "0"))
                         and not (rt == "llama.cpp" and NATIVE_TASK.match(task))):
                     errors.append(f"{where}: windows rows need context-tokens=<allocation>")
+            if "cpu-threads" in opts and not ((plat == "linux" or plat == "windows" and rt == "litert-lm" and opts.get("backend") == "cpu")
+                                              and opts["cpu-threads"].isdigit() and int(opts["cpu-threads"]) > 0):
+                errors.append(f"{where}: cpu-threads=<N, 1 or more> is an option of windows litert-lm backend=cpu rows "
+                              "(--num_cpu_threads of the tool) and of linux rows")
+            if plat == "linux":
+                # scripts/run_linux_week.py: CPU rows only, the file named with the Hub commit it is taken from
+                if rt not in ("litert-lm", "llama.cpp"):
+                    errors.append(f"{where}: linux rows are litert-lm or llama.cpp (scripts/run_linux_week.py)")
+                elif opts.get("backend") != ("cpu" if rt == "litert-lm" else None):
+                    errors.append(f"{where}: linux rows run on the CPU: litert-lm with backend=cpu, llama.cpp without backend=")
+                if task != "short-chat" and task != "native-benchmark-1024x256":
+                    errors.append(f"{where}: linux v1 supports short-chat and native-benchmark-1024x256 only")
+                if not opts.get("file"):
+                    errors.append(f"{where}: linux rows need file= (quant-per-arm-rule: the recipe travels with the row)")
+                if not opts.get("exclude") and not HF_REVISION.match(opts.get("revision", "")):
+                    errors.append(f"{where}: linux rows need revision=<the 40-hex HF commit the file is taken from>")
+                if opts.get("beside") and rt in ("litert-lm", "llama.cpp"):
+                    import linux_engines
+                    try:
+                        linux_engines.beside(rt, opts["beside"])
+                    except ValueError as e:
+                        errors.append(f"{where}: beside={opts['beside']}: {e}")
+            errors += [f"{where}: {why}" for why in windows_threads(plat, rt, opts)]
             if opts.get("adapter") and plat != "windows":
                 errors.append(f"{where}: adapter= is a windows litert-lm backend=gpu row's word only "
                               "(scripts/run_windows_matrix.py ADAPTERS)")
@@ -764,6 +901,18 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
                 errors.append(f"{where}: android beside=<tag> needs engine-build=<tag> with the same label, or <tag>-pregpu on a litert-lm "
                               "backend=gpu row, <tag>-snapdragon on a llama.cpp CPU or backend=gpu row (the side builds of that release, "
                               "android/engine-pins.json)")
+            if plat == "mac":
+                if opts.get("beside") and rt in MAC_BESIDE_PROGRAMS:
+                    errors.extend(f"{where}: {text}" for text in mac_pair_errors(rt, mid, task, opts, mac_line))
+                    if rt == "mlx-swift" and opts["beside"] not in mlx_programs():
+                        # a warning: the runner reads this list too, and only this line stays out (scripts/mac_beside.py)
+                        warnings.append(f"{where}: beside={opts['beside']} is no mlx-swift release in ops/beside-pins.json "
+                                        f"(registered: {', '.join(sorted(mlx_programs())) or 'none'}), so this line does not "
+                                        "run: scripts/build_mac_beside.py builds its Mac program and registers it")
+                mac_line = (rt, mid, task, opts)
+            if opts.get("beside") and plat == "ios":
+                errors.append(f"{where}: an ios row takes no beside=: the phone holds one app, and the runner would measure its "
+                              "version under the other's name (scripts/iphone_beside.py runs two apps from a list without beside=)")
             if opts.get("beside") and ENDURANCE_TASK.match(task):
                 errors.append(f"{where}: beside= takes no endurance task (its driver runs the flat pinned build)")
             if "ubatch" in opts and (plat != "android" or rt != "llama.cpp" or opts.get("backend")
@@ -877,7 +1026,7 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
                                       f"{dev.get('platform')} device; the row is {plat}")
             # uzu and the Mac Python package drivers resolve HF ids themselves (no
             # yardstick catalog); iPhone onnxruntime-genai rows are app catalog entries
-            if (catalog is not None and plat not in ("android", "windows") and rt not in ("uzu", "mlx-lm")
+            if (catalog is not None and plat not in ("android", "windows", "linux") and rt not in ("uzu", "mlx-lm")
                     and not mac_npu and not (plat == "mac" and rt == "onnxruntime-genai")
                     and opts.get("local") != "1" and opts.get("exclude") is None):
                 if mid not in catalog.get(rt, []):
@@ -915,8 +1064,9 @@ def canonical_cell_line(plat, rt, mid, task, opts):
     return " ".join((plat, rt, mid, task, *(f"{k}={v}" for k, v in sorted(opts.items()))))
 
 
-def measured_mac_rows_from_lines(lines, source):
-    """The Mac payload rows, including the release option of supported beside rows."""
+def measured_mac_rows_from_lines(lines, source, pairs=False):
+    """The Mac payload rows a session has to bring, including the release option of supported beside rows; with `pairs`
+    also the second lines of the two-program pairs."""
     rows = Counter()
     for lineno, raw in enumerate(lines, 1):
         line = raw.split("#", 1)[0].strip()
@@ -929,16 +1079,16 @@ def measured_mac_rows_from_lines(lines, source):
         if plat != "mac" or opts.get("anchor") == "1" or opts.get("exclude") or opts.get("manual") == "1":
             continue
         # exclude-on= is Android-only. The Mac runs those rows on every device.
-        # bench_matrix_mac.sh's mac_cells runs beside releases only for ExecuTorch and mlx-lm.
-        if "beside" in opts and rt not in MAC_BESIDE_RUNTIMES:
+        # bench_matrix_mac.sh runs a beside row of the yardstick as a pair, which no session has to bring.
+        if "beside" in opts and rt not in MAC_BESIDE_RUNTIMES + (MAC_BESIDE_PROGRAMS if pairs else ()):
             continue
         rows[canonical_cell_line(plat, rt, mid, task, opts)] += 1
     return rows
 
 
-def measured_mac_rows(path):
+def measured_mac_rows(path, pairs=False):
     with open(path) as fh:
-        return measured_mac_rows_from_lines(fh, path)
+        return measured_mac_rows_from_lines(fh, path, pairs)
 
 
 def check_rungs(tags, schedule_path=DEFAULT_SCHEDULE, root=ROOT):
@@ -961,10 +1111,10 @@ def check_rungs(tags, schedule_path=DEFAULT_SCHEDULE, root=ROOT):
             if len(paths) != len(set(paths)):
                 errors.append(f"{where}: rung file listed more than once")
             try:
-                expected = measured_mac_rows(Path(root) / part["cells"])
+                expected = measured_mac_rows(Path(root) / part["cells"], pairs=True)
                 actual = Counter()
                 for path in paths:
-                    actual.update(measured_mac_rows(Path(root) / path))
+                    actual.update(measured_mac_rows(Path(root) / path, pairs=True))
             except (OSError, ValueError) as e:
                 errors.append(f"{where}: {e}")
                 continue
@@ -985,11 +1135,16 @@ RELEASE_BUILD = re.compile(r"^(?:b\d+|v\d+(?:\.\d+)+)(-pregpu|-snapdragon)?$")
 STAYS = re.compile(r"^# engine-build (\S+) stays: \S")
 
 
+def lists_named(schedule):
+    """The cells files that the text of a schedule names, as paths under the checkout."""
+    return set(re.findall(r'"(matrices/[^"\s]+\.cells)"', schedule))
+
+
 def lists_that_run(schedule_path=DEFAULT_SCHEDULE, root=ROOT):
     """The cells files that the recurring job and ./bench cloud-week run, and PLAN_LISTS, as paths under the checkout."""
     from cloud_week import settings
     with open(schedule_path, encoding="utf-8") as fh:
-        names = set(re.findall(r'"(matrices/[^"\s]+\.cells)"', fh.read()))
+        names = lists_named(fh.read())
     names |= {*settings.LISTS.values(), *settings.FIRST_LISTS.values(), *PLAN_LISTS}
     return sorted(name for name in names if (Path(root) / name).is_file())
 

@@ -209,6 +209,19 @@ class Where(unittest.TestCase):
         self.measured("2027-01-12-new", "2027-01-12", [20, 21, 22], cells="matrices/set-a.cells")
         self.assertEqual(self.line("Next", *self.CHAT), "this week, by Sunday 24 January. The nights start at 03:15.\nList: matrices/set-a.cells, line 4")
 
+    def test_a_replacement_list_has_its_turn_before_the_standing_one(self):
+        end = WEDNESDAY + datetime.timedelta(days=1)
+        first = {"cells": "matrices/short.cells", "tag": "short", "instead_of": ["set-a"]}
+        (self.root / first["cells"]).write_text(LISTS["set-a"])
+        block = {"until": f"{end}T00:00", "devices": {"one": {"set": ["set-b"], "first": [first]}}}
+        (self.root / "ops/dashboard-v1/schedule.json").write_text(json.dumps(dict(SCHEDULE, for_now=block)))
+        code, during = self.ask(*self.CHAT)
+        self.assertEqual(code, 0)
+        self.assertIn("standing schedule", during)
+        self.assertLess(during.index("List: matrices/short.cells"), during.index("List: matrices/set-a.cells"))
+        self.assertIn("matrices/set-a.cells", self.line("Next", *self.CHAT, today=end))
+        self.assertNotIn("matrices/short.cells", self.ask(*self.CHAT, today=end)[1])
+
     def test_next_week_once_its_turn_was_there(self):
         self.measured("2027-01-19-week", "2027-01-19", [20, 21, 22], cells="/Users/USER/code/bench/matrices/set-a.cells")
         self.assertIn("in the week that begins on Monday 25 January; this week it was measured on Tuesday 19 January.", self.line("Next", *self.CHAT))
@@ -357,6 +370,22 @@ class Where(unittest.TestCase):
 
 class ThisRepository(unittest.TestCase):
     """The schedule, the lists and the summary as they are here."""
+
+    def test_the_two_phone_weeks_in_the_guide(self):
+        import dashboard_job as job
+        schedule = json.loads((ROOT / "ops/dashboard-v1/schedule.json").read_text())
+        end = job.for_now_until(schedule["for_now"])
+        def phones(at, tag):
+            return {k for k, dev in job.schedule_at(schedule, at)["devices"].items()
+                    if dev["platform"] == "android" and tag in job.tagged_lists(dev)}
+        during = end - datetime.timedelta(minutes=1)
+        self.assertEqual([phones(during, t) for t in ("a", "b1", "a1", "a2", "native-a-cpu")],
+                         [{"s26"}, {"s26"}, set(), set(), {"s26"}])
+        self.assertEqual(phones(during, "ort"), {"s26", "pixel11pro"})
+        self.assertEqual(phones(end, "native-a-cpu"), {"s26", "pixel11pro", "pixel8a"})
+        guide = " ".join((ROOT / "docs/dashboard-recurring-job-v1.md").read_text().split())
+        self.assertIn("Both Pixels skip `a1` and `a2`", guide)
+        self.assertIn("Only the S26 and Pixel 11 Pro run the separate ONNX Runtime GenAI list", guide)
 
     def test_every_row_of_the_schedule_is_found_by_its_name(self):
         lists = where.Lists(str(ROOT))

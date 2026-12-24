@@ -13,6 +13,7 @@ import release
 import render_leaderboard as judge
 
 SCHEMA = "cloud-week-session.v1"
+PIN_FILES = ("android/engine-pins.json", "windows/engine-pins.json", "environment.lock.json")     # as scripts/session_check.py reads them
 
 
 def iso(seconds):
@@ -32,6 +33,15 @@ def of_git(root, *words):
 def bench_commit(root=ROOT):
     """The commit of the bench that measured, with -dirty behind it when its files were changed."""
     return of_git(root, "describe", "--always", "--abbrev=40", "--dirty", "--exclude=*")
+
+
+def pins_now(now, root=ROOT):
+    """{"commit", "at"}: the newest change of the version pins in this checkout, for a plan that takes its versions from them now. None
+    when git does not say, and when one of the files is changed here."""
+    if of_git(root, "status", "--porcelain", "--untracked-files=no", "--", *PIN_FILES) != "":
+        return None
+    commit = of_git(root, "-c", "log.showSignature=false", "log", "-1", "--first-parent", "--format=%H", "--", *PIN_FILES)
+    return {"commit": commit, "at": iso(now)} if commit else None
 
 
 def bench_age(now, root=ROOT):
@@ -99,7 +109,7 @@ def finish(ctx, folder, planned, results, numbers, records, started):
         engines.setdefault(runtime, set()).add(r["engineVersion"])
     identifier = next((r["device"].get("modelIdentifier") for r in records), None)
     money = ctx.cloud
-    doc = {"schema": SCHEMA, "bench_commit": bench_commit(), "run": ctx.run, "device": ctx.device, "device_name": planned["device_name"],
+    doc = {"schema": SCHEMA, "bench_commit": bench_commit(), "pins": planned.get("pins"), "run": ctx.run, "device": ctx.device, "device_name": planned["device_name"],
            "device_identifier": identifier and f"{identifier} (DDP {ctx.device})", "platform": os.path.basename(folder).rsplit("-", 1)[-1],
            "campaign": os.path.basename(folder), "started": iso(started), "ended": iso(ctx.store.now()), "state": state,
            "engines": {name: sorted(found) for name, found in sorted(engines.items())}, "list": planned["list"],

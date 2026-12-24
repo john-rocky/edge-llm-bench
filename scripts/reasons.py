@@ -32,6 +32,10 @@ REASONS = {     # any other one is shown as it is written, without its hyphens
     "in-a-list-that-starts-by-itself": "not measured yet; it is in a list that starts by itself",
     "this-row-is-in-a-list-of-its-own": "a list of its own measures this row",
     "the-list-would-take-longer-than-a-night": "with this row the list would take longer than a night",
+    # the three that version_trigger.py writes at a line of a newer release
+    "no-time-in-the-week": "the week of this phone has no time left for this row of the newer release",
+    "release-without-this-phones-file": "the newer release has no program for this phone",
+    "new-release-not-measured-on-this-phone": "the newer release is not measured on this phone",
     "file-over-this-device-limit-models-tracked-models-json": "not measured any more: the model file is larger than the largest one that this phone loads",
 }
 # Reasons that say what a list runs and nothing of the device: they are no remark beside a number that the row has from before.

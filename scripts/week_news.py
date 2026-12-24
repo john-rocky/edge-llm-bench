@@ -15,13 +15,14 @@ the morning check (scripts/night_report.py) shows them on the computer that has 
               number, a list the limit has cut or a part that is missing three weeks in a row, a run without its page or its
               text, a week not read on three mornings in a row
 
-It only reads. No key, no network and no folder are one line and at first no call. The morning check starts this program first of
+It only reads the bucket; with --lines it adds the lines of the runs to a file of this computer. No key, no network and no folder are one line and at first no call. The morning check starts this program first of
 all (ask) and takes its answer when it comes to it: gcloud alone may take five seconds. It waits at most WAIT_S then,
 whatever hangs. What did not come in time is said, and asked for again the next morning.
 Text: docs/morning-check-v1.md.
 """
 import argparse
 from concurrent.futures import ThreadPoolExecutor
+import contextlib
 import datetime
 import glob
 import io
@@ -214,6 +215,7 @@ def collect(store, now, facts):
         done = [c for c in known if c["kind"] != "first" and c["end"] and c["end"]["numbers"]]
         news = max(done, key=lambda c: c["end"]["ended"], default=None)
         facts.update(weeks=weeks, news=news)
+        facts["lines"] = [data.decode("utf-8", "replace").strip() for data in pool.map(store.read, [f"state/{r}/line.tsv" for r in runs]) if data]
         if weeks and not weeks[-1]["end"]:
             run = f"state/{weeks[-1]['run']}/"
             names = sorted(store.files(run))
@@ -300,6 +302,24 @@ def fetch(store, folder):
     with ThreadPoolExecutor(8) as pool:
         list(pool.map(one, names))
     return len(names)
+
+
+def keep_lines(path, lines):
+    """Add the lines of the runs to the file that goes out after the heartbeat (scripts/heartbeat.py): each day and machine once,
+    only lines of the form, and nothing that stands changes."""
+    try:
+        import run_lines
+        there = ""
+        with contextlib.suppress(FileNotFoundError), open(path, encoding="utf-8") as fh:
+            there = fh.read()
+        text, new, _ = run_lines.added(there, "\n".join(sorted(lines)), each_run=True)
+        if new:
+            os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+            with open(f"{path}.part", "w", encoding="utf-8") as fh:
+                fh.write(text)
+            os.replace(f"{path}.part", path)
+    except (OSError, ValueError):       # the sheet's lines are what this program is for; the next morning brings these again
+        pass
 
 
 # ---------------------------------------------------------------- what is said
@@ -550,7 +570,8 @@ def ask(now, probes, sheets, older=()):
     if given is None and not os.path.exists(os.path.join(ROOT, *OWN_SWITCH)):
         return lambda: ([], [])
     command = [sys.executable, os.path.abspath(__file__), "--json", "--now", f"{now:%Y-%m-%d %H:%M:%S}", "--sheets", sheets]
-    command += ["--folder", given["cloud_bucket"]] if given is not None else []
+    command += (["--folder", given["cloud_bucket"]] if given is not None else
+                ["--lines", os.path.join(ROOT, "logs", "dashboard-job", "runs-cloud-week.tsv")])
     command += ["--timer"] if probes.agent(TIMER) else []
     command += ["--older", f"{max(older):%Y-%m-%d %H:%M}"] if older else []
     try:
@@ -603,6 +624,7 @@ def main(argv=None):
     ap.add_argument("--fetch", metavar="DIR", help="copy the state and the results of every run into this folder, and say nothing else")
     ap.add_argument("--now", metavar="'YYYY-MM-DD HH:MM:SS'", help="as of this time")
     ap.add_argument("--sheets", help="the folder of the earlier sheets: a text that one of them holds is not told again")
+    ap.add_argument("--lines", metavar="FILE", help="add the line of each run to this file")
     ap.add_argument("--timer", action="store_true", help="this computer's own timer starts the week")
     ap.add_argument("--older", metavar="'YYYY-MM-DD HH:MM'", help="when the dashboard job's own run on rented phones began last")
     ap.add_argument("--seconds", type=float, default=ASK_S, help="ask for so long at most (default: %(default)s)")
@@ -642,6 +664,8 @@ def main(argv=None):
     with LOCK:
         OVER.set()
         end(*CHILDREN)
+    if args.lines and known.get("lines"):
+        keep_lines(args.lines, known["lines"])
     older = datetime.datetime.strptime(args.older, "%Y-%m-%d %H:%M").timestamp() if args.older else None
     lines, findings = say(known, now, s, args.timer, told_in(args.sheets, now), older)
     if args.json:

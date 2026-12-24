@@ -1,11 +1,13 @@
 """Exercise phone host admission without a quiet-window service or a phone."""
 
 import argparse
+import contextlib
 import datetime
 import io
 import json
 import os
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import time
@@ -305,6 +307,89 @@ class PhoneHostGateTest(unittest.TestCase):
         self.assertTrue(ran.is_file())
         self.assertNotIn("--max-wait", json.loads(self.events.read_text())["argv"])
         self.assertEqual(sum(call.args[0].startswith("WARN phone host post-sitting") for call in log.call_args_list), 1)
+
+    def test_a_machine_of_its_own_waits_like_a_phone(self):
+        """Its engines run elsewhere, but the summary and the post run on this Mac, beside whatever is timed here."""
+        args = argparse.Namespace(dry_run=False)
+        with patch.dict(os.environ, {"BENCH_QUIET_TOOLS": str(self.tool.parent)}):
+            for platform in ("android", "iphone", *dashboard_job.HOST_RUNNERS):
+                with self.subTest(platform=platform):
+                    settings = dashboard_job.phone_gate_env({"platform": platform}, args, after_release=True)
+                    self.assertEqual(settings[gate.WAIT_TOOL], str(self.tool))
+            self.assertEqual(dashboard_job.phone_gate_env({"platform": "mac"}, args, after_release=True), {})
+            self.assertEqual(dashboard_job.phone_gate_env({"platform": "windows"}, argparse.Namespace(dry_run=True)), {})
+
+    @staticmethod
+    def nothing(module):
+        raise module.End(0, "nothing pending this week")
+
+    def repository(self, root, folder):
+        (Path(root) / folder).mkdir(parents=True)
+        for words in (["init", "-q"], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "t"]):
+            subprocess.run(["git", "-C", root, *words], check=True)
+
+    def test_a_noted_list_is_its_own_firings(self):
+        """A list is noted before its folder is in place, and while that firing lives no other one takes the note up."""
+        job, asks = dashboard_job, ("import sys; sys.path.insert(0, sys.argv[1]); import dashboard_job as job; job.LOG_DIR = sys.argv[2]; "
+                                    "print('mine' if job._try_lock('.post.lock.pc') is None else 'another one is at it')")
+        with tempfile.TemporaryDirectory() as logs, tempfile.TemporaryDirectory() as root, patch.multiple(
+                job, ROOT=root, LOG_DIR=logs, _LOG=None, _LOCKS={}, NO_POST=False):
+            other = lambda: subprocess.run([sys.executable, "-B", "-c", asks, str(Path(__file__).parent), logs], capture_output=True, text=True).stdout.strip()
+            noted = lambda: [(o["dirs"], o["extra"], o["tries"]) for o in json.loads((Path(logs) / "pc-post.json").read_text())]
+            job.note_posts("pc", [([], ["--x"])])
+            self.assertEqual((os.listdir(logs), other()), ([], "mine"))      # nothing to post: no note, no lock
+            job.note_posts("pc", [(["results/raw/a"], ("--x",))])
+            self.assertEqual((noted(), other()), ([(["results/raw/a"], ["--x"], 0)], "another one is at it"))
+            self.repository(root, "results/raw/a")
+            job.note_posts("pc", [(["results/raw/b"], [])])
+            self.assertEqual([dirs for dirs, _, _ in noted()], [["results/raw/a"], ["results/raw/b"]])     # an earlier list's stays
+            job.note_posts("pc", [(["results/raw/b"], [])], instead_of=["results/raw/a", "results/raw/b"])
+            self.assertEqual([dirs for dirs, _, _ in noted()], [["results/raw/b"]])      # of a sitting: a part's goes
+            job._unlock(".post.lock.pc")
+            self.assertEqual(other(), "mine")        # as when that firing has ended, however it ended
+            with patch.object(job, "NO_POST", True):
+                job.note_posts("pc", [(["results/raw/c"], [])])
+            self.assertEqual([dirs for dirs, _, _ in noted()], [["results/raw/b"]])
+
+    def test_the_windows_weeks_last_steps_wait(self):
+        import windows_week
+        session = dict(admitted=True, cells_with_records=1, cells_expected=1, repeated_runs=0, gate_deferred=[])
+        asked, want, said = [], {"wait": "{'after_release': True}"}, []
+
+        def stage(step, *, env, logger):
+            asked.append((step, env))
+            return contextlib.nullcontext()
+        with tempfile.TemporaryDirectory() as logs, tempfile.TemporaryDirectory() as root, patch.multiple(
+                dashboard_job, ROOT=root, LOG_DIR=logs, _LOG=None, open_log=lambda *a: None, host_stage=stage, sh=lambda *a, **k: (0, ""), write_session=lambda *a: None,
+                post_args=lambda *a: ["--x"], phone_gate_env=lambda *a, **k: {"wait": str(k)}), \
+                patch.object(dashboard_job, "post_sitting") as post, patch.multiple(
+                windows_week, host_facts=lambda key: {}, give_hold=lambda *a: False), patch.multiple(
+                windows_week.Week, environment=lambda *a: None, attend=lambda *a: "OK", fetch=lambda *a: None,
+                record=lambda *a: session, lines=lambda *a: None):
+            week = windows_week.Week({}, "pc", {"platform": "windows", "display": "a PC"}, argparse.Namespace(device="auto", cells=None, dry_run=False))
+            self.assertEqual(week.close({"id": "w", "runs": [{"campaign": "results/raw/w"}]}, None), 0)
+            self.assertEqual(asked, [("summary rebuild", want)])
+            self.assertEqual((post.call_args.args[1], post.call_args.kwargs), (["results/raw/w"], dict(gate=want)))
+            # a firing that dies while its post waits leaves the post to the next one, which has nothing to run
+            post.reset_mock()
+            post.side_effect = KeyboardInterrupt
+            self.repository(dashboard_job.ROOT, "results/raw/w2")
+            with self.assertRaises(KeyboardInterrupt):
+                week.close({"id": "w", "runs": [{"campaign": "results/raw/w2"}]}, None)
+            post.side_effect = None
+            with patch.object(windows_week.Week, "run", side_effect=lambda: self.nothing(windows_week)), \
+                    patch.object(windows_week.Week, "end", lambda self, why: said.append(why.words) or why.code):
+                for _ in range(4):
+                    windows_week.firing({}, "pc", week.dev, argparse.Namespace(device="auto", cells=None, dry_run=False, no_post=False))
+            self.assertEqual([c.args[1] for c in post.call_args_list], [["results/raw/w2"]] * dashboard_job.POST_TRIES)
+            self.assertIn("the post of results/raw/w2 had not ended, it follows now", said[0])
+            self.assertIn("NOT PUBLIC after 3 posts, a person runs: python3 scripts/dashboard_post.py results/raw/w2", said[-1])
+            post.reset_mock()
+            asked.clear()
+            week.close({"id": "w", "runs": [{"campaign": "results/raw/w"}]}, None)
+            week.rebuild = False    # closed by a process that is no sitting: the post alone writes the summary
+            week.close({"id": "w", "runs": [{"campaign": "results/raw/w"}]}, None)
+            self.assertEqual((len(asked), post.call_count), (1, 2))
 
     def test_android_model_download_hash_and_push_are_marked_separately(self):
         android = Path(__file__).resolve().parents[1] / "android" / "bench"

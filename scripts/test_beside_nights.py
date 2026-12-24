@@ -53,7 +53,7 @@ class Bench(unittest.TestCase):
         sha = {n: bench.hashlib.sha256(b).hexdigest() for n, b in self.files.items()}
         self.pins = {"litert-lm": {NEW: {"litert_lm_main_sha256": sha["litert_lm_main"], "so_files": {"libdawn.so": sha["libdawn.so"]},
                                          "litert_lm_advanced_main_sha256": sha["litert_lm_advanced_main"]}},
-                     "llama.cpp": {}, "executorch": {}}
+                     "llama.cpp": {}, "executorch": {}, "android_pins": {"litert-lm": "v9.9.8"}}
         for name, what in (("load_pins", lambda serial=None: self.pins), ("ANDROID_BIN_DIR", self.bins)):
             patched = mock.patch.object(nb.rc, name, what)
             patched.start()
@@ -92,7 +92,8 @@ class Bench(unittest.TestCase):
                                           "CAMPAIGN": f"{camp}-android", "BENCH_TEST_LOCK_DIR": self.nb.base,
                                           "BENCH_LOCK_DIR": self.nb.base}), mock.patch.multiple(
                 rc, SERIAL="FAKESELF", COOLDOWN=0, GATE_COOLDOWN=0, GUARD=None, LAUNCH_WALL={}, wait_nominal=phone.nominal), \
-                mock.patch.object(rc.time, "sleep", lambda s: None), mock.patch.object(rc.subprocess, "call", launch), \
+                mock.patch.object(rc.time, "sleep", lambda s: None), mock.patch.object(rc.time, "time", phone.time), \
+                mock.patch.object(rc.subprocess, "call", launch), \
                 mock.patch.object(sys, "argv", ["run_campaign.py", cells]), contextlib.redirect_stdout(io.StringIO()):
             os.environ.pop("ROUNDS", None)
             try:
@@ -139,6 +140,13 @@ class Nights(Bench):
         self.assertEqual(self.night(), (dj.EXIT_OK, "ok"))
         self.assertEqual({name: order for name, order, _ in self.runs}, self.WHOLE)
         self.assertEqual([word for *_, word in self.runs], [None] * 3)
+
+    def test_what_goes_first_on_a_phone_without_room_for_its_week(self):
+        """There a list that owes the release its numbers does not change the night's order, and one that waited does."""
+        for turn, order in ((dj.ReleaseTurn([self.b], [NEW]), ["a", "b", "x"]), (dj.ReleaseTurn([self.x], (), (self.x, 20), [self.x]), ["x", "a", "b"])):
+            self.new_phone()
+            self.night(release_first=lambda *a, turn=turn, **k: turn, beside_space=lambda *a: (False, {}, {}))
+            self.assertEqual([name for name, *_ in self.runs], order)
 
     def test_two_nights_then_not_again_then_a_try_by_hand(self):
         self.does = {f"{m}'": ["crash"] for m in ("a1", "a2", "b1")}
@@ -200,7 +208,7 @@ class Nights(Bench):
         self.does = {"a1'": ["ok", "hang"]}
         said = self.night()
         self.assert_pinned_whole()
-        self.assertEqual(said, (dj.EXIT_OK, f"ok; beside {NEW}: 0 of 4 lines, hung (cut after 1320 s), left out for the rest of the sitting; "
+        self.assertEqual(said, (dj.EXIT_OK, f"ok; beside {NEW}: 0 of 4 lines, hung (limit 1320 s), left out for the rest of the sitting; "
                                 f"beside {NEW}: 0 of 1 lines, hung, left out since 2099-01-05"))
 
     def test_a_well_night_begins_the_count_anew(self):
@@ -269,7 +277,43 @@ class Nights(Bench):
             took[gb] = (self.runs[0][1], reason)
         self.assertEqual(took[9.0], (self.WHOLE["b"], "ok"))
         self.assertEqual(took[3.2], (self.PINNED["b"], f"ok; beside {NEW}: 0 of 1 lines, no room on the phone for the weight caches "
-                                                       "of its lines, left out of this run"))
+                                                       "of its lines (0.8 GB too little), left out of this run"))
+
+    def test_a_line_that_comes_back_before_launch_needs_room_for_its_cache(self):
+        self.nb.dev.update(split=[{"cells": self.b, "min_free_gb": 4}], extra_cells=[])
+        self.nb.schedule["cells"] = self.b
+        phone = self.new_phone(models=False)
+        self.nb.stage(self.b)
+        phone.gb = 3.2 + sum(f[0] for f in phone.files.values()) / 1e9
+
+        def turns(schedule, key, dev, args, info, *a, **k):
+            info["beside_rest"] = {} if k.get("ran") is not None else {self.b: {f"litert-lm/{NEW}": bg.NO_WEEK}}
+        _, reason = self.night(beside_rotation=turns)
+        self.assertEqual(self.runs[0][1], self.PINNED["b"])
+        self.assertIn("no room on the phone for the weight caches", reason)
+
+    def test_too_little_room_for_the_pinned_rows_too(self):
+        """The run does not start. The reason has the room that the pinned rows need, and nothing of the newer release."""
+        self.nb.dev.update(split=[{"cells": self.b, "min_free_gb": 4}], extra_cells=[])
+        self.nb.schedule["cells"] = self.b
+        phone = self.new_phone(models=False)
+        self.nb.stage(self.b)
+        phone.gb = 0.5 + sum(f[0] for f in phone.files.values()) / 1e9
+        with self.assertRaises(dj.FloorShort) as said:
+            self.night()
+        self.assertEqual(self.runs, [])
+        self.assertIn("b: free 0.6 GB, it needs 2.0 GB (4 GB less 2.0 on the phone", str(said.exception))
+        self.assertNotIn(NEW, str(said.exception))
+
+    def test_the_room_that_was_missing(self):
+        for gb, said in ((0.9, "0.9"), (0.91, "1.0"), (0.01, "0.1"), (12.0, "12.0"), (0.1 + 0.2, "0.3")):
+            self.assertEqual(dj.gb_short(gb), said)
+        cell = {"runtime": "litert-lm", "model_id": "m/x", "task": "short-chat", "opts": {"beside": NEW, "engine-build": NEW}}
+        lines = []
+        guard =bg.Guard([cell], lines.append, lambda c: "litert-lm-cpu", lambda c: "x",
+                         json.dumps({f"litert-lm/{NEW}": {"cause": "no-room", "short": "0.9"}}))
+        self.assertTrue(guard.out(cell))
+        self.assertEqual([bg.read_line(ln)["short"] for ln in lines], ["0.9"])
 
     def test_no_night_is_long_enough_with_its_lines(self):
         # a: 12 pinned launches of 20 minutes are 4 hours, 24 are 8, a night has less than 5 after its anchors; b has the time for its twin
@@ -285,6 +329,35 @@ class Nights(Bench):
         self.nb.lengths.update(launches={f"litert-lm/cpu m/{m} {t}|1": [2500.0] for m in ("a1", "a2") for t in ("short-chat", LONG)})
         self.assertIn("a: too long for a night (~19h27m, ", self.night(day=2)[1], "24 launches, and one for each of the twins' caches")
         self.assertEqual([name for name, *_ in self.runs], ["b", "x"])
+
+    def test_a_list_that_was_ended_with_its_lines_runs_without_them(self):
+        key, lists = f"matrix|{self.b}", lambda: [(name, order) for name, order, _ in self.runs]
+        a, b, x = ("a", self.WHOLE["a"]), ("b", self.PINNED["b"]), ("x", self.PINNED["x"])
+        for day, stopped in enumerate((1, 2)):
+            self.nb.lengths.update(stopped={key: stopped}, stopped_alone={key: 0})
+            code, reason = self.night(day=day)
+            self.assertEqual((code, lists()), (dj.EXIT_OK, [a, b, x]))
+            self.assertIn(f"beside {NEW}: 0 of 1 lines, no night is long enough for the list with its lines", reason)
+        # ended without them too: they stay out, and it starts once more, as the first list of its night
+        self.nb.lengths.update(stopped={key: 3}, stopped_alone={key: 1})
+        self.assertEqual((self.night(day=2)[0], lists()), (dj.EXIT_OK, [b, a, x]))
+        # twice: it waits for a person
+        self.nb.lengths.update(stopped={key: 4}, stopped_alone={key: 2})
+        for whole, said in (((), "no whole run of it is on record"), ((3600.0,), r"its last whole run took ~\S+")):
+            self.nb.lengths["rounds"] = {key: list(whole)} if whole else {}
+            reason = self.night(day=3)[1]
+            self.assertEqual(lists(), [a, x])
+            self.assertRegex(reason, rf"b: too long for a night \(its time limit ended it, {said}\): it waits, the next step is to split the list")
+
+    def test_a_list_that_was_ended_tonight_waits_for_the_next_night(self):
+        """The phones fire twice a night, and an end by 07:58 would be a second one for a list that never had a whole night again."""
+        key, lists = f"matrix|{self.b}", lambda: [name for name, *_ in self.runs]
+        self.nb.lengths.update(stopped={key: 1}, stopped_alone={key: 1}, ended={key: "2099-01-05"})
+        code, reason = self.night(hour=5.5)
+        self.assertEqual((code, lists()), (dj.EXIT_OK, ["a", "x"]), "a has the time when the newer release's lines give way")
+        self.assertIn("b: too long last time (its time limit ended it, no whole run of it is on record): once more as the first list of a night", reason)
+        self.assertNotIn("twice running", reason)
+        self.assertEqual((self.night(day=1)[0], lists()), (dj.EXIT_OK, ["b", "a", "x"]))
 
     def test_a_run_has_the_time_its_lines_need(self):
         # a: 12 pinned launches of 10 minutes, 12 of their twins and one for each of the four caches that the twins build in every
@@ -514,7 +587,7 @@ class Nights(Bench):
             self.assertIn(f"; a: {said}; no run after it", reason)
             raw = os.path.join(self.nb.base, "results", "raw")
             sessions = [json.load(open(os.path.join(raw, d, "SESSION.json"))) for d in os.listdir(raw)]
-            newest = max((s for s in sessions if s["cells"] == self.a), key=lambda s: s["started"])
+            newest = max((s for s in sessions if os.path.basename(s["cells"]) == os.path.basename(self.a)), key=lambda s: s["started"])
             self.assertEqual((newest["verdict"], newest["device_lost"]), ("DEVICE", [said]))
         word = ""
         with mock.patch.object(self, "matrix", run):
@@ -544,8 +617,7 @@ class Nights(Bench):
         with mock.patch.object(dj, "ROOT", self.nb.base):
             got = {os.path.basename(k): v.get("releases") for k, v in dj.load_session_gate().items()}
         self.assertEqual({k: v for k, v in got.items() if v}, {
-            **{c: [NEW] for c in bg.CAUSES if c not in ("budget-spent", "not-on-the-phone", "no-room", "no-pinned-row", "old-settings")},
-            "records": ["v9.9.8", NEW]})
+            **{c: [NEW] for c in bg.CAUSES if c not in (*bg.NO_TRY, "old-settings")}, "records": ["v9.9.8", NEW]})
 
     def test_a_timeout_names_the_engine_that_ran(self):
         path = os.path.join(self.nb.base, "job.log")
@@ -571,6 +643,113 @@ class Nights(Bench):
         self.assertEqual(dj.last_launch(None), "")
 
 
+class Turns(Bench):
+    """A week without the hours for every line of the newer release (scripts/beside_turns.py). A launch takes 300 s here: list a
+    3,630 s and 4,800 s more with its lines, b 930 s and 1,200 s more, x 930 s."""
+
+    def short(self, seconds):
+        """The phone goes back so early that a night has `seconds` for its lists."""
+        with self.nb.on(MONDAY):
+            args = argparse.Namespace(cells=None, one_part=True, week_left=None, part_entry=None, skip_tonight=set())
+            s = dj.planned_sitting(self.nb.schedule, "nb", self.nb.dev, args, {"window_halves": True}, send=False)
+            anchor = s.start_length(s.stages[0])
+        self.nb.dev["release_by"] = f"{MONDAY + datetime.timedelta(seconds=anchor + seconds):%H:%M}"
+        return anchor
+
+    def test_the_evening_keeps_the_copies_in_the_order_the_nights_use(self):
+        """Only a fits on Monday. When x cannot come first for a release, its copy goes before Tuesday's b."""
+        self.short(4200)
+        with open(self.x, "a") as fh:
+            fh.write(self.row("x1", beside=NEW))
+        phone = self.new_phone(gb=10.9, models=False)
+        self.nb.stage(self.b, self.x)
+        _, sent, _ = self.nb.evening(MONDAY - datetime.timedelta(hours=5), release_first=lambda *a, **k: dj.ReleaseTurn([self.x], [NEW]))
+        self.assertEqual([name for name, _ in sent], Evenings.A)
+        self.assertEqual(phone.removed, Evenings.X)
+
+    def test_one_build_fits_beside_the_pinned_lists(self):
+        """b has two builds of one release. There is time for one of them before x."""
+        with open(self.b, "a") as fh:
+            for tag in (None, NEW):
+                fh.write(self.row("b1", beside=tag).replace("backend=cpu", "backend=gpu").replace(f"engine-build={NEW}", f"engine-build={NEW}-pregpu"))
+        anchor = self.short(4700)
+        info = {"window_halves": True, "beside_space": (False, {}, {})}
+        args = argparse.Namespace(cells=None, one_part=True, week_left=None, part_entry=None, skip_tonight={self.a})
+        with self.nb.on(MONDAY):
+            dj.planned_sitting(self.nb.schedule, "nb", self.nb.dev, args, info, MONDAY + datetime.timedelta(seconds=anchor + 4700), send=False)
+        self.assertEqual(info["beside_rest"], {self.b: {f"litert-lm/{NEW}-pregpu": bg.NO_WEEK}})
+
+    def orders(self):
+        return {name: order for name, order, _ in self.runs}
+
+    def test_the_lines_give_way_and_come_first_in_the_next_week(self):
+        self.short(9000)
+        code, reason = self.night(day=6)        # the week's last night: a, b and x fit with b's lines, not with a's
+        self.assertEqual(self.orders(), {"a": self.PINNED["a"], "b": self.WHOLE["b"], "x": self.WHOLE["x"]})
+        self.assertEqual((code, reason), (dj.EXIT_OK, f"ok; beside {NEW}: 0 of 4 lines, the nights left of the week hold fewer lists "
+                                          "with its lines, left out of this run"))
+        # a new week has the hours. a never had its lines, so it goes first; then nobody waits for a turn, and b has them again
+        self.assertEqual(self.night(day=7), (dj.EXIT_OK, "ok"))
+        self.assertEqual([name for name, *_ in self.runs][0], "a")
+        self.assertEqual(self.orders(), self.WHOLE)
+
+    def test_a_line_counts_as_measured_in_whichever_list(self):
+        day = os.path.join(self.nb.base, "matrices", "day.cells")
+        a = [self.row(m, t, NEW) for m in ("a1", "a2") for t in ("short-chat", LONG)]
+        os.makedirs(os.path.dirname(day), exist_ok=True)
+        for lines, want in ((a[:1], {self.a: 0, self.b: 0}), ([self.row("b1", beside=NEW)], {self.a: 0, self.b: 1}), (a, {self.a: 1, self.b: 0})):
+            with open(day, "w") as fh:
+                fh.write("".join(lines))
+            for releases, n in (([NEW], 1), ([], 0)):
+                with mock.patch.multiple(dj, device_sessions=lambda *a, **k: {"nb": [(MONDAY, "c")]}, load_session_cells=lambda: {"c": day},
+                                         load_session_gate=lambda: {"c": {"releases": releases}}, load_rows=lambda: [], load_admission=lambda: {}):
+                    self.assertEqual(dj.beside_turns_had(self.nb.schedule, "nb", self.nb.dev),
+                                     {f: {NEW: had * n} for f, had in want.items()})
+
+    def test_a_list_passed_over_this_night_keeps_its_turn(self):
+        self.new_phone(models=False)
+        self.nb.stage(self.nb.anchors, self.b, self.x)
+        had, asked, week = {self.a: {NEW: 0}, self.b: {NEW: 1}}, [], dj.beside_turns.week
+
+        def settle(first, usual, length, nights):
+            asked.append(({f for f, _ in first}, nights.here, {f: length(f, frozenset()) for f, _ in first}))
+            return week(first, usual, length, nights)
+        with mock.patch.object(dj, "beside_turns_had", lambda *a: had), mock.patch.object(dj.beside_turns, "week", settle):
+            self.night()
+        self.assertEqual(self.orders(), {"b": self.PINNED["b"], "x": self.WHOLE["x"]})      # b had its lines, a waits for a night with its files
+        lists, here, needs = asked[-1]
+        self.assertIn(self.a, lists)
+        self.assertNotIn(self.a, here)
+        self.assertEqual(needs[self.a], asked[0][2][self.a], "it takes the time that it had before it was passed over")
+
+    def test_an_error_in_the_turns_costs_no_list_its_night(self):
+        with mock.patch.object(dj.beside_turns, "week", side_effect=ValueError("a made-up error")):
+            self.assertEqual(self.night(), (dj.EXIT_OK, "ok"))
+        self.assertEqual(self.orders(), self.WHOLE)
+        self.assertIn("WARN the turns of the lines beside were not settled: ValueError: a made-up error", self.nb.said.getvalue())
+
+    def test_the_wait_for_the_phone_counts_the_pinned_rows(self):
+        with self.nb.on(MONDAY):
+            args = argparse.Namespace(cells=None, one_part=True, week_left=None, part_entry=None, skip_tonight=set())
+            deadline, got = MONDAY + datetime.timedelta(hours=6), []
+            s = dj.planned_sitting(self.nb.schedule, "nb", self.nb.dev, args, {"window_halves": True}, send=False)
+            for gone in ((self.b, self.x), (self.x,)):      # a alone; then until b, the shorter one, still ends in time
+                args.skip_tonight = set(gone)
+                until, _, _, tag = dj.line_room(self.nb.schedule, "nb", self.nb.dev, args, deadline, MONDAY)
+                got.append((tag, round((deadline - until).total_seconds() - s.start_length(s.stages[0]) - dj.hold_eta.GATE_RESERVE_S)))
+            pinned = [round(dj.pinned_need(s, f)[1]) for f in (self.a, self.b)]
+        self.assertEqual((got, pinned), ([("a", 3630), ("a", 930)], [3630, 930]))
+
+    def test_the_evening_sends_for_every_list_that_fits_without_the_lines(self):
+        self.put(os.path.join(self.bins, NEW))
+        self.new_phone(models=False)
+        # one anchor phase and the lists a, b and x with a's lines; three sittings of their own have room for them only without
+        anchor = self.short(9500)
+        self.nb.dev["release_by"] = f"{MONDAY + datetime.timedelta(seconds=3 * anchor + 5490 + 3 * dj.hold_eta.GATE_RESERVE_S + 60):%H:%M}"
+        _, _, log = Evenings.evening(self, MONDAY - datetime.timedelta(hours=5))
+        self.assertIn("expected tonight from 02:00: a, b, x;", log)
+
+
 class Evenings(Bench):
     """The evening step sends the newer release's build, after its list's own files; without it the list still gets its evening."""
     NOW = MONDAY - datetime.timedelta(hours=5)
@@ -588,6 +767,19 @@ class Evenings(Bench):
         self.assertTrue(all(r["verdict"] == "EVENING" and r["exit"] == 0 for r in self.nb.ledger), self.nb.ledger)
         self.code = code
         return order, [r["reason"] for r in self.nb.ledger], self.nb.said.getvalue()
+
+    def test_a_plan_without_one_measured_launch_says_so_first(self):
+        words = "nb: no launch of this phone on record: the lengths are guesses, 300 s a launch and more where it rests longer"
+        self.new_phone()
+        log = self.evening()[2]
+        self.assertIn(words, log)
+        self.assertLess(log.index(words), log.index("expected tonight from 02:00: "))
+        self.assertEqual(log.count("no launch of this phone on record"), 1)
+        # an older log gives a list its own length and no launch
+        a_list = f"matrix|{os.path.relpath(self.a, self.nb.base)}"
+        for table, there in (("launches", {"litert-lm/cpu m/x1 short-chat|1": [200.0]}), ("rounds", {a_list: [900.0]})):
+            with self.subTest(table), mock.patch.dict(self.nb.lengths, {table: there}):
+                self.assertNotIn("no launch of this phone on record", self.evening()[2])
 
     def test_it_goes_after_its_lists_own_files(self):
         self.put(os.path.join(self.bins, NEW))
@@ -648,7 +840,187 @@ class Evenings(Bench):
         self.new_phone(build=False, models=False, gb=28.0)
         sent, said, _ = self.evening()
         self.assertEqual(sent[:2], self.A)
-        self.words(said, "no room for it and its weight caches in a, b; ")
+        self.assertRegex(said[0], r"no room for it and its weight caches \(\d+\.\d GB too little\) in a\b")
+        self.words(said, " in b; ")
+
+    def test_its_caches_take_no_room_from_the_next_list(self):
+        """They leave the phone when their list ends (drop_beside_caches): the lists after it are sent as if there were none."""
+        self.put(os.path.join(self.bins, NEW))
+        self.nb.dev["free_floor_gib"] = 15
+        got = {}
+        for gb in (32.0, 200.0):
+            self.new_phone(build=False, models=False, gb=gb)
+            got[gb] = [name for name in self.evening()[0] if name != self.BUILD]
+        self.assertEqual(got[32.0], got[200.0])
+        self.assertEqual(dj.builds_that_go(self.nb.schedule, self.nb.dev, self.a), {f"litert-lm/{NEW}"})
+
+    def test_one_that_follows_another_waits_for_a_list_that_can_run(self):
+        """x had no session for weeks, and the release before had its first numbers of a two weeks ago and of b last week: x has this night. Where x
+        could not run, for want of room or of its file, the release has it, and the night reads what the evening found."""
+        for f in (self.a, self.b):
+            with open(f) as fh:
+                rows = fh.read()
+            with open(f, "w") as fh:
+                fh.write(f"# beside twins (2099-01-04): each line with beside={NEW} runs the {NEW} release in the same set of runs as the pinned line\n{rows}")
+        camps = {"cx": (D(2098, 12, 10, 3), self.x, {}), "ca": (D(2098, 12, 20, 3), self.a, {"releases": ["v9.9.8"]}),
+                 "cb": (D(2098, 12, 29, 3), self.b, {"releases": ["v9.9.8"]})}
+        past = {"device_sessions": lambda *a: {"nb": sorted(((t.astimezone(), c) for c, (t, *_) in camps.items()), reverse=True)},
+                "load_session_cells": lambda: {c: f for c, (_, f, _) in camps.items()}, "load_session_gate": lambda: {c: g for c, (*_, g) in camps.items()},
+                "device_key_of": lambda dev: "nb"}
+        hub, words = dict(self.nb.hub), "the new release's first night is tomorrow: x had waited 26 days"
+        for way, first, due in (("it can", self.x, []), ("no room", self.a, [NEW]), ("no file", self.a, [NEW])):
+            with self.subTest(way):
+                self.nb.hub = dict(hub)
+                if way == "no room":
+                    self.nb.hub["m/x1", "x1.litertlm"] = self.nb.blob("big", 300)
+                elif way == "no file":
+                    del self.nb.hub["m/x1", "x1.litertlm"]
+                self.new_phone(models=False)
+                _, sent, _ = self.nb.evening(self.NOW, android_side_builds_missing=REAL_MISSING, **past)
+                self.assertEqual(sent[0][0], self.X[0] if way == "it can" else self.A[0])
+                log = self.nb.said.getvalue()
+                self.assertEqual((words in log, "no newer release waits for x: not to be run tonight" in log), (way == "it can", way != "it can"))
+                with self.nb.on(MONDAY, **past):
+                    self.assertEqual(dj.night_list("nb").get("cannot"), None if way == "it can" else [self.x])
+                    turn = dj.release_turn(self.nb.schedule, "nb", self.nb.dev, MONDAY.astimezone())
+                    left = dj.sitting_left(self.nb.schedule, "nb", self.nb.dev, argparse.Namespace(cells=None))
+                self.assertEqual((left["first"][0], list(turn.due), dj.moved_words(self.nb.dev, left)), (first, due, words if way == "it can" else ""))
+
+    def with_cache(self):
+        phone = self.new_phone(gb=8.6, models=False)
+        self.nb.stage(self.a, self.x)
+        cache = f"{self.B[0]}_1_2.xnnpack_cache"
+        phone.files[f"{rc.ENGINES_DIR}/{NEW}/models/{cache}"] = (1024, 1, "0")
+        return phone, cache
+
+    def test_only_a_release_cache_goes_first(self):
+        """A gap has no claim on the cache. A weekly list can ask once, unless a weekly row uses the same cache."""
+        _, cache = self.with_cache()
+
+        def asks(kind, roomed=()):
+            runs = [(dj.Part(self.a, 8.0, "a", kind), 0.0)]
+            send = dj.evening_next(self.nb.schedule, "nb", self.nb.dev, runs, (set(), [self.a, self.x]), dj.NightBuilds(False, MONDAY),
+                                   dj.PhoneNow(self.nb.dev), MONDAY, MONDAY, roomed=roomed)[0]
+            return send.drops if send else []
+
+        with self.nb.on(self.NOW):
+            self.assertEqual(asks(dj.GAP), [])
+            self.assertEqual(asks(dj.HALF), [f"{cache}@{NEW}"])
+            self.assertEqual(asks(dj.HALF, {("a", (f"{cache}@{NEW}",))}), self.X)
+            with open(self.b, "a") as fh:
+                fh.write(self.row("b1").strip() + f" engine-build={NEW}\n")
+            self.assertEqual(asks(dj.HALF), self.X)
+
+    def test_a_cache_alone_cannot_make_room_for_the_list(self):
+        """The copies of a are all there. After the cache of b has gone, x must still go for a."""
+        phone, cache = self.with_cache()
+        self.nb.evening(self.NOW, plan=[dj.Part(self.a, 8.0, "a", dj.HALF)])
+        self.assertEqual(phone.removed, [f"{cache}@{NEW}", *self.X])
+
+    def test_a_folder_has_to_be_known_and_readable(self):
+        """No hash before the hold. A failed check stands for the evening, and a dry run can only count a folder once."""
+        with self.nb.on(self.NOW):
+            builds = dj.NightBuilds(False, MONDAY)
+
+            def space(mine=False):
+                return builds.release_space(self.nb.schedule, self.nb.dev, [], dj.PhoneNow(self.nb.dev, mine=mine), 1e-6)
+
+            name = f"litert-lm/{NEW}"
+            with mock.patch.dict(self.pins["litert-lm"], clear=True), mock.patch.object(dj, "sh", return_value=(0, "")) as shell:
+                self.assertIsNone(space())
+                shell.assert_not_called()
+            with mock.patch.object(dj, "sh", return_value=(0, "1 file")):
+                self.assertIsNone(space())
+            with mock.patch.object(dj, "sh", return_value=(1, "1 file\n" * len(self.files))):
+                self.assertIsNone(space())
+            read = self.nb.phone.sh
+
+            def failed(cmd, **kwargs):
+                code, text = read(cmd, **kwargs)
+                return (1 if "sha256sum" in cmd[-1] else code), text
+            with mock.patch.object(dj, "sh", failed):
+                self.assertIsNone(space(True))
+            builds.kept.clear()
+            self.put(os.path.join(self.nb.phone.dir, "engines", NEW), **{"libdawn.so": b"changed"})
+            self.assertTrue(space())
+            self.assertIsNone(space(True))
+            self.assertIsNone(space())
+            builds.kept.clear()
+            builds.out[name] = "gone"
+            self.assertIsNone(space())
+
+    def test_only_a_release_makes_room_for_the_list(self):
+        """One KiB short for a. A weight cache goes before the build, and the build before a loses its night."""
+        cache = f"{rc.ENGINES_DIR}/{NEW}/models/{self.B[0]}_1_2.xnnpack_cache"
+        for what in ("cache", "folder", "dry", "changed", "too little", "pin", "gap", "repeat", "spread", "shared"):
+            with self.subTest(what):
+                phone = self.new_phone(models=False)
+                if what == "cache":
+                    phone.files[cache] = (1024, 1, "0")
+                if what == "changed":
+                    self.put(os.path.join(phone.dir, "engines", NEW), **{"libdawn.so": b"changed"})
+                with open(self.x, "w") as fh:
+                    fh.write(self.row("x1").strip() + (f" engine-build={NEW}" if what == "shared" else "") + "\n")
+                    if what == "spread":
+                        fh.write("# only for the spread: one version twice\n" + self.row("x1", beside=NEW))
+                plan = [dj.Part(self.a, 8.0, "a", dj.GAP if what == "gap" else dj.HALF)]
+                if what == "repeat":
+                    plan.append(dj.Part(self.b, 0.0, "b", dj.REPEAT))
+
+                def free(serial):
+                    return (7.0 if what == "too little" else 7.999999) + 1e-6 * (not phone.has(NEW) or what == "cache" and cache not in phone.files)
+
+                with mock.patch.object(dj, "android_free_gb", free), mock.patch.dict(self.pins["android_pins"], {"litert-lm": NEW} if what == "pin" else {}):
+                    _, sent, _ = self.nb.evening(self.NOW, plan=plan, dry=what == "dry", android_side_builds_missing=REAL_MISSING)
+                self.assertEqual([name for name, _ in sent if name in self.A], self.A if what in ("cache", "folder") else [])
+                self.assertEqual(bool(phone.has(NEW)), what != "folder")
+                if what == "dry":
+                    self.assertIn("would send m_a1_a1.litertlm", self.nb.said.getvalue())
+
+    def test_it_gives_up_its_room_for_a_list_after_it(self):
+        """a and b have room for the newer release's files and caches, and x behind them has none beside those: x gets its own."""
+        self.put(os.path.join(self.bins, NEW))
+        self.nb.dev["free_floor_gib"] = 15
+        phone = self.new_phone(build=False, models=False, gb=38.0)
+        with mock.patch.object(dj, "builds_that_go", lambda *a: set()):     # caches that leave with their run are in no list's way
+            sent, said, log = self.evening()
+        self.assertEqual(sent, [*self.A, self.BUILD, *self.B, *self.X])
+        self.assertEqual(phone.has(NEW), self.files)
+        self.words(said, "no room for x beside it and its weight caches in b; ")
+        self.assertIn("expected tonight from 02:00: a, b, x;", log)
+
+    def test_a_first_night_and_a_repeat_keep_their_lines_and_take_none(self):
+        """x behind a has no room beside the newer release's files and caches. A list of the week gives them up for x. The list of a first
+        night is nothing without them: it keeps them, and x waits. A repeat or a first night without room takes them from no list."""
+        self.put(os.path.join(self.bins, NEW))
+        self.nb.dev["free_floor_gib"] = 15
+        real = dj.part_takes
+
+        def takes(schedule, dev, p, *a, **k):
+            first, adds, figures = real(schedule, dev, p, *a, **k)
+            return first, adds + (4.0 if p.cells == self.x else 0.0), figures
+        for first, last, gives in ((dj.HALF, dj.HALF, True), (dj.FIRST, dj.HALF, False), (dj.HALF, dj.REPEAT, False), (dj.HALF, dj.FIRST, False)):
+            with self.subTest(first=first, last=last):
+                self.new_phone(build=False, models=False, gb=38.0)
+                with mock.patch.multiple(dj, builds_that_go=lambda *a: set(), part_takes=takes):     # caches that leave with their run are in no way
+                    sent, _, log = self.evening(plan=[dj.Part(self.a, 0.0, "a", first), dj.Part(self.x, 0.0, "x", last)])
+                self.assertEqual(sent, [*self.A, self.BUILD, *(self.X if gives else [])])
+                self.assertEqual("x: not sent ahead: free " in log, not gives, log)
+
+    def test_it_keeps_its_lines_when_the_list_after_it_has_no_room_without_them_either(self):
+        self.put(os.path.join(self.bins, NEW))
+        self.nb.dev["free_floor_gib"] = 15
+        self.new_phone(build=False, models=False, gb=38.0)
+        real = dj.part_takes
+
+        def takes(schedule, dev, p, *a, **k):
+            first, adds, figures = real(schedule, dev, p, *a, **k)
+            return first, adds + (40.0 if p.cells == self.x else 0.0), figures
+        self.nb.ledger.clear()
+        with mock.patch.object(dj, "part_takes", takes):
+            self.nb.evening(self.NOW, android_side_builds_missing=REAL_MISSING)
+        said = [r["reason"] for r in self.nb.ledger]
+        self.assertEqual([r.split(":")[1].strip() for r in said], ["no room on the phone for x"], said)     # and nothing of the newer release
 
     def test_the_line_that_gives_it_no_turn(self):
         self.put(os.path.join(self.bins, NEW))

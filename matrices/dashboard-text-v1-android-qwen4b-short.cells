@@ -1,0 +1,16 @@
+# Android part qwen4b-short (Qwen3 4B, short chat) of dashboard-text-v1.cells: the SAME rows, with the session anchor first, for phones that run the set one part
+# after another. The parts are cut by model, so that each of them is well under a night on every phone (docs/dashboard-recurring-job-v1.md).
+# Every engine's row of a model and task stands here: ExecuTorch's CPU row before those of LiteRT-LM and llama.cpp, ONNX Runtime's after them, from
+# dashboard-executorch-v1-android.cells and dashboard-ortgenai-v1-android-ort.cells, as written there. The engines take turns in one
+# sitting, on a phone in one state; where a phone lacks an engine's runner, only that engine's rows are left out.
+#   ./bench matrix matrices/dashboard-text-v1-android-qwen4b-short.cells --platform android
+# The LiteRT-LM GPU rows run the pinned release's GPU side build (engine-build=, as in the parent file).
+# beside twins (2026-12-23): each line with beside=b13642 runs the b13642 release in the same set of runs as the pinned line before it (docs/dashboard-cells-v1.md, "A newer release beside the pinned row"); the pinned line stays on b13368.
+# Pixel 8a: these rows are left out there (exclude-on=, since 2026-10-07; docs/dashboard-cells-v1.md "Per-device exclusion").
+
+android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf
+android executorch own-export/Qwen3-4B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048 short-chat backend=xnnpack local=1 file=Qwen3-4B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte recipe=et1.5.1-xnnpack-8da4w-g128-emb8 cooldown=300 exclude-on=pixel8a:pixel8a-model-over-size-limit
+android litert-lm litert-community/Qwen3-4B short-chat backend=cpu cooldown=300 file=qwen3_4b_mixed_int4.litertlm exclude-on=pixel8a:pixel8a-model-over-size-limit
+android litert-lm litert-community/Qwen3-4B short-chat backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=qwen3_4b_mixed_int4.litertlm exclude-on=pixel8a:pixel8a-model-over-size-limit
+android llama.cpp unsloth/Qwen3-4B-GGUF short-chat cooldown=300 file=Qwen3-4B-Q4_K_M.gguf exclude-on=pixel8a:pixel8a-model-over-size-limit
+android llama.cpp unsloth/Qwen3-4B-GGUF short-chat cooldown=300 file=Qwen3-4B-Q4_K_M.gguf exclude-on=pixel8a:pixel8a-model-over-size-limit engine-build=b13642 beside=b13642

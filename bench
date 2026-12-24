@@ -42,6 +42,7 @@
   ./bench version-trigger scan|run|checks|approve|apply ...
   ./bench night-report [--print-only]       # what the night did, what is left this week, who moves next (docs/morning-check-v1.md)
   ./bench release-road tick|status|drop|retry ...
+  ./bench withdraw <session> --why "..." | --undo   # take a published session out of every table, with the reason; a person only
   ./bench dashboard                         # render DASHBOARD.md (local) from results/summary
   ./bench page    [--results DIR]           # one HTML file: the newest numbers, their history, what changed
   ./bench digest  [--results DIR] [--link URL]   # the same in at most five lines, and changes.json for a program
@@ -325,7 +326,7 @@ def do_ddp(args):
     into = os.path.join(os.environ.get("BENCH_RAW_ROOT") or os.path.join(ROOT, "results", "raw"), campaign)
     before = records(into)
     rc = run(cmd, env={"CAMPAIGN": campaign})
-    if args.dry_run or rc and records(into) == before:      # nothing new for the tables, and the driver's last line says why
+    if args.dry_run or rc == 2 or rc and records(into) == before:      # nothing new for the tables, and the driver's last line says why
         return rc
     return rc | postprocess(quiet=bool(rc))
 
@@ -589,6 +590,10 @@ def main():
         return call([PY, os.path.join(ROOT, "scripts", "switches.py"),
                                 *(a for a in forwarded[1:] if a != "--switches")])
 
+    sub.add_parser("withdraw", help="take a published session out of every table, with the reason, or back")
+    if forwarded[:1] == ["withdraw"]:
+        return call([PY, os.path.join(ROOT, "scripts", "withdraw.py"), *forwarded[1:]])
+
     sub.add_parser("night-report", help="the morning check: the night, the week, and whether a person is needed")
     if forwarded[:1] == ["night-report"]:
         return call([PY, os.path.join(ROOT, "scripts", "night_report_guard.py"), *forwarded[1:]])
@@ -623,6 +628,7 @@ def main():
     dj.add_argument("--no-page-commit", action="store_true", help="scripts/dashboard_job.py --no-page-commit")
     dj.add_argument("--post-page-out", metavar="PATH", help="scripts/dashboard_job.py --post-page-out")
     dj.add_argument("--no-retake", action="store_true", help="run no pending retake of the device before its weekly set (scripts/dashboard_job.py --no-retake)")
+    dj.add_argument("--no-beside", action="store_true", help="the Mac: run no newer release beside the pinned one (scripts/dashboard_job.py --no-beside)")
     dj.add_argument("--only", metavar="KEY", help="auto: a phone's own firing, the choice among this one phone (scripts/dashboard_job.py --only)")
     dj.add_argument("--as-installed", action="store_true", help="auto --dry-run: read the phones' own firings as loaded (scripts/dashboard_job.py --as-installed)")
     dj.add_argument("--evening-send", action="store_true", help="auto --only KEY: send the copies of the parts expected tonight ahead (scripts/dashboard_job.py --evening-send)")
@@ -679,6 +685,8 @@ def main():
             cmd += ["--release-by", args.release_by]
         if args.no_retake:
             cmd.append("--no-retake")
+        if args.no_beside:
+            cmd.append("--no-beside")
         if args.retake_only:
             cmd.append("--retake-only")
         if args.no_page_commit:

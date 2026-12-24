@@ -725,6 +725,9 @@ function global:Get-ItemProperty([string]$Path) {
 class CompareTest(Temporary):
     """compare on a Windows PC, end to end over the stand-ins: the plan, the runs, the records and the report."""
 
+    LOOP = "The phone answers without a network. " * 40
+    ONE_WORD = "the the the the " * 60
+    WORD_FAILURE = "the reply was the same word over and over, so the model did not run correctly here"
     FEW = "On the CPU, no order between LiteRT-LM and llama.cpp: too few starts. An order needs 3 of each engine that count: "
 
     def setUp(self):
@@ -1008,9 +1011,30 @@ class CompareTest(Temporary):
         self.assertNotIn("times as fast", out)
         self.assertRegex(self.last(out), r"^Not all checks passed\. LiteRT-LM \(GPU\) has no speed: ")
 
+    def test_one_word_from_each_of_two_different_models(self):
+        os.environ["STAND_IN_ANSWER"] = self.ONE_WORD
+        code, out, err = self.compare("--quick")
+        self.assertEqual((code, err), (2, ""), out)
+        empty = "| - | - | - | - | 0 | "
+        self.assertEqual(out.count(f"{empty}4 fail / 4 checked ({self.WORD_FAILURE}) |"), 4, out)
+        self.assertEqual(out.count(f"{empty}no number: long-context-1024-gen256 has 4 fail / 4 checked |"), 4)
+        self.assertEqual(self.last(out).count("has no speed"), 4)
+        self.assertNotIn("times as fast", out)
+
+    def test_every_engine_repeats_one_word_on_the_same_model(self):
+        for file in pc.choose_files(None)[1]:
+            file["model_id"] = file["repo"]
+        os.environ["STAND_IN_ANSWER"] = self.ONE_WORD
+        code, out, err = self.compare()
+        self.assertEqual((code, err), (0, ""), out)
+        rows = [line for line in out.splitlines() if line.startswith("| l")]
+        self.assertEqual([len(rows), sum(" (the model itself repeats this word) |" in row for row in rows)], [8, 8], out)
+        self.assertRegex(out, r"On the CPU.* times as fast")
+        self.assertRegex(out, r"On the GPU.* times as fast")
+
     def test_every_reply_repeats_itself(self):
         """The speeds stand with the words beside them, and nobody may use them as a result."""
-        os.environ["STAND_IN_ANSWER"] = "the the the the " * 60
+        os.environ["STAND_IN_ANSWER"] = self.LOOP
         code, out, _ = self.compare("--quick")
         self.assertEqual(code, 2)
         rows = [line for line in out.splitlines() if line.startswith("| l")]
@@ -1253,9 +1277,17 @@ class CompareTest(Temporary):
         self.assertEqual(self.last(out), "Not all checks passed. For llama.cpp on the long text, 2 of the 3 starts count. The lines under the "
                                          "tables say why.")
 
+    def test_one_word_over_and_over_leaves_two_starts(self):
+        self.wrong = {4: self.ONE_WORD}
+        code, out, err = self.compare()
+        self.assertEqual((code, err), (2, ""), out)
+        self.assertIn(f"| llama.cpp | CPU, 4 threads | 1005.00 | 1.00 | 100.50 | 1.00 | 2 | 4 fail / 12 checked ({self.WORD_FAILURE}) |", out)
+        self.assertEqual(out.count(self.FEW + "1 more of llama.cpp."), 1)
+        self.assertIn("For llama.cpp on the long text, 2 of the 3 starts count.", self.last(out))
+
     def test_a_reply_that_repeats_itself(self):
         """Start 4 is llama.cpp's first one on the CPU. Its speeds stay in the table, and no number of that file is in an order."""
-        self.wrong = {4: "the the the the " * 60}
+        self.wrong = {4: self.LOOP}
         code, out, err = self.compare()
         self.assertEqual((code, err), (2, ""), out)
         words = "the reply repeats itself (4 of 12 runs)"

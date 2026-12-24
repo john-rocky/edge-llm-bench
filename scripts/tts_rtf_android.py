@@ -82,6 +82,7 @@ from tts_rtf_mac import (DISPLAY, TASK_SETS, ROUND_TRIP_ASRS, quant_label,  # no
 import tts_rtf_mac  # noqa: E402
 from device_probe import adb, battery, device_info, thermal_status, screen_conditions  # noqa: E402
 from validate_cells import parse_line  # noqa: E402
+import list_copy  # noqa: E402
 
 HARNESS_STAMP = "tts-rtf-v1-android-2026-09-29"
 PKG = "com.google.ai.edge.examples.text_to_speech_lm"
@@ -674,7 +675,7 @@ def main():
         "device": dev, "order": order_desc,
     }
     with open(os.path.join(args.out, "session_provenance.txt"), "a") as f:
-        f.write(f"session start {dt.datetime.now().strftime('%F %T')}\ncells: {args.cells}\nserial: {args.serial}\n"
+        f.write(f"session start {dt.datetime.now().strftime('%F %T')}\ncells: {list_copy.lay(os.path.abspath(args.cells), args.out, REPO, more=True)}\nserial: {args.serial}\n"
                 f"device: {json.dumps(dev)}\nengine: {engine_version}\nartifact: {engine_artifact}\n"
                 f"app: {installed}\npipeline commit: {pipeline_desc}\npipeline detail: {json.dumps(detail)}\n"
                 f"engine auto-selects the fast graphs: {auto_select}\n"

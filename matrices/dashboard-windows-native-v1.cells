@@ -1,50 +1,57 @@
 # native-benchmark-1024x256 on a Windows PC: 1,024 prompt tokens, 256 generated tokens, every arm warm, the counts forced
 # by each engine's own benchmark. The files are dashboard-windows-v1.cells' own.
 #
-# LiteRT-LM (regime=warm): advanced_main --benchmark, two iterations in one process, the second one recorded, a
-# 2,048-token context. backend=gpu runs on the NVIDIA GPU, adapter=igpu on the integrated one.
+# LiteRT-LM (regime=warm): advanced_main --benchmark, five iterations in one process, the middle one of passes 2 to 4
+# recorded, a 2,048-token context. backend=gpu runs on the NVIDIA GPU, adapter=igpu on the integrated one.
 # llama.cpp: llama-bench of the pinned release asset, two launches per run (the prefill one, then the decode one on a
-# 1,024-token context), each its own warmup, then -r 1 and -r 2, the last repetition counted; no context-tokens=, llama-bench sizes its own context.
+# 1,024-token context), each a warmup run and five repetitions, read the same way; no context-tokens=, llama-bench sizes its own context.
+#
+# The first run of a row builds the caches of its engine or driver and counts in no number (the job starts without them), so
+# these rows have runs=4 and three that count; llama.cpp on the CPU builds none and has runs=3.
+#
+# The CPU rows name the threads of their engine, one number each for LiteRT-LM and two for llama.cpp (threads= the reply,
+# threads-prompt= the prompt), the same in every row of the engine: 4 and 16 are what each takes by itself on this PC. For one run
+# a file on the bench's host can say other ones (windows/README.md, "CPU threads").
 #
 # One model's six rows stand together, the smallest model first and Gemma 4 E2B second, so a sitting that is cut short
 # leaves whole models. Run through scripts/windows_ssh_executor.py (windows/README.md).
 
 # Qwen3 0.6B
-windows litert-lm litert-community/Qwen3-0.6B native-benchmark-1024x256 backend=cpu regime=warm runs=3 file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm context-tokens=2048
-windows litert-lm litert-community/Qwen3-0.6B native-benchmark-1024x256 backend=gpu regime=warm runs=3 file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm context-tokens=2048
-windows litert-lm litert-community/Qwen3-0.6B native-benchmark-1024x256 backend=gpu adapter=igpu regime=warm runs=3 file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm context-tokens=2048
-windows llama.cpp unsloth/Qwen3-0.6B-GGUF native-benchmark-1024x256 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf
-windows llama.cpp unsloth/Qwen3-0.6B-GGUF native-benchmark-1024x256 backend=cuda runs=3 file=Qwen3-0.6B-Q4_K_M.gguf
-windows llama.cpp unsloth/Qwen3-0.6B-GGUF native-benchmark-1024x256 backend=gpu runs=3 file=Qwen3-0.6B-Q4_K_M.gguf
+windows litert-lm litert-community/Qwen3-0.6B native-benchmark-1024x256 backend=cpu regime=warm runs=4 file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm context-tokens=2048 threads=4
+windows litert-lm litert-community/Qwen3-0.6B native-benchmark-1024x256 backend=gpu regime=warm runs=4 file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm context-tokens=2048
+windows litert-lm litert-community/Qwen3-0.6B native-benchmark-1024x256 backend=gpu adapter=igpu regime=warm runs=4 file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm context-tokens=2048
+windows llama.cpp unsloth/Qwen3-0.6B-GGUF native-benchmark-1024x256 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf threads=16 threads-prompt=16
+windows llama.cpp unsloth/Qwen3-0.6B-GGUF native-benchmark-1024x256 backend=cuda runs=4 file=Qwen3-0.6B-Q4_K_M.gguf
+windows llama.cpp unsloth/Qwen3-0.6B-GGUF native-benchmark-1024x256 backend=gpu runs=4 file=Qwen3-0.6B-Q4_K_M.gguf
 
 # Gemma 4 E2B
-windows litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 backend=cpu regime=warm runs=3 file=gemma-4-E2B-it.litertlm context-tokens=2048
-windows litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 backend=gpu regime=warm runs=3 file=gemma-4-E2B-it.litertlm context-tokens=2048
-windows litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 backend=gpu adapter=igpu regime=warm runs=3 file=gemma-4-E2B-it.litertlm context-tokens=2048
-windows llama.cpp unsloth/gemma-4-E2B-it-GGUF native-benchmark-1024x256 runs=3 file=gemma-4-E2B-it-Q4_K_M.gguf
-windows llama.cpp unsloth/gemma-4-E2B-it-GGUF native-benchmark-1024x256 backend=cuda runs=3 file=gemma-4-E2B-it-Q4_K_M.gguf
-windows llama.cpp unsloth/gemma-4-E2B-it-GGUF native-benchmark-1024x256 backend=gpu runs=3 file=gemma-4-E2B-it-Q4_K_M.gguf
+windows litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 backend=cpu regime=warm runs=4 file=gemma-4-E2B-it.litertlm context-tokens=2048 threads=4
+windows litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 backend=gpu regime=warm runs=4 file=gemma-4-E2B-it.litertlm context-tokens=2048
+windows litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 backend=gpu adapter=igpu regime=warm runs=4 file=gemma-4-E2B-it.litertlm context-tokens=2048
+windows llama.cpp unsloth/gemma-4-E2B-it-GGUF native-benchmark-1024x256 runs=3 file=gemma-4-E2B-it-Q4_K_M.gguf threads=16 threads-prompt=16
+windows llama.cpp unsloth/gemma-4-E2B-it-GGUF native-benchmark-1024x256 backend=cuda runs=4 file=gemma-4-E2B-it-Q4_K_M.gguf
+windows llama.cpp unsloth/gemma-4-E2B-it-GGUF native-benchmark-1024x256 backend=gpu runs=4 file=gemma-4-E2B-it-Q4_K_M.gguf
 
 # Qwen3 1.7B
-windows litert-lm litert-community/Qwen3-1.7B native-benchmark-1024x256 backend=cpu regime=warm runs=3 file=Qwen3_1.7B.litertlm context-tokens=2048
-windows litert-lm litert-community/Qwen3-1.7B native-benchmark-1024x256 backend=gpu regime=warm runs=3 file=Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm context-tokens=2048
-windows litert-lm litert-community/Qwen3-1.7B native-benchmark-1024x256 backend=gpu adapter=igpu regime=warm runs=3 file=Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm context-tokens=2048
-windows llama.cpp unsloth/Qwen3-1.7B-GGUF native-benchmark-1024x256 runs=3 file=Qwen3-1.7B-Q4_K_M.gguf
-windows llama.cpp unsloth/Qwen3-1.7B-GGUF native-benchmark-1024x256 backend=cuda runs=3 file=Qwen3-1.7B-Q4_K_M.gguf
-windows llama.cpp unsloth/Qwen3-1.7B-GGUF native-benchmark-1024x256 backend=gpu runs=3 file=Qwen3-1.7B-Q4_K_M.gguf
+windows litert-lm litert-community/Qwen3-1.7B native-benchmark-1024x256 backend=cpu regime=warm runs=4 file=Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm context-tokens=2048 threads=4
+windows litert-lm litert-community/Qwen3-1.7B native-benchmark-1024x256 backend=gpu regime=warm runs=4 file=Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm context-tokens=2048
+windows litert-lm litert-community/Qwen3-1.7B native-benchmark-1024x256 backend=gpu adapter=igpu regime=warm runs=4 file=Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm context-tokens=2048
+windows llama.cpp unsloth/Qwen3-1.7B-GGUF native-benchmark-1024x256 runs=3 file=Qwen3-1.7B-Q4_K_M.gguf threads=16 threads-prompt=16
+windows llama.cpp unsloth/Qwen3-1.7B-GGUF native-benchmark-1024x256 backend=cuda runs=4 file=Qwen3-1.7B-Q4_K_M.gguf
+windows llama.cpp unsloth/Qwen3-1.7B-GGUF native-benchmark-1024x256 backend=gpu runs=4 file=Qwen3-1.7B-Q4_K_M.gguf
 
 # Qwen3 4B
-windows litert-lm litert-community/Qwen3-4B native-benchmark-1024x256 backend=cpu regime=warm runs=3 file=qwen3_4b_mixed_int4.litertlm context-tokens=2048
-windows litert-lm litert-community/Qwen3-4B native-benchmark-1024x256 backend=gpu regime=warm runs=3 file=qwen3_4b_mixed_int4.litertlm context-tokens=2048
-windows litert-lm litert-community/Qwen3-4B native-benchmark-1024x256 backend=gpu adapter=igpu regime=warm runs=3 file=qwen3_4b_mixed_int4.litertlm context-tokens=2048
-windows llama.cpp unsloth/Qwen3-4B-GGUF native-benchmark-1024x256 runs=3 file=Qwen3-4B-Q4_K_M.gguf
-windows llama.cpp unsloth/Qwen3-4B-GGUF native-benchmark-1024x256 backend=cuda runs=3 file=Qwen3-4B-Q4_K_M.gguf
-windows llama.cpp unsloth/Qwen3-4B-GGUF native-benchmark-1024x256 backend=gpu runs=3 file=Qwen3-4B-Q4_K_M.gguf
+windows litert-lm litert-community/Qwen3-4B native-benchmark-1024x256 backend=cpu regime=warm runs=4 file=qwen3_4b_mixed_int4.litertlm context-tokens=2048 threads=4
+windows litert-lm litert-community/Qwen3-4B native-benchmark-1024x256 backend=gpu regime=warm runs=4 file=qwen3_4b_mixed_int4.litertlm context-tokens=2048
+windows litert-lm litert-community/Qwen3-4B native-benchmark-1024x256 backend=gpu adapter=igpu regime=warm runs=4 file=qwen3_4b_mixed_int4.litertlm context-tokens=2048
+windows llama.cpp unsloth/Qwen3-4B-GGUF native-benchmark-1024x256 runs=3 file=Qwen3-4B-Q4_K_M.gguf threads=16 threads-prompt=16
+windows llama.cpp unsloth/Qwen3-4B-GGUF native-benchmark-1024x256 backend=cuda runs=4 file=Qwen3-4B-Q4_K_M.gguf
+windows llama.cpp unsloth/Qwen3-4B-GGUF native-benchmark-1024x256 backend=gpu runs=4 file=Qwen3-4B-Q4_K_M.gguf
 
 # Gemma 4 E4B
-windows litert-lm litert-community/gemma-4-E4B-it-litert-lm native-benchmark-1024x256 backend=cpu regime=warm runs=3 file=gemma-4-E4B-it.litertlm context-tokens=2048
-windows litert-lm litert-community/gemma-4-E4B-it-litert-lm native-benchmark-1024x256 backend=gpu regime=warm runs=3 file=gemma-4-E4B-it.litertlm context-tokens=2048
-windows litert-lm litert-community/gemma-4-E4B-it-litert-lm native-benchmark-1024x256 backend=gpu adapter=igpu regime=warm runs=3 file=gemma-4-E4B-it.litertlm context-tokens=2048
-windows llama.cpp unsloth/gemma-4-E4B-it-GGUF native-benchmark-1024x256 runs=3 file=gemma-4-E4B-it-Q4_K_M.gguf
-windows llama.cpp unsloth/gemma-4-E4B-it-GGUF native-benchmark-1024x256 backend=cuda runs=3 file=gemma-4-E4B-it-Q4_K_M.gguf
-windows llama.cpp unsloth/gemma-4-E4B-it-GGUF native-benchmark-1024x256 backend=gpu runs=3 file=gemma-4-E4B-it-Q4_K_M.gguf
+windows litert-lm litert-community/gemma-4-E4B-it-litert-lm native-benchmark-1024x256 backend=cpu regime=warm runs=4 file=gemma-4-E4B-it.litertlm context-tokens=2048 threads=4
+windows litert-lm litert-community/gemma-4-E4B-it-litert-lm native-benchmark-1024x256 backend=gpu regime=warm runs=4 file=gemma-4-E4B-it.litertlm context-tokens=2048
+windows litert-lm litert-community/gemma-4-E4B-it-litert-lm native-benchmark-1024x256 backend=gpu adapter=igpu regime=warm runs=4 file=gemma-4-E4B-it.litertlm context-tokens=2048
+windows llama.cpp unsloth/gemma-4-E4B-it-GGUF native-benchmark-1024x256 runs=3 file=gemma-4-E4B-it-Q4_K_M.gguf threads=16 threads-prompt=16
+windows llama.cpp unsloth/gemma-4-E4B-it-GGUF native-benchmark-1024x256 backend=cuda runs=4 file=gemma-4-E4B-it-Q4_K_M.gguf
+windows llama.cpp unsloth/gemma-4-E4B-it-GGUF native-benchmark-1024x256 backend=gpu runs=4 file=gemma-4-E4B-it-Q4_K_M.gguf

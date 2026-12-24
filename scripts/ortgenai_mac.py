@@ -37,7 +37,7 @@ SHORT), as when a yardstick run throws.
 Text: a long-context-* run carries conditions.textCheck = android/bench/parsers.text_integrity
 of its decoded text (the screen the Android LiteRT-LM context-prompt launches carry); a
 short-chat run is screened like every Apple arm, by the runner's post-capture gate
-(cell_gate.degenerate on outputSample).
+(cell_gate.py, DEGENERATE: the whole decoded text).
 
 Telemetry: the engine process gets ORT_DISABLE_TELEMETRY=1 in its environment before
 onnxruntime_genai is imported, and calls disable_telemetry_events(). --telemetry on drops
@@ -272,12 +272,19 @@ def quiet_window():
         return ""
 
 
-def host_snapshot(engine_pid=None):
+def harness_command(words):
+    """The command as it ran, with "..." for the value of --quiet-label: a label of this Mac's lock says nothing about the run."""
+    return shlex.join("..." if i and words[i - 1] == "--quiet-label" else re.sub(r"^--quiet-label=.*", "--quiet-label=...", w, flags=re.S)
+                      for i, w in enumerate(words))
+
+
+def host_snapshot(engine_pid=None, quiet_label=""):
     """disclose-hw-state: thermal, low power, load and the foreign processes above 20 % CPU
-    (this harness and its engine process are not foreign)."""
+    (this harness and its engine process are not foreign). quietWindow: whether the lock is held;
+    hostQuiet: whether it is held under quiet_label."""
     thermal, low_power = process_info()
     loads = os.getloadavg()
-    others = []
+    others, lock = [], quiet_window()
     for line in sh(["ps", "-Ao", "pcpu,pid,comm", "-r"]).splitlines()[1:16]:
         parts = line.split(None, 2)
         try:
@@ -289,7 +296,8 @@ def host_snapshot(engine_pid=None):
     return {"device": device_info(),
             "snapshot": {"thermal": thermal, "lowPowerMode": low_power, "loadAverage": loads[0],
                          "loadAverages": list(loads), "loadSource": "os.getloadavg",
-                         "others": program_names.shares(others), "quietWindow": quiet_window(),
+                         "others": program_names.shares(others), "quietWindow": bool(lock),
+                         "hostQuiet": bool(quiet_label) and quiet_label in lock,
                          "sampledAt": dt.datetime.now(dt.timezone.utc).isoformat()},
             "source": "sysctl / sw_vers / NSProcessInfo / ps, read by the harness"}
 
@@ -623,8 +631,8 @@ class LsofWatch(threading.Thread):
 def text_verdict(task, text):
     """conditions.textCheck of a long-context-* run: parsers.text_integrity unchanged, the screen
     the Android LiteRT-LM context-prompt launches carry (text-check-rule; the same bar for every
-    arm). None for short-chat: the runner's post-capture gate screens outputSample
-    (cell_gate.degenerate), as for every Apple arm."""
+    arm). None for short-chat: the runner's post-capture gate reads its decoded text
+    (cell_gate.py, DEGENERATE), as for every Apple arm."""
     return text_integrity(text) if task.startswith("long-context-") else None
 
 
@@ -664,7 +672,7 @@ def run_cell(args, prompt, budget, quant, libs):
         env["ORTGENAI_TELEMETRY_COMPARISON"] = "1"
     if args.ort_verbose:
         env["ORTGENAI_ORT_VERBOSE_LOGGING"] = "1"
-    spawn_host = host_snapshot()
+    spawn_host = host_snapshot(quiet_label=args.quiet_label)
     tdir_before = telemetry_dir_manifest(args.telemetry_dir)
     start = time.monotonic()
     runs = {}  # run k -> what the parent read around it
@@ -690,7 +698,7 @@ def run_cell(args, prompt, budget, quant, libs):
             word, k = mark.group(1), int(mark.group(2))
             if word == "READY":  # run k's generator exists; the worker waits for GO
                 r = runs.setdefault(k, {"segmentStart": segment})
-                r["before"] = host_snapshot(proc.pid)
+                r["before"] = host_snapshot(proc.pid, args.quiet_label)
                 r["gpuReady"] = gpu_time_ns(proc.pid)
                 info = sampler.read()
                 r["afterLoad"] = info.ri_phys_footprint if info else None
@@ -702,7 +710,7 @@ def run_cell(args, prompt, budget, quant, libs):
                 r["footprints"] = sampler.end()
                 r["lifetimeMax"] = sampler.lifetime_max
                 r["gpuDone"] = gpu_time_ns(proc.pid)
-                r["after"] = host_snapshot(proc.pid)
+                r["after"] = host_snapshot(proc.pid, args.quiet_label)
                 r["elapsed"] = time.monotonic() - r["segmentStart"]
                 if k < args.runs:
                     time.sleep(args.pause)
@@ -722,7 +730,7 @@ def run_cell(args, prompt, budget, quant, libs):
             watch.join(10)
     process_elapsed = time.monotonic() - start
     tdir_after = telemetry_dir_manifest(args.telemetry_dir)
-    exit_host = host_snapshot()
+    exit_host = host_snapshot(quiet_label=args.quiet_label)
     data = json.loads(result_path.read_text()) if result_path.exists() else {"error": f"worker exit {rc}; no result"}
     reported = {d["run"]: d for d in data.get("runs", [])}
     # the runs the process attempted: run 1 whatever happened (the load is part of it), and every
@@ -803,7 +811,7 @@ def run_cell(args, prompt, budget, quant, libs):
             "runIndex": k, "runsInProcess": args.runs, "pauseBetweenRunsSeconds": args.pause,
             "thermalInitial": before["snapshot"]["thermal"], "thermalFinal": after["snapshot"]["thermal"],
             "loadAverage": before["snapshot"]["loadAverage"], "capturePurpose": args.capture_purpose,
-            "hostQuiet": bool(args.quiet_label) and args.quiet_label in before["snapshot"]["quietWindow"]}
+            "hostQuiet": before["snapshot"]["hostQuiet"]}
         version = prompt_version(args.task)
         if version:
             conditions["promptVersion"] = version
@@ -825,7 +833,7 @@ def run_cell(args, prompt, budget, quant, libs):
                "harnessStamp": STAMP, "outputSample": text[:200], "status": "ok" if ok else "failed",
                "provenance": {"rawLog": rel(log), "decodedText": rel(out / f"{stem}_run{k}.decoded.txt"),
                               "workerResult": rel(result_path), "harness": "scripts/ortgenai_mac.py",
-                              "campaign": rel(args.campaign_dir), "harnessCommand": shlex.join([sys.executable, *sys.argv]),
+                              "campaign": rel(args.campaign_dir), "harnessCommand": harness_command([sys.executable, *sys.argv]),
                               "command": shlex.join(cmd), "enginePid": proc.pid, "memoryBasis": MEMORY_BASIS,
                               "hostBefore": before, "hostAfter": after, "engineLibraries": libs,
                               "genai": data.get("genai"), "onnxruntimeImages": data.get("onnxruntimeImages"),

@@ -173,6 +173,12 @@ def logical_model(model_id: str) -> str:
     return model_id
 
 
+def engine_of(arm: str) -> str:
+    """The engine of an arm or a runtime, whatever it runs on: "litert-lm" for litert-lm-gpu and litert-lm-cpu-xnnpack."""
+    arm = _re.sub(r"-threads[0-9]+$", "", plain_arm(arm).split(" ")[0])
+    return _re.sub(r"(-(cpu|gpu|igpu|npu|ane|cuda|vulkan|webgpu|mlx|xnnpack|ynnpack))+$", "", arm)
+
+
 def runtime_display(runtime: str) -> str:
     return {
         "mlx-swift": "mlx-swift",
@@ -515,6 +521,12 @@ def current_label(quant):
     return quant
 
 
+def release_of_stamp(platform, stamp):
+    """The release tag of a record's engine stamp: a Windows llama.cpp record names the release's asset
+    (b13368-win-cpu-x64), every other stamp is the tag already."""
+    return (stamp or "").split("-win-")[0] if platform == "windows" else stamp or ""
+
+
 def corrected_quant(runtime: str, model_id: str, quant: str, row=None) -> tuple[str, bool]:
     """Apply the audited in-place quantization-label correction (quant-label-rule):
     Gemma 4 E2B and E4B .litertlm bundles are the wNa8o8 mobile schema, not uniform
@@ -544,8 +556,10 @@ def corrected_quant(runtime: str, model_id: str, quant: str, row=None) -> tuple[
                             and runtime == "litert-lm")
         else:
             in_scope = (row.get("platform") in ("android", "windows")
-                        and plain_arm(runtime) in ("litert-lm-cpu", "litert-lm-cpu-ynnpack", "litert-lm-cpu-xnnpack", "litert-lm-gpu",
-                                    "litert-lm-gpu-igpu"))
+                        # an arm with a thread count of its own (cells cpu-threads=<N>) runs the same file
+                        and plain_arm(runtime).split("-threads")[0] in (
+                            "litert-lm-cpu", "litert-lm-cpu-ynnpack", "litert-lm-cpu-xnnpack", "litert-lm-gpu",
+                            "litert-lm-gpu-igpu"))
         if in_scope:
             for mid, fname, since, carried, label in REPLACED_FILE_LABELS:
                 if (model_id == mid and captured >= since
@@ -595,6 +609,9 @@ PASS_METRICS = ("prefill_tps", "decode_tps", "ttft_ms")
 LATER_GAIN = "later_pass_gain"
 COUNTED_PASSES = "counted_passes"
 RISE_LIMIT = 1.05
+# the campaign of a phone's night that holds two versions of one runtime against each other (docs/dashboard-recurring-job-v1.md, section 20);
+# group 1: it was a new version's first night, or a block on the day it came
+VERSION_NIGHT = _re.compile(r"-dashboard-v1-.+-repeat(-first|-day)?(-r\d+)?(-anchor)?-(android|ios)$")
 
 
 def launch_rows(rows, counted=None):

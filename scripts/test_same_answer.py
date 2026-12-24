@@ -9,6 +9,7 @@ import datetime
 import itertools
 import json
 import os
+import re
 import sys
 import tempfile
 import unittest
@@ -25,6 +26,7 @@ import render_leaderboard as board  # noqa: E402
 import run_mac_matrix  # noqa: E402
 import standings  # noqa: E402
 from bench_common import left_out_records  # noqa: E402
+from validate_cells import stamped_release  # noqa: E402
 
 RAW = Path(board.ROOT, "results", "raw")
 SETS = 150      # the newest sets of runs that are read: some 10 seconds of records
@@ -39,8 +41,11 @@ def shown(platform, task, a, metric):
 
 
 def number(arm, a):
-    """What tells one number from another: the runtime, the model file, the version, the set of runs, the context length."""
-    return (a["device"], arm.split(" ")[0], a["model_id"], os.path.basename(a["model_file"] or ""), a["engine"],
+    """What tells one number from another: the runtime, the model file, the version, the set of runs, the context length. A row beside the
+    pinned one on llama.cpp's file for Snapdragon has two names, its stamp in the tables and the file's on `bench page`: here it is the file's."""
+    built = {str(c.get("engineBuild") or "") for c in board._conditions(a)} if re.fullmatch(r"b\d+", a["engine"] or "") else ()
+    engine = next((build for build in sorted(built) if stamped_release(build, a["engine"]) == a["engine"]), a["engine"])
+    return (a["device"], arm.split(" ")[0], a["model_id"], os.path.basename(a["model_file"] or ""), engine,
             os.path.basename(os.path.normpath(a["campaign"] or "")), tuple(sorted(map(str, a["contexts"]))))
 
 
@@ -142,6 +147,13 @@ class OneAnswer(unittest.TestCase):
         self.assertEqual(apart, [], f"{len(apart)} pairs of numbers with two answers:\n" + "\n".join(apart[:8]))
         # each of the four has to take part, or the line above says nothing about it
         self.assertEqual({place for place in said if shared[place] >= 20}, set(said), dict(shared))
+
+    def test_a_number_has_one_name(self):
+        """The leaderboard names a row beside the pinned one by its stamp, `bench page` by the file it ran: one number all the same."""
+        one = dict(device="d", model_id="m", model_file="f", campaign="results/raw/c", contexts=[2048], records=[("results/raw/c/1.json", "")])
+        for stamp, build, same in (("b2", "b2-snapdragon", True), ("b2", "b2", False), ("b2", None, False), ("b2", "b3-snapdragon", False)):
+            with patch.object(board, "_raw_file", lambda source, b=build: {"": {"conditions": {"engineBuild": b}}}):
+                self.assertEqual(number("llama.cpp", {**one, "engine": stamp}) == number("llama.cpp", {**one, "engine": "b2-snapdragon"}), same, build)
 
     def test_compare_opens_the_stored_reply_again(self):
         """What only the stored reply says (it goes round in circles) is asked by the place of the record, which no column of it holds."""

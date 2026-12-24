@@ -414,8 +414,8 @@ cmd_run(){
   xcrun devicectl device info details --device "$DEV" 2>/dev/null \
     | grep -E "OS Build Update|OS Version" >> "$OUT/session_provenance.txt"
   date "+session start %F %T" >> "$OUT/session_provenance.txt"
-  local shown="${cells_file#"$HOME"/}"   # a published record carries no home directory
-  [ "$shown" = "$cells_file" ] || shown="~/$shown"
+  local shown   # a published record names no folder of this computer
+  shown="$(python3 "$REPO/scripts/list_copy.py" lay "$cells_file" "$OUT")" || shown="${cells_file##*/}"
   echo "cells: $shown" >> "$OUT/session_provenance.txt"
 
   local first=1 refused=0 silent=0 began=0 serious_wait=0
@@ -532,11 +532,6 @@ cmd_run(){
     else
       refused=0
     fi
-    if [[ "$verdict" == DEGENERATE* ]]; then
-      # A repetition loop reproduces on re-run: flag, keep, never retry (cell_gate.py).
-      echo "GATE_FAIL $rt $mid $task verdict='$verdict' (output is a repetition loop — not retried; the rate is not a measurement)" \
-        | tee -a "$OUT/FLAGGED.txt"
-    fi
     if [[ "$verdict" == HOT* || "$verdict" == SPREAD* || "$verdict" == DEAD* || "$verdict" == COLLAPSE* || "$verdict" == GATE_ERROR* ]]; then
       if [ -n "$GATE_DEADLINE" ] && [ "$(cell_opt anchor "" ${opts[@]+"${opts[@]}"})" != 1 ]; then
         # the re-run, then every cell after it (rest_after) and the pause owed before the next one
@@ -562,6 +557,12 @@ cmd_run(){
       case "$verdict" in *serious*|*critical*) serious_wait="$SERIOUS_COOLDOWN" ;; esac
       [[ "$verdict" == HOT* || "$verdict" == SPREAD* || "$verdict" == DEAD* || "$verdict" == COLLAPSE* || "$verdict" == GATE_ERROR* ]] \
         && echo "GATE_FAIL $rt $mid $task retry='$verdict' (retry kept; flagged capture in device-jsonl-flagged/)" \
+        | tee -a "$OUT/FLAGGED.txt"
+    fi
+    if [[ "$verdict" == DEGENERATE* ]]; then
+      # A re-run repeats a reply that repeats itself: flag, keep, never retry. The tables keep the number with the reason
+      # beside it, in no order (stored_reply.py).
+      echo "GATE_FAIL $rt $mid $task verdict='$verdict' (the reply repeats itself — not retried, a re-run repeats it too)" \
         | tee -a "$OUT/FLAGGED.txt"
     fi
   done < <(cells_for ios "$cells_file" 2> >(tee -a "$OUT/SKIPPED.txt" >&2))

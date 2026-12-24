@@ -1,0 +1,20 @@
+# Galaxy S26, CPU, the 1,024 / 256 protocol task: Qwen3.5 0.8B with LiteRT-LM and llama.cpp in turns, then Gemma 4 E4B with LiteRT-LM
+# Qwen3.5 0.8B: on 2026-12-23 both engines ran in one session but not in turns (three launches of LiteRT-LM, then three of llama.cpp).
+# Here they take turns. The CPU clock fell by 55 to 58 % under both, as in most warm runs of this task on this phone.
+# Gemma 4 E4B: LiteRT-LM's CPU number in this task is of v0.18.0 (October 2026). It runs alone here: llama.cpp's Q4_K_M file is above
+# the size limit this bench sets for this phone, and its UD-Q4_K_XL file has not run on this phone's CPU yet. The pair with that file
+# stands in matrices/nights-1225-s26-cpu-gemma.cells.
+# LiteRT-LM has three rows for Qwen3.5 0.8B: as it chooses by itself, with YNNPACK and with XNNPACK (ynnpack=1 and ynnpack=0, the same
+# release from its own folder). All three are warm, so their numbers can stand side by side.
+# Three launches a row; the runner turns every second round.
+
+android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf
+
+# --- Qwen3.5-0.8B ---
+android litert-lm litert-community/Qwen3.5-0.8B native-benchmark-1024x256 backend=cpu regime=warm file=Qwen3.5-0.8B_mixed48_h1024.litertlm context-tokens=2048
+android litert-lm litert-community/Qwen3.5-0.8B native-benchmark-1024x256 backend=cpu engine-build=v0.21.0 ynnpack=1 regime=warm file=Qwen3.5-0.8B_mixed48_h1024.litertlm context-tokens=2048
+android litert-lm litert-community/Qwen3.5-0.8B native-benchmark-1024x256 backend=cpu engine-build=v0.21.0 ynnpack=0 regime=warm file=Qwen3.5-0.8B_mixed48_h1024.litertlm context-tokens=2048
+android llama.cpp bartowski/Qwen_Qwen3.5-0.8B-GGUF native-benchmark-1024x256 file=Qwen_Qwen3.5-0.8B-Q4_K_M.gguf
+
+# --- gemma-4-E4B-it ---
+android litert-lm litert-community/gemma-4-E4B-it-litert-lm native-benchmark-1024x256 backend=cpu regime=warm cooldown=300 file=gemma-4-E4B-it.litertlm context-tokens=2048

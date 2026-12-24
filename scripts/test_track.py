@@ -16,6 +16,8 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import answer_check  # noqa: E402
+import dashboard_job  # noqa: E402
+import hold_eta  # noqa: E402
 import model_files  # noqa: E402
 import model_list
 import newer_files  # noqa: E402
@@ -53,6 +55,9 @@ class Case(unittest.TestCase):
     NEWS = staticmethod(lambda m: [])       # the Hub has nothing new, and nobody asks it
 
     def setUp(self):
+        hours = mock.patch.object(track, "hours_by_day", lambda schedule, key: [[6, 7 * 3600, False]] if key == "s26" else [])
+        hours.start()       # what this computer has set for itself is no part of a test
+        self.addCleanup(hours.stop)
         quiet = mock.patch.object(track, "new_on_hub", self.NEWS)
         quiet.start()
         self.addCleanup(quiet.stop)
@@ -750,6 +755,28 @@ class Command(Case):
             code, out, _ = self.main("LFM3-1.7B")
         self.assertEqual((code, out.count("WAITS for a person to shorten the week of")), (1, 1))
         self.assertRegex(out, r"the week of Galaxy S26: .*: late \(")
+
+    def test_the_hours_by_day_count_for_a_week(self):
+        schedule = json.loads(model_list.SCHEDULE.read_text())
+        self.assertLessEqual(max(track.nights(schedule, "s26").values()), 7)
+        with mock.patch.object(track, "hours_by_day", lambda schedule, key: []):
+            late = [Path(cells).stem for cells, night in track.nights(schedule, "s26").items() if night > 7]
+            (line,) = [x for x in track.too_long(self.d, self.m) if "Galaxy S26" in x]
+        self.assertTrue(late)
+        self.assertIn(", ".join(late), line)
+
+    def test_a_newer_release_beside_takes_no_night(self):
+        schedule, real = json.loads(model_list.SCHEDULE.read_text()), hold_eta.plan_stages
+
+        def beside(*a, **k):
+            anchor, *runs = real(*a, **k)
+            return [anchor, *(run.with_rows([*run.rows, *(r._replace(label=f"{r.label} beside=b99999", beside="llama.cpp/b99999")
+                                                          for r in run.rows if not r.beside)]) for run in runs)]
+        plain = track.nights(schedule, "s26")
+        with mock.patch.object(hold_eta, "plan_stages", beside):
+            self.assertEqual(track.nights(schedule, "s26"), plain)
+            with mock.patch.object(dashboard_job, "one_version", return_value=True):      # a list that measures the spread needs both lines
+                self.assertGreater(max(track.nights(schedule, "s26").values()), max(plain.values()))
 
     def test_the_wanted_file(self):
         with tempfile.TemporaryDirectory() as t:

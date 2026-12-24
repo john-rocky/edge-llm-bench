@@ -13,6 +13,7 @@ from contextlib import contextmanager
 
 WAIT_TOOL = "BENCH_PHONE_WAIT_TOOL"
 RELEASE_BY = "BENCH_PHONE_RELEASE_BY"
+HELPER = __file__   # the program that waits; a copy in a process whose checkout may move (dashboard_job.leftover)
 MIN_TRANSFER = 64 * 1024 * 1024
 # A step that runs beside a measurement on this host uses less than this (one process, no file over MIN_TRANSFER). On the bench
 # host, 2026-12-23: an iPhone session's report 0.04 CPU seconds, its native records matched with the console 0.07, the admission
@@ -152,7 +153,7 @@ def wait_for_step(step, tool, settings, logger):
     env.pop(RELEASE_BY, None)
     start = time.monotonic()
     try:
-        proc = subprocess.run([sys.executable, __file__, "wait", tool, deadline, step], env=env,
+        proc = subprocess.run([sys.executable, HELPER, "wait", tool, deadline, step], env=env,
                               stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
     except OSError as e:
         logger(f"WARN phone host {step}: could not start wait helper ({e.strerror}), continuing")

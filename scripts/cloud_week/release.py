@@ -30,7 +30,7 @@ import run_ddp
 import side_build_fetch
 from store import Bucket
 from validate_cells import parse_line, validate_file
-from version_trigger import twin_of, twin_options, version_key
+from version_trigger import phone_builds, twin_of, twin_options, version_key
 import turns
 
 INDEX = os.environ.get("BENCH_RELEASES_INDEX") or pin_bump.PUBLIC_INDEX
@@ -129,8 +129,8 @@ TAKEN_FIRST = "# Taken first, and left out last:"
 
 
 def taken_first(path, lines):
-    """The rows of a list with the models in front that its head names. They stand further down in the file, because a version of this program
-    from before 25 December 2026 takes the first five models of the file as they stand."""
+    """The rows of a list with the models in front that its head names. They stand further down in the file, because older versions of this program
+    take the first five models of the file as they stand."""
     with open(path) as fh:
         named = next((line.removeprefix(TAKEN_FIRST).split(",") for line in fh if line.startswith(TAKEN_FIRST)), [])
     place = {name.strip(): n for n, name in enumerate(named)}
@@ -428,14 +428,15 @@ def alone(lines):
     return out
 
 
-def with_twins(lines, versions, labels, pins, log, measured=(), own_list=False, phone=None):
+def with_twins(lines, versions, labels, pins, log, measured=(), own_list=False, phone=None, absent=()):
     """(the list with the row of each newer release, and of each build the settings name, right after the pinned row, the rows for which
     their job has no place, [(row, why)] of those that the newer release cannot stand beside, unless the same row has it elsewhere). On the
     CPU these rows start once more. The phone sets the clock of its CPU as it likes, so two starts side by side count only when both began at
     the same clock, and three such pairs have to remain. measured = {(same_row, release)} of the rows that have numbers from both, from two
     nights: the newer release runs alone there, and is not paid twice any more, with the same kind of file that it ran
     beside the pinned one on this phone. In the bench's own list a second file of a row is the older one, about to be replaced: it runs on
-    the build of the newer one's row, alone."""
+    the build of the newer one's row, alone. absent = the builds of a newer release that could not be had: a row that would run one of them
+    on this phone is among those without a place, and the pinned row runs alone."""
     groups, left, has, dropped, first = [], [], set(), [], {}
     for line in lines:
         _, runtime, model, task, opts = parse_line(line)
@@ -454,11 +455,15 @@ def with_twins(lines, versions, labels, pins, log, measured=(), own_list=False, 
             # llama.cpp's build for Snapdragon is a release of its own name: its records say b13368-snapdragon
             kind = "-snapdragon" if opts.get("engine-build", "").endswith("-snapdragon") else ""
             pinned = {**pins, "android_pins": {name: tag + kind for name, tag in pins["android_pins"].items()}}
-            more, why = twin_options("android", runtime, model, task, opts, versions[runtime] + kind, pinned, {}, {}, (phone,))
+            version = versions[runtime] + kind
+            more, why = twin_options("android", runtime, model, task, opts, version, pinned, {}, {}, (phone,))
             if more and (same_row(line)[0], more["beside"]) in measured:
                 group[0] = twin_of(line, run_cell.phone_settings.row_options(runtime, {**opts, **more}, phone))
             elif more:
                 group.append(twin_of(line, more))
+            elif any(why.startswith(f"no side build {label} ") for label in absent):
+                label = phone_builds(runtime, opts, None, version, pinned["android_pins"][runtime])[1]
+                dropped.append(twin_of(line, {"engine-build": label, "beside": version}))
             else:
                 left.append((line, why))
             has.update([same_row(line)[0]] if more else [])
@@ -516,7 +521,7 @@ def set_aside(rows, ctx):
 def prepare(lines, ctx, bin_dir):
     """The rows this run measures, with every build they need on this computer -> (rows, extra pins, versions beside,
     what could not be had, the rows that are left out with the reason)."""
-    pins, extra, labels, lost, named = run_cell.load_pins(), {}, [], [], lines
+    pins, extra, labels, lost, absent, named = run_cell.load_pins(), {}, [], [], {}, lines
     phone = run_ddp.device_entry(ctx.device)["identifier"]
     if ctx.own_list:
         lines = as_pinned(lines, pins, ctx.log)
@@ -537,17 +542,25 @@ def prepare(lines, ctx, bin_dir):
         if entry and label not in pins.setdefault(runtime, {}):
             pins[runtime][label] = extra.setdefault(runtime, {})[label] = entry
     for runtime, tag in list(versions.items()):
-        try:
-            for label in (tag, f"{tag}-pregpu") if runtime == "litert-lm" else (tag, f"{tag}-snapdragon"):
+        builds, failed = (tag, f"{tag}-pregpu" if runtime == "litert-lm" else f"{tag}-snapdragon"), {}
+        for label in builds:
+            try:
                 entry = fetch(bin_dir, runtime, label, index, ctx.log)
                 if entry is None and label not in pins[runtime] and runtime == "litert-lm":
                     entry = build_entry(label, folder_of(bin_dir, runtime, label), requested=tag, observed=tag,
                                         engine_version=tag if tag != label else None)
                 add(runtime, label, entry)
-        except (OSError, ValueError, RuntimeError, SystemExit) as exc:
-            lost.append(f"{runtime} {tag} is new, but its build could not be fetched ({str(exc)[:160]})")
+            except (OSError, ValueError, RuntimeError, SystemExit) as exc:
+                failed[label] = str(exc)[:160]
+                if runtime == "litert-lm":      # its release is published with both or not at all
+                    break
+        if failed and (runtime == "litert-lm" or len(failed) == len(builds)):
+            lost.append(f"{runtime} {tag} is new, but its build could not be fetched ({next(iter(failed.values()))})")
             ctx.log(f"{lost[-1]}: this run goes without it")
             del versions[runtime]
+            continue
+        # llama.cpp's two files are two archives, and one can come later: it holds up only the rows that run it
+        absent.update({label: f"{runtime} {tag} is new, but its build {label} could not be fetched ({why})" for label, why in failed.items()})
     for engine in ctx.settings["engines"]:
         try:
             label, entry = named_build(Bucket(ctx.settings["bucket"]), bin_dir, engine, ctx.log)
@@ -564,12 +577,16 @@ def prepare(lines, ctx, bin_dir):
                                     f"counts it like LiteRT-LM {tag}, and its archive is not checked."])
         add("litert-lm", label, entry)
         labels.append(label)
-    rows, dropped, left = with_twins(lines, versions, labels, pins, ctx.log, ctx.measured, ctx.own_list, phone)
+    rows, dropped, left = with_twins(lines, versions, labels, pins, ctx.log, ctx.measured, ctx.own_list, phone, absent)
+    skips = [{"row": row, "reason": absent.get(build_of(row, pins, phone)[1], f"a job has at most {len(turns.LETTERS)} rows")} for row in dropped]
+    for why, count in collections.Counter(skip["reason"] for skip in skips if skip["reason"] in absent.values()).items():
+        lost.append(why)
+        ctx.log(f"{why}: {count} rows have no row of the new release beside them")
     ctx.less += not_beside(left, versions, ctx.own_list)
     beside = {(row.split()[1], options(row)["beside"]) for row in rows if "beside" in options(row)}
     versions = {runtime: tag for runtime, tag in versions.items() if any(rt == runtime and build.startswith(tag) for rt, build in beside)}
     for runtime, tag in versions.items():
-        ctx.log(f"{runtime} {tag} is newer than {pins['android_pins'][runtime]}: measured beside it until both have numbers from two runs, then alone")
+        ctx.log(f"{runtime} {tag} is newer than {pins['android_pins'][runtime]}: measured beside it until two runs can compare them, in four runs at most, then alone")
     for runtime, label in sorted({b for b in (build_of(row, pins, phone) for row in rows) if b}):
         if "dir" in pins.get(runtime, {}).get(label, {}):      # priced without its own files (unread_build)
             continue
@@ -580,4 +597,4 @@ def prepare(lines, ctx, bin_dir):
                 raise
             lost.append(f"the rows of ExecuTorch {label}: its build could not be fetched ({str(exc)[:160]})")
             ctx.log(f"{lost[-1]}: this run goes without them")
-    return rows, extra, versions, lost, [{"row": row, "reason": f"a job has at most {len(turns.LETTERS)} rows"} for row in dropped]
+    return rows, extra, versions, lost, skips

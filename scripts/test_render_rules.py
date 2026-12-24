@@ -51,6 +51,8 @@ import render_dashboard  # noqa: E402
 import render_dashboard_html  # noqa: E402
 import render_leaderboard  # noqa: E402
 import run_windows_matrix  # noqa: E402
+import session_check  # noqa: E402
+import version_pins  # noqa: E402
 import validate_cells  # noqa: E402
 from render_leaderboard import arm_row  # noqa: E402
 
@@ -91,6 +93,10 @@ LIBRARY_FIELDS = ["cpu_library"]
 # appended on 2026-12-23 (where the token counts of llama.cpp's text runs come from; scripts/test_llama_lengths.py)
 LENGTH_FIELDS = ["prompt_tokens_from", "gen_tokens_from"]
 WORD_FIELDS = ["start_to_first_word_ms"]
+# appended on 2026-12-23: what the bench set for the engine (scripts/test_same_way.py)
+SETTINGS_FIELDS = ["run_settings"]
+# appended on 2026-12-24, behind source_record: which system the device ran (scripts/test_device_system.py)
+SYSTEM_FIELDS = ["security_patch", "os_build"]
 
 
 render_leaderboard.fastest_forms.TABLE = "none"      # the records here are made up, and the repository's own table says nothing of them
@@ -142,7 +148,7 @@ class ArmRow(unittest.TestCase):
         self.assertEqual((a["n"], a["warm_n"], a["cold_n"]), (0, 0, 0))
         self.assertEqual(a["text_fail_n"], 5)        # the firstEver run was never in the pool
         self.assertEqual(a["text_checked_n"], 5)
-        self.assertEqual(a["text_fail_flags"], "the reply is empty or meaningless")
+        self.assertEqual(a["text_fail_flags"], "the reply was empty or only broken characters, so the model did not run correctly here")
         self.assertIsNone(a["prefill"])              # no metric of a failed run survives
         self.assertIsNone(a["mem"])
         self.assertEqual(a["campaign"], "results/raw/2026-10-06-fixture-android")
@@ -160,7 +166,7 @@ class ArmRow(unittest.TestCase):
         mixed[-1]["text_check"] = "FAIL:text-empty-or-degenerate"
         mixed[-3]["text_check"] = "FAIL:reply-without-its-prompt"
         a = arm_row(mixed)
-        self.assertEqual(a["text_fail_flags"], "the prompt did not reach the model, the reply is empty or meaningless")
+        self.assertEqual(a["text_fail_flags"], "the prompt did not reach the model, the reply was empty or only broken characters, so the model did not run correctly here")
         self.assertEqual((a["warm"], a["warm_n"], a["cold_median"], a["cold_n"]), (20.0, 1, 21.5, 2))
 
     def test_a_summary_without_the_column_and_an_unchecked_cell(self):
@@ -286,7 +292,7 @@ class LeaderboardColumns(unittest.TestCase):
         line = {arm: next(row for row in text.splitlines() if row.startswith(f"| {arm} (")) for arm in rows}
         for arm, cold, words in (("litert-lm-cpu", "21.0", "⚠ the clock's ceiling fell by more than 15 % during these launches, no order"),
                                  ("litert-lm-gpu", "21.0", "⚠ each of these launches also built the engine's file cache, no order"),
-                                 ("llama.cpp", "—", "✕ left out: the reply is empty or meaningless (6 of 6 runs)"), ("executorch-xnnpack", "21.0", "")):
+                                 ("llama.cpp", "—", "✕ left out: the reply was empty or only broken characters, so the model did not run correctly here (6 of 6 runs)"), ("executorch-xnnpack", "21.0", "")):
             self.assertEqual(line[arm].split("|")[6].split()[0], cold, arm)
             self.assertIn(words, line[arm])
         self.assertNotIn("no order", line["executorch-xnnpack"])
@@ -374,7 +380,8 @@ class SummaryColumn(unittest.TestCase):
         self.assertEqual(header, FIELDS + CPU_FIELDS + BACKEND_FIELDS + DROP_FIELDS + MEMORY_FIELDS + CAP_START_FIELDS
                          + ["run_flags"] + BENCH_FIELDS + ["model_sha256", "model_disk_mb"] + FIRST_STEP_FIELDS
                          + PASS_FIELDS + STATE_FIELDS + BESIDE_FIELDS + SETUP_FIELDS + GPU_MEMORY_FIELDS
-                         + LIBRARY_FIELDS + LENGTH_FIELDS + WORD_FIELDS + ["session_rejected", "source_record"])
+                         + LIBRARY_FIELDS + LENGTH_FIELDS + WORD_FIELDS
+                         + ["session_rejected"] + SETTINGS_FIELDS + ["source_record"] + SYSTEM_FIELDS)
         by_name = {os.path.basename(r["source"]): r["text_check"] for r in got}
         self.assertEqual(by_name, {"pass.json": "PASS",
                                    "fail.json": "FAIL:text-empty-or-degenerate",
@@ -448,7 +455,7 @@ class Dashboard(unittest.TestCase):
         out, md, history, page = self.render()
         gpu = out[("litert-lm-gpu", "org/model")]
         self.assertEqual(gpu["status"], "text-fail")
-        self.assertEqual(gpu["reason"], "not counted: the reply is empty or meaningless (5 of 5 runs)")
+        self.assertEqual(gpu["reason"], "not counted: the reply was empty or only broken characters, so the model did not run correctly here (5 of 5 runs)")
         self.assertIsNone(gpu["decode_tps"])
         self.assertEqual((gpu["n"], gpu["text_fail"]), (0, "5/5"))
         self.assertEqual(gpu["campaign"], "results/raw/2026-10-06-fixture-android")
@@ -460,9 +467,9 @@ class Dashboard(unittest.TestCase):
         # an exclude= cell keeps its structural reason; the text rule never re-labels it
         self.assertEqual(out[("litert-lm-gpu", "org/other")]["status"], "excluded")
 
-        self.assertIn("— (not counted: the reply is empty or meaningless (5 of 5 runs))", md)
+        self.assertIn("— (not counted: the reply was empty or only broken characters, so the model did not run correctly here (5 of 5 runs))", md)
         self.assertIn("2 of 4 cells measured, 1 excluded with a reason, 1 failed the text check", md)
-        self.assertIn("not counted: the reply is empty or meaningless (5 of 5 runs)", page)
+        self.assertIn("not counted: the reply was empty or only broken characters, so the model did not run correctly here (5 of 5 runs)", page)
         self.assertNotIn("25.7", md.split("### ")[1].split("<details>")[0])   # the rate never shows
         # history: no row for the session the text check emptied, "k/N" on the kept one
         self.assertEqual({(h["arm"], h["model_id"]): h["text_fail"] for h in history},
@@ -565,6 +572,84 @@ class Dashboard(unittest.TestCase):
         claims = {("android", "llama.cpp-gpu", "org/gguf"): [("b300", {}), ("b200", {})]}
         self.assertEqual([render_leaderboard.beside_label(r, "android", (claims, {})) for r in (rows[0], rows[-1])],
                          ["llama.cpp-gpu", "llama.cpp-gpu b300"])
+
+    def test_a_release_beside_the_pin_on_a_machine_of_its_own_never_fills_the_pinned_cell(self):
+        for platform, options, build in (("windows", "context-tokens=2048", "{}-win-cpu-x64"), ("linux", f"file=m.gguf revision={'a' * 40}", "{}")):
+            line = f"{platform} llama.cpp org/new short-chat {options}"
+            rows = []
+            for n, (rate, tag, name) in enumerate([(20.0, "b13368", "")] * 3 + [(90.0, "b99999", "__besideb99999")] * 3):
+                r = row(rate, runtime="llama.cpp", model_id="org/new", minute=n, campaign=f"results/raw/2026-10-06-fixture-{platform}")
+                # the Windows column counts cold runs, the Linux column warm ones
+                rows.append(dict(r, platform=platform, device=f"FIXTURE-{platform}", task="short-chat", model_file="m.gguf",
+                                 engine_version=build.format(tag), cold_run=str(platform == "windows"),
+                                 source=f"{r['campaign']}/llama.cpp_org_new_short-chat{name}.jsonl"))
+            for extra, want in ((f"{line}\n{line} beside=b99999\n", {"llama.cpp": 20.0, "llama.cpp b99999": 90.0}),
+                                (line + "\n", {"llama.cpp": 20.0})):    # the pin has moved, or the line is gone
+                with self.subTest(platform=platform, beside="beside" in extra):
+                    out = self.render(extra, rows)[0]
+                    self.assertEqual({arm: c["decode_tps"] for (arm, model), c in out.items() if model == "org/new"}, want)
+
+    def pinned(self, tag):
+        """The registry of a tree with every pin on this release."""
+        lock = {"arms": {"litert-lm": {block: {"tag": tag} for block in ("mac", "ios", "android")}, "llama.cpp": {"tag": tag},
+                         "mlx-swift-lm": {"revision": "a" * 40}}}
+        pins = {f"{platform}_pins": {"litert-lm": tag, "llama.cpp": tag} for platform in ("android", "windows")}
+        render_leaderboard._pin.cache_clear()
+        self.addCleanup(render_leaderboard._pin.cache_clear)
+        return patch.object(version_pins, "on_disk", lambda *_: (pins, lock))
+
+    def test_a_pin_that_goes_back_takes_the_pinned_row_with_it(self):
+        def runs(platform, runtime, *days):
+            return [dict(row(20.0, runtime=runtime, minute=m, campaign=f"results/raw/2026-10-0{day}-week-{platform}"), platform=platform,
+                         engine_version=version, timestamp=f"2026-10-0{day}T00:0{m}:00Z") for day, version in days for m in range(3)]
+        def shown(rows):
+            return {(r["engine_version"], r["timestamp"][:10]) for r in render_leaderboard.latest_session(rows)[0]}
+        for old, new, form in (("v0.21.0", "v0.22.0", "{}"), ("b13368", "b99999", "{}"), ("b13368", "b99999", "{}-win-cpu-x64")):
+            for platform in ("windows",) if "win" in form else ("android", "ios", "mac", "windows", "linux"):
+                runtime = "litert-lm" if old[0] == "v" else "llama.cpp"
+                before, after = form.format(old), form.format(new)
+                with self.subTest(platform=platform, runtime=runtime):
+                    week, back = runs(platform, runtime, (1, before), (2, after)), runs(platform, runtime, (1, before), (2, after), (3, before))
+                    with self.pinned(new):
+                        self.assertEqual(shown(week), {(after, "2026-10-02")})
+                        self.assertEqual(shown(back), {(after, "2026-10-02")})      # an older release measured later never comes back
+                    with self.pinned(old):
+                        self.assertEqual(shown(week), {(before, "2026-10-01")})
+                        self.assertEqual(shown(back), {(before, "2026-10-03")})
+                        self.assertEqual(shown(week[3:]), {(after, "2026-10-02")})  # the line of the new release itself
+        with self.pinned("v9.1"):
+            self.assertEqual(shown(runs("mac", "litert-lm", (1, "v9.1.0"), (2, "v9.1.1"))), {("v9.1.0", "2026-10-01")})
+            self.assertFalse(render_leaderboard.newer_release("b13368", "v0.21.0"))     # a build number and a release number
+        # as before: a hash goes by time, and so does the newest release of an engine without a pin
+        with self.pinned("b13368"):
+            self.assertEqual(shown(runs("mac", "mlx-swift", (1, "a" * 40), (2, "b" * 40))), {("b" * 40, "2026-10-02")})
+            self.assertEqual(shown(runs("android", "llama.cpp-gpu", (1, "b13368-snapdragon"), (2, "b99999-snapdragon"))),
+                             {("b99999-snapdragon", "2026-10-02")})
+
+    def test_a_release_that_the_pin_left_again_stands_in_no_pinned_row(self):
+        """A week on v0.22.0, its runs named as those of any pinned release, on a phone, and for one model the only runs there are."""
+        task = "long-context-1024-gen256"
+        def week(version, rate, model, day):
+            return [dict(row(rate, model_id=model, minute=m, campaign=f"results/raw/2026-10-0{day}-week-android"), engine_version=version,
+                         timestamp=f"2026-10-0{day}T00:0{m}:00Z") for m in range(3)]
+        rows = week("v0.21.0", 20.0, "org/new", 1) + week("v0.22.0", 90.0, "org/new", 2) + week("v0.22.0", 80.0, "org/only", 2)
+        line = "android litert-lm {} {} backend=gpu context-tokens=2048\n"
+        lists = line.format("org/new", task) + line.format("org/only", task)
+        beside = lists.replace("\n", " engine-build=v0.22.0-pregpu beside=v0.22.0\n")
+        page = [dict(r, task=render_leaderboard.HEADLINE_TASK) for r in rows]
+        for pin, extra, want in (
+                ("v0.22.0", lists, {("litert-lm-gpu", "org/new"): 90.0, ("litert-lm-gpu", "org/only"): 80.0}),
+                ("v0.21.0", lists, {("litert-lm-gpu", "org/new"): 20.0, ("litert-lm-gpu", "org/only"): None}),
+                ("v0.21.0", lists + beside, {("litert-lm-gpu", "org/new"): 20.0, ("litert-lm-gpu v0.22.0", "org/new"): 90.0,
+                                             ("litert-lm-gpu", "org/only"): None, ("litert-lm-gpu v0.22.0", "org/only"): 80.0})):
+            with self.subTest(pin=pin, beside=extra != lists), self.pinned(pin):
+                out = self.render(extra, rows)[0]
+                self.assertEqual({key: c["decode_tps"] for key, c in out.items() if key[1] in ("org/new", "org/only")}, want)
+                claims = {("android", "litert-lm-gpu", model): [("v0.22.0", {})] for model in ("org/new", "org/only") if extra != lists}
+                with patch.object(render_leaderboard, "load", lambda name: page if name == "device-runs.csv" else []), \
+                     patch.object(render_leaderboard, "beside_tags", lambda claims=claims: (claims, {})):
+                    text = render_leaderboard.generate()
+                self.assertEqual([number in text for number in ("20.0", "90.0", "80.0")], [number in want.values() for number in (20.0, 90.0, 80.0)])
 
     def test_every_run_cpu_capped_gives_a_number_without_an_order(self):
         # cpu-cap-rule, record -> summary column -> arm_row -> dashboard, in the shape of the
@@ -929,10 +1014,10 @@ class Dashboard(unittest.TestCase):
             self.assertTrue(all(q["times"] is None for q in got["open"].values()))
             return got["shown"], got["answer"], bool(got["open"])
         self.assertEqual(open_(self.long_answer()), (True, "answer passed", False))
-        self.assertEqual(open_(self.long_answer(text=OFF)), (False, "answer failed: the reply is empty or meaningless (1 of 1 runs)", True))
+        self.assertEqual(open_(self.long_answer(text=OFF)), (False, "answer failed: the reply was empty or only broken characters, so the model did not run correctly here (1 of 1 runs)", True))
         # the Mac runs each answer four times: one failed, unchecked or crashed run is enough
         self.assertEqual(open_(self.long_answer() + self.long_answer(text=OFF)),
-                         (False, "answer failed: the reply is empty or meaningless (1 of 2 runs)", True))
+                         (False, "answer failed: the reply was empty or only broken characters, so the model did not run correctly here (1 of 2 runs)", True))
         self.assertEqual(open_(self.long_answer() + self.long_answer(text="")), (True, "its answer was not checked", True))
         self.assertEqual(open_(self.long_answer() + self.long_answer(run_flags="engine-exit-139")),
                          (True, "its answer run ended badly: engine-exit-139", True))
@@ -978,7 +1063,7 @@ class Dashboard(unittest.TestCase):
                 out.append((runtime, a))
             return ("android", "native-benchmark-7168x256", *out)
         self.assertEqual(render_leaderboard.order(*numbers(self.long_answer))[0], 0)
-        failed = "answer failed: the reply is empty or meaningless (1 of 1 runs)"
+        failed = "answer failed: the reply was empty or only broken characters, so the model did not run correctly here (1 of 1 runs)"
         for answers, words in ((lambda runtime: [], "no answer at this length"),
                                (lambda runtime: self.long_answer(runtime, text=OFF), failed),
                                (lambda runtime: self.long_answer(runtime, text=OFF if runtime == "llama.cpp-gpu" else "PASS"), failed)):
@@ -1031,11 +1116,11 @@ class Dashboard(unittest.TestCase):
                 got = {(r["arm"], r["model_id"]): r for r in csv.DictReader(fh)}
         # appended last: the text-check and CPU-cap counts, then (2026-10-08) a warm cell's cold_tps, then (2026-12-23) the
         # runs that ended badly, why a cell has no time to first token, the first passes' prefill and TTFT, what was still getting faster,
-        # what the replies say of the number, and the time from the program's start to the first word
-        self.assertEqual(render_dashboard.CSV_FIELDS[-15:], ["text_fail", "cpu_capped", "cpu_capped_counted", "cold_tps",
+        # what the replies say of the number, the time from the program's start to the first word, and prompt speeds far apart
+        self.assertEqual(render_dashboard.CSV_FIELDS[-16:], ["text_fail", "cpu_capped", "cpu_capped_counted", "cold_tps",
                                                              "run_ended", "pass_state", "state_mark", "ttft_left_out",
                                                              "cold_prefill_tps", "cold_ttft_ms", "still_rising",
-                                                             "reply_note", "text_left_out", "faster_form", "start_to_first_word_ms"])
+                                                             "reply_note", "text_left_out", "faster_form", "start_to_first_word_ms", "prefill_apart"])
         self.assertEqual(got[("litert-lm-gpu", "org/model")]["status"], "text-fail")
         self.assertEqual(got[("litert-lm-gpu", "org/model")]["decode_tps"], "")
         self.assertEqual(got[("litert-lm-cpu", "org/model")]["text_fail"], "2/5")
@@ -1404,13 +1489,15 @@ class CliAndUpstreamAdditions(unittest.TestCase):
                     return fh.read()
             head = "## Which runtime is measured on which device\n"
             self.assertNotIn(head, readme(empty_out))
+            self.assertNotIn("beside-failures.csv", os.listdir(empty_out))
+            self.assertIn("`beside-failures.csv` (omitted with `--raw-dir`)", readme(empty_out))
             own = os.path.join(tmp, "own")
             os.makedirs(own)
             with open(os.path.join(own, "coverage.md"), "w") as fh:
                 fh.write("the file it was\n")
             with patch.object(build_summary, "ROOT", tmp), patch.object(build_summary, "OUT", own):
                 build_summary.main([])
-            self.assertEqual(sorted(os.listdir(own)), ["README.md", "device-runs.csv", "history.csv", "quality.csv"])
+            self.assertEqual(sorted(os.listdir(own)), ["README.md", "beside-failures.csv", "device-runs.csv", "history.csv", "own-past.json", "quality.csv"])
             # the same text with the table in it: whoever reads the list of files or the notes by their lines finds them
             files, table, notes = re.fullmatch(f"(.*?)({head}.*?)## What the files hold\n\n(.*)", readme(own), re.S).groups()
             self.assertEqual(files + notes, readme(empty_out))
@@ -2464,7 +2551,8 @@ class WindowsSshExecutor(unittest.TestCase):
         self.assertIn("SetProcessInformation(h, 4, ref s, size)", text)
         self.assertIn("if ($EngineQos -eq \"off\" -or ('BenchEngineQos' -as [type])) { return }", text)
         main = text[text.index("$job = Get-Content"):]
-        self.assertLess(main.index("Initialize-EngineQos"), main.index("Invoke-Run $launch $step.row $step.run "))
+        self.assertLess(main.index("Initialize-EngineQos"), main.index("Invoke-Run $x.launch $x.row $x.run "))
+        self.assertLess(main.index("Initialize-EngineQos"), main.index("Invoke-Undisturbed "))
         body = text[text.index("function Invoke-Run"):]
         self.assertIn('$qosWanted = ($EngineQos -eq "on") -or (($EngineQos -eq "alt") -and '
                       '((($RowIndex + $RunIndex) % 2) -eq 1))', body)
@@ -2483,8 +2571,9 @@ class WindowsSshExecutor(unittest.TestCase):
         text = (pathlib.Path(__file__).resolve().parent.parent / "windows" / "run_job.ps1").read_text(encoding="utf-8")
         self.assertIn("[int]$AfterGpuReadSeconds = 2,", text)
         body = text[text.index("function Invoke-Run"):]
-        self.assertIn('$gpuRow = (($Launch.args -join " ") -match "--backend=gpu") -or '
-                      '($Launch.tool -in "llama-gpu", "llama-cuda")', body)
+        self.assertIn("$gpuRow = Test-OnGpu $Launch", body)
+        self.assertIn('function Test-OnGpu($Launch) { return ([string]$Launch.tool).Split("@")[0] -in "llama-gpu", "llama-cuda" -or '
+                      '($Launch.args -join " ") -match "--backend=gpu" }', text)
         read = body.index("gpu = Get-GpuSample }")
         wait = body.index("if ($gpuRow) { Start-Sleep -Seconds $AfterGpuReadSeconds }")
         engine = body.index('$shell = Start-Process -FilePath "$env:SystemRoot\\System32\\cmd.exe"')
@@ -2514,7 +2603,7 @@ class WindowsSshExecutor(unittest.TestCase):
         self.assertIn("$busy = @(1..3 | ForEach-Object { Get-CpuBusyPercent })", wait)
         self.assertIn("if ($cpu -lt $QuietCpuPercent -and $gpu -lt $QuietGpuMiB -and $engOk)", wait)
         body = text[text.index("function Invoke-Run"):]
-        gate = body.index("$gate = $(if ($want) { Wait-Quiet -Engines } else { Wait-Quiet })")
+        gate = body.index("$gate = $(if ($Undisturbed) { \"quiet\" } elseif ($want) { Wait-Quiet -Engines } else { Wait-Quiet })")
         self.assertEqual(body[gate:].split("\n")[1].strip(), "$counters = Get-ProcessorCounters")
         before = body[body.index("$before = [ordered]@{"):body.index("gpu = Get-GpuSample }")]
         for key in ("quietGate = $gate", "processorTimePercent = $counters.processorTimePercent",

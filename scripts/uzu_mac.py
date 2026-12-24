@@ -25,7 +25,7 @@ import time
 import traceback
 import uuid
 
-from cell_gate import degenerate
+import stored_reply
 
 REPO = Path(__file__).resolve().parents[1]
 VERSION = "0.5.30"
@@ -293,8 +293,8 @@ def run_once(args, index, prompt, budget):
     within_budget = isinstance(stats.get("tokens_count_output"), int) and 0 < stats["tokens_count_output"] <= budget
     check = {"nonempty": bool(decoded.strip()), "answerNonempty": bool(text.strip()),
              "reasoningNonempty": bool(reasoning.strip()), "replacementCharacters": "\ufffd" in decoded,
-             "degenerate": degenerate(decoded[:200], 0.5),
-             "method": "existing cell_gate.degenerate first-200-character 6-gram ratio < 0.5; nonempty; U+FFFD",
+             "degenerate": stored_reply.repeats(decoded),
+             "method": "stored_reply.repeats, the whole reply with its reasoning; nonempty; U+FFFD",
              "coherence": "requires human review of decodedText; not established by this heuristic"}
     check["passed"] = check["answerNonempty"] and not check["degenerate"] and not check["replacementCharacters"]
     metrics = {"coldRun": True, "initialThermalState": before["snapshot"].get("thermal", "unknown"),

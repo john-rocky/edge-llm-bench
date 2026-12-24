@@ -21,6 +21,7 @@ import tempfile
 import threading
 import time
 import types
+from types import SimpleNamespace
 from unittest import mock
 
 import mac_program
@@ -194,7 +195,7 @@ def fixture(temp):
     put(root, "matrices/page.cells", "# page\n")
     put(root, "matrices/anchors.cells", CPU + " anchor=1\n")
     put(root, "matrices/ddp.cells", CPU + "\n")
-    # what the validator holds a phone's rows against: the largest file the phone loads, and the size of each file
+    # what the validator holds a phone's rows against: the size limit of the phone, and the size of each file
     put(root, "models/tracked-models.json", {"devices": {"phone": {"platform": "android", "max_file_bytes": 4_000_000_000}}})
     files = {word[5:] for list_ in (root / "matrices").glob("*.cells") for word in list_.read_text().split() if word.startswith("file=")}
     put(root, "scripts/testdata/phone-week.json", {"sizes": {f"example_{name}": 1_000_000_000 for name in sorted(files)}})
@@ -452,6 +453,7 @@ def llama_builds(temp, root, prepare, case):
     assert "Found b300 (v1.3.0), newer than the pinned b100." in said
     assert f"its android build: {entry['artifact']}, fetched from the project's release page, sha-256 " in said.lower()
     assert hashlib.sha256(hub.files[archive]).hexdigest() in said
+    assert said.endswith(" --checkout DIR --part beside (now).\n"), said
     case("the request names the release and the archive its build comes from")
     hub.asked.clear()
     commit(after, "The lines are on main")
@@ -945,6 +947,15 @@ def checked_upstream(temp, case):
         "sha256": hashlib.sha256(hub.files[page.replace("b300", "b310") + "/" + extra]).hexdigest(), "checked": "ran",
         "ran_on": [{"device": "Galaxy S26", "date": "2026-12-23"}]}, archives
     assert upstream_index.problems(got) == []
+    # a row beside the pinned one is stamped with its release alone: its record says which of the two files the phone ran
+    rows = []
+    for n, (device, build) in enumerate((("SM-1", "b310-snapdragon"), ("Pixel 8a", "b310"), ("Pixel 9", None))):
+        source = f"results/raw/night/app-path-android/llama.cpp_m_short-chat__besideb310_{n}.json"
+        put(root, source, {"conditions": {"engineBuild": build} if build else {}})
+        rows.append(",".join(("android", f"2026-12-2{4 + n}T01:00:00Z", "llama.cpp", "b310", "b310", "9", device, "PASS:screen", extra, source)))
+    put(root, "results/summary/device-runs.csv", "\n".join((",".join((*columns, "source")), *rows)) + "\n")
+    assert upstream_index.runs(root, "android-arm64", "b310") == {"Pixel 8a": "2026-12-25"}
+    assert upstream_index.runs(root, "android-arm64-snapdragon", "b310-snapdragon") == {"Galaxy S26": "2026-12-24"}
     archives["android-arm64-snapdragon"]["name"] = "another.tar.gz"
     assert upstream_index.problems(got)
     case("a build's Snapdragon archive is a fifth one of its entry, with the phones whose GPU ran it")
@@ -991,6 +1002,14 @@ def checked_upstream(temp, case):
     case("the repository's own index has the form")
 
 
+def long_title(case):
+    """What a log and the report call a step: its first line, and one that is cut says so."""
+    short, long = "python scripts/test_x.py " + "a" * 85, "python scripts/test_x.py " + "a" * 86
+    assert version_trigger.title(short + "\nmore") == short and len(short) == 110
+    assert version_trigger.title(long) == long[:104] + " (cut)"
+    case("the title of a step that is too long says that it is cut")
+
+
 def phone_weeks(temp, case):
     """Which phone runs which line beside, by the time its week has, and what the request says of it."""
     page, text, native, stress = ("matrices/page.cells", "matrices/dashboard-text-v1-android-t.cells",
@@ -1009,13 +1028,13 @@ def phone_weeks(temp, case):
             return twin(line, build) + f" exclude-on={left}:no-time-in-the-week"
         return (line.replace("v0.20.0-pregpu", build) if "engine-build=" in line else f"{line} engine-build={build}") + " beside=v0.21.0"
 
-    def tree(name, seconds, longs=0, on=None):
+    def tree(name, seconds, longs=0, on=None, limit=None, by_day=()):
         root = temp / name
         pins = engine_pins("v0.21.0")
         pins["android_pins"]["litert-lm"] = "v0.20.0"
         pins["litert-lm"].update({tag: build(tag) for tag in ("v0.20.0", "v0.20.0-pregpu")})
         put(root, "android/engine-pins.json", pins)
-        extra = [{"cells": native, "tag": "native"}, {"cells": stress, "tag": "stress"}]
+        extra = [{"cells": native, "tag": "native", **({"timeout_hours": limit} if limit else {})}, {"cells": stress, "tag": "stress"}]
         for n in range(longs):
             extra.append({"cells": f"matrices/long{n}.cells", "tag": f"long{n}"})
             put(root, extra[-1]["cells"], long.format(n) + "\n")
@@ -1031,7 +1050,7 @@ def phone_weeks(temp, case):
             "litert-lm/cpu example/cpu", "litert-lm/gpu example/gpu", "litert-lm/cpu example/big")}
             | {"litert-lm/cpu example/other native-benchmark-1024x256|1": [s], "llama.cpp example/anchor short-chat|3": [600]}
             | {f"llama.cpp example/long{n} short-chat|1": [18000] for n in range(longs)},
-            "stages": {}, "leads": {}, "rounds": {"seen": [1]}} for key, s in seconds.items()}
+            "stages": {}, "leads": {}, "rounds": {"seen": [1]}, "by_day": by_day} for key, s in seconds.items()}
         got = version_trigger.queue_twins(root, "litert-lm", "v0.21.0", "v0.20.0", DAY, root / "no-logs", lengths, on=on)
         return root, *got
 
@@ -1095,6 +1114,14 @@ def phone_weeks(temp, case):
             *_, phones = tree(f"late-{spare}", {"pixel8a": 1500, "s26": 2050})
         assert phones["s26"]["runs"].keys() == runs, (spare, phones["s26"])
     case("a run with lines beside has a quarter of an hour to spare in its night")
+    # the S26's list of a model of its own takes 5,400 s with its line beside, 6,210 with the share
+    for hours, runs in ((1.7, {"t"}), (1.8, {"t", "native"})):
+        *_, phones = tree(f"limit-{hours}", {"pixel8a": 1500, "s26": 900}, limit=hours)
+        assert phones["s26"]["runs"].keys() == runs, (hours, phones["s26"])
+        assert ("native: litert-lm-cpu example/other native-benchmark-1024x256 (the run would not end in its list's time limit)"
+                in phones["s26"]["left_out"]) == (hours == 1.7), phones["s26"]
+    assert f"\nLIMIT_SHARE = {version_trigger.LIMIT_SHARE}\n" in (SCRIPTS / "dashboard_job.py").read_text()
+    case("a run with lines beside ends in its list's own time limit, with the share to spare that the job asks for")
     _, _, _, _, _, phones = tree("full", {"pixel8a": 900, "s26": 1750}, longs=5)
     assert (phones["s26"]["nights"], phones["s26"]["left_out"]) == ([7, 7], [
         "native: litert-lm-cpu example/other native-benchmark-1024x256 (the week would take more than 7 nights)",
@@ -1108,6 +1135,15 @@ def phone_weeks(temp, case):
     with mock.patch.object(version_trigger, "PAGE_TASKS", ("another-task",)):
         *_, other = tree("full-2", *week[1:])
     assert other["s26"]["left_out"] == [f"native: litert-lm-cpu example/other native-benchmark-1024x256 {late}"], other["s26"]
+    *_, sunday = tree("full-3", *week[1:], by_day=[[6, 21600, False]])
+    assert (sunday["s26"]["nights"], sunday["s26"]["left_out"]) == ([7, 7], []), sunday["s26"]
+    hours, logs = temp / "hours.json", temp / "computer/logs/dashboard-job"
+    schedule = {"slots": [{"at": "02:00", "only": "s26"}], "devices": {"s26": {"platform": "android", "hold": "h", "release_by": "08:00"}}}
+    assert version_trigger.hours_by_day(schedule, "s26", logs) == []
+    put(temp, "computer/ops/local-paths.json", {"phone_day_hours": str(hours)})
+    write_json(hours, {"s26": [{"days": ["sun"], "at": ["08:05"], "until": "15:05", "wait_minutes": 10}]})
+    assert version_trigger.hours_by_day(schedule, "s26", logs) == [[6, 25200, False]]
+    case("the hours by day of the computer that has the job logs give a phone's week time for more lines")
     # and what is left is written down, both rows word for word
     assert [(w["cells"], w["pinned"], w["beside"], w["pair"]) for w in s26["wanted"]] == [
         (text, gpu, twin(gpu, "v0.21.0-pregpu"), ["litert-lm-gpu", "example/gpu", "gpu.litertlm", "short-chat"])], s26["wanted"]
@@ -1121,6 +1157,179 @@ def phone_weeks(temp, case):
     assert version_trigger.PAGE_TASKS == (first, *tasks)
     case("the rows written down are valid cells, and the order of the tasks is the page's own")
     case("a week that is full takes no line that would need one more night")
+
+
+def as_on_github(temp, case):
+    """A step sees what GitHub sets, on main and with the change, also where the checks are started without it."""
+    repo = temp / "checks-ci"
+    put(repo, ".github/workflows/data-pipeline.yml", "jobs:\n  one:\n    steps:\n      - run: test \"$CI $GITHUB_ACTIONS\" = \"true true\"\n")
+    git(repo, "init", "-q", "-b", "main")
+    commit(repo, "A step that asks")
+    place = temp / "checks-ci-said"
+    (place / "said").mkdir(parents=True)
+    with contextlib.redirect_stdout(io.StringIO()), mock.patch.dict(os.environ):
+        for name in ("CI", "GITHUB_ACTIONS"):
+            os.environ.pop(name, None)
+        got = version_trigger.check_trees(repo, {"base": "HEAD", "beside": "HEAD"}, place, place / "said")
+    assert [got[name]["passed"] for name in ("base", "beside")] == [1, 1] and got["base"]["total"] == 1, got
+    case("a step runs with CI and GITHUB_ACTIONS set, as on GitHub")
+
+
+def without_powershell(temp, root, case):
+    repo, which = temp / "powershell", shutil.which
+    git(temp, "clone", "-q", str(root), str(repo))
+    put(repo, ".github/workflows/data-pipeline.yml", "jobs:\n  one:\n    steps:\n      - run: exit 3\n      - run: exit 4\n      - run: exit 0\n")
+    put(repo, ".github/release-checks.tsv", "# made up\nneeds-powershell\texit 3\tit runs a script\nalways-holds\texit 4\tanother one\n")
+    commit(repo, "One step needs PowerShell")
+    for has, there, env in (("nothing", None, None), ("on the path", "/bin/pwsh", None), ("named", None, "/opt/pwsh")):
+        place = temp / f"powershell-{has.replace(' ', '-')}"
+        (place / "said").mkdir(parents=True)
+        clean = {k: v for k, v in os.environ.items() if k != "BENCH_PWSH"}
+        with mock.patch.dict(version_trigger.os.environ, {**clean, **({"BENCH_PWSH": env} if env else {})}, clear=True), \
+                mock.patch.object(version_trigger.shutil, "which", lambda name, *more, **keys: there if name == "pwsh" else which(name, *more, **keys)), \
+                contextlib.redirect_stdout(io.StringIO()):
+            got = version_trigger.check_trees(repo, {"base": "HEAD", "beside": "HEAD"}, place, place / "said")["base"]
+        assert (got.get("not_here"), got["failed_steps"], got["passed"]) == (
+            (["exit 3"], ["exit 4"], 1) if has == "nothing" else (None, ["exit 3", "exit 4"], 1)), (has, got)
+    case("a step that needs PowerShell says nothing on a computer without one")
+
+
+def mains_own_red(temp, root, case):
+    """Steps that are red without a change too: which of them the checks may lay at main's own door."""
+    repo = temp / "checks-mains-own"
+    git(temp, "clone", "-q", str(root), str(repo))
+    # what a step says: on main, with the change
+    says = {"same": ("  FAIL a\n  FAIL b\n\n2 failure(s); kept: /x", "  FAIL a\n  FAIL b\n\n2 failure(s); kept: /y"),
+            "fewer": ("  FAIL a\n  FAIL b\n2 failed", "  FAIL b\n1 failed"),
+            "unittest": ("ERROR: test_a (x.Y.test_a)\nFAIL: test_b (x.Y.test_b)\nRan 9 tests\n\nFAILED (failures=1, errors=1)",) * 2,
+            "another": ("  FAIL a\n1 failed", "  FAIL c\n1 failed"),
+            "one-more": ("  FAIL a\n1 failed", "  FAIL a\n  FAIL c\n2 failed"),
+            "broke-off": ("  FAIL a\n1 failed", "  FAIL a\n  ok b"),
+            "broke-off-on-main": ("  FAIL a\n  ok b", "  FAIL a\n1 failed"),
+            "hides-one": ("  FAIL a\n1 failed", "  FAIL a\n2 failed"),
+            "hides-one-on-main": ("  FAIL a\n2 failed", "  FAIL a\n1 failed"),
+            "unittest-hides-one": ("FAIL: test_b (x.Y.test_b)\nRan 9 tests\n\nFAILED (failures=1, errors=1)",) * 2,
+            "class-not-set-up": ("ERROR: setUpClass (x.Y)\nRan 2 tests\n\nFAILED (errors=1)",) * 2,
+            "module-not-set-up": ("ERROR: setUpModule (x)\nRan 0 tests\n\nFAILED (errors=1)",) * 2,
+            "not-loaded": ("ERROR: test_x (unittest.loader._FailedTest.test_x)\nRan 1 test\n\nFAILED (errors=1)",) * 2,
+            "count-first": ("  FAIL a\n  FAIL b\nFAILED 2",) * 2,
+            "count-first-hides-one": ("  FAIL a\nFAILED 2",) * 2,
+            "no-case": ("1 failed", "1 failed"),
+            "count-too-early": ("1 failed\n  FAIL a\n  ok b\n  ok c", "1 failed\n  FAIL a\n  ok b\n  ok c"),
+            "exception": ("  FAIL a\n1 failed\nTraceback (most recent call last):\nKeyError: 1",) * 2}
+    put(repo, "says.json", says)
+    put(repo, "say.py", "import json, os, sys\nprint(json.load(open('says.json'))[sys.argv[1]][os.path.exists('added')])\nsys.exit(1)\n")
+    steps = [*(f"python3 say.py {name}" for name in says), "true && python3 say.py same", "python3 say.py same | cat"]
+    put(repo, ".github/workflows/data-pipeline.yml", "jobs:\n  one:\n    steps:\n" + "".join(f"      - run: {step}\n" for step in steps))
+    commit(repo, "Steps that are red")
+    without = git(repo, "rev-parse", "HEAD").strip()
+    put(repo, "added", "x\n")
+    commit(repo, "A change")
+    place = temp / "checks-mains-own-said"
+    (place / "said").mkdir(parents=True)
+    with contextlib.redirect_stdout(io.StringIO()):
+        got = version_trigger.check_trees(repo, {"base": without, "beside": "HEAD"}, place, place / "said")["beside"]
+    own = [{"step": f"python3 say.py {name}", "cases": cases} for name, cases in (
+        ("same", ["a", "b"]), ("fewer", ["b"]), ("unittest", ["test_a (x.Y.test_a)", "test_b (x.Y.test_b)"]), ("count-first", ["a", "b"]))]
+    assert got["on_main"] == own, got["on_main"]
+    assert got["new_failures"] == ["python3 say.py another: c", "python3 say.py one-more: c"] and got["failed"] == len(steps), got
+    case("a step that is red on main itself is laid there only when it names the same cases or fewer, and all of them, both times")
+    asked = next(path.parent for path in temp.glob("*/*/REQUEST.json"))
+    words = "red on main itself, with no other case here: python3 say.py fewer: b\n"
+    request = {**read(asked / "REQUEST.json"), "checks": dict(base=got, beside=got, move=None)}
+    folder = temp / "said-mains-own"
+    shutil.copytree(asked, folder, ignore=shutil.ignore_patterns("WORD.json"))
+    put(folder, got["log"], (place / "said" / got["log"]).read_text())
+    version_trigger.summary(folder, request, temp)
+    assert f"  Not of this change, {words}" in (folder / "SUMMARY.md").read_text()
+    (folder / "REQUEST.json").write_text(json.dumps(request))
+    assert f"not counted against the beside part, {words}" in trigger_said("approve", folder, "--by", "Somebody")
+    case("the summary and the word name main's own red steps with their cases")
+
+
+def groups_of_a_step(temp, case):
+    """A test file whose cases stand in groups runs as one step for each group that it names, or whole when it does not name them."""
+    repo = temp / "checks-groups"
+    put(repo, "say.py", "import os, sys\nmore = sys.argv[2:]\nif more == ['--list']:\n    print(*open(sys.argv[1]).read().split())\n"
+                        "    sys.exit(sys.argv[1] == 'fails')\nprint(*more)\nsys.exit(more == ['--group', 'b'] and os.path.exists('added'))\n")
+    for name, groups in (("whole", "a b c-1\n"), ("fails", "a b\n"), ("twice", "a a\n"), ("odd", "a b;c\n"), ("none", "\n")):
+        put(repo, name, groups)
+    names = ("whole", "fails", "twice", "odd", "none")
+    put(repo, ".github/workflows/data-pipeline.yml", "jobs:\n  one:\n    steps:\n" + "".join(f"      - run: python3 say.py {n}\n" for n in names)
+        + "      - run: python3 say.py alone\n")
+    git(repo, "init", "-q", "-b", "main")
+    commit(repo, "Steps")
+    without = git(repo, "rev-parse", "HEAD").strip()
+    put(repo, "added", "x\n")
+    commit(repo, "A change")
+    place = temp / "checks-groups-said"
+    (place / "said").mkdir(parents=True)
+    with contextlib.redirect_stdout(io.StringIO()), mock.patch.object(version_trigger, "IN_GROUPS", tuple(f"python3 say.py {n}" for n in names)):
+        got = version_trigger.check_trees(repo, {"base": without, "beside": "HEAD"}, place, place / "said")
+    alone = [f"python3 say.py whole --group {name}" for name in ("a", "b", "c-1")]
+    for checks in got.values():
+        assert checks["groups"] == {"python3 say.py whole": alone} and checks["total"] == 8 and "near_limit" not in checks, checks
+        assert {step for step, *_ in checks["took"]} == {*alone, *(f"python3 say.py {n}" for n in (*names[1:], "alone"))}, checks["took"]
+    assert got["base"]["passed"] == 8 and got["beside"]["new_failures"] == [alone[1]], got
+    case("a test file in groups is one step for each group that it names; one that does not name them runs whole")
+    tree = SimpleNamespace(limits=version_trigger.STEP_LIMITS)
+    for took, words in (((7500, 5000), ""), ((7561, 0), "7561 s by the clock, 70 % of what a check may take"),
+                        ((60, 6480), "6480 s of processor time, 90 % of what a check may take")):
+        tree.took = {0: took}
+        assert version_trigger.Tree.near(tree, 0) == words, (took, version_trigger.Tree.near(tree, 0))
+    with contextlib.redirect_stdout(io.StringIO()), mock.patch.object(version_trigger, "NEAR", -1):
+        (place / "again").mkdir()
+        (place / "again/said").mkdir()
+        got = version_trigger.check_trees(repo, {"base": without, "beside": without}, place / "again", place / "again/said")["base"]
+    assert [row["step"] for row in got["near_limit"]] == [*(f"python3 say.py {n}" for n in names), "python3 say.py alone"], got["near_limit"]
+    assert got["failed"] == 0 and "\nclose to a limit: python3 say.py whole: " in (place / "again/said/checks-base.txt").read_text()
+    case("a step that used more than 70 % of a limit is named with what it used, and stays green")
+    # the real ones: each is a step of the workflow, and its groups are all of its cases
+    import dashboard_job_selftest
+    workflow = SCRIPTS.parent / ".github/workflows/data-pipeline.yml"
+    (place / "real").mkdir()
+    tree = version_trigger.Tree("", workflow, place / "real", root=SCRIPTS.parent)
+    assert {*version_trigger.IN_GROUPS} <= {step for _, step in tree.steps}, "a step has another name in the workflow"
+    whole = len(tree.steps)
+    tree.by_groups()
+    step, = version_trigger.IN_GROUPS
+    assert tree.groups == {step: [f"{step} --group {name}" for name in dashboard_job_selftest.GROUPS]}, tree.groups
+    assert len(tree.steps) == whole - 1 + len(dashboard_job_selftest.GROUPS)
+    assert sorted(n for one in tree.lists for n in one) == list(range(len(tree.steps)))
+    case("the weekly job's test runs by its groups, all of them")
+
+
+def trigger_said(*args):
+    return subprocess.run([sys.executable, "-B", str(TRIGGER), *map(str, args)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True).stdout
+
+
+def three_mornings(temp, root, everywhere, prepare, trigger, case):
+    """The pin cannot move on the first morning, a program is not on record; its lines go onto main; on the third it is there."""
+    out, main, real = temp / "mornings", temp / "mornings-main", (temp / "fake_bump.py").read_text(encoding="utf-8")
+    first, second = out / "litert-lm-v0.21.0", out / "litert-lm-v0.21.0-round2"
+    lacking = put(temp, "lacking_bump.py", "import os, sys\nif '--beside' not in sys.argv and not os.path.exists('programs-on-record'):\n"
+                  "    sys.exit('the Windows program is not on record')\n" + real)
+    git(temp, "clone", "-q", str(root), str(main))
+    again = lambda **more: prepare(output=out, source=everywhere, target=main, bump=lacking, **more)      # noqa: E731
+    assert "prepared:" in again()
+    move = read(first / "REQUEST.json")["move"]
+    assert move["patch"] is None and move["again"] is True and move["reason"].startswith("pin_bump exited 1"), move
+    said = again(expected=0)
+    assert f"already prepared: {first}; the pin's move is not in it yet, the next run tries again: its lines beside the pin are not on main yet" in said, said
+    trigger("approve", first, "--by", "Somebody")
+    trigger("apply", first, "--checkout", main, "--part", "beside")
+    commit(main, "The lines beside")
+    said = again(expected=0)
+    assert f"already prepared: {first}; the pin's move is not in it yet, the next run tries again: pin_bump exited 1" in said and not second.exists(), said
+    put(main, "programs-on-record", "both\n")
+    commit(main, "The programs")
+    assert f"prepared: {second}" in again()
+    request = read(second / "REQUEST.json")
+    assert request["move"]["patch"] == "move.patch" and "again" not in request["move"] and request["beside"]["patch"] is None, request["move"]
+    assert f"already prepared: {second}\n" in again(expected=0)
+    trigger("approve", second, "--by", "Somebody")
+    trigger("apply", second, "--checkout", main, "--part", "move")
+    case("a request without the pin's move stays open: each later run says what it waits for, and brings the move alone once it can be written")
 
 
 def rounds(temp, root, whole, prepare, trigger, case):
@@ -1152,6 +1361,7 @@ def rounds(temp, root, whole, prepare, trigger, case):
     case("Android first: the phones' lines are the ones the whole release brings, byte for byte, and the pin waits for the others")
     assert "already prepared:" in prepare(output=out, source=android, expected=0) and not second.exists()
     case("the same platforms again make no second request")
+    three_mornings(temp, root, everywhere, prepare, trigger, case)
 
     on_main = temp / "round-main"
     git(temp, "clone", "-q", str(root), str(on_main))
@@ -1201,13 +1411,177 @@ def rounds(temp, root, whole, prepare, trigger, case):
         git(temp, "clone", "-q", str(entered), str(tree))
         file = tree / "matrices/page.cells"      # one list with the lines of both
         file.write_text(f"mac litert-lm example/mac short-chat\n{CPU}\n{GPU}\n")
-        with mock.patch.object(version_trigger, "twin_options", with_mac):
+        with mock.patch.object(version_trigger, "twin_options", with_mac), mock.patch.object(version_trigger, "MAC_BESIDE_PROGRAMS", ()):
             for turn in turns:
                 version_trigger.queue_twins(tree, "litert-lm", "v0.21.0", "v0.19.0", DAY, temp / "no-logs", out_on=turn)
         lists[name] = file.read_text().splitlines()
         assert lists[name].count(HEADER) == 1 and sum("beside=v0.21.0" in line.partition("#")[0] for line in lists[name]) == 3, lists[name]
     assert sorted(lists["one"]) == sorted(lists["two"]) == sorted(lists["other"])
     case("two rounds in either order leave the same lines as one round, and one note")
+
+
+def mac_pairs(temp, case):
+    """The Mac's lines of a new release: pairs of two programs, where a published one has it, or for MLX one built here."""
+    assert version_trigger.MAC_PAIRS is False
+    version_trigger.MAC_PAIRS = True
+    page, part, rung, own = ("matrices/page.cells", "matrices/mac-t.cells", "matrices/rungs/mac-t-1.cells", "matrices/tracked-mac.cells")
+    counts, small = "matrices/dashboard-native-v1-mac.cells", "matrices/rungs/m4-n-1.cells"
+    litert = "mac litert-lm example/mac short-chat context-tokens=2048"
+    task = "mac litert-lm example/mac native-benchmark-1024x256 context-tokens=2048"
+    anchor, mlx = "mac mlx-swift example/mlx short-chat anchor=1", "mac mlx-swift example/mlx long-context-1024-gen256"
+    rows = [anchor, mlx, litert, task]
+    root = temp / "mac-pairs"
+    put(root, "ops/dashboard-v1/schedule.json", {
+        "cells": page, "anchors": "matrices/anchors.cells", "devices": {"m4": {"platform": "mac", "parts": [
+            {"tag": "t", "cells": part, "rungs": [rung]}, {"tag": "k", "cells": own, "own_set": "models/x.json"},
+            {"tag": "n", "cells": counts, "own_set": counts, "rungs": [small]}]}}})
+    put(root, "matrices/anchors.cells", anchor + "\n")
+    put(root, "environment.lock.json", {"arms": {
+        "litert-lm": {"mac": {"tag": "v0.21.0"}}, "llama.cpp": {"tag": "b300"},
+        "mlx-swift-lm": {"mac": {"mlx_swift": "0.33.0", "revision": "a" * 40}}}})
+    archive = lambda name: [{"name": f"{name}.tar.gz"}]
+    put(root, "ops/beside-pins.json", {"mlx-swift": {"0.34.0": {}, "0.33.1": {"program_sha256": "0" * 64}}})
+    put(root, "releases/index.json", {"schema": 1, "releases": [
+        {"tag": "macos-2", "platform": "macos-arm64", "archives": archive("two"), "engines": {
+            "litert-lm": {"version": "v0.22.0"}, "llama.cpp": {"version": "b300"}, "mlx-swift": {"version": "0.34.0"}}}],
+        "latest": {"macos-arm64": {"v0.22.0": {"standard": {"tag": "macos-2", "archives": ["two.tar.gz"]}}}}})
+
+    def queue(runtime, version, fresh=True):
+        if fresh:
+            for file in (page, part, rung, own):
+                put(root, file, "\n".join(rows) + "\n")
+            for file in (counts, small):
+                put(root, file, "\n".join([anchor, task]) + "\n")
+        platforms, files, devices, twinned, phones = version_trigger.queue_twins(
+            root, runtime, version, "pinned", DAY, root / "no-logs")
+        return platforms["mac"], files, version_trigger.device_steps(version, devices, twinned, phones, runtime)
+
+    left = lambda file: [line for line in (root / file).read_text().splitlines() if not line.startswith("#")]
+    stats, files, steps = queue("litert-lm", "v0.22.0")
+    assert files == {page: 2, part: 2, rung: 2, counts: 1, small: 1} and left(own) == rows, files
+    both = [anchor, mlx, litert, litert + " beside=v0.22.0", task, task + " beside=v0.22.0"]
+    assert left(part) == both and left(counts) == left(small) == [anchor, *both[-2:]], (left(part), left(counts))
+    assert stats["reasons"]["a line that gets the new release with the pin move"] == 2, stats
+    assert len(steps) == 1 and "after the push: nothing by hand" in steps[0] and "setup mac --beside v0.22.0" in steps[0]
+    case("a Mac line of the weekly table and of the 1,024 / 256 list gets its pair in every file that holds it, a followed "
+         "model's does not")
+    import validate_cells
+    assert not [e for file in (page, part, rung, counts, small) for e in validate_cells.validate_file(str(root / file))[0]]
+    assert not validate_cells.check_rungs(["t", "n"], str(root / "ops/dashboard-v1/schedule.json"), root)
+    case("the lists with pairs pass the validator, and the rung holds what its part holds")
+    stats, files, steps = queue("mlx-swift", "0.33.1")
+    assert left(part) == [anchor, mlx, mlx + " beside=0.33.1", litert, task] and stats["reasons"]["session anchor line"] == 6
+    assert "scripts/build_mac_beside.py" in steps[0] and "setup mac" not in steps[0], steps
+    case("an MLX Swift release goes beside its lines, never beside the session anchor")
+    stats, files, _ = queue("mlx-swift", "0.34.0")
+    assert files == {} and "no Mac program with MLX Swift 0.34.0 yet (scripts/build_mac_beside.py 0.34.0 builds it)" in stats["reasons"]
+    case("a published program with that MLX Swift is no reason for a pair: the program has to be built here")
+    llama = "mac llama.cpp example/llama short-chat"
+    rows.append(llama)
+    stats, files, _ = queue("llama.cpp", "b400")
+    assert files == {} and "no Mac program with llama.cpp b400 yet (scripts/build_mac_beside.py b400 builds it)" in stats["reasons"], stats
+    known = read(root / "ops/beside-pins.json")
+    put(root, "ops/beside-pins.json", {**known, "llama.cpp-mac": {"b400": {"program_sha256": "0" * 64}}})
+    stats, files, _ = queue("llama.cpp", "b400")
+    assert files == {page: 1, part: 1, rung: 1} and left(part) == [*rows, llama + " beside=b400"], (files, left(part))
+    index = read(root / "releases/index.json")
+    index["releases"][0]["engines"]["llama.cpp"]["version"] = "b500"
+    put(root, "releases/index.json", index)
+    stats, files, steps = queue("llama.cpp", "b500")
+    assert left(part) == [*rows, llama + " beside=b500"] and "setup mac --beside b500" in steps[0], (left(part), steps)
+    rows.remove(llama)
+    case("a llama.cpp release goes beside its line once its program is registered here or published")
+    version_trigger.MAC_PAIRS = False
+    for runtime, version in (("litert-lm", "v0.22.0"), ("mlx-swift", "0.33.1")):
+        stats, files, _ = queue(runtime, version)
+        assert files == {} and any("switched off" in reason for reason in stats["reasons"]), stats
+    version_trigger.MAC_PAIRS = True
+    case("no line of the Mac gets a pair while they are switched off")
+    for runtime, version, why in (("litert-lm", "v0.23.0", "names no Mac program with LiteRT-LM v0.23.0"),
+                                  ("litert-lm", "v0.21.0", "already has v0.21.0"), ("mlx-swift-lm", "3.34.0", "has only a commit")):
+        stats, files, steps = queue(runtime, version)
+        assert (files, steps, left(part)) == ({}, [], rows) and any(why in reason for reason in stats["reasons"]), stats
+    case("no pair without a published Mac program of that release, and none for a release the Mac already has")
+    put(root, part, "\n".join([mlx, litert, litert + " beside=v0.21.5", task, task + " beside=v0.21.5"]) + "\n")
+    stats, files, _ = queue("litert-lm", "v0.22.0", fresh=False)
+    assert left(part) == [mlx, litert, litert + " beside=v0.22.0", task, task + " beside=v0.22.0"], left(part)
+    stats, files, _ = queue("litert-lm", "v0.22.0", fresh=False)
+    assert files == {} and stats["already_queued"] == 8, (files, stats)
+    case("a later release takes the place of an earlier one beside the same line, and the second call changes nothing")
+    version_trigger.MAC_PAIRS = False
+
+
+def llama_request(temp, case):
+    """The same from a Mac program with a newer llama.cpp: one request with the lines of every platform that can run it."""
+    folder = temp / "llama-mac"
+    folder.mkdir()
+    root, base = fixture(folder)
+    line = "mac llama.cpp example/llama short-chat"
+    put(root, "matrices/mac.cells", (root / "matrices/mac.cells").read_text() + line + "\n")
+    commit(root, "a llama.cpp line of the Mac")
+    upstream = put(folder, "upstream.json", {"llama.cpp": "b200"})
+    index = put(folder, "index.json", index_data())
+    built = root / ".build/beside/own-llama.cpp-b200-x"
+    put(built, "BUILD.json", {
+        "schema": 1, "recipe": "r", "commit": "c" * 40, "code": "d" * 64, "program_sha256": "e" * 64, "mlx-swift": "0.33.0",
+        "mlx-swift-lm": "a" * 40, "xcode": "27A1", "sdk": "26A1", "built": DAY, "runtime": "llama.cpp", "llama.cpp": "b200",
+        "archive": "llama-b200-xcframework.zip", "archive_sha256": "1" * 64, "library_sha256": "2" * 64,
+        "pinned": {"commit": "c" * 40, "program_sha256": "9" * 64, "llama.cpp": "b100"}})
+    put(built, "FILES.sha256", hashlib.sha256((built / "BUILD.json").read_bytes()).hexdigest() + "  BUILD.json\n")
+    run([sys.executable, "-B", str(TRIGGER), "run", "--root", str(root), "--index", str(index), "--upstream", str(upstream),
+         "--out", str(folder / "requests"), "--date", DAY, "--work", str(folder / "work"), "--no-checks", "--no-download", "--only", "llama.cpp",
+         "--mac-pairs"], temp, 10, None)
+    request = read(folder / "requests/llama.cpp-b200/REQUEST.json")
+    text = (folder / "requests/llama.cpp-b200/beside.patch").read_text()
+    assert request["beside"]["files"]["matrices/mac.cells"] == 1 and f"+{line} beside=b200\n" in text, request["beside"]
+    assert request["beside"]["validator"]["rc"] == 0, request["beside"]["validator"]
+    assert "scripts/build_mac_beside.py" in " ".join(request["beside"]["device_steps"]), request["beside"]["device_steps"]
+    git(root, "apply", str(folder / "requests/llama.cpp-b200/beside.patch"))
+    after = read(root / "ops/beside-pins.json")
+    assert after["llama.cpp-mac"]["b200"]["pinned"]["engine_version"] == "b100" and "llama.cpp" not in after, after
+    assert "beside the pinned one with llama.cpp b100" in (folder / "requests/llama.cpp-b200/SUMMARY.md").read_text()
+    case("a llama.cpp program built here comes with its line and its entry, under a key that no phone's line is held against")
+
+
+def mlx_request(temp, case):
+    """From a Mac program with a newer MLX Swift, built in this checkout, to its request: the lines and the program's entry."""
+    folder = temp / "mlx"
+    folder.mkdir()
+    root, base = fixture(folder)
+    upstream = put(folder, "upstream.json", {"mlx-swift": "0.33.1"})
+    index = put(folder, "index.json", index_data())
+    pins = read(root / "ops/beside-pins.json")
+
+    def trigger(*more, expected=10):
+        return run([sys.executable, "-B", str(TRIGGER), "run", "--root", str(root), "--index", str(index), "--upstream", str(upstream),
+                    "--out", str(folder / "requests"), "--date", DAY, "--work", str(folder / "work"), "--no-checks", "--only", "mlx-swift",
+                    *more], temp, expected, None)
+
+    said = trigger("--mac-pairs", expected=version_trigger.NOTHING_TO_RUN)
+    assert "no Mac program with MLX Swift 0.33.1 yet (scripts/build_mac_beside.py 0.33.1 builds it)" in said, said
+    case("a new MLX Swift release without its Mac program gets no request, and the line names the command that builds it")
+    built = root / ".build/beside/own-mlx-swift-0.33.1-x"
+    build = {"schema": 1, "recipe": "r", "commit": "c" * 40, "code": "d" * 64, "program_sha256": "e" * 64, "mlx-swift": "0.33.1",
+             "mlx-swift-lm": "a" * 40, "mlx-swift-revision": "f" * 40, "runtime": "mlx-swift", "xcode": "27A1", "sdk": "26A1", "built": DAY,
+             "pinned": {"commit": "c" * 40, "program_sha256": "9" * 64, "mlx-swift": "0.33.0", "mlx-swift-lm": "a" * 40}}
+    put(built, "BUILD.json", build)
+    put(built, "FILES.sha256", "0" * 64 + "  BUILD.json\n")
+    trigger("--mac-pairs", expected=version_trigger.NOTHING_TO_RUN)
+    case("a program folder that is not as it was built counts for nothing")
+    put(built, "FILES.sha256", hashlib.sha256((built / "BUILD.json").read_bytes()).hexdigest() + "  BUILD.json\n")
+    said = trigger(expected=version_trigger.NOTHING_TO_RUN)
+    assert "switched off" in said, said
+    trigger("--mac-pairs")
+    request = read(folder / "requests/mlx-swift-0.33.1/REQUEST.json")
+    assert request["beside"]["files"] == {"matrices/mac.cells": 1, "matrices/mac-r2.cells": 1}, request["beside"]
+    assert request["beside"]["validator"]["rc"] == 0, request["beside"]["validator"]
+    text = (folder / "requests/mlx-swift-0.33.1/beside.patch").read_text()
+    assert text.count("+mac mlx-swift example/mlx short-chat beside=0.33.1") == 2 and f'"program_sha256": "{"e" * 64}"' in text
+    assert "beside the pinned one with MLX Swift 0.33.0" in (folder / "requests/mlx-swift-0.33.1/SUMMARY.md").read_text()
+    git(root, "apply", str(folder / "requests/mlx-swift-0.33.1/beside.patch"))
+    after = read(root / "ops/beside-pins.json")
+    assert after.pop("mlx-swift")["0.33.1"]["pinned"]["program_sha256"] == "9" * 64 and after == pins, after
+    case("with the program built here, one patch brings the lines and the program's entry, and changes no other entry")
 
 
 def main():
@@ -1237,7 +1611,7 @@ from pathlib import Path
 import sys
 sys.path.insert(0, {str(SCRIPTS)!r})
 import pin_bump
-assert '--from' in sys.argv and '--index' in sys.argv
+assert '--from' in sys.argv and '--index' in sys.argv and ('--beside' in sys.argv or '--ahead' in sys.argv)
 assert json.loads(Path(sys.argv[sys.argv.index('--index') + 1]).read_text())['schema'] == 1
 if '--dry-run' not in sys.argv:
     pins = json.loads(Path('android/engine-pins.json').read_text())
@@ -1400,6 +1774,7 @@ if '--beside' in sys.argv:
         prepare(output=temp / "entered-offline", target=entered, bump=failure)
         req = read(temp / "entered-offline/litert-lm-v0.21.0/REQUEST.json")
         assert req["beside"]["twins"] == 3 and req["record_rc"] == 2 and req["move"]["patch"] is None
+        assert req["move"]["reason"] == "pin_bump exited 2: a server that does not answer", req["move"]
         case("a build that is entered already keeps its entry word for word, and its lines need no download")
         said = prepare(output=temp / "greedy", bump=greedy, expected=2)
         assert "more would change than the added builds of litert-lm v0.21.0" in said and not any((temp / "greedy").iterdir())
@@ -1409,7 +1784,23 @@ if '--beside' in sys.argv:
         req = read(temp / "silent/litert-lm-v0.21.0/REQUEST.json")
         assert req["beside"]["twins"] == 3 and req["move"]["patch"] is None, req["move"]
         assert re.search(r"it could not be made: .*No such file.*pin-bump-report.md", req["move"]["reason"]), req["move"]
-        assert "The pin cannot move yet" not in (temp / "silent/litert-lm-v0.21.0/SUMMARY.md").read_text()
+        said = (temp / "silent/litert-lm-v0.21.0/SUMMARY.md").read_text()
+        assert "The pin cannot move yet" not in said and "--part move" not in said, said
+        assert said.endswith(" --checkout DIR --part beside (now).\nFor a request with the move of the pin: delete this folder and run the trigger again.\n"), said
+        whole = (folder / "SUMMARY.md").read_text()
+        assert whole.endswith(" --checkout DIR --part beside (now), and --part move (at the rollout date).\n"), whole
+        case("the summary names the parts that are there, and the way to a move that is not")
+        idle = put(temp, "idle_bump.py", "from pathlib import Path\nimport sys\nif '--beside' not in sys.argv:\n    Path('pin-bump-report.md').write_text('x')\n"
+                   "    raise SystemExit(0)\n" + fake.read_text())
+        prepare(output=temp / "idle", bump=idle)
+        move = read(temp / "idle/litert-lm-v0.21.0/REQUEST.json")["move"]
+        assert move["patch"] is None and move["reason"] == "it could not be made: pin_bump ended well and changed no file", move
+        try:
+            version_trigger.git(root, "-c", "user.name=x", "show-ref", "--verify", "--quiet", "refs/heads/none")
+            assert False, "a git command that failed was taken for one that did not"
+        except ValueError as e:
+            assert str(e) == "git show-ref exited 1", e
+        case("a move that changed nothing says so, and a git command that says nothing is named")
         trigger("approve", temp / "silent/litert-lm-v0.21.0", "--by", "Somebody")
         broken = temp / "silent-target"
         git(temp, "clone", "-q", str(root), str(broken))
@@ -1629,9 +2020,13 @@ if '--beside' in sys.argv:
                     system, tree, got[tree])
             assert got["beside"]["new_failures"] == [only, f"{more}: b"], (system, got)
             said = (place / "said/checks-beside.txt").read_text()
-            for told in ("cannot run here, CI runs its job on a Mac: exit 4\n", "checks: 1 passed, 3 failed, 1 cannot run here, 5 total\n"):
+            for told in ("cannot run here, CI runs it where it can: exit 4\n", "checks: 1 passed, 3 failed, 1 cannot run here, 5 total\n"):
                 assert (told in said) == (system == "linux"), said
         case("a red step of a Mac's job says nothing on another computer, and counts there too when it is red with the part alone")
+        as_on_github(temp, case)
+        without_powershell(temp, root, case)
+        mains_own_red(temp, root, case)
+        groups_of_a_step(temp, case)
         next_line = put(temp, "next-line.yml", "jobs:\n  t:\n    steps:\n      - run:\n          exit 7\n")
         assert "not read" in trigger("checks", root, "--workflow", next_line, expected=2)
         case("checks refuse a run value written on the lines after its key")
@@ -1738,6 +2133,34 @@ if '--beside' in sys.argv:
         assert "the pin is on v0.21.0 here" in apply(target=nightly) and git(nightly, "status", "--porcelain") == ""
         case("both parts go on after commits that touch results/ alone")
 
+        # a machine whose list follows the pin: the move is prepared ahead of its first run, and goes on after it
+        machine = temp / "machine"
+        git(temp, "clone", "-q", str(root), str(machine))
+        schedule = read(machine / "ops/dashboard-v1/schedule.json")
+        schedule["devices"]["pc"] = {"platform": "windows", "parts": [{"tag": "chat", "cells": "matrices/windows.cells"}]}
+        put(machine, "ops/dashboard-v1/schedule.json", schedule)
+        put(machine, "matrices/windows.cells", "".join(
+            f"windows litert-lm example/model short-chat backend={backend} context-tokens=2048 file=model.litertlm\n" for backend in ("cpu", "gpu")))
+        put(machine, "windows/engine-pins.json", {"windows_pins": {"litert-lm": "v0.19.0"}, "litert-lm": {"v0.21.0": {"tag": "v0.21.0"}}})
+        columns = "platform,runtime,engine_version,decode_tps\n"
+        put(machine, "results/summary/device-runs.csv", columns)
+        commit(machine, "A list for Windows")
+        prepare(output=temp / "requests-machine", target=machine)
+        asked = temp / "requests-machine/litert-lm-v0.21.0"
+        assert read(asked / "REQUEST.json")["move"]["patch"] == "move.patch"
+        trigger("approve", asked, "--by", "Somebody")
+        move = lambda expected: trigger("apply", asked, "--checkout", machine, "--part", "move", expected=expected)
+        assert "the pin does not move to v0.21.0 yet: Windows has not measured v0.21.0 yet" in move(2)
+        assert git(machine, "status", "--porcelain") == ""
+        phones = temp / "machine-beside"
+        git(temp, "clone", "-q", str(machine), str(phones))
+        trigger("apply", asked, "--checkout", phones, "--part", "beside")       # the lines beside the pin wait for nobody
+        put(machine, "results/summary/device-runs.csv", columns + "windows,litert-lm-cpu,v0.21.0,9.9\n")
+        commit(machine, "The first run there")
+        assert "Windows has no run of v0.21.0 on its GPU yet" in move(0)
+        assert read(machine / "android/engine-pins.json")["android_pins"]["litert-lm"] == "v0.21.0"
+        case("the move is prepared before a machine has measured the release, and applied only after")
+
         # the checks: a small workflow of this tree, one step of which turns red with the lines beside
         step = "      - run: '! grep -q \"beside=v0.21.0\" matrices/android.cells'\n"
         for name, workflow, said, code in (
@@ -1791,7 +2214,7 @@ if '--beside' in sys.argv:
         request["checks"]["beside"]["not_here"] = ["needs a Mac"]
         (away / "REQUEST.json").write_text(json.dumps(request))
         said = trigger("approve", away, "--by", "Somebody")
-        assert "says nothing of the beside part, cannot run here, CI runs its job on a Mac: needs a Mac\n" in said, said
+        assert "says nothing of the beside part, cannot run here, CI runs it where it can: needs a Mac\n" in said, said
         case("who approves reads which steps could not run on this computer")
         # a step whose runs are red as the file `red` says, a line each: tree and number of the run there, then the cases it names, each
         # with values that differ from run to run; it leaves a file in its TMPDIR
@@ -2074,7 +2497,11 @@ for _ in range(12):
         stopped_runs(temp, root, prepare, case)
         checked_upstream(temp, case)
         rounds(temp, root, folder, prepare, trigger, case)
+        long_title(case)
         phone_weeks(temp, case)
+        mac_pairs(temp, case)
+        mlx_request(temp, case)
+        llama_request(temp, case)
     print(f"OK {cases} cases")
 
 

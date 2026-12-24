@@ -15,7 +15,8 @@ the admitted weekly rows (SESSION.json, campaign names holding 'dashboard', a la
 rows out): render_leaderboard.arm_row of that campaign's rows alone, read by
 render_dashboard.headline_regime. One point a day (render_leaderboard.latest_session over the
 day's rows). Per metric, a shown point with a value against the nearest earlier shown point with
-a value of the same prompt version and harness stamp, and for decode also of the same regime,
+a value that was measured in the same way (same_way.changes: the text, the harness stamp, the counted pass, the settings, the
+release's file; what changed stands in way_changed),
 using diff_pct. The prompt version (the summary's prompt_version: the 1K
 task's tail changed under its id on 2026-10-19) cuts a series as the regime does: the first point of
 a new version is compared with none (prompt_changed, "prompt <old> -> <new>: not compared"), so a
@@ -24,9 +25,11 @@ changed task text never reads as a regression or queues a retake. A drop between
 harness_stamp; on the Apple LiteRT-LM rows since 2026-11-10 its suffix says where a run stops at its
 output budget and that the channel KV filter is off) cuts a series the same way (harness_changed,
 "harness <old> -> <new>: not compared"): a changed measurement contract is not the engine's change.
-A point is compared only with an earlier one that ran the same model file, by its name (the summary's model_file): the
+A point is compared only with an earlier one that ran the same model file, by its sha256 where both have one, else by its name (the
+summary's model_sha256 and model_file; a file published anew under its name is named as another one): the
 table of followed models runs another file of the same repo and task between two weekly sittings, and a fall read
 against that slower file looked like a rise and queued nothing. A point that names no file is compared as before.
+Nor is a point compared with an earlier one of a newer release: after a pin went back, the old release meets its own last point.
 
 Two rules, for two purposes. regression_rule (below) finds the drops: it says which points the page marks red and
 which numbers are measured again. What a person reads about a drop is said by ./bench digest over the same records
@@ -39,7 +42,9 @@ finite same-build comparisons that touch neither sitting, first from the cell, t
 same device, backend and task. With four to nine samples, use the second largest so a single
 outlier cannot set the spread. From ten samples on, use nearest-rank P90. The checked-in
 records had 100 red drops under the old rule. They now have 26 regressions, 36 within spread,
-35 same build and 3 unjudged.
+35 same build and 3 unjudged. A drop with fewer than three counted runs in one of the sittings
+is red only where changed.thin sees it too; else it is unjudged, and its retake is queued all
+the same.
 
 --compare reads the page's regression.json and compares the red sets (device, arm, model id,
 task, context, file, campaign, metric), percentages and point counts. Exit 0 requires matching
@@ -102,15 +107,18 @@ import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
+import same_way  # noqa: E402
 from bench_common import other_pass  # noqa: E402
-from regression_rule import (RULE_VERSION, SPREAD_FLAG, VERDICTS, apply_verdicts,  # noqa: E402
+import list_copy  # noqa: E402
+from regression_rule import (RULE_VERSION, SPREAD_FLAG, UNCONFIRMED, VERDICTS, apply_verdicts, confirmed,  # noqa: E402
                              beyond_spread, build_changed)
 from render_dashboard import (ctx_key, device_keys, exclusion, headline_regime,  # noqa: E402
                               is_beside_capture, load_cells, load_schedule, model_row)
 import measured_files  # noqa: E402
 import run_flags  # noqa: E402
-from render_leaderboard import (CPU_CAP_MAX_DROP_PCT, arm_row, latest_session, run_ended_reason,  # noqa: E402
-                                would_pool)
+import side_by_side  # noqa: E402
+from render_leaderboard import (CPU_CAP_MAX_DROP_PCT, arm_row, latest_session, newer_release, run_ended_reason,  # noqa: E402
+                                run_values, would_pool)
 from validate_cells import parse_line  # noqa: E402
 
 DEFINITIONS = os.path.join(ROOT, "ops", "autopilot", "regression-watch.json")
@@ -141,6 +149,8 @@ BISECT_TOOL = os.path.join("scripts", "engine_bisect.py")
 VERDICT_WORD = {"decode_tps": "decode", "prefill_tps": "prefill", "mem_peak_mb": "mem"}
 WORSE = ("slower", "lower", "more memory")       # ./bench digest's words for a number that a version made worse; it alone gives them
 OTHER_FILE = "the model file is another one"      # the page and the short text say it in these words, too
+VERDICT_LABEL = {"regression": "to measure again", "unconfirmed": "not confirmed", "other-build": "on another kind of build", "within-spread": "within spread",
+                 "same-build": "same build", "unjudged": "unjudged"}
 BISECT_VERDICTS = ("decode_tps", "prefill_tps")
 # the options on a row that keep its slower speed from being bisected. engine-build= is not one of them: the walk
 # brings its own builds, and reads from it only which kind of build the alert was about
@@ -318,6 +328,20 @@ def files_of(crows, model_id):
     return sorted({r["model_file"].removeprefix(model_id.replace("/", "_") + "_") for r in crows if r.get("model_file")})
 
 
+def began(rows):
+    """When the first run of these rows started, "" where no record says it: changed.nights makes the nights of it."""
+    return min((r["timestamp"] for r in rows if r.get("timestamp")), default="")
+
+
+def point_of(rows):
+    """What same_way compares of the summary rows of one number: its way, text, stamp and regime, and its model file."""
+    a = arm_row(rows)
+    return {"files": files_of(rows, rows[0].get("model_id") or ""), "sha256": sorted({r.get("model_sha256") for r in rows} - {"", None}),
+            "way": same_way.way(rows, a), "prompt": prompt_of(rows), "harness": harness_of(rows), "captured": a["date"], "began": began(rows),
+            "engine": a["engine"], "engine_artifact": sorted({r.get("engine_artifact") or "" for r in rows}),
+            "regime": headline_regime(rows[0]["platform"], rows[0].get("task") or "", a) if rows[0].get("platform") else ""}
+
+
 def prompt_word(v):
     """A prompt version as the marks write it: 'none' for the task's first text."""
     return v or "none"
@@ -331,16 +355,25 @@ def diff_pct(subject, other, higher):
 
 
 def same_file(p, earlier):
-    """link_previous's `eligible` for the weekly series: another file of the repo is another speed, not a change of the engine."""
-    return [q for q in earlier if not q["files"] or not p["files"] or q["files"] == p["files"]]
+    """link_previous's `eligible` for the weekly series: another file of the repo is another speed, not a change of the engine. Where both
+    points have a sha256 it says whether they ran one file, whatever its name; else the name does. Without any point of the same file
+    the last one of the same name is taken, and mark_files says that its content is another one."""
+    named = [q for q in earlier if not q["files"] or not p["files"] or q["files"] == p["files"]]
+    return [q for q in earlier if (q["sha256"] == p["sha256"] if q["sha256"] and p["sha256"] else q in named)] or named
+
+
+def comparable(p, earlier):
+    """link_previous's `eligible` for the weekly series: same_file, and no newer release than the point's own. Where a pin went back, the
+    old release is measured again after the new one, and the distance between the two is no change of the old one."""
+    return [q for q in same_file(p, earlier) if not newer_release(q["engine"], p["engine"])]
 
 
 def link_previous(shown, metrics, better, eligible=None):
     """Compare each shown point of one series (in time order) with the point before it: per metric, vs_prev against
-    the nearest earlier point with a value of the same prompt version and harness stamp, and for decode of the same
-    regime. eligible(point, its earlier points) -> the earlier points it may be compared with, in time order
+    the nearest earlier point with a value that was measured in the same way (same_way). way_changed: what differs from the
+    nearest earlier point with a value, in plain words. eligible(point, its earlier points) -> the earlier points it may be compared with, in time order
     (version_before, for a series that holds several versions a day)."""
-    for i, p in enumerate(shown):
+    for i, p in enumerate(same_way.fill_in(shown)):
         for key in metrics:
             v = regression_value(p, key)
             if v is None:
@@ -355,12 +388,14 @@ def link_previous(shown, metrics, better, eligible=None):
             prompt_changed = before is not None and before != p["prompt"]
             # harness cut, the same way: a figure compares within its harness stamp only
             h_before = earlier[-1]["harness"] if earlier else None
-            harness_changed = h_before is not None and h_before != p["harness"]
-            earlier = [q for q in earlier if q["prompt"] == p["prompt"] and q["harness"] == p["harness"]]
+            harness_changed = h_before is not None and h_before != p["harness"] and same_way.apart(earlier[-1], p, key)
+            way_changed = same_way.changes(earlier[-1], p, key) if earlier else []
             if key == "decode_tps":
                 # cold-warm-split: a decode figure compares within its regime only
-                changed = bool(earlier) and earlier[-1]["regime"] != p["regime"]
-                earlier = [q for q in earlier if q["regime"] == p["regime"]]
+                within = [q for q in earlier if q["prompt"] == p["prompt"] and q["harness"] == p["harness"]]
+                changed = bool(within) and within[-1]["regime"] != p["regime"]
+            # where nothing earlier is alike, a step that only our build or the GPU's cache sets apart is shown, and never called (regression_rule)
+            earlier = ([q for q in earlier if not same_way.apart(q, p, key)] or [q for q in earlier if same_way.only_noted(q, p, key)])
             prev = earlier[-1] if earlier else None
             pct = diff_pct(v, regression_value(prev, key), better[key] == "higher") if prev else None
             p["vs_prev"][key] = {
@@ -369,8 +404,9 @@ def link_previous(shown, metrics, better, eligible=None):
                 "engine_changed": prev["engine"] != p["engine"] if prev else None,
                 "prompt_changed": prompt_changed, "prev_prompt": before if prompt_changed else None,
                 "harness_changed": harness_changed, "prev_harness": h_before if harness_changed else None,
+                "way_changed": way_changed,
                 "value": v, "prev_value": regression_value(prev, key) if prev else None,
-                "prev_engine": prev["engine"] if prev else None}
+                "prev_engine": prev["engine"] if prev else None, "prev_captured": prev.get("captured") if prev else None}
 
 
 def version_before(p, earlier, older, other_version=False):
@@ -386,18 +422,18 @@ def version_before(p, earlier, older, other_version=False):
     return [q for q in before if q["sitting"] == p["sitting"]] or before or own
 
 
-def measured_beside(points, old, new):
+def measured_beside(points, old, new, metric="decode_tps"):
     """The sittings that measured the versions `old` and `new` of one series side by side: [(old point, new point)] in
     time order, what changed.verdict counts. Both ran on one unit of the device where the records name it, with one model
-    file, prompt text and harness, and in one regime."""
+    file, and both were measured in the same way (same_way: beside a version may stand another file of its release). Which answer
+    after the start each was timed on is the caller's to judge."""
     sittings = {}
     for p in points:
         if p["engine"] in (old, new) and p["status"] == "measured":
             sittings.setdefault(p["sitting"], {})[p["engine"]] = p
     pairs = [(s[old], s[new]) for s in sittings.values() if len(s) == 2]
     return [(a, b) for a, b in pairs
-            if all(a[k] == b[k] for k in ("prompt", "harness", "regime"))
-            and not (a["sha256"] and b["sha256"] and a["sha256"] != b["sha256"])
+            if a["regime"] == b["regime"] and not same_way.apart(a, b, metric, but=("state",)) and not (a["sha256"] and b["sha256"] and a["sha256"] != b["sha256"])
             and not (a["units"] and b["units"] and set(a["units"]) != set(b["units"]))]
 
 
@@ -439,17 +475,18 @@ def build_series(defs, devices, rows, cfg):
                 regime, dec, spread, n = headline(plat, d["task"], a)
                 status = headline_status(a, dec)
                 points.append({
-                    "campaign": os.path.basename(a["campaign"]), "captured": a["date"], "shown": True,
+                    "campaign": os.path.basename(a["campaign"]), "captured": a["date"], "began": began(crows), "shown": True,
                     "sittings_that_day": 1, "regime": regime, "engine": a["engine"], "prompt": prompt_of(crows),
                     "engine_artifact": sorted({r.get("engine_artifact") or "" for r in crows}),
-                    "harness": harness_of(crows),
+                    "harness": harness_of(crows), "way": same_way.way(crows, a),
                     "status": status,
                     "decode_tps": dec, "n": n, "spread_pct": None if status.startswith(NO_NUMBER) else spread,
                     "prefill_tps": a["prefill"], "mem_peak_mb": a["mem_peak"],
+                    "run_values": run_values(crows, regime),      # what regression_rule reads where a sitting has few runs
                     # the point's records (the summary's source column): a retake's verdict reads their
                     # model.sha256 (point_files), which the summary does not carry
                     "sources": sorted({r["source"] for r in crows if r.get("source")}),
-                    "files": files_of(crows, d["model_id"]),
+                    "files": files_of(crows, d["model_id"]), "sha256": sorted({r["model_sha256"] for r in crows if r.get("model_sha256")}),
                     "vs_prev": dict.fromkeys(metrics)})
             points.sort(key=lambda p: (p["captured"], p["campaign"]))
             days = {}
@@ -463,7 +500,7 @@ def build_series(defs, devices, rows, cfg):
                     for p in same:
                         p["shown"], p["sittings_that_day"] = p["campaign"] == newest, len(same)
             shown = [p for p in points if p["shown"]]
-            link_previous(shown, metrics, cfg["better"], same_file)
+            link_previous(shown, metrics, cfg["better"], comparable)
             # the sitting the page's cell shows now (cells.json: arm_row over every row of the cell)
             current = os.path.basename(latest_session(sel)[0][0]["campaign"]) if sel else None
             series.append({"device": ident, "platform": plat, "model": model, "model_id": d["model_id"],
@@ -504,9 +541,10 @@ def compute(root, summary, cfg):
                      "prompt_changes": sum(1 for p in pts if p["vs_prev"].get("decode_tps")
                                            and p["vs_prev"]["decode_tps"]["prompt_changed"]),
                      "harness_changes": sum(1 for p in pts if p["vs_prev"].get("decode_tps")
-                                            and p["vs_prev"]["decode_tps"]["harness_changed"])},
+                                            and p["vs_prev"]["decode_tps"]["harness_changed"]),
+                     "way_changes": len(way_breaks(series))},
             "series": series, "excluded": excluded, "red": red, "prompt_breaks": prompt_breaks(series),
-            "harness_breaks": harness_breaks(series)}
+            "harness_breaks": harness_breaks(series), "way_breaks": way_breaks(series)}
 
 
 def series_key(s):
@@ -514,7 +552,7 @@ def series_key(s):
 
 
 # what apply_verdicts writes into a comparison
-VERDICT_KEYS = ("build_changed", "spread", "spread_from", "spread_n", "verdict")
+VERDICT_KEYS = ("build_changed", "spread", "spread_from", "spread_n", "enough_runs", "verdict", "confirmed", "note")
 
 
 def red_points(series):
@@ -544,10 +582,11 @@ def say(doc, root, sitting=()):
             return reader(*about)
         except Exception as e:  # noqa: BLE001 - whatever it is, what fell is still measured again
             return failed(e)
+    campaigns = [os.path.basename(os.path.normpath(d)) for d in sitting]
     try:
         sys.path.insert(0, os.path.join(ROOT, "scripts", "history_page"))
         import drops        # here, because its modules import this one
-        reader = drops.reader(os.path.join(root, "results"), [os.path.basename(os.path.normpath(d)) for d in sitting])
+        reader = drops.reader(os.path.join(root, "results"), campaigns)
     except Exception as e:  # noqa: BLE001 - as above
         failed(e)
         ask = lambda *about: None  # noqa: E731
@@ -556,9 +595,12 @@ def say(doc, root, sitting=()):
             for metric, vp in p["vs_prev"].items():
                 if vp and vp.get("verdict") in VERDICTS:
                     vp["said"] = ask(s, p["campaign"], p["engine"], metric, vp["value"], vp["prev_engine"])
-    said = [said_of(x) for x in drop_points(doc["series"]) if not x["file_changed"]]
+    # The summary describes all points. With --respond count worse numbers for the requested sitting
+    # only, even when it also confirms a drop on an earlier night.
+    drops_seen = [x for x in drop_points(doc["series"]) if not x["file_changed"]]
     doc["red"] = red_points(doc["series"])
-    doc["meta"].update(said=dict(collections.Counter(x["word"] for x in said)), worse=sum(x["worse"] for x in said))
+    doc["meta"].update(said=dict(collections.Counter(said_of(x)["word"] for x in drops_seen)),
+                       worse=sum(said_of(x)["worse"] for x in drops_seen if not campaigns or x["campaign"] in campaigns))
     return ask
 
 
@@ -581,7 +623,7 @@ def drop_points(series, verdicts=VERDICTS):
                            "engine_changed": vp["engine_changed"], "regime": p["regime"],
                            "current": p["campaign"] == s["current"],
                            "file_changed": vp.get("file_changed"), "said": vp.get("said"),
-                           **{k: vp[k] for k in ("build_changed", "spread", "spread_from", "spread_n", "verdict")}}
+                           **{k: vp[k] for k in VERDICT_KEYS}}
 
 
 def prompt_breaks(series):
@@ -607,6 +649,21 @@ def harness_breaks(series):
                 out.append({"device": s["device"], "model": s["model"], "task": s["task"], "backend": s["backend"],
                             "campaign": p["campaign"], "captured": p["captured"], "harness": p["harness"],
                             "prev_harness": vp["prev_harness"]})
+    return out
+
+
+def way_breaks(series):
+    """The points from which on a series is measured in a new way (same_way), on any metric: what a reader is told there, and the
+    metrics that are not compared across it."""
+    out = []
+    for s in series:
+        for p in s["points"]:
+            found = {}
+            for metric, vp in p["vs_prev"].items():
+                if vp and vp.get("way_changed") and vp["prev_value"] is None:     # else it stands beside an older one of the same way
+                    found.setdefault(same_way.sentence(p["captured"], vp["way_changed"]), []).append(metric)
+            out += [{"device": s["device"], "model": s["model"], "task": s["task"], "backend": s["backend"], "campaign": p["campaign"],
+                     "captured": p["captured"], "metrics": metrics, "said": said} for said, metrics in found.items()]
     return out
 
 
@@ -695,8 +752,7 @@ def with_page_files(doc, page_doc, cfg):
                     continue
                 prev, found = None, page_vp.get("prev_campaign") is None
                 for q in reversed(shown[:i]):
-                    if (regression_value(q, key) is None or q["prompt"] != p["prompt"] or q["harness"] != p["harness"]
-                            or (key == "decode_tps" and q["regime"] != p["regime"])):
+                    if regression_value(q, key) is None or same_way.apart(q, p, key):
                         continue
                     words = file_words(theirs.get(q["campaign"]), page_point)
                     if q["campaign"] == page_vp.get("prev_campaign"):
@@ -712,7 +768,7 @@ def with_page_files(doc, page_doc, cfg):
                 p["vs_prev"][key].update(
                     pct=diff_pct(vp["value"], value, cfg["better"][key] == "higher") if prev else None, regression=False,
                     prev_campaign=prev["campaign"] if prev else None, prev_value=value,
-                    prev_engine=prev["engine"] if prev else None,
+                    prev_engine=prev["engine"] if prev else None, file_changed=None,       # the page has the two for one file
                     engine_changed=prev["engine"] != p["engine"] if prev else None)
                 moved += 1
     if moved:
@@ -766,11 +822,12 @@ def summary_line(doc):
     """How many drops there are, what ./bench digest says of them, and how many of them the page marks red."""
     m = doc["meta"]
     r = m["red_by_metric"]
+    verdicts = ", ".join(f"{m['verdicts'][v]} {VERDICT_LABEL[v]}" for v in VERDICTS)
     said = ", ".join(f"{n} {word}" for word, n in sorted(m.get("said", {}).items(), key=lambda x: (-x[1], x[0])))
     return (f"regression: {m['series']} series, {m['points']} sittings ({m['shown']} shown), {sum(m['verdicts'].values())} drops past {SPREAD_FLAG:g} %"
             + (f" (by ./bench digest: {said})" if said else "") + f", red on the page decode "
             f"{r.get('decode_tps', 0)} / prefill {r.get('prefill_tps', 0)} / memory {r.get('mem_peak_mb', 0)}, "
-            + (f"{m['other_file']} with another model file (not compared), " if m.get("other_file") else "") +
+            f"{verdicts}, " + (f"{m['other_file']} with another model file (not compared), " if m.get("other_file") else "") +
             f"regime changes {m['regime_changes']}, prompt changes {m['prompt_changes']}, "
             f"harness changes {m.get('harness_changes', 0)}")
 
@@ -785,10 +842,18 @@ def compare_line(cmp):
             + ", ".join(f"{k} {v['bench']} / {v['page']}" for k, v in cmp["counts"].items()) + ")")
 
 
+def drop_words(x):
+    """What a person reads of a red point. It is one session against an earlier one, so it picks what is measured again and
+    says no more: that a version is slower is said by scripts/changed.py alone, which knows how far one version moves there."""
+    size = abs(x["value"] / x["prev_value"] - 1) * 100      # pct reads memory as a rate: 100 to 125 MB is -20 there
+    return f"{size:.1f} % {'more memory' if x['metric'] == 'mem_peak_mb' else 'lower'} in this session (not decided here)"
+
+
 def markdown(doc, cmp=None, respond=None, device=None):
-    lines = [summary_line(doc), "",
-             "| device | model | task | backend | campaign | metric | pct | prev campaign | engine | build changed | spread (%) | red on the page | verdict of ./bench digest | current |",
-             "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    lines = [summary_line(doc).removeprefix("regression: "), "",
+             "These drops pick what is measured again. Whether a version is slower is decided by scripts/changed.py.", "",
+             "| device | model | task | backend | campaign | metric | pct | prev campaign | engine | build changed | spread (%) | red on the page | verdict of ./bench digest | this session | current |",
+             "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for x in drop_points(doc["series"]):
         if device is not None and x["device"] != device:
             continue
@@ -797,6 +862,7 @@ def markdown(doc, cmp=None, respond=None, device=None):
                      f"{VERDICT_WORD[x['metric']]} | {fmt_pct(x['pct'])} | {x['prev_campaign']} | "
                      f"{x['prev_engine']} -> {x['engine']} | {x['build_changed']} | {spread} | {'yes' if on_page(x) else 'no'} | "
                      f"{other_file(x['file_changed']) if x['file_changed'] else said_of(x)['words']} | "
+                     f"{drop_words(x) if on_page(x) else 'not compared' if x['file_changed'] else x['verdict']} | "
                      f"{x['current']} |")
     if doc.get("prompt_breaks"):
         lines += ["", "prompt version changes (the series' task text changed: not compared):"]
@@ -806,6 +872,10 @@ def markdown(doc, cmp=None, respond=None, device=None):
         lines += ["", "harness changes (what a recorded field means changed: not compared):"]
         lines += [f"- {b['device']} {b['model']} {b['task']} {b['backend']} {b['campaign']}: harness "
                   f"{b['prev_harness']} -> {b['harness']}" for b in doc["harness_breaks"]]
+    if doc.get("way_breaks"):
+        lines += ["", "measured in a new way (what the bench changed: not compared):"]
+        lines += [f"- {b['device']} {b['model']} {b['task']} {b['backend']} {b['campaign']}, "
+                  f"{', '.join(VERDICT_WORD.get(m, m) for m in b['metrics'])}: {b['said']}" for b in doc["way_breaks"]]
     if cmp is not None:
         lines += ["", f"compare: {compare_line(cmp)}"]
     if cmp is not None and not (cmp["older_rule"] or cmp.get("unreadable")):
@@ -900,7 +970,8 @@ def pending_retakes(state_dir, key, now=None, write=True, root=None, gone=None, 
     retake of the old row would measure a cell the page no longer shows. `due`: when the session begins that
     could take them, for who plans it earlier; one that has to wait longer than that stays out and pending (waits)."""
     now = now or datetime.datetime.now()
-    with state_lock(state_dir):
+    # save_state replaces the file whole, so a reader needs no turn: a plan that stands still beside a timing run would keep it
+    with state_lock(state_dir) if write else contextlib.nullcontext():
         entries = load_state(state_dir, RETAKES)
         out, changed = [], False
         for e in entries:
@@ -922,6 +993,17 @@ def pending_retakes(state_dir, key, now=None, write=True, root=None, gone=None, 
         if changed and write:
             save_state(state_dir, RETAKES, entries)
     return sorted(out, key=lambda e: e.get("created") or "")
+
+
+def retakes_wait(state_dir, key, why, now=None):
+    """The device's pending retakes stay out of the sitting that is queued now, because of `why`: noted on each of them, with
+    the moment of the first time. The morning report says so (night_report.py); a retake that is done keeps the note."""
+    with state_lock(state_dir):
+        entries = load_state(state_dir, RETAKES)
+        for e in entries:
+            if e.get("device") == key and e.get("status") == "pending":
+                e["waits"] = {"since": (e.get("waits") or {}).get("since") or now_text(now), "why": why}
+        save_state(state_dir, RETAKES, entries)
 
 
 def pending_counts(state_dir, root=None):
@@ -981,18 +1063,31 @@ def retake_slug(entries):
     return entries[0]["slug"] if len(entries) == 1 else f"{len(entries)}cells"
 
 
-def retake_cells_text(root, anchors_rel, platform_token, entries):
+def beside_it(root, platform_token, e):
+    """([the rows a retake measures together], in words): its own with what it is compared with in the cells file it was queued
+    from, in that file's order; ([its row], "") when nothing is, or on a machine that is no phone (its sittings have a fixed room)."""
+    texts, _, words = side_by_side.whole_sets(
+        [e["row"]], lambda row: [os.path.join(root, e["cells_file"])] if e.get("cells_file") and platform_token in ("android", "ios") else [],
+        e.get("device"), lambda text: print(f"regression_watch: {text}", file=sys.stderr))[0]
+    return [e["row"] if side_by_side.plain(r) == side_by_side.plain(e["row"]) else r for r in texts], words
+
+
+def retake_cells_text(root, anchors_rel, platform_token, entries, date=None):
     """The retake sitting's cells file -> (text, [rows as written]): the platform's rows of the
     anchors file byte for byte (the payload re-judges its own anchor rows), then each retake's row
     byte for byte. A retake row that is the same cell as an anchor row (validate_cells refuses a
-    cell twice in one file) takes that anchor row's place; an identical row is written once. A retake
-    with a "pair" has a second row, the older version beside it."""
+    cell twice in one file) takes that anchor row's place; an identical row is written once. A retake with a "pair" has a second row, the older version beside it.
+    On a phone a row takes along what it
+    is compared with in its home list, launch by launch in turn as there (scripts/side_by_side.py): the engine beside it would keep
+    the number of another night. One in an anchor row's place runs before the others, so it stays alone. On the night of `date` the
+    rows may wait for room for all when that is the first night since the retake was queued."""
     with open(os.path.join(root, anchors_rel)) as fh:
         raw = [ln.rstrip("\n") for ln in fh]
     anchors = [ln for ln in raw if ln.split("#", 1)[0].strip()
                and ln.split("#", 1)[0].split()[0] == platform_token]
     keys = [cell_key_of(ln) for ln in anchors]
-    take, notes, taken = [], [], set()
+    take, notes, taken, mine = [], [], set(), {side_by_side.plain(e["row"]): e["row"] for e in entries}
+    before = f"{datetime.date.fromisoformat(date) - datetime.timedelta(days=1)}" if date else None
     for e in entries:
         k = cell_key_of(e["row"])
         if e["row"] in anchors or e["row"] in take:
@@ -1004,10 +1099,19 @@ def retake_cells_text(root, anchors_rel, platform_token, entries):
             notes.append(f"# {e['id']}: takes the place of the anchor row of the same cell: {anchors[i]}")
             anchors[i] = e["row"]
         else:
-            take.append(e["row"])
+            also, words = beside_it(root, platform_token, e)
+            # nothing twice: neither an anchor row's cell nor one that another retake brought
+            # A companion can itself be due. Keep its exact spelling so its own entry finds it.
+            also = [mine.get(side_by_side.plain(r), r) for r in also]
+            new = [r for r in also if r == e["row"] or r not in take and (parse_line(side_by_side.plain(r))[4].get("beside") or cell_key_of(r) not in keys)]
+            take += new
+            if len(new) > 1:
+                notes += side_by_side.notes(new, [r for r in new if side_by_side.plain(r) in mine], words,
+                                            before is not None and str(e.get("created") or "")[:10] >= before)
         taken.add(k)
         if e.get("pair") and e["pair"]["row"] not in take:
-            take.append(e["pair"]["row"])
+            at = take.index(e["row"]) + 1 if e["row"] in take else len(take)
+            take.insert(at, e["pair"]["row"])
     head = ["# generated by scripts/dashboard_job.py: a retake sitting of the autopilot "
             "(docs/dashboard-autopilot-v1.md section 8); not a committed matrix",
             f"# the {platform_token} rows of {anchors_rel}, then each retake's row byte for byte from the cells "
@@ -1022,7 +1126,7 @@ def retake_cells_text(root, anchors_rel, platform_token, entries):
 
 def write_retake_cells(root, state_dir, anchors_rel, platform_token, key, entries, date):
     """retake-<date>-<key>.cells under the state dir -> (path, slug, rows)."""
-    text, rows = retake_cells_text(root, anchors_rel, platform_token, entries)
+    text, rows = retake_cells_text(root, anchors_rel, platform_token, entries, date)
     os.makedirs(state_dir, exist_ok=True)
     path = os.path.join(state_dir, f"retake-{date}-{key}.cells")
     with open(path, "w") as fh:
@@ -1134,9 +1238,10 @@ def slug_of(s):
 
 def row_for(root, s, red_session):
     """(cells file, line, row byte for byte) of the cell in the cells file its red sitting ran
-    (SESSION.json cells), else in the file the page's definition comes from."""
+    (SESSION.json cells; the copy of its rows beside the records first), else in the file the page's definition comes from."""
     want = (s["platform"], s["arm"], s["model_id"], s["task"], s["ctx"], s["artifact_file"])
-    for rel in (red_session.get("cells"), s["source"]):
+    ran, folder = red_session.get("cells"), red_session.get("campaign")
+    for rel in (os.path.join(folder, list_copy.COPY) if ran and folder else None, ran, s["source"]):
         path = os.path.join(root, rel) if rel else None
         if not path or not os.path.isfile(path):
             continue
@@ -1264,14 +1369,23 @@ def judge(entry, s, retake_name, cfg, root=None):
         elif p["prompt"] != prev["prompt"]:
             row["why"] = (f"the retake's prompt version is {prompt_word(p['prompt'])}, the previous point's "
                           f"{prompt_word(prev['prompt'])}")
-        elif p.get("harness") != prev.get("harness"):
+        elif same_way.stamp_words(prev.get("harness"), p.get("harness")):
             row["why"] = f"the retake's harness is {p.get('harness')}, the previous point's {prev.get('harness')}"
         elif key == "decode_tps" and p["regime"] != prev["regime"]:
             row["why"] = f"the retake's regime is {p['regime']}, the previous point's {prev['regime']}"
+        elif (note := same_way.step_note(prev, p, key)) and note["kind"] == "short prompt":
+            row["why"] = note["said"]
+        elif found := same_way.changes(prev, p, key):
+            row["why"] = f"the retake was measured in another way than the previous point: {'. '.join(found)}"
         else:
             pct = diff_pct(v, pv, cfg["better"][key] == "higher")
             spread = m.get("spread")
-            row.update(pct=pct, value=v, prev_value=pv, spread=spread, red=beyond_spread(pct, spread), engine=p["engine"],
+            low = beyond_spread(pct, spread)
+            # A later attempt still on hold cannot confirm or clear this late post.
+            last = os.path.basename(entry.get("retake_campaign") or "")
+            points = [q for q in s["points"] if q["campaign"] != last or last == retake_name]
+            sure = low and confirmed(points, prev, p, key, pct, max(SPREAD_FLAG, spread or 0.0))
+            row.update(pct=pct, value=v, prev_value=pv, spread=spread, red=sure, unconfirmed=low and not sure, engine=p["engine"],
                        prev_engine=prev["engine"], engine_changed=p["engine"] != prev["engine"],
                        build_changed=build_changed(p, prev),
                        captured=p["captured"])
@@ -1280,6 +1394,8 @@ def judge(entry, s, retake_name, cfg, root=None):
         out.append(row)
     if any(r.get("red") for r in out):
         return "red-stays", out
+    if any(r.get("unconfirmed") for r in out):      # low again, but not below every one of the newest sittings of the version before
+        return "not-confirmed", out
     return ("cleared" if out and all("pct" in r for r in out) else "unjudged"), out
 
 
@@ -1335,7 +1451,7 @@ def draft_text(entry, req, judged, retake_name, profile):
 
 
 AGAIN_NEXT = "measured again in the device's next session"
-RESULT_WORDS = {"red-stays": "the drop is there again", "cleared": "the drop did not come back", "unjudged": "it decides nothing"}
+RESULT_WORDS = {"not-confirmed": UNCONFIRMED, "red-stays": "the drop is there again", "cleared": "the drop did not come back", "unjudged": "it decides nothing"}
 
 
 def fell_again(x, s, retakes, better):
@@ -1487,7 +1603,7 @@ def day_words(captured):
     return f"{d.day} {d:%b}"
 
 
-def drop_words(x):
+def drop_note(x):
     """One drop in a note: how far, against which session, and what ./bench digest says of it. A note has no semicolon: they stand between notes."""
     said = other_file(x["file_changed"]) if x.get("file_changed") else said_of(x)["words"]
     if x.get("recovered"):
@@ -1525,7 +1641,7 @@ def respond(doc, sitting, root, state_dir, cfg, now=None, dry=False, device=None
             for x in reds:
                 if tuple(red_key(x)[:6]) not in target_keys:
                     out["notes"].append(f"a drop in this retake sitting on a cell it did not target: {x['device']} "
-                                        f"{x['model']} {x['backend']} {x['task']} {drop_words(x)}, logged: a retake sitting queues no retake")
+                                        f"{x['model']} {x['backend']} {x['task']} {drop_note(x)}, logged: a retake sitting queues no retake")
             if not retake_ids and reds:
                 out["notes"].append(f"{len(reds)} drops in a retake sitting without a queued retake (by hand): logged")
             for e in targets:
@@ -1548,7 +1664,7 @@ def respond(doc, sitting, root, state_dir, cfg, now=None, dry=False, device=None
                 for r in judged:
                     if "pct" in r and ask:
                         r["said"] = ask(s, payload, r["engine"], r["metric"], r["value"], r["prev_engine"])
-                text = ", ".join(drop_words(r) if "pct" in r else f"{VERDICT_WORD[r['metric']]}: {r['why']}" for r in judged)
+                text = ", ".join(drop_note(r) + (f": {UNCONFIRMED}" if r["unconfirmed"] else "") if "pct" in r else f"{VERDICT_WORD[r['metric']]}: {r['why']}" for r in judged)
                 empty = [f"{VERDICT_WORD[r['metric']]}: {r['why']}" for r in judged if r.get("empty")] if result == "unjudged" else []
                 again = measure_again(e, payload, ", ".join(empty), now) if empty else ""
                 if not empty:       # judged now, also where its sitting was held before
@@ -1578,8 +1694,11 @@ def respond(doc, sitting, root, state_dir, cfg, now=None, dry=False, device=None
                 route = BISECT_ROUTE.get(e["device"], "none") if e["platform"] == "android" else "none"
                 rid = f"{date}-{e['device']}-{e['slug']}"
                 cmd, why, cmd_notes = bisect_command(root, e, pick["metric"], pick["prev_engine"], pick["engine"], route, rid)
-                if any(r.get("id") == rid for r in requests):
-                    out["notes"].append(f"bisect request {rid}: already written")
+                # the id holds the day: the same second run looked into again on a later one asks nothing new
+                there = next((r.get("id") for r in requests if r.get("id") == rid or payload and r.get("retake_campaign") == f"results/raw/{payload}"
+                              and list(r.get("series") or ()) == list(e["series"])), None)
+                if there:
+                    out["notes"].append(f"bisect request {there}: already written")
                     continue
                 prof_dir = os.path.join(root, "results", "raw", payload or "", "profiles", "PROFILE.md")
                 profile = f"results/raw/{payload}/profiles/PROFILE.md" if payload and os.path.isfile(prof_dir) else None
@@ -1612,8 +1731,17 @@ def respond(doc, sitting, root, state_dir, cfg, now=None, dry=False, device=None
                     x["recovered"], x["first"] = back
             mine = [x for x in mine if x["build_changed"] is not False or x.get("recovered")]
             for x in mine:
+                if x["note"] and x["note"]["kind"] != "programs":
+                    if said_of(x).get("never"):
+                        out["notes"].append(f"{x['device']} {x['model']} {x['backend']} {x['task']} {drop_note(x)}: no retake ({said_of(x)['words']})")
+                        continue
+                    out["notes"].append(f"{x['device']} {x['model']} {x['backend']} {x['task']} {VERDICT_WORD[x['metric']]} {fmt_pct(x['pct'])} % "
+                                        f"in {x['campaign']}: {x['note']['said']}, no retake"
+                                        + (f": it would run {x['engine']} again. Start {x['prev_engine']} on this system to know" if x["note"]["kind"] in same_way.WAITS else ""))
+            mine = [x for x in mine if not x["note"] or x["note"]["kind"] == "programs"]
+            for x in mine:
                 if not x["current"]:
-                    out["notes"].append(f"{x['device']} {x['model']} {x['backend']} {x['task']} {drop_words(x)} in {x['campaign']}: "
+                    out["notes"].append(f"{x['device']} {x['model']} {x['backend']} {x['task']} {drop_note(x)} in {x['campaign']}: "
                                         "not its cell's newest sitting, no retake")
             grouped = collections.OrderedDict()
             for x in mine:
@@ -1621,7 +1749,7 @@ def respond(doc, sitting, root, state_dir, cfg, now=None, dry=False, device=None
                     grouped.setdefault((tuple(red_key(x)[:6]), x["campaign"], bool(x["file_changed"])), []).append(x)
             for (skey, camp, other_file), drops in grouped.items():
                 s = by_key[skey]
-                desc = f"{s['device']} {s['model']} {s['backend']} {s['task']} " + ", ".join(map(drop_words, drops))
+                desc = f"{s['device']} {s['model']} {s['backend']} {s['task']} " + ", ".join(map(drop_note, drops))
                 older, newer = drops[0]["prev_engine"], drops[0]["engine"]
                 if other_file and all(said_of(x).get("never") for x in drops):
                     out["notes"].append(f"{desc}: no retake ({said_of(drops[0])['words']})")
@@ -1669,6 +1797,9 @@ def respond(doc, sitting, root, state_dir, cfg, now=None, dry=False, device=None
                     label = missing_build(root, e)
                     once = f" once the build {label} is on this computer (the evening step fetches it, by hand: {get_build(root, label)})" if label else ""
                     again = f"{older} runs beside {newer} on this file in the device's next session (retake {rid} queued){once}, {WHERE_PAIR}"
+                _, words = beside_it(root, s["platform"], e)
+                if words:       # for whoever opens this file: the retake makes its list anew
+                    e["together"] = words
                 retakes.append(e)
                 out["queued"].append(e)
                 out["notes"].append(f"{desc}: {again}")
@@ -1731,6 +1862,8 @@ def main(argv=None):
         if ident is not None and x["device"] != ident:
             continue
         label, words = ("file", other_file(x["file_changed"]) + " (not compared)") if x["file_changed"] else (said_of(x)["word"], said_of(x)["words"])
+        if not x["file_changed"] and x["verdict"] == "unconfirmed" and label == "no verdict" and not doc["meta"].get("digest_error"):
+            label = "unconfirmed"
         print(f"  {label}  {x['device']} | {x['model']} | {x['task']} | {x['backend']} | {x['campaign']} | "
               f"{VERDICT_WORD[x['metric']]} {fmt_pct(x['pct'])} % vs {x['prev_campaign']} | "
               f"engine {x['prev_engine']} -> {x['engine']}{' (build changed)' if x['build_changed'] else ''}"

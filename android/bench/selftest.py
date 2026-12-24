@@ -468,6 +468,10 @@ def engine(cmd):
         print("EXIT_CODE=%%d" %% et_engine(cmd))
         return 0
     else:
+        broken = os.path.join(STATE, "broken_engine")       # "<part of the command> <exit code>": that engine ends so and says nothing
+        if os.path.exists(broken) and open(broken).read().split()[0] in cmd:
+            print("EXIT_CODE=" + open(broken).read().split()[1])
+            return 0
         if "/litert_lm_advanced_main " in cmd and "--input_prompt_file=" in cmd:
             print("I0000 00:00:1.000000 1 litert_lm_lib.cc:1612] Running single-turn conversation")
             print("[thought] " + ON_TASK + "[/thought]")
@@ -534,6 +538,8 @@ def shell(cmd):
         print({"ro.product.model": "FakePhone",
                "ro.build.version.release": "16",
                "ro.build.version.security_patch": "2026-08-05",
+               "ro.build.id": "FAKE1.260805.001",
+               "ro.build.version.incremental": "4711",
                "ro.soc.model": "FakeSoC",
                "ro.product.device": "fake"}.get(cmd.split()[1], ""))
         return 0
@@ -910,7 +916,7 @@ NPU_REGISTERED = [
 CPU_LLAMA_KEYS = {
     "legacy": "schemaVersion id runtime engineVersion engineArtifact model.id model.quantization "
               "model.file model.sha256 model.bytes task timestamp device.modelIdentifier device.systemName "
-              "device.systemVersion device.securityPatch device.soc device.product device.batteryLevel "
+              "device.systemVersion device.securityPatch device.systemBuild device.soc device.product device.batteryLevel "
               "device.batteryState conditions.sampler conditions.cpuAffinity conditions.cpuSetupForm conditions.engineCommand conditions.cpusAllowedList "
               "conditions.cpuMaxFreqMHz conditions.contextTokens conditions.chatMode conditions.thinking "
               "conditions.thermalRawStatus conditions.thermalRawStatusFinal "
@@ -922,7 +928,7 @@ CPU_LLAMA_KEYS = {
               "provenance.harness provenance.rssBasis provenance.modelShaSource".split(),
     "round": "schemaVersion id runtime engineVersion engineArtifact model.id model.quantization "
              "model.file model.sha256 model.bytes task timestamp device.modelIdentifier device.systemName "
-             "device.systemVersion device.securityPatch device.soc device.product device.batteryLevel "
+             "device.systemVersion device.securityPatch device.systemBuild device.soc device.product device.batteryLevel "
              "device.batteryState conditions.sampler conditions.cpuAffinity conditions.cpuSetupForm conditions.engineCommand conditions.cpusAllowedList "
              "conditions.cpuMaxFreqMHz conditions.contextTokens conditions.chatMode conditions.thinking "
              "conditions.thermalRawStatus conditions.thermalRawStatusFinal "
@@ -1337,6 +1343,8 @@ def check_captures():
     print("--- campaign A (clean capture, firstEver detection)")
     rc, out_text_a = run_campaign_out(env, cells_a)
     ok(rc == 0, f"campaign A exits 0 (got {rc})")
+    builds = {r["device"].get("systemBuild") for _, r in records(os.path.join(raw_root, "selftest-a", "app-path-android"), "")}
+    ok(builds == {"FAKE1.260805.001/4711"}, f"every record names the build of the phone's system ({builds})")
     ok("gate plan: re-run 0 of 1 payload cells (" in out_text_a and "gate ahead: " not in out_text_a,
        "the gate plan line names no re-run for a clean payload, and no gate ahead line comes before it "
        "(the dashboard job's release estimate reads both)")
@@ -1344,6 +1352,11 @@ def check_captures():
     out_a = os.path.join(raw_root, "selftest-a", "app-path-android")
     lit = records(out_a, "litert-lm-gpu_")
     lla = records(out_a, "llama.cpp_")
+    with open(os.path.join(out_a, "session_provenance.txt")) as fh:
+        named = fh.readline().split()
+    with open(cells_a) as fh, open(os.path.join(os.path.dirname(out_a), "list.cells")) as copy:
+        ok("cells=list.cells" in named and copy.read() == fh.read(),
+           f"a list from outside the checkout is named by its copy beside the records, never by its folder (got {named})")
     ok(len(lit) == 2, f"2 litert records (got {len(lit)})")
     ok(len(lla) == 2, f"2 llama records (got {len(lla)})")
     if len(lit) == 2:
@@ -2327,6 +2340,7 @@ def check_caps_and_ort():
 
     sys.path.insert(0, os.path.join(ROOT, "scripts"))
     from unittest.mock import patch
+    import beside_failures  # noqa: E402
     import build_summary
     from render_leaderboard import arm_row
     with patch.object(build_summary, "ROOT", sum_root), \
@@ -3935,6 +3949,8 @@ def check_pinned_builds():
     """BENCH_SITTING=1 and what an engine shows of itself: LiteRT-LM's flat and side builds (campaigns S, S2, W), llama.cpp's flat one."""
     tmp, state, dev, raw_root, env, schedule, litert_model, gguf_model = phone(started=False)
     sys.path[:0] = [os.path.join(ROOT, "scripts"), os.path.join(ROOT, "android", "bench")]
+    import beside_failures
+    import build_summary
     import run_campaign as rcmp
     import validate_cells
     cmds = os.path.join(state, "engine_cmds")
@@ -4157,6 +4173,25 @@ def check_pinned_builds():
     ok(rc == 0 and sorted(g[1:] for g in got) == sorted(one * 2),
        f"beside: both rows of the release ran, stamped v9.9.0 with the build each ran, in captures of their own "
        f"(rc {rc}, got {[g[1:] for g in got]})")
+    # a release whose engine a signal ends, or that ends with an error: its row says so in FAILURES.txt, and the summary has its line
+    with open(cells_bs, "w") as fh:
+        fh.write("\n".join([pinned[1], twins[1]]) + "\n")
+    for code, end, word in ((139, 139, "crashed"), (1, beside_failures.NO_START, "did not start")):
+        with open(os.path.join(state, "broken_engine"), "w") as fh:
+            fh.write(f"engines/v9.9.0 {code}")
+        schedule([40.0] * 8)
+        rc = run_campaign(dict(env_bs, CAMPAIGN=f"selftest-broken-{code}"), cells_bs)
+        folder = os.path.join(raw_root, f"selftest-broken-{code}")
+        with open(os.path.join(folder, "app-path-android", "FAILURES.txt")) as fh:
+            said = fh.read()
+        rows = [build_summary.as_csv_row(build_summary.device_row(path, r, {}, campaign="x"))
+                for path, r in records(os.path.join(folder, "app-path-android"), "litert-lm-cpu_")]
+        found = [(r["beside_version"], r["what"]) for r in beside_failures.of_campaign(folder, "x", rows)]
+        # its two launches: a row in turns with the pinned one is not run again
+        ok(rc == 0 and said == f"litert-lm-cpu fake/side short-chat beside=v9.9.0 context-tokens=default file={litert_model} rc={end}\n" * 2
+           and found == [("v9.9.0", word)],
+           f"beside: an engine that ends with {code} is the release's own failure, and the pinned row's runs count (rc {rc}, {said!r}, {found})")
+    os.remove(os.path.join(state, "broken_engine"))
     bs_pins["litert-lm"]["v9.9.0-pregpu"]["engine_version"] = "v9.8.0"
     json.dump(bs_pins, open(bs_pins_path, "w"))
     base = [sys.executable, os.path.join(ROOT, "android", "bench", "run_cell.py"), "--runtime", "litert-lm", "--model-id", "fake/side", "--file", litert_model,

@@ -60,7 +60,9 @@ and in `LEADERBOARD.md`.
      (exit 1 on any mismatch) and deletes the bundles' engine caches with their firstEver
      markers; `--check` later compares without pushing. Bump the tag in
      `android/engine-pins.json` `android_pins` (what `BENCH_SITTING=1`'s pin check expects)
-     and `environment.lock.json` `arms.litert-lm.android`. Then attach `android/bin/<tag>/` (+ a full
+     and `environment.lock.json` `arms.litert-lm.android`. A phone of the recurring job that
+     still has the tag pinned before gets the new one from its next evening step
+     (`docs/dashboard-recurring-job-v1.md` section 13). Then attach `android/bin/<tag>/` (+ a full
      SHA256SUMS) to a GitHub release `android-litert-lm-<tag>` — upstream
      ships no arm64 Android binary, so the release asset is what lets anyone else
      skip the bazel+NDK build.
@@ -138,7 +140,8 @@ and in `LEADERBOARD.md`.
    - It prints what `./bench digest` says of the new campaign: one rule, one set of words
      (`scripts/changed.py`, `scripts/regression_rule.py`). `--baseline` names the older version, by
      `engine:<version>` or by the campaign that measured it.
-   - A number of another day is called lower or higher. Slower or faster needs both versions in one
+   - A number of another day is called lower or higher once two nights of each version say so; until
+     then it is not confirmed. Slower or faster needs both versions in one
      session: on Android a second line with `beside=<version>` (`docs/dashboard-cells-v1.md`), or
      `./bench cloud-week`.
      No verdict across days is corrected by an anchor row: the anchor rows say whether a session is
@@ -708,6 +711,7 @@ outputs under `automation/sessions/`).
 - **Android text tasks count the second pass of a launch**
   (LiteRT-LM, llama.cpp, ONNX Runtime GenAI and ExecuTorch).
   A record of two passes names it in `conditions.countedPass`.
+  llama.cpp's anchor row makes the first pass alone in a list with other rows, both in the anchor sitting before it.
   A phone needs `llama-server` beside `llama-cli` for it (`android/README.md`);
   every deviation is listed in `methodology/android.md`.
 - **Android `conditions.screen` is a reading only since 2026-09-26**: the runners read `mWakefulness` before every launch (`on-usb` / `off-usb (mWakefulness=…)`, `conditions.screenSource`); an older row without `screenSource` that says `on-usb` carries a fixed string.

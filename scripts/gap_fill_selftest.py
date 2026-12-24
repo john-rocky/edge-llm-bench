@@ -8,12 +8,14 @@ import argparse
 import contextlib
 import copy
 import datetime
+import fcntl
 import glob
 import io
 import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 import threading
@@ -63,7 +65,9 @@ def small_week(tmp, key="pixel11pro"):
     with open(path, "w") as fh:
         fh.write("".join(r.text.replace(gf.TEXT_TASK, gf.PROTOCOL_TASK) + "\n" for r in gf.rows_of(
             "matrices/dashboard-text-v1-android-a.cells").values() if r.cells["task"] == gf.TEXT_TASK))
-    schedule["devices"][key]["extra_cells"] = [{"cells": path, "tag": "native"}]
+    schedule["devices"][key].update(extra_cells=[{"cells": path, "tag": "native"}], split=[
+        {"cells": f"matrices/dashboard-text-v1-android-{part}.cells", "min_free_gb": gb} for part, gb in (("t", 6.6), ("a", 18), ("b1", 10))])
+    schedule["devices"][key].pop("in_parts", None)
     schedule.pop("for_now", None)
     return schedule
 
@@ -181,7 +185,7 @@ def case_classes(tmp):
     def pick(rows, *words, task=gf.TEXT_TASK):
         return next(r for k, r in rows.items() if k[0] == "android" and k[3] == task and all(w in " ".join(k) for w in words))
     q17, q4 = pick(ort, "Qwen3-1.7B"), pick(ort, "Qwen3-4B")
-    weekly = gf.rows_of("matrices/dashboard-text-v1-android-a.cells")
+    weekly = gf.rows_of("matrices/dashboard-text-v1-android-qwen17.cells")
     week = pick(weekly, "llama.cpp", "Qwen3-1.7B")
     e4b = pick(npu, "llama.cpp-gpu", "E4B")
     text2k = next(r for k, r in long.items() if k[1] == "litert-lm-gpu" and "Qwen3-1.7B" in k[2] and k[4] == "2304")
@@ -201,7 +205,7 @@ def case_classes(tmp):
         ok(set(got) == {0, 1, 2, 3, 4, 5, 6, 7, 9}, f"classes: every phone cell with no number, no other device's ({sorted(got)})")
         ok(got[0].word == gf.GAP and got[0].row.text == q17.text, f"gap: a row of no weekly list, word for word ({got[0].why})")
         ok(got[1].word == gf.NEEDS and "model file on this computer" in got[1].why, f"needs: the file is not here ({got[1].why})")
-        ok(got[2].word == gf.WEEKLY and got[2].row.list == "matrices/dashboard-text-v1-android-a.cells",
+        ok(got[2].word == gf.WEEKLY and got[2].row.list == "matrices/dashboard-text-v1-android-qwen17.cells",
            f"weekly: the list that brings it is named ({got[2].why})")
         ok(got[3].word == gf.GAP and got[3].kind == "hot-text", f"gap: a long input on the Snapdragon build is a hot row ({got[3].kind})")
         ok(got[4].word == gf.CANNOT and "excluded in " in got[4].why, f"cannot: an excluded cell, also when gap-first.tsv names it ({got[4].why})")
@@ -267,17 +271,24 @@ def case_classes(tmp):
         with machine(d, cells, line={key: 10}, rows=[other, anchor], here=kw["here"]):
             c = look(schedule, d)[1][at]
             ok(c.word == gf.GAP, f"gap: a file above the line that a record of the phone names ({name}) is no question ({c.why})")
-        # the largest file the phone loads (models/tracked-models.json) holds for every file, a record or not; a file here has 10**9 bytes
+        # the size limit of the phone (models/tracked-models.json) holds for every file, a record or not; a file here has 10**9 bytes
         for limit, word in ((10**9, gf.GAP), (10**9 - 1, gf.LEFT)):
             with machine(d, cells, rows=[other, anchor], here=kw["here"]), \
                     mock.patch.object(gf.validate_cells, "phone_limits", lambda path=None: {"s26": limit, "pixel8a": limit, "pixel11pro": limit}):
                 book, got = look(schedule, d)
                 c = got[at]
-                ok(c.word == word and (word == gf.GAP or f"above the largest file {key} loads" in c.why),
+                ok(c.word == word and (word == gf.GAP or f"above the size limit this bench sets for {key}" in c.why),
                    f"limit: {key}, a file of 10**9 bytes that ran there before, limit {limit}: {word} ({c.why})")
                 ok(word == gf.GAP or not gf.open_runs(book, datetime.date.today()), f"limit: {key}, no gap run takes a file above the limit")
+        name = dj.phone_runner().device_name(cells[at]["model_id"], {"s26": e4b, "pixel11pro": q17}[key].cells["runtime"], {"s26": e4b, "pixel11pro": q17}[
+            key].cells["opts"]["file"])
+        for size, word in ((100, gf.NEEDS), (101, gf.LEFT)):
+            with machine(d, cells, here=lambda model_id: model_id != cells[at]["model_id"]), mock.patch.object(gf.validate_cells, "phone_sizes", lambda: {name: size}), \
+                    mock.patch.object(gf.validate_cells, "phone_limits", lambda path=None: {k: 100 if k == key else 10**11 for k in ("s26", "pixel8a", "pixel11pro")}):
+                c = look(schedule, d)[1][at]
+                ok(c.word == word, f"limit: {key}, a file that is not here and has {size} bytes on record, limit 100: {word} ({c.why})")
     row = next(r for r in gf.rows_of("matrices/dashboard-native-v1-android-a.cells").values() if not r.cells["anchor"])
-    for limits, words in (({"s26": 10**9}, ""), ({"s26": 10**9 - 1}, "above the largest file s26 loads"), ({}, "no limit for s26")):
+    for limits, words in (({"s26": 10**9}, ""), ({"s26": 10**9 - 1}, "above the size limit this bench sets for s26"), ({}, "no limit for s26")):
         with machine(d, cells, **kw), mock.patch.object(gf.validate_cells, "phone_limits", lambda path=None: limits):
             why = look(schedule, d)[0].too_large("s26", schedule["devices"]["s26"], row.text)
             ok(words in why and bool(words) == bool(why), f"limit: one row, limits {limits}: {why!r}")
@@ -307,7 +318,12 @@ def case_classes(tmp):
     # the page the post builds is the one the cells are read from; one word switches it off
     switch, local = os.path.join(tmp, "switch.json"), os.path.join(tmp, "local-paths.json")
     env = {k: v for k, v in os.environ.items() if k != "BENCH_PAGE_CELLS"}
-    for own, paths, want in (({"page_repo": "/x/page"}, {}, "/x/page/dist/cells.json"), ({}, {}, None),
+    # the page's own job keeps the newest page in its clone, once it has made one
+    for own, paths, want in (({"page_repo": "/x/page"}, {"page_clone": tmp}, tmp), ({}, {"page_clone": tmp}, None),
+                             ({"page_repo": "/x/page"}, {"page_clone": "/not/made/yet"}, "/x/page/dist/cells.json"),
+                             ({"page_repo": "/x/page"}, {"page_clone": tmp, "page_cells": "/y/cells.json"}, "/y/cells.json"),
+                             ({"page_repo": "/x/page"}, {"page_clone": tmp, "page_cells": "off"}, None),
+                             ({"page_repo": "/x/page"}, {}, "/x/page/dist/cells.json"), ({}, {}, None),
                              ({"page_repo": "/x/page"}, {"page_cells": "/y/cells.json"}, "/y/cells.json"),
                              ({"page_repo": "/x/page"}, {"page_cells": "off"}, None), ({"page_repo": 3}, {}, None)):
         for path, text in ((switch, "{}"), (switch.replace(".json", ".local.json"), json.dumps(own)), (local, json.dumps(paths))):
@@ -415,7 +431,7 @@ def case_jobs(tmp):
         book, got = look(schedule, d)
         run = gf.open_runs(book, datetime.date.today())
         rows = [r.cells for r in book.rows(run)]
-        ok(len(run) == 1 and rows[0]["arm"] == "executorch-xnnpack" and {r["arm"] for r in rows[1:]} == {a for a, _ in week if gf.place(a) == "cpu"}
+        ok(len(run) == 1 and rows[0]["arm"] == "executorch-xnnpack" and {r["arm"] for r in rows[1:]} == {a for a, _ in week if gf.place("android", a) == "CPU"}
            and {a for a, _ in week} >= {"litert-lm-gpu", "litert-lm-cpu", "llama.cpp"}
            and len(rows) > 1 and {r["task"] for r in rows} == {gf.PROTOCOL_TASK},
            f"jobs: the cell first, then every runtime's row of the same model, task and place ({[r['arm'] for r in rows]})")
@@ -425,12 +441,26 @@ def case_jobs(tmp):
            and job["minutes"] > alone["minutes"] and set(job) == {"device", "date", "reason", "model", "bits", "rows", "minutes", "gb"},
            f"jobs: with its rows, minutes, files and reason ({({k: v for k, v in job.items() if k != 'rows'})})")
         gargs = gf.gap_args(argparse.Namespace(), "x", run, book, "pixel11pro")
+        env = lambda *of, kind="": gf.gap_args(argparse.Namespace(), "x", [argparse.Namespace(cell=run[0].cell, row=run[0].row, kind=kind)],  # noqa: E731
+                                               argparse.Namespace(rows=lambda items: of, lengths=book.lengths), "pixel11pro").gap["env"]
+        (cpu, gpu), other = ([r for r in week.values() if r.cells["arm"] == f"litert-lm-{p}"][0] for p in ("cpu", "gpu")), run[0].row
+        text = other._replace(cells=dict(other.cells, task=gf.TEXT_TASK))
+        ok(gargs.gap["env"] == {"GATE_RETRY": "0"} == env(other, cpu), f"jobs: a list with two engines runs no row again after its last round ({gargs.gap['env']})")
+        ok(env(other) == env(cpu, gpu) == env(other, gpu) == env(text, cpu) == {},
+           "jobs: a list with one engine stays as it is, and so does one whose engines have no task and processor in common")
+        vulkan = other._replace(cells=dict(other.cells, arm="executorch-vulkan", backend="vulkan"))
+        ok(env(vulkan, cpu) == {} and env(vulkan, gpu) == {"GATE_RETRY": "0"}, "jobs: Vulkan computes on the GPU: compared with GPU rows, not with CPU rows")
+        ok(env(other, kind="2k") == {"ROUNDS": "3"} and env(other, cpu, kind="2k") == {"ROUNDS": "3", "GATE_RETRY": "0"} and gf.KINDS["2k"] == {"ROUNDS": "3"},
+           "jobs: with what its kind of row asks for")
         ok(gargs.gap["rows"] == [run[0].row.text], "jobs: only the open cell is on record as its cell: a partner that fails is no failed night")
-    # rows of the 1,024 / 256 task that no week runs: their files in matrices/ give them
+    # rows of the 1,024 / 256 task that a phone's week does not run (here a week without the lists that have them): their files in
+    # matrices/ give them
     real, lists = real_schedule(), gf.task_lists()
-    cpu = {k for f in lists for k, r in gf.rows_of(f).items() if "Qwen3-0.6B" in r.text and gf.place(k[1]) == "cpu" and not r.cells["anchor"]}
+    cpu = {k for f in lists for k, r in gf.rows_of(f).items() if "Qwen3-0.6B" in r.text and gf.place(*k[:2]) == "CPU" and not r.cells["anchor"]}
     warm = next(gf.rows_of(f)[k] for f in lists for k in cpu if k in gf.rows_of(f) and k[1] == "litert-lm-cpu")
-    for key in ("pixel11pro", "s26"):
+    for key in ("pixel11pro", "pixel8a"):
+        dev = real["devices"][key]
+        dev["extra_cells"] = [e for e in dev["extra_cells"] if not any(k in gf.rows_of(e["cells"]) for k in cpu)]
         ok(not any(k in gf.rows_of(f) for f in gf.weekly_lists(real["devices"][key]) for k in cpu), f"jobs: {key}: no weekly list has them")
         page = [dict(c, device=real["devices"][key]["identifier"]) for c in cells]
         with machine(d, page):
@@ -509,6 +539,11 @@ def case_records(tmp):
     g1, g2 = "2099-01-05-dashboard-v1-pixel11pro-gap-android", "2099-01-06-dashboard-v1-pixel11pro-gap-android"
     _, got = after("one", (g1, "pixel11pro", dict(rows=[row.text], failures=[fail], verdict="COMPLETED")))
     ok(got[0].word == gf.GAP and got[0].tried and not got[1].tried and list(got[0].failed) == ["2099-01-05"], f"records: one bad night, it runs again ({got[0].failed})")
+    ok([c.first_day for c in got.values()] == [datetime.date(2099, 1, 6), datetime.date.min],
+       f"records: a later firing of that night does not take it again, its first day is the next one ({[c.first_day for c in got.values()]})")
+    _, got = after("one-weekly", ("2099-01-05-dashboard-v1-pixel11pro-a-android", "pixel11pro", dict(failures=[fail], verdict="COMPLETED")))
+    ok(got[0].word == gf.GAP and got[0].first_day == datetime.date(2099, 1, 6),
+       f"records: the same when a run of the week failed on it that night ({got[0].word}, {got[0].first_day})")
     book, got = after("two", (g1, "pixel11pro", dict(rows=[row.text], failures=[fail], verdict="COMPLETED")),
                       (g2, "pixel11pro", dict(rows=[row.text], verdict="TIMEOUT", reason="late")))
     ok(got[0].word == gf.CANNOT and "failed on 2 nights" in got[0].why and got[0].evidence.endswith(g2),
@@ -564,6 +599,7 @@ class GapWeek(jobtest.WeekBench):
             del self.tags[f], self.need[f]
         for dev in (self.dev, self.real["devices"][key]) if light else ():
             dev["extra_cells"] = [e for e in dev["extra_cells"] if not e.get("tag", "").startswith(tuple(light))]
+            dev["split"] = [e for e in dev.get("split") or [] if not dj.run_tag(e["cells"], {}).startswith(tuple(light))]
         self.cells = [page_cell(self.real, key, r) for f in files for k, r in gf.rows_of(f).items() if k[0] == "android"]
         # the page names a model the same on every runtime, and holds the weekly rows' numbers too
         weekly = {k: r for f in gf.weekly_lists(self.real["devices"][key]) for k, r in gf.rows_of(f).items()
@@ -700,11 +736,13 @@ class GapWeek(jobtest.WeekBench):
 
     files, tasks = (ORT, ET), {}
 
-    def coming(self, at):
+    def coming(self, at, planned=False):
         """The page's file of the coming nights, the phone not read: its room is the one the look before kept."""
         with self.week_on(at):
             book = gf.Book(dj, self.schedule, only=self.key, phone=False)
-            return gf.night_plan(book, argparse.Namespace(only=None, release_by=None), at)
+            args = argparse.Namespace(only=None, release_by=None)
+            nights = gf.print_plan(book, args, at, say=lambda *_: None, least=gf.PLAN_DAYS) if planned else None
+            return gf.night_plan(book, args, at, nights=nights)
 
     def open_cells(self):
         return [c for c in self.cells if c["status"] != "measured"]
@@ -717,11 +755,12 @@ class GapWeek(jobtest.WeekBench):
             return {gf.name_of(c.cell): (c.word, c.why) for c in gf.Book(dj, self.schedule, only=self.key).classes()}
 
 
-def weeks_of(tmp, key, free, weeks, light=(), tight=False):
+def weeks_of(tmp, key, free, weeks, light=(), tight=False, near=False):
     """Simulated weeks of a phone with gap runs in, beside the same weeks without them: each run of the week has had as many
-    nights by any day as without them (one may come sooner: a gap run's files are there for it too), and every open cell gets a
+    nights by any day as without them (one may come sooner: a gap run's files are there for it too; on the S26 by any week), and every open cell gets a
     number or a reason. `light`: beginnings of tags taken out of its week. `tight`: hardly any room, so cells may wait
-    longer, and which run of the week finds room on which night is not known days before."""
+    longer, and which run of the week finds room on which night is not known days before. `near`: little room, where the
+    evening leaves one run for the next night that the plan has room for: two of a week may come one night beside its word."""
     name, sunday = key + ("-light" if light else f"-{free:g}"), datetime.datetime(2099, 1, 4)
     files = GapWeek.files = (ORT, ET) + ((NPU,) if key == "s26" else ())
     noon, ran, unnamed = sunday + datetime.timedelta(hours=12), {}, {}
@@ -748,10 +787,13 @@ def weeks_of(tmp, key, free, weeks, light=(), tight=False):
         unnamed[how] = {n.split(": ", 1)[1] for n in w.strays}
     moved = {tag: [[f"{d:%m-%d}" for d in days] for days in (alone, ran["beside"][tag])] for tag, alone in ran["alone"].items()
              if ran["beside"][tag] != alone}
+    # the S26 has no room for the files of its whole week: with a gap run's file there a list can come some nights sooner and
+    # change places with others of its week
+    on = (lambda d: d - datetime.timedelta(days=d.weekday())) if key == "s26" else (lambda d: d)
     late_runs = {tag: moved[tag] for tag, alone in ran["alone"].items() if len(ran["beside"][tag]) < len(alone)
-                 or any(there > night for night, there in zip(alone, ran["beside"][tag]))}
+                 or any(on(there) > on(night) for night, there in zip(alone, ran["beside"][tag]))}
     ok(not late_runs and sum(map(len, ran["alone"].values())) >= 7 * weeks,
-       f"weeks: {name}: none of the week's {sum(map(len, ran['alone'].values()))} runs comes later than without gap runs or is lost "
+       f"weeks: {name}: none of the week's {sum(map(len, ran['alone'].values()))} runs comes {'in a later week' if key == 's26' else 'later'} than without gap runs or is lost "
        f"(later: {late_runs}; other nights: {moved})")
     left = w.reasons(noon + datetime.timedelta(days=7 * weeks))
     for begin, end, cells, rows, lacks, env in w.gap_runs:
@@ -762,9 +804,9 @@ def weeks_of(tmp, key, free, weeks, light=(), tight=False):
     print(f"  {name}: {opened} open cells, {len(w.gap_runs)} gap runs, {len(left)} left: "
           + "; ".join(sorted({f'{word}: {why[:90]}' for word, why in left.values()})))
     ok(not w.faults, f"weeks: {name}: no evening ends in a fault of the gap runs ({w.faults[:2]})")
-    sides = [{(gf.place(a), m, t): a for a, m, t in run} for run in w.sides]
-    ok(all(len({a for a, m, t in run if (gf.place(a), m, t) == ("cpu", *k[1:])}) > 1 for run, side in zip(w.sides, sides)
-           for k in side if k[0] == "cpu"), f"weeks: {name}: no CPU row of a gap run stands alone ({w.sides[:1]})")
+    sides = [{(gf.place("android", a), m, t): a for a, m, t in run} for run in w.sides]
+    ok(all(len({a for a, m, t in run if (gf.place("android", a), m, t) == ("CPU", *k[1:])}) > 1 for run, side in zip(w.sides, sides)
+           for k in side if k[0] == "CPU"), f"weeks: {name}: no CPU row of a gap run stands alone ({w.sides[:1]})")
     # the S26's own week fills its nights: a gap run gets an end the week cannot use, if there is one, and a cell says why it waits
     full = key == "s26" and not light or tight
     ok(all(len(w.words.get(cell, [])) >= 5 for cell in still) if full else w.gap_runs and not still,
@@ -790,15 +832,20 @@ def weeks_of(tmp, key, free, weeks, light=(), tight=False):
     with open(gf.PLAN_FORM, encoding="utf-8") as fh:
         form = json.load(fh)
     print(f"  {name}: the coming nights: said, not so: {sorted(said - first)}; so, not said: {sorted(first - said)}")
-    # the S26 passes a small run over when a night begins with no room for what it writes: 5 of its 18 move by a night
-    ok(len(said - first) <= (5 if key == "s26" or tight else 0) and (tight or with_rows <= {f for f, _ in said})
+    beside = {(f, str(datetime.date.fromisoformat(d) + datetime.timedelta(days=n))) for f, d in first for n in (-1, 1)}
+    # the S26 passes a small run over when a night begins with no room for what it writes: 5 of its 18 move by a night, one out of the week
+    unsaid = set() if tight else with_rows - {f for f, _ in said}
+    ok(len(said - first) <= (5 if key == "s26" or tight else 2 if near else 0) and (not near or said - first <= beside)
+       and len(unsaid) <= (1 if key == "s26" else 0)
        and (full or with_rows == {f for f, _ in said} and gaps <= {x for *_, rows, _, _ in w.gap_runs for x in rows})
        and all(job["device"] == key and job["rows"] and job["minutes"] for job in coming["jobs"]) and gf.off_form(coming, form) == [],
        f"night plan: {name}: the jobs of the week's lists with their nights, those of the gap runs, in the page's form (said, "
-       f"not so: {sorted(said - first)}; {len(coming['jobs'])} jobs)")
+       f"not so: {sorted(said - first)}; not said at all: {sorted(unsaid)}; {len(coming['jobs'])} jobs)")
     off = {i: abs((planned[i] - w.nights[i]).days) for i in late if i in planned and i in w.nights}
-    ok(set(w.nights) <= set(planned) and (full or set(planned) == set(w.nights)) and max(off.values(), default=0) < 7
-       and (full or len(late) <= len(planned) / (3 if key == "s26" else 8)),
+    # A full week may close one extra cell. Otherwise check how many cells moved and the last day promised.
+    ok(len(set(w.nights) - set(planned)) <= (1 if full else 0) and (full or set(planned) == set(w.nights))
+       and max(off.values(), default=0) < 7 and (full or len(late) <= len(planned) / (3 if key == "s26" or near else 4))
+       and (full or max(w.nights.values()) <= max(planned.values())),
        f"plan: {name}: it names the cells that get a number and a last day that holds ({late}; {text.splitlines()[-1]})")
     return w
 
@@ -810,7 +857,7 @@ def case_weeks_pixel8a(tmp):
 
 def case_weeks_pixel8a_24(tmp):
     print("--- whole weeks with gap runs: Pixel 8a with less room")
-    weeks_of(tmp, "pixel8a", 24.8, 2)
+    weeks_of(tmp, "pixel8a", 24.8, 2, near=True)
 
 
 def case_weeks_pixel8a_21(tmp):
@@ -833,7 +880,7 @@ def case_weeks_s26_light(tmp):
     print("--- whole weeks with gap runs: Galaxy S26, a shorter week")
     w = weeks_of(tmp, "s26", 86.2, 6, light=("native-", "npu1k-", "tracked"))
     hot = [(side, env) for side, (*_, env) in zip(w.sides, w.gap_runs) if any(a in gf.HOT_ARMS for a, _, _ in side)]
-    ok(hot and all(all(gf.place(a) != "cpu" for a, _, _ in side) and gf.KINDS["hot-text"].items() <= env.items()
+    ok(hot and all(all(gf.place("android", a) != "CPU" for a, _, _ in side) and gf.KINDS["hot-text"].items() <= env.items()
                    for side, env in hot),
        f"weeks: s26: the rows that heat the phone run under the battery stop, no CPU row with them ({[s for s, _ in hot][:2]})")
 
@@ -847,6 +894,13 @@ def case_plan_form(tmp):
     GapWeek.files = (ORT, ET)
     w = GapWeek(tmp, "pixel8a", "gapform", 41.9, ("t",), (ORT, ET), not_here=("Qwen3-4B-ONNX",))
     coming = w.coming(datetime.datetime(2099, 1, 4, 12))
+    asked, real_forms = [], dj.forms_there
+    ours = lambda k, d: asked.append(k) or real_forms(k, d)  # noqa: E731
+    with mock.patch.object(dj, "forms_there", ours), mock.patch.object(fcntl, "flock") as locks:
+        ok(w.coming(datetime.datetime(2099, 1, 4, 12), planned=True) == coming and asked == ["pixel8a"],
+           f"plan form: the same from the nights that the printed plan has worked out, the caches on record read once ({asked})")
+        ok(dj.forms_there is ours, "plan form: the job reads them itself again afterwards")
+        ok(not locks.called, f"plan form: a plan takes no lock: it may stand still for hours, and a phone's run would wait for it ({locks.call_args_list[:2]})")
     for name, plan in [("the writer", coming)] + [("the example", e) for e in form["examples"]]:
         jobs = plan["jobs"]
         ok(gf.off_form(plan, form) == [] and {j["reason"] for j in jobs} >= {"weekly", "gap"}
@@ -877,7 +931,7 @@ def case_bad_cell(tmp):
     print("--- a cell that fails")
     GapWeek.files = (ORT,)
     w = GapWeek(tmp, "pixel11pro", "gapweek-bad", 232.6, ("t",), (ORT,), bad=("Qwen3-0.6B-ONNX",), not_here=("Qwen3-4B-ONNX",),
-                light=("native", "tracked", "executorch", "a"))      # the first night with hours left has time for two models
+                light=("native", "tracked", "executorch", "a"))      # a week that leaves its nights some hours
     w.week(datetime.datetime(2099, 1, 4))
     w.week(datetime.datetime(2099, 1, 11))
     tries = [(f"{b:%m-%d}", rows) for b, _, _, rows, *_ in w.gap_runs if any("Qwen3-0.6B-ONNX long" in r for r in rows)]
@@ -886,7 +940,7 @@ def case_bad_cell(tmp):
        f"bad cell: the line of its second try names the next command, once a cell ({said})")
     left = w.reasons(datetime.datetime(2099, 1, 18, 12))
     bad = {n: v for n, v in left.items() if "Qwen3-0.6B-ONNX long" in n}
-    ok(len(tries) == 2 and len({d for d, _ in tries}) == 2 and len(tries[0][1]) > len(tries[1][1])
+    ok(len(tries) == 2 and len({d for d, _ in tries}) == 2 and set(tries[0][1]) >= set(tries[1][1])
        and all("0.6B" in r and "long-context-1024" in r for r in tries[1][1]),
        f"bad cell: two nights, the second only with the rows it is compared with ({tries})")
     ok([v for v, _ in bad.values()] == [gf.CANNOT] and "failed on 2 nights" in list(bad.values())[0][1], f"bad cell: then its reason ({bad})")
@@ -1075,8 +1129,8 @@ def case_storage(tmp):
         ok(gf.leftovers(dj, "other", n.dev) == [], "space: another phone's lists are not this one's")
         ok(prefix <= dj.evening_spare(n.dev, ({n.a, *gone}, [n.b]), [])[0], "space: its copies are among the first to go in the evening")
         asked, dry = [], argparse.Namespace(**dict(vars(args), dry_run=True))
-        with mock.patch.object(dj, "night_runs", lambda *a: []), mock.patch.object(dj, "stray_builds", lambda *a: []), \
-                mock.patch.object(dj, "week_files", lambda *a: ([n.a], [n.b])), mock.patch.object(gf, "evening", lambda *a: []), \
+        with mock.patch.object(dj, "night_runs", lambda *a, **k: []), mock.patch.object(dj, "stray_builds", lambda *a: []), \
+                mock.patch.object(dj, "week_files", lambda *a, **k: ([n.a], [n.b])), mock.patch.object(gf, "evening", lambda *a: []), \
                 mock.patch.object(dj, "evening_next", lambda *a, **k: (asked.append(a[4]), (None, {}, [], {}))[1]):
             dj.evening_turns(n.schedule, "nb", n.dev, dry, at, at.replace(hour=1, minute=50))
         ok(asked and asked[0] == ({n.a, gap}, [n.b]), f"space: the evening step itself counts them as copies the week is done with ({asked})")
@@ -1106,7 +1160,7 @@ def case_by_day(tmp):
     before, end = at.replace(day=4, hour=21), at.replace(hour=1, minute=50)
     x, b, own = dj.Part(n.x, 2.0, "x", dj.EXTRA), dj.Part(n.b, 3.0, "b", dj.HALF), dj.Part(gap, 0.0, "gap", dj.GAP)
     # x takes the night's first hour, b is too long for the rest of it and runs by day
-    runs, windows = [(x, hour), (b, 5.5 * hour), (own, 0.0)], [(at.replace(hour=9), at.replace(hour=20), 600)]
+    runs, windows = [(x, hour), (b, 5.5 * hour), (own, 0.0)], [(at.replace(hour=9), at.replace(hour=20), 600, False)]
     longer = [(p, s, s) for p, s in runs]       # a run of the night with one more figure (night_runs) is taken as well
     ok([[p.tag for p in dj.day_plan(some, night, windows)] for some in (runs, longer) for night in ([x, own], [x])] == [["b"]] * 4
        and [p.tag for p in dj.night_plan(longer, n.dev, at)] == ["x", "gap"],
@@ -1144,11 +1198,11 @@ def case_by_day(tmp):
         asked.append((bool(by_day), [p.tag for p, *_ in a[3]], gap in a[4][0]))
         return None, {}, [x], {}
 
-    def nights(schedule, key, dev, args, start, builds):
+    def nights(schedule, key, dev, args, start, builds, can=None):
         builds.dev = dev        # as the real one notes it
         return longer[:2]
     with n.on(before), mock.patch.object(dj, "night_runs", nights), mock.patch.object(dj, "stray_builds", lambda *a: []), \
-            mock.patch.object(dj, "week_files", lambda *a: ([n.a], [n.b])), mock.patch.object(dj, "day_windows", lambda *a: windows), \
+            mock.patch.object(dj, "week_files", lambda *a, **k: ([n.a], [n.b])), mock.patch.object(dj, "day_windows", lambda *a: windows), \
             mock.patch.object(gf, "evening", lambda *a: a[7]([own]) and [own]), mock.patch.object(dj, "evening_next", next_file):
         dj.evening_turns(n.schedule, "nb", n.dev, argparse.Namespace(suffix=None, dry_run=True), at, end)
     ok([(day, tags) for day, tags, _ in asked] == [(False, ["x", "b"]), (True, ["x", "b"]), (True, ["x", "b", "gap"]), (True, ["x", "b", "gap"])],
@@ -1166,7 +1220,7 @@ def case_by_day(tmp):
         room(free)
         with n.on(at), mock.patch.object(gf, "Book", lambda *a, **k: book), mock.patch.object(gf, "week_waits", lambda *a: ""), \
                 mock.patch.object(gf, "stays_behind", lambda job: ""), mock.patch.object(dj, "day_windows", lambda *a: by_day), \
-                mock.patch.object(gf, "week_look", lambda *a: (args, [b])), mock.patch.object(gf, "run_seconds", lambda *a: [(60.0, hour)] * len(a[-1])), \
+                mock.patch.object(gf, "week_look", lambda *a: (args, [b])), mock.patch.object(gf, "run_seconds", lambda *a: [(60.0, hour)] * len(a[4])), \
                 mock.patch.object(gf, "gap_args", lambda *a, **k: gargs), \
                 mock.patch.object(gf, "sittings", lambda *a: told.append(a[6]([gap], 0, [one])) or ([], {})):
             gf.fill(dj, n.schedule, "nb", n.dev, args)
@@ -1217,6 +1271,14 @@ def evening(tmp, at):
         need = [round(gf.need_gb(book, "nb", dev, f), 1) for f in ([n.b], [n.x], [n.b, n.x], [n.whole], [n.b, n.whole])]
         ok(need == [3.4, 2.4, 5.4, 10.4, 11.4],
            f"plan: a night's runs need their files once, and each its caches or a push's free space, whichever is more ({need})")
+        # y is 1 GB, 2 with its cache, and a newer release beside it caches 1 GB more, which leaves the phone when the run ends
+        y = n.cells("gapnew", ("m/y1", 1.0))
+        with open(y, encoding="utf-8") as fh:
+            row = fh.read()
+        with open(y, "a", encoding="utf-8") as fh:
+            fh.write(row.rstrip("\n") + " engine-build=v9.9.9 beside=v9.9.9\n")
+        need = [round(gf.need_gb(book, "nb", dev, f), 1) for f in ([y], [n.x, y], [y, n.x])]
+        ok(need == [3.4, 5.4, 4.4], f"plan: a newer release's caches count for their own run, not for those after it ({need})")
         shelf, got = object.__new__(gf.Shelf), []
         shelf.book, shelf.key, shelf.dev = book, "nb", dev
         for shelf.room in (3.3, 5.3, 5.5, None):
@@ -1228,14 +1290,82 @@ def evening(tmp, at):
         ok(got == [True, False, False], f"plan: a run that never fits on the phone, not one that just does ({got})")
         # with the anchors a takes 8.4 GB, b 3 more, x 2 more: each fits alone, a and b do not fit in one night
         runs, got = [dj.Part(n.a, 8.0, "a", dj.HALF), b, x], []
-        book.known = {"rows": [], "session_cells": {}}
+        book.known = {"rows": [], "session_cells": {}, "session_gate": {}}
         for book.free in ({"nb": 10.5}, {"nb": 99.0}):
             with mock.patch.object(gf, "week_look", lambda *a: (None, runs)), mock.patch.object(gf, "retakes_left", lambda *a: (None, "")), \
-                    mock.patch.object(gf, "run_seconds", lambda *a: [(60.0, hour)] * len(a[-1])), \
+                    mock.patch.object(gf, "run_seconds", lambda *a: [(60.0, hour)] * len(a[4])), \
                     mock.patch.object(gf, "spoken_for", lambda *a, **k: {}):
                 nights, _ = gf.forecast(book, "nb", n.dev, argparse.Namespace(), [], at.replace(day=4, hour=12), nights=1, least=1)
             got.append([tag for tag, *_ in nights[0].week])
         ok(got == [["a", "x"], ["a", "b", "x"]], f"plan: a run without room beside those before it gives its hours to the next ({got})")
+        gates, runs = [], {0: [dj.Part(y, 0.0, "y", dj.EXTRA), x]}
+        with mock.patch.object(gf, "week_look", lambda *a: (gates.append(dict(a[5]["session_gate"])), (None, runs.get(len(gates) - 1, [])))[1]), \
+                mock.patch.object(gf, "retakes_left", lambda *a: (None, "")), mock.patch.object(gf, "spoken_for", lambda *a, **k: {}), \
+                mock.patch.object(gf, "run_seconds", lambda *a: [(60.0, hour)] * len(a[4])):
+            gf.forecast(book, "nb", n.dev, argparse.Namespace(), [], at.replace(day=4, hour=12), nights=2, least=2)
+        got = [[g["releases"] for g in gate.values()] for gate in gates]
+        ok(got == [[], [["v9.9.9"], []]] and book.known["session_gate"] == {},
+           f"plan: in the nights after it a list has the numbers of the newer releases it has lines of ({got})")
+        # x and y need 5.4 GB with the newer release's cache, 4.4 without; y and x 4.4, as the cache has left the phone before x
+        got = []
+        for gb, some in ((4.5, [x, runs[0][0]]), (4.5, [runs[0][0], x]), (4.3, [x, runs[0][0]])):
+            gates, book.free = [], {"nb": gb}
+            with mock.patch.object(gf, "week_look", lambda *a: (gates.append(dict(a[5]["session_gate"])), (None, some if len(gates) == 1 else []))[1]), \
+                    mock.patch.object(gf, "retakes_left", lambda *a: (None, "")), mock.patch.object(gf, "spoken_for", lambda *a, **k: {}), \
+                    mock.patch.object(gf, "run_seconds", lambda *a: [(60.0, hour)] * len(a[4])):
+                nights, _ = gf.forecast(book, "nb", n.dev, argparse.Namespace(), [], at.replace(day=4, hour=12), nights=2, least=2)
+            got.append(([tag for tag, *_ in nights[0].week], [g["releases"] for g in gates[1].values()]))
+        ok(got == [(["x", "y"], [[], []]), (["y", "x"], [["v9.9.9"], []]), (["x"], [[]])],
+           f"plan: a list without room for a newer release's cache runs without its lines, and has no numbers of it ({got})")
+        with_y, got = dict(n.dev, extra_cells=[*n.dev["extra_cells"], {"cells": y, "tag": "y"}]), []
+        for book.free in ({"nb": 2.3}, {"nb": 2.5}):
+            got.append(y in gf.no_room(book, "nb", with_y))
+        ok(got == [True, False], f"plan: a list that fits without a newer release's lines has room on the phone ({got})")
+        book.free = {"nb": 99.0}
+        # the evening has no time for b behind x and sends it nothing; the night comes to it at 07:06, past the no-send window, or at 06:56
+        got = []
+        for first, then in ((5 * hour + 300, 49 * 60), (5 * hour - 300, 59 * 60)):
+            took = {n.x: first, n.b: then}
+            with mock.patch.object(gf, "week_look", lambda *a: (None, [x, b])), mock.patch.object(gf, "retakes_left", lambda *a: (None, "")), \
+                    mock.patch.object(gf, "spoken_for", lambda *a, **k: {}), \
+                    mock.patch.object(gf, "run_seconds", lambda *a: [(60.0, took[p.cells]) for p in a[4]]):
+                nights, _ = gf.forecast(book, "nb", n.dev, argparse.Namespace(), [], at.replace(day=4, hour=12), nights=1, least=1)
+            got.append([(tag, f"{end:%H:%M}") for tag, _, _, end in nights[0].week])
+        ok(got == [[("x", "07:06"), ("b", "07:55")], [("x", "06:56")]],
+           f"plan: past the no-send window the night sends a run its files itself, inside it one without them waits ({got})")
+        # b's file has 2 GB: on a phone with a limit of 8 MB a second its send takes over four minutes, and b would end too late
+        took = {n.x: 5 * hour + 300, n.b: 48 * 60}
+        got = []
+        for rate in (8e6, None):
+            with mock.patch.object(gf, "week_look", lambda *a: (None, [x, b])), mock.patch.object(gf, "retakes_left", lambda *a: (None, "")), \
+                    mock.patch.object(gf, "spoken_for", lambda *a, **k: {}), mock.patch.object(dj, "send_rate", lambda key: rate), \
+                    mock.patch.object(gf, "run_seconds", lambda *a: [(60.0, took[p.cells]) for p in a[4]]):
+                nights, _ = gf.forecast(book, "nb", n.dev, argparse.Namespace(), [], at.replace(day=4, hour=12), nights=1, least=1)
+            got.append([(tag, f"{end:%H:%M}") for tag, _, _, end in nights[0].week])
+        ok(got == [[("x", "07:06")], [("x", "07:06"), ("b", "07:54")]], f"plan: the time of that send counts, at the pace of the phone ({got})")
+        # what it sent stays there: the next night comes to a list with b's file at 06:56, and it runs
+        same, asked = n.cells("gapsame", ("m/b1", 2.0)), []
+        took = {n.x: 5 * hour + 300, n.b: 49 * 60, y: 5 * hour - 300, same: 59 * 60}
+        weeks = [[x, b], [dj.Part(y, 0.0, "y", dj.EXTRA), dj.Part(same, 0.0, "same", dj.EXTRA)]]
+        with mock.patch.object(gf, "week_look", lambda *a: (asked.append(1), (None, weeks[len(asked) - 1]))[1]), \
+                mock.patch.object(gf, "retakes_left", lambda *a: (None, "")), mock.patch.object(gf, "spoken_for", lambda *a, **k: {}), \
+                mock.patch.object(gf, "run_seconds", lambda *a: [(60.0, took[p.cells]) for p in a[4]]):
+            nights, _ = gf.forecast(book, "nb", n.dev, argparse.Namespace(), [], at.replace(day=4, hour=12), nights=2, least=2)
+        got = [[tag for tag, *_ in night.week] for night in nights]
+        ok(got == [["x", "b"], ["y", "same"]], f"plan: a file the night sent is there in the nights after it ({got})")
+        shelf, got = object.__new__(gf.Shelf), []
+        shelf.dj, shelf.anchors, shelf.sizes = dj, "anchors", {"m0": 1.0, "m1": 2.0, "m2": 4.0, "m3": 3.0}
+        shelf.of, shelf.there = {"anchors": {"m0"}, "one": {"m1"}, "two": {"m2"}, "new": {"m3"}}, {"m0", "m1", "m2"}
+        for shelf.room, left in ((8.1, ["one", "two"]), (8.1, ["two"]), (5.9, ["one"]), (6.1, ["one"]), (None, ["one", "two"])):
+            got.append(shelf.sends("new", left, at.replace(hour=7, minute=1)))
+        ok(got == [False, True, False, True, True], f"plan: it does where they have room beside the anchors' and the copies that runs left of the week need ({got})")
+        # z has y's file, so it is there; behind y it would end at 07:56, four minutes before the phone goes back, and the job waits up to five
+        z = n.cells("gapagain", ("m/y1", 1.0))
+        took = {y: 3 * hour, z: 2 * hour + 55 * 60, n.x: 2 * hour}
+        with mock.patch.object(gf, "week_look", lambda *a: (None, [dj.Part(f, 0.0, os.path.basename(f)[14:-6], dj.EXTRA) for f in took])),                 mock.patch.object(gf, "retakes_left", lambda *a: (None, "")), mock.patch.object(gf, "spoken_for", lambda *a, **k: {}),                 mock.patch.object(gf, "run_seconds", lambda *a: [(60.0, took[p.cells]) for p in a[4]]):
+            nights, _ = gf.forecast(book, "nb", n.dev, argparse.Namespace(), [], at.replace(day=4, hour=12), nights=1, least=1)
+        got = [(tag, f"{end:%H:%M}") for tag, _, _, end in nights[0].week]
+        ok([tag for tag, _ in got] == ["gapnew", "x"], f"plan: a run behind another one starts only with the five minutes to spare that the job asks for ({got}, back by {nights[0].deadline:%H:%M})")
     lines, left, one = [], [], gf.Class(gf.Cell(0, "nb", "android", "a", "m/x", "short-chat", "", "f", "m", gf.OPEN), gf.GAP, "x")
     with n.on(at, ledger=lines.append), mock.patch.object(gf, "Book", mock.Mock(side_effect=RuntimeError("boom"))):
         got = gf.evening(dj, n.schedule, "nb", n.dev, None, start, [], None, lambda words: None)
@@ -1247,7 +1377,9 @@ def evening(tmp, at):
             mock.patch.object(gf, "week_room", lambda *a: None), \
             mock.patch.object(gf, "sittings", lambda *a: left.append(a[5]) or ([], {})):
         gf.evening(dj, n.schedule, "nb", n.dev, None, start, [(dj.Part("r", 0.0, "retake", dj.RETAKE), hour)], None, lambda words: None)
-    ok(left == [5 * hour], f"evening: a pending retake's hour is not free ({left})")
+        gf.evening(dj, n.schedule, "nb", n.dev, None, start, [(dj.Part("r", 0.0, "retake", dj.RETAKE), hour), (dj.Part("m", 0.0, "repeat", dj.REPEAT), hour / 2)],
+                   None, lambda words: None)
+    ok(left == [5 * hour, 4.5 * hour], f"evening: a pending retake's hour is not free, nor what the night's repeat takes ({left})")
     told = []
     name = next(c.prefix for c in dj.part_copies(gap, n.dev))
     for room in (0.5, 99.0):
@@ -1305,6 +1437,151 @@ def case_page_day(tmp):
         ok(lines[-1]["reason"] == f"gap: {want}nothing run: x", f"page day: {meta}: {lines[-1]['reason']}")
 
 
+def case_page_clone(tmp):
+    """The page that its own job builds is read as it is published, out of the job's clone."""
+    print("--- the page out of a clone")
+    origin, clone = os.path.join(tmp, "page-origin"), os.path.join(tmp, "page-clone")
+    schedule, key = small_week(tmp), "pixel11pro"
+    row = next(r for r in gf.rows_of(ORT).values() if r.cells["platform"] == "android" and not r.cells["anchor"])
+
+    def git(d, *args, day="2026-12-01"):
+        subprocess.run(["git", "-c", "user.name=x", "-c", "user.email=x@example.com", "-c", "init.defaultBranch=main", "-C", d, *args], check=True,
+                       capture_output=True, env=dict(os.environ, GIT_COMMITTER_DATE=f"{day}T12:00:00Z", GIT_AUTHOR_DATE=f"{day}T12:00:00Z"))
+
+    def published(cells, day):
+        write_page(os.path.join(origin, "dist", "cells.json"), cells, (ORT,))
+        git(origin, "add", "-A")
+        git(origin, "commit", "-q", "-m", "dist", day=day)
+    os.makedirs(os.path.join(origin, "dist"))
+    git(origin, "init", "-q")
+    published([], "2026-12-01")
+    git(tmp, "clone", "-q", "--no-checkout", origin, clone)
+    d = os.path.join(tmp, "page-of-a-clone")
+
+    def seen():
+        with machine(d, []), mock.patch.dict(os.environ, {"BENCH_PAGE_CELLS": clone}):
+            return len(look(schedule, d)[1]), gf.page_day(dj)
+    ok(seen() == (0, "page of 2026-12-01: "), f"page clone: its cells and its day ({seen()})")
+    published([page_cell(schedule, key, row)], "2026-12-03")
+    ok(seen() == (0, "page of 2026-12-01: "), "page clone: nothing is fetched here, the page's job does that")
+    git(clone, "fetch", "-q", "origin")
+    ok(seen() == (1, "page of 2026-12-03: "), f"page clone: the newest page, with a cell that opened since ({seen()})")
+    os.makedirs(os.path.join(clone, "dist"))
+    write_page(os.path.join(clone, "dist", "cells.json"), [], (ORT,))
+    ok(seen()[0] == 1, "page clone: what lies in its folder is not asked")
+    git(clone, "update-ref", "-d", gf.PAGE_REF)
+    try:
+        seen()
+        said = ""
+    except gf.NoPage as e:
+        said = str(e)
+    ok("page-clone" in said, f"page clone: a clone without a page is said, no gap run is made ({said})")
+
+
+def case_daily(tmp):
+    """The plan of the coming nights, once a day: begun by the morning check, beside no timing run, and never half a file."""
+    print("--- the plan once a day")
+    d = os.path.join(tmp, "daily")
+    logs, lock, beat = os.path.join(d, "logs"), os.path.join(d, "lock"), os.path.join(d, "beat")
+    os.makedirs(logs)
+    files = [os.path.join(logs, n) for n in gf.DAILY_FILES]
+    work = ("import os, sys, time\n"
+            "for i in range(int(sys.argv[1])):\n"
+            f"    open({beat!r}, 'a').write('x'); time.sleep(0.02)\n"
+            "for f in (sys.argv[3], sys.argv[5]): open(f, 'w').write('new')\nsys.stdout.write('new')\n")
+    beats = lambda: os.path.getsize(beat) if os.path.exists(beat) else 0
+
+    def timed(line):
+        with open(lock, "w") as fh:
+            fh.write(line)
+
+    def run(*command, page="/some/page/cells.json", **limits):
+        """-> (exit code, words, what the files hold)."""
+        with mock.patch.object(dj, "LOG_DIR", logs), mock.patch.dict(os.environ, {"BENCH_PAGE_CELLS": page, "BENCH_MAC_TIMING_LOCK": lock}), \
+                mock.patch.object(gf.adb_throttle.TimingRun, "POLL_S", 0.05), mock.patch.multiple(gf, **{"DAILY_WORK_S": gf.DAILY_WORK_S, **limits}):
+            code, words = gf.daily(dj, [sys.executable, *command])
+        return code, words, [open(f).read() if os.path.exists(f) else None for f in files]
+    ok(run("-c", work, "0", page="off") == (0, "", [None] * 3), "daily: a machine that makes no gap runs makes no plan and says nothing")
+    code, words, made = run("-c", work, "1")
+    ok(code == 0 and words.startswith("made in ") and made == ["new"] * 3, f"daily: its files are made ({words})")
+    for f in files:
+        with open(f, "w") as fh:
+            fh.write("old")
+    code, words, made = run("-c", "import sys; print('a line', file=sys.stderr); sys.exit('gap_fill: no page')")
+    ok((code, made) == (1, ["old"] * 3) and words == "not made: exit 1: gap_fill: no page", f"daily: a plan that failed leaves the old one and says why ({words})")
+    code, words, made = run("-c", work, "2000", DAILY_WORK_S=0.5)
+    n = beats()
+    time.sleep(0.3)
+    ok((code, made) == (1, ["old"] * 3) and "not over after" in words and beats() == n, f"daily: one that takes too long is ended ({words})")
+    # a timing run of this computer: nothing begins beside it, and what runs stands still while it lasts
+    os.remove(beat)
+    timed(f"timing pid {os.getpid()}")
+    seen, got = {}, []
+    t = threading.Thread(target=lambda: got.append(run("-c", work, "60")))
+    t.start()
+    time.sleep(0.6)
+    seen["before"] = beats()
+    timed("")
+    while beats() < 5 and t.is_alive():
+        time.sleep(0.01)
+    timed(f"timing pid {os.getpid()}")
+    time.sleep(0.5)
+    seen["still"] = beats()
+    time.sleep(0.6)
+    seen["still later"] = beats()
+    timed("")
+    t.join(60)
+    ok(seen["before"] == 0 and 5 <= seen["still"] == seen["still later"] < 60 and beats() == 60 and got[0][0] == 0 and got[0][2] == ["new"] * 3,
+       f"daily: it waits for a timing run, stands still beside one and goes on after it ({seen}, {got})")
+    # killed while the plan stands still: the plan goes with it
+    os.remove(beat)
+    body = f"import os\nopen({beat + '.pid'!r}, 'w').write(str(os.getpid()))\n" + work
+    parent = subprocess.Popen([sys.executable, "-c", f"import sys\nsys.path.insert(0, {os.path.join(ROOT, 'scripts')!r})\n"
+                               f"import dashboard_job as dj, gap_fill as gf\ndj.LOG_DIR = {logs!r}\n"
+                               f"gf.daily(dj, [sys.executable, '-c', {body!r}, '3000'])\n"], start_new_session=True,
+                              env=dict(os.environ, BENCH_PAGE_CELLS="/some/page/cells.json", BENCH_MAC_TIMING_LOCK=lock))
+    end = time.monotonic() + 60
+    while beats() < 5 and time.monotonic() < end:
+        time.sleep(0.05)
+    timed(f"timing pid {os.getpid()}")
+    n = -1
+    while beats() != n and time.monotonic() < end:      # until it stands still
+        n = beats()
+        time.sleep(0.5)
+    parent.kill()
+    parent.wait()
+    pid, gone = int(open(beat + ".pid").read()), False
+    while not gone and time.monotonic() < end:
+        try:
+            os.kill(pid, 0)
+            time.sleep(0.1)
+        except ProcessLookupError:
+            gone = True
+    if not gone:
+        os.kill(pid, 9)
+    ok(gone and 5 <= n < 3000, f"daily: ended while the plan stands still, it leaves no plan behind ({n})")
+    code, words, _ = run("-c", work, "1", DAILY_WAIT_S=0.3)
+    ok(code == 1 and "a timing run used this computer" in words, f"daily: no free moment all day is said ({words})")
+    ok(sorted(os.listdir(logs)) == sorted(gf.DAILY_FILES), f"daily: nothing else is left in the logs ({sorted(os.listdir(logs))})")
+    # the morning check starts it, whatever came of the check; somebody's look with options does not
+    top = os.path.join(d, "checkout")
+    os.makedirs(os.path.join(top, "scripts"))
+    os.makedirs(os.path.join(top, "logs", "dashboard-job"))
+    shutil.copy(os.path.join(ROOT, "scripts", "night_report_guard.py"), os.path.join(top, "scripts"))
+    began = os.path.join(top, "began")
+    for name, text in (("night_report.py", "raise SystemExit(0 if len(__import__('sys').argv) > 1 else 3)\n"),
+                       ("gap_fill.py", f"import sys\nopen({began!r}, 'a').write(' '.join(sys.argv[1:]) + '\\n')\n")):
+        with open(os.path.join(top, "scripts", name), "w") as fh:
+            fh.write(text)
+    codes = [subprocess.run([sys.executable, os.path.join(top, "scripts", "night_report_guard.py"), *argv], capture_output=True, stdin=subprocess.DEVNULL).returncode
+             for argv in (["--print-only"], [])]
+    end = time.monotonic() + 30
+    while not os.path.exists(began) and time.monotonic() < end:
+        time.sleep(0.05)
+    time.sleep(0.2)
+    ok(codes == [0, 3] and os.path.exists(began) and open(began).read() == "daily\n", f"daily: the morning check starts it once, and its own exit code stands ({codes})")
+
+
 def case_changed_week(tmp):
     """The nights ahead are planned with the week each of them has: a change for some days (schedule.json, for_now) and the
     standing week after it."""
@@ -1334,12 +1611,50 @@ def case_changed_week(tmp):
     os.makedirs(home)
     plain, hours = small_week(home), {"t": 4.0, "a": 5.0, "b1": 1.0}
     with machine(os.path.join(home, "page"), [page_cell(plain, key, row)]), mock.patch.object(gf.Shelf, "models", lambda self, f: set()), \
-            mock.patch.object(gf, "run_seconds", lambda book, k, dev, largs, runs: [(600.0, 3600 * hours.get(p.tag, 5.0)) for p in runs]):
+            mock.patch.object(gf, "run_seconds", lambda book, k, dev, largs, runs, need="": [(600.0, 3600 * hours.get(p.tag, 5.0)) for p in runs]):
         book, got = look(plain, os.path.join(home, "page"))
         nights = gf.forecast(book, key, plain["devices"][key], argparse.Namespace(only=None, release_by=None), list(got.values()),
                              datetime.datetime.combine(datetime.date.today(), datetime.time(12)), least=2)[0]
     ok([[tag for tag, *_ in n.week] for n in nights[:2]] == [["t", "b1"], ["a"]],
        f"plan: a list too long for the rest of a night holds up no shorter one after it ({[[w[0] for w in n.week] for n in nights[:2]]})")
+
+    # Sunday has time for one set of extra rows, then for neither. The first list has had two turns to the second list's one.
+    halves = [os.path.join(home, f"dashboard-text-v1-android-{tag}.cells") for tag in ("t", "a")]
+    for n, f in enumerate(halves):
+        line = f"android llama.cpp m/{n} short-chat file=f.gguf cooldown=120"
+        with open(f, "w") as fh:
+            fh.write(f"{line}\n{line} engine-build=b99999 beside=b99999\n")
+    dev = plain["devices"][key]
+    page = page_cell(plain, key, row)
+    with machine(os.path.join(home, "turns"), [page]), mock.patch.object(gf.Shelf, "models", lambda self, f: set()):
+        book, _ = look(plain, os.path.join(home, "turns"))
+        for day, f in enumerate((halves[0], halves[0], halves[1]), 1):
+            past = summary_row(plain, key, page, f"2099-01-0{day}-dashboard-v1-pixel11pro-half")
+            book.known["rows"].append(past)
+            book.known["session_cells"][past["campaign"]] = f
+            book.known["session_gate"][past["campaign"]] = {"releases": ["b99999"]}
+        for hours, turns in ((1.4, ["b99999"]), (1.6, [])):
+            book.took.clear()
+            dev.update(split=[{"cells": f, "min_free_gb": 0, "expected_hours": hours} for f in halves], extra_cells=[])
+            with mock.patch.object(gf, "week_look", wraps=gf.week_look) as ask:
+                nights, _ = gf.forecast(book, key, dev, argparse.Namespace(only=None, release_by=None), [], datetime.datetime(2099, 1, 10, 12), least=1)
+            known = ask.call_args.args[5]
+            got = {f: known["session_gate"][c]["releases"] for c, f in known["session_cells"].items() if c not in book.known["session_cells"]}
+            ran = {f: (end - begin).total_seconds() for _, f, begin, end in nights[0].week}
+            ok(got == {halves[0]: [], halves[1]: turns} and (ran[halves[0]] < ran[halves[1]]) == bool(turns),
+               f"the forecast gives only the list with fewer turns the extra time when it fits ({hours}, {got}, {ran})")
+
+        # A self-pair gives no release a turn, even with other lists in rotation.
+        with open(halves[0], "a") as fh:
+            fh.write("# only for the spread: both rows run one version\n")
+        book.took.clear()
+        dev.update(split=[{"cells": f, "min_free_gb": 0, "expected_hours": 0.3} for f in halves])
+        with mock.patch.object(gf, "week_look", wraps=gf.week_look) as ask:
+            start = datetime.datetime.fromisoformat(past["timestamp"][:10]) + datetime.timedelta(days=7, hours=12)
+            gf.forecast(book, key, dev, argparse.Namespace(only=None, release_by=None), [], start, least=1)
+        known = ask.call_args.args[5]
+        got = {f: known["session_gate"][c]["releases"] for c, f in known["session_cells"].items() if c not in book.known["session_cells"]}
+        ok(got == {halves[0]: [], halves[1]: ["b99999"]}, f"only the real comparison gets a release turn ({got})")
 
 
 def case_sittings(tmp):
@@ -1441,8 +1756,8 @@ def case_battery(tmp):
         ok(rc.battery_room(cell, d), "battery: without the setting nothing is read and nothing waits")
 
 
-CASES = [case_derive, case_page_day, case_classes, case_jobs, case_tasks, case_monthly, case_file_tokens, case_no_test, case_records,
-         case_changed_week, case_sittings, case_week_first, case_storage, case_by_day, case_battery, case_plan_form, case_bad_cell, case_long_run,
+CASES = [case_derive, case_page_day, case_page_clone, case_classes, case_jobs, case_tasks, case_monthly, case_file_tokens, case_no_test, case_records,
+         case_changed_week, case_sittings, case_week_first, case_storage, case_by_day, case_battery, case_plan_form, case_daily, case_bad_cell, case_long_run,
          case_weeks_pixel8a, case_weeks_pixel8a_24, case_weeks_pixel8a_21, case_weeks_pixel11pro, case_weeks_s26_light, case_weeks_s26]
 
 

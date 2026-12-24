@@ -22,7 +22,9 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SWITCH_REL = "ops/autopilot/switch.json"
 OFF = {"push_bench": False, "push_page": False, "publish": False, "held_rows": False, "page_repo": None,
-       "ddp_weekly": False, "ddp_max_sessions": 0, "beside_auto": False, "export_versions": False}
+       "ddp_weekly": False, "ddp_max_sessions": 0, "beside_auto": False, "export_versions": False, "repeat_minutes": 0,
+       "first_night_minutes": 0, "first_day_minutes": 0}
+NUMBERS = ("ddp_max_sessions", "repeat_minutes", "first_night_minutes", "first_day_minutes")      # 0 is off
 
 # values: every key of OFF; source: {key: the file that set it, None = no file did}; state: "" when the checkout's
 # own file was read, else why it turns nothing on
@@ -36,13 +38,13 @@ def own_path(path):
 
 
 def fits(key, value):
-    """Whether a key may hold this value: true or false; a path; a whole number of sessions; beside_auto also a list of names
+    """Whether a key may hold this value: true or false; a path; a whole number of sessions or minutes; beside_auto also a list of names
     (scripts/release_road.py knows which)."""
     if key == "beside_auto" and isinstance(value, list):
         return all(isinstance(name, str) for name in value)
     if key == "page_repo":
         return isinstance(value, str) and bool(value.strip())
-    if key == "ddp_max_sessions":
+    if key in NUMBERS:
         return isinstance(value, int) and not isinstance(value, bool) and value >= 0
     return isinstance(value, bool)
 
@@ -91,7 +93,7 @@ def why_off(path, key):
     except ValueError as e:
         return str(e)
     return "" if sw.values[key] else sw.state or (
-        f"{os.path.basename(own_path(path))} leaves {key} {'at 0' if key == 'ddp_max_sessions' else 'off'}")
+        f"{os.path.basename(own_path(path))} leaves {key} {'at 0' if key in NUMBERS else 'off'}")
 
 
 def not_sent(path):

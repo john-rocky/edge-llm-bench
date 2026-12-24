@@ -136,6 +136,10 @@ and with `--reset-caches` deletes every LiteRT-LM bundle's engine caches and fir
 the phone (the same paths the dashboard job's storage rotation deletes; models and records stay).
 `--check` compares without pushing.
 
+A phone of the recurring job gets the pinned LiteRT-LM and llama.cpp from its evening step when it still has
+exactly the ones that were pinned before (`docs/dashboard-recurring-job-v1.md` section 13). The files here are for
+every other phone.
+
 llama.cpp (the tag in `android/engine-pins.json` `android_pins`; a folder that is not in `android/bin/` comes with
 `LLAMA_TAG=$T android/scripts/fetch_llama_android.sh`):
 
@@ -433,6 +437,10 @@ The S26 long-context cells opt into a separate round mode:
 ```bash
 ROUNDS=2 COOLDOWN=30 THERMAL_WAIT=600 BENCH_CPU_MASK= BENCH_ANDROID_SERIAL=<serial> python3 android/bench/run_campaign.py matrices/dashboard-longctx-v1-android-s26-qwen06.cells --dry-run
 ```
+
+With `ROUNDS` every launch has the same rest before it, `COOLDOWN`, whatever `cooldown=` a row
+has. A launch that fills an engine's cache is in no number, and no launch takes its place;
+`CACHES_FIRST=<seconds>` makes one launch for each such cache before round 1, with that rest.
 
 The dry-run only prints JSON launch plans and exclusions; it does not probe a
 device, acquire a lock, download, or write a campaign. Actual captures need a

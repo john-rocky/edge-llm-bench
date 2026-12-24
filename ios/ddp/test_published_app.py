@@ -159,7 +159,8 @@ class ArchiveTest(unittest.TestCase):
         said = [t["TestingEnvironmentVariables"] for t, _ in targets]
         self.assertEqual([(json.loads(e["YARDSTICK_DDP_ARGS"]), e["YARDSTICK_DDP_LAUNCH"], e["YARDSTICK_DDP_WAIT"]) for e in said],
                          [(["--task", w], w, "300") for w in "abcde"])
-        for _, files in targets:
+        for target, files in targets:
+            self.assertEqual(target["TestingEnvironmentVariables"]["BENCH_FULL_OUTPUT_SAMPLE"], "1")
             program = files["BenchmarkAppDDP"]
             said = signature(program)["special"]
             self.assertEqual(said[-1], hashlib.sha256(files["Info.plist"]).digest())
@@ -185,6 +186,26 @@ class ArchiveTest(unittest.TestCase):
                     apps.setdefault((name, i.file_size, i.date_time), []).append(app)
         self.assertEqual({key: found for key, found in apps.items() if len(found) > 1}, {})
         self.assertEqual(len({size for name, size, _ in apps if name == "engine-pins.json"}), 2, "one and six have one size, three another")
+
+    def test_an_older_app_cannot_take_a_file_per_launch(self):
+        old = make_bundle(self.folder, "file", {"litert": "one", "mlx": "three"}, b"\0yardstick_args.json\0")
+        for launches in ((("litert-lm", "a", old), ("mlx-swift", "b", old), ("litert-lm", "c", old)),
+                         (("litert-lm", "a"), ("litert-lm", "b"), ("mlx-swift", "c"), ("litert-lm", "d", old))):
+            with self.assertRaisesRegex(published_app.AppError, "takes no words from the test manifest"):
+                self.make(*launches)
+
+    def test_a_newer_app_takes_its_words_from_the_manifest(self):
+        new = make_bundle(self.folder, "new", {"litert": "one", "mlx": "three"}, b"\0yardstick_args.json\0YARDSTICK_DDP_ARGS\0")
+        made = self.make(("litert-lm", "a", new), ("litert-lm", "b", new), ("mlx-swift", "c", new), ("litert-lm", "d", self.old))
+        self.assertNotIn("args_files", made)
+        targets = self.targets(made)
+        self.assertEqual([t["TestHostPath"].rsplit("/", 1)[1] for t, _ in targets],
+                         ["litert-1.app", "litert-1.app", "mlx-1.app", "litert-2.app"])
+        said = [t["TestingEnvironmentVariables"] for t, _ in targets]
+        self.assertEqual([json.loads(e["YARDSTICK_DDP_ARGS"]) for e in said[:3]], [["--task", w] for w in "abc"])
+        self.assertEqual([(e["YARDSTICK_DDP_LAUNCH"], e["YARDSTICK_DDP_WAIT"]) for e in said[:3]], [(w, "300") for w in "abc"])
+        self.assertEqual(json.loads(said[3]["YARDSTICK_DDP_ARGS"]), ["--task", "d"])
+        self.assertEqual([e["BENCH_FULL_OUTPUT_SAMPLE"] for e in said], ["1"] * 4)      # the whole reply, from every app
 
     def test_the_same_job_is_the_same_file(self):
         first, second = (self.make(("litert-lm", "a"), ("llama.cpp", "b"), name=n) for n in ("one.zip", "two.zip"))

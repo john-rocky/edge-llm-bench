@@ -1,7 +1,7 @@
-# Galaxy S26, GPU, the 1,024 / 256 protocol task, for the nights of 2026-12-25 to 2026-12-27: LFM3 1.7B and MiniCPM5 2B
+# Galaxy S26, GPU, the 1,024 / 256 protocol task, for the temporary schedule: MiniCPM5 2B and LFM3 1.7B
 # LiteRT-LM (v0.21.0-pregpu) and llama.cpp's official Snapdragon build (OpenCL, llama-bench) one after the other.
-# Of LFM3 llama.cpp runs its Q4_0 file and its Q4_K_M file: which one is faster on this GPU is not the same for every model.
-# MiniCPM5 has one file, with the bits of LiteRT-LM's. Four more models: nights-1225-s26-gpu-first.cells.
+# llama.cpp runs two files of each model, Q4_0 and Q4_K_M: which one is faster on this GPU is not the same for every model.
+# MiniCPM5's Q4_0 file has the bits of LiteRT-LM's. Four more models: nights-1225-s26-gpu-first.cells.
 # Needs on the phone: the engines of its rows (engine-build=). Without them the job skips this file.
 # Same form as matrices/dashboard-native-v1-android-t.cells: 1,024 prefill tokens and 256 decode tokens by each runtime's own
 # benchmark, every row warm. The runner goes round by round over the whole file and turns every second round, so the engines
@@ -9,13 +9,14 @@
 
 android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf
 
+# --- MiniCPM5-2B ---
+android litert-lm litert-community/MiniCPM5-2B native-benchmark-1024x256 backend=gpu engine-build=v0.21.0-pregpu regime=warm file=MiniCPM5-2B_int4_gptq_v0200.litertlm context-tokens=2048
+android llama.cpp mlboydaisuke/edge-llm-bench-files native-benchmark-1024x256 backend=gpu engine-build=b13368-snapdragon file=MiniCPM5-2B/MiniCPM5-2B-Q4_0-emb-Q8_0.gguf
+android llama.cpp openbmb/MiniCPM5-2B-GGUF native-benchmark-1024x256 backend=gpu engine-build=b13368-snapdragon file=MiniCPM5-2B-Q4_K_M.gguf
+
 # --- LFM3-1.7B ---
 # LiteRT-LM runs the file its model card names for the GPU since 0.21.0, every weight at 4 bits; the weekly list -native-t has
 # the earlier file, and no llama.cpp on the GPU.
 android litert-lm litert-community/LFM3-1.7B-LiteRT native-benchmark-1024x256 backend=gpu engine-build=v0.21.0-pregpu regime=warm file=LFM3-1.7B_int4_gpu_ekv2048.litertlm context-tokens=2048
 android llama.cpp LiquidAI/LFM3-1.7B-GGUF native-benchmark-1024x256 backend=gpu engine-build=b13368-snapdragon file=LFM3-1.7B-Q4_K_M.gguf
 android llama.cpp bartowski/LFM3-1.7B-GGUF native-benchmark-1024x256 backend=gpu engine-build=b13368-snapdragon file=LFM3-1.7B-Q4_0.gguf
-
-# --- MiniCPM5-2B ---
-android litert-lm litert-community/MiniCPM5-2B native-benchmark-1024x256 backend=gpu engine-build=v0.21.0-pregpu regime=warm file=MiniCPM5-2B_int4_gptq_v0200.litertlm context-tokens=2048
-android llama.cpp mlboydaisuke/edge-llm-bench-files native-benchmark-1024x256 backend=gpu engine-build=b13368-snapdragon file=MiniCPM5-2B/MiniCPM5-2B-Q4_0-emb-Q8_0.gguf

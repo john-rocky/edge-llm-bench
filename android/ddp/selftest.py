@@ -100,6 +100,7 @@ LONG_FIXTURE = os.path.join(FIXTURES, "pixel8a-v0.18.0-gpu-qwen3-0.6b-long-conte
 PROJECT = "fake-project"
 BUCKET = "gs://fake-bucket"
 PAYING = [name for two in run_ddp.billing.PAIRS for name in two]    # a caller's own project and bucket stay out of every case
+os.environ["BENCH_LOCAL_PATHS"] = "/no-such-folder/local-paths.json"        # nor what this computer's own file names
 # the request's field paths, from the SDK's devicerun v1alpha messages (SessionConfig, JobConfig,
 # JobAction, AndroidNativeBinary, InputFile, GcsPath, AllocationConfig, DeviceConfig,
 # DeviceRequirement, DeviceAction, AndroidPushFilesDeviceAction(+FileConfig),

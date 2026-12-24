@@ -119,7 +119,8 @@ part_env=(env "WEEKLY_MAC_WORKTREE=$W" "WEEKLY_MAC_LOG=$L" "WEEKLY_MAC_PYTHON=$P
 [ -z "${BENCH_PREFETCH_MIN_FREE:-}" ] || part_env+=("BENCH_PREFETCH_MIN_FREE=$BENCH_PREFETCH_MIN_FREE")
 # A queued part downloads up to 5 GB of missing model files; rows that need more are left out and named (part.sh, 5c).
 # Set it empty for no limit.
-part_env+=("BENCH_PREFETCH_MAX_FETCH=${BENCH_PREFETCH_MAX_FETCH-5000000000}")
+export BENCH_PREFETCH_MAX_FETCH=${BENCH_PREFETCH_MAX_FETCH-5000000000}
+part_env+=("BENCH_PREFETCH_MAX_FETCH=$BENCH_PREFETCH_MAX_FETCH")
 
 # the job reads its own checkout: bring it to origin/main first (as part.sh does), so the schedule and the
 # rung rules it plans with are the ones the queued jobs will use
@@ -129,7 +130,16 @@ if [ "$DRY" != 1 ]; then git merge -q --ff-only origin/main || fail "cannot fast
 plan=$(run "$PY" scripts/dashboard_job.py m4max --dry-run --no-retake 2>&1); prc=$?
 [ "$prc" = 0 ] || fail "the job's dry run exited $prc: $(printf '%s\n' "$plan" | tail -1 | cut -c1-160)"
 pending=$(printf '%s\n' "$plan" | grep -o 'pending: [a-z0-9, ]*' | head -1 | sed -E 's/pending: //; s/,/ /g; s/ +/ /g; s/(^| )none( |$)/ /g')
-if [ -z "${pending// /}" ]; then log "nothing pending this week"; exit 0; fi
+# a list whose session left rows out for want of their model files is measured once more when these are here or can be fetched,
+# once no other list of the week waits or runs: what is queued later would stand behind it
+more=$(run "$PY" "$D/once_more.py" "$(date +%F)" 2>> "$L") || { log "cannot tell which lists left rows out that could be measured now"; more=; }
+again=" "
+while IFS=$'\t' read -r tag cells _; do
+  [ -n "$tag" ] || continue
+  log "$cells left rows out this week, and their model files are here or can be fetched now: to be measured once more"
+  case "$again" in *" $tag "*) ;; *) again="$again$tag " ;; esac
+done <<< "$more"
+if [ -z "${pending// /}${again// /}" ]; then log "nothing pending this week"; exit 0; fi
 # the same tree and disk checks part.sh makes before its sitting (part.sh restores results/summary first, so a change
 # there passes unless it is untracked), made here before anything is queued: an entry that would stop in its first
 # seconds takes the Mac's turn for nothing (2026-12-21: 18:06 tracked changes, 19:35 a local commit)
@@ -178,15 +188,18 @@ twice=$(jq -rs --arg d "$today_q" '
 stopped(){ # label: true (and one notice) when it failed twice today
   printf '%s\n' "$twice" | grep -qx "$1" || return 1
   log "$1 failed twice today: not queued again until a person reads why"; notify "$1 failed twice today; not queued again until its cause is read"; return 0; }
+owed=0 once=0   # owed: a list of the week waits, runs or failed twice today; once: from here on the lists to be measured once more
 month=$(printf '%s' "$sched" | jq -r '.devices.m4max.monthly // [] | .[].tag') || fail "cannot read the monthly lists in schedule.json"
 month=$(for tag in $month; do printf '%s\n' "$live" | grep -x "weekly-mac-part-$tag"; done | head -1)   # the one that waits or runs
-for tag in $pending; do
+for tag in $pending -- $again; do
+  if [ "$tag" = -- ]; then once=1; continue; fi
+  if [ "$once$owed" = 11 ]; then log "to be measured once more after the week's own lists:$again"; break; fi
   label="weekly-mac-part-$tag"
-  if printf '%s\n' "$live" | grep -qx "$label"; then log "$label already queued or running"; continue; fi
-  stopped "$label" && continue
-  hours=   # of a monthly list
-  if ! printf '%s\n' "$weekly" | grep -qx "$tag"; then
-    hours=$MONTHLY_HOURS
+  hours=   # of a monthly list, which holds back no list to be measured once more: its month is longer than their week
+  printf '%s\n' "$weekly" | grep -qx "$tag" || hours=$MONTHLY_HOURS
+  if printf '%s\n' "$live" | grep -qx "$label"; then log "$label already queued or running"; [ -n "$hours" ] || owed=1; continue; fi
+  stopped "$label" && { [ -n "$hours" ] || owed=1; continue; }
+  if [ -n "$hours" ]; then
     [ "$week_owes" = 0 ] || { log "$tag waits: a monthly list goes when no weekly part is pending"; continue; }
     in_hours "$hours" || { log "$tag waits: a monthly list is queued between the hours $hours only"; continue; }
     [ -z "$month" ] || { log "$tag waits: one monthly list at a time, now $month"; continue; }
@@ -205,14 +218,16 @@ for tag in $pending; do
     today=$(date +%F); dow=$(date -j -f %F "$today" +%u); mon=$(date -j -v-$(( dow - 1 ))d -f %F "$today" +%F)
     for rf in $rungs; do
       rn=$(basename "$rf" .cells); rn=${rn#m4max-}; rlabel="weekly-mac-rung-$rn"
-      if printf '%s\n' "$live" | grep -qx "$rlabel"; then log "$rlabel already queued or running"; continue; fi
-      stopped "$rlabel" && continue
+      if [ "$once" = 1 ] && ! printf '%s\n' "$more" | cut -f2 | grep -qxF "$rf"; then continue; fi
+      if printf '%s\n' "$live" | grep -qx "$rlabel"; then log "$rlabel already queued or running"; [ "$once" = 1 ] || owed=1; continue; fi
+      stopped "$rlabel" && { [ "$once" = 1 ] || owed=1; continue; }
       done_this_week=0
       for s in results/raw/*-dashboard-v1-m4max-"$rn"*-mac/SESSION.json; do
         [ -e "$s" ] || continue; e=$(jq -r '.ended // ""' "$s" 2>/dev/null); e=${e:0:10}; { [[ "$e" < "$mon" ]] || [[ "$e" > "$today" ]]; } && continue
         [ "$(jq -r '"\(.cells) \(.admitted)"' "$s" 2>/dev/null)" = "$rf true" ] && done_this_week=1
       done
-      [ "$done_this_week" = 1 ] && { log "$rlabel admitted this week"; continue; }
+      if [ "$done_this_week$once" = 10 ]; then log "$rlabel admitted this week"; continue; fi
+      [ "$once" = 1 ] || owed=1
       git cat-file -e "origin/main:$rf" 2>/dev/null || { leave "$rlabel: $rf is not on origin/main"; continue; }
       rl=$(git show "origin/main:$rf" | grep -v '^[[:space:]]*\(#\|$\)' | grep -v -e anchor=1 -e exclude= | wc -l | tr -d ' ') || { leave "$rlabel: cannot read $rf on origin/main"; continue; }
       [ "$rl" -gt 0 ] && [ "$plines" -gt 0 ] || { leave "$rlabel: $rl of $plines measured lines"; continue; }
@@ -222,7 +237,7 @@ for tag in $pending; do
             --cwd "$W" --released-only "the pinned engines of environment.lock.json (weekly table)"
             --form "weekly table (bench completion): Mac M4 Max, one rung of part $tag ($rf: one model and task, every arm, its own anchor)"
             --note "stack.sh: rung of part $tag, $rl of $plines lines of expected_hours $eh, + anchor, x 1.25"
-            -- "${part_env[@]}" ${hours:+"WEEKLY_MAC_HOURS=$hours"} WEEKLY_MAC_CELLS="$rf" WEEKLY_MAC_PART="$tag" bash "$D/part.sh" "$rn")
+            -- "${part_env[@]}" ${hours:+"WEEKLY_MAC_HOURS=$hours"} WEEKLY_MAC_CELLS="$rf" WEEKLY_MAC_PART="$tag" WEEKLY_MAC_ONCE_MORE="$once" bash "$D/part.sh" "$rn")
       if [ "$DRY" = 1 ]; then log "(dry) would queue $rlabel hold_max $rhold"; echo "would queue $rlabel hold_max $rhold"; continue; fi
       out=$(run "${rcmd[@]}" 2>&1); arc=$?
       [ "$arc" = 0 ] || fail "queue add $rlabel exited $arc: $(printf '%s' "$out" | tail -1 | cut -c1-160)"
@@ -230,11 +245,14 @@ for tag in $pending; do
     done
     continue
   fi
+  [ "$once" = 1 ] || [ -n "$hours" ] || owed=1
   hold=$(awk -v h="$eh" 'BEGIN { s = h * 4500; i = int(s); if (s - i > 1e-6) i++; printf "%d", i }') || fail "hold arithmetic failed for part $tag"   # x 3600 x 1.25, up to the second
   cmd=("${BQ[@]}" add --lane "$QUEUE_LANE" --kind bench --label "$label" --hold-max "$hold" --mem-need 24
        --cwd "$W" --released-only "the pinned engines of environment.lock.json (weekly table)"
        --form "weekly table (bench completion): Mac M4 Max, part $tag of schedule.json, every arm of its cells file, session anchor first"
-       --note "stack.sh: expected_hours $eh x 1.25" -- "${part_env[@]}" ${hours:+"WEEKLY_MAC_HOURS=$hours"} bash "$D/part.sh" "$tag")
+       --note "stack.sh: expected_hours $eh x 1.25" -- "${part_env[@]}" ${hours:+"WEEKLY_MAC_HOURS=$hours"})
+  [ "$once" = 0 ] || cmd+=("WEEKLY_MAC_ONCE_MORE=1")      # the week counts it as measured; part.sh asks again at its start
+  cmd+=(bash "$D/part.sh" "$tag")
   [ -z "$hours" ] || month=$label
   if [ "$DRY" = 1 ]; then log "(dry) would queue $label hold_max $hold"; echo "would queue $label hold_max $hold"; continue; fi
   out=$(run "${cmd[@]}" 2>&1); arc=$?

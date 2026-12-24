@@ -182,7 +182,7 @@ def make(launches, out):
                 shutil.copytree(source, path)
                 adhoc_sign.sign_bundle(path)
             targets.append((app, {WORDS: json.dumps(launch["args"]), "YARDSTICK_DDP_LAUNCH": launch["name"],
-                                  "YARDSTICK_DDP_WAIT": str(THERMAL_WAIT)}))
+                                  "YARDSTICK_DDP_WAIT": str(THERMAL_WAIT), "BENCH_FULL_OUTPUT_SAMPLE": "1"}))
         if len(bundle_ids) != 1:
             raise AppError(f"the apps have {len(bundle_ids)} bundle ids; they share the phone's folder only with one")
         bundle_id = bundle_ids.pop()

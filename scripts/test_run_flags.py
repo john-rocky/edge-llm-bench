@@ -45,12 +45,13 @@ RUNNERS = ["android/bench/endurance_cell.py", "android/bench/parsers.py", "andro
            "scripts/import_litert_cli.py", "scripts/litertlm_npu_mac.py", "scripts/mlxlm_mac.py",
            "scripts/run_windows_matrix.py"]
 # the files that name protocolFlags and only read it
-READERS = ["android/bench/run_campaign.py", "scripts/beside_guard.py", "scripts/build_summary.py", "scripts/dashboard_post.py", "scripts/pair.py",
+READERS = ["android/bench/run_campaign.py", "scripts/beside_guard.py", "scripts/build_summary.py", "scripts/dashboard_post.py",
+           "scripts/llama_release_check.py", "scripts/pair.py",
            "scripts/run_flags.py", "scripts/session_check.py"]
 # one flag of each line of the table that ends the run, and of each that tells something
 ENDING = ["low-power-mode", "engine-exit-1", "engine-exit-None", "engine-exit--9", "engine-timeout", "timeout", "host-adb-failure",
           "run raised", "warm-up raised", "stop-error", "stop-cancelled", "stop-hang",
-          "stop-max_length", "status-failed",
+          "stop-max_length", "status-failed", "withdrawn",
           "endurance-crash", "benchmark-iteration-count-1-expected-2", "iteration-1-incomplete-metrics",
           "invalid-decode", "model-benchmark-output-missing", "stats-line-count-2", "stats-line-unparsable",
           "stats-report-missing", "stats-report-incomplete", "stats-rate-mismatch",
@@ -68,13 +69,13 @@ ENDING = ["low-power-mode", "engine-exit-1", "engine-exit-None", "engine-exit--9
           "iteration-2-not-from-an-empty-cache", "iteration-1-empty-cache-witness-missing", "iteration-2-stats-line-count-0",
           "iteration-2-stats-rate-mismatch", "iteration-1-echo-mismatch", "drafter-did-not-run", "drafter-ran-unasked"]
 OFF_DEVICE = ["backend-not-registered", "gpu-preference-not-applied"]
-OFF_TEXT = ["text-empty-or-degenerate", "reply-empty", "reply-broken", "reply-without-its-prompt", "reply-not-checked",
+OFF_TEXT = ["text-empty-or-degenerate", "reply-empty", "reply-broken", "reply-one-word", "reply-without-its-prompt", "reply-not-checked",
             "reply-does-not-fit-its-input"]
 TOLD = ["text-off-task-screen", "text-repetition-loop", "reply-loop", "reply-off-task", "reply-repeats-itself", "reply-not-an-answer",
         "reply-in-other-words"]
 TELLING = ["engine-part-of-another-build", "engine-part-of-another-build-b11469", "engine-part-not-said", "engine-part-unread", "battery-low-at-start-15", "sampled-at-temperature-0.7", "cpu-capped", "cpu-capped-at-start", "clock-not-back-at-start",
            "second-program-clock-34-percent-lower", "warm-start", "start-temperature-unread", "end-state-unavailable", "prompt-clock-early",
-           "reply-not-kept-whole", "reply-stopped-58-of-256", "reply-over-492-of-128", "reply-in-chinese", "reply-in-portuguese", *TOLD]
+           "reply-not-kept-whole", "reply-stopped-58-of-256", "reply-over-492-of-128", "reply-in-chinese", "reply-in-portuguese", "reply-fell-4", "reply-one-word-by-the-model", "reply-read-by-its-beginning", *TOLD]
 
 
 def setUpModule():
@@ -258,7 +259,7 @@ class Table(unittest.TestCase):
         # and those scripts/stored_reply.py reads off the stored reply
         every |= {f for f in OFF_TEXT + TELLING if f.startswith("reply-")}
         for pattern, *_ in run_flags.TABLE:
-            if not pattern.startswith(("stop-", "status-", "endurance-", "drafter-", run_flags.PROMPT_CLOCK_EARLY, run_flags.LOGIN, "low-power-mode", run_flags.BATTERY_LOW, run_flags.SAMPLED)):
+            if not pattern.startswith(("stop-", "status-", "endurance-", "reply-fell-", "drafter-", run_flags.PROMPT_CLOCK_EARLY, run_flags.LOGIN, "low-power-mode", run_flags.BATTERY_LOW, run_flags.SAMPLED, run_flags.WITHDRAWN)):
                 self.assertTrue([flag for flag in every if re.fullmatch(pattern, flag)], f"no runner writes {pattern}")
 
     def test_every_file_that_names_the_flags_is_known_here(self):
@@ -441,6 +442,29 @@ class Pool(unittest.TestCase):
         a = arm_row(rows_of([record(0, 20.0, runtime="llama.cpp"), capped]))
         self.assertEqual((a["cold_median"], a["cpu_capped_n"], a["run_ended_n"]), (20.0, 1, 0))
 
+    def test_a_fallen_reply_stays_in_its_number_and_gives_no_order(self):
+        def arm(name, speeds, fell=()):
+            return name, arm_row(rows_of([record(i, v, ["reply-fell-5"] if i in fell else [], runtime=name) for i, v in enumerate(speeds)]))
+        whole, fallen = arm("llama.cpp-gpu", [20.0, 20.1, 19.9]), arm("llama.cpp-gpu", [1.0, 20.1, 0.9], (0, 2))
+        other = arm("llama.cpp-gpu", [40.0, 40.1, 39.9])
+        self.assertEqual((fallen[1]["cold_median"], fallen[1]["n"], fallen[1]["reply_fell_n"], whole[1]["reply_fell_n"]), (1.0, 3, 2, 0))
+        # the mark is the one reason more, whatever else keeps two numbers from having an order, and any reason is enough
+        for metric in ("decode_tps", "prefill_tps"):
+            for turn in (1, -1):
+                blocked, marked = (render_leaderboard._blocked("android", "short-chat", *pair[::turn], metric) for pair in ((whole, other), (fallen, other)))
+                self.assertEqual(set(marked) - set(blocked), {"the reply fell in 2 of 3 runs of one side"})
+                self.assertIsNone(render_leaderboard.order("android", "short-chat", *(fallen, other)[::turn], metric))
+        self.assertEqual(render_dashboard.pass_mark({"reply_fell_n": 2, "n": 3}), "◇ reply fell (2 of 3 runs)")
+
+    def test_a_pooled_row_always_says_how_many_replies_fell(self):
+        # _blocked reads the key arm_row writes: if a merge loses it, no pair gets an order by an oversight, it breaks here
+        name, row = "llama.cpp-gpu", arm_row(rows_of([record(i, 20.0) for i in range(3)]))
+        self.assertEqual(row["reply_fell_n"], 0)
+        lost = {key: value for key, value in row.items() if key != "reply_fell_n"}
+        for pair in (((name, lost), (name, row)), ((name, row), (name, lost))):
+            with self.assertRaises(KeyError):
+                render_leaderboard.order("android", "short-chat", *pair)
+
     def test_the_prompt_clock_of_the_app_before_and_after_its_fix(self):
         def app_run(at="2026-12-05T22:27:05Z", system="iOS", runtime="llama.cpp", **over):
             return record(0, 20.0, runtime=runtime, timestamp=at, device={"systemName": system, "modelIdentifier": "FIXTURE"},
@@ -599,8 +623,8 @@ class Surfaces(unittest.TestCase):
                 rows = [{k: "" if v is None else str(v) for k, v in r.items()} for r in rows]       # as the summary's file has them
                 self.assertEqual([arm_row([r])["n"] for r in rows], [1, 1])
                 # how far one version alone moves: such a number would widen the limit for every later change
-                self.assertEqual([[v and v["median"] for v in count_moves.side([r]).values()][1] for r in rows], [20.0, None])
-                self.assertEqual(count_moves.side(rows), {"prefill": None, "decode": None})
+                self.assertEqual([(side := count_moves.side([r])["decode"]) and side["median"] for r in rows], [20.0, None])
+                self.assertEqual({k: count_moves.side(rows)[k] for k in ("prefill", "decode")}, {"prefill": None, "decode": None})
                 with tempfile.TemporaryDirectory(prefix="run-flags-part-") as tmp:
                     folder = pathlib.Path(tmp, "app-path-android")
                     folder.mkdir()

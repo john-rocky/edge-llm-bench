@@ -2394,6 +2394,14 @@ class OurRecords(Case):
             self.assertIn(unknown, rows[0]["not_known"], text)
             self.assertIn("threads: the engine's default, the runner sets none (the record holds no command)", text)
 
+    def test_onnx_threads_set_in_the_model_folder(self):
+        self.file("r.json", {"runtime": "onnxruntime-genai-cpu", "model": {"id": "org/model"},
+                            "conditions": {"threads": "engine default", "intraOpThreads": 6, "threadsChosenBy": "model"}})
+        row = SimpleNamespace(repository=None, record=("r.json", None), side=SimpleNamespace(roots=[self.dir]), family="onnxruntime-genai",
+                              accel="cpu", threads=None, revision=None, file_sha256="ab", context=2048, counted=None, settings=None, notes=[])
+        ca.from_record(row)
+        self.assertEqual(row.threads, 6)
+
     def test_only_what_is_known_of_the_runner(self):
         """The Android runner gives LiteRT-LM no thread count; of another program nobody has said so. A mask is a setting."""
         for harness, mask, want in (("android/bench/run_cell.py", "none", ("engine default", None)),

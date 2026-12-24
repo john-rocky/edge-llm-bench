@@ -15,6 +15,7 @@ import subprocess
 import shutil
 import sys
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -25,7 +26,7 @@ import run_campaign as rc  # noqa: E402
 import run_cell  # noqa: E402
 import run_flags  # noqa: E402
 
-NEW, GPU = "v9.9.9", "v9.9.9-pregpu"
+NEW, GPU, NEWER = "v9.9.9", "v9.9.9-pregpu", "v9.9.10"
 NIGHT = "2026-12-28 02:00:11"
 
 
@@ -48,18 +49,19 @@ class Phone:
     "ok", "ok:<seconds of each reply>", "ok:<seconds>=<launch>+<launch>" (a llama-bench run), "ok:<seconds>@<tokens a second>",
     "ok:<seconds>@<of the first reply>/<of the second>", "built:<seconds>" (a launch more, which built the caches),
     "crash", "crash:<seconds>", "silent" (no
-    record), "garbled" (a bad reply), "files" (the build is not its pins entry's), "hang", "stays" (its engine cannot be
-    ended), "hot"."""
+    record), "garbled" (a bad reply), "files" (the build is not its pins entry's), "hang" (to its limit), "hang:<seconds>"
+    (its script gave up by itself), "stays" (its engine cannot be ended), "hot"."""
 
     def __init__(self, does):
         self.does, self.calls, self.n = {k: list(v) for k, v in does.items()}, [], 0
+        self.hung, self.clock = 0.0, time.time      # the seconds the hangs took: the runner's clock has them (time)
         self.before = []        # of each launch: its place in the round, the rest its record names, what the runner waited for
         self.waits = []
 
     def __call__(self, cmd):
         said = {cmd[i][2:]: cmd[i + 1] for i in range(2, len(cmd) - 1) if cmd[i].startswith("--")}
         model, beside = said["model-id"].split("/")[1], said.get("beside")
-        name = model + ("'" if beside else "") + ("g" if said["backend"] == "gpu" else "")
+        name = model + ('"' if beside == NEWER else "'" if beside else "") + ("g" if said["backend"] == "gpu" else "")
         self.calls.append((name, int(said["timeout"]) if "timeout" in said else None))
         self.before.append([name, *(json.loads(os.environ.get(v, "null")) for v in ("BENCH_ROUND_PLACE", "BENCH_REST_BEFORE")),
                             self.waits])
@@ -69,6 +71,9 @@ class Phone:
             todo = self.does.get(name) or ["ok"]
             what, _, seconds = (todo.pop(0) if len(todo) > 1 else todo[0]).partition(":")
             if what in ("hang", "stays"):
+                two = run_cell.counts_second_pass(said["runtime"], said["task"])
+                rest = run_cell.second_pass_rest(said["runtime"], said["backend"], said.get("engine-build")) if two else 0
+                self.hung += float(seconds or run_cell.longest_launch(int(said["timeout"]), two, rest))
                 return bg.CUT if what == "hang" else bg.ENGINE_STAYS
             if what == "files":
                 return bg.PIN_MISMATCH
@@ -101,6 +106,9 @@ class Phone:
             codes.append(0 if what in ("ok", "hot", "built") else 1)
         return max(codes)
 
+    def time(self):
+        return self.clock() + self.hung
+
     def order(self):
         return " ".join(name for name, _ in self.calls)
 
@@ -125,7 +133,7 @@ class Runner(unittest.TestCase):
             with mock.patch.dict(os.environ, env), mock.patch.multiple(
                     rc, SERIAL="FAKESELF", COOLDOWN=0, GATE_COOLDOWN=0, GUARD=None, LAUNCH_WALL={},
                     wait_nominal=phone.nominal), mock.patch.object(rc.time, "sleep", phone.waits_append), mock.patch.object(
-                    rc.subprocess, "call", phone), mock.patch.object(sys, "argv", ["run_campaign.py", cells]):
+                    rc.time, "time", phone.time), mock.patch.object(rc.subprocess, "call", phone), mock.patch.object(sys, "argv", ["run_campaign.py", cells]):
                 os.environ.pop("ROUNDS", None)
                 try:
                     phone.code = rc.main()
@@ -162,11 +170,38 @@ class Runner(unittest.TestCase):
         self.assertEqual(self.lines(phone), [
             f"CELL_LEFT_OUT litert-lm-cpu org/{m} short-chat beside={NEW} cause=hung limit=1320 launches={n} build={NEW}"
             for m, n in zip("ABCD", (1, 1, 0, 0))])         # ten minutes a reply, and the rest between the two
-        self.assertEqual(phone.notes["FAILURES.txt"], [f"litert-lm-cpu org/B short-chat beside={NEW} rc=124"])
+        self.assertEqual(phone.notes["FAILURES.txt"], [f"litert-lm-cpu org/B short-chat beside={NEW} context-tokens=default file=B.litertlm rc=124"])
 
     def test_the_other_build_of_the_release_goes_on(self):
         phone = self.run_list([*pairs("AB"), row("A", backend="gpu"), row("A", beside=GPU, backend="gpu")], {"A'": ["hang"]})
         self.assertEqual(phone.order(), "A A' B Ag A'g " + "A'g Ag B A " + "A B Ag A'g")
+
+    def test_two_releases_beside_one_row_are_judged_apart(self):
+        """Each by what it did itself, whichever of the two is in between; the pinned rows have all their launches."""
+        rows = [ln for m in "ABC" for ln in (row(m), row(m, beside=NEW), row(m, beside=NEW).replace(NEW, NEWER))]
+        pinned = lambda phone: " ".join(n for n in phone.order().split() if n[-1] not in "'\"")  # noqa: E731
+        out = lambda phone: sorted({ln.split(" beside=")[1].split(" launches=")[0] for ln in self.lines(phone)})  # noqa: E731
+        # one answers nonsense, which leaves nothing out, the other one crashes
+        phone = self.run_list(rows, {**{f"{m}'": ["garbled"] for m in "ABC"}, **{f'{m}"': ["crash"] for m in "ABC"}})
+        self.assertEqual(phone.order(), "A A' A\" B B' B\" C C' C\" " + "C' C B' B A' A " + "A A' B B' C C'")
+        self.assertEqual((pinned(phone), out(phone)), ("A B C C B A A B C", [f"{NEWER} cause=crashed exit=139"]))
+        # one takes twice as long, which is no more than minutes here, the other one hangs
+        phone = self.run_list(rows, {**{m: ["ok:15"] for m in "ABC"}, **{f"{m}'": ["ok:30"] for m in "ABC"}, 'B"': ["hang"]})
+        self.assertEqual(phone.order(), "A A' A\" B B' B\" C C' " + "C' C B' B A' A " + "A A' B B' C C'")
+        self.assertEqual((pinned(phone), out(phone)), ("A B C C B A A B C", [f"{NEWER} cause=hung limit=1320"]))
+        self.assertIn(f"BESIDE_WHOLE build=litert-lm/{NEW} beside={NEW} rows=3", phone.notes["BESIDE.txt"])
+        # four times as long: with the 20 minutes of the one that hung, the two have used up the night's half hour
+        phone = self.run_list(rows, {**{m: ["ok:15"] for m in "ABC"}, **{f"{m}'": ["ok:62"] for m in "ABC"}, 'B"': ["hang"]})
+        self.assertEqual((pinned(phone), out(phone)), ("A B C C B A A B C", [f"{NEWER} cause=hung limit=1320", f"{NEW} cause=slow over=658"]))
+
+    def test_a_hang_costs_what_it_took(self):
+        """A launch of a long prompt has 42 minutes, but its script gives up sooner: the other release has the rest of the half hour."""
+        rows = [f"android llama.cpp org/{m} long-context-1024-gen256 backend=cpu file={m}.gguf{more}"
+                for m in "AB" for more in ("", " engine-build=b9 beside=b9", f" engine-build={NEWER} beside={NEWER}")]
+        for hang, out in (("hang:1700", ["b9 cause=hung"]), ("hang", ["b9 cause=hung", f"{NEWER} cause=budget-spent"])):
+            phone = self.run_list(rows, {**{name: ["ok:100"] for name in ("A", 'A"', "B", 'B"')}, "A'": [hang]})
+            self.assertEqual(sorted({" ".join(ln.split(" beside=")[1].split()[:2]) for ln in self.lines(phone)}), out, hang)
+            self.assertEqual("".join(n for n in phone.order().split() if n in "AB"), "ABBAAB", hang)
 
     def test_an_engine_that_cannot_be_ended_ends_the_run(self):
         phone = self.run_list(pairs("ABCD"), {"B'": ["stays"]}, code=2)
@@ -560,7 +595,7 @@ class Runner(unittest.TestCase):
             # what became of the other build is said too
             hung = self.run_list(rows, {"A'": ["hang"]})
             self.assertEqual(bg.said_of([NEW] * 3, hung.notes["SKIPPED.txt"], []),
-                             f"beside {NEW}: 0 of 3 lines, {words}, hung (cut after 1320 s), left out for the rest of the sitting")
+                             f"beside {NEW}: 0 of 3 lines, {words}, hung (limit 1320 s), left out for the rest of the sitting")
         # the release's own tool missing is another matter: the pinned row runs, and so does another release beside it
         with mock.patch.dict(os.environ, {"BENCH_TOOLS_NOT_THERE": gone["BENCH_TOOLS_NOT_THERE"].replace("v9.0.0-pregpu", GPU)}):
             self.assertEqual(self.run_list(rows).order(), "A A' B B' Ag " + "Ag B' B A' A " + "A A' B B' Ag")
@@ -662,20 +697,21 @@ class EndOfTheEngine(unittest.TestCase):
 class CutLaunch(unittest.TestCase):
     """run_cell.py itself: a beside= launch that reaches its limit writes no record and looks at the process list."""
 
-    def run_cell(self, *more, listed=""):
+    def run_cell(self, *more, listed="", runtime="litert-lm", launch=subprocess.TimeoutExpired("adb", 300)):
+        """`launch`: what the engine's launch does, the console it leaves or the exception it ends with."""
         asked = []
 
         def adb(args, serial=None, **_):
             asked.append(args[-1])
             return EndOfTheEngine.HEAD + listed if args[-1] == "ps -A" else "present"
-        pins = {"litert-lm": {NEW: {"engine_version": NEW}}}
+        pins = {runtime: {NEW: {"engine_version": NEW}}}
         with tempfile.TemporaryDirectory() as tmp, mock.patch.multiple(
-                run_cell, adb=adb, load_pins=lambda serial=None: pins, ensure_model=lambda *a: ("/data/m.litertlm", "m"),
+                run_cell, adb=adb, push_two_pass=lambda *a: {}, load_pins=lambda serial=None: pins, ensure_model=lambda *a: ("/data/m.litertlm", "m"),
                 sha256_file=lambda p: "0" * 64, push_prompt=lambda *a: ("/data/p.txt", 64), prompt_version=lambda t: 1,
-                observed_engine=lambda *a: (NEW, "1" * 64), device_info=lambda s: {}, battery=lambda s: {},
+                observed_engine=lambda *a: (NEW, "1" * 64), device_info=lambda s: {"modelIdentifier": "a phone"}, battery=lambda s: {"batteryLevel": 1.0, "batteryState": "full"},
                 screen_conditions=lambda s: {}, thermal_status=lambda s: (0, "nominal"), wait_cpu_uncapped=lambda *a: False,
-                run_once=mock.Mock(side_effect=subprocess.TimeoutExpired("adb", 300))), mock.patch.object(sys, "argv", [
-                    "run_cell.py", "--runtime", "litert-lm", "--backend", "cpu", "--model-id", "org/A", "--file", "A.litertlm",
+                run_once=mock.Mock(side_effect=[launch if isinstance(launch, Exception) else (launch, 1, None)])), mock.patch.object(sys, "argv", [
+                    "run_cell.py", "--runtime", runtime, *(["--backend", "cpu"] if runtime == "litert-lm" else []), "--model-id", "org/A", "--file", "A.litertlm",
                     "--task", "short-chat", "--runs", "1", "--out", tmp, "--engine-build", NEW, "--timeout", "300", *more]):
             clock = iter(range(10 ** 6))
             quick = functools.partial(bg.end_engine, clock=lambda: next(clock), sleep=lambda s: None)
@@ -688,6 +724,31 @@ class CutLaunch(unittest.TestCase):
         self.assertEqual((code, files), (bg.CUT, []))
         self.assertIn("ps -A", asked)
         self.assertIn("did not end within 720 s", said)     # 300 s for each reply and the rest between them
+
+    def test_a_two_pass_script_that_gave_up_by_itself(self):
+        """It waits 5 minutes for the server's start and 30 for each reply; a launch of a long prompt may take 42."""
+        with open(os.path.join(HERE, "llama_two_pass.sh"), encoding="utf-8") as fh:
+            words = re.findall(r'fail "([^"]* (?:after \$LIMIT|within \$START) s)"', fh.read())
+        self.assertEqual(len(words), 2)
+        ends = [w.replace("$LIMIT", "1800").replace("$START", "300").replace("$n", "2") for w in words]
+        ends.append("the server was not ready after 1800 s")     # earlier two-pass scripts waited the full limit
+        for why, hung in [(w, True) for w in ends] + [("the server ended in pass 1", False)]:
+            with self.subTest(why):
+                code, files, asked, said = self.run_cell("--beside", NEW, runtime="llama.cpp",
+                                                         launch=f"===TWO_PASS launch 1.0===\n===TWO_PASS stopped 143 {why}===\n")
+                self.assertEqual((code == bg.CUT, "ps -A" in asked, f"beside={NEW}: {why}" in said), (hung, hung, hung), said)
+                self.assertEqual(files == [], hung)
+        with self.subTest("a pinned row"):      # nobody leaves it out: it has its record, with the flag that says why
+            code, files, asked, said = self.run_cell(runtime="llama.cpp", launch=f"===TWO_PASS launch 1.0===\n===TWO_PASS stopped 143 {ends[0]}===\n")
+            self.assertEqual((code == bg.CUT, "ps -A" in asked, "CUT " in said, files == []), (False, False, False, False), said)
+
+    def test_near_the_nights_end(self):
+        """The night ends in ten minutes, a launch may take twelve: one that was cut says nothing of the release, but a script that
+        gave up before had all its time."""
+        gave_up = "===TWO_PASS launch 1.0===\n===TWO_PASS stopped 143 pass 1 was not complete after 1800 s===\n"
+        with mock.patch.dict(os.environ, BENCH_SESSION_DEADLINE=str(time.time() + 600)):
+            self.assertEqual(self.run_cell("--beside", NEW)[0], 1)
+            self.assertEqual(self.run_cell("--beside", NEW, runtime="llama.cpp", launch=gave_up)[0], bg.CUT)
 
     def test_an_engine_that_stays(self):
         self.assertEqual(self.run_cell("--beside", NEW, listed=EndOfTheEngine.LEFT)[0], bg.ENGINE_STAYS)
@@ -735,7 +796,7 @@ class TheLedgersWords(unittest.TestCase):
             f"beside {NEW}: 4 of 4 lines, too slow (launches at least 2 times as long as the pinned ones, 33 minutes more in one night), left out from now on")
         self.assertIn("in a row (no record), ", self.said(run(pairs("ABCD"), {f"{m}'": ["silent"] for m in "ABCD"}), 4))
         self.assertEqual(self.said(run(pairs("ABCD"), {"B'": ["hang"]}), 4),
-                         f"beside {NEW}: 0 of 4 lines, hung (cut after 1320 s), left out for the rest of the sitting")
+                         f"beside {NEW}: 0 of 4 lines, hung (limit 1320 s), left out for the rest of the sitting")
         self.assertEqual(self.said(run(pairs("ABCD"), {"B'": ["crash"], "D'": ["garbled"]}), 4),
                          f"beside {NEW}: 2 of 4 lines, 2 lines with launches that failed (FAILURES.txt)")
         fell = run(Runner().long_texts(), {f"{m}'": ["ok", "ok:520@0.5"] for m in "CD"})
@@ -744,7 +805,7 @@ class TheLedgersWords(unittest.TestCase):
                          "left out for the rest of the night")
         gpu = [*pairs("AB"), row("A", backend="gpu"), row("A", beside=GPU, backend="gpu")]
         self.assertEqual(self.said(run(gpu, {"A'g": ["hang"]}), 3),
-                         f"beside {NEW}: 2 of 3 lines, {GPU} hung (cut after 1200 s), left out for the rest of the sitting")
+                         f"beside {NEW}: 2 of 3 lines, {GPU} hung (limit 1200 s), left out for the rest of the sitting")
         for cause, words in ((bg.NOT_THERE, "its build is not on the phone as android/engine-pins.json has it, left out of this run"),
                              (bg.NO_ROOM, "no room on the phone for the weight caches of its lines, left out of this run"),
                              (bg.SPENT, "the 30 minutes a night has for newer releases were used up, left out for the rest of the night"),
@@ -772,7 +833,7 @@ class TheLedgersWords(unittest.TestCase):
         failed = [f"litert-lm-cpu org/B short-chat beside={NEW} rc=1"] * 3
         self.assertEqual(bg.said_of([NEW, NEW, "b13500"], [other], failed),
                          f"beside {NEW}: 1 of 2 lines, 1 line with launches that failed (FAILURES.txt); "
-                         "beside b13500: 0 of 1 lines, hung (cut after 600 s), left out for the rest of the sitting")
+                         "beside b13500: 0 of 1 lines, hung (limit 600 s), left out for the rest of the sitting")
 
 
 class TheNightsBefore(unittest.TestCase):

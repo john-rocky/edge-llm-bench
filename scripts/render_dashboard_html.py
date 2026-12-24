@@ -42,12 +42,14 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from reasons import reason_text  # noqa: E402
 from render_dashboard import (ONCE_HEAD, ONCE_NOTE, grid_text, measured_once, on_grid, aside_mark, CAP_LINE, MEM_NOTE, SUMMARY_CSV, cache_mark, cap_mark,  # noqa: E402
-                              cap_marked_text, ctx_key, FORM_LEGEND, form_mark, form_notes, grid_sections, left_out_mark, last_measured, load_admission, pass_mark,
+                              cap_marked_text, ctx_key, FORM_LEGEND, form_mark, form_notes, grid_sections, is_beside_capture, left_out_mark, last_measured, load_admission, pass_mark,
                               rel, rising_mark, same_file, size_words)
 from bench_common import KNOWN_WRONG, KNOWN_WRONG_HEAD, bandwidth_beside  # noqa: E402
 import fastest_forms  # noqa: E402
-from render_leaderboard import (CACHE_NOTE, CEILING_NOTE, LOGIN_NOTE, MARK_LEGEND, SPREAD_FLAG, arm_row, beside_words, note_beside, with_place,  # noqa: E402
-                                run_ended_reason, text_fail_reason, ttft_note, would_pool)
+import same_way  # noqa: E402
+from regression_watch import point_of  # noqa: E402
+from render_leaderboard import (CACHE_NOTE, CEILING_NOTE, LOGIN_NOTE, MARK_LEGEND, PROMPT_APART, SPREAD_FLAG, arm_row, beside_words, note_beside,  # noqa: E402
+                                prompt_note, run_ended_reason, text_fail_reason, ttft_note, with_place, would_pool)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_JSON = os.path.join(ROOT, ".dashboard", "dashboard-v1.json")
@@ -59,7 +61,7 @@ HISTORY_FIELDS = ["platform", "device", "device_display", "regime", "model", "ar
                   "task", "campaign", "captured", "decode_tps", "spread_pct", "n",
                   "prefill_tps", "ttft_ms", "mem_mb", "quant", "engine", "thermal_initial",
                   "context_tokens", "mem_peak_mb", "text_fail", "cpu_capped_counted", "run_ended", "ttft_left_out",
-                  "reply_note", "text_left_out"]
+                  "reply_note", "text_left_out", "new_way", "prefill_apart"]
 
 
 def esc(s):
@@ -103,7 +105,7 @@ def history_rows(cells, summary_csv=None, raw_dirs=None, include_cpu_capped=Fals
     rows = list(csv.DictReader(open(csv_path)))
     admitted = load_admission() if raw_dirs is None else load_admission(raw_dirs=raw_dirs)
     rows = [r for r in rows if admitted.get(r["campaign"], True)]
-    out = []
+    out, points = [], {}
     for c in cells:
         if c["status"] == "excluded":
             continue
@@ -113,6 +115,7 @@ def history_rows(cells, summary_csv=None, raw_dirs=None, include_cpu_capped=Fals
                if r["platform"] == c["platform"] and r["device"] == c["device"]
                and r["runtime"] == c["arm"] and r["model_id"] == c["model_id"]
                and r["task"] == c["task"]
+               and not is_beside_capture(c["platform"], c["arm"], c["model_id"], c["task"], r.get("source"))
                and (not ctx or ctx_key(r.get("context_tokens")) == ctx)
                and same_file(c["platform"], r["model_id"], c.get("file"), r.get("model_file"))]
         by_campaign = {}
@@ -150,7 +153,7 @@ def history_rows(cells, summary_csv=None, raw_dirs=None, include_cpu_capped=Fals
                 "cpu_capped_counted": f"{a['cpu_capped_counted_n']}/{would}" if a["cpu_read_n"] else "",
                 # the dashboard's run_ended ("" = no run ended badly)
                 "run_ended": run_ended_reason(a),
-                "ttft_left_out": a["ttft_left_out"],
+                "ttft_left_out": a["ttft_left_out"], "prefill_apart": a["prefill_apart"],
                 # the dashboard's reply_note and text_left_out
                 "reply_note": beside_words(a, "warm" if c["regime"] == "warm" else "cold"),
                 "text_left_out": text_fail_reason(a),
@@ -161,8 +164,17 @@ def history_rows(cells, summary_csv=None, raw_dirs=None, include_cpu_capped=Fals
                     if a["cpu_capped_counted_max_drop"] is not None else ""
                 )
             out.append(entry)
+            points[id(entry)] = point_of(group)
     out.sort(key=lambda r: (r["platform"], r["device"], r["model"], r["arm"], r["task"],
                             r["context_tokens"], r["captured"]))
+    cells_ = {}     # a reader who sets two sessions side by side is told where the bench measures in a new way
+    for entry in out:
+        cells_.setdefault(tuple(entry[k] for k in ("platform", "device", "arm", "model_id", "task", "context_tokens")), []).append(entry)
+    for entries in cells_.values():
+        ways = same_way.fill_in([points[id(entry)] for entry in entries])
+        for entry, before, point in zip(entries, [None, *ways], ways):
+            found = same_way.changes(before, point) if before else []
+            entry["new_way"] = same_way.sentence(entry["captured"], found) if found else ""
     return out
 
 
@@ -275,7 +287,7 @@ def grid_entry(c, dmax):
         approx = "~" if c.get("bw_basis") not in ("vendor",) else ""
         meta_bits.append(f"bw {approx}{c['bw_util_pct']:.0f}%")
     tip = (f"{c['model_id']} · {c['quant']} · engine {c['engine']} · n={c['n']} · "
-           f"prefill {fmt(c['prefill_tps'])} tok/s · TTFT {fmt(c['ttft_ms'], 0)} ms{ttft_note(c.get('ttft_left_out'))} · "
+           f"prefill {fmt(c['prefill_tps'])} tok/s{prompt_note(c.get('prefill_apart'))} · TTFT {fmt(c['ttft_ms'], 0)} ms{ttft_note(c.get('ttft_left_out'))} · "
            f"mem {fmt(c['mem_mb'], 0)} MB · peak {fmt(c['mem_peak_mb'], 0)} MB · "
            + (f"ctx {c['context_tokens']} · " if c["context_tokens"] else "")
            + "".join(f"{mark} · " for mark in (cap_mark(c), cache_mark(c), rising_mark(c), left_out_mark(c), aside_mark(c), pass_mark(c)) if mark)
@@ -332,7 +344,7 @@ def render(cells, bandwidth, generated, stale_days, history, open_details, head,
                             set()).add(h["campaign"])
     tasks = list(dict.fromkeys(c["task"] for c in cells))
 
-    order = {"mac": 0, "ios": 1, "android": 2, "windows": 3}
+    order = {"mac": 0, "ios": 1, "android": 2, "windows": 3, "linux": 4}
     devs = sorted(by_dev, key=lambda k: (order.get(k[0], 9), k[1]))
 
     L = []
@@ -506,7 +518,7 @@ def render(cells, bandwidth, generated, stale_days, history, open_details, head,
                         f"<td class=\"n\">{esc(' '.join(filter(None, (fmt(c['decode_tps']), pass_mark(c)))) + note_beside(c.get('reply_note') or '') + form_mark(c, 'decode_tps'))}</td>"
                         f"<td class=\"n\">{fmt(c['spread_pct'])}</td>"
                         f"<td class=\"n\">{c['n']}</td><td class=\"n\">{esc(c['text_fail'] or '—')}</td>"
-                        f"<td class=\"n\">{fmt(c['prefill_tps'])}{form_mark(c, 'prefill_tps') if c['prefill_tps'] else ''}</td>"
+                        f"<td class=\"n\">{fmt(c['prefill_tps'])}{esc(prompt_note(c.get('prefill_apart')))}{form_mark(c, 'prefill_tps') if c['prefill_tps'] else ''}</td>"
                         f"<td class=\"n\">{fmt(c['ttft_ms'], 0)}{esc(ttft_note(c.get('ttft_left_out')))}{form_mark(c, 'ttft_ms') if c['ttft_ms'] else ''}</td><td class=\"n\">{fmt(c['mem_mb'], 0)}</td>"
                         f"<td class=\"n\">{fmt(c['mem_peak_mb'], 0)}</td>"
                         f"<td class=\"n\">{esc(bwc)}</td><td>{esc(c['thermal_initial'])}</td>"
@@ -520,6 +532,7 @@ def render(cells, bandwidth, generated, stale_days, history, open_details, head,
                      "recorded at that KV allocation; — = the cell pins none). "
                      "bw = decode tok/s × bytes a decode step reads (the artifact minus per-token-gathered tables) ÷ this device's ceiling; "
                      "~ marks a ceiling that is a derivation or an estimate, not a vendor figure. "
+                     f"prefill (runs A to B) = the fastest run read the prompt more than {PROMPT_APART:g} times as fast as the slowest. "
                      "text fail = the session's runs whose decoded text failed the text check (kept out of every number) / the runs "
                      "that would have pooled, cold and warm; — = the text was not checked.</p>")
             L.append("</details>")

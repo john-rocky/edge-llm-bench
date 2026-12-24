@@ -22,6 +22,7 @@ import time
 import types
 import unittest
 import unittest.mock
+from unittest import mock
 from unittest.mock import patch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -1793,13 +1794,16 @@ class ABilledSession(unittest.TestCase):
                                     (why.shutil, "which", lambda tool, *a, **k: tool)):    # gcloud need not be installed here
             self.addCleanup(setattr, target, name, getattr(target, name))
             setattr(target, name, value)
-        environ = unittest.mock.patch.dict(os.environ)
+        self.accounts = []
+        environ = mock.patch.dict(os.environ)
         environ.start()
         self.addCleanup(environ.stop)
         for name in ("BENCH_CLOUD_PROJECT", "BENCH_CLOUD_BUCKET", "BENCH_DDP_PROJECT", "BENCH_DDP_BUCKET"):
             os.environ.pop(name, None)
+        os.environ["BENCH_LOCAL_PATHS"] = "/no-such-folder/local-paths.json"      # nor what this computer's own file names
 
     def run_lab(self, job, out, args):
+        self.accounts.append((args.project, args.bucket))
         self.started.append((job, self.said.getvalue()))        # what was on the screen when the lab was asked
 
     def main(self, *argv):
@@ -1827,6 +1831,7 @@ class ABilledSession(unittest.TestCase):
         os.environ.update(BENCH_CLOUD_PROJECT="of-the-shell", BENCH_CLOUD_BUCKET="gs://own/")
         self.assertEqual(self.main(self.row, "--ddp", "akita-35", "--out", self.out + "2", "--max-minutes", "7"), 0)
         self.assertEqual(self.main(self.row, "--ddp", "akita-35", "--out", self.out + "3", "--project", "given", "--bucket", "gs://lab-bucket"), 0)
+        self.assertEqual(self.accounts, [("of-the-week", "gs://of-the-week-devicerun"), ("of-the-shell", "gs://own"), ("given", "gs://lab-bucket")])
         want = [(900, line(15)), (420, line(7)), (900, line(15))]
         self.assertEqual([job["executionTimeout"] for job, _ in self.started], [seconds for seconds, _ in want])
         for (_, screen), (_, told) in zip(self.started, want):

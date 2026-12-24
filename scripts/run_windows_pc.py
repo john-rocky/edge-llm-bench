@@ -45,6 +45,7 @@ import model_list
 import no_winner
 import program_names
 import render_leaderboard
+import run_flags
 import run_linux_cpu
 import run_mac_matrix as matrix
 import windows_engines as engines
@@ -729,6 +730,9 @@ def report(directory, manifest):
                if not left_out(manifest, row["task"])]
     manifest = dict(manifest, requested_cells=[cell for cell in manifest["requested_cells"] if not left_out(manifest, cell[2])])
     requested = compare.requested_cells(manifest)
+    # A word repeated by every engine belongs to the model. Decide before excluding failed starts.
+    build_summary.mark_the_models_word([row for row, _ in records])
+    model_word = {(row["runtime"], row["model_id"]) for row, _ in records if run_flags.BY_THE_MODEL in run_flags.row_flags(row)}
     refused, told = compare.refused_cells(requested, records), compare.reply_words(records)
     files = {(f["runtime"], f["model_id"]): f for f in manifest["files"]}
     rounds = manifest.get("starts", 1)  # a comparison made before this field had one start
@@ -794,7 +798,10 @@ def report(directory, manifest):
                 continue
             passes[runtime] = render_leaderboard.arm_row([row for start in valid.values() for row in start.runs])
             arm = arms[cell] = compare.with_replies(compare.warm_arm(counts), cell, told, starts=True)
-            words = render_leaderboard.note_beside(render_leaderboard.beside_words(compare.with_replies(passes[runtime], cell, told, starts=True), "warm"))
+            words = render_leaderboard.beside_words(compare.with_replies(passes[runtime], cell, told, starts=True), "warm")
+            if task == NATIVE and cell[:2] in model_word:
+                words = "; ".join(filter(None, (words, run_flags.MODEL_WORDS)))
+            words = render_leaderboard.note_beside(words)
             prefill, decode = compare.marked_speeds(arm, arm["warm"], compare_screen.rough_speeds(arm, "starts"))
             spreads = [number(arm[name]) if len(counts) > 1 else "-" for name in ("prefill_spread", "spread")]
             print(f"| {runtime} | {where} | {prefill} | {spreads[0]} | {decode}{words} | {spreads[1]} | {arm['warm_n']} | {check} | {tail}")

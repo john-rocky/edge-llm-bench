@@ -79,6 +79,17 @@ class Runner(unittest.TestCase):
         self.assertEqual(self.out(row + " revision=abc", copies=lambda *a: cut)[1],
                          [f"CELL_NO_FILE {row} revision=abc | m/gone gone.gguf@abc (cut short: 1 of 5 GB)"])
 
+    def test_the_line_names_no_disk_of_this_computer(self):
+        row, mf = "android llama.cpp m/gone short-chat file=gone.gguf", run_cell.measured_files
+        for disk in ("My Disk, a new one", "X"):
+            with mock.patch.object(mf, "VOLUMES", os.path.join(self.dir, "Volumes")), mock.patch.dict(os.environ, {"HF_HUB_CACHE": os.path.join(self.dir, disk)}):
+                blobs = os.path.join(self.dir, disk, "models--m--gone", "snapshots", "a" * 40)
+                os.makedirs(blobs)
+                os.symlink(os.path.join(mf.VOLUMES, disk, "gone.gguf"), os.path.join(blobs, "gone.gguf"))
+                self.assertIn(disk, mf.find("m/gone", "gone.gguf", "a" * 40).why, "the log's reason says which")
+                self.assertEqual(self.out(f"{row} revision={'a' * 40}")[1],
+                                 [f"CELL_NO_FILE {row} revision={'a' * 40} | m/gone gone.gguf@{'a' * 40} (on a disk that is not mounted)"])
+
     def test_an_executorch_export_is_never_downloaded(self):
         with mock.patch.object(run_cell, "EXECUTORCH_MODEL_DIR", self.dir):
             row = "android executorch m/et short-chat backend=xnnpack file=Q.pte"
@@ -152,12 +163,46 @@ class Sitting(unittest.TestCase):
         code, reason = got[:2]
         self.assertEqual(code, dj.EXIT_OK, reason)
         self.assertIn("b", made)
-        s = next(d for d in sessions.values() if d.get("cells") == self.nb.b)
+        s = next(d for d in sessions.values() if d.get("cells") == os.path.relpath(self.nb.b, self.nb.base))
         self.assertEqual([d for d in s["not_run"] if d["row"] == self.row],
                          [not_run.entry(self.row, "litert-lm m/gone short-chat", not_run.NO_FILE, GONE)], "once, and not also as a row without a number")
         self.assertTrue(s["cells_with_records"] + len(not_run.excused(s)) >= s["cells_expected"], "session_check.py: a note, no HOLD")
         self.assertIn(self.row, not_run.due(s))
         self.assertIn(f"; left out, model file not here: {GONE} (1 row of {self.nb.b})", reason)
+
+    def test_a_list_that_stops_as_a_whole_names_its_file(self):
+        """No row of list b has its file: the list does not start, and the ledger has the same words for the file as for a row left out."""
+        with open(self.nb.b, "w") as fh:
+            fh.write(f"{self.row}\n{self.row.replace('short-chat', 'long-chat')}\n")
+        with mock.patch.object(dj, "part_state", self.states(dj.part_state)):
+            got, made, sessions = self.night()
+        self.assertIsInstance(got, tuple, got)
+        self.assertEqual((got[0], "b" in made, "a" in made), (dj.EXIT_OK, False, True), got)
+        self.assertIn(f"; left out, model file not here: {GONE} (2 rows of {self.nb.b})", got[1])
+
+    def states(self, real):
+        """part_state, but list b is held back for its files."""
+        return lambda s, key, dev, args, info, p, *a: (dj.PartState(dj.HELD_BACK, "its files", []) if p.cells == self.nb.b
+                                                       else real(s, key, dev, args, info, p, *a))
+
+    def test_nothing_starts_and_the_line_says_which_file(self):
+        """The night's own anchor, or every list, without its file: the words the firing ends with."""
+        lacks = [(run_cell.Copy("models/m_gone.litertlm", "p", None, None, "not here"), "not there")]
+        anchor = f"{self.row} anchor=1\n"
+        with open(self.nb.anchors, "w") as fh:
+            fh.write(anchor)
+        with mock.patch.object(dj, "NO_SEND", True), mock.patch.object(dj, "no_send_until", lambda now=None: NIGHT), \
+                mock.patch.object(run_cell.measured_files, "recorded", lambda repo, name: None):
+            phone = mock.Mock(dev=self.nb.dev, mine=True, lacks=lambda f: lacks)
+            said = dj.send_block("nb", phone, self.nb.anchors, NIGHT)
+            self.assertIn(f"; left out, model file not here: {GONE} (1 row of {self.nb.anchors})", said)
+            for names, rest in (([], True), (["one.gguf"], True)):
+                with mock.patch.object(dj, "host_lacks", lambda *a: (names, rest)):
+                    self.assertNotIn("left out", dj.send_block("nb", mock.Mock(dev=self.nb.dev, mine=True, lacks=lambda f: [
+                        (run_cell.Copy("p", "p", "/here", None), "not there")]), self.nb.a, NIGHT), "it only is not on the phone, or the runner says it")
+        t = NIGHT.replace(hour=3)
+        row = {"device": "nb", "started": t, "ended": t, "verdict": "DEVICE", "words": f"the anchors: {said}: nothing started"}
+        self.assertEqual([f.id for f in night_report.files_wanted([row], NIGHT, {"devices": {}})], ["file:m/gone gone.litertlm"])
 
     def test_a_row_that_was_not_started_was_not_tried(self):
         raw = os.path.join(self.tmp, "due", "results", "raw")
@@ -245,13 +290,37 @@ class Morning(unittest.TestCase):
         rows = [row("p1", 3, ("a.cells", [{"said": gguf}, {"said": gguf}]), ("b.cells", [{"said": gguf}, {"said": folder}])),
                 row("p2", 4, ("a.cells", [{"said": gguf}])), row("p1", 1, ("a.cells", [{"said": "m/old o.gguf"}])),
                 row("p2", 4, ("e.cells", [{"said": "m/et Q.pte"}]))]
-        got = night_report.files_wanted(rows, NIGHT.replace(hour=2))
+        plan = {"devices": {"p1": {"platform": "android"}, "mac": {"platform": "mac", "env": {"BENCH_EXTRA_CATALOG": "x.json"}, "parts": [
+            {"cells": "k.cells", "rungs": ["k 1.cells", "k2.cells"], "extra_catalog": "y.json"}, {"cells": "t.cells"}]}}}
+        wanted = lambda rows: night_report.files_wanted(rows, NIGHT.replace(hour=2), plan)  # noqa: E731
+        got = wanted(rows)
         self.assertEqual([f.id for f in got], ["file:m/big b.gguf", "file:m/ort cpu/int4/*", "file:m/et Q.pte"])
         self.assertTrue(all(f.person for f in got))
         self.assertIn("p1: cut short  1  of  5 GB, 2 rows of a.cells, 1 row of b.cells; p2: ", got[0].what)
-        self.assertTrue(got[0].step.endswith("&& hf download m/big b.gguf --revision abc"), got[0].step)
+        self.assertTrue(got[0].step.endswith("&& hf download m/big b.gguf --revision abc --force-download"), got[0].step)
         self.assertTrue(got[1].step.endswith("&& hf download m/ort --include 'cpu/int4/*' --revision def"), got[1].step)
         self.assertTrue(got[2].step.startswith(night_report.NO_COMMAND), got[2].step)
+        # files on a disk that is away: one call, and the command that says which disk
+        away = [{"said": f"m/{n} {n}.gguf@abc (on a disk that is not mounted)"} for n in ("d1", "d2")]
+        got = wanted([row("p1", 3, ("a.cells", away))])
+        self.assertEqual([f.id for f in got], ["file:disk"])
+        self.assertIn("2 model files are on a disk that is not mounted, so the rows were left out: m/d1 d1.gguf@abc, m/d2 d2.gguf@abc", got[0].what)
+        self.assertTrue(got[0].step.endswith("&& python3 scripts/measured_files.py find m/d1 d1.gguf --revision abc"), got[0].step)
+        # a Mac's list: the program that fetches what it lacks, with its own catalog
+        two = [{"said": "m/two * (2 files, 9.0 GB, the download broke off)"}]
+        for cells, catalog in (("t.cells", "x.json"), ("k2.cells", "y.json")):
+            got = wanted([row("mac", 3, (cells, two))])
+            self.assertEqual([f.id for f in got], ["file:m/two *"])
+            self.assertTrue(got[0].step.endswith(f"&& python3 scripts/prefetch_models.py {cells} --extra-catalog {catalog}"), got[0].step)
+            self.assertIn(f"mac: 2 files, 9.0 GB, the download broke off, 1 row of {cells}", got[0].what)
+            self.assertTrue(not got[0].person and "tried again by itself" in got[0].what, "a line: a later day tries again, and says so when that fails too")
+        for said in ("m/two * (2 files, 9.0 GB, over the limit of this run)", "m/two * (2 files, 9.0 GB, no room for it on the disk)", "m/two * (not on the Hub as our list has it)"):
+            got = wanted([row("mac", 3, ("t.cells", [{"said": said}]))])
+            self.assertTrue(got[0].person and "by itself" not in got[0].what, said)
+        got = wanted([row("mac", 2, ("t.cells", two)), row("mac", 3, ("k2.cells", [{"said": "m/two * (2 files, 9.0 GB, over the limit of this run)"}]))])
+        self.assertTrue(got[0].person, "one of its lists needs a person")
+        got = wanted([row("mac", 3, ("t.cells", [{"said": "m/f f.gguf (1.0 GB, x)"}])), row("p1", 3, ("a.cells", [{"said": "m/f f.gguf"}]))])
+        self.assertTrue(got[0].step.endswith("&& hf download m/f f.gguf"), "a phone lacks it too: the file itself")
 
 
 class Mac(unittest.TestCase):

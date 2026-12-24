@@ -69,7 +69,7 @@ The workflow starts every day. Once a week it measures, on all other days it end
 
 A run that was cut off goes on at the next start, and its jobs are not paid again. A run that gave no number at all is started anew, at most twice, and those phone minutes are paid again.
 
-If a number changed, for better or worse, is missing or came late, the job ends red. It also ends red when a number may have changed and only the next run can decide (it is lower, or it moved by a lot, up or down), and when that run shows it again. If that run does not show it, the text says so and the job stays green. A recovery that comes only after a release's two weeks beside the older version is not told: nothing measures the two side by side any more, so the first message, "slower", stands, and a second fall may not be told either. GitHub can send a mail about a red job to the person who wrote or last changed the schedule. The log says that there is news, never a speed.
+If a number changed, for better or worse, is missing or came late, the job ends red. It also ends red when only the next run can decide: a number of LiteRT-LM (the setting `subject`) is more than 5 % lower, or any other number moved by more than 20 %, up or down, of every engine. The two limits only say when you are called; whether a number changed follows one rule for every engine and both directions. When the next run shows it again, the job ends red once more. If that run does not show it, the text says so and the job stays green. A loss that a run with both versions showed is ended only by a later run that has both again. A release runs beside the older version for two weeks; what it reads alone after that is told as a number with its day, and a number that is down again ends the job red once more. GitHub can send a mail about a red job to the person who wrote or last changed the schedule. The log says that there is news, never a speed.
 
 In a public repository GitHub switches a schedule off after 60 days without activity in the repository. The workflow runs every day: if its newest run in the Actions tab is older than two days, the schedule is off, and `gh workflow enable weekly-phones.yml --repo=<owner/name>` turns it on again. GitHub can start a scheduled run late, and when it is busy it can drop one: the start of the next day then measures what is due.
 
@@ -80,7 +80,7 @@ In a public repository GitHub switches a schedule off after 60 days without acti
 **Without GitHub,** let any scheduler start the command once a day. As a line of a crontab:
 
 ```
-17 3 * * * cd <your clone> && PATH=<folder of gcloud>:$PATH BENCH_CLOUD_PROJECT=<Cloud project> BENCH_CLOUD_BUCKET=<bucket> ./bench cloud-week >> cloud-week.log 2>&1
+17 3 * * * cd <your clone> && PATH=<folder of gcloud>:$PATH BENCH_CLOUD_PROJECT=<Cloud project> BENCH_CLOUD_BUCKET=<bucket> EDGE_LLM_BENCH_SCHEDULED=1 ./bench cloud-week >> cloud-week.log 2>&1
 ```
 
 Set [`tell`](#settings) there too: nobody reads that log, and without `tell` a number that got slower stands only in its last line and on the page.
@@ -111,7 +111,7 @@ In a week with a new version, each row that both versions run on an Android phon
 
 The lab holds the CPU clock of the Galaxy S26 below its maximum, and a run on the CPU can lower it further for a minute or two. So each run on its CPU first waits until the clock is back, for two minutes at most. On cool phones this takes no time. On warm ones it can add up to 61 minutes and 5.03 dollars to a week, more in a week with a new release: `--dry-run` says how much. The limit counts these minutes too, so in a week on warm phones the last jobs of the list can fall out: `--dry-run` names them, and the run itself then ends with exit code 3.
 
-`dollars_per_week` is the limit: 36 dollars, and 55 in a week with a new release. A new release is measured beside the old one for two weeks, because a fall that the first week cannot decide is decided in the second. Each of these weeks costs about 20 dollars more on the three phones. Then the new release runs alone, and a week costs about what it did before. On a computer without the results of these weeks, `--dry-run` shows a week with both. A job is sent only if the most it can cost still fits. If the money is short, the second jobs are left out first, then new versions, then models, each from the end of the list. [A build of your own](#settings) is never left out while its model is measured. `--dry-run` names what is left out. This order follows the estimates: when the phones are slower than estimated, the last model can be left out although a new version was measured before it. The limit binds this program only; nothing in Google Cloud stops the bill.
+`dollars_per_week` is the limit: 36 dollars, and 55 in a week with a new release. A new release is measured beside the old one for two weeks, because a fall that the first week cannot decide is decided in the second. A week in which the two cannot be compared, because they started at different clocks or one gave too few numbers, does not count; after four weeks it ends in any case. Each of these weeks costs about 20 dollars more on the three phones. Then the new release runs alone, and a week costs about what it did before. On a computer without the results of these weeks, `--dry-run` shows a week with both. A job is sent only if the most it can cost still fits. If the money is short, the second jobs are left out first, then new versions, then models, each from the end of the list. [A build of your own](#settings) is never left out while its model is measured. `--dry-run` names what is left out. This order follows the estimates: when the phones are slower than estimated, the last model can be left out although a new version was measured before it. The limit binds this program only; nothing in Google Cloud stops the bill.
 
 On an iPhone the old and the new version start one after the other, once for each row. They change places from week to week, because a phone can be slower in the second of two starts. So no change is called on an iPhone before both orders are measured, which takes two weeks.
 
@@ -176,6 +176,8 @@ With the default list, one build of your own adds about 19 dollars to a week. Se
 
 A nightly build can be measured too, but the command does not find it by itself: after each build, copy the archive into your bucket and write its address and sha256 into `engines`, always with the label `nightly`. The records name it `own-nightly-` and the first 8 digits of the sha256. The page compares it with the release beside it. A number that is lower than in the run before is told too, with what the release read beside both, and the text says when `nightly` is another archive than before.
 
+In a list of your own, give a LiteRT-LM row on the GPU four starts (`runs=4`). The first one builds a cache and does not count, and a comparison of two versions needs three that do: with fewer, a new release runs beside the old one for four weeks instead of two.
+
 A list for the iPhone needs the names, sizes and sha256 of its model files beside it, in `other.files.json`, as [ours](../matrices/ddp-iphone-weekly-v1.files.json) has them. Its rows can set `runs`, `context-tokens`, `cool-wait`, `backend` and `turns`. A row that asks for anything else, for example `ynnpack=1`, is not measured: the command names the row and the setting before it sends a job, and ends with exit code 1.
 
 A model file from a Hugging Face repository that is not public can be measured too: set `HF_TOKEN`, on GitHub as a secret of that name. Use a token that may only read that repository. The log names the models and their files, so let the repository with the workflow be a private one then.
@@ -223,6 +225,21 @@ On GitHub the log hides the name of your bucket. Open `https://storage.cloud.goo
 | 2 | a setting, the sign-in, the bucket or a right is wrong, or the results folder lies on a disk that is not connected; nothing was billed |
 | 3 | the limit cut the list |
 | 4 | no number at all; it is tried again after six hours, twice at most |
+
+## One line per run
+
+Each run that is over adds one line to `cloud-week-results/runs.tsv`, and to the bucket, as `state/<run>/line.tsv`. It shows
+whether the week runs without you. Its columns, with tabs, are these:
+
+| column | what it says |
+|---|---|
+| `day` | the day the run ended, in UTC |
+| `machine` | `cloud phone`, `Mac` (a Mac of your own), or both with a comma |
+| `started_by` | `schedule`: a timer made every start of the run. `person`: somebody started it, went on with it (also with "Re-run jobs" on GitHub) or stopped it |
+| `ended` | `complete`, or `stopped: ` and one of `a part is missing`, `the limit cut the list`, `no number`, `by hand` |
+| `rows` | how many rows of the lists got a number |
+
+The line holds no name, speed or price. In the public table of the runs, two runs that end on one day with the same line show as one.
 
 ## Known on this version
 

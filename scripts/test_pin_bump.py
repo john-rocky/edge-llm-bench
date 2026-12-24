@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Fixture tests for the weekly LiteRT-LM pin move."""
 from contextlib import redirect_stderr, redirect_stdout
+from datetime import date
 from hashlib import sha256
 import io
 import json
@@ -16,8 +17,11 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
+import linux_engines
+import litert_weekly_pin
 import pin_bump
 import pins_add
+import session_check
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -27,6 +31,7 @@ DATE = "2099-01-06"
 ROWS = Path("matrices/dashboard-text-v1-android-a.cells")
 ANCHORS = Path("matrices/anchors.cells")
 REGRESSION = Path("matrices/release-regression-litert.cells")
+WINDOWS, LINUX = Path("matrices/fixture-windows.cells"), Path("matrices/fixture-linux.cells")
 NDK = "90000001"
 
 
@@ -40,6 +45,12 @@ def android_program(text, ndk_build):
     segments = [(1, 0, 64), (4, 64 + 2 * 56, len(notes))]     # a loaded one, the notes
     header = b"\x7fELF\x02\x01\x01".ljust(16, b"\0") + struct.pack("<HHIQQQIHHHHHH", 3, 183, 1, 0, 64, 0, 0, 64, 56, 2, 0, 0, 0)
     return header + b"".join(struct.pack("<IIQQQQQQ", kind, 4, at, at, at, size, size, 4) for kind, at, size in segments) + notes + text
+
+
+def machine_row(platform, runtime="litert-lm", options=" backend=cpu"):
+    """A line of the weekly list of the Windows PC or of the Linux machine, as scripts/validate_cells.py takes it."""
+    return (f"{platform} {runtime} org/m short-chat{options} file=fixture context-tokens=2048"
+            + (f" revision={'0' * 40}" if platform == "linux" else ""))
 
 
 def archive_bytes(name, payloads):
@@ -61,7 +72,7 @@ class PinBumpTest(unittest.TestCase):
         work = TemporaryDirectory()
         self.addCleanup(work.cleanup)
         self.root = Path(work.name).resolve()
-        for relative in (pin_bump.LOCK, pin_bump.PINS, pin_bump.BOOTSTRAP,
+        for relative in (pin_bump.LOCK, pin_bump.PINS, pin_bump.BOOTSTRAP, pin_bump.WINDOWS_PINS, pin_bump.LINUX_FILES,
                          ROWS, ANCHORS, REGRESSION, "scripts/validate_cells.py",
                          "models/tracked-models.json", "scripts/testdata/phone-week.json"):     # what validate_cells reads of the phones' limits
             target = self.root / relative
@@ -70,7 +81,9 @@ class PinBumpTest(unittest.TestCase):
         self.schedule = {
             "cells": str(ROWS),
             "anchors": str(ANCHORS),
-            "devices": {key: {"platform": "android"} for key in ("s26", "pixel8a", "pixel11pro")},
+            "devices": {key: {"platform": "android"} for key in ("s26", "pixel8a", "pixel11pro")}
+            | {"pc": {"platform": "windows", "parts": [{"tag": "chat", "cells": str(WINDOWS)}]},
+               "linux": {"platform": "linux", "split": [{"tag": "cpu", "cells": str(LINUX)}]}},
         }
         (self.root / pin_bump.SCHEDULE).parent.mkdir(parents=True)
         self.write_schedule()
@@ -105,6 +118,19 @@ class PinBumpTest(unittest.TestCase):
         with source.open("a", encoding="utf-8") as stream:
             stream.write(self.comment + self.other + active + own_build)
 
+        # the machines without a phone: a list each, with the new release beside the pinned one, and its program on record
+        for path, platform in ((WINDOWS, "windows"), (LINUX, "linux")):
+            row = machine_row(platform)
+            (self.root / path).write_text(f"{row}\n{pin_bump.BESIDE_NOTE} (2099): beside={TARGET} rows\n{row} beside={TARGET}\n")
+        self.edit(pin_bump.WINDOWS_PINS, lambda pins: (
+            pins["windows_pins"].update({"litert-lm": OLD}),
+            pins["litert-lm"].update({tag: {"tag": tag, "litert_lm_advanced_main_windows_sha256": digit * 64, "openvino_dir": "openvino"}
+                                      for tag, digit in ((OLD, "a"), (TARGET, "b"))})))
+        self.runs(f"windows,litert-lm-cpu,{TARGET},9.9", f"linux,litert-lm-cpu,{TARGET},9.9")
+        self.edit(pin_bump.LINUX_FILES, lambda files: files["litert-lm"].update({
+            tag: {"artifact": f"fixture-{tag}.whl", "bytes": 1, "artifact_sha256": digit * 64, "url": f"https://example.com/fixture-{tag}.whl"}
+            for tag, digit in ((OLD, "c"), (TARGET, "d"))}))
+
         self.downloads, self.payloads = {}, {}
         self.index = {"schema": 1, "latest": {}, "releases": []}
         for platform, variants in pin_bump.WEEKLY.items():
@@ -132,6 +158,20 @@ class PinBumpTest(unittest.TestCase):
                 })
                 choices[variant] = {"tag": tag, "archives": [name]}
         self.index_path = self.root / "release-fixture.json"
+
+    def edit(self, path, change):
+        data = json.loads((self.root / path).read_text())
+        change(data)
+        (self.root / path).write_text(json.dumps(data, indent=2) + "\n")
+
+    def runs(self, *rows):
+        """The runs that are in the results, as platform,runtime,engine_version,decode_tps."""
+        path = self.root / litert_weekly_pin.SUMMARY
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("\n".join(["platform,runtime,engine_version,decode_tps", *rows, ""]))
+
+    def missing(self, given=None, runtime="litert-lm", release=TARGET, **options):
+        return litert_weekly_pin.missing_programs(lambda path: (self.root / path).read_text(), runtime, release, given, **options)
 
     def snapshot(self):
         return {path.relative_to(self.root): (path.read_bytes(), path.stat().st_mode, path.stat().st_mtime_ns)
@@ -228,8 +268,27 @@ class PinBumpTest(unittest.TestCase):
         self.assertEqual((self.root / by_hand).read_text(), row)
         self.assertIn(written, plan)
 
-    def test_the_model_list_has_nothing_to_write_after_a_move(self):
-        """This repository's own lists, moved to a made-up release: model_list.py check, which every change has to pass."""
+    def test_a_list_for_a_few_nights_moves_and_one_that_says_why_keeps_its_build(self):
+        self.write_index()
+        nights, stays = "matrices/nights-fixture.cells", "matrices/nights-fixture-stays.cells"
+        self.schedule["for_now"] = {"until": "2099-01-01T20:00", "devices": {"s26": {"first": [{"cells": nights}, {"cells": stays}]}}}
+        self.write_schedule()
+        row = f"android litert-lm org/gpu short-chat backend=gpu engine-build={OLD}-pregpu\n"
+        kept = f"# engine-build {OLD}-pregpu stays: the night compares it\n{row}"
+        cpu = f"android litert-lm org/cpu short-chat backend=cpu engine-build={OLD}\n"
+        (self.root / nights).write_text(row)
+        (self.root / stays).write_text(kept + cpu)
+
+        status, plan, error = self.run_bump(allow_downloads=True)
+
+        self.assertEqual(status, 0, error)
+        self.assertEqual((self.root / nights).read_text(), row.replace(OLD, TARGET))
+        self.assertEqual((self.root / stays).read_text(), kept + cpu.replace(OLD, TARGET))
+        self.assertIn(nights, plan)
+
+    def test_the_checks_of_the_lists_are_green_after_a_move(self):
+        """This repository's own lists, moved to a made-up release: model_list.py check and validate_cells.py --check-builds, which every
+        change has to pass."""
         with TemporaryDirectory() as folder:
             root = Path(folder).resolve()
             for name in ("matrices", "models", "ops", "scripts", "results/answer-check", "ios/BenchmarkApp/Sources/Models", "android/bench"):
@@ -242,8 +301,9 @@ class PinBumpTest(unittest.TestCase):
             pins["android_pins"]["litert-lm"] = TARGET
             pins["litert-lm"].update({f"{TARGET}{end}": pins["litert-lm"][f"{old}{end}"] for end in ("", "-pregpu")})
             (root / pin_bump.PINS).write_text(json.dumps(pins))
-            check = subprocess.run([sys.executable, "-B", "scripts/model_list.py", "check"], cwd=root, capture_output=True, text=True)
-        self.assertEqual(check.returncode, 0, check.stdout + check.stderr)
+            for check in ("model_list.py check", "validate_cells.py --check-builds"):
+                done = subprocess.run([sys.executable, "-B", *f"scripts/{check}".split()], cwd=root, capture_output=True, text=True)
+                self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         self.assertTrue(edits)
 
     def test_schedule_refuses_paths_outside_checkout(self):
@@ -367,6 +427,154 @@ class PinBumpTest(unittest.TestCase):
         self.assertEqual(status, 2)
         self.assertIn(f"{TARGET} is not newer than the current pin {TARGET}", error)
 
+    def test_windows_and_linux_move_in_the_same_change(self):
+        self.write_index()
+        windows, linux = (json.loads((self.root / path).read_text()) for path in (pin_bump.WINDOWS_PINS, pin_bump.LINUX_FILES))
+        status, plan, error = self.run_bump("--dry-run")
+        self.assertEqual(status, 0, error)
+        self.assertIn(f"{pin_bump.WINDOWS_PINS}: update the Windows default", plan)
+        self.assertIn(f"fixture-{TARGET}.whl is on record", plan)
+
+        status, _, error = self.run_bump("--from", OLD, allow_downloads=True)
+
+        self.assertEqual(status, 0, error)
+        windows["windows_pins"]["litert-lm"] = TARGET        # and nothing else in the two files
+        self.assertEqual(json.loads((self.root / pin_bump.WINDOWS_PINS).read_text()), windows)
+        self.assertEqual(json.loads((self.root / pin_bump.LINUX_FILES).read_text()), linux)
+        for path, platform in ((WINDOWS, "windows"), (LINUX, "linux")):     # the row beside the pin leaves with its note
+            self.assertEqual((self.root / path).read_text(), machine_row(platform) + "\n")
+        report = (self.root / pin_bump.REPORT).read_text()
+        self.assertIn(f"- windows: the build on record in `{pin_bump.WINDOWS_PINS}` (SHA-256 `{'b' * 64}`)", report)
+        self.assertIn(f"- linux: `fixture-{TARGET}.whl` (SHA-256 `{'d' * 64}`)", report)
+        # what the lists and the check of a session read afterwards: one release on every platform
+        lock = json.loads((self.root / pin_bump.LOCK).read_text())
+        pins = dict(json.loads((self.root / pin_bump.PINS).read_text()), windows_pins=windows["windows_pins"])
+        day = date.fromisoformat(DATE)
+        for platform in ("windows", "linux", "android", "mac", "ios"):
+            self.assertEqual(session_check.registry_pin(platform, "litert-lm", pins, lock, day)[0], TARGET, platform)
+        self.assertEqual(session_check.newest_litert(pins, lock, day)[1], TARGET)
+        with patch.object(linux_engines, "ROOT", self.root), patch.object(linux_engines, "LITERT_LINUX", linux["litert-lm"]):
+            self.assertEqual(linux_engines.releases()["litert-lm"]["artifact"], f"fixture-{TARGET}.whl")
+
+    def test_nothing_moves_while_a_machine_lacks_the_release(self):
+        self.write_index()
+        start = {path: (self.root / path).read_bytes() for path in (pin_bump.WINDOWS_PINS, pin_bump.LINUX_FILES)}
+        for without in ((pin_bump.WINDOWS_PINS,), (pin_bump.LINUX_FILES,), (pin_bump.WINDOWS_PINS, pin_bump.LINUX_FILES)):
+            for path in without:
+                self.edit(path, lambda registry: registry["litert-lm"].pop(TARGET))
+            for options in ((), ("--dry-run",)):
+                status, plan, error = self.run_bump(*options)      # nothing downloaded, no file changed: it looks at both
+                self.assertEqual((status, plan), (2, ""))
+                self.assertIn(f"on every platform at once, and not yet to {TARGET}: ", error)
+                self.assertEqual(f"Windows has no build of {TARGET}: none in {pin_bump.WINDOWS_PINS}" in error, pin_bump.WINDOWS_PINS in without)
+                self.assertEqual(f"Linux has no build of {TARGET}: none in {pin_bump.LINUX_FILES}" in error, pin_bump.LINUX_FILES in without)
+            # its builds for the phones are still entered beside the pin: the new release is measured meanwhile
+            status, _, error = self.run_bump("--beside", "--dry-run")
+            self.assertEqual(status, 0, error)
+            for path in without:
+                (self.root / path).write_bytes(start[path])
+
+    def test_the_pin_waits_until_both_have_measured_the_release(self):
+        self.write_index()
+        windows, linux = f"windows,litert-lm-gpu,{TARGET},9.9", f"linux,litert-lm-cpu,{TARGET},9.9"
+        for runs, waits in (((), "Windows Linux"), ((windows,), "Linux"), ((linux,), "Windows"),
+                            # another platform's run, the old release's, one without a speed, another runtime's, a longer number
+                            ((windows, f"android,litert-lm-cpu,{TARGET},9.9", f"linux,litert-lm-cpu,{OLD},9.9",
+                              f"linux,litert-lm-cpu,{TARGET},", f"linux,llama.cpp,{TARGET},9.9", f"linux,litert-lm-cpu,{TARGET}0,9.9"), "Linux")):
+            self.runs(*runs)
+            status, plan, error = self.run_bump()
+            self.assertEqual((status, plan), (2, ""), runs)
+            self.assertEqual([f"{name} has not measured {TARGET} yet" in error for name in ("Windows", "Linux")],
+                             [name in waits for name in ("Windows", "Linux")], (runs, error))
+            self.assertEqual(self.missing(measured=False), {})
+            status, _, error = self.run_bump("--ahead", "--dry-run")
+            self.assertEqual(status, 0, error)
+        self.runs(windows, linux)
+        self.assertEqual(self.missing(), {})
+        # --ahead asks for the program all the same
+        self.edit(pin_bump.LINUX_FILES, lambda files: files["litert-lm"].pop(TARGET))
+        status, _, error = self.run_bump("--ahead")
+        self.assertEqual(status, 2)
+        self.assertIn(f"Linux has no build of {TARGET}", error)
+
+    def test_a_release_that_no_line_runs_beside_the_pin_says_so(self):
+        self.runs()
+        no_line = "no run of it in results/summary/device-runs.csv, and no line of its lists runs it beside the pinned one"
+        for path, platform in ((WINDOWS, "windows"), (LINUX, "linux")):
+            rows = [row for row in (self.root / path).read_text().splitlines() if "beside=" not in row]
+            (self.root / path).write_text("\n".join([*rows, f"{machine_row(platform)} beside={TARGET}", ""]))
+        for said in self.missing().values():
+            self.assertTrue(said.endswith("no run of it in results/summary/device-runs.csv"), said)
+        for path in (WINDOWS, LINUX):       # the line of another release does not help
+            (self.root / path).write_text((self.root / path).read_text().replace(f"beside={TARGET}", "beside=v9.9.9"))
+        said = self.missing()
+        self.assertTrue(said["linux"].endswith(no_line), said)
+        self.assertTrue(said["windows"].endswith(f"{no_line} (release_mornings in ops/dashboard-v1/schedule.json)"), said)
+
+    def test_the_backends_without_a_run_are_named_and_hold_nothing(self):
+        self.write_index()
+        with (self.root / WINDOWS).open("a") as stream:
+            stream.write("".join(machine_row("windows", options=f" backend={backend}") + "\n" for backend in ("gpu", "npu")))
+        read = lambda path: (self.root / path).read_text()
+        for runs, said in ((("cpu",), ["Windows has no run of {} on its GPU, NPU yet"]), (("cpu-threads8", "gpu-igpu"), ["Windows has no run of {} on its NPU yet"]),
+                           (("gpu", "npu"), ["Windows has no run of {} on its CPU yet"]),       # Linux has one
+                           (("cpu", "gpu", "npu"), [])):
+            self.runs(*(f"windows,litert-lm-{arm},{TARGET},9.9" for arm in runs), f"linux,litert-lm-cpu,{TARGET},9.9")
+            self.assertEqual(litert_weekly_pin.without_a_run(read, TARGET), [line.format(TARGET) for line in said])
+            status, plan, error = self.run_bump("--dry-run")
+            self.assertEqual((status, [line.partition(": ")[2] for line in plan.splitlines() if line.startswith("Before the approval")]),
+                             (0, [line.format(TARGET) for line in said]), error)
+        self.runs()
+        status, plan, error = self.run_bump("--ahead", "--dry-run")     # nothing has run there yet, and apply says it at the time
+        self.assertEqual((status, "Before the approval" in plan), (0, False), error)
+
+    def test_which_step_of_a_program_is_missing(self):
+        self.assertEqual(self.missing(), {})
+        self.edit(pin_bump.WINDOWS_PINS, lambda pins: pins["litert-lm"].pop(TARGET))
+        self.assertEqual(self.missing({"linux": "not asked"}), {"windows": f"Windows has no build of {TARGET}: none in {pin_bump.WINDOWS_PINS}"})
+        self.assertEqual(self.missing({"windows": {TARGET: {"tag": TARGET}}}), {
+            "windows": f"Windows has no build of {TARGET}: it is on record, but not in {pin_bump.WINDOWS_PINS} yet"})
+        self.assertEqual(self.missing({"windows": f"no windows program of litert-lm {TARGET}: one.dll was not read"}), {
+            "windows": f"Windows has no build of {TARGET}: one.dll was not read"})
+
+    def test_the_programs_of_llama_cpp_are_asked_for_too(self):
+        with (self.root / LINUX).open("a") as stream:
+            stream.write(machine_row("linux", "llama.cpp", "") + "\n")
+        with (self.root / WINDOWS).open("a") as stream:
+            stream.write(machine_row("windows", "llama.cpp", " backend=gpu") + "\n")
+        self.runs("windows,llama.cpp-gpu,b9-win-vulkan-x64,9.9", "linux,llama.cpp,b9,9.9")
+        self.edit(pin_bump.WINDOWS_PINS, lambda pins: pins["llama.cpp"].update({"b9-win-vulkan-x64": {"tag": "b9", "flavor": "vulkan"}}))
+        self.assertEqual(self.missing(None, "llama.cpp", "b9"), {"linux": f"Linux has no build of b9: none in {pin_bump.LINUX_FILES}"})
+        self.edit(pin_bump.LINUX_FILES, lambda files: files["llama.cpp"].update({"b9": {"artifact": "fixture.tar.gz"}}))
+        self.assertEqual(self.missing(None, "llama.cpp", "b9"), {})
+        self.assertEqual(set(self.missing(None, "llama.cpp", "b10")), {"windows", "linux"})
+        with (self.root / WINDOWS).open("a") as stream:
+            stream.write(machine_row("windows", "onnxruntime-genai", "") + "\n")
+        self.assertEqual(self.missing(None, "onnxruntime-genai", "0.99.0"), {})       # its programs are kept elsewhere
+
+    def test_an_npu_row_needs_its_runtime(self):
+        self.edit(pin_bump.WINDOWS_PINS, lambda pins: pins["litert-lm"][TARGET].pop("openvino_dir"))
+        self.assertEqual(self.missing(), {})
+        rows = (self.root / WINDOWS).read_text()
+        npu = machine_row("windows", options=" backend=npu")
+        for left_out in (" exclude=no-npu-here", " manual=1"):
+            (self.root / WINDOWS).write_text(f"{rows}{npu}{left_out}\n# {npu}\n")
+            self.assertEqual(self.missing(), {})
+        (self.root / WINDOWS).write_text(f"{rows}{npu}\n")
+        self.assertIn("names no OpenVINO runtime", self.missing()["windows"])
+
+    def test_a_machine_without_a_litert_lm_row_holds_nothing(self):
+        for path in (pin_bump.WINDOWS_PINS, pin_bump.LINUX_FILES):
+            self.edit(path, lambda registry: registry["litert-lm"].pop(TARGET))
+        (self.root / LINUX).write_text(machine_row("linux", "llama.cpp", "") + "\n")
+        del self.schedule["devices"]["pc"]
+        self.write_schedule()
+        self.write_index()
+        status, _, error = self.run_bump(allow_downloads=True)
+        self.assertEqual(status, 0, error)
+        # the default never names a build that is not there
+        self.assertEqual(json.loads((self.root / pin_bump.WINDOWS_PINS).read_text())["windows_pins"]["litert-lm"], OLD)
+
     def test_ndk_build_number_of_a_program(self):
         whole = android_program(b"code", NDK)
         other = whole.replace(b"Android\0", b"Androix\0")
@@ -392,6 +600,14 @@ class PinBumpTest(unittest.TestCase):
         status, _, error = self.run_bump("--beside", "--dry-run")
         self.assertEqual(status, 2)
         self.assertIn("index for: android-arm64 pregpu", error)
+
+    def test_a_list_of_one_version_keeps_the_second_copy_of_the_pin(self):
+        row = "android litert-lm org/m short-chat backend=cpu"
+        text = f"# only for the spread: one version beside itself\n{row}\n{row} engine-build={OLD} beside={OLD}\n"
+        (self.root / ROWS).write_text(text)
+        edits, counts = pin_bump.matrix_edits(self.root, [ROWS], OLD, TARGET)
+        self.assertEqual(edits[ROWS].decode(), text.replace(OLD, TARGET))
+        self.assertEqual(counts[ROWS], (1, 0))
 
     def test_rows_beside_the_pin_leave_with_it(self):
         row = "android litert-lm org/m short-chat backend=cpu"

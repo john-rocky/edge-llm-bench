@@ -125,7 +125,10 @@ def model_dir() -> str:
 def scp_up(local: pathlib.Path, remote: str, runner=subprocess.run) -> None:
     # scp reads a remote path with a colon after the host: C:/Users/... (forward slashes) is what it takes
     target = f"{host()}:{remote.replace(chr(92), '/')}"
-    runner(["scp", "-q", "-r", *LINK, str(local), target], check=True, timeout=1800)
+    done = runner(["scp", "-q", "-r", *LINK, str(local), target], stderr=subprocess.PIPE, text=True, errors="replace",
+                  timeout=1800, check=False)
+    if done.returncode != 0:    # ssh's own last word: whether the host is away, refuses, or has no room
+        raise RuntimeError(f"scp: exit {done.returncode}: {(done.stderr.strip().splitlines() or ['no word'])[-1][:300]}")
 
 
 def scp_down(remote: str, local: pathlib.Path, runner=subprocess.run) -> None:
@@ -240,24 +243,31 @@ def check_litert_build(plan: rwm.Plan, label: str, runner=subprocess.run) -> Non
                            "are missing): pass that build's own label and its pins.json (windows/README.md, Setup 2)")
 
 
-def job_for_host(plan: rwm.Plan, root_dir: str) -> dict:
+def openvino_dir(label: str) -> str:
+    """The folder under engines\\ with the OpenVINO runtime that this LiteRT-LM release's NPU dispatch library was built for
+    (openvino_dir of its windows/engine-pins.json entry), "" when it names none."""
+    return (rwm.load_litert_pins().get(label) or {}).get("openvino_dir") or ""
+
+
+def job_for_host(plan: rwm.Plan, root_dir: str, litert_label: str = "") -> dict:
     """The plan's job with what the environment adds: the launches' own variables and the run timeout."""
     job = json.loads(json.dumps(plan.job))
     vk = env("BENCH_WINDOWS_VK_DEVICES")
     if run_timeout():
         job["runTimeoutSeconds"] = run_timeout()
     for launch in job["launches"]:
-        if vk and launch["tool"] == "llama-gpu":
+        if vk and launch["tool"].partition("@")[0] == "llama-gpu":       # whichever release of it (beside=)
             launch["env"] = {"GGML_VK_VISIBLE_DEVICES": vk}
         if "--backend=npu" in launch["args"]:
             # the Intel dispatch loads OpenVINO from PATH (Google's page: setupvars.ps1)
-            launch["env"] = {"Path": f"{root_dir}\\engines\\openvino;%PATH%"}
+            folder = openvino_dir(launch["tool"].partition("@")[2] or litert_label) or "openvino"
+            launch["env"] = {"Path": f"{root_dir}\\engines\\{folder};%PATH%"}
     return job
 
 
-def write_job(plan: rwm.Plan, job_dir: pathlib.Path) -> None:
+def write_job(plan: rwm.Plan, job_dir: pathlib.Path, litert_label: str = "") -> None:
     """job.json + prompts\\<task>.txt, what run_job.ps1 reads (a native-benchmark row has no prompt)."""
-    (job_dir / "job.json").write_text(json.dumps(job_for_host(plan, root()), indent=1), encoding="utf-8")
+    (job_dir / "job.json").write_text(json.dumps(job_for_host(plan, root(), litert_label), indent=1), encoding="utf-8")
     prompts = job_dir / "prompts"
     prompts.mkdir(parents=True, exist_ok=True)
     for row in plan.rows:
@@ -483,17 +493,18 @@ def wait_script(log_dir: str, skip: int) -> str:
 WAIT_LINES = ("WAITING", "LOG", "ALIVE", "WAITSTAT", "SESSIONEND", "JOBDONE")
 
 
-def wait_job(log_dir: str, stream=None, sleep=time.sleep, clock=time.monotonic) -> str:
+def wait_job(log_dir: str, stream=None, sleep=time.sleep, clock=time.monotonic, before: str = "",
+             limit: float = UNREACHABLE_LIMIT_SECONDS) -> str:
     """The job's job.done text, through one SSH session held open on the host until the job ends (WAIT_SCRIPT):
     job.log lines are echoed as they land. A session that ends first is opened again after WAIT_RECONNECT_SECONDS and
-    goes on from the next line; no line of WAIT_SCRIPT's for UNREACHABLE_LIMIT_SECONDS stops the wait (RuntimeError,
-    the job goes on on the host)."""
+    goes on from the next line; no line of WAIT_SCRIPT's for limit seconds stops the wait (RuntimeError,
+    the job goes on on the host). before: PowerShell each session runs first."""
     stream = stream or ssh_stream
     printed, last_seen, sessions = 0, clock(), 0
     while True:
         sessions += 1
         why, stat = "the session ended before job.done", ""
-        lines = stream(encoded(wait_script(log_dir, printed)))
+        lines = stream(encoded(before + wait_script(log_dir, printed)))
         try:
             for line in lines:
                 kind, _, text = line.partition(" ")
@@ -518,8 +529,8 @@ def wait_job(log_dir: str, stream=None, sleep=time.sleep, clock=time.monotonic) 
             close = getattr(lines, "close", None)
             if close:
                 close()
-        if clock() - last_seen > UNREACHABLE_LIMIT_SECONDS:
-            raise RuntimeError(f"host unreachable for {UNREACHABLE_LIMIT_SECONDS} s: {why}")
+        if clock() - last_seen > limit:
+            raise RuntimeError(f"host unreachable for {limit:.0f} s: {why}")
         print(f"  (the wait's SSH session {sessions} ended: {why[:300]}; the next one in {WAIT_RECONNECT_SECONDS} s, "
               f"from line {printed + 1} of job.log)", flush=True)
         sleep(WAIT_RECONNECT_SECONDS)
@@ -530,10 +541,8 @@ def dry_command(launch: dict) -> str:
     environment variable names shows as %USERPROFILE%\\...: a dry run asks the host for nothing."""
     engines = env("BENCH_WINDOWS_ROOT", "%USERPROFILE%\\bench") + "\\engines"
     models = env("BENCH_WINDOWS_MODEL_DIR", "%USERPROFILE%\\models")
-    if launch["tool"] == "litert":
-        tool_dir, exe = f"{engines}\\{env('BENCH_WINDOWS_LITERT_DIR', 'litert')}", rwm.LITERT_EXE
-    else:
-        tool_dir, exe = f"{engines}\\{launch['tool']}", launch.get("exe") or "llama-cli.exe"
+    tool_dir = f"{engines}\\{rwm.engine_folder(launch['tool'], env('BENCH_WINDOWS_LITERT_DIR', 'litert'))}"
+    exe = rwm.LITERT_EXE if launch["tool"].startswith("litert") else launch.get("exe") or "llama-cli.exe"
     words = []
     for arg in launch["args"]:
         word = arg.replace("{job}", "<job dir>").replace("{tool_dir}", tool_dir)
@@ -572,6 +581,9 @@ def run(plan: rwm.Plan, campaign_dir: pathlib.Path, args) -> int:
         return 2
     job_options()  # a bad value stops here, before anything reaches the host
     run_timeout()
+    if any(row.beside for row in plan.rows):
+        print("error: a beside= row runs in the PC's week (scripts/windows_week.py), which puts each release in a dir of its own")
+        return 1
     check_litert_build(plan, args.litert_label)
     job_remote = f"{root()}\\jobs\\{invocation}"
     logs_remote = f"{root()}\\logs\\{invocation}"

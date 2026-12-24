@@ -6,6 +6,7 @@ fault that one engine is asked about is asked of the other engine too.
 """
 import os
 import copy
+import hashlib
 import json
 import pathlib
 import sys
@@ -14,6 +15,7 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "android" / "bench"))
+import parsers  # noqa: E402
 import record_truth as truth  # noqa: E402
 
 PINS = json.loads((ROOT / "android/engine-pins.json").read_text())
@@ -108,6 +110,15 @@ class RecordTruth(unittest.TestCase):
         # the engine's log opened another file than the row names
         for made in (litert(), llama()):
             self.planted(made, "file-name", lambda r, log=made[1]: log.replace("Qwen3-0.6B", "Qwen3-1.7B"))
+
+    def test_a_windows_path_in_the_log(self):
+        # LiteRT-LM prints C:\\Users\\..., llama-bench's json doubles each backslash; the check runs on a Mac or on Linux
+        for (record, log), sep in ((litert(), "\\"), (llama(), "\\\\")):
+            for path in {a or b for a, b in truth.MODEL_IN_LOG.findall(log)}:
+                log = log.replace(path, sep.join(("C:", "Users", "USER", "models", path.rsplit("/", 1)[-1])))
+            self.assertIn("C:" + sep, log)
+            self.assertEqual(doubts(record, log), set(), record["runtime"])
+            self.planted((record, log), "file-name", lambda r, log=log: log.replace("Qwen3-0.6B", "Qwen3-1.7B"))
 
     def test_the_label_names_other_bits(self):
         self.planted(litert(), "file-label", lambda r: r["model"].update(quantization="INT8 (dynamic_wi8_afp32)"))
@@ -254,17 +265,85 @@ class RecordTruth(unittest.TestCase):
         for made in (litert(), llama()):
             self.planted(made, "reply-cut", lambda r: r["metrics"].update(generatedTokenCount=40) if "generatedTokenCount" in r["metrics"] else None,
                          reply=REPLY[:190])
-        self.planted(litert(), "reply-cut", lambda r: None, reply=REPLY[:190])      # 256 counted, 190 letters there
+        self.planted(litert(), "reply-count", lambda r: None, reply=REPLY[:190])      # 256 counted, 190 letters there
         # llama-cli prints the start of the prompt before the reply: that is no part of the reply's length
         self.planted(llama(), "reply-cut", lambda r: None, reply="[1] Lorem ipsum dolor sit amet. " * 30 + " ... (truncated)\n" + REPLY[:190])
         # a launch past its budget counted its hidden thinking: gen-budget reads that, the reply's length says nothing
         past, log = litert()
         past["metrics"].update(generatedTokenCount=849)
-        self.assertNotIn("reply-cut", asked(past, log, reply=REPLY[:595]))
+        self.assertFalse({"reply-cut", "reply-count"} & set(asked(past, log, reply=REPLY[:595])))
         # a model that ends its answer early has not been cut
         early, log = litert()
         early["metrics"]["generatedTokenCount"] = 40
         self.assertEqual(doubts(early, log, reply=REPLY[:112]), set())
+
+    def test_the_engine_says_that_a_reply_ended_by_itself(self):
+        """A short reply may end with anything. Where the engine says that the model ended it, it is whole; where it says that a limit did, a
+        sentence has to be through; where it says nothing, or the runner only counted its tokens, the last line has to look like an end."""
+        said, _ = llama()
+        said["conditions"]["engineCommand"] = "./llama-server -c 2048 --temp 0"
+        for end, looks in (("\n- Answers without a network", True), ("\n3. Costs nothing after the download", False), (" Have a good day \U0001F642", True),
+                           ("\n端末の中で動く", True), (" The sum is 42", False), ("\n```python\ntotal = 4", False), ("\nIt also works on", False)):
+            reply = REPLY[:112] + end
+            for stop, cut in (("stop", False), ("length", True), (None, not looks)):
+                metrics, text, flags = parsers.parse_llama_server(json.dumps({
+                    "choices": [{"finish_reason": stop, "message": {"content": reply}}],
+                    "timings": {"prompt_n": 1355, "predicted_n": 40, "prompt_per_second": 78.0, "predicted_per_second": 39.3, "prompt_ms": 17372.0}}))
+                self.assertEqual((metrics.get("stopReason"), text), (stop, reply))
+                for runtime in ("llama.cpp", "llama.cpp-gpu", "onnxruntime-genai-cpu"):
+                    with self.subTest(end=end, stop=stop, runtime=runtime):
+                        self.assertEqual(truth.reply_whole(truth.Run("r.json", dict(said, runtime=runtime, metrics=metrics), reply=reply)) != "", cut)
+            counted, log = litert()
+            counted["metrics"].update(generatedTokenCount=40, stopReason="stop")
+            self.assertEqual(doubts(counted, log, reply=reply), set() if looks else {"reply-cut"})
+        # the engine's word is about the end only: tokens that were counted and are not there stay a fault
+        said["metrics"].update(generatedTokenCount=200, stopReason="stop")
+        self.assertIn("200 tokens counted, but the reply has 112 letters", truth.reply_whole(truth.Run("r.json", said, reply=REPLY[:112])))
+
+    def of_each_engine(self, reply):
+        """The verdict on one reply of 38 tokens: llama.cpp says that the model ended it, LiteRT-LM and ExecuTorch say nothing."""
+        found = {}
+        for runtime, says in (("llama.cpp", {"stopReason": "stop"}), ("litert-lm-cpu", {}), ("executorch-xnnpack", {})):
+            record, _ = litert()
+            record.update(runtime=runtime)
+            record["metrics"] = {**record["metrics"], "generatedTokenCount": 38, **says}
+            found[runtime] = truth.reply_whole(truth.Run("r.json", record, reply=reply))
+        return found
+
+    def test_one_whole_reply_has_one_verdict_whichever_engine_wrote_it(self):
+        intro = "On-device AI helps in three ways, and none of them needs a server or an account:"
+        three = ("Privacy: the text stays on the phone", "Speed: no round trip to a server", "Offline use: it works without a network")
+        for lines in (*([f"{mark(n)}{line}" for n, line in enumerate(three, 1)] for mark in (
+                          lambda n: f"{n}. ", lambda n: f"{n}) ", lambda n: "- ", lambda n: "* ", lambda n: "\u2022 ", lambda n: "**Way** ")),
+                      ["- **Privacy.** The text stays on the phone.", "## What it needs"], ["1. Private", "2. Fast", "", "Good luck \U0001F642"], ["Ready \u2705"], ["Take care \u2764\ufe0f"],
+                      ["| Way | Server |", "|---|---|", "| Offline | none |"], ["```", "total = 4", "```"], ["It works."],
+                      ["端末の中で動く"], ["无需联网即可回答"], ["ทำงานได้โดยไม่ต้องใช้อินเทอร์เน็ต"], ["1. 端末の中で動く", "2. 通信が要らない"]):
+            with self.subTest(end=lines[-1]):
+                found = self.of_each_engine("\n".join([intro, *lines]))
+                self.assertEqual(set(found.values()), {""}, found)
+
+    def test_a_reply_that_breaks_off_is_a_doubt_where_the_engine_says_nothing(self):
+        intro = "On-device AI helps in three ways, and none of them needs a server or an account."
+        for lines in (["It also works on"], ["1. Privacy: the text stays on the phone.", "2. Speed: no round trip.", "3. Offline use: it works on"],
+                      ["- Privacy: the text stays on the phone. It also"], ["| Way | Server |", "|---|---|", "| Offline"], ["```python", "total = 4"], ["```python", "total = 4", "# and the rest"],
+                      ["1. 端末の中で動きます。", "2. 通信が要ら"], ["The sum is 42"], ["1. Private", "2. **Offl"], ["端末の中で動\ufffd"], ["Take care \U0001F468\u200d"]):
+            with self.subTest(end=lines[-1]):
+                found = self.of_each_engine("\n".join([intro, *lines]))
+                self.assertEqual({k: v[:29] for k, v in found.items()}, {"llama.cpp": "", **dict.fromkeys(("litert-lm-cpu", "executorch-xnnpack"), "the reply stops in the middle")})
+
+    def test_a_sample_that_is_the_whole_reply(self):
+        """Most runners keep the first 200 letters of a reply as outputSample, a Linux run keeps all of it. The checksum of the whole reply
+        tells the two apart: only a reply that is all there can be told from a cut one."""
+        whole = REPLY[:112] + "\nIt also works on"
+        for checksum_of, sample, said in ((whole, whole, "the reply stops in the middle"), (whole + " network.", whole, None), (None, whole, None)):
+            with self.subTest(checksum_of=checksum_of):
+                record, _ = llama()
+                record.update(device={"systemName": "Linux"}, platform="linux", outputSample=sample)
+                record["metrics"].update(generatedTokenCount=40, stopReason="length")
+                if checksum_of:
+                    record["conditions"]["textOutputSHA256"] = hashlib.sha256(checksum_of.encode()).hexdigest()
+                found = truth.reply_whole(truth.Run("", record, reply=sample))
+                self.assertIn(said, found) if said else self.assertIsNone(found)
 
     def test_a_reply_of_the_mac_or_the_iphone(self):
         """Their runners store the first 200 letters: a shorter reply is a whole one, and none at all cannot be read."""
@@ -333,7 +412,7 @@ class RecordTruth(unittest.TestCase):
         record, log = litert()
         sound, cut = ([truth.Run(f"{name}.json", record, log, reply=text, floor=1355)] for name, text in (("sound", REPLY), ("cut", REPLY[:190])))
         found, _ = truth.doubts({"one row": sound, "another": cut})
-        self.assertEqual([(rule, [run.path for run in runs]) for rule, _, runs in found], [("reply-cut", ["cut.json"])])
+        self.assertEqual([(rule, [run.path for run in runs]) for rule, _, runs in found], [("reply-count", ["cut.json"])])
 
 
 if __name__ == "__main__":

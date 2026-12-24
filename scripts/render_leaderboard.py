@@ -46,7 +46,8 @@ import statistics
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from bench_common import (COUNTED_PASSES, DEVICE_DISPLAY, LATER_GAIN, RISE_LIMIT, artifact_entry, atomic_write,  # noqa: E402
+import version_pins  # noqa: E402
+from bench_common import (COUNTED_PASSES, DEVICE_DISPLAY, LATER_GAIN, RISE_LIMIT, VERSION_NIGHT, artifact_entry, atomic_write, engine_of,  # noqa: E402
                           bandwidth_utilization, corrected_quant, drafter_of, file_is, fmt_bw, launch_rows, logical_model, other_pass,
                           KNOWN_WRONG, KNOWN_WRONG_HEAD, plain_arm)
 from regression_rule import SPREAD_FLAG as SPREAD_FLAG  # noqa: E402
@@ -123,9 +124,9 @@ LONG_CONTEXT_TOKENS = 3072
 LONG_CONTEXT_TASK_PREFIX = "long-context-"
 # cold-warm-split, the headline regime per platform (moved here from render_dashboard on
 # 2026-11-06, so that arm_row reads prefill and TTFT by it as the surfaces read decode):
-# the Apple harnesses have in-process warm runs, the Android and Windows CLIs compare fresh-process cold
+# the Apple harnesses and the Linux runner have in-process warm runs, the Android and Windows CLIs compare fresh-process cold
 # runs — the column header says which
-REGIME = {"ios": "warm", "mac": "warm", "android": "cold", "windows": "cold"}
+REGIME = {"ios": "warm", "mac": "warm", "android": "cold", "windows": "cold", "linux": "warm"}
 # cold-warm-split and same-state-rule, 2026-12-23: the platforms whose text-task launches may do the task several times in one
 # process and count a later pass (_later_pass_due). Windows: a launch of four passes or more, the middle of passes 2 to 4
 # (bench_common.launch_rows). Android: a launch whose records name the pass that counts, the second of two. The first pass stays
@@ -818,17 +819,12 @@ def _whys(found):
     return [why + (f" ({mine} / {others})" if mine and others and mine != others else "") for why, mine, others in found]
 
 
-def _engine(arm):
-    """The engine of an arm, whatever it runs on: "litert-lm" for litert-lm-gpu and litert-lm-cpu-xnnpack."""
-    return re.sub(r"(-(cpu|gpu|igpu|npu|ane|cuda|vulkan|webgpu|mlx|xnnpack|ynnpack))+$", "", plain_arm(arm.split(" ")[0]))
-
-
 def settled(plat, task, line):
     """line: {key: (arm, arm_row result)}, every number of one comparison -> the same, as its orders are read. A number whose
     reply repeats itself or is off the question is in none (unlike). Where several engines ran the model and the same reason
     stands beside every number, the model does it, so their order stands, and the rows say so."""
     told = {run_flags.reason_words(headline_reply(plat, task, a, "told")) for _, a in line.values()}
-    if len(told) != 1 or not told < set(run_flags.SAID.values()) or len({_engine(arm) for arm, _ in line.values()}) < 2:
+    if len(told) != 1 or not told < set(run_flags.SAID.values()) or len({engine_of(plain_arm(arm)) for arm, _ in line.values()}) < 2:
         return line     # "(2 of 4 runs)" is not every one
     return {key: (arm, dict(a, every_reply=True)) for key, (arm, a) in line.items()}
 
@@ -1086,7 +1082,8 @@ def beside_mark(plat, arm, a):
 
 # A program that we built ourselves where its maker has a package of his own. By the place of the number: the words beside it, and whether it has no
 # order for that: none where a trial showed the package ahead, whatever the model; where nobody has measured the package the order stays. The record
-# names the program by its sum (engineArtifact; windows/engine-pins.json), so a number of any other program has neither.
+# names the program by its sum (engineArtifact). A LiteRT-LM program for Windows that is not in this table is taken for a build of ours too, whichever
+# release it is, as long as windows/engine-pins.json does not name it as a part of the maker's own package ("litert-lm-package"): _WINDOWS_BUILD.
 _NOT_TRIED = "our own build; Google's Windows package has not been measured on this GPU yet"
 OUR_BUILDS_LACK = {
     # LiteRT-LM v0.21.0 for Windows, built with Microsoft's compiler and without the CPU library YNNPACK; the package is PyPI's litert-lm-api
@@ -1095,12 +1092,24 @@ OUR_BUILDS_LACK = {
         "CPU": ("Our own build. In a trial with two Qwen3 models, Google's package for Windows wrote its replies 1.6 to 3 times as fast, and with "
                 "Qwen3 0.6B it read a 1,024-token prompt 1.3 times as fast.", True),
         "GPU": (_NOT_TRIED, False), "integrated GPU": (_NOT_TRIED, False)}}
+_WINDOWS_BUILD = {
+    "CPU": ("Our own build. Google's package for Windows of this release has not been measured beside this build yet.", True),
+    "GPU": (_NOT_TRIED, False), "integrated GPU": (_NOT_TRIED, False)}
+
+
+@functools.cache
+def _windows_packages(path):
+    """The checksums that this engine-pins.json gives for LiteRT-LM's own packages for Windows: each wheel's and its library's."""
+    with open(path, encoding="utf-8") as fh:
+        return {e[key] for e in (json.load(fh).get("litert-lm-package") or {}).values() for key in ("sha256", "library_sha256") if e.get(key)}
 
 
 def _build_lacks(plat, arm, programs):
-    """(the words for the program behind a number at this place, has it no order for that?) of OUR_BUILDS_LACK, ("", False) = nothing."""
+    """(the words for the program behind a number at this place, has it no order for that?) of OUR_BUILDS_LACK, else of _WINDOWS_BUILD for a
+    LiteRT-LM program on Windows; ("", False) = nothing: another engine or machine, the maker's own package, no program on record."""
     where = place(plat, arm)
-    return next((OUR_BUILDS_LACK[s][where] for s in programs if where in OUR_BUILDS_LACK.get(s, ())), ("", False))
+    ours = [s for s in programs if s and plat == "windows" and arm.startswith("litert-lm") and s not in _windows_packages(os.path.join(ROOT, "windows", "engine-pins.json"))]
+    return next((said[where] for said in (*(OUR_BUILDS_LACK.get(s, {}) for s in programs), *(_WINDOWS_BUILD for _ in ours)) if where in said), ("", False))
 
 
 def _blocked(plat, task, one, other, metric):
@@ -1108,6 +1117,7 @@ def _blocked(plat, task, one, other, metric):
     a, b, where = one[1], other[1], [place(plat, x[0]) for x in (one, other)]
     out = [f"not computed at the same place ({where[0]} / {where[1]})"] if where[0] != where[1] else []
     out += _whys([*_apart(plat, task, one, other, metric), *_counts_missing(a, b), *_other_replies(task, a, b)])
+    out += [f"the reply fell in {x['reply_fell_n']} of {x['n']} runs of one side" for x in (a, b) if x["reply_fell_n"]]
     if not _on_phone_cpu(plat, one[0]) and where[0] == where[1]:    # there _phone_cpu_unlike asks for more
         heavy = {_heavy(plat, one), _heavy(plat, other)}
         if heavy != {False}:
@@ -1511,6 +1521,27 @@ def _release_numbers(version):
     return [int(n) for n in (m[1] or m[2]).split(".")] if m else None
 
 
+def newer_release(one, other):
+    """Is the release ONE newer than OTHER? No where either is not a release name, or one is a build number (b13368) and the other is not."""
+    a, b = _release_numbers(one), _release_numbers(other)
+    if not a or not b or (len(a) == 1) != (len(b) == 1):
+        return False
+    long = max(len(a), len(b))      # v0.21 is v0.21.0
+    return a + [0] * (long - len(a)) > b + [0] * (long - len(b))
+
+
+@functools.lru_cache(maxsize=None)
+def _pin(platform, runtime):
+    """The version that this tree pins for an engine on a platform, None without one (version_pins.registry_pin)."""
+    return version_pins.registry_pin(platform, runtime, *version_pins.on_disk(ROOT))[0]
+
+
+def newer_than_pin(r):
+    """Is a run (a row of device-runs.csv) of a newer release than the one pinned for its engine on its platform? The pin is the one in
+    this tree, not the one of the run's day: a pin that moves, or goes back, changes the answer for every run by itself."""
+    return newer_release(r.get("engine_version"), _pin(r.get("platform"), r.get("runtime")))
+
+
 # In the stamp of an MLX run of the Mac and iPhone programs with an option that is not the default: another prompt step
 # (--mlx-native-step), or the package's class for text (MLX_TEXT_CLASS).
 _MLX_TRIAL = re.compile(r"\+mlx-(?:default-step|step-\d+|text-class)")
@@ -1589,6 +1620,11 @@ def _same_engine_and_file(sess, other):
     return ran[0] == ran[1] and {r.get("device") for r in sess} == {r.get("device") for r in other} and (not all(sha) or sha[0] == sha[1])
 
 
+def _of_two_versions(sess):
+    """Is a sitting one of the nights that hold two versions of one runtime against each other (bench_common.VERSION_NIGHT)?"""
+    return bool(VERSION_NIGHT.search(sess[0]["campaign"] or ""))
+
+
 def latest_session(rows, include_cpu_capped=False):
     """Rows of the capture SESSION that stands behind one (device, runtime, model) cell: the newest full one (_is_full) among those
     with the newest one's engine version and model file, else the newest. So a shorter check run never replaces a full
@@ -1598,11 +1634,16 @@ def latest_session(rows, include_cpu_capped=False):
     those on one engine (prompt_clock.ONE_ENGINE): two ways never share a median. An MLX run with an option that is
     not the default (_mlx_trial) stands here only where the cell has no other. Nor do two ways of cutting a long prompt
     (_one_chunk).
+    A phone's night that measured two versions of one runtime (_of_two_versions) has no other runtime in it, and an order needs both
+    sides from one set of runs: the newest other sitting of the same version and file stays, as long as it has its passes.
     Cross-session pooling is invalid. A session is a
     campaign dir (one sitting), not a calendar date: two sittings on one day
     must not pool (2026-08-24, a fair-thermal morning + a nominal evening
     retake of MiniCPM produced a fictitious pooled warm median under the old
     date key). Date remains the key for legacy flat rows with no campaign.
+
+    A newer release than the pinned one (newer_than_pin) stands here only where ROWS hold no other, as those of its own line do: it
+    is measured beside the pin, or it was the pin and the pin went back, and its runs stay in the results.
 
     Engine first, then time: a regression pair re-measures the OLD engine
     after the new one (the v0.15.0 baseline rehearsal ran after the v0.16.0
@@ -1614,6 +1655,7 @@ def latest_session(rows, include_cpu_capped=False):
     a standing cell; its rows stay in the summary."""
     trial = min(map(_mlx_trial, rows))    # "" where a usual run stands beside a trial
     rows = [r for r in rows if _mlx_trial(r) == trial]
+    rows = [r for r in rows if not newer_than_pin(r)] or rows
     releases = {e: n for e in {r["engine_version"] for r in rows} if (n := _release_numbers(e))}
     if releases:
         newest = max(releases.values())
@@ -1625,8 +1667,21 @@ def latest_session(rows, include_cpu_capped=False):
     sittings = [_one_chunk([r for r in s if prompt_clock.ONE_ENGINE in (r.get("harness_stamp") or "")] or s) for s in sittings.values()]
     # launches that count a later pass never share a median with shorter ones (two jobs of one day on Windows, two forms on a phone)
     sittings = [[r for r in s if _later_pass_due([r])] or s for s in sittings]
+    # On a phone a first reply never replaces a later one of the same release: the anchor row of a list may make one reply a launch.
+    # The first set of runs of another release has its number, and headline_state says that it is a first pass.
+    due = [s for s in sittings if s[0].get("platform") == "android" and _later_pass_due(s)]
+    if due:
+        ran = {r["engine_version"] for s in due for r in s}
+
+        def reads_later(s):
+            return _reads_warm("android", s[0]["task"] or "", {"warm_n": sum(r["cold_run"] == "False" for r in s), "second_pass_due": _later_pass_due(s)})
+        sittings = [s for s in sittings if reads_later(s) or not releases and ran.isdisjoint(r["engine_version"] for r in s)]
     sittings.sort(key=lambda s: max(r["timestamp"] or "" for r in s), reverse=True)
     sess, older = sittings[0], sittings[1:]
+    if _of_two_versions(sess):
+        week = next((s for s in older if not _of_two_versions(s) and _same_engine_and_file(s, sess)), None)
+        if week and _is_full(week, lambda r: _counts(r, include_cpu_capped) and fnum(r.get("decode_tps"))):
+            sess = week
     if not _is_full(sess, lambda r: True):      # its passes were not all made: a check run
         later = _reads_later(sess, include_cpu_capped)      # first passes never stand in for later ones
         sess = next((s for s in older if _same_engine_and_file(s, sess)
@@ -1767,6 +1822,23 @@ def not_again(rows, a):
     from render_dashboard import left_out    # here: render_dashboard imports this module
     whys = {left_out(r) for r in rows if a["model_file"] in ("", r.get("model_file") or "")}
     return reason_text(whys.pop()) if len(whys) == 1 and all(whys) else ""
+
+
+# Launches of one session can read the same prompt at very different speeds, a short one on a phone above all: 34, 36 and 150
+# tok/s. The median is true and says nothing of it, and the spread mark is the reply speed's. Where the fastest run read the
+# prompt more than this many times as fast as the slowest, the prompt speed names both. Most sessions stay far below it: on the Mac and
+# the iPhones the fastest run of 19 in 20 is less than 1.3 times as fast as the slowest.
+PROMPT_APART = 1.8
+
+
+def prompt_apart(speeds):
+    """The slowest and the fastest of a session's prompt speeds in words, "" where they lie no further apart than PROMPT_APART."""
+    return f"{min(speeds):.1f} to {max(speeds):.1f}" if speeds and max(speeds) > PROMPT_APART * min(speeds) else ""
+
+
+def prompt_note(apart):
+    """Behind a prompt speed: how far its runs lie apart (arm_row "prefill_apart")."""
+    return f" (runs {apart})" if apart else ""
 
 
 def ttft_note(why):
@@ -2010,6 +2082,7 @@ def arm_row(rows, include_cpu_capped=False, later=False):
         "prefill": prompt,
         # of the same runs as prefill, as "spread" is of the warm decode
         "prefill_spread": ((max(prefill) - min(prefill)) / prompt * 100) if len(prefill) > 1 else 0.0,
+        "prefill_apart": prompt_apart(prefill),
         # what an order is read from (prompt_speed), how far it may truly be another, and what a reader is told about it
         "prefill_ordered": ordered["value"], "prompt_ends": ordered["ends"], "prompt_words": ordered["words"],
         "ttft": ttft_number,
@@ -2025,6 +2098,8 @@ def arm_row(rows, include_cpu_capped=False, later=False):
         "names_pass": any(r.get("counted_pass") or r.get("launch_pass") == "2-4" for r in sess),     # the form of 2026-12-23
         # {metric: %} by which a later pass was still faster than the counted ones; {} = steady, or no later pass was made
         "rising": rising,
+        # of the pool's runs, the ones whose reply fell (run_flags reply-fell-<percent>): they count, _blocked reads no order
+        "reply_fell_n": sum(any(f.startswith("reply-fell-") for f in run_flags.row_flags(r)) for r in meas),
         "mem": statistics.median(mem) if mem else None,
         "mem_peak": statistics.median(mem_peak) if mem_peak else None,
         "mem_peak_n": len(mem_peak),
@@ -2139,6 +2214,20 @@ def structural_exclusions():
                 out.setdefault(parts[0], set()).add(
                     (runtime, parts[2], parts[3], reason))
     return out
+
+
+def run_values(rows, regime):
+    """{decode_tps, prefill_tps, mem_peak_mb: [the number of every run that counts]} behind arm_row's medians for these rows, the
+    speeds of `regime`. arm_row is given each run alone, of a launch of several passes the row that stands for it (launch_rows), so no
+    second selection is written here."""
+    out = {"decode_tps": [], "prefill_tps": [], "mem_peak_mb": []}
+    for r in launch_rows(rows):
+        a = arm_row([r])
+        if r["cold_run"] == ("False" if regime == "warm" else "True"):
+            out["decode_tps"].append(a["warm" if regime == "warm" else "cold_median"])
+            out["prefill_tps"].append(a["prefill"])
+        out["mem_peak_mb"].append(a["mem_peak"])
+    return {metric: [v for v in values if v] for metric, values in out.items()}
 
 
 def beside_label(r, plat, beside):
@@ -2345,9 +2434,11 @@ def generate():
             continue
         latest_stamp = max(latest_stamp, (r["timestamp"] or "")[:10])
         plat = r.get("platform") or "?"
-        label = beside_label(r, plat, beside)
-        if label == r["runtime"] and is_beside_capture(plat, label, r["model_id"], r["task"], r.get("source")):
-            continue    # measured beside the pinned release by a line that is gone, or left out on this device
+        marked = is_beside_capture(plat, r["runtime"], r["model_id"], r["task"], r.get("source"))
+        # on the Mac the capture's name says it: the pin can move to a release that a beside= line still names
+        label = r["runtime"] if plat == "mac" and not marked else beside_label(r, plat, beside)
+        if label == r["runtime"] and (marked or newer_than_pin(r)):
+            continue    # measured beside the pinned release by a line that is gone, or left out on this device; or the pin went back
         tree.setdefault((plat, r["device"]), {}) \
             .setdefault(logical_model(r["model_id"]), {}) \
             .setdefault((label, r["model_id"]), []).append(r)
@@ -2468,7 +2559,7 @@ def generate():
                     bw = fmt_bw(bandwidth_utilization(headline, rt.split(" ")[0], mid, dev, plat, a["model_file"], a["date"], sha256=a["model_sha256"]))
                     lines.append(
                         f"| {with_place(plat, rt)} | `{mid}` | {a['quant']} | {a['engine']} | {warm_txt} | "
-                        f"{cold_txt} | {bw} | {fmt(a['prefill'])}{at.get('prefill_tps', '')} | "
+                        f"{cold_txt} | {bw} | {fmt(a['prefill'])}{prompt_note(a['prefill_apart'])}{at.get('prefill_tps', '')} | "
                         f"{fmt(a['ttft'])}{ttft_note(a['ttft_left_out'])}{at.get('ttft_ms', '')} | "
                         f"{fmt(a['mem'])} | {qtxt} | {a['date']}{note_beside(not_again(arms[rt, mid], a))}{left_out_note(a)} |")
                 lines.append("")

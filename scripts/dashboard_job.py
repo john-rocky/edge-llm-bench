@@ -142,6 +142,7 @@ import fcntl
 import functools
 import glob
 import hashlib
+import importlib
 import importlib.util
 import io
 import json
@@ -166,26 +167,33 @@ sys.path.append(os.path.join(ROOT, "android", "ddp"))
 import billing  # noqa: E402
 from render_dashboard import CSV_PLATFORM, REGIME, is_beside_capture, load_admission, load_cells  # noqa: E402
 import beside_guard  # noqa: E402
+import beside_turns  # noqa: E402
 import build_summary  # noqa: E402
 import run_flags  # noqa: E402
 import run_mac_matrix  # noqa: E402
 from bench_common import tilde  # noqa: E402
 import held_rows  # noqa: E402
+import list_copy  # noqa: E402
 import hold_eta  # noqa: E402
 import measured_files  # noqa: E402
 import not_run  # noqa: E402
 import dashboard_plan  # noqa: E402
 import regression_watch  # noqa: E402
+import side_by_side  # noqa: E402
 import adb_throttle  # noqa: E402
 import device_ids  # noqa: E402
 import phone_line  # noqa: E402
+import phone_host_gate  # noqa: E402
 import running_script  # noqa: E402
 import iphone_screen  # noqa: E402
 import iphone_store  # noqa: E402
+import night_plan as night_notes  # noqa: E402
+import flat_build  # noqa: E402
 from phone_host_gate import MIN_TRANSFER, RELEASE_BY, WAIT_TOOL, host_stage, light_step, window_open  # noqa: E402
 from phone_line import pid_alive, same_pid  # noqa: E402
-from validate_cells import MAC_BESIDE_RUNTIMES, canonical_cell_line, measured_mac_rows  # noqa: E402
+from validate_cells import MAC_BESIDE_PROGRAMS, MAC_BESIDE_RUNTIMES, canonical_cell_line, measured_mac_rows  # noqa: E402
 import gap_fill  # noqa: E402
+import repeat_moved  # noqa: E402
 import switches  # noqa: E402
 
 PY = sys.executable
@@ -198,6 +206,7 @@ NO_POST = False
 # a retake's profile (`./bench profile`, scripts/why_slow/): a control run, then the row with profiling
 PROFILE_TIMEOUT_S = 3600
 LOG_DIR = os.path.join(ROOT, "logs", "dashboard-job")
+OWN_LISTS = "own-lists.tsv"     # in LOG_DIR: campaign <TAB> its list, where the record does not name it as the schedule does (list_name)
 SUMMARY_CSV = os.path.join(ROOT, "results", "summary", "device-runs.csv")
 # a dashboard session's campaign (design §1): <date>-dashboard-v1-<device>[-<half>]-<plat>;
 # the admission probe is <date>-dashboard-v1-<device>-anchor-<plat> and is not a session
@@ -205,7 +214,8 @@ DASHBOARD_CAMPAIGN = "-dashboard-v1-"
 ANCHOR_CAMPAIGN_RE = r"-dashboard-v1-.*-anchor-"
 # bench --platform name -> cells-file platform token (= campaign dir suffix); a DDP lab unit runs the
 # android rows (bench matrix --ddp writes <campaign>-android)
-PLATFORM_TOKEN = {"mac": "mac", "iphone": "ios", "android": "android", "ddp": "android"}
+PLATFORM_TOKEN = {"mac": "mac", "iphone": "ios", "android": "android", "ddp": "android", "windows": "windows",
+                  "linux": "linux"}
 RUNS_OF_A_ROW = {"android": 3, "iphone": 4}     # a line without runs= (run_campaign.py, bench_matrix_iphone.sh)
 ANDROID_DEV_DIR = "/data/local/tmp/llmbench"
 ANDROID_LOCK_DIR = "/tmp"
@@ -1007,10 +1017,15 @@ def side_build_tools(cells_file, dev=None, beside=None):
 
 def nothing_left(cells_file, dev, wrong):
     """Whether the file does not run without the tools of `wrong` ({tool: words}): its anchor row launches one, or every
-    other row does. A newer release's rows (beside=) keep no file going: they say something beside the pinned ones only."""
+    other row does. A newer release's rows (beside=) keep no file going: they say something beside the pinned ones only.
+    A program of the phone's own folder among them stops the file whole: the anchors measured with it may run it (flat_missing).
+    A row that only came along with one that is due (side_by_side.along) keeps none going either."""
     rows = phone_tools(cells_file, dev) if wrong else []
-    return bool(wrong) and (any(tool in wrong for c, tool in rows if c["anchor"])
-                            or all(tool in wrong for c, tool in rows if not c["anchor"] and not c["opts"].get("beside")))
+    came = side_by_side.along(os.path.join(ROOT, cells_file)) if wrong else {}
+    return bool(wrong) and (any(os.path.dirname(tool) == ANDROID_DEV_DIR for tool in wrong)
+                            or any(tool in wrong for c, tool in rows if c["anchor"])
+                            or all(tool in wrong for c, tool in rows if not c["anchor"] and not c["opts"].get("beside")
+                                   and c["line"] not in came))
 
 
 def rows_without_tool(cells_file, dev, wrong):
@@ -1102,6 +1117,12 @@ def tool_build(tool):
 def note_builds(info, missing, dev):
     """Keep android_side_builds_missing's answer for this sitting in `info`, in builds_apart's two parts."""
     info["side_build_missing"], info["beside_missing"] = builds_apart(missing, dev)
+
+
+def own_build_words(tools):
+    """What is wrong with the builds in the phone's own folder, of one cells file's entry (flat_missing), or ""."""
+    said = ", ".join(why for tool, why in (tools or {}).items() if os.path.dirname(tool) == ANDROID_DEV_DIR)
+    return f"the phone's own build is not the pinned one ({said})" if said else ""
 
 
 def preflight_android(dev, dry, cells_files=()):
@@ -1643,9 +1664,9 @@ PREFLIGHT = {"android": preflight_android, "iphone": preflight_iphone, "mac": pr
 
 
 # a part's tag names its campaigns (<date>-dashboard-v1-<key>-<tag>-<plat>): these would read as an anchor
-# probe, a retake, a stopped sitting's quarantine or a lab unit's dir to the job and the session checker
+# probe, a retake, a repeat, a stopped sitting's quarantine or a lab unit's dir to the job and the session checker
 PART_TAG_RE = re.compile(r"^[a-z][a-z0-9]{0,7}$")
-PART_TAG_RESERVED = ("anchor", "retake", "stopped", "ddp")
+PART_TAG_RESERVED = ("anchor", "retake", "repeat", "stopped", "ddp")
 
 
 def device_parts(dev):
@@ -1663,7 +1684,7 @@ def plan_entry(dev, cells_file):
     key = cells_key(cells_file)
     # Generated files record the override so a later rerun or retake of them
     # can resolve its rows even though they are not listed in the schedule.
-    if os.path.basename(key).startswith(("rerun-", "retake-")):
+    if os.path.basename(key).startswith(("rerun-", "retake-", "repeat-")):
         try:
             with open(os.path.join(ROOT, cells_file), encoding="utf-8") as fh:
                 for line in fh:
@@ -1784,6 +1805,105 @@ FIRING_LABEL = "com.edge-llm-bench.dashboard-v1"
 # the devices a slot's "only" may name: the phones. The Mac's week goes through this machine's timing queue (one
 # sitting at a time, queue_sittings), which only the shared firing asks; a lab unit runs after the shared firing.
 FIRING_PLATFORMS = ("android", "iphone")
+# a machine of its own that this host reaches over the network, by its platform: the module whose
+# firing(schedule, key, dev, args) -> exit code runs its week. Such a machine is measured by its own firing on the
+# weekdays its slots name ("only" and "weekday"), never by the shared firing.
+HOST_RUNNERS = {"windows": "windows_week", "linux": "linux_week"}
+WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")   # as datetime counts them, Monday first
+
+
+def host_runner(platform):
+    """The module that runs the week of a machine of this platform (HOST_RUNNERS); it uses this very module, whose name is
+    __main__ when the job runs as a script."""
+    sys.modules.setdefault("dashboard_job", sys.modules[__name__])
+    return importlib.import_module(HOST_RUNNERS[platform])
+
+
+LEFTOVER_WAIT_S = 60          # the shared firing waits so long for the machines' modules, all together
+LEFTOVER_END_S = 3 * 3600     # and one that never ends is over then: longer than a week's summary and post may take
+LEFTOVER_LOADED = "its code is read; it closes what is left"   # the module's process says so before it begins
+
+
+def load_late_imports():
+    """Import what the loaded modules of this checkout import inside their functions only."""
+    here, seen = ROOT + os.sep, set()
+    while late := {n: m.__file__ for n, m in list(sys.modules.items())
+                   if n not in seen and str(getattr(m, "__file__", None) or "").startswith(here)}:
+        seen |= late.keys()
+        for path in late.values():
+            for node in ast.walk(ast.parse(Path(path).read_text(encoding="utf-8"))):
+                names = ([a.name for a in node.names] if isinstance(node, ast.Import) else
+                         [node.module, *(f"{node.module}.{a.name}" for a in node.names)]
+                         if isinstance(node, ast.ImportFrom) and node.module and not node.level else [])
+                for name in names:
+                    try:
+                        spec = None if name in sys.modules else importlib.util.find_spec(name)
+                        if spec and str(spec.origin or "").startswith(here):
+                            importlib.import_module(name)
+                    except ImportError:     # a name in a module, or a module of another machine's
+                        pass
+
+
+def leftover(platform, schedule, args):
+    """The process leftovers() starts: this platform's module closes what its last firing left. It may outlive its firing, and
+    it is no sitting (its argument --leftover says so): a post may move the checkout meanwhile. So all code is read before
+    the module begins, the program that waits for this host from a copy, and what it commits goes through dashboard_post.py."""
+    signal.alarm(LEFTOVER_END_S)
+    module = host_runner(platform)
+    load_late_imports()
+    with tempfile.TemporaryDirectory(prefix="leftover-") as own:
+        phone_host_gate.HELPER = shutil.copy2(phone_host_gate.__file__, own)
+        print(LEFTOVER_LOADED, flush=True)
+        module.leftover(schedule, args)
+
+
+def leftovers(schedule, argv, *, wait=LEFTOVER_WAIT_S, command=(PY, os.path.abspath(__file__))):
+    """The shared nightly firing lets each machine of its own close what a firing of it left. Its module works in a process
+    of its own (this command line with --leftover PLATFORM): one that lacks the function, throws or is at it longer than
+    `wait` seconds costs one ledger line and nothing of this firing. A slow one is not ended, for it may be in the middle
+    of a commit: it goes on by itself, also when this firing is over. One that is still reading its code has begun nothing
+    and is ended. BENCH_JOB_ENDED names the file in which this firing itself tells ./bench how it ended: not theirs."""
+    env = {name: value for name, value in os.environ.items() if name != "BENCH_JOB_ENDED"}
+    keys, running, began = {}, {}, time.monotonic()
+    for key, dev in (schedule.get("devices") or {}).items():
+        if dev.get("platform") in HOST_RUNNERS:
+            keys.setdefault(dev["platform"], []).append(key)
+
+    def line(platform, code, words):
+        log(f"{', '.join(keys[platform])}: {words}")
+        ledger({"started": started, "ended": time.strftime("%F %T"), "device": ", ".join(keys[platform]), "campaign": "",
+                "verdict": VERDICT_NAME[code], "reason": f"what its last firing left: {words}", "exit": code,
+                "minutes": round((time.monotonic() - began) / 60, 1), "attempt": 1})
+    started = time.strftime("%F %T")
+    for platform in sorted(keys):
+        said = os.path.join(LOG_DIR, f"{started[:10]}-leftover-{platform}.log")
+        try:
+            os.makedirs(LOG_DIR, exist_ok=True)
+            with open(said, "a") as out:
+                running[platform] = said, out.tell(), subprocess.Popen(
+                    [*command, *argv, "--leftover", platform], stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT,
+                    start_new_session=True, env=env)
+        except OSError as e:
+            line(platform, EXIT_CONFIG, f"its module did not start: {one_line(e, 200)}")
+    for platform, (said, start, child) in running.items():
+        try:
+            code = child.wait(max(0, wait - (time.monotonic() - began)))
+        except subprocess.TimeoutExpired:
+            code = None
+        with open(said, "rb") as out:
+            out.seek(start)
+            words = [ln for ln in out.read().decode(errors="replace").splitlines() if ln.strip()] or ["no word"]
+        if code is None and LEFTOVER_LOADED in words:
+            line(platform, EXIT_TIMEOUT, f"its module is at it longer than {wait} s and goes on by itself (pid {child.pid}); "
+                                         "this firing does not wait")
+        elif code is None:
+            child.kill()
+            child.wait()
+            line(platform, EXIT_TIMEOUT, f"its code was not read within {wait} s: it is ended and had begun nothing; the next "
+                                         "shared firing tries again")
+        elif code:
+            words = words[-1]
+            line(platform, EXIT_CONFIG, f"its module ended with exit {code}: {one_line(words, 200)}")
 
 
 def firing_label(only=None):
@@ -1792,8 +1912,9 @@ def firing_label(only=None):
 
 def check_slots(schedule):
     """ValueError unless every slot is {"at": "HH:MM", "device": "auto"} or, a phone's own firing, the same with
-    "only": <key> of a phone (platform android or iphone, not `auto`: false); no slot twice; and with an own
-    firing, a shared slot too (the Mac's week, the lab units and a phone whose own firing is not loaded go there)."""
+    "only": <key> of a phone (platform android or iphone, not `auto`: false), or, a machine of its own (HOST_RUNNERS),
+    the same with "only": <its key> and "weekday": one of WEEKDAYS; no slot twice; and with an own firing, a shared
+    slot too (the Mac's week, the lab units and a phone whose own firing is not loaded go there)."""
     devices = schedule.get("devices") or {}
     slots = schedule.get("slots")
     if slots is None:
@@ -1813,21 +1934,46 @@ def check_slots(schedule):
             dev = devices.get(only) if isinstance(only, str) else None
             if dev is None:
                 raise ValueError(f"slots[{i}].only: {only!r} is no device key of the schedule")
-            if dev.get("platform") not in FIRING_PLATFORMS:
+            if dev.get("platform") not in FIRING_PLATFORMS + tuple(HOST_RUNNERS):
                 raise ValueError(f"slots[{i}].only: {only} is not a phone (platform {dev.get('platform')}): the Mac's "
                                  "week goes through the timing queue the shared firing asks, a lab unit runs after it")
             if dev.get("auto") is False:
                 raise ValueError(f"slots[{i}].only: {only} says auto: false (by hand only)")
-        if (at, only) in seen:
-            raise ValueError(f"slots[{i}]: {at} {'for ' + only if only else 'shared'} twice")
-        seen.add((at, only))
-    if seen and all(only is not None for _, only in seen):
+        day, weekly = slot.get("weekday"), bool(only) and devices[only].get("platform") in HOST_RUNNERS
+        if weekly and day not in WEEKDAYS:
+            raise ValueError(f"slots[{i}].weekday: {only} is measured once a week, on one of {', '.join(WEEKDAYS)} "
+                             f"(got {day!r})")
+        if day is not None and not weekly:
+            raise ValueError(f"slots[{i}].weekday: only a machine of its own ({', '.join(HOST_RUNNERS)}) has a weekday; "
+                             "every other firing is nightly")
+        if (at, only, day) in seen:
+            raise ValueError(f"slots[{i}]: {day + ' ' if day else ''}{at} {'for ' + only if only else 'shared'} twice")
+        seen.add((at, only, day))
+    if seen and all(only is not None for _, only, _ in seen):
         raise ValueError("slots: own firings and no shared slot: the Mac's week, the lab units and a phone whose own "
                          "firing is not loaded have no firing")
+    for key, dev in devices.items():
+        for hours in dev.get("clear_hours") or []:
+            times = [hours.get("from"), hours.get("until")] if isinstance(hours, dict) else []
+            if not (times and all(isinstance(t, str) and re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", t) for t in times) and times[0] < times[1]
+                    and set(hours) <= {"from", "until", "weekday", "unfinished", "release_morning"}
+                    and (hours.get("weekday") in WEEKDAYS) != (hours.get("release_morning") is True)):
+                raise ValueError(f"devices.{key}.clear_hours: from and until as HH:MM on one day, with a weekday or with "
+                                 f"\"release_morning\": true (got {hours!r})")
+        mornings = dev.get("release_mornings")
+        models = mornings.get("models", ["one"]) if isinstance(mornings, dict) else None
+        if mornings is not None and not (
+                isinstance(mornings, dict) and isinstance(mornings.get("on"), bool) and isinstance(mornings.get("wait_minutes", 0), int)
+                and isinstance(models, list) and models and all(isinstance(m, str) and m for m in models)
+                and ("models" not in mornings or dev.get("platform") == "windows")
+                and dev.get("platform") in HOST_RUNNERS and slot_times(schedule, key)):
+            raise ValueError(f"devices.{key}.release_mornings: {{\"on\": true or false}}, for a machine of its own "
+                             f"({', '.join(HOST_RUNNERS)}) that has a weekday slot; \"models\": a list of names, for windows "
+                             f"(got {mornings!r})")
 
 
 # what schedule.json for_now may say of a phone
-FOR_NOW_KEYS = ("set", "first", "rests", "again")
+FOR_NOW_KEYS = ("week", "set", "first", "rests", "again")
 
 
 def for_now_moment(text):
@@ -1844,6 +1990,20 @@ def tagged_lists(dev):
     """{tag: entry} of a phone's standing lists: its set's storage halves, then its extra files."""
     extras = {e["cells"]: e for e in dev.get("extra_cells") or []}
     return {run_tag(e["cells"], extras): e for e in (dev.get("split") or []) + list(extras.values())}
+
+
+def week_before(dev, change):
+    """The phone's entry as the change of for_now finds it: with the lists of its "week" where it has one, else as it stands. A
+    standing week written ahead, which begins when the change ends, leaves the lists it takes away there: the halves of the set
+    (`split`), the extra files that run after those of every week (`extra_cells`), and the `timeout_hours` the halves share."""
+    week = change.get("week")
+    if week is None:
+        return dev
+    extras = dev.get("extra_cells") or []
+    n = sum(bool(e.get("every_week")) for e in extras)
+    return dict({k: v for k, v in dev.items() if k != "in_parts"}, split=week["split"],
+                timeout_hours=week.get("timeout_hours", dev.get("timeout_hours", 6)),
+                extra_cells=[*extras[:n], *(week.get("extra_cells") or []), *extras[n:]])
 
 
 def for_now_waits(entry):
@@ -1865,8 +2025,8 @@ def for_now_rests(change):
 
 def check_for_now(schedule):
     """ValueError unless schedule.json `for_now`, where there is one, is {"until": "YYYY-MM-DDTHH:MM" (local), "devices":
-    {<Android key>: {"set": [tags], "first": [tag or entry, ...], "rests": {tag: why}, "again": {tag: moment}}}} with nothing else
-    but `_` notes.
+    {<Android key>: {"set": [tags], "first": [tag or entry, ...], "rests": {tag: why}, "again": {tag: moment}, "week": {"split":
+    [entries], "extra_cells": [entries], "timeout_hours": hours}}}} with nothing else but `_` notes. The standing lists are those of `week` where it is there.
     A tag is that of a standing list; an entry is a list of its own, with a cells file that is there, a tag no standing
     list has and its hours. One with `waits_for` is not there yet (for_now_waits), and its `instead_of` lists run."""
     block = schedule.get("for_now")
@@ -1889,6 +2049,15 @@ def check_for_now(schedule):
              f"devices.{key}: no Android phone of the schedule with a set in one piece")
         need(isinstance(change, dict) and all(k in FOR_NOW_KEYS or k.startswith("_") for k in change),
              f"devices.{key}: an object of {', '.join(FOR_NOW_KEYS)} (got {change!r:.120})")
+        if "week" in change:
+            week = change["week"]
+            own = [e for k in ("split", "extra_cells") for e in week.get(k) or []] if isinstance(week, dict) else []
+            need(own and week.get("split") and set(week) <= {"split", "extra_cells", "timeout_hours"} and all(
+                isinstance(e, dict) and os.path.exists(os.path.join(ROOT, str(e.get("cells")))) for e in own)
+                 and isinstance(week.get("timeout_hours", 1), (int, float)) and week.get("timeout_hours", 1) > 0,
+                 f"devices.{key}.week: split and extra_cells, lists of entries with a cells file that is here, one half at least, "
+                 "and timeout_hours; nothing else")
+            dev = week_before(dev, change)
         standing, halves = tagged_lists(dev), [run_tag(e["cells"], {}) for e in dev.get("split") or []]
         first, keep, rests = change.get("first", []), change.get("set", halves), change.get("rests", {})
         need(isinstance(first, list) and isinstance(keep, list) and isinstance(rests, dict),
@@ -1917,7 +2086,8 @@ def check_for_now(schedule):
             named.append(tag)
         twice = sorted({t for t in named if named.count(t) > 1})
         need(not twice, f"devices.{key}.first: twice: {', '.join(twice)}")
-        resting = for_now_rests(change)
+        # a waiting entry too: the day its rows name the build, the lists of its instead_of rest
+        resting = for_now_rests(dict(change, first=[{k: v for k, v in e.items() if k != "waits_for"} if isinstance(e, dict) else e for e in first]))
         wrong = sorted(str(t) for t in resting if t not in standing or t in keep or t in named)
         need(not wrong and all(isinstance(w, str) and w for w in resting.values()),
              f"devices.{key}: only a standing list outside the set and not in first can rest, each with a word why "
@@ -1976,7 +2146,7 @@ def standing_or_changed(schedule, begins):
     out["devices"] = dict(schedule["devices"])
     until = f"{for_now_until(block):%m-%d %H:%M}"
     for key, change in block["devices"].items():
-        dev = dict(out["devices"][key])
+        dev = dict(week_before(out["devices"][key], change))
         standing, resting = tagged_lists(dev), for_now_rests(change)
         halves = [run_tag(e["cells"], {}) for e in dev.get("split") or []]
         keep = change.get("set", halves)
@@ -2005,7 +2175,9 @@ def standing_or_changed(schedule, begins):
 
 
 def beside_tags(cells, key):
-    """The newer releases that a cells file has lines of for the phone `key` (beside=)."""
+    """The newer releases that a cells file has lines of for the phone `key` (beside=); none in a list of one version (one_version)."""
+    if one_version(cells):
+        return set()
     return {c["opts"]["beside"] for c in load_cells(os.path.join(ROOT, cells))
             if c["opts"].get("beside") and c["platform"] == "android" and not c["exclude"] and key not in c["exclude_on"]}
 
@@ -2016,17 +2188,23 @@ def beside_measured(rel_path):
     return {m.group(1) for m in (re.search(r"__beside([^_]+)_", os.path.basename(n)) for n in names) if m}
 
 
+def beside_gave_way(rel_path):
+    """The newer releases whose lines the week's turns left out of a campaign (beside_rotation)."""
+    left_out = filter(None, map(beside_guard.read_line, (read_session_json(rel_path) or {}).get("skipped") or ()))
+    return {said["beside"] for said in left_out if said["cause"] in (beside_guard.NO_TURN, beside_guard.NO_WEEK)}
+
+
 def runs_again(dev, sessions, session_cells, monday):
     """The lists of `again` (schedule.json for_now) that have lines of a newer release no session of this week has captures
     of, and that have had no session since the moment written there, however many before it: they are left once more. The
     only session of the week may be a later one: if it gave no captures of the release, the list is left once more too. A
     release that never gives any takes one night more from the week, not every one. A list without such lines is done with
-    its session, as ever."""
+    its session, as ever, and so is one whose lines the week's turns left out: it ran without them so that every list has its night."""
     out = set()
     for cells, (key, since) in (dev.get("again") or {}).items():
         made = [(t, camp) for t, camp in sessions if t >= monday and session_cells.get(camp) == cells]
         if made and (len(made) == 1 or all(t < since.astimezone() for t, _ in made)) and (
-                beside_tags(cells, key) - set().union(*(beside_measured(camp) for _, camp in made))):
+                beside_tags(cells, key) - set().union(*(beside_measured(camp) | beside_gave_way(camp) for _, camp in made))):
             out.add(cells)
     return out
 
@@ -2048,9 +2226,65 @@ def later_words(schedule, key, now=None):
             else "not this week")
 
 
+def split_time(text):
+    """A firing time of slot_times -> (weekday as datetime counts it or None, hour, minute)."""
+    day, _, at = text.rpartition(" ")
+    return WEEKDAYS.index(day) if day else None, int(at[:2]), int(at[3:])
+
+
 def slot_times(schedule, only=None):
-    """The daily local times ("HH:MM", sorted) of the firing whose slots name `only` (None: the shared firing)."""
-    return sorted({s["at"] for s in schedule.get("slots") or [] if s.get("only") == only})
+    """The local times, in order, of the firing whose slots name `only` (None: the shared firing): "HH:MM" for a
+    nightly one, "tue HH:MM" for a slot with a weekday."""
+    return sorted({f"{s['weekday']} {s['at']}" if s.get("weekday") else s["at"]
+                   for s in schedule.get("slots") or [] if s.get("only") == only},
+                  key=lambda t: (split_time(t)[0] or 0, *split_time(t)[1:]))
+
+
+def release_mornings(schedule, key):
+    """The local times of a machine's release mornings (docs/dashboard-recurring-job-v1.md section 23), as slot_times has them:
+    each weekday without a slot of the machine, at the hour of its first slot. [] while its release_mornings.on is false."""
+    slots = slot_times(schedule, key)
+    if not ((schedule["devices"].get(key) or {}).get("release_mornings") or {}).get("on"):
+        return []
+    return [f"{day} {slots[0][4:]}" for day in WEEKDAYS if day not in {t[:3] for t in slots}]
+
+
+def release_mornings_off(schedule):
+    """{device key: what is missing} for each Windows machine whose release mornings are on and lack something outside the repo: the
+    file windows_host names, the machine's entry in it, or a command of the timetable (the head of scripts/windows_week.py).
+    Without "booked" no such morning begins; without "book" nobody else reads that its hours are taken. {} when all is there.
+    It looks and starts nothing."""
+    out = {}
+    for key, dev in schedule["devices"].items():
+        if dev.get("platform") != "windows" or not release_mornings(schedule, key):
+            continue
+        path = local_path("windows_host")
+        if not path:
+            out[key] = f"{LOCAL_PATHS} names no file under windows_host"
+            continue
+        try:
+            with open(path, encoding="utf-8") as fh:
+                facts = json.load(fh)
+        except (OSError, ValueError):
+            out[key] = f"{path}, which {LOCAL_PATHS} names under windows_host, cannot be read"
+            continue
+        facts = facts.get(key) if isinstance(facts, dict) else None
+        if not isinstance(facts, dict):
+            out[key] = f"{path} has no entry {key}"
+            continue
+        lacks = []
+        for name in ("booked", "book"):
+            words = facts.get(name)
+            if not isinstance(words, list) or not words or not all(isinstance(w, str) for w in words):
+                lacks.append(f'no command "{name}" (a list of words)')
+                continue
+            program, *more = map(os.path.expanduser, words)
+            if not shutil.which(program):
+                lacks.append(f'the program of "{name}" is not there or cannot be started: {program}')
+            lacks += [f'a file of the command "{name}" is not there: {w}' for w in more if os.path.isabs(w) and not os.path.exists(w)]
+        if lacks:
+            out[key] = f"{path}, entry {key}: " + "; ".join(lacks)
+    return out
 
 
 def launchd_loaded(label):
@@ -2078,14 +2312,16 @@ def own_firings(schedule, loaded=None):
 
 
 def next_firing(times, now):
-    """The first of the daily local times ("HH:MM") after `now` (aware: the firing at this minute is not next), or
-    None with no times."""
+    """The first of the local times (slot_times: "HH:MM" every day, "tue HH:MM" every week) after `now` (aware: the
+    firing at this minute is not next), or None with no times."""
     best = None
     for t in times:
-        h, m = (int(x) for x in t.split(":"))
+        day, h, m = split_time(t)
         at = now.replace(hour=h, minute=m, second=0, microsecond=0)
+        if day is not None:
+            at += datetime.timedelta(days=(day - now.weekday()) % 7)
         if at <= now:
-            at += datetime.timedelta(days=1)
+            at += datetime.timedelta(days=1 if day is None else 7)
         if best is None or at < best:
             best = at
     return best
@@ -2109,6 +2345,37 @@ def night_began(schedule, args):
         os.replace(f"{path}.{os.getpid()}", path)
     except Exception as e:  # noqa: BLE001
         log(f"the night's start is not noted ({type(e).__name__}: {e})")
+
+
+STARTED_BY = "started-by.tsv"       # in LOG_DIR: who started the firings and the ledger's lines (scripts/run_lines.py reads it)
+BY_ENV = "BENCH_JOB_BY"             # this process's word for it; what it starts inherits it, and so does a module loaded a second time
+BY_TIMER, BY_PERSON = "schedule", "person"
+BEGAN_ENV = "BENCH_JOB_BEGAN"       # when a firing began that started itself anew on origin/main (begin_on_main)
+ON_TIME = datetime.timedelta(minutes=10)        # launchd starts a firing at its time; one that begins later was started again
+NOTED = []                          # the firing this process has noted: its end is noted too
+
+
+def started_by(schedule, args):
+    """"schedule" only where this process can tell: launchd started it under a firing's label at one of the firing's times, or
+    such a firing put it into the timing queue (--from-firing). Everything else is a person."""
+    if args.from_firing:
+        return BY_TIMER
+    began = os.environ.get(BEGAN_ENV)
+    at = (datetime.datetime.strptime(began, "%Y-%m-%d %H:%M:%S") if began else args.started_at).astimezone()
+    due = next_firing(slot_times(schedule, args.only) + (release_mornings(schedule, args.only) if args.only else []),
+                      at - ON_TIME) if args.device == "auto" else None
+    timer = os.environ.get("XPC_SERVICE_NAME", "").startswith(firing_label(args.only))
+    return BY_TIMER if timer and due and due <= at else BY_PERSON
+
+
+def note_start(what, device, at=None):
+    """One line of STARTED_BY: a firing's begin and end, a ledger line. Not written: a line in the log, and nothing else changes."""
+    try:
+        os.makedirs(LOG_DIR, exist_ok=True)
+        with open(os.path.join(LOG_DIR, STARTED_BY), "a") as fh:
+            fh.write(f"{at or time.strftime('%F %T')}\t{what}\t{device}\t{os.environ.get(BY_ENV, BY_PERSON)}\n")
+    except OSError as e:
+        log(f"who started this is not noted ({type(e).__name__}: {e})")
 
 
 # a start this long before a firing time counts for that firing (one by hand); launchd itself starts none early
@@ -2135,6 +2402,11 @@ def firing_note(schedule, key, dev, own, now, only=None):
     if dev.get("auto") is False:
         return ""
     info = (own or {}).get(key)
+    if dev.get("platform") in HOST_RUNNERS:
+        nxt = next_firing(slot_times(schedule, key), now)
+        off = f"; {info['label']} is not loaded in launchd, so nothing takes it" if info and not info["loaded"] else ""
+        return (f"[own firing {', '.join(slot_times(schedule, key))}: next {nxt:%F %H:%M}{off}] " if nxt else
+                "[no slot of its own: by hand only] ")
     if only is not None or (info and info["loaded"]):
         times = slot_times(schedule, key)
         nxt = next_firing(times, now)
@@ -2181,9 +2453,10 @@ def is_rerun_file(cells_file):
     return bool(cells_file) and os.path.basename(cells_file).startswith("rerun-")
 
 
-def rerun_rows_text(schedule, dev, rows):
+def rerun_rows_text(schedule, dev, rows, notes=()):
     """The cells file of a sitting's rerun run (RERUN_TAG): the set's session anchor row (each half's first row:
-    the session re-judges its own anchor records, §4), then each carried row byte for byte, once, in order."""
+    the session re-judges its own anchor records, §4), then each carried row byte for byte, once, in order. `notes`: the
+    comment lines of the rows that are measured together (side_by_side.notes)."""
     token = PLATFORM_TOKEN[dev["platform"]]
     with open(os.path.join(ROOT, schedule["cells"]), encoding="utf-8") as fh:
         whole = [ln.split("#", 1)[0].strip() for ln in fh]
@@ -2196,7 +2469,7 @@ def rerun_rows_text(schedule, dev, rows):
             "section 11); not a committed matrix",
             f"# the session anchor row of {schedule['cells']}, then each row the week's runs so far left open "
             "(a gate re-run release_by deferred, a row without a number), byte for byte"]
-    return "\n".join(head + [anchor] + body) + "\n"
+    return "\n".join([*head, *notes, anchor, *body]) + "\n"
 
 
 def rerun_cells_path(key, date, catalog=None, once=False):
@@ -2207,15 +2480,21 @@ def rerun_cells_path(key, date, catalog=None, once=False):
     return path if rel.startswith("..") else rel
 
 
-def write_rerun_cells(schedule, key, dev, rows, date, catalog=None, once=False):
+def write_rerun_cells(schedule, key, dev, rows, date, catalog=None, once=False, notes=()):
     """Write the cells file of a rerun run -> rerun_cells_path."""
     os.makedirs(LOG_DIR, exist_ok=True)
     path = rerun_cells_path(key, date, catalog, once)
     with open(os.path.join(ROOT, path), "w") as fh:
-        fh.write(rerun_rows_text(schedule, dev, rows))
+        fh.write(rerun_rows_text(schedule, dev, rows, notes))
         if catalog:
             fh.write(EXTRA_CATALOG_HEADER + json.dumps(catalog) + "\n")
     return path
+
+
+def came_along(cells_file):
+    """The rows of a list that are not due themselves: they are measured with one that is, because the two are compared
+    (scripts/side_by_side.py)."""
+    return [side_by_side.plain(r) for r in side_by_side.along(os.path.join(ROOT, cells_file)).values()]
 
 
 def rerun_floor(dev, rows):
@@ -2249,7 +2528,10 @@ def parts_problem(schedule, dev):
     once. Rows compare as written, comments, blank lines and context-was= aside (the set's alone: what a table shows,
     render_dashboard.context_of). A row added to the set and to no part would never run in the weekly job:
     scripts/dashboard_job_selftest.py holds schedule.json to this. A row that exclude-on=
-    keeps off this device need not be in a part: a part with no other row would measure its anchor alone."""
+    keeps off this device need not be in a part: a part with no other row would measure its anchor alone.
+    A machine of its own (HOST_RUNNERS) has lists of its own instead: each has rows, and no row is in two.
+    Rows of the lists that the device's "in_parts" names (another engine's, compared with the set's rows on the same phone) stand
+    in the parts too, anywhere in them: each one that this phone runs in exactly one part."""
     token = PLATFORM_TOKEN[dev["platform"]]
     key = next((k for k, d in schedule.get("devices", {}).items() if d.get("display") == dev.get("display")), None)
 
@@ -2262,8 +2544,15 @@ def parts_problem(schedule, dev):
             lines = [re.sub(r"\s+context-was=\S+", "", ln.split("#", 1)[0]).strip() for ln in fh]
         return [ln for ln in lines if ln.split(" ", 1)[0] == token]
     try:
+        if dev["platform"] in HOST_RUNNERS:
+            lists = {p["cells"]: rows(p["cells"]) for p in device_parts(dev)}
+            every = [r for own in lists.values() for r in own]
+            empty = [path for path, own in lists.items() if not own]
+            return (f"no {token} row in {', '.join(empty)}" if empty
+                    else None if len(every) == len(set(every)) else f"{len(every) - len(set(every))} rows in two lists")
         whole = rows(schedule["cells"])
         anchor = next(r for r in whole if "anchor=1" in r.split())
+        guests = [r for path in dev.get("in_parts") or () for r in rows(path) if "anchor=1" not in r.split()]
         bodies = []
         for p in device_parts(dev):
             own = rows(p["cells"])
@@ -2276,13 +2565,13 @@ def parts_problem(schedule, dev):
                 # set's, so only its anchor row is held to the set
                 continue
             rest = iter(whole)
-            if not all(r in rest for r in own[1:]):
+            if not all(r in rest for r in own[1:] if r not in guests):
                 return (f"part {p['tag']} ({p['cells']}): a {token} row that is not in {schedule['cells']}, "
                         "or out of its order")
             bodies += own[1:]
     except (OSError, StopIteration, KeyError) as e:
         return f"parts unreadable: {type(e).__name__}: {e}"
-    want, bodies = [r for r in whole if r != anchor and runs(r)], [r for r in bodies if runs(r)]
+    want, bodies = [r for r in whole + guests if r != anchor and runs(r)], [r for r in bodies if runs(r)]
     if sorted(bodies) == sorted(want):
         return None
     missing = [r for r in want if r not in bodies]
@@ -2366,16 +2655,48 @@ Part = collections.namedtuple("Part", "cells floor tag kind")
 # (RETAKE: a retake sitting's file, in the evening's plan of a night alone)
 RERUN, HALF, WHOLE, EXTRA, RETAKE = "rerun", "half", "set", "extra", "retake"
 GAP = "gap"     # a list of the page's open cells (scripts/gap_fill.py, §21): the run of a sitting with args.gap
+REPEAT = "repeat"       # what a new version changed on one night, measured on another (scripts/repeat_moved.py, §20)
+FIRST = "first"         # the pairs of a new version that the week's lists do not measure this night, in the evening's plan alone (§20)
+
+
+def rerun_sets(key, dev, left, say=None, date=None):
+    """[(entry catalog, whether its rows are due only once more, [the rows measured together], [those of them that are due], words,
+    whether they may wait)] of the rows `left` (sitting_left) says the week's runs left open. A row takes along what stands beside it
+    in its home list ("rerun_home"; one that is not known or no longer holds it: the first of the device's lists that does), so that
+    the engines that are compared get their numbers from one run (scripts/side_by_side.py); `words` name them, "" for a row that stays
+    alone. Two rows of a set that are both due are in it once, and it waits for no second try when one of them does not. On the
+    night of `date` a set may wait for room when that is the first night since each of its due rows was left open."""
+    left = left or {}
+    home, last = left.get("rerun_home") or {}, left.get("rerun_once") or ()
+    lists = [e["cells"] for e in [*device_parts(dev), *(dev.get("split") or []), *(dev.get("extra_cells") or [])]]
+    before = f"{datetime.date.fromisoformat(date) - datetime.timedelta(days=1)}" if date else None
+
+    def homes(row):
+        # an earlier rerun run is the last to ask: a list of the device tells the set, where one still holds the row
+        own = [f for f, _ in [home.get(row) or ("", "")] if f]
+        return [os.path.join(ROOT, f) for f in ([*lists, *own] if own and is_rerun_file(own[0]) else [*own, *lists])]
+    out = []
+    for catalog, rows in (left.get("rerun_catalogs") or {None: left.get("rerun") or []}).items():
+        sets = (side_by_side.whole_sets(rows, homes, key, say) if dev.get("platform") in FIRING_PLATFORMS else
+                [([r], [r], "") for r in dict.fromkeys(rows)])
+        out += [(catalog, all(r in last for r in due), texts, due, words,
+                 before is not None and all(r in home and home[r][1] >= before for r in due)) for texts, due, words in sets]
+    return out
 
 
 def week_reruns(schedule, key, dev, left, date):
-    """{generated cells file: its rows} of the rerun runs a sitting on `date` makes for the rows `left` (sitting_left)
+    """{generated cells file: its rows that are due} of the rerun runs a sitting on `date` makes for the rows `left` (sitting_left)
     says the week's runs left open, one file per entry catalog (write_rerun_cells), and one more for those of them that are due
-    once ("rerun_once")."""
-    left = left or {}
-    groups, last = left.get("rerun_catalogs") or {None: left.get("rerun") or []}, left.get("rerun_once") or ()
-    parts = [(catalog, once, [r for r in rows if (r in last) == once]) for once in (False, True) for catalog, rows in groups.items()]
-    return {write_rerun_cells(schedule, key, dev, rows, date, catalog, once): rows for catalog, once, rows in parts if rows}
+    once ("rerun_once"). What is compared with a due row is in the file with it (rerun_sets, came_along)."""
+    files = {}
+    for catalog, once, texts, due, words, patient in rerun_sets(key, dev, left, log, date):
+        rows, mine, notes = files.setdefault((once, catalog), ([], [], []))
+        rows += texts
+        mine += due
+        notes += side_by_side.notes(texts, due, words, patient)
+    order = list(dict.fromkeys(catalog for _, catalog in files))
+    return {write_rerun_cells(schedule, key, dev, files[once, catalog][0], date, catalog, once, files[once, catalog][2]): files[once, catalog][1]
+            for once in (False, True) for catalog in order if (once, catalog) in files}
 
 
 def runs_once(cells_file):
@@ -2413,14 +2734,15 @@ def payload_plan(schedule, dev, args, info):
             return os.path.basename(f).replace(".cells", "")
         return part["tag"] if part else "set"
     reruns = {} if args.cells else getattr(args, "rerun_files", None) or {}
-    again = [Part(f, rerun_floor(dev, rows), RERUN_TAG + catalog_suffix(entry_catalog(dev, f)) + (ONCE_SUFFIX if runs_once(f) else ""), RERUN)
+    again = [Part(f, rerun_floor(dev, [*rows, *came_along(f)]), RERUN_TAG + catalog_suffix(entry_catalog(dev, f)) + (ONCE_SUFFIX if runs_once(f) else ""), RERUN)
              for f, rows in reruns.items()]
     plan = ([p for p in again if not runs_once(p.cells)]
             + first_of_week(
-                [Part(f, floor, tag(f), HALF if halves else GAP if getattr(args, "gap", None) else WHOLE) for f, floor in plan]
+                [Part(f, floor, tag(f), HALF if halves else GAP if getattr(args, "gap", None) else
+                      REPEAT if getattr(args, "repeat", None) else WHOLE) for f, floor in plan]
                 + [Part(f, float(e.get("min_free_gb", 0)), run_tag(f, extras), EXTRA) for f, e in extras.items()],
-                getattr(args, "week_left", None), lambda p: [p.cells, *([h["cells"] for h in dev.get("split") or []]
-                                                                        if p.kind == WHOLE and not part else [])])
+                None if info.get("beside_order") else getattr(args, "week_left", None),
+                lambda p: [p.cells, *([h["cells"] for h in dev.get("split") or []] if p.kind == WHOLE and not part else [])])
             + [p for p in again if runs_once(p.cells)])
     # a list that starts once more after one slow run goes first (long_lists)
     return sorted(plan, key=lambda p: p.cells != info["again"]) if info.get("again") else plan
@@ -2464,6 +2786,11 @@ class PhoneNow:
         return self._once(("builds", cells_file), lambda: android_side_builds_missing(
             self.serial, [cells_file], self.mine, self.dev).get(cells_file, {}))
 
+    def forget(self, cells_file):
+        """The list has other rows now."""
+        for name in ("lacks", "builds"):
+            self._got.pop((name, cells_file), None)
+
     def present(self, cells_file):
         return android_present_gb(self.serial, cells_file, self.dev, self.sizes)
 
@@ -2486,7 +2813,8 @@ def send_block(key, phone, cells_file, now=None):
             if not lacks:
                 return None
         return (f"no-send window until {until:%H:%M}: model copies not on the phone: {lacks_words(lacks)}"
-                + (f" ({host_lacks_words(names, rest)})" if names else ""))
+                + (f" ({host_lacks_words(names, rest)})" if names else "")
+                + (f"; {NO_FILE}: {no_file_words([(cells_file, rows_lacking(cells_file, phone.dev))])}" if names and not rest else ""))
     gb, start = push_need(lacks)[0], no_send_start(now)
     took = (gb or 0.0) * 1e9 / send_pace(key)
     if gb and now + datetime.timedelta(seconds=took) > start:
@@ -2495,14 +2823,14 @@ def send_block(key, phone, cells_file, now=None):
     return None
 
 
-def files_footprint(cells_file, dev):
-    """GB a run of `cells_file` takes on a phone that holds none of it, from the sizes of its model files on this host
-    (one this host lacks counts nothing; push_need names it): each file once, and a file LiteRT-LM runs on the CPU once
-    more, for the weight cache it writes beside it. Against the footprints the job measured for the four halves of the
+def files_footprint(cells_file, dev, *more):
+    """GB a run of `cells_file` (with `more`: all of them together) takes on a phone that holds none of it, from the sizes of
+    its model files on this host (one this host lacks counts nothing; push_need names it): each file once, and a file
+    LiteRT-LM runs on the CPU once more, for the weight cache it writes beside it. Against the footprints the job measured for the four halves of the
     weekly set (2026-11 and 2026-12) this is up to 20 % too much and never too little by more than 0.1 GB. The GPU's
     program caches are not in it: 15 to 20 MB for a 3B file with the engine of 2026-12."""
     sizes, cpu = {}, set()
-    for c, repo in part_rows(cells_file, dev):
+    for c, repo in [row for f in (cells_file, *more) for row in part_rows(f, dev)]:
         for copy in row_copies(c, repo):
             sizes[copy.path] = os.path.getsize(copy.local) / 1e9 if copy.local else 0.0
             if c["runtime"] == "litert-lm" and c["opts"].get("backend", "cpu") == "cpu":
@@ -2548,20 +2876,26 @@ def part_takes(schedule, dev, part, phone, without=()):
 # others stand for the night
 RUNS, SKIPPED, NO_BUILD, HELD_BACK, NO_SPACE, UNDER_FLOOR = "runs", "skipped", "no side build", "no-send", "storage", "floor"
 TOO_LONG, TOO_LATE = "too long", "too late"
-PartState = collections.namedtuple("PartState", "word why drops no_room", defaults=((),))
+# `short`: the GB that NO_SPACE and UNDER_FLOOR lack, None where the free space could not be read; `no_room`: {build of a newer
+# release that this left out: the GB its caches lacked}
+PartState = collections.namedtuple("PartState", "word why drops no_room short", defaults=({}, None))
 
 
 def part_state(schedule, key, dev, args, info, part, later=(), phone=None, now=None):
     """part_state_without, asked so that a newer release beside the pinned one never keeps a run from starting: the builds
     that are left out anyway (beside_out) count for nothing, and when only the weight caches of the others do not fit,
-    the run starts without their rows (`no_room` of the answer names them)."""
-    out = set(beside_out(args, info, part.cells, dev))
+    the run starts without their rows (`no_room` of the answer names them). A list of pairs does not start without them (pairs_lost)."""
+    out, pairs = set(beside_out(args, info, part.cells, dev)), part.kind == REPEAT or one_version(part.cells)
+    if pairs and out:
+        why = pairs_lost(args, info, part.cells, dev)
+        if why:
+            return PartState(NO_BUILD, why, [])
     st = part_state_without(schedule, key, dev, args, info, part, later, phone, now, out)
-    if st.word in (NO_SPACE, UNDER_FLOOR):
+    if st.word in (NO_SPACE, UNDER_FLOOR) and not pairs:
         more = {beside_guard.build_of(c) for c, _ in part_rows(part.cells, dev) if c["opts"].get("beside")} - out
         bare = part_state_without(schedule, key, dev, args, info, part, later, phone, now, out | more) if more else st
-        if bare.word == RUNS:
-            return bare._replace(no_room=tuple(sorted(more)))
+        # what a person has to make room for is the pinned rows
+        return bare._replace(no_room=dict.fromkeys(sorted(more), st.short)) if bare.word == RUNS else bare
     return st
 
 
@@ -2588,7 +2922,8 @@ def part_state_without(schedule, key, dev, args, info, part, later, phone, now, 
         return PartState(TOO_LATE, info["late"][part.cells], [])
     tools = info.get("side_build_missing", {}).get(part.cells)
     if nothing_left(part.cells, dev, tools):
-        return PartState(NO_BUILD, f"side build not on the phone ({builds_words(tools)}; android/README.md, 'Side builds')", [])
+        return PartState(NO_BUILD, own_build_words(tools) or
+                         f"side build not on the phone ({builds_words(tools)}; android/README.md, 'Side builds')", [])
     if phone is None:
         return PartState(RUNS, "", [])
     why = send_block(key, phone, part.cells, now)
@@ -2603,13 +2938,20 @@ def part_state_without(schedule, key, dev, args, info, part, later, phone, now, 
     drops = []
     # a gap run makes no room for itself: nothing on the phone goes for it
     if (free is None or free < want) and part.kind != GAP:
-        need = float("inf") if free is None else want - free
+        # what came with a repeat goes before anything else, as if it had never come: only the run itself and the week's
+        # runs of tonight keep it
+        drops = repeat_moved.leftovers(sys.modules[__name__], key, phone.sizes, kept_models(schedule, key, dev, args, part, (), now))
+    need = float("inf") if free is None else want - free - sum(phone.sizes[n] for n in drops)
+    # nothing else on the phone goes for a repeat
+    if need > 0 and part.kind not in (GAP, REPEAT):
         done = week_done(schedule, dev, None if args.cells else getattr(args, "week_left", None))
         todo = {p.cells for p in payload_plan(schedule, dev, args, info)}
         groups = [models_of(done, dev) - models_of(todo, dev)]
         if part.kind in (HALF, RERUN) and dev.get("split"):
             groups.append(models_of([h["cells"] for h in dev["split"]], dev))
-        drops = copies_for_room(phone.sizes, need, groups, keep)
+        rest = {n: gb for n, gb in phone.sizes.items() if n not in drops}
+        drops += copies_for_room(rest, need, groups, keep)
+        need = float("inf") if free is None else want - free
         if free is not None and sum(phone.sizes[n] for n in drops) < need:
             keep |= models_of(weekly_files(schedule, dev), dev)
             for n in sorted((n for n in phone.sizes if n not in drops and not of_models(n, keep)),
@@ -2622,12 +2964,12 @@ def part_state_without(schedule, key, dev, args, info, part, later, phone, now, 
         f" + {gone:.1f} GB of other copies that can go" if drops else "")
     if free is not None and free + gone < room:
         return PartState(NO_SPACE, f"{have}, it needs {room:.1f} GB ({words}): needs a human look at the device "
-                         "storage", [])
+                         "storage", [], short=room - free - gone)
     if dfloor is not None:
         have += (f" less up to {adds:.1f} GB it adds ({words}) against the phone's floor {dev['free_floor_gib']:g} GiB "
                  f"= {dfloor:.1f} GB")
         if free is None or free + gone - adds < dfloor:
-            return PartState(UNDER_FLOOR, have, [])
+            return PartState(UNDER_FLOOR, have, [], short=None if free is None else dfloor + adds - free - gone)
     else:
         have += f", it needs {room:.1f} GB ({words})"
     return PartState(RUNS, have, drops)
@@ -2676,8 +3018,8 @@ def kept_models(schedule, key, dev, args, part, later=(), now=None):
     done = set(getattr(args, "skip_tonight", None) or ())
     keep = android_models_of(part.cells, dev) | android_models_of(schedule["anchors"], dev)
     for f, names in sent_ahead(key, now).items():
-        # a gap run's copies are kept from other gap runs only: a run of the week may take their room
-        if f not in done and (part.kind == GAP or not gap_fill.is_list(f)):
+        # the copies of a gap run or a repeat are kept from others of their kind only: a run of the week may take their room
+        if f not in done and (part.kind in (GAP, REPEAT) or not (gap_fill.is_list(f) or repeat_moved.is_list(f))):
             keep |= names
     if no_send_until(now) is not None:
         for p in later:
@@ -2689,7 +3031,203 @@ def kept_models(schedule, key, dev, args, part, later=(), now=None):
 def part_states(schedule, key, dev, args, info, phone=None, now=None):
     """[(Part, PartState)] of every payload run of the sitting, in its order, as they read now."""
     plan = payload_plan(schedule, dev, args, info)
-    return [(p, part_state(schedule, key, dev, args, info, p, plan[i + 1:], phone, now)) for i, p in enumerate(plan)]
+    return [(p, state_or_alone(schedule, key, dev, args, info, p, plan[i + 1:], phone, now)) for i, p in enumerate(plan)]
+
+
+def copy_groups(cells_file, dev):
+    """{the paths of its model files on the phone: [its lines]} of a list's rows but the anchor, in its order: what one copy carries."""
+    out = {}
+    for c, repo in part_rows(cells_file, dev):
+        if not c["anchor"]:
+            out.setdefault(frozenset(x.path for x in row_copies(c, repo)), []).append(c["line"])
+    return out
+
+
+def state_or_alone(schedule, key, dev, args, info, part, later=(), phone=None, now=None):
+    """part_state of a run. Where the copies of a list of rows that are measured again cannot get onto the phone, it runs without
+    those that keep it back: the rows that are due first, model file by model file, then what came along with them. A due row that
+    stays out stays due (args.rerun_files); a retake sitting is judged as one, so there only what came along can stay out. With the
+    phone not this sitting's yet, only for a copy that nothing may send now: the space can still change."""
+    st = part_state(schedule, key, dev, args, info, part, later, phone, now)
+    path = os.path.join(ROOT, part.cells)
+    if (phone is None or st.word not in ((HELD_BACK, NO_SPACE, UNDER_FLOOR) if phone.mine else (HELD_BACK,))
+            or not side_by_side.is_generated(path) or not os.path.exists(path)):
+        return st
+    groups, came = copy_groups(part.cells, dev), side_by_side.along(path)
+    own = [ns for ns in groups.values() if not all(n in came for n in ns)]
+    free = [ns for ns in groups.values() if ns not in own]
+    due = (getattr(args, "rerun_files", None) or {}).get(part.cells)
+    if not free and (due is None or len(own) < 2):
+        return st
+    company = {x.number: {y.number for y in mine} for others, mine, _ in side_by_side.companies(path, key) for x in others}
+    with open(path, encoding="utf-8") as fh:
+        text = fh.read()
+    lines = text.splitlines()
+
+    def only(kept):
+        """part_state with these lines alone, None when none of them is due."""
+        kept = {n for n in kept if n not in came or company.get(n, set()) & set(kept)}
+        if not kept - set(came):
+            return None
+        side_by_side.leave_out(path, text, {n: "its copy cannot get onto the phone now, " + (
+            "the row that is due runs without it" if n in came else "it stays due") for ns in groups.values() for n in ns if n not in kept})
+        phone.forget(part.cells)
+        rows = [r for r in due or [] if side_by_side.plain(r) in {side_by_side.plain(lines[n - 1]) for n in kept}]
+        got = part_state(schedule, key, dev, args, info, part._replace(floor=rerun_floor(dev, [lines[n - 1] for n in kept])) if rows else part,
+                         later, phone, now)
+        return (got, kept, rows) if got.word == RUNS else None
+    best = None
+    # (twice: a row whose file this host lacks starts no list, and stays out of one that starts by itself)
+    for ns in [*own, *own] if due is not None else [[n for g in own for n in g]]:
+        if best is None or not best[1] >= set(ns):
+            best = only((best[1] if best else set()) | set(ns)) or best
+    for ns in free if best else []:
+        best = only(best[1] | set(ns)) or best
+    if best is not None:
+        best = only(best[1])        # the list as it runs
+    if best is None:
+        side_by_side.leave_out(path, text, {})
+        phone.forget(part.cells)
+        return st
+    if due is not None:
+        args.rerun_files[part.cells] = best[2]
+    log(f"{part.tag}: {st.why}: without {'; '.join(side_by_side.plain(lines[n - 1]) for ns in groups.values() for n in ns if n not in best[1])}, the others run")
+    return best[0]
+
+
+def make_room(schedule, key, dev, args, info, part, deadline, at, over=None, spare=0.0):
+    """The seconds that a list of rows that are measured again saves without some of them, when it would end after `deadline` (or a
+    night cannot hold it) and then ends in time; else 0. It starts at `at` with the anchor phase before it, or, in the middle of a
+    night, it is `over` seconds too long by that night's own count. Only a list that compares something is made shorter. A row that cannot
+    run at `at` (cannot_run) takes no room from one that can: it goes last, and a due row runs without it. In the list's order, as
+    long as there is room: the due rows of the sets that have waited a night (a whole set, else one engine of it), the sets that
+    have not (PATIENT), each whole, then what came along with the first. A due row that goes out stays due (args.rerun_files). A retake
+    sitting is judged as one: all its due rows run or none, and it waits only for a partner that can run and while none of its sets has
+    waited. The list and its due rows are then what runs tonight; they stay as they were when nothing helps."""
+    path, due = os.path.join(ROOT, part.cells), (getattr(args, "rerun_files", None) or {}).get(part.cells)
+    sets = side_by_side.companies(path, key)
+    lacks = cannot_run(part.cells, dev, (info.get("side_build_missing") or {}).get(part.cells), at) if sets else set()
+    waits = [patient for came, _, patient in sets if any(x.number not in lacks for x in came)]      # nobody waits for one that cannot run
+    if not sets or due is None and all(waits) and (waits or not lacks):
+        return 0.0
+
+    def length():
+        info.get("long", {}).pop(part.cells, None)
+        s = planned_sitting(schedule, key, dev, args, info, deadline, start=at)
+        anchor, need = first_need(s, part.cells, profile=getattr(args, "profile", False) and dev["platform"] == "android")
+        return float("inf") if part.cells in info.get("long", {}) else need + (anchor if over is None else 0.0)
+    whole = length()
+    if over is not None and whole == float("inf"):
+        return 0.0
+    room = (deadline - at).total_seconds() - spare if over is None else whole - over
+    if over is None and whole <= room:
+        return 0.0
+    with open(path, encoding="utf-8") as fh:
+        text = fh.read()
+    able, rest, kept, why = [], [], set(), {}
+    without = []        # [(the due rows that can run, what they were to be compared with and cannot)]
+    for came, own, patient in sets:     # what cannot run tonight takes no room from the rows that can: it goes last, and a due row runs without it
+        now = [x for x in own if x.number not in lacks]
+        if now:
+            able.append(([x for x in came if x.number not in lacks], now, patient and due is not None))
+            why.update({x.number: "it cannot run now, the row that is due runs without it" for x in came if x.number in lacks})
+            without.append((now, [x for x in came if x.number in lacks]))
+        if len(now) < len(own):
+            rest.append(([] if now else came, [x for x in own if x.number in lacks], patient and due is not None))
+    sets = able + rest
+    for came, own, patient in sets:
+        why.update({x.number: "no room tonight for all of its set, it waits for the next night" if patient else
+                    "no room for it tonight, it stays due" for x in own})
+        why.update({x.number: "no room tonight for all of its set, it waits for the next night" if patient else
+                    "no room for it tonight, and the row that is due has waited a night: that one runs alone" for x in came})
+
+    def add(rows):
+        """Whether these run tonight too."""
+        more = kept | {x.number for x in rows}
+        side_by_side.leave_out(path, text, {n: w for n, w in why.items() if n not in more})
+        if length() > room:
+            return False
+        kept.update(more)
+        return True
+    if due is None:
+        add([x for _, own, _ in sets for x in own])
+    else:
+        for _, own, patient in sets:
+            if not patient and not add(own):
+                for engine in dict.fromkeys(x.engine for x in own):
+                    add([x for x in own if x.engine == engine]) if len({x.engine for x in own}) > 1 else None
+        for came, own, patient in sets:
+            if patient:
+                add([*came, *own])
+    for came, own, patient in sets if kept else ():
+        if came and not patient and all(x.number in kept for x in own):
+            add(came)
+    side_by_side.leave_out(path, text, {n: w for n, w in why.items() if n not in kept} if kept else {})
+    now_long = length()     # info has the plan's word on what runs again
+    if not kept:
+        return 0.0
+    said = []
+    for came, own, patient in sets:
+        lines, runs = sorted([*came, *own], key=lambda x: x.number), [x for x in own if x.number in kept]
+        if all(x.number in kept for x in lines):
+            continue
+        name = side_by_side.words_of(lines) if len({x.engine for x in lines}) > 1 else "; ".join(x.text for x in lines)
+        said.append(f"{name} " + ("waits for the next night" if patient else "stays due" if not runs else "has waited a night: " + (
+            "what is due runs alone" if len(runs) == len(own) else f"{' and '.join(dict.fromkeys(x.engine for x in runs))} runs alone, the rest stays due")))
+    if due is not None:
+        rows = {side_by_side.plain(x.text) for _, own, _ in sets for x in own if x.number in kept}
+        args.rerun_files[part.cells] = [r for r in due if side_by_side.plain(r) in rows]
+    gone = [side_by_side.plain(x.text) for now, rows in without if any(o.number in kept for o in now) for x in rows]
+    if gone:
+        log(f"left out of {part.cells}: it cannot run now, the row that is due runs without it: {'; '.join(gone)}")
+    if said:
+        log(f"{part.tag}: no room tonight for the whole list: {'; '.join(said)}")
+    return whole - now_long
+
+
+def only_came(cells_file, dev):
+    """[the paths of its model files] of the rows that only came along in a list of rows that are measured again, for each file that
+    no due row of the list needs."""
+    came = side_by_side.along(os.path.join(ROOT, cells_file))
+    groups = copy_groups(cells_file, dev) if came else {}
+    due = set().union(*(k for k, ns in groups.items() if not all(n in came for n in ns)))
+    return [k for k in groups if k and not k & due]
+
+
+def step_aside(cells_file, dev, phone, why, bad=()):
+    """Before the evening gives a list of rows that are measured again no copy at all: rows go out of it, and whether some went. Those that
+    need a copy of `bad` (paths), or without it those of the one model file that has the most left to send; what only came along
+    first, then a due row's, as long as another due row stays. The list says it in a comment, and the evening's log once
+    (side_by_side.left_out). The night writes the list anew and asks for itself (state_or_alone)."""
+    path = os.path.join(ROOT, cells_file)
+    if not side_by_side.is_generated(path) or not os.path.exists(path):
+        return False
+    groups, came = copy_groups(cells_file, dev), side_by_side.along(path)
+    lacks = [c for c, _ in phone.lacks(cells_file) or []]
+    sizes, nowhere = {c.path: send_bytes(c) for c in lacks if c.local}, {c.path for c in lacks if not c.local}
+    own = [k for k, ns in groups.items() if not all(n in came for n in ns)]
+    free = [k for k in groups if k not in own]
+    # a row whose file is not to be had stays out by itself (host_lacks), but counts for the room: it goes first
+    dead = [k for k in own if k & nowhere]
+    own = [k for k in own if k not in dead]
+    if len(own) < 2 or os.path.basename(path).startswith("retake-"):       # a retake sitting is judged as one
+        dead, own = dead if own else [], []
+    if not bad and dead:
+        go = dead
+    elif bad:
+        go = [k for k in free if k & set(bad)] or [k for k in own if k & set(bad)]
+        go = go if len(go) < len(own) or go and go[0] in free else []
+    else:
+        go = sorted(free or own, key=lambda k: sum(sizes.get(f, 0) for f in k))[-1:]
+    lines = {n for k in go for n in groups[k]}
+    if not lines:
+        return False
+    with open(path, encoding="utf-8") as fh:
+        text = fh.read().splitlines()
+    rows = [text[n - 1] for n in sorted(lines)] + side_by_side.idle(path, lines, device_key_of(dev))[1]
+    side_by_side.take_out(path, rows, why)
+    phone.forget(cells_file)
+    return True
 
 
 def late_parts(s, states, args, dev, deadline, now, spare=0.0):
@@ -2727,8 +3265,11 @@ def first_part_gate(schedule, key, dev, args, info, dry):
     (all of them wait for a send): the anchor phase never runs for nothing. The side builds are asked again too: with the
     phone held their files are read, so a run whose build differs from its pin is skipped, as without one."""
     if not dry:
-        note_builds(info, android_side_builds_missing(
-            dev["serial"], [p.cells for p in payload_plan(schedule, dev, args, info)], mine=True, dev=dev), dev)
+        files = [p.cells for p in payload_plan(schedule, dev, args, info)]
+        # the phone's own builds too; when it did not answer, the runner's own look at each row decides
+        own = flat_missing(schedule, dev, files, [b for b in flat_builds(dev["serial"], schedule, dev) if flat_other(*b[1:])])
+        note_builds(info, android_side_builds_missing(dev["serial"], files, mine=True, dev=dev), dev)
+        info["side_build_missing"].update(own)
     phone = PhoneNow(dev, mine=not dry, free=info.get("free_gb") if dry else None)
     why = send_block(key, phone, schedule["anchors"])
     if why:
@@ -2789,7 +3330,10 @@ def planned_sitting(schedule, key, dev, args, info, deadline=None, send=True, st
     the time from `start` (default now) holds them. They go into info "long" with the reason, for part_state, and the one
     that starts once more goes first (info "again", for payload_plan). A --cells file is a person's or a retake's: never.
     The lines of a newer release that a run leaves out (beside_out) take no time, and a list that is too long because of them
-    runs without them (beside_too_long)."""
+    runs without them (beside_too_long), as does one whose turn it is not or whose lines cost the week a list
+    (beside_rotation)."""
+    for name in ("beside_rest", "beside_order") if deadline is not None and not args.cells else ():
+        info.pop(name, None)        # asked anew below
     gap = getattr(args, "gap", None) or {}
     # a gap run's list is a new one every night: no older log has it (`history`: read before, by the caller)
     lengths = gap.get("history") or hold_eta.history(LOG_DIR, key, want=None if gap else run_keys(schedule, dev, args, info))
@@ -2816,14 +3360,23 @@ def planned_sitting(schedule, key, dev, args, info, deadline=None, send=True, st
         night = whole_night(schedule, key, dev, s)      # None: what is left of this one says nothing of a whole one
         night = None if night is None else max(night, left)
         beside_too_long(s, night, info)
-        info.setdefault("long", {}).update(long_lists(s, night, not ran))
+        info.setdefault("long", {}).update(long_lists(s, night, not ran, (start or datetime.datetime.now()).date()))
         info.update({"again": st.cells for st in s.stages if st.again})
+        beside_rotation(schedule, key, dev, args, info, [s], None if night is None else night + hold_eta.GATE_RESERVE_S,
+                        left + hold_eta.GATE_RESERVE_S, deadline, before)
     return s
 
 
 def half_limit(dev, plan):
     """Seconds a storage half or the whole set of `dev` may take: the device's timeout_hours, shared by those of `plan`."""
     return float(dev.get("timeout_hours", 6)) * 3600 / max(sum(p.kind in (HALF, WHOLE) for p in plan), 1)
+
+
+def list_env(dev, cells_file):
+    """What the entry of a list adds to the environment of its runs (`env`), wherever the device names the list: a half of the
+    set, a part, an extra file, or a monthly list that is started by hand (--cells)."""
+    return next((e["env"] for f in LIST_FIELDS for e in dev.get(f) or []
+                 if e.get("env") and cells_key(e["cells"]) == cells_key(cells_file)), {})
 
 
 def list_limit(dev, part, plan):
@@ -2852,6 +3405,21 @@ def first_need(sitting, cells_file, profile=False):
     finally:
         for st in before:
             st.skipped = False
+
+
+def pinned_need(sitting, cells_file, profile=False):
+    """first_need() of a run without its lines of newer releases: where they do not fit, it runs its pinned rows (beside_rotation)."""
+    if one_version(cells_file):
+        return first_need(sitting, cells_file, profile=profile)
+    mine = [st for st in sitting.stages[1:] if st.cells == cells_file and st.rows is not None]
+    kept = [st.rows for st in mine]
+    for st in mine:
+        st.rows = [r for r in st.rows if not r.beside]
+    try:
+        return first_need(sitting, cells_file, profile=profile)
+    finally:
+        for st, rows in zip(mine, kept):
+            st.rows = rows
 
 
 def release_estimate(schedule, key, dev, args, info, hold, dry, deadline=None):
@@ -2936,45 +3504,188 @@ def whole_night(schedule, key, dev, sitting):
 def long_list(sitting, stage, night):
     """Whether a list (`stage`, a payload run of `sitting`: planned_sitting) is too long for a night of `night` seconds
     (whole_night) -> None (a night holds it by its newest length, or no night ends), "again" or "waits". The one answer
-    to that question. "again": its newest run was too long and nothing else is: by the median of its newest three a
-    night holds it, so it starts once more, as the first list of a night. "waits": too long twice running (the clock
-    stopped the second try, or it took as long), or too long by its median too. It does not start until the list is
-    split; a run by hand (--cells) does not ask. Neither the send of its files nor a wait behind another list counts."""
+    to that question. "again": its newest run was too long (the clock stopped it, or it took more than a night) and nothing
+    else is: by the median of its newest three a night holds it, so it starts once more, as the first list of a night.
+    "waits": too long twice running, or too long by its median too. It does not start until the list is
+    split; a run by hand (--cells) does not ask. Neither the send of its files nor a wait behind another list counts.
+    A run that was stopped with lines of a newer release in it says nothing of the pinned rows alone (`stage` without them)."""
     if night is None:
         return None
+    lines = any(r.beside for r in stage.rows or ())
+    stopped = (sitting.hist.get("stopped" if lines else "stopped_alone") or {}).get(stage.key, 0)
     lengths = sitting.run_lengths(stage)
-    if lengths[0] <= night:
+    slow = [True] * stopped + [s > night for s in lengths]      # newest first: a stopped run is newer than every whole one
+    if not slow[0]:
         return None
-    twice = (sitting.hist.get("stopped") or {}).get(stage.key) or lengths[1:2] and lengths[1] > night
-    return "waits" if twice or statistics.median(lengths[:3]) > night else "again"
+    return "waits" if slow[1:2] == [True] or statistics.median(lengths[:3]) > night else "again"
 
 
 def beside_too_long(sitting, night, info):
     """The lines of a newer release never cost the pinned rows their list: one that is too long for a night (long_list) with
-    them and not without them runs without them, by this plan and by the runner (info "beside_no_time", for beside_out)."""
+    them runs without them, by this plan and by the runner (info "beside_no_time", for beside_out), unless its pinned rows
+    alone make it wait."""
     for st in sitting.stages[1:]:
         rows, builds = st.rows, sorted({r.beside for r in st.rows or () if r.beside})
-        if st.kind != "matrix" or not builds or not long_list(sitting, st, night):
+        if st.kind != "matrix" or not builds or one_version(st.cells) or not long_list(sitting, st, night):
             continue
         st.rows = [r for r in rows if not r.beside]
-        if long_list(sitting, st, night):
+        if long_list(sitting, st, night) == "waits":
             st.rows = rows      # too long by its pinned rows
         else:
             info.setdefault("beside_no_time", {})[st.cells] = builds
 
 
-def long_lists(sitting, night, first):
+def beside_lines(cells_file, dev):
+    """{newer release: its lines beside the pinned ones in a cells file, on this phone}. A line is what it measures, so the same
+    one in two lists is equal. {} for a file that is gone."""
+    out = collections.defaultdict(set)
+    try:
+        for c, _ in part_rows(cells_file, dev):
+            if c["opts"].get("beside"):
+                out[c["opts"]["beside"]].add((c["runtime"], c["model_id"], c["task"], tuple(sorted((k, str(v)) for k, v in c["opts"].items()))))
+    except (OSError, ValueError, KeyError):
+        return {}
+    return dict(out)
+
+
+def beside_turns_had(schedule, key, dev, known=None):
+    """{cells file: {newer release: how often it had its try in all its lines there}} of every list of the phone's week that has
+    lines of one beside the pinned rows: in how many admitted sessions (load_session_gate), and of whichever list, so that lines
+    that a list of its own measured by day need no turn at night."""
+    halves, whole = [h["cells"] for h in dev.get("split") or []], (schedule.get("cells"), None)
+    lines = {f: beside_lines(f, dev) for f in [*halves, *(e["cells"] for e in dev.get("extra_cells") or [])]}
+    had = collections.Counter()
+    if any(lines.values()):
+        known = known or dict(rows=load_rows(), admitted=load_admission(), skip=regression_watch.retake_sitting_dirs(ROOT),
+                              session_cells=load_session_cells(), session_gate=load_session_gate())
+        cells, gate = known["session_cells"], known["session_gate"]
+        for _, camp in device_sessions({"devices": {key: dev}}, known["rows"], known["admitted"], known["skip"])[key]:
+            releases, f = (gate.get(camp) or {}).get("releases") or (), cells.get(camp)
+            files = (halves if f in whole else [f]) if releases else []
+            for x in files:
+                lines.setdefault(x, beside_lines(x, dev))
+            had.update({(release, line) for x in files for release in releases for line in lines[x].get(release, ())})
+    return {f: {release: min(had[release, line] for line in mine) for release, mine in lines[f].items()}
+            for f in [*halves, *(e["cells"] for e in dev.get("extra_cells") or [])] if lines[f]}
+
+
+def beside_space(schedule, dev, files, info):
+    """(whether the phone has room for the files of its whole week at once, {those of `files` it has no room for with the lines
+    of newer releases even when every other run's copies are gone: the GB it lacks}, the same of those it has none for without
+    them either). A phone that cannot be read has room."""
+    phone, floors = PhoneNow(dev, free=info.get("free_gb")), {e["cells"]: float(e.get("min_free_gb", 0)) for e in (
+        *(dev.get("split") or []), *(dev.get("extra_cells") or []))}
+    if phone.free is None or not phone.sizes:
+        return True, {}, {}
+    floor, out = free_floor_gb(dev) or 0.0, ({}, {})
+    for f in files:
+        keep = android_models_of(f, dev) | android_models_of(schedule["anchors"], dev)
+        most = phone.free + sum(gb for n, gb in phone.sizes.items() if not of_models(n, keep))
+        for bad, without in zip(out, ((), {beside_guard.build_of(c) for c, _ in part_rows(f, dev) if c["opts"].get("beside")})):
+            room, adds, _ = part_takes(schedule, dev, Part(f, floors.get(f, 0.0), "", EXTRA), phone, without)
+            if most < max(room, adds + floor):
+                bad[f] = max(room, adds + floor) - most
+    every = [f for f in weekly_files(schedule, dev) if os.path.exists(os.path.join(ROOT, f))]
+    return phone.free + sum(phone.sizes.values()) >= floor + files_footprint(every[0], dev, *every[1:]), *out
+
+
+def beside_rotation(*a, **k):
+    """rotation_of(); an error in it leaves the lines as they were last settled, and costs no list its night."""
+    try:
+        rotation_of(*a, **k)
+    except Exception as e:  # noqa: BLE001 — see above
+        log(f"WARN the turns of the lines beside were not settled: {type(e).__name__}: {one_line(e)}")
+
+
+def rotation_of(schedule, key, dev, args, info, sittings, night, left, deadline, before=None, ran=None, gone=()):
+    """Which runs left of the week go without lines of a newer release tonight (scripts/beside_turns.py), into info
+    "beside_rest" {cells file: {build: cause}} for beside_out; the stages of `sittings` (hold_eta.Sitting, the first one is
+    measured) then count the rows that stay. When the lists that owe a release numbers cannot go first (release_first) without
+    costing the week a list, they do not (info "beside_order", for payload_plan). `night`: the seconds a whole night has for
+    lists after its anchor phase, `left`: those this one has. `before`: the builds left out for what they did earlier. `ran`:
+    asked by a sitting before each of its runs, whose order stands: the lists that ran in it, on the phone tonight already, so
+    they take none of the time that is left. `gone`: the lists the evening step could not send the files of."""
+    if dev["platform"] != "android" or args.cells or deadline is None or night is None:
+        return
+    s, before = sittings[0], before if before is not None else getattr(args, "beside_out", None) or {}
+    weekly = {e["cells"] for e in (*(dev.get("split") or []), *(dev.get("extra_cells") or []))}
+    # a list that this night passed over (its files are not there yet) has its run later in the week: it keeps its turn and its time
+    over = {*info.get("long", ()), *(ran or ())}
+    stages = {st.cells: st for st in s.stages[1:] if st.kind == "matrix" and st.start is None and st.cells not in over}
+    passed = {f for f, st in stages.items() if st.skipped}
+    tags = {f: {beside_guard.build_of(c): c["opts"]["beside"] for c, _ in part_rows(f, dev) if c["opts"].get("beside")}
+            for f in stages if f in weekly and not one_version(f)}
+    if not any(tags.values()):
+        return
+    # Match the builds in part_rows: a phone can run a different file of the same release.
+    rows = {f: hold_eta.stage_rows(os.path.join(ROOT, f), "android", key,
+                                   {**beside_out(args, dict(info, beside_rest={}), f, dev), **before}, dev.get("identifier"))
+            if tags.get(f) else st.rows for f, st in stages.items()}
+    had = getattr(args, "beside_turns", None)
+    had = beside_turns_had(schedule, key, dev) if had is None else had
+    if "beside_space" not in info:
+        info["beside_space"] = beside_space(schedule, dev, [f for f in tags if tags[f]], info)
+    roomy, tight, never = info["beside_space"]
+    here = {f for f in stages if f not in gone} if gone else None
+    if no_send_until() is not None:
+        if "beside_here" not in info:
+            phone = PhoneNow(dev, free=info.get("free_gb"))
+            info["beside_here"] = {f for f in stages if not send_block(key, phone, f)}
+        here = info["beside_here"]
+    here = (stages.keys() if here is None else here) - passed if passed else here
+    sizes = {}
+
+    def length(f, out):
+        out = frozenset(out)
+        if (f, out) not in sizes:
+            st = stages[f]
+            kept, st.rows, st.skipped = (st.rows, st.skipped), None if rows[f] is None else [r for r in rows[f] if r.beside not in out], False
+            try:
+                sizes[f, out] = first_need(s, f)[1]
+            finally:
+                st.rows, st.skipped = kept
+        return sizes[f, out]
+    tight = {f: tags.get(f, {}) for f in tight}
+    lists = [(f, {} if f in tight else {r.beside: had.get(f, {}).get(tags[f][r.beside], 0) for r in rows[f] or () if r.beside and f in tags})
+             for f in stages if f not in never]
+    # a list that has this night because it waited (release_first) goes first for its own sake
+    stands = ran is not None or (not roomy and (getattr(args, "week_left", None) or {}).get("moved"))
+    plan = [f for f, _ in lists] if stands else [p.cells for p in payload_plan(schedule, dev, args, dict(info, beside_order="usual"))]
+    order, out = beside_turns.week(
+        lists, sorted(lists, key=lambda x: plan.index(x[0]) if x[0] in plan else -1),
+        lambda f, out: length(f, set(tight.get(f, {})) | out),
+        # which lists a night holds depends on the files the evenings before it had room for, on a phone that has not room for
+        # those of the whole week: there each night by itself holds the lists it would have without any lines
+        beside_turns.Nights(left, night, 6 - deadline.weekday(), hold_eta.GATE_RESERVE_S, hold_eta.CAP_WAIT_S, here, bool(ran), not roomy,
+                            {b: tag for builds in tags.values() for b, tag in builds.items()}))
+    if ran is None and order != [f for f, _ in lists]:
+        info["beside_order"] = "usual"
+        for x in sittings:
+            x.stages[1:] = sorted(x.stages[1:], key=lambda st: order.index(st.cells) if st.cells in order else -1)
+    causes = {beside_turns.TURN: beside_guard.NO_TURN, beside_turns.TIME: beside_guard.NO_WEEK}
+    info["beside_rest"] = {f: rest for f in stages if (rest := {
+        b: beside_guard.NO_ROOM if f in tight else causes[out[f][b]] for b in tags.get(f, {}) if f in tight or b in out.get(f, {})})}
+    for st in [st for x in sittings for st in x.stages[1:]]:
+        if st.kind == "matrix" and tags.get(st.cells) and st.start is None:
+            st.rows = [r for r in rows[st.cells] if r.beside not in info["beside_rest"].get(st.cells, {})]
+
+
+def long_lists(sitting, night, first, day=None):
     """{cells file: why}: the payload runs of `sitting` that do not start tonight because of their length (long_list). Of
     those that start once more, one does: with nothing run yet tonight (`first`) the first of them is marked (Stage.again)
-    and goes before every other run."""
-    out = {}
+    and goes before every other run. One whose limit ended it on the same `day` waits for the next night: the day's second
+    firing has less time than the run that was ended."""
+    out, ended = {}, sitting.hist.get("ended") or {}
     for st in [st for st in sitting.stages[1:] if st.kind == "matrix"]:
         word = long_list(sitting, st, night)
-        if word == "again" and first:
+        if word == "again" and first and ended.get(st.key, "") != str(day):
             st.again, first = True, False
             sitting.stages.insert(1, sitting.stages.pop(sitting.stages.index(st)))
         elif word:
-            took = f"~{hold_eta.fmt_span(sitting.run_lengths(st)[0])}, a night has {hold_eta.fmt_span(night)}"
+            last = sitting.run_lengths(st)[0]
+            whole = (sitting.hist.get("rounds") or {}).get(st.key)      # none: `last` is the plan's estimate
+            took = f"~{hold_eta.fmt_span(last)}, a night has {hold_eta.fmt_span(night)}" if last > night else \
+                f"its time limit ended it, {f'its last whole run took ~{hold_eta.fmt_span(last)}' if whole else 'no whole run of it is on record'}"
             out[st.cells] = (f"too long for a night ({took}): it waits, the next step is to split the list" if word == "waits"
                              else f"too long last time ({took}): once more as the first list of a night")
     return out
@@ -3004,6 +3715,9 @@ def window_plan(schedule, key, dev, args, info, deadline, now=None):
             s = planned_sitting(schedule, key, dev, args, info, deadline)
     phone = PhoneNow(dev, free=info.get("free_gb")) if dev["platform"] == "android" else None
     states = part_states(schedule, key, dev, args, info, phone)
+    if any([make_room(schedule, key, dev, args, info, p, deadline, now) for p, st in states if st.word in (RUNS, TOO_LONG)]):
+        s = planned_sitting(schedule, key, dev, args, info, deadline)
+        states = part_states(schedule, key, dev, args, info, phone)
     info["late"] = late_parts(s, states, args, dev, deadline, now)
     first = first_part([(p, st) for p, st in states if p.cells not in info["late"]], final=False)
     long = [f"{p.tag}: {st.why}" for p, st in states if st.word == TOO_LONG]
@@ -3045,11 +3759,12 @@ DAY_WAITED_RE = re.compile(r"; another program waited ([\d, ]+) min for the phon
 DAY_WAITS = "another program waits in the phone's line"     # which one is not written by day
 
 
-def day_hours(schedule):
+def day_hours(schedule, path=None):
     """When a phone may be measured by day on this computer (§19) -> {phone key: [{"days", "at", "until",
-    "wait_minutes"}]}, from the file that LOCAL_PATHS names as "phone_day_hours": who else uses a phone by day, and when,
-    is this computer's own. {} without the key or the file: no phone is. ValueError for hours that cannot be used."""
-    path = local_path("phone_day_hours")
+    "wait_minutes"}, with "only": KEPT_BACK or OF_RELEASE where they are not for every list]}, from the file that LOCAL_PATHS
+    names as "phone_day_hours" (`path`: from this one): who else uses a phone by day, and when, is this computer's own. {}
+    without the key or the file: no phone is. ValueError for hours that cannot be used."""
+    path = path or local_path("phone_day_hours")
     if not path:
         return {}
     try:
@@ -3073,6 +3788,8 @@ def day_hours(schedule):
         for w in windows if isinstance(windows, list) else [None]:
             w = w if isinstance(w, dict) else {}
             days, at, until, wait = (w.get(k) for k in ("days", "at", "until", "wait_minutes"))
+            if not set(w) <= {"days", "at", "until", "wait_minutes", "only"} or w.get("only", KEPT_BACK) not in (KEPT_BACK, OF_RELEASE):
+                raise ValueError(f'{path}: {key}: a window has days, at, until, wait_minutes and perhaps "only": "{KEPT_BACK}" or "{OF_RELEASE}", not {w!r}')
             if not (isinstance(days, list) and days and set(map(str, days)) <= set(DAYS) and isinstance(at, list) and at
                     and all(map(time_of, at)) and time_of(until) and type(wait) is int and 0 <= wait <= DAY_WAIT_MAX):
                 raise ValueError(f'{path}: {key}: {{"days": ["sat"], "at": ["09:00"], "until": "18:00", "wait_minutes": '
@@ -3090,18 +3807,54 @@ def _minutes(hhmm):
     return int(hhmm[:2]) * 60 + int(hhmm[3:])
 
 
-def day_windows(schedule, key, day):
-    """[(from, until, the seconds another program may be made to wait)] of the phone's hours by day on the date of `day`,
-    naive local, the earliest first."""
+# what a window's "only" may say: hours that are taken only in a week that is short without them (kept_back_needed), and hours that
+# wait for the first pairs of a newer release (repeat_moved.day, §20)
+KEPT_BACK, OF_RELEASE = "behind", "release"
+
+
+def day_windows(schedule, key, day, only=None):
+    """[(from, until, the seconds another program may be made to wait, whether the hours are kept back)] of the phone's hours by
+    day on the date of `day`, naive local, the earliest first: the week's, or with `only` those that wait for a release."""
     def at(t):
         return day.replace(hour=int(t[:2]), minute=int(t[3:]), second=0, microsecond=0)
-    return sorted((at(min(w["at"])), at(w["until"]), w["wait_minutes"] * 60) for w in day_hours(schedule).get(key, ())
-                  if DAYS[day.weekday()] in w["days"])
+    return sorted((at(min(w["at"])), at(w["until"]), w["wait_minutes"] * 60, w.get("only") == KEPT_BACK)
+                  for w in day_hours(schedule).get(key, ()) if DAYS[day.weekday()] in w["days"] and (w.get("only") == OF_RELEASE) == (only == OF_RELEASE))
 
 
-def day_window(schedule, key, now):
+def week_hours(schedule, key, path=None):
+    """The phone's hours by day in a week, as hold_eta.PhoneWeek counts them -> [[weekday (Monday: 0), seconds, whether they are
+    kept back]], without those that wait for a release: no list of the week runs in them. `path`: day_hours."""
+    return sorted([DAYS.index(d), (_minutes(w["until"]) - _minutes(min(w["at"]))) * 60, w.get("only") == KEPT_BACK]
+                  for w in day_hours(schedule, path).get(key, ()) if w.get("only") != OF_RELEASE for d in w["days"])
+
+
+def later_rooms(schedule, key, dev, day):
+    """[seconds] of what the phone has after the date of `day` until its week ends: each night, from the phone's first firing to its
+    release_by (None: no end), and the hours by day behind it that are not kept back."""
+    out, at = [], min(slot_times(schedule, key) or slot_times(schedule))
+    while (day := day + datetime.timedelta(days=1)).weekday():
+        start = day.replace(hour=int(at[:2]), minute=int(at[3:]), second=0, microsecond=0)
+        end = release_deadline(dev, start)
+        out.append(None if end is None else (end - start).total_seconds())
+        out += [(until - t).total_seconds() for t, until, _, kept in day_windows(schedule, key, day) if not kept]
+    return out
+
+
+def kept_back_needed(runs, windows, later):
+    """Whether the hours of `windows` (day_windows) that are kept back are needed: without them neither the other ones nor the
+    rooms behind them (`later`: later_rooms) hold all of `runs` (hold_eta.fill's form). A run that is too long for each of
+    these hours and nights, too, does not count: no hours help it."""
+    rooms = [((until - t).total_seconds(), bool(kept and kept[0])) for t, until, _, *kept in windows]
+    if not any(kept for _, kept in rooms):
+        return False
+    every = [room for room, _ in rooms] + list(later)
+    left = hold_eta.fill(runs, [room for room, kept in rooms if not kept] + list(later))[1]
+    return any(room is None or runs[n][0] <= room for n in left for room in every)
+
+
+def day_window(schedule, key, now, only=None):
     """The one of day_windows that `now` lies in, or None."""
-    return next((w for w in day_windows(schedule, key, now) if w[0] <= now < w[1]), None)
+    return next((w for w in day_windows(schedule, key, now, only) if w[0] <= now < w[1]), None)
 
 
 class DayTurn:
@@ -3324,11 +4077,33 @@ def hold_acquire(schedule, dev, line=None):
             check_holds(dev, False, line=False)
         except Busy as e:
             raise Busy(f"{e} (taken while this sitting took {path}: given back)")
+        week_app(dev, h)
     except BaseException:
         if h.names:
             hold_release(h)
         raise
     return h
+
+
+SETTLE_S = 900      # the way back in three tries, each as long as an install may take
+
+
+def week_app(dev, hold):
+    """The iPhone holds one app of the bench at a time: whoever takes it sees to it first that this is the week's app, before
+    a row, a download or a look runs on another version (scripts/iphone_app.py, settle). NotReady when it is not there and
+    does not come back."""
+    key = device_key_of(dev)
+    if dev.get("platform") != "iphone" or key is None:
+        return
+    import iphone_app       # here and not at the top: its builder needs android/scripts, which the tables are made without
+    shelf = iphone_app.Shelf(key, ROOT)
+    if shelf.open() is None and shelf.weekly() is None:
+        return
+    code = run_on_phone(hold, [sys.executable, os.path.join(ROOT, "scripts", "iphone_app.py"), "settle", "--device", dev["udid"],
+                               "--app-id", dev["app"], "--phone", key], timeout=SETTLE_S)
+    if code:
+        raise NotReady(f"the week's app is not on the phone, or the phone does not say so (exit {code}, see the log): with the cable in and "
+                       f"the phone unlocked, by a person: python3 scripts/iphone_app.py back --phone {key}")
 
 
 def alias_holds(schedule, dev):
@@ -3396,6 +4171,10 @@ def line_room(schedule, key, dev, args, deadline, now=None):
             raise NoSend(f"the anchors: {why}: the line not joined")
     s = planned_sitting(schedule, key, dev, args, info, deadline, start=now) if deadline is not None else None
     states = part_states(schedule, key, dev, args, info, phone, now)
+    if s is not None and any([make_room(schedule, key, dev, args, info, p, deadline, now, spare=hold_eta.GATE_RESERVE_S)
+                              for p, st in states if st.word in (RUNS, TOO_LONG)]):
+        s = planned_sitting(schedule, key, dev, args, info, deadline, start=now)
+        states = part_states(schedule, key, dev, args, info, phone, now)
     info["late"] = late_parts(s, states, args, dev, deadline, now, hold_eta.GATE_RESERVE_S) if s is not None else {}
     states = [(p, PartState(TOO_LATE, info["late"][p.cells], []) if p.cells in info["late"] else st) for p, st in states]
     first = first_part(states, final=False)
@@ -3414,10 +4193,11 @@ def line_room(schedule, key, dev, args, deadline, now=None):
         window = float(schedule.get("retry", {}).get("busy_window_minutes", 120)) * 60
         return (now + datetime.timedelta(seconds=window), window / 60,
                 f"no release_by: the busy window of {window / 60:.0f} min", first.tag)
-    anchor, part = first_need(s, first.cells, profile=getattr(args, "profile", False) and dev["platform"] == "android")
+    # with the phone free so late that only its pinned rows still end in time, it runs those
+    anchor, part = pinned_need(s, first.cells, profile=getattr(args, "profile", False) and dev["platform"] == "android")
     need = anchor + part + hold_eta.GATE_RESERVE_S
     profile = getattr(args, "profile", False) and dev["platform"] == "android"
-    short, tag = min([(first_need(s, p.cells, profile=profile)[1], p.tag) for p, st in states if st.word == RUNS]
+    short, tag = min([(pinned_need(s, p.cells, profile=profile)[1], p.tag) for p, st in states if st.word == RUNS]
                      + [(part, first.tag)], key=lambda x: x[0])
     return (deadline - datetime.timedelta(seconds=need - part + short), need / 60,
             f"release_by {deadline:%H:%M} less the anchor phase ~{hold_eta.fmt_span(anchor)} and {first.tag} "
@@ -3696,7 +4476,7 @@ _quiet_tool_missing_logged = False
 
 
 def phone_gate_env(dev, args, *, after_release=False):
-    if dev["platform"] not in ("android", "iphone") or args.dry_run:
+    if dev["platform"] not in ("android", "iphone", *HOST_RUNNERS) or args.dry_run:
         return {}
     global _quiet_tool_missing_logged
     directory = quiet_tools_dir()
@@ -3737,6 +4517,10 @@ def leave_summary(gate):
                  + [left for left in _AFTER if left[0] not in dict(steps)])
 
 
+GOES_ON = [False]       # whether the firing goes on with the phone after what runs now (after_phone `more`)
+SHARED = [False]        # the shared firing goes on after every post: the lab units come after the attached device, one after another
+
+
 def after_phone(more=False):
     """Run what the sittings left (_AFTER), in order, with no phone held: these steps read and render all of results/raw,
     so each waits for this host's measurement window (host_stage). `more`: the firing goes on with the phone, which waits
@@ -3748,8 +4532,12 @@ def after_phone(more=False):
                 f"({len(_AFTER)} step{'s' if len(_AFTER) > 1 else ''} left)")
             return
         _AFTER.pop(0)
-        with host_stage(step, env=gate, logger=log):
-            run()
+        GOES_ON[0] = more or SHARED[0]
+        try:
+            with host_stage(step, env=gate, logger=log):
+                run()
+        finally:
+            GOES_ON[0] = False
 
 
 def ancestors(pid=None):
@@ -4074,7 +4862,7 @@ def campaign_rows(rel_path):
     for source, record, key in run_mac_matrix.campaign_records(Path(os.path.join(ROOT, rel_path))):
         row = build_summary.device_row(source, record, screens, campaign=rel_path)
         if row is not None:
-            rows.append(build_summary.as_csv_row(dict(row, source_record=key)))
+            rows.append(build_summary.as_csv_row(build_summary.with_record(row, key)))
     build_summary.mark_first_ever_launches(rows)
     return rows
 
@@ -4109,6 +4897,14 @@ def session_stats(rows, regime):
         vals.append(v)
         states.add(r.get("thermal_initial") or "nominal")
     return (statistics.median(vals) if vals else None), len(vals), sorted(states)
+
+
+def counted_stats(rows):
+    """session_stats of the pass that counts, where the launches of a session do their task twice (counted_pass: a phone's second
+    pass, same-state-rule); None where no row names such a pass: those records have the one pass session_stats reads."""
+    if not any(r.get("counted_pass") for r in rows):
+        return None
+    return session_stats([r for r in rows if r.get("counted_pass") and str(r.get("launch_pass")) == str(r["counted_pass"])], "warm")
 
 
 def unknown_flags(rows):
@@ -4150,24 +4946,27 @@ def reference_note(p):
 
 
 def tracked_campaign_dirs():
-    """Campaign dir names from the Git index, or None if Git cannot list them."""
-    try:
-        out = subprocess.run(["git", "-C", ROOT, "ls-files", "-z", "-c", "--", "results/raw"],
-                             check=True, capture_output=True, timeout=60).stdout
-    except (OSError, subprocess.SubprocessError):
+    """The campaign dirs that origin/main tracks, with push_bench off the index (dashboard_post.public_dirs), or None if Git cannot
+    list them."""
+    import dashboard_post as post
+    names = post.public_dirs(ROOT, post.load_switch(os.path.join(ROOT, post.SWITCH_REL))["push_bench"])
+    if names is None:
         log("WARN could not list tracked campaigns in results/raw; using unfiltered admission references")
-        return None
-    return {os.fsdecode(path.split(b"/", 3)[2]) for path in out.split(b"\0")
-            if path.count(b"/") >= 3}
+    return names
+
+
+COUNTED_WORDS = "the second pass, which counts"
 
 
 def admit(schedule, dev, campaign_rel_path, platform, sitting=()):
     """Compare this session's primary anchor with the newest admitted
     session's on the same device whose anchor ran the same engine build.
     `sitting`: the campaign dirs this sitting has written (the post commits them together);
-    when git can list the index, a reference is a committed dir or one of these.
+    when git can list them, a reference is a public dir or one of these.
     details["unknown_flags"], when this dir's runs carry flags scripts/run_flags.py does not know: they cost
     their own runs, and an anchor they leave short says so in its reason.
+    First passes are compared with first passes. Where the launches of this session do their task twice, the pass
+    that counts is held to the same three bars, against the newest session that has one too (details "counted").
     Returns (admitted, reason, details)."""
     adm = schedule.get("admission", {})
     min_runs = int(adm.get("min_anchor_runs", 2))
@@ -4196,6 +4995,7 @@ def admit(schedule, dev, campaign_rel_path, platform, sitting=()):
                    and not is_beside_capture(r["platform"], c["arm"], c["model_id"], c["task"], r.get("source"))]
         mine = [r for r in of_cell if r["campaign"] == campaign_rel_path]
         med, n, states = session_stats(mine, regime)
+        second = counted_stats(mine)
         if c is primary:
             unknown_anchor = unknown_flags(mine)
         engine = engine_version_of(mine)
@@ -4219,6 +5019,10 @@ def admit(schedule, dev, campaign_rel_path, platform, sitting=()):
             return {"campaign": camp, "median": rmed, "n": rn, "thermal": rstates,
                     "engine_version": engine_version_of(by_camp[camp])}
 
+        def counted_of(camp):
+            cmed, cn, _ = second and counted_stats(by_camp[camp]) or (None, 0, [])
+            return {"campaign": camp, "median": cmed, "n": cn} if cn >= min_runs else None
+
         # The reference must have run the anchor on the same engine build as
         # this session (the stamped witness, not the pin): on 2026-09-13 the
         # Pixel 8a's newest admitted session had run the llama.cpp anchor on
@@ -4229,7 +5033,7 @@ def admit(schedule, dev, campaign_rel_path, platform, sitting=()):
         # reference_any_version, so the exclusion can be read back. Rows with
         # no stamp (pre-v1) never match; a session whose own anchor rows carry
         # no stamp is judged against any build, and its reason says so.
-        ref = ref_nominal = ref_any = None
+        ref = ref_nominal = ref_any = ref_counted = nominal_counted = None
         for camp in newest_first:
             cand = usable(camp)
             if cand is None:
@@ -4240,24 +5044,41 @@ def admit(schedule, dev, campaign_rel_path, platform, sitting=()):
                 continue
             if ref is None:
                 ref = cand
-            if ref_nominal is None and all(s in ("nominal", "") for s in cand["thermal"]):
+            nominal = all(s in ("nominal", "") for s in cand["thermal"])
+            if ref_nominal is None and nominal:
                 ref_nominal = cand
-            if ref and ref_nominal:
+            ref_counted = ref_counted or counted_of(camp)
+            nominal_counted = nominal_counted or (counted_of(camp) if nominal else None)
+            if ref and ref_nominal and (nominal_counted or not second):
                 break
         details["anchors"].append({"cell": f"{c['arm']} {c['model_id']} {c['task']}",
                                    "primary": c is primary, "median": med, "n": n,
                                    "thermal": states, "engine_version": engine,
                                    "reference": ref, "reference_nominal": ref_nominal,
                                    "reference_any_version": ref_any,
-                                   "ratio": (med / ref["median"]) if med and ref else None})
+                                   "ratio": (med / ref["median"]) if med and ref else None,
+                                   **({"counted": {"median": second[0], "n": second[1], "reference": ref_counted,
+                                                   "reference_nominal": nominal_counted,
+                                                   "ratio": (second[0] / ref_counted["median"]) if second[0] and ref_counted else None}}
+                                      if second else {})})
     p = details["anchors"][0]
     if p["median"] is None or p["n"] < min_runs:
         return False, "; ".join(["anchor-short", *unknown_anchor]), details
+    second = p.get("counted")
+    if second and second["n"] < min_runs:
+        return False, "; ".join([f"anchor-short: {COUNTED_WORDS}, came in {second['n']} launches", *unknown_anchor]), details
     if p["reference"] and p["median"] < collapse * p["reference"]["median"]:
         return False, "anchor-collapse", details
+    if second and second["reference"] and second["median"] < collapse * second["reference"]["median"]:
+        return False, (f"anchor-collapse: {COUNTED_WORDS}, at {second['median']:.1f} against {second['reference']['median']:.1f} "
+                       "tok/s; the first pass is within the limit"), details
     hot = [s for s in p["thermal"] if s not in ("nominal", "")]
     if hot:
         rn = p["reference_nominal"]
+        cn = second and second["reference_nominal"]
+        if rn and abs(p["median"] / rn["median"] - 1) <= tol and cn and abs(second["median"] / cn["median"] - 1) > tol:
+            return False, (f"anchor-thermal: {COUNTED_WORDS}, at {second['median']:.1f} against {cn['median']:.1f} tok/s; "
+                           "the first pass is within the limit"), details
         if rn and abs(p["median"] / rn["median"] - 1) <= tol:
             return True, (f"non-nominal start ({','.join(hot)}) admitted: anchor within "
                           f"{tol*100:.0f}% of the newest all-nominal session on this build"), details
@@ -4314,11 +5135,12 @@ def part_copies(cells_file, dev=None):
 
 def host_lacks(cells_file, dev=None):
     """([the model files of a run that this host has no copy of], whether the rest of the run can go on: its session
-    anchor has its files, and one other row at least, when it has others). In the no-send window and in the evening
+    anchor has its files, and one other row at least, when it has others). A row that only came along (came_along) counts for
+    neither. In the no-send window and in the evening
     nothing is downloaded, so such a file comes only when someone fetches it: the runner leaves its rows out
     (run_campaign.no_file, not_run.NO_FILE), and the other rows of the run do not wait for it."""
-    names, anchor, others = [], True, []
-    for c, repo in part_rows(cells_file, dev):
+    names, anchor, others, came = [], True, [], side_by_side.along(os.path.join(ROOT, cells_file))
+    for c, repo in ((c, repo) for c, repo in part_rows(cells_file, dev) if c["line"] not in came):
         out = [copy_name(x) + (f" ({x.why})" if x.why not in ("", measured_files.ABSENT) else "")
                for x in row_copies(c, repo) if not x.local]
         names += [n for n in out if n not in names]
@@ -4329,9 +5151,38 @@ def host_lacks(cells_file, dev=None):
     return names, anchor and (any(others) or not others)
 
 
+def cannot_run(cells_file, dev, tools, at=None):
+    """The line numbers of a list's rows that cannot run at `at` (default now): the tool is not on the phone (`tools`: {tool: words}), or
+    this host has no copy of the model file while nothing is downloaded."""
+    lines = {c["line"] for c, repo in part_rows(cells_file, dev) if any(not x.local for x in row_copies(c, repo))} if no_send_until(at) else set()
+    return lines | {c["line"] for c, tool in phone_tools(cells_file, dev) if tool in (tools or {})}
+
+
+def leave_idle_out(cells_file, dev, tools):
+    """Before a list of rows that are measured again starts: a row that only came along and cannot run now, for want of its model file
+    or its tool (`tools`: {tool: words}), goes out of it, and so does one that no due row is left for. The runner would list the first as a
+    row without a number, though it has one; what is due runs alone (scripts/side_by_side.py)."""
+    path = os.path.join(ROOT, cells_file)
+    if not side_by_side.along(path):
+        return
+    for rows, why in zip(side_by_side.idle(path, cannot_run(cells_file, dev, tools), device_key_of(dev)), (
+            "it cannot run now, the row that is due runs without it", "the row that is due cannot run now")):
+        if rows:
+            side_by_side.take_out(path, rows, why)
+            log(f"left out of {cells_file}: {why}: {'; '.join(rows)}")
+
+
 def host_lacks_words(names, rest):
     return (f"not on this host, and nothing is downloaded now: {', '.join(names)}: "
             + ("its rows stay out, the rest of the run goes on" if rest else "nothing of the run is left"))
+
+
+def rows_lacking(cells_file, dev=None):
+    """[{"said": words}] of the rows of a run whose model file this host has no copy of, in the words the runner has for them
+    (run_cell.lacks; not_run.file_lines reads those of a run that was made)."""
+    said = (phone_runner().lacks(c["model_id"], c["runtime"], c["opts"].get("file"), c["opts"].get("revision"), repo)
+            for c, repo in part_rows(cells_file, dev))
+    return [{"said": words} for words in said if words]
 
 
 def copy_name(copy):
@@ -4457,18 +5308,30 @@ def android_drop(serial, names, dry):
             sh(adb_cmd(serial, "shell", cmd), timeout=120)
 
 
+def side_caches(files, dev, beside):
+    """{(a model file, a side build)}: the weight caches that the LiteRT-LM rows of the runs `files` leave in a side build's own
+    folder; of the rows of a newer release beside the pinned one (`beside`), or of the others."""
+    return {(phone_runner().device_prefix(c["model_id"], c["runtime"], c["opts"]["file"]), c["opts"]["engine-build"])
+            for f in files for c, _ in part_rows(f, dev, every=True)
+            if c["runtime"] == "litert-lm" and "file" in c["opts"] and "engine-build" in c["opts"]
+            and ("beside" in c["opts"]) == beside}
+
+
+def builds_that_go(schedule, dev, cells_file):
+    """The builds (beside_guard.build_of) whose weight caches leave the phone when a run of `cells_file` ends: those that
+    drop_beside_caches takes away whole."""
+    mine = side_caches([cells_file], dev, True)
+    stay = {build for _, build in mine & side_caches(weekly_files(schedule, dev), dev, False)} if mine else set()
+    return {f"litert-lm/{build}" for _, build in mine} - {f"litert-lm/{build}" for build in stay}
+
+
 def drop_beside_caches(schedule, dev, files, dry=False, hold=None):
     """Delete what the lines of a newer LiteRT-LM release beside the pinned rows (beside=) of the runs `files` cached on
     the phone, in that build's own folder (run_cell.side_model_path), with its firstEver markers: such a run comes once
     a week and builds them again in minutes, and the later runs of the week need the room. The caches of a build that a
     weekly row without beside= runs on the same file stay, as those of the pinned release do."""
-    def caches(files, beside):
-        return {(phone_runner().device_prefix(c["model_id"], c["runtime"], c["opts"]["file"]), c["opts"]["engine-build"])
-                for f in files for c, _ in part_rows(f, dev, every=True)
-                if c["runtime"] == "litert-lm" and "file" in c["opts"] and "engine-build" in c["opts"]
-                and ("beside" in c["opts"]) == beside}
-    gone = caches(files, True)
-    gone -= caches(weekly_files(schedule, dev), False) if gone else set()
+    gone = side_caches(files, dev, True)
+    gone -= side_caches(weekly_files(schedule, dev), dev, False) if gone else set()
     if not gone or not (dry or android_prune_has_hold(hold)):
         return
     held = android_sizes(dev["serial"]) or {}
@@ -4520,6 +5383,7 @@ def android_prune(serial, dev, dry, schedule=None, hold=None):
     for cells_file in sorted(weekly_files(schedule, dev)):
         keep.update(android_models_of(cells_file, dev))
     keep.update(*sent_ahead(device_key_of(dev)).values())    # a retake's or a gap run's file need not be a weekly one
+    keep.update(repeat_moved.wanted_models(sys.modules[__name__], schedule, dev))      # nor a wanted pair's (§20)
 
     beside = weekly_files(schedule, dev)     # what a run that was stopped left: the others' went when they ended
     if dry:
@@ -4738,6 +5602,35 @@ def campaign_notes(rel_path):
     return notes
 
 
+BESIDE_MINUTES = 51  # what the beside pairs of one Mac run may take at most, as in scripts/bench_matrix_mac.sh
+
+
+def beside_minutes(part):
+    """Minutes the new releases beside the pinned ones may take of a sitting of this part: its own beside_minutes, else the
+    runner's default when its list has a beside= row that runs as a pair, else none. The sitting's place in the queue is that
+    much longer, so that a pair never costs a pinned row its turn. An ExecuTorch or MLX-LM row with beside= is a row like any
+    other, and expected_hours has it."""
+    if "beside_minutes" in part:
+        return int(part["beside_minutes"])
+    # a device without parts names no list of its own
+    rows = [ln.split("#", 1)[0].split() for ln in (read_lines(os.path.join(ROOT, part["cells"])) if part.get("cells") else [])]
+    pairs = (row for row in rows if row[:1] == ["mac"] and row[1] in MAC_BESIDE_PROGRAMS)
+    return BESIDE_MINUTES if any(word.startswith("beside=") for row in pairs for word in row[4:]) else 0
+
+
+def beside_words(rel_paths):
+    """The ledger's words for the two-program pairs of a Mac session (BESIDE.txt), or "": how many counted, and why the
+    others did not. They change no verdict: the pinned rows are the session's work."""
+    lines = [ln for rel in rel_paths for ln in read_lines(os.path.join(ROOT, rel, "BESIDE.txt"))]
+    pairs = sum(ln.startswith("PAIR ") for ln in lines)
+    why = collections.Counter(m.group(1) for ln in lines if ln.startswith("REFUSED ")
+                              for m in [re.search(r" reason=(\S+)", ln)] if m)
+    if not pairs and not why:
+        return ""
+    return (f"; new release beside the pinned one: {pairs} pair{'' if pairs == 1 else 's'}"
+            + (f", {sum(why.values())} refused ({', '.join(f'{w} x{n}' if n > 1 else w for w, n in why.items())})" if why else ""))
+
+
 def mac_capture_name(c):
     """The capture name assigned by bench_matrix_mac.sh's mac_cells and run_cell."""
     rt, opts = c["runtime"], c["opts"]
@@ -4776,8 +5669,11 @@ def beside_cell_of(cells, platform, arm, model, task, source):
             continue
         opts = c["opts"]
         tag = opts["beside"]
-        if platform == "mac" and c["runtime"] in MAC_BESIDE_RUNTIMES:
+        if platform == "mac" and c["runtime"] in MAC_BESIDE_RUNTIMES + MAC_BESIDE_PROGRAMS:
             if name == mac_capture_name(c):
+                return c
+        elif platform == "linux":
+            if name == f"{arm}_{model.replace('/', '_')}_{task}__beside{tag}.jsonl":   # run_linux_week.capture_stem
                 return c
         elif platform == "android":
             # run_cell.capture_stem: allocation/file hash in round mode or with an explicit context.
@@ -4791,6 +5687,11 @@ def beside_cell_of(cells, platform, arm, model, task, source):
             # before its timestamp, following the complete regime suffix.
             if name.endswith(".json") and any(name.startswith(s + suffix)
                                               and not name.startswith(s + suffix + "_") for s in stems):
+                return c
+        elif platform == "windows":
+            # run_windows_matrix.WinRow.stem
+            if name == (f"{arm}_{model.replace('/', '_')}_{task}__beside{tag}"
+                        + ("__warm" if opts.get("regime") == "warm" else "") + ".jsonl"):
                 return c
     return None
 
@@ -4842,17 +5743,22 @@ def recorded_cells(rel_path, cells_file, platform, ident, key=None):
     return set(want), set(have)
 
 
-def cells_measured(rel_path, cells_file, platform, ident, key=None, numbers=False):
-    """({cell: it} the device was to run, {cell: records}, those with a number when `numbers`): the file's rows of the
-    platform minus its excluded/manual rows and, on Android, the rows exclude-on= names for that device. The Mac
-    skips unsupported beside rows. Each supported beside row needs records in its own capture
-    file, as named in the summary's source column."""
-    plat = PLATFORM_TOKEN[platform]
-    cells = load_cells(os.path.join(ROOT, cells_file))
-    want = {(c["arm"], c["model_id"], c["task"], c["line"] if c.get("base_arm") else None): c
+def cells_wanted(cells, plat, key=None):
+    """{cell: it} of a list's cells that a device was to run: the rows of the platform (`plat`, a row's first word) minus
+    its excluded/manual rows and, on Android, the rows exclude-on= names for that device. The Mac skips unsupported
+    beside rows."""
+    return {(c["arm"], c["model_id"], c["task"], c["line"] if c.get("base_arm") else None): c
             for c in cells if c["platform"] == plat and not c["exclude"]
             and not (plat == "android" and key and key in c["exclude_on"])
             and not (plat == "mac" and c.get("base_arm") and c["runtime"] not in MAC_BESIDE_RUNTIMES)}
+
+
+def cells_measured(rel_path, cells_file, platform, ident, key=None, numbers=False):
+    """({cell: it} the device was to run (cells_wanted), {cell: records}, those with a number when `numbers`). Each
+    supported beside row needs records in its own capture file, as named in the summary's source column."""
+    plat = PLATFORM_TOKEN[platform]
+    cells = load_cells(os.path.join(ROOT, cells_file))
+    want = cells_wanted(cells, plat, key)
     have = collections.Counter()
     for r in sitting_rows([rel_path]):
         if r["campaign"] == rel_path and r["device"] == ident:
@@ -4872,9 +5778,12 @@ def cells_with_records(rel_path, cells_file, platform, ident, key=None):
     return len(want), len(want.keys() & have)
 
 
-def per_launch(cell, platform):
-    """The records one launch of a row writes: an Android launch on a long prompt has two passes, and so has one that counts its second."""
+def per_launch(cell, platform, rows=()):
+    """The records one launch of a row writes: an Android launch on a long prompt has two passes, and so has one that counts its second,
+    but for the anchor row of a list with other rows (`rows`: the list's on this phone)."""
     ctx = cell["opts"].get("context-tokens")
+    if platform == "android" and phone_runner().first_pass_only(cell, rows):
+        return 1
     return 1 + (platform == "android" and bool(phone_runner().context_prompt(cell["runtime"], cell["task"], int(ctx) if ctx else None)
                                                or phone_runner().counts_second_pass(cell["runtime"], cell["task"])))
 
@@ -4895,12 +5804,20 @@ def gate_owed(rel_path, cells):
     return [(r, v) for r, v in said if v.split()[0] in runner.RETRY_VERDICTS]
 
 
+def along_without(rel_path, cells_file, platform, ident, key=None):
+    """The rows of a run that only came along (came_along) and have no record in it."""
+    want, have = cells_measured(rel_path, cells_file, platform, ident, key)
+    came = side_by_side.along(os.path.join(ROOT, cells_file))
+    return [side_by_side.plain(came[c["line"]]) for k, c in want.items() if c["line"] in came and k not in have]
+
+
 def rows_not_run(rel_path, cells_file, platform, ident, key=None, out=None, open_rows=False, ended=True):
     """The rows a payload run left without a number or with too few runs, each once with the reason (scripts/not_run.py), from the
     runner's GATE_DEFERRED.txt and SKIPPED.txt and from `out` ({row name: why} of the models that are not on the phone:
     iphone_start). `open_rows`: also those without a number and without a reason, and those that lost a run (a launch that
     failed, a phone that went away, a list its limit stopped); they are due again, once (week_rerun). The Mac's runner names those
-    whose model file is not here, and no others. `ended`: the runner came to its end; else gate_owed is asked too."""
+    whose model file is not here, and no others. `ended`: the runner came to its end, or its
+    list runs no row again (turns_env); else gate_owed is asked too."""
     path = os.path.join(ROOT, rel_path)
     lines = {name: [ln for sub in ("app-path-android", "") for ln in read_lines(os.path.join(path, sub, name))]
              for name in ("GATE_DEFERRED.txt", "SKIPPED.txt")}
@@ -4918,12 +5835,15 @@ def rows_not_run(rel_path, cells_file, platform, ident, key=None, out=None, open
                      "cell": f"{c['runtime']} {c['model_id']} {c['task']}" + (f" beside={beside}" if beside else ""),
                      "model": c["model_id"], "task": c["task"], "beside": beside, "regime": regime,
                      "anchor": c["anchor"], "number": k in numbers, "recorded": k in recorded,
-                     "runs": (numbers[k], int(c["opts"].get("runs", RUNS_OF_A_ROW.get(platform, 0))) * per_launch(c, platform))})
+                     "runs": (numbers[k], int(c["opts"].get("runs", RUNS_OF_A_ROW.get(platform, 0))) * per_launch(c, platform, cells))})
     owed = [] if ended or platform != "android" else [
         not_run.entry(r["row"], r["cell"], not_run.DEFERRED, f"verdict {v}, the list ended before its re-run")
         for r, v in gate_owed(rel_path, [(r, c) for r, c in zip(rows, cells) if not c["anchor"] and r["runs"][0] >= r["runs"][1]])]
     return not_run.made(rows, not_run.gate_lines(lines["GATE_DEFERRED.txt"]) + no_file + owed, not_run.skip_lines(lines["SKIPPED.txt"]),
                         out or {}, open_rows)
+
+
+NO_FILE = "left out, model file not here"       # the ledger's words before no_file_words (night_report.NOT_HERE)
 
 
 def no_file_words(lists):
@@ -4983,18 +5903,24 @@ def read_session_json(rel_path):
 
 
 def measured_releases(rel_path, cells_file, ident):
-    """The newer releases whose lines (beside=) have a record in an Android run, sorted: SESSION.json's "releases"."""
+    """The newer releases whose lines (beside=) have a record in an Android run, sorted: SESSION.json's "releases"; none of a list of
+    one version (one_version)."""
+    if one_version(cells_file):
+        return []
     cells = load_cells(os.path.join(ROOT, cells_file))
     lines = [beside_cell_of(cells, "android", r["runtime"], r["model_id"], r["task"], r.get("source"))
              for r in sitting_rows([rel_path]) if r["campaign"] == rel_path and r["device"] == ident]
     return sorted({c["opts"]["beside"] for c in lines if c})
 
 
+PINS_TAKEN = [None]     # pins_taken() at this sitting's start
+
+
 def write_session(rel_path, payload):
     d = os.path.join(ROOT, rel_path)
     if not os.path.isdir(d):
         return
-    payload = dict(payload, schema="dashboard-job-session.v1", job="dashboard-v1")
+    payload = dict(payload, schema="dashboard-job-session.v1", job="dashboard-v1", **({"pins": PINS_TAKEN[0]} if any(PINS_TAKEN) else {}))
     with open(os.path.join(d, "SESSION.json"), "w") as fh:
         json.dump(payload, fh, indent=1, default=str)
     log(f"wrote {rel_path}/SESSION.json (admitted={payload.get('admitted')}, "
@@ -5005,6 +5931,9 @@ def write_session(rel_path, payload):
 # checkout stayed behind, or ""
 FORWARD_ENV = "BENCH_JOB_BEGUN_ON"
 SUMMARY_ENV = "BENCH_JOB_SUMMARY"       # results/summary could not be built at this firing's beginning: the words for its line
+ON_MAIN_ENV = "BENCH_JOB_ON_MAIN_AT"    # when this firing began on origin/main (a time with its zone)
+STAY_ENV = "BENCH_JOB_STAYS"    # the words for this firing's line when it stays on the commit of the evening step
+PIN_FILES = ("android/engine-pins.json", "environment.lock.json")       # the ones scripts/session_check.py reads a sitting by
 FROM_COMMAND_LINE = False
 ENDED_ENV = "BENCH_JOB_ENDED"   # ./bench: the file that says that this firing ended by itself
 LINE_ENV = "BENCH_JOB_LINE"     # set once this firing has written a ledger line
@@ -5018,9 +5947,35 @@ def behind():
     return "; ".join(words for words in (why and f"the checkout stayed behind origin/main: {why}", os.environ.get(SUMMARY_ENV)) if words)
 
 
-def begin_on_main():
-    """A firing (`auto`, the evening step too) begins by bringing its checkout to origin/main, then starts again with the code,
-    the schedule, the lists and the builds of that commit: what was pushed at 19:00 is sent at 20:30 and measured at 02:00.
+def stays_on(evening=None):
+    """The note of the evening step that this firing stays with (night_plan.py), or None: it goes to origin/main. The step for
+    phone EVENING takes what is new, unless another phone was made ready before it and still has a firing to come: they run
+    from one checkout."""
+    if evening and not night_notes.due(LOG_DIR, but=evening):
+        return None
+    return next((n for n in night_notes.notes(LOG_DIR) if n["key"] != evening), None)
+
+
+def staying(note):
+    """The words for a firing that stays with NOTE, or "" when main has nothing newer than its commit."""
+    import dashboard_post as post
+    main, name = f"refs/remotes/origin/{post.PUSH_BRANCH}", note["commit"][:8]
+    news = lambda *what: post.git(ROOT, "rev-list", "--count", f"{note['commit']}..{main}", "--", *what)[1].strip()     # noqa: E731
+    here = f"this firing runs on {name}, which the phones were made ready for at {note['at'][11:16]}"
+    rc, moved = post.git(ROOT, "diff", "--name-only", note["commit"], "HEAD", "--", ".", ":(exclude)results")
+    if rc != 0 or moved.strip():
+        here = f"the checkout is no longer on {name}, which the phones were made ready for at {note['at'][11:16]}: a list whose build no phone has is skipped"
+    elif news(".", ":(exclude)results") in ("", "0"):
+        return ""
+    pins = " (the version pins too)" if news(*PIN_FILES) not in ("", "0") else ""
+    return f"{here}; what is newer on origin/main{pins} counts from the next evening step on"
+
+
+def begin_on_main(evening=None):
+    """A firing (`auto`, the evening step too: EVENING, its phone) begins by bringing its checkout to origin/main, then starts
+    again with the code, the schedule, the lists and the builds of that commit: what was pushed at 19:00 is sent at 20:30 and
+    measured at 02:00. After an evening step it stays on that step's commit instead (stays_on). First goes out what earlier posts
+    left here.
     It is the post's own fast-forward with its rules (never under a running sitting, never over local changes), and it never
     goes onto a commit that does not start (does_not_start). The firings of one minute take turns, and count as no sitting to
     each other until they are through. When it cannot be done the firing goes on with the tree it has, and its ledger line says
@@ -5028,6 +5983,7 @@ def begin_on_main():
     if FORWARD_ENV in os.environ:
         return
     entry, why = f".job.lock.entering.{os.getpid()}", ""
+    os.environ[BEGAN_ENV] = time.strftime("%F %T")
     try:
         _try_lock(entry)
         with open(os.path.join(LOG_DIR, ".forward.lock"), "a") as turn:
@@ -5040,7 +5996,17 @@ def begin_on_main():
                     if time.monotonic() > end:
                         raise TimeoutError("another firing kept its turn for 10 minutes") from None
                     time.sleep(0.5)
-            why = bring_forward()
+            send_left(True)
+            note = stays_on(evening)
+            if note is None:
+                why = bring_forward()
+                if not why:
+                    os.environ[ON_MAIN_ENV] = datetime.datetime.now().astimezone().isoformat(timespec="seconds")
+            else:
+                import dashboard_post as post
+                post.fetch_main(ROOT, timeout=120)
+                os.environ[STAY_ENV] = staying(note)
+                log(os.environ[STAY_ENV] or f"this firing runs on {note['commit'][:8]}, which the phones were made ready for")
     except Exception as e:  # noqa: BLE001 - nothing here may cost the night
         why = f"{type(e).__name__}: {e}"
     if why:
@@ -5059,6 +6025,74 @@ def begin_on_main():
     os.environ.pop(LINE_ENV, None)
     started = getattr(sys, "orig_argv", [sys.executable, *sys.argv])        # orig_argv is new in Python 3.10
     os.execv(sys.executable, [sys.executable, *started[1:]])
+
+
+def send_left(goes_on):
+    """The results that earlier posts committed here and could not push (no network, a firing that was cut) go out by themselves:
+    python3 scripts/dashboard_post.py --left, with a line of its own in the posts' ledger. A firing at its beginning GOES ON: it
+    moves the checkout itself, and it leaves the sending to its end when the network does not answer within a minute, since the other
+    firings of that minute wait for it, or when a measurement runs on this host. At its end the step waits for that one, as every post
+    does, and brings the checkout to origin/main when no other firing needs it here."""
+    import dashboard_post as post
+    head, main = post.rev(ROOT, "HEAD"), post.rev(ROOT, f"refs/remotes/origin/{post.PUSH_BRANCH}")
+    if NO_POST or not head or not main or os.path.exists(post.move_note(ROOT)):
+        return
+    base, commits, _ = post.local_results(ROOT, main, head)
+    if not commits or goes_on and not post.not_sent_yet(ROOT, base, main, commits)[0]:
+        return
+    gate = phone_gate_env({"platform": "android"}, argparse.Namespace(dry_run=False), after_release=True)
+    if goes_on:
+        later = ("a measurement runs on this host" if window_open(gate) else
+                 "the network does not answer" if post.fetch_main(ROOT, timeout=60)[0] != 0 else "")
+        if later:
+            log(f"results of earlier posts wait here; {later}: they go out at the end of this firing")
+            return
+    with host_stage("the results that waited here", env=gate, logger=log):
+        rc, out = sh([sys.executable, POST, "--left", "--lock-timeout", str(POST_WAIT_S), *["--goes-on"] * goes_on], timeout=POST_TIMEOUT_S)
+    log(f"the results that waited here: exit {rc}: {one_line(out.strip().splitlines()[-1] if out.strip() else 'no word', 300)}")
+
+
+def pins_commit():
+    """The newest commit that changed the version pins, on this checkout's own line, or None."""
+    import dashboard_post as post
+    rc, out = post.git(ROOT, "log", "-1", "--first-parent", "--format=%H", "--", *PIN_FILES)
+    return out.strip() or None if rc == 0 else None
+
+
+def pins_taken():
+    """{"commit", "on_main_at"}: the version pins that a sitting starting now is measured by, for its SESSION.json, or None. They
+    are the evening step's, else the ones this firing began with, and always those of the files as they are here."""
+    note = next(iter(night_notes.notes(LOG_DIR)), None)
+    pins = note["pins"] if note else os.environ.get(ON_MAIN_ENV) and {"commit": pins_commit(), "on_main_at": os.environ[ON_MAIN_ENV]}
+    return pins if pins and pins["commit"] and pins["commit"] == pins_commit() else None
+
+
+def day_times(schedule, key, now, until):
+    """The firings by day of phone KEY (day_hours) between NOW and UNTIL. With hours that cannot be read, one just before UNTIL stands
+    for them: the checkout then stays until the next evening step."""
+    try:
+        hours = day_hours(schedule).get(key, [])
+    except ValueError as e:
+        log(f"WARN the hours by day cannot be read ({one_line(str(e), 200)}): the checkout stays until the next evening step")
+        return [until - datetime.timedelta(minutes=1)]
+    return sorted({at for day in (now, now + datetime.timedelta(days=1)) for w in hours if DAYS[day.weekday()] in w["days"] for at in
+                   (day.replace(hour=int(t[:2]), minute=int(t[3:]), second=0, microsecond=0) for t in w["at"]) if now < at < until})
+
+
+def note_evening(schedule, key, now=None):
+    """Phone KEY is made ready on this checkout's commit: noted for its firings up to the next evening step."""
+    import dashboard_post as post
+    if not isinstance(schedule.get("evening_send"), dict):
+        return
+    now = now or datetime.datetime.now()
+    others = [n for n in night_notes.notes(LOG_DIR, now) if n["key"] != key]
+    pins = (others[0]["pins"] if others and others[0]["commit"] == post.rev(ROOT, "HEAD") else
+            {"commit": pins_commit(), "on_main_at": os.environ.get(ON_MAIN_ENV) or now.astimezone().isoformat(timespec="seconds")})
+    until = next_firing([schedule["evening_send"]["from"]], now.astimezone()).replace(tzinfo=None)
+    times = slot_times(schedule, key) or slot_times(schedule)
+    night_notes.write(LOG_DIR, key, post.rev(ROOT, "HEAD"), pins,
+                      [at for at in (next_firing([t], now.astimezone()).replace(tzinfo=None) for t in times) if at < until]
+                      + day_times(schedule, key, now, until), until, now)
 
 
 def bring_forward():
@@ -5169,8 +6203,9 @@ def starts(schedule):
 
 
 def ledger(row):
-    if behind():
-        row = dict(row, reason=f"{row.get('reason', '')}; {behind()}")
+    said = "; ".join(filter(None, (behind(), os.environ.get(STAY_ENV))))
+    if said:
+        row = dict(row, reason=f"{row.get('reason', '')}; {said}")
     os.environ[LINE_ENV] = "1"      # not a global: a machine's module writes through this file loaded a second time
     os.makedirs(LOG_DIR, exist_ok=True)
     path = os.path.join(LOG_DIR, "ledger.tsv")
@@ -5185,6 +6220,7 @@ def ledger(row):
         fh.write("\t".join(str(row.get(k, "")) for k in
                            ("started", "ended", "device", "campaign", "verdict", "reason",
                             "exit", "minutes", "attempt")) + "\n")
+    note_start("line", row.get("device", ""), row.get("started"))
 
 
 def post_args(args, dirs):
@@ -5199,13 +6235,21 @@ def post_args(args, dirs):
     return out
 
 
+def spread_session(own_ok, own_reason, words):
+    """What SESSION.json says of a payload run's admission. The numbers of a list that is only for the spread by chance (`words`:
+    list_copy.spread_words) stand in no table, however good the anchor was. Without a good anchor it is a refused run like any other."""
+    if own_ok and words:
+        return {"admitted": False, "reason": f"only for the spread by chance: {words}", "spread_only": words}
+    return {"admitted": bool(own_ok), "reason": own_reason}
+
+
 def came_whole(rel_path):
-    """Whether a payload run came home whole, by its SESSION.json: admitted, the runner at its end without an error, the
+    """Whether a payload run came home whole, by its SESSION.json: admitted, or kept out of the tables by its own list alone; the runner at its end without an error, the
     phone there to the last, a number or a known reason for every row (not_run.ONCE; not_run.unsaid counts them too for a run
     whose rows are in no list, a rerun run's); and no launch lost on the way (the runner's FAILURES.txt), which the check
     holds a session for."""
     s = read_session_json(rel_path)
-    return not (s.get("admitted") is False or s.get("verdict") in ("TIMEOUT", "DEVICE") or s.get("runner_exit")
+    return not (s.get("admitted") is False and not s.get("spread_only") or s.get("verdict") in ("TIMEOUT", "DEVICE") or s.get("runner_exit")
                 or s.get("device_lost") or not_run.due(s, not_run.ONCE) or not_run.unsaid(s)
                 or any(read_lines(os.path.join(ROOT, rel_path, sub, "FAILURES.txt")) for sub in ("app-path-android", "")))
 
@@ -5236,30 +6280,34 @@ def leave_post(key, dev, args, code, dirs):
                            functools.partial(post_noted, key, lot, extra)))
 
 
-def post_sitting(code, dirs, dry, extra=()):
+def post_sitting(code, dirs, dry, extra=(), *, gate=None):
     """Hand a sitting that exited 0 to scripts/dashboard_post.py over the campaign dirs it wrote
     SESSION.json in (docs/dashboard-autopilot-v1.md) -> the command, or None when there is
     nothing to hand over (another exit code, no dir). A dry run prints the command and runs
     nothing. The post's output goes to this job log; its exit code, a HOLD or a failure is one
     line here and its own ledger line (logs/dashboard-job/autopilot-ledger.tsv), never the
-    sitting's exit code or ledger line. `extra`: post_args."""
+    sitting's exit code or ledger line. `extra`: post_args. `gate`: the wait for this host's measurement window
+    (phone_gate_env), held around the post alone; None where the caller holds it already (after_phone)."""
     if code != EXIT_OK or not dirs:
         return None
-    cmd = [PY, POST] + list(extra) + list(dirs)
+    cmd = [PY, POST] + ["--goes-on"] * GOES_ON[0] + list(extra) + list(dirs)
     log("post: $ " + " ".join(cmd) + ("   [dry-run: printed, not run]" if dry else
                                       "   [--no-post: printed, not run; a person runs it after review]"
                                       if NO_POST else ""))
     if dry or NO_POST:
         return cmd
+    import dashboard_post
     try:
-        rc = subprocess.run(cmd, cwd=ROOT, stdout=_LOG or None, stderr=subprocess.STDOUT,
-                            timeout=POST_TIMEOUT_S, env=dict(os.environ, PYTHONUNBUFFERED="1")).returncode
+        with contextlib.nullcontext() if gate is None else host_stage("post-sitting", env=gate, logger=log):
+            rc = subprocess.run(cmd, cwd=ROOT, stdout=_LOG or None, stderr=subprocess.STDOUT,
+                                timeout=POST_TIMEOUT_S, env=dict(os.environ, PYTHONUNBUFFERED="1")).returncode
     except subprocess.TimeoutExpired:
         rc = 124
     except OSError as e:
         log(f"post did not start: {e}")
         rc = 127
     what = {0: "committed, or nothing new", 1: "held, or a step after the commit failed", 2: "usage",
+            dashboard_post.UNSEEN: f"committed; {dashboard_post.NO_DROPS}",
             124: f"killed after {POST_TIMEOUT_S} s"}.get(rc, "?")
     log(f"post exit {rc} ({what}; logs/dashboard-job/autopilot-ledger.tsv) — the sitting's exit "
         f"{code} stands")
@@ -5305,28 +6353,107 @@ def owed_posts(key):
         return []
 
 
-def owe_post(key, args, code, dirs):
-    """Note the posts of a sitting (sitting_posts) that are still to come, in the place of those noted for a part of it."""
-    if NO_POST or args.dry_run or not dirs:
+def own_up(key):
+    """A post that was killed behind its push (its time was over, this computer went down) leaves no line in the post's ledger, and
+    its sitting is owed no more. The line is written here, with the commit and without a word of the check for drops in speed: the
+    next post looks into it, and the morning check says it (dashboard_post.unlooked)."""
+    import dashboard_post as post
+    try:
+        with open(os.path.join(LOG_DIR, f"{key}-post.json")) as fh:
+            tried = [o["dirs"] for o in json.load(fh) if o["tries"]]
+    except (OSError, ValueError):
+        return
+    owed = [o["dirs"] for o in owed_posts(key)]
+    told = {d for r in post.ledger_rows(ROOT) if r.get("bench_commit") for d in (r.get("dirs") or "").split()}
+    for dirs in tried:
+        names = [os.path.basename(d) for d in dirs]
+        rc, sha = post.git(ROOT, "log", "-1", "--format=%H", "--", *dirs)
+        if dirs in owed or told & set(names) or rc != 0 or not sha.strip():
+            continue
+        now = time.strftime("%F %T")
+        try:
+            post.write_ledger(ROOT, {"started": now, "ended": now, "dirs": " ".join(names), "bench_commit": sha.strip(),
+                                     "note": "error: this post was ended behind its commit and left no line of its own"})
+        except OSError as e:
+            log(f"WARN the post of {' '.join(names)} was ended behind its commit, and its line was not written ({e})")
+            continue
+        log(f"the post of {' '.join(names)} was ended behind its commit: the next post looks for a drop in speed in it")
+
+
+def note_posts(key, posts, instead_of=()):
+    """Note these posts, [(campaign dirs, the post's options)], as still to come, in the place of what was noted for their dirs
+    or for those of `instead_of`. It does not look at the folders: a list's is noted before it is moved into results/raw."""
+    posts = [(list(lot), list(extra)) for lot, extra in posts if lot]
+    dirs = set(instead_of).union(*(lot for lot, _ in posts))
+    if NO_POST or not dirs:
         return
     if f".post.lock.{key}" not in _LOCKS:
         _try_lock(f".post.lock.{key}")      # no other firing takes them up while this process lives (take_owed)
-    _write_owed(key, [o for o in owed_posts(key) if not set(o["dirs"]) <= set(dirs)]
-                + [{"dirs": lot, "extra": extra, "tries": 0} for lot, extra in sitting_posts(args, code, dirs)])
+    if f".post.lock.{key}" in _LOCKS:
+        own_up(key)     # before the list is written anew: what is on main leaves it
+    _write_owed(key, [o for o in owed_posts(key) if not set(o["dirs"]) <= dirs]
+                + [{"dirs": lot, "extra": extra, "tries": 0} for lot, extra in posts])
+
+
+def owe_post(key, args, code, dirs):
+    """Note the posts of a sitting (sitting_posts) that are still to come, in the place of those noted for a part of it."""
+    if not (NO_POST or args.dry_run) and dirs:
+        note_posts(key, sitting_posts(args, code, dirs), dirs)
+
+
+def post_owed(key, dirs=(), extra=(), *, gate=None):
+    """The post of this firing's own dirs, then of each list an earlier firing still owes, one post for each: a list that is
+    held holds no other."""
+    dirs = list(dirs)
+    own = [{"dirs": dirs, "extra": list(extra), "tries": 0}] if dirs else []
+    for owed in own + [o for o in owed_posts(key) if o["dirs"] != dirs and o["tries"] < POST_TRIES and not NO_POST]:
+        if not NO_POST:
+            _write_owed(key, [dict(o, tries=o["tries"] + (o["dirs"] == owed["dirs"])) for o in owed_posts(key)])
+        t0, started = time.time(), time.strftime("%F %T")
+        post_sitting(EXIT_OK, owed["dirs"], False, owed["extra"], gate=gate)
+        if not NO_POST:
+            own_up(key)
+            say_unlooked(key, owed["dirs"], t0, started)
+    if not NO_POST:
+        _write_owed(key, owed_posts(key))
+
+
+def owed_words(owed):
+    """What a firing's ledger line says about the lists earlier firings still owe."""
+    if NO_POST:
+        return ""
+    names = lambda some: " ".join(d for o in some for d in o["dirs"])
+    late, stuck = [o for o in owed if o["tries"] < POST_TRIES], [o for o in owed if o["tries"] >= POST_TRIES]
+    return (f"; the post of {names(late)} had not ended, it follows now" if late else "") + (
+        f"; NOT PUBLIC after {POST_TRIES} posts, a person runs: python3 scripts/dashboard_post.py {names(stuck)}" if stuck else "")
+
+
+def say_unlooked(key, dirs, t0, started):
+    """The job's ledger line for a post, begun at `started`, that sent these dirs out and in which nobody looked for a drop in speed."""
+    import dashboard_post
+    names = [os.path.basename(d) for d in dirs]
+    # over every line of this post: an older sitting that went out behind this one may have had the check that worked, for both
+    for why in [w for r, w in dashboard_post.unlooked(dashboard_post.ledger_rows(ROOT, started)) if (r.get("dirs") or "").split() == names][-1:]:
+        ledger({"started": started, "ended": time.strftime("%F %T"), "device": key, "campaign": "", "verdict": NOTHING,
+                "reason": f"{dashboard_post.NO_DROPS} ({' '.join(names)}): {why}; the next post whose check works looks into them too",
+                "exit": EXIT_OK, "minutes": round((time.time() - t0) / 60, 1), "attempt": 1})
 
 
 def post_noted(key, dirs, extra=()):
     """The post of a sitting that owe_post noted. The try is counted before it starts; the last one that leaves no commit
-    gives the sitting to a person, in a line of its own, once."""
+    gives the sitting to a person, in a line of its own, once. So does one that sent it out and in which nobody looked for a drop
+    in speed; it is not posted again for that: what is on main is owed no more, whatever the post's exit code."""
     t0, started = time.time(), time.strftime("%F %T")
     _write_owed(key, [dict(o, tries=o["tries"] + (o["dirs"] == list(dirs))) for o in owed_posts(key)])
     post_sitting(EXIT_OK, dirs, False, extra)
+    own_up(key)
     owed = owed_posts(key)
     _write_owed(key, owed)
     if any(o["dirs"] == list(dirs) and o["tries"] >= POST_TRIES for o in owed):
         ledger({"started": started, "ended": time.strftime("%F %T"), "device": key, "campaign": "", "verdict": NOTHING,
                 "reason": f"NOT PUBLIC after {POST_TRIES} posts, a person runs: python3 scripts/dashboard_post.py {' '.join(dirs)}",
                 "exit": EXIT_OK, "minutes": round((time.time() - t0) / 60, 1), "attempt": 1})
+    say_unlooked(key, dirs, t0, started)
 
 
 def owing_phones(schedule, key, own=None):
@@ -5343,6 +6470,7 @@ def take_owed(key, dev, args, sitting=()):
     name = f".post.lock.{key}"
     if args.dry_run or NO_POST or (name not in _LOCKS and _try_lock(name) is not None):
         return
+    own_up(key)
     for owed in owed_posts(key):
         if owed["tries"] < POST_TRIES and not set(owed["dirs"]) <= set(sitting):
             log(f"the post of {' '.join(owed['dirs'])} had not ended: it follows, try {owed['tries'] + 1} of {POST_TRIES}")
@@ -5394,20 +6522,43 @@ def beside_used(key, now=None):
         return {}
 
 
+def gb_short(gb):
+    """The GB that were missing, one decimal and never less than there were."""
+    return f"{math.ceil(round(gb * 10, 6)) / 10:.1f}"
+
+
 def beside_out(args, info, cells_file, dev, no_room=(), used=None):
     """{build: why (the form of beside_guard.ENV)} of the builds whose rows a run of `cells_file` leaves out from its first
     round on: those of beside_out_before (args.beside_out), those that are not on the phone (info beside_missing,
-    builds_apart), those no night has the time for (info beside_no_time, beside_too_long), and `no_room` (PartState); all of
+    builds_apart), those no night has the time for (info beside_no_time, beside_too_long), those that wait for other lists' turn
+    or cost the week a list (info beside_rest: beside_rotation), and `no_room` (PartState); all of
     them once the night's time for newer releases is used up (`used`: beside_used, args.beside_used). A build has the name
     of what the rows run on `dev` (on_phone), as the runner has it: a phone may take another file of the release than the
     list says."""
     used, path = used if used is not None else getattr(args, "beside_used", None) or {}, os.path.join(ROOT, cells_file)
     spent = beside_guard.total(used) > beside_guard.SLOW_BUDGET_S and os.path.exists(path)
     return {**{b: {"cause": beside_guard.SPENT} for b in filter(None, map(beside_guard.build_of, on_phone(load_cells(path), dev) if spent else ()))},
+            **{b: {"cause": cause, **({"short": gb_short(info["beside_space"][1][cells_file])} if cause == beside_guard.NO_ROOM else {})}
+               for b, cause in info.get("beside_rest", {}).get(cells_file, {}).items()},
             **{b: {"cause": beside_guard.NO_TIME} for b in info.get("beside_no_time", {}).get(cells_file, ())},
-            **{b: {"cause": beside_guard.NO_ROOM} for b in no_room},
+            **{b: {"cause": beside_guard.NO_ROOM, **({"short": gb_short(gb)} if gb else {})} for b, gb in dict(no_room).items()},
             **{b: {"cause": beside_guard.NOT_THERE} for b in info.get("beside_missing", {}).get(cells_file, {})},
             **(getattr(args, "beside_out", None) or {})}
+
+
+def one_version(cells_file):
+    """Whether a list runs one version beside itself, only for the spread by chance (list_copy.py). Its second line is no newer release that gives
+    way to anything: without it the run measures nothing, so the list keeps it or does not run."""
+    return bool(cells_file and list_copy.spread_words(cells_file, ROOT))
+
+
+def pairs_lost(args, info, cells_file, dev, no_room=()):
+    """Why a list of pairs, a first night's or a repeat's (§20), cannot run now: the builds of its lines beside that would be left
+    out of it (beside_out), "" when none is. Without them the pinned lines alone would run, for a comparison nobody gets."""
+    out = beside_out(args, info, cells_file, dev, no_room)
+    mine = dict.fromkeys(filter(None, map(beside_guard.build_of, on_phone(load_cells(os.path.join(ROOT, cells_file)), dev)))) if out else ()
+    return "; ".join(f"beside {b.split('/', 1)[1]}: {beside_guard.cause_words(out[b])}" + (f", left out since {out[b]['since']}" if out[b].get("since") else "")
+                     for b in mine if b in out)
 
 
 def beside_env(args, info, cells_file, dev, st, dry):
@@ -5415,7 +6566,7 @@ def beside_env(args, info, cells_file, dev, st, dry):
     night's time (USED_ENV), {} when there are none."""
     path = os.path.join(ROOT, cells_file)
     mine = {beside_guard.build_of(c) for c in on_phone(load_cells(path), dev)} if os.path.exists(path) else set()
-    out = {b: {k: v for k, v in said.items() if k in ("cause", "exit", "since") and v}
+    out = {b: {k: v for k, v in said.items() if k in ("cause", "exit", "since", "short") and v}
            for b, said in beside_out(args, info, cells_file, dev, st.no_room).items() if b in mine}
     used = getattr(args, "beside_used", None) or {}
     env = {beside_guard.USED_ENV: json.dumps(used)} if used and mine - {None} else {}
@@ -5425,6 +6576,28 @@ def beside_env(args, info, cells_file, dev, st, dry):
         + ", ".join(said["cause"] + (f" since {said['since']}" if said.get("since") else "") for said in out.values())
         + (" [dry-run]" if dry else ""))
     return {**env, beside_guard.ENV: json.dumps(out)}
+
+
+def turns_env(key, dev, cells_file, run_env, base):
+    """`run_env` with the block re-runs of a phone's run off (GATE_RETRY=0) or on, as the rows of its list say: off when one of them is
+    there twice, by two engines or by two builds of one (side_by_side.in_turns). A row that is run again after the last round has
+    nothing beside it, and the pair is lost. So no program that writes a newer release's line into a list has to change its entry:
+    what schedule.json says does not count, and a word that says something else is named in the log. `base`: the environment without
+    the entry's (list_env). The builds that the run leaves out (beside_env) have the names the phone's runner gives them (on_phone)."""
+    path, left_out = os.path.join(ROOT, cells_file), json.loads(run_env.get(beside_guard.ENV) or "{}")
+    rows = [c for c in on_phone(load_cells(path), dev) if not (c["anchor"] or c["exclude"] or key in c["exclude_on"])]
+    gone = {c["line"] for c in rows if beside_guard.build_of(c) in left_out}
+    try:
+        off = side_by_side.in_turns(path, key, gone)
+    except Exception as e:      # noqa: BLE001 (the names of the page are no reason to lose a run)
+        # without them two engines are two, whatever their models: a pair that is lost costs more than a re-run that is not made
+        off = any(c["opts"].get("beside") for c in rows if c["line"] not in gone) or len({c["runtime"] for c in rows if c["line"] not in gone}) > 1
+        log(f"WARN {cells_file}: its models have no names ({type(e).__name__}: {e}); by its engines it {'compares two' if off else 'compares nothing'}")
+    word, now = run_env.get("GATE_RETRY"), {"GATE_RETRY": "0"} if off else {k: v for k, v in base.items() if k == "GATE_RETRY"}
+    if word is not None and word != now.get("GATE_RETRY", "1"):
+        log(f"{cells_file}: its entry says GATE_RETRY={word}; by its rows it {'compares two' if off else 'compares nothing'}, so it runs "
+            f"{'no row' if off else 'a flagged row'} again")
+    return {**{k: v for k, v in run_env.items() if k != "GATE_RETRY"}, **now}
 
 
 def beside_became(args, key, dev, cells_file, rel_path):
@@ -5507,6 +6680,7 @@ def attempt(schedule, key, dev, attempt_no, args):
     takes (in its turn in the line, or by hold_acquire) is given back here and nowhere else, once,
     whatever ended the sitting: an error, a TERM or HUP to this process included (stoppable)."""
     desk = Desk()
+    PINS_TAKEN[0] = None if args.dry_run else pins_taken()
     with stoppable(dev["platform"] in FIRING_PLATFORMS and not args.dry_run):
         try:
             got = sitting_of(schedule, key, dev, attempt_no, args, desk)
@@ -5529,7 +6703,8 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
     # the weekly plan's runs that earlier sittings this week left (a sitting stopped at release_by, §11)
     left = sitting_left(schedule, key, dev, args)
     cuts = "" if args.dry_run or args.cells else (cuts_untold(key, dev, week_start(datetime.datetime.now()))
-                                                  + behind_untold(schedule, key, dev, datetime.datetime.now()))
+                                                  + behind_untold(schedule, key, dev, datetime.datetime.now())
+                                                  + moved_untold(key, dev, left, datetime.datetime.now()))
     # the rows the week's runs left open (week_rerun), grouped by catalog after the anchor phase
     rerun_files = week_reruns(schedule, key, dev, left, date)
     # the runs made or given up, not tried again: this firing's (own_firing's set, one for all its sittings) or, for a
@@ -5539,13 +6714,14 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
     args = argparse.Namespace(**dict(vars(args), part_entry=part, week_left=left, rerun_files=rerun_files,
                                      skip_tonight=skip_tonight,
                                      beside_out=beside_out_before(key) if platform == "android" else {},
-                                     beside_used=beside_used(key) if platform == "android" else {}))
+                                     beside_used=beside_used(key) if platform == "android" else {},
+                                     beside_turns=beside_turns_had(schedule, key, dev) if platform == "android" and not args.cells else {}))
     stem = f"{date}-dashboard-v1-{key}" + (f"-{part['tag']}" if part else "") + suffix
     n = attempt_no
     # a weekly sitting never runs in a campaign an earlier sitting of the day ran in (its anchor phase's
     # dir is on disk): admit() would pool both sittings' anchor rows;
-    # the next -r<n> is free. Nor does a retake that is tried again on its day: its number would be the median of both tries
-    while (not args.cells or getattr(args, "retake", None)) and os.path.isdir(os.path.join(ROOT, campaign_rel(
+    # the next -r<n> is free. Nor does a retake or a repeat that is tried again on its day: its number would be the median of both tries
+    while (not args.cells or getattr(args, "retake", None) or getattr(args, "repeat", None)) and os.path.isdir(os.path.join(ROOT, campaign_rel(
             stem + (f"-r{n}" if n > 1 else "") + "-anchor", platform))):
         n += 1
     base = stem + (f"-r{n}" if n > 1 else "")
@@ -5580,7 +6756,9 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
         log(f"the week's plan: {', '.join(left_tags(dev, left))} left by this week's earlier sittings — "
             "this sitting runs those" if begun else
             f"the week's order, the longest without a session first: {', '.join(left_tags(dev, left))}")
-        if left.get("first"):
+        if left.get("moved"):
+            log(moved_words(dev, left))
+        elif left.get("first"):
             log(f"before all others, for the first numbers of a newer release: "
                 f"{', '.join(run_tag(f, {e['cells']: e for e in dev.get('extra_cells') or []}) for f in left['first'])}")
     # the device's release_by: the hold is given back by then (§11); never into a keeper's hold
@@ -5597,7 +6775,8 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
         env["BENCH_NO_SEND_WINDOW"] = f"{NO_SEND[0]}-{NO_SEND[1]}"
     for rerun_file, rows in rerun_files.items():
         log(f"the week's plan: {len(rows)} cell{'s' if len(rows) > 1 else ''} left open earlier this week (a gate re-run "
-            f"release_by deferred, a row without a number) — the rerun run over {rerun_file} after the anchor phase")
+            f"release_by deferred, a row without a number) — the rerun run over {rerun_file} after the anchor phase"
+            + (f"; {len(also)} more, because they are compared with one of these" if (also := came_along(rerun_file)) else ""))
 
     if HOLD_KEEPER is not None:
         # judged before the preflight, in a dry run too: the preflight's hold check reads
@@ -5706,7 +6885,7 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
             a newer release did in it counts."""
             if os.path.isdir(os.path.join(ROOT, rel_path)):
                 write_session(rel_path, {"campaign": rel_path, "phase": phase,
-                                         "cells": tilde(cells_file) if comparison else cells_file, "device_key": key,
+                                         "cells": list_name(cells_file, rel_path, not comparison), "device_key": key,
                                          "device_display": dev["display"], "device_identifier": dev["identifier"],
                                          "platform": platform, "attempt": attempt_no, "started": started,
                                          "ended": time.strftime("%F %T"), "admitted": False, "verdict": "LOST",
@@ -5718,6 +6897,7 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
         comparison = None if dry else getattr(args, "comparison", None)
         if comparison:
             mark_comparison(anchor_rel, comparison)
+        phase_a = datetime.datetime.now()
         try:
             rc = run_matrix(schedule["anchors"], platform, anchor_camp, env, 45 * 60, dry, watch=eta, hold=hold)
         except HoldLost as e:
@@ -5779,7 +6959,6 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
         # each runs after the set as its own tagged session with its own timeout
         # (the tag: the entry's "tag", else from the file name as for a half);
         # an explicit --cells retake never fans out into them
-        extras = {e["cells"]: e for e in dev.get("extra_cells") or []}
         plan = payload_plan(schedule, dev, args, info)
         one_part = getattr(args, "one_part", False)
         worst = EXIT_OK
@@ -5800,7 +6979,7 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
             """(the phone as it reads now, part_state) of the i-th run."""
             phone = (PhoneNow(dev, mine=not dry, free=info.get("free_gb") if dry else None) if platform == "android"
                      else None)
-            return phone, part_state(schedule, key, dev, args, info, plan[i], plan[i + 1:], phone)
+            return phone, state_or_alone(schedule, key, dev, args, info, plan[i], plan[i + 1:], phone)
 
         def passed_over(p, st):
             """Whether the run does not start; said in the log (hold_eta takes the line) and, but for one that waits for a
@@ -5818,6 +6997,8 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
             out[st.word].append(p)
             if st.word not in (HELD_BACK, TOO_LATE):
                 skip_tonight.add(p.cells)
+            elif not dry and not host_lacks(p.cells, dev)[1]:       # nothing of it can run without a file that only a person fetches
+                no_files.append((p.cells, rows_lacking(p.cells, dev)))
             return True
         for i, p in enumerate(plan):
             cells_file, tag, kind = p.cells, p.tag, p.kind
@@ -5839,26 +7020,44 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
                     break
                 log(f"between parts (§13): no keeper waits in the phone's line; {tag} follows at once"
                     + (" [dry-run]" if dry else ""))
-            run_env = dict(env, **(gap or {}).get("env", {}))
-            if kind == EXTRA:
-                run_env.update(extras[cells_file].get("env") or {})
+            base_env = dict(env, **(gap or getattr(args, "repeat", None) or {}).get("env", {}))
+            run_env = dict(base_env, **list_env(dev, cells_file))
             catalog = entry_catalog(dev, cells_file)
             if catalog:
                 run_env["BENCH_EXTRA_CATALOG"] = os.environ.get("BENCH_EXTRA_CATALOG") or catalog
             gone = info.get("side_build_missing", {}).get(cells_file) if platform == "android" else None
             if gone:
                 run_env["BENCH_TOOLS_NOT_THERE"] = " ".join(sorted(gone))
-            camp = base if kind in (WHOLE, GAP) else f"{base}-{tag}"
+            minutes = (plan_entry(dev, cells_file) or {}).get("beside_minutes")
+            if minutes:    # what this part's new releases beside the pinned ones may take (bench_matrix_mac.sh)
+                run_env["BENCH_BESIDE_MINUTES"] = str(int(minutes))
+            if getattr(args, "no_beside", False):
+                run_env["BENCH_BESIDE_MINUTES"] = "0"      # the runner refuses each pair, for want of time (BESIDE.txt)
+            camp = base if kind in (WHOLE, GAP, REPEAT) else f"{base}-{tag}"
             if deadline is not None:
                 # release_by (§11): a run expected to end past it is not started, a shorter one after it is;
                 # the run under way was never stopped. The hold's own estimate has read this sitting's
                 # launches; a dry run's clock is the plan's
                 at = clock if dry else datetime.datetime.now()
+                # what is left of the night is known better now: asked again before each run
+                rest = info.get("beside_rest", {}).get(cells_file, {})
+                beside_rotation(schedule, key, dev, args, info, [x for x in (eta.sitting if eta is not None else None, fit) if x is not None],
+                                None if fit is None or (whole := whole_night(schedule, key, dev, fit)) is None else whole + hold_eta.GATE_RESERVE_S,
+                                (deadline - at).total_seconds(), deadline,
+                                ran=() if last_rel is None else {q.cells for q in plan[:i] if not any(q in held for held in out.values())})
+                if phone is not None and info.get("beside_rest", {}).get(cells_file, {}) != rest:
+                    # lines that the run takes along after all need the room of their caches
+                    st = part_state(schedule, key, dev, args, info, p, plan[i + 1:], phone)
+                    if passed_over(p, st):
+                        continue
                 need, end = run_start_test(eta.sitting if eta is not None else fit, cells_file, at,
                                            profile=getattr(args, "profile", False) and platform == "android")
                 if need is None and eta is not None:
                     need, end = run_start_test(fit, cells_file, at,
                                                profile=getattr(args, "profile", False) and platform == "android")
+                if need is not None and end > deadline:
+                    saved = make_room(schedule, key, dev, args, info, p, deadline, at, over=(end - deadline).total_seconds())
+                    need, end = need - saved, end - datetime.timedelta(seconds=saved)
                 if need is None:
                     log(f"WARN release_by: no estimate of {cells_file}; it runs")
                 elif end > deadline:
@@ -5890,11 +7089,17 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
                 no_tool.append(f"{tag} ({rows})")
                 log(f"{tag}: rows left out, side build not on the phone ({builds_words(gone)}): {rows}"
                     + (" [dry-run]" if dry else ""))
+            if platform == "android" and not dry:
+                leave_idle_out(cells_file, dev, gone)
             rel_path = campaign_rel(camp, platform)
             session_timeout = run_limit(schedule, key, dev, args, info, cells_file, list_limit(dev, p, plan))
             if gap and deadline is not None and not dry:
                 # its lengths may be estimates: it is stopped when the phone is due back, whatever it is doing
                 session_timeout = min(session_timeout, max((deadline - datetime.datetime.now()).total_seconds(), 1.0))
+            if kind == REPEAT and not dry:
+                # its minutes count from the anchor phase on, and it is stopped when the phone is due back
+                end = min([phase_a + datetime.timedelta(seconds=args.repeat["seconds"])] + ([deadline] if deadline else []))
+                session_timeout = min(session_timeout, max((end - datetime.datetime.now()).total_seconds(), 1.0))
             # Capture the runnable payload before launch, independently of later regeneration.
             rung = not dry and platform == "mac" and is_rung_file(
                 cells_key(cells_file), {cells_key(f) for q in device_parts(dev) for f in q.get("rungs", [])})
@@ -5908,6 +7113,8 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
                 mark_comparison(rel_path, comparison)
             prof_rc, log_at = None, log_size()
             run_env.update(beside_env(args, info, cells_file, dev, st, dry))
+            if platform == "android":
+                run_env = turns_env(key, dev, cells_file, run_env, base_env)
             try:
                 if platform == "android" and not dry:
                     send_first(hold, dev, phone, cells_file, run_env, session_timeout)
@@ -5916,7 +7123,7 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
                     # its last run was too long: this one ends by release_by, however far it is
                     limit = min(limit, max((deadline - (at if dry else datetime.datetime.now())).total_seconds()
                                            - hold_eta.GATE_RESERVE_S, 60.0))
-                    log(f"{tag}: too long for a night last time, once more as the first list; stopped after "
+                    log(f"{tag}: too long last time, once more as the first list; stopped after "
                         f"{hold_eta.fmt_span(limit)}, for release_by")
                 rc = run_matrix(cells_file, platform, camp, run_env, limit, dry, watch=eta, hold=hold)
                 if rc == 124 and cells_file == info.get("again"):
@@ -5979,8 +7186,10 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
             no_number += failed_said
             if platform == "iphone" and rc != 124:
                 iphone_model_files(dev, rel_path, cells_file, env)
+            spread = list_copy.spread_words(cells_file, ROOT)       # a row of such a list is due with its list alone
             lacking = rows_not_run(rel_path, cells_file, platform, dev["identifier"], key, rows_out,
-                                   platform in FIRING_PLATFORMS and cells_file not in rerun_files and not args.cells, not rc)
+                                   platform in FIRING_PLATFORMS and cells_file not in rerun_files and not args.cells and not spread,
+                                   not rc or run_env.get("GATE_RETRY") == "0")
             no_file = [d for d in lacking if d["why"] == not_run.NO_FILE]
             if no_file:
                 no_files.append((cells_file, no_file))
@@ -6028,14 +7237,13 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
                 log(f"device lost mid-session: {lost[-1]}")
             releases = measured_releases(rel_path, cells_file, dev["identifier"]) if platform == "android" else []
             write_session(rel_path, {"campaign": rel_path, "phase": "payload",
-                                     "cells": tilde(cells_file) if comparison else cells_file,
+                                     "cells": list_name(cells_file, rel_path, not comparison),
                                      "device_key": key,
                                      "device_display": dev["display"],
                                      "device_identifier": dev["identifier"],
                                      "platform": platform, "attempt": attempt_no,
                                      "started": started, "ended": time.strftime("%F %T"),
-                                     "admitted": bool(own_ok), "verdict": verdict,
-                                     "reason": own_reason, "anchor": own_details,
+                                     **spread_session(own_ok, own_reason, spread), "verdict": verdict, "anchor": own_details,
                                      "anchor_phase": anchor_rel, "runner_exit": rc,
                                      "cells_expected": expected, "cells_with_records": have,
                                      **({"cells_failed": failed} if failed else {}),
@@ -6044,6 +7252,9 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
                                      **({"device_lost": lost} if lost else {}),
                                      **({"left_out": left_out} if left_out else {}),
                                      **({"carries": rerun_files[cells_file]} if cells_file in rerun_files else {}),
+                                     **({"along": along} if (along := came_along(cells_file)) else {}),
+                                     **({"along_lost": lost_too} if along and (lost_too := along_without(
+                                         rel_path, cells_file, platform, dev["identifier"], key)) else {}),
                                      **({"releases": releases} if releases else {}),
                                      **({"extra_catalog": catalog} if catalog else {}),
                                      **({"part": part["tag"]} if part else {}),
@@ -6051,6 +7262,8 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
                                         if deadline is not None else {}),
                                      **({"retake": args.retake} if getattr(args, "retake", None) else {}),
                                      **({"gap": {k: gap[k] for k in ("cells", "rows")}} if gap else {}),
+                                     **({"repeat": {k: args.repeat[k] for k in ("ids", "nights")}}
+                                        if getattr(args, "repeat", None) else {}),
                                      **({"profile": {"exit": prof_rc, "dir": f"{rel_path}/profiles"}}
                                         if prof_rc is not None else {}),
                                      **campaign_notes(rel_path)})
@@ -6083,12 +7296,14 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
                            (UNDER_FLOOR, "skipped tonight, the free space during the part would fall below the phone's "
                                          f"floor ({dev.get('free_floor_gib')} GiB)"),
                            (HELD_BACK, "not started, model copies not on the phone in the no-send window")):
-            if out[word]:
-                reason += f"; {said}: " + ", ".join(os.path.basename(p.cells) if word == NO_BUILD else p.tag
-                                                    for p in out[word])
+            by = {}
+            for p in out[word]:
+                own = own_build_words(info.get("side_build_missing", {}).get(p.cells)) if word == NO_BUILD else ""
+                by.setdefault(f"skipped, {own}" if own else said, []).append(os.path.basename(p.cells) if word == NO_BUILD else p.tag)
+            reason += "".join(f"; {why}: {', '.join(names)}" for why, names in by.items())
         reason += "".join(f"; not started, {p.tag}: {info['long'][p.cells]}" for p in out[TOO_LONG])
         if no_files:
-            reason += f"; left out, model file not here: {no_file_words(no_files)}"
+            reason += f"; {NO_FILE}: {no_file_words(no_files)}"
         if came_short:
             reason += f"; rows without all their runs, due again this week: {', '.join(came_short)}"
         if no_tool:
@@ -6102,6 +7317,8 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
             reason += "; not started: " + "; ".join(f"{', '.join(names)}: {why}" for why, names in by.items())
         if no_number:
             reason += f"; no number for {len(no_number)} cell{'s' if len(no_number) > 1 else ''}: {failed_words(no_number)}"
+        if platform == "mac":
+            reason += beside_words(created)
         if out[TOO_LATE]:
             why = (f"release_by {deadline:%H:%M}: not started, {later_words(schedule, key)}: "
                    + ", ".join(p.tag for p in out[TOO_LATE]))
@@ -6215,7 +7432,8 @@ def retake_result(code, reason, sessions):
     0 marks the retakes done, so only when their run was made and every row of it has a record. The busy code leaves them
     pending and counts no attempt: their run was not made (the phone busy, not ready, short of space; an anchor phase
     that was not admitted counts, as it always has), or a row's gate re-run was deferred at release_by, or a row did not start
-    for want of its engine or its model file (its next sitting takes it)."""
+    for want of its engine or its model file (its next sitting takes it). A row that only came along (SESSION.json "along")
+    is no retake: what became of it says nothing here."""
     made = [s for s in sessions if s.get("phase") == "payload"]
     if code != EXIT_OK:
         ran = bool(made) or (bool(sessions) and code in (EXIT_ABORTED, EXIT_TIMEOUT))
@@ -6225,11 +7443,12 @@ def retake_result(code, reason, sessions):
     for why, words in ((not_run.DEFERRED, "the gate's re-run was deferred at release_by in"),
                        (not_run.NO_TOOL, "an engine was not on the phone in"),
                        (not_run.NO_FILE, "a model file was not on this host in")):
-        held = [str(s.get("campaign")) for s in made if not_run.of(s, why)]
+        held = [str(s.get("campaign")) for s in made
+                if any(side_by_side.plain(d.get("row") or "") not in (s.get("along") or ()) for d in not_run.of(s, why))]
         if held:
             return EXIT_BUSY, f"{reason}; {words} {', '.join(held)}"
     short = [f"{s.get('cells_with_records')} of {s.get('cells_expected')} rows of {s.get('campaign')}" for s in made
-             if (s.get("cells_with_records") or 0) < (s.get("cells_expected") or 0)]
+             if (s.get("cells_with_records") or 0) + len(s.get("along_lost") or ()) < (s.get("cells_expected") or 0)]
     if short:
         return EXIT_ABORTED, f"{reason}; records for only {', '.join(short)}"
     return code, reason
@@ -6437,10 +7656,14 @@ def ddp_asked(d):
     return posted
 
 
+WITHDRAWN = "WITHDRAWN"         # in the verdict's place: a person took the sitting out (scripts/withdraw.py)
+
+
 def ddp_tried(key, monday, root=None):
     """The newest sitting of lab unit `key` started since `monday` (the window's start, ddp_window) that
     ran Device Run sessions and was not admitted (its SESSION.json; without one, a stored operation in
-    ddp/) -> (dir name, verdict, reason), or None: one billed attempt a window, the next waits for a person."""
+    ddp/) -> (dir name, verdict, reason), or None: one billed attempt a window, the next waits for a person. One that was
+    withdrawn was billed too: (dir name, WITHDRAWN, why)."""
     best = None
     for d in glob.glob(os.path.join(root or ROOT, "results", "raw", f"*-dashboard-v1-{key}-*")):
         # a session is billed from its POST on, whatever became of the sitting: killed, it left no SESSION.json
@@ -6461,7 +7684,8 @@ def ddp_tried(key, monday, root=None):
         if s.get("admitted", True) or not ((s.get("ddp") or {}).get("sessions") or posted) or t < monday:
             continue
         if best is None or t > best[0]:
-            best = (t, os.path.basename(d), s.get("verdict"), s.get("reason"))
+            gone = s.get("withdrawn")
+            best = (t, os.path.basename(d), *((WITHDRAWN, gone.get("why")) if gone else (s.get("verdict"), s.get("reason"))))
     return best[1:] if best else None
 
 
@@ -6520,6 +7744,13 @@ def ddp_sitting(schedule, key, dev, args, cells=None, suffix=None):
     if ddp_asked(os.path.join(ROOT, rel)):
         raise ConfigError(f"{rel} asked for a Device Run session already (its ddp/), which may be billed: look at "
                           "it first; a second sitting today takes --suffix")
+    try:        # first of all, and in the ledger with its whole sentence; bench matrix --ddp reads the two again (android/ddp/billing.py)
+        pays = "billed to " + billing.without_names(billing.pair()[2])
+    except billing.NotNamed as e:
+        if not dry:
+            raise ConfigError(billing.nameless(str(e))) from None
+        pays = f"no Cloud project named yet: {billing.nameless(str(e))}"
+    log(f"ddp: {pays}")
     rc, out = ddp_doctor()
     if rc != 0:
         fails = [ln.strip() for ln in out.splitlines() if ln.strip().startswith("FAIL")]
@@ -6563,7 +7794,7 @@ def ddp_sitting(schedule, key, dev, args, cells=None, suffix=None):
     named = "".join(f"; {text}" for text in unknown)     # for the ledger, as attempt() names them
     admitted = bool(have)
     reason = DDP_REASON if admitted else f"no record (bench matrix --ddp exit {rc}: {log_tail()})"
-    write_session(rel, {"campaign": rel, "phase": "payload", "cells": cells, "device_key": key,
+    write_session(rel, {"campaign": rel, "phase": "payload", "cells": list_name(cells, rel), "device_key": key,
                         "device_display": dev["display"], "device_identifier": dev["identifier"],
                         "platform": "ddp", "attempt": 1, "started": started, "ended": time.strftime("%F %T"),
                         "admitted": admitted, "verdict": "TIMEOUT" if rc == 124 else "COMPLETED",
@@ -6590,6 +7821,7 @@ def ddp_slot(schedule, key, dev, args, cells=None, suffix=None):
     """A lab unit's sitting with its close: the ledger line, the done line, then the post over its dir
     when it exits 0 (no hold to release first) -> its exit code."""
     t0, started = time.time(), time.strftime("%F %T")
+    PINS_TAKEN[0] = None if args.dry_run else pins_taken()
     code, reason, camp, sitting = EXIT_CONFIG, "", "", []
     try:
         code, reason, camp, sitting = ddp_sitting(schedule, key, dev, args, cells, suffix)
@@ -6788,11 +8020,13 @@ def device_sessions(schedule, rows, admitted, skip=()):
     newest first. A session is a `-dashboard-v1-` campaign that is not the
     anchor probe, matched on the device's identifier and platform, whose
     SESSION.json does not say admitted:false (absent = admitted, as in
-    render_dashboard); its time is its last record's. Hand-run first passes
+    render_dashboard) or says that its list is only for the spread by chance: that
+    list has run; its time is its last record's. Hand-run first passes
     count the same way as the job's own sittings; the autopilot's retake
     sittings (`skip`: their SESSION.json names the retakes) do not, and neither
     does a sitting that ended before its SESSION.json (cut_sitting)."""
     out = {}
+    in_no_table = functools.lru_cache(None)(lambda camp: bool(read_session_json(camp).get("spread_only")))
     for key, dev in schedule.get("devices", {}).items():
         plat = CSV_PLATFORM[PLATFORM_TOKEN[dev["platform"]]]
         ended = {}
@@ -6800,8 +8034,8 @@ def device_sessions(schedule, rows, admitted, skip=()):
             camp = r["campaign"]
             if (DASHBOARD_CAMPAIGN not in camp or re.search(ANCHOR_CAMPAIGN_RE, camp) or camp in skip
                     or r["platform"] != plat or r["device"] != dev["identifier"]
-                    or not admitted.get(camp, True) or gap_fill.is_campaign(camp)):
-                continue    # (a gap run is no session of the week, whatever it left: without its SESSION.json it would be all of it)
+                    or not admitted.get(camp, True) and not in_no_table(camp) or gap_fill.is_campaign(camp) or repeat_moved.is_campaign(camp)):
+                continue    # (neither is a session of the week, whatever it left: without its SESSION.json it would be all of it)
             t = parse_ts(r["timestamp"])
             if t and (camp not in ended or t > ended[camp]):
                 ended[camp] = t
@@ -6809,9 +8043,26 @@ def device_sessions(schedule, rows, admitted, skip=()):
     return out
 
 
+def list_name(cells_file, rel_path, week=True):
+    """The name that SESSION.json gives a sitting's list (list_copy.lay). The week is counted by the schedule's own spelling, which
+    may be a folder of this computer: that stays here (own_lists), out of the record."""
+    name = list_copy.lay(cells_file, rel_path, ROOT)
+    if week and name != cells_file:
+        os.makedirs(LOG_DIR, exist_ok=True)
+        with open(os.path.join(LOG_DIR, OWN_LISTS), "a", encoding="utf-8") as fh:
+            fh.write(f"{rel_path}\t{cells_file}\n")
+    return name
+
+
+def own_lists():
+    """campaign (results/raw/<name>) -> the list it ran, as the schedule spells it, where its record has another name (list_name)."""
+    return dict(line.split("\t", 1) for line in read_lines(os.path.join(LOG_DIR, OWN_LISTS)) if "\t" in line)
+
+
 def load_session_cells():
     """campaign (results/raw/<name>) -> the cells file its SESSION.json names (the job's sittings; a
-    hand run has no SESSION.json)."""
+    hand run has no SESSION.json), as the schedule spells it."""
+    own = own_lists()
     out = {}
     for f in glob.glob(os.path.join(ROOT, "results", "raw", "*", "SESSION.json")):
         try:
@@ -6820,7 +8071,8 @@ def load_session_cells():
         except (OSError, ValueError, AttributeError):
             continue
         if cells:
-            out[os.path.relpath(os.path.dirname(f), ROOT)] = cells
+            rel = os.path.relpath(os.path.dirname(f), ROOT)
+            out[rel] = own.get(rel, cells)
     return out
 
 
@@ -6837,8 +8089,8 @@ def load_session_gate():
                 d = json.load(fh)
         except (OSError, ValueError):
             continue
-        if not isinstance(d, dict) or d.get("gap") or not (not_run.of(d) or d.get("carries") or d.get("releases") or d.get("skipped")):
-            continue    # what a gap run left is the next gap run's, never a rerun run of the week
+        if not isinstance(d, dict) or d.get("gap") or d.get("spread_only") or not (not_run.of(d) or d.get("carries") or d.get("releases") or d.get("skipped")):
+            continue    # what a gap run left is the next gap run's, never a rerun run of the week; in one, a row of a list for the spread would be in the tables
         left_out = filter(None, (beside_guard.read_line(ln) for ln in d.get("skipped") or [] if isinstance(ln, str)))
         releases = sorted({*(r for r in d.get("releases") or [] if isinstance(r, str)),
                            *(said["beside"] for said in left_out if said["cause"] not in beside_guard.NO_TRY)})
@@ -6943,42 +8195,139 @@ def week_order(schedule, dev, files, last, weekly=()):
 
 
 RELEASE_NIGHTS = 3      # of the seven nights of a phone's week, at most half
+FIRST_NIGHTS = 2        # of a newer release on a phone: they stay its own
 LONG_WAIT = datetime.timedelta(days=14)
 
 
-def owes_release(schedule, key, dev, cells, made, at):
-    """The newer releases that a list (`cells`) of phone `key` owes numbers at `at` (aware): those it has lines of
+def begun_on(t):
+    """The day on which the night that the moment `t` (aware) lies in began."""
+    return (t.astimezone() - datetime.timedelta(hours=12)).date()
+
+
+def owes_release(schedule, key, dev, cells, made, at, due=()):
+    """The newer versions that a list (`cells`) of phone `key` owes numbers at `at` (aware): those it has lines of
     (hold_eta.releases_beside) and no counted session of it has records of (`made`: those that one has). After its first
-    session a list stands in the week's order again, though its lines still stand beside the pinned ones."""
-    return hold_eta.releases_beside(os.path.join(ROOT, cells), key) - set(made)
+    session a list stands in the week's order again, though its lines still stand beside the pinned ones. `due`: the newer
+    versions whose change in a row of the list needs another night (repeat_moved.owed); it owes these again. A list of one version
+    (one_version) owes none: it would go before all others for ever."""
+    lines = set() if one_version(cells) else hold_eta.releases_beside(os.path.join(ROOT, cells), key)
+    return (lines - set(made)) | set(due)
 
 
-def release_first(schedule, dev, files, sessions, session_cells, session_gate, monday, now):
-    """The lists of `files` (a phone's week, in the schedule's order) that go before all others at `now`: those that owe a
-    newer release numbers (owes_release). None once RELEASE_NIGHTS earlier nights of the week went to such lists while
-    another list has not had a session for LONG_WAIT. `sessions`, `session_cells`, `session_gate`: plan_left's. A session of
-    the whole set is one of each half. None either while schedule.json `for_now` names the phone's order (schedule_at): it
-    was written with these lists in it."""
+ReleaseTurn = collections.namedtuple("ReleaseTurn", "first due moved waits", defaults=((), (), None, ()))
+
+
+def release_first(schedule, dev, files, sessions, session_cells, session_gate, monday, now, can=lambda f: True):
+    """Whose night the one at `now` is, as far as newer releases have a say in it -> ReleaseTurn. `first`: the lists of `files` (a
+    phone's week, in the schedule's order) that go before all others: those that owe a newer release, or a pin that moved, numbers
+    (owes_release). `due`: the
+    releases whose own first night it is. `moved`: (list, days without a session) when such a night goes to a list that waited, else
+    None. `waits`: the lists that count as waiting. A release never holds a list back for longer than LONG_WAIT:
+
+    - Once a list had no counted session for so long, nor since the release came (hold_eta.release_days), none goes first: the week's
+      order holds, as it does without a release (week_order: the lists of every week, then the one that waited longest). A release that
+      follows another does not begin that wait anew: it counts from the first night after the list's last session in which a list gave
+      any release its first numbers. Only a list that could run in this night counts (`can`).
+    - The release's first FIRST_NIGHTS nights on the phone stay its own even then. A night whose lists had no room for its lines, or
+      that left them out for another cause of beside_guard.NO_TRY, is given back once; such a list then goes behind the others that owe.
+    - A release that follows another within LONG_WAIT takes turns with the lists that wait: one of them has this night (a list of
+      every week before the others, then the longest without a session), the release has the next one that runs, whatever waits then
+      and whatever ran in this one. Where the lists of every week need all nights that are left of the week, both wait for its end.
+    - Until then one that does not come every week goes first only while the week has more nights left than its weekly lists still to
+      run need, in the release's first nights too: as many as they had their last sessions in, one more for each that never had one.
+    - None goes first once RELEASE_NIGHTS earlier nights of the week went to such lists while a list waits longer than
+      LONG_WAIT, whenever the release came.
+
+    Nights are counted from the sessions, so one that was lost is none, and the answer is the same at each firing of a night.
+    `sessions`, `session_cells`, `session_gate`: plan_left's. A session of the whole set is one of each half. None goes first while
+    schedule.json `for_now` names the phone's order (schedule_at): it was written with these lists in it."""
     if dev.get("named_order"):
-        return []
-    key, whole = device_key_of(dev), {schedule.get("cells"), None}
+        return ReleaseTurn()
+    key, whole, tonight = device_key_of(dev), {schedule.get("cells"), None}, begun_on(now)
     halves = {h["cells"] for h in dev.get("split") or []}
+    days = {}       # newer release -> the day its lines came into the phone's lists
+    for f in files:
+        for rel, day in hold_eta.release_days(os.path.join(ROOT, f)).items():
+            days[rel] = min(day, days.get(rel, day))
     made, last, nights = collections.defaultdict(set), {}, set()
+    ran = collections.defaultdict(dict)     # release -> {a night in which a list that owed it ran: whether the release had a try}
+    firsts = collections.defaultdict(set)   # release -> the nights in which a list gave it its first numbers
+    before = {}     # list -> the last night before this one that it ran in
+    begun = {}      # earlier night -> whether its first run was one for a release
+    served = set()  # the nights in which a list ran that no release was owed by and that had waited LONG_WAIT
 
-    def night(t):
-        return (t.astimezone() - datetime.timedelta(hours=12)).date()       # the day it began
+    def again(t, f):    # what moved and is not settled (repeat_moved, §20), as the nights before that one left it
+        return repeat_moved.owed(sys.modules[__name__], schedule, key, dev, begun_on(t), sessions).get(f, ())
     for t, camp in sorted(sessions, key=lambda s: s[0]):
-        f = session_cells.get(camp)
-        for x in [x for x in files if x == f or (f in whole and x in halves)]:
-            if t >= monday and night(t) < night(now) and owes_release(schedule, key, dev, x, made[x], t):
-                nights.add(night(t))
-            made[x].update(((session_gate or {}).get(camp) or {}).get("releases") or ())
+        f, got, night = session_cells.get(camp), set(((session_gate or {}).get(camp) or {}).get("releases") or ()), begun_on(t)
+        theirs, for_release = [x for x in files if x == f or (f in whole and x in halves)], False
+        for x in theirs:
+            owed = owes_release(schedule, key, dev, x, made[x], t, again(t, x)) if night < tonight else ()
+            if owed and t >= monday:
+                nights.add(night)
+            for rel in owed:
+                ran[rel][night] = ran[rel].get(night, False) or rel in got
+            for rel in got - made[x]:
+                firsts[rel].add(night)
+            if night < tonight:
+                its = bool(got - made[x]) or any(rel in days and night >= days[rel] for rel in owed)
+                for_release |= its
+                if not its and x in before and night - before[x] >= LONG_WAIT:
+                    served.add(night)
+                before[x] = night
+            made[x].update(got)
             last[x] = t
-    owing = [f for f in files if owes_release(schedule, key, dev, f, made[f], now)]
+        if theirs and night < tonight:
+            begun.setdefault(night, for_release)    # a session of the whole set is one for a release when one of its halves is
+    for rel, its in repeat_moved.first_nights(sys.modules[__name__], dev, tonight, days).items():     # those of its pairs alone are its own too
+        its = {night: True for night in its if night >= days[rel]}
+        ran[rel].update(its)
+        begun.update(its)
+    owes = {f: owes_release(schedule, key, dev, f, made[f], now, again(now, f)) for f in files}
+    owing = [f for f in files if owes[f]]
     if not owing:
-        return []
-    waits = [f for f in files if f not in owing and (f not in last or now - last[f] > LONG_WAIT)]
-    return [] if waits and len(nights) >= RELEASE_NIGHTS else owing
+        return ReleaseTurn()
+    came = min((days[rel] for f in owing for rel in owes[f] if rel in days), default=None)
+
+    def begins(rel):
+        """Whether the first nights of `rel` on the phone are still to come."""
+        had = [tried for night, tried in ran[rel].items() if rel in days and night >= days[rel]]
+        return rel in days and sum(had) < FIRST_NIGHTS and len(had) <= FIRST_NIGHTS
+
+    def waited(f):
+        """Whether `f` has waited behind releases for LONG_WAIT."""
+        had = before.get(f, came)
+        return tonight - max(had, min([came, *(night for of in firsts.values() for night in of if night > had)])) >= LONG_WAIT
+
+    def follows(rel):
+        """Whether another release had its first numbers of a list within LONG_WAIT."""
+        return any(night < tonight and tonight - night <= LONG_WAIT for r, of in firsts.items() if r != rel for night in of)
+
+    def was_moved():
+        """Whether the night of a release that is due was given away already: after the last one that began with a run for a release
+        there was one that ran without, since these releases came or with a list that had waited."""
+        since = [night for night in begun if not begun[night] and tonight - night <= LONG_WAIT
+                 and night > max((n for n in begun if begun[n]), default=datetime.date.min)]
+        return any(night in served or night >= min(days[rel] for rel in due) for night in since)
+    due = sorted({rel for f in owing for rel in owes[f] if begins(rel)})
+    own = [f for f in owing if owes[f] & set(due)]
+    own.sort(key=lambda f: f in last and begun_on(last[f]) >= came)
+    weekly = {schedule.get("cells"), *halves, *(e["cells"] for e in dev.get("extra_cells") or [] if e.get("every_week"))}
+    needs = {begun_on(last[f]) if f in last else f for f in files if f in weekly and not (f in last and last[f] >= monday)}
+    short = len(needs) > (monday + datetime.timedelta(days=7) - now).days       # so many whole nights come after this one
+    waits = sorted((f for f in files if came and waited(f) and can(f)), key=lambda f: (f not in weekly, before.get(f, datetime.date.min)))
+    if waits:
+        at_once, held = [rel for rel in due if not follows(rel)], [f for f in waits if not owes[f]]
+        if due and not at_once and held and not was_moved() and (held[0] in weekly or not short):
+            return ReleaseTurn(held[:1], (), (held[0], (tonight - before.get(held[0], came)).days), waits)
+        if short and not at_once:       # the lists of every week need this night
+            return ReleaseTurn([f for f in own if f in weekly], waits=waits)
+        due = at_once or due
+        return ReleaseTurn([f for f in own if owes[f] & set(due)], due, None, waits)
+    if short:
+        owing, own, due = [f for f in owing if f in weekly], [f for f in own if f in weekly], []
+    long = [f for f in files if not owes[f] and (f not in last or now - last[f] > LONG_WAIT) and can(f)]
+    return ReleaseTurn([*dict.fromkeys([*own, *([] if long and len(nights) >= RELEASE_NIGHTS else owing)])], due)
 
 
 def parts_in_order(schedule, dev, parts, covered, now=None):
@@ -7059,14 +8408,16 @@ def long_parts(schedule, key, dev, args, parts, now):
     return again, long
 
 
-def plan_left(schedule, dev, sessions, session_cells, monday, session_gate=None, now=None):
+def plan_left(schedule, dev, sessions, session_cells, monday, session_gate=None, now=None, can=None, turns=None):
     """What of a device's weekly plan (a device without parts) has no admitted session since `monday`
     (`sessions`: device_sessions of the device, newest first; `session_cells`: campaign -> the cells file
     its SESSION.json names) -> {"set": "whole" (none of it: the sitting runs the set whole or in its
     storage halves, phase_b_halves) | [its split files still to run] | None (done), "extras": [its extra files still
     to run]}, both in week_order; "halves": all the split files in it, there only with a whole set and when it is not the
     schedule's order; "first": those of both that go before all others at `now` (release_first), "behind": those that go
-    behind all others (cut_lists), each there only when one does.
+    behind all others (cut_lists), each there only when one does; "moved": (list, days without a session) when the list has a night
+    that was a newer release's first one, until it has run. `can`: whether a list could run in the night of `now` (cells file -> bool);
+    None: what the evening step found (night_list "cannot"). `turns` (a list) gets release_first's answer.
     A session counts for the file its
     SESSION.json names: the set's file covers the set and its halves, a half or an extra file itself; a
     hand run with no SESSION.json covers the whole plan, as any admitted session covered the week until
@@ -7074,8 +8425,8 @@ def plan_left(schedule, dev, sessions, session_cells, monday, session_gate=None,
     sitting can stop at the device's release_by with runs left (§11), and the week is done only when
     every run of the plan was admitted. Since 2026-11-02 the runner defers a gate re-run that would end
     past release_by (`session_gate`: load_session_gate): "rerun" lists the rows the admitted sessions of this week left
-    open (week_rerun), in order, "rerun_once" those of them that are due once more only; each key is there only when it lists a
-    row, and a hand run clears them."""
+    open (week_rerun), in order, "rerun_home" the list each was in and the day it was left open,
+    "rerun_once" those of them that are due once more only; each key is there only when it lists a row, and a hand run clears them."""
     files, hand = set(), False
     for t, camp in sessions:
         if t < monday:
@@ -7100,15 +8451,22 @@ def plan_left(schedule, dev, sessions, session_cells, monday, session_gate=None,
     if rest == "whole" and split != halves:
         out["halves"] = split
     todo = [f for f in (halves or [schedule.get("cells")] if rest == "whole" else rest or []) if f] + extras
-    first = release_first(schedule, dev, [f for f in [*(halves or [schedule.get("cells")]), *(e["cells"] for e in entries)] if f],
-                          sessions, session_cells, session_gate, monday, now)
     behind = [f for f in cut_lists(schedule, dev, last, now) if f in todo or (rest == "whole" and f == schedule.get("cells"))]
-    first = [f for f in first if f in todo and f not in behind]
-    out.update({"first": first} if first else {}, **({"behind": behind} if behind else {}))
-    catalogs, once = {}, []
-    rerun = week_rerun(sessions, session_cells, monday, session_gate, dev=dev, catalogs=catalogs, once=once)
+    if can is None:
+        cannot = night_list(device_key_of(dev), now).get("cannot") or ()
+        can = lambda f: f not in cannot  # noqa: E731
+    turn = release_first(schedule, dev, [f for f in [*(halves or [schedule.get("cells")]), *(e["cells"] for e in entries)] if f],
+                         sessions, session_cells, session_gate, monday, now,
+                         lambda f: (f in last and begun_on(last[f]) == begun_on(now)) or (f in todo and f not in behind and can(f)))
+    if turns is not None:
+        turns.append(turn)
+    first = [f for f in turn.first if f in todo and f not in behind]
+    out.update({"first": first} if first else {}, **({"behind": behind} if behind else {}),
+               **({"moved": turn.moved} if turn.moved and first else {}))
+    catalogs, once, home = {}, [], {}
+    rerun = week_rerun(sessions, session_cells, monday, session_gate, dev=dev, catalogs=catalogs, once=once, home=home)
     if rerun:
-        out["rerun"] = rerun
+        out["rerun"], out["rerun_home"] = rerun, {row: home[row] for row in rerun}
         if once:
             out["rerun_once"] = once
         if any(catalogs):
@@ -7116,14 +8474,14 @@ def plan_left(schedule, dev, sessions, session_cells, monday, session_gate=None,
     return out
 
 
-def week_rerun(sessions, session_cells, monday, session_gate=None, dev=None, catalogs=None, once=None):
+def week_rerun(sessions, session_cells, monday, session_gate=None, dev=None, catalogs=None, once=None, home=None):
     """The rows of the device's lists that are due again: what the admitted sessions since `monday` left open and none
     after them took, in order (`session_gate`: load_session_gate). This is what says that a list which ran is not over
     (plan_left "rerun", sitting_left, week_state and the morning check all ask here). A row whose gate re-run release_by
     deferred stays until a session takes it (its "carries") without deferring it again. A row without a number (not_run.ONCE)
     is tried twice in a week: a rerun run that carried it, or a second session of its list, ends it whatever came of it.
     None when a hand run (no SESSION.json) is among the sessions: it covers the plan. `once` (a list) gets those that are due only
-    once more."""
+    once more, `home` (a dict) the list each was in when it was left open first, with the day of the last session that did."""
     rerun, hand, lacked, until = [], False, {}, set()
     for t, camp in sorted(sessions):          # oldest first: a row deferred again stays left
         if t < monday:
@@ -7143,6 +8501,9 @@ def week_rerun(sessions, session_cells, monday, session_gate=None, dev=None, cat
         carries = [(catalog, row) for row in g.get("carries") or []]
         rerun = [r for r in rerun if r not in carries or r in again]
         rerun += [r for r in again if r not in rerun]
+        if home is not None:
+            for _, row in again:
+                home[row] = (home[row][0] if row in home else source, f"{t.astimezone():%F}")
         until |= {(catalog, row) for row in g.get("deferred") or []}
     if hand:
         return []
@@ -7154,6 +8515,33 @@ def week_rerun(sessions, session_cells, monday, session_gate=None, dev=None, cat
     return [row for _, row in rerun]
 
 
+def release_turn(schedule, key, dev, now, can=None):
+    """Whose night the one at `now` (aware) is on the phone `key`, from the job's records -> ReleaseTurn (release_first). The one
+    answer for whatever has a newer release's first night. `can`: plan_left's."""
+    if device_parts(dev) or not any(hold_eta.releases_beside(os.path.join(ROOT, f), key) for f in weekly_files(schedule, dev)):
+        return ReleaseTurn()
+    sessions = device_sessions({"devices": {key: dev}}, load_rows(), load_admission(), regression_watch.retake_sitting_dirs(ROOT))[key]
+    turns = []
+    plan_left(schedule, dev, sessions, load_session_cells(), week_start(now), load_session_gate(), now=now, can=can, turns=turns)
+    return turns[0]
+
+
+def moved_words(dev, left):
+    """What a night says that goes to a list before a newer release's first one (`left`: plan_left, "moved"); "" for any other."""
+    if not (left or {}).get("moved"):
+        return ""
+    f, days = left["moved"]
+    return (f"the new release's first night is tomorrow: {run_tag(f, {e['cells']: e for e in dev.get('extra_cells') or []})} "
+            f"had waited {days} days")
+
+
+def moved_untold(key, dev, left, now):
+    """moved_words for a sitting's ledger line, once a night."""
+    word, since = moved_words(dev, left), f"{begun_on(now.astimezone()):%F}"
+    told = word and any(word in ln and f"\t{key}\t" in ln and ln[:10] >= since for ln in read_lines(os.path.join(LOG_DIR, "ledger.tsv")))
+    return f"; {word}" if word and not told else ""
+
+
 def left_tags(dev, left):
     """The runs `left` (plan_left) names, by their campaign tags: "set", a half's or an extra file's tag."""
     extras = {e["cells"]: e for e in dev.get("extra_cells", [])}
@@ -7162,12 +8550,12 @@ def left_tags(dev, left):
 
 
 def sitting_left(schedule, key, dev, args, now=None, rows=None, admitted=None, skip=None, session_cells=None,
-                 session_gate=None):
+                 session_gate=None, can=None):
     """The runs of the weekly plan a sitting makes when earlier sittings this week made the others
     (plan_left), or None for the whole plan in its order: nothing of it admitted this week, or all of it (a sitting by
     key on a week done runs it all again, as before), a device whose set is in parts (sitting_part), an
     explicit --cells file. A device in parts: only the rows left open this week ({"set": None, "extras":
-    [], "rerun": rows}, week_rerun), else None; its part is sitting_part's."""
+    [], "rerun": rows, "rerun_home": where from}, week_rerun), else None; its part is sitting_part's."""
     if args.cells or dev.get("platform") == "ddp":
         return None
     now = now or datetime.datetime.now().astimezone()
@@ -7178,11 +8566,11 @@ def sitting_left(schedule, key, dev, args, now=None, rows=None, admitted=None, s
     session_gate = load_session_gate() if session_gate is None else session_gate
     sessions = device_sessions({"devices": {key: dev}}, rows, admitted, skip)[key]
     if device_parts(dev):
-        catalogs, once = {}, []
-        rerun = week_rerun(sessions, session_cells, week_start(now), session_gate, dev=dev, catalogs=catalogs, once=once)
-        return ({"set": None, "extras": [], "rerun": rerun, **({"rerun_once": once} if once else {}),
+        catalogs, once, home = {}, [], {}
+        rerun = week_rerun(sessions, session_cells, week_start(now), session_gate, dev=dev, catalogs=catalogs, once=once, home=home)
+        return ({"set": None, "extras": [], "rerun": rerun, "rerun_home": {row: home[row] for row in rerun}, **({"rerun_once": once} if once else {}),
                  **({"rerun_catalogs": catalogs} if any(catalogs) else {})} if rerun else None)
-    left = plan_left(schedule, dev, sessions, session_cells, week_start(now), session_gate, now=now)
+    left = plan_left(schedule, dev, sessions, session_cells, week_start(now), session_gate, now=now, can=can)
     if not left.get("rerun") and "first" not in left and "behind" not in left and ((left["set"] is None and not left["extras"]) or (
             left["set"] == "whole" and "halves" not in left
             and left["extras"] == [e["cells"] for e in dev.get("extra_cells", [])])):
@@ -7309,6 +8697,12 @@ def resolve_device(schedule, key, exclude=None, now=None, rows=None, admitted=No
         if dev.get("no_list"):
             entry.update(state="not-ready", detail=f"{dev['no_list']}; {entry['detail']}")
             continue
+        if dev.get("platform") in HOST_RUNNERS:
+            # a machine of its own: its own weekly firing measures it, never this one
+            done, _, said = week_state(schedule, dev, sessions[k], session_cells, monday, session_gate)
+            entry.update(state="host", detail=("its week is done" if done else "its week is not done"
+                                               + (f" ({said} pending)" if said else "")) + f"; {entry['detail']}")
+            continue
         pending = retakes.get(k, 0)
         retake_text = f"{pending} retake{'s' if pending != 1 else ''} pending"
         week_done, todo, said = week_state(schedule, dev, sessions[k], session_cells, monday, session_gate)
@@ -7406,6 +8800,21 @@ def queued_by_stacker(key, dev, labels):
     return out
 
 
+def queue_hours(base):
+    """Seconds of the longest opening that the timing queue names at the end of its list: what is left of the one that is open
+    now ("band hours: open until T") or the whole next one ("next band hours: T to T"). None when it names no hours, or one
+    without an end, or cannot be read: then no sitting is too long for them. The minutes of grace that the queue gives a sitting
+    past the end do not count: with them it could start only in the first minutes of the opening. `base`: the queue's tool."""
+    try:
+        said = subprocess.run(base + ["list"], capture_output=True, text=True, timeout=120).stdout
+        when = lambda text: datetime.datetime.strptime(text, "%Y-%m-%dT%H:%M:%S%z").timestamp()
+        spans = [when(end) - time.time() for end in re.findall(r"^band hours: open until (\S+)$", said, re.M)]
+        spans += [when(end) - when(start) for start, end in re.findall(r"^next band hours: (\S+) to (.+)$", said, re.M)]
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+    return max(spans, default=None)
+
+
 def queue_sittings(schedule, report, dry=False, flags=()):
     """The devices in state "queue" (schedule.json "queue": their weekly set is not done): one entry each in this
     machine's timing queue (band_queue.py in quiet_tools_dir), unless one waits or runs there already. The
@@ -7418,7 +8827,11 @@ def queue_sittings(schedule, report, dry=False, flags=()):
     "queue": {"lane" (this device's own: a running entry is told by its id, which starts with the lane),
     "mem_gb", and "number" with "add_args" when the queue admits one} (a part may name its own mem_gb); the
     window's limit is 1.4 x the next part's expected_hours plus 15 min, 45 min more with retakes pending (an
-    entry with retakes takes the device's mem_gb). A week that is done with retakes pending enters as
+    entry with retakes takes the device's mem_gb), and what its new releases beside the pinned ones may take (beside_minutes).
+    When the queue's hours (queue_hours) are too short for all of it, the retakes stay for the next sitting (regression_watch.retakes_wait).
+    When they are too short even then, the pinned rows go without the new releases beside them (--no-beside), and the ledger says
+    so in a line of the name beside-<key>: a pair never costs a pinned row its turn. The next sitting asks for them again.
+    A week that is done with retakes pending enters as
     --retake-only. `flags`: this firing's own restrictions (--no-post, --no-retake), passed on.
     Nothing here raises: a queue that cannot be read or written is a log line and the next firing tries again."""
     out = {}
@@ -7459,12 +8872,28 @@ def queue_sittings(schedule, report, dry=False, flags=()):
                 retakes = e.get("retakes") and "--no-retake" not in flags
                 only = bool(e.get("weekly_done"))
                 hours = 0.75 if only else (part_budget(dev, part) or 3600) / 3600
-                limit = int(hours * 1.4 * 3600) + 900 + (2700 if retakes and not only else 0)
+                pairs = 0 if only else beside_minutes(part) * 60
+                again = 2700 if retakes and not only else 0
+                plain = int(hours * 1.4 * 3600) + 900      # what the pinned rows may take
+                limit = plain + again + pairs
+                without, alone, room = "", "", queue_hours(base) if again or pairs else None
+                if room is not None and plain <= room < limit:      # one whose pinned rows alone do not fit waits whole, for longer hours
+                    hours_are = f"the queue's hours are {room / 3600:.1f} h long"
+                    if again:
+                        without = (f"the sitting with them{' and with new releases beside the pinned ones' if pairs else ''} "
+                                   f"may take {limit / 3600:.1f} h, {hours_are}")
+                        retakes, limit = 0, limit - again
+                    if pairs and limit > room:      # still: the pinned rows go alone, and with the retakes where these fit
+                        alone, limit = f"the sitting with them may take {limit / 3600:.1f} h, {hours_are}", limit - pairs
+                        if again and limit + again <= room:
+                            without, retakes, limit = "", e["retakes"], limit + again
                 mem = q["mem_gb"] if retakes or only else part.get("mem_gb", q["mem_gb"])
                 body = [sys.executable, os.path.join(ROOT, "bench"), "dashboard-job", key, "--once",
+                        *(["--from-firing"] if os.environ.get(BY_ENV) == BY_TIMER else []),
                         *(["--retake-only"] if only else ["--part", part["tag"]] if part.get("tag") else []),
                         # no retake was counted into this window: one that comes up meanwhile waits for the next
-                        *(["--no-retake"] if not only and not retakes and "--no-retake" not in flags else []), *flags]
+                        *(["--no-retake"] if not only and not retakes and "--no-retake" not in flags else []),
+                        *(["--no-beside"] if alone else []), *flags]
                 cmd = base + ["add", "--lane", q["lane"], "--kind", "bench", "--label", label,
                               "--hold-max", str(limit), "--mem-need", str(mem),
                               "--cwd", ROOT, *(["--number", str(q["number"])] if q.get("number") else []),
@@ -7473,16 +8902,28 @@ def queue_sittings(schedule, report, dry=False, flags=()):
                               "--form", (f"audience=the weekly page; use=the weekly set of {dev['display']}; backend, "
                                          "model, prefill, decode, ctx and runs=each row of the part's cells file"),
                               "--dry-check", shlex.join(body + ["--dry-run"]), "--", *body]
+                kept = f"; its {e['retakes']} pending retakes wait for the next sitting: {without}" if without else ""
+                left = f"part {part.get('tag', 'whole')} goes without the new releases beside the pinned ones: {alone}; asked again with its next sitting"
+                kept += f"; {left}" if alone else ""
                 if dry:
-                    out[key] = f"would enter the timing queue: {label}, {hours:g} h expected"
+                    out[key] = f"would enter the timing queue: {label}, {hours:g} h expected{kept}"
                 else:
                     try:
                         r = subprocess.run(cmd, capture_output=True, text=True, timeout=900)
-                        out[key] = (f"entered the timing queue: {one_line(r.stdout, 160)}" if r.returncode == 0 else
+                        if alone and r.returncode == 0:
+                            now = time.strftime("%F %T")
+                            with contextlib.suppress(OSError):      # a line of its own name, as for the iPhone's second app
+                                ledger({"started": now, "ended": now, "device": f"beside-{key}", "campaign": "", "verdict": "BESIDE",
+                                        "reason": left, "exit": 0, "minutes": 0, "attempt": 1})
+                        if without and r.returncode == 0:
+                            regression_watch.retakes_wait(LOG_DIR, key, without)
+                        out[key] = (f"entered the timing queue: {one_line(r.stdout, 160)}{kept}" if r.returncode == 0 else
                                     f"the timing queue refused it (exit {r.returncode}): "
                                     f"{one_line(r.stderr or r.stdout, 300)}")
                     except (OSError, subprocess.SubprocessError) as err:
                         out[key] = f"the timing queue did not answer: {one_line(str(err), 160)}"
+                    except regression_watch.Config as err:
+                        out[key] = f"entered the timing queue without its retakes, not noted: {one_line(str(err), 160)}"
         log(f"queue: {key}: {out[key]}")
     return out
 
@@ -7580,7 +9021,7 @@ SEND_ONE = ("import sys; sys.path[:0] = sys.argv[1:3]; import run_cell; "
             "run_cell.push_verified(sys.argv[3], sys.argv[4], sys.argv[5], sys.argv[6] or None); print('SENT', flush=True)")
 SEND_BUILD = ("import sys; sys.path[:0] = sys.argv[1:3]; import run_cell; "
               "run_cell.push_side_build(run_cell.SideBuild(*sys.argv[3:7]), sys.argv[7]); print('SENT', flush=True)")
-Send = collections.namedtuple("Send", "part copy gb seconds latest drops", defaults=((),))
+Send = collections.namedtuple("Send", "part copy gb seconds latest drops folder", defaults=((), None))
 
 # a side build as the evening step sends it, beside run_cell.Copy for a model file: its folder on the phone, this host's
 # folder (None: it cannot be sent, `said` tells why), the bytes to send, where they come from, its run_cell.SideBuild, and,
@@ -7600,16 +9041,77 @@ class NightBuilds:
     def __init__(self, dry, end, sick=()):
         self.dry, self.end, self.copies, self.read, self.pins = dry, end, {}, {}, phone_runner().load_pins()
         self.sick, self.out, self.left = set(sick), {}, {}      # out: {build: why}; left: {cells file: {build: why}}
+        self.kept = set()      # side builds on the phone that differ from their pins
+        self.own = lambda cells_file: {}        # flat_missing of one run
+        self.rest = {}      # {cells file: builds} whose lines the night leaves out by plan (beside_rotation): nothing to tell
+        self.usual = False      # when the night keeps the week's usual order, its last copies go first
+        self.replan = None      # night_runs: the runs again when some of them cannot come tonight, their lines asked anew
+        self.barred, self.asked = [], {}    # night_runs': the runs it left out for a build, [(Part, 0)]; {cells file: the arguments of its sitting}
+
+    def resting(self, info, plan):
+        """Take over what beside_rotation left out of the runs of `plan`. Where the phone has no room, the evening finds that out
+        itself, and says so."""
+        self.rest.update({p.cells: {b for b, cause in info.get("beside_rest", {}).get(p.cells, {}).items() if cause != beside_guard.NO_ROOM} for p in plan})
 
     def without(self, cells_file):
         """The builds whose rows the night leaves out of a run, as the evening knows it."""
-        return self.sick | set(self.out) | set(self.left.get(cells_file, {}))
+        return self.sick | set(self.out) | set(self.left.get(cells_file, {})) | self.rest.get(cells_file, set())
+
+    def pairs_lost(self, cells_file, dev):
+        """Why no pair of a first night's or a repeat's list (§20) can be measured tonight: the builds of its lines beside that the
+        night leaves out; "" when none is."""
+        mine = dict.fromkeys(beside_guard.build_of(c) for c, _ in part_rows(cells_file, dev) if c["opts"].get("beside"))
+        return "; ".join(f"beside {b.split('/', 1)[1]}: {self.out.get(b) or 'left out for what it did before'}" for b in mine if b in self.without(cells_file))
 
     def leave(self, cells_file, dev, why):
         """Leave the newer releases' builds out of a run -> whether there was one to leave: the run is then asked again."""
+        if one_version(cells_file):
+            return False
         more = {beside_guard.build_of(c) for c, _ in part_rows(cells_file, dev) if c["opts"].get("beside")} - self.without(cells_file)
         self.left.setdefault(cells_file, {}).update(dict.fromkeys(more, why))
         return bool(more)
+
+    def release_space(self, schedule, dev, runs, phone, need):
+        """One folder to give up for a weekly list, only if the release folders together suffice. Only the files of
+        the registry entry count. Check them with the hold taken, and leave anything else in the folder alone."""
+        rc = phone_runner()
+        files = weekly_files(schedule, dev) | {p.cells for p, *_ in runs}
+        keep = {p.cells for p, *_ in runs if p.kind in (FIRST, REPEAT)}
+        folders, stay = {}, set(self.pins.get("android_pins", {}).values())
+        for f in files:
+            for c, tool in phone_tools(f, dev):
+                if tool and tool.startswith(rc.ENGINES_DIR + "/"):
+                    build = rc.side_build(tool)
+                    if c["opts"].get("beside") and f not in keep and not one_version(f):
+                        folders[build] = tool_build(tool)
+                    else:
+                        stay.add(build.label)
+        found = []
+        for build, name in folders.items():
+            if build.label in stay or name in self.out or name in self.kept:
+                continue
+            pins = {f"{build.path}/{n}": sha for n, sha in rc.side_build_pins(build, self.pins).items()}
+            if not pins:
+                continue
+            paths = " ".join(map(shlex.quote, pins))
+            code, out = phone._once(("du", paths), lambda: sh(adb_cmd(phone.serial, "shell", f"du -sk {paths} 2>/dev/null")))
+            sizes = [int(x[0]) for line in out.splitlines() if (x := line.split()) and x[0].isdigit()]
+            if code or len(sizes) != len(pins):
+                continue
+            if phone.mine:
+                code, out = phone._once(("files", paths), lambda: sh(adb_cmd(phone.serial, "shell", f"sha256sum {paths}"), timeout=900))
+                got = {pair[1]: pair[0] for ln in out.splitlines() if len(pair := ln.split(None, 1)) == 2}
+                if code or got != pins:
+                    self.kept.add(name)
+                    continue
+            found.append((sum(sizes) / 1e6, name, build.path, paths))
+        return max(found) if found and sum(gb for gb, *_ in found) >= need else None
+
+    def give_back(self, why):
+        """What leave() left out for this reason is in the runs again: it did not help."""
+        for left in self.left.values():
+            for build in [b for b, said in left.items() if said == why]:
+                del left[build]
 
     def not_sent(self, copy, why):
         """A send that did not go through."""
@@ -7654,6 +9156,8 @@ class NightBuilds:
         `gave_up`: paths whose send did not go through."""
         self.dev = phone.dev
         wrong, side_build = phone.builds(cells_file), phone_runner().side_build
+        if self.own(cells_file):
+            return [], self.own(cells_file)
         if phone.mine:
             self.read.update({t: wrong.get(t) for t in side_build_tools(cells_file, phone.dev)})
         else:       # what is not there shows by name: only what was read in a file is carried over
@@ -7747,6 +9251,171 @@ def stray_builds(serial, schedule, dev):
     return sorted(set(out.split()) - known)
 
 
+def flat_engines(cells_file, dev):
+    """The engines whose build in the phone's own folder a cells file's rows run (flat_build.ENGINES; no engine-build=)."""
+    path, key = os.path.join(ROOT, cells_file), device_key_of(dev)
+    return {c["runtime"] for c in (load_cells(path) if os.path.isfile(path) else []) if c["platform"] == "android" and not c["exclude"]
+            and key not in c["exclude_on"] and not c["opts"].get("engine-build")} & set(flat_build.ENGINES)
+
+
+def flat_engines_of_week(schedule, dev):
+    return set().union(*(flat_engines(f, dev) for f in weekly_files(schedule, dev)))
+
+
+def flat_builds(serial, schedule, dev):
+    """[(engine, what is on the phone, the pin)] of the builds in the phone's own folder that rows of its weekly lists run and that are
+    another version than android/engine-pins.json pins, or a version without some of its files ("b1 without its llama-server"); the
+    second is None when the phone did not answer."""
+    rc, out = phone_runner(), []
+    pins = rc.load_pins()
+    for engine in sorted(flat_engines_of_week(schedule, dev)):
+        tool = flat_build.ENGINES[engine][1]
+        try:
+            found = rc.observed_engine(tool, pins, serial)[0]
+            lacks = flat_build.lacking(flat_build.Phone(rc, serial), engine, found, pins) if found in pins.get(engine, {}) else []
+            found += f"{WITHOUT}{', '.join(lacks)}" if lacks else ""
+        except (Exception, SystemExit) as e:  # noqa: BLE001 - asked again below
+            flat_build.failed(e)
+            _, said = sh(adb_cmd(serial, "shell", f"ls {ANDROID_DEV_DIR}/{tool} 2>/dev/null; echo asked"))
+            found = "no build" if said.split() == ["asked"] else None
+        if found != pins["android_pins"][engine]:
+            out.append((engine, found, pins["android_pins"][engine]))
+            if " (" in (found or ""):
+                log(f"{flat_build.ENGINES[engine][0]} on the phone: {found}")
+    return out
+
+
+WITHOUT = " without its "
+
+
+def flat_other(found, pin):
+    """The phone has another build than the pin's. The pin's without a file is none: whether a row can run without it is for the preflight
+    and the runner to say."""
+    return bool(found) and found.partition(WITHOUT)[0] != pin
+
+
+def flat_words(engine, found, pin):
+    """One bracket of a ledger line, which the morning check reads: of a build it does not know the runner says the files too, in brackets
+    of their own; those stand in the log (flat_builds)."""
+    return f"{flat_build.ENGINES[engine][0]}: {(found or 'no answer').partition(' (')[0]} on the phone, {pin} is the pin"
+
+
+def flat_missing(schedule, dev, files, wrong):
+    """{cells file: {the program: what is wrong}} of the runs that cannot be good while the phone's own builds are the ones of `wrong`
+    (flat_builds): their own rows run one, or the anchors measured with them do."""
+    anchors, out = flat_engines(schedule["anchors"], dev), {}
+    for f in files:
+        bad = {f"{ANDROID_DEV_DIR}/{flat_build.ENGINES[e][1]}": flat_words(e, found, pin) for e, found, pin in wrong
+               if e in anchors | flat_engines(f, dev)}
+        if bad:
+            out[f] = bad
+    return out
+
+
+def flat_change(schedule, key, dev, engine, found, pin, dry, end, builds):
+    """The pinned build of ENGINE whole into the phone's own folder (flat_build.change), in a turn of its own in the phone's line -> ""
+    when it is there, else why the phone keeps what it has. A build that lacks files (WITHOUT) gets them first, the one before the pin
+    too: only a whole one can be kept."""
+    import dashboard_post as post
+    rc, serial, name, hold = phone_runner(), dev["serial"], flat_build.ENGINES[engine][0], None
+    has, _, lacks = found.partition(WITHOUT)
+    try:
+        before, _ = flat_build.pinned_before(lambda *a: post.git(ROOT, *a), engine, pin)
+        if has not in (before, pin) and has in builds.pins[engine]:
+            return f"{before} was pinned before {pin}, and only that one is replaced"
+        steps = [(before, has, f"beside what is there of it, which lacks {lacks}")] if lacks else []
+        steps += [(before, pin, f"into the place of {before}")] if has != pin else []
+        copies = {label: builds.copy(flat_build.build(rc, engine, label)) for _, label, _ in steps}
+        for copy in copies.values():
+            if copy.local is None:
+                return copy.said
+        words = " and ".join(f"{name} {label} {where}" for _, label, where in steps)
+        size = {label: send_bytes(copy) / 1e9 for label, copy in copies.items()}
+        if dry:
+            log(f"would put {words} ({sum(size.values()):.2f} GB, {', '.join(c.said for c in copies.values())}) in a turn of its own in the "
+                "phone's line [dry-run]")
+            return ""
+        seconds = sum(size.values()) * 1e9 / send_pace(key)
+
+        def room(gb):
+            free, floor = android_free_gb(serial), free_floor_gb(dev) or 0.0
+            if free is None or free - 3 * gb < floor:       # the new build twice and the old one once
+                raise flat_build.Refused(f"free {'unknown' if free is None else f'{free:.1f} GB'}, and it needs {3 * gb:.1f} GB above "
+                                         f"the phone's floor of {floor:.1f} GB")
+
+        def send(build):
+            done, text, _ = send_one(hold, dev, Send(None, copies[build.label], size[build.label], size[build.label] * 1e9 / send_pace(key), None), end)
+            if not done:
+                raise RuntimeError(f"it was not sent ({text})")
+
+        def reset(label):
+            if engine == "litert-lm":
+                code, said = sh(["bash", os.path.join(ROOT, "android/scripts/deploy_litert_lm_android.sh"), label, serial, "--check",
+                                 "--reset-caches"], timeout=900)
+                if code != 0:
+                    raise RuntimeError(f"the engine caches did not go ({one_line(said, 200)})")
+        hold = hold_acquire(schedule, dev, line=line_join(
+            schedule, dev, end - datetime.timedelta(seconds=seconds + 300), seconds / 60 + 5,
+            f"the sends end by {end:%H:%M}, less {words}, first"))
+        for old, label, where in steps:
+            flat_build.change(flat_build.Phone(rc, serial), engine, old, label, builds.pins, send, reset, lambda gb=size[label]: room(gb), log)
+            log(f"the phone's own {name}: {label} {where}" + ("" if label == has else f"; {old} stays in flat/ until a night has passed with it"))
+        return ""
+    except (flat_build.Refused, RuntimeError, NoRoom, Busy, OSError, subprocess.SubprocessError) as e:
+        return one_line(str(e), 400)
+    finally:
+        hold_release(hold)
+
+
+def flat_passed(key, dev, engine, since):
+    """A sitting of the phone with rows of ENGINE's own build was measured after `since` (seconds) and admitted."""
+    cells = load_session_cells()
+    sessions = device_sessions({"devices": {key: dev}}, load_rows(), load_admission(), regression_watch.retake_sitting_dirs(ROOT))[key]
+    return any(t.timestamp() > since and engine in flat_engines(cells.get(camp, ""), dev) for t, camp in sessions)
+
+
+def own_builds(schedule, key, dev, dry, began, t0, end, builds):
+    """The phone's own builds become the pinned ones (flat_change) -> those that stay another build, as flat_builds has them: the lists that
+    run one are left out tonight, those of a build that only lacks a file are not (first_part_gate reads the same); None while somebody
+    else has the phone: reading them takes some of its time. What stays another build is said in the log and in one ledger line. A build
+    that could not be read is none of them: its lists stay, and the sitting asks again (first_part_gate)."""
+    try:
+        check_holds(dev, True)
+    except Busy:
+        return None
+    wrong, left = flat_builds(dev["serial"], schedule, dev), []
+    silent = {engine for engine, found, _ in wrong if found is None}
+    if silent:
+        log(f"WARN the phone did not say which build of its own it has ({', '.join(flat_build.ENGINES[e][0] for e in sorted(silent))}): the sitting asks again")
+    for engine, found, pin in wrong:
+        if engine in silent:
+            continue
+        why = flat_change(schedule, key, dev, engine, found, pin, dry, end, builds)
+        if why:
+            left.append((engine, found, pin, why))
+    if left:
+        out = flat_missing(schedule, dev, sorted(weekly_files(schedule, dev) - {schedule["anchors"]}), [x[:3] for x in left if flat_other(*x[1:3])])
+        said = ("the phone's own builds are not the pinned ones, the next evening step tries again (" + "; ".join(f"{flat_words(*x[:3])}; not changed: {x[3]}" for x in left)
+                + f"): left out until they are: {', '.join(os.path.basename(f) for f in out) or 'no list'}; by a person: ./bench setup android --replace")
+        log(f"WARN {said} --serial {dev['serial']}")
+        if not dry:
+            ledger({"started": began, "ended": time.strftime("%F %T"), "device": key, "campaign": "", "verdict": VERDICT_NAME[EXIT_DEVICE],
+                    "exit": EXIT_DEVICE, "minutes": round((time.time() - t0) / 60, 1), "attempt": 1, "reason": f"evening step: {said}"})
+    if not dry:
+        pins = builds.pins["android_pins"]
+        for engine in sorted(flat_engines_of_week(schedule, dev) - {x[0] for x in left} - silent):
+            try:
+                gone = flat_build.tidy(flat_build.Phone(phone_runner(), dev["serial"]), engine, pins[engine],
+                                       lambda since, e=engine: flat_passed(key, dev, e, since))
+            except (OSError, subprocess.SubprocessError) as e:
+                gone = []
+                log(f"flat/ on the phone was not looked through ({type(e).__name__}): the next evening does it")
+            if gone:
+                log(f"flat/ on the phone: {', '.join(gone)} deleted, {pins[engine]} is in place"
+                    + (" and a night has passed with it" if any(n != f"{engine}-{pins[engine]}" for n in gone) else ""))
+    return [x[:3] for x in left if flat_other(*x[1:3])]
+
+
 def evening_window(win, now=None):
     """The end (until) of the evening window `win` {"from", "until"} when `now` is inside it, else None (a window
     past midnight wraps)."""
@@ -7763,15 +9432,17 @@ def evening_window(win, now=None):
     return b if now < b else None
 
 
-def night_runs(schedule, key, dev, args, start, builds):
+def night_runs(schedule, key, dev, args, start, builds, can=None):
     """Every payload run the phone's own firing has to make from `start` on (its first firing, naive local), in its order
     -> [(Part, seconds, seconds)]: one for each of its retake sittings (retake_sitting goes first), then the runs the week `start`
     falls in still lacks then (week_state: none when it is done, though a sitting by hand would run it all again), less
     those whose side build is not on the phone and cannot be sent (`builds`, NightBuilds; the log names it and the step by
-    hand). The first number: a sitting of its own as the firing itself counts it (line_room: first_need and GATE_RESERVE_S; no
+    hand). The first number: a sitting of its own as the firing itself counts it (line_room: pinned_need and GATE_RESERVE_S; no
     send counted, the copies are sent ahead). The second: behind another run of its sitting, without an anchor phase and
-    with the wait between two runs. A retake without its build stays, with more of them than a night has: none
-    is expected to run it, and no cleanup takes its copies."""
+    with the wait between two runs. A newer release's lines are in neither, so the night has the files of every list
+    it would have them of without such lines, and settles then which lists take theirs along. A retake without its build
+    stays, with more of them than a night has: none is expected to run it, and no cleanup takes its copies.
+    `can`: plan_left's."""
     at, date = start.astimezone(), start.date().isoformat()
     known = dict(rows=load_rows(), admitted=load_admission(), skip=regression_watch.retake_sitting_dirs(ROOT),
                  session_cells=load_session_cells(), session_gate=load_session_gate())
@@ -7789,41 +9460,87 @@ def night_runs(schedule, key, dev, args, start, builds):
             largs.skip_tonight = largs.skip_tonight | {made[0]}     # the week's lists are not the first of the night then
     if not week_state(schedule, dev, sessions, known["session_cells"], week_start(at), known["session_gate"])[0]:
         largs.part_entry = sitting_part(schedule, key, dev, largs, now=at, **known)[0]
-        largs.week_left = sitting_left(schedule, key, dev, largs, now=at, **known)
+        largs.week_left = sitting_left(schedule, key, dev, largs, now=at, can=can, **known)
         largs.rerun_files = week_reruns(schedule, key, dev, largs.week_left, date)
         sittings.append((largs, payload_plan(schedule, dev, largs, info)))
     phone, info["side_build_missing"] = PhoneNow(dev), {}
+    builds.barred, builds.asked = [], {p.cells: sargs for sargs, plan in sittings for p in plan}
     for p in [p for _, plan in sittings for p in plan]:
         lost, stuck = builds.lost(phone, p.cells)
         if lost:
             whole = nothing_left(p.cells, dev, lost)
             if whole:
                 info["side_build_missing"][p.cells] = lost
-            wrong = {t: why for t, why in lost.items() if phone_runner().side_build(t).path not in {c.path for c in stuck}}
-            log(f"{p.tag}: " + ("not run tonight, nothing sent for it: side build " if whole else
+            own = builds.own(p.cells)       # programs of the phone's own folder, which is no side build
+            wrong = {} if own else {t: why for t, why in lost.items() if phone_runner().side_build(t).path not in {c.path for c in stuck}}
+            log(f"{p.tag}: not run tonight, nothing sent for it: {', '.join(own.values())}" if own else
+                f"{p.tag}: " + ("not run tonight, nothing sent for it: side build " if whole else
                                 f"rows left out tonight, the others run ({rows_without_tool(p.cells, dev, lost)}): side build ")
                 + "; ".join([f"on the phone, not as android/engine-pins.json has it, and never written over: {builds_words(wrong)}"]
                             * bool(wrong) + [f"not on the phone and not to be had here: "
                                              f"{'; '.join(f'{copy_name(c)}: {c.said}' for c in stuck)}"] * bool(stuck))
                 + " (by hand: android/README.md, 'Side builds')")
-    out = []
+    out, guessed = [], []
     for sargs, plan in sittings:
-        s = planned_sitting(schedule, key, dev, sargs, info, release_deadline(dev, start), send=False, start=start)
+        deadline = release_deadline(dev, start)
+        s = planned_sitting(schedule, key, dev, sargs, info, deadline, send=False, start=start)
+        if deadline is not None and any([make_room(schedule, key, dev, sargs, info, p, deadline, start, spare=hold_eta.GATE_RESERVE_S) for p in plan]):
+            s = planned_sitting(schedule, key, dev, sargs, info, deadline, send=False, start=start)
+        guessed.append(s.unmeasured())
+        builds.resting(info, plan)
         for p in [p for p in plan if p.cells in info.get("long", ())]:
             log(f"{p.tag}: not run tonight, nothing sent for it: {info['long'][p.cells]}")
-        for p in sorted(plan, key=lambda p: p.cells != info.get("again")):
-            if p.cells in info.get("long", ()):
-                continue
-            if p.cells in info["side_build_missing"]:
-                out += [(p, 7 * 86400.0, 7 * 86400.0)] if p.kind == RETAKE else []
-                continue
-            before, need = first_need(s, p.cells, profile=getattr(sargs, "profile", False))
-            limit = list_limit(dev, p, plan)
+        order = [(p.cells, p.kind) for p in payload_plan(schedule, dev, sargs, info)]       # as the sitting made of it: "again", "beside_order"
+        plan = [p for p in sorted(plan, key=lambda p: order.index((p.cells, p.kind)) if (p.cells, p.kind) in order else -1)
+                if p.cells not in info.get("long", ())]
+        builds.barred += [(p, 0.0) for p in plan if p.cells in info["side_build_missing"]]
+        plan = [p for p in plan if p.kind == RETAKE or p.cells not in info["side_build_missing"]]
+        for p in [p for p in plan if p.cells not in info["side_build_missing"]]:
+            need, limit = first_need(s, p.cells, profile=getattr(sargs, "profile", False))[1], list_limit(dev, p, plan)
             if limit < LIMIT_SHARE * need:
                 log(f"{p.tag}: its time limit of {hold_eta.fmt_span(limit)} is short for a run of ~{hold_eta.fmt_span(need)}: "
                     "it may be cut before its end (timeout_hours in ops/dashboard-v1/schedule.json)")
-            wait = hold_eta.CAP_WAIT_S if dev["platform"] == "android" else 0.0
-            out.append((p, before + need + hold_eta.GATE_RESERVE_S, need + wait + hold_eta.GATE_RESERVE_S))
+        wait = hold_eta.CAP_WAIT_S if dev["platform"] == "android" else 0.0
+
+        def timed(s=s, sargs=sargs, plan=plan, before=tuple(out)):
+            made = []
+            for p in plan:
+                anchor, need = (first_need if p.kind == RETAKE else pinned_need)(s, p.cells, profile=getattr(sargs, "profile", False))
+                made.append((p, 7 * 86400.0, 7 * 86400.0) if p.cells in info["side_build_missing"] else
+                            (p, anchor + need + hold_eta.GATE_RESERVE_S, need + wait + hold_eta.GATE_RESERVE_S))
+            return [*before, *made]
+        out = timed()
+
+        def replanned(gone, used=0.0, s=s, sargs=sargs, plan=plan, timed=timed):
+            """`used`: the seconds a sitting before the week's takes of this night."""
+            deadline, night = release_deadline(dev, start), whole_night(schedule, key, dev, s)
+            beside_rotation(schedule, key, dev, sargs, info, [s], None if night is None else night + hold_eta.GATE_RESERVE_S,
+                            None if deadline is None else (deadline - start).total_seconds() - used - s.start_length(s.stages[0]), deadline, ran=False, gone=gone)
+            builds.resting(info, plan)
+            return timed()
+        builds.replan = replanned
+    builds.usual = bool(info.get("beside_order"))
+    if guessed and all(guessed):
+        log(f"{key}: {guessed[0]}")
+    return out
+
+
+OWN_SITTINGS = RETAKE, FIRST, REPEAT, GAP
+
+
+
+def goes_on(p, before):
+    """Whether the run `p` goes on in the sitting of the run `before` it (None: there is none), with that one's anchor phase: the
+    week's runs do; a retake, a first night, a repeat and an open cell's run are sittings of their own."""
+    return before is not None and not {p.kind, before.kind} & set(OWN_SITTINGS)
+
+
+def night_seconds(runs, plan):
+    """What the runs of `plan` (night_plan) take one after the other, by `runs` (night_runs)."""
+    times, out, last = {p: t for p, *t in runs}, 0.0, None
+    for p in plan:
+        alone, *behind = times[p]
+        out, last = out + (behind[0] if behind and goes_on(p, last) else alone), p
     return out
 
 
@@ -7831,56 +9548,48 @@ def night_plan(runs, dev, start, without=(), passed=None):
     """The runs of `runs` (night_runs) the firing is expected to make tonight -> [Part], in order: each that ends by the
     release_by after `start`, behind those before it. A run that cannot run tonight (`without`: cells files) or would end too
     late (`passed` gets it) is passed over, as the firing does it, and its hours go to the next ones. It keeps its place in the
-    week, so it is before them in the next night. A sitting has one anchor phase: a retake is a sitting of its own, the week's
-    runs follow each other in one."""
-    deadline, t, out = release_deadline(dev, start), start, []
-    for p, alone, *behind in runs:
-        follows = behind and out and RETAKE not in (p.kind, out[-1].kind)
-        end = t + datetime.timedelta(seconds=behind[0] if follows else alone)
-        if p.cells in without:
-            continue
-        if deadline is not None and end > deadline:
-            if passed is not None:
-                passed.append(p)
-            continue
-        t = end
-        out.append(p)
-    return out
+    week, so it is before them in the next night. A sitting has one anchor phase (goes_on)."""
+    deadline, runs = release_deadline(dev, start), [run for run in runs if run[0].cells not in without]
+    (made,), late = hold_eta.fill(run_times(runs), [None if deadline is None else (deadline - start).total_seconds()])
+    if passed is not None:
+        passed += [runs[n][0] for n in late]
+    return [runs[n][0] for n in made]
 
 
-def day_plan(runs, plan, windows, without=()):
+def run_times(runs):
+    """`runs` (night_runs) as hold_eta.fill takes them: what is a sitting of its own (goes_on), and so is a run without a second number."""
+    return [(alone, behind[0] if behind else alone, p.kind in OWN_SITTINGS) for p, alone, *behind in runs]
+
+
+def day_plan(runs, plan, windows, without=(), later=()):
     """The runs of `runs` (night_runs) that the phone's hours by day (`windows`: day_windows of the day after) are expected
-    to take once the night has made `plan` (night_plan) -> [Part], in order. `without`: as night_plan. Retakes and the
-    runs of the page's open cells (GAP) are the nights' own. As at night the runs of one set have one anchor phase, so only the first of these hours counts its time
-    alone, and one that would end after the hours is passed over for a shorter one behind it."""
-    made, out = {p.cells for p in plan} | set(without), []
-    rest = [run for run in runs if run[0].kind not in (RETAKE, GAP) and run[0].cells not in made]
-    for t, until, _ in windows:
-        follows = False
-        for run in list(rest):
-            p, alone, *behind = run
-            end = t + datetime.timedelta(seconds=behind[0] if follows and behind else alone)
-            if end <= until:
-                t, follows = end, True
-                rest.remove(run)
-                out.append(p)
-    return out
+    to take once the night has made `plan` (night_plan) -> [Part], in order. `without`: as night_plan. Retakes, a new version's
+    first night, repeats and the runs of the page's open cells (GAP) are the nights' own. As at night the runs of one set
+    have one anchor phase, so only the first of these hours counts its time alone, and one that would end after the hours is
+    passed over for a shorter one behind it. Hours that are kept back take
+    none unless the week needs them (kept_back_needed; `later`: what it has after that day, later_rooms)."""
+    made = {p.cells for p in plan} | set(without)
+    rest = [run for run in runs if run[0].kind not in OWN_SITTINGS and run[0].cells not in made]
+    if not kept_back_needed(run_times(rest), windows, later):
+        windows = [w for w in windows if not any(w[3:])]
+    turns, _ = hold_eta.fill(run_times(rest), [(until - t).total_seconds() for t, until, *_ in windows])
+    return [rest[n][0] for some in turns for n in some]
 
 
-def week_files(schedule, key, dev, start):
+def week_files(schedule, key, dev, start, can=None, usual=False):
     """(done, left) of the week `start` falls in: the cells files with their admitted session, and the others in the
-    order the phone's sittings make them (plan_left)."""
+    order the phone's sittings make them (plan_left, with its `can`). With `usual`, no list goes first for a release."""
     sessions = device_sessions({"devices": {key: dev}}, load_rows(), load_admission(),
                                regression_watch.retake_sitting_dirs(ROOT))[key]
     left = plan_left(schedule, dev, sessions, load_session_cells(), week_start(start.astimezone()), load_session_gate(),
-                     now=start.astimezone())
+                     now=start.astimezone(), can=can)
     done = week_done(schedule, dev, left)
     order = [*(left.get("halves") or (left["set"] if isinstance(left["set"], list) else [])), *left["extras"]]
     rest = [h["cells"] for h in dev.get("split") or []] + [e["cells"] for e in dashboard_plan.plan_entries(dev)]
     # the halves in front of the extra files, as phase_b_plan has them
     halves = {h["cells"] for h in dev.get("split") or []}
     files = sorted(dict.fromkeys(order + rest), key=lambda f: f not in halves)
-    return done, first_of_week([f for f in files if f not in done], left)
+    return done, first_of_week([f for f in files if f not in done], None if usual else left)
 
 
 def evening_spare(dev, week, plan):
@@ -7900,7 +9609,7 @@ def evening_spare(dev, week, plan):
 
 
 def evening_next(schedule, key, dev, runs, week, builds, phone, start, end, sent=(), gave_up=(), now=None, roomed=(),
-                 by_day=()):
+                 by_day=(), later=()):
     """(Send or None, {tag: words}, the runs expected tonight, stuck): the file the evening step sends next, as the phone
     reads now, and why a run of the night (`runs`, night_runs) gets none. `stuck`: {Part: (GB free, GB free it needs)} of
     the runs without room that would have none with the copies of every other weekly run gone either (the second number
@@ -7909,27 +9618,41 @@ def evening_next(schedule, key, dev, runs, week, builds, phone, start, end, sent
     NightBuilds) counts as one file and goes first; before it the anchors' own files. The first file missing of the first
     run that could then run tonight whole:
     - a build that only a newer release's rows launch goes after the run's own files; it, or the caches of those rows, that
-      would fail one of the points below is left out and the run is asked again without it (`builds`.leave);
+      would fail one of the points below is left out and the run is asked again without it (`builds`.leave); where a list
+      after it would have no room, it is left out too, of the last of the runs before that list first (not when the list has
+      none without all of them either);
+    - a list of rows that are measured again goes without the copies that fail one of them, as long as a due row stays (step_aside); a copy
+      for nothing but what only came along goes after the files of all others, and not at all when one of them has no room then (make_way);
     - none of the files it lacks was given up this evening; one this host has no copy of (nothing is downloaded) keeps
       only its own rows out (host_lacks), a run of which nothing is left gets none;
     - all of them would be over by `end`;
     - the phone keeps its free-space floor with all that this run and the runs before it still add (part_takes: their
-      caches too, also where every copy is there already), where that is needed after some other copies are gone
+      caches too, also where every copy is there already; of the runs before it less what goes when they end,
+      builds_that_go), where that is needed after some other copies are gone
       (evening_spare; `week`: week_files, None: none goes): the file's `drops`, none when they are not enough, and never a
       copy that a run of the night or a pending retake needs, tonight's or not.
     A run that fails one of these cannot run tonight: its hours go to the next ones (night_plan), and all is asked again
     without it. A run whose copies are all there and that lacks room for what it writes beside them gets a Send with no
-    file (`copy` None), its `drops` alone, once (`roomed`: the tags that had theirs). `sent`: the paths taken as sent (a
-    dry run's). `by_day` (day_windows, given once the night lacks nothing more): the runs of the next day's hours
-    (day_plan) come after the night's, each only with the room left free that all of the night's still take; for one of
-    the night's their copies may go. Last come the night's gap runs (GAP), with the room left free that all of these take; what is there for them goes for any of these."""
+    file (`copy` None), its `drops` alone, once (`roomed`: each tag with the entries already tried for it). `sent`: the paths taken as sent (a
+    dry run's). `by_day` (day_windows, given once the night lacks nothing more) and `later` (later_rooms): the runs of the
+    next day's hours (day_plan) come after the night's, each only with the room left free that all of the night's still take;
+    for one of the night's their copies may go. Last come the night's gap runs (GAP), with the room left free that all of
+    these take; what is there for them goes for any of these."""
     now = now or datetime.datetime.now()
     words, out, stuck_runs, dfloor = {}, set(), {}, free_floor_gb(dev)
+    own_lines = {}      # the list's own releases before it tried to fit without them
+    way = {}        # {the list that had too little room: [(another list, its text before it made way)]}
     held = [schedule["anchors"], *(p.cells for p, *_ in runs if p.kind == RETAKE)]
+    asked = set()
     while True:
-        nights, reserved, counted = night_plan(runs, dev, start, out), 0.0, set()
+        if builds.replan is not None and out != asked:
+            # it knows the week's runs: a first night stays before them, the repeat and the gap runs behind
+            before = [r for r in runs if r[0].kind == FIRST]
+            runs = before + builds.replan(out, sum(r[1] for r in before)) + [r for r in runs if r[0].kind in (REPEAT, GAP)]
+            asked = set(out)
+        nights, reserved, counted, last = night_plan(runs, dev, start, out), 0.0, set(), None
         week_runs = [p for p in nights if p.kind != GAP]
-        plan = week_runs + day_plan(runs, nights, by_day, out) + [p for p in nights if p.kind == GAP]
+        plan = week_runs + day_plan(runs, nights, by_day, out, later) + [p for p in nights if p.kind == GAP]
         keep, spare = models_of(held + [p.cells for p in week_runs], dev), evening_spare(dev, week, nights) if week else []
         for p in plan:
             if p not in week_runs:
@@ -7941,13 +9664,20 @@ def evening_next(schedule, key, dev, runs, week, builds, phone, start, end, sent
                 continue
             lost, stuck = builds.lost(phone, p.cells, gave_up)
             if nothing_left(p.cells, dev, lost):
-                wrong = {t: why for t, why in lost.items() if phone_runner().side_build(t).path not in {c.path for c in stuck}}
+                own = {t: why for t, why in lost.items() if os.path.dirname(t) == ANDROID_DEV_DIR}
+                wrong = {t: why for t, why in lost.items() if t not in own and phone_runner().side_build(t).path not in {c.path for c in stuck}}
                 failed = [copy_name(c) for c in stuck if c.local]
                 words[p.tag] = (
+                    f"nothing sent for it: {', '.join(own.values())}" if own else
                     "nothing sent for it: its side build on the phone is not as android/engine-pins.json has "
                     f"it and is never written over, its list is skipped: {builds_words(wrong)}" if wrong else
                     f"not sent ahead any more this evening: {', '.join(failed)} did not go through" if failed else
                     f"not sent ahead: side build {'; '.join(f'{copy_name(c)}: {c.said}' for c in stuck)}")
+                out.add(p.cells)
+                break
+            why = builds.pairs_lost(p.cells, dev) if p.kind in (FIRST, REPEAT) or one_version(p.cells) else ""
+            if why:
+                words[p.tag] = f"not sent ahead: {why}"
                 out.add(p.cells)
                 break
             engines = [c for c in builds.lacks(phone, p.cells, gave_up)[0] if c.path not in {s.path for s in stuck}]
@@ -7963,12 +9693,18 @@ def evening_next(schedule, key, dev, runs, week, builds, phone, start, end, sent
                     out.add(p.cells)
                     break
                 lacks = [(c, s) for c, s in lacks if c.local]
+            late = set().union(*only_came(p.cells, dev))
+            lacks.sort(key=lambda x: x[0].path in late)
             stuck = [copy_name(c) for c, _ in lacks if c.path in gave_up]
+            if stuck and step_aside(p.cells, dev, phone, "its copy did not go through this evening", gave_up):
+                break
             if stuck:
                 words[p.tag] = f"not sent ahead any more this evening: {', '.join(stuck)} did not go through"
                 out.add(p.cells)
                 break
-            _, adds, figures = part_takes(schedule, dev, p, phone, builds.without(p.cells))
+            out_of_it = builds.without(p.cells)
+            _, adds, figures = part_takes(schedule, dev, p, phone, out_of_it)
+            goes = adds - part_takes(schedule, dev, p, phone, out_of_it | builds_that_go(schedule, dev, p.cells))[1]
             adds += sum(send_bytes(c) for c, _ in first) / 1e9
             engines = {c.path: send_bytes(c) / 1e9 for c in engines if c.path not in counted}
             if engines:
@@ -7976,22 +9712,65 @@ def evening_next(schedule, key, dev, runs, week, builds, phone, start, end, sent
                 figures += f", and {sum(engines.values()):.2f} GB of side builds"
             # what the run needs whatever the floor is; a phone with no floor of its own is held to that
             short = float("inf") if phone.free is None else reserved + adds + (dfloor or 0.0) - phone.free
-            # for a gap run no copy goes that a run of this week still needs, tonight's or not
-            drops = copies_for_room(phone.sizes, short, spare[:1] if p.kind == GAP else spare,
-                                    keep) if 0 < short < float("inf") else []
+            drops = []
+            weekly = week and p.kind in (HALF, EXTRA, WHOLE, RERUN)
+            if 0 < short < float("inf"):
+                # An interrupted run may have left its weight caches even for a model whose pinned copy stays tonight.
+                if weekly and any("@" in n for n in phone.sizes):
+                    files = weekly_files(schedule, dev) | {q.cells for q, *_ in runs}
+                    only = {f"{m}@{b}" for m, b in side_caches(files, dev, True) - side_caches(files, dev, False)}
+                    caches = [n for n in phone.sizes if of_models(n, only)]
+                    if caches and (p.tag, tuple(caches)) not in roomed:
+                        return Send(p, None, 0.0, 0.0, end, caches), words, nights, stuck_runs
+                # what came with a repeat goes first, as if it had never come; nothing else goes for a repeat, and for a gap
+                # run no copy that a run of this week still needs, tonight's or not
+                drops = repeat_moved.leftovers(sys.modules[__name__], key, phone.sizes, keep) if p.kind != GAP else []
+                rest = short - sum(phone.sizes[n] for n in drops)
+                if rest > 0 and p.kind != REPEAT:
+                    drops += copies_for_room({n: gb for n, gb in phone.sizes.items() if n not in drops}, rest,
+                                             spare[:1] if p.kind == GAP else spare, keep)
             gone = sum(phone.sizes[n] for n in drops)
-            if not lacks and drops and gone >= short and p.tag not in roomed:
+            if not lacks and drops and gone >= short and (p.tag, tuple(drops)) not in roomed:
                 return Send(p, None, 0.0, 0.0, end, drops), words, nights, stuck_runs
             if short > gone and (phone.free is not None or lacks and dfloor is not None):
-                if builds.leave(p.cells, dev, "no room for it and its weight caches"):
+                # what only came along in the other lists makes way, the last one's first, one model file after the other: in the
+                # lists before it, and in those after it where the copy is on the phone already
+                q, copies = next(((q, k) for q in reversed(plan) if q != p for k in only_came(q.cells, dev)
+                                  if q in plan[:plan.index(p)] or not k & {c.path for c, _ in phone.lacks(q.cells) or []}), (None, None))
+                if q is not None and p.kind not in (GAP, REPEAT):
+                    with open(os.path.join(ROOT, q.cells), encoding="utf-8") as fh:
+                        way.setdefault(p.cells, []).append((q.cells, fh.read()))
+                    step_aside(q.cells, dev, phone, f"no room on the phone for it beside {p.tag}", copies)
                     break
+                own_lines.setdefault(p.cells, builds.left.get(p.cells, {}).copy())
+                if p.kind not in (FIRST, REPEAT) and builds.leave(p.cells, dev, "no room for it and its weight caches"
+                                + ("" if phone.free is None else f" ({gb_short(short - gone)} GB too little)")):
+                    break
+                if step_aside(p.cells, dev, phone, "no room on the phone for all of its set"):
+                    break
+                # before a list of the week stays without its files, a newer release in the runs before it gives up its own; not that of a
+                # first night or a repeat, which are nothing without it: the list behind them waits for another night. Nor does one of
+                # these take it from a list
+                for_it = f"no room for {p.tag} beside it and its weight caches"
+                if p.kind not in (GAP, FIRST, REPEAT) and any(builds.leave(q.cells, dev, for_it) for q in reversed(plan[:plan.index(p)])
+                                                              if q.kind not in (FIRST, REPEAT)):
+                    break
+                if weekly:
+                    folder = builds.release_space(schedule, dev, runs, phone, short - gone)
+                    if folder:
+                        return Send(p, None, 0.0, 0.0, end, folder=folder), words, nights, stuck_runs
+                builds.give_back(for_it)        # all of it was too little for the list
+                builds.left[p.cells] = own_lines.pop(p.cells)
+                for f, text in reversed(way.pop(p.cells, ())):       # it did not help
+                    side_by_side.leave_out(os.path.join(ROOT, f), text, {})
+                    phone.forget(f)
                 words[p.tag] = (("not sent ahead" if lacks else "every copy on the phone, but too little room")
                                 + f": free {'unknown' if phone.free is None else f'{phone.free:.1f} GB'}"
                                 + (f" + {gone:.1f} GB of other weekly runs' copies" if drops else "")
                                 + f" less {reserved:.1f} GB for the runs before it less up to {adds:.1f} GB for it "
                                 + f"({figures}) " + ("is too little" if dfloor is None else "would fall below the phone's "
                                                      f"floor {dev['free_floor_gib']:g} GiB = {dfloor:.1f} GB"))
-                if phone.free is not None and p.kind != GAP:
+                if phone.free is not None and p.kind not in (GAP, REPEAT):
                     others = copies_for_room(phone.sizes, float("inf"), [models_of(weekly_files(schedule, dev), dev)],
                                              models_of(held + [p.cells], dev))
                     lacking = adds + (dfloor or 0.0) - phone.free - sum(phone.sizes[n] for n in others)
@@ -8002,26 +9781,33 @@ def evening_next(schedule, key, dev, runs, week, builds, phone, start, end, sent
                 break
             seconds = [send_bytes(c) / send_pace(key) for c, _ in lacks]
             if lacks and now + datetime.timedelta(seconds=sum(seconds)) > end:
-                if any(getattr(c, "beside", "") for c, _ in lacks) and builds.leave(
+                if p.kind not in (FIRST, REPEAT) and any(getattr(c, "beside", "") for c, _ in lacks) and builds.leave(
                         p.cells, dev, "no time left for it"):
+                    break
+                if step_aside(p.cells, dev, phone, f"no time left to send it before {end:%H:%M}"):
                     break
                 words[p.tag] = (f"not sent ahead: its {len(lacks)} files (~{hold_eta.fmt_span(sum(seconds))}) would end "
                                 f"past {end:%H:%M}")
                 out.add(p.cells)
                 break
-            reserved += adds
+            reserved += adds - goes
             counted |= engines.keys()
             if lacks:
                 copy = lacks[0][0]
-                return Send(p, copy, send_bytes(copy) / 1e9, seconds[0],
-                            end - datetime.timedelta(seconds=sum(seconds)), drops), words, nights, stuck_runs
+                send = Send(p, copy, send_bytes(copy) / 1e9, send_bytes(copy) / send_pace(key),
+                            end - datetime.timedelta(seconds=sum(seconds)), drops)
+                if copy.path not in late:
+                    return send, words, nights, stuck_runs
+                last = last or send         # what is due in the lists after it goes first
+                words[p.tag] = f"{copy_name(copy)}, which only comes along, goes after the files of the others"
+                continue
             words[p.tag] = "every copy on the phone"
             if lost:
                 words[p.tag] += f"; rows left out, side build not to be had tonight: {rows_without_tool(p.cells, dev, lost)}"
             if any(t not in builds.read and t not in phone.builds(p.cells) for t in side_build_tools(p.cells, dev)):
                 words[p.tag] += "; its side build is there by name, its files are read before the run"
         else:
-            return None, words, nights, stuck_runs
+            return last, words, nights, stuck_runs
 
 
 # the own time of one send, its wait for a timing run left out: past it the send is taken as stuck. What the runner gives
@@ -8095,6 +9881,65 @@ def save_sent_ahead(key, data):
     os.replace(tmp, path)
 
 
+PUBLIC_FILES_S = 240        # for all questions of one evening
+PUBLIC_FILES = """import sys
+sys.path.insert(0, sys.argv[1] + "/scripts")
+import public_files
+public_files.TABLE = sys.argv[2]
+sys.exit(public_files.main(["--refresh"]))
+"""
+
+
+def public_files_waiting():
+    """The lines of logs/dashboard-job/public-files.tsv (ask_public_files) for files that the table in git has no line for. A line of git's stands for one that waits
+    when it has its sha256, one of the names of its record (run_as; the script refuses a table that has a name twice), or its name in its repository ("-": in none, and the name alone says nothing)."""
+    table, copy = ([ln.split("\t") for ln in read_lines(os.path.join(*x))] for x in ((ROOT, "models", "public-files.tsv"), (LOG_DIR, "public-files.tsv")))
+    names = lambda x: set(x[6].split(", ")) - {"-"} if len(x) > 6 else set()        # noqa: E731
+    sums, files, records = {x[0] for x in table} - {"-"}, {tuple(x[:3]) for x in table if x[2:3] != ["-"]}, set().union(*map(names, table))
+    return ["\t".join(x) for x in copy if x[0] not in sums and tuple(x[:3]) not in files and not names(x) & records]
+
+
+def ask_public_files(limit=PUBLIC_FILES_S):
+    """Once a day, behind an evening step: where can the files behind the newest numbers be fetched? scripts/public_files.py asks the Hugging Face Hub, where
+    this checkout has it. Its table is in git, and a night's commit holds records and the summary alone: it works on a copy, logs/dashboard-job/public-files.tsv,
+    and what is new waits there for a commit of its own. It holds nothing up: no answer in `limit` seconds, a timing run on this computer or any fault is a line
+    in the log, what had come by then stays, and the next phone's evening step asks for the rest."""
+    copy = os.path.join(LOG_DIR, "public-files.tsv")
+    new = f"{copy}.{os.getpid()}"       # the phones' evening steps begin in the same minute
+    try:
+        if not os.path.exists(os.path.join(ROOT, "scripts", "public_files.py")) or (
+                os.path.exists(copy) and datetime.date.fromtimestamp(os.path.getmtime(copy)) == datetime.date.today()):
+            return
+        if timing_run_file() and adb_throttle.TimingRun(timing_run_file()).on():
+            log("where the model files can be fetched is not asked now: a timing run uses this computer; the next evening step asks")
+            return
+        with open(os.path.join(ROOT, "models", "public-files.tsv"), encoding="utf-8") as fh:
+            text = fh.read()
+        with open(new, "w", encoding="utf-8") as fh:
+            fh.write(text + "".join(f"{ln}\n" for ln in public_files_waiting()))
+        why = said = ""
+        try:
+            r = subprocess.run([sys.executable, "-c", PUBLIC_FILES, ROOT, new], cwd=ROOT, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=limit)
+            said = one_line(r.stdout, 300).replace(os.path.basename(new), os.path.basename(copy))
+            why = "" if not r.returncode else one_line((r.stderr or r.stdout).strip().rpartition("\n")[2], 200) or f"exit {r.returncode}"
+        except subprocess.TimeoutExpired:
+            why = f"no answer in {limit} s"
+        with open(new, encoding="utf-8") as fh:
+            text = fh.read()
+        if text.endswith("\n") and len({ln.count("\t") for ln in text.splitlines()}) == 1:       # not cut in the middle of a line
+            os.utime(new, (0, 0) if why else None)
+            os.replace(new, copy)
+        n = len(public_files_waiting())
+        log((f"WARN where the model files can be fetched was not asked to the end ({why}); the next evening step asks again" if why else
+             f"where the model files can be fetched: {said}")
+            + (f"; {n} new line{' waits' if n == 1 else 's wait'} in logs/dashboard-job/public-files.tsv for a commit of {'its' if n == 1 else 'their'} own" if n else ""))
+    except Exception as e:  # noqa: BLE001 - the evening step is done, and nothing here is worth its exit code
+        log(f"WARN where the model files can be fetched was not asked ({type(e).__name__}: {one_line(str(e), 200)}); the next evening step asks again")
+    finally:
+        if os.path.exists(new):
+            os.remove(new)
+
+
 def evening_send(schedule, args):
     """The evening step of a phone's own firing (`auto --only <key> --evening-send`, §13) -> exit code. Inside
     schedule.json evening_send it sends the side builds and the model files the runs expected tonight (night_runs,
@@ -8102,7 +9947,8 @@ def evening_send(schedule, args):
     (line_join: the keeper at the bench rank, the phone given back after the file, so short checks get in between), under
     the send limit (the proxy, use_adb_server). What is on the phone for tonight goes into
     logs/dashboard-job/sent-ahead-<key>.json for the night (no cleanup takes it: kept_models), and so do the runs that no
-    evening will have room for (evening_next `stuck`), which get a DEVICE line in the ledger too. Its log:
+    evening will have room for (evening_next `stuck`), which get a DEVICE line in the ledger too; a phone on which the night
+    would then measure nothing gets one as well, and a person is called (nothing_tonight). Its log:
     logs/dashboard-job/<date>-<key>-evening.log. Exit 0 (sent, or nothing to send), 3 (the phone busy, or the line left no
     turn), 5 (the phone not ready)."""
     key, dry = args.only, args.dry_run
@@ -8136,6 +9982,11 @@ def evening_send(schedule, args):
         time.sleep(min(poll, left))
         other = device_lock(key)
     try:
+        if not dry:
+            try:
+                note_evening(schedule, key)
+            except Exception as e:  # noqa: BLE001 - without its note the night goes to origin/main, as before
+                log(f"WARN what this evening made ready was not noted ({type(e).__name__}: {one_line(str(e), 200)})")
         with stoppable(not dry):
             return (iphone_evening if dev["platform"] == "iphone" else evening_turns)(schedule, key, dev, args, start, end)
     finally:
@@ -8143,11 +9994,112 @@ def evening_send(schedule, args):
             _unlock(f".job.lock.{key}")
 
 
+def night_cannot(schedule, key, dev, runs, start, end, dry):
+    """Of the lists that a newer release would have to wait for (release_turn "waits"), those that could not run in the night from
+    `start` on, were it all theirs (`runs`: night_runs): no night holds them, their side build is not to be had, or evening_next says
+    that their files or their room are not. The release does not wait for these, and the night reads the same answer (night_list)."""
+    waits = release_turn(schedule, key, dev, start.astimezone(), can=lambda f: True).waits
+    alone, phone, week, out = {r[0].cells: r for r in runs}, PhoneNow(dev), week_files(schedule, key, dev, start) if waits else None, []
+    for f in waits:
+        builds = NightBuilds(dry, end, beside_out_before(key, start))
+        if f not in alone or f not in {p.cells for p in evening_next(schedule, key, dev, [alone[f]], week, builds, phone, start, end)[2]}:
+            out.append(f)
+    return out
+
+
+# the ledger's words for a phone on which the coming night would measure nothing; scripts/night_report.py makes a finding of them
+NOTHING_TONIGHT = "nothing would start on the phone tonight"
+NOT_LISTED = "adb does not list it as ready"        # one cause, whatever adb says of the phone at each look
+
+
+def phone_back(serial, end, poll, tell):
+    """Wait until adb lists the phone as ready, until `end` at the latest -> whether it does. `tell` gets the words at the
+    second look that does not find it: at the first one the phone may be starting again."""
+    looks = 0
+    while True:
+        state = android_state(serial)
+        if state == "device":
+            if looks:
+                log(f"adb lists {serial} again")
+            return True
+        left = (end - datetime.datetime.now()).total_seconds()
+        if left <= 0:
+            return False
+        looks += 1
+        if looks == 2:
+            tell(NOT_LISTED)
+        log(f"{serial} not ready (adb state {state!r}): looking again in {min(poll, left) / 60:.0f} min")
+        time.sleep(min(poll, left))
+
+
+def nothing_tonight(schedule, key, dev, args, runs, start, builds, short=()):
+    """Why the firing at `start` would measure nothing on the phone as it is now, or None: none of the night's runs (`runs`,
+    night_runs) that fit into it could start, nor one that night_runs left out for its side build. Whether a run could is the
+    firing's own answer (state_or_alone); the words are these, with no ";" in them (scripts/night_report.py reads up to one).
+    With no such run: None. `short`: the cells files of the runs that no evening has room for."""
+    phone, whys, info = PhoneNow(dev), {}, {"window_halves": True} if dev.get("split") else {}
+    fit = [p for p, *hours in [*runs, *builds.barred] if night_plan([(p, *hours)], dev, start)]
+
+    def lacks(cells_file):
+        files = phone.lacks(cells_file) or []
+        return ", ".join(f"{what}: {', '.join(names)}" for what, names in (
+            ("model files not on the phone", [copy_name(c) for c, _ in files if c.local]),
+            ("model files this computer has no copy of", [copy_name(c) for c, _ in files if not c.local])) if names)
+    why = fit and (flat_server_missing(dev["serial"], [schedule["anchors"], *(p.cells for p in fit)], dev)
+                   or send_block(key, phone, schedule["anchors"], start) and lacks(schedule["anchors"]))
+    if why:
+        return why
+    week = argparse.Namespace(**dict(vars(args), cells=None, skip_tonight=set(), part_entry=None, week_left=None, rerun_files={}))
+    for i, p in enumerate(fit):
+        # what is not there shows by name; that a tool there is another one was read with the phone held (NightBuilds.lacks)
+        wrong = {**phone.builds(p.cells), **{t: builds.read[t] for t in side_build_tools(p.cells, dev)
+                                             if builds.read.get(t) not in (None, "", NO_TOOL_THERE)}}
+        gone = builds_apart({p.cells: wrong}, dev)[0]
+        if builds.own(p.cells):         # the phone's own builds: no run of theirs starts, whatever its side builds are
+            gone = {p.cells: builds.own(p.cells)}
+        st = state_or_alone(schedule, key, dev, builds.asked.get(p.cells, week), {**info, "side_build_missing": gone}, p, fit[i + 1:],
+                            phone, start)
+        if st.word == RUNS:
+            return None
+        why = ("no room on the phone" if p.cells in short or st.word in (NO_SPACE, UNDER_FLOOR) else
+               own_build_words(gone.get(p.cells)).replace(";", ",") or
+               "side build not on the phone as android/engine-pins.json has it: " + ", ".join(dict.fromkeys(map(tool_build, gone[p.cells])))
+               if st.word == NO_BUILD else lacks(p.cells) or st.why.replace(";", ","))
+        whys.setdefault(why, []).append(p.tag)
+    return " | ".join(f"{why} ({', '.join(tags)})" for why, tags in whys.items()) or None
+
+
+def call_person(text):
+    """The call-out of the morning check (LOCAL_PATHS "morning_call" gets the text on its standard input) -> words for the log."""
+    cmd = local_path("morning_call")
+    if not cmd:
+        return "nobody was called (no morning_call in ops/local-paths.json)"
+    try:
+        done = subprocess.run(["/bin/sh", "-c", cmd], input=text, text=True, capture_output=True, timeout=20)
+    except (OSError, subprocess.SubprocessError) as e:
+        return f"the call-out command did not end: {type(e).__name__}"
+    return f"a person was called (exit {done.returncode})"
+
+
 def evening_turns(schedule, key, dev, args, start, end):
     """The body of evening_send, with the device's lock taken."""
     dry, serial, t0, began = args.dry_run, dev.get("serial"), time.time(), time.strftime("%F %T")
+    poll, told = float(schedule.get("retry", {}).get("busy_poll_minutes", 15)) * 60, []
+
+    def tell(why):
+        """The night would measure nothing: the ledger and a person get to know it while a send still helps, each cause once."""
+        if dry or why in told:
+            return
+        told.append(why)
+        log(f"{NOTHING_TONIGHT}: {why}")
+        ledger({"started": began, "ended": time.strftime("%F %T"), "device": key, "campaign": "",
+                "verdict": VERDICT_NAME[EXIT_DEVICE], "exit": EXIT_DEVICE, "minutes": round((time.time() - t0) / 60, 1),
+                "attempt": 1, "reason": f"evening step: {NOTHING_TONIGHT}: {why}; by hand: "
+                f"./bench dashboard-job auto --only {key} --evening-send"})
+        log(call_person(f"{dev['display']} ({key}): {NOTHING_TONIGHT} ({start:%F %H:%M}): {why}\nUntil {end:%H:%M} this sends what "
+                        f"is missing: cd {shlex.quote(ROOT)} && ./bench dashboard-job auto --only {key} --evening-send\n"))
     state = android_state(serial) if serial else None
-    if state != "device":
+    if state != "device" and (dry or not serial or not phone_back(serial, end, poll, tell)):
         log(f"{serial} not ready (adb state {state!r}): nothing sent")
         return EXIT_DEVICE
     use_adb_server(serial, key, evening=True)
@@ -8156,11 +10108,20 @@ def evening_turns(schedule, key, dev, args, start, end):
         log("side builds on the phone that no pin and no weekly list names (only named here, nothing is deleted): "
             + ", ".join(strays))
     builds = NightBuilds(dry, end, beside_out_before(key, start))
-    runs = night_runs(schedule, key, dev, args, start, builds)
+    own = own_builds(schedule, key, dev, dry, began, t0, end, builds)
+    builds.own = lambda f: flat_missing(schedule, dev, [f], own or []).get(f, {})
+    runs = night_runs(schedule, key, dev, args, start, builds, can=lambda f: True)
+    cannot = night_cannot(schedule, key, dev, runs, start, end, dry)
+    if cannot:
+        log(f"no newer release waits for {', '.join(list_tags(schedule, dev)[f] or 'the set' for f in cannot)}: not to be run tonight")
+        runs = night_runs(schedule, key, dev, args, start, builds, can=lambda f: f not in cannot)
+    moved = moved_words(dev, {"moved": release_turn(schedule, key, dev, start.astimezone(), can=lambda f: f not in cannot).moved})
+    if moved:
+        log(moved)
     why = flat_server_missing(serial, [schedule["anchors"], *(p.cells for p, *_ in runs)] if runs else [], dev)
     if why:
         log(f"WARN tonight's firing will not start: {why}")
-    done, order = week_files(schedule, key, dev, start)
+    done, order = week_files(schedule, key, dev, start, can=lambda f: f not in cannot, usual=builds.usual)
     # what earlier gap runs left on the phone goes with the copies this week is done with, the first to go
     week = set(done) | set(gap_fill.leftovers(sys.modules[__name__], key, dev)), order
 
@@ -8176,19 +10137,32 @@ def evening_turns(schedule, key, dev, args, start, end):
     short = {f: e["evenings"] - (last.get("night") == night) for f, e in evening_short(last).items()}
     there = sent_ahead(key, now=start - datetime.timedelta(minutes=1))    # {cells file: what is there for tonight}
     sent, through, gave_up, roomed, said, count, engines, stop = set(), set(), set(), set(), {}, 0, 0, None
+    freed = 0.0     # side builds a dry run would have taken away
     named, gone = set(), set()      # the runs whose files this host lacks are said; what a dry run would have deleted
+    tries, late = {}, {}    # {path: its sends that failed}; the side builds that failed twice: {path: BuildCopy}, tried once more at the end
     try:
         hours, by_day = day_windows(schedule, key, start), ()   # by_day: once the night lacks nothing more (§19)
+        later = later_rooms(schedule, key, dev, start) if hours else ()
     except ValueError as e:
         log(f"WARN the hours by day cannot be read, nothing is sent for them: {e}")
-        hours = by_day = ()
-    gaps = None     # the gap runs of the night (gap_fill.evening), once the week has all it gets this evening
+        hours = by_day = later = ()
+    first = repeat_moved.first_evening(sys.modules[__name__], schedule, key, dev, args, start, runs, lambda part, seconds: evening_next(
+        schedule, key, dev, [(part, seconds), *runs], week, builds, PhoneNow(dev), start, end)[:2], can=lambda f: f not in cannot)
+    runs = first + runs     # it is made before the week's, so a list that has no time beside it is another night's
+    # the night's repeat (repeat_moved.evening), then its gap runs (gap_fill.evening), once the week has all it gets this evening
+    repeats = gaps = None
+    plan, stuck = [], {}
     while True:
+        if not dry and not phone_back(serial, end, poll, tell):
+            stop = "adb does not list the phone any more"
+            break
         phone = PhoneNow(dev)
+        if freed and phone.free is not None:
+            phone = PhoneNow(dev, free=phone.free + freed)
         if gone:
             phone.leave_out(gone)
         send, words, plan, stuck = evening_next(schedule, key, dev, runs, week, builds, phone, start, end, sent, gave_up,
-                                                roomed=roomed, by_day=by_day)
+                                                roomed=roomed, by_day=by_day, later=later)
         stuck = {p: {"cells": p.cells, "free": round(free, 1), "needs": math.ceil(needs * 10) / 10,
                      "evenings": short.get(p.cells, 0) + 1} for p, (free, needs) in stuck.items()}
         for p in plan:
@@ -8200,6 +10174,11 @@ def evening_turns(schedule, key, dev, args, start, end):
             if said.get(tag) != text:
                 said[tag] = text
                 log(f"{tag}: {text}")
+        for p in plan:
+            for why, rows in side_by_side.left_out(os.path.join(ROOT, p.cells)).items():
+                if said.get((p.cells, why)) != rows:
+                    said[p.cells, why] = rows
+                    log(f"{p.tag}: {why}: {'; '.join(rows)}")
         if tags(plan) != expected:
             expected = tags(plan)
             log(f"expected tonight from {start:%H:%M} now: {expected}")
@@ -8211,17 +10190,38 @@ def evening_turns(schedule, key, dev, args, start, end):
                 files = {c.prefix for c in part_copies(f, dev)} - {c.prefix for c, _ in lacks or []}
                 there[f] = (before.get(f, set()) if lacks is None else
                             files | {m for m in android_names(f, dev)[1] if m.partition("@")[0] in files})
+            repeat_moved.claimed(sys.modules[__name__], key, set().union(*(b for f, b in there.items() if not repeat_moved.is_list(f))))
             save_sent_ahead(key, {"night": night, "key": key,
                                   "sent": [{"cells": f, "bases": sorted(b)} for f, b in there.items() if b],
-                                  "short": list(stuck.values())})
+                                  "short": list(stuck.values()), **({"cannot": cannot} if cannot else {})})
+        if send is None and not dry and android_state(serial) != "device" and datetime.datetime.now() < end:
+            time.sleep(60)      # the connection broke: once it is back, what the phone lacks is asked again
+            continue
+        if send is None and late:
+            again, late = late, {}
+            if (end - datetime.datetime.now()).total_seconds() > poll:
+                log(f"one more try in {poll / 60:.0f} min: {', '.join(map(copy_name, again.values()))}")
+                time.sleep(poll)
+                for path, copy in again.items():
+                    gave_up.discard(path)
+                    builds.out.pop(copy.beside, None)
+                continue
         if send is None and hours and not by_day:
             by_day = hours
-            log(f"expected by day on {start:%F}, after the night's: {tags(day_plan(runs, plan, hours))}")
+            log(f"expected by day on {start:%F}, after the night's: {tags(day_plan(runs, plan, hours, later=later))}")
             continue
+        if send is None and repeats is None:
+            def ask_repeat(part, ph=phone):
+                return evening_next(schedule, key, dev, runs + [(part, 0.0)], week, builds, ph, start, end, sent, gave_up,
+                                    roomed=roomed, by_day=by_day, later=later)[:2]
+            repeats = repeat_moved.evening(sys.modules[__name__], schedule, key, dev, args, start, runs, ask_repeat)
+            if repeats:
+                runs = runs + repeats       # with its seconds: the gap runs get what it leaves of the night
+                continue
         if send is None and gaps is None:
             def ask(more, ph=phone):
                 return evening_next(schedule, key, dev, runs + [(p, 0.0) for p in more], week, builds, ph, start, end, sent,
-                                    gave_up, roomed=roomed, by_day=by_day)[:2]
+                                    gave_up, roomed=roomed, by_day=by_day, later=later)[:2]
             gaps = gap_fill.evening(sys.modules[__name__], schedule, key, dev, args, start,
                                     [(p, seconds) for p, seconds, *_ in runs if p in plan], ask, log)
             runs = runs + [(p, 0.0) for p in gaps]      # their time is counted: they fit after the week's (gap_fill.sittings)
@@ -8235,12 +10235,18 @@ def evening_turns(schedule, key, dev, args, start, end):
             name, about = copy_name(send.copy), f"{send.gb:.2f} GB, ~{hold_eta.fmt_span(send.seconds)}"
             if isinstance(send.copy, BuildCopy):
                 about += f"; side build, {send.copy.said}"
+        if dry and send.folder:
+            gb, name, *_ = send.folder
+            builds.out[name] = f"no room beside {send.part.tag}"
+            log(f"[dry-run] {name} would go for {send.part.tag} ({gb:.2f} GB)")
+            freed += gb
+            continue
         if dry:
             android_drop(serial, {n: phone.sizes[n] for n in send.drops}, dry)
             gone.update(send.drops)
             log(f"{send.part.tag}: would {'send' if send.copy else 'make'} {name} ({about}) in a turn of its own in the "
                 "phone's line [dry-run]")
-            (sent.add(send.copy.path) if send.copy else roomed.add(send.part.tag))
+            (sent.add(send.copy.path) if send.copy else roomed.add((send.part.tag, tuple(send.drops))))
             continue
         hold = None
         try:
@@ -8250,22 +10256,31 @@ def evening_turns(schedule, key, dev, args, start, end):
             # the phone is this process's now: what to send is asked again, with its files and its space read again
             mine = PhoneNow(dev, mine=True)
             again, words, *_ = evening_next(schedule, key, dev, runs, week, builds, mine, start, end, sent, gave_up,
-                                            roomed=roomed, by_day=by_day)
+                                            roomed=roomed, by_day=by_day, later=later)
+            if again is not None and again.folder:
+                gb, name, folder, paths = again.folder
+                builds.out[name] = f"no room beside {again.part.tag}"
+                log(f"{name} goes for {again.part.tag} ({gb:.2f} GB)")
+                folder = shlex.quote(folder)
+                sh(adb_cmd(serial, "shell", f"rm -f {paths} && rmdir {folder}/bin {folder}/lib {folder} 2>/dev/null"))
+                continue        # read the space again before sending anything
             if again is not None and again.drops:
                 log(f"{again.part.tag}: room for it: {len(again.drops)} entries of models/ go, copies of weekly runs that "
                     f"are done or not expected tonight ({sum(mine.sizes[n] for n in again.drops):.1f} GB; free "
                     f"{mine.free:.1f} GB)")
                 android_drop(serial, {n: mine.sizes[n] for n in again.drops}, dry)
                 if again.copy is None:
-                    roomed.add(again.part.tag)
+                    roomed.add((again.part.tag, tuple(again.drops)))
                 again, words, *_ = evening_next(schedule, key, dev, runs, None, builds, PhoneNow(dev, mine=True), start, end,
-                                                sent, gave_up, by_day=by_day)
+                                                sent, gave_up, by_day=by_day, later=later)
+            if again is not None and again.copy is None:
+                continue        # room for another run (what a repeat left goes for any): that is a turn of its own
             asked = send.copy.path if send.copy else None
             if (again.copy.path if again else None) != asked:
                 log(f"{send.part.tag}: {name} is not what to send now that the phone is held ("
                     + words.get(send.part.tag, f"first {copy_name(again.copy)}" if again else "nothing is") + ")")
             if again is None:
-                (gave_up.add(asked) if asked else roomed.add(send.part.tag))
+                (gave_up.add(asked) if asked else roomed.add((send.part.tag, tuple(send.drops))))
                 continue
             name, t0 = copy_name(again.copy), time.time()
             done, text, paused = send_one(hold, dev, again, end)
@@ -8285,9 +10300,15 @@ def evening_turns(schedule, key, dev, args, start, end):
             log(f"{again.part.tag}: sent {name} ({again.gb:.2f} GB in {hold_eta.fmt_span(took)}, "
                 f"{again.gb * 1e3 / max(took - paused, 1):.1f} MB/s{waited})")
         else:
-            gave_up.add(again.copy.path)
-            builds.not_sent(again.copy, f"not sent ({text}{waited})")
+            path, side, cut = again.copy.path, isinstance(again.copy, BuildCopy), android_state(serial) != "device"
+            tries[path] = tries.get(path, 0) + 1
             log(f"{again.part.tag}: {name} not sent ({text}{waited})")
+            if tries[path] == 1 and (side or cut):
+                continue        # a side build may be what every list of the night waits for; a broken connection is no fault of a file
+            gave_up.add(path)
+            builds.not_sent(again.copy, f"not sent ({text}{waited})")
+            if side and tries[path] == 2:
+                late[path] = again.copy
     if stop:
         log(f"stopped: {stop}")
         for copy in [c for p in plan for c in builds.lacks(PhoneNow(dev), p.cells, gave_up)[0]]:
@@ -8300,6 +10321,8 @@ def evening_turns(schedule, key, dev, args, start, end):
                 "minutes": round((time.time() - t0) / 60, 1), "attempt": 1,
                 "reason": f"evening step: {sick}; its lines are left out tonight, the lists run without them; the next evening "
                           "tries again by itself; by hand: android/README.md, 'Side builds'"})
+    if own is None and own_builds(schedule, key, dev, dry, began, t0, end, builds) is None:
+        log("the phone's own builds were not compared with the pins: the phone was taken")
     if stuck and not dry:
         ledger({"started": began, "ended": time.strftime("%F %T"), "device": key, "campaign": "",
                 "verdict": VERDICT_NAME[EXIT_DEVICE], "exit": EXIT_DEVICE, "minutes": round((time.time() - t0) / 60, 1),
@@ -8307,6 +10330,12 @@ def evening_turns(schedule, key, dev, args, start, end):
                 + "; ".join(f"{p.tag}: {short_words(e)}" for p, e in stuck.items())
                 + f" (the copies of the other weekly runs taken as gone); expected tonight: {expected}; asked again every "
                   "evening; by a person: free the difference on the phone"})
+    if not dry:
+        state = android_state(serial)
+        why = (nothing_tonight(schedule, key, dev, args, runs, start, builds, {p.cells for p in stuck}) if state == "device" else
+               NOT_LISTED)
+        if why:
+            tell(why)
     log(f"=== evening send done: {count} file{'s' if count != 1 else ''}"
         + (f" and {engines} side build{'s' if engines != 1 else ''}" if engines else "") + f" sent ahead for {night}"
         + (f"; stopped: {stop}" if stop else ""))
@@ -8604,16 +10633,37 @@ def own_firing(schedule, args):
     take_owed(args.only, schedule["devices"][args.only], args)
     code = own_sittings(schedule, args)
     after_phone()
+    newer_app(schedule, args.only)      # the last: what the day left to post does not wait for it
     return code
+
+
+def newer_app(schedule, key):
+    """The rest of an iPhone's morning: an engine's new version beside the week's app (scripts/iphone_beside.py, morning). Whatever
+    comes of it, the day's list stays what it was."""
+    started, t0 = time.strftime("%F %T"), time.time()
+    try:
+        import iphone_beside        # as iphone_app in the step above
+        said = iphone_beside.morning(sys.modules[__name__], schedule, key)
+    except Exception as e:  # noqa: BLE001 — a fault here is told and costs no result of the day
+        said = f"stopped: {type(e).__name__}: {one_line(e)}; by a person: read the phone's log of the day in logs/dashboard-job"
+    if said:
+        log(f"another version of an engine on the iPhone: {said}")
+        # a line of its own name: the phone's last line stays the day's, which the morning check reads
+        ledger({"started": started, "ended": time.strftime("%F %T"), "device": f"beside-{key}", "campaign": "", "verdict": "BESIDE", "reason": said,
+                "exit": 0, "minutes": round((time.time() - t0) / 60, 1), "attempt": 1})
 
 
 def own_sittings(schedule, args):
     """A phone's own firing in the phone's line (§13): `auto --only <key>`, not a dry run -> its exit code: the week's
-    (week_firing). What the week leaves of the night goes to the page's open cells (gap_fill.firing, §21), whose sittings
-    have their own ledger lines and change nothing of the week's exit code."""
+    (week_firing). Before the week come the pairs of a new version that no night has measured and no list of tonight has
+    (repeat_moved.firing, first; §20). What the week leaves of the night goes to the repeats first (repeat_moved.firing, §20), then, unless one ended
+    badly, to the page's open cells (gap_fill.firing, §21). The sittings of both have their own ledger lines and change
+    nothing of the week's exit code."""
     largs = argparse.Namespace(**dict(vars(args), line=True, one_part=True, skip_tonight=set()))
+    if not args.cells:
+        repeat_moved.firing(sys.modules[__name__], schedule, largs, True, first=True)
     code, over = week_firing(schedule, args, largs)
-    if over and not args.cells:
+    if not args.cells and repeat_moved.firing(sys.modules[__name__], schedule, largs, over) and over:
         gap_fill.firing(sys.modules[__name__], schedule, largs)
     return code
 
@@ -8782,10 +10832,19 @@ def week_firing(schedule, args, largs):
         made = True
 
 
+def day_needed(schedule, key, dev, args, window, now):
+    """Whether the week needs the hours by day of `window` (day_windows), which are kept back, from `now` on: by the runs it lacks
+    now, a night's that did not come included. A run that no room on the phone was found for (the evening's list) does not count."""
+    runs = night_runs(schedule, key, dev, argparse.Namespace(**dict(vars(args), no_retake=True)), now, NightBuilds(True, None))
+    short = evening_short(last_evening(key))
+    windows = [(now, *window[1:]), *(w for w in day_windows(schedule, key, now) if w[0] > now)]
+    return kept_back_needed(run_times([run for run in runs if run[0].cells not in short]), windows, later_rooms(schedule, key, dev, now))
+
+
 def day_firing(schedule, args):
     """A phone's firing by day (§19): `auto --only <key> --by-day` -> its exit code. One sitting at most, and only inside
     the phone's hours (day_hours), with the phone free and nobody in its line as it begins: it takes the hold directly
-    and never waits. The sitting runs the week's next lists as a night would, retakes left out; it sends no model file
+    and never waits. Hours that are kept back it leaves alone while the week does not need them (kept_back_needed). The sitting runs the week's next lists as a night would, retakes left out; it sends no model file
     (the evening before did), starts no list that would end after the hours, and gives the phone back early when DayTurn
     says so. Whatever kept it from measuring is no failure: the ledger line says NOTHING and why. What it measured is
     posted by the phone's next night (take_owed; attempt() noted it): a post waits for this computer's measurement window,
@@ -8798,7 +10857,10 @@ def day_firing(schedule, args):
     open_log("auto")
     log(f"firing of {key} by day (§19)" + (" [dry-run]" if dry else ""))
     try:
-        window = day_window(schedule, key, now)
+        window, release = (day_window(schedule, key, now, only) for only in (None, OF_RELEASE))
+        # where the week's hours are open too, its lists have them, but for hours kept back that it does not need
+        if release and (window is None or window[3] and not day_needed(schedule, key, dev, args, window, now)):
+            return repeat_moved.day(sys.modules[__name__], schedule, args, now, release[1]) or EXIT_OK
         if window is None:
             raise Busy(f"no hours by day for {key} at {now:%a %H:%M}")
         until = f"{window[1]:%H:%M}"
@@ -8816,6 +10878,8 @@ def day_firing(schedule, args):
             raise Busy(f"a dashboard sitting is running on it (pid {other})" if other else
                        "; ".join(f"{e['state']}: {e['detail']}" for e in report))
         open_log(key)
+        if window[3] and not day_needed(schedule, key, dev, args, window, now):
+            raise Busy("these hours are kept back, and the week has time for its lists without them")
         code, reason, camp, sitting = attempt(schedule, key, dev, 1, argparse.Namespace(**dict(
             vars(args), line=False, one_part=True, no_retake=True, release_by=until, day=turn)))
     except (Busy, NotReady, TooLate, FloorShort) as e:
@@ -8894,8 +10958,11 @@ def main():
                     help="preflight and print the plan; take no hold, capture nothing")
     ap.add_argument("--once", action="store_true",
                     help="no busy polling / abort retry — one attempt")
+    ap.add_argument("--from-firing", action="store_true", help=argparse.SUPPRESS)     # queue_sittings alone writes this
     ap.add_argument("--no-retake", action="store_true",
                     help="run no pending retake of the device before its weekly set (--cells implies it)")
+    ap.add_argument("--no-beside", action="store_true",
+                    help="the Mac: this sitting runs no newer release beside the pinned one (the queue's hours are too short for both)")
     ap.add_argument("--retake-only", action="store_true",
                     help="one device by its key: run its pending retakes and nothing of its weekly set")
     ap.add_argument("--no-ddp", action="store_true",
@@ -8907,7 +10974,8 @@ def main():
                     help="auto --dry-run: read every phone's own firing in the slots as loaded in launchd "
                          "(what a night looks like once their plists are installed)")
     ap.add_argument("--evening-send", action="store_true",
-                    help="auto --only KEY: the evening step (§13): send the model copies of the parts expected "
+                    help="auto --only KEY: a machine with files_at reads the files of its next lists and fetches what it "
+                         "lacks (§22); a phone's evening step (§13): send the model copies of the parts expected "
                          "tonight ahead, one file per turn in the phone's line, inside schedule.json evening_send, "
                          "within the free-space floor and the send limit (--dry-run: the plan only)")
     ap.add_argument("--by-day", action="store_true",
@@ -8923,6 +10991,9 @@ def main():
     ap.add_argument("--starts", action="store_true",
                     help="load what this command loads before it looks at a phone, then end (exit 0): a firing asks "
                          "this of a new commit of main before its checkout moves there")
+    ap.add_argument("--release-morning", action="store_true",
+                    help="auto --only KEY, a machine of its own: the firing of a release morning (section 23): its lists when "
+                         "a new release waits for them and the machine is free, else one ledger line")
     ap.add_argument("--post-page-out", metavar="DIR",
                     help="the post builds the page into DIR/<the sitting's last campaign> "
                          "(scripts/dashboard_post.py --page-out)")
@@ -8935,6 +11006,7 @@ def main():
     ap.add_argument("--no-post", action="store_true",
                     help="print the post command after a sitting that exits 0 and run nothing: no "
                          "check, commit, page or push (a person runs it after review)")
+    ap.add_argument("--leftover", choices=sorted(HOST_RUNNERS), help=argparse.SUPPRESS)   # leftovers() alone calls this
     ap.add_argument("--release-by", metavar="HH:MM|none",
                     help="give the hold back by this local time (the first after this invocation began) "
                          "instead of the device's schedule.json release_by; none: no such time")
@@ -8949,9 +11021,11 @@ def main():
                  "auto --dry-run, without --only")
     if args.release_by is not None and args.release_by.lower() != "none" and not RELEASE_BY_RE.match(args.release_by):
         ap.error(f"--release-by {args.release_by}: HH:MM local time, or none")
-    # a firing by day stays on what the evening step prepared: a newer main can name a side build that is not on the phone
-    if FROM_COMMAND_LINE and args.device == "auto" and not args.dry_run and not args.starts and not args.day_waits and not args.by_day:
-        begin_on_main()     # once: it starts this command again
+    # a firing by day stays on what the evening step prepared: a newer main can name a side build that is not on the phone. But for the
+    # day a release's lines came: they are on main, and its build is sent before they run (repeat_moved.day)
+    if FROM_COMMAND_LINE and args.device == "auto" and not args.dry_run and not args.starts and not args.day_waits and (
+            not args.by_day or repeat_moved.landed(sys.modules[__name__], datetime.date.today())):
+        begin_on_main(args.only if args.evening_send else None)     # once: it starts this command again
     # the invocation's start: a sitting's release_by is the first after it (release_deadline)
     args.started_at = datetime.datetime.now()
     global HOLD_KEEPER, NO_POST, SEND_LIMIT, NO_SEND, LINE_PREVIEW
@@ -8979,9 +11053,30 @@ def main():
                     "verdict": VERDICT_NAME[EXIT_CONFIG], "reason": f"schedule unreadable, the job does not start with it: {one_line(e, 300)}",
                     "exit": EXIT_CONFIG, "minutes": 0.0, "attempt": 1})
         return EXIT_CONFIG
+    os.environ[BY_ENV] = started_by(schedule, args)
+    if args.device == "auto" and not (args.dry_run or args.starts or args.evening_send) and os.path.abspath(args.schedule) == SCHEDULE:
+        note_start("firing", args.only or "auto", f"{args.started_at:%F %T}")
+        NOTED.append(args.only or "auto")
     for k, lists in gone.items():
         print(f"WARN {k}: {gone_words(lists)}", file=sys.stderr)
+    if args.leftover:
+        leftover(args.leftover, schedule, args)
+        return EXIT_OK
     auto = args.device == "auto"
+    machine = schedule.get("devices", {}).get(args.only if auto else args.device) or {}
+    if args.release_morning and not (auto and machine.get("platform") in HOST_RUNNERS and not args.cells and args.part is None):
+        ap.error("--release-morning: with auto --only <a machine of its own> alone")
+    if machine.get("platform") in HOST_RUNNERS:
+        # a machine of its own, by its own firing (auto --only <key>) or by hand (<key>): its module runs its week, or with
+        # --evening-send looks at the files of its next lists
+        if args.evening_send and not machine.get("files_at"):
+            ap.error("--evening-send: schedule.json names no files_at for this machine")
+        if args.starts:
+            host_runner(machine["platform"])
+            return starts(schedule)
+        return host_runner(machine["platform"]).firing(schedule, args.only if auto else args.device, machine, args)
+    if auto and args.only is None and not args.dry_run and not args.starts:
+        leftovers(schedule, sys.argv[1:])
     if args.only is not None:
         odev = schedule.get("devices", {}).get(args.only)
         if odev is None or odev.get("platform") not in FIRING_PLATFORMS:
@@ -9010,6 +11105,8 @@ def main():
             ledger({"started": at, "ended": time.strftime("%F %T"), "device": args.only, "campaign": "", "verdict": "EVENING",
                     "reason": f"evening send exit {code}", "exit": code, "attempt": 1,
                     "minutes": round((datetime.datetime.now() - args.started_at).total_seconds() / 60, 1)})
+        if not args.dry_run:
+            ask_public_files()
         return code
     schedule = schedule_at(schedule, args.started_at)
     if args.day_waits:
@@ -9060,7 +11157,11 @@ def main():
 
     if auto and args.only is not None and not args.dry_run and not args.once and schedule.get("own_firing_line", True):
         # a phone's own firing waits in the phone's line, one sitting per part (§13)
-        return own_firing(schedule, args)
+        code = own_firing(schedule, args)
+        if os.path.abspath(args.schedule) == SCHEDULE:
+            send_left(False)
+        return code
+    SHARED[0] = bool(auto and args.only is None)
     retry = schedule.get("retry", {})
     poll = float(retry.get("busy_poll_minutes", 15)) * 60
     window = float(retry.get("busy_window_minutes", 120)) * 60
@@ -9248,7 +11349,9 @@ def main():
         if key:
             _unlock(f".job.lock.{key}")
         ddp_after(schedule, args)
+    SHARED[0] = False
     if auto and args.only is None and not args.dry_run and os.path.abspath(args.schedule) == SCHEDULE:
+        send_left(False)
         morning_check_missed()
     return code
 
@@ -9256,7 +11359,9 @@ def main():
 if __name__ == "__main__":
     FROM_COMMAND_LINE = True
     EXIT = main()
-    if behind() and LINE_ENV not in os.environ:     # whatever kind of firing it was, a machine's too: a stuck checkout is said
+    for FIRED in NOTED:
+        note_start("end", FIRED)
+    if behind() and LINE_ENV not in os.environ and "--leftover" not in sys.argv:     # whatever kind of firing it was, a machine's too: a stuck checkout is said
         ledger({"started": time.strftime("%F %T"), "ended": time.strftime("%F %T"), "campaign": "", "verdict": NOTHING, "exit": EXIT,
                 "device": sys.argv[sys.argv.index("--only") + 1] if "--only" in sys.argv[:-1] else "auto",
                 "reason": f"no line of its own, exit {EXIT}", "minutes": 0, "attempt": 1})

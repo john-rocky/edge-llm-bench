@@ -1,0 +1,12 @@
+# Galaxy S26, GPU: LFM2 2.6B Exp in the 1,024 / 256 protocol task, LiteRT-LM and llama.cpp in turns, each at 4 bits and at 8. The engines'
+# numbers here are from different days and older releases. LiteRT-LM's _int4_v0200 file is left out: its answers are not usable
+# (models/tracked-models.json).
+# engine-build b13642-snapdragon stays: the newest official build with the faster GPU code
+
+android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf
+
+# --- LFM2-2.6B-Exp ---
+android litert-lm litert-community/LFM2-2.6B-Exp native-benchmark-1024x256 backend=gpu engine-build=v0.21.0-pregpu regime=warm cooldown=300 file=LFM2-2.6B-Exp_int4_gpu_composite_v0190.litertlm context-tokens=2048
+android llama.cpp LiquidAI/LFM2-2.6B-Exp-GGUF native-benchmark-1024x256 backend=gpu engine-build=b13642-snapdragon cooldown=300 file=LFM2-2.6B-Exp-Q4_K_M.gguf
+android litert-lm litert-community/LFM2-2.6B-Exp native-benchmark-1024x256 backend=gpu engine-build=v0.21.0-pregpu regime=warm cooldown=300 file=LFM2-2.6B-Exp_int8_v0200.litertlm context-tokens=2048
+android llama.cpp LiquidAI/LFM2-2.6B-Exp-GGUF native-benchmark-1024x256 backend=gpu engine-build=b13642-snapdragon cooldown=300 file=LFM2-2.6B-Exp-Q8_0.gguf

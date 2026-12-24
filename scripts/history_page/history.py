@@ -2,7 +2,7 @@
 """One page and one short text from a results folder: the newest numbers, their history, and what changed.
 
   ./bench page   [--results DIR] [--out FILE] [--include FILE] [--subject NAME]
-  ./bench digest [--results DIR] [--out DIR] [--link URL] [--changes FILE] [--next WHEN] [--subject NAME] [--print]
+  ./bench digest [--results DIR] [--out DIR] [--link URL] [--changes FILE] [--next WHEN] [--subject NAME] [--falls FILE] [--print]
                  [--run FOLDER ... [--baseline engine:VERSION|campaign:PART [--version VERSION] [--cells FILE]]]
 
 DIR is a results folder (default: this checkout's results/); only DIR/raw is read. Python 3.9 or newer, no network.
@@ -12,17 +12,20 @@ page    writes one HTML file that needs no other file: DIR/page/index.html. --in
 digest  writes DIR/page/digest.txt (at most five lines for a chat, one line when nothing changed; for this checkout's own results one
         more where the weekly job runs two versions side by side, or has found one of them slower) and
         DIR/page/changes.json (the changed cells for a program). Three more things are to be said now, as "said" has them, and
-        have "tell": true, as the whole file then has: under "open" a fall that only a second night can decide, under "still" one
-        that a second night confirms, under "back" what an earlier run said and this one does not show any more. "recovered" is
-        there where a number fell again: the day on which the fall before this one was over. "cell" is the row of the list that made
-        the newer number.
+        have "tell": true, as the whole file then has: under "open" a fall, or a large move of any runtime, that only a second
+        session can decide, under "still" a fall that a second one confirms, under "back" what an earlier run said and this one
+        does not show any more. "recovered" is there where a number fell again: the day on which it was back after the fall before
+        this one. "cell" is the row of the list that made the newer number. "not_counted" has the pairs of the last run, of two
+        versions side by side, that say nothing about a change, each with the reason.
         Under a change that is called slower stands the command that searches for the release, library or commit behind it
         (docs/engine-bisect-guide.md), and at the end of the output too. --changes: how it names changes.json, for a reader who has it elsewhere.
+--falls FILE  writes the losses that only a session with both versions can settle, of every row, as a list for the program that plans that
+        session. An empty list says that there is none; without the file nobody has looked.
 --subject NAME, a runtime (for example litert-lm): both are told from its side, how it stands against the others and what
         changed for it. Without it they take no side: which runtime is the fastest, and what changed for each.
 --run FOLDER, a folder of DIR/raw: the text is about this run (default: about every folder of the last week); repeat it for more.
         It says what the run said when it was made, however many came after it: the text and the changes that ./bench cloud-week left in
-        the folder. Where there are none, or with --link, --next or another --subject, they are made from the records up to this run.
+        the folder. Where there are none, or with --link, --next, --next-of or another --subject, they are made from the records up to this run.
 --baseline, with --run and --subject: the older version to compare with. ./bench regress gives both after it has measured. Below the
         text stand then the rows in which the new version failed (exit code 1) and the time to the first token of each row, on
         which no rule decides. --version: the version that the run was made for; without a record of it the exit code is 1 too.
@@ -99,10 +102,13 @@ def main(argv=None):
                                                              "folder name>; default: the version directly before")
     text.add_argument("--version", metavar="VERSION", default="", help="with --baseline: the version that this run was made for")
     text.add_argument("--cells", metavar="FILE", default="", help="with --baseline: the list that this run measured; a row of it without a record is told")
+    text.add_argument("--falls", metavar="FILE", help="write the losses that a session with both versions has to settle")
     text.add_argument("--print", action="store_true", dest="show", help="show the text on this terminal")
     for one in (page, text):
         one.add_argument("--next", metavar="WHEN", type=moment, help="when the next session is, a day or a time with its zone "
-                         "(2026-12-30, 2026-12-30T09:05Z): told beside what waits for a second night; without it, none is planned")
+                         "(YYYY-MM-DD or YYYY-MM-DDThh:mmZ). Shown with pending comparisons. Omit if none is planned")
+        one.add_argument("--next-of", metavar="SITTING=WHEN", type=sitting_moment, action="append", default=[], help="the same for the numbers "
+                         "of one session, a folder of raw/, where its next session is another one; an empty WHEN: none is planned for it")
         one.add_argument("--results", metavar="DIR", help="a results folder (default: this checkout's results/)")
         one.add_argument("--subject", metavar="NAME", help="tell it from the side of one runtime, for example litert-lm")
     args = parser.parse_args(argv)
@@ -146,7 +152,7 @@ def main(argv=None):
         except Exception:  # noqa: BLE001 - its traceback would end with 1, which says that the new version failed
             traceback.print_exc()
             return stop("the comparison itself broke, and says nothing about the new version")
-    said = None if args.link or args.next else as_it_said(results, args.run, subject)
+    said = None if args.link or args.next or args.next_of else as_it_said(results, args.run, subject)
     with Progress() as say:
         return write_digest(args, compute(results, said[1]["subject"] if said else subject, args, say, set(args.run)), target, atomic_write, said,
                             side_by_side(records.ROOT) if mine and not args.run else "")
@@ -193,7 +199,7 @@ def compute(results, subject, args, say, run=()):
     if run:
         news.up_to(folder, run)
     say(f"read {len(folder.rows):,} runs, now each version against the ones before")
-    return news.compute(folder, subject, args.next or "", run)
+    return news.compute(folder, subject, args.next or "", run, dict(args.next_of))
 
 
 def own_report(folders, results, command):
@@ -217,7 +223,7 @@ def against_older(args, results, subject, target, atomic_write, say):
     if why:
         return stop(why)
     news.as_it_stood(folder, set(args.run), subject, args.older, args.cells)
-    return write_digest(args, news.compute(folder, subject, args.next or "", set(args.run)), target, atomic_write)
+    return write_digest(args, news.compute(folder, subject, args.next or "", set(args.run), dict(args.next_of)), target, atomic_write)
 
 
 def moment(text):
@@ -226,6 +232,14 @@ def moment(text):
     if "T" in text and at.tzinfo is None:
         raise ValueError(text)
     return text
+
+
+def sitting_moment(text):
+    """'SITTING=WHEN' -> (the sitting, the moment or "")."""
+    sitting, given, at = text.partition("=")
+    if not (sitting and given):
+        raise ValueError(text)
+    return sitting, at and moment(at)
 
 
 def stop(reason):
@@ -263,6 +277,8 @@ def write_digest(args, data, target, atomic_write, said=None, last=""):
         text, found = text + below, {**found, **more}
     for name, content in (("digest.txt", text), ("changes.json", json.dumps(found, indent=1, ensure_ascii=False) + "\n")):
         write(os.path.join(out, name), content, atomic_write)
+    if args.falls:
+        write(os.path.abspath(args.falls), json.dumps(digest.falls(data), indent=1, ensure_ascii=False) + "\n", atomic_write)
     count = len(found["cells"])
     print(f"{count or 'no'} changed cell{'' if count == 1 else 's'}; wrote {out}/digest.txt and changes.json "
           f"({summary(data)}{'; in the words that this run left' if said else ''})")

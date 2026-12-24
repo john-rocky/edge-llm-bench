@@ -46,6 +46,26 @@ version does. The page gives no order between a row from before and a row from a
 `scripts/regression_watch.py`, `./bench digest` and the history page cut a series where its stamp changes, so none of these
 steps is told as a faster or slower release. Older rows keep their numbers. Every other row runs as before.
 
+**A runtime is held against its own past only where both numbers were measured in the same way (2026-12-23).** The stamp says
+only what a program of ours was told to write into it. `scripts/same_way.py` therefore compares everything that a record says of
+the way: the pass that counts and the rest before it, threads, cores and the options passed, which of a release's files and
+programs ran (`b13368` and `b13368-snapdragon` are two files of one release), the room for tokens, the length of the prompt,
+whether the model was asked to think first, for
+the reply speed a reply past the task's length or more than twice as long, and for the memory of LiteRT-LM on the Mac whether
+the launch built the weight cache. Where one of them changed, the history says "Measured in a new way since ..." and what
+changed, and nothing calls the step faster, slower, more or less. A new version of an engine stays a new version. What one side
+did not record cuts nothing; a session that did not name its program or cores counts as run like the next one that does.
+`results/summary/own-past.json` holds the answer for every two runs of a cell.
+
+**A step between two versions is slower or faster only when it was seen twice (2026-12-24).** Either both versions ran in
+turn in one session, three starts or more of each, and no run of the one overlaps the other's; or each was measured on at least two
+nights and all numbers of the newer version lie on one side of all of the older version's, further than the limit. Everything else
+is shown with both numbers and both dates as "changed between two measurements, not confirmed". Across an update of the device's own
+system it says "cannot be said yet", with the update, until the older version has run on the new system too. A
+step that also crosses two kinds of our own build (LiteRT-LM's GPU library linked into the program, or loaded as the separately
+shipped file), or launches that compiled their programs for the phone's GPU against launches that took them from the cache, is
+shown with that reason and is not the release's. `docs/dashboard-autopilot-v1.md` section 8 has the rule in full.
+
 **llama.cpp on the Mac and iPhone renders the GGUF's own chat template (2026-10-19).** Until then
 `LlamaCppRuntime` used `llama_chat_apply_template`, llama.cpp's built-in template set, and sent the
 prompt bare when the file's template was outside it. The Gemma 4 GGUFs' `<|turn>` template is outside
@@ -145,6 +165,11 @@ it is more than 5 % faster than the middle of passes 2 to 4, in the middle one o
 cell says "still rising" (`still_rising`) and is never called the slower one in it. All passes stay in the records and in the summary, and
 `conditions.countedPass` names the last one made.
 
+The 1,024 / 256 task on Windows is read the same way. LiteRT-LM makes five iterations in one process. `llama-bench` runs the whole
+prompt once untimed before its first prompt repetition and one token before its first reply repetition, so its prompt repetitions
+1 to 3 and its reply repetitions 2 to 4 are its passes 2 to 4, and the mean it prints is not used. A record there is one launch and
+holds the launch's number, with all passes in `conditions.launchPasses`.
+
 A row whose launches made fewer than four passes was measured the older way, and its number stays what it was: the first pass, for
 all three. That holds for LiteRT-LM's launches of two passes too, whose second pass stays in the records. The two states differ,
 so no order is to be read into a pair of an older row and one of five passes, nor into a pair of older rows. Stored records are
@@ -172,8 +197,8 @@ it: the order stands and the row says so. In two cases there is no number, only 
 question never reached the model, and a reply of broken characters only (§12,
 `scripts/stored_reply.py`), as a Core AI Qwen3-0.6B export's `[nodeelehandlinghandling…`, decoded at
 148 tok/s on the phone (2026-08-26) and 1127 tok/s on the Mac (2026-09-08), past every timing check. The cell
-gate (`scripts/cell_gate.py`, `DEGENERATE`) flags a loop at the capture, and it is never retried: a
-re-run reproduces it.
+gate (`scripts/cell_gate.py`, `DEGENERATE`) asks the same rule at the capture, of the whole reply where
+one is stored, and a loop is never retried: a re-run reproduces it.
 
 | Runtime | Model | Device | Result | Reason |
 |---|---|---|---|---|
@@ -194,6 +219,9 @@ Debug and Release builds give different numbers. Default to Release. If a number
 ## 8. No cherry-picking  <!-- slug: no-cherry-pick -->
 
 For runs where the variance matters (sustained-generation tasks, lifecycle tasks), publish the median of N>=3 runs and note the spread. Don't publish "best" numbers.
+
+A prompt speed names its slowest and its fastest run, "36.3 (runs 34.3 to 150.5)", where the fastest read the prompt more than 1.8 times as
+fast as the slowest. Launches of one session can differ that much, a short prompt on a phone above all; the number stays the median of all of them.
 
 ## 9. Disclose hardware state  <!-- slug: disclose-hw-state -->
 
@@ -269,8 +297,9 @@ that passed every timing check.
   reads as a good answer is a defect of the screen, fixed in `parsers.py` — never a reason to
   quote the rate. Android's launches of two passes are checked pass by pass. LiteRT-LM's short chats and llama-cli on the GPU and
   the NPU are checked in the same way. llama-cli on the CPU stores no decoded text and is not checked, nor were LiteRT-LM's short
-  chats before v0.21.0; for those `scripts/session_check.py` reads the reply out of the log. On the Mac and the iPhone the cell
-  gate's `DEGENERATE` screens `outputSample` for repetition loops (§4).
+  chats before v0.21.0; for those `scripts/session_check.py` reads the reply out of the log. The cell gate's `DEGENERATE` asks
+  `scripts/stored_reply.py` whether the reply repeats itself (§4). A record that keeps the first 200 characters alone (those
+  of the Mac and iPhone app until 2026-12-20) shows no loop that begins after them; the check of the sitting counts such records.
 - **What the stored reply says of a speed** (since 2026-12-23, one rule for every engine and every table:
   `scripts/stored_reply.py`, read when the summary is built and again when a sitting is checked). For an answer about an image
   and a transcript of speech, only the second row is checked; the fourth comes from a list.
@@ -278,9 +307,12 @@ that passed every timing check.
   | The reply | Flag | What the tables show |
   |---|---|---|
   | answers an empty message, because the prompt never reached the model: the engine counted no more prompt tokens than the prompt has words, so only the chat markup was in there | `reply-without-its-prompt` | no number, "the prompt did not reach the model" |
-  | is empty or broken characters only: no word, one sign or one piece of a word again and again without a space, or a whole reply that is one string without a space | `reply-broken` | no number, "the reply is empty or meaningless" |
+  | is empty or broken characters only: no word, one sign or one piece of a word again and again without a space, or a whole reply that is one string without a space | `reply-broken` | no number, "the reply was empty or only broken characters, so the model did not run correctly here" |
+  | is the same word over and over: at most two different words in 32 tokens or more | `reply-one-word` | no number, "the reply was the same word over and over, so the model did not run correctly here" |
+  | is that with every engine that ran the model on this prompt, two at least | `reply-one-word-by-the-model` | the number, "the model itself repeats this word" beside it; its order stays |
   | failed the screen by its first 200 characters, or begins with a refusal that does not name the subject and went on to its token budget, and the record keeps no more | `reply-not-checked` | no number, "only the first 200 characters of each reply were saved, and they say nothing about the topic of the prompt" |
   | is whole words that do not fit the recording or the image. No check marks such a run: it stands in a list with the place that shows it, `results/failures-found-by-reading.tsv` | `reply-does-not-fit-its-input` | no number, "the reply does not fit the recording or the image" |
+  | failed the screen by its first 200 characters, and those restate the request | `reply-read-by-its-beginning` | the number, "only the first 200 characters of the reply are kept, so it cannot be judged" beside it; its order stays |
   | goes round in circles | `reply-repeats-itself` | the number, "the reply repeats itself" beside it, in no order |
   | never mentions what was asked | `reply-off-task` | the number, "the reply never mentions what was asked" beside it, in no order |
   | does not answer the question, as a person read it | `reply-not-an-answer` | the number, "the reply does not answer the question" beside it, in no order |
@@ -300,6 +332,9 @@ that passed every timing check.
   replies repeated one thought to the end of the budget. The second line lets through a list whose items share their
   beginning and end, code, and a poem with a refrain. A reply in Chinese that repeats itself is a loop, not an empty reply,
   although the runner's screen counts English words.
+- **One word over and over** is no work of the model that a speed could be read from: the engine did not answer. A short right answer
+  ("Yes.") has fewer than 32 tokens and is never meant. In a script without spaces each character counts as a word. One engine that
+  answers the same prompt with any file of that model shows that the model can, and the others have no number.
 - **Off the question** is asked of a whole reply in the prompt's letters. Of a beginning it is asked only where the model
   refuses ("I must inform you that I cannot …"): any other reply can name the subject later.
 - **A reply that ended before its token limit** keeps its speed, with "the reply ended after 58 tokens (limit 256)" beside it,
@@ -314,7 +349,11 @@ that passed every timing check.
 - Whether a reply repeats itself or names the subject takes the whole reply: the first 200 characters of a reply
   that repeats itself look healthy. A record that keeps only the beginning is flagged `reply-not-kept-whole`. The
   run counts, and nobody can say of it that it does not repeat itself. Where the screen of the first 200 characters missed
-  the subject, nobody can say either whether the reply is any good: `FAIL:reply-not-checked`, no number.
+  the subject, nobody can say either whether the reply is any good: `FAIL:reply-not-checked`, no number. A model that thinks
+  first restates the request before it names the subject. Where the beginning speaks of the user's request and has at least five
+  different words of more than four letters from the prompt, nothing speaks against the reply and nothing for it: that number
+  stands, and the words beside it say that the reply cannot be judged. A beginning that declines the task ("cannot", "sorry", "unable" and
+  the like), a greeting, a bare echo of the prompt and an empty reply have no number.
 - The Mac and iPhone runners write no `conditions.textCheck`, so the session checker screens each
   run's stored reply with the same tests when the sitting is checked for its commit and keeps the
   verdicts beside the records in the campaign dir's `text_screen.json`, which the summary reads into
@@ -478,7 +517,9 @@ sign: the flag was in the record, and `render_leaderboard.arm_row` did not read 
   `scripts/run_flags.py` is the one table of these flags. Each either **ends the run** (an exit
   other than 0, a timeout, wrong token counts, a missing or cut report, another context, another
   device, a reply that fails the text check) or **tells something** about a run that counts
-  (`cpu-capped`, `cpu-capped-at-start`, `end-state-unavailable`; for the caps §13 decides).
+  (`cpu-capped`, `cpu-capped-at-start`, `end-state-unavailable`; for the caps §13 decides;
+  `reply-fell-<percent>`: the reply ran far below what this file and engine do on this phone, the
+  run stays in its number and the row gets no order).
 - Runners that write no flag say it in another field, and the table reads that as a flag too:
   `conditions.exitCode`, or `metrics.exitCode` in the image and speech tasks (`engine-exit-<n>`), the apps'
   `metrics.stopReason` other than `stop` and
@@ -527,6 +568,8 @@ then a llama-bench record held their mean, and a warm LiteRT-LM record one pass,
   For the generation it warms up with one token only, so the generation launch counts its second (`-r 2`): the first is
   the whole pass before it. LiteRT-LM with `regime=warm`: iteration 2 of 2. One pass per run counts, and a cell is the
   median of its runs.
+- Not a Windows record with `conditions.launchPasses` (five passes a launch, for both engines): its rate is the middle one of
+  passes 2 to 4, for the prompt and for the reply, and no reader takes a single repetition in its place.
 - What the engine has done in that process just before the counted pass:
 
   | | before the prompt is timed | before the generation is timed |
@@ -616,6 +659,11 @@ between them.
 
   Anything else is `state not recorded`, and is marked beside any other number. One earlier pass and three count as the
   same state.
+- On Android llama.cpp's anchor row stands in every list, and it runs before a night's lists as a sitting of its own too. Since
+  2026-12-24 its launches in a list with other rows end after the first pass (`run_cell.first_pass_only`). A list is judged by the
+  first pass of its anchor row, so nothing that is judged changes, and the row's own number comes from the sitting before, which
+  makes both passes. Its records in a list name no counted pass, so they never stand in for a second one. It makes both
+  passes in a list where a newer release of the same row stands beside it.
 - `render_leaderboard.pass_state` reads the state from a summary row, so stored records need no new field and keep their
   numbers. Where a record says its state itself, in one of the four words (summary column `pass_state`), that word counts.
 - One place says which of two numbers is better: `scripts/render_leaderboard.py`. `order` names the better one and the kind
@@ -652,7 +700,8 @@ between them.
      sides come from one version of the system. In one set of runs or in two, the launches of a side are one build of its engine.
      A program that we built ourselves has no order where a trial showed its maker's own package ahead (`OUR_BUILDS_LACK`: LiteRT-LM
      v0.21.0 on the Windows CPU, a trial with two Qwen3 models). Its number stays, and the row says why. Where the package has not been
-     measured, on that laptop's GPUs, the order stays too, and the row says that;
+     measured, on that laptop's GPUs, the order stays too, and the row says that. A LiteRT-LM program of any other release is treated
+     the same on that laptop, unless `windows/engine-pins.json` names it as a part of Google's package (`litert-lm-package`);
   8. an order that holds for the whole span of the open questions (below).
 - The number of a launch is the middle one of its passes 2 to 4 (on Android one pass counts, because the phone rests before
   it), and the number of a row the middle one of its launches' numbers, for the reply, the prompt and the first token alike.
@@ -751,6 +800,10 @@ between them.
   newest. A shorter check run never replaces a full sitting, first passes never stand in for later ones, and an older engine or file
   never comes back. A newest sitting whose passes were all made stays the row's, also where they failed: an older number would hide
   the failure. The launch that builds an engine's cache counts as made.
+  A phone's night that only holds two versions of one runtime against each other (its campaign's name ends in `-repeat-android`, or
+  `-repeat-first-android` for a new version's first night and `-repeat-day-android` for the day it came) says what the version changed and
+  gives no table its number, as long as a sitting of the same version and file has one: the other runtimes were not in that night, and an
+  order needs both sides from one set of runs.
 - A prompt of fewer than 128 tokens, the short chat's some 20 among them, is too short for a speed: with most model files LiteRT-LM
   reads a prompt in steps of 128 tokens, so 2 tokens take it as long as 100. The short chat's prompt speed stands without an order; its time to the
   first token can be compared.

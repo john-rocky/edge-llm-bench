@@ -3,6 +3,7 @@
 One place for every phone and engine (methodology/android.md, "Cores and threads"). Everything else is the engine's own
 default. What stands here belongs to an engine, a phone and a place of compute (cpu, gpu, npu), never to one model or one task.
 """
+import datetime
 import json
 import os
 import sys
@@ -50,6 +51,15 @@ def llama_cpu():
 LLAMA_CPU = llama_cpu()
 
 
+def executorch_cpu():
+    """{ro.product.model: {"threads"}} of PHONES: the phones where another count than THREADS won in turns."""
+    with open(PHONES, encoding="utf-8") as fh:
+        return json.load(fh)["ExecuTorch on the CPU"]
+
+
+EXECUTORCH_CPU = executorch_cpu()
+
+
 def llama_release():
     """The llama.cpp release the phones' rows run (android_pins)."""
     with open(ENGINE_PINS, encoding="utf-8") as fh:
@@ -90,9 +100,13 @@ def on_cpu(backend):
     return PLACES.get(backend) == "cpu"
 
 
-def threads(runtime, backend):
-    """The thread count the bench passes to this engine, None where the engine takes its own."""
-    return THREADS.get(runtime) if on_cpu(backend) else None
+def threads(runtime, backend, phone=None):
+    """The thread count the bench passes to this engine, None where the engine takes its own. phone = ro.product.model, None where a
+    plan does not know it (and in the lab, android/ddp, which takes no count of a single phone)."""
+    if not on_cpu(backend):
+        return None
+    own = EXECUTORCH_CPU.get(phone) if runtime == "executorch" else None
+    return own["threads"] if own else THREADS.get(runtime)
 
 
 def phone_mask(phone):
@@ -122,15 +136,66 @@ def mask_words(runtime, phone):
             + ("as this bench measures this phone" if known else "because this bench has not measured this phone") + " (BENCH_CPU_MASK=<hex> sets a mask)")
 
 
-def phone_of(serial):
-    """ro.product.model of the phone with this serial, from the schedule, for a plan that asks no phone; None = not known."""
-    if not serial:
-        return None
+LOCAL_PATHS = os.path.join(ROOT, "ops", "local-paths.json")
+LARGE_KEYS = ("phone", "engine", "place", "name", "bytes", "sha256", "day_only")
+DAY = (8, 20)       # day_only: from 8:00 to 20:00 on this host's clock
+
+
+def large_files():
+    """The lines of this host's table of model files that a phone loads although they are above its limit in
+    models/tracked-models.json: a JSON file {"files": [{...LARGE_KEYS}]} that BENCH_PHONE_LARGE_FILES names, else
+    "phone_large_files" in ops/local-paths.json (untracked). No table = none. One that cannot be read, or has a line that is not
+    whole, lets no file through and says so."""
+    path = os.environ.get("BENCH_PHONE_LARGE_FILES", "")
+    if not path:
+        try:
+            with open(LOCAL_PATHS, encoding="utf-8") as fh:
+                path = json.load(fh).get("phone_large_files") or ""
+        except (OSError, ValueError, AttributeError):
+            return []
+    if not path:
+        return []
+    try:
+        with open(os.path.expanduser(path), encoding="utf-8") as fh:
+            lines = json.load(fh)["files"]
+        if all(line.get(k) not in (None, "") for line in lines for k in LARGE_KEYS):
+            return lines
+        why = "a line is not whole"
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
+        why = f"{type(e).__name__}: {e}"
+    print(f"{path}: {why}: no file above a phone's limit is let through", file=sys.stderr)
+    return []
+
+
+def let_through(phone, engine, place, name, size, sha256, night=False):
+    """Whether that table lets this phone load this file with this engine on this processor -> (yes or no, words for a no).
+    `name`: the file's name on the phone. The bytes and the sha256 have to be the table's, so another content under the same
+    name stays out, and so does a file whose sha256 this host cannot tell. `night`: asked for a run at night, not for now."""
+    line = next((line for line in large_files() if (line["phone"], line["engine"], line["place"], line["name"], line["bytes"], line["sha256"])
+                 == (phone, engine, place, name, size, sha256)), None)
+    if line is None:
+        return False, ""
+    if line["day_only"] and (night or not DAY[0] <= datetime.datetime.now().hour < DAY[1]):
+        return False, f"; it is let through by day only, from {DAY[0]}:00 to {DAY[1]}:00"
+    return True, ""
+
+
+def devices_here():
+    """{name: device} of the schedule, with the serials this host has for them."""
     sys.path.insert(0, os.path.join(ROOT, "scripts"))
     try:
         import device_ids
     finally:
         sys.path.pop(0)
     with open(SCHEDULE, encoding="utf-8") as fh:
-        devices = device_ids.merge(json.load(fh).get("devices", {}))
-    return next((dev.get("identifier") for dev in devices.values() if dev.get("serial") == serial), None)
+        return device_ids.merge(json.load(fh).get("devices", {}))
+
+
+def key_of(serial):
+    """The schedule's name of the phone with this serial; None = not known."""
+    return next((key for key, dev in devices_here().items() if dev.get("serial") == serial), None) if serial else None
+
+
+def phone_of(serial):
+    """ro.product.model of the phone with this serial, from the schedule, for a plan that asks no phone; None = not known."""
+    return next((dev.get("identifier") for dev in devices_here().values() if dev.get("serial") == serial), None) if serial else None

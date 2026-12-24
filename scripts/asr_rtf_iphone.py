@@ -48,6 +48,7 @@ sys.path.insert(0, os.path.join(REPO, "scripts"))
 from asr_rtf_mac import (DISPLAY, HARNESS_STAMP, MODEL_NAMES, TASK_SETS,  # noqa: E402
                          build_stream, normalize, quant_label, sha256, wer_counts)
 from validate_cells import parse_line  # noqa: E402
+import list_copy  # noqa: E402
 
 DEFAULT_BUNDLE = "com.daisukemajima.asrbench"
 
@@ -287,7 +288,7 @@ def main():
            "device": device_details(args.device)}
 
     with open(os.path.join(args.out, "session_provenance.txt"), "a") as f:
-        f.write(f"session start {dt.datetime.now().strftime('%F %T')}\ncells: {args.cells}\ndevice: {args.device}\n"
+        f.write(f"session start {dt.datetime.now().strftime('%F %T')}\ncells: {list_copy.lay(os.path.abspath(args.cells), args.out, REPO, more=True)}\ndevice: {args.device}\n"
                 f"device details: {json.dumps(ctx['device'])}\nbundle: {args.bundle}\nengine: {engine_version}\n"
                 f"artifact: {engine_artifact}\nstream: {ctx['stream_name']} sha256 {stream_sha} {audio_s:.3f} s\n"
                 f"protocol: threads={ctx['num_threads']} overlap={ctx['overlap_ratio']} merger={ctx['text_merger']}\n"

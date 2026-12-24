@@ -626,28 +626,33 @@ def fetch(d: dict, m: dict) -> int:
 
 # ---------------------------------------------------------------- where it stands
 def nights(schedule: dict, key: str) -> dict[str, int]:
-    """{cells file: the night of the phone's week it comes in at the earliest}: by the hours alone, when no night is lost. The
-    job also leaves a list out for a week when the phone has no room for its files (dashboard_job_selftest.py plays that)."""
+    """{cells file: the night of the phone's week it comes in at the earliest, or whose day}: by the hours alone, those by day on
+    this computer among them, when no night is lost. A newer release's lines take no night from a list: they give way where the
+    time is short. The job also leaves a list out for a week when the phone has no room for its files (dashboard_job_selftest.py
+    plays that)."""
+    import dashboard_job
     lengths = json.loads(model_list.PHONE_WEEK.read_text(encoding="utf-8"))["lengths"][key]
-    week, out, night = hold_eta.PhoneWeek(schedule, key, lengths), {}, 0
-    left = [(run.cells, week.need(run)) for run in week.runs]
-    while left:
-        night += 1
-        n = hold_eta.night_holds([need for _, need in left], week.room) or 1
-        out.update({cells: night for cells, _ in left[:n]})
-        left = left[n:]
-    return out
+    week = hold_eta.PhoneWeek(schedule, key, {**lengths, "by_day": hours_by_day(schedule, key)})
+    pinned = [run if dashboard_job.one_version(run.cells) else run.with_rows([r for r in run.rows or () if not r.beside]) for run in week.runs]
+    return {week.runs[n].cells: night for n, night in week.turns([week.need(run) for run in pinned]).items()}
+
+
+def hours_by_day(schedule: dict, key: str) -> list[list]:
+    """The hours in which this computer measures the phone by day (dashboard_job.week_hours)."""
+    import dashboard_job
+    return dashboard_job.week_hours(schedule, key)
 
 
 def too_long(d: dict, m: dict) -> list[str]:
-    """One line for each phone that runs this model and whose week is longer than its seven nights: what no longer fits."""
+    """One line for each phone that runs this model and whose week is longer than its seven nights and hours by day: what no
+    longer fits."""
     out, schedule = [], json.loads(model_list.SCHEDULE.read_text())
     for key, dev in d["devices"].items():
         if dev["platform"] == "android" and part_rows_of(d, m, key):
             late = [Path(cells).stem for cells, n in nights(schedule, key).items() if n > 7]
             if late:
-                out.append(f"a person to shorten the week of {schedule['devices'][key].get('display', key)}: it is longer than seven "
-                           f"nights, and the last lists wait for the next week: {', '.join(late)} (its lists: {model_list.SCHEDULE.relative_to(ROOT)})")
+                out.append(f"a person to shorten the week of {schedule['devices'][key].get('display', key)}: it is longer than its seven "
+                           f"nights and its hours by day, and these lists wait for the next week: {', '.join(late)} (its lists: {model_list.SCHEDULE.relative_to(ROOT)})")
     return out
 
 

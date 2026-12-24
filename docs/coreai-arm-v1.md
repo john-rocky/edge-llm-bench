@@ -209,7 +209,7 @@ native passes share one `Benchmark` engine, each in a session of its own (until 
 pass built a new engine; stamp `+litert-one-engine` since), and take TTFT from `BenchmarkInfo`.
 Both use its token counts and rates with speculative decoding off. Native runs require
 exactly 1024 prompt and 256 generated tokens. The text prompt requires at least 1000
-tokens. A repetition loop in the output sample fails `conditions.textCheck`. Its rates
+tokens. A reply that repeats itself (`stored_reply.repeats`, the whole reply) fails `conditions.textCheck`. Its rates
 stay in the record so the gate can flag the loop without retrying. The summary excludes
 the failed text check from speed comparisons.
 

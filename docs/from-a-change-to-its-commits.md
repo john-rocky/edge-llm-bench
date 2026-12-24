@@ -44,7 +44,7 @@ another test. With `--dry-run` it says what it would do, without a phone.
 **4. Which commits lie between the two versions?** Nothing is measured.
 
 ```bash
-./bench bisect matrices/dashboard-text-v1-android-a.cells:24 --good v0.19.0 --bad v0.21.0 --metric prefill --route adb:s26 --dry-run
+./bench bisect matrices/dashboard-text-v1-android-qwen17.cells:12 --good v0.19.0 --bad v0.21.0 --metric prefill --route adb:s26 --dry-run
 ```
 
 ```text

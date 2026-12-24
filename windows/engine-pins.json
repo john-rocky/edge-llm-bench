@@ -1,6 +1,7 @@
 {
   "_doc": "Windows x64 engine pins for scripts/run_windows_matrix.py. windows_pins names the default llama.cpp release tag when multiple tags exist for a flavor (--llama-tag / BENCH_WIN_LLAMA_TAG overrides it). llama.cpp: the GitHub release asset (artifact, url, size, sha256) and the sha256s of llama-cli.exe and its DLLs, checked by the witness against the binaries observed on the host; a CUDA asset names the same release's CUDA runtime zip in cudart (artifact, url, size, sha256), which the executor expands into the same dir, and its dll_files hold that zip's DLLs too. llama_bench_files: the same archive's llama-bench.exe, a small launcher, and the DLL its code is in; a native-benchmark row needs them (its witness = these and dll_files). litert-lm: LiteRT-LM's GitHub release ships no Windows binary, so an entry names a build made on the bench host by windows/build_litert_lm.ps1, which writes this entry as pins.json; the sha256s are that build's (litert_lm_advanced_main_windows_sha256, dll_files). A build on another host is another label: BENCH_EXTRA_PINS registers it under windows_litert-lm, or windows_llama.cpp for an unlisted llama.cpp (add-only). litert-lm-package: LiteRT-LM's Python package for Windows on PyPI, which ./bench setup windows downloads for ./bench compare on the PC itself (scripts/windows_engines.py); windows_pins names its tag.",
   "windows_pins": {
+    "litert-lm": "v0.21.0",
     "llama.cpp": "b13368",
     "litert-lm-package": "v0.21.0"
   },
@@ -39,6 +40,7 @@
       "gpu_accelerator": "static-source",
       "built_with": "windows/build_litert_lm.ps1 on the bench host (bazel --config=windows_x86_64 --copt=/utf-8 --host_copt=/utf-8); dxcompiler.dll and dxil.dll from the release's wheel litert_lm_api-0.21.0-py3-none-win_amd64.whl",
       "litert_lm_advanced_main_windows_sha256": "0fa14d02f2187c614b34e533364cdcdbbc4a9ada2e3260efad5a9288814d6a68",
+      "openvino_dir": "openvino",
       "dll_files": {
         "dxcompiler.dll": "b86a738ece4c05dbe2d9bbb29668a2ccb28a0740773c9b027cdc61e8d07b4d75",
         "dxil.dll": "058f2f52a680c38b223a5615b7df969def21f77e577562e5099d971dede992de",

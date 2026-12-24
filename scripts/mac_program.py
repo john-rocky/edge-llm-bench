@@ -12,6 +12,10 @@ build_yardstick_mac.sh puts it there. For a build without one it is ios/Benchmar
 checkout the program lies in, which need not be this one. With neither, the records name no version.
 BENCH_ENGINE_PINS_FILE, when set, names the file for any program.
 
+A second program, the one a beside=<tag> line runs in the same session (scripts/mac_beside.py), lies under .build/beside/,
+a folder the order above never reads, so that it can never be taken for the pinned program. For LiteRT-LM it is a released
+one (`./bench setup mac --beside <tag>`), for MLX Swift one built here (scripts/build_mac_beside.py), for llama.cpp either.
+
   python3 scripts/mac_program.py     # two lines for the shell runner: the program, its engine-pins.json (or empty)
 """
 import contextlib
@@ -28,6 +32,10 @@ SETUP = "./bench setup mac"
 PLATFORM = "macos-arm64"
 # The program's engine-pins.json keys, as the reports name them.
 NAMES = {"litert-lm": "LiteRT-LM", "llama.cpp": "llama.cpp", "mlx-swift": "mlx-swift-lm"}
+# The runtimes whose second program can be built here (scripts/build_mac_beside.py), each with the key of its entries in
+# ops/beside-pins.json. A plain "llama.cpp" there would speak for the phones too: session_check.py then wants every release
+# that an Android line runs beside the pin in this file.
+OWN_BUILDS = {"mlx-swift": "mlx-swift", "llama.cpp": "llama.cpp-mac"}
 
 
 class Program(NamedTuple):
@@ -44,6 +52,11 @@ def release_root(root=ROOT):
     return Path(root) / ".build" / "downloaded"
 
 
+def beside_root(root=ROOT):
+    """Where the second programs lie: apart from release_root(), which unpacked() reads for the pinned one."""
+    return Path(root) / ".build" / "beside"
+
+
 def pinned_tag(root=ROOT):
     """The LiteRT-LM version this checkout measures on a Mac."""
     return read_json(Path(root) / "environment.lock.json")["arms"]["litert-lm"]["mac"]["tag"]
@@ -53,12 +66,17 @@ def version_key(tag):
     return [int(part) for part in re.findall(r"\d+", tag)]
 
 
-def released_archive(root=ROOT):
-    """(version, release, archive) of releases/index.json for the pinned LiteRT-LM version; when no release carries it
-    yet, for the newest older one."""
+def release_index(root=ROOT):
     index = read_json(Path(root) / "releases" / "index.json")
     if index["schema"] != 1:
         raise ValueError(f"releases/index.json has schema {index['schema']}, this checkout reads 1")
+    return index
+
+
+def released_archive(root=ROOT):
+    """(version, release, archive) of releases/index.json for the pinned LiteRT-LM version; when no release carries it
+    yet, for the newest older one."""
+    index = release_index(root)
     pinned = pinned_tag(root)
     builds = {tag: variants["standard"] for tag, variants in index["latest"].get(PLATFORM, {}).items()
               if "standard" in variants and version_key(tag) <= version_key(pinned)}
@@ -68,6 +86,56 @@ def released_archive(root=ROOT):
     release = next(r for r in index["releases"] if r["tag"] == builds[version]["tag"])
     archives = [a for a in release["archives"] if a["name"] in builds[version]["archives"]]
     return version, release, next((a for a in archives if a.get("default")), archives[0])
+
+
+def runtime_of_tag(tag):
+    """The runtime a beside=<tag> of the Mac program names: v0.21.0 LiteRT-LM, b13368 llama.cpp, 0.33.0 MLX Swift."""
+    return "llama.cpp" if tag.startswith("b") else "litert-lm" if tag.startswith("v") else "mlx-swift"
+
+
+def own_builds(version, root=ROOT):
+    """(folder, its BUILD.json) of every program with this release of MLX Swift or llama.cpp that scripts/build_mac_beside.py
+    built, the newest first."""
+    found, runtime = [], runtime_of_tag(version)
+    for folder in sorted(beside_root(root).glob(f"own-{runtime}-{version}-*"), key=lambda f: f.stat().st_mtime, reverse=True):
+        try:
+            said = read_json(folder / "BUILD.json")
+        except (OSError, ValueError):
+            continue
+        if said.get(runtime) == version:
+            found.append((folder, said))
+    return found
+
+
+def registered(version, root=ROOT):
+    """What ops/beside-pins.json says of the program with this release that was built here, or {}."""
+    try:
+        return read_json(Path(root) / "ops/beside-pins.json").get(OWN_BUILDS.get(runtime_of_tag(version)), {}).get(version) or {}
+    except (OSError, ValueError):
+        return {}
+
+
+def beside_archive(runtime, tag, root=ROOT):
+    """(release, archive) of the newest published Mac program that holds LiteRT-LM or llama.cpp at exactly `tag`. LiteRT-LM
+    is the engine library's version, which the index names per archive ("latest"); llama.cpp is the release's."""
+    index = release_index(root)
+    if runtime == "litert-lm":
+        choice = index["latest"].get(PLATFORM, {}).get(tag, {}).get("standard")
+        found = [(r, a) for r in index["releases"] if choice and r["tag"] == choice["tag"]
+                 for a in r["archives"] if a["name"] in choice["archives"]]
+    else:
+        found = [(r, a) for r in sorted(index["releases"], key=lambda r: r["tag"], reverse=True)
+                 if r["platform"] == PLATFORM and r["engines"].get(runtime, {}).get("version") == tag
+                 for a in r["archives"]]
+        found = [(r, a) for r, a in found if r is found[0][0]]
+    if not found:
+        raise ValueError(f"releases/index.json names no Mac program with {NAMES[runtime]} {tag}")
+    default = next((pair for pair in found if pair[1].get("default")), None)
+    if default is None and runtime == "litert-lm" and len(found) > 1:
+        # one engine version built for two GPU backends (v0.20.2): which one the pair compares is no choice of a script
+        raise ValueError(f"releases/index.json names several Mac programs with LiteRT-LM {tag} and none as the default: "
+                         + ", ".join(a["name"] for _, a in found))
+    return default or found[0]
 
 
 def folder_name(archive):

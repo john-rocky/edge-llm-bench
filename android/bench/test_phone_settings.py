@@ -165,6 +165,28 @@ class Commands(unittest.TestCase):
             self.assertEqual(command.count(" --cpu_threads=4"), 1, command)
             self.assertNotIn("--cpu_threads", cell.engine_command("executorch", "vulkan", model, task, "/p.txt", 128, None, 2048)[0])
 
+    def test_another_count_of_one_phone_reaches_the_command_and_the_stamp_there_only(self):
+        et = row("executorch", "xnnpack", SHORT, file="Qwen3-0.6B-x.pte")
+        plan = lambda phone: campaign.planned_command(et, phone=phone)[0]  # noqa: E731
+        before = plan(S26)
+        self.assertIn(" --cpu_threads=4", before)
+        with patch.dict(phone_settings.EXECUTORCH_CPU, {S26: {"threads": 6}}, clear=True):
+            self.assertEqual(plan(S26), before.replace("--cpu_threads=4", "--cpu_threads=6"))
+            self.assertIn(" --cpu_threads=4", plan(None))
+            self.assertIn(" --cpu_threads=4", plan(PIXEL_8A))
+            self.assertEqual([cell.executorch_stamp("xnnpack", phone)[-10:] for phone in (S26, PIXEL_8A, None)], ["+threads-6", "+threads-4", "+threads-4"])
+            self.assertIsNone(phone_settings.threads("executorch", "vulkan", S26))
+            self.assertEqual(phone_settings.threads("llama.cpp", None, S26), 4)
+
+    def test_the_settings_file_names_counts_with_their_reason_and_no_phone_of_the_lab(self):
+        """android/ddp builds and reads its commands without a phone's own count: an entry for a lab phone needs that part first."""
+        with open(os.path.join(cell.ROOT, "android", "ddp", "devices.json"), encoding="utf-8") as fh:
+            lab = fh.read()
+        for phone, line in phone_settings.EXECUTORCH_CPU.items():
+            self.assertEqual({"threads", "why"}, set(line), phone)
+            self.assertIsInstance(line["threads"], int)
+            self.assertNotIn(f'"{phone}"', lab)
+
     def test_llama_cpp_gets_four_threads_and_the_other_two_their_own(self):
         for task in (SHORT, LONG, NATIVE):
             for two_pass in (False, True):

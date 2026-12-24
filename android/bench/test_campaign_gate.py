@@ -25,19 +25,23 @@ S26 = {("litert-lm", "cpu", LITERT): (47.21, 35.17, 33.65),                     
 
 
 class GateTests(unittest.TestCase):
-    def judge(self, runtime, backend, model, rates, cold=False):
-        """One finished cell under the gate -> (how often it ran again, records kept, records put aside)."""
+    def judge(self, runtime, backend, model, rates, cold=False, retry=True, last=(), more=None):
+        """One finished cell under the gate -> (how often it ran again, records kept, records put aside). `last`: the rates of its
+        last night. self.said: {file: its lines} of what the gate wrote."""
         cell = {"runtime": runtime, "model_id": model, "task": TASK, "row": "",
-                "opts": {"runs": "3", **({"backend": backend} if backend else {})}}
-        with tempfile.TemporaryDirectory() as tmp, patch.object(run_campaign, "GATE_RETRY", True), \
-             patch.object(run_campaign, "GATE_COOLDOWN", 0), patch.object(run_campaign, "wait_nominal"), \
+                "opts": {"runs": "3", **({"backend": backend} if backend else {}), **(more or {})}}
+        with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as before, patch.object(run_campaign, "GATE_RETRY", retry), \
+             patch.object(run_campaign, "last_sitting", lambda *_: sorted(str(p) for p in Path(before).glob("*.json"))), \
+             patch.object(run_campaign, "GATE_COOLDOWN", 0), patch.object(run_campaign, "COOLDOWN", 0), patch.object(run_campaign, "wait_nominal"), \
              patch.object(run_campaign, "run_cell_once") as again, contextlib.redirect_stdout(io.StringIO()):
-            stem = run_campaign.capture_stem(runtime, backend, model, TASK, None, None)
-            for i, rate in enumerate(rates):
-                Path(tmp, f"{stem}_2026-12-23T0{i}_run1.json").write_text(json.dumps(
-                    {"timestamp": f"2026-12-23T0{i}", "metrics": {"decodeTokensPerSecond": rate, "coldRun": cold,
-                                                                  "initialThermalState": "nominal"}}))
+            stem = run_campaign.capture_stem(runtime, backend, model, TASK, None, None, beside=(more or {}).get("beside"))
+            for folder, day, speeds in ((tmp, 23, rates), (before, 16, last)):
+                for i, rate in enumerate(speeds):
+                    Path(folder, f"{stem}_2026-12-{day}T0{i}_run1.json").write_text(json.dumps(
+                        {"timestamp": f"2026-12-{day}T0{i}", "metrics": {"decodeTokensPerSecond": rate, "coldRun": cold,
+                                                                         "initialThermalState": "nominal"}}))
             run_campaign.apply_gate(cell, tmp, 3)
+            self.said = {p.name: p.read_text().splitlines() for p in Path(tmp).glob("*.txt")}
             return again.call_count, len(list(Path(tmp).glob("*.json"))), len(list(Path(tmp).glob("*.attempt1")))
 
     def test_a_phones_cpu_cells_keep_their_alternating_launches(self):
@@ -52,6 +56,29 @@ class GateTests(unittest.TestCase):
     def test_a_gpu_cell_stays_under_the_spread_gate(self):
         self.assertEqual(self.judge("litert-lm", "gpu", LITERT, (47.21, 35.17, 33.65)), (1, 0, 3))
         self.assertEqual(self.judge("litert-lm", "gpu", LITERT, (47.21, 47.0, 46.8)), (0, 3, 0))
+
+    def test_without_re_runs_the_verdict_is_written_and_nothing_else_happens(self):
+        name = f"llama.cpp {LLAMA} {TASK}"
+        stay = "the re-runs are off for this list: its records stay as they were measured)"
+        for what, rates, last, line in (
+                ("one launch fell", (24.0, 1.3, 23.0), (), f"no gate retry {name} verdict=COLLAPSE 6 (a launch at less than half of the others; {stay}"),
+                ("all three below half of the last night", (10.0, 10.2, 9.9), (24.0, 23.5, 24.4),
+                 f"no gate retry {name} verdict=LEVEL 42 (below half of its last night; {stay}"),
+                ("a third slower than the last night", (16.0, 16.2, 15.9), (24.0, 23.5, 24.4), None),
+                ("as fast as ever", (24.0, 23.8, 23.0), (24.0, 23.5, 24.4), None),
+                ("a launch is missing", (24.0, 1.3), (), None)):
+            for more in ({}, {"beside": "b9"}):      # a row in turns with a newer release has one line too, not two
+                with self.subTest(what, **more):
+                    self.assertEqual(self.judge("llama.cpp", None, LLAMA, rates, last=last, retry=False, more=more), (0, len(rates), 0))
+                    said = line and (line.replace(" verdict=", " beside=b9 verdict=") if more else line)
+                    self.assertEqual(self.said, {"session_provenance.txt": [said]} if line else {})
+        self.assertEqual(self.judge("llama.cpp", None, LLAMA, (10.0, 10.2, 9.9), last=(24.0, 23.5, 24.4)), (1, 0, 3))
+
+    def test_a_gate_that_crashes_holds_no_row_back_without_re_runs(self):
+        with patch.object(run_campaign, "gate_verdict", return_value="GATE_ERROR"):
+            self.assertEqual(self.judge("llama.cpp", None, LLAMA, (24.0, 23.8, 23.0), retry=False), (0, 3, 0))
+        self.assertEqual(list(self.said), ["session_provenance.txt"])
+        self.assertIn("the gate crashed, the row is not judged", self.said["session_provenance.txt"][0])
 
 
 if __name__ == "__main__":

@@ -36,6 +36,7 @@ import cloud_week_import
 import files
 import release
 import run_ddp
+import run_lines
 import session
 import settings
 from store import Folder, write_doc  # noqa: E402
@@ -76,6 +77,9 @@ class WeekTest(unittest.TestCase):
     def setUp(self):
         environment = mock.patch.dict("os.environ")
         environment.start().pop("CI", None)     # these tests may run on a CI runner themselves; a test about one sets CI
+        os.environ.pop("GITHUB_EVENT_NAME", None)
+        os.environ.pop("GITHUB_RUN_ATTEMPT", None)
+        os.environ.pop(week.SCHEDULED, None)    # so every start here is a person's
         self.addCleanup(environment.stop)
         folder = tempfile.TemporaryDirectory(prefix="cloud-week-")
         self.addCleanup(folder.cleanup)
@@ -180,6 +184,41 @@ class WeekTest(unittest.TestCase):
         while not what():
             self.assertLess(time.time(), end, "waited too long")
             time.sleep(0.05)
+
+    # ------------------------------------------------------------ the line of a run
+    def the_lines(self):
+        """The lines of runs.tsv without the day, which is checked against the run's end; the bucket has the same lines."""
+        here = self.lines("cloud-week-results/runs.tsv")
+        there = {key.split("/state/")[1].split("/")[0]: data.decode() for key, data in self.fake.objects.items() if key.endswith("/line.tsv")}
+        self.assertEqual(here[0], week.RUN_HEAD)
+        self.assertEqual([f"{ln}\n" for ln in here[1:]], [there[run] for run in sorted(there)])
+        for run, ln in zip(sorted(there), here[1:]):
+            self.assertEqual(ln.split("\t")[0], time.strftime("%Y-%m-%d", time.gmtime(self.state("end.json")[f"{run}/end.json"]["ended"])))
+            self.assertIsNotNone(run_lines.key_of(ln), "the form that goes out: scripts/run_lines.py")
+        return [ln.split("\t")[1:] for ln in here[1:]]
+
+    def test_a_run_that_is_over_leaves_one_line(self):
+        self.week()
+        self.assertEqual(self.the_lines(), [["cloud phone", "person", "complete", "6"]])
+        self.week()     # nothing due: no line
+        self.assertEqual(len(self.the_lines()), 1)
+        self.fake.ahead += 7 * DAY
+        with mock.patch.dict("os.environ", {week.SCHEDULED: "1"}):
+            self.week()
+        self.assertEqual(self.the_lines()[1], ["cloud phone", "schedule", "complete", "6"])
+        self.fake.ahead += 7 * DAY
+        with mock.patch.dict("os.environ", {"GITHUB_EVENT_NAME": "schedule"}):
+            self.week()
+        self.assertEqual(self.the_lines()[2][1], "schedule")
+        self.fake.ahead += 7 * DAY
+        with mock.patch.dict("os.environ", {"GITHUB_EVENT_NAME": "workflow_dispatch"}):
+            self.week()
+        self.assertEqual(self.the_lines()[3][1], "person")
+        self.fake.ahead += 7 * DAY
+        with mock.patch.dict("os.environ", {"GITHUB_EVENT_NAME": "schedule", "GITHUB_RUN_ATTEMPT": "2"}):   # "Re-run jobs": a person
+            self.week()
+        self.assertEqual(self.the_lines()[4][1], "person")
+        self.no_names()
 
     # ------------------------------------------------------------ the week
     def test_a_week_then_nothing_then_the_next_week(self):
@@ -385,7 +424,8 @@ class WeekTest(unittest.TestCase):
         normal, new = settings.LIMITS["normal"], settings.LIMITS["release"]
         guide, readme = (" ".join(Path(settings.ROOT, name).read_text().split()) for name in ("docs/cloud-week.md", "README.md"))
         self.assertIn(f"`dollars_per_week` is the limit: {normal} dollars, and {new} in a week with a new release.", guide)
-        self.assertIn(f"costs at most {normal} dollars. A new LiteRT-LM release is measured beside the old one for two weeks, and each of these weeks costs at most {new}.",
+        self.assertIn(f"costs at most {normal} dollars. A new LiteRT-LM release is measured beside the old one for two weeks, "
+                      f"or for up to four when the two could not be compared, and each of these weeks costs at most {new}.",
                       readme)
         self.assertIn(f"a week at most {normal} ({new} with a new LiteRT-LM release)", readme)
         dearer = settings.NEXT_PRICE / settings.PRICE
@@ -1009,6 +1049,7 @@ class WeekTest(unittest.TestCase):
         text = process.communicate(timeout=250)[0]
         self.assertEqual(process.returncode, 4, text)
         self.assertIn("stopped with --stop", text)
+        self.assertEqual(self.the_lines()[-1][1:3], ["person", "stopped: by hand"])
         self.assertEqual(len(self.fake.paid), 4, "a stopped job is not sent again")
 
     def test_stop_after_a_start_that_was_killed(self):
@@ -1341,6 +1382,48 @@ class WeekTest(unittest.TestCase):
         (root / "file").write_text("two")
         self.assertEqual(session.bench_commit(root), git("rev-parse", "HEAD") + "-dirty")
 
+    def test_the_version_pins_of_the_plan(self):
+        self.settings(devices=["m1q-36"])
+        self.week()
+        pins = self.session("m1q-36")["pins"] or {}
+        self.assertEqual(pins.get("commit"), (session.pins_now(0) or {}).get("commit"))
+        self.assertLessEqual(pins.get("at", ""), self.session("m1q-36")["started"])
+        for said in ({"commit": "0" * 40, "at": "2026-01-01T00:00:00Z"}, None):       # None: a plan of the days before they were noted
+            self.fake.ahead += 7 * DAY
+            self.fake.behave["cpu"], paid = 3, len(self.fake.paid)
+            process = self.fake.start(self.folder / "cloud-week.json")
+            self.wait_for(lambda: len(self.fake.paid) > paid)
+            process.send_signal(signal.SIGTERM)
+            process.communicate(timeout=60)
+            key = sorted(name for name in self.fake.objects if name.endswith("/plan-m1q-36.json"))[-1]
+            plan = {name: value for name, value in json.loads(self.fake.objects[key]).items() if name != "pins"}
+            self.fake.objects[key] = json.dumps({**plan, **({"pins": said} if said else {})}).encode()
+            self.week()
+            self.assertEqual(self.session("m1q-36")["pins"], said, "a later start of the run keeps the pins of its plan")
+
+    def test_the_version_pins_of_a_checkout(self):
+        root = self.folder / "bench"
+        for name in ("android", "windows"):
+            (root / name).mkdir(parents=True)
+
+        def git(*words):
+            return subprocess.run(["git", "-C", root, "-c", "user.name=a", "-c", "user.email=a@b.example", *words], check=True,
+                                  capture_output=True, text=True).stdout.strip()
+        self.assertIsNone(session.pins_now(0, root), "no git")
+        for name in (*session.PIN_FILES, "other"):
+            (root / name).write_text("one")
+        for words in (("init", "-q"), ("add", "."), ("commit", "-q", "-m", "one")):
+            git(*words)
+        first = git("rev-parse", "HEAD")
+        (root / "other").write_text("two")
+        self.assertEqual(session.pins_now(0, root), {"commit": first, "at": "1970-01-01T00:00:00Z"}, "another changed file is no matter")
+        git("commit", "-q", "-am", "two")
+        self.assertEqual(session.pins_now(0, root)["commit"], first, "the commit of the pins, not the newest one")
+        for name in session.PIN_FILES:
+            (root / name).write_text("two")
+            self.assertIsNone(session.pins_now(0, root), f"{name} is changed here")
+            git("checkout", "-q", name)
+
     def test_the_short_text_lies_in_the_bucket(self):
         """Beside the page, as files with their data: the newest one, and that of each run."""
         self.settings(devices=["m1q-36"])
@@ -1453,7 +1536,7 @@ class WeekTest(unittest.TestCase):
         self.fake.litert("v0.22.0-pregpu", 2501.25, 85.75, pinned=False)
         self.index(litert=["v0.21.0", "v0.22.0"])
         self.settings(devices=["m1q-36"])
-        self.assertIn("litert-lm v0.22.0 is newer than v0.21.0: measured beside it until both have numbers from two runs, then alone", self.week())
+        self.assertIn("litert-lm v0.22.0 is newer than v0.21.0: measured beside it until two runs can compare them, in four runs at most, then alone", self.week())
         doc = self.session("m1q-36")
         self.assertEqual((doc["beside"], doc["rows_with_records"], len(self.fake.paid)), ({"litert-lm": "v0.22.0"}, 5, 2))
         self.assertEqual(doc["engines"]["litert-lm"], ["v0.21.0", "v0.22.0"])
@@ -1568,8 +1651,52 @@ class WeekTest(unittest.TestCase):
         self.assertEqual([" than before: " in line for line in last], [False, True, False], last)
         self.assertRegex(last[1], r"run 0002: complete; 1 number is slower than before: prompt speed of LiteRT-LM v0\.22\.0 with [^;]+, CPU; ")
         self.assertRegex("\n".join(told[0]), r"Not decided yet: .*18 % lower in one session")
-        self.assertRegex("\n".join(told[1]), r"LiteRT-LM v0\.22\.0 is 18 % slower .*than v0\.21\.0.*on 2 nights")
+        self.assertRegex("\n".join(told[1]), r"LiteRT-LM v0\.22\.0 is 18 % slower .*than v0\.21\.0.*in 2 sessions at least 12 hours apart")
         self.assertEqual((told[2], self.session("m1q-36")["engines"]["litert-lm"]), ([], ["v0.22.0"]))
+
+    def test_a_week_whose_pair_does_not_count(self):
+        """The same fall. In the second week two starts of the new version print nothing: two are too few to judge it, so the third week decides."""
+        self.settings(devices=["m1q-36"])
+        self.write_list([LITERT.format(CPU, "tiny").replace("runs=1", "runs=3") + " turns=cpu"])
+        self.fake.litert("v0.22.0-pregpu", 2001.25, 81.75, pinned=False)
+        self.index(litert=["v0.21.0", "v0.22.0"])
+        told, seen = [], []
+        for n in range(4):
+            folder = self.fake.litert("v0.22.0", 330.25, 31.75, pinned=False)
+            if n == 1:
+                for tool in folder.glob("litert_lm_*main"):
+                    count = '"$FAKE_OUTPUT/starts"'
+                    tool.write_text(tool.read_text().replace('cat "$FAKE_OUTPUT', f'echo x >> {count}; [ "$(wc -l < {count})" -gt 2 ] || exit 0\ncat "$FAKE_OUTPUT'))
+            self.week()
+            told.append(self.lines("told.txt")[sum(map(len, told)):])
+            doc = self.session("m1q-36")
+            seen.append((doc["engines"]["litert-lm"], len(doc["pairs_not_counted"])))
+            self.fake.ahead += 7 * DAY
+        both = ["v0.21.0", "v0.22.0"]
+        self.assertEqual(seen, [(both, 0), (both, 1), (both, 0), (["v0.22.0"], 0)])
+        self.assertNotRegex("\n".join(told[1]), "slower|on 2 nights")
+        self.assertRegex("\n".join(told[2]), r"LiteRT-LM v0\.22\.0 is 18 % slower .*than v0\.21\.0.*in 2 sessions at least 12 hours apart")
+
+    def test_how_long_the_pinned_build_runs_beside_a_newer_one(self):
+        """Until two of its nights count: four at most. A row with fewer starts than a pair needs cannot wait for one that counts. An iPhone
+        needs both orders among those that count."""
+        other = "iphone16pro-18-3"
+        for phone, runs, counts, over in (*(("m1q-36", *case) for case in ((3, "11", 2), (3, "101", 3), (3, "0011", 4), (3, "0000", 4), (3, "10", None),
+                                                                            (3, "000", None), (1, "00", 2))), (other, 3, "11", 2), (other, 3, "1010", 4), (other, 3, "011", 3)):
+            with self.subTest(f"{phone} {runs} {counts}"), tempfile.TemporaryDirectory() as results:
+                rows = [LITERT.format(CPU, "tiny").replace("runs=1", f"runs={runs}") + more for more in ("", " engine-build=v0.22.0 beside=v0.22.0")]
+                ended = None
+                for n, good in enumerate(counts, 1):
+                    folder = Path(results, "raw", f"2026-12-{n:02d}-cloud-week-{phone}-android")
+                    folder.mkdir(parents=True)
+                    (folder / "list.cells").write_text("\n".join(rows))
+                    (folder / "SESSION.json").write_text(json.dumps({
+                        "device": phone, "started": f"2026-12-{n:02d}T00:00:00Z", "rows_without_number": [],
+                        "jobs": [{"rows": rows[::-1] if phone == other and n % 2 else rows}],
+                        "pairs_not_counted": [] if good == "1" else rows[1:]}))
+                    if week.measured_beside(results, phone):
+                        ended = ended or n
+                self.assertEqual(ended, over)
 
     def test_a_folder_without_its_last_file(self):
         """A run that broke off left it: the dry run does not end there."""
@@ -1634,7 +1761,7 @@ class WeekTest(unittest.TestCase):
         self.write_list([LLAMA.format("", "tiny") + " turns=cpu", LITERT.format(CPU, "tiny") + " turns=cpu",
                          LLAMA.format("backend=gpu engine-build=b13368-snapdragon", "tiny") + " turns=gpu", LITERT.format(GPU, "tiny") + " turns=gpu"])
         text = self.week()
-        self.assertIn("llama.cpp b20000 is newer than b13368: measured beside it until both have numbers from two runs, then alone", text)
+        self.assertIn("llama.cpp b20000 is newer than b13368: measured beside it until two runs can compare them, in four runs at most, then alone", text)
         self.assertNotIn("no row of the new release", text)
         doc = self.session("m1q-36")
         self.assertEqual((doc["beside"], doc["rows_with_records"], len(self.fake.paid)), ({"llama.cpp": "b20000"}, 6, 2))
@@ -1692,6 +1819,76 @@ class WeekTest(unittest.TestCase):
         self.assertEqual([(w["file"], w.get("engine-build"), "beside" in w) for w in map(release.options, got)],
                          [("tiny.litertlm", "v99.0.0", False), ("older.litertlm", "v99.0.0", False)])
 
+    def test_a_new_llama_cpp_with_one_of_its_two_files(self):
+        """The Snapdragon archive is not there yet: the phone that runs it measures the pinned release alone, its row is named with the
+        reason, and the other phone measures both releases. The next week finds the file, and both phones have both."""
+        self.fake.llama("b20000", 171.25, 71.25, pinned=False)
+        curl = self.fake.tools / "curl"         # the release's page has no such archive
+        curl.write_text("#!/bin/sh\necho 'curl: (22) The requested URL returned error: 404' >&2\nexit 22\n")
+        curl.chmod(0o755)
+        self.index(llama="b20000")
+        self.settings(devices=["tokay-35", "m1q-36"])
+        row = LLAMA.format("", "tiny") + " turns=cpu"
+        self.write_list([row, LITERT.format(CPU, "tiny") + " turns=cpu"])
+        text = self.week(code=1)
+        plain, linked = self.session("tokay-35"), self.session("m1q-36")
+        self.assertEqual((plain["state"], plain["rows_without_number"], plain["beside"], plain["engines"]["llama.cpp"]),
+                         ("complete", [], {"llama.cpp": "b20000"}, ["b13368", "b20000"]))
+        self.assertEqual((linked["state"], linked["rows_with_records"], linked["beside"], linked["engines"]["llama.cpp"]),
+                         ("partial", 2, {}, ["b13368-snapdragon"]))
+        (gone,), why = linked["rows_without_number"], "llama.cpp b20000 is new, but its build b20000-snapdragon could not be fetched"
+        self.assertEqual(release.same_row(gone["row"]), (release.same_row(row)[0], "b20000-snapdragon"))
+        self.assertTrue(gone["reason"].startswith(why), gone)
+        self.assertRegex(text, r"b20000-snapdragon could not be fetched .*: 1 rows have no row of the new release beside them")
+        told = [line for line in self.lines("told.txt") if "b20000-snapdragon" in line]
+        self.assertEqual(len(told), 1, told)
+        self.assertRegex(told[0], rf"is not complete on m1q-36: {why}")
+        self.fake.llama("b20000-snapdragon", 171.25, 71.25, pinned=False)
+        self.fake.ahead += 7 * DAY
+        self.week()
+        for phone, builds in (("tokay-35", ["b13368", "b20000"]), ("m1q-36", ["b13368-snapdragon", "b20000-snapdragon"])):
+            doc = self.session(phone)
+            self.assertEqual((doc["state"], doc["beside"], doc["engines"]["llama.cpp"]), ("complete", {"llama.cpp": "b20000"}, builds), phone)
+
+    def test_which_rows_a_missing_file_of_a_new_llama_cpp_holds_up(self):
+        """What a row runs on the phone decides, never the phone's name: its own word first, then the phone's setting."""
+        pins = json.loads(json.dumps(release.run_cell.load_pins()))
+        pinned, new = pins["android_pins"]["llama.cpp"], "b99999"
+        there = {}
+        for build, sha in ((new, "a"), (f"{new}-snapdragon", "b")):       # each file of a release is its own
+            old = pins["llama.cpp"][build.replace(new, pinned)]
+            there[build] = {**{k: sha * 64 if k.endswith("_sha256") else v for k, v in old.items()}, "engine_version": build,
+                            "so_files": dict.fromkeys(old["so_files"], sha * 64)}
+        cpu, gpu = LLAMA.format("", "tiny") + " turns=cpu", LLAMA.format(f"backend=gpu engine-build={pinned}-snapdragon", "tiny") + " turns=gpu"
+
+        def run(setting, *missing):
+            def fetch(_, runtime, label, *__):
+                if label in missing:
+                    raise RuntimeError("404")
+                return there[label] if label in there else None
+            said = []
+            device = "m1q-36" if setting else "tokay-35"        # a phone with a Snapdragon chip runs that file whatever its setting says
+            ctx = SimpleNamespace(device=device, own_list=False, index={}, settings={"new_releases": True, "engines": []}, log=said.append, measured=(), less=[])
+            phone = release.run_ddp.device_entry(device)["identifier"]
+            with mock.patch.object(release, "fetch", fetch), mock.patch.object(release, "newer", lambda *_: {"llama.cpp": new}), \
+                    mock.patch.object(release, "half_there", lambda *_: None), \
+                    mock.patch.object(release.run_cell, "load_pins", lambda *_: json.loads(json.dumps(pins))), \
+                    mock.patch.dict(release.run_cell.phone_settings.LLAMA_CPU, {phone: {"file": setting, "ubatch": None}}):
+                rows, _, versions, lost, skips = release.prepare([cpu, gpu], ctx, str(self.folder))
+            beside = ["cpu" if "turns=cpu" in row else "gpu" for row in rows if "beside" in release.options(row)]
+            return beside, ["cpu" if "turns=cpu" in skip["row"] else "gpu" for skip in skips], versions, lost, {skip["reason"] for skip in skips}
+        plain, linked = new, f"{new}-snapdragon"
+        why = {label: f"llama.cpp {new} is new, but its build {label} could not be fetched (404)" for label in (plain, linked)}
+        both = {"llama.cpp": new}
+        for setting, missing, want in (("", (), (["cpu", "gpu"], [], both, [])), ("snapdragon", (), (["cpu", "gpu"], [], both, [])),
+                                       ("", (linked,), (["cpu"], ["gpu"], both, [why[linked]])), ("snapdragon", (linked,), ([], ["cpu", "gpu"], {}, [why[linked]])),
+                                       ("", (plain,), (["gpu"], ["cpu"], both, [why[plain]])), ("snapdragon", (plain,), (["cpu", "gpu"], [], both, [])),
+                                       ("", (plain, linked), ([], [], {}, [f"llama.cpp {new} is new, but its build could not be fetched (404)"]))):
+            with self.subTest(setting=setting, missing=missing):
+                *got, reasons = run(setting, *missing)
+                self.assertEqual(tuple(got), want)
+                self.assertEqual(reasons, set(want[3]) if want[1] else set())
+
     def test_a_new_llama_cpp_runs_alone_with_the_file_of_the_phone(self):
         """Once both have their numbers, the new release has the row for itself. It stays with the kind of file that it ran before: else
         the next week would show a fall that is the file's."""
@@ -1718,8 +1915,8 @@ class WeekTest(unittest.TestCase):
             self.assertIn("the other file of a newer release", said[0])
 
     def test_a_fall_that_waits_for_a_second_night_names_the_next_run(self):
-        """The new release is slower in every run, and one night does not decide on a phone without history. Told or not, the
-        short text and changes.json say it with the day of the next weekly run."""
+        """The new release is slower in every pair of launches, and one night calls nothing. The short text and changes.json say it with
+        the day of the next weekly run."""
         self.fake.litert("v0.22.0", 330.0, 33.5, pinned=False)
         self.fake.litert("v0.22.0-pregpu", 2501.25, 85.75, pinned=False)
         self.index(litert=["v0.21.0", "v0.22.0"])
@@ -1732,7 +1929,7 @@ class WeekTest(unittest.TestCase):
         self.assertEqual(found["next_session"], time.strftime("%Y-%m-%d", time.gmtime(began + 7 * DAY)))
         self.assertNotIn("not decided", text.lower(), "the log may be public")
         (fall,) = [c for c in found["open"] if c["tell"]]
-        said = f"ot decided yet: 18 % lower in one session; the next session is {int(found['next_session'][8:])} "
+        said = f"ot decided yet: 18 % lower in one session (4 of 4 pairs the same way); the next session is {int(found['next_session'][8:])} "
         self.assertEqual((found["tell"], found["changed"], fall["metric"]), (True, False, "prefill_tps"))
         self.assertIn(said, fall["said"])
         for name in ("digest.txt", "index.html"):
@@ -1848,7 +2045,7 @@ class WeekTest(unittest.TestCase):
         self.fake.litert("v0.22.0-pregpu", 2501.25, 85.75, pinned=False)
         self.index(litert=["v0.21.0", "v0.22.0"])
         self.write_list([LITERT.format(CPU, "tiny").replace("runs=1", "runs=4") + " turns=cpu"])
-        once = "Not decided yet: 70 % lower in one session; "
+        once = "Not decided yet: 70 % lower in one session (4 of 4 pairs the same way); "
         for name, course in (("holds", ((120.0, once, True), (120.0, "Slower: LiteRT-LM v0.22.0 is 70 % slower ", True), (120.0, "", False),
                                         (402.0, "", False))),     # without the older release nobody can say that it is over
                              ("gone", ((120.0, once, True), (402.0, "Not confirmed: the 70 % fall of ", False), (402.0, "", False))),
@@ -2286,7 +2483,7 @@ class WeekTest(unittest.TestCase):
         self.write_list([LITERT.format(CPU, "tiny").replace("runs=1", "runs=4") + " turns=cpu"])
         self.week()
         self.assertEqual(self.session("m1q-36")["changed"], [])
-        self.assertRegex(self.told(), r"Not decided yet: 18 % lower in one session; the next session is \d+ \w+ \d{4}\. LiteRT-LM prompt speed with ")
+        self.assertRegex(self.told(), r"Not decided yet: 18 % lower in one session \(4 of 4 pairs the same way\); the next session is \d+ \w+ \d{4}\. LiteRT-LM prompt speed with ")
         self.assertIn("nothing due", self.week())
         self.assertEqual(self.told(), "")
 
@@ -2338,7 +2535,7 @@ class WeekTest(unittest.TestCase):
                                                   "sha256": hashlib.sha256(packed.getvalue()).hexdigest()}])
         self.write_list([LITERT.format(CPU, "tiny").replace("runs=1", "runs=4") + " turns=cpu"])
         self.week()
-        self.assertRegex(self.told(), r"Not decided yet: 90 % lower in one session; .* LiteRT-LM \(own build tenth\) ")
+        self.assertRegex(self.told(), r"Not decided yet: 90 % lower in one session \(4 of 4 pairs the same way\); .* LiteRT-LM \(own build tenth\) ")
         self.fake.ahead += 7 * DAY
         self.week()
         self.assertRegex(self.told(), r"Slower: LiteRT-LM \(own build tenth\) is 90 % slower in ")
@@ -2458,6 +2655,54 @@ class EarlierRun(unittest.TestCase):
             cloud.Cloud({"dollars_per_minute": 0.1, "dollars_per_week": 5.0, "project": "p"}, store, "second", {"nonce": "n"}, None, ["first"], print)
         self.assertGreater(len(slept), 3)
         self.assertLess(sum(slept), cloud.LEASE_S - cloud.RENEW_S)
+
+
+class WhyNotTest(unittest.TestCase):
+    """android.why_not on the records of one row alone, without a cloud."""
+
+    def why(self, *launches, exit_code=None):
+        """launches = one tuple each: the reply speed of its passes, None for a pass that did not come. A tuple of one is a launch
+        that does its task once and names no pass."""
+        with tempfile.TemporaryDirectory(prefix="why-not-") as folder:
+            records = []
+            for n, passes in enumerate(launches, 1):
+                for i, speed in enumerate(passes, 1):
+                    records.append((f"cell_2026-12-24T01-02-0{n}_run{n}_iter{i}.json", {
+                        "runtime": "litert-lm-cpu", "engineVersion": "v0.21.0", "model": {"id": "org/Tiny"}, "task": "short-chat-128",
+                        "timestamp": f"2026-12-24T01:02:0{n}Z", "device": {"systemName": "Android"}, "provenance": {},
+                        "metrics": {"decodeTokensPerSecond": speed} if speed else {},
+                        "conditions": {"ddp": {"sessionId": "s1"}, "iterationIndex": i,
+                                       **({"countedPass": 2} if len(passes) > 1 else {})}}))
+            if exit_code is not None:
+                (Path(folder) / "s1/x/ddp-out/a").mkdir(parents=True)
+                (Path(folder) / "s1/x/ddp-out/a/run1.exit").write_text(f"{exit_code}\n")
+            cell = {"stem": "cell"}
+            return android.why_not(cell, {"session": {"jobs": [{"cells": [cell]}]}},
+                                   {"session": "s1", "state": "complete", "reason": ""}, records, folder)
+
+    def test_the_table_counts_the_same_pass_as_the_session(self):
+        record = {"runtime": "litert-lm-cpu", "model": {"id": "org/Tiny"}, "task": "short-chat-128",
+                  "device": {"systemName": "Android"}, "conditions": {"ddp": {"sessionId": "s1"}, "iterationIndex": 1},
+                  "metrics": {"decodeTokensPerSecond": 20.0}}
+        def counts():
+            row = session.build_summary.device_row("one/records/run.json", record, {}, campaign="one")
+            return session.judge.has_number([session.build_summary.as_csv_row(row)])
+        self.assertEqual(session.why_no_cell([("one/records/run.json", record)]), "")
+        self.assertTrue(counts())
+        record["conditions"].update(countedPass=2, iterationIndex=2)
+        self.assertTrue(counts())
+
+    def test_the_pass_that_counts(self):
+        second = "only the first answer of a launch printed a speed, and the second one counts"
+        self.assertEqual(self.why((20.0, None), (21.0, None)), second)
+        self.assertEqual(self.why((20.0, None), (21.0, None), exit_code=3), "every run failed, exit code 3")
+        self.assertEqual(self.why((20.0, None), (21.0, 19.0)), "", "one launch gave its second answer")
+        self.assertEqual(self.why((None, 19.0)), "", "the pass that counts is there")
+
+    def test_a_launch_of_one_pass(self):
+        self.assertEqual(self.why((20.0,)), "")
+        self.assertEqual(self.why((None,)), "it ran and printed no speed")
+        self.assertEqual(self.why((None, None)), "it ran and printed no speed")
 
 
 class TellTest(unittest.TestCase):

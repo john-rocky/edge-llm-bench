@@ -7,8 +7,18 @@ more than one says so and where the time went.
 ## The sheet
 
 `logs/dashboard-job/morning/<date>.md`. Its first line is the answer: `nobody is needed`, `a person is needed (2 new, 1 told
-before still stands)` or `nothing new for a person`. Under it stands the first thing to do with its command: what costs the
-next night comes before what waits for a post, and that before the rest. Then the night in one line and part by part:
+before still stands)` or `nothing new for a person`. Then three things, in this order:
+
+1. **What a person has to do**: every new finding with its command. What costs the next night comes before what waits for a
+   post, and that before the rest. One that was told before is a short line with the day it was told; its command stands below.
+2. **What the night measured**: the night in one line, its parts, how each device stands in the week, the nights without a
+   hand. The whole parts of one state share a line (`whole, on main: s26 t, a; pixel8a b1`), and so do those that go on by
+   themselves (`not whole, and taken up again by itself: ...`). A part that waits for a person keeps its own.
+   Where the checkout has `scripts/public_files.py`, its line follows: for how many of the files that a number ran it is written
+   down where they can be fetched (`not read` when it breaks or takes longer than 20 seconds).
+3. **The rest**, folded away (`<details>`): nothing in it is needed in the morning, and nothing is left out of it.
+
+Each part of the night, as it stands in the rest under "2. Ran":
 
 - `s26 t: kept, all 13 rows, on main`, or `not on main yet` with who posts it and the command.
 - `s26 a: cut at 03:56, the phone went away; 7 of 18 rows have a record; next: ...`: a part that did not reach its last row, or
@@ -20,18 +30,21 @@ next night comes before what waits for a post, and that before the rest. Then th
 Whether a firing takes a part up again is what the job's own plan of the week says at that moment. A part that is cut and
 that the plan counts as measured gets the command that measures it again.
 
-Below, always in this order:
+The rest is always in this order:
 
 1. **Should have run**: the firings due and whether each came, and the runs the week's plan held for the night.
 2. **Ran**: every sitting with its runs and its ledger verdict; how each phone's evening step ended (it sends the
    missing model files ahead); the week on rented phones; the lines of the other programs (below).
 3. **Pages published**: the posts of the night, how many the session check held, how many were pushed and published,
    how old the page is, when the page's own job last ran and what holds it (`logs/dashboard-job/page-job.json`).
+   While launchd does not hold that job, a line above the fold says since when nothing here has renewed the page and which
+   command switches it on again; after three days it is a call.
 4. **What stopped**: each device's lost night with its cause; a firing that measured nothing and why; an evening step that
    never came; a list the schedule names that is not in the checkout (a person, at once); a run a sitting left out though
    it ended ok; every captured session that is not on main, since when,
    why, and what comes next.
-5. **Who moves next**: a person, with the one command to type next; or the next firing, by itself.
+5. **Who moves next**: a person, with the one command to type next, for each finding told before; or the next firing, by
+   itself.
 
 After the counts comes one line on the fastest public form of each runtime (`methodology/fastest-forms.tsv`,
 `scripts/check_fastest_forms.py`): how many numbers are not in it, and what is red. On Mondays the whole list stands there, each
@@ -44,10 +57,30 @@ Then one line per device for the week (done, to come, behind, stopped) and the c
 each device's last admitted session and whole rehearsals passed.
 A sheet covers everything since the last whole one, at least a day and at most a week.
 
-### The first line: nights without a hand
+### In another clone
 
-`Nights without a hand, this week: <phone> 4 of 5, ..., all phones 0 of 5`, for this week and the last, and the empty cells
-of the page with how many of them can be measured at all.
+A clone without `ops/local-paths.json` (and without a copy of it, switches of its own, a line in `logs/dashboard-job/ledger.tsv` or an agent of this repository in launchd)
+is not on the computer of the nights. There the check says so and ends with exit 0; it writes nothing and calls nobody.
+
+### New versions
+
+The newest version of every engine (`scripts/release_watch.py`) is asked in a process of its own, which the sheet waits for 30
+seconds at most; so are the lines of the table of fastest forms that have to be checked again (`scripts/check_again.py`: under
+"Counts"). A release that a step brings onto the lists by itself, or that a pin or a request names, is a line. Those that no step
+has picked up a day after they came out are one call together, and another one only when a further release joins them (or after 14 days).
+
+While a newer version of an engine is on a phone's lists, or one waits for something, everything about it stands in one place
+behind the calls: the phones that have it and the runs of the night that measured it, what went wrong, how many of its pairs its
+first nights measured, what is missing and why, and whose turn it is. That a run measured all lines of a version stands in its
+`SESSION.json` (`releases`); its ledger line names only what did not run whole. A version that is off the lists of a phone stands
+there every morning, not among what a person still owes. A file the version does not have for a phone is a line; when a phone got
+none for seven days, one call, once. Behind the block stand the falls between two versions that no session with both has settled
+(`logs/dashboard-job/open-falls.json`, when it is there); they call nobody.
+
+### Nights without a hand
+
+`Nights without a hand, this week: <phone> 4 of 5, ..., all phones 0 of 5; last week: all phones 1 of 7`, and the empty cells
+of the page with how many of them can be measured at all. Last week phone by phone stands in the counts.
 
 A night counts for a phone when a sitting was planned for it, and every such sitting was started by its own firing and ended
 ok, and each of its sessions reached main by the sitting's own post, or was held by a named rule and its list was planned
@@ -87,16 +120,29 @@ same `release_by`. It does that twice, from what is done now and from Monday wit
 Only for what does not heal by itself: a firing that never came, a phone whose firing time is taken by other work three
 nights running, the same failure three times in a week, a run skipped because the phone lacks a side build, a full phone or
 disk, a list the phone had no room for on two evenings running, a run left out for the phone's free-space floor or for model
-copies that are not on it on two of the nights it was planned for, or once when no night of the week is left for it (not where
+copies that are not on it on two of the nights it was planned for (not where
 the phone was gone: then nobody could read them), a phone that is locked
 or lacks the bench's app, an evening step that never came while the night may send nothing itself (`no_send_window`), a
 launchd agent that is not loaded and whose work nothing else does, a checkout on a commit the job does not start with, two
 nights on scripts or lists older than main's, a hold that outlived its time, a session that was held, not pushed or never
-posted, a page that was not renewed, a page job that is silent or stuck for more than four hours, a release nobody picked up
+posted, a page that was not renewed, a page job that is silent or stuck for more than four hours, or off for three days, a release nobody picked up
 within a day, a pin of llama.cpp that is more than 21 days old while a newer one is out, a sign-in of `gh` that has ended
 (then no release is seen), a request that waits for a word, or that got it three days ago and no pin names, a release that
 was taken up ten days ago and has no request, a week that ends short, a week on rented phones that did not start, did not end
 or brings no result.
+
+A night can end well with less than was asked for, and say so in a note or a log alone. The sheet reads these:
+
+- The check for drops in speed (`scripts/regression_watch.py`), which every post starts over its sittings, ended with an
+  error. The results are out, but no drop of that night gets its second run. A person is called, with the check's words and
+  the command that shows the error whole, and the sheet has it every morning until a post's check works again. That post
+  then looks into the sittings of the last seven days that had none.
+- A second run that two sittings did not bring, or that could not be prepared: a person, with the command that measures it. One
+  that found no turn in seven days is a line, because the week's own list measures it again.
+- Rows of the set that stand in no part of a phone, so that no night measures them: a person.
+- A run whose flag `scripts/run_flags.py` does not know, so that no number counts it: a person, once for each flag. When the
+  session is held for it, it is named with the session alone.
+- A check of the page that `tools/nightly-skip.json` leaves out: a line under the pages.
 
 A session that was measured, admitted and is not on main is always named, whatever the reason; when nobody has written a
 reason down, that is the finding. (A sitting run by hand from a list that is not the week's stands in the sheet only, unless
@@ -123,8 +169,31 @@ this checkout has.
 A night is judged by its own records alone. Whether anybody read a call, or was there to read it, changes no verdict and no
 count.
 
-The same finding is called once, again when it says something new, and again after seven days if it still stands (a release,
-a pin: after 14; a week with less room than the one before: after 28). It leaves by itself when its cause is gone. The runs
+What only tells how things stand never calls. What asks for a deed calls once, with everything it asks for:
+
+- The same finding is called once, again when it says something new, and again after seven days if it still stands (a release,
+  a pin: after 14; a week with less room than the one before: after 28). It leaves by itself when its cause is gone.
+- Where the records name the cause, the cause is called and not what it hit. For a session held by the check before the post
+  that is the row the check names in `REVIEW.md`: the next session held for the same row stands in the sheet only, for seven
+  days. One rule that held three sittings of two phones within a week is one thing, because no phone can be its reason. For a
+  cut run it is how the sitting ended, and from the third one on the failure that repeats. A held session that names nothing
+  is called each time.
+- What follows from something that was called makes no call of its own: the runs a week loses because a phone does not
+  answer or because of a failure already called, the runs cut by it. Two findings of one morning with one cause are one call.
+- A week that ends without a run because its nights were too short, because the phone was in use, because one firing came too
+  late for every run left (two such nights in a week are a call), or because one night
+  lacked its model copies (a second such night is a call of its own), is a line: the next
+  week's nights begin with it. When a second week in a row ends without the same run, that is a call, on Monday. With no
+  reason on record it is a line while a night is left that may still make it, and a call after the last one.
+- A push that found no network is a line on its first morning, because the next post takes the commits along.
+- A newer version of a runtime that the job took off the lists of a phone is a line above the fold: the phones, why, how much
+  slower it was, its rows. The job did it by itself and the pinned version stands, so nobody is called. `./bench dashboard-job
+  <phone> --try-beside <version>` gives it another try. There is a call when more than one version was taken off within seven
+  days (then something else is wrong), and for a version that broke off on three nights of seven and that the job did not take
+  off. One left out for the rest of one night, or that found no time left in it, is a line. One whose build is not registered
+  for a phone is a call, once for each version and phone.
+
+The runs
 a phone loses in a week are told at the first one, and again when they have grown to two, four and six, or when another run
 is lost in the place of one that was made after all. A list that came into the checkout in the running week is none of them,
 and neither is an old run it leaves no room for: both stand in the sheet. What the week never had room for, also when no
@@ -137,7 +206,8 @@ called, unless the night's own firing did not find it either. A phone under its 
 is short even without the model copies the job takes off itself.
 
 The week on rented phones (`./bench cloud-week`) is read from what it leaves on this computer: the launchd agent of its
-timer, the log of that agent, and the `SESSION.json` files of its results folder (state, dollars).
+timer, the log of that agent, and the `SESSION.json` files of its results folder (state, dollars). A first look at a release whose
+pinned version gave no speed is one entry in the sheet of the next morning: it was paid and says nothing.
 
 ### The news of the week on rented phones
 
@@ -188,7 +258,7 @@ In `ops/local-paths.json` (untracked):
   call counts as not made: the sheet begins with `nobody was told`, `morning/FAILED` gets a line, the exit code is 1,
   `last.json` has `"sent": false` (`true`: it went out; `null`: there was nothing to tell), and the next morning makes it again.
 - `timers_off`: the agents that are not loaded on purpose, by what follows the common part of their label, with spaces between
-  them (`pixel11pro pixel11pro.evening`; `shared` for the one without). The sheet asks for none of them.
+  them (`pixel11pro pixel11pro.evening`; `shared` for the one without, `page-job` for the page's own). The sheet asks for none of them.
 - `phones_lent`: the phones that are lent out, by their key in the schedule, with spaces between them. One that does not
   answer is called for as any other, but is never told as something nobody takes up. After more than 14 days the sheet has
   a line with the first morning its name stood there.
@@ -203,6 +273,8 @@ In `ops/local-paths.json` (untracked):
 - `checkouts`: the folders of other checkouts of this computer that measure. Their ledgers and sessions are read too. The
   phones fire by themselves from this checkout alone, so a phone's sitting there counts as one by hand.
 - `page_clone`: the page job's own clone of the page, when there is one: the page's age is read there.
+- `switch_page`: the command of a tool that switches the page's own job on again, on a computer that has one. Without it the
+  sheet names the lines that put its launchd agent in place.
 - `cloud_week`: `{"bucket": "gs://...", "name", "first", "start"}`, each of them optional. `bucket` (default:
   `gs://<gcloud's project>-devicerun`) and `name` (`week`) are those of the week's own settings. `first` is the day of the first week
   (`YYYY-MM-DD` or `YYYY-MM-DD HH:MM`): without it a first week that never begins is a line and no call. `start` is the command
@@ -216,6 +288,9 @@ In `ops/local-paths.json` (untracked):
   line that needs a person, `start` the one for a program that is silent. A line of a log is
   `<date> <time> <what> <step> <text>`. Whether a program runs is judged by the time of its last complete run (`last`: a
   file that starts with that time), never by an error that is not there.
+- `morning_asks`: programs of this computer that are asked each morning whether a person has something to do, as a list of
+  `{"name", "command", "step"}`. One that ends with 1 is a finding with its last line, and `step` is the command that belongs to it;
+  0 and 2 (not known yet) are nothing; any other end, or no answer in 20 seconds, is a line and no call.
 - `morning_programs`: the other launchd agents of this computer that feed the bench, as a list of
   `{"label", "name", "log", "hours", "longest"}` (`scripts/standing.py`). All of them well is one line. A person is called for one
   that launchd does not know, for one whose last run ended with an error on two mornings in a row, for one whose `log` was not
@@ -247,7 +322,8 @@ one has to say in its ledger line what it left (`by a person: <the exact step>` 
 to tell) and whether something waits that nobody has taken up (`standing`). A thing is one captured session, one name of a
 finding, or the finding itself. `morning/since.json` keeps the day each one was first there; that day stays when the call
 is made again, when a number in its words changes and when a session is listed under another cause. One that was away for
-more than two days starts anew. `standing` is true three days after the first one, and every seven days after that. Left
+more than two days starts anew. `standing` is true three days after the first one, and every seven days after that; for things of the same
+cause once in seven days. Left
 out are the kinds that stand by their nature or that nobody here can end: a release and its request, a pin, a date, a week
 without room, the nights a week has lost while the phone is away or other work holds it, and a phone somebody has taken:
 its hold file names other work that runs, or it stands in `phones_lent`. A phone that does not answer and that nobody has
@@ -268,12 +344,13 @@ and nothing else changes.
   the list. The other entries count.
 - `ops/local-paths.json` holds the way a person is called, and the phones and timers that are off on purpose. Every whole
   report keeps a copy of it, `morning/local-paths.json`. While the file cannot be read, holds no key or is gone, the check and
-  its guard use that copy, and the call says how to put it back. Before the first whole report there is no copy: then the call
-  is printed only, and `morning/FAILED` says so.
+  its guard use that copy, and the call says how to put it back. The same when `morning_call` alone is lost from it, as by a
+  typing error; `"morning_call": ""` turns the calls off on purpose. Before the first whole report there is no copy: then the
+  call is printed only, and `morning/FAILED` says so.
 - `origin/main`, or the newest releases, unread on one morning is a line: the net comes back by itself. From the third morning
   on a person is called, and again after seven days.
-- When the records (`results/summary/device-runs.csv`) cannot be read, no phone is called behind: what the week lacks is not
-  known.
+- When the records (`results/summary/device-runs.csv`) cannot be read, are gone or are empty, no phone is called behind: what
+  the week lacks is not known.
 - Without the schedule there is no sheet, and the call names that file.
 
 ## When the check itself fails
@@ -321,8 +398,8 @@ that has stood for days turns the look red on one day and then on every seventh,
 
 ## Seen from outside
 
-A computer that is off tells nobody, so one small file is kept where it can be read without it: `heartbeat.json`, alone on
-the branch `heartbeat` of this repository. It holds the number of its form, when the check last ran to its end
+A computer that is off tells nobody, so one small file is kept where it can be read without it: `heartbeat.json`, on the
+branch `heartbeat` of this repository, which holds nothing of main. It holds the number of its form, when the check last ran to its end
 (`check_ended`), how that run's call to a person stands (`call_sent`) and when a firing of the night last began
 (`night_started`; a start by hand in the day is none), each time with its offset. The call is one letter: `Y` it went out,
 `N` it did not, `W` it went out and a finding has stood for days (it shows for one day, and again every week), `-` nothing
@@ -334,6 +411,38 @@ ends by itself. Refused, away or broken, it leaves a line in `logs/dashboard-job
 no check changes for it. It is off until `ops/local-paths.json` of the one checkout whose timer makes the check names the
 branch (`heartbeat_branch`), and while that checkout pushes nothing (`push_bench`); it never makes the branch. `python3
 scripts/heartbeat.py --show` says what the file would hold now and how the last sends ended.
+
+## One line per night
+
+Beside that file lie two small tables, for whoever wants to check that the nights run without a hand:
+[runs-nights.tsv](https://github.com/john-rocky/edge-llm-bench/blob/heartbeat/runs-nights.tsv), the nights of this computer's
+own schedule, and `runs-cloud-week.tsv`, the week on rented phones. A line is a night of one kind of machine. A line of the week
+is one run, with the reasons of [cloud-week.md](cloud-week.md#one-line-per-run); the morning check takes it from the week's bucket
+when it reads the week's news there. So what the table says of a night holds for a run too:
+
+| column | what it says |
+|---|---|
+| `day` | the day it ended, in UTC (a night in Japan ends on the UTC day before) |
+| `machine` | `lab phone` (a phone or an iPhone that lies here), `cloud phone` (a rented one), `Mac`, `Windows PC`, `Linux`; two of them with a comma |
+| `started_by` | `schedule`: a timer started every run of it and nobody helped. `person`: somebody started or helped one, or nothing says who started it |
+| `ended` | `complete`: every list that was started ended by itself, on every machine of that kind (one that was cut and ran again to its end in the same night too), and no run failed before it got to its list. Else `stopped: ` and one of eight reasons |
+| `rows` | how many rows of the lists got a number; one that was measured twice counts once |
+
+The reasons: `not reachable`, `too warm`, `no free hour` (another use of the machine went first, also in the middle of a list),
+`file missing`, `engine did not start`, `time limit`, `did not start` (a timer that came on earlier days did not come; one that has not come once is not named), `cause not known`. A night that
+left lists for a later night, as planned, is `complete`. A machine that had nothing left to measure has no line. A line that
+stands is never changed. A phone that was busy at a later start keeps `complete` when its lists had ended. On the Mac, the
+Windows PC and Linux each run is a list of its own, and the ledger does not name the list of a run that found the machine busy
+or had too little time left to start: such a night says `stopped: no free hour`, also when that list ran later the same night.
+`rows` counts what was measured; the checks before a number is shown may hold some of it back, so
+the page can have fewer.
+
+`scripts/run_lines.py` makes the lines from the ledger, the job's notes of who started what
+(`logs/dashboard-job/started-by.tsv`) and the records; nobody writes one by hand. It cannot see a hand that leaves no trace:
+whoever helps a night while it runs, by freeing a phone for example, types `python3 scripts/run_lines.py --helped "lab phone"`,
+and that night's line says `person`. A day gets its lines on the first morning after it is over in UTC. They go out after the
+heartbeat, in a push of their own, so nothing that stops them holds it back. `--show` prints what would be added. Off until
+`ops/local-paths.json` names the first day (`run_lines_from`).
 
 ## As of another day
 

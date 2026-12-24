@@ -25,6 +25,7 @@ import subprocess
 import sys
 import tempfile
 import uuid
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
@@ -63,6 +64,10 @@ RENAMED = {"lfm3-vl-2b": ("LiquidAI/LFM3-1.7B-GGUF", "LiquidAI/LFM3-VL-2B-GGUF")
 NEW, NEW_JOB = "v0.22.0", (S26, "qwen3-0.6b", "litert-lm-gpu", TEXT)
 ROW = ("android litert-lm litert-community/Qwen3-0.6B long-context-1024-gen256 backend=gpu engine-build={0}-pregpu "
        "file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm context-tokens=2048{1}\n")
+# what the runs were measured with; llama.cpp moved between the two days
+PINNED, LLAMA = {"litert-lm": "v0.21.0", "llama.cpp": "b13368"}, dict(tag="b13368", since="2026-12-21", previous={"tag": "b12986"})
+# what the records of the test folders ran: the made-up checkout pins it, whatever this repository pins by now
+RAN = {"litert-lm": "v0.21.0", "llama.cpp": "b13368"}
 passed = failed = 0
 
 
@@ -162,25 +167,50 @@ def clean_env():
     return {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
 
 
-def git(top, *args):
-    p = subprocess.run(["git", "-C", top, *args], capture_output=True, text=True, env=clean_env())
+def git(top, *args, at=None):
+    dates = {"GIT_COMMITTER_DATE": at, "GIT_AUTHOR_DATE": at} if at else {}
+    p = subprocess.run(["git", "-C", top, *args], capture_output=True, text=True, env={**clean_env(), **dates})
     if p.returncode:
         raise SystemExit(f"git {' '.join(args)}: {p.stderr}")
     return p.stdout
 
 
-def checkout(tmp):
+def pin(top, engine, label):
+    """ENGINE's pin in the checkout becomes LABEL; a label that the registry does not have gets the entries of the one before it."""
+    path = os.path.join(top, "android", "engine-pins.json")
+    pins, before = load(path), None
+    before, pins["android_pins"][engine] = pins["android_pins"][engine], label
+    for name in [n for n in pins[engine] if n == before or n.startswith(f"{before}-")]:
+        pins[engine].setdefault(label + name[len(before):], pins[engine][name])
+    dump(path, pins)
+    path = os.path.join(top, "environment.lock.json")
+    lock = load(path)
+    for block in lock["arms"][engine].values():
+        if isinstance(block, dict):
+            block.update({k: label for k, v in block.items() if v == before})
+    dump(path, lock)
+
+
+def checkout(tmp, name="bench"):
     """The code, the registries and one campaign of this checkout, committed on main in a repository of its own."""
-    top = os.path.join(tmp, "bench")
+    top = os.path.join(tmp, name)
     for d in ("scripts", "android/bench", "android/ddp", "models", "ops", "schema", "matrices", "prompts/text"):
         shutil.copytree(os.path.join(ROOT, d), os.path.join(top, d), ignore=shutil.ignore_patterns("__pycache__", "local-paths.json"))
     for f in ("environment.lock.json", "android/engine-pins.json", ".gitignore"):
         shutil.copy(os.path.join(ROOT, f), os.path.join(top, f))
+    for engine, label in RAN.items():
+        pin(top, engine, label)
     dump(os.path.join(top, "ops", "autopilot", "switch.json"), {"push_bench": False, "push_page": False, "publish": False, "page_repo": "",
                                                               "ddp_weekly": False, "ddp_max_sessions": 0})
     os.makedirs(os.path.join(top, "results", "raw"))
     shutil.copytree(os.path.join(RAW, LAB_P8), os.path.join(top, "results", "raw", LAB_P8))
     subprocess.run([sys.executable, "scripts/build_summary.py"], cwd=top, check=True, capture_output=True)
+    # the runs in these folders are of the releases of their days: the pins stay on them here, whatever this checkout pins by now
+    pins, lock = (load(os.path.join(top, f)) for f in ("android/engine-pins.json", "environment.lock.json"))
+    pins["android_pins"].update(PINNED)
+    lock["arms"]["llama.cpp"].update(LLAMA)
+    dump(os.path.join(top, "android/engine-pins.json"), pins)
+    dump(os.path.join(top, "environment.lock.json"), lock)
     git(top, "init", "-q", "-b", "main")
     git(top, "config", "user.name", "test")
     git(top, "config", "user.email", "test@example.com")
@@ -197,11 +227,11 @@ def call(top, folder, *flags):
     return p.returncode, lines[-1] if lines else "", p.stdout + p.stderr
 
 
-def call_here(top, folder):
+def call_here(top, folder, *flags):
     """The same in this process, for the many calls that end before the post."""
     cloud_week_import.ROOT, said = top, io.StringIO()
     with contextlib.redirect_stdout(said):
-        rc = cloud_week_import.main([folder])
+        rc = cloud_week_import.main([folder, *flags])
     return rc, said.getvalue().strip().splitlines()[-1], said.getvalue()
 
 
@@ -402,6 +432,8 @@ def cases(tmp, part=None):
         refused(tmp, top, good, start)
     if part in (None, "brought"):
         brought(top, good, start)
+    if part in (None, "moves"):
+        pin_moves(tmp)
     if part in (None, "failed"):
         failed_job(top, make(os.path.join(tmp, "results"), P11))
     if part in (None, "crashed"):
@@ -477,6 +509,17 @@ def brought(top, good, start):
        "SESSION.json names the phone as a lab phone", (s["device_identifier"], s["device_display"]))
     ok(s["cloud_week"]["rows_without_number"] and not re.search(r"dollar|money|price", json.dumps(s)), "it keeps the reasons and no amount of money", s)
 
+    # what the post's own exit code becomes
+    real, told = subprocess.run, {}
+    for code in (1, cloud_week_import.UNSEEN):
+        def ends(cmd, *a, _code=code, **k):
+            return subprocess.CompletedProcess(cmd, _code) if any(str(x).endswith("dashboard_post.py") for x in cmd) else real(cmd, *a, **k)
+        with mock.patch.object(cloud_week_import.subprocess, "run", ends):
+            told[code] = call_here(top, good, "--user", user)[:2]
+    ok(told[1][0] == 3 and "HELD" in told[1][1] and told[4][0] == 4 and "HELD" not in told[4][1] and "posts it again" not in told[4][1]
+       and told[4][1].startswith("cloud-week import: done") and cloud_week_import.NO_DROPS in told[4][1],
+       "posted, and the check for drops ended with an error: said as posted, with a code of its own; held is another", told)
+
     # the same call goes on where the first one stopped, and a third one changes nothing
     rc, last, text = call(top, good, "--user", user)
     ok(rc == 0 and last.startswith("cloud-week import: done"), "the same folder again: posted", text)
@@ -489,6 +532,19 @@ def brought(top, good, start):
     ok(rc == 0 and "nothing changed" in last and state(top) == before and git(top, "rev-parse", "HEAD") == head,
        "a call with a folder that is posted changes nothing", text)
 
+    # what the session check writes into a posted folder does not make it another folder; any other file does
+    for name, same in (("reply_fell.json", True), ("text_screen.json", True), ("reply_other.json", False)):
+        path = os.path.join(there, name)
+        kept = os.path.exists(path)
+        if not kept:
+            with open(path, "w") as fh:
+                fh.write("{}\n")
+        rc, last, text = call(top, good, "--check", "--user", user)
+        ok((rc == 0 and "here already" in last) if same else (rc == 1 and "other contents" in text),
+           f"{name} in the posted folder: {'the same folder' if same else 'another one, refused'}", text)
+        if not kept:
+            os.remove(path)
+
     with open(os.path.join(top, "results", "summary", "device-runs.csv"), newline="") as fh:
         rows = [r for r in csv.DictReader(fh) if r["campaign"] == f"results/raw/{P8}"]
     ok(len(rows) == len(records_of(good)) and {r["device"] for r in rows} == {"Pixel 8a (DDP akita-35)"},
@@ -497,6 +553,107 @@ def brought(top, good, start):
     record(lambda r: r["metrics"].update(decodeTokensPerSecond=99.0))(good)
     rc, last, text = call(top, good, "--user", user)
     ok(rc == 1 and "other contents" in last and state(top) == before, "other numbers under the same name are refused", text)
+
+
+def pin_moves(tmp):
+    """The pin moves before the folder is brought in: the week is read by the pins its plan took, unless main had others by then."""
+    made = []
+
+    def change(top, *at):
+        return git(top, "log", "-1", "--first-parent", "--format=%H", *at, "--", *cloud_week_import.PIN_FILES).strip()
+
+    def week(hours, elsewhere=False, moves=True, shallow=False):
+        """A week planned two hours before its first record, and a checkout whose pin moves HOURS from that record; ELSEWHERE: on its
+        origin's main only; not MOVES: only a note in the pin file changes; SHALLOW: planned in a clone of depth 1, whose only commit changed
+        a word -> (folder, checkout, the pins of the plan)"""
+        made.append(hours)
+        good, top = make(os.path.join(tmp, f"moves-{len(made)}"), ULTRA), checkout(tmp, f"moved-{len(made)}")
+        git(top, "commit", "-q", "--amend", "--no-edit", at="2026-12-01T00:00:00Z")
+        first = datetime.datetime.fromisoformat(load(os.path.join(good, "SESSION.json"))["started"][:19])
+        plan = {"commit": git(top, "rev-parse", "HEAD").strip(), "at": (first - datetime.timedelta(hours=2)).isoformat() + "Z"}
+        if shallow:
+            with open(os.path.join(top, "words.md"), "w", encoding="utf-8") as fh:
+                fh.write("words\n")
+            git(top, "add", "words.md")
+            git(top, "commit", "-q", "-m", "words", at=(first - datetime.timedelta(hours=3)).isoformat() + "Z")
+            git(tmp, "clone", "-q", "--depth", "1", f"file://{top}", f"{top}-shallow")
+            plan["commit"] = change(f"{top}-shallow")
+        where = top
+        if elsewhere:
+            where = f"{top}-origin"
+            git(tmp, "clone", "-q", top, where)
+            git(top, "remote", "add", "origin", where)
+            git(where, "config", "user.name", "test")
+            git(where, "config", "user.email", "test@example.com")
+        if moves:
+            pin(where, "litert-lm", NEW)
+        else:
+            path = os.path.join(where, "environment.lock.json")
+            dump(path, dict(load(path), note="another word"))
+        git(where, "commit", "-q", "-am", "pin", at=(first + datetime.timedelta(hours=hours)).isoformat() + "Z")
+        return good, top, plan
+
+    def noted(top):
+        path = os.path.join(top, "results", "raw", ULTRA, "SESSION.json")
+        return load(path).get("pins") if os.path.exists(path) else "no folder"
+
+    def is_posted(got):
+        return got[0] == 0 and got[1].startswith("cloud-week import: done")
+
+    def is_held(got):
+        return got[0] == 3 and "HELD" in got[1] and "engine-stamp" in got[2]
+    for hours, says, good_end, what in (
+            (5, True, True, "the pin moves after the week"), (-1.2, True, True, "the pin moves between the week's plan and its first record"),
+            (-9, True, False, "the pin had moved before the week, and an older program measured")):
+        good, top, plan = week(hours)
+        session(pins=plan)(good)
+        got = call(top, good)
+        ok((is_posted if good_end else is_held)(got), f"{what}: {'posted' if good_end else 'held'}", got[2])
+    good, top, plan = week(-1.2)
+    got = call(top, good)
+    ok(is_held(got) and "it does not say which ones it took" in got[2] and noted(top) is None, "a plan that says nothing of its pins: held, and why", got[2])
+    session(pins=plan)(good)
+    got = call(top, good)
+    ok(is_posted(got) and noted(top) == {"commit": plan["commit"], "on_main_at": plan["at"]}, "a held week whose pins are known now: posted", got[2])
+    session(pins=None)(good)
+    got = call(top, good)
+    ok(got[0] == 0 and "here and committed already" in got[1] and noted(top)["commit"] == plan["commit"] and not git(top, "status", "--porcelain"),
+       "a posted week that comes with other pins: nothing changed", got[2])
+    good, top, plan = week(5)
+    session(pins=plan)(good)
+    call(top, good, "--no-post")
+    session(pins=None)(good)
+    got = call(top, good, "--no-post")
+    ok(got[0] == 0 and noted(top)["commit"] == plan["commit"], "pins that were noted once stay", got[2])
+    good, top, plan = week(-30, elsewhere=True)
+    session(pins=plan)(good)
+    got = call(top, good)
+    ok(got[0] == 1 and "REFUSED" in got[1] and "main had other versions pinned" in got[1] and noted(top) == "no folder",
+       "an older program's week in a checkout with the same old pins: nothing written", got[2])
+    git(top, "merge", "-q", "--ff-only", "origin/main")
+    got = call(top, good)
+    ok(is_held(got), "the same, once the checkout is at main: held", got[2])
+    good, top, plan = week(-1.2, elsewhere=True)
+    session(pins=plan)(good)
+    got = call(top, good)
+    ok(is_posted(got) and noted(top)["commit"] == plan["commit"], "a week planned before the move, in a checkout without it: posted", got[2])
+    good, top, plan = week(-1.2, shallow=True)
+    session(pins=plan)(good)
+    took, got = change(top, plan["commit"]), call(top, good)
+    ok(is_posted(got) and took != plan["commit"] and noted(top) == {"commit": took, "on_main_at": plan["at"]},
+       "a week planned in a clone of depth 1: posted, with the change of the pins that its commit stands on", got[2])
+    good, top, plan = week(5, elsewhere=True)
+    got = call(top, good)
+    ok(is_posted(got) and noted(top) is None, "a plan that says nothing of its pins, and main moved after the week: posted", got[2])
+    good, top, plan = week(-30, elsewhere=True, moves=False)
+    session(pins=plan)(good)
+    got = call(top, good)
+    ok(is_posted(got) and noted(top)["commit"] == plan["commit"], "only a note in main's pin file had changed: posted", got[2])
+    good, top, plan = week(5)
+    git(top, "remote", "add", "origin", f"{top}-nowhere")
+    session(pins=plan)(good)
+    got = call(top, good)
+    ok(is_posted(got) and "main could not be fetched" in got[2] and noted(top) is None, "main cannot be fetched: read by this checkout's pins", got[2])
 
 
 def failed_job(top, p11):
@@ -536,8 +693,9 @@ def crashed_launches(top, s26):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--make", metavar="DIR", help="write the test folders under DIR/raw/ and stop")
-    ap.add_argument("--part", choices=("refused", "brought", "failed", "crashed"),
-                    help="a part of the cases, for a host with a time limit: what is refused, what is brought and posted, a week with a failed job, one with crashed launches")
+    ap.add_argument("--part", choices=("refused", "brought", "moves", "failed", "crashed"),
+                    help="a part of the cases, for a host with a time limit: what is refused, what is brought and posted, a pin that moves, a week with a failed job, "
+                         "one with crashed launches")
     args = ap.parse_args(argv)
     if args.make:
         for name in MADE:

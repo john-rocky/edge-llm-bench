@@ -16,13 +16,16 @@ The words used here:
 """
 import collections
 import datetime
+import os
 import re
 import statistics
 
 import changed
 import cpu_library
+import lab_pairs
 import render_leaderboard as judge
 import run_flags
+import same_way
 from bench_common import drafter_of, launch_rows, plain_arm
 from names import PIVOT, bits_label, bits_of, file_name, model_name, model_size, own_build, repo_of, runtime_of, same_version, version_key
 from regression_watch import harness_of, headline, headline_status, prompt_of, regression_value
@@ -33,6 +36,7 @@ BETTER = {"decode_tps": "higher", "prefill_tps": "higher", "ttft_ms": "lower", "
 METRICS = tuple(BETTER)
 SPEEDS = ("decode_tps", "prefill_tps")
 HEAD_TASK = "native-benchmark-1024x256"   # 1,024 tokens in, 256 out, in the program's own benchmark: the first table
+STALE_WEEKS = 8
 TASK_ORDER = (HEAD_TASK, "long-context-1024-gen256", "native-benchmark-20x128", "short-chat")
 HIGHER = "the higher number"   # in a reason of order(): the side whose number is better, each runtime with its own file
 
@@ -53,7 +57,7 @@ def make_point(sitting, engine, rows, later=False):
     point = {
         "campaign": f"{sitting}|{engine}", "sitting": sitting, "engine": engine, "captured": a["date"], "shown": True,
         "time": max(r["timestamp"] for r in rows), "began": min(instant(r["timestamp"]) for r in rows), "regime": regime, "status": headline_status(a, decode), "n": n,
-        "spread_pct": spread, "prompt": prompt_of(rows), "harness": harness_of(rows),
+        "spread_pct": spread, "prompt": prompt_of(rows), "harness": harness_of(rows), "way": same_way.way(rows, a),
         "engine_artifact": sorted({r["engine_artifact"] for r in rows}),
         "build": " / ".join(sorted({r["_build"] for r in rows} - {""})),
         "sha256": " / ".join(sorted({r["_sha256"] for r in rows} - {""})),
@@ -68,6 +72,8 @@ def make_point(sitting, engine, rows, later=False):
     point["all_runs"] = _runs(rows, regime, later)
     point["runs"] = [run for run in point["all_runs"] if run["decode_tps"]]
     point["gpu_mem"] = gpu_memory(point["all_runs"])
+    point["run_values"] = {m: [run[m] for run in point["all_runs"] if run.get(m)] for m in METRICS}     # what regression_rule reads
+    point["launches"] = _launches(rows, point["all_runs"])
     return point
 
 
@@ -141,12 +147,43 @@ def special_build(row):
     return (row["platform"], row["runtime"]) == ("android", "llama.cpp") and row["engine_version"].endswith("-snapdragon")
 
 
+def _launches(rows, runs):
+    """The launches of a device-lab job, or of a session in rounds on a phone of the bench, each once, as lab_pairs.py reads them, with
+    their speeds: also the ones that do not count, because their pair has to go with them. [] for every other measurement, and
+    where one launch stood in no round."""
+    if not all(row.get("_launch") for row in rows):
+        return []
+    numbers, out = {run["record"]: run for run in runs}, {}
+    for row in sorted(rows, key=lambda r: r["timestamp"]):
+        one = out.setdefault((row["_launch"]["job"], row["_launch"]["round"], row["_launch"]["id"]), dict(row["_launch"], **{m: [] for m in SPEEDS}))
+        one["built"] = one["built"] or row["_launch"]["built"]
+        for m in SPEEDS:
+            # no number of the launch that builds the cache counts; it has one, and that is not why its pair is out
+            speed = numbers.get(row["_record"], {}).get(m) or (one["built"] and judge.fnum(row[m]))
+            one[m] += [speed] if speed else []
+    return lab_pairs.one_a_round(dict(one, **{m: statistics.median(one[m]) if one[m] else None for m in SPEEDS}) for one in out.values())
+
+
+def not_against_itself(rows):
+    """The runs of one version in one session, without those of its second line when a list ran it against itself (beside= names the
+    pinned version). A version that ran only beside another one keeps its runs, also after it has become the pinned one."""
+    return [r for r in rows if "__beside" not in os.path.basename(r["source"])] or rows
+
+
 def build_lines(folder):
     """The runs that count -> lines, each with its points in time order. A build of one's own beside the release is a
     line of its own: it is neither newer nor older than any release. So is each of llama.cpp's two builds for Android."""
     groups = collections.defaultdict(lambda: collections.defaultdict(list))
-    keyed = [((r["platform"], r["device"], r["runtime"], repo_of(r["model_id"]), file_name(r), r["task"], own_build(r["engine_version"]), special_build(r)), r)
-             for r in folder.rows if r["campaign"] not in folder.rejected]
+    keyed, gone = [], []
+    for r in folder.rows:
+        key = (r["platform"], r["device"], r["runtime"], repo_of(r["model_id"]), file_name(r), r["task"], own_build(r["engine_version"]), special_build(r))
+        if r["campaign"] not in folder.rejected:
+            keyed.append((key, r))
+        elif r["campaign"] in folder.withdrawn:
+            gone.append((key, r))
+    # where no other sitting has the number, its place says why it is gone (why_empty)
+    counted = {key for key, _ in keyed}
+    keyed += [(key, r) for key, r in gone if key not in counted]
     sizes = collections.defaultdict(set)
     for key, r in keyed:
         sizes[(key, r["campaign"])].add(r["context_tokens"])
@@ -160,7 +197,7 @@ def build_lines(folder):
         family, processor, variant = runtime_of(platform, arm)
         general = not (own or special) and (platform, device, arm) in both and "general build"
         variant = ", ".join(filter(None, (variant, own and f"own build {own}", general)))
-        points = [make_point(sitting, engine, rows) for (sitting, engine), rows in sittings.items()]
+        points = [make_point(sitting, engine, not_against_itself(rows)) for (sitting, engine), rows in sittings.items()]
         # a build under a label (a nightly, a side build) never stands in for a release (latest_session)
         if any(version_key(p["engine"]) for p in points):
             points = [p for p in points if version_key(p["engine"])]
@@ -172,7 +209,7 @@ def build_lines(folder):
         shown = {key: behind(found) for key, found in nights.items()}
         for p in sorted(shown.values(), key=lambda p: p["time"]):
             first_seen.setdefault(p["engine"], p["captured"])
-        line = {"platform": platform, "device": device, "arm": arm, "family": family, "variant": variant, "own": own,
+        line = {"platform": platform, "device": device, "arm": arm, "family": family, "variant": variant, "own": own, "special": special,
                 "runtime": f"{family} ({variant})" if variant else family, "processor": processor, "backend": processor,
                 "repo": repo, "file": name, "task": task, "context": context, "first_seen": first_seen}
         every = sorted(points, key=lambda p: p["time"])   # all sittings: a pair stays one when a later sitting has half of it
@@ -183,8 +220,15 @@ def build_lines(folder):
         _stand(line, [p for p in points if (version_key(p["engine"]) or ()) == newest])
         line["model"] = model_name(line["points"][-1]["model_id"], name)
         lines.append(line)
+    plain = {_spot(line): line for line in lines if not line["own"] and not line["special"]}
+    for line in lines:      # what a reader had here before (news.took_over)
+        line["general"] = plain.get(_spot(line)) if line["special"] else None
     _tell_arms_apart(lines)
     return lines
+
+
+def _spot(line):
+    return tuple(line[k] for k in ("platform", "device", "arm", "repo", "file", "task", "context"))
 
 
 def as_measured(line, last):
@@ -194,6 +238,11 @@ def as_measured(line, last):
     version = max((order_of(line, p["engine"]) for p in here), default=None)
     if version is None or version == order_of(line, line["current"]["engine"]):
         return None
+    return at_version(line, version)
+
+
+def at_version(line, version):
+    """The line as it was before the versions after this one (order_of), with copies of its points: what is said of them there stays there."""
     copies = {id(p): dict(p) for p in (*line["points"], *line["every"]) if order_of(line, p["engine"]) <= version}
     older = dict(line, **{key: [copies[id(p)] for p in line[key] if id(p) in copies] for key in ("points", "every")})
     _stand(older, [p for p in older["every"] if order_of(line, p["engine"]) == version])
@@ -226,24 +275,67 @@ def _tell_arms_apart(lines):
             line["runtime"] = f"{line['runtime']} ({line['arm']})"
 
 
+def day_of(captured):
+    return datetime.date.fromisoformat(captured)
+
+
+def _column(line):
+    return tuple(line[k] for k in ("platform", "device", "processor", "runtime"))
+
+
+def mark_standing(lines):
+    """line["stands"]: the line with the version whose number the tables show for it (now), None where that is the line as it is. It is the
+    newest version that has a number in exactly this row: this model file, task, processor and setting. So a runtime keeps its number
+    where a new version has not run yet, or gave none.
+
+    A release newer than the pinned one (render_leaderboard.newer_than_pin) is measured beside it: line["beside"] names these versions.
+    Such a number takes the pinned one's place when the pin moves, and before that only where no other version has one. A folder of
+    one's own may have no pin that moves: there the newer release has the place from the first night on which it ran without the other."""
+    columns, left = collections.defaultdict(list), set()
+    for line in lines:
+        if not line["own"]:
+            columns[_column(line)] += line["every"]
+    for column, points in columns.items():
+        last = {}
+        for p, night in zip(points, changed.nights([p["began"] for p in points])):
+            newer = judge.newer_than_pin(p["rows"][0])
+            last[newer] = max(night, last.get(newer, night))
+        if last.get(True, -1) > last.get(False, -1):
+            left.add(column)
+    for line in lines:
+        line["beside"] = set() if line["own"] or _column(line) in left else {p["engine"] for p in line["every"] if judge.newer_than_pin(p["rows"][0])}
+        have = pinned_first(line, [p for p in line["every"] if regression_value(p, "decode_tps")])
+        version = max((order_of(line, p["engine"]) for p in have), default=None)
+        same = line["own"] or version is None or version == order_of(line, line["current"]["engine"])
+        line["stands"] = None if same else at_version(line, version)
+
+
+def pinned_first(line, points):
+    """These points of a line without those of a release that is only measured beside the pinned one, where there are others."""
+    return [p for p in points if p["engine"] not in line["beside"]] or points
+
+
 def mark_newest(lines, last):
-    """line["newest"]: is its number of the version that stands for its runtime on that device and processor, with any model and
-    task: the newest one the last run has a number of there, or, where it has none, the newest one with a number? A table names one
-    version a column, so it holds these; the others stand in a table of their own, each with its version and day. A build of one's
-    own has no newer one: was it measured in the last run?"""
+    """line["newest"]: is the number that stands for it (mark_standing) of the version that the runtime has on that device and processor, with
+    any model and task: the newest one the last run has a number of there, or, where it has none, the newest one with a number? A build of
+    one's own has no newer one: was it measured in the last run? line["old"]: is that number of an older version
+    and more than STALE_WEEKS weeks older than the last run?"""
+    end = max((p["captured"] for line in lines for p in line["every"] if p["sitting"] in last), default=None)
     def place(line):
-        p = line["current"]
-        return (line["platform"], line["device"], line["processor"], line["runtime"]), (p["sitting"] in last, version_key(p["engine"]) or (), p["time"])
+        p = (line["stands"] or line)["current"]
+        return _column(line), (p["sitting"] in last, version_key(p["engine"]) or (), p["time"])
     newest = {}
     for line in lines:
         column, order = place(line)
-        if line["current"]["decode_tps"] and (column not in newest or order > newest[column][0]):
-            newest[column] = order, line["current"]["engine"]
+        shown = (line["stands"] or line)["current"]
+        if shown["decode_tps"] and (column not in newest or order > newest[column][0]):
+            newest[column] = order, shown["engine"]
     for line in lines:
         column, order = place(line)
-        found = newest.get(column)
-        line["newest"] = (line["current"]["sitting"] in last if line["own"] else
-                          not found or order > found[0] or same_version(line["current"]["engine"], found[1]))
+        found, shown = newest.get(column), line["stands"] or line
+        line["newest"] = shown["newest"] = (shown["current"]["sitting"] in last if line["own"] else
+                                            not found or order > found[0] or same_version(shown["current"]["engine"], found[1]))
+        line["old"] = shown["old"] = not line["newest"] and bool(end) and (day_of(end) - day_of(shown["current"]["captured"])).days > 7 * STALE_WEEKS
 
 
 # ---------------------------------------------------------------- the last run
@@ -257,7 +349,8 @@ def _began(folder, name):
 def last_run(folder, lines, run=()):
     """-> (sittings of the last run, its first day, its last day). The last run is the one that began last: all sittings with
     its number in SESSION.json, or every sitting of its week where it has none. The number says nothing about the order: a
-    run that a new release started has a name, not the next number. run: the folders that are it, where the caller knows them."""
+    run that a new release started has a name, not the next number. A sitting that was withdrawn is no part of
+    it. run: the folders that are it, where the caller knows them."""
     if run:
         days = ([r["timestamp"][:10] for r in folder.rows if r["campaign"] in run] or [day for name in run if (day := _began(folder, name))]
                 or [datetime.date.today().isoformat()])
@@ -265,9 +358,10 @@ def last_run(folder, lines, run=()):
     days = {}
     for line in lines:
         for p in line["points"]:
-            days[p["sitting"]] = max(days.get(p["sitting"], ""), p["captured"])
+            if p["sitting"] not in folder.withdrawn:
+                days[p["sitting"]] = max(days.get(p["sitting"], ""), p["captured"])
     for name in folder.sessions:
-        if name not in days and _began(folder, name):
+        if name not in days and name not in folder.withdrawn and _began(folder, name):
             days[name] = _began(folder, name)
     if not days:
         return set(), None, None
@@ -298,7 +392,7 @@ def reference(row):
     group of runtimes whose files have the same bits, for that group gets an order: the fastest in decode there of those that
     run as they come, without a special setting."""
     if row["subject"]:
-        return row["subject"] if row["subject"] in row["cells"] else None
+        return next((rt for rt in (row["subject"], f"{row['subject']} (general build)") if rt in row["cells"]), None)
     numbers = {rt: line for rt, line in row["cells"].items() if line["current"]["decode_tps"]}
 
     def key(rt):
@@ -504,29 +598,40 @@ def shows(row):
 
 
 def now(row):
-    """The row with the numbers of the newest versions only (mark_newest), None where it has none. "before" holds the others."""
-    cells = {rt: line for rt, line in row["cells"].items() if line["newest"]}
-    if len(cells) == len(row["cells"]):
+    """The row as the tables show it: each runtime with the version that stands for it in exactly this row (mark_standing), a build of
+    one's own only where the last run measured it. None where nothing is left."""
+    cells = {rt: line["stands"] or line for rt, line in row["cells"].items() if line["newest"] or not line["own"]}
+    if len(cells) == len(row["cells"]) and all(line is row["cells"][rt] for rt, line in cells.items()):
         return row
-    part = {**row, "cells": cells, "before": {rt: line for rt, line in row["cells"].items() if rt not in cells}}
+    part = {**row, "cells": cells}
     part["against"] = reference(part)
     return part if cells else None
 
 
-def side_by_side(rows):
-    """The rows in which the runtime they are read from has a number beside another runtime's, both of the newest versions."""
+def pairs(rows):
+    """The rows in which the runtime they are read from has a number beside another runtime's, each in the version that stands there."""
     return [row for row in map(now, rows) if row and shows(row) and rivals(row)]
 
 
+def side_by_side(rows):
+    """Those of pairs() with two such numbers that are of a newest version or of the last STALE_WEEKS weeks."""
+    return [row for row in pairs(rows) if not row["cells"][row["against"]]["old"] and not all(line["old"] for _, line in rivals(row))]
+
+
 def head_task(tables, platform, device, processor):
-    """The task of the first table on a device: the first of TASK_ORDER with a number of two runtimes in their newest versions."""
-    return next((task for task in TASK_ORDER if side_by_side(tables.get((platform, device, processor, task), []))), None)
+    """The task of the first table on a device: the first of TASK_ORDER with a number of two runtimes, both in their newest versions where a
+    task has that."""
+    found = [(task, side_by_side(tables.get((platform, device, processor, task), []))) for task in TASK_ORDER]
+    both = [task for task, rows in found if any(row["cells"][row["against"]]["newest"] and any(line["newest"] for _, line in rivals(row)) for row in rows)]
+    return next(iter(both), next((task for task, rows in found if rows), None))
 
 
 # ---------------------------------------------------------------- numbers that are not there, and the clock mark
 
 def why_empty(point, metric):
     """Why a point has no number for a metric, in words."""
+    if gone := next((r["_withdrawn"] for r in point["rows"] if r.get("_withdrawn")), ""):
+        return gone
     kind, _, detail = point["status"].partition(":")
     lost = [r for r in point["rows"] if run_flags.lost_question(r)]
     if kind == "text-fail" and lost:

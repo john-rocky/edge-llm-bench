@@ -199,7 +199,8 @@ records have none and get none.
 
 - Cores and threads: what the bench itself sets for an engine stands in one file,
   `android/bench/phone_settings.py`, by engine and phone, never by model or task.
-  llama.cpp and ExecuTorch get 4 threads, the number their makers name for phones;
+  llama.cpp and ExecuTorch get 4 threads, the number their makers name for phones (ExecuTorch another count on a phone where
+  that won in turns: `android/phone-settings.json`, none so far);
   LiteRT-LM (4) and ONNX Runtime (half the cores) keep their own. No core mask, except
   `taskset f0` on the Pixel 8a (its four middle cores, the mask LiteRT-LM's build guide
   names for benchmarks on Android): without it that phone lowers its clock during a 1K
@@ -305,7 +306,8 @@ mitigation: a 25-question on-device spot check through
 
 Anchors first, payload interleaved per round (interleave-arms), ≥120 s
 cooldown — between cells AND between the runs inside a multi-run cell
-(`run_cell.py --cooldown`, passed by the campaign runner). Publish every
+(`run_cell.py --cooldown`, passed by the campaign runner). A row with a longer
+`cooldown=` keeps it there too, and before a gate re-run. Publish every
 round. Two versions are called slower or faster only from one session
 (`./bench digest`), same as Apple.
 

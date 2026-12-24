@@ -605,6 +605,23 @@ def cut_cases(d: dict) -> None:
     for x in [x for m in unsized["models"] for x in m.get("follow", [])]:
         x.pop("bytes", None)
     raises("a file with no size stops the write", lambda: ml.android_cuts(unsized), "no size in the list")
+    # a LiteRT-LM file is made for a number of tokens: a task that needs more of them does not run, whatever the row asks for
+    made = {"a": {"tokens": 1024, "fixed": True}, "b": {"tokens": 1100, "fixed": True}, "c": {"tokens": 1280, "fixed": True}, "d": {"tokens": 1024, "fixed": False}}
+    with patch.object(ml.litertlm_context, "listed", lambda: made):
+        said = {(sha, task): why for sha in (*made, "unread") for task in (ml.WEEK_FORCED, ml.WEEK_TEXT, ml.WEEK_SHORT, "native-benchmark-20x128")
+                if (why := ml.too_short({"runtime": "litert-lm", "sha256": sha}, task))}
+        eq(ml.too_short({"runtime": "llama.cpp", "sha256": "a"}, ml.WEEK_FORCED), [], "only LiteRT-LM's files are made for a number of tokens")
+    short, room = ("litertlm-static-max-num-tokens-" + why for why in (
+        "1024-rejects-the-1024-token-prompt", "1100-has-no-room-for-1024-tokens-and-a-reply-of-256"))
+    eq(said, {(sha, task): [why] for sha, why in (("a", short), ("b", room)) for task in (ml.WEEK_FORCED, ml.WEEK_TEXT)},
+       "a file made for too few tokens: its rows with 1,024 tokens in and 256 out say why they do not run, no other row does")
+    sha = next(f["sha256"] for j in ml.week("android", d)["jobs"] if j["compare"] for f in j["files"] if f["runtime"] == "litert-lm")
+    model = next(j["model"] for j in ml.week("android", d)["jobs"] if any(f["sha256"] == sha for f in j["files"]))
+    with patch.object(ml.litertlm_context, "listed", lambda: {sha: {"tokens": 1024, "fixed": True}}):
+        job = next(j for j in ml.week("android", d)["jobs"] if j["model"] == model)
+    eq((job["compare"], job["missing"], any(f["sha256"] == sha for f in job["files"]), [place for x in job["rows"] if f" exclude={short}" in x for place in ("cpu", "gpu") if f" backend={place} " in x]),
+       (False, {"litert-lm": short}, False, ["cpu", "gpu"]),
+       "a cloud Android job whose LiteRT-LM file is made for too few tokens says so for the CPU and the GPU, and is not ranked between runtimes")
     free = copy.deepcopy(d)
     for v in free["devices"].values():
         v.pop("part_gb", None)
@@ -853,6 +870,7 @@ def rung_cases_on(d: dict) -> None:
         schedule.write_text(json.dumps({"devices": {"m4max": {"platform": "mac", "parts": [
             {"tag": "k", "cells": part.name, "rungs": [rung.name]}]}}}))
         running = ["mac llama.cpp model short-chat",
+                   "mac llama.cpp model short-chat beside=b13400",
                    "mac mlx-swift model short-chat exclude-on=another-mac:reason",
                    "mac mlx-swift model2 short-chat exclude-on=other,m4max:reason",
                    "mac executorch model short-chat backend=mlx",
@@ -860,8 +878,8 @@ def rung_cases_on(d: dict) -> None:
                    "mac executorch model short-chat backend=mlx beside=v1.7.0"]
         skipped = ["mac llama.cpp excluded short-chat exclude=reason",
                    "mac llama.cpp manual short-chat manual=1",
-                   "mac llama.cpp model short-chat beside=b13368",
-                   "mac litert-lm model short-chat beside=v0.21.0"]
+                   "mac core-ai model short-chat beside=1.0",
+                   "mac apple-fm model short-chat beside=1.0"]
         part.write_text("\n".join([ml.MAC_ANCHOR, *running, *skipped]) + "\n")
         for row in skipped:
             rung.write_text("\n".join([*running, row, ml.MAC_ANCHOR]) + "\n")
@@ -1468,7 +1486,8 @@ def main() -> int:
        ["not loaded"] * 3 + ["fail"] * 4, "a folder mlx-lm cannot load has no verdict; every other error is a fail")
     said = lambda *texts, **kw: {"runtime": "llama.cpp", "answers": [{"question": q, "text": x, "hit_the_limit": False}
                                                                     for (q, _), x in zip(ac.QUESTIONS, texts)], **kw}
-    prose = " ".join(f"word{i} and" for i in range(40)) + " Paris"
+    prose = ("France has had several seats of government over the centuries, among them Versailles and Vichy, but its parliament, its "
+             "ministries and most of its large museums stand on the two banks of the Seine in one city, and that city is Paris")
     cases = (("Paris", "42", "Tuesday", "H2O"), ("Paris", "42", "Monday", "H2O"), (prose, "42", "Monday", "H2O"), ("Rome", "7", "Monday", "H2O"),
              ("Paris", "42", "", "H2O"), ("Paris " * 40, "42", "Tuesday", "H2O"), ("<think>Paris", "42", "Tuesday", "H2O"), ("Paris", "42", "Tuesday"))
     eq([(ac.right(said(*x)), ac.usable(said(*x))) for x in cases],

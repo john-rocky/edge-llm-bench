@@ -46,25 +46,28 @@ import io
 import json
 import os
 import shutil
+import statistics
 import subprocess
 import sys
 import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
+import changed as changed_rule  # noqa: E402
 import regression_watch as rw  # noqa: E402
 from regression_rule import apply_verdicts, build_changed, change_verdict  # noqa: E402
 
 _fails = []
 
 COLUMNS = ["source", "campaign", "platform", "timestamp", "runtime", "schema_version", "engine_version",
-           "engine_artifact", "model_id", "model_file", "quantization", "task", "prompt_version", "harness_stamp", "decode_tps",
+           "engine_artifact", "model_id", "model_file", "model_sha256", "quantization", "task", "prompt_version", "harness_stamp", "decode_tps",
            "decode_tps_wall",
            "prefill_tps", "prompt_tokens", "gen_tokens", "ttft_ms", "mem_footprint_median_mb",
            "mem_resident_median_mb", "energy_j_per_tok", "thermal_initial", "thermal_final", "battery_state",
            "cold_run", "first_ever", "context_tokens", "device", "os_version", "mem_footprint_peak_mb",
            "mem_resident_peak_mb", "text_check", "cpu_capped", "cpu_max_freq", "backend_registered",
-           "cpu_cap_drop_pct"]
+           "cpu_cap_drop_pct", "security_patch"]
+SYSTEMS = {"android": ("16", "2026-08-05"), "ios": ("27.2 (24C100)", ""), "mac": ("Version 27.0 (Build 26A428)", "")}
 GEMMA, QWEN = "litert-community/gemma-4-E2B-it-litert-lm", "litert-community/Qwen3-0.6B"
 # the text file's rows; the CPU row with doubled spaces and a comment, to pin "byte for byte"
 CPU_ROW = ("android litert-lm  litert-community/gemma-4-E2B-it-litert-lm short-chat backend=cpu  cooldown=300 "
@@ -112,7 +115,7 @@ def runs(camp, device, plat, arm, mid, task, day, hour, engine, decode, prefill,
                  runtime=arm, engine_version=engine, model_id=mid, task=task, decode_tps=str(decode),
                  prefill_tps=str(prefill), mem_resident_peak_mb=str(mem), mem_footprint_peak_mb="",
                  mem_resident_median_mb=str(mem - 50), cold_run=cold, first_ever="False", thermal_initial="nominal",
-                 device=device, context_tokens=ctx, quantization="int4")
+                 device=device, context_tokens=ctx, quantization="int4", **dict(zip(("os_version", "security_patch"), SYSTEMS[plat])))
         out.append(r)
     return out
 
@@ -145,14 +148,18 @@ def rule_cases():
     print("--- ordinary spread and the four drop verdicts")
     metric = "decode_tps"
 
-    def cell(samples, device="phone", backend="GPU", task="short-chat"):
+    def cell(samples, device="phone", backend="GPU", task="short-chat", platform="android"):
         points = {}
         for before, after, pct, old, new in samples:
-            for name, (label, artifact) in ((before, old), (after, new)):
-                points.setdefault(name, {"campaign": name, "shown": True, "engine": label,
+            for name, (label, artifact) in ((before, old), (after, new)):      # one sitting measured both versions: what it shows is theirs
+                points.setdefault(name, {"campaign": name, "sitting": before, "shown": True, "engine": label,
+                                         metric: 100.0 if name == before else points[before][metric] * (1 + pct / 100),
                                          "engine_artifact": artifact, "vs_prev": {}})
+            points[after]["sitting"] = points[before]["sitting"]
+            for turn, p in enumerate(points.values()):      # three starts of each, in turn
+                p["runs"] = [{"time": f"{start}{turn:03d}", metric: p[metric]} for start in range(3)]
             points[after]["vs_prev"][metric] = {"pct": pct, "prev_campaign": before}
-        return {"device": device, "backend": backend, "task": task, "points": list(points.values())}
+        return {"device": device, "platform": platform, "backend": backend, "task": task, "points": list(points.values())}
 
     def independent(values, build):
         return [(f"sample {i} before", f"sample {i} after", v, build, build) for i, v in enumerate(values)]
@@ -208,11 +215,39 @@ def rule_cases():
     ok((v["spread_n"], v["spread"], v["verdict"]) == (4, 3, "regression")
        and all("verdict" not in comparison for comparison in invalid),
        "NaN and infinities leave no verdict and cannot enter spread")
+    # few counted runs in a sitting: changed.thin has to see the drop too
+    limit, mac = (changed_rule.thin_limit(platform, "GPU", "decode") for platform in ("android", "mac"))
+    far = 100 / (1 + (limit + 20) / 100)        # a loss past the limit; `near`: one that is not
+    near = 100 / (1 + (limit - 5) / 100)
+    middle = 100 / (1 + (limit + mac) / 200)    # past a phone's limit, not past the Mac's
+    ok(limit < mac, "one version's replies scatter more on the Mac's GPU than on a phone's")
+    for what, old, new, verdict in (
+            ("three runs on both sides", [100, 101, 102], [79, 80, 81], "regression"),
+            ("two runs, past the limit", [100, 101, 102], [far, far - 1], "regression"),
+            ("two runs on both sides, past the limit", [100, 101], [far, far - 1], "regression"),
+            ("two runs, not past the limit", [100, 101, 102], [near, near - 1], "unjudged"),
+            ("two runs that overlap", [100, 101, 20], [far, far - 1], "unjudged"),
+            ("one run", [100, 101, 102], [far], "unjudged"),
+            ("two runs on a phone, past its limit and not past the Mac's", [100, 100], [middle, middle], "regression"),
+            ("the same on a Mac", [100, 100], [middle, middle], "unjudged"),
+            ("runs that a point does not carry", None, None, "regression")):
+        s = cell(ordinary + [("before", "after", -30, a, b)], platform="mac" if "on a Mac" in what else "android")
+        for name, values in (("before", old), ("after", new)):
+            if values:
+                point(s, name).update({metric: statistics.median(values), "run_values": {metric: values}})
+        apply_verdicts([s], [metric])
+        v = point(s, "after")["vs_prev"][metric]
+        ok(v["verdict"] == verdict and v["enough_runs"] is (verdict == "regression"), f"-30 % on a changed build, {what}: {verdict}")
     s = cell([("before", "after", -40, a, ("v2", [""]))])
     apply_verdicts([s], [metric])
     v = point(s, "after")["vs_prev"][metric]
     ok(v["build_changed"] is True and v["verdict"] == "unjudged" and v["spread_n"] == 0,
        "a changed label establishes a build change with a missing artifact. No spread leaves the drop unjudged")
+    before = {"prev_campaign": "before", "prev_value": 100.0, "value": 60.0, "pct": -40.0, "prev_engine": "v1", "engine_changed": True}
+    ok({k for k in v if k not in before} <= {*rw.VERDICT_KEYS, "regression", "nights"},
+       f"what the rule adds to a comparison is known to those who write it down or take it off again ({sorted(set(v) - set(before) - set(rw.VERDICT_KEYS))}; the two others are written anew each time)")
+    sure = dict(before, build_changed=True, spread=1.0, confirmed=True, note=None)
+    ok([change_verdict(dict(sure, enough_runs=shows)) for shows in (True, False)] == ["slower", "open"], "a step with too few runs is not called slower, whatever else speaks for it")
 
 
 def false_stamp_cases():
@@ -237,7 +272,7 @@ def false_stamp_cases():
         new["vs_prev"][metric] = {"pct": pct, "prev_campaign": old["campaign"]}
         points += [old, new]
     false["vs_prev"][metric] = {"pct": -9.78, "prev_campaign": before["campaign"]}
-    apply_verdicts([{"device": "Mac16,9", "backend": "GPU", "task": "long-context-1024-gen256", "points": [*points, before, false]}], [metric])
+    apply_verdicts([{"device": "Mac16,9", "platform": "mac", "backend": "GPU", "task": "long-context-1024-gen256", "points": [*points, before, false]}], [metric])
     ok(false["vs_prev"][metric]["verdict"] == "same-build" and not false["vs_prev"][metric]["regression"],
        "a drop of 9.78 % on that sitting: the same build, no regression")
 
@@ -267,6 +302,17 @@ def two_version_cases():
     ok(met([pt("v1", "a", sha256="x"), pt("v2", "b", sha256="y")]) is None, "a model file with other content is another measurement")
     ok(met([pt("v1", "a", harness="other"), pt("v2", "b")]) is None, "another harness is no comparison (harness_changed)")
 
+    def weekly(*engines):
+        """The engine that the last point of a weekly series is compared with, one point a week."""
+        points = [pt(engine, str(week), files=[]) for week, engine in enumerate(engines)]
+        rw.link_previous(points, (metric,), better, rw.comparable)
+        return (points[-1]["vs_prev"][metric] or {}).get("prev_campaign")
+    ok(weekly("v0.21.0", "v0.22.0") == "0|v0.21.0", "the weekly series: a new release meets the one before it")
+    ok(weekly("v0.21.0", "v0.22.0", "v0.21.0") == "0|v0.21.0", "a pin that went back: the old release meets its own last point")
+    ok(weekly("v0.22.0", "v0.21.0") is None, "and without one it is compared with none")
+    ok(weekly("v0.21.0", "v0.22.0", "v0.21.0", "v0.23.0") == "2|v0.21.0", "the next release meets the one measured last")
+    ok(weekly("main@1dadd00c", "v0.21.0") == "0|main@1dadd00c", "a build without a release name is met as before")
+
     pairs = rw.measured_beside([one, two, pt("v2", "b"), pt("v1", "c"), pt("v2", "c")], "v1", "v2")
     ok([(a["campaign"], b["campaign"]) for a, b in pairs] == [("a|v1", "a|v2"), ("c|v1", "c|v2")], "side by side: the sittings that hold both versions")
     for what, extra in (("another phone of the same kind", {"units": ["u2"]}), ("another model file", {"sha256": "y"}),
@@ -275,8 +321,10 @@ def two_version_cases():
         ok(rw.measured_beside([pt("v1", "a", units=["u1"], sha256="x"), pt("v2", "a", **{"units": ["u1"], "sha256": "x", **extra})],
                               "v1", "v2") == [], f"side by side: not with {what}")
 
-    def verdict(pct, spread=4, changed=True, build=True):
-        return change_verdict({"pct": pct, "spread": spread, "engine_changed": changed, "build_changed": build})
+    def verdict(pct, spread=4, changed=True, build=True, sure=True, note=None):
+        return change_verdict({"pct": pct, "spread": spread, "engine_changed": changed, "build_changed": build, "confirmed": sure, "note": note})
+    ok([verdict(-30, sure=False), verdict(30, sure=False), verdict(-60, note={"kind": "both"}), verdict(-3, sure=False)] == ["open", "open", "open", "small"],
+       "nothing is slower or faster before a second session of each version says so, nor where our build is of another kind")
     ok([verdict(-8), verdict(8), verdict(-4.9), verdict(4.9), verdict(8, spread=9), verdict(-8, spread=None), verdict(-30, changed=False)]
        == ["slower", "faster", "small", "small", "small", "open", "same"], "a gain passes the same limits as a drop; one version alone is no change")
     ok(change_verdict({"pct": None}) is None and change_verdict({"pct": -9, "engine_changed": True, "spread": 3}) is None,
@@ -297,10 +345,10 @@ def file_cases(tmp, root, cfg):
     for camp in (F1, F2, F3):
         session(here, camp, "s26")
 
-    def read(files):
+    def read(files, contents=("", "", ""), engines=("v0.16.0", "v0.16.0", "v0.18.0")):
         rows = []
-        for camp, day, engine, decode, name in zip((F1, F2, F3), (1, 8, 15), ("v0.16.0", "v0.16.0", "v0.18.0"), (20.0, 10.0, 17.0), files):
-            rows += [dict(r, model_file=name) for r in runs(camp, S, "android", gpu, GEMMA, "short-chat", day, 18, engine, decode, 200.0, 2100)]
+        for camp, day, engine, decode, name, sha in zip((F1, F2, F3), (1, 8, 15), engines, (20.0, 10.0, 17.0), files, contents):
+            rows += [dict(r, model_file=name, model_sha256=sha) for r in runs(camp, S, "android", gpu, GEMMA, "short-chat", day, 18, engine, decode, 200.0, 2100)]
         write_summary(summary, rows)
         doc = rw.compute(here, summary, cfg)
         return doc, [point(series_of(doc, S, gpu, "short-chat"), c)["vs_prev"]["decode_tps"] for c in (F1, F2, F3)]
@@ -318,6 +366,31 @@ def file_cases(tmp, root, cfg):
     ok(third["prev_campaign"] == F2, "a sitting that names no file is not taken for another file")
     named, (_, _, third) = read((weekly, pushed + followed, pushed + weekly))
     ok(third["prev_campaign"] == F1, "a name with and without the repository in front is one file")
+    for what, files, contents, want in (
+            ("one content under a new name is one file", (weekly, weekly, followed), ("", "a", "a"), F2),
+            ("another content under the same name is another file, and the last one of the same content is taken", (weekly,) * 3, ("a", "b", "a"), F1),
+            ("without one of the same content the last one of that name is taken", (weekly,) * 3, ("a", "a", "b"), F2),
+            ("a point without a sha256 is known by its name", (weekly, weekly, weekly), ("a", "", "a"), F2)):
+        _, (_, _, third) = read(files, contents)
+        ok(third["prev_campaign"] == want, f"{what} ({third['prev_campaign']})")
+    _, (_, second, third) = read((weekly,) * 3, engines=("v0.16.0", "v0.18.0", "v0.16.0"))
+    ok(second["prev_campaign"] == F1 and third["prev_campaign"] == F1, "a pin that moved and went back: the old release is read against its own last sitting")
+    # the watch took the followed file's sitting, and says so; the page compared the weekly file with itself
+    doc_two = json.loads(json.dumps(old))
+    point(series_of(doc_two, S, gpu, "short-chat"), F3)["vs_prev"]["decode_tps"]["file_changed"] = {"from": "a" * 64, "to": "b" * 64}
+    named = json.loads(json.dumps(doc))      # a page that names the content of each file
+    for camp, content in ((F1, "w"), (F2, "f"), (F3, "w")):
+        point(series_of(named, S, gpu, "short-chat"), camp)["model_file"] = {"sha256": [content]}
+    followed_doc, moved = rw.with_page_files(doc_two, named, cfg)
+    third = point(series_of(followed_doc, S, gpu, "short-chat"), F3)["vs_prev"]["decode_tps"]
+    ok(moved and third["prev_campaign"] == F1 and not third["file_changed"], f"a comparison that follows the page does not keep the other sitting's file ({moved}, {third['file_changed']})")
+    # the sitting between the two ran the same file on other cores: no comparison of this rule could have used it, so the page's earlier one is followed
+    for camp, cores in ((F1, "all"), (F2, "2 to 6"), (F3, "all")):
+        point(series_of(doc_two, S, gpu, "short-chat"), camp)["way"] = {"cores": cores}
+        point(series_of(named, S, gpu, "short-chat"), camp)["model_file"] = {"sha256": ["w"]}
+    followed_doc, moved = rw.with_page_files(doc_two, named, cfg)
+    third = point(series_of(followed_doc, S, gpu, "short-chat"), F3)["vs_prev"]["decode_tps"]
+    ok(moved and third["prev_campaign"] == F1, f"a sitting measured in another way does not stand between two that are compared ({moved}, {third['prev_campaign']})")
     for what, page in (("the same rule", doc), ("a rule that knows no files", old)):
         followed_doc, _ = rw.with_page_files(doc, page, cfg)
         cmp = rw.compare(followed_doc, page)
@@ -526,7 +599,8 @@ def main():
     CATALOG = "2026-09-12-catalog-x9-s26-android"
     rows = []
     cpu, gpu = "litert-lm-cpu", "litert-lm-gpu"
-    # the CPU series: 10.0 -> 9.51 (-4.9 %, not red) -> 9.03 on another engine (-5.05 %, red)
+    # the CPU series: 10.0 -> 9.51 (-4.9 %, not red) -> 9.03 on another engine (-5.05 %, red: v0.18.0 read as low once before)
+    rows += runs("2026-08-26-dashboard-v1-s26-android", S, "android", cpu, GEMMA, "short-chat", 26, 17, "v0.18.0", 9.0, 40.0, 2500, month=8)
     for day in (27, 28, 29, 30):
         rows += runs(f"2026-08-{day}-dashboard-v1-s26-android", S, "android", cpu, GEMMA, "short-chat",
                      day, 17, "v0.16.0", 10.0, 50.0, 2000, month=8)
@@ -599,15 +673,23 @@ def main():
        and q["vs_prev"]["decode_tps"]["regime_changed"] is True and not q["vs_prev"]["decode_tps"]["regression"],
        "regime: the protocol cell's warm sitting is never compared with its cold one (20 vs 30 tok/s, no pct)")
     m = point(mac, M2)["vs_prev"]["mem_peak_mb"]
-    ok(m["verdict"] == "unjudged" and m["build_changed"] is True and m["engine_changed"] is False
+    ok(m["verdict"] == "other-build" and m["build_changed"] is True and m["engine_changed"] is False
        and point(mac, M2)["engine_artifact"] == ["new-a", "new-b"] and round(m["pct"], 2) == -5.66,
-       f"peak memory 1000 -> 1060 MB: {m['pct']:.2f} %, unjudged after an artifact change at the same label")
+       f"peak memory 1000 -> 1060 MB: {m['pct']:.2f} %, our own build after an artifact change at the same label")
     ok(sorted((x["campaign"], x["metric"]) for x in doc["red"]) == [(W3, "decode_tps")],
        f"the red set: {[(x['campaign'], x['metric']) for x in doc['red']]}")
-    ok(doc["meta"]["verdicts_by_metric"]["mem_peak_mb"]["unjudged"] == 1
+    ok(doc["meta"]["verdicts_by_metric"]["mem_peak_mb"]["other-build"] == 1
        and "2 drops past 5 %, red on the page decode 1 / prefill 0 / memory 0," in rw.summary_line(doc)
        and [ln.count("| yes | no verdict |") for ln in rw.markdown(doc).splitlines() if "| no verdict |" in ln] == [1, 0],
        "the counts and Markdown include the drops that the page does not mark, and no drop has a verdict before the digest is asked")
+    ok(doc["meta"]["verdicts_by_metric"]["mem_peak_mb"]["other-build"] == 1
+       and "1 to measure again, 0 not confirmed, 1 on another kind of build, 0 within spread, 0 same build, 0 unjudged" in rw.summary_line(doc)
+       and "| other-build |" in rw.markdown(doc), "the counts and Markdown include non-red drops")
+    told = rw.markdown(doc)
+    ok(all(f"| {abs(x['pct']):.1f} % lower in this session (not decided here) |" in told for x in doc["red"]) and doc["red"]
+       and "regression" not in told and "slower than" not in told, "the Markdown gives a red point's size and calls no version slower")
+    ok(rw.drop_words({"metric": "mem_peak_mb", "value": 125.0, "prev_value": 100.0, "pct": -20.0})
+       == "25.0 % more memory in this session (not decided here)", "a red point of the memory in words: 100 to 125 MB")
     page = {"meta": {"regression_rule": doc["meta"]["regression_rule"]},
             "series": [{"device": s["device"], "model": s["model"], "task": s["task"], "backend": s["backend"],
                         "arm": s["arm"], "model_id": s["model_id"], "ctx": s["ctx"], "artifact_file": s["artifact_file"],
@@ -842,6 +924,18 @@ def main():
        and "harness changes 1" in rw.summary_line(doc_h)
        and f"- Mac16,9 Qwen 3 0.6B short-chat GPU {M5}: harness {H_OLD} -> {H_NEW}" in rw.markdown(doc_h),
        f"the break counted and listed ({doc_h['harness_breaks']})")
+    way = {"device": "Mac16,9", "model": "Qwen 3 0.6B", "task": "short-chat", "backend": "GPU", "campaign": M6, "captured": "2026-09-22", "metrics": ["decode_tps"],
+           "said": "4 threads; before, 9 threads."}
+    ok(doc_h["way_breaks"] == rw.way_breaks(doc_h["series"]) and doc_h["meta"]["way_changes"] == len(doc_h["way_breaks"])
+       and any(M6 in line and way["said"] in line for line in rw.markdown(dict(doc_h, way_breaks=[way])).splitlines()),
+       "where the bench measures in a new way stands in the document, is counted, and is listed with what is new")
+    asked, real = [], rw.cell_defs
+    rw.cell_defs = lambda root_, cfg_, rows=None: (asked.append(rows), real(root_, cfg_, rows))[1]
+    try:
+        rw.compute(root_h, summary_h, cfg)
+    finally:
+        rw.cell_defs = real
+    ok([len(rows or ()) for rows in asked] == [len(rows_h)], "which allocation a row stands for is read from the summary the watch was given, not from the repository's own")
     looped = [dict(harness_stamp=H_NEW, run_flags=flags) for flags in ("reply-repeats-itself", "")]
     ok([rw.harness_of([r]) for r in looped] == [f"{H_NEW} (the reply repeats itself)", H_NEW],
        "a point whose reply repeats itself carries that in its stamp: it is held against its like only")
@@ -889,6 +983,8 @@ def main():
         rows_ = [dict(r) for r in rows]
         for n, r in enumerate(rows_):
             camp = os.path.basename(r["campaign"])
+            if camp == "2026-08-26-dashboard-v1-s26-android":
+                r["engine_version"] = "v0.19.0"         # W3's version here: it was as slow once before
             if r["runtime"] == cpu and camp in (W2, W3):
                 sha = "a" * 64 if camp == W2 else new_sha
                 r["source"] = f"results/raw/{camp}/app-path-android/other-{other}-{n}-{(sha or 'none')[0]}.json"
@@ -903,15 +999,20 @@ def main():
         resp3 = rw.respond(found, sitting, root, os.path.join(tmp, f"state-two-files-{new_sha}"), cfg, now=now)
         words = "the model file is another one"
         which = f"{words}: {'a' * 12} -> {'b' * 12}"
-        n = len(lines)      # decode, prompt speed and memory
         cmp = rw.compare(found, dict(found, series=json.loads(json.dumps(found["series"]))))       # a page that knows no files
         reds = sum(x["campaign"] == W3 for x in found["red"])
         ok(cmp["equal"] and cmp["red"] == ({"bench": 0, "page": 0, "other_file": reds} if other else {"bench": reds, "page": reds})
            and (f"(red bench 0, page 0; {reds} more with another model file, not called red; series" in rw.compare_line(cmp)) == other,
            f"the comparison with the page {'counts them apart' if other else 'counts them as red'} ({rw.compare_line(cmp)})")
-        ok(n == len(printed) == 3 and all((words in ln) == (which in ln) == other for ln in lines + printed)
+        # decode, prompt speed and memory; on one file the prompt speed of a short chat is told and not called (same_way.OF_THE_PROMPT)
+        short = [ln for ln in lines if not other and ln.endswith("| unconfirmed | True |")]
+        lines, printed = [ln for ln in lines if ln not in short], [ln for ln in printed if not ln.startswith("  unconfirmed ")]
+        n = len(lines)
+        ok(n == len(printed) == 3 - len(short) and [ln.split(" | ")[5] for ln in short] == ["prefill"] * (not other)
+           and all((words in ln) == (which in ln) == other for ln in lines + printed)
            and all(ln.startswith("  file " if other else "  no verdict ") and ("red on the page" in ln) != other for ln in printed)
            and all(("| yes |" in ln) != other for ln in lines)
+           and all(("in this session (not decided here) |" in ln) != other for ln in lines)
            and (found["meta"]["red"], found["meta"]["other_file"]) == ((0, n) if other else (n, 0))
            and (f"{n} with another model file (not compared)" in rw.summary_line(found)) == other,
            f"a drop {'between two model files is no red one, in the lines, the table and the counts' if other else 'on one file, or without a sha256, stays red'}")
@@ -920,8 +1021,17 @@ def main():
         ok(bool(resp3["queued"]) != other and any(f"vs {W2} ({which}): {by_hand}" in n for n in resp3["notes"]) == other,
            f"{'no retake for it where the older build is not known, and the note says why and what a person can start' if other else 'its retake as before'}")
         if other:
-            pair_cases(tmp, root, cfg, found, sitting, now)
-    rw.respond(doc, [f"results/raw/{M2}"], root, state, cfg, now=now)
+            # The short prompt stays out of the pair even when the file changed. Also exercise all three
+            # metrics with a recorded length large enough for a prompt speed (the task name is a fallback).
+            ok(any("too short to judge" in line and "no retake" in line for line in resp3["notes"]),
+               "the short prompt is not retaken across a file change")
+            write_summary(path, [dict(r, prompt_tokens="256") if r["runtime"] == cpu else r for r in rows_])
+            pair_cases(tmp, root, cfg, rw.compute(root, path, cfg), sitting, now)
+    noted = rw.respond(doc, [f"results/raw/{M2}"], root, os.path.join(tmp, "state-own-build"), cfg, now=now)
+    ok(not noted["queued"] and any("another build or file of v0.16.0" in n and "no retake" in n for n in noted["notes"]), "a step of our own build queues no retake, and the note says why")
+    path = os.path.join(tmp, "new-version.csv")
+    write_summary(path, [dict(r, engine_version="v0.17.0") if r["campaign"] == f"results/raw/{M2}" else r for r in rows])
+    rw.respond(rw.compute(root, path, cfg), [f"results/raw/{M2}"], root, state, cfg, now=now)
     mac_e = next((x for x in rw.load_state(state, rw.RETAKES) if x["device"] == "m4max"), {})
     ok(mac_e.get("row") == "mac litert-lm litert-community/Qwen3-0.6B short-chat"
        and mac_e["metrics"][0]["metric"] == "mem_peak_mb"
@@ -1217,6 +1327,11 @@ def main():
     ok(len(reqs) == 1 and req.get("good") == "v0.16.0" and req.get("bad") == "v0.18.0" and req.get("route") == "ddp:m1q-36"
        and req.get("verdict") == "speed:decode<=-5%" and req.get("row") == CPU_ROW and req.get("status") == "pending",
        f"one bisect request: good v0.16.0, bad v0.18.0, verdict speed:decode<=-5%, route ddp:m1q-36 ({req.get('id')})")
+    next_day = os.path.join(tmp, "state-next-day")
+    shutil.copytree(state, next_day)
+    again = rw.respond(later_day, [f"results/raw/{RTA}", f"results/raw/{RT}"], root, next_day, cfg, now=now + datetime.timedelta(days=1))
+    ok(len(rw.load_state(next_day, rw.REQUESTS)) == 1 and not again["requests"] and f"bisect request {req.get('id')}: already written" in again["notes"]
+       and sorted(os.listdir(next_day)) == sorted(os.listdir(state)), f"the same second run looked into again a day later: no second request and no second draft ({again['notes']})")
     bad_page_state = os.path.join(tmp, "state-unreadable-page")
     rw.save_state(bad_page_state, rw.RETAKES, rw.load_state(state, rw.RETAKES)[:1])
     write(page_path, "[]")
@@ -1275,11 +1390,11 @@ def main():
     cmd, why, _ = rw.bisect_command(root, dict(e, row=CPU_ROW), "mem_peak_mb", "v0.16.0", "v0.18.0", "ddp:m1q-36", "x")
     ok(cmd is None and "no mem verdict" in why, f"a memory verdict: no command ({why})")
     os.remove(os.path.join(root, "scripts", "engine_bisect.py"))
-    for decode, engine, what in ((9.0, "v0.16.0", "red stays on the same engine"), (9.5, "v0.18.0", "back within the line")):
+    for decode, engine, what in ((9.0, "v0.16.0", "low again on the same engine"), (9.5, "v0.18.0", "back within the line")):
         st = os.path.join(tmp, f"state-{decode}")
         rw.save_state(st, rw.RETAKES, [dict(rw.load_state(state, rw.RETAKES)[0], result=None, status="done")])
         resp = rw.respond(retake_world(decode, 15, engine), [f"results/raw/{RTA}", f"results/raw/{RT}"], root, st, cfg, now=now)
-        ok(not rw.load_state(st, rw.REQUESTS) and resp["judged"][0]["result"] == ("red-stays" if decode == 9.0 else "cleared"),
+        ok(not rw.load_state(st, rw.REQUESTS) and resp["judged"][0]["result"] == ("not-confirmed" if decode == 9.0 else "cleared"),
            f"{what}: no request ({resp['judged'][0]['result']}; {resp['notes'][-1][:90]})")
 
     print("--- (f) a red that stays across a model file change (the records' model.sha256) -> no request, no draft, "

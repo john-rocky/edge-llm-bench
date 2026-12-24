@@ -2737,6 +2737,19 @@ class CompareTest(unittest.TestCase):
         self.assertEqual(list(found), [("mlx-swift", "org/mlx", "long-context-1024-gen256")])
         self.assertIn("prompt speed 113585.0, but 9465.0 on the same build in 2026-12-20-x-mac", found["mlx-swift", "org/mlx", "long-context-1024-gen256"][0])
 
+    def test_a_word_repeated_by_both_computer_engines(self):
+        campaign = self.report_fixture()
+        for path in campaign.glob("*.jsonl"):
+            rows = [json.loads(line) for line in path.read_text().splitlines()]
+            for row in rows:
+                row["decodedText"] = "the " * 80
+                row["metrics"].update(generatedTokenCount=256, promptTokenCount=1355)
+            path.write_text("\n".join(map(json.dumps, rows)) + "\n")
+        with patch.object(build_summary, "logical_model", return_value="Toy"):
+            _, output, _ = self.cli("--report", str(campaign))
+        self.assertIn("the model itself repeats this word", output)
+        self.assertIn("0 fail / 4 checked", output)
+
     def test_report_uses_arm_row(self):
         campaign = self.report_fixture()
         (self.private / "unprepared/raw/unprepared").mkdir(parents=True)
@@ -3275,7 +3288,7 @@ class CompareTest(unittest.TestCase):
     def on_linux(self, here=True):
         """This machine as a quiet Linux x86-64 one with the engines on it, or as a Mac."""
         machine = (dict(modelIdentifier="Example CPU", systemVersion="6.8", physicalCores=6, sockets=2),
-                   dict(cpuThreads=3, cpusAllowedList="1,3,5", contextTokens=2048))
+                   dict(cpuThreads=3, cpusAllowedList="1,3,5", contextTokens=2048, maxOutputTokens=256))
         for p in (patch.object(linux, "on_linux", return_value=here), patch.object(linux, "cpu_name", return_value="Example CPU"),
                   patch.object(compare, "this_computer", return_value="linux-cpu" if here else compare.DEVICE),
                   patch.object(linux, "machine", return_value=machine),
@@ -3387,7 +3400,10 @@ class CompareTest(unittest.TestCase):
     def linux_run(self, *args, quiet=(), others=(), litert=(), llama=(), made=(), log=None, replies=("fits",) * 4,
                   thinking={"enable_thinking": False}, answers={}, server_log="", dies={}, context=2048, written=256, tokens=1355, files=(1, 1),
                   answer="A phone can run an on-device AI model to interpret a spoken command without sending any recordings to a cloud "
-                         "service."):
+                         "service. It can sort the pictures of a holiday by the place where they were taken, even in a tunnel or on a plane. "
+                         "A keyboard proposes the next word while somebody writes, and nobody else reads the letter. A hearing aid turns down "
+                         "the noise of a street within a few milliseconds. A camera finds the edge of a document and straightens it. A watch "
+                         "notices an uneven heartbeat at night. All of this costs no server, and it goes on working when the network is gone."):
         """compare.py on Linux from the plan to the report, with stand-ins for the engines. Of each start, in the order they run:
         quiet: was the machine quiet before it? others: what other programs took of the engine's cores in its last run, in %.
         Of each start of an engine's own benchmark: litert, llama: how fast it is, against 600 and 60 or 300 and 30 tokens per
@@ -4002,6 +4018,17 @@ class CompareTest(unittest.TestCase):
         self.assertEqual(lines, ["On the CPU, no order between LiteRT-LM and llama.cpp: llama.cpp still gets faster from run to run at "
                                  "writing the answer, in each of its starts."])
 
+    # A thought that the token limit cuts: every sentence says something new, so it is no loop.
+    NO_END = """Paris, the question seems to want, but let me look at it from the beginning. France is a country in the west of Europe. Its north
+coast faces England across a narrow sea, the south lies on warmer water, and between them are farms, hills and a few very large towns.
+A capital is where a government sits, so parliament, ministries and the president's office should all be found there. Lyon had the silk
+trade and a great fair, Marseille owns the oldest harbour, Bordeaux was known for wine long before any railway came, and Toulouse builds
+aircraft today. None of those ever held the court for long. Kings lived at Versailles for about a century, which is only a short ride
+from the river where an older palace stands. Later, during one war, ministers moved to Tours, and a second time to Vichy, yet each stay
+ended when the fighting did. That leaves one name, which also has two opera houses, six stations, and an iron tower somebody meant to
+pull down after twenty years. Before answering, I should check whether the word could mean money or a big letter, because both readings
+exist in English, and"""
+
     def test_a_file_that_answers_wrongly_on_linux(self):
         """Its speed says nothing, however high: nothing is measured, and nobody is called faster."""
         self.on_linux()
@@ -4010,7 +4037,7 @@ class CompareTest(unittest.TestCase):
                 ("litert-lm", "LiteRT-LM", nonsense, 'wrong: "Lorem ipsum phone dolor."'),
                 ("llama.cpp", "llama.cpp", nonsense, 'wrong: "Lorem ipsum phone dolor."'),
                 ("litert-lm", "LiteRT-LM", ("", *self.RIGHT[1:]), 'wrong: ""'),
-                ("llama.cpp", "llama.cpp", ("Paris, " + " ".join(f"{n * n} is {n} times {n}." for n in range(60)), *self.RIGHT[1:]),
+                ("llama.cpp", "llama.cpp", (self.NO_END, *self.RIGHT[1:]),
                  "cut: it had not ended after 1,024 tokens,")):
             with self.subTest(runtime=runtime, said=said):
                 rc, output, error, (began, _) = self.linux_run("test/toy", litert=(9, 9, 9), answers={runtime: texts})
@@ -4110,6 +4137,31 @@ class CompareTest(unittest.TestCase):
                                              f"{tokens} tokens long."])
                 else:
                     self.assertEqual(lines[1], "On the CPU, LiteRT-LM is 2.00 times as fast as llama.cpp at writing the answer.")
+
+    def test_a_long_text_whose_answer_stops_in_the_middle(self):
+        """Fewer tokens than allowed and no end of a sentence: the engine has to say itself that the model ended there."""
+        self.on_linux()
+        real, reply = linux.llama_result, "The phone answers without a network, and it keeps the text private. " * 2 + "It also works on"
+        seen, taken = [], linux.capture
+
+        def ends(task, response):
+            metrics, text = real(task, response)
+            if task != linux.TEXT:
+                return metrics, text
+            metrics.update(generatedTokenCount=40, decodeTokensPerSecond=metrics["decodeTokensPerSecond"] * 40 / 256)
+            return {**{k: v for k, v in metrics.items() if k != "stopReason"}, **({"stopReason": stop} if stop else {})}, reply
+
+        def keeps(*args, **kwargs):
+            seen.extend(records := taken(*args, **kwargs))
+            return records
+
+        for stop, cut in (("stop", False), ("length", True), (None, True)):
+            with self.subTest(stop=stop), patch.object(linux, "llama_result", ends), patch.object(linux, "capture", keeps):
+                output, _ = self.linux_order()
+                self.assertEqual("\nllama.cpp's answer to that text is not whole: the reply stops in the middle ('text private. It also "
+                                 "works on') after 40 tokens of 256 tokens allowed.\n" in output, cut, output[-1500:])
+                self.assertEqual("\nllama.cpp ended that answer after 40 tokens. " in output, not cut)
+        self.assertEqual({(r["conditions"]["maxOutputTokens"], r["conditions"]["outputTokenBudget"]) for r in seen}, {(256, 256)})
 
     def test_a_long_text_answered_with_garbled_words(self):
         """The four short questions are right and the benchmark is fast, and still no engine is called faster."""
@@ -4924,6 +4976,23 @@ class PhoneCompareTest(unittest.TestCase):
                 self.assertRegex(output, rf"\| llama\.cpp \| \S+ \| warm \| \S+ \| {llama * 1.002:.2f} \| 3 \|")
                 pair = output.split("litert-lm-cpu / llama.cpp: ")[1].splitlines()
                 self.assertIn(f"  reply: {words}", pair)
+
+    def test_a_word_repeated_by_both_phone_engines(self):
+        folder = self.phone_records()
+        word = "the " * 80
+        for path in (folder / "app-path-android").glob("*.json"):
+            record = json.loads(path.read_text())
+            record["metrics"].update(generatedTokenCount=256, promptTokenCount=1355)
+            if record["runtime"] == "llama.cpp":
+                self.llama_log(path.with_suffix(".log"), word)
+            else:
+                record["decodedText"] = word
+            path.write_text(json.dumps(record))
+        with patch.object(build_summary, "logical_model", return_value="Toy"):
+            code, output, error = self.cli("--report", str(folder))
+        self.assertEqual((code, error), (0, ""), output)
+        self.assertEqual(output.count("the model itself repeats this word"), 3, output)
+        self.assertIn("11.00", output)
 
     def test_phone_sitting_is_left_out_of_the_public_summary(self):
         folder = self.phone_records()

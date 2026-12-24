@@ -269,7 +269,7 @@ class WhatItSays(Checkout):
         scripts.unlink()
         scripts.mkdir()
         for f in (ROOT / "scripts").iterdir():
-            if f.name not in ("night_report.py", "dashboard_job.py", "__pycache__"):
+            if f.name not in ("night_report.py", "dashboard_job.py", "gap_fill.py", "__pycache__"):      # a link to gap_fill.py would plan for the real checkout
                 (scripts / f.name).symlink_to(f)
         for name in ("night_report.py", "dashboard_job.py"):
             (scripts / name).write_text("import (\n")
@@ -356,11 +356,12 @@ class InNobodysWay(Checkout):
         now, beside = ago(seconds=0), []
         real = heartbeat.commit_on
 
-        def slow(tip, text):
+        def slow(tip, files, subject):
             if not beside:
-                beside.append(real(tip, heartbeat.text_of({"check_ended": "-", "call_sent": "-", "night_started": now.isoformat()}))[0])
+                beside.append(real(tip, {heartbeat.FILE: heartbeat.text_of({"check_ended": "-", "call_sent": "-",
+                                                                                  "night_started": now.isoformat()})}, "x")[0])
                 self.git("push", "-q", "origin", f"{beside[0]}:{REF}")
-            return real(tip, text)
+            return real(tip, files, subject)
         self.check_ended(now)
         with patch.object(heartbeat, "commit_on", slow):
             self.assertRegex(heartbeat.send("heartbeat"), "^sent: ")
@@ -370,7 +371,7 @@ class InNobodysWay(Checkout):
     def test_a_file_of_another_form_is_put_right(self):
         tip = self.run_git(self.origin, "rev-parse", REF)
         self.git("fetch", "-q", "origin")
-        bad = heartbeat.commit_on(tip, '{"form": 1}\n')[0]
+        bad = heartbeat.commit_on(tip, {heartbeat.FILE: '{"form": 1}\n'}, "x")[0]
         self.git("push", "-q", "origin", f"{bad}:{REF}")
         self.check_ended(ago(minutes=1))
         self.assertEqual(self.send()[0], 0)

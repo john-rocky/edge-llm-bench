@@ -23,6 +23,10 @@ In this order; the first step that says no ends it, and nothing is written befor
            that no path of a person's or a host's own folder is left, no id of an Apple device, and no serial number: no
            field that holds one, and no word or piece of a word in any file or file name whose sha256 is a serialSha256 of
            the records, in capital or small letters
+  pins     main is fetched; the version pins that the week's plan took are noted when main had the same versions at that time, so
+           that a pin that moves during the week does not hold it. Any other week is refused while this checkout has other versions
+           for its first record than main: by the old ones an older program's numbers would pass. (Main cannot be fetched:
+           nothing is noted, and the check reads this checkout's pins, whatever main has)
   bring    the known files are copied beside results/raw and moved in with one rename. The originals of scrubbed logs
            (ddp-raw/), an execution's whole logcat.txt, system.log and an iPhone's crash reports never come along. SESSION.json is written in the
            form the job's own sessions have (dashboard-job-session.v1, platform ddp), with the run's own account of
@@ -31,10 +35,12 @@ In this order; the first step that says no ends it, and nothing is written befor
            ops/autopilot/switch.json and the checkout's own switch.local.json allow
 
 A folder that is here already changes nothing: the same bytes, committed, are exit 0; the same bytes, not committed (a
-post that was held or cut), go to the post again; other bytes under the same name are refused.
+post that was held or cut), go to the post again; other bytes under the same name are refused. Only the version pins in
+SESSION.json may be new: a week that was held without them gets them at the next call.
 
 Exit codes: 0 here (and posted), 1 refused, nothing written, 2 usage, 3 here, but the post held it or a later step of
-the post failed (its log and REVIEW.md say why). The last line always says what happened.
+the post failed (its log and REVIEW.md say why), 4 here and posted, but its check for drops in speed ended with an error: the
+next post looks into this folder too, nothing is to be done. The last line always says what happened.
 """
 import argparse
 import collections
@@ -57,12 +63,13 @@ import switches  # noqa: E402
 from bench_common import DEVICE_DISPLAY  # noqa: E402
 import render_leaderboard  # noqa: E402
 from build_summary import as_csv_row, context_tokens_of, device_row, why_no_number  # noqa: E402
-from dashboard_post import (LOGCAT_FORMS, SWITCH_REL, device_forms, json_values, name_forms, names_only,  # noqa: E402
-                            substitute)
-from session_check import JOB, SESSION_SCHEMA, parse_time  # noqa: E402
+from dashboard_post import (LOGCAT_FORMS, NO_DROPS, PUSH_BRANCH, SWITCH_REL, UNSEEN, device_forms, fetch_main, json_values,  # noqa: E402
+                            name_forms, names_only, substitute)
+from session_check import JOB, SESSION_SCHEMA, Repo, newest_litert, parse_time, registry_pin, sitting_day  # noqa: E402
 
 RAW = os.path.join("results", "raw")
 CLOUD_SCHEMA = "cloud-week-session.v1"
+PIN_FILES = ("android/engine-pins.json", "windows/engine-pins.json", "environment.lock.json")     # as session_check.py reads them
 # <date>-cloud-<the setting `name`, or release>-<device>[-r<run>, a second run of one day]-<system>
 NAME = re.compile(r"(\d{4}-\d{2}-\d{2})-cloud-(?!first-|[a-z0-9]*dashboard)[a-z0-9]{1,16}-(.+)-(android|ios)")      # "dashboard" is the job's word for our own phones
 OTHER_NAME = re.compile(r"\d{4}-\d{2}-\d{2}-cloud-(?:[a-z0-9]{1,16}-.+-mac|first-.+)")      # the Mac that starts the run; a first look of two runs
@@ -72,7 +79,7 @@ TOP_FILES = re.compile(r"(?:SESSION\.json|list\.cells|extra-pins\.json|FAILURES\
 TOP_DIRS = re.compile(r"app-path-[\w-]+|device-jsonl|ddp")
 RECORDS = ("app-path-*", "device-jsonl")           # where scripts/build_summary.py reads them
 LEFT_OUT = re.compile(r"(^|/)(execution-[^/]+/logcat\.txt|system\.log|[^/]*\.ips(?:\.\w+)?|\.DS_Store|\._[^/]*)$")
-POST_WRITES = {"REVIEW.md", "text_screen.json"}     # files the post adds to a dir
+POST_WRITES = {"REVIEW.md", "text_screen.json", "reply_fell.json"}     # files the post adds to a dir
 HOURS = datetime.timedelta(hours=1)
 SPEEDS = ("decodeTokensPerSecond", "promptTokensPerSecond")
 # a folder of one person or one host; USER is what the scrub leaves, runner is every GitHub-hosted machine's
@@ -265,8 +272,8 @@ def read_folder(folder):
             faults.append(f"SESSION.json counts {session['records']} records, the folder holds {len(records)}: a cut folder")
         faults += platform_faults(folder, session, records)
         numbers, none = rows_in(records)
-        # a run that a flag keeps out of every number has a speed and is none, and so is a row that a table leaves empty; a session from before
-        # 2026-12-25 counted them
+        # a run that a flag keeps out of every number has a speed and is none, and so is a row that a table leaves empty; older sessions
+        # counted them
         count, _ = rows_in([(rel, rec) for rel, rec in records if not why_no_number(os.path.join(folder, rel), rec)])
         cells = collections.defaultdict(list)
         for rel, rec in records:
@@ -346,7 +353,42 @@ def without_money(value):
     return re.sub(r"over the limit of \S+ dollars", "over the spending limit", value) if isinstance(value, str) else value
 
 
-def job_session(session, records, contents):
+def pins_of(session, records):
+    """-> ({"commit", "on_main_at"}, "") when the plan of the week took the versions that main had pinned at that time, as a sitting of
+    the weekly job notes them (session_check.py, taken): then a pin that moves later does not hold the week. Else (None, why), and the
+    check reads the pins that this checkout had at the first record. Refused, when main had other versions at that record than this
+    checkout has for it: an older program's week would pass here. Versions are compared as the check reads them, so that a pin file
+    in which only a note changed is no other."""
+    first = min((r["timestamp"] for _, r in records), key=parse_time)
+    runtimes, day, repo = sorted({r["runtime"] for _, r in records}), sitting_day(os.path.basename(session["campaign"]), parse_time(first)), Repo(ROOT)
+    repo.registry_commits()
+
+    def newest(before, where):
+        return git(ROOT, "log", "-1", "--first-parent", "--format=%H", f"--before={before}", where, "--", *PIN_FILES)[1].strip()
+
+    def versions(commit):
+        pins, lock, _ = repo.registry_at(parse_time(first), day, commit)
+        return [registry_pin(session["platform"], rt, pins, lock, day)[0] for rt in runtimes] + [newest_litert(pins, lock, day)[1]]
+    took, main = session.get("pins") or {}, "HEAD"
+    if git(ROOT, "remote", "get-url", "origin")[0] == 0:
+        if fetch_main(ROOT)[0]:
+            return None, "main could not be fetched"
+        main = f"refs/remotes/origin/{PUSH_BRANCH}"
+    commit = took.get("commit")
+    if commit and git(ROOT, "merge-base", "--is-ancestor", commit, "HEAD")[0] == 0:
+        # a plan made in a clone of depth 1 names that clone's only commit; the check takes nothing but the change of the pins itself
+        commit = git(ROOT, "log", "-1", "--first-parent", "--format=%H", commit, "--", *PIN_FILES)[1].strip() or commit
+        then = newest(took["at"], main)
+        if then and versions(commit) == versions(then):
+            return {"commit": commit, "on_main_at": took["at"]}, ""
+    here, there = newest(first, "HEAD"), newest(first, main)
+    if there and versions(here) != versions(there):
+        raise Refused(f"main had other versions pinned at the first record ({there[:8]}) than this checkout has for it ({here[:8] or 'none'}): "
+                      "bring the checkout to main, and the same call brings the week in")
+    return None, "main had other versions when it was made, or its commit is not here" if commit else "it does not say which ones it took"
+
+
+def job_session(session, records, contents, pins=None):
     """SESSION.json as scripts/dashboard_job.py writes a lab phone's, so that every reader of results/raw knows it."""
     name = os.path.basename(session["campaign"].rstrip("/"))
     device = session["device"]
@@ -374,7 +416,7 @@ def job_session(session, records, contents):
                        "list": {k: session["list"].get(k) for k in ("file", "sha256")},
                        "engines": session["engines"], "jobs": jobs, "rows_planned": session["rows_planned"],
                        "rows_without_number": without_money(session["rows_without_number"])},
-        "schema": SESSION_SCHEMA, "job": JOB,
+        "schema": SESSION_SCHEMA, "job": JOB, **({"pins": pins} if pins else {}),
     }
 
 
@@ -462,6 +504,17 @@ def git(repo, *args):
     return p.returncode, p.stdout
 
 
+def but_for_the_pins(there, contents):
+    """Does the dir hold these bytes, but for the version pins in its SESSION.json? A week is held without them, too."""
+    try:
+        with open(os.path.join(there, "SESSION.json"), "rb") as fh:
+            have = fh.read()
+        docs = [{k: v for k, v in json.loads(d).items() if k != "pins"} for d in (have, contents["SESSION.json"])]
+    except (OSError, ValueError, AttributeError):
+        return False
+    return docs[0] == docs[1] and same_dir(there, {**contents, "SESSION.json": have})
+
+
 def committed(repo, rel, contents):
     """Is every file of the dir in HEAD, with these bytes?"""
     rc, out = git(repo, "ls-tree", "-r", "-z", "--name-only", "HEAD", "--", rel)
@@ -525,11 +578,13 @@ def run(args):
             raise Refused("measurements that are here already: " + ", ".join(f"{n} in {c}" for c, n in sorted(before.items())))
         files, left = files_of(folder)
         contents = {r: clean(r, open(p, "rb").read(), args.user) for r, p in files.items() if r != "SESSION.json"}
-        doc = json.dumps(job_session(session, records, contents), ensure_ascii=False, indent=1) + "\n"
+        pins, why = pins_of(session, records)
+        doc = json.dumps(job_session(session, records, contents, pins), ensure_ascii=False, indent=1) + "\n"
         contents["SESSION.json"] = clean("SESSION.json", doc.encode(), args.user)
         faults = private_faults(contents, records)
         here = os.path.lexists(there)
-        if here and not same_dir(there, contents):
+        other = here and not same_dir(there, contents)
+        if other and not but_for_the_pins(there, contents):
             faults.append(f"{rel} is here with other contents")
         if faults:
             raise Refused("\n".join(faults))
@@ -543,12 +598,20 @@ def run(args):
             + (f", {len(session['rows_without_number'])} without a number and with a reason" if session["rows_without_number"] else ""))
     if left:
         say(f"left behind: {shown(left, 9)}")
+    if why:
+        say(f"note: the version pins of its plan are not noted, {why}; the check reads the ones this checkout had at the first record")
     if args.check:
         say(f"OK {what}; " + ("here already" if here else "not here yet") + "; nothing written (--check)")
         return 0
     if here and committed(ROOT, rel, contents):
         say(f"here and committed already, nothing changed: {what}")
         return 0
+    if other and pins:       # held before they were known
+        path = os.path.join(there, "SESSION.json")
+        with open(path + ".part", "wb") as fh:
+            fh.write(contents["SESSION.json"])
+        os.replace(path + ".part", path)
+        say(f"{rel}/SESSION.json names the version pins of the plan now")
     if not here:
         bring(there, contents)
         say(f"written: {rel} ({len(contents)} files)")
@@ -559,6 +622,9 @@ def run(args):
     on = nightly_still_on(ROOT, session["device"])
     if on:
         say(f"note: the weekly session {on[0]} measures the same lab phone and is still on (ddp_weekly in {os.path.dirname(SWITCH_REL)}/{on[1]}): both are paid for")
+    if rc == UNSEEN:
+        say(f"done: {what}; {NO_DROPS}, the next post whose check works looks into them too")
+        return UNSEEN
     if rc:
         say(f"HELD {what}: dashboard_post.py ended with {rc}; {rel} stays, and the same call posts it again")
         return 3

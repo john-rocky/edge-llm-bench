@@ -109,7 +109,8 @@ default `winpc`) and `<yours>` a name of yours for your build. The `powershell` 
 3. For the NPU row (the CPU and GPU rows skip this step), copy the OpenVINO runtime that build fetched to
    `<root>\engines\openvino`: `<OutputBase>\external\intel_openvino\openvino\runtime\bin\intel64\Release\*` and the
    non-debug DLLs of `...\runtime\3rdparty\tbb\bin`. The dispatch finds it on `PATH`, which the executor sets for that
-   row only.
+   row only. `openvino_dir` of the release's `windows/engine-pins.json` entry names the folder: the weekly lists leave out
+   the NPU row of a release whose entry names none, since another release's runtime is not the one its dispatch was built for.
 
 4. Put the model files in `<models>` on the host and check each against the sha256 the Hub lists for it (`lfs.oid` in
    the listing below); this step needs nothing from steps 1 to 3 and can run while the build does. The repos are not
@@ -207,14 +208,23 @@ size, pass count or build are a new invocation.
 ### 1,024 prompt tokens, 256 generated tokens
 
 `matrices/dashboard-windows-native-v1.cells` runs `native-benchmark-1024x256`, each engine's own benchmark with the token
-counts forced, by the phones' rules (`android/bench/run_cell.py` builds the command lines and reads the numbers). The
-command is the one above with this list and its model files. LiteRT-LM rows carry `regime=warm`: `--benchmark` runs two
-iterations in one process and the record holds the second one, with the first one in `conditions.warmupIteration`.
-llama.cpp rows run `llama-bench.exe` of the pinned asset, twice for each run: the prefill launch, then the decode launch
-on a 1,024-token context. The prefill launch carries `-r 1` and the decode launch `-r 2`: the record holds the last repetition
-of each, the one with a whole pass before it (`methodology/fairness-rules.md` same-pass-rule), and `conditions.launches` holds
-both launches. A record whose commands have no `-r` holds the mean of five, and the summary reads the repetition that counts
-from its log. All three runs of a row count. A llama.cpp label needs its `llama_bench_files` in `windows/engine-pins.json`.
+counts forced, by the phones' rules (`android/bench/run_cell.py` builds the command lines). The command is the one above with
+this list and its model files. LiteRT-LM rows carry `regime=warm`: `--benchmark` runs five iterations in one process, five
+passes. llama.cpp rows run `llama-bench.exe` of the pinned asset, twice for each run: the prefill launch, then the decode
+launch on a 1,024-token context, five repetitions each. `llama-bench` runs the whole prompt once untimed before its first
+prompt repetition, and one token before its first reply repetition, so prompt repetition n is pass n + 1 and reply
+repetition n is pass n.
+
+A run is one record, and its speeds are the middle one of passes 2 to 4, for the prompt, the reply and the first token each
+(`bench_common.launch_rows`); the mean that `llama-bench` prints is not used. The row is the median of its runs. The record
+keeps the passes in `conditions.launchPasses`: `pass`, the three speeds, the two token counts, `endReason`, `flags`.
+LiteRT-LM's are 1 to 5, llama.cpp's 2 to 5, and `samples_ts` in `conditions.launches` has all ten repetitions. The fifth pass
+is in no number; it shows whether a launch was still getting faster. A run with a flag keeps its passes and has no speed.
+The first run of a row builds the engine's or the driver's caches (`conditions.launchFirstEver`, `metrics.firstEver`) and
+counts in no number, except for llama.cpp on the CPU, which builds none: `runs=4` gives three that count. A llama.cpp record
+without `launchPasses` is an older one. With `-r` in its commands it holds the last repetition of each launch, the one with a
+whole pass before it (`methodology/fairness-rules.md` same-pass-rule); without, it holds the mean of five, and the summary
+reads the repetition that counts from its log. A llama.cpp label needs its `llama_bench_files` in `windows/engine-pins.json`.
 
 ### Several passes of a text task
 
@@ -274,6 +284,37 @@ executor copies the logs back after the job has removed it; the copy reads files
 marker past the job, wait until the file is absent, write `<label> <time>` into it yourself with a label of yours (not
 `windows-job`, which a job run with the default label takes for its own), rewrite it within every 120 min (a job takes
 an older one over), leave the two variables unset, and remove it at the end.
+
+**The weekly lists run without the machine that sent them.** `windows/run_week.ps1` runs on the host, decides whether it is
+free and quiet, sets and removes the marker file above, and runs each list with `run_job.ps1 -Undisturbed`;
+`scripts/windows_week.py` sends the folder and fetches it at the end (docs/dashboard-recurring-job-v1.md, section 22).
+With `-Undisturbed` a run is kept only when no SSH connection reached the host inside it, adb.exe and the network were idle
+during it (`conditions.otherWork`: a file on its way to a phone needs no connection to this host), free memory never fell below
+4 GiB (`conditions.freeMemoryGiB`, read twice a second), the other programs together used less than 4 cores on average
+(`conditions.othersInside`, from each process's own processor time, by class: Windows' own, the
+bench's tools, others; the names stay on the host in `others-at-work.log`), and Windows' search indexer was not at work right before or after it.
+A run after the first of its row that had to build its model's GPU caches does not count either (a run of the same model on the
+other GPU takes them away): it is made again, with the caches there. When that does not come about it stays, in no number, and the
+row keeps its other runs.
+None starts with less than 12 GiB free. Another run is made again, `-Repeats` times at most (default 2); the ones moved aside
+are in the log dir's `disturbed\`, and the kept run's record names them (`conditions.repeated`). A run waits for others' work
+as below. Windows' own work (the indexer, and for an NPU or Intel GPU row whatever uses the GPU and NPU engines) puts it
+off to the end of the list, where all such runs together wait `-WindowsWaitMinutes` (default 45). What still did not run
+is in `left-out.json` with the reason, and the job ends `OK`.
+
+A list of the 1,024 / 256 task alone runs with `-RepeatBesideOthers` as well: a run is also made again when other programs used
+half a core or more (a whole core for a GPU or NPU row) in the second before or after it, or 0.6 of a core on average inside it
+(two for a GPU or NPU row, where the driver's own work counts too), `-Repeats` times at most and only while the rest of the list still ends by `-StopAt`. When it is not made again, the run stays and counts, and its record says so:
+`conditions.othersBeside` has the cores before and after, both lines, and `notAgain` with the reason. The run it replaced is in
+`conditions.repeated` like every other one.
+
+In every weekly list a run on the processor starts 90 seconds at the earliest after a run of 15 seconds or more on a GPU
+(`-AfterLongGpuSeconds`): right behind one the processor keeps a lower clock for the better part of a minute. How many runs on
+the processor had a clock under 92 % of the highest one of their row all the same stands in the list's ledger line.
+
+A weekly record says what it measured: `model.sha256` is read from the file's bytes on the host before the lists start (a
+file with another sha256 is fetched again, or its rows are left out), and `metrics.harnessStamp` starts with
+`2026-12-windows-undisturbed-v1`, where the records of the lists started by hand say `2026-10-windows-cli-v1`.
 
 Before each run the job waits, at most 30 min (`-QuietWaitMinutes`), until the host is quiet: in each of three
 one-second windows in a row, the CPU time all processes used (each process's `TotalProcessorTime` read at the window's
@@ -414,10 +455,23 @@ job that took one every 5 s while a GPU row's engine ran (none for a run of abou
   other LiteRT-LM thread counts tried (1, 2, 3 and 6) was as much as 3 % faster for decode than its default of 4, and
   prefill was highest at 6, the largest count tried ([NOTES-v0.19.0.md](NOTES-v0.19.0.md), item 4, which also lists the
   counts above 6 and a process affinity on the P cores, measured only before the job set High QoS). Measure a count
-  before passing one.
+  before passing one: `cpu-threads=<N>` on a LiteRT-LM CPU row passes `--num_cpu_threads=<N>`, and its records are an arm
+  of their own (`litert-lm-cpu-threads<N>`).
+  The CPU rows of the 1,024 / 256 list name their counts, one for each engine and never for a model: `threads=<N>` on
+  LiteRT-LM (`--num_cpu_threads`), `threads=<reply> threads-prompt=<prompt>` on llama.cpp (`-t` of each `llama-bench` launch).
+  4 and 16 are what the engines take by themselves. The rows stay the engine's own cells; the record holds the count the engine's
+  log states (`conditions.threads`, for llama.cpp the reply's, and `threadsPrompt`), what the row asked for
+  (`conditions.threadsAsked`) and both in the end of `harnessStamp` (`+threads-4`, `+threads-16-16`: prompt, reply). For one weekly
+  run `logs/dashboard-job/<device>-cpu-threads.json` on the bench's host can say other counts, 1 to 16:
+  `{"schema":"windows-cpu-threads.v1","litert-lm":8,"llama.cpp":{"prompt":16,"reply":8}}`. An engine that is not in it keeps its
+  rows' counts; a file that is missing, empty or of another form changes nothing and the job's log says so; one that was used
+  moves into the folder of its run.
 - **YNNPACK.** `--enable_ynnpack=true` is refused by the tag's Windows build (`the YNNPACK accelerator is not registered
   or linked`), and `--define=litert_enable_ynnpack=true` does not build with MSVC: its dependency slinky stops at
-  `slinky/base/arithmetic.h` with `C2665` on `__builtin_add_overflow`.
+  `slinky/base/arithmetic.h` with `C2665` on `__builtin_add_overflow`. Google's own package for Windows has the library
+  (looked at: PyPI's litert-lm-api 0.21.0). In a trial it replied faster than our own build, with Qwen3 0.6B also when the library
+  was switched off. So a CPU row of a program built by `windows/build_litert_lm.ps1` has no order on the pages, whichever release it
+  is. The pages know Google's package by the checksums under `litert-lm-package` in `engine-pins.json`.
 - **NPU without a bundle.** `--backend=npu` on the file without compiled graphs does not reach the NPU: the tool logs
   `No compiler plugin found` and creates an XNNPACK delegate for CPU. The row's `file=` has to be the SoC's bundle.
 - **`gemma-4-E2B-it-gpu.litertlm`.** Its decoder section is `tf_lite_artisan_text_decoder`, which selects the engine

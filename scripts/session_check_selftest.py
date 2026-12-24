@@ -41,6 +41,7 @@ and says the same.
 """
 import csv
 import datetime
+import glob
 import hashlib
 import io
 import json
@@ -584,6 +585,55 @@ def check_mac_prefill(tmp):
         with patch.object(check, "earlier_prefill", return_value=("previous", 1000, "0.20.1")):
             check.check_cell_prefill(arm, [(os.path.join(tmp, "run.json"), rec)], now())
         ok(len(check.falls) == expected, f"{arm} on {rec['device']['systemName']}: only the separate Mac NPU runner records the fall")
+
+
+def check_gpu_kernels(tmp):
+    """gpu-kernels-builtin: llama.cpp's GPU cells, by the record's gpuKernelLibrary and the build's registry entry."""
+    print("--- the kernels of llama.cpp's GPU rows")
+    raw = os.path.join(tmp, "kernels", "results", "raw")
+    os.makedirs(raw)
+    pins = json.load(open(os.path.join(ROOT, "android", "engine-pins.json")))["llama.cpp"]
+    brings = {b: "libadreno-opencl-kernels.so" in (e.get("so_files") or {}) for b, e in pins.items()}
+    ok(brings["b13642-snapdragon"] and not brings["b13368-snapdragon"], "the registry: b13642's file for Snapdragon phones brings the library, b13368's does not")
+    new, old, own = "b13642-snapdragon", "b13368-snapdragon", "src-0123456789ab-snapdragon"
+    silent = "not known for 3 of 3 runs, the record does not say"
+    cases = {  # build, the GPU the record names, gpuKernelLibrary of the three runs, runtime -> a finding, words of the note
+        "loaded": (new, 840, ["loaded"] * 3, "llama.cpp-gpu", False, None),
+        "missing": (new, 840, ["not loaded"] * 3, "llama.cpp-gpu", True, None),
+        "one-run": (new, 850, ["loaded", "loaded", "not loaded"], "llama.cpp-gpu", True, None),
+        "no-gpu-named": (new, None, ["not loaded"] * 3, "llama.cpp-gpu", True, None),
+        "own-build": (own, 840, ["not loaded"] * 3, "llama.cpp-gpu", True, None),
+        "older-build": (old, 840, ["not loaded"] * 3, "llama.cpp-gpu", False, "b13368-snapdragon comes without Qualcomm's library (3 runs; llama.cpp has it from b13400 on)"),
+        "older-record": (new, 840, [None] * 3, "llama.cpp-gpu", False, silent),
+        "older-both": (old, 840, [None] * 3, "llama.cpp-gpu", False, silent),
+        "other-word": (new, 840, ["unknown"] * 3, "llama.cpp-gpu", False, silent),
+        "mixed": (new, 840, [None, "not loaded", "loaded"], "llama.cpp-gpu", True, "not known for 1 of 3 runs"),
+        # a run that a flag of its own leaves out is in no number, so it stops no sitting ("!": such a run)
+        "one-left-out": (new, 840, ["loaded", "loaded", "not loaded!"], "llama.cpp-gpu", False, "1 of 3 runs without Qualcomm's library, which count in no number"),
+        "all-left-out": (new, 840, ["not loaded!"] * 3, "llama.cpp-gpu", False, "3 of 3 runs without Qualcomm's library, which count in no number"),
+        "one-counts": (new, 840, ["not loaded!", "loaded", "not loaded"], "llama.cpp-gpu", True, "1 of 3 runs without Qualcomm's library"),
+        "other-gpu": (new, 830, ["not loaded"] * 3, "llama.cpp-gpu", False, None),
+        "npu": (new, 840, ["not loaded"] * 3, "llama.cpp-npu", False, None),
+    }
+    units = {}
+    for k, (build, gpu, values, runtime, *_) in cases.items():
+        recs = [ddp_record(i, runtime, build, model=f"fake/{k}") for i in range(3)]
+        for r, value in zip(recs, values):
+            r["conditions"].update({"engineBuild": build}, **({"backendRegistered": [f"ggml_opencl: device: 'QUALCOMM Adreno(TM) {gpu} (OpenCL 3.0)'"]} if gpu else {}),
+                                   **({"gpuKernelLibrary": value.rstrip("!")} if value else {}))
+            if value and value.endswith("!"):
+                r["conditions"]["protocolFlags"] = [*r["conditions"]["protocolFlags"], "backend-not-registered"]
+        units[k] = ddp_unit(raw, f"2099-08-01-dashboard-v1-s26-ddp-m1q-36-{k}-android", cells=[recs])
+    _, res, _ = run(list(units.values()))
+    for k, (*_, finds, words) in cases.items():
+        r = res[os.path.basename(units[k])]
+        found = [f for f in r["findings"] if f["rule"] == "gpu-kernels-builtin"]
+        notes = [n for n in r["notes"] if n.startswith("GPU kernels: ")]
+        ok(len(found) == finds and all(f["severity"] == "FAIL" for f in found) and len(notes) == bool(words) and all(words in n for n in notes),
+           f"{k}: {'a FAIL' if finds else 'no finding'}{', a note' if words else ''} ({[f['detail'] for f in found] + notes})")
+    ok(all("without" not in n for n in res[os.path.basename(units["older-both"])]["notes"]), "a record without the field is not known, also on a build without the library")
+    detail = next(f["detail"] for f in res[os.path.basename(units["one-run"])]["findings"] if f["rule"] == "gpu-kernels-builtin")
+    ok(detail.endswith(": 1 of 3 GPU runs on built-in x1 (gpuKernelLibrary: not loaded); only Qualcomm's library counts"), f"the finding has the words of LiteRT-LM's ({detail})")
 
 
 def check_gpu_gate(tmp):
@@ -1239,6 +1289,198 @@ def older_beside_cases(tmp, hist):
            f"{older} {'named beside the pin' if name else 'under the pinned row'}, its runs stamp {stamp}: {r['verdict']} ({sorted(rules(r))})")
 
 
+def check_fell_launches(tmp):
+    """2026-12-23: launches whose reply fell, on lab-unit sittings of their own temp results/raw; the history is
+    one earlier sitting with the file's short chats at 11.8 tok/s."""
+    print("--- launches whose reply fell")
+    raw = os.path.join(tmp, "fell", "results", "raw")
+    os.makedirs(raw)
+
+    def sitting(name, task, speeds, minutes, model="fake/fell", runtime="llama.cpp", engine=PINS["llama.cpp"], sha="c"):
+        recs = []
+        for i, v in enumerate(speeds):
+            r = ddp_record(i, runtime, engine, model=model, task=task, prompt=19 if task == "short-chat" else 1024)
+            r["timestamp"] = now(minutes + i)
+            r["model"].update(sha256=sha * 64, file="fell.gguf")
+            r["metrics"].update(decodeTokensPerSecond=v, firstEver=False)
+            recs.append(r)
+        return ddp_unit(raw, f"2099-09-0{name}-android", cells=[recs])
+
+    def rows_of(unit):
+        name, out = os.path.basename(unit), []
+        for f in sorted(os.listdir(os.path.join(unit, "app-path-android"))):
+            if f.endswith(".json"):
+                path = os.path.join(unit, "app-path-android", f)
+                with open(path) as fh:
+                    row = build_summary.device_row(path, json.load(fh), {}, campaign=f"results/raw/{name}")
+                out.append(dict(row, source=f"results/raw/{name}/app-path-android/{f}"))
+        return out
+
+    def fell_file(unit):
+        path = os.path.join(unit, "reply_fell.json")
+        return open(path, "rb").read() if os.path.exists(path) else None
+    long_text = "long-context-1024-gen256"
+    chats = sitting("1-dashboard-v1-chats", "short-chat", [11.8, 11.7, 11.9], -120)
+    later = sitting("4-dashboard-v1-later", "short-chat", [400.0, 400.0, 400.0], 120, model="fake/later")
+    et = sitting("1-dashboard-v1-et", "short-chat", [11.0, 11.1, 11.2], -120, model="fake/et", runtime="executorch-xnnpack")
+    npu = sitting("1-dashboard-v1-npu", "short-chat", [100.0, 101.0, 99.0], -120, model="fake/npu", runtime="litert-lm-cpu", engine="v0.21.0")
+    hist = os.path.join(tmp, "fell-history.csv")
+    with open(hist, "w", newline="") as fh:
+        rows = rows_of(chats) + rows_of(later) + rows_of(et) + rows_of(npu)
+        # as a summary from before the column: the content is read from the records
+        w = csv.DictWriter(fh, fieldnames=[k for k in rows[0] if k != "model_sha256"], extrasaction="ignore")
+        w.writeheader()
+        w.writerows(rows)
+    low = sitting("2-dashboard-v1-low", long_text, [0.5, 0.9, 0.7], 0)
+    one = sitting("2-dashboard-v1-one", long_text, [6.0, 0.5, 6.2], 0)
+    half = sitting("2-dashboard-v1-half", long_text, [6.0, 6.2, 6.1], 0)
+    old = sitting("2-dashboard-v1-old", "short-chat", [14.0, 15.0, 13.0], 0, model="fake/later")
+    slow = sitting("2-dashboard-v1-slow", long_text, [1.3, 1.3, 1.4], 0, model="fake/et", runtime="executorch-xnnpack")
+    # whole launches at a quarter of the earlier ones: another release, an older one run again, another content under the
+    # same file name; and one that did fall: the same release and content
+    quarter = lambda name, **k: sitting(f"2-dashboard-v1-{name}", "short-chat", [25.0, 25.1, 24.9], 0, model="fake/npu", runtime="litert-lm-cpu", **k)
+    unlike = [quarter("newer", engine="v0.22.0"), quarter("older", engine="v0.18.0"), quarter("content", engine="v0.21.0", sha="d")]
+    like = quarter("like", engine="v0.21.0")
+    units = [low, one, half, old, slow, *unlike, like]
+    _, res, _ = run(units, "--no-text-screen", history=hist)
+    fell = lambda unit: [x["percent"] for x in res[os.path.basename(unit)]["fell"]]
+    ok(fell(low) == [4, 8, 6] and not any(map(fell_file, units)),
+       f"--no-text-screen: the three launches are named, no file is written ({fell(low)})")
+    _, res, _ = run(units, history=hist)
+    r = res[os.path.basename(low)]
+    ok(fell(low) == [4, 8, 6] and fell(one) == [4] and not any(map(fell, (half, old, slow))),
+       f"all of a row fell, one of a row fell, half the short chat's speed is no fall, a later sitting is no reference, "
+       "another engine than llama.cpp is held to the same task only "
+       f"({[fell(u) for u in units]})")
+    ok(not any(map(fell, unlike)) and fell(like) == [25, 25, 25],
+       f"only the same engine version and file content is a reference ({[fell(u) for u in unlike + [like]]})")
+    ok(not any("fell" in f["rule"] for u in units for f in res[os.path.basename(u)]["findings"]),
+       "a fall is no finding: it holds no sitting")
+    notes = [n for n in r["notes"] if n.startswith("reply fell: ")]
+    ok(len(notes) == 3 and "0.5 tok/s, 4 % of" in notes[0] and "in another task; the run counts, marked" in notes[0]
+       and "measure it again on a cool phone" in notes[0],
+       f"each launch has its note, with the percentage and the ask for another launch ({notes[:1]})")
+    flags = [[x for x in build_summary.run_flags.row_flags(row) if x.startswith("reply-fell")] for row in rows_of(low) + rows_of(one)]
+    ok(flags == [["reply-fell-4"], ["reply-fell-8"], ["reply-fell-6"], [], ["reply-fell-4"], []],
+       f"the summary marks exactly the fallen launches ({flags})")
+    ok(not any(build_summary.run_flags.left_out(row) for u in units for row in rows_of(u)),
+       "and leaves none of them out: every run stays in its number")
+    before = [fell_file(u) for u in units]
+    _, res, _ = run(units, history=hist)
+    ok(before == [fell_file(u) for u in units] and fell(low) == [4, 8, 6], "a second run says the same and rewrites nothing")
+    for f in os.listdir(os.path.join(one, "app-path-android")):
+        path = os.path.join(one, "app-path-android", f)
+        if f.endswith(".json"):
+            with open(path) as fh:
+                rec = json.load(fh)
+            rec["metrics"]["decodeTokensPerSecond"] = 6.1
+            with open(path, "w") as fh:
+                json.dump(rec, fh)
+    run([one], history=hist)
+    ok(fell_file(one) is None and fell_file(low), "no launch of a dir fell any more: its file goes")
+
+
+def named_build_cases(tmp, raw, hist):
+    """A phone's list whose rows name the build they run (engine-build= without beside=), next to rows that run the pin."""
+    print("--- engine-stamp: a row that names its build answers for that build, the others for the pin")
+    registry = committed("android/engine-pins.json")
+    flat = PINS["llama.cpp"]
+    # the pinned release's other file, whose name begins as the pin's does, or any other that the registry has
+    own = f"{flat}-snapdragon" if f"{flat}-snapdragon" in registry["llama.cpp"] else "b13642-snapdragon"
+    renamed, stamped = next((label, entry["engine_version"]) for label, entry in registry["litert-lm"].items()
+                            if isinstance(entry, dict) and entry.get("engine_version", label).startswith("main@"))
+    old = min((label for label in registry["litert-lm"] if release(label)), key=release)
+    long, small, large = "native-benchmark-1024x256", "fake/Small-GGUF", "fake/Large-GGUF"
+    anchor = f"android llama.cpp {small} short-chat anchor=1 runs=3 file=small.gguf\n"
+    row = f"android llama.cpp {large} {long} file=large.gguf"
+    lite = f"android litert-lm fake/Lite {long} backend=cpu context-tokens=2048 file=lite.litertlm"
+
+    def runs(arm, model, task, *stamps, named=None):
+        """Three runs of a row; named: the build it was launched on, as the runner notes it."""
+        out = []
+        for i, stamp in enumerate(stamps * 3 if len(stamps) == 1 else stamps):
+            rec = ddp_record(i, arm, stamp, model, task, 19 if task == "short-chat" else 1024)
+            rec["conditions"].update({"contextTokens": 2048} if arm.startswith("litert-lm") else {}, **({"engineBuild": named} if named else {}))
+            if task != "short-chat":
+                rec["metrics"]["generatedTokenCount"] = rec["parameters"]["maxTokens"] = 256
+            out.append(rec)
+        return out
+
+    first = runs("llama.cpp", small, "short-chat", flat)
+    build, other = f" engine-build={own}\n", "android llama.cpp fake/Other-GGUF " + long + f" engine-build={own} file=other.gguf\n"
+    measured = runs("llama.cpp", large, long, own, named=own)
+    gpu = f"android llama.cpp {large} {long} backend=gpu engine-build={{}} file=large.gguf\n"
+    # engine-log compares the run's folder with its stamp too, by the release alone: two files of one release look the same to it
+    two, log = "one session, 2 engine stamps", {"engine-log": ""}
+    by_folder = {} if own.startswith(flat) else log
+    # what, the list, the runs of its rows, {rule: words of its finding}, how many records the finding names (None = the whole sitting)
+    cases = (("the pin's anchor beside two rows on a named build", anchor + row + build + other,
+              [first, measured, runs("llama.cpp", "fake/Other-GGUF", long, own, named=own)], {}, None),
+             ("one run of such a row on the pin", anchor + row + build, [first, runs("llama.cpp", large, long, own, flat, own, named=own)],
+              {"engine-stamp": f"engine-build={own}: stamps {own} x2, {flat} x1", **by_folder}, 1),
+             ("all its runs on the pin", anchor + row + build, [first, runs("llama.cpp", large, long, flat, named=own)],
+              {"engine-stamp": f"that build's records stamp {own}", **by_folder}, 3),
+             ("two stamps where no row names a build", anchor + row + "\n", [first, measured], {"engine-stamp": two}, None),
+             ("a row on the named build, the anchor on another one", anchor + row + build, [runs("llama.cpp", small, "short-chat", "b1"), measured],
+              {"engine-stamp": f"stamps b1 x3; registry {flat}"}, None),
+             ("a build that the registry does not have", anchor + row + " engine-build=b1-snapdragon\n",
+              [first, runs("llama.cpp", large, long, "b1-snapdragon", named="b1-snapdragon")], {"engine-stamp": two}, None),
+             ("a build whose entry gives its records another name", lite + f" engine-build={renamed}\n",
+              [runs("litert-lm-cpu", "fake/Lite", long, stamped, named=renamed)], {}, None),
+             ("the same, but the records stamp the pin", lite + f" engine-build={renamed}\n",
+              [runs("litert-lm-cpu", "fake/Lite", long, PINS["litert-lm"], named=renamed)], {"engine-stamp": f"records stamp {stamped}", **log}, 3),
+             ("an older release by its name is still no number of the page", lite + f" engine-build={old}\n",
+              [runs("litert-lm-cpu", "fake/Lite", long, old, named=old)], {"pin-drift": f"stamps {old} x3"}, None),
+             ("two files of one model, one of them on a named build", row + "\n" + row.replace("large.gguf", "large-2.gguf") + build,
+              [runs("llama.cpp", large, long, flat) + measured], {}, None),
+             ("the same, and a run on the named build stamps the pin", row + "\n" + row.replace("large.gguf", "large-2.gguf") + build,
+              [runs("llama.cpp", large, long, flat) + runs("llama.cpp", large, long, own, own, flat, named=own)],
+              {"engine-stamp": f"engine-build={own}: stamps {own} x2, {flat} x1", **by_folder}, 1),
+             ("runs of the pin's row on the build of the release beside it", f"{row}\n{row} beside=b13642 engine-build=b13642-snapdragon\n",
+              [runs("llama.cpp", large, long, flat) + runs("llama.cpp", large, long, "b13642-snapdragon", named="b13642-snapdragon")],
+              {"engine-stamp": two}, None),
+             ("the GPU's own arm with two builds", gpu.format(own) + gpu.format("b11469-snapdragon").replace("large.gguf", "large-2.gguf"),
+              [runs("llama.cpp-gpu", large, long, own, named=own) + runs("llama.cpp-gpu", large, long, "b11469-snapdragon", named="b11469-snapdragon")],
+              {"engine-stamp": two}, None))
+    units = []
+    for n, (_, rows, cells, _, _) in enumerate(cases):
+        units.append(ddp_unit(raw, f"2099-07-{n + 1:02d}-dashboard-v1-s26-named-android", cells=cells))
+        path = os.path.join(tmp, f"named-{n}.cells")
+        with open(path, "w") as fh:
+            fh.write(rows)
+        session = os.path.join(units[-1], "SESSION.json")
+        with open(session) as fh:
+            doc = json.load(fh)
+        with open(session, "w") as fh:
+            json.dump(dict(doc, cells=path), fh)
+    rc, res, out = run(units, history=hist)
+    for unit, (what, _, _, expected, named) in zip(units, cases):
+        r = res[os.path.basename(unit)]
+        found = {f["rule"]: f for f in r["findings"]}
+        ok(clean(r, expected, pin=True) and set(found) == set(expected) and all(words in found[rule]["detail"] for rule, words in expected.items())
+           and all((len(f.get("records") or ()) or None) == named for rule, f in found.items() if rule in PIN_RULES),
+           f"{what}: {r['verdict']} ({[f['detail'] for rule, f in found.items() if rule in PIN_RULES] or 'no pin rule'}; {sorted(found)})")
+
+    # a release beside the pin names its build too: its captures are its row's, and without that row they are no runs of the row that names a build
+    newer = "b13642"
+    theirs = runs("llama.cpp", large, long, newer, named=f"{newer}-snapdragon")
+    for day, line, expected in ((20, f"{row} beside={newer} engine-build={newer}-snapdragon\n", None), (21, "", two)):
+        unit = ddp_unit(raw, f"2099-07-{day}-dashboard-v1-s26-named-android", cells=[first, measured, theirs])
+        app, path = os.path.join(unit, "app-path-android"), os.path.join(tmp, f"named-{day}.cells")
+        for i in (7, 8, 9):
+            os.rename(os.path.join(app, f"run{i}.json"), os.path.join(app, f"llama.cpp_{large.replace('/', '_')}_{long}__beside{newer}_run{i}.json"))
+        with open(path, "w") as fh:
+            fh.write(anchor + row + build + line)
+        with open(os.path.join(unit, "SESSION.json")) as fh:
+            doc = json.load(fh)
+        with open(os.path.join(unit, "SESSION.json"), "w") as fh:
+            json.dump(dict(doc, cells=path), fh)
+        rc, res, out = run([unit], history=hist)
+        said = [f["detail"] for f in res[os.path.basename(unit)]["findings"] if f["rule"] == "engine-stamp"]
+        ok(len(said) == bool(expected) and all(expected in d for d in said),
+           f"a release beside the pin, {'with its row' if line else 'which no row asked for'}: {said or 'no engine-stamp'}")
+
+
 def beside_stamp_cases(tmp, raw, hist):
     print("--- engine-stamp: a beside release has its own slot, identified by the capture")
     et_pin = LOCK["arms"]["executorch"]["tag"]
@@ -1430,21 +1672,23 @@ def moved_cases(tmp, raw):
             ("hot, then cool and faster", "ios", hot, cool, False), ("cool, then hot and slower", "ios", cool, hot, True),
             ("cool both times, faster", "ios", slow, cool, True), ("hot, then cool and slower still", "ios", hot, [(v / 2, a, b) for v, a, b in slow], True),
             ("hot, then cool and faster than any pass of the hot launch", "ios", hot, [(v * 2, a, b) for v, a, b in cool], True),
-            ("a Mac, hot, then cool and faster", "mac", hot, cool, True))):
-        def records(passes):
+            ("a Mac, hot, then cool and faster", "mac", hot, cool, True), ("a Mac, faster with another number of threads", "mac", slow, cool, None))):
+        def records(passes, threads):
             made = cell("llama.cpp", LLAMA_MODEL, LLAMA)
             for r, (speed, first, last) in zip(made, passes):
                 r["metrics"].update(decodeTokensPerSecond=speed, initialThermalState=first, finalThermalState=last)
                 r["device"] = dict(IOS_DEVICE) if end == "ios" else r["device"]
+                if held is None:        # measured in another way: neither held nor marked
+                    r.setdefault("conditions", {})["cpuThreads"] = threads
             return made
         day, name = f"2099-03-{i + 10}", f"dashboard-v1-{'iphone18pro' if end == 'ios' else 'm4max'}"
         a = (ios_anchor if end == "ios" else anchor_dir)(raw, f"{day}-{name}-anchor-{end}")
         d = campaign(raw, f"{day}-{name}-{end}")
         session(d, "payload", os.path.basename(a))
-        write_jsonl(d, "llama_cpp.jsonl", records(after))
+        write_jsonl(d, "llama_cpp.jsonl", records(after, 8))
         # the sitting before it, as the summary has it
         old = [build_summary.device_row(os.path.join(d, "a.jsonl"), dict(r, timestamp=re.sub(r"^\d{4}", "2025", r["timestamp"])), {},
-                                        campaign=f"results/raw/2025-03-01-{name}-{end}") for r in records(before)]
+                                        campaign=f"results/raw/2025-03-01-{name}-{end}") for r in records(before, 4)]
         history = os.path.join(tmp, f"moved-{i}.csv")
         with open(history, "w", newline="") as fh:
             table = csv.DictWriter(fh, list(old[0]))
@@ -1453,8 +1697,192 @@ def moved_cases(tmp, raw):
         rc, res, out = run([a, d], history=history)
         r = res[os.path.basename(d)]
         marks = [m["detail"] for m in r["marks"] if m["rule"] == "cell-moved"]
-        ok(("cell-moved" in rules(r)) == held and bool(marks) != held and all("where the phone was hot" in m for m in marks),
-           f"{what}: {'held' if held else 'marked'} ({sorted(rules(r))}; {marks})")
+        ok(("cell-moved" in rules(r)) == bool(held) and bool(marks) == (held is False) and all("where the phone was hot" in m for m in marks),
+           f"{what}: {'held' if held else 'marked' if held is False else 'passed'} ({sorted(rules(r))}; {marks})")
+        if marks:
+            said = subprocess.run([sys.executable, CHECK, d, "--history", history, "--user", "testuser", "--allow-list", os.devnull],
+                                  capture_output=True, text=True).stdout
+            ok(said.count("mark cell-moved: ") == len(marks), f"the console names it too: {[ln.strip() for ln in said.splitlines() if 'mark ' in ln]}")
+
+
+def phone_moved_cases(tmp):
+    import build_summary
+    print("--- a phone's row that moved further than it does by itself: a mark for every engine, never a hold")
+    raw = os.path.join(tmp, "phone-moved", "results", "raw")
+    os.makedirs(raw)
+    long = "long-context-1024-gen256"
+
+    def unit(name, speeds, minutes=0, task="short-chat", runtime="llama.cpp", two_pass=False, sha="a" * 64, prompt=1000, **conditions):
+        made = marked(gate_unit(raw, name, "fake/" + name.split("-")[6], [prompt] * 4, minutes=minutes, runtime=runtime, engine="b1", accel="log-dynamic",
+                                sha=sha, two_pass=two_pass), {}, phone=True, **conditions)
+        folder = os.path.join(made, "app-path-android")
+        for f, speed in zip(sorted(f for f in os.listdir(folder) if f.endswith(".json")), (99.0, *speeds)):
+            with open(os.path.join(folder, f)) as fh:
+                rec = json.load(fh)
+            rec["task"] = task
+            rec["metrics"].update(decodeTokensPerSecond=speed, **(dict(promptTokenCount=1355, generatedTokenCount=256) if task == long else {}))
+            rec["conditions"]["protocolFlags"] = []
+            with open(os.path.join(folder, f), "w") as fh:
+                json.dump(rec, fh)
+        return made
+
+    usual, fallen = (71.0, 71.5, 72.0), (42.0, 43.0, 44.0)
+    cases = (("fell by 40 %", usual, fallen, {}, {}, ["reply speed 43.0, 0.60 times the 71.5"]),
+             ("rose by 40 %", usual, (99.0, 100.0, 101.0), {}, {}, ["reply speed 100.0, 1.40 times the 71.5"]),
+             ("rose by 12 %, more than the row does by itself, but less than 1.25 times", usual, (79.0, 80.0, 81.0), {}, {}, []),
+             ("fell by 18 %, so too", usual, (58.0, 58.5, 59.0), {}, {}, []),
+             ("fell by 22 %", usual, (55.0, 55.5, 56.0), {}, {}, ["reply speed 55.5, 0.78 times the 71.5"]),
+             ("fell by 3 %, inside what the row does by itself", usual, (69.0, 69.2, 69.5), {}, {}, []),
+             ("a run of the old sitting among the new ones", (42.5, 71.5, 72.0), fallen, {}, {}, []),
+             ("two runs", usual, fallen[:2], {}, {}, []),
+             ("another file of the same name", usual, fallen, {}, dict(sha="b" * 64), None),
+             ("a second pass against a first one", usual, fallen, {}, dict(two_pass=True), None),
+             ("another number of threads", usual, fallen, dict(cpuThreads=4), dict(cpuThreads=8), None),
+             ("another engine, its prompt speed too", usual, fallen, dict(runtime="executorch-xnnpack", task=long, prompt=1000),
+              dict(runtime="executorch-xnnpack", task=long, prompt=100), ["reply speed 43.0", "prompt speed 100.0, 0.10 times the 1000.0"]),
+             ("the 1K text, where this engine moves by two thirds by itself, fell by a quarter", usual, (53.0, 54.0, 55.0), dict(task=long), dict(task=long), []),
+             ("the same, by 40 %", usual, fallen, dict(task=long), dict(task=long), ["reply speed 43.0, 0.60 times the 71.5"]),
+             ("stored records that are none", usual, fallen, {}, {}, None))
+    old, new = [], []
+    for n, (_, before, after, then, now_, _) in enumerate(cases):
+        old.append(unit(f"2099-08-02-dashboard-v1-s26-m{n}-android", before, minutes=-120, **then))
+        new.append(unit(f"2099-08-03-dashboard-v1-s26-m{n}-android", after if len(after) == 3 else (*after, 0), **now_))
+    history = os.path.join(tmp, "phone-moved.csv")
+    rows = [dict(build_summary.device_row(path, json.load(open(path)), {}, campaign=f"results/raw/{os.path.basename(d)}"),
+                 source=f"results/raw/{os.path.relpath(path, raw)}")
+            for d in old for path in sorted(glob.glob(os.path.join(d, "app-path-android", "*.json")))]
+    with open(history, "w", newline="") as fh:
+        table = csv.DictWriter(fh, list(rows[0]))
+        table.writeheader()
+        table.writerows(rows)
+    for path, broken in zip(sorted(glob.glob(os.path.join(old[-1], "app-path-android", "*.json"))), ("[]", "null", '{"conditions": "none"}', '{"conditions": {"launches": [null]}}')):
+        with open(path, "w") as fh:
+            fh.write(broken)
+    rc, res, out = run(new, history=history)
+    for d, (what, _, _, _, _, expected) in zip(new, cases):
+        r = res[os.path.basename(d)]
+        marks = [m["detail"] for m in r["marks"] if m["rule"] == "cell-moved"]
+        said = any(n.startswith("cell-moved: ") and "not compared" in n for n in r["notes"])
+        ok("cell-moved" not in rules(r) and len(marks) == len(expected or []) and all(e in m for e, m in zip(expected or [], marks)) and said == (expected is None),
+           f"{what}: {marks or [n for n in r['notes'] if n.startswith('cell-moved: ')] or 'no mark'}")
+        ok(all(("is named in any case" in m) == ("by up to 67 %" in m or "by up to 54 %" in m) for m in marks), f"{what}: the line of a third is said where it is the one")
+
+
+def pins_taken_cases(tmp, hist):
+    """A sitting of a checkout whose version pins moved between its evening step and its first record."""
+    print("--- the pins a sitting began with (SESSION.json \"pins\"): a pin that moved after them does not judge it")
+    if LITERT_MAC != NEWEST:
+        print(f"  skip  the Mac's LiteRT-LM pin {LITERT_MAC} is not the newest release {NEWEST}")
+        return
+    top = os.path.join(tmp, "pins-checkout")
+    raw = os.path.join(top, "results", "raw")
+    os.makedirs(raw)
+    at = lambda hours: (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=hours)).isoformat(timespec="seconds")     # noqa: E731
+
+    def git(*args, when=0):
+        env = dict({k: v for k, v in os.environ.items() if not k.startswith("GIT_")}, GIT_COMMITTER_DATE=at(when), GIT_AUTHOR_DATE=at(when))
+        return subprocess.run(["git", "-C", top, "-c", "user.name=t", "-c", "user.email=t@localhost", *args], check=True,
+                              capture_output=True, text=True, env=env).stdout.strip()
+
+    def pinned(tag, when, branch=None):
+        for rel in ("android/engine-pins.json", "environment.lock.json"):
+            os.makedirs(os.path.dirname(os.path.join(top, rel)), exist_ok=True)
+            with open(os.path.join(ROOT, rel)) as src, open(os.path.join(top, rel), "w") as out:
+                out.write(re.sub(rf'"{re.escape(NEWEST)}"', f'"{tag}"', src.read()))
+        git("add", "android", "environment.lock.json")
+        git("commit", "-q", "-m", f"pins {tag}", when=when)
+        return git("rev-parse", "HEAD")
+    git("init", "-q", "-b", "main")
+    old = pinned(NEWEST, -48)
+    git("checkout", "-q", "-b", "elsewhere")
+    pinned("v98.0.0", -47)
+    foreign = pinned(NEWEST, -46)
+    git("checkout", "-q", "main")
+    pinned("v99.0.0", -4)
+    evening = {"commit": old, "on_main_at": at(-6)}
+    for n, (what, pins, good) in enumerate((
+            ("the evening step's", evening, True), ("none noted", None, False),
+            ("of a commit this branch never had", dict(evening, commit=foreign), False),
+            ("taken three days before", dict(evening, on_main_at=at(-72)), False),
+            ("taken after its first record", dict(evening, on_main_at=at(1)), False), ("not a time", dict(evening, on_main_at="?"), False))):
+        d = payload_dir(raw, f"2099-07-0{n + 1}-dashboard-v1-m4max-mac", "none", records=cell("litert-lm", "litert-community/Qwen3-1.7B", NEWEST),
+                        **({"pins": pins} if pins else {}))
+        _, res, out = run([d], history=hist)
+        found = rules(res[os.path.basename(d)]) & {"engine-stamp", "pin-drift"}
+        ok(found == (set() if good else {"engine-stamp", "pin-drift"}), f"pins {what}: {sorted(found) or 'no pin rule'}")
+
+
+def pair_cases(tmp, raw, hist):
+    print("--- beside-pair: a new release's half of a two-program pair, and nothing of it in the pinned cell")
+    new, model = "b999999", LLAMA_MODEL
+    cells = os.path.join(tmp, "pair.cells")
+    row = f"mac llama.cpp {model} short-chat"
+    with open(cells, "w") as fh:
+        fh.write(f"{row}\n{row} beside={new}\n")
+    pinned = cell("llama.cpp", model, LLAMA)
+    name = jsonl_of(pinned)[:-len(".jsonl")] + f"_beside{new}.jsonl"
+    a = anchor_dir(raw, "2099-01-11-dashboard-v1-m4max-anchor-mac")
+    p = payload_dir(raw, "2099-01-11-dashboard-v1-m4max-mac", os.path.basename(a), records=pinned, cells=cells)
+
+    def judge(records, entry=None, **over):
+        """The payload with this capture of the new release and this pair in its list."""
+        write_jsonl(p, name, records)
+        pair = {"runtime": "llama.cpp", "model": model, "task": "short-chat", "tag": new, "pinned": LLAMA, "counts": True,
+                "capture": name, "changePct": {"decode": 3.0}, "launches": [
+                    {"side": "old", "ids": [r["id"] for r in pinned]}, {"side": "new", "ids": [r["id"] for r in records]}], **over}
+        with open(os.path.join(p, "beside_pairs.json"), "w") as fh:
+            json.dump({"schema": 1, "pairs": [pair] if entry is None else entry}, fh)
+        rc, res, _ = run([a, p], history=hist)
+        r = res[os.path.basename(p)]
+        return r["verdict"], rules(r), " | ".join(f["detail"] for f in r["findings"]), " | ".join(r["notes"])
+
+    twin = lambda **kw: cell("llama.cpp", model, new, **kw)
+    verdict, found, _, notes = judge(twin())
+    ok((verdict, found) == ("PASS", set()) and f"{LLAMA} -> {new}, decode +3.0 %" in notes,
+       f"a pair that counts passes, one arm with two releases in one session: {verdict} ({sorted(found)})")
+    # a pair with three launches a side: every launch of the new release is in its capture, and the pair names them all
+    three = [twin(), twin(), twin()]
+    launches = [{"side": side, "ids": [r["id"] for r in rows]} for side, rows in (
+        ("old", pinned), ("new", three[0]), ("new", three[1]), ("old", []), ("old", []), ("new", three[2]))]
+    whole = [r for rows in three for r in rows]
+    verdict, found, _, notes = judge(whole, launches=launches)
+    ok((verdict, found) == ("PASS", set()) and f"{LLAMA} -> {new}, decode +3.0 %" in notes,
+       f"a pair with three launches a side passes too: {verdict} ({sorted(found)})")
+    verdict, found, detail, _ = judge(whole[:-1], launches=launches)
+    ok((verdict, found) == ("HOLD", {"beside-pair"}) and "not the ones the pair was judged on" in detail,
+       f"a capture that misses a run of the third launch: {verdict} ({sorted(found)})")
+    for what, records, over, words in (
+            ("no pair for the capture", twin(), {"entry": []}, "no pair that counts for it"),
+            ("a refused pair", twin(), {"counts": False}, "no pair that counts for it"),
+            ("the pinned release in the new one's capture", cell("llama.cpp", model, LLAMA), {}, f"stamp {LLAMA}, the pair {new}"),
+            ("other records than the pair's", twin(), {"launches": []}, "not the ones the pair was judged on")):
+        verdict, found, detail, _ = judge(records, **over)
+        ok((verdict, found) == ("HOLD", {"beside-pair"}) and words in detail, f"{what}: {verdict} ({sorted(found)})")
+    odd = twin()
+    odd[0].setdefault("conditions", {})["protocolFlags"] = ["never-heard-of"]
+    verdict, found, _, notes = judge(odd)
+    ok((verdict, found) == ("PASS", set()) and "'never-heard-of' is not in TABLE" in notes,
+       f"a flag of the new release that no reader knows: {verdict} ({sorted(found)}), a note")
+    # what the new release answers holds nothing: the text screen names its runs, and the pinned ones pass as they are
+    loop = twin()
+    for r in loop:
+        r["outputSample"] = "It answers on the phone itself and keeps your data private. " * 8
+    verdict, found, _, notes = judge(loop)
+    screen = (screen_of(p) or {"cells": {}})["cells"]
+    runs = {i: rule for c in screen.values() for i, rule in c["run_rules"].items()}
+    ok((verdict, found) == ("PASS", set()) and all("reply-loop" in runs.get(r["id"], []) for r in loop)
+       and all(runs.get(r["id"]) == [] for r in pinned), f"a new release that loops: {verdict} ({sorted(found)}), its runs fail the text screen")
+    long = twin()
+    for r in long:
+        r["parameters"], r["metrics"]["generatedTokenCount"] = {"maxTokens": 128}, 200
+    verdict, found, _, notes = judge(long)
+    ok((verdict, found) == ("PASS", set()) and "beside the pinned release: gen-budget: " in notes,
+       f"a new release that answers past the budget: {verdict} ({sorted(found)}), a note")
+    with open(cells, "w") as fh:
+        fh.write(f"{row}\n")
+    verdict, found, detail, _ = judge(twin())
+    ok((verdict, found) == ("HOLD", {"beside-pair"}) and "no beside row of the cells file claims it" in detail,
+       f"a capture no line asked for: {verdict} ({sorted(found)})")
 
 
 def main():
@@ -1538,11 +1966,15 @@ def main():
     ok(res[os.path.basename(p)]["samples"] and "on-device" in res[os.path.basename(p)]["samples"][0]["text"].lower(),
        "a sample per cell is listed for a person to read")
 
+    named_build_cases(tmp, raw, hist)
     beside_stamp_cases(tmp, raw, hist)
     asked_cells_cases(tmp, raw, hist)
     another_bundle_cases(tmp, raw, hist)
     two_tries_cases(tmp, raw, hist)
     moved_cases(tmp, raw)
+    phone_moved_cases(tmp)
+    pins_taken_cases(tmp, hist)
+    pair_cases(tmp, raw, hist)
 
     print("--- HOLD: one rule each")
     holds = {
@@ -1575,7 +2007,10 @@ def main():
                  "GATE_FAIL llama.cpp unsloth/Qwen3-4B-GGUF short-chat first='LEVEL 34' "
                  "retry='HOT light' (retry kept; ⚠ downstream)\n")
     with open(os.path.join(pp, "session_provenance.txt"), "w") as fh:
-        fh.write("cwd /Users/testuser/code/edge-llm-bench\n")
+        fh.write("cwd /Users/testuser/code/edge-llm-bench\n"
+                 "gate retry llama.cpp unsloth/Qwen3-1.7B-GGUF short-chat verdict=SPREAD 6.4 (block re-run, not interleaved)\n"
+                 "no gate retry llama.cpp unsloth/Qwen3-4B-GGUF short-chat verdict=LEVEL 42 (below half of its last night; the re-runs are off "
+                 "for this list: its records stay as they were measured)\n")
     rc, res, out = run([aa, pp], history=hist)
     r = res[os.path.basename(pp)]
     ok({"failures", "flagged", "user-name"} <= rules(r) and r["verdict"] == "HOLD"
@@ -1583,8 +2018,42 @@ def main():
        f"a FAILURES line, a LEVEL retry and the account name in a path: HOLD ({sorted(rules(r))})")
     ok(any("SPREAD" in n for n in r["notes"]) and sum(f["rule"] == "flagged" for f in r["findings"]) == 1,
        "a SPREAD retry is a note (renders ⚠), the LEVEL retry the one flagged finding")
+    ok([n for n in r["notes"] if n.startswith("gate: ")] == [
+        "gate: llama.cpp unsloth/Qwen3-4B-GGUF short-chat verdict=LEVEL 42 (below half of its last night; the re-runs are off for this list: "
+        "its records stay as they were measured)"], "a row the gate found slow and left as it is, its re-runs being off: a note, no finding")
     ok(sum("first='LEVEL 34'" in n for n in r["notes"]) == 2,
        "a slow first capture whose second one is back at its speed, uneven or warm, is a note")
+
+    print("--- a reply that repeats itself: its number stands, so the gate's line is a note; broken characters have none: HOLD")
+    one_line = "On-device AI keeps your data private on the phone, and it works offline without the cloud. " * 10
+    line = f"GATE_FAIL llama.cpp {LLAMA_MODEL} short-chat verdict='DEGENERATE 4' (the reply repeats itself — not retried, a re-run repeats it too)"
+    image = "vl-describe-catcouch-gen64"       # the tables do not ask its replies for a loop, so nothing would stand beside the number
+    for day, reply, said, holds in (("25", one_line, line, False), ("26", "handling" * 30, line, True),
+                                    ("30", one_line, line.replace("short-chat", image), True),
+                                    ("27", one_line, line.replace(LLAMA_MODEL, "fake/none"), True),
+                                    ("28", one_line, line.replace("DEGENERATE 4", "LEVEL 20"), True)):
+        before = anchor_dir(raw, f"2099-03-{day}-dashboard-v1-m4max-anchor-mac")
+        looped = payload_dir(raw, f"2099-03-{day}-dashboard-v1-m4max-mac", os.path.basename(before),
+                             records=cell("llama.cpp", LLAMA_MODEL, LLAMA, sample=reply, task=said.split()[3]))
+        with open(os.path.join(looped, "FLAGGED.txt"), "w") as fh:
+            fh.write(said + "\n")
+        got = run([before, looped], history=hist)[1][os.path.basename(looped)]
+        note = any(n.startswith("FLAGGED (the reply repeats itself; the number stands with that beside it, in no order)") for n in got["notes"])
+        ok(("flagged" in rules(got), got["verdict"], note) == (holds, "HOLD" if holds else "PASS", not holds),
+           f"{said.split(chr(39))[1]} on {' '.join(said.split()[2:4])}, reply {reply[:9]!r}: {'HOLD' if holds else 'a note'} ({sorted(rules(got))}, {got['verdict']})")
+
+    print("--- records that keep the first 200 characters of a reply: one note a sitting, with each cell and its runs")
+    begun = ("A phone that runs the model itself answers without a network, keeps photographs and messages at home, and costs nothing "
+             "for each question. Larger models still need a data centre, because they read far more text.")[:200]
+    before = anchor_dir(raw, "2099-03-29-dashboard-v1-m4max-anchor-mac")
+    looped = payload_dir(raw, "2099-03-29-dashboard-v1-m4max-mac", os.path.basename(before),
+                         records=cell("llama.cpp", LLAMA_MODEL, LLAMA, sample=begun))
+    kept = [mac_record("llama.cpp", LLAMA_MODEL, LLAMA, task=TASK_1K, sample=begun, prompt=1123, cold=i == 0, minutes=i) for i in range(4)]
+    write_jsonl(looped, jsonl_of(kept), kept)
+    got = run([before, looped], history=hist)[1][os.path.basename(looped)]
+    cut = [n for n in got["notes"] if "reply-not-kept-whole" in n]
+    ok(len(cut) == 1 and cut[0].startswith("replies: reply-not-kept-whole, counted: ") and cut[0].count(" 4 of 4 runs") == 2,
+       f"two cells whose replies are cut: one note ({cut})")
 
     print("--- partial: the cells whose gate re-run release_by deferred are a note, any other missing cell a HOLD")
     dfr = [{"cell": "llama.cpp m/x short-chat", "verdict": "COLLAPSE 34", "row": "android llama.cpp m/x short-chat"}]
@@ -1911,6 +2380,45 @@ def main():
        and any(n.startswith("replies: reply-repeats-itself") and n.endswith(" 2 of 3 runs") for n in r["notes"]),
        f"two loops and a lost prompt in one cell: HOLD for the lost prompt alone, the loops a note ({r['verdict']}, {found})")
 
+    print("--- a machine of its own: no anchor phase, and a row it left out is named")
+    left = {"cell": "llama-cpu_fake_other_short-chat", "verdict": "2 SSH connections inside it", "row": "windows x"}
+    for day, tag, over, verdict, why in (
+            (3, "whole", {}, "PASS", "every row there"),
+            (4, "left", {"cells_expected": 2, "gate_deferred": [left]}, "PASS", "a row left out with its reason"),
+            (5, "short", {"cells_expected": 2}, "HOLD", "a row missing with no word on it")):
+        own = campaign(raw, f"2099-07-0{day}-dashboard-v1-pc-{tag}-windows")
+        recs = cell("llama.cpp", LLAMA_MODEL, LLAMA)
+        for rec in recs:
+            rec["device"] = {"modelIdentifier": "Test laptop", "systemName": "Windows", "buildConfiguration": "Release"}
+        write_jsonl(own, "llama-cpu_fake.jsonl", recs)
+        session(own, "payload", None, **{"platform": "windows", "device_key": "pc", "anchor": None, "cells_expected": 1,
+                                         "cells_with_records": 1, **over})
+        rc, res, out = run([own], history=hist)
+        r = res[os.path.basename(own)]
+        ok(r["verdict"] == verdict and r["kind"] == "job payload (own machine)"
+           and (tag != "left" or "2 SSH connections" in json.dumps(r)) and any(n.startswith("the list is not here: ") for n in r["notes"]),
+           f"{why}: {r['verdict']} ({r['kind']}, {sorted(rules(r))}, exit {rc})")
+    with open(os.path.join(ROOT, "windows", "engine-pins.json")) as fh:
+        win_tag = json.load(fh)["windows_pins"]["llama.cpp"]
+    row = "windows llama.cpp unsloth/m-GGUF short-chat file=m.gguf context-tokens=2048 runs=3"
+    win_cells = os.path.join(tmp, "windows-beside.cells")
+    with open(win_cells, "w") as fh:
+        fh.write(f"{row}\n{row} beside=b99999\n")
+    for day, stamp, newer, lines, verdict, why in (
+            (6, f"{win_tag}-win-cpu-x64", "b99999-win-cpu-x64", 2, "PASS", "the pinned release and another one in turn, each stamped with its asset's label"),
+            (7, "b1-win-cpu-x64", "b99999-win-cpu-x64", 2, "HOLD", "the pinned row on a release windows_pins does not name"),
+            (8, f"{win_tag}-win-cpu-x64", f"{win_tag}-win-cpu-x64", 2, "HOLD", "a beside row that ran the pinned release")):
+        own = campaign(raw, f"2099-07-0{day}-dashboard-v1-pc-windows")
+        for name, engine in (("llama.cpp_unsloth_m-GGUF_short-chat", stamp), ("llama.cpp_unsloth_m-GGUF_short-chat__besideb99999", newer)):
+            recs = cell("llama.cpp", "unsloth/m-GGUF", engine)
+            for rec in recs:
+                rec["device"] = {"modelIdentifier": "Test laptop", "systemName": "Windows", "buildConfiguration": "Release"}
+            write_jsonl(own, name + ".jsonl", recs)
+        session(own, "payload", None, platform="windows", device_key="pc", anchor=None, cells=win_cells, cells_expected=lines, cells_with_records=lines)
+        rc, res, out = run([own], history=hist)
+        r = res[os.path.basename(own)]
+        ok(r["verdict"] == verdict and rules(r) == (set() if verdict == "PASS" else {"engine-stamp"}), f"{why}: {r['verdict']} ({sorted(rules(r))}: "
+           f"{[f['detail'] for f in r['findings']]})")
     off_unit = ddp_unit(raw, "2099-07-02-dashboard-v1-s26-ddp-m1q-36-android", reply=OFF_TASK)
     rc, res, out = run([off_unit], history=hist)
     r = res[os.path.basename(off_unit)]
@@ -2142,6 +2650,12 @@ def main():
        and got[0][1] == got[2][1] == "environment.lock.json arms.mlx-swift-lm.revision",
        f"registry_pin: the Mac reads arms.mlx-swift-lm.mac.revision from its since day and the top revision "
        f"the day before; the iPhones, without an ios block, the top revision on both days (got {got})")
+    litert = {"arms": {"litert-lm": {"default_tag": "v0.16.0"}}}
+    for pins, plat, want in (({"windows_litert": ["v0.19.0", "v0.21.0", "v0.9.1", "a-build"]}, "windows", "v0.21.0"),
+                             ({"windows_litert": ["v0.19.0", "v0.21.0"], "windows_pins": {"litert-lm": "v0.19.0"}}, "windows", "v0.19.0"),
+                             ({"windows_litert": ["v0.19.0", "v0.21.0"]}, "linux", "v0.16.0"), ({}, "windows", "v0.16.0")):
+        got = {session_check.registry_pin(plat, rt, pins, litert, datetime.date(2099, 7, 6))[0] for rt in ("litert-lm", "litert-lm-cpu")}
+        ok(got == {want}, f"LiteRT-LM on {plat} is held against {want}: the PC's own pin, else the newest release built for it, else the lock's ({got}, {pins})")
     ok(session_check.registry_pin("mac", "mlx-swift", {}, {"arms": {"mlx-swift-lm": {"revision": "r1"}}},
                                   datetime.date(2099, 3, 2))[0] == "r1",
        "registry_pin: a lock without the Mac block reads the top revision on the Mac (the registry before it)")
@@ -2336,6 +2850,8 @@ def main():
     check_gpu_gate(tmp)
     check_release(tmp)
     check_engine_parts(tmp)
+    check_gpu_kernels(tmp)
+    check_fell_launches(tmp)
 
     print("--- usage")
     rc, res, out = run([os.path.join(raw, "no-such-dir")], history=hist)

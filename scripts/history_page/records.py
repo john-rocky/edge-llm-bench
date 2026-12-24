@@ -16,9 +16,11 @@ SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROOT = os.path.dirname(SCRIPTS)
 sys.path.insert(0, SCRIPTS)
 import build_summary  # noqa: E402
+import lab_pairs  # noqa: E402
+import list_copy  # noqa: E402
 import measured_files  # noqa: E402
 import run_flags  # noqa: E402
-from render_dashboard import arm_of, load_admission  # noqa: E402
+from render_dashboard import arm_of, load_admission, withdrawn_words  # noqa: E402
 from validate_cells import parse_exclude_on, parse_line, stamped_release  # noqa: E402
 
 # the tasks that measure decode and prompt speed; speech, image and energy tasks have their own reports
@@ -38,6 +40,7 @@ class Folder:
         self.unusable = []                         # [(readable file without a number for this page, why)]
         self.sessions = {}                         # sitting -> its SESSION.json
         self.rejected = {}                         # sitting -> why its runs do not count
+        self.withdrawn = {}                        # those of them that were published before -> the same
         self.other_tasks = collections.Counter()   # tasks this page does not show -> runs
         self.commands = {}                         # sitting -> [(cells file, line number, parsed line)]
         self.planned = {}                          # sitting -> the lines it had to run, where they are known for certain
@@ -74,9 +77,13 @@ def read(results, say=lambda words: None):
         if not isinstance(session, dict):
             folder.broken.append((_rel(folder, path), "not a readable JSON object"))
             continue
+        if os.path.isfile(os.path.join(os.path.dirname(path), list_copy.SPREAD)):
+            continue        # its records are left out below: no run, no list and no session of this page
         folder.sessions[name] = session
         if not admitted.get(name, True):
-            folder.rejected[name] = str(session.get("reason") or session.get("verdict") or "no reason given")
+            if words := withdrawn_words(session):
+                folder.withdrawn[name] = words
+            folder.rejected[name] = words or str(session.get("reason") or session.get("verdict") or "no reason given")
     seen, screens = set(), {}
     for path, record, key in build_summary.iter_device_records(raw_dirs=[folder.raw], with_source_key=True,
                                                                exclude_comparisons=True):
@@ -94,6 +101,8 @@ def read(results, say=lambda words: None):
             # where the judge finds the record again (render_leaderboard._raw_file), also in a folder outside this checkout: the job of
             # a device lab and the whole reply stand in no column
             row.update(source=path, source_record=key, _means=means_held(row, record.get("metrics") or {}))
+            if row["campaign"] in folder.withdrawn:
+                row["_withdrawn"] = folder.withdrawn[row["campaign"]]
         except (AttributeError, TypeError, ValueError, LookupError) as error:
             folder.unusable.append((_rel(folder, path), f"its fields do not have the expected form ({error})"))
             continue
@@ -109,6 +118,7 @@ def read(results, say=lambda words: None):
                 row["text_check"] = "FAIL:" + run_flags.NO_QUESTION     # the text check rule then leaves the run out
             folder.rows.append(row)
     build_summary.mark_first_ever_launches(folder.rows)     # as in the summary: a launch that built the cache is out with every pass
+    build_summary.mark_the_models_word(folder.rows)
     build_summary.cpu_library.fill(folder.rows)
     say("looking for files that cannot be read")
     folder.broken += [(_rel(folder, p), why) for p, why in _unreadable(folder.raw, seen)]
@@ -155,9 +165,16 @@ def _details(folder, path, record, key):
             "_gpu_steady_mb": (conditions.get("gpuMemory") or {}).get("steadyMB"),
             "_revision": str(record.get("modelRevision") or model.get("hfRevision") or ""),
             "_unit": str(device.get("serialSha256") or "")[:8],
+            "_launch": _launch(record, conditions, os.path.relpath(path, folder.raw).split(os.sep)[0]),
             "_input_file": str(model.get("file") or model.get("primaryFile") or "")}
 
 
+def _launch(record, conditions, session):
+    """What lab_pairs.py reads of a launch in a job of a device-lab phone, or in a session of the bench's own phone whose driver wrote
+    the round into the record; None for every other run."""
+    job, place = (conditions.get(k) if isinstance(conditions.get(k), dict) else {} for k in ("ddp", "roundPlace"))
+    named = all(job.get(k) for k in ("sessionId", "jobId", "runIndex")) or not conditions.get("ddp") and place.get("round")
+    return lab_pairs.launch(record, None, None, session) if named else None
 def _program(row):
     """The version a run ran, by the name of its file. llama.cpp has two files of one release for Android: the pinned row on the one for
     Snapdragon is stamped b13368-snapdragon, a newer release beside it with the release alone (validate_cells.stamped_release), and

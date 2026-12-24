@@ -131,13 +131,15 @@ import phone_settings  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
+import beside_failures  # noqa: E402  (what a newer release's failed row ends with)
 import beside_guard  # noqa: E402  (what a newer release beside the pinned row may cost)
 import bench_common  # noqa: E402  (what an engine takes where nothing gives it a number of threads)
 import measured_files  # noqa: E402  (which model file a row measures, and where this host has it)
 import ortgenai_recipe  # noqa: E402  (stdlib lookup of the recipe registry)
 from bench_common import plain_arm  # noqa: E402
 from phone_host_gate import WAIT_TOOL, host_stage, report  # noqa: E402
-from validate_cells import beside_builds, drafter_build, stamped_release  # noqa: E402
+import validate_cells  # noqa: E402
+from validate_cells import beside_builds, drafter_build, named_on_phone, size_exceptions, stamped_release  # noqa: E402
 
 DEV_DIR = "/data/local/tmp/llmbench"
 # ONNX Runtime GenAI: ortgenai_run + model_benchmark + the AAR's libonnxruntime-genai.so
@@ -339,10 +341,10 @@ EXECUTORCH_STAMP = "+executorch-runner-stats"
 CPU_SETUP_FORM = 1
 
 
-def executorch_stamp(backend):
+def executorch_stamp(backend, phone=None):
     """The stamp says the thread count too: a rate is compared within one stamp only (scripts/regression_watch.py), and the
     CPU rows without one ran a thread on every core."""
-    count = phone_settings.threads("executorch", backend)
+    count = phone_settings.threads("executorch", backend, phone)
     return EXECUTORCH_STAMP + (f"+threads-{count}" if count else "")
 
 
@@ -351,6 +353,7 @@ def executorch_stamp(backend):
 LLAMA_BENCH_STAMP = "+llama-bench-d{depth}"
 # harnessStamp suffix of a text launch of two passes (same-state-rule): a series is cut where the counted pass changed
 TWO_PASS_STAMP = "+two-pass"
+FIRST_PASS_STAMP = "+first-pass"    # a launch of the same program that ends after its first pass (first_pass_only): it names no counted pass
 # appended to rssBasis: the runner's own peak beside the sampler's VmHWM reads
 EXECUTORCH_RSS_NOTE = {
     "llama_main": ("; executorch: memoryPeakResidentMB = the larger of that and the runner's own "
@@ -599,14 +602,14 @@ def measured_model(model_id, name, revision, window):
     found = measured_files.find(model_id, name, revision)
     if found.path is None and window:
         raise SystemExit(f"no-send window {window}: {model_id} {name} is not in this host's Hub cache: "
-                         f"neither downloaded nor sent ({found.why})")
+                         f"neither downloaded nor sent ({measured_files.public(found.why)})")
     if found.path is None:
         at = revision or found.want["revision"]
         download_model_file(model_id, measured_files.hub_name(name, revision), found.want and found.want["bytes"], revision=at,
                             **({"force_download": True} if found.state == measured_files.CUT else {}))
         found = measured_files.find(model_id, name, revision)
         if found.path is None:
-            raise SystemExit(f"{model_id} {name}, fetched at {at}: {found.why}")
+            raise SystemExit(f"{model_id} {name}, fetched at {at}: {measured_files.public(found.why)}")
     if found.why:
         print(f"{model_id} {name}: {found.why}", file=sys.stderr)
     try:
@@ -723,6 +726,44 @@ def cell_copies(model_id, runtime, file_hint, revision=None, repo=None):
     if local is None:
         return [Copy(path, prefix, None, None, measured_files.find(repo or model_id, file_hint, revision).why)]
     return [Copy(path, prefix, local, hub_blob_sha(local))]
+
+
+def lacks(model_id, runtime, file, revision=None, repo=None):
+    """What a row lacks on this computer, in the words of a CELL_NO_FILE line of SKIPPED.txt, "<repo> <file>[@<commit>][ (<why>)]"; None
+    when its files are here, or cannot be told without the Hub (cell_copies). The line is published: measured_files.public."""
+    why = next((c.why for c in cell_copies(model_id, runtime, file, revision, repo) if not c.local and c.why), None)
+    if why is None:
+        return None
+    at = revision or (measured_files.recorded(repo or model_id, file) or {}).get("revision")
+    return (f"{repo or model_id} {file}" + ("/*" if runtime == "onnxruntime-genai" else "") + (f"@{at}" if at else "")
+            + (f" ({measured_files.public(why)})" if why != measured_files.ABSENT else ""))
+
+
+def over_limit(model_id, runtime, file, revision, key, backend=None, repo=None, night=False, checked_sha=None):
+    """Why the phone `key` (its name in the schedule) does not get a row's model file, in words, or "" (validate_cells.over_limit:
+    the phone can go down with it). The size is that of the file on this host, a folder's files together, else the one on record
+    (validate_cells.phone_sizes); a size nobody knows yet is asked for again when the file is here (main). A phone without a
+    limit in models/tracked-models.json takes every file, one that is not in the schedule too. A file above the limit goes on
+    when the week's table or this host's names it for this phone, engine and processor. The host can keep it to the day
+    (phone_settings.let_through; `night`: for a run at night, not for now)."""
+    limits = validate_cells.phone_limits()
+    if key not in limits or not file:
+        return ""
+    copies = cell_copies(model_id, runtime, file, revision, repo)
+    size = (sum(os.path.getsize(c.local) for c in copies) if all(c.local for c in copies)
+            else validate_cells.file_bytes(model_id, file, validate_cells.phone_sizes()))
+    why = validate_cells.over_limit(file, size, key, limits) if size else ""
+    if why and len(copies) == 1:
+        copy = copies[0]
+        sha = checked_sha or copy.sha
+        if copy.local:
+            go, words = phone_settings.let_through(key, runtime, backend or "cpu", os.path.basename(copy.path), size, sha, night)
+            if go or words:
+                return "" if go else why + words
+        # Before the download only the size may be known. At launch push_verified has checked the copy on the phone.
+        if validate_cells.let_through(size_exceptions(), key, runtime, backend, f"{model_id}/{file}", size, sha):
+            return ""
+    return why
 
 
 def ortgenai_folder_here(model_id, folder, revision, repo=None):
@@ -1483,6 +1524,17 @@ def counts_second_pass(runtime, task):
             and not task.startswith(("native-", "endurance-")))
 
 
+def first_pass_only(cell, rows):
+    """Whether llama.cpp's anchor row ends its launches after the first pass: in a list with other rows (`rows`: the list's on this
+    phone). The list is judged by that pass (scripts/dashboard_job.py, session_stats), and the row's own number comes from the
+    anchor sitting before the list, which makes both. Both here too where a newer release of the row stands beside it: the two
+    are compared in this list."""
+    def same(row):
+        return (row["runtime"], row["model_id"], row["task"]) == (cell["runtime"], cell["model_id"], cell["task"])
+    return bool(cell["opts"].get("anchor") and cell["runtime"] == "llama.cpp" and counts_second_pass(cell["runtime"], cell["task"])
+                and any(not r["opts"].get("anchor") for r in rows) and not any(r["opts"].get("beside") and same(r) for r in rows))
+
+
 def second_pass_rest(runtime, backend, engine_build=None):
     """Seconds between the two passes: SECOND_PASS_REST on a CPU arm, 0 on a GPU or NPU arm and on a LiteRT-LM build
     before 0.21, whose advanced_main has no --sleep_between_iterations."""
@@ -1534,15 +1586,17 @@ def llama_request_path(prompt_dev, model):
     return prompt_dev[:-len(".txt")] + {None: "", False: ".nothink", True: ".think"}[thinking(model)] + ".http"
 
 
-def longest_launch(timeout, two_pass, rest):
+def longest_launch(timeout, two_pass, rest, passes=None):
     """Seconds a launch may take when a reply may take `timeout`: a launch of two passes has the time of each and the rest
     between them."""
-    return PASSES * timeout + (PASSES - 1) * rest if two_pass else timeout
+    passes = passes or PASSES
+    return passes * timeout + (passes - 1) * rest if two_pass else timeout
 
 
-def llama_two_pass_command(tool_dir, flags, prompt_dev, model_dev, backend):
+def llama_two_pass_command(tool_dir, flags, prompt_dev, model_dev, backend, passes=None):
     """llama-server through TWO_PASS_SCRIPT: the arm's llama-cli flags, and those that make a second pass a full one."""
-    return (f"sh {DEV_DIR}/{TWO_PASS_SCRIPT} " + (f"--passes={PASSES} " if PASSES != 2 else "")
+    passes = passes or PASSES
+    return (f"sh {DEV_DIR}/{TWO_PASS_SCRIPT} " + (f"--passes={passes} " if passes != 2 else "")
             + f"{llama_request_path(prompt_dev, model_dev)} "
             f"{second_pass_rest('llama.cpp', backend)} {PASS_LIMIT} {tool_dir} {flags} {parsers.LLAMA_SERVER_FLAGS}")
 
@@ -1789,7 +1843,7 @@ def guessing_conditions(cmd):
 @guessing_off
 def engine_command(runtime, backend, model_dev, task, prompt_dev, budget, max_tokens,
                    context_tokens, engine_dir=None, ynnpack=None, engine_build=None, bench_phase=None,
-                   regime="cold", two_pass=False, ubatch=None, side_threads=None):
+                   regime="cold", two_pass=False, ubatch=None, side_threads=None, phone=None, passes=None):
     """The on-device command line for one run. Returns (cmd, binname, sampler, ctx_note).
     engine_dir = a side build ({ENGINES_DIR}/<tag>): the tool by absolute path; llama.cpp
     with every layer on the backend's device, LiteRT-LM on the NPU, or LiteRT-LM on cpu / gpu
@@ -1800,9 +1854,10 @@ def engine_command(runtime, backend, model_dev, task, prompt_dev, budget, max_to
     fresh process, the command unchanged byte for byte) or "warm" (warm_capable rows only: the same
     command with --num_iterations=2 appended, one process, main() records iteration 2). two_pass =
     the text task twice in one process (counts_second_pass); without it llama-cli's one pass and
-    LiteRT-LM's iterations as before. ubatch = -ub of llama.cpp's plain file on the CPU (ubatch_problem);
+    LiteRT-LM's iterations as before; passes = how many it makes, None = PASSES. ubatch = -ub of llama.cpp's plain file on the CPU (ubatch_problem);
     None = no flag, the engine's own 512. side_threads = the -t of a build that is no Snapdragon one (a Windows row, which
     drops the flag); None = what the Snapdragon build's own script passes."""
+    passes = passes or PASSES
     if ubatch and ubatch_problem(runtime, backend, engine_build):
         raise SystemExit(ubatch_problem(runtime, backend, engine_build))
     if regime not in ("cold", "warm"):
@@ -1845,7 +1900,7 @@ def engine_command(runtime, backend, model_dev, task, prompt_dev, budget, max_to
                 f"--input_prompt_file={prompt_dev} --max_output_tokens={max_tokens or budget} "
                 "--async=false --benchmark --benchmark_prefill_tokens=0 --benchmark_decode_tokens=0 "
                 f"--use_hw_cache_update_for_npu=false --litert_dispatch_lib_dir={engine_dir}"
-                + (f" --num_iterations={PASSES}" if two_pass else ""))
+                + (f" --num_iterations={passes}" if two_pass else ""))
         greedy = two_pass and SAMPLER_TOP_1 and litert_at_least(engine_build, 0, 19)
         return (core + (f" {LITERT_GREEDY_FLAG}" if greedy else ""), LITERT_NPU_TOOL,
                 LITERT_GREEDY if greedy else "engine-default", "aot-fixed")
@@ -1871,7 +1926,7 @@ def engine_command(runtime, backend, model_dev, task, prompt_dev, budget, max_to
             return core, "litert_lm_advanced_main", "engine-default", ctx_note
         # Zero synthetic counts keep the real prompt. advanced_main prints the thought
         # channel even when the cap cuts the reply short (v0.21.0).
-        iterations = PASSES if two_pass else 2 if context_prompt(runtime, task, context_tokens) else 1
+        iterations = passes if two_pass else 2 if context_prompt(runtime, task, context_tokens) else 1
         ctx = f" --max_num_tokens={context_tokens}" if context_tokens is not None else ""
         core = (f"{tools}/litert_lm_advanced_main --backend={backend} --model_path={model_dev} "
                 f"--input_prompt_file={prompt_dev}{ctx} --max_output_tokens={max_tokens or budget} "
@@ -1912,7 +1967,7 @@ def engine_command(runtime, backend, model_dev, task, prompt_dev, budget, max_to
                 return (f"{tool_dir}/llama-bench -m {model_dev} {cpu_threads} {llama_bench_counts(task, bench_phase)} "
                         f"-o json{stay}"), "llama-bench", parsers.LLAMA_BENCH_SAMPLER, llama_bench_context(task, bench_phase)
             if two_pass:
-                return llama_two_pass_command(tool_dir, cpu_flags + log + stay, prompt_dev, model_dev, backend), \
+                return llama_two_pass_command(tool_dir, cpu_flags + log + stay, prompt_dev, model_dev, backend, passes), \
                     "llama-server", sampler, ctx
             think = f" {llama_thinking_flags(thinking(model_dev))}".rstrip()
             return (f"{tool_dir}/llama-cli{'' if log else llama_log_flag(engine_dir)} -m {model_dev} {cpu_threads} -c {ctx} -f {prompt_dev} "
@@ -1938,7 +1993,7 @@ def engine_command(runtime, backend, model_dev, task, prompt_dev, budget, max_to
                 return llama_two_pass_command(
                     tool_dir, f"-lv 4{flags} -m {model_dev} -t {threads} -c {ctx} -n {max_tokens or budget} "
                     f"{pick} -ngl 99 -fa on -ub {SIDE_UBATCH} --device {device}",
-                    prompt_dev, model_dev, backend), "llama-server", sampler, ctx
+                    prompt_dev, model_dev, backend, passes), "llama-server", sampler, ctx
             think = f" {llama_thinking_flags(thinking(model_dev))}".rstrip()
             return (f"{tool_dir}/{SNAPDRAGON_CHAT_TOOL} -lv 4{flags} -m {model_dev} -t {threads} "
                     f"-c {ctx} -f {prompt_dev} -n {max_tokens or budget} --temp 0 --top-p 1 -st{think} "
@@ -1947,7 +2002,7 @@ def engine_command(runtime, backend, model_dev, task, prompt_dev, budget, max_to
             return (f"./llama-bench -m {model_dev} {cpu_threads} {llama_bench_counts(task, bench_phase)} -o json"), \
                 "llama-bench", parsers.LLAMA_BENCH_SAMPLER, llama_bench_context(task, bench_phase)
         if two_pass:
-            return llama_two_pass_command(DEV_DIR, cpu_flags, prompt_dev, model_dev, backend), "llama-server", sampler, ctx
+            return llama_two_pass_command(DEV_DIR, cpu_flags, prompt_dev, model_dev, backend, passes), "llama-server", sampler, ctx
         # -st (single-turn): b8999's llama-cli REJECTS --no-conversation ("not
         # supported") and then loops forever echoing "> " on stdin EOF —
         # measured as a silent 1800 s hang. Single-turn chat runs the template
@@ -1968,7 +2023,7 @@ def engine_command(runtime, backend, model_dev, task, prompt_dev, budget, max_to
         # gemma4_e2e_runner takes the unrendered prompt as --prompt and applies its own
         # turn template.
         runner = parsers.executorch_runner_for(model_dev)
-        threads = executorch_threads_flag(backend)
+        threads = executorch_threads_flag(backend, phone)
         if runner is None:
             raise SystemExit(f"executorch: no runner for {os.path.basename(model_dev)} "
                              "(parsers.executorch_runner_for knows Qwen 3 and Gemma 4)")
@@ -2025,9 +2080,9 @@ def engine_command(runtime, backend, model_dev, task, prompt_dev, budget, max_to
     raise SystemExit(f"unknown android runtime {runtime!r}")
 
 
-def executorch_threads_flag(backend):
-    """The thread count every ExecuTorch runner gets on the CPU (phone_settings.THREADS), with the space before it."""
-    count = phone_settings.threads("executorch", backend)
+def executorch_threads_flag(backend, phone=None):
+    """The thread count every ExecuTorch runner gets on the CPU of this phone (phone_settings.threads), with the space before it."""
+    count = phone_settings.threads("executorch", backend, phone)
     return f" --cpu_threads={count}" if count else ""
 
 
@@ -2184,7 +2239,8 @@ def dry_run(args, arm, engine_dir):
                                               engine_dir=engine_dir, ynnpack=args.ynnpack,
                                               engine_build=args.engine_build, regime=args.regime,
                                               drafter=args.drafter, drafter_dev=drafter_path(args),
-                                              two_pass=counts_second_pass(args.runtime, args.task), ubatch=args.ubatch)
+                                              two_pass=counts_second_pass(args.runtime, args.task), ubatch=args.ubatch,
+                                              phone=phone_settings.phone_of(args.serial), passes=passes_asked(args))
     mask = phone_settings.cpu_mask(args.runtime, phone_settings.phone_of(args.serial), CPU_MASK)
     affinity = f"taskset {mask} " if mask else ""
     env = launch_env(engine_dir, args.backend, args.runtime, phone_settings.phone_of(args.serial))
@@ -2206,7 +2262,7 @@ def dry_run(args, arm, engine_dir):
         # main() records iteration WARM_ITERATIONS of the one launch, iteration 1 as its warmup
         plan.update(regime="warm", iterations=WARM_ITERATIONS)
     if counts_second_pass(args.runtime, args.task):
-        plan.update(passes=2, restBetweenPassesSeconds=second_pass_rest(args.runtime, args.backend, args.engine_build))
+        plan.update(passes=passes_asked(args), restBetweenPassesSeconds=second_pass_rest(args.runtime, args.backend, args.engine_build))
     if launches:
         plan.update(launches=launches, launchCooldownSeconds=args.launch_cooldown)
     if args.runtime == "executorch":
@@ -2379,6 +2435,18 @@ def run_once(cmd, binname, serial, timeout, env="LD_LIBRARY_PATH=.", sockets=Fal
         if line.startswith("EXIT_CODE="):
             exit_code = int(line.split("=", 1)[1])
     return out, exit_code, (statistics.median(rss_kb) / 1024 if rss_kb else None)
+
+
+def night_cuts(begun, limit):
+    """Does the campaign's deadline end a launch that began at BEGUN before its own LIMIT (run_once)?"""
+    return float(os.environ.get("BENCH_SESSION_DEADLINE", "inf")) - begun - 8 < limit
+
+
+def end_of_cut(serial, begun, limit):
+    """What a newer release's launch that was cut ends with, once the phone shows no engine any more (beside_guard.end_engine). When the
+    night's end came before its own LIMIT, that says nothing about the release."""
+    left = beside_guard.end_engine(lambda command: adb(["shell", command], serial, timeout=30, retries=1))
+    return 1 if left == beside_guard.CUT and night_cuts(begun, limit) else left
 
 
 def khz(text):
@@ -2563,6 +2631,11 @@ def start_to_first_word(console, runtime):
     return {"startToFirstWordMS": round((first - start) * 1000, 1), "startToFirstWordBasis": basis}
 
 
+def passes_asked(args):
+    """How many passes the launches of this command make, where they make any but one (counts_second_pass)."""
+    return 1 if getattr(args, "first_pass_only", False) else PASSES
+
+
 def two_pass_launch(console, runtime, context_tokens, budget, rest, mask=None, count=None, et=None, sent=None):
     """A text launch of two passes (counts_second_pass) -> (passes, checks): passes = {"metrics", "conditions", "reply",
     "capped", "flags"} of each, in order, count (PASSES) at least; checks = the launch's flags. context_tokens = the context the command asked
@@ -2598,7 +2671,7 @@ def two_pass_launch(console, runtime, context_tokens, budget, rest, mask=None, c
     passes = []
     for n in range(max(count, len(metrics))):
         start, end = times[n] if n < len(times) else (None, None)
-        one = {"countedPass": 2, "restBeforeSecondPassSeconds": rest}
+        one = {"countedPass": 2, "restBeforeSecondPassSeconds": rest} if count > 1 else {}
         if load is not None:
             one["loadSeconds"] = round(load, 3)
         if start is not None:
@@ -2775,6 +2848,8 @@ def main():
                     help="a CPU arm: the longest wait before a launch for the clock ceilings to come back, in seconds "
                          f"(default {phone_settings.CLOCK_WAIT}; the campaign runner passes less for an anchor row)")
     ap.add_argument("--timeout", type=int, default=1800)
+    ap.add_argument("--first-pass-only", action="store_true",
+                    help="end a text task's launch after its first pass: the anchor row of a list with other rows (first_pass_only)")
     ap.add_argument("--round-index", type=int)
     ap.add_argument("--launch-index", type=int)
     ap.add_argument("--gate-timed-out", action="store_true")
@@ -2925,6 +3000,10 @@ def main():
             ensure_model(args.model_id, args.drafter_file, args.runtime, args.serial)
     if et:
         args.file = cell_file
+    large = over_limit(args.model_id, args.runtime, args.file, args.revision, phone_settings.key_of(args.serial), args.backend,
+                       checked_sha=DEVICE_SHA.get(model_dev))
+    if large:
+        raise SystemExit(large)
     # model.sha256 = the sha256 push_verified checked on the phone (since 2026-10-15; before,
     # the host file's, which a same-size copy on the phone need not match). Only a caller that
     # stubs ensure_model (test_longctx.py) leaves none: the host file's, named as such.
@@ -2949,18 +3028,27 @@ def main():
     litert_side = args.runtime == "litert-lm" and bool(engine_dir) and args.backend in ("cpu", "gpu")
     model_cmd = model_dev
     two_pass = counts_second_pass(args.runtime, args.task)  # same-state-rule
+    pass_stamp = "" if not two_pass else FIRST_PASS_STAMP if args.first_pass_only else TWO_PASS_STAMP
     if litert_side:
         model_cmd = side_model_path(engine_dir, model_dev)
+    dev = device_info(args.serial)
     cmd, binname, sampler, ctx_note = engine_command(
         args.runtime, args.backend, model_cmd, args.task,
         prompt_dev, budget, args.max_tokens, args.context_tokens, engine_dir=engine_dir,
         ynnpack=args.ynnpack, engine_build=args.engine_build, regime=args.regime,
-        drafter=args.drafter, drafter_dev=drafter_path(args), two_pass=two_pass, ubatch=args.ubatch)
-    dev = device_info(args.serial)
+        drafter=args.drafter, drafter_dev=drafter_path(args), two_pass=two_pass, ubatch=args.ubatch,
+        phone=dev.get("modelIdentifier"), passes=passes_asked(args))
+    if model_bytes is not None:     # a file above this phone's limit that runs by name: only the content its line names
+        try:
+            line = named_on_phone(size_exceptions(), dev.get("modelIdentifier"), args.runtime, args.backend, f"{args.model_id}/{args.file}", model_bytes, model_sha)
+        except ValueError as e:
+            raise SystemExit(f"not started: {e}")
+        if line:
+            print(line)
     mask = phone_settings.cpu_mask(args.runtime, dev.get("modelIdentifier"), CPU_MASK)
     if CPU_MASK is None:
         print(phone_settings.mask_words(args.runtime, dev.get("modelIdentifier")))
-    cpu_threads = phone_settings.threads(args.runtime, args.backend)
+    cpu_threads = phone_settings.threads(args.runtime, args.backend, dev.get("modelIdentifier"))
     clock_limit, clock_back = clock_limits(args.backend, args.clock_wait)
     pass_files = push_two_pass(args.task, model_dev, args.serial) if two_pass and args.runtime == "llama.cpp" else {}
     rest = second_pass_rest(args.runtime, args.backend, args.engine_build) if two_pass else 0
@@ -3076,7 +3164,7 @@ def main():
 
     os.makedirs(args.out, exist_ok=True)
     gpu_memory.start(args.backend)
-    ok = 0
+    ok, ends = 0, []
     # same-state-rule: the launch that builds the engine's caches is no run of the cell, and one more takes its place. Not in
     # round mode, whose rounds hold one launch of every cell
     runs = args.runs + (1 if two_pass and args.round_index is None and (args.first_ever or not cache_built) else 0)
@@ -3108,18 +3196,22 @@ def main():
             batt = battery(args.serial)
             screen = screen_conditions(args.serial)
             t0 = time.time()
-            limit = longest_launch(args.timeout, two_pass, rest)
+            limit = longest_launch(args.timeout, two_pass, rest, passes_asked(args))
+            hung, console = "", None
             try:
                 console, exit_code, rss_mb = run_once(launch_cmd, binname, args.serial, limit, env, sockets=ort, mask=mask)
+                if args.beside and binname == "llama-server":   # its script has a limit too (PASS_LIMIT), which may come first
+                    hung = parsers.llama_two_pass_gave_up(console)
             except subprocess.TimeoutExpired:
                 if not args.beside:
                     raise
+                hung = f"the launch did not end within {limit} s"
+            if hung:
                 # a newer release beside the pinned row reached the limit its caller gave it (run_campaign.beside_limit):
                 # no record, and no return before the phone's process list shows the engine gone (scripts/beside_guard.py)
-                print(f"CUT {arm} {args.model_id} {args.task} beside={args.beside}: the launch did not end within "
-                      f"{limit} s", flush=True)
-                return beside_guard.end_engine(
-                    lambda command: adb(["shell", command], args.serial, timeout=30, retries=1))
+                print(f"CUT {arm} {args.model_id} {args.task} beside={args.beside}: {hung}", flush=True)
+                # a script that gave up had all its time: only a launch that its caller cut can have met the night's end
+                return end_of_cut(args.serial, t0, limit if console is None else time.time() - t0)
             elapsed = time.time() - t0
             if et:
                 console += "\n===ENGINE_STDERR===\n" + executorch_stderr(args.serial)
@@ -3152,7 +3244,7 @@ def main():
         if paired or litert_chat:
             if two_pass:
                 passes, launch_checks = two_pass_launch(console, args.runtime, None if litert_npu else ctx_note,
-                                                        args.max_tokens or budget, rest, mask, et=et,
+                                                        args.max_tokens or budget, rest, mask, passes_asked(args), et=et,
                                                         sent=launches[0]["started"])
                 iteration_metrics = [one["metrics"] for one in passes]
                 if et:
@@ -3167,7 +3259,7 @@ def main():
                     m.get("promptTokenCount", 0) < 1000 for m in iteration_metrics):
                 launch_checks["protocolFlags"].append("real-long-prompt-not-prefilled")
             # Missing iterations still leave failed records and the whole log.
-            iteration_metrics += [{} for _ in range(max(0, (2 if paired else 1) - len(iteration_metrics)))]
+            iteration_metrics += [{} for _ in range(max(0, (passes_asked(args) if two_pass else 2 if paired else 1) - len(iteration_metrics)))]
             cold = True
             metrics = iteration_metrics[0]
         elif two_launch:
@@ -3311,7 +3403,7 @@ def main():
         metrics.update({
             "coldRun": cold,
             "harnessStamp": HARNESS_STAMP + (LLAMA_BENCH_STAMP.format(depth=native[0]) if two_launch
-                                             else TWO_PASS_STAMP if two_pass else ""),
+                                             else pass_stamp),
             "initialThermalState": thermal_name,
             "finalThermalState": end_name,
         })
@@ -3322,17 +3414,21 @@ def main():
         if high_water:
             metrics["memoryPeakResidentMB"] = max(high_water) / 1024
         if et:
-            metrics["harnessStamp"] = HARNESS_STAMP + executorch_stamp(args.backend) + (TWO_PASS_STAMP if two_pass else "")
+            metrics["harnessStamp"] = HARNESS_STAMP + executorch_stamp(args.backend, dev.get("modelIdentifier")) + pass_stamp
             engine_peak = metrics.get("memoryPeakEngineReportedMB")
             if engine_peak and engine_peak > metrics.get("memoryPeakResidentMB", 0):
                 metrics["memoryPeakResidentMB"] = engine_peak
         # every run until the first clean exit is (or may be finishing) the
         # cache build; the first run that exits 0 writes the marker. A marker without its cache
         # (deleted to make room) does not hide the build: the launch's own log has the last word
-        rebuilt = cache_built and parsers.builds_weight_cache(arm, console)
+        wrote = parsers.builds_weight_cache(arm, console)
+        rebuilt = cache_built and wrote
         metrics["firstEver"] = bool((args.first_ever and i == 1) or not cache_built or rebuilt)
-        if rebuilt and two_pass and args.round_index is None and runs == args.runs:
-            runs += 1       # as for a cache that was not there (above)
+        # as for a cache that was not there (above). A forced-count row on the CPU goes by the log alone, as the summary does
+        # when it leaves the launch out (build_summary.wrote_cache)
+        if args.round_index is None and runs == args.runs and (rebuilt and two_pass
+                                                               or wrote and native and arm.startswith("litert-lm-cpu")):
+            runs += 1
         if warm:
             # the measured iteration runs after the warmup iteration in the same process: whatever the
             # first launch builds (the GPU program cache, the XNNPACK cache) iteration 1 has built, so
@@ -3551,7 +3647,7 @@ def main():
             printed_texts = [et_fields["text"] or ""]
         else:
             printed_texts = None
-        any_text_failure = False
+        any_text_failure = text_failed = False
         for iteration, sample in enumerate(samples, 1):
             row = {**rec, "id": str(uuid.uuid4()) if paired else rec["id"],
                    "metrics": {**metrics, **sample}, "conditions": dict(rec["conditions"]),
@@ -3587,6 +3683,7 @@ def main():
                     fh.write(value)
                 row["provenance"]["decodedText"] = text_name
                 any_text_failure |= bool(row["conditions"]["protocolFlags"])
+                text_failed |= bool(verdict["flags"])
             if ort and args.task.startswith("long-context-") and not two_pass:  # two passes: checked above, each by its own text
                 # text-check-rule: the screen the LiteRT-LM context-prompt launches carry,
                 # unchanged (the same bar for every arm)
@@ -3595,6 +3692,7 @@ def main():
                 row["conditions"]["textCheck"] = verdict
                 row["conditions"]["textOutputSHA256"] = hashlib.sha256((ort_text or "").encode()).hexdigest()
                 any_text_failure |= bool(verdict["flags"])
+                text_failed |= bool(verdict["flags"])
             if drafter_path(args) or any(drafts):
                 row["conditions"]["drafter"] = {**drafter_file_conditions(drafter_path(args)),
                                                 **((drafts[iteration - 1] if iteration <= len(drafts) else None) or {})}
@@ -3609,12 +3707,12 @@ def main():
             name = f"{stem}_{stamp}_run{i}{'_iter' + str(iteration) if paired else ''}.json"
             with open(os.path.join(args.out, name), "w") as fh:
                 json.dump(row, fh, indent=2)
-        d = (iteration_metrics[1] if two_pass else metrics).get("decodeTokensPerSecond")
+        d = (iteration_metrics[min(1, passes_asked(args) - 1)] if two_pass else metrics).get("decodeTokensPerSecond")
         clean = (exit_code == 0 and d and not launch_checks.get("protocolFlags") and not any_text_failure
                  and not backend_flags and not bench_flags and not drafter_flags)
         status = "OK" if clean else f"FAIL(exit={exit_code})"
         print(f"run {i}/{runs} {status} decode={d} thermal={thermal_name}->{end_name}"
-              + (f" passes={PASSES}" if two_pass else ""))      # scripts/hold_eta.py tells by it how long such a list takes
+              + (f" passes={passes_asked(args)}" if two_pass else ""))      # scripts/hold_eta.py tells by it how long such a list takes
         if rebuilt and not warm:
             print(f"weight-cache-rebuilt {stem}_{stamp}_run{i}: the phone's marker says the cache is there, the "
                   "engine built it again — labelled firstEver, no cold number pools it")
@@ -3643,7 +3741,16 @@ def main():
                 fh.write(line + "\n")
         if clean:
             ok += 1
-    return 0 if ok == runs else 1
+        else:
+            cut = [launch for launch in launches if launch["exitCode"] in (124, 137)]     # `timeout -k` ends with one of these
+            ends.append(beside_failures.end_code(
+                exit_code, text_failed, d, over=any(launch["elapsed"] >= limit - 1 for launch in cut),
+                ours=any("HOST_ADB_FAILURE" in launch["console"] for launch in launches)
+                or any(night_cuts(launch["started"], limit) for launch in cut)))
+    if ok == runs:
+        return 0
+    known = collections.Counter(end for end in ends if end != 1) if args.beside else None
+    return known.most_common(1)[0][0] if known else 1
 
 
 # Exact labels for known artifacts — same strings as the iOS ModelCatalog, so
@@ -3766,6 +3873,7 @@ ANDROID_QUANT_LABELS = {
     "MiniCPM5-2B_int4.litertlm": "INT4 (blockwise-32 + OCTAV linears, int8 embedding; GPU activations fp16 default)",
     "MiniCPM5-2B_int8_v0200.litertlm": "INT8 (dynamic channelwise, linears + embedding + lm_head)",
     "MiniCPM5-2B_int4_v0200.litertlm": "INT4 (blockwise-32 + OCTAV linears, int8 embedding)",
+    "MiniCPM5-2B_int4_gptq_v0200.litertlm": "INT4 (blockwise-32 linears fitted with GPTQ, int8 embedding)",
 }
 
 

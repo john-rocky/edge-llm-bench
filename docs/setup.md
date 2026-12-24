@@ -44,6 +44,12 @@ Every record names the engine versions of the program that ran, read from the `e
 differ from the versions this checkout pins, for example after a `git pull`. `doctor` and the report then say so in one
 line. Run `./bench setup mac` again to get the newer program if there is one.
 
+`./bench setup mac --beside b13400` gets a second program that holds that release of LiteRT-LM or llama.cpp. Only the cells
+lines with `beside=b13400` run it, next to the program above
+([dashboard-cells-v1.md](dashboard-cells-v1.md), "Two Mac programs in one session"). A second program with another MLX Swift,
+or with a llama.cpp that no published program holds, is built on the Mac: `python3 scripts/build_mac_beside.py 0.33.1
+--register` (or `b13642`), after `scripts/build_yardstick_mac.sh`.
+
 `scripts/build_yardstick_mac.sh` writes that file with every build. A build without it takes the versions of the checkout
 it lies in (`ios/BenchmarkApp/Vendored/engine-pins.json`). The records of a build outside any checkout name no version,
 and one line says so.

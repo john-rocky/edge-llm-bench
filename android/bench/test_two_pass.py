@@ -324,6 +324,34 @@ class Commands(unittest.TestCase):
         with patch.object(cell, "TWO_PASS", False):
             self.assertFalse(cell.counts_second_pass("llama.cpp", "short-chat"))
 
+    def test_the_anchor_row_of_a_list_makes_its_first_pass_alone(self):
+        """The list is judged by that pass; the row's number comes from the anchor sitting, whose rows make both."""
+        anchor = {"runtime": "llama.cpp", "model_id": "o/m", "task": "short-chat", "opts": {"file": "x.gguf", "anchor": "1"}}
+        other = {"runtime": "litert-lm", "model_id": "o/m", "task": LONG, "opts": {"file": "x.litertlm", "backend": "cpu", "context-tokens": "2048"}}
+        newer = {**anchor, "opts": {"file": "x.gguf", "engine-build": "b2", "beside": "b2"}}
+        litert = {**anchor, "runtime": "litert-lm", "opts": {"file": "x.litertlm", "backend": "gpu", "anchor": "1"}}
+        self.assertTrue(cell.first_pass_only(anchor, [anchor, other]))
+        for row, rows in ((other, [anchor, other]), (anchor, [anchor, litert]), (litert, [anchor, litert, other]), (anchor, [anchor, other, newer])):
+            self.assertFalse(cell.first_pass_only(row, rows), row)
+        with patch.object(cell, "TWO_PASS", False):
+            self.assertFalse(cell.first_pass_only(anchor, [anchor, other]))
+        for rows, passes, records, basis in (([other], " --passes=1 ", 1, "cold"), ([], " ", 2, "counted")):
+            campaign.name_first_pass_only([anchor], rows)
+            command, binary, _ = campaign.planned_command(anchor)
+            self.assertIn(f"/llama_two_pass.sh{passes}{cell.DEV_DIR}", command)
+            self.assertEqual((binary, campaign.records_per_launch(anchor)), ("llama-server", records))
+            with tempfile.TemporaryDirectory() as tmp, \
+                 patch.object(campaign.subprocess, "run", return_value=SimpleNamespace(stdout="OK\n")) as run, \
+                 patch.object(campaign.subprocess, "call", return_value=0) as call:
+                campaign.gate_verdict(anchor, tmp, 3)
+                campaign.run_cell_once(anchor, tmp, 3)
+            argv = run.call_args.args[0]
+            self.assertEqual(argv[argv.index("--basis") + 1], basis)
+            self.assertEqual("--first-pass-only" in call.call_args.args[0], bool(rows))
+        litert = cell.engine_command("litert-lm", "cpu", "/m/x.litertlm", LONG, "/p/x.txt", 256, None, 2048, two_pass=True, passes=1)[0]
+        self.assertIn(" --num_iterations=1 ", litert)
+        self.assertEqual(cell.longest_launch(100, True, 120, 1), 100)
+
 
 # ------------------------------------------------------------------ the records
 
@@ -353,7 +381,7 @@ class Records(unittest.TestCase):
              contextlib.redirect_stdout(io.StringIO()) as printed:
             rc = cell.main()
         rows = [json.loads(p.read_text()) for p in sorted(folder.glob("*.json"))]
-        texts = [(folder / r["provenance"]["decodedText"]).read_text() for r in rows]
+        texts = [(folder / r["provenance"]["decodedText"]).read_text() for r in rows if "decodedText" in r["provenance"]]
         return SimpleNamespace(rc=rc, rows=rows, texts=texts, launch=launch, pushed=pushed, printed=printed.getvalue())
 
     def test_both_engines_write_one_record_per_pass_in_one_form(self):
@@ -386,6 +414,16 @@ class Records(unittest.TestCase):
             self.assertNotIn("cpu-capped", second["conditions"]["protocolFlags"])
             # both passes and the rest fit the launch's time limit
             self.assertEqual(ran.launch.call_args.args[3], 2 * 1800 + 120)
+
+    def test_a_launch_that_ends_after_its_first_pass(self):
+        """One record, and it names no counted pass: a number may read it as a first pass, never as the one that counts."""
+        ran = self.run_cell(llama_console(answer(reply=40.0), None), extra=("--first-pass-only",))
+        self.assertEqual(ran.rc, 0, ran.printed)
+        self.assertRegex(ran.printed, r"(?m)^run 1/1 OK decode=40.0 .* passes=1$")      # scripts/hold_eta.py RUN_LINE
+        (one,), metrics = ran.rows, ran.rows[0]["metrics"]
+        self.assertEqual((metrics["decodeTokensPerSecond"], metrics["coldRun"], metrics["harnessStamp"]), (40.0, True, "2026-08-android-cli-v1+first-pass"))
+        self.assertEqual([k for k in ("countedPass", "restBeforeSecondPassSeconds", "protocolFlags") if one["conditions"].get(k)], [])
+        self.assertEqual((one["conditions"]["iterationIndex"], ran.launch.call_args.args[3]), (1, 1800))
 
     def test_a_pass_has_its_time_by_the_computers_clock(self):
         """The phone's own clock may be months off: these consoles say 1970. On a lab phone, where nobody sent the launch, it is what there is."""
@@ -442,6 +480,9 @@ class Records(unittest.TestCase):
         # a round of a sitting holds one launch of every cell
         ran = self.run_cell(litert_console(), "litert-lm", markers="absent", extra=("--round-index", "1", "--launch-index", "1"))
         self.assertEqual(len(ran.rows), 2)
+        # CACHES_FIRST: such a launch is in no number, also where the cache is there already
+        ran = self.run_cell(litert_console(), "litert-lm", extra=("--round-index", "0", "--launch-index", "1", "--first-ever"))
+        self.assertEqual([(r["conditions"]["launchFirstEver"], r["conditions"]["roundIndex"]) for r in ran.rows], [(True, 0)] * 2)
 
     def test_a_launch_that_builds_the_weight_cache_again_counts_no_pass(self):
         """The phone's marker says the cache is there, the engine's log says it built it: no pass of that launch counts, and one
@@ -454,6 +495,16 @@ class Records(unittest.TestCase):
         ran = self.run_cell([built, litert_console()], "litert-lm", extra=("--round-index", "1", "--launch-index", "1"))
         self.assertEqual([r["conditions"]["launchFirstEver"] for r in ran.rows], [True, True])     # a round: one launch of every cell
 
+    def test_a_forced_count_row_on_the_cpu_makes_up_for_the_launch_that_wrote_the_weight_cache(self):
+        """The summary leaves that launch out by the engine's log, with or without a marker on the phone, so one more is made."""
+        built = litert_console().replace("Creating engine\n", f"Creating engine\n{parsers.WEIGHT_CACHE_BUILD} 'model.xnnpack_cache'\n")
+        row = {"task": "native-benchmark-1024x256", "extra": ("--regime", "warm", "--context-tokens", "2048")}
+        for markers in ("present", "absent"):
+            self.assertEqual(self.run_cell([built, litert_console()], "litert-lm", markers=markers, **row).launch.call_count, 2)
+            self.assertEqual(self.run_cell(litert_console(), "litert-lm", markers=markers, **row).launch.call_count, 1)
+        in_round = {**row, "extra": (*row["extra"], "--round-index", "1", "--launch-index", "1")}
+        self.assertEqual(self.run_cell([built, litert_console()], "litert-lm", **in_round).launch.call_count, 1)
+
     def test_the_launch_that_replaces_a_cache_building_one_rests_before_it(self):
         """A weekly row asks for one run and names its rest; its record says the rest that was made."""
         row = {"runtime": "litert-lm", "model_id": "fixture/model", "task": "short-chat", "opts": {"backend": "gpu", "cooldown": "300"}}
@@ -464,8 +515,9 @@ class Records(unittest.TestCase):
             campaign.run_cell_once({**row, "opts": {"backend": "gpu"}}, tmp, 1)
             campaign.run_cell_once(row, tmp, 1, 1, 1)                               # a round of a sitting: no such launch
             campaign.run_cell_once({**row, "task": "native-benchmark-1024x256"}, tmp, 1)
+            campaign.run_cell_once({**row, "task": "native-benchmark-1024x256", "opts": {"backend": "cpu"}}, tmp, 1)
         given = [cmd[cmd.index("--cooldown") + 1] if "--cooldown" in cmd else None for cmd in asked]
-        self.assertEqual(given, ["300", str(campaign.COOLDOWN), None, None])
+        self.assertEqual(given, ["300", str(campaign.COOLDOWN), None, None, str(campaign.COOLDOWN)])
         with patch.object(cell.time, "sleep") as sleep, \
              patch.dict(os.environ, {"BENCH_REST_BEFORE": json.dumps({"seconds": 420, "from": "neighbour"})}):
             ran = self.run_cell(litert_console(), "litert-lm", markers="absent", extra=("--cooldown", given[0]))

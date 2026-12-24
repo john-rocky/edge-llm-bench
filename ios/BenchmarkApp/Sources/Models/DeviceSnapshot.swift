@@ -17,6 +17,9 @@ public struct DeviceSnapshot: Codable, Sendable {
     public var batteryLevel: Float
     public let initialThermalState: String
     public let buildConfiguration: String
+    /// The number of the app that measured (`AppBuild`): one number is one app, with one version of each engine.
+    /// `nil` for an app built without a number, and on the Mac.
+    public let appBuild: String?
 
     public static func capture() -> DeviceSnapshot {
         let info = ProcessInfo.processInfo
@@ -43,7 +46,8 @@ public struct DeviceSnapshot: Codable, Sendable {
             batteryState: batteryState,
             batteryLevel: batteryLevel,
             initialThermalState: ThermalMonitor.describe(info.thermalState),
-            buildConfiguration: buildConfiguration()
+            buildConfiguration: buildConfiguration(),
+            appBuild: AppBuild.number
         )
     }
 

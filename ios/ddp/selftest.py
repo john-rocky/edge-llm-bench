@@ -165,6 +165,7 @@ def env_for(tmp, gcloud=True, extra=None):
     env.pop("HF_HOME", None)
     for name in ("BENCH_CLOUD_PROJECT", "BENCH_CLOUD_BUCKET", "BENCH_DDP_PROJECT", "BENCH_DDP_BUCKET"):
         env.pop(name, None)
+    env["BENCH_LOCAL_PATHS"] = "/no-such-folder/local-paths.json"     # nor what this computer's own file names
     env.update(extra or {})
     return env
 

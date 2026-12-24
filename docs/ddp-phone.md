@@ -45,6 +45,8 @@ Android SDK.
   (in a pipe or a file only where the name was read). A run that names none ends
   there: the project gcloud is set to does not pay unasked.
   (`BENCH_DDP_PROJECT` and `BENCH_DDP_BUCKET`, the older names, still work.)
+  For runs that a timer starts, `cloud_project` and `cloud_bucket` in `ops/local-paths.json`, a file git ignores
+  ([dashboard-autopilot-v1.md](dashboard-autopilot-v1.md), "Who pays").
 - A Cloud project where the Device Run API is enabled
   (`gcloud services enable devicerun.googleapis.com --project <your project>`),
   your account allowed to create sessions there, and a bucket in it you can

@@ -73,21 +73,23 @@ import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from bench_common import (DEVICE_DISPLAY, GET_ALL_RECORDS, artifact_entry, atomic_write, bandwidth_beside, bandwidth_ceiling,  # noqa: E402
-                          bandwidth_utilization, fmt_bw, left_out_records, logical_model, plain_arm, KNOWN_WRONG, KNOWN_WRONG_HEAD)
+                          bandwidth_utilization, fmt_bw, left_out_records, logical_model, plain_arm, KNOWN_WRONG, KNOWN_WRONG_HEAD, release_of_stamp)
 # REGIME, PROTOCOL_TASK_PREFIX and headline_regime live in render_leaderboard since 2026-11-06
 # (arm_row reads prefill and TTFT by the same rule); imported here under the same names,
 # so `from render_dashboard import headline_regime` / `REGIME` (dashboard_job.py,
 # regression_watch.py, the dashboard page's build.py) reads the one rule as before
 from render_leaderboard import (CPU_CAP_EXEMPT_ARMS, CPU_CAP_MAX_DROP_PCT,  # noqa: E402,F401
-                                PROTOCOL_TASK_PREFIX, REGIME, SECOND_PASS_PLATFORMS, SPREAD_FLAG, arm_row,
-                                counts_at_any_fall, headline_regime, rising_reason, run_ended_reason, ttft_note,
+                                PROTOCOL_TASK_PREFIX, REGIME, SECOND_PASS_PLATFORMS, PROMPT_APART, SPREAD_FLAG, arm_row,
+                                counts_at_any_fall, headline_regime, rising_reason, run_ended_reason, prompt_note, ttft_note,
                                 would_pool)
 import set_aside  # noqa: E402
 from reasons import LIST_ONLY, reason_text  # noqa: E402
-from validate_cells import MAC_BESIDE_RUNTIMES, OVER_LIMIT, is_release, parse_exclude_on, parse_line  # noqa: E402
+from validate_cells import (MAC_BESIDE_PROGRAMS, MAC_BESIDE_RUNTIMES, OVER_LIMIT, is_release, parse_exclude_on,  # noqa: E402
+                            parse_line)
 import fastest_forms  # noqa: E402
-from render_leaderboard import (CACHE_NOTE, CEILING_NOTE, HELPER_OFF, LOGIN_NOTE, MARK_LEGEND, START_DROP, beside_mark, cell_row, faster_form, headline_reply, headline_state, mlx_words, note_beside, runtime_name, with_place,  # noqa: E402
-                                text_fail_reason, unlike_marks)      # (same-state-rule)
+from render_leaderboard import (CACHE_NOTE, CEILING_NOTE, HELPER_OFF, LOGIN_NOTE, MARK_LEGEND, START_DROP, beside_mark, cell_row,  # noqa: E402                                 text_fail_reason, unlike_marks)      # (same-state-rule)
+                                faster_form, headline_reply, headline_state, mlx_words, note_beside, runtime_name,
+                                with_place, text_fail_reason, unlike_marks, newer_than_pin)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_CELLS = os.path.join("matrices", "dashboard-text-v1.cells")
@@ -95,7 +97,7 @@ DEFAULT_SCHEDULE = os.path.join("ops", "dashboard-v1", "schedule.json")
 SUMMARY_CSV = os.path.join(ROOT, "results", "summary", "device-runs.csv")
 ANDROID_PINS = os.path.join(ROOT, "android", "engine-pins.json")
 # cells-file platform token -> device-runs.csv platform value
-CSV_PLATFORM = {"ios": "ios", "mac": "mac", "android": "android", "windows": "windows"}
+CSV_PLATFORM = {"ios": "ios", "mac": "mac", "android": "android", "windows": "windows", "linux": "linux"}
 
 
 # the cpu-cap-rule line as the tables print it ("15 %"); the value lives in render_leaderboard
@@ -133,7 +135,10 @@ def _arm_of(plat, runtime, opts):
         # a GPU row that names the GPU it asks Windows for (adapter=igpu: litert-lm-gpu-igpu,
         # scripts/run_windows_matrix.py ADAPTERS)
         return f"{runtime}-{opts.get('backend', 'gpu')}-{opts['adapter']}"
-    if plat in ("android", "windows") and runtime in ("litert-lm", "llama.cpp") and opts.get("backend"):
+    if plat == "windows" and runtime == "litert-lm" and opts.get("cpu-threads"):
+        # a CPU row that asks for a thread count is an arm of its own (scripts/run_windows_matrix.py)
+        return f"{runtime}-{opts.get('backend', 'cpu')}-threads{opts['cpu-threads']}"
+    if plat in ("android", "windows", "linux") and runtime in ("litert-lm", "llama.cpp") and opts.get("backend"):
         return f"{runtime}-{opts['backend']}"
     if plat in ("mac", "ios") and runtime in ("litert-lm", "llama.cpp") and opts.get("backend") == "cpu":
         # the iPhone app and Mac yardstick stamp litert-lm-cpu / llama.cpp-cpu when
@@ -196,13 +201,17 @@ def grid_sections(dcells):
 def is_beside_capture(platform, arm, model, task, source):
     """Does the capture name mark a beside release, even without a matching cells row?"""
     name = os.path.basename(source or "")
-    if platform == "mac" and (arm.startswith("executorch") or arm in MAC_BESIDE_RUNTIMES):
-        base = "executorch" if arm.startswith("executorch") else arm
+    # the CPU arms of the yardstick keep the runtime's name in the capture (litert-lm_…_cpu_ctx2048.jsonl)
+    base = "executorch" if arm.startswith("executorch") else arm[:-len("-cpu")] if arm.endswith("-cpu") else arm
+    if platform == "mac" and base in MAC_BESIDE_RUNTIMES + MAC_BESIDE_PROGRAMS:
         stem = f"{base}_{model}_{task}".replace("/", "_").replace(".", "_")
         return name.startswith(stem) and "_beside" in name[len(stem):] and name.endswith(".jsonl")
     if platform == "android":
         stem = f"{arm}_{model.replace('/', '_')}_{task}"
         return name.startswith(stem) and "__beside" in name[len(stem):] and name.endswith(".json")
+    if platform in ("windows", "linux"):
+        stem = f"{arm}_{model.replace('/', '_')}_{task}"
+        return name.startswith(stem + "__beside") and name.endswith(".jsonl")
     return False
 
 
@@ -239,6 +248,12 @@ def context_of(plat, arm, mid, task, opts, rows=None):
         if a and a["warm" if headline_regime(plat, task, a) == "warm" else "cold_median"]:
             changed.add(device)
     return (new, dict.fromkeys(before - changed, was)) if changed else (was, {})
+
+
+def withdrawn_words(session):
+    """Why a session that was published counts no more (scripts/withdraw.py), "" for every other one."""
+    gone = session.get("withdrawn") if isinstance(session, dict) else None
+    return f"withdrawn: {gone.get('why')} ({gone.get('day')})" if isinstance(gone, dict) else ""
 
 
 def session_admitted(campaign):
@@ -534,8 +549,11 @@ def aside_mark(c):
 def pass_mark(c):
     """The mark of a llama-bench row and same-pass-rule: "(mean of repetitions)" or "(first repetition only)" on
     a number none of whose runs has the repetition that counts, "(k runs of another repetition left out)" where
-    others had it; "" on every other row."""
+    others had it. And of a row with runs whose reply fell (run_flags reply-fell-<percent>), which count:
+    "◇ reply fell (k of N runs)". "" on every other row."""
     marks = [f"({c['bench_other']})"] if c.get("bench_other") else []
+    if c.get("reply_fell_n"):
+        marks.append(f"◇ reply fell ({c['reply_fell_n']} of {c['n']} runs)")
     if c.get("bench_left_out_n"):
         marks.append(f"({c['bench_left_out_n']} runs of another repetition left out)")
     return " ".join(marks)
@@ -673,7 +691,7 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
         return {b["opts"]["beside"] for b in beside_cells.get(slot_key(c), ()) if not exclusion(b, keys)}
     out_cells, read = [], {}
     aside = set_aside.whole_rows([os.path.join(ROOT, "results", "raw")] if raw_dirs is None else raw_dirs, rows)
-    for plat in ("mac", "ios", "android", "windows"):
+    for plat in ("mac", "ios", "android", "windows", "linux"):
         plat_cells = [c for c in cells if c["platform"] == plat]
         if not plat_cells:
             continue
@@ -681,12 +699,15 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
             for c in plat_cells:
                 why = exclusion(c, keys_of.get(ident, ()))
                 context = c["context_on"].get(ident, c["context_tokens"])
-                taken = set() if c.get("base_arm") else claimed(c, keys_of.get(ident, ()))
+                # on the Mac the capture's name says it (is_beside_capture): the pin can move to a release that a
+                # beside= line still names
+                taken = set() if c.get("base_arm") or plat == "mac" else claimed(c, keys_of.get(ident, ()))
                 sel = [r for r in rows
                        if r["platform"] == plat and r["device"] == ident
                        and r["runtime"] == c.get("base_arm", c["arm"]) and r["model_id"] == c["model_id"]
-                       and (is_release(r.get("engine_version"), c["opts"]["beside"]) if c.get("base_arm")
-                            else not any(is_release(r.get("engine_version"), tag) for tag in taken)
+                       and (is_release(release_of_stamp(plat, r.get("engine_version")), c["opts"]["beside"]) if c.get("base_arm")
+                            else not any(is_release(release_of_stamp(plat, r.get("engine_version")), tag) for tag in taken)
+                            and not newer_than_pin(r)
                             and not is_beside_capture(plat, c["arm"], c["model_id"], c["task"], r.get("source")))
                        and r["task"] == c["task"]
                        and (not context or ctx_key(r.get("context_tokens")) == context)
@@ -701,6 +722,7 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
                     "status": "missing", "reason": "", "decode_tps": None,
                     "spread_pct": None, "n": 0, "prefill_tps": None, "ttft_ms": None,
                     "ttft_left_out": "",  # why a measured cell has no time to first token
+                    "prefill_apart": "",  # its slowest and fastest prompt speed, where they lie far apart
                     "mem_mb": None, "quant": "", "engine": "", "captured": "",
                     "campaign": "", "thermal_initial": "", "stale": False,
                     # the cell's context-tokens= ("" = none: every allocation's rows)
@@ -776,14 +798,14 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
                     rec.update(status="measured" if dec else "no-decode", regime=regime,
                                decode_tps=dec, spread_pct=spread, n=n,
                                prefill_tps=a["prefill"], ttft_ms=a["ttft"],
-                               ttft_left_out=a["ttft_left_out"],
+                               ttft_left_out=a["ttft_left_out"], prefill_apart=a["prefill_apart"],
                                mem_mb=a["mem"], mem_peak_mb=a["mem_peak"],
                                quant=a["quant"], engine=a["engine"],
                                captured=captured, campaign=a["campaign"],
                                thermal_initial=",".join(a["thermal_initial"]),
                                stale=stale, age_days=age)
                     # same-pass-rule, only where it has something to say (pass_mark)
-                    rec.update({k: a[k] for k in ("bench_other", "bench_left_out_n") if a[k]})
+                    rec.update({k: a[k] for k in ("bench_other", "bench_left_out_n", "reply_fell_n") if a[k]})
                     # the session's runs that would have pooled (cache-build runs aside)
                     would = would_pool(a)
                     rec["run_ended"] = run_ended_reason(a)
@@ -1060,7 +1082,7 @@ def render_md(out_cells, cells_path, stale_days, today, include_cpu_capped=False
                         str(c["n"]), c["run_ended"] or "—", c["text_fail"] or "—", c["cpu_capped"] or "—",
                         c["cpu_capped_counted"] or "—", mb, tok,
                         fmt_bw(bw_of(c)) if c["bw_util_pct"] is not None else "n/a",
-                        fmt(c["prefill_tps"]) + (form_mark(c, "prefill_tps") if c["prefill_tps"] else ""),
+                        fmt(c["prefill_tps"]) + prompt_note(c["prefill_apart"]) + (form_mark(c, "prefill_tps") if c["prefill_tps"] else ""),
                         fmt(c["ttft_ms"], 0) + ttft_note(c["ttft_left_out"]) + (form_mark(c, "ttft_ms") if c["ttft_ms"] else ""), fmt(c["mem_mb"], 0),
                         fmt(c["mem_peak_mb"], 0), c["thermal_initial"] or "—",
                         f"{c['captured']}{f' ({last_measured(c)})' if c['stale'] else ''}",
@@ -1071,7 +1093,9 @@ def render_md(out_cells, cells_path, stale_days, today, include_cpu_capped=False
                      "recorded at that KV allocation; — = the cell pins none). artifact MB = "
                      "decimal megabytes of the whole artifact; MB/token = the bytes a decode step "
                      "reads (artifact minus per-token-gathered tables, models/artifact-bytes.json); "
-                     "bw util = decode tok/s × MB/token ÷ this device's ceiling. left out = the "
+                     "bw util = decode tok/s × MB/token ÷ this device's ceiling. prefill (runs A to B) = the "
+                     f"fastest run read the prompt more than {PROMPT_APART:g} times as fast as the slowest: both are "
+                     "named, the number is their median. left out = the "
                      "session's runs that ended badly, by their flags (run-ended-rule). text fail = "
                      "the session's runs whose decoded text failed the text check (kept out of "
                      "every number, text-check-rule) / the runs that would have pooled, cold "
@@ -1104,7 +1128,8 @@ CSV_FIELDS = ["platform", "device", "device_display", "regime", "model", "arm", 
               "artifact_bytes", "stream_bytes", "bw_ceiling_gbps", "bw_basis", "bw_util_pct",
               "mem_peak_mb", "context_tokens", "text_fail", "cpu_capped", "cpu_capped_counted",
               "cold_tps", "run_ended", "pass_state", "state_mark", "ttft_left_out",
-              "cold_prefill_tps", "cold_ttft_ms", "still_rising", "reply_note", "text_left_out", "faster_form", "start_to_first_word_ms"]
+              "cold_prefill_tps", "cold_ttft_ms", "still_rising", "reply_note", "text_left_out", "faster_form", "start_to_first_word_ms",
+              "prefill_apart"]
 
 
 def write_outputs(out_cells, md, md_path, out_dir, include_cpu_capped=False):

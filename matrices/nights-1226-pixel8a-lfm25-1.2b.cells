@@ -1,0 +1,10 @@
+# Pixel 8a, CPU, the 1,024 / 256 protocol task: LFM2.5 1.2B, LiteRT-LM and llama.cpp in turns with two files of the same bits
+# No weekly list has this pair.
+# Three launches a row; the runner turns every second round.
+
+android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf
+
+# --- LFM2.5-1.2B-Instruct ---
+android litert-lm litert-community/LFM2.5-1.2B-Instruct native-benchmark-1024x256 backend=cpu regime=warm file=LFM2.5-1.2B-Instruct_int4.litertlm context-tokens=2048
+android llama.cpp mlboydaisuke/edge-llm-bench-files native-benchmark-1024x256 file=LFM2.5-1.2B-Instruct/LFM2.5-1.2B-Instruct-Q4_0-head-emb-Q8_0.gguf
+

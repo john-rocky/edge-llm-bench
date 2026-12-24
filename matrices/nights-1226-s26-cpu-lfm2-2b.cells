@@ -1,0 +1,18 @@
+# Galaxy S26, CPU, the 1,024 / 256 protocol task: LFM2 2.6B and LFM2 2.6B Exp, LiteRT-LM and llama.cpp in turns
+# On the CPU this phone has llama.cpp's numbers of these models in this task from 2026-12-01 (b11721) and none of LiteRT-LM.
+# LiteRT-LM runs two files of 2.6B, _int4 and _int4_v0200: which of the two is faster on a phone's CPU differs from model to model, and
+# no phone has run either on its CPU. The slower one goes out after this run. 2.6B Exp runs _int4 alone: the answers of its
+# _int4_v0200 file are not usable on the CPU (models/tracked-models.json). llama.cpp runs Q4_K_M, as in its numbers of 2026-12-01. Its
+# file does not have the bits of LiteRT-LM's files.
+# Three launches a row; the runner turns every second round. When time is short, cut 2.6B Exp.
+
+android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf
+
+# --- LFM2-2.6B ---
+android litert-lm litert-community/LFM2-2.6B native-benchmark-1024x256 backend=cpu regime=warm cooldown=300 file=LFM2-2.6B_int4.litertlm context-tokens=2048
+android litert-lm litert-community/LFM2-2.6B native-benchmark-1024x256 backend=cpu regime=warm cooldown=300 file=LFM2-2.6B_int4_v0200.litertlm context-tokens=2048
+android llama.cpp LiquidAI/LFM2-2.6B-GGUF native-benchmark-1024x256 cooldown=300 file=LFM2-2.6B-Q4_K_M.gguf
+
+# --- LFM2-2.6B-Exp ---
+android litert-lm litert-community/LFM2-2.6B-Exp native-benchmark-1024x256 backend=cpu regime=warm cooldown=300 file=LFM2-2.6B-Exp_int4.litertlm context-tokens=2048
+android llama.cpp LiquidAI/LFM2-2.6B-Exp-GGUF native-benchmark-1024x256 cooldown=300 file=LFM2-2.6B-Exp-Q4_K_M.gguf

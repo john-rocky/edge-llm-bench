@@ -19,6 +19,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import build_summary  # noqa: E402
 import pair  # noqa: E402
+import bench_common  # noqa: E402
 import parsers  # noqa: E402
 import regression_watch  # noqa: E402
 import render_dashboard  # noqa: E402
@@ -248,6 +249,21 @@ class SamePass(unittest.TestCase):
             rec = {**record(100.0, 10.0), **change}
             self.assertIsNone(parsers.llama_bench_counted(rec, None))
             self.assertEqual(self.rates(self.row(rec, None)), ("100.0", "10.0", ""))
+
+    def test_a_launch_of_five_passes_keeps_its_own_number(self):
+        def test(prompt, reply, samples):
+            return {"n_prompt": prompt, "n_gen": reply, "n_depth": 0 if prompt else 1024, "avg_ts": sum(samples) / 5, "samples_ts": samples}
+        record = {"runtime": "llama.cpp-cuda", "task": "native-benchmark-1024x256",
+                  "metrics": {"promptTokensPerSecond": 103.0, "decodeTokensPerSecond": 12.0, "promptTokenCount": 1024, "generatedTokenCount": 256},
+                  "conditions": {"sampler": parsers.LLAMA_BENCH_SAMPLER, "launchPasses": [{"pass": 2}], "launches": [
+                      {"llamaBenchTests": [test(1024, 0, [101.0, 103.0, 104.0, 107.0, 110.0])]},
+                      {"llamaBenchTests": [test(0, 256, [8.0, 11.0, 12.0, 13.0, 16.0])]}]}}
+        got = parsers.llama_bench_counted(record, None)
+        self.assertEqual((got["prefill"], got["decode"], got["prefillMean"], got["decodeMean"]), (103.0, 12.0, 105.0, 12.0))
+        self.assertEqual(bench_common.other_pass(got["pass"]), "")
+        del record["conditions"]["launchPasses"]  # the same record without them: repetition 1 and repetition 2
+        got = parsers.llama_bench_counted(record, None)
+        self.assertEqual((got["prefill"], got["decode"]), (101.0, 11.0))
 
     def test_the_pair_reads_the_same_repetition(self):
         self.s26_rows()

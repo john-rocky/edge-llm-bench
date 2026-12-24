@@ -290,8 +290,12 @@ and the runner refuses to start (exit 75, SKIPPED, nothing runs) unless that bui
 `ops/beside-pins.json` registers for `<tag>`, so a beside record never stamps the pin or `unknown` and never lands
 in the pinned row (`ET_MAC_RUNNER_DIR`, which names the pinned runners, is ignored for a beside line). The
 weekly job starts each capture session in a fresh campaign folder, so a beside line added later never resumes an older
-capture. The Mac's mlx-lm lines do the same with a Python environment (next section). A beside line of another
-runtime is dropped before the session starts (`beside-not-supported`, in SKIPPED.txt) until its runner learns the same.
+capture. The Mac's mlx-lm lines do the same with a Python environment, and its LiteRT-LM, llama.cpp and MLX Swift lines
+with a second program (the sections on MLX in two versions and on two Mac programs, below). A beside line of another runtime is dropped before the session starts
+(`beside-not-supported`, in SKIPPED.txt) until its runner learns the same.
+On Windows (LiteRT-LM and llama.cpp), `<tag>` is a release `windows/engine-pins.json` registers. The two lines' runs take
+turns, run 1 of the pinned line, run 1 of the beside line, run 2 of the pinned line and so on, each release from an engine
+dir of its own; a tag the file does not hold leaves that line out with the reason, and the pinned line runs as always.
 
 ### A row whose context changes (`context-was=`, 2026-12-23)
 
@@ -312,6 +316,24 @@ alone. Without the option, a device that was not measured with the new context h
 On the phones a newer release that hangs, crashes or is not there never costs the pinned rows a launch: its rows are left out
 (`CELL_LEFT_OUT` in SKIPPED.txt), for the run, the night or for good
 ([dashboard-recurring-job-v1.md](dashboard-recurring-job-v1.md) §18).
+
+### A list that is only for the spread by chance (2026-12-24)
+
+How far two runs of one version lie apart by chance is measured by running that version beside itself. Such a list says so in a
+line of its own, with the reason in its own words:
+
+```
+# only for the spread: one version beside itself
+```
+
+Its records are published like all others, and no table takes a number from them: not the summary, the leaderboard, the dashboard, a
+chart or the page. The mark goes with the run, not with the name of the list or with who started it: the runner writes the words
+beside the records before the first one (`results/raw/<campaign>/SPREAD_ONLY.txt`, `scripts/list_copy.py`), and
+`scripts/build_summary.py` leaves such a folder out as it leaves out a comparison's (`compare.json`). When the job ran the list and its
+anchor was good, `SESSION.json` says `"admitted": false` with these words as the reason and again under `spread_only`; the list has run
+for this week all the same. With a bad anchor it is a refused run like any other. A row of it without a number, or one that the check
+holds back, waits for the list's next turn: in a list of its own, without the mark, it would be in the tables. Only
+`scripts/count_moves.py` reads these records.
 
 ### MLX in two versions in one session (mlx-lm, 2026-12-23)
 
@@ -347,6 +369,82 @@ mac mlx-lm mlx-community/gemma-4-e2b-it-4bit long-context-1024-gen256 revision=<
 - Alternate the two versions within the sitting: list the pinned and the beside line of each model next to each
   other and run the file with `ROUNDS=2` (the second round runs the list backwards, so each version is measured first
   once).
+
+### Two Mac programs in one session (LiteRT-LM, llama.cpp, MLX Swift, 2026-12-23)
+
+The Mac's `yardstick` holds one version of each runtime, so a newer release needs a second program, in `.build/beside/`.
+
+- **LiteRT-LM** comes as its project's release binary, so the second program is a published one:
+  `./bench setup mac --beside <tag>` takes the archive that holds the release from `releases/index.json`, checks it and
+  starts it once. A session fetches a missing one itself before its first line; after the same failure twice it stops
+  trying and says which command a person runs.
+- **llama.cpp** comes as its project's release binary too, but a Mac program with a newer one is rarely published. So the
+  Mac that measures builds it, as for MLX below: `python3 scripts/build_mac_beside.py <tag> --register`. Both programs then
+  hold the framework of the project's own release (`llama-<tag>-xcframework.zip`, checked against the digest GitHub gives
+  for it, and again in the finished program). Its entry in `ops/beside-pins.json` stands under `llama.cpp-mac`. Where the
+  pinned program is a published one, the second one is too. A new framework beside the old program would not do: the program
+  is compiled against the framework's header, a structure that it passes by value changes every few releases, and the two
+  would then give a wrong number, not an error.
+- **MLX Swift** is compiled into the program together with the benchmark's own code, so the second program is built on the
+  Mac that measures: `python3 scripts/build_mac_beside.py <version> --register` takes the commit the pinned program was
+  built from, moves MLX and nothing else, and builds it with the same script (`scripts/build_yardstick_mac.sh`). No pin
+  of the checkout moves. `--register` writes the program's entry into `ops/beside-pins.json`: the command, the commit and the
+  SHA-256 of both programs, a hash of the benchmark's code, and the Xcode. A `beside=` line without that entry stays out. A session never
+  builds: without the program the pair stays out, with one line. When the pinned program is built again from newer code, the
+  second one has to be built again too.
+
+```
+mac litert-lm litert-community/Qwen3-0.6B short-chat context-tokens=2048
+mac litert-lm litert-community/Qwen3-0.6B short-chat context-tokens=2048 beside=v0.22.0
+```
+
+- The tag is the runtime's own release: `v0.22.0` LiteRT-LM (the engine library), `b13400` llama.cpp, `0.33.1` mlx-swift.
+  The line stands right after its pinned line and has the same options (`validate_cells.py`). Tasks: `native-benchmark-*`,
+  `short-chat` and `long-context-*`. No NPU or YNNPACK lines, and never the session anchor.
+- The pinned line runs and is judged as without the pair. Then the second program runs twice and the pinned one once
+  more: old new new old, each a launch of `runs=` runs with the line's cooldown before it. A slow drift of the machine
+  meets both releases alike.
+- LiteRT-LM's GPU lines with a prompt of 1,024 tokens or more (`long-context-*`, and `native-benchmark-<P>x<D>` from
+  P = 1024) go on with old new, so each release has three launches. Counted from launches of one build on the M4 Max (GPU, most of them
+  from the session of 2026-09-18), a slower release then shows in the prompt speed from about 6 %, with two launches a side
+  from about 25 %. Its reply speed and llama.cpp's show from about 6 % either way; for LiteRT-LM on the CPU and
+  for MLX Swift there is no count yet, and they stay at two. A campaign keeps the order of every pair in `beside_pairs.json`, so pairs of both lengths are read alike.
+- The new release's records go into `…_beside<tag>.jsonl`, which appears whole and only for a pair that counts. The
+  later launches of the pinned program stay in the campaign's `beside/` folder with the launches of a refused pair. No
+  summary, page, anchor or alert reads that folder. `beside_pairs.json` has every pair: the launches in their order with
+  their numbers, both programs, and what differs.
+- A pair counts when the runtime is the one difference that matters (`scripts/mac_beside.py`). It is refused when both
+  programs have the same version of the runtime or a version is unknown, when their measurement code differs, when the
+  model, its file, the prompt, the context, the system or the build configuration differs, when a launch fails the
+  spread check or a run of it ended badly (`scripts/run_flags.py`), and when two launches of one release differ by more
+  than 5 % in decode (of three launches, the two that are furthest apart).
+- A second program that was built here, as it always is for MLX, also needs the pinned one's build script, code of the
+  benchmark, Xcode and SDK. The code is compared by the hash in `BUILD.json`, which `scripts/build_yardstick_mac.sh` writes
+  beside each program it builds (`scripts/mac_build.py`): the protocol stamp of `yardstick version` does not move with every
+  change of the code. A program without that file has no such pair. The new release's records name both programs, by their commit and their
+  SHA-256, in `engineArtifact`. The pinned side is the program of every weekly line itself, never a copy built for the pair.
+- Every other difference is a `NOTE` line of `BESIDE.txt`: the runtime's own parts that move with it (LiteRT-LM's Swift
+  package, mlx-swift-lm), the other engines in the second program, its Xcode, a prompt that is a few tokens longer, and
+  programs that used the CPU beside the launches of one release only.
+- The second program keeps LiteRT-LM's caches in a folder of its own that goes after the pair, so neither release reads the
+  other's. After a run that was killed, the next one takes that folder away. The first launch of each release builds the
+  caches. Only warm runs are compared.
+- A release that does not run costs its own pairs. A launch of a pair may take three times as long as the pinned line's own
+  launch and a minute more. After two pairs of a session that a launch of the new release ended, and none that counted, its
+  program is not started again in that session (`program-failed`), and the pairs of the other runtimes go on. A wide
+  spread or a warm machine does not count as such an end.
+- A pair never holds up the pinned lines. A refusal is a line of `BESIDE.txt`, never of `FAILURES.txt`; no part and no
+  rung waits for one; all pairs of one run together take at most 51 minutes, or the `beside_minutes` of the
+  part in `ops/dashboard-v1/schedule.json` (the runner's `BENCH_BESIDE_MINUTES`). A pair adds three launches
+  to its line: about 2.5 minutes for a small model, 4.5 for Gemma 4 E4B and Qwen3 4B, 5 to 8 for the 26B to 35B models.
+  One with three launches a side adds five: about 4, 7.5 and 8 to 13 minutes. The 51 minutes hold every
+  pair of one newer release in the page's text parts (`dashboard-text-v1-mac-{t,u,a,b}.cells`; the longest, u with
+  LiteRT-LM, takes 46.6 minutes) and 10 % more. The other lists would take longer, with prompts up to 31,744 tokens and
+  cooldowns of 300 s: all pairs of one LiteRT-LM release take more than an hour and a half in the longest rungs. There the pairs
+  run that fit, in the order of the list. A pair that finds no time left is refused as `no-time`, and the pinned lines go
+  on. A sitting whose list has pairs gets that much more time in the Mac's queue.
+- `beside-pair` in the session check ([session-check-v1.md](session-check-v1.md)) holds a session whose
+  `…_beside<tag>.jsonl` is not the half of a pair that counts.
 
 On Android a beside line names the release's side build with the same label, `engine-build=<tag> beside=<tag>`, or on
 a LiteRT-LM GPU line the release's GPU build, `engine-build=<tag>-pregpu beside=<tag>`, and on a llama.cpp GPU line
@@ -699,11 +797,11 @@ Rows. Every active `short-chat` row on LiteRT-LM, llama.cpp and MLX has one
 `cooldown=`, placed after its model block's short-chat rows, in the same arm
 order: 45 rows, 15 per platform. A twin carries no `anchor=` / `runs=` — the
 session anchor stays the short-chat cell, and the 0.6B anchor model's 1024 row
-is an ordinary payload row (on Android it sits in storage half a, where that
+is an ordinary payload row (on Android it sits in the part qwen06, where that
 model's file is pushed). An `exclude=` short-chat row keeps its reason on the
 twin (iPhone MLX Gemma 4 E4B, `app-killed-at-model-load-sigkill`:
 failed-runs-stay). Core AI has no 1024 rows. The Android storage halves
-(`dashboard-text-v1-android-{a,b1,b2}.cells`) carry the same lines as the
+(`dashboard-text-v1-android-{qwen06,qwen17,e2b,qwen4b-short,qwen4b-long,b2}.cells`) carry the same lines as the
 parent, each model's 1024 rows in the half that pushes its files. The
 1024-only files `matrices/dashboard-longctx1024-v1.cells` (Mac + iPhone) and
 `matrices/dashboard-longctx1024-v1-android-{a,b1,b2}.cells` hold the same
@@ -1288,7 +1386,7 @@ LiteRT bundles and caches out every week (job doc §3).
 
 Expected each week, from the job's code path (not yet seen in a weekly session): the GPU's first
 Qwen3 4B and Gemma 4 E4B launch is labelled `firstEver` and pools into no number (n 2 of 3). The
-rotation before half a deletes halves b1 / b2's copies with their markers, the halves push those
+rotation before a part deletes the other parts' copies with their markers, the parts push those
 files again, and a re-push drops the file's markers too (`run_cell.push_verified`); the GPU marker
 is per model, while the OpenCL program cache it stands for is per build (`engines/<tag>/clcache`,
 which the rotation leaves alone). A marker per build is the open fix.
@@ -1327,6 +1425,8 @@ Android cell whose records name the second pass of their launch as the one that 
 reads it, `(warm)`, with the first pass beside it (`cold_tps`, `cold_prefill_tps`,
 `cold_ttft_ms`). `start_to_first_word_ms` is the wall clock from the start of the program to the first word of the
 first pass. Where no second pass is valid the cell has no number and says so.
+A later set of runs of the same release whose launches make one pass (an anchor row may) never takes the place of one that counts the
+second. The first set of runs of a new release has its number, and its `pass_state` says what it is.
 One rule for this repo's dashboard table and the dashboard page: `scripts/render_dashboard.py`
 `headline_regime` (its detail table gives the cold value; a grid cell that reads another regime
 than its device's header says `(cold)` / `(warm)`; one whose launches' fifth pass was still more than 5 % faster than the
@@ -2049,6 +2149,57 @@ within 3.6 % either way on `llama.cpp-gpu` and `litert-lm-gpu-igpu`, and the col
 rows in both of their pairs (by 4.0 to 48.1 %): a GPU row's later sitting can read lower for the wait alone, on the
 same machine.
 
+## Linux column (2026-12-23)
+
+`matrices/dashboard-linux-v1.cells`: the Windows column's models on the CPU of a Linux x86-64 machine, each file at a
+named Hub commit, platform `linux`, measured once a week by the machine's own firing (`scripts/linux_week.py`; the device entry
+`linux-cpu` of `ops/dashboard-v1/schedule.json` names the CPU model the column stands for, and nothing is measured on another).
+
+- **Engines:** llama.cpp's release archive and LiteRT-LM's Python package, from `ops/linux-engines.json` with their SHA-256
+  (`scripts/linux_engines.py --register ENGINE TAG` adds a release). A `beside=TAG` row runs that registered release right before
+  or after the pinned row it copies, pinned first on one row and new first on the next; `version-trigger` writes these rows. A new
+  release that fails is a line of the campaign's `HOST.json` and never holds the pinned rows up: its row is left out when the
+  pinned rows still to come, measured by the longest launch so far, would no longer have their time.
+- **Tasks:** `native-benchmark-1024x256` and `short-chat` for both engines. LiteRT-LM's short chat is one message in a new
+  conversation of its Python package on one engine, read in one prompt pass (`metrics.prefillTurns`; another number is refused);
+  its first token is read from the engine's clock, from the message on (`metrics.firstTokenLatencyMS`), and its first text,
+  which can be some tokens later, stands beside it (`firstTextLatencyMS`). `metrics.firstStepAtMostMS` on both tasks: the time to
+  the first token less the prompt's. llama.cpp's first token is the end of its prompt clock, which starts behind its chat
+  template and tokenizer; LiteRT-LM's time holds both. The two are shown and have no order.
+- **Launch:** one process, one cold run and three warm ones, on the physical cores of one socket. Every row has two launches: the list
+  runs forward, then backward, so that the engines take turns. The number of a launch is the middle one of its three warm runs, the
+  column's number the middle one of its launches (of two: their mean). A second launch that has no time left is left out, the short
+  chats' first; a row with one launch has no order beside another.
+- **Threads:** llama.cpp runs on its own default number, one per physical core, here 8 (a row without the word). LiteRT-LM runs on 6
+  (`cpu-threads=6` on its rows) and not on its own default of 4, because it does the whole 1,024/256 task faster with them: in 7.8 s
+  instead of 8.7 on Qwen3 0.6B and in 8.8 s instead of 9.2 on Gemma 4 E2B (measured on this machine on 2026-12-23, two launches
+  each). With 8 threads it took 7.9 and 8.7 s. The prompt is read 30 to 39 % faster with 6, the reply itself comes 1 to 3 % slower.
+  The short chats run on 6 as well and were not tried separately. llama.cpp took longer with 4 and with 6 threads than with its own
+  8 on both models.
+  Another number of threads is another way of measuring, so the rows of both engines begin a new series with it. The runner passes
+  both numbers and keeps both engines to one hardware thread of each physical core. The Windows column's LiteRT-LM runs on 4
+  threads; its text rows are cold.
+- **Alone:** the machine is not used for this list alone. A launch starts after three one-second readings in a row with
+  at most 0.25 cores in use. While it runs, all CPU time that is neither the engine's nor the runner's is read twice a second, with
+  the CPUs the engine may use. The prefill and the decode of a run are judged apart, each on its own time: a launch is set aside and
+  repeated, at most three times, when one of them had more than 0.25 cores of other work beside it on average, when the readings
+  cover less than three quarters of it, or when the engine could use other CPUs than the record names. A phase shorter than a second
+  is judged on the second it ends with. Each record carries `othersCoresPrefill` and `othersCoresDecode`, `othersCores` for the
+  whole run with the load before it, the highest reading as `othersCoresPeak`, and the clock (`cpuMHzMedian`). Why 0.25: with
+  0.3 to 0.4 cores beside them, runs on this machine lost up to 3.5 % of their decode speed, and one with 0.2 to 0.3 beside its
+  prefill 13.5 % of that.
+  One list at a time: another one on this machine ends at once and says who is at work; the same one, started a second time, waits
+  for the first start's end.
+- **What a record names:** the model file's SHA-256 (`model.sha256`), the engine's release and its SHA-256, the way of measuring
+  (`metrics.harnessStamp`, a new word whenever the runner measures in another way or an engine gets another number of threads) and the system with its build
+  (`device.systemVersion`, `systemBuild`, `systemDistribution`). llama.cpp's own log (`-lv 4`) names its threads, the CPU's
+  features, the packed weights and the cache.
+- **Anchor:** the first two Qwen3-0.6B benchmark rows open the list, so their second launches close it. The session is admitted
+  when they read within `drift_pct` of their start and, on the same release and the same way of measuring, within `session_pct`
+  of the last admitted session.
+- **A row without a number:** the list is posted with the rows it has, and measured a second time at the week's next slot. The
+  ledger line names how many rows have no number and the first one's reason.
+
 ## llama.cpp protocol rows: two launches per run (2026-11-16)
 
 On an attached phone, a llama.cpp `native-benchmark-<P>x<D>` run is two llama-bench launches (`android/bench/run_cell.py`
@@ -2086,3 +2237,28 @@ rate: the one with a whole pass before it (`methodology/fairness-rules.md` same-
 records the same way from their logs (`bench_pass`, `prefill_tps_mean`, `decode_tps_mean`), so `harnessStamp` does not
 change and a series is not cut. In the one-launch records above, the decode test follows six
 prompts of 1,024 tokens, and `bench_pass` reads `decode 2 of 5 after 5 prompt passes`.
+
+## Two apps on the iPhone
+
+The iPhone app holds one version of each engine, and the phone holds one of the bench's apps at a time: a new version is measured
+beside the pinned one by changing the app twice in one run.
+
+- **The apps.** `scripts/build_ios_apps.py` builds the app with the pinned engines of environment.lock.json and, from the same commit
+  with the same Xcode, one with a single engine at another version. Each has a number of its own (`CFBundleVersion`, 20261224.1),
+  which the phone reports and every record carries (`device.appBuild`), and keeps LiteRT-LM's caches in a folder of its own.
+- **The sitting.** `scripts/iphone_beside.py sit` runs the short list (matrices/iphone-beside-v1.cells) in four blocks: pinned new new
+  pinned. Every row gets the order old new new old, as a pair on the Mac, and is closed by the same rules: each launch passes the
+  gate, the two launches of one version agree within 5 %, and nothing but the engine differs in the records. Before each block one
+  launch per model counts for nothing, then the phone rests as long as before a row. Only rows whose four launches end in time run.
+- **What it leaves.** The campaign folder has `compare.json`, so the summary takes no number from it. The pairs are in
+  `beside_pairs.json`, in the form the Mac's have.
+- **The way back.** `scripts/iphone_app.py` writes a note before the first install and takes it away when the phone has said that
+  the week's app is back. Whoever takes the phone and finds the note brings the week's app back first, or does not start. The way
+  back waits for nothing; the other installs wait at most five minutes for a measurement of the computer to end.
+- **In the weekly job.** With `"beside": {"cells": ..., "until": "HH:MM", "sittings": N}` in the phone's entry of
+  ops/dashboard-v1/schedule.json, a morning whose list ends early enough goes on with the newest app of an engine, until each row
+  has N pairs. An iPhone row in a cells file takes no `beside=`.
+
+After a new app for the week: `python3 scripts/iphone_app.py weekly --device UDID --number NUMBER`. For an app without a number, which
+is told by its place on the phone alone, `--app PATH.app`; `--tell FILE` then keeps the output of its last install, which names that
+place, where another program looks for it.

@@ -1,0 +1,1292 @@
+#!/usr/bin/env python3
+"""scripts/windows_week.py end to end against a stand-in PC (windows/standin): a scratch copy of the harness measures a week
+of eight rows there, with the PC in use, disturbed, gone in the middle and this host gone in the middle. Exit 1 when
+anything differs. Needs PowerShell 7 (pwsh on PATH, or BENCH_PWSH) and Linux; without them it says so and exits 0, and 1 where CI is
+set.
+
+  python3 scripts/windows_week_selftest.py [test ...]
+  python3 scripts/windows_week_selftest.py --jobs N     every test in a process of its own, N at a time: most of each one is waiting
+"""
+import concurrent.futures
+import csv
+import datetime
+import hashlib
+import json
+import os
+import pathlib
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+import zipfile
+from unittest import mock
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(ROOT / "windows" / "standin"))
+import run_windows_matrix_selftest as native  # noqa: E402
+import standin  # noqa: E402
+import windows_week  # noqa: E402
+
+PWSH = os.environ.get("BENCH_PWSH") or shutil.which("pwsh")
+KEY = "fakepc"
+TASK_LIST = native.SIX.replace("runs=3", "runs=2")
+CHAT_LIST = f"""
+windows litert-lm litert-community/gemma-4-E2B-it-litert-lm {native.TASK} backend=cpu regime=warm runs=2 file=gemma-4-E2B-it.litertlm context-tokens=2048
+windows llama.cpp unsloth/gemma-4-E2B-it-GGUF {native.TASK} runs=2 file=gemma-4-E2B-it-Q4_K_M.gguf
+"""
+# how much slower than usual this host is: BENCH_TEST_SLOW=5 gives every wait of the tests five times as long
+SLOW = float(os.environ.get("BENCH_TEST_SLOW") or 1)
+# the waits of the scratch copy: what takes minutes on a real host takes seconds here
+FASTER = {
+    "scripts/windows_week.py": [("ASK_AGAIN = 60 ", "ASK_AGAIN = 0.3 "), ("GRACE = 45 ", f"GRACE = {0.2 * SLOW} "), ("LAST_WORD = 5 ", f"LAST_WORD = {SLOW} "), ("LEAST = 20 ", "LEAST = 0.05 "),
+                                ("TAIL = 10 ", "TAIL = 0 "), ("FETCH = 3 ", "FETCH = 0 "), ("\"-WindowsWaitMinutes\", \"45\"", f"\"-WindowsWaitMinutes\", \"{0.1 * SLOW}\"")],
+    "scripts/windows_ssh_executor.py": [("WAIT_RECONNECT_SECONDS = 30", "WAIT_RECONNECT_SECONDS = 0.5"),
+                                        ("UNREACHABLE_LIMIT_SECONDS = 600", f"UNREACHABLE_LIMIT_SECONDS = {6 * SLOW}")],
+    # no shorter than in the harness: a slow host needs longer to read the module, and longer to find the PC away
+    "scripts/dashboard_job.py": [("LEFTOVER_WAIT_S = 60 ", f"LEFTOVER_WAIT_S = {60 * SLOW} ")],
+}
+
+
+def sha(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def alive(pid):
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    return True
+
+
+class Week(unittest.TestCase):
+    """A scratch harness and a stand-in PC, new for each test."""
+
+    def setUp(self):
+        self.tmp = pathlib.Path(tempfile.mkdtemp(prefix="winweek-test-"))
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.addCleanup(self.end_processes)
+        self.addCleanup(self.end_jobs)
+        self.repo, self.pc = self.tmp / "repo", self.tmp / "pc"
+        # the name in the marks and of the mutex, which every stand-in on this host shares
+        self.jobs = []
+        self.label = "bench-" + self.tmp.name.rsplit("-", 1)[1]
+        self.own_mark = f"{self.label} 2026-12-01T08:30:00 timing: an earlier week"
+        self.pc.mkdir()
+        self.pc_env = standin.build(self.pc, PWSH)
+        self.scene, self.share = self.pc / "scene", self.pc / "share"
+        self.mark, self.note = self.share / "busy.txt", self.share / "active" / f"{self.label}.txt"
+        self.linux_mark = self.pc / "no-cache-cap"
+        self.hold = self.tmp / "pc-hold"
+        self.harness()
+        self.engines()
+
+    def top_files(self, root):
+        for path in root.iterdir():
+            if path.is_file() and path.name != ".git":      # in a git worktree that file names the real repository
+                shutil.copy2(path, self.repo / path.name)
+
+    def own_repository(self):
+        subprocess.run("git init -q . && git add -A && git -c user.name=t -c user.email=t@example.com commit -qm t",
+                       shell=True, cwd=self.repo, check=True)
+
+    def harness(self):
+        for name in ("scripts", "windows", "matrices", "ops", "models", "schema", "android", "prompts"):
+            if (ROOT / name).exists():
+                shutil.copytree(ROOT / name, self.repo / name, symlinks=True, ignore=shutil.ignore_patterns("__pycache__", "local-paths.json"))
+        self.top_files(ROOT)
+        for name, pairs in FASTER.items():
+            text = (self.repo / name).read_text(encoding="utf-8")
+            for old, new in pairs:
+                self.assertEqual(text.count(old), 1, (name, old))
+                text = text.replace(old, new)
+            (self.repo / name).write_text(text, encoding="utf-8")
+        (self.repo / "matrices" / "a.cells").write_text(CHAT_LIST, encoding="utf-8")
+        (self.repo / "matrices" / "b.cells").write_text(TASK_LIST, encoding="utf-8")
+        (self.repo / "results" / "raw").mkdir(parents=True)
+        self.own_repository()
+        self.schedule = {
+            "schema": "x", "cells": "matrices/dashboard-v1.cells", "anchors": "matrices/anchors.cells",
+            "slots": [{"at": "02:00", "device": "auto"}] + [{"at": f"{datetime.datetime.now():%H:%M}", "device": "auto", "only": KEY, "weekday": d}
+                                                            for d in ("mon", "tue", "wed", "thu", "fri", "sat", "sun")],
+            "devices": {KEY: {"platform": "windows", "display": "Windows laptop (stand-in)", "identifier": "Test laptop",
+                              "start_within_minutes": 3 * SLOW,
+                              "parts": [{"tag": "chat", "cells": "matrices/a.cells"}, {"tag": "task", "cells": "matrices/b.cells"}]}}}
+        self.facts = {"ssh": "pc", "root": str(self.pc / "bench"), "models": str(self.pc / "models"), "label": self.label,
+                      "busy_file": str(self.mark), "active_dir": str(self.share / "active"), "wsl_distro": "linux",
+                      "wsl_mark": str(self.linux_mark), "vk_devices": "0", "hold": str(self.hold),
+                      "week": {"minFreeDiskGiB": 0, "pollSeconds": 5, "settleSeconds": 5}}
+        self.write()
+
+    def write(self):
+        (self.tmp / "schedule.json").write_text(json.dumps(self.schedule), encoding="utf-8")
+        (self.tmp / "host.json").write_text(json.dumps({KEY: self.facts}), encoding="utf-8")
+        (self.repo / "ops" / "local-paths.json").write_text(json.dumps({"windows_host": str(self.tmp / "host.json")}), encoding="utf-8")
+
+    def engines(self):
+        """The stand-in's engines and small model files, with the scratch registries naming their sizes and sha256s."""
+        folder, pins_path = self.pc / "bench" / "engines", self.repo / "windows" / "engine-pins.json"
+        pins = json.loads(pins_path.read_text(encoding="utf-8"))
+        label = pins["windows_pins"]["litert-lm"]
+        standin.engine(folder / f"litert-{label}", native.rwm.LITERT_EXE, ["webgpu_dawn.dll"])
+        pins["litert-lm"][label].update(litert_lm_advanced_main_windows_sha256=sha(folder / f"litert-{label}" / native.rwm.LITERT_EXE),
+                                        dll_files={"webgpu_dawn.dll": sha(folder / f"litert-{label}" / "webgpu_dawn.dll")})
+        for pin in pins["llama.cpp"].values():
+            tool = native.rwm.LLAMA_TOOL[{v: k for k, v in native.rwm.LLAMA_FLAVOR.items()}[pin["flavor"]]]
+            if pin["tag"] != pins["windows_pins"]["llama.cpp"]:
+                continue
+            for exe in ("llama-cli.exe", "llama-bench.exe", "llama-server.exe"):
+                standin.engine(folder / tool, exe, ["llama.dll"])
+            pin.update(llama_cli_sha256=sha(folder / tool / "llama-cli.exe"), dll_files={"llama.dll": sha(folder / tool / "llama.dll")},
+                       llama_bench_files={"llama-bench.exe": sha(folder / tool / "llama-bench.exe")},
+                       llama_server_files={"llama-server.exe": sha(folder / tool / "llama-server.exe")})
+            pin.pop("cudart", None)
+        self.pins, self.pins_path, self.litert = pins, pins_path, label
+        pins_path.write_text(json.dumps(pins), encoding="utf-8")
+        for launch in native.Case.plan(self.fixture()).job["launches"]:
+            phase = launch["id"].rsplit("-", 1)[-1] if launch["tool"] != "litert" else \
+                "igpu" if launch.get("adapter") else "cpu" if "--backend=cpu" in launch["args"] else "gpu"
+            tool = f"litert-{label}" if launch["tool"] == "litert" else launch["tool"]
+            (self.pc / "consoles" / f"{tool}-{phase}.txt").write_text(native.console_of(launch), encoding="utf-8")
+        (self.pc / "consoles" / "llama-cuda-server.txt").write_text(native.TextRows.CUDA_LOG, encoding="utf-8")
+        (self.pc / "consoles" / "answer.txt").write_text(native.TextRows.answer(3000, 200), encoding="utf-8")
+        files_path = self.repo / "windows" / "model-files.json"
+        files = json.loads(files_path.read_text(encoding="utf-8"))
+        for f in files["files"]:
+            path = self.pc / "models" / f["file"]
+            path.write_text(f["file"], encoding="utf-8")
+            f.update(bytes=path.stat().st_size, sha256=sha(path))
+        self.files, self.files_path = files, files_path
+        files_path.write_text(json.dumps(files), encoding="utf-8")
+
+    def fixture(self):
+        case = native.Planning("test_the_list")
+        case.tmp, case.pins = self.tmp, native.rwm.load_pins()
+        return case
+
+    # ------------------------------------------------------------ doing
+
+    def env(self):
+        clean = {k: v for k, v in os.environ.items() if not k.startswith(("BENCH_", "CAMPAIGN"))}
+        return {**clean, **self.pc_env, "PATH": f"{self.pc / 'bin-near'}:{clean['PATH']}", "PYTHONDONTWRITEBYTECODE": "1",
+                "BENCH_JOB_BEGUN_ON": ""}   # no fetch from an origin this checkout does not have
+
+    def start(self, *words):
+        out = open(self.tmp / "job.out", "ab")
+        self.addCleanup(out.close)
+        job = subprocess.Popen([sys.executable, "-u", str(self.repo / "scripts" / "dashboard_job.py"), *words, "--schedule",
+                                str(self.tmp / "schedule.json"), "--no-post"],
+                               cwd=self.repo, env=self.env(), stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
+        self.jobs.append(job)
+        return job
+
+    def fire(self, *words, rc=0):
+        """One firing, the weekly one by default, to its end."""
+        got = self.start(*(words or ("auto", "--only", KEY))).wait(timeout=240 * SLOW)
+        self.assertEqual(got, rc, self.said())
+
+    def said(self):
+        logs = [self.tmp / "job.out", self.pc / "detached.out", *sorted(self.pc.glob("bench/week-*/job.log")),
+                *sorted(self.pc.glob("bench/week-*/logs/*/job.log"))]
+        return "\n".join(f"--- {p}\n{p.read_text(encoding='utf-8', errors='replace')[-6000:]}" for p in logs if p.exists())
+
+    def until(self, what, seconds=150):
+        end = time.time() + seconds * SLOW
+        while time.time() < end:
+            got = what()
+            if got:
+                return got
+            time.sleep(0.05)
+        self.fail(f"waited {seconds * SLOW} s\n{self.said()}")
+
+    def pc_processes(self):
+        out = subprocess.run(["ps", "-ww", "-eo", "pid=,args="], capture_output=True, text=True, check=True).stdout
+        return [int(ln.split()[0]) for ln in out.splitlines() if str(self.pc) in ln and "bin-near" not in ln and "standin.py" not in ln]
+
+    def end_jobs(self):
+        for job in self.jobs:
+            if job.poll() is None:
+                os.killpg(job.pid, signal.SIGKILL)
+                job.wait()
+
+    def end_processes(self):
+        for pid in self.pc_processes():
+            try:
+                os.kill(pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+
+    def running(self, text="_run"):
+        """Whether the PC's current list log has a line with this text, or one that this pattern finds."""
+        there = text.search if isinstance(text, re.Pattern) else lambda log: text in log
+        return lambda: any(there(p.read_text(encoding="utf-8", errors="replace")) for p in self.pc.glob("bench/week-*/logs/*/job.log"))
+
+    def one_by_one(self):
+        """From now on an engine ends only when the test says so (ends)."""
+        (self.scene / "one-by-one").mkdir()
+
+    def ends(self, run, times=1):
+        """Lets the engine of `run` end, once it is there; `times` = how often the run was started by then."""
+        self.until(lambda: self.job_words().count(f"{run} start") >= times)
+        (self.scene / "one-by-one" / "go").touch()
+        self.until(lambda: self.job_words().count(f"{run} exit=") >= times)
+
+    def job_words(self):
+        return "\n".join(p.read_text(encoding="utf-8", errors="replace") for p in sorted(self.pc.glob("bench/week-*/logs/*/job.log")))
+
+    def as_they_come(self):
+        shutil.rmtree(self.scene / "one-by-one")
+
+    # ------------------------------------------------------------ reading
+
+    def ledger(self):
+        path = self.repo / "logs" / "dashboard-job" / "ledger.tsv"
+        text = path.read_text(encoding="utf-8") if path.exists() else ""
+        return list(csv.DictReader(text.splitlines(), delimiter="\t"))
+
+    def own_lines(self):
+        """The ledger's lines on this PC (the shared firing may leave one of its own)."""
+        return [r for r in self.ledger() if r["device"] == KEY]
+
+    def records(self):
+        out = {}
+        for path in sorted((self.repo / "results" / "raw").glob("*/*.jsonl")):
+            out[(path.parent.name, path.name)] = [json.loads(ln) for ln in path.read_text(encoding="utf-8").splitlines()]
+        return out
+
+    def sessions(self):
+        return {p.parent.name: json.loads(p.read_text(encoding="utf-8")) for p in sorted((self.repo / "results" / "raw").glob("*/SESSION.json"))}
+
+    def no_trace(self):
+        """Nothing of ours is left: no mark on the PC, no hold here, no process there, no graphics preference."""
+        self.until(lambda: not self.pc_processes(), 60)
+        for path in (self.mark, self.note, self.linux_mark, self.hold):
+            self.assertFalse(path.exists(), f"{path.name} is left\n{self.said()}")
+        self.assertEqual(list((self.pc / "registry").iterdir()), [])
+        self.assertFalse((self.repo / "logs" / "dashboard-job" / f"{KEY}-week.json").exists(), f"the note of a week that is still there\n{self.said()}")
+
+    # ------------------------------------------------------------ the week
+
+    def test_a_whole_week(self):
+        (self.scene / "wsl-running").touch()
+        self.mark.write_text(self.own_mark, encoding="utf-8")     # a dead week's marks block nothing
+        self.note.write_text(self.own_mark, encoding="utf-8")
+        self.fire()
+        self.no_trace()
+        rows = self.ledger()
+        self.assertEqual([(r["device"], r["verdict"], r["reason"]) for r in rows],
+                         [(KEY, "OK", "2 of 2 rows"), (KEY, "OK", "6 of 6 rows")], self.said())
+        self.assertEqual(rows[0]["campaign"], f"{datetime.date.today()}-dashboard-v1-{KEY}-chat-windows")
+        records = self.records()
+        self.assertEqual({k[1].split("_")[0]: len(v) for k, v in records.items() if "-task-" in k[0]},
+                         dict.fromkeys(native.MEASURED, 2))
+        for (campaign, _), recs in records.items():
+            for n, rec in enumerate(recs):
+                self.assertEqual((rec["metrics"]["promptTokensPerSecond"], rec["metrics"]["decodeTokensPerSecond"]), native.MEASURED[rec["runtime"]])
+                self.assertNotIn("unknown", rec["engineVersion"])
+                self.assertNotIn("protocolFlags", rec["conditions"], campaign)
+                self.assertNotIn("repeated", rec["conditions"])
+                # what was measured: the file's bytes, the engine by name (above), the way of measuring, the system's build
+                file = rec["model"]["file"]
+                self.assertEqual((rec["model"]["sha256"], rec["provenance"]["modelShaSource"]), (sha(self.pc / "models" / file), "device"))
+                self.assertTrue(rec["metrics"]["harnessStamp"].startswith(native.rwm.WEEK_STAMP))
+                self.assertRegex(rec["device"]["systemVersion"], r"10\.0\.\d+")
+        for s in self.sessions().values():
+            self.assertEqual((s["admitted"], s["verdict"], s["anchor"], s["gate_deferred"], s["platform"]), (True, "COMPLETED", None, [], "windows"))
+        self.assertIn("build_summary exit 0", self.said())
+        kinds = {path.suffix for path in (self.repo / "results" / "raw").rglob("*") if path.is_file()}
+        self.assertLessEqual(kinds, {".json", ".jsonl", ".log", ".done"}, "a campaign holds measurements and logs, no list of rows")
+        took = json.loads((self.repo / "logs" / "dashboard-job" / f"{KEY}-seconds.json").read_text(encoding="utf-8"))
+        spent = [json.loads(p.read_text(encoding="utf-8-sig")).get("engineCpuSeconds") for p in self.pc.glob("bench/week-*/logs/*/r*_run*.json")]
+        # an engine here may be gone before the first read; a real one is read again after its end
+        self.assertTrue([s for s in spent if s is not None] and all(s is None or s >= 0 for s in spent), spent)
+        self.assertEqual(sorted(v["launches"] for v in took.values()), [2, 2, 2, 2, 4, 4, 4, 4], "what each row took is kept")
+        # sent once, started and waited for in one session, fetched once
+        self.assertEqual(len((self.pc / "ssh.log").read_text().splitlines()), 3)
+        self.fire()
+        self.assertEqual([r["reason"] for r in self.ledger()[2:]], ["nothing pending this week: every row has its records"])
+        self.assertEqual(len((self.pc / "ssh.log").read_text().splitlines()), 3)
+
+    def test_a_short_chat_of_five_passes(self):
+        (self.scene / "localhost").touch()     # the address as a newer llama-server prints it; the other cases have the older one
+        row = f"windows llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat backend=cuda file={native.GGUF} context-tokens=2048 runs=2"
+        (self.repo / "matrices" / "a.cells").write_text(row + "\n", encoding="utf-8")
+        self.schedule["devices"][KEY]["parts"].pop()
+        self.write()
+        self.fire()
+        self.no_trace()
+        self.assertEqual([(r["verdict"], r["reason"]) for r in self.ledger()], [("OK", "1 of 1 row")], self.said())
+        (recs,) = self.records().values()
+        self.assertEqual([(r["conditions"]["iterationIndex"], r["conditions"]["countedPass"], r["conditions"].get("protocolFlags")) for r in recs],
+                         [(n, 5, []) for n in range(1, 6)] * 2)
+        for rec in recs:
+            self.assertEqual(rec["metrics"]["harnessStamp"], native.rwm.WEEK_STAMP + "+five-pass", "undisturbed and of five passes, both")
+            self.assertNotIn("unknown", rec["engineVersion"])
+            self.assertEqual(rec["model"]["sha256"], sha(self.pc / "models" / native.GGUF))
+        self.assertFalse(self.pc_processes(), "no server is left")
+        (sent,) = (self.repo / "logs" / "dashboard-job" / f"{KEY}-weeks").glob("*/week.json")
+        (engine,) = json.loads(sent.read_text(encoding="utf-8-sig"))["engines"]
+        self.assertIn("llama-server.exe", engine["files"], "the program that runs is the one whose hash is compared")
+        took = json.loads((self.repo / "logs" / "dashboard-job" / f"{KEY}-seconds.json").read_text(encoding="utf-8"))
+        self.assertEqual([k.endswith("short-chat+five-pass") for k in took], [True], "one pass took another time")
+
+    def test_a_week_is_read_with_the_passes_it_was_sent_with(self):
+        week = windows_week.Week(self.schedule, KEY, self.schedule["devices"][KEY], None)
+        state = {"id": "w", "llama_tag": self.pins["windows_pins"]["llama.cpp"]}
+        cells = ROOT / "matrices" / "dashboard-windows-v1.cells"
+        self.assertEqual([week.plan_of(cells, {**state, **sent}).passes for sent in ({}, {"text_passes": 3})], [2, 3])
+
+    def test_a_release_without_llama_server_costs_its_own_row_only(self):
+        pin = next(p for p in self.pins["llama.cpp"].values() if p["flavor"] == "cuda" and p["tag"] == self.pins["windows_pins"]["llama.cpp"])
+        self.pins["llama.cpp"]["b99999-win-cuda-x64"] = {k: v for k, v in dict(pin, tag="b99999").items() if k != "llama_server_files"}
+        self.pins_path.write_text(json.dumps(self.pins), encoding="utf-8")
+        row = f"windows llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat backend=cuda file={native.GGUF} context-tokens=2048 runs=1"
+        (self.repo / "matrices" / "a.cells").write_text(f"{row}\n{row} beside=b99999\n", encoding="utf-8")
+        self.schedule["devices"][KEY]["parts"].pop()
+        self.write()
+        self.fire()
+        self.assertRegex(self.ledger()[-1]["reason"], r"^1 of 2 rows; 1 left out \(windows/engine-pins.json names no llama-server of b99999")
+
+    def test_a_stopped_list_says_what_it_left(self):
+        (self.scene / "engine-seconds").write_text(str(2 * SLOW), encoding="utf-8")
+        self.schedule["devices"][KEY]["parts"].pop(0)
+        self.write()
+        job = self.start("auto", "--only", KEY)
+        self.until(self.running("r00_run1 start"))
+        next(self.pc.glob("bench/week-*/logs/*/job.log")).with_name("job.stop").touch()
+        self.assertEqual(job.wait(timeout=240 * SLOW), 5, "no row was whole yet")
+        self.no_trace()
+        self.assertRegex(self.ledger()[-1]["reason"], "^no row gave a record: job.stop is in the log folder;")
+
+    def test_a_run_whose_time_passes_while_it_waits_is_left_out(self):
+        job = (self.repo / "windows" / "run_job.ps1").read_text(encoding="utf-8")
+        rule = "".join(re.search(rf"^function {name}\b.*?}}\n(?=\n)", job, re.S | re.M)[0] for name in ("Get-LeftReason", "Invoke-Undisturbed"))
+        script = self.tmp / "wait.ps1"
+        script.write_text(rule + """
+function Say($x) { }
+function Test-NeedsEngines($x) { $false }
+function Wait-GpuRest($x, $name) { }
+function Wait-Alone([switch]$Engines, $Minutes) { "" }
+function Get-StopReason { if ($script:n++) { "the time of -StopAt (12:30) has passed" } else { "" } }
+function Invoke-Run { throw $script:words }
+$LogDir, $Repeats, $WindowsWaited = "/nowhere", 2, (New-Object Diagnostics.Stopwatch)
+$n = 0; $words = "stopped before r00_run1: the time has passed"
+"a:$(Invoke-Undisturbed @{ id = 'r00' } 0 1 60)"
+$n = 0; $words = "an engine that is not there"
+try { "b:$(Invoke-Undisturbed @{ id = 'r00' } 0 1 60)" } catch { "b threw:$_" }
+""", encoding="utf-8")
+        got = subprocess.run([PWSH, "-NoProfile", "-File", str(script)], capture_output=True, text=True, timeout=60 * SLOW)
+        self.assertEqual(got.stdout.split("\n")[:2], ["a:the time was up", "b threw:an engine that is not there"], got.stderr)
+
+    def threads_of(self, suffix, rows, text, clean=None):
+        """The two CPU rows with these numbers and this file, as one list by hand -> ({arm: its records' thread fields}, the log)."""
+        path = self.repo / "logs" / "dashboard-job" / f"{KEY}-cpu-threads.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if text is not None:
+            path.write_text(text, encoding="utf-8")
+        litert, llama = (ln for ln in TASK_LIST.splitlines() if "backend=cpu" in ln or "llama.cpp" in ln and "backend" not in ln)
+        (self.repo / "matrices" / f"{suffix}.cells").write_text(f"{litert} {rows[0]}\n{llama} {rows[1]}\n", encoding="utf-8")
+        self.fire(KEY, "--cells", f"matrices/{suffix}.cells", "--suffix", suffix)
+        got = {}
+        for (campaign, _), recs in self.records().items():
+            if suffix in campaign:
+                for r in recs:
+                    c = r["conditions"]
+                    got.setdefault(r["runtime"], set()).add((c["threads"], c.get("threadsPrompt"), tuple(c["threadsAsked"].values()),
+                                                             ",".join(c.get("protocolFlags") or []), "promptTokensPerSecond" in r["metrics"]))
+        return got, path
+
+    def test_a_file_says_other_threads_for_one_run(self):
+        # the stand-in's logs state 4 threads for LiteRT-LM, 12 for llama-bench's prompt and 4 for its reply
+        said = {"litert-lm-cpu": {(4, None, (4, 4), "", True)}, "llama.cpp": {(4, 12, (12, 4), "", True)}}
+        form = '{"schema":"windows-cpu-threads.v1","litert-lm":4,"llama.cpp":{"prompt":12,"reply":4}}'
+        got, path = self.threads_of("won", ("threads=2", "threads=2 threads-prompt=2"), form)
+        self.assertEqual(got, said, self.said())
+        self.assertIn(f"CPU threads: LiteRT-LM 4, llama.cpp 12 for the prompt and 4 for the reply, for this run ({path.name})", self.said())
+        self.assertFalse(path.exists(), "it was for one run")
+        self.assertEqual([p.read_text(encoding="utf-8") for p in path.parent.glob(f"{KEY}-weeks/*/cpu-threads.json")], [form])
+
+    def test_a_broken_threads_file_changes_nothing(self):
+        said = {"litert-lm-cpu": {(4, None, (4, 4), "", True)}, "llama.cpp": {(4, 12, (12, 4), "", True)}}
+        got, path = self.threads_of("broken", ("threads=4", "threads=4 threads-prompt=12"), '{"schema":"windows-cpu-threads.v1","litert-lm":64}')
+        self.assertEqual(got, said, self.said())
+        self.assertIn(f"CPU threads: the rows' own numbers: {path.name} is not used, litert-lm is 64, not a whole number from 1 to 16", self.said())
+        self.assertTrue(path.exists(), "nobody used it")
+
+    def test_a_row_left_out_under_a_threads_file_is_taken_again(self):
+        form = '{"schema":"windows-cpu-threads.v1","litert-lm":4,"llama.cpp":{"prompt":12,"reply":4}}'
+        took = self.repo / "logs" / "dashboard-job" / f"{KEY}-seconds.json"
+        took.parent.mkdir(parents=True, exist_ok=True)
+        rows = native.rwm.load_rows([self.repo / "matrices" / "b.cells"])
+        known = {row.stem: {"launches": 4 if row.two_launch else 2, "seconds": 4, "longest": 2} for row in rows}
+        long = next(row.stem for row in rows if (row.runtime, row.backend) == ("llama.cpp", ""))    # this one cannot end by then
+        took.write_text(json.dumps({**known, long: {"launches": 2, "seconds": 40000, "longest": 20000}}), encoding="utf-8")
+        numbers = ("threads=2", "threads=2 threads-prompt=2")
+        got, _ = self.threads_of("open", numbers, form)
+        self.assertEqual((set(got), self.ledger()[-1]["reason"][:24]), ({"litert-lm-cpu"}, "1 of 2 rows; 1 left out "), self.said())
+        took.write_text(json.dumps(known), encoding="utf-8")
+        got, _ = self.threads_of("open", numbers, form)
+        self.assertEqual(self.ledger()[-1]["reason"], "1 of 1 row", "the row's numbers were the file's, it is a row of this list all the same")
+        self.assertEqual(got["llama.cpp"], {(4, 12, (12, 4), "", True)})
+        self.threads_of("open", numbers, None)
+        self.assertRegex(self.ledger()[-1]["reason"], "^nothing pending: ")
+
+    # ------------------------------------------------------------ the PC is in use
+
+    def look(self):
+        """run_week.ps1 -Do look, over a week's folder of its own."""
+        week = self.pc / "bench" / "look"
+        week.mkdir(exist_ok=True)
+        for name in ("run_week.ps1", "run_job.ps1"):
+            shutil.copy2(self.repo / "windows" / name, week / name)
+        standin.replace_functions(week / "run_job.ps1")
+        facts = {"markMaxAgeMinutes": 120, "minFreeMemoryGiB": 12, "minFreeCommitGiB": 16, "wslBusyPercent": 5, "quietCpuPercent": 25,
+                 "quietGpuMiB": 800, "wslDropCache": True, "settleSeconds": 1,
+                 "label": self.label, "busyFile": str(self.mark), "activeDir": str(self.share / "active"), "wslDistro": "linux",
+                 "wslMark": str(self.linux_mark)}
+        (week / "week.json").write_text(json.dumps(facts), encoding="utf-8")
+        got = subprocess.run([str(self.pc / "bin" / "powershell.exe"), "-NoProfile", "-File", str(week / "run_week.ps1"), "-WeekDir",
+                              str(week), "-Do", "look"], env=self.env(), capture_output=True, text=True, timeout=60 * SLOW)
+        self.assertEqual(got.returncode, 0, got.stderr)
+        return got.stdout.strip().splitlines()[-1]
+
+    def test_its_repository_is_its_own_in_a_git_worktree(self):
+        """A copy of a worktree's .git file would take the scratch commit to the branch that is checked out there."""
+        def git(where, *words):
+            return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *words], cwd=where, capture_output=True,
+                                  text=True, check=True).stdout
+        main, tree, self.repo = self.tmp / "main", self.tmp / "tree", self.tmp / "scratch"
+        for folder in (main, self.repo):
+            folder.mkdir()
+        (main / "a.txt").write_text("a", encoding="utf-8")
+        git(main, "init", "-q")
+        git(main, "add", "-A")
+        git(main, "commit", "-qm", "first")
+        git(main, "worktree", "add", "-q", str(tree))
+        self.top_files(tree)
+        self.own_repository()
+        self.assertEqual((git(tree, "log", "--format=%s"), git(self.repo, "log", "--format=%s")), ("first\n", "t\n"))
+
+    def test_what_free_means(self):
+        self.assertEqual(self.look(), "FREE")
+        old = time.time() - 3 * 3600
+        note = self.share / "active" / "other.txt"
+        for path in (self.mark, note):
+            path.write_text("other-user 10:00\n a build", encoding="utf-8")
+            self.assertEqual(self.look(), f"NOTFREE taken: {path.name}: other-user 10:00 a build")
+            os.utime(path, (old, old))
+            self.assertEqual(self.look(), "FREE", "a mark three hours old is nobody's")
+        self.note.write_text(self.own_mark, encoding="utf-8")
+        self.assertEqual(self.look(), "FREE", "our own mark is not another's")
+        for name, value, word in (("free-gib", "8", "memory: 8 GiB free, 12 needed"),
+                                  ("free-commit-gib", "10.2", "commit memory: 10.2 GiB free, 16 needed"), ("cpu", "60", "processors at 60 %"),
+                                  ("gpu-mib", "3000", "3000 MiB of the NVIDIA memory")):
+            (self.scene / name).write_text(value, encoding="utf-8")
+            self.assertRegex(self.look(), f"^NOTFREE .*{re.escape(word)}")
+            (self.scene / name).unlink()
+        (self.scene / "wsl-percent").write_text("40", encoding="utf-8")
+        self.assertEqual(self.look(), "FREE", "a Linux that is not running computes nothing")
+        (self.scene / "wsl-running").touch()
+        self.assertRegex(self.look(), "^NOTFREE .*the Linux on it is busy: 40 %")
+        (self.scene / "free-gib").write_text("8", encoding="utf-8")
+        self.look()
+        self.assertFalse((self.pc / "drops.log").exists(), "a look changes nothing")
+        (self.scene / "free-gib").unlink()
+        (self.scene / "wsl-running").unlink()
+        (self.scene / "wsl-machine").touch()
+        self.assertRegex(self.look(), "^NOTFREE .*the Linux on it is busy: 100 %", "its machine is there and the list does not name it")
+
+    def test_the_linux_gives_its_memory_back(self):
+        """An engine does not load without commit memory, and the files that a Linux read hold it: they go before the lists, and
+        only when nobody computes there and nobody else's mark is set."""
+        self.facts["wsl_drop_cache"] = True
+        (self.scene / "wsl-running").touch()
+        (self.scene / "free-commit-gib").write_text("10.2", encoding="utf-8")
+        drops = self.pc / "drops.log"
+        (self.scene / "wsl-percent").write_text("40", encoding="utf-8")
+        self.not_free("the Linux on it is busy: 40 %")
+        self.assertFalse(drops.exists())
+        (self.scene / "wsl-percent").unlink()
+        self.mark.write_text("other-user 10:00 a build", encoding="utf-8")
+        self.not_free("taken: busy.txt: other-user")
+        self.assertFalse(drops.exists())
+        self.mark.unlink()
+        self.schedule["devices"][KEY]["start_within_minutes"] = 3 * SLOW
+        self.write()
+        self.fire(KEY, "--cells", "matrices/b.cells", "--suffix", "memory")
+        self.assertEqual(self.ledger()[-1]["reason"], "6 of 6 rows")
+        self.assertEqual(len(drops.read_text(encoding="utf-8").splitlines()), 2, "to have enough, and once the marks are set")
+        log = max(self.pc.glob("bench/week-*/job.log")).read_text(encoding="utf-8")
+        self.assertIn("gave back its file cache: memory 24 -> 24 GiB free, commit 10.2 -> 30", log)
+
+    def not_free(self, words, minutes=0.3):
+        self.schedule["devices"][KEY]["start_within_minutes"] = minutes
+        self.write()
+        self.fire(rc=3)
+        row = self.ledger()[-1]
+        self.assertEqual((row["verdict"], row["campaign"]), ("BUSY", ""))
+        self.assertIn(words, row["reason"])
+        self.assertIn("the next try by itself", row["reason"])
+        self.assertEqual((self.records(), self.sessions()), ({}, {}))
+        self.assertFalse(self.note.exists() or self.linux_mark.exists() or (self.repo / "logs" / "dashboard-job" / f"{KEY}-week.json").exists())
+
+    def test_the_pc_is_held(self):
+        self.mark.write_text("other-user 10:00 a build", encoding="utf-8")
+        self.not_free("the PC was not free (taken: busy.txt: other-user 10:00 a build): nothing ran, no mark is left")
+        self.assertEqual(self.mark.read_text(encoding="utf-8"), "other-user 10:00 a build")
+        self.assertFalse(self.hold.exists())
+
+    def test_this_host_uses_the_pc(self):
+        self.hold.write_text("another tool\n", encoding="utf-8")
+        for n in range(1, 4):
+            self.not_free("held: another tool", 0.02)
+            self.assertEqual("a person gives the PC a free window" in self.ledger()[-1]["reason"], n > 2)
+        self.assertEqual(self.hold.read_text(encoding="utf-8"), "another tool\n")
+        self.hold.unlink()
+        self.facts["in_use"] = ["sh", "-c", "echo a row of the queue; exit 1"]
+        self.not_free("in use: a row of the queue", 0.02)
+        self.assertFalse(self.hold.exists() or (self.pc / "ssh.log").exists())
+
+    def test_the_hold_is_only_ours_to_give_back(self):
+        until = datetime.datetime(2026, 12, 29, 12, 30)
+        text = windows_week.take_hold(self.hold, until)
+        self.assertRegex(text, r"^edge-llm-bench weekly Windows run \(pid \d+\) until=2026-12-29T12:30\n$")
+        self.assertIsNone(windows_week.take_hold(self.hold, until), "never over a hold that is there")
+        self.hold.write_text("another tool\n", encoding="utf-8")
+        self.assertFalse(windows_week.give_hold(self.hold, text))
+        self.assertEqual(self.hold.read_text(encoding="utf-8"), "another tool\n")
+        self.hold.write_text(text, encoding="utf-8")
+        self.assertTrue(windows_week.give_hold(self.hold, text))
+        self.assertFalse(self.hold.exists())
+
+    def test_a_week_that_never_got_there_is_forgotten(self):
+        logs = self.repo / "logs" / "dashboard-job"
+        logs.mkdir(parents=True, exist_ok=True)
+        text = "edge-llm-bench weekly Windows run (pid 1) until=2026-12-01T12:30\n"
+        self.hold.write_text(text, encoding="utf-8")
+        (logs / f"{KEY}-week.json").write_text(json.dumps({"id": "20261201-083000", "started": "2026-12-01 08:30:00",
+                                                          "release": "2026-12-01T12:30", "runs": [], "hold": text}), encoding="utf-8")
+        self.facts["in_use"] = ["sh", "-c", "exit 1"]
+        self.not_free("in use", 0.02)       # its hold went first, then this firing's own question was asked
+        self.assertFalse(self.hold.exists() or (self.pc / "ssh.log").exists())
+
+    def test_a_third_firing_with_one_cause_waits_for_a_person(self):
+        logs = self.repo / "logs" / "dashboard-job"
+        logs.mkdir(parents=True, exist_ok=True)
+        (logs / f"{KEY}-tries.json").write_text(json.dumps({"cause": "failed", "count": 3, "since": "2026-12-01"}), encoding="utf-8")
+        self.write()
+        self.fire(rc=5)
+        self.assertIn("waits for a person since 2026-12-01", self.ledger()[-1]["reason"])
+        self.assertFalse((self.pc / "ssh.log").exists())
+
+    def test_a_firing_the_host_slept_through_is_late(self):
+        at = lambda text: datetime.datetime.fromisoformat(text)      # 2026-12-29 is a Tuesday
+        for now, late in (("2026-12-29T08:30", False), ("2026-12-29T09:20", False), ("2026-12-29T10:00", True), ("2026-12-30T08:30", True)):
+            self.assertEqual(windows_week.Week.late(at(now), ["tue 08:30"]), late, now)
+
+    def test_the_task_goes_first_in_a_week_with_a_release(self):
+        import argparse
+        real = json.loads((ROOT / "ops" / "dashboard-v1" / "schedule.json").read_text(encoding="utf-8"))["devices"]["winpc"]
+        self.assertEqual([p["tag"] for p in real["parts"] if p.get("first_with_release")], ["task"])
+        chat, task = self.repo / "matrices" / "a.cells", self.repo / "matrices" / "b.cells"
+        parts = [{"tag": "chat", "cells": str(chat)}, {"tag": "task", "cells": str(task), "first_with_release": True}]
+        dev = {**self.schedule["devices"][KEY], "identifier": "A laptop with no session", "parts": parts}
+        week = windows_week.Week({**self.schedule, "devices": {KEY: dev}}, KEY, dev, argparse.Namespace(device="auto", cells=None, part=None))
+        order = lambda: [run["tag"] for run in week.runs_pending("2026-12-29")]
+        self.assertEqual(order(), ["chat", "task"])
+        line = chat.read_text(encoding="utf-8").strip().splitlines()[-1]
+        chat.write_text(f"{line}\n{line} beside=b99999\n", encoding="utf-8")
+        self.assertEqual(order(), ["task", "chat"])
+
+    def test_the_lists_take_turns(self):
+        """Another list goes first every week, over the turn of the year too, and both slots of a week keep to one order."""
+        import argparse
+        parts = [{"tag": "chat", "cells": str(self.repo / "matrices" / "a.cells")},
+                 {"tag": "task", "cells": str(self.repo / "matrices" / "b.cells"), "first_with_release": True}]
+        def first(monday, **more):
+            dev = {**self.schedule["devices"][KEY], "identifier": "A laptop with no session", "parts": parts, **more}
+            week = windows_week.Week({**self.schedule, "devices": {KEY: dev}}, KEY, dev, argparse.Namespace(device="auto", cells=None, part=None))
+            with mock.patch.object(windows_week.dj, "week_start", return_value=monday.astimezone()):
+                return week.runs_pending("x")[0]["tag"]
+        mondays = [datetime.datetime(2026, 12, 21) + datetime.timedelta(weeks=n) for n in range(5)]
+        self.assertEqual([first(m, parts_take_turns=True) for m in mondays], ["task", "chat", "task", "chat", "task"])
+        self.assertEqual([first(m) for m in mondays], ["chat"] * 5, "only where schedule.json says so")
+        # a release beside the pinned one: its part goes first in every week
+        chat = self.repo / "matrices" / "a.cells"
+        line = chat.read_text(encoding="utf-8").strip().splitlines()[-1]
+        chat.write_text(f"{line}\n{line} beside=b99999\n", encoding="utf-8")
+        self.assertEqual([first(m, parts_take_turns=True) for m in mondays], ["task"] * 5)
+
+    def test_an_npu_row_takes_its_own_runtime(self):
+        """A release's dispatch library loads the OpenVINO it was built for: that folder, or the row is left out with the reason."""
+        import argparse
+        cells = self.tmp / "npu.cells"
+        npu = next(ln for ln in windows_week.windows_rows(ROOT / "matrices" / "dashboard-windows-v1.cells") if "backend=npu" in ln)
+        cells.write_text(f"{npu}\n{npu} beside=v9.9.9\n", encoding="utf-8")
+        dev = self.schedule["devices"][KEY]
+        pins = native.rwm.load_litert_pins()
+        label = json.loads((ROOT / "windows" / "engine-pins.json").read_text(encoding="utf-8"))["windows_pins"]["litert-lm"]
+        now = datetime.datetime.now()
+        for n, (named, paths, refused) in enumerate((("", ["openvino"], [f"{npu} beside=v9.9.9"]), ("openvino-v9.9.9", ["openvino", "openvino-v9.9.9"], []))):
+            week = windows_week.Week(self.schedule, KEY, dev, argparse.Namespace(device=KEY, cells=str(cells), part=None, suffix=f"npu{n}"))
+            week.log_dir, week.seconds_path = self.tmp, self.tmp / "seconds.json"
+            state = week.new_state(week.runs_pending("2026-12-29"), "2026-12-29", now)
+            state["id"] = f"npu-{n}"
+            new = {**pins[label], "openvino_dir": named}
+            with mock.patch.object(native.rwm, "load_litert_pins", lambda: {**pins, "v9.9.9": new}), \
+                    mock.patch.dict(os.environ, {"BENCH_WINDOWS_ROOT": "C:\\b"}):
+                folder = week.compose(state, {**self.facts, "root": "C:\\b"}, now, now)
+            job = json.loads(next(folder.glob("jobs/*/job.json")).read_text(encoding="utf-8"))
+            self.assertEqual({launch["env"]["Path"] for launch in job["launches"]}, {f"C:\\b\\engines\\{p};%PATH%" for p in paths})
+            self.assertEqual(list(state["runs"][0]["refused"]), refused)
+            for why in state["runs"][0]["refused"].values():
+                self.assertIn("the NPU row of LiteRT-LM v9.9.9 needs the OpenVINO runtime its dispatch library was built for", why)
+
+    def test_another_takes_it_at_the_same_moment(self):
+        self.facts["week"]["settleSeconds"] = 100
+        self.write()
+        note = self.share / "active" / "other.txt"
+        job = self.start("auto", "--only", KEY)
+        self.until(self.mark.exists)
+        note.write_text("other-user 10:00", encoding="utf-8")
+        self.until(lambda: not self.mark.exists() and not self.note.exists())
+        time.sleep(0.5)
+        self.assertFalse(self.running()(), "nothing runs while the other holds it")
+        note.unlink()
+        self.assertEqual(job.wait(timeout=240 * SLOW), 0, self.said())
+        self.no_trace()
+
+    # ------------------------------------------------------------ disturbed runs, Windows' own work
+
+    def test_a_disturbed_run_is_made_again(self):
+        self.one_by_one()
+        job = self.start("auto", "--only", KEY)
+        self.ends("r00_run1")
+        self.until(self.running("r00_run2 start"))
+        with open(self.pc / "ssh.log", "a", encoding="utf-8") as fh:
+            fh.write(datetime.datetime.now().isoformat() + "\n")
+        self.ends("r00_run2")
+        self.until(self.running("r00_run2 disturbed: 1 SSH connection inside it"))
+        self.ends("r00_run2", times=2)
+        self.until(self.running("r01-1-prefill_run1 start"))
+        (self.scene / "indexer").touch()
+        self.ends("r01-1-prefill_run1")
+        self.until(self.running("r01-1-prefill_run1 disturbed: Windows' search indexer beside it"))
+        self.until(self.running("r01-1-prefill_run1 put off: Windows' search indexer at work"))
+        self.until(self.running("r01-2-decode_run1 put off"))
+        (self.scene / "indexer").unlink()
+        self.as_they_come()
+        self.assertEqual(job.wait(timeout=240 * SLOW), 0, self.said())
+        self.no_trace()
+        self.assertEqual([r["reason"] for r in self.ledger()], ["2 of 2 rows, 2 disturbed runs made again", "6 of 6 rows"], self.said())
+        chat = {k[1].split("_")[0]: v for k, v in self.records().items() if "-chat-" in k[0]}
+        self.assertEqual([len(r["conditions"].get("repeated", [])) for r in chat["litert-lm-cpu"]], [0, 1])
+        again = chat["litert-lm-cpu"][1]["conditions"]["repeated"][0]
+        self.assertEqual(again["why"], "1 SSH connection inside it")
+        self.assertEqual(chat["litert-lm-cpu"][1]["conditions"]["sshConnections"]["accepted"], 0)
+        raw = self.repo / "results" / "raw" / self.ledger()[0]["campaign"] / "host-logs"
+        self.assertTrue(list(raw.glob(f"*/{again['log']}")))
+
+    def test_a_file_on_its_way_to_a_phone_disturbs(self):
+        """It passes through adb.exe and the network with no connection to the PC: the run is made again once it is through."""
+        self.one_by_one()
+        job = self.start(KEY, "--cells", "matrices/b.cells", "--suffix", "moved")
+        for run, scene, inside, beside in (
+                ("r00_run1", "adb", r"adb\.exe at work \(\d+ s of a processor\) inside it", r"adb\.exe at work"),
+                ("r00_run2", "network", r"the network busy \(\d+ MB\) inside it", "the network busy")):
+            self.until(self.running(f"{run} start"))
+            (self.scene / scene).touch()
+            self.ends(run)
+            self.until(self.running(re.compile(f"{run} disturbed: {inside}")))
+            self.until(self.running(re.compile(f"waiting: {beside}")))
+            (self.scene / scene).unlink()
+            self.ends(run, times=2)
+        self.as_they_come()
+        self.assertEqual(job.wait(timeout=240 * SLOW), 0, self.said())
+        self.assertEqual(self.ledger()[-1]["reason"], "6 of 6 rows, 2 disturbed runs made again")
+        first = next(v for k, v in self.records().items() if any(r["conditions"].get("repeated") for r in v))
+        self.assertEqual([len(r["conditions"]["repeated"]) for r in first], [1, 1])
+        self.assertEqual([r["conditions"]["otherWork"] for r in first], [{"adbCpuSeconds": 0, "networkMB": 0}] * 2)
+
+    def test_a_record_names_the_engines_and_windows_own_programs_only(self):
+        words = f"""$ast = [Management.Automation.Language.Parser]::ParseFile('{ROOT / "windows" / "run_job.ps1"}', [ref]$null, [ref]$null)
+foreach ($f in $ast.FindAll({{ $args[0] -is [Management.Automation.Language.FunctionDefinitionAst] }}, $false)) {{
+    if ($f.Name -in 'Get-TopProcesses', 'Get-PublicName', 'Get-GpuEngineUsers') {{ . ([scriptblock]::Create($f.Extent.Text)) }}
+}}
+$script:n = 0
+function Start-Sleep {{ }}
+function Get-Process($Id, $ErrorAction) {{
+    $script:n++
+    @(@(1, 'System', 0.1), @(2, 'program-a', 0.5), @(3, 'llama-bench', 2), @(4, 'llama-benchmark-notes', 0.3)) | Where-Object {{ -not $Id -or $_[0] -eq $Id }} |
+        ForEach-Object {{ [pscustomobject]@{{ Id = $_[0]; ProcessName = $_[1]; CPU = $_[2] * $script:n }} }}
+}}
+function Get-CimInstance {{
+    foreach ($e in @(2, 60), @(1, 5)) {{ [pscustomobject]@{{ Name = "pid_$($e[0])_luid_0x0_eng_0"; UtilizationPercentage = $e[1] }} }}
+}}
+(Get-TopProcesses) -join '; '
+Get-GpuEngineUsers"""
+        got = subprocess.run([PWSH, "-NoProfile", "-NonInteractive", "-Command", words], capture_output=True, text=True, timeout=60 * SLOW)
+        self.assertEqual(got.stdout.split("\n")[:2], ["llama-bench 2; other 0.5; other 0.3; System 0.1", "other 60 %, System 5 %"], got.stderr)
+
+    def test_a_run_beside_a_program_at_work_is_made_again(self):
+        """No connection, no transfer, no memory gone, and quiet right before the run and after it: only the program's own time tells."""
+        self.one_by_one()
+        job = self.start(KEY, "--cells", "matrices/b.cells", "--suffix", "working")
+        self.until(self.running("r00_run1 start"))
+        (self.scene / "working").write_text("6", encoding="utf-8")
+        self.ends("r00_run1")
+        self.until(self.running(re.compile(r"r00_run1 disturbed: other programs used [\d.]+ cores inside it")))
+        (self.scene / "working").unlink()
+        self.as_they_come()
+        self.assertEqual(job.wait(timeout=240 * SLOW), 0, self.said())
+        self.assertRegex(self.ledger()[-1]["reason"], "^6 of 6 rows, [12] disturbed runs? made again$")
+        kept = [r["conditions"]["othersInside"]["cores"] for v in self.records().values() for r in v if r["conditions"].get("othersInside")]
+        self.assertTrue(len(kept) >= 6 and max(kept) < 4, kept)
+        self.assertIn("program-a", (self.pc / "bench" / "others-at-work.log").read_text(encoding="utf-8"))
+        public = [p for p in (self.repo / "results" / "raw").rglob("*") if p.is_file() and b"program-a" in p.read_bytes()]
+        self.assertEqual(public, [], "whose program it was stays on the PC")
+
+    def test_a_run_that_lost_its_memory_is_made_again(self):
+        """Another program takes the memory in the middle of a run: the run does not count, and none starts until it is back."""
+        read = lambda: (self.pc / "free-gib.read").read_text(encoding="utf-8")
+        self.one_by_one()
+        job = self.start(KEY, "--cells", "matrices/b.cells", "--suffix", "memory")
+        self.until(self.running("r00_run1 start"))
+        (self.scene / "free-gib").write_text("0.6", encoding="utf-8")
+        self.until(lambda: read() == "0.6")
+        self.ends("r00_run1")
+        self.until(self.running("r00_run1 disturbed: free memory down to 0.6 GiB inside it"))
+        self.until(self.running("waiting: memory at 0.6 GiB free, 12 needed"))
+        (self.scene / "free-gib").write_text("13", encoding="utf-8")
+        self.ends("r00_run1", times=2)
+        self.until(self.running("r00_run2 start"))
+        (self.scene / "free-gib").write_text("5", encoding="utf-8")       # the engine's own share: above the floor
+        self.until(lambda: read() == "5")
+        self.ends("r00_run2")
+        (self.scene / "free-gib").unlink()
+        self.as_they_come()
+        self.assertEqual(job.wait(timeout=240 * SLOW), 0, self.said())
+        self.assertEqual(self.ledger()[-1]["reason"], "6 of 6 rows, 1 disturbed run made again")
+        first = next(v for v in self.records().values() if any(r["conditions"].get("repeated") for r in v))
+        memory = [r["conditions"]["freeMemoryGiB"] for r in first]
+        self.assertEqual([(m["start"], m["lowest"]) for m in memory], [(13, 13), (13, 5)])
+        self.assertGreater(min(m["reads"] for m in memory), 0)
+
+    def test_the_slot_begins_after_the_phones(self):
+        """This PC also sends the phones their files and carries their sittings: its slot is half an hour after the last one's end."""
+        schedule = json.loads((ROOT / "ops" / "dashboard-v1" / "schedule.json").read_text(encoding="utf-8"))
+        clock = lambda text: int(text[:2]) * 60 + int(text[3:])
+        phones = [clock(d["release_by"]) for d in schedule["devices"].values() if d["platform"] == "android" and d.get("release_by")]
+        slots = [clock(s["at"]) for s in schedule["slots"] if s.get("only") == "winpc"]
+        self.assertTrue(phones and slots)
+        self.assertGreaterEqual(min(slots), max(phones) + 30)
+
+    def test_a_row_disturbed_to_the_end_waits_for_the_next_slot(self):
+        job = self.start("auto", "--only", KEY)
+        while job.poll() is None:       # a connection inside every run of the second row
+            log = next(iter(sorted(self.pc.glob("bench/week-*/logs/*-1/job.log"))), None)
+            lines = log.read_text(encoding="utf-8").splitlines() if log else []
+            if lines and re.search(r"r01-\S+ start", lines[-1]):
+                with open(self.pc / "ssh.log", "a", encoding="utf-8") as fh:
+                    fh.write(datetime.datetime.now().isoformat() + "\n")
+            time.sleep(0.05)
+        self.assertEqual(job.returncode, 0, self.said())
+        self.no_trace()
+        first = self.ledger()[0]["reason"]
+        self.assertRegex(first, r"^1 of 2 rows; 1 left out \(\d+ SSH connections? inside it\): the next try by itself \w+ \d\d-\d\d \d\d:\d\d$")
+        session = next(s for n, s in self.sessions().items() if "-chat-" in n)
+        self.assertEqual([d["row"] for d in session["gate_deferred"]], [CHAT_LIST.strip().splitlines()[1]])
+        self.fire()
+        self.assertEqual([r["reason"] for r in self.ledger()[2:]], ["1 of 1 row"])
+        self.assertIn("-rerun-windows", self.ledger()[-1]["campaign"])
+        self.fire()
+        self.assertEqual(self.ledger()[-1]["reason"], "nothing pending this week: every row has its records")
+
+    def test_the_npu_is_busy(self):
+        (self.scene / "npu").write_text("31", encoding="utf-8")
+        self.fire()
+        self.no_trace()
+        reasons = [r["reason"] for r in self.ledger()]
+        self.assertEqual(reasons[0], "2 of 2 rows")
+        self.assertRegex(reasons[1], r"^5 of 6 rows; 1 left out \(GPU and NPU engines at 31 % \(\w+ 31 %\)\): the next try")
+        self.assertNotIn("litert-lm-gpu-igpu", {k[1].split("_")[0] for k in self.records()})
+        (self.scene / "npu").unlink()
+        self.fire()
+        self.assertEqual(self.ledger()[-1]["reason"], "1 of 1 row")
+        self.assertEqual({k[1].split("_")[0] for k in self.records() if "-rerun-" in k[0]}, {"litert-lm-gpu-igpu"})
+
+    def test_a_row_of_the_npu_waits_for_it_to_the_end(self):
+        (self.scene / "npu").write_text("31", encoding="utf-8")
+        job = self.start("auto", "--only", KEY)
+        self.until(self.running("r02_run2 put off: GPU and NPU engines at 31 %"))
+        self.until(self.running("r05-2-decode_run1 start"))
+        (self.scene / "npu").unlink()
+        self.assertEqual(job.wait(timeout=240 * SLOW), 0, self.said())
+        self.assertEqual([r["reason"] for r in self.ledger()], ["2 of 2 rows", "6 of 6 rows"])
+
+    # ------------------------------------------------------------ one side goes away
+
+    def test_this_host_goes_away(self):
+        job = self.start("auto", "--only", KEY)
+        self.until(self.running("r00_run2 start"))
+        os.killpg(job.pid, signal.SIGKILL)
+        job.wait()
+        self.assertTrue(self.hold.exists() and self.mark.exists())
+        # another host's firing meanwhile: one week at a time, and the running one keeps its marks
+        mine, state = self.hold.read_text(encoding="utf-8"), self.repo / "logs" / "dashboard-job" / f"{KEY}-week.json"
+        week = state.read_text(encoding="utf-8")
+        self.hold.unlink()
+        state.unlink()
+        self.fire(rc=3)
+        self.assertIn("another week is running on this host", self.ledger()[-1]["reason"])
+        self.assertTrue(self.mark.exists() and self.note.exists(), self.said())
+        (self.repo / "logs" / "dashboard-job" / "ledger.tsv").unlink()
+        state.write_text(week, encoding="utf-8")
+        self.hold.write_text(mine, encoding="utf-8")
+        done = self.until(lambda: next((p for p in self.pc.glob("bench/week-*/job.done") if json.loads(week)["id"] in str(p)), None), 200)
+        self.assertEqual(done.read_text(encoding="utf-8"), "OK", self.said())
+        self.until(lambda: not self.pc_processes(), 20)
+        self.assertFalse(self.mark.exists() or self.note.exists(), "the PC takes its marks away by itself")
+        self.assertEqual(self.ledger(), [])
+        # the shared firing that night; as soon as it has read its code a post moves the checkout under it
+        job, said = self.start("auto"), self.repo / "logs" / "dashboard-job"
+        self.until(lambda: any(windows_week.dj.LEFTOVER_LOADED in p.read_text(encoding="utf-8") for p in said.glob("*-leftover-windows.log")))
+        for path in [*self.repo.glob("scripts/*.py"), *self.repo.glob("android/bench/*.py")]:
+            path.write_text("raise SystemExit('this code came with a move of the checkout')\n", encoding="utf-8")
+        job.wait(timeout=240 * SLOW)
+        self.until(lambda: len(self.own_lines()) > 1 and not (said / f"{KEY}-week.json").exists())
+        self.assertNotIn("build_summary", "".join(p.read_text(encoding="utf-8") for p in said.glob("*.log")))   # the post's work
+        # the other firing's connections may have fallen into a run, which was then made again
+        self.assertEqual([re.sub(r", \d+ disturbed runs? made again$", "", r["reason"]) for r in self.own_lines()
+                          if "goes on by itself" not in r["reason"]],
+                         ["2 of 2 rows", "6 of 6 rows"], self.said())
+        self.no_trace()
+
+    def test_the_pc_restarts(self):
+        job = self.start("auto", "--only", KEY)
+        self.until(self.running("r02_run1 start"))
+        (self.scene / "down").touch()
+        self.end_processes()
+        time.sleep(2)
+        self.assertTrue(self.mark.exists(), "a restart leaves the marks")
+        (self.scene / "down").unlink()
+        self.assertEqual(job.wait(timeout=240 * SLOW), 0, self.said())
+        self.no_trace()
+        reasons = [r["reason"] for r in self.ledger()]
+        self.assertTrue(reasons[0].startswith("2 of 2 rows; the PC: FAILED the host restarted"), reasons)
+        self.assertRegex(reasons[1], r"^2 of 6 rows; 4 left out \((run \d did not run \(no job.done\)(; )?)+\)")
+        self.fire()
+        self.assertEqual(self.ledger()[-1]["reason"], "4 of 4 rows")
+
+    def test_the_pc_gives_no_answer_when_the_slot_starts(self):
+        (self.scene / "down").touch()
+        job = self.start("auto", "--only", KEY)
+        self.until(lambda: "does not take the week's folder (scp: exit 255: ssh: connect to host pc port 22: Operation timed out)" in self.said())
+        time.sleep(2)
+        self.assertIsNone(job.poll(), "it asks again")
+        (self.scene / "down").unlink()
+        self.assertEqual(job.wait(timeout=240 * SLOW), 0, self.said())
+        self.no_trace()
+        self.assertEqual([r["reason"] for r in self.ledger()], ["2 of 2 rows", "6 of 6 rows"])
+        self.assertEqual(self.said().count("does not take the week's folder"), 1, "said once, not at every try")
+
+    def test_what_a_broken_copy_left_on_the_pc_goes_first(self):
+        (self.scene / "cut").touch()
+        self.fire()
+        self.assertIn("does not take the week's folder (scp: exit 255: scp: Connection closed)", self.said())
+        self.assertEqual([r["reason"] for r in self.ledger()], ["2 of 2 rows", "6 of 6 rows"])
+        self.no_trace()
+
+    def test_the_pc_gives_no_answer_until_the_start_is_too_late(self):
+        self.schedule["devices"][KEY]["start_within_minutes"] = 0.1
+        self.write()
+        (self.scene / "down").touch()
+        self.fire(rc=5)
+        self.assertRegex(self.ledger()[-1]["reason"], r"^the PC did not take the week's folder \((scp|ssh pc): exit 255: ssh: connect to host pc port 22: Operation timed out\): nothing ran there")
+        self.assertFalse(self.hold.exists())
+
+    def test_the_pc_stays_away(self):
+        end = datetime.datetime.now() + datetime.timedelta(seconds=75 * SLOW)
+        self.schedule["devices"][KEY]["release_by"] = f"{end + datetime.timedelta(seconds=59):%H:%M}"
+        self.write()
+        job = self.start("auto", "--only", KEY)
+        self.until(self.running("r00_run2 start"))
+        (self.scene / "down").touch()
+        self.end_processes()
+        self.assertEqual(job.wait(timeout=240 * SLOW), 5, self.said())
+        row = self.ledger()[-1]
+        self.assertRegex(row["reason"], "^the PC gave no answer until .* its records are fetched at the next firing")
+        self.assertFalse(self.hold.exists(), "its time is over: the hold goes back")
+        self.assertTrue(self.mark.exists())
+        self.fire("auto")       # still away that night: said, and tried again at the next firing
+        self.assertEqual([r["verdict"] for r in self.own_lines()], ["DEVICE", "DEVICE"], self.said())
+        self.assertRegex(self.own_lines()[-1]["reason"], "^the PC gave no answer until ")
+        # it is back, and another works on it with the same engines
+        theirs = self.share / "active" / "other.txt"
+        theirs.write_text("other-user 10:00 its runs", encoding="utf-8")
+        engine = self.pc / "bench" / "engines" / "litert-v0.21.0" / "litert_lm_advanced_main_windows.exe"
+        preference = self.pc / "registry" / str(engine).replace("/", "_")
+        preference.write_text("GpuPreference=1;", encoding="utf-8")
+        run = subprocess.Popen([str(engine), "300"], executable="/bin/sleep")
+        self.addCleanup(run.wait)
+        self.addCleanup(run.kill)
+        (self.scene / "down").unlink()
+        self.fire("auto")
+        self.assertTrue(run.poll() is None and preference.exists() and theirs.exists(), "another's work goes on")
+        run.kill()
+        run.wait()
+        preference.unlink()
+        self.no_trace()
+        self.assertRegex(self.own_lines()[-1]["reason"], "^no row gave a record|^\\d of 2 rows", self.said())
+
+    def test_only_the_driver_is_ended(self):
+        job = self.start("auto", "--only", KEY)
+        self.until(self.running("r01_run2 start"))
+        log = next(self.pc.glob("bench/week-*/job.log")).read_text(encoding="utf-8")
+        os.kill(int(re.search(r"pid (\d+)", log)[1]), signal.SIGKILL)
+        self.assertEqual(job.wait(timeout=240 * SLOW), 0, self.said())
+        self.no_trace()
+        self.assertIn("the PC: FAILED its process was ended", self.ledger()[-1]["reason"])
+
+    def test_the_driver_and_its_list_are_ended(self):
+        (self.scene / "engine-seconds").write_text("300", encoding="utf-8")
+        job = self.start("auto", "--only", KEY)
+        self.until(self.running("r00_run1 start"))
+        time.sleep(1)
+        lines = subprocess.run(["ps", "-ww", "-eo", "pid=,args="], capture_output=True, text=True, check=True).stdout.splitlines()
+        ours = [int(ln.split()[0]) for ln in lines if str(self.pc / "bench" / "week-") in ln and "-Do guard" not in ln and "powershell" not in ln
+                and ("run_job.ps1" in ln or "-Do run" in ln)]
+        self.assertEqual(len(ours), 2, lines)
+        for pid in ours:
+            os.kill(pid, signal.SIGKILL)
+        self.assertEqual(job.wait(timeout=240 * SLOW), 5, self.said())
+        self.no_trace()      # the engine that was left alone too
+        self.assertIn("the PC: FAILED its process was ended", self.ledger()[-1]["reason"])
+
+    def test_the_week_and_its_guard_are_ended(self):
+        end = datetime.datetime.now() + datetime.timedelta(seconds=45 * SLOW)
+        self.schedule["devices"][KEY]["release_by"] = f"{end + datetime.timedelta(seconds=59):%H:%M}"
+        self.write()
+        job = self.start("auto", "--only", KEY)
+        self.until(self.running("r00_run2 start"))
+        lines = subprocess.run(["ps", "-ww", "-eo", "pid=,args="], capture_output=True, text=True, check=True).stdout.splitlines()
+        for ln in lines:        # all but the open session
+            if str(self.pc) in ln and " -File " in ln and " -Text " not in ln:
+                os.kill(int(ln.split()[0]), signal.SIGKILL)
+        self.assertTrue(self.mark.exists())
+        job.wait(timeout=240 * SLOW)
+        self.assertIn("asked once more", self.said())
+        self.no_trace()
+
+    def test_a_list_goes_on_from_where_it_was_cut(self):
+        took = self.repo / "logs" / "dashboard-job" / f"{KEY}-seconds.json"
+        took.parent.mkdir(parents=True, exist_ok=True)
+        rows = native.rwm.load_rows([self.repo / "matrices" / "b.cells"])
+        known = {row.stem: {"launches": 4 if row.two_launch else 2, "seconds": 4, "longest": 2} for row in rows}
+        long = rows[1].stem      # a row that cannot end by then does not start; a shorter one after it does
+        took.write_text(json.dumps({**known, long: {"launches": 2, "seconds": 40000, "longest": 20000, "passes": windows_week.passes_of(rows[1])}}), encoding="utf-8")
+        words = (KEY, "--cells", "matrices/b.cells", "--suffix", "again")
+        self.fire(*words)
+        self.no_trace()
+        self.assertRegex(self.ledger()[-1]["reason"], r"^5 of 6 rows; 1 left out \(not enough time left: it takes 66\d min, 2\d\d were left\): "
+                         "the same command again takes what is left")
+        self.assertNotIn("r01_run1 start", next(self.pc.glob("bench/week-*/logs/*/job.log")).read_text(encoding="utf-8"))
+        took.write_text(json.dumps(known), encoding="utf-8")
+        self.fire(*words)
+        self.assertEqual(self.ledger()[-1]["reason"], "1 of 1 row")
+        self.assertNotIn("build_summary exit", self.said(), "a heavy step for whoever commits the folders, not for this run")
+        both = self.records()
+        self.assertEqual(sorted(name for _, name in both), sorted(f"{row.stem}.jsonl" for row in rows), "each row once, over the two sessions")
+        self.fire(*words)
+        self.assertRegex(self.ledger()[-1]["reason"], "^nothing pending: every row of matrices/b.cells has its records under --suffix again")
+        self.assertEqual(len(self.records()), len(both))
+
+    def test_a_list_from_outside_the_checkout_is_named_without_its_folder(self):
+        import argparse
+        week = object.__new__(windows_week.Week)
+        names = {}
+        for cells in ("matrices/b.cells", str(ROOT / "matrices" / "b.cells"), "../elsewhere/night.cells", "matrices/../../elsewhere/night.cells",
+                      "/elsewhere/night.cells", "..night.cells"):
+            week.args = argparse.Namespace(cells=cells)
+            names[cells] = week.list_by_hand()
+        self.assertEqual(list(names.values()), ["matrices/b.cells"] * 2 + ["night.cells"] * 3 + ["..night.cells"])
+
+    def test_an_open_row_takes_its_other_release_along(self):
+        cuda, cpu, alone = (f"windows llama.cpp unsloth/Qwen3-0.6B-GGUF {native.TASK}{more} runs=2 file={native.GGUF}" for more in (" backend=cuda", "", " backend=gpu"))
+        rows = [cuda, f"{cuda} beside=b99999", cpu, f"{cpu} beside=b99999", alone]
+        gone = alone.replace("0.6B", "4B")      # a row that no list has any more
+        pins = mock.patch.object(windows_week.rwm, "load_pins", lambda: self.pins["llama.cpp"])
+        pins.start()
+        self.addCleanup(pins.stop)
+        self.assertEqual(windows_week.with_pairs([rows[1]], rows), [rows[1]], "no program of that release is registered: left out again")
+        for flavor in ("cpu", "cuda"):
+            pin = next(p for p in self.pins["llama.cpp"].values() if p["flavor"] == flavor and p["tag"] == self.pins["windows_pins"]["llama.cpp"])
+            self.pins["llama.cpp"][f"b99999-win-{flavor}-x64"] = dict(pin, tag="b99999")
+        for left, taken in (([f"{cuda} beside=b99999"], rows[:2]), ([cpu], rows[2:4]), ([alone], [alone]), ([alone, cuda], [*rows[:2], alone]),
+                            ([gone], [gone]), ([], [])):
+            with self.subTest(left=left):
+                self.assertEqual(windows_week.with_pairs(left, rows), taken)
+
+    def test_a_launch_of_more_passes_takes_longer(self):
+        """The time a row took is of launches with the passes of that day: with more of them now it is not enough."""
+        import argparse
+        rows = native.rwm.load_rows([ROOT / "matrices" / "dashboard-windows-native-v1.cells"])
+        litert, llama = (next(r for r in rows if r.runtime == rt) for rt in ("litert-lm", "llama.cpp"))
+        chat = next(r for r in native.rwm.load_rows([ROOT / "matrices" / "dashboard-windows-v1.cells"]) if r.runtime == "litert-lm")
+        dev = self.schedule["devices"][KEY]
+        week = windows_week.Week(self.schedule, KEY, dev, argparse.Namespace(device=KEY, cells=None, part=None))
+        week.seconds_path = self.tmp / "seconds.json"
+        old = {"launches": 3, "seconds": 300, "longest": 120}
+        more = 10 + windows_week.BESIDE_ENGINE
+        def takes(row, now, **kept):
+            week.seconds_path.write_text(json.dumps({r.stem: {**old, **kept} for r in (litert, llama, chat)}), encoding="utf-8")
+            words = windows_week.rwm.lab_args
+            with mock.patch.object(windows_week.rwm, "lab_args", side_effect=lambda *a, **k: [
+                    f"--num_iterations={now}" if w.startswith("--num_iterations=") else w for w in words(*a, **k)]):
+                return [s - more for s in week.takes(row, 10)]
+        self.assertEqual(takes(litert, 2), [100, 120])
+        self.assertEqual(takes(litert, 5), [250, 300])
+        self.assertEqual(takes(litert, 5, passes=5), [100, 120])
+        self.assertEqual(takes(litert, 2, passes=5), [100, 120], "never shorter: the load stays")
+        self.assertEqual(takes(llama, 5), [100, 120])
+        self.assertEqual(takes(chat, 2), [250, 300], "a short chat makes five passes now")
+        self.assertEqual(takes(chat, 2, passes=5), [100, 120])
+
+    def test_a_row_that_began_goes_on(self):
+        """run_job.ps1's rule on the time, asked directly: the whole row before it starts, its next launch after that."""
+        text = (self.repo / "windows" / "run_job.ps1").read_text(encoding="utf-8")
+        rule = text[text.index("function Get-TimeLack"):]
+        rule = rule[:rule.index("\n}\n") + 3]
+        ask = """
+$launch = [pscustomobject]@{ group = "g"; seconds = 100; longest = 150 }
+$other = [pscustomobject]@{ group = "h"; seconds = 9000; longest = 9000 }
+$runs = @([pscustomobject]@{ launch = $launch; ran = $false }, [pscustomobject]@{ launch = $launch; ran = $false }, [pscustomobject]@{ launch = $launch; ran = $false },
+          [pscustomobject]@{ launch = $other; ran = $false })
+$stopTime = [DateTime]::UtcNow.AddSeconds(200)
+"a:$(Get-TimeLack $runs[0] $runs)"
+$runs[0].ran = $true
+"b:$(Get-TimeLack $runs[1] $runs)"
+$stopTime = [DateTime]::UtcNow.AddSeconds(100)
+"c:$(Get-TimeLack $runs[2] $runs)"
+$stopTime = [DateTime]::UtcNow.AddSeconds(400)
+$runs[0].ran = $false
+"d:$(Get-TimeLack $runs[0] $runs)"
+$launch = [pscustomobject]@{ group = $null; seconds = $null }
+"e:$(Get-TimeLack ([pscustomobject]@{ launch = $launch; ran = $false }) $runs)"
+"""
+        script = self.tmp / "rule.ps1"
+        script.write_text(rule + ask, encoding="utf-8")
+        got = subprocess.run([PWSH, "-NoProfile", "-File", str(script)], capture_output=True, text=True, timeout=60 * SLOW)
+        self.assertEqual(got.stdout.split("\n")[:5], ["a:not enough time left: it takes 5 min, 3 were left", "b:", "c:not enough time left: it takes 3 min, 1 were left",
+                                                      "d:", "e:"], got.stderr)
+
+    def test_the_time_is_up(self):
+        (self.scene / "engine-seconds").write_text(str(10 * SLOW), encoding="utf-8")      # both lists together take over three minutes
+        end = datetime.datetime.now() + datetime.timedelta(seconds=90 * SLOW)
+        self.schedule["devices"][KEY]["release_by"] = f"{end + datetime.timedelta(seconds=59):%H:%M}"
+        self.write()
+        self.fire()
+        self.no_trace()
+        self.assertRegex(" | ".join(r["reason"] for r in self.ledger()), r"left out \(the time was up\)|did not start, the time was up")
+
+    # ------------------------------------------------------------ what the PC lacks
+
+    def test_a_release_and_a_model_file_are_fetched(self):
+        cpu = self.pc / "bench" / "engines" / "llama-cpu"
+        made = {p.name: p.read_bytes() for p in cpu.iterdir()}
+        archive = self.pc / "net" / "new-cpu.zip"
+        with zipfile.ZipFile(archive, "w") as z:
+            for name, data in made.items():
+                z.writestr(name, data)
+        pin = next(p for p in self.pins["llama.cpp"].values() if p["flavor"] == "cpu" and p["tag"] == self.pins["windows_pins"]["llama.cpp"])
+        pin.update(url="https://example.com/new-cpu.zip", size=archive.stat().st_size, sha256=sha(archive))
+        cuda = next(p for p in self.pins["llama.cpp"].values() if p["flavor"] == "cuda" and p["tag"] == pin["tag"])
+        cuda.update(url="https://example.com/new-cuda.zip", size=5, sha256="0" * 64)
+        self.pins_path.write_text(json.dumps(self.pins), encoding="utf-8")
+        (cpu / "llama.dll").write_text("an older release", encoding="utf-8")
+        old = self.pc / "bench" / "engines" / "llama-cuda" / "llama.dll"
+        old.write_text("an older release", encoding="utf-8")
+        (self.pc / "net" / "new-cuda.zip").write_text("wrong", encoding="utf-8")
+        model = self.pc / "models" / native.GGUF
+        shutil.move(model, self.pc / "net" / native.GGUF)
+        (self.pc / "models" / "gemma-4-E2B-it.litertlm").unlink()
+        # another file of the registered size under the registered name
+        other = self.pc / "models" / native.LITERT_FILE
+        shutil.copy2(other, self.pc / "net" / other.name)
+        other.write_bytes(b"x" * other.stat().st_size)
+        self.fire()
+        self.no_trace()
+        reasons = [r["reason"] for r in self.ledger()]
+        self.assertRegex(reasons[0], r"^1 of 2 rows; 1 left out \(https://huggingface.co/\S+/gemma-4-E2B-it.litertlm gave nothing, registered is ")
+        self.assertRegex(reasons[1], r"^5 of 6 rows; 1 left out \(https://example.com/new-cuda.zip gave \w+, registered is 0+\)")
+        self.assertTrue(model.is_file())
+        self.assertEqual(other.read_text(encoding="utf-8"), other.name, "fetched again")
+        self.assertEqual(old.read_text(encoding="utf-8"), "an older release", "what is there stays when the new one cannot be had")
+        self.assertEqual({p.name for p in cpu.parent.iterdir()}, {f"litert-{self.litert}", "llama-cpu", "llama-cpu.old", "llama-cuda", "llama-gpu"})
+        for (campaign, name), recs in self.records().items():
+            for rec in recs:
+                self.assertNotIn("unknown", rec["engineVersion"], name)
+
+    def test_the_files_are_looked_at_the_evening_before(self):
+        self.schedule["devices"][KEY]["files_at"] = "19:30"
+        self.write()
+        words = ("auto", "--only", KEY, "--evening-send")
+        rows = len(native.rwm.load_rows([self.repo / "matrices" / name for name in ("a.cells", "b.cells")]))
+        # the numbers for the slot's one run stay for it
+        threads = self.repo / "logs" / "dashboard-job" / f"{KEY}-cpu-threads.json"
+        threads.parent.mkdir(parents=True, exist_ok=True)
+        threads.write_text('{"schema":"windows-cpu-threads.v1","litert-lm":4,"llama.cpp":{"prompt":12,"reply":4}}', encoding="utf-8")
+        cells = self.repo / "matrices" / "b.cells"
+        cells.write_text("".join(ln + (" threads=2" if "backend=cpu" in ln else "") + "\n" for ln in cells.read_text(encoding="utf-8").splitlines()), encoding="utf-8")
+        self.fire(*words)
+        self.no_trace()
+        self.assertTrue(threads.exists(), "the look at the files is no run")
+        self.assertRegex(self.ledger()[-1]["reason"], r"^evening step: the files for \w{3} \d\d-\d\d \d\d:\d\d: \d+ model files and 4 engines on the PC as registered$")
+        # one that is gone comes back, one that cannot be had is named with what it costs
+        gguf, gone = self.pc / "models" / native.GGUF, self.pc / "models" / "gemma-4-E2B-it.litertlm"
+        shutil.move(gguf, self.pc / "net" / native.GGUF)
+        gone.unlink()
+        with (self.repo / "matrices" / "b.cells").open("a", encoding="utf-8") as fh:
+            fh.write(f"windows llama.cpp unsloth/Qwen3-0.6B-GGUF {native.TASK} runs=2 file={native.GGUF} beside=b1\n")
+        self.fire(*words, rc=windows_week.dj.EXIT_DEVICE)
+        self.no_trace()
+        self.assertRegex(self.ledger()[-1]["reason"], rf"^evening step: the files for .*: 2 cannot be had, 2 of {rows + 1} rows would be left out: gemma-4-E2B-it.litertlm "
+                                                      rf"\(\S+ gave nothing, registered is \w+\); "
+                                                      rf"windows/engine-pins.json has no llama.cpp b1; fetched: {re.escape(native.GGUF)}$")
+        self.assertTrue(gguf.is_file())
+        self.assertEqual((self.records(), self.sessions()), ({}, {}), "nothing is measured")
+        self.assertFalse(list(self.pc.glob("bench/week-*/logs")))
+        self.assertFalse((self.repo / "logs" / "dashboard-job" / f"{KEY}-tries.json").exists(), "no try of the week's")
+        # another machine's evening step never starts its week
+        del self.schedule["devices"][KEY]["files_at"]
+        self.write()
+        self.fire(*words, rc=2)
+        self.assertIn("names no files_at", self.said())
+
+    def test_the_evening_before_each_slot(self):
+        import dashboard_plists
+        real = json.loads((ROOT / "ops" / "dashboard-v1" / "schedule.json").read_text(encoding="utf-8"))
+        real["devices"]["winpc"].update(files_at="19:30", release_mornings={"on": False})
+        real["slots"] = [{"at": "08:30", "device": "auto", "only": "winpc", "weekday": d} for d in ("mon", "fri")]
+        self.assertEqual(dashboard_plists.files_firings(real), [("winpc", ["sun 19:30", "thu 19:30"])])
+        real["devices"]["winpc"]["release_mornings"]["on"] = True       # and before each of the other mornings
+        self.assertEqual(sorted(dashboard_plists.files_firings(real)[0][1]), [f"{d} 19:30" for d in ("fri", "mon", "sat", "sun", "thu", "tue", "wed")])
+
+    def newer_llama(self, tag):
+        """Registers a llama.cpp release for the CPU that comes from its address -> the pinned release's entry."""
+        old = next(p for p in self.pins["llama.cpp"].values() if p["flavor"] == "cpu" and p["tag"] == self.pins["windows_pins"]["llama.cpp"])
+        archive, consoles = self.pc / "net" / "beside.zip", self.pc / "consoles"
+        with zipfile.ZipFile(archive, "w") as z:
+            for path in (self.pc / "bench" / "engines" / "llama-cpu").iterdir():
+                z.write(path, path.name)
+        self.pins["llama.cpp"][f"{tag}-win-cpu-x64"] = dict(old, tag=tag, url="https://example.com/beside.zip",
+                                                           size=archive.stat().st_size, sha256=sha(archive))
+        self.pins_path.write_text(json.dumps(self.pins), encoding="utf-8")
+        for path in list(consoles.glob("llama-cpu-*")):
+            shutil.copy2(path, consoles / path.name.replace("llama-cpu-", f"llama-cpu@{tag}-"))
+        return old
+
+    def test_a_release_morning(self):
+        """The agent of the other weekdays (section 23): nothing due, then booked hours, then the release once, old and new in turn, for
+        the model of release_mornings.models; the weekday measures it for the other one."""
+        slots, morning = self.schedule["slots"], ("auto", "--only", KEY, "--release-morning")
+        self.schedule["slots"] = slots[:1] + [slots[1 + datetime.datetime.now().weekday()]]
+        self.schedule["devices"][KEY]["release_mornings"] = {"on": True, "models": ["Qwen3-0.6B"]}
+        self.schedule["devices"][KEY]["parts"].pop(0)
+        self.facts["booked"] = ["true"]
+        self.write()
+        row = next(r for r in TASK_LIST.splitlines() if "llama.cpp" in r and "backend=" not in r)
+        other = row.replace("Qwen3-0.6B", "Qwen3-1.7B")
+        (self.repo / "matrices" / "b.cells").write_text(f"{row}\n{other}\n", encoding="utf-8")
+        self.fire()
+        self.fire(*morning)
+        self.assertEqual((self.ledger()[-1]["verdict"], self.ledger()[-1]["reason"]), ("NOTHING", "no release waits for a morning"))
+        self.newer_llama("b99999")
+        (self.repo / "matrices" / "b.cells").write_text(f"{row}\n{row} beside=b99999\n{other}\n{other} beside=b99999\n", encoding="utf-8")
+        weeks = lambda: len(list(self.pc.glob("bench/week-*")))
+        before = weeks()
+        self.facts["booked"] = ["sh", "-c", "echo another job; exit 1"]
+        self.write()
+        self.fire(*morning)
+        self.assertRegex(self.ledger()[-1]["reason"], r"^llama.cpp b99999, morning 1 of 3: the PC was not free .* \(booked: another job\): nothing was sent; ")
+        self.assertEqual((self.ledger()[-1]["verdict"], weeks()), ("NOTHING", before))
+        self.facts["booked"] = ["true"]
+        self.write()
+        self.fire(*morning)
+        self.no_trace()
+        self.assertEqual((self.ledger()[-1]["verdict"], weeks()), ("OK", before + 1), self.said())
+        first, second = sorted(self.sessions().values(), key=lambda s: s["started"])
+        pinned = self.pins["windows_pins"]["llama.cpp"]
+        self.assertEqual((first["releases"], first.get("release_morning")), ({"llama.cpp": [pinned]}, None))
+        self.assertEqual((second["releases"], second["release_morning"]), ({"llama.cpp": [pinned, "b99999"]}, {"llama.cpp": ["b99999"]}))
+        self.assertEqual([d["row"] for d in second["gate_deferred"]], [other, f"{other} beside=b99999"])
+        new = lambda: {name for (campaign, name) in self.records() if "beside" in name}
+        both = {name.replace(".jsonl", "__besideb99999.jsonl") for (campaign, name) in self.records() if "beside" not in name}
+        self.assertEqual((len(both), new()), (2, {name for name in both if "Qwen3-0.6B" in name}))
+        self.fire(*morning)
+        self.assertEqual(self.ledger()[-1]["verdict"], "NOTHING")
+        self.fire()         # the weekday
+        self.assertEqual((self.ledger()[-1]["verdict"], new()), ("OK", both), self.said())
+
+    def test_two_releases_run_in_turn(self):
+        engines, consoles = self.pc / "bench" / "engines", self.pc / "consoles"
+        new_litert, new_llama = "v9.0.0", "b99999"
+        folder = engines / f"litert-{new_litert}"
+        standin.engine(folder, native.rwm.LITERT_EXE, ["webgpu_dawn.dll"])
+        (folder / "webgpu_dawn.dll").write_text("the newer release", encoding="utf-8")
+        self.pins["litert-lm"][new_litert] = {"engine_version": new_litert, "dll_files": {"webgpu_dawn.dll": sha(folder / "webgpu_dawn.dll")},
+                                              "litert_lm_advanced_main_windows_sha256": sha(folder / native.rwm.LITERT_EXE)}
+        for path in list(consoles.glob(f"litert-{self.litert}-*")):
+            shutil.copy2(path, consoles / path.name.replace(f"litert-{self.litert}-", f"litert-{new_litert}-"))
+        old = self.newer_llama(new_llama)
+        rows = [r for r in TASK_LIST.splitlines() if r]
+        gpu, cpu = next(r for r in rows if "backend=gpu regime" in r), next(r for r in rows if "llama.cpp" in r and "backend=" not in r)
+        (self.repo / "matrices" / "b.cells").write_text("\n".join(
+            [gpu, f"{gpu} beside={new_litert}", cpu, f"{cpu} beside={new_llama}", f"{cpu} beside=b88888"]) + "\n", encoding="utf-8")
+        self.schedule["devices"][KEY]["parts"].pop(0)
+        self.write()
+        self.fire()
+        self.no_trace()
+        self.assertEqual(list((self.pc / "models").glob("@*")), [])
+        self.assertRegex(self.ledger()[-1]["reason"], r"^4 of 5 rows; 1 left out \(windows/engine-pins.json has no llama.cpp b88888\)")
+        log = next(self.pc.glob("bench/week-*/logs/*/job.log")).read_text(encoding="utf-8")
+        self.assertEqual(re.findall(r"\] (\S+_run\d) start", log), [
+            "r00_run1", "r01_run1", "r01_run2", "r00_run2",     # each release runs first in every other pair
+            *(f"{r}-{k}-{phase}_run1" for k, pair in ((1, ("r02", "r03")), (2, ("r03", "r02"))) for r in pair for phase in ("prefill", "decode"))])
+        self.assertIn(f"litert-{new_litert}/{native.rwm.LITERT_EXE}", log)
+        self.assertRegex(log, rf"r01_run1 start: .*/models/@{new_litert}/")
+        got = {name: ({r["engineVersion"] for r in recs}, [r["conditions"].get("firstEver") for r in recs]) for (_, name), recs in self.records().items()}
+        self.assertEqual({name.split("1024x256")[1]: v[0] for name, v in got.items() if name.startswith("litert")},
+                         {"__warm.jsonl": {self.litert}, f"__beside{new_litert}__warm.jsonl": {new_litert}})
+        self.assertEqual({name.split("1024x256")[1]: v[0] for name, v in got.items() if name.startswith("llama")},
+                         {".jsonl": {f"{old['tag']}-win-cpu-x64"}, f"__beside{new_llama}.jsonl": {f"{new_llama}-win-cpu-x64"}})
+
+
+def side_by_side(file, case, jobs):
+    """Every test of the class through this file, each in a process of its own, `jobs` at a time -> 1 when one is red."""
+    names = [f"{case.__name__}.{name}" for name in unittest.TestLoader().getTestCaseNames(case)]
+    red = 0
+    with concurrent.futures.ThreadPoolExecutor(jobs) as pool:
+        runs = [pool.submit(subprocess.run, [sys.executable, "-B", file, name], stdout=subprocess.PIPE, stderr=subprocess.STDOUT) for name in names]
+        for name, run in zip(names, runs):
+            done = run.result()
+            red += done.returncode != 0
+            print(f"{name}: {'ok' if done.returncode == 0 else 'RED'}", flush=True)
+            if done.returncode:
+                print(done.stdout.decode("utf-8", "replace"), flush=True)
+    print(f"{len(names) - red} of {len(names)} tests ok")
+    return int(bool(red) or not names)
+
+
+if __name__ == "__main__":
+    if not PWSH or not sys.platform.startswith("linux"):
+        print("windows_week_selftest: skipped, it needs Linux and PowerShell 7 (pwsh, or BENCH_PWSH)")
+        sys.exit(1 if os.environ.get("CI") else 0)      # a check that tested nothing is not a green one
+    if sys.argv[1:2] == ["--jobs"]:
+        sys.exit(side_by_side(__file__, Week, int(sys.argv[2])))
+    unittest.main(verbosity=2)

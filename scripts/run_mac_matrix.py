@@ -189,6 +189,8 @@ def campaign_records(directory, *, exclude_comparisons=False):
     comparisons = {}
     for parent, _, names in os.walk(directory):
         folder = Path(parent)
+        if folder == Path(directory) / "beside":  # the launches only a pair of releases is judged on (mac_beside.py)
+            continue
         for name in sorted(names):
             path = folder / name
             if name.endswith(".json") and (folder.name.startswith("app-path") or folder.name == "device-jsonl"):

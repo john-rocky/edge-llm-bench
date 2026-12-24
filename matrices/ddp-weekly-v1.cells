@@ -116,11 +116,12 @@ android llama.cpp LiquidAI/LFM2.5-230M-GGUF native-benchmark-1024x256 file=LFM2.
 android litert-lm litert-community/LFM2.5-230M native-benchmark-1024x256 backend=gpu engine-build=v0.21.0-pregpu regime=warm file=LFM2.5-230M_int8.litertlm runs=4 cooldown=30 context-tokens=2048 turns=lfm2.5-230m
 android llama.cpp LiquidAI/LFM2.5-230M-GGUF native-benchmark-1024x256 backend=gpu engine-build=b13368-snapdragon file=LFM2.5-230M-Q8_0.gguf runs=3 cooldown=30 context-tokens=2048 turns=lfm2.5-230m
 
-# --- MiniCPM5-1B w4h8
-android litert-lm litert-community/MiniCPM5-1B native-benchmark-1024x256 backend=cpu regime=warm file=minicpm_wi4b32_wi8_afp32.litertlm runs=4 cooldown=30 context-tokens=2048 turns=minicpm5-1b
+# --- MiniCPM5-1B w4h8: followed from release to release, not ranked between runtimes
+#   LiteRT-LM: litertlm-static-max-num-tokens-1024-rejects-the-1024-token-prompt
 android llama.cpp mlboydaisuke/edge-llm-bench-files native-benchmark-1024x256 file=MiniCPM5-1B/MiniCPM5-1B-Q4_0-head-emb-Q8_0.gguf runs=3 cooldown=30 context-tokens=2048 turns=minicpm5-1b
-android litert-lm litert-community/MiniCPM5-1B native-benchmark-1024x256 backend=gpu engine-build=v0.21.0-pregpu regime=warm file=minicpm_wi4b32_wi8_afp32.litertlm runs=4 cooldown=30 context-tokens=2048 turns=minicpm5-1b
 android llama.cpp mlboydaisuke/edge-llm-bench-files native-benchmark-1024x256 backend=gpu engine-build=b13368-snapdragon file=MiniCPM5-1B/MiniCPM5-1B-Q4_0-head-emb-Q8_0.gguf runs=3 cooldown=30 context-tokens=2048 turns=minicpm5-1b
+android litert-lm openbmb/MiniCPM5-1B native-benchmark-1024x256 backend=cpu exclude=litertlm-static-max-num-tokens-1024-rejects-the-1024-token-prompt context-tokens=2048 turns=minicpm5-1b
+android litert-lm openbmb/MiniCPM5-1B native-benchmark-1024x256 backend=gpu exclude=litertlm-static-max-num-tokens-1024-rejects-the-1024-token-prompt context-tokens=2048 turns=minicpm5-1b
 
 # --- LFM2.5-350M (Q4_K_M) w8
 android litert-lm litert-community/LFM2.5-350M native-benchmark-1024x256 backend=cpu regime=warm file=LFM2.5-350M_int8.litertlm runs=4 cooldown=30 context-tokens=2048 turns=lfm2.5-350m
