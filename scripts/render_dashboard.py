@@ -242,6 +242,12 @@ def context_of(plat, arm, mid, task, opts, rows=None):
     return (new, dict.fromkeys(before - changed, was)) if changed else (was, {})
 
 
+def withdrawn_words(session):
+    """Why a session that was published counts no more (scripts/withdraw.py), "" for every other one."""
+    gone = session.get("withdrawn") if isinstance(session, dict) else None
+    return f"withdrawn: {gone.get('why')} ({gone.get('day')})" if isinstance(gone, dict) else ""
+
+
 def session_admitted(campaign):
     """load_admission's answer for one session."""
     try:

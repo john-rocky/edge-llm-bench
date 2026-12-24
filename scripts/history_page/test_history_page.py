@@ -1392,6 +1392,22 @@ class HistoryPage(unittest.TestCase):
         self.assertIn("1 session left out: the check before it failed", page)
         self.assertNotIn("v0.22.0", page)
 
+    def test_a_withdrawn_sitting_gives_way_to_an_older_number_or_says_why(self):
+        words = "withdrawn: the phone lay on a &lt;hot&gt; heater all night (2026-12-24)"
+        gone = {"admitted": False, "withdrawn": {"day": "2026-12-24", "why": "the phone lay on a <hot> heater all night", "before": {"admitted": True}}}
+        self.results.session("2026-12-16", [("litert-lm-gpu", "v0.21.0", 100, 1000), self.theirs], run="0001")
+        self.results.session("2026-12-23", [("litert-lm-gpu", "v0.22.0", 50, 500), self.theirs, ("litert-lm-gpu", "v0.22.0", 70, 700, {"model": "Other-1B"})],
+                             run="0002", **gone)
+        text, changes = self.digest()
+        page = self.page()
+        self.assertEqual(self.ranked(page), (["100"], ["80.0"]), "the older numbers stand again")
+        self.assertIn("Last run: 16 December 2026", re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", page).replace("\u00a0", " ")))
+        self.assertEqual((changes["cells"], changes["new_versions"]), ([], []), text)
+        self.assertIn(f"No number: {words}.", re.sub(r"<[^>]+>", "", page), "where no other sitting has the number")
+        self.assertIn("1 session withdrawn after it was published", page)
+        self.assertNotIn("<hot>", page)
+        self.assertNotIn("the check before it failed", page)
+
     def own_build(self, decode, prompt=1000.0, day="2026-12-23", run="0001", label="own-main-0a1b2c3-1234abcd", **more):
         """The release and a build of one's own in turns; without a speed the own build leaves no record."""
         rows = [("litert-lm-gpu", "v0.21.0", 100.0, 1000.0), ("llama.cpp-gpu", "b13500", 80, 800)]

@@ -6989,10 +6989,14 @@ def ddp_asked(d):
     return posted
 
 
+WITHDRAWN = "WITHDRAWN"         # in the verdict's place: a person took the sitting out (scripts/withdraw.py)
+
+
 def ddp_tried(key, monday, root=None):
     """The newest sitting of lab unit `key` started since `monday` (the window's start, ddp_window) that
     ran Device Run sessions and was not admitted (its SESSION.json; without one, a stored operation in
-    ddp/) -> (dir name, verdict, reason), or None: one billed attempt a window, the next waits for a person."""
+    ddp/) -> (dir name, verdict, reason), or None: one billed attempt a window, the next waits for a person. One that was
+    withdrawn was billed too: (dir name, WITHDRAWN, why)."""
     best = None
     for d in glob.glob(os.path.join(root or ROOT, "results", "raw", f"*-dashboard-v1-{key}-*")):
         # a session is billed from its POST on, whatever became of the sitting: killed, it left no SESSION.json
@@ -7013,7 +7017,8 @@ def ddp_tried(key, monday, root=None):
         if s.get("admitted", True) or not ((s.get("ddp") or {}).get("sessions") or posted) or t < monday:
             continue
         if best is None or t > best[0]:
-            best = (t, os.path.basename(d), s.get("verdict"), s.get("reason"))
+            gone = s.get("withdrawn")
+            best = (t, os.path.basename(d), *((WITHDRAWN, gone.get("why")) if gone else (s.get("verdict"), s.get("reason"))))
     return best[1:] if best else None
 
 

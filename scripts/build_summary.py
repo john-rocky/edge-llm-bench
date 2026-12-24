@@ -203,6 +203,22 @@ def text_screen_of(f, cache, raw_dirs=None):
     return cache[d]
 
 
+def session_withdrawn(f, cache, raw_dirs=None):
+    """Whether the session of a record file was withdrawn after it was published (scripts/withdraw.py): its SESSION.json says so.
+    Read once per campaign dir, kept beside text_screen_of's."""
+    d = campaign_dir_of(f, raw_dirs=raw_dirs)
+    if d is None:
+        return False
+    if (d, "withdrawn") not in cache:
+        try:
+            with open(os.path.join(d, "SESSION.json"), encoding="utf-8") as fh:
+                session = json.load(fh)
+        except (OSError, ValueError):
+            session = None
+        cache[d, "withdrawn"] = isinstance(session, dict) and isinstance(session.get("withdrawn"), dict)
+    return cache[d, "withdrawn"]
+
+
 def first_token_clock(d, platform):
     """What `firstTokenLatencyMS` of a Mac or iPhone text record spans: the clock the record names, else the one its program
     had. None on every other record. ExecuTorch's runner opens its window at the call (the tokenizer is in it) and closes it
@@ -848,6 +864,8 @@ def device_row(f, d, screens, campaign=None, raw_dirs=None):
     flags, stamp = stored_reply.run_flags_of(f, d) + reply_fell_of(f, d, raw_dirs=raw_dirs), m.get("harnessStamp")
     # the runner's own check, where it has one, compares whole lines only and counts no prompt tokens
     text_check = stored_reply.verdict(text_check, flags, lambda: stored_reply.restates_the_request(stored_reply.stored(f, d)[1] or "", d.get("task")))
+    if session_withdrawn(f, screens, raw_dirs):
+        flags = [run_flags.WITHDRAWN, *flags]
     source, found = _source_and_campaign(f, raw_dirs)
     prompt_tokens, gen_tokens, prompt_from, reply_from = lengths_of(f, d)
     if campaign is None:

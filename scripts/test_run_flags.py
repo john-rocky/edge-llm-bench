@@ -51,7 +51,7 @@ READERS = ["android/bench/run_campaign.py", "scripts/beside_guard.py", "scripts/
 # one flag of each line of the table that ends the run, and of each that tells something
 ENDING = ["low-power-mode", "engine-exit-1", "engine-exit-None", "engine-exit--9", "engine-timeout", "timeout", "host-adb-failure",
           "run raised", "warm-up raised", "stop-error", "stop-cancelled", "stop-hang",
-          "stop-max_length", "status-failed",
+          "stop-max_length", "status-failed", "withdrawn",
           "endurance-crash", "benchmark-iteration-count-1-expected-2", "iteration-1-incomplete-metrics",
           "invalid-decode", "model-benchmark-output-missing", "stats-line-count-2", "stats-line-unparsable",
           "stats-report-missing", "stats-report-incomplete", "stats-rate-mismatch",
@@ -257,7 +257,7 @@ class Table(unittest.TestCase):
         # and those scripts/stored_reply.py reads off the stored reply
         every |= {f for f in OFF_TEXT + TELLING if f.startswith("reply-")}
         for pattern, *_ in run_flags.TABLE:
-            if not pattern.startswith(("stop-", "status-", "endurance-", "reply-fell-", run_flags.PROMPT_CLOCK_EARLY, run_flags.LOGIN, "low-power-mode", run_flags.BATTERY_LOW, run_flags.SAMPLED)):
+            if not pattern.startswith(("stop-", "status-", "endurance-", "reply-fell-", run_flags.PROMPT_CLOCK_EARLY, run_flags.LOGIN, "low-power-mode", run_flags.BATTERY_LOW, run_flags.SAMPLED, run_flags.WITHDRAWN)):
                 self.assertTrue([flag for flag in every if re.fullmatch(pattern, flag)], f"no runner writes {pattern}")
 
     def test_every_file_that_names_the_flags_is_known_here(self):

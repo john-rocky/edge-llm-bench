@@ -18,7 +18,7 @@ sys.path.insert(0, SCRIPTS)
 import build_summary  # noqa: E402
 import measured_files  # noqa: E402
 import run_flags  # noqa: E402
-from render_dashboard import arm_of, load_admission  # noqa: E402
+from render_dashboard import arm_of, load_admission, withdrawn_words  # noqa: E402
 from validate_cells import parse_exclude_on, parse_line, stamped_release  # noqa: E402
 
 # the tasks that measure decode and prompt speed; speech, image and energy tasks have their own reports
@@ -38,6 +38,7 @@ class Folder:
         self.unusable = []                         # [(readable file without a number for this page, why)]
         self.sessions = {}                         # sitting -> its SESSION.json
         self.rejected = {}                         # sitting -> why its runs do not count
+        self.withdrawn = {}                        # those of them that were published before -> the same
         self.other_tasks = collections.Counter()   # tasks this page does not show -> runs
         self.commands = {}                         # sitting -> [(cells file, line number, parsed line)]
         self.planned = {}                          # sitting -> the lines it had to run, where they are known for certain
@@ -60,7 +61,9 @@ def read(results):
             continue
         folder.sessions[name] = session
         if not admitted.get(name, True):
-            folder.rejected[name] = str(session.get("reason") or session.get("verdict") or "no reason given")
+            if words := withdrawn_words(session):
+                folder.withdrawn[name] = words
+            folder.rejected[name] = words or str(session.get("reason") or session.get("verdict") or "no reason given")
     seen, screens = set(), {}
     for path, record, key in build_summary.iter_device_records(raw_dirs=[folder.raw], with_source_key=True,
                                                                exclude_comparisons=True):
@@ -76,6 +79,8 @@ def read(results):
             # where the judge finds the record again (render_leaderboard._raw_file), also in a folder outside this checkout: the job of
             # a device lab and the whole reply stand in no column
             row.update(source=path, source_record=key, _means=means_held(row, record.get("metrics") or {}))
+            if row["campaign"] in folder.withdrawn:
+                row["_withdrawn"] = folder.withdrawn[row["campaign"]]
         except (AttributeError, TypeError, ValueError, LookupError) as error:
             folder.unusable.append((_rel(folder, path), f"its fields do not have the expected form ({error})"))
             continue

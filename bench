@@ -40,6 +40,7 @@
   ./bench version-trigger scan|run|checks|approve|apply ...
   ./bench night-report [--print-only]       # what the night did, what is left this week, who moves next (docs/morning-check-v1.md)
   ./bench release-road tick|status|drop|retry ...
+  ./bench withdraw <session> --why "..." | --undo   # take a published session out of every table, with the reason; a person only
   ./bench dashboard                         # render DASHBOARD.md (local) from results/summary
   ./bench page    [--results DIR]           # one HTML file: the newest numbers, their history, what changed
   ./bench digest  [--results DIR] [--link URL]   # the same in at most five lines, and changes.json for a program
@@ -522,6 +523,10 @@ def main():
     if forwarded[:1] == ["autopilot"] and "--switches" in forwarded:
         return call([PY, os.path.join(ROOT, "scripts", "switches.py"),
                                 *(a for a in forwarded[1:] if a != "--switches")])
+
+    sub.add_parser("withdraw", help="take a published session out of every table, with the reason, or back")
+    if forwarded[:1] == ["withdraw"]:
+        return call([PY, os.path.join(ROOT, "scripts", "withdraw.py"), *forwarded[1:]])
 
     sub.add_parser("night-report", help="the morning check: the night, the week, and whether a person is needed")
     if forwarded[:1] == ["night-report"]:

@@ -93,6 +93,8 @@ TABLE = [
     (r"reply-one-word", ENDS, TEXT, "the reply is the same word over and over: the engine did not answer"),
     (r"reply-not-checked", ENDS, TEXT, "a check failed the reply on its beginning alone, which is all the record keeps"),
     (r"reply-without-its-prompt", ENDS, TEXT, "the prompt did not reach the model: no more tokens than it has words"),
+    # found after the numbers were published: build_summary writes it, from the session's SESSION.json
+    (r"withdrawn", ENDS, RUN_ENDED, "it was withdrawn after it was published (scripts/withdraw.py); SESSION.json says why"),
     # conditions of a run that counts
     (r"engine-part-of-another-build(-\S+)?", TELLS, NONE, "llama.cpp loaded a CPU library, or another part of itself, from another "
      "build's folder: the number stands with that reason beside it, in no order (told_words). The name of that build, where its folder has one"),
@@ -162,6 +164,7 @@ SAID = {NO_PROMPT: "the prompt did not reach the model",
 OTHER_PART, NO_PART = re.compile(r"engine-part-of-another-build(?:-(\S+))?"), "engine-part-not-said"
 OF_THE_BUILD = "whose build a number shows is not certain"       # why such a number is in no order, where there is no room for its words
 LOGIN = "login-while-running"
+WITHDRAWN = "withdrawn"
 _COMPILED = [(re.compile(pattern), does, rule) for pattern, does, rule, _ in TABLE]
 
 # Until commit fffa0d85e the Mac and iPhone app stopped llama.cpp's prompt clock when llama_decode() returned

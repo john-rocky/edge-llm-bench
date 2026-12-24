@@ -140,8 +140,16 @@ def build_lines(folder):
     """The runs that count -> lines, each with its points in time order. A build of one's own beside the release is a
     line of its own: it is neither newer nor older than any release. So is each of llama.cpp's two builds for Android."""
     groups = collections.defaultdict(lambda: collections.defaultdict(list))
-    keyed = [((r["platform"], r["device"], r["runtime"], repo_of(r["model_id"]), file_name(r), r["task"], own_build(r["engine_version"]), special_build(r)), r)
-             for r in folder.rows if r["campaign"] not in folder.rejected]
+    keyed, gone = [], []
+    for r in folder.rows:
+        key = (r["platform"], r["device"], r["runtime"], repo_of(r["model_id"]), file_name(r), r["task"], own_build(r["engine_version"]), special_build(r))
+        if r["campaign"] not in folder.rejected:
+            keyed.append((key, r))
+        elif r["campaign"] in folder.withdrawn:
+            gone.append((key, r))
+    # where no other sitting has the number, its place says why it is gone (why_empty)
+    counted = {key for key, _ in keyed}
+    keyed += [(key, r) for key, r in gone if key not in counted]
     sizes = collections.defaultdict(set)
     for key, r in keyed:
         sizes[(key, r["campaign"])].add(r["context_tokens"])
@@ -246,17 +254,19 @@ def mark_newest(lines, last):
 def last_run(folder, lines, run=()):
     """-> (sittings of the last run, its first day, its last day). The last run is the one that began last: all sittings with
     its number in SESSION.json, or every sitting of its week where it has none. The number says nothing about the order: a
-    run that a new release started has a name, not the next number. run: the folders that are it, where the caller knows them."""
+    run that a new release started has a name, not the next number. A sitting that was withdrawn is no part of
+    it. run: the folders that are it, where the caller knows them."""
     if run:
         days = [r["timestamp"][:10] for r in folder.rows if r["campaign"] in run] or [datetime.date.today().isoformat()]
         return set(run), min(days), max(days)
     days = {}
     for line in lines:
         for p in line["points"]:
-            days[p["sitting"]] = max(days.get(p["sitting"], ""), p["captured"])
+            if p["sitting"] not in folder.withdrawn:
+                days[p["sitting"]] = max(days.get(p["sitting"], ""), p["captured"])
     for name, session in folder.sessions.items():
         started = str(session.get("started") or "")[:10]
-        if name not in days and re.fullmatch(r"\d{4}-\d{2}-\d{2}", started):
+        if name not in days and name not in folder.withdrawn and re.fullmatch(r"\d{4}-\d{2}-\d{2}", started):
             days[name] = started
     if not days:
         return set(), None, None
@@ -506,6 +516,8 @@ def head_task(tables, platform, device, processor):
 
 def why_empty(point, metric):
     """Why a point has no number for a metric, in words."""
+    if gone := next((r["_withdrawn"] for r in point["rows"] if r.get("_withdrawn")), ""):
+        return gone
     kind, _, detail = point["status"].partition(":")
     lost = [r for r in point["rows"] if run_flags.lost_question(r)]
     if kind == "text-fail" and lost:

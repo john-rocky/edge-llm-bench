@@ -441,6 +441,15 @@ message, as before, or stays uncommitted.
   that stays red on the same engine build or ends `unjudged` / `abandoned` / `superseded`, a
   `red: mismatch`.
 
+### A published session turns out to be wrong
+
+`./bench withdraw <session> --why "one sentence"` takes a session of `results/raw` out of every table, and
+`./bench withdraw <session> --undo` brings it back (`scripts/withdraw.py`). It is for a person at a terminal: it shows what will
+change and asks for the session's name. The records stay. `SESSION.json` gets `"admitted": false` and the day, the reason and the
+values from before under `withdrawn`; that is one commit on main. The page then takes an older number, or says "withdrawn: ..."
+where there is none, with its next build. A list of this week is due again at the device's next turn; nothing repeats a lab session,
+which is paid for each time, before its own next turn. The reason is public.
+
 ## 7. Not covered
 
 - The bisect itself and the issue: §8 writes a bisect request and the draft beside it; running the

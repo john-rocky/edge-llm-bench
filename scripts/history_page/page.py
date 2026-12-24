@@ -1436,9 +1436,11 @@ def first_runs(rows):
 def foot(data):
     folder = data["folder"]
     out = ["<footer>"]
-    if folder.rejected:
-        out.append(f"<details><summary>{plural(len(folder.rejected), 'session')} left out: the check before it failed</summary><ul>"
-                   + "".join(f"<li><code>{esc(n)}</code>: {esc(why)}</li>" for n, why in sorted(folder.rejected.items())) + "</ul></details>")
+    failed = {n: why for n, why in folder.rejected.items() if n not in folder.withdrawn}
+    for left, words in ((failed, "left out: the check before it failed"), (folder.withdrawn, "withdrawn after it was published")):
+        if left:
+            out.append(f"<details><summary>{plural(len(left), 'session')} {words}</summary><ul>"
+                       + "".join(f"<li><code>{esc(n)}</code>: {esc(why)}</li>" for n, why in sorted(left.items())) + "</ul></details>")
     for files, what in ((folder.unusable, "without a usable number"), (folder.broken, "not readable")):
         if files:
             out.append(f"<details><summary>{plural(len(files), 'record file')} left out: {what}</summary><ul>"

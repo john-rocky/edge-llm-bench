@@ -113,6 +113,7 @@ own-computer-selftest	2	python scripts/run_windows_matrix_selftest.py	the Window
 own-computer-selftest	150	python scripts/test_versions.py	bench versions, two versions of an engine in turns from the fetch to the verdict (stand-in phone and builds; no network)
 own-computer-selftest	24	python scripts/why_slow/test_why_slow.py	bench profile: timers, stacks and the page (stand-in phone, lab and engines)
 own-computer-selftest	10	python scripts/history_page/test_history_page.py	bench page and bench digest, one page and five lines from a results folder (made-up records; no device, no network)
+own-computer-selftest	15	python scripts/test_withdraw.py	a published session is taken out of every table with its reason, and back again
 own-computer-selftest	10	python scripts/test_mac_marks.py	every capture of the Mac runner holds its mark (stand-in drivers and mark helper; no Mac program, no model, no network)
 own-computer-selftest	20	python scripts/test_mac_beside.py	two Mac programs in one session, the pinned release and a new one (stand-in programs and release index; no Mac program, no model, no network)
 own-computer-selftest	10	python scripts/test_build_mac_beside.py	the Mac program with a newer MLX Swift, built beside the pinned one (the real build script with a stand-in Xcode; no Mac, no network)

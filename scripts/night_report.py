@@ -63,6 +63,7 @@ sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import dashboard_job as job  # noqa: E402
 import dashboard_post  # noqa: E402
 import hold_eta  # noqa: E402
+from render_dashboard import withdrawn_words  # noqa: E402
 from bench_common import left_out_here  # noqa: E402
 
 
@@ -288,6 +289,16 @@ def here(command, top=None):
 def look(path, top=None):
     """What stands in the command's place when a part names none, so that the gap is seen."""
     return NO_COMMAND + os.path.join(top or ROOT, os.path.expanduser(path))
+
+
+def lab_case(key, tried):
+    """The open case of a lab unit whose billed sitting was not admitted (`tried`: ddp_tried), None without one. A sitting that
+    a person withdrew is none: it was looked at."""
+    if not tried or tried[1] == job.WITHDRAWN:
+        return None
+    return Finding(f"ddp:{key}", True, f"{key}: {tried[0]} ran in the lab and was not admitted ({tried[1]}); the job starts no other "
+                   "until a person has looked", look(f"results/raw/{tried[0]}/SESSION.json"), tried[0],
+                   f"to measure it again: {here(f'./bench dashboard-job {key}')}")
 
 
 def typed(words, where, top=None):
@@ -797,7 +808,8 @@ def cut_words(row, sessions, name, d):
     have, of = rows_of(name, d)
     at, cause = why_broke(row, sessions, name, d) if row else (None, None)
     if have >= of and d.get("verdict") == "COMPLETED" and not cause:
-        return ("the session check holds it" if d.get("admitted") else f"not admitted: {begin(d.get('reason') or 'no reason given', 100)}") + f"; {have} of {of} rows have a record", None
+        return ("the session check holds it" if d.get("admitted") else
+                withdrawn_words(d) or f"not admitted: {begin(d.get('reason') or 'no reason given', 100)}") + f"; {have} of {of} rows have a record", None
     why = cause or (f"why is not on record, its log is logs/dashboard-job/{row['started']:%F}-{row['device']}.log" if row else "why is not on record")
     return f"cut{' at ' + at if at else ''}, {why}; {have} of {of} rows have a record", cause
 
@@ -2806,11 +2818,8 @@ def build(schedule, now, probes, before=None, earlier=None):
     blocked = {}
     for k, dev in devices.items():
         if dev.get("platform") == "ddp":
-            tried = job.ddp_tried(k, job.ddp_window(dev, now.astimezone())[1])
-            if tried:
-                findings.append(Finding(f"ddp:{k}", True, f"{k}: {tried[0]} ran in the lab and was not admitted ({tried[1]}); the job starts no other "
-                                        "until a person has looked", look(f"results/raw/{tried[0]}/SESSION.json"), tried[0],
-                                        f"to measure it again: {here(f'./bench dashboard-job {k}')}"))
+            if case := lab_case(k, job.ddp_tried(k, job.ddp_window(dev, now.astimezone())[1])):
+                findings.append(case)
         mine = [r for r in rows if r["device"] == k]
         if not mine:
             continue
