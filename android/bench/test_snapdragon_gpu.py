@@ -126,8 +126,10 @@ class SnapdragonGpuTests(unittest.TestCase):
         self.assertLessEqual({f"lib/{KERNELS}", "lib/libllama-server-impl.so"}, set(sent))
 
     def test_the_registry_names_the_library_of_the_release_that_brings_it(self):
+        """No build before this one has the library; a later release may bring it too."""
         pins = json.loads((ROOT / "android/engine-pins.json").read_text())["llama.cpp"]
-        self.assertEqual([tag for tag, entry in pins.items() if KERNELS in entry.get("so_files", {})], [BUILD])
+        having = [tag for tag, entry in pins.items() if KERNELS in entry.get("so_files", {})]
+        self.assertEqual(min(having, key=lambda tag: int(tag[1:].split("-")[0])), BUILD)
 
 
 if __name__ == "__main__":
