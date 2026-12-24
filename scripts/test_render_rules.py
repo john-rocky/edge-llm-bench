@@ -333,7 +333,7 @@ class LeaderboardColumns(unittest.TestCase):
             rows = [r for arm in arms for r in self.rows("mac", arm, "org/two")]
             with patch.object(render_leaderboard, "load", lambda name: rows if name == "device-runs.csv" else []):
                 text = render_leaderboard.generate()
-                self.assertEqual("No row of its Python package (mlx-lm) is in this repository yet." in text, said, arms)
+                self.assertEqual("The tables below show no measurements from its Python package (mlx-lm)." in text, said, arms)
                 self.assertEqual("two forms of one runtime" in text, len({arm.split(" ")[0] for arm in arms} & {"mlx-swift", "mlx-lm"}) == 2, arms)
 
     def test_the_guides_say_what_has_no_row_only_while_that_is_so(self):

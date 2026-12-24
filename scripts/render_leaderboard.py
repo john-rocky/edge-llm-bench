@@ -4082,7 +4082,7 @@ def mlx_words(arms):
     if len(both) > 1:
         return ["`mlx-swift` is MLX's Swift package, `mlx-lm` its Python package: two forms of one runtime. The comparison reads the faster of the two for the models that "
                 "[methodology/second-forms.tsv](methodology/second-forms.tsv) names, else the Swift package; the other row says so and is in no order.", ""]
-    return ["`mlx-swift` is MLX's Swift package. No row of its Python package (mlx-lm) is in this repository yet.", ""] if both == {"mlx-swift"} else []
+    return ["`mlx-swift` is MLX's Swift package. The tables below show no measurements from its Python package (mlx-lm).", ""] if both == {"mlx-swift"} else []
 
 
 def _with_file_note(plat, arm, a, warm_txt, cold_txt):
