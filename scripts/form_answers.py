@@ -59,11 +59,14 @@ def measured_on(x, device):
     return on == "all" or device in on.split(", ")
 
 
-def measured(x, row, metric):
+def measured(x, row, metric=None):
     """Was the size that a line gives this number measured here, with this very model and task?"""
+    # The table lists gains only. A gain in any metric confirms that this task ran.
     size = None
     for models, tasks, sizes in x["times"]:
         if models and tasks and one_model(row["model"]) in map(one_model, models) and row["task"] in tasks:
+            if metric is None and any(type(v) is float for v in sizes.values()):
+                return compared(x, row)
             size = sizes.get(metric, size)
     return size is not None and not isinstance(size, Estimate) and compared(x, row)
 
@@ -139,7 +142,7 @@ def answer(row, lines, metric, newer=None):
                 notes.append(Note(x, x.get("name") or x["form"], gain, "", f"the maker's own package {GAINED[metric]} {gain:.{1 if gain >= 1.1 else 2}f} times as fast as our build here"))
             elif x is package and gain:
                 notes.append(Note(x, x.get("name") or x["form"], None, "", f"our own build; the maker's package is faster, {gain:.{1 if gain >= 1.1 else 2}f} times with {borrowed(row, mine, metric)}"))
-            elif x is package and build:
+            elif x is package and build and not measured(x, row):
                 notes.append(Note(x, x.get("name") or x["form"], None, "", SAYS[build]))
             continue
         if x["status"] not in ("fastest", "open", "file") or (in_form(x, row) if x is first else x["shows"] and fits(x["shows"], row)) or x["status"] == "file" and width(row) != x["form"][0]:

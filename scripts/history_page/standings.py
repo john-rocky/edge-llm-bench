@@ -204,9 +204,13 @@ def build_lines(folder):
             points = [p for p in points if version_key(p["engine"])]
         # one point a night and build; a UTC day can hold two nights (changed.nights)
         nights, first_seen = collections.defaultdict(list), {}
-        for p, night in zip(points, changed.nights([p["began"] for p in points])):
+        nights_of_runs = changed.nights([p["began"] for p in points])
+        # Let behind() choose between a package and a local build of the same release that night.
+        packaged = {(p["engine"], night) for p, night in zip(points, nights_of_runs) if p["a"]["package"]}
+        for p, night in zip(points, nights_of_runs):
             p["night"] = night
-            nights[(night, p["engine"], *p["engine_artifact"])].append(p)
+            build = () if (p["engine"], night) in packaged else tuple(p["engine_artifact"])
+            nights[night, p["engine"], build].append(p)
         shown = {key: behind(found) for key, found in nights.items()}
         for p in sorted(shown.values(), key=lambda p: p["time"]):
             first_seen.setdefault(p["engine"], p["captured"])

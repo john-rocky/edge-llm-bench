@@ -166,6 +166,11 @@ and the file must stay nonempty and unchanged. A build message or a new or chang
 (`metrics.firstEver=true`). Missing evidence means `absent`. Neither contributes speed, time or memory, even alone.
 The first pass after a load is cold.
 
+The older Windows comparison records use `conditions.weightCache`. For `kept` the reader treats
+a cache write or a launch marked first ever as a build and the other launches as loads.
+The `none` sets and earlier package records without a cache setting count as uncached.
+New jobs record the evidence above.
+
 Warm-up gains are **engine-dependent** (LiteRT-LM on Android GPUs: the second pass read the prompt 0.78 to 1.40 times as fast as
 the first, §16.11), so cold rankings do not imply warm rankings — a table that compares engines must hold the regime fixed, and
 a table meant to be checked against official cards must be warm.
@@ -836,8 +841,10 @@ first step and reply of a cell come from one pass.
   prompt token with the first reply step. That first step, from the same pass, is added, as far as it lies in the reply's clock.
   What the engine does between its two clocks, such as a copy of the model's state for a later message, is no reading of the
   prompt: the time to the first token holds it, the prompt speed does not. Where the pass has none on record, we add the median
-  first step of runs that are alike in device, model file, engine version, task and state. Where there is none either, the speed
-  is a span and is called an estimate: at most the engine's own rate, at least the rate with the longest first step on record.
+  first step of runs that match in device, model file, engine version, task and state. On Windows the program
+  and cache setting must match for both the median and the longest step. Without a median, a matching upper
+  bound on the step gives a range for the prompt speed. Without either we show only the reported rate and
+  give the prompt no order.
   An order has to hold over the whole span.
 - In a table the prompt speed by this clock stands in front, and the engine's own number beside it. A first pass keeps the
   engine's own number, with words that say so: its first step holds the one-time work of a new process.
@@ -1356,14 +1363,13 @@ Not yet, our tables ask for less than this:
   Divide the reply speed ratio by 1.05. For the prompt and the first token, subtract just 5 % of the time of one reply
   token of that side. If one file ran both ways in turn, use the largest difference for this device, processor,
   runtime, task and number in [widths.tsv](widths.tsv) in place of 5 %. A lead by the side that drew stands.
-- Rows that run our own build although the maker ships a package: LiteRT-LM on Android (a library) and on Windows (a Python
-  package), ExecuTorch on Android (a library) and on the Mac (a Python package). The column `package` of
-  `methodology/fastest-forms.tsv` names them. One of these pairs has run, LiteRT-LM v0.21.0 on the CPU of the Windows laptop
-  (the logs are in `results/trials/2026-12-24-litert-lm-package-windows-cpu/`). With Qwen3 0.6B at 1,024 / 256 the package read
-  the prompt 1.32 times and replied 2.11 times as fast as our build, with Qwen3 4B it replied 1.58 times as fast in the short
-  chat. That is two launches a side, so it is not settled. A row can run the package now (`engine=package`), and one number
-  never holds launches of both. Of one release on Windows a full session of the package stands before one of our build,
-  whichever ran last. No list of ours asks for the package yet. Where a pair has not run, the note behind an order says so.
+- On Windows, each LiteRT-LM number comes from one program and one weight cache setting.
+  Within a release we prefer a full set of runs of Google's package with the weight cache kept, then a full
+  set with it off, then our build. A full set needs three counted launches. The trial in
+  `results/trials/2026-12-24-litert-lm-package-windows-cpu/` ran both programs on the CPU. No trial here compares
+  them on a GPU.
+  The `package` column of [fastest-forms.tsv](fastest-forms.tsv) also covers LiteRT-LM on Android
+  and ExecuTorch on Android and the Mac.
 - What our own tools add is not a setting. A core mask, a number of threads, a cache size or a sampler of our app is ours
   to repair. What belongs to the same work (16.5) is not a setting either.
 - On a phone's CPU every engine gets the number of threads that its maker names for phones: four for LiteRT-LM (its default),

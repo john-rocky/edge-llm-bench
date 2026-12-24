@@ -125,10 +125,7 @@ def of_page(cells, rows):
             its = [r for r in named[c["raw_path"], c["arm"], c["model_id"], c["task"]]
                    if (r["device"] == c["device"] or c.get("stand_in")) and same_file(c["platform"], c["model_id"], c["artifact_file"], r["model_file"])
                    and context in (None, board.fnum(r["context_tokens"])) and (r["engine_version"] in engines or not r["engine_version"])]
-            if any(map(board.of_package, its)):
-                package = board.of_package(board.latest_session(its)[0][0])
-                its = [r for r in its if board.of_package(r) == package]
-            yield c, its
+            yield c, board.program_rows(its)
 
 
 def with_sets(numbers, rows, cells=()):

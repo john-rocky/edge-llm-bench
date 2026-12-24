@@ -10,6 +10,7 @@ context on one device in one session, dealt out in turn (the 1st, 3rd, 5th ... a
 The move of a set is the larger of the two middle values over the smaller one, in percent. A set needs four launches that
 the pages count, and a launch gives one number, whatever passes it made. On the GPU of an Android phone and on the Windows PC a launch that built the
 engine's file cache is in the count too (WITH_THE_BUILDER; the column with_the_launch_that_built_the_cache), because few sets would be left without it.
+The Windows CPU package still needs a load when caching is on. A launch that wrote the weights never counts.
 
 The short chat has fewer than FEWEST sets on most devices, because a session starts it once or twice there. Those places are counted from one session to the
 next: the same program, version, file and context, measured in the same way on another day (since NEXT_SINCE). That holds what changes from day to day too, so
@@ -229,22 +230,23 @@ def left_out(root=ROOT):
 def sets(rows, without=frozenset()):
     """One dict for each number of each set of four launches or more, and for each step of the short chat from one session to the next. without: left_out()."""
     from changed import processor, runtime
+    import render_leaderboard as board
     groups, days = collections.defaultdict(list), collections.defaultdict(list)
     for r in rows:
         name = os.path.basename(r["campaign"])
         if r["timestamp"] and r["engine_version"] and not without & {(name, "*"), (name, r["runtime"]), (name, processor(r["platform"], r["runtime"]))}:
-            groups[tuple(r[k] or "" for k in SET)].append(r)
-    for key, some in groups.items():
+            groups[tuple(r[k] or "" for k in SET), board.of_package(r)].append(r)
+    for (key, mode), some in groups.items():
         at = dict(zip(SET, key))
         kind, place, task = KIND.get(at["platform"], at["platform"]), processor(at["platform"], at["runtime"]), task_kind(at["task"])
         day = min(r["timestamp"] for r in some)[:10]
         one = {"device_kind": kind, "processor": place, "task": task, "runtime": runtime(at["runtime"]) or at["runtime"], "file": at["model_file"].split("/")[-1], "day": day,
                "device": device_name(at["device"])}
         if task == CHAT and day >= NEXT_SINCE:
-            days[key[:-1] + tuple(" / ".join(sorted({r.get(k) or "" for r in some})) for k in WAY)].append((day, numbers(at, some)[1], one))
+            days[(mode,) + key[:-1] + tuple(" / ".join(sorted({r.get(k) or "" for r in some})) for k in WAY)].append((day, numbers(at, some)[1], one))
         if task == CHAT and day < CHAT_SINCE.get(kind, ""):
             continue
-        started = launches([dict(r, first_ever="") for r in some] if (kind, place) in WITH_THE_BUILDER else some)
+        started = launches(board._allow_cache_builds(some) if (kind, place) in WITH_THE_BUILDER else some)
         if len(started) < 4:
             continue
         regime, values = numbers(at, some)[0], collections.defaultdict(list)
@@ -325,8 +327,8 @@ def state_moves(rows, without=frozenset()):
     for r in rows:
         name = os.path.basename(r["campaign"])
         if r["timestamp"] and r["engine_version"] and not without & {(name, "*"), (name, r["runtime"]), (name, board.place(r["platform"], r["runtime"]))}:
-            groups[tuple(_settings(r) if k == "run_settings" else r.get(k) or "" for k in alike)][name].append(r)
-    for key, campaigns in groups.items():
+            groups[tuple(_settings(r) if k == "run_settings" else r.get(k) or "" for k in alike), board.of_package(r)][name].append(r)
+    for (key, _), campaigns in groups.items():
         at, timed = dict(zip(alike, key)), []
         plat, arm, task = at["platform"], at["runtime"], at["task"]
         for name, some in campaigns.items():

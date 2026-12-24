@@ -118,7 +118,7 @@ from render_dashboard import (ctx_key, device_keys, exclusion, headline_regime, 
 import measured_files  # noqa: E402
 import run_flags  # noqa: E402
 import side_by_side  # noqa: E402
-from render_leaderboard import (CPU_CAP_MAX_DROP_PCT, arm_row, cache_words, history_row, latest_session, newer_release, of_package, run_ended_reason,  # noqa: E402
+from render_leaderboard import (CPU_CAP_MAX_DROP_PCT, arm_row, cache_words, history_row, latest_session, newer_release, program_rows, run_ended_reason,  # noqa: E402
                                 run_values, would_pool)
 from validate_cells import parse_line  # noqa: E402
 
@@ -339,14 +339,6 @@ def files_of(crows, model_id):
 def began(rows):
     """When the first run of these rows started, "" where no record says it: changed.nights makes the nights of it."""
     return min((r["timestamp"] for r in rows if r.get("timestamp")), default="")
-
-
-def program_rows(rows):
-    """The settings and individual runs of a mixed Windows list must belong to the program that gave its number."""
-    if len({of_package(r) for r in rows}) > 1:
-        chosen = of_package(latest_session(rows)[0][0])
-        return [r for r in rows if of_package(r) == chosen]
-    return rows
 
 
 def point_of(rows):

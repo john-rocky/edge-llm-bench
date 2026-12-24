@@ -1150,6 +1150,48 @@ class SameState(unittest.TestCase):
                     "artifact_file": FOUR["model_file"], "task": LONG, "context_tokens": "2048", "engine": "v0.21.0"}
             (_, selected), = pair_orders.of_page([cell], both)
             self.assertEqual(selected, kept)
+            for task in (SHORT, NATIVE):
+                files = [dict(r, model_id="litert-community/Qwen3-1.7B", task=task,
+                              model_file="Qwen3_1.7B.litertlm" if r in kept else "Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm") for r in both]
+                shown = board.cell_row(files)
+                self.assertEqual((shown["model_file"], shown["warm"], shown["package"]), ("Qwen3_1.7B.litertlm", 80, "on"))
+
+    @patch.object(board, "_pin", lambda platform, runtime: "v0.22.0")
+    def test_windows_package_with_the_cache_kept_before_two_other_choices(self):
+        import compare
+        import regression_watch
+        import same_way
+        import sitting_facts
+
+        campaign = "results/raw/2026-12-24-windows-package-fixture"
+        def runs(turn, stamp, speed, folder=campaign):
+            return [row("windows", "litert-lm-cpu", NATIVE, n == 1, speed, minute=3 * m + turn, campaign=folder,
+                        engine_version="v0.21.0", harness_stamp=stamp, launch_pass=str(n), counted_pass="4",
+                        source=stamp + ".jsonl", first_step_ms=str(speed), **FOUR) for m in range(3) for n in range(1, 5)]
+
+        for when in (0, 2):
+            kept = runs(when, "cli+package+weight-cache-kept", 60)
+            own = runs(1, "cli", 40)
+            for folder in (campaign, campaign + "-off"):
+                off = runs(2 - when, "cli+package", 80, folder)
+                rows = sorted(kept + off + own, key=lambda r: r["timestamp"])
+                self.assertEqual(len(board._sets(rows)), 3)
+                self.assertEqual(board.program_rows(rows), kept)
+                self.assertEqual(list(board.one_sitting(rows).values()), [kept])
+                self.assertEqual(board.other_sets(kept, rows), {})
+                self.assertEqual(board.program_rows(kept[:8] + off + own), off)
+                self.assertEqual(board.program_rows(kept[:8] + off[:8] + own), own)
+                a = compare.warm_arm(rows)
+                self.assertEqual((a["warm"], a["warm_n"], a["package"]), (60, 3, "on"))
+                self.assertIn("litert-lm-api v0.21.0", board.beside_words(a, "warm"))
+                self.assertIn("litert-lm-api v0.21.0", board.form_name("litert-lm-cpu", a))
+                steps = prompt_clock.FirstSteps(rows, board.pass_state, bench_common.logical_model)
+                self.assertEqual([steps.median(group[1]) for group in (kept, off, own)], [60, 80, 40])
+                point = regression_watch.point_of(rows)
+                self.assertEqual(point, regression_watch.point_of(kept))
+                self.assertIn("weight cache", same_way.reason(regression_watch.point_of(off), point, "decode_tps"))
+                self.assertEqual(sitting_facts.moved_alike("windows", NATIVE, rows, off), [])
+                self.assertEqual(board.program_rows(rows + [dict(r, engine_version="v0.22.0") for r in off])[0]["harness_stamp"], "cli+package")
 
     @patch.object(board, "_pin", lambda platform, runtime: "v0.22.0")
     def test_the_makers_package_and_our_build_in_one_list_are_two_numbers(self):
@@ -2522,8 +2564,13 @@ class SameState(unittest.TestCase):
         mine, turns = mac("a", 1, 2), {"2026-12-20T01:05:00Z", "2026-12-20T01:08:00Z"}
         for beside, want in (({"mlx-swift": turns}, True), ({"mlx-swift": {"2026-12-20T01:20:00Z", "2026-12-20T01:30:00Z"}}, False), ({"litert-lm": turns, "litert-lm-cpu": turns}, False), ({}, False)):
             key = "a", mine[0]["device"], LONG, board.logical_model(mine[0]["model_id"]).split(" (")[0]
-            with patch.object(board, "_launches_of_sets", lambda: {key: beside}):
+            with patch.object(board, "_launches_of_sets", lambda: {key: {(arm, ""): times for arm, times in beside.items()}}):
                 self.assertEqual(board._ran_in_turns(mine), want, beside)
+        # a launch in front, as one that builds a cache, then the turns: package, rival, rival, package
+        rival = [dict(r, runtime="llama.cpp", timestamp=t) for r, t in zip(mac("a", 1, 2)[::4], ("2026-12-20T01:10:00Z", "2026-12-20T01:15:00Z"))]
+        for times, want in ((("01:01", "01:05", "01:22"), True), (("01:05", "01:22"), True), (("01:01", "01:03", "01:05"), False), (("01:05", "01:22", "01:30"), True)):
+            with patch.object(board, "_launches_of_sets", lambda: {key: {("litert-lm", "on"): {f"2026-12-20T{t}:00Z" for t in times}}}):
+                self.assertEqual(board._ran_in_turns(rival), want, times)
 
     @patch.object(board, "_pin", lambda platform, runtime: "v0.22.0")
     def test_a_later_part_of_the_week_leaves_the_row_to_the_launches_in_turns(self):
@@ -2546,7 +2593,7 @@ class SameState(unittest.TestCase):
             return [dict(row("android", "litert-lm-cpu", SHORT, True, v, device="Test phone (DDP lab-35)", model_id="litert-community/Qwen3-0.6B"), campaign=name, engine_version="v0.19.0", timestamp=f"2026-11-04T{t}:00Z")
                     for t, v in zip(times, speeds)]
         first, second = part("file-ab", ("01:03", "01:18"), (10, 12)), part("engine-ab", ("02:08", "02:11"), (8, 10))
-        beside = {(name, first[0]["device"], SHORT, board.logical_model("litert-community/Qwen3-0.6B").split(" (")[0]): {"llama.cpp": {f"2026-11-04T{t}:00Z" for t in times}}
+        beside = {(name, first[0]["device"], SHORT, board.logical_model("litert-community/Qwen3-0.6B").split(" (")[0]): {("llama.cpp", ""): {f"2026-11-04T{t}:00Z" for t in times}}
                   for name, times in (("file-ab", ("00:58", "01:23")), ("engine-ab", ("01:57",)))}
         for sets, want in ((beside, ("file-ab", 11)), ({}, ("engine-ab", 9))):
             with patch.object(board, "_launches_of_sets", lambda: sets):

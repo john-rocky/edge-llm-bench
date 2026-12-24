@@ -194,6 +194,12 @@ class PromptClock(unittest.TestCase):
                               (run("compare-windows", run_settings="CPU weight cache=loaded"), 60)):
             self.assertEqual((steps.median(example), steps.longest(example)), (want, want))
 
+        # The Windows package records can lack every timed first step. Other programs cannot bound one.
+        missing = run(run_settings="CPU weight cache=loaded")
+        steps = prompt_clock.FirstSteps([run("cli", step=80), run(step=20), missing], board.pass_state, board.logical_model)
+        self.assertIsNone(steps.longest(missing))
+        self.assertIsNone(prompt_clock.speed(missing, lambda: steps).value)
+
     def test_the_longest_step_on_record_bounds_an_estimate(self):
         first = [row("mac", "litert-lm", 1000, task=LONG, cold=True, most=m) for m in (90, 150)]
         later = [row("mac", "litert-lm", 1000, task=LONG, most=m) for m in (20, 30)]

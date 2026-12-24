@@ -877,6 +877,9 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
                         # state and never stands in for it (it stays beside the cell as the cold number)
                         rec.update(spread_pct=None, reason=f"no valid later pass: {a['cold_n']} launches have a valid first one")
                     arm, file = c.get("base_arm", c["arm"]), c["opts"].get("file") or ""
+                    if a.get("package") and a["model_file"]:
+                        file = os.path.basename(a["model_file"])
+                        rec.update(file=file, artifact_tag=file)
                     ran = dict(session_file=session_name(plat, arm, a["model_file"]), **a["content"])
                     u = share_of_rows(dec, arm, c["model_id"], ident, plat, a["model_file"], captured, listed_file=file, **a["content"])
                     entry = artifact_entry(arm, c["model_id"], plat, file, captured, device=ident, **ran)

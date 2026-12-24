@@ -48,7 +48,7 @@ from bench_common import KNOWN_WRONG, KNOWN_WRONG_HEAD, engine_words, bandwidth_
 import fastest_forms  # noqa: E402
 import same_way  # noqa: E402
 from regression_watch import point_of  # noqa: E402
-from render_leaderboard import (marked_value, table_notes, CACHE_NOTE, CEILING_NOTE, cache_words, history_row, mem_note, MARK_LEGEND, PROMPT_APART, SPREAD_FLAG, arm_row, beside_words, note_beside,  # noqa: E402
+from render_leaderboard import (marked_value, table_notes, CACHE_NOTE, CEILING_NOTE, cache_words, history_row, program_rows, mem_note, MARK_LEGEND, PROMPT_APART, SPREAD_FLAG, arm_row, beside_words, note_beside,  # noqa: E402
                                 prompt_note, run_ended_reason, text_fail_reason, ttft_note, with_place, would_pool)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -122,6 +122,7 @@ def history_rows(cells, summary_csv=None, raw_dirs=None, include_cpu_capped=Fals
         for r in sel:
             by_campaign.setdefault(r["campaign"], []).append(r)
         for camp, group in by_campaign.items():
+            group = program_rows(group, include_cpu_capped)
             a = history_row(group, include_cpu_capped=include_cpu_capped)
             if c["regime"] == "warm":
                 dec, spread, n = a["warm"], a["spread"], a["warm_n"]

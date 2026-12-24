@@ -4285,6 +4285,25 @@ class HistoryPage(unittest.TestCase):
         self.assertEqual([(p["decode_tps"], p["n"]) for p in line["every"]], [(51, 3), (100, 3)])
         self.assertEqual([r["decode_tps"] for r in line["current"]["runs"]], [100.0] * 3)
 
+    def test_one_windows_point_when_the_cache_was_kept_first(self):
+        self.windows("2026-12-24", {"v0.21.0": [50] * 4})
+        folder = records.read(self.results.path)
+        for r in folder.rows:
+            r.update(runtime="litert-lm-cpu", harness_stamp="cli+package+weight-cache-kept")
+        kept = list(folder.rows)
+        for suffix in ("", "-off"):
+            off = [dict(r, campaign=r["campaign"] + suffix, harness_stamp="cli+package",
+                        timestamp=r["timestamp"].replace("T09:", "T10:"), decode_tps="100") for r in kept]
+            own = [dict(r, harness_stamp="cli", engine_artifact="local", timestamp=r["timestamp"].replace("T09:", "T11:"),
+                        decode_tps="75") for r in kept]
+            folder.rows[:] = kept + off + own
+            line, = news.compute(folder, "LiteRT-LM")["lines"]
+            self.assertEqual(len(line["every"]), 3)
+            point, = line["points"]
+            self.assertIs(point, line["current"])
+            self.assertEqual((point["decode_tps"], point["n"], point["rows"]), (51, 3, kept))
+            self.assertIn("weight cache", point["reply_note"])
+
     def test_two_builds_under_one_version_are_one_number(self):
         """The judge has to see both: with another set of runs on the other side they have no order."""
         self.results.session("2026-12-20", [("litert-lm-gpu", "v0.21.0", 100, 1000)], run="0001")

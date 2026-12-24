@@ -270,6 +270,8 @@ class Made(unittest.TestCase):
                 ("a size taken over, and the lead is not larger", paired("Qwen3 0.6B @ short-chat: decode_tps ~1.75; Qwen3 4B", "1.75", package="faster"), own, "over", 2, 1.75),
                 ("the file runs another way than the measured one", paired("Qwen3 0.6B @ short-chat: decode_tps ~1.75; Qwen3 4B", "1.75", package="faster"),
                  {**own, "model_file": "Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm"}, "other", 3, 1),
+                ("it ran this task too, and is faster at the first word alone", package(proof="measured in turns", package="faster", times="Qwen3 0.6B @ short-chat: ttft_ms 1.3"), own, "", 1, 1),
+                ("it ran another task of this model", package(proof="measured in turns", package="faster", times="Qwen3 0.6B @ long-context-1024-gen256: ttft_ms 1.3"), own, "faster", 3, 1),
                 ("shown the same", paired("Qwen3 0.6B", package="same"), own, "", 1, 1)):
             with self.subTest(word):
                 kinds, got = self.told(line(), x, mine={"engine_artifact": ""}, theirs=theirs)

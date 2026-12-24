@@ -103,6 +103,21 @@ class TheCount(unittest.TestCase):
         self.assertEqual(widths.move([100, 100, 100, 100]), 0)
         self.assertAlmostEqual(widths.move([100, 80, 100, 80]), widths.move([80, 100, 80, 100]))
 
+    def test_two_cache_modes_do_not_make_one_set_of_four(self):
+        rows = [{**dict.fromkeys(widths.SET, ""), **row("windows", i, True, "litert-lm-cpu"),
+                 "campaign": "one", "task": "native-benchmark-1024x256", "engine_version": "v0.21.0",
+                 "harness_stamp": "cli+package" + ("+weight-cache-kept" if i % 2 else "")} for i in range(4)]
+        self.assertEqual(list(widths.sets(rows)), [])
+
+    def test_a_windows_weight_cache_build_is_not_a_fourth_launch(self):
+        from build_summary import DEVICE_FIELDS
+        rows = [{**dict.fromkeys(DEVICE_FIELDS, ""), **row("windows", i, True, "litert-lm-cpu"),
+                 "campaign": "one", "task": "native-benchmark-1024x256", "engine_version": "v0.21.0",
+                 "harness_stamp": "cli+package", "first_ever": str(i == 0), "decode_tps": "10",
+                 "run_settings": "CPU weight cache=" + ("loaded" if i else "built")} for i in range(5)]
+        self.assertEqual(list(widths.sets(rows[:4])), [])
+        self.assertEqual(len(list(widths.sets(rows))), 1)
+
     def test_one_in_twenty_may_lie_past(self):
         self.assertEqual(widths.one_in_twenty([]), "")
         self.assertEqual(widths.one_in_twenty([1.0] * 19 + [90.0]), 5)

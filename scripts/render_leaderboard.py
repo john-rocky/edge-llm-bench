@@ -330,7 +330,10 @@ def _noted(rows):
     """Words beside a number that take no order away. Private comparisons give the cache rule under the table."""
     weekly = any((r.get("platform") == "linux" or "+package" in (r.get("harness_stamp") or ""))
                  and r.get("runtime") == "litert-lm-cpu" and cpu_weights.state_of_row(r) == "loaded" for r in rows)
-    return "; ".join(filter(None, (run_flags.noted_words(rows), file_words(rows), cpu_weights.NOTE if weekly else "")))
+    package = ""
+    if rows and "+package" in (rows[0].get("harness_stamp") or "") and (mode := of_package(rows[0])):
+        package = _package_name(rows[0]["engine_version"], mode, with_cache=not weekly)
+    return "; ".join(filter(None, (run_flags.noted_words(rows), file_words(rows), package, cpu_weights.NOTE if weekly else "")))
 
 
 def beside_words(a, side):
@@ -773,8 +776,16 @@ def _second_forms(path):
         return list(csv.DictReader((x for x in fh if not x.startswith("#")), delimiter="\t"))
 
 
+def _package_name(engine, mode, with_cache=True):
+    """The weekly note already explains the cache when a launch loaded it."""
+    name = f"Google's litert-lm-api {engine}"
+    return name + (f" (weight cache {'kept' if mode == 'on' else 'none'})" if with_cache else "")
+
+
 def form_name(arm, a):
     """The name of a number's form with its release, where its runtime has two ("MLX Swift 3.33.0", "MLX Python mlx-lm 0.32.2"), else ""."""
+    if mode := a.get("package"):
+        return _package_name(a["engine"], mode)
     base = arm.split(" ")[0]
     if base not in FORM_WORDS:
         return ""
@@ -3145,7 +3156,7 @@ def _one_chunk(sitting):
 
 def _counts(r, include_cpu_capped=False):
     """Does a run pool into a number at all? The rules arm_row goes through one by one to say why a run was left out."""
-    return (r.get("first_ever") != "True" and not run_flags.ended(r) and not text_fail_flags(r) and not is_backend_off(r)
+    return (r.get("first_ever") != "True" and not _prepared_cpu_weights(r) and not run_flags.ended(r) and not text_fail_flags(r) and not is_backend_off(r)
             and (r.get("cpu_capped") != "true" or shallow_cap(r, include_cpu_capped=include_cpu_capped)))
 
 
@@ -3241,7 +3252,7 @@ def _of_two_versions(sess):
 
 def _sets(rows):
     """The sets of runs of one cell, the newest first, each with the runs that can share a number at one context length. A list that ran Google's
-    package and our build of the release in turns is two sets."""
+    package and our build splits by program and cache mode."""
     sittings = {}
     for r in rows:
         sittings.setdefault((r["campaign"] or (r["timestamp"] or "")[:10], of_package(r)), []).append(r)
@@ -3272,7 +3283,7 @@ def _grade(sess):
     grades = [0]
     for runs in _lengths(sess).values():
         passes, firsts = collections.Counter(), sum(r["cold_run"] == "True" for r in launch_rows(runs))
-        for r in _behind_number(runs, lambda r: r.get("first_ever") != "True"):
+        for r in _behind_number(runs, lambda r: r.get("first_ever") != "True" and not _prepared_cpu_weights(r)):
             passes[r["timestamp"]] += len(r.get(COUNTED_PASSES) or [r])
         if sum(passes.values()) >= 3:
             whole = sum(n == max(passes.values()) for n in passes.values())     # old records give each pass of a launch its own time: no more launches than first passes
@@ -3282,19 +3293,25 @@ def _grade(sess):
 
 @functools.cache
 def _launches_of_sets():
-    """{(folder, device, task, model): {runtime: when its launches began}}, of the summary."""
+    """{(folder, device, task, model): {(runtime, package mode): when its launches began}}, of the summary."""
     found = collections.defaultdict(lambda: collections.defaultdict(set))
     for r in load("device-runs.csv"):
-        found[r["campaign"], r["device"], r["task"], logical_model(r["model_id"]).split(" (")[0]][r["runtime"]].add(r["timestamp"])
+        found[r["campaign"], r["device"], r["task"], logical_model(r["model_id"]).split(" (")[0]][r["runtime"], of_package(r)].add(r["timestamp"])
     return found
 
 
 def _ran_in_turns(sess):
-    """Did another runtime, no other build of the same one, run the model and the task of a session there, in turns with its launches (_in_turns)?"""
+    """Did another runtime, no other build of the same one, run the model and the task of a session there, in turns with its launches (_in_turns)?
+    Where one side has more launches, its first ones may stand before the turns, as one that built a cache does."""
     r = sess[0]
+    mine = sorted({r["timestamp"] for r in sess})
     beside = _launches_of_sets().get((r["campaign"], r.get("device") or "", r.get("task") or "", logical_model(r["model_id"]).split(" (")[0]), {})
-    mine = {"launches": sorted({r["timestamp"] for r in sess})}
-    return any(_in_turns(mine, {"launches": sorted(times)}) for arm, times in beside.items() if runtime_name(arm) != runtime_name(r["runtime"]))
+    for (arm, _), times in beside.items():
+        if runtime_name(arm) != runtime_name(r["runtime"]):
+            theirs, n = sorted(times), min(len(mine), len(times))
+            if any(_in_turns({"launches": mine[-k:]}, {"launches": theirs[-k:]}) for k in (0, n)):
+                return True
+    return False
 
 
 def _in_one_round(sess, other):
@@ -3316,7 +3333,7 @@ def _with_an_answer(rows):
     """The rows of a cell without the sessions that have no such pass (_has_an_answer): they can give it no number, and as the newest version they would empty it. All rows, where none has one."""
     sittings = {}
     for r in rows:
-        sittings.setdefault(r["campaign"] or (r["timestamp"] or "")[:10], []).append(r)
+        sittings.setdefault((r["campaign"] or (r["timestamp"] or "")[:10], of_package(r)), []).append(r)
     return [r for s in sittings.values() if _has_an_answer(s) for r in s] or rows
 
 
@@ -3425,8 +3442,8 @@ def latest_session(rows, include_cpu_capped=False):
     registered under a label (`bench matrix --ddp --engine-build`) never crowns
     a standing cell; its rows stay in the summary.
 
-    Of one release on Windows, a full session of Google's own package stands before one of the program we build, whichever ran last:
-    the package is what a reader gets. A shorter one of the package takes no number of ours away, not even one of a short session."""
+    Within a Windows release prefer a full set from Google's package with the weight cache kept, then a full
+    set with caching off. A shorter package set never replaces our build."""
     rows = _with_an_answer(rows)
     way = min(map(_mlx_way, rows))
     rows = [r for r in rows if _mlx_way(r) == way]
@@ -3446,9 +3463,10 @@ def latest_session(rows, include_cpu_capped=False):
                                                                               "second_pass_due": _later_pass_due(s)})
                 or not releases and ran.isdisjoint(r["engine_version"] for r in s)]
     sets = _without_fallen(_without_built(_without_cooled(sets, include_cpu_capped), include_cpu_capped), include_cpu_capped)
-    if any(map(of_package, rows)):
-        takes = all(map(of_package, rows)) or any(of_package(s[0]) and is_full_and_counted(s, include_cpu_capped) for s in sets)
-        sets = [s for s in sets if bool(of_package(s[0])) == takes]
+    if any(of_package(s[0]) for s in sets):
+        full = {of_package(s[0]) for s in sets if of_package(s[0]) and is_full_and_counted(s, include_cpu_capped)}
+        preferred = next((mode for mode in ("on", "off") if mode in full), "")
+        sets = [s for s in sets if of_package(s[0]) == preferred] or sets
     sess, *older = sets
     if _of_two_versions(sess):
         week = next((s for s in older if not _of_two_versions(s) and _same_engine_and_file(s, sess)), None)
@@ -3462,6 +3480,14 @@ def latest_session(rows, include_cpu_capped=False):
                      and (not later or _reads_later(s, held))), sess)
     sess = _strongest(sess, older, include_cpu_capped)
     return sess, max((r["timestamp"] or "")[:10] for r in sess)
+
+
+def program_rows(rows, include_cpu_capped=False):
+    """The settings and individual runs of a mixed Windows list must belong to the program that gave its number."""
+    if len({of_package(r) for r in rows}) > 1:
+        chosen = of_package(latest_session(rows, include_cpu_capped)[0][0])
+        return [r for r in rows if of_package(r) == chosen]
+    return rows
 
 
 def one_sitting(rows, include_cpu_capped=False):
@@ -4032,6 +4058,7 @@ def arm_row(rows, include_cpu_capped=False, later=False, first=False):
     apple = plats <= {"mac", "ios"}
     programs = sorted({(r.get("engine_artifact") or "").rpartition("sha256:")[2] for r in p_runs})
     return {
+        "package": of_package(sess[0]) if sess else "",
         # of the runs of the headline numbers: when each launch began, how far below its maximum the CPU's clock ceiling stood
         # then, least and most (None: not recorded for every run), and whether llama-bench timed the reply from an empty context, as
         # its records without the depth stamp did (methodology/android.md)
