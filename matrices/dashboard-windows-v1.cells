@@ -33,7 +33,7 @@ windows llama.cpp unsloth/gemma-4-E2B-it-qat-GGUF short-chat backend=gpu file=ge
 windows llama.cpp unsloth/gemma-4-E2B-it-qat-GGUF short-chat backend=cuda file=gemma-4-E2B-it-qat-UD-Q4_K_XL.gguf context-tokens=2048 runs=4
 
 # --- Qwen3-4B ---
-windows litert-lm litert-community/Qwen3-4B short-chat backend=cpu file=qwen3_4b_mixed_int4.litertlm context-tokens=2048 runs=4
+windows litert-lm litert-community/Qwen3-4B short-chat backend=cpu file=qwen3_4b_mixed_int4.litertlm context-tokens=2048 runs=4 engine=package passes=4
 windows litert-lm litert-community/Qwen3-4B short-chat backend=gpu file=qwen3_4b_mixed_int4.litertlm context-tokens=2048 runs=4
 windows litert-lm litert-community/Qwen3-4B short-chat backend=gpu adapter=igpu file=qwen3_4b_mixed_int4.litertlm context-tokens=2048 runs=4
 windows llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-4B short-chat file=Qwen3-4B-Q4_0-pure.gguf context-tokens=2048 runs=3 passes=4
