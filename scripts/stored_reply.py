@@ -302,6 +302,9 @@ def flags(path, rec, read=read_text):
     _, reply, whole = stored(path, rec, read)
     known = reply is not None
     if task.startswith(OTHER_TASKS):
+        # One letter, a single character in another script or a number can be a whole answer.
+        if known and whole and re.fullmatch(r"\s*(?:[^\W_]|[0-9]+)\s*", reply):
+            return []
         return [BROKEN] if known and broken(reply) else []
     # the first one is the cause: a model that got no prompt answers anything
     reason = [flag for flag, hit in ((NO_PROMPT, lambda: no_prompt(rec)), (BROKEN, lambda: known and broken(reply)),

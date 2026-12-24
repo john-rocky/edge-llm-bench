@@ -1229,7 +1229,7 @@ def main(argv=None):
             "speed, and for that of `reply-over-492-of-128`, a reply past its token budget. `reply-in-chinese` and `reply-in-portuguese`: a coherent reply to an English question, said beside the number, which\n"
             "keeps its order. `reply-not-kept-whole`: the record keeps only the beginning of the reply (the first 200 characters, most\n"
             "often), so nobody can check it. Of these an answer about an image and a\n"
-            "transcript of speech can only get `reply-broken`.\n\n"
+            "transcript of speech can only get `reply-broken`. A single letter or number can be a complete reply.\n\n"
             "One flag comes from a list of runs whose text was read, not from a check: `reply-does-not-fit-its-input`, for whole\n"
             "words that do not fit the recording or the image. `results/failures-found-by-reading.tsv` says what is wrong with each\n"
             "of these runs and where its record shows it. They pool into no number.\n\n"

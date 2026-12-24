@@ -144,7 +144,7 @@ so beside its number, and no order is
 read from it. `reply-stopped-58-of-256`: the reply ended before its token budget; the same holds for its decode
 speed, and for that of `reply-over-492-of-128`, a reply past its token budget. `reply-in-chinese` and `reply-in-portuguese`: a coherent reply to an English question, said beside the number, which
 keeps its order. `reply-not-kept-whole`: the record keeps only the beginning of the reply (the first 200 characters, most
-often), so nobody can check it.
+often), so nobody can check it. A single letter or number can be a complete image answer or transcript.
 
 `bench_pass` / `prefill_tps_mean` / `decode_tps_mean` (after `run_flags`, 2026-12-23) are filled on
 llama-bench rows only (Android and Windows `llama.cpp*`, `native-benchmark-<P>x<D>`): which repetition

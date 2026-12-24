@@ -371,6 +371,10 @@ class Stored(unittest.TestCase):
                 self.assertTrue(stored_reply.cut_sample("a" * 199 + tail))
                 self.assertFalse(stored_reply.cut_sample("a" * 190 + tail))
 
+    def test_a_complete_short_answer_about_an_image_or_speech(self):
+        for task, answer in (("vl-count-cats", "2"), ("asr-rtf-letter", "I"), ("vl-count-cats", " 12 "), ("vl-character", "字")):
+            self.assertEqual(stored_reply.flags(self.path, record(task=task, response=answer)), [])
+
     def test_flags(self):
         def flags(tokens=None, made=None, **over):
             return stored_reply.flags(self.path, record(metrics={"promptTokenCount": tokens, "generatedTokenCount": made}, **over))
