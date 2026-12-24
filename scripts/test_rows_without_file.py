@@ -79,6 +79,17 @@ class Runner(unittest.TestCase):
         self.assertEqual(self.out(row + " revision=abc", copies=lambda *a: cut)[1],
                          [f"CELL_NO_FILE {row} revision=abc | m/gone gone.gguf@abc (cut short: 1 of 5 GB)"])
 
+    def test_the_line_names_no_disk_of_this_computer(self):
+        row, mf = "android llama.cpp m/gone short-chat file=gone.gguf", run_cell.measured_files
+        for disk in ("My Disk, a new one", "X"):
+            with mock.patch.object(mf, "VOLUMES", os.path.join(self.dir, "Volumes")), mock.patch.dict(os.environ, {"HF_HUB_CACHE": os.path.join(self.dir, disk)}):
+                blobs = os.path.join(self.dir, disk, "models--m--gone", "snapshots", "a" * 40)
+                os.makedirs(blobs)
+                os.symlink(os.path.join(mf.VOLUMES, disk, "gone.gguf"), os.path.join(blobs, "gone.gguf"))
+                self.assertIn(disk, mf.find("m/gone", "gone.gguf", "a" * 40).why, "the log's reason says which")
+                self.assertEqual(self.out(f"{row} revision={'a' * 40}")[1],
+                                 [f"CELL_NO_FILE {row} revision={'a' * 40} | m/gone gone.gguf@{'a' * 40} (on a disk that is not mounted)"])
+
     def test_an_executorch_export_is_never_downloaded(self):
         with mock.patch.object(run_cell, "EXECUTORCH_MODEL_DIR", self.dir):
             row = "android executorch m/et short-chat backend=xnnpack file=Q.pte"

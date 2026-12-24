@@ -679,7 +679,7 @@ class Prefetch(Cache):
         hub = {R1: {NAME: OLD, "config.json": b"settings"}, R2: moved}
         self.head, asked = R1, []
 
-        def info(repo, revision, files_metadata):
+        def info(repo, revision, files_metadata, timeout):
             return types.SimpleNamespace(sha=self.head, siblings=[types.SimpleNamespace(
                 rfilename=name, size=len(data), blob_id=hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest(),
                 lfs=types.SimpleNamespace(sha256=sha(data)) if name == NAME else None) for name, data in hub[self.head].items()])

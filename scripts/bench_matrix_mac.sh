@@ -932,7 +932,7 @@ run_cell(){
   if [ "$DRY_RUN" = 1 ]; then
     if [ "$pair" = 1 ]; then
       python3 "$REPO/scripts/mac_beside.py" plan --dry-run --out "$OUT" --runtime "$rt" --tag "$beside" --model "$mid" \
-        --task "$task" --slug "${slug%_beside*}" --runs "$runs" --program "$YS" --pins "$BENCH_ENGINE_PINS_FILE"
+        --task "$task" --backend "$backend" --slug "${slug%_beside*}" --runs "$runs" --program "$YS" --pins "$BENCH_ENGINE_PINS_FILE"
       return
     fi
     dry_run_ys_cell

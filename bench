@@ -557,6 +557,7 @@ def main():
     dj.add_argument("--no-page-commit", action="store_true", help="scripts/dashboard_job.py --no-page-commit")
     dj.add_argument("--post-page-out", metavar="PATH", help="scripts/dashboard_job.py --post-page-out")
     dj.add_argument("--no-retake", action="store_true", help="run no pending retake of the device before its weekly set (scripts/dashboard_job.py --no-retake)")
+    dj.add_argument("--no-beside", action="store_true", help="the Mac: run no newer release beside the pinned one (scripts/dashboard_job.py --no-beside)")
     dj.add_argument("--only", metavar="KEY", help="auto: a phone's own firing, the choice among this one phone (scripts/dashboard_job.py --only)")
     dj.add_argument("--as-installed", action="store_true", help="auto --dry-run: read the phones' own firings as loaded (scripts/dashboard_job.py --as-installed)")
     dj.add_argument("--evening-send", action="store_true", help="auto --only KEY: send the copies of the parts expected tonight ahead (scripts/dashboard_job.py --evening-send)")
@@ -612,6 +613,8 @@ def main():
             cmd += ["--release-by", args.release_by]
         if args.no_retake:
             cmd.append("--no-retake")
+        if args.no_beside:
+            cmd.append("--no-beside")
         if args.retake_only:
             cmd.append("--retake-only")
         if args.no_page_commit:

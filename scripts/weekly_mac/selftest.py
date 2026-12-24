@@ -267,12 +267,14 @@ esac
     part_a = "matrices/a.cells"
     part_b = "matrices/b.cells"
     part_c = "matrices/c.cells"
+    part_d = "matrices/d.cells"
     schedule = {"anchors": "matrices/anchors.cells", "devices": {"m4max": {
         "env": {"BENCH_EXTRA_CATALOG": "models/extra-catalog.json"}, "parts": [
         {"tag": "a", "expected_hours": 2, "cells": part_a, "rungs": [rung1, rung2, rung3],
          "extra_catalog": "models/updates-pairs-catalog.json"},
         {"tag": "b", "expected_hours": 0.333333, "cells": part_b},
         {"tag": "c", "expected_hours": 1, "cells": part_c},
+        {"tag": "d", "expected_hours": 1, "cells": part_d},      # the job never says that it is pending
     ]}}}
     month = "matrices/month.cells"
     schedule["devices"]["m4max"]["monthly"] = [{"tag": "m1", "expected_hours": 0.6, "cells": month}, {"tag": "m2", "expected_hours": 0.7, "cells": month}]
@@ -286,6 +288,7 @@ esac
     write(origin / rung3, cell)
     write(origin / part_b, cell.strip() + " beside=v1.2.3\n")
     write(origin / part_c, cell)
+    write(origin / part_d, cell)
     write(origin / "results/summary/fixture.txt", "summary\n")
     write(origin / "results/raw/2026-12-21-dashboard-v1-m4max-a-r3-mac/SESSION.json",
           json.dumps({"ended": "2026-12-21T08:00:00", "cells": rung3, "admitted": True}))
@@ -358,6 +361,13 @@ sys.exit(int(os.environ.get('TEST_PREFETCH_STATUS', '0')))
     write(origin / "scripts/dashboard_plan.py", (SCRIPTS.parent / "dashboard_plan.py").read_text())
     for name in ("stack.sh", "part.sh", "inputs_check.sh"):
         write(origin / "scripts/weekly_mac" / name, (SCRIPTS / name).read_text())
+    write(origin / "scripts/weekly_mac/once_more.py", '''import os, sys
+assert sys.argv[1:] == ['2026-12-21'], sys.argv
+assert os.environ['BENCH_PREFETCH_MAX_FETCH'] == '5000000000', 'asked with the limit of the part'
+print(os.environ.get('TEST_ONCE_MORE', ''), end='')
+print('fixture: why there is no answer', file=sys.stderr)
+sys.exit(int(os.environ.get('TEST_ONCE_MORE_STATUS', '0')))
+''')
     git(origin, env, "init", "-b", "main")
     git(origin, env, "add", ".")
     git(origin, env, "-c", "user.name=Weekly Mac Selftest", "-c", "user.email=fixture@example.invalid", "commit", "-m", "fixture")
@@ -389,6 +399,44 @@ sys.exit(int(os.environ.get('TEST_PREFETCH_STATUS', '0')))
     assert not (root / "adds.jsonl").exists()
     print("PASS stack dry: rung/whole-part holds, queued/running and admitted skips, no wait tool or adds")
     two_queues(root, env, dry_env)
+    # a rung and a part that the week counts as measured, and whose left-out rows have their files now
+    once_more = f"a\t{rung3}\tr\nd\t{part_d}\tr1; r2\n"
+    after = "to be measured once more after the week's own lists: a d"
+    # one of the week's own lists is to be queued, waits (c), or failed twice today (b): they go first
+    for own, queued in (("a, b, c", ["would queue weekly-mac-rung-a-r1 hold_max 4875"]), ("c", []), ("b", [])):
+        Path(env["WEEKLY_MAC_LOG"]).write_text("")
+        out = run(dry_env, "stack.sh", WEEKLY_MAC_DRY="1", TEST_ONCE_MORE=once_more, TEST_PENDING=own)
+        assert out.splitlines() == queued and after in Path(env["WEEKLY_MAC_LOG"]).read_text(), (own, out, Path(env["WEEKLY_MAC_LOG"]).read_text())
+    # ... each by itself: rungs of the week that wait or run, rungs that failed twice today, rungs and a part queued just now
+    def queue(*entries):
+        return "".join(json.dumps(r) + "\n" for n, (label, state) in enumerate(entries)
+                       for r in ({"rec": "add", "id": f"lane-{day}-{n:06}-1", "label": label}, {"rec": "state", "id": f"lane-{day}-{n:06}-1", "state": state}))
+    r1, r2 = "weekly-mac-rung-a-r1", "weekly-mac-rung-a-r2"
+    for own, waits, queued in (("a", queue((r1, "queued"), (r2, "running")), []), ("a", queue(*[(r1, "failed"), (r2, "failed")] * 2), []),
+                               ("a", "", [f"would queue {r1} hold_max 4875", f"would queue {r2} hold_max 2625"]), ("b", "", ["would queue weekly-mac-part-b hold_max 1500"])):
+        Path(env["WEEKLY_MAC_LOG"]).write_text("")
+        Path(env["WEEKLY_MAC_QUEUE_FILE"]).write_text(waits)
+        out = run(dry_env, "stack.sh", WEEKLY_MAC_DRY="1", TEST_ONCE_MORE=once_more, TEST_PENDING=own)
+        assert out.splitlines() == queued and after in Path(env["WEEKLY_MAC_LOG"]).read_text(), (own, waits, out, Path(env["WEEKLY_MAC_LOG"]).read_text())
+    write(Path(env["WEEKLY_MAC_QUEUE_FILE"]), "".join(json.dumps(r) + "\n" for r in records))
+    out = run(dry_env, "stack.sh", WEEKLY_MAC_DRY="1", TEST_ONCE_MORE=once_more, TEST_PENDING="none")
+    assert out.splitlines() == ["would queue weekly-mac-rung-a-r3 hold_max 2625", "would queue weekly-mac-part-d hold_max 4500"], out
+    # a monthly list, queued just now or waiting, holds none of them back
+    monthly = queue(("weekly-mac-part-m1", "queued"))
+    for waits, first in (("", ["would queue weekly-mac-part-m1 hold_max 2700"]), (monthly, [])):
+        Path(env["WEEKLY_MAC_QUEUE_FILE"]).write_text(waits)
+        out = run(dry_env, "stack.sh", WEEKLY_MAC_DRY="1", TEST_ONCE_MORE=once_more, TEST_PENDING="m1", TEST_HOUR="22")
+        assert out.splitlines() == [*first, "would queue weekly-mac-rung-a-r3 hold_max 2625", "would queue weekly-mac-part-d hold_max 4500"], (waits, out)
+    # a monthly list to be measured once more goes at night too, with its hours in the entry
+    for hour, queued in (("09", []), ("22", ["would queue weekly-mac-part-m1 hold_max 2700"])):
+        Path(env["WEEKLY_MAC_QUEUE_FILE"]).write_text("")
+        out = run(dry_env, "stack.sh", WEEKLY_MAC_DRY="1", TEST_ONCE_MORE=f"m1\t{month}\tr\n", TEST_PENDING="none", TEST_HOUR=hour)
+        assert out.splitlines() == queued, (hour, out)
+    write(Path(env["WEEKLY_MAC_QUEUE_FILE"]), "".join(json.dumps(r) + "\n" for r in records))
+    out = run(dry_env, "stack.sh", WEEKLY_MAC_DRY="1", TEST_ONCE_MORE=once_more, TEST_ONCE_MORE_STATUS="1", TEST_PENDING="none")
+    log = Path(env["WEEKLY_MAC_LOG"]).read_text()
+    assert out == "" and "cannot tell which lists left rows out" in log and "fixture: why there is no answer" in log, (out, log)
+    print("PASS stack once more: a list whose left-out rows have their files is queued again behind the week's own lists; without an answer the week goes on as before")
 
     # the monthly lists: queued when the week's own are measured, at night, one at a time
     m1, m2 = "would queue weekly-mac-part-m1 hold_max 2700", "would queue weekly-mac-part-m2 hold_max 3150"
@@ -480,6 +528,14 @@ sys.exit(int(os.environ.get('TEST_PREFETCH_STATUS', '0')))
     assert adds[1][adds[1].index("--note") + 1] == "stack.sh: expected_hours 0.333333 x 1.25"
     print("PASS stack fake queue: quoted command argv and delayed job environment including absolute TMPDIR and force")
 
+    run(env, "stack.sh", WEEKLY_MAC_DRY="0", TEST_ONCE_MORE=once_more)
+    run(env, "stack.sh", WEEKLY_MAC_DRY="0", TEST_ONCE_MORE=once_more, TEST_PENDING="none")
+    more = [json.loads(line) for line in (root / "adds.jsonl").read_text().splitlines()][2:]
+    marks = [(args[args.index("--label") + 1], "WEEKLY_MAC_ONCE_MORE=1" in args, "WEEKLY_MAC_FORCE=1" in args) for args in more]
+    assert marks == [("weekly-mac-rung-a-r1", False, False), ("weekly-mac-part-b", False, False),
+                     ("weekly-mac-rung-a-r3", True, False), ("weekly-mac-part-d", True, False)], marks
+    print("PASS stack once more: such an entry is marked, and is not forced")
+
     out = run(env, "part.sh", "m1", WEEKLY_MAC_DRY="1", TEST_PENDING="m1")
     assert "inputs: 1 executorch lines checked, 0 missing (matrices/month.cells" in out and "would run: dashboard_job.py m4max --once --part m1" in out, out
     (root / "prefetch.jsonl").unlink()       # counted below
@@ -559,8 +615,8 @@ sys.exit(int(os.environ.get('TEST_PREFETCH_STATUS', '0')))
         out = run(env, "part.sh", "b", expected=status, TEST_PREFETCH_STATUS=str(status))
         assert f"STOP: model prefetch exited {status}" in out, out
         assert not (root / "jobs.jsonl").exists()
-    assert json.loads(prefetches.read_text().splitlines()[-1]) == [
-        part_b, "--platform", "mac", "--anchors", "matrices/anchors.cells"]
+    assert json.loads(prefetches.read_text().splitlines()[-1])[:-1] == [
+        part_b, "--platform", "mac", "--anchors", "matrices/anchors.cells", "--left-out"]
     print("PASS part prefetch: table in log, dry flag, disk guard precedes prefetch, errors stop job")
 
     run(env, "part.sh", "b", expected=17, WEEKLY_MAC_DRY="0")
@@ -568,23 +624,66 @@ sys.exit(int(os.environ.get('TEST_PREFETCH_STATUS', '0')))
     assert jobs == [{"args": ["m4max", "--once", "--part", "b"], "branch": "weekly-test", "mark": env["LEG_MARK"]}], jobs
     print("PASS part fake job: job args, branch export, exit status")
 
-    # a download limit: the rows the prefetch leaves out reach the job by a file, and the morning check by one line each
-    big = "\torg/big big.gguf (8.1 GB)\n"
-    left, left_log = f"llama.cpp org/big short-chat{big}llama.cpp org/big long-chat{big}mlx-lm org/two short-chat\torg/two (2 files, 9.0 GB)\n", root / "left-out.log"
+    # the rows the prefetch leaves out reach the job by a file, and the morning check by one line each
+    big = "\torg/big big.gguf (8.1 GB, over the limit of this run)\n"
+    left, left_log = f"llama.cpp org/big short-chat{big}llama.cpp org/big long-chat{big}mlx-lm org/two short-chat\torg/two * (2 files, 9.0 GB, the download broke off)\n", root / "left-out.log"
     run(env, "part.sh", "b", expected=17, BENCH_PREFETCH_MAX_FETCH="5000000000")
     assert "--left-out" in json.loads(prefetches.read_text().splitlines()[-1]) and not left_log.exists()
     run(env, "part.sh", "b", expected=17, BENCH_PREFETCH_MAX_FETCH="5000000000", TEST_LEFT_OUT=left)
     jobs = [json.loads(line) for line in (root / "jobs.jsonl").read_text().splitlines()]
     assert "left" not in jobs[-2] and jobs[-1]["left"] == left, jobs
     quoted = str(worktree).replace(" ", "\\ ")
-    want = (f"2026-12-21 09:00:00 b left out for want of their model files: org/big big.gguf (8.1 GB), org/two (2 files, 9.0 GB); rows: 3; "
-            f"to fetch them: cd {quoted} && BENCH_EXTRA_CATALOG=models/extra-catalog.json BENCH_PREFETCH_MAX_FETCH= ")
+    want = (f"2026-12-21 09:00:00 b left out for want of their model files: org/big big.gguf (8.1 GB, over the limit of this run), "
+            "org/two * (2 files, 9.0 GB, the download broke off); rows: 3; "
+            "once they are here, or can be fetched before the sitting, the list is measured again, on a later day of this week or with its next turn; "
+            f"to fetch them now: cd {quoted} && BENCH_EXTRA_CATALOG=models/extra-catalog.json BENCH_PREFETCH_MAX_FETCH= ")
     assert left_log.read_text().startswith(want) and left_log.read_text().endswith(f" scripts/prefetch_models.py {part_b} --platform mac --anchors matrices/anchors.cells\n"), left_log.read_text()
     run(env, "part.sh", "b", expected=3, BENCH_PREFETCH_MAX_FETCH="5000000000", TEST_LEFT_OUT=left, TEST_PREFETCH_STATUS="3")
     assert len(left_log.read_text().splitlines()) == 2 and len((root / "jobs.jsonl").read_text().splitlines()) == len(jobs)
+    # a list the week counts as measured: only as one to be measured once more, asked again now, and only when its files come
+    count = lambda: len((root / "jobs.jsonl").read_text().splitlines())       # noqa: E731
+    before = count()
+    named = f"a\t{rung3}\tr\nd\t{part_d}\tr1; r2\n"
+    for extra in ({}, {"TEST_ONCE_MORE": named}, {"WEEKLY_MAC_ONCE_MORE": "1"}, {"WEEKLY_MAC_ONCE_MORE": "1", "TEST_ONCE_MORE": f"a\t{rung3}\tr\n"}):
+        assert "nothing to do" in run(env, "part.sh", "d", BENCH_PREFETCH_MAX_FETCH="5000000000", **extra) and count() == before, extra
+    again = {"WEEKLY_MAC_ONCE_MORE": "1", "TEST_ONCE_MORE": named, "BENCH_PREFETCH_MAX_FETCH": "5000000000"}
+    out = run(env, "part.sh", "d", expected=3, TEST_LEFT_OUT=left, **again)
+    assert "and they did not come: org/big big.gguf" in out and count() == before, out
+    run(env, "part.sh", "d", expected=17, **again)
+    assert count() == before + 1 and json.loads((root / "jobs.jsonl").read_text().splitlines()[-1])["args"][-1] == "d"
+    print("PASS part once more: asked again at its start, and not measured when a file does not come")
+    tries, given_up = root / "once-more.tsv", lambda: [ln for ln in left_log.read_text().splitlines() if "left out for this week" in ln] if left_log.exists() else []
+    assert tries.read_text() == f"2026-12-21 09:00:00\t{part_d}\n" * 2, "a try that stopped at the download counts"
+    assert given_up() == [f"2026-12-21 09:00:00 d left out for this week: tried once more twice, without an admitted session; rows: r1; r2; they come with the list's next turn; why: {env['WEEKLY_MAC_LOG']}"]
+    run(env, "part.sh", "a-r3", expected=17, WEEKLY_MAC_CELLS=rung3, WEEKLY_MAC_PART="a", **again)
+    assert tries.read_text().splitlines()[2:] == [f"2026-12-21 09:00:00\t{rung3}"] and len(given_up()) == 1, "a first try, and a list of its own"
+    # an entry that waited over Sunday stands for the new week's own list, and is no second try; not once that is measured
+    stood = {"WEEKLY_MAC_ONCE_MORE": "1", "TEST_PENDING": "a, d", "BENCH_PREFETCH_MAX_FETCH": "5000000000"}
+    for tag, cells, more in (("d", part_d, {}), ("a-r1", rung1, {"WEEKLY_MAC_CELLS": rung1, "WEEKLY_MAC_PART": "a"})):
+        written, begun = tries.read_text(), count()
+        for day, status, runs in (("2026-12-20", 17, 1), ("2026-12-21", 0, 1)):
+            session = worktree / f"results/raw/{day}-dashboard-v1-m4max-{tag}-x-mac/SESSION.json"
+            session.parent.mkdir()
+            session.write_text(json.dumps({"ended": f"{day} 08:00:00", "cells": cells, "admitted": True}))
+            out = run(env, "part.sh", tag, expected=status, **stood, **more)
+            assert count() == begun + runs and ("nothing to do" in out) == (status == 0) and tries.read_text() == written, (tag, day, out)
+        for day in ("2026-12-20", "2026-12-21"):
+            shutil.rmtree(worktree / f"results/raw/{day}-dashboard-v1-m4max-{tag}-x-mac")
+    print("PASS part once more: an entry that waited over Sunday is measured as the new week's own list")
+    # an admitted session after the start of the second try: nothing is said
+    fine = worktree / "results/raw/2026-12-21-dashboard-v1-m4max-a-r3-x-mac/SESSION.json"
+    fine.parent.mkdir()
+    fine.write_text(json.dumps({"ended": "2026-12-21 09:30:00", "cells": rung3, "admitted": True}))
+    run(env, "part.sh", "a-r3", expected=17, WEEKLY_MAC_CELLS=rung3, WEEKLY_MAC_PART="a", **again)
+    assert len(tries.read_text().splitlines()) == 4 and len(given_up()) == 1, given_up()
+    shutil.rmtree(fine.parent)
+    left_log.unlink()
+    print("PASS part once more: each try is written down, and the rows are named once after a second one that was not admitted")
     run(env, "part.sh", "b", WEEKLY_MAC_DRY="1", BENCH_PREFETCH_MAX_FETCH="5000000000")
     assert "--left-out" not in json.loads(prefetches.read_text().splitlines()[-1])
-    print("PASS part download limit: the left-out rows reach the job and left-out.log, also when the prefetch stops the part")
+    run(env, "part.sh", "b", expected=17, TEST_LEFT_OUT=left)
+    assert json.loads((root / "jobs.jsonl").read_text().splitlines()[-1])["left"] == left, "without a limit too"
+    print("PASS part files that do not come: the left-out rows reach the job and left-out.log, also when the prefetch stops the part")
 
     jobs_before = (root / "jobs.jsonl").read_text()
     out = run(env, "part.sh", "b", expected=3, TEST_FAIL_START_DATE="1", TMPDIR="tmp")

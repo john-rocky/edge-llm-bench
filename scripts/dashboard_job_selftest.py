@@ -1161,7 +1161,8 @@ def choice_cases(tmp, dj, state):
                  "p = os.path.join(d, 'entries.json')\n"
                  "es = json.load(open(p)) if os.path.exists(p) else []\n"
                  "a = sys.argv[1:]\n"
-                 "if a[0] == 'list': print(json.dumps([e for e in es if not e.get('running')]))\n"
+                 "if a == ['list']: print('x\\tbench\\tlabel\\tnone\\n' + open(os.path.join(d, 'hours')).read() if os.path.exists(os.path.join(d, 'hours')) else sys.exit('no list'))\n"
+                 "elif a[0] == 'list': print(json.dumps([e for e in es if not e.get('running')]))\n"
                  "elif a[0] == 'status': print('runner pid: 1 (live)\\nrunning: ' + next((e['id'] for e in es if e.get('running')), 'none'))\n"
                  "elif a[0] == 'add':\n"
                  "    if os.path.exists(os.path.join(d, 'refuse')): sys.exit('refused: no')\n"
@@ -1231,6 +1232,60 @@ def choice_cases(tmp, dj, state):
             "held by the check, so open and in no queue": (beside(todo=["t"])[0], "t")}
         q_all = beside("weekly-mac-part-t", "weekly-mac-rung-b-r1")
         q_unnamed = beside("weekly-mac-part-t", running=0)[1]
+        # retakes and new releases beside the pinned ones: 1 h -> 5040 + 900 s, the pairs 3060 s, the retakes 2700 s = 11700 s
+        two = [dict(e, retakes=2) for e in rep.values() if e["key"] == "desk"]
+        paired = schedule["devices"]["desk"]["parts"][0]
+        stamp = lambda s: time.strftime("%Y-%m-%dT%H:%M:%S%z", time.localtime(1.9e9 + s))
+        stay = lambda why=None: [e.get("waits", {}).get("why") for e in dj.regression_watch.load_state(dj.LOG_DIR, "retakes.json") if e["device"] == "desk"]
+        saved_state = dj.regression_watch.load_state(dj.LOG_DIR, "retakes.json")
+        dj.regression_watch.save_state(dj.LOG_DIR, "retakes.json", [{"id": "r1", "device": "desk", "status": "pending"},
+                                       {"id": "r2", "device": "other", "status": "pending"}, {"id": "r3", "device": "desk", "status": "done"}])
+
+        def with_hours(text, minutes=51, dry=False):
+            os.path.exists(entries) and os.unlink(entries)
+            with open(os.path.join(qt, "hours"), "w") as fh:
+                fh.write(text)
+            paired.update(beside_minutes=minutes)
+            said = dj.queue_sittings(schedule, two, dry=dry)["desk"]
+            es = json.load(open(entries)) if os.path.exists(entries) else []
+            went.append(bool(es) and "--no-beside" in es[0]["cmd"])
+            if went[-1]:
+                through[:] = es[0]["cmd"]
+            return said, es and int(es[0]["hold"]), es and "--no-retake" in es[0]["cmd"]
+
+        def lines():
+            path = os.path.join(dj.LOG_DIR, "ledger.tsv")
+            return [ln for ln in open(path, encoding="utf-8") if "beside-desk" in ln] if os.path.exists(path) else []
+        went, through = [], []
+        fits = with_hours(f"next band hours: {stamp(0)} to {stamp(11700)}\n")
+        endless = with_hours(f"next band hours: {stamp(0)} to no set end\n")
+        none = with_hours("")
+        no_pairs = with_hours(f"next band hours: {stamp(0)} to {stamp(8640)}\n", minutes=0)
+        open_now = with_hours(f"band hours: open until {time.strftime('%Y-%m-%dT%H:%M:%S%z', time.localtime(time.time() + 12000))}\n"
+                              f"next band hours: {stamp(0)} to {stamp(600)}\n")
+        q_before = stay()
+        would = with_hours(f"next band hours: {stamp(0)} to {stamp(11699)}\n", dry=True)
+        q_dry_stay = stay()
+        short = with_hours(f"next band hours: {stamp(0)} to {stamp(11699)}\n")
+        q_stay = stay()
+        no_pairs_short = with_hours(f"next band hours: {stamp(0)} to {stamp(8639)}\n", minutes=0)
+        no_pairs_never = with_hours(f"next band hours: {stamp(0)} to {stamp(5939)}\n", minutes=0)
+        others = [e for e in dj.regression_watch.load_state(dj.LOG_DIR, "retakes.json") if e["device"] != "desk" and "waits" in e]
+        q_paired, q_none_said = list(went), lines()
+        # too long without the retakes too (9000 s): the pinned rows go alone, 5940 s, and with the retakes where 8640 s fit
+        alone_dry = with_hours(f"next band hours: {stamp(0)} to {stamp(8999)}\n", dry=True)
+        q_dry_said = lines()
+        alone = [with_hours(f"next band hours: {stamp(0)} to {stamp(s)}\n") for s in (9000, 8999, 8640, 8639, 5940, 5939)]
+        q_alone, q_said = went[-6:], lines()
+        two, both = [dict(e, retakes=0) for e in two], two
+        bare = with_hours(f"next band hours: {stamp(0)} to {stamp(8999)}\n")
+        two, q_bare = both, went[-1]
+        # the entry's own command, as its check runs it: bench hands the word on to the job, which has no device of this name
+        ran = subprocess.run([*through, "--dry-run"], capture_output=True, text=True, timeout=300)
+        q_through = [ln for ln in (ran.stdout + ran.stderr).splitlines() if "dashboard_job.py desk" in ln and "--no-beside" in ln], ran.stderr[-300:]
+        sheet = importlib.import_module("night_report").retakes_waiting("desk")
+        dj.regression_watch.save_state(dj.LOG_DIR, "retakes.json", saved_state)
+        del paired["beside_minutes"]
     finally:
         if saved_tools is None:
             os.environ.pop("BENCH_QUIET_TOOLS", None)
@@ -1244,6 +1299,24 @@ def choice_cases(tmp, dj, state):
        f"queue: one entry that runs the sitting by key, its limit from the next pending part ({es})")
     ok(len(es_only) == 1 and es_only[0]["cmd"][-5:] == ["dashboard-job", "desk", "--once", "--retake-only", "--no-post"],
        f"queue: a done week with retakes enters as --retake-only, the firing's own flags pass on ({es_only})")
+    ok([x[1:] for x in (fits, endless, none, open_now)] == [(11700, False)] * 4 and no_pairs[1:] == (8640, False)
+       and not any("wait for the next" in x[0] for x in (fits, endless, none, open_now, no_pairs)) and q_before == [None, None],
+       f"queue: retakes go with the sitting when the hours are long enough, have no end or are not named, also without new "
+       f"releases beside the pinned ones ({fits}; {endless}; {none}; {open_now}; {no_pairs}; {q_before})")
+    ok(q_through[0] and "unrecognized" not in q_through[1], f"queue: the entry's command goes through bench to the job ({q_through})")
+    ok(no_pairs_never[1:] == (8640, False) and "wait for the next" not in no_pairs_never[0] and no_pairs_short[1:] == (5940, True) and "the sitting with them may take 2.4 h" in no_pairs_short[0] and "new releases" not in no_pairs_short[0],
+       f"queue: a sitting without new releases that is too long with its retakes goes without them too ({no_pairs_short})")
+    ok(short[1:] == (9000, True) and "its 2 pending retakes wait for the next sitting" in short[0] and "3.2 h" in short[0]
+       and len(q_stay) == 2 and "3.2 h" in q_stay[0] and q_stay[1] is None and not others and "retakes that wait since 20" in sheet and ": 1 (the sitting" in sheet
+       and would[0].startswith("would enter") and "wait for the next" in would[0] and q_dry_stay == [None, None],
+       f"queue: too long with both, it enters without the retakes, and they and the morning report say so ({short}; {would}; {q_stay}; {sheet})")
+    ok([x[1:] for x in alone] == [(9000, True), (8640, False), (8640, False), (5940, True), (5940, True), (11700, False)]
+       and q_alone == [False, True, True, True, True, False] and "without" not in alone[5][0]
+       and bare[1:] == (5940, True) and q_bare and not any(q_paired) and q_none_said == q_dry_said == [] and len(q_said) == 4
+       and "part t goes without the new releases beside the pinned ones: the sitting with them may take 2.5 h, the queue's hours are 2.5 h long" in q_said[0]
+       and "goes without the new releases" in alone_dry[0] and "retakes wait" not in alone[1][0] and "retakes wait" in alone[3][0],
+       f"queue: too long without its retakes too, the pinned rows go without the new releases beside them, and the ledger says so once "
+       f"for each ({alone}; {q_alone}; {bare}; {q_said}; {alone_dry})")
     ok("already" in q_again and "already" in q_running and len(after) == 1 and q_other == {},
        f"queue: a waiting or a running entry is not doubled, other devices ask nothing ({q_again}; {q_running})")
     ok(all(got == want for got, want in mixed.values()),

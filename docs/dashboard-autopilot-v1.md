@@ -524,7 +524,12 @@ another exit counts an attempt, and two counted attempts mark them `abandoned`; 
 than seven days is `expired` (the weekly set has re-measured the cell by then), and one whose row has
 left the cells file it was queued from is `superseded` and not run (the page's cell is another row
 now; 2026-10-20: a retake re-ran the S26 Qwen3 0.6B protocol row on the file the page had left an
-hour after the retake was queued, and its point fell in no series).
+hour after the retake was queued, and its point fell in no series). On a Mac with a timing queue, a
+sitting takes its retakes along only when the queue's hours are long enough for them; else they stay
+pending for the next sitting, and the morning report says since when and why. When the hours are too
+short even then, the pinned rows go without the new releases beside them (`--no-beside`): the ledger
+says so in a line of the name `beside-<key>`, and the part's next sitting asks for them again.
+A sitting whose pinned rows alone are too long waits whole, for longer hours.
 `auto` takes a device whose weekly set is done when a retake of it is pending (that firing
 runs the retake only), and a device with a pending retake before the others; a retake sitting is
 not the week's session (its `SESSION.json` names its retakes; a by-hand `--suffix -retake` sitting

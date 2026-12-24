@@ -409,19 +409,16 @@ def left_out(cell):
 def no_file(cell, out_dir):
     """Take a row out of the run when its launch would find no model file on this host: while nothing is downloaded (the
     dashboard job's no-send window), and an ExecuTorch export, which is never downloaded, at any time. Asked of
-    run_cell.cell_copies, as the launch does, so a row whose files cannot be told beforehand is tried. It is no failure: one
+    run_cell.lacks, which looks as the launch does, so a row whose files cannot be told beforehand is tried. It is no failure: one
     CELL_NO_FILE line in SKIPPED.txt has the row as its list has it and the file, and scripts/not_run.py
     keeps the row due."""
     if id(cell) in NO_FILE or not (cell["runtime"] == "executorch" or run_cell.no_send_window()):
         return
-    file, revision = cell["opts"].get("file"), cell["opts"].get("revision")
-    why = next((c.why for c in run_cell.cell_copies(cell["model_id"], cell["runtime"], file, revision) if not c.local and c.why), None)
-    if why is None:
+    said = run_cell.lacks(cell["model_id"], cell["runtime"], cell["opts"].get("file"), cell["opts"].get("revision"))
+    if said is None:
         return
     NO_FILE[id(cell)] = cell
-    at = revision or (run_cell.measured_files.recorded(cell["model_id"], file) or {}).get("revision")
-    note(out_dir, "SKIPPED.txt", f"CELL_NO_FILE {cell['row']} | {cell['model_id']} {file}" + ("/*" if cell["runtime"] == "onnxruntime-genai" else "")
-         + (f"@{at}" if at else "") + (f" ({why})" if why != run_cell.measured_files.ABSENT else ""))
+    note(out_dir, "SKIPPED.txt", f"CELL_NO_FILE {cell['row']} | {said}")
 
 
 def pinned_row(cell):

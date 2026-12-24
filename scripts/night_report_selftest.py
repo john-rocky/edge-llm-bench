@@ -366,6 +366,10 @@ def firing_cases(nr):
     w.night(5, "r1")
     ok(not [i for i in w.calls(at(4, "09:00")) if i.startswith("behind:mac")], "the computer's parts still have a firing each")
     ok([i for i in w.calls(at(5)) if i.startswith("behind:mac")], "more parts of the computer left than firings to queue them: behind")
+    with mock.patch.object(nr, "retakes_waiting", lambda k: f"; {k}'s retakes wait"):
+        told = {v[0]: v[2] for v in w.facts(at(4, "09:00"))["verdicts"]}
+        ok(told["mac"].endswith("into the timing queue; mac's retakes wait") and not any("wait" in v for k, v in told.items() if k != "mac"),
+           f"the computer's line says that its retakes wait ({told['mac']})")
     w.row("auto", at(5, "05:30"), at(5, "07:15"), "BUSY", "busy: mac")
     ok(any("the firing of 05:30 measured nothing: BUSY busy: mac" in x for x in w.facts(at(5))["stopped"]), "a firing that waited for a busy device and measured nothing stands in the sheet")
 

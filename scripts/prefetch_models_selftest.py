@@ -2,12 +2,14 @@
 """No-network regression tests for prefetch_models.py."""
 from contextlib import redirect_stdout, redirect_stderr
 import hashlib
+import importlib.util
 from io import StringIO
 import json
 import os
 import shutil
 from pathlib import Path
 import sys
+import time
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
@@ -297,6 +299,50 @@ def unread_entry_test(root):
     print("PASS a compiled entry that cannot be read stops only the lists that use it, and is named")
 
 
+class Here:
+    """A download's own process, for stand-ins: it runs here, at once."""
+    def __init__(self, target, kwargs, daemon):
+        self.run, self.exitcode = lambda: target(**kwargs), 0
+
+    def start(self):
+        try:
+            self.run()
+        except Exception as exc:
+            print(exc, file=sys.stderr)
+            self.exitcode = 1
+
+    def join(self, limit=None):
+        pass
+
+    def is_alive(self):
+        return False
+
+
+def own_process_test(root):
+    """A download that never ends is ended; one that breaks off or comes is told as such. The real process, made-up downloads."""
+    root.mkdir()
+    (root / "made_up_downloads.py").write_text("import pathlib, time\ndef never(**kw): time.sleep(3600)\ndef breaks(**kw): raise OSError('gone')\n"
+                                               "def comes(**kw): pathlib.Path(kw['cache_dir'], 'came').write_text(kw['repo_id'])\n")
+    with patch.object(sys, "path", [str(root), *sys.path]), patch.object(p, "GRACE", 1), redirect_stderr(StringIO()):
+        import made_up_downloads as made_up
+        ask = dict(repo_id="org/a", cache_dir=str(root), allow_patterns=["a[[]1].gguf"])
+        begun = time.monotonic()
+        try:
+            p.with_an_end(made_up.never, {("org/a", "a[1].gguf"): 2 * p.SLOWEST, ("org/b", "a[1].gguf"): 10 ** 12})(**ask)
+            raise AssertionError("it ended by itself")
+        except TimeoutError as exc:
+            assert str(exc) == "ended after 3 s, for 10000000 bytes" and 3 <= time.monotonic() - begun < 60, exc
+        with patch.object(p, "GRACE", 60):
+            p.with_an_end(made_up.comes, {})(**ask)
+            assert (root / "came").read_text() == "org/a"
+            try:
+                p.with_an_end(made_up.breaks, {})(**ask)
+                raise AssertionError("nobody was told")
+            except RuntimeError as exc:
+                assert "ended with 1" in str(exc), exc
+    print("PASS a download that never ends is ended after its bytes at the slowest speed and some time beside")
+
+
 def left_out_test(root):
     """A limit on the download with --left-out: the rows that need more are left out and named, the others are fetched."""
     sizes = {"anchor": 1, "a": 2, "b": 3, "big": 90, "huge": 95}
@@ -306,7 +352,7 @@ def left_out_test(root):
     files = {**{f"org/{n}": {f"{n}.gguf": size} for n, size in sizes.items()}, "org/two": {"1.gguf": 60, "2.gguf": 60}}
     fetched, out_file, cells = [], root / "left-out", root / "x.cells"
 
-    def info(repo, revision, files_metadata):
+    def info(repo, revision, files_metadata, timeout):
         return SimpleNamespace(sha=REV, siblings=[SimpleNamespace(rfilename=n, size=b) for n, b in files[repo].items()])
 
     def download(**kwargs):
@@ -331,21 +377,23 @@ def left_out_test(root):
     rows = ["org/anchor short-chat anchor=1", "org/big short-chat backend=gpu", "org/a short-chat", "org/a long-chat", "org/b short-chat",
             "org/two short-chat"]
     out = ("--left-out", str(out_file))
-    big, two = "llama.cpp org/big short-chat backend=gpu\torg/big big.gguf (0.0 GB)", "llama.cpp org/two short-chat\torg/two (2 files, 0.0 GB)"
+    over = "over the limit of this run"
+    big, two = f"llama.cpp org/big short-chat backend=gpu\torg/big big.gguf (0.0 GB, {over})", f"llama.cpp org/two short-chat\torg/two * (2 files, 0.0 GB, {over})"
     with checkout, env:
         # 1 + 2 + 3 bytes fit exactly: a file two rows use counts once
         rc, got, left, said = run("6", rows, *out)
         assert (rc, got, left) == (0, ["a.gguf", "anchor.gguf", "b.gguf"], [big, two]), (rc, got, left, said)
         assert "LEFT OUT llama.cpp org/big short-chat backend=gpu: 90 bytes" in said and "but those of 2 rows left out" in said, said
-        assert run("5", rows, *out)[1:3] == (["a.gguf", "anchor.gguf"], [big, "llama.cpp org/b short-chat\torg/b b.gguf (0.0 GB)", two])
+        assert run("5", rows, *out)[1:3] == (["a.gguf", "anchor.gguf"], [big, f"llama.cpp org/b short-chat\torg/b b.gguf (0.0 GB, {over})", two])
         # nor does the second row of a file ask for room the first one has already
         assert run("3", rows[:4], *out)[1:3] == (["a.gguf", "anchor.gguf"], [big])
         # what is left out needs no room on the disk
-        assert run("6", rows, *out, free=p.MIN_FREE + 6)[0] == 0 and run("6", rows, *out, free=p.MIN_FREE + 5)[0] == 3
+        assert run("6", rows, *out, free=p.MIN_FREE + 6)[:3] == (0, ["a.gguf", "anchor.gguf", "b.gguf"], [big, two])
+        assert run("6", rows, *out, "--look") [:3] == (0, [], [big, two]), "a look downloads nothing"
         print("PASS a limit leaves out the rows that need more, by name, and fetches the others")
         for limit in ("", " "):
             rc, got, left, said = run(limit, rows, *out)
-            assert (rc, len(got), left) == (0, 6, None), (rc, got, left, said)
+            assert (rc, len(got), left) == (0, 6, []), (rc, got, left, said)
         assert run("6", rows)[:3] == (3, [], None), "without --left-out the run stops, as before"
         rc, got, left, said = run("6", ["org/huge short-chat anchor=1", *rows[2:]], *out)
         assert (rc, got) == (3, []) and "files of an anchor" in said and left, (rc, got, left, said)
@@ -355,6 +403,191 @@ def left_out_test(root):
             rc, got, left, said = run(limit, rows, *out)
             assert (rc, got, left) == (2, [], None) and repr(limit) in said, (limit, rc, said)
     print("PASS no limit fetches all; an anchor or every row without its files stops; a limit that is no number stops at once")
+
+
+def broken_download_test(root):
+    """With --left-out a file that cannot come costs the rows that need it, whatever the reason; the others run."""
+    names = ("anchor", "a", "b", "here", "gone", "mute", "mutehere", "moved", "older")
+    checkout, env = small_checkout(root, "", {"llama.cpp": [
+        *(dict(id=f"org/{n}", hfRepoId=f"org/{n}", hfFilePatterns=[f"{n}.gguf"], primaryFile=f"{n}.gguf") for n in names),
+        *(dict(id=f"org/{n}", hfRepoId="org/pair", hfFilePatterns=[f"{n}.gguf"], primaryFile=f"{n}.gguf") for n in ("p1", "p2"))]})
+    out_file, cells, asked, tried = root / "left-out", root / "x.cells", [], []
+    secret = "[Errno 5] /Volumes/My Disk/hub/x"
+    size, known = {"b": 5, "p2": 7}, "d" * 64
+
+    def info(repo, revision, files_metadata, timeout):
+        asked.append(repo)
+        if "mute" in repo:
+            raise OSError(secret)
+        name = repo[4:]
+        files = {"pair": ("p1.gguf", "p2.gguf"), "gone": ("other.gguf",)}.get(name, (f"{name}.gguf",))
+        late = name == "moved" and asked.count(repo) > 1        # the Hub has a new commit with other bytes after the download
+        return SimpleNamespace(sha="b" * 40 if late else REV, siblings=[
+            SimpleNamespace(rfilename=n, size=size.get(n[:-5], 3), blob_id=("new" if late else "old") + n,
+                            lfs=SimpleNamespace(sha256=known) if name == "older" else None) for n in files])
+
+    def put(repo, name, sha=REV):
+        base = p.repo_dir(root / "hub", repo)
+        for path, data in ((base / "refs/main", sha), (base / "snapshots" / sha / name, "x" * size.get(name[:-5], 3))):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(data)
+
+    def run(rows, *options, broken=(), free=p.MIN_FREE + 1000, limit="", fills=None):
+        def download(**kwargs):
+            ref = p.repo_dir(root / "hub", kwargs["repo_id"]) / "refs/main"     # the library writes it before the first byte
+            if "silent" not in broken:
+                ref.parent.mkdir(parents=True, exist_ok=True)
+                ref.write_text(REV)
+            for name in kwargs["allow_patterns"]:
+                tried.append(name)
+                if name[:-5] in broken:
+                    raise OSError(secret)
+                put(kwargs["repo_id"], name, "b" * 40 if name == "moved.gguf" else REV)
+        for log in (asked, tried):
+            log.clear()
+        shutil.rmtree(root / "hub", ignore_errors=True)
+        out_file.unlink(missing_ok=True)
+        put("org/here", "here.gguf")
+        put("org/mutehere", "mutehere.gguf")
+        older = p.repo_dir(root / "hub", "org/older")      # the measured bytes under an earlier commit: only a link is to be made
+        for folder in ("blobs", "refs", "snapshots/" + "c" * 40):
+            (older / folder).mkdir(parents=True)
+        (older / "blobs" / known).write_text("xxx")
+        (older / "refs/main").write_text("c" * 40)
+        (older / "snapshots" / ("c" * 40) / "older.gguf").symlink_to(older / "blobs" / known)
+        cells.write_text("".join(f"mac llama.cpp org/{row} short-chat{' anchor=1' * (row == 'anchor')}\n" for row in rows))
+        hub = SimpleNamespace(HfApi=lambda: SimpleNamespace(model_info=info), snapshot_download=download)
+        with patch.dict(sys.modules, {"huggingface_hub": hub}), patch.object(p, "MAX_FETCH", limit), patch.object(p, "free_space", side_effect=lambda path: p.MIN_FREE - 1 if fills in tried else free), \
+                redirect_stdout(StringIO()) as said, redirect_stderr(StringIO()) as err:
+            rc = p.main([str(cells), *options])
+        text = out_file.read_text() if out_file.exists() else ""
+        assert "/Volumes" not in text, text
+        return rc, dict(line.split("\t") for line in text.splitlines()), said.getvalue() + err.getvalue()
+
+    row = lambda n: f"llama.cpp org/{n} short-chat"  # noqa: E731
+    out, record = ("--left-out", str(out_file)), root / "measured-files.json"
+    record.write_text(json.dumps({"files": [dict(repo="org/older", file="older.gguf", sha256=known, bytes=3, since="2026-01-01", revision="c" * 40)]}))
+    with checkout, env, patch.object(p.measured_files, "RECORD", str(record)):
+        rc, left, said = run(["anchor", "a", "b", "here"], *out, broken=("b",))
+        assert (rc, left) == (0, {row("b"): "org/b b.gguf (0.0 GB, the download broke off)"}), (rc, left, said)
+        assert secret in said and "but those of 1 rows left out" in said, said
+        # broken off before the library wrote down which commit it fetches: the same reason, and no further try
+        rc, left, said = run(["anchor", "b"], "--left-out", str(out_file), broken=("b", "silent"))
+        assert (left, tried.count("b.gguf")) == ({row("b"): "org/b b.gguf (0.0 GB, the download broke off)"}, 1), (left, tried)
+        assert run(["anchor", "a", "b", "here"], broken=("b",))[0] == 4, "without --left-out the run ends, as before"
+        # two files of one repo: the one that comes is not lost with the other
+        for bad, good in (("p1", "p2"), ("p2", "p1")):
+            rc, left, said = run(["anchor", "p1", "p2"], *out, broken=(bad,))
+            assert (rc, left) == (0, {row(bad): f"org/pair {bad}.gguf (0.0 GB, the download broke off)"}), (bad, rc, left, said)
+        # the Hub does not answer for a repo: its row runs when the file is here, and is left out when it is not; asked once
+        rc, left, said = run(["anchor", "mute", "mute", "mutehere", "a"], *out)
+        assert (rc, left) == (0, {row("mute"): "org/mute mute.gguf (the Hub does not answer)"}) and asked.count("org/mute") == 1, (rc, left, asked, said)
+        assert run(["anchor", "a", "gone"], *out)[:2] == (0, {row("gone"): "org/gone gone.gguf (not on the Hub as our list has it)"})
+        assert run(["anchor", "a", "moved"], *out)[:2] == (0, {row("moved"): "org/moved moved.gguf (0.0 GB, it changed on the Hub meanwhile)"})
+        rc, left, said = run(["anchor", "a", "older"], *out, broken=("older",))
+        assert (rc, left) == (0, {}) and "older.gguf" in tried and "org/older: the download broke off" in said, (rc, left, said)
+        # room for all but the biggest: that one alone; no room without any download: the disk is the reason, and no file
+        rows = ["anchor", "a", "b", "p2", "here"]
+        assert run(rows, *out, free=p.MIN_FREE + 11)[:2] == (0, {row("p2"): "org/pair p2.gguf (0.0 GB, no room for it on the disk)"}) and "p2.gguf" not in tried
+        rc, left, said = run(rows, *out, free=p.MIN_FREE + 2)
+        assert (rc, left, tried) == (3, {}, []) and "less than" in said, (rc, left, said)
+        # both reasons in one run, and the limit counts only what may still come
+        rc, left, said = run(["anchor", "mute", "a", "b", "p2"], *out, broken=("a",), limit="11")
+        assert (rc, {n[14:16]: why.split(", ")[-1] for n, why in left.items()}) == (0, {"mu": "org/mute mute.gguf (the Hub does not answer)",
+                "a ": "the download broke off)", "p2": "over the limit of this run)"}), (rc, left, said)
+        # something filled the disk while the file came: that is why it broke off, and nothing can be measured on it
+        rc, left, said = run(["anchor", "a", "b"], *out, broken=("b",), fills="b.gguf")
+        assert rc == 3 and "less than" in said, (rc, left, said)
+        for rows, broken, whose in ((["anchor", "a"], ("anchor",), "an anchor"), (["anchor", "a", "b"], ("a", "b"), "every row")):
+            rc, left, said = run(rows, *out, broken=broken)
+            assert rc == 3 and f"files of {whose} are not here" in said and len(left) == len(broken), (rc, left, said)
+    print("PASS a file that cannot come costs its own rows: broken off, no answer, not listed, changed, no room; the error is in the log alone")
+
+
+def once_more_test(root):
+    """weekly_mac/once_more.py: a list that left rows out this week is named when all their files have come."""
+    names = ("a", "big", "huge")
+    checkout, env = small_checkout(root, "", {"llama.cpp": [
+        dict(id=f"org/{n}", hfRepoId=f"org/{n}", hfFilePatterns=[f"{n}.gguf"], primaryFile=f"{n}.gguf") for n in names]})
+    (root / "own.json").write_text(json.dumps({"llama.cpp": [dict(id="org/own", hfRepoId="org/own", hfFilePatterns=["own.gguf"], primaryFile="own.gguf")]}))
+    spec = importlib.util.spec_from_file_location("once_more", Path(__file__).resolve().parent / "weekly_mac/once_more.py")
+    once_more = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(once_more)
+    whole, rung = "matrices/t.cells", "matrices/k-r1.cells"
+    (root / "ops/dashboard-v1").mkdir(parents=True)
+    (root / "ops/dashboard-v1/schedule.json").write_text(json.dumps({"devices": {"m4max": {"env": {}, "parts": [
+        {"tag": "t", "cells": whole}, {"tag": "k", "cells": "matrices/k.cells", "rungs": [rung, "matrices/k-r2.cells"]},
+        {"tag": "u", "cells": "matrices/u.cells", "extra_catalog": str(root / "own.json")}]}}}))
+
+    def session(day, cells, *lacks, tag="t", admitted=True):
+        folder = root / f"results/raw/2026-12-{day}-dashboard-v1-m4max-{tag}-mac"
+        folder.mkdir(parents=True)
+        (folder / "SESSION.json").write_text(json.dumps({"ended": f"2026-12-{day} 09:00:00", "cells": cells, "admitted": admitted}))
+        (folder / "SKIPPED.txt").write_text("SKIPPED mlx-swift org/a short-chat reason=x\n" + "".join(
+            f"CELL_NO_FILE mac llama.cpp org/{n} short-chat backend=gpu | org/{n} {n}.gguf (9.0 GB)\n" for n in lacks))
+        return folder
+
+    def come(name):
+        base = p.repo_dir(root / "hub", f"org/{name}")
+        for path, text in ((base / "refs/main", REV), (base / "snapshots" / REV / f"{name}.gguf", "xxxx")):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text)
+
+    def info(repo, revision, files_metadata, timeout):
+        return SimpleNamespace(sha=REV, siblings=[SimpleNamespace(rfilename=f"{repo[4:]}.gguf", size=4)])
+
+    def named(day, limit="3"):
+        fetch = Mock()
+        with patch.dict(sys.modules, {"prefetch_models": p, "huggingface_hub": SimpleNamespace(HfApi=lambda: SimpleNamespace(model_info=info), snapshot_download=fetch)}), \
+                patch.object(p, "MAX_FETCH", limit), patch.object(p, "free_space", return_value=p.MIN_FREE + 1000), redirect_stdout(StringIO()) as out:
+            assert once_more.main([f"2026-12-{day}"]) == 0
+        assert not fetch.called, "nothing is downloaded"
+        got = [ln.split("\t") for ln in out.getvalue().splitlines()]
+        assert all(row.startswith("mac llama.cpp org/") for *_, rows in got for row in rows.split("; ")), got
+        return ["\t".join(ln[:2]) for ln in got]
+
+    with checkout, env, patch.object(once_more, "ROOT", str(root)):
+        session("21", whole, "big", "huge")
+        assert named("22") == [], "its files are not here, and are more than a sitting may fetch"
+        assert named("22", "7") == [], "nor may it fetch both"
+        assert named("22", "8") == named("22", "") == [f"t\t{whole}"], "a sitting may fetch both: a download that broke off is tried again"
+        come("big")
+        assert named("22") == [], "one of two is not"
+        come("huge")
+        assert named("22") == named("27") == [f"t\t{whole}"], "all are here: on every later day of the week"
+        assert named("21") == [], "not on the day of the session"
+        assert named("28") == [], "nor in the next week, which has a list of its own"
+        session("22", rung, "big", tag="k-r1")
+        session("22", "matrices/k-r2.cells", tag="k-r2")
+        assert named("23") == [f"t\t{whole}", f"k\t{rung}"], "a rung by its own file; one that left nothing out is measured"
+        session("21", rung, "big", tag="k-r1", admitted=False)
+        assert named("23") == [f"t\t{whole}", f"k\t{rung}"], "a try before the admitted session measured nothing"
+        for admitted in (True, False):
+            by_night = session("22", "matrices/k.cells", tag="k", admitted=admitted)
+            assert named("23") == [f"t\t{whole}"] + [f"k\t{rung}"] * (not admitted), "the part was measured whole, its rungs with it"
+            shutil.rmtree(by_night)
+        both = [f"t\t{whole}", f"k\t{rung}"]
+        session("23", whole, tag="t-2", admitted=False)
+        assert named("23") == [f"k\t{rung}"] and named("24") == both, "tried once more and not admitted: once again, on another day"
+        session("24", whole, tag="t-3", admitted=False)
+        assert named("25") == [f"k\t{rung}"], "two tries, and no third"
+        shutil.rmtree(root / "results/raw/2026-12-24-dashboard-v1-m4max-t-3-mac")
+        # part.sh's record: a try that stopped at the download left no session
+        with patch.dict(os.environ, {"WEEKLY_MAC_LOG": str(root / "x.log")}):
+            for lines, want in ((["21\t" + whole], both), (["23\t" + whole, "24\t" + rung], both), (["23\t" + whole, "24\t" + whole], both[1:]),
+                                (["20\t" + whole, "24\t" + whole], both), (["22\t" + rung, "23\t" + rung], both[:1]), (["25\t" + whole], both[1:])):
+                (root / "once-more.tsv").write_text("".join(f"2026-12-{ln[:2]} 09:00:00{ln[2:]}\n" for ln in lines))
+                assert named("25") == want, (lines, named("25"))
+        session("24", whole, "big", tag="t-4")
+        session("23", rung, "big", tag="k-r1")
+        assert named("25") == [], "an admitted one ends it, also when it left rows out again"
+        come("own")
+        blank = session("22", "matrices/u.cells", "own", tag="u", admitted=None)
+        assert named("25") == [], "a session that does not say that it was admitted"
+        shutil.rmtree(blank)
+        session("22", "matrices/u.cells", "own", tag="u")
+        assert named("25") == ["u\tmatrices/u.cells"], "asked with the catalog of its part"
+    print("PASS a list that left rows out is named once more, when all their files are here, on a later day of the same week, for two tries")
 
 
 def main(root):
@@ -426,7 +659,7 @@ mac mlx-swift mlx-community/Qwen3-0.6B-4bit native-benchmark-1024x256
         print("PASS MLX download patterns exclude merges.txt and README.md")
         calls, queries = [], []
 
-        def model_info(repo, revision, files_metadata):
+        def model_info(repo, revision, files_metadata, timeout):
             assert files_metadata and revision == "main"
             queries.append(repo)
             return SimpleNamespace(sha=REV, siblings=[SimpleNamespace(rfilename=n, size=b)
@@ -619,7 +852,11 @@ if __name__ == "__main__":
     with TemporaryDirectory(prefix="prefetch-selftest-") as temp:
         entry_catalog_test(Path(temp) / "entry-catalog")
         unread_entry_test(Path(temp) / "unread-entry")
+        own_process_test(Path(temp) / "own-process")
+        p.Process = Here
         left_out_test(Path(temp) / "left-out")
+        broken_download_test(Path(temp) / "broken-download")
+        once_more_test(Path(temp) / "once-more")
         main(Path(temp))
     import subprocess
     probe = [sys.executable, "-B", "-c", "import sys; sys.path.insert(0, 'scripts'); import prefetch_models as p; print(p.MIN_FREE)"]

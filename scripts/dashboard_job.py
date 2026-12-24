@@ -6248,6 +6248,8 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
             minutes = (plan_entry(dev, cells_file) or {}).get("beside_minutes")
             if minutes:    # what this part's new releases beside the pinned ones may take (bench_matrix_mac.sh)
                 run_env["BENCH_BESIDE_MINUTES"] = str(int(minutes))
+            if getattr(args, "no_beside", False):
+                run_env["BENCH_BESIDE_MINUTES"] = "0"      # the runner refuses each pair, for want of time (BESIDE.txt)
             camp = base if kind in (WHOLE, GAP) else f"{base}-{tag}"
             if deadline is not None:
                 # release_by (§11): a run expected to end past it is not started, a shorter one after it is;
@@ -7810,6 +7812,21 @@ def queued_by_stacker(key, dev, labels):
     return out
 
 
+def queue_hours(base):
+    """Seconds of the longest opening that the timing queue names at the end of its list: what is left of the one that is open
+    now ("band hours: open until T") or the whole next one ("next band hours: T to T"). None when it names no hours, or one
+    without an end, or cannot be read: then no sitting is too long for them. The minutes of grace that the queue gives a sitting
+    past the end do not count: with them it could start only in the first minutes of the opening. `base`: the queue's tool."""
+    try:
+        said = subprocess.run(base + ["list"], capture_output=True, text=True, timeout=120).stdout
+        when = lambda text: datetime.datetime.strptime(text, "%Y-%m-%dT%H:%M:%S%z").timestamp()
+        spans = [when(end) - time.time() for end in re.findall(r"^band hours: open until (\S+)$", said, re.M)]
+        spans += [when(end) - when(start) for start, end in re.findall(r"^next band hours: (\S+) to (.+)$", said, re.M)]
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+    return max(spans, default=None)
+
+
 def queue_sittings(schedule, report, dry=False, flags=()):
     """The devices in state "queue" (schedule.json "queue": their weekly set is not done): one entry each in this
     machine's timing queue (band_queue.py in quiet_tools_dir), unless one waits or runs there already. The
@@ -7823,6 +7840,9 @@ def queue_sittings(schedule, report, dry=False, flags=()):
     "mem_gb", and "number" with "add_args" when the queue admits one} (a part may name its own mem_gb); the
     window's limit is 1.4 x the next part's expected_hours plus 15 min, 45 min more with retakes pending (an
     entry with retakes takes the device's mem_gb), and what its new releases beside the pinned ones may take (beside_minutes).
+    When the queue's hours (queue_hours) are too short for all of it, the retakes stay for the next sitting (regression_watch.retakes_wait).
+    When they are too short even then, the pinned rows go without the new releases beside them (--no-beside), and the ledger says
+    so in a line of the name beside-<key>: a pair never costs a pinned row its turn. The next sitting asks for them again.
     A week that is done with retakes pending enters as
     --retake-only. `flags`: this firing's own restrictions (--no-post, --no-retake), passed on.
     Nothing here raises: a queue that cannot be read or written is a log line and the next firing tries again."""
@@ -7864,13 +7884,27 @@ def queue_sittings(schedule, report, dry=False, flags=()):
                 retakes = e.get("retakes") and "--no-retake" not in flags
                 only = bool(e.get("weekly_done"))
                 hours = 0.75 if only else (part_budget(dev, part) or 3600) / 3600
-                limit = (int(hours * 1.4 * 3600) + 900 + (2700 if retakes and not only else 0)
-                         + (0 if only else beside_minutes(part) * 60))
+                pairs = 0 if only else beside_minutes(part) * 60
+                again = 2700 if retakes and not only else 0
+                plain = int(hours * 1.4 * 3600) + 900      # what the pinned rows may take
+                limit = plain + again + pairs
+                without, alone, room = "", "", queue_hours(base) if again or pairs else None
+                if room is not None and plain <= room < limit:      # one whose pinned rows alone do not fit waits whole, for longer hours
+                    hours_are = f"the queue's hours are {room / 3600:.1f} h long"
+                    if again:
+                        without = (f"the sitting with them{' and with new releases beside the pinned ones' if pairs else ''} "
+                                   f"may take {limit / 3600:.1f} h, {hours_are}")
+                        retakes, limit = 0, limit - again
+                    if pairs and limit > room:      # still: the pinned rows go alone, and with the retakes where these fit
+                        alone, limit = f"the sitting with them may take {limit / 3600:.1f} h, {hours_are}", limit - pairs
+                        if again and limit + again <= room:
+                            without, retakes, limit = "", e["retakes"], limit + again
                 mem = q["mem_gb"] if retakes or only else part.get("mem_gb", q["mem_gb"])
                 body = [sys.executable, os.path.join(ROOT, "bench"), "dashboard-job", key, "--once",
                         *(["--retake-only"] if only else ["--part", part["tag"]] if part.get("tag") else []),
                         # no retake was counted into this window: one that comes up meanwhile waits for the next
-                        *(["--no-retake"] if not only and not retakes and "--no-retake" not in flags else []), *flags]
+                        *(["--no-retake"] if not only and not retakes and "--no-retake" not in flags else []),
+                        *(["--no-beside"] if alone else []), *flags]
                 cmd = base + ["add", "--lane", q["lane"], "--kind", "bench", "--label", label,
                               "--hold-max", str(limit), "--mem-need", str(mem),
                               "--cwd", ROOT, *(["--number", str(q["number"])] if q.get("number") else []),
@@ -7879,16 +7913,28 @@ def queue_sittings(schedule, report, dry=False, flags=()):
                               "--form", (f"audience=the weekly page; use=the weekly set of {dev['display']}; backend, "
                                          "model, prefill, decode, ctx and runs=each row of the part's cells file"),
                               "--dry-check", shlex.join(body + ["--dry-run"]), "--", *body]
+                kept = f"; its {e['retakes']} pending retakes wait for the next sitting: {without}" if without else ""
+                left = f"part {part.get('tag', 'whole')} goes without the new releases beside the pinned ones: {alone}; asked again with its next sitting"
+                kept += f"; {left}" if alone else ""
                 if dry:
-                    out[key] = f"would enter the timing queue: {label}, {hours:g} h expected"
+                    out[key] = f"would enter the timing queue: {label}, {hours:g} h expected{kept}"
                 else:
                     try:
                         r = subprocess.run(cmd, capture_output=True, text=True, timeout=900)
-                        out[key] = (f"entered the timing queue: {one_line(r.stdout, 160)}" if r.returncode == 0 else
+                        if alone and r.returncode == 0:
+                            now = time.strftime("%F %T")
+                            with contextlib.suppress(OSError):      # a line of its own name, as for the iPhone's second app
+                                ledger({"started": now, "ended": now, "device": f"beside-{key}", "campaign": "", "verdict": "BESIDE",
+                                        "reason": left, "exit": 0, "minutes": 0, "attempt": 1})
+                        if without and r.returncode == 0:
+                            regression_watch.retakes_wait(LOG_DIR, key, without)
+                        out[key] = (f"entered the timing queue: {one_line(r.stdout, 160)}{kept}" if r.returncode == 0 else
                                     f"the timing queue refused it (exit {r.returncode}): "
                                     f"{one_line(r.stderr or r.stdout, 300)}")
                     except (OSError, subprocess.SubprocessError) as err:
                         out[key] = f"the timing queue did not answer: {one_line(str(err), 160)}"
+                    except regression_watch.Config as err:
+                        out[key] = f"entered the timing queue without its retakes, not noted: {one_line(str(err), 160)}"
         log(f"queue: {key}: {out[key]}")
     return out
 
@@ -9482,6 +9528,8 @@ def main():
                     help="no busy polling / abort retry — one attempt")
     ap.add_argument("--no-retake", action="store_true",
                     help="run no pending retake of the device before its weekly set (--cells implies it)")
+    ap.add_argument("--no-beside", action="store_true",
+                    help="the Mac: this sitting runs no newer release beside the pinned one (the queue's hours are too short for both)")
     ap.add_argument("--retake-only", action="store_true",
                     help="one device by its key: run its pending retakes and nothing of its weekly set")
     ap.add_argument("--no-ddp", action="store_true",

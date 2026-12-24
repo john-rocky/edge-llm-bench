@@ -863,6 +863,17 @@ def pending_retakes(state_dir, key, now=None, write=True, root=None, gone=None):
     return sorted(out, key=lambda e: e.get("created") or "")
 
 
+def retakes_wait(state_dir, key, why, now=None):
+    """The device's pending retakes stay out of the sitting that is queued now, because of `why`: noted on each of them, with
+    the moment of the first time. The morning report says so (night_report.py); a retake that is done keeps the note."""
+    with state_lock(state_dir):
+        entries = load_state(state_dir, RETAKES)
+        for e in entries:
+            if e.get("device") == key and e.get("status") == "pending":
+                e["waits"] = {"since": (e.get("waits") or {}).get("since") or now_text(now), "why": why}
+        save_state(state_dir, RETAKES, entries)
+
+
 def pending_counts(state_dir, root=None):
     """device key -> pending retakes (auto's choice reads it); with `root`, none whose row has left its
     cells file (the device's retake sitting would mark it superseded and run nothing)."""

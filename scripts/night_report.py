@@ -2083,6 +2083,16 @@ def uncleared(rows):
     return next((f"; {m[0]}" for m in reversed(found) if m), "")
 
 
+def retakes_waiting(key):
+    """What the job noted of a device's retakes that it left out of a sitting (dashboard_job.queue_sittings), or ''."""
+    try:
+        entries = job.regression_watch.load_state(job.LOG_DIR, job.regression_watch.RETAKES)
+    except job.regression_watch.Config as e:
+        return f"; its retakes cannot be read: {job.one_line(str(e), 160)}"
+    waits = [e["waits"] for e in entries if e.get("device") == key and e.get("status") == "pending" and e.get("waits")]
+    return f"; retakes that wait since {min(w['since'] for w in waits)[:16]}: {len(waits)} ({waits[-1]['why']})" if waits else ""
+
+
 def turn_ends(dev, t):
     """When a computer's own firing of `t` is over at the latest: its release_by, or the wait for its turn and the work after it."""
     wait, work = dev.get("wait_minutes") or 0, (dev.get("measure") or {}).get("minutes")
@@ -2602,8 +2612,9 @@ def build(schedule, now, probes, before=None, earlier=None):
             taken = probes.running(k) or since and (turns or now - since < datetime.timedelta(days=1))
             still = f"; one waits in the timing queue since {day(since)} {since:%H:%M}" if since and not taken else ""
             verdicts.append((k, "done" if not todo else "behind" if len(todo) > turns + bool(taken) else "to come",
-                             f"left: {', '.join(todo)}; " + ("one waits in the timing queue or runs; " if taken else "")
-                             + f"{turns} firings put one part each into the timing queue" if todo else "every part"))
+                             (f"left: {', '.join(todo)}; " + ("one waits in the timing queue or runs; " if taken else "")
+                              + f"{turns} firings put one part each into the timing queue" if todo else "every part")
+                             + retakes_waiting(k)))
             if len(todo) > turns + bool(taken):
                 findings.append(Finding(f"behind:{k}:{monday:%F}", True, f"{k}: {len(todo)} parts of the week are left ({', '.join(todo)}) and {turns} "
                                         f"firings to queue them{still}", here(f"./bench dashboard-job {k} --part {todo[0]}"), k,

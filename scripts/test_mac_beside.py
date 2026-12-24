@@ -681,6 +681,16 @@ class Pair(Checkout):
         self.assertFalse(self.log.exists())
         self.assertFalse((self.repo / "results/raw/camp").exists())
 
+    def test_dry_run_names_the_launches_of_each_backend(self):
+        path = self.work / "x.cells"
+        path.write_text("".join(x.replace(TASK, "native-benchmark-1024x256") + "\n" for b in ("gpu", "cpu")
+                                for x in lines("litert-lm", options=f"runs={RUNS} backend={b} context-tokens=2048")))
+        done = subprocess.run(["bash", str(self.repo / "scripts/bench_matrix_mac.sh"), "run", str(path), "--dry-run"],
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                              env={**os.environ, "CAMPAIGN": "camp", "STANDIN_LOG": str(self.log), "PATH": self.path})
+        self.assertEqual(done.returncode, 0, done.stdout)
+        self.assertEqual(re.findall(r"after the pinned launch ([a-z ]+);", done.stdout), ["new new old old new", "new new old"], done.stdout)
+
 
 class OwnLlama(Checkout):
     """The second program with a newer llama.cpp that was built here, from the pinned program's own commit."""
@@ -1035,6 +1045,11 @@ class Rows(unittest.TestCase):
                     with contextlib.redirect_stdout(out):
                         dashboard_job.attempt(schedule, "m", dev, 1, argparse.Namespace(suffix=None, dry_run=True, cells=None, part=tag))
                     told[tag] = [x for x in out.getvalue().splitlines() if "bench matrix " in x and f"/{tag}.cells" in x]
+                for tag in ("n", "t"):      # without the new releases, whatever the part says of their minutes
+                    with contextlib.redirect_stdout(io.StringIO()) as out:
+                        dashboard_job.attempt(schedule, "m", dev, 1, argparse.Namespace(suffix=None, dry_run=True, cells=None, part=tag, no_beside=True))
+                    self.assertEqual(["BENCH_BESIDE_MINUTES='0'" in x or "BENCH_BESIDE_MINUTES=0" in x for x in out.getvalue().splitlines()
+                                      if "bench matrix " in x and f"/{tag}.cells" in x], [True], out.getvalue())
             self.assertEqual([("BENCH_BESIDE_MINUTES='35'" in line) for tag in ("n", "t") for line in told[tag]], [True, False], told)
             (root / "band_queue.py").write_text(
                 "import sys\na = sys.argv[1:]\nif a[0] == 'list': print('[]')\n"

@@ -130,7 +130,18 @@ done
 plan=$("$PY" scripts/dashboard_job.py m4max --dry-run --no-retake 2>&1); prc=$?
 [ "$prc" = 0 ] || stop "the job's dry run exited $prc: $(printf '%s\n' "$plan" | tail -1 | cut -c1-160)"
 pending=$(printf '%s\n' "$plan" | grep -o 'pending: [a-z0-9, ]*' | head -1 | sed -E 's/pending: //; s/,/ /g; s/ +/ /g; s/(^| )none( |$)/ /g')
-if [ -z "${WEEKLY_MAC_CELLS:-}" ] && [ "${WEEKLY_MAC_FORCE:-0}" != 1 ] && ! printf ' %s ' "$pending" | grep -q " $TAG "; then
+# A list to be measured once more (stack.sh) goes only while it still is one: somebody may have measured it since, or a file is gone.
+once_rows=
+if [ "${WEEKLY_MAC_ONCE_MORE:-0}" = 1 ]; then
+  once_rows=$("$PY" "$D/once_more.py" "$today" 2>> "$L" | awk -F'\t' -v t="$TAG" -v c="${WEEKLY_MAC_CELLS:-}" '(c == "" ? $1 == t : $2 == c) { print $3; exit }')
+  # An entry that waited over Sunday holds the place of the new week's own list: without an admitted session of this week it goes on as that.
+  cells=${WEEKLY_MAC_CELLS:-$(jq -r --arg t "$TAG" '.devices.m4max | (.parts // []) + (.monthly // []) | .[] | select(.tag == $t) | .cells' ops/dashboard-v1/schedule.json)}
+  for s in results/raw/*-dashboard-v1-m4max-*-mac/SESSION.json; do
+    [ -z "$once_rows" ] && [ "$(jq -r --arg c "$cells" --arg m "$mon" --arg t "$today" '(.ended // "")[:10] as $e | .cells == $c and .admitted == true and $e >= $m and $e <= $t' "$s" 2>/dev/null)" = true ] || continue
+    log "not to be measured once more any longer: nothing to do"; exit 0
+  done
+fi
+if [ -z "$once_rows" ] && [ -z "${WEEKLY_MAC_CELLS:-}" ] && [ "${WEEKLY_MAC_FORCE:-0}" != 1 ] && ! printf ' %s ' "$pending" | grep -q " $TAG "; then
   log "not pending this week (pending: ${pending:-none}): nothing to do"
   exit 0
 fi
@@ -187,19 +198,37 @@ print((scheduled_entry(dev, sys.argv[1], os.getcwd()) or {}).get("extra_catalog"
   [ -z "$entry_catalog" ] || prefetch_args+=(--extra-catalog "$entry_catalog")
 fi
 [ "$DRY" = 1 ] && prefetch_args+=(--dry-run)
-# With a limit on the download (BENCH_PREFETCH_MAX_FETCH, stack.sh) the rows that need more are left out: the runner reads
-# them from this file (BENCH_CELLS_LEFT_OUT), and left-out.log gets one line for the morning check, the files first
-# (docs/weekly-mac.md, "Rows left out").
+# A row whose model files cannot come (more than BENCH_PREFETCH_MAX_FETCH, no room, a download that breaks off) is left out:
+# the runner reads these rows from this file (BENCH_CELLS_LEFT_OUT), and left-out.log gets one line for the morning check, the
+# files and the reasons first (docs/weekly-mac.md, "Rows left out").
 left_out="$0.left-out"
+if [ -n "$once_rows" ] && [ "$DRY" != 1 ]; then
+  # Each try is written down before it begins, whatever comes of it (once_more.py counts them).
+  cells=${prefetch_args[0]} tries="$STATE_DIR/once-more.tsv" try_at=$(date '+%F %T')
+  printf '%s\t%s\n' "$try_at" "$cells" >> "$tries" || stop "cannot write $tries"
+  last_try(){ # after the second try without an admitted session: the rows once more in left-out.log, for the morning check
+    [ "$(awk -F'\t' -v m="$mon" -v c="$cells" '$1 >= m && $2 == c' "$tries" | wc -l | tr -d ' ')" -ge 2 ] || return 0
+    local s
+    for s in results/raw/*-dashboard-v1-m4max-*-mac/SESSION.json; do
+      [ -e "$s" ] && [ "$(jq -r --arg c "$cells" --arg t "$try_at" '.cells == $c and .admitted == true and (.ended | sub("T"; " ")) >= $t' "$s" 2>/dev/null)" = true ] && return 0
+    done
+    printf '%s %s left out for this week: tried once more twice, without an admitted session; rows: %s; they come with the list'"'"'s next turn; why: %s\n' \
+      "$(date '+%F %T')" "$TAG" "$once_rows" "$L" >> "$STATE_DIR/left-out.log" || log "cannot write left-out.log"
+  }
+  trap 'last_try; rm -f "$0" "$0.left-out"; rmdir "$(dirname "$0")"' EXIT
+fi
 printf -v fetch ' %q' "$PY" scripts/prefetch_models.py "${prefetch_args[@]}"
-if [ -n "${BENCH_PREFETCH_MAX_FETCH:-}" ] && [ "$DRY" != 1 ]; then prefetch_args+=(--left-out "$left_out"); fi
+[ "$DRY" = 1 ] || prefetch_args+=(--left-out "$left_out")
 "$PY" scripts/prefetch_models.py "${prefetch_args[@]}" </dev/null >> "$L" 2>&1; prc=$?
 if [ -s "$left_out" ]; then
   export BENCH_CELLS_LEFT_OUT="$left_out"
   lacks=$(cut -f2- "$left_out" | awk '!seen[$0]++ { printf "%s%s", sep, $0; sep = ", " }')
   log "left out, their model files are not here ($lacks): $(cut -f1 "$left_out" | awk '{ printf "%s%s", sep, $0; sep = "; " }')"
-  printf '%s %s left out for want of their model files: %s; rows: %s; to fetch them: cd %q && BENCH_EXTRA_CATALOG=%q BENCH_PREFETCH_MAX_FETCH=%s\n' \
+  printf '%s %s left out for want of their model files: %s; rows: %s; once they are here, or can be fetched before the sitting, the list is measured again, on a later day of this week or with its next turn; to fetch them now: cd %q && BENCH_EXTRA_CATALOG=%q BENCH_PREFETCH_MAX_FETCH=%s\n' \
     "$(date '+%F %T')" "$TAG" "$lacks" "$(wc -l < "$left_out" | tr -d ' ')" "$W" "$BENCH_EXTRA_CATALOG" "$fetch" >> "$STATE_DIR/left-out.log" || log "cannot write left-out.log"
+fi
+if [ "$prc" = 0 ] && [ -s "$left_out" ] && [ -n "$once_rows" ]; then
+  stop "measured once more only with the files it lacked, and they did not come: $lacks"
 fi
 if [ "$prc" != 0 ]; then
   log "STOP: model prefetch exited $prc (see $L)"

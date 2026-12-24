@@ -597,14 +597,14 @@ def measured_model(model_id, name, revision, window):
     found = measured_files.find(model_id, name, revision)
     if found.path is None and window:
         raise SystemExit(f"no-send window {window}: {model_id} {name} is not in this host's Hub cache: "
-                         f"neither downloaded nor sent ({found.why})")
+                         f"neither downloaded nor sent ({measured_files.public(found.why)})")
     if found.path is None:
         at = revision or found.want["revision"]
         download_model_file(model_id, name, found.want and found.want["bytes"], revision=at,
                             **({"force_download": True} if found.state == measured_files.CUT else {}))
         found = measured_files.find(model_id, name, revision)
         if found.path is None:
-            raise SystemExit(f"{model_id} {name}, fetched at {at}: {found.why}")
+            raise SystemExit(f"{model_id} {name}, fetched at {at}: {measured_files.public(found.why)}")
     if found.why:
         print(f"{model_id} {name}: {found.why}", file=sys.stderr)
     try:
@@ -721,6 +721,17 @@ def cell_copies(model_id, runtime, file_hint, revision=None, repo=None):
     if local is None:
         return [Copy(path, prefix, None, None, measured_files.find(repo or model_id, file_hint, revision).why)]
     return [Copy(path, prefix, local, hub_blob_sha(local))]
+
+
+def lacks(model_id, runtime, file, revision=None, repo=None):
+    """What a row lacks on this computer, in the words of a CELL_NO_FILE line of SKIPPED.txt, "<repo> <file>[@<commit>][ (<why>)]"; None
+    when its files are here, or cannot be told without the Hub (cell_copies). The line is published: measured_files.public."""
+    why = next((c.why for c in cell_copies(model_id, runtime, file, revision, repo) if not c.local and c.why), None)
+    if why is None:
+        return None
+    at = revision or (measured_files.recorded(repo or model_id, file) or {}).get("revision")
+    return (f"{repo or model_id} {file}" + ("/*" if runtime == "onnxruntime-genai" else "") + (f"@{at}" if at else "")
+            + (f" ({measured_files.public(why)})" if why != measured_files.ABSENT else ""))
 
 
 def ortgenai_folder_here(model_id, folder, revision, repo=None):
