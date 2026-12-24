@@ -477,7 +477,7 @@ def android_prune_cases(tmp, dj):
                 f"{dev_dir}/engines/v2/models/{base}.cache"]
 
     protected = [f"{dev_dir}/engines/v1/bin/llama-cli", f"{dev_dir}/records/hand.json",
-                 f"{dev_dir}/ortgenai-0.17.0-p2/ortgenai_run",   # the tool of the extra file's ONNX Runtime GenAI row
+                 f"{dev_dir}/ortgenai-0.17.0-p2-ort1.32.0/ortgenai_run",   # the tool of the extra file's ONNX Runtime GenAI row
                  f"{dev_dir}/engines/v1/models/libsidebuild.so",   # not a cache: an engine's own file stays
                  f"{dev_dir}/markers/other.txt", "/data/local/tmp/other/models/old.gguf"]
     plan = {p for name in ("anchor", "whole", "half", "extra") for p in copies(name)}
@@ -1757,8 +1757,8 @@ def choice_cases(tmp, dj, state):
                      "android onnxruntime-genai onnx-community/Qwen3-0.6B-ONNX short-chat backend=cpu file=x",
                      "android onnxruntime-genai onnx-community/Qwen3-0.6B-ONNX native-benchmark-1024x256 backend=cpu file=x",
                      "android onnxruntime-genai onnx-community/Qwen3-4B-ONNX short-chat backend=cpu file=x exclude=gone")
-    ok(dj.side_build_tools(ort) == ["/data/local/tmp/llmbench/ortgenai-0.17.0-p2/model_benchmark",
-                                    "/data/local/tmp/llmbench/ortgenai-0.17.0-p2/ortgenai_run"],
+    ok(dj.side_build_tools(ort) == ["/data/local/tmp/llmbench/ortgenai-0.17.0-p2-ort1.32.0/model_benchmark",
+                                    "/data/local/tmp/llmbench/ortgenai-0.17.0-p2-ort1.32.0/ortgenai_run"],
        "an ONNX Runtime GenAI row's hand-pushed tool counts too: ortgenai_run, model_benchmark for a "
        "native-benchmark row; none for the anchor row or an excluded row")
     # host drivers: run_cell.py names its phone in argv (--serial); a campaign driver names it

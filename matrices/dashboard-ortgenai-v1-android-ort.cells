@@ -1,8 +1,8 @@
 # ONNX Runtime GenAI on the Galaxy S26 in the weekly set (schedule.json devices.s26.extra_cells, since
 # 2026-10-09): the two Qwen3 short-chat cells of matrices/dashboard-ortgenai-v1.cells that
 # give valid runs on this phone; the 1K cells and the 4B cell ran under a CPU clock cap there (cpu-cap-rule,
-# results/raw/2026-10-08-dashboard-ortgenai-v1-s26-*-android). ONNX Runtime 1.31.0 has the fix for the slow prompt
-# (microsoft/onnxruntime#33196); this arm runs 1.30.0. Also in the Pixel 11 Pro's week (since 2026-12-23), not in the Pixel 8a's.
+# results/raw/2026-10-08-dashboard-ortgenai-v1-s26-*-android). This arm runs ONNX Runtime 1.32.0 since
+# 2026-12-25, which has the fix for the slow prompt (microsoft/onnxruntime#33196); those runs were on 1.30.0. Also in the Pixel 11 Pro's week (since 2026-12-23), not in the Pixel 8a's.
 # The session anchor first, as in every Android half (the job re-judges each payload session by its own anchor records):
 android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf
 android onnxruntime-genai onnx-community/Qwen3-0.6B-ONNX short-chat backend=cpu file=onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128 revision=da1453100cf3ff33ef56d17983fc7a8648706db6 context-tokens=2048

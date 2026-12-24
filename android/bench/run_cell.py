@@ -143,8 +143,9 @@ DEV_DIR = "/data/local/tmp/llmbench"
 # ONNX Runtime GenAI: ortgenai_run + model_benchmark + the AAR's libonnxruntime-genai.so
 # and libmat.so + Maven onnxruntime-android's libonnxruntime.so (android/README.md), in a folder of this name in
 # android/bin and on the phone. No file of a folder on a phone is written over (push_side_build), so programs that change get a
-# new name and the evening step sends them: -p2 = the ortgenai_run that knows --passes; /ortgenai held the one before.
-ORTGENAI_FOLDER = "ortgenai-0.17.0-p2"
+# new name and the evening step sends them: -p2 = the ortgenai_run that knows --passes (/ortgenai held the
+# one before); -ort1.32.0 = that ONNX Runtime (without it 1.30.0).
+ORTGENAI_FOLDER = "ortgenai-0.17.0-p2-ort1.32.0"
 ORTGENAI_DIR = f"{DEV_DIR}/{ORTGENAI_FOLDER}"
 ORTGENAI_LIBS = ("libonnxruntime-genai.so", "libmat.so", "libonnxruntime.so")
 ORTGENAI_CHAT_MODE = "single-turn, model chat_template.jinja default (Qwen3 thinking on)"

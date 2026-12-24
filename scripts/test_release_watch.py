@@ -182,7 +182,8 @@ class ReleaseWatch(unittest.TestCase):
         self.assertIsNone(watch.day_here(None))
 
     def test_all_level(self):
-        lines = [line._replace(pins=lambda arms, pins=line.pins: pins(arms)[:1]) for line in watch.WATCHED]      # one platform each
+        # Keep the platform at the version setUp publishes. Android and the Mac can pin different releases.
+        lines = [line._replace(pins=lambda arms, pins=line.pins: [max(pins(arms), key=watch.numbers)]) for line in watch.WATCHED]
         with patch.object(watch, "WATCHED", lines):
             code, said = self.table()
         self.assertEqual(code, 0, said)

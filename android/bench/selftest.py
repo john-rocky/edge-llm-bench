@@ -377,7 +377,7 @@ def engine(cmd):
         print("    Decode Turn 1: Processed 128 tokens in 1.2s duration.")
         print("      Decode Speed: %%s tokens/sec." %% d)
         print("INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400007b8f206890, name=NpuAccelerator")
-    elif "/ortgenai-0.17.0-p2/ortgenai_run " in cmd:
+    elif "/ortgenai-0.17.0-p2-ort1.32.0/ortgenai_run " in cmd:
         # android/ortgenai/ortgenai_run.cpp's output contract; threads= stands for a key the
         # parser does not know (kept whole in conditions.engineReport)
         budget = int(re.search(r" -g (\\d+)", cmd).group(1))
@@ -388,10 +388,10 @@ def engine(cmd):
               "seq_tokens=%%d last_token=40 load_ms=1400.000 generator_ms=100.000 chat_template=model "
               "ort_version=1.30.0 threads=default"
               %% (prompt, budget, d, re.search(r" -ml (\\d+)", cmd).group(1), prompt + budget))
-        print("ORTGENAI_LIBS " + " ".join(DEV + "/ortgenai-0.17.0-p2/" + n for n in
+        print("ORTGENAI_LIBS " + " ".join(DEV + "/ortgenai-0.17.0-p2-ort1.32.0/" + n for n in
                                           ("libmat.so", "libonnxruntime-genai.so", "libonnxruntime.so")))
         print("[OUTPUT BEGIN]" + ON_TASK + "[OUTPUT END]")
-    elif "/ortgenai-0.17.0-p2/model_benchmark " in cmd:
+    elif "/ortgenai-0.17.0-p2-ort1.32.0/model_benchmark " in cmd:
         # upstream benchmark/c v0.17.0's report of one measured iteration (-r 1 -w 0): the
         # prefill block holds one AppendTokenSequences call of -l ids, sampling one pick, and
         # generation -g - 1 forward steps; a -g of 300 stands for a generator that stopped
@@ -2156,8 +2156,10 @@ def check_caps_and_ort():
     # ends, the recipe label from the registry (BENCH_ORTGENAI_RECIPES), the ORTGENAI report
     # parsed with its unknown key kept, the witness over ortgenai_run and the three libraries
     # (the fake files hold the pinned sha256sums), the 1K text check, the socket kinds.
-    ort_pin = json.load(open(os.path.join(ROOT, "android", "engine-pins.json")))["onnxruntime-genai"]["0.17.0"]
-    ort_dir = os.path.join(dev, "ortgenai-0.17.0-p2")
+    ort_registry = json.load(open(os.path.join(ROOT, "android", "engine-pins.json")))
+    ort_label = ort_registry["android_pins"]["onnxruntime-genai"]
+    ort_pin = ort_registry["onnxruntime-genai"][ort_label]
+    ort_dir = os.path.join(dev, "ortgenai-0.17.0-p2-ort1.32.0")
     os.makedirs(ort_dir)
     for name, digest in [("ortgenai_run", ort_pin["ortgenai_run_sha256"])] + list(ort_pin["so_files"].items()):
         with open(os.path.join(ort_dir, name), "w") as fh:
@@ -2208,13 +2210,13 @@ def check_caps_and_ort():
                and r["metrics"]["firstTokenLatencyMS"] == 50.25 and r["metrics"]["stopReason"] == "length"
                and r["metrics"]["coldRun"] is True and r["metrics"].get("firstEver") is False for r in short),
        "ORT metrics: decode_tps, prompt tokens / prefill_ms, ttft_ms, budget -> length, cold, no firstEver")
-    env_ort_cmd = ("LD_LIBRARY_PATH=/data/local/tmp/llmbench/ortgenai-0.17.0-p2 ORT_LIB_PATH=/data/local/tmp/llmbench/ortgenai-0.17.0-p2/"
+    env_ort_cmd = ("LD_LIBRARY_PATH=/data/local/tmp/llmbench/ortgenai-0.17.0-p2-ort1.32.0 ORT_LIB_PATH=/data/local/tmp/llmbench/ortgenai-0.17.0-p2-ort1.32.0/"
                    "libonnxruntime.so ORT_DISABLE_TELEMETRY=1")
     cmds_ort = [ln for ln in (open(os.path.join(state, "engine_cmds")).read().splitlines()
                               if os.path.exists(os.path.join(state, "engine_cmds")) else [])
-                if "/ortgenai-0.17.0-p2/ortgenai_run " in ln]
+                if "/ortgenai-0.17.0-p2-ort1.32.0/ortgenai_run " in ln]
     ok(len(cmds_ort) == 3 and all(ln.startswith(f"cd /data/local/tmp/llmbench && {env_ort_cmd} taskset f0 "
-                                                "/data/local/tmp/llmbench/ortgenai-0.17.0-p2/ortgenai_run -i ") for ln in cmds_ort),
+                                                "/data/local/tmp/llmbench/ortgenai-0.17.0-p2-ort1.32.0/ortgenai_run -i ") for ln in cmds_ort),
        f"ORT launch: launch_env's library path and telemetry switch, then the tool by absolute path: {cmds_ort[:1]}")
     ok(len(ort_recs) == 3 and all(
         r["conditions"]["contextTokens"] == 2048 and r["conditions"]["sampler"] == "greedy"
@@ -2227,7 +2229,7 @@ def check_caps_and_ort():
         and r["conditions"]["engineReport"].get("max_length") == 2048
         and len(r["conditions"]["engineLibraries"]) == 3
         and r["conditions"].get("engineSockets") == {"unix": 1, "inet": 0}
-        and r["conditions"]["engineCommand"].startswith("/data/local/tmp/llmbench/ortgenai-0.17.0-p2/ortgenai_run -i ")
+        and r["conditions"]["engineCommand"].startswith("/data/local/tmp/llmbench/ortgenai-0.17.0-p2-ort1.32.0/ortgenai_run -i ")
         and " -ml 2048" in r["conditions"]["engineCommand"] for _, r in ort_recs),
        "ORT conditions: context 2048, greedy, telemetry off, chat mode, threads, metric definitions, the whole "
        "engine report (unknown key kept), mapped libraries, socket kinds, the engine command")
@@ -2263,9 +2265,31 @@ def check_caps_and_ort():
     ok(rc == 0 and len(bare) == 1 and not os.path.exists(ort_dev)
        and len([x for x in open(push_log).read().splitlines() if "/models/fake_ortgenai_" in x]) == len(sizes),
        "bare run_cell: one record, the folder pushed and removed at exit")
-    ok(len(bare) == 1 and bare[0][1]["engineVersion"] == ("unknown (on-device 0.17.0 ortgenai-0.17.0-p2/ortgenai_run with lib "
-                                                         "libonnxruntime.so unmatched in android/engine-pins.json)"),
+    ok(len(bare) == 1 and bare[0][1]["engineVersion"] == "unknown (" + "; ".join(
+        f"on-device {label} ortgenai-0.17.0-p2-ort1.32.0/ortgenai_run with lib libonnxruntime.so" for label in ort_registry["onnxruntime-genai"])
+       + " unmatched in android/engine-pins.json)",
        f"a libonnxruntime.so that is not the pin's stamps 'unknown' (got {bare[0][1]['engineVersion'] if bare else None})")
+    # the library of the release before the pin, beside the same tools: the library alone tells the two entries apart.
+    # By hand the run is stamped with the entry it is; in a sitting it stops before the launch
+    ort_before = ort_registry["onnxruntime-genai"]["0.17.0"]
+    ok(ort_label != "0.17.0" and {k for k in ort_pin["so_files"] if ort_pin["so_files"][k] != ort_before["so_files"][k]}
+       == {"libonnxruntime.so"} and all(ort_pin[k] == ort_before[k] for k in ("ortgenai_run_sha256", "model_benchmark_sha256")),
+       f"the ONNX Runtime pin {ort_label} differs from 0.17.0 in libonnxruntime.so alone")
+    with open(os.path.join(ort_dir, "libonnxruntime.so"), "w") as fh:
+        fh.write("sha256=" + ort_before["so_files"]["libonnxruntime.so"])
+    for sitting, want_rc in (("0", 0), ("1", 5)):
+        schedule([97.0])
+        before_out = os.path.join(tmp, f"ort-before-{sitting}")
+        got = subprocess.run([sys.executable, os.path.join(ROOT, "android", "bench", "run_cell.py"),
+                              "--runtime", "onnxruntime-genai", "--backend", "cpu", "--model-id", "fake/ortgenai",
+                              "--file", ort_folder, "--task", "short-chat", "--runs", "1", "--context-tokens", "2048",
+                              "--out", before_out, "--serial", "FAKESELF"], env=dict(env_ort, BENCH_SITTING=sitting),
+                             capture_output=True, text=True)
+        stamps = [r[1]["engineVersion"] for r in records(before_out, "onnxruntime-genai-cpu_")]
+        ok(got.returncode == want_rc and stamps == ([ort_before["engine_version"]] if sitting == "0" else [])
+           and (sitting == "0" or f"(expected {ort_label} " in got.stdout),
+           f"the library before the pin, {'in a sitting: no launch' if sitting == '1' else 'by hand: its own entry'} "
+           f"(got rc {got.returncode}, {stamps}, {got.stdout[-300:]!r})")
     with open(os.path.join(ort_dir, "libonnxruntime.so"), "w") as fh:
         fh.write("sha256=" + ort_pin["so_files"]["libonnxruntime.so"])
     # a native-benchmark-<P>x<D> row: the engine's own model_benchmark (pinned sha), forced counts
@@ -2294,7 +2318,7 @@ def check_caps_and_ort():
             nb.get("decodeForwardSteps"), nb.get("generatedTokens"), nb.get("countsMatch")) == (1, 1024, 1, 255, 256, True)
        and "protocolFlags" not in nat[0][1]["conditions"]
        and nat[0][1]["conditions"]["engineCommand"].endswith(
-           "/data/local/tmp/llmbench/ortgenai-0.17.0-p2/model_benchmark -i /data/local/tmp/llmbench/models/"
+           "/data/local/tmp/llmbench/ortgenai-0.17.0-p2-ort1.32.0/model_benchmark -i /data/local/tmp/llmbench/models/"
            "fake_ortgenai_cpu-int4-kld-block-128 -e cpu -l 1024 --use_random_tokens -g 256 -r 1 -w 0 -ml 2048")
        and "unreadable" in nat[0][1]["conditions"]["searchConfig"]
        and not any("/prompts/" in x for x in open(push_log).read().splitlines()),

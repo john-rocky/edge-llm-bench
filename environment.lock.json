@@ -449,13 +449,14 @@
           "sha256": "f8b28a9ce448d97e0d5ab9614eae018a4d994d739de84e9fc5f9ff3b6673dd50"
         },
         "onnxruntime_android": {
-          "maven": "com.microsoft.onnxruntime:onnxruntime-android:1.30.0",
-          "url": "https://repo1.maven.org/maven2/com/microsoft/onnxruntime/onnxruntime-android/1.30.0/onnxruntime-android-1.30.0.aar",
-          "sha256": "e7fb945e402205f6db858d65bb78d2bdb0812317b383976c9e3bceb4862c73f1"
+          "maven": "com.microsoft.onnxruntime:onnxruntime-android:1.32.0",
+          "url": "https://repo1.maven.org/maven2/com/microsoft/onnxruntime/onnxruntime-android/1.32.0/onnxruntime-android-1.32.0.aar",
+          "sha256": "8e8dbb412ed4939675a157702f0c1e3621b436a645af7f7244536ac20bfad628",
+          "note": "since 2026-12-25; before it 1.30.0 (android/engine-pins.json \"onnxruntime-genai\" \"0.17.0\"). The other files of the runtime folder are the same"
         },
-        "built_by": "android/ortgenai/build_android.sh (NDK 29.0.13113456-beta1, aarch64-linux-android28): ortgenai_run (harness driver) + upstream model_benchmark into android/bin/ortgenai-0.17.0/",
-        "pins": "android/engine-pins.json \"onnxruntime-genai\" \"0.17.0\" (so_files + ortgenai_run_sha256: the witness)",
-        "device_dir": "/data/local/tmp/llmbench/ortgenai/"
+        "built_by": "android/ortgenai/build_android.sh (NDK 29.0.13113456-beta1, aarch64-linux-android28): ortgenai_run (harness driver) + upstream model_benchmark into android/bin/ortgenai-0.17.0-p2-ort1.32.0/",
+        "pins": "android/engine-pins.json \"onnxruntime-genai\" \"0.17.0-ort1.32.0\" (so_files + ortgenai_run_sha256: the witness)",
+        "device_dir": "/data/local/tmp/llmbench/ortgenai-0.17.0-p2-ort1.32.0/"
       },
       "ios": {
         "release_zip": {
