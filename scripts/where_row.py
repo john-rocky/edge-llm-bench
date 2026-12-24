@@ -7,8 +7,8 @@ that measures it now.
   ./bench where results/raw/<campaign>/.../<record>.json
 
 The words may name the model, the device, the runtime, CPU or GPU, the task and the file, in any order; every word has to
-fit. A row that a list names and nobody has measured yet is found too. Words that fit no row are answered with the nearest
-names. It only reads this checkout: results/summary/device-runs.csv, matrices/*.cells and ops/dashboard-v1/schedule.json.
+fit. A row that a list names and nobody has measured yet is found too. For a missing row, the answer names a model the bench
+follows or suggests the nearest names. It reads only this checkout, including models/tracked-models.json.
 No network, no phone, nothing is measured.
 
 Exit code: 0 = found, 2 = no row, or more rows than can be shown (their names are printed), or a clone without results/summary.
@@ -35,6 +35,8 @@ import rows as stored_rows  # noqa: E402
 import run_flags  # noqa: E402
 import standings  # noqa: E402
 from bench_common import get_records, left_out_here, left_out_records  # noqa: E402
+from cloud_week import settings as cloud_settings  # noqa: E402
+from reasons import reason_text  # noqa: E402
 from dashboard_plan import cells_key, plan_entries, turn_began  # noqa: E402
 from records import SPEED_TASK  # noqa: E402
 from render_dashboard import arm_of, ctx_key, same_file, withdrawn_words  # noqa: E402
@@ -228,6 +230,8 @@ def find(args, rows, keys):
         return [r for r in hits if "(DDP " not in r.device] or hits, ""
     if text.endswith((".json", ".jsonl")):
         return [], f"results/summary/device-runs.csv holds no record {source}. After a run of your own: python3 scripts/build_summary.py"
+    if note := followed(wanted, fields):
+        return [], note
     in_one_name = [set(tokens(name)) for name in {name for kinds in fields.values() for texts in kinds.values() for name in texts}]
     strange = [word for word, parts in wanted.items() if not any(parts <= name for name in in_one_name)]
     if strange:
@@ -242,6 +246,35 @@ def find(args, rows, keys):
             others = " ".join(w for w in args if w != word)
             return [], f"There is no row of {word} for {others}. For {others} there is: {', '.join(there[:12])}" + (" ..." if len(there) > 12 else "")
     return [], f"There is no row that fits all of: {text}. Leave a word out."
+
+
+def followed(wanted, fields):
+    """Recognize a listed model even when the requested device has no row for it."""
+    try:
+        with open(os.path.join(ROOT, "models", "tracked-models.json"), encoding="utf-8") as fh:
+            models = json.load(fh)["models"]
+    except FileNotFoundError:
+        return None
+    query = set().union(*wanted.values())
+    matches = []
+    for model in models:
+        aliases = [model.get(k, "") for k in ("name", "id", "base", "shown")]
+        aliases.extend(f["repo"] for f in model.get("files", []))
+        parts = max((query.intersection(tokens(alias)) for alias in aliases), key=len)
+        if not parts:
+            continue
+        rest = query - parts
+        devices = {r.device for r, kinds in fields.items() if rest <= {t for k in ("device", "runtime", "task")
+                   for name in kinds[k] for t in tokens(name)}}
+        if rest and not devices:
+            continue
+        if any(r.runs and r.device in devices and (r.model_id in aliases or r.model == model["name"]) for r in fields):
+            continue
+        matches.append(model["name"])
+    if matches:
+        where = " on this device" if any(query.intersection(tokens(name)) for f in fields.values() for name in f["device"]) else ""
+        verb = "is followed but has" if len(matches) == 1 else "are followed but have"
+        return f'{", ".join(matches)} {verb} not been measured{where} yet. See `./bench track`.'
 
 
 def nearest(word, args, fields):
@@ -429,7 +462,10 @@ def turn(row, key, entry, today, lists):
 
 def left_out(key, opts):
     """Why a line of a list is not run on a device, None when it is."""
-    return opts.get("exclude") or (parse_exclude_on(opts["exclude-on"]).get(key) if opts.get("exclude-on") else None)
+    code = opts.get("exclude") or (parse_exclude_on(opts["exclude-on"]).get(key) if opts.get("exclude-on") else None)
+    if code:
+        why = reason_text(code, explain=True)
+        return f"This list skips the row. {why[:1].upper()}{why[1:]}."
 
 
 def next_lines(row, today, lists):
@@ -438,8 +474,7 @@ def next_lines(row, today, lists):
         own = [x for x in row.lists if x[3].get("anchor") != "1"]
         out = []
         for key, entry, number, opts in [x for x in own if "beside" not in x[3]][:2] or row.lists[:1]:
-            why = left_out(key, opts)
-            when = f"never: the list leaves it out here ({why})." if why else turn(row, key, entry, today, lists)
+            when = left_out(key, opts) or turn(row, key, entry, today, lists)
             start = "" if own else "\nEvery sitting on this device starts with this row."
             out.append(("Next", f"{when}{start}\nList: {entry['cells']}, line {number}"))
         return out
@@ -451,8 +486,12 @@ def next_lines(row, today, lists):
     path, number = others[0]
     if "-onchange-" in path:
         who += " It is due when its model enters the list and when a runtime's version changes."
-    if "ddp-weekly" in path:
-        who = "with the next week on cloud phones, where somebody has set one up (docs/cloud-week.md)."
+    if path in cloud_settings.LISTS.values() and row.platform in ("android", "ios"):
+        cloud = re.search(r"\(DDP ([^)]*)\)$", row.device)
+        if cloud and cloud.group(1) in cloud_settings.DEFAULTS["devices"]:
+            who = "with the next week on cloud phones if your settings include this row (docs/cloud-week.md)."
+        else:
+            who = "no date. The default cloud week does not rent this phone."
     return [("Next", f"{who}\nList: {path}, line {number}" + (f"; {plural(len(others) - 1, 'other list')} too" if len(others) > 1 else ""))]
 
 
@@ -461,7 +500,7 @@ def now_line(row, lists):
     if row.lists:
         key, entry, number, opts = row.lists[0]
         if why := left_out(key, opts):
-            return f"not by its list: a runner leaves this line out too ({why})"
+            return why
         path = entry["cells"]
     else:
         key, entry = next(iter(lists.keys.get(row.device, ())), None), {}

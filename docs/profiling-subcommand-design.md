@@ -81,7 +81,9 @@ the device, the runtime, CPU or GPU, the task or the file, in any order; a recor
 | Why slow | the `./bench profile` line for the same row |
 
 The numbers come from `results/summary/device-runs.csv`; after a run of your own, `python3 scripts/build_summary.py` brings it up to
-date. A row that a list names and nobody has measured yet is found as well. Words that fit no row are answered with the nearest names.
+date. A row that a list names and nobody has measured yet is found as well. For a model the bench follows but has yet
+to measure on this device, see `./bench track`. For an unknown name you get the nearest names.
+`Next` and `Now` explain why a list skips a row. Only phones in the default cloud week get a weekly date from that list.
 `Next` is the plan: a night that is lost moves a row back. What each night did stands in `./bench night-report`, on the computer
 that measures.
 
