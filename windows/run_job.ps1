@@ -46,13 +46,14 @@ caches, the job removes them (gpuCachePurge), and a GPU run that starts with non
 (gpuCacheWrite: it compiles and writes them). Which adapter wrote which caches is kept in <LogDir>\gpu-caches.json
 for a resumed job; at its end the job removes the caches an adapter run wrote, so that no later job reads them.
 
-With -Undisturbed (a job nobody watches, windows/run_week.ps1) a run starts only when nothing else uses the host, and only
-an undisturbed run is kept. Disturbed is one that an SSH connection fell into, one during which adb.exe worked or the
+With -Undisturbed (a job nobody watches, windows/run_week.ps1) a run starts only when nothing else uses the host.
+Disturbed is one that an SSH connection fell into, one during which adb.exe worked or the
 network moved much (otherWork: a file on its way to a phone needs no connection to this host), or one beside which Windows'
 search indexer used the CPU in the one-second sample before or after it (topProcesses). So is one that built its model's GPU
 caches though it is not the first of its row: a run on the other GPU had taken them away (it comes back when no better one
 came about: in no number, but its row keeps the others). It moves to <LogDir>\disturbed\ and is made
-again at once, at most -Repeats times; the kept run's JSON lists what was moved (repeated). A run that finds Windows' own
+again at once, at most -Repeats times. The last run's JSON lists what was moved (repeated). In a complete row,
+successful attempts that were moved aside have their own records and reasons. A run that finds Windows' own
 work going on (the search indexer; for a run on the NPU or on a chosen adapter anything on the GPU and NPU engines, which
 the indexer uses too) is put off. When the list is through, every run put off or still disturbed gets one more try, and all
 of them together wait for that work at most -WindowsWaitMinutes. What is left is named with its reason in left-out.json,
@@ -1370,7 +1371,7 @@ function Get-Disturbance($Launch, [string]$Name) {
 # -Undisturbed: Get-StopReason in the words of a row left out.
 function Get-LeftReason { return $(if ((Get-StopReason) -like "the time of -StopAt*") { "the time was up" } else { Get-StopReason }) }
 
-# -Undisturbed: one run -> "" when an undisturbed one is on disk, else why there is none. -Last: the list is through,
+# -Undisturbed: one run -> "" when its final attempt is on disk, else why there is none. -Last: the list is through,
 # and the run waits for Windows' own work as long as -WindowsWaitMinutes leaves.
 function Invoke-Undisturbed($Launch, [int]$RowIndex, [int]$RunIndex, [int]$TimeoutSeconds, [switch]$Last) {
     $name = "$($Launch.id)_run$RunIndex"

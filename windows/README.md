@@ -319,25 +319,25 @@ an older one over), leave the two variables unset, and remove it at the end.
 **The weekly lists run without the machine that sent them.** `windows/run_week.ps1` runs on the host, decides whether it is
 free and quiet, sets and removes the marker file above, and runs each list with `run_job.ps1 -Undisturbed`;
 `scripts/windows_week.py` sends the folder and fetches it at the end (docs/dashboard-recurring-job-v1.md, section 22).
-With `-Undisturbed` a run is kept only when no SSH connection reached the host inside it, adb.exe and the network were idle
-during it (`conditions.otherWork`: a file on its way to a phone needs no connection to this host), free memory never fell below
-4 GiB (`conditions.freeMemoryGiB`, read twice a second), the other programs together used less than 4 cores on average
+With `-Undisturbed` a run is made again when an SSH connection reached the host inside it, adb.exe or the network was busy
+during it (`conditions.otherWork`: a file on its way to a phone needs no connection to this host), free memory fell below
+4 GiB (`conditions.freeMemoryGiB`, read twice a second), the other programs together used at least 4 cores on average
 (`conditions.othersInside`, from each process's own processor time, by class: Windows' own, the
-bench's tools, others; the names stay on the host in `others-at-work.log`), and Windows' search indexer was not at work right before or after it.
-A run after the first of its row that had to build its model's GPU caches does not count either (a run of the same model on the
+bench's tools, others; the names stay on the host in `others-at-work.log`), or Windows' search indexer was at work right before or after it.
+A run after the first of its row that had to build its model's GPU caches is also in no number (a run of the same model on the
 other GPU takes them away): it is made again, with the caches there. When that does not come about it stays, in no number, and the
 row keeps its other runs.
-None starts with less than 12 GiB free. Another run is made again, `-Repeats` times at most (default 2); the ones moved aside
-are in the log dir's `disturbed\`, and the kept run's record names them (`conditions.repeated`). A run waits for others' work
-as below. Windows' own work (the indexer, and for an NPU or Intel GPU row whatever uses the GPU and NPU engines) puts it
+None starts with less than 12 GiB free. A run is made again `-Repeats` times at most (default 2). The ones moved aside are in
+the log dir's `disturbed\`, and the last run's record names them (`conditions.repeated`). Successful earlier attempts have
+their own records with `conditions.madeAgainFor`. A run waits for others' work as below.
+Windows' own work (the indexer, and for an NPU or Intel GPU row whatever uses the GPU and NPU engines) puts it
 off to the end of the list, where all such runs together wait `-WindowsWaitMinutes` (default 45). What still did not run
 is in `left-out.json` with the reason, and the job ends `OK`.
 
 A list of the 1,024 / 256 task alone runs with `-RepeatBesideOthers` as well: a run is also made again when other programs used
 half a core or more (a whole core for a GPU or NPU row) in the second before or after it, or 0.6 of a core on average inside it
 (two for a GPU or NPU row, where the driver's own work counts too), `-Repeats` times at most and only while the rest of the list still ends by `-StopAt`. When it is not made again, the run stays and counts, and its record says so:
-`conditions.othersBeside` has the cores before and after, both lines, and `notAgain` with the reason. The run it replaced is in
-`conditions.repeated` like every other one.
+`conditions.othersBeside` has the cores before and after, both lines, and `notAgain` with the reason.
 
 In every weekly list a run on the processor starts 90 seconds at the earliest after a run of 15 seconds or more on a GPU
 (`-AfterLongGpuSeconds`): right behind one the processor keeps a lower clock for the better part of a minute. How many runs on

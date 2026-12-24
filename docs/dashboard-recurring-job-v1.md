@@ -3100,8 +3100,10 @@ once. The PC does the rest:
   waiting session does it as soon as the PC answers, and the next week's start
   removes a mark no running week holds.
 
-**The records.** A row has records only when all its runs are there and
-undisturbed. The other rows stand in `SESSION.json` under `gate_deferred` with
+**The records.** A row has records when every planned run has a final attempt.
+The final attempt lists the earlier attempts in `conditions.repeated`.
+Successful earlier attempts also have records with `conditions.madeAgainFor`.
+The other rows stand in `SESSION.json` under `gate_deferred` with
 the reason, and the second slot of the week takes them (`-rerun-`), together
 with a list that did not start. There is no anchor phase: `session_check.py`
 reads the session as `job payload (own machine)`, and the post step commits it

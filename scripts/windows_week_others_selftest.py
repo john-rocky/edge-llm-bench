@@ -78,37 +78,75 @@ Get-OthersWords @{{ line = 0.5; beforeCores = 0.4; afterCores = 0.1 }} @{{ cores
         self.ends("r00_run1")
         self.as_they_come()
         self.ended(job, "2 of 2 rows, 1 disturbed run made again")
-        first, second = (r["conditions"] for r in self.of("litert-lm-cpu"))
-        self.assertEqual([len(first["repeated"]), "repeated" in second], [1, False])
-        self.assertEqual(first["repeated"][0]["why"], "other programs at 0.7 of a core beside it")
+        aside = "disturbed/r00_run1-1.log"
+        why = "other programs at 0.7 of a core beside it"
+        earlier, first, second = self.assert_litert_launches(self.of("litert-lm-cpu"), [aside, "r00_run1.log", "r00_run2.log"],
+                                                             [True, False, False])
+        self.assertEqual(earlier["madeAgainFor"], why)
+        self.assertNotIn("repeated", earlier)
+        self.assertFalse({"madeAgainFor", "repeated"} & second.keys())
+        self.assert_repeated(first, (aside, why))
         self.assertEqual(first["othersBeside"], {"line": 0.5, "beforeCores": 0.05, "afterCores": 0.05, "insideLine": 0.6, "over": False})
-        log = next((self.repo / "results" / "raw" / self.ledger()[-1]["campaign"] / "host-logs").glob(f"*/{first['repeated'][0]['log']}"))
-        self.assertTrue(log.stat().st_size)
-        old = json.loads(log.with_suffix(".json").read_text(encoding="utf-8-sig"))
-        self.assertEqual((old["othersBeside"]["afterCores"], old["othersBeside"]["over"], old["othersBeside"]["again"]), (0.7, True, True))
+        log = next((self.repo / "results" / "raw" / self.ledger()[-1]["campaign"] / "host-logs").glob(f"*/{aside}"))
+        raw_beside = native.rwm.read_json(log.with_suffix(".json"))["othersBeside"]
+        beside = earlier["othersBeside"]
+        self.assertEqual(beside, raw_beside)
+        self.assertEqual((beside["afterCores"], beside["over"], beside["again"]), (0.7, True, True))
 
     def test_twice_at_most_and_a_gpu_run_has_a_whole_core(self):
         self.time_left(240)
         self.others("0.7")
         self.ended(self.start(*self.rows(CPU, GPU, LLAMA)), "3 of 3 rows, 6 disturbed runs made again")
-        launches = [self.of("litert-lm-cpu")[0]["conditions"], *self.of("llama.cpp")[0]["conditions"]["launches"]]
-        self.assertEqual([len(x["repeated"]) for x in launches], [2, 2, 2])
-        self.assertEqual({(x["othersBeside"]["again"], x["othersBeside"]["notAgain"]) for x in launches}, {(False, "it was made 3 times")})
-        gpu = self.of("litert-lm-gpu")[0]["conditions"]
+        cpu_logs = ["disturbed/r00_run1-1.log", "disturbed/r00_run1-2.log", "r00_run1.log"]
+        cpu = self.assert_litert_launches(self.of("litert-lm-cpu"), cpu_logs, [True, False, False])
+        llama = self.of("llama.cpp")
+        self.assertEqual(len({r["id"] for r in llama}), 3)
+        self.assertEqual([r["conditions"]["launchFirstEver"] for r in llama], [False] * 3)
+        self.assertEqual([r["provenance"]["rawLog"].split("/", 2)[2] for r in llama], [f"r02_run{n}.log" for n in (1, 2, 3)])
+        pairs = [r["conditions"]["launches"] for r in llama]
+        self.assertEqual([[x["phase"] for x in pair] for pair in pairs], [["prefill", "decode"]] * 3)
+        groups = [(cpu, cpu_logs)]
+        for attempts, name in zip(zip(*pairs), ("r02-1-prefill_run1", "r02-1-decode_run1")):
+            names = [f"disturbed/{name}-1.log", f"disturbed/{name}-2.log", f"{name}.log"]
+            self.assert_launch_logs([(x["rawLog"], x["startedAt"]) for x in attempts], names)
+            groups.append((attempts, names))
+        why = "other programs at 0.7 of a core beside it"
+        for attempts, names in groups:
+            self.assertEqual([x.get("madeAgainFor") for x in attempts], [why, why, None])
+            self.assertEqual(["repeated" in x for x in attempts], [False, False, True])
+            self.assertEqual([x["othersBeside"]["again"] for x in attempts], [True, True, False])
+            self.assertEqual(attempts[-1]["othersBeside"]["notAgain"], "it was made 3 times")
+            self.assert_repeated(attempts[-1], (names[0], why), (names[1], why))
+        gpu, = self.assert_litert_launches(self.of("litert-lm-gpu"), ["r01_run1.log"], [True])
         self.assertEqual((gpu["othersBeside"]["line"], gpu["othersBeside"]["over"], "repeated" in gpu), (1, False, False))
+        self.assertNotIn("madeAgainFor", gpu)
 
     def test_work_inside_a_run_that_was_quiet_before_and_after(self):
         """One core all the time: too much inside a run on the processor, not inside one on the GPU."""
         self.time_left(240)
         (self.scene / "working").write_text("1", encoding="utf-8")
         self.ended(self.start(*self.rows(CPU, GPU)), "2 of 2 rows, 2 disturbed runs made again")
-        cpu, gpu = (self.of(f"litert-lm-{k}")[0]["conditions"] for k in ("cpu", "gpu"))
-        for x in cpu["repeated"]:
-            self.assertRegex(x["why"], r"^other programs at (0\.9|1)\d*(\.\d+)? cores inside it$")
-        beside = cpu["othersBeside"]
+        names = ["disturbed/r00_run1-1.log", "disturbed/r00_run1-2.log"]
+        earlier, again, last = self.assert_litert_launches(self.of("litert-lm-cpu"), names + ["r00_run1.log"],
+                                                           [True, False, False])
+        reasons = []
+        for x in (earlier, again):
+            self.assertNotIn("repeated", x)
+            why = x["madeAgainFor"]
+            self.assertRegex(why, r"^other programs at (0\.9|1)\d*(\.\d+)? cores inside it$")
+            cores = str(x["othersInside"]["cores"]).removesuffix(".0")
+            self.assertEqual(why, f"other programs at {cores} cores inside it")
+            beside = x["othersBeside"]
+            self.assertEqual((beside["beforeCores"], beside["afterCores"], beside["over"], beside["again"]),
+                             (0.05, 0.05, True, True))
+            reasons.append(why)
+        self.assert_repeated(last, *zip(names, reasons))
+        beside = last["othersBeside"]
         self.assertEqual((beside["afterCores"], beside["over"], beside["again"], beside["notAgain"]), (0.05, True, False, "it was made 3 times"))
+        gpu, = self.assert_litert_launches(self.of("litert-lm-gpu"), ["r01_run1.log"], [True])
         self.assertGreater(gpu["othersInside"]["cores"], 0.6)
         self.assertEqual((gpu["othersBeside"]["insideLine"], gpu["othersBeside"]["over"], "repeated" in gpu), (2, False, False))
+        self.assertNotIn("madeAgainFor", gpu)
         self.assertIn(" stays, with other programs at ", next(self.repo.glob("results/raw/*/host-logs/*/job.log")).read_text(encoding="utf-8"))
 
     def test_the_rest_of_the_list_comes_first(self):
@@ -200,9 +238,14 @@ Get-OthersWords @{{ line = 0.5; beforeCores = 0.4; afterCores = 0.1 }} @{{ cores
         self.until(self.running("r00_run2 is not made again at once"))
         self.slowly("0.2")
         self.ended(job, "3 of 3 rows, 2 disturbed runs made again")
-        runs = [r["conditions"] for r in self.of("litert-lm-gpu")]
-        self.assertEqual([x["launchFirstEver"] for x in runs], [True, False])
-        self.assertEqual([x["why"] for x in runs[1]["repeated"]], ["1 SSH connection inside it", "it built the model's GPU caches"])
+        login, build = "1 SSH connection inside it", "it built the model's GPU caches"
+        aside = ["disturbed/r00_run2-1.log", "disturbed/r00_run2-2.log"]
+        runs = self.assert_litert_launches(self.of("litert-lm-gpu"), ["r00_run1.log", *aside, "r00_run2.log"],
+                                          [True, False, True, False])
+        self.assertEqual([x.get("madeAgainFor") for x in runs], [None, login, build, None])
+        self.assertEqual([x["sshConnections"]["accepted"] for x in runs], [0, 1, 0, 0])
+        self.assertEqual(["repeated" in x for x in runs], [False, False, False, True])
+        self.assert_repeated(runs[-1], (aside[0], login), (aside[1], build))
 
     def test_a_run_that_built_the_caches_comes_back_when_the_time_is_over(self):
         """The row keeps its other launch; the one that built the caches is in no number."""
@@ -217,8 +260,14 @@ Get-OthersWords @{{ line = 0.5; beforeCores = 0.4; afterCores = 0.1 }} @{{ cores
         self.until(self.running("r00_run2 is back, with the caches it built"))
         self.assertEqual(job.wait(timeout=240 * week.SLOW), 0, self.said())
         self.assertRegex(self.ledger()[-1]["reason"], "^3 of 3 rows, 1 disturbed run made again")
-        runs = [r["conditions"] for r in self.of("litert-lm-gpu")]
-        self.assertEqual([(x["launchFirstEver"], len(x.get("repeated") or [])) for x in runs], [(True, 0), (True, 1)])
+        aside = "disturbed/r00_run2-1.log"
+        login = "1 SSH connection inside it"
+        runs = self.assert_litert_launches(self.of("litert-lm-gpu"), ["r00_run1.log", aside, "r00_run2.log"],
+                                          [True, False, True])
+        self.assertEqual([x.get("madeAgainFor") for x in runs], [None, login, None])
+        self.assertEqual([x["sshConnections"]["accepted"] for x in runs], [0, 1, 0])
+        self.assertEqual(["repeated" in x for x in runs], [False, False, True])
+        self.assert_repeated(runs[-1], (aside, login))
 
     def test_which_run_comes_back(self):
         """The last one that only other programs worked beside; else the last one that only built the caches; else none."""

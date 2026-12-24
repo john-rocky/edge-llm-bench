@@ -60,7 +60,7 @@ import windows_package  # noqa: E402
 LITERT_EXE = "litert_lm_advanced_main_windows.exe"
 HARNESS = "scripts/run_windows_matrix.py"
 HARNESS_STAMP = "2026-10-windows-cli-v1"
-# the weekly lists (run_job.ps1 -Undisturbed): a run that something else disturbed is made again, and does not count
+# the weekly lists (run_job.ps1 -Undisturbed) record successful attempts and why a run was made again
 WEEK_STAMP = "2026-12-windows-undisturbed-v1"
 RSS_BASIS = "PeakWorkingSet64 of the engine process, read every 0.5 s while it runs"
 NAMESPACE = uuid.UUID("5d3f8a2e-1c47-4b8e-9a51-7e2c0f6b9d14")
@@ -1208,7 +1208,11 @@ def made_of(logs: pathlib.Path, name: str, phase: str | None = None) -> list:
     one, "meta", "console"} each; meta is {} for one that the host did not run."""
     def launch(name, again=""):
         log_file = logs / f"{name}.log"
-        return {"phase": phase, "name": name, "again": again, "meta": read_json(logs / f"{name}.json"),
+        meta = read_json(logs / f"{name}.json")
+        if again:
+            # Only the last launch carries the list of attempts.
+            meta.pop("repeated", None)
+        return {"phase": phase, "name": name, "again": again, "meta": meta,
                 "console": log_file.read_text(errors="replace") if log_file.is_file() else ""}
     last = launch(name)
     before = [launch(x["log"].removesuffix(".log"), x.get("why") or "reason not recorded") for x in last["meta"].get("repeated") or [] if x.get("log")]

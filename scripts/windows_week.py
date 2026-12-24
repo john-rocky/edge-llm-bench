@@ -11,8 +11,8 @@ scripts/dashboard_job.py calls firing() for a device of platform windows: by its
 4. sends one folder to the PC and starts windows/run_week.ps1 there, which decides by itself whether the PC is free and
    quiet, measures the lists, repeats a disturbed run and leaves no mark behind;
 5. waits through one SSH session, fetches the folder once and gives the hold back;
-6. writes the records of each row whose runs are all there and undisturbed, and SESSION.json, which names the other rows
-   with the reason (gate_deferred: the week stays open for them), then the ledger line, then the post step.
+6. writes the records of each complete row, including successful earlier attempts, and SESSION.json, which names the other
+   rows with the reason (gate_deferred: the week stays open for them), then the ledger line, then the post step.
 
 On the evening before a slot (files_at of schedule.json, `--evening-send`) only the files are looked at: evening(). On the
 evening before a release morning the PC is not asked: the morning's hours are booked when a release waits for them.

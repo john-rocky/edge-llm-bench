@@ -96,7 +96,7 @@ class Week(unittest.TestCase):
                        shell=True, cwd=self.repo, check=True)
 
     def harness(self):
-        for name in ("scripts", "windows", "matrices", "ops", "models", "schema", "android", "prompts"):
+        for name in ("scripts", "windows", "matrices", "ops", "models", "schema", "android", "prompts", "methodology"):
             if (ROOT / name).exists():
                 shutil.copytree(ROOT / name, self.repo / name, symlinks=True, ignore=shutil.ignore_patterns("__pycache__", "local-paths.json"))
         self.top_files(ROOT)
@@ -258,6 +258,37 @@ class Week(unittest.TestCase):
         for path in sorted((self.repo / "results" / "raw").glob("*/*.jsonl")):
             out[(path.parent.name, path.name)] = [json.loads(ln) for ln in path.read_text(encoding="utf-8").splitlines()]
         return out
+
+    def assert_launch_logs(self, launches, names, campaign=None):
+        campaign = campaign or self.ledger()[-1]["campaign"]
+        raw = self.repo / "results" / "raw" / campaign
+        self.assertEqual([path.split("/", 2)[2] for path, _ in launches], names)
+        starts = []
+        for path, timestamp in launches:
+            log = raw / path
+            self.assertGreater(log.stat().st_size, 0)
+            meta = native.rwm.read_json(log.with_suffix(".json"))
+            self.assertEqual(timestamp, native.rwm.utc_timestamp(meta["start"]))
+            self.assertEqual((meta["exitCode"], meta["timedOut"]), (0, False))
+            starts.append(native.rwm.epoch_seconds(meta["start"]))
+        self.assertTrue(all(a < b for a, b in zip(starts, starts[1:])), names)
+
+    def assert_litert_launches(self, records, names, first_ever, campaign=None):
+        self.assert_launch_logs([(r["provenance"]["rawLog"], r["timestamp"]) for r in records], names, campaign)
+        self.assertEqual(len({r["id"] for r in records}), len(records))
+        self.assertEqual(len({r["conditions"]["launchID"] for r in records}), len(records))
+        self.assertEqual([r["conditions"]["launchFirstEver"] for r in records], first_ever)
+        self.assertEqual([r["metrics"]["firstEver"] for r in records], first_ever)
+        for r in records:
+            self.assertFalse(r["conditions"].get("protocolFlags"))
+            self.assertGreater(r["metrics"]["promptTokensPerSecond"], 0)
+            self.assertGreater(r["metrics"]["decodeTokensPerSecond"], 0)
+        return [r["conditions"] for r in records]
+
+    def assert_repeated(self, last, *attempts):
+        self.assertNotIn("madeAgainFor", last)
+        self.assertEqual([(x["log"], x["why"], x["exitCode"]) for x in last["repeated"]],
+                         [(name, why, 0) for name, why in attempts])
 
     def sessions(self):
         return {p.parent.name: json.loads(p.read_text(encoding="utf-8")) for p in sorted((self.repo / "results" / "raw").glob("*/SESSION.json"))}
@@ -684,13 +715,34 @@ try { "b:$(Invoke-Undisturbed @{ id = 'r00' } 0 1 60)" } catch { "b threw:$_" }
         self.assertEqual(job.wait(timeout=240 * SLOW), 0, self.said())
         self.no_trace()
         self.assertEqual([r["reason"] for r in self.ledger()], ["2 of 2 rows, 2 disturbed runs made again", "6 of 6 rows"], self.said())
-        chat = {k[1].split("_")[0]: v for k, v in self.records().items() if "-chat-" in k[0]}
-        self.assertEqual([len(r["conditions"].get("repeated", [])) for r in chat["litert-lm-cpu"]], [0, 1])
-        again = chat["litert-lm-cpu"][1]["conditions"]["repeated"][0]
-        self.assertEqual(again["why"], "1 SSH connection inside it")
-        self.assertEqual(chat["litert-lm-cpu"][1]["conditions"]["sshConnections"]["accepted"], 0)
-        raw = self.repo / "results" / "raw" / self.ledger()[0]["campaign"] / "host-logs"
-        self.assertTrue(list(raw.glob(f"*/{again['log']}")))
+        campaign = self.ledger()[0]["campaign"]
+        chat = {k[1].split("_")[0]: v for k, v in self.records().items() if k[0] == campaign}
+        aside = "disturbed/r00_run2-1.log"
+        login = "1 SSH connection inside it"
+        runs = self.assert_litert_launches(chat["litert-lm-cpu"], ["r00_run1.log", aside, "r00_run2.log"],
+                                          [True, False, False], campaign)
+        self.assertEqual([x.get("madeAgainFor") for x in runs], [None, login, None])
+        self.assertEqual([x["sshConnections"]["accepted"] for x in runs], [0, 1, 0])
+        self.assertEqual(["repeated" in x for x in runs], [False, False, True])
+        self.assert_repeated(runs[-1], (aside, login))
+
+        llama = chat["llama.cpp"]
+        self.assertEqual(len({r["id"] for r in llama}), 3)
+        self.assertEqual([r["conditions"]["launchFirstEver"] for r in llama], [False] * 3)
+        launches = [r["conditions"]["launches"] for r in llama]
+        self.assertEqual([[x["phase"] for x in pair] for pair in launches], [["prefill", "decode"]] * 2 + [["prefill"]])
+        prompt = [pair[0] for pair in launches]
+        reply = [pair[1] for pair in launches[:2]]
+        aside = "disturbed/r01-1-prefill_run1-1.log"
+        indexer = "Windows' search indexer beside it"
+        self.assert_launch_logs([(x["rawLog"], x["startedAt"]) for x in prompt],
+                                [aside, "r01-1-prefill_run1.log", "r01-2-prefill_run1.log"], campaign)
+        self.assert_launch_logs([(x["rawLog"], x["startedAt"]) for x in reply],
+                                ["r01-1-decode_run1.log", "r01-2-decode_run1.log"], campaign)
+        self.assertEqual([x.get("madeAgainFor") for x in prompt + reply], [indexer, None, None, None, None])
+        self.assertEqual(["repeated" in x for x in prompt + reply], [False, True, False, False, False])
+        self.assert_repeated(prompt[1], (aside, indexer))
+        self.assertIsNone(llama[-1]["metrics"].get("decodeTokensPerSecond"))
 
     def test_a_file_on_its_way_to_a_phone_disturbs(self):
         """It passes through adb.exe and the network with no connection to the PC: the run is made again once it is through."""
@@ -709,9 +761,20 @@ try { "b:$(Invoke-Undisturbed @{ id = 'r00' } 0 1 60)" } catch { "b threw:$_" }
         self.as_they_come()
         self.assertEqual(job.wait(timeout=240 * SLOW), 0, self.said())
         self.assertEqual(self.ledger()[-1]["reason"], "6 of 6 rows, 2 disturbed runs made again")
-        first = next(v for k, v in self.records().items() if any(r["conditions"].get("repeated") for r in v))
-        self.assertEqual([len(r["conditions"]["repeated"]) for r in first], [1, 1])
-        self.assertEqual([r["conditions"]["otherWork"] for r in first], [{"adbCpuSeconds": 0, "networkMB": 0}] * 2)
+        cpu = next(v for (_, name), v in self.records().items() if name.startswith("litert-lm-cpu_"))
+        adb, network = "disturbed/r00_run1-1.log", "disturbed/r00_run2-1.log"
+        runs = self.assert_litert_launches(cpu, [adb, "r00_run1.log", network, "r00_run2.log"],
+                                          [True, False, False, False])
+        self.assertEqual(["repeated" in x for x in runs], [False, True, False, True])
+        self.assertEqual([x["sshConnections"]["accepted"] for x in runs], [0] * 4)
+        for earlier, last, log, field in ((runs[0], runs[1], adb, "adbCpuSeconds"), (runs[2], runs[3], network, "networkMB")):
+            work = earlier["otherWork"][field]
+            self.assertGreater(work, 0)
+            reason = (f"adb.exe at work ({work:g} s of a processor) inside it" if field == "adbCpuSeconds"
+                      else f"the network busy ({work:g} MB) inside it")
+            self.assertEqual(earlier["madeAgainFor"], reason)
+            self.assert_repeated(last, (log, reason))
+            self.assertEqual(last["otherWork"], {"adbCpuSeconds": 0, "networkMB": 0})
 
     def test_a_record_names_the_engines_and_windows_own_programs_only(self):
         words = f"""$ast = [Management.Automation.Language.Parser]::ParseFile('{ROOT / "windows" / "run_job.ps1"}', [ref]$null, [ref]$null)
@@ -744,15 +807,32 @@ Get-GpuEngineUsers"""
         (self.scene / "working").unlink()
         self.as_they_come()
         self.assertEqual(job.wait(timeout=240 * SLOW), 0, self.said())
-        self.assertRegex(self.ledger()[-1]["reason"], "^6 of 6 rows, [12] disturbed runs? made again$")
-        kept = [r["conditions"]["othersInside"]["cores"] for v in self.records().values() for r in v if r["conditions"].get("othersInside")]
+        reason = self.ledger()[-1]["reason"]
+        self.assertRegex(reason, "^6 of 6 rows, [12] disturbed runs? made again$")
+        count = int(reason.split()[4])
+        records = self.records()
+        cpu = next(v for (_, name), v in records.items() if name.startswith("litert-lm-cpu_"))
+        aside = [f"disturbed/r00_run1-{n}.log" for n in range(1, count + 1)]
+        runs = self.assert_litert_launches(cpu, aside + ["r00_run1.log", "r00_run2.log"], [True] + [False] * (count + 1))
+        attempts = []
+        for log, x in zip(aside, runs[:count]):
+            self.assertNotIn("repeated", x)
+            cores = x["othersInside"]["cores"]
+            self.assertGreaterEqual(cores, 4)
+            why = f"other programs used {str(cores).removesuffix('.0')} cores inside it"
+            self.assertEqual(x["madeAgainFor"], why)
+            attempts.append((log, why))
+        self.assert_repeated(runs[-2], *attempts)
+        self.assertFalse({"madeAgainFor", "repeated"} & runs[-1].keys())
+        kept = [c["othersInside"]["cores"] for v in records.values() for r in v if (c := r["conditions"]).get("othersInside")
+                and "madeAgainFor" not in c]
         self.assertTrue(len(kept) >= 6 and max(kept) < 4, kept)
         self.assertIn("program-a", (self.pc / "bench" / "others-at-work.log").read_text(encoding="utf-8"))
         public = [p for p in (self.repo / "results" / "raw").rglob("*") if p.is_file() and b"program-a" in p.read_bytes()]
         self.assertEqual(public, [], "whose program it was stays on the PC")
 
     def test_a_run_that_lost_its_memory_is_made_again(self):
-        """Another program takes the memory in the middle of a run: the run does not count, and none starts until it is back."""
+        """Another program takes memory during a run. The record says so and the retry waits for memory."""
         read = lambda: (self.pc / "free-gib.read").read_text(encoding="utf-8")
         self.one_by_one()
         job = self.start(KEY, "--cells", "matrices/b.cells", "--suffix", "memory")
@@ -772,9 +852,15 @@ Get-GpuEngineUsers"""
         self.as_they_come()
         self.assertEqual(job.wait(timeout=240 * SLOW), 0, self.said())
         self.assertEqual(self.ledger()[-1]["reason"], "6 of 6 rows, 1 disturbed run made again")
-        first = next(v for v in self.records().values() if any(r["conditions"].get("repeated") for r in v))
-        memory = [r["conditions"]["freeMemoryGiB"] for r in first]
-        self.assertEqual([(m["start"], m["lowest"]) for m in memory], [(13, 13), (13, 5)])
+        cpu = next(v for (_, name), v in self.records().items() if name.startswith("litert-lm-cpu_"))
+        aside = "disturbed/r00_run1-1.log"
+        runs = self.assert_litert_launches(cpu, [aside, "r00_run1.log", "r00_run2.log"], [True, False, False])
+        why = "free memory down to 0.6 GiB inside it"
+        self.assertEqual([x.get("madeAgainFor") for x in runs], [why, None, None])
+        self.assertEqual(["repeated" in x for x in runs], [False, True, False])
+        self.assert_repeated(runs[1], (aside, why))
+        memory = [x["freeMemoryGiB"] for x in runs]
+        self.assertEqual([(m["start"], m["lowest"]) for m in memory], [(24, 0.6), (13, 13), (13, 5)])
         self.assertGreater(min(m["reads"] for m in memory), 0)
 
     def test_the_slot_begins_after_the_phones(self):
