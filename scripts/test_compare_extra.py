@@ -830,10 +830,10 @@ sys.exit("--runtime" in sys.argv and "core-ai" in sys.argv and "--runs" in sys.a
         (directory / f"{slug}_start{start}.jsonl").write_text("".join(json.dumps(r) + "\n" for r in records))
         return records
 
-    def capture(self, fail=(), runtimes=("executorch", "core-ai")):
+    def capture(self, *extra, fail=(), runtimes=("executorch", "core-ai")):
         """The run with stand-in records -> (exit code, its folder, error)."""
         self.listed(*runtimes)
-        env, args = self.queued_capture()
+        env, args = self.queued_capture(*extra)
         directory = self.private_record_dir()
         manifest = json.loads((directory / "compare.json").read_text())
         catalog = json.loads(Path(env["BENCH_EXTRA_CATALOG"]).read_text())
@@ -910,6 +910,22 @@ sys.exit("--runtime" in sys.argv and "core-ai" in sys.argv and "--runs" in sys.a
         self.assertRegex(output, r"LiteRT-LM / executorch-xnnpack .*decode 4\.00x.*\n  no order: too few starts")
         self.assertRegex(output, r"LiteRT-LM / core-ai .*decode 1\.25x.*\n  no order: too few starts")
         self.assertNotRegex(output, r"(?:ExecuTorch|Core AI|LiteRT-LM|llama\.cpp) is faster|times as fast as")
+
+    def test_an_older_folder_counts_runs_without_asking_for_more_starts(self):
+        rc, directory, error = self.capture("--quick")
+        self.assertEqual(rc, 0, error)
+        path = directory / "compare.json"
+        manifest = json.loads(path.read_text())
+        del manifest["starts"]
+        path.write_text(json.dumps(manifest))
+        for source in directory.glob("*_start1.jsonl"):
+            source.rename(source.with_name(source.name.replace("_start1", "")))
+        rc, output, error = self.cli("--report", str(directory))
+        self.assertEqual((rc, error), (0, ""), output)
+        self.assertIn("| executorch-xnnpack | 100.00 | 10.00 | 3 | 0.00 | 0 fail / 4 checked |", output)
+        self.assertIn("| core-ai | 320.00 | 32.00 | 3 | 0.00 | 0 fail / 4 checked |", output)
+        self.assertIn("no order: too few starts", output)
+        self.assertNotIn("is faster", output)
 
     def test_report_of_own_files(self):
         """Who is faster hangs on the bits, the size and the name of a file, and no list has those of a file named with --file. The Mac's

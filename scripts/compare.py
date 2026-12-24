@@ -810,6 +810,8 @@ class AppleStarts:
         self.rounds = manifest.get("starts", 1)
         self.failed = bool(failures)
         self.missing, self.sides, self.rows = [], {}, {}
+        if self.legacy:  # Older folders count runs and have no numbered starts to check.
+            return
         files = {run_mac_matrix.identity_of(f): f for f in manifest["files"] if "model_id" in f}
         times = set()
         for cell in requested_cells(manifest):
@@ -872,9 +874,9 @@ class AppleStarts:
         return arm
 
     def problem(self, one, other):
-        a, b = self.sides[one], self.sides[other]
         if self.rounds == 1:
             return "too few starts"
+        a, b = self.sides[one], self.sides[other]
         if self.missing or self.failed:
             return "a start did not count"
         if no_winner.heavy(a.file) or no_winner.heavy(b.file):
@@ -886,7 +888,7 @@ class AppleStarts:
 
     def whole(self, task):
         cells = [cell for cell in self.sides if cell[2] == task]
-        return all(not self.problem(a, b) for a, b in itertools.combinations(cells, 2))
+        return self.rounds > 1 and all(not self.problem(a, b) for a, b in itertools.combinations(cells, 2))
 
     def explain(self):
         if self.rounds == 1:
