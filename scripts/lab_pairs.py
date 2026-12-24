@@ -2,7 +2,7 @@
 called faster", no. 2). One rule for every program that needs it: for two runtimes (render_leaderboard.order) and for two
 versions of one runtime (changed.py).
 
-A phone of a device lab holds its CPU clocks down, by another amount at every start, and two such phones have differed by up to
+A phone of a device lab slows its processor down while it runs, not by the same amount every time, and two such phones have differed by up to
 1.6 times. So the two sides run in turn inside one job on one phone, one launch of each side in a round. The two launches of a
 round are a pair, and a launch is held against the other one of its pair and nothing else.
 
@@ -32,6 +32,7 @@ from typing import NamedTuple, Optional
 MIN_PAIRS = 3
 START_WITHIN = 2.0   # points: percent of a group's own maximum clock
 APART = 5.0          # percent
+TOO_FEW = "too few pairs"
 LEAST_MS = 10.0      # a time to the first token
 
 
@@ -103,8 +104,9 @@ def verdict(launches, time=False):
     def says(why, decided=True, faster=None):
         return Verdict(faster, decided, middle, len(pairs), len(rounds), left_out, why)
 
-    if len(pairs) < MIN_PAIRS:
-        return says(f"not decided yet: {len(pairs)} of {len(rounds)} pairs of launches count, and it takes {MIN_PAIRS}", decided=False)
+    if len(pairs) < MIN_PAIRS:      # no word on how the pairs lie: that takes enough of them
+        out = f"{len(left_out)} {'was' if len(left_out) == 1 else 'were'} taken out, " if left_out else ""
+        return says(f"not decided yet ({TOO_FEW}): {len(pairs)} of {len(rounds)} pairs of launches count, {out}and it takes {MIN_PAIRS}", decided=False)
     if ahead is None:
         return says("the pairs of launches do not all point the same way")
     if max(middle, 1 / middle) <= 1 + APART / 100:

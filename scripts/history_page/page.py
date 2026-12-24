@@ -24,8 +24,8 @@ import steps
 from names import COLOURS, OTHER_COLOUR, device_name, runtime_of, shown_model, version_key, version_name
 from news import CALLED, FIRST_ANSWERS
 from regression_rule import SPREAD_FLAG
-from words import (ANSWERS, METRIC, SHORT_RULE, change_words, day, days, few_runs, how_measured, listing, lower, not_decided_yet, number, recovered,
-                   pass_words, plural, processor_of, rule_sentences, sentence, speed_name, task_name, task_words,
+from words import (ANSWERS, METRIC, SHORT_RULE, change_words, day, days, few_runs, how_measured, listing, lower, number, recovered,
+                   pass_words, plural, processor_of, rule_sentences, sentence, size_of, speed_name, standing_words, task_name, task_words,
                    why_no_order, with_version, cut_name, who)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -287,7 +287,7 @@ def top(data):
                                 (data["changes"]["back"], "no longer what an earlier run said", ("is", "are"))):
         if count := digest.numbers(items):
             more += f' <a href="#changed">{plural(count, "number")} {verbs[count > 1]} {words}</a>.'
-    sure = f'<a href="#changed"><b>{plural(sure, "number")} worse, confirmed on a second night</b></a>' if sure else ""
+    sure = f'<a href="#changed"><b>{plural(sure, "number")} worse, confirmed by a second session</b></a>' if sure else ""
     if own:
         down, up = (digest.numbers([c for c in own if (c["pct"] < 0) is side]) for side in (True, False))
         more += f' <a href="#changed">Your own build against the release beside it</a>: {plural(down, "number")} worse, {up} better.'
@@ -331,13 +331,13 @@ def top(data):
 # how a row of the board is drawn: how sure it is, under its percentage, and in the key
 BOARD_KINDS = {"called": ("", "a change: both versions side by side, or the same version again"),
                "between": ("on another day", "a change from an earlier day: the day may be the reason"),
-               "open": ("not decided yet", "not decided yet: it waits for a second night")}
+               "open": ("not decided yet", "not decided yet: it waits for a second session")}
 
 
 def board(data):
     """What got slower and faster, before anything else: a row a number with the two values as bars, their days, the device
-    and by how much. Drawn are the changes that count, the falls an earlier run said that still stand, and the falls that
-    wait for a second night; the rest is counted. With a subject the board is the subject's own: another runtime's fall there reads as bad news for it. Speeds only, no memory."""
+    and by how much. Drawn are the changes that count, the falls an earlier run said that still stand, and what
+    is told now and waits for a second session; the rest is counted. With a subject the board is the subject's own: another runtime's fall there reads as bad news for it. Speeds only, no memory."""
     found, subject = data["changes"], data["subject"]
     def of_subject(changes):
         return [c for c in changes if c["metric"] in S.SPEEDS and (not subject or c["line"]["family"] == subject)]
@@ -647,7 +647,7 @@ def changed(data):
     out.append(f"<p>{esc(SHORT_RULE)}</p><details><summary>The exact rule</summary><ul>{rules}</ul></details>")
     told = digest.told(data)
     if sure := digest.confirmed(data):
-        out.append(change_block(data, f"Confirmed on a second night: {digest.numbers(sure)}", sure))
+        out.append(change_block(data, f"Confirmed by a second session: {digest.numbers(sure)}", sure))
     others = []
     if found["files"]:
         others.append(change_block(data, f"The model file is another one than before: {digest.numbers(found['files'])}", found["files"]))
@@ -663,7 +663,7 @@ def changed(data):
                        f"{esc(listing(dict.fromkeys(row_label(c['row']) for c in items)))}.</li>" for what, why, items in digest.unlike_groups(data, found["unlike"]))
         out.append(f"<h3>Not comparable with the version before: {len(found['unlike'])}</h3><ul>{said}</ul>")
     if told:
-        out.append(change_block(data, f"Not decided yet, a second night is missing: {digest.numbers(told)}", told))
+        out.append(change_block(data, f"Not decided yet, a second session is missing: {digest.numbers(told)}", told))
     if found["back"]:
         out.append(change_block(data, f"An earlier run said it, and the last one does not show it any more: {digest.numbers(found['back'])}", found["back"]))
     headings = {(True, True): "Slower, or more memory", (True, False): "Faster, or less memory",
@@ -699,9 +699,14 @@ def changed(data):
     if found["few"]:
         out.append(f"<details><summary>Cannot tell: {digest.numbers(found['few'])}. Too few runs to say that a number changed, or that it did not</summary>"
                    + change_table(data, found["few"]) + "</details>")
-    for past, words in ((False, "Still worse, as an earlier run said, with no newer version measured"),
-                        (True, "Worse when both versions last ran side by side, which this run did not measure")):
-        if still := [c for c in found["still"] if not c["tell"] and c["past"] is past]:
+
+    def why_past(c):
+        return "" if not c["past"] else "cut" if c["cut"] else "pair" if c["beside"] else "day"
+    for why, words in (("", "Still worse, as an earlier run said, with no newer version measured"),
+                       ("pair", "Worse when both versions last ran side by side, which this run did not measure"),
+                       ("day", "Lower, or more memory, than the version before on an earlier day; a session with both versions decides it"),
+                       ("cut", "Worse before the way of measuring changed; numbers of the new way alone cannot answer it")):
+        if still := [c for c in found["still"] if not c["tell"] and why_past(c) == why]:
             out.append(f"<details><summary>{words}: {digest.numbers(still)}</summary>{change_table(data, still)}</details>")
     out.append("</section>")
     return "\n".join(out)
@@ -739,7 +744,7 @@ def change_table(data, items):
         unit = METRIC[metric][1]
         rows.append(
             f'<tr class="{"bad" if c["pct"] < 0 and called else ""}"><td>{arrow(c["pct"] < 0) if called else ""} <b>{esc(who(c))}</b> '
-            f'{esc(change_words(metric, c["prev_value"], c["value"], beside=called and (c["beside"] or c["same"]), few=bool(c.get("need"))))}'
+            f'{esc(change_words(metric, *size_of(c), beside=called and (c["beside"] or c["same"]), few=bool(c.get("need"))))}'
             f'<small>{esc(speed_name(c))}, {esc(how_measured(c))}; {esc(limit_words(data, c))}</small></td>'
             f'<td><a href="#{row["id"]}">{esc(row_label(row))}</a><small>{esc(where_words(data, row))}</small></td>'
             f'<td>{number(metric, c["prev_value"])} → <b>{number(metric, c["value"])}</b> {esc(unit)}'
@@ -755,7 +760,7 @@ def limit_words(data, c):
     if "back" in c:
         return digest.was_words(c)
     if c["tell"] and c["verdict"] == "open" and (c["beside"] or c["same"]):      # a later session decides it
-        said = not_decided_yet(c, data["next_session"])
+        said = digest.not_decided(data, c)
     else:
         said = "; ".join(c["why"]) if c["why"] or c["limit"] is None else f"a change counts from {c['limit']:.0f} %"
     return "; ".join(filter(None, (said, recovered(c))))
@@ -772,17 +777,6 @@ def gap_table(data, items):
             f'<td><small>before</small>{sides[0]}</td><td><small>now</small><b>{sides[1]}</b></td></tr>')
     return ('<div class="scroll"><table class="changes"><thead><tr><th>Distance</th><th>Model and device</th><th>Before</th><th>Now</th></tr></thead>'
             f'<tbody>{"".join(rows)}</tbody></table></div>')
-
-
-def standing_words(g):
-    """'LiteRT-LM is now ahead of llama.cpp', 'LiteRT-LM is still ahead of llama.cpp, by less', ..."""
-    before, now, one, other = g["was"], g["is"], g["one"], g["other"]
-    if now == "level":
-        return f"{one} and {other} are " + ("still" if before == "level" else "now") + " level"
-    side = "ahead of" if now == "ahead" else "behind"
-    if before != now:
-        return f"{one} is now {side} {other}"
-    return f"{one} is further {side} {other}" if g["grew"] == (now == "behind") else f"{one} is still {side} {other}, by less"
 
 
 # ---------------------------------------------------------------- one device
@@ -982,12 +976,12 @@ def step_words(step):
     """'▼ 25 % vs v1.4.0' for a version measured side by side, '▼ 12 % vs 1 Oct' for one of another day; '30 Dec: 25 % slower than v1.4.0'
     where the number beside it is newer than the last run that had both."""
     if step["past"]:
-        words = change_words(step["metric"], step["prev_value"], step["value"])
-        return esc(f"{day(step['point']['captured'], short=True)}: {words} {'as' if words.endswith('as fast') else 'than'} {version_name(step['prev_engine'])}"
+        words = change_words(step["metric"], *size_of(step), beside=step["beside"])
+        return esc(f"{day(step['point']['captured'], short=True)}: {words} {'as' if words.endswith(('as fast', 'as high')) else 'than'} {version_name(step['prev_engine']) if not step['same'] else 'on ' + day(step['prev']['captured'], short=True)}"
                    f"{', ' + ANSWERS[step['answer']] if step['answer'] else ''}")
     than = f"vs {version_name(step['prev_engine']) if step['beside'] else day(step['prev']['captured'], short=True)}"
     return (arrow(step["verdict"] == "slower") + " "
-            + esc(f"{change_words(step['metric'], step['prev_value'], step['value'], short=True)} {than}{', same version' if step['same'] else ''}"
+            + esc(f"{change_words(step['metric'], *size_of(step), short=True)} {than}{', same version' if step['same'] else ''}"
                   f"{', ' + ANSWERS[step['answer']] if step['answer'] else ''}"))
 
 
@@ -1057,7 +1051,9 @@ def legend(data, rows, notes):
                     "that can be ranked. A number with a note is not one of them.")
     past, steps = ([step for step in steps if step["past"] is side] for side in (True, False))
     if past:
-        text.append("A day and an older version under a number: both ran side by side on that day, and this number is newer.")
+        text.append("A day and an older version under a number: " + "; ".join(words for kind, words in (
+            (True, "both ran side by side on that day, and this number is newer"),
+            (False, "it was lower or higher on that day than the older version on another, and this number is newer")) if any(step["beside"] is kind for step in past)) + ".")
     if steps:
         how = [words for words, kind in (("vs a version, or a model file: the older one was measured side by side", (True, False)),
                                          ("vs a day: the older version ran on that day, so the day may be the reason", (False, False)),
@@ -1267,7 +1263,7 @@ def mark_lines(p):
 
 def change_lines(mark):
     if mark.get("verdict") in CALLED:
-        words = change_words("decode_tps", mark["prev_value"], mark["value"], beside=bool(mark.get("beside")))
+        words = change_words("decode_tps", *size_of(mark), beside=bool(mark.get("beside")))
         return [f"{words} {'as' if re.search(r'as (fast|high)$', words) else 'than'} {version_name(mark['prev_engine'])}"
                 + (f" ({ANSWERS[mark['answer']]})" if mark.get("answer") else "")]
     if mark.get("engine_changed") is False and mark.get("build_changed"):

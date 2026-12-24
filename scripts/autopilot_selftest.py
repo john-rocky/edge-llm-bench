@@ -326,7 +326,7 @@ def main():
        "the job's bench matrix line, printed, not run")
     for label in ("=== autopilot: Pixel 8a (DDP akita-35), key pixel8a-ddp [dry-run: nothing billed, nothing written]",
                   "sitting   OK — results/raw/" + camp + "-android", "post      would run scripts/dashboard_post.py",
-                  "          page ", "table     would render DASHBOARD.md", "red       regression:",
+                  "          page ", "table     would render DASHBOARD.md", "red       ",
                   "requests  retakes pending",
                   "next      the run, billed to $PROJECT: ./bench autopilot --ddp akita-35 --project "
                   "$PROJECT --bucket gs://$BUCKET"):
@@ -454,7 +454,7 @@ def main():
                       f"commit    {sha[:12]} on main (local), push: ", "summary   results/summary/device-runs.csv ",
                       f"page      skipped: no build.py in {no_page}",
                       "table     wrote DASHBOARD.md", "          this sitting's cells on it: measured 1",
-                      "red       regression: 2 series", "          1 red points, 0 of them this sitting's",
+                      "red       2 series", "          1 red points, 0 of them this sitting's",
                       "requests  retakes pending 1, bisect requests pending 1",
                       "retake 2026-10-15-pixel8a-gemma4e2b-gpu-short-chat: Pixel 8a Gemma 4 E2B GPU short-chat",
                       "scripts/engine_bisect.py is not in this checkout",

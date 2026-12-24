@@ -1539,7 +1539,7 @@ class WeekTest(unittest.TestCase):
         self.assertEqual([" than before: " in line for line in last], [False, True, False], last)
         self.assertRegex(last[1], r"run 0002: complete; 1 number is slower than before: prompt speed of LiteRT-LM v0\.22\.0 with [^;]+, CPU; ")
         self.assertRegex("\n".join(told[0]), r"Not decided yet: .*18 % lower in one session")
-        self.assertRegex("\n".join(told[1]), r"LiteRT-LM v0\.22\.0 is 18 % slower .*than v0\.21\.0.*on 2 nights")
+        self.assertRegex("\n".join(told[1]), r"LiteRT-LM v0\.22\.0 is 18 % slower .*than v0\.21\.0.*in 2 sessions at least 12 hours apart")
         self.assertEqual((told[2], self.session("m1q-36")["engines"]["litert-lm"]), ([], ["v0.22.0"]))
 
     def test_a_week_whose_pair_does_not_count(self):
@@ -1563,7 +1563,7 @@ class WeekTest(unittest.TestCase):
         both = ["v0.21.0", "v0.22.0"]
         self.assertEqual(seen, [(both, 0), (both, 1), (both, 0), (["v0.22.0"], 0)])
         self.assertNotRegex("\n".join(told[1]), "slower|on 2 nights")
-        self.assertRegex("\n".join(told[2]), r"LiteRT-LM v0\.22\.0 is 18 % slower .*than v0\.21\.0.*on 2 nights")
+        self.assertRegex("\n".join(told[2]), r"LiteRT-LM v0\.22\.0 is 18 % slower .*than v0\.21\.0.*in 2 sessions at least 12 hours apart")
 
     def test_how_long_the_pinned_build_runs_beside_a_newer_one(self):
         """Until two of its nights count: four at most. A row with fewer starts than a pair needs cannot wait for one that counts. An iPhone
@@ -1803,8 +1803,8 @@ class WeekTest(unittest.TestCase):
             self.assertIn("the other file of a newer release", said[0])
 
     def test_a_fall_that_waits_for_a_second_night_names_the_next_run(self):
-        """The new release is slower in every run, and one night does not decide on a phone without history. Told or not, the
-        short text and changes.json say it with the day of the next weekly run."""
+        """The new release is slower in every pair of launches, and one night calls nothing. The short text and changes.json say it with
+        the day of the next weekly run."""
         self.fake.litert("v0.22.0", 330.0, 33.5, pinned=False)
         self.fake.litert("v0.22.0-pregpu", 2501.25, 85.75, pinned=False)
         self.index(litert=["v0.21.0", "v0.22.0"])
@@ -1817,7 +1817,7 @@ class WeekTest(unittest.TestCase):
         self.assertEqual(found["next_session"], time.strftime("%Y-%m-%d", time.gmtime(began + 7 * DAY)))
         self.assertNotIn("not decided", text.lower(), "the log may be public")
         (fall,) = [c for c in found["open"] if c["tell"]]
-        said = f"ot decided yet: 18 % lower in one session; the next session is {int(found['next_session'][8:])} "
+        said = f"ot decided yet: 18 % lower in one session (4 of 4 pairs the same way); the next session is {int(found['next_session'][8:])} "
         self.assertEqual((found["tell"], found["changed"], fall["metric"]), (True, False, "prefill_tps"))
         self.assertIn(said, fall["said"])
         for name in ("digest.txt", "index.html"):
@@ -1932,7 +1932,7 @@ class WeekTest(unittest.TestCase):
         self.fake.litert("v0.22.0-pregpu", 2501.25, 85.75, pinned=False)
         self.index(litert=["v0.21.0", "v0.22.0"])
         self.write_list([LITERT.format(CPU, "tiny").replace("runs=1", "runs=4") + " turns=cpu"])
-        once = "Not decided yet: 70 % lower in one session; "
+        once = "Not decided yet: 70 % lower in one session (4 of 4 pairs the same way); "
         for name, course in (("holds", ((120.0, once, True), (120.0, "Slower: LiteRT-LM v0.22.0 is 70 % slower ", True), (120.0, "", False),
                                         (402.0, "", False))),     # without the older release nobody can say that it is over
                              ("gone", ((120.0, once, True), (402.0, "Not confirmed: the 70 % fall of ", False), (402.0, "", False))),
@@ -2299,7 +2299,7 @@ class WeekTest(unittest.TestCase):
         self.write_list([LITERT.format(CPU, "tiny").replace("runs=1", "runs=4") + " turns=cpu"])
         self.week()
         self.assertEqual(self.session("m1q-36")["changed"], [])
-        self.assertRegex(self.told(), r"Not decided yet: 18 % lower in one session; the next session is \d+ \w+ \d{4}\. LiteRT-LM prompt speed with ")
+        self.assertRegex(self.told(), r"Not decided yet: 18 % lower in one session \(4 of 4 pairs the same way\); the next session is \d+ \w+ \d{4}\. LiteRT-LM prompt speed with ")
         self.assertIn("nothing due", self.week())
         self.assertEqual(self.told(), "")
 
@@ -2351,7 +2351,7 @@ class WeekTest(unittest.TestCase):
                                                   "sha256": hashlib.sha256(packed.getvalue()).hexdigest()}])
         self.write_list([LITERT.format(CPU, "tiny").replace("runs=1", "runs=4") + " turns=cpu"])
         self.week()
-        self.assertRegex(self.told(), r"Not decided yet: 90 % lower in one session; .* LiteRT-LM \(own build tenth\) ")
+        self.assertRegex(self.told(), r"Not decided yet: 90 % lower in one session \(4 of 4 pairs the same way\); .* LiteRT-LM \(own build tenth\) ")
         self.fake.ahead += 7 * DAY
         self.week()
         self.assertRegex(self.told(), r"Slower: LiteRT-LM \(own build tenth\) is 90 % slower in ")

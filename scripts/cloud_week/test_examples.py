@@ -27,7 +27,8 @@ ROOT = Path(__file__).resolve().parents[2]
 EXAMPLES, WORKFLOW = ROOT / "docs/examples", ROOT / ".github/workflows/cloud-week.yml"
 CLOUD = {"BENCH_CLOUD_PROJECT": "made-up-project", "BENCH_CLOUD_BUCKET": "made-up-bucket"}
 # the S26 runs llama.cpp's file for Snapdragon phones on its CPU too (android/phone-settings.json)
-FIRST_NIGHT = r"Not decided yet: 5\.1 times as high in one session; .* llama\.cpp prompt speed .* 161 with b13368-snapdragon, 822 .* with b14000-snapdragon"
+FIRST_NIGHT = (r"Not decided yet: 5\.1 times as high in one session \(4 of 4 pairs the same way\); .* llama\.cpp prompt speed .* "
+               r"161 with b13368-snapdragon, 822 .* with b14000-snapdragon")
 TEXT = "Slower: \"made up\" is 38 % slower.\nÜber 2 nights\n"
 
 

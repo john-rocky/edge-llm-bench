@@ -1531,21 +1531,23 @@ def moved_cases(tmp, raw):
             ("hot, then cool and faster", "ios", hot, cool, False), ("cool, then hot and slower", "ios", cool, hot, True),
             ("cool both times, faster", "ios", slow, cool, True), ("hot, then cool and slower still", "ios", hot, [(v / 2, a, b) for v, a, b in slow], True),
             ("hot, then cool and faster than any pass of the hot launch", "ios", hot, [(v * 2, a, b) for v, a, b in cool], True),
-            ("a Mac, hot, then cool and faster", "mac", hot, cool, True))):
-        def records(passes):
+            ("a Mac, hot, then cool and faster", "mac", hot, cool, True), ("a Mac, faster with another number of threads", "mac", slow, cool, None))):
+        def records(passes, threads):
             made = cell("llama.cpp", LLAMA_MODEL, LLAMA)
             for r, (speed, first, last) in zip(made, passes):
                 r["metrics"].update(decodeTokensPerSecond=speed, initialThermalState=first, finalThermalState=last)
                 r["device"] = dict(IOS_DEVICE) if end == "ios" else r["device"]
+                if held is None:        # measured in another way: neither held nor marked
+                    r.setdefault("conditions", {})["cpuThreads"] = threads
             return made
         day, name = f"2099-03-{i + 10}", f"dashboard-v1-{'iphone18pro' if end == 'ios' else 'm4max'}"
         a = (ios_anchor if end == "ios" else anchor_dir)(raw, f"{day}-{name}-anchor-{end}")
         d = campaign(raw, f"{day}-{name}-{end}")
         session(d, "payload", os.path.basename(a))
-        write_jsonl(d, "llama_cpp.jsonl", records(after))
+        write_jsonl(d, "llama_cpp.jsonl", records(after, 8))
         # the sitting before it, as the summary has it
         old = [build_summary.device_row(os.path.join(d, "a.jsonl"), dict(r, timestamp=re.sub(r"^\d{4}", "2025", r["timestamp"])), {},
-                                        campaign=f"results/raw/2025-03-01-{name}-{end}") for r in records(before)]
+                                        campaign=f"results/raw/2025-03-01-{name}-{end}") for r in records(before, 4)]
         history = os.path.join(tmp, f"moved-{i}.csv")
         with open(history, "w", newline="") as fh:
             table = csv.DictWriter(fh, list(old[0]))
@@ -1554,8 +1556,8 @@ def moved_cases(tmp, raw):
         rc, res, out = run([a, d], history=history)
         r = res[os.path.basename(d)]
         marks = [m["detail"] for m in r["marks"] if m["rule"] == "cell-moved"]
-        ok(("cell-moved" in rules(r)) == held and bool(marks) != held and all("where the phone was hot" in m for m in marks),
-           f"{what}: {'held' if held else 'marked'} ({sorted(rules(r))}; {marks})")
+        ok(("cell-moved" in rules(r)) == bool(held) and bool(marks) == (held is False) and all("where the phone was hot" in m for m in marks),
+           f"{what}: {'held' if held else 'marked' if held is False else 'passed'} ({sorted(rules(r))}; {marks})")
         if marks:
             said = subprocess.run([sys.executable, CHECK, d, "--history", history, "--user", "testuser", "--allow-list", os.devnull],
                                   capture_output=True, text=True).stdout

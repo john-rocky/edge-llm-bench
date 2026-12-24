@@ -16,6 +16,7 @@ SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROOT = os.path.dirname(SCRIPTS)
 sys.path.insert(0, SCRIPTS)
 import build_summary  # noqa: E402
+import lab_pairs  # noqa: E402
 import measured_files  # noqa: E402
 import run_flags  # noqa: E402
 from render_dashboard import arm_of, load_admission, withdrawn_words  # noqa: E402
@@ -141,7 +142,14 @@ def _details(folder, path, record, key):
             "_gpu_steady_mb": (conditions.get("gpuMemory") or {}).get("steadyMB"),
             "_revision": str(record.get("modelRevision") or model.get("hfRevision") or ""),
             "_unit": str(device.get("serialSha256") or "")[:8],
+            "_launch": _launch(record, conditions.get("ddp")),
             "_input_file": str(model.get("file") or model.get("primaryFile") or "")}
+
+
+def _launch(record, job):
+    """What lab_pairs.py reads of a launch in a job of a device-lab phone; None for every other run."""
+    named = isinstance(job, dict) and all(job.get(k) for k in ("sessionId", "jobId", "runIndex"))
+    return lab_pairs.launch(record, None, None) if named else None
 
 
 def _program(row):

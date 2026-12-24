@@ -2136,6 +2136,20 @@ def structural_exclusions():
     return out
 
 
+def run_values(rows, regime):
+    """{decode_tps, prefill_tps, mem_peak_mb: [the number of every run that counts]} behind arm_row's medians for these rows, the
+    speeds of `regime`. arm_row is given each run alone, of a launch of several passes the row that stands for it (launch_rows), so no
+    second selection is written here."""
+    out = {"decode_tps": [], "prefill_tps": [], "mem_peak_mb": []}
+    for r in launch_rows(rows):
+        a = arm_row([r])
+        if r["cold_run"] == ("False" if regime == "warm" else "True"):
+            out["decode_tps"].append(a["warm" if regime == "warm" else "cold_median"])
+            out["prefill_tps"].append(a["prefill"])
+        out["mem_peak_mb"].append(a["mem_peak"])
+    return {metric: [v for v in values if v] for metric, values in out.items()}
+
+
 def beside_label(r, plat, beside):
     """The line a record goes to: "<runtime> <tag>" when a beside= cell claims its release on the record's device,
     else its runtime. beside = (claims, device keys) from beside_tags()."""

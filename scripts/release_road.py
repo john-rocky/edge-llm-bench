@@ -2242,7 +2242,8 @@ class Road:
 
     @staticmethod
     def side(rows):
-        """{metric: dict(median, low, high, n) or None} of one version's runs in one session, as the page takes them."""
+        """{metric: dict(median, low, high, n) or None} of one version's runs in one session, as the page takes them, and the length of
+        its prompt in tokens."""
         import render_leaderboard as lb
         whole, out = lb.arm_row(rows), {}
         regime = lb.headline_regime(rows[0]["platform"], rows[0]["task"], whole)
@@ -2254,12 +2255,15 @@ class Road:
                                        ("decode", decode, whole["warm" if regime == "warm" else "cold_median"])):
             values = [v for v in values if v]
             out[metric] = dict(median=median, low=min(values), high=max(values), n=len(values)) if values and median else None
-        return out
+        return {**out, "prompt_tokens": whole.get("prompt_tokens")}
 
     def numbers(self, rel, tip):
         """NUMBERS.md in the request -> dict(whole: has every phone its pairs, have, want, back: what is slower on two nights or more,
         again: {why: how many} of what one night cannot answer). The judgment is changed.py's, the page's own rule."""
         import changed      # here: a copy of this file can run alone, without its neighbours
+        import prompt_clock
+        import same_way
+        near = f"within {changed.ONE_NIGHT:g} % so far"       # of a pair that has not run often enough for "no difference seen" (changed.complete)
         request, pairs = rel.request, self.pairs(rel, tip)
         phones = {k: p for k, p in request["beside"]["phones"].items() if p["lines"]}
         aside = {k: [w["pair"] for w in p.get("wanted", [])] for k, p in phones.items()}      # no list has them: not waited for
@@ -2274,7 +2278,7 @@ class Road:
                 of = f"{file or model}, {changed.processor('android', arm)}, {task}"
                 aside_runs.setdefault(key, {})[of] = aside_runs.get(key, {}).get(of, 0) + 1
         for key, phone in phones.items():
-            groups, table, slower, blind = {"faster": 0, "slower": 0, "no difference seen": 0, "cannot tell": 0}, [], [], []
+            groups, table, slower, blind = dict.fromkeys(("faster", "slower", "not decided", "no difference seen", near, "cannot tell", "not judged"), 0), [], [], []
             for pair, sittings in sorted(((p, s) for p, s in pairs.items() if p[0] == key), key=lambda x: x[0][1:]):
                 _, device, arm, model, file, task, _ = pair
                 for metric in ("prefill", "decode"):
@@ -2282,38 +2286,45 @@ class Road:
                     if not any(old or new for _, old, new in runs):
                         continue            # this runtime says nothing about it
                     where = device, changed.processor("android", arm), changed.runtime(arm), task, metric
-                    limit, known = changed.place_limit(*where), changed.known(*where)
-                    verdict = changed.verdict(runs, limit)
+                    verdict = changed.verdict(runs, "android", where)      # with every limit of the place, as the page has it
+                    known = verdict["known"]
                     _, old, new = runs[-1]
+                    tokens = [side.get("prompt_tokens") for _, *sides in sittings for side in sides]
+                    brief = metric == "prefill" and same_way.short_prompt(task, next(filter(None, reversed(tokens)), None))
+                    # the newest session with enough runs is the one that the page shows
+                    far = next((abs(changed.percent(o, n)) > changed.ONE_NIGHT for _, o, n in reversed(runs) if changed.tells(o, n)), False)
                     open_ = verdict["open"] and verdict["under"] is not None        # the runs are apart where one night judges nothing
-                    kind = {1: "faster", -1: "slower"}.get(verdict["sign"], "cannot tell" if verdict["few"] or open_ else "no difference seen")
+                    kind = ("not judged" if brief else {1: "faster", -1: "slower"}[verdict["sign"]] if verdict["sign"] else "cannot tell" if verdict["few"] else
+                            "not decided" if far or open_ else "no difference seen" if changed.complete(runs) else near)
                     groups[kind] += 1
-                    note = changed.words(verdict, known) or (f"{verdict['nights']} nights" if verdict["nights"] > 1 else "")
+                    note = (same_way.too_short(brief) if brief else changed.undecided_words(verdict, runs) if kind == "not decided" else
+                            changed.words(verdict) if verdict["sign"] or kind != near or verdict["under"] is not None else "") or (
+                                f"{verdict['nights']} nights" if verdict["nights"] > 1 else "")
                     word = note if kind == "cannot tell" else ", ".join(filter(None, (kind, note)))
                     # what one more night has to answer before a person is asked; a gain needs no second night for that
-                    why = (f"with fewer than {changed.MIN_RUNS} counted runs" if verdict["few"] else
+                    why = (None if brief else f"with fewer than {changed.MIN_RUNS} counted runs" if verdict["few"] else
                            f"slower on {changed.ONE_NIGHT_WORDS}" if verdict["one_night"] and verdict["sign"] < 0 else
                            "slower where one night cannot judge" if open_ and any(changed.apart(o, n) < 0 for _, o, n in runs) else
                            "slower by too little to tell on a device without history" if verdict["under"] is not None and not known
                            and any(changed.apart(o, n) < 0 for _, o, n in runs) else None)
                     if why:
                         found["again"][why] = found["again"].get(why, 0) + 1
-                    if kind == "no difference seen" and changed.blind(*where, nights=verdict["nights"]):
+                    if kind in ("no difference seen", near) and changed.blind(*where, nights=verdict["nights"]):
                         blind.append(f"{file or model}, {where[1]}, {task}, {metric}")
                     name, cell = f"{file or model}, {where[1]}, {task}, {metric}", lambda s: (       # noqa: E731
                         f"{s['median']:.2f} ({s['low']:.2f} to {s['high']:.2f}, {s['n']})" if s else "no counted run")
                     percent = lambda old, new: "" if not old or not new else f"{changed.percent(old, new):+.1f} %"  # noqa: E731
-                    if verdict["sign"] < 0:
+                    if kind == "slower":
                         slower.append(f"- **{name}**: " + "; ".join(
                             f"{percent(o, n)} on {changed.moment(at).astimezone():%Y-%m-%d %H:%M} ({o['median']:.2f} to {n['median']:.2f})"
                             for at, o, n in runs if o and n) + (f"; {changed.ONE_NIGHT_WORDS}" if verdict["one_night"] else ""))
                         if not verdict["one_night"]:
                             found["back"].append(f"{phone['display']}: {name}")
                     table.append(f"| {file or model} | {where[1]} | {task} | {metric} | {cell(old)} | {cell(new)} | {percent(old, new)} | {word} |")
-            parts += [f"## {phone['display']}", "", ", ".join(f"{n} {w}" for w, n in groups.items() if n or w != "cannot tell") + ".", "", *slower,
+            parts += [f"## {phone['display']}", "", ", ".join(f"{n} {w}" for w, n in groups.items() if n or w in ("faster", "slower")) + ".", "", *slower,
                       *([""] if slower else []),
                       *(["Here a loss of 20 % is missed more often than it is seen, because the runs of one version already lie that far apart. "
-                         f"\"No difference seen\" says nothing for: {'; '.join(blind)}.", ""] if blind else []),
+                         f"\"No difference seen\" and \"{near}\" say nothing for: {'; '.join(blind)}.", ""] if blind else []),
                       *(["Not compared, because llama.cpp loaded the CPU library of another build in them or does not say which one: "
                          + "; ".join(f"{plural(n, 'run')} of {of}" for of, n in sorted(aside_runs[key].items())) + ".", ""] if key in aside_runs else []),
                       "| Model file | On | Task | | Pinned | New | Change | |", "|---|---|---|---|---|---|---|---|", *table, ""]
@@ -2327,7 +2338,9 @@ class Road:
                  f"versions do not overlap ({changed.MIN_RUNS} or more on each side) and it is over {changed.MORE_NIGHTS:g} % on every one of two or "
                  f"more nights in one direction, or on one night so far over {changed.ONE_NIGHT:g} % and over what that place moves by itself with one "
                  f"version. The page has the same rule. A new night begins {changed.NEW_NIGHT} hours or more after the first run of the night before "
-                 "it. The table has the newest sitting, in tok/s: median (lowest to highest, runs).", "", *parts]
+                 f"it. Two versions more than {changed.ONE_NIGHT:g} % apart that are not called are not decided. \"No difference seen\" takes "
+                 f"{changed.TURNS_LEAST[1]} sessions and {changed.TURNS_LEAST[0]} pairs of runs of both versions; before that the word is \"{near}\". The speed of "
+                 f"a prompt under {prompt_clock.FEWEST_TOKENS} tokens is shown and not judged. The table has the newest sitting, in tok/s: median (lowest to highest, runs).", "", *parts]
         text = "\n".join(lines).rstrip() + "\n"
         path = os.path.join(rel.request_dir, "NUMBERS.md")
         if not os.path.exists(path) or open(path, encoding="utf-8").read() != text:

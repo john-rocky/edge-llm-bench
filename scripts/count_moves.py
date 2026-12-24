@@ -13,8 +13,16 @@ comparisons and the size (changed.swing), in percent, of every one whose runs do
 side): with one version, every one of them is a false alarm. The nearest count with changed.MIN_PAIRS comparisons is taken: the
 same night before the next one, for each runtime and for all runtimes. What the rule cannot see stands beside it: the second
 measurement of each comparison made slower by 10 and by 20 percent, and how many of the comparisons the rule then calls slower on
-one night (`seen`), and how many lie apart by more than changed.MORE_NIGHTS percent, which each of several nights has to show
-(`apart`).
+one night (`seen`), and how many lie apart by more than each of the two nights that decide has to show (`apart`: changed.MORE_NIGHTS
+percent, or the place's own limit where that is over changed.RESTLESS).
+
+Where a side has fewer than 3 counted runs, changed.thin asks for a change that two runs of one version hardly ever show. That
+limit is counted here too, for each kind of machine (changed.MACHINES), processor and each of prompt speed, reply speed and peak
+memory (`thin`):
+every measurement and the next one of another night, each cut down to two of its counted runs, every choice of two. A pair of
+measurements counts once: with the share of its choices whose runs do not overlap and whose medians lie apart by more than the
+limit. The limit is the smallest whole percent (a swing) that no more than changed.THIN_WRONG of the pairs pass, twice
+changed.ONE_NIGHT at least. A kind of machine with fewer pairs than one wrong one could be counted in has no limit of its own.
 
 A phone of the device lab counts under its own name ("... (DDP ...)"), apart from the bench's own phone of that model: it is
 another unit of the model each time.
@@ -28,10 +36,12 @@ import argparse
 import collections
 import csv
 import datetime
+import itertools
 import json
 import math
 import os
 import re
+import statistics
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -43,7 +53,7 @@ from bench_common import launch_rows  # noqa: E402
 from build_summary import keyed_jsonl  # noqa: E402
 from regression_watch import load_admission  # noqa: E402
 from render_dashboard import ctx_key  # noqa: E402
-from render_leaderboard import arm_row, headline_regime  # noqa: E402
+from render_leaderboard import arm_row, headline_regime, run_values  # noqa: E402
 
 SETTINGS = ("engineCommand engineBuild cpuAffinity cpusAllowedList chatMode chatTemplate contextTokens contextBudget "
             "contextTokensAllocated cpuKernels cpuThreads enableYnnpack ynnpackRequested ynnpackMode ggmlDevice gpuAccelerator "
@@ -51,6 +61,7 @@ SETTINGS = ("engineCommand engineBuild cpuAffinity cpusAllowedList chatMode chat
             "mlxPrefillSplit instrument nativeBenchmark runs trials executionProvider providerOptions pauseBetweenRunsSeconds").split()
 MOMENT = datetime.datetime(2026, 1, 1)      # one measurement alone is one night, whatever its hour
 METRICS = (("prefill", "prefill_tps"), ("decode", "decode_tps"))
+THIN_METRICS = (*METRICS, ("memory", "mem_peak_mb"))
 
 
 def timestamp(row):
@@ -117,24 +128,27 @@ def alike(rows, records):
     return tuple(sorted(settings)), tuple(sorted(map(str, files)))
 
 
+def as_side(values):
+    return dict(median=statistics.median(values), low=min(values), high=max(values), n=len(values)) if values else None
+
+
 def side(rows):
-    """{speed: dict(median, low, high, n) of the counted runs, or None}. A run counts when arm_row, given that run alone,
-    has its number; the regime is the one the whole measurement headlines. No speed where llama.cpp loaded another build's CPU library
-    in one of them: that is no measurement of this version."""
+    """{speed or memory: dict(median, low, high, n) of the counted runs, or None}, and the runs themselves ("runs"). Which run
+    counts is render_leaderboard's (run_values); the regime is the one the whole measurement headlines. Nothing where llama.cpp
+    loaded another build's CPU library in one of them: that is no measurement of this version."""
     if run_flags.parts_words(map(run_flags.row_flags, rows)):
-        return dict.fromkeys(speed for speed, _ in METRICS)
+        return dict(dict.fromkeys(metric for metric, _ in THIN_METRICS), runs={metric: [] for metric, _ in THIN_METRICS})
     whole = arm_row(rows)
     regime = headline_regime(rows[0]["platform"], rows[0]["task"], whole)
-    ones = [arm_row([r]) for r in launch_rows(rows) if r["cold_run"] == ("False" if regime == "warm" else "True")]
+    values = run_values(rows, regime)
     out = {}
-    for speed, _ in METRICS:
-        key = speed if speed == "prefill" else "warm" if regime == "warm" else "cold_median"
-        values = [a[key] for a in ones if a[key]]
+    for (metric, column), key in zip(THIN_METRICS, ("prefill", "warm" if regime == "warm" else "cold_median", "mem_peak")):
+        found = values[column]
         # the number is the middle one of its launches, each the middle of its passes: not always the median of all runs
-        if not (min(values) <= whole[key] <= max(values) if values and whole[key] else not values and not whole[key]):
-            raise ValueError(f"{rows[0]['campaign']} {rows[0]['model_id']}: the counted runs do not give arm_row's {speed}")
-        out[speed] = dict(median=whole[key], low=min(values), high=max(values), n=len(values)) if values else None
-    return out
+        if not (min(found) <= whole[key] <= max(found) if found and whole[key] else not found and not whole[key]):
+            raise ValueError(f"{rows[0]['campaign']} {rows[0]['model_id']}: the counted runs do not give arm_row's {metric}")
+        out[metric] = dict(as_side(found), median=whole[key]) if found else None
+    return dict(out, runs={metric: values[column] for metric, column in THIN_METRICS})
 
 
 def measurements(root, until=None):
@@ -151,10 +165,10 @@ def measurements(root, until=None):
             yield key, sorted(found, key=lambda m: m["at"])
 
 
-def count(root, until=None):
-    """(device, processor, runtime or None, prompt, speed) -> {when: [(older side, newer side)]}"""
+def count(every):
+    """measurements() -> (device, processor, runtime or None, prompt, speed) -> {when: [(older side, newer side)]}"""
     out = collections.defaultdict(lambda: collections.defaultdict(list))
-    for (platform, device, arm, _, _, _, task, *_), found in measurements(root, until):
+    for (platform, device, arm, _, _, _, task, *_), found in every:
         for speed, _ in METRICS:
             counted = [m for m in found if m["side"][speed] and m["side"][speed]["n"] >= changed.MIN_RUNS]
             for i, a in enumerate(counted):
@@ -163,6 +177,45 @@ def count(root, until=None):
                     b = next((m for m, hours in later if low <= hours < high), None)
                     for who in (changed.runtime(arm), None) if b else ():
                         out[device, changed.processor(platform, arm), who, changed.prompt(task), speed][when].append((a["side"][speed], b["side"][speed]))
+    return out
+
+
+def thin_pairs(every):
+    """measurements() -> (kind of machine, processor, metric) -> [(older runs, newer runs)] of each measurement and the next one of
+    another night"""
+    out = collections.defaultdict(list)
+    for (platform, _, arm, *_), found in every:
+        for metric, _ in THIN_METRICS:
+            counted = [m for m in found if len(m["side"]["runs"][metric]) >= changed.THIN_RUNS]
+            for i, a in enumerate(counted):
+                later = (m for m in counted[i + 1:] if m["alike"] == a["alike"]
+                         and changed.NEW_NIGHT <= (m["at"] - a["at"]).total_seconds() / 3600 < 24 * 21)
+                b = next(later, None)
+                if b:
+                    where = changed.MACHINES[platform], changed.processor(platform, arm), metric
+                    out[where].append((a["side"]["runs"][metric], b["side"]["runs"][metric]))
+    return out
+
+
+def thin_moves(older, newer):
+    """[(the swing of a choice of two runs a side whose runs do not overlap, its part of the pair)]"""
+    a, b = ([as_side(c) for c in itertools.combinations(runs, changed.THIN_RUNS)] for runs in (older, newer))
+    return [(changed.swing(x, y), 1 / (len(a) * len(b))) for x in a for y in b if changed.apart(x, y, changed.THIN_RUNS)]
+
+
+def thin_limits(pairs_of):
+    out = []
+    for (machine, processor, metric), pairs in sorted(pairs_of.items()):
+        if len(pairs) * changed.THIN_WRONG < 1:
+            continue
+        moves = sorted((move for pair in pairs for move in thin_moves(*pair)), reverse=True)
+        passed, limit = 0.0, 2 * changed.ONE_NIGHT
+        for size, part in moves:
+            passed += part
+            if passed > changed.THIN_WRONG * len(pairs) + 1e-9:
+                limit = max(limit, math.ceil(round(size, 6)))
+                break
+        out.append(dict(machine=machine, processor=processor, metric=metric, pairs=len(pairs), limit=int(limit)))
     return out
 
 
@@ -179,11 +232,12 @@ def places(counted):
                 fell = sorted((math.ceil(changed.swing(x, y) * 10) / 10 for x, y in pairs if changed.apart(x, y)),
                               reverse=True)
                 limit = changed.move_limit(len(pairs), fell)
+                each = limit if limit > changed.RESTLESS else changed.MORE_NIGHTS
                 seen, lie = {}, {}
                 for loss in (10, 20):
                     slower = [(x, slowed(y, loss)) for x, y in pairs]
-                    seen[str(loss)] = sum(changed.verdict([(MOMENT, x, y)], limit)["sign"] < 0 for x, y in slower)
-                    lie[str(loss)] = sum(changed.apart(x, y) < 0 and changed.percent(x, y) < -changed.MORE_NIGHTS for x, y in slower)
+                    seen[str(loss)] = sum(changed.judged([(MOMENT, x, y)], limit)["sign"] < 0 for x, y in slower)
+                    lie[str(loss)] = sum((changed.says(x, y, each) or 0) < 0 for x, y in slower)
                 out.append(dict(device=device, processor=on, runtime=who, prompt=prompt, metric=speed, counted=when,
                                 pairs=len(pairs), sizes=fell, seen=seen, apart=lie))
                 break
@@ -202,7 +256,8 @@ def main():
     if not until:
         with open(os.path.join(args.root, "results", "summary", "device-runs.csv"), newline="") as fh:
             until = max(r["timestamp"][:10] for r in csv.DictReader(fh))
-    found = places(count(args.root, until))
+    every = list(measurements(args.root, until))
+    found, thin = places(count(every)), thin_limits(thin_pairs(every))
     print("device, processor, runtime, prompt, speed: comparisons (counted), runs apart, over 1 %, over 5 %, limit of one night | "
           "a real loss of 10 and of 20 % is called on one night in; of 20 % on two nights in about")
     for p in found:
@@ -210,13 +265,18 @@ def main():
         print(f"{p['device']}, {p['processor']}, {p['runtime'] or 'all'}, {p['prompt']}, {p['metric']}: {p['pairs']} ({p['counted']}), "
               f"{len(p['sizes'])}, {sum(s > 1 for s in p['sizes'])}, {sum(s > 5 for s in p['sizes'])}, {limit:g} % | "
               + ", ".join(f"{100 * n / p['pairs']:.0f} %" for n in p["seen"].values()) + f"; {100 * (p['apart']['20'] / p['pairs']) ** 2:.0f} %")
+    print("fewer than 3 counted runs on a side: kind of machine, processor, what: pairs, limit | a loss past")
+    for p in thin:
+        print(f"{p['machine']}, {p['processor']}, {p['metric']}: {p['pairs']}, {p['limit']:g} % | "
+              f"{changed.least(p['limit'], -1, 2 * changed.ONE_NIGHT):.1f} %")
     if args.check:
-        same = found == kept["places"]
+        same = (found, thin) == (kept["places"], kept["thin"])
         print("PASS" if same else "FAIL the file does not hold what the records give")
         return 0 if same else 1
     if args.write:
-        lines = ",\n".join("  " + json.dumps(p) for p in found)
-        changed.MOVES.write_text(f'{{\n "schema": 1,\n "until": {json.dumps(until)},\n "places": [\n{lines}\n ]\n}}\n', encoding="utf-8")
+        lines, few = (",\n".join("  " + json.dumps(p) for p in entries) for entries in (found, thin))
+        changed.MOVES.write_text(f'{{\n "schema": 1,\n "until": {json.dumps(until)},\n "thin": [\n{few}\n ],\n "places": [\n{lines}\n ]\n}}\n',
+                                 encoding="utf-8")
     return 0
 
 

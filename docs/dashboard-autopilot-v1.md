@@ -488,21 +488,51 @@ sittings; a point that names no file is compared as before). Decode also
 requires the same regime. The percentage uses `diff_pct`. The page's series definitions live in
 `ops/autopilot/regression-watch.json`.
 
-**The drop verdicts.** A drop beyond 5% is a red regression when the engine build changed and
-the drop strictly exceeds ordinary spread. A change in the engine label or known artifact set
-establishes a build change. Equal labels with no artifacts on either side count as the same
-build. If only one side has a known artifact and the labels match, the build change is unknown.
-Spread uses absolute percentages from finite same-build comparisons. Leave out every comparison
+**The drop verdicts.** A drop beyond 5% is a red regression only when all of this holds:
+
+- The engine's version changed, and both numbers were measured in the same way (`scripts/same_way.py`).
+- For a prompt speed, the prompt has 128 tokens or more. The speed of a shorter one, as in the short chat, is shown with both numbers and
+  never called, neither from night to night nor in turn, and nothing is queued for it. The time to the first token follows the same rule there.
+- Our build of the engine is of one kind on both sides. On Android, LiteRT-LM's GPU library is either linked into the program or
+  loaded as the separately shipped file (`conditions.gpuAccelerator`). On a Galaxy S26 the linked one reads a prompt of Gemma 4 E2B at
+  about a third of the speed. A
+  step between them, or between two builds of one version, is **other build**. The same holds where a record does not say.
+- On a phone's GPU, the launches of both sides did the same with their programs for the GPU: all compiled them, or all took them
+  from the cache. For a speed the step is **unconfirmed** otherwise; peak memory is not compared at all. Where the records do not
+  say what the launches did, two versions in one session are compared, and memory from one session to another is **unconfirmed**.
+- The device ran one system on both sides (`security_patch`, `os_build`, `os_version` in the summary). Across an update of it, or
+  where a record does not name it, the step is **unconfirmed** until the older version has run on the new system too.
+  Nothing queues that run. Somebody starts it, on Android with `beside=<version>` in the cell's line (`docs/dashboard-cells-v1.md`).
+- The step is confirmed: both versions ran in turn in one session (three starts or more of each, and they alternate) and no run of the
+  one overlaps the other's, or each was measured on two nights or more and every number of the newer version (its newest three nights)
+  lies below every one of the older version's (its newest three) by more than the limit. Two sittings of one night count as one
+  (`scripts/changed.py`: a new night begins 12 hours after the first run of the one before). The limit is 5% or the ordinary spread,
+  whichever is larger. Until then the drop is **unconfirmed**. Peak memory of LiteRT-LM on a phone's GPU stays unconfirmed between two
+  sittings, because its own movement has not been counted for each phone and model.
+
+A gain is held to the same. Spread uses absolute percentages from finite same-build comparisons. Leave out every comparison
 touching either sitting under review, including comparisons from other cells. Use at least four
 samples from the cell, or pool comparisons from cells with the same device, backend and task.
 With four to nine samples, use the second largest so one outlier cannot set the spread. With ten
 or more, use nearest-rank P90. With fewer than four even in the pool, spread is unknown.
 
+A red point picks what is measured again. It is one session against an earlier one, so the text for a
+person gives its size only; that a version is slower is said by `scripts/changed.py` alone.
+
 Every drop beyond 5% receives one verdict. A drop at or below known spread is **within spread**.
 A drop above spread on a changed build is a **regression**. On the same build, a drop above
 spread or with unknown spread is **same build**. The remaining drops are **unjudged** because
-spread or build identity is unknown. On the checked-in records, the old rule marked all 100
-drops red. The current rule reports these verdicts.
+spread or build identity is unknown, or because a sitting has too few counted runs.
+
+Where one of the two sittings has fewer than three counted runs, one slow launch is its median. Such
+a drop is a regression only when `changed.thin` sees it too: two or more counted runs in each sitting,
+no run of one within the runs of the other, and a larger change than two runs of one version show in
+199 of 200 comparisons of one night with the next. `scripts/count_moves.py` counts that limit from the
+records, for each kind of machine, processor and each of prompt speed, reply speed and peak memory
+(`scripts/data/version_moves.json`, `thin`). An unjudged drop is measured again like every other.
+
+On the checked-in records, the old rule marked all 100 drops red. The rule for build and spread,
+before the one for few runs, reported these verdicts.
 
 | Metric | Regression | Within spread | Same build | Unjudged |
 |---|---:|---:|---:|---:|
@@ -511,7 +541,7 @@ drops red. The current rule reports these verdicts.
 | Peak memory | 6 | 4 | 7 | 2 |
 | Total | 26 | 36 | 35 | 3 |
 
-`--compare` requires matching `meta.regression_rule` (`build-and-spread-v2`) and checks the red
+`--compare` requires matching `meta.regression_rule` (`build-spread-and-runs-v3`) and checks the red
 set, percentages and series counts. A missing or different rule is reported as an older rule. A
 missing, invalid or malformed page document is reported as unreadable. Both results and differences
 exit 1. The bench response runs independently of the comparison. The post records the result in
@@ -765,7 +795,8 @@ autopilot.py main()
   2 post        dashboard_post.main() over the sitting's dir, in this process (its row on the screen,
                 its output in logs/autopilot/<campaign>/post.txt)
   3 table       scripts/render_dashboard.py -> DASHBOARD.md, .dashboard/ (this unit's cells listed)
-  4 red         scripts/regression_watch.py --json --markdown (no --compare: no page on the host)
+  4 red         scripts/regression_watch.py --json --markdown (no --compare: no page on the host); a red
+                point in red.md reads "7.0 % lower in this session (not decided here)"
   5 requests    logs/dashboard-job/retakes.json, bisect-requests.json: the pending entries, each
                 request's engine_bisect.py command or why it has none, whether the tool is here
   one screen    printed, at the end of the job log, logs/autopilot/<campaign>/summary.txt

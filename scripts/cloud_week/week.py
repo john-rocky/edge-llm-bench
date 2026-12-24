@@ -354,9 +354,9 @@ class Week:
         return {"state": "partial" if folders else "failed", "folders": folders, "line": f"{device}: {why}", "why": why, "open": False}
 
     def news(self, closed, answers, changed):
-        """The file with the text for the command of the setting tell, or None. What there is to tell: a number changed, is lower and
-        waits for a second run or is not there, the page could not be made, the run began late or did not end in its week, or it did without
-        something it was asked for, every time. A lower number that did not come back is told too, and what nobody has to do anything about, in a
+        """The file with the text for the command of the setting tell, or None. What there is to tell: a number changed, may have
+        changed and waits for a second run, or is not there, the page could not be made, the run began late or did not end in its week, or it did
+        without something it was asked for, every time. A change that did not come back is told too, and what nobody has to do anything about, in a
         file of another name: a file *-news-* ends the job of cloud-week.yml red."""
         began, lines, look = day(self.claim["epoch"]), [], self.claim["kind"] == "release"
         if self.claim.get("due") and self.claim["epoch"] - self.claim["due"] > LATE_S:

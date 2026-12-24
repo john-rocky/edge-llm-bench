@@ -508,7 +508,7 @@ DEVICE_FIELDS = [
     "first_step_ms", "first_step_warm_ms", "first_step_max_ms", "ttft_left_out", "counted_pass", "launch_pass", "launch_index",
     "pass_state", "ttft_clock", "beside_cores", "cpu_mask", "cpu_threads",
     "gpu_mem_counter", "gpu_mem_peak_mb", "gpu_mem_not_resident_mb", "cpu_library", "prompt_tokens_from", "gen_tokens_from",
-    "start_to_first_word_ms", "source_record",
+    "start_to_first_word_ms", "run_settings", "source_record", "security_patch", "os_build",
 ]
 
 

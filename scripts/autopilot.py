@@ -20,7 +20,8 @@ job's own functions, then what follows a sitting there, in this order:
               where the switch's page_repo holds a build.py, else one line; the red segment's retakes and
               bisect requests; push and publish only as this checkout's switch.local.json says (committed: all off)
   3 table     scripts/render_dashboard.py -> DASHBOARD.md and .dashboard/ (local, gitignored)
-  4 red       scripts/regression_watch.py --json --markdown: the dashboard page's red points over the summary
+  4 red       scripts/regression_watch.py --json --markdown: the dashboard page's red points over the summary. They
+              pick what is measured again; that a version is slower is said by scripts/changed.py alone
   5 requests  logs/dashboard-job/retakes.json and bisect-requests.json: the pending ones, and each bisect
               request's scripts/engine_bisect.py command or why it has none
   then one screen: the sitting's verdict and campaign, the check, the commit, the summary's lines, the
@@ -482,7 +483,7 @@ def screen(args, key, unit, code, kept, post, table, red, reqs):
                 L.append(f"          {arm} {model} {task}: {status}" + (f", decode {dec} tok/s (n={n})" if dec else ""))
     if red is not None:
         rc, head, lines, mine = red
-        L += [f"red       {head}" + ("" if rc == 0 else f" (exit {rc})"),
+        L += [f"red       {head.removeprefix('regression: ')}" + ("" if rc == 0 else f" (exit {rc})"),
               f"          {len(lines)} red points, {mine} of them this sitting's"
               + ("" if mine else " (a lab unit's rows make no series of the page's rule)")]
     if reqs is not None:

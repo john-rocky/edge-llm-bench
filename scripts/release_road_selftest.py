@@ -21,6 +21,7 @@ import threading
 import time
 from unittest import mock
 
+import beside_failures  # noqa: E402
 import release_road as rr
 import version_trigger_selftest as vts
 from version_trigger_selftest import CPU, GPU, commit, git, put, read
@@ -122,6 +123,7 @@ class World:
         put(root, ".gitignore", "/logs/\n__pycache__/\n/ops/local-paths.json\n/ops/autopilot/switch.local.json\n")
         put(root, "ops/autopilot/switch.json", dict(push_bench=False, push_page=False, publish=False, beside_auto=False, export_versions=False))
         put(root, "results/summary/device-runs.csv", "platform,engine_version,source,campaign\n")
+        put(root, "results/summary/beside-failures.csv", ",".join(beside_failures.FIELDS) + "\n")
         put(root, "results/raw/README", "records\n")
         commit(root, "Whole tree")
         git(root, "branch", "-M", "main")
@@ -206,10 +208,10 @@ class World:
         folder = (self.bin / "host/page/road/runs") if "page_host" in read(self.top / "ops/local-paths.json") else self.temp / "here/runs"
         return sum(not p.name.endswith(rr.AWAY) for p in folder.iterdir()) if folder.is_dir() else 0
 
-    def session(self, day, name="phone", have=0, failed=0, admitted=True, rows=(), said=None):
+    def session(self, day, name="phone", have=0, failed=0, admitted=True, rows=(), said=None, at="02:00:00"):
         """A night's records on main: HAVE records of the new release, which SAID another name of it, FAILED launches of it."""
         campaign = f"results/raw/{day}-{name}-{len(self.on_main('results/summary/device-runs.csv'))}-android"
-        files = {f"{campaign}/SESSION.json": dict(campaign=campaign, phase="payload", device_key="phone", admitted=admitted, started=f"{day} 02:00:00")}
+        files = {f"{campaign}/SESSION.json": dict(campaign=campaign, phase="payload", device_key="phone", admitted=admitted, started=f"{day} {at}")}
         if failed:
             files[f"{campaign}/app-path-android/FAILURES.txt"] = f"litert-lm example/cpu short-chat beside={NEW} rc=134\n" * failed
         table = [dict(platform="android", engine_version=said or NEW, campaign=campaign,
@@ -1377,6 +1379,12 @@ def waiting_drop(w):
     # it was prepared with the lines there, and changes the one above them
     prepared(w, folder, sheet, {CELLS: text.replace("example/excluded", "example/changed")})
     assert w.road("status").splitlines()[-1].startswith("executorch-v1.6.0 waits to go onto main (it lands by ") and ": " not in w.road("status").splitlines()[-1]
+    ready, home = (folder / "executorch-v1.6.0.ready").read_text(), w.env
+    put(folder, "executorch-v1.6.0.ready", ready.replace(str(w.temp), "~"))
+    w.env = dict(home, HOME=str(w.temp))
+    assert "patch ~/" in (folder / "executorch-v1.6.0.ready").read_text() and "was not found" not in w.road("status")
+    w.env = home
+    put(folder, "executorch-v1.6.0.ready", ready)
     said = w.road("drop", NAME, rc=1)
     assert "would no longer apply without these lines" in said and w.tip == tip, said
     patch = (sheet / "all.patch").read_bytes()
@@ -1536,6 +1544,210 @@ def crashes(w):
     said = w.tick()
     assert f"went out of the lists ({w.tip[:9]}): {NEW} gave no record on any phone in its first 2 nights" in said and w.beside() == 0, said
     assert w.state["steps"]["dropped"]["by"] == "the first nights"
+
+
+@case()
+def without_room(w):
+    """nights without room on a phone say nothing about the release; three in a row are said once, with what is missing, also when the
+    evening before did not even send the build"""
+    assert f'"{rr.NO_ROOM_SAID}"' in (SCRIPTS / "dashboard_job.py").read_text(encoding="utf-8")
+    w.switch(beside_auto=True)
+    w.tick()
+
+    def night(day, cause="no-room", short=" short=0.9", have=0, at="02:00:00"):
+        w.session(TODAY + datetime.timedelta(days=day), have=have, at=at)
+        folder = max(n for n in git(w.other, "ls-tree", "-d", "--name-only", "HEAD", "results/raw/").splitlines() if n.endswith("-android"))
+        w.push({f"{folder}/app-path-android/SKIPPED.txt": f"CELL_LEFT_OUT litert-lm-cpu example/cpu short-chat beside={NEW} build=litert-lm/{NEW} cause={cause}{short}\n"})
+        return w.tick()
+    for day in (0, 1):
+        assert "no room" not in night(day) and w.beside() == 3
+    assert "no room" not in night(2, "no-time", "", have=1)             # one with a run in between
+
+    def evening(day, why):
+        put(w.top, f"logs/dashboard-job/{TODAY + datetime.timedelta(days=day - 1)}-phone-evening.log",
+            f"[20:31:00] left out tonight, their lists run without them: beside v9.9.9 (litert-lm): {rr.NO_ROOM_SAID} (7.7 GB too little) in a; "
+            f"beside {NEW} (litert-lm): {why} in a, b; beside b99999 (llama.cpp): {rr.NO_ROOM_SAID} (8.8 GB too little) in a\n")
+    for day in (3, 4):
+        assert "no room" not in night(day)
+    evening(5, "not sent (exit 1: the cable is gone)")
+    assert "no room" not in night(5, "not-on-the-phone", "")                # another cause ends the row, whatever other builds lacked
+    assert "no room" not in night(6, at="21:32:35") and "no room" not in night(7)       # one night
+    evening(8, f"no time left for it in c, {rr.NO_ROOM_SAID} (1.4 GB too little)")
+    assert "no room" not in night(8, "not-on-the-phone", "")
+    evening(9, f"{rr.NO_ROOM_SAID} (1.2 GB too little)")
+    said = night(9, "not-on-the-phone", "")
+    assert f"{NEW} had no room on the " in said and "on 3 nights in a row, so its lines wait there; 1.2 GB are missing; the pinned lines ran" in said, said
+    assert w.beside() == 3 and not calls(w) and "no room" not in night(10) and not w.state.get("closed")
+
+
+@case()
+def bad_replies(w):
+    """records whose replies failed their check are no records: two such nights take the lines out"""
+    w.switch(beside_auto=True)
+    w.tick()
+    bad = [dict(platform="android", engine_version=NEW, source=f"litert-lm-cpu_example_cpu_short-chat__beside{NEW}_{n}.json",
+                text_check="FAIL:repeats") for n in range(2)]
+    w.session(TODAY, failed=2, rows=bad)
+    w.tick()
+    assert w.beside() == 3 and w.state["nights"]["phone"][0][2:] == [0, 2]
+    w.session(TODAY + datetime.timedelta(days=1), failed=2, rows=bad)
+    assert "gave no record on any phone in its first 2 nights" in w.tick() and w.beside() == 0
+
+
+def on_a_pc(w, by_hand=False):
+    """Lines of the release on the phones and on a Windows PC -> (how many the PC has, a session there: its good rows of the release and
+    what others did)."""
+    pc, _ = windows_list(w)
+    w.push({rr.PROGRAM_PINS["windows"]: json.dumps({"litert-lm": {OLD: dict(PROGRAM, tag=OLD, engine_version=OLD), NEW: PROGRAM}}, indent=2) + "\n"})
+    if by_hand:
+        w.tick()
+        git(w.other, "pull", "-q", "--rebase")
+        git(w.other, "apply", str(w.folder / "request/beside.patch"))
+        commit(w.other, "By hand")
+        git(w.other, "push", "-q", "origin", "HEAD:main")
+    else:
+        w.switch(beside_auto=True)
+    w.tick()
+    assert (w.beside(), pc()) == (3, 1), (w.beside(), pc())
+
+    def session(days, good=0, bad=0, admitted=True, platform="windows", runtime="litert-lm-cpu", **failed):
+        day = TODAY + datetime.timedelta(days=days)
+        nth = sum(len(w.on_main(f"results/summary/{name}.csv")) for name in ("device-runs", "beside-failures"))      # each one adds to them
+        campaign = f"results/raw/{day}-pc-{nth:06}"
+        table = list(csv.DictReader(io.StringIO(w.on_main("results/summary/device-runs.csv"))))
+        # as each computer names its records; on a PC the engine's version is what the archive is called
+        name = f"{runtime}_example_m%d_short-chat" + (f"_beside{NEW.replace('.', '_')}_0123456789ab" if platform == "mac" else f"__beside{NEW}")
+        table += [dict(platform=platform, engine_version=NEW if platform == "mac" else f"{NEW}-win-cpu-x64", runtime=runtime,
+                       campaign=campaign, source=f"{campaign}/{name % n}.jsonl",
+                       decode_tps="9.5", text_check="FAIL:repeats" if n >= good else "PASS") for n in range(good + bad)]
+        rows = list(csv.DictReader(io.StringIO(w.on_main("results/summary/beside-failures.csv"))))
+        rows += [dict(day=f"{day}", campaign=campaign, platform=platform, device="PC", runtime=runtime, beside_version=NEW, model_id=f"example/{name}",
+                      model_file=f"{name}.litertlm", task="short-chat", what=what) for name, what in failed.items()]
+        files = {f"{campaign}/SESSION.json": dict(platform=platform, device_key="pc", admitted=admitted)}
+        for name, fields, its in (("device-runs.csv", FIELDS, table), ("beside-failures.csv", beside_failures.FIELDS, rows)):
+            out = io.StringIO()
+            writer = csv.DictWriter(out, fields, lineterminator="\n", restval="", extrasaction="ignore")
+            writer.writeheader()
+            writer.writerows(its)
+            files[f"results/summary/{name}"] = out.getvalue()
+        w.push(files, f"results {day}")
+    return pc, session
+
+
+def pc_round(w):
+    """The folder of the round that brought the PC's line."""
+    return next(f for f in (w.folder, w.folder.with_name(f"{NAME}-round2"))
+                if read(f / "request/REQUEST.json")["platforms"].get("windows", {}).get("twins"))
+
+
+@case()
+def sick_on_a_pc(w):
+    """a computer's first two days without a good run take its lines out; the phones keep theirs, and they do not come back"""
+    pc, session = on_a_pc(w)
+    session(-2, cpu="crashed")                                          # from before its lines landed
+    session(0, admitted=False, cpu="crashed")
+    session(0, platform="linux", cpu="crashed")                         # it has no line there
+    session(0, runtime="llama.cpp", cpu="crashed")                      # another runtime's release of that name
+    session(1, cpu="crashed", gpu="timed out")
+    assert "whose line stays" not in w.tick()                           # the first one that counts
+    assert (w.beside(), pc()) == (3, 1)
+    session(2, bad=1, cpu="crashed")
+    said = w.tick()
+    assert (w.beside(), pc()) == (3, 0), said
+    assert f"{NEW} gave no good run on the Windows PC on its first 2 days there (crashed, timed out)" in git(w.origin, "log", "-1", "--format=%B", "main")
+    assert "whose line stays" not in said and not w.state.get("closed")
+    state = read(pc_round(w) / "STATE.json")
+    assert state["steps"]["dropped"]["by"] == "the first nights" and state["out"] == "windows", state
+    assert state["closed"].startswith(f"its windows lines were taken out: {NEW} gave no good run on the Windows PC"), state["closed"]
+    tip = w.tip
+    w.tick()
+    assert w.tip == tip
+
+
+@case()
+def well_on_a_pc(w):
+    """one good day of the first two keeps a computer's lines; a model that fails twice there is said once, and its line stays"""
+    pc, session = on_a_pc(w)
+    session(0, good=2, more="crashed")
+    assert "whose line stays" not in w.tick()
+    session(1, more="reply failed its check", cpu="crashed")
+    said = w.tick()
+    assert said.count("whose line stays") == 1, said                    # once, by the round that has the PC's line
+    words = (f"{NEW} failed on 2 days on one row, whose line stays: PC litert-lm-cpu example/more more.litertlm short-chat "
+             "(crashed, reply failed its check)")
+    assert words in said and (w.beside(), pc()) == (3, 1), said
+    assert [x for x in rr.news(str(w.top), f"{TODAY} 00:00:00") if words in x["what"] and not x["person"]]
+    session(2, cpu="crashed")
+    said = w.tick()
+    assert words not in said and "example/cpu cpu.litertlm" in said and pc() == 1, said
+    assert "one row" not in w.tick()
+
+
+def with_a_mac(w):
+    """The round that has the PC's line has one for a Mac too."""
+    request = read(pc_round(w) / "request/REQUEST.json")
+    request["platforms"]["mac"] = request["platforms"]["windows"]
+    put(pc_round(w), "request/REQUEST.json", request)
+    w.push({"matrices/mac.cells": f"mac litert-lm example/cpu short-chat backend=cpu file=cpu.litertlm context-tokens=2048 beside={NEW}\n"})
+
+
+@case()
+def seen_on_a_mac(w):
+    """a Mac's records write a release in their own way: its sessions are seen, the good ones and the others"""
+    pc, session = on_a_pc(w)
+    with_a_mac(w)
+    session(0, good=2, platform="mac")
+    session(1, platform="mac", cpu="crashed")
+    session(1, good=1)
+    git(w.top, "fetch", "-q")
+    road = rr.Road(str(w.top))
+    rel, = (r for r in road.releases() if r.name == pc_round(w).name)
+    seen = {platform: list(days.values()) for platform, days in road.elsewhere(rel, w.tip).items()}
+    assert seen == {"windows": [(1, 0)], "mac": [(2, 0), (0, 1)]}, seen
+
+
+@case()
+def one_model_of_a_mac(w):
+    """a Mac writes a campaign for each model: one model that crashes in all of its own is said once, on the second day, and no line goes"""
+    pc, session = on_a_pc(w)
+    with_a_mac(w)
+    for day in (0, 1):
+        assert "whose line stays" not in w.tick()
+        session(day, platform="mac", small="crashed")
+        session(day, platform="mac", good=2)
+        session(day, platform="mac", small="crashed")
+    said = w.tick()
+    assert f"{NEW} failed on 2 days on one row, whose line stays: PC litert-lm-cpu example/small small.litertlm short-chat (crashed)" in said, said
+    assert f"beside={NEW}" in w.on_main("matrices/mac.cells") and (w.beside(), pc()) == (3, 1) and "whose line stays" not in w.tick()
+
+
+@case()
+def sick_by_hand(w):
+    """lines that a person put on a computer's list are not taken out: a person is told"""
+    pc, session = on_a_pc(w, by_hand=True)
+    session(0, cpu="crashed")
+    session(1, cpu="crashed")
+    said = w.tick()
+    assert "a person put the lines there" in said and f"drop {NAME} --platform windows`" in said and pc() == 1 and w.state["person"], said
+
+
+@case()
+def quiet_pc(w):
+    """a computer that gave neither a run nor a failure in two weeks is a person's, once"""
+    pc, session = on_a_pc(w)
+    with_a_mac(w)
+    assert not calls(w)
+    state = read(pc_round(w) / "STATE.json")
+    state["steps"]["landed"]["at"] = f"{TODAY - datetime.timedelta(days=rr.QUIET_DAYS)} 12:00:00"
+    put(pc_round(w), "STATE.json", state)
+    w.tick()
+    told = calls(w)
+    assert len(told) == 1 and "neither a run nor a failure of it there" in told[0]["why"] and "the Mac and the Windows PC" in told[0]["why"], told
+    state = read(pc_round(w) / "STATE.json")
+    state["call"] = None
+    put(pc_round(w), "STATE.json", state)
+    w.tick()
+    assert not calls(w) and pc() == 1
 
 
 @case()
@@ -1715,17 +1927,39 @@ def phone_file_later(w):
         subprocess.run([sys.executable, "-B", str(SCRIPTS / "release_road.py"), "--root", str(w.top), "tick"], cwd=w.temp, env=w.env,
                        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         return sorted(p.name for p in base.glob("llama.cpp-*"))
+    waits = lambda: rr.waiting_files(str(w.top))        # noqa: E731
+    assert rr.waiting_files(str(w.temp)) == [], "no release here yet"
+    first({"phone2": "b305-snapdragon", "a-phone": "b305-snapdragon"})
+    one = {"tag": "b305", "file": "b305-snapdragon", "phones": ["a-phone", "phone2"], "since": "2026-12-18", "waits_since": "2026-12-18"}
+    assert waits() == [one], waits()
+    # a newer release closes the one before it: a phone without a file of either has waited since the first
+    after = {**read(base / "llama.cpp-b305/STATE.json"), "version": "b310", "steps": {k: {"at": "2026-12-25 10:00:00"} for k in ("found", "prepared", "landed")}}
+    lacks = {"platforms": {"android": {"twins": 1, "without_file": {"phone2": "b310-snapdragon"}}}, "beside": {"patch": "beside.patch", "phones": {}}, "out_on": None}
+    put(base, "llama.cpp-b310/STATE.json", after)
+    put(base, "llama.cpp-b310/request/REQUEST.json", lacks)
+    first({"phone2": "b305-snapdragon"}, closed="b310 is out")
+    new = {"tag": "b310", "file": "b310-snapdragon", "phones": ["phone2"], "since": "2026-12-25"}
+    assert waits() == [{**new, "waits_since": "2026-12-18"}], waits()
+    first({"a-phone": "b305-snapdragon"}, closed="b310 is out")
+    assert waits() == [{**new, "waits_since": "2026-12-25"}], "this phone had the older one's file"
+    first({"phone2": "b305-snapdragon"}, closed="b310 is out")
+    put(base, "llama.cpp-b305-round2/STATE.json", {"runtime": "llama.cpp", "version": "b305", "round": 2, "on": ["android:phone2"], "steps": {}})
+    assert waits() == [{**new, "waits_since": "2026-12-25"}], "the older one's file came"
+    for name in ("llama.cpp-b310", "llama.cpp-b305-round2"):
+        shutil.rmtree(base / name)
     first({"phone2": "b305-snapdragon"})
-    assert tick(plain) == ["llama.cpp-b305"]
+    assert tick(plain) == ["llama.cpp-b305"] and [x["phones"] for x in waits()] == [["phone2"]], waits()
+    older(w, 2)                 # LiteRT-LM's release is none of today's, which would bring the newest build along
     # taken out by a person, who names the build once more: its lines stay out
     first({"phone2": "b305-snapdragon"}, closed="taken out: slow")
     put(w.top, rr.NAMED_REL, {"llama.cpp": "b305"})
-    assert tick(plain, whole) == ["llama.cpp-b305"]
+    assert tick(plain, whole) == ["llama.cpp-b305"] and waits() == [], waits()
     os.remove(w.top / rr.NAMED_REL)
     first({})
     assert tick(plain, whole) == ["llama.cpp-b305"]
     first({"phone2": "b305-snapdragon"})
     assert tick(plain, whole) == ["llama.cpp-b305", "llama.cpp-b305-round2"]
+    assert waits() == [], "its own request is on the way"
     second = read(base / "llama.cpp-b305-round2/STATE.json")
     assert second["on"] == ["android:phone2"] and whole in second["facts"]["archives"], second
     assert tick(plain, whole) == ["llama.cpp-b305", "llama.cpp-b305-round2"]
@@ -1760,6 +1994,22 @@ def one_record(w):
     w.session(TODAY + datetime.timedelta(days=2), failed=2)
     w.tick()
     assert w.beside() == 3
+
+
+@case()
+def one_night(w):
+    """the lists of one night, before midnight and after it, are one night: only a second one takes the lines out"""
+    w.switch(beside_auto=True)
+    w.tick()
+    day = lambda n: TODAY + datetime.timedelta(days=n)      # noqa: E731
+    for n, name, at in ((0, "phone-a", "21:32:35"), (0, "phone-b", "23:21:55"), (1, "phone-a", "02:00:07"), (1, "phone-t", "02:00:07")):
+        w.session(day(n), name=name, failed=2, at=at)
+    w.tick()
+    (night, first, *counts), = w.state["nights"]["phone"]
+    assert w.beside() == 3 and night == str(day(1)) and "phone-a" in first and str(day(0)) in first and counts == [0, 8], w.state["nights"]
+    w.session(day(1), name="phone-c", failed=2, at="12:28:48")
+    w.tick()
+    assert w.beside() == 0
 
 
 @case()
@@ -1839,6 +2089,7 @@ def builds(w):
         return w.ledger()[-1]["reason"]
 
     tick("b300", named=6)                   # a release was named this week: no build in between
+    older(w, 2)                             # and LiteRT-LM's is none of today's, which would bring one along
     assert folders() == []
     tick("b300", named=7)
     assert folders() == ["b300"] and read(base / "llama.cpp-b300/STATE.json")["facts"] == plain
@@ -1868,6 +2119,45 @@ def builds(w):
     w.road("retry", "llama.cpp-b307")
     tick("b320")
     assert folders() == ["b300", "b305", "b307"] and "found" in read(base / "llama.cpp-b307/STATE.json")["steps"]
+
+
+@case()
+def along(w):
+    """a new release of LiteRT-LM brings llama.cpp's newest build along, once, in no one's week; the next build of a week is not held back by it"""
+    base, plain = w.top / rr.STATES_REL, dict(archives={}, release=None)
+    folders = lambda: sorted(p.name[len("llama.cpp-"):] for p in base.glob("llama.cpp-*"))      # noqa: E731
+
+    def tick(newest, release="b100", named=TODAY):
+        put(w.temp, "newest.json", {**found, "llama.cpp": release, "llama_builds": dict(newest=newest, builds={newest: plain}, not_read={}),
+                                    "releases": {"llama.cpp": dict(release="v1.4.0", published_at=f"{named}T00:00:00Z", archives={})}})
+        subprocess.run([sys.executable, "-B", str(SCRIPTS / "release_road.py"), "--root", str(w.top), "tick"], cwd=w.temp, env=w.env,
+                       stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return w.ledger()[-1]["reason"]
+    found = read(w.newest)
+    tick("b300", "b200")                # a named release, which takes its week; LiteRT-LM's is found with it
+    assert folders() == ["b200"] and w.state["steps"]["found"]
+    # an older one than what is here does not come, and takes no turn from the one under way
+    state = read(base / "llama.cpp-b200/STATE.json")
+    put(base, "llama.cpp-b200/STATE.json", {**state, "steps": {"found": state["steps"]["found"]}})
+    shutil.rmtree(base / "llama.cpp-b200/inputs", ignore_errors=True)
+    tick("b150", "b200")
+    assert folders() == ["b200"] and read(base / "llama.cpp-b200/inputs/upstream.json")["llama.cpp"] == "b200"
+    tick("b300", "b200")
+    assert folders() == ["b200", "b300"], folders()
+    assert read(base / "llama.cpp-b300/STATE.json")["along"] == NEW and read(base / "llama.cpp-b200/STATE.json")["closed"] == "b300 is out"
+    tick("b301", "b200")
+    assert folders() == ["b200", "b300"]                    # once
+    # the week is b200's; after it the next newest build waits until b300 had its nights, and a named release does not
+    older(w, 7, "llama.cpp-b200")
+    tick("b301", "b200", TODAY - datetime.timedelta(days=30))
+    assert folders() == ["b200", "b300"], folders()
+    assert "waits: one new version a week" not in tick("b310", "b305") and folders() == ["b200", "b300", "b305"], folders()
+    # a release of LiteRT-LM that has been here for two days brings nothing along
+    shutil.rmtree(base / "llama.cpp-b305")
+    shutil.rmtree(base / "llama.cpp-b300")
+    older(w, 2)
+    tick("b320", "b200")
+    assert folders() == ["b200"]
 
 
 NEXT = "v0.22.0"
@@ -2097,7 +2387,7 @@ def numbers(w):
 
     def rows(arm, model, file, old, new, days=0, device="Known"):
         return [dict(platform="android", timestamp=(start(days) + datetime.timedelta(minutes=n)).isoformat().replace("+00:00", "Z"), runtime=arm, engine_version=version, model_id=model, model_file=file,
-                     task="short-chat", decode_tps=v, prefill_tps=10 * v, cold_run="True", first_ever="", context_tokens="", device=device,
+                     task="short-chat", prompt_tokens="300", decode_tps=v, prefill_tps=10 * v, cold_run="True", first_ever="", context_tokens="", device=device,
                      source=f"{arm}_{model.replace('/', '_')}_short-chat{f'__beside{NEW}' if version == NEW else ''}_{n}.json")
                 for version, values in ((OLD, old), (NEW, new)) for n, v in enumerate(values)]
 
@@ -2112,31 +2402,31 @@ def numbers(w):
     w.tick()
     assert "1 of 3 pairs" in w.state["next"]
     w.session(TODAY, rows=gpu([90, 91, 92]))
-    w.session(TODAY, rows=rows("litert-lm-cpu", "example/comment", "comment.litertlm", [10, 11, 12], [11, 12, 13]))
+    w.session(TODAY, rows=rows("litert-lm-cpu", "example/comment", "comment.litertlm", [10, 11, 12], [10.2, 11.2, 12.2]))
     # every pair is there, and one model is slower on one night: one more is measured before anybody is asked
     said = w.tick()
-    assert ("3 of 3 pairs measured, 2 numbers slower on one night so far: one more night before the pin is asked about; the nights go on" in said
+    assert ("3 of 3 pairs measured, 2 numbers slower on one session so far: one more night before the pin is asked about; the nights go on" in said
             and w.state["person"] is None), said
     text = sheet()
-    assert ("Nothing is slower on two nights or more. One more night is measured before the pin is asked about: 2 numbers slower on one night so "
+    assert ("Nothing is slower on two nights or more. One more night is measured before the pin is asked about: 2 numbers slower on one session so "
             "far.") in text, text
-    assert "Every phone has its pairs." in text and "2 faster, 2 slower, 2 no difference seen." in text, text
+    assert "Every phone has its pairs." in text and "2 faster, 2 slower, 2 within 5 % so far." in text, text
     assert ("| cpu.litertlm | CPU | short-chat | decode | 11.00 (10.00 to 12.00, 3) | 14.00 (13.00 to 15.00, 3) | +27.3 % | "
-            "faster, one night so far |") in text, text
-    assert "| comment.litertlm | CPU | short-chat | decode | 11.00 (10.00 to 12.00, 3) | 12.00 (11.00 to 13.00, 3) | +9.1 % | no difference seen |" in text
-    assert f"- **gpu.litertlm, GPU, short-chat, decode**: -9.9 % on {shown(0)} (101.00 to 91.00); one night so far\n" in text, text
+            "faster, one session so far |") in text, text
+    assert "| comment.litertlm | CPU | short-chat | decode | 11.00 (10.00 to 12.00, 3) | 11.20 (10.20 to 12.20, 3) | +1.8 % | within 5 % so far |" in text
+    assert f"- **gpu.litertlm, GPU, short-chat, decode**: -9.9 % on {shown(0)} (101.00 to 91.00); one session so far\n" in text, text
     # where the counts say that a loss is mostly missed the sheet says that its "no difference" is none
-    assert '"No difference seen" says nothing for: comment.litertlm, CPU, short-chat, prefill.\n' in text, text
+    assert '"No difference seen" and "within 5 % so far" say nothing for: comment.litertlm, CPU, short-chat, prefill.\n' in text, text
     # no second night in three weeks: asked with what is there
     state = w.state
     put(w.folder, "STATE.json", {**state, "steps": {**state["steps"], "landed": {
         **state["steps"]["landed"], "at": f"{TODAY - datetime.timedelta(days=rr.FOLLOW_DAYS)} 11:55:00"}}})
     said = w.tick()
-    assert "waits for a person's word about the pin: 3 of 3 pairs, nothing slower on two nights, 2 numbers slower on one night so far; logs/" in said, said
+    assert "waits for a person's word about the pin: 3 of 3 pairs, nothing slower on two nights, 2 numbers slower on one session so far; logs/" in said, said
     put(w.folder, "STATE.json", state)
     # the same pair again five hours later: still one night
     w.session(TODAY, rows=gpu([91, 92, 93], 5 / 24))
-    assert w.tick() == f"{NAME}: as before" and "2 numbers slower on one night so far: one more night" in w.state["next"]
+    assert w.tick() == f"{NAME}: as before" and "2 numbers slower on one session so far: one more night" in w.state["next"]
     # the second night says the same
     w.session(TODAY + datetime.timedelta(days=7), rows=gpu([92, 93, 94], 7))
     said = w.tick()
@@ -2173,8 +2463,15 @@ def numbers(w):
     for n, flags in enumerate(({NEW: other}, {NEW: silent}, {OLD: silent}, {OLD: other, NEW: other}, {})):
         w.session(TODAY, rows=[{**row, "run_flags": flags.get(row["engine_version"], "")}
                                for row in rows("litert-lm-gpu", f"example/part{n}", f"part{n}.litertlm", [100, 101, 102], [100, 101, 102])])
+    # beside this row nothing newer ran in its session, only beside another one: it lacks no pair
+    w.session(TODAY, rows=[*({**row, "run_flags": other} for row in rows("litert-lm-gpu", "example/alone", "alone.litertlm", [100, 101, 102], [1, 2, 3])
+                             if row["engine_version"] == OLD), *rows("litert-lm-gpu", "example/part4", "part4.litertlm", [100, 101, 102], [100, 101, 102])])
     w.tick()
     assert [f"| part{n}.litertlm |" in sheet() for n in range(5)] == [False] * 4 + [True], sheet()
+    # and the sheet names them, else a pair whose runs are left out every time looks like one that nobody measured
+    said = next(ln for ln in sheet().splitlines() if ln.startswith("Not compared, because llama.cpp loaded the CPU library of another build"))
+    assert said.endswith(": 3 runs of part0.litertlm, GPU, short-chat; 3 runs of part1.litertlm, GPU, short-chat; 3 runs of part2.litertlm, GPU, short-chat; "
+                         "6 runs of part3.litertlm, GPU, short-chat."), said
     # where one night judges nothing a loss waits for the second one, and is not called "no difference"
     w.session(TODAY, rows=[{**row, "task": "long-context-1024", "source": row["source"].replace("short-chat", "long-context-1024")}
                            for row in rows("litert-lm-gpu", "example/wild", "wild.litertlm", [100, 101, 102], [60, 61, 62])])
@@ -2243,13 +2540,17 @@ def wanted(w):
     assert path.exists() and not w.state.get("closed")
     w.road("drop", NAME)
     assert not path.exists()
-    path.write_text("phone\trelease\n")
-    try:
-        rr.wanted(str(w.top), "phone", TODAY)
-    except ValueError as e:
-        assert "has not the columns phone, release, until, cells, pinned, beside, why" in str(e)
-    else:
-        raise AssertionError("another form was read")
+    # another program's pairs stand in a file of its own, which this script leaves alone; a line that cannot be read costs itself alone
+    mine, more, row = path.exists(), w.top / rr.STATES_REL / "WANTED-other.tsv", ["phone", "x-1", end(3), CELLS, pinned, beside, "asked for"]
+    put(more.parent, more.name, "\n".join(["# what these are", "\t".join(rr.WANTED_HEAD), "\t".join(row), "", "\t".join(row[:-1]),
+                                          "\t".join([*row[:2], "soon", *row[3:]]), "\t".join(["other", *row[1:]])]) + "\n")
+    put(more.parent, "WANTED-worse.tsv", "phone\tuntil\n")
+    before, bad = more.read_bytes(), []
+    w.tick()
+    assert more.read_bytes() == before and path.exists() == mine
+    assert [x["release"] for x in rr.wanted(str(w.top), "phone", TODAY, bad)][-1] == "x-1" and len(rr.wanted(str(w.top), "other", TODAY, [])) == 1
+    assert bad == ["WANTED-other.tsv, line 5: 6 columns, not 7", "WANTED-other.tsv, line 6: until is 'soon', not a day (YYYY-MM-DD)",
+                   "WANTED-worse.tsv has not the columns phone, release, until, cells, pinned, beside, why"], bad
 
 
 @case()
@@ -2278,6 +2579,56 @@ def android_first(w):
     request = read(later / "request/REQUEST.json")
     assert request["beside"]["patch"] is None and request["move"]["patch"] and "out_on" not in request and w.tip == tip
     assert not prepares(w) and w.beside() == 3 and not w.folder.with_name(f"{NAME}-round3").exists()
+
+
+@case()
+def not_yet(w):
+    """the word about the pin is not asked while the Windows PC has no program of the release or has never run it; when that has stood
+    for a week a person is told; beside the question stands which of its processors has no run yet"""
+    pc, _ = windows_list(w)
+    w.push({"matrices/pc.cells": f"{WINDOWS}\n{WINDOWS.replace('backend=cpu', 'backend=gpu')}\n"})
+    w.switch(beside_auto=["android"])
+    w.tick()
+    measured(w)
+    said = w.tick()
+    assert f"3 of 3 pairs, nothing slower on two nights; the pin cannot move to it yet, Windows has no build of {NEW}: none in windows/engine-pins.json; logs/" in said, said
+    assert not calls(w) and w.state["against"] == str(TODAY)
+    put(w.folder, "STATE.json", {**w.state, "against": str(TODAY - datetime.timedelta(days=rr.NOT_YET_DAYS))})
+    said = w.tick()
+    assert "none in windows/engine-pins.json; this has stood for 7 days or more; logs/" in said and len(calls(w)) == 1, said
+    # its program comes, then a run of it on one of the two processors
+    w.push({rr.PROGRAM_PINS["windows"]: json.dumps({"litert-lm": {OLD: dict(PROGRAM, tag=OLD, engine_version=OLD), NEW: PROGRAM}}, indent=2) + "\n"})
+    assert f"Windows has not measured {NEW} yet" in w.tick()
+    w.session(TODAY, name="pc", rows=[dict(platform="windows", runtime="litert-lm-cpu", engine_version=NEW, decode_tps="9.5", source="a.jsonl")])
+    said = w.tick()
+    assert (f"waits for a person's word about the pin: 3 of 3 pairs, nothing slower on two nights; Windows has no run of {NEW} on its GPU yet; logs/" in said
+            and not w.state["against"]), said
+
+
+@case()
+def move_later(w):
+    """a release whose move cannot be written on its first morning is asked for again when main has changed, until the move is there"""
+    bump = w.on_main("scripts/pin_bump.py")
+    here = "    if '--beside' not in sys.argv:\n        pins["
+    assert bump.count(here) == 1
+    w.push({"scripts/pin_bump.py": bump.replace(here, "    if '--beside' not in sys.argv and not Path('programs-on-record').exists():\n"
+                                                "        sys.exit('the Windows program is not on record')\n" + here)})
+    w.switch(beside_auto=True)
+    later = w.folder.with_name(f"{NAME}-round2")
+    assert "3 lines that run it beside the pin went onto main" in w.tick() and w.beside() == 3
+    move = read(w.folder / "request/REQUEST.json")["move"]
+    assert move["patch"] is None and move["again"] and not later.exists(), move
+    measured(w)
+    said = w.tick()
+    assert "the pin cannot move to it yet, its move could not be written: pin_bump exited 1" in said and w.state["person"] is None, said
+    assert f"{NAME}-round2: nothing would run beside the pin: " in said and "the pin's move cannot be written yet (pin_bump exited 1: the Windows program is not on record), and 0 of " in said, said
+    assert not prepares(w)              # main is as it was
+    w.push({"programs-on-record": "both\n"})
+    tip, said = w.tip, w.tick()
+    request = read(later / "request/REQUEST.json")
+    assert request["move"]["patch"] == "move.patch" and request["beside"]["patch"] is None and w.tip == tip and w.beside() == 3, request["move"]
+    assert "no further line runs beside the pin; logs/releases/" in said and "waits for a person's word about the pin: 3 of 3 pairs" in w.tick(), said
+    assert not prepares(w) and not w.folder.with_name(f"{NAME}-round3").exists()
 
 
 @case()

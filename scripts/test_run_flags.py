@@ -619,8 +619,8 @@ class Surfaces(unittest.TestCase):
                 rows = [{k: "" if v is None else str(v) for k, v in r.items()} for r in rows]       # as the summary's file has them
                 self.assertEqual([arm_row([r])["n"] for r in rows], [1, 1])
                 # how far one version alone moves: such a number would widen the limit for every later change
-                self.assertEqual([[v and v["median"] for v in count_moves.side([r]).values()][1] for r in rows], [20.0, None])
-                self.assertEqual(count_moves.side(rows), {"prefill": None, "decode": None})
+                self.assertEqual([(side := count_moves.side([r])["decode"]) and side["median"] for r in rows], [20.0, None])
+                self.assertEqual({k: count_moves.side(rows)[k] for k in ("prefill", "decode")}, {"prefill": None, "decode": None})
                 with tempfile.TemporaryDirectory(prefix="run-flags-part-") as tmp:
                     folder = pathlib.Path(tmp, "app-path-android")
                     folder.mkdir()

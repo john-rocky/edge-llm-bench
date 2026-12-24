@@ -35,7 +35,9 @@ finite same-build comparisons that touch neither sitting, first from the cell, t
 same device, backend and task. With four to nine samples, use the second largest so a single
 outlier cannot set the spread. From ten samples on, use nearest-rank P90. The checked-in
 records had 100 red drops under the old rule. They now have 26 regressions, 36 within spread,
-35 same build and 3 unjudged.
+35 same build and 3 unjudged. A drop with fewer than three counted runs in one of the sittings
+is red only where changed.thin sees it too; else it is unjudged, and its retake is queued all
+the same.
 
 --compare reads the page's regression.json and compares the red sets (device, arm, model id,
 task, context, file, campaign, metric), percentages and point counts. Exit 0 requires matching
@@ -98,7 +100,7 @@ from render_dashboard import (ctx_key, device_keys, exclusion, headline_regime, 
 import measured_files  # noqa: E402
 import run_flags  # noqa: E402
 from render_leaderboard import (CPU_CAP_MAX_DROP_PCT, arm_row, latest_session, newer_release, run_ended_reason,  # noqa: E402
-                                would_pool)
+                                run_values, would_pool)
 from validate_cells import parse_line  # noqa: E402
 
 DEFINITIONS = os.path.join(ROOT, "ops", "autopilot", "regression-watch.json")
@@ -128,7 +130,7 @@ BISECT_TOOL = os.path.join("scripts", "engine_bisect.py")
 # engine_bisect.py's speed verdicts (its SPEED_SPEC): decode and prefill; memory has none
 VERDICT_WORD = {"decode_tps": "decode", "prefill_tps": "prefill", "mem_peak_mb": "mem"}
 OTHER_FILE = "the model file is another one"      # the page and the short text say it in these words, too
-VERDICT_LABEL = {"regression": "regressions", "within-spread": "within spread",
+VERDICT_LABEL = {"regression": "to measure again", "within-spread": "within spread",
                  "same-build": "same build", "unjudged": "unjudged"}
 BISECT_VERDICTS = ("decode_tps", "prefill_tps")
 # the options on a row that keep its slower speed from being bisected. engine-build= is not one of them: the walk
@@ -441,6 +443,7 @@ def build_series(defs, devices, rows, cfg):
                     "status": status,
                     "decode_tps": dec, "n": n, "spread_pct": None if status.startswith(NO_NUMBER) else spread,
                     "prefill_tps": a["prefill"], "mem_peak_mb": a["mem_peak"],
+                    "run_values": run_values(crows, regime),      # what regression_rule reads where a sitting has few runs
                     # the point's records (the summary's source column): a retake's verdict reads their
                     # model.sha256 (point_files), which the summary does not carry
                     "sources": sorted({r["source"] for r in crows if r.get("source")}),
@@ -509,7 +512,7 @@ def series_key(s):
 
 
 # what apply_verdicts writes into a comparison
-VERDICT_KEYS = ("build_changed", "spread", "spread_from", "spread_n", "verdict")
+VERDICT_KEYS = ("build_changed", "spread", "spread_from", "spread_n", "enough_runs", "verdict")
 
 
 def red_points(series):
@@ -541,8 +544,7 @@ def drop_points(series, verdicts=VERDICTS):
                            "engine": p["engine"], "prev_engine": vp["prev_engine"],
                            "engine_changed": vp["engine_changed"], "regime": p["regime"],
                            "current": p["campaign"] == s["current"],
-                           "file_changed": vp.get("file_changed"),
-                           **{k: vp[k] for k in ("build_changed", "spread", "spread_from", "spread_n", "verdict")}}
+                           "file_changed": vp.get("file_changed"), **{k: vp[k] for k in VERDICT_KEYS}}
 
 
 def prompt_breaks(series):
@@ -740,8 +742,16 @@ def compare_line(cmp):
             + ", ".join(f"{k} {v['bench']} / {v['page']}" for k, v in cmp["counts"].items()) + ")")
 
 
+def drop_words(x):
+    """What a person reads of a red point. It is one session against an earlier one, so it picks what is measured again and
+    says no more: that a version is slower is said by scripts/changed.py alone, which knows how far one version moves there."""
+    size = abs(x["value"] / x["prev_value"] - 1) * 100      # pct reads memory as a rate: 100 to 125 MB is -20 there
+    return f"{size:.1f} % {'more memory' if x['metric'] == 'mem_peak_mb' else 'lower'} in this session (not decided here)"
+
+
 def markdown(doc, cmp=None, respond=None, device=None):
-    lines = [summary_line(doc), "",
+    lines = [summary_line(doc).removeprefix("regression: "), "",
+             "These drops pick what is measured again. Whether a version is slower is decided by scripts/changed.py.", "",
              "| device | model | task | backend | campaign | metric | pct | prev campaign | engine | build changed | spread (%) | verdict | current |",
              "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for x in drop_points(doc["series"]):
@@ -750,7 +760,8 @@ def markdown(doc, cmp=None, respond=None, device=None):
         spread = "unknown" if x["spread"] is None else f"{x['spread']:.2f} ({x['spread_from']}, n={x['spread_n']})"
         lines.append(f"| {x['device']} | {x['model']} | {x['task']} | {x['backend']} | {x['campaign']} | "
                      f"{VERDICT_WORD[x['metric']]} | {fmt_pct(x['pct'])} | {x['prev_campaign']} | "
-                     f"{x['prev_engine']} -> {x['engine']} | {x['build_changed']} | {spread} | {other_file(x['file_changed']) if x['file_changed'] else x['verdict']} | "
+                     f"{x['prev_engine']} -> {x['engine']} | {x['build_changed']} | {spread} | "
+                     f"{OTHER_FILE if x['file_changed'] else drop_words(x) if x['verdict'] == 'regression' else x['verdict']} | "
                      f"{x['current']} |")
     if doc.get("prompt_breaks"):
         lines += ["", "prompt version changes (the series' task text changed: not compared):"]

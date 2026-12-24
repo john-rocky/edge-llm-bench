@@ -2,7 +2,7 @@
 """One page and one short text from a results folder: the newest numbers, their history, and what changed.
 
   ./bench page   [--results DIR] [--out FILE] [--include FILE] [--subject NAME]
-  ./bench digest [--results DIR] [--out DIR] [--link URL] [--next WHEN] [--subject NAME] [--print]
+  ./bench digest [--results DIR] [--out DIR] [--link URL] [--next WHEN] [--subject NAME] [--falls FILE] [--print]
                  [--run FOLDER ... [--baseline engine:VERSION|campaign:PART [--version VERSION] [--cells FILE]]]
 
 DIR is a results folder (default: this checkout's results/); only DIR/raw is read. Python 3.9 or newer, no network.
@@ -11,11 +11,13 @@ page    writes one HTML file that needs no other file: DIR/page/index.html. --in
         another tool at its end.
 digest  writes DIR/page/digest.txt (at most five lines for a chat, one line when nothing changed) and
         DIR/page/changes.json (the changed cells for a program). Three more things are to be said now, as "said" has them, and
-        have "tell": true, as the whole file then has: under "open" a fall that only a second night can decide, under "still" one
-        that a second night confirms, under "back" what an earlier run said and this one does not show any more. "recovered" is
-        there where a number fell again: the day on which the fall before this one was over. "cell" is the row of the list that made
-        the newer number. "not_counted" has the pairs of the last run, of two versions side by side, that say nothing about a change,
-        each with the reason.
+        have "tell": true, as the whole file then has: under "open" a fall, or a large move of any runtime, that only a second
+        session can decide, under "still" a fall that a second one confirms, under "back" what an earlier run said and this one
+        does not show any more. "recovered" is there where a number fell again: the day on which it was back after the fall before
+        this one. "cell" is the row of the list that made the newer number. "not_counted" has the pairs of the last run, of two
+        versions side by side, that say nothing about a change, each with the reason.
+--falls FILE  writes the losses that only a session with both versions can settle, of every row, as a list for the program that plans that
+        session. An empty list says that there is none; without the file nobody has looked.
 --subject NAME, a runtime (for example litert-lm): both are told from its side, how it stands against the others and what
         changed for it. Without it they take no side: which runtime is the fastest, and what changed for each.
 --run FOLDER, a folder of DIR/raw: the text is about this run (default: about every folder of the last week); repeat it for more.
@@ -61,10 +63,11 @@ def main(argv=None):
                                                              "folder name>; default: the version directly before")
     text.add_argument("--version", metavar="VERSION", default="", help="with --baseline: the version that this run was made for")
     text.add_argument("--cells", metavar="FILE", default="", help="with --baseline: the list that this run measured; a row of it without a record is told")
+    text.add_argument("--falls", metavar="FILE", help="write the losses that a session with both versions has to settle")
     text.add_argument("--print", action="store_true", dest="show", help="show the text on this terminal")
     for one in (page, text):
         one.add_argument("--next", metavar="WHEN", type=moment, help="when the next session is, a day or a time with its zone "
-                         "(2026-12-30, 2026-12-30T09:05Z): told beside what waits for a second night; without it, none is planned")
+                         "(YYYY-MM-DD or YYYY-MM-DDThh:mmZ). Shown with pending comparisons. Omit if none is planned")
         one.add_argument("--results", metavar="DIR", help="a results folder (default: this checkout's results/)")
         one.add_argument("--subject", metavar="NAME", help="tell it from the side of one runtime, for example litert-lm")
     args = parser.parse_args(argv)
@@ -157,6 +160,8 @@ def write_digest(args, data, target, atomic_write):
         text, found = text + below, {**found, **more}
     for name, content in (("digest.txt", text), ("changes.json", json.dumps(found, indent=1, ensure_ascii=False) + "\n")):
         write(os.path.join(out, name), content, atomic_write)
+    if args.falls:
+        write(os.path.abspath(args.falls), json.dumps(digest.falls(data), indent=1, ensure_ascii=False) + "\n", atomic_write)
     count = len(found["cells"])
     print(f"{count or 'no'} changed cell{'' if count == 1 else 's'}; wrote {out}/digest.txt and changes.json ({summary(data)})")
     if args.show:

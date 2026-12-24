@@ -56,7 +56,7 @@ class TheFirstNight(unittest.TestCase):
             v = self.night(numbers, STARTS_0202)
             self.assertEqual((v.faster, v.decided, v.counted, v.formed), (None, False, 2, 4))
             self.assertEqual(v.left_out[3], "the clocks at the start were 6.9 points apart")
-            self.assertEqual(v.why, "not decided yet: 2 of 4 pairs of launches count, and it takes 3")
+            self.assertEqual(v.why, "not decided yet (too few pairs): 2 of 4 pairs of launches count, 2 were taken out, and it takes 3")
 
 
 class TheRule(unittest.TestCase):
@@ -70,6 +70,47 @@ class TheRule(unittest.TestCase):
         self.assertEqual(lab_pairs.verdict(turns((100,) * 3, (105, 105, 120))).why, "the middle pair of launches is not more than 5 % apart")
         self.assertEqual(lab_pairs.verdict(turns((100,) * 3, (104, 105.1, 120))).faster, 1)
         self.assertAlmostEqual(lab_pairs.verdict(turns((100,) * 4, (101, 104, 108, 120))).ratio, 1.06)
+
+    def test_a_place_can_ask_for_more_than_five_percent(self):
+        launches = turns((100,) * 3, (112,) * 3)
+        self.assertEqual([lab_pairs.verdict(launches, apart=apart).faster for apart in (5, 11.9, 12.1)], [1, 1, None])
+        self.assertEqual(lab_pairs.verdict(launches, apart=12.1).why, "the middle pair of launches is not more than 12.1 % apart")
+        self.assertEqual(lab_pairs.verdict(turns((112,) * 3, (100,) * 3), apart=12.1).faster, None)     # the same step down
+
+    def test_on_a_phone_of_the_bench_both_launches_begin_at_a_free_clock(self):
+        """95 % of the maximum in every group of cores. A lab phone never gets there, and its launches count when they are alike."""
+        for start, counted in (((100, 100), 3), ((95, 100), 3), ((94.9, 100), 0), ((100, 94.9), 0), (SAME, 0)):
+            launches = turns((100,) * 3, (120,) * 3, start=start)
+            self.assertEqual((lab_pairs.verdict(launches, own=True).counted, lab_pairs.verdict(launches).counted), (counted, 3), start)
+        one = turns((100,) * 4, (120,) * 4, start=(100, 100))
+        one[2]["starts"] = {"policy0": 94.0, "policy6": 94.0}
+        v = lab_pairs.verdict(one, own=True)
+        self.assertEqual((v.faster, v.counted, v.left_out), (1, 3, {2: "a launch began below 95 % of the clock"}))
+        self.assertEqual(lab_pairs.free({}), None)
+
+    def test_on_a_phone_of_the_bench_each_version_runs_first_once(self):
+        """Warming up can make the second launch slower, a warm cache can make it faster: the same order every time says neither."""
+        for old, new in (((100,) * 3, (120,) * 3), ((120,) * 3, (100,) * 3)):
+            same_order = [dict(x, at=f"2026-01-01T00:{2 * i:02}:00Z") for i, x in enumerate(
+                sorted(turns(old, new, start=(100, 100)), key=lambda x: (x["round"], x["side"])))]
+            v = lab_pairs.verdict(same_order, own=True)
+            self.assertEqual((v.faster, v.counted, v.why), (None, 3, "the same version ran first in every pair of launches"))
+            self.assertIsNotNone(lab_pairs.verdict(turns(old, new, start=(100, 100)), own=True).faster)
+
+    def test_the_way_a_launch_was_measured(self):
+        old = {"engineVersion": "b13368", "metrics": {"harnessStamp": "v1"},
+               "conditions": {"engineCommand": "./llama-cli -m a-t.gguf -t 4 -c 2048", "cpuAffinity": "taskset f0"}}
+        self.assertEqual(lab_pairs.way(old), "reply 1, -t 4, taskset f0")
+        new = {"engineVersion": "b13368-snapdragon", "metrics": {"harnessStamp": "v1+two-pass"}, "conditions": {
+            "engineCommand": "./llama-server -ub 60 -t 4", "cpuAffinity": "none", "countedPass": 2, "restBeforeSecondPassSeconds": 120}}
+        self.assertEqual(lab_pairs.way(new), "reply 2, 120 s before it, snapdragon, -t 4 -ub 60")
+        self.assertEqual(lab_pairs.way({"engineVersion": "v0.21.0", "metrics": {"harnessStamp": "v1+threads-4"}, "conditions": {}}), "reply 1, threads-4")
+
+    def test_a_run_of_several_launches_keeps_its_command_with_each_of_them(self):
+        for threads in (4, 6):
+            run = {"engineVersion": "b13368", "conditions": {"launches": [{"engineCommand": f"./llama-cli -t {threads}"}, {"engineCommand": f"./llama-cli -t {threads}"}]}}
+            self.assertIn(f"-t {threads}", lab_pairs.way(run))
+        self.assertEqual(lab_pairs.command_of({"launches": [{}, "?"]}), "")
 
     def test_one_pair_the_other_way_or_level_takes_the_order_away(self):
         for last in (99, 100):

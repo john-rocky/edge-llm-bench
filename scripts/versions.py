@@ -491,7 +491,7 @@ def in_words(line, metric, step):
     from words import change_words
     nights = step["times"]
     where = line["device"], changed.processor(line["platform"], line["arm"]), changed.runtime(line["arm"]), line["task"], metric.removesuffix("_tps")
-    if not changed.tells(*step["sides"]):
+    if not changed.tells(*step["sides"]) and step["verdict"] not in ("faster", "slower"):       # a change far past what two runs do by themselves is called
         return changed.FEW_WORDS
     if step["verdict"] in ("faster", "slower"):
         return f"{change_words(metric, step['prev_value'], step['value'])}, {changed.ONE_NIGHT_WORDS if nights == 1 else f'on {nights} nights'}"
@@ -506,7 +506,7 @@ def judged(step):
     """A step's part in the exit code."""
     if step is None:
         return BROKEN
-    if not changed.tells(*step["sides"]):
+    if not changed.tells(*step["sides"]) and step["verdict"] not in ("faster", "slower"):
         return OPEN
     return {"faster": CHANGED, "slower": CHANGED, "small": NO_CHANGE}.get(step["verdict"], OPEN)
 

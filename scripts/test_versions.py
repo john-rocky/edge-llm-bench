@@ -230,9 +230,9 @@ class VersionsTest(unittest.TestCase):
         self.speeds(**{self.OLD: (1000, 50), self.NEW: (1000, 46)})
         text = self.run_it(code=10)
         self.assertRegex(text, r"(?m)^Reply speed, tokens per second: v9\.1\.0 50\.0 \(49\.\d to 50\.\d, 5 runs\), "
-                               r"v9\.2\.0 46\.0 \(45\.\d to 46\.\d, 5 runs\): 8 % slower, one night so far\.$")
-        self.assertRegex(text, r"(?m)^Prompt speed, tokens per second: .*: no change of more than 5 %, one night so far\.$")
-        self.assertRegex(text, r"(?m)^Memory, MB: .*: no change of more than 5 %, one night so far\.$")
+                               r"v9\.2\.0 46\.0 \(45\.\d to 46\.\d, 5 runs\): 8 % slower, one session so far\.$")
+        self.assertRegex(text, r"(?m)^Prompt speed, tokens per second: .*: no change of more than 5 %, one session so far\.$")
+        self.assertRegex(text, r"(?m)^Memory, MB: .*: no change of more than 5 %, one session so far\.$")
         self.assertRegex(text, r"What to do now: to confirm it on a second night, the same command again after \d\d:\d\d on \d+ \w+\.")
         self.assertIn("  10 of 10  v9.2.0: prompt 995, reply 45.8 tokens per second\n", text)
         order = (self.sittings()[0] / "app-path-android/launch_order.jsonl").read_text().splitlines()
@@ -250,12 +250,12 @@ class VersionsTest(unittest.TestCase):
         # another processor in the same folder has the verdict of its own runs
         self.speeds(**{self.OLD: (700, 20), self.NEW: (700, 20)})
         text = self.run_it(self.OLD, self.NEW, "--backend", "cpu", code=0, runs=3)
-        self.assertRegex(text, r"Reply speed, tokens per second: v9\.1\.0 (19\.9|20\.\d) .*: no change of more than 5 %, one night so far\.")
+        self.assertRegex(text, r"Reply speed, tokens per second: v9\.1\.0 (19\.9|20\.\d) .*: no change of more than 5 %, one session so far\.")
 
     def test_what_one_night_cannot_decide_a_second_one_does(self):
         self.speeds(**{self.OLD: (1000, 50), self.NEW: (920, 50)})
         text = self.run_it(code=3, runs=3)
-        self.assertRegex(text, r"Prompt speed.*: not decided yet: 8 % lower; one night so far; not enough history on this device yet")
+        self.assertRegex(text, r"Prompt speed.*: not decided yet: 8 % lower; one session so far; not enough history on this device yet")
         self.assertRegex(text, r"What to do now: the same command again after \d\d:\d\d on \d+ \w+\. A second night decides it")
         self.a_day_earlier()
         text = self.run_it(code=10, runs=3)
@@ -266,14 +266,14 @@ class VersionsTest(unittest.TestCase):
         """Four percent with every run below: one night does not call it and says so. A second night with another file of that name is none."""
         self.speeds(**{self.OLD: (1000, 50), self.NEW: (1000, 48)})
         text = self.run_it(code=0, runs=3)
-        self.assertRegex(text, r"Reply speed.*: no change of more than 5 %, one night so far; every run is lower, by 4 %\.")
+        self.assertRegex(text, r"Reply speed.*: no change of more than 5 %, one session so far; every run is lower, by 4 %\.")
         self.assertRegex(text, r"What to do now: to know whether the 4 % are real, the same command again after \d\d:\d\d on \d+ \w+\. "
                                r"Two nights call a change of more than 3 %\.")
         self.a_day_earlier()
         (self.work / "newer").mkdir()
         (self.work / "newer" / FILE).write_text("a second conversion")
         text = self.run_it(code=0, runs=3, model=self.work / "newer" / FILE)
-        self.assertRegex(text, r"Reply speed.*: no change of more than 5 %, one night so far; every run is lower, by 4 %\.")
+        self.assertRegex(text, r"Reply speed.*: no change of more than 5 %, one session so far; every run is lower, by 4 %\.")
         self.assertEqual({r["model"]["id"] for r in self.records()},
                          {versions.model(str(p), "litert-lm", "gpu")[0] for p in (self.work / FILE, self.work / "newer" / FILE)})
 
@@ -289,7 +289,7 @@ class VersionsTest(unittest.TestCase):
         (self.work / "tiny.gguf").write_text("weights")
         self.speeds(b90001=(300, 50), b90002=(300, 46))
         text = self.run_it("b90001", "b90002", code=3, runs=3, model=self.work / "tiny.gguf")
-        self.assertRegex(text, r"Reply speed.*: b90001 (49|50)\.\d .*, b90002 4[56]\.\d .*: not decided yet: 8 % lower; one night cannot judge this")
+        self.assertRegex(text, r"Reply speed.*: b90001 (49|50)\.\d .*, b90002 4[56]\.\d .*: not decided yet: 8 % lower; one session cannot judge this")
         self.assertEqual({(r["runtime"], r["engineVersion"]) for r in self.records()}, {("llama.cpp", "b90001"), ("llama.cpp", "b90002")})
 
     # ---------------------------------------------------------------- a build of one's own
@@ -302,7 +302,7 @@ class VersionsTest(unittest.TestCase):
         label = f"own-{name}-{sha[:8]}"
         self.set("speeds.json", {f"{self.OLD}-pregpu": (1000, 50), label: (1000, 46)})
         text = self.run_it(self.OLD, str(mine), code=10, runs=3)
-        self.assertRegex(text, r"Reply speed.*: v9\.1\.0 50\.\d .*, the own build 4[56]\.\d .*: 8 % slower, one night so far\.")
+        self.assertRegex(text, r"Reply speed.*: v9\.1\.0 50\.\d .*, the own build 4[56]\.\d .*: 8 % slower, one session so far\.")
         self.assertEqual({r["engineVersion"] for r in self.records()}, {self.OLD, label})
         self.assertEqual(list(json.loads((self.work / "results/pins.json").read_text())["litert-lm"]), [label, f"{self.OLD}-pregpu"])
         os.utime(mine / "litert_lm_main", (1, 1))
@@ -315,7 +315,7 @@ class VersionsTest(unittest.TestCase):
         self.set("speeds.json", {self.OLD: (1000, 50), f"own-{name}-{sha[:8]}": (1000, 50)})
         with mock.patch.object(versions.urllib.request, "urlopen", lambda url, timeout: io.BytesIO(packed.read_bytes())):
             text = self.run_it(self.OLD, "https://example.com/plain.tar.gz", "--results", str(self.work / "second"), runs=3)
-        self.assertEqual(text.count(": no change of more than 5 %, one night so far."), 3)
+        self.assertEqual(text.count(": no change of more than 5 %, one session so far."), 3)
         self.assertIn(f"engine-build={self.OLD} beside={self.OLD}\n", next((self.work / "second").glob("raw/*/list.cells")).read_text())
 
     def test_a_model_that_is_here_needs_no_hub(self):
@@ -377,14 +377,14 @@ class VersionsTest(unittest.TestCase):
         self.speeds(**{self.OLD: (1000, 50), self.NEW: (1000, 46)})
         text = self.run_it(code=1)
         self.assertIn("Ended before its time: the phone was lost: check the cable. 6 of 10 launches are measured and kept.", text)
-        self.assertRegex(text, r"Reply speed.*3 runs.*3 runs\): 8 % slower, one night so far\.")
+        self.assertRegex(text, r"Reply speed.*3 runs.*3 runs\): 8 % slower, one session so far\.")
         self.assertEqual(len(self.records()), 6, "the seventh ended without the phone")
         self.a_day_earlier()
         self.set("launches", 0)
         self.set("lost_after", 3)
         text = self.run_it(code=1)
         self.assertIn("2 of 10 launches are measured and kept", text)
-        self.assertRegex(text, r"Reply speed.*3 runs.*3 runs\): 8 % slower, one night so far \(measured on \d+ \w+ \d{4}; this run has too few\)\.")
+        self.assertRegex(text, r"Reply speed.*3 runs.*3 runs\): 8 % slower, one session so far \(measured on \d+ \w+ \d{4}; this run has too few\)\.")
         self.assertRegex(text, r"What to do now: to confirm it on a second night, the same command again\.\n")
 
     def test_the_phone_stays_warm(self):
@@ -424,7 +424,7 @@ class VersionsTest(unittest.TestCase):
                                r"whole text: \S+\.log\)\. [34] of 10 launches")
         self.assertIn("of 10  v9.2.0: no number\n", text)
         self.assertRegex(text, r"Reply speed.*: no verdict, v9\.2\.0 gave no number that counts\.")
-        self.assertRegex(text, r"No number for 1 row: LiteRT-LM v9\.2\.0 with tiny-[0-9a-f]{8} on the FakePhone, GPU: a run of it ended with an error")
+        self.assertRegex(text, r"No number for 1 row: LiteRT-LM v9\.2\.0 with tiny-[0-9a-f]{8} on the FakePhone, GPU: the runtime stopped with an error \(exit code 139\)")
 
     def test_another_build_under_the_name_stays(self):
         there = self.state / "dev/engines" / f"{self.NEW}-pregpu"

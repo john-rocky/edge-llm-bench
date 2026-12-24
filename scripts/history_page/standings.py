@@ -68,6 +68,8 @@ def make_point(sitting, engine, rows, later=False):
     point["all_runs"] = _runs(rows, regime, later)
     point["runs"] = [run for run in point["all_runs"] if run["decode_tps"]]
     point["gpu_mem"] = gpu_memory(point["all_runs"])
+    point["run_values"] = {m: [run[m] for run in point["all_runs"] if run[m]] for m in METRICS}     # what regression_rule reads
+    point["launches"] = _launches(rows, point["all_runs"])
     return point
 
 
@@ -134,6 +136,22 @@ def special_build(row):
     name says it. They are two programs with two speeds. On a phone with runs of both, the one for Snapdragon stands as llama.cpp and the
     other has a word (build_lines). A row on the GPU has no choice."""
     return (row["platform"], row["runtime"]) == ("android", "llama.cpp") and row["engine_version"].endswith("-snapdragon")
+
+
+def _launches(rows, runs):
+    """The launches of a device-lab job, each once, as lab_pairs.py reads them, with their speeds: also the ones that do not
+    count, because their pair has to go with them. [] for every other measurement."""
+    numbers, out = {run["record"]: run for run in runs}, {}
+    for row in sorted(rows, key=lambda r: r["timestamp"]):
+        if not row.get("_launch"):
+            return []
+        one = out.setdefault((row["_launch"]["job"], row["_launch"]["round"]), dict(row["_launch"], **{m: [] for m in SPEEDS}))
+        one["built"] = one["built"] or row["_launch"]["built"]
+        for m in SPEEDS:
+            # no number of the launch that builds the cache counts; it has one, and that is not why its pair is out
+            speed = numbers.get(row["_record"], {}).get(m) or (one["built"] and judge.fnum(row[m]))
+            one[m] += [speed] if speed else []
+    return [dict(one, **{m: statistics.median(one[m]) if one[m] else None for m in SPEEDS}) for one in out.values()]
 
 
 def build_lines(folder):

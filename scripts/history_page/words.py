@@ -4,6 +4,7 @@ import re
 import statistics
 
 import changed
+import lab_pairs
 from names import own_build, version_name
 from regression_rule import MIN_SPREAD_SAMPLES, SPREAD_FLAG
 from render_leaderboard import START_DROP
@@ -68,6 +69,11 @@ def natural_change(before, now):
     return (now / before - 1) * 100
 
 
+def size_of(c):
+    """What a change is worded by: the two numbers, or, where the launches were read pair by pair, the middle pair's ratio."""
+    return (1, c["ratio"]) if c.get("ratio") else (c["prev_value"], c["value"])
+
+
 def change_words(metric, before, now, short=False, beside=True, few=False):
     """'21 % slower', '1.9 times as fast', '17 % more memory'; short for a cell. A version is called slower or faster only
     when both were measured side by side; else its number is lower or higher. few: too few runs to say that nothing changed."""
@@ -93,8 +99,10 @@ def when(moment):
 
 
 def not_decided_yet(c, next_session):
-    """What only a second night can decide. It is told at once, and never called slower or faster."""
-    return (f"not decided yet: {change_words(c['metric'], c['prev_value'], c['value'], beside=False)} in one {'session' if c['waits'] == 1 else 'night'}; "
+    """What only a second session can decide. It is told at once, and never called slower or faster."""
+    same = f" ({c['pairs']['counted']} of {c['pairs']['counted']} pairs the same way)" if c.get("pairs") else ""
+    seen = "one session" if c["waits"] == 1 else f"{c['waits']} sessions" + ("" if c["times"] > 1 else f" less than {changed.NEW_NIGHT} hours apart")
+    return (f"not decided yet: {change_words(c['metric'], *size_of(c), beside=False)} in {seen}{same}; "
             + (f"the next session is {when(next_session)}" if next_session else "no session is planned"))
 
 
@@ -109,9 +117,28 @@ def how_measured(step):
         return f"the same version, {plural(step['times'], 'run')} in a row"
     if not step["beside"]:
         return "measured on different days" if step["prev"]["captured"] != step["point"]["captured"] else "measured on one day, but not side by side"
-    if step["why"]:    # it says itself how many nights there are
+    if step["why"]:    # it says itself how many sessions there are
         return "measured side by side"
-    return f"measured side by side, {changed.ONE_NIGHT_WORDS if step['times'] == 1 else 'on ' + str(step['times']) + ' nights'}"
+    return f"measured side by side, {changed.ONE_NIGHT_WORDS if step['times'] == 1 else sessions(step['times'])}"
+
+
+def sessions(times):
+    """'in 2 sessions at least 12 hours apart': one session alone calls no change for good."""
+    return f"in {times} sessions at least {changed.NEW_NIGHT} hours apart"
+
+
+def standing_words(g):
+    """'B became faster: A is now behind B'. First whose own number changed: a runtime that stood still did
+    not fall behind by itself."""
+    who = listing(f"{rt} " + (f"became {step['verdict']}" if step["beside"] else f"has a {'higher' if step['verdict'] == 'faster' else 'lower'} number")
+                  for rt, step in g["steps"].items())
+    before, now, one, other = g["was"], g["is"], g["one"], g["other"]
+    if now == "level":
+        return f"{who}: {one} and {other} are " + ("still" if before == "level" else "now") + " level"
+    side = "ahead of" if now == "ahead" else "behind"
+    if before != now:
+        return f"{who}: {one} is now {side} {other}"
+    return f"{who}: {one} is " + (f"further {side} {other}" if g["grew"] == (now == "behind") else f"still {side} {other}, by less")
 
 
 def processor_of(m):
@@ -161,34 +188,45 @@ def too_few(runs, need):
     return f"cannot tell: {plural(old, 'run')} a side, {need} are needed" if old == new else f"cannot tell: {old} and {plural(new, 'run')}, {need} a side are needed"
 
 
-SHORT_RULE = f"A number counts as changed when it moved by more than {SPREAD_FLAG:g} % and by more than one version alone moves there."
 
 
 def rule_sentences():
     """How it is decided that a version changed a number, one sentence for each way of measuring."""
     return (f"Two versions measured side by side, in turns on one device: every run of one is faster than every run of the other, and the "
-            f"middle values are more than {changed.ONE_NIGHT:g} % apart, or more where one version alone moves more on that device; after "
-            f"two nights or more, {changed.NEW_NIGHT} hours or more apart, {changed.MORE_NIGHTS:g} % on each of them are enough. A device "
-            f"without enough history takes the largest limit of the others. A rise and the fall that takes it back are the same move, so a "
-            f"fall counts from a smaller percentage than a rise. Where one version alone has doubled or halved, one night decides nothing. "
-            f"A fall of more than {SPREAD_FLAG:g} % that only a second night can decide is told at once, as not decided yet. "
-            f"The processor of a phone in a device lab is slowed down while it runs, and not by the same amount every time: there one session "
-            f"decides nothing, and what it would decide elsewhere, a rise too, is told as not decided yet.",
+            f"middle values are more than {changed.ONE_NIGHT:g} % apart, or more where one version alone moves more on that device. A session is one set of "
+            f"runs. With several, the two newest that show anything decide, two sets of runs at least {changed.NEW_NIGHT} hours apart: {changed.MORE_NIGHTS:g} % on each of them "
+            f"are enough, or as much as one version alone moves on that device where that is over {changed.RESTLESS:g} %; a newer one that shows "
+            f"the same speed takes an older change back, and one whose runs overlap further apart than that shows nothing. A device without "
+            f"enough history takes the largest limit of the others for one session. A rise and the fall that takes it "
+            f"back are the same move, so a "
+            f"fall counts from a smaller percentage than a rise. Where one version alone has doubled or halved, one session decides nothing. "
+            f"What only a second session can decide is told at once, as not decided yet, when it is a fall of more than {SPREAD_FLAG:g} %; a rise, "
+            f"and every move of another runtime where the page takes the side of one, from {changed.JUMP:g} % on. The two numbers only set when somebody "
+            f"is told: whether a number changed is decided alike for every runtime and both directions. On an iPhone the "
+            f"second of two launches runs on the warmer phone, so a speed counts as changed there only when each version has run first.",
+            f"The processor of a phone in a device lab is slowed down while it runs, and not by the same amount every time: one session there is "
+            f"told, and called nothing. Where the two versions ran in turns, each launch is held only against the one beside it that started at "
+            f"the same clocks. At least {lab_pairs.MIN_PAIRS} such pairs, all the same way, the middle one more than {lab_pairs.APART:g} % apart, show a "
+            f"difference; a middle one within {lab_pairs.APART:g} % shows the same speed. The two newest sessions that show anything, two sets of runs at "
+            f"least {changed.NEW_NIGHT} hours apart, have to show the same difference, so a newer one that shows the same speed takes it back. Fewer "
+            f"pairs, or pairs far apart in both directions, show nothing.",
             f"Two versions measured on different days: the number moved by more than {SPREAD_FLAG:g} % and by more than repeats of one version "
             f"usually differ on that row (of 4 to 9 repeats the second-largest difference, of 10 or more the one that 90 % stay under; with "
-            f"fewer than {MIN_SPREAD_SAMPLES}, the repeats of the same device and task). Both versions have {changed.MIN_RUNS} runs or more, the runs "
-            f"of the two do not overlap, and the new number is more than {SPREAD_FLAG:g} % away from every day of the older version. The day "
-            f"may still be the reason, so only a run with both versions side by side confirms it.",
+            f"fewer than {MIN_SPREAD_SAMPLES}, the repeats of the same device and task). Both versions have {changed.MIN_RUNS} runs or more (with "
+            f"fewer, only a change that two runs of one version hardly ever show counts), the runs "
+            f"of the two do not overlap, and every number of the newest {changed.COUNTED[changed.NIGHTS_READ]} nights of the one lies more than {SPREAD_FLAG:g} % beyond every one of the "
+            f"other, with {changed.COUNTED[changed.NIGHTS_EACH]} nights or more on each side. After one night it is told as not confirmed, with both dates. A session with both "
+            f"versions side by side decides it, too.",
             f"One version against its own earlier runs: a speed has fallen when it lies below more than half of them, by more than one version "
             f"moves on that device by itself, or by a third; for two runs in a row half is enough where the run right before them is one of these; each run with two launches or more, and none of them overlapping. The first such run "
-            f"is told as not decided yet; the second one, on another night and with {changed.MIN_RUNS} launches a side, makes it slower. A rise of the same "
+            f"is told as not decided yet; the second one, at least {changed.NEW_NIGHT} hours later and with {changed.MIN_RUNS} launches a side, makes it slower. A rise of the same "
             f"version is not told.",
             f"With fewer runs than {changed.MIN_RUNS} a side for two versions, or two a side for one version against itself, nobody can tell "
             "whether a number changed, and the page says so.",
             "The first answer after a program starts holds work that is done once per start, so it is compared with another first answer only. "
-            "Side by side, one night of it is told as not decided yet, however large the change, and a second night in the same direction makes "
-            "it one. Where both versions gave later answers too, those are compared instead; a fall of the first ones alone, on two nights, is named and "
-            "is no change. Between two days a first answer decides nothing.",
+            f"Side by side, one session of it is told as not decided yet, however large the change, and a second one in the same direction, at least "
+            f"{changed.NEW_NIGHT} hours later, makes it one. Where both versions gave later answers too, those are compared instead; a fall of the first ones alone, in "
+            "two such sessions, is named and is no change. Between two days a first answer decides nothing.",
             f"A phone's CPU: a change of a speed is called only when every run of both versions started with the clock at {100 - START_DROP} % of its "
             "maximum or more. A phone of a device lab holds the clock down; there it has to be the same clock for both. An iPhone shows no "
             "clock; there the phone has to be cool at every start.")

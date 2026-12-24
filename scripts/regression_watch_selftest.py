@@ -44,12 +44,14 @@ import io
 import json
 import os
 import shutil
+import statistics
 import subprocess
 import sys
 import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
+import changed as changed_rule  # noqa: E402
 import regression_watch as rw  # noqa: E402
 from regression_rule import apply_verdicts, build_changed, change_verdict  # noqa: E402
 
@@ -143,14 +145,14 @@ def rule_cases():
     print("--- ordinary spread and the four drop verdicts")
     metric = "decode_tps"
 
-    def cell(samples, device="phone", backend="GPU", task="short-chat"):
+    def cell(samples, device="phone", backend="GPU", task="short-chat", platform="android"):
         points = {}
         for before, after, pct, old, new in samples:
             for name, (label, artifact) in ((before, old), (after, new)):
                 points.setdefault(name, {"campaign": name, "shown": True, "engine": label,
                                          "engine_artifact": artifact, "vs_prev": {}})
             points[after]["vs_prev"][metric] = {"pct": pct, "prev_campaign": before}
-        return {"device": device, "backend": backend, "task": task, "points": list(points.values())}
+        return {"device": device, "platform": platform, "backend": backend, "task": task, "points": list(points.values())}
 
     def independent(values, build):
         return [(f"sample {i} before", f"sample {i} after", v, build, build) for i, v in enumerate(values)]
@@ -206,11 +208,39 @@ def rule_cases():
     ok((v["spread_n"], v["spread"], v["verdict"]) == (4, 3, "regression")
        and all("verdict" not in comparison for comparison in invalid),
        "NaN and infinities leave no verdict and cannot enter spread")
+    # few counted runs in a sitting: changed.thin has to see the drop too
+    limit, mac = (changed_rule.thin_limit(platform, "GPU", "decode") for platform in ("android", "mac"))
+    far = 100 / (1 + (limit + 20) / 100)        # a loss past the limit; `near`: one that is not
+    near = 100 / (1 + (limit - 5) / 100)
+    middle = 100 / (1 + (limit + mac) / 200)    # past a phone's limit, not past the Mac's
+    ok(limit < mac, "one version's replies scatter more on the Mac's GPU than on a phone's")
+    for what, old, new, verdict in (
+            ("three runs on both sides", [100, 101, 102], [79, 80, 81], "regression"),
+            ("two runs, past the limit", [100, 101, 102], [far, far - 1], "regression"),
+            ("two runs on both sides, past the limit", [100, 101], [far, far - 1], "regression"),
+            ("two runs, not past the limit", [100, 101, 102], [near, near - 1], "unjudged"),
+            ("two runs that overlap", [100, 101, 20], [far, far - 1], "unjudged"),
+            ("one run", [100, 101, 102], [far], "unjudged"),
+            ("two runs on a phone, past its limit and not past the Mac's", [100, 100], [middle, middle], "regression"),
+            ("the same on a Mac", [100, 100], [middle, middle], "unjudged"),
+            ("runs that a point does not carry", None, None, "regression")):
+        s = cell(ordinary + [("before", "after", -30, a, b)], platform="mac" if "on a Mac" in what else "android")
+        for name, values in (("before", old), ("after", new)):
+            if values:
+                point(s, name).update({metric: statistics.median(values), "run_values": {metric: values}})
+        apply_verdicts([s], [metric])
+        v = point(s, "after")["vs_prev"][metric]
+        ok(v["verdict"] == verdict and v["enough_runs"] is (verdict == "regression"), f"-30 % on a changed build, {what}: {verdict}")
     s = cell([("before", "after", -40, a, ("v2", [""]))])
     apply_verdicts([s], [metric])
     v = point(s, "after")["vs_prev"][metric]
     ok(v["build_changed"] is True and v["verdict"] == "unjudged" and v["spread_n"] == 0,
        "a changed label establishes a build change with a missing artifact. No spread leaves the drop unjudged")
+    before = {"prev_campaign": "before", "prev_value": 100.0, "value": 60.0, "pct": -40.0, "prev_engine": "v1", "engine_changed": True}
+    ok({k for k in v if k not in before} <= {*rw.VERDICT_KEYS, "regression", "nights"},
+       f"what the rule adds to a comparison is known to those who write it down or take it off again ({sorted(set(v) - set(before) - set(rw.VERDICT_KEYS))}; the two others are written anew each time)")
+    sure = dict(before, build_changed=True, spread=1.0, confirmed=True, note=None)
+    ok([change_verdict(dict(sure, enough_runs=shows)) for shows in (True, False)] == ["slower", "open"], "a step with too few runs is not called slower, whatever else speaks for it")
 
 
 def false_stamp_cases():
@@ -235,7 +265,7 @@ def false_stamp_cases():
         new["vs_prev"][metric] = {"pct": pct, "prev_campaign": old["campaign"]}
         points += [old, new]
     false["vs_prev"][metric] = {"pct": -9.78, "prev_campaign": before["campaign"]}
-    apply_verdicts([{"device": "Mac16,9", "backend": "GPU", "task": "long-context-1024-gen256", "points": [*points, before, false]}], [metric])
+    apply_verdicts([{"device": "Mac16,9", "platform": "mac", "backend": "GPU", "task": "long-context-1024-gen256", "points": [*points, before, false]}], [metric])
     ok(false["vs_prev"][metric]["verdict"] == "same-build" and not false["vs_prev"][metric]["regression"],
        "a drop of 9.78 % on that sitting: the same build, no regression")
 
@@ -329,6 +359,22 @@ def file_cases(tmp, root, cfg):
     ok(third["prev_campaign"] == F1, "a name with and without the repository in front is one file")
     _, (_, second, third) = read((weekly,) * 3, ("v0.16.0", "v0.18.0", "v0.16.0"))
     ok(second["prev_campaign"] == F1 and third["prev_campaign"] == F1, "a pin that moved and went back: the old release is read against its own last sitting")
+    # the watch took the followed file's sitting, and says so; the page compared the weekly file with itself
+    doc_two = json.loads(json.dumps(old))
+    point(series_of(doc_two, S, gpu, "short-chat"), F3)["vs_prev"]["decode_tps"]["file_changed"] = {"from": "a" * 64, "to": "b" * 64}
+    named = json.loads(json.dumps(doc))      # a page that names the content of each file
+    for camp, content in ((F1, "w"), (F2, "f"), (F3, "w")):
+        point(series_of(named, S, gpu, "short-chat"), camp)["model_file"] = {"sha256": [content]}
+    followed_doc, moved = rw.with_page_files(doc_two, named, cfg)
+    third = point(series_of(followed_doc, S, gpu, "short-chat"), F3)["vs_prev"]["decode_tps"]
+    ok(moved and third["prev_campaign"] == F1 and not third["file_changed"], f"a comparison that follows the page does not keep the other sitting's file ({moved}, {third['file_changed']})")
+    # the sitting between the two ran the same file on other cores: no comparison of this rule could have used it, so the page's earlier one is followed
+    for camp, cores in ((F1, "all"), (F2, "2 to 6"), (F3, "all")):
+        point(series_of(doc_two, S, gpu, "short-chat"), camp)["way"] = {"cores": cores}
+        point(series_of(named, S, gpu, "short-chat"), camp)["model_file"] = {"sha256": ["w"]}
+    followed_doc, moved = rw.with_page_files(doc_two, named, cfg)
+    third = point(series_of(followed_doc, S, gpu, "short-chat"), F3)["vs_prev"]["decode_tps"]
+    ok(moved and third["prev_campaign"] == F1, f"a sitting measured in another way does not stand between two that are compared ({moved}, {third['prev_campaign']})")
     for what, page in (("the same rule", doc), ("a rule that knows no files", old)):
         followed_doc, _ = rw.with_page_files(doc, page, cfg)
         cmp = rw.compare(followed_doc, page)
@@ -446,8 +492,13 @@ def main():
     ok(sorted((x["campaign"], x["metric"]) for x in doc["red"]) == [(W3, "decode_tps")],
        f"the red set: {[(x['campaign'], x['metric']) for x in doc['red']]}")
     ok(doc["meta"]["verdicts_by_metric"]["mem_peak_mb"]["unjudged"] == 1
-       and "1 regressions, 0 within spread, 0 same build, 1 unjudged" in rw.summary_line(doc)
+       and "1 to measure again, 0 within spread, 0 same build, 1 unjudged" in rw.summary_line(doc)
        and "| unjudged |" in rw.markdown(doc), "the counts and Markdown include non-red drops")
+    told = rw.markdown(doc)
+    ok(all(f"| {abs(x['pct']):.1f} % lower in this session (not decided here) |" in told for x in doc["red"]) and doc["red"]
+       and "regression" not in told and "slower than" not in told, "the Markdown gives a red point's size and calls no version slower")
+    ok(rw.drop_words({"metric": "mem_peak_mb", "value": 125.0, "prev_value": 100.0, "pct": -20.0})
+       == "25.0 % more memory in this session (not decided here)", "a red point of the memory in words: 100 to 125 MB")
     page = {"meta": {"regression_rule": doc["meta"]["regression_rule"]},
             "series": [{"device": s["device"], "model": s["model"], "task": s["task"], "backend": s["backend"],
                         "arm": s["arm"], "model_id": s["model_id"], "ctx": s["ctx"], "artifact_file": s["artifact_file"],
@@ -682,6 +733,18 @@ def main():
        and "harness changes 1" in rw.summary_line(doc_h)
        and f"- Mac16,9 Qwen 3 0.6B short-chat GPU {M5}: harness {H_OLD} -> {H_NEW}" in rw.markdown(doc_h),
        f"the break counted and listed ({doc_h['harness_breaks']})")
+    way = {"device": "Mac16,9", "model": "Qwen 3 0.6B", "task": "short-chat", "backend": "GPU", "campaign": M6, "captured": "2026-09-22", "metrics": ["decode_tps"],
+           "said": "4 threads; before, 9 threads."}
+    ok(doc_h["way_breaks"] == rw.way_breaks(doc_h["series"]) and doc_h["meta"]["way_changes"] == len(doc_h["way_breaks"])
+       and any(M6 in line and way["said"] in line for line in rw.markdown(dict(doc_h, way_breaks=[way])).splitlines()),
+       "where the bench measures in a new way stands in the document, is counted, and is listed with what is new")
+    asked, real = [], rw.cell_defs
+    rw.cell_defs = lambda root_, cfg_, rows=None: (asked.append(rows), real(root_, cfg_, rows))[1]
+    try:
+        rw.compute(root_h, summary_h, cfg)
+    finally:
+        rw.cell_defs = real
+    ok([len(rows or ()) for rows in asked] == [len(rows_h)], "which allocation a row stands for is read from the summary the watch was given, not from the repository's own")
     looped = [dict(harness_stamp=H_NEW, run_flags=flags) for flags in ("reply-repeats-itself", "")]
     ok([rw.harness_of([r]) for r in looped] == [f"{H_NEW} (the reply repeats itself)", H_NEW],
        "a point whose reply repeats itself carries that in its stamp: it is held against its like only")
@@ -743,14 +806,18 @@ def main():
         resp3 = rw.respond(found, sitting, root, os.path.join(tmp, f"state-two-files-{new_sha}"), cfg, now=now)
         words = "the model file is another one"
         which = f"{words}: {'a' * 12} -> {'b' * 12}"
-        n = len(lines)      # decode, prompt speed and memory
         cmp = rw.compare(found, dict(found, series=json.loads(json.dumps(found["series"]))))       # a page that knows no files
         reds = sum(x["campaign"] == W3 for x in found["red"])
         ok(cmp["equal"] and cmp["red"] == ({"bench": 0, "page": 0, "other_file": reds} if other else {"bench": reds, "page": reds})
            and (f"(red bench 0, page 0; {reds} more with another model file, not called red; series" in rw.compare_line(cmp)) == other,
            f"the comparison with the page {'counts them apart' if other else 'counts them as red'} ({rw.compare_line(cmp)})")
-        ok(n == len(printed) == 3 and all((words in ln) == (which in ln) == other for ln in lines + printed)
-           and all(ln.startswith("  file " if other else "  red ") for ln in printed) and all(("| regression |" in ln) != other for ln in lines)
+        # decode, prompt speed and memory; on one file the prompt speed of a short chat is told and not called (same_way.OF_THE_PROMPT)
+        short = [ln for ln in lines if not other and ln.endswith("| unconfirmed | True |")]
+        lines, printed = [ln for ln in lines if ln not in short], [ln for ln in printed if not ln.startswith("  unconfirmed ")]
+        n = len(lines)
+        ok(n == len(printed) == 3 - len(short) and [ln.split(" | ")[5] for ln in short] == ["prefill"] * (not other)
+           and all((words in ln) == (which in ln) == other for ln in lines + printed)
+           and all(ln.startswith("  file " if other else "  red ") for ln in printed) and all(("in this session (not decided here) |" in ln) != other for ln in lines)
            and (found["meta"]["red"], found["meta"]["other_file"]) == ((0, n) if other else (n, 0))
            and (f"{n} with another model file (not compared)" in rw.summary_line(found)) == other,
            f"a drop {'between two model files is no red one, in the lines, the table and the counts' if other else 'on one file, or without a sha256, stays red'}")

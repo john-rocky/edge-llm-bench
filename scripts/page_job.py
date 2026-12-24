@@ -62,7 +62,8 @@ ROW_NAME = "page job"           # the ledger's dirs column
 # what the page's build and checks read of the bench; the records and the summary are under results/
 READS = ("results", "models", "matrices", "prompts", "devices", "ops/dashboard-v1", "ops/beside-pins.json",
          "environment.lock.json", "android/engine-pins.json", "windows/engine-pins.json",
-         *(f"scripts/{n}.py" for n in ("bench_common", "build_summary", "model_bits", "model_files", "model_list",
+         "scripts/data/version_moves.json",
+         *(f"scripts/{n}.py" for n in ("bench_common", "build_summary", "changed", "model_bits", "model_files", "model_list",
                                        "regression_rule", "regression_watch", "render_dashboard", "render_dashboard_html",
                                        "render_leaderboard", "validate_cells")))
 # the subject of a commit of a built page, by this job, a post or a person
