@@ -1,0 +1,10 @@
+# Pixel 11 Pro and Pixel 8a, GPU: LFM3 1.7B in the file of 2026-12-19, short chat, the reply to a 1,024-token prompt and the 1,024 / 256 task.
+# The weekly lists t and native-t keep the file before it, so the page keeps its numbers, until this one has run on every phone.
+# llama.cpp has no GPU build for these phones.
+
+android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf
+
+# --- LFM3-1.7B ---
+android litert-lm litert-community/LFM3-1.7B-LiteRT short-chat backend=gpu engine-build=v0.21.0-pregpu file=LFM3-1.7B_int4_gpu_ekv2048.litertlm
+android litert-lm litert-community/LFM3-1.7B-LiteRT long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu file=LFM3-1.7B_int4_gpu_ekv2048.litertlm context-tokens=2048
+android litert-lm litert-community/LFM3-1.7B-LiteRT native-benchmark-1024x256 backend=gpu engine-build=v0.21.0-pregpu regime=warm file=LFM3-1.7B_int4_gpu_ekv2048.litertlm context-tokens=2048

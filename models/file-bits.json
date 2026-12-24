@@ -19327,6 +19327,47 @@
    }
   }
  },
+ "df0fd4ee07072c607c29a0a1cb4f98918426cca12f45a2776bdd6ee6d09a4de3": {
+  "read_from": "unsloth/gemma-4-E4B-it-qat-GGUF/gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf",
+  "format": "gguf",
+  "bpw": 4.5,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 3972792320,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "Q4_0": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 671088640,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "Q4_0": 1.0
+    }
+   },
+   "ple": {
+    "weights": 2818572288,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "Q4_0": 1.0
+    }
+   }
+  }
+ },
  "df6050b608af02f7c2ea3e21d0519ee61f7b5a38a4e4f23e687ce5e201ae2681": {
   "read_from": "lmstudio-community/Ministral-3-8B-Instruct-2512-GGUF/Ministral-3-8B-Instruct-2512-Q8_0.gguf",
   "format": "gguf",
@@ -19856,6 +19897,47 @@
     },
     "forms": {
      "INT8 per channel": 1.0
+    }
+   }
+  }
+ },
+ "e531007218dfab990486a5de7676a6932d6ea8dea233d1f698d7c21cf8a16889": {
+  "read_from": "unsloth/gemma-4-E2B-it-qat-GGUF/gemma-4-E2B-it-qat-UD-Q4_K_XL.gguf",
+  "format": "gguf",
+  "bpw": 4.5,
+  "tied_head": true,
+  "groups": {
+   "body": {
+    "weights": 1876819968,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "Q4_0": 1.0
+    }
+   },
+   "embedding": {
+    "weights": 402653184,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "Q4_0": 1.0
+    }
+   },
+   "ple": {
+    "weights": 2348810240,
+    "bpw": 4.5,
+    "width": "4",
+    "widths": {
+     "4": 1.0
+    },
+    "forms": {
+     "Q4_0": 1.0
     }
    }
   }

@@ -1,0 +1,18 @@
+# Galaxy S26, GPU, the 1,024 / 256 protocol task: G9v3-3B and granite-4.0-micro, LiteRT-LM and llama.cpp in turns
+# This phone has llama.cpp's numbers of these two models from 2026-12-02 (b11469) and none of LiteRT-LM. llama.cpp runs two files of
+# each: Q4_K_M, as in those numbers, and Q4_0, because which one is faster on this GPU is not the same for every model. G9v3-3B's Q4_0
+# file has the bits of LiteRT-LM's file: 4 in the body, 8 in the embedding and the output layer (models/file-bits.json).
+# Three launches a row; the runner turns every second round.
+# engine-build b13642-snapdragon stays: the newest official build with the faster GPU code
+
+android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf
+
+# --- G9v3-3B ---
+android litert-lm litert-community/G9v3-3B native-benchmark-1024x256 backend=gpu engine-build=v0.21.0-pregpu regime=warm cooldown=300 file=G9v3-3B_int4.litertlm context-tokens=2048
+android llama.cpp bartowski/ai9stars_G9v3-3B-GGUF native-benchmark-1024x256 backend=gpu engine-build=b13642-snapdragon cooldown=300 file=ai9stars_G9v3-3B-Q4_K_M.gguf
+android llama.cpp mlboydaisuke/edge-llm-bench-files native-benchmark-1024x256 backend=gpu engine-build=b13642-snapdragon cooldown=300 file=G9v3-3B/G9v3-3B-Q4_0-head-emb-Q8_0.gguf
+
+# --- granite-4.0-micro ---
+android litert-lm litert-community/granite-4.0-micro native-benchmark-1024x256 backend=gpu engine-build=v0.21.0-pregpu regime=warm cooldown=300 file=granite-4.0-micro_int4.litertlm context-tokens=2048
+android llama.cpp ibm-granite/granite-4.0-micro-GGUF native-benchmark-1024x256 backend=gpu engine-build=b13642-snapdragon cooldown=300 file=granite-4.0-micro-Q4_K_M.gguf
+android llama.cpp ibm-granite/granite-4.0-micro-GGUF native-benchmark-1024x256 backend=gpu engine-build=b13642-snapdragon cooldown=300 file=granite-4.0-micro-Q4_0.gguf

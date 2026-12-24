@@ -1,0 +1,9 @@
+# Pixel 11 Pro, CPU, the 1,024 / 256 protocol task: Hy-MT3 1.8B, LiteRT-LM and llama.cpp in turns
+# This phone has numbers of LiteRT-LM with this model in this task (v0.21.0, 2026-12-23) and none of llama.cpp. Both files have 8-bit weights.
+# Three launches a row; the runner turns every second round.
+
+android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf
+
+# --- Hy-MT3-1.8B ---
+android litert-lm litert-community/Hy-MT3-1.8B native-benchmark-1024x256 backend=cpu regime=warm file=Hy-MT3-1.8B_int8_gpu_composite_v0200.litertlm context-tokens=2048
+android llama.cpp tencent/Hy-MT3-1.8B-GGUF native-benchmark-1024x256 file=Hy-MT3-1.8B-Q8_0.gguf

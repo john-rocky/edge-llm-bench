@@ -1,0 +1,16 @@
+# Galaxy S26, CPU, Gemma 4 E4B: a prompt of 2,048 tokens and a reply of 256 at most, with a context of 2,304 and 4,096
+# llama.cpp's row has the UD-Q4_K_XL file: its Q4_K_M file is above the largest file this phone loads.
+# E4B has no row with 8,192: that context needs more memory than this phone has free for the CPU.
+# One LiteRT-LM row and one llama.cpp row for each place of the context, right behind each other. The runner goes round by round over the
+# whole file and turns every second round, so the two engines take turns and a sitting that ends early leaves every row short, not the
+# last ones. Run with ROUNDS=3 (this task has no default), COOLDOWN=300 (with ROUNDS the runner reads no rest from the rows) and
+# GATE_RETRY=0: a row that is run again after the last round has no other engine beside it.
+# CACHES_FIRST=60 too: with ROUNDS no launch is added for one that fills an engine's cache. LiteRT-LM's launch of round 1 would be such a one, and
+# without it the two engines no longer take turns, so no order could be read from the rows.
+
+android llama.cpp unsloth/Qwen3-0.6B-GGUF short-chat anchor=1 runs=3 file=Qwen3-0.6B-Q4_K_M.gguf
+
+android litert-lm litert-community/gemma-4-E4B-it-litert-lm long-context-2048-gen256 backend=cpu cooldown=300 file=gemma-4-E4B-it.litertlm context-tokens=2304
+android llama.cpp unsloth/gemma-4-E4B-it-qat-GGUF long-context-2048-gen256 cooldown=300 file=gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf context-tokens=2304
+android litert-lm litert-community/gemma-4-E4B-it-litert-lm long-context-2048-gen256 backend=cpu cooldown=300 file=gemma-4-E4B-it.litertlm context-tokens=4096
+android llama.cpp unsloth/gemma-4-E4B-it-qat-GGUF long-context-2048-gen256 cooldown=300 file=gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf context-tokens=4096
