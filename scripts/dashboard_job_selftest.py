@@ -4039,6 +4039,8 @@ def gate_deadline_cases(tmp, dj):
     anchors, payload, _ = rc.parse_cells(os.path.join(HOLD_ETA_DATA, "matrices", "dashboard-text-v1-android-b1.cells"))
     short = next(c for c in payload if c["runtime"] == "llama.cpp" and c["task"] == "short-chat")
     long_ = next(c for c in payload if c["runtime"] == "llama.cpp" and c["task"].startswith("long-context"))
+    for c in (short, long_):     # that morning a re-run rested 180 s before it and 120 s between its runs, whatever the row asked
+        ok(c["opts"].pop("cooldown") == "300", f"{rc.cell_id(c)}: the row asks for 300 s")
     clock = [D(2026, 11, 2, 7, 45, 16).timestamp()]
     ran = []
     saved = (rc.time, rc.gate_verdict, rc.cell_records, rc.run_cell_once, rc.wait_nominal, dict(rc.LAUNCH_WALL))
@@ -4155,6 +4157,25 @@ def gate_deadline_cases(tmp, dj):
        and abs(sb - (max(cb, 7841.0) + hold_eta.CAP_WAIT_S)) < 61 and sb < whole[b1f] + hold_eta.CAP_WAIT_S,
        f"start test: a (after the anchor phase) its rounds ~{sa / 60:.0f} min; b1 (after a) its rounds and "
        f"{hold_eta.CAP_WAIT_S // 60} min for the CPU cap ~{sb / 60:.0f} min, not its whole length with the re-runs")
+
+    # a re-run rests as long as its row asks (cooldown=), at least the gate's 180 s; while it rests, what is over comes off
+    rest_cells = os.path.join(tmp, "rests.cells")
+    with open(rest_cells, "w") as fh:
+        fh.write("android llama.cpp m/A short-chat cooldown=300\nandroid llama.cpp m/B short-chat\n")
+    st = hold_eta.plan_stages([("matrix", rest_cells, "x")], {"expected_hours": 1}, "s26", h)[0]
+    sit, now, gates = hold_eta.Sitting([st], h), D(2026, 12, 23, 5, 0), []
+    st.start, st.in_gate = now - datetime.timedelta(hours=1), True
+    for label, line, ago in (("llama.cpp m/B short-chat", None, 0), ("llama.cpp m/A short-chat", None, 0),
+                             ("llama.cpp m/A short-chat", "gate: HOT light — quarantine + cooldown 300s, re-run once", 100),
+                             ("llama.cpp m/A short-chat", "gate: HOT light — quarantine + cooldown 300s, re-run once", 900),
+                             ("llama.cpp m/B short-chat", "gate: HOT light — quarantine + cooldown 180s, re-run once", 900)):
+        st.gate, st.announced, st.cooled = [label], 0, []
+        if line:
+            sit.current, sit.clock = st, now - datetime.timedelta(seconds=ago)
+            sit.feed(line)
+        gates.append(sit.stage_split(st, now, {})[1])
+    ok([g - gates[0] for g in gates[1:]] == [480.0, 380.0, 180.0, -180.0],
+       f"a re-run of a row with cooldown=300 counts 300 s of rest, any other 180, and 120 s more for each of its three launches ({[g - gates[0] for g in gates[1:]]})")
 
     # 4. the week: a deferred row is not done until a later admitted session carries it without deferring it again
     gdir = os.path.join(tmp, "gate-week")

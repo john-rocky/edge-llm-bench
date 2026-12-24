@@ -72,7 +72,7 @@ from render_dashboard import arm_of, load_cells  # noqa: E402
 
 FIELDS = ("expected_release", "release_basis", "release_updated")
 RELEASE_FMT = "%Y-%m-%d %H:%M"
-# android/bench/run_campaign.py GATE_COOLDOWN: the wait before each block re-run
+# android/bench/run_campaign.py GATE_COOLDOWN: the wait before each block re-run, or the row's cooldown= where that is longer
 GATE_COOLDOWN_S = 180
 # release_by less this is the runner's BENCH_GATE_DEADLINE (dashboard_job.attempt): after the runner's last line
 # the job reads the phone's storage, judges the session and writes SESSION.json before it gives the hold back
@@ -115,7 +115,7 @@ RUN_LINE = re.compile(r"^run \d+/(\d+)\b(?:.* passes=(\d+)\s*$)?")
 ROUND = re.compile(r"^--- round (\d+)/(\d+) complete")
 GATE_AHEAD = re.compile(r"^gate ahead: (\S+ \S+ \S+)" + BESIDE + r" \(")
 GATE_PLAN = re.compile(r"^gate plan: re-run (\d+) of \d+ payload cells[^:]*(?::\s*(.*))?$")
-GATE_RERUN = re.compile(r"^gate: .* re-run once")
+GATE_RERUN = re.compile(r"^gate: .*?(?: cooldown (\d+)s,)? re-run once")
 GATE_DEFER = re.compile(r"^gate: .* re-run deferred")
 # the iPhone runner (scripts/bench_matrix_iphone.sh): one launch per cell with all its runs, the gate's re-run
 # right after it; the gate line has no time of its own, the re-run's CELL line follows its cooldown
@@ -215,6 +215,8 @@ class Stage:
         self.gate = None            # the labels the gate plan names; None = no plan line
         self.announced = 0          # re-runs the gate announced (`gate: ... re-run once`)
         self.announced_at = None
+        self.cooled = []            # the seconds before each announced re-run, as its line says
+        self.rests = {}             # {launch label: its row's cooldown=}, of an Android run
         self.deferred = 0           # re-runs the gate did not start (`gate: ... re-run deferred`, release_by)
         self.deferred_late = 0      # of them, announced first (deferred after the cooldown)
         self.anchor_gate = False    # an anchor row's re-run announced before the rounds: its block is next
@@ -240,6 +242,9 @@ class Stage:
 
     def runs_of(self, label):
         return next((r.runs for r in self.rows or () if r.label == label), 3)
+
+    def gate_rest(self, label):
+        return max(GATE_COOLDOWN_S, self.rests.get(label, 0))
 
     def owed(self, beside=True):
         """Counter of the launches the run's rows owe, by Launch.key: an anchor row one block, any other row one a round.
@@ -386,7 +391,8 @@ class Sitting:
             self._close_launch(self.clock, timed=False)
             self.events += 1
             return True
-        if GATE_RERUN.match(line):
+        m = GATE_RERUN.match(line)
+        if m:
             self._close_launch(self.clock, timed=False)
             self.events += 1
             if st.gate is None and not (st.rounds_total and st.rounds == st.rounds_total):
@@ -396,6 +402,7 @@ class Sitting:
             st.in_gate = True
             st.announced += 1
             st.announced_at = self.clock
+            st.cooled.append(int(m.group(1) or GATE_COOLDOWN_S))
             return True
         if GATE_DEFER.match(line):
             started = sum(1 for l in st.launches if l.tail)
@@ -724,22 +731,22 @@ class Sitting:
             # each gate line resolves the plan's next cell: a re-run started, or one deferred (release_by)
             for label in st.gate[started + st.deferred:]:
                 if label:
-                    gate += GATE_COOLDOWN_S + self.length((label, st.runs_of(label)), own, st)
+                    gate += st.gate_rest(label) + self.length((label, st.runs_of(label)), own, st)
                 else:   # a plan line whose names did not parse: the device's median launch
                     gate += GATE_COOLDOWN_S + self._typical(own) * block_launches(3)
             if st.announced > started + st.deferred_late and st.announced_at is not None:
                 # the announced re-run is in its cooldown
-                gate -= min((now - st.announced_at).total_seconds(), GATE_COOLDOWN_S)
+                gate -= min((now - st.announced_at).total_seconds(), st.cooled[-1])
         elif st.in_gate:
             # a runner that names no plan: only the re-run it announced is counted
             if st.announced > started + st.deferred_late and st.announced_at is not None:
-                gate += max(GATE_COOLDOWN_S - (now - st.announced_at).total_seconds(), 0.0) \
+                gate += max(st.cooled[-1] - (now - st.announced_at).total_seconds(), 0.0) \
                     + self._typical(own) * block_launches(3)
         else:
             # the rounds still run: the re-runs the runner already named (`gate ahead:`), and the
             # cells still to finish their last round may add more
             for label in st.ahead:
-                gate += GATE_COOLDOWN_S + self.length((label, st.runs_of(label)), own, st)
+                gate += st.gate_rest(label) + self.length((label, st.runs_of(label)), own, st)
             gate_open = payload   # until the plan line (seconds after the last round) names them all
         if st.start is None:
             left += self._lead(st) - self.cut_off(st, own)
@@ -976,7 +983,7 @@ def history(log_dir, key, before=None, n=HISTORY_LOGS, want=None, deep=HISTORY_D
                 continue
             # to the end of the last round: the first re-run after it began GATE_COOLDOWN_S before its launch
             tail = next((l for l in st.launches if l.tail), None)
-            rounds_end = min(tail.start - datetime.timedelta(seconds=GATE_COOLDOWN_S), st.end) if tail else st.end
+            rounds_end = min(tail.start - datetime.timedelta(seconds=(st.cooled or [GATE_COOLDOWN_S])[0]), st.end) if tail else st.end
             out["rounds"][st.key].append(max((rounds_end - st.start).total_seconds() - (st.waited - st.gate_waited), 0.0))
             out["made"][st.key].append({f"{label}|{runs}": n for (label, runs), n in st.made().items()})
             if missing is not None:
@@ -1159,6 +1166,8 @@ def plan_stages(runs, dev, key, lengths, root=ROOT, platform_token="android", bu
         st = Stage(kind, cells, tag, rows=rows)
         if rows is not None:
             st.replies, st.caches = phone_replies(os.path.join(root, cells), key)
+            st.rests = {launch_row("android", c["runtime"], c["model_id"], c["task"], c["opts"])[0]: int(c["opts"].get("cooldown", 0))
+                        for c in load_cells(os.path.join(root, cells)) if c["platform"] == "android"}
             # until a log has a length of this run, the release_by test takes its entry's expected_hours
             # (schedule.json extra_cells, split): DEFAULT_LAUNCH_S a launch is short for a list's long runs. The hours are the
             # pinned rows'; what a newer release's lines add is counted (Sitting.run_lengths), never written there

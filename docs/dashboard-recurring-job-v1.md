@@ -979,7 +979,7 @@ in the device's newest job logs, else the device's median launch. The gate's
 re-runs come from the runner: since 2026-10-26 `android/bench/run_campaign.py`
 prints `gate ahead: <cell> (<verdict>)` right after a cell's last round (its
 verdict is final then) and `gate plan: re-run N of M payload cells …` before
-the first re-run; each counts 180 s plus a block of the cell's runs (two of
+the first re-run; each counts 180 s, or its row's longer `cooldown=`, plus a block of the cell's runs (two of
 its round launches when no block of it is on record). On a device with
 release_by the re-runs count only up to the gate's deadline, release_by less
 2 min (§11): the runner defers a later one, and the basis says `the gate
@@ -1097,7 +1097,7 @@ What the job does (`scripts/dashboard_job.py`):
   `BENCH_GATE_DEADLINE`, release_by less 2 min (`hold_eta.GATE_RESERVE_S`:
   after the runner's last line the job judges the session and writes
   SESSION.json before it gives the hold back). The runner starts
-  a re-run only when its 180 s cooldown and block (the cell's runs at its
+  a re-run only when its cooldown (180 s, or the row's longer one) and block (the cell's runs at its
   longest one-run launch this session, with their cooldowns) end by then. A
   later one is deferred: the flagged capture is quarantined as before
   (`*.json.attempt1`), no record of the cell stands, `GATE_DEFERRED.txt`

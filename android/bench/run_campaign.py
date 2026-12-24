@@ -45,7 +45,9 @@ Order and discipline (fairness rules as code):
     names builds left out from the first round on. BESIDE.txt names each build that ran whole.
   - capture gate (scripts/cell_gate.py; mac/iPhone parity): a flagged cell is
     quarantined in raw (*.json.attempt1, outside build_summary's glob) and
-    re-runs ONCE as a block after GATE_COOLDOWN s; a flagged retry stands
+    re-runs ONCE as a block after GATE_COOLDOWN s, or the row's cooldown=
+    where that is longer, which it also keeps between its runs
+    (block_rest); a flagged retry stands
     with a FLAGGED.txt note. SHORT never retries (failed-runs-stay), nor does a row
     that is launched in turns with a newer release, or that release's row (in_turns).
     GATE_RETRY=0 disables. BENCH_GATE_DEADLINE=<epoch s> (the dashboard
@@ -313,12 +315,19 @@ def launch_cooldown(cell, round_mode=False):
     return COOLDOWN if round_mode else int(cell["opts"].get("cooldown", COOLDOWN))
 
 
+def block_rest(cell):
+    """Seconds between the runs of a block (an anchor row, a gate re-run), and at least before a re-run: what the
+    row rests before each launch of its rounds (cooldown=, 300 s for the models of 3B and up), never under
+    COOLDOWN. A re-run that rests less starts warmer than the capture it replaces."""
+    return max(COOLDOWN, int(cell["opts"].get("cooldown", COOLDOWN)))
+
+
 def run_cell_once(cell, out_dir, runs, rnd=None, launch=None, gate_timed_out=False, builder=False):
     cmd = [sys.executable, os.path.join(ROOT, "android", "bench", "run_cell.py"),
            "--runtime", cell["runtime"], "--model-id", cell["model_id"],
            "--task", cell["task"], "--runs", str(runs), "--out", out_dir]
-    if runs > 1:  # the >=COOLDOWN discipline holds INSIDE a multi-run cell too
-        cmd += ["--cooldown", str(COOLDOWN)]
+    if runs > 1:  # the >=COOLDOWN discipline holds INSIDE a multi-run cell too, at the row's own rest
+        cmd += ["--cooldown", str(block_rest(cell))]
     elif rnd is None and (counts_second_pass(cell["runtime"], cell["task"])  # and before the launch that replaces a cache-building one
                           or cell["runtime"] == "litert-lm" and cell["opts"].get("backend") == "cpu"
                           and cell["task"].startswith("native-benchmark-")):
@@ -595,14 +604,14 @@ def gate_verdict(cell, out_dir, runs, previous=()):
 
 
 def rerun_block_s(cell, runs):
-    """Seconds the block re-run of `cell` (one launch of `runs` runs, run_cell.py --cooldown COOLDOWN) is taken
+    """Seconds the block re-run of `cell` (one launch of `runs` runs, block_rest between them) is taken
     to need once it starts: `runs` times the cell's longest one-run launch this session, plus the cooldowns
     between its runs. The longest, not the median: a launch that pushed its model or waited for the CPU cap
     counts whole (2026-11-02 Galaxy S26, llama.cpp Qwen3-4B, the launch line to its record: short-chat 28, 60
     and 38 s, long-context 163, 245 and 160 s; their blocks took 4.8 and 11.7 min, where this counts 7.0 and
     16.2)."""
     walls = LAUNCH_WALL.get(cell_id(cell, True)) or [300.0]
-    return runs * max(walls) + (runs - 1) * COOLDOWN
+    return runs * max(walls) + (runs - 1) * block_rest(cell)
 
 
 def defer_rerun(cell, out_dir, runs, verdict, quarantined, need_s, deadline):
@@ -659,18 +668,19 @@ def apply_gate(cell, out_dir, runs, deadline=None):
              "its other release: a block re-run would end that)")
         return
     quarantined = []
+    rest = max(GATE_COOLDOWN, block_rest(cell))
     if deadline is not None and deadline != float("inf"):
-        need = GATE_COOLDOWN + rerun_block_s(cell, runs)
+        need = rest + rerun_block_s(cell, runs)
         if time.time() + need > deadline:
             defer_rerun(cell, out_dir, runs, verdict, quarantined, need, deadline)
             return
-    print(f"gate: {verdict} — quarantine + cooldown {GATE_COOLDOWN}s, re-run once")
+    print(f"gate: {verdict} — quarantine + cooldown {rest}s, re-run once")
     for f in cell_records(cell, out_dir)[-runs * records_per_launch(cell):]:
         os.rename(f, f + ".attempt1")  # stays in raw for audit, outside the *.json glob
         quarantined.append(f + ".attempt1")
     note(out_dir, "session_provenance.txt",
          f"gate retry {cell_id(cell)} verdict={verdict} (block re-run, not interleaved)")
-    time.sleep(GATE_COOLDOWN)
+    time.sleep(rest)
     wait_nominal(out_dir)
     if deadline is not None and deadline != float("inf"):
         need = rerun_block_s(cell, runs)
@@ -716,7 +726,7 @@ def gate_plan(cells, out_dir):
         if verdict != "GATE_ERROR" and verdict.split()[0] in RETRY_VERDICTS:
             flagged.append(launch_label(cell))
     print(f"gate plan: re-run {len(flagged)} of {len(cells)} payload cells "
-          f"({GATE_COOLDOWN}s cooldown, then one block of its runs each)"
+          f"({GATE_COOLDOWN}s cooldown or the row's longer one, then one block of its runs each)"
           + (": " + " | ".join(flagged) if flagged else ""))
 
 

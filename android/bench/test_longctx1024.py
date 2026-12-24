@@ -481,6 +481,33 @@ class PairedGate(unittest.TestCase):
             with self.subTest(name):
                 self.assertEqual(gated(case.pop("first", slow), usual, **case), (0, ""))
 
+    def test_a_rerun_rests_as_long_as_its_row_asks(self):
+        first, retry = [(30.0, 31.0), (30.0, 31.0), (10.0, 31.0)], [(29.0, 30.0)] * 3
+        for asked, between, before in ((None, 120, 180), ("60", 120, 180), ("150", 150, 180), ("300", 300, 300)):
+            row = {**PAIRED, "opts": {**PAIRED["opts"], **({"cooldown": asked} if asked else {})}}
+            with self.subTest(asked), tempfile.TemporaryDirectory(prefix="rest-") as tmp, patch.dict(campaign.LAUNCH_WALL, {}, clear=True):
+                folder, minutes, cmds, slept = Path(tmp), iter(range(60)), [], []
+                for cold, warm in first:
+                    write_launch(folder, next(minutes), cold, warm, "first")
+
+                def launched(cmd, *args, **kwargs):
+                    if "run_cell.py" not in cmd[1]:
+                        return run(cmd, *args, **kwargs)
+                    cmds.append(cmd)
+                    for cold, warm in retry:
+                        write_launch(folder, next(minutes), cold, warm, "retry")
+                    return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+                run = subprocess.run
+                with patch.object(campaign.subprocess, "run", side_effect=launched), patch.object(campaign.subprocess, "call", side_effect=lambda *a, **k: launched(*a, **k).returncode), \
+                     patch.object(campaign.time, "sleep", side_effect=slept.append), \
+                     patch.object(campaign, "wait_nominal", return_value="nominal"), contextlib.redirect_stdout(io.StringIO()) as said:
+                    campaign.apply_gate(row, tmp, 3)
+                    self.assertEqual(campaign.rerun_block_s(row, 3), 3 * 300.0 + 2 * between)
+                self.assertEqual([c[c.index("--cooldown") + 1] for c in cmds], [str(between)])
+                self.assertEqual(slept[:1], [before])
+                self.assertIn(f"cooldown {before}s, re-run once", said.getvalue())
+
     def test_gate_command_carries_the_basis_only_for_two_record_launches(self):
         cases = [
             (PAIRED, 2, True),

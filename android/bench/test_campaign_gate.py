@@ -30,7 +30,7 @@ class GateTests(unittest.TestCase):
         cell = {"runtime": runtime, "model_id": model, "task": TASK, "row": "",
                 "opts": {"runs": "3", **({"backend": backend} if backend else {})}}
         with tempfile.TemporaryDirectory() as tmp, patch.object(run_campaign, "GATE_RETRY", True), \
-             patch.object(run_campaign, "GATE_COOLDOWN", 0), patch.object(run_campaign, "wait_nominal"), \
+             patch.object(run_campaign, "GATE_COOLDOWN", 0), patch.object(run_campaign, "COOLDOWN", 0), patch.object(run_campaign, "wait_nominal"), \
              patch.object(run_campaign, "run_cell_once") as again, contextlib.redirect_stdout(io.StringIO()):
             stem = run_campaign.capture_stem(runtime, backend, model, TASK, None, None)
             for i, rate in enumerate(rates):

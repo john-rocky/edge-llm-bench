@@ -305,7 +305,8 @@ mitigation: a 25-question on-device spot check through
 
 Anchors first, payload interleaved per round (interleave-arms), ≥120 s
 cooldown — between cells AND between the runs inside a multi-run cell
-(`run_cell.py --cooldown`, passed by the campaign runner). Publish every
+(`run_cell.py --cooldown`, passed by the campaign runner). A row with a longer
+`cooldown=` keeps it there too, and before a gate re-run. Publish every
 round. Two versions are called slower or faster only from one session
 (`./bench digest`), same as Apple.
 
