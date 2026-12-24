@@ -77,7 +77,6 @@ takes by itself. One table holds it: `THINKING` in `android/bench/run_cell.py`.
 | Qwen3.5 4B 3D Coder | thinks | off | its `.litertlm` files always write the empty thought, whatever is said |
 | Ornith 1.5 9B | thinks | on | the `.litertlm` file's template is closed to thinking |
 | Qwen3.8 27B | thinks, after a system turn "Reasoning effort is set to xhigh. ..." | nothing | every other runtime then sends the same text; the `.litertlm` files leave the system turn out |
-| Qwen4 35B-A3B | thinks, after a system turn "Reasoning effort is set to high." | nothing | every runtime then sends the same text (swift-jinja 3.3 or newer reads the GGUF's template) |
 
 Records from before this rule keep their setting (`conditions.thinking`) and their count: Qwen3.5 of every size ran with
 thinking off from 2026-12-19, MLX with nothing said until 2026-12-23. MiniCPM5 ran with

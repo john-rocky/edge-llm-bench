@@ -1,7 +1,7 @@
 # Dashboard text-only model set, v1 (prepared 2026-09-05).
 # Model set: Gemma 4
 # E2B/E4B + Qwen3 0.6B/1.7B/4B, text-only first. The 2026-12-19 additions
-# are in part t (the Mac's three large models in part u). Qwen3.5 2B/4B and LFM2.5 placeholders remain disabled below.
+# are in part t (the Mac's two large models in part u). Qwen3.5 2B/4B and LFM2.5 placeholders remain disabled below.
 # See docs/dashboard-cells-v1.md for the model files and platform coverage.
 #
 # Original set: one short-chat cell per (model, arm) on each platform. The arms are

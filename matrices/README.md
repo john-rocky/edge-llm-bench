@@ -89,7 +89,7 @@ which configurations the published runs used.
   or time limits. The job can rotate pushed copies between files.
 - `dashboard-text-v1-ios-{t,b,a}.cells` and `dashboard-text-v1-mac-{t,u,b,a}.cells` split the iPhone 18 Pro and M4 Max
   sets into one session per file. On each platform, part t covers the 2026-12-19
-  additions (the Mac's three large models: part u). Every split starts with the parent set's session anchor and keeps
+  additions (the Mac's two large models: part u). Every split starts with the parent set's session anchor and keeps
   the parent's rows byte-identical and in order.
 - `vl-response-v1.cells` — the vision-language response-time cells (SmolVLM2-500M,
   LFM2.5-VL-450M / 1.6B int4 fixB, InternVL3-1B, Qwen2-VL-2B, Gemma 4 E2B ×
