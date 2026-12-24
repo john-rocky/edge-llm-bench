@@ -2066,6 +2066,10 @@ def job_message_case(tmp):
                 "text check 0/0 (no run carries one); cpu-capped counted 0/13, past the limit of 0; "
                 "FAILURES: none; results/summary rebuilt from the git index (1 -> 4 lines)\n")
     ok(dp.commit_message(facts, 1, 4, []) == expected, "job bench message is byte-identical")
+    fell = dp.commit_message(dp.sitting_facts(tmp, dirs, [{"name": "a", "kind": "b", "fell": [{}, {}]}, {"name": "c", "kind": "b"}]), 1, 4, [])
+    ok("; FAILURES: none; reply fell in 2 of 13 runs (`reply_fell.json`; they count, marked, and give no order); results/summary "
+       in fell and MSG_RE.match(fell.strip()) and not dp.STANDING_WORDS.search(fell) and not message_words(fell),
+       "launches whose reply fell are in the message")
     expected_page = (f"dist: the page from the bench at 12345678 — the {subject} dashboard-job run "
                      f"02:00–03:19 {zone} committed there; `cells.csv` 1 rows added, 1 removed (1 rows); "
                      "checks: check PASS\n")

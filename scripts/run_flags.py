@@ -106,6 +106,8 @@ TABLE = [
     (r"battery-low-at-start-\d+", TELLS, NONE, "an iPhone's run started with so many percent of its battery, less than 20 (same-state-rule)"),
     (r"sampled-at-temperature-[\d.e-]+", TELLS, NONE, "the engine drew its tokens at this temperature, where the task takes the most likely one"),
     (r"end-state-unavailable", TELLS, NONE, "the phone's temperature and battery were not read after the run"),
+    (r"reply-fell-\d+", TELLS, NONE, "the reply ran at that percentage of what this file and engine do on this phone "
+     "(cell_gate.fell, reply_fell.json): the number stays with the run in it, and no order is read from it"),
     (r"prompt-clock-early", TELLS, NONE, "the app stopped llama.cpp's prompt clock too early: its prompt rate is in no number"),
     (r"text-repetition-loop|reply-loop|reply-repeats-itself", TELLS, NONE,
      "the reply goes round in circles up to its end: the number stands with that reason beside it, in no order (told_words)"),

@@ -1069,6 +1069,7 @@ def _blocked(plat, task, one, other, metric):
     a, b, where = one[1], other[1], [place(plat, x[0]) for x in (one, other)]
     out = [f"not computed at the same place ({where[0]} / {where[1]})"] if where[0] != where[1] else []
     out += _whys([*_apart(plat, task, one, other, metric), *_counts_missing(a, b), *_other_replies(task, a, b)])
+    out += [f"the reply fell in {x['reply_fell_n']} of {x['n']} runs of one side" for x in (a, b) if x["reply_fell_n"]]
     if not _on_phone_cpu(plat, one[0]) and where[0] == where[1]:    # there _phone_cpu_unlike asks for more
         heavy = {_heavy(plat, one), _heavy(plat, other)}
         if heavy != {False}:
@@ -2003,6 +2004,8 @@ def arm_row(rows, include_cpu_capped=False, later=False):
         "names_pass": any(r.get("counted_pass") or r.get("launch_pass") == "2-4" for r in sess),     # the form of 2026-12-23
         # {metric: %} by which a later pass was still faster than the counted ones; {} = steady, or no later pass was made
         "rising": rising,
+        # of the pool's runs, the ones whose reply fell (run_flags reply-fell-<percent>): they count, _blocked reads no order
+        "reply_fell_n": sum(any(f.startswith("reply-fell-") for f in run_flags.row_flags(r)) for r in meas),
         "mem": statistics.median(mem) if mem else None,
         "mem_peak": statistics.median(mem_peak) if mem_peak else None,
         "mem_peak_n": len(mem_peak),

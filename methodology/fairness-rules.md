@@ -484,7 +484,9 @@ sign: the flag was in the record, and `render_leaderboard.arm_row` did not read 
   `scripts/run_flags.py` is the one table of these flags. Each either **ends the run** (an exit
   other than 0, a timeout, wrong token counts, a missing or cut report, another context, another
   device, a reply that fails the text check) or **tells something** about a run that counts
-  (`cpu-capped`, `cpu-capped-at-start`, `end-state-unavailable`; for the caps §13 decides).
+  (`cpu-capped`, `cpu-capped-at-start`, `end-state-unavailable`; for the caps §13 decides;
+  `reply-fell-<percent>`: the reply ran far below what this file and engine do on this phone, the
+  run stays in its number and the row gets no order).
 - Runners that write no flag say it in another field, and the table reads that as a flag too:
   `conditions.exitCode` (`engine-exit-<n>`), the apps' `metrics.stopReason` other than `stop` and
   `length` (`stop-<reason>`), a record's `status` (`status-failed`), an endurance session's

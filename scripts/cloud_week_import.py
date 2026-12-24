@@ -78,7 +78,7 @@ TOP_FILES = re.compile(r"(?:SESSION\.json|list\.cells|extra-pins\.json|FAILURES\
 TOP_DIRS = re.compile(r"app-path-[\w-]+|device-jsonl|ddp")
 RECORDS = ("app-path-*", "device-jsonl")           # where scripts/build_summary.py reads them
 LEFT_OUT = re.compile(r"(^|/)(execution-[^/]+/logcat\.txt|system\.log|[^/]*\.ips(?:\.\w+)?|\.DS_Store|\._[^/]*)$")
-POST_WRITES = {"REVIEW.md", "text_screen.json"}     # files the post adds to a dir
+POST_WRITES = {"REVIEW.md", "text_screen.json", "reply_fell.json"}     # files the post adds to a dir
 HOURS = datetime.timedelta(hours=1)
 SPEEDS = ("decodeTokensPerSecond", "promptTokensPerSecond")
 # a folder of one person or one host; USER is what the scrub leaves, runner is every GitHub-hosted machine's

@@ -461,8 +461,11 @@ def left_out_mark(c):
 def pass_mark(c):
     """The mark of a llama-bench row and same-pass-rule: "(mean of repetitions)" or "(first repetition only)" on
     a number none of whose runs has the repetition that counts, "(k runs of another repetition left out)" where
-    others had it; "" on every other row."""
+    others had it. And of a row with runs whose reply fell (run_flags reply-fell-<percent>), which count:
+    "◇ reply fell (k of N runs)". "" on every other row."""
     marks = [f"({c['bench_other']})"] if c.get("bench_other") else []
+    if c.get("reply_fell_n"):
+        marks.append(f"◇ reply fell ({c['reply_fell_n']} of {c['n']} runs)")
     if c.get("bench_left_out_n"):
         marks.append(f"({c['bench_left_out_n']} runs of another repetition left out)")
     return " ".join(marks)
@@ -689,7 +692,7 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
                                thermal_initial=",".join(a["thermal_initial"]),
                                stale=stale)
                     # same-pass-rule, only where it has something to say (pass_mark)
-                    rec.update({k: a[k] for k in ("bench_other", "bench_left_out_n") if a[k]})
+                    rec.update({k: a[k] for k in ("bench_other", "bench_left_out_n", "reply_fell_n") if a[k]})
                     # the session's runs that would have pooled (cache-build runs aside)
                     would = would_pool(a)
                     rec["run_ended"] = run_ended_reason(a)

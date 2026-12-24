@@ -1036,6 +1036,7 @@ def sitting_facts(top, dirs, results=None, back=(), less=None):
         "deferred": [ln for d in dirs for ln in read_lines(os.path.join(top, d), "GATE_DEFERRED.txt")],
         "skipped": [ln for d in dirs for ln in read_lines(os.path.join(top, d), "SKIPPED.txt")],
         "screen": screen_facts(results),
+        "fell": sum(len(r.get("fell") or []) for r in results or []),   # session_check.py check_fell
     }
 
 
@@ -1209,6 +1210,8 @@ def commit_message(f, lines_a, lines_b, waived):
                  + (f" and {len(fails) - 2} more" if len(fails) > 2 else ""))
     subject, sitting = message_subject(f)
     msg = f"results {subject}, {arms}: {sitting}; {text}{caps}; FAILURES: {fail_text}"
+    if f.get("fell"):
+        msg += f"; reply fell in {f['fell']} of {f['runs']} runs (`reply_fell.json`; they count, marked, and give no order)"
     retries = [ln for ln in f["flagged"] if not re.search(r"\b(LEVEL|DEGENERATE|GATE_ERROR)\b", ln.partition(" retry=")[2] or ln)]       # first= was taken out
     if retries:
         msg += f"; spread-check retries kept: {len(retries)} (`FLAGGED.txt`)"

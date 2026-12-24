@@ -274,6 +274,25 @@ A release can move the speed itself. On the lab Galaxy S26 of 2026-12-23 the 1K-
 and 426 tok/s on Gemma 4 E2B and 104, 136 and 162 on E4B with v0.21.0; the same files read 475, 615 and 610, and 208, 204 and
 206, with v0.19.0 on 2026-12-17 (each launch's first pass). Its allow-list line covers that one dir.
 
+## Launches whose reply fell (`reply_fell.json`, 2026-12-23)
+
+On the Galaxy S26, some llama.cpp b11721 launches gave very slow replies even with nominal thermal status.
+Check the reply separately from prompt speed and thermal status. The check applies `cell_gate.fell` to each
+Android launch using its neighbours in the directory and earlier launches in the committed summary.
+It runs even with `GATE_RETRY=0`.
+
+- **Only like with like:** the same phone, runtime, engine version, model file and content of that file
+  (sha256), and a cold pass with cold ones. A release that replies slower than the last one, or an older one
+  that runs again, is not a fall. llama.cpp on the CPU is also held against the file's other tasks; no other
+  engine is, since it may be slow after a long input by itself.
+- **A mark, never a removal:** the run stays in its number and holds no sitting. A note and `fell` in `--json`
+  name it with its percentage and ask for another launch on a cool phone. `<campaign dir>/reply_fell.json`
+  gives its summary row the flag `reply-fell-<percent>` (`run_flags`), the dashboard says
+  `◇ reply fell (k of N runs)` beside the number, and no order is read from the row
+  (`render_leaderboard._blocked`). Commit the file with the dir.
+- **Not seen:** a row whose launches all fell, where no earlier launch and no other task of that version and
+  file exists.
+
 ## The text screen (`text_screen.json`, 2026-10-19)
 
 The Mac and iPhone runners store each run's reply (`outputSample`) and write no text check; the

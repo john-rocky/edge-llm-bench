@@ -42,7 +42,8 @@ prompt token counts), the pin registries as they stood when the sitting ran, and
 and ledger under logs/dashboard-job/. Needs no device and no network. Writes, besides --json /
 --markdown, one file: text_screen.json in a job dir with Mac / iPhone text cells the runner did
 not check (the text screen: the reply proxies' verdict per run, which results/summary reads into
-text_check), only when its content changed; --no-text-screen writes nothing and judges the dirs
+text_check), only when its content changed; and reply_fell.json in an Android dir with launches whose
+reply fell (check_fell; results/summary reads it into run_flags: they count, marked, without an order); --no-text-screen writes nothing and judges the dirs
 as if it were written.
 
 What stays a person's: reading one reply per cell. The markdown output lists one sample per
@@ -67,9 +68,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 sys.path.insert(0, os.path.join(ROOT, "android", "bench"))
 sys.path.insert(0, os.path.join(ROOT, "android", "ddp"))
-from build_summary import (TEXT_SCREEN, TEXT_SCREEN_SCHEMA, as_csv_row, cell_key_of, context_tokens_of,  # noqa: E402
+from build_summary import (REPLY_FELL, TEXT_SCREEN, TEXT_SCREEN_SCHEMA, as_csv_row, cell_key_of, context_tokens_of,  # noqa: E402
                            cpu_cap_drop_of, device_row, mark_first_ever_launches, platform_of, prompt_version_of)
 from bench_common import logical_model, release_of_stamp  # noqa: E402
+from cell_gate import fell  # noqa: E402
 from parsers import llama_cpu_part_unsaid, llama_launch_parts, llama_looks, llama_part_elsewhere  # noqa: E402
 from dashboard_job import anchor_cells, beside_cell_of, is_beside_capture, load_cells, session_stats  # noqa: E402
 from parsers import GPU_ACCELERATOR_PREBUILT, builds_weight_cache, litert_gpu_accelerator, text_integrity  # noqa: E402
@@ -996,6 +998,7 @@ class Check:
         self.falls = []             # what check_cell_prefill found past the line, for check_release_prefill
         self.release_slower = []    # the falls that are a newer release's own speed
         self._launches = None
+        self.fell = []              # the launches whose reply fell (check_fell)
 
     def add(self, rule, detail, items=None):
         """`items`: the (path, record) pairs of the cell the finding is about; the finding then names their paths in
@@ -1555,6 +1558,7 @@ class Check:
         self.check_truth(by_cell, hist, when)
         self.check_release_prefill()
         self.engine_parts_of_phones(parts_seen)
+        self.check_fell(recs, when)
         if debug:
             self.add("debug-build", f"{len(debug)} records from a Debug build (first: {debug[0]})")
         if raw_missing:
@@ -2326,6 +2330,82 @@ class Check:
                                   f"{os.path.basename(then['campaign'])}, the cell's last sitting on this build"
                                   + (", where the phone was hot" if heat else ""))
 
+    def check_fell(self, recs, when):
+        """reply-fell: an Android launch whose reply ran at a small share of what the same file does on
+        the same phone (cell_gate.fell: its two bars and what it compares), against this dir's other
+        launches and every earlier one of the committed summary; no --history to remember, and nothing
+        the runner's gate has to do (GATE_RETRY=0). Only like is compared: the same engine version, since
+        a slower release is a drop for the regression watch and no fall, and the same content of the file.
+        Only llama.cpp on the CPU is also held against the file's other tasks: it is where a whole row fell
+        with nothing but the short chat to show it, while another engine may be slow after a long input by
+        itself, in every launch and with free clocks. A mark, never a removal: the run stays in its number,
+        reply_fell.json names it, so the summary flags it (reply-fell-<percent>, run_flags.TABLE) and no
+        order is read from the row; a note says so and asks for another launch. No finding: it holds no
+        sitting. A row that fell whole with nothing earlier and no other task is not seen."""
+        def usable(row):
+            return (row.get("platform") == "android" and float(row.get("decode_tps") or 0) > 0
+                    and not run_flags.left_out(row) and not (row.get("text_check") or "").startswith("FAIL")
+                    and str(row.get("first_ever")).lower() != "true")
+
+        def file_of(row):
+            return tuple(row.get(k) or "" for k in ("device", "runtime", "model_id", "model_file", "engine_version"))
+
+        def content_of(row):
+            """The sha256 of the row's model file; from its record where the summary is older than the column."""
+            return row.get("model_sha256") or self.repo.record_sha(row.get("source") or "", self.raw) or ""
+
+        def task_of(row):
+            return row.get("task"), str(row.get("context_tokens") or ""), str(row.get("cold_run")).lower()
+        own = [(r, as_csv_row(row)) for r, row in
+               ((r, device_row(p, r, self.ctx["screens"], campaign=f"results/raw/{self.name}")) for p, r in recs) if row]
+        own = [(r, row) for r, row in own if usable(row)]
+        files, begin = {file_of(row) for _, row in own}, when or datetime.datetime.max.replace(tzinfo=datetime.timezone.utc)
+        admitted = self.ctx["admission"](self.raw) if own else {}
+        past = [h for h in (self.repo.history(self.ctx["history"]) if own else []) if file_of(h) in files and usable(h)
+                and os.path.basename(h.get("campaign") or "") != self.name
+                and admitted.get(os.path.basename(h.get("campaign") or ""), True)
+                and (parse_time(h.get("timestamp")) or begin) < begin]
+        runs, content = {}, {id(o): content_of(o) for o in [o for _, o in own] + past}
+        for r, row in own:
+            speeds = collections.defaultdict(list)
+            for o in [o for _, o in own if o is not row] + past:
+                if (file_of(o) == file_of(row) and content[id(o)] == content[id(row)]
+                        and task_of(o)[2] == task_of(row)[2]):
+                    speeds[task_of(o)].append(float(o["decode_tps"]))
+            same = speeds.pop(task_of(row), [])
+            reply = float(row["decode_tps"])
+            share = fell(reply, same, speeds.values() if row["runtime"] == "llama.cpp" else ())
+            if share is not None:
+                runs[str(r.get("id"))] = round(share * 100)
+                self.fell.append({"cell": cell_of(r), "device": row["device"], "id": r.get("id"),
+                                  "timestamp": r.get("timestamp"), "reply_tps": reply, "percent": round(share * 100),
+                                  "against": "the same task" if share == fell(reply, same) else "another task",
+                                  "again": "on a cool phone, the next night"})
+        for x in self.fell:
+            self.note(f"reply fell: {x['cell']} on {x['device']}, {x['timestamp']}: {x['reply_tps']:g} tok/s, {x['percent']} % "
+                      f"of what this file and engine do on this phone in {x['against']}; the run counts, marked, and no order "
+                      f"is read from the row; measure it again {x['again']}")
+        self.write_fell(runs)
+
+    def write_fell(self, runs):
+        """reply_fell.json, when its runs changed; the file goes when none fell; never under --no-text-screen."""
+        path = os.path.join(self.path, REPLY_FELL)
+        try:
+            with open(path, encoding="utf-8") as fh:
+                old = json.load(fh).get("runs")
+        except (OSError, ValueError, AttributeError):
+            old = None
+        if not self.ctx["write_screen"] or (old or {}) == runs:
+            return
+        if not runs:
+            os.remove(path)
+            return
+        with open(path + ".tmp", "w", encoding="utf-8") as fh:
+            fh.write(json.dumps({"schema": "reply-fell.v1", "written_by": f"scripts/session_check.py {self.ctx['version']}",
+                                 "about": "record id -> the reply's percentage of what the same file does on the same phone "
+                                          "(cell_gate.fell); the runs count, marked", "runs": runs}, indent=1) + "\n")
+        os.replace(path + ".tmp", path)
+
     def check_pin_drift(self, stamps, pins, lock, where, day):
         """pin-drift: a LiteRT-LM arm's records stamp an older release than the newest one a
         platform's pin names on the sitting's day (newest_litert): on the page that cell would read
@@ -2505,6 +2585,7 @@ class Check:
             "text_screen": self.screen_result,
             # a newer release that is slower than the one beside it (check_release_prefill): notes, never a finding
             "release_slower": self.release_slower,
+            "fell": self.fell,          # the launches whose reply fell, each asking for another (check_fell)
         }
 
 
@@ -2661,6 +2742,9 @@ def main(argv=None):
                 print(f"        mark {m['rule']}: {m['detail']}")
         if r["text_screen"]:
             print("        " + screen_text(r["text_screen"]))
+        for note in r["notes"]:
+            if note.startswith("reply fell: "):
+                print("        " + note)
     total = collections.Counter(r["verdict"] for r in results)
     print(f"PASS {total['PASS']}  HOLD {total['HOLD']}  FAIL {total['FAIL']}  of {len(results)}")
     if args.json:

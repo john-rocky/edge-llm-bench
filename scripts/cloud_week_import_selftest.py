@@ -532,6 +532,19 @@ def brought(top, good, start):
     ok(rc == 0 and "nothing changed" in last and state(top) == before and git(top, "rev-parse", "HEAD") == head,
        "a call with a folder that is posted changes nothing", text)
 
+    # what the session check writes into a posted folder does not make it another folder; any other file does
+    for name, same in (("reply_fell.json", True), ("text_screen.json", True), ("reply_other.json", False)):
+        path = os.path.join(there, name)
+        kept = os.path.exists(path)
+        if not kept:
+            with open(path, "w") as fh:
+                fh.write("{}\n")
+        rc, last, text = call(top, good, "--check", "--user", user)
+        ok((rc == 0 and "here already" in last) if same else (rc == 1 and "other contents" in text),
+           f"{name} in the posted folder: {'the same folder' if same else 'another one, refused'}", text)
+        if not kept:
+            os.remove(path)
+
     with open(os.path.join(top, "results", "summary", "device-runs.csv"), newline="") as fh:
         rows = [r for r in csv.DictReader(fh) if r["campaign"] == f"results/raw/{P8}"]
     ok(len(rows) == len(records_of(good)) and {r["device"] for r in rows} == {"Pixel 8a (DDP akita-35)"},

@@ -1248,6 +1248,97 @@ def check_engine_parts(tmp):
        f"a marked run costs its set of runs nothing; a launch that failed for another reason is listed as before ({failed})")
 
 
+def check_fell_launches(tmp):
+    """2026-12-23: launches whose reply fell, on lab-unit sittings of their own temp results/raw; the history is
+    one earlier sitting with the file's short chats at 11.8 tok/s."""
+    print("--- launches whose reply fell")
+    raw = os.path.join(tmp, "fell", "results", "raw")
+    os.makedirs(raw)
+
+    def sitting(name, task, speeds, minutes, model="fake/fell", runtime="llama.cpp", engine=PINS["llama.cpp"], sha="c"):
+        recs = []
+        for i, v in enumerate(speeds):
+            r = ddp_record(i, runtime, engine, model=model, task=task, prompt=19 if task == "short-chat" else 1024)
+            r["timestamp"] = now(minutes + i)
+            r["model"].update(sha256=sha * 64, file="fell.gguf")
+            r["metrics"].update(decodeTokensPerSecond=v, firstEver=False)
+            recs.append(r)
+        return ddp_unit(raw, f"2099-09-0{name}-android", cells=[recs])
+
+    def rows_of(unit):
+        name, out = os.path.basename(unit), []
+        for f in sorted(os.listdir(os.path.join(unit, "app-path-android"))):
+            if f.endswith(".json"):
+                path = os.path.join(unit, "app-path-android", f)
+                with open(path) as fh:
+                    row = build_summary.device_row(path, json.load(fh), {}, campaign=f"results/raw/{name}")
+                out.append(dict(row, source=f"results/raw/{name}/app-path-android/{f}"))
+        return out
+
+    def fell_file(unit):
+        path = os.path.join(unit, "reply_fell.json")
+        return open(path, "rb").read() if os.path.exists(path) else None
+    long_text = "long-context-1024-gen256"
+    chats = sitting("1-dashboard-v1-chats", "short-chat", [11.8, 11.7, 11.9], -120)
+    later = sitting("4-dashboard-v1-later", "short-chat", [400.0, 400.0, 400.0], 120, model="fake/later")
+    et = sitting("1-dashboard-v1-et", "short-chat", [11.0, 11.1, 11.2], -120, model="fake/et", runtime="executorch-xnnpack")
+    npu = sitting("1-dashboard-v1-npu", "short-chat", [100.0, 101.0, 99.0], -120, model="fake/npu", runtime="litert-lm-cpu", engine="v0.21.0")
+    hist = os.path.join(tmp, "fell-history.csv")
+    with open(hist, "w", newline="") as fh:
+        rows = rows_of(chats) + rows_of(later) + rows_of(et) + rows_of(npu)
+        # as a summary from before the column: the content is read from the records
+        w = csv.DictWriter(fh, fieldnames=[k for k in rows[0] if k != "model_sha256"], extrasaction="ignore")
+        w.writeheader()
+        w.writerows(rows)
+    low = sitting("2-dashboard-v1-low", long_text, [0.5, 0.9, 0.7], 0)
+    one = sitting("2-dashboard-v1-one", long_text, [6.0, 0.5, 6.2], 0)
+    half = sitting("2-dashboard-v1-half", long_text, [6.0, 6.2, 6.1], 0)
+    old = sitting("2-dashboard-v1-old", "short-chat", [14.0, 15.0, 13.0], 0, model="fake/later")
+    slow = sitting("2-dashboard-v1-slow", long_text, [1.3, 1.3, 1.4], 0, model="fake/et", runtime="executorch-xnnpack")
+    # whole launches at a quarter of the earlier ones: another release, an older one run again, another content under the
+    # same file name; and one that did fall: the same release and content
+    quarter = lambda name, **k: sitting(f"2-dashboard-v1-{name}", "short-chat", [25.0, 25.1, 24.9], 0, model="fake/npu", runtime="litert-lm-cpu", **k)
+    unlike = [quarter("newer", engine="v0.22.0"), quarter("older", engine="v0.18.0"), quarter("content", engine="v0.21.0", sha="d")]
+    like = quarter("like", engine="v0.21.0")
+    units = [low, one, half, old, slow, *unlike, like]
+    _, res, _ = run(units, "--no-text-screen", history=hist)
+    fell = lambda unit: [x["percent"] for x in res[os.path.basename(unit)]["fell"]]
+    ok(fell(low) == [4, 8, 6] and not any(map(fell_file, units)),
+       f"--no-text-screen: the three launches are named, no file is written ({fell(low)})")
+    _, res, _ = run(units, history=hist)
+    r = res[os.path.basename(low)]
+    ok(fell(low) == [4, 8, 6] and fell(one) == [4] and not any(map(fell, (half, old, slow))),
+       f"all of a row fell, one of a row fell, half the short chat's speed is no fall, a later sitting is no reference, "
+       "another engine than llama.cpp is held to the same task only "
+       f"({[fell(u) for u in units]})")
+    ok(not any(map(fell, unlike)) and fell(like) == [25, 25, 25],
+       f"only the same engine version and file content is a reference ({[fell(u) for u in unlike + [like]]})")
+    ok(not any("fell" in f["rule"] for u in units for f in res[os.path.basename(u)]["findings"]),
+       "a fall is no finding: it holds no sitting")
+    notes = [n for n in r["notes"] if n.startswith("reply fell: ")]
+    ok(len(notes) == 3 and "0.5 tok/s, 4 % of" in notes[0] and "in another task; the run counts, marked" in notes[0]
+       and "measure it again on a cool phone" in notes[0],
+       f"each launch has its note, with the percentage and the ask for another launch ({notes[:1]})")
+    flags = [[x for x in build_summary.run_flags.row_flags(row) if x.startswith("reply-fell")] for row in rows_of(low) + rows_of(one)]
+    ok(flags == [["reply-fell-4"], ["reply-fell-8"], ["reply-fell-6"], [], ["reply-fell-4"], []],
+       f"the summary marks exactly the fallen launches ({flags})")
+    ok(not any(build_summary.run_flags.left_out(row) for u in units for row in rows_of(u)),
+       "and leaves none of them out: every run stays in its number")
+    before = [fell_file(u) for u in units]
+    _, res, _ = run(units, history=hist)
+    ok(before == [fell_file(u) for u in units] and fell(low) == [4, 8, 6], "a second run says the same and rewrites nothing")
+    for f in os.listdir(os.path.join(one, "app-path-android")):
+        path = os.path.join(one, "app-path-android", f)
+        if f.endswith(".json"):
+            with open(path) as fh:
+                rec = json.load(fh)
+            rec["metrics"]["decodeTokensPerSecond"] = 6.1
+            with open(path, "w") as fh:
+                json.dump(rec, fh)
+    run([one], history=hist)
+    ok(fell_file(one) is None and fell_file(low), "no launch of a dir fell any more: its file goes")
+
+
 def beside_stamp_cases(tmp, raw, hist):
     print("--- engine-stamp: a beside release has its own slot, identified by the capture")
     et_pin = LOCK["arms"]["executorch"]["tag"]
@@ -2535,6 +2626,7 @@ def main():
     check_release(tmp)
     check_engine_parts(tmp)
     check_gpu_kernels(tmp)
+    check_fell_launches(tmp)
 
     print("--- usage")
     rc, res, out = run([os.path.join(raw, "no-such-dir")], history=hist)

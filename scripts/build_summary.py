@@ -219,6 +219,22 @@ def first_token_clock(d, platform):
     return None
 
 
+# the launches whose reply fell (cell_gate.fell), per record id the percentage they replied at:
+# <campaign dir>/reply_fell.json, written by scripts/session_check.py, read into run_flags (a mark: the run counts)
+REPLY_FELL = "reply_fell.json"
+
+
+def reply_fell_of(f, d, raw_dirs=None):
+    """["reply-fell-<percent>"] for a record its campaign dir's reply_fell.json names, else []."""
+    camp = campaign_dir_of(f, raw_dirs=raw_dirs)
+    try:
+        with open(os.path.join(camp or "", REPLY_FELL), encoding="utf-8") as fh:
+            percent = json.load(fh)["runs"].get(str(d.get("id")))
+    except (OSError, ValueError, KeyError, AttributeError):
+        return []
+    return [] if percent is None else [f"reply-fell-{percent}"]
+
+
 def text_check_of(d, screen=None):
     """conditions.textCheck as the summary's text_check (text-check-rule): "PASS",
     "FAIL:<flag>,<flag>" (the flags android/bench/parsers.text_integrity raised), or ""
@@ -829,7 +845,7 @@ def device_row(f, d, screens, campaign=None, raw_dirs=None):
     counted = llama_bench_rates_of(f, d)
     late, (first_step, first_step_warm, first_step_max) = first_text_late(d), first_step_of(f, d)
     text_check = text_check_of(d, text_screen_of(f, screens, raw_dirs=raw_dirs))
-    flags, stamp = stored_reply.run_flags_of(f, d), m.get("harnessStamp")
+    flags, stamp = stored_reply.run_flags_of(f, d) + reply_fell_of(f, d, raw_dirs=raw_dirs), m.get("harnessStamp")
     # the runner's own check, where it has one, compares whole lines only and counts no prompt tokens
     text_check = stored_reply.verdict(text_check, flags)
     source, found = _source_and_campaign(f, raw_dirs)
