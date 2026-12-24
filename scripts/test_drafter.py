@@ -204,6 +204,13 @@ class ListCheck(Fixture):
 
 
 class Logs(unittest.TestCase):
+    def test_quoted_acceptance_is_not_a_measurement(self):
+        for suffix in ("", "..."):
+            reply = "draft acceptance = 0.5 (1 accepted / 2 generated), mean len = 1.5" + suffix
+            self.assertEqual(parsers.drafted(reply), [None])
+            text = "BenchmarkInfo:\n] Running single-turn conversation\n" + reply + "\nBenchmarkInfo:\n"
+            self.assertEqual(parsers.drafted(text), [None, None])
+
     def test_what_the_helper_did_is_read_from_the_engines_lines(self):
         one = BLOCK.format(rounds=24, pct="55.6", accepted=40, guessed=72, per_round="2.67")
         two = BLOCK.format(rounds=30, pct="37.8", accepted=34, guessed=90, per_round="2.13")

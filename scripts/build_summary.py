@@ -31,7 +31,7 @@ import cpu_library  # noqa: E402
 import lab_pairs  # noqa: E402
 import run_flags  # noqa: E402
 import stored_reply  # noqa: E402
-from parsers import RE_LLAMA_BRACKET, RE_LLAMA_EVAL, RE_LLAMA_PROMPT, is_llama_bench_record, llama_bench_counted  # noqa: E402
+from parsers import llama_timings, RE_LLAMA_BRACKET, is_llama_bench_record, llama_bench_counted  # noqa: E402
 
 OUT = os.path.join(ROOT, "results", "summary")
 
@@ -810,7 +810,7 @@ def lengths_of(f, d):
     if path:
         with open(path, encoding="utf-8", errors="replace") as fh:
             text = fh.read()
-    read, wrote = RE_LLAMA_PROMPT.search(text), RE_LLAMA_EVAL.search(text)
+    _, read, wrote = llama_timings(text)
     prompt, prompt_from = (int(read[1]), FROM_THE_LOG) if read else (counted_later(d), COUNTED_LATER)
     reply_from = None
     if reply is None:

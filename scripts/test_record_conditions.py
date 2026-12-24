@@ -156,6 +156,9 @@ class Threads(unittest.TestCase):
         sys.path.insert(0, os.path.join(rc.measured_files.ROOT, "android", "bench"))
         import run_cell
         said = run_cell.cpu_thread_conditions
+        for other in ("vision_executor_settings: backend: CPU", "] Running single-turn conversation\nexecutor_settings: backend: CPU"):
+            log = other + "\nbackend_config:\nnumber_of_threads: 97\n"
+            self.assertEqual(said("litert-lm", ["tool"], log, "v0.21.0", 8, None, None)["threads"], 4)
         dump = "executor_settings: backend: CPU\nbackend_config:\nnumber_of_threads: 4\n"
         for want, args in (
                 ((4, "engine"), ("litert-lm", ["x --backend=cpu"], dump, "v9", 8, None, None)),

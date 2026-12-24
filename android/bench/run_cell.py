@@ -2137,7 +2137,10 @@ def cpu_thread_conditions(runtime, commands, console, engine_version, processors
         return {"threads": folder_threads, "threadsChosenBy": "model"}
     count = None
     if runtime.startswith("litert-lm"):     # the settings the engine prints, else what its version sets
-        said = re.search(r"executor_settings: backend: CPU.*?\bnumber_of_threads: (\d+)", console, re.S)
+        # Only the main executor's own settings, before conversation output.
+        setup = console.partition(parsers.LINE_RUNNING)[0]
+        said = re.search(r"(?m)^" + parsers.GLOG_PREFIX + r"executor_settings: backend: CPU\r?\n"
+                         r"(?:[a-z_]+:[^\n]*\n)*?number_of_threads: (\d{1,6})\r?$", setup)
         count = int(said[1]) if said else bench_common.LITERT_CPU_THREADS.get(engine_version)
     elif runtime == "executorch":
         count = logged

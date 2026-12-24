@@ -70,9 +70,9 @@ LINE_RUNNING = "] Running single-turn conversation"
 RE_LLAMA_BRACKET = re.compile(
     r"\[ Prompt: ([\d.]+) t/s \| Generation: ([\d.]+) t/s \]")
 RE_LLAMA_PROMPT = re.compile(
-    r"prompt eval time =\s*[\d.]+ ms /\s*(\d+) tokens.*?([\d.]+) tokens per second")
+    r"prompt eval time =\s*[\d.]+ ms /\s*(\d{1,10}) tokens.*?([\d.]+) tokens per second")
 RE_LLAMA_EVAL = re.compile(
-    r"(?<!prompt )eval time =\s*[\d.]+ ms /\s*(\d+) (?:tokens|runs).*?([\d.]+) tokens per second")
+    r"(?<!prompt )eval time =\s*[\d.]+ ms /\s*(\d{1,10}) (?:tokens|runs).*?([\d.]+) tokens per second")
 
 
 def _last_float(rx, text):
@@ -249,33 +249,43 @@ def parse_litert_iterations(text):
 # What the engines print of a helper model that guesses the next tokens, after each reply and only where it guessed: LiteRT-LM a block of its
 # BenchmarkInfo (v0.21.0 runtime/engine/io_types.cc), llama.cpp a line at verbosity 4 (b13368 tools/server/server-context.cpp), whose
 # "mean len" is the tokens a round added to the reply, as LiteRT-LM's "Tokens per round" is
-RE_DRAFTED = re.compile(r"Speculative Decoding \(MTP\):.*?Acceptance rate:[^(\n]*\((?P<accepted>\d+) of (?P<guessed>\d+) drafted tokens\)"
-                        r".*?Tokens per round:\s*(?P<round>[\d.]+)"
-                        r"|draft acceptance = [\d.]+ \(\s*(?P<accepted2>\d+) accepted /\s*(?P<guessed2>\d+) generated\), mean len =\s*(?P<round2>[\d.]+)", re.S)
+RE_MTP = re.compile(
+    r"(?m)^[ \t]*Speculative Decoding \(MTP\):[ \t]*$"
+    r"(?:\n[ \t]+Rounds:.*)?\n[ \t]+Acceptance rate:[^(\n]*\((\d{1,10}) of (\d{1,10}) drafted tokens\).*"
+    r"\n[ \t]+Tokens per round:[ \t]*(\d+(?:\.\d+)?)(?=\s|$)")
+RE_ACCEPTANCE = re.compile(
+    r"slot print_timing:[^\n]*?\| task \d+ \|\s*draft acceptance = [\d.]+ "
+    r"\(\s*(\d{1,10}) accepted /\s*(\d{1,10}) generated\), mean len =\s*(\d+(?:\.\d+)?)(?=\s|$)")
 
 
 def drafted(text):
-    """What a helper model did in each reply of a launch, None for a reply it had no part in."""
-    out = []
-    blocks = RE_BENCHMARK_INFO.split(cut_aggregated(text))[1:] or [text]
-    if "===TWO_PASS server log===" in text:
-        # Keep each server task's timing lines with its own reply.
-        before, _, log = text.partition("===TWO_PASS server log===")
+    """Read engine evidence only. A second reply follows the first BenchmarkInfo."""
+    server = re.search(r"(?m)^===TWO_PASS server log===\r?$", text)
+    pattern = RE_ACCEPTANCE
+    blocks = [text]
+    if server:
+        before, log = text[:server.start()], text[server.end():]
         count = len(re.findall(r"^===TWO_PASS pass \d+ start ", before, re.M))
         tasks = {}
-        for task, line in re.findall(r"slot print_timing:.*?\| task (\d+) \| (.*)", log):
-            tasks.setdefault(task, []).append(line)
+        for match in re.finditer(r"slot print_timing:.*?\| task (\d+) \| .*", log):
+            tasks.setdefault(match[1], []).append(match[0])
         blocks = ["\n".join(lines) for lines in tasks.values()]
         if not blocks or len(blocks) != count:
-            # Unmatched guesses flag the launch without crediting any pass.
             blocks = [""] * max(1, count) + [log]
+    elif RE_BENCHMARK_INFO.search(text):
+        pattern = RE_MTP
+        blocks = [block.partition(LINE_RUNNING)[0] for block in
+                  RE_BENCHMARK_INFO.split(cut_aggregated(text))[1:]]
+    out = []
     for block in blocks:
-        m = RE_DRAFTED.search(block)
-        accepted, guessed, per_round = ((m["accepted"] or m["accepted2"], m["guessed"] or m["guessed2"], m["round"] or m["round2"])
-                                        if m else (0, 0, 0))
-        out.append({"guessedTokens": int(guessed), "acceptedTokens": int(accepted), "acceptedPct": round(100 * int(accepted) / int(guessed), 1),
-                    "tokensPerRound": float(per_round)} if int(guessed) else None)
-    return out
+        match = pattern.search(block)
+        if not match or not int(match[2]):
+            out.append(None)
+            continue
+        accepted, guessed = int(match[1]), int(match[2])
+        out.append({"guessedTokens": guessed, "acceptedTokens": accepted,
+                    "acceptedPct": round(100 * accepted / guessed, 1), "tokensPerRound": float(match[3])})
+    return out or [None]
 
 
 def drafter_flags(drafts, drafter):
@@ -376,19 +386,28 @@ def text_integrity(value):
             "flags": flags, "method": "r3-r4-response-boundary + lexical screen; full text retained"}
 
 
+def llama_timings(text):
+    """Performance lines from llama.cpp, without user or model prose."""
+    bracket = RE_LLAMA_BRACKET.search(text)
+    if bracket:
+        # A timing tag can be glued to the last word of the reply.
+        text = "\n".join(re.findall(
+            r"(?:slot print_timing:[^\n]*?\| task \d+ \||llama_perf_context_print:)[^\n]*", text))
+    return bracket, RE_LLAMA_PROMPT.search(text), RE_LLAMA_EVAL.search(text)
+
+
 def parse_llama_cli(text):
     """llama-cli perf print -> metrics dict. No TTFT (absent, not derived). The rates are the bracket
     summary's where it was printed; the lengths of the prompt and of the reply are the log's."""
+    b, prompt, reply = llama_timings(text)
     m = {}
-    p = RE_LLAMA_PROMPT.search(text)
-    if p:
-        m["promptTokenCount"] = int(p.group(1))
-        m["promptTokensPerSecond"] = float(p.group(2))
-    e = RE_LLAMA_EVAL.search(text)
-    if e:
-        m["generatedTokenCount"] = int(e.group(1))
-        m["decodeTokensPerSecond"] = float(e.group(2))
-    b = RE_LLAMA_BRACKET.search(text)
+    for hit, count, rate in (
+            (prompt, "promptTokenCount", "promptTokensPerSecond"),
+            (reply, "generatedTokenCount", "decodeTokensPerSecond")):
+        if hit:
+            m[count] = int(hit[1])
+            if not b:
+                m[rate] = float(hit[2])
     if b:
         m["promptTokensPerSecond"] = float(b.group(1))
         m["decodeTokensPerSecond"] = float(b.group(2))

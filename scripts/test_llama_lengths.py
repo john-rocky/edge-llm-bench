@@ -78,6 +78,12 @@ def logged(text, d, folder):
 
 
 class Runner(unittest.TestCase):
+    def test_reply_cannot_supply_a_count_or_break_the_summary(self):
+        for speed in ("..", "333.3"):
+            text = f"An example: eval time = 3 ms / 888 tokens ({speed} tokens per second)"
+            self.assertEqual(parsers.parse_llama_cli(text + SUMMARY), parsers.parse_llama_cli(SUMMARY))
+        self.assertEqual(parsers.parse_llama_cli(LOG.replace("729.6", "..") + SUMMARY)["promptTokensPerSecond"], 729.6)
+
     def test_both_lengths_come_from_the_log(self):
         want = {"promptTokenCount": 19, "generatedTokenCount": 128, "promptTokensPerSecond": 729.6, "decodeTokensPerSecond": 97.5}
         self.assertEqual(parsers.parse_llama_cli(LOG + SUMMARY), want)
@@ -145,7 +151,7 @@ class Summary(unittest.TestCase):
     def test_the_log_of_the_run_comes_first(self):
         row = next(r for r in rows() if r["prompt_tokens"] != "19")
         for text, want in ((LOG + SUMMARY, (19, build_summary.FROM_THE_LOG, 128)),
-                           ("an answer\n" + SUMMARY, (int(row["prompt_tokens"]), build_summary.COUNTED_LATER, None))):
+                           ("An example: prompt eval time = 3 ms / 888 tokens (333.3 tokens per second)\n" + SUMMARY, (int(row["prompt_tokens"]), build_summary.COUNTED_LATER, None))):
             with tempfile.TemporaryDirectory() as folder:
                 with open(os.path.join(folder, "run1.log"), "w", encoding="utf-8") as fh:
                     fh.write(text)
