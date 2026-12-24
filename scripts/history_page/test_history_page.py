@@ -40,7 +40,7 @@ from reasons import reason_text  # noqa: E402
 import build_summary  # noqa: E402
 from build_summary import DEVICE_FIELDS  # noqa: E402
 
-judge.set_line = lambda plat, where, metric, task="": judge.APART
+SET_LINE, judge.set_line = judge.set_line, lambda plat, where, metric, task="", device="": judge.APART
 judge.fastest_forms.TABLE = "none"      # the records here are made up, and the repository's own table says nothing of them
 IPHONE = {"modelIdentifier": "iPhone17,1", "systemName": "iOS", "systemVersion": "26.2", "ddp": {"deviceId": "iphone16pro"}}
 HEAD, LONG = "native-benchmark-1024x256", "long-context-1024-gen256"
@@ -4021,6 +4021,20 @@ class HistoryPage(unittest.TestCase):
         page = self.page()
         (link,) = re.findall(r'in these tests further down: <a href="#([^"]+)">Galaxy S26 \(cloud phone m1q-36\), GPU, 20 tokens in, 128 out</a>\.', page)
         self.assertIn(f'<details class="task" id="{link}">', page)
+
+    def test_the_run_range_and_colours_are_the_same_with_both_tables(self):
+        task = {"task": "native-benchmark-20x128"}
+        stalled = dict(task, each=[(0.5, 100.0), (0.9, 101.0), (0.4, 99.0)])
+        self.results.session("2026-12-23", [("litert-lm-gpu", "v0.21.0", 1, 100, stalled),
+                                            ("llama.cpp-gpu", "b13500", 13, 800, task)], run="0001", phone=OWN)
+        local = os.path.join(self.results.path, "widths-local.tsv")
+        with unittest.mock.patch.object(judge.widths, "LOCAL_TSV", local), unittest.mock.patch.object(judge, "set_line", SET_LINE):
+            first = self.page()
+            self.assertIn("runs 0.4 to 0.9", first)
+            self.assertIn("more than 15 % for replies and 15 % for the first token", first)
+            with open(local, "w", encoding="utf-8", newline="") as fh:
+                judge.widths.write(fh, [dict(judge.widths.line("android", "GPU", "decode_tps", "short-chat"), width_percent="125")])
+            self.assertEqual(self.page(), first)
 
     def test_a_console_log_under_a_record_name_is_not_a_lost_record(self):
         self.results.session("2026-12-23", [("litert-lm-gpu", "v0.21.0", 100, 1000)], run="0001")

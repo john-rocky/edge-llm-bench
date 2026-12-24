@@ -53,24 +53,29 @@ def note_words(why):
     return next((says for begins, says in sorted(known, key=lambda x: -len(x[0])) if why.startswith(begins)), "not measured the same way")
 
 
-def width(plat, where, metric, task=""):
+def width(plat, where, metric, task="", device=""):
     """How many % two numbers of a row may be apart and still have one colour: how far the same file moves from launch to launch on that kind of device
     (methodology/widths.tsv; the short chat has lines of its own), in one set of runs or in two: what two days may do is said by the ※. None = the same
-    file can be more than twice as fast as itself there: such numbers are not compared. An NPU without a line, and no other place, has the GPU's."""
-    at = "GPU" if where == "NPU" and widths.line(plat, where, metric, task) is None else where
-    percent = widths.width(plat, at, metric, task)
+    file can be more than twice as fast as itself there: such numbers are not compared. A public NPU without a line uses the GPU line."""
+    at = "GPU" if where == "NPU" and not widths.local_phone(plat, device) and widths.line(plat, where, metric, task, device) is None else where
+    percent = widths.width(plat, at, metric, task, device)
     return None if percent is None or percent > 100 else Fraction(str(percent))
 
 
-def row_legend(task=""):
+def row_legend(task="", device=""):
     """The words below a table that has these colours, with the widths of the file; task: "short-chat" for a table of short chats."""
     def span(plats, places):
-        some = [percent for plat in plats for at in places for m in NUMBERS if (percent := width(plat, at, m, task)) is not None]
+        some = [percent for plat in plats for at in places for m in NUMBERS if (percent := width(plat, at, m, task, device)) is not None]
+        if not some:
+            return "no comparison"
         return " to ".join(dict.fromkeys(f"{float(x):g}" for x in (min(some), max(some))))
     others = [plat for plat in widths.KIND if plat != "android"]
     if widths.task_kind(task) == widths.CHAT:
+        reply = width("android", "CPU", "decode_tps", task, device)
         same = (f"About the same in the short chat: within {span(others, ('CPU', 'GPU', 'NPU'))} % (Android phones: {span(['android'], ('CPU', 'GPU', 'NPU'))} %), because the same "
                 "run differs that much from launch to launch. ")
+        if reply is not None:
+            same += f"Android CPU: {float(reply):g} % for replies. "
     else:
         same = (f"About the same: within {span(others, ('CPU', 'GPU'))} % (Android phones: {span(['android'], ['CPU'])} % on the CPU, {span(['android'], ['GPU'])} % on the GPU, where "
                 "the same run differs that much from launch to launch). ")
@@ -110,7 +115,8 @@ def row_marks(plat, task, line, metric="decode_tps", digits=2, outside=None, unl
     for where, keys in rows.items():
         own = {k: ([(unlike[k], unlike[k])] if k in unlike else []) + _of_itself(plat, task, judged[k], metric, k in estimate) for k in keys}
         if len(keys) > 1:
-            if (percent := width(plat, where, metric, task)) is None:
+            device = judged[keys[0]][1].get("device", "")
+            if (percent := width(plat, where, metric, task, device)) is None:
                 uncompared += (f"The {MANY[metric]} on the {where} are not compared: two runs of the same file differ too much there.",)
                 pairs.update(dict.fromkeys(itertools.permutations(keys, 2), "numbers"))
                 notes.update({k: said for k, said in own.items() if said})

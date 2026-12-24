@@ -512,8 +512,8 @@ def stand_legend(rows):
     out = "<p>Every number is the measured speed. "
     if any(S.ranking(r, m) for r in rows for m in S.SPEEDS):
         out += ('<span class="best">&nbsp;Green&nbsp;</span> is the fastest and <span class="worst">&nbsp;red&nbsp;</span> the slowest of the numbers '
-                "that can be ranked in a line: no run of one reaches the runs of the other, and their middle values are more than "
-                f"{judge.APART} % apart ({judge.APART_SITTINGS} % when they were not measured in one session). ")
+                "that can be ranked in a line. The runs do not overlap and the middle values must clear the gap for that test. "
+                "The tables below give the gaps for a single session. Other conditions can require a larger lead. ")
     return out + ("Two numbers are ranked only when they were measured in the same way and with files of the same bits. Where they are not, "
                   "a note says why.</p>")
 
@@ -1113,6 +1113,12 @@ def legend(data, rows, notes):
     if any(S.ranking(row, m) for row in rows for m in S.METRICS):
         text.append('<span class="best">&nbsp;Green&nbsp;</span> the fastest, <span class="worst">&nbsp;red&nbsp;</span> the slowest of the numbers of a line '
                     "that can be ranked. A number with a note is not one of them.")
+    row = rows[0]
+    widths = [judge.widths.width(row["platform"], row["processor"], m, row["task"], row["device"]) for m in judge.widths.NUMBER]
+    reply, prompt, first = (f"{w:g} %" for w in widths)
+    text.append(f"In one session the medians must differ by more than {reply} for replies, {prompt} for prompts and {first} for the first token."
+                if judge.widths.task_kind(row["task"]) != judge.widths.CHAT else
+                f"In one session the medians must differ by more than {reply} for replies and {first} for the first token. Short prompts have no order.")
     past, steps = ([step for step in steps if step["past"] is side] for side in (True, False))
     if past:
         text.append("A day and an older version under a number: " + "; ".join(words for kind, words in (

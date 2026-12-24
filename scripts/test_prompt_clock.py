@@ -21,7 +21,7 @@ import render_leaderboard as board  # noqa: E402
 
 
 def setUpModule():      # the numbers here ask about the clock, not about the line of a place. The next module of the same run gets that line back
-    line = patch.object(board, "set_line", lambda plat, where, metric, task="": board.APART)
+    line = patch.object(board, "set_line", lambda plat, where, metric, task="", device="": board.APART)
     line.start()
     unittest.addModuleCleanup(line.stop)
 

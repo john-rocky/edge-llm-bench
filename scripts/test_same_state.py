@@ -32,6 +32,7 @@ import render_dashboard  # noqa: E402
 import render_dashboard_html  # noqa: E402
 import prompt_clock  # noqa: E402
 import pair_orders  # noqa: E402
+import published_devices  # noqa: E402
 import public_files  # noqa: E402
 import render_leaderboard as board  # noqa: E402
 import row_colours  # noqa: E402
@@ -49,7 +50,7 @@ UNREAD = {"model_id": "org/m", "model_file": "m-4bit.gguf"}
 NOT_FASTER = [{"engine": "litert-lm", "platforms": ["mac"], "metrics": list(board.SPEEDS), "times": [0.01, 1], "how": "", "says": ""}]
 NATIVE, SHORT, LONG = "native-benchmark-1024x256", "short-chat", "long-context-1024-gen256"
 board.fastest_forms.TABLE = "none"      # the records here are made up, and the repository's own tables say nothing of them
-SET_LINE, board.set_line = board.set_line, lambda plat, where, metric, task="": board.APART
+SET_LINE, board.set_line = board.set_line, lambda plat, where, metric, task="", device="": board.APART
 FIRST, START_UP, FULL, NEW = board.FIRST_PASS, board.START_UP_RUN, board.FULL_PASS, board.NEW_ENGINE
 
 
@@ -337,7 +338,7 @@ class SameState(unittest.TestCase):
 
     def of_states(self, *lines):
         """methodology/widths.tsv for a test: (device, place, runtime, number, task, the earlier state, the later one, the line in %)."""
-        return patch.object(board.widths, "state_lines", lambda: {x[:-1]: {"width_percent": str(x[-1]), "largest_percent": f"{x[-1] / 1.5:.1f}"} for x in lines})
+        return patch.object(board.widths, "state_lines", lambda path=None: {x[:-1]: {"width_percent": str(x[-1]), "largest_percent": f"{x[-1] / 1.5:.1f}"} for x in lines})
 
     def test_two_states_have_an_order_only_past_the_line_of_that_difference(self):
         """The lead, made smaller by the line, has to be an order still, whichever side is ahead. The line is that of the runtime in the earlier state; without one there is no order."""
@@ -1383,13 +1384,57 @@ class SameState(unittest.TestCase):
             got = self.colours(values)
             self.assertEqual((self.letters(values), got.wide and got.wide[0]), (marks, row_colours.WIDE if wide else None), values)
 
+    def test_a_new_phone_uses_plain_widths_until_its_group_has_a_line(self):
+        widths = board.widths
+        phone = f"Test phone ({published_devices.names()[1]}-35)"
+        args = "android", "CPU", "decode_tps", SHORT
+
+        reference = next(code for code, name in widths.DEVICES if name == widths.line(*args)["largest_device"])
+
+        def compare(device):
+            pair = [cell("android", arm, [v] * 3, minutes=minutes, device=device, cpu_cap_start_drop_pct="0")
+                    for arm, v, minutes in (("litert-lm-cpu", 112, (1, 4, 5)), ("onnxruntime-genai-cpu", 100, (2, 3, 6)))]
+            return board.row_marks("android", SHORT, dict(enumerate(pair))), board.order("android", SHORT, *pair)
+
+        with tempfile.TemporaryDirectory() as folder, patch.object(board, "set_line", SET_LINE):
+            local = pathlib.Path(folder) / "widths-local.tsv"
+            with patch.object(widths, "LOCAL_TSV", local):
+                self.assertEqual(widths.said(*args, phone), "10 %, not measured yet")
+                for place, expected in (("CPU", [10, 10, 10]), ("GPU", [20, 30, 30]), ("NPU", [20, 30, 30])):
+                    self.assertEqual([row_colours.width("android", place, m, SHORT, phone) for m in widths.NUMBER], expected)
+                public = compare(reference)
+                self.assertEqual(public[0].marks, {0: "best", 1: "worst"})
+                self.assertEqual(public[1], (0, board.SAME_BITS))
+                self.assertEqual(compare(phone), public)
+                state = "litert-lm-cpu", "decode_tps", LONG, FIRST, FULL
+                self.assertIsNone(widths.state_line("android", phone, *state))
+                sample = dict(widths.line(*args), width_percent="25", measured_on=phone)
+                move = dict(widths.state_line("android", reference, *state), measured_on=phone, width_percent="55")
+                gpu = dict(sample, processor="GPU", width_percent="35")
+                with local.open("w", encoding="utf-8", newline="") as fh:
+                    widths.write(fh, [sample, gpu, move])
+                self.assertEqual(widths.state_line("android", phone, *state)["width_percent"], "55")
+                self.assertEqual(widths.said(*args, phone), "25 %")
+                alias = f"Test phone (DDP {published_devices.names()[1]}-35)"
+                self.assertEqual(widths.width(*args, alias), 25)
+                self.assertEqual(board.set_line(*args, phone), 25)
+                self.assertEqual(widths.width("android", "GPU", "decode_tps", SHORT, phone), 35)
+                self.assertEqual(row_colours.width("android", "NPU", "decode_tps", SHORT, phone), 20)
+                self.assertEqual(widths.width("android", "GPU", "prefill_tps", SHORT, phone), 30)
+                self.assertIn("25 % for replies", board.row_legend(SHORT, phone))
+                marks, order = compare(phone)
+                self.assertEqual(marks.marks, {0: "best", 1: "best"})
+                self.assertIsNotNone(marks.wide)
+                self.assertIsNone(order)
+                self.assertEqual(compare(reference), public)
+
     def test_the_short_chat_has_widths_of_its_own(self):
         def marks(task, metric="decode_tps"):
             values = {"a": 300, "b": 240, "c": 100}
             line = {k: cell("android", arm, (v - .1, v, v + .1), NATIVE, cold=False, metric=metric) for (k, v), arm in zip(values.items(), ("litert-lm-gpu", "llama.cpp-gpu", "mlx-swift-gpu"))}
             got = board.row_marks("android", task, line, metric, estimate=values)       # the values as they are: the test is about the width
             return got.marks, bool(got.wide)
-        with patch.object(row_colours.widths, "line", lambda plat, place, metric, task="": None if place == "NPU" else {"width_percent": "50" if task == "short-chat" else "5"}):
+        with patch.object(row_colours.widths, "line", lambda plat, place, metric, task="", device="": None if place == "NPU" else {"width_percent": "50" if task == "short-chat" else "5"}):
             self.assertEqual([marks("short-chat"), marks(NATIVE)], [({"a": "best", "b": "best", "c": "worst"}, True), ({"a": "best", "c": "worst"}, False)])
             self.assertEqual(marks("short-chat", "ttft_ms"), ({"a": "worst", "b": "worst", "c": "best"}, False))
             self.assertEqual([row_colours.width("android", "NPU", "decode_tps", task) for task in ("short-chat", NATIVE)], [50, 5])       # the GPU's
@@ -1407,8 +1452,8 @@ class SameState(unittest.TestCase):
         known, usual = row_colours.widths.width, row_colours.widths.line
         self.assertEqual({board.place("android", arm) for arm in cpu}, {"CPU"})
         there = lambda plat, at, metric, task: (plat, at, task) == ("android", "CPU", "short-chat") and metric != "decode_tps"  # noqa: E731
-        none = lambda plat, at, metric, task="": None if there(plat, at, metric, task) else known(plat, at, metric, task)  # noqa: E731
-        far = lambda plat, at, metric, task="": dict(usual(plat, at, metric, task), width_percent="101") if there(plat, at, metric, task) else usual(plat, at, metric, task)  # noqa: E731
+        none = lambda plat, at, metric, task="", device="": None if there(plat, at, metric, task) else known(plat, at, metric, task)  # noqa: E731
+        far = lambda plat, at, metric, task="", device="": dict(usual(plat, at, metric, task), width_percent="101") if there(plat, at, metric, task) else usual(plat, at, metric, task)  # noqa: E731
         for name, new in (("width", none), ("line", far)):       # the reader says that there is none, or the file has more than twice
             with patch.object(row_colours.widths, name, new):
                 for metric, words in (("prefill_tps", "prompt speeds"), ("ttft_ms", "times to the first word")):
@@ -1425,7 +1470,7 @@ class SameState(unittest.TestCase):
                 self.assertEqual((set(row_of(cpu, "decode_tps").marks.values()), row_of(cpu, "decode_tps").uncompared), ({"best", "worst"}, ()))
                 self.assertNotRegex(board.row_legend("short-chat"), r"\b1\d\d %")
         # a place without a line never has another place's; an NPU alone has the GPU's until it has its own
-        with patch.object(row_colours.widths, "line", lambda plat, at, metric, task="": {"width_percent": "20"} if at == "GPU" else None):
+        with patch.object(row_colours.widths, "line", lambda plat, at, metric, task="", device="": {"width_percent": "20"} if at == "GPU" else None):
             self.assertEqual([row_colours.width("android", at, "prefill_tps", "short-chat") == 20 for at in ("GPU", "NPU", "CPU")], [True, True, False])
 
     def test_a_number_that_is_out_is_grey_and_takes_no_colour(self):
@@ -1794,18 +1839,17 @@ class SameState(unittest.TestCase):
             self.assertEqual(said("mac", ("litert-lm", "mlx-swift"), speed, line), want, (line, speed))
 
     def test_a_short_chat_has_lines_of_its_own_and_a_wide_one_on_a_phone_s_processor(self):
-        """methodology/widths.tsv by the task: a Mac's GPU takes 20 % for the first token of a short chat and 5 % for that of a long text. On a phone's CPU one file read its short
-        prompt twice as fast in one launch as in the next: only a lead larger than that is an order there, and the words name the distance."""
+        """The first word needs a larger lead in the short chat than in a text. The explanation gives the width."""
         chat, text = "short-chat", LONG
         with patch.object(board, "set_line", SET_LINE):
             self.assertEqual([board.set_line("mac", "GPU", "ttft_ms", t) for t in (chat, text)], [20, 5])
-            self.assertEqual([board.set_line("android", "CPU", m, chat) for m in ("decode_tps", "prefill_tps", "ttft_ms")], [20, 110, 135])
+            self.assertEqual([board.set_line("android", "CPU", m, chat) for m in ("decode_tps", "prefill_tps", "ttft_ms")], [5, 80, 40])
             self.assertEqual([board.set_line("android", "CPU", m, text) for m in ("decode_tps", "prefill_tps", "ttft_ms")], [10, 10, 10])
-            for task, metric, speed, near in ((chat, "ttft_ms", 20, True), (chat, "ttft_ms", 30, False), (chat, "decode_tps", 30, False), (text, "ttft_ms", 20, False)):
-                pair = [(arm, {**cell("android", arm, (v - .1, v, v + .1), task, ttft_ms=str(60000 / v), device="Pixel 8a")[1], "launches": [f"2026-12-20T0{t}:00:00Z" for t in times]})
+            for task, metric, speed, near in ((chat, "ttft_ms", 13, True), (chat, "ttft_ms", 20, False), (chat, "ttft_ms", 30, False), (chat, "decode_tps", 30, False), (text, "ttft_ms", 20, False)):
+                pair = [(arm, {**cell("android", arm, (v - .1, v, v + .1), task, ttft_ms=str(60000 / v))[1], "launches": [f"2026-12-20T0{t}:00:00Z" for t in times]})
                         for arm, v, times in (("litert-lm-cpu", 10, (1, 4)), ("llama.cpp-cpu", speed, (2, 3)))]
                 words = board.not_ranked("android", task, *pair, metric)
-                self.assertEqual("no more than 135 % apart, and one program has been that far from itself here inside one set of runs" in words, near, (task, metric, speed, words))
+                self.assertEqual("no more than 40 % apart, and one program has been that far from itself here inside one set of runs" in words, near, (task, metric, speed, words))
                 self.assertFalse(any("different sessions" in w for w in words), words)
                 if near:
                     self.assertIsNone(board.order("android", task, *pair, metric))

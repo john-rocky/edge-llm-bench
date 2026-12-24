@@ -64,7 +64,9 @@ same place (CPU, GPU or NPU), the same work, the same state before the counted p
 that difference was measured to do at most, and the words say so) and model files of the same bits, when
 their runs do not overlap, and when the medians are more than 5 % apart (more between two run folders; for the first token
 also more than 10 ms). With files of other bits they only say whose number is the better one. The prompt speed of a short
-chat gets no order. All conditions:
+chat gets no order. In the public Android short chats the widths for reply speed, prompt speed and time to the first token
+are 5 %, 80 % and 40 % on the CPU and 15 %, 20 % and 15 % on the Galaxy S26 GPU. The prompt width describes how much the
+speed varies. The [width table](../methodology/widths.tsv) gives the counts. All conditions:
 [rules](../methodology/fairness-rules.md#1611-how-our-tables-read-these-rules).
 
 `⇡` beside a number: the runtime has a faster public form (another build, model file or setting that somebody measured, or that

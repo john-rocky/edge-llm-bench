@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
 """The widths inside which two numbers count as about the same (scripts/widths.py, methodology/widths.tsv)."""
+import csv
 import os
+from pathlib import Path
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import published_devices
 import widths
 
 
@@ -44,14 +48,43 @@ class TheFile(unittest.TestCase):
         self.assertEqual((line["task"], line["processor"], line["how_counted"]), (widths.CHAT, "GPU", widths.NEXT))
         self.assertNotEqual(widths.width("android", "llama.cpp", "prefill_tps", "short-chat"), widths.width("android", "llama.cpp", "prefill_tps"))
 
-    def test_a_number_that_moves_far_has_a_wide_line_and_not_none(self):
-        """The prompt speed and the first word of the short chat on a phone's processor: a number that lies further apart than one file ever lay from itself is told."""
-        for metric, percent in (("prefill_tps", 110), ("ttft_ms", 135)):
+    def test_the_short_chat_uses_the_count_of_the_phone_group(self):
+        """The CPU and NPU have different counts for the short chat."""
+        for metric, percent in (("prefill_tps", 80), ("ttft_ms", 40)):
             self.assertEqual(widths.width("android", "litert-lm-cpu", metric, "short-chat"), percent)
             self.assertEqual(widths.said("android", "CPU", metric, "short-chat"), f"{percent} %")
             self.assertEqual(widths.width("android", "CPU", metric, "long-context-1024-gen256"), 10)
-            self.assertLess(widths.width("android", "NPU", metric, "short-chat"), widths.OWN)       # it is the processor's own and stands in for no neighbour
-        self.assertEqual(widths.width("android", "CPU", "decode_tps", "short-chat"), 20)
+            self.assertEqual(widths.width("android", "NPU", metric, "short-chat"), 25 if metric == "prefill_tps" else 40)
+        self.assertEqual(widths.width("android", "CPU", "decode_tps", "short-chat"), 5)
+
+    def test_the_listed_phones_do_not_change_widths_tsv(self):
+        listed = published_devices.pattern()
+        with (Path(widths.ROOT) / "results/summary/device-runs.csv").open(newline="", encoding="utf-8") as fh:
+            rows = list(csv.DictReader(fh))
+        public = [r for r in rows if r["platform"] != "android" or not listed.search(r["device"])]
+        with tempfile.TemporaryDirectory() as folder:
+            def count(name, records):
+                directory = Path(folder) / name / "methodology"
+                directory.mkdir(parents=True)
+                first, local = directory / "widths.tsv", directory / "widths-local.tsv"
+                first.write_bytes(Path(widths.WIDTHS_TSV).read_bytes())
+                widths.rebuild(records, first, local, widths.left_out())
+                return first, local
+
+            first, local = count("public", public)
+            self.assertFalse(local.exists())
+            self.assertIsNone(listed.search(first.read_text(encoding="utf-8")))
+            self.assertEqual(first.read_bytes(), Path(widths.WIDTHS_TSV).read_bytes())
+            both, local = count("both", rows)
+            self.assertEqual(both.read_bytes(), first.read_bytes())
+            self.assertEqual(local.exists(), len(rows) > len(public))
+            if local.exists():
+                self.assertEqual(local.read_bytes().splitlines()[0], first.read_bytes().splitlines()[0])
+                self.assertEqual(set(widths.lines(local)), {k for k in widths.lines(first) if k[0] == "Android"})
+                for r in widths._read(local):
+                    for name in filter(None, r["measured_on"].split(", ")):
+                        self.assertRegex(name, listed)
+                self.assertTrue(widths.state_lines(local))
 
     def test_the_words_say_where_nobody_measured(self):
         self.assertEqual(widths.said("linux", "CPU", "decode_tps"), "5 %, not measured yet")

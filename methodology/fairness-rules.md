@@ -1004,6 +1004,10 @@ fills a step of 128 tokens, so 2 tokens take as long as 100, and a single reply 
 number stays visible, without an order, and where an order is asked for the answer is "too few prompt tokens for a speed". What
 can be compared is the time to the first token.
 
+For the public Android CPU records the short-chat widths correspond to ratios of 1.80 for prompt speed
+and 1.40 for time to the first token. On the Galaxy S26 GPU the ratios are 1.15 for reply speed, 1.20 for
+prompt speed and 1.15 for time to the first token. The prompt width describes variation only (16.11).
+
 ### 16.7 When one runtime is called faster
 
 We compare only rows of the same place of compute: CPU with CPU, GPU with GPU, NPU with NPU. A view that shows each runtime at
@@ -1130,11 +1134,10 @@ One runtime is called faster only when all of these hold:
    its counted passes), and the medians are more than 5 % apart; for the time to the first token also more than 10 ms. On an
    Android phone one program was further than that from itself in one session. There the medians have to lie more than 10 %
    apart on the CPU, and on the GPU more than 20 % in the reply and 30 % in the prompt and the first token. A short chat has
-   widths of its own on every device: for the first token 20 % on the GPU of a Mac, an iPhone or an Android phone, 15 % on that
-   of the Windows laptop, 10 % on a Mac's CPU. On an Android phone's CPU one program has read a short prompt twice as fast in
-   one launch as in another. There the first tokens have to lie more than 135 % apart: one is more than 2.35 times the other.
-   `methodology/widths.tsv` has all widths and what was counted. Each of these distances is read at the far end of the span of
-   no. 6.
+   widths of its own on every device. For the first token the width on the GPU is 20 % on a Mac or an iPhone and 15 % on
+   Windows. For Android the public table gives 15 % on the GPU and 40 % on the CPU. The CPU of a Mac takes 10 %.
+   Each group of phones has its own table (see Colors of a row). Each of these distances is read at the far end of
+   the span of no. 6.
    - Three things can hold a number back: its launches were still getting faster (16.1), other programs ran beside them (16.2),
      or a known fault holds a phone's number down.
    - A number that was still getting faster is never called the slower one, because it could have been the faster one. It may
@@ -1506,7 +1509,7 @@ which counter sees what.
     lines. With 1,024 tokens in and 256 out, four files of LiteRT-LM on the GPU of the Mac with M4 Max were timed with a new
     engine for each pass and after a full pass. The prompt speed and the first token moved by up to 9.8 %, the reply by up to
     3.8 %, so the lines are 14.7 % and 5.7 %. Between a first pass and a new engine in a used process, the lines there are
-    481.3 % for the prompt speed and first token, and 102.3 % for the reply. On the Galaxy S26's GPU one file of LiteRT-LM was
+    481.3 % for the prompt speed and first token, and 102.3 % for the reply. For that same native benchmark on the Galaxy S26's GPU, one LiteRT-LM file was
     timed in a first pass and after a full one. The moves were 42.2 % in the prompt speed, 39.1 % in the first token and 6.5 %
     in the reply, so the lines are 63.3 %, 58.6 % and 9.8 %. There is no record of a new engine beside a full pass with longer
     prompts on the Mac or on an iPhone.
@@ -1552,19 +1555,24 @@ which counter sees what.
   `AS_PUBLISHED_NOTE` above it and the bits of each file in its row (`bits_words`), and today every count keeps the two kinds
   apart.
 - Colors of a row. A row is one model, one device, one kind of processor, one task
-  and one kind of number (prompt speed, reply speed or time to the first token), with one number for each runtime. The colors go
-  by the numbers. "About the same" means for the colors: within the width that `methodology/widths.tsv` names for that kind of
-  device, processor and number, and within 5 % where the file has no line. The file says how far one and the same model file
-  moved there within one session, and how much was counted. The same width holds for every runtime. For texts of 1,000 tokens
-  and more it was counted with files of LiteRT-LM and llama.cpp. A few sets of launches moved further than their width; the file
-  names the largest. The short chat asks only 19 tokens, so its prompt speed and first word move more by themselves, and their
-  widths are larger. They are the largest on an Android phone's CPU: there two prompt speeds count as different beyond 2.1
-  times, two first tokens beyond 2.35 times. Most devices start the short chat too seldom for a count inside one session, so
-  there it was counted from one session to the next. On the GPU of a Galaxy S26 the speed depends on what had run before. The
-  widths for Windows rest on one night on one laptop, where llama.cpp's rows on the CPU had too few launches to count. The
-  widths for Linux have not been measured yet, nor those of most NPUs; they take the widest one of the processors beside them,
-  but never one of 100 % or more. An order has more conditions (16.7, no. 5). One place decides the colors,
-  `scripts/row_colours.py`; `./bench compare` is the only one that uses it so far.
+  and one kind of number (prompt speed, reply speed or time to the first token). Each runtime has one number.
+  Two GPUs on one computer have separate rows. The colors go by the numbers. Two numbers within the width for that
+  kind of device, processor, task and number count as about the same. Every runtime in the row uses the same width.
+  A width over 100 % gives no green or red.
+  The public widths and counts are in `methodology/widths.tsv`. A public NPU without a line there uses the GPU line.
+  For Android phones listed in `devices/unpublished.tsv` the widths come from `methodology/widths-local.tsv` in your own checkout.
+  If the table or line is missing, Android phones use 10 % on the CPU. On the GPU and NPU they use 20 % for replies
+  and 30 % for prompts and the first word. The default elsewhere is 5 %.
+  The count compares launches of the same model file in one session. For texts of 1,000 tokens or more it uses files
+  of LiteRT-LM and llama.cpp. The table gives the largest differences, including those beyond the width.
+  For the short chat the count takes the smallest multiple of 5 % that at most one set in twenty exceeds.
+  In the public Android records the widths for reply speed, prompt speed and time to the first token are
+  5 %, 80 % and 40 % on the CPU and 15 %, 20 % and 15 % on the Galaxy S26 GPU. The NPU uses 40 % for the first token.
+  Most devices start the short chat too seldom in one session, so the count compares one session with the next.
+  On the GPU of a Galaxy S26 the speed depends on what ran before. The Windows counts come from one night on one laptop.
+  Linux and most NPUs use the widest measured neighbor below 100 % when there are too few sets.
+  An order has more conditions (16.7, no. 5). `./bench compare` uses `scripts/row_colours.py`.
+  The history page uses the ranking rule below.
   - Green and bold: no other number of the row is faster by more than that. Numbers that are about the same are all green. The
     bold print is for readers who cannot tell the colors apart.
   - Red: no other number of the row is slower by more than that, and it is not about the same as a green number.

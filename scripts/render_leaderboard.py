@@ -1469,10 +1469,10 @@ def _gap(plat, task, one, other, metric):
     return None if None in both else max(both)
 
 
-def set_line(plat, where, metric, task=""):
+def set_line(plat, where, metric, task="", device=""):
     """How many % two medians of one set of runs have to lie apart at the least: how far one program was from itself there (methodology/widths.tsv; the short chat has
     lines of its own). Infinite = the table compares no two numbers there: one program ran twice as fast in one launch as in the next."""
-    line = widths.width(plat, where, metric, task)
+    line = widths.width(plat, where, metric, task, device)
     return math.inf if line is None else line
 
 
@@ -1487,10 +1487,10 @@ def _needs(plat, task, one, other, metric):
         return 2 if phone_cpu else 3, 0, gap
     where = place(plat, one[0])
     if phone_cpu:
-        return 2, set_line(plat, where, metric, task), 0
+        return 2, set_line(plat, where, metric, task, one[1].get("device", "")), 0
     if one[1]["campaign"] == other[1]["campaign"]:
         alone = min(len(x[1]["launches"]) for x in (one, other)) < 2
-        return 3, max(set_line(plat, where, metric, task), ONE_LAUNCH_APART if alone and (plat, where, task, metric) == ONE_LAUNCH_VARIES else 0), 0
+        return 3, max(set_line(plat, where, metric, task, one[1].get("device", "")), ONE_LAUNCH_APART if alone and (plat, where, task, metric) == ONE_LAUNCH_VARIES else 0), 0
     return 3, max(APART_SITTINGS, _sittings_apart(plat, task, one, other, metric)), 0
 
 
@@ -2129,7 +2129,7 @@ def about_the_same(plat, task, one, other, metric="decode_tps", digits=2, steady
     if min((shown[1] or [0, 0, 0])[2] for shown, _, _ in ends) < passes:
         return ""
     if one[1]["campaign"] == other[1]["campaign"]:
-        line = set_line(plat, place(plat, one[0]), metric, task)      # one program may lie that far from itself: past APART_SITTINGS nothing is "about the same"
+        line = set_line(plat, place(plat, one[0]), metric, task, one[1].get("device", ""))      # one program may lie that far from itself: past APART_SITTINGS nothing is "about the same"
         room = line if max(apart, gap) <= line <= APART_SITTINGS else -1
     else:
         line, room = APART_SITTINGS, APART_SITTINGS - _sittings_apart(plat, task, one, other, metric)
@@ -2304,13 +2304,13 @@ def not_ranked(plat, task, one, other, metric="decode_tps", digits=2, plain=Fals
             reasons.append(f"with {launches} on one side no lead is enough here: two runs of one program lie too far apart, or nobody knows how far")
         elif needs[2] > APART and not any(_ahead(x, y, metric, digits, needs) for x, y in ((a[0], b[0]), (b[0], a[0]))):
             reasons.append(f"measured with {launches} on one side, and the slowest launch of the faster side is not more than {needs[2]:g} % ahead of the fastest of the other")
-        if needs[1] == math.inf and set_line(plat, place(plat, one[0]), metric, task) == math.inf:
+        if needs[1] == math.inf and set_line(plat, place(plat, one[0]), metric, task, one[1].get("device", "")) == math.inf:
             reasons.append(NO_LINE)
         elif needs[1] == math.inf:
             reasons.append("measured in different sessions, and how far two of them differ here by themselves is not known")
         elif needs[1] > APART and abs(v - w) <= min(v, w) * needs[1] / 100:
             inside = one[1]["campaign"] == other[1]["campaign"]
-            if inside and needs[1] == set_line(plat, place(plat, one[0]), metric, task):
+            if inside and needs[1] == set_line(plat, place(plat, one[0]), metric, task, one[1].get("device", "")):
                 reasons.append(f"no more than {needs[1]:g} % apart, and one program has been that far from itself here inside one set of runs")
             else:
                 reasons.append(f"measured {'with a single launch on one side' if inside else 'in different sessions'} and no more than {needs[1]:g} % apart")
