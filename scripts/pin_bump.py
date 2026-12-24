@@ -24,6 +24,7 @@ sys.dont_write_bytecode = True
 
 from release_manifest import PLATFORMS, SHA256, VERSION, by_key, read_json, require
 import litert_weekly_pin
+import list_copy
 from litert_weekly_pin import DEFAULT_TAG, LOCK_BLOCKS, coherent_tag
 from validate_cells import STAYS, lists_that_run, parse_line
 
@@ -195,7 +196,10 @@ def matrix_edits(root, files, old, target):
     pattern = re.compile(rf"(?<!\S)engine-build={re.escape(old)}(-pregpu)?(?!\S)")
     edits, counts = {}, {}
     for path in files:
-        source, taken = without_beside(checkout_path(root, path).read_bytes().decode("utf-8"), target)
+        source = checkout_path(root, path).read_bytes().decode("utf-8")
+        # A list that measures the spread needs its second copy of the pin even after a move.
+        spread = list_copy.SPREAD_LINE.search(source)
+        source, taken = (source, 0) if spread else without_beside(source, target)
         lines, count = [], 0
         stays = {f"engine-build={line[1]}" for line in map(STAYS.match, source.splitlines()) if line}   # the list says why it keeps it
         for raw in source.splitlines(keepends=True):
@@ -205,6 +209,8 @@ def matrix_edits(root, files, old, target):
                 _, _, _, _, opts = parse_line(row)
                 if not (opts.get("manual") or opts.get("exclude")):
                     row = pattern.sub(rf"engine-build={target}\1", row)
+                    if spread:
+                        row = re.sub(rf"(?<!\S)beside={re.escape(old)}(?!\S)", f"beside={target}", row)
                     count += 1
             lines.append(row + mark + comment)
         if count or taken:

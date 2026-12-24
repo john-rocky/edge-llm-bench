@@ -601,6 +601,14 @@ class PinBumpTest(unittest.TestCase):
         self.assertEqual(status, 2)
         self.assertIn("index for: android-arm64 pregpu", error)
 
+    def test_a_list_of_one_version_keeps_the_second_copy_of_the_pin(self):
+        row = "android litert-lm org/m short-chat backend=cpu"
+        text = f"# only for the spread: one version beside itself\n{row}\n{row} engine-build={OLD} beside={OLD}\n"
+        (self.root / ROWS).write_text(text)
+        edits, counts = pin_bump.matrix_edits(self.root, [ROWS], OLD, TARGET)
+        self.assertEqual(edits[ROWS].decode(), text.replace(OLD, TARGET))
+        self.assertEqual(counts[ROWS], (1, 0))
+
     def test_rows_beside_the_pin_leave_with_it(self):
         row = "android litert-lm org/m short-chat backend=cpu"
         llama = "android llama.cpp org/m short-chat engine-build=b9 beside=b9"
