@@ -27,6 +27,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STATE_REL = os.path.join("logs", "dashboard-job", "held-rows.json")
 STATE_SCHEMA = "held-rows.v1"
 WITHHELD = "WITHHELD.txt"       # in the campaign dir, committed: which rows are not in this run's data
+NOT_HERE = "not_in_this_commit"  # in SESSION.json, committed: how many of the run's rows are not in this folder's data
 WITHHELD_HEAD = "# Measured in this run and not in this folder's data, one per line (runtime, model, task: why)."
 
 # a finding that another measurement of the row can settle: a speed far from the cell's last one, a run or a row
@@ -707,6 +708,21 @@ def kept_files(entries, names):
     """{file: its entry} of the rows of the dirs `names` that stay out, a decided one's too."""
     return {f: e for e in entries if e.get("kind") == "row" and e.get("status") != "out" for s in e["sittings"]
             for f in s["files"] if f.split("/")[2] in names}
+
+
+def with_not_here(text, n):
+    """SESSION.json's `text` with NOT_HERE = n, without the field for 0. Every other byte stays as the run wrote it."""
+    doc = json.loads(text)
+    doc.pop(NOT_HERE, None)
+    out = re.sub(rf',\n "{NOT_HERE}": \d+(?=\n\}})', "", text)
+    if n:
+        doc[NOT_HERE] = n
+        out = re.sub(r"\n\}(\s*)$", lambda m: f',\n "{NOT_HERE}": {n}\n}}{m[1]}', out)
+    try:
+        same = json.loads(out) == doc
+    except ValueError:
+        same = False
+    return out if same else json.dumps(doc, indent=1, ensure_ascii=False) + "\n"
 
 
 def withheld_text(rows):

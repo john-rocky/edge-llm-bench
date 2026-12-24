@@ -614,8 +614,9 @@ python3 scripts/dashboard_job.py auto [--no-ddp]      # the lab unit after the a
 firing with no device to measure: a lab unit uses no device of this host, so it never takes the
 firing's one device and never waits for one (`ddp: …` lines in the auto log; the sitting's own log
 is `<date>-s26-ddp.log`). At most once in the entry's `interval_days` (6): an admitted session of the
-unit that ended in the last 6 days means not due, and so does a sitting in them that ran Device Run
-sessions and was not admitted (one billed attempt a window; the next is a person's, by hand). A
+unit that ended in the last 6 days means not due, also when the post held its results back, and so
+does a sitting in them that ran Device Run sessions and was not admitted (one billed attempt a
+window; the next is a person's, by hand). A
 rolling window, not the attached devices' Monday week: a sitting on a Sunday night is not repeated
 by the Monday 02:00 firing (changed 2026-10-18; the first real sitting ran on a
 Sunday night); the next one comes at the first firing at least six days after it, after that
@@ -902,7 +903,8 @@ when the job admitted the session on at least two good launches of that row (`Di
 The ledger line says so.
 
 **The commit** carries the dirs without the held rows' records and logs, a `WITHHELD.txt` in the dir that names them, and
-their names in the message. The rebuilt summary is searched for them before the commit; one found = nothing is committed.
+their names in the message. The counts in `SESSION.json` stay as the run left them, and `not_in_this_commit` says how many of its rows
+the commit does not hold; it goes down with every row that goes in later, and away with the last one. The rebuilt summary is searched for them before the commit; one found = nothing is committed.
 The files stay on disk, untracked. A row whose files are all in `HEAD` already is not held again.
 
 **What ends it.**

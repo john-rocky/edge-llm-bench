@@ -702,6 +702,8 @@ def check(top, dirs, user, tmp, screen=True, allow=None):
                                                                               "--user", user or ""]
     if allow:
         cmd += ["--allow-list", allow]
+    for d in dirs:      # a row that stayed back is this step's business still: the file's own word for it is for those who read the public data
+        cmd += ["--not-here", f"{os.path.basename(d)}=0"]
     if not screen:
         cmd.append("--no-text-screen")
     p = subprocess.run(cmd, cwd=top, capture_output=True, text=True, timeout=1800)
@@ -951,10 +953,11 @@ def can_be_named(top, name, dirs):
     return name in campaigns_of(c for c in commits if c not in stay)
 
 
-def sitting_facts(top, dirs, results=None, back=()):
+def sitting_facts(top, dirs, results=None, back=(), less=None):
     """What the commit message says, read from the dirs: SESSION.json (device, cells, times, the
     admission), the records (hand-run dates and devices, engine stamps, the text check, CPU caps)
-    and the checker's results (campaign kind and text screen). `back`: files that stay out."""
+    and the checker's results (campaign kind and text screen). `back`: files that stay out, `less`: {campaign dir: how many
+    of its measured rows those are}."""
     sess = {d: read_session(os.path.join(top, d)) or {} for d in dirs}
     order = sorted(dirs, key=lambda d: sess[d].get("phase") != "anchor")    # anchor phases first
     kinds = {r["name"]: r["kind"] for r in results or []}
@@ -1022,7 +1025,8 @@ def sitting_facts(top, dirs, results=None, back=()):
         "host": any(s.get("platform") in HOST_PLATFORMS for s in payloads),
         "repeated": sum(s.get("repeated_runs") or 0 for s in payloads),
         "left_out": sum(len(s.get("gate_deferred") or []) for s in payloads if s.get("platform") in HOST_PLATFORMS),
-        "cells": [(s.get("cells") or "?", s.get("cells_with_records"), s.get("cells_expected")) for s in payloads],
+        "cells": [(s.get("cells") or "?", s["cells_with_records"] - (less or {}).get(os.path.basename(s.get("campaign") or ""), 0)
+                   if isinstance(s.get("cells_with_records"), int) else None, s.get("cells_expected")) for s in payloads],
         "anchor": anchors[0] if anchors else None,
         "reference_public": bool(ref) and can_be_named(top, ref, dirs),
         "anchor_phase": os.path.basename((payloads[0] if payloads else {}).get("anchor_phase") or ""),
@@ -1720,9 +1724,10 @@ def rows_wait_again(top, sha, new, there):
     if step:
         held.save(top, held.without_step(held.load(top), step))
     write_withheld(top, {os.path.basename(d): None for d in new})
-    for d in there:
-        if rev(top, f"HEAD:{d}/{held.WITHHELD}"):
-            git(top, "checkout", "-q", "HEAD", "--", f"{d}/{held.WITHHELD}")
+    write_not_here(top, {os.path.basename(d): 0 for d in new})
+    for f in (f"{d}/{name}" for d in there for name in (held.WITHHELD, "SESSION.json")):
+        if rev(top, f"HEAD:{f}"):
+            git(top, "checkout", "-q", "HEAD", "--", f)
 
 
 def own_review(top, d):
@@ -2987,6 +2992,8 @@ class Rows:
         self.notes = {}                 # campaign dir -> its WITHHELD.txt, or None
         self.said_back, self.said_in, self.log = [], [], []
         self.releases = []              # (tag, lines, why) of the releases beside the pinned one with rows that stay out
+        self.less = {}                  # campaign dir -> how many of the rows it has records of stay out
+        self.not_here = {}              # campaign dir -> how many rows stay out, those without a record among them
 
 
 def gone_files(top, entry):
@@ -3114,9 +3121,13 @@ def rows_step(top, dirs, entries, results, the_plan, dirs_of, on, release, why):
         raise RuntimeError(f"{len(lost)} files of a row that has to stay back are not in the state ({lost[0]})")
     out.releases = held.release_words(beside)
     for n in sorted(touched):
+        gone, d = set(out.stays.get(n, ((), {}))[1]), dirs_of.get(n) or held.read_dir(top, n, [])
+        counted = {c["name"]: c["have"] for c in d.cells if c["group"] in gone}     # as the session counts them (dashboard_job.cells_with_records)
+        out.less[n] = sum(map(bool, counted.values())) if counted else len(gone & d.groups)
+        out.not_here[n] = len(counted) or len(gone)
         out.notes[n] = held.withheld_text(out.stays.get(n, ((), {}))[1])
         if n not in names:
-            out.also.append(f"results/raw/{n}/{held.WITHHELD}")
+            out.also += [f"results/raw/{n}/{f}" for f in (held.WITHHELD, "SESSION.json")]
     return out
 
 
@@ -3163,6 +3174,27 @@ def write_withheld(top, notes):
         elif not text and old is not None and old.startswith(held.WITHHELD_HEAD):
             os.remove(p)
     return before
+
+
+def write_not_here(top, counts):
+    """SESSION.json in each dir of `counts` {campaign dir: rows of the run that are not in the commit} -> {the dir: its text before}."""
+    before = {}
+    for name, n in counts.items():
+        try:
+            with open(os.path.join(top, "results", "raw", name, "SESSION.json"), encoding="utf-8") as fh:
+                old = fh.read()
+            new = held.with_not_here(old, n)
+        except (OSError, ValueError):       # a run by hand has none
+            continue
+        before[name] = old
+        write_sessions(top, {name: new} if new != old else {})
+    return before
+
+
+def write_sessions(top, texts):
+    for name, text in texts.items():
+        with open(os.path.join(top, "results", "raw", name, "SESSION.json"), "w", encoding="utf-8") as fh:
+            fh.write(text)
 
 
 def needs_of(results):
@@ -3488,15 +3520,16 @@ def post_checked(top, dirs, sw, args, row, tmp, notes, check_user, busy, branch,
             log("nothing ends and HEAD has these dirs: no summary is built")
             held.save(top, rows.last)
             return 0
-    before = {}
+    before, sessions = {}, {}
     if rows and not args.dry_run:       # first the rows that stay back: a stop from here on leaves them named, never lost
-        before = write_withheld(top, rows.notes)
+        before, sessions = write_withheld(top, rows.notes), write_not_here(top, rows.not_here)
         held.save(top, rows.first)
     try:
         return post_commit(top, dirs, sw, args, row, tmp, notes, results, waived, branch, rows, hold_git, hold_message, did)
     finally:
         if rows and not args.dry_run and not (did["commit"] or did["there"]):
             write_withheld(top, before)
+            write_sessions(top, sessions)
             if not remembered:
                 held.save(top, entries)
         elif rows and not args.dry_run and not did["off"]:
@@ -3509,7 +3542,7 @@ def post_commit(top, dirs, sw, args, row, tmp, notes, results, waived, branch, r
     back, also = (rows.back, rows.also) if rows else (set(), [])
 
     def facts_of():
-        f = sitting_facts(top, dirs, results, back)
+        f = sitting_facts(top, dirs, results, back, rows.less if rows else None)
         back_ = [(f"beside {tag}", f"{lines_of(n)}, {why}") for tag, n, why in rows.releases] + rows.said_back if rows else []
         return dict(f, rows_back=back_, rows_in=rows.said_in) if rows else f
 

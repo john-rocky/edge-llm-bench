@@ -11941,6 +11941,21 @@ def cut_cases(tmp, dj):
         paid = week(lab)[1]
         ok(unpaid[0] is True and paid[0] is False and "a person looks before" in paid[1],
            f"cut sitting: a lab unit's is not done with it; one that ran cloud sessions waits for a person ({unpaid}; {paid})")
+        # a lab run whose results the post held back: the summary has no row of it, its folder has, and it was paid
+        held, unit = "2099-01-06-dashboard-v1-p-lab-u-1-android", dict(unit, identifier="U (DDP u-1)")
+        shutil.rmtree(os.path.join(raw, held))
+        folder(held, {"started": "2099-01-06 05:00:00", "admitted": True, "verdict": "COMPLETED", "ddp": {"sessions": ["s-1"]}},
+               **{"app-path-android/r1.json": {
+                   "id": "r1", "runtime": "litert-lm-gpu", "engineVersion": "v1", "task": "short-chat", "timestamp": "2099-01-06T05:30:00Z",
+                   "model": {"id": "m/A"}, "device": {"systemName": "Android", "modelIdentifier": "U", "ddp": {"deviceId": "u-1"}},
+                   "metrics": {"decodeTokensPerSecond": 50, "promptTokensPerSecond": 500}}})
+        summary = Path(base, "device-runs.csv")
+        summary.write_text(",".join(dj.build_summary.DEVICE_FIELDS) + "\n")
+        with mock.patch.object(dj, "SUMMARY_CSV", str(summary)):
+            sessions = dj.device_sessions({"devices": {"p-lab": unit}}, dj.load_rows(), {})["p-lab"]
+        nights = [dj.ddp_due("p-lab", unit, datetime.datetime(2099, 1, day, 2).astimezone(), sessions, True, None) for day in (7, 8, 13, 14)]
+        ok([due for due, _ in nights] == [False, False, False, True] and nights[0][1].startswith("done: admitted"),
+           f"a lab run whose results the post held back was paid: it is this week's, and no night of its days starts another ({nights})")
 
 
 def night_cases(tmp, dj):

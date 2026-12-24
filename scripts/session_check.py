@@ -76,6 +76,7 @@ from parsers import GPU_ACCELERATOR_PREBUILT, builds_weight_cache, litert_gpu_ac
 from render_leaderboard import (CPU_CAP_EXEMPT_ARMS, CPU_CAP_MAX_DROP_PCT, FIRST_TOKEN_APART, START_DROP, TOKENS_APART,  # noqa: E402                                 is_full_and_counted, on_lab_phone, place, shallow_cap)
                                 arm_row, is_full_and_counted, on_lab_phone, place, shallow_cap)
 import changed  # noqa: E402
+import held_rows  # noqa: E402
 import lab_pairs  # noqa: E402
 import list_copy  # noqa: E402
 import measured_files  # noqa: E402
@@ -1236,6 +1237,11 @@ class Check:
             # a machine of its own: the rows that its job left for a later start this week (SESSION.json gate_deferred)
             deferred = [d for d in s.get("gate_deferred") or [] if isinstance(d, dict)] if self.kind == JOB_HOST else []
             if isinstance(exp, int) and isinstance(have, int) and have < exp:
+                away = self.not_here(s, exp, have)
+                if away:
+                    self.note(f"{have} of {exp} cells with records: {away} of the others are not in this commit (SESSION.json {held_rows.NOT_HERE})")
+                    have += away
+            if isinstance(exp, int) and isinstance(have, int) and have < exp:
                 if deferred and have + len(deferred) >= exp and self.kind == JOB_HOST:
                     self.note(f"{have} of {exp} cells with records: {len(deferred)} left out by the job, left for a later "
                               "sitting this week: " + "; ".join(f"{short(d.get('cell'), 90)} ({short(d.get('verdict'), 90)})"
@@ -1287,6 +1293,16 @@ class Check:
                       "undisturbed runs only")
         else:
             self.check_pair(s)
+
+    def not_here(self, s, exp, have):
+        """How many of the rows without a record are not in this commit, by SESSION.json's own word (held_rows.NOT_HERE). Its number also has
+        the rows whose records were left out: as many as the folder holds fewer than the session counted. A list that does not add up to
+        the session's count excuses nothing."""
+        n = self.ctx["not_here"].get(self.name, s.get(held_rows.NOT_HERE))
+        if not isinstance(n, int) or n < 1 or not self.repo.top:
+            return 0
+        rows = {c["name"]: c["have"] for c in held_rows.read_dir(self.repo.top, self.name, []).cells}
+        return max(0, n - max(0, have - sum(map(bool, rows.values())))) if len(rows) == exp else 0
 
     def left_out(self, recs):
         """The CELL_LEFT_OUT lines of SKIPPED.txt (run_campaign.py: a release beside the pinned one that crashed or hung is
@@ -2530,7 +2546,7 @@ def make_context(args, names):
                    "android/bench/run_cell.py"])
     sha_fix = parse_time(out.split()[-1]) if out.split() else None
     user = args.user if args.user is not None else getpass.getuser()
-    return {"repos": {}, "allow": load_allow_list(args.allow_list), "history": args.history,
+    return {"repos": {}, "not_here": {x.split("=")[0]: int(x.split("=")[1]) for x in getattr(args, "not_here", ())}, "allow": load_allow_list(args.allow_list), "history": args.history,
             "ledger": args.ledger, "job_logs": args.job_logs, "names": names,
             "sessions": sessions, "admission": admission, "sitting_of": sitting_of,
             "hist_cache": {}, "dir_rows": {}, "screens": {}, "prefill_seen": [], "sha_fix": sha_fix, "user": user if user not in ("", "USER") else None,
@@ -2617,8 +2633,12 @@ def main(argv=None):
                     help="write text_screen.json in each job dir with Mac / iPhone text cells the runner did "
                          "not check (default); --no-text-screen writes nothing and judges the dirs as if it "
                          "were written (a dry run, a check of dirs that are not this checkout's to change)")
+    ap.add_argument("--not-here", action="append", default=[], metavar="DIR=N",
+                    help=f"N in the place of that dir's {held_rows.NOT_HERE} in SESSION.json (the post step, which still has the rows)")
     ap.add_argument("-q", "--quiet", action="store_true", help="one line per dir, no findings")
     args = ap.parse_args(argv)
+    if not all(re.fullmatch(r"[^=]+=\d+", x) for x in args.not_here):
+        ap.error("--not-here takes DIR=N")
     missing = [d for d in args.dirs if not os.path.isdir(d)]
     if missing:
         ap.error("not a directory: " + ", ".join(missing))
