@@ -105,12 +105,10 @@ in the file and named under `not_read`, never kept from an earlier run; the
 command then exits `1`. `--no-download` runs the pin writer in dry-run mode and
 fetches no llama.cpp archive.
 
-The Mac's lines get no newer release beside them yet: `MAC_PAIRS` in
-`scripts/version_trigger.py` is off, with the condition that switches it on, and
-`run --mac-pairs` does so for one run. For MLX Swift, and for a llama.cpp that no
-published Mac program holds, the run also needs the program that
-`scripts/build_mac_beside.py` built in this checkout. It enters it in
-`ops/beside-pins.json` with the lines, in the same patch.
+Use `run --on mac` for the Mac alone or `run --mac-pairs` to include its pairs in a request for all platforms.
+Without either, a request leaves these pairs out and says why. For MLX Swift and for a llama.cpp that no published
+Mac program holds, a local run can read the program in this checkout's `.build/beside/`. The release road sends its
+entry to the computer that prepares the patch. The entry and lines go into the same commit.
 
 Exit codes are `10` for a new candidate or prepared request, `0` for no work or
 success, `1` for failed standalone checks, and `2` for errors or refusals.
@@ -216,8 +214,8 @@ without a person, then ends. It can be started at any time and twice. Its state 
    names: `["android"]`, `["android:pixel8a", "windows"]`; the platforms are android, iphone, mac, windows and linux, and a
    phone is its key in `ops/dashboard-v1/schedule.json`. A phone that is not named stands in the `exclude-on=` of each new
    line. A longer list counts from the next version on, or for this one after `drop` and `retry`. A name that is not known
-   lands nothing, and the line in the ledger says so. Lines that need a step by hand before the push (the Mac's) are a
-   request of their own, with a person's word, once the phones' lines are on main.
+   lands nothing, and the line in the ledger says so. ExecuTorch on the Mac still needs its runners staged
+   before the push and a person's word. The other Mac programs need no such step.
    A check that is red on main itself does not keep the lines off when it shows the same cases with them, or fewer, and
    named all that is red in it both times: `SUMMARY.md` has it with its cases, and the morning check says once that main
    is red. One that shows another case with the lines, or that broke off before its end, does. So does one that the
@@ -281,6 +279,24 @@ says so when they should go, with the command. The next tick books them without 
 brought them; what they are is computed on main as it is, without them. A new version never waits for them: it is taken first, and they have no week of their own. Such a release is
 complete as it stands, also when only a part of its lines was put there: nothing is added to it.
 
+With `"push_bench": true` and `"beside_auto": ["mac"]` (or `true`), the Mac gets its own request as soon as its
+program is ready. Other platforms go ahead meanwhile. For LiteRT-LM the road looks in `releases/index.json` for
+a published Mac program with that version. A published program works for llama.cpp too. For other llama.cpp
+releases and for MLX Swift, set `release_programs` in the measuring checkout and run on that Mac
+
+```sh
+python3 scripts/build_mac_beside.py VERSION --record
+```
+
+This needs the pinned program built by `scripts/build_yardstick_mac.sh`. The command reuses a matching second
+program or builds one and writes `mac-<runtime>-<version>.json`. Keep the program in that checkout. Only its entry
+travels to the checks host. MLX Swift starts with this Mac request. A missing or unusable record waits for another tick.
+If you run your own page, it must keep captures named `..._beside<tag>` out of the pinned release's cells and history.
+
+After rebuilding the pinned program, run the command again for each release still in use. It builds the matching
+second program and renews the record. For lines already on main, run the same command with `--register` as well
+and review and commit the replacement in `ops/beside-pins.json`. The switch only adds entries.
+
 The Windows PC gets a round of its own when the switch names it and the release's program is on record in
 `windows/engine-pins.json`. A program that comes days later brings its lines then; nothing waits for it. The Linux machine gets
 one the same way, with its programs in `ops/linux-engines.json`.
@@ -299,6 +315,7 @@ Keys of the untracked `ops/local-paths.json`, all optional:
 
 | Key | What it names |
 |---|---|
+| `release_programs` | folder of program records read by the road, also where the measuring Mac writes them with `--record` |
 | `road_host`, `road_host_dir`, `road_host_quiet` | the main host and folder for the road alone, with an optional quiet file. These replace all three page keys together and leave page builds alone |
 | `page_host`, `page_host_dir` | the main host and folder for preparations and checks by ssh without the road keys. Without either pair the road runs here |
 | `page_host_quiet` | a file there: while it exists nothing starts. While the checks run it holds a line of theirs, which goes at their end |

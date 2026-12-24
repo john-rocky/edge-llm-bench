@@ -367,6 +367,12 @@ mac mlx-lm mlx-community/gemma-4-e2b-it-4bit long-context-1024-gen256 revision=<
 
 The Mac's `yardstick` holds one version of each runtime, so a newer release needs a second program, in `.build/beside/`.
 
+For the release road use `python3 scripts/build_mac_beside.py VERSION --record` on the measuring Mac in place of
+`--register` in the two commands below. It writes the entry and the facts of both programs to the folder named by
+`release_programs` in `ops/local-paths.json`. The road checks the record and adds the entry with the lines when
+`beside_auto` names `mac` or is `true`. For a page of your own, keep captures named `..._beside<tag>` out of the
+pinned release's cells and history.
+
 - **LiteRT-LM** comes as its project's release binary, so the second program is a published one:
   `./bench setup mac --beside <tag>` takes the archive that holds the release from `releases/index.json`, checks it and
   starts it once. A session fetches a missing one itself before its first line; after the same failure twice it stops
