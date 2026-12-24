@@ -16,6 +16,8 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import answer_check  # noqa: E402
+import dashboard_job  # noqa: E402
+import hold_eta  # noqa: E402
 import model_files  # noqa: E402
 import model_list  # noqa: E402
 import track  # noqa: E402
@@ -326,6 +328,19 @@ class Command(Case):
             (line,) = [x for x in track.too_long(self.d, self.m) if "Galaxy S26" in x]
         self.assertTrue(late)
         self.assertIn(", ".join(late), line)
+
+    def test_a_newer_release_beside_takes_no_night(self):
+        schedule, real = json.loads(model_list.SCHEDULE.read_text()), hold_eta.plan_stages
+
+        def beside(*a, **k):
+            anchor, *runs = real(*a, **k)
+            return [anchor, *(run.with_rows([*run.rows, *(r._replace(label=f"{r.label} beside=b99999", beside="llama.cpp/b99999")
+                                                          for r in run.rows if not r.beside)]) for run in runs)]
+        plain = track.nights(schedule, "s26")
+        with mock.patch.object(hold_eta, "plan_stages", beside):
+            self.assertEqual(track.nights(schedule, "s26"), plain)
+            with mock.patch.object(dashboard_job, "one_version", return_value=True):      # a list that measures the spread needs both lines
+                self.assertGreater(max(track.nights(schedule, "s26").values()), max(plain.values()))
 
     def test_the_wanted_file(self):
         with tempfile.TemporaryDirectory() as t:

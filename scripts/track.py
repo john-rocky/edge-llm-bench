@@ -300,11 +300,14 @@ def fetch(d: dict, m: dict) -> int:
 # ---------------------------------------------------------------- where it stands
 def nights(schedule: dict, key: str) -> dict[str, int]:
     """{cells file: the night of the phone's week it comes in at the earliest, or whose day}: by the hours alone, those by day on
-    this computer among them, when no night is lost. The job also leaves a list out for a week when the phone has no room for
-    its files (dashboard_job_selftest.py plays that)."""
+    this computer among them, when no night is lost. A newer release's lines take no night from a list: they give way where the
+    time is short. The job also leaves a list out for a week when the phone has no room for its files (dashboard_job_selftest.py
+    plays that)."""
+    import dashboard_job
     lengths = json.loads(model_list.PHONE_WEEK.read_text(encoding="utf-8"))["lengths"][key]
     week = hold_eta.PhoneWeek(schedule, key, {**lengths, "by_day": hours_by_day(schedule, key)})
-    return {week.runs[n].cells: night for n, night in week.turns([week.need(run) for run in week.runs]).items()}
+    pinned = [run if dashboard_job.one_version(run.cells) else run.with_rows([r for r in run.rows or () if not r.beside]) for run in week.runs]
+    return {week.runs[n].cells: night for n, night in week.turns([week.need(run) for run in pinned]).items()}
 
 
 def hours_by_day(schedule: dict, key: str) -> list[list]:
