@@ -16,6 +16,7 @@ changed_midway() reads a whole sitting: one engine file and one model file per r
 What a reply says (loops, word salad) is not asked here.
 """
 import collections
+import datetime
 import functools
 import hashlib
 import json
@@ -274,6 +275,46 @@ def speed_log(run):
         if not any(abs(own - v) <= SAME_SPEED * v + 0.01 for v in seen):
             words.append(f"{name} speed {own:g} in the record, {' / '.join(f'{v:g}' for v in seen[:3])} in the engine's log")
     return "; ".join(words) if words else "" if asked else None
+
+
+# Elapsed less load and the interval between starts, over seconds at the reported speeds.
+# Android logs through 2026-12-24: 334 long texts below 10 s reached 1.429, 578 longer ones 1.711.
+ANDROID_SHORT = 1.43
+ANDROID_ROOM = 1.72
+ANDROID_ROUNDING = 0.052    # elapsed to tenths, load and the two starts to milliseconds
+
+
+def android_pass_time(first, run):
+    """(room for a close order, doubt) for the second answer. The record's timestamp is written after the launch."""
+    def start(r):
+        try:
+            t = datetime.datetime.fromisoformat(str(r.conditions.get("passStartedAt")).replace("Z", "+00:00"))
+        except ValueError:
+            return None
+        return t if t.tzinfo else None
+
+    began, counted = first and start(first), start(run)
+    if not began or not counted:
+        return None, "cannot check the second answer without a valid passStartedAt for both passes"
+    for field in ("elapsedSeconds", "loadSeconds", "promptTokenCount", "promptTokensPerSecond",
+                  "generatedTokenCount", "decodeTokensPerSecond"):
+        value = run.number(field)
+        if value is None or not math.isfinite(value) or value < 0 or value == 0 and field != "loadSeconds":
+            return None, f"cannot check the second answer without a valid {field}"
+    elapsed, load = run.number("elapsedSeconds"), run.number("loadSeconds")
+    # The interval already includes the actual rest. restBeforeSecondPassSeconds is only the requested rest.
+    interval = (counted - began).total_seconds()
+    rest = run.number("restBeforePassSeconds")
+    if interval <= 0 or rest is not None and (not 0 <= rest <= interval + ANDROID_ROUNDING):
+        return None, "passStartedAt and restBeforePassSeconds leave no time for the first answer"
+    left = elapsed - load - interval
+    prompt, reply = run.speeds
+    need = run.number("promptTokenCount") / prompt + run.number("generatedTokenCount") / reply
+    room = ANDROID_SHORT if need < 10 and run.record["task"].startswith("long-context-") else ANDROID_ROOM
+    if left <= 0 or left + ANDROID_ROUNDING < need or left > need * room + ANDROID_ROUNDING:
+        return None, (f"the reported speeds need {need:.2f} s for the second answer, but the launch clock leaves "
+                      f"{left:.2f} s after loading and the first pass with its rest")
+    return room, ""
 
 
 def speed_time(run):

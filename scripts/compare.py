@@ -2129,6 +2129,36 @@ def require_measured_cells(manifest, rows):
         raise ValueError("no speed for " + ", ".join(" ".join(cell) for cell in missing))
 
 
+def phone_clocks(records, arms, doubted):
+    """Check each second answer behind the row against its own launch, including launches that ran out of order."""
+    import record_truth
+    first, counted = {}, []
+    for row, record in records:
+        if row["counted_pass"] != 2:
+            continue
+        cell = row["runtime"], row["model_id"], row["task"]
+        if cell not in arms:
+            continue
+        run = record_truth.Run(row["source"], record)
+        launch = run.conditions.get("launchID") or (record.get("provenance") or {}).get("rawLog")
+        if not launch:
+            stem = re.fullmatch(r"(.+)_iter[0-9]+[.]json", run.path)
+            launch = stem[1] if stem else row["timestamp"]
+        key = cell, launch
+        if row["launch_pass"] == 1:
+            first[key] = run if key not in first else None
+        elif row["launch_pass"] == 2 and (row["source"], row["source_record"]) in arms[cell]["records"]:
+            counted.append((key, run))
+    for key, run in counted:
+        cell = key[0]
+        room, why = record_truth.android_pass_time(first.get(key), run)
+        if why:
+            doubted.setdefault(cell, []).append(f"{' '.join(cell)}: {why}")
+        else:
+            arm = arms[cell]
+            arm["clock_room"] = max(room, arm.get("clock_room", 1))
+
+
 def doubts(records):
     """{(runtime, model id, task): [words]}: the numbers of a Mac or phone sitting that cannot be true by its own records
     (record_truth, sitting_facts), or that lie far from the cell's last number in this repository on the same build, where the chip is
@@ -2208,6 +2238,9 @@ def faster(platform, task, one, another, metric, rough=False, names=()):
         "warm" if render_leaderboard.headline_regime(platform, task, one[1]) == "warm" else "cold_median")
     sides = [(arm[number], arm["ranges"][metric]) for _, arm in (pair[found[0]], pair[1 - found[0]])]
     times = compare_screen.times_as_fast(*sides, rough)
+    room = max(arm.get("clock_room", 1) for _, arm in pair)
+    if sides[0][0] / sides[1][0] < room:
+        words += f" (the launch clock alone cannot rule out a {100 * (room - 1):.0f} % error)"
     profile_next.heard(platform, task, metric, pair, found[0], sides[0][0] / sides[1][0], times, names)
     return found[0], times, words
 
@@ -2490,6 +2523,8 @@ def report_phone(directory, manifest):
     refused, doubted = refused_cells(requested, rows), doubts(rows)
     told = reply_words(rows)
     arms = {cell: with_replies(dict(render_leaderboard.arm_row(cells[cell]), own_run=True), cell, told) for cell in requested if cells[cell]}
+    if manifest["platform"] == "android":
+        phone_clocks(rows, arms, doubted)
     regimes = {cell: render_leaderboard.headline_regime(manifest["platform"], cell[2], arm) for cell, arm in arms.items()}
     missing = unmeasured_cells(manifest, rows, {cell for cell, regime in regimes.items() if regime == "cold"})
     wrong, rough, remarks, first = [], [], [], []

@@ -5193,38 +5193,78 @@ class PhoneCompareTest(unittest.TestCase):
         requested = json.loads((folder / "compare.json").read_text())["requested_cells"]
         for run in range(1, 4):
             for turn, (runtime, model_id, task) in enumerate(requested if run % 2 else requested[::-1]):
-                for n in (1, 2):
-                    speed = 5 if n == 1 else speeds[runtime] * (1 + run / 1000)
+                speed = speeds[runtime] * (1 + run / 1000)
+                first = datetime.datetime(2026, 12, 23, 8 + run, 5 * turn, 2)
+                second = first + datetime.timedelta(seconds=1355 / 50 + 256 / 5 + 30)
+                end = second + datetime.timedelta(seconds=1355 / (10 * speed) + 256 / speed)
+                elapsed = (end - first).total_seconds() + 2
+                for n, rate in enumerate((5, speed), 1):
                     name = f"{runtime}-{task}_run{run}_iter{n}"
                     (folder / f"app-path-android/{name}.json").write_text(json.dumps({
                         "id": name, "runtime": runtime, "engineVersion": "v1", "task": task,
-                        "timestamp": f"2026-12-23T{8 + run:02d}:{turn:02d}:{n}0Z",
+                        "timestamp": end.strftime("%Y-%m-%dT%H:%M:%SZ"),
                         "model": {"id": model_id, "file": "toy-Q4_0.gguf" if runtime == "llama.cpp" else "toy.litertlm",
                                   "sha256": sha["litert-lm" if runtime.startswith("litert-lm") else runtime]},
                         "device": {"systemName": "Android", "modelIdentifier": "Example"},
                         "conditions": {"contextTokens": 2048, "textCheck": {"status": "PASS", "flags": []}, "countedPass": 2,
+                                       "launchID": f"{runtime}-{run}", "loadSeconds": 2, "elapsedSeconds": round(elapsed, 1),
+                                       "passStartedAt": (first if n == 1 else second).isoformat() + "Z",
+                                       "restBeforeSecondPassSeconds": 30, **({"restBeforePassSeconds": 30} if n == 2 else {}),
                                        "iterationIndex": n, "launchFirstEver": False, "cpuMaxFreqMHz": full,
                                        "cpuMaxFreqPassMHz": full},
-                        "metrics": {"decodeTokensPerSecond": speed, "promptTokensPerSecond": 10 * speed, "coldRun": n == 1,
+                        "metrics": {"decodeTokensPerSecond": rate, "promptTokensPerSecond": 10 * rate, "coldRun": n == 1,
                                     "firstEver": False, "generatedTokenCount": 256, "promptTokenCount": 1355,
-                                    "firstTokenLatencyMS": 1355 / (10 * speed) * 1000}}))
+                                    "firstTokenLatencyMS": 1355 / (10 * rate) * 1000}}))
         (folder / "SESSION.json").write_text(json.dumps({"admitted": True, "reason": "anchor nominal"}))
         return folder
 
-    def test_a_phones_report_reads_the_second_pass_and_names_the_faster_engine(self):
-        """Launched in turns, with files of the same bits: twice as fast is said, either way round, and 3 % is not."""
+    def phone_order(self, folder):
         files = {sha: {"read_from": "example/toy/toy.gguf", **entry} for sha, entry in json.loads(self.bits_file.read_text()).items()}
-        for litert, llama, words in ((40, 20, "litert-lm-cpu is faster (same bits)"), (20, 40, "llama.cpp is faster (same bits)"),
-                                     (20.6, 20, "no order: no more than 10 % apart, and one program has been that far from itself here inside one set of runs")):
-            with self.subTest(litert=litert, llama=llama), patch.object(render_leaderboard, "_known_bits", return_value=(files, {})), \
-                    patch.object(render_leaderboard.fastest_forms, "table", return_value=[]):       # what other public forms bring changes with every release
-                rc, output, error = self.cli("--report", str(self.two_pass_records(
-                    {"litert-lm-cpu": litert, "litert-lm-gpu": 30, "llama.cpp": llama})))
-                self.assertEqual(rc, 0, error)
-                self.assertRegex(output, rf"\| litert-lm-cpu \| \S+ \| warm \| \S+ \| {litert * 1.002:.2f} \| 3 \|")
-                self.assertRegex(output, rf"\| llama\.cpp \| \S+ \| warm \| \S+ \| {llama * 1.002:.2f} \| 3 \|")
-                pair = output.split("litert-lm-cpu / llama.cpp: ")[1].splitlines()
-                self.assertIn(f"  reply: {words}", pair)
+        with patch.object(render_leaderboard, "_known_bits", return_value=(files, {})), \
+                patch.object(render_leaderboard.fastest_forms, "table", return_value=[]):
+            return self.cli("--report", str(folder))
+
+    def test_a_phones_report_reads_the_second_pass_and_names_the_faster_engine(self):
+        for gpu, ahead, factor in itertools.product((False, True), (0, 1), (1.3, 2.0)):
+            pair = ("litert-lm-gpu", "llama.cpp-gpu") if gpu else ("litert-lm-cpu", "llama.cpp")
+            speeds = [20, 20]
+            speeds[ahead] *= factor
+            with self.subTest(pair=pair, ahead=ahead, factor=factor):
+                folder = self.two_pass_records({"litert-lm-cpu": speeds[0], "litert-lm-gpu": speeds[0], "llama.cpp": speeds[1]})
+                if gpu:
+                    for path in [folder / "compare.json", *(folder / "app-path-android").glob("llama.cpp*.json")]:
+                        path.write_text(path.read_text().replace('"llama.cpp"', '"llama.cpp-gpu"'))
+                rc, output, error = self.phone_order(folder)
+                self.assertEqual(rc, 0, output + error)
+                for runtime, speed in zip(pair, speeds):
+                    self.assertRegex(output, rf"\| {runtime} \| \S+ \| warm \| \S+ \| {speed * 1.002:.2f} \| 3 \|")
+                reply = output.split(" / ".join(pair) + ": ")[1].splitlines()[2]
+                self.assertTrue(reply.startswith(f"  reply: {pair[ahead]} is faster (same bits)"), output)
+                self.assertEqual("launch clock alone cannot rule out a 72 % error" in reply, factor == 1.3)
+
+    def test_two_close_phone_speeds_have_no_order(self):
+        folder = self.two_pass_records({"litert-lm-cpu": 20.6, "litert-lm-gpu": 30, "llama.cpp": 20})
+        rc, output, error = self.phone_order(folder)
+        self.assertEqual(rc, 0, error)
+        self.assertIn("reply: no order: no more than 10 % apart", output)
+
+    def test_a_single_counted_answer_that_does_not_fit_the_launch(self):
+        for field in ("elapsedSeconds", "passStartedAt", "loadSeconds", "decodeTokensPerSecond"):
+            with self.subTest(field=field):
+                folder = self.two_pass_records({"litert-lm-cpu": 20, "litert-lm-gpu": 30, "llama.cpp": 40})
+                path, = (folder / "app-path-android").glob("llama.cpp*_run2_iter2.json")
+                record = json.loads(path.read_text())
+                if field in record["conditions"]:
+                    del record["conditions"][field]
+                    why = field
+                else:
+                    record["metrics"][field] *= 3
+                    why = "the launch clock leaves"
+                path.write_text(json.dumps(record))
+                rc, output, error = self.cli("--report", str(folder))
+                self.assertEqual(rc, 2, output + error)
+                self.assertIn(why, output)
+                self.assertNotIn("is faster", output)
 
     def test_android_reads_the_counted_reply_even_after_a_passing_screen(self):
         for text, why in (("The phone offers the of privacy and and fast offline answers from a local model on the device.",
