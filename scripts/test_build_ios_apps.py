@@ -27,10 +27,16 @@ broken = os.environ.get("TOOLS_BREAK", "")
 with open(os.environ["TOOLS_LOG"], "a") as log:
     log.write(json.dumps([name, *args]) + "\n")
 after = lambda key: args[args.index(key) + 1]
-if name == "xcodebuild" and "build" in args:
+if name == "xcodebuild" and "-version" in args:
+    print("Build version " + ("other" if broken == "compiler" else "27A1"))
+elif name == "xcrun" and "--show-sdk-build-version" in args:
+    print("other" if broken == "sdk" else "24A1")
+elif name == "xcodebuild" and "build" in args:
     app_dir = pathlib.Path(after("-project")).parent
     if broken == "compile":
         print("a.swift:1:1: error: cannot find 'x' in scope"); sys.exit(65)
+    if broken == "link":
+        print("linker error: no such library"); sys.exit(65)
     said = dict(a.split("=", 1) for a in args if "=" in a and not a.startswith("-"))
     out = pathlib.Path(after("-derivedDataPath")) / "Build/Products/Release-iphoneos/BenchmarkApp.app"
     if out.exists():
@@ -93,6 +99,7 @@ class Apps(unittest.TestCase):
         write(app / "scripts/bootstrap.sh", "echo \"$LITERTLM_TAG $BOOTSTRAP_YARDSTICK_RELEASE\" > \"$1/patched\"\n")
         git = lambda *args: subprocess.run(["git", "-C", str(self.root), "-c", "user.name=t", "-c", "user.email=t@t", *args],
                                            check=True, stdout=subprocess.DEVNULL)
+        self.download = b.fetch_llama
         git("init", "-q")
         git("add", ".")
         git("commit", "-q", "-m", "one")
@@ -156,6 +163,110 @@ class Apps(unittest.TestCase):
 
     def app(self, n):
         return b.app_of(b.table(self.apps)[n]["number"], self.root)[1]
+
+    def week(self, tag="b99999"):
+        import iphone_app
+        self.both("llama.cpp=b123")
+        self.shelf = iphone_app.Shelf("p", self.root)
+        self.shelf.write(self.shelf.path, dict(number=self.app(0)["number"]))
+        self.publish(tag)
+
+    def publish(self, tag):
+        git = lambda *a: subprocess.run(["git", "-C", str(self.root), "-c", "user.name=t", "-c", "user.email=t@t", *a], check=True)
+        plan = dict(platform="iphone", beside=dict(cells="matrices/short.cells", sittings=2))
+        write(self.root / b.SCHEDULE, json.dumps(dict(cells="matrices/all.cells", anchors="matrices/anchors.cells",
+              devices=dict(p=plan, mac=dict(platform="mac", parts=[dict(cells="matrices/mac.cells")])))))
+        write(self.root / "matrices/all.cells", "android llama.cpp m t beside=b9999\n# android llama.cpp m t beside=b999999\n")
+        write(self.root / "matrices/mac.cells", f"mac llama.cpp m t beside={tag}\nmac mlx-swift m t beside=9.1.0\n")
+        write(self.root / "matrices/short.cells", "ios llama.cpp m t\nios litert-lm m t\n")
+        git("add", "matrices", "ops")
+        git("commit", "-qm", "lists", "--allow-empty")
+        git("update-ref", "refs/remotes/origin/main", "HEAD")
+        write(self.root / "matrices/mac.cells", "mac llama.cpp m t beside=b999999\n")
+
+    def test_no_iphone_needs_no_shelf_or_fetch(self):
+        write(self.root / b.SCHEDULE, json.dumps(dict(devices=dict(mac=dict(platform="mac")))))
+        before = {p: p.read_bytes() for p in self.tmp.rglob("*") if p.is_file()}
+        self.assertEqual(self.main("due"), (0, ""))
+        self.assertEqual(before, {p: p.read_bytes() for p in self.tmp.rglob("*") if p.is_file()})
+
+    def test_only_the_newest_on_main_from_the_commit_of_the_week(self):
+        self.week()
+        self.assertIn("would build", self.main("due", "--dry-run")[1])
+        self.assertEqual(len(b.table(self.apps)), 1)
+        code, said = self.main("due")
+        self.assertEqual(code, 0, said)
+        app = self.app(1)
+        self.assertIn(f"llama.cpp=b99999: built {app['number']}", said)
+        self.assertIn("litert-lm: nothing due", said)
+        self.assertEqual((app["commit"], app["beside"]), (self.app(0)["commit"], "llama.cpp=b99999"))
+        self.assertFalse((self.work / self.app(0)["number"] / "llama.cpp-b99999").exists())
+        self.assertIn("there already", self.main("due")[1])
+        self.assertEqual(len(self.calls("xcodebuild", "build")), 2)
+
+    def test_the_week_needs_a_number_and_the_same_xcode(self):
+        self.week()
+        for why in ("compiler", "sdk", "no number"):
+            if why == "no number":
+                self.shelf.write(self.shelf.path, dict(app="week.app"))
+            code, said = self.main("due", breaks=why)
+            self.assertEqual((code, len(said.splitlines())), (75, 1))
+            self.assertIn("weekly --number", said)
+        self.assertEqual(len(self.calls("xcodebuild", "build")), 1)
+
+    def test_an_archive_can_come_later(self):
+        self.week()
+        with mock.patch.object(b, "fetch_llama", self.download), mock.patch.object(b.release_watch, "said_by", return_value='{"assets":[]}'):
+            for _ in range(3):
+                self.assertEqual(self.main("due")[0], 75)
+        self.assertEqual(self.main("due")[0], 0)
+
+    def test_the_same_error_twice_stops_one_release(self):
+        self.week()
+        for why, want in (("compile", 75), ("link", 75), ("link", 1), ("", 1)):
+            self.assertEqual(self.main("due", breaks=why)[0], want)
+        self.assertEqual(len(self.calls("xcodebuild", "build")), 4)
+        self.publish("b99998")
+        self.assertEqual(self.main("due")[0], 0)
+        self.assertEqual(self.app(1)["beside"], "llama.cpp=b99998")
+
+    def test_a_new_commit_can_build_the_same_release(self):
+        self.week()
+        for want in (75, 1):
+            self.assertEqual(self.main("due", breaks="compile")[0], want)
+        self.work = self.tmp / "second"
+        self.both("llama.cpp=b123")
+        self.shelf.write(self.shelf.path, dict(number=self.app(1)["number"]))
+        self.assertEqual(self.main("due")[0], 0)
+        self.assertEqual(self.app(2)["commit"], self.app(1)["commit"])
+        self.assertNotEqual(self.app(2)["commit"], self.app(0)["commit"])
+
+    def test_a_matching_app_built_by_hand_is_enough(self):
+        self.week("b99999")
+        self.assertEqual(self.main("prepare", "llama.cpp=b99999", "--commit", self.app(0)["commit"])[0], 0)
+        self.assertEqual(self.main("build", "llama.cpp=b99999")[0], 0)
+        self.assertIn("there already", self.main("due")[1])
+        self.assertEqual(len(b.table(self.apps)), 2)
+
+    def test_the_last_app_and_the_ones_still_needed(self):
+        self.week()
+        self.assertEqual(self.main("build", "llama.cpp=b123")[0], 0)
+        self.assertEqual(self.main("due")[0], 0)
+        number = self.app(2)["number"]
+        self.shelf.write(self.shelf.note, dict(number=number))
+        self.publish("b99998")
+        self.assertEqual(self.main("due")[0], 0)
+        self.assertTrue((self.apps / number).is_dir())
+        self.shelf.note.unlink()
+        import iphone_beside
+        folder = self.root / "results/raw/a-iphone-beside-x"
+        write(folder / "compare.json", json.dumps(dict(kind=iphone_beside.KIND, old=self.app(0)["number"], new=number)))
+        self.main("due")
+        self.assertTrue((self.apps / number).is_dir())
+        write(folder / "beside_pairs.json", json.dumps(dict(pairs=[dict(slug="llama_cpp_m_t", counts=True)] * 2)))
+        self.main("due")
+        self.assertFalse((self.apps / number).exists())
+        self.assertEqual([self.app(n)["beside"] for n in (0, 1, 3)], [None, "llama.cpp=b123", "llama.cpp=b99998"])
 
     def test_four_apps_that_differ_in_one_engine_each(self):
         specs = ("pinned", "litert-lm=v0.20.1", "llama.cpp=b13642", "mlx-swift=0.33.1")

@@ -239,7 +239,11 @@ def not_read_line(rows):
 
 
 def weekly_files(root):
-    schedule = read_json(root / pin_watch.SCHEDULE)
+    return weekly_lists(root, read_json(root / pin_watch.SCHEDULE))
+
+
+def weekly_lists(root, schedule):
+    """The weekly lists and their devices, also for a schedule read from a commit."""
     devices = defaultdict(set)
 
     def add(file, device):
@@ -250,7 +254,8 @@ def weekly_files(root):
                 f"weekly cells path contains a symlink: {file}")
         devices[str(path)].add(device)
 
-    add(schedule["cells"], "(all, page)")
+    if schedule.get("cells"):
+        add(schedule["cells"], "(all, page)")
     for key, device in schedule["devices"].items():
         if device["platform"] == "ddp":
             continue
@@ -264,7 +269,7 @@ def weekly_files(root):
                 # into the rung that holds its pinned line as well (validate_cells --check-rungs).
                 for rung in entry.get("rungs", []):
                     add(rung, key)
-    anchors = str(Path(schedule["anchors"]))
+    anchors = str(Path(schedule["anchors"])) if schedule.get("anchors") else None
     return {file: sorted(devices[file]) for file in sorted(devices) if file != anchors}
 
 

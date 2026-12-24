@@ -497,6 +497,17 @@ def pairs_of(root, old, new):
     return have, sittings
 
 
+def alternatives(root, old):
+    """Apps on the shelf that can run beside OLD, oldest first."""
+    for line in build_ios_apps.table(build_ios_apps.apps_folder(root)):
+        try:
+            new = build_ios_apps.app_of(line["number"], root)[1]
+            pair_of(old, new)
+            yield new
+        except (Refused, build_ios_apps.Stop):
+            continue            # the week's app itself, one of another week, one that is gone
+
+
 def due(root, shelf, cells, wanted, gone=None):
     """[(number, runtime, rows)]: the newest app of each engine beside the week's app, with the rows that lack a pair, the one
     with the fewest sittings first. After twice the sittings it should have had, an app is left to a person: it goes into `gone`."""
@@ -504,12 +515,8 @@ def due(root, shelf, cells, wanted, gone=None):
     if not weekly.get("number"):
         return []
     old = build_ios_apps.app_of(weekly["number"], root)[1]
-    for line in build_ios_apps.table(build_ios_apps.apps_folder(root)):
-        try:
-            new = build_ios_apps.app_of(line["number"], root)[1]
-            newest[pair_of(old, new)[0]] = new["number"]
-        except (Refused, build_ios_apps.Stop):
-            continue            # the week's app itself, one of another week, one that is gone
+    for new in alternatives(root, old):
+        newest[new["beside"].split("=")[0]] = new["number"]
     out = []
     for runtime, number in newest.items():
         have, sittings = pairs_of(root, weekly["number"], number)

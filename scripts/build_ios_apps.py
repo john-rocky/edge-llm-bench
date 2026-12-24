@@ -3,6 +3,7 @@
 
   build_ios_apps.py prepare --work DIR SPEC [SPEC ...]   # everything that needs the network: sources, engines, packages
   build_ios_apps.py build   --work DIR SPEC [SPEC ...]   # compile, sign, check, put into the apps folder
+  build_ios_apps.py due [--work DIR] [--dry-run]         # the newest versions on origin/main beside the weekly app
   build_ios_apps.py list                                 # the apps that are there
 
 SPEC is `pinned`, or one engine at one version: litert-lm=v0.20.1, llama.cpp=b13642, mlx-swift=0.33.1. All apps of one work
@@ -71,9 +72,11 @@ class Stop(Exception):
 def run(cmd, log=None, what=None, **more):
     """A command that has to end well. Its words go to `log`, or come back."""
     if log:
-        with open(log, "a", encoding="utf-8") as stream:
+        with open(log, "a+", encoding="utf-8", errors="replace") as stream:
+            start = stream.tell()
             ran = subprocess.run(list(map(str, cmd)), stdout=stream, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, **more)
-        said = Path(log).read_text(encoding="utf-8", errors="replace").splitlines() if ran.returncode else []
+            stream.seek(start)
+            said = stream.read().splitlines() if ran.returncode else []
     else:
         ran = subprocess.run(list(map(str, cmd)), stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL, **more)
         said = ran.stderr.decode("utf-8", "replace").splitlines()
@@ -233,7 +236,7 @@ def fetch_llama(version, target, work):
         f"the release {version} of llama.cpp"))
     asset = next((a for a in release["assets"] if a["name"] == name), None)
     if asset is None:
-        raise Stop(f"llama.cpp {version} has no {name}")
+        raise Stop(f"llama.cpp {version} has no {name}", WAITS)
     digest = asset.get("digest") or ""
     if not re.fullmatch("sha256:[0-9a-f]{64}", digest):
         raise Stop(f"GitHub gives no digest for {name}")
@@ -484,7 +487,9 @@ def build(spec, args, who):
         enter(apps, done)
         return done
     pinned = None
-    if spec:
+    if getattr(args, "weekly", None):
+        pinned = app_of(args.weekly, args.root)[1]
+    elif spec:
         first = args.work / "pinned/NUMBER"
         first = first.read_text(encoding="utf-8").strip() if first.is_file() else None
         if not first or not (apps / first / "APP.json").is_file():
@@ -517,6 +522,8 @@ def build(spec, args, who):
     done["stamps"] = {name: pin.get("version") for name, pin in pins.items()}
     done["litert_caches"] = "litert-" + "".join(c if c.isalnum() or c in ".-_" else "_" for c in its["litert-lm"]) + f"-{said['number']}"
     check(spec, app, checkout, done, pinned)
+    if getattr(args, "weekly", None):
+        done["built_beside"] = args.weekly
     sign(app, folder, checkout, who)
     done.update(bundle_id=info["CFBundleIdentifier"], program_sha256=mac_build.sha256(app / "BenchmarkApp"),
                 built=datetime.datetime.now().isoformat(timespec="seconds"))
@@ -531,15 +538,165 @@ def build(spec, args, who):
     return done
 
 
+# ---------------------------------------------------------------- one start a day
+
+SCHEDULE = "ops/dashboard-v1/schedule.json"
+
+
+def releases(root):
+    """The newest beside version of each iPhone engine in the weekly lists at the last fetch."""
+    import version_trigger
+    tip = run(["git", "-C", root, "rev-parse", "origin/main"]).decode().strip()
+    schedule = json.loads(run(["git", "-C", root, "show", f"{tip}:{SCHEDULE}"]))
+    files = version_trigger.weekly_lists(root, schedule)
+    found = {}
+    if files:
+        grep = subprocess.run(["git", "-C", root, "grep", "-h", "-F", "beside=", tip, "--", *files],
+                              stdout=subprocess.PIPE, text=True)
+        if grep.returncode not in (0, 1):
+            raise Stop("cannot read the weekly lists on origin/main", WAITS)
+        for line in grep.stdout.splitlines():
+            words = line.partition("#")[0].split()
+            if len(words) < 5 or words[1] not in ENGINES:
+                continue
+            opts = dict(w.split("=", 1) for w in words[4:] if "=" in w)
+            engine, tag = words[1], opts.get("beside", "")
+            if {"manual", "exclude"} & opts.keys() or not re.fullmatch(ENGINES[engine], tag):
+                continue
+            if engine not in found or version_trigger.version_key(engine, tag) > version_trigger.version_key(engine, found[engine]):
+                found[engine] = tag
+    return found
+
+
+def weekly_app(shelf):
+    """The app we can build beside, before any work begins."""
+    number = (shelf.weekly() or {}).get("number")
+    step = "build a pinned app and name it with iphone_app.py weekly --number"
+    try:
+        folder, old = app_of(number, shelf.root)
+        compiler = run(["xcodebuild", "-version"]).decode().split()[-1]
+        sdk = run(["xcrun", "--sdk", "iphoneos", "--show-sdk-build-version"]).decode().strip()
+        if not old.get("beside") and (old["xcode"], old["sdk"]) == (compiler, sdk) and not damaged(folder):
+            return old
+    except (Stop, ValueError, OSError, KeyError, IndexError):
+        pass
+    raise Stop(f"this Xcode needs a numbered week's app it can match, {step}", WAITS)
+
+
+def prune(root, cells, wanted):
+    """Keep the last automatic build of each engine, unfinished sittings and every way back."""
+    import iphone_app
+    import iphone_beside
+    apps = apps_folder(root)
+    if any(apps.glob("*.open")):
+        return
+    keep = {(iphone_app.Shelf.read(p) or {}).get("number") for p in apps.glob("*.json")}
+    newest = set()
+    for line in reversed(table(apps)):
+        try:
+            folder, app = app_of(line["number"], root)
+        except Stop:
+            continue
+        if not app.get("built_beside"):
+            continue
+        engine = app["beside"].split("=")[0]
+        if engine not in newest:
+            newest.add(engine)
+            continue
+        if app["number"] in keep:
+            continue
+        have, begun = iphone_beside.pairs_of(root, app["built_beside"], app["number"])
+        if begun and any(have.get(row.slug, 0) < wanted for row in iphone_beside.rows_of(cells, engine)):
+            continue
+        shutil.rmtree(folder)
+
+
+def one_due(args, shelf, old, spec, ready):
+    """One message and exit code. Keep a cut build, and remember two failures of the same kind."""
+    name = "=".join(spec)
+    path = shelf.path.with_suffix(".due")
+    notes = shelf.read(path) or {}
+    engine = spec[0]
+    was = notes.get(engine, {})
+    if (was.get("commit"), was.get("release")) != (old["commit"], name):
+        was = {}
+    work = args.work / slug(spec)
+    if name in ready:
+        word = f"there already, {ready[name]}"
+    elif was.get("failed"):
+        return 1, ""
+    elif args.dry_run:
+        return 0, f"{name}: would build from {old['commit'][:9]}"
+    else:
+        try:
+            prepare(spec, args)
+            done = build(spec, args, signing(args.signing))
+            word = f"built {done['number']}"
+        except (Stop, build_mac_beside.Stop, release_watch.NotRead, OSError, ValueError, KeyError, plistlib.InvalidFileException) as exc:
+            why = " ".join(str(exc).split())
+            if isinstance(exc, release_watch.NotRead) or getattr(exc, "code", None) == WAITS:
+                return WAITS, f"{name}: {why}"
+            failed = was.get("why") == why
+            notes[engine] = dict(commit=old["commit"], release=name, why=why, failed=failed)
+            shelf.write(path, notes)
+            return (1 if failed else WAITS), f"{name}: {why}" + (" twice, no further build" if failed else ", will try again")
+    if not args.dry_run:
+        if work.is_dir():
+            shutil.rmtree(work)
+        if notes.pop(engine, None):
+            shelf.write(path, notes)
+    return 0, f"{name}: {word}"
+
+
+def due(args):
+    """Prepare and build against the phone's registered pin, never against today's checkout."""
+    import iphone_app
+    import iphone_beside
+    schedule = args.root / SCHEDULE
+    devices = json.loads(schedule.read_text(encoding="utf-8"))["devices"] if schedule.is_file() else {}
+    phones = [(iphone_app.Shelf(k, args.root), d["beside"]) for k, d in devices.items() if d["platform"] == "iphone" and d.get("beside")]
+    if not phones:
+        return 0
+    plans = [(shelf, plan, weekly_app(shelf)) for shelf, plan in phones]
+    base = args.work or args.root / ".build/ios-due"
+    args.vendored = (args.vendored or args.root / VENDORED).expanduser().resolve()
+    codes, newest = [], releases(args.root)
+    with contextlib.nullcontext() if args.dry_run else locked(apps_folder(args.root) / ".due"):
+        for shelf, plan, old in plans:
+            args.commit, args.weekly = old["commit"], old["number"]
+            args.work = base.expanduser().resolve() / args.weekly
+            cells = args.root / plan["cells"]
+            ready = {app["beside"]: app["number"] for app in iphone_beside.alternatives(args.root, old)
+                     if not damaged(apps_folder(args.root) / app["number"])}
+            for engine in ENGINES:
+                if not iphone_beside.rows_of(cells, engine):
+                    continue
+                tag = newest.get(engine)
+                if not tag or tag == old["engines"][engine]:
+                    print(f"{engine}: nothing due")
+                    continue
+                code, words = one_due(args, shelf, old, (engine, tag), ready)
+                codes.append(code)
+                if words:
+                    print(words, file=sys.stderr if code else sys.stdout, flush=True)
+            if not args.dry_run:
+                prune(args.root, cells, plan["sittings"])
+    return 1 if 1 in codes else WAITS if WAITS in codes else 0
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
-    for name in ("prepare", "build", "list"):
+    for name in ("prepare", "build", "list", "due"):
         sub = commands.add_parser(name)
         sub.add_argument("--root", type=Path, default=ROOT, help="the checkout the apps are built from")
         if name == "list":
             continue
-        sub.add_argument("--work", type=Path, required=True, help="the folder of this set of apps (about 5 GB each)")
+        sub.add_argument("--work", type=Path, required=name != "due", help="the folder of this set of apps (about 5 GB each)")
+        if name == "due":
+            sub.add_argument("--dry-run", action="store_true")
+            sub.set_defaults(vendored=None, seed=None, signing=os.environ.get("BENCH_IOS_SIGNING"), jobs=0)
+            continue
         sub.add_argument("specs", nargs="+", metavar="SPEC")
         if name == "prepare":
             sub.add_argument("--commit", default="HEAD")
@@ -555,6 +712,8 @@ def main(argv=None):
             print("  ".join(f"{name} {row[name][:12]}" for name in COLUMNS if row.get(name, "-") != "-"))
         return 0
     try:
+        if args.command == "due":
+            return due(args)
         specs, args.work = [spec_of(text) for text in args.specs], args.work.expanduser().resolve()
         args.work.mkdir(parents=True, exist_ok=True)
         if args.command == "prepare":
