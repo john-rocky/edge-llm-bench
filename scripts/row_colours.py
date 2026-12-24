@@ -26,6 +26,8 @@ NOTE_WORDS = (
     ("more threads than cores", "more threads than cores"), ("a release that reads a long prompt", "slow release for long prompts"),
     ("still rising", "still getting faster"),
     ("whether anybody can download", "file perhaps not public"), ("each of the launches of one side also built", "built its cache each time"),
+    ("the faster side leaves", "time missing from the call"), ("by the wall clock", "the wall clock gives too little lead"),
+    ("the slower side lost speed", "slower from pass to pass"),
     ("the two clocks of one side's reply disagree", "two clocks do not agree"),
     ("the launches of one side are not one build", "more than one build"), ("one side thinks before it answers", "one side thinks first"),
     ("one engine keeps the tag", "first words counted differently"), ("no reply of", "first words counted differently"),

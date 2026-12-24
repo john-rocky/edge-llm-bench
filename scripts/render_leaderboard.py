@@ -1622,6 +1622,49 @@ CLOCKS_APART = 1.1  # times: the reply speed by the engine's clock and by the wa
 CORE_AI_PAUSE = 0.05     # s: the test app lets the engine rest before each benchmark pass of Core AI, inside the pass's clock (CoreAIRuntime.swift, benchmarkTrial)
 
 
+# Work outside both timers in Yardstick's native benchmarks on the Mac. MLX waits for the step still in flight,
+# llama.cpp makes the prompt and allocates its batch. Bound each by seconds AND shares of prompt and reply.
+# Of the positive remainders for each instrument through 24 December 2026, the lower 90th percentile of each
+# (153 and 18 calls, rounded down). Only the two longest prompts left time over for llama.cpp.
+CALL_COST = {
+    ("mlx-swift", "mlx-swift MLXRuntime.nativeBenchmark via yardstick"): (.00625, .031, .00357),
+    ("llama.cpp", "llama.cpp LlamaCppRuntime.nativeBenchmark via yardstick"): (.00526, .00047, .00198),
+}
+UNFIT = "the speeds of one side do not fit the time its runs took"
+
+
+def _call_times(task, records):
+    """For each second clock, the record, prompt and reply seconds, and seconds left over (None for a first-text clock)."""
+    for d in _records({"records": records}):
+        m, runtime, timed = d.get("metrics") or {}, d.get("runtime") or "", (d.get("conditions") or {}).get("runSeconds")
+        counts = [m.get(k) for k in ("promptTokenCount", "promptTokensPerSecond", "generatedTokenCount", "decodeTokensPerSecond")]
+        if not all(counts) or counts[0] < prompt_clock.FEWEST_TOKENS:
+            continue
+        prompt, reply = counts[0] / counts[1], counts[2] / counts[3]
+        native = task.startswith(PROTOCOL_TASK_PREFIX)
+        older = runtime.startswith("litert-lm") and prompt_clock.ONE_ENGINE not in (m.get("harnessStamp") or "")
+        if whole := timed or native and not older and m.get("wallSeconds"):
+            before = m.get("wallSecondsBeforeRequest", CORE_AI_PAUSE if runtime.startswith("core-ai") else 0)
+            yield d, prompt, reply, whole - before - prompt - reply
+        if not native and m.get("promptTokensPerSecondWallClock"):
+            yield d, prompt, reply, None
+
+
+@functools.cache
+def _left_over(task, records):
+    """Seconds of the call outside the engine's times. A shorter call gives it no credit."""
+    times = []
+    for d, prompt, reply, rest in _call_times(task, records):
+        if rest is None:
+            continue
+        runtime, conditions = d.get("runtime"), d.get("conditions") or {}
+        cost = CALL_COST.get((runtime, conditions.get("instrument")))
+        if cost and not conditions.get("runSeconds") and (runtime != "llama.cpp" or d["metrics"]["promptTokenCount"] in (15360, 31744)):
+            rest -= min(cost[0], prompt * cost[1], reply * cost[2])
+        times.append(max(0, rest))
+    return statistics.median(times) if times else 0
+
+
 @functools.cache
 def _second_clock(task, records):
     """The engine's own speeds beside the clock of the program around it, for the runs behind a number: (the metrics whose number does not
@@ -1632,24 +1675,17 @@ def _second_clock(task, records):
     What a call spent before its request (`wallSecondsBeforeRequest`; CORE_AI_PAUSE where a Core AI record does not say it) is no part of the speeds. No second clock in the record
     = nothing is said."""
     unfit, first = collections.defaultdict(list), []
-    for d in _records({"records": records}):
-        m, runtime, timed = d.get("metrics") or {}, d.get("runtime") or "", (d.get("conditions") or {}).get("runSeconds")
-        request = timed and (d.get("provenance") or {}).get("instrument") == "llama-server"      # a call inside the process takes no time of its own
-        counts = [m.get(k) for k in ("promptTokenCount", "promptTokensPerSecond", "generatedTokenCount", "decodeTokensPerSecond")]
-        if not all(counts) or counts[0] < prompt_clock.FEWEST_TOKENS:
-            continue
-        prompt, reply = counts[0] / counts[1], counts[2] / counts[3]
-        if task.startswith(PROTOCOL_TASK_PREFIX):
-            older = runtime.startswith("litert-lm") and prompt_clock.ONE_ENGINE not in (m.get("harnessStamp") or "")
-            if whole := timed or not older and m.get("wallSeconds"):
-                before = m.get("wallSecondsBeforeRequest", CORE_AI_PAUSE if runtime.startswith("core-ai") else 0)
-                rest = whole - before - prompt - reply
-                room = prompt_clock.REQUEST_ROOM if request and rest > 0 else prompt_clock.CLOCK_ROOM
-                for metric, own in (("prefill_tps", prompt), ("ttft_ms", prompt), ("decode_tps", reply)):
-                    unfit[metric].append(abs(rest) > own / 10 + room)
-        elif m.get("promptTokensPerSecondWallClock"):
-            first.append((counts[0], counts[0] / m["promptTokensPerSecondWallClock"]))
-            unfit["prefill_tps"].append(first[-1][1] > prompt_clock.latest_first_text(prompt, counts[3]))
+    for d, prompt, reply, rest in _call_times(task, records):
+        m = d["metrics"]
+        if rest is not None:
+            request = (d.get("conditions") or {}).get("runSeconds") and (d.get("provenance") or {}).get("instrument") == "llama-server"
+            room = prompt_clock.REQUEST_ROOM if request and rest > 0 else prompt_clock.CLOCK_ROOM
+            for metric, own in (("prefill_tps", prompt), ("ttft_ms", prompt), ("decode_tps", reply)):
+                unfit[metric].append(abs(rest) > own / 10 + room)
+        else:
+            tokens = m["promptTokenCount"]
+            first.append((tokens, tokens / m["promptTokensPerSecondWallClock"]))
+            unfit["prefill_tps"].append(first[-1][1] > prompt_clock.latest_first_text(prompt, m["decodeTokensPerSecond"]))
     return {metric for metric, runs in unfit.items() if 2 * sum(runs) >= len(runs)}, first and tuple(map(statistics.median, zip(*first))) or None
 
 
@@ -1658,7 +1694,7 @@ def _clocks_differ(plat, task, one, other, metric):
     speed was not ahead with its first text by what an order takes. An engine that keeps the tag of a thought back shows its first text later."""
     clocks = [_second_clock(task, tuple(x[1]["records"])) for x in (one, other)]
     if any(metric in unfit for unfit, _ in clocks):
-        return ["the speeds of one side do not fit the time its runs took"]
+        return [UNFIT]
     speeds = [x[1]["prefill_ordered"] for x in (one, other)]
     if metric != "prefill_tps" or not all(speeds) or not all(first for _, first in clocks):
         return []
@@ -1917,6 +1953,61 @@ def _ahead(one, other, metric, digits, needs):
             and abs(v - w) > max(min(v, w) * apart / 100, FIRST_TOKEN_APART if metric == "ttft_ms" else 0))
 
 
+def _clock_limits(task, a, b, metric):
+    """Seconds to add on the faster side, the factor to give the slower one, and their reply ratio by the wall clock if known."""
+    # For a llama-server prompt, prompt_clock.speed already includes the whole remainder at the slow end.
+    rest = 0 if metric == "prefill_tps" and a.get("request_timed") else _left_over(task, tuple(a["records"]))
+    # The same fall on both sides leaves the lead alone. The older check already gives the slower side its best pass after a sharp drop.
+    fall = b.get("fall", {}).get(metric, 1) / a.get("fall", {}).get(metric, 1)
+    if metric in b["slowed"]:
+        fall /= b["slowed"][metric][1][0]
+    wall = None
+    if metric == "decode_tps" and not task.startswith(PROTOCOL_TASK_PREFIX) and a.get("wall_reply") and b.get("wall_reply"):
+        wall = a["wall_reply"] / b["wall_reply"]
+    return rest, max(1, fall), wall
+
+
+def _charged(value, a, metric, seconds):
+    """A speed or first token with the missing time added."""
+    if metric == "ttft_ms":
+        return value + seconds * 1000
+    tokens = a["prompt_tokens" if metric == "prefill_tps" else "gen_tokens"]
+    return tokens / (tokens / value + seconds) if seconds and tokens and value else value
+
+
+def _holds(task, sides, ends, who, metric, digits, needs, why=None):
+    """Ask the clocks only about an order that would otherwise stand. Keep the words for not_ranked when it asks."""
+    better, worse = ends[who][1], ends[1 - who][2]
+    if not _ahead(better, worse, metric, digits, needs):
+        return False
+    a, b = sides[who][1], sides[1 - who][1]
+    rest, fall, wall = _clock_limits(task, a, b, metric)
+    if wall is not None and wall <= 1 + max(needs[1:]) / 100:
+        if why is not None:
+            why.append(f"by the wall clock the faster side replies at {a['wall_reply']:.2f} tokens a second against {b['wall_reply']:.2f}")
+        return False
+    if not rest and fall == 1:
+        return True
+
+    v, span = better
+    w, runs = worse
+    factor = 1 / fall if metric == "ttft_ms" else fall
+    v, w = _charged(v, a, metric, rest), w * factor
+    span = [_charged(x, a, metric, rest) for x in span[:2]] + [span[2]]
+    runs = [runs[0] * factor, runs[1] * factor, runs[2]]
+    if _ahead((v, span), (w, runs), metric, digits, needs):
+        return True
+    if why is not None:
+        parts = []
+        if rest and (fall == 1 or round(rest, 12)):     # subtracting seconds can leave a fraction of a picosecond
+            parts.append(f"the faster side leaves {rest:.3g} s of each call out of its times")
+        if fall > 1:
+            parts.append(f"the slower side lost speed from pass to pass ({100 * (fall - 1):.1f} % to make up)")
+        lead = w / v if metric == "ttft_ms" else v / w
+        why.append(" and ".join(parts) + (f", leaving a lead of {100 * (lead - 1):.1f} %" if lead > 1 else ", leaving no lead"))
+    return False
+
+
 # What an order never looks past, however large the lead: a reply that failed or drew its tokens at random, another number of threads than the maker's, a number
 # known to be timed another way, another context length, two states where nobody has timed one runtime in both (state_line)
 NEVER_BEYOND = ("not timed in the same state", "a reply repeats itself", "a reply was longer", "a reply ended before its token limit", "tokens drawn at random", "not the number of threads", "the number of threads", "the reply did not start at the same place",
@@ -2004,7 +2095,7 @@ def _out_of_the_count(task, arm, a, metric):
                 or (name, a["device"], arm, a["model_id"], a["model_file"], task) in _lines_of(COLLAPSED_TSV, "campaign", "device", "runtime", "model_id", "model_file", "task"))
 
 
-def beyond_conditions(plat, task, one, other, metric="decode_tps", digits=2):
+def beyond_conditions(plat, task, one, other, metric="decode_tps", digits=2, why=None):
     """The order of two rows that were not measured alike, where nobody knows what that is worth: (0 or 1, its kind, the words for it, the largest change), None = none.
     The lead, each side at the far end of what is asked about it, is larger by CONDITION_ROOM than the largest change of one row between two of its
     sets of runs on this device, whatever was not alike between them, and all that is not alike here was not alike there either (CONDITIONS_TSV)."""
@@ -2026,7 +2117,7 @@ def beyond_conditions(plat, task, one, other, metric="decode_tps", digits=2):
             continue
         # what a heavy model may cost stands in the ends already where it was measured (_heat_effect): the larger of the two counts, not both
         least = max(CONDITION_ROOM * times / (_heat_effect(plat, one, other) or 1), HEAVY_COST if heavy else 1, 1 + max([apart, *leads]) / 100, start * (1 + APART_SITTINGS / 100) if start > 1 else 1)
-        if _ahead(ends[who][1], ends[1 - who][2], metric, digits, (1, 100 * (least - 1), gap)):
+        if _holds(task, (one, other), ends, who, metric, digits, (1, 100 * (least - 1), gap), why):
             said = ", ".join([*blocked, *filter(None, [no_heat]), *(["two sets of runs, and nobody has counted how far two of them differ here"] if unknown else [])])
             return who, AS_PUBLISHED if _own_files(plat, task, one, other, metric) else SAME_BITS, (
                 f"not measured alike ({said}); the lead is larger than {CONDITION_ROOM:g} times the largest change that such differences have made on this device's {where} "
@@ -2091,11 +2182,20 @@ def _lead(plat, task, one, other, metric, digits):
     ends = [_ends(plat, task, x, metric, y) for x, y in ((one, other), (other, one))]
     if None in ends or _blocked(plat, task, one, other, metric):
         return None
-    (passes, apart, gap), held = _needs(plat, task, one, other, metric), [held_back(plat, task, x, metric, y) for x, y in ((one, other), (other, one))]
+    held = [held_back(plat, task, x, metric, y) for x, y in ((one, other), (other, one))]
+    who = _winner(task, (one, other), ends, held, metric, digits, _needs(plat, task, one, other, metric))
+    if who is not None:
+        return who, AS_PUBLISHED if _own_files(plat, task, one, other, metric) else SAME_BITS
+    return None
+
+
+def _winner(task, sides, ends, held, metric, digits, needs, why=None):
+    """The side ahead after allowing for what held either back. Keep the same width when giving the reason."""
+    passes, apart, gap = needs
     for who in (0, 1):
         leads = [lead for _, _, lead, _ in held[who]] + [lead for *_, lead in held[1 - who]]
-        if None not in leads and _ahead(ends[who][1], ends[1 - who][2], metric, digits, (passes, max([apart, *leads]), gap)):
-            return who, AS_PUBLISHED if _own_files(plat, task, one, other, metric) else SAME_BITS
+        if None not in leads and _holds(task, sides, ends, who, metric, digits, (passes, max([apart, *leads]), gap), why):
+            return who
     return None
 
 
@@ -2143,7 +2243,6 @@ def about_the_same(plat, task, one, other, metric="decode_tps", digits=2, steady
 def doubt(plat, task, one, other, metric="decode_tps"):
     """How many times nearer two numbers may truly lie than they are shown, by everything that has a size: how far each may be off (_ends), and what two sessions,
     a single launch or other programs beside a run are worth. None = something stands between them that has no size."""
-    one, other, _ = read_from(plat, task, one, other, metric)
     one, other, _ = read_from(plat, task, one, other, metric)      # the set of runs that the order is read from
     pair = (one, other), (other, one)
     ends = [_ends(plat, task, x, metric, y) for x, y in pair]
@@ -2151,11 +2250,20 @@ def doubt(plat, task, one, other, metric="decode_tps"):
     far = beyond_conditions(plat, task, one, other, metric)
     if None in ends or None in leads or _blocked(plat, task, one, other, metric) and not far:
         return None
-    (v, worst_v, best_v), (w, worst_w, best_w) = [[x[0] for x in side] for side in ends]
-    if metric == "ttft_ms":     # read as speeds: a time of nothing has no end
-        v, worst_v, best_v, w, worst_w, best_w = [1 / x if x > 0 else math.inf for x in (v, worst_v, best_v, w, worst_w, best_w)]
-    ahead, behind = sorted([(v, worst_v, best_v), (w, worst_w, best_w)], reverse=True)
-    size = ahead[0] / ahead[1] * behind[2] / behind[0] * (max(CONDITION_ROOM * far[3], 1 + max([0, *leads]) / 100) if far else 1 + max(*_needs(plat, task, one, other, metric)[1:], *leads, 0) / 100) if ahead[1] else math.inf
+
+    def speed(value):
+        return value if metric != "ttft_ms" else 1 / value if value > 0 else math.inf
+
+    values = [speed(side[0][0]) for side in ends]
+    who = int(values[1] > values[0])
+    (_, a), (_, b) = pair[who]
+    rest, fall, wall = _clock_limits(task, a, b, metric)
+    slowest = speed(_charged(ends[who][1][0], a, metric, rest))
+    fastest = speed(ends[1 - who][2][0]) * fall
+    loss = values[who] / slowest * fastest / values[1 - who] if slowest else math.inf
+    if wall:
+        loss = max(loss, values[who] / values[1 - who] / wall)
+    size = loss * (max(CONDITION_ROOM * far[3], 1 + max([0, *leads]) / 100) if far else 1 + max(*_needs(plat, task, one, other, metric)[1:], *leads, 0) / 100)
     return round(size, 2) if size < math.inf else None
 
 
@@ -2253,7 +2361,7 @@ def by_numbers(plat, task, one, other, metric="decode_tps", digits=2):
         return "open", None, False
 
     def holds(apart, gap):
-        return _ahead(ends[who][1], ends[1 - who][2], metric, digits, (1, max(apart, *leads, 0), gap))
+        return _holds(task, bare, ends, who, metric, digits, (1, max(apart, *leads, 0), gap))
     lacking = [w for w in not_ranked(plat, task, one, other, metric, digits) if not w.startswith("the model files ")]
     sitting = bool(lacking) and all(w.startswith(ONE_SITTING) for w in lacking) and min(r[2] for _, r in shown) >= needs[0] and holds(APART, 0)
     line = [_place_line(plat, task, one, other, metric) if n == math.inf else n for n in needs[1:]]     # where the order's own table does not know the line
@@ -2286,9 +2394,12 @@ def not_ranked(plat, task, one, other, metric="decode_tps", digits=2, plain=Fals
     side ahead now and not at the far end of what is asked. plain: against own_order() alone."""
     if not plain:
         one, other, _ = read_from(plat, task, one, other, metric, digits)
-    if far := None if plain else beyond_conditions(plat, task, one, other, metric, digits):
+    clocks = []
+    if far := None if plain else beyond_conditions(plat, task, one, other, metric, digits, clocks):
         return [far[2], *filter(None, [_state_note(plat, task, one, other, metric), _own_files(plat, task, one, other, metric)])]
     reasons, needs = _blocked(plat, task, one, other, metric), _needs(plat, task, one, other, metric)
+    reasons += clocks
+    check_clocks = not reasons or reasons == [UNFIT]
     if (states := unlike_states(plat, task, one, other)) and state_line(plat, task, one, other, metric):
         reasons.append(_state_note(plat, task, one, other, metric) if not plain and _lead(plat, task, one, other, metric, digits) else _whys([("not timed in the same state", *states)])[0])
     asked = [_asked(plat, task, *x, metric) for x in (one, other)]
@@ -2315,6 +2426,8 @@ def not_ranked(plat, task, one, other, metric="decode_tps", digits=2, plain=Fals
             else:
                 reasons.append(f"measured {'with a single launch on one side' if inside else 'in different sessions'} and no more than {needs[1]:g} % apart")
     held = [held_back(plat, task, x, metric, y) for x, y in ((one, other), (other, one))]
+    if a and b and check_clocks:
+        _winner(task, (one, other), (a, b), held, metric, digits, needs, reasons)
     if any(held) and not _lead(plat, task, one, other, metric, digits):
         said = [(why, None) for why, *leads in held[0] + held[1] if leads[1:] != [0, 0]]
         for who, x, y in ((0, a, b), (1, b, a)) if a and b else ():
@@ -3502,6 +3615,42 @@ def memory_number(a):
     return (a["mem"], a["mem_way"]) if a["mem"] else (a["mem_peak"], "")
 
 
+def _rested(passes):
+    """A rest between passes, as the summary or the records give it. A rest before the launch does not count."""
+    first = passes[0]
+    if first.get("platform") == "android" and _on_phone_cpu("android", first["runtime"]) and not first["task"].startswith(PROTOCOL_TASK_PREFIX):
+        return True
+    if any(re.search(r"(?:^|; )rest=[1-9]", p.get("run_settings") or "") for p in passes):
+        return True
+    records = [(p.get("source"), p.get("source_record") or "") for p in passes]
+    return any(c.get(k) for c in _record_conditions({"records": records})
+               for k in ("restBeforeSeconds", "restBeforeSecondPassSeconds", "pauseBetweenRunsSeconds"))
+
+
+def _fall(launches, metric):
+    """Fastest pass over the counted number, where more than half the launches fell from pass to pass. Read a time as a speed."""
+    ratios, falls = [], 0
+    for row in launches:
+        passes = row.get(COUNTED_PASSES) or [row]
+        values = [fnum(p.get(metric)) for p in passes]
+        first = row.get("first_pass")
+        cold = fnum(first.get(metric)) if first and not run_flags.ended(first) and not text_fail_flags(first) else None
+        if repeated := row.get(f"{metric}_counted"):
+            values = list(map(float, repeated.split()))
+            cold = fnum(row.get(f"{metric}_before"))
+        if len(values) < 2 or not all(values) or len({p.get("launch_index") for p in passes}) > 1 or _rested(passes):
+            ratios.append(1)
+            continue
+        middle = statistics.median(values)
+        if metric == "ttft_ms":
+            values, middle, cold = [1 / v for v in values], 1 / middle, cold and 1 / cold
+        if cold and cold > max(values):
+            values.insert(0, cold)
+        falls += all(x > y for x, y in zip(values, values[1:]))
+        ratios.append(max(values) / middle)
+    return statistics.median(ratios) if 2 * falls > len(ratios) else 1
+
+
 def arm_row(rows, include_cpu_capped=False, later=False, first=False):
     """One leaderboard line from the set of runs that gives the cell its number. `later` reads the later passes alone, and
     `first` reads the first passes alone. The reply speeds of the Mac and the iPhones are by one clock for every runtime (prompt_clock.one_clock)."""
@@ -3785,7 +3934,11 @@ def arm_row(rows, include_cpu_capped=False, later=False, first=False):
         "rising": rising,
         # of the pool's runs, the ones whose reply fell (run_flags reply-fell-<percent>): they count, _blocked reads no order
         "reply_fell_n": sum(any(f.startswith("reply-fell-") for f in run_flags.row_flags(r)) for r in meas),
-        # {metric: what bench_common.slowed_down says} where the device slowed down within the launches; {} = it held its speed, or no pass came before
+        # A request already included at the slow end of the prompt estimate (build_summary.request_beyond).
+        "request_timed": bool(p_runs) and all(r["runtime"].startswith("llama.cpp") and fnum(r.get("first_step_max_ms")) for r in p_runs),
+        "fall": {m: _fall(p_launched, m) for m in SPEEDS},
+        "wall_reply": prompt_clock.middle(wall)[0] if (wall := _by_launch(p_launched, "decode_tps", lambda r: fnum(r.get("decode_tps_wall")))) else None,
+        # The older check on a single sharp drop still asks for the last and the best pass.
         "slowed": {m: found for m in SPEEDS if (found := slowed_down([r for r in every_pass if not run_flags.ended(r)], p_launched, m, FIRST_TOKEN_APART))},
         "mem": statistics.median(mem) if mem else None, "mem_n": len(mem),
         # how the memory of the counted runs is read, and in which state of the GPU's programs ("mixed" = more than one): memory_number

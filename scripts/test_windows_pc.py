@@ -1505,8 +1505,10 @@ class CompareTest(Temporary):
             pc.render_leaderboard._raw_file.cache_clear(), pc.render_leaderboard._second_clock.cache_clear()
             got, out, _ = self.report(self.campaign())
             self.assertEqual(got, code, out)
-        self.assertRegex(self.last(out), r"^Not all checks passed\. LiteRT-LM \(CPU\) on its own benchmark: its speed at .*writing the answer does not "
-                                         r"fit the time its runs took, so it is not a result\.$")
+        # Both tasks were edited. The missing reply time exceeds even the allowance for the prompt in each.
+        problem = "its speed at reading the prompt and at writing the answer does not fit the time its runs took, so it is not a result."
+        self.assertEqual(self.last(out), f"Not all checks passed. LiteRT-LM (CPU) on the long text: {problem} "
+                                         f"LiteRT-LM (CPU) on its own benchmark: {problem}")
 
     def test_a_busy_start_runs_once_more(self):
         """The third start, LiteRT-LM's first one on the CPU, begins while WSL works. Its repeat is quiet."""

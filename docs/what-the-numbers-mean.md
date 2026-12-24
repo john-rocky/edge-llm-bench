@@ -29,6 +29,8 @@ is better. `LEADERBOARD.md` and `DASHBOARD.md` are not in the repository: `pytho
   with the fall shown, for an input of 1,024 tokens or more (in an engine's own benchmark from LiteRT-LM
   v0.21.0, llama.cpp b13368, ExecuTorch v1.5.1 and ONNX Runtime GenAI 0.17.0 on) and, on the page of `./bench page`, on a
   phone of a device lab. Runs on the GPU and the NPU count at any fall. An iPhone lets no program read the limit.
+  For runs that count, a lower clock limit during the run alone leaves the order intact. A fall in speed
+  from pass to pass can take it away.
 - A cell of LEADERBOARD.md or DASHBOARD.md in which no run counts shows the middle of the runs that are out only for that
   limit. Without any of those it shows the middle of the launches that built the caches, but only if no other launch failed.
   If one did, the cell has no number and says why. If every launch failed, it has none either. Where it shows one of these two

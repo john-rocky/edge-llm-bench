@@ -2831,6 +2831,102 @@ class SameState(unittest.TestCase):
         # a chat's few tokens have no prompt speed, so their clock is not asked
         self.assertEqual(board._second_clock(SHORT, tuple(side("mlx-swift", NATIVE)[1]["records"])), (set(), None))
 
+    def test_the_lead_has_to_hold_by_the_clock_around_the_call(self):
+        self.raw_records()
+
+        def engine(name, speed, says=1, extra=0, timed=False, metric=None, task=NATIVE):
+            metrics = {"promptTokenCount": 1024, "generatedTokenCount": 256, "promptTokensPerSecond": 256 * speed * (1 if metric == "decode_tps" else says),
+                       "decodeTokensPerSecond": 64 * speed * (1 if metric in ("prefill_tps", "ttft_ms") else says)}
+            call = {"runtime": name, "metrics": metrics}
+            if timed:
+                call.update(conditions={"runSeconds": 8 / speed + extra}, provenance={"instrument": "llama-server"})
+            else:
+                metrics.update(wallSeconds=8 / speed + extra)
+            return self.of_records("mac", name, task, [call] * 3, harness_stamp="test-protocol-r4", ttft_ms=str(4000 / speed / says))
+
+        text = engine("llama.cpp", 1.06, extra=.018, timed=True, task=LONG), engine("mlx-swift", 1, task=LONG)
+        self.assertEqual(board.order("mac", LONG, *text), (0, board.SAME_BITS))
+        other = engine("mlx-swift", 1)
+        for metric in board.SPEEDS:
+            pair = engine("llama.cpp", 1, 1.1, metric=metric), other
+            self.assertIsNone(board.order("mac", NATIVE, *pair, metric))
+            self.assertIn("0.364 s", board.order_words("mac", NATIVE, *pair, metric))
+            for speed, says, extra, timed in ((1, 1.1, 0, False), (1.08, 1, 0, False), (1.06, 1, .018, True)):
+                pair = engine("llama.cpp", speed, says, extra, timed), other
+                for who, sides in enumerate((pair, pair[::-1])):
+                    with self.subTest(speed=speed, metric=metric, who=who):
+                        got = board.order("mac", NATIVE, *sides, metric)
+                        if says > 1:
+                            self.assertIsNone(got)
+                            self.assertIn("0.727 s", board.order_words("mac", NATIVE, *sides, metric))
+                            self.assertEqual(board.by_numbers("mac", NATIVE, *sides, metric)[0], "open")
+                        else:
+                            self.assertEqual(got, (who, board.SAME_BITS))
+
+    def test_only_the_cost_of_this_call_comes_off(self):
+        self.raw_records()
+
+        def call(seconds, program="", **extra):
+            return {"runtime": "mlx-swift", "conditions": {"instrument": program}, "metrics": {
+                "promptTokenCount": 1024, "generatedTokenCount": 256, "promptTokensPerSecond": 1024,
+                "decodeTokensPerSecond": 128, "wallSeconds": 3 + seconds, **extra}}
+
+        def rest(*calls):
+            _, a = self.of_records("mac", "mlx-swift", NATIVE, calls)
+            return board._left_over(NATIVE, tuple(a["records"]))
+
+        program = "mlx-swift MLXRuntime.nativeBenchmark via yardstick"
+        self.assertAlmostEqual(rest(call(.25, wallSecondsBeforeRequest=.15), call(.4), call(-.3)), .1)
+        self.assertAlmostEqual(rest(call(.006, program)), 0)
+        self.assertAlmostEqual(rest(call(.106, program)), .106 - .00625)
+        self.assertAlmostEqual(rest(call(.006)), .006)
+        self.assertAlmostEqual(rest(call(-.01), call(.02)), .01)
+
+    def test_passes_that_rest_or_belong_to_another_launch(self):
+        def launch(plat, arm, passes, **extra):
+            rows = [row(plat, arm, NATIVE, n == 1, v, n, ttft_ms=str(100000 / v), **FOUR, **extra)
+                    for n, v in enumerate(passes, 1)]
+            if plat == "windows":
+                for n, r in enumerate(rows, 1):
+                    r.update(timestamp=rows[0]["timestamp"], counted_pass=str(len(rows)), launch_pass=str(n))
+            return board.arm_row(rows)["fall"]
+
+        slow = (100, 94, 92, 90)
+        for plat, arm in (("windows", "llama.cpp-gpu"), ("linux", "llama.cpp"), ("ios", "mlx-swift")):
+            for metric in ("ttft_ms", "decode_tps"):
+                self.assertAlmostEqual(launch(plat, arm, slow)[metric], 100 / 92)
+                self.assertEqual(launch(plat, arm, slow, run_settings="rest=120")[metric], 1)
+                self.assertEqual(launch(plat, arm, (100, 94, 94, 90))[metric], 1)
+                self.assertAlmostEqual(launch(plat, arm, (75, 94, 92, 90, 80))[metric], 94 / 92)
+
+    def test_the_reply_has_to_lead_by_both_wall_clocks(self):
+        other = cell("mac", "mlx-swift", [100] * 3, LONG, decode_tps_wall="100")
+        for wall, ahead in ((106 * .92, False), (103, False), (106, True)):
+            one = cell("mac", "llama.cpp", [106] * 3, LONG, decode_tps_wall=str(wall))
+            self.assertEqual(bool(board.order("mac", LONG, one, other)), ahead)
+            if not ahead:
+                self.assertIn("by the wall clock", board.order_words("mac", LONG, one, other))
+                self.assertEqual(board.by_numbers("mac", LONG, one, other)[0], "open")
+
+    def test_a_fall_from_pass_to_pass(self):
+        falling, steady, cold = (100, 94, 92, 90), (100,) * 4, (75, 100, 100, 100)
+
+        def side(arm, speed, launches):
+            return arm, board.arm_row([row("mac", arm, NATIVE, n == 0, speed * v, 4 * i + n, **FOUR)
+                                       for i, passes in enumerate(launches) for n, v in enumerate(passes)])
+
+        fast = side("mlx-swift", 1, [steady] * 3)
+        slow = side("llama.cpp", 1, [falling] * 3)
+        for pair in ((fast, slow), (slow, fast)):
+            self.assertIsNone(board.order("mac", NATIVE, *pair))
+            self.assertIn("pass to pass", board.order_words("mac", NATIVE, *pair))
+            self.assertEqual(board.by_numbers("mac", NATIVE, *pair)[0], "open")
+        self.assertEqual(board.order("mac", NATIVE, side("mlx-swift", 1.08, [falling] * 3), slow), (0, board.SAME_BITS))
+        self.assertEqual(board.order("mac", NATIVE, fast, side("llama.cpp", .92, [cold] * 3)), (0, board.SAME_BITS))
+        flat = (92,) * 4
+        for launches, held in (([falling, flat], True), ([falling, flat, falling], False)):
+            self.assertEqual(bool(board.order("mac", NATIVE, fast, side("llama.cpp", 1, launches))), held)
+
     def test_a_run_that_compare_timed_itself(self):
         """A card that reads the prompt in 33 ms and writes for 500 ms. A request can only add time to that."""
         prompt_only = {"prefill_tps", "ttft_ms"}

@@ -1138,6 +1138,14 @@ One runtime is called faster only when all of these hold:
    Windows. For Android the public table gives 15 % on the GPU and 40 % on the CPU. The CPU of a Mac takes 10 %.
    Each group of phones has its own table (see Colors of a row). Each of these distances is read at the far end of
    the span of no. 6.
+   - Where a clock timed the whole call, add to the faster side's time what its own prompt and reply leave over, the
+     middle of its counted calls, never less than zero. Leave out the time before the request and what the program itself
+     was measured to take (`CALL_COST`). For a text reply timed both ways on both sides, the lead by the wall clocks must
+     clear the same line too.
+   - Where passes without a rest get slower one by one in more than half the slower side's launches, divide the lead by
+     the fall. For each launch divide its fastest speed by its counted speed, then take the middle ratio. Include the first
+     pass when it was fastest. A fall common to both sides cancels out. On 24 December 2026 these two checks took away
+     2 of 443 orders, both of prompt speeds on Windows, both from a fall. All 319 orders that count stood.
    - Three things can hold a number back: its launches were still getting faster (16.1), other programs ran beside them (16.2),
      or a known fault holds a phone's number down.
    - A number that was still getting faster is never called the slower one, because it could have been the faster one. It may

@@ -741,7 +741,7 @@ def launch_rows(rows, counted=None):
             continue
         passes = [x.get(n) for n in MIDDLE_PASSES]
         row = x.get(last) if int(last) < 4 else None if None in passes else _middle_row(
-            passes, x.get("5"))
+            passes, x.get("5"), first=x.get("1"))
         flat += [r for r in (x.get("1"), row) if r is not None]
     if counted is None:
         return flat
@@ -749,7 +749,8 @@ def launch_rows(rows, counted=None):
     for began, passes in _places(flat):
         first, middle, fifth = ([r for n, r in passes if id(r) in counted and lo <= n <= hi] for lo, hi in ((0, 1), (2, 4), (5, 5)))
         if len(middle) > 1 or middle and fifth:
-            middle = [_middle_row(middle, *fifth or [None], False, began)]
+            cold = next((r for n, r in passes if n == 1), None)
+            middle = [_middle_row(middle, *fifth or [None], False, began, cold)]
         out += first + middle
     return out
 
@@ -853,7 +854,7 @@ def slowed_down(rows, counted, metric, least_ms=0):
     return (_statistics.median(falls), *(tuple(f(speeds) / number for f in (_statistics.median, min, max)) for speeds in (best, last)))
 
 
-def _middle_row(passes, fifth, whole=True, began=None):
+def _middle_row(passes, fifth, whole=True, began=None, first=None):
     """One row for the counted passes of a launch.
 
     Each of PASS_METRICS is the middle one of theirs; empty where a pass lacks it, if the launch has to be `whole`. What is wrong with
@@ -869,6 +870,7 @@ def _middle_row(passes, fifth, whole=True, began=None):
     row["thermal_initial"] = next((r["thermal_initial"] for r in passes if r.get("thermal_initial") not in (None, "", "nominal")),
                                   passes[-1].get("thermal_initial") or "")
     row[COUNTED_PASSES], row[LATER_GAIN] = passes, {}
+    row["first_pass"] = first     # never counted, kept for the speed before the counted passes
     for metric in PASS_METRICS:
         values, after = [v for r in passes if (v := float(r.get(metric) or 0))], float((fifth or {}).get(metric) or 0)
         middle = _statistics.median(values) if values and (len(values) == len(passes) or not whole) else ""
