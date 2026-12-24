@@ -1388,14 +1388,14 @@
       "platform": "linux",
       "display": "Ryzen 7 5800X (Linux)",
       "identifier": "AMD Ryzen 7 5800X 8-Core Processor",
-      "release_mornings": {"on": true, "wait_minutes": 45},
+      "release_mornings": {"on": true, "wait_minutes": 35},
       "_clear_hours_doc": "The only hours in which linux_clear of ops/local-paths.json may keep the machine's other work off for a list, local time. unfinished: only while this week has no whole list. release_morning: for a release morning, on any day. A list at another hour runs beside that work, and its line says so.",
       "clear_hours": [
         {"weekday": "fri", "from": "05:30", "until": "09:30"},
         {"weekday": "sun", "from": "05:30", "until": "09:30", "unfinished": true},
         {"release_morning": true, "from": "05:30", "until": "08:15"}
       ],
-      "_doc": "A Linux x86-64 machine that is not used for this list alone, measured once a week by its own firing (scripts/linux_week.py): its host queue gives it to the list alone. identifier is the CPU model the column stands for; on another CPU nothing is measured. wait_minutes: how long a firing waits for the machine before it takes its rows back. drift_pct: how far the anchor rows may read from their start at the list's end; session_pct: and from the last admitted list on the same release. fetch / measure: what each of the two queue rows asks for.",
+      "_doc": "A Linux x86-64 machine that is not used for this list alone, measured once a week by its own firing (scripts/linux_week.py): its host queue gives it to the list alone. identifier is the CPU model the column stands for; on another CPU nothing is measured. wait_minutes: how long a firing waits for the machine before it takes its rows back. drift_pct: how far the anchor rows may read from their start at the list's end; session_pct: and from the last admitted list on the same release. measure includes a full start per missing CPU weight cache. Allow 9 GiB per package for the five files, both releases and 2 GiB spare.",
       "parts": [
         {
           "tag": "cpu",
@@ -1411,11 +1411,11 @@
         "disk_gib": 24
       },
       "measure": {
-        "minutes": 120,
+        "minutes": 130,
         "memory_gib": 12,
-        "disk_gib": 1
+        "disk_gib": 20
       },
-      "expected_hours": 1.5
+      "expected_hours": 1.75
     }
   }
 }

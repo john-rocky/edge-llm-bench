@@ -2,7 +2,7 @@
 
 LiteRT-LM runs from its Python package on the CPU and on the GPU: the package's own benchmark, and its chat API for the
 text prompt (scripts/litertlm_package_bench.py). llama.cpp runs its release server on the CPU and on the GPU, through
-CUDA where that build finds a GPU and through Vulkan elsewhere. Each engine starts three times for a task, the two in
+CUDA where that build finds a GPU and through Vulkan elsewhere. Each engine has three counted starts for a task, the two in
 turns: A B, B A, A B. A start holds four runs of the task, and the median of the last three is its number.
 
 On the CPU LiteRT-LM keeps its weight cache. The launch that writes it comes before all turns and does not count.
@@ -225,11 +225,13 @@ def prepare(args):
     end = time.monotonic() + 60 * args.minutes if args.minutes else None
     model, files = choose_files(args)
     if args.fetch:
+        compare.cpu_cache_plan(files, lambda f: cache_for(f, engines.engines()[engines.LITERT]), False, fetch=True)
         fetch(files, args)
         print(f"All model files are here. Next, measure: {command_line(args)}")
         return 0
     notes = require_memory(files)
     found = ready_engines()
+    builds = compare.cpu_cache_plan(files, lambda f: cache_for(f, found[engines.LITERT]), args.dry_run)
     facts = windows_pc.powershell("facts")
     rounds = 1 if args.quick else STARTS
     starts, devices, left_out = plan_starts(found, facts, rounds, args.threads, fixed_for(files))
@@ -240,6 +242,7 @@ def prepare(args):
         print(f"  {start['runtime']} on the {start['on']}: {start['task']}")
     often = "once" if args.quick else f"{rounds} times, the engines in turns"
     print(f"{len(starts)} starts: each line above {often}. A start runs its task {RUNS} times. {NUMBER}")
+    print(compare.cpu_cache_line(builds))
     if not (args.quick or args.threads):
         print("On the CPU each engine takes its own number of threads. Unless the two are the same, no engine is called faster "
               "there. --threads N gives both N.")
@@ -636,13 +639,20 @@ def measure(directory, manifest, starts, sources, found, devices, end=None):
     began = ended = time.monotonic()
     begun, took = [], defaultdict(list)
     weights = cache_for(sources[engines.LITERT], found[engines.LITERT])
+    cpu_weights.remember(weights, paths[engines.LITERT])
     first = next(s for s in starts if s["runtime"] == LITERT_CPU and s["task"] == NATIVE)
     extra = [dict(first, number=0)] if cpu_weights.missing(weights, paths[engines.LITERT]) else []
+    if extra:
+        cpu_weights.require_space(sources[engines.LITERT]["bytes"], compare.SPARE_BYTES)
     for start in itertools.chain(extra, turns(starts, busy)):
         file, engine, runtime = sources[start["file"]], found[start["engine"]], start["runtime"]
         preparing = start["number"] == 0
         if left_out(manifest, start["task"]):
             continue
+        if preparing and end is not None:
+            # No measured duration yet. Allow a full benchmark before the first round.
+            if ended + run_linux_cpu.start_seconds(file["bytes"], start.get("threads") or LITERT_THREADS) > end:
+                break
         if not in_time(end, ended, took, runtime):
             break
         if len(begun) - len(extra) == len(starts) // manifest["starts"] / 2 and len(starts) > 8:

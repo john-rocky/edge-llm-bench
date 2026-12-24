@@ -1580,6 +1580,20 @@ class CompareTest(Temporary):
         self.assertEqual((code, err), (0, ""), out)
         self.assertIn("| llama.cpp | CPU, 4 threads | 990.00 | - | 99.00 | - | 1 |", out)
 
+    def test_room_for_the_cpu_weights_only_when_missing(self):
+        with patch.object(pc.cpu_weights.shutil, "disk_usage", return_value=types.SimpleNamespace(free=1)):
+            self.assertIn("one extra start", self.compare("--dry-run")[1])
+            self.assertIn("CPU weight cache", self.compare("--quick", cached=False)[2])
+            with patch.object(pc.cpu_weights, "missing", return_value=False):
+                self.assertNotIn("one extra start", self.compare("--dry-run")[1])
+
+    def test_a_build_has_to_fit_in_the_minutes_too(self):
+        with patch.object(pc.run_linux_cpu, "start_seconds", return_value=61):
+            code, out, _ = self.compare("--minutes", "1", "--quick", cached=False)
+        self.assertNotIn("[weight cache]", out)
+        self.assertIn("8 of 8 starts did not run", out)
+        self.assertEqual(code, 2)
+
     def test_the_cache_is_written_before_the_first_turn(self):
         # Exercise the package and both report readers even on hosts without a loopback socket.
         with patch.object(pc, "llama_runs", side_effect=ValueError("server unavailable")):

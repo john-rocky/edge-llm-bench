@@ -321,6 +321,30 @@ class HostTest(Quiet):
         self.assertEqual(told("llama.cpp"), [True, False, None])
         self.assertEqual(told("litert-lm"), [True, None, None])   # a Gemma 4 file answers at once by itself
 
+    def test_room_and_time_for_each_missing_weight_file(self):
+        self.write("a", chats=True)
+        rows = week.read_cells(self.cells)
+        args = argparse.Namespace(out=self.temp, campaign="camp", minutes=1)
+        assets = engines.releases()
+        run = week.Week(args, rows, {}, {}, {k: [v] for k, v in assets.items()}, {})
+        self.missing.return_value = True
+        with patch.object(cpu.cpu_weights, "require_space") as space:
+            run.check_files()
+            space.assert_called_once_with(1, 1 << 30)
+        native, chat = [row for row in rows if row[0] == engines.LITERT]
+        run.took = {row[:3]: (10, 1) for row in rows}
+        run.deadline = 49
+        with patch.object(week.time, "monotonic", return_value=0):
+            self.assertFalse(run.fits(native, [native, chat], self.new))  # two builds and three launches
+            self.assertTrue(run.fits(native, [native, chat]))           # one build
+            self.assertEqual(run.over_at(native, self.new, [native, chat]), 19)
+            self.missing.return_value = False
+            self.assertTrue(run.fits(native, [native, chat], self.new))
+        limits = json.loads((engines.ROOT / "ops/dashboard-v1/schedule.json").read_text())["devices"]["linux-cpu"]
+        self.assertGreaterEqual(limits["measure"]["disk_gib"], 19)
+        self.assertGreater(limits["measure"]["minutes"], 120)
+        self.assertLessEqual(limits["measure"]["minutes"] + limits["release_mornings"]["wait_minutes"], 165)
+
     def test_build_once_per_file_and_release_before_both_tasks(self):
         cpu.machine.return_value[1]["maxOutputTokens"] = 256
         self.write("a", chats=True)

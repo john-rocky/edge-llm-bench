@@ -202,7 +202,16 @@ Three things are different while it runs:
   container that may use only a share of the processor's time (`docker run --cpus`), the command stops: the speeds would
   be those of the limit. Give the container whole cores: `docker run --cpuset-cpus=0-7`.
 
-First each engine answers four short questions, such as the capital of France. When a file gets most of them wrong, or an
+LiteRT-LM on the CPU keeps its weight cache. The launch that wrote it does not count. Before the questions, a missing
+cache gets one extra start of the benchmark, including all four runs. The estimate includes that time. The records keep
+the start. Only a start that the log and the unchanged file show loaded the weights can contribute a number.
+
+On Linux and Windows, allow about the size of each LiteRT-LM file again per package version, plus 5 GB free. The bench
+keeps the weights under `~/.cache/edge-llm-bench/cpu-weights` in your home folder. The package version, its checksum and
+the model's checksum pick the folder. Removing a comparison's links leaves the weights in place. After the last copy
+of the model is removed or replaced, the next fetch or comparison clears its weights.
+
+Each engine then answers four short questions, such as the capital of France. When a file gets most of them wrong, or an
 answer does not end, the command stops before it measures anything: the speed of such a file says nothing. Both engines take
 the likeliest word at each step, so a file gives the same answers each time on the same computer.
 When all four answers are the same, the question did not reach the model: look at the chat template in the file. When an
@@ -213,7 +222,7 @@ SmolLM2-360M makes 1,883 of this one, and only 1,792 leave room for the reply. T
 anything. It then leaves out the long text, says so with both numbers, and measures the rest. The report still names the
 faster engine, and because one number is missing the command exits with 2.
 
-For its own benchmark, `native-benchmark-1024x256`, each engine starts three times, and the two take turns: the one that
+For its own benchmark, `native-benchmark-1024x256`, each engine has three counted starts, and the two take turns: the one that
 goes first changes with every round. A start runs the benchmark four times. Its number is the median of runs 2 to 4; the
 first run never counts. The speed in the table is the median of the starts. The records keep every run.
 
@@ -313,7 +322,13 @@ On the CPU each engine takes its own default number of threads: 4 in LiteRT-LM, 
 prints both speeds and does not say which engine is faster, because the settings are not the same. With `--threads 8` at
 the end of the line both engines run with 8 threads, and the report can say who is faster at that number.
 
-Each engine starts three times for a task, and the two take turns: the one that goes first changes with every round. A
+LiteRT-LM on the CPU keeps its weight cache. The launch that wrote it does not count. If the cache is missing,
+one extra start of the benchmark comes before all the turns, even with `--quick`. It takes time out of `--minutes`.
+Allow about the model file's size again per package version, plus 5 GB free, as [on Linux](#on-linux-x86-64-cpu).
+The benchmark, the chat and the short questions share those weights. A start without a confirmed load gets a reason
+in place of a number. The GPU comparison still runs with its cache off.
+
+Each engine has three counted starts for a task, and the two take turns: the one that goes first changes with every round. A
 start runs the task four times. Its number is the median of runs 2 to 4; the first run never counts. The speed in the
 table is the median of the starts. The records keep every run.
 

@@ -3,8 +3,8 @@
 
 `litert-lm benchmark` of the same package calls the benchmark class (litert_lm.Benchmark), but prints only the average of
 its runs and the token counts it was asked for. Here each run prints the counts and speeds the engine reports. The engine
-is created once: run 1 is cold, the later runs are warm. The CPU keeps its weight cache. The launch that writes it does not count. The engine counts from its
-own start to each run's first token, so a benchmark run also says how long after the engine's opening it began (after_open_in_second).
+is created once: run 1 is cold, the later runs are warm. The CPU keeps its weight cache. The launch that writes it does not count.
+The engine counts from its own start to each run's first token, so a benchmark run also says how long after the engine's opening it began (after_open_in_second).
 
 With --prompt, a chat reply is one message in a new conversation on that engine, with the model file's own chat template and sampler. A
 conversation of one message has one prompt pass, the whole prompt with its template, and the package's "last prefill" is that

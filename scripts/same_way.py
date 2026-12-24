@@ -199,9 +199,10 @@ def too_short(few, metric="prefill_tps"):
 def way(rows, a):
     """{part: value} of one number, from its summary rows and from what arm_row made of them. A part that nobody recorded is left out."""
     from bench_common import launch_rows, without_short_launches
-    from render_leaderboard import UNSAID, context_words, headline_state
+    from render_leaderboard import UNSAID, _prepared_cpu_weights, context_words, headline_state
     from stored_reply import task_budgets
-    plat, task, counted = rows[0].get("platform") or "", rows[0].get("task") or "", launch_rows(without_short_launches(rows))
+    plat, task = rows[0].get("platform") or "", rows[0].get("task") or ""
+    counted = launch_rows(without_short_launches([r for r in rows if not _prepared_cpu_weights(r)] or rows))
     files = {release_file(r.get("engine_version")) for r in counted}
     room = context_words(plat, task, (rows[0].get("runtime") or "", a))     # an engine that takes what the work needs has none
     out = {"state": headline_state(plat, task, a), "file": together(FILES.get(f, f) for f in files) if None not in files else "",
@@ -215,10 +216,10 @@ def way(rows, a):
         built = [r.get("first_ever") == "True" or not r.get("first_ever") and (r.get("timestamp") or "") >= CACHE_DELETED for r in counted]
         built = [b for b, r in zip(built, counted) if r.get("first_ever") != "True"] or built
         out["weight cache"] = "anew" if any(built) else "in place"
-    ran = [r for r in counted if str(r.get("first_ever")) != "True"] or counted
-    named = [dict(part.split("=", 1) for part in (r.get("run_settings") or "").split("; ") if "=" in part) for r in ran]
+    named = [dict(part.split("=", 1) for part in (r.get("run_settings") or "").split("; ") if "=" in part) for r in counted]
     for name in {k for one in named for k in one}:
         out[name] = together(one.get(name) or DEFAULTS.get(name) for one in named)
+    ran = [r for r in counted if str(r.get("first_ever")) != "True"] or counted
     if plat == "android" and (rows[0].get("runtime") or "").startswith("litert-lm-gpu"):
         out["gpu programs"] = together(r.get("gpu_programs") or (re.findall(r"gpu programs=(\w+)", r.get("run_settings") or "") or ["unknown"])[0] for r in ran)
     out["build"] = together(pinned(r.get("engine_artifact"))[0] or r.get("engine_artifact") for r in counted)

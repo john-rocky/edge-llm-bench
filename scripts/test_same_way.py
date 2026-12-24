@@ -192,6 +192,8 @@ class EveryPlace(Case):
                     self.assertEqual(watch.measured_beside([dict(p, sitting="s") for p in (old, new)], "v0.20.0", version), [])
                 loaded = [r for r in rows if "CPU weight cache=loaded" in r["run_settings"]]
                 self.assertTrue(loaded)
+                if system == "Linux":
+                    self.assertIn(judge.cpu_weights.NOTE, judge.beside_words(judge.arm_row(loaded), "warm"))
                 built = [dict(r, first_ever="True", run_settings="CPU weight cache=built", decode_tps="9999",
                               prefill_tps="9999", mem_resident_peak_mb="9999", ttft_ms="9999", start_to_first_word_ms="9999") for r in loaded]
                 self.assertEqual(same_way.way(loaded, judge.arm_row(loaded)), same_way.way(built + loaded, judge.arm_row(built + loaded)))

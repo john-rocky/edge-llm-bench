@@ -55,6 +55,7 @@ from bench_common import (COUNTED_PASSES, DEVICE_DISPLAY, LATER_GAIN, MIDDLE, RI
                           cores_beside, engine_words, share_of_rows, SLOWED, slowed_down)
 from regression_rule import SPREAD_FLAG as SPREAD_FLAG  # noqa: E402
 from reasons import reason_text  # noqa: E402
+import cpu_weights  # noqa: E402
 import fastest_forms  # noqa: E402
 import widths  # noqa: E402
 import form_answers  # noqa: E402
@@ -254,8 +255,10 @@ def file_words(rows):
 
 
 def _noted(rows):
-    """Words beside a number that take no order away: the language of its replies, and its file."""
-    return "; ".join(filter(None, (run_flags.noted_words(rows), file_words(rows))))
+    """Words beside a number that take no order away. Private comparisons give the cache rule under the table."""
+    weekly = any(r.get("platform") == "linux" and r.get("runtime") == "litert-lm-cpu"
+                 and "CPU weight cache=loaded" in (r.get("run_settings") or "") for r in rows)
+    return "; ".join(filter(None, (run_flags.noted_words(rows), file_words(rows), cpu_weights.NOTE if weekly else "")))
 
 
 def beside_words(a, side):

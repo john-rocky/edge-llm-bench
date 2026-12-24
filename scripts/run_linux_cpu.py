@@ -11,7 +11,7 @@ LiteRT-LM keeps its CPU weight cache. A full start that writes it runs before th
 Before anything is measured, each engine answers the four short questions of answer_check.py. A file that gives no usable
 answers is not measured: its speed says nothing.
 
-On that task each engine starts three times, the two in turns: A B, B A, A B. compare_starts.py has the rule: which runs
+On that task each engine has three counted starts, the two in turns: A B, B A, A B. compare_starts.py has the rule: which runs
 make the number of a start, and when one engine may be called faster. A start in which other programs used the engine's
 cores does not count, and its round runs once more with both engines.
 
@@ -186,12 +186,16 @@ def plan_starts(tasks, rounds):
             + [(place, number) for number in range(1, rounds + 1) for place in compare_starts.in_turns(native, number)])
 
 
+def start_seconds(size, threads):
+    """Estimate a full CPU benchmark start from the file size in bytes."""
+    return LOAD_SECONDS + RUNS * (RUN_SECONDS + THREAD_SECONDS_PER_GB * size / 1e9 / threads)
+
+
 def usual_seconds(files, sides, threads):
     """Roughly how long a comparison takes on a quiet machine. sides: of each start."""
-    size = {compare_screen.side(file): file["bytes"] / 1e9 for file in files}
-    pause = 60 if max(size.values()) * 1e9 > model_list.HEAVY_BYTES else PAUSE
-    return len(files) * QUESTION_SECONDS + sum(
-        pause + LOAD_SECONDS + RUNS * (RUN_SECONDS + THREAD_SECONDS_PER_GB * size[one] / threads) for one in sides)
+    size = {compare_screen.side(file): file["bytes"] for file in files}
+    pause = 60 if max(size.values()) > model_list.HEAVY_BYTES else PAUSE
+    return len(files) * QUESTION_SECONDS + sum(pause + start_seconds(size[one], threads) for one in sides)
 
 
 def threads_line(device, conditions):
@@ -264,13 +268,20 @@ def plan_and_run(args, model, known, screen):
     host, conditions = machine() if on_linux() else (None, {})
     threads = conditions.get("cpuThreads")
     sides = {(file["runtime"], file["model_id"]): compare_screen.side(file) for file in files}
+    litert = any(f["runtime"] == engines.LITERT for f in files)
+    builds = compare.cpu_cache_plan(files, lambda f: cache_for(f, releases[engines.LITERT]), args.dry_run, args.fetch) if litert else []
+    planned = [sides[tuple(requested[place][:2])] for place, _ in starts]
+    planned.extend(compare_screen.side(f) for f in builds)
     nobody = compare.no_winner_lines(args, model, known, PLATFORM, runtimes, files, starts=rounds)
     print("\n".join(nobody))
     screen.plan(model, args.set, files, left_out, {file["runtime"]: releases[file["runtime"]]["tag"] for file in files},
                 "".join(f"{lines[place]} start={number}\n" for place, number in starts),
                 f"on this CPU: {cpu_name()}" if on_linux() else "", threads and threads_line(host, conditions), threads,
-                usual_seconds(files, [sides[tuple(requested[place][:2])] for place, _ in starts], threads or USUAL_THREADS), args.now, nobody,
+                usual_seconds(files, planned, threads or USUAL_THREADS), args.now, nobody,
                 compare.slower_forms(files, {file["runtime"]: releases[file["runtime"]]["tag"] for file in files}, "linux", tasks=[NATIVE, TEXT]))
+    if litert:
+        print(compare.cpu_cache_line(builds))
+        screen.say(compare.cpu_cache_line(builds))
     for file in files:
         if file.get("fixed_context", CONTEXT) < no_winner.NEEDED:
             raise ValueError(f"{file['ref']} is made for {file['fixed_context']:,} tokens, and the benchmark needs {no_winner.NEEDED:,}. "
@@ -1034,7 +1045,7 @@ def capture(directory, plan, file, task, conditions, device, thinking, asset, en
         try:
             weights.finish(log, records, preparing=start["start"] == 0)
         except ValueError as exc:
-            raise StartDied(str(exc)) from exc
+            raise StartDied(str(exc).rstrip(".")) from exc
     with log.with_suffix(".jsonl").open("x") as stream:
         for record in records:
             print(json.dumps(record, allow_nan=False), file=stream)
@@ -1102,7 +1113,9 @@ def measure(args, directory, plan, manifest, files, rows):
             how = conditions
             if rt == engines.LITERT:
                 directory_for_weights = cache_for(file, releases[rt])
+                cpu_weights.remember(directory_for_weights, compare.source_of(file) / file["file"])
                 if cpu_weights.missing(directory_for_weights, path):
+                    cpu_weights.require_space(file["bytes"], compare.SPARE_BYTES)
                     print(cpu_weights.NOTE, flush=True)
                     records = capture(directory, plan, file, NATIVE, conditions, device, manifest.get("thinking"),
                                       releases[rt], binaries[rt], args.max_wait, args.now,

@@ -2137,7 +2137,11 @@ named Hub commit, platform `linux`, measured once a week by the machine's own fi
   which can be some tokens later, stands beside it (`firstTextLatencyMS`). `metrics.firstStepAtMostMS` on both tasks: the time to
   the first token less the prompt's. llama.cpp's first token is the end of its prompt clock, which starts behind its chat
   template and tokenizer; LiteRT-LM's time holds both. The two are shown and have no order.
-- **Launch:** one process, one cold run and three warm ones, on the physical cores of one socket. Every row has two launches: the list
+- **CPU weight cache.** LiteRT-LM keeps one per package and model file. A missing cache takes one extra launch and about
+  the size of the file again. The launch that writes it stays in the records and does not count. Both tasks use the same
+  weights. A counted launch must log a load and leave the file unchanged. When a release runs beside the pin, the time
+  left for the pin includes its missing caches. The queue allows 20 GiB and 130 minutes for measurement.
+- **Launch:** one process, one cold run and three warm ones, on the physical cores of one socket. Each pinned row has two counted launches: the list
   runs forward, then backward, so that the engines take turns. The number of a launch is the middle one of its three warm runs, the
   column's number the middle one of its launches (of two: their mean). A second launch that has no time left is left out, the short
   chats' first; a row with one launch has no order beside another.

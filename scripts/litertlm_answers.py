@@ -2,8 +2,8 @@
 """Ask a LiteRT-LM file the four short questions of answer_check.py on the CPU, through LiteRT-LM's Python package.
 
 The answers are greedy and without thinking, each in a conversation of its own. One line that starts with LITERTLM_ANSWERS
-holds them: [[text, did the limit cut it], ...]. The CPU keeps the same weight cache as the benchmark. Nothing is timed. run_linux_cpu.py puts the verified, unpacked package on
-PYTHONPATH and reads the line.
+holds them: [[text, did the limit cut it], ...]. The CPU keeps the same weight cache as the benchmark. Nothing is timed.
+run_linux_cpu.py puts the verified, unpacked package on PYTHONPATH and reads the line.
 """
 import argparse
 import json

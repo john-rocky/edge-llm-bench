@@ -48,8 +48,8 @@ import build_summary
 import cell_gate
 import compare_extra
 import compare_screen
-import cpu_weights
 import compare_starts
+import cpu_weights
 import dashboard_plan
 import fastest_forms
 import litertlm_context
@@ -645,6 +645,29 @@ def caches_with_the_models():
     released program takes that folder, unless the user names another one."""
     program = mac_program.find(ROOT)
     return not os.environ.get("BENCH_LITERT_CACHE_DIR") and program is not None and mac_program.released(program)
+
+
+def cpu_cache_plan(files, cache_for, dry_run, fetch=False):
+    """One full start for each LiteRT-LM file whose weights the package cannot load yet."""
+    if not dry_run:
+        cpu_weights.prune()
+    builds = []
+    for file in files:
+        if file["runtime"] == "litert-lm":
+            source = source_of(file)
+            path = source / file["file"] if source else None
+            if not path or not path.is_file() or cpu_weights.missing(cache_for(file), path):
+                builds.append(file)
+    if not dry_run:
+        downloads = (hub_cache(), sum(f["bytes"] for f in missing_models(files, None))) if fetch and builds else None
+        cpu_weights.require_space(sum(file["bytes"] for file in builds), SPARE_BYTES, downloads)
+    return builds
+
+
+def cpu_cache_line(builds):
+    size = sum(file["bytes"] for file in builds)
+    starts = "one extra start" if len(builds) == 1 else f"{len(builds)} extra starts"
+    return cpu_weights.NOTE + (f" Allow {size / 1e9:.1f} GB and {starts}." if builds else "")
 
 
 def cache_need(files):

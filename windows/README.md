@@ -3,7 +3,9 @@
 Runs the `windows` rows of a cells file on a Windows PC reached over SSH, one fresh engine process per run, and
 writes the same `schema/result.v1.json` records as benchmarks on the other platforms.
 
-To compare one model on the PC you sit at, you need none of this: [compare.md](../docs/compare.md#on-a-windows-pc).
+To compare one model on the PC you sit at, see [compare.md](../docs/compare.md#on-a-windows-pc).
+That command uses the LiteRT-LM Python package. On the CPU it keeps the weight cache in the bench's own folder,
+separate from the program built here. The launch that wrote it does not count. The GPU comparison leaves its cache off.
 
 | file | what it does |
 |---|---|

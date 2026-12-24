@@ -24,13 +24,39 @@ CONSOLE = (engines.ROOT / "android/bench/testdata/litert-lm/"
 
 
 class LinuxTest(unittest.TestCase):
+    def test_disk_reserve_and_cleanup_after_the_last_copy_goes(self):
+        weights = cpu.cpu_weights
+        with tempfile.TemporaryDirectory() as tmp, patch.object(weights, "root", return_value=Path(tmp)):
+            folder = weights.folder("v1", "wheel", "a" * 64)
+            one, two = Path(tmp) / "one", Path(tmp) / "two"
+            for model in (one, two):
+                model.write_bytes(b"model")
+                weights.remember(folder, model)
+            cache = folder / "model.xnnpack_cache"
+            cache.write_bytes(b"cache")
+            other = folder / "other"
+            other.touch()
+            one.unlink()
+            weights.prune()
+            self.assertTrue(cache.exists())
+            two.write_bytes(b"replacement")
+            weights.prune()
+            self.assertFalse(cache.exists())
+            self.assertTrue(other.exists())
+            with patch.object(weights.shutil, "disk_usage", return_value=SimpleNamespace(free=12)):
+                weights.require_space(5, 7)
+                with self.assertRaisesRegex(ValueError, "for downloads"):
+                    weights.require_space(5, 7, (Path(tmp) / "hub", 1))
+                with self.assertRaisesRegex(ValueError, "CPU weight cache"):
+                    weights.require_space(6, 7)
+
     def test_disk_and_log_must_agree_before_a_start_counts(self):
         weights = cpu.cpu_weights
         with tempfile.TemporaryDirectory() as tmp, patch.object(weights, "root", return_value=Path(tmp)):
             folder = weights.folder("v1", "wheel", "a" * 64)
             self.assertEqual(len({folder, weights.folder("v1", "wheel", "b" * 64),
                                   weights.folder("v2", "wheel", "a" * 64), weights.folder("v1", "build", "a" * 64)}), 4)
-            path = folder / "a.xnnpack_cache"
+            path = folder / "reader's a.xnnpack_cache"
             empty = weights.Launch(folder)
             (folder / "marker").touch()
             path.touch()

@@ -3228,7 +3228,9 @@ schedule names: the first row of a list begins with it and asks for the time
 that is left of them, and the end of the second row, a failed download or a list
 taken back calls it with `stop`. A list that begins in those hours waits for the
 machine only as long as its measurement still fits into them, and one that has less
-than 30 minutes for that counts as outside: a release morning has to begin by 05:45.
+than 30 minutes for that counts as outside. The 130 minutes for measurement include the extra
+starts that write LiteRT-LM's CPU weight caches. A release morning has to begin by 05:35.
+It can wait at most 35 minutes for the machine, so the list still ends by 08:15.
 
 Without the command no release morning begins on this machine, and when it refuses
 because somebody else has the machine, the release morning measures nothing. The

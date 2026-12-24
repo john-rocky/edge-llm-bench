@@ -75,6 +75,11 @@ engine stays a new version. What one side did not record cuts nothing; a session
 as run like the next one that does. `scripts/build_summary.py` writes the answer for every two runs of a cell into
 `results/summary/own-past.json`.
 
+**LiteRT-LM on a Linux or Windows CPU through the Python package (2026-12-24).** Earlier package
+records with no cache setting ran with the weight cache off. Now the engine keeps it. The history starts a new
+series on the first day it was loaded, even across a version change. This applies to every metric. The weekly Linux
+stamp adds `+cpu-weight-cache`. The Windows GPU comparison still runs with the cache off.
+
 **A step between two versions is slower or faster only when it was seen twice (2026-12-24).** Either both versions ran in turn
 in one session, three starts or more of each, and no run of the one overlaps the other's; or each was measured on at least two
 nights and all numbers of the newer version (of its newest three nights) lie on one side of all of the older version's (of its
@@ -155,6 +160,12 @@ was purely protocol):
   (§16.1, with the rows that do not follow it yet): the **median of passes 2 to 4** on the Mac, the iPhones, Linux (`--runs 4`)
   and Windows, one pass in each of three launches on Android phones. This is the vendor-card convention (HF litert-community
   cards, Core AI marketing numbers) and the headline for cross-vendor comparison.
+
+The Linux and Windows package runners give each LiteRT-LM CPU build and model file its own weight cache.
+They keep all four passes of the launch that wrote it, each with `metrics.firstEver=true`. None contributes speed,
+time to first token, opening time or memory, even if it was the only launch. The log and files determine
+`conditions.engineCache.xnnpackWeightCache` (`built`, `loaded` or `absent`). Only `loaded` counts. A build message
+or a changed file rules out a load. A first pass on an unchanged cache is still cold.
 
 Warm-up gains are **engine-dependent** (LiteRT-LM on Android GPUs: the second pass read the prompt 0.78 to 1.40 times as fast as
 the first, §16.11), so cold rankings do not imply warm rankings — a table that compares engines must hold the regime fixed, and
@@ -503,7 +514,8 @@ the thermal status stays at 0. The ceiling can recover before the next check. Sa
   note "the clock's ceiling fell by more than 15 % during these launches"; for a phone of a device lab that was held down from
   the start the note says so, and at how much of the maximum (`ceiling_note`). When there are none of them either, it shows the
   middle of the launches that built the engine's file cache, with the note "each of these launches also built the engine's file
-  cache"; a cell in which another launch failed says that instead. A number with one of these notes stands in no order.
+  cache"; a cell in which another launch failed says that instead. This fallback excludes the separate CPU cache launch of the Linux and Windows
+  package runners (§2). A number with one of these notes stands in no order.
 - With `--include-cpu-capped`, the dashboard also pools capped runs that would otherwise
   be excluded by the 15 % line and marks them with a warning and the deepest fall.
 - Phones of a shared lab (2026-12-23): the page of `./bench page` counts every capped CPU
@@ -1465,7 +1477,7 @@ which counter sees what.
 
   | State | What ran before | Runs |
   |---|---|---|
-  | `first pass` | nothing | Android: LiteRT-LM on the CPU and the GPU, ExecuTorch, ONNX Runtime GenAI, each without a warm-up pass and in its first pass. Windows: LiteRT-LM's first pass. Linux: run 1 of both engines (llama-server runs with `--no-warmup`) |
+  | `first pass` | nothing | Android: LiteRT-LM on the CPU and the GPU, ExecuTorch, ONNX Runtime GenAI, each without a warm-up pass and in its first pass. Windows: LiteRT-LM's first pass. Linux: run 1 of both engines (llama-server runs with `--no-warmup`). On Linux and Windows the LiteRT-LM CPU package keeps its weight cache. Run 1 is cold after a load. The launch that wrote the cache does not count |
   | `after a start-up run` | the engine's own run at load, at most two tokens | Android and Windows: `llama-cli` (its "empty run" of the start and end tokens, `common.cpp`); LiteRT-LM on the NPU (one inference of each signature) |
   | `after a full pass` | one pass of the task's length or more, on the same engine | llama-bench; LiteRT-LM with `regime=warm`; passes 2 to 4 of a text task on Windows; the second pass of a text launch on Android whose records name it (`conditions.countedPass`); runs 2 to N on the Mac, the iPhone and Linux, those of LiteRT-LM's `native-benchmark` where the harness stamp has `+litert-one-engine` (one engine for all passes of a launch); ExecuTorch on the Mac (passes 2 to N of one launch, or launches with `--warmup`) |
   | `new engine in a used process` | passes of the task's length, each on an engine object of its own | LiteRT-LM's `native-benchmark` runs 2 to N on the Mac and the iPhone without that stamp (`benchmark()` loads the model for every call) |

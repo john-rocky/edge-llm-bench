@@ -3,10 +3,11 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import shutil
 
 NOTE = "LiteRT-LM on the CPU keeps its weight cache. The launch that wrote it does not count."
 BUILD = re.compile(r"XNNPack weight cache(?: build for|: written to)", re.I)
-LOAD = re.compile(r"""XNNPack weight cache loaded from ['"]([^'"]+)['"]""", re.I)
+LOAD = re.compile(r"""XNNPack weight cache loaded from ['"](.+?\.xnnpack_cache)['"]""", re.I)
 
 
 def root():
@@ -15,10 +16,68 @@ def root():
 
 def folder(version, artifact, digest):
     """The full model digest and a short path on Windows, even with the engine's long file name."""
-    build = hashlib.sha256(f"package/{version}/{artifact}".encode()).hexdigest()
     if not re.fullmatch("[0-9a-f]{64}", digest):
         raise ValueError("missing model SHA-256 for the CPU weight cache")
-    return root() / digest / build[:32]
+    key = f"package/{version}/{artifact}/{digest}"
+    return root() / hashlib.sha256(key.encode()).hexdigest()
+
+
+def existing(path):
+    while not path.exists() and path != path.parent:
+        path = path.parent
+    return path
+
+
+def require_space(size, spare, downloads=None):
+    """One model file's worth per new weight file, plus any model downloads on this disk."""
+    if size:
+        place = existing(root())
+        free = shutil.disk_usage(place).free
+        extra = 0
+        if downloads:
+            folder, amount = downloads
+            if existing(folder).stat().st_dev == place.stat().st_dev:
+                extra = amount
+        if free < size + spare + extra:
+            more = f", {extra / 1e9:.1f} GB for downloads" if extra else ""
+            raise ValueError(f"The disk has {free / 1e9:.1f} GB free. Allow {size / 1e9:.1f} GB for the CPU weight cache{more} "
+                             f"and leave {spare / 1e9:.1f} GB free. Free some space and try again.")
+
+
+def remember(directory, model):
+    """Track the permanent input, never a comparison's temporary link. Several copies may share the weights."""
+    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    source = str(model.absolute())
+    note = directory / ("source-" + hashlib.sha256(source.encode()).hexdigest())
+    stat = model.stat()
+    note.write_text(json.dumps([source, stat.st_size, stat.st_mtime_ns]), encoding="utf-8")
+
+
+def prune():
+    """On the next visit after the last source is removed or replaced, drop only our own XNNPACK files."""
+    for directory in root().glob("*"):
+        if directory.is_symlink() or not re.fullmatch("[0-9a-f]{64}", directory.name):
+            continue
+        notes = list(directory.glob("source-*"))
+        if not notes:
+            continue
+        try:
+            for note in notes:
+                source, size, modified = json.loads(note.read_text(encoding="utf-8"))
+                try:
+                    stat = Path(source).stat()
+                except FileNotFoundError:
+                    continue
+                if (stat.st_size, stat.st_mtime_ns) == (size, modified):
+                    break
+            else:
+                for path in directory.glob("*.xnnpack_cache"):
+                    path.unlink()
+                for note in notes:
+                    note.unlink()
+                directory.rmdir()
+        except (OSError, TypeError, ValueError):
+            continue   # leave unknown files and busy directories alone
 
 
 def snapshot(directory):
@@ -71,7 +130,7 @@ class Launch:
         reason = {"built": "the engine wrote or changed the CPU weight cache",
                   "loaded": "another launch had already prepared the CPU weight cache",
                   "absent": "the engine did not show that it loaded an unchanged CPU weight cache"}[state]
-        with log.with_suffix(".jsonl.rejected").open("x", encoding="utf-8") as stream:
+        with log.with_suffix(".jsonl.rejected").open("a", encoding="utf-8") as stream:
             for record in records:
                 print(json.dumps(record, allow_nan=False), file=stream)
         raise ValueError(f"Not counted because {reason}.")

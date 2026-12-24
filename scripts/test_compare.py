@@ -3487,6 +3487,17 @@ class CompareTest(unittest.TestCase):
             self.assertIn(" can be compared on a Mac with as much memory as this computer.", output)
             self.assertTrue(output.endswith("\nThis computer is not a Mac: type these commands on a Mac.\n"), output)
 
+    def test_linux_plans_a_full_extra_start_only_for_missing_weights(self):
+        self.on_linux()
+        plans = []
+        for missing in (True, False):
+            with patch.object(linux.cpu_weights, "missing", return_value=missing):
+                code, output, error = self.cli("test/toy", "--dry-run")
+            self.assertEqual((code, error), (0, ""))
+            self.assertEqual("Allow 2.1 GB and one extra start." in output, missing)
+            plans.append(int(re.search(r"roughly (\d+) minutes", output)[1]))
+        self.assertGreater(plans[0], plans[1])
+
     def test_linux_cpu_for_a_reader(self):
         """No word of ours to type or to read, and every refusal comes before a download."""
         self.on_linux()
@@ -3568,7 +3579,7 @@ class CompareTest(unittest.TestCase):
 
     RIGHT = ("The capital of France is Paris.", "42", "Tuesday", "H2O")
 
-    def linux_run(self, *args, cached=True, quiet=(), others=(), litert=(), llama=(), made=(), log=None, replies=("fits",) * 4,
+    def linux_run(self, *args, cached=True, rebuilt=(), quiet=(), others=(), litert=(), llama=(), made=(), log=None, replies=("fits",) * 4,
                   thinking={"enable_thinking": False}, answers={}, server_log="", dies={}, context=2048, written=256, tokens=1355, files=(1, 1),
                   answer="A phone can run an on-device AI model to interpret a spoken command without sending any recordings to a cloud "
                          "service. It can sort the pictures of a holiday by the place where they were taken, even in a tunnel or on a plane. "
@@ -3694,6 +3705,8 @@ class CompareTest(unittest.TestCase):
                     for p, d in ((2, 2), (600, 60), (624, 62.4), (600, 60))]
 
             def lines():
+                if len(began) in rebuilt:
+                    yield f"XNNPack weight cache build for '{cache}' started.\n"
                 if cache.exists():
                     yield f"XNNPack weight cache loaded from '{cache}'\n"
                 else:
@@ -3766,6 +3779,20 @@ class CompareTest(unittest.TestCase):
         self.assertEqual(len(records), 16)
         self.assertEqual([r["conditions"]["engineCache"]["xnnpackWeightCache"] for r in records], ["built"] * 4 + ["loaded"] * 12)
         self.assertEqual([r["metrics"]["firstEver"] for r in records], [True] * 4 + [False] * 12)
+
+    def test_linux_rebuild_in_a_counted_turn_and_its_repeat(self):
+        self.on_linux()
+        rc, output, error, _ = self.linux_run("test/toy", rebuilt=(5, 9))
+        self.assertEqual((rc, error), (2, ""), output)
+        self.assertIn("Not counted because the engine wrote or changed the CPU weight cache.", output)
+        self.assertIn("2 of the 3 starts count", output)
+        self.assertNotIn("times as fast", output)
+        rejected = list(self.private_record_dir().glob("*.jsonl.rejected"))
+        self.assertEqual(len(rejected), 2)
+        for path in rejected:
+            runs = [json.loads(line) for line in path.read_text().splitlines()]
+            self.assertEqual(len(runs), 4)
+            self.assertTrue(all(r["metrics"]["firstEver"] for r in runs))
 
     def test_linux_cpu_private_capture_and_report(self):
         pins = linux_engines.releases()

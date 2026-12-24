@@ -1,7 +1,8 @@
 """The same question for a row of this computer: a Mac or a Linux machine.
 
 Each side is launched as its row was: the Mac through the command scripts/bench_matrix_mac.sh prints for the row, Linux
-through scripts/run_linux_cpu.py's own functions. The first launch is the control, the second runs under a sampler:
+through scripts/run_linux_cpu.py's own functions. LiteRT-LM keeps its Linux CPU weight cache. A launch to write it
+does not count. The first measured launch is the control, the second runs under a sampler:
 
   Mac    `sample`, which comes with macOS, a second at a time. Not Instruments: a process of the system makes its recording, out of
          reach of whoever suspends or ends `xctrace`, and one wrote 10 GB that way. Not tried on a real row yet, so a Mac's row is
@@ -272,9 +273,12 @@ def linux(sides, args, keep):
                 if not args.dry_run:
                     model = runner.Path(path)
                     cache = runner.cpu_weights.folder(asset["tag"], asset["artifact_sha256"], runner.answer_check.content_key(model))
+                    runner.cpu_weights.prune()
+                    runner.cpu_weights.remember(cache, model)
                     caches[side["key"]] = cache
                     side["argv"] += ["--cache-dir", str(cache)]
                     if runner.cpu_weights.missing(cache, model):
+                        runner.cpu_weights.require_space(model.stat().st_size, runner.compare.SPARE_BYTES)
                         log = runner.Path(tmp) / f"{side['key']}-cache.log"
                         launch = runner.cpu_weights.Launch(cache)
                         list(runner.litert_runs(side["argv"], side["env"], log, wait, cpus))
