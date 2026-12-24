@@ -24,8 +24,8 @@ import steps
 from names import COLOURS, OTHER_COLOUR, device_name, runtime_of, shown_model, version_key, version_name
 from news import CALLED, FIRST_ANSWERS
 import same_way
-from regression_rule import SPREAD_FLAG, UNCONFIRMED
-from words import (ANSWERS, METRIC, SHORT_RULE, change_words, day, days, few_runs, how_measured, listing, lower, number, recovered,
+from regression_rule import SPREAD_FLAG, unconfirmed
+from words import (ANSWERS, METRIC, SHORT_RULE, change_words, day, days, few_runs, how_measured, listing, lower, not_decided_yet, number, recovered,
                    pass_words, plural, processor_of, rule_sentences, sentence, size_of, speed_name, standing_words, task_name, task_words,
                    why_no_order, with_version, cut_name, who)
 
@@ -490,7 +490,7 @@ def no_head_number(rows, subject):
     """Why a device's first table is of another task (S.head_task): the subject, or without one any runtime, was not measured with
     HEAD_TASK there, or was measured and no run counts."""
     task, of = f"exactly {task_words(S.HEAD_TASK)[0]}", f" of {subject}" if subject else ""
-    points = [line["current"] for row in rows for rt, line in row["cells"].items() if not subject or rt == subject]
+    points = [line["current"] for row in rows for rt, line in row["cells"].items() if not subject or rt in (subject, row["against"])]
     if not points:
         return f"There is no measurement{of if rows else ''} with {task} here yet."
     if any(p["decode_tps"] for p in points):
@@ -843,7 +843,7 @@ def runtimes_of(rows, first_table=False):
     second settings of the subject out (one engine, set differently); they stand in the device's own tables."""
     subject = MARKED
     count = collections.Counter(rt for row in rows for rt, line in row["cells"].items()
-                                if not (first_table and line["family"] == subject and rt != subject and not line["own"]))
+                                if not (first_table and line["family"] == subject and rt not in (subject, row["against"]) and not line["own"]))
     return sorted(count, key=lambda rt: (rt != subject, -count[rt], rt))
 
 
@@ -1272,14 +1272,14 @@ def change_lines(mark, captured=None):
         words = change_words("decode_tps", *size_of(mark), beside=bool(mark.get("beside")))
         return [f"{words} {'as' if re.search(r'as (fast|high)$', words) else 'than'} {version_name(mark['prev_engine'])}"
                 + (f" ({ANSWERS[mark['answer']]})" if mark.get("answer") else "")]
-    days = " and ".join(filter(None, (mark.get("prev_captured"), captured)))
+    words, days = unconfirmed(mark.get("nights")), " and ".join(dict.fromkeys(filter(None, (mark.get("prev_captured"), captured))))
     if mark.get("note") and abs(mark["pct"]) > SPREAD_FLAG:
         said = same_way.listed([same_way.said_of(mark["note"])])
-        return [f"{UNCONFIRMED[0].upper()}{UNCONFIRMED[1:]} ({days}). {said}" if mark["note"]["kind"].startswith("programs") else said]
+        return [f"{words[0].upper()}{words[1:]} ({days}). {said}" if mark["note"]["kind"].startswith("programs") else said]
     if mark.get("engine_changed") is False and mark.get("build_changed"):
         return ["the same version, built anew"]
     if mark.get("verdict") == "open" and mark.get("spread") is not None and not mark.get("confirmed"):
-        return [f"{UNCONFIRMED[0].upper()}{UNCONFIRMED[1:]} ({days})."]
+        return [f"{words[0].upper()}{words[1:]} ({days})."]
     return []
 
 

@@ -1582,6 +1582,17 @@ class HistoryPage(unittest.TestCase):
         self.subject = ["--subject", "llama.cpp"]       # the number of the newest run stands for it, beside the other runtime's
         self.assertIn("llama.cpp is ahead of LiteRT-LM in decode (45.0 to 35.0 tokens per second)", re.sub(r"\s+", " ", self.digest()[0].replace("\u00a0", " ")))
 
+    def test_one_row_of_the_snapdragon_file_does_not_empty_a_page_about_llama_cpp(self):
+        """As soon as one row of a phone's CPU ran the release's file for Snapdragon, the others are named "llama.cpp (general build)". They are llama.cpp still."""
+        self.subject = ["--subject", "llama.cpp"]
+        self.results.session("2026-12-23", [("litert-lm-cpu", "v0.21.0", 35, 800), ("llama.cpp", "b13368", 30, 200),
+                                            ("llama.cpp", "b13368-snapdragon", 45, 900, {"task": "short-chat"})], run="0001")
+        text, _ = self.digest()
+        self.assertIn("decode llama.cpp (general build) 30.0 and LiteRT-LM 35.0 tokens per second", re.sub(r"\s+", " ", text.replace("\u00a0", " ")))
+        page = self.page().replace("\u00a0", " ")
+        self.assertNotIn("There is no measurement of llama.cpp with", page)
+        self.assertIn("llama.cpp (general build)", re.sub(r"<[^>]+>", "", page))
+
     def test_a_newer_llama_cpp_beside_the_pinned_one_on_the_same_kind_of_file(self):
         """On a phone whose rows run llama.cpp's file for Snapdragon the pinned row is stamped b13368-snapdragon, and a newer release beside it
         with the release alone; the record's engineBuild says that it ran that file, too. They are one line, also after the move of the pin."""

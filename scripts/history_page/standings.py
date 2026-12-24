@@ -325,7 +325,7 @@ def reference(row):
     group of runtimes whose files have the same bits, for that group gets an order: the fastest in decode there of those that
     run as they come, without a special setting."""
     if row["subject"]:
-        return row["subject"] if row["subject"] in row["cells"] else None
+        return next((rt for rt in (row["subject"], f"{row['subject']} (general build)") if rt in row["cells"]), None)
     numbers = {rt: line for rt, line in row["cells"].items() if line["current"]["decode_tps"]}
 
     def key(rt):
