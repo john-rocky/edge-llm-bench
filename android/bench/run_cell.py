@@ -1784,7 +1784,7 @@ def guessing_conditions(cmd):
 @guessing_off
 def engine_command(runtime, backend, model_dev, task, prompt_dev, budget, max_tokens,
                    context_tokens, engine_dir=None, ynnpack=None, engine_build=None, bench_phase=None,
-                   regime="cold", two_pass=False, ubatch=None, side_threads=None, phone=None):
+                   regime="cold", two_pass=False, ubatch=None, side_threads=None, phone=None, passes=None):
     """The on-device command line for one run. Returns (cmd, binname, sampler, ctx_note).
     engine_dir = a side build ({ENGINES_DIR}/<tag>): the tool by absolute path; llama.cpp
     with every layer on the backend's device, LiteRT-LM on the NPU, or LiteRT-LM on cpu / gpu
@@ -2152,7 +2152,7 @@ def dry_run(args, arm, engine_dir):
                                               engine_dir=engine_dir, ynnpack=args.ynnpack,
                                               engine_build=args.engine_build, regime=args.regime,
                                               two_pass=counts_second_pass(args.runtime, args.task), ubatch=args.ubatch,
-                                              phone=phone_settings.phone_of(args.serial))
+                                              phone=phone_settings.phone_of(args.serial), passes=passes_asked(args))
     mask = phone_settings.cpu_mask(args.runtime, phone_settings.phone_of(args.serial), CPU_MASK)
     affinity = f"taskset {mask} " if mask else ""
     env = launch_env(engine_dir, args.backend, args.runtime, phone_settings.phone_of(args.serial))
@@ -2935,7 +2935,7 @@ def main():
         args.runtime, args.backend, model_cmd, args.task,
         prompt_dev, budget, args.max_tokens, args.context_tokens, engine_dir=engine_dir,
         ynnpack=args.ynnpack, engine_build=args.engine_build, regime=args.regime, two_pass=two_pass, ubatch=args.ubatch,
-        phone=dev.get("modelIdentifier"))
+        phone=dev.get("modelIdentifier"), passes=passes_asked(args))
     if model_bytes is not None:     # a file above this phone's limit that runs by name: only the content its line names
         try:
             line = named_on_phone(size_exceptions(), dev.get("modelIdentifier"), args.runtime, args.backend, f"{args.model_id}/{args.file}", model_bytes, model_sha)
@@ -3310,7 +3310,7 @@ def main():
         if high_water:
             metrics["memoryPeakResidentMB"] = max(high_water) / 1024
         if et:
-            metrics["harnessStamp"] = HARNESS_STAMP + executorch_stamp(args.backend, dev.get("modelIdentifier")) + (TWO_PASS_STAMP if two_pass else "")
+            metrics["harnessStamp"] = HARNESS_STAMP + executorch_stamp(args.backend, dev.get("modelIdentifier")) + pass_stamp
             engine_peak = metrics.get("memoryPeakEngineReportedMB")
             if engine_peak and engine_peak > metrics.get("memoryPeakResidentMB", 0):
                 metrics["memoryPeakResidentMB"] = engine_peak
@@ -3752,6 +3752,7 @@ ANDROID_QUANT_LABELS = {
     "MiniCPM5-2B_int4.litertlm": "INT4 (blockwise-32 + OCTAV linears, int8 embedding; GPU activations fp16 default)",
     "MiniCPM5-2B_int8_v0200.litertlm": "INT8 (dynamic channelwise, linears + embedding + lm_head)",
     "MiniCPM5-2B_int4_v0200.litertlm": "INT4 (blockwise-32 + OCTAV linears, int8 embedding)",
+    "MiniCPM5-2B_int4_gptq_v0200.litertlm": "INT4 (blockwise-32 linears fitted with GPTQ, int8 embedding)",
 }
 
 
