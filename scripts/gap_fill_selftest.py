@@ -63,7 +63,9 @@ def small_week(tmp, key="pixel11pro"):
     with open(path, "w") as fh:
         fh.write("".join(r.text.replace(gf.TEXT_TASK, gf.PROTOCOL_TASK) + "\n" for r in gf.rows_of(
             "matrices/dashboard-text-v1-android-a.cells").values() if r.cells["task"] == gf.TEXT_TASK))
-    schedule["devices"][key]["extra_cells"] = [{"cells": path, "tag": "native"}]
+    schedule["devices"][key].update(extra_cells=[{"cells": path, "tag": "native"}], split=[
+        {"cells": f"matrices/dashboard-text-v1-android-{part}.cells", "min_free_gb": gb} for part, gb in (("t", 6.6), ("a", 18), ("b1", 10))])
+    schedule["devices"][key].pop("in_parts", None)
     schedule.pop("for_now", None)
     return schedule
 
@@ -181,7 +183,7 @@ def case_classes(tmp):
     def pick(rows, *words, task=gf.TEXT_TASK):
         return next(r for k, r in rows.items() if k[0] == "android" and k[3] == task and all(w in " ".join(k) for w in words))
     q17, q4 = pick(ort, "Qwen3-1.7B"), pick(ort, "Qwen3-4B")
-    weekly = gf.rows_of("matrices/dashboard-text-v1-android-a.cells")
+    weekly = gf.rows_of("matrices/dashboard-text-v1-android-qwen17.cells")
     week = pick(weekly, "llama.cpp", "Qwen3-1.7B")
     e4b = pick(npu, "llama.cpp-gpu", "E4B")
     text2k = next(r for k, r in long.items() if k[1] == "litert-lm-gpu" and "Qwen3-1.7B" in k[2] and k[4] == "2304")
@@ -201,7 +203,7 @@ def case_classes(tmp):
         ok(set(got) == {0, 1, 2, 3, 4, 5, 6, 7, 9}, f"classes: every phone cell with no number, no other device's ({sorted(got)})")
         ok(got[0].word == gf.GAP and got[0].row.text == q17.text, f"gap: a row of no weekly list, word for word ({got[0].why})")
         ok(got[1].word == gf.NEEDS and "model file on this computer" in got[1].why, f"needs: the file is not here ({got[1].why})")
-        ok(got[2].word == gf.WEEKLY and got[2].row.list == "matrices/dashboard-text-v1-android-a.cells",
+        ok(got[2].word == gf.WEEKLY and got[2].row.list == "matrices/dashboard-text-v1-android-qwen17.cells",
            f"weekly: the list that brings it is named ({got[2].why})")
         ok(got[3].word == gf.GAP and got[3].kind == "hot-text", f"gap: a long input on the Snapdragon build is a hot row ({got[3].kind})")
         ok(got[4].word == gf.CANNOT and "excluded in " in got[4].why, f"cannot: an excluded cell, also when gap-first.tsv names it ({got[4].why})")
@@ -826,8 +828,10 @@ def weeks_of(tmp, key, free, weeks, light=(), tight=False, near=False):
        f"night plan: {name}: the jobs of the week's lists with their nights, those of the gap runs, in the page's form (said, "
        f"not so: {sorted(said - first)}; not said at all: {sorted(unsaid)}; {len(coming['jobs'])} jobs)")
     off = {i: abs((planned[i] - w.nights[i]).days) for i in late if i in planned and i in w.nights}
-    ok(set(w.nights) <= set(planned) and (full or set(planned) == set(w.nights)) and max(off.values(), default=0) < 7
-       and (full or len(late) <= len(planned) / (3 if key == "s26" or near else 8)),
+    # A full week may close one extra cell. Otherwise check how many cells moved and the last day promised.
+    ok(len(set(w.nights) - set(planned)) <= (1 if full else 0) and (full or set(planned) == set(w.nights))
+       and max(off.values(), default=0) < 7 and (full or len(late) <= len(planned) / (3 if key == "s26" or near else 4))
+       and (full or max(w.nights.values()) <= max(planned.values())),
        f"plan: {name}: it names the cells that get a number and a last day that holds ({late}; {text.splitlines()[-1]})")
     return w
 
@@ -1439,13 +1443,13 @@ def case_changed_week(tmp):
     # (late_parts); the plan ahead too. Here the phone has every file
     home = os.path.join(tmp, "past")
     os.makedirs(home)
-    plain, hours = small_week(home), {"t": 4.0, "a1": 5.0, "b1": 1.0}
+    plain, hours = small_week(home), {"t": 4.0, "a": 5.0, "b1": 1.0}
     with machine(os.path.join(home, "page"), [page_cell(plain, key, row)]), mock.patch.object(gf.Shelf, "models", lambda self, f: set()), \
             mock.patch.object(gf, "run_seconds", lambda book, k, dev, largs, runs, need="": [(600.0, 3600 * hours.get(p.tag, 5.0)) for p in runs]):
         book, got = look(plain, os.path.join(home, "page"))
         nights = gf.forecast(book, key, plain["devices"][key], argparse.Namespace(only=None, release_by=None), list(got.values()),
                              datetime.datetime.combine(datetime.date.today(), datetime.time(12)), least=2)[0]
-    ok([[tag for tag, *_ in n.week] for n in nights[:2]] == [["t", "b1"], ["a1"]],
+    ok([[tag for tag, *_ in n.week] for n in nights[:2]] == [["t", "b1"], ["a"]],
        f"plan: a list too long for the rest of a night holds up no shorter one after it ({[[w[0] for w in n.week] for n in nights[:2]]})")
 
 

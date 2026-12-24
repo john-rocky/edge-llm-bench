@@ -87,7 +87,7 @@ which configurations the published runs used.
   tiny, Parakeet TDT 0.6B v3, Qwen3-ASR-0.6B × litert-lm cpu / gpu on the Mac, Android and the iPhone)
   plus the reference benchmark for the Mac runs; the task family, its audio set and the
   instrument (LiteRT-LM `main` `omni/asr` CLI) are defined in `docs/asr-rtf-v1.md`.
-- `dashboard-text-v1-android-{t,a,b1,b2}.cells` split the Android rows for storage
+- `dashboard-text-v1-android-{t,qwen06,qwen17,e2b,qwen4b-short,qwen4b-long,b2}.cells` split the Android rows for storage
   or time limits. The job can rotate pushed copies between files.
 - `dashboard-text-v1-ios-{t,b,a}.cells` and `dashboard-text-v1-mac-{t,u,b,a}.cells` split the iPhone 18 Pro and M4 Max
   sets into one session per file. On each platform, part t covers the 2026-12-19

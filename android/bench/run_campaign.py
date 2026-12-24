@@ -38,7 +38,7 @@ Order and discipline (fairness rules as code):
     against the serial this driver locks), logged with its key.
   - a payload cell whose model file is not on this host, while nothing is downloaded, is not
     started: one CELL_NO_FILE line in SKIPPED.txt (no_file), no failure;
-  - nor is one whose model file is larger than the largest one the phone loads
+  - nor is one whose model file is above the size limit this bench sets for the phone
     (models/tracked-models.json): one CELL_TOO_LARGE line (too_large), no failure;
   - a beside=<tag> row (a newer release beside the pinned row) never costs the pinned rows
     their turn: a limit of its own per launch, and a build that hangs or keeps crashing is
@@ -421,7 +421,7 @@ def left_out(cell):
 
 
 def too_large(cell, out_dir, key):
-    """Take a row out of the run when its model file is larger than the largest one the phone loads (`key`: its name in the
+    """Take a row out of the run when its model file is above the size limit this bench sets for the phone (`key`: its name in the
     schedule; run_cell.over_limit). The weekly lists keep such a row off the phone by exclude-on=, but a repeat has its row from
     the list that ran before, and a list made by hand has none: every list passes here. It is no failure: one CELL_TOO_LARGE
     line in SKIPPED.txt has the row as its list has it and the sizes, and scripts/not_run.py does not ask for it again."""

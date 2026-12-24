@@ -364,18 +364,24 @@ Storage on phones is the binding constraint, not memory. The whole Android
 set needs about 28 GB on the device (models plus LiteRT's XNNPACK/ML Drift
 caches beside each bundle). The job compares free space with
 `storage_gb_full` and, when short, runs the split files
-(`dashboard-text-v1-android-{a,b1,b2}.cells`, each with the session anchor)
-one after another; before each half whose floor (`min_free_gb`: on the
-Pixel 8a what its lists take, until 2026-12-25;
-on the S26 still the 18 / 10 / 13 estimates, to be
-replaced when it first runs split) is not met it
+(`dashboard-text-v1-android-{qwen06,qwen17,e2b,qwen4b-short,qwen4b-long,b2}.cells`, each with the session anchor)
+one after another. The parts are cut by model, so that each is well under a
+night; Qwen3 4B has two (short chat; the 1K text), b2 is Gemma 4 E4B. The files
+`-a` and `-b1` still serve the temporary schedule (`for_now`, §15) and stored sittings
+name them. In the standing schedule the parts cut by model include the CPU rows of ExecuTorch and
+ONNX Runtime stand in them, before and after the CPU rows of LiteRT-LM and
+llama.cpp of the same model and task, never between the two (the device's `in_parts` names the lists they come from, and the check of
+the parts holds each of these rows to exactly one part), so that the engines a
+table compares take turns in one session. A sitting by hand that takes the
+whole set in one piece has no row of these two engines. Before each part whose floor
+(`min_free_gb`, for these parts counted from their files and caches until a
+log has the footprint) is not met it
 deletes the *other* halves' pushed copies — models, the caches that share
 their prefix, and their `firstEver` markers — never this half's own and
 never a raw record (which copies may go and when, since 2026-12-23: §13).
-The two Pixels run half `a` in two lists since 2026-12-25, `a1` (Qwen3 0.6B)
-and `a2` (Qwen3 1.7B, Gemma 4 E2B), so that a night has room for the lines of a newer release beside
-the pinned ones. They
-have no floor yet, so the size of their files counts. The S26 runs it whole. The
+Under `for_now` the two Pixels have `a` in two lists, `a1` (Qwen3
+0.6B) and `a2` (Qwen3 1.7B, Gemma 4 E2B), so that a night has room for the lines of a newer release
+beside the pinned ones. The
 job log carries, per half, the free space before and
 after it ran and the on-device footprint of its copies with their caches;
 that footprint is the measured floor.
@@ -2110,6 +2116,10 @@ before this change.
   phone's whole `timeout_hours`, not under an extra file's one hour (`list_limit`).
 - `instead_of` in an entry: the standing lists whose rows the entry has. They rest meanwhile, and so do the lists in `rests`,
   each with a word why. The ledger line of every sitting names them.
+- `week`: for a standing week that is written ahead and begins at `until`. It holds the lists that the new week has no more, the
+  halves of the set (`split`) and the extra files that ran behind those of every week (`extra_cells`), and the old
+  `timeout_hours` where the new week has others. Until then the phone's
+  week is the one with these lists, and `first`, `set`, `instead_of`, `rests` and `again` name lists of that one.
 - `waits_for` in an entry: the name of an engine build. While no row of its cells file has it as `engine-build=`, the entry is
   not in the week, and the lists of its `instead_of` run, unless another entry names them too. The day the rows name the build, the
   list is there.

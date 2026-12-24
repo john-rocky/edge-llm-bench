@@ -11,9 +11,57 @@
   "_gpu_lines_doc": "A phone's gpu_lines ([model ids]; docs/dashboard-cells-v1.md, 'A newer release beside the pinned row'): the models whose llama.cpp GPU lines (engine-build=<tag>-snapdragon) get a line beside when scripts/version_trigger.py brings a new release. Without the key a phone's GPU lines get none and take the new release with the pin move, because their lists are full; its other lines need no such entry.",
   "for_now": {
     "until": "2026-12-27T20:00",
-    "_doc": "For the nights of 2026-12-25 to 2026-12-27: lists of the 1,024 / 256 protocol task that no weekly list has, on the Galaxy S26 with both engines on the GPU in turns. A firing that begins before `until` runs with this change of its phone's week, any later one with the standing week, which this block leaves as it is: nothing has to be taken back by hand (docs/dashboard-recurring-job-v1.md section 15). On the S26 the set keeps only the halves that have run this week, so that the lists of `first` come before the others. env GATE_RETRY 0: no block re-run of a row whose runs scatter (android/bench/run_campaign.py), so every row is measured with the engines in turns; the rows keep their scatter mark.",
+    "_doc": "For the nights of 2026-12-25 to 2026-12-27: lists of the 1,024 / 256 protocol task that no weekly list has, on the Galaxy S26 with both engines on the GPU in turns. A firing that begins before `until` runs with this change of its phone's week, any later one with the standing week, which this block leaves as it is: nothing has to be taken back by hand (docs/dashboard-recurring-job-v1.md section 15). `week`: the lists that the standing week had until then and has no more. On the S26 the set keeps only the halves that have run this week, so that the lists of `first` come before the others. env GATE_RETRY 0: no block re-run of a row whose runs scatter (android/bench/run_campaign.py), so every row is measured with the engines in turns; the rows keep their scatter mark.",
     "devices": {
       "s26": {
+        "week": {
+          "timeout_hours": 26,
+          "split": [
+            {
+              "cells": "matrices/dashboard-text-v1-android-t.cells",
+              "env": {
+                "GATE_RETRY": "0"
+              },
+              "min_free_gb": 6.6,
+              "expected_hours": 1.5,
+              "_doc": "expected_hours: the pinned rows with one reply a launch, by the newest log of each. The plan adds the second replies, their rests and the lines of a newer release (docs/dashboard-recurring-job-v1.md)."
+            },
+            {
+              "cells": "matrices/dashboard-text-v1-android-a.cells",
+              "env": {
+                "GATE_RETRY": "0"
+              },
+              "min_free_gb": 18
+            },
+            {
+              "cells": "matrices/dashboard-text-v1-android-b1.cells",
+              "env": {
+                "GATE_RETRY": "0"
+              },
+              "min_free_gb": 10
+            },
+            {
+              "cells": "matrices/dashboard-text-v1-android-b2.cells",
+              "min_free_gb": 13
+            }
+          ],
+          "extra_cells": [
+            {
+              "cells": "matrices/dashboard-executorch-v1-android.cells",
+              "tag": "executorch",
+              "min_free_gb": 16,
+              "expected_hours": 1.75,
+              "timeout_hours": 5,
+              "_doc": "ExecuTorch v1.5.1 on the CPU (XNNPACK), the dashboard model set as own exports (since 2026-12-20), its own tagged session after the forced-prefill ones (since 2026-12-23). The runners are the ones of the public release android-executorch-v1.5.1 (the three binaries hash the same as android/bin/executorch-v1.5.1/SHA256SUMS); they are pushed by hand to /data/local/tmp/llmbench/executorch-v1.5.1/ as the cells file says, and the job skips the file while a runner it launches is not there (side_build_tools). android/scripts/executorch_matrix_android.sh replaces that folder when it runs: push it again after a by-hand run of that driver. min_free_gb: the five .pte files, 14.0 GB together, with their tokenizers and prompts, rounded up. timeout_hours from the driver's own launch estimates (about 143 min for the ten rows, 252 min with one gate re-run each); correct it from the first weekly run. The job looks for the exports where the runner does (ET_MODEL_DIR; since 2026-12-23, docs/dashboard-recurring-job-v1.md section 13) for their size, for the free-space check and for the evening step. Limits: a run of extra files only does not delete the halves' models to make room, so it can fail the free-space check again until the halves run; a missing or mismatched export, recipe or runner pin fails its rows after the anchor, and such a session can still count the file as run that week: read its FAILURES line"
+            },
+            {
+              "cells": "matrices/dashboard-ortgenai-v1-android-ort.cells",
+              "min_free_gb": 4,
+              "timeout_hours": 1,
+              "_doc": "ONNX Runtime GenAI, the two Qwen3 short-chat cells that give valid runs on this phone (since 2026-10-09); runs as its own tagged session (-ort) after the set, whole or halves"
+            }
+          ]
+        },
         "set": [
           "a"
         ],
@@ -156,6 +204,59 @@
         }
       },
       "pixel11pro": {
+        "week": {
+          "timeout_hours": 26.7,
+          "split": [
+            {
+              "cells": "matrices/dashboard-text-v1-android-t.cells",
+              "env": {
+                "GATE_RETRY": "0"
+              },
+              "min_free_gb": 6.6,
+              "expected_hours": 1.5,
+              "_doc": "Allow the scheduled hours for the pinned rows and add time for any extra replies."
+            },
+            {
+              "cells": "matrices/dashboard-text-v1-android-a1.cells",
+              "env": {
+                "GATE_RETRY": "0"
+              },
+              "expected_hours": 1.25
+            },
+            {
+              "cells": "matrices/dashboard-text-v1-android-a2.cells",
+              "env": {
+                "GATE_RETRY": "0"
+              },
+              "expected_hours": 2.5
+            },
+            {
+              "cells": "matrices/dashboard-text-v1-android-b1.cells",
+              "env": {
+                "GATE_RETRY": "0"
+              },
+              "min_free_gb": 10,
+              "expected_hours": 2.25,
+              "_doc": "Allow the scheduled hours for the pinned rows and add time for any extra replies."
+            }
+          ],
+          "extra_cells": [
+            {
+              "cells": "matrices/dashboard-executorch-v1-android.cells",
+              "tag": "executorch",
+              "min_free_gb": 16,
+              "expected_hours": 1.25,
+              "timeout_hours": 5,
+              "_doc": "ExecuTorch v1.5.1 on the CPU, the S26's list (since 2026-12-23). The runners are pushed by hand to /data/local/tmp/llmbench/executorch-v1.5.1/ and the job skips the file while one is not there (side_build_tools). min_free_gb: the five .pte files, 14.0 GB with their tokenizers, rounded up. timeout_hours as on the S26."
+            },
+            {
+              "cells": "matrices/dashboard-ortgenai-v1-android-ort.cells",
+              "min_free_gb": 4,
+              "timeout_hours": 1,
+              "_doc": "ONNX Runtime GenAI, the two Qwen3 short-chat cells, as on the S26 (since 2026-12-23), its own tagged session (-ort). The runner is in /data/local/tmp/llmbench/ortgenai-0.17.0-p2/ (android/README.md): the evening step sends the folder, and the job leaves the rows out while it is not there (side_build_tools)."
+            }
+          ]
+        },
         "set": [
           "t"
         ],
@@ -268,6 +369,43 @@
         ]
       },
       "pixel8a": {
+        "week": {
+          "split": [
+            {
+              "cells": "matrices/dashboard-text-v1-android-t.cells",
+              "env": {
+                "GATE_RETRY": "0"
+              },
+              "min_free_gb": 6.6,
+              "expected_hours": 2.0,
+              "_doc": "Allow the scheduled hours for the pinned rows and add time for any extra replies."
+            },
+            {
+              "cells": "matrices/dashboard-text-v1-android-a1.cells",
+              "env": {
+                "GATE_RETRY": "0"
+              },
+              "expected_hours": 1.25
+            },
+            {
+              "cells": "matrices/dashboard-text-v1-android-a2.cells",
+              "env": {
+                "GATE_RETRY": "0"
+              },
+              "expected_hours": 1.5
+            }
+          ],
+          "extra_cells": [
+            {
+              "cells": "matrices/dashboard-executorch-v1-android.cells",
+              "tag": "executorch",
+              "min_free_gb": 6.5,
+              "expected_hours": 0.75,
+              "timeout_hours": 3,
+              "_doc": "ExecuTorch v1.5.1 on the CPU, the S26's list (since 2026-12-23); the 4B class is excluded on this phone (exclude-on=), so three models. The runners are pushed by hand to /data/local/tmp/llmbench/executorch-v1.5.1/ and the job skips the file while one is not there (side_build_tools). min_free_gb: the .pte files of 0.6B, 1.7B and E2B (5.6 GB) with their tokenizers."
+            }
+          ]
+        },
         "set": [
           "t"
         ],
@@ -572,6 +710,10 @@
       "first_when_due": true,
       "storage_gb_full": 35,
       "free_floor_gib": 60,
+      "in_parts": [
+        "matrices/dashboard-executorch-v1-android.cells",
+        "matrices/dashboard-ortgenai-v1-android-ort.cells"
+      ],
       "split": [
         {
           "cells": "matrices/dashboard-text-v1-android-t.cells",
@@ -581,14 +723,29 @@
           "_doc": "expected_hours: the pinned rows with one reply a launch, by the newest log of each. The plan adds the second replies, their rests and the lines of a newer release (docs/dashboard-recurring-job-v1.md)."
         },
         {
-          "cells": "matrices/dashboard-text-v1-android-a.cells",
+          "cells": "matrices/dashboard-text-v1-android-qwen06.cells",
           "env": {"GATE_RETRY": "0"},
-          "min_free_gb": 18
+          "min_free_gb": 3
         },
         {
-          "cells": "matrices/dashboard-text-v1-android-b1.cells",
+          "cells": "matrices/dashboard-text-v1-android-qwen17.cells",
           "env": {"GATE_RETRY": "0"},
-          "min_free_gb": 10
+          "min_free_gb": 9
+        },
+        {
+          "cells": "matrices/dashboard-text-v1-android-e2b.cells",
+          "env": {"GATE_RETRY": "0"},
+          "min_free_gb": 14
+        },
+        {
+          "cells": "matrices/dashboard-text-v1-android-qwen4b-short.cells",
+          "env": {"GATE_RETRY": "0"},
+          "min_free_gb": 13
+        },
+        {
+          "cells": "matrices/dashboard-text-v1-android-qwen4b-long.cells",
+          "env": {"GATE_RETRY": "0"},
+          "min_free_gb": 13
         },
         {
           "cells": "matrices/dashboard-text-v1-android-b2.cells",
@@ -645,20 +802,6 @@
             "GATE_RETRY": "0"
           },
           "_doc": "Qwen3 0.6B and 1.7B on the CPU in the 1,024 / 256 task, both engines: no other list of the week has these rows. expected_hours: their seconds on record (scripts/testdata/native-row-seconds.json) with the runner's rests."
-        },
-        {
-          "cells": "matrices/dashboard-executorch-v1-android.cells",
-          "tag": "executorch",
-          "min_free_gb": 16,
-          "expected_hours": 1.75,
-          "timeout_hours": 5,
-          "_doc": "ExecuTorch v1.5.1 on the CPU (XNNPACK), the dashboard model set as own exports (since 2026-12-20), its own tagged session after the forced-prefill ones (since 2026-12-23). The runners are the ones of the public release android-executorch-v1.5.1 (the three binaries hash the same as android/bin/executorch-v1.5.1/SHA256SUMS); they are pushed by hand to /data/local/tmp/llmbench/executorch-v1.5.1/ as the cells file says, and the job skips the file while a runner it launches is not there (side_build_tools). android/scripts/executorch_matrix_android.sh replaces that folder when it runs: push it again after a by-hand run of that driver. min_free_gb: the five .pte files, 14.0 GB together, with their tokenizers and prompts, rounded up. timeout_hours from the driver's own launch estimates (about 143 min for the ten rows, 252 min with one gate re-run each); correct it from the first weekly run. The job looks for the exports where the runner does (ET_MODEL_DIR; since 2026-12-23, docs/dashboard-recurring-job-v1.md section 13) for their size, for the free-space check and for the evening step. Limits: a run of extra files only does not delete the halves' models to make room, so it can fail the free-space check again until the halves run; a missing or mismatched export, recipe or runner pin fails its rows after the anchor, and such a session can still count the file as run that week: read its FAILURES line"
-        },
-        {
-          "cells": "matrices/dashboard-ortgenai-v1-android-ort.cells",
-          "min_free_gb": 4,
-          "timeout_hours": 1,
-          "_doc": "ONNX Runtime GenAI, the two Qwen3 short-chat cells that give valid runs on this phone (since 2026-10-09); runs as its own tagged session (-ort) after the set, whole or halves"
         },
         {
           "cells": "matrices/dashboard-npu-v1-android-s26-short.cells",
@@ -799,7 +942,7 @@
       "window": "any firing; USB attached, screen on or off (read and stamped per launch); runs unmasked (devices/galaxy-s26.md); the NPU / GPU session needs the Snapdragon build of the pinned llama.cpp release in /data/local/tmp/llmbench/engines/<engine-build> on the phone",
       "expected_hours": 16.7,
       "_beside_doc": "13.5 h before the beside=b13368 twins (2026-12-20) add one launch per twinned llama.cpp line per round; hours raised by the pinned lines' launch cycles (cooldown + run) in the newest job log of each split: t 30.6 min (2026-12-20), a 65.9 (2026-12-14), b1 51.9 (2026-12-14), b2 41.7 (2026-12-20) = 3.17 h; splits a, b1 and b2 carry no expected_hours of their own (their lengths come from their job logs), so their twins are counted here",
-      "timeout_hours": 26,
+      "timeout_hours": 36,
       "env": {}
     },
     "pixel8a": {
@@ -819,6 +962,10 @@
       "first_when_due": false,
       "storage_gb_full": 35,
       "free_floor_gib": 15,
+      "in_parts": [
+        "matrices/dashboard-executorch-v1-android.cells",
+        "matrices/dashboard-ortgenai-v1-android-ort.cells"
+      ],
       "split": [
         {
           "cells": "matrices/dashboard-text-v1-android-t.cells",
@@ -828,14 +975,14 @@
           "_doc": "expected_hours: this part's time budget, in steps of a quarter of an hour."
         },
         {
-          "cells": "matrices/dashboard-text-v1-android-a1.cells",
+          "cells": "matrices/dashboard-text-v1-android-qwen06.cells",
           "env": {"GATE_RETRY": "0"},
-          "expected_hours": 1.25
+          "min_free_gb": 3
         },
         {
-          "cells": "matrices/dashboard-text-v1-android-a2.cells",
+          "cells": "matrices/dashboard-text-v1-android-qwen17.cells",
           "env": {"GATE_RETRY": "0"},
-          "expected_hours": 1.5
+          "min_free_gb": 9
         }
       ],
       "extra_cells": [
@@ -848,14 +995,6 @@
           "timeout_hours": 4,
           "every_week": true,
           "_doc": "Qwen3.5 0.8B and LFM3 1.7B on the 1,024 / 256 protocol task (every week since 2026-12-23), its own tagged session (-native-t). expected_hours: this part's time budget, in steps of a quarter of an hour."
-        },
-        {
-          "cells": "matrices/dashboard-executorch-v1-android.cells",
-          "tag": "executorch",
-          "min_free_gb": 6.5,
-          "expected_hours": 0.75,
-          "timeout_hours": 3,
-          "_doc": "ExecuTorch v1.5.1 on the CPU, the S26's list (since 2026-12-23); the 4B class is excluded on this phone (exclude-on=), so three models. The runners are pushed by hand to /data/local/tmp/llmbench/executorch-v1.5.1/ and the job skips the file while one is not there (side_build_tools). min_free_gb: the .pte files of 0.6B, 1.7B and E2B (5.6 GB) with their tokenizers. expected_hours from the driver's launch estimates for those six rows, not measured on this phone."
         },
         {
           "cells": "matrices/dashboard-tracked-v1-android-1.cells",
@@ -920,6 +1059,10 @@
       "first_when_due": true,
       "storage_gb_full": 48,
       "free_floor_gib": 30,
+      "in_parts": [
+        "matrices/dashboard-executorch-v1-android.cells",
+        "matrices/dashboard-ortgenai-v1-android-ort.cells"
+      ],
       "split": [
         {
           "cells": "matrices/dashboard-text-v1-android-t.cells",
@@ -929,21 +1072,28 @@
           "_doc": "expected_hours: this part's time budget, in steps of a quarter of an hour."
         },
         {
-          "cells": "matrices/dashboard-text-v1-android-a1.cells",
+          "cells": "matrices/dashboard-text-v1-android-qwen06.cells",
           "env": {"GATE_RETRY": "0"},
-          "expected_hours": 1.25
+          "min_free_gb": 3
         },
         {
-          "cells": "matrices/dashboard-text-v1-android-a2.cells",
+          "cells": "matrices/dashboard-text-v1-android-qwen17.cells",
           "env": {"GATE_RETRY": "0"},
-          "expected_hours": 2.5
+          "min_free_gb": 9
         },
         {
-          "cells": "matrices/dashboard-text-v1-android-b1.cells",
+          "cells": "matrices/dashboard-text-v1-android-e2b.cells",
+          "min_free_gb": 7
+        },
+        {
+          "cells": "matrices/dashboard-text-v1-android-qwen4b-short.cells",
           "env": {"GATE_RETRY": "0"},
-          "min_free_gb": 10,
-          "expected_hours": 2.25,
-          "_doc": "expected_hours: this part's time budget, in steps of a quarter of an hour."
+          "min_free_gb": 13
+        },
+        {
+          "cells": "matrices/dashboard-text-v1-android-qwen4b-long.cells",
+          "env": {"GATE_RETRY": "0"},
+          "min_free_gb": 13
         }
       ],
       "extra_cells": [
@@ -975,20 +1125,6 @@
           "timeout_hours": 4,
           "every_week": true,
           "_doc": "Qwen3 4B on the 1,024 / 256 protocol task (since 2026-12-23), its own tagged session (-native-b1). expected_hours: this part's time budget, in steps of a quarter of an hour."
-        },
-        {
-          "cells": "matrices/dashboard-executorch-v1-android.cells",
-          "tag": "executorch",
-          "min_free_gb": 16,
-          "expected_hours": 1.25,
-          "timeout_hours": 5,
-          "_doc": "ExecuTorch v1.5.1 on the CPU, the S26's list (since 2026-12-23). The runners are pushed by hand to /data/local/tmp/llmbench/executorch-v1.5.1/ and the job skips the file while one is not there (side_build_tools). min_free_gb: the five .pte files, 14.0 GB with their tokenizers, rounded up. timeout_hours as on the S26."
-        },
-        {
-          "cells": "matrices/dashboard-ortgenai-v1-android-ort.cells",
-          "min_free_gb": 4,
-          "timeout_hours": 1,
-          "_doc": "ONNX Runtime GenAI, the two Qwen3 short-chat cells, as on the S26 (since 2026-12-23), its own tagged session (-ort). The runner is in /data/local/tmp/llmbench/ortgenai-0.17.0-p2/ (android/README.md): the evening step sends the folder, and the job leaves the rows out while it is not there (side_build_tools)."
         },
         {
           "cells": "matrices/dashboard-tracked-v1-android-1.cells",
@@ -1043,7 +1179,7 @@
       "window": "any firing; USB attached, screen on or off (read and stamped per launch); the S26 split order t, a (in two halves, a1 and a2), b1 under release_by 08:00.",
       "expected_hours": 16.5,
       "_beside_doc": "Allow time for the second build on each paired line.",
-      "timeout_hours": 26.7,
+      "timeout_hours": 32,
       "env": {}
     },
     "iphone17pro": {

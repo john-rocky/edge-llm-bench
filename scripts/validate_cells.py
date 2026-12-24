@@ -291,13 +291,13 @@ def file_bytes(mid, name, sizes):
 
 
 def over_limit(name, size, key, limits):
-    """Why a phone does not get a model file of this size, in words, "" when it may: the phone can go down with a file larger
-    than the largest one it loads. One question for the lists of the schedule (limit_errors), for a list a job writes, and for
+    """Why a phone does not get a model file of this size, in words, "" when it may: the limit is this bench's own, set for safety; the phone may
+    well load a larger file. One question for the lists of the schedule (limit_errors), for a list a job writes, and for
     the runner before it starts a row (android/bench/run_cell.py over_limit)."""
     if key not in limits:
         return f"no limit for {key} in models/tracked-models.json"
-    return "" if size <= limits[key] else (f"{name} has {size:,} bytes, above the largest file {key} loads ({limits[key]:,}, "
-                                           "models/tracked-models.json)")
+    return "" if size <= limits[key] else (f"{name} has {size:,} bytes, above the size limit this bench sets for {key} "
+                                           f"({limits[key]:,}, models/tracked-models.json)")
 
 
 def limit_errors(path, schedule_path=DEFAULT_SCHEDULE, limits=None, sizes=None, named=None):
@@ -310,7 +310,7 @@ def limit_errors(path, schedule_path=DEFAULT_SCHEDULE, limits=None, sizes=None, 
     here = os.path.join("matrices", os.path.basename(path))
     limits = phone_limits() if limits is None else limits
     changed = (schedule.get("for_now") or {}).get("devices") or {}
-    phones = [k for k in limits if any(isinstance(e, dict) and e.get("cells") == here for d in (schedule["devices"].get(k) or {}, changed.get(k) or {})
+    phones = [k for k in limits if any(isinstance(e, dict) and e.get("cells") == here for d in (schedule["devices"].get(k) or {}, changed.get(k) or {}, (changed.get(k) or {}).get("week") or {})
                                        for part in ("split", "extra_cells", "first") for e in d.get(part) or [])]
     if not phones:
         return []
@@ -807,6 +807,7 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
                         linux_engines.beside(rt, opts["beside"])
                     except ValueError as e:
                         errors.append(f"{where}: beside={opts['beside']}: {e}")
+            errors += [f"{where}: {why}" for why in windows_threads(plat, rt, opts)]
             if opts.get("adapter") and plat != "windows":
                 errors.append(f"{where}: adapter= is a windows litert-lm backend=gpu row's word only "
                               "(scripts/run_windows_matrix.py ADAPTERS)")

@@ -37,3 +37,5 @@ android litert-lm litert-community/gemma-4-E2B-it-litert-lm long-context-1024-ge
 android litert-lm litert-community/gemma-4-E2B-it-litert-lm long-context-1024-gen256 backend=gpu engine-build=v0.21.0-pregpu cooldown=300 file=gemma-4-E2B-it.litertlm context-tokens=2048 exclude-on=pixel8a:file-over-this-device-limit-models-tracked-models-json
 android llama.cpp unsloth/gemma-4-E2B-it-GGUF long-context-1024-gen256 cooldown=300 file=gemma-4-E2B-it-Q4_K_M.gguf context-tokens=2048 exclude-on=pixel11pro,pixel8a:file-over-this-device-limit-models-tracked-models-json
 android llama.cpp unsloth/gemma-4-E2B-it-GGUF long-context-1024-gen256 cooldown=300 file=gemma-4-E2B-it-Q4_K_M.gguf context-tokens=2048 exclude-on=pixel11pro,pixel8a:file-over-this-device-limit-models-tracked-models-json;s26:this-row-is-in-a-list-of-its-own engine-build=b13642 beside=b13642
+# The temporary schedule uses this file. In the standing week its rows are in the parts cut by model (docs/dashboard-recurring-job-v1.md).
+# It stays because stored sittings name it.

@@ -339,10 +339,10 @@ EXECUTORCH_STAMP = "+executorch-runner-stats"
 CPU_SETUP_FORM = 1
 
 
-def executorch_stamp(backend):
+def executorch_stamp(backend, phone=None):
     """The stamp says the thread count too: a rate is compared within one stamp only (scripts/regression_watch.py), and the
     CPU rows without one ran a thread on every core."""
-    count = phone_settings.threads("executorch", backend)
+    count = phone_settings.threads("executorch", backend, phone)
     return EXECUTORCH_STAMP + (f"+threads-{count}" if count else "")
 
 
@@ -1784,7 +1784,7 @@ def guessing_conditions(cmd):
 @guessing_off
 def engine_command(runtime, backend, model_dev, task, prompt_dev, budget, max_tokens,
                    context_tokens, engine_dir=None, ynnpack=None, engine_build=None, bench_phase=None,
-                   regime="cold", two_pass=False, ubatch=None, side_threads=None):
+                   regime="cold", two_pass=False, ubatch=None, side_threads=None, phone=None):
     """The on-device command line for one run. Returns (cmd, binname, sampler, ctx_note).
     engine_dir = a side build ({ENGINES_DIR}/<tag>): the tool by absolute path; llama.cpp
     with every layer on the backend's device, LiteRT-LM on the NPU, or LiteRT-LM on cpu / gpu
@@ -1964,7 +1964,7 @@ def engine_command(runtime, backend, model_dev, task, prompt_dev, budget, max_to
         # gemma4_e2e_runner takes the unrendered prompt as --prompt and applies its own
         # turn template.
         runner = parsers.executorch_runner_for(model_dev)
-        threads = executorch_threads_flag(backend)
+        threads = executorch_threads_flag(backend, phone)
         if runner is None:
             raise SystemExit(f"executorch: no runner for {os.path.basename(model_dev)} "
                              "(parsers.executorch_runner_for knows Qwen 3 and Gemma 4)")
@@ -2021,9 +2021,9 @@ def engine_command(runtime, backend, model_dev, task, prompt_dev, budget, max_to
     raise SystemExit(f"unknown android runtime {runtime!r}")
 
 
-def executorch_threads_flag(backend):
-    """The thread count every ExecuTorch runner gets on the CPU (phone_settings.THREADS), with the space before it."""
-    count = phone_settings.threads("executorch", backend)
+def executorch_threads_flag(backend, phone=None):
+    """The thread count every ExecuTorch runner gets on the CPU of this phone (phone_settings.threads), with the space before it."""
+    count = phone_settings.threads("executorch", backend, phone)
     return f" --cpu_threads={count}" if count else ""
 
 
@@ -2151,7 +2151,8 @@ def dry_run(args, arm, engine_dir):
                                               budget, args.max_tokens, args.context_tokens,
                                               engine_dir=engine_dir, ynnpack=args.ynnpack,
                                               engine_build=args.engine_build, regime=args.regime,
-                                              two_pass=counts_second_pass(args.runtime, args.task), ubatch=args.ubatch)
+                                              two_pass=counts_second_pass(args.runtime, args.task), ubatch=args.ubatch,
+                                              phone=phone_settings.phone_of(args.serial))
     mask = phone_settings.cpu_mask(args.runtime, phone_settings.phone_of(args.serial), CPU_MASK)
     affinity = f"taskset {mask} " if mask else ""
     env = launch_env(engine_dir, args.backend, args.runtime, phone_settings.phone_of(args.serial))
@@ -2929,11 +2930,12 @@ def main():
     pass_stamp = "" if not two_pass else FIRST_PASS_STAMP if args.first_pass_only else TWO_PASS_STAMP
     if litert_side:
         model_cmd = side_model_path(engine_dir, model_dev)
+    dev = device_info(args.serial)
     cmd, binname, sampler, ctx_note = engine_command(
         args.runtime, args.backend, model_cmd, args.task,
         prompt_dev, budget, args.max_tokens, args.context_tokens, engine_dir=engine_dir,
-        ynnpack=args.ynnpack, engine_build=args.engine_build, regime=args.regime, two_pass=two_pass, ubatch=args.ubatch)
-    dev = device_info(args.serial)
+        ynnpack=args.ynnpack, engine_build=args.engine_build, regime=args.regime, two_pass=two_pass, ubatch=args.ubatch,
+        phone=dev.get("modelIdentifier"))
     if model_bytes is not None:     # a file above this phone's limit that runs by name: only the content its line names
         try:
             line = named_on_phone(size_exceptions(), dev.get("modelIdentifier"), args.runtime, args.backend, f"{args.model_id}/{args.file}", model_bytes, model_sha)
@@ -2944,7 +2946,7 @@ def main():
     mask = phone_settings.cpu_mask(args.runtime, dev.get("modelIdentifier"), CPU_MASK)
     if CPU_MASK is None:
         print(phone_settings.mask_words(args.runtime, dev.get("modelIdentifier")))
-    cpu_threads = phone_settings.threads(args.runtime, args.backend)
+    cpu_threads = phone_settings.threads(args.runtime, args.backend, dev.get("modelIdentifier"))
     clock_limit, clock_back = clock_limits(args.backend, args.clock_wait)
     pass_files = push_two_pass(args.task, model_dev, args.serial) if two_pass and args.runtime == "llama.cpp" else {}
     rest = second_pass_rest(args.runtime, args.backend, args.engine_build) if two_pass else 0
@@ -3308,7 +3310,7 @@ def main():
         if high_water:
             metrics["memoryPeakResidentMB"] = max(high_water) / 1024
         if et:
-            metrics["harnessStamp"] = HARNESS_STAMP + executorch_stamp(args.backend) + (TWO_PASS_STAMP if two_pass else "")
+            metrics["harnessStamp"] = HARNESS_STAMP + executorch_stamp(args.backend, dev.get("modelIdentifier")) + (TWO_PASS_STAMP if two_pass else "")
             engine_peak = metrics.get("memoryPeakEngineReportedMB")
             if engine_peak and engine_peak > metrics.get("memoryPeakResidentMB", 0):
                 metrics["memoryPeakResidentMB"] = engine_peak

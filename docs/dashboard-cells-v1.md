@@ -799,13 +799,12 @@ Rows. Every active `short-chat` row on LiteRT-LM, llama.cpp and MLX has one
 `cooldown=`, placed after its model block's short-chat rows, in the same arm
 order: 45 rows, 15 per platform. A twin carries no `anchor=` / `runs=` — the
 session anchor stays the short-chat cell, and the 0.6B anchor model's 1024 row
-is an ordinary payload row (on Android it sits in storage half a, where that
+is an ordinary payload row (on Android it sits in the part qwen06, where that
 model's file is pushed). An `exclude=` short-chat row keeps its reason on the
 twin (iPhone MLX Gemma 4 E4B, `app-killed-at-model-load-sigkill`:
 failed-runs-stay). Core AI has no 1024 rows. The Android storage halves
-(`dashboard-text-v1-android-{a,b1,b2}.cells`) carry the same lines as the
-parent, each model's 1024 rows in the half that pushes its files; the two Pixels
-run `a` as `a1` and `a2`, with the same lines. The
+(`dashboard-text-v1-android-{qwen06,qwen17,e2b,qwen4b-short,qwen4b-long,b2}.cells`) carry the same lines as the
+parent, each model's 1024 rows in the half that pushes its files. The
 1024-only files `matrices/dashboard-longctx1024-v1.cells` (Mac + iPhone) and
 `matrices/dashboard-longctx1024-v1-android-{a,b1,b2}.cells` hold the same
 1024 lines with the session anchors in front, for a sitting that measures only
@@ -1386,7 +1385,7 @@ LiteRT bundles and caches out every week (job doc §3).
 
 Expected each week, from the job's code path (not yet seen in a weekly session): the GPU's first
 Qwen3 4B and Gemma 4 E4B launch is labelled `firstEver` and pools into no number (n 2 of 3). The
-rotation before half a deletes halves b1 / b2's copies with their markers, the halves push those
+rotation before a part deletes the other parts' copies with their markers, the parts push those
 files again, and a re-push drops the file's markers too (`run_cell.push_verified`); the GPU marker
 is per model, while the OpenCL program cache it stands for is per build (`engines/<tag>/clcache`,
 which the rotation leaves alone). A marker per build is the open fix.

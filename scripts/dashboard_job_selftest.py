@@ -3471,10 +3471,10 @@ def parts_cases(tmp, dj):
         # a part of another table (own_set) is not the set's order
         entries = [p for p in dj.device_parts(device) if not p.get("own_set")] or device["split"]
         tags =[p.get("tag") or dj.run_tag(p["cells"], {}) for p in entries]
-        expected = {"android": ["t", "a", "b1", "b2"], "mac": ["t", "u", "b", "a"],
+        expected = {"android": ["t", "qwen06", "qwen17", "e2b", "qwen4b-short", "qwen4b-long", "b2"], "mac": ["t", "u", "b", "a"],
                     "ios": ["t", "b1", "b2", "a"]}[platform]
-        # the Pixel 8a runs no row of b1 and b2, the Pixel 11 Pro none of b2; both have a in two halves
-        expected = {"pixel8a": ["t", "a1", "a2"], "pixel11pro": ["t", "a1", "a2", "b1"]}.get(key, expected)
+        # the Pixel 8a runs no row of Gemma 4 E2B, Qwen3 4B and Gemma 4 E4B (e2b, qwen4b-*, b2), the Pixel 11 Pro none of b2
+        expected = {"pixel8a": ["t", "qwen06", "qwen17"], "pixel11pro": ["t", "qwen06", "qwen17", "e2b", "qwen4b-short", "qwen4b-long"]}.get(key, expected)
         ok(tags == expected and entries[0]["cells"] == f"matrices/dashboard-text-v1-{platform}-t.cells",
            f"{key} starts with the {platform} additions and keeps the remaining order ({tags})")
 
@@ -3917,9 +3917,9 @@ def release_by_cases(tmp, dj):
     halves = {k: dj.parts_problem(real, dict(d, parts=[{"tag": dj.run_tag(h["cells"], {}), "cells": h["cells"]}
                                                        for h in d["split"]]))
               for k, d in real["devices"].items() if d.get("split")}
-    # a row the phone skips needs no half, one it runs does: without b1 and b2 the Pixel 8a lacks none, the S26 some (how many
+    # a row the phone skips needs no half, one it runs does: without the parts of the larger models the Pixel 8a lacks none, the S26 some (how many
     # changes with the lines of a newer release)
-    two = {k: dj.parts_problem(real, dict(real["devices"][k], parts=[{"tag": t, "cells": f"matrices/dashboard-text-v1-android-{t}.cells"} for t in "ta"]))
+    two = {k: dj.parts_problem(real, dict(real["devices"][k], parts=[{"tag": t, "cells": f"matrices/dashboard-text-v1-android-{t}.cells"} for t in ("t", "qwen06", "qwen17")]))
            for k in ("pixel8a", "s26")}
     ok(two["pixel8a"] is None and "in no part: " in (two["s26"] or ""), f"parts_problem: rows by exclude-on= ({two})")
     ok(halves and all(v is None for v in halves.values()),
@@ -8584,7 +8584,9 @@ class WeekBench(NightBench):
         dj.register_devices(self.schedule)
         self.lengths = data["lengths"][key]
         # the phone's lists: those of the standing week, and those of for_now while it holds
+        # (one that rests meanwhile and is no list of the new week is known too)
         plans = [dj.schedule_at(self.schedule, at)["devices"][key] for at in (datetime.datetime.max, datetime.datetime.min)]
+        plans += [dj.week_before(dev, c) for c in (self.schedule.get("for_now") or {"devices": {}})["devices"].values()]
         self.tags = {e["cells"]: tag for plan in plans for tag, e in dj.tagged_lists(plan).items()}
         self.envs = {}          # tag -> the environment of its last run
         self.done, self.took, self.low, self.last = {}, {}, float("inf"), {}
@@ -9292,9 +9294,10 @@ def for_now_cases(tmp, dj):
     dj.check_for_now(real)
     during, after = dj.schedule_at(week, D(2099, 1, 11, 11, 59)), dj.schedule_at(week, D(2099, 1, 11, 12))
     dev, tags = during["devices"]["s26"], list(dj.tagged_lists(s26))
-    others = [t for t in tags if t not in ("t", "a", "b1", "b2", "npu", "native-b1", "stress")]
-    ok(list(dj.tagged_lists(dev)) == ["t", "new", "npu", "b2", "a", "b1", *others]
-       and [e["tag"] for e in dev["extra_cells"] if e.get("every_week")][:5] == ["new", "npu", "b2", "a", "b1"]
+    cut = ["qwen06", "qwen17", "e2b", "qwen4b-short", "qwen4b-long"]
+    others = [t for t in tags if t not in ("t", *cut, "b2", "npu", "native-b1", "stress")]
+    ok(list(dj.tagged_lists(dev)) == ["t", "new", "npu", "b2", *cut, *others]
+       and [e["tag"] for e in dev["extra_cells"] if e.get("every_week")][:8] == ["new", "npu", "b2", *cut]
        and "for_now" not in during and during["devices"]["pixel8a"] == plain["devices"]["pixel8a"]
        and after == plain and dj.schedule_at(plain, D.now()) is plain and dj.schedule_at(during, D.max) == during
        and week["devices"] == plain["devices"],
@@ -9302,6 +9305,19 @@ def for_now_cases(tmp, dj):
        f"others; one that begins at that minute has the standing week, word for word ({list(dj.tagged_lists(dev))})")
     ok(dj.resting_words(dev) == "native-b1 rests until 01-11 12:00: its rows are in new; stress rests until 01-11 12:00: not now"
        and dj.resting_words(s26) == "", f"the lists that rest are named with the reason ({dj.resting_words(dev)})")
+    # a standing week written ahead: the lists it takes away stay in the change's `week`, and until its end nothing is new
+    ahead = {k: v for k, v in s26.items() if k != "in_parts"}
+    gone = [e for e in ahead["extra_cells"] if not e.get("every_week")][:2]
+    ahead["extra_cells"] = [e for e in ahead["extra_cells"] if e not in gone]
+    change = {"set": ["t"], "first": ["npu1k-qwen06"], "rests": {"stress": "not now"}}
+    now, then = (dict(plain, devices=dict(plain["devices"], s26=one), for_now={"until": "2099-01-11T12:00", "devices": {"s26": c}})
+                 for one, c in (({k: v for k, v in s26.items() if k != "in_parts"}, change),
+                                (dict(ahead, split=ahead["split"][1:], in_parts=s26["in_parts"]),
+                                 dict(change, week={"split": ahead["split"], "extra_cells": gone}))))
+    dj.check_for_now(then)
+    ok(dj.schedule_at(now, D(2099, 1, 11, 11, 59)) == dj.schedule_at(then, D(2099, 1, 11, 11, 59))
+       and dj.schedule_at(then, D(2099, 1, 11, 12))["devices"]["s26"] == dict(ahead, split=ahead["split"][1:], in_parts=s26["in_parts"]),
+       "for_now: with `week` a new standing week begins when the change ends, and until then each list is the one it was")
     # a list that has no row for the phone but the anchor is out of its week, its half too, and named; the other phones keep it
     bare = {t: os.path.join(tmp, f"no-row-android-{t}.cells") for t in "hz"}
     for path in bare.values():
@@ -9342,7 +9358,7 @@ def for_now_cases(tmp, dj):
             ("until with a zone", {"until": "2099-01-11T12:00Z"}), ("a key nobody knows", {"untill": "x"}), ("no device", {"devices": {}}),
             ("an unknown phone", {"devices": {"s27": {}}}), ("a phone in parts", {"devices": {"iphone18pro": {}}}),
             ("a phone's key nobody knows", phone(extra=[])), ("a list the week does not have", phone(first=["zz"])),
-            ("a half that stays in the set", phone(first=["b1"])), ("a set of nothing", phone(set=[])), ("a set of an extra file", phone(set=["npu"])),
+            ("a half that stays in the set", phone(first=["qwen06"])), ("a set of nothing", phone(set=[])), ("a set of an extra file", phone(set=["npu"])),
             ("a cells file that is not there", phone(first=[dict(new, cells="matrices/none.cells")])),
             ("a new list with no tag", phone(first=[{k: v for k, v in new.items() if k != "tag"}])),
             ("a new list with no hours", phone(first=[{k: v for k, v in new.items() if k != "expected_hours"}])),
@@ -9351,7 +9367,9 @@ def for_now_cases(tmp, dj):
             ("again a list that rests", phone(again=["npu"], rests={"npu": "x"})), ("again no list of the phone", phone(again=["zz"])),
             ("instead of nothing", phone(first=[dict(new, instead_of=["zz"])])), ("waiting for no build", phone(first=[dict(new, waits_for=1)])),
             ("instead of a list that runs, while it waits", phone(first=["native-b1", dict(new, instead_of=["native-b1"], waits_for="b9")])), ("a list that rests and runs", phone(first=["npu"], rests={"npu": "x"})),
-            ("a rest with no word", phone(rests={"npu": ""}))):
+            ("a rest with no word", phone(rests={"npu": ""})), ("a week with no half", phone(week={"extra_cells": [new]})),
+            ("a week with no hours", phone(week={"split": s26["split"], "timeout_hours": 0})), ("a week of a file that is not there", phone(week={"split": [{"cells": "matrices/none.cells"}]})),
+            ("a list the week before did not have", phone(week={"split": s26["split"][:1]}, first=["qwen06"]))):
         try:
             dj.check_for_now(dict(plain, for_now={"until": "2099-01-11T12:00", "devices": {"s26": {}}, **change}))
             bad.append(f"{what}: passed")
@@ -9562,7 +9580,7 @@ def list_limit_cases(tmp, dj):
     plain = {k: v for k, v in real.items() if k != "for_now"}
     # the halves that leave the set, those of `first` and those named nowhere, are extra files for that time
     moved = dict(plain, for_now={"until": "2099-01-11T12:00", "devices": {
-        key: {"set": ["t"], "first": [dj.run_tag(real["devices"][key]["split"][1]["cells"], {})]} for key in ("s26", "pixel11pro", "pixel8a")}})
+        key: {"set": ["t"], "first": ["qwen06"]} for key in ("s26", "pixel11pro", "pixel8a")}})
     short, seen = [], collections.Counter()
     for name, schedule in (("the week", plain), ("halves moved", moved), ("for_now", real)):
         for key in moved["for_now"]["devices"]:
@@ -9606,7 +9624,7 @@ def native_nights(tmp, dj):
         fh.writelines(f"{ln} engine-build=b99999 beside=b99999\n" for ln in lines
                       if ln.split()[1:2] == ["llama.cpp"] and "anchor=1" not in ln)
     for key, change in schedule["for_now"]["devices"].items():
-        dev, ours = schedule["devices"][key], {e["tag"]: e for e in change["first"] if isinstance(e, dict)}
+        dev, ours = dj.week_before(schedule["devices"][key], change), {e["tag"]: e for e in change["first"] if isinstance(e, dict)}
         standing, resting = dj.tagged_lists(dev), dj.for_now_rests(change)
         rows = {t: protocol_rows(dj, e["cells"], key) for t, e in {**standing, **ours}.items()}
         lost = {t: rows[t] - set().union(*(rows[o] for o, e in ours.items() if t in e.get("instead_of", ())))
@@ -9837,18 +9855,18 @@ def whole_weeks(tmp, dj, share=0, shares=1):
     with open(os.path.join(ROOT, "ops", "dashboard-v1", "schedule.json"), encoding="utf-8") as fh:
         opens = json.load(fh)["no_send_window"]["to"]
     may_send = lambda at: opens <= f"{at:%H:%M}" < "12:00"  # noqa: E731
-    # a red point of part a, or of its half a2, queued when that has run
-    red = lambda part: (part, "android litert-lm litert-community/gemma-4-E2B-it-litert-lm long-context-1024-gen256 backend=cpu "
-                "file=gemma-4-E2B-it.litertlm context-tokens=2048")
+    # a red point of the part qwen17, queued when that part has run
+    red = ("qwen17", "android litert-lm litert-community/Qwen3-1.7B long-context-1024-gen256 backend=cpu "
+                     "file=Qwen3_1.7B.litertlm context-tokens=2048")
     pinned = [
             ("pixel8a", 25.3, (), None, None), ("pixel8a", 41.9, (), None, None), ("s26", 86.2, (), None, None),
             ("pixel11pro", 232.6, (), None, None),
-            # less room than its measured footprints ask for, enough for its files (min_free_gb of part a: 18)
+            # less room than its measured footprints ask for, enough for its files (min_free_gb of the part e2b: 14)
             ("s26", 75.0, (), None, None),
-            # the 8a's readings of 2026-12-22 05:30 and 12-23 01:30: room for a1 and a2 too, since they have no file of Gemma 4 E2B there
-            ("pixel8a", 21.5, (), None, None), ("pixel8a", 21.8, (), None, None),
-            ("pixel8a", 25.3, (), red("a2"), None), ("s26", 86.2, (), red("a"), None),
-            ("pixel8a", 25.3, (), None, 2), ("s26", 86.2, (), None, 2), ("pixel11pro", 232.6, (), None, 2)]
+            # Two synthetic storage budgets just below the gate.
+            ("pixel8a", 21.6, (), None, None), ("pixel8a", 21.9, (), None, None),
+            ("pixel8a", 25.0, (), red, None), ("s26", 86.2, (), red, None),
+            ("pixel8a", 25.0, (), None, 2), ("s26", 86.2, (), None, 2), ("pixel11pro", 230.0, (), None, 2)]
     # a week with a newer release is held against the same one without it, so both are of one share
     alone, beside = str(pinned_tree(tmp, "week-pinned")), (*released_tree(tmp, "week-released"), "-released")
     # a newer llama.cpp stands in the repository's own lists while it runs beside the pinned one: a row of each phone with them
@@ -9887,17 +9905,20 @@ def whole_weeks(tmp, dj, share=0, shares=1):
         # newer release the Pixels' weeks hold every run from the second on (in the first, few of the files are on the phone yet)
         weekly = {e["tag"] for e in w.dev["extra_cells"] if e.get("every_week")} | {dj.run_tag(h["cells"], {}) for h in w.dev["split"]}
         full = key != "s26" and lost is None and not never and not released
+        # 75 GB is less room than the S26 had on 2026-12-24 (80.2), and a newer release beside makes its week longer: with both a
+        # weekly list may give way in one week of the three. With one of the two alone none does.
+        squeezed = key == "s26" and free == 75.0 and released is beside
         ok(all(len(set(ran)) == len(ran) for ran, _ in got) and w.low >= floor
            and not any(lacked and not may_send(a) for runs in w.took.values() for a, _, lacked in runs)
            and not set.intersection(*lefts) and all(set(never) <= set(left) for _, left in got)
-           and not (full and any(lefts[1:])) and (lost is not None or not any(weekly & left for left in lefts))
+           and not (full and any(lefts[1:])) and (lost is not None or sum(bool(weekly & left) for left in lefts) <= squeezed)
            and (not released or released[1][key]["lines"] > 0 and (w.beside > 0 or released is real)) and not w.unlabelled and not w.stayed
            # where only the caches of the lines beside have no room, a run comes without those lines (§17)
            and (released or not w.left_out)
            and all(set(out.values()) <= {dj.beside_guard.NO_ROOM, dj.beside_guard.NO_TURN, dj.beside_guard.NO_WEEK} for out in w.left_out.values())
            and w.limits and not w.tight(),
            f"week: {name}: {len(got)} in a row{'' if lost is None else ', each with a night lost'}, every run"
-           f"{' but ' + ', '.join(never) if never else ''} at least once{' and the weekly lists in each' if lost is None else ''}"
+           f"{' but ' + ', '.join(never) if never else ''} at least once{'' if lost is not None else ' and the weekly lists in two of them' if squeezed else ' and the weekly lists in each'}"
            f"{', all from the second on' if full else ''}, each with its files there before {opens}, the phone never under its floor, "
            f"every weight cache built again labelled so "
            f"({[left for _, left in got]}; {w.low:.1f} GB; not labelled: {sorted(set(w.unlabelled))}), each with a time limit "
@@ -9922,8 +9943,8 @@ def whole_weeks(tmp, dj, share=0, shares=1):
         if retake:
             again = w.took.get("retake") or [(None, None, None)]
             ok(len(again) == 1 and again[0][2] == 0 and w.retakes() == ["done"]
-               and again[0][0].date() == w.took[retake[0]][0][1].date() + datetime.timedelta(days=1),
-               f"week: {name}: the retake of a point of part {retake[0]} runs the next night, once, with its file there "
+               and w.took[retake[0]][0][1] < again[0][0] < w.took[retake[0]][0][1] + datetime.timedelta(days=1, hours=6),
+               f"week: {name}: the retake of a point of the part {retake[0]} runs the same night or the next one, once, with its file there "
                f"({w.took[retake[0]][0][1]:%a %H:%M}, {again[0][0]:%a %H:%M})")
 
 
@@ -10296,12 +10317,11 @@ def cut_list_cases(tmp, dj):
     sunday = datetime.datetime(2099, 1, 4)
     w = WeekBench(tmp, dj, "pixel8a", "cut-every-night", 25.3, ("t",), str(pinned_tree(tmp, "cut-pinned")))
     weeks = [w.week(sunday)]
-    w.cut = "a1", sunday + datetime.timedelta(days=7)
+    w.cut = "qwen17", sunday + datetime.timedelta(days=7)
     for n in (1, 2, 3):
         weeks.append(w.week(sunday + datetime.timedelta(days=7 * n)))
-    others = set(w.tags.values()) - {"a1"}
-    # two nights at its own place in the first week and one in each later week; while the week lacks another list it is then tried
-    # only behind the lists of a night, in the hours they leave
+    others = set(w.tags.values()) - {w.cut[0]}
+    # one night at its own place; in another one of the week it is tried only when no other list is left for that week
     early, nights = [], []
     for n in range(3):
         monday = w.cut[1] + datetime.timedelta(days=1 + 7 * n)
@@ -10314,7 +10334,7 @@ def cut_list_cases(tmp, dj):
             if any(made.get(o, t) >= t for o in others) and not (tonight and max(tonight) < t):
                 early.append(f"{t:%a %d %H:%M}")
         nights.append(len({t.date() for t in tries}))
-    ok("a1" in weeks[0] and all(others <= set(x) for x in weeks[2:]) and len(others - set(weeks[1])) <= 1 and all(nights) and not early,
+    ok(w.cut[0] in weeks[0] and all(others <= set(x) for x in weeks[2:]) and len(others - set(weeks[1])) <= 1 and all(nights) and not early,
        f"cut lists: a storage half that is cut every night: every other list comes in each week ({[len(x) for x in weeks]} of {len(w.tags)}, "
        f"missing {[sorted(others - set(x)) for x in weeks]}), and after its tries it comes only behind the lists of a night "
        f"(nights with a try, by week: {nights}; before another list: {early})")

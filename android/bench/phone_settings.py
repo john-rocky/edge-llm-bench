@@ -51,6 +51,15 @@ def llama_cpu():
 LLAMA_CPU = llama_cpu()
 
 
+def executorch_cpu():
+    """{ro.product.model: {"threads"}} of PHONES: the phones where another count than THREADS won in turns."""
+    with open(PHONES, encoding="utf-8") as fh:
+        return json.load(fh)["ExecuTorch on the CPU"]
+
+
+EXECUTORCH_CPU = executorch_cpu()
+
+
 def llama_release():
     """The llama.cpp release the phones' rows run (android_pins)."""
     with open(ENGINE_PINS, encoding="utf-8") as fh:
@@ -91,9 +100,13 @@ def on_cpu(backend):
     return PLACES.get(backend) == "cpu"
 
 
-def threads(runtime, backend):
-    """The thread count the bench passes to this engine, None where the engine takes its own."""
-    return THREADS.get(runtime) if on_cpu(backend) else None
+def threads(runtime, backend, phone=None):
+    """The thread count the bench passes to this engine, None where the engine takes its own. phone = ro.product.model, None where a
+    plan does not know it (and in the lab, android/ddp, which takes no count of a single phone)."""
+    if not on_cpu(backend):
+        return None
+    own = EXECUTORCH_CPU.get(phone) if runtime == "executorch" else None
+    return own["threads"] if own else THREADS.get(runtime)
 
 
 def phone_mask(phone):
