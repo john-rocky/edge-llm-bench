@@ -413,6 +413,80 @@ def gone_list_cases(nr):
        "the job itself with no anchors file: a line in the words that call a person")
 
 
+def machine_cases(nr):
+    """A machine of its own with two lists and two times a week: whether it is done says what the records hold, never the last line."""
+    label = f"{LABEL}.pc"
+
+    def world():
+        w = Week(nr, files=1)
+        for t in ("chat", "task"):
+            w.write(f"matrices/pc-{t}.cells", "".join(f"windows litert-lm m/{t}{n} short-chat backend=cpu file=x.litertlm\n" for n in (1, 2)))
+        w.schedule["devices"]["pc"] = {"platform": "windows", "display": "PC", "identifier": "PC", "expected_hours": 1, "files_at": "19:30", "release_by": "12:30",
+                                       "parts": [{"tag": t, "cells": f"matrices/pc-{t}.cells", "expected_hours": 1} for t in ("chat", "task")]}
+        w.schedule["slots"] += [{"at": "08:30", "device": "auto", "only": "pc", "weekday": d} for d in ("tue", "fri")]
+        w.launchd[label] = True
+        w.given["installed"] = {label: (MON - 9 * D).timestamp()}
+        return w
+
+    def measured(w, d, tag, left=(), **more):
+        start, cells = at(d), f"matrices/pc-{tag}.cells"
+        w.session("pc", tag, start, start + H, cells=cells, gate_deferred=[{"row": r, "verdict": "in use"} for r in left], **more)
+        w.rows[-1].update(platform="windows", device="PC")
+        w.row("pc", start, start + H, words=f"{2 - len(left)} of 2 rows")
+
+    def says(w, now):
+        f = w.facts(now)
+        return next((v, words) for k, v, words in f["verdicts"] if k == "pc"), {x.id: x for x in f["findings"] if x.person and "pc" in x.id}
+
+    w = world()
+    w.row("pc", at(0, "19:30"), at(0, "19:33"), words="evening step: the files for Tue 03-03 08:30: 2 model files and 1 engine on the PC as registered")
+    (v, words), calls = says(w, at(2, "08:45"))
+    ok((v, words) == ("to come", "Fri 03-06 08:30: the lists chat, task"), f"only the look at the files the evening before: not measured ({v}: {words})")
+    ok(list(says(w, at(1, "08:45"))[1]) == ["firing:pc"], "and the morning of the firing that never came a person is called")
+    w.launchd[label] = False
+    ok(f"agent:{label}" in says(w, at(0, "12:00"))[1], "a timer that is not loaded is told before the first time has passed")
+
+    w = world()
+    w.row("pc", at(1, "10:40"), at(1, "10:40"), words="too late to start at 10:40, the PC goes back at 12:30: nothing ran")
+    (v, words), calls = says(w, at(2, "08:45"))
+    ok(v == "to come" and words.startswith("Fri 03-06 08:30: the lists chat, task (last: OK: too late") and not calls, f"a firing that ended OK and measured nothing: to come ({words})")
+    (v, words), calls = says(w, at(5, "08:45"))
+    ok(v == "behind" and f"behind:pc:{MON:%F}" in calls and calls[f"behind:pc:{MON:%F}"].step.endswith("./bench dashboard-job pc"),
+       f"both times over: behind, with the command that starts it at any hour ({words})")
+
+    w = world()
+    measured(w, 1, "task", left=["windows litert-lm m/task2 short-chat backend=cpu file=x.litertlm"])
+    (v, words), _ = says(w, at(2, "08:45"))
+    ok(v == "to come" and words.startswith("Fri 03-06 08:30: the list chat and 1 row that was left out"), f"what a list left out and the list that did not start are named ({words})")
+    measured(w, 1, "chat")
+    ok(says(w, at(2, "08:45"))[0][0] == "to come", "a row that was left out keeps the week open")
+
+    w = world()     # a runner that counts its rows and names none: 20 of 23 is not done, neither before the next time nor after the last
+    measured(w, 1, "task", cells_expected=2, cells_with_records=2)
+    measured(w, 1, "chat", cells_expected=23, cells_with_records=20)
+    (v, words), calls = says(w, at(2, "08:45"))
+    ok(v == "to come" and words.startswith("Fri 03-06 08:30: 3 rows without a number") and not calls, f"rows without a number keep the week open ({words})")
+    measured(w, 4, "chat", cells_expected=23, cells_with_records=20)
+    ok(says(w, at(5, "08:45"))[0][0] == "behind", "and still after the week's last time")
+    w = world()
+    measured(w, 1, "task", cells_expected=2, cells_with_records=2)
+    measured(w, 1, "chat", cells_expected=23, cells_with_records=20)
+    measured(w, 4, "chat", cells_expected=23, cells_with_records=23)
+    ok(says(w, at(5, "08:45"))[0][0] == "done", "a later run with every row closes it")
+
+    w = world()
+    w.given["running"] = ["pc"]
+    said = says(w, at(1, "08:45"))
+    ok(said == (("to come", "at work now; the week lacks the lists chat, task"), {}), f"while it is measured, nobody is called ({said})")
+    w = world()
+    for tag in ("chat", "task"):
+        measured(w, 1, tag)
+    ok(says(w, at(2, "08:45")) == (("done", "measured Tue 03-03"), {}), "both lists whole: done")
+    w = world()
+    w.given["installed"] = {label: at(3).timestamp()}
+    ok(not says(w, at(4, "08:00"))[1], "a time before the timer was put in place was not due")
+
+
 def cause_cases(nr):
     w = Week(nr, files=4)
     w.night(0, "r1")
@@ -866,12 +940,17 @@ def own_turns(nr):
     def week(*lines):
         """Friday's and Sunday's firing at 05:30; `lines`: (day, end, verdict, words) of the ledger."""
         w = Week(nr, files=2)
-        w.schedule["devices"]["c1"] = {"platform": "linux", "display": "Computer 1", "wait_minutes": 240, "measure": {"minutes": 120}}
+        w.schedule["devices"]["c1"] = {"platform": "linux", "display": "Computer 1", "identifier": "C1", "wait_minutes": 240, "measure": {"minutes": 120},
+                                       "parts": [{"tag": "cpu", "cells": "matrices/c1.cells", "expected_hours": 2}]}
+        w.write("matrices/c1.cells", "linux litert-lm m/x short-chat backend=cpu file=x.litertlm\n")
         w.schedule["slots"] += [{"at": "05:30", "device": "auto", "only": "c1", "weekday": x} for x in ("fri", "sun")]
         w.night(0, "r1")
         w.night(1, "r2")
         for d, end, verdict, words in lines:
             w.row("c1", at(d, "05:30"), at(d, end), verdict, words)
+            if verdict == "OK":
+                w.session("c1", "cpu", at(d, "05:30"), at(d, end), cells="matrices/c1.cells")
+                w.rows[-1].update(platform="linux", device="C1")
         return w
     mine = lambda w, now: [x.what for i, x in w.calls(now).items() if i.startswith("behind:c1")]       # noqa: E731
     fri = (4, "09:31", "BUSY", "the queue did not give the machine within 240 minutes")
@@ -884,7 +963,7 @@ def own_turns(nr):
     ok(not mine(w, at(6)) and w.verdict(at(6, "12:00"), "c1")[0] == "done" and not mine(w, at(7)), "Sunday's firing measures from 07:20 on: no call on Sunday, none on Monday")
     w = week(fri, (6, "09:31", "BUSY", "the queue did not give the machine within 240 minutes"))
     c = {x.id: x for x in w.calls(at(7)).values()}.get(f"behind:c1:{MON:%F}")
-    ok(c and "last week ended and it was not measured (BUSY: the queue did not give" in c.what and c.step.endswith("./bench dashboard-job auto --only c1"), "Sunday's firing failed after the sheet: a person on Monday")
+    ok(c and "last week ended and it was not measured (BUSY: the queue did not give" in c.what and c.step.endswith("./bench dashboard-job c1"), "Sunday's firing failed after the sheet: a person on Monday")
     first, state = nr.to_call([c], {}, at(7))
     again = [x for i, x in w.calls(at(8)).items() if i.startswith("behind:c1")]
     ok(first and again and not nr.to_call(again, state, at(8))[0], "told once: on Tuesday it still stands and makes no second call")
@@ -1521,7 +1600,7 @@ def missing_setup_cases(nr):
         w.launchd[LABEL] = False
         ok(list(look()) == [f"agent:{LABEL}"], "the others are still looked at")
     # the other timers of a device: each says what is missing without it, and none of them is an evening step
-    ends = ("", ".day", ".other")
+    ends = ("", ".day", ".files", ".release", ".other")
     with mock.patch.object(nr, "plist_maker", type("Maker", (), {"all_firings": staticmethod(lambda schedule: [(LABEL, None, ["02:00"]), *((f"{LABEL}.p1{e}", "p1", ["11:00"]) for e in ends)])})):
         v = Week(nr, files=2, own=True)
         v.schedule["no_send_window"] = {"from": "02:00", "to": "07:00"}
@@ -1530,6 +1609,10 @@ def missing_setup_cases(nr):
         f = {x.id: x for x in v.facts(at(0))["findings"]}
         x = f.get(f"agent:{LABEL}.p1.day")
         ok(x and not x.person and x.what.endswith("nothing measures p1 by day; its nights go on"), "the firing by day is not loaded: a line")
+        for end, words in (("files", "nobody looks at the files of p1's next lists the day before; its firing fetches what is missing itself"),
+                           ("release", "no release morning of p1 begins; a new release waits for its weekday")):
+            x = f.get(f"agent:{LABEL}.p1.{end}")
+            ok(x and not x.person and x.what.endswith(words), f"a timer of a machine of its own is not loaded (.{end}): a line that says what is missing")
         ok(f[f"agent:{LABEL}.p1.other"].person and "makes it for p1" in f[f"agent:{LABEL}.p1.other"].what, "a timer this check knows nothing of: a person, and no word of what it does")
         ok(not [i for i in f if i.startswith("evening:")] and not any("sent ahead" in x.what for x in f.values()), "... and nobody waits for an evening step of that phone")
     with mock.patch.object(nr, "plist_maker", None):
@@ -2863,7 +2946,7 @@ def main():
         import night_report as nr
         assert nr.ROOT == tmp == nr.job.ROOT, (nr.ROOT, nr.job.ROOT)
         nr.load_sessions = (lambda real: lambda *a, **k: {n: Record(d) for n, d in real(*a, **k).items()})(nr.load_sessions)
-        cases = (week_cases, forecast_now_cases, for_now_case, firing_cases, gone_list_cases, cause_cases, main_cases, switch_cases, for_ever_cases, own_turn_cases, too_long_cases, standing_cases, no_room_cases, unread_cases, closing_cases, own_lists_cases, left_out_cases, new_lists_cases, missing_setup_cases, release_cases, release_watch_cases, untold_cases, program_cases, phone_cases, call_cases, job_cases, second_firing_cases, cut_night_cases, guard_cases, unanswered_cases, under_way_cases, other_runs_cases, one_state_cases, join_cases, count_cases, besides_cases, typed_cases, cloud_cases, passed_cases, cut_list_cases, left_row_cases, failed_run_cases, young_cut_cases, record_name_cases)
+        cases = (week_cases, machine_cases, forecast_now_cases, for_now_case, firing_cases, gone_list_cases, cause_cases, main_cases, switch_cases, for_ever_cases, own_turn_cases, too_long_cases, standing_cases, no_room_cases, unread_cases, closing_cases, own_lists_cases, left_out_cases, new_lists_cases, missing_setup_cases, release_cases, release_watch_cases, untold_cases, program_cases, phone_cases, call_cases, job_cases, second_firing_cases, cut_night_cases, guard_cases, unanswered_cases, under_way_cases, other_runs_cases, one_state_cases, join_cases, count_cases, besides_cases, typed_cases, cloud_cases, passed_cases, cut_list_cases, left_row_cases, failed_run_cases, young_cut_cases, record_name_cases)
         for case in [c for c in cases if c.__name__ in sys.argv[1:] or not sys.argv[1:]]:
             print(f"-- {case.__name__}")
             case(nr)

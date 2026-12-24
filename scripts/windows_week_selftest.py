@@ -1142,7 +1142,7 @@ $launch = [pscustomobject]@{ group = $null; seconds = $null }
             fh.write(f"windows llama.cpp unsloth/Qwen3-0.6B-GGUF {native.TASK} runs=2 file={native.GGUF} beside=b1\n")
         self.fire(*words, rc=windows_week.dj.EXIT_DEVICE)
         self.no_trace()
-        self.assertRegex(self.ledger()[-1]["reason"], rf"^the files for .*: 2 cannot be had, 2 of {rows + 1} rows would be left out: gemma-4-E2B-it.litertlm "
+        self.assertRegex(self.ledger()[-1]["reason"], rf"^evening step: the files for .*: 2 cannot be had, 2 of {rows + 1} rows would be left out: gemma-4-E2B-it.litertlm "
                                                       rf"\(\S+ gave nothing, registered is \w+\); "
                                                       rf"windows/engine-pins.json has no llama.cpp b1; fetched: {re.escape(native.GGUF)}$")
         self.assertTrue(gguf.is_file())

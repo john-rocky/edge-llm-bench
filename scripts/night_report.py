@@ -902,6 +902,11 @@ def at_work_until(choice, now, rows, posts):
     return end
 
 
+def own_machine(schedule, key):
+    """Whether a firing of its own is the only one that measures this device (job.HOST_RUNNERS): the shared one never does."""
+    return (schedule["devices"].get(key) or {}).get("platform") in job.HOST_RUNNERS
+
+
 def firings(schedule, only, since, now, seen, rows, posts, probes):
     """[(due, what, words)] of one firing's times: "came", "late", "absorbed" (its earlier run was still going: launchd
     starts no second one, and nothing says so), "died" (it chose a device and no line and no running sitting followed) or
@@ -923,6 +928,9 @@ def firings(schedule, only, since, now, seen, rows, posts, probes):
             if before is not None:
                 out.append((due, "absorbed", f"the firing of {before.at:%H:%M} was still at work"))
                 continue
+        if not run and nxt >= now and own_machine(schedule, only) and probes.running(only):
+            out.append((due, "came", "at work now"))    # it writes no choice, and its line only when it ends
+            continue
         if not run:
             out.append((due, "missing", "nothing started"))
             continue
@@ -1066,7 +1074,9 @@ def lost_nights(schedule, key, since, seen, rows, fires, week=None):
 
 # the timers a device has beside its firing of the night, by the end of their label: (whether a person is needed when launchd does not hold it, what
 # is missing then). The evening step stands in timer_findings: it depends on the schedule
-TIMERS = {"day": (False, "nothing measures {k} by day; its nights go on")}
+TIMERS = {"day": (False, "nothing measures {k} by day; its nights go on"),
+          "files": (False, "nobody looks at the files of {k}'s next lists the day before; its firing fetches what is missing itself"),
+          "release": (False, "no release morning of {k} begins; a new release waits for its weekday")}
 
 
 def timer_kind(label, k):
@@ -2023,14 +2033,46 @@ def standing_marks(now):
     return [x for got in entries("morning_marks", marks) for x in got]
 
 
+def rows_without_number(sessions, session_cells, monday):
+    """How many rows of this week's newest run of each list have no number and are not named as left out (gate_deferred): a machine
+    whose runner measures a whole list or nothing only counts them."""
+    seen, short = set(), 0
+    for t, camp in sessions:        # newest first
+        if t < monday or session_cells.get(camp) in seen:
+            continue
+        seen.add(session_cells.get(camp))
+        try:
+            with open(os.path.join(job.ROOT, camp, "SESSION.json"), encoding="utf-8") as fh:
+                s = json.load(fh)
+            short += 0 if s.get("gate_deferred") else max(0, s["cells_expected"] - s["cells_with_records"])
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+    return short
+
+
+def machine_week(schedule, key, at, known):
+    """(when the last list of this week was measured or None, what the week still lacks, "" = nothing) of a machine of its own.
+    From the records, as its own firing asks (week_state): a firing that measured nothing may end OK too."""
+    dev, monday = schedule["devices"][key], job.week_start(at.astimezone())
+    sessions = job.device_sessions({"devices": {key: dev}}, known["rows"], known["admitted"], known["skip"])[key]
+    _, todo, _ = job.week_state(schedule, dev, sessions, known["session_cells"], monday, known["session_gate"])
+    rows = len(job.week_rerun(sessions, known["session_cells"], monday, known["session_gate"], dev=dev))
+    left = [f"the list{'s' if len(todo) > 1 else ''} {', '.join(todo)}"] if todo else []
+    left += [f"{rows} row{'s' if rows > 1 else ''} that {'were' if rows > 1 else 'was'} left out"] if rows else []
+    short = rows_without_number(sessions, known["session_cells"], monday)
+    left += [f"{short} row{'s' if short > 1 else ''} without a number"] if short else []
+    return naive(sessions[0][0]) if sessions and sessions[0][0] >= monday else None, " and ".join(left)
+
+
 def turn_ends(dev, t):
     """When a computer's own firing of `t` is over at the latest: its release_by, or the wait for its turn and the work after it."""
     wait, work = dev.get("wait_minutes") or 0, (dev.get("measure") or {}).get("minutes")
     return job.release_deadline(dev, t) or t + datetime.timedelta(minutes=max(LATE_START_MIN, wait + max(wait, work + 30 if work else 0)))
 
 
-def other_keys(schedule, now, rows, seen=(), placed=lambda key: None):
-    """(verdicts, findings) of slots whose "only" is no phone of the schedule (a computer with a day of its own). A turn is judged
+def other_keys(schedule, now, rows, known, probes, seen=(), placed=lambda key: None):
+    """(verdicts, findings) of slots whose "only" is no phone of the schedule (a computer with a day of its own). What the week of a
+    machine of the schedule still lacks comes from its records (machine_week), that of another key from its lines. A turn is judged
     when its firing has left its line or its time is over; the last turn of a week also in the week after, until that one's first,
     unless nothing shows that there was a firing then: `placed` tells when its timer was put in place."""
     verdicts, out, monday, week = [], [], job.week_start(now), datetime.timedelta(days=7)
@@ -2043,23 +2085,30 @@ def other_keys(schedule, now, rows, seen=(), placed=lambda key: None):
         begun = next((t for t in reversed(due) if t <= now < turn_ends(dev, t) and not any(r["started"] >= t - late for r in got)), None)
         nxt = next((t for t in due if t > now), None)
         said = f"{got[-1]['verdict']}: {begin(got[-1]['words'], 160)}" if got else "no line at all"
-        good = [r for r in got if r["verdict"] == "OK"]
+        if dev:
+            at, left = machine_week(schedule, key, now, known)
+        else:
+            at = next((r["ended"] for r in reversed(got) if r["verdict"] == "OK"), None)
+            left = "" if at else "the whole week"
         ago = slot_times(schedule, key, monday - week - minute, monday - minute)
         there = ago and (last or any(c.only == key and monday - week <= c.at < monday for c in seen) or (placed(key) or now) <= ago[-1])
-        if there and not good and now < (due or [monday + week])[0] and not any(r["verdict"] == "OK" for r in last):
+        if there and not at and now < (due or [monday + week])[0] and not any(r["verdict"] == "OK" for r in last):
             was = f"{last[-1]['verdict']}: {begin(last[-1]['words'], 160)}" if last else "no line at all"
             out.append(Finding(f"behind:{key}:{monday - week:%F}", True, f"{key}: last week ended and it was not measured ({was})",
-                               here(f"./bench dashboard-job auto --only {key}"), cause_of(was)))
-        if good:
-            verdicts.append((key, "done", f"measured {day(good[-1]['ended'])}"))
+                               here(f"./bench dashboard-job {key}" if dev else f"./bench dashboard-job auto --only {key}"), cause_of(was)))
+        lacks = f": {left}" if dev else ""
+        if not left:
+            verdicts.append((key, "done", f"measured {day(at or now)}"))
+        elif probes.running(key):
+            verdicts.append((key, "to come", f"at work now; the week lacks {left}"))
         elif begun:
-            verdicts.append((key, "to come", f"its firing of {day(begun)} {begun:%H:%M} has left no line yet and has time until {turn_ends(dev, begun):%H:%M}"))
+            verdicts.append((key, "to come", f"its firing of {day(begun)} {begun:%H:%M} has left no line yet and has time until {turn_ends(dev, begun):%H:%M}{lacks}"))
         elif nxt:
-            verdicts.append((key, "to come", f"{day(nxt)} {nxt:%H:%M}" + (f" (last: {said})" if got else "")))
+            verdicts.append((key, "to come", f"{day(nxt)} {nxt:%H:%M}{lacks}" + (f" (last: {said})" if got else "")))
         elif due:
-            verdicts.append((key, "behind", f"not measured this week ({said})"))
-            out.append(Finding(f"behind:{key}:{monday:%F}", True, f"{key}: its time of this week is over and it was not measured ({said})",
-                               here(f"./bench dashboard-job auto --only {key}"), cause_of(said)))
+            verdicts.append((key, "behind", f"this week lacks {left} ({said})" if dev else f"not measured this week ({said})"))
+            out.append(Finding(f"behind:{key}:{monday:%F}", True, f"{key}: its time of this week is over and it " + (
+                f"lacks {left} ({said})" if dev else f"was not measured ({said})"), here(f"./bench dashboard-job {key}" if dev else f"./bench dashboard-job auto --only {key}"), cause_of(said)))
     return verdicts, out
 
 
@@ -2520,7 +2569,7 @@ def build(schedule, now, probes, before=None, earlier=None):
                 findings.append(Finding(f"behind:{k}:{monday:%F}", True, f"{k}: {len(todo)} parts of the week are left ({', '.join(todo)}) and {turns} "
                                         f"firings to queue them{still}", here(f"./bench dashboard-job {k} --part {todo[0]}"), k,
                                         "; ".join(f"the same with --part {t}" for t in todo[1:])))
-    v, f = other_keys(schedule, now, rows, seen, lambda k: probes.installed(job.firing_label(k)))
+    v, f = other_keys(schedule, now, rows, known, probes, seen, lambda k: probes.installed(job.firing_label(k)))
     verdicts, findings = verdicts + v, findings + f + each("the requests for new versions", release_findings, now, probes, known["rows"], other=[])
     if not any(f.id == "stayed" for f in findings):       # the job said itself why it could not move
         findings += checkout_finding(schedule, now, probes)
