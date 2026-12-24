@@ -949,14 +949,15 @@ def slot_times(schedule, only, since, until):
 
 def at_work_until(choice, now, rows, posts):
     """When the firing that made `choice` was last at work: its sitting's ledger line, then what follows on it within ten
-    minutes (the retakes, the post, the lab unit's sitting and post). Without a line: the end of the device's log."""
+    minutes (the retakes, the post, what it measured again (scripts/repeat_moved.py), the lab unit's sitting and post). Without
+    a line: the end of the device's log."""
     key, whose, near, posting = choice.chosen[0], {choice.chosen[0], choice.only or "auto"}, datetime.timedelta(minutes=10), datetime.timedelta(minutes=30)
     first = next((r for r in rows if r["device"] in whose and r["ended"] >= choice.at and r["started"] <= choice.at + near), None)
     if first is None:
         other = min((r["started"] for r in rows if r["device"] == key and r["started"] > choice.at), default=now)     # not the next sitting's lines
         return device_log_end(key, choice.at, min(now, other - datetime.timedelta(seconds=1))) or choice.at
     end = first["ended"]
-    spans = [(r["started"], r["ended"], near) for r in rows if r["device"] in whose or r["device"].endswith("-ddp")]
+    spans = [(r["started"], r["ended"], near) for r in rows if r["device"] in {*whose, f"repeat-{key}"} or r["device"].endswith("-ddp")]
     spans += [(p["at"], when(p.get("ended")) or p["at"], posting if f"-{key}-" in (p.get("dirs") or "") else near) for p in posts]
     for a, b, gap in sorted(spans):
         if first["started"] <= a <= end + gap:
@@ -1685,6 +1686,9 @@ def with_held(said):
     return found.group(1).split(", ") if found else []
 
 
+ANOTHER_NIGHT = "nothing: another night or the weekly run measures it again"
+
+
 def raw(names):
     """Campaign dirs as dashboard_post takes them: by their path."""
     return " ".join(f"results/raw/{n}" for n in names.split())
@@ -1779,7 +1783,7 @@ def held_now(schedule, now, sessions, rows, posts, probes, seen=(), top=None, cu
     and not pushed, is read here, whatever the reason: admitted, not on main and not held is always said. Of a sitting by
     hand (no firing of `seen` chose it) of a list that is not the week's only a refused push is a person's (every later
     push stands behind it); a hold of it is shown. A sitting whose list was measured again since, with that one on main,
-    is no loss. `cut`: where the last sheet ended (what runs found about a release is said once). `top`: another checkout, whose sessions, rows and posts these are: the phones fire by themselves from
+    is no loss. A repeat of what moved (scripts/repeat_moved.py) is measured again by itself: only a refused push of one is a person's. `cut`: where the last sheet ended (what runs found about a release is said once). `top`: another checkout, whose sessions, rows and posts these are: the phones fire by themselves from
     this checkout alone, so what is a phone's there was started by hand; what is a computer's is that checkout's work."""
     weekly = weekly_files(schedule)
     posted = {n: p for p in posts for n in (p.get("dirs") or "").split()}     # the last post that had it
@@ -1812,7 +1816,8 @@ def held_now(schedule, now, sessions, rows, posts, probes, seen=(), top=None, cu
         fired = top is not None and dev.get("platform") not in job.FIRING_PLATFORMS or row and any(
             row["device"] in c.chosen and row["started"] - datetime.timedelta(seconds=30) <= c.at <= row["ended"] for c in seen)
         trial = not fired and d.get("cells") not in weekly and not os.path.basename(d.get("cells") or "").startswith(("rerun-", "retake-"))
-        if trial and post is None:
+        again = os.path.basename(d.get("cells") or "").startswith("repeat-")       # scripts/repeat_moved.py: another night measures it
+        if trial and post is None and not again:
             by_hand.append(name)
             continue
         dirs = post["dirs"] if post else " ".join(n for n, s in sorted(sessions.items(), key=lambda y: y[1]["at"]) if n == name or row
@@ -1827,6 +1832,8 @@ def held_now(schedule, now, sessions, rows, posts, probes, seen=(), top=None, cu
                    and (sessions[n].get("phase") != "payload" or whole(n, sessions[n], None, None))]
             x["causes"] = (f"{x['device']}: its sitting ended {row['verdict']}",) if ended else ()      # the third one is `repeat`
             x.update(why=f"never handed to the post{ended}", step=here(f"python3 scripts/dashboard_post.py {raw(' '.join(fit))} --allow-subset", top))
+            if again:
+                x.update(person=False, next=ANOTHER_NIGHT)
         elif re.search(r"=(HOLD|FAIL)\b", post.get("check") or ""):
             if name in listed:
                 continue
@@ -1844,7 +1851,7 @@ def held_now(schedule, now, sessions, rows, posts, probes, seen=(), top=None, cu
                      step=look(f"results/raw/{name}/REVIEW.md", top), then="when each finding there has its answer (measured again, or a line in "
                      f"ops/session-check/allow-list.tsv): {here(f'python3 scripts/dashboard_post.py {raw(dirs)}', top)}")
             if trial:       # whoever ran another list by hand and posted it was there when it was held
-                x.update(person=False, next="whoever ran it by hand")
+                x.update(person=False, next=ANOTHER_NIGHT if again else "whoever ran it by hand")
         elif kept := dashboard_post.held_since(top or ROOT, {*dirs.split(), *with_held(post.get("push_bench") or "")}):
             x.update(why=f"held since its commit: REVIEW.md in {', '.join(kept)}", step=look(f"results/raw/{kept[0]}/REVIEW.md", top),
                      then=f"take it away when it has its answer: {here(f'python3 scripts/dashboard_post.py {dirs}', top)}")

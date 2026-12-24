@@ -1,0 +1,1207 @@
+#!/usr/bin/env python3
+"""Selftest of scripts/repeat_moved.py and of its places in the dashboard job: no phone, no network. The nights and weeks are the
+job's own code on the benches of dashboard_job_selftest.py, with made-up measurements.
+
+  python3 scripts/repeat_moved_selftest.py [case ...]     every case but weekdays, or the named ones
+  python3 scripts/repeat_moved_selftest.py weekdays       a release landing on each day of a week, on each Android phone, with
+                                                          and without repeats: the hours to its second night (an hour long)
+"""
+import argparse
+import contextlib
+import csv
+import datetime
+import functools
+import glob
+import json
+import os
+import re
+import shutil
+import statistics
+import subprocess
+import sys
+import tempfile
+import types
+from unittest import mock
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "scripts"))
+import changed  # noqa: E402
+import dashboard_job as dj  # noqa: E402
+import dashboard_job_selftest as jobtest  # noqa: E402
+import gap_fill as gf  # noqa: E402
+import gap_fill_selftest as gaptest  # noqa: E402
+import repeat_moved as rm  # noqa: E402
+import switches  # noqa: E402
+
+ok = jobtest.ok
+with open(os.path.join(ROOT, "results", "summary", "device-runs.csv"), encoding="utf-8") as _fh:
+    COLUMNS = next(csv.reader(_fh))
+UTC = datetime.timezone.utc
+
+
+def capture(c, tag=None):
+    """The name run_cell.capture_stem gives a line's records: what this rule reads of it."""
+    return (f"{c.get('base_arm', c['arm'])}_{c['model_id'].replace('/', '_')}_{c['task']}" + (f"__beside{tag}" if tag else "")
+            + ("__warm" if c["opts"].get("regime") == "warm" else ""))
+
+
+def rows_for(c, device, campaign, at, version, decode, prefill, n=3, tag=None, spread=0.002, **more):
+    """The summary rows of one line's runs in one session: `decode` and `prefill` are the medians, `at` (aware) the first run."""
+    out = []
+    for i in range(n):
+        by = 1 + spread * (i - (n - 1) / 2)
+        out.append(dict(dict.fromkeys(COLUMNS, ""), source=f"results/raw/{campaign}/app-path-android/{capture(c, tag)}_{i}.json",
+                        campaign=f"results/raw/{campaign}", platform=c["platform"], device=device, runtime=c.get("base_arm", c["arm"]),
+                        engine_version=version, model_id=c["model_id"], model_file=os.path.basename(c["opts"].get("file", "")),
+                        task=c["task"], context_tokens=c["context_tokens"], cold_run="True", first_ever="False",
+                        timestamp=(at + datetime.timedelta(minutes=2 * i)).astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                        decode_tps=f"{decode * by:.4f}", prefill_tps=f"{prefill * by:.4f}", **more))
+    return out
+
+
+# ---------------------------------------------------------------- what is due
+
+OLD = "android litert-lm m/a short-chat backend=cpu file=a.litertlm"
+NEW = OLD + " engine-build=v9.1.0 beside=v9.1.0"
+
+
+class Desk:
+    """One phone with one weekly list in a tree of its own."""
+
+    def __init__(self, tmp, name, *lines, device="SM-S942Q"):
+        self.root = os.path.join(tmp, name)
+        os.makedirs(os.path.join(self.root, "matrices"))
+        self.write("matrices/week.cells", *(lines or (OLD, NEW)))
+        self.write("matrices/anchors.cells", "android litert-lm m/other short-chat anchor=1 runs=3 backend=gpu file=k.litertlm", "android llama.cpp m/anchor short-chat anchor=1 runs=3 file=k.gguf",
+                   "mac mlx-lm m/anchor short-chat anchor=1")
+        self.dev = {"platform": "android", "display": "P", "identifier": device, "serial": "P", "release_by": "08:00",
+                    "extra_cells": [{"cells": "matrices/week.cells", "tag": "w"}]}
+        self.schedule = {"anchors": "matrices/anchors.cells", "cells": "matrices/week.cells", "devices": {"p": self.dev},
+                         "slots": [{"at": "02:00", "device": "auto", "only": "p"}]}
+        self.pin("v9.1.0")
+        self.night, self.rows, self.admitted = datetime.datetime(2099, 1, 6, 2), [], {}
+        dj.register_devices(self.schedule)
+
+    def pin(self, version):
+        os.makedirs(os.path.join(self.root, "android"), exist_ok=True)
+        self.write("android/engine-pins.json", json.dumps({"android_pins": {"litert-lm": version}}))
+
+    def write(self, path, *lines):
+        with open(os.path.join(self.root, path), "w", encoding="utf-8") as fh:
+            fh.write("\n".join(lines) + "\n")
+
+    def cell(self, i=0):
+        return [c for c in rm.load_cells(os.path.join(self.root, "matrices/week.cells"))][i]
+
+    def pair(self, day, decode=1.0, prefill=1.0, n=3, hour=0, admitted=True, tag="v9.1.0", spread=0.002):
+        """One night that measured the pinned line and the release beside it, whose speeds are these shares of the pinned one's."""
+        c, at = self.cell(), (self.night + datetime.timedelta(days=day, hours=hour)).astimezone()
+        camp = f"{at:%F}-dashboard-v1-p-w{len(self.rows)}-android"
+        self.rows += rows_for(c, self.dev["identifier"], camp, at, "v9.0.0", 100, 500, spread=spread)
+        self.rows += rows_for(c, self.dev["identifier"], camp, at + datetime.timedelta(minutes=1), tag, 100 * decode, 500 * prefill,
+                              n=n, tag=tag, spread=spread)
+        self.records([r for r in self.rows if r["campaign"].endswith(camp)])
+        self.admitted[f"results/raw/{camp}"] = admitted
+
+    def alone(self, day, version, decode=1.0, prefill=1.0, **more):
+        """One night of the pinned line, on this version."""
+        at = (self.night + datetime.timedelta(days=day)).astimezone()
+        camp = f"{at:%F}-dashboard-v1-p-w{len(self.rows)}-android"
+        got = rows_for(self.cell(), self.dev["identifier"], camp, at, version, 100 * decode, 500 * prefill, **more)
+        self.rows += got
+        self.records(got)
+        return got
+
+    def records(self, rows, system=("16", "2099-01-01"), **more):
+        """The files the rows come from, on this system of the phone (Android's version, its security patch; None: a record without a patch)."""
+        for r in rows:
+            os.makedirs(os.path.join(self.root, os.path.dirname(r["source"])), exist_ok=True)
+            device = {"systemVersion": system[0], **({"securityPatch": system[1]} if system[1] else {})}
+            self.write(r["source"], json.dumps({"device": device, **more}))
+
+    def due(self, day=1, hour=0, **more):
+        with mock.patch.object(dj, "ROOT", self.root):
+            return rm.due(dj, self.schedule, "p", self.dev, self.night + datetime.timedelta(days=day, hours=hour), self.rows, self.admitted, **more)
+
+
+def due_cases(tmp):
+    print("--- what is due")
+    n = iter(range(1000))
+
+    def desk(*lines, **k):
+        return Desk(tmp, f"due-{next(n)}", *lines, **k)
+
+    def nights(*shares, day=None, **k):
+        d = desk(**{a: k.pop(a) for a in ("device",) if a in k})
+        for i, s in enumerate(shares):
+            d.pair(i, *s, **k)
+        return d.due(len(shares) if day is None else day)
+    got = {what: [(x.nights, x.why) for x in nights(*s)] for what, s in {
+        "loss": [(0.96, 1.0)], "rise": [(1.04, 1.0)], "prefill": [(1.0, 0.9)], "small": [(0.975, 1.02)], "none": []}.items()}
+    ok(got == {"loss": [(1, "decode -4.0 %")], "rise": [(1, "decode +4.0 %")], "prefill": [(1, "prefill -10.0 %")], "small": [], "none": []},
+       f"one night: 3 % and more in either direction is measured again, less is not ({got})")
+    ordinary = rm.changed.place_limit
+    with mock.patch.object(rm.changed, "place_limit", lambda *w: 120 if w[0] == "Example" and w[-1] == "prefill" else ordinary(*w)):
+        uncertain = nights((1.0, 1.01), device="Example")
+    got = [uncertain, nights((0.9, 1.0), n=2), nights((1.0, 1.0), n=2), nights((1.0, 1.0), n=0)]
+    ok([[x.why for x in g] for g in got] == [["prefill +1.0 %, one night cannot judge it"], ["decode -10.0 % on fewer than 3 counted runs"], [], []],
+       f"a place that one night cannot judge is measured again whatever it showed, too few runs only when they moved ({[[x.why for x in g] for g in got]})")
+    got = [[(x.nights, x.why) for x in f(desk())] for f in (
+        lambda d: [d.pair(0, 0.9, n=2), d.pair(1, 0.9)] and d.due(2), lambda d: [d.pair(0, 0.9, n=2), d.pair(1, 1.0)] and d.due(2),
+        lambda d: [d.pair(0, 0.9, n=2), d.pair(1, 0.9, n=2)] and d.due(2), lambda d: [d.pair(0, 0.9, n=2), d.pair(1, 0.9), d.pair(2, 1.0)] and d.due(3))]
+    ok(got == [[(2, "decode -10.0 %")], [], [], []],
+       f"a night with too few counted runs says nothing: the next one is the first that does; three nights are the most ({got})")
+    d = desk()
+    d.pair(0, 0.9)
+    d.pair(0, 0.9, hour=9)
+    ok(not d.due(0, 11) and [x.nights for x in d.due(1)] == [1], "two sessions of one night are one night, and that night does not repeat itself")
+    ok(not nights((0.9, 1.0), (0.93, 1.0)) and not nights((0.96, 1.0), (0.97, 1.0), spread=0.2),
+       "two nights that say the same are enough, also when both say nothing")
+    got = [[(x.nights, x.why) for x in nights(*s)] for s in ([(0.9, 1.0), (1.0, 1.0)], [(0.9, 1.0), (1.1, 1.0)], [(1.0, 1.0), (0.9, 1.0)],
+                                                              [(0.9, 1.0), (1.0, 1.0), (0.9, 1.0)])]
+    ok(got == [[(2, "decode -10.0 % and +0.0 %: the two nights disagree")], [(2, "decode -10.0 % and +10.0 %: the two nights disagree")], [], []],
+       f"a third night only where the two disagree on what the first one asked, never a fourth ({got})")
+    d = desk()
+    d.pair(0, 0.9)
+    d.pair(1, 0.9, admitted=False)
+    ok([x.nights for x in d.due(2)] == [1], "a session that was not admitted is no night")
+    d.write("matrices/week.cells", OLD)
+    ok(not d.due(2), "a line that left the list is not measured again")
+    d.write("matrices/week.cells", OLD, NEW + " exclude-on=p:no-room")
+    ok(not d.due(2), "a line left out on this phone is not measured again")
+
+    d = desk(OLD)
+    for day, version, share in ((-14, "v9.0.0", 2.0), (-7, "v9.0.0", 1.0), (0, "v9.1.0", 0.9)):
+        d.alone(day, version, share)
+    got = d.due(1)
+    ok([(x.nights, x.why, x.old, x.new) for x in got] == [(1, "decode -10.0 %", None, OLD)],
+       f"a moved pin counts the same way, against the last night of the version before ({[(x.nights, x.why) for x in got]})")
+    d.pin("v9.2.0")
+    ok(not d.due(1), "a pin that has moved on since is not measured as the version before it")
+
+    # llama.cpp has two Android files of one release. A pinned row on the one for Snapdragon chips is stamped <release>-snapdragon, a newer
+    # release beside it with the release alone, and the record's engineBuild names the file that ran
+    line = "android llama.cpp m/a short-chat file=a.gguf"
+    chip, plain = ("b100-snapdragon", "b100-snapdragon", None, 1.0), ("b100", None, None, 1.0)
+    beside, moved = ("b200", "b200-snapdragon", "b200", 0.9), ("b200-snapdragon", "b200-snapdragon", None, 0.9)
+
+    def names(pin, *measured):
+        """What is due after these nights (day, (stamp, engineBuild, release beside, speed)...), and why a moved pin is held against none."""
+        d = desk(line, line + " engine-build=b200 beside=b200") if pin == "b100" else desk(line)
+        d.write("android/engine-pins.json", json.dumps({"android_pins": {"llama.cpp": pin}}))
+        for day, *sides in measured:
+            at = (d.night + datetime.timedelta(days=day)).astimezone()
+            camp = f"{at:%F}-dashboard-v1-p-w-android"
+            d.admitted[f"results/raw/{camp}"] = True
+            for version, build, tag, speed in sides:
+                got = rows_for(d.cell(), d.dev["identifier"], camp, at, version, 100 * speed, 500, tag=tag)
+                d.records(got, conditions={"engineBuild": build} if build else {})
+                d.rows += got
+        with mock.patch.object(dj, "ROOT", d.root):
+            c = d.cell()
+            said = rm.pin_nights(dj, c, rm.sessions_of(dj, d.dev, d.rows, d.admitted)[c["arm"], c["model_id"], c["task"]])[2]
+        return [(x.nights, x.why) for x in d.due(max(m[0] for m in measured) + 1)], said
+    one_night, other_file = [(1, "decode -10.0 %")], "the phone took another of llama.cpp's two Android files with it"
+    got = {"beside": names("b100", (0, chip, beside)), "beside, its whole name": names("b100", (0, chip, (moved[0], moved[1], "b200", 0.9))),
+           "a moved pin": names("b200", (-7, chip), (0, moved)), "beside, then moved": names("b200", (0, chip, beside), (7, moved)),
+           "the same release": names("b100", (-7, plain), (0, chip)), "another file": names("b200", (-7, plain), (0, moved))}
+    ok(got == {"beside": (one_night, ""), "beside, its whole name": (one_night, ""), "a moved pin": (one_night, ""), "beside, then moved": ([], ""),
+               "the same release": ([], ""), "another file": ([], other_file)},
+       f"one release has two names in the records, and only nights on the same kind of file are held against each other ({got})")
+    d.pin("v9.1.0")
+    d.alone(7, "v9.1.0", 0.91)
+    ok(not d.due(8), "the weekly run of a moved pin that comes first is its second night")
+    d = desk(OLD)
+    d.pair(-3, 0.9)
+    d.alone(-7, "v9.0.0")
+    d.alone(0, "v9.1.0", 0.9)
+    ok(not d.due(1), "the nights a release ran beside the pin count for the pin that moves to it")
+    for what, was, now in (("task text", {"prompt_version": "1"}, {"prompt_version": "2"}), ("way of measuring", {"harness_stamp": "1"}, {"harness_stamp": "2"})):
+        d = desk(OLD)
+        d.alone(-7, "v9.0.0", **was)
+        d.alone(0, "v9.1.0", 0.8, **now)
+        ok(not d.due(1), f"a moved pin with another {what} is no change of the version")
+    for shas, want in ((("1" * 64, "2" * 64), []), (("1" * 64, "1" * 64), [1])):
+        d = desk(OLD)
+        for sha, got in zip(shas, (d.alone(-7, "v9.0.0"), d.alone(0, "v9.1.0", 0.8))):
+            d.records(got, model={"sha256": sha, "file": "a.litertlm"})
+        ok([x.nights for x in d.due(1)] == want, f"a moved pin with {'another' if not want else 'the same'} model file: {want}")
+    for what, now, want in (("a new version of Android", ("17", "2099-01-01"), "patch 2099-01-01, to 17, 2099-01-01"), ("a new security patch", ("16", "2099-01-05"), "to 16, 2099-01-05"),
+                            ("a record without a patch", ("16", None), "do not name one system"), ("the same system", ("16", "2099-01-01"), "")):
+        d, left = desk(OLD), []
+        d.alone(-7, "v9.0.0")
+        d.records(d.alone(0, "v9.1.0", 0.8), now)
+        got = [[x.nights for x in d.due(1, left=left)]]
+        d.pair(-3, 0.9)
+        got.append([(x.nights, x.why) for x in d.due(1)])
+        ok(got == ([[], [(1, "decode -10.0 %")]] if want else [[1], []]) and len(left) == bool(want) and want in "".join(left),
+           f"a moved pin and {what}: the night after is held against the one before only on one system, the night of both side by side always ({got}; {left})")
+
+    lines = [f"android litert-lm m/{m} short-chat backend=cpu file={m}.litertlm" for m in "abcd"]
+    d = desk(*[ln + x for ln in lines[:3] for x in ("", " engine-build=v9.1.0 beside=v9.1.0")], lines[3])
+    first = d.cell
+    for i, share in ((0, 1.04), (2, 1.2), (4, 0.9)):
+        d.cell = lambda _=0, i=i: first(i)
+        d.pair(0, share)
+    d.cell = lambda _=0: first(6)
+    d.alone(-7, "v9.0.0")
+    d.alone(0, "v9.1.0", 0.5)
+    got = [x.name.split()[0] for x in d.due(1)]
+    ok(got == ["c", "b", "a", "d"], f"first the losses that one night calls, then by size, a moved pin after the pairs ({got})")
+
+
+def list_cases(tmp):
+    print("--- the list of a repeat")
+    d = Desk(tmp, "list", OLD, NEW, "android llama.cpp m/anchor short-chat file=k.gguf",
+             "android llama.cpp m/anchor short-chat file=k.gguf engine-build=b2 beside=b2")
+    d.pair(0, 0.9)
+    with mock.patch.object(dj, "ROOT", d.root):
+        x = d.due(1)[0]
+        _, one = rm.list_text(dj, d.schedule, d.dev, [x])
+        _, two = rm.list_text(dj, d.schedule, d.dev, [x._replace(nights=2)])
+        same = x._replace(old=d_line(d, 2), new=d_line(d, 3))
+        text, three = rm.list_text(dj, d.schedule, d.dev, [same, x._replace(catalog="models/x.json")])
+    ok(one[1:] == [NEW, OLD] and two[1:] == [OLD, NEW] and one[0].startswith("android llama.cpp m/anchor"),
+       f"the lines stand in the other order than the night before, byte for byte, after the anchor row ({one[1:]})")
+    ok(len(three) == 4 and three[0] == same.old and "mac" not in text, f"a line of the anchor's own cell takes its place, no cell stands twice ({three})")
+    path = os.path.join(tmp, "repeat-2099-01-07-p.cells")
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(text)
+    native = "native-benchmark-1024x256"
+
+    def pair(runtime, model, task, more="", backend="cpu"):
+        old = f"android {runtime} m/{model} {task} backend={backend}{more} file={model}.x"
+        return x._replace(old=old, new=f"{old} engine-build=v9.1.0 beside=v9.1.0", catalog=None, nights=0)
+    many = [pair("litert-lm", "a", "short-chat"), pair("litert-lm", "a", native), pair("litert-lm", "a", "native-benchmark-4096x256"), pair("litert-lm", "b", native, " runs=4"),
+            pair("litert-lm", "c", native, " regime=warm", "gpu"), pair("litert-lm", "c", native, " regime=warm"), pair("llama.cpp", "d", native), x._replace(old=None, new=pair("litert-lm", "e", native).old)]
+    with mock.patch.object(dj, "ROOT", d.root):
+        alone, both = ([ln for ln in rm.list_text(dj, d.schedule, d.dev, chosen)[1][1:] if "runs=" in ln] for chosen in (many[2:], many))
+        with mock.patch.object(dj.phone_runner(), "TWO_PASS", False):
+            before = [ln.split()[3] for ln in rm.list_text(dj, d.schedule, d.dev, many)[1][1:] if ln.endswith("runs=4")]
+    made = [[rm.one_launch_more(line) for line in (many[n].old, many[n].new)] for n in (1, 2, 5)]
+    ok(both == [*made[0], many[3].old, many[3].new, *made[2]] and alone == [*made[1], many[3].old, many[3].new, *made[2]],
+       f"in every list the launch that builds a cache has one in its place, on both sides: the first pair of a file in the engine's own benchmark, a warm one on the CPU too ({both})")
+    ok(before == ["short-chat"] * 2 + [native] * 2, f"and the first text pair, where the runner does not count a second pass and makes none itself ({before})")
+    ok(rm.is_list(path) and not rm.is_list("retake-2099-01-07-p.cells") and rm.is_campaign("results/raw/2099-01-07-dashboard-v1-s26-repeat-android")
+       and rm.is_campaign("2099-01-07-dashboard-v1-s26-repeat-anchor-android") and not rm.is_campaign("2099-01-07-dashboard-v1-s26-t-android"),
+       "a repeat's list and campaign are known by their names")
+
+
+def wanted_cases(tmp):
+    """The pairs of a new version that the phone's week had no place for: first of all, from their first night on."""
+    print("--- wanted pairs of a new version")
+    week = "matrices/week.cells"
+    pinned = "android litert-lm m/{} short-chat backend=cpu file={}.litertlm"
+    beside = pinned + " engine-build=v9.1.0 beside=v9.1.0"
+    d, there, said = Desk(tmp, "wanted"), [], []
+
+    def road(rows):
+        """The module that keeps the file, with these pairs of the phone in it (an exception: a file that cannot be read)."""
+        def wanted(top, phone, day):
+            there.append((top, phone, day))
+            if isinstance(rows, Exception):
+                raise rows
+            return [m if isinstance(m, dict) else {"phone": phone, "release": "v9.1.0", "until": "2099-01-20", "cells": week, "pinned": pinned.format(m, m),
+                                                   "beside": beside.format(m, m), "why": "no time"} for m in rows]
+        return mock.patch.dict(sys.modules, {"release_road": types.SimpleNamespace(wanted=wanted)})
+
+    def ran(m, day, decode, n=3):
+        """One night of the pair of model m/<m>, whose new version has this share of the pinned one's decode."""
+        at = (d.night + datetime.timedelta(days=day)).astimezone()
+        path = os.path.join(d.root, "pair.cells")
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(pinned.format(m, m) + "\n")
+        c, camp = rm.load_cells(path)[0], f"{at:%F}-dashboard-v1-p-repeat-android"
+        d.rows += rows_for(c, d.dev["identifier"], camp, at, "v9.0.0", 100, 500, spread=0.002)
+        d.rows += rows_for(c, d.dev["identifier"], camp, at + datetime.timedelta(minutes=1), "v9.1.0", 100 * decode, 500, n=n, tag="v9.1.0", spread=0.002)
+        d.admitted[f"results/raw/{camp}"] = True
+
+    def due(day, rows, **k):
+        with road(rows), mock.patch.object(dj, "ROOT", d.root), mock.patch.object(dj, "log", said.append):
+            return rm.due(dj, d.schedule, "p", d.dev, d.night + datetime.timedelta(days=day), d.rows, d.admitted, **k)
+
+    def enough(day, m):
+        with mock.patch.object(dj, "ROOT", d.root):
+            return rm.enough(dj, d.schedule, "p", d.dev, pinned.format(m, m), beside.format(m, m), d.night + datetime.timedelta(days=day), d.rows, d.admitted)
+
+    def short(dues):
+        return [(x.new.split()[2], x.nights, x.why, x.wanted) for x in dues]
+    d.pair(0, 0.8)
+    got = short(due(1, ["y", "z"]))
+    ok(got == [("m/y", 0, "no night yet", True), ("m/z", 0, "no night yet", True), ("m/a", 1, "decode -20.0 %", False)],
+       f"a wanted pair goes before every repeat, the first wanted first ({got})")
+    ok(there[-1] == (d.root, "p", datetime.date(2099, 1, 7)) and not enough(1, "y"), f"the file is asked for the phone and the day; a pair without a night has not enough ({there[-1]})")
+    text, lines = "", []
+    with mock.patch.object(dj, "ROOT", d.root):
+        text, lines = rm.list_text(dj, d.schedule, d.dev, due(1, ["y"])[:1])
+    ok(lines[1:] == [pinned.format("y", "y"), beside.format("y", "y")] and "# night 1 of" in text, f"its first night has the pinned line first, as a weekly list ({lines[1:]})")
+    ran("y", 1, 0.9)
+    ran("z", 1, 1.0)
+    got = short(due(2, ["y", "z"]))
+    ok(got == [("m/a", 1, "decode -20.0 %", False), ("m/y", 1, "decode -10.0 %", True)] and [enough(2, m) for m in "yz"] == [False, True],
+       f"after a night that counts the rule for repeats holds: what moved stands among them by its size, what did not has enough ({got})")
+    ran("y", 2, 0.9)
+    ok("m/y" not in [x[0] for x in short(due(3, ["y"]))] and enough(3, "y") and not enough(1, "y"), "two nights that say the same are enough; nights after the time asked about are not seen")
+    for day in (1, 2):
+        ran("x", day, 1.0, n=2)
+    got = [short(due(3, ["x"]))[0], enough(3, "x")]
+    ran("x", 3, 1.0, n=2)
+    got += [[x[0] for x in short(due(4, ["x"]))], enough(4, "x")]
+    ok(got == [("m/x", 2, "no night of it counts yet", True), False, ["m/a"], True], f"nights with too few counted runs are not enough, but the third is the last ({got})")
+    ran("w", 1, 0.9)
+    for day in (2, 3):
+        ran("w", day, 0.9, n=2)
+    ok([enough(day, "w") for day in (2, 3)] == [False, True], "one night that moved and two with too few counted runs: no fourth night, so it has enough")
+    tried = [dict(x._asdict(), tries=[{"nights": x.nights, "ok": False}] * rm.TRIES) for x in due(1, ["v"])]
+    got = list(rm.open_ones({"rows": {x["id"]: x for x in tried}}, due(1, ["v"]))[1].values())
+    ok(len(got) == 2 and "no more are made" in got[0] and "left to the weekly run" in got[1], f"a wanted pair that gave no number is not left to a weekly run that never has it ({got})")
+    before = len(said)
+    got = [short(due(1, rows)) for rows in (["a"], [], OSError("gone"), ValueError("line 3"))]
+    ok(got[0] == got[1] == got[2] == got[3] == [("m/a", 1, "decode -20.0 %", False)] and len(said) == before + 2 and "line 3" in said[-1],
+       f"a pair that a weekly list has by now is that list's row; without a readable file the rest stands, and the log says so ({got}; {said[before:]})")
+    before, bad = len(said), []
+    got = short(due(1, ["v", {"cells": week, "pinned": "android litert-lm", "beside": "no such row"}, {"cells": week}, "u"], bad=bad))
+    ok([x[0] for x in got] == ["m/v", "m/u", "m/a"] and len(bad) == 2 and "wanted pair 2 (no such row) cannot be read" in bad[0] and "wanted pair 3" in bad[1]
+       and len(said) == before + 2, f"a pair that cannot be read costs no other one and is named ({got}; {bad})")
+    with mock.patch.dict(sys.modules, {"release_road": None}), mock.patch.object(dj, "ROOT", d.root), mock.patch.object(dj, "log", said.append):
+        got = short(rm.due(dj, d.schedule, "p", d.dev, d.night + datetime.timedelta(days=1), d.rows, d.admitted, bad=bad))
+    ok([x[0] for x in got] == ["m/a"] and len(bad) == 2 and len(said) == before + 2, f"a checkout without the list has no wanted pairs, and says nothing of it ({got}; {said[before + 2:]})")
+    before = len(there)
+    with road(["y"]), mock.patch.object(dj, "ROOT", d.root):
+        rm._OWED.clear()
+        with mock.patch.object(rm, "minutes_on", lambda dj: 60), mock.patch.object(dj, "load_rows", lambda: d.rows), mock.patch.object(dj, "load_admission", lambda: d.admitted):
+            got = rm.owed(dj, d.schedule, "p", dict(d.dev, first_when_due=True), (d.night + datetime.timedelta(days=0, hours=12)).date(), [])
+    ok(got == {week: {"v9.1.0"}} and len(there) == before, f"a wanted pair is in no weekly list: it does not move the week's order ({got})")
+
+
+def order_cases(tmp):
+    """The week's order (dashboard_job.release_first) with a list that owes a second night: first in the next week, with the switch
+    on and on a phone with `first_when_due` only, and the night that settles it counts among the week's nights for such lists."""
+    print("--- a list that owes a second night in the order of a week")
+    d, week, more = Desk(tmp, "owed"), "matrices/week.cells", "matrices/more.cells"
+    d.write(more, "android litert-lm m/z short-chat backend=cpu file=z.litertlm")
+    d.dev.update(extra_cells=[{"cells": more, "tag": "m"}, {"cells": week, "tag": "w"}], first_when_due=True)
+    switch = os.path.join(d.root, "switch.json")
+    asked = []
+
+    def first(day, minutes=60, fresh=True):
+        """What goes first in the night `day` nights after the first measurement, every session of the list having had records of the release."""
+        with open(switch, "w", encoding="utf-8") as fh:
+            json.dump({"repeat_minutes": minutes}, fh)
+        if fresh:
+            rm._OWED.clear()
+        now = (d.night + datetime.timedelta(days=day)).astimezone()
+        ended = {}
+        for r in d.rows:
+            ended[r["campaign"]] = max(ended.get(r["campaign"], changed.moment(r["timestamp"])), changed.moment(r["timestamp"]))
+        load = lambda path=None: asked.append(1) or [dict(r) for r in d.rows]  # noqa: E731
+        with mock.patch.multiple(dj, ROOT=d.root, LOG_DIR=d.root, SWITCH=switch, load_rows=load, load_admission=lambda: dict(d.admitted)), \
+                mock.patch.object(dj, "long_lists", lambda *a: {}):
+            return dj.release_first(d.schedule, d.dev, [more, week], sorted(((t, c) for c, t in ended.items()), reverse=True), {c: week for c in ended},
+                                    {c: {"releases": ["v9.1.0"]} for c in ended}, dj.week_start(now), now)
+    d.pair(0, 0.9)
+    got = [first(0), first(7), first(7, minutes=0)]
+    d.pair(7, 0.9)
+    got += [first(7), first(8)]
+    ok(got == [[], [week], [], [week], []],
+       f"a list with a change on one night goes first until its second night, and never with the switch off ({got})")
+    d.dev["first_when_due"] = False
+    before, got = len(asked), first(7)
+    ok(got == [] and len(asked) == before, f"a phone without `first_when_due` keeps its week's order, and nothing is read for it ({got})")
+    d.dev["first_when_due"] = True
+    with open(dj.SCHEDULE, encoding="utf-8") as fh:
+        got = {k: v.get("first_when_due") for k, v in json.load(fh)["devices"].items() if v["platform"] == "android"}
+    ok(got == {"s26": True, "pixel8a": False, "pixel11pro": True}, f"a list that is due comes first on the Galaxy S26 and the Pixel 11 Pro, not on the Pixel 8a ({got})")
+    before = len(asked)
+    first(9), first(9, fresh=False), first(9, fresh=False)
+    ok(len(asked) - before <= 3, f"the summary is read once a night of the week, however often the order is asked ({len(asked) - before})")
+    with mock.patch.object(rm, "due", side_effect=RuntimeError("boom")):
+        broken = first(7)
+    ok(broken == [], f"a fault in what is due leaves the week's order as it is without repeats ({broken})")
+    monday = dj.week_start((d.night + datetime.timedelta(days=7)).astimezone())
+    ran = [(monday + datetime.timedelta(days=i, hours=27), f"c{i}") for i in range(3)]
+    with mock.patch.object(rm, "owed", lambda *a: {week: {"v9.1.0"}}), mock.patch.object(dj, "ROOT", d.root):
+        got = [dj.release_first(d.schedule, d.dev, [more, week], ran[n - 1::-1], {c: week for _, c in ran}, {c: {"releases": ["v9.1.0"]} for _, c in ran},
+                                monday, monday + datetime.timedelta(days=3, hours=26)) for n in (2, 3)]
+    ok(got == [[week], []], f"the nights that a list went first for what is due count among the week's {dj.RELEASE_NIGHTS} while another list waits ({got})")
+    before = len(asked)
+    first(9, minutes=0)
+    ok(len(asked) == before, "with the switch off the order reads nothing")
+    ok(dj.owes_release(d.schedule, "p", d.dev, week, ["v9.1.0"], None, due=["v9.1.0"]) == {"v9.1.0"}, "what is due counts though the list has numbers of that release")
+
+
+def d_line(d, i):
+    with open(os.path.join(d.root, "matrices/week.cells"), encoding="utf-8") as fh:
+        return fh.read().split("\n")[i]
+
+
+def room_cases(tmp):
+    """A repeat makes no room for itself on the phone, and a run of the week may take the room of its copies."""
+    print("--- the room on the phone")
+    nb, now = jobtest.NightBench(tmp, dj, "repeat-room"), datetime.datetime(2099, 1, 7, 7, 30)
+    x = nb.cells("y", ("m/y1", 1.0))
+    mine = os.path.join(nb.base, "repeat-2099-01-07-nb.cells")
+    shutil.copy(x, mine)
+    nb.stage(nb.anchors, nb.a, nb.b)
+    nb.phone.put("other.litertlm", nb.blob("other", 5.0))      # a copy no run of the week uses
+    nb.phone.gb = 14.9      # 0.5 GB free, too little for the list
+    args = argparse.Namespace(cells=mine, skip_tonight=set(), part_entry=None, week_left=None, rerun_files={}, repeat={}, one_part=True)
+    with nb.on(now):
+        phone = dj.PhoneNow(nb.dev)
+        got = {kind: dj.part_state(nb.schedule, "nb", nb.dev, args, {}, dj.Part(mine, 0.0, "repeat", kind), phone=phone, now=now)
+               for kind in (dj.REPEAT, dj.WHOLE)}
+    ok(got[dj.REPEAT].word == dj.NO_SPACE and not got[dj.REPEAT].drops and got[dj.WHOLE].drops,
+       f"nothing on the phone goes for a repeat ({got[dj.REPEAT].word}; any other run would drop {got[dj.WHOLE].drops})")
+    with nb.on(now), dj.repeat_moved.state(dj, "nb") as mine_:
+        mine_["brought"] = ["m_a1_a1.litertlm"]     # a repeat's; the open run `a` lists the same file
+    with nb.on(now):
+        said = {}
+        for name, f, kind in (("b", nb.b, dj.HALF), ("a", nb.a, dj.HALF), ("repeat", mine, dj.REPEAT)):
+            nb.phone.gb = sum(f[0] for f in nb.phone.files.values()) / 1024 / 1e6 + 0.5
+            said[name] = dj.part_state(nb.schedule, "nb", nb.dev, args, {}, dj.Part(f, 0.0, name, kind), phone=dj.PhoneNow(nb.dev), now=now).drops
+        nb.stage(nb.x)      # a run that the week has done: its copy would do too
+        nb.phone.gb = sum(f[0] for f in nb.phone.files.values()) / 1024 / 1e6 + 0.5
+        send = dj.evening_next(nb.schedule, "nb", nb.dev, [(dj.Part(nb.b, 0.0, "b", dj.HALF), 0.0)], ([nb.x], [nb.a, nb.b]), dj.NightBuilds(True, now),
+                               dj.PhoneNow(nb.dev), now, now + datetime.timedelta(hours=5), now=now)[0]
+        dj.repeat_moved.claimed(dj, "nb", {"m_a1_a1.litertlm"})
+        after = dj.repeat_moved.brought(dj, "nb")
+    ok(said["b"][:1] == ["m_a1_a1.litertlm"] and "m_a1_a1.litertlm" not in said["a"] and said["repeat"] == ["m_a1_a1.litertlm"]
+       and send and send.drops == ["m_a1_a1.litertlm"] and not after,
+       f"what a repeat brought goes first for any other run, though an open run lists the file, never for the run that needs it; a run of the "
+       f"week that needs it owns it ({said}; evening {send and send.drops}; {after})")
+    with nb.on(now):
+        week = ([], [nb.a, nb.b])       # both runs are open, neither expected tonight
+        got = {}
+        for kind in (dj.REPEAT, dj.EXTRA):
+            send, words, *_ = dj.evening_next(nb.schedule, "nb", nb.dev, [(dj.Part(mine, 0.0, "repeat", kind), 0.0)], week, dj.NightBuilds(True, now),
+                                              dj.PhoneNow(nb.dev), now, now + datetime.timedelta(hours=5), now=now)
+            got[kind] = send and (send.copy is not None, send.drops)
+    ok(got[dj.REPEAT] is None and got[dj.EXTRA], f"the evening takes no copy an open run of the week needs for a repeat's files ({got})")
+    with nb.on(now):
+        dj.save_sent_ahead("nb", {"night": dj.night_of(now), "key": "nb", "sent": [{"cells": mine, "bases": ["m_y1_y1.litertlm"]}], "short": []})
+        kept = [dj.kept_models(nb.schedule, "nb", nb.dev, args, dj.Part(f, 0.0, "x", kind), (), now)
+                for f, kind in ((nb.b, dj.HALF), (mine, dj.REPEAT))]
+        ahead = dj.sent_ahead("nb", now)
+    ok(ahead and "m_y1_y1.litertlm" not in kept[0] and "m_y1_y1.litertlm" in kept[1], f"a run of the week may take the room of a repeat's copies ({ahead})")
+
+
+    part = lambda f, kind: dj.Part(f, 0.0, "x", kind)  # noqa: E731
+    runs = [(part(nb.a, dj.HALF), 10 * 3600.0), (part(nb.b, dj.HALF), 600.0), (part(mine, dj.REPEAT), 1800.0)]
+    with nb.on(now):
+        plan = [p.cells for p in dj.night_plan(runs, nb.dev, now.replace(hour=2, minute=0))]
+        in_all = dj.night_seconds([(part(nb.a, dj.HALF), 3000.0, 2000.0), (part(nb.b, dj.HALF), 700.0, 600.0), (part(mine, dj.REPEAT), 1800.0, 900.0)],
+                                  [part(nb.a, dj.HALF), part(nb.b, dj.HALF), part(mine, dj.REPEAT)])
+    ok(plan == [nb.b, mine], f"a run too long for the night leaves its hours to the next one and to the repeat ({plan})")
+    ok(in_all == 3000 + 600 + 1800, f"the week's runs of a night share one anchor phase, a repeat has its own ({in_all})")
+
+    # every file is there, and two runs lack room: each has a turn that only makes room. b fits in no case, so what a repeat left of its model may go
+    nb = jobtest.NightBench(tmp, dj, "repeat-two-rooms")
+    nb.stage(nb.anchors, nb.a, nb.b, nb.x)
+    left = {"old.litertlm": 5.0, "m_b1_b1.litertlm_x_mldrift_weight_cache.bin": 2.0}
+    for name, gb in left.items():
+        nb.phone.put(name, nb.blob(name, gb))
+    nb.phone.gb = sum(f[0] for f in nb.phone.files.values()) / 1024 / 1e6 + 4
+    now, needs = now.replace(hour=20, minute=31), {nb.a: 5.0, nb.b: 50.0, nb.x: 5.0}
+    with nb.on(now), dj.repeat_moved.state(dj, "nb") as mine_:
+        mine_["brought"] = sorted(left)
+    code, sent, _ = nb.evening(now, plan=[dj.Part(nb.a, 0.0, "a", dj.HALF), dj.Part(nb.b, 0.0, "b", dj.HALF), dj.Part(nb.x, 0.0, "x", dj.EXTRA)],
+                               part_takes=lambda schedule, dev, p, *a, **k: (0.0, needs[p.cells], "made up"))
+    there = {nb.phone.name(x) for x in nb.phone.files}
+    ok(code == 0 and not sent and not there & set(left) and "now: a, x" in nb.said.getvalue(),
+       f"the evening makes room for one run after another, where both have their files ({code}; {sorted(there & set(left))} left)")
+
+
+def whole_pair_cases(tmp):
+    """A pair of two versions is measured with both its lines or not at all: without the new one its night would tell nothing."""
+    print("--- no pair without its new line")
+    nb, now = jobtest.NightBench(tmp, dj, "repeat-whole"), datetime.datetime(2099, 1, 7, 7, 30)
+    x, build = nb.cells("y", ("m/y1", 1.0)), "litert-lm/v9.1.0"
+    mine = os.path.join(nb.base, "repeat-2099-01-07-nb.cells")
+    with open(x, encoding="utf-8") as fh:
+        rows = [ln.rstrip("\n") for ln in fh if ln.strip() and not ln.startswith("#")]
+    with open(mine, "w", encoding="utf-8") as fh:
+        fh.write("".join(f"{ln}\n{ln} engine-build=v9.1.0 beside=v9.1.0\n" for ln in rows))
+    nb.stage(nb.anchors, x)
+    args = dict(cells=mine, skip_tonight=set(), part_entry=None, week_left=None, rerun_files={}, repeat={}, one_part=True)
+    there, spent = {"side_build_missing": {}, "beside_missing": {}}, {"litert-lm/v9.0.9": {"over": 1900}}
+
+    def ask(kind=dj.REPEAT, info=there, **more):
+        st = dj.part_state(nb.schedule, "nb", nb.dev, argparse.Namespace(**args, **more), info, dj.Part(mine, 0.0, "x", kind), phone=dj.PhoneNow(nb.dev), now=now)
+        return st.word, st.why, st.no_room
+    with nb.on(now):
+        used = sum(f[0] for f in nb.phone.files.values()) / 1024 / 1e6
+        nb.phone.gb = 200.0
+        got = {"well": ask(), "spent": ask(beside_used=spent), "sick": ask(beside_out={build: {"cause": "crashed", "exit": "139", "since": "2099-01-05"}}),
+               "gone": ask(info=dict(there, beside_missing={mine: {build: ""}})), "week's": ask(kind=dj.WHOLE, beside_used=spent)}
+        room = []
+        for gb in range(2, 60):         # free space at which the pinned line alone has room for its cache
+            nb.phone.gb = used + gb / 10
+            room.append([ask(kind)[0] == dj.RUNS and not ask(kind)[2] for kind in (dj.EXTRA, dj.REPEAT)] + [ask(dj.EXTRA)[0] == dj.RUNS, ask()[0] == dj.RUNS])
+        # the same in the evening: neither the build nor the room for its caches is left out of such a list
+        said = {}
+        for name, kind in (("pairs", dj.REPEAT), ("first", dj.FIRST), ("week's", dj.EXTRA)):
+            nb.phone.gb, builds = 200.0, dj.NightBuilds(True, now, {build: {}})
+            send, words, plan, _ = dj.evening_next(nb.schedule, "nb", nb.dev, [(dj.Part(mine, 0.0, "x", kind), 0.0)], None, builds, dj.PhoneNow(nb.dev),
+                                                   now.replace(hour=2), now.replace(hour=5), now=now.replace(hour=1))
+            said[name] = ("left out for what it did before" in words.get("x", ""), bool(plan))
+    ok(got["well"][0] == got["week's"][0] == dj.RUNS and all(got[n][0] == dj.NO_BUILD for n in ("spent", "sick", "gone")),
+       f"whole: a list of pairs does not start without a line beside, one of the week does ({got})")
+    ok("beside v9.1.0: the 30 minutes a night has" in got["spent"][1] and "since 2099-01-05" in got["sick"][1] and "not on the phone" in got["gone"][1], "whole: the reason names the version")
+    bare = [r for r in room if r[2] and not r[0]]
+    ok(bare and not any(r[3] for r in bare) and all(r[1] == r[3] for r in room) and any(r[3] for r in room),
+       f"whole: nor does it where only the caches of the new line have no room ({len(bare)} of {len(room)} sizes)")
+    ok(said == {"pairs": (True, False), "first": (True, False), "week's": (False, True)}, f"whole: the evening sends nothing for it then ({said})")
+
+    # by night: no try is lost, the pairs wait and the ledger says why
+    tree = jobtest.released_tree(tmp, "whole-released")[0]
+    free, phone = PHONES["pixel11pro"]
+    night = SUNDAY + datetime.timedelta(days=3, hours=2)
+
+    def bench(name):
+        w = RepeatWeek(tmp, "whole-" + name, "pixel11pro", free, phone, tree, change=few_moved)
+        at = SUNDAY + datetime.timedelta(days=2, hours=2)
+        for i, (f, tag) in enumerate(w.tags.items()):
+            w.done[dj.campaign_rel(f"2099-01-06-dashboard-v1-pixel11pro-{tag}", "android")] = (f, at + datetime.timedelta(minutes=i))
+            with w.week_on(at):
+                w.held(f)
+        w.measure(next(f for f, tag in w.tags.items() if tag == "t"), "2099-01-06-dashboard-v1-pixel11pro-t-android", at)
+        return w
+
+    def rows_of(w):
+        with w.week_on(night), rm.state(dj, "pixel11pro", write=False) as mine:
+            return list(mine["rows"].values())
+    w = bench("spent")
+    with mock.patch.object(dj, "beside_used", lambda key, now=None: spent):
+        w.a_night(night)
+    line, kept = w.said_of()[-1]["reason"], rows_of(w)
+    ok(not w.repeats and "nothing run" in line and "the 30 minutes a night has for newer releases were used up" in line
+       and kept and all(e["waits"] == ["2099-01-07"] and not e["tries"] for e in kept), f"whole: used up before the sitting: none is made, and the line says why ({line[:240]}; {kept[:1]})")
+    got = {}
+    for name in ("fault", "way"):
+        w = bench("half-" + name)
+        why = "" if name == "fault" else "the 30 minutes a night has for newer releases were used up"
+        with mock.patch.object(rm, "sit", lambda dj_, schedule, key, dev, args, chosen, *a, why=why: (
+                dj.EXIT_ABORTED, "records for only 1 of 2 rows", "x", True, True, False, {d.id: why for d in chosen} if why else {})):
+            for day in range(rm.TRIES):
+                w.a_night(night + datetime.timedelta(days=day))
+        got[name] = " | ".join(r["reason"] for r in w.said_of()), [len(e["tries"]) for e in rows_of(w) if e["tries"]], [len(e["waits"]) for e in rows_of(w)]
+    ok(f"ended {rm.TRIES} times without a number" in got["fault"][0] and got["fault"][1] and "without a number" not in got["way"][0] and not got["way"][1]
+       and "stopped without a fault of theirs and wait: the 30 minutes" in got["way"][0] and max(got["way"][2]) == rm.TRIES,
+       f"whole: used up in the middle of it: that is no try of the pair ({got})")
+    d = Desk(tmp, "whole-way")
+    d.pair(0, 0.8)
+    dues = d.due()
+    left = "CELL_LEFT_OUT litert-lm-cpu m/a short-chat beside=v9.1.0 cause={} launches=1 build=v9.1.0"
+    with mock.patch.object(dj, "read_session_json", lambda path: {"skipped": [left.format(path), left.format(path).replace("m/a", "m/b")]}):
+        got = [rm.gave_way(dj, [cause], dues) for cause in ("budget-spent", "no-room", "crashed")]
+    ok([len(x) for x in got] == [1, 1, 0] and list(got[0]) == [dues[0].id], f"whole: what the new version did itself is a try ({got})")
+
+
+# ---------------------------------------------------------------- nights and weeks
+
+class RepeatWeek(jobtest.WeekBench):
+    """WeekBench whose runs leave measurements: three counted runs a line, `change(cell, night)` the newer release's share of the
+    pinned one's speeds (decode, prefill). `switch`: repeat_minutes. The clock is the week's; a repeat takes what the job reckons
+    for it, times `slow`. pins: {runtime: the version its pinned line runs}."""
+
+    def __init__(self, tmp, name, key, free, there, tree=ROOT, switch=60, change=None, slow=1.0):
+        self.rows, self.repeats, self.lines_of, self.change, self.slow = [], [], {}, change or (lambda c, n: (0.9, 1.0)), slow
+        with open(os.path.join(ROOT, "android", "engine-pins.json"), encoding="utf-8") as fh:
+            self.pins = json.load(fh)["android_pins"]
+        self.lost, self.built, self.over_firing, self.envs = False, set(), [], []
+        self.switch = os.path.join(tmp, f"switch-{name}.json")
+        with open(self.switch, "w", encoding="utf-8") as fh:
+            json.dump({"repeat_minutes": switch}, fh)
+        super().__init__(tmp, dj, key, name, free, there, tree)
+        self.expected = []
+
+    def week_on(self, now, **patches):
+        stack = super().week_on(now, **{"SWITCH": self.switch, "LOG_DIR": self.base, **patches})
+        bare, rows = dj.load_rows(), self.rows
+        stack.enter_context(mock.patch.object(dj, "load_rows", lambda path=None: [
+            dict(dict.fromkeys(COLUMNS, ""), **r) for r in bare] + [dict(r) for r in rows]))
+        # the measurements have no files here: a phone whose system stays the same (due_cases has the others)
+        stack.enter_context(mock.patch.object(rm, "system_of", lambda dj, rows: ("16", "2099-01-01")))
+        return stack
+
+    def run(self, cells, platform, camp, env, timeout_s, dry, ddp=None, watch=None, hold=None):
+        mine, begin = rm.is_list(cells), self.clock.now()
+        if mine:
+            stages = dj.hold_eta.plan_stages([("matrix", cells, "repeat")], self.dev, self.key, self.lengths)
+            s = dj.hold_eta.Sitting(stages, self.lengths)
+            need = (s.start_length(stages[0]) + rm.longer_rests(dj, os.path.join(self.base, cells))) * self.slow
+            self.need[cells] = min(need, timeout_s)
+        rc = super().run(cells, platform, camp, env, timeout_s, dry, ddp, watch, hold)
+        name = re.sub(r"\d{4}-\d\d-\d\d", f"{begin:%F}", dj.campaign_rel(camp, platform), count=1)
+        if mine:
+            # WeekBench took it for a retake; a run that is stopped by its limit has no numbers
+            self.took.pop("retake")
+            cut = need > timeout_s
+            open_ = rm.week_open(dj, self.schedule, self.key, self.dev, begin)
+            if open_ and f"{begin:%H:%M}" < "05:30" < f"{self.clock.now():%H:%M}":
+                self.over_firing.append(f"{begin:%a %H:%M}")
+            self.repeats.append((begin, self.clock.now(), env.get("GATE_RETRY"), cut,
+                                 [p.path for p in dj.part_copies(cells, self.dev) if p.path not in self.phone.files]))
+            rc = 124 if cut else rc
+        if cells != self.schedule["anchors"] and rc == 0 and not (mine and self.lost):
+            self.measure(cells, os.path.basename(name), begin)
+        return rc
+
+    def measure(self, cells, camp, begin):
+        path = os.path.join(self.base, cells)
+        night = begin.date()
+        for c in rm.load_cells(path):
+            if c["platform"] != "android" or c["exclude"] or self.key in c["exclude_on"]:
+                continue
+            tag = c["opts"].get("beside")
+            decode, prefill = self.change(c, night) if tag else (1.0, 1.0)
+            got = rows_for(c, self.dev["identifier"], camp, begin.astimezone(), tag or self.pins.get(c["runtime"], "v1"),
+                           100 * decode, 500 * prefill, tag=tag)
+            if tag and c["runtime"] == "litert-lm" and rm.slot(c) not in self.built:
+                self.built.add(rm.slot(c))
+                got[0]["first_ever"] = "True"       # its first run builds the engine's cache and does not count
+            self.rows += got
+
+    def land(self, tree, day):
+        """The lists of `tree` from now on, their new lines dated `day`: what a push to main brings the checkout before its next firing."""
+        link, lists = os.path.join(self.base, "matrices"), os.path.join(self.base, "matrices-landed")
+        shutil.rmtree(lists, ignore_errors=True)
+        shutil.copytree(os.path.join(tree, "matrices"), lists)
+        for path in glob.glob(os.path.join(lists, "*.cells")):
+            with open(path, encoding="utf-8") as fh:
+                text = fh.read()
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write(text.replace("2099-01-04", f"{day:%F}"))       # the day of jobtest.released_tree
+        os.remove(link)
+        os.symlink(lists, link)
+        self.known.clear()      # what the lists before said (told_once)
+
+    def seven(self, sunday, days, land=None, tree=None):
+        """`days` evenings and nights from the evening of `sunday`; before the evening of day `land` the lists of `tree` come."""
+        self.last, self.expected = {}, []
+        for n in range(days):
+            day = sunday + datetime.timedelta(days=n)
+            if n == land:
+                self.land(tree, day)
+            self.an_evening(day.replace(hour=20, minute=30))
+            for at in ((2, 0), (5, 30)):
+                now = day + datetime.timedelta(days=1, hours=at[0], minutes=at[1])
+                if n == 0 and at == (2, 0) or self.clock.at < now:
+                    self.a_night(now)
+
+    def nights_of(self):
+        """{(arm, model, task, context, file): the starts of the nights that measured a release beside the pin}."""
+        out = {}
+        for r in self.rows:
+            if "__beside" in r["source"]:
+                out.setdefault((r["runtime"], r["model_id"], r["task"], r["context_tokens"], r["model_file"]), {}).setdefault(
+                    r["campaign"], changed.moment(r["timestamp"]))
+        firsts = {}
+        for cell, starts in out.items():
+            starts = sorted(starts.values())
+            firsts[cell] = list(dict(zip(reversed(changed.nights(starts)), reversed(starts))).values())[::-1]
+        return firsts
+
+    def said_of(self, what="repeat"):
+        return [r for r in self.ledger if r["device"].startswith(what)]
+
+
+PHONES = {"s26": (86.2, ("t",)), "pixel8a": (42.0, ("t",)), "pixel11pro": (230.0, ("t",))}
+SUNDAY = datetime.datetime(2099, 1, 4)
+
+
+def weekly(w):
+    """When each run of the week was made, by its tag."""
+    return {tag: [(a, b) for a, b, _ in runs] for tag, runs in w.took.items() if tag != "retake"}
+
+
+def hours(w, landed, night):
+    """The hours from `landed` to the night `night` (1: the second) of every pair that has one, sorted."""
+    return sorted((n[night].astimezone().replace(tzinfo=None) - landed).total_seconds() / 3600
+                  for n in w.nights_of().values() if len(n) > night)
+
+
+PRUNE = dj.android_prune        # the simulated phone has one that does nothing
+
+
+def wanted_night_cases(tmp):
+    """Evenings and nights of a phone whose week is done, with a wanted pair: it comes before what moved, until a night of it counts."""
+    print("--- the nights of a wanted pair")
+    tree, _ = jobtest.released_tree(tmp, "wanted-released")
+    free, there = PHONES["pixel11pro"]
+    asked, pairs = [], []
+
+    def wanted(top, phone, day):
+        asked.append(phone)
+        return pairs
+    first = SUNDAY + datetime.timedelta(days=3, hours=2)
+    # Leave room for the wanted pair at the simulated launch lengths, including the anchor.
+    for switch in (120, 0):
+        w = RepeatWeek(tmp, f"wanted-{switch}", "pixel11pro", free, there, tree, change=few_moved, switch=switch)
+        with w.week_on(first):
+            lines = rm.lines_of(dj, w.schedule, w.dev)
+        beside = [(c, line) for _, _, c, line in lines if c["opts"].get("beside")]
+        have, builds = {rm.slot(c) for c, _ in beside}, {c["base_arm"]: c["opts"]["engine-build"] for c, _ in beside}
+        path, c, pinned = next((path, c, line) for path, _, c, line in lines if c["arm"] in builds and rm.slot(c) not in have and not c["anchor"]
+                               and c["task"] == "short-chat")
+        pairs[:] = [{"cells": path, "pinned": pinned, "beside": f"{pinned} engine-build={builds[c['arm']]} beside=v99.0.0"}]
+        at = SUNDAY + datetime.timedelta(days=2, hours=2)
+        for i, (f, tag) in enumerate(w.tags.items()):
+            w.done[dj.campaign_rel(f"2099-01-06-dashboard-v1-pixel11pro-{tag}", "android")] = (f, at + datetime.timedelta(minutes=i))
+        w.measure(next(f for f, tag in w.tags.items() if tag == "t"), "2099-01-06-dashboard-v1-pixel11pro-t-android", at)
+        lists = []
+        with mock.patch.dict(sys.modules, {"release_road": types.SimpleNamespace(wanted=wanted)}):
+            asked.clear()
+            with w.week_on(first):      # the model file of a pair that no list of the week names
+                other = [{"cells": path, **{k: re.sub(r"file=\S+", "file=other.litertlm", pairs[0][k]) for k in ("pinned", "beside")}}]
+                kept = []
+                with mock.patch.dict(sys.modules, {"release_road": types.SimpleNamespace(wanted=lambda *a: other)}), \
+                        mock.patch.object(dj, "_android_prune_files", lambda serial, keep, dry, hold=None: kept.append(any("other" in name for name in keep))):
+                    PRUNE("X", w.dev, True, schedule=w.schedule)
+                    with rm.state(dj, "pixel11pro") as mine:
+                        mine["rows"].update({d.id: {"waits": [], "told": "", "tries": [], "long": switch} for d in rm.due(dj, w.schedule, "pixel11pro", w.dev, first) if d.wanted})
+                    PRUNE("X", w.dev, True, schedule=w.schedule)
+                    with rm.state(dj, "pixel11pro") as mine:
+                        mine["rows"].clear()
+                ok(kept == [bool(switch), False], f"wanted: the cleanup leaves the model of a pair that is still wanted on the phone, not of one that fits into no night, nor with the switch off ({kept})")
+            asked.clear()
+            for n in range(4):
+                night = first + datetime.timedelta(days=n)
+                w.an_evening(night - datetime.timedelta(hours=5, minutes=30))
+                w.a_night(night)
+                made = os.path.join(w.base, "logs", "dashboard-job", f"repeat-{night:%F}-pixel11pro.cells")
+                made = made if os.path.exists(made) else next(iter(glob.glob(os.path.join(w.base, "**", f"repeat-{night:%F}-pixel11pro.cells"), recursive=True)), "")
+                lists.append([ln.rstrip("\n") for ln in open(made, encoding="utf-8") if not ln.startswith("#")] if made else [])
+            if not switch:
+                ok(not any(lists) and not asked, "wanted: with the switch off nothing runs and the file is not read")
+                continue
+            said = [r["reason"] for r in w.said_of()]
+            at_ = [[ln in (pinned, pairs[0]["beside"]) for ln in some].index(True) if pinned in some else None for some in lists]
+            # its first night has too few counted runs, so it takes two more for two that count, as every row does (judge)
+            ok(at_ == [1, 1, 1, None] and [some[1:3] for some in lists[:2]] == [[pinned, pairs[0]["beside"]], [pairs[0]["beside"], pinned]],
+               f"wanted: the pair is the first of its nights, the lines in turned order, and has enough after two that count ({at_}; {[len(x) for x in lists]})")
+            ok("(night 1)" in said[0] and "(night 2)" in said[1] and all(not missing for *_, missing in w.repeats), f"wanted: the ledger names its nights, and its files were there ({said[:2]})")
+            with w.week_on(first + datetime.timedelta(days=4)):
+                enough = rm.enough(dj, w.schedule, "pixel11pro", w.dev, pinned, pairs[0]["beside"], first + datetime.timedelta(days=4))
+            ok(enough, "wanted: enough() says so too")
+
+
+def few_moved(c, night):
+    """A release that made two models slower and left the others as they were."""
+    return (0.88, 1.0) if "gemma-4-E2B" in c["model_id"] or "Qwen3-0.6B" in c["model_id"] else (1.002, 0.998)
+
+
+def week_cases(tmp, key, order=False):
+    """Two weeks of phone `key` in which a release lands on a Thursday, with the repeats and without: the week's runs are the same to the
+    minute, and what moved has its second night after days, not after the week. The repeats alone: a phone with `first_when_due`
+    is asked without what is due; with `order` it is asked as it stands, a list that owes a second night goes first in the next week, and in
+    these two weeks no list runs less often."""
+    print(f"--- two weeks of {key} with a release beside the pin, with and without repeats" + (", in the order that they ask for" if order else ""))
+    tree, _ = jobtest.released_tree(tmp, f"repeat-released-{key}-{order}")
+    plain = str(jobtest.pinned_tree(tmp, f"repeat-pinned-{key}-{order}"))
+    free, there = PHONES[key]
+    got = {}
+    for switch in (0, 60):
+        w = RepeatWeek(tmp, f"thu-{key}-{switch}-{order}", key, free, there, plain, switch, few_moved)
+        with contextlib.nullcontext() if order or not w.dev["first_when_due"] else mock.patch.object(rm, "owed", lambda *a: {}):
+            w.seven(SUNDAY, 14, 4, tree)
+        got[switch] = w
+    off, on = got[0], got[60]
+    landed = SUNDAY + datetime.timedelta(days=4, hours=20)
+    a, b = hours(off, landed, 1), hours(on, landed, 1)
+    count = [{tag: len(runs) for tag, runs in weekly(x).items()} for x in (off, on)]
+    less = {tag: (n, count[1].get(tag, 0)) for tag, n in count[0].items() if count[1].get(tag, 0) < n}
+    if order:
+        ok(not less and on.low >= dj.free_floor_gb(on.dev), f"week: {key}: no list runs less often when a list that owes a second night goes first ({less}; "
+           f"moved: { {t: ([f'{a:%d %H:%M}' for a, _ in weekly(off)[t]], [f'{a:%d %H:%M}' for a, _ in r]) for t, r in weekly(on).items() if r != weekly(off).get(t)} })")
+    else:
+        ok(weekly(on) == weekly(off) and on.low >= dj.free_floor_gb(on.dev), f"week: {key}: every weekly run at its minute with repeats and without them")
+    minutes = [round((e - s).total_seconds() / 60) for s, e, *_ in on.repeats]
+    anchor = on.need[on.schedule["anchors"]] / 60
+    ok(on.repeats and not off.repeats and all(f"{e:%H:%M}" <= "08:00" and gate == "0" and not cut and not lacks for _, e, gate, cut, lacks in on.repeats)
+       and not on.over_firing and max(minutes) + anchor <= 60 and len({s.date() for s, *_ in on.repeats}) == len(on.repeats),
+       f"week: {key}: {len(on.repeats)} repeats, one a night, at most 60 minutes with the anchor phase, over by 08:00, their files there "
+       f"({[f'{s:%a %H:%M}' for s, *_ in on.repeats]}, {minutes} min and {anchor:.0f} for the anchors)")
+    ok(b and (not a or b[0] < a[0]) and statistics.median(b) < 24 * 8,
+       f"week: {key}: hours from the landing to a second night: without {[round(x) for x in a]}, with {[round(x) for x in b]}")
+    calm = [n for cell, n in on.nights_of().items() if "gemma-4-E2B" not in cell[1] and "Qwen3-0.6B" not in cell[1]]
+    print(f"  {key}: {len(on.nights_of())} pairs, {len(calm)} without a change; ledger: " + " | ".join(r["reason"][:160] for r in on.said_of()[:3]))
+
+
+def weekdays(tmp):
+    """The table of the report: a release on each day of the week, on each Android phone."""
+    tree, _ = jobtest.released_tree(tmp, "days-released")
+    plain = str(jobtest.pinned_tree(tmp, "days-pinned"))
+    only = os.environ.get("REPEAT_WEEKDAYS", "s26,pixel8a,pixel11pro").split(",")
+    for key in only:
+        free, there = PHONES[key]
+        for land in range(1, 8):
+            landed = SUNDAY + datetime.timedelta(days=land, hours=20)
+            if str(land) not in os.environ.get("REPEAT_DAYS", "1,2,3,4,5,6,7").split(","):
+                continue
+            for switch in [int(x) for x in os.environ.get("REPEAT_MINUTES", "0,45,60").split(",")]:
+                w = RepeatWeek(tmp, f"day-{key}-{land}-{switch}", key, free, there, plain, switch, few_moved)
+                w.seven(SUNDAY, 21, land, tree)
+                seen = w.nights_of()
+                moved = {c: n for c, n in seen.items() if "gemma-4-E2B" in c[1] or "Qwen3-0.6B" in c[1]}
+                one = sorted((n[0].astimezone().replace(tzinfo=None) - landed).total_seconds() / 3600 for n in moved.values())
+                two = sorted((n[1].astimezone().replace(tzinfo=None) - landed).total_seconds() / 3600 for n in moved.values() if len(n) > 1)
+                gap = sorted((n[1] - n[0]).total_seconds() / 3600 for n in moved.values() if len(n) > 1)
+                used = [(e - s).total_seconds() / 60 + w.need[w.schedule["anchors"]] / 60 for s, e, *_ in w.repeats]
+                print("\t".join(["DAY", key, f"{landed:%a}", str(switch), str(len(moved)), str(len(two)),
+                                 *(f"{x[0]:.0f}-{statistics.median(x):.0f}-{x[-1]:.0f}" if x else "-" for x in (one, two, gap)),
+                                 str(len(w.repeats)), f"{sum(used):.0f}",
+                                 json.dumps({t: [f"{a:%m-%d %H:%M}" for a, _ in r] for t, r in weekly(w).items()})]), flush=True)
+                shutil.rmtree(w.base)
+
+
+def night_cases(tmp):
+    """Single nights after a week that is done: what a firing does with what is due."""
+    print("--- single nights")
+    tree, _ = jobtest.released_tree(tmp, "night-released")
+    free, there = PHONES["pixel11pro"]
+
+    def bench(name, done=True, **k):
+        """A phone whose week ran with the release beside in the night of Tuesday, and is asked on Wednesday."""
+        w = RepeatWeek(tmp, name, "pixel11pro", free, there, tree, **{"change": few_moved, **k})
+        at = SUNDAY + datetime.timedelta(days=2, hours=2)
+        for i, (f, tag) in enumerate(w.tags.items()):
+            if done or tag != "b2":
+                w.done[dj.campaign_rel(f"2099-01-06-dashboard-v1-pixel11pro-{tag}", "android")] = (f, at + datetime.timedelta(minutes=i))
+        w.measure(next(f for f, tag in w.tags.items() if tag == "t"), "2099-01-06-dashboard-v1-pixel11pro-t-android", at)
+        for f in w.tags:
+            with w.week_on(at):
+                w.held(f)
+        return w
+    night = SUNDAY + datetime.timedelta(days=3, hours=2)
+
+    def lines(w):
+        return [(r["verdict"], r["reason"]) for r in w.said_of()]
+    w = bench("night-one", switch=45)       # room for one of the two rows that are due
+    w.a_night(night)
+    w.a_night(night.replace(hour=5, minute=30))
+    w.a_night(night + datetime.timedelta(days=1))
+    ok(len(w.repeats) == 2 and w.repeats[0][0].date() != w.repeats[1][0].date() and any("has been made" in t for _, t in lines(w)),
+       f"night: one repeat a night, the second firing of the night makes none ({[f'{s:%a %H:%M}' for s, *_ in w.repeats]}; {lines(w)[:2]})")
+    ok(lines(w)[0][0] == "OK" and all(r["device"] == "repeat-pixel11pro" for r in w.said_of()), "night: its ledger line has a device column of its own")
+    w = bench("night-off", switch=0)
+    w.a_night(night)
+    ok(not w.repeats and not w.said_of(), "night: with the switch off nothing runs and no line is written")
+    w = bench("night-red")
+    w.retake(night - datetime.timedelta(hours=10), "android litert-lm litert-community/gemma-4-E2B-it-litert-lm long-context-1024-gen256 "
+             "backend=cpu file=gemma-4-E2B-it.litertlm context-tokens=2048")
+    order, run = [], w.run
+    w.run = lambda cells, *a, **k: (order.append(os.path.basename(cells).split("-")[0]), run(cells, *a, **k))[1]
+    w.a_night(night)
+    ok([o for o in order if o in ("retake", "repeat")] == ["retake", "repeat"], f"night: a retake goes first ({order})")
+    w = bench("night-open", done=False)
+    w.a_night(night)
+    ok("b2" in w.took and w.repeats and w.took["b2"][0][1] <= w.repeats[0][0], "night: a run of the week that is open goes first")
+    w = bench("night-bad")
+    with mock.patch.object(dj, "week_firing", lambda *a: (dj.EXIT_DEVICE, False)):
+        w.a_night(night)
+    ok(not w.repeats and "did not end well" in lines(w)[0][1], f"night: nothing after a week's part that ended badly ({lines(w)})")
+
+    for what in ("refused", "killed"):
+        w, camps = bench(f"night-{what}"), []
+        run, raw = w.run, os.path.join(w.base, "results", "raw")
+
+        def again(cells, platform, camp, *a, w=w, what=what, camps=camps, run=run, **k):
+            camps.append(dj.campaign_rel(camp, platform))
+            here = os.path.join(w.base, camps[-1])
+            camps[-1] += " again" if os.path.isdir(here) else ""
+            if what == "killed" and len(camps) == 2:
+                os.makedirs(here)
+                raise SystemExit("the job was killed in its run")
+            return run(cells, platform, camp, *a, **k)
+        w.run = again
+        # the folders of the first firing stay for the second one of the night, as on the machine
+        with mock.patch.object(jobtest.shutil, "rmtree", lambda *a, **k: None), mock.patch.object(jobtest.os, "makedirs", functools.partial(os.makedirs, exist_ok=True)):
+            for hour, minute in ((2, 0), (5, 30)):
+                off = {"admit": lambda *a, **k: (False, "the anchor is off", {})} if (what, hour) == ("refused", 2) else {}
+                w.week_on = functools.partial(RepeatWeek.week_on, w, **off)
+                with contextlib.suppress(SystemExit):
+                    w.a_night(night.replace(hour=hour, minute=minute))
+        first = 1 if what == "refused" else 2
+        names = [os.path.basename(c) for c in camps]
+        ok(len(names) == first + 2 and not any("again" in c for c in names) and all(rm.is_campaign(c) for c in names),
+           f"night: a repeat after one of the same night that was {what} has folders of its own, and is no session of the week ({names})")
+
+    # a fault that stays: two tries, then the rows wait for the weekly run, and the line has the cause
+    def lost(*a, **k):
+        raise RuntimeError("a made-up fault")
+    for what, off in (("the anchor is off", {"admit": lambda *a, **k: (False, "the anchor is off", {})}), ("RuntimeError: a made-up fault", {"admit": lost})):
+        w, starts = bench("night-stays-" + what[:3]), []
+        w.week_on = functools.partial(RepeatWeek.week_on, w, **off)
+        attempt = dj.attempt
+        with mock.patch.object(dj, "attempt", lambda *a, **k: starts.append(1) or attempt(*a, **k)):
+            for n in range(4):
+                for hour, minute in ((2, 0), (5, 30)):
+                    w.a_night(night + datetime.timedelta(days=n) + datetime.timedelta(hours=hour - 2, minutes=minute))
+        said = [t for _, t in lines(w)]
+        ok(len(starts) == 2 and all(what in t and t.startswith("started and not measured") for t in said[:2]) and sum("ended 2 times without a number" in t for t in said) == 1
+           and not any("no room on" in t for t in said), f"night: a fault that stays takes the phone twice, is named, and then the rows wait for the weekly run ({len(starts)} starts; {said[:3]})")
+    w, starts = bench("night-ended"), []
+
+    def ended(*a, **k):
+        starts.append(1)
+        raise KeyboardInterrupt
+    with mock.patch.object(dj, "attempt", ended):
+        for n in range(4):
+            with contextlib.suppress(KeyboardInterrupt):
+                w.a_night(night + datetime.timedelta(days=n))
+    ok(len(starts) == 2 and "ended without a number" in lines(w)[-1][1], f"night: a job that is ended in the middle of a repeat counts as a try, though it writes no line ({len(starts)}; {lines(w)[-1:]})")
+    w, starts = bench("night-busy"), []
+
+    def busy(*a, **k):
+        starts.append(1)
+        raise dj.Busy("another job has the phone")
+    with mock.patch.object(dj, "attempt", busy):
+        for n in range(3):
+            w.a_night(night + datetime.timedelta(days=n))
+    ok(len(starts) == 3 and all(t.startswith("nothing run") for _, t in lines(w)), f"night: a phone that was never taken is no try ({len(starts)}; {lines(w)[-1:]})")
+
+    w, said = bench("night-room"), []
+    no_space = lambda *a, **k: dj.PartState(dj.NO_SPACE, "too little room for it", [])  # noqa: E731
+    for n in range(5):
+        with mock.patch.object(dj, "part_state", no_space):
+            w.a_night(night + datetime.timedelta(days=n))
+            w.a_night(night + datetime.timedelta(days=n, hours=3, minutes=30))
+        said.append([r for r in lines(w) if "no room on 3 nights" in r[1]])
+    ok(not w.repeats and [len(s) for s in said] == [0, 0, 1, 1, 1], f"night: no room on three nights is told once, on the third ({[len(s) for s in said]}; {said[-1][:1]})")
+    w = bench("night-long", switch=1)       # no pair is that short
+    for n in range(4):
+        w.a_night(night + datetime.timedelta(days=n))
+    said = [t for _, t in lines(w)]
+    ok(not w.repeats and len(said) == 1 and said[0].count(rm.TOO_LONG) == 2 and "a night's repeat has room for 1: no repeat of them is made, left to the weekly run" in said[0],
+       f"night: a row that is longer than the phone's minutes is named once with both numbers, and no later night speaks of it ({said})")
+    with open(w.switch, "w", encoding="utf-8") as fh:
+        json.dump({"repeat_minutes": 60}, fh)
+    w.a_night(night + datetime.timedelta(days=4))
+    ok(len(w.repeats) == 1, f"night: with more minutes it is measured ({lines(w)[-1:]})")
+    w = bench("night-unread")
+    with mock.patch.dict(sys.modules, {"release_road": types.SimpleNamespace(wanted=lambda *a: [{"beside": "no such row"}])}):
+        for n in range(2):
+            w.a_night(night + datetime.timedelta(days=n))
+            w.a_night(night + datetime.timedelta(days=n, hours=3, minutes=30))
+    said = ["left out: wanted pair 1 (no such row) cannot be read" in t for _, t in lines(w)]
+    ok(w.repeats and said == [True, True], f"night: a wanted pair that cannot be read is in the ledger's line once a night, and the rest is measured ({lines(w)[:1]}; {said})")
+
+    w = bench("night-stop", slow=9.0)
+    for n in range(4):
+        w.a_night(night + datetime.timedelta(days=n))
+    tries = {}
+    with open(os.path.join(w.base, rm.STATE), encoding="utf-8") as fh:
+        for i, e in json.load(fh)["phones"]["pixel11pro"]["rows"].items():
+            tries[i] = len(e["tries"])
+    ok(w.repeats and all(cut and (e - s).total_seconds() / 60 + w.need[w.schedule["anchors"]] / 60 <= 60.1 for s, e, _, cut, _ in w.repeats)
+       and max(tries.values()) == rm.TRIES and sum("ended 2 times without a number" in t for _, t in lines(w)) >= 1,
+       f"night: a repeat that takes too long is stopped after 60 minutes, and a row gets {rm.TRIES} tries ({sorted(tries.values())}; {lines(w)[1]})")
+
+    w = bench("night-held")
+    w.lost = True       # made, but its records are not in the summary: its post is on hold
+    for n in range(3):
+        w.a_night(night + datetime.timedelta(days=n))
+    with open(os.path.join(w.base, rm.STATE), encoding="utf-8") as fh:
+        most = max(len(e["tries"]) for e in json.load(fh)["phones"]["pixel11pro"]["rows"].values())
+    ok(most == 1, f"night: a repeat whose post is held is not made again ({most})")
+
+    w = bench("night-broken")
+    with open(os.path.join(w.base, rm.STATE), "w") as fh:
+        fh.write("{")
+    w.a_night(night)
+    ok(w.repeats and os.path.exists(os.path.join(w.base, rm.STATE + ".unreadable")), "night: an unreadable state file is put aside and costs nothing")
+    w = bench("night-fault")
+    with mock.patch.object(rm, "due", side_effect=RuntimeError("boom")):
+        w.a_night(night)
+    ok(not w.repeats and lines(w)[0][0] == "CONFIG" and "next: python3 scripts/repeat_moved.py plan --device pixel11pro" in lines(w)[0][1],
+       f"night: a fault leaves one line with the next step ({lines(w)})")
+
+
+def three_nights(tmp):
+    """Three nights of the schedule with its 1,024 / 256 lists still to run and a moved pin that has much to repeat."""
+    print("--- the nights of the 1,024 / 256 protocol lists, with repeats waiting")
+    monday = datetime.datetime(2099, 1, 5)
+    for key, free, there, done in (("s26", 79.6, ("t", "a"), ("t", "a", "stress")), ("pixel8a", 24.8, ("t",), ()), ("pixel11pro", 249.8, ("t",), ("t",))):
+        got = {}
+        for switch in (0, 60):
+            w = RepeatWeek(tmp, f"three-{key}-{switch}", key, free, there, ROOT, switch)
+            files = {tag: f for f, tag in w.tags.items()}
+            for n, tag in enumerate(done or ("t",)):
+                at = monday + datetime.timedelta(days=1 if done else -6, hours=2, minutes=n)
+                pins, w.pins = w.pins, dict(w.pins, **{"litert-lm": "v0.0.1"})
+                w.measure(files[tag], f"{at - datetime.timedelta(days=7):%F}-dashboard-v1-{key}-{tag}-android", at - datetime.timedelta(days=7))
+                w.pins = pins
+                first = len(w.rows)
+                w.measure(files[tag], f"{at:%F}-dashboard-v1-{key}-{tag}-android", at)
+                for r in w.rows[first:]:
+                    r["decode_tps"] = f"{float(r['decode_tps']) * 0.9:.4f}"
+                if done:
+                    w.done[dj.campaign_rel(f"2099-01-06-dashboard-v1-{key}-{tag}", "android")] = (files[tag], at + datetime.timedelta(hours=5))
+            w.seven(monday + datetime.timedelta(days=3), 3)
+            got[switch] = w
+        off, on = got[0], got[60]
+        ok(weekly(on) == weekly(off) and len(weekly(on)) >= 2 and on.low >= dj.free_floor_gb(on.dev) and on.said_of()
+           and len({s.date() for s, *_ in on.repeats}) == len(on.repeats),
+           f"three nights: {key}: every list runs at its minute ({ {t: [f'{a:%d %H:%M}' for a, _ in r] for t, r in weekly(on).items()} }; repeats "
+           f"{[f'{s:%d %H:%M}' for s, *_ in on.repeats]})")
+
+
+def rule_cases(tmp):
+    """What a night's repeat may take: its minutes, the time that is left, the next firing's hours, the files the evening sent."""
+    print("--- what a night's repeat may take")
+    tree = jobtest.released_tree(tmp, "rule-released")[0]
+    free, there = PHONES["pixel11pro"]
+    night = SUNDAY + datetime.timedelta(days=3, hours=2)
+
+    def bench(name, **k):
+        w = RepeatWeek(tmp, "rule-" + name, "pixel11pro", free, there, tree, **{"change": few_moved, **k})
+        at = SUNDAY + datetime.timedelta(days=2, hours=2)
+        for i, (f, tag) in enumerate(w.tags.items()):
+            w.done[dj.campaign_rel(f"2099-01-06-dashboard-v1-pixel11pro-{tag}", "android")] = (f, at + datetime.timedelta(minutes=i))
+            with w.week_on(at):
+                w.held(f)
+        w.measure(next(f for f, tag in w.tags.items() if tag == "t"), "2099-01-06-dashboard-v1-pixel11pro-t-android", at)
+        return w
+    w, look = bench("time"), argparse.Namespace(only=None, release_by=None, line=True)
+    with w.week_on(night):
+        dues = rm.due(dj, w.schedule, w.key, w.dev, night)
+        long_, short = (rm.choose(dj, w.schedule, w.key, w.dev, look, dues, left, 60) for left in (5 * 3600, 600))
+        one = rm.choose(dj, w.schedule, w.key, w.dev, look, dues[:1], 5 * 3600, 180)[1]
+        with mock.patch.object(rm, "longer_rests", lambda dj_, path: 777.0):
+            more = rm.choose(dj, w.schedule, w.key, w.dev, look, dues[:1], 5 * 3600, 180)[1]
+    ok(long_[0] and not short[0] and "10 are left" in next(iter(short[2].values()), ""),
+       f"a repeat is chosen for the time that is left ({len(long_[0])} rows with five hours, {len(short[0])} with ten minutes: {next(iter(short[2].values()), '')})")
+    ok(more > one + 700, f"the longer rests between launches count ({one:.0f} s, {more:.0f} s with 777 s of them)")
+    rests = os.path.join(tmp, "rests.cells")
+    got = []
+    for second in (120, 600):
+        with open(rests, "w", encoding="utf-8") as fh:
+            fh.write(f"android llama.cpp m/a short-chat runs=1 cooldown=600 file=a.gguf\nandroid llama.cpp m/b short-chat runs=1 cooldown={second} file=b.gguf\n")
+        got.append(rm.longer_rests(dj, rests))
+    ok(got == [480, 0], f"a row rests as long as the row before it asked for ({got})")
+    got = {}
+    for name, opened in (("done", False), ("open", True)):
+        w = bench("until-" + name)
+        with mock.patch.object(rm, "week_open", lambda *a, o=opened: o), \
+                mock.patch.object(rm, "sit", lambda *a, n=name: got.setdefault(n, a[-1]) and (0, "ok", "", False, False)):
+            w.a_night(night)
+    ok(got == {"done": w.dev["release_by"], "open": "05:28"}, f"while the week lacks a run a repeat ends before the phone's next firing ({got})")
+    w = bench("turned-down")
+    w.done.pop(next(c for c, (f, _) in w.done.items() if w.tags[f] != "t"))    # one list of the week is still to run
+    w.dev["auto_window"] = "03:00-04:00"
+    w.a_night(night)
+    said = [r["reason"] for r in w.said_of()]
+    ok(not w.took and not w.repeats and len(said) == 1 and dj.outside_window(w.dev, night) in said[0] != "", f"a phone outside its hours gets no repeat ({said})")
+    sent, notes = {}, {}
+    for switch in (0, 60):
+        w = bench(f"send-{switch}", switch=switch)
+        for path in [x for x in w.phone.files if "LFM3" in x or "Qwen3" in x]:
+            del w.phone.files[path]
+            w.phone.marks.pop(path, None)
+        with w.week_on(night):
+            anchors = {c.path for c in dj.part_copies(w.schedule["anchors"], w.dev)}
+        before = set(w.phone.files)
+        w.an_evening(night - datetime.timedelta(hours=5, minutes=30))
+        sent[switch] = {w.phone.name(x) for x in set(w.phone.files) - before - anchors}
+        w.a_night(night)
+        with w.week_on(night):
+            notes[switch] = (rm.brought(dj, w.key), {w.phone.name(x) for x in set(w.phone.files) - before - anchors}, len(w.repeats),
+                             [x[2] for x in w.repeats])
+    ok(not sent[0] and sent[60] and notes[60][2] == 1 and sent[60] <= notes[60][0],
+       f"the evening sends the files of the night's repeat, and only with the switch ({sent}; {notes[60][2]} repeat)")
+    new = {n for n in notes[60][1] if "cachebuilt" not in n and "marker" not in n}
+    ok(new <= notes[60][0], f"all that a repeat left on the phone is noted ({sorted(new - notes[60][0])})")
+    ok(notes[60][3] == ["0"], f"the gate's block re-runs are off in a repeat ({notes[60][3]})")
+
+
+def switch_cases(tmp):
+    print("--- the switch and the command")
+    ok(switches.OFF["repeat_minutes"] == 0 and switches.read(os.path.join(ROOT, "ops/autopilot/switch.json")).values["repeat_minutes"] == 0
+       or os.path.exists(os.path.join(ROOT, "ops/autopilot/switch.local.json")), "the switch is off as committed")
+    path = os.path.join(tmp, "switch.json")
+    for value, want in ((60, [60, 70, 60]), (0, [0, 0, 0])):
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump({"repeat_minutes": value}, fh)
+        with mock.patch.object(dj, "SWITCH", path):
+            got = [rm.minutes_on(dj, dev) for dev in ({}, {"repeat_minutes": 70}, None)]
+        ok(got == want, f"a phone's own minutes hold with the switch on, never with it off ({value}: {got})")
+    import night_report
+    at = datetime.datetime(2099, 1, 7, 7)
+    rows = [dict(started=at, ended=at, device="repeat-s26", campaign="", verdict="NOTHING", words="nothing run, 1 due (x): no time", exit="0")]
+    lines, found = night_report.other_programs({"s26": {}}, rows, at + datetime.timedelta(hours=1), at - datetime.timedelta(hours=9))
+    ok(lines == ["repeat-s26: NOTHING, 07:00-07:00: nothing run, 1 due (x): no time"] and not found, f"the morning check shows the line as no fault ({lines})")
+    p = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "repeat_moved.py"), "plan", "--device", "nobody"], capture_output=True, text=True)
+    ok(p.returncode == 2 and "with a firing of its own" in p.stderr, "plan refuses a device without a firing of its own")
+
+
+def full_night_cases(tmp):
+    """The Galaxy S26 in a night with everything in it: a retake, the week's last list, which takes a quarter of an hour more than planned,
+    a wanted pair and the page's open cells. Nothing takes the time of what comes before it, and the phone is free in time."""
+    print("--- a night with everything in it")
+    tree, _ = jobtest.released_tree(tmp, "full-released")
+    free, there = PHONES["s26"]
+
+    class Cells(gaptest.GapWeek):
+        def __init__(self, tmp, job, key, name, free, there, tree=ROOT):
+            super().__init__(tmp, key, name, free, there, (gaptest.ORT, gaptest.ET), not_here=("Qwen3-4B-ONNX",))
+
+    class Full(RepeatWeek, Cells):
+        def run(self, cells, *a, **k):
+            begin, rc = self.clock.now(), super().run(cells, *a, **k)
+            self.made = [*getattr(self, "made", []), ("anchor" if cells == self.schedule["anchors"] else "week" if cells in self.tags else "repeat" if rm.is_list(cells)
+                                                      else "cells" if gf.is_list(cells) else "retake", begin, self.clock.now())]
+            return rc
+
+        def measure(self, cells, camp, begin):
+            if cells in self.tags or rm.is_list(cells):     # the others' records are no session of the week
+                super().measure(cells, camp, begin)
+    night, at = SUNDAY + datetime.timedelta(days=3, hours=2), SUNDAY + datetime.timedelta(days=2, hours=2)
+    for last in ("ort", "b2"):
+        w = Full(tmp, f"full-{last}", "s26", free, there, tree, change=few_moved)
+        w.dev["repeat_minutes"] = 120      # one pair of this list and its anchors, whatever the schedule gives the phone
+        w.land(tree, SUNDAY)
+        for i, (f, tag) in enumerate(w.tags.items()):
+            if tag == last:
+                w.need[f] += 900
+            else:
+                w.done[dj.campaign_rel(f"2099-01-06-dashboard-v1-s26-{tag}", "android")] = (f, at + datetime.timedelta(minutes=i))
+        w.measure(next(f for f, tag in w.tags.items() if tag == "t"), "2099-01-06-dashboard-v1-s26-t-android", at)
+        for f in w.tags:
+            with w.week_on(at):
+                w.held(f)
+        with w.week_on(night):
+            lines = rm.lines_of(dj, w.schedule, w.dev)
+        beside = [c for _, _, c, _ in lines if c["opts"].get("beside")]
+        have, builds = {rm.slot(c) for c in beside}, {c["base_arm"]: c["opts"]["engine-build"] for c in beside}
+        path, c, pinned = next((path, c, line) for path, _, c, line in lines if c["arm"] in builds and rm.slot(c) not in have and not c["anchor"]
+                               and c["task"] == "short-chat" and "engine-build" not in c["opts"])
+        pair = {"cells": path, "pinned": pinned, "beside": f"{pinned} engine-build={builds[c['arm']]} beside=v99.0.0"}
+        w.retake(night - datetime.timedelta(hours=12), pinned)
+        with mock.patch.dict(sys.modules, {"release_road": types.SimpleNamespace(wanted=lambda *a: [pair])}):
+            w.an_evening(night - datetime.timedelta(hours=5, minutes=30))
+            w.a_night(night)
+        made = [m for m in w.made if m[0] != "anchor"]
+        ok([m[0] for m in made] == ["retake", "week", "repeat", "cells"] and all(a[2] <= b[1] for a, b in zip(w.made, w.made[1:]))
+           and made[-1][2] <= night.replace(hour=7, minute=40),
+           f"a full night ({last}): the retake, the week, the wanted pair, then the open cells, over by 07:40 ({[(k, f'{a:%H:%M}-{b:%H:%M}') for k, a, b in made]}; {[r['reason'] for r in w.said_of('')]})")
+
+
+CASES = {"full": full_night_cases, "due": due_cases, "wanted": wanted_cases, "wanted-nights": wanted_night_cases, "order": order_cases, "list": list_cases, "switch": switch_cases, "room": room_cases, "rules": rule_cases, "nights": night_cases, "three": three_nights, "weeks-s26": functools.partial(week_cases, key="s26"),
+         "weeks-pixel8a": functools.partial(week_cases, key="pixel8a"), "order-s26": functools.partial(week_cases, key="s26", order=True),
+         "order-pixel11pro": functools.partial(week_cases, key="pixel11pro", order=True), "weekdays": weekdays}
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("case", nargs="*", choices=[*CASES, []], help="default: every case but weekdays")
+    names = ap.parse_args().case or [c for c in CASES if c != "weekdays"]
+    with tempfile.TemporaryDirectory(prefix="repeat-moved-selftest-") as tmp:
+        for name in names:
+            CASES[name](os.path.realpath(tmp))
+    print(f"{len(jobtest._fails)} failed: {jobtest._fails}" if jobtest._fails else "all passed")
+    return 1 if jobtest._fails else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

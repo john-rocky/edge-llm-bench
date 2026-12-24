@@ -1897,6 +1897,24 @@ beside the pinned rows", "the room on the phone", "the evening before a retake",
 names, or the one of `schedule.json`'s `hold_cli`. They run on macOS and Linux
 and are skipped where neither has the tools.
 
+### What a night gives its minutes to
+
+A phone's own night has one limit for everything in it, its `release_by`. Up to there the
+minutes go, in this order, to
+
+1. a pending retake (§3);
+2. the week's lists, the rows put off or due again first; the lines of a newer version
+   beside the pinned ones are part of these lists;
+3. one sitting of repeats (§20), of at most `repeat_minutes`: the pairs the week has no
+   place for, then what moved. The two share these minutes;
+4. the page's open cells (§21): what is left, in at most four sittings. They have no
+   minutes of their own.
+
+Each begins when the one before it is over, so a short night takes from the end of this
+list: first the open cells, then the repeats, and never a list of the week for one of
+them. The evening before counts in the same order: what the runs before it take is not
+free for the next one, and no file is sent for a run that has no time.
+
 ## 14. What this host does during a phone's sitting (2026-12-23)
 
 This host measures itself at night too, and a heavy step waits until its timing
@@ -2174,6 +2192,9 @@ The iPhone's parts are one group. The Mac's keep the schedule's order, since its
 - A list goes first while it owes the release numbers (`owes_release`): it has a line of that release (`beside=`) that the
   phone runs, and no counted session of it has a record of one. `SESSION.json` names them under `releases`. After that
   the list stands in the week's order again, though its lines stay. Several such lists go in the schedule's order.
+- With `repeat_minutes` on (§20), and on a phone with `first_when_due` in its entry of `ops/dashboard-v1/schedule.json`, a
+  list goes first again while a row of it moved on one night and waits for the next, for a release beside the pin and for a
+  pin that has moved alike.
 - At most three of a week's seven nights go to such lists while another list has had no session for two weeks. The rest of
   them come in their ordinary place, or first again from Monday.
 
@@ -2654,6 +2675,147 @@ not in the night's list of what must stay: a list of the night that needs the ro
 takes it.
 
 `scripts/dashboard_job_selftest.py` pins this section ("the hours by day").
+
+## 20. What moved is measured again on the next night (2026-12-23)
+
+One night's change of a new version stays "one night so far" (`scripts/changed.py`)
+until the weekly run comes round. With `repeat_minutes` in
+`ops/autopilot/switch.local.json` (0 as committed: off) a phone's own firing measures
+it again on the next night that has room. `scripts/repeat_moved.py` holds the rule.
+
+**Which rows.** A row of the phone's weekly lists whose runtime has a newer version
+that was measured
+
+- on one night, and the median of decode or prefill moved by 3 % or more in either
+  direction, or one version alone has doubled or halved there, so that one night
+  cannot judge; or
+- on two nights that do not say the same (over 3 %, the runs apart, in one
+  direction).
+
+A night with fewer than three counted runs on a side can ask for the next night but is
+not one of the two. That is the weekly night of the engine's own benchmark on a new
+LiteRT-LM build: its caches go when a list ends (§18), so the first launch with a model
+file builds them in every list and does not count. A list of repeats gives the file's
+first such pair one launch more on both sides, so that three count. A text task needs
+none (the runner makes another launch itself), nor does a row with `regime=warm` on the
+GPU, whose first pass builds them. On the CPU a warm launch that wrote the cache does not
+count either. No row gets more than three nights of any kind.
+
+A newer version is a line beside the pinned one (`beside=`), measured in the same
+session, or the pinned line itself after its pin moved: then every session since is
+held against the last one of the version before, and the nights it ran beside that
+version count too. Another task text, another way of measuring or another model file
+is no change of the version, and neither is another system of the phone: where Android's
+version or its security patch (`device` in the records) is not the same on both sides,
+the nights are not held against each other, the log and `plan` say so in one line, and
+only a night that ran both versions side by side tells. It does not matter which run
+brings a night: when the weekly run comes first, the row is off the list.
+
+On a phone with `first_when_due` a list with a row that is due owes that version numbers
+again (`owes_release`, §16): it goes first in the next week, within the same three
+nights. The schedule sets `first_when_due` on the Galaxy S26 and Pixel 11 Pro and leaves it off on the Pixel 8a.
+
+**The first night of a new version.** A weekly list that has run this week does not run
+again for a line added since, so a version that comes out on a Wednesday would wait for
+the next week. With `first_night_minutes` in `ops/autopilot/switch.local.json` (0 as
+committed: off) it does not:
+
+- Due is each line beside a pinned one that no night has measured (three counted runs on
+  both sides) and that no list has which still runs in the same night: that list brings
+  its lines itself.
+- Order: the page's tables (`TASK_ORDER` in `scripts/history_page/standings.py`), then the
+  lists. Where there are pairs on more than one processor, the first two are on two.
+- Whose night it is has one answer, the week's order (§16, `release_turn`): the release's
+  own first nights, a list that has waited for two weeks, or the lists of every week when
+  the days left are few. Only in its own does a release get such a sitting. A pair of
+  `logs/releases/WANTED.tsv` that no list has goes in every night that is not a waiting
+  list's. A night of its pairs alone is one of the release's own there too.
+- They get a sitting of their own **before** the week's, of whole pairs, launch by launch
+  in turn, as many as the minutes hold. A phone whose schedule entry has minutes of its own
+  has those: the Galaxy S26, whose nights are full, and the Pixel 8a have 120.
+- The evening chooses the pairs, puts the week's lists behind them and sends the files. A
+  list that no longer fits is made on another night, and nothing is sent for it tonight.
+  The night makes the evening's list. Without an evening it takes the pairs of the lists
+  that have run this week.
+- A retake that waits (§3) keeps its night: it runs behind the first night or at a later
+  firing. In a firing with no later one behind it that night, the first night gives way.
+- Such a night takes hours from the week's lists: on the Galaxy S26 a list can lose its
+  turn in the week of a release. So it is for the runtimes that `first_night_for` in the
+  phone's schedule entry names (without it: for all), and not for a version of which a
+  pair was measured whole by day on this phone: its other pairs come with their lists.
+- A version gets two such nights on a phone (`FIRST_NIGHTS`). The rest comes with its
+  lists. The second night of a pair is its list's, when that still runs this week, and a
+  repeat otherwise: no pair is measured three times in a week for one question.
+- A pair is measured with both its lines or not at all. A list of pairs does not start
+  while the new version's line would be left out of it (§18): its build is sick or not on
+  the phone, its caches have no room, or the 30 minutes that a night has for newer releases
+  are used up. The pair waits, and the ledger line says why. When those minutes run out in
+  the middle of a sitting, that is no try of the pair. The same holds for repeats.
+- A pair that is cut does not count and stays due. The ledger's row `repeat-<phone>` says
+  each time how many of how many: `v9.1.0: first night, 5 of 22 pairs measured; the other
+  17 on the next nights or with their lists`, or `no sitting:` and why.
+
+**Then the pairs that the week has no place for, or that are open.** They stand in
+`logs/releases/WANTED.tsv` and, from other writers, in `WANTED-<name>.tsv` beside it
+(`release_road.wanted`: that file first, then the others by name; a line with `#` says
+nothing), the first wanted first: phone, release, until, cells, pinned, beside, why. Read
+here are phone, until, cells and the two rows, word for word; release and why are for the
+reader. The free hours of a phone's night go to
+
+1. a first night, before the week;
+2. the pairs of this file: those without a night that counts (three counted runs on both
+   sides) in the file's order, then those that wait for another night by the rule above,
+   the largest change first;
+3. what moved in the weekly lists and waits for another night, by the same rule;
+4. the page's open cells, where runs for them are made.
+
+A pair that has no place tonight stays in the file and is asked again every night until
+the day in `until`; after three nights without room the ledger names it once.
+
+`repeat_moved.enough` says when a pair needs no other night; then it leaves the file. A
+pair of the file is in no weekly list: it never moves the week's order, no weekly run
+comes for it, and once a list has it, it is that list's row. While it is wanted, the
+cleanup at the end of a sitting leaves its model file on the phone; a weekly run that
+lacks room takes it all the same. A pair or a file that cannot be read is named once a
+night in the ledger line, and the other pairs and what moved are measured all the same.
+
+**Where it runs.** One sitting a phone and night, stopped `repeat_minutes` after its
+anchor phase began, after the week's part of the firing (`week_firing`). The switch's
+minutes hold for every phone whose entry in `ops/dashboard-v1/schedule.json` has none of
+its own. The default is 120 minutes. Plan for nine tenths of the budget, including the anchor phase.
+
+- never while a weekly run or a retake can still start tonight; while the week lacks
+  a run, it is over before the phone's next firing;
+- no copy on the phone goes for it. The evening step sends its files after the week's.
+  What came with a repeat (its files, the caches it wrote) is noted, and a weekly run
+  that lacks room takes that first, also when another run of the week lists the same
+  file, and also after the switch is off again;
+- both lines of a pair, launch by launch in turn, in the other order than the night
+  before. The gate's block re-runs are off, since they would take the pair apart;
+- the longest list the time holds, in this order: wanted pairs, releases beside the pin, then moved
+  pins; in each, the losses that one night calls first, then by size against what the
+  place moves by itself.
+
+Its campaign ends with `-repeat` (`-repeat-r2` for a second try of the same night), its list is `logs/dashboard-job/repeat-<date>-<phone>.cells`,
+its `SESSION.json` names the rows (`repeat`), and it is no session of the week.
+
+**What it says.** One ledger line a firing in which something was due, with
+`repeat-<phone>` in the device column, so the morning check shows it. A row that found
+no room on three nights is named there once; so is a row whose repeat ended twice
+without a number. Both then wait for the weekly run. A row that takes longer by itself
+than the phone's minutes is named once with both numbers and then left alone, until the
+phone has more minutes. A repeat counts from its start,
+whatever ends it (an anchor that is off, a lost hold, an error, a killed job), and not
+when the phone was busy or not ready. A repeat whose post is held is not
+made again. `python3 scripts/repeat_moved.py plan` shows what is due and changes nothing.
+`logs/dashboard-job/repeats.json` holds only the nights without room, the tries and
+what came to the phone with a repeat; what is due is read from the records every time.
+
+**Off again:** take `repeat_minutes` out of `ops/autopilot/switch.local.json`. Do that
+before a checkout goes back to a commit without this section: there the key is unknown,
+and an unknown key turns every switch off.
+
+`scripts/repeat_moved_selftest.py` pins it on simulated nights and weeks.
 
 ## 21. The page's open cells in the free hours of a night (2026-12-23)
 

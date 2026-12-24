@@ -1092,13 +1092,14 @@ def week_look(book, key, dev, args, at, known, skip=()):
     return largs, dj.payload_plan(schedule, dev, largs, info)
 
 
-def run_seconds(book, key, dev, largs, parts):
-    """[(the anchor phase's seconds, the run's)] of weekly runs. They do not change while one plan is made."""
-    if any((key, p.cells) not in book.took for p in parts):
+def run_seconds(book, key, dev, largs, parts, need="first_need"):
+    """[(the anchor phase's seconds, the run's)] of weekly runs. They do not change while one plan is made. `need`: "pinned_need" for them
+    without the lines of a newer release, as the evening step reckons a night (dashboard_job.night_runs)."""
+    if any((key, p.cells, need) not in book.took for p in parts):
         info = {"window_halves": True} if dev.get("split") else {}
         s = book.dj.planned_sitting(book.schedule, key, dev, largs, info, send=False)
-        book.took.update({(key, p.cells): book.dj.first_need(s, p.cells) for p in parts})
-    return [book.took[key, p.cells] for p in parts]
+        book.took.update({(key, p.cells, need): getattr(book.dj, need)(s, p.cells) for p in parts})
+    return [book.took[key, p.cells, need] for p in parts]
 
 
 def one_after_another(book, needs):
@@ -1253,8 +1254,8 @@ def no_evening(dj, key, began, e, log):
 def evening_runs(dj, schedule, key, dev, args, start, plan, ask, log):
     """The gap sittings expected in the night that begins at `start`, as runs of the job (Part) whose files the evening
     step sends after the week's -> [Part]. `plan`: the runs expected in it, [(Part, seconds)] (dashboard_job.night_runs);
-    the hours of a run of the week that cannot start then (its files not there, no room) are free, a pending retake's are
-    not. `ask(parts)`: evening_next with these runs after the others -> (Send, words).
+    the hours of a run of the week that cannot start then (its files not there, no room) are free, a pending retake's and
+    the repeat's (scripts/repeat_moved.py) are not. `ask(parts)`: evening_next with these runs after the others -> (Send, words).
     Any fault here leaves the evening as it was without gap runs, and one ledger line."""
     began = time.strftime("%F %T")
     try:
@@ -1265,7 +1266,7 @@ def evening_runs(dj, schedule, key, dev, args, start, plan, ask, log):
         cells, deadline = open_runs(book, start.date()), dj.release_deadline(dev, start)
         if not cells or deadline is None:
             return []
-        left = (deadline - start).total_seconds() - sum(seconds for p, seconds in plan if p.kind == dj.RETAKE)
+        left = (deadline - start).total_seconds() - sum(seconds for p, seconds, *_ in plan if p.kind in (dj.RETAKE, dj.REPEAT, dj.FIRST))
         largs, runs = week_look(book, key, dev, args, start, book.known)
         ready, held, phone = [], {}, dj.PhoneNow(dev)
         if phone.free is not None:
@@ -1273,7 +1274,7 @@ def evening_runs(dj, schedule, key, dev, args, start, plan, ask, log):
         if largs is not None:
             info = {"window_halves": True, "side_build_missing": dj.android_side_builds_missing(
                 dev["serial"], [p.cells for p in runs], dev=dev)}
-            tonight = {p.cells for p, _ in plan}
+            tonight = {p.cells for p, *_ in plan}
             ready = [p for p in runs if p.cells in tonight and dj.part_state(
                 schedule, key, dev, largs, info, p, phone=phone, now=start).word == dj.RUNS]
             left -= one_after_another(book, run_seconds(book, key, dev, largs, ready))
@@ -1650,11 +1651,12 @@ def forecast_nights(book, key, args, classes, now, nights, least):
             tonight = [c for c in todo if c.first_day <= start.date() and cell_key(c.row.cells) not in theirs]
             return sittings(book, key, dev, args, tonight, (deadline - begin).total_seconds(), fits)[0] if tonight else []
         # the week's runs left, with their seconds: a device in parts is asked part by part, the others give all at once
-        runs, needs = [], {}
+        runs, needs, bare = [], {}, {}      # bare: without the lines of a newer release
         while True:
             largs, more = week_look(book, key, dev, args, start, known, needs)
             more = [p for p in more if p.cells not in needs]
             needs.update(zip([p.cells for p in more], run_seconds(book, key, dev, largs, more) if more else ()))
+            bare.update(zip([p.cells for p in more], run_seconds(book, key, dev, largs, more, "pinned_need") if more else ()))
             runs += more
             if not more or not dj.device_parts(dev) or dev.get("auto_idle_hours"):
                 break
@@ -1662,7 +1664,7 @@ def forecast_nights(book, key, args, classes, now, nights, least):
         if shelf:
             without, p = set(tight), True
             while p is not None:        # a run without room gives its hours to the next one (dashboard_job.evening_next)
-                expected = dj.night_plan([(p, sum(needs[p.cells]) + hold_eta.GATE_RESERVE_S, needs[p.cells][1] + hold_eta.CAP_WAIT_S
+                expected = dj.night_plan([(p, sum(bare[p.cells]) + hold_eta.GATE_RESERVE_S, bare[p.cells][1] + hold_eta.CAP_WAIT_S
                                            + hold_eta.GATE_RESERVE_S)
                                           for p in runs], dev, t, without)      # as the evening step reckons it
                 p = shelf.short(expected, lean)

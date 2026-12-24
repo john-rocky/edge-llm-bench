@@ -345,7 +345,7 @@ job, the page job and `./bench autopilot`.
 
 ```json
 {"push_bench": false, "push_page": false, "publish": false, "held_rows": false, "ddp_weekly": false, "ddp_max_sessions": 0,
- "beside_auto": false, "export_versions": false}
+ "beside_auto": false, "export_versions": false, "repeat_minutes": 0}
 ```
 
 So a fresh clone measures, checks and commits, and its results stay in that clone.
@@ -371,6 +371,8 @@ lab-unit sitting, its owner writes this, or only the keys wanted:
 | `ddp_max_sessions` | the Device Run sessions one lab-unit sitting may start, by the job or by `./bench autopilot` (its plan's count, before any is billed) | 0: no session starts, and nothing asks the cloud service for a sign-in |
 | `beside_auto` | the release road puts a new release's lines beside the pin onto `main` by itself (`releases/README.md`, "The release road"): `true`, or a list of platforms and phones (`["android:pixel8a"]`); it needs `push_bench` too | each new release waits for a person's `version-trigger approve` |
 | `export_versions` | the release road writes further version comparisons for the page | they are not written |
+| `repeat_minutes` | Allow 120 minutes per night including the anchor for pairs that did not fit in the week and changes that need a second night (docs/dashboard-recurring-job-v1.md §20). A phone’s own `repeat_minutes` in ops/dashboard-v1/schedule.json takes precedence. | 0 disables repeats and their messages |
+| `first_night_minutes` | the minutes the first nights of a new version have on a phone, before the week's lists, to measure its pairs whose list has run this week (docs/dashboard-recurring-job-v1.md §20); 180 is meant; a phone with `first_night_minutes` in its entry of ops/dashboard-v1/schedule.json has those instead (the Galaxy S26 and the Pixel 8a: 120) | 0: a line that came into a list after its run waits for the next week |
 
 **What is on here.** `./bench autopilot --switches` prints each key, its value and the file that set it, and runs
 nothing. `python3 scripts/switches.py --own push_bench,push_page` exits 0 only when the checkout's own file turns

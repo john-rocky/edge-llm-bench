@@ -314,6 +314,29 @@ def beside_cases(nr):
     ok(got == [], f"what the release did itself stands in the sitting's own line ({got})")
 
 
+def held_repeat_cases(nr):
+    """A repeat (scripts/repeat_moved.py) that is not on main is measured again by itself: the sheet says so, and nobody is called. Only a push
+    that was refused is a person's."""
+    calls, said = {}, {}
+    for kind in ("retake", "repeat", "hand"):
+        for post in ("held", "none", "refused"):
+            w = Week(nr, files=2)
+            w.night(0, "r1")
+            cells = w.write(f"logs/dashboard-job/{kind}-2026-03-02-p1.cells", "android litert-lm m/r1 short-chat backend=cpu file=r1.litertlm\n")
+            name = w.session("p1", kind, at(0, "05:40"), at(0, "06:20"), main=False, cells=os.path.relpath(cells, w.root))
+            if post == "held":
+                w.post(at(0, "06:21"), [name], check="s=HOLD", push="", note="post check (rules: prefill-drop): x")
+            if post == "refused":
+                w.post(at(0, "06:21"), [name], push="push failed: rejected")
+            f = w.facts(at(0, "14:00"))
+            calls[kind, post] = bool([x for x in f["findings"] if x.person and x.id.startswith("unposted")])
+            said[kind, post] = [x for part in ("stopped", "next") for x in f[part] if name in x or nr.ANOTHER_NIGHT in x]
+    ok([calls["repeat", x] for x in ("held", "none", "refused")] == [False, False, True] and all(calls["retake", x] for x in ("held", "none", "refused")),
+       f"a repeat that is held or was never posted calls nobody, a refused push does; a retake calls each time ({calls})")
+    ok(all(any(nr.ANOTHER_NIGHT in x for x in said["repeat", p]) and not any("by hand" in x for x in said["repeat", p]) for p in ("held", "none")),
+       f"the sheet says that another night measures it again, and not that it was started by hand ({said['repeat', 'held']}; {said['repeat', 'none']})")
+
+
 def firing_cases(nr):
     w = Week(nr, files=2)
     w.night(0, "r1")
@@ -339,6 +362,12 @@ def firing_cases(nr):
     w.post(at(0, "05:25"), ["2026-03-02-dashboard-v1-mac-t-mac"], ended=stamp(at(0, "05:35")))
     w.night(0, "r2", clock="05:30", hours=2)
     ok(any("05:30: came" in x for x in w.facts(at(0))["should"]), "it came while another device's post ran")
+    w = Week(nr, files=2, slots=("02:00", "05:30"))
+    w.night(0, "r1", hours=3)
+    w.row("repeat-p1", at(0, "05:02"), at(0, "06:10"), words="measured again, 1 row: x (night 2): ok")
+    f = w.facts(at(0))
+    ok(any("05:30: absorbed" in x for x in f["should"]) and any("measured again" in x for x in f["ran"] + f["pages"] + f["stopped"] + f["should"]),
+       "the week's sitting is over and what moved was measured again at 05:30: gone by too, and the sheet shows the repeat's line")
     w = Week(nr, files=2, slots=("02:00", "05:30"))
     n = w.night(0, "r1", hours=3.4, posted=False)
     w.post(at(0, "05:25"), [n], ended=stamp(at(0, "05:50")))

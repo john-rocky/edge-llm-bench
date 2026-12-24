@@ -740,7 +740,7 @@ class GapWeek(jobtest.WeekBench):
 
 def weeks_of(tmp, key, free, weeks, light=(), tight=False):
     """Simulated weeks of a phone with gap runs in, beside the same weeks without them: each run of the week has had as many
-    nights by any day as without them (one may come sooner: a gap run's files are there for it too), and every open cell gets a
+    nights by any day as without them (one may come sooner: a gap run's files are there for it too; on the S26 by any week), and every open cell gets a
     number or a reason. `light`: beginnings of tags taken out of its week. `tight`: hardly any room, so cells may wait
     longer, and which run of the week finds room on which night is not known days before."""
     name, sunday = key + ("-light" if light else f"-{free:g}"), datetime.datetime(2099, 1, 4)
@@ -769,10 +769,13 @@ def weeks_of(tmp, key, free, weeks, light=(), tight=False):
         unnamed[how] = {n.split(": ", 1)[1] for n in w.strays}
     moved = {tag: [[f"{d:%m-%d}" for d in days] for days in (alone, ran["beside"][tag])] for tag, alone in ran["alone"].items()
              if ran["beside"][tag] != alone}
+    # the S26 has no room for the files of its whole week: with a gap run's file there a list can come some nights sooner and
+    # change places with others of its week
+    on = (lambda d: d - datetime.timedelta(days=d.weekday())) if key == "s26" else (lambda d: d)
     late_runs = {tag: moved[tag] for tag, alone in ran["alone"].items() if len(ran["beside"][tag]) < len(alone)
-                 or any(there > night for night, there in zip(alone, ran["beside"][tag]))}
+                 or any(on(there) > on(night) for night, there in zip(alone, ran["beside"][tag]))}
     ok(not late_runs and sum(map(len, ran["alone"].values())) >= 7 * weeks,
-       f"weeks: {name}: none of the week's {sum(map(len, ran['alone'].values()))} runs comes later than without gap runs or is lost "
+       f"weeks: {name}: none of the week's {sum(map(len, ran['alone'].values()))} runs comes {'in a later week' if key == 's26' else 'later'} than without gap runs or is lost "
        f"(later: {late_runs}; other nights: {moved})")
     left = w.reasons(noon + datetime.timedelta(days=7 * weeks))
     for begin, end, cells, rows, lacks, env in w.gap_runs:
@@ -899,7 +902,7 @@ def case_bad_cell(tmp):
     print("--- a cell that fails")
     GapWeek.files = (ORT,)
     w = GapWeek(tmp, "pixel11pro", "gapweek-bad", 232.6, ("t",), (ORT,), bad=("Qwen3-0.6B-ONNX",), not_here=("Qwen3-4B-ONNX",),
-                light=("native", "tracked", "executorch", "a"))      # the first night with hours left has time for two models, for one while a release's lines take hours
+                light=("native", "tracked", "executorch", "a"))      # a week that leaves its nights some hours
     w.week(datetime.datetime(2099, 1, 4))
     w.week(datetime.datetime(2099, 1, 11))
     tries = [(f"{b:%m-%d}", rows) for b, _, _, rows, *_ in w.gap_runs if any("Qwen3-0.6B-ONNX long" in r for r in rows)]
@@ -1188,7 +1191,7 @@ def case_by_day(tmp):
         room(free)
         with n.on(at), mock.patch.object(gf, "Book", lambda *a, **k: book), mock.patch.object(gf, "week_waits", lambda *a: ""), \
                 mock.patch.object(gf, "stays_behind", lambda job: ""), mock.patch.object(dj, "day_windows", lambda *a: by_day), \
-                mock.patch.object(gf, "week_look", lambda *a: (args, [b])), mock.patch.object(gf, "run_seconds", lambda *a: [(60.0, hour)] * len(a[-1])), \
+                mock.patch.object(gf, "week_look", lambda *a: (args, [b])), mock.patch.object(gf, "run_seconds", lambda *a: [(60.0, hour)] * len(a[4])), \
                 mock.patch.object(gf, "gap_args", lambda *a, **k: gargs), \
                 mock.patch.object(gf, "sittings", lambda *a: told.append(a[6]([gap], 0, [one])) or ([], {})):
             gf.fill(dj, n.schedule, "nb", n.dev, args)
@@ -1261,7 +1264,7 @@ def evening(tmp, at):
         book.known = {"rows": [], "session_cells": {}, "session_gate": {}}
         for book.free in ({"nb": 10.5}, {"nb": 99.0}):
             with mock.patch.object(gf, "week_look", lambda *a: (None, runs)), mock.patch.object(gf, "retakes_left", lambda *a: (None, "")), \
-                    mock.patch.object(gf, "run_seconds", lambda *a: [(60.0, hour)] * len(a[-1])), \
+                    mock.patch.object(gf, "run_seconds", lambda *a: [(60.0, hour)] * len(a[4])), \
                     mock.patch.object(gf, "spoken_for", lambda *a, **k: {}):
                 nights, _ = gf.forecast(book, "nb", n.dev, argparse.Namespace(), [], at.replace(day=4, hour=12), nights=1, least=1)
             got.append([tag for tag, *_ in nights[0].week])
@@ -1269,7 +1272,7 @@ def evening(tmp, at):
         gates, runs = [], {0: [dj.Part(y, 0.0, "y", dj.EXTRA), x]}
         with mock.patch.object(gf, "week_look", lambda *a: (gates.append(dict(a[5]["session_gate"])), (None, runs.get(len(gates) - 1, [])))[1]), \
                 mock.patch.object(gf, "retakes_left", lambda *a: (None, "")), mock.patch.object(gf, "spoken_for", lambda *a, **k: {}), \
-                mock.patch.object(gf, "run_seconds", lambda *a: [(60.0, hour)] * len(a[-1])):
+                mock.patch.object(gf, "run_seconds", lambda *a: [(60.0, hour)] * len(a[4])):
             gf.forecast(book, "nb", n.dev, argparse.Namespace(), [], at.replace(day=4, hour=12), nights=2, least=2)
         got = [[g["releases"] for g in gate.values()] for gate in gates]
         ok(got == [[], [["v9.9.9"], []]] and book.known["session_gate"] == {},
@@ -1280,7 +1283,7 @@ def evening(tmp, at):
             gates, book.free = [], {"nb": gb}
             with mock.patch.object(gf, "week_look", lambda *a: (gates.append(dict(a[5]["session_gate"])), (None, some if len(gates) == 1 else []))[1]), \
                     mock.patch.object(gf, "retakes_left", lambda *a: (None, "")), mock.patch.object(gf, "spoken_for", lambda *a, **k: {}), \
-                    mock.patch.object(gf, "run_seconds", lambda *a: [(60.0, hour)] * len(a[-1])):
+                    mock.patch.object(gf, "run_seconds", lambda *a: [(60.0, hour)] * len(a[4])):
                 nights, _ = gf.forecast(book, "nb", n.dev, argparse.Namespace(), [], at.replace(day=4, hour=12), nights=2, least=2)
             got.append(([tag for tag, *_ in nights[0].week], [g["releases"] for g in gates[1].values()]))
         ok(got == [(["x", "y"], [[], []]), (["y", "x"], [["v9.9.9"], []]), (["x"], [[]])],
@@ -1330,7 +1333,7 @@ def evening(tmp, at):
         # z has y's file, so it is there; behind y it would end at 07:56, four minutes before the phone goes back, and the job waits up to five
         z = n.cells("gapagain", ("m/y1", 1.0))
         took = {y: 3 * hour, z: 2 * hour + 55 * 60, n.x: 2 * hour}
-        with mock.patch.object(gf, "week_look", lambda *a: (None, [dj.Part(f, 0.0, os.path.basename(f)[14:-6], dj.EXTRA) for f in took])),                 mock.patch.object(gf, "retakes_left", lambda *a: (None, "")), mock.patch.object(gf, "spoken_for", lambda *a, **k: {}),                 mock.patch.object(gf, "run_seconds", lambda *a: [(60.0, took[p.cells]) for p in a[-1]]):
+        with mock.patch.object(gf, "week_look", lambda *a: (None, [dj.Part(f, 0.0, os.path.basename(f)[14:-6], dj.EXTRA) for f in took])),                 mock.patch.object(gf, "retakes_left", lambda *a: (None, "")), mock.patch.object(gf, "spoken_for", lambda *a, **k: {}),                 mock.patch.object(gf, "run_seconds", lambda *a: [(60.0, took[p.cells]) for p in a[4]]):
             nights, _ = gf.forecast(book, "nb", n.dev, argparse.Namespace(), [], at.replace(day=4, hour=12), nights=1, least=1)
         got = [(tag, f"{end:%H:%M}") for tag, _, _, end in nights[0].week]
         ok([tag for tag, _ in got] == ["gapnew", "x"], f"plan: a run behind another one starts only with the five minutes to spare that the job asks for ({got}, back by {nights[0].deadline:%H:%M})")
@@ -1345,7 +1348,9 @@ def evening(tmp, at):
             mock.patch.object(gf, "week_room", lambda *a: None), \
             mock.patch.object(gf, "sittings", lambda *a: left.append(a[5]) or ([], {})):
         gf.evening(dj, n.schedule, "nb", n.dev, None, start, [(dj.Part("r", 0.0, "retake", dj.RETAKE), hour)], None, lambda words: None)
-    ok(left == [5 * hour], f"evening: a pending retake's hour is not free ({left})")
+        gf.evening(dj, n.schedule, "nb", n.dev, None, start, [(dj.Part("r", 0.0, "retake", dj.RETAKE), hour), (dj.Part("m", 0.0, "repeat", dj.REPEAT), hour / 2)],
+                   None, lambda words: None)
+    ok(left == [5 * hour, 4.5 * hour], f"evening: a pending retake's hour is not free, nor what the night's repeat takes ({left})")
     told = []
     name = next(c.prefix for c in dj.part_copies(gap, n.dev))
     for room in (0.5, 99.0):
@@ -1432,7 +1437,7 @@ def case_changed_week(tmp):
     os.makedirs(home)
     plain, hours = small_week(home), {"t": 4.0, "a": 5.0, "b1": 1.0}
     with machine(os.path.join(home, "page"), [page_cell(plain, key, row)]), mock.patch.object(gf.Shelf, "models", lambda self, f: set()), \
-            mock.patch.object(gf, "run_seconds", lambda book, k, dev, largs, runs: [(600.0, 3600 * hours.get(p.tag, 5.0)) for p in runs]):
+            mock.patch.object(gf, "run_seconds", lambda book, k, dev, largs, runs, need="": [(600.0, 3600 * hours.get(p.tag, 5.0)) for p in runs]):
         book, got = look(plain, os.path.join(home, "page"))
         nights = gf.forecast(book, key, plain["devices"][key], argparse.Namespace(only=None, release_by=None), list(got.values()),
                              datetime.datetime.combine(datetime.date.today(), datetime.time(12)), least=2)[0]
