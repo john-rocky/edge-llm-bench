@@ -53,6 +53,25 @@ QUALITY_EXTRA = ["schema_version", "timestamp", "runtime", "thinking",
                  "model_id", "model_quantization"]
 
 
+@functools.lru_cache(maxsize=1)
+def setting_names():
+    path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "methodology", "engine-settings.tsv")
+    with open(path, encoding="utf-8", newline="") as stream:
+        return {row["setting"] for row in csv.DictReader(stream, delimiter="\t")}
+
+
+def check_engine_settings(record, source):
+    conditions = record.get("conditions")
+    if not isinstance(conditions, dict) or "engineSettings" not in conditions:
+        return
+    named = conditions["engineSettings"]
+    if not isinstance(named, dict):
+        raise ValueError(f"{source}: conditions.engineSettings must be an object")
+    unknown = named.keys() - setting_names()
+    if unknown:
+        raise ValueError(f"{source}: settings missing from methodology/engine-settings.tsv: {', '.join(sorted(unknown))}")
+
+
 def build_quality(out_dir=None):
     target_out = OUT if out_dir is None else out_dir
     os.makedirs(target_out, exist_ok=True)
@@ -63,6 +82,7 @@ def build_quality(out_dir=None):
              + glob.glob(os.path.join(ROOT, "results", "quality", "regression", "*", "*.json")))
     for f in sorted(files):
         d = json.load(open(f))
+        check_engine_settings(d, f)
         if "mode" in d and "results" in d:  # fakequant harness variant
             rows.append({
                 "source": rel(f), "tag": d.get("mode"), "n": d.get("n"),
@@ -689,6 +709,7 @@ def iter_device_records(raw_dirs=None, *, with_source_key=False, exclude_compari
             continue
         if not isinstance(d, dict):  # a file cut short can still be valid JSON
             continue
+        check_engine_settings(d, f)
         rid = d.get("id")
         if rid:
             if rid in seen_ids:
@@ -714,6 +735,7 @@ def iter_device_records(raw_dirs=None, *, with_source_key=False, exclude_compari
         except (ValueError, AttributeError):  # not JSON, not text, or a line that is no object
             continue
         for key, d in records.items():
+            check_engine_settings(d, f"{f}:{key}")
             rid = d.get("id")
             if rid:
                 if rid in seen_ids:
