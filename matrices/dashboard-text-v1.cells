@@ -20,8 +20,8 @@
 # file= / catalog entry carries the recipe descriptor, never a bare "int4"
 # (quant-label-rule). Order light -> heavy, arms interleaved per model block
 # (interleave-arms); Gemma-4 and 4B cells cooldown=300, 60 on the Mac since 2026-12-19. The Qwen3-0.6B
-# non-litert row is each platform's session anchor and doubles as that model's
-# measurement (same pattern as android-first-session.cells).
+# non-litert row is each platform's session anchor. Both Apple platforms measure Qwen3 0.6B
+# in a separate short chat after the anchor so each measured runtime gets four runs.
 # Second task since 2026-10-06: each model block ends with its long-context-1024-gen256 rows (p1024 / d256,
 # context-tokens=2048 on LiteRT-LM and llama.cpp, none on MLX, no Core AI rows) — docs/dashboard-cells-v1.md.
 # ExecuTorch rows on the Mac: our own exports of the dashboard models with ExecuTorch v1.5.1's own
@@ -152,10 +152,9 @@ android llama.cpp unsloth/gemma-4-E4B-it-GGUF long-context-1024-gen256 cooldown=
 # h18p and side-loaded into the app's Documents/CoreAIModels/<folder>/ — a human
 # staging step (docs/dashboard-cells-v1.md "Core AI arm (v2)"). 0.6B is the
 # 27-era re-export (qwen3_0_6b_4bit_gpu: the macOS-26-era bundle staged on
-# 2026-08-26 decodes garbage on the 0.2.0 engine, ModelCatalog note). 1.7B and
-# 4B need an h18p compile of the exports the Mac rows run: the published ios-gpu
-# bundle of 1.7B does not load. On a phone without its folder a cell fails at
-# load and stays in the table as the datum.
+# 2026-08-26 decodes garbage on the 0.2.0 engine, ModelCatalog note). The 1.7B row uses
+# a local h18p compile because the published ios-gpu bundle does not load.
+# The 4B row waits for its missing bundle.
 
 # iOS Qwen3 0.6B LiteRT-LM rows: the GPU rows and the backend=cpu pair run the dynamic INT4 bundle (dynamic_wi4b32_afp32). From
 # 2026-10-19 to 2026-12-01 the GPU rows ran the dynamic INT8 bundle (dynamic_int8,
@@ -164,9 +163,10 @@ android llama.cpp unsloth/gemma-4-E4B-it-GGUF long-context-1024-gen256 cooldown=
 # docs/dashboard-cells-v1.md 'Qwen3 0.6B LiteRT-LM file'.
 # --- Qwen3-0.6B ---
 ios mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3
-ios litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat
-ios litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat backend=cpu
-ios llama.cpp unsloth/Qwen3-0.6B-GGUF/Q4_K_M short-chat
+ios mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat runs=4 context-tokens=2048 context-was=672
+ios litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat context-tokens=2048 context-was=672
+ios litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat backend=cpu context-tokens=2048 context-was=672
+ios llama.cpp unsloth/Qwen3-0.6B-GGUF/Q4_K_M short-chat context-tokens=2048 context-was=672
 ios core-ai core-ai/qwen3-0.6b-4bit-gpu short-chat
 ios mlx-swift mlx-community/Qwen3-0.6B-4bit long-context-1024-gen256
 ios litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 long-context-1024-gen256 context-tokens=2048
@@ -174,35 +174,35 @@ ios litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 long-context-1024
 ios llama.cpp unsloth/Qwen3-0.6B-GGUF/Q4_K_M long-context-1024-gen256 context-tokens=2048
 
 # --- Qwen3.5-0.8B ---
-ios mlx-swift mlx-community/Qwen3.5-0.8B-MLX-4bit short-chat
-ios litert-lm litert-community/Qwen3.5-0.8B/mixed48_h1024 short-chat
-ios llama.cpp bartowski/Qwen_Qwen3.5-0.8B-GGUF/Q4_K_M short-chat
+ios mlx-swift mlx-community/Qwen3.5-0.8B-MLX-4bit short-chat context-tokens=2048 context-was=672
+ios litert-lm litert-community/Qwen3.5-0.8B/mixed48_h1024 short-chat context-tokens=2048 context-was=672
+ios llama.cpp bartowski/Qwen_Qwen3.5-0.8B-GGUF/Q4_K_M short-chat context-tokens=2048 context-was=672
 ios mlx-swift mlx-community/Qwen3.5-0.8B-MLX-4bit long-context-1024-gen256
 ios litert-lm litert-community/Qwen3.5-0.8B/mixed48_h1024 long-context-1024-gen256 context-tokens=2048
 ios llama.cpp bartowski/Qwen_Qwen3.5-0.8B-GGUF/Q4_K_M long-context-1024-gen256 context-tokens=2048
 
 # --- Qwen3-1.7B ---
-ios mlx-swift mlx-community/Qwen3-1.7B-4bit short-chat
-ios litert-lm litert-community/Qwen3-1.7B short-chat
-ios llama.cpp unsloth/Qwen3-1.7B-GGUF/Q4_K_M short-chat
+ios mlx-swift mlx-community/Qwen3-1.7B-4bit short-chat context-tokens=2048 context-was=672
+ios litert-lm litert-community/Qwen3-1.7B short-chat context-tokens=2048 context-was=672
+ios llama.cpp unsloth/Qwen3-1.7B-GGUF/Q4_K_M short-chat context-tokens=2048 context-was=672
 ios core-ai core-ai/qwen3-1.7b-gpu short-chat
 ios mlx-swift mlx-community/Qwen3-1.7B-4bit long-context-1024-gen256
 ios litert-lm litert-community/Qwen3-1.7B long-context-1024-gen256 context-tokens=2048
 ios llama.cpp unsloth/Qwen3-1.7B-GGUF/Q4_K_M long-context-1024-gen256 context-tokens=2048
 
 # --- LFM3-1.7B ---
-ios mlx-swift LiquidAI/LFM3-1.7B-MLX-4bit short-chat
+ios mlx-swift LiquidAI/LFM3-1.7B-MLX-4bit short-chat context-tokens=2048 context-was=672
 ios litert-lm litert-community/LFM3-1.7B-LiteRT/mixed_int4_gpu_ekv2048 short-chat
-ios llama.cpp LiquidAI/LFM3-1.7B-GGUF/Q4_K_M short-chat
+ios llama.cpp LiquidAI/LFM3-1.7B-GGUF/Q4_K_M short-chat context-tokens=2048 context-was=672
 ios mlx-swift LiquidAI/LFM3-1.7B-MLX-4bit long-context-1024-gen256
 ios litert-lm litert-community/LFM3-1.7B-LiteRT/mixed_int4_gpu_ekv2048 long-context-1024-gen256 context-tokens=2048
 ios llama.cpp LiquidAI/LFM3-1.7B-GGUF/Q4_K_M long-context-1024-gen256 context-tokens=2048
 
 # --- Gemma 4 E2B ---
-ios litert-lm litert-community/gemma-4-E2B-it-litert-lm short-chat cooldown=300
-ios mlx-swift mlx-community/gemma-4-e2b-it-qat-OptiQ-4bit short-chat cooldown=300
-ios mlx-swift mlx-community/gemma-4-e2b-it-4bit short-chat cooldown=300
-ios llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M short-chat cooldown=300
+ios litert-lm litert-community/gemma-4-E2B-it-litert-lm short-chat cooldown=300 context-tokens=2048 context-was=672
+ios mlx-swift mlx-community/gemma-4-e2b-it-qat-OptiQ-4bit short-chat cooldown=300 context-tokens=2048 context-was=672
+ios mlx-swift mlx-community/gemma-4-e2b-it-4bit short-chat cooldown=300 context-tokens=2048 context-was=672
+ios llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M short-chat cooldown=300 context-tokens=2048 context-was=672
 ios core-ai core-ai/gemma4-e2b-gpu short-chat cooldown=300 exclude=ple-bundle-needs-engine-patch
 ios litert-lm litert-community/gemma-4-E2B-it-litert-lm long-context-1024-gen256 cooldown=300 context-tokens=2048
 ios mlx-swift mlx-community/gemma-4-e2b-it-qat-OptiQ-4bit long-context-1024-gen256 cooldown=300
@@ -210,23 +210,23 @@ ios mlx-swift mlx-community/gemma-4-e2b-it-4bit long-context-1024-gen256 cooldow
 ios llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M long-context-1024-gen256 cooldown=300 context-tokens=2048
 
 # --- Qwen3-4B ---
-ios mlx-swift mlx-community/Qwen3-4B-4bit short-chat cooldown=300
-ios litert-lm litert-community/Qwen3-4B short-chat cooldown=300
-ios llama.cpp unsloth/Qwen3-4B-GGUF/Q4_K_M short-chat cooldown=300
-ios core-ai core-ai/qwen3-4b-gpu short-chat cooldown=300
+ios mlx-swift mlx-community/Qwen3-4B-4bit short-chat cooldown=300 context-tokens=2048 context-was=672
+ios litert-lm litert-community/Qwen3-4B short-chat cooldown=300 context-tokens=2048 context-was=672
+ios llama.cpp unsloth/Qwen3-4B-GGUF/Q4_K_M short-chat cooldown=300 context-tokens=2048 context-was=672
+ios core-ai core-ai/qwen3-4b-gpu short-chat cooldown=300 exclude=core-ai-bundle-not-on-the-iphone
 ios mlx-swift mlx-community/Qwen3-4B-4bit long-context-1024-gen256 cooldown=300
 ios litert-lm litert-community/Qwen3-4B long-context-1024-gen256 cooldown=300 context-tokens=2048
 ios llama.cpp unsloth/Qwen3-4B-GGUF/Q4_K_M long-context-1024-gen256 cooldown=300 context-tokens=2048
 
 # --- Gemma 4 E4B ---
-ios litert-lm litert-community/gemma-4-E4B-it-litert-lm short-chat cooldown=300
+ios litert-lm litert-community/gemma-4-E4B-it-litert-lm short-chat cooldown=300 context-tokens=2048 context-was=672
 # iPhone 17 Pro, 2026-09-06: the 7.5 GB OptiQ E4B repo downloads, then the app is killed (SIGKILL) while
 # loading the 6.5 GB of text weights — a memory ceiling on this phone, not a download problem. The row
 # stays (failed-runs-stay); the smaller PTQ build (mlx-community/gemma-4-e4b-it-4bit, 5.1 GB) is the row
 # after it since 2026-10-19, named PTQ 4bit: a second row, not a substitution.
 ios mlx-swift mlx-community/gemma-4-e4b-it-qat-OptiQ-4bit short-chat cooldown=300 exclude=app-killed-at-model-load-sigkill
-ios mlx-swift mlx-community/gemma-4-e4b-it-4bit short-chat cooldown=300
-ios llama.cpp unsloth/gemma-4-E4B-it-GGUF/Q4_K_M short-chat cooldown=300
+ios mlx-swift mlx-community/gemma-4-e4b-it-4bit short-chat cooldown=300 context-tokens=2048 context-was=672
+ios llama.cpp unsloth/gemma-4-E4B-it-GGUF/Q4_K_M short-chat cooldown=300 context-tokens=2048 context-was=672
 ios core-ai core-ai/gemma4-e4b-gpu short-chat cooldown=300 exclude=ple-bundle-needs-engine-patch
 ios litert-lm litert-community/gemma-4-E4B-it-litert-lm long-context-1024-gen256 cooldown=300 context-tokens=2048
 ios mlx-swift mlx-community/gemma-4-e4b-it-qat-OptiQ-4bit long-context-1024-gen256 cooldown=300 exclude=app-killed-at-model-load-sigkill
@@ -268,100 +268,118 @@ ios onnxruntime-genai onnx-community/Qwen3-4B-ONNX long-context-1024-gen256 back
 
 # --- Qwen3-0.6B ---
 mac mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3
-mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat
-mac llama.cpp unsloth/Qwen3-0.6B-GGUF/Q4_K_M short-chat
+mac mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat runs=4 context-tokens=2048 context-was=672
+mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat context-tokens=2048 context-was=672
+mac llama.cpp unsloth/Qwen3-0.6B-GGUF/Q4_K_M short-chat context-tokens=2048 context-was=672
 mac core-ai core-ai/qwen3-0.6b-4bit-gpu short-chat
-mac executorch own-export/Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048 short-chat backend=xnnpack local=1 file=Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte recipe=et1.5.1-xnnpack-8da4w-g128-emb8
+mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat backend=cpu context-tokens=2048 turns=qwen3-0.6b-cpu-chat
+mac llama.cpp ggml-org/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_0 short-chat backend=cpu context-tokens=2048 turns=qwen3-0.6b-cpu-chat
+mac onnxruntime-genai onnx-community/Qwen3-0.6B-ONNX short-chat backend=cpu file=onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128 revision=da1453100cf3ff33ef56d17983fc7a8648706db6 context-tokens=2048 turns=qwen3-0.6b-cpu-chat
+mac executorch own-export/Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048 short-chat backend=xnnpack local=1 file=Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte recipe=et1.5.1-xnnpack-8da4w-g128-emb8 turns=qwen3-0.6b-cpu-chat
 mac executorch own-export/Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048 short-chat backend=xnnpack local=1 file=Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte recipe=et1.5.1-xnnpack-8da4w-g128-emb8 beside=v1.6.0
 mac executorch own-export/Qwen3-0.6B-ET1.5.1-mlx-4w-emb8-ctx2048 short-chat backend=mlx local=1 file=Qwen3-0.6B-ET1.5.1-mlx-4w-emb8-ctx2048.pte recipe=et1.5.1-mlx-4w-g128-emb8
 mac executorch own-export/Qwen3-0.6B-ET1.5.1-mlx-4w-emb8-ctx2048 short-chat backend=mlx local=1 file=Qwen3-0.6B-ET1.5.1-mlx-4w-emb8-ctx2048.pte recipe=et1.5.1-mlx-4w-g128-emb8 beside=v1.6.0
-mac mlx-swift mlx-community/Qwen3-0.6B-4bit long-context-1024-gen256
-mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 long-context-1024-gen256 context-tokens=2048
-mac llama.cpp unsloth/Qwen3-0.6B-GGUF/Q4_K_M long-context-1024-gen256 context-tokens=2048
+mac mlx-swift mlx-community/Qwen3-0.6B-4bit long-context-1024-gen256 turns=qwen3-0.6b-1k
+mac litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 long-context-1024-gen256 context-tokens=2048 turns=qwen3-0.6b-1k
+mac llama.cpp unsloth/Qwen3-0.6B-GGUF/Q4_K_M long-context-1024-gen256 context-tokens=2048 turns=qwen3-0.6b-1k
 mac executorch own-export/Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048 long-context-1024-gen256 backend=xnnpack local=1 file=Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte recipe=et1.5.1-xnnpack-8da4w-g128-emb8 context-tokens=2048
 mac executorch own-export/Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048 long-context-1024-gen256 backend=xnnpack local=1 file=Qwen3-0.6B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte recipe=et1.5.1-xnnpack-8da4w-g128-emb8 context-tokens=2048 beside=v1.6.0
 mac executorch own-export/Qwen3-0.6B-ET1.5.1-mlx-4w-emb8-ctx2048 long-context-1024-gen256 backend=mlx local=1 file=Qwen3-0.6B-ET1.5.1-mlx-4w-emb8-ctx2048.pte recipe=et1.5.1-mlx-4w-g128-emb8 context-tokens=2048
 mac executorch own-export/Qwen3-0.6B-ET1.5.1-mlx-4w-emb8-ctx2048 long-context-1024-gen256 backend=mlx local=1 file=Qwen3-0.6B-ET1.5.1-mlx-4w-emb8-ctx2048.pte recipe=et1.5.1-mlx-4w-g128-emb8 context-tokens=2048 beside=v1.6.0
 
 # --- Qwen3.5-0.8B ---
-mac mlx-swift mlx-community/Qwen3.5-0.8B-MLX-4bit short-chat
-mac litert-lm litert-community/Qwen3.5-0.8B/mixed48_h1024 short-chat
-mac llama.cpp bartowski/Qwen_Qwen3.5-0.8B-GGUF/Q4_K_M short-chat
-mac mlx-swift mlx-community/Qwen3.5-0.8B-MLX-4bit long-context-1024-gen256
-mac litert-lm litert-community/Qwen3.5-0.8B/mixed48_h1024 long-context-1024-gen256 context-tokens=2048
-mac llama.cpp bartowski/Qwen_Qwen3.5-0.8B-GGUF/Q4_K_M long-context-1024-gen256 context-tokens=2048
+mac mlx-swift mlx-community/Qwen3.5-0.8B-MLX-4bit short-chat context-tokens=2048 context-was=672
+mac litert-lm litert-community/Qwen3.5-0.8B/mixed48_h1024 short-chat context-tokens=2048 context-was=672
+mac llama.cpp bartowski/Qwen_Qwen3.5-0.8B-GGUF/Q4_K_M short-chat context-tokens=2048 context-was=672
+mac mlx-swift mlx-community/Qwen3.5-0.8B-MLX-4bit long-context-1024-gen256 turns=qwen3.5-0.8b-1k
+mac litert-lm litert-community/Qwen3.5-0.8B/mixed48_h1024 long-context-1024-gen256 context-tokens=2048 turns=qwen3.5-0.8b-1k
+mac llama.cpp bartowski/Qwen_Qwen3.5-0.8B-GGUF/Q4_K_M long-context-1024-gen256 context-tokens=2048 turns=qwen3.5-0.8b-1k
 
 # --- Qwen3-1.7B ---
-mac mlx-swift mlx-community/Qwen3-1.7B-4bit short-chat
-mac litert-lm litert-community/Qwen3-1.7B short-chat
-mac llama.cpp unsloth/Qwen3-1.7B-GGUF/Q4_K_M short-chat
+mac mlx-swift mlx-community/Qwen3-1.7B-4bit short-chat context-tokens=2048 context-was=672
+mac litert-lm litert-community/Qwen3-1.7B short-chat context-tokens=2048 context-was=672
+mac llama.cpp unsloth/Qwen3-1.7B-GGUF/Q4_K_M short-chat context-tokens=2048 context-was=672
 mac core-ai core-ai/qwen3-1.7b-gpu short-chat
-mac executorch own-export/Qwen3-1.7B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048 short-chat backend=xnnpack local=1 file=Qwen3-1.7B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte recipe=et1.5.1-xnnpack-8da4w-g128-emb8
+mac litert-lm litert-community/Qwen3-1.7B short-chat backend=cpu context-tokens=2048 turns=qwen3-1.7b-cpu-chat
+mac litert-lm litert-community/Qwen3-1.7B/int8 short-chat backend=cpu context-tokens=2048 turns=qwen3-1.7b-cpu-chat
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf short-chat backend=cpu context-tokens=2048 turns=qwen3-1.7b-cpu-chat
+mac onnxruntime-genai onnx-community/Qwen3-1.7B-ONNX short-chat backend=cpu file=onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128 revision=cc6a06a21d614e9b8e92a6adfab1074d4e7d2438 context-tokens=2048 turns=qwen3-1.7b-cpu-chat
+mac executorch own-export/Qwen3-1.7B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048 short-chat backend=xnnpack local=1 file=Qwen3-1.7B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte recipe=et1.5.1-xnnpack-8da4w-g128-emb8 turns=qwen3-1.7b-cpu-chat
 mac executorch own-export/Qwen3-1.7B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048 short-chat backend=xnnpack local=1 file=Qwen3-1.7B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte recipe=et1.5.1-xnnpack-8da4w-g128-emb8 beside=v1.6.0
 mac executorch own-export/Qwen3-1.7B-ET1.5.1-mlx-4w-emb8-ctx2048 short-chat backend=mlx local=1 file=Qwen3-1.7B-ET1.5.1-mlx-4w-emb8-ctx2048.pte recipe=et1.5.1-mlx-4w-g128-emb8
 mac executorch own-export/Qwen3-1.7B-ET1.5.1-mlx-4w-emb8-ctx2048 short-chat backend=mlx local=1 file=Qwen3-1.7B-ET1.5.1-mlx-4w-emb8-ctx2048.pte recipe=et1.5.1-mlx-4w-g128-emb8 beside=v1.6.0
-mac mlx-swift mlx-community/Qwen3-1.7B-4bit long-context-1024-gen256
-mac litert-lm litert-community/Qwen3-1.7B long-context-1024-gen256 context-tokens=2048
-mac llama.cpp unsloth/Qwen3-1.7B-GGUF/Q4_K_M long-context-1024-gen256 context-tokens=2048
-mac executorch own-export/Qwen3-1.7B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048 long-context-1024-gen256 backend=xnnpack local=1 file=Qwen3-1.7B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte recipe=et1.5.1-xnnpack-8da4w-g128-emb8 context-tokens=2048
+mac mlx-swift mlx-community/Qwen3-1.7B-4bit long-context-1024-gen256 turns=qwen3-1.7b-1k
+mac litert-lm litert-community/Qwen3-1.7B long-context-1024-gen256 context-tokens=2048 turns=qwen3-1.7b-1k
+mac llama.cpp unsloth/Qwen3-1.7B-GGUF/Q4_K_M long-context-1024-gen256 context-tokens=2048 turns=qwen3-1.7b-1k
+mac litert-lm litert-community/Qwen3-1.7B long-context-1024-gen256 backend=cpu context-tokens=2048 turns=qwen3-1.7b-cpu-1k
+mac litert-lm litert-community/Qwen3-1.7B/int8 long-context-1024-gen256 backend=cpu context-tokens=2048 turns=qwen3-1.7b-cpu-1k
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf long-context-1024-gen256 backend=cpu context-tokens=2048 turns=qwen3-1.7b-cpu-1k
+mac onnxruntime-genai onnx-community/Qwen3-1.7B-ONNX long-context-1024-gen256 backend=cpu file=onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128 revision=cc6a06a21d614e9b8e92a6adfab1074d4e7d2438 context-tokens=2048 turns=qwen3-1.7b-cpu-1k
+mac executorch own-export/Qwen3-1.7B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048 long-context-1024-gen256 backend=xnnpack local=1 file=Qwen3-1.7B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte recipe=et1.5.1-xnnpack-8da4w-g128-emb8 context-tokens=2048 turns=qwen3-1.7b-cpu-1k
 mac executorch own-export/Qwen3-1.7B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048 long-context-1024-gen256 backend=xnnpack local=1 file=Qwen3-1.7B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte recipe=et1.5.1-xnnpack-8da4w-g128-emb8 context-tokens=2048 beside=v1.6.0
 mac executorch own-export/Qwen3-1.7B-ET1.5.1-mlx-4w-emb8-ctx2048 long-context-1024-gen256 backend=mlx local=1 file=Qwen3-1.7B-ET1.5.1-mlx-4w-emb8-ctx2048.pte recipe=et1.5.1-mlx-4w-g128-emb8 context-tokens=2048
 mac executorch own-export/Qwen3-1.7B-ET1.5.1-mlx-4w-emb8-ctx2048 long-context-1024-gen256 backend=mlx local=1 file=Qwen3-1.7B-ET1.5.1-mlx-4w-emb8-ctx2048.pte recipe=et1.5.1-mlx-4w-g128-emb8 context-tokens=2048 beside=v1.6.0
 
 # --- LFM3-1.7B ---
-mac mlx-swift LiquidAI/LFM3-1.7B-MLX-4bit short-chat
-mac litert-lm litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int4_gpu_ekv2048 short-chat
-mac litert-lm litert-community/LFM3-1.7B-LiteRT/mixed_int4_gpu_ekv2048 short-chat
-mac llama.cpp LiquidAI/LFM3-1.7B-GGUF/Q4_K_M short-chat
-mac mlx-swift LiquidAI/LFM3-1.7B-MLX-4bit long-context-1024-gen256
-mac litert-lm litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int4_gpu_ekv2048 long-context-1024-gen256 context-tokens=2048
-mac litert-lm litert-community/LFM3-1.7B-LiteRT/mixed_int4_gpu_ekv2048 long-context-1024-gen256 context-tokens=2048
-mac llama.cpp LiquidAI/LFM3-1.7B-GGUF/Q4_K_M long-context-1024-gen256 context-tokens=2048
+mac mlx-swift LiquidAI/LFM3-1.7B-MLX-4bit short-chat context-tokens=2048 context-was=672
+mac litert-lm litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int4_gpu_ekv2048 short-chat context-tokens=2048 context-was=672
+mac litert-lm litert-community/LFM3-1.7B-LiteRT/mixed_int4_gpu_ekv2048 short-chat context-tokens=2048 context-was=672
+mac llama.cpp LiquidAI/LFM3-1.7B-GGUF/Q4_K_M short-chat context-tokens=2048 context-was=672
+mac mlx-swift LiquidAI/LFM3-1.7B-MLX-4bit long-context-1024-gen256 turns=lfm3-1.7b-1k
+mac litert-lm litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int4_gpu_ekv2048 long-context-1024-gen256 context-tokens=2048 turns=lfm3-1.7b-1k
+mac litert-lm litert-community/LFM3-1.7B-LiteRT/mixed_int4_gpu_ekv2048 long-context-1024-gen256 context-tokens=2048 turns=lfm3-1.7b-1k
+mac llama.cpp LiquidAI/LFM3-1.7B-GGUF/Q4_K_M long-context-1024-gen256 context-tokens=2048 turns=lfm3-1.7b-1k
 
 # --- Gemma 4 E2B ---
-mac litert-lm litert-community/gemma-4-E2B-it-litert-lm short-chat cooldown=60
-mac mlx-swift mlx-community/gemma-4-e2b-it-qat-OptiQ-4bit short-chat cooldown=60
-mac mlx-swift mlx-community/gemma-4-e2b-it-4bit short-chat cooldown=60
-mac llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M short-chat cooldown=60
+mac litert-lm litert-community/gemma-4-E2B-it-litert-lm short-chat cooldown=60 context-tokens=2048 context-was=672
+mac mlx-swift mlx-community/gemma-4-e2b-it-qat-OptiQ-4bit short-chat cooldown=60 context-tokens=2048 context-was=672
+mac mlx-swift mlx-community/gemma-4-e2b-it-4bit short-chat cooldown=60 context-tokens=2048 context-was=672
+mac llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M short-chat cooldown=60 context-tokens=2048 context-was=672
 mac core-ai core-ai/gemma4-e2b-gpu short-chat cooldown=60 exclude=ple-bundle-needs-engine-patch
 mac executorch own-export/gemma-4-E2B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048 short-chat backend=xnnpack local=1 file=gemma-4-E2B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte recipe=et1.5.1-gemma4-xnnpack-8da4w-g128-emb8 cooldown=60 exclude=gemma4-runner-has-no-warm-regime
 mac executorch own-export/gemma-4-E2B-it-ET1.5.1-mlx-4w-emb8-ctx2048 short-chat backend=mlx local=1 file=gemma-4-E2B-it-ET1.5.1-mlx-4w-emb8-ctx2048.pte recipe=et1.5.1-gemma4-mlx-4w-g128-emb8 exclude=gemma4-exporter-has-no-mlx-path
-mac litert-lm litert-community/gemma-4-E2B-it-litert-lm long-context-1024-gen256 cooldown=60 context-tokens=2048
-mac mlx-swift mlx-community/gemma-4-e2b-it-qat-OptiQ-4bit long-context-1024-gen256 cooldown=60
-mac mlx-swift mlx-community/gemma-4-e2b-it-4bit long-context-1024-gen256 cooldown=60
-mac llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M long-context-1024-gen256 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/gemma-4-E2B-it-litert-lm long-context-1024-gen256 cooldown=60 context-tokens=2048 turns=gemma-4-e2b-1k
+mac mlx-swift mlx-community/gemma-4-e2b-it-qat-OptiQ-4bit long-context-1024-gen256 cooldown=60 turns=gemma-4-e2b-1k
+mac mlx-swift mlx-community/gemma-4-e2b-it-4bit long-context-1024-gen256 cooldown=60 turns=gemma-4-e2b-1k
+mac llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M long-context-1024-gen256 cooldown=60 context-tokens=2048 turns=gemma-4-e2b-1k
 mac executorch own-export/gemma-4-E2B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048 long-context-1024-gen256 backend=xnnpack local=1 file=gemma-4-E2B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte recipe=et1.5.1-gemma4-xnnpack-8da4w-g128-emb8 cooldown=60 context-tokens=2048 exclude=gemma4-runner-has-no-warm-regime
 mac executorch own-export/gemma-4-E2B-it-ET1.5.1-mlx-4w-emb8-ctx2048 long-context-1024-gen256 backend=mlx local=1 file=gemma-4-E2B-it-ET1.5.1-mlx-4w-emb8-ctx2048.pte recipe=et1.5.1-gemma4-mlx-4w-g128-emb8 context-tokens=2048 exclude=gemma4-exporter-has-no-mlx-path
 
 # --- Qwen3-4B ---
-mac mlx-swift mlx-community/Qwen3-4B-4bit short-chat cooldown=60
-mac litert-lm litert-community/Qwen3-4B short-chat cooldown=60
-mac llama.cpp unsloth/Qwen3-4B-GGUF/Q4_K_M short-chat cooldown=60
+mac mlx-swift mlx-community/Qwen3-4B-4bit short-chat cooldown=60 context-tokens=2048 context-was=672
+mac litert-lm litert-community/Qwen3-4B short-chat cooldown=60 context-tokens=2048 context-was=672
+mac llama.cpp unsloth/Qwen3-4B-GGUF/Q4_K_M short-chat cooldown=60 context-tokens=2048 context-was=672
 mac core-ai core-ai/qwen3-4b-gpu short-chat cooldown=60
-mac executorch own-export/Qwen3-4B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048 short-chat backend=xnnpack local=1 file=Qwen3-4B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte recipe=et1.5.1-xnnpack-8da4w-g128-emb8 cooldown=60
+mac litert-lm litert-community/Qwen3-4B short-chat backend=cpu cooldown=60 context-tokens=2048 turns=qwen3-4b-cpu-chat
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf short-chat backend=cpu cooldown=60 context-tokens=2048 turns=qwen3-4b-cpu-chat
+mac onnxruntime-genai onnx-community/Qwen3-4B-ONNX short-chat backend=cpu cooldown=60 file=onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128 revision=98ddba15d05dede4435afb63f13280abcdbc2a48 context-tokens=2048 turns=qwen3-4b-cpu-chat
+mac executorch own-export/Qwen3-4B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048 short-chat backend=xnnpack local=1 file=Qwen3-4B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte recipe=et1.5.1-xnnpack-8da4w-g128-emb8 cooldown=60 turns=qwen3-4b-cpu-chat
 mac executorch own-export/Qwen3-4B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048 short-chat backend=xnnpack local=1 file=Qwen3-4B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte recipe=et1.5.1-xnnpack-8da4w-g128-emb8 cooldown=60 beside=v1.6.0
 mac executorch own-export/Qwen3-4B-ET1.5.1-mlx-4w-emb8-ctx2048 short-chat backend=mlx local=1 file=Qwen3-4B-ET1.5.1-mlx-4w-emb8-ctx2048.pte recipe=et1.5.1-mlx-4w-g128-emb8 cooldown=60
 mac executorch own-export/Qwen3-4B-ET1.5.1-mlx-4w-emb8-ctx2048 short-chat backend=mlx local=1 file=Qwen3-4B-ET1.5.1-mlx-4w-emb8-ctx2048.pte recipe=et1.5.1-mlx-4w-g128-emb8 cooldown=60 beside=v1.6.0
-mac mlx-swift mlx-community/Qwen3-4B-4bit long-context-1024-gen256 cooldown=60
-mac litert-lm litert-community/Qwen3-4B long-context-1024-gen256 cooldown=60 context-tokens=2048
-mac llama.cpp unsloth/Qwen3-4B-GGUF/Q4_K_M long-context-1024-gen256 cooldown=60 context-tokens=2048
-mac executorch own-export/Qwen3-4B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048 long-context-1024-gen256 backend=xnnpack local=1 file=Qwen3-4B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte recipe=et1.5.1-xnnpack-8da4w-g128-emb8 cooldown=60 context-tokens=2048
+mac mlx-swift mlx-community/Qwen3-4B-4bit long-context-1024-gen256 cooldown=60 turns=qwen3-4b-1k
+mac litert-lm litert-community/Qwen3-4B long-context-1024-gen256 cooldown=60 context-tokens=2048 turns=qwen3-4b-1k
+mac llama.cpp unsloth/Qwen3-4B-GGUF/Q4_K_M long-context-1024-gen256 cooldown=60 context-tokens=2048 turns=qwen3-4b-1k
+mac litert-lm litert-community/Qwen3-4B long-context-1024-gen256 backend=cpu cooldown=60 context-tokens=2048 turns=qwen3-4b-cpu-1k
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-4B/Qwen3-4B-Q4_0-pure.gguf long-context-1024-gen256 backend=cpu cooldown=60 context-tokens=2048 turns=qwen3-4b-cpu-1k
+mac onnxruntime-genai onnx-community/Qwen3-4B-ONNX long-context-1024-gen256 backend=cpu cooldown=60 file=onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128 revision=98ddba15d05dede4435afb63f13280abcdbc2a48 context-tokens=2048 turns=qwen3-4b-cpu-1k
+mac executorch own-export/Qwen3-4B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048 long-context-1024-gen256 backend=xnnpack local=1 file=Qwen3-4B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte recipe=et1.5.1-xnnpack-8da4w-g128-emb8 cooldown=60 context-tokens=2048 turns=qwen3-4b-cpu-1k
 mac executorch own-export/Qwen3-4B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048 long-context-1024-gen256 backend=xnnpack local=1 file=Qwen3-4B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte recipe=et1.5.1-xnnpack-8da4w-g128-emb8 cooldown=60 context-tokens=2048 beside=v1.6.0
 mac executorch own-export/Qwen3-4B-ET1.5.1-mlx-4w-emb8-ctx2048 long-context-1024-gen256 backend=mlx local=1 file=Qwen3-4B-ET1.5.1-mlx-4w-emb8-ctx2048.pte recipe=et1.5.1-mlx-4w-g128-emb8 cooldown=60 context-tokens=2048
 mac executorch own-export/Qwen3-4B-ET1.5.1-mlx-4w-emb8-ctx2048 long-context-1024-gen256 backend=mlx local=1 file=Qwen3-4B-ET1.5.1-mlx-4w-emb8-ctx2048.pte recipe=et1.5.1-mlx-4w-g128-emb8 cooldown=60 context-tokens=2048 beside=v1.6.0
 
 # --- Gemma 4 E4B ---
-mac litert-lm litert-community/gemma-4-E4B-it-litert-lm short-chat cooldown=60
-mac mlx-swift mlx-community/gemma-4-e4b-it-qat-OptiQ-4bit short-chat cooldown=60
-mac mlx-swift mlx-community/gemma-4-e4b-it-4bit short-chat cooldown=60
-mac llama.cpp unsloth/gemma-4-E4B-it-GGUF/Q4_K_M short-chat cooldown=60
+mac litert-lm litert-community/gemma-4-E4B-it-litert-lm short-chat cooldown=60 context-tokens=2048 context-was=672
+mac mlx-swift mlx-community/gemma-4-e4b-it-qat-OptiQ-4bit short-chat cooldown=60 context-tokens=2048 context-was=672
+mac mlx-swift mlx-community/gemma-4-e4b-it-4bit short-chat cooldown=60 context-tokens=2048 context-was=672
+mac llama.cpp unsloth/gemma-4-E4B-it-GGUF/Q4_K_M short-chat cooldown=60 context-tokens=2048 context-was=672
 mac core-ai core-ai/gemma4-e4b-gpu short-chat cooldown=60 exclude=ple-bundle-needs-engine-patch
 mac executorch own-export/gemma-4-E4B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048 short-chat backend=xnnpack local=1 file=gemma-4-E4B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte recipe=et1.5.1-gemma4-xnnpack-8da4w-g128-emb8 cooldown=60 exclude=gemma4-runner-has-no-warm-regime
 mac executorch own-export/gemma-4-E4B-it-ET1.5.1-mlx-4w-emb8-ctx2048 short-chat backend=mlx local=1 file=gemma-4-E4B-it-ET1.5.1-mlx-4w-emb8-ctx2048.pte recipe=et1.5.1-gemma4-mlx-4w-g128-emb8 cooldown=60 exclude=gemma4-exporter-has-no-mlx-path
-mac litert-lm litert-community/gemma-4-E4B-it-litert-lm long-context-1024-gen256 cooldown=60 context-tokens=2048
-mac mlx-swift mlx-community/gemma-4-e4b-it-qat-OptiQ-4bit long-context-1024-gen256 cooldown=60
-mac mlx-swift mlx-community/gemma-4-e4b-it-4bit long-context-1024-gen256 cooldown=60
-mac llama.cpp unsloth/gemma-4-E4B-it-GGUF/Q4_K_M long-context-1024-gen256 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/gemma-4-E4B-it-litert-lm long-context-1024-gen256 cooldown=60 context-tokens=2048 turns=gemma-4-e4b-1k
+mac mlx-swift mlx-community/gemma-4-e4b-it-qat-OptiQ-4bit long-context-1024-gen256 cooldown=60 turns=gemma-4-e4b-1k
+mac mlx-swift mlx-community/gemma-4-e4b-it-4bit long-context-1024-gen256 cooldown=60 turns=gemma-4-e4b-1k
+mac llama.cpp unsloth/gemma-4-E4B-it-GGUF/Q4_K_M long-context-1024-gen256 cooldown=60 context-tokens=2048 turns=gemma-4-e4b-1k
 mac executorch own-export/gemma-4-E4B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048 long-context-1024-gen256 backend=xnnpack local=1 file=gemma-4-E4B-it-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte recipe=et1.5.1-gemma4-xnnpack-8da4w-g128-emb8 cooldown=60 context-tokens=2048 exclude=gemma4-runner-has-no-warm-regime
 mac executorch own-export/gemma-4-E4B-it-ET1.5.1-mlx-4w-emb8-ctx2048 long-context-1024-gen256 backend=mlx local=1 file=gemma-4-E4B-it-ET1.5.1-mlx-4w-emb8-ctx2048.pte recipe=et1.5.1-gemma4-mlx-4w-g128-emb8 cooldown=60 context-tokens=2048 exclude=gemma4-exporter-has-no-mlx-path
 
@@ -389,17 +407,12 @@ mac llama.cpp unsloth/gemma-4-26B-A4B-it-GGUF/UD-Q4_K_M long-context-1024-gen256
 # matrices/dashboard-ortgenai-v1-android-ort.cells (in_parts, or extra_cells under for_now). Its other cells ran under
 # a CPU clock cap on that phone on ONNX Runtime 1.30.0 (cpu-cap-rule). This arm runs 1.32.0 since 2026-12-25, which has the fix for the slow
 # prompt (microsoft/onnxruntime#33196). iPhone: the six Qwen3 cells at the end of the iPhone section since 2026-10-09 (the iPhone 18 Pro's pinned build carries the adapter).
-mac onnxruntime-genai onnx-community/Qwen3-0.6B-ONNX short-chat backend=cpu file=onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128 revision=da1453100cf3ff33ef56d17983fc7a8648706db6 context-tokens=2048
 mac onnxruntime-genai onnx-community/Qwen3-0.6B-ONNX short-chat backend=webgpu file=onnxruntime/webgpu/webgpu-int4-kld-block-32 revision=da1453100cf3ff33ef56d17983fc7a8648706db6 context-tokens=2048
 mac onnxruntime-genai onnx-community/Qwen3-0.6B-ONNX long-context-1024-gen256 backend=cpu file=onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128 revision=da1453100cf3ff33ef56d17983fc7a8648706db6 context-tokens=2048
 mac onnxruntime-genai onnx-community/Qwen3-0.6B-ONNX long-context-1024-gen256 backend=webgpu file=onnxruntime/webgpu/webgpu-int4-kld-block-32 revision=da1453100cf3ff33ef56d17983fc7a8648706db6 context-tokens=2048
-mac onnxruntime-genai onnx-community/Qwen3-1.7B-ONNX short-chat backend=cpu file=onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128 revision=cc6a06a21d614e9b8e92a6adfab1074d4e7d2438 context-tokens=2048
 mac onnxruntime-genai onnx-community/Qwen3-1.7B-ONNX short-chat backend=webgpu file=onnxruntime/webgpu/webgpu-int4-kld-block-32 revision=cc6a06a21d614e9b8e92a6adfab1074d4e7d2438 context-tokens=2048
-mac onnxruntime-genai onnx-community/Qwen3-1.7B-ONNX long-context-1024-gen256 backend=cpu file=onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128 revision=cc6a06a21d614e9b8e92a6adfab1074d4e7d2438 context-tokens=2048
 mac onnxruntime-genai onnx-community/Qwen3-1.7B-ONNX long-context-1024-gen256 backend=webgpu file=onnxruntime/webgpu/webgpu-int4-kld-block-32 revision=cc6a06a21d614e9b8e92a6adfab1074d4e7d2438 context-tokens=2048
-mac onnxruntime-genai onnx-community/Qwen3-4B-ONNX short-chat backend=cpu cooldown=60 file=onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128 revision=98ddba15d05dede4435afb63f13280abcdbc2a48 context-tokens=2048
 mac onnxruntime-genai onnx-community/Qwen3-4B-ONNX short-chat backend=webgpu cooldown=60 file=onnxruntime/webgpu/webgpu-int4-kld-block-32 revision=98ddba15d05dede4435afb63f13280abcdbc2a48 context-tokens=2048
-mac onnxruntime-genai onnx-community/Qwen3-4B-ONNX long-context-1024-gen256 backend=cpu cooldown=60 file=onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128 revision=98ddba15d05dede4435afb63f13280abcdbc2a48 context-tokens=2048
 mac onnxruntime-genai onnx-community/Qwen3-4B-ONNX long-context-1024-gen256 backend=webgpu cooldown=60 file=onnxruntime/webgpu/webgpu-int4-kld-block-32 revision=98ddba15d05dede4435afb63f13280abcdbc2a48 context-tokens=2048
 
 # ===================== DISABLED placeholders =====================

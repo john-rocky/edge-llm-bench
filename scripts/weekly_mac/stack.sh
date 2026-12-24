@@ -185,6 +185,9 @@ twice=$(jq -rs --arg d "$today_q" '
   | [$label | to_entries[] | select((.key | contains("-" + $d + "-")) and ($state[.key] // "") == "failed") | .value]
   | group_by(.) | map(select(length >= 2) | .[0]) | .[]' "$BQSTATE") \
   || fail "cannot read the failed entries of $BQSTATE"
+launches(){ # stdin = a cells file: how many launches its rows cost; rows that run in turns (turns=<label>) are launched twice
+  awk '/^[[:space:]]*(#|$)/ || /anchor=1/ || /exclude=/ {next} {n += / turns=/ ? 2 : 1} END {print n + 0}'
+}
 stopped(){ # label: true (and one notice) when it failed twice today
   printf '%s\n' "$twice" | grep -qx "$1" || return 1
   log "$1 failed twice today: not queued again until a person reads why"; notify "$1 failed twice today; not queued again until its cause is read"; return 0; }
@@ -208,13 +211,15 @@ for tag in $pending -- $again; do
   [[ "$eh" =~ ^[0-9]+(\.[0-9]+)?$ ]] && awk -v h="$eh" 'BEGIN { exit !(h >= 0.01 && h <= 12) }' \
     || { leave "part $tag: expected_hours '$eh' is not a number of hours in (0, 12]"; continue; }
   rungs=$(entry "$tag" '.rungs // [] | .[]') || { leave "cannot read the rungs of part $tag"; continue; }
+  # what the queue keeps free for the part: its mem_gb in schedule.json, never less than 24 GB
+  mem=$(entry "$tag" '[.mem_gb // 24, 24] | max') || { leave "cannot read mem_gb of part $tag"; continue; }
   if [ -n "$rungs" ]; then
     # a part with rungs goes in short sessions, one per rung file still without an admitted session this week
-    # (the job counts the part done once every rung has one); each rung's hold = its lines at the part's
-    # minutes per line, plus the anchor, x 1.25
+    # (the job counts the part done once every rung has one); each rung's hold = its launches at the part's
+    # minutes per launch, plus the anchor, x 1.25; where the rung file names a longer "expected session", that x 1.25
     pcells=$(entry "$tag" .cells)
     git cat-file -e "origin/main:$pcells" 2>/dev/null || { leave "part $tag: $pcells is not on origin/main"; continue; }
-    plines=$(git show "origin/main:$pcells" | grep -v '^[[:space:]]*\(#\|$\)' | grep -v -e anchor=1 -e exclude= | wc -l | tr -d ' ') || { leave "part $tag: cannot read $pcells"; continue; }
+    plines=$(git show "origin/main:$pcells" | launches) || { leave "part $tag: cannot read $pcells"; continue; }
     today=$(date +%F); dow=$(date -j -f %F "$today" +%u); mon=$(date -j -v-$(( dow - 1 ))d -f %F "$today" +%F)
     for rf in $rungs; do
       rn=$(basename "$rf" .cells); rn=${rn#m4max-}; rlabel="weekly-mac-rung-$rn"
@@ -229,14 +234,19 @@ for tag in $pending -- $again; do
       if [ "$done_this_week$once" = 10 ]; then log "$rlabel admitted this week"; continue; fi
       [ "$once" = 1 ] || owed=1
       git cat-file -e "origin/main:$rf" 2>/dev/null || { leave "$rlabel: $rf is not on origin/main"; continue; }
-      rl=$(git show "origin/main:$rf" | grep -v '^[[:space:]]*\(#\|$\)' | grep -v -e anchor=1 -e exclude= | wc -l | tr -d ' ') || { leave "$rlabel: cannot read $rf on origin/main"; continue; }
-      [ "$rl" -gt 0 ] && [ "$plines" -gt 0 ] || { leave "$rlabel: $rl of $plines measured lines"; continue; }
+      rtext=$(git show "origin/main:$rf") || { leave "$rlabel: cannot read $rf on origin/main"; continue; }
+      rl=$(printf '%s\n' "$rtext" | launches)
+      [ "$rl" -gt 0 ] && [ "$plines" -gt 0 ] || { leave "$rlabel: $rl of $plines launches"; continue; }
       rhold=$(awk -v h="$eh" -v n="$rl" -v p="$plines" 'BEGIN { s = (h * 3600 * n / p + 300) * 1.25; i = int(s); if (s - i > 1e-6) i++; printf "%d", i }') \
         || fail "hold arithmetic failed for $rlabel"
-      rcmd=("${BQ[@]}" add --lane "$QUEUE_LANE" --kind bench --label "$rlabel" --hold-max "$rhold" --mem-need 24
+      rwhy="$rl of $plines launches of expected_hours $eh, + anchor, x 1.25"
+      rmin=$(printf '%s\n' "$rtext" | sed -nE 's/^#.*expected session ([0-9]+(\.[0-9]+)?) min.*/\1/p' | sed -n 1p)
+      own=$(awk -v m="${rmin:-0}" 'BEGIN { s = m * 75; i = int(s); if (s - i > 1e-6) i++; printf "%d", i }')   # x 60 x 1.25, up to the second
+      [ "$own" -le "$rhold" ] || { rhold=$own; rwhy="its file expects $rmin min, x 1.25"; }
+      rcmd=("${BQ[@]}" add --lane "$QUEUE_LANE" --kind bench --label "$rlabel" --hold-max "$rhold" --mem-need "$mem"
             --cwd "$W" --released-only "the pinned engines of environment.lock.json (weekly table)"
             --form "weekly table (bench completion): Mac M4 Max, one rung of part $tag ($rf: one model and task, every arm, its own anchor)"
-            --note "stack.sh: rung of part $tag, $rl of $plines lines of expected_hours $eh, + anchor, x 1.25"
+            --note "stack.sh: rung of part $tag, $rwhy"
             -- "${part_env[@]}" ${hours:+"WEEKLY_MAC_HOURS=$hours"} WEEKLY_MAC_CELLS="$rf" WEEKLY_MAC_PART="$tag" WEEKLY_MAC_ONCE_MORE="$once" bash "$D/part.sh" "$rn")
       if [ "$DRY" = 1 ]; then log "(dry) would queue $rlabel hold_max $rhold"; echo "would queue $rlabel hold_max $rhold"; continue; fi
       out=$(run "${rcmd[@]}" 2>&1); arc=$?
@@ -247,7 +257,7 @@ for tag in $pending -- $again; do
   fi
   [ "$once" = 1 ] || [ -n "$hours" ] || owed=1
   hold=$(awk -v h="$eh" 'BEGIN { s = h * 4500; i = int(s); if (s - i > 1e-6) i++; printf "%d", i }') || fail "hold arithmetic failed for part $tag"   # x 3600 x 1.25, up to the second
-  cmd=("${BQ[@]}" add --lane "$QUEUE_LANE" --kind bench --label "$label" --hold-max "$hold" --mem-need 24
+  cmd=("${BQ[@]}" add --lane "$QUEUE_LANE" --kind bench --label "$label" --hold-max "$hold" --mem-need "$mem"
        --cwd "$W" --released-only "the pinned engines of environment.lock.json (weekly table)"
        --form "weekly table (bench completion): Mac M4 Max, part $tag of schedule.json, every arm of its cells file, session anchor first"
        --note "stack.sh: expected_hours $eh x 1.25" -- "${part_env[@]}" ${hours:+"WEEKLY_MAC_HOURS=$hours"})

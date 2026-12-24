@@ -631,7 +631,7 @@
           "tag": "t",
           "cells": "matrices/dashboard-text-v1-mac-t.cells",
           "mem_gb": 16,
-          "expected_hours": 0.8
+          "expected_hours": 0.9
         },
         {
           "tag": "u",
@@ -642,7 +642,7 @@
           "tag": "b",
           "cells": "matrices/dashboard-text-v1-mac-b.cells",
           "mem_gb": 16,
-          "expected_hours": 1.9,
+          "expected_hours": 2.3,
           "rungs": ["matrices/rungs/m4max-b-gemma-e4b-chat.cells", "matrices/rungs/m4max-b-gemma-e4b-long.cells", "matrices/rungs/m4max-b-qwen3-4b-chat.cells", "matrices/rungs/m4max-b-qwen3-4b-long.cells"],
           "_rungs_doc": "Since 2026-12-20: the part split into one file per model and task (every arm, its own anchor), for short daytime sittings; the part counts done for the week once every rung has an admitted session (dashboard_job.part_sessions). A night sitting still runs the part whole."
         },
@@ -650,7 +650,7 @@
           "tag": "a",
           "cells": "matrices/dashboard-text-v1-mac-a.cells",
           "mem_gb": 16,
-          "expected_hours": 2.5,
+          "expected_hours": 2.7,
           "rungs": ["matrices/rungs/m4max-a-gemma-e2b-chat.cells", "matrices/rungs/m4max-a-gemma-e2b-long.cells", "matrices/rungs/m4max-a-qwen3-0.6b-chat.cells", "matrices/rungs/m4max-a-qwen3-0.6b-long.cells", "matrices/rungs/m4max-a-qwen3-1.7b-chat.cells", "matrices/rungs/m4max-a-qwen3-1.7b-long.cells"],
           "_rungs_doc": "Since 2026-12-20: as part b."
         },
@@ -658,16 +658,17 @@
           "tag": "n",
           "cells": "matrices/dashboard-native-v1-mac.cells",
           "own_set": "matrices/dashboard-native-v1-mac.cells",
-          "expected_hours": 0.6,
-          "_doc": "The 1,024 / 256 task for the files of Gemma 4 and Qwen3 4B and of the two large models that parts t, u, b and a run, behind them as on the iPhone. 17 rows of 4 runs with a 60 s rest each. expected_hours is an estimate (no run has used the file yet)."
+          "mem_gb": 48,
+          "expected_hours": 1.2,
+          "_doc": "The forced task for the GPU files of parts a, b and u, LFM3 and MiniCPM5. Allow two launches per Gemma 4 E4B row."
         },
         {
           "tag": "k",
           "cells": "matrices/dashboard-tracked-v1-mac.cells",
           "own_set": "models/tracked-models.json",
-          "mem_gb": 16,
-          "expected_hours": 1.0,
-          "rungs": ["matrices/rungs/m4max-k-qwen3-0.6b.cells", "matrices/rungs/m4max-k-qwen3.5-0.8b.cells", "matrices/rungs/m4max-k-xiaomi-ocr-0.cells", "matrices/rungs/m4max-k-minicpm-ocr-1.0.cells", "matrices/rungs/m4max-k-minicpm-v-4.7-1b.cells", "matrices/rungs/m4max-k-lfm3-1.7b.cells", "matrices/rungs/m4max-k-hy-mt3-1.8b.cells", "matrices/rungs/m4max-k-lfm3-vl-2b.cells", "matrices/rungs/m4max-k-qwen3-1.7b.cells", "matrices/rungs/m4max-k-lfm3-omni-2b.cells", "matrices/rungs/m4max-k-minitranslator-2b.cells", "matrices/rungs/m4max-k-qwen3-4b-1.cells", "matrices/rungs/m4max-k-qwen3-4b-2.cells", "matrices/rungs/m4max-k-qwen3.5-4b-3d-coder.cells", "matrices/rungs/m4max-k-gemma-4-e2b-it-1.cells", "matrices/rungs/m4max-k-gemma-4-e2b-it-2.cells", "matrices/rungs/m4max-k-gemma-4-e4b-it-1.cells", "matrices/rungs/m4max-k-gemma-4-e4b-it-2.cells", "matrices/rungs/m4max-k-gemma-4-e4b-it-3.cells", "matrices/rungs/m4max-k-gemma-4-26b-a4b-it-1.cells", "matrices/rungs/m4max-k-gemma-4-26b-a4b-it-2.cells", "matrices/rungs/m4max-k-gemma-4-26b-a4b-it-3.cells", "matrices/rungs/m4max-k-gemma-4-26b-a4b-it-4.cells", "matrices/rungs/m4max-k-gemma-4-26b-a4b-it-5.cells", "matrices/rungs/m4max-k-gemma-4-26b-a4b-it-6.cells", "matrices/rungs/m4max-k-qwen3.8-27b-1.cells", "matrices/rungs/m4max-k-qwen3.8-27b-2.cells", "matrices/rungs/m4max-k-qwen3.8-27b-3.cells", "matrices/rungs/m4max-k-qwen3.8-27b-4.cells", "matrices/rungs/m4max-k-qwen3.8-27b-5.cells", "matrices/rungs/m4max-k-qwen3.8-27b-6.cells", "matrices/rungs/m4max-k-qwen3.8-27b-7.cells", "matrices/rungs/m4max-k-qwen3.8-27b-8.cells", "matrices/rungs/m4max-k-qwen3.8-27b-9.cells", "matrices/rungs/m4max-k-qwen3.8-27b-10.cells", "matrices/rungs/m4max-k-qwen3.8-27b-11.cells", "matrices/rungs/m4max-k-qwen3.8-27b-12.cells"]
+          "mem_gb": 48,
+          "expected_hours": 3.4,
+          "rungs": ["matrices/rungs/m4max-k-qwen3-0.6b.cells", "matrices/rungs/m4max-k-qwen3.5-0.8b.cells", "matrices/rungs/m4max-k-xiaomi-ocr-0.cells", "matrices/rungs/m4max-k-minicpm-ocr-1.0.cells", "matrices/rungs/m4max-k-minicpm-v-4.7-1b.cells", "matrices/rungs/m4max-k-lfm3-1.7b.cells", "matrices/rungs/m4max-k-hy-mt3-1.8b.cells", "matrices/rungs/m4max-k-lfm3-vl-2b.cells", "matrices/rungs/m4max-k-qwen3-1.7b.cells", "matrices/rungs/m4max-k-lfm3-omni-2b.cells", "matrices/rungs/m4max-k-minitranslator-2b.cells", "matrices/rungs/m4max-k-qwen3-4b-1.cells", "matrices/rungs/m4max-k-qwen3-4b-2.cells", "matrices/rungs/m4max-k-qwen3.5-4b-3d-coder.cells", "matrices/rungs/m4max-k-gemma-4-e2b-it-1.cells", "matrices/rungs/m4max-k-gemma-4-e2b-it-2.cells", "matrices/rungs/m4max-k-gemma-4-e4b-it-1.cells", "matrices/rungs/m4max-k-gemma-4-e4b-it-2.cells", "matrices/rungs/m4max-k-gemma-4-26b-a4b-it-1.cells", "matrices/rungs/m4max-k-gemma-4-26b-a4b-it-2.cells", "matrices/rungs/m4max-k-qwen3.8-27b-1.cells", "matrices/rungs/m4max-k-qwen3.8-27b-2.cells"]
         },
         {
           "tag": "c",
@@ -676,8 +677,8 @@
           "rungs": ["matrices/rungs/m4max-c-gemma-e2b.cells", "matrices/rungs/m4max-c-gemma-e4b.cells", "matrices/rungs/m4max-c-qwen3-0.6b.cells", "matrices/rungs/m4max-c-qwen3-1.7b.cells", "matrices/rungs/m4max-c-qwen3-4b.cells"],
           "_rungs_doc": "Since 2026-12-21: as part b, one rung per model.",
           "mem_gb": 16,
-          "expected_hours": 2.2,
-          "_doc": "Since 2026-12-19: the Core AI table's Mac rows (Core AI on the Neural Engine, LiteRT-LM on the GPU and LiteRT-LM NPU) in the weekly round. 22 rows at about 5 min each with the 300 s cooldowns of its Gemma 4 rows; the LiteRT-LM NPU rows read LITERTLM_NPU_PYTHON (run_cell's default) and their first run builds the compiled cache (firstEver, out of cold)."
+          "expected_hours": 1.6,
+          "_doc": "Five stock Core AI exports and LiteRT-LM NPU on Gemma 4 E2B each run two tasks. Allow for twelve launches, rests, preparation and the anchor."
         },
         {
           "tag": "q",
@@ -701,16 +702,16 @@
         },
         {
           "tag": "s",
-          "cells": "matrices/dashboard-samebits-v1-mac.cells",
-          "own_set": "matrices/dashboard-samebits-v1-mac.cells",
+          "cells": "matrices/dashboard-samebits-v1-mac-2.cells",
+          "own_set": "matrices/dashboard-samebits-v1-mac-2.cells",
           "rungs": ["matrices/rungs/m4max-s-w8.cells", "matrices/rungs/m4max-s-w4.cells"],
           "_rungs_doc": "Since 2026-12-21: one rung per bit width of MiniCPM5-2B, each with every arm.",
           "mem_gb": 16,
           "expected_hours": 1.3,
-          "_doc": "Since 2026-12-20: the same-bits table of MiniCPM5-2B (8-bit weights on LiteRT-LM GPU, llama.cpp Q8_0 and MLX 8bit; 4-bit weights on LiteRT-LM GPU and MLX) in the weekly round. 12 rows, 10 of them with a 300 s cooldown and 4 runs; expected_hours is an estimate (no weekly run has used the file yet); correct it from the first weekly run's log."
+          "_doc": "MiniCPM5 compares public 8-bit and 4-bit files in separate groups. The Mac uses the GPTQ file for the GPU."
         }
       ],
-      "_parts_doc": "From 2026-12-19 the weekly order is t, u, b, a, one part per sitting, and the rest before a heavy cell is 60 s (300 s before), which takes 23 x 240 s from part b and 8 x 240 s from part a (their heavy rows that run): expected_hours below are the 2026-10-28 lengths less those rests, and estimates for parts t and u (their cells files). Part a runs last because it holds the session anchor's model. The whole set (61 cells) outgrew the 5 h timeout: on 2026-10-28 it was cut after 58 cells (24 gate re-runs, 159.5 min of cooldowns), about 5.4 h for all 61. expected_hours per part from the 2026-10-28 m4max log: each cell's span that night (its start to the next cell's cooldown; the last started cell's to the timeout; the three cells the night did not reach from the 2026-10-19 02:00 log), each cell's own cooldown before it in the part's order, and that night's preflight (1.3 min) and anchor phase (7.1 min). The original timeout was 1.6 times the longer of a and b. docs/dashboard-recurring-job-v1.md section 3, 'The Mac set in two parts'",
+      "_parts_doc": "The weekly text parts run in order t, u, b, a. Part a holds the anchor model. Each part's expected_hours includes time for both launches of each row in turns. The job splits parts with rungs by their launch counts and allows time for each rung's anchor. A longer estimate in the rung file takes precedence.",
       "monthly": [
         {
           "tag": "l4",
@@ -742,7 +743,7 @@
         }
       ],
       "_monthly_doc": "Since 2026-12-23: long inputs of two same-bits models (LiteRT-LM GPU, llama.cpp, MLX), once a month, one length per sitting, each only when no weekly part is pending (scripts/dashboard_job.py device_parts, parts_pending). expected_hours are estimates (no run has used the files yet): 12 cells of 4 runs with 100 s before each, about 30 s of work a cell at 4K and 110 s at 32K, plus the anchor, the preflight and the post; correct them from the first logs.",
-      "env": {"BENCH_EXTRA_CATALOG": "models/extra-catalog.json"},
+      "env": {"BENCH_EXTRA_CATALOG": "models/extra-catalog.json", "ET_PAUSE": "0"},
       "quiet_lock": "~/code/coreai/_GPU_LOCK"
     },
     "s26": {

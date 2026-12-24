@@ -11,10 +11,10 @@
 ios mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3
 
 # --- Qwen3-4B ---
-ios mlx-swift mlx-community/Qwen3-4B-4bit short-chat cooldown=300
-ios litert-lm litert-community/Qwen3-4B short-chat cooldown=300
-ios llama.cpp unsloth/Qwen3-4B-GGUF/Q4_K_M short-chat cooldown=300
-ios core-ai core-ai/qwen3-4b-gpu short-chat cooldown=300
+ios mlx-swift mlx-community/Qwen3-4B-4bit short-chat cooldown=300 context-tokens=2048
+ios litert-lm litert-community/Qwen3-4B short-chat cooldown=300 context-tokens=2048
+ios llama.cpp unsloth/Qwen3-4B-GGUF/Q4_K_M short-chat cooldown=300 context-tokens=2048
+ios core-ai core-ai/qwen3-4b-gpu short-chat cooldown=300 exclude=core-ai-bundle-not-on-the-iphone
 ios mlx-swift mlx-community/Qwen3-4B-4bit long-context-1024-gen256 cooldown=300
 ios litert-lm litert-community/Qwen3-4B long-context-1024-gen256 cooldown=300 context-tokens=2048
 ios llama.cpp unsloth/Qwen3-4B-GGUF/Q4_K_M long-context-1024-gen256 cooldown=300 context-tokens=2048

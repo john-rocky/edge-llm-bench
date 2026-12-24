@@ -38,8 +38,9 @@ class Fixture:
     """One fused-QKV layer, 256-wide hidden state and a shared vocabulary table. `change` alters one thing in it."""
     GRAPHS = 2
 
-    def __init__(self, embedding=8, width=4, group=32, change="", cache=16):
+    def __init__(self, embedding=8, width=4, group=32, change="", cache=16, cache_layout=None):
         self.cache = cache  # tokens the caches hold, None = open
+        self.cache_layout = cache_layout
         self.strings = ["aicode"]
         self.names, self.attrs, self.types, self.properties, self.resources = [], [b"\x5d"], [], [], []
         self.perm = self.inline(struct.pack("<II", 1, 0), False)
@@ -61,9 +62,11 @@ class Fixture:
             items.append(value)
         return items.index(value)
 
-    def typ(self, shape, dtype):
+    def typ(self, shape, dtype, layout=None):
         scalar = self.intern(self.types, var(dtype))
-        return self.intern(self.types, vector([2, len(shape), *(2 ** 64 - 1 if d is None else 2 * d for d in shape), scalar]))
+        dims = [2 ** 64 - 1 if d is None else 2 * d for d in shape]
+        tensor = [2, len(dims), *dims, scalar] if layout is None else [3, len(dims), *dims, scalar, layout]
+        return self.intern(self.types, vector(tensor))
 
     def attr(self, data):
         return self.intern(self.attrs, data)
@@ -93,7 +96,7 @@ class Fixture:
 
     def graph(self, main):
         token, activation = self.typ((1, 1), 18), self.typ((1, 1, 256), 7)
-        handle = self.intern(self.types, vector([31, self.typ((1, 1, 1, self.cache, 128), 7)]))
+        handle = self.intern(self.types, vector([31, self.typ((1, 1, 1, self.cache, 128), 7, self.cache_layout)]))
         args = [token, token, handle, handle]
         ops, values = [], len(args)
 
@@ -104,8 +107,8 @@ class Fixture:
                 values += 1
                 return values - 1
 
-        def constant(shape, dtype, attr):
-            return add(CONST, typ=self.typ(shape, dtype), props=[attr])
+        def constant(shape, dtype, attr, layout=None):
+            return add(CONST, typ=self.typ(shape, dtype, layout), props=[attr])
 
         def matrix(weight):
             shape, bits, codes, scales = weight
@@ -113,7 +116,8 @@ class Fixture:
             scale = constant(blocks, 7, scales)
             if self.change == "computed scales":
                 scale = add("primitive.reshape_v2", [scale], self.typ(blocks, 7))
-            return add(QUANT, [constant(shape, dtype, codes), scale, constant(blocks, dtype, self.zero),
+            layout = 0 if self.change == "weight layout" else None
+            return add(QUANT, [constant(shape, dtype, codes, layout), scale, constant(blocks, dtype, self.zero),
                                constant(blocks, 7, self.bias)], self.typ(shape, 7)), shape
 
         def projection(weight, source):
@@ -279,6 +283,24 @@ class ClosedCount(unittest.TestCase):
             graphs, _ = coreai_bytecode.read(self.asset / "main.mlirb")
             self.assertEqual({g.name: g.states for g in graphs}, dict.fromkeys(("main", "prefill"), [(1, 1, 1, size, 128)] * 2))
             self.assertEqual(mf.set_of(mb.read_coreai(self.root, TINY)), "w4h8")
+
+    def test_caches_with_layouts(self):
+        def measured(fixture):
+            bits = self.read(fixture)
+            graphs, _ = coreai_bytecode.read(self.asset / "main.mlirb")
+            return bits, {g.name: g.states for g in graphs}
+
+        for cache in (16, None):
+            with self.subTest(cache=cache):
+                self.assertEqual(measured(Fixture(cache=cache, cache_layout=0)), measured(Fixture(cache=cache)))
+
+    def test_a_cache_layout_must_exist(self):
+        with self.assertRaisesRegex(ValueError, "invalid AICode tensor layout"):
+            self.read(Fixture(cache_layout=1000))
+
+    def test_constants_with_layouts_are_refused(self):
+        with self.assertRaisesRegex(ValueError, "unsupported AICode tensor layout on a constant"):
+            self.read(Fixture(change="weight layout"))
 
     def test_changed_graphs_are_refused(self):
         for change, reason in {

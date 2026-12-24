@@ -315,6 +315,13 @@ for this week all the same. With a bad anchor it is a refused run like any other
 holds back, waits for the list's next turn: in a list of its own, without the mark, it would be in the tables. Only
 `scripts/count_moves.py` reads these records.
 
+### Mac rows in turns
+
+A `turns=` group runs twice in opposite orders. Keep its rows together and its anchor outside the group.
+With multiple explicit rounds, the round order applies to the whole list. LiteRT-LM prepares each weight
+cache with one unrecorded pass before the cooldown and keeps it through the reverse launch. The runner
+drops closed caches after the group. A cache still open at exit keeps its cleanup note for the next run.
+
 ### MLX in two versions in one session (mlx-lm, 2026-12-23)
 
 The `mlx-lm` arm runs Python MLX (mlx, mlx-metal, mlx-lm) on the Mac GPU through `scripts/mlxlm_mac.py`, so a newer
@@ -347,6 +354,8 @@ mac mlx-lm mlx-community/gemma-4-e2b-it-4bit long-context-1024-gen256 revision=<
   that a launch shows where it begins; no number counts it. Each decodes exactly the task budget with the stop tokens emptied, greedy, prefill step
   2048; the prompt is the task's text as one user turn under the folder's chat template. Tasks: `short-chat`,
   `long-context-1024-gen256` and `long-context-2048-gen256`.
+- In `mlx-lm-mac-v2-first-text`, the first-token clock includes the chat template and tokenizer and stops at
+  the first nonempty text. The wall-clock reply rate counts the tokens after that text through the last token.
 - Alternate the two versions within the sitting: list the pinned and the beside line of each model next to each
   other and run the file with `ROUNDS=2` (the second round runs the list backwards, so each version is measured first
   once).
@@ -485,10 +494,8 @@ A second Core AI arm runs Apple's own toolchain end to end: bundles made by Appl
 Gemma 4 E2B / E4B since #332 moved their per-layer embeddings to `auxiliary_assets`, run by Apple's
 static-shape engine through `llm-runner`'s call sequence on the Neural Engine (no public option
 picks another compute unit). Rows `core-ai core-ai/<model>-stock-ctx2048 … backend=ane` stamp
-`core-ai-ane` and never pool with the own-export rows below (`core-ai`), which stay as they are. Its
-cells are their own files, `matrices/dashboard-coreai-v1-{ios,mac}.cells` (the 1K text task and the
-protocol 1024/256 — Apple's `llm-benchmark` measurement — beside the same model's LiteRT-LM rows, one
-sitting for both), not the weekly file yet. Pins, recipes, definitions, staging and disclosure:
+`core-ai-ane` and never pool with the own-export rows below (`core-ai`), which stay as they are. Mac part `c` runs all five stock exports
+and LiteRT-LM NPU for Gemma 4 E2B on the 1K text and forced tasks. See
 [docs/coreai-arm-v1.md](coreai-arm-v1.md).
 
 ## Core AI arm (v2, 2026-09-08)
@@ -516,14 +523,9 @@ sitting for both), not the weekly file yet. Pins, recipes, definitions, staging 
 
 ### What changed for v2
 
-- The Qwen3 exports are published and fetchable by a third party:
-  `mlboydaisuke/qwen3-0.6b-CoreAI-official` (`macos/`, the macOS-27-era
-  re-export — see the finding below), `mlboydaisuke/qwen3-4b-CoreAI-official`
-  (`macos/`), and for 1.7B the phone bundle
-  (`mlboydaisuke/qwen3-1.7b-CoreAI-official` `ios-gpu/`, an h18p compile);
-  the Mac 1.7B row runs a local 2026-08-18 export (not published)
-  (its `main.hash` and byte size go to every session's
-  `session_provenance.txt`, and `models/artifact-bytes.json` names it).
+- The Mac and iPhones use local 1.7B exports under `core-ai/qwen3-1.7b-gpu`.
+  These files are unpublished. The Mac records the hash and size in `session_provenance.txt`.
+  The Mac also runs 0.6B and 4B. The iPhones run 0.6B and skip the missing 4B bundle.
 - Finding while staging (2026-09-08): the macOS-26-era 0.6B export behind
   the catalog id `core-ai/qwen3-0.6b-gpu` — the bundle the phone's
   2026-08-26 rows ran, `main.hash` `17cfae91…` — decodes garbage on the
@@ -1391,20 +1393,13 @@ files again, and a re-push drops the file's markers too (`run_cell.push_verified
 is per model, while the OpenCL program cache it stands for is per build (`engines/<tag>/clcache`,
 which the rotation leaves alone). A marker per build is the open fix.
 
-## ExecuTorch arm in the weekly set, Mac leg (2026-10-08)
+## ExecuTorch in the weekly set
 
-Since 2026-10-08 the Mac blocks of `dashboard-text-v1.cells` and
-`dashboard-longctx1024-v1.cells` end with the ExecuTorch rows of
-`matrices/dashboard-executorch-v1-mac.cells`: our own exports of the dashboard models with
-ExecuTorch v1.5.1's own exporters (not published artifacts; `docs/executorch-arm-v1.md`), the
-arm `executorch-xnnpack` (8da4w, group 128, embedding int8) and `executorch-mlx` (the MLX
-delegate, Qwen 3 at 4w group 128 — another recipe, stated per row), short-chat and the 1K
-text task at `context-tokens=2048`, the Mac runner's regime (run 1 cold, runs 2-4 warm through
-`llama_main --warmup`). 12 rows run; the 8 Gemma 4 rows are `exclude=` with their reasons
-(the XNNPACK runner `gemma4_e2e_runner` has no warm regime; the exporter has no MLX path).
-The Mac sitting grows by about one hour (`expected_hours` 2.2 → 3.2, `timeout_hours` 4 → 5,
-`ops/dashboard-v1/schedule.json`; two measured sittings
-of 36 and 22 minutes). The Android rows have been in the weekly set since 2026-12-20. They run in the parts for each model
+Mac parts `a` and `b` run local Qwen3 exports on XNNPACK and the MLX delegate.
+For each size and task the pinned release runs alongside v1.6.0, for 24 active rows.
+The Gemma 4 rows record why they cannot run. XNNPACK lacks a warm regime and
+the exporter has no MLX path. See [the ExecuTorch guide](executorch-arm-v1.md).
+The Android rows have been in the weekly set since 2026-12-20. They run in the parts for each model
 in the regular schedule and as a separate list under `for_now`. The iPhone rows need the ExecuTorch build of the app, which replaces the Core AI build
 under the same bundle id, so they are by-hand sittings only.
 

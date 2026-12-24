@@ -36,8 +36,10 @@ REVISION = "c6a1202a829ddd234650c1adaebfa7215c935c8b"
 SHA256 = "b2fd0e7f8e1c13ff99b4046b1d6184595e8ad607c71ad8dba1b46f08c858293e"
 CONTEXT = 4096
 TEXT = "long-context-1024-gen256"
+SHORT = "short-chat"
 NATIVE = "native-benchmark-1024x256"
-PROMPT, BUDGET = PROMPTS[TEXT]
+# Task -> fewest and most prompt tokens of a valid run. The short prompt is 47 characters and a chat template: 20 tokens with Gemma 4.
+PROMPT_TOKENS = {TEXT: (1000, CONTEXT), SHORT: (10, 100)}
 RUNTIME = "litert-lm-npu"
 PACKAGES = {"litert-lm": "0.21.0", "ai-edge-litert-sdk-apple-coreai": "2.5.0"}
 # The decoder section is an uncompiled Core AI program (main.mlirb) whose table names every weight block with its size.
@@ -149,15 +151,19 @@ def benchmark(bench, metrics, opened):
     return info
 
 
-def generate(lm, engine, metrics, record):
-    turn = settings("conversation", lm, BUDGET, "mac")
+def budget(task):
+    return 256 if task == NATIVE else PROMPTS[task][1]
+
+
+def generate(lm, engine, metrics, task, record):
+    turn = settings("conversation", lm, budget(task), "mac")
     record.update(turn.record)
     # the app's clock: from its call, which opens the conversation, to the first text (a chunk can come without any)
     start = time.perf_counter()
     with engine.create_conversation(**turn.options) as conv:
         metrics["conversationMS"] = (time.perf_counter() - start) * 1000
         parts = []
-        for chunk in conv.send_message_stream(PROMPT):
+        for chunk in conv.send_message_stream(PROMPTS[task][0]):
             text = str(chunk)
             if text and "firstTokenLatencyMS" not in metrics:
                 metrics["firstTokenLatencyMS"] = (time.perf_counter() - start) * 1000
@@ -165,14 +171,14 @@ def generate(lm, engine, metrics, record):
         return conv.get_benchmark_info(), "".join(parts)
 
 
-def read_metrics(info, metrics, native):
+def read_metrics(info, metrics, task):
     # BenchmarkInfo counts tokens. A streamed chunk need not be one token.
     counts = info.last_prefill_token_count, info.last_decode_token_count
     if not all(type(n) is int and n > 0 for n in counts):
         raise ValueError(f"invalid token counts {counts}")
     metrics.update(promptTokenCount=counts[0], generatedTokenCount=counts[1])
-    valid_counts = counts == (1024, 256) if native else counts[0] >= 1000
-    if not valid_counts or counts[1] > BUDGET or sum(counts) > CONTEXT:
+    valid_counts = counts == (1024, 256) if task == NATIVE else PROMPT_TOKENS[task][0] <= counts[0] <= PROMPT_TOKENS[task][1]
+    if not valid_counts or counts[1] > budget(task) or sum(counts) > CONTEXT:
         raise ValueError(f"unexpected token counts {counts}")
     rates = {"promptTokensPerSecond": info.last_prefill_tokens_per_second,
              "decodeTokensPerSecond": info.last_decode_tokens_per_second}
@@ -191,7 +197,7 @@ def start_record(args, k, model, device, log_path):
                "contextTokensConfigured": CONTEXT, "harnessStamp": stamp,
                "initialThermalState": before["thermal"]}
     conditions = {"backend": "npu", "contextTokens": CONTEXT, "contextBudget": CONTEXT,
-                  "maxOutputTokens": BUDGET, "outputTokenBudget": BUDGET, "speculativeDecoding": False,
+                  "maxOutputTokens": budget(args.task), "outputTokenBudget": budget(args.task), "speculativeDecoding": False,
                   "runIndex": k, "runsInProcess": args.runs, "warm": k > 1,
                   "regime": "cold" if k == 1 else "warm", "pauseBetweenRunsSeconds": args.pause,
                   # LiteRT-LM's NPU executor runs each signature once at load (v0.21.0
@@ -212,9 +218,11 @@ def start_record(args, k, model, device, log_path):
     if native:
         conditions["nativeBenchmark"] = {"prefillTokens": 1024, "decodeTokens": 256}
     else:
-        conditions.update(promptVersion=VERSIONS[TEXT], sampler="greedy", thinking=False)
+        conditions.update(sampler="greedy", thinking=False)
+        if args.task in VERSIONS:
+            conditions["promptVersion"] = VERSIONS[args.task]
         provenance.update(promptSource="scripts/gen_task_prompts.py",
-                          promptSha256=hashlib.sha256(PROMPT.encode()).hexdigest())
+                          promptSha256=hashlib.sha256(PROMPTS[args.task][0].encode()).hexdigest())
     return record
 
 
@@ -262,7 +270,7 @@ def run_cell(args, path):
                 if native:
                     info = benchmark(engine, metrics, opened)
                 else:
-                    info, text = generate(lm, engine, metrics, conditions["engineSettings"])
+                    info, text = generate(lm, engine, metrics, args.task, conditions["engineSettings"])
                     decoded = logs / f"{log_path.stem}_run{k}.decoded.txt"
                     decoded.write_text(text)
                     record["provenance"]["decodedText"] = rel(decoded)
@@ -278,7 +286,7 @@ def run_cell(args, path):
                         verdict["method"] += " + stored_reply.repeats, the whole reply"
                     conditions["textCheck"] = verdict
                     repetition = verdict["status"] == "FAIL"
-                read_metrics(info, metrics, native)
+                read_metrics(info, metrics, args.task)
             except Exception as exc:
                 traceback.print_exc()
                 errors.append(f"{type(exc).__name__}: {exc}")
@@ -318,7 +326,7 @@ def main(argv=None):
     ap.add_argument("--revision", choices=[REVISION], required=True)
     ap.add_argument("--backend", choices=["npu"], required=True)
     ap.add_argument("--context-tokens", type=int, choices=[CONTEXT], required=True)
-    ap.add_argument("--task", choices=[TEXT, NATIVE], required=True)
+    ap.add_argument("--task", choices=[SHORT, TEXT, NATIVE], required=True)
     ap.add_argument("--runs", type=int, default=1)
     ap.add_argument("--pause", type=float, default=0)
     ap.add_argument("--first-ever", action="store_true")

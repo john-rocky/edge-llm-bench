@@ -192,13 +192,14 @@ ios mlx-swift mlboydaisuke/MiniTranslator-2B-MLX-w8 native-benchmark-1024x256 ru
 # --- MiniCPM5-2B w8: its rows are in matrices/dashboard-samebits-v1-*.cells
 
 # --- MiniCPM5-2B w4e8 ---
-#   litert-community/MiniCPM5-2B/MiniCPM5-2B_int4.litertlm revision e3e9d26e21d7 content 05b78bb57dd5
+#   litert-community/MiniCPM5-2B/MiniCPM5-2B_int4_v0200.litertlm revision e3e9d26e21d7 content 62a9dc341c76
 #   mlboydaisuke/edge-llm-bench-files/MiniCPM5-2B/MiniCPM5-2B-Q4_0-emb-Q8_0.gguf revision ce8c9ba8f94d content c8b738f8fd85
 #   mlboydaisuke/MiniCPM5-2B-MLX-w4e8 revision 5631f9bcee58 content 7c88379a6c54
-ios litert-lm litert-community/MiniCPM5-2B/int4 long-context-1024-gen256 runs=4 context-tokens=2048
+#   litert-community/MiniCPM5-2B/MiniCPM5-2B_int4_v0200.litertlm is chosen by hand: its card names it for the GPU of an iPhone; the same bits
+ios litert-lm litert-community/MiniCPM5-2B/int4_v0200 long-context-1024-gen256 runs=4 context-tokens=2048
 ios llama.cpp mlboydaisuke/edge-llm-bench-files/MiniCPM5-2B/MiniCPM5-2B-Q4_0-emb-Q8_0.gguf long-context-1024-gen256 runs=4 context-tokens=2048
 ios mlx-swift mlboydaisuke/MiniCPM5-2B-MLX-w4e8 long-context-1024-gen256 runs=4 context-tokens=2048
-ios litert-lm litert-community/MiniCPM5-2B/int4 native-benchmark-1024x256 runs=4 context-tokens=2048
+ios litert-lm litert-community/MiniCPM5-2B/int4_v0200 native-benchmark-1024x256 runs=4 context-tokens=2048
 ios llama.cpp mlboydaisuke/edge-llm-bench-files/MiniCPM5-2B/MiniCPM5-2B-Q4_0-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 context-tokens=2048
 ios mlx-swift mlboydaisuke/MiniCPM5-2B-MLX-w4e8 native-benchmark-1024x256 runs=4 context-tokens=2048
 

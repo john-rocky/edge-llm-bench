@@ -339,6 +339,10 @@ def choose_cases(d: dict) -> None:
     eq([name(platform="mac"), name(platform="mac", backend="cpu"), name(platform="ios"), name(platform="android"), name()],
        [gptq, plain, plain, plain, plain], "a chosen file runs on its platform's GPU only")
     eq(ml.pick(m, "w8", "litert-lm", platform="mac")["file"], "MiniCPM5-2B_int8_v0200.litertlm", "and in its set only")
+    q = copy.deepcopy(next(x for x in d["models"] if x["base"] == "Qwen/Qwen3-1.7B"))
+    for ref in q["sets"]["w4"]["mlx-swift"]:  # a runtime with one row: the weekly lists name no backend for it
+        q["choose"] = [{"on": w, "set": "w4", "ref": ref, "why": "x"} for w in ("mac", "ios")]
+        eq([ml.ref_of(ml.week_files(d, q, w)[1]["mlx-swift", ""]) for w in ("mac", "ios")], [ref] * 2, "a chosen file runs in the weekly lists too")
     m["rows_in_sets"] = ["w8"]
     text = "\n".join(ml.platform_rows(d, "mac", False)[0])
     eq(f"{repo}{gptq} is chosen by hand: the card names it for this GPU" in text, True, "the table says why")
@@ -725,7 +729,7 @@ def rung_cases(d: dict) -> None:
 
 
 def rung_cases_on(d: dict) -> None:
-    rows = [f"mac litert-lm model-{i} long-context-1024-gen256 runs=4 cooldown=60" for i in range(3)]
+    rows = [f"mac litert-lm model task-{i} runs=4 cooldown=60" for i in range(3)]
     eq(ml.k_rung_groups({"params_b": 12, "mac_row_minutes": 12}, rows),
        [(rows[:2], 1800), (rows[2:], 1020)], "two rows fit exactly at the budget, the next starts a rung")
     varied = ["mac litert-lm model long-context-1024-gen256 runs=2",
@@ -739,6 +743,14 @@ def rung_cases_on(d: dict) -> None:
            f"unmeasured model of {params}B gets one row per rung")
     eq(ml.k_rung_groups({"params_b": 27, "mac_row_minutes": 30}, rows),
        [([row], 2100) for row in rows], "an indivisible over-budget row gets a rung of its own")
+    arms = [f"mac {r} model {t} runs=4 cooldown=60" for t in ("long-context-1024-gen256", "native-benchmark-1024x256")
+            for r in ("litert-lm", "llama.cpp", "mlx-swift")]
+    eq(ml.k_rung_groups({"params_b": 12, "mac_row_minutes": 12}, arms), [(arms[:3], 2580), (arms[3:], 2580)],
+       "the runtimes of one task stay in one rung, over the budget too")
+    eq(ml.k_rung_groups({"params_b": 27}, arms), [(arms[:3], None), (arms[3:], None)],
+       "an unmeasured large model gets one task per rung, with every runtime")
+    turns = [row + " turns=x" for row in arms[:3]]
+    eq(ml.k_rung_groups({"params_b": 27, "mac_row_minutes": 1}, turns), [(turns, 960)], "a row in turns is launched twice")
 
     with tempfile.TemporaryDirectory() as t:
         root = Path(t)
@@ -790,15 +802,18 @@ def rung_cases_on(d: dict) -> None:
                    for content in outputs.values()), True, "every rung starts with the session anchor")
             large_paths = [p for p in paths if p.name.startswith("m4max-k-qwen3.8-27b-")]
             large_rows = [row for row in by_model["qwen3.8-27b"] if row.startswith("mac ")]
+            blocks = list(dict.fromkeys(row.split(" turns=")[1] for row in large_rows))  # every row of this model runs in turns
             eq([p.name for p in large_paths],
-               [f"m4max-k-qwen3.8-27b-{i}.cells" for i in range(1, len(large_rows) + 1)],
-               "the measured large model splits into stably numbered rungs")
-            eq(all("expected sitting 23 min" in outputs[p] for p in large_paths), True,
-               "each large-model rung includes its cooldown and sitting allowance")
-            eq(all(len(group) == 1 or (seconds is not None and seconds <= ml.K_RUNG_BUDGET_SECONDS)
+               [f"m4max-k-qwen3.8-27b-{i}.cells" for i in range(1, len(blocks) + 1)],
+               "the measured large model splits into stably numbered rungs, one task of one set each")
+            eq([{row.split(" turns=")[1] for row in outputs[p].splitlines() if " turns=" in row} for p in large_paths],
+               [{b} for b in blocks], "no rung parts the runtimes of one task")
+            eq(all(f"expected session {4 + 2 * 3 * 19} min" in outputs[p] for p in large_paths), True,
+               "each large-model rung includes both launches, their cooldowns and the session allowance")
+            eq(all(len({row.split()[3] for row in group}) == 1 or (seconds is not None and seconds <= ml.K_RUNG_BUDGET_SECONDS)
                    for m in d["models"] for group, seconds in ml.k_rung_groups(
                        m, [row for row in by_model.get(m["id"], []) if row.startswith("mac ")])), True,
-               "every multi-row rung has an estimate within the budget")
+               "every rung of more than one task has an estimate within the budget")
             collision = large_paths[0]
             collision.write_text("# hand-written collision\n")
             before = snapshot()
@@ -1608,6 +1623,16 @@ def main() -> int:
         named = {e.split(":")[0] for e in ml.validate(c) if "no row there runs" in e}
         eq(len(named), len(c["models"]) - len(held), f"rows_in {table} is refused for every model without a row in it")
     eq(broken(lambda m: m["sets"][s].update({"llama.cpp": []})), True, "an emptied place in a set is an error")
+    for value, bad in (({s: {"mac": "a reason"}}, False), ({s: {"mac": " "}}, True), ({s: {"desk": "a reason"}}, True), ({"w5": {"mac": "a reason"}}, True)):
+        eq(broken(lambda m: m.update(sets_out=value)), bad, f"sets_out {value} is {'refused' if bad else 'taken'}")
+    out = copy.deepcopy(d)
+    m = next(m for m in out["models"] if m["id"] == "qwen3.8-27b")
+    here = {k: "\n".join(ml.platform_rows(out, k)[0]) for k in ("mac", "ios", "android")}
+    m.pop("sets_out")
+    there = {k: "\n".join(ml.platform_rows(out, k)[0]) for k in here}
+    eq(["Qwen3.8-27B_mixed_int4 " in x and "w4h8 ---" in x for x in (here["mac"], there["mac"])] + ["Qwen3.8 27B w4h8: no rows, its card" in here["mac"]],
+       [False, True, True], "a set taken out on the Mac has no row there and says why")
+    eq([here[k] == there[k] for k in ("ios", "android")], [True, True], "and the other platforms keep theirs")
     c = copy.deepcopy(d)
     x, y = (next(m for m in c["models"] if m["base"] == b) for b in ("LiquidAI/LFM2.5-1.2B-Instruct", "LiquidAI/LFM2.5-1.2B-Thinking"))
     fx, fy = (next(n for n, f in enumerate(m["files"]) if f["runtime"] == "litert-lm" and f["set"] == "w8") for m in (x, y))
@@ -1709,6 +1734,13 @@ def main() -> int:
            "a followed file is not in the on-change table")
     eq("file=new_gpu.litertlm" in rows["android"][0] and "backend=gpu" in rows["android"][0], True, "an Android follow row names the file, GPU")
     eq(any(e["id"] == f"{repo}/new_gpu" for e in json.loads(ml.catalog(c))["litert-lm"]), True, "a Mac follow file is in the catalog")
+    # a file that only a weekly list written by hand runs: its id is in the catalog, the app was built without it
+    compiled = ml.compiled_ids()
+    ids = {e["id"] for v in json.loads(ml.catalog(d)).values() if isinstance(v, list) for e in v} | set(compiled.values())
+    named = {platform: {ml.catalog_id(f, compiled) for f in ml.in_hand_lists(d, platform, compiled)} for platform in ("mac", "ios")}
+    for platform in named:
+        eq(sorted(named[platform] - ids), [], f"every file of the hand-written weekly lists is in the catalog ({platform})")
+    eq("litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int4_gpu_ekv2048" in named["mac"] & ids - set(compiled.values()), True, "one of the Mac's is not in the app's own list")
     eq(ml.covers(m, f"{repo}/new_gpu"), True, "a followed file's id is the model's")
     m["weekly_round"] = True
     for f in m["files"]:
@@ -1722,6 +1754,13 @@ def main() -> int:
     big.update(params_b=4.5, follow=[{"ref": f"{repo}/new_gpu.litertlm", "on": ["mac", "android"]}])
     eq(all("cooldown=300" in x for x in ml.follow_rows(big, "mac") + ml.follow_rows(big, "android") if x and not x.startswith("#")),
        True, "a followed file of a 3B model rests before each row")
+    c2 = copy.deepcopy(d)
+    heavy = next(m for m in c2["models"] if m["id"] == "gemma-4-26b-a4b-it")
+    gpu_file = "litert-community/gemma-4-26B-A4B-it-litert-lm/gemma-4-26B-A4B-it-gpu"
+    heavy["follow"] = [{"ref": gpu_file + ".litertlm", "on": ["mac"]}]
+    mine = [x for x in ml.platform_rows(c2, "mac", True)[0] if x.startswith(f"mac litert-lm {gpu_file} ")]
+    eq([x.split(" turns=")[1] for x in mine], ["gemma-4-26b-a4b-it-w4-1k", "gemma-4-26b-a4b-it-w4-forced"],
+       "a followed file with the bits of a set that runs in turns runs in the same turns, once a task")
     # an id of the app's catalog that names a file other than its own last part (Qwen3-0.6B/dynamic_int8 -> Qwen3-0.6B.litertlm)
     clash = [(f"{r}/{f}", i) for (r, f), i in ml.compiled_ids().items()
              if i.count("/") == 2 and f.endswith(".litertlm") and f"{r}/{f}" != f"{i}.litertlm"]

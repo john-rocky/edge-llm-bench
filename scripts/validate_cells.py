@@ -20,6 +20,7 @@ import os
 import re
 import sys
 from collections import Counter
+from itertools import groupby
 from pathlib import Path
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -28,6 +29,8 @@ MODELS_PATH = os.path.join(ROOT, "models", "tracked-models.json")
 SIZES_PATH = os.path.join(ROOT, "scripts", "testdata", "phone-week.json")
 EXCEPTIONS_PATH = os.path.join(ROOT, "models", "phone-size-exceptions.json")
 OVER_LIMIT = "file-over-this-device-limit-models-tracked-models-json"
+# exclude= and exclude-on= with one of these reasons stop new runs alone: the last number stays in the tables
+KEEPS_LAST_NUMBER = (OVER_LIMIT, "core-ai-bundle-not-on-the-iphone")
 PLATFORMS = {"ios", "mac", "android", "windows", "linux"}
 RUNTIMES = {"mlx-swift", "llama.cpp", "coreml-llm", "litert-lm", "executorch",
             "anemll", "apple-fm", "core-ai", "cactus",
@@ -186,8 +189,9 @@ STR_KEYS = {"exclude", "exclude-on", "file", "backend", "recipe", "thinking", "e
             # builds) run as one lab job on one unit, launches alternating, so their timing compares
             # (android/ddp/run_ddp.py; other routes run the rows as usual); with turns= as two rows of that job
             "pair",
-            # DDP only: all rows with one turns=<label>, whatever their runtime, backend, build or file, run as one lab job
-            # on one unit, launch by launch in turns (android/ddp/turns.py)
+            # rows that share turns=<label> are launched in turns. Mac: neighbouring rows of one task, forwards and then
+            # backwards (A B C, C B A; scripts/bench_matrix_mac.sh). DDP: all rows of the label, whatever their runtime,
+            # backend, build or file, run as one lab job on one unit, launch by launch in turns (android/ddp/turns.py)
             "turns",
             # litert-lm on Mac / iPhone: where a task run stops at its output budget — engine (the
             # default: the engine's maxOutputTokens, counters over exactly the budget, as the Android
@@ -565,6 +569,7 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
     platforms_in_file = set()
     rests = []  # (where, model id, cool-wait) of the ios CPU text rows
     halves = {}  # {(a row without its drafter=, its other options): {on or off: where}}
+    mac_rows = []  # (line number, turns= label or None, task) of the rows a Mac runs, in order
     with open(path) as fh:
         for lineno, raw in enumerate(fh, 1):
             line = raw.split("#", 1)[0].strip()
@@ -679,8 +684,8 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
             if mac_npu:
                 # Only the pinned CoreAI file has this recipe and KV allocation.
                 import litertlm_npu_mac as npu
-                if mid != npu.MODEL or task not in (npu.TEXT, npu.NATIVE):
-                    errors.append(f"{where}: Mac LiteRT-LM NPU needs {npu.MODEL} and {npu.TEXT} or {npu.NATIVE}")
+                if mid != npu.MODEL or task not in (npu.SHORT, npu.TEXT, npu.NATIVE):
+                    errors.append(f"{where}: Mac LiteRT-LM NPU needs {npu.MODEL} and {npu.SHORT}, {npu.TEXT} or {npu.NATIVE}")
                 for key, want in (("context-tokens", str(npu.CONTEXT)), ("file", npu.FILE), ("revision", npu.REVISION)):
                     if opts.get(key) != want:
                         errors.append(f"{where}: Mac LiteRT-LM NPU needs {key}={want}")
@@ -1029,6 +1034,10 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
                                   "excluded/manual")
             if "first" in opts and (plat != "android" or opts.get("anchor") == "1"):
                 errors.append(f"{where}: first=1 is an option of android payload rows (android/bench/run_campaign.py round_order)")
+            if plat == "mac" and not opts.get("exclude") and opts.get("manual") != "1":
+                mac_rows.append((lineno, opts.get("turns"), task))
+                if "turns" in opts and opts.get("anchor") == "1":
+                    errors.append(f"{where}: the anchor cell runs once, first: no turns=")
             if "exclude-on" in opts:
                 if plat != "android":
                     errors.append(f"{where}: exclude-on= is read by the Android runner only "
@@ -1064,6 +1073,17 @@ def validate_file(path, catalog=None, require_anchor=False, schedule_path=DEFAUL
     errors.extend(f"{where}: drafter={half} stands alone: the same row with drafter={'off' if half == 'on' else 'on'} belongs into this file"
                   for found in halves.values() if len(found) == 1 for half, where in found.items())
     errors.extend(rest_errors(rests))
+    # turns= on the Mac: the rows of one label stand next to each other, two or more, with one task
+    blocks = [(label, list(rows)) for label, rows in groupby(mac_rows, key=lambda r: r[1]) if label]
+    for label in dict.fromkeys(label for label, _ in blocks):
+        mine = [rows for other, rows in blocks if other == label]
+        where = f"{path}:{mine[0][0][0]}"
+        if len(mine) > 1:
+            errors.append(f"{where}: the mac rows of turns={label} do not stand next to each other")
+        elif len(mine[0]) < 2:
+            errors.append(f"{where}: turns={label} stands on one mac row only: in turns with what?")
+        elif len({task for _, _, task in mine[0]}) > 1:
+            errors.append(f"{where}: the mac rows of turns={label} are not of one task")
     if require_anchor:
         for plat in sorted(platforms_in_file - anchors_by_platform):
             errors.append(f"{path}: no anchor=1 cell for platform {plat!r} "

@@ -12,6 +12,7 @@ REASONS = {     # any other one is shown as it is written, without its hyphens
     "app-killed-at-model-load-sigkill": "the system stopped the app while it loaded the model",
     "pixel8a-model-over-size-limit": "this list skips models of this size on this phone",
     "ple-bundle-needs-engine-patch": "the released Core AI runtime cannot run this model's file",
+    "core-ai-bundle-not-on-the-iphone": "the iPhone is waiting for the Core AI model file",
     "gemma4-exporter-has-no-mlx-path": "ExecuTorch's exporter for Gemma 4 makes no file for MLX",
     "gemma4-runner-has-no-warm-regime": "ExecuTorch's program for Gemma 4 has no warm-up run, which this row needs",
     "pinned-mlx-swift-lm-has-no-qwen4": "the release of mlx-swift-lm that is measured here has no code for Qwen 4",
@@ -39,7 +40,8 @@ REASONS = {     # any other one is shown as it is written, without its hyphens
     "file-over-this-device-limit-models-tracked-models-json": "not measured any more: the model file is larger than the largest one that this phone loads",
 }
 # Reasons that say what a list runs and nothing of the device: they are no remark beside a number that the row has from before.
-LIST_ONLY = {"not-measured-by-this-list", "this-row-is-in-a-list-of-its-own", "the-list-would-take-longer-than-a-night"}
+LIST_ONLY = {"not-measured-by-this-list", "this-row-is-in-a-list-of-its-own", "the-list-would-take-longer-than-a-night",
+             "core-ai-bundle-not-on-the-iphone"}
 
 
 # A longer explanation for someone asking about one row. The tables keep their short notes.

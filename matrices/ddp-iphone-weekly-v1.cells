@@ -16,8 +16,8 @@ ios mlx-swift google/gemma-4-E2B-it native-benchmark-1024x256 exclude=needs-more
 ios litert-lm litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32 short-chat runs=4 context-tokens=2048 turns=qwen3.5-0.8b
 ios litert-lm litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32 short-chat backend=cpu runs=4 context-tokens=2048 turns=qwen3.5-0.8b
 ios llama.cpp ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0 short-chat runs=4 context-tokens=2048 turns=qwen3.5-0.8b
-ios mlx-swift mlx-community/Qwen3.5-0.8B-MLX-8bit short-chat runs=4 context-tokens=2048 turns=qwen3.5-0.8b
-ios mlx-swift mlx-community/Qwen3.5-0.8B-MLX-8bit native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=qwen3.5-0.8b
+ios mlx-swift mlx-community/Qwen3.5-0.8B-8bit short-chat runs=4 context-tokens=2048 turns=qwen3.5-0.8b
+ios mlx-swift mlx-community/Qwen3.5-0.8B-8bit native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=qwen3.5-0.8b
 ios llama.cpp ggml-org/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q8_0 native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=qwen3.5-0.8b
 ios litert-lm litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32 native-benchmark-1024x256 backend=cpu runs=4 cool-wait=30 context-tokens=2048 turns=qwen3.5-0.8b
 ios litert-lm litert-community/Qwen3.5-0.8B/Qwen3.5-0.8B_dynamic_wi8_afp32 native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=qwen3.5-0.8b
@@ -49,12 +49,12 @@ ios llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.
 ios litert-lm litert-community/Qwen3-1.7B native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=qwen3-1.7b
 
 # --- MiniCPM5-2B w4e8
-ios litert-lm litert-community/MiniCPM5-2B/int4 short-chat runs=4 context-tokens=2048 turns=minicpm5-2b
+ios litert-lm litert-community/MiniCPM5-2B/int4_v0200 short-chat runs=4 context-tokens=2048 turns=minicpm5-2b
 ios llama.cpp mlboydaisuke/edge-llm-bench-files/MiniCPM5-2B/MiniCPM5-2B-Q4_0-emb-Q8_0.gguf short-chat runs=4 context-tokens=2048 turns=minicpm5-2b
 ios mlx-swift mlboydaisuke/MiniCPM5-2B-MLX-w4e8 short-chat runs=4 context-tokens=2048 turns=minicpm5-2b
 ios mlx-swift mlboydaisuke/MiniCPM5-2B-MLX-w4e8 native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=minicpm5-2b
 ios llama.cpp mlboydaisuke/edge-llm-bench-files/MiniCPM5-2B/MiniCPM5-2B-Q4_0-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=minicpm5-2b
-ios litert-lm litert-community/MiniCPM5-2B/int4 native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=minicpm5-2b
+ios litert-lm litert-community/MiniCPM5-2B/int4_v0200 native-benchmark-1024x256 runs=4 cool-wait=30 context-tokens=2048 turns=minicpm5-2b
 
 # --- Bonsai 2 2B (Q2_0) w4e8: followed from release to release, not ranked between runtimes
 #   llama.cpp: no file with the same bits is in the model list

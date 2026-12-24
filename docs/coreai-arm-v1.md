@@ -29,9 +29,12 @@ bundle folders `stock_<model>_ctx2048` (`CoreAIRuntime.bundleSpec`, the stock pa
 GPU engine, "Core AI arm (v2)" in `docs/dashboard-cells-v1.md`) are a different arm and never pool
 with these.
 
-Cells: `matrices/dashboard-coreai-v1-ios.cells`, `matrices/dashboard-coreai-v1-mac.cells` (the
-dashboard model set × the 1K text task and the protocol 1024/256, each model's Core AI rows next to
-the same model's LiteRT-LM rows, so both arms run in one session on one build and one OS). Runners:
+The manual iPhone list is `matrices/dashboard-coreai-v1-ios.cells`. Weekly Mac part `c`
+(`matrices/dashboard-coreai-v1-mac.cells`) runs 1K text and the forced 1024/256 task on the
+Neural Engine. Stage all five local Core AI exports with 2,048 tokens of context.
+Gemma 4 E2B also runs on LiteRT-LM NPU with 4,096 tokens. LiteRT-LM GPU runs with
+the other GPUs in the text, native and tracked lists.
+The two runners are
 `scripts/bench_matrix_iphone.sh` (the app, `--yardstick-autorun`) and `scripts/bench_matrix_mac.sh`
 (the yardstick), both through `./bench matrix`.
 
@@ -211,13 +214,13 @@ The LiteRT-LM GPU file mixes INT2, INT4 and INT8 decoder weights with INT8 matri
 and uses INT2 and INT4 for the two embedding tables.
 
 Both instruments write `litert-lm-npu` schema-v1 JSONL directly. Run 1 is cold and runs
-2..N are warm in one process. The text task uses a fresh greedy conversation on one engine
-per cell. Its TTFT runs from conversation creation to the first streamed chunk. The
+2..N are warm in one process. Each text task uses a fresh greedy conversation on one engine
+per cell. Its TTFT runs from conversation creation to the first nonempty text. The
 native passes share one `Benchmark` engine, each in a session of its own (until 2026-12-23 every
 pass built a new engine; stamp `+litert-one-engine` since), and take TTFT from `BenchmarkInfo`.
 Both use its token counts and rates with speculative decoding off. Native runs require
-exactly 1024 prompt and 256 generated tokens. The text prompt requires at least 1000
-tokens. A reply that repeats itself (`stored_reply.repeats`, the whole reply) fails `conditions.textCheck`. Its rates
+exactly 1024 prompt and 256 generated tokens. The 1K prompt requires at least 1000
+tokens. Short chat requires 10 to 100 prompt tokens and allows at most 128 reply tokens. A reply that repeats itself (`stored_reply.repeats`, the whole reply) fails `conditions.textCheck`. Its rates
 stay in the record so the gate can flag the loop without retrying. The summary excludes
 the failed text check from speed comparisons.
 
@@ -248,17 +251,15 @@ the detected signature (e.g. `prefill_128`). Missing evidence fails the run with
   (from under a minute to several minutes, on the Mac as on a phone; `YARDSTICK_COREAI_PREPARE
   cached=0`) and caches it under the OS build and the executable's name (Mac:
   `~/Library/Caches/coreai-cache/<OS build>/<binary name>/<main.hash>/…`; iPhone: the app
-  container's `Library/Caches/coreai-cache/…`). A sitting specializes each bundle with one
-  unmeasured launch (a short-chat run) before its cells, so no measured launch builds the cache
-  (fairness rule 2: first-ever is not cold); a protocol line that still says `prepare_cached=0`
-  imports as `firstEver`. On the Mac Studio M4 Max (macOS 27.0, 26A428) the first load of each
-  bundle under a binary name with no cache entry took 46 s (Gemma 4 E2B), 88 s (E4B), 343 s
-  (Qwen3 0.6B), 508 s (1.7B) and 717 s (4B) on 2026-10-08; a cached load (`cached=1`) took under
-  a second before the engine's warmup. The specialization is therefore done before the sitting,
-  outside its measurement window, under the name the sitting runs (`yardstick`, not a copy). A Mac
-  yardstick rebuilt under the same name can find the previous build's entry and fail its first
-  function load (`[warmup] nilError`): run a byte-identical copy under a new name, or delete that
-  entry. On a phone, a cached load that is killed (memory high-water) or fails is not proof that
+  container's `Library/Caches/coreai-cache/…`). The Mac runner makes an unrecorded short chat before timing a row unless
+  `~/.cache/edge-llm-bench/coreai-loads.tsv` links the unchanged copy to this executable's SHA-256.
+  The limit is `COREAI_FIRST_LOAD_TIMEOUT` seconds (default 1200). The dry run explains the decision.
+  On a phone, prepare the bundle with a short chat by hand. A protocol line with `prepare_cached=0`
+  imports as `firstEver`.
+- If a previous copy fails to load with `[warmup] nilError`, the runner sets that copy aside and retries once.
+  A failed preparation goes in `FAILURES.txt`. Later rows for that bundle skip preparation and timing for
+  the rest of the list. A measured launch that fails with `nilError` invalidates the note.
+  On a phone, a cached load that is killed (memory high-water) or fails is not proof that
   the bundle cannot run: delete only that bundle's entry and specialize again once.
 - Stop tokens: Apple's runner set — the tokenizer's EOS plus `LanguageConfig.additionalStopTokenIds`
   (apple/coreai-models `swift/Sources/CoreAILanguageModels/Bundle/LanguageConfig.swift` 194: the

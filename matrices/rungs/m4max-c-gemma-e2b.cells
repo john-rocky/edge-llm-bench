@@ -7,5 +7,3 @@ mac core-ai core-ai/gemma4-e2b-stock-ctx2048 long-context-1024-gen256 backend=an
 mac core-ai core-ai/gemma4-e2b-stock-ctx2048 native-benchmark-1024x256 backend=ane cooldown=300 context-tokens=2048 runs=4
 mac litert-lm litert-community/gemma-4-E2B-it-litert-lm long-context-1024-gen256 backend=npu file=gemma-4-E2B-it_coreai_4k.litertlm revision=c6a1202a829ddd234650c1adaebfa7215c935c8b cooldown=300 context-tokens=4096 runs=4
 mac litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 backend=npu file=gemma-4-E2B-it_coreai_4k.litertlm revision=c6a1202a829ddd234650c1adaebfa7215c935c8b cooldown=300 context-tokens=4096 runs=4
-mac litert-lm litert-community/gemma-4-E2B-it-litert-lm long-context-1024-gen256 cooldown=300 context-tokens=2048 runs=4
-mac litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 cooldown=300 context-tokens=2048 runs=4

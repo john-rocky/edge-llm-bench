@@ -5,6 +5,7 @@ SKIPPED.txt and FAILURES.txt. The records are read by build_summary.py, so a run
 results/summary/device-runs.csv. Stdlib only, no network.
 """
 import collections
+import functools
 import glob
 import json
 import math
@@ -220,6 +221,13 @@ def _stopped(line, code):
     return said + (f" (exit code {code})" if code else "")
 
 
+@functools.cache
+def _weekly_lists():
+    """Fallbacks used before the weekly lists changed. These sessions have no copy of their own.
+    Keep the old line numbers too. A fallback is not evidence that the whole list was run."""
+    return read_json(os.path.join(os.path.dirname(__file__), "weekly_lists.json")) or {}
+
+
 def _read_notes(folder, name):
     """SKIPPED.txt and FAILURES.txt of a sitting, and the lines of the cells file it ran."""
     base = os.path.join(folder.raw, name)
@@ -253,7 +261,11 @@ def _read_notes(folder, name):
         own = os.path.isfile(copy)
         folder.copied.update([name] if own else [])
         shown = os.path.basename(cells) if os.path.isabs(cells) else cells      # a place on somebody's computer is not for a page
-        folder.commands[name] = _cells(copy if own else os.path.join(ROOT, cells), shown)
+        previous = _weekly_lists()
+        if not own and previous.get("sessions", {}).get(name) == cells:
+            folder.commands[name] = _cells(("weekly", cells), shown, previous["lists"][cells])
+        else:
+            folder.commands[name] = _cells(copy if own else os.path.join(ROOT, cells), shown)
         planned = [c for c in folder.commands[name] if c["platform"] == platform_of(session)
                    and session.get("device_key") not in c["exclude_on"]]
         if own or (planned and len(planned) == session.get("cells_expected")):
@@ -318,12 +330,14 @@ def list_lines(path):
 _CELLS = {}
 
 
-def _cells(path, name):
+def _cells(path, name, lines=None):
     """The lines of a cells file as (file, line text, its number, arm, model id, task, options); [] when it is not in this checkout.
     A line with an option this checkout does not know (the list came from another one) is read by its words."""
     if path not in _CELLS:
         out = []
-        for count, raw in enumerate(_lines(path, blank=True), 1):
+        if lines is None:
+            lines = _lines(path, blank=True)
+        for count, raw in enumerate(lines, 1):
             text = raw.split("#", 1)[0].strip()
             try:
                 platform, runtime, model_id, task, opts = _parse(text) if text else (None,) * 5

@@ -2,13 +2,16 @@
 # with the session anchor first, so every comparison in it stays inside one session. A short daytime sitting runs one rung;
 # the part counts done for the week once every rung of it has an admitted session (scripts/dashboard_job.py part_sessions).
 mac mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3
-mac mlx-swift mlx-community/Qwen3-1.7B-4bit short-chat
-mac litert-lm litert-community/Qwen3-1.7B short-chat
-mac llama.cpp unsloth/Qwen3-1.7B-GGUF/Q4_K_M short-chat
+mac mlx-swift mlx-community/Qwen3-1.7B-4bit short-chat context-tokens=2048
+mac litert-lm litert-community/Qwen3-1.7B short-chat context-tokens=2048
+mac llama.cpp unsloth/Qwen3-1.7B-GGUF/Q4_K_M short-chat context-tokens=2048
 mac core-ai core-ai/qwen3-1.7b-gpu short-chat
-mac executorch own-export/Qwen3-1.7B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048 short-chat backend=xnnpack local=1 file=Qwen3-1.7B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte recipe=et1.5.1-xnnpack-8da4w-g128-emb8
+mac litert-lm litert-community/Qwen3-1.7B short-chat backend=cpu context-tokens=2048 turns=qwen3-1.7b-cpu-chat
+mac litert-lm litert-community/Qwen3-1.7B/int8 short-chat backend=cpu context-tokens=2048 turns=qwen3-1.7b-cpu-chat
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/Qwen3-1.7B/Qwen3-1.7B-Q4_0-pure.gguf short-chat backend=cpu context-tokens=2048 turns=qwen3-1.7b-cpu-chat
+mac onnxruntime-genai onnx-community/Qwen3-1.7B-ONNX short-chat backend=cpu file=onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128 revision=cc6a06a21d614e9b8e92a6adfab1074d4e7d2438 context-tokens=2048 turns=qwen3-1.7b-cpu-chat
+mac executorch own-export/Qwen3-1.7B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048 short-chat backend=xnnpack local=1 file=Qwen3-1.7B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte recipe=et1.5.1-xnnpack-8da4w-g128-emb8 turns=qwen3-1.7b-cpu-chat
 mac executorch own-export/Qwen3-1.7B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048 short-chat backend=xnnpack local=1 file=Qwen3-1.7B-ET1.5.1-xnnpack-8da4w-emb8-ctx2048.pte recipe=et1.5.1-xnnpack-8da4w-g128-emb8 beside=v1.6.0
 mac executorch own-export/Qwen3-1.7B-ET1.5.1-mlx-4w-emb8-ctx2048 short-chat backend=mlx local=1 file=Qwen3-1.7B-ET1.5.1-mlx-4w-emb8-ctx2048.pte recipe=et1.5.1-mlx-4w-g128-emb8
 mac executorch own-export/Qwen3-1.7B-ET1.5.1-mlx-4w-emb8-ctx2048 short-chat backend=mlx local=1 file=Qwen3-1.7B-ET1.5.1-mlx-4w-emb8-ctx2048.pte recipe=et1.5.1-mlx-4w-g128-emb8 beside=v1.6.0
-mac onnxruntime-genai onnx-community/Qwen3-1.7B-ONNX short-chat backend=cpu file=onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128 revision=cc6a06a21d614e9b8e92a6adfab1074d4e7d2438 context-tokens=2048
 mac onnxruntime-genai onnx-community/Qwen3-1.7B-ONNX short-chat backend=webgpu file=onnxruntime/webgpu/webgpu-int4-kld-block-32 revision=cc6a06a21d614e9b8e92a6adfab1074d4e7d2438 context-tokens=2048

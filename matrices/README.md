@@ -46,6 +46,7 @@ which configurations the published runs used.
 | `runs=N` | process-launch run count for this cell (default: runner's `RUNS`, 4) |
 | `context-tokens=N` | forwarded to the harness `--context-tokens` |
 | `max-tokens=N` | forwarded to the harness `--max-tokens` |
+| `turns=<label>` | Adjacent Mac rows with the same label and task run forwards and backwards (A B C C B A). Each row keeps both launches in one file. The retry gate stays off for these rows. |
 | `cooldown=S` | seconds of cooldown BEFORE this cell (default: runner's `BASE_COOLDOWN`). On Android the row that runs right after this one rests at least as long too |
 | `anchor=1` | reference benchmark that runs first in each set. The recurring job admits or refuses the session by it |
 | `first=1` | Android: this row runs before the others in every round. Without it every second round of a list runs backwards, so that no arm always follows the same other arm |
@@ -106,10 +107,9 @@ which configurations the published runs used.
 - `dashboard-executorch-v1-{android,mac}.cells` — the ExecuTorch arm (own exports of the
   dashboard model set with ExecuTorch v1.5.1, XNNPACK; short-chat and the 1K text task):
   `docs/executorch-arm-v1.md`.
-- `dashboard-coreai-v1-{ios,mac}.cells` — the Core AI stock arm (2026-10-08): Apple's own exports
-  (apple/coreai-models bd3c539, each model's default recipe, context 2048) of the dashboard model set
-  on the Neural Engine, `backend=ane`, the 1K text task and the protocol 1024/256 beside the same
-  models' LiteRT-LM rows, both measured in the same set of runs: the Mac's every week, the iPhone's by hand. `docs/coreai-arm-v1.md`.
+- `dashboard-native-v1-mac.cells` runs the forced 1,024 / 256 task in weekly part `n`.
+- `dashboard-coreai-v1-mac.cells` runs five 2,048-token Core AI exports and LiteRT-LM NPU for Gemma 4 E2B in part `c`.
+  The iPhone stock list runs by hand. See `docs/coreai-arm-v1.md`.
 - `tts-rtf-v1.cells` — the TTS real-time-factor cells (Qwen3-TTS-12Hz-0.6B-Base
   through its public LiteRT reference pipeline on the Mac CPU and, since 2026-09-27,
   the sample's own Android app on the Galaxy S26 CPU, ASR round trip as the audio

@@ -116,8 +116,14 @@ reference measurement, the same in every file, that shows how fast the Mac is at
 table's order. Each file is meant to run in about 30 minutes, so that it fits between other work and a run that breaks
 off costs little. A model that needs longer gets the files `-1`, `-2` and so on. The times are estimates, from the
 slowest row measured so far (`mac_row_minutes`), else from the model's size; a model with no measured time and 10 billion
-parameters or more, or of unknown size, gets one file for each row. In `ops/dashboard-v1/schedule.json` these files are
-part `k` of the Mac's week.
+parameters or more, or of unknown size, gets one file per task and set. All runtimes of one task and set
+stay together even if the group exceeds 30 minutes. For files of at least 12 GB the group runs forwards and
+backwards. Both launches and both rests count towards the estimate. A followed LiteRT-LM file with matching
+bits joins the group. These files form part `k` in `ops/dashboard-v1/schedule.json`.
+
+`sets_out` names a set, a platform and the reason to omit the set there. The Mac omits the Qwen3.8 27B
+mixed set because the model card recommends the 4-bit file for the pinned GPU release.
+The extra catalog also includes files named only in hand-written weekly lists.
 
 The Android table is also written in parts, `matrices/dashboard-tracked-v1-android-<n>.cells`, for the phones that
 cannot hold all of its files at once. `devices.<phone>.part_gb` is the room one part may take on that phone, in GB: its

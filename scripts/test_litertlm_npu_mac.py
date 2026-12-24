@@ -93,10 +93,13 @@ class Engine:
     def create_conversation(self, *, sampler_config, max_output_tokens, enable_speculative_decoding):
         time.sleep(.01)
         assert self.ready and created == 1 and not enable_speculative_decoding
-        assert sampler_config.top_k == 1 and sampler_config.temperature == 0 and max_output_tokens == 256
-        return Conversation()
+        assert sampler_config.top_k == 1 and sampler_config.temperature == 0 and max_output_tokens in (128, 256)
+        return Conversation(max_output_tokens)
 
 class Conversation:
+    def __init__(self, cap):
+        self.cap = cap
+
     def __enter__(self):
         return self
 
@@ -106,7 +109,7 @@ class Conversation:
     def send_message_stream(self, prompt):
         global conversations
         conversations += 1
-        assert prompt == PROMPTS["long-context-1024-gen256"][0]
+        assert (prompt, self.cap) == PROMPTS[os.getenv("TEXT_TASK", "long-context-1024-gen256")]
         if fault == f"loop-{conversations}":
             yield "handling" * 40
             return
@@ -258,7 +261,7 @@ class NpuTests(unittest.TestCase):
                 self.assertEqual(m["harnessStamp"], npu.STAMP + (npu.ONE_ENGINE if task == npu.NATIVE else ""))
                 if task == npu.TEXT:
                     self.assertEqual(c["promptVersion"], npu.VERSIONS[task])
-                    self.assertEqual(p["promptSha256"], hashlib.sha256(npu.PROMPT.encode()).hexdigest())
+                    self.assertEqual(p["promptSha256"], hashlib.sha256(npu.PROMPTS[task][0].encode()).hexdigest())
                     if k == 0:
                         self.assertFalse(c["cachePopulatedBefore"])
                         self.assertFalse(c["cacheHit"])
@@ -360,6 +363,27 @@ class NpuTests(unittest.TestCase):
         self.assertIn("unexpected token counts", runs[0]["failureDetail"])
         self.assertNotIn("decodeTokensPerSecond", runs[0]["metrics"])
 
+    def test_short_chat(self):
+        self.cells.write_text(self.rows[0].replace(npu.TEXT, npu.SHORT))
+        self.assertEqual(validate_cells.validate_file(self.cells, catalog={}), ([], []))
+        self.driver_run(1, task=npu.SHORT, TEXT_TASK=npu.SHORT, TEXT_COUNT="9")
+        self.driver_run(0, task=npu.SHORT, TEXT_TASK=npu.SHORT, TEXT_COUNT="19")
+        runs = [r for _, r in self.records()]
+        self.assertEqual([r["status"] for r in runs], ["failed", "ok", "ok"])
+        for k, r in enumerate(runs[1:]):
+            c, m = r["conditions"], r["metrics"]
+            self.assertEqual((r["task"], m["promptTokenCount"], c["maxOutputTokens"]), ("short-chat", 19, 128))
+            self.assertEqual((c["engineReused"], "engineCreateSeconds" in m), (k > 0, k == 0))
+            self.assertEqual(c["engineSettings"]["max_output_tokens"], 128)
+            self.assertEqual(c["engineSettings"]["max_num_tokens"], npu.CONTEXT)
+            self.assertNotIn("promptVersion", c)  # its text never changed
+            self.assertEqual(r["provenance"]["promptSha256"], hashlib.sha256(npu.PROMPTS["short-chat"][0].encode()).hexdigest())
+
+    def test_a_short_chat_is_counted_with_a_short_prompt_only(self):
+        for count, rc in (("10", 0), ("100", 0), ("101", 1), ("1123", 1)):
+            self.driver_run(rc, task=npu.SHORT, TEXT_TASK=npu.SHORT, TEXT_COUNT=count)
+        self.driver_run(1, task=npu.SHORT, TEXT_COUNT="19")      # the engine is handed the other text
+
     def test_repetition_is_flagged_without_retry(self):
         self.cells.write_text(self.rows[0] + "\n")
         log = self.matrix(FAULT="loop-4")
@@ -457,8 +481,8 @@ sys.exit(75)
 
     def test_header_documents_python_arm(self):
         header = CELLS.read_text().split("# ---- session anchors")[0]
-        for phrase in ("Gemma 4 E2B", "third arm", "LiteRT-LM NPU", "scripts/litertlm_npu_mac.py",
-                       "both instruments", "schema-v1 records"):
+        for phrase in ("Gemma 4 E2B", "Neural Engine", "LiteRT-LM NPU", "scripts/litertlm_npu_mac.py",
+                       "LiteRT-LM NPU also runs both tasks", "schema-v1 records"):
             self.assertIn(phrase, header)
 
     def test_staging_and_pin(self):
@@ -481,7 +505,7 @@ sys.exit(75)
 
     def test_reject_other_cells(self):
         for old, new in (("4096", "2048"), (npu.FILE, "gpu.litertlm"), (npu.REVISION, "0" * 40),
-                         (npu.TEXT, "short-chat"), ("mac ", "ios "), ("backend=npu", "backend=gpu")):
+                         (npu.TEXT, "long-context-2048-gen256"), ("mac ", "ios "), ("backend=npu", "backend=gpu")):
             self.cells.write_text(self.rows[0].replace(old, new))
             self.assertTrue(validate_cells.validate_file(self.cells)[0], new)
 

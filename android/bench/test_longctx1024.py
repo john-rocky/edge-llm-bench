@@ -132,22 +132,24 @@ class TaskContract(unittest.TestCase):
 
 class CellsContract(unittest.TestCase):
     TWIN_RUNTIMES = ("litert-lm", "llama.cpp", "mlx-swift", "executorch", "onnxruntime-genai")
+    # On the Mac's CPU the reply of Qwen3 0.6B to the 1K text repeats itself, so no 1K group stands beside this short chat.
+    CHAT_ALONE = "qwen3-0.6b-cpu-chat"
 
     def test_every_short_chat_row_has_one_1024_twin(self):
         weekly = pinned_rows(WEEKLY)
         twins = [r for r in weekly if r[4] == TASK]
-        expected = 0
+        paired = set()        # the anchor and the row of its model that the table reads share one 1024 row
         for line, plat, rt, mid, task, opts in weekly:
             if task != "short-chat":
                 continue
             # one arm = runtime + backend (Android litert cpu and gpu share the model id)
             matches = [t for t in twins if t[1:4] == (plat, rt, mid)
                        and t[5].get("backend") == opts.get("backend")]
-            if rt not in self.TWIN_RUNTIMES:
+            if rt not in self.TWIN_RUNTIMES or opts.get("turns") == self.CHAT_ALONE and rt in ("litert-lm", "llama.cpp"):
                 self.assertEqual(matches, [], f"no 1024 row for {rt}: {line}")
                 continue
-            expected += 1
             self.assertEqual(len(matches), 1, line)
+            paired.add(matches[0][0])
             twin = matches[0][5]
             for key in ("backend", "engine-build", "file", "cooldown", "exclude"):
                 self.assertEqual(twin.get(key), opts.get(key), f"{key}: {matches[0][0]}")
@@ -157,13 +159,15 @@ class CellsContract(unittest.TestCase):
                 self.assertNotIn("context-tokens", twin)
             else:
                 self.assertEqual(twin.get("context-tokens"), str(CTX))
-        self.assertEqual(len(twins), expected)
+        self.assertEqual({t[0] for t in twins}, paired)
         # The original 69 pairs, three arms per added model, including excluded MLX pairs, and the second GPU file of LFM3-1.7B
-        # that the Mac runs beside the older one.
-        self.assertEqual(len(twins), 69 + 3 * (2 + 2 + 4) + 1)
+        # that the Mac runs beside the older one. Then LiteRT-LM and llama.cpp on the Mac's CPU: three rows of Qwen3 1.7B, two of 4B.
+        self.assertEqual(len(twins), 69 + 3 * (2 + 2 + 4) + 1 + 3 + 2)
 
     def test_weekly_rows_are_the_1024_set(self):
-        weekly = {r[0] for r in pinned_rows(WEEKLY) if r[4] == TASK}
+        def alone(row):       # as a row that runs in no turns
+            return re.sub(r" turns=\S+", "", row)
+        weekly = {alone(r[0]) for r in pinned_rows(WEEKLY) if r[4] == TASK}
         # The standalone 1024 files retain their original Android GPU build and the Mac's 300 s rest.
         def now(row):
             row = re.sub(r"(?<=engine-build=)v[0-9.]+-pregpu", GPU_BUILD, row)
@@ -172,7 +176,7 @@ class CellsContract(unittest.TestCase):
                    for path in ONLY_1024 for r in rows(path) if r[4] == TASK}
         for part, count in (("android-t", 6), ("ios-t", 6), ("mac-t", 7), ("mac-u", 6)):
             platform, part = part.split("-")[0], ROOT / f"matrices/dashboard-text-v1-{part}.cells"
-            added = [r[0] for r in pinned_rows(part) if r[1] == platform and r[4] == TASK]
+            added = [alone(r[0]) for r in pinned_rows(part) if r[1] == platform and r[4] == TASK]
             self.assertEqual(len(added), count)
             defined.update(added)
         self.assertEqual(weekly, defined)

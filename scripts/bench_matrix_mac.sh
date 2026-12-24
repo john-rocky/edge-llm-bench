@@ -162,6 +162,7 @@ coreai_folder(){ # <model-id> -> bundle folder, mirroring CoreAIRuntime.bundleSp
     core-ai/gemma4-e4b-gpu) echo gemma4_e4b_gpu ;;
     # Apple's own exports on the stock path (folder prefix stock_, CoreAIRuntime.bundleSpec)
     core-ai/gemma4-e2b-stock-ctx2048) echo stock_gemma4_e2b_ctx2048 ;;
+    core-ai/gemma4-e2b-stock-ctxdefault) echo stock_gemma4_e2b_ctxdefault ;;
     core-ai/gemma4-e4b-stock-ctx2048) echo stock_gemma4_e4b_ctx2048 ;;
     core-ai/qwen3-0.6b-stock-ctx2048) echo stock_qwen3_0_6b_ctx2048 ;;
     core-ai/qwen3-1.7b-stock-ctx2048) echo stock_qwen3_1_7b_ctx2048 ;;
@@ -247,23 +248,77 @@ PY
   return 0
 }
 
+coreai_cache(){ python3 "$REPO/scripts/coreai_cache.py" "$@"; }
+
 coreai_first_load(){
-  # A comparison's Core AI bundle may be new to this Mac: its first load compiles the model, which takes minutes, and
-  # the system keeps the result. This launch does that. Its record is not kept, so the time is in no number, and the
-  # cell rests again before its own runs. (bash dynamic scope: mid/task/ctx/cool are run_cell locals.)
-  local -a to=() launch_env=()
-  local scratch rc=0
+  # A comparison makes its own first load before its first start, with the home from model_launch_env.
+  local folder info state=unknown sha why="the runner cannot identify the compiled copy" action="first load"
+  local failed rc reason scratch started aside="" limit="${COREAI_FIRST_LOAD_TIMEOUT:-1200}"
+  local -a launch_env=()
+  for failed in ${coreai_failed[@]+"${coreai_failed[@]}"}; do
+    if [ "${failed%% *}" = "$mid" ]; then
+      echo "FAIL core-ai $mid $task ${failed#* } (not tried again)" >> "$OUT/FAILURES.txt"
+      return 1
+    fi
+  done
+  # The later starts of a comparison find the copy that the load before its first start made.
+  [ -z "${BENCH_MODEL_HOME:-}" ] || [ "${start:-1}" = 1 ] || return 0
+  folder="$(coreai_folder "$mid")"
+  if [ -n "${BENCH_MODEL_HOME:-}" ]; then
+    why="a comparison loads the model once before measuring"
+  elif [ -z "$folder" ]; then
+    # A locally staged export can be known only to the installed program.
+    [ "$is_local" = 1 ] || return 0
+  else
+    if info="$(coreai_cache check "$YS" "$BENCH_COREAI_MODELS_DIR/$folder" "$(sw_vers -buildVersion)")"; then
+      IFS=$'\t' read -r state coreai_copy sha why <<<"$info"
+      case "$state" in
+        trusted) action="no first load" ;;
+        skip) action="no first load"; coreai_copy="" ;;
+      esac
+    fi
+  fi
+  if [ "$DRY_RUN" = 1 ]; then
+    printf 'DRY-RUN   %s for %s: %s\n' "$action" "$mid" "$why"
+    return
+  fi
+  [ "$action" = "first load" ] || return 0
+
   model_launch_env
-  command -v gtimeout >/dev/null && to=(gtimeout "${CELL_TIMEOUT:-1800}")
-  scratch="$(mktemp -d)"
-  log "first load of $mid, which compiles the model for this Mac (not counted, $(date +%H:%M:%S))"
-  ${to[@]+"${to[@]}"} ${launch_env[@]+"${launch_env[@]}"} "$YS" run --runtime core-ai --model-id "$mid" --task short-chat \
-    --runs 1 --output "$scratch/first-load.jsonl" ${ctx:+--context-tokens "$ctx"} 2>&1 || rc=$?
+  scratch="$(mktemp -d)" || return 1
+  log "$mid: $why"
+  while :; do
+    log "first load of $mid, which compiles the model for this Mac (not counted, $(date +%H:%M:%S))"
+    started=$SECONDS
+    gtimeout --kill-after=30 "$limit" ${launch_env[@]+"${launch_env[@]}"} "$YS" run --runtime core-ai --model-id "$mid" \
+      --task short-chat --runs 1 --output "$scratch/first-load${aside:+-retry}.jsonl" ${ctx:+--context-tokens "$ctx"} 2>&1 | tee "$scratch/log"
+    rc=${PIPESTATUS[0]}
+    [ "$rc" = 0 ] && break
+    if [ "$rc" = 124 ] || { [ "$rc" = 137 ] && [ $((SECONDS - started)) -ge "$limit" ]; }; then
+      reason="the load took longer than $limit s"
+    elif [ "$rc" = 137 ]; then
+      reason="the load was killed"
+    elif grep -Fq '[warmup] nilError' "$scratch/log"; then
+      if [ "$state" = present ] && [ -z "$aside" ] && aside="$(coreai_cache aside "$coreai_copy")"; then
+        log "set aside the compiled copy of $mid as $aside"
+        continue
+      fi
+      reason="Core AI could not load the model ([warmup] nilError)${aside:+, also after the compiled copy was set aside}"
+    else
+      reason="$(coreai_cache error "$scratch/log")"
+    fi
+    break
+  done
   rm -rf "${scratch:?}"
   if [ "$rc" != 0 ]; then
-    echo "FAIL core-ai $mid $task (first load, exit $rc)" >> "$OUT/FAILURES.txt"
+    reason="(first load, exit $rc): $reason"
+    coreai_failed+=("$mid $reason")
+    echo "FAIL core-ai $mid $task $reason" >> "$OUT/FAILURES.txt"
     log "first load of $mid failed (exit $rc)"
     return 1
+  fi
+  if [ -n "$coreai_copy" ]; then
+    coreai_cache note "$coreai_copy" "$sha" || log "could not save the first load of $mid"
   fi
   log "cooldown ${cool}s"
   sleep "$cool"
@@ -351,13 +406,20 @@ run_ys_cell(){
         look=$(python3 "$REPO/scripts/mac_host_busy.py" snapshot "$$" --log "$OUT/other-programs.local.txt") || look=""
       fi ;;
   esac
+  local nil=""
+  [ -z "$coreai_copy" ] || nil="$(mktemp)"
   weight_cache_ours && started="$(mktemp "${TMPDIR:-/tmp}/bench-launch.XXXXXX")"
   ${to[@]+"${to[@]}"} ${launch_env[@]+"${launch_env[@]}"} "$YS" run --runtime "$rt" --model-id "$mid" --task "$task_arg" --runs "$runs" \
     ${extra[@]+"${extra[@]}"} --output "$OUT/${slug}.jsonl" 2>&1 \
-    | LC_ALL=C awk '{ l[NR] = $0; if (/^error|[Ee]rror:|^yardstick: run=/) keep[NR]; if (!((NR - 4) in keep)) delete l[NR - 4] }
+    | LC_ALL=C awk -v nil="$nil" 'nil && /nilError/ { print "nilError" > nil }
+           { l[NR] = $0; if (/^error|[Ee]rror:|^yardstick: run=/) keep[NR]; if (!((NR - 4) in keep)) delete l[NR - 4] }
            END { for (i = 1; i <= NR; i++) if (i in l) print l[i] }'   # errors, run lines and the last four lines
   local rc=$?
   if [ "${release_list:-0}" = 1 ] && [ "$rt" = "litert-lm" ]; then drop_weight_caches; fi
+  if [ -n "$nil" ]; then
+    if [ "$rc" != 0 ] && [ -s "$nil" ]; then coreai_cache forget "$coreai_copy"; fi
+    rm -f "$nil"
+  fi
   # The merge reads the GPU once more: what other programs used of it since the look.
   if [ -n "$look" ] && ! python3 "$REPO/scripts/mac_host_busy.py" merge "$output" "$look" --offset "$offset" --exclude "$$"; then
     echo "error: busyOthers annotation failed for $output (launch rc=$rc)" >&2
@@ -386,11 +448,12 @@ run_ys_cell(){
 }
 
 # LiteRT-LM keeps a weight cache per model file beside its other caches, as large as the weights: three models left 90 GB on
-# 2026-12-19, and the CPU path's XNNPACK cache of one 27B file 25.7 GB on 2026-12-22. So at most one row's is on the disk:
+# 2026-12-19, and the CPU path's XNNPACK cache of one 27B file 25.7 GB on 2026-12-22. Keep one row or one group in turns at a time.
 #   - one launch of one pass, not recorded, writes it before the row's first counted launch (build_weight_cache). A launch that
 #     writes it has the weights in memory twice: LFM3 1.7B read 988 to 996 MB with the cache dropped after every launch
 #     (2026-12-20 to 12-23), 715 to 718 MB with the cache there.
-#   - it stays while the next LiteRT-LM launch of the list is of the same row, and goes after the row's last one, or when the
+#   - a group in turns keeps its caches until the reverse pass ends. Otherwise a cache stays while the next LiteRT-LM
+#     launch is of the same row. The runner also drops the caches when the
 #     runner ends or is stopped (drop_weight_caches). Only files written since this runner began, and open in no process.
 #   - a runner that is killed outright cannot do that. So two files beside the caches say when it began and which model files it
 #     launched; the next runner takes away what those name (drop_left_over_caches), and nothing else.
@@ -433,24 +496,35 @@ weight_cache_room(){ # 0 = the row's cache fits and BENCH_DISK_FLOOR_GB stay fre
 }
 
 build_weight_cache(){ # before the row's cooldown -> 1 when the row cannot run
-  weight_cache_ours && [ "$CACHE_LINE" != "$line" ] || return 0
-  drop_weight_caches
+  weight_cache_ours || return 0
+  local built
+  if [ -n "$turn_group" ]; then
+    for built in ${group_caches[@]+"${group_caches[@]}"}; do
+      [ "$built" != "$line" ] || return 0
+    done
+  else
+    [ "$CACHE_LINE" != "$line" ] || return 0
+    drop_weight_caches
+  fi
   if ! weight_cache_room; then
     echo "SKIPPED $rt $mid $task${backend:+ backend=$backend} reason=no-room-for-the-weight-cache (BENCH_DISK_FLOOR_GB=${BENCH_DISK_FLOOR_GB:-4})" \
       | tee -a "$OUT/SKIPPED.txt"
     return 1
   fi
-  CACHE_LINE="$line"
+  if [ -n "$turn_group" ]; then group_caches+=("$line"); else CACHE_LINE="$line"; fi
   row_model_files | sed 's,.*/,,' >> "$CACHES_SINCE.files"      # before the engine writes: it may be killed while it does
   local -a to=() launch_env=()
   local folder rc=0 t0=$SECONDS
   model_launch_env
   command -v gtimeout >/dev/null && to=(gtimeout "${CELL_TIMEOUT:-1800}")
   folder="$(mktemp -d "${TMPDIR:-/tmp}/bench-build.XXXXXX")"
+  : > "$folder/start"
   ${to[@]+"${to[@]}"} ${launch_env[@]+"${launch_env[@]}"} "$YS" run --runtime "$rt" --model-id "$mid" --task "$task_arg" --runs 1 \
     ${extra[@]+"${extra[@]}"} --output "$folder/build.jsonl" > "$folder/build.log" 2>&1 || rc=$?
   [ "$rc" = 0 ] || tail -4 "$folder/build.log"
   log "weight cache of $mid${backend:+ ($backend)}: one pass, not recorded, $((SECONDS - t0))s, exit $rc"
+  # without a record the pass did not end, and the cache may be cut off
+  [ -s "$folder/build.jsonl" ] || weight_caches -newer "$folder/start" | drop_unless_open || true
   rm -rf "$folder"
   first=0       # the first row of a session has no cooldown before it, unless a model has just run
   return 0
@@ -558,6 +632,7 @@ dry_run_ys_cell(){
       fi
       printf 'DRY-RUN   bundle staged: %s\n' "$dir"
     fi
+    if captured; then printf 'DRY-RUN   no first load for %s: already captured\n' "$mid"; else coreai_first_load; fi
   fi
   if [ "$rt" = "cactus" ]; then
     printf 'DRY-RUN SKIPPED %s %s %s reason=no-mac-arm\n' "$rt" "$mid" "$task"
@@ -937,10 +1012,12 @@ run_cell(){
   # `first` and OUT/YS come from cmd_run; rt/mid/task/task_arg/runs/extra/slug
   # are read by run_ys_cell.
   local round="$1" line="$2" pair=0 took
-  local rt mid task rest
+  local rt mid task rest coreai_copy=""
   read -r rt mid task rest <<<"$line"
   read -r -a opts <<<"${rest:-}"
   local runs cool ctx maxtok backend ynnpack outcap drafter slug beside is_local build
+  # a row in turns (turns=, cmd_run) has two launches in one capture file: no gate that would move the file away
+  [ -z "$(cell_opt turns "" ${opts[@]+"${opts[@]}"})" ] || local GATE_RETRY=0
   runs="$(cell_opt runs "$DEFAULT_RUNS" ${opts[@]+"${opts[@]}"})"
   is_local="$(cell_opt local 0 ${opts[@]+"${opts[@]}"})"
   beside="$(cell_opt beside "" ${opts[@]+"${opts[@]}"})"
@@ -1141,13 +1218,6 @@ run_cell(){
     # other arm. A bundle that is not staged is SKIPPED with its reason —
     # "not yet measured" in the table, not four failed runs.
     coreai_bundle_ready "$mid" || return
-    if [ -n "${BENCH_MODEL_HOME:-}" ]; then
-      if [ "${start:-1}" = 1 ]; then
-        coreai_first_load || return
-      elif grep -Fq "FAIL core-ai $mid $task (first load," "$OUT/FAILURES.txt" 2>/dev/null; then
-        return
-      fi
-    fi
     coreai_is_stock "$mid" && coreai_stock_provenance "$mid"
   fi
   if [ "$rt" = "cactus" ]; then
@@ -1160,6 +1230,8 @@ run_cell(){
     log "SKIP $slug round $round (already captured; FORCE=1 to redo)"
     return
   fi
+
+  if [ "$rt" = core-ai ]; then coreai_first_load || return; fi
 
   # asr-rtf-* cells (docs/asr-rtf-v1.md): LiteRT-LM's own ASR CLI through
   # scripts/asr_rtf_mac.py, not yardstick — same campaign dir, same record shape,
@@ -1320,8 +1392,10 @@ post_capture_gate(){
 }
 
 at_end(){ # every end of cmd_run, a stop from outside too
+  trap '' HUP INT TERM      # a stop is sent again until everything has ended: it must not end lsof or rm here
   drop_weight_caches
-  rm -f "$CACHES_SINCE" "$CACHES_SINCE.files"
+  # a cache that is still open stays, and then the notes stay for the next runner
+  [ -n "$(left_over_caches "$CACHES_SINCE")" ] || rm -f "$CACHES_SINCE" "$CACHES_SINCE.files"
   # the declaration outlives the runner otherwise (readers skip a dead pid, but the file stays)
   [ "$LEG_MARK_ON" = 1 ] && rm -f "${LEG_LOCK:-$HOME/code/coreai/_GPU_LOCK}.legs/sitting-$$.json"
   return 0
@@ -1341,7 +1415,42 @@ launch_row(){ # <round> <index of the row> <index of the row that is launched ne
   drop_weight_caches
 }
 
+plan_launches(){
+  # The launches in their order: a round and a row each. Rows in turns (turns=<label>, 2026-12-23): neighbouring rows with
+  # one label run forwards and then backwards, A B C, C B A: two launches a row, none of them always behind the same other
+  # one. The rest of the list runs once. With ROUNDS > 1 the whole list already runs so, and the label changes nothing.
+  local -a opts=()
+  local k last idx round n=${#cell_lines[@]}
+  if [ "$rounds" -eq 1 ]; then
+    for ((k = 0; k < n; k++)); do
+      read -r -a opts <<<"${cell_lines[$k]}"
+      labels+=("$(cell_opt turns "" "${opts[@]}")")
+    done
+    for ((k = 0; k < n; k = last + 1)); do
+      last=$k
+      while [ -n "${labels[$k]}" ] && [ $((last + 1)) -lt "$n" ] && [ "${labels[$((last + 1))]}" = "${labels[$k]}" ]; do
+        last=$((last + 1))
+      done
+      for ((idx = k; idx <= last; idx++)); do at+=("$idx"); in_round+=(1); done
+      [ "$last" -gt "$k" ] || continue
+      for ((idx = last; idx >= k; idx--)); do at+=("$idx"); in_round+=(2); done
+      [ "$DRY_RUN" = 1 ] && continue
+      log "TURNS ${labels[$k]}: $((last - k + 1)) rows, forwards and then backwards"
+      echo "turns: ${labels[$k]} rows=$((last - k + 1)) launches-per-row=2 gate=off" >> "$OUT/session_provenance.txt"
+    done
+  else
+    for ((round = 1; round <= rounds; round++)); do
+      for ((k = 0; k < n; k++)); do
+        idx=$k
+        [ "$alternate" = 1 ] && [ $((round % 2)) -eq 0 ] && idx=$((n - 1 - k))
+        at+=("$idx"); in_round+=("$round")
+      done
+    done
+  fi
+}
+
 cmd_run(){
+  local -a coreai_failed=()
   local cells_file="${1:?usage: run <cells-file>}"
   case "${2:-}" in
     --dry-run) DRY_RUN=1 ;;
@@ -1349,9 +1458,16 @@ cmd_run(){
     *) echo "unknown option: $2" >&2; exit 1 ;;
   esac
   python3 "$REPO/scripts/validate_cells.py" "$cells_file" || exit 1
+  local -a cell_lines=() at=() in_round=() labels=() group_caches=()
+  local turn_group=""
+  local rounds="${ROUNDS:-1}" alternate="${ROUND_ALTERNATE:-1}" line p
   if [ "$DRY_RUN" = 1 ]; then
-    local first=1 dry_line
-    while IFS= read -r dry_line; do run_cell 1 "$dry_line" || return; done < <(mac_cells "$cells_file")
+    local first=1
+    while IFS= read -r line; do cell_lines+=("$line"); done < <(mac_cells "$cells_file")
+    plan_launches
+    for ((p = 0; p < ${#at[@]}; p++)); do
+      run_cell "${in_round[$p]}" "${cell_lines[${at[$p]}]}" || return
+    done
     return
   fi
   if mac_cells "$cells_file" 2>/dev/null | awk '{print $1}' | grep -vxE 'uzu|onnxruntime-genai|litert-lm-npu|mlx-lm' >/dev/null; then
@@ -1373,8 +1489,6 @@ cmd_run(){
   shown="$(python3 "$REPO/scripts/list_copy.py" lay "$cells_file" "$OUT")" || shown="${cells_file##*/}"
   { sw_vers; date "+session start %F %T"; echo "cells: $shown"; } >> "$OUT/session_provenance.txt"
 
-  local -a cell_lines=()
-  local line
   while IFS= read -r line; do cell_lines+=("$line"); done \
     < <(mac_cells "$cells_file" 2> >(tee -a "$OUT/SKIPPED.txt" >&2))
 
@@ -1385,27 +1499,18 @@ cmd_run(){
   # runner. Records accumulate in the cell's JSONL across rounds; the
   # per-launch gate is off in round mode (its quarantine would move a file
   # holding earlier rounds) and the spread is judged over the rounds afterwards.
-  local rounds="${ROUNDS:-1}" alternate="${ROUND_ALTERNATE:-1}"
   if [ "$rounds" -gt 1 ]; then
     log "ROUNDS=$rounds (ROUND_ALTERNATE=$alternate): post-capture gate off, spread judged across rounds"
     echo "rounds: $rounds alternate=$alternate runs-per-launch=$DEFAULT_RUNS gate=off" >> "$OUT/session_provenance.txt"
     GATE_RETRY=0
   fi
-  local first=1 round k idx p n=${#cell_lines[@]} release_list=0
+  local first=1 round n=${#cell_lines[@]} release_list=0
   for line in "${cell_lines[@]}"; do
     case " $line " in *" beside="*) release_list=1 ;; esac
   done
   drop_left_beside_caches
   beside_programs "$cells_file"
-  # The launches in their order: a round and a row each.
-  local -a at=() in_round=()
-  for ((round = 1; round <= rounds; round++)); do
-    for ((k = 0; k < n; k++)); do
-      idx=$k
-      [ "$alternate" = 1 ] && [ $((round % 2)) -eq 0 ] && idx=$((n - 1 - k))
-      at+=("$idx"); in_round+=("$round")
-    done
-  done
+  plan_launches
   for ((p = 0; p < ${#at[@]}; p++)); do
     round="${in_round[$p]}"
     if [ "$rounds" -gt 1 ] && [ $((p % n)) -eq 0 ]; then
@@ -1416,7 +1521,12 @@ cmd_run(){
         ps -Ao pcpu,pid,comm -r | head -5 | python3 "$REPO/scripts/program_names.py" ps --log "$OUT/other-programs.local.txt"
       } >> "$OUT/host_load.log"
     fi
+    turn_group="${labels[${at[$p]}]:-}"
     launch_row "$round" "${at[$p]}" "${at[@]:$((p + 1))}"
+    if [ -n "$turn_group" ] && { [ $((p + 1)) -eq ${#at[@]} ] || [ "${labels[${at[$((p + 1))]}]}" != "$turn_group" ]; }; then
+      drop_weight_caches
+      group_caches=()
+    fi
   done
 
   log "campaign dir: $OUT"

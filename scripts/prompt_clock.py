@@ -105,6 +105,23 @@ class FirstToken(collections.namedtuple("FirstToken", "least value most")):
 
 
 TIMED, ESTIMATE = "timed", "estimate"       # summary column ttft_how
+# scripts/mlxlm_mac.py has a clock of its own for the first token since this stamp. The rows before it hold mlx-lm's prompt time, which leaves out the chat
+# template and the tokenizer, and nothing in them says how long those two took
+OUR_CLOCK_IN_PYTHON = "mlx-lm-mac-v2-first-text"
+
+
+def as_the_test_app(r):
+    """Did one of our own programs time the first token of the run r as the test app does, from handing the question over to the first text? The tasks of a
+    set length hold the package's prompt time in every program of ours for MLX's Python package."""
+    stamp = r.get("harness_stamp") or ""
+    if r.get("runtime") == "mlx-lm":
+        return not _is_forced(r) and stamp == OUR_CLOCK_IN_PYTHON
+    return "-protocol-r" in stamp
+
+
+def python_prompt_time(r):
+    """The package's prompt time on a text task leaves out part of the call."""
+    return r.get("runtime") == "mlx-lm" and not _is_forced(r) and not as_the_test_app(r)
 
 
 def _by_a_clock(r):

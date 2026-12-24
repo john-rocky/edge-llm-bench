@@ -789,10 +789,10 @@ sys.exit("--runtime" in sys.argv and "core-ai" in sys.argv and "--runs" in sys.a
                  for pattern in (compare_screen.FIRST_LOAD, compare_screen.FIRST_LOAD_FAILED) if pattern.match(line)]
         self.assertEqual(found, [CORE_ID, CORE_ID])
         (self.work / "fail").unlink()
-        # A weekly row has neither a start number nor a staged home.
+        # A weekly row has neither a start number nor a staged home, and loads the model before its runs too (when it need not: test_coreai_first_load.py).
         cells.write_text(cells.read_text().splitlines()[0].removesuffix(" start=1") + "\n")
         _, launches, _ = run("2026-12-01-compare-c-mac", BENCH_MODEL_HOME="")
-        self.assertEqual([launch[launch.index("--runs") + 1] for launch in launches], ["4"])
+        self.assertEqual([launch[launch.index("--runs") + 1] for launch in launches], ["1", "4"])
 
     # ------------------------------------------------------------ the capture and the report
     def record(self, file, task, index, catalog, fail, number):

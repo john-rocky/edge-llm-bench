@@ -200,13 +200,17 @@ class Bytecode:
         r.finish()
         return Block(args, types, ops)
 
-    def tensor(self, typ):
+    def tensor(self, typ, *, allow_layout=True):
         r = Cursor(self.types[typ])
-        require(r.integer() == 2, "expected AICode ranked tensor")
+        kind = r.integer()
+        require(kind in (2, 3), "expected AICode ranked tensor")
         dims = r.integers(r.integer())
         # Signed zig-zag dimensions. ShapedType's dynamic sentinel is INT64_MIN.
         shape = tuple(-(n // 2) - 1 if n & 1 else n // 2 for n in dims)
         element = Cursor(self.types[r.integer()])
+        if kind == 3:
+            require(allow_layout, "unsupported AICode tensor layout on a constant")
+            require(r.integer() < len(self.attrs), "invalid AICode tensor layout")
         r.finish()
         dtype = element.integer()
         element.finish()
@@ -215,7 +219,8 @@ class Bytecode:
     def constant(self, op, types):
         """One stored constant; its key names the bytes: a resource by name, bytes in the graph by attribute and shape."""
         require(len(op.results) == len(op.properties) == 1 and not op.operands, "invalid AICode constant")
-        shape, dtype = self.tensor(types[op.results[0]])
+        # The byte count assumes tightly packed elements.
+        shape, dtype = self.tensor(types[op.results[0]], allow_layout=False)
         require(dtype in DTYPES and all(d >= 0 for d in shape), f"constant of unknown type {dtype} or shape {shape}")
         width, index = DTYPES[dtype], op.properties[0]
         size = (prod(shape) * width + 7) // 8

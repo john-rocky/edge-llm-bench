@@ -34,6 +34,9 @@ if rt == "litert-lm":
     said["others"] = sorted(p.name for p in folder.iterdir() if p != mine and "-runner." not in p.name)
     if (base / "build-fails").exists() and runs == 1:
         print("error: no memory", file=sys.stderr); sys.exit(1)
+    if (base / "build-is-cut-off").exists() and runs == 1:
+        with mine.open("wb") as fh: fh.truncate(2 << 20)
+        sys.exit(124)
     if not mine.exists():
         load = 2.5
         with mine.open("wb") as fh: fh.truncate(160 if (base / "no-cache").exists() else 5 << 20)
@@ -113,6 +116,14 @@ class WeightCache(unittest.TestCase):
         self.assertEqual(self.left(), [])
         self.assertEqual(sorted(p.name for p in self.root.glob("bench-*")), [], "no file of the runner stays")
 
+    def test_two_files_in_turns_build_once_each(self):
+        second = self.QWEN.replace("long-context-1024-gen256", "short-chat")
+        self.run_rows(self.GEMMA + " turns=chat", second + " turns=chat")
+        self.assertEqual([(x["launch"].split()[-1], x["runs"], x["there"]) for x in self.launches()],
+                         [("a/gemma", 1, False), ("a/gemma", 4, True), ("b/qwen", 1, False),
+                          ("b/qwen", 4, True), ("b/qwen", 4, True), ("a/gemma", 4, True)])
+        self.assertEqual(self.left(), [])
+
     def test_rounds_keep_it(self):
         self.run_rows(self.GEMMA, self.LLAMA, ROUNDS="2")
         self.assertEqual([(x["launch"].split()[0], x["runs"]) for x in self.launches()],
@@ -167,6 +178,22 @@ class WeightCache(unittest.TestCase):
             self.assertEqual(len(self.launches()), 2, "nothing is launched after the stop")
             self.assertEqual(self.left(), [])
 
+    def test_a_stop_sent_again_while_lsof_works(self):
+        lsof = shutil.which("lsof")
+        if not lsof:
+            self.skipTest("no lsof")
+        self.program(self.root / "bin" / "lsof", f"#!/bin/sh\nsleep 1\nexec {lsof} \"$@\"\n")
+        (self.standin / "slow").touch()
+        p = subprocess.Popen(self.command(self.GEMMA), env=dict(self.env, CAMPAIGN="c", CELL_TIMEOUT="3"), stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL, start_new_session=True)
+        end = time.time() + 60
+        while len(self.launches()) < 2 and time.time() < end:
+            time.sleep(0.05)
+        while p.poll() is None and time.time() < end:      # as compare_screen.end_session does it
+            os.killpg(p.pid, signal.SIGTERM)
+            time.sleep(0.2)
+        self.assertEqual(self.left(), [])
+
     def test_a_killed_runner_leaves_it_to_the_next(self):
         weights = self.root / "hub/models--a--gemma/snapshots/r/gemma.litertlm"
         weights.parent.mkdir(parents=True)
@@ -207,6 +234,13 @@ class WeightCache(unittest.TestCase):
         (self.standin / "build-fails").touch()
         out = self.run_rows(self.GEMMA)
         self.assertIn("this launch wrote the weight cache itself", out)
+        self.assertEqual(self.marks(), {"litert-lm a/gemma": [True] * 4})
+        self.assertEqual(self.left(), [])
+
+    def test_half_a_cache_is_not_used(self):
+        (self.standin / "build-is-cut-off").touch()
+        self.run_rows(self.GEMMA)
+        self.assertEqual([(x["runs"], x["there"]) for x in self.launches()], [(4, False)])
         self.assertEqual(self.marks(), {"litert-lm a/gemma": [True] * 4})
         self.assertEqual(self.left(), [])
 

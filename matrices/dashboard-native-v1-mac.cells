@@ -1,24 +1,30 @@
-# The 1,024 / 256 protocol task on the Mac for the files of Gemma 4 and Qwen3 4B and of the two large models that its weekly text
-# lists run (matrices/dashboard-text-v1-mac-*.cells): each runtime's own benchmark with the counts forced, 1,024 tokens in and 256
-# out (methodology/protocol-gemma4.md), 4 runs of one process, the first cold and the rest warm. The runtimes of one model stand
-# together, so that one sitting measures them all. matrices/dashboard-tracked-v1-mac.cells has the same task for its own files and for the
-# smaller models. LiteRT-LM and llama.cpp allocate 2,048 tokens; MLX has no such setting here.
-#   ./bench matrix matrices/dashboard-native-v1-mac.cells --platform mac --campaign <date>-dashboard-native-v1-m4max
-
-# ---- session anchor ----
+# Mac part n runs each model with all its GPU runtimes together, with 1,024 input and 256 output tokens.
+# Gemma 4 E4B runs forwards and backwards. The tracked list also compares different files at equal bit widths.
+# The large models use the same files as part u.
 mac mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3
 
 # --- Gemma-4-E2B ---
 mac litert-lm litert-community/gemma-4-E2B-it-litert-lm native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
-mac mlx-swift mlx-community/gemma-4-e2b-it-4bit native-benchmark-1024x256 runs=4 cooldown=60
-mac mlx-swift mlx-community/gemma-4-e2b-it-qat-OptiQ-4bit native-benchmark-1024x256 runs=4 cooldown=60
+mac mlx-swift mlx-community/gemma-4-e2b-it-qat-OptiQ-4bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlx-community/gemma-4-e2b-it-4bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 mac llama.cpp unsloth/gemma-4-E2B-it-GGUF/Q4_K_M native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 
 # --- Gemma-4-E4B ---
-mac litert-lm litert-community/gemma-4-E4B-it-litert-lm native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
-mac mlx-swift mlx-community/gemma-4-e4b-it-4bit native-benchmark-1024x256 runs=4 cooldown=60
-mac mlx-swift mlx-community/gemma-4-e4b-it-qat-OptiQ-4bit native-benchmark-1024x256 runs=4 cooldown=60
-mac llama.cpp unsloth/gemma-4-E4B-it-GGUF/Q4_K_M native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm litert-community/gemma-4-E4B-it-litert-lm native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 turns=gemma-4-e4b-forced
+mac mlx-swift mlx-community/gemma-4-e4b-it-qat-OptiQ-4bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 turns=gemma-4-e4b-forced
+mac mlx-swift mlx-community/gemma-4-e4b-it-4bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 turns=gemma-4-e4b-forced
+mac llama.cpp unsloth/gemma-4-E4B-it-GGUF/Q4_K_M native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 turns=gemma-4-e4b-forced
+
+# --- LFM3-1.7B: LiteRT-LM and MLX with 4 bits in body and embedding; llama.cpp with the maker's own Q4_K_M ---
+mac litert-lm litert-community/LFM3-1.7B-LiteRT/LFM3-1.7B_int4_gpu_ekv2048 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift LiquidAI/LFM3-1.7B-MLX-4bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp LiquidAI/LFM3-1.7B-GGUF/Q4_K_M native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+
+# --- MiniCPM5-2B: the file its card names for this GPU; the next two store the same bits, the last is the maker's own ---
+mac litert-lm litert-community/MiniCPM5-2B/MiniCPM5-2B_int4_gptq_v0200 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift mlboydaisuke/MiniCPM5-2B-MLX-w4e8 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac llama.cpp mlboydaisuke/edge-llm-bench-files/MiniCPM5-2B/MiniCPM5-2B-Q4_0-emb-Q8_0.gguf native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac mlx-swift openbmb/MiniCPM5-2B-MLX native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
 
 # --- Qwen3-4B ---
 mac litert-lm litert-community/Qwen3-4B native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048

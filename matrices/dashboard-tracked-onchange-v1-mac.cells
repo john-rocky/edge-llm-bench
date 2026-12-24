@@ -484,12 +484,12 @@ mac mlx-swift mlx-community/gemma-4-12B-it-4bit native-benchmark-1024x256 runs=4
 #   mlboydaisuke/Qwen3.6-27B-LiteRT/Qwen3.6-27B_int8.litertlm revision 28a3e9cdf2ee content e146bbc25f09
 #   ggml-org/Qwen3.6-27B-GGUF/Qwen3.6-27B-Q8_0.gguf revision 2a220fd65bf2 content 0e9fdf207ebc
 #   mlx-community/Qwen3.6-27B-8bit revision c5a593c1475a content 7c201d0bc9a6
-mac litert-lm mlboydaisuke/Qwen3.6-27B-LiteRT/Qwen3.6-27B_int8 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
-mac llama.cpp ggml-org/Qwen3.6-27B-GGUF/Qwen3.6-27B-Q8_0 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
-mac mlx-swift mlx-community/Qwen3.6-27B-8bit long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048
-mac litert-lm mlboydaisuke/Qwen3.6-27B-LiteRT/Qwen3.6-27B_int8 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
-mac llama.cpp ggml-org/Qwen3.6-27B-GGUF/Qwen3.6-27B-Q8_0 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
-mac mlx-swift mlx-community/Qwen3.6-27B-8bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048
+mac litert-lm mlboydaisuke/Qwen3.6-27B-LiteRT/Qwen3.6-27B_int8 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048 turns=qwen3.6-27b-w8-1k
+mac llama.cpp ggml-org/Qwen3.6-27B-GGUF/Qwen3.6-27B-Q8_0 long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048 turns=qwen3.6-27b-w8-1k
+mac mlx-swift mlx-community/Qwen3.6-27B-8bit long-context-1024-gen256 runs=4 cooldown=60 context-tokens=2048 turns=qwen3.6-27b-w8-1k
+mac litert-lm mlboydaisuke/Qwen3.6-27B-LiteRT/Qwen3.6-27B_int8 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 turns=qwen3.6-27b-w8-forced
+mac llama.cpp ggml-org/Qwen3.6-27B-GGUF/Qwen3.6-27B-Q8_0 native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 turns=qwen3.6-27b-w8-forced
+mac mlx-swift mlx-community/Qwen3.6-27B-8bit native-benchmark-1024x256 runs=4 cooldown=60 context-tokens=2048 turns=qwen3.6-27b-w8-forced
 
 # --- Muse-Glimmer-1.5-30B w4: no rows, the answer check has not run yet: mlx-swift
 

@@ -5,10 +5,13 @@ the nightly `dashboard-job auto` firings. It fetches and fast-forwards a
 dedicated job worktree to `origin/main`, asks the dashboard job which M4 Max
 parts are pending, and adds each missing part or rung to the host's serialized
 benchmark queue. It skips queued/running labels and rungs already admitted since
-Monday. Whole-part holds are `expected_hours × 3600 × 1.25` seconds; a rung's
-hold is `(expected_hours × 3600 × rung_lines / part_lines + 300) × 1.25`,
-rounded up to a second. The line counts omit comments, blanks, anchors and
-excluded lines. The device's `monthly` lists are queued in the same way once no
+Monday. A whole part reserves `expected_hours × 3600 × 1.25` seconds. A rung reserves
+`(expected_hours × 3600 × rung_launches / part_launches + 300) × 1.25` seconds,
+rounded up. The counts omit anchors and excluded rows. Each row in turns counts twice.
+If the rung lists a longer expected session, the queue reserves that time plus 25%.
+Each entry requests the part's `mem_gb`, with a minimum of 24 GB.
+
+The device's `monthly` lists are queued in the same way once no
 weekly part is pending, one at a time and only between 22:00 and 06:00
 (`WEEKLY_MAC_MONTHLY_HOURS=22-6`), so one run of `stack.sh` has to fall into
 these hours. An entry that still waits when they are over is taken out by the

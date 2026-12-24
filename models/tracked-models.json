@@ -4539,6 +4539,18 @@
     {
      "runtime": "llama.cpp",
      "repo": "LiquidAI/LFM3-1.7B-GGUF",
+     "file": "LFM3-1.7B-QAD-Q4_0.gguf",
+     "revision": "cd0c74c575b5c416f3011b5b4c298077f26ca8c2",
+     "sha256": "43a7d09a0e9cba91b63eb7052488b9564569bddfd65754d2e426465e572a7452",
+     "shards": 1,
+     "bytes": 1049615680,
+     "set": null,
+     "answers": {},
+     "by_hand": "the search skips it, because its name has a word more than the model's (QAD)"
+    },
+    {
+     "runtime": "llama.cpp",
+     "repo": "LiquidAI/LFM3-1.7B-GGUF",
      "file": "LFM3-1.7B-Q8_0.gguf",
      "revision": "cd0c74c575b5c416f3011b5b4c298077f26ca8c2",
      "sha256": "8f6b24182258205e9e01e21f1f24a1f208c1e8115578825d202ce39976af20b6",
@@ -4687,6 +4699,7 @@
      "llama.cpp": {
       "missing": "no file with these bits in every group is in the model list",
       "other_files": [
+       "LiquidAI/LFM3-1.7B-GGUF/LFM3-1.7B-QAD-Q4_0.gguf (body 4, embedding 6)",
        "bartowski/LFM3-1.7B-GGUF/LFM3-1.7B-Q4_0.gguf (body 4, embedding 6)"
       ]
      },
@@ -4721,6 +4734,7 @@
      "llama.cpp": {
       "missing": "no file with these bits in every group is in the model list",
       "other_files": [
+       "LiquidAI/LFM3-1.7B-GGUF/LFM3-1.7B-QAD-Q4_0.gguf (body 4, embedding 6)",
        "bartowski/LFM3-1.7B-GGUF/LFM3-1.7B-Q4_0.gguf (body 4, embedding 6)"
       ]
      },
@@ -4740,6 +4754,7 @@
      "llama.cpp": {
       "missing": "no file with these bits in every group is in the model list",
       "other_files": [
+       "LiquidAI/LFM3-1.7B-GGUF/LFM3-1.7B-QAD-Q4_0.gguf (body 4, embedding 6)",
        "bartowski/LFM3-1.7B-GGUF/LFM3-1.7B-Q4_0.gguf (body 4, embedding 6)"
       ]
      },
@@ -6830,6 +6845,12 @@
      "set": "w4e8",
      "ref": "litert-community/MiniCPM5-2B/MiniCPM5-2B_int4_v0200.litertlm",
      "why": "the file this model's GPU rows on the phones already run; the same bits"
+    },
+    {
+     "on": "ios",
+     "set": "w4e8",
+     "ref": "litert-community/MiniCPM5-2B/MiniCPM5-2B_int4_v0200.litertlm",
+     "why": "its card names it for the GPU of an iPhone; the same bits"
     }
    ],
    "week": 7
@@ -14643,7 +14664,16 @@
    "unread": [],
    "weekly_round": true,
    "base_revision": "4d7ae4984b7db7de8f8457170b3f1a419ee76d52",
-   "week": 8
+   "week": 8,
+   "follow": [
+    {
+     "ref": "litert-community/gemma-4-26B-A4B-it-litert-lm/gemma-4-26B-A4B-it-gpu.litertlm",
+     "bytes": 16655429236,
+     "on": [
+      "mac"
+     ]
+    }
+   ]
   },
   {
    "id": "inkling-2-mini",
@@ -15143,7 +15173,7 @@
    "base": "Qwen/Qwen3.8-27B",
    "released": "2026-08-05",
    "params_b": 27.78,
-   "mac_row_minutes": 18,
+   "mac_row_minutes": 9,
    "why": [
     "aa-desktop",
     "core"
@@ -15482,7 +15512,12 @@
    "unread": [],
    "weekly_round": true,
    "base_revision": "37561816e66b5b9153b1b64c10968c18c1e6f4a0",
-   "week": 9
+   "week": 9,
+   "sets_out": {
+    "w4h8": {
+     "mac": "its card gives LiteRT-LM's file of this set to releases before 0.20.0 and to the CPU, and names Qwen3.8-27B_wi4b32_32k (the 4-bit set) from 0.20.0 on"
+    }
+   }
   },
   {
    "id": "muse-glimmer-1.5-30b",

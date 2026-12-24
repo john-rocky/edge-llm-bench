@@ -1,5 +1,6 @@
 """No list of a phone holds a model file above the size limit this bench sets for it (scripts/validate_cells.py limit_errors), except a file
-let through by name (models/phone-size-exceptions.json)."""
+let through by name (models/phone-size-exceptions.json). A row waiting for its file keeps its last number in the tables."""
+import datetime
 import json
 import os
 import sys
@@ -10,6 +11,7 @@ from unittest.mock import patch
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import hold_eta  # noqa: E402
 import model_list  # noqa: E402
+import render_dashboard  # noqa: E402
 import validate_cells as v  # noqa: E402
 
 ROW = "android llama.cpp org/M-GGUF native-benchmark-1024x256 file=m.gguf"
@@ -106,6 +108,25 @@ class PhoneLimitTests(unittest.TestCase):
     def test_every_list_in_the_schedule(self):
         lists = sorted(n for n in os.listdir(os.path.join(v.ROOT, "matrices")) if n.endswith(".cells"))
         self.assertEqual([e for n in lists for e in v.limit_errors(os.path.join(v.ROOT, "matrices", n))], [])
+
+    def test_a_wait_for_a_file_is_only_a_list_decision(self):
+        reason = "core-ai-bundle-not-on-the-iphone"
+        self.assertIn(reason, render_dashboard.LIST_ONLY)
+        self.assertIn(reason, v.KEEPS_LAST_NUMBER)
+
+    def test_a_row_that_waits_for_its_file_keeps_its_last_number(self):
+        row = "ios core-ai core-ai/qwen3-4b-gpu short-chat cooldown=300"
+        with tempfile.TemporaryDirectory() as tmp:
+            cells, runs = os.path.join(tmp, "x.cells"), os.path.join(tmp, "runs.csv")
+            with open(render_dashboard.SUMMARY_CSV) as fh, open(runs, "w") as out:    # the rows of this file alone
+                out.writelines(line for i, line in enumerate(fh) if not i or "core-ai/qwen3-4b-gpu" in line)
+            for reason in (*v.KEEPS_LAST_NUMBER, "ple-bundle-needs-engine-patch"):
+                with open(cells, "w") as fh:
+                    fh.write(f"{row} exclude={reason}\n")
+                got, *_ = render_dashboard.build(cells, v.DEFAULT_SCHEDULE, 14, datetime.date(2026, 12, 24), summary_csv=runs)
+                measured = {c["device"] for c in got if c["status"] == "measured" and c["decode_tps"]}
+                self.assertEqual("iPhone19,2" in measured, reason in v.KEEPS_LAST_NUMBER, reason)
+                self.assertEqual(bool(measured), reason in v.KEEPS_LAST_NUMBER, reason)
 
 
 class LinesOfANewerRelease(unittest.TestCase):

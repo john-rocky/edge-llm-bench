@@ -17,9 +17,10 @@
 
 # --- Qwen3-0.6B ---
 ios mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat anchor=1 runs=3
-ios litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat
-ios litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat backend=cpu
-ios llama.cpp unsloth/Qwen3-0.6B-GGUF/Q4_K_M short-chat
+ios mlx-swift mlx-community/Qwen3-0.6B-4bit short-chat runs=4 context-tokens=2048
+ios litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat context-tokens=2048
+ios litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 short-chat backend=cpu context-tokens=2048
+ios llama.cpp unsloth/Qwen3-0.6B-GGUF/Q4_K_M short-chat context-tokens=2048
 ios core-ai core-ai/qwen3-0.6b-4bit-gpu short-chat
 ios mlx-swift mlx-community/Qwen3-0.6B-4bit long-context-1024-gen256
 ios litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 long-context-1024-gen256 context-tokens=2048
@@ -27,19 +28,19 @@ ios litert-lm litert-community/Qwen3-0.6B/dynamic_wi4b32_afp32 long-context-1024
 ios llama.cpp unsloth/Qwen3-0.6B-GGUF/Q4_K_M long-context-1024-gen256 context-tokens=2048
 
 # --- Qwen3-1.7B ---
-ios mlx-swift mlx-community/Qwen3-1.7B-4bit short-chat
-ios litert-lm litert-community/Qwen3-1.7B short-chat
-ios llama.cpp unsloth/Qwen3-1.7B-GGUF/Q4_K_M short-chat
+ios mlx-swift mlx-community/Qwen3-1.7B-4bit short-chat context-tokens=2048
+ios litert-lm litert-community/Qwen3-1.7B short-chat context-tokens=2048
+ios llama.cpp unsloth/Qwen3-1.7B-GGUF/Q4_K_M short-chat context-tokens=2048
 ios core-ai core-ai/qwen3-1.7b-gpu short-chat
 ios mlx-swift mlx-community/Qwen3-1.7B-4bit long-context-1024-gen256
 ios litert-lm litert-community/Qwen3-1.7B long-context-1024-gen256 context-tokens=2048
 ios llama.cpp unsloth/Qwen3-1.7B-GGUF/Q4_K_M long-context-1024-gen256 context-tokens=2048
 
 # --- Gemma 4 E4B ---
-ios litert-lm litert-community/gemma-4-E4B-it-litert-lm short-chat cooldown=300
+ios litert-lm litert-community/gemma-4-E4B-it-litert-lm short-chat cooldown=300 context-tokens=2048
 ios mlx-swift mlx-community/gemma-4-e4b-it-qat-OptiQ-4bit short-chat cooldown=300 exclude=app-killed-at-model-load-sigkill
-ios mlx-swift mlx-community/gemma-4-e4b-it-4bit short-chat cooldown=300
-ios llama.cpp unsloth/gemma-4-E4B-it-GGUF/Q4_K_M short-chat cooldown=300
+ios mlx-swift mlx-community/gemma-4-e4b-it-4bit short-chat cooldown=300 context-tokens=2048
+ios llama.cpp unsloth/gemma-4-E4B-it-GGUF/Q4_K_M short-chat cooldown=300 context-tokens=2048
 ios core-ai core-ai/gemma4-e4b-gpu short-chat cooldown=300 exclude=ple-bundle-needs-engine-patch
 ios litert-lm litert-community/gemma-4-E4B-it-litert-lm long-context-1024-gen256 cooldown=300 context-tokens=2048
 ios mlx-swift mlx-community/gemma-4-e4b-it-qat-OptiQ-4bit long-context-1024-gen256 cooldown=300 exclude=app-killed-at-model-load-sigkill

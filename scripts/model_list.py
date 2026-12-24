@@ -48,6 +48,7 @@ import statistics
 import sys
 import urllib.error
 import urllib.parse
+from itertools import groupby
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -89,6 +90,7 @@ TASKS = {"mac": ("long-context-1024-gen256", "native-benchmark-1024x256"),
 # A model's native_rows adds this task to the platform's weekly table: each runtime's own benchmark with the counts forced.
 NATIVE_TASK = "native-benchmark-1024x256"
 HEAVY_BYTES = 2_000_000_000  # a row of a larger file rests first
+TURNS_BYTES = 12_000_000_000  # a set with a larger file runs in turns on the Mac: it heats the machine (methodology/fairness-rules.md)
 # sha256 of the normalized terms: Apache-2.0 from "terms and conditions for use" to "end of terms and conditions";
 # MIT from "permission is hereby granted" to the end
 APACHE_APPENDIX = "97aac86c586234618bc10d5c8a47c91e1189e12bfa685541442978322621b8fb"  # its placeholder copyright line as published
@@ -889,7 +891,7 @@ def pick(m: dict, s: str, runtime: str, backend: str = "gpu", platform: str | No
     files.sort(key=lambda f: ref_of(f) != found)
     later = newer_files.behind(m)
     files.sort(key=lambda f: ref_of(f) in later)
-    named = {c["ref"] for c in chosen(m, s, platform)} if backend == "gpu" else set()
+    named = {c["ref"] for c in chosen(m, s, platform)} if backend != "cpu" else set()
     files.sort(key=lambda f: ref_of(f) not in named)
     return files[0] if files else None
 
@@ -1072,6 +1074,9 @@ def platform_rows(d: dict, platform: str, weekly: bool | None = None,
             if platform == "android" and s in m.get("cloud_sets", []):
                 lines += ["", f"# --- {m['name']} {s}: its rows are in matrices/{WEEK['android'][0]}.cells, the cloud phones' week"]
                 continue
+            if why := m.get("sets_out", {}).get(s, {}).get(platform):
+                lines += ["", f"# --- {m['name']} {s}: no rows, {why}"]
+                continue
             held = m.get("rows_in") and s in m.get("rows_in_sets", model_files.SETS)
             if held and rounds and not native:
                 lines += ["", f"# --- {m['name']} {s}: its rows are in {m['rows_in']}"]
@@ -1122,6 +1127,12 @@ def platform_rows(d: dict, platform: str, weekly: bool | None = None,
                 exclusions[r] = omitted
                 arms.append((r, f, opts))
                 files.append(f)
+            if platform == "mac" and weekly is not False and max(f["bytes"] for _, f, _ in arms[:len(runtimes)]) >= TURNS_BYTES:
+                # A followed LiteRT-LM file with the set's own bits joins the set's turns: in a session of its own it has nobody beside it.
+                there, followed = {ref_of(f) for f in files}, {x["ref"] for x in m.get("follow", []) if platform in x["on"]}
+                more = [f for f in members(m, s, "litert-lm") if ref_of(f) in followed - there]
+                arms += [("litert-lm", f, []) for f in more]
+                files += more
             lines += ["", f"# --- {m['name']} {s} ---"]
             lines += [f"#   {ref_of(f)} revision {f['revision'][:12]} content {f['sha256'][:12]}"
                       for f in {ref_of(f): f for f in files}.values()]
@@ -1149,6 +1160,8 @@ def platform_rows(d: dict, platform: str, weekly: bool | None = None,
                         o.append("context-tokens=2048")
                     if excluded := exclusions.get(r, out):
                         o.append(f"exclude-on={','.join(sorted(excluded))}:file-over-this-device-limit-models-tracked-models-json")
+                    if platform == "mac" and len(arms) > 1 and max(f["bytes"] for _, f, _ in arms[:len(runtimes)]) >= TURNS_BYTES:
+                        o.append(f"turns={m['id']}-{s}-{'forced' if forced else '1k'}")
                     model = f["repo"] if platform == "android" and r != "executorch" else catalog_id(f, compiled)
                     if short := left_out(f, task):      # pin_bump.py moves no excluded row: it names no build
                         o = [x for x in o if not x.startswith("engine-build=")]
@@ -1319,6 +1332,14 @@ def table(d: dict, platform: str, weekly: bool) -> str:
     return "\n".join([*head, "", ANCHORS[platform], *lines]) + "\n"
 
 
+def in_hand_lists(d: dict, platform: str, compiled: dict) -> list[dict]:
+    """The files of the list that a weekly list written by hand runs on this platform. (Part k's lists are made from models/tracked-models.json.)"""
+    devices = [v for v in json.loads(SCHEDULE.read_text())["devices"].values() if v.get("platform") == {"ios": "iphone"}.get(platform, platform)]
+    lists = {part["cells"] for v in devices for part in v.get("parts", []) if part.get("cells") and "-tracked-" not in part["cells"]}
+    named = {line.split()[2] for p in lists if (ROOT / p).exists() for line in (ROOT / p).read_text().splitlines() if line.startswith(platform + " ") and " exclude=" not in line}
+    return [f for m in d["models"] for f in m["files"] if catalog_id(f, compiled) in named]
+
+
 def catalog(d: dict, known: dict | None = None) -> str:
     out: dict = {"_doc": "GENERATED by scripts/model_list.py write from models/tracked-models.json. The Mac yardstick "
                          "and the iPhone app read it as BENCH_EXTRA_CATALOG, so a model added to the list runs without "
@@ -1329,6 +1350,18 @@ def catalog(d: dict, known: dict | None = None) -> str:
     names = {m["base"]: m for m in d["models"]}
     seen = set()
     refs = {ref_of(f): f for m in d["models"] for f in m["files"]}
+
+    def entry(f, i):
+        m = next(x for x in names.values() if any(ref_of(y) == ref_of(f) for y in x["files"]))
+        e = {"id": i, "displayName": f"{m['name']} ({f['set'] or Path(f['file']).stem or f['repo'].split('/')[1]})", "quantization": quant_label(f, known),
+             "hfRepoId": f["repo"], "hfFilePatterns": catalog_patterns(f),
+             "primaryFile": f["file"], "onDiskSizeMB": round(f["bytes"] / 1e6)}
+        if m["params_b"]:
+            e["parameterCountB"] = m["params_b"]
+        if f["runtime"] in ("llama.cpp", "litert-lm") and m["thinking"] is not None:  # the setting every arm runs with
+            e["chatTemplateThinking"] = m["thinking"]
+        out.setdefault(f["runtime"], []).append(e)
+
     for platform in ("mac", "ios"):
         weekly = [refs[f["repo"] + ("/" + f["file"] if f["file"] else "")] for j in week(platform, d)["jobs"] for f in j["files"]]
         for f in platform_rows(d, platform)[1] + weekly:
@@ -1336,15 +1369,7 @@ def catalog(d: dict, known: dict | None = None) -> str:
             if i in seen or i in compiled.values():
                 continue
             seen.add(i)
-            m = next(x for x in names.values() if any(ref_of(y) == ref_of(f) for y in x["files"]))
-            e = {"id": i, "displayName": f"{m['name']} ({f['set'] or Path(f['file']).stem or f['repo'].split('/')[1]})", "quantization": quant_label(f, known),
-                 "hfRepoId": f["repo"], "hfFilePatterns": catalog_patterns(f),
-                 "primaryFile": f["file"], "onDiskSizeMB": round(f["bytes"] / 1e6)}
-            if m["params_b"]:
-                e["parameterCountB"] = m["params_b"]
-            if f["runtime"] in ("llama.cpp", "litert-lm") and m["thinking"] is not None:  # the setting every arm runs with
-                e["chatTemplateThinking"] = m["thinking"]
-            out.setdefault(f["runtime"], []).append(e)
+            entry(f, i)
     for m in d["models"]:
         for x in m.get("follow", []) + [{"ref": x["ref"], "on": ["mac"]} for x in m.get("first_run", [])]:
             i = follow_id(x["ref"])
@@ -1359,6 +1384,12 @@ def catalog(d: dict, known: dict | None = None) -> str:
             if m["thinking"] is not None:
                 e["chatTemplateThinking"] = m["thinking"]
             out.setdefault("litert-lm", []).append(e)
+    for platform in ("mac", "ios"):
+        for f in in_hand_lists(d, platform, compiled):
+            i = catalog_id(f, compiled)
+            if i not in seen and i not in compiled.values():
+                seen.add(i)
+                entry(f, i)
     return json.dumps(out, indent=1, ensure_ascii=False) + "\n"
 
 
@@ -2031,26 +2062,31 @@ def generated(d: dict, known: dict | None = None, fetch: bool = False) -> dict[P
 
 
 def k_rung_groups(m: dict, rows: list[str]) -> list[tuple[list[str], int | None]]:
-    """Pack consecutive rows of one model, budgeting its four-run row time and each row's cooldown."""
+    """Pack consecutive rows of one model, budgeting its four-run row time and each row's cooldown. The rows of one task of
+    one set are compared with each other, so they never part: a session holds all of them, over the budget or not."""
+    units = [list(rows_of_task) for _, rows_of_task in groupby(rows, key=lambda row: row.split()[3])]
     minutes = m.get("mac_row_minutes")
     if minutes is None:
         params = m["params_b"]
         if params is None or params >= 10:
-            return [([row], None) for row in rows]
+            return [(unit, None) for unit in units]
         minutes = max(1, math.ceil(params))  # unmeasured small model: one minute per billion parameters
 
     groups = []
     group = []
     seconds = K_RUNG_OVERHEAD_SECONDS
-    for row in rows:
-        opts = dict(opt.split("=", 1) for opt in row.split()[4:])
-        run_seconds = minutes * 60 * int(opts.get("runs", 4)) // 4
-        row_seconds = run_seconds + int(opts.get("cooldown", MAC_COOLDOWN_SECONDS))
-        if group and seconds + row_seconds > K_RUNG_BUDGET_SECONDS:
+    for unit in units:
+        unit_seconds = 0
+        for row in unit:
+            opts = dict(opt.split("=", 1) for opt in row.split()[4:])
+            run_seconds = minutes * 60 * int(opts.get("runs", 4)) // 4
+            launches = 2 if "turns" in opts else 1  # scripts/bench_matrix_mac.sh: forwards, then backwards
+            unit_seconds += launches * (run_seconds + int(opts.get("cooldown", MAC_COOLDOWN_SECONDS)))
+        if group and seconds + unit_seconds > K_RUNG_BUDGET_SECONDS:
             groups.append((group, seconds))
             group, seconds = [], K_RUNG_OVERHEAD_SECONDS
-        group.append(row)
-        seconds += row_seconds
+        group += unit
+        seconds += unit_seconds
     if group:
         groups.append((group, seconds))
     return groups
@@ -2080,8 +2116,8 @@ def k_rungs(d: dict) -> dict[Path, str]:
             if path in out:
                 raise ValueError(f"rung filename collision: {owners[path]!r} and {m['id']!r} both name {path.name}")
             owners[path] = m["id"]
-            timing = (f"expected sitting {seconds / 60:g} min" if seconds is not None
-                      else "unmeasured sitting, one payload row")
+            timing = (f"expected session {seconds / 60:g} min" if seconds is not None
+                      else "unmeasured session, one task of one set")
             out[path] = "\n".join([RUNG_MARK, f"# Part k: {m['name']}, {timing}, with its session anchor.",
                                    MAC_ANCHOR, *group]) + "\n"
     return out
@@ -2421,6 +2457,8 @@ def validate(d: dict, known: dict | None = None) -> list[str]:
             errors.append(f"{where}: retired needs a date and a reason")
         errors += [f"{where}: skip names the device {k}, not in the list" for k in m["skip"] if k not in d["devices"]]
         errors += [f"{where}: skip {k} has no reason" for k, v in m["skip"].items() if not v]
+        errors += [f"{where}: sets_out {s} {k}: name a set, a platform and the reason" for s, on in m.get("sets_out", {}).items() for k, v in on.items()
+                   if s not in model_files.SETS or k not in {x["platform"] for x in d["devices"].values()} or not (isinstance(v, str) and v.strip())]
         errors += [f"{where}: {e}" for e in choose_errors(m) + by_processor_errors(m)]
         if "rows_in_sets" in m and not (m.get("rows_in") and m["rows_in_sets"] and set(m["rows_in_sets"]) <= set(model_files.SETS)):
             errors.append(f"{where}: rows_in_sets names sets of the table in rows_in")

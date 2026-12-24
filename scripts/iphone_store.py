@@ -161,6 +161,9 @@ def items_of(cells_file, extra_catalog=None):
             continue
         size = max(sizes.get((row.runtime, row.model)) or 0, row.estimate or 0) or None
         target = row.target or row.local_target
+        if not size and row.runtime == "litert-lm" and target:
+            # A weekly file in the extra catalog can be on the model list before its first measurement.
+            size = prefetch_models.offline_sizes()[0].get((target.repo, target.primary))
         if row.runtime.startswith("core-ai"):
             item = Item(row.runtime, row.model, size, bundle=folders.get(row.model, ""))
         else:

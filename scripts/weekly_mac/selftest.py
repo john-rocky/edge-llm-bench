@@ -65,6 +65,8 @@ elif args[:3] == ['-r', '--arg', 't']:
         if prop == '.rungs // [] | .[]':
             for rung in part.get('rungs', []):
                 print(rung)
+        elif prop == '[.mem_gb // 24, 24] | max':
+            print(max(part.get('mem_gb', 24), 24))
         elif prop in ('.cells', '.expected_hours'):
             print(part.get(prop[1:], 'null'))
         else:
@@ -268,6 +270,9 @@ esac
     part_b = "matrices/b.cells"
     part_c = "matrices/c.cells"
     part_d = "matrices/d.cells"
+    part_e = "matrices/e.cells"
+    rung_e1 = "matrices/m4max-e-r1.cells"
+    rung_e2 = "matrices/m4max-e-r2.cells"
     schedule = {"anchors": "matrices/anchors.cells", "devices": {"m4max": {
         "env": {"BENCH_EXTRA_CATALOG": "models/extra-catalog.json"}, "parts": [
         {"tag": "a", "expected_hours": 2, "cells": part_a, "rungs": [rung1, rung2, rung3],
@@ -275,6 +280,7 @@ esac
         {"tag": "b", "expected_hours": 0.333333, "cells": part_b},
         {"tag": "c", "expected_hours": 1, "cells": part_c},
         {"tag": "d", "expected_hours": 1, "cells": part_d},      # the job never says that it is pending
+        {"tag": "e", "expected_hours": 1, "mem_gb": 48, "cells": part_e, "rungs": [rung_e1, rung_e2]},
     ]}}}
     month = "matrices/month.cells"
     schedule["devices"]["m4max"]["monthly"] = [{"tag": "m1", "expected_hours": 0.6, "cells": month}, {"tag": "m2", "expected_hours": 0.7, "cells": month}]
@@ -289,6 +295,10 @@ esac
     write(origin / part_b, cell.strip() + " beside=v1.2.3\n")
     write(origin / part_c, cell)
     write(origin / part_d, cell)
+    in_turns = (cell.strip() + " turns=chat\n") * 2
+    write(origin / part_e, in_turns + cell * 2 + cell.strip() + " turns=chat exclude=fixture\n")
+    write(origin / rung_e1, in_turns)
+    write(origin / rung_e2, "# Part e: a large model, expected session 40 min, with its session anchor.\n" + cell * 2)
     write(origin / "results/summary/fixture.txt", "summary\n")
     write(origin / "results/raw/2026-12-21-dashboard-v1-m4max-a-r3-mac/SESSION.json",
           json.dumps({"ended": "2026-12-21T08:00:00", "cells": rung3, "admitted": True}))
@@ -524,7 +534,7 @@ sys.exit(int(os.environ.get('TEST_ONCE_MORE_STATUS', '0')))
         assert f"TMPDIR={env['TMPDIR']}" in payload and "WEEKLY_MAC_FORCE=1" in payload
         assert "BENCH_PREFETCH_MAX_FETCH=5000000000" in payload, payload     # the nights' limit
     assert f"WEEKLY_MAC_CELLS={rung1}" in adds[0] and "WEEKLY_MAC_PART=a" in adds[0]
-    assert adds[0][adds[0].index("--note") + 1] == "stack.sh: rung of part a, 2 of 4 lines of expected_hours 2, + anchor, x 1.25"
+    assert adds[0][adds[0].index("--note") + 1] == "stack.sh: rung of part a, 2 of 4 launches of expected_hours 2, + anchor, x 1.25"
     assert adds[1][adds[1].index("--note") + 1] == "stack.sh: expected_hours 0.333333 x 1.25"
     print("PASS stack fake queue: quoted command argv and delayed job environment including absolute TMPDIR and force")
 
@@ -569,6 +579,16 @@ sys.exit(int(os.environ.get('TEST_ONCE_MORE_STATUS', '0')))
         out = run(env, "part.sh", "m1", WEEKLY_MAC_DRY="1", TEST_PENDING="m1", TEST_HOUR=hour, WEEKLY_MAC_HOURS="22-6")
         assert says in out and (root / "prefetch.jsonl").exists() == ("would run" in says), (hour, out)
         (root / "prefetch.jsonl").unlink(missing_ok=True)
+    # Rows in turns are launched twice (four of the part's six launches in the first list), a list that names more minutes
+    # than the part's share gets them, and the queue keeps the part's own memory free.
+    (root / "adds.jsonl").unlink()
+    run(env, "stack.sh", WEEKLY_MAC_DRY="0", WEEKLY_MAC_FORCE="1", TMPDIR="tmp", TEST_PENDING="e")
+    adds = [json.loads(line) for line in (root / "adds.jsonl").read_text().splitlines()]
+    assert [(a[a.index("--label") + 1], a[a.index("--hold-max") + 1], a[a.index("--mem-need") + 1], a[a.index("--note") + 1]) for a in adds] == [
+        ("weekly-mac-rung-e-r1", "3375", "48", "stack.sh: rung of part e, 4 of 6 launches of expected_hours 1, + anchor, x 1.25"),
+        ("weekly-mac-rung-e-r2", "3000", "48", "stack.sh: rung of part e, its file expects 40 min, x 1.25")], adds
+    print("PASS stack holds: rows in turns count twice, a list's own longer minutes win, the part's memory is asked for")
+
     out = run(env, "part.sh", "b", WEEKLY_MAC_DRY="1")
     assert "inputs: 1 executorch lines checked, 0 missing" in out, out
     assert "would run: dashboard_job.py m4max --once --part b" in out, out

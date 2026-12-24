@@ -24,6 +24,7 @@ import time
 import types
 import unittest
 import unittest.mock
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.dirname(HERE)]
@@ -425,6 +426,30 @@ class HistoryPage(unittest.TestCase):
         self.assertIn("1 model without a chart: not measured a second time yet.", self.page().replace("\xa0", " "))
 
     subject = ("--subject", "litert-lm")
+
+    def test_weekly_edits_leave_old_sessions_alone(self):
+        old = "mac mlx-swift fixture/old short-chat"
+        new = "mac mlx-swift fixture/new short-chat"
+        own = "mac mlx-swift fixture/own short-chat"
+        folder = records.Folder(self.results.path)
+        path = Path(folder.results, "week.cells")
+        path.write_text(new)
+        for name in ("before", "after"):
+            folder.sessions[name] = dict(cells=str(path), platform="mac", cells_expected=1)
+        previous = dict(sessions={"before": str(path)}, lists={str(path): ["", old]})
+        with unittest.mock.patch.object(records, "_weekly_lists", return_value=previous):
+            records._read_notes(folder, "before")
+            records._read_notes(folder, "after")
+            self.assertEqual(folder.planned["before"][0]["line"], old)
+            self.assertEqual(folder.planned["before"][0]["number"], 2)
+            self.assertEqual(folder.planned["after"][0]["line"], new)
+            self.assertFalse(folder.copied)
+            place = Path(folder.raw, "before")
+            place.mkdir(parents=True)
+            (place / "list.cells").write_text(own)
+            records._read_notes(folder, "before")
+            self.assertEqual(folder.planned["before"][0]["line"], own)
+            self.assertEqual(folder.copied, {"before"})
 
     def fresh(self):
         """A new, empty results folder."""

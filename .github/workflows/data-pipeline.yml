@@ -684,6 +684,9 @@ jobs:
       - name: the weekly run on a Mac (stand-in program, files, Mac and schedulers; no Mac program, no model, no network)
         if: ${{ !cancelled() }}
         run: python scripts/cloud_week/test_this_mac.py
+      - name: the Mac runner loads a Core AI model once, in no record, when this program has not loaded its compiled copy (stand-in program and folders; no Mac, no model)
+        if: ${{ !cancelled() }}
+        run: python scripts/test_coreai_first_load.py
       - name: the released iPhone apps as one archive for a lab phone (made-up apps; no Mac, no device, no network)
         if: ${{ !cancelled() }}
         run: python ios/ddp/test_published_app.py

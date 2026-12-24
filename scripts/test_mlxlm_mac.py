@@ -10,6 +10,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -62,6 +63,7 @@ class Tokenizer:
         assert not tokenize and add_generation_prompt
         return "<bos><user>" + messages[0]["content"] + "<model>"
     def encode(self, text, add_special_tokens=True):
+        time.sleep(float(os.environ.get("STUB_TOKENS_S", 0)))
         return [1] + [3 + i % 50 for i in range(len(text) // 4)]
     def decode(self, toks):
         mixed = random.Random(0)        # a reply that goes round in circles counts in no order
@@ -95,7 +97,8 @@ def stream_generate(model, tokenizer, prompt, max_tokens, prefill_step_size):
         tok = 2 if i == 10 else 3 + (i * 7) % 200
         if tok in tokenizer.eos_token_ids:
             return
-        yield SimpleNamespace(token=tok, prompt_tokens=len(prompt), prompt_tps=prompt_tps,
+        text = "" if i < int(os.environ.get("STUB_HELD_BACK", 0)) else " word"      # a tokenizer may hold a text back until it can be read
+        yield SimpleNamespace(token=tok, text=text, prompt_tokens=len(prompt), prompt_tps=prompt_tps,
                               generation_tokens=i + 1, generation_tps=reply_tps)
 '''
 
@@ -293,6 +296,29 @@ class Runner(unittest.TestCase):
         self.assertGreater(reply_s, 0)
         self.assertLessEqual(reply_s, rec["conditions"]["launchWallSeconds"] - 0.499)
 
+    def test_the_first_token_is_timed_as_in_the_test_app(self):
+        """From handing the question over, so with the chat template and the tokenizer, to the first text. The package's own clock starts after both."""
+        import prompt_clock
+        out = Path(self.tmp.name) / "first.jsonl"
+        for held in ("0", "3"):
+            r = self.instrument(self.venv_a / "bin" / "python", "--model-id", MODEL, "--revision", REV, "--task", "short-chat", "--runs", "1", "--output", str(out),
+                                STUB_TOKENS_S="0.2", STUB_PROMPT_S="1", STUB_REPLY_S="0.2", STUB_HELD_BACK=held)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            rec = json.loads(out.read_text().splitlines()[-1])
+            m, wall = rec["metrics"], rec["conditions"]["launchWallSeconds"]
+            package_ms = 1000 * m["promptTokenCount"] / m["promptTokensPerSecond"]
+            self.assertGreaterEqual(m["firstTokenLatencyMS"], package_ms + 199)
+            self.assertLessEqual(m["firstTokenLatencyMS"], 1000 * wall - 150, "the reply is not in it")
+            reply_s = (127 - int(held)) / m["decodeTokensPerSecondWallClock"]      # the tokens after the first text
+            self.assertGreater(reply_s, 0.19)
+            self.assertLess(reply_s, 1, "the prompt is not in it")
+        said = lambda stamp, runtime="mlx-lm", task="short-chat": prompt_clock.as_the_test_app({"harness_stamp": stamp, "runtime": runtime, "task": task})
+        self.assertTrue(said(rec["metrics"]["harnessStamp"]))
+        self.assertTrue(said("yardstick-mac-protocol-r3", "mlx-swift"))
+        self.assertFalse(said(rec["metrics"]["harnessStamp"], task="native-benchmark-1024x256"))
+        for stamp in ("mlx-lm-mac-v1-2026-12-23", "", None):
+            self.assertFalse(said(stamp), stamp)
+
     def test_the_launches_of_a_number_are_told_apart(self):
         """The records of one launch and of two, read as a number of the results page and held against another engine's."""
         import build_summary
@@ -436,6 +462,31 @@ class Runner(unittest.TestCase):
         # the interpreter the registry names
         r = self.instrument(sys.executable, "--print-python", "--beside", "0.33.0")
         self.assertEqual(r.stdout.strip(), str(self.venv_b / "bin" / "python"))
+
+    def test_matrix_in_turns(self):
+        """Neighbouring rows with one turns= label run forwards and then backwards, the rows around them once."""
+        cells = Path(self.tmp.name) / "turns.cells"
+        long = f"mac mlx-lm {MODEL} long-context-1024-gen256 revision={REV} runs=2"
+        short = f"mac mlx-lm {MODEL} short-chat revision={REV} runs=2"
+        cells.write_text(f"{short}\n{long} turns=x\n{long} beside=0.33.0 turns=x\n{short} beside=0.33.0\n")
+        run = subprocess.run(["bash", str(self.repo / "scripts" / "bench_matrix_mac.sh"), "run", str(cells)],
+                             capture_output=True, text=True, env=dict(self.env, CAMPAIGN="turns"))
+        self.assertEqual(run.returncode, 0, run.stdout[-3000:] + run.stderr[-3000:])
+        order = re.findall(r"CELL mlx-lm( beside=\S+)? / \S+ / (\S+) runs=2 round=(\d)", run.stdout)
+        a, b = ("", "long-context-1024-gen256"), (" beside=0.33.0", "long-context-1024-gen256")
+        self.assertEqual(order, [("", "short-chat", "1"), (*a, "1"), (*b, "1"), (*b, "2"), (*a, "2"),
+                                 (" beside=0.33.0", "short-chat", "1")])
+        camp = self.repo / "results" / "raw" / "turns"
+        self.addCleanup(shutil.rmtree, camp)  # The next test reads all campaigns of the shared checkout.
+        self.assertEqual(sorted(len(p.read_text().splitlines()) for p in camp.glob("*.jsonl")), [3, 3, 6, 6])   # the first pass of a launch is a record too
+        self.assertIn("turns: x rows=2 launches-per-row=2 gate=off", (camp / "session_provenance.txt").read_text())
+        for text, words in ((f"{long} turns=x\n{short}\n{long} beside=0.33.0 turns=x\n", "do not stand next to each other"),
+                            (f"{long} turns=x\n{short}\n", "in turns with what?"),
+                            (f"{long} turns=x\n{short} turns=x\n", "not of one task"),
+                            (f"{long} turns=x\n{long} beside=0.33.0 turns=x\n", None)):
+            cells.write_text(text)
+            errors = [e for e in validate_cells.validate_file(str(cells))[0] if "turns" in e]
+            self.assertEqual([words in e for e in errors] if words else errors, [True] if words else [])
 
     def test_matrix_two_versions(self):
         """Two versions of one model in one session through the Mac runner, ROUNDS=2: each line runs in its own

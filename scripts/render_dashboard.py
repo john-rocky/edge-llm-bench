@@ -84,7 +84,7 @@ from render_leaderboard import (CPU_CAP_EXEMPT_ARMS, CPU_CAP_MAX_DROP_PCT,  # no
                                 would_pool)
 import set_aside  # noqa: E402
 from reasons import LIST_ONLY, reason_text  # noqa: E402
-from validate_cells import (MAC_BESIDE_PROGRAMS, METAL_BUILD, MAC_BESIDE_RUNTIMES, OVER_LIMIT, is_release, parse_exclude_on,  # noqa: E402
+from validate_cells import (MAC_BESIDE_PROGRAMS, METAL_BUILD, MAC_BESIDE_RUNTIMES, KEEPS_LAST_NUMBER, is_release, parse_exclude_on,  # noqa: E402
                             parse_line)
 import fastest_forms  # noqa: E402
 from render_leaderboard import (marked_value, sampler_detail, table_notes, CACHE_NOTE, CEILING_NOTE, HELPER_OFF, MEM_APART_NOTE, mem_note, file_note, file_of, login_note, read_files, MARK_LEGEND, START_DROP, beside_mark, cell_row,  # noqa: E402                                 text_fail_reason, unlike_marks)      # (same-state-rule)
@@ -804,7 +804,7 @@ def build(cells_path, schedule_path, stale_days, today, summary_csv=None, raw_di
                     # methodology/fastest-forms.tsv ("" = none is known), what it is faster at, its mark on this page and the note
                     "faster_form": "", "faster_form_at": [], "faster_form_mark": "", "faster_form_note": "",
                 }
-                if why and not (sel and why == OVER_LIMIT):  # a file above the phone's limit: no new run, the last number stays
+                if why and not (sel and why in KEEPS_LAST_NUMBER):  # no new run, the last number stays
                     rec.update(status="excluded", reason=why)
                 elif sel:
                     a = cell_row(sel, include_cpu_capped=include_cpu_capped)

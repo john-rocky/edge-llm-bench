@@ -10741,7 +10741,7 @@ class IPhoneWeek(WeekBench):
     what it still lacks, and its LiteRT-LM rows leave their caches."""
     NATIVE = "matrices/dashboard-native-v1-ios.cells"
 
-    def __init__(self, tmp, dj, name, free=31.9, there=("t", "b1", "b2", "a"), bundles=True):
+    def __init__(self, tmp, dj, name, free=31.9, there=("t", "b1", "b2", "a"), bundles=True, with_4b=False):
         NightBench.__init__(self, tmp, dj, name)
         self.key, self.red, self.done, self.took, self.low, self.last = "iphone18pro", None, {}, {}, float("inf"), {}
         with open(os.path.join(ROOT, "scripts", "testdata", "phone-week.json"), encoding="utf-8") as fh:
@@ -10752,7 +10752,12 @@ class IPhoneWeek(WeekBench):
         dev.update(udid="FAKE", hold=self.dev["hold"], hold_also_check=[])
         os.makedirs(os.path.join(self.base, "matrices"))
         for f in glob.glob(os.path.join(ROOT, "matrices", "*")):
-            os.symlink(f, os.path.join(self.base, "matrices", os.path.basename(f)))
+            target = Path(self.base, "matrices", os.path.basename(f))
+            if with_4b and target.name == "dashboard-text-v1-ios-b2.cells":
+                # Exercise a missing or interrupted copy on a phone that asks for this bundle.
+                target.write_text(Path(f).read_text().replace(" exclude=core-ai-bundle-not-on-the-iphone", ""))
+            else:
+                target.symlink_to(f)
         if not any(p["cells"] == self.NATIVE for p in dev["parts"]):
             # the 1,024 / 256 list of the engines' own benchmarks: a part of its own between a and k
             at = [p["tag"] for p in dev["parts"]].index("k")
@@ -10931,14 +10936,13 @@ def iphone_evening_cases(tmp, dj):
     # bundles that no app downloads are copied, for every part of the week; the models of tomorrow's part come too
     w = IPhoneWeek(tmp, dj, "ipe-send", free=60, there=("b1", "b2", "a"))
     code, said = w.an_evening(evening)
-    three = sorted(p for p in w.iphone.brought if p.startswith("Documents/"))
-    ok(code == dj.EXIT_OK and three == [f"Documents/CoreAIModels/{b}" for b in ("qwen3_0_6b_4bit_gpu", "qwen3_1_7b_gpu",
-                                                                                "qwen3_4b_gpu")]
+    brought = sorted(p for p in w.iphone.brought if p.startswith("Documents/"))
+    ok(code == dj.EXIT_OK and brought == [f"Documents/CoreAIModels/{b}" for b in ("qwen3_0_6b_4bit_gpu", "qwen3_1_7b_gpu")]
        and all(w.has(i) for i in w.items["matrices/dashboard-text-v1-ios-t.cells"]) and not w.iphone.removed
        and len(said) == 1 and said[0].startswith("evening check: ") and said[0].endswith("tomorrow: t")
        and w.an_evening(evening) == (dj.EXIT_OK, []),
-       f"evening: the three Core AI bundles and the models of tomorrow's part are brought, nothing deleted, one ledger "
-       f"line; a second evening finds nothing to do ({three}; {said})")
+       f"evening: both Core AI bundles and the next part’s models are brought, nothing deleted, one ledger "
+       f"line; a second evening finds nothing to do ({brought}, {said})")
 
     # no room: caches and models of runs that are done or come later go first, a side-loaded file and a stranger's never
     w = IPhoneWeek(tmp, dj, "ipe-room", free=4, there=("t", "b1", "b2", "a"))
@@ -11011,7 +11015,7 @@ def iphone_evening_cases(tmp, dj):
        f"folders ({code}; {said})")
 
     # this host has no copy of a bundle: said in the evening; its row stays out in the morning and the part goes on
-    w = IPhoneWeek(tmp, dj, "ipe-bundle", free=60, bundles=False)
+    w = IPhoneWeek(tmp, dj, "ipe-bundle", free=60, bundles=False, with_4b=True)
     w.done.update({f"results/raw/2099-01-05-dashboard-v1-iphone18pro-{t}-ios": (f, D(2099, 1, 5, 7)) for f, t in w.tags.items()
                    if t in ("t", "b1", "native")})
     code, said = w.an_evening(D(2099, 1, 5, 20, 30))
@@ -11033,7 +11037,7 @@ def iphone_evening_cases(tmp, dj):
 
     # a copy that breaks off at its time limit leaves a bundle that looks whole by its names: its row stays out until a later
     # evening has brought all of it
-    w = IPhoneWeek(tmp, dj, "ipe-cut", free=60)
+    w = IPhoneWeek(tmp, dj, "ipe-cut", free=60, with_4b=True)
     w.done.update({f"results/raw/2099-01-05-dashboard-v1-iphone18pro-{t}-ios": (f, D(2099, 1, 5, 7)) for f, t in w.tags.items()
                    if t in ("t", "b1", "native")})
     w.iphone.breaks = {"qwen3_4b_gpu": int(0.7e9)}
@@ -11103,7 +11107,7 @@ def iphone_evening_cases(tmp, dj):
         except (SystemExit, OSError) as e:
             code, said, ended = None, [r["reason"] for r in w.ledger], type(e).__name__
         ok(len(said) == 1 and said[0].startswith("evening check: ") and says in said[0] and w.ledger[0]["exit"] == want
-           and "qwen3_4b_gpu brought" in said[0] and freed and (code == want if name == "cable" else ended in ("Stopped", "OSError")),
+           and "qwen3_0_6b_4bit_gpu brought" in said[0] and freed and (code == want if name == "cable" else ended in ("Stopped", "OSError")),
            f"evening, {name}: it ends with one line that says so and what was done ({code or ended}; {said})")
 
     # another program keeps the phone: nothing was read, and the line says why

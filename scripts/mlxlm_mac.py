@@ -22,6 +22,8 @@ task budget (prompts/text/budgets.tsv) with the stop tokens emptied, greedy, pre
 The prompt is the task's text (prompts/text/<task>.txt) as one user turn under the model
 folder's own chat template. promptTokensPerSecond (= prefillTokensPerSecond) / decodeTokensPerSecond are
 mlx-lm's prompt_tps / generation_tps; memoryPeakAllocatedMB is mx.get_peak_memory() (reset per run) / 1e6.
+firstTokenLatencyMS is read by our own clock, as in the test app (BenchmarkRunner.swift): from handing the question over,
+before the chat template and the tokenizer, to the first text of the reply.
 
 The model is a local folder: --file <folder>, or the Hugging Face cache snapshot of --revision
 (HF_HUB_CACHE, else HF_HOME/hub, else ~/.cache/huggingface/hub). Nothing is downloaded
@@ -56,7 +58,8 @@ import measured_files
 import program_names
 
 REPO = Path(__file__).resolve().parents[1]
-STAMP = "mlx-lm-mac-v1-2026-12-23"
+# With the new clock, firstTokenLatencyMS is a time of this program, read as the test app reads it; before, it was the package's own prompt time
+STAMP = "mlx-lm-mac-v2-first-text"
 RUNTIME = "mlx-lm"
 TASKS = ("short-chat", "long-context-1024-gen256", "long-context-2048-gen256")
 PACKAGES = ("mlx", "mlx-metal", "mlx-lm")
@@ -312,20 +315,20 @@ def build_record(args, ctx, index, res, text, first_stop, wall, before, after):
         if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0:
             flags.append(f"counter-{key}-not-positive-finite")
             res = dict(res, **{key: None})
-    # our own clock runs over the whole pass; the reply begins at the first token, where the package's prompt clock stops.
-    # Counted as in the test app: the tokens after the first one, over the time since it
-    reply_s = wall - res["prompt_tokens"] / res["prompt_tps"] if res["prompt_tps"] else 0
+    # our own clock, as the test app's: the first text, counted from the question, and the tokens after it over the time from there to the last one
+    first_s, reply_s, later = res.get("first_text_s"), res.get("reply_s") or 0, res.get("tokens_after_first_text") or 0
     # promptTokensPerSecond is the name every reader of a record takes the prompt speed from (build_summary.py)
     metrics = {"promptTokensPerSecond": res["prompt_tps"], "prefillTokensPerSecond": res["prompt_tps"],
                "decodeTokensPerSecond": res["generation_tps"],
                "promptTokenCount": res["prompt_tokens"], "generatedTokenCount": res["generation_tokens"],
-               "firstTokenLatencyMS": 1000.0 * res["prompt_tokens"] / res["prompt_tps"] if res["prompt_tps"] else None,
-               "decodeTokensPerSecondWallClock": (res["generation_tokens"] - 1) / reply_s if reply_s > 0 and res["generation_tokens"] > 1 else None,
+               "firstTokenLatencyMS": 1000.0 * first_s if first_s else None,
+               "decodeTokensPerSecondWallClock": later / reply_s if reply_s > 0 and later else None,
                "memoryPeakAllocatedMB": res["peak_memory_bytes"] / 1e6 if res["peak_memory_bytes"] else None,
                "coldRun": first,
                "harnessStamp": STAMP, "initialThermalState": before["thermal"], "finalThermalState": after["thermal"]}
     metrics = {k: v for k, v in metrics.items() if v is not None}
     conditions = {"warm": not first, "regime": "cold" if first else "warm", "warmupGenerations": 0, "runIndex": index,
+                  "firstTokenClock": "call to first text",
                   "passState": "first pass" if first else "after a full pass",
                   "sampler": "greedy (mlx_lm stream_generate default sampler, temperature 0)",
                   "maxOutputTokens": budget, "stopTokensIgnored": True, "firstStopIndex": first_stop,
@@ -454,17 +457,24 @@ def run(args, entry, pinned_version, versions, libraries, folder, weights):
     t0 = time.perf_counter()
     model, tokenizer = load(str(folder))
     load_seconds = round(time.perf_counter() - t0, 3)
-    prompt, chat_template = prepare_prompt(tokenizer, task_text(args.task), plan)
+    question = task_text(args.task)
+    prompt, chat_template = prepare_prompt(tokenizer, question, plan)      # to count; every pass makes its own, inside its time
     eos = set(tokenizer.eos_token_ids)
     tokenizer._eos_token_ids = set(plan.record["_eos_token_ids"])  # as mlx_lm benchmark: no early stop, every run decodes the budget
 
     def generate():
-        toks, last = [], None
-        for last in stream_generate(model, tokenizer, prompt, **plan.options):
+        """One pass from the question on: chat template, tokenizer, reply. -> the last response, the tokens, how many there were at the first text, and when the
+        first and the last text came."""
+        toks, last, at_first, first_at, last_at = [], None, None, None, None
+        ids = prepare_prompt(tokenizer, question)[0]
+        for last in stream_generate(model, tokenizer, ids, **plan.options):
+            last_at = time.perf_counter()
             toks.append(last.token)
+            if first_at is None and last.text:
+                first_at, at_first = last_at, len(toks)
         if last is None:
             raise RuntimeError("stream_generate gave no response")
-        return last, toks
+        return last, toks, at_first, first_at, last_at
 
     def failed_run(index, what, error, before, tic):
         """A run that raised stays in the capture as a failed record (failed-runs-stay)."""
@@ -500,7 +510,7 @@ def run(args, entry, pinned_version, versions, libraries, folder, weights):
             began = host_beside()
             tic = time.perf_counter()
             try:
-                last, toks = generate()
+                last, toks, at_first, first_at, last_at = generate()
             except Exception as e:  # noqa: BLE001 - the run stays as failed; the later runs are not attempted
                 line = failed_run(index, "run raised" if index else "first pass raised", e, before, tic)
                 print(line, flush=True)
@@ -513,6 +523,8 @@ def run(args, entry, pinned_version, versions, libraries, folder, weights):
             res = {"prompt_tps": last.prompt_tps, "generation_tps": last.generation_tps,
                    "prompt_tokens": getattr(last, "prompt_tokens", len(prompt)),
                    "generation_tokens": last.generation_tokens, "peak_memory_bytes": peak}
+            if first_at is not None:
+                res.update(first_text_s=first_at - tic, reply_s=last_at - first_at, tokens_after_first_text=len(toks) - at_first)
             first_stop = next((j for j, t in enumerate(toks) if t in eos), None)
             text = tokenizer.decode(toks)
             rec = build_record(args, ctx, index, res, text, first_stop, wall, before, after)
@@ -521,7 +533,7 @@ def run(args, entry, pinned_version, versions, libraries, folder, weights):
                     rec["conditions"][key] = read
             write_record(rec, args.output)
             line = (f"Trial {index}: prompt_tps={res['prompt_tps']}, generation_tps={res['generation_tps']}, "
-                    f"peak_memory_MB={peak / 1e6 if isinstance(peak, (int, float)) else peak}, total_time={wall:.3f}, "
+                    f"peak_memory_MB={peak / 1e6 if isinstance(peak, (int, float)) else peak}, first_text_s={res.get('first_text_s')}, total_time={wall:.3f}, "
                     f"generation_tokens={res['generation_tokens']}, first_stop={first_stop}, status={rec['status']}")
             print(line, flush=True)
             log.write(line + "\n")
