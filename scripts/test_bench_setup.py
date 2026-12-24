@@ -941,6 +941,22 @@ class AndroidTest(SetupCase):
                     self.assertTrue(os.access(folder / name, os.X_OK), name)
         self.assertFalse((self.flat(serial) / ".setup").exists())
 
+    def test_a_week_updates_only_the_files_setup_left_on_the_phone(self):
+        self.assertEqual(self.setup_android()[0], 0)
+        builds = bench_setup.android_builds(self.root, "./bench setup android")
+        flat = self.flat()
+        old = builds[0]._replace(files=bench_setup.pinned_files(self.pins["litert-lm"]["v2.0.0"], builds[0].tools),
+                                 folder="v2.0.0", label="v2.0.0")
+        self.put(old.label, self.root / "android/bin" / old.folder)
+        with patch.object(bench_setup, "reset_caches"):
+            bench_setup.install_android(self.root, "ONE", [old], "./bench setup android", weekly=True)
+            self.assertEqual((flat / old.tools[0]).read_bytes(), self.engines[old.label][old.tools[0]])
+            (flat / "llama-cli").write_text("another build")
+            with self.assertRaisesRegex(bench_setup.Stop, "./bench setup android --replace"):
+                bench_setup.install_android(self.root, "ONE", builds, "./bench setup android", weekly=True)
+            self.assertEqual((flat / "llama-cli").read_text(), "another build")
+            self.assertEqual((flat / old.tools[0]).read_bytes(), self.engines[old.label][old.tools[0]])
+
     def test_first_and_second_call(self):
         code, out, err = self.setup_android()
         self.assertEqual((code, err), (0, ""), out)

@@ -493,7 +493,7 @@ def phone_model(serial):
     return adb(serial, "shell", "getprop ro.product.model", timeout=30)[1]
 
 
-def choose_phone(serial, command="./bench setup android", option="--serial"):
+def choose_phone(serial, command="./bench setup android", option="--serial", *, private=False):
     """The one phone to set up: --serial, else $BENCH_ANDROID_SERIAL, else the only one attached. command, option: what the
     person typed, for the line that says what to do."""
     if not shutil.which("adb"):
@@ -504,6 +504,15 @@ def choose_phone(serial, command="./bench setup android", option="--serial"):
     if listed is None:
         raise Stop("`adb devices` failed: run it once by itself and follow what it says.")
     phones = dict(line.split()[:2] for line in listed.splitlines()[1:] if len(line.split()) >= 2)
+    if private:
+        if not serial and len(phones) > 1:
+            raise Stop("Several phones are attached, choose one with this-phone.serial in cloud-week.json.")
+        if not phones or serial and serial not in phones:
+            raise Stop("No selected phone is attached, connect it by USB.")
+        serial = serial or next(iter(phones))
+        if phones[serial] != "device":
+            raise Stop("Unlock the phone and allow USB debugging on its screen.")
+        return serial
     serial = serial or os.environ.get("BENCH_ANDROID_SERIAL")
     if serial and serial not in phones:
         raise Stop(f"No phone {serial} is attached (attached: {', '.join(phones) or 'none'}).")
@@ -539,7 +548,7 @@ def phone_lock(serial, devices):
                 dashboard_job.check_holds(device_ids.merge({key: dict(devices[key])})[key], True)
             except dashboard_job.Busy as exc:
                 raise Stop(f"The phone {serial} is in use: {exc}") from exc
-        yield
+        yield lock
 
 
 def phone_files(serial, folder, names):
@@ -568,7 +577,7 @@ def wrong_file(folder, files):
 
 def host_folder(root, build, stage, again):
     """android/bin/<build> with the pinned files, downloaded when it is not there."""
-    folder = root / "android" / "bin" / build.folder
+    folder = stage.parent / build.folder
     if folder.exists():
         name = wrong_file(folder, build.files)
         if name:
@@ -653,6 +662,42 @@ def remember_serial(serial, key):
     return f"{path} now names this phone as {key}."
 
 
+def receipt(build):
+    """The files setup put in this folder, so a later week can tell them from somebody else's."""
+    return f"{build.phone_dir}/.setup-{build.engine}"
+
+
+def install_android(root, serial, builds, again, *, replace=False, weekly=False, bin_dir=None, check_space=None):
+    """Check all destinations before changing any. A week may update only what setup put there."""
+    todo = []
+    for build in builds:
+        found = phone_files(serial, build.phone_dir, build.files)
+        if found == build.files:
+            print(f"{build.name}: already on the phone")
+            continue
+        if any(digest != build.files[name] for name, digest in found.items()) and not replace:
+            if weekly:
+                old = on_phone(serial, "shell", f"cat {receipt(build)} 2>/dev/null || true").split()
+                if any(f"{name}={sha}" not in old for name, sha in found.items() if sha != build.files[name]):
+                    raise Stop(f"The phone holds another build, run {again} --replace to replace it.")
+            else:
+                raise Stop(f"{build.phone_dir} on the phone holds {known_build(root, build, found)} and this checkout "
+                           f"pins {build.name}; nothing was changed. To put the pinned one there: {again} --replace")
+        todo.append((build, [name for name, digest in build.files.items() if found.get(name) != digest]))
+    if todo:
+        with staging(bin_dir or root / "android" / "bin") as stage:
+            for build, names in todo:
+                folder = host_folder(root, build, stage, again)
+                if check_space:
+                    check_space(sum((folder / name).stat().st_size for name in names))
+                push(serial, build, folder, names)
+                on_phone(serial, "shell", f"cd {build.phone_dir} && chmod 755 {' '.join(build.tools)}")
+                if build.engine == "litert-lm" and build.phone_dir == PHONE_DIR:
+                    reset_caches(root, serial, build)
+                files = " ".join(f"{name}={sha}" for name, sha in build.files.items())
+                on_phone(serial, "shell", f"echo '{files}' > {receipt(build)}")
+
+
 def setup_android(root=ROOT, serial=None, replace=False):
     again = "./bench setup android" + (f" --serial {serial}" if serial else "")
     builds = android_builds(root, again)
@@ -665,23 +710,7 @@ def setup_android(root=ROOT, serial=None, replace=False):
                mac_program.read_json(root / "ops" / "dashboard-v1" / "schedule.json")["devices"].items()
                if device.get("platform") == "android"}
     with phone_lock(serial, devices):
-        todo = []
-        for build in builds:
-            found = phone_files(serial, build.phone_dir, build.files)
-            if found == build.files:
-                print(f"{build.name}: already on the phone")
-                continue
-            if any(digest != build.files[name] for name, digest in found.items()) and not replace:
-                raise Stop(f"{build.phone_dir} on the phone holds {known_build(root, build, found)} and this checkout "
-                           f"pins {build.name}; nothing was changed. To put the pinned one there: {again} --replace")
-            todo.append((build, [name for name, digest in build.files.items() if found.get(name) != digest]))
-        if todo:
-            with staging(root / "android" / "bin") as stage:
-                for build, names in todo:
-                    push(serial, build, host_folder(root, build, stage, again), names)
-                    on_phone(serial, "shell", f"cd {build.phone_dir} && chmod 755 {' '.join(build.tools)}")
-                    if build.engine == "litert-lm" and build.phone_dir == PHONE_DIR:
-                        reset_caches(root, serial, build)
+        install_android(root, serial, builds, again, replace=replace)
         own = own_llama(serial, model, again)
     print(f"The phone has {', '.join([build.name for build in builds] + ([own] if own else []))}.")
     key = next((key for key, device in devices.items() if device.get("identifier") == model), None)
