@@ -1984,6 +1984,10 @@ class SaidOnce(FakeHub):
         self.assertNotIn("differ", {r["result"] for r in rows}, (sheet, more, header, text))
         return sorted(r["run"][0] for r in rows if r["result"] == "agree" and "decode" in r["number"].lower()), text
 
+    def test_a_numbered_run_on_another_device_does_not_reverse_a_cold_flag(self):
+        sheet = [(0, "l"), (1, "f"), (2, "l", dict(device="Pixel 9"))]
+        self.assertEqual(self.runs(sheet, header="Cold or warm")[0], ["f", "s"])
+
     def test_runs_that_count_from_0(self):
         """0 is the first run of a process, and 1 a later one."""
         zero, one = "Read as: their run 0 is read as the first run of a process, run 1 and up as later runs of", "Read as: their run 1 is read as the first run of a process, run 2 and up as later runs of"

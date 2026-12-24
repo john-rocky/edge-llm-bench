@@ -866,6 +866,7 @@ class _RunNumbers:
         spec = (m.get("columns") or {}).get("run")
         pattern = spec.get("pattern") if isinstance(spec, dict) else None
         self.numbers, self.with_0, self.cold_1, self.cells_with_0 = set(), set(), set(), set()  # the numbers of the column, and the groups that hold a 0 or a "1 (cold)"
+        self.numbered_groups = set()
         for r in records:
             for c in self.columns["run"]:
                 text = str(r.get(c))
@@ -873,6 +874,8 @@ class _RunNumbers:
                 text = own.get(text.lower(), text).strip()
                 if re.fullmatch(r"\d+", text):
                     self.numbers.add(int(text))
+                    if int(text) > 1:
+                        self.numbered_groups.add(self.group(r))
                 if int(text) == 0 if re.fullmatch(r"\d+", text) else _SHOWS_0.fullmatch(text):
                     self.numbers.add(0)
                     self.with_0.add(self.group(r))
@@ -910,7 +913,7 @@ class _RunNumbers:
             return "first" if n < 2 else "later"
         if n in self.named or n > 1:
             return self.named.get(n, "later")
-        other, two = self.named.get(1 - n), self.numbers <= {0, 1}
+        other, two = self.named.get(1 - n), self.group(r) not in self.numbered_groups
         if other:
             return "later" if other == "first" else "first" if two else None
         if self.unclear or two and not self.counts and not self.yes_or_no or typed and n == 0 and 0 not in self.numbers:
