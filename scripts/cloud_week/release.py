@@ -19,6 +19,7 @@ import time
 import urllib.request
 import zlib
 
+import settings
 from settings import ROOT
 import pin_bump
 import pin_watch
@@ -487,6 +488,29 @@ def not_beside(left, versions, own_list):
              f"row{'s' * (len(rows) > 1)} of the list, because {reason}."
              + (' Take engine-build= out, or set "new_releases": false.' if reason.startswith("engine-build=") else "")]
             for (runtime, reason), rows in why.items()]
+
+
+def set_aside(rows, ctx):
+    """With the default settings a week does not ask for what its limit cannot pay, as the estimate says before the start. In the weeks that measure a new
+    LiteRT-LM release beside the old one in the first jobs of models, the second jobs run without it and settings.ASIDE is left out. In a week after them,
+    which has the normal limit again, settings.ASIDE waits for the other second jobs. So each gets its numbers from both releases. The limit pays for
+    everything beside a new llama.cpp."""
+    if not ctx.own_list or any(ctx.settings[key] != settings.DEFAULTS[key] for key in ("devices", "models", "engines")):
+        return rows
+    first, second, dear = [row for row in rows if not is_second(row)], [], []
+    for row in rows:
+        if is_second(row):
+            (dear if options(row).get("turns") == settings.ASIDE else second).append(row)
+    beside = lambda rows: any(row.split()[1] == "litert-lm" and "beside" in options(row) for row in rows)  # noqa: E731
+    if ctx.cloud.limit == settings.LIMITS["release"] and beside(first) and beside(second + dear):
+        words, second, dear = f"the second jobs run on the old release alone and {settings.ASIDE} is left out", alone(second), []
+    elif ctx.cloud.limit == settings.LIMITS["normal"] and beside(second) and beside(dear):
+        words, dear = f"{settings.ASIDE} runs on the old release alone", alone(dear)
+    else:
+        return rows
+    ctx.log(f"{ctx.device}: the default limit does not pay for every job beside a new LiteRT-LM release, so in this week {words}. "
+            "What is missing comes in the weeks after")
+    return first + second + dear
 
 
 def prepare(lines, ctx, bin_dir):

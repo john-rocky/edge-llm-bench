@@ -16,6 +16,7 @@ PHONES = ("m1q-36", "iphone16pro-18-3", "tokay-35")     # of a week whose settin
 # The one place of the money limit. test_week.py names the texts that have to follow a change (docs/cloud-week.md, README.md).
 # What a week costs follows from this limit and from the list of models, so without "new_models": true both are of the same commit.
 LIMITS = {"normal": 36, "release": 55}
+ASIDE = "lfm3-1.7b-own"         # the job (turns=) that these limits do not pay for while a new release is measured beside the old one (release.set_aside)
 FILE = "cloud-week.json"        # it may be missing: every setting has its default then
 # Google's list, dollars a minute on a phone: https://cloud.google.com/products/developer-device-platform (read 2026-12-23: "April 2027")
 PRICE, NEXT_PRICE, NEXT_FROM = 0.083, 0.2, calendar.timegm((2027, 4, 1, 0, 0, 0))

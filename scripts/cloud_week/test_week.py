@@ -1500,6 +1500,58 @@ class WeekTest(unittest.TestCase):
         self.assertEqual([line for line in self.lines("told.txt") if "gave no number" in line], [])
         self.assertRegex(self.fake.week(self.folder / "cloud-week.json", "--dry-run")[1], r"\n  m1q-36-gpu +1 (.*\n)*.*, limit 30; ")
 
+    def test_what_the_default_limit_does_not_pay_for_beside_a_new_release(self):
+        """That is known before the start, so the week does not ask for it and ends with 0. The second jobs get the new release in the weeks after, and
+        then every week is a normal one. Whoever changes the settings gets the whole list."""
+        self.write_list([LITERT.format(CPU, name) + f" turns={job}" for name, job in (("tiny", "a"), ("newer", "b"), ("own", "a-own"), ("other", "b-own"))])
+        self.fake.litert("v0.22.0", 501.25, 33.75, pinned=False)
+        self.fake.litert("v0.22.0-pregpu", 2501.25, 85.75, pinned=False)
+        self.index(litert=["v0.21.0", "v0.22.0"])
+        limits, seen = {"normal": 30, "release": 40}, []
+        short = [f"m1q-36: the default limit does not pay for every job beside a new LiteRT-LM release, so in this week {words}. What is missing comes in the weeks after"
+                 for words in ("the second jobs run on the old release alone and b-own is left out", "b-own runs on the old release alone")]
+        with mock.patch.dict("os.environ", FAKE_OWN_LIST="1", FAKE_ASIDE="b-own"):
+            for more, less in (({}, True), ({"models": 3}, False), ({"dollars_per_week": {**limits, "release": 41}}, False)):
+                self.settings(**{"devices": ["m1q-36"], "dollars_per_week": limits, **more})
+                code, text = self.fake.week(self.folder / "cloud-week.json", "--dry-run")
+                self.assertEqual((code, short[0] in text, "\n  m1q-36-b-own " in text), (0, less, not less), text)
+            self.settings(devices=["m1q-36"], dollars_per_week=limits)
+            for tags in [["v0.21.0"]] * 2 + [["v0.21.0", "v0.22.0"]] * 6:
+                self.index(litert=tags)
+                text = self.week()
+                doc = self.session("m1q-36")
+                self.assertEqual(doc["rows_without_number"], [])
+                seen.append((doc["money"]["limit"], {job["name"].removeprefix("m1q-36-"): len(job["rows"]) for job in doc["jobs"]},
+                             [n for n, words in enumerate(short) if words in text]))
+                self.fake.ahead += 7 * DAY
+        main = [{"a": n, "b": n} for n in range(3)]
+        self.assertEqual(seen, [(30, {**main[1], "a-own": 1, "b-own": 1}, [])] * 2 + [(40, {**main[2], "a-own": 1}, [0])] * 2 + [
+            (30, {**main[1], "a-own": 2, "b-own": 1}, [1]), (40, {**main[1], "a-own": 2, "b-own": 2}, []), (40, {**main[1], "a-own": 1, "b-own": 2}, []),
+            (30, {**main[1], "a-own": 1, "b-own": 1}, [])])
+        self.assertEqual(self.lines("told.txt"), [], "a job that had numbers before is left out: nobody has to do anything")
+
+    def test_a_row_without_a_number_from_the_new_release_keeps_no_other_job_out(self):
+        """It stands beside the old one in every week then. The second jobs still get their numbers from both releases, only later."""
+        rows = [LITERT.format(CPU, name) + f" turns={job}" for name, job in (("tiny", "a"), ("own", "a-own"), ("other", "b-own"))]
+        ctx = SimpleNamespace(own_list=True, device="m1q-36", settings=settings.DEFAULTS, log=lambda words: None, cloud=SimpleNamespace(limit=0))
+        nights, both, seen = {}, None, []
+        with mock.patch.object(settings, "ASIDE", "b-own"):
+            for _ in range(8):
+                measured = {row for row, count in nights.items() if count == 2}
+                ctx.cloud.limit = settings.LIMITS["release" if both is None or both - measured else "normal"]       # as week.still_beside has it
+                asked = [line for row in rows for line in ([row] if (row, "v0.99.0") in measured else [row, f"{row} engine-build=v0.99.0 beside=v0.99.0"])]
+                out = release.set_aside(asked, ctx)
+                both = {(row, "v0.99.0") for row in rows[1:] if f"{row} engine-build=v0.99.0 beside=v0.99.0" in out}
+                nights.update({row: nights.get(row, 0) + 1 for row in both})
+                seen.append((ctx.cloud.limit, [release.options(row)["turns"] for row in out]))
+            for ctx.cloud.limit in settings.LIMITS.values():        # a new llama.cpp alone costs less: nothing is left out
+                llama = [f"{LLAMA.format('', 'tiny')} turns={job}{more}" for job in ("a", "a-own", "b-own") for more in ("", " engine-build=b99999 beside=b99999")]
+                self.assertEqual(release.set_aside(llama, ctx), llama)
+        new, normal = settings.LIMITS["release"], settings.LIMITS["normal"]
+        self.assertEqual(seen, [(new, ["a", "a", "a-own"]), (normal, ["a", "a", "a-own", "a-own", "b-own"]), (new, ["a", "a", "a-own"]),
+                                (normal, ["a", "a", "a-own", "a-own", "b-own"]), (normal, ["a", "a", "a-own", "b-own", "b-own"]), (new, ["a", "a", "a-own"]),
+                                (normal, ["a", "a", "a-own", "b-own", "b-own"]), (normal, ["a", "a", "a-own", "b-own"])])
+
     def test_a_fall_that_one_night_cannot_decide(self):
         """The new release reads the prompt 18 % slower. The first week says that the next one decides, the second week decides, and its
         last line says so too: who starts the command by hand or by cron has no other sign."""

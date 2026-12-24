@@ -68,6 +68,7 @@ def plan(ctx):
         raise SystemExit(f"{path}: no Android row")
     bin_dir = os.environ.get("BENCH_ANDROID_BIN_DIR") or run_cell.ANDROID_BIN_DIR
     rows, extra, versions, lost, dropped = release.prepare(rows, ctx, bin_dir)
+    rows = release.set_aside(rows, ctx)
     listed, unread = listed_files(path, rows)
     if ctx.patient and (waits := [exc for exc in unread.values() if exc.heals]):
         raise StoreError(str(waits[0]))         # the next call may get it
