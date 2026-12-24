@@ -6,7 +6,7 @@ for querying, regression tracking, and leaderboard export — regenerate any
 time with `python3 scripts/build_summary.py`.
 
 - `quality.csv` — 0 GSM8K report rows (all historical schema variants normalized)
-- `device-runs.csv` — 19907 per-run device records (speed / memory / energy cells)
+- `device-runs.csv` — 19950 per-run device records (speed / memory / energy cells)
 - `coverage.md` — which runtime is measured on which device, made from `device-runs.csv`
 - `history.csv` — 32 regression verdicts flattened from `results/regression-reports/*/verdicts.json`
 
