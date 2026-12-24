@@ -144,7 +144,7 @@ def file_known(run):
 
 def file_name(run):
     """The bytes that ran belong to the name the row shows, and the engine opened that name."""
-    opened = {os.path.basename(a or b) for a, b in MODEL_IN_LOG.findall(run.log)}
+    opened = {re.split(r"[\\/]", a or b)[-1] for a, b in MODEL_IN_LOG.findall(run.log)}      # a Windows log has backslashes, read here on any computer
     own = os.path.basename(str(run.model.get("file") or ""))
     if opened and own and opened != {own}:
         return f"the engine's log opened {', '.join(sorted(opened))}, the row names {own}"

@@ -248,6 +248,7 @@ ACTION = {
     "invalid-decode": "'Invalid decode' lines void the rate: read the log",
     "gpu-accelerator-static": "a GPU row not on Google's prebuilt GPU accelerator (the record's gpuAccelerator, or its log's registration line): re-measure the cell on a build whose log says 'Dynamically loaded GPU accelerator(libLiteRtGpuAccelerator.so) registered' (the side build v0.19.0-pregpu, android/README.md); an allow-list line only with the commit that says why this build's GPU number counts",
     "engine-part": "a llama.cpp run took its CPU part from another build's folder on the phone, or a row beside the pinned build does not say where from (the record's engineParts), and the record carries no flag for it: the number would pass for the build's; run the row again from the build's own folder",
+    "gpu-kernels-builtin": "a llama.cpp GPU row without Qualcomm's kernel library, though its build brings it (the record's gpuKernelLibrary): put lib/libadreno-opencl-kernels.so of the release beside libggml-opencl.so on the phone (android/README.md) and re-measure the cell",
     "prefill-drop": "prefill fell past the line against the cell's previous admitted sitting on the same file: read both sittings' logs (accelerator line, engine build, prompt tokens, thermal) before the number counts; an allow-list line when the fall is the cell's real speed",
     "model-sha-source": "the bytes on the phone were not hashed: re-push (push_verified), or say so in a hand commit",
     "debug-build": "a Debug build's numbers never count: install the Release build and re-run",

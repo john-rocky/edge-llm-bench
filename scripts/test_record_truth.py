@@ -110,6 +110,15 @@ class RecordTruth(unittest.TestCase):
         for made in (litert(), llama()):
             self.planted(made, "file-name", lambda r, log=made[1]: log.replace("Qwen3-0.6B", "Qwen3-1.7B"))
 
+    def test_a_windows_path_in_the_log(self):
+        # LiteRT-LM prints C:\\Users\\..., llama-bench's json doubles each backslash; the check runs on a Mac or on Linux
+        for (record, log), sep in ((litert(), "\\"), (llama(), "\\\\")):
+            for path in {a or b for a, b in truth.MODEL_IN_LOG.findall(log)}:
+                log = log.replace(path, sep.join(("C:", "Users", "USER", "models", path.rsplit("/", 1)[-1])))
+            self.assertIn("C:" + sep, log)
+            self.assertEqual(doubts(record, log), set(), record["runtime"])
+            self.planted((record, log), "file-name", lambda r, log=log: log.replace("Qwen3-0.6B", "Qwen3-1.7B"))
+
     def test_the_label_names_other_bits(self):
         self.planted(litert(), "file-label", lambda r: r["model"].update(quantization="INT8 (dynamic_wi8_afp32)"))
 

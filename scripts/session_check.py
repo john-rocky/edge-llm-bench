@@ -31,7 +31,9 @@ docs/session-check-v1.md. Verdicts:
         or N for a declared context ladder, a model id ending in _ctx<N>; the protocol cell also
         prefill 1024 and decode 256). These two take no allow-list line. An Android LiteRT-LM GPU
         cell whose runs did not all load Google's prebuilt GPU accelerator at run time
-        (gpu-accelerator-static: conditions.gpuAccelerator, or the raw log's registration line)
+        (gpu-accelerator-static: conditions.gpuAccelerator, or the raw log's registration line),
+        and so for llama.cpp: a cell on an Adreno GPU that ran without Qualcomm's kernel library though
+        its build brings it (gpu-kernels-builtin: conditions.gpuKernelLibrary)
       - an Android llama.cpp run on its own build's parts (engine-part: conditions.engineParts, or the raw log's lines)
 
 Exit 0 = every dir PASS, 1 = a HOLD or a FAIL, 2 = usage. Reads: the dirs, the git index and
@@ -161,6 +163,13 @@ RELEASE_TAG_RE = re.compile(r"v?(\d+)\.(\d+)(?:\.(\d+))?")
 # bazel compiled from the open-source tree read 0.3-0.6x its GPU prefill on the same phone and file
 # (the Galaxy S26 A/B of 2026-11-03, one LiteRT-LM commit and file: 1,506.9 against 2,617.9 tok/s)
 GPU_ACCELERATOR_ARMS = ("litert-lm-gpu",)
+# gpu-kernels-builtin: the same for llama.cpp's part from the GPU's maker, Qualcomm's OpenCL kernels, which llama.cpp's file for
+# Snapdragon phones brings from b13400 on. Without the library the engine runs on, and reads the prompt with its built-in kernels.
+# Its log does not say so at our settings (common/fit.cpp takes that line out), so only the record's field counts. The library has
+# kernels for these GPUs of our phones (llama.cpp's docs/backend/OPENCL.md); on any other the built-in ones run either way.
+GPU_KERNELS_ARMS = ("llama.cpp-gpu",)
+GPU_KERNELS_FILE = "libadreno-opencl-kernels.so"
+GPU_KERNELS_ADRENO = ("840", "850")
 # prefill-drop: the % a cell's prefill (render_leaderboard.arm_row) may fall below the same cell's
 # in its previous admitted sitting (same device, arm, model id, model sha256, task, context and prompt
 # version) before the sitting is held for a person; the one place the line is set
@@ -197,7 +206,7 @@ PREFILL_DROP_ARM_PREFIX = "litert-lm"
 # the rules whose finding means "do not commit"; every other rule's finding is a HOLD
 FAIL_RULES = {"session-missing", "not-admitted", "stopped-sitting", "logcat-unscrubbed",
               "big-file", "secret", "pair-broken", "pin-drift", "protocol-off",
-              "gpu-accelerator-static", "engine-part"}
+              "gpu-accelerator-static", "engine-part", "gpu-kernels-builtin"}
 # these rules take no allow-list line: the fix is the pin bump and a re-measurement
 NO_ALLOW_RULES = ("pin-drift", "protocol-off")
 # platform blocks of environment.lock.json registered after the fact: the newest registry's block,
@@ -424,7 +433,8 @@ class Repo:
                     return json.load(open(os.path.join(base, rel)))
                 except (OSError, ValueError):
                     return {}
-            pins = dict(load("android/engine-pins.json"), windows_pins=load("windows/engine-pins.json").get("windows_pins") or {})
+            windows = load("windows/engine-pins.json")
+            pins = dict(load("android/engine-pins.json"), windows_pins=windows.get("windows_pins") or {}, windows_litert=list(windows.get("litert-lm") or {}))
             self._registry[key] = (pins, load("environment.lock.json"),
                                    commit[:8] if commit else "disk")
         return self._registry[key]
@@ -655,6 +665,10 @@ def registry_pin(platform, runtime, pins, lock, day=None):
     windows = ((pins or {}).get("windows_pins") or {}).get(re.sub(r"^(litert-lm|llama\.cpp).*", r"\1", runtime))
     if platform == "windows" and windows:
         return windows, "windows/engine-pins.json windows_pins"
+    built = [tag for tag in (pins or {}).get("windows_litert") or [] if release_of(tag)]
+    if platform == "windows" and runtime.startswith("litert-lm") and built:
+        # before windows_pins named LiteRT-LM a list ran the newest release built for the PC; the lock's tag is the other machines'
+        return max(built, key=release_of), "windows/engine-pins.json litert-lm, its newest release"
     if platform == "mac" and runtime == "litert-lm-npu":
         return None, "side build (LiteRT-LM Python package with Apple CoreAI dispatch)"
     if platform == "mac" and runtime == "mlx-lm":
@@ -1374,6 +1388,8 @@ class Check:
                 cells_error = f"cells file was missing ({cells_path})"
             except (OSError, ValueError) as e:
                 cells_error = f"cannot read cells file {cells_path}: {e}"
+        if cells_error and self.kind == JOB_HOST:
+            self.note(f"the list is not here: {cells_error}")
         for rule, detail in sitting_facts.facts(self.session, [r for _, r in recs], asked):
             (self.mark if rule in sitting_facts.MARKS else self.add)(rule, detail)
         for rule, detail in sitting_facts.bundle_facts(self.bundles_of(self.name), self.bundles_before()):
@@ -1416,6 +1432,7 @@ class Check:
             self.check_cell_protocol(cell, items, rt, task)
             self.check_cell_gpu_accelerator(cell, items, plat, rt)
             self.check_cell_engine_parts(cell, items, plat, rt, task, parts_seen)
+            self.check_cell_gpu_kernels(cell, items, plat, rt)
             self.check_cell_prefill(cell, items, when)
             if plat in ("mac", "ios"):
                 self.check_cell_moved(cell, items, when)
@@ -1866,6 +1883,40 @@ class Check:
             if len(phone["kinds"]) > 1:
                 self.note(f"engine parts: {name}: llama.cpp ran with different kinds of CPU part: "
                           + ", ".join(f"{kind} ({', '.join(sorted(builds))})" for kind, builds in sorted(phone["kinds"].items())))
+
+    def check_cell_gpu_kernels(self, cell, items, plat, rt):
+        """gpu-kernels-builtin: an Android llama.cpp GPU cell whose runs did not load Qualcomm's kernel library though their build
+        brings it (conditions.gpuKernelLibrary "not loaded"). One finding per cell, for the runs that count: one that a flag of its
+        own leaves out (run_flags) is in no number. That, a record without the field (not known) and a build that is registered
+        without the library (measured as it is) are a note."""
+        if plat != "android" or rt not in GPU_KERNELS_ARMS:
+            return
+        items = self.without_crashed(items)
+        with open(os.path.join(ROOT, "android", "engine-pins.json"), encoding="utf-8") as fh:
+            pins = json.load(fh).get("llama.cpp", {})
+        off, silent, gone, without = 0, 0, 0, collections.Counter()
+        for _, r in items:
+            c = r.get("conditions") or {}
+            gpu = re.search(r"Adreno\(TM\) (\d+)", json.dumps(c.get("backendRegistered")))
+            if c.get("gpuKernelLibrary") == "loaded" or gpu and gpu.group(1) not in GPU_KERNELS_ADRENO:
+                continue
+            build = c.get("engineBuild") or r.get("engineVersion")
+            if c.get("gpuKernelLibrary") != "not loaded":
+                silent += 1
+            elif build in pins and GPU_KERNELS_FILE not in (pins[build].get("so_files") or {}):
+                without[build] += 1
+            elif not all(map(run_flags.counts, run_flags.flags_of(r))):
+                gone += 1
+            else:
+                off += 1
+        if off:
+            self.add("gpu-kernels-builtin", f"{cell}: {off} of {len(items)} GPU runs on built-in x{off} (gpuKernelLibrary: not loaded); "
+                     "only Qualcomm's library counts")
+        said = ([f"not known for {silent} of {len(items)} runs, the record does not say"] if silent else []) + (
+            [f"{gone} of {len(items)} runs without Qualcomm's library, which count in no number"] if gone else []) + [
+            f"{build} comes without Qualcomm's library ({n} runs; llama.cpp has it from b13400 on)" for build, n in sorted(without.items())]
+        if said:
+            self.note(f"GPU kernels: {cell}: {'; '.join(said)}")
 
     def prefill_index(self):
         """(platform, device, arm, model id, task, context, prompt version, model file) -> [(campaign,

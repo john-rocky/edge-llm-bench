@@ -572,6 +572,55 @@ def marked(unit, flags, beside=False, file=None, phone=False, **conditions):
     return unit
 
 
+def check_gpu_kernels(tmp):
+    """gpu-kernels-builtin: llama.cpp's GPU cells, by the record's gpuKernelLibrary and the build's registry entry."""
+    print("--- the kernels of llama.cpp's GPU rows")
+    raw = os.path.join(tmp, "kernels", "results", "raw")
+    os.makedirs(raw)
+    pins = json.load(open(os.path.join(ROOT, "android", "engine-pins.json")))["llama.cpp"]
+    brings = {b: "libadreno-opencl-kernels.so" in (e.get("so_files") or {}) for b, e in pins.items()}
+    ok(brings["b13642-snapdragon"] and not brings["b13368-snapdragon"], "the registry: b13642's file for Snapdragon phones brings the library, b13368's does not")
+    new, old, own = "b13642-snapdragon", "b13368-snapdragon", "src-0123456789ab-snapdragon"
+    silent = "not known for 3 of 3 runs, the record does not say"
+    cases = {  # build, the GPU the record names, gpuKernelLibrary of the three runs, runtime -> a finding, words of the note
+        "loaded": (new, 840, ["loaded"] * 3, "llama.cpp-gpu", False, None),
+        "missing": (new, 840, ["not loaded"] * 3, "llama.cpp-gpu", True, None),
+        "one-run": (new, 850, ["loaded", "loaded", "not loaded"], "llama.cpp-gpu", True, None),
+        "no-gpu-named": (new, None, ["not loaded"] * 3, "llama.cpp-gpu", True, None),
+        "own-build": (own, 840, ["not loaded"] * 3, "llama.cpp-gpu", True, None),
+        "older-build": (old, 840, ["not loaded"] * 3, "llama.cpp-gpu", False, "b13368-snapdragon comes without Qualcomm's library (3 runs; llama.cpp has it from b13400 on)"),
+        "older-record": (new, 840, [None] * 3, "llama.cpp-gpu", False, silent),
+        "older-both": (old, 840, [None] * 3, "llama.cpp-gpu", False, silent),
+        "other-word": (new, 840, ["unknown"] * 3, "llama.cpp-gpu", False, silent),
+        "mixed": (new, 840, [None, "not loaded", "loaded"], "llama.cpp-gpu", True, "not known for 1 of 3 runs"),
+        # a run that a flag of its own leaves out is in no number, so it stops no sitting ("!": such a run)
+        "one-left-out": (new, 840, ["loaded", "loaded", "not loaded!"], "llama.cpp-gpu", False, "1 of 3 runs without Qualcomm's library, which count in no number"),
+        "all-left-out": (new, 840, ["not loaded!"] * 3, "llama.cpp-gpu", False, "3 of 3 runs without Qualcomm's library, which count in no number"),
+        "one-counts": (new, 840, ["not loaded!", "loaded", "not loaded"], "llama.cpp-gpu", True, "1 of 3 runs without Qualcomm's library"),
+        "other-gpu": (new, 830, ["not loaded"] * 3, "llama.cpp-gpu", False, None),
+        "npu": (new, 840, ["not loaded"] * 3, "llama.cpp-npu", False, None),
+    }
+    units = {}
+    for k, (build, gpu, values, runtime, *_) in cases.items():
+        recs = [ddp_record(i, runtime, build, model=f"fake/{k}") for i in range(3)]
+        for r, value in zip(recs, values):
+            r["conditions"].update({"engineBuild": build}, **({"backendRegistered": [f"ggml_opencl: device: 'QUALCOMM Adreno(TM) {gpu} (OpenCL 3.0)'"]} if gpu else {}),
+                                   **({"gpuKernelLibrary": value.rstrip("!")} if value else {}))
+            if value and value.endswith("!"):
+                r["conditions"]["protocolFlags"] = [*r["conditions"]["protocolFlags"], "backend-not-registered"]
+        units[k] = ddp_unit(raw, f"2099-08-01-dashboard-v1-s26-ddp-m1q-36-{k}-android", cells=[recs])
+    _, res, _ = run(list(units.values()))
+    for k, (*_, finds, words) in cases.items():
+        r = res[os.path.basename(units[k])]
+        found = [f for f in r["findings"] if f["rule"] == "gpu-kernels-builtin"]
+        notes = [n for n in r["notes"] if n.startswith("GPU kernels: ")]
+        ok(len(found) == finds and all(f["severity"] == "FAIL" for f in found) and len(notes) == bool(words) and all(words in n for n in notes),
+           f"{k}: {'a FAIL' if finds else 'no finding'}{', a note' if words else ''} ({[f['detail'] for f in found] + notes})")
+    ok(all("without" not in n for n in res[os.path.basename(units["older-both"])]["notes"]), "a record without the field is not known, also on a build without the library")
+    detail = next(f["detail"] for f in res[os.path.basename(units["one-run"])]["findings"] if f["rule"] == "gpu-kernels-builtin")
+    ok(detail.endswith(": 1 of 3 GPU runs on built-in x1 (gpuKernelLibrary: not loaded); only Qualcomm's library counts"), f"the finding has the words of LiteRT-LM's ({detail})")
+
+
 def check_gpu_gate(tmp):
     """2026-11-03: gpu-accelerator-static and prefill-drop on lab-unit sittings of their own temp
     results/raw, the committed history a csv of build_summary.device_row rows of the earlier sittings."""
@@ -1882,7 +1931,7 @@ def main():
         rc, res, out = run([own], history=hist)
         r = res[os.path.basename(own)]
         ok(r["verdict"] == verdict and r["kind"] == "job payload (own machine)"
-           and (tag != "left" or "2 SSH connections" in json.dumps(r)),
+           and (tag != "left" or "2 SSH connections" in json.dumps(r)) and any(n.startswith("the list is not here: ") for n in r["notes"]),
            f"{why}: {r['verdict']} ({r['kind']}, {sorted(rules(r))}, exit {rc})")
     with open(os.path.join(ROOT, "windows", "engine-pins.json")) as fh:
         win_tag = json.load(fh)["windows_pins"]["llama.cpp"]
@@ -2135,6 +2184,12 @@ def main():
        and got[0][1] == got[2][1] == "environment.lock.json arms.mlx-swift-lm.revision",
        f"registry_pin: the Mac reads arms.mlx-swift-lm.mac.revision from its since day and the top revision "
        f"the day before; the iPhones, without an ios block, the top revision on both days (got {got})")
+    litert = {"arms": {"litert-lm": {"default_tag": "v0.16.0"}}}
+    for pins, plat, want in (({"windows_litert": ["v0.19.0", "v0.21.0", "v0.9.1", "a-build"]}, "windows", "v0.21.0"),
+                             ({"windows_litert": ["v0.19.0", "v0.21.0"], "windows_pins": {"litert-lm": "v0.19.0"}}, "windows", "v0.19.0"),
+                             ({"windows_litert": ["v0.19.0", "v0.21.0"]}, "linux", "v0.16.0"), ({}, "windows", "v0.16.0")):
+        got = {session_check.registry_pin(plat, rt, pins, litert, datetime.date(2099, 7, 6))[0] for rt in ("litert-lm", "litert-lm-cpu")}
+        ok(got == {want}, f"LiteRT-LM on {plat} is held against {want}: the PC's own pin, else the newest release built for it, else the lock's ({got}, {pins})")
     ok(session_check.registry_pin("mac", "mlx-swift", {}, {"arms": {"mlx-swift-lm": {"revision": "r1"}}},
                                   datetime.date(2099, 3, 2))[0] == "r1",
        "registry_pin: a lock without the Mac block reads the top revision on the Mac (the registry before it)")
@@ -2329,6 +2384,7 @@ def main():
     check_gpu_gate(tmp)
     check_release(tmp)
     check_engine_parts(tmp)
+    check_gpu_kernels(tmp)
 
     print("--- usage")
     rc, res, out = run([os.path.join(raw, "no-such-dir")], history=hist)
