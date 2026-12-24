@@ -1753,16 +1753,65 @@ class SameState(unittest.TestCase):
 
 
 class FirstFullPassTest(unittest.TestCase):
+    PACKAGE = "a1"      # a checksum that engine-pins.json gives for Google's own package
+    read_packages = staticmethod(board._windows_packages.__wrapped__)
+
+    def setUp(self):
+        packages = patch.object(board, "_windows_packages", lambda path: {self.PACKAGE})
+        packages.start()
+        self.addCleanup(packages.stop)
+
+    def windows_pair(self, model, program, arm="litert-lm-cpu", rival="llama.cpp", fast=50, plat="windows"):
+        """Two sides of three launches of five passes, all three numbers of a pass alike; the program with this checksum computed the first."""
+        def side(arm, value, program):
+            return arm, board.arm_row([
+                row(plat, arm, LONG, n == 0, value, timestamp=f"2026-12-23T0{m}:00:00Z", model_id=f"org/{model}", prefill_tps=str(value), ttft_ms=str(value),
+                    engine_artifact=f"engine.exe sha256:{program}" if program else "", launch_pass=str(n + 1), counted_pass="5", source="one.jsonl")
+                for m in range(3) for n in range(5)])
+        return [side(arm, fast, program), side(rival, 20, "00ff")]
+
+    def test_a_windows_program_is_ours_as_long_as_no_package_holds_it(self):
+        """The next release that is built here has a checksum that no table knows."""
+        lacks, note = board._WINDOWS_BUILD["CPU"][0], board._NOT_TRIED
+        for metric in ("decode_tps", "prefill_tps", "ttft_ms"):
+            for model in ("Qwen3-0.6B", "gemma-4-E4B-it"):
+                for fast in (50, 9):    # ahead or behind
+                    for pair in (self.windows_pair(model, "b2", fast=fast), self.windows_pair(model, "b2", fast=fast)[::-1]):
+                        self.assertIsNone(board.order("windows", LONG, *pair, metric), (metric, model, fast))
+                        self.assertIn(lacks, board.not_ranked("windows", LONG, *pair, metric))
+            package = self.windows_pair("Qwen3-0.6B", self.PACKAGE)
+            self.assertNotIn(lacks, board.not_ranked("windows", LONG, *package, metric))
+        self.assertEqual(board.order("windows", LONG, *package, "decode_tps")[0], 0)
+        said = lambda program, **more: board.beside_words(self.windows_pair("Qwen3-0.6B", program, **more)[0][1], "warm")  # noqa: E731
+        self.assertEqual([said("b2"), said(self.PACKAGE), said("")], [lacks, "", ""])
+        for arm, rival in (("litert-lm-gpu", "llama.cpp-gpu"), ("litert-lm-gpu-igpu", "llama.cpp-gpu-igpu")):    # the row says it, the order stays
+            self.assertEqual([said("b2", arm=arm, rival=rival), said(self.PACKAGE, arm=arm, rival=rival)], [note, ""])
+            self.assertEqual(board.order("windows", LONG, *self.windows_pair("Qwen3-0.6B", "b2", arm=arm, rival=rival), "decode_tps")[0], 0)
+        for free in (dict(plat="linux"), dict(plat="android"), dict(plat="mac"), dict(arm="llama.cpp"), dict(arm="litert-lm-npu")):
+            self.assertNotIn(said("b2", **free), (lacks, note), free)
+
+    def test_the_packages_are_read_from_the_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "engine-pins.json")
+            key = "litert_lm_advanced_main_windows_sha256"
+            with open(path, "w", encoding="utf-8") as fh:
+                json.dump({"litert-lm": {"v9.1.0": {key: "b2", "built_with": "bazel"}, "v9.2.0": {key: "b3"}},
+                           "litert-lm-package": {"v9.1.0": {"sha256": "a1", "library_sha256": "a2"}, "v9.2.0": {"sha256": "a3"}}}, fh)
+            self.assertEqual(self.read_packages(path), {"a1", "a2", "a3"})
+            with open(path, "w", encoding="utf-8") as fh:
+                json.dump({}, fh)
+            self.assertEqual(self.read_packages(path), set())
+        entries = os.path.join(board.ROOT, "windows", "engine-pins.json")
+        with open(entries, encoding="utf-8") as fh:
+            built_here = {e["litert_lm_advanced_main_windows_sha256"] for e in json.load(fh)["litert-lm"].values() if "windows/build_litert_lm.ps1" in e.get("built_with", "")}
+        self.assertTrue(built_here)
+        self.assertFalse(built_here & self.read_packages(entries), "a build of ours is no package")
+
     def test_a_build_of_ours_that_its_makers_package_beats_has_no_order(self):
         with open(os.path.join(board.ROOT, "windows", "engine-pins.json"), encoding="utf-8") as fh:
             ours = json.load(fh)["litert-lm"]["v0.21.0"]["litert_lm_advanced_main_windows_sha256"]
-        def side(arm, value, model, program):
-            """Three launches of five passes, all three numbers of a pass alike."""
-            return arm, board.arm_row([
-                row("windows", arm, LONG, n == 0, value, timestamp=f"2026-12-23T0{m}:00:00Z", model_id=f"org/{model}", prefill_tps=str(value), ttft_ms=str(value),
-                    engine_artifact=f"engine.exe sha256:{program}", launch_pass=str(n + 1), counted_pass="5", source="one.jsonl") for m in range(3) for n in range(5)])
-        def pair(model, program=ours, arm="litert-lm-cpu", rival="llama.cpp", fast=50):
-            return [side(arm, fast, model, program), side(rival, 20, model, "00ff")]
+        def pair(model, program=ours, **more):
+            return self.windows_pair(model, program, **more)
         words = ("Our own build. In a trial with two Qwen3 models, Google's package for Windows wrote its replies 1.6 to 3 times as fast, and with "
                  "Qwen3 0.6B it read a 1,024-token prompt 1.3 times as fast.")
         for metric in ("decode_tps", "prefill_tps", "ttft_ms"):

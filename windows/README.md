@@ -457,7 +457,10 @@ job that took one every 5 s while a GPU row's engine ran (none for a run of abou
   moves into the folder of its run.
 - **YNNPACK.** `--enable_ynnpack=true` is refused by the tag's Windows build (`the YNNPACK accelerator is not registered
   or linked`), and `--define=litert_enable_ynnpack=true` does not build with MSVC: its dependency slinky stops at
-  `slinky/base/arithmetic.h` with `C2665` on `__builtin_add_overflow`.
+  `slinky/base/arithmetic.h` with `C2665` on `__builtin_add_overflow`. Google's own package for Windows has the library
+  (looked at: PyPI's litert-lm-api 0.21.0). In a trial it replied faster than our own build, with Qwen3 0.6B also when the library
+  was switched off. So a CPU row of a program built by `windows/build_litert_lm.ps1` has no order on the pages, whichever release it
+  is. The pages know Google's package by the checksums under `litert-lm-package` in `engine-pins.json`.
 - **NPU without a bundle.** `--backend=npu` on the file without compiled graphs does not reach the NPU: the tool logs
   `No compiler plugin found` and creates an XNNPACK delegate for CPU. The row's `file=` has to be the SoC's bundle.
 - **`gemma-4-E2B-it-gpu.litertlm`.** Its decoder section is `tf_lite_artisan_text_decoder`, which selects the engine

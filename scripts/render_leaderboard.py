@@ -1043,7 +1043,8 @@ def beside_mark(plat, arm, a):
 
 # A program that we built ourselves where its maker has a package of his own. By the place of the number: the words beside it, and whether it has no
 # order for that: none where a trial showed the package ahead, whatever the model; where nobody has measured the package the order stays. The record
-# names the program by its sum (engineArtifact; windows/engine-pins.json), so a number of any other program has neither.
+# names the program by its sum (engineArtifact). A LiteRT-LM program for Windows that is not in this table is taken for a build of ours too, whichever
+# release it is, as long as windows/engine-pins.json does not name it as a part of the maker's own package ("litert-lm-package"): _WINDOWS_BUILD.
 _NOT_TRIED = "our own build; Google's Windows package has not been measured on this GPU yet"
 OUR_BUILDS_LACK = {
     # LiteRT-LM v0.21.0 for Windows, built with Microsoft's compiler and without the CPU library YNNPACK; the package is PyPI's litert-lm-api
@@ -1052,12 +1053,24 @@ OUR_BUILDS_LACK = {
         "CPU": ("Our own build. In a trial with two Qwen3 models, Google's package for Windows wrote its replies 1.6 to 3 times as fast, and with "
                 "Qwen3 0.6B it read a 1,024-token prompt 1.3 times as fast.", True),
         "GPU": (_NOT_TRIED, False), "integrated GPU": (_NOT_TRIED, False)}}
+_WINDOWS_BUILD = {
+    "CPU": ("Our own build. Google's package for Windows of this release has not been measured beside this build yet.", True),
+    "GPU": (_NOT_TRIED, False), "integrated GPU": (_NOT_TRIED, False)}
+
+
+@functools.cache
+def _windows_packages(path):
+    """The checksums that this engine-pins.json gives for LiteRT-LM's own packages for Windows: each wheel's and its library's."""
+    with open(path, encoding="utf-8") as fh:
+        return {e[key] for e in (json.load(fh).get("litert-lm-package") or {}).values() for key in ("sha256", "library_sha256") if e.get(key)}
 
 
 def _build_lacks(plat, arm, programs):
-    """(the words for the program behind a number at this place, has it no order for that?) of OUR_BUILDS_LACK, ("", False) = nothing."""
+    """(the words for the program behind a number at this place, has it no order for that?) of OUR_BUILDS_LACK, else of _WINDOWS_BUILD for a
+    LiteRT-LM program on Windows; ("", False) = nothing: another engine or machine, the maker's own package, no program on record."""
     where = place(plat, arm)
-    return next((OUR_BUILDS_LACK[s][where] for s in programs if where in OUR_BUILDS_LACK.get(s, ())), ("", False))
+    ours = [s for s in programs if s and plat == "windows" and arm.startswith("litert-lm") and s not in _windows_packages(os.path.join(ROOT, "windows", "engine-pins.json"))]
+    return next((said[where] for said in (*(OUR_BUILDS_LACK.get(s, {}) for s in programs), *(_WINDOWS_BUILD for _ in ours)) if where in said), ("", False))
 
 
 def _blocked(plat, task, one, other, metric):
