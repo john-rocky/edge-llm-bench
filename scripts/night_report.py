@@ -1572,6 +1572,12 @@ def held_list(now, top=ROOT, cut=None):
         return [], set()
 
 
+def with_held(said):
+    """The held dirs that a post's own one stays here with, from its push_bench column."""
+    found = re.match(r"not pushed: held since \w+ commit \(REVIEW\.md in ([^)]+)\)", said)
+    return found.group(1).split(", ") if found else []
+
+
 def raw(names):
     """Campaign dirs as dashboard_post takes them: by their path."""
     return " ".join(f"results/raw/{n}" for n in names.split())
@@ -1648,6 +1654,9 @@ def held_now(schedule, now, sessions, rows, posts, probes, seen=(), top=None, cu
                      f"ops/session-check/allow-list.tsv): {here(f'python3 scripts/dashboard_post.py {raw(dirs)}', top)}")
             if trial:       # whoever ran another list by hand and posted it was there when it was held
                 x.update(person=False, next="whoever ran it by hand")
+        elif kept := dashboard_post.held_since(top or ROOT, {*dirs.split(), *with_held(post.get("push_bench") or "")}):
+            x.update(why=f"held since its commit: REVIEW.md in {', '.join(kept)}", step=look(f"results/raw/{kept[0]}/REVIEW.md", top),
+                     then=f"take it away when it has its answer: {here(f'python3 scripts/dashboard_post.py {dirs}', top)}")
         else:
             said = job.one_line(post.get("push_bench") or post.get("note") or "", 200)
             if NOT_SENT in f"{said} {post.get('note')}" or re.match(r"would push|push off", said):

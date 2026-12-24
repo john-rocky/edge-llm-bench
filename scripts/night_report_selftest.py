@@ -684,6 +684,23 @@ def main_cases(nr):
            and c[0].step.endswith("/REVIEW.md") and "dashboard_post.py results/raw/" in c[0].then, "stopped by the check before the push: a person, with the file that holds its words")
         new, state = nr.to_call(list(w.calls(at(d)).values()), state, at(d))
         ok(len(new) == 1 - d, "called" if d == 0 else "the next sitting stopped for the same cause: named, no second call")
+    w = Week(nr, files=3)
+    held = w.night(0, "r1", main=False, posted=False)
+    w.post(at(0, "05:32"), [held], push="pushed abc")
+    w.write(f"results/raw/{held}/REVIEW.md", "the phone was charging\n")
+    said = [x for x in w.facts(at(0))["stopped"] if held in x]
+    calls = w.calls(at(0))
+    ok(len(said) == 1 and f"held since its commit: REVIEW.md in {held}" in said[0] and starts(calls, "unposted")
+       and any(f"results/raw/{held}/REVIEW.md" in c.step and "take it away" in c.then and "push the commit" not in c.then for c in calls.values()),
+       f"a sitting that a person holds since its commit is that person's, and nobody is told to push it ({said}; {[(c.step, c.then) for c in calls.values()]})")
+    w = Week(nr, files=3)
+    held, waits = w.night(0, "r1", main=False, posted=False), w.night(1, "r2", main=False, posted=False)
+    w.post(at(1, "05:32"), [waits], push=f"not pushed: held since their commit (REVIEW.md in {held}): {held}, {waits}")
+    w.write(f"results/raw/{held}/REVIEW.md", "the phone was charging\n")
+    said = [x for x in w.facts(at(1))["stopped"] if waits in x.split(";")[0]]
+    calls = [c for c in w.calls(at(1)).values() if waits in c.then]
+    ok(len(said) == 1 and f"held since its commit: REVIEW.md in {held}" in said[0] and len(calls) == 1 and f"results/raw/{held}/REVIEW.md" in calls[0].step
+       and "push the commit" not in calls[0].then, f"and so is a list that stays with it ({said}; {[(c.step, c.then) for c in calls]})")
     w = Week(nr, files=2)
     w.night(0, "r1")
     w.session("p1", "trial", at(0, "10:00"), at(0, "11:00"), main=False, cells="matrices/other.cells")

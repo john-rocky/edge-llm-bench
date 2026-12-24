@@ -3940,6 +3940,7 @@ def leave_summary(gate):
 
 
 GOES_ON = [False]       # whether the firing goes on with the phone after what runs now (after_phone `more`)
+SHARED = [False]        # the shared firing goes on after every post: the lab units come after the attached device, one after another
 
 
 def after_phone(more=False):
@@ -3953,7 +3954,7 @@ def after_phone(more=False):
                 f"({len(_AFTER)} step{'s' if len(_AFTER) > 1 else ''} left)")
             return
         _AFTER.pop(0)
-        GOES_ON[0] = more
+        GOES_ON[0] = more or SHARED[0]
         try:
             with host_stage(step, env=gate, logger=log):
                 run()
@@ -4359,22 +4360,20 @@ def reference_note(p):
 
 
 def tracked_campaign_dirs():
-    """Campaign dir names from the Git index, or None if Git cannot list them."""
-    try:
-        out = subprocess.run(["git", "-C", ROOT, "ls-files", "-z", "-c", "--", "results/raw"],
-                             check=True, capture_output=True, timeout=60).stdout
-    except (OSError, subprocess.SubprocessError):
+    """The campaign dirs that origin/main tracks, with push_bench off the index (dashboard_post.public_dirs), or None if Git cannot
+    list them."""
+    import dashboard_post as post
+    names = post.public_dirs(ROOT, post.load_switch(os.path.join(ROOT, post.SWITCH_REL))["push_bench"])
+    if names is None:
         log("WARN could not list tracked campaigns in results/raw; using unfiltered admission references")
-        return None
-    return {os.fsdecode(path.split(b"/", 3)[2]) for path in out.split(b"\0")
-            if path.count(b"/") >= 3}
+    return names
 
 
 def admit(schedule, dev, campaign_rel_path, platform, sitting=()):
     """Compare this session's primary anchor with the newest admitted
     session's on the same device whose anchor ran the same engine build.
     `sitting`: the campaign dirs this sitting has written (the post commits them together);
-    when git can list the index, a reference is a committed dir or one of these.
+    when git can list them, a reference is a public dir or one of these.
     details["unknown_flags"], when this dir's runs carry flags scripts/run_flags.py does not know: they cost
     their own runs, and an anchor they leave short says so in its reason.
     Returns (admitted, reason, details)."""
@@ -5316,7 +5315,9 @@ def begin_on_main(evening=None):
 def send_left(goes_on):
     """The results that earlier posts committed here and could not push (no network, a firing that was cut) go out by themselves:
     python3 scripts/dashboard_post.py --left, with a line of its own in the posts' ledger. A firing at its beginning GOES ON: it
-    moves the checkout itself. At its end the same step brings the checkout to origin/main, when no other firing needs it here."""
+    moves the checkout itself, and it leaves the sending to its end when the network does not answer within a minute, since the other
+    firings of that minute wait for it, or when a measurement runs on this host. At its end the step waits for that one, as every post
+    does, and brings the checkout to origin/main when no other firing needs it here."""
     import dashboard_post as post
     head, main = post.rev(ROOT, "HEAD"), post.rev(ROOT, f"refs/remotes/origin/{post.PUSH_BRANCH}")
     if NO_POST or not head or not main or os.path.exists(post.move_note(ROOT)):
@@ -5324,7 +5325,15 @@ def send_left(goes_on):
     base, commits, _ = post.local_results(ROOT, main, head)
     if not commits or goes_on and not post.not_sent_yet(ROOT, base, main, commits)[0]:
         return
-    rc, out = sh([sys.executable, POST, "--left", "--lock-timeout", str(POST_WAIT_S), *["--goes-on"] * goes_on], timeout=POST_TIMEOUT_S)
+    gate = phone_gate_env({"platform": "android"}, argparse.Namespace(dry_run=False), after_release=True)
+    if goes_on:
+        later = ("a measurement runs on this host" if window_open(gate) else
+                 "the network does not answer" if post.fetch_main(ROOT, timeout=60)[0] != 0 else "")
+        if later:
+            log(f"results of earlier posts wait here; {later}: they go out at the end of this firing")
+            return
+    with host_stage("the results that waited here", env=gate, logger=log):
+        rc, out = sh([sys.executable, POST, "--left", "--lock-timeout", str(POST_WAIT_S), *["--goes-on"] * goes_on], timeout=POST_TIMEOUT_S)
     log(f"the results that waited here: exit {rc}: {one_line(out.strip().splitlines()[-1] if out.strip() else 'no word', 300)}")
 
 
@@ -9437,6 +9446,7 @@ def main():
         if os.path.abspath(args.schedule) == SCHEDULE:
             send_left(False)
         return code
+    SHARED[0] = bool(auto and args.only is None)
     retry = schedule.get("retry", {})
     poll = float(retry.get("busy_poll_minutes", 15)) * 60
     window = float(retry.get("busy_window_minutes", 120)) * 60
@@ -9624,6 +9634,7 @@ def main():
         if key:
             _unlock(f".job.lock.{key}")
         ddp_after(schedule, args)
+    SHARED[0] = False
     if auto and args.only is None and not args.dry_run and os.path.abspath(args.schedule) == SCHEDULE:
         send_left(False)
         morning_check_missed()

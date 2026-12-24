@@ -662,7 +662,10 @@ same basis as `arm_row`. Thresholds live in `schedule.json` `admission`.
 The reference is matched on the engine build the anchor rows carry
 (`engine_version` in `device-runs.csv` — the stamped witness, not the pin
 registry): the newest admitted session on this device whose anchor ran the
-same build. With no such session the sitting is the first session on that
+same build and that is public, on `origin/main` as this checkout last read
+it. A sitting that is committed here and not pushed yet (a hold, or no
+network) is no reference (with `push_bench` off: each one that is
+committed and not held). With no such session the sitting is the first session on that
 build and is admitted with `reference: null`; a hot start then has no
 all-nominal session to be measured against and is refused, as on a new
 device — the retry, or the next firing that starts nominal, establishes

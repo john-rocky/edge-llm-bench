@@ -137,7 +137,8 @@ dashboard_post.py main()                       one at a time (logs/dashboard-job
   text screen: <n> cells text-fail (<arm> <model> <task> <k>/<N> runs, …)]; cpu-capped counted
   <k>/<N>, past the line <k>; FAILURES: <lines or none>[; gate retries kept: <k>][; SKIPPED: <k>]
   [; not in this commit (--allow-subset): <dir> (<what it is to the committed dirs>)]; results/summary
-  rebuilt from the git index (<A> -> <B> lines)`. An admission with no ratio (the first session on
+  rebuilt from the git index (<A> -> <B> lines)`. A reference that `origin/main` does not have is not named (`to an
+  earlier run`). An admission with no ratio (the first session on
   a build) reads `anchor admitted: <reason>; thermal <states>`; a sitting with no text check
   (Apple) reads `text check 0/0 (no run carries one)`; the text screen phrase (§12) is there when a
   cell was screened (an Android sitting has none). It states what ran; it orders no runtime
@@ -295,7 +296,13 @@ dashboard_post.py main()                       one at a time (logs/dashboard-job
   When the next post commits nothing, because its own sitting is held or stopped it with an error, it sends what waits
   all the same (`push_left`), with the same words in its note, or `waiting here, of earlier posts: <dirs>`, why, and the
   command that sends them. A results commit whose sitting has a `REVIEW.md` by now (the check holds it when it is posted
-  again, or a person does) stays here, with those that wait beside it, until the review is answered.
+  again, or a person does) stays here until the review is answered, and so does a payload whose anchor phase stays. No
+  post sends it along: the others are replayed without it, also when origin/main did not move, with a summary that lacks
+  it, and the note names what stays. The checkout goes to origin/main all the same, with the held commit made again on
+  top. Where the others cannot be replayed, the `push_bench` column says which sitting they wait for. A person's
+  `REVIEW.md` in a dir of the post itself stops that post before its commit.
+  Posted again, a dir that lies here as a post committed it is not judged by the version pins once more (`waive_pins`): pins
+  count from their commit's date on, and those that moved on `main` while the sitting ran on the ones before would hold it.
   Its own verdict and exit code stand, and its `push_bench` column stays empty: that one
   speaks of its own sitting. The held sitting's rebuilt summary is set aside while the checkout moves and put back.
   The page is not built by such a post: the page job does it, or without a page host the next post that commits (the

@@ -189,7 +189,25 @@ def after_the_evening(temp, case):
     words = ("results 2026-12-24 a phone; text check 1/1; cpu-capped counted 0/1; FAILURES: none; "
              "results/summary rebuilt from the git index (1 -> 2 lines)")
     git(w.top, "commit", "-qm", words)
-    left = w.head
+    # this host's wait tool, as phone_host_gate.py calls it: it tells a short question that somebody measures, and a wait ends the measurement
+    left, got, tools = w.head, [], temp / "wait-tools"
+    measures = tools / "somebody-measures"
+    put(tools / "quiet_wait.py", "import os, sys\nbusy = os.path.join(os.path.dirname(__file__), 'somebody-measures')\n"
+        "if os.path.exists(busy):\n    if '--max-wait 1 ' in ' '.join(sys.argv):\n        sys.exit(75)\n    os.remove(busy)\n")
+    put(tools / "bands", "slot 0-24 0-60\n")
+    for goes_on, busy, net in ((True, False, 0), (True, False, 1), (True, True, 0), (False, True, 1)):
+        did = []
+        if busy:
+            put(measures, "")
+        with mock.patch.multiple(dashboard_job, ROOT=str(w.top), LOG_DIR=str(folder), NO_POST=False,
+                                 sh=lambda cmd, **kw: did.append((cmd[2:3] + cmd[5:], measures.exists())) or (0, "sent")), \
+                mock.patch.object(dashboard_post, "fetch_main", lambda top, timeout: did.append(timeout) or (net, "")), \
+                mock.patch.dict(os.environ, BENCH_QUIET_TOOLS=str(tools), QUIET_RANKS=str(tools / "bands")), \
+                contextlib.redirect_stdout(io.StringIO()) as said:
+            dashboard_job.send_left(goes_on)
+        got.append((did, "at the end of this firing" in said.getvalue()))
+    assert got == [([60, (["--left", "--goes-on"], False)], False), ([60], True), ([], True), ([(["--left"], False)], False)], got
+    case("without a network, or beside a measurement on this host, a firing's beginning leaves what waits here to its end")
     fire(*night)
     main = lambda: git(w.origin, "rev-parse", "main")       # noqa: E731
     assert w.head == left and git(w.origin, "rev-parse", "main~1") == newer and "run-of-the-night" in git(w.origin, "show", "main:results/summary/device-runs.csv")
@@ -471,6 +489,19 @@ def main():
                     assert dashboard_job.main() == 3
         assert steps == ["sittings", False, "sittings"], steps
         case("a phone's own firing sends at its end what no post brought out, for the schedule of its checkout alone")
+        steps, ran = [], lambda what: lambda *a, **kw: steps.append((what, dashboard_job.SHARED[0]))
+        with mock.patch.multiple(dashboard_job, resolve_device=lambda *a, **kw: (None, None, []), log_report=lambda *a: None, ledger=lambda row: None,
+                                 owing_phones=lambda *a: [], leave_post=ran("post"), ddp_after=ran("lab units"), send_left=ran("what is left"),
+                                 morning_check_missed=lambda: None), contextlib.redirect_stdout(io.StringIO()), \
+                mock.patch.object(sys, "argv", ["dashboard_job.py", "auto"]):
+            dashboard_job.main()
+        assert steps == [("post", True), ("lab units", True), ("what is left", False)], steps
+        for shared in (True, False):
+            dashboard_job.SHARED[0], dashboard_job._AFTER[:] = shared, [("a post", {}, lambda: steps.append(dashboard_job.GOES_ON[0]))]
+            with contextlib.redirect_stdout(io.StringIO()):
+                dashboard_job.after_phone()
+        assert steps[3:] == [True, False] and not dashboard_job.SHARED[0], steps
+        case("the shared firing's posts leave the checkout where it is until the lab units are through")
 
         # every run here builds the files of results/summary again, and every post on main changes them
         files = set(git(w.top, "ls-tree", "-r", "--name-only", "HEAD", "--", "results/summary").splitlines())

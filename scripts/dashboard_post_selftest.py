@@ -564,13 +564,16 @@ def ff_cases(tmp, tools):
         seen = dp.running_drivers(os.path.dirname(os.path.dirname(foreign))) or []
         ok([what for p, what in seen if p == other.pid] == ["scripts/dashboard_job.py"] and dp.running_drivers(b) == [],
            f"a: the probe finds the other checkout's driver there ({seen}) and none in this checkout")
-        for ends in (False, True):      # a driver started with a relative path, and its working directory cannot be read
+        for ends in ("", "kill", "kill and wait"):      # a driver started with a relative path, and its working directory cannot be read
             near = subprocess.Popen([sys.executable, "scripts/dashboard_job.py"], cwd=os.path.dirname(os.path.dirname(foreign)))
 
             def unread(pid, near=near, ends=ends):
                 if ends and pid == near.pid:
                     near.kill()
-                    near.wait()
+                    if ends == "kill":              # nobody has read its exit yet
+                        os.waitid(os.P_PID, pid, os.WEXITED | os.WNOWAIT)
+                    else:
+                        near.wait()
                 return None
             with patch.object(dp, "process_cwd", unread):
                 seen = [what for p, what in dp.running_drivers(b) or [] if p == near.pid]
@@ -1184,7 +1187,7 @@ def ff_cases(tmp, tools):
             write(os.path.join(b, first[1], "FAILURES.txt"), "FAIL litert-lm litert-community/Qwen3-1.7B short-chat rc=1\n")
         rc, out = post_in(b, sitting(raw, posted, failures=True) if posted else first, sw_on)
         row = last_row(b)
-        ok(rc == 1 and "=HOLD" in row["check"] and (at(b), remote_main(r)) == (before, target) and not row["push_bench"]
+        ok(rc == 1 and "=HOLD" in row["check"] and at(b, "HEAD^") == remote_main(r) == target and dp.written(b, "HEAD") == dp.written(b, before) and not row["push_bench"]
            and f"waiting here, of earlier posts: {', '.join(sorted(names(first)))}" in row["note"]
            and f"{names(first)[1]}: held (REVIEW.md)" in row["note"] and "a person answers REVIEW.md, then: python3 scripts/dashboard_post.py " in row["note"],
            f"{name}: a committed sitting that is held now is not sent ({row['note'][-330:]})")
@@ -1292,6 +1295,184 @@ def ff_cases(tmp, tools):
         ok(p.returncode == 0 and row["push_bench"].startswith("pushed") and at(b, remote_main(r) + "~1") == target
            and at(b, "HEAD~1") == (h0 if more else target) and ("a sitting or a campaign driver runs from this checkout" in row["note"]) == bool(more),
            f"goes-on {bool(more)}: the results are public, the checkout {'stays' if more else 'moved before the commit'} ({row['note'][:160]})")
+
+    print("--- a sitting that is held since its commit stays, whoever posts")
+
+    def chain(name, days=(20, 21), dirs_of=None, payloads=("",)):
+        """A checkout with the results commits of these days, none sent (push_bench was off)."""
+        b, r, w, raw = repo(f"chain-{name}")
+        made = [sitting(raw, n, payloads=payloads) for n in days]
+        for dirs in (dirs_of(made) if dirs_of else made):
+            rc, _ = post_in(b, dirs, sw_off, *(["--allow-subset"] if dirs_of else []))
+            ok(rc == 0, f"{name}: a results commit is local (exit {rc})")
+        return b, r, w, raw, made
+
+    def hold(b, d):
+        write(os.path.join(b, d, "REVIEW.md"), "the phone was charging\n")
+
+    def on_main(b, r):
+        """(the campaign dirs origin/main holds, those its summary holds, every path of its results commits)"""
+        sh(b, "git", "fetch", "-q", "origin")
+        tree = set(sh(b, "git", "ls-tree", "-d", "--name-only", "origin/main", "results/raw/").split())
+        csv_text = sh(b, "git", "show", "origin/main:" + summary_rel)
+        touched = {"/".join(p.split("/")[:3]) for c in sh(b, "git", "rev-list", "origin/main").split() for p in dp.commit_paths_changed(b, c) if p.startswith("results/raw/")}
+        return tree, {d for d in tree | touched | set(local(b)) if d in csv_text}, touched
+
+    def local(b):
+        return set(sh(b, "git", "ls-tree", "-d", "--name-only", "HEAD", "results/raw/").split())
+
+    for name in ("a-new-one", "another-is-held", "origin-moved", "a-sitting-runs"):
+        b, r, w, raw, (first, second) = chain(name)
+        hold(b, second[1])
+        third, stood = sitting(raw, 22, failures=name == "another-is-held"), at(b)
+        there = {windows_dir} if name == "origin-moved" else set()
+        if there:
+            windows_results(w)
+        write(os.path.join(b, "scripts", "dashboard_job.py"), STUB_DRIVER)
+        run = subprocess.Popen([sys.executable, "scripts/dashboard_job.py"], cwd=b) if name == "a-sitting-runs" else None
+        try:
+            rc, out = post_in(b, third, sw_on)
+        finally:
+            if run:
+                run.kill()
+                run.wait()
+        write(os.path.join(b, "scripts", "dashboard_job.py"), STUB_JOB)
+        row, sent = last_row(b), there | set(first) | (set(third) if name != "another-is-held" else set())
+        got = on_main(b, r)
+        ok(got == (sent, sent, sent) and rc == (1 if name == "another-is-held" else 0),
+           f"{name}: the commits before and after a held one are sent without it, their summary and their history lack it (exit {rc}, {[sorted(g ^ sent) for g in got]})")
+        if run:
+            ok(at(b, "HEAD^") == stood, f"{name}: the checkout stays on its own commits")
+            rc, out = post_in(b, [], sw_on, "--left")
+            ok(rc == 1 and on_main(b, r) == (sent, sent, sent), f"{name}: once nothing runs it goes to origin/main, and the held one stays (exit {rc})")
+        ok(local(b) == sent | set(second) and at(b, "HEAD^") == remote_main(r) and all(d in sh(b, "git", "show", "HEAD:" + summary_rel) for d in sent | set(second))
+           and not sh(b, "git", "status", "--porcelain", "--", *second, *first).replace(f"?? {second[1]}/REVIEW.md", "").strip(),
+           f"{name}: the held one is here, one commit on top of what was sent, no file of it changed")
+        ok(f"held since their commit (REVIEW.md in {names(second)[1]}): {', '.join(sorted(names(second)))}: stays on this host" in row["note"]
+           and "sent, of earlier posts: " in row["note"] and not any(n in row["note"].split("sent, of earlier posts: ")[1].split(";")[0] for n in names(second)),
+           f"{name}: the line names what stays and what was sent ({row['note'][-420:]})")
+        if name != "a-new-one":
+            continue
+        fourth = sitting(raw, 23)
+        rc, out = post_in(b, fourth, sw_on)
+        sent |= set(fourth)
+        ok(rc == 0 and on_main(b, r) == (sent, sent, sent) and at(b, "HEAD^") == remote_main(r), f"{name}: so it is with every later post (exit {rc})")
+        rc, out = post_in(b, second, sw_on)
+        ok(rc == 1 and on_main(b, r)[0] == sent and "a person's REVIEW.md is there; take it away, then post again" in last_row(b)["note"]
+           and "the phone was charging" in open(os.path.join(b, second[1], "REVIEW.md")).read(), f"{name}: posting it while the note is there sends nothing (exit {rc})")
+        os.unlink(os.path.join(b, second[1], "REVIEW.md"))
+        rc, out = post_in(b, second, sw_on)
+        sent |= set(second)
+        ok(rc == 0 and on_main(b, r) == (sent, sent, sent) and at(b) == remote_main(r), f"{name}: once the note is gone the same command sends it (exit {rc}, {last_row(b)['note'][-160:]})")
+
+    # a person's words stay when the check holds the same sitting, and the sitting stays with them
+    b, r, w, raw, (first, second) = chain("words")
+    hold(b, first[1])
+    found, there = os.path.join(b, first[1], "FAILURES.txt"), remote_main(r)
+    write(found, "FAIL litert-lm litert-community/Qwen3-1.7B short-chat rc=1\n")
+    rc, out = post_in(b, first, sw_on)
+    os.unlink(found)
+    again, out = post_in(b, first, sw_on)
+    note = os.path.join(b, first[1], "REVIEW.md")
+    ok((rc, again) == (1, 1) and os.path.exists(note) and open(note).read() == "the phone was charging\n" and first[1] not in on_main(b, r)[0],
+       f"words: a check that holds a sitting too leaves a person's REVIEW.md as it is, and nothing goes out (exit {rc}, {again})")
+
+    # the post's own list stays with its anchor phase, an older one goes out: the column speaks of the post's own
+    b, r, w, raw, (first, second) = chain("own-stays", dirs_of=lambda made: [made[0], made[1][:2]], payloads=("t", "a"))
+    hold(b, second[1])
+    rc, out = post_in(b, [second[2]], sw_on, "--allow-subset")
+    row = last_row(b)
+    ok(rc == 0 and on_main(b, r)[0] == set(first) and row["push_bench"].startswith(f"not pushed: held since their commit (REVIEW.md in {names(second)[1]}): ")
+       and f"pushed bench " in row["note"] and f"sent, of earlier posts: {', '.join(sorted(names(first)))}" in row["note"]
+       and row["bench_commit"] and at(b, row["bench_commit"] + "^{tree}") and second[2] in sh(b, "git", "show", "--name-only", "--format=", row["bench_commit"]),
+       f"own-stays: the line of a list that stays does not say pushed, its note says what went out (exit {rc}, {row['push_bench'][:260]} | {row['note'][:300]})")
+
+    # another checkout has changed a file of a sitting that waits: nothing can be replayed
+    b, r, w, raw, (first, second) = chain("wait")
+    hold(b, second[1])
+    before = win_commit(w, "results/raw: a file of the same sitting", {first[0] + "/SESSION.json": '{"remote": true}\n'})
+    rc, out = post_in(b, sitting(raw, 22), sw_on)
+    row = last_row(b)
+    ok(rc == 1 and remote_main(r) == before and row["push_bench"].startswith(f"push refused: held since their commit (REVIEW.md in {names(second)[1]})")
+       and f"the others could not be sent without them (origin/main commit {before[:8]} touched {first[0]}/SESSION.json" in row["push_bench"],
+       f"wait: where the others cannot be replayed, nothing is sent and the line says why (exit {rc}, {row['push_bench'][:420]})")
+
+    # a cut between the files and HEAD while the checkout moves with a held sitting on top
+    b, r, w, raw, (first, second) = chain("cut")
+    hold(b, second[1])
+    target, stood = windows_results(w), at(b)
+    sh(b, "git", "fetch", "-q", "origin")
+    dirty = porcelain(b)
+
+    def cut(top, branch, old, new):
+        sh(top, "git", "read-tree", "-m", "-u", old, new)
+        raise KeyboardInterrupt
+    rc, out = post_in(b, [], sw_on, "--left", "--goes-on")
+    with patch.object(dp, "replace_checkout", cut), contextlib.suppress(KeyboardInterrupt):
+        dp.fast_forward(b, "main", True, False)
+    half = len(sh(b, "git", "diff", "--cached", "--name-only", stood).split())
+    said = dp.mend_move(b)
+    ok(rc == 0 and half and said is None and at(b) == stood and porcelain(b) == dirty,
+       f"cut: the files that a cut move left are put back, as after a cut fast-forward ({half} files; {said}; {sorted(porcelain(b) - dirty)[:3]})")
+    note, _ = dp.fast_forward(b, "main", True, False)
+    ok(at(b, "HEAD^") == remote_main(r) and at(b, remote_main(r) + "~1") == target and dp.written(b, "HEAD") == dp.written(b, stood) and not os.path.exists(dp.move_note(b)),
+       f"cut: and the next one goes through ({note})")
+
+    # held since its commit, and the pins move on main before its first run while the checkout still stands on the old ones
+    for noted in (True, False):
+        b, r, w, raw = repo(f"chain-pins-{noted}")
+
+        def pinned(revision, when):
+            env = dict(os.environ, GIT_COMMITTER_DATE=when, GIT_AUTHOR_DATE=when)
+            with patch.dict(os.environ, env):
+                return win_commit(w, f"pins {revision}", {"environment.lock.json": json.dumps({"arms": {"mlx-swift-lm": {"revision": revision}}}) + "\n"})
+        old = pinned("abc1234", "2026-10-01T10:00:00+00:00")
+        sh(b, "git", "pull", "-q", "--ff-only", "origin", "main")
+        dirs = sitting(raw, 20)
+        for d in dirs if noted else ():
+            path = os.path.join(b, d, "SESSION.json")
+            write(path, json.dumps(dict(json.load(open(path)), pins={"commit": old, "on_main_at": "2026-10-01T14:00:00+00:00"})) + "\n")
+        rc, out = post_in(b, dirs, sw_off)
+        new = pinned("fff0000", "2026-10-01T15:00:00+00:00")
+        ok(rc == 0 and at(b, "HEAD^") == old, f"pins {noted}: the sitting is committed by the pins it was measured with (exit {rc})")
+        hold(b, dirs[1])
+        post_in(b, [], sw_on, "--left")
+        ok(at(b, "HEAD^") == new == remote_main(r) and local(b) == set(dirs), f"pins {noted}: the checkout goes to the new pins with the held sitting on top")
+        os.unlink(os.path.join(b, dirs[1], "REVIEW.md"))
+        rc, out = post_in(b, dirs, sw_on)
+        row = last_row(b)
+        ok(rc == 0 and remote_main(r) == at(b) and "=HOLD" not in row["check"],
+           f"pins {noted}: posted again it goes out, {'by the pins it names' if noted else 'for it passed the pins before its commit'} (exit {rc}, {row['note'][:200]})")
+    asked = lambda: dp.waive_pins(b, [{"name": names(dirs)[0], "findings": [{"rule": "engine-stamp"}, {"rule": "partial"}]}])      # noqa: E731
+    subject, by_post = sh(b, "git", "log", "-1", "--format=%B"), asked()
+    sh(b, "git", "commit", "-q", "--amend", "-m", "a folder committed by hand")
+    ok(by_post == [(names(dirs)[0], ["engine-stamp"])] and asked() == [], "pins: only what a post committed was judged before its commit")
+    sh(b, "git", "commit", "-q", "--amend", "-m", subject)
+    write(os.path.join(b, dirs[0], "SESSION.json"), open(os.path.join(b, dirs[0], "SESSION.json")).read() + " ")
+    rc, out = post_in(b, dirs, sw_on)
+    ok(rc == 1 and f"{names(dirs)[0]}=HOLD" in last_row(b)["check"] and f"{names(dirs)[1]}=PASS" in last_row(b)["check"],
+       f"pins: a folder that is not as it was committed is judged by the pins of its hour (exit {rc}, {last_row(b)['check']})")
+
+    # a sitting that was judged against one that main does not have: the message does not name it
+    b, r, w, raw, (first, second) = chain("reference")
+    hold(b, second[1])
+    for day, (seen, shown) in {22: (names(second)[1], "an earlier run"), 23: (names(first)[1], "reference " + names(first)[1])}.items():
+        rc, out = post_in(b, sitting(raw, day, reference=seen), sw_on)
+        said = sh(b, "git", "log", "-1", "--format=%B", remote_main(r))
+        ok(rc == 0 and f"anchor admitted at ratio 0.980 to {shown}, thermal nominal" in said and names(second)[1] not in said,
+           f"reference: the public message names a folder that is public, and no other (exit {rc}, {said[:330]})")
+
+    # the held commit has the anchor phase of a list that was committed after it
+    b, r, w, raw = repo("chain-anchor")
+    night = sitting(raw, 20, payloads=("t", "a"))
+    for dirs in (night[:2], night[2:]):
+        rc, _ = post_in(b, dirs, sw_off, "--allow-subset")
+        ok(rc == 0, f"anchor: a results commit is local (exit {rc})")
+    hold(b, night[1])
+    third = sitting(raw, 22)
+    rc, out = post_in(b, third, sw_on)
+    ok(rc == 0 and on_main(b, r) == (set(third),) * 3 and f"(REVIEW.md in {names(night)[1]}): {', '.join(sorted(names(night)))}: stays" in last_row(b)["note"],
+       f"anchor: a list whose anchor phase stays is not sent without it (exit {rc}, {last_row(b)['note'][-300:]})")
 
     print("--- --left: what earlier posts left here, without a sitting")
     b, r, w, raw, first = left("by-itself")

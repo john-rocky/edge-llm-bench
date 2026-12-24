@@ -1452,6 +1452,57 @@ def choice_cases(tmp, dj, state):
     verdict, reason, p, _ = judge(mine + pin + held, sitting=(held_campaign, own))
     ok(verdict and (p["reference"] or {}).get("campaign") == held_campaign,
        f"the untracked campaign is the reference when listed in the sitting: {reason}")
+
+    # which sessions are public: those of origin/main. A sitting that is committed here and not sent is no reference
+    home = os.path.join(tmp, "public-reference")
+    run_git = lambda *args: subprocess.run(["git", "-C", home, *args], check=True, capture_output=True)      # noqa: E731
+
+    def store(name, *files):
+        for file in ("rec.jsonl", *files):
+            os.makedirs(os.path.join(home, "results/raw", name), exist_ok=True)
+            with open(os.path.join(home, "results/raw", name, file), "w") as f:
+                f.write("{}\n")
+        run_git("add", f"results/raw/{name}/rec.jsonl")
+        run_git("-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", name)
+
+    def judged(rows):
+        with mock.patch.object(dj, "ROOT", home), mock.patch.object(dj, "load_rows", lambda path=None: rows), \
+                mock.patch.object(dj, "load_admission", lambda: {}):
+            verdict, reason, details = dj.admit(dict(adm_schedule, anchors=os.path.join(ROOT, "matrices/anchors.cells")), pixel, own, "android")
+        return verdict, reason, os.path.basename((details["anchors"][0]["reference"] or {}).get("campaign") or "")
+    def pushes(on):
+        with open(os.path.join(home, "ops/autopilot/switch.json"), "w") as f:
+            json.dump({"push_bench": on}, f)
+    os.makedirs(os.path.join(home, "ops/autopilot"))
+    pushes(True)
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", home + ".git"], check=True)
+    subprocess.run(["git", "init", "-q", "-b", "main", home], check=True)
+    run_git("remote", "add", "origin", home + ".git")
+    store("notes")
+    run_git("push", "-q", "origin", "main")
+    store("held-1-android", "REVIEW.md")
+    one = anchor_rows("results/raw/held-1-android", (55.0, 55.0, 55.0), "b8999", hours=9)
+    ok(judged(mine + one) == (True, "anchor nominal, first session on this device", ""), f"no session is public: the first one on this device ({judged(mine + one)})")
+    run_git("reset", "-q", "--hard", "origin/main")
+    store("pin-b8999-android")
+    run_git("push", "-q", "origin", "main")
+    store("held-1-android", "REVIEW.md")
+    ok(judged(mine + pin + one) == (True, "anchor nominal, ratio 0.950 vs reference (b8999)", "pin-b8999-android"),
+       f"a person holds the newest one since its commit: the public one before it is the reference ({judged(mine + pin + one)})")
+    store("held-2-android", "REVIEW.md")
+    two = one + anchor_rows("results/raw/held-2-android", (57.0, 57.0, 57.0), "b8999", hours=2)
+    ok(judged(mine + pin + two)[2] == "pin-b8999-android", f"two held in a row: the public one before both ({judged(mine + pin + two)})")
+    run_git("push", "-q", "origin", "main")
+    ok(judged(mine + pin + two)[2] == "held-2-android", f"once they are public the newest one is it ({judged(mine + pin + two)})")
+    store("own-android")
+    os.unlink(os.path.join(home, "results/raw/held-1-android/REVIEW.md"))
+    three = two + anchor_rows("results/raw/own-android", (29.0, 29.0, 29.0), "b8999", hours=1)
+    pushes(False)
+    ok((judged(mine + pin + three)[2], judged(mine + pin + two)[2]) == ("own-android", "held-1-android"),
+       f"a checkout that does not push goes by what is committed and nobody holds ({judged(mine + pin + three)}, {judged(mine + pin + two)})")
+    pushes(True)
+    run_git("update-ref", "-d", "refs/remotes/origin/main")
+    ok(judged(mine + pin + three)[2] == "own-android", "so does one that knows no origin/main")
     dj.load_rows, dj.load_admission = real_load_rows, real_load_admission
 
     print("--- side builds: a cells file whose engine-build=<tag> build is not on the phone is skipped by "
