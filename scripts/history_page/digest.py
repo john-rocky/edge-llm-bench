@@ -156,9 +156,9 @@ def opening(data):
 
 
 def measured(data, line):
-    """The newest version of a line that the last run has a number of, None without one. The line itself stands with its newest version,
-    which an earlier run may have measured."""
-    return max((p for p in line["every"] if p["sitting"] in data["last"] and S.regression_value(p, "decode_tps")),
+    """The newest version of a line that the last run has a number of, None without one: the pinned one where a newer release ran beside it.
+    The line itself stands with its newest version, which an earlier run may have measured."""
+    return max(S.pinned_first(line, [p for p in line["every"] if p["sitting"] in data["last"] and S.regression_value(p, "decode_tps")]),
                key=lambda p: (S.order_of(line, p["engine"]), p["time"]), default=None)
 
 
@@ -174,6 +174,20 @@ def _engines(data):
 def several_versions(data):
     """The devices whose numbers of the subject in the last run are of more than one version: a new release came for one processor only."""
     return {ident for ident, found in _engines(data).items() if len({version_key(e) or e for e in found}) > 1}
+
+
+def with_versions(data):
+    """{(device, runtime)}: whose version stands beside each of its numbers in the text. They are not all of one version there, or a newer
+    release ran beside the one that they are of."""
+    found = collections.defaultdict(set)
+    for line in data["lines"]:
+        if not line["own"]:
+            found[line["device"], line["family"]] |= {p["engine"] for p in line["every"] if p["sitting"] in data["last"] and S.regression_value(p, "decode_tps")}
+    for row in cases(data):
+        for line in row["cells"].values():
+            if line["current"]["decode_tps"] and not line["own"]:
+                found[line["device"], line["family"]].add(line["current"]["engine"])
+    return {place for place, engines in found.items() if len({version_key(e) or e for e in engines}) > 1}
 
 
 def _versions_on_devices(data):
@@ -198,7 +212,8 @@ def device(data, ident):
 
 
 def cases(data):
-    """The rows of the head task of the last run in which two runtimes can be held against each other, in their newest versions."""
+    """The rows of the head task of the last run in which two runtimes can be held against each other, each in the
+    version that stands there (standings.mark_standing)."""
     return [row for (_, _, _, task), rows in data["tables"].items() if task == S.HEAD_TASK for row in S.side_by_side(rows)
             if row["cells"][row["against"]]["current"]["sitting"] in data["last"]]
 
@@ -207,8 +222,7 @@ def headline(data):
     """Where the runtimes stand in the head task: the numbers of a few cases, or how many cases each way."""
     rows, subject, task = cases(data), data["subject"], task_words(S.HEAD_TASK)[0]
     if not rows:
-        # a version that ran beside the older one in other tasks only takes that one's numbers out of the first tables, too (standings.mark_newest)
-        older = any((line["current"]["sitting"] not in data["last"] or not line["newest"]) and measured(data, line) for line in data["lines"])
+        older = any((line["stands"] or line)["current"]["sitting"] not in data["last"] and measured(data, line) for line in data["lines"])
         return (f"With {task}, the last run has no number of {subject}{' in its newest version' if older else ''} that stands beside another runtime's."
                 if subject else f"With {task}, the last run has no two runtimes side by side{' in their newest versions' if older else ''}.")
     if len(rows) <= FEW:
@@ -294,12 +308,15 @@ def case_words(data, row):
     (1,000 to 800)'. Where the judge does not order them all one way, the numbers and what he says of them: 'decode LiteRT-LM 40.0 and
     llama.cpp 30.0 tokens per second, prompt speed 1,000 and 800; not ranked: files of different bits'. One reason is enough here, the
     page has them all."""
-    names, several, first, unit = S.named(row), row["device"] in several_versions(data), row["against"], "\0"        # the unit stands once, behind the numbers that come first in the end
+    names, several, first, unit = S.named(row), with_versions(data), row["against"], "\0"        # the unit stands once, behind the numbers that come first in the end
     verdicts, before, listed, reasons, turned = [], None, [], [], False
 
     def name(rt):
         line = row["cells"][rt]
-        return f"{rt} {version_name(line['current']['engine'])}" if several and line["family"] == data["subject"] and not line["own"] else rt
+        if line["own"] or (row["device"], line["family"]) not in several:
+            return rt
+        when = "" if line["current"]["sitting"] in data["last"] else f" ({day(line['current']['captured'], short=True)})"
+        return f"{rt} {version_name(line['current']['engine'])}{when}"
     for metric in S.SPEEDS:
         speeds = _speeds(row, metric, names)
         if not speeds:
@@ -818,8 +835,10 @@ def ways_line(data):
 
 
 def versions(data, everyone=False):
-    """The runtimes with a new version. In the text the subject's own stands in the first line already, but where a device has several."""
-    found, named, everyone = data["changes"]["versions"], [], everyone or bool(several_versions(data))
+    """The runtimes with a new version. In the text the subject's own stands in the first line already, but where a device has several, or
+    where it only ran beside the one in use."""
+    found, named, first = data["changes"]["versions"], [], [engine for engines in _engines(data).values() for engine in engines]
+    everyone = everyone or bool(several_versions(data)) or any(rt == data["subject"] and not any(same_version(new, e) for e in first) for rt, new in found)
     for rt in sorted({rt for rt, _ in found if everyone or rt != data["subject"]}, key=lambda rt: (rt != data["subject"], rt)):
         new = [version for r, version in found if r == rt]
         old = {v for r, version in found if r == rt for v in found[r, version]} - set(new)

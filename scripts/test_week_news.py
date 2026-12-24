@@ -929,7 +929,8 @@ class Real(unittest.TestCase):
         self.week()
         said = self.ask()
         self.assertRegex(said, r"; (no numbers|\d+ numbers?) changed, [1-9]\d* not decided yet, .*\nrun 0002: ")
-        self.assertRegex(said, r"(\n|run 0002: )LiteRT-LM v0\.22\.0 \(before: v0\.21\.0\) ")
+        self.assertRegex(said, r"(\n|run 0002: )LiteRT-LM v0\.21\.0 on Galaxy S26 \(cloud\) and Pixel 9 \(cloud\), .* LiteRT-LM v0\.21\.0 31\.8 and ")
+        self.assertRegex(said, r"\nNew versions: LiteRT-LM v0\.22\.0 \(before: v0\.21\.0\)\.")
         self.assertRegex(said, r"(\n|run 0002: )Not decided( yet)?: ")
         self.fake.ahead += 7 * DAY + 4 * H
         said = self.ask()

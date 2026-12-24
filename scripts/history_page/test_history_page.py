@@ -3785,25 +3785,117 @@ class HistoryPage(unittest.TestCase):
         # without the words of each side it is true of every pair of states, not of a first run and a later one only
         self.assertEqual(words.shorter("not timed in the same state"), "timed at different points after the start of the program")
 
-    def test_a_table_holds_the_versions_its_title_names(self):
-        """The first table must not open with a pair of October under a title with the versions of December."""
-        big, mid = {"model": "Big-2B"}, {"model": "Mid-1B"}
+    def standing(self, page):
+        """The first table of a page with one device, as text, and what is folded under it."""
+        stand = html.unescape(re.sub(r"<[^>]+>", " ", page.split("<h2>Where LiteRT-LM stands</h2>")[1].split("</section>")[0]))
+        first, _, folded = re.sub(r"\s+", " ", stand).partition(" without two numbers of the last 8 weeks")
+        return first, folded
+
+    @staticmethod
+    def pinned(*newer):
+        """These versions are newer than the pinned ones; every other one is pinned or older."""
+        return unittest.mock.patch.object(judge, "newer_than_pin", lambda r: r["engine_version"] in newer)
+
+    def test_a_newer_release_beside_the_pinned_one_takes_no_place_in_the_first_table(self):
+        """Two rows, and the newer release runs one of them only: the pinned one keeps its numbers in both, with its version in the title."""
+        mid, ours = {"model": "Mid-1B"}, [("litert-lm-gpu", "v0.21.0", 60, 900), ("litert-lm-gpu", "v0.21.0", 40, 600, {"model": "Mid-1B"})]
+        self.results.session("2026-12-22", [*ours, ("llama.cpp-gpu", "b13368", 50, 700), ("llama.cpp-gpu", "b13368", 30, 500, mid)], run="0001")
+        self.results.session("2026-12-24", [*ours, ("llama.cpp-gpu", "b13368", 51, 710), ("llama.cpp-gpu", "b13642", 70, 990), ("llama.cpp-gpu", "b13368", 31, 510, mid)], run="0002")
+        with self.pinned("b13642"):
+            page, (text, changes) = self.page(), self.digest()
+        first, folded = self.standing(page)
+        self.assertRegex(first, r"llama\.cpp b13368 .*Qwen 3 0\.6B .*51\.0.*Mid-1B .*31\.0")
+        self.assertNotIn("b13642", first + folded)
+        self.assertNotIn("70.0", first + folded)
+        self.assertIn("LiteRT-LM is ahead of llama.cpp b13368 in decode (60.0 to 51.0 tokens per second)", text)     # the text has numbers of two versions: each has its own
+        self.assertIn("decode LiteRT-LM 40.0 and llama.cpp b13368 31.0 tokens per second", text)
+        self.assertIn("New versions: llama.cpp b13642 (before: b13368).", text)
+        self.assertRegex(html.unescape(page.split("<b>Other versions.</b>", 1)[1]), r"70\.0(?:(?!Mid-1B).)*b13642")      # the newer one stands below, with its version
+        # the pin moves: the new one stands where it has a number, the older one where it is the only one, and no title names one version for both
+        with self.pinned():
+            page, (text, changes) = self.page(), self.digest()
+        first, folded = self.standing(page)
+        self.assertRegex(first, r"Qwen 3 0\.6B .*70\.0 (?:fastest \D*)?b13642.*Mid-1B .*31\.0 \d b13368")
+        self.assertNotRegex(first, r"Model LiteRT-LM v0\.21\.0 llama\.cpp b13")
+        self.assertEqual(folded, "")
+        self.assertIn("llama.cpp b13642", text)
+        self.assertIn("llama.cpp b13368", text)
+
+    def test_a_newer_release_stands_alone_where_the_pinned_one_has_no_number(self):
+        ours = ("litert-lm-gpu", "v0.21.0", 60, 900)
+        self.results.session("2026-12-24", [ours, ("llama.cpp-gpu", "b13368", 50, 700, {"protocolFlags": ["engine-timeout"]}), ("llama.cpp-gpu", "b13642", 70, 990)], run="0001")
+        with self.pinned("b13642"):
+            first, _ = self.standing(self.page())
+            text = self.digest()[0]
+        self.assertRegex(first, r"llama\.cpp b13642 .*70\.0")
+        self.assertIn("70.0", text)
+
+    def test_the_first_line_names_the_version_in_use_and_the_newer_one_among_the_new(self):
+        """A newer release of the runtime that the text is about ran beside the pinned one."""
+        theirs = ("llama.cpp-gpu", "b13368", 50, 700)
+        self.results.session("2026-12-22", [("litert-lm-gpu", "v0.21.0", 60, 900), theirs], run="0001")
+        self.results.session("2026-12-24", [("litert-lm-gpu", "v0.21.0", 61, 910), ("litert-lm-gpu", "v0.22.0", 80, 990), theirs], run="0002")
+        with self.pinned("v0.22.0"):
+            text = self.digest()[0]
+            first, _ = self.standing(self.page())
+        self.assertRegex(text, r"(?m)^LiteRT-LM v0\.21\.0 on Galaxy S26 \(cloud\), 24 December 2026\.")
+        self.assertIn("LiteRT-LM v0.21.0 is ahead of llama.cpp in decode (61.0 to 50.0 tokens per second)", text)
+        self.assertRegex(text, r"New versions: LiteRT-LM v0\.22\.0 \(before: v0\.21\.0\)")
+        self.assertRegex(first, r"LiteRT-LM v0\.21\.0 .*61\.0")
+        self.assertNotIn("80.0", first)
+
+    def test_a_newer_release_that_runs_alone_has_the_place(self):
+        """A folder of one's own has no pin that moves: from the night on which only the new version ran, its numbers stand."""
+        ours, old, new = ("litert-lm-gpu", "v0.21.0", 60, 900), ("llama.cpp-gpu", "b13368", 50, 700), ("llama.cpp-gpu", "b13642", 70, 990)
+        with self.pinned("b13642"):
+            self.results.session("2026-12-10", [ours, old, new], run="0001")
+            self.assertRegex(self.standing(self.page())[0], r"llama\.cpp b13368 .*50\.0")
+            self.results.session("2026-12-17", [ours, new], run="0002")
+            self.assertRegex(self.standing(self.page())[0], r"llama\.cpp b13642 .*70\.0")
+            self.results.session("2026-12-24", [ours, old], run="0003")      # and gives it back when the other one runs again
+            self.assertRegex(self.standing(self.page())[0], r"llama\.cpp b13368 .*50\.0")
+
+    def test_a_version_without_a_number_takes_no_place(self):
+        """A new version that gave no number leaves the older one in the table, with its version and day; what it gave stands below."""
+        ours, failed = ("litert-lm-gpu", "v0.21.0", 60, 900), ("llama.cpp-gpu", "b13642", 70, 990, {"protocolFlags": ["engine-timeout"]})
+        mid = {"model": "Mid-1B"}
+        self.results.session("2026-12-22", [ours, ("llama.cpp-gpu", "b13368", 50, 700)], run="0001")
+        self.results.session("2026-12-24", [ours, failed, ("litert-lm-gpu", "v0.21.0", 40, 600, mid), ("llama.cpp-gpu", "b13642", 45, 650, mid)], run="0002")
+        with self.pinned():
+            page = self.page()
+        first, folded = self.standing(page)
+        self.assertRegex(first, r"Qwen 3 0\.6B .*50\.0 \d b13368, 22 Dec.*Mid-1B")
+        self.assertRegex(first, r"Mid-1B .*45\.0 \d b13642")
+        self.assertIn("one that gave no number", page.split("<b>Other versions.</b>", 1)[1])
+
+    def test_a_row_has_the_newest_version_that_ran_it(self):
+        """The first table must not open with a pair of October under a title with the versions of December: a pair with a number that is more
+        than eight weeks older than the last run is folded. A younger one stands there, and a title names a version only where all numbers
+        below it have that one."""
+        big, mid, small = {"model": "Big-2B"}, {"model": "Mid-1B"}, {"model": "Small-1B"}
+        self.results.session("2026-11-30", [("llama.cpp", "b13368", 28, 55, small)], run="0003")
         self.results.session("2026-10-05", [("litert-lm-cpu", "v0.16.0", 31, 72, big), ("llama.cpp", "b11000", 25, 50, big), ("llama.cpp", "b11000", 26, 52, mid)], run="0001")
-        self.results.session("2026-12-22", [("litert-lm-cpu", "v0.21.0", 60, 360), ("llama.cpp", "b13500", 36, 100), ("litert-lm-cpu", "v0.21.0", 44, 340, mid)], run="0002")
+        self.results.session("2026-12-22", [("litert-lm-cpu", "v0.21.0", 60, 360), ("llama.cpp", "b13500", 36, 100), ("litert-lm-cpu", "v0.21.0", 44, 340, mid), ("litert-lm-cpu", "v0.21.0", 41, 330, small)], run="0002")
         page = self.page()
         stand = page.split("<h2>Where LiteRT-LM stands</h2>")[1].split("</section>")[0]
-        first, older = stand.split("<summary>2 more models with a number of another version</summary>")
-        for words, new in (("v0.21.0", True), ("b13500", True), ("Qwen 3 0.6B", True), ("v0.16.0", False), ("b11000", False), ("Big-2B", False), ("Mid-1B", False)):
+        first, older = stand.split("<summary>2 more models without two numbers of the last 8 weeks</summary>")
+        for words, new in (("v0.21.0", True), ("b13500", True), ("Qwen 3 0.6B", True), ("Small-1B", True), ("b13368, 30 Nov", True),
+                           ("v0.16.0", False), ("b11000", False), ("Big-2B", False), ("Mid-1B", False)):
             self.assertEqual(words in first, new, words)
+        self.assertIn("<small>v0.21.0</small></th>", first)
+        self.assertNotRegex(first, r"<small>b1\d+</small></th>")      # two versions of llama.cpp: each number has its own
         for words in ("Big-2B", "v0.16.0, 5 Oct", "b11000, 5 Oct", "Mid-1B", "v0.21.0, 22 Dec"):
             self.assertIn(words, older)
-        # the same below: the newest versions, with a word about the one that only an older version has, then the older ones
-        fresh, older = page.split("<b>Other versions.</b>", 1)
-        fresh = fresh.rsplit("</h3>", 1)[-1]
-        self.assertNotIn("v0.16.0", fresh)
-        self.assertIn("only another version was measured with this model (b11000, 5 Oct); it stands under Other versions.", page)
-        self.assertRegex(older, r"31\.0.{0,60}v0\.16\.0.{0,20}5 Oct")      # each number with its version and day
-        self.assertIn("decode LiteRT-LM 60.0 and llama.cpp 36.0", self.digest()[0])
+        # the same below, where the old pair has a table of its own, with its versions in the title
+        self.assertNotIn("<b>Other versions.</b>", page)
+        self.assertRegex(page, r"(?s)1 model last measured more than 8 weeks before the last run.*LiteRT-LM v0\.16\.0; llama\.cpp b11000\..*31\.0")
+        text = self.digest()[0]
+        self.assertIn("decode LiteRT-LM 60.0 and llama.cpp b13500 36.0", text)
+        self.assertIn("decode LiteRT-LM 41.0 and llama.cpp b13368 (30 Nov) 28.0 tokens per second", text)
+        self.assertNotIn("Mid-1B", text)
+        # an old number of the newest version stays: nothing newer has taken its place
+        self.results.session("2027-03-02", [("litert-lm-cpu", "v0.21.0", 61, 361)], run="0004")
+        self.assertRegex(self.standing(self.page())[0], r"Qwen 3 0\.6B .*61\.0 .*36\.0 \d? ?22 Dec")
 
     def test_a_note_about_the_folder_stands_at_the_head_of_the_page(self):
         self.results.session("2026-12-23", [self.ours, self.theirs], run="0001")

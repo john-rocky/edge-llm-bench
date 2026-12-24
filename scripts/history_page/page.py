@@ -21,7 +21,7 @@ from bench_common import (KNOWN_WRONG, KNOWN_WRONG_AT, KNOWN_WRONG_HEAD, bandwid
                           fmt_bw, logical_model)
 import standings as S
 import steps
-from names import COLOURS, OTHER_COLOUR, device_name, runtime_of, shown_model, version_key, version_name
+from names import COLOURS, OTHER_COLOUR, device_name, runtime_of, same_version, shown_model, version_key, version_name
 from news import CALLED, FIRST_ANSWERS
 import same_way
 from regression_rule import SPREAD_FLAG, unconfirmed
@@ -33,7 +33,6 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 RIVALS_PER_TABLE = 3
 CHANGES_SHOWN = 12
 BOARD_ROWS = 4    # the numbers a side that the board at the top draws
-STALE_WEEKS = 8
 SYSTEMS = {"android": "Android", "ios": "iOS", "mac": "macOS", "linux": "Linux"}
 MARKED = None   # the runtime whose columns and lines stand out (--subject); None = none does
 REPOSITORY = "https://github.com/john-rocky/edge-llm-bench"
@@ -432,18 +431,18 @@ def empty_reason(data):
 # ---------------------------------------------------------------- where the runtimes stand
 
 def stand(data):
-    """The first table of every device and processor: every runtime's own number in its newest version, one line per model."""
+    """The first table of every device and processor: every runtime's own number in the version that stands there (standings.mark_standing),
+    one line per model."""
     parts, subject, shown, without = [], data["subject"], [], []
     for platform, device in devices_of(data):
         for processor in sorted({key[2] for key in data["tables"] if key[:2] == (platform, device)}, key=processor_order):
             task = S.head_task(data["tables"], platform, device, processor)
             rows = data["tables"].get((platform, device, processor, task), [])
-            both = S.side_by_side(rows)
+            both, found = S.side_by_side(rows), S.pairs(rows)
             if both:
                 shown += both
-                rest = [r for r in rows if r["id"] not in {b["id"] for b in both}]
-                before = [r for r in rest if S.shows(r) and S.rivals(r)]
-                alone = [r for r in rest if r not in before and (S.now(r) and S.shows(S.now(r)))]
+                before = [r for r in found if r["id"] not in {b["id"] for b in both}]
+                alone = [r for r in map(S.now, rows) if r and S.shows(r) and r["id"] not in {b["id"] for b in found}]
                 parts.append(f"<h3>{esc(device_words(data, device))}, {esc(processor)}</h3>"
                              + stand_tables(data, task, both, alone, before, data["tables"].get((platform, device, processor, S.HEAD_TASK), [])))
             else:
@@ -452,7 +451,7 @@ def stand(data):
         return ""
     if without:
         parts.append(f"<p>Not in this list, because no model there has a number of {f'{esc(subject)} and of another runtime' if subject else 'two runtimes'} "
-                     f"in their newest versions: {'; '.join(without)}. What was measured there stands in the sections below.</p>")
+                     f"from the last {S.STALE_WEEKS} weeks: {'; '.join(without)}. What was measured there stands in the sections below.</p>")
     return "\n".join(["<section>", f"<h2>{f'Where {esc(subject)} stands' if subject else 'Which runtime is the fastest'}</h2>",
                       stand_legend(shown) + cap_legend(shown), ordered_elsewhere(data), *parts, "</section>"])
 
@@ -494,7 +493,7 @@ def no_head_number(rows, subject):
     if not points:
         return f"There is no measurement{of if rows else ''} with {task} here yet."
     if any(p["decode_tps"] for p in points):
-        return f"With {task}, no model has a number of {f'{subject} and of another runtime' if subject else 'two runtimes'} in their newest versions here yet."
+        return f"With {task}, no model has a number of {f'{subject} and of another runtime' if subject else 'two runtimes'} from the last {S.STALE_WEEKS} weeks here."
     whys = collections.Counter(S.why_empty(p, "decode_tps") for p in points)
     runs = sum(len(p["rows"]) for p in points)
     return (f"With {task}, {plural(runs, 'run')}{of} {'was' if runs == 1 else 'were'} made here, the last on {day(max(p['captured'] for p in points))}. "
@@ -502,8 +501,8 @@ def no_head_number(rows, subject):
 
 
 def stand_tables(data, task, rows, alone, before, head_rows=()):
-    """Decode and prompt speed of one task, a table each: first the lines that have an order, then the others. All of these are of
-    the newest versions. Folded below: the models with one runtime's number only, and those with a number of another version."""
+    """Decode and prompt speed of one task, a table each: first the lines that have an order, then the others. Folded below: the models
+    with one runtime's number only, and those with an old number of an older version (standings.mark_newest)."""
     subject, last = data["subject"], data["last"]
     heading, note = task_words(task, rows)
     out = f"<p>{esc(heading)}. {esc(note)}"
@@ -523,13 +522,14 @@ def stand_tables(data, task, rows, alone, before, head_rows=()):
                 f'in this test</summary><p>{", ".join(f"""<a href="#{r["id"]}">{esc(row_label(r))}</a>""" for r in alone)}</p></details>')
     if before:
         runtimes, notes = runtimes_of(before, first_table=True), Notes()
-        out += (f'<details><summary>{plural(len(before), "more model")} with a number of another version</summary><p>{OTHER}</p><div class="pair">'
+        out += (f'<details><summary>{plural(len(before), "more model")} without two numbers of the last {S.STALE_WEEKS} weeks</summary><p>{OLDER}</p><div class="pair">'
                 + "".join(small_table([("", before)], runtimes, metric, notes, last, dated=True) for metric in S.SPEEDS) + "</div>" + notes.html() + "</details>")
     return out
 
 
-OTHER = ("At least one of these runtimes stands in the first tables of this device with another version, which was not measured with these models. "
-         "Each number stands with its version and day.")
+OLDER = "Each number stands with its version and day."
+OTHER = ("At least one of these runtimes has a newer version here than in the tables above: a newer release that is measured beside the one in use, or "
+         "one that gave no number. Each number stands with its version and day.")
 
 
 def count_sentence(rows, subject):
@@ -550,7 +550,7 @@ def small_table(groups, runtimes, metric, notes, last, dated=False):
     """dated: every number with its version and day, because the columns hold several."""
     rows = [row for _, found in groups for row in found]
     versions = {} if dated else newest_versions(rows, runtimes)
-    head = "".join(f'<th scope="col"{marked(rt)}>{name_html(rt)}{"" if dated else f"<small>{esc(version_name(versions[rt]))}</small>"}</th>' for rt in runtimes)
+    head = "".join(f'<th scope="col"{marked(rt)}>{name_html(rt)}{f"<small>{esc(version_name(versions[rt]))}</small>" if versions.get(rt) else ""}</th>' for rt in runtimes)
     body = ""
     for text, found in groups:
         if text and found:
@@ -815,7 +815,7 @@ def device_section(data, platform, device):
             content = f'<p class="soft">{esc(task_note)}</p>' if task_note else ""
             content += task_block(data, live) if live else ""
             if old:
-                content += (f"<details><summary>{plural(len(old), 'model')} last measured more than {STALE_WEEKS} weeks before the last run"
+                content += (f"<details><summary>{plural(len(old), 'model')} last measured more than {S.STALE_WEEKS} weeks before the last run"
                             f"</summary>{task_block(data, old)}</details>")
             anchor = task_anchor(device, processor, task)
             if count == 0:
@@ -835,7 +835,7 @@ def system_name(platform, version):
 def stale(row, data):
     newest = max(line["current"]["captured"] for line in row["cells"].values())
     gap = datetime.date.fromisoformat(data["last_day"]) - datetime.date.fromisoformat(newest)
-    return gap.days > 7 * STALE_WEEKS
+    return gap.days > 7 * S.STALE_WEEKS
 
 
 def runtimes_of(rows, first_table=False):
@@ -848,17 +848,19 @@ def runtimes_of(rows, first_table=False):
 
 
 def newest_versions(rows, runtimes):
-    """The version at the head of a column: the newest one in it. A cell with another one names it."""
+    """The version at the head of a column, "" where its numbers are of more than one: then each cell names its own."""
     out = {}
     for rt in runtimes:
         found = [row["cells"][rt]["current"] for row in rows if rt in row["cells"]]
-        out[rt] = max(found, key=lambda p: (version_key(p["engine"]) or (), p["time"]))["engine"] if found else ""
+        found = [p for p in found if p["decode_tps"]] or found
+        newest = max(found, key=lambda p: (version_key(p["engine"]) or (), p["time"]))["engine"] if found else ""
+        out[rt] = newest if all(same_version(p["engine"], newest) for p in found) else ""
     return out
 
 
 def task_block(data, rows):
-    """The numbers of one task: a table of the newest versions, one of the others, the charts, then each model's own entry."""
-    fresh, before = [r for r in map(S.now, rows) if r], [r for r in rows if not all(line["newest"] for line in r["cells"].values())]
+    """The numbers of one task: a table of the versions that stand there, one of newer ones beside them, the charts, then each model's own entry."""
+    fresh, before = [r for r in map(S.now, rows) if r], [r for r in rows if any(line["stands"] or line["own"] and not line["newest"] for line in r["cells"].values())]
     out = [number_tables(data, fresh)] if fresh else []
     if before:
         out += [f"<p><b>Other versions.</b> {OTHER}</p>", number_tables(data, before, dated=True)]
@@ -997,15 +999,12 @@ def why_missing(data, row, rt):
     for m in data["missing"]:       # the list names the runtime once for the model, with the reason
         if m["listed"] and (m["device"], m["model"]) == (row["device"], row["model"]) and rt.startswith(m["family"]):
             return f"{rt}: {m['why']}."
-    if older := row.get("before", {}).get(rt):
-        point = older["current"]
-        return f"{rt}: only another version was measured with this model ({version_name(point['engine'])}, {day(point['captured'], short=True)}); it stands under Other versions."
     return f"No run of {rt} with this model and task could be used."
 
 
 def wide_table(data, rows, runtimes, notes, dated=False, metrics=S.METRICS, first_of_group=True):
     versions = {} if dated else newest_versions(rows, runtimes)
-    head = "" if dated or not first_of_group else f'<p class="soft">{esc("; ".join(f"{rt} {version_name(versions[rt])}" for rt in runtimes))}.</p>'
+    head = "" if dated or not first_of_group else f'<p class="soft">{esc("; ".join(f"{rt} {version_name(versions[rt])}" if versions[rt] else f"{rt}: the version stands beside each number" for rt in runtimes))}.</p>'
     second = "".join(f'<th scope="col"{marked(rt, "first" if i == 0 else "")}>{name_html(rt)}</th>' for _ in metrics for i, rt in enumerate(runtimes))
     body = []
     for row in rows:
