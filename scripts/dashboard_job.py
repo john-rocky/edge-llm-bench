@@ -4363,6 +4363,14 @@ def session_stats(rows, regime):
     return (statistics.median(vals) if vals else None), len(vals), sorted(states)
 
 
+def counted_stats(rows):
+    """session_stats of the pass that counts, where the launches of a session do their task twice (counted_pass: a phone's second
+    pass, same-state-rule); None where no row names such a pass: those records have the one pass session_stats reads."""
+    if not any(r.get("counted_pass") for r in rows):
+        return None
+    return session_stats([r for r in rows if r.get("counted_pass") and str(r.get("launch_pass")) == str(r["counted_pass"])], "warm")
+
+
 def unknown_flags(rows):
     """What scripts/run_flags.py says of the flags it does not know on these summary rows, one text a flag."""
     return run_flags.unknown((r.get("source"), run_flags.row_flags(r)) for r in rows)
@@ -4411,6 +4419,9 @@ def tracked_campaign_dirs():
     return names
 
 
+COUNTED_WORDS = "the second pass, which counts"
+
+
 def admit(schedule, dev, campaign_rel_path, platform, sitting=()):
     """Compare this session's primary anchor with the newest admitted
     session's on the same device whose anchor ran the same engine build.
@@ -4418,6 +4429,8 @@ def admit(schedule, dev, campaign_rel_path, platform, sitting=()):
     when git can list them, a reference is a public dir or one of these.
     details["unknown_flags"], when this dir's runs carry flags scripts/run_flags.py does not know: they cost
     their own runs, and an anchor they leave short says so in its reason.
+    First passes are compared with first passes. Where the launches of this session do their task twice, the pass
+    that counts is held to the same three bars, against the newest session that has one too (details "counted").
     Returns (admitted, reason, details)."""
     adm = schedule.get("admission", {})
     min_runs = int(adm.get("min_anchor_runs", 2))
@@ -4446,6 +4459,7 @@ def admit(schedule, dev, campaign_rel_path, platform, sitting=()):
                    and not is_beside_capture(r["platform"], c["arm"], c["model_id"], c["task"], r.get("source"))]
         mine = [r for r in of_cell if r["campaign"] == campaign_rel_path]
         med, n, states = session_stats(mine, regime)
+        second = counted_stats(mine)
         if c is primary:
             unknown_anchor = unknown_flags(mine)
         engine = engine_version_of(mine)
@@ -4469,6 +4483,10 @@ def admit(schedule, dev, campaign_rel_path, platform, sitting=()):
             return {"campaign": camp, "median": rmed, "n": rn, "thermal": rstates,
                     "engine_version": engine_version_of(by_camp[camp])}
 
+        def counted_of(camp):
+            cmed, cn, _ = second and counted_stats(by_camp[camp]) or (None, 0, [])
+            return {"campaign": camp, "median": cmed, "n": cn} if cn >= min_runs else None
+
         # The reference must have run the anchor on the same engine build as
         # this session (the stamped witness, not the pin): on 2026-09-13 the
         # Pixel 8a's newest admitted session had run the llama.cpp anchor on
@@ -4479,7 +4497,7 @@ def admit(schedule, dev, campaign_rel_path, platform, sitting=()):
         # reference_any_version, so the exclusion can be read back. Rows with
         # no stamp (pre-v1) never match; a session whose own anchor rows carry
         # no stamp is judged against any build, and its reason says so.
-        ref = ref_nominal = ref_any = None
+        ref = ref_nominal = ref_any = ref_counted = nominal_counted = None
         for camp in newest_first:
             cand = usable(camp)
             if cand is None:
@@ -4490,24 +4508,41 @@ def admit(schedule, dev, campaign_rel_path, platform, sitting=()):
                 continue
             if ref is None:
                 ref = cand
-            if ref_nominal is None and all(s in ("nominal", "") for s in cand["thermal"]):
+            nominal = all(s in ("nominal", "") for s in cand["thermal"])
+            if ref_nominal is None and nominal:
                 ref_nominal = cand
-            if ref and ref_nominal:
+            ref_counted = ref_counted or counted_of(camp)
+            nominal_counted = nominal_counted or (counted_of(camp) if nominal else None)
+            if ref and ref_nominal and (nominal_counted or not second):
                 break
         details["anchors"].append({"cell": f"{c['arm']} {c['model_id']} {c['task']}",
                                    "primary": c is primary, "median": med, "n": n,
                                    "thermal": states, "engine_version": engine,
                                    "reference": ref, "reference_nominal": ref_nominal,
                                    "reference_any_version": ref_any,
-                                   "ratio": (med / ref["median"]) if med and ref else None})
+                                   "ratio": (med / ref["median"]) if med and ref else None,
+                                   **({"counted": {"median": second[0], "n": second[1], "reference": ref_counted,
+                                                   "reference_nominal": nominal_counted,
+                                                   "ratio": (second[0] / ref_counted["median"]) if second[0] and ref_counted else None}}
+                                      if second else {})})
     p = details["anchors"][0]
     if p["median"] is None or p["n"] < min_runs:
         return False, "; ".join(["anchor-short", *unknown_anchor]), details
+    second = p.get("counted")
+    if second and second["n"] < min_runs:
+        return False, "; ".join([f"anchor-short: {COUNTED_WORDS}, came in {second['n']} launches", *unknown_anchor]), details
     if p["reference"] and p["median"] < collapse * p["reference"]["median"]:
         return False, "anchor-collapse", details
+    if second and second["reference"] and second["median"] < collapse * second["reference"]["median"]:
+        return False, (f"anchor-collapse: {COUNTED_WORDS}, at {second['median']:.1f} against {second['reference']['median']:.1f} "
+                       "tok/s; the first pass is within the limit"), details
     hot = [s for s in p["thermal"] if s not in ("nominal", "")]
     if hot:
         rn = p["reference_nominal"]
+        cn = second and second["reference_nominal"]
+        if rn and abs(p["median"] / rn["median"] - 1) <= tol and cn and abs(second["median"] / cn["median"] - 1) > tol:
+            return False, (f"anchor-thermal: {COUNTED_WORDS}, at {second['median']:.1f} against {cn['median']:.1f} tok/s; "
+                           "the first pass is within the limit"), details
         if rn and abs(p["median"] / rn["median"] - 1) <= tol:
             return True, (f"non-nominal start ({','.join(hot)}) admitted: anchor within "
                           f"{tol*100:.0f}% of the newest all-nominal session on this build"), details

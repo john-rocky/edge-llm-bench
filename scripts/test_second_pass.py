@@ -19,6 +19,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build_summary  # noqa: E402
 import render_dashboard  # noqa: E402
 import render_leaderboard  # noqa: E402
+import session_check  # noqa: E402
 import stored_reply  # noqa: E402
 from render_leaderboard import arm_row  # noqa: E402
 
@@ -115,6 +116,24 @@ class ArmRow(unittest.TestCase):
         only_first = [record(m, 1, 80, 40, 250) for m in range(3)]
         a = arm_row(rows(only_first, "2026-12-28-new-android"))
         self.assertEqual((render_leaderboard.headline_regime("android", TASK, a), a["warm"], a["prefill"]), ("warm", None, None))
+
+
+class Anchor(unittest.TestCase):
+    def usable(self, records):
+        """session_check's number of usable runs of the phone's anchor in a folder that holds these records."""
+        check = object.__new__(session_check.Check)
+        check.name = "2026-12-28-dashboard-v1-s26-anchor-android"
+        for r in records:
+            r["model"]["id"] = "unsloth/Qwen3-0.6B-GGUF"
+        return check.own_anchor_runs([(f"/r/{r['id']}.json", r) for r in records])
+
+    def test_the_anchor_needs_the_pass_that_counts_too(self):
+        def launches(second, counted=2):
+            return [r for m in range(3) for r in (record(m, 1, 80, 40, 250, counted=counted), record(m, 2, 100, second(m), 200, counted=counted))]
+        self.assertEqual(self.usable(launches(lambda m: 36)), 3)
+        self.assertEqual(self.usable(launches(lambda m: 36 if m == 1 else None)), 1)
+        self.assertEqual(self.usable([record(m, 1, 80, 40, 250) for m in range(3)]), 0)
+        self.assertEqual(self.usable([record(m, 1, 80, 40, 250, counted=None) for m in range(3)]), 3, "one pass, as before")
 
 
 class Clocks(unittest.TestCase):

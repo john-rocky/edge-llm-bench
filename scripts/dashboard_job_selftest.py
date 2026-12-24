@@ -1520,6 +1520,36 @@ def choice_cases(tmp, dj, state):
        and p["reference_any_version"]["campaign"] == "results/raw/lane-near-android",
        f"hot start with an all-nominal session on another build only (28.5, within 5%): {reason}")
 
+    # launches that do their task twice: the second pass is the one that counts
+    def twice(camp, firsts, seconds, thermal="nominal", **delta):
+        rows = [dict(r, counted_pass="2", launch_pass="1") for r in anchor_rows(camp, firsts, "b8999", thermal, **delta)]
+        return rows + [dict(r, counted_pass="2", launch_pass="2", cold_run="False") for r in anchor_rows(camp, seconds, "b8999", thermal, **delta)]
+
+    before = twice("results/raw/pin-b8999-android", (30.0, 30.0, 29.0), (24.0, 25.0, 23.0), days=2)
+    good = (29.2, 28.5, 26.0)
+    verdict, reason, p, _ = judge(twice(own, good, (23.0, 24.5, 24.0), minutes=0) + before)
+    ok(verdict and abs(p["counted"]["ratio"] - 1.0) < 1e-9 and abs(p["ratio"] - 28.5 / 30.0) < 1e-9
+       and reason == "anchor nominal, ratio 0.950 vs reference (b8999)", f"both passes as before: {reason}")
+    verdict, reason, p, _ = judge(twice(own, good, (9.0, 9.5, 8.0), minutes=0) + before)
+    ok(verdict is False and reason.partition(":")[0] == "anchor-collapse" and "9.0 against 24.0 tok/s" in reason,
+       f"only the second pass fell: {reason}")
+    verdict, reason, p, _ = judge(twice(own, good, (9.0, 9.5, 8.0), minutes=0) + pin)
+    ok(verdict and p["counted"]["reference"] is None, f"an earlier session of one pass has no second one to compare with: {reason}")
+    verdict, reason, p, _ = judge(mine + before)
+    ok(verdict and "counted" not in p, f"a session of one pass is judged by the first, as before: {reason}")
+    verdict, reason, p, _ = judge(twice(own, good, (0, 24.0, 0), minutes=0) + before)
+    ok(verdict is False and reason == "anchor-short: the second pass, which counts, came in 1 launches",
+       f"one second pass of three came: {reason}")
+    nearer = anchor_rows("results/raw/prev1-android", (30.0, 29.0, 31.0), "b8999", days=1)
+    verdict, reason, p, _ = judge(twice(own, good, (9.0, 9.5, 8.0), minutes=0) + nearer + before)
+    ok(verdict is False and p["reference"]["campaign"] == "results/raw/prev1-android"
+       and p["counted"]["reference"]["campaign"] == "results/raw/pin-b8999-android",
+       f"the newest session has one pass: the second is held against the newest that has two: {reason}")
+    for seconds, want in ((23.5, True), (20.0, False)):
+        verdict, reason, p, _ = judge(twice(own, (29.5, 29.0, 30.0), (seconds,) * 3, thermal="fair", minutes=0) + before)
+        ok(verdict is want and reason.partition(":")[0] == ("non-nominal start (fair) admitted" if want else "anchor-thermal"),
+           f"hot start, second pass {seconds} against 24.0: {reason}")
+
     held_campaign = "results/raw/held-b8999-android"
     held = anchor_rows(held_campaign, (29.0, 29.5, 30.0), "b8999", hours=2)
     verdict, reason, p, _ = judge(mine + pin + held)

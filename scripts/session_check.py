@@ -73,7 +73,7 @@ from build_summary import (REPLY_FELL, TEXT_SCREEN, TEXT_SCREEN_SCHEMA, as_csv_r
 from bench_common import logical_model, release_of_stamp  # noqa: E402
 from cell_gate import fell  # noqa: E402
 from parsers import llama_cpu_part_unsaid, llama_launch_parts, llama_looks, llama_part_elsewhere  # noqa: E402
-from dashboard_job import anchor_cells, beside_cell_of, is_beside_capture, load_cells, session_stats  # noqa: E402
+from dashboard_job import anchor_cells, beside_cell_of, counted_stats, is_beside_capture, load_cells, session_stats  # noqa: E402
 from parsers import GPU_ACCELERATOR_PREBUILT, builds_weight_cache, litert_gpu_accelerator, text_integrity  # noqa: E402
 from render_leaderboard import (CPU_CAP_EXEMPT_ARMS, CPU_CAP_MAX_DROP_PCT, FIRST_TOKEN_APART, START_DROP, TOKENS_APART,  # noqa: E402                                 is_full_and_counted, on_lab_phone, place, shallow_cap)
                                 arm_row, is_full_and_counted, on_lab_phone, place, shallow_cap)
@@ -1373,7 +1373,8 @@ class Check:
 
     def own_anchor_runs(self, recs):
         """Usable runs of the platform's primary anchor in this dir (dashboard_job.session_stats,
-        the basis admit() judges: warm on Apple, cold on Android, cache-build runs out)."""
+        the basis admit() judges: warm on Apple, cold on Android, cache-build runs out). Where a launch
+        does its task twice, the pass that counts is asked for too: the smaller of the two numbers."""
         token = self.name.rsplit("-", 1)[-1]
         plat = PLATFORM_OF_TOKEN.get(token)
         if not plat:
@@ -1389,12 +1390,14 @@ class Check:
                  "cold_run": str(bool((r.get("metrics") or {}).get("coldRun"))),
                  "decode_tps": str((r.get("metrics") or {}).get("decodeTokensPerSecond") or 0),
                  "run_flags": ",".join(stored_reply.run_flags_of(p, r)),
+                 "counted_pass": (r.get("conditions") or {}).get("countedPass"),
+                 "launch_pass": (r.get("conditions") or {}).get("iterationIndex"),
                  "thermal_initial": (r.get("metrics") or {}).get("initialThermalState") or ""}
                 for p, r in recs
                 if r.get("runtime") == c["arm"] and (r.get("model") or {}).get("id") == c["model_id"]
                 and r.get("task") == c["task"]]
         regime = "cold" if plat == "android" else "warm"
-        return session_stats(rows, regime)[1]
+        return min(stats[1] for stats in (session_stats(rows, regime), counted_stats(rows)) if stats)
 
     def check_pair(self, s):
         """A payload and its anchor phase are one sitting: both go into the record together, and
