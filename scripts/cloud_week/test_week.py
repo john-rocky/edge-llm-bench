@@ -242,6 +242,14 @@ class WeekTest(unittest.TestCase):
         self.assertEqual(len(self.fake.paid), 8)
         self.assertEqual(len(self.lines("hooked.txt")), 4)
 
+    def test_the_page_knows_where_the_files_of_my_list_came_from(self):
+        self.settings(devices=["m1q-36"])
+        self.write_list(self.counted_rows())
+        self.week()
+        page = self.folder / "cloud-week-results" / "page" / "index.html"
+        self.assertIn("Tiny", page.read_text())
+        self.assertNotIn("whether anybody can download", page.read_text())
+
     def test_first_is_one_phone_once(self):
         (self.folder / "matrices").mkdir()
         self.write_list([LITERT.format(CPU, "tiny") + " turns=first", LLAMA.format("", "tiny") + " turns=first"],

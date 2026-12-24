@@ -1791,9 +1791,22 @@ WINDOWS_BUILD = {"CPU": ("none", "our own build; in a trial with two Qwen3 model
                  "GPU": ("stays", _NOT_TRIED), "integrated GPU": ("stays", _NOT_TRIED)}
 
 
+@functools.cache
+def _phone_files(records):
+    """Only the records behind this number can supply a missing iPhone checksum."""
+    return {public_files.phone_file(os.path.join(ROOT, source), (_raw_file(source) or {}).get(key, {}))
+            for source, key in records if source}
+
+
 def _not_public(a):
     """public_files.not_public for a number of a stored record. A comparison on somebody's own machine (compare.py, own_run) has the files at hand."""
-    return public_files.not_public(a["model_id"], a["model_file"], a["model_sha256"], a["date"]) if not a.get("own_run") and any(s for s, _ in a["records"]) else ""
+    if a.get("own_run") or not any(s for s, _ in a["records"]):
+        return ""
+    sha = a["model_sha256"]
+    downloads = _phone_files(tuple(a["records"])) if a.get("lab_phone") else set()
+    if not sha and downloads and None not in downloads:
+        sha = " / ".join(sorted(downloads))
+    return public_files.not_public(a["model_id"], a["model_file"], sha, a["date"], downloads)
 
 
 def _out_of_reach(a):

@@ -59,6 +59,39 @@ class Rows(unittest.TestCase):
                 self.assertEqual(why(sha), public_files.NOT_PUBLISHED)
                 self.assertEqual(why(sha + " / " + "6" * 64), public_files.NOT_PUBLISHED)
 
+    def test_only_the_job_with_the_download_can_supply_the_checksum(self):
+        import render_leaderboard as board
+        sha = "7" * 64
+        hub = {"repo": "org/new", "file": "new.gguf", "revision": "main"}
+        model = {"kind": "model", "hub": hub, "sha256": sha}
+        with tempfile.TemporaryDirectory() as folder:
+            def check(name, checksum, lab, push=None):
+                base = Path(folder, name)
+                record = base / "app-path-phone" / "run.json"
+                record.parent.mkdir(parents=True)
+                record.write_text(json.dumps({"model": {"sha256": checksum}, "conditions": {"ddp": lab}}))
+                if push:
+                    (base / "ddp").mkdir()
+                    plan = {"jobs": [{"cells": [{"push": [push]}]}]}
+                    (base / "ddp/plan-1.json").write_text(json.dumps(plan))
+                return board._not_public({"model_id": "org/new", "model_file": "new.gguf", "model_sha256": checksum,
+                                          "date": "2026-02-03", "records": [(str(record), "")], "lab_phone": True})
+
+            job = {"jobId": "one"}
+            self.assertEqual(check("download", sha, job, model), "")
+            self.assertEqual(check("local", sha, job, {"kind": "model", "sha256": sha}), public_files.NOT_KNOWN)
+            self.assertEqual(check("other", "8" * 64, job, model), public_files.NOT_KNOWN)
+            self.assertEqual(check("no-sum", "", job, model), public_files.NOT_KNOWN)
+            ios = dict(job, modelSha256=sha, modelFiles=[dict(hub, sha256=sha)])
+            self.assertEqual(check("iphone", "", ios), "")
+            self.assertEqual(check("another", "", dict(ios, modelSha256="8" * 64)), public_files.NOT_KNOWN)
+            self.assertEqual(check("incomplete", "", dict(ios, modelFiles=[{"sha256": sha}])), public_files.NOT_KNOWN)
+            with patch.object(public_files, "TABLE", str(Path(folder, "files.tsv"))):
+                private = dict.fromkeys(public_files.COLUMNS, "-")
+                public_files.write(public_files.TABLE, [dict(private, sha256=sha, grade="3")])
+                self.assertEqual(check("closed", sha, job, model), public_files.NOT_PUBLISHED)
+                self.assertEqual(check("closed-ios", "", ios), public_files.NOT_PUBLISHED)
+
     def test_every_stored_number_has_the_line_of_its_file(self):
         code, said = check(SUMMARY)
         self.assertEqual(code, 0, f"\n{said}python3 scripts/public_files.py --refresh asks the Hugging Face Hub and writes the lines. "

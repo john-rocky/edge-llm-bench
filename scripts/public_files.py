@@ -141,14 +141,49 @@ def listed(root):
     return found
 
 
-def not_public(model_id, model_file, sha256, day):
+@functools.cache
+def android_downloads(folder):
+    """The model files that this session's Android jobs took from the Hub. A local copy has no Hub address."""
+    found = set()
+    for path in glob.glob(os.path.join(glob.escape(folder), "ddp", "plan-*.json")):
+        try:
+            with open(path, encoding="utf-8") as fh:
+                jobs = json.load(fh)["jobs"]
+            for job in jobs:
+                for cell in job.get("cells") or [job]:
+                    for item in cell["push"]:
+                        hub = item.get("hub") or {}
+                        if item["kind"] == "model" and (sha := download(hub.get("repo"), hub.get("file"), hub.get("revision"), item.get("sha256"))):
+                            found.add(sha)
+        except (OSError, ValueError, TypeError, KeyError, AttributeError):
+            continue    # a missing or damaged plan cannot vouch for a file
+    return found
+
+
+def phone_file(source, record):
+    """The checksum of the model downloaded for a lab record, or None without a matching download."""
+    lab = (record.get("conditions") or {}).get("ddp") or {}
+    sha = (record.get("model") or {}).get("sha256")
+    if not lab:
+        return None
+    if lab.get("modelSha256"):     # the iPhone keeps the list of downloads in the record itself
+        sha = sha or lab["modelSha256"]
+        for item in lab.get("modelFiles") or []:
+            if isinstance(item, dict) and sha == lab["modelSha256"] == item.get("sha256"):
+                return download(item.get("repo"), item.get("file"), item.get("revision"), sha)
+    elif sha and sha in android_downloads(os.path.dirname(os.path.dirname(source))):
+        return sha
+    return None
+
+
+def not_public(model_id, model_file, sha256, day, downloads=()):
     """Why a number's file is in nobody's reach but ours, in words for a reader; "" = anybody can fetch it or make it."""
     grades = set()
     for sha in (sha256 or "").split(" / "):
         line = find(model_id, model_file, sha, day)
         if line:
             grades.add(line["grade"])
-        elif not sha or sha not in listed(ROOT):
+        elif not sha or (sha not in listed(ROOT) and sha not in downloads):
             grades.add("?")
     return NOT_PUBLISHED if "3" in grades else NOT_KNOWN if "?" in grades else ""
 
