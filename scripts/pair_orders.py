@@ -33,6 +33,10 @@ other way, is not one of this repository's. The keys are those of the page's cel
            files and releases, and then `times` is of the two numbers in it (render_leaderboard.read_from)
   shift    null, or where the two were not measured alike and the lead is larger than what that has made here: the largest such change of one row, in times
            (render_leaderboard.beyond_conditions); `notes` says what was not alike
+  clocks   null without an order. sides gives the owner, start, stop and any conversion in row order, from the set used.
+           span_pct is the full width of the ratio over the clock intervals used for the order, as a percentage of its
+           lower end. It excludes run scatter, other conditions and checks against a second clock. The reply order uses
+           point rates. reply_span_pct gives the separate width from the summary's converted reply bounds (null if open).
   unlike_states   null = the two were timed in one state. Else {"states": the two, as the rows stand, "line": what the lead has to be past, in %, "largest": the
            largest effect of that difference on record there, in %}; both null = nobody has timed a file of the runtime in the earlier state both ways there, and
            the two have no order whatever the lead (render_leaderboard.state_line). An order of such a pair stands with the words of `notes`; whoever counts
@@ -66,6 +70,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
+import record_conditions  # noqa: E402
 import render_leaderboard as board  # noqa: E402
 from bench_common import logical_model  # noqa: E402
 from render_dashboard import same_file  # noqa: E402
@@ -218,6 +223,25 @@ def to_time(lines):
         yield {**dict(zip(("device", "platform", "backend", "unit", "runtime", "task", "earlier", "later"), key)), "metrics": sorted(metrics), "models": sorted(models), "pairs": len(two)}
 
 
+def clocks(plat, task, two, metric):
+    """The clocks of the two numbers as read, in row order. A ratio ranges from low A / high B to high A / low B."""
+    sides, width, reply = [], 1, 1
+    for (arm, a), other in (two, two[::-1]):
+        words = record_conditions.clock_words(plat, task, arm, board.runtime_name(arm), metric, a)
+        state = board._state_effect(plat, task, (arm, a), other, metric)
+        slow, fast = board.clock_ends(a, metric, None, state and state[1] > 1)
+        if slow:
+            width *= max(slow[0], fast[0]) / min(slow[0], fast[0])
+        if metric == "decode_tps":
+            ends = a["reply_bounds"]
+            reply = reply * ends[1] / ends[0] if reply and ends else None
+        sides.append(words)
+    result = {"sides": sides, "span_pct": round(100 * (width - 1), 6)}
+    if metric == "decode_tps":
+        result["reply_span_pct"] = round(100 * (reply - 1), 6) if reply else None
+    return result
+
+
 def pair_notes(task, one, other, metric, leads):
     """Details of the two rows in the set of runs that gave the comparison."""
     names = [board.runtime_name(arm) for arm, _ in (one, other)]
@@ -259,6 +283,7 @@ def pairs(numbers, one_runtime=False):
                                  **{k: c[k] for k in ("model_id", "artifact_file", "context_tokens")}, "context_note": board.context_note(plat, (arm, a)), "engine": a["engine"], "form": board.form_name(arm, a),
                                  "campaign": os.path.basename(a["campaign"]), "value": value} for (c, a), (arm, _), value in zip(two, sides, values)],
                        "leads": leads, "times": times, "counts": False, "depends_on_file": False, "kind": kind, "same": same, "set": os.path.basename(older), "shift": far and far[3],
+                       "clocks": clocks(plat, task, read, metric) if leads is not None else None,
                        "unlike_states": _states(plat, task, read, metric), "doubt": board.doubt(plat, task, *sides, metric),
                        "step": step, "ahead_by_numbers": ahead if step == "by the numbers" else None, "one_sitting": sitting,
                        "notes": board.order_notes(plat, task, *sides, metric) + pair_notes(task, *read, metric, leads),

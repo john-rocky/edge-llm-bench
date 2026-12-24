@@ -67,6 +67,52 @@ def on_cpu(record):
     return CPU.search(plain_arm(record.get("runtime"))) is not None
 
 
+def clock_words(platform, task, arm, name, metric, row):
+    """The clock behind an ordered number, including any change from the recorded interval.
+    row is the result of arm_row for the runs used. See measurement.md, TTFT, Prefill and Decode."""
+    native = task.startswith("native-benchmark-")
+    apple = platform in ("mac", "ios")
+    llama, lite = arm.startswith("llama.cpp"), arm.startswith("litert-lm")
+    bench = llama and native and not apple
+    owner = "llama-bench" if bench else "llama-server" if llama and not apple else name
+    if llama and not apple and not native and not any("server" in s or "-pass" in s for s in row["stamps"]):
+        owner = "llama-cli" if platform != "linux" and not row.get("request_timed") else "llama-server"
+    if arm.startswith("mlx-lm"):
+        owner = "MLX Python"
+    elif arm.startswith("mlx-swift"):
+        owner = "MLX Swift"
+
+    def window(start, stop, change="", instrument=owner):
+        return {"owner": instrument, "start": start, "stop": stop, **({"conversion": change} if change else {})}
+
+    prompt, first = "start of the prompt pass", "first output token"
+    if metric == "ttft_ms":
+        if not native and apple and row["ttft_clock"] != "prompt pass and first pick":
+            return window("generation call", "first streamed text", instrument="test app" if "-protocol-r" in " ".join(row["stamps"]) else owner)
+        if lite:
+            step = "estimated first step" if row["ttft_ends"] else "first step of this pass"
+            return window("opening the conversation" if platform == "android" else prompt, first,
+                          f"prompt time plus the {step}")
+        if platform == "android" and arm.startswith(("onnxruntime-genai", "executorch")):
+            return window("opening the conversation", first, "includes the recorded time before the runner started its clock")
+        return window(prompt, first, "server prompt_ms excludes delivery to the client" if owner == "llama-server" else "")
+    if metric == "prefill_tps":
+        if lite:
+            return window(prompt, "before the last prompt token", "add the first reply step up to the first output token")
+        scores = bench or arm.startswith("onnxruntime-genai") or (arm.startswith("executorch") and "gemma-4" in row["model_id"].lower())
+        return window(prompt, "scores ready before the first pick" if scores else first)
+    if bench:
+        return window("start of the timed decode repetition", "last forced step")
+    if lite:
+        if row["reply_converted"] and row["wall_reply"]:
+            return window("first streamed text", "last streamed text", "count the steps between texts", "test app")
+        return window("before the first output token", "last output token",
+                      "remove the first step from the reply" if row["reply_converted"] else "rate includes the first step")
+    if llama and apple and row["wall_reply"] and not row["reply_converted"] and row["has_reply_rate"]:
+        return window("before the first output token", "last output token")
+    return window(first, "last output token", "count the steps after the first token" if row["reply_converted"] else "")
+
+
 def file_name(record):
     """The model file inside its repository, None for a folder (MLX) and for a record that names none."""
     model = record.get("model") or {}

@@ -1428,6 +1428,17 @@ def _second_pass_effect(plat, one, metric):
     return {_one_model(k): v for k, v in SECOND_PASS_ALONE.items()}.get(_one_model(logical_model(a["model_id"]).split(" (")[0]), max(SECOND_PASS_ALONE.values()))
 
 
+def clock_ends(a, metric, shown, earlier=False):
+    """The slow and fast ends of the clock alone, before allowances for other conditions.
+    An earlier state can take the prompt up to the rate the engine reported."""
+    if metric == "prefill_tps":
+        low, high, engines = a["prompt_ends"]
+        return low, engines if earlier else high
+    if metric == "ttft_ms" and a["ttft_ends"]:
+        return a["ttft_ends"]
+    return shown, shown
+
+
 def _ends(plat, task, one, metric, beside=None, sized=False):
     """One number as ((value, [lowest, highest, count] of its runs), the same at its worst, the same at its best), where
     worst and best are how far an open question (with_questions), the state of the number it stands `beside`
@@ -1443,13 +1454,8 @@ def _ends(plat, task, one, metric, beside=None, sized=False):
     def at(times, end):
         by, (middle, span) = times if metric.endswith("_tps") else 1 / times if times else math.inf, end
         return middle * by, span and [span[0] * by, span[1] * by, span[2]]
-    low = high = shown = value, runs
-    if metric == "prefill_tps":
-        low, high, engines = a["prompt_ends"]
-        if most > 1:    # by the engine's own clock, which no pass beats
-            high = engines
-    elif metric == "ttft_ms" and a["ttft_ends"]:
-        low, high = a["ttft_ends"]
+    shown = value, runs
+    low, high = clock_ends(a, metric, shown, most > 1)
     if early := _hidden_tag_ms(plat, task, one, beside, metric):
         middle, span = high
         high = middle - early, span and [span[0] - early, span[1] - early, span[2]]
@@ -3150,6 +3156,20 @@ def _by_launch(launched, metric, value):
     return [v for v in out if v]
 
 
+def _reply_bounds(launched):
+    """The summary's converted reply interval, separately from the point rate an order reads.
+    As for the rate itself, take the median within launches first. A missing upper bound stays open."""
+    def bound(r):
+        if r.get("reply_least_tps"):
+            return fnum(r["reply_least_tps"]), fnum(r.get("reply_most_tps"))
+        return (fnum(r.get("reply_tps")) or fnum(r["decode_tps"]),) * 2
+
+    runs = _by_launch(launched, "decode_tps", bound)
+    if not runs or any(None in ends for launch in runs for ends in launch):
+        return None
+    return tuple(prompt_clock.middle([[ends[i] for ends in launch] for launch in runs])[0] for i in (0, 1))
+
+
 def _lengths(sess):
     """The runs of a session by the context length that was asked for: each length has a number of its own, and none of them lends its passes to another."""
     out = {}
@@ -4039,6 +4059,10 @@ def arm_row(rows, include_cpu_capped=False, later=False, first=False):
            for key in ("prompt_tokens", "gen_tokens")},
         "gen_tokens_most": max((v for r in p_runs if (v := fnum(r.get("gen_tokens")))), default=None),
         "reply_counted": reply_counted(p_runs),
+        "ttft_clock": clock,
+        "reply_converted": any(r.get(prompt_clock.ENGINE_REPLY) for r in p_runs),
+        "has_reply_rate": any(r.get("reply_tps") for r in p_runs),
+        "reply_bounds": _reply_bounds(p_launched),
         "first_token_clock": " and ".join(sorted({
             "the test app" if "-protocol-r" in (r.get("harness_stamp") or "") else
             re.match(r"litert-lm|onnxruntime-genai|[^-]+", r["runtime"])[0] + "'s own program" for r in p_runs})),

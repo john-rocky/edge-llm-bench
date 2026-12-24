@@ -137,6 +137,23 @@ class New(Folders):
             self.assertEqual(rc.on_the_hub(record()), ("b" * 64, "commit"))
         ask.assert_called_once_with("org/model", "model.litertlm", COMMIT)
 
+    def test_clock_windows(self):
+        row = dict(stamps=["2026-10-windows-cli-v1+five-pass"], ttft_clock="", ttft_ends=None,
+                   wall_reply=None, reply_converted=False, has_reply_rate=True)
+        for platform in ("windows", "android"):
+            native = "native-benchmark-1024x256"
+            clock = rc.clock_words(platform, native, "llama.cpp-gpu", "llama.cpp", "prefill_tps", row)
+            self.assertEqual((clock["owner"], clock["stop"]), ("llama-bench", "scores ready before the first pick"))
+            server = rc.clock_words(platform, "short-chat", "llama.cpp", "llama.cpp", "ttft_ms", row)
+            self.assertIn("prompt_ms", server["conversion"])
+            self.assertEqual(server["owner"], "llama-server")
+            reply = rc.clock_words(platform, native, "litert-lm-gpu", "LiteRT-LM", "decode_tps", row)
+            self.assertIn("includes the first step", reply["conversion"])
+        for converted, start in ((True, "first streamed text"), (False, "before the first output token")):
+            reply = rc.clock_words("ios", "short-chat", "litert-lm", "LiteRT-LM", "decode_tps",
+                                   dict(row, wall_reply=20, reply_converted=converted))
+            self.assertEqual(reply["start"], start)
+
     def test_the_threads_are_those_of_the_program(self):
         """The two rules of record_conditions.threads, held to the lines of the program they repeat."""
         runtimes = ROOT / "ios/BenchmarkApp/Sources/Runtimes"

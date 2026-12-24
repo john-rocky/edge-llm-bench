@@ -43,12 +43,18 @@ class Orders(unittest.TestCase):
         """The rows stand on two sets; both ran on the older day. `times` is of that day, and a page reads only sets that it may show."""
         both, MLX = "results/raw/2026-12-20-dashboard-fixture-mac", ("mlx-swift", FOUR)
         rows = [dict(r, harness_stamp="cli+litert-cap-engine") for r in runs(both, (LITERT, 100), (MLX, 150)) + runs(NEW, (LITERT, 104))]
+        for r in rows:
+            if r["runtime"] == "litert-lm" and r["campaign"] == both:
+                r.update(reply_tps=r["decode_tps"], reply_least_tps="100", reply_most_tps="103")
         with mock.patch.object(board, "_sittings_differ", lambda: {}):
             got = self.lines(rows)[0]["decode_tps"]
+            self.assertEqual(got["clocks"]["reply_span_pct"], 3)
+            clocks = got["clocks"]
             self.assertEqual((got["leads"], got["times"], got["set"], [r["campaign"] for r in got["rows"]]),
                              (1, 1.5, os.path.basename(both), [os.path.basename(x) for x in (NEW, both)]))
             page = [cell(NEW, LITERT, 104.02), cell(both, MLX, 150.02)]
             got = self.lines(rows, page)[0]["decode_tps"]
+            self.assertEqual(got["clocks"], clocks)
             self.assertEqual((got["leads"], got["set"]), (1, os.path.basename(both)))
             # a trial's folder is no set of the page, but it is where one of its rows stands
             trial = [dict(r, campaign=OLD) if r["campaign"] == both else r for r in rows]
@@ -103,6 +109,9 @@ class Orders(unittest.TestCase):
         with mock.patch.object(board, "_reply_starts", return_value={"answer"}):
             plain, accepted = self.lines(rows)[0], self.lines(near)[0]
             self.assertEqual(accepted["ttft_ms"]["leads"], 1)
+            clocks = accepted["ttft_ms"]["clocks"]
+            self.assertEqual(clocks["span_pct"], 0)
+            self.assertEqual([x["stop"] for x in clocks["sides"]], ["first streamed text"] * 2)
             self.assertIn("LiteRT-LM read 21 prompt tokens and MLX read 23", accepted["ttft_ms"]["notes"])
         # who read more and is ahead had more to do and stays ahead, and the note has both counts
         self.assertEqual(plain["ttft_ms"]["leads"], 1)
@@ -114,6 +123,30 @@ class Orders(unittest.TestCase):
                 for metric, line in self.lines(near)[0].items():
                     self.assertEqual(line["leads"], accepted[metric]["leads"])
                     self.assertIn(f"{board.runtime_name(arm)} (this runtime's reply begins with its reasoning)", line["notes"])
+
+    def test_ordered_clocks(self):
+        rows = [dict(r, task="native-benchmark-1024x256", harness_stamp="2026-07-30-protocol-r4+litert-one-engine",
+                     ttft_ms="200" if lite else "100", ttft_how="estimate" if lite else "timed",
+                     ttft_least_ms="180" if lite else "", ttft_most_ms="216" if lite else "",
+                     reply_tps=r["decode_tps"], reply_least_tps="90" if lite else "", reply_most_tps="99" if lite else "")
+                for r in runs(NEW, (LITERT, 95), (("mlx-swift", FOUR), 200)) for lite in [r["runtime"] == "litert-lm"]]
+
+        def speed(r):
+            return board.prompt_clock.Speed(80, 90, 100, 120) if r["runtime"] == "litert-lm" else board.prompt_clock.Speed(200, 200, 220, 220)
+
+        with mock.patch.object(board, "prompt_speed", speed):
+            lines = self.lines(rows)[0]
+        # Both intervals matter. No part of the unadjusted rate of 120 enters the result.
+        self.assertEqual(lines["prefill_tps"]["clocks"]["span_pct"], 37.5)
+        first = lines["ttft_ms"]["clocks"]
+        self.assertEqual(first["span_pct"], 20)
+        self.assertIn("estimated", first["sides"][0]["conversion"])
+        reply = lines["decode_tps"]["clocks"]
+        self.assertEqual([x["owner"] for x in reply["sides"]], ["LiteRT-LM", "MLX Swift"])
+        self.assertEqual((reply["span_pct"], reply["reply_span_pct"]), (0, 10))
+        self.assertIsNone(self.pair(NEW, (LITERT, 100), (LLAMA, 100))["clocks"])
+        open_rows = [dict(r, reply_most_tps="") for r in rows]
+        self.assertIsNone(self.lines(open_rows)[0]["decode_tps"]["clocks"]["reply_span_pct"])
 
     def test_direction_and_kind(self):
         for mine, its, leads in ((20, 40, 1), (40, 20, 0)):
@@ -198,6 +231,7 @@ class Orders(unittest.TestCase):
                 found, same = self.lines(*given, flags=["--one-runtime"])
             self.assertEqual((usual, said), ({}, same))
             line = found["decode_tps"]
+            self.assertEqual(line["clocks"] is not None, leads is not None)
             self.assertEqual((line["leads"], [r["arm"] for r in line["rows"]], round(line["rows"][1]["value"])), (leads, ["llama.cpp"] * 2, 60))
             self.assertEqual(said.splitlines()[-1], f"0 pairs of two runtimes, 0 with an order, 0 that count; {len(found)} pairs of two files of one runtime, "
                                                     f"{sum(x['leads'] is not None for x in found.values())} with an order, 0 that count")
