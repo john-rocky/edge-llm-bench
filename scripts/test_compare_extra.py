@@ -881,6 +881,16 @@ sys.exit("--runtime" in sys.argv and "core-ai" in sys.argv and "--runs" in sys.a
         self.assertIn("core-ai: Core AI v1.0.0 on the GPU. It runs the text task only. Its first load compiles the model for "
                       "this Mac and is in no number.", output)
 
+    def test_executorch_note_names_the_processes_that_ran(self):
+        for stamp, words in ((executorch_mac.STAMP, "Each start uses four processes, one per run. In runs 2 to 4, each process "
+                                                   "writes an extra answer before timing the next one."),
+                             (executorch_mac.PASSES_STAMP, "The four runs of a start share one process.")):
+            record = {"metrics": {"harnessStamp": stamp}, "engineVersion": "v1.5.1"}
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                compare_extra.print_notes("mac", [({"runtime": "executorch-mlx"}, record)])
+            self.assertIn("ExecuTorch v1.5.1 on the GPU (MLX delegate)", out.getvalue())
+            self.assertTrue(out.getvalue().strip().endswith(words))
+
     def test_executorch_uses_the_median_of_the_three_starts(self):
         rc, directory, error = self.capture()
         self.assertEqual(rc, 0, error)
@@ -1055,7 +1065,8 @@ sys.exit("--runtime" in sys.argv and "core-ai" in sys.argv and "--runs" in sys.a
         self.assertIn(f"  ExecuTorch v1.5.1, on the CPU: {STEM}.pte from mlboydaisuke/Qwen3-toy-ExecuTorch-w8, ", start)
         self.assertIn("  Core AI v1.0.0: bundle from mlboydaisuke/Qwen3-toy-CoreAI-w8, ", start)
         self.assertNotIn("ExecuTorch is left out", start)
-        self.assertIn("Core AI loads its model once before its measurement. macOS compiles a model at its first load, which can "
+        self.assertIn("Each file starts 3 times per task, in turns.\nEach start has 4 runs. Only runs 2 to 4 count toward the speed.", start)
+        self.assertIn("Core AI loads its model once before its first measurement. macOS compiles a model at its first load, which can "
                       "take minutes. That time does not count.\n", start)
         self.assertRegex(start, r"this takes about \d+ minutes, without that first load\. Allow up to \d+ minutes on a slower Mac\.\n")
         self.assertRegex(end, r"4 of 19  ExecuTorch reads a long text and writes an answer\n"

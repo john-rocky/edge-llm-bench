@@ -371,11 +371,17 @@ def print_notes(platform, records):
             threads = (record.get("conditions") or {}).get("cpuThreads")
             threads = f"{threads} threads" if threads else "its runner chooses the number of threads"
             where = {"executorch-xnnpack": f"on the CPU (XNNPACK, {threads})", "executorch-mlx": "on the GPU (MLX delegate)"}
+            runs = ""
+            if platform == "mac":
+                stamp = (record.get("metrics") or {}).get("harnessStamp") or record.get("harnessStamp") or ""
+                if stamp.endswith("+passes"):
+                    runs = " The four runs of a start share one process."
+                else:
+                    runs = (" Each start uses four processes, one per run. In runs 2 to 4, each process writes an extra answer "
+                            "before timing the next one.")
             print(f"{arm}: ExecuTorch {version} {where.get(arm, '')}".rstrip()
                   + ("; the other runtimes use the GPU" if platform == "mac" and on_cpu(arm) else "") + ". "
-                  "It runs the text task only. Its prefill time includes turning the text into tokens."
-                  + (" Each run is a new process that writes the answer once before the counted time." if platform == "mac"
-                     else ""))
+                  "It runs the text task only. Its prefill time includes turning the text into tokens." + runs)
         elif arm.startswith("core-ai"):
             print(f"{arm}: Core AI {version} on the GPU. It runs the text task only."
                   + (" Its first load compiles the model for this Mac and is in no number." if platform == "mac" else ""))

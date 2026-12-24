@@ -93,7 +93,7 @@ Qwen/Qwen3-0.6B with 4-bit weights, on this Mac: Apple M4 Max, 128 GB, macOS 27.
 
 19 measurements, with a pause of 30 seconds before each new one so that the Mac cools down.
 Each file starts 3 times per task, in turns.
-Each file runs 4 times per measurement. The first run is a warm-up and does not count.
+Each start has 4 runs. Only runs 2 to 4 count toward the speed.
 On a quiet Mac with an M4 Max this takes about 12 minutes. Allow up to 89 minutes on a slower Mac.
 Close heavy programs first: other work on the CPU, the GPU or in memory changes the numbers.
 Everything the programs print is in results/raw/<date>-compare-<model>-<set>-<id>-mac/compare.log
@@ -150,9 +150,11 @@ ExecuTorch and Core AI need more than their file:
   beside the `.pte`. How the files behind the stored ExecuTorch numbers were made is in
   [scripts/executorch/recipes](../scripts/executorch/recipes), one text for each file, and
   [executorch-arm-v1.md](executorch-arm-v1.md#recipes) says how to make one again. The prompt is written with the Python package `transformers`; `ET_PYTHON` can name a Python that has it.
+  With `llama_main`, each turn starts four processes, one per run. In runs 2 to 4 each process writes an extra answer
+  before timing the next one. A build that uses `et_llama_passes` runs all four in one process.
 - Core AI runs in the benchmark program, which knows a fixed set of models. A model it does not know is left out.
 - macOS compiles a Core AI model at its first load, which can take minutes. The command loads the model once before its
-  measurement. The longest time it announces has room for that, and no speed includes it.
+  first measurement. The longest time it announces has room for that, and no speed includes it.
 - macOS keeps the compiled copy, which is about as large as the model, in
   `~/Library/Caches/coreai-cache/<macOS build>/yardstick/`. The run removes the copy it made. A copy that was there before
   stays, and then the first load is short.
@@ -503,7 +505,7 @@ LiteRT-LM / mlx-swift (litert-community/Qwen3-0.6B/Qwen3-0.6B_dynamic_wi4b32_afp
 | Regime (phone) | `warm`: the engine had already run once in that process. `cold`: each run is a new process |
 | CPU-capped runs (phone) | Runs during which the phone lowered its CPU clock |
 
-On a Mac and an iPhone, each start runs the task four times. The first run warms up the engine.
+On a Mac and an iPhone, each start runs the task four times. The first run never counts toward the speed.
 The median of runs 2 to 4 gives one speed per start. The table shows the median of those speeds.
 The report checks the actual start times before it names a faster engine. A missing or busy start leaves the
 comparison without an order. The report identifies the start and exits with code 2. Run the comparison again

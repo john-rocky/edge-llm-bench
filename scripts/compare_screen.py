@@ -379,10 +379,10 @@ class Screen:
                                                      "cools down." if between else "."))
         starts = max(row.start or 1 for row in self.rows)
         self.say(f"Each file starts {starts} times per task, in turns." if starts > 1 else "Each file starts once per task.")
-        self.say(f"Each file runs {runs} times per measurement. The first run is a warm-up and does not count.")
+        self.say(f"Each start has {runs} runs. Only runs 2 to {runs} count toward the speed.")
         first = next((NAMES[row.runtime] for row in self.rows if row.first_load), None)
         if first:
-            self.say(f"{first} loads its model once before its measurement. macOS compiles a model at its first load, which "
+            self.say(f"{first} loads its model once before its first measurement. macOS compiles a model at its first load, which "
                      "can take minutes. That time does not count.")
         self.say(f"On a quiet Mac with an M4 Max this takes about {minutes(self.usual())}"
                  + (", without that first load" if first else "") + f". Allow up to {minutes(limit)} on a slower Mac.")
