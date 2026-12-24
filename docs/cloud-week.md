@@ -80,7 +80,7 @@ In a public repository GitHub switches a schedule off after 60 days without acti
 **Without GitHub,** let any scheduler start the command once a day. As a line of a crontab:
 
 ```
-17 3 * * * cd <your clone> && PATH=<folder of gcloud>:$PATH BENCH_CLOUD_PROJECT=<Cloud project> BENCH_CLOUD_BUCKET=<bucket> ./bench cloud-week >> cloud-week.log 2>&1
+17 3 * * * cd <your clone> && PATH=<folder of gcloud>:$PATH BENCH_CLOUD_PROJECT=<Cloud project> BENCH_CLOUD_BUCKET=<bucket> EDGE_LLM_BENCH_SCHEDULED=1 ./bench cloud-week >> cloud-week.log 2>&1
 ```
 
 Set [`tell`](#settings) there too: nobody reads that log, and without `tell` a number that got slower stands only in its last line and on the page.
@@ -211,6 +211,21 @@ On GitHub the log hides the name of your bucket. Open `https://storage.cloud.goo
 | 2 | a setting, the sign-in, the bucket or a right is wrong, or the results folder lies on a disk that is not connected; nothing was billed |
 | 3 | the limit cut the list |
 | 4 | no number at all; it is tried again after six hours, twice at most |
+
+## One line per run
+
+Each run that is over adds one line to `cloud-week-results/runs.tsv`, and to the bucket, as `state/<run>/line.tsv`. It shows
+whether the week runs without you. Its columns, with tabs, are these:
+
+| column | what it says |
+|---|---|
+| `day` | the day the run ended, in UTC |
+| `machine` | `cloud phone`, `Mac` (a Mac of your own), or both with a comma |
+| `started_by` | `schedule`: a timer made every start of the run. `person`: somebody started it, went on with it (also with "Re-run jobs" on GitHub) or stopped it |
+| `ended` | `complete`, or `stopped: ` and one of `a part is missing`, `the limit cut the list`, `no number`, `by hand` |
+| `rows` | how many rows of the lists got a number |
+
+The line holds no name, speed or price. In the public table of the runs, two runs that end on one day with the same line show as one.
 
 ## Known on this version
 

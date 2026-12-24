@@ -35,6 +35,7 @@ import cloud
 import files
 import release
 import run_ddp
+import run_lines
 import session
 import settings
 from store import Folder, write_doc  # noqa: E402
@@ -75,6 +76,9 @@ class WeekTest(unittest.TestCase):
     def setUp(self):
         environment = mock.patch.dict("os.environ")
         environment.start().pop("CI", None)     # these tests may run on a CI runner themselves; a test about one sets CI
+        os.environ.pop("GITHUB_EVENT_NAME", None)
+        os.environ.pop("GITHUB_RUN_ATTEMPT", None)
+        os.environ.pop(week.SCHEDULED, None)    # so every start here is a person's
         self.addCleanup(environment.stop)
         folder = tempfile.TemporaryDirectory(prefix="cloud-week-")
         self.addCleanup(folder.cleanup)
@@ -179,6 +183,41 @@ class WeekTest(unittest.TestCase):
         while not what():
             self.assertLess(time.time(), end, "waited too long")
             time.sleep(0.05)
+
+    # ------------------------------------------------------------ the line of a run
+    def the_lines(self):
+        """The lines of runs.tsv without the day, which is checked against the run's end; the bucket has the same lines."""
+        here = self.lines("cloud-week-results/runs.tsv")
+        there = {key.split("/state/")[1].split("/")[0]: data.decode() for key, data in self.fake.objects.items() if key.endswith("/line.tsv")}
+        self.assertEqual(here[0], week.RUN_HEAD)
+        self.assertEqual([f"{ln}\n" for ln in here[1:]], [there[run] for run in sorted(there)])
+        for run, ln in zip(sorted(there), here[1:]):
+            self.assertEqual(ln.split("\t")[0], time.strftime("%Y-%m-%d", time.gmtime(self.state("end.json")[f"{run}/end.json"]["ended"])))
+            self.assertIsNotNone(run_lines.key_of(ln), "the form that goes out: scripts/run_lines.py")
+        return [ln.split("\t")[1:] for ln in here[1:]]
+
+    def test_a_run_that_is_over_leaves_one_line(self):
+        self.week()
+        self.assertEqual(self.the_lines(), [["cloud phone", "person", "complete", "6"]])
+        self.week()     # nothing due: no line
+        self.assertEqual(len(self.the_lines()), 1)
+        self.fake.ahead += 7 * DAY
+        with mock.patch.dict("os.environ", {week.SCHEDULED: "1"}):
+            self.week()
+        self.assertEqual(self.the_lines()[1], ["cloud phone", "schedule", "complete", "6"])
+        self.fake.ahead += 7 * DAY
+        with mock.patch.dict("os.environ", {"GITHUB_EVENT_NAME": "schedule"}):
+            self.week()
+        self.assertEqual(self.the_lines()[2][1], "schedule")
+        self.fake.ahead += 7 * DAY
+        with mock.patch.dict("os.environ", {"GITHUB_EVENT_NAME": "workflow_dispatch"}):
+            self.week()
+        self.assertEqual(self.the_lines()[3][1], "person")
+        self.fake.ahead += 7 * DAY
+        with mock.patch.dict("os.environ", {"GITHUB_EVENT_NAME": "schedule", "GITHUB_RUN_ATTEMPT": "2"}):   # "Re-run jobs": a person
+            self.week()
+        self.assertEqual(self.the_lines()[4][1], "person")
+        self.no_names()
 
     # ------------------------------------------------------------ the week
     def test_a_week_then_nothing_then_the_next_week(self):
@@ -955,6 +994,7 @@ class WeekTest(unittest.TestCase):
         text = process.communicate(timeout=60)[0]
         self.assertEqual(process.returncode, 4, text)
         self.assertIn("stopped with --stop", text)
+        self.assertEqual(self.the_lines()[-1][1:3], ["person", "stopped: by hand"])
         self.assertEqual(len(self.fake.paid), 4, "a stopped job is not sent again")
 
     def test_stop_after_a_start_that_was_killed(self):

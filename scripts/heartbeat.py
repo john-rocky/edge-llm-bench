@@ -4,7 +4,7 @@
   python3 scripts/heartbeat.py --show     what it would say now, and how the last sends ended; sends nothing
   python3 scripts/heartbeat.py --send     send it (scripts/night_report.py starts this when it ends)
 
-The file is heartbeat.json, alone on a branch of its own (docs/morning-check-v1.md, "Seen from outside"): when the morning check
+The file is heartbeat.json, on a branch of its own (docs/morning-check-v1.md, "Seen from outside"): when the morning check
 last ran to its end, how its call to a person stands (Y, N, W or -), when a firing of the night last began. Times only move
 forward: after a check that broke, the old time goes out again.
 
@@ -13,6 +13,9 @@ index or branch, never touches main and takes no lock. While a timing run uses t
 three hours; after that it sends all the same, which takes some seconds, and says so with the time. It has always ended soon
 after. Refused, away or broken, it leaves a line in logs/dashboard-job/heartbeat.log. It loads nothing of the weekly job, so it
 still speaks when that does not load.
+
+After it, in a commit and a push of their own, go the new lines of the two files beside it (scripts/run_lines.py: one line per
+night and kind of machine). Whatever happens to them, the heartbeat is out already.
 
 Off without the key heartbeat_branch (the branch's name) in ops/local-paths.json, and while the checkout pushes nothing
 (switch push_bench). The key stands in the one checkout whose timer makes the morning check. It never makes the branch and
@@ -41,12 +44,14 @@ CHECK, CALL, NIGHT = "check_ended", "call_sent", "night_started"
 NEVER = "-"                     # a time that never was; for the call: nothing to send
 CALLS = ("Y", "N", "W", NEVER)
 TIME = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d")
-SUBJECT = "Heartbeat"
+SUBJECT, SUBJECT_LINES = "Heartbeat", "Runs"
+LINES = ("runs-nights.tsv", "runs-cloud-week.tsv")      # run_lines.FILES
 CLOCK = datetime.timedelta(minutes=5)       # a time further ahead than this comes from a wrong clock
 TIMING_S = 3 * 3600             # the longest look for a moment without a timing run
 POLL_S = 1.0                    # between two looks at the timing run's file
 AWAY_TRIES, AWAY_S = 3, 300     # the remote does not answer: this often, this far apart
 LIMIT_S = TIMING_S + 25 * 60    # the process ends by then, whatever it is doing
+LINES_S = 600                   # the lines of the nights are made in this time, or the next morning
 
 
 class Away(Exception):
@@ -153,18 +158,25 @@ def tip_of(ref):
     return next((ln.split("\t")[0] for ln in out.splitlines() if ln.endswith("\t" + ref)), None)
 
 
-def commit_on(tip, text):
-    """A commit on `tip` whose tree is the one file -> (sha, None) or (None, why). No index, no file of the checkout."""
-    rc, out = git("hash-object", "-w", "--stdin", stdin=text)
+def commit_on(tip, files, subject):
+    """A commit on `tip` with these files ({name: text}) in place of its own of that name -> (sha, None) or (None, why). No index,
+    no file of the checkout."""
+    rc, out = git("ls-tree", tip)
+    tree = {ln.split("\t")[1]: ln for ln in out.splitlines()} if rc == 0 else {}
+    for name, text in files.items():
+        if rc == 0:
+            rc, out = git("hash-object", "-w", "--stdin", stdin=text)
+            tree[name] = f"100644 blob {out.strip()}\t{name}"
     if rc == 0:
-        rc, out = git("mktree", stdin=f"100644 blob {out.strip()}\t{FILE}\n")
+        rc, out = git("mktree", stdin="".join(f"{ln}\n" for ln in tree.values()))
     if rc == 0:
-        rc, out = git("commit-tree", out.strip(), "-p", tip, "-m", SUBJECT)
+        rc, out = git("commit-tree", out.strip(), "-p", tip, "-m", subject)
     return (out.strip(), None) if rc == 0 else (None, one_line(out))
 
 
-def send(branch):
-    """Bring the branch's file up to what this computer knows -> what came of it, in words. Away when origin is silent."""
+def bring(branch, change, subject):
+    """Put on the branch what `change` makes of its files: change(read) -> ({name: text}, words), read(name) = the text there or "".
+    -> what came of it, in words. Away when origin is silent."""
     ref = f"refs/heads/{branch}"
     said = ""
     for _ in range(4):          # again only when another send was faster: what it brought is read, and this one goes on top
@@ -176,22 +188,59 @@ def send(branch):
             if rc:
                 raise Away(one_line(out))
         rc, names = git("ls-tree", "-r", "--name-only", tip)
-        if rc or names.split("\n") != [FILE, ""]:
+        names = names.split("\n")[:-1]
+        if rc or FILE not in names or set(names) - {FILE, *LINES}:
             return f"not sent: the branch {branch} holds more than {FILE}, or something else"
-        there = values_of(git("show", f"{tip}:{FILE}")[1])
-        values = newest(on_disk(), there, datetime.datetime.now().astimezone())
-        if values == {k: there.get(k) for k in values}:
+
+        def there(name):
+            rc, text = git("show", f"{tip}:{name}") if name in names else (0, "")
+            if rc:
+                raise ValueError(f"{name} of the branch cannot be read")
+            return text
+        files, words = change(there)
+        if not files:
             return "nothing new"
-        new, why = commit_on(tip, text_of(values))
+        new, why = commit_on(tip, files, subject)
         if not new:
             return f"not sent: no commit ({why})"
         rc, out = git("push", "-q", "origin", f"{new}:{ref}", timeout=300)
         if rc == 0:
-            return "sent: " + " ".join(f"{k} {v}" for k, v in values.items())
+            return f"sent: {words}"
         said = one_line(out)
         if tip_of(ref) == tip:
             break
     return f"not sent: the push was refused: {said}"
+
+
+def send(branch):
+    """Bring the branch's file up to what this computer knows -> what came of it, in words. Away when origin is silent."""
+    def change(there):
+        old = values_of(there(FILE))
+        values = newest(on_disk(), old, datetime.datetime.now().astimezone())
+        same = values == {k: old.get(k) for k in values}
+        return {} if same else {FILE: text_of(values)}, " ".join(f"{k} {v}" for k, v in values.items())
+    return bring(branch, change, SUBJECT)
+
+
+def send_lines(branch):
+    """Make the lines of the nights that are over and bring them out, with those of the week on rented phones -> what came of it, in
+    words. A line on the branch is never changed, and one of another form is left here."""
+    import run_lines        # here: whatever is wrong with it, the heartbeat is out
+    p = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "run_lines.py"), "--write"], cwd=ROOT, text=True,
+                       capture_output=True, timeout=LINES_S, errors="replace")
+    odd = [one_line(p.stderr) or f"run_lines.py exit {p.returncode}"] if p.returncode else []
+
+    def change(there):
+        files, words = {}, []
+        for name in LINES:
+            text, new, strange = run_lines.added(there(name), read(LOGS, name), name == run_lines.CLOUD_WEEK)
+            if new:
+                files[name] = text
+                words.append(f"{new} in {name}")
+            if strange and f"{name}: {strange} of another form" not in odd:
+                odd.append(f"{name}: {strange} of another form")
+        return files, ", ".join(words)
+    return "; ".join([f"lines: {bring(branch, change, SUBJECT_LINES)}", *odd])
 
 
 def why_off():
@@ -217,6 +266,22 @@ def timing_run():
         except OSError:
             pass                # it lives, another user's
     return bool(line)
+
+
+def run_after(end):
+    """The lines, when the heartbeat is out: they never go beside a timing run and can wait for the next morning -> what came of it,
+    in words ("" for nothing new, and without a first day in ops/local-paths.json)."""
+    if not read_json("ops", "local-paths.json").get("run_lines_from"):
+        return ""
+    while timing_run():
+        if time.monotonic() >= end:
+            return "lines: not sent: no free moment, the next morning brings them"
+        time.sleep(POLL_S)
+    try:
+        words = send_lines(why_off()[0])
+    except Exception as e:  # noqa: BLE001 - whatever it was, the heartbeat is out
+        words = f"lines: not sent: {type(e).__name__}: {one_line(e)}"
+    return "" if words == "lines: nothing new" else words
 
 
 def run():
@@ -264,14 +329,18 @@ def main(argv=None):
         raise Over(f"after {LIMIT_S // 60} minutes")
     signal.signal(signal.SIGALRM, over)
     signal.alarm(LIMIT_S)
+    end = time.monotonic() + TIMING_S
     try:
         words = run()
     except Exception as e:  # noqa: BLE001 - whatever it was, it is a line here and nothing anywhere else
         words = f"not sent: {type(e).__name__}: {one_line(e)}"
-    finally:
-        signal.alarm(0)
     if words:
         keep(words)
+    if words.startswith(("sent", "nothing new")):
+        lines = run_after(end)
+        if lines:
+            keep(lines)
+    signal.alarm(0)
     return 1 if words.startswith("not sent") else 0
 
 

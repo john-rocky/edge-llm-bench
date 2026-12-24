@@ -2315,6 +2315,37 @@ def night_began(schedule, args):
         log(f"the night's start is not noted ({type(e).__name__}: {e})")
 
 
+STARTED_BY = "started-by.tsv"       # in LOG_DIR: who started the firings and the ledger's lines (scripts/run_lines.py reads it)
+BY_ENV = "BENCH_JOB_BY"             # this process's word for it; what it starts inherits it, and so does a module loaded a second time
+BY_TIMER, BY_PERSON = "schedule", "person"
+BEGAN_ENV = "BENCH_JOB_BEGAN"       # when a firing began that started itself anew on origin/main (begin_on_main)
+ON_TIME = datetime.timedelta(minutes=10)        # launchd starts a firing at its time; one that begins later was started again
+NOTED = []                          # the firing this process has noted: its end is noted too
+
+
+def started_by(schedule, args):
+    """"schedule" only where this process can tell: launchd started it under a firing's label at one of the firing's times, or
+    such a firing put it into the timing queue (--from-firing). Everything else is a person."""
+    if args.from_firing:
+        return BY_TIMER
+    began = os.environ.get(BEGAN_ENV)
+    at = (datetime.datetime.strptime(began, "%Y-%m-%d %H:%M:%S") if began else args.started_at).astimezone()
+    due = next_firing(slot_times(schedule, args.only) + (release_mornings(schedule, args.only) if args.only else []),
+                      at - ON_TIME) if args.device == "auto" else None
+    timer = os.environ.get("XPC_SERVICE_NAME", "").startswith(firing_label(args.only))
+    return BY_TIMER if timer and due and due <= at else BY_PERSON
+
+
+def note_start(what, device, at=None):
+    """One line of STARTED_BY: a firing's begin and end, a ledger line. Not written: a line in the log, and nothing else changes."""
+    try:
+        os.makedirs(LOG_DIR, exist_ok=True)
+        with open(os.path.join(LOG_DIR, STARTED_BY), "a") as fh:
+            fh.write(f"{at or time.strftime('%F %T')}\t{what}\t{device}\t{os.environ.get(BY_ENV, BY_PERSON)}\n")
+    except OSError as e:
+        log(f"who started this is not noted ({type(e).__name__}: {e})")
+
+
 # a start this long before a firing time counts for that firing (one by hand); launchd itself starts none early
 EARLY_FIRING = datetime.timedelta(hours=1)
 
@@ -5411,6 +5442,7 @@ def begin_on_main(evening=None):
     if FORWARD_ENV in os.environ:
         return
     entry, why = f".job.lock.entering.{os.getpid()}", ""
+    os.environ[BEGAN_ENV] = time.strftime("%F %T")
     try:
         _try_lock(entry)
         with open(os.path.join(LOG_DIR, ".forward.lock"), "a") as turn:
@@ -5647,6 +5679,7 @@ def ledger(row):
         fh.write("\t".join(str(row.get(k, "")) for k in
                            ("started", "ended", "device", "campaign", "verdict", "reason",
                             "exit", "minutes", "attempt")) + "\n")
+    note_start("line", row.get("device", ""), row.get("started"))
 
 
 def post_args(args, dirs):
@@ -8237,6 +8270,7 @@ def queue_sittings(schedule, report, dry=False, flags=()):
                             without, retakes, limit = "", e["retakes"], limit + again
                 mem = q["mem_gb"] if retakes or only else part.get("mem_gb", q["mem_gb"])
                 body = [sys.executable, os.path.join(ROOT, "bench"), "dashboard-job", key, "--once",
+                        *(["--from-firing"] if os.environ.get(BY_ENV) == BY_TIMER else []),
                         *(["--retake-only"] if only else ["--part", part["tag"]] if part.get("tag") else []),
                         # no retake was counted into this window: one that comes up meanwhile waits for the next
                         *(["--no-retake"] if not only and not retakes and "--no-retake" not in flags else []),
@@ -9965,6 +9999,7 @@ def main():
                     help="preflight and print the plan; take no hold, capture nothing")
     ap.add_argument("--once", action="store_true",
                     help="no busy polling / abort retry — one attempt")
+    ap.add_argument("--from-firing", action="store_true", help=argparse.SUPPRESS)     # queue_sittings alone writes this
     ap.add_argument("--no-retake", action="store_true",
                     help="run no pending retake of the device before its weekly set (--cells implies it)")
     ap.add_argument("--no-beside", action="store_true",
@@ -10057,6 +10092,10 @@ def main():
                     "verdict": VERDICT_NAME[EXIT_CONFIG], "reason": f"schedule unreadable, the job does not start with it: {one_line(e, 300)}",
                     "exit": EXIT_CONFIG, "minutes": 0.0, "attempt": 1})
         return EXIT_CONFIG
+    os.environ[BY_ENV] = started_by(schedule, args)
+    if args.device == "auto" and not (args.dry_run or args.starts or args.evening_send) and os.path.abspath(args.schedule) == SCHEDULE:
+        note_start("firing", args.only or "auto", f"{args.started_at:%F %T}")
+        NOTED.append(args.only or "auto")
     for k, lists in gone.items():
         print(f"WARN {k}: {gone_words(lists)}", file=sys.stderr)
     if args.leftover:
@@ -10359,6 +10398,8 @@ def main():
 if __name__ == "__main__":
     FROM_COMMAND_LINE = True
     EXIT = main()
+    for FIRED in NOTED:
+        note_start("end", FIRED)
     if behind() and LINE_ENV not in os.environ and "--leftover" not in sys.argv:     # whatever kind of firing it was, a machine's too: a stuck checkout is said
         ledger({"started": time.strftime("%F %T"), "ended": time.strftime("%F %T"), "campaign": "", "verdict": NOTHING, "exit": EXIT,
                 "device": sys.argv[sys.argv.index("--only") + 1] if "--only" in sys.argv[:-1] else "auto",

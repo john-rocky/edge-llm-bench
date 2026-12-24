@@ -139,6 +139,13 @@ class Checkout(unittest.TestCase):
             also(slept)
         return patch.object(heartbeat, "time", types.SimpleNamespace(sleep=sleep, monotonic=lambda: sum(slept), strftime=time.strftime)), slept
 
+    def sender_ended(self):
+        """Waits for the line of the sender that a check has started: its last act, nothing is written into this folder any more when it is taken away."""
+        log, end = self.logs / "heartbeat.log", time.monotonic() + 60
+        while not (log.exists() and "\n" in log.read_text()) and time.monotonic() < end:
+            time.sleep(0.1)
+        self.assertIn("\tsent: ", log.read_text())
+
     def main_state(self):
         return [self.git(*a) for a in (("rev-parse", "HEAD"), ("symbolic-ref", "HEAD"), ("status", "--porcelain"), ("ls-files", "-s"),
                                        ("rev-parse", "origin/main"))] + [self.run_git(self.origin, "rev-parse", "main")]
@@ -265,9 +272,7 @@ class WhatItSays(Checkout):
         self.night(ago(hours=3))
         p = subprocess.run([sys.executable, str(scripts / "night_report_guard.py")], cwd=self.top, capture_output=True, text=True, timeout=100)
         self.assertNotEqual(p.returncode, 0)
-        end = time.monotonic() + 60
-        while self.commits() == 1 and time.monotonic() < end:
-            time.sleep(0.1)
+        self.sender_ended()
         self.assertEqual((self.outside()["night_started"], self.outside()["check_ended"]),
                          ((self.logs / job.NIGHT_BEGAN).read_text().strip(), "-"))
 
@@ -347,11 +352,12 @@ class InNobodysWay(Checkout):
         now, beside = ago(seconds=0), []
         real = heartbeat.commit_on
 
-        def slow(tip, text):
+        def slow(tip, files, subject):
             if not beside:
-                beside.append(real(tip, heartbeat.text_of({"check_ended": "-", "call_sent": "-", "night_started": now.isoformat()}))[0])
+                beside.append(real(tip, {heartbeat.FILE: heartbeat.text_of({"check_ended": "-", "call_sent": "-",
+                                                                                  "night_started": now.isoformat()})}, "x")[0])
                 self.git("push", "-q", "origin", f"{beside[0]}:{REF}")
-            return real(tip, text)
+            return real(tip, files, subject)
         self.check_ended(now)
         with patch.object(heartbeat, "commit_on", slow):
             self.assertRegex(heartbeat.send("heartbeat"), "^sent: ")
@@ -361,7 +367,7 @@ class InNobodysWay(Checkout):
     def test_a_file_of_another_form_is_put_right(self):
         tip = self.run_git(self.origin, "rev-parse", REF)
         self.git("fetch", "-q", "origin")
-        bad = heartbeat.commit_on(tip, '{"form": 1}\n')[0]
+        bad = heartbeat.commit_on(tip, {heartbeat.FILE: '{"form": 1}\n'}, "x")[0]
         self.git("push", "-q", "origin", f"{bad}:{REF}")
         self.check_ended(ago(minutes=1))
         self.assertEqual(self.send()[0], 0)
@@ -439,10 +445,7 @@ class InNobodysWay(Checkout):
         self.assertTrue((self.logs / "morning" / "FAILED").exists())
         self.assertEqual(self.commits(), 1)
         self.timing(holds=False)
-        log, end = self.logs / "heartbeat.log", time.monotonic() + 60
-        while not (log.exists() and "\n" in log.read_text()) and time.monotonic() < end:
-            time.sleep(0.1)
-        self.assertIn("\tsent: ", log.read_text())      # its last act: nothing is written into this folder any more when it is taken away
+        self.sender_ended()
         self.assertEqual(self.outside()["night_started"], (self.logs / job.NIGHT_BEGAN).read_text().strip())
 
     def test_a_timing_run_that_died_holds_nothing(self):

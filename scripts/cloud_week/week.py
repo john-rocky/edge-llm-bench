@@ -69,6 +69,8 @@ WAITS, GOES_ON = "waits", "goes-on"  # ... that a computer of your own is not qu
 OF_THAT_TIME = STUCK, WAITS, GOES_ON      # none of these goes out late: by then it may be over
 MODELS, RELEASES = "list of models", "index of releases"        # what a run takes from the newest main
 KINDS = {".csv": "text/csv", ".html": "text/html", ".txt": "text/plain; charset=utf-8", ".json": "application/json"}
+RUN_HEAD = "day\tmachine\tstarted_by\tended\trows"    # runs.tsv, one line for each run that is over (Week.run_line)
+SCHEDULED = "EDGE_LLM_BENCH_SCHEDULED"     # the mark of a start by a timer on a computer (schedule.py)
 
 
 class Cut(BaseException):
@@ -491,6 +493,8 @@ class Week:
         answers.update(self.measure([d for d in new if answers[d] is None]))
         closed = [d for d in new if not answers[d]["open"]]
         folders = [f for d in closed for f in answers[d]["folders"]]
+        for device in closed:       # kept with the device's answer: the run may end at a later start, where these folders are not
+            answers[device]["rows"] = rows_with_number(answers[device]["folders"])
         changed = any(answers[d]["folders"] for d in new) and self.pages(folders)
         for device in closed:       # kept with the device's answer: the run may end at a later start
             names = {os.path.basename(f) for f in answers[device]["folders"]}
@@ -509,6 +513,25 @@ class Week:
                        "beside": still_beside(self.claim.get("newer") or {}, device, self.s["results"], answers[device]["folders"])})
         code, line = self.end(answers)
         return (code or 1, f"{line}; the command of the setting hook failed for {', '.join(self.unhooked)}") if self.unhooked else (code, line)
+
+    def run_line(self, answers, code, stopped):
+        """The line of a run that is over: the day in UTC, the kinds of machine, who started it, how it ended, how many rows have a
+        number. Fixed words and a count: no name, speed or price. runs.tsv of the results folder gets it, and the bucket, from which the
+        morning check takes it (scripts/week_news.py). scripts/run_lines.py has the form."""
+        kinds = {"cloud phone" if settings.in_cloud(d) else "Mac" for d in self.claim["devices"]}
+        try:
+            person = stopped or self.store.size(f"state/{self.run}/by-hand") is not None
+            line = "\t".join([time.strftime("%Y-%m-%d", time.gmtime(self.store.now())),
+                              ", ".join(k for k in ("cloud phone", "Mac") if k in kinds), "person" if person else "schedule",
+                              "stopped: by hand" if stopped else f"stopped: {WORDS[code]}" if code else WORDS[0],
+                              str(sum(a.get("rows", 0) for a in answers.values()))])
+            self.store.create(f"state/{self.run}/line.tsv", f"{line}\n".encode())
+            path = os.path.join(self.s["results"], "runs.tsv")
+            head = "" if os.path.exists(path) else f"{RUN_HEAD}\n"
+            with open(path, "a") as fh:
+                fh.write(f"{head}{line}\n")
+        except (StoreError, OSError) as exc:
+            self.log(f"the line of this run for runs.tsv was not written ({type(exc).__name__}); nothing else of the run changes by that")
 
     def end(self, answers):
         """(exit code, the last line)"""
@@ -533,6 +556,7 @@ class Week:
                                                              "dollars": self.cloud.spent() if self.cloud else 0,
                                                              "moved": {d: a["moved"] for d, a in answers.items() if a.get("moved")},
                                                              "states": {d: a["state"] for d, a in answers.items()}})
+        self.run_line(answers, code, stopped)
         for words in less:
             self.log(words)
         missing = [] if stopped or code not in (1, 4) else [*missing_of(answers), *(words for words, needs in less.items() if needs)]
@@ -685,6 +709,25 @@ def in_words(rows, has):
             words = [w for w in row.split()[1:] if "=" not in w or w.startswith("backend=")]
             out.append(f"{' '.join([words[0], *filter(None, [build]), *words[1:]])} ({dict(rows)[row]})")
     return [*out, *(f"all rows of {', '.join(names)}{build} ({why})" for (build, why), names in whole.items())]
+
+
+def by_schedule():
+    """Did a timer make this start? GitHub says so itself, a schedule of this computer by its mark. Every other start is a person's, also a
+    job of the schedule that somebody ran again: GitHub keeps the event then and counts the attempt."""
+    if event := os.environ.get("GITHUB_EVENT_NAME"):
+        return event == "schedule" and os.environ.get("GITHUB_RUN_ATTEMPT", "1") == "1"
+    return os.environ.get(SCHEDULED) == "1"
+
+
+def rows_with_number(folders):
+    """How many rows of the lists of these sessions have a number."""
+    docs = {}
+    for folder in folders:
+        with contextlib.suppress(OSError, ValueError), open(os.path.join(folder, "SESSION.json")) as fh:
+            doc = json.load(fh)
+            if "rows_without_number" in doc:
+                docs[folder] = doc
+    return sum(with_number(docs).values())
 
 
 def with_number(docs):
@@ -1160,6 +1203,8 @@ def main(argv=None):
         log(f"run {run}: {', '.join(claim['devices'])}")
         ended, this = False, None
         try:
+            if not by_schedule():       # run_line reads it: one start by a person makes the whole run a person's
+                store.create(f"state/{run}/by-hand", b"person\n")
             this = Week(s, log, store, run, claim, lease, runs, index)
             code, line = this.go()
             claim["end"] = read_doc(store, f"state/{run}/end.json")

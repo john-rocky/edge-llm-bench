@@ -394,8 +394,8 @@ that has stood for days turns the look red on one day and then on every seventh,
 
 ## Seen from outside
 
-A computer that is off tells nobody, so one small file is kept where it can be read without it: `heartbeat.json`, alone on
-the branch `heartbeat` of this repository. It holds the number of its form, when the check last ran to its end
+A computer that is off tells nobody, so one small file is kept where it can be read without it: `heartbeat.json`, on the
+branch `heartbeat` of this repository, which holds nothing of main. It holds the number of its form, when the check last ran to its end
 (`check_ended`), how that run's call to a person stands (`call_sent`) and when a firing of the night last began
 (`night_started`; a start by hand in the day is none), each time with its offset. The call is one letter: `Y` it went out,
 `N` it did not, `W` it went out and a finding has stood for days (it shows for one day, and again every week), `-` nothing
@@ -407,6 +407,38 @@ ends by itself. Refused, away or broken, it leaves a line in `logs/dashboard-job
 no check changes for it. It is off until `ops/local-paths.json` of the one checkout whose timer makes the check names the
 branch (`heartbeat_branch`), and while that checkout pushes nothing (`push_bench`); it never makes the branch. `python3
 scripts/heartbeat.py --show` says what the file would hold now and how the last sends ended.
+
+## One line per night
+
+Beside that file lie two small tables, for whoever wants to check that the nights run without a hand:
+[runs-nights.tsv](https://github.com/john-rocky/edge-llm-bench/blob/heartbeat/runs-nights.tsv), the nights of this computer's
+own schedule, and `runs-cloud-week.tsv`, the week on rented phones. A line is a night of one kind of machine. A line of the week
+is one run, with the reasons of [cloud-week.md](cloud-week.md#one-line-per-run); the morning check takes it from the week's bucket
+when it reads the week's news there. So what the table says of a night holds for a run too:
+
+| column | what it says |
+|---|---|
+| `day` | the day it ended, in UTC (a night in Japan ends on the UTC day before) |
+| `machine` | `lab phone` (a phone or an iPhone that lies here), `cloud phone` (a rented one), `Mac`, `Windows PC`, `Linux`; two of them with a comma |
+| `started_by` | `schedule`: a timer started every run of it and nobody helped. `person`: somebody started or helped one, or nothing says who started it |
+| `ended` | `complete`: every list that was started ended by itself, on every machine of that kind (one that was cut and ran again to its end in the same night too), and no run failed before it got to its list. Else `stopped: ` and one of eight reasons |
+| `rows` | how many rows of the lists got a number; one that was measured twice counts once |
+
+The reasons: `not reachable`, `too warm`, `no free hour` (another use of the machine went first, also in the middle of a list),
+`file missing`, `engine did not start`, `time limit`, `did not start` (a timer that came on earlier days did not come; one that has not come once is not named), `cause not known`. A night that
+left lists for a later night, as planned, is `complete`. A machine that had nothing left to measure has no line. A line that
+stands is never changed. A phone that was busy at a later start keeps `complete` when its lists had ended. On the Mac, the
+Windows PC and Linux each run is a list of its own, and the ledger does not name the list of a run that found the machine busy
+or had too little time left to start: such a night says `stopped: no free hour`, also when that list ran later the same night.
+`rows` counts what was measured; the checks before a number is shown may hold some of it back, so
+the page can have fewer.
+
+`scripts/run_lines.py` makes the lines from the ledger, the job's notes of who started what
+(`logs/dashboard-job/started-by.tsv`) and the records; nobody writes one by hand. It cannot see a hand that leaves no trace:
+whoever helps a night while it runs, by freeing a phone for example, types `python3 scripts/run_lines.py --helped "lab phone"`,
+and that night's line says `person`. A day gets its lines on the first morning after it is over in UTC. They go out after the
+heartbeat, in a push of their own, so nothing that stops them holds it back. `--show` prints what would be added. Off until
+`ops/local-paths.json` names the first day (`run_lines_from`).
 
 ## As of another day
 

@@ -321,6 +321,29 @@ class Over(Case):
         self.assertEqual(sorted(os.listdir(os.path.join(copy, "raw"))), sorted(there))
 
 
+    def test_the_lines_of_the_runs_go_into_the_file(self):
+        lines = ["2026-03-01\tcloud phone\tschedule\tcomplete\t24", "2026-03-08\tcloud phone\tperson\tstopped: a part is missing\t20"]
+        for n, line in enumerate(lines):
+            self.files.week(f"000{n + 1}", BEGIN + 7 * n * DAY)
+            self.files.put(f"state/000{n + 1}/line.tsv", f"{line}\n".encode())
+        self.files.week("0003", BEGIN + 14 * DAY)       # a run of an older program left none
+        path = os.path.join(self.top, "logs", "runs-cloud-week.tsv")
+        run = [sys.executable, PROGRAM, "--folder", self.files.path, "--now", f"{datetime.datetime.fromtimestamp(at(15)):%Y-%m-%d %H:%M:%S}",
+               "--json", "--lines", path]
+        for _ in range(2):      # a line that stands is not added again
+            subprocess.run(run, check=True, capture_output=True, timeout=60)
+            with open(path) as fh:
+                self.assertEqual(fh.read().splitlines(), ["day\tmachine\tstarted_by\tended\trows", *lines])
+        self.files.put("state/0003/line.tsv", b"anything else\n")
+        subprocess.run(run, check=True, capture_output=True, timeout=60)
+        with open(path) as fh:
+            self.assertEqual(len(fh.read().splitlines()), 3, "only a line of the form goes in")
+        self.files.put("state/0003/line.tsv", b"2026-03-08\tcloud phone\tschedule\tcomplete\t24\n")    # a second run of that day
+        subprocess.run(run, check=True, capture_output=True, timeout=60)
+        with open(path) as fh:
+            self.assertEqual(fh.read().splitlines()[1:], [*lines, "2026-03-08\tcloud phone\tschedule\tcomplete\t24"])
+
+
 class Begins(Case):
     def test_a_week_that_never_began_is_a_call(self):
         """Two weeks in a row began by the clock: three hours after its time the third one is missed."""
