@@ -89,7 +89,7 @@ def less_of(less):
 
 def row_counts(ran, planned, silent, skipped):
     counts = f"{ran} of {planned} rows have a number"
-    if silent or skipped:
+    if silent:
         counts += f", {silent} sent row{'s' if silent != 1 else ''} gave no number"
     if skipped:
         counts += f", the plan left out {skipped} row{'s' if skipped != 1 else ''}"

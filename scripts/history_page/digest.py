@@ -960,7 +960,7 @@ def missing_words(data, missing, details=True):
     left = sum(m["never"] for m in rows)
     skipped = len(rows) - left - len(sent)
     words = []
-    if sent or left:
+    if sent:
         words.append(f"{plural(len(sent), 'sent row')} gave no number.")
     if details and sent:
         groups = collections.defaultdict(list)

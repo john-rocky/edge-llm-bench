@@ -2730,7 +2730,7 @@ class WhyNotTest(unittest.TestCase):
     """android.why_not on the records of one row alone, without a cloud."""
 
     def test_the_log_counts_rows_the_plan_left_out_apart(self):
-        self.assertEqual(session.row_counts(14, 19, 0, 5), "14 of 19 rows have a number, 0 sent rows gave no number, the plan left out 5 rows")
+        self.assertEqual(session.row_counts(14, 19, 0, 5), "14 of 19 rows have a number, the plan left out 5 rows")
         self.assertEqual(session.row_counts(17, 27, 9, 1), "17 of 27 rows have a number, 9 sent rows gave no number, the plan left out 1 row")
         self.assertEqual(session.row_counts(2, 2, 0, 0), "2 of 2 rows have a number")
 

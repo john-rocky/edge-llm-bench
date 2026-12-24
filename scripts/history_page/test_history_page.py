@@ -5580,6 +5580,9 @@ class HistoryPage(unittest.TestCase):
         self.assertIn("3 sent rows gave no number. LiteRT-LM on the Galaxy S26 (cloud), 2 rows: the runtime was unavailable. "
                       "llama.cpp on the Galaxy S26 (cloud), 1 row: the runtime was unavailable. The plan left out 1 row.", self.digest()[0])
         self.assertIn("3 sent rows gave no number. The plan left out 1 row.", self.page())
+        self.results.session("2026-12-30", [self.ours], run="0002", rows_without_number=rows[-1:])
+        self.assertIn("The plan left out 1 row.", self.digest()[0])
+        self.assertNotIn("sent row", self.digest()[0] + self.page())
 
     def test_rows_without_a_number_are_named_with_the_reason(self):
         missing = [{"row": "android litert-lm litert-community/Other-1B native-benchmark-1024x256 backend=gpu file=x.litertlm", "reason": "the phone was lost"}]
