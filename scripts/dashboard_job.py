@@ -3407,6 +3407,8 @@ def first_need(sitting, cells_file, profile=False):
 
 def pinned_need(sitting, cells_file, profile=False):
     """first_need() of a run without its lines of newer releases: where they do not fit, it runs its pinned rows (beside_rotation)."""
+    if one_version(cells_file):
+        return first_need(sitting, cells_file, profile=profile)
     mine = [st for st in sitting.stages[1:] if st.cells == cells_file and st.rows is not None]
     kept = [st.rows for st in mine]
     for st in mine:
@@ -3522,7 +3524,7 @@ def beside_too_long(sitting, night, info):
     alone make it wait."""
     for st in sitting.stages[1:]:
         rows, builds = st.rows, sorted({r.beside for r in st.rows or () if r.beside})
-        if st.kind != "matrix" or not builds or not long_list(sitting, st, night):
+        if st.kind != "matrix" or not builds or one_version(st.cells) or not long_list(sitting, st, night):
             continue
         st.rows = [r for r in rows if not r.beside]
         if long_list(sitting, st, night) == "waits":

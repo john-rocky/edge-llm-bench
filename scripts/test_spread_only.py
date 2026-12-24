@@ -153,6 +153,19 @@ class Night(nights.Bench):
             lines = lambda: {os.path.basename(f) for f, *_ in repeat_moved.lines_of(dj, self.nb.schedule, self.nb.dev)}
             self.assertEqual({os.path.basename(f) for f in (self.a, self.b)} & lines(), {os.path.basename(self.a)})
 
+    def test_the_time_of_both_lines_is_needed_even_when_the_night_is_short(self):
+        nb = self.nb
+        runs = [("matrix", nb.anchors, "anchor"), ("matrix", self.b, "b")]
+        with nb.on(nights.MONDAY):
+            stages = dj.hold_eta.plan_stages(runs, nb.dev, "nb", nb.lengths, root=nb.base)
+            s = dj.hold_eta.Sitting(stages, nb.lengths)
+            both = dj.first_need(s, self.b)
+            self.assertEqual(dj.pinned_need(s, self.b), both)
+            info = {}
+            dj.beside_too_long(s, both[1] - 1, info)
+            self.assertNotIn(self.b, info.get("beside_no_time", {}))
+            self.assertEqual(dj.first_need(s, self.b), both)
+
     def test_no_file_is_sent_ahead_for_it_when_its_second_line_cannot_run(self):
         """The night does not start it then (part_state): what is sent takes room and time from the lists that run."""
         now, said = nights.MONDAY.replace(hour=1), {}
