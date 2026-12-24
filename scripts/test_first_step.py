@@ -147,6 +147,12 @@ class Summary(unittest.TestCase):
         self.assertEqual(self.first(console(iteration(2.6, "500ms", "3.33"))), (230.0, None, None))
         self.assertEqual(self.first(TWO, system="Windows", conditions={"iterationIndex": 3}), (None, None, None))
 
+    def test_one_record_of_the_second_pass_uses_its_own_step(self):
+        conditions = {"iterationIndex": 1, "nativeBenchmark": {"measuredIteration": 2}}
+        self.assertEqual(self.first(TWO, conditions=conditions, firstStepMS=20.5), (20.5, 20.5, None))
+        self.assertEqual(self.first(TWO, conditions=conditions), (20.5, 20.5, None))
+        self.assertEqual(self.first(conditions=conditions, firstStepMS=20.5), (20.5, None, None))
+
     def test_a_record_without_its_log(self):
         self.assertEqual(self.first(firstStepMS=230.0), (230.0, None, None))
         self.assertEqual(self.first(), (None, None, None))
