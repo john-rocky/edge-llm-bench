@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """cloud_week_import — one finished folder of `./bench cloud-week` into results/raw, then the post.
 
-  python3 scripts/cloud_week_import.py <folder> [--check | --no-post]
+  python3 scripts/cloud_week_import.py FOLDER|FILE.tar.gz [--check | --no-post]
 
+An archive must contain a single folder of its own name, with at most 20,000 entries and 128 MiB of files.
 The folder is `<results>/raw/<date>-cloud-<word>-<device>-<android|ios>/`: records in app-path-*/, SESSION.json
 (cloud-week-session.v1), ddp/. The word is the setting `name` (week), or `release` for the run a new release starts.
 `./bench cloud-week` calls its hook with exactly that one argument, so this script is
@@ -55,11 +56,12 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import measured_files  # noqa: E402
-from cloud_week.archives import LEFT_OUT  # noqa: E402
+from cloud_week import archives  # noqa: E402
 import switches  # noqa: E402
 from bench_common import DEVICE_DISPLAY  # noqa: E402
 import render_leaderboard  # noqa: E402
@@ -207,6 +209,9 @@ def session_faults(s, name):
     out += [f"SESSION.json: {k} {s.get(k)!r} is not a count" for k in ("records", "rows_planned", "rows_with_records")
             if not isinstance(s.get(k), int) or isinstance(s.get(k), bool) or s[k] < 0]
     if not out:
+        if any(not isinstance(sid, str) or not re.fullmatch(r"[a-zA-Z0-9_-]+", sid)
+               for j in s["jobs"] if isinstance(j, dict) and (sid := j.get("session"))):
+            out.append("SESSION.json: invalid session id")
         bad = [j for j in s["jobs"] if not isinstance(j, dict) or not j.get("name") or not j.get("state")]
         out += [f"SESSION.json: {len(bad)} jobs without a name or a state"] if bad or not s["jobs"] else []
         out += [f"SESSION.json: a row without a number and without a reason: {r}" for r in s["rows_without_number"]
@@ -258,8 +263,8 @@ def read_folder(folder):
             found.append("measured outside the hours SESSION.json gives")
         for key in ("rawLog", "decodedText"):
             ref = (rec.get("provenance") or {}).get(key) if isinstance(rec, dict) else None
-            if key == "rawLog" and not ref and platform == "android" or ref and not any(
-                    os.path.isfile(p) and os.path.getsize(p) for p in (os.path.join(os.path.dirname(path), ref), os.path.join(folder, ref))):
+            if key == "rawLog" and not ref and platform == "android" or ref and (os.path.isabs(ref) or ".." in ref.split("/") or not any(
+                    os.path.isfile(p) and os.path.getsize(p) for p in (os.path.join(os.path.dirname(path), ref), os.path.join(folder, ref)))):
                 found.append(f"its {key} is not in the folder: a cut folder")
         for f in found:
             by_fault[f].append(rel)
@@ -339,7 +344,7 @@ def files_of(folder):
                 rel = os.path.relpath(file, folder)
                 if os.path.islink(file):
                     raise Refused(f"{rel} is a link")
-                if not LEFT_OUT.search(rel.replace(os.sep, "/")):
+                if not archives.LEFT_OUT.search(rel.replace(os.sep, "/")):
                     out[rel] = file
     return out, left
 
@@ -375,7 +380,7 @@ def pins_of(session, records):
             return None, "main could not be fetched"
         main = f"refs/remotes/origin/{PUSH_BRANCH}"
     commit = took.get("commit")
-    if commit and git(ROOT, "merge-base", "--is-ancestor", commit, "HEAD")[0] == 0:
+    if commit and DIGEST.fullmatch(commit) and git(ROOT, "merge-base", "--is-ancestor", commit, "HEAD")[0] == 0:
         # a plan made in a clone of depth 1 names that clone's only commit; the check takes nothing but the change of the pins itself
         commit = git(ROOT, "log", "-1", "--first-parent", "--format=%H", commit, "--", *PIN_FILES)[1].strip() or commit
         then = newest(took["at"], main)
@@ -555,9 +560,23 @@ def say(text):
 
 def run(args):
     folder = os.path.realpath(args.folder)
-    if not os.path.isdir(folder):
-        say(f"no such folder: {args.folder}")
+    if os.path.isdir(folder):
+        return run_folder(args, folder)
+    if not args.folder.endswith(".tar.gz") or not os.path.isfile(folder):
+        say(f"no such folder or archive: {args.folder}")
         return 2
+    name = os.path.basename(args.folder).removesuffix(".tar.gz")
+    try:
+        with tempfile.TemporaryDirectory() as scratch, open(folder, "rb") as source:
+            unpacked = archives.unpack(source, name, scratch, archives.Limits())
+            return run_folder(args, unpacked)
+    except (archives.Invalid, OSError, ValueError, TypeError, LookupError, AttributeError, RecursionError, OverflowError) as exc:
+        reason = str(exc) if isinstance(exc, archives.Invalid) else "cannot read the archive or its records"
+        say(f"REFUSED {name}: {reason}")
+        return 1
+
+
+def run_folder(args, folder):
     name = os.path.basename(folder)
     rel = os.path.join(RAW, name)
     there = os.path.join(ROOT, rel)
@@ -634,7 +653,7 @@ def run(args):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("folder", help="one finished folder of ./bench cloud-week")
+    ap.add_argument("folder", help="one finished folder of ./bench cloud-week or its .tar.gz archive")
     how = ap.add_mutually_exclusive_group()
     how.add_argument("--check", action="store_true", help="every check, nothing written")
     how.add_argument("--no-post", action="store_true", help="bring the folder into results/raw and stop there")

@@ -23,6 +23,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import uuid
 from unittest import mock
@@ -425,11 +426,45 @@ def checker_cases():
         ok(read_by_the_checker([good, (None, "unknown", flags)]) == ["protocol-off", "gpu-accelerator-static"], f"a run without counts that did not crash is read: {flags}")
 
 
+def packed(folder, extra=None, select=cloud_week_import.archives.member):
+    data = io.BytesIO()
+    with tarfile.open(fileobj=data, mode="w:gz") as tar:
+        tar.add(folder, os.path.basename(folder), filter=select)
+        if extra:
+            tar.addfile(extra)
+    return data.getvalue()
+
+
+def archives(tmp, top, good, start):
+    path = os.path.join(tmp, ULTRA + ".tar.gz")
+    with open(path, "wb") as fh:
+        fh.write(packed(good))
+    rc, last, text = call(top, path, "--check")
+    ok(rc == 0 and f"OK {ULTRA}: 27 runs" in last, "a whole archive passes the folder checks", text)
+    for limit in ("MAX_BYTES", "MAX_FILES"):
+        with mock.patch.object(cloud_week_import.archives, limit, 1):
+            rc, last, text = call_here(top, path, "--check")
+            ok(rc == 1 and "too many" in last, limit, text)
+    for member, kind, reason in [(ULTRA + "/link", tarfile.SYMTYPE, "link"), (ULTRA + "/hard", tarfile.LNKTYPE, "link"),
+                                 (ULTRA + "/fifo", tarfile.FIFOTYPE, "special"), (ULTRA + "/../out", tarfile.REGTYPE, "outside"),
+                                 ("/outside", tarfile.REGTYPE, "outside"), ("other/file", tarfile.REGTYPE, "outside")]:
+        extra = tarfile.TarInfo(member)
+        extra.type = kind
+        if extra.issym() or extra.islnk():
+            extra.linkname = ULTRA + "/SESSION.json"
+        with open(path, "wb") as fh:
+            fh.write(packed(good, extra))
+        rc, last, text = call_here(top, path, "--no-post")
+        ok(rc == 1 and reason in last, f"archive refused: {member}", text)
+    ok(state(top) == start, "archive checks and refusals wrote nothing in the checkout")
+
+
 def cases(tmp, part=None):
     good = make(os.path.join(tmp, "results"), ULTRA)
     top = checkout(tmp)
     start = state(top)
     if part in (None, "refused"):
+        archives(tmp, top, good, start)
         checker_cases()
         refused(tmp, top, good, start)
     if part in (None, "brought"):
