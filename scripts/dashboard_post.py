@@ -45,7 +45,7 @@ repo it commits to. In this order:
            update-ref compare-and-swap: a HEAD that moved meanwhile is taken again from the top),
            so other staged and untracked files stay as they are; refused while a merge,
            rebase, cherry-pick or revert is in progress; with push_bench on the pre-push hook is asked
-           first, and a commit it would stop is not made: that sitting is held (REVIEW.md, exit 1) and
+           first, after ranks_runtimes(), and a commit they would stop is not made: that sitting is held (REVIEW.md, exit 1) and
            the later ones go out; one that lies on the branch already goes off it again. A held sitting
            is posted again after the next one that goes out, once a day; a generated message with a percentage or
            a standing word (vs, faster, slower, than, beats, leads, outperforms) is never committed:
@@ -176,6 +176,21 @@ REFUSED_WORDS = re.compile(r"claude|anthropic", re.I)
 # a word inside a hyphenated name is not prose: the reference campaign 2026-09-14-catalog-int4-vs-int8-… held the
 # 2026-10-02 Pixel 8a anchor on 2026-10-19 (the name copied into the admission clause)
 STANDING_WORDS = re.compile(r"%|(?<![\w-])(?:vs\.?|faster|slower|than|beats|leads|outperforms)(?![\w-])", re.I)
+# this repository publishes no ranking between runtimes (README.md): what ranks_runtimes() reads and what it stops. The runs' own output
+# (logs, replies, .json) is not read: a reply may say anything
+STANDINGS_FILE = re.compile(r"(?:^|/)(?:leaderboards?|dashboards?|standings|rankings?)\.[a-z]+$", re.I)
+# but for the page of one row's own profile, which a retake makes (`./bench profile`)
+SHOWN_FILE = re.compile(r"^(?!results/raw/[^/]+/profiles/[^/]+/profile\.html$).*\.(?:html?|svg|png|jpe?g|gif|webp|pdf)$", re.I)
+OUR_TEXT = re.compile(r"\.(?i:md|markdown|csv|tsv)$|/[A-Z][A-Z0-9_-]*\.txt$")
+RUNTIMES = re.compile(r"(?P<litert>litert)|(?P<llama>llama[-_. ]?cpp)|(?P<mlx>mlx)|(?P<coreai>core[ -]?ai)|(?P<executorch>executorch)"
+                      r"|(?P<onnx>onnx)|(?P<anemll>anemll)|(?P<ollama>ollama)", re.I)
+# words that need one runtime beside them, and words that need two: a runtime may well be slower than in its own last run
+ORDER_OF_ALL = re.compile(r"(?<![\w-])(?:fastest|slowest|quickest|winner|runner-up|(?:first|second|third|last) place"
+                          r"|(?:faster|slower|quicker) than (?:(?:the|all|any|every) )*(?:others?|rest|next|best))(?![\w-])", re.I)
+ORDER_OF_TWO = re.compile(r"(?<![\w-])(?:faster|slower|quicker|beats?|leads?|outperforms?|wins?|loses?|ahead of|behind|vs\.?|versus"
+                          r"|\d+(?:\.\d+)? ?(?:%|[x\u00d7](?! ?\d))|(?:\d+(?:\.\d+)? times|twice) (?:as|faster|slower|the speed))(?![\w-])", re.I)
+ORDER_HEADING = re.compile(r"#+ .*\b(?:leaderboard|standings|ranking|ranked|winners?|fastest|slowest)\b", re.I)
+ORDER_COLUMN = {"#", "rank", "ranking", "place", "position", "standing", "standings", "winner", "fastest", "slowest"}
 # an operation in progress: a commit now would land in the middle of it
 GIT_BUSY = ("MERGE_HEAD", "rebase-merge", "rebase-apply", "CHERRY_PICK_HEAD", "REVERT_HEAD")
 REVIEW = "REVIEW.md"
@@ -349,10 +364,78 @@ def reason_lines(out):
     return short("\n".join(lines[at:at + 4]), 400)
 
 
+def puts_in_order(text):
+    """Whether TEXT (a paragraph, a table's line, a row) says which runtime is faster."""
+    names = {m.lastgroup for m in RUNTIMES.finditer(text)}
+    cells = [c.strip(" *`").lower() for c in re.split(r"[|,\t]", text)]
+    return bool(ORDER_HEADING.match(text) or len(cells) > 1 and ORDER_COLUMN & set(cells)
+                or names and ORDER_OF_ALL.search(text) or len(names) > 1 and ORDER_OF_TWO.search(text))
+
+
+def paragraphs(lines):
+    """Neighbouring lines of one paragraph as one text; a heading, a table's line and a list item each begin a new one."""
+    out, more = [], False
+    for ln in map(str.strip, lines):
+        if more and ln and not re.match(r"[#|>]|[-*+] |\d+\. ", ln):
+            out[-1] += " " + ln
+        elif ln:
+            out.append(ln)
+        more = bool(ln) and not re.match(r"[#|]", ln)
+    return out
+
+
+def added_texts(repo, sha, paths):
+    """[(path, text)] of what the commit adds to PATHS and of its message: paragraphs in Markdown, lines elsewhere."""
+    def said(*args):
+        p = subprocess.run(["git", "-C", repo, "-c", "core.quotePath=false", "--literal-pathspecs", *args], capture_output=True, env=git_env(), timeout=300)
+        if p.returncode:
+            raise RuntimeError(f"git {args[0]}: {short(p.stderr.decode('utf-8', 'replace'), 120)}")
+        return p.stdout.decode("utf-8", "replace")
+    out, path, inside, block = [("the message", t) for t in paragraphs(said("show", "-s", "--format=%B", sha).splitlines())], "", False, []
+    diff = said("diff-tree", "--root", "-m", "-p", "-r", "--no-commit-id", "--no-renames", "--no-ext-diff", "--no-color", "--text", "--unified=0", sha,
+                "--", *paths) if paths else ""
+    for ln in [*diff.split("\n"), "@@"]:
+        if inside and ln.startswith("+"):
+            block.append(ln[1:])
+            continue
+        out += [(path, t) for t in (paragraphs(block) if path.lower().endswith((".md", ".markdown")) else block)]
+        block, inside = [], inside and not ln.startswith("diff --git ") or ln.startswith("@@")
+        if not inside and ln.startswith("+++ "):
+            path = ln[6:].rstrip("\t")
+    return out
+
+
+def ranks_runtimes(repo, commits):
+    """Why these commits of the post are not for this repository, else None. They hold files in the folders of the runs and what
+    build_summary.py writes, no standings, page or picture among them, and no added text that puts runtimes in order. A table that
+    lists the runs of several runtimes with their numbers is a record: it passes."""
+    for sha in commits:
+        try:
+            paths = sorted(commit_paths_changed(repo, sha))
+            for path in paths:
+                if os.path.dirname(path) != SUMMARY_REL and not re.match(r"results/raw/[^/]+/.", path):
+                    return f"a post commits its runs and the summary alone ({path})"
+                if STANDINGS_FILE.search(path) or SHOWN_FILE.search(path):
+                    return f"a post commits no standings, no page and no picture ({path})"
+            for path, text in added_texts(repo, sha, [p for p in paths if OUR_TEXT.search(p)]):
+                if puts_in_order(text):
+                    text = re.sub(r"[()]", " ", text.replace(";", ","))
+                    return f"it puts runtimes in order, and this repository publishes no ranking ({path}: {short(text, 160)})"
+        except (OSError, RuntimeError, subprocess.SubprocessError) as e:
+            return f"whether it puts runtimes in order could not be read ({sha[:8]}: {short(str(e), 160)})"
+    return None
+
+
 def hook_says(top, sha):
-    """All the pre-push hook says when it stops `sha`, asked with the line git gives it at the push, else None. None as well
-    when it gives no answer in time, and with a git that runs no hook by itself (exit 129): the push decides then."""
-    base = rev(top, f"refs/remotes/origin/{PUSH_BRANCH}") or "0" * 40
+    """What ranks_runtimes() says of the commits origin does not have, else all the pre-push hook says when it stops `sha`, asked with
+    the line git gives it at the push, else None. None as well when the hook gives no answer in time, and with a git that runs no
+    hook by itself (exit 129): the push decides then."""
+    base = rev(top, f"refs/remotes/origin/{PUSH_BRANCH}")
+    rc, new = git(top, "rev-list", f"{base}..{sha}") if base else (0, sha)
+    why = ranks_runtimes(top, new.split()) if rc == 0 else None
+    if why:
+        return why
+    base = base or "0" * 40
     url = git(top, "remote", "get-url", "--push", "origin")[1].strip()
     with tempfile.NamedTemporaryFile("w", suffix=".refs") as refs:
         refs.write(f"{sha} {sha} refs/heads/{PUSH_BRANCH} {base}\n")
@@ -1532,9 +1615,10 @@ def ledger_commits(top, col):
         return {r.get(col) for r in csv.DictReader(fh, delimiter="\t") if r.get(col)}
 
 
-def push(repo, sha, mine, on, what, before_push=None):
+def push(repo, sha, mine, on, what, before_push=None, reads=None):
     """Push sha to origin main when the switch is on and every commit it adds to origin/main is
-    one this step made (`mine`); off: what it would push. -> the ledger text."""
+    one this step made (`mine`); off: what it would push. -> the ledger text. `reads` reads those commits
+    first and says why they stay here, or None."""
     if not sha:
         return "no commit to push"
     if on:
@@ -1558,6 +1642,9 @@ def push(repo, sha, mine, on, what, before_push=None):
         return f"push refused: origin/{PUSH_BRANCH} {old[:8]} is not an ancestor of {sha[:8]} (rebase first — a person)"
     if others:
         return f"push refused: {span} — a push would publish commits this step did not make (first {others[-1][:8]})"
+    why = reads(repo, adds) if reads else None
+    if why:
+        return f"push refused: {why}"
     if before_push:
         why = before_push(adds)
         if why:
@@ -1776,7 +1863,7 @@ def push_bench(top, branch, sha, tree, sw, row, notes, tmp):
                 mine.update(commit for commit, _, _ in commits)
                 earlier = campaigns_of(commits) - set((row.get("dirs") or "").split())
     for attempt in range(1, 4):
-        status = push(top, sha, mine | {sha}, sw["push_bench"], "bench")
+        status = push(top, sha, mine | {sha}, sw["push_bench"], "bench", reads=ranks_runtimes)
         row["push_bench"] = status
         recoverable = status.startswith(("push refused: origin/", "push failed:", "page history push held:"))
         if attempt == 3 and recoverable:

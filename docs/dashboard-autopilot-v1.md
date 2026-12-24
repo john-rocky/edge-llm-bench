@@ -148,6 +148,12 @@ dashboard_post.py main()                       one at a time (logs/dashboard-job
   `message guard: … OK`. Words reach the message from the records and `SESSION.json` (the
   admission `reason` verbatim when the anchor has no ratio, the `FAILURES.txt` lines), so the
   guard reads the whole line, not only the generator's own words.
+- **No ranking of runtimes in what goes out** (`ranks_runtimes()`): with `push_bench` on, every commit that `origin/main` does not have
+  is looked at before the branch moves to it, and again at the push. It holds files in the folders of the runs and files directly
+  in `results/summary`; no standings file (`LEADERBOARD.md`, `DASHBOARD.md`), picture or page but a row's own `profile.html`; and no
+  added text that says which runtime is faster. Read are the message, `.md`, `.csv` and `.tsv` files and the runner's notes
+  (`SKIPPED.txt`), not the runs' own output. A table that lists the runs of several runtimes with their numbers is a record and passes. A commit that
+  does not pass is stopped as by the pre-push hook: `REVIEW.md` with the file and the line, a ledger line, the records stay here.
 - **The name scrub** replaces the account name by `USER` in the forms the checker's `user-name`
   rule reads (`/Users/<name>`, `/home/<name>`, `-Users-<name>-`, `_bazel_<name>`, an `ls` owner
   column), as people did before each commit (d25a9985, 8208edff, dde2149e, ceeaa362), and this
