@@ -8,9 +8,9 @@ import re
 import statistics
 
 import answer_check
-import cell_gate
 import compare_screen
 import render_leaderboard
+import stored_reply
 
 STARTS = 3             # of each engine for a task (--quick: one)
 RUNS, COUNTED = 4, (2, 3, 4)  # of the task in a start, and those that make its number (start_row)
@@ -24,7 +24,6 @@ REPLY_TOKENS = 32      # an engine whose reply is shorter is not called faster o
 # to more than the run took.
 CLOCK_APART, CLOCK_SPARE = 1.5, 0.3
 NO_CONTEXT = "LiteRT-LM's log does not say how long a context it made"  # it may be another one than the other engine's: no order
-LOOP_RATIO = 0.5       # cell_gate.py's own limit for a text that repeats itself
 
 
 def in_turns(engines, number):
@@ -151,7 +150,7 @@ def said(answer, letters=60):
 
 def one_answer(texts):
     """Is every answer the same text, though the questions are not? An engine whose chat template leaves the question out does that."""
-    return len(texts) > 1 and len({" ".join(text.split()) for text in texts}) == 1 and bool(texts[0].strip()) and not cell_gate.degenerate(texts[0], LOOP_RATIO)
+    return len(texts) > 1 and len({" ".join(text.split()) for text in texts}) == 1 and bool(texts[0].strip()) and not stored_reply.repeats(texts[0])
 
 
 def wrong_answer(mine, cpu):
@@ -167,9 +166,9 @@ def wrong_answer(mine, cpu):
                 "template in the file.")
     few = 2 * sum(answer["right"] for answer in mine.values()) < len(mine)
     for question, answer in mine.items():
-        if answer["hit_the_limit"] and not cell_gate.degenerate(answer["text"], LOOP_RATIO):  # nobody saw its end
+        if answer["hit_the_limit"] and not stored_reply.repeats(answer["text"]):  # nobody saw its end
             return f'the answer was cut: it had not ended after {answer_check.LIMIT:,} tokens, to "{question}"'
-        if answer["hit_the_limit"] or not answer["text"].strip() or cell_gate.degenerate(answer["text"], LOOP_RATIO) or (
+        if answer["hit_the_limit"] or not answer["text"].strip() or stored_reply.repeats(answer["text"]) or (
                 few and not answer["right"]):
             return f'the answer was wrong: {said(answer)} to "{question}"'
     return None

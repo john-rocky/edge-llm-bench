@@ -7,6 +7,7 @@ import datetime
 import json
 import os
 import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -14,14 +15,16 @@ import unittest.mock
 import zlib
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import answer_check  # noqa: E402
 import build_summary  # noqa: E402
+import cell_gate  # noqa: E402
+import compare_starts  # noqa: E402
 import run_flags  # noqa: E402
 import session_check  # noqa: E402
 import stored_reply  # noqa: E402
 import render_dashboard  # noqa: E402
 import render_dashboard_html  # noqa: E402
 import render_leaderboard as board  # noqa: E402
-from cell_gate import degenerate  # noqa: E402
 from render_leaderboard import arm_row  # noqa: E402
 
 # two replies to long-context-1024-gen256 that got stuck: one numbers its items, and from the eighth on it is one item; the other
@@ -187,7 +190,7 @@ class Repeats(unittest.TestCase):
             with self.subTest(name):
                 self.assertFalse(stored_reply.repeats(reply))
         # the traps the second line of the test is there for: the share alone takes them for loops
-        self.assertEqual([name for name, reply in HEALTHY.items() if degenerate(reply, 0.5)],
+        self.assertEqual([name for name, reply in HEALTHY.items() if stored_reply.alike(reply)],
                          ["25 items with one beginning and one end", "getters"])
 
     def test_a_long_round_that_the_budget_cut_in_its_second_turn(self):
@@ -200,7 +203,7 @@ class Repeats(unittest.TestCase):
                  "Nobody pays for each question, so a child may ask the same thing forty times a day."]
         whole = "\n".join(f"{i}. {text}" for i, text in enumerate(items, 1))
         again = "\n".join(f"{i}. {text}" for i, text in enumerate(items + items[2:5], 1))
-        self.assertFalse(degenerate(again, 0.5))
+        self.assertFalse(stored_reply.alike(again))
         self.assertEqual([stored_reply.repeats(text) for text in (whole, again, again[:-9])], [False, True, True])
         # one sentence again, or a refrain, is no round
         self.assertFalse(stored_reply.repeats(whole + "\n7. " + items[0]))
@@ -220,6 +223,90 @@ class Repeats(unittest.TestCase):
         self.assertEqual(stored_reply.new_at_the_end("12 34"), 0.0)
         # the last third is of the characters: a good start is not the end of what follows it
         self.assertEqual(stored_reply.new_at_the_end("red green blue " + "!" * 60), 0.0)
+
+
+class TheOneRule(unittest.TestCase):
+    """The runners' gate and the short questions ask repeats() too, of the whole reply."""
+
+    # what the share of like pieces alone takes for a loop, and a round that it does not see
+    ONE_FRAME = HEALTHY["25 items with one beginning and one end"]
+    ROUND = "\n".join(f"{n}. {text}" for n, text in enumerate((
+        "A phone can translate a street sign while its owner is on a mountain without any signal.",
+        "It keeps private photographs away from every server, since no picture ever leaves the device.",
+        "Short commands get an answer at once, because nothing waits for a slow or busy network.",
+        "It keeps private photographs away from every server, since no picture ever leaves the device.",
+        "Short commands get an answer at once, because nothing waits for a slow or busy network."), 1))
+
+    def gate(self, reply, *options, kept="file", speeds=(20.0, 20.0, 20.0), task="long-context-1024-gen256", log=None):
+        """What cell_gate.py says of three launches with this reply. kept: the whole reply lies in a text file beside each
+        record, in the record, or nowhere but for its first 200 characters."""
+        with tempfile.TemporaryDirectory() as folder:
+            paths = []
+            for n, speed in enumerate(speeds, 1):
+                rec = record(n, "litert-lm-gpu", speed, task=task, provenance={})
+                rec["metrics"]["coldRun"] = True
+                if kept != "record":
+                    rec["outputSample"] = reply[:200]
+                if kept == "file":
+                    rec["provenance"]["decodedText"] = f"run{n}.decoded.txt"
+                    with open(os.path.join(folder, f"run{n}.decoded.txt"), "w", encoding="utf-8") as out:
+                        out.write(reply)
+                elif kept == "record":
+                    rec["decodedText"] = reply
+                if log:
+                    rec["provenance"] = {"rawLog": f"run{n}.log"}
+                    with open(os.path.join(folder, f"run{n}.log"), "w", encoding="utf-8") as out:
+                        out.write(log)
+                paths.append(os.path.join(folder, f"run{n}.json"))
+                with open(paths[-1], "w", encoding="utf-8") as out:
+                    json.dump(rec, out)
+            ran = subprocess.run([sys.executable, cell_gate.__file__, "--runs", str(len(speeds)), *options, *paths],
+                                 capture_output=True, text=True)
+            self.assertEqual(ran.stderr, "")
+            return ran.stdout.strip()
+
+    def test_the_gate_reads_the_whole_reply(self):
+        for name, reply in (("a list", STUCK_LIST), ("a paragraph", STUCK_PARAGRAPH), ("a round", self.ROUND)):
+            for kept in ("file", "record"):
+                with self.subTest(name, kept=kept):
+                    self.assertEqual(self.gate(reply, kept=kept), "DEGENERATE 3")
+        for reply in (GOOD, self.ONE_FRAME):
+            self.assertEqual(self.gate(reply), "OK")
+
+    def test_a_record_that_keeps_the_beginning_only(self):
+        self.assertEqual(self.gate(STUCK_LIST, kept="nowhere"), "OK")
+        self.assertEqual(self.gate("handling" * 40, kept="nowhere"), "DEGENERATE 3")
+
+    def test_an_uneven_capture_is_said_first(self):
+        """The number of a reply that repeats itself stands, so its launches are measured again like any others."""
+        self.assertEqual(self.gate(STUCK_LIST, speeds=(20.0, 20.0, 5.0)), "COLLAPSE 25")
+        self.assertEqual(self.gate("handling" * 40, speeds=(20.0, 20.0, 5.0)), "COLLAPSE 25")
+        self.assertEqual(self.gate(STUCK_LIST, speeds=(20.0, 20.0, 0)), "DEAD 1")
+
+    def test_a_log_without_a_reply_is_no_loop(self):
+        lines = "INFO: [engine.cc:41] prefill 1024 tokens, decode 256 tokens\n" * 40
+        self.assertEqual(self.gate("", kept="nowhere", task="native-benchmark-1024x256", log=lines), "OK")
+        self.assertEqual(self.gate(STUCK_LIST, kept="nowhere", task="vl-describe-catcouch-gen64"), "OK")
+        self.assertEqual(self.gate("<|endoftext|>" * 9, kept="nowhere", task="vl-describe-catcouch-gen64"), "DEGENERATE 3")
+
+    def answers(self, first, **over):
+        """The record of the short questions, the last three answered rightly."""
+        texts = (first, "42", "Tuesday", "H2O")
+        return {"runtime": "llama.cpp", "answers": [
+            {"question": question, "expects": want, "text": text, "hit_the_limit": False, **(over if text == first else {})}
+            for (question, want), text in zip(answer_check.QUESTIONS, texts)]}
+
+    def test_the_short_questions(self):
+        cut = {"hit_the_limit": True}
+        self.assertEqual([answer_check.verdict(self.answers(text, **cut)) for text in (self.ROUND, self.ONE_FRAME)], ["fail", "cut"])
+        self.assertEqual(answer_check.verdict(self.answers("Paris.", thought=self.ROUND, **cut)), "fail")
+        right = [f"{text}\nThe capital is Paris." for text in (self.ROUND, self.ONE_FRAME)] + [f"Paris.\n{self.ROUND}"]
+        self.assertEqual([answer_check.usable(self.answers(text)) for text in right], [True, True, False])
+
+    def test_the_short_questions_of_two_engines(self):
+        said = [{a["question"]: dict(a, right=answer_check.judge(a["text"], a["expects"])) for a in self.answers(text)["answers"]}
+                for text in (f"Paris.\n{self.ROUND}", f"Paris.\n{self.ONE_FRAME}")]
+        self.assertEqual([bool(compare_starts.wrong_answer(answers, {})) for answers in said], [True, False])
 
 
 PORTUGUESE = ("On-device AI é o tipo de inteligência artificial que o seu dispositivo usa sem uma ligação à rede. O dispositivo faz as "

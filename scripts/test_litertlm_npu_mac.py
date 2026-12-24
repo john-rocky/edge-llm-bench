@@ -7,6 +7,7 @@ import csv
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -109,6 +110,9 @@ class Conversation:
         if fault == f"loop-{conversations}":
             yield "handling" * 40
             return
+        if fault in (f"late-loop-{conversations}", "uneven-loop"):
+            yield LATE_LOOP
+            return
         if fault == "separators":
             yield SEPARATORS
             return
@@ -121,8 +125,13 @@ class Conversation:
         yield REPLY[20:]
 
     def get_benchmark_info(self):
+        speed, first = 3., Path(os.environ["HOME"], "measured-once")
+        if fault == "uneven-loop" and conversations == 4 and not first.exists():  # the first capture's last run
+            first.parent.mkdir(parents=True, exist_ok=True)
+            first.touch()
+            speed = 9.
         return SimpleNamespace(last_prefill_token_count=int(os.getenv("TEXT_COUNT", "1123")), last_decode_token_count=7,
-                               last_prefill_tokens_per_second=11., last_decode_tokens_per_second=3.)
+                               last_prefill_tokens_per_second=11., last_decode_tokens_per_second=speed)
 
 class Benchmark(Engine):
     def __init__(self, model, *, prefill_tokens, decode_tokens, enable_speculative_decoding, **kw):
@@ -144,7 +153,9 @@ class Benchmark(Engine):
 REPLY = "A phone can work offline, keep private data local, and answer without a network."
 SEPARATORS = "On-device AI\u2028also works offline\u2029and keeps private data on the phone."
 OFF_TASK = "The recipe needs two eggs, some flour, warm milk and butter for the batter."
-FAKE += f"REPLY = {REPLY!r}\nSEPARATORS = {SEPARATORS!r}\nOFF_TASK = {OFF_TASK!r}\n"
+# Its first 200 characters look healthy, and no line of it comes twice.
+LATE_LOOP = REPLY + " The phone can take a photo and send it to a friend." * 8
+FAKE += f"REPLY = {REPLY!r}\nSEPARATORS = {SEPARATORS!r}\nOFF_TASK = {OFF_TASK!r}\nLATE_LOOP = {LATE_LOOP!r}\n"
 
 
 class NpuTests(unittest.TestCase):
@@ -155,7 +166,8 @@ class NpuTests(unittest.TestCase):
         scripts = self.root / "scripts"
         (scripts / "lib").mkdir(parents=True)
         for name in ("bench_matrix_mac.sh", "lib/matrix_common.sh", "validate_cells.py", "cell_gate.py",
-                     "asr_rtf_mac.py", "gen_task_prompts.py", "measured_files.py", "import_native_benchmark.py", "program_names.py"):
+                     "asr_rtf_mac.py", "gen_task_prompts.py", "measured_files.py", "import_native_benchmark.py", "program_names.py",
+                     "stored_reply.py", "run_flags.py"):
             shutil.copy(ROOT / "scripts" / name, scripts / name)
         (self.root / "android/bench").mkdir(parents=True)
         shutil.copy(ROOT / "android/bench/parsers.py", self.root / "android/bench/parsers.py")
@@ -380,6 +392,21 @@ class NpuTests(unittest.TestCase):
         rec = self.records()[0][1]
         self.assertFalse(rec["conditions"]["cacheHit"])
         self.assertTrue(rec["metrics"]["firstEver"])
+
+    def test_a_loop_after_the_first_200_characters(self):
+        self.driver_run(1, task=npu.TEXT, FAULT="late-loop-2")
+        runs = [r for _, r in self.records()]
+        self.assertEqual([(r["status"], r["conditions"]["textCheck"]["flags"]) for r in runs],
+                         [("ok", []), ("failed", ["text-repetition-loop"])])
+        self.assertEqual(len(runs[1]["outputSample"]), 200)
+
+    def test_a_loop_in_an_uneven_capture(self):
+        """The capture is measured again for its speeds, and the loop of the one that stands is said."""
+        self.cells.write_text(self.rows[0] + "\n")
+        log = self.matrix(FAULT="uneven-loop")
+        self.assertEqual(len(list(self.out.glob("*.attempt1"))), 1, log)
+        flagged = [line for line in (self.out / "FLAGGED.txt").read_text().splitlines() if line]
+        self.assertEqual([re.search("verdict='([^']*)'", line)[1] for line in flagged], ["DEGENERATE 4"], log)
 
     def test_early_repetition_finishes_capture(self):
         self.driver_run(1, task=npu.TEXT, FAULT="loop-1")

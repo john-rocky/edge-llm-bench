@@ -37,7 +37,7 @@ SHORT), as when a yardstick run throws.
 Text: a long-context-* run carries conditions.textCheck = android/bench/parsers.text_integrity
 of its decoded text (the screen the Android LiteRT-LM context-prompt launches carry); a
 short-chat run is screened like every Apple arm, by the runner's post-capture gate
-(cell_gate.degenerate on outputSample).
+(cell_gate.py, DEGENERATE: the whole decoded text).
 
 Telemetry: the engine process gets ORT_DISABLE_TELEMETRY=1 in its environment before
 onnxruntime_genai is imported, and calls disable_telemetry_events(). --telemetry on drops
@@ -625,8 +625,8 @@ class LsofWatch(threading.Thread):
 def text_verdict(task, text):
     """conditions.textCheck of a long-context-* run: parsers.text_integrity unchanged, the screen
     the Android LiteRT-LM context-prompt launches carry (text-check-rule; the same bar for every
-    arm). None for short-chat: the runner's post-capture gate screens outputSample
-    (cell_gate.degenerate), as for every Apple arm."""
+    arm). None for short-chat: the runner's post-capture gate reads its decoded text
+    (cell_gate.py, DEGENERATE), as for every Apple arm."""
     return text_integrity(text) if task.startswith("long-context-") else None
 
 

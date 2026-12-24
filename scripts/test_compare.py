@@ -3719,6 +3719,17 @@ class CompareTest(unittest.TestCase):
         self.assertEqual(lines, ["On the CPU, no order between LiteRT-LM and llama.cpp: llama.cpp still gets faster from run to run at "
                                  "writing the answer, in each of its starts."])
 
+    # A thought that the token limit cuts: every sentence says something new, so it is no loop.
+    NO_END = """Paris, the question seems to want, but let me look at it from the beginning. France is a country in the west of Europe. Its north
+coast faces England across a narrow sea, the south lies on warmer water, and between them are farms, hills and a few very large towns.
+A capital is where a government sits, so parliament, ministries and the president's office should all be found there. Lyon had the silk
+trade and a great fair, Marseille owns the oldest harbour, Bordeaux was known for wine long before any railway came, and Toulouse builds
+aircraft today. None of those ever held the court for long. Kings lived at Versailles for about a century, which is only a short ride
+from the river where an older palace stands. Later, during one war, ministers moved to Tours, and a second time to Vichy, yet each stay
+ended when the fighting did. That leaves one name, which also has two opera houses, six stations, and an iron tower somebody meant to
+pull down after twenty years. Before answering, I should check whether the word could mean money or a big letter, because both readings
+exist in English, and"""
+
     def test_a_file_that_answers_wrongly_on_linux(self):
         """Its speed says nothing, however high: nothing is measured, and nobody is called faster."""
         self.on_linux()
@@ -3727,7 +3738,7 @@ class CompareTest(unittest.TestCase):
                 ("litert-lm", "LiteRT-LM", nonsense, 'wrong: "Lorem ipsum phone dolor."'),
                 ("llama.cpp", "llama.cpp", nonsense, 'wrong: "Lorem ipsum phone dolor."'),
                 ("litert-lm", "LiteRT-LM", ("", *self.RIGHT[1:]), 'wrong: ""'),
-                ("llama.cpp", "llama.cpp", ("Paris, " + " ".join(f"{n * n} is {n} times {n}." for n in range(60)), *self.RIGHT[1:]),
+                ("llama.cpp", "llama.cpp", (self.NO_END, *self.RIGHT[1:]),
                  "cut: it had not ended after 1,024 tokens,")):
             with self.subTest(runtime=runtime, said=said):
                 rc, output, error, (began, _) = self.linux_run("test/toy", litert=(9, 9, 9), answers={runtime: texts})

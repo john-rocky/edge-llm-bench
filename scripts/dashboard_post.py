@@ -225,7 +225,7 @@ ACTION = {
                    "pinned cells stand as they are",
     "failures": "read FAILURES.txt and the cell's log: re-run the cell, or commit by hand with the reason",
     "left-out": "a release beside the pinned one was left out part way: nothing, its next run is judged by itself",
-    "flagged": "LEVEL: a targeted retake; DEGENERATE: read the sample, never quote the rate (job doc §5)",
+    "flagged": "LEVEL: a targeted retake; DEGENERATE: a reply of broken characters, never quote the rate (job doc §5)",
     "text-fail": "read the stored text of the failing runs before the numbers enter the record (fairness-rules §12)",
     "unknown-flag": "say in TABLE of scripts/run_flags.py whether the flag ends the run (read the run's log), commit that line, post again",
     "engine-stamp": "the records stamp an engine off the pin registry: a pin bump (a person decides) or a stale registry",

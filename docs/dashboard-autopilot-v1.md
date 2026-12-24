@@ -870,7 +870,7 @@ a reply that repeats itself or is off the question is a note there too, since it
 **What a person reads** is unchanged: the screen is lexical (PASS means on the subject, not
 correct), and the checker's markdown lists one reply per cell. A cell that is text-fail by the screen
 while a person reads the reply as a good answer is a defect of the screen (fairness-rules §12), fixed
-in its code (`android/bench/parsers.text_integrity`, `scripts/cell_gate.degenerate`), never a reason to
+in its code (`android/bench/parsers.text_integrity`, `scripts/stored_reply.py`), never a reason to
 quote the rate.
 
 ## 13. Rows held back (2026-12-23)

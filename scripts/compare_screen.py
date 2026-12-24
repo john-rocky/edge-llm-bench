@@ -480,7 +480,7 @@ class Screen:
         elif found := FLAGGED.match(line):
             kind, value = found[4], found[5]
             reason = trouble(kind, value, self.now.runs)
-            self.say(f"        {reason[0].upper()}{reason[1:]}. That speed is not a result." if kind == "DEGENERATE" else
+            self.say(f"        {reason[0].upper()}{reason[1:]}. Read its speed only together with that." if kind == "DEGENERATE" else
                      f"        The repeat was no better: {reason}. Take its speed as a rough one.")
         elif found := WAITING.match(line):
             self.say(f"        Waiting for a quiet machine: {found[1]}")
@@ -761,7 +761,7 @@ def checked(rows, arms, problems, runs, failed=(), flagged={}, busy=False, more=
         if row.reference and not runs.get(row.key):
             wrong.append("The reference did not finish. The speeds below stand without it, but nothing shows whether this "
                          "Mac was as fast as usual.")
-        elif row.reference and row.key in flagged:
+        elif row.reference and row.key in flagged and flagged[row.key][0] != "DEGENERATE":     # what it answers says nothing about the Mac
             notes.append(f"This Mac was not steady: for the reference, {flagged[row.key][1]}, in the repeat too.")
         if 0 < runs.get(row.key, 0) < row.runs:
             wrong.append(f"Only {runs[row.key]} of the {row.runs} runs of {row.subject()} finished.")
@@ -774,8 +774,10 @@ def checked(rows, arms, problems, runs, failed=(), flagged={}, busy=False, more=
             told, remarks = reply_lines(row.runtime, row.task, arm)
             notes.extend(remarks)
             kind, why = flagged.get(row.key, ("", ""))
-            if kind == "DEAD" or kind == "DEGENERATE" and not told:
-                told = [*told, f"For {row.subject()}, {why}{'' if kind == 'DEGENERATE' else ', in the repeat too'}: that speed is not a result."]
+            if kind == "DEAD":
+                told = [*told, f"For {row.subject()}, {why}, in the repeat too: that speed is not a result."]
+            elif kind == "DEGENERATE" and not told and not arm.get("every_reply"):     # where every runtime repeats itself the model does it
+                told = [f"For {row.subject()}, {why}: read its speed only together with that."]
             wrong.extend([*told, *clock_lines(row.runtime, row.task, arm)])
     return Checks(list(dict.fromkeys(wrong)), rough, list(dict.fromkeys(notes)))     # a reply says the same of both tasks
 

@@ -178,8 +178,8 @@ it: the order stands and the row says so. In two cases there is no number, only 
 question never reached the model, and a reply of broken characters only (§12,
 `scripts/stored_reply.py`), as a Core AI Qwen3-0.6B export's `[nodeelehandlinghandling…`, decoded at
 148 tok/s on the phone (2026-08-26) and 1127 tok/s on the Mac (2026-09-08), past every timing check. The cell
-gate (`scripts/cell_gate.py`, `DEGENERATE`) flags a loop at the capture, and it is never retried: a
-re-run reproduces it.
+gate (`scripts/cell_gate.py`, `DEGENERATE`) asks the same rule at the capture, of the whole reply where
+one is stored, and a loop is never retried: a re-run reproduces it.
 
 | Runtime | Model | Device | Result | Reason |
 |---|---|---|---|---|
@@ -275,8 +275,9 @@ that passed every timing check.
   reads as a good answer is a defect of the screen, fixed in `parsers.py` — never a reason to
   quote the rate. Android's launches of two passes are checked pass by pass. LiteRT-LM's short chats and llama-cli on the GPU and
   the NPU are checked in the same way. llama-cli on the CPU stores no decoded text and is not checked, nor were LiteRT-LM's short
-  chats before v0.21.0; for those `scripts/session_check.py` reads the reply out of the log. On the Mac and the iPhone the cell
-  gate's `DEGENERATE` screens `outputSample` for repetition loops (§4).
+  chats before v0.21.0; for those `scripts/session_check.py` reads the reply out of the log. The cell gate's `DEGENERATE` asks
+  `scripts/stored_reply.py` whether the reply repeats itself (§4). A record that keeps the first 200 characters alone (those
+  of the Mac and iPhone app until 2026-12-20) shows no loop that begins after them; the check of the sitting counts such records.
 - **What the stored reply says of a speed** (since 2026-12-23, one rule for every engine and every table:
   `scripts/stored_reply.py`, read when the summary is built and again when a sitting is checked).
 

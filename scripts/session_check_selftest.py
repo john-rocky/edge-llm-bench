@@ -1709,6 +1709,37 @@ def main():
     ok(sum("first='LEVEL 34'" in n for n in r["notes"]) == 2,
        "a slow first capture whose second one is back at its speed, uneven or warm, is a note")
 
+    print("--- a reply that repeats itself: its number stands, so the gate's line is a note; broken characters have none: HOLD")
+    one_line = "On-device AI keeps your data private on the phone, and it works offline without the cloud. " * 10
+    line = f"GATE_FAIL llama.cpp {LLAMA_MODEL} short-chat verdict='DEGENERATE 4' (the reply repeats itself — not retried, a re-run repeats it too)"
+    image = "vl-describe-catcouch-gen64"       # the tables do not ask its replies for a loop, so nothing would stand beside the number
+    for day, reply, said, holds in (("25", one_line, line, False), ("26", "handling" * 30, line, True),
+                                    ("30", one_line, line.replace("short-chat", image), True),
+                                    ("27", one_line, line.replace(LLAMA_MODEL, "fake/none"), True),
+                                    ("28", one_line, line.replace("DEGENERATE 4", "LEVEL 20"), True)):
+        before = anchor_dir(raw, f"2099-03-{day}-dashboard-v1-m4max-anchor-mac")
+        looped = payload_dir(raw, f"2099-03-{day}-dashboard-v1-m4max-mac", os.path.basename(before),
+                             records=cell("llama.cpp", LLAMA_MODEL, LLAMA, sample=reply, task=said.split()[3]))
+        with open(os.path.join(looped, "FLAGGED.txt"), "w") as fh:
+            fh.write(said + "\n")
+        got = run([before, looped], history=hist)[1][os.path.basename(looped)]
+        note = any(n.startswith("FLAGGED (the reply repeats itself; the number stands with that beside it, in no order)") for n in got["notes"])
+        ok(("flagged" in rules(got), got["verdict"], note) == (holds, "HOLD" if holds else "PASS", not holds),
+           f"{said.split(chr(39))[1]} on {' '.join(said.split()[2:4])}, reply {reply[:9]!r}: {'HOLD' if holds else 'a note'} ({sorted(rules(got))}, {got['verdict']})")
+
+    print("--- records that keep the first 200 characters of a reply: one note a sitting, with each cell and its runs")
+    begun = ("A phone that runs the model itself answers without a network, keeps photographs and messages at home, and costs nothing "
+             "for each question. Larger models still need a data centre, because they read far more text.")[:200]
+    before = anchor_dir(raw, "2099-03-29-dashboard-v1-m4max-anchor-mac")
+    looped = payload_dir(raw, "2099-03-29-dashboard-v1-m4max-mac", os.path.basename(before),
+                         records=cell("llama.cpp", LLAMA_MODEL, LLAMA, sample=begun))
+    kept = [mac_record("llama.cpp", LLAMA_MODEL, LLAMA, task=TASK_1K, sample=begun, prompt=1123, cold=i == 0, minutes=i) for i in range(4)]
+    write_jsonl(looped, jsonl_of(kept), kept)
+    got = run([before, looped], history=hist)[1][os.path.basename(looped)]
+    cut = [n for n in got["notes"] if "reply-not-kept-whole" in n]
+    ok(len(cut) == 1 and cut[0].startswith("replies: reply-not-kept-whole, counted: ") and cut[0].count(" 4 of 4 runs") == 2,
+       f"two cells whose replies are cut: one note ({cut})")
+
     print("--- partial: the cells whose gate re-run release_by deferred are a note, any other missing cell a HOLD")
     dfr = [{"cell": "llama.cpp m/x short-chat", "verdict": "COLLAPSE 34", "row": "android llama.cpp m/x short-chat"}]
     da = anchor_dir(raw, "2099-03-02-dashboard-v1-m4max-anchor-mac")

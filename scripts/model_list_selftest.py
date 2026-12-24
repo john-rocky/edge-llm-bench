@@ -1425,7 +1425,8 @@ def main() -> int:
        ["not loaded"] * 3 + ["fail"] * 4, "a folder mlx-lm cannot load has no verdict; every other error is a fail")
     said = lambda *texts, **kw: {"runtime": "llama.cpp", "answers": [{"question": q, "text": x, "hit_the_limit": False}
                                                                     for (q, _), x in zip(ac.QUESTIONS, texts)], **kw}
-    prose = " ".join(f"word{i} and" for i in range(40)) + " Paris"
+    prose = ("France has had several seats of government over the centuries, among them Versailles and Vichy, but its parliament, its "
+             "ministries and most of its large museums stand on the two banks of the Seine in one city, and that city is Paris")
     cases = (("Paris", "42", "Tuesday", "H2O"), ("Paris", "42", "Monday", "H2O"), (prose, "42", "Monday", "H2O"), ("Rome", "7", "Monday", "H2O"),
              ("Paris", "42", "", "H2O"), ("Paris " * 40, "42", "Tuesday", "H2O"), ("<think>Paris", "42", "Tuesday", "H2O"), ("Paris", "42", "Tuesday"))
     eq([(ac.right(said(*x)), ac.usable(said(*x))) for x in cases],

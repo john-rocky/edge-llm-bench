@@ -1004,10 +1004,6 @@ run_cell(){
     # the post-capture gate of the yardstick cells (below), on this cell's JSONL
     if [ -f "$OUT/${slug}.jsonl" ] && [ "${GATE_RETRY:-1}" = "1" ]; then
       gate="$(python3 "$REPO/scripts/cell_gate.py" --runs "$runs" --jsonl "$OUT/${slug}.jsonl")" || true
-      case "$gate" in DEGENERATE*)
-        echo "GATE_FAIL $rt $mid $task verdict='$gate' (output is a repetition loop — not retried; the rate is not a measurement)" \
-          | tee -a "$OUT/FLAGGED.txt" ;;
-      esac
       case "$gate" in HOT*|SPREAD*|DEAD*|COLLAPSE*)
         log "gate: $gate — quarantine + cooldown ${GATE_COOLDOWN:-180}s, re-run once"
         mv "$OUT/${slug}.jsonl" "$OUT/${slug}.jsonl.attempt1"
@@ -1017,8 +1013,10 @@ run_cell(){
         case "$gate2" in HOT*|SPREAD*|DEAD*|COLLAPSE*)
           echo "GATE_FAIL $rt $mid $task first='$gate' retry='$gate2' (retry kept; ⚠ downstream)" \
             | tee -a "$OUT/FLAGGED.txt" ;;
-        esac ;;
+        esac
+        gate="$gate2" ;;
       esac
+      flag_loop "$gate"
     fi
     return
   fi
@@ -1127,6 +1125,15 @@ run_cell(){
   case "$rt:$task" in core-ai:native-benchmark-*) native_import ;; esac
 }
 
+# A re-run repeats a reply that repeats itself: the capture is flagged and kept, never retried. Asked last, of the capture that
+# stands. The tables keep the number with the reason beside it, in no order (scripts/stored_reply.py). rt/mid/task are run_cell's.
+flag_loop(){ # <verdict>
+  case "$1" in DEGENERATE*)
+    echo "GATE_FAIL $rt $mid $task verdict='$1' (the reply repeats itself — not retried, a re-run repeats it too)" \
+      | tee -a "$OUT/FLAGGED.txt" ;;
+  esac
+}
+
 post_capture_gate(){
   # Post-capture gate (scripts/cell_gate.py): a HOT or wide-spread capture is
   # quarantined (.jsonl.attempt1 — kept in raw, outside build_summary's
@@ -1136,12 +1143,6 @@ post_capture_gate(){
   local gate gate2
   if [ -f "$OUT/${slug}.jsonl" ] && [ "${GATE_RETRY:-1}" = "1" ]; then
     gate="$(python3 "$REPO/scripts/cell_gate.py" --runs "$runs" --jsonl "$OUT/${slug}.jsonl")" || true
-    case "$gate" in DEGENERATE*)
-      # A repetition loop reproduces on re-run: flag it, keep the capture,
-      # never read its rate as a speed (cell_gate.py; the 2026-09-08 finding).
-      echo "GATE_FAIL $rt $mid $task verdict='$gate' (output is a repetition loop — not retried; the rate is not a measurement)" \
-        | tee -a "$OUT/FLAGGED.txt" ;;
-    esac
     case "$gate" in HOT*|SPREAD*|DEAD*|COLLAPSE*)
       log "gate: $gate — quarantine + cooldown ${GATE_COOLDOWN:-180}s, re-run once"
       mv "$OUT/${slug}.jsonl" "$OUT/${slug}.jsonl.attempt1"
@@ -1151,8 +1152,10 @@ post_capture_gate(){
       case "$gate2" in HOT*|SPREAD*|DEAD*|COLLAPSE*)
         echo "GATE_FAIL $rt $mid $task first='$gate' retry='$gate2' (retry kept; ⚠ downstream)" \
           | tee -a "$OUT/FLAGGED.txt" ;;
-      esac ;;
+      esac
+      gate="$gate2" ;;
     esac
+    flag_loop "$gate"
   fi
 }
 

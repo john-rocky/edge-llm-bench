@@ -12,7 +12,6 @@ import unittest
 from unittest.mock import patch
 
 import build_summary
-import cell_gate
 import linux_engines as engines
 import linux_launch as cpu
 import record_truth
@@ -196,6 +195,7 @@ class LaunchTest(unittest.TestCase):
                         found.update(" ".join(lines[n - 1].split()).encode())
         self.assertLessEqual(measuring | limits, seen)
         found = found.hexdigest()[:12]
+        self.assertEqual((cpu.STAMP, found), ("2026-12-linux-alone-v4", "58866a199ede"))
 
     @unittest.skipUnless(sys.platform == "linux", "reads /proc")
     def test_other_work_on_this_host_is_seen(self):
@@ -440,7 +440,7 @@ def get_checked(lib, name, kind, info): print(name, kind.__name__); return 1
             "that signed rental contract", "his diary with private thoughts", "our weekly shopping list", "new voice memos about work"))
         loop = "text-repetition-loop"
         self.assertEqual(cpu.parsers.text_integrity(" ".join([line] * 12))["status"], "PASS")   # which counts lines only
-        self.assertTrue(cell_gate.degenerate(items, 0.5))       # a healthy list whose items begin and end alike
+        self.assertTrue(stored_reply.alike(items))              # a healthy list whose items begin and end alike
         for text, flags, said in ((" ".join([line] * 12), [loop], "MARKED:reply-repeats-itself"),
                                   ("\n".join([line] * 12), [loop], "MARKED:reply-repeats-itself"),
                                   (items, [], "PASS"), (line + rest, [], "PASS"),

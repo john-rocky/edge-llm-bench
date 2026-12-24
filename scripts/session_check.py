@@ -1260,8 +1260,10 @@ class Check:
             verdicts = set(re.findall(r"\b(SHORT|DEAD|DEGENERATE|HOT|SPREAD|COLLAPSE|LEVEL|GATE_ERROR)\b", line.partition(" retry=")[2] or line))
             if not line.startswith("GATE_FAIL") or not verdicts:
                 self.add("flagged", f"unrecognized FLAGGED line: {short(line, 160)}")
-            elif verdicts & {"LEVEL", "DEGENERATE", "GATE_ERROR"}:
+            elif verdicts & {"LEVEL", "GATE_ERROR"} or ("DEGENERATE" in verdicts and not self.number_stands(line, recs)):
                 self.add("flagged", short(line, 200))
+            elif "DEGENERATE" in verdicts:
+                self.note(f"FLAGGED (the reply repeats itself; the number stands with that beside it, in no order): {short(line, 160)}")
             else:
                 self.note(f"FLAGGED (retry kept, renders ⚠): {short(line, 160)}")
         for line in self.lines("NATIVE_IMPORT_PENDING.txt"):
@@ -1315,22 +1317,34 @@ class Check:
                 self.note(text)
         return none
 
+    def number_stands(self, line, recs):
+        """Whether the tables keep the number of each run of the row that a FLAGGED.txt line names and say beside it that the
+        reply repeats itself (stored_reply.why). Broken characters have no number. False too for a row without a record here, and
+        for a task whose replies the tables do not ask for a loop, such as an image's."""
+        said = [stored_reply.why(stored_reply.flags(p, r, lambda q: cache_text(q, self.texts))) for p, r in self.row_records(line, recs)]
+        return any(stored_reply.REPEATS in one for one in said) and all(run_flags.counts(flag) for one in said for flag in one)
+
+    @classmethod
+    def cell_records(cls, line, recs):
+        """How many records the row that a FAILURES.txt line names has here."""
+        return len(cls.row_records(line, recs))
+
     @staticmethod
-    def cell_records(line, recs):
-        """Records of the arm, model and task that a FAILURES.txt line names."""
+    def row_records(line, recs):
+        """The (path, record) pairs of the arm, model and task that a line of FAILURES.txt or FLAGGED.txt names."""
         parts = line.split()
-        if parts[:1] == ["FAIL"]:
+        if parts[:1] in (["FAIL"], ["GATE_FAIL"]):
             parts = parts[1:]
         if len(parts) < 3:
-            return 0
+            return []
         rt, model, task = parts[:3]
         # a line of the flat Android build names the bare runtime, its records the backend arm; a side build's line
         # names its own arm, so the arms only a side build has are never counted for another name
         side_only = ("litert-lm-npu", "litert-lm-cpu-ynnpack", "litert-lm-cpu-xnnpack")
-        return sum(1 for _, r in recs
-                   if (r.get("runtime") == rt or (r.get("runtime") or "").startswith(rt + "-")
-                       and r["runtime"] not in side_only)
-                   and (r.get("model") or {}).get("id") == model and r.get("task") == task)
+        return [(p, r) for p, r in recs
+                if (r.get("runtime") == rt or (r.get("runtime") or "").startswith(rt + "-")
+                    and r["runtime"] not in side_only)
+                and (r.get("model") or {}).get("id") == model and r.get("task") == task]
 
     def lines(self, name):
         out = []

@@ -23,7 +23,7 @@ beginning of the reply is one nobody checked, never one that passed (NOT_WHOLE).
 
 repeats() reads the whole reply, thinking included:
 
-  1. fewer than half of its pieces of six characters are different (cell_gate.degenerate at 0.5), and
+  1. fewer than half of its pieces of six characters are different (alike), and
   2. fewer than NEW_AT_THE_END of the words in the last third of its characters are new to it, numbers aside;
 
 or it ends in a passage of a quarter of its words (SAID_AGAIN) that stands in it before, word for word: a long round of which
@@ -43,7 +43,6 @@ import unicodedata
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "android", "bench"))
-from cell_gate import degenerate  # noqa: E402
 from parsers import (RE_LLAMA_BRACKET, RE_LLAMA_LOG, RE_ORTGENAI_OUTPUT, litert_replies, litert_reply,  # noqa: E402
                      llama_cli_reply, parse_llama_two_pass, text_integrity)
 import run_flags  # noqa: E402
@@ -54,6 +53,7 @@ SAMPLE, KEPT = 200, 4000        # the characters outputSample keeps: most runner
 TASKS = ("short-chat", "long-context-")     # the tasks whose reply is one text to one question
 PROMPTS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "prompts", "text")
 STOPPED, OVER, NOT_WHOLE = "reply-stopped-{}-of-{}", "reply-over-{}-of-{}", "reply-not-kept-whole"   # the run counts
+DIFFERENT, FEWEST = 0.5, 60     # the share of a reply's pieces that is not a loop's, and the characters it takes to say so
 NEW_AT_THE_END = 0.12
 SAID_AGAIN, PASSAGE = 0.25, 20      # the share of a reply's words, and the fewest words. On the stored replies of 2026-12-23: 0.39 in the one it is for, 0.13 in the next
 RE_WORD = re.compile(r"[^\W\d_]+")
@@ -84,6 +84,14 @@ def read_text(path, limit=SCAN_MAX_BYTES):
     return data.decode("utf-8", "replace")
 
 
+def alike(reply):
+    """Whether fewer than half of a reply's pieces of six characters are different. Coherent prose of 200 characters sits near
+    0.95, "handlinghandling" near 0.05."""
+    reply = reply.strip()
+    pieces = [reply[at:at + 6] for at in range(len(reply) - 5)]
+    return len(reply) >= FEWEST and len(set(pieces)) < DIFFERENT * len(pieces)
+
+
 def new_at_the_end(reply):
     """The share of the words in the last third of a reply's characters that it did not use before; 0 where no word is
     left there, only signs or numbers. Its very last word may be cut by the token budget and is left out, and so are
@@ -107,9 +115,10 @@ def said_again(words):
 
 
 def repeats(reply):
-    """Whether a reply goes round in circles: the module's lines, or one word again and again ("1. [Item 1] 2. [Item 2]")."""
+    """Whether a reply goes round in circles: the module's lines, or one word again and again ("1. [Item 1] 2. [Item 2]"). The
+    one rule: the runners' gate (cell_gate.py) and the short questions (answer_check.py) ask it too."""
     words = [word.lower() for word in RE_WORD.findall(reply)][:-1]       # the last one may be cut
-    return ((len(words) > 9 and len(set(words)) == 1) or (degenerate(reply, 0.5) and new_at_the_end(reply) < NEW_AT_THE_END)
+    return ((len(words) > 9 and len(set(words)) == 1) or (alike(reply) and new_at_the_end(reply) < NEW_AT_THE_END)
             or said_again(words) >= max(PASSAGE, SAID_AGAIN * len(words)))
 
 

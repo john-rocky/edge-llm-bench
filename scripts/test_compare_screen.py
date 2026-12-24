@@ -160,7 +160,7 @@ class ScreenTest(unittest.TestCase):
                 ("GATE_FAIL litert-lm org/m/litert long-context-1024-gen256 first='HOT serious' retry='SPREAD 12.0' (x)",
                  "The repeat was no better: the 3 counted runs were 12.0 % apart. Take its speed as a rough one."),
                 ("GATE_FAIL litert-lm org/m/litert long-context-1024-gen256 verdict='DEGENERATE 3' (x)",
-                 "The answer repeats itself in 3 of the 4 runs. That speed is not a result."),
+                 "The answer repeats itself in 3 of the 4 runs. Read its speed only together with that."),
                 ("SKIPPED litert-lm org/m/litert long-context-1024-gen256 reason=no-mac-arm",
                  "This Mac cannot run it, so it is left out. The log has the reason."),
                 ("waiting for a quiet machine: its load is 11.8. Waited 3 of 60 minutes; it gives up at 17:02.",
@@ -192,6 +192,7 @@ class ScreenTest(unittest.TestCase):
         good = {"warm": 80.0, "prefill": 800.0, "warm_n": 3, "spread": 5.0, "prefill_spread": 5.0, "text_fail_n": 0, "text_checked_n": 4, "records": []}
         said = {"arm": good, "problems": {}, "runs": {row.key: row.runs}}
         loops = "the reply repeats itself"
+        again = {"flagged": {row.key: ("DEGENERATE", "the answer repeats itself in 3 of the 4 runs")}}
         for change, begins, ends in (
                 ({}, "All checks passed: ", None), ({"arm": dict(good, warm_told=loops, every_reply=True)}, "All checks passed: ", None),
                 ({"arm": dict(good, warm_told=loops)}, "Not all checks passed.", "Its speeds are as measured but are not ranked."),
@@ -201,7 +202,10 @@ class ScreenTest(unittest.TestCase):
                 ({"arm": dict(good, spread=5.04)}, "Everything was measured. One speed is rough: ",
                  ", writing the answer, its runs lie 5.04 % apart; run it again when the computer is quiet."),
                 ({"arm": dict(good, text_fail_n=1)}, "Not all checks passed.", "Those runs are not counted."),
-                ({"flagged": {row.key: ("DEGENERATE", "the answer repeats itself in 3 of the 4 runs")}}, "Not all checks passed.", "is not a result."),
+                (again, "Not all checks passed.", "the answer repeats itself in 3 of the 4 runs: read its speed only together with that."),
+                ({**again, "arm": dict(good, warm_told=loops)}, "Not all checks passed.", "Its speeds are as measured but are not ranked."),
+                ({**again, "arm": dict(good, warm_told=loops, every_reply=True)}, "All checks passed: ", None),
+                ({"flagged": {row.key: ("DEAD", "2 of the 4 runs gave no speed")}}, "Not all checks passed.", "in the repeat too: that speed is not a result."),
                 ({"problems": {row.key: "a reason"}}, "Not all checks passed.", ": a reason."),
                 ({"runs": {row.key: 2}}, "Not all checks passed.", "finished."),
                 ({"busy": True}, "Not all checks passed.", "without --now."),
@@ -225,6 +229,12 @@ class ScreenTest(unittest.TestCase):
                 # what was found stands behind it, where nothing but a rough speed is in the way
                 more = compare_screen.last_line(checks._replace(found=("A is faster.", "B is not.")))
                 self.assertEqual(more, last if checks.wrong or checks.notes else f"{last} A is faster. B is not.")
+
+    def test_what_the_reference_answers_says_nothing_about_the_mac(self):
+        row = compare_screen.Measurement(compare_screen.model_list.MAC_ANCHOR)
+        for kind, notes in (("SPREAD", 1), ("DEGENERATE", 0)):
+            checks = compare_screen.checked([row], {}, {}, {row.key: row.runs}, flagged={row.key: (kind, "a reason")})
+            self.assertEqual((sum("This Mac was not steady" in line for line in checks.notes), checks.wrong), (notes, []))
 
     def test_a_runtime_with_one_of_the_two_speeds(self):
         """The table shows the speed it has, so the sentence names the other one."""

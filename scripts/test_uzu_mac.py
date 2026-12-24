@@ -204,6 +204,31 @@ class UzuContractTests(unittest.TestCase):
             self.assertEqual(raw["stats"]["memory_used_bytes"], 42000000)
             self.assertEqual(rss["childPeakRSSBytes"], 123000000)
 
+    def test_a_loop_after_the_first_200_characters(self):
+        """The whole reply is read, the reasoning included."""
+        start = "A phone can work offline, keep private data local, and answer without a network."
+        loop = start + " The phone can take a photo and send it to a friend." * 8
+        for reasoning, text, stuck in (("", loop, True), (loop, "Paris.", True), (start, "Paris.", False)):
+            with self.subTest(reasoning=reasoning[-9:], text=text[-9:]), self.temporary_directory() as temp:
+                out = Path(temp) / "loop.jsonl"
+                argv = ["uzu_mac.py", "--model-id", "trymirai/Qwen3.5-0.8B-M", "--recipe", "Mirai-M",
+                        "--output", str(out), "--cache-dir", str(Path(temp) / "cache")]
+
+                def simulated_reply(cmd, reasoning=reasoning, text=text, **kwargs):
+                    Path(cmd[cmd.index("--worker-result") + 1]).write_text(json.dumps({
+                        "ok": True, "engineVersion": "synthetic fixture", "text": text, "reasoning": reasoning,
+                        "stats": {"time_to_first_token": 0.1, "generate_tokens_per_second": 1.0,
+                                  "prefill_tokens_per_second": 1.0, "tokens_count_input": 10,
+                                  "tokens_count_output": 5, "memory_used_bytes": 42000000}}))
+                    Path(cmd[cmd.index("--rss-result") + 1]).write_text(json.dumps({"childPeakRSSBytes": 123000000}))
+                    return subprocess.CompletedProcess(cmd, 0)
+
+                with patch.object(sys, "argv", argv), patch.object(uzu_mac.subprocess, "run", side_effect=simulated_reply):
+                    with contextlib.redirect_stdout(io.StringIO()):
+                        uzu_mac.main()
+                rec = json.loads(out.read_text())
+                self.assertEqual((rec["textCheck"]["degenerate"], rec["status"]), (stuck, "failed" if stuck else "ok"))
+
 
 if __name__ == "__main__":
     unittest.main()

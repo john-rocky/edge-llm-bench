@@ -521,11 +521,6 @@ cmd_run(){
     else
       refused=0
     fi
-    if [[ "$verdict" == DEGENERATE* ]]; then
-      # A repetition loop reproduces on re-run: flag, keep, never retry (cell_gate.py).
-      echo "GATE_FAIL $rt $mid $task verdict='$verdict' (output is a repetition loop — not retried; the rate is not a measurement)" \
-        | tee -a "$OUT/FLAGGED.txt"
-    fi
     if [[ "$verdict" == HOT* || "$verdict" == SPREAD* || "$verdict" == DEAD* || "$verdict" == COLLAPSE* || "$verdict" == GATE_ERROR* ]]; then
       if [ -n "$GATE_DEADLINE" ] && [ "$(cell_opt anchor "" ${opts[@]+"${opts[@]}"})" != 1 ]; then
         # the re-run, then every cell after it (rest_after) and the pause owed before the next one
@@ -551,6 +546,12 @@ cmd_run(){
       case "$verdict" in *serious*|*critical*) serious_wait="$SERIOUS_COOLDOWN" ;; esac
       [[ "$verdict" == HOT* || "$verdict" == SPREAD* || "$verdict" == DEAD* || "$verdict" == COLLAPSE* || "$verdict" == GATE_ERROR* ]] \
         && echo "GATE_FAIL $rt $mid $task retry='$verdict' (retry kept; flagged capture in device-jsonl-flagged/)" \
+        | tee -a "$OUT/FLAGGED.txt"
+    fi
+    if [[ "$verdict" == DEGENERATE* ]]; then
+      # A re-run repeats a reply that repeats itself: flag, keep, never retry. The tables keep the number with the reason
+      # beside it, in no order (stored_reply.py).
+      echo "GATE_FAIL $rt $mid $task verdict='$verdict' (the reply repeats itself — not retried, a re-run repeats it too)" \
         | tee -a "$OUT/FLAGGED.txt"
     fi
   done < <(cells_for ios "$cells_file" 2> >(tee -a "$OUT/SKIPPED.txt" >&2))

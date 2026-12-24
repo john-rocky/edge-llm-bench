@@ -22,9 +22,9 @@ import uuid
 import measured_files
 import program_names
 from asr_rtf_mac import device_info, host_snapshot, sha256
-from cell_gate import degenerate
 from gen_task_prompts import PROMPTS, VERSIONS
 from import_native_benchmark import ONE_ENGINE
+import stored_reply
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "android" / "bench"))
@@ -269,10 +269,10 @@ def run_cell(args, path):
                     # Every text run carries its own verdict: a record with textCheck turns
                     # the session's reply screen off for the whole cell.
                     verdict = text_integrity(text)
-                    if degenerate(record["outputSample"], 0.5) and "text-repetition-loop" not in verdict["flags"]:
+                    if stored_reply.repeats(text) and "text-repetition-loop" not in verdict["flags"]:
                         verdict["flags"].append("text-repetition-loop")
                         verdict["status"] = "FAIL"
-                        verdict["method"] += " + cell_gate.degenerate(outputSample, 0.5)"
+                        verdict["method"] += " + stored_reply.repeats, the whole reply"
                     conditions["textCheck"] = verdict
                     repetition = verdict["status"] == "FAIL"
                 read_metrics(info, metrics, native)

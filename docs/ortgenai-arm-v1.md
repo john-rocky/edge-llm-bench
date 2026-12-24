@@ -219,14 +219,10 @@ A `long-context-*` run carries `conditions.textCheck` =
 `android/bench/parsers.text_integrity` of its decoded text, the screen the
 LiteRT-LM context-prompt launches carry; a short-chat run on the Mac or the iPhone is
 screened like every Apple arm, by the runner's post-capture gate
-(`cell_gate.degenerate` on `outputSample`). An Android record has no
-`outputSample` (the Android runner fills it only for the ExecuTorch arm), and
-`degenerate` does not judge a sample under 60 characters, an empty one included,
-so the gate does not see an Android short-chat run's text: read the run's
-`*.decoded.txt` (`provenance.decodedText`). The 2026-10-15 Pixel 8a short-chat
-runs were read that way: each is on topic (the model's thinking about the
-prompt, cut at the 128-token budget), and the three runs of a cell carry the
-same text. The bar is the same for every arm and is not raised for this
+(`scripts/cell_gate.py`, `DEGENERATE`), which asks `stored_reply.repeats` of the
+whole decoded text. The Android runner's gate asks it too, and nothing is
+measured again for it. The gate says nothing of an empty reply or of one off the
+question: read the run’s `*.decoded.txt` (`provenance.decodedText`). The bar is the same for every arm and is not raised for this
 one. A reader should know one thing it does not catch: on the CPU folder the
 0.6B model's greedy 1K thinking ends in a loop of one or two sentences over its
 last ~70 tokens (read on the Mac and on the Galaxy S26, 2026-10-07); the screen
