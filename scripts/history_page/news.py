@@ -598,6 +598,20 @@ def _not_judged(line, old, new, metric):
     return OTHER_ANSWER if len(states) > 1 or " / " in "".join(states) else _start(line, old, new, metric, beside=True)
 
 
+def not_counted(line, last):
+    """[(metric, the point of the newest version, why)] of the speeds that the last run read from two versions side by side and that say
+    nothing about a change: the starts of the two were not alike, or a side has too few runs."""
+    out = []
+    for engine in () if line["own"] else older_versions(line):
+        for old, new in measured_beside(line["every"], engine, line["current"]["engine"]):
+            for metric in SPEEDS if new["sitting"] in last else ():
+                one, other = _answers(old, new, metric)
+                if regression_value(one, metric) and regression_value(other, metric) and _compared(line, metric):
+                    few = "" if changed.tells(_side(one, metric), _side(other, metric)) else changed.FEW_WORDS
+                    out += [(metric, new, why)] if (why := _not_judged(line, one, other, metric) or few) else []
+    return out
+
+
 def _between_days(line, old, new, metric, verdict):
     """-> (verdict, [why it is open]) for two versions of different days, from what regression_rule.py says of the two numbers. A
     speed or memory counts as changed only where the runs that count lie apart, enough of them on both sides, and where the new

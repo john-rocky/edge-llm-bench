@@ -14,7 +14,8 @@ digest  writes DIR/page/digest.txt (at most five lines for a chat, one line when
         have "tell": true, as the whole file then has: under "open" a fall that only a second night can decide, under "still" one
         that a second night confirms, under "back" what an earlier run said and this one does not show any more. "recovered" is
         there where a number fell again: the day on which the fall before this one was over. "cell" is the row of the list that made
-        the newer number.
+        the newer number. "not_counted" has the pairs of the last run, of two versions side by side, that say nothing about a change,
+        each with the reason.
 --subject NAME, a runtime (for example litert-lm): both are told from its side, how it stands against the others and what
         changed for it. Without it they take no side: which runtime is the fastest, and what changed for each.
 --run FOLDER, a folder of DIR/raw: the text is about this run (default: about every folder of the last week); repeat it for more.

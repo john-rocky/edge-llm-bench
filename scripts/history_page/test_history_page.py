@@ -1573,6 +1573,19 @@ class HistoryPage(unittest.TestCase):
             (cell,) = self.digest()[1]["cells"]
             self.assertEqual((cell["cell"], cell["before"]["engine"], cell["now"]["engine"]), (found, "v0.20.0", "v0.21.0"), len(lines))
 
+    def test_a_pair_that_says_nothing_about_a_change(self):
+        """Two versions side by side: with an unlike clock at the start, or with two runs. The last run alone is told, with the row of its list."""
+        row = f"android litert-lm {self.head} backend=cpu file=Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm context-tokens=2048"
+        rows = [row, f"{row} engine-build=v0.21.0 beside=v0.21.0"]
+        for n, (new, runs, why) in enumerate((({}, 3, ""), ({"start_mhz": 2900.0}, 3, "clock"), ({}, 2, "fewer than 3 counted runs"), ({}, 3, ""))):
+            name = self.results.session(f"2026-12-{7 * n + 1:02d}", [("litert-lm-cpu", "v0.20.0", 20, 100), ("litert-lm-cpu", "v0.21.0", 20, 82, new)],
+                                        run=f"{n + 1:04d}", runs=runs, list={"file": "week.cells"})
+            self.note(name, "list.cells", *rows)
+            records._CELLS.clear()
+            found = self.digest()[1]["not_counted"]
+            self.assertEqual({(c["metric"], c["sitting"], c["cell"]["row"]) for c in found}, {(m, name, rows[1]) for m in ("decode_tps", "prefill_tps") if why})
+            self.assertTrue(all(why in c["why"] for c in found), found)
+
     def test_a_row_that_a_device_can_never_run_is_on_the_page_only(self):
         """The words are the ones that the runner writes: with others, the text would repeat the row every week."""
         source = "".join(open(os.path.join(records.ROOT, *path), encoding="utf-8").read() for path in (("scripts", "cloud_week", "android.py"), ("android", "ddp", "run_ddp.py")))

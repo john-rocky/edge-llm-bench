@@ -3030,6 +3030,13 @@ def cloud_cases(nr):
     session("0001", "b", at(0, "02:50"))
     ok(not w.calls(at(0)) and "run 0001 of 03-02: a complete, b complete; 9.00 dollars in 7 days of 10; its last start, 03-02 03:00: run 0001: complete" in line(at(0)),
        "started, ended, and what it cost")
+    words = f"{nr.CLOUD_LOOK} at litert-lm v0.22.0 on a for litert-lm org/Tiny (x): the pinned version gave no speed there."
+    for name, text in (("f0a1b2c-news-a.txt", f"another line\n{words}\n"), ("0001-news-a.txt", "a number is lower\n")):
+        os.utime(w.write(f"cloud/res/log/{name}", text), (at(0, "02:00").timestamp(),) * 2)
+    f = w.facts(at(0))
+    ok([x.what for x in f["findings"] if x.id == "cloud:look:f0a1b2c"] == [f"the cloud week, run f0a1b2c: {words}"] and not w.calls(at(0))
+       and words in nr.render(f, [], {}, at(0)), "a first look without its pinned half: one entry in the sheet, and no call")
+    ok(not [x for x in w.facts(at(2))["findings"] if x.id.startswith("cloud:look")], "... on one morning")
     says(good + "01:00:02 run 0002: a\n01:00:09 a-1: sent, about 6 minutes\n", at(1, "01:04"))
     w.night(1, "r2")
     ok(not w.calls(at(1, "03:30")), "a run that said something within three hours is at work")

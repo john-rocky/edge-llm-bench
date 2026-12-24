@@ -25,6 +25,7 @@ sys.path[:0] = [str(ROOT / "scripts/cloud_week"), str(ROOT / "ios/ddp")]
 import cloud
 import fake_cloud
 import iphone
+import session
 import settings
 from test_published_app import index_of, make_bundle
 import test_week
@@ -170,6 +171,7 @@ class IphoneTest(unittest.TestCase):
         self.assertEqual((doc["device_name"], doc["state"], doc["rows_with_records"], doc["rows_without_number"]),
                          ("iPhone 16 Pro", "complete", 6, []))
         self.assertEqual(doc["engines"], {"litert-lm": ["v0.21.0"], "llama.cpp": ["b12986"], "mlx": ["0.33.0"]})
+        self.assertEqual((doc["pins"] or {}).get("commit"), (session.pins_now(0) or {}).get("commit"), "the version pins of the plan")
         self.assertEqual({key: len(found) for key, found in records.items()}, {
             (runtime, task, version): 2 for runtime, version in (("litert-lm", "v0.21.0"), ("llama.cpp", "b12986"), ("mlx-swift", "0.33.0"))
             for task in ("short-chat", "native-benchmark-1024x256")})

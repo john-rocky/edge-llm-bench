@@ -190,6 +190,7 @@ KEYS = {"morning_call": "a call reaches nobody", "mac_timing_lock": "nothing wai
         "coreai_bundles": "the rows with a Core AI bundle stay out"}
 CLOUD_SILENT_H = 3      # a run on rented phones says something at every job
 CLOUD_END = "cloud-week: "      # its last line begins with this, whatever happened
+CLOUD_LOOK = "No answer from this look"      # so begins the line of a text for the setting tell when a first look at a release was paid for nothing
 CLOUD_GOOD = re.compile(r"(run \w+ (is|goes on|was cut off|stopped)|run \w+:|another start|nothing (due|to do|runs))")
 week_news = optional("week_news")     # the same week as its bucket has it
 beside_job = optional("standing")      # the programs beside the job, and what ends on a day
@@ -2407,6 +2408,11 @@ def cloud_week(now, probes):
     if not out and begun and now - begun > datetime.timedelta(days=days + 2):
         out.append(Finding("cloud:old", True, f"the cloud week has brought no result since {begun:%m-%d %H:%M}, one is due every {days} days"
                            + (f"; it says: {job.one_line(ends[-1], 200)}" if ends else ""), look(log), "old", f"then: {here(again, top)}"))
+    for f in sorted(glob.glob(os.path.join(results, "log", "f*-news-*.txt"))):
+        run, told = os.path.basename(f).split("-")[0], written(f)
+        if told and datetime.timedelta() <= now - told < datetime.timedelta(hours=MISSED_H):      # in the sheet of the morning after it
+            out += [Finding(f"cloud:look:{run}", False, f"the cloud week, run {run}: {job.one_line(line, 400)}", look(f), "look")
+                    for line in job.read_lines(f) if line.startswith(CLOUD_LOOK)]
     paid = sum((d.get("money") or {}).get("billed") or 0 for t, d in runs if t > now - datetime.timedelta(days=7))
     said = "no start yet" if not (wrote and lines) else f"its last start, {wrote:%m-%d %H:%M}: " + (
         job.one_line(ends[-1], 200) if ended else "it runs, or was cut off")

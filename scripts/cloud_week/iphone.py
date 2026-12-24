@@ -220,7 +220,7 @@ def plan(ctx):
     kept = None if ctx.dry_run else read_doc(ctx.store, kept_as)
     if kept:
         return kept
-    path = ctx.settings["lists"][ctx.device]
+    pins, path = session.pins_now(ctx.store.now()), ctx.settings["lists"][ctx.device]
     base, newer = versions(ctx.index, ctx.settings["new_releases"])
     if base != (pin := run_cell.load_pins()["android_pins"]["litert-lm"]):
         ctx.less.append([False, f"No iPhone app of LiteRT-LM {pin} is published, so the iPhone runs {base}."])
@@ -273,7 +273,7 @@ def plan(ctx):
             parts[-1]["pinned_only"] = job(name, [{**row} for row in pinned])
     if not parts:
         raise SystemExit("; ".join(dict.fromkeys(row["skip"] for row in every)))
-    planned = {"parts": parts, "device_name": device_name(ctx.device), "rows": [row["row"] for row in every], "lost": lost, "less": ctx.less,
+    planned = {"parts": parts, "device_name": device_name(ctx.device), "pins": pins, "rows": [row["row"] for row in every], "lost": lost, "less": ctx.less,
                "skips": [{"row": row["row"], "reason": row["skip"]} for row in every if "skip" in row],
                "beside": {"litert-lm": newer} if any("beside" in row for row in every) else {}, "newer_first": newer_first, "apps": apps,
                "list": {"file": os.path.basename(path), "sha256": run_cell.sha256_file(path), **ctx.older, **({"later": later} if later else {}),

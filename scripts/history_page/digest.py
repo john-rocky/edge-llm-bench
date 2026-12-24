@@ -8,7 +8,7 @@ import standings as S
 import steps
 from changed import MIN_RUNS
 from names import device_name, model_name, own_build, runtime_of, same_version, shown_model, version_key, version_name
-from news import CALLED, FIRST_ANSWERS, before_run, list_row, newest, versions_here
+from news import CALLED, FIRST_ANSWERS, before_run, list_row, newest, not_counted, versions_here
 from regression_rule import SPREAD_FLAG
 from run_flags import told_words
 from words import (ANSWERS, METRIC, change_words, day, days, few_runs, how_measured, listing, natural_change, not_decided_yet, number, plural, recovered, sentence,
@@ -924,6 +924,8 @@ def changes(data):
             "other_files": [{**_cell(data, c), "tell": c["tell"]} for c in found["files"]],
             "other_archives": [{"own_build": label, "build": new, "before": old, "seen_on": seen} for label, (new, old, seen) in other_archives(data).items()],
             "not_comparable": [{k: v for k, v in _cell(data, c).items() if k not in ("direction", "worse", "change_pct")} for c in found["unlike"]],
+            "not_counted": [{"metric": metric, "sitting": point["sitting"], "why": why, "cell": list_row(data["folder"], line, point)}
+                            for line in data["lines"] for metric, point, why in not_counted(line, data["last"])],
             "new_versions": [{"runtime": rt, "version": new, "before": sorted(old)} for (rt, new), old in sorted(found["versions"].items())],
             "without_number": [{"device": m["device"], "device_name": _plain_name(data, m["device"]),
                                 "processor": m["processor"] or None, "model": (m["model"] + " " + m["label"]).strip(), "file": m["file"] or None,

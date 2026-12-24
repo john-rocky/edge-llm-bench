@@ -53,7 +53,7 @@ export BENCH_CLOUD_PROJECT=<Cloud project> BENCH_CLOUD_BUCKET=<bucket>
 ./bench cloud-week --first
 ```
 
-This first run costs about 0.81 dollars. A week on a Galaxy S26, an iPhone 16 Pro and a Pixel 9 costs at most 35 dollars. A new LiteRT-LM release is measured beside the old one for two weeks, and each of these weeks costs at most 55. You can set other limits. [docs/cloud-week.md](docs/cloud-week.md) says what you need, and how it runs every week by itself.
+This first run costs about 0.81 dollars. A week on a Galaxy S26, an iPhone 16 Pro and a Pixel 9 costs at most 35 dollars. A new LiteRT-LM release is measured beside the old one for two weeks, or for up to four when the two could not be compared, and each of these weeks costs at most 55. You can set other limits. [docs/cloud-week.md](docs/cloud-week.md) says what you need, and how it runs every week by itself.
 
 ## Check an engine release
 

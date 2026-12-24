@@ -711,7 +711,8 @@ It checks the folder (closed, whole, nothing counted twice, no serial number, no
 `results/raw`, writes its `SESSION.json` in the form of the job's lab sessions and runs the post. A folder whose run calls
 itself `partial` comes in as well, one with a crashed launch too: the rows with a number count, each other row keeps its reason
 (`SESSION.json` `cloud_week.rows_without_number`), and the checker reads its `FAILURES.txt` lines as notes. A second call with the
-same folder changes nothing; other contents under the same name are refused. The checkout has to be on `main`. Exit codes and
+same folder changes nothing; other contents under the same name are refused. The week is read by the version pins its plan took, when
+`main` had the same versions then; a checkout that has other versions for the week's days than `main` has to be brought to `main` first. The checkout has to be on `main`. Exit codes and
 the order of the checks are in the script's head. Its campaign names carry no `dashboard`, so these runs never stand in for the
 attached phone and never answer "is `s26-ddp` due".
 

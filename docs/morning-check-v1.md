@@ -195,7 +195,8 @@ called, unless the night's own firing did not find it either. A phone under its 
 is short even without the model copies the job takes off itself.
 
 The week on rented phones (`./bench cloud-week`) is read from what it leaves on this computer: the launchd agent of its
-timer, the log of that agent, and the `SESSION.json` files of its results folder (state, dollars).
+timer, the log of that agent, and the `SESSION.json` files of its results folder (state, dollars). A first look at a release whose
+pinned version gave no speed is one entry in the sheet of the next morning: it was paid and says nothing.
 
 ### The news of the week on rented phones
 

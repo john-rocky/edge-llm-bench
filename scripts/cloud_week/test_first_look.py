@@ -52,7 +52,7 @@ class Due(unittest.TestCase):
         self.assertEqual(got["run"], NAMES[0])
         self.assertRegex(got["run"], r"^f[0-9a-f]{6}$")
         self.assertEqual((got["settings"]["devices"], got["settings"]["releases"]), (["m1q-36"], NEW))
-        self.assertEqual(got["settings"]["lists"], {"android": first_look.LISTS["litert-lm"]})
+        self.assertEqual(got["settings"]["lists"], {"android": settings.LISTS["android"]})
 
     def test_off_and_nothing_new(self):
         self.assertFalse(settings.DEFAULTS["first_look"], "the switch is off until somebody turns it on")
@@ -69,8 +69,7 @@ class Due(unittest.TestCase):
         both = {**NEW, "llama.cpp": "b14000"}
         self.assertEqual(self.due(2, releases=both)["settings"]["releases"], NEW)
         got = self.due(4, {NAMES[0]: look(2)}, releases=both)
-        self.assertEqual((got["settings"]["releases"], got["settings"]["lists"]),
-                         ({"llama.cpp": "b14000"}, {"android": first_look.LISTS["llama.cpp"]}))
+        self.assertEqual(got["settings"]["releases"], {"llama.cpp": "b14000"})
 
     def test_a_week_that_carries_the_release_is_the_first_night(self):
         self.assertIsNone(self.due(9, {"0002": claim(3)}))
@@ -93,7 +92,7 @@ class Due(unittest.TestCase):
         self.assertIsNotNone(self.due(99, {**runs, "0002": claim(5)}), "a week too soon after it is no second night")
 
     def test_a_week_moved_something_that_a_look_cannot_repeat(self):
-        """Another model, a build of llama.cpp that the short list does not have, another phone, the other release."""
+        """Another model, a build of llama.cpp that no look measures, another phone, the other release."""
         both, llama = {**NEW, "llama.cpp": "b14000"}, "{} ggml-org_gemma-4-E2B-it-GGUF_gemma-4-E2B-it-Q4_0.gguf native-benchmark-1024x256"
         for moved in ({"m1q-36": [E2B.replace("E2B", "E4B")]}, {"m1q-36": [llama.format("llama.cpp-gpu")]}, {"tokay-35": [E2B]}):
             self.assertIsNone(self.due(24, {"0002": claim(3, both, moved=moved)}, releases=both), moved)
@@ -182,36 +181,33 @@ class Moved(unittest.TestCase):
         self.assertEqual(self.moved(old, [(80, 30), (81, 30.1), (82, 30.2)], exitCode=1), [])
         self.assertEqual(self.moved(old, [(80, 30), (81, 30.1), (82, 30.2)], protocolFlags=["backend-not-registered"]), [])
 
+    def test_the_other_file_of_a_llama_cpp_release(self):
+        """Its records say b13368-snapdragon, and the pin and the release have the bare name."""
+        records = [{"runtime": "llama.cpp", "model": {"id": "org/Tiny-GGUF", "file": "tiny.gguf"}, "task": "native-benchmark-1024x256", "engineVersion": version,
+                    "metrics": {"promptTokensPerSecond": speed + n}, "conditions": {"exitCode": 0}}
+                   for version, speed in (("b13368-snapdragon", 100), ("b14000-snapdragon", 80)) for n in range(3)]
+        self.assertEqual(first_look.moved(records, {"llama.cpp": "b13368"}, {"llama.cpp": "b14000"}), ["llama.cpp tiny.gguf native-benchmark-1024x256"])
+
 
 class Lists(unittest.TestCase):
-    """The two lists of this repository, on the pinned builds as a run takes them (release.as_pinned)."""
-
-    def rows(self, path):
-        rows = [line for line in path.read_text().splitlines() if line.startswith("android ")]
-        return week.release.as_pinned(rows, run_cell.load_pins(), lambda line: None)
-
-    def without_turns(self, rows):
-        return {re.sub(r" turns=\S+", "", row) for row in rows}
-
-    def test_the_lists(self):
+    def test_the_rows_are_those_of_the_week(self):
+        """Two models, one task: on the CPU and the GPU for LiteRT-LM, on the CPU for llama.cpp. Each alone in its job."""
+        with open(Path(settings.ROOT, settings.LISTS["android"])) as fh:
+            weekly = [line.strip() for line in fh if line.startswith("android ")]
         pins = run_cell.load_pins()["android_pins"]
-        weekly = self.without_turns(self.rows(Path(settings.ROOT, settings.LISTS["android"])))
-        for runtime, path in first_look.LISTS.items():
-            path = Path(settings.ROOT, path)
-            rows = self.rows(path)
-            self.assertEqual(self.without_turns(rows) - weekly, set(), "a week and a look are two nights of one configuration")
-            files = json.loads(path.with_suffix(".files.json").read_text())
-            jobs = set()
-            for row in rows:
-                _, name, model, task, opts = parse_line(row)
-                self.assertEqual((name, task), (runtime, "native-benchmark-1024x256"), row)
+        plain = lambda row: re.sub(r" turns=\S+", "", row)      # noqa: E731
+        for runtime, jobs in (("litert-lm", ["gemma-4-e2b-cpu", "gemma-4-e2b-gpu", "qwen3.5-0.8b-cpu", "qwen3.5-0.8b-gpu"]),
+                              ("llama.cpp", ["gemma-4-e2b-cpu", "qwen3.5-0.8b-cpu"])):
+            rows = first_look.short(weekly, runtime)
+            self.assertEqual([week.release.options(row)["turns"] for row in rows], jobs)
+            self.assertEqual(set(map(plain, rows)) - set(map(plain, weekly)), set(), "word for word, but for the job")
+            for row in week.release.as_pinned(rows, run_cell.load_pins(), lambda line: None):
+                _, name, _, task, opts = parse_line(row)
+                self.assertEqual((name, task), (runtime, first_look.TASK))
                 self.assertGreaterEqual(int(opts["runs"]), 3, "fewer than three runs of a build are no answer")
-                self.assertNotIn(opts["turns"], jobs, "one row a job: only the new build comes beside it")
-                jobs.add(opts["turns"])
-                self.assertEqual(opts.get("engine-build", pins[runtime]).removesuffix("-pregpu"), pins[runtime],
+                self.assertEqual(re.sub("-(pregpu|snapdragon)$", "", opts.get("engine-build", pins[runtime])), pins[runtime],
                                  "a row of another build gets no new one beside it")
-                self.assertRegex(files[model][opts["file"]]["sha256"], r"^[0-9a-f]{64}$")
-            self.assertEqual(sum(map(len, files.values())), len({row.split()[2] + re.search(r"file=(\S+)", row)[1] for row in rows}))
+            self.assertEqual(len(first_look.listed(S, "m1q-36", runtime)), len(rows))
 
 
 class Command(unittest.TestCase):
@@ -234,11 +230,15 @@ class Command(unittest.TestCase):
             "latest": {"android-arm64": {tag: {name: {"tag": tag + kind, "archives": [archive(tag, kind)]} for name, kind in kinds.items()}
                                          for tag in tags}}, **({"upstream": {"llama.cpp": llama}} if llama else {})}))
 
+    def weekly(self, *rows):
+        """The bench's weekly list as the looks read it, with a model that they leave to the week; a week of the tests runs my.cells."""
+        rows = [row.replace("runs=1", "runs=3") + f" turns={first_look.MODELS[0]}" for row in rows]
+        self.write_list([*rows, LITERT.format(CPU, "other") + " turns=other"], "matrices/ddp-weekly-v1")
+
     def begin(self, **more):
         """A week is over, then a made-up v0.22.0 comes out: faster prompts on the CPU, the same on the GPU."""
         (self.folder / "matrices").mkdir()
-        runs = [row.replace("runs=1", "runs=3") for row in (LITERT.format(CPU, "tiny") + " turns=cpu", LITERT.format(GPU, "tiny") + " turns=gpu")]
-        self.write_list(runs, "matrices/ddp-first-look-litert-lm-v1")
+        self.weekly(LITERT.format(CPU, "tiny"), LITERT.format(GPU, "tiny"))
         self.settings(first_look=True, **more)
         self.assertIn("run 0001: complete", self.week())
         self.fake.paid.clear()
@@ -267,6 +267,36 @@ class Command(unittest.TestCase):
         self.assertNotIn("gave no number", "\n".join(self.lines("told.txt")), "the other one was left out on purpose")
         self.fake.ahead += DAY
         self.assertIn("nothing due", self.week())
+
+    def test_a_pinned_build_that_prints_no_speed_is_told(self):
+        """The other half of such a pair is paid for nothing."""
+        self.begin(devices=["m1q-36"])
+        self.fake.litert("v0.22.0", 401.25, 31.75, pinned=False)
+        self.fake.litert("v0.22.0-pregpu", 3001.25, 81.75, pinned=False)
+        (self.fake.out / "v0.21.0.litert").write_text("nothing\n")
+        self.week(code=1)
+        self.assertEqual(len(self.fake.paid), 2)
+        told = [line for line in self.lines("told.txt") if "this look" in line or "gave no number" in line]
+        self.assertEqual(told, ["No answer from this look at litert-lm v0.22.0 on m1q-36 for litert-lm org/Tiny native-benchmark-1024x256 "
+                                "backend=cpu (it ran and printed no speed): the pinned version gave no speed there."])
+        words = re.search(r'^CLOUD_LOOK = "(.+?)"', (Path(settings.ROOT) / "scripts/night_report.py").read_text(), re.M).group(1)
+        self.assertTrue(told[0].startswith(words), "the morning check finds the line by these words")
+        self.put("told.txt", "")
+        self.fake.ahead += 25 * HOUR
+        self.week()
+        self.assertEqual(len(self.fake.paid), 3, "the GPU moved")
+        self.assertNotRegex("\n".join(self.lines("told.txt")), "this look|gave no number", "told once")
+        reasons = {row["reason"] for row in self.session("cloud-release-m1q-36")["rows_without_number"]}
+        self.assertEqual(reasons, {first_look.STILL})
+
+    def test_a_job_over_the_limit_is_no_lost_answer(self):
+        self.begin(devices=["m1q-36"], dollars_per_release=1.9)
+        for build in ("v0.22.0", "v0.22.0-pregpu"):
+            self.fake.litert(build, 401.25, 31.75, pinned=False)
+        self.week(code=3)
+        self.assertEqual(len(self.fake.paid), 1)
+        self.assertEqual({row["reason"] for row in self.session("cloud-release-m1q-36")["rows_without_number"]}, {"over the limit of 1.33 dollars"})
+        self.assertNotIn("this look", "\n".join(self.lines("told.txt")), "it was not sent and not paid")
 
     def test_the_purse_holds_when_no_session_ends(self):
         """The platform takes every cancel and ends nothing: what each job can have cost at most counts as spent."""
@@ -314,8 +344,8 @@ class Command(unittest.TestCase):
         self.begin(devices=["m1q-36"])
         for build in ("v0.22.0", "v0.22.0-pregpu"):
             self.fake.litert(build, 501.25, 31.75, pinned=False)
-        rows = [row.replace("runs=1", "runs=3") for row in (LITERT.format(CPU, "tiny") + " turns=cpu", LITERT.format(CPU, "late") + " turns=late")]
-        self.write_list(rows, "matrices/ddp-first-look-litert-lm-v1")
+        rows = [LITERT.format(CPU, name).replace("runs=1", "runs=3") + f" turns={model}" for name, model in zip(("tiny", "late"), first_look.MODELS)]
+        self.write_list(rows, "matrices/ddp-weekly-v1")
         self.fake.hub_says["late"] = 503
         self.week(code=1)
         self.assertEqual(self.fake.paid, [], "the next start may find it")
@@ -327,7 +357,7 @@ class Command(unittest.TestCase):
     def test_two_new_releases_on_one_day(self):
         """A look at each, one after the other. The second has other rows than the first, and none of them is lost."""
         self.begin(devices=["m1q-36"])
-        self.write_list([LLAMA.format("", "tiny").replace("runs=1", "runs=3") + " turns=cpu"], "matrices/ddp-first-look-llama.cpp-v1")
+        self.weekly(LITERT.format(CPU, "tiny"), LITERT.format(GPU, "tiny"), LLAMA.format("", "tiny"))
         self.index(["v0.22.0"], llama="b14000")
         for build in ("v0.22.0", "v0.22.0-pregpu"):
             self.fake.litert(build, 401.25, 31.75, pinned=False)
@@ -351,6 +381,7 @@ class Command(unittest.TestCase):
             said.write_text("nothing\n")
         self.week(code=1)
         self.assertRegex("\n".join(self.lines("told.txt")), r"m1q-36 gave no number for what had one before: llama\.cpp org/Tiny-GGUF")
+        self.assertNotIn("this look", "\n".join(self.lines("told.txt")), "it was a week")
 
     def test_a_look_that_was_cut_off_keeps_its_release(self):
         self.begin(devices=["m1q-36"])
@@ -363,7 +394,7 @@ class Command(unittest.TestCase):
         now = round(self.fake.now())
         self.fake.objects[f"edge-llm-bench/week/state/{NAMES[0]}/claim.json"] = json.dumps({
             "kind": "release", "started": "2026-12-23T00:00:00Z", "epoch": now, "nonce": "0", "devices": ["m1q-36"], "limit": 3,
-            "lists": {"android": first_look.LISTS["litert-lm"]}, "releases": NEW, "only": None}).encode()
+            "lists": {"android": settings.LISTS["android"]}, "releases": NEW, "only": None}).encode()
         self.assertIn(f"run {NAMES[0]}: complete", self.week())
         self.assertEqual([json.loads(path.read_text())["engines"]["litert-lm"] for path in
                           sorted(self.folder.glob("cloud-week-results/raw/*cloud-release-m1q-36*/SESSION.json"))],
