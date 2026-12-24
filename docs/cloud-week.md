@@ -219,13 +219,23 @@ Under a line that says "Slower" stands a command: it searches for the release, t
 
 The three files in `page/` are those of the newest run. The bucket also keeps those of every run, as `page/0001.html`, `page/0001.txt` and `page/0001.json`. Where a run makes its page again at a later start, that one is `page/0001-2.html`, and so on. A record that comes back damaged is named and does not count; the other records of the phone do.
 
-What a run adds is mostly the phones' own logs: `automation/sessions/` in the bucket, and the folders `ddp` and `ddp-raw` of each run on your computer. Nothing reads them after the run has ended, so you can delete them then. `automation/inputs/` holds the models and the engine programs; what is missing there is copied again. Keep all of `edge-llm-bench/week/`: every run reads the records of all runs before it. Old ones count too: the last run of the version before, and repeated runs of one version, which show how much a number moves by itself.
+Keep all of `edge-llm-bench/week/`. Each run reads earlier records to compare versions and to see how much repeated runs of a version vary. Keep `automation/sessions/` until you have imported older archives, and keep a local run's `ddp/` until you have imported its folder. New archives include the session outputs the import needs. The models and programs in `automation/inputs/` are copied again as needed.
 
 On GitHub the log hides the name of your bucket. Open `https://storage.cloud.google.com/<bucket>/edge-llm-bench/week/page/index.html` in a browser that is signed in with an account that may read the bucket.
 
 `scripts/session_check.py` is not made for these folders. It checks the runs that this repository stores, and answers HOLD to any other.
 
 `./bench check-against mine.csv` says whether a table of your own numbers agrees with the numbers stored in this repository ([how](check-against.md)).
+
+### Bring a week from GitHub into your own records
+
+In the checkout that keeps your records, on `main`, sign in to read the bucket and use the same settings file as the workflow. Set `BENCH_CLOUD_PROJECT` and `BENCH_CLOUD_BUCKET` if the file leaves them to GitHub secrets.
+
+```bash
+python3 scripts/cloud_week_import.py --new ../your-repository/cloud-week.json
+```
+
+You can run this every day. It reads new phone archives oldest first, checks them and runs the [usual post](dashboard-autopilot-v1.md) for each. It reports any missing session outputs and continues with the next archive. Phones that `other_repository` sends to another checkout are posted there. Without that checkout they are skipped. Add `--check` to preview, or `--no-post` to stop after copying the records.
 
 ## How a run ends
 

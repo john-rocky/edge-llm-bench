@@ -804,15 +804,13 @@ post leaves the page uncommitted (the bench commit stands; the ledger says `FAIL
 **A weekly run with every runtime.** `./bench cloud-week` measures LiteRT-LM and the other runtimes in turns on one lab phone
 per model and calls its `hook` once per finished folder (one phone model,
 `<date>-cloud-<week, or the setting name>-<device>-<android|ios>`; `<date>-cloud-release-…` is the run a new release starts). On the
-host that renders the page the hook is
+host that renders the page, `python3 scripts/cloud_week_import.py FOLDER` checks the finished folder for completeness,
+duplicates, serial numbers and private paths, writes its records and a lab session's `SESSION.json` in `results/raw`,
+and runs the post. Give it `FILE.tar.gz` for one archive or run
+`python3 scripts/cloud_week_import.py --new SETTINGS.json` daily for GitHub runs, oldest first, with `--check` to preview
+or `--no-post` to stop before the post.
 
-```bash
-python3 <this checkout>/scripts/cloud_week_import.py <folder> [--check | --no-post]
-```
-
-It checks the folder (closed, whole, nothing counted twice, no serial number, no path of a person's folder), copies it into
-`results/raw`, writes its `SESSION.json` in the form of the job's lab sessions and runs the post. A folder whose run calls
-itself `partial` comes in as well, one with a crashed launch too: the rows with a number count, each other row keeps its reason
+A folder whose run calls itself `partial` comes in as well, one with a crashed launch too: the rows with a number count, each other row keeps its reason
 (`SESSION.json` `cloud_week.rows_without_number`), and the checker reads its `FAILURES.txt` lines as notes. A second call with the
 same folder changes nothing; other contents under the same name are refused. The week is read by the version pins its plan took, when
 `main` had the same versions then; a checkout that has other versions for the week's days than `main` has to be brought to `main` first. The checkout has to be on `main`. Exit codes and
