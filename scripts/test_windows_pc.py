@@ -857,13 +857,13 @@ class CompareTest(Temporary):
         self.assertEqual([line for line in out.splitlines() if line.startswith("On the ")], [
             "On the GPU (LiteRT-LM through WebGPU on Direct3D 12, llama.cpp through CUDA), the two are about the same at reading the prompt, within 5 %: LiteRT-LM 3937 to 4016, llama.cpp 3960 to 4040 tok/s.",
             "On the GPU (LiteRT-LM through WebGPU on Direct3D 12, llama.cpp through CUDA), LiteRT-LM is 1.25 times as fast as llama.cpp at writing the answer.",
-            # the line of 6 threads in methodology/fastest-forms.tsv: a size for Qwen3 0.6B on this task, and one for its other tasks
-            "On the CPU, with 4 threads each, llama.cpp is 2.51 times as fast as LiteRT-LM at reading the prompt; another public form of LiteRT-LM may be faster (v0.21.0 with 6 threads); with another model, text, phone or release it was up to 1.23 times as fast; not measured here yet.",
-            "On the CPU, with 4 threads each, llama.cpp is 2.00 times as fast as LiteRT-LM at writing the answer; another public form of LiteRT-LM may be faster (v0.21.0 with 6 threads); with another model, text, phone or release it was up to 1.15 times as fast; not measured here yet.",
+            # LiteRT-LM runs from its package here, the fastest form that the table knows for it
+            "On the CPU, with 4 threads each, llama.cpp is 2.51 times as fast as LiteRT-LM at reading the prompt.",
+            "On the CPU, with 4 threads each, llama.cpp is 2.00 times as fast as LiteRT-LM at writing the answer.",
             "On the GPU (LiteRT-LM through WebGPU on Direct3D 12, llama.cpp through CUDA), LiteRT-LM is 1.24 times as fast as llama.cpp at reading the prompt.",
             "On the GPU (LiteRT-LM through WebGPU on Direct3D 12, llama.cpp through CUDA), LiteRT-LM is 1.25 times as fast as llama.cpp at writing the answer.",
-            "On the CPU, with 4 threads each, llama.cpp is 2.02 times as fast as LiteRT-LM at reading the prompt; another public form of LiteRT-LM was measured here, up to 1.23 times as fast (v0.21.0 with 6 threads): the lead is larger.",
-            "On the CPU, with 4 threads each, llama.cpp is 2.00 times as fast as LiteRT-LM at writing the answer; another public form of LiteRT-LM was measured here, up to 1.15 times as fast (v0.21.0 with 6 threads): the lead is larger."])
+            "On the CPU, with 4 threads each, llama.cpp is 2.02 times as fast as LiteRT-LM at reading the prompt.",
+            "On the CPU, with 4 threads each, llama.cpp is 2.00 times as fast as LiteRT-LM at writing the answer."])
         self.assertEqual(out.count(f"\n{compare_starts.TO_THE_FIRST_TOKEN}\n"), 2)
         self.assertEqual(self.last(out), "All checks passed. Under each table stands which engine is faster, or why neither is called so.")
         self.assertIn("\nWarm: each engine started 3 times for a task, the engines in turns. The number of a start is the median of "

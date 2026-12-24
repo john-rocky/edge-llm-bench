@@ -4264,9 +4264,9 @@ class FirstFullPassTest(unittest.TestCase):
                     engine_artifact=f"engine.exe sha256:{program}", launch_pass=str(n + 1), counted_pass="5", source="one.jsonl") for m in range(3) for n in range(5)])
         def pair(model, program=ours, arm="litert-lm-cpu", rival="llama.cpp", fast=50):
             return [side(arm, fast, model, program), side(rival, 20, model, "00ff")]
-        words = "our own build; in a trial with two Qwen3 models, Google's package for Windows wrote its replies 1.6 to 3 times as fast, and with Qwen3 0.6B it read a 1,024-token prompt 1.3 times as fast; it has not been measured in this table yet"
+        words = "our own build; Google's Windows package ran in turns with our build. With its weight cache kept it read 1,024 tokens 1.3 to 1.9 times as fast on Gemma 4, Qwen3 0.6B and the 8-bit file of Qwen3 1.7B. With Qwen3 4B the prompt speeds were within 1 %. The package replied 1.4 to 3 times as fast on these Qwen3 files across the two tasks. This row shows our build because it has no full set of package runs"
         for metric in ("decode_tps", "prefill_tps", "ttft_ms"):
-            for model in ("Qwen3-0.6B", "Qwen3-4B", "Qwen3-1.7B", "gemma-4-E2B-it"):       # the trial's models and the others
+            for model in ("Qwen3-0.6B", "Qwen3-4B", "Qwen3-1.7B", "gemma-4-E2B-it"):       # models with different gains
                 for fast in (50, 9):    # ahead or behind
                     for one, other in (pair(model, fast=fast), pair(model, fast=fast)[::-1]):
                         self.assertIsNone(board.order("windows", LONG, one, other, metric), (metric, model, fast))
@@ -4294,16 +4294,17 @@ class FirstFullPassTest(unittest.TestCase):
                 self.assertIn(then, ("none", "stays"))
                 self.assertRegex(why, r"^[a-z].+[^.;]$")
 
-    def test_a_package_that_nobody_measured_takes_no_order_and_is_named_beside_the_number(self):
-        """2026-12-24: the laptop's GPU rows of LiteRT-LM run our own build too. Nobody has measured Google's package there: the order stays, and the row says it."""
+    def test_a_package_that_is_no_faster_or_not_measured_takes_no_order_and_is_named_beside_the_number(self):
+        """2026-12-24: the laptop's GPU rows of LiteRT-LM run our own build. Google's package takes the same time for the whole task on the NVIDIA GPU, and we have not measured it on the Intel GPU: the order stays, and the row says it."""
         with open(os.path.join(board.ROOT, "windows", "engine-pins.json"), encoding="utf-8") as fh:
             ours = json.load(fh)["litert-lm"]["v0.21.0"]["litert_lm_advanced_main_windows_sha256"]
         def side(arm, value, program, asked=None):
             a = board.arm_row([row("windows", arm, LONG, n == 0, value, timestamp=f"2026-12-23T0{m}:00:00Z", model_id="org/Qwen3-0.6B", prefill_tps=str(value), ttft_ms=str(value),
                                    engine_artifact=f"engine.exe sha256:{program}", launch_pass=str(n + 1), counted_pass="5", source="one.jsonl") for m in range(3) for n in range(5)])
             return arm, dict(a, open={"decode_tps": asked}) if asked else a
-        words, metric = "Our own build; Google's Windows package has not been measured on this GPU yet.", "decode_tps"
-        for unit in ("gpu", "gpu-igpu"):
+        metric = "decode_tps"
+        for unit, words in (("gpu", "Our own build; on this GPU Google's Windows package takes the same time for the whole 1,024 / 256 task, measured in turns with two models."),
+                            ("gpu-igpu", "Our own build; Google's Windows package has not been measured on this GPU yet.")):
             mine, free, rival = side(f"litert-lm-{unit}", 50, ours), side(f"litert-lm-{unit}", 50, "a1"), side("llama.cpp-gpu" if unit == "gpu" else "llama.cpp-igpu", 20, "00ff")
             if board.place("windows", mine[0]) != board.place("windows", rival[0]):
                 continue

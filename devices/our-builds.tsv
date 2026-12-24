@@ -1,4 +1,4 @@
 program	place	models	order	why
-0fa14d02f2187c614b34e533364cdcdbbc4a9ada2e3260efad5a9288814d6a68	CPU	*	none	our own build; in a trial with two Qwen3 models, Google's package for Windows wrote its replies 1.6 to 3 times as fast, and with Qwen3 0.6B it read a 1,024-token prompt 1.3 times as fast; it has not been measured in this table yet
-0fa14d02f2187c614b34e533364cdcdbbc4a9ada2e3260efad5a9288814d6a68	GPU	*	stays	our own build; Google's Windows package has not been measured on this GPU yet
+0fa14d02f2187c614b34e533364cdcdbbc4a9ada2e3260efad5a9288814d6a68	CPU	*	none	our own build; Google's Windows package ran in turns with our build. With its weight cache kept it read 1,024 tokens 1.3 to 1.9 times as fast on Gemma 4, Qwen3 0.6B and the 8-bit file of Qwen3 1.7B. With Qwen3 4B the prompt speeds were within 1 %. The package replied 1.4 to 3 times as fast on these Qwen3 files across the two tasks. This row shows our build because it has no full set of package runs
+0fa14d02f2187c614b34e533364cdcdbbc4a9ada2e3260efad5a9288814d6a68	GPU	*	stays	our own build; on this GPU Google's Windows package takes the same time for the whole 1,024 / 256 task, measured in turns with two models
 0fa14d02f2187c614b34e533364cdcdbbc4a9ada2e3260efad5a9288814d6a68	integrated GPU	*	stays	our own build; Google's Windows package has not been measured on this GPU yet
