@@ -753,7 +753,8 @@ def changes(tables, last, subject=None):
                     continue
                 for metric in JUDGED if own else SPEEDS:   # another runtime's memory is no news for the subject
                     fall = line["again"].get(metric) if own else None      # a fall of another runtime's speed is none for the worse
-                    before = [p for p in own_sessions(line, metric) if p is not current] if own and not line["own"] and metric in line["again"] else []
+                    held = own and not line["own"] and metric in line["again"] and regression_value(current, metric)     # None: its runs do not count
+                    before = [p for p in own_sessions(line, metric) if p is not current] if held else []
                     short = None if fall or not before else _too_few(max(before, key=lambda p: len(_runs(p, metric))), current, metric, FALL_RUNS, beside=False, same=True)
                     again = bool(before) and not short
                     if short:

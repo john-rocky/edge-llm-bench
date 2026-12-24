@@ -3582,6 +3582,14 @@ class HistoryPage(unittest.TestCase):
         self.assertIn('<td>50.0<sup>1</sup> <span class="cap">◇ 28 %</span>', stand)         # the prompt speeds have none
         self.assertIn("CPU (clock up to 28 % down): LiteRT-LM is behind llama.cpp in decode (20.0 to 25.0 tokens per second); ", self.digest()[0])
 
+    def test_a_run_past_the_clock_line_is_held_against_nothing(self):
+        """A short question on a phone of one's own: the session before has a number, and all runs of the last one had a clock that is too far down to count."""
+        held, chat, own = {"start_mhz": 2600.0, "protocolFlags": ["cpu-capped"], "cpusAllowedList": "0-5"}, {"task": "short-chat", "cold": True}, {"ddp": None}
+        self.results.session("2026-12-16", [("litert-lm-cpu", "v0.21.0", 20, 100, chat), ("llama.cpp", "b13500", 25, 50, chat)], phone=own)
+        self.results.session("2026-12-23", [("litert-lm-cpu", "v0.21.0", 20, 100, {**chat, **held}), ("llama.cpp", "b13500", 25, 50, chat)], phone=own)
+        self.assertIn("LiteRT-LM (no new number), 23 December 2026: no number of LiteRT-LM could be compared with an earlier one.", self.digest()[0])
+        self.assertIn("Qwen 3 0.6B", self.page())
+
     def test_one_runtime_only(self):
         self.results.session("2026-12-23", [("litert-lm-cpu", "v0.21.0", 20, 100)], run="0001")
         self.assertNotIn("Where LiteRT-LM stands", self.page())
