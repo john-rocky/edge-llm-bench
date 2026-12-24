@@ -166,8 +166,8 @@ def may_start(project):
         raise SystemExit(f"Device Run turns this account away: {str((doc.get('error') or {}).get('message'))[:200]}")
 
 
-def pull_outputs(store, folder, session, job, phone_log=None, limits=None):
-    """The week and the import of an older week read the same files of a session."""
+def pull_outputs(store, folder, session, job, phone_log=None, limits=None, left_out=None):
+    """The week and the import of an older week read the same files of a session. left_out = a pattern of names that stay in the bucket."""
     prefix = f"/automation/sessions/{session}/"
     top = os.path.join(folder, session)
     files = []
@@ -177,6 +177,8 @@ def pull_outputs(store, folder, session, job, phone_log=None, limits=None):
         rel = name[len(prefix):]
         if not name.startswith(prefix) or "\\" in rel or any(part in ("", ".", "..") for part in rel.split("/")):
             raise StoreError(f"{job}: an output file outside its folder")
+        if left_out and left_out.search(rel):
+            continue
         if limits:
             limits.add(size)
         files.append((name, size, os.path.join(top, rel)))

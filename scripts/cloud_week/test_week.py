@@ -2789,16 +2789,22 @@ class ImportWeeks(unittest.TestCase):
             self.fake.objects[base + "/provenance.txt"] = b"ro.serialno: TESTPHONE0001\n"
             self.fake.objects[base + "/run1_logcat.txt"] = b"phone TESTPHONE0001 on 192.168.10.21\n"
             self.fake.objects[base + "/system.log"] = b"TESTPHONE0001"
+            log = base.partition("/execution-")[0] + "/execution-1/logcat.txt"
+            self.fake.objects[log] = b"x" * (1 << 20)
         self.fake.objects[base + "/../../../../outside"] = b"bad"
         self.assertIn("not taken", self.take("--check", code=1)[0])
         del self.fake.objects[base + "/../../../../outside"]
-        self.assertEqual(self.take("--no-post"), [f"cloud-week import: {fixtures.ULTRA}: taken (--no-post)"])
+        # The log of the whole phone stays in the bucket and does not count toward the limit.
+        with mock.patch.object(cloud_week_import.archives, "MAX_BYTES", 1 << 20):
+            with mock.patch.object(cloud_week_import.archives, "LEFT_OUT", re.compile("no such name")):
+                self.assertIn("not taken: session outputs: too many", self.take("--check", code=1)[0])
+            self.assertEqual(self.take("--no-post"), [f"cloud-week import: {fixtures.ULTRA}: taken (--no-post)"])
         taken = self.raw / fixtures.ULTRA
         self.assertFalse((taken / "ddp-raw").exists())
         self.assertEqual(json.loads((taken / "ddp/scrub.json").read_text())["total"]["files"], 2)
         self.assertIn("ro.serialnoSha256", next(taken.rglob("provenance.txt")).read_text())
         self.assertNotRegex(next(taken.rglob("run1_logcat.txt")).read_text(), "TESTPHONE|192.168")
-        self.assertFalse(any(name.endswith("/system.log") for name in self.fake.fetched))
+        self.assertFalse(any(name.endswith(("/system.log", "/logcat.txt")) for name in self.fake.fetched))
 
     def test_an_unpublished_phone_with_and_without_another_repository(self):
         name = fixtures.ULTRA.replace("pa3q-35", "tokay-35")

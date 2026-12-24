@@ -659,7 +659,9 @@ def from_archive(args, name, source, bucket=None):
         import run_ddp
         try:
             for sid in sorted(missing):
-                cloud.pull_outputs(bucket, os.path.join(folder, "ddp"), sid, sid, limits=limits)
+                cloud.pull_outputs(bucket, os.path.join(folder, "ddp"), sid, sid, limits=limits, left_out=archives.LEFT_OUT)
+        except archives.Invalid as exc:
+            raise Refused(f"session outputs: {exc}") from exc
         except (cloud.StoreError, OSError, SystemExit) as exc:
             raise Refused("session outputs are missing or unreadable") from exc
         if session["platform"] == "android":
