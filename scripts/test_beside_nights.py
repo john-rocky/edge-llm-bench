@@ -279,6 +279,19 @@ class Nights(Bench):
         self.assertEqual(took[3.2], (self.PINNED["b"], f"ok; beside {NEW}: 0 of 1 lines, no room on the phone for the weight caches "
                                                        "of its lines (0.8 GB too little), left out of this run"))
 
+    def test_a_line_that_comes_back_before_launch_needs_room_for_its_cache(self):
+        self.nb.dev.update(split=[{"cells": self.b, "min_free_gb": 4}], extra_cells=[])
+        self.nb.schedule["cells"] = self.b
+        phone = self.new_phone(models=False)
+        self.nb.stage(self.b)
+        phone.gb = 3.2 + sum(f[0] for f in phone.files.values()) / 1e9
+
+        def turns(schedule, key, dev, args, info, *a, **k):
+            info["beside_rest"] = {} if k.get("ran") is not None else {self.b: {f"litert-lm/{NEW}": bg.NO_WEEK}}
+        _, reason = self.night(beside_rotation=turns)
+        self.assertEqual(self.runs[0][1], self.PINNED["b"])
+        self.assertIn("no room on the phone for the weight caches", reason)
+
     def test_too_little_room_for_the_pinned_rows_too(self):
         """The run does not start. The reason has the room that the pinned rows need, and nothing of the newer release."""
         self.nb.dev.update(split=[{"cells": self.b, "min_free_gb": 4}], extra_cells=[])

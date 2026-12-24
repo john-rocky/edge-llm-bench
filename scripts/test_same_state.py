@@ -1773,6 +1773,7 @@ class FirstFullPassTest(unittest.TestCase):
     def test_a_windows_program_is_ours_as_long_as_no_package_holds_it(self):
         """The next release that is built here has a checksum that no table knows."""
         lacks, note = board._WINDOWS_BUILD["CPU"][0], board._NOT_TRIED
+        self.assertIn("Google's package for Windows of this release has not been measured beside this build yet.", lacks)
         for metric in ("decode_tps", "prefill_tps", "ttft_ms"):
             for model in ("Qwen3-0.6B", "gemma-4-E4B-it"):
                 for fast in (50, 9):    # ahead or behind

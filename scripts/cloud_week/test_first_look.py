@@ -192,6 +192,7 @@ class Moved(unittest.TestCase):
 class Lists(unittest.TestCase):
     def test_the_rows_are_those_of_the_week(self):
         """Two models, one task: on the CPU and the GPU for LiteRT-LM, on the CPU for llama.cpp. Each alone in its job."""
+        week.check_lists({**S, "devices": ["m1q-36"]})     # even a row outside the look can keep the week from starting
         with open(Path(settings.ROOT, settings.LISTS["android"])) as fh:
             weekly = [line.strip() for line in fh if line.startswith("android ")]
         pins = run_cell.load_pins()["android_pins"]

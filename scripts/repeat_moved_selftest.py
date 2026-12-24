@@ -1107,6 +1107,13 @@ def small_moved(c, night):
     return (0.88, 1.0) if "Qwen3.5-0.8B" in c["model_id"] else (1.002, 0.998)
 
 
+def full_nights(ledger, landed):
+    """The S26 owes a repeat from the night after the first pairs until the same list runs again a week later."""
+    nights = [(landed + datetime.timedelta(days=n)).date().isoformat() for n in range(2, 8)]
+    return [r["started"][:10] for r in ledger] == nights and all(
+        (m := re.search(r"needs 41 minutes, (\d+) are left", r["reason"])) and int(m[1]) < 41 for r in ledger)
+
+
 def week_cases(tmp, key, order=False):
     """Two weeks of phone `key` in which a release lands on a Thursday, with the repeats and without: the week's runs are the same to the
     minute, and what moved has its second night after days, not after the week. The repeats alone: a phone with `first_when_due`
@@ -1135,7 +1142,7 @@ def week_cases(tmp, key, order=False):
     minutes = [round((e - s).total_seconds() / 60) for s, e, *_ in on.repeats]
     anchor = on.need[on.schedule["anchors"]] / 60
     # a phone whose nights are full measures nothing again before the week's next run, and says each time how much time was missing
-    full = not on.repeats and bool(on.said_of()) and all(re.search(r"needs \d+ minutes, \d+ are left", r["reason"]) for r in on.said_of())
+    full = not on.repeats and full_nights(on.said_of(), landed)
     ok((on.repeats or key == "s26" and full) and not off.repeats and all(f"{e:%H:%M}" <= "08:00" and gate == "0" and not cut and not lacks for _, e, gate, cut, lacks in on.repeats)
        and not on.over_firing and max(minutes, default=0) + anchor <= 60 and len({s.date() for s, *_ in on.repeats}) == len(on.repeats),
        f"week: {key}: {len(on.repeats)} repeats, one a night, at most 60 minutes with the anchor phase, over by 08:00, their files there "

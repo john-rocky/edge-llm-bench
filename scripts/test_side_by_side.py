@@ -4,6 +4,7 @@ run for a drop in speed, and in the words of both; it runs alone when the other 
 
   python3 scripts/test_side_by_side.py
 """
+import argparse
 import datetime
 import functools
 import json
@@ -586,6 +587,33 @@ class Evening(Frame):
         super().setUp()
         for model, gb in zip(FILES, (0.5, 0.4, 2.6, 3.1)):
             self.nb.hub[model, FILES[model]] = self.nb.blob(FILES[model], gb)
+
+    def test_the_evening_uses_the_plan_after_the_list_was_shortened(self):
+        nb, builds = self.nb, dj.NightBuilds(True, None)
+        args = argparse.Namespace(no_retake=True, dry_run=True)
+        plans = []
+
+        def plan(schedule, key, dev, args, info, *a, **k):
+            s = original(schedule, key, dev, args, info, *a, **k)
+            plans.append(s)
+            info["beside_rest"] = {nb.a: {"llama.cpp/b99999": dj.beside_guard.NO_WEEK}} if len(plans) == 1 else {}
+            s.unmeasured = lambda n=len(plans): f"estimate of plan {n}"
+            return s
+        original = dj.planned_sitting
+        with nb.on(MONDAY, planned_sitting=plan, make_room=lambda *a, **k: True):
+            dj.night_runs(nb.schedule, "nb", nb.dev, args, MONDAY, builds)
+        self.assertIn("estimate of plan 2", nb.said.getvalue())
+        self.assertEqual(builds.rest[nb.a], set())
+
+    def test_a_night_can_run_the_due_row_without_its_partners_copy(self):
+        nb, due = self.nb, row(QWEN[0])
+        copy = next(f for f in nb.phone.files if f.endswith(FILES[QWEN[1]]))
+        del nb.phone.files[copy], nb.phone.marks[copy]
+        with nb.on(TUESDAY, flat_server_missing=lambda *a: None):
+            files = dj.week_reruns(nb.schedule, "nb", nb.dev, {"rerun": [due]}, f"{TUESDAY:%F}")
+            part = dj.Part(next(iter(files)), 0.0, "rerun", dj.RERUN)
+            self.assertEqual(dj.came_along(part.cells), [row(QWEN[1])])
+            self.assertIsNone(dj.nothing_tonight(nb.schedule, "nb", nb.dev, argparse.Namespace(), [(part, 0.0)], TUESDAY, dj.NightBuilds(True, None)))
 
     def test_no_room_for_both(self):
         lit, lla = row(GEMMA[0]), row(GEMMA[1])
