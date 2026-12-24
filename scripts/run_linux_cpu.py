@@ -964,7 +964,7 @@ def engine_command(runtime, program, path, conditions, script=INSTRUMENT):
     return ["taskset", "-c", conditions["cpusAllowedList"], *words], engines.engine_env(runtime, program)
 
 
-def capture(directory, plan, file, task, conditions, device, thinking, asset, engine, max_wait, now, start, patience=0):
+def capture(directory, plan, file, task, conditions, device, thinking, asset, engine, max_wait, now, start, patience=0, previous=None):
     """One start of an engine: a record of each of its runs. start: what the records keep of its place among the others. patience: gate()'s."""
     program, version = engine
     # the caller's serve every cell; no second model guesses ahead (llama_server, litertlm_package_bench.py)
@@ -981,7 +981,7 @@ def capture(directory, plan, file, task, conditions, device, thinking, asset, en
         conditions["promptCache"] = False
         instrument = program.name
     else:
-        weights = cpu_weights.Launch(cache_for(file, asset))
+        weights = cpu_weights.Launch(cache_for(file, asset), previous)
         cmd += ["--cache-dir", str(weights.directory)]
         runs = litert_runs(cmd, env, log, wait, cpus, conditions["contextTokens"], file.get("fixed_context"))
         sampler = "engine-default"
@@ -1089,7 +1089,7 @@ def measure(args, directory, plan, manifest, files, rows):
     hashes = {}
     with tempfile.TemporaryDirectory() as temp:
         binaries = {rt: engines.install(rt, releases[rt], Path(temp)) for rt in runtimes}
-        asked = []
+        asked, previous = [], {}
         for (rt, _), file in sorted(files.items()):
             path = matrix.artifact_path(plan / "models", file)
             how = conditions
@@ -1101,8 +1101,10 @@ def measure(args, directory, plan, manifest, files, rows):
                     print(cpu_weights.NOTE, flush=True)
                     records = capture(directory, plan, file, NATIVE, conditions, device, manifest.get("thinking"),
                                       releases[rt], binaries[rt], args.max_wait, args.now,
-                                      dict(start=0, starts=manifest["starts"], repeated=False, startPlace=0))
+                                      dict(start=0, starts=manifest["starts"], repeated=False, startPlace=0), previous=previous)
                     hashes.update({r["id"]: file["sha256"] for r in records})
+                else:
+                    previous[directory_for_weights] = cpu_weights.snapshot(directory_for_weights)
                 how = dict(conditions, weights=directory_for_weights)
             asked.append(ask(directory, file, binaries[rt][0], path, how, manifest.get("thinking")))
         if any(asked):
@@ -1121,7 +1123,7 @@ def measure(args, directory, plan, manifest, files, rows):
                 records = capture(directory, plan, files[rt, mid], task, dict(conditions, contextTokens=lengths[task]), device,
                                   manifest.get("thinking"), releases[rt], binaries[rt], args.max_wait, args.now,
                                   dict(start=number, starts=1 if task == TEXT else manifest["starts"], repeated=again, startPlace=i),
-                                  0 if task == TEXT or manifest["starts"] < STARTS else next(patience, FOR_AN_ORDER[1]))
+                                  0 if task == TEXT or manifest["starts"] < STARTS else next(patience, FOR_AN_ORDER[1]), previous=previous)
             except StartDied as exc:
                 print(f"start failed: {exc}", flush=True)
                 with (directory / "FAILURES.txt").open("a") as stream:  # the report prints its lines (compare.print_failures)

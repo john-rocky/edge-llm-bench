@@ -24,6 +24,21 @@ CONSOLE = (engines.ROOT / "android/bench/testdata/litert-lm/"
 
 
 class LinuxTest(unittest.TestCase):
+    def test_a_cache_replaced_between_launches(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory, previous = Path(tmp), {}
+            cache, log = directory / "model.xnnpack_cache", directory / "run.log"
+            log.write_text(f"XNNPack weight cache loaded from '{cache}'")
+            cache.write_bytes(b"old")
+            cpu.cpu_weights.Launch(directory, previous).finish(log, [])
+            other = directory / "another"
+            other.write_bytes(b"new")
+            other.replace(cache)
+            with self.assertRaisesRegex(ValueError, "CPU weight cache changed between launches"):
+                cpu.cpu_weights.Launch(directory, previous).finish(log, [{"metrics": {}, "conditions": {}}])
+            self.assertTrue(log.with_suffix(".jsonl.rejected").read_text())
+            cpu.cpu_weights.Launch(directory, previous).finish(log, [])
+
     def test_disk_reserve_and_cleanup_after_the_last_copy_goes(self):
         weights = cpu.cpu_weights
         with tempfile.TemporaryDirectory() as tmp, patch.object(weights, "root", return_value=Path(tmp)):

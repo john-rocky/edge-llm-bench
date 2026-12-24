@@ -115,10 +115,13 @@ def evidence(before, after, output, path=Path):
 class Launch:
     """Take the evidence on both sides of the process, including its exit."""
 
-    def __init__(self, directory):
+    def __init__(self, directory, previous=None):
         directory.mkdir(mode=0o700, parents=True, exist_ok=True)
         self.directory = directory
         self.before = snapshot(directory)
+        # One comparison can use several models. Each cache has its own previous launch.
+        self.previous = previous
+        self.changed = previous is not None and previous.get(directory, self.before) != self.before
 
     def state(self, output):
         after = snapshot(self.directory)
@@ -126,15 +129,20 @@ class Launch:
 
     def finish(self, log, records, preparing=False):
         """Keep the evidence of a rejected start outside the tables, even when it was meant to count."""
-        state = self.state(log.read_text(encoding="utf-8", errors="replace"))
+        after = snapshot(self.directory)
+        state = evidence(self.before, after, log.read_text(encoding="utf-8", errors="replace"))
+        if self.previous is not None:
+            self.previous[self.directory] = after
         for record in records:
             record["conditions"]["engineCache"] = dict(xnnpackWeightCache=state, gpuCache="absent")
             record["metrics"]["firstEver"] = state == "built"
-        if state == ("built" if preparing else "loaded") and snapshot(self.directory):
+        if not self.changed and state == ("built" if preparing else "loaded") and after:
             return
         reason = {"built": "the engine wrote or changed the CPU weight cache",
                   "loaded": "another launch had already prepared the CPU weight cache",
                   "absent": "the engine did not show that it loaded an unchanged CPU weight cache"}[state]
+        if self.changed:
+            reason = "the CPU weight cache changed between launches"
         with log.with_suffix(".jsonl.rejected").open("a", encoding="utf-8") as stream:
             for record in records:
                 print(json.dumps(record, allow_nan=False), file=stream)

@@ -641,6 +641,7 @@ def measure(directory, manifest, starts, sources, found, devices, end=None):
     begun, took = [], defaultdict(list)
     weights = cache_for(sources[engines.LITERT], found[engines.LITERT])
     cpu_weights.remember(weights, paths[engines.LITERT])
+    previous = {weights: cpu_weights.snapshot(weights)}
     first = next(s for s in starts if s["runtime"] == LITERT_CPU and s["task"] == NATIVE)
     extra = [dict(first, number=0)] if cpu_weights.missing(weights, paths[engines.LITERT]) else []
     if extra:
@@ -676,7 +677,7 @@ def measure(directory, manifest, starts, sources, found, devices, end=None):
         try:
             if start["file"] == "litert-lm":
                 if runtime == LITERT_CPU:
-                    cache = cpu_weights.Launch(weights)
+                    cache = cpu_weights.Launch(weights, previous)
                 launch_start = dict(start, weights=weights) if runtime == LITERT_CPU else start
                 runs, texts = litert_runs(engine, path, launch_start, manifest["thinking"], log, gate, ask)
             else:
