@@ -298,6 +298,15 @@ class FirstToken(unittest.TestCase):
         # 1,000 tokens in 500 ms, a mean reply step of 10 ms
         return row(plat, runtime, 2000, cold=cold, ttft_ms=str(engine_sum), **extra)
 
+    def test_windows_package_chat_clocks(self):
+        for fields, label in (({"conditions": {"firstTokenClock": "call to first text"}}, "call to first text"),
+                              ({"metrics": {"firstTextLatencyMS": 600}}, "call to first token"), ({}, None)):
+            d = dict(runtime="litert-lm-cpu", task="short-chat", **fields)
+            clock = build_summary.first_token_clock(d, "windows")
+            self.assertEqual(clock, label)
+            got, = self.summary(self.run_of("windows", d["runtime"], 550, task=d["task"], ttft_clock=clock))
+            self.assertEqual(got["ttft_how"], "timed" if label else "estimate")
+
     def test_the_step_of_the_pass_takes_the_place_of_the_mean_one(self):
         got, = self.summary(self.run_of("android", "litert-lm-gpu", 510, step=280))
         self.assertEqual([got[k] for k in ("ttft_ms", "ttft_how", "ttft_least_ms", "ttft_most_ms", "ttft_engine_ms")], ["780.0", "timed", "", "", "510"])

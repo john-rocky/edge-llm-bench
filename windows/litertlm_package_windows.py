@@ -25,6 +25,7 @@ sys.path.insert(0, PACKAGE)
 sys.dont_write_bytecode = True
 sys.path.append(os.path.join(HERE, "..", "scripts"))
 from engine_settings import settings  # noqa: E402
+from litertlm_timing import chat_times  # noqa: E402
 
 
 def sha256(path):
@@ -32,16 +33,16 @@ def sha256(path):
         return hashlib.file_digest(f, "sha256").hexdigest()
 
 
-def one_message(engine, text, budget, turn):
-    """The benchmark info of one turn, with the answer and the seconds until its first text."""
+def one_message(engine, ready, text, budget, turn):
+    """The benchmark info of one turn, with the answer and the seconds to its first token and first text."""
     with engine.create_conversation(**turn.options) as talk:
         pieces, channels, first, start = [], set(), None, time.perf_counter()
         for piece in talk.send_message_stream(text):
             first = first if first is not None else time.perf_counter() - start
             channels.update(piece.channels)
             pieces += [*piece.channels.values(), str(piece)]
-        info = dataclasses.asdict(talk.get_benchmark_info())
-    return dict(info, first_text_in_second=first, max_output_tokens=budget,
+        info = chat_times(talk, ready, start, first)
+    return dict(info, max_output_tokens=budget,
                 reached_max_output=info["last_decode_token_count"] >= budget, channels=sorted(channels), answer="".join(pieces))
 
 
@@ -86,9 +87,10 @@ def main():
         with open(args.chat, encoding="utf-8") as f:
             text = f.read()
         engine = litert_lm.Engine(args.model, **plan.options)
+        ready = time.perf_counter()
         turn = settings("conversation", litert_lm, args.max_output)
         plan.record.update(turn.record)
-        run = lambda: one_message(engine, text, args.max_output, turn)
+        run = lambda: one_message(engine, ready, text, args.max_output, turn)
     else:
         engine = litert_lm.Benchmark(args.model, **plan.options)
         run = lambda: dataclasses.asdict(engine.run())

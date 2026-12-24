@@ -27,10 +27,11 @@ for _p in (pathlib.Path(__file__).resolve().parent, pathlib.Path(__file__).resol
 import cpu_library  # noqa: E402
 import cpu_weights  # noqa: E402
 import parsers  # noqa: E402
+from litertlm_timing import first_times  # noqa: E402
 
 PINS_PATH = pathlib.Path(__file__).resolve().parents[1] / "windows" / "engine-pins.json"
 SCRIPT = "litertlm_package_windows.py"
-WORKER_FILES = (PINS_PATH.with_name(SCRIPT), pathlib.Path(__file__).with_name("engine_settings.py"))
+WORKER_FILES = (PINS_PATH.with_name(SCRIPT), pathlib.Path(__file__).with_name("engine_settings.py"), pathlib.Path(__file__).with_name("litertlm_timing.py"))
 MARK = "LITERTLM_PACKAGE "
 ADAPTER_LINE = "Selected adapter: "
 RE_CHOSEN = re.compile(r"Choose backend: (\w+)")
@@ -146,7 +147,7 @@ def cache_state(meta, console):
 
 
 def read(row, console: str, file: str, passes: int, pin: dict, adapter_substr: str, meta: dict) -> dict:
-    """A launch's log -> {"samples": a metrics dict for each pass, "texts": their answers, "conditions", "flags": why it does not count,
+    """A launch's log -> {"samples": a metrics dict for each pass, "clocks": firstTokenClock by pass, "texts": their answers, "conditions", "flags": why it does not count,
     "off": did it run on another device than its row's, "engine": (version, artifact)}. adapter_substr: what the log's line on the chosen
     GPU has to hold."""
     from run_linux_cpu import RUN_MARK, litert_result, made_context
@@ -154,12 +155,19 @@ def read(row, console: str, file: str, passes: int, pin: dict, adapter_substr: s
     flags = [f"package-line-names-another-{what}" for what, asked in (("model", file), ("backend", row.backend)) if head and head.get(what) != asked]
     if not head:
         flags.append("package-line-missing")
-    samples = []
+    samples, clocks = [], {}
+    clock = runs[0].get("init_time_in_second") if runs else None
     for n, run in enumerate(runs, 1):
         try:
             said = litert_result(RUN_MARK + json.dumps(run))
-        except (KeyError, TypeError):
-            said = {}
+            if run.get("pass") != n:
+                clock = None
+            timed, label, clock = first_times(run, not row.native, clock)
+            said.update(timed)
+            if label:
+                clocks[n] = label
+        except (KeyError, TypeError, ValueError):
+            said, clock = {}, None
         samples.append({key: value for key, value in said.items() if isinstance(value, (int, float)) and math.isfinite(value)})
         if not said or samples[-1] != said:     # NaN is unequal to itself, and it is left out like null
             flags.append(f"iteration-{n}-incomplete-metrics")
@@ -207,5 +215,5 @@ def read(row, console: str, file: str, passes: int, pin: dict, adapter_substr: s
     version, artifact = engine(head, pin)
     if head and version.startswith("unknown"):
         flags.append("engine-not-the-pinned-one")
-    return {"samples": samples, "texts": [str(run.get("answer") or "") for run in runs], "conditions": cond, "flags": flags, "off": bool(off),
+    return {"samples": samples, "clocks": clocks, "texts": [str(run.get("answer") or "") for run in runs], "conditions": cond, "flags": flags, "off": bool(off),
             "engine": (version, artifact)}

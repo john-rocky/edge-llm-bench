@@ -245,6 +245,11 @@ five repetitions where its commands have no `-r`, and the summary reads the midd
 A LiteRT-LM row with `engine=package` runs Google's own wheel for Windows, `litert-lm-api` on PyPI, instead of the program that
 `windows/build_litert_lm.ps1` builds. `windows/litertlm_package_windows.py` runs all passes in one process.
 
+Each benchmark pass in `conditions.launchPasses` has its own `firstStepAtMostMS` when the log gives a bound.
+It includes any gaps left after subtracting loading, earlier passes and the current prompt from the time to the first token.
+For chat, `metrics.firstTokenLatencyMS` and `metrics.firstTextLatencyMS` start at the call with the prompt.
+Older logs that timed only the first text put that time in `firstTokenLatencyMS` and name the clock in `conditions.firstTokenClock`.
+
 `conditions.engineSettings.cache_dir` says `directory` on the CPU and `:nocache` on the GPU.
 On the CPU, only launches that log a load of an unchanged weight cache count. Any launch that writes it is out,
 including a repeat. The log and the files before and after each launch give `conditions.engineCache.xnnpackWeightCache`
@@ -253,7 +258,7 @@ A job shares a private folder per model between tasks and removes its weights on
 per CPU model above the free space minimum (5 GB for a standalone job).
 
 `litert-lm-package` in `windows/engine-pins.json` names the wheel, its sha256 and the sha256 of `litert-lm.dll` in it, and the folder under
-`<root>\engines` where all of it lies: the wheel, its contents unpacked in `package\`, the worker and `engine_settings.py` beside them, `py\` (a link to
+`<root>\engines` where all of it lies: the wheel, its contents unpacked in `package\`, the worker, `engine_settings.py` and `litertlm_timing.py` beside them, `py\` (a link to
 Python 3.11 or later) and `pyreal\` (a copy of `python.exe`). Nothing is installed. A row with `adapter=igpu` starts the copy, because
 Windows keeps its GPU preference under the whole path of a program; `BENCH_WINDOWS_PYTHON_HOME` names the Python it belongs to.
 

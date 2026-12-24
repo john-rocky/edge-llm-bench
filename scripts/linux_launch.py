@@ -35,6 +35,7 @@ import compare
 import cpu_weights
 import gen_task_prompts
 import linux_engines as engines
+from litertlm_timing import first_times
 import run_linux_cpu
 from run_linux_cpu import INSTRUMENT, RECORD_PLATFORM, RUN_MARK, request
 import run_mac_matrix as matrix
@@ -338,24 +339,10 @@ def litert_results(output):
                        generatedTokenCount=row["last_decode_token_count"],
                        decodeTokensPerSecond=row["last_decode_tokens_per_second"],
                        firstTokenLatencyMS=row["time_to_first_token_in_second"] * 1000)
-        if "reply" in row:
-            metrics["prefillTurns"] = turns = row["prefill_turns"]
-            if turns != 1:
-                raise ValueError(f"LiteRT-LM read the message in {turns} prompt passes, not in 1: the speed it reports is the "
-                                 f"last pass's alone ({metrics['promptTokenCount']} tokens), not the prompt's")
-            token, text = row["first_token_in_second"], row["first_text_in_second"]
-            if text is None or not 0 < token < text + 0.01:
-                raise ValueError(f"LiteRT-LM's first token at {token:.3f} s does not go with its first text at {text} s")
-            # both from the message on, the template and the tokenizer among it; the engine holds some of its first tokens back
-            metrics.update(firstTokenLatencyMS=token * 1000, firstTextLatencyMS=text * 1000)
-        prompt, reply = (metrics[f"{kind}TokenCount"] / metrics[f"{rate}TokensPerSecond"]
-                         for kind, rate in (("prompt", "prompt"), ("generated", "decode")))
-        # The first reply step of this run, at most. The benchmark's time to first token is an estimate from the two speeds; when the
-        # first token came is on the engine's clock, and what this run's prompt and the runs before it leave of that is the step
-        # (with the few milliseconds between two runs).
-        first = row["first_token_in_second"] if "reply" in row else row["init_to_first_token_time_in_second"] - clock
-        clock += prompt + reply
-        metrics.update({"firstStepAtMostMS": (first - prompt) * 1000} if first > prompt else {})
+        timed, _, clock = first_times(row, "reply" in row, clock)
+        if "reply" in row and ("prefillTurns" not in timed or "firstTextLatencyMS" not in timed):
+            raise ValueError("LiteRT-LM did not report the prompt passes and both chat times")
+        metrics.update(timed)
         yield metrics, row.get("reply")
 
 

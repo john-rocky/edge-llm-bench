@@ -39,6 +39,7 @@ import time
 import litert_lm
 
 from engine_settings import settings
+from litertlm_timing import chat_times
 import windows_pc
 
 MARK, ANSWERS = "LITERTLM_RUN ", "LITERTLM_ANSWERS "
@@ -125,17 +126,6 @@ def benchmark(args, plan):
             print_answers(engine, check.record)
 
 
-def prefill_turns(conversation):
-    """The prompt passes the engine counted: the package reads the number too, but does not hand it on."""
-    from litert_lm import _ffi
-    lib = conversation._lib
-    info = _ffi.create_checked(lib, "litert_lm_conversation_get_benchmark_info", conversation._ptr)
-    try:
-        return _ffi.get_checked(lib, "litert_lm_benchmark_info_get_num_prefill_turns", ctypes.c_size_t, info)
-    finally:
-        lib.litert_lm_benchmark_info_delete(info)
-
-
 def chat(engine, ready, prompt, budget, thinking=None, base=None):
     """One reply -> the engine's counts and speeds, the seconds to the first token and to the first piece of text, the reply with
     what the model thought. ready: when the engine had been loaded, on this program's clock. thinking: what the model's chat template
@@ -146,9 +136,7 @@ def chat(engine, ready, prompt, budget, thinking=None, base=None):
         for piece in conversation.send_message_stream(prompt):
             first = first or time.perf_counter() - start
             pieces += [*piece.channels.values(), str(piece)]
-        info = dataclasses.asdict(conversation.get_benchmark_info())
-        token = ready - info["init_time_in_second"] + info["init_to_first_token_time_in_second"] - start
-        return dict(info, engineSettings={**(base or {}), **turn.record}, prefill_turns=prefill_turns(conversation), first_token_in_second=token, first_text_in_second=first,
+        return dict(chat_times(conversation, ready, start, first), engineSettings={**(base or {}), **turn.record},
                     reply="".join(pieces))
 
 

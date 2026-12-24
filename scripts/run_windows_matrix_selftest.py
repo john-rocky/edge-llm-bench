@@ -1664,6 +1664,74 @@ class PackageRows(Case):
         self.said, self.campaign = said.getvalue(), campaign
         return clean, total, {path.stem: [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()] for path in campaign.glob("*.jsonl")}
 
+    def test_windows_package_times_a_message_from_the_call(self):
+        import runpy
+        engine, turn, package = mock.MagicMock(), mock.Mock(options={}), mock.Mock()
+        talk = engine.create_conversation.return_value.__enter__.return_value
+        talk.send_message_stream.return_value = [mock.Mock(channels={})]
+        package._ffi.get_checked.return_value = 1
+        info = dataclasses.make_dataclass("Info", ["init_time_in_second", "init_to_first_token_time_in_second",
+                                                  "last_decode_token_count"])(2, 3.125, 10)
+        talk.get_benchmark_info.return_value = info
+        with patch.object(sys, "path", list(sys.path)), patch.object(sys, "dont_write_bytecode", True):
+            worker = runpy.run_path(str(rwm.windows_package.WORKER_FILES[0]))
+        with patch.dict(sys.modules, litert_lm=package), patch("time.perf_counter", side_effect=[11, 11.25]):
+            run = worker["one_message"](engine, 10, "Hello", 128, turn)
+        self.assertEqual((run["first_token_in_second"], run["first_text_in_second"], run["prefill_turns"]), (0.125, 0.25, 1))
+
+    def test_package_clocks_from_windows_logs(self):
+        # The package lines of two launches of litert-lm-api 0.21.0 on Windows, one benchmark and one chat.
+        for kind, line in (("bench", self.CPU + " engine=package"), ("chat", self.CHAT)):
+            log = (DATA / f"package-{kind}.txt").read_text(encoding="utf-8")
+            _, runs = rwm.windows_package.lines_of(log)
+            with self.subTest(kind=kind):
+                _, _, found = self.package_records(self.package_plan(line), kind, runs=lambda _: log.splitlines()[1:])
+                records, = found.values()
+                if kind == "bench":
+                    passes = records[0]["conditions"]["launchPasses"]
+                    self.assertEqual([round(p["firstStepAtMostMS"], 4) for p in passes], [22.1489, 17.8822, 18.7747, 21.711])
+                    self.assertEqual(passes[0]["firstTokenLatencyMS"], 4663.40209875)
+                    rows = build_summary.launch_pass_rows({}, "", records[0])
+                    self.assertEqual([r["first_step_max_ms"] for r in rows], [p["firstStepAtMostMS"] for p in passes])
+                else:
+                    for rec, run in zip(records, runs):
+                        m = rec["metrics"]
+                        self.assertEqual(rec["conditions"]["firstTokenClock"], "call to first text")
+                        self.assertEqual(m["firstTokenLatencyMS"], run["first_text_in_second"] * 1000)
+                        self.assertAlmostEqual(m["firstStepAtMostMS"], m["firstTokenLatencyMS"] - 19000 / m["promptTokensPerSecond"])
+                        self.assertNotIn("firstTextLatencyMS", m)
+                    self.assertAlmostEqual(records[0]["metrics"]["firstStepAtMostMS"], 44.9684, places=5)
+
+    def test_package_clocks_do_not_fill_in_a_missing_time(self):
+        def changed(lines):
+            runs = [json.loads(line.split(" ", 1)[1]) for line in lines]
+            runs[0].update(first_token_in_second=0.25, prefill_turns=1)
+            runs[1].update(first_token_in_second=0.01)
+            del runs[2]["first_text_in_second"]
+            return ["LITERTLM_RUN " + json.dumps(r) for r in runs]
+
+        _, _, found = self.package_records(self.package_plan(self.CHAT), "times", runs=changed)
+        records, = found.values()
+        a, b, c, d = [rec["metrics"] for rec in records[:4]]
+        self.assertEqual((a["firstTokenLatencyMS"], a["firstTextLatencyMS"], a["prefillTurns"]), (250, 500, 1))
+        self.assertAlmostEqual(a["firstStepAtMostMS"], 250 - 19000 / a["promptTokensPerSecond"])
+        for rec in records[:3]:
+            self.assertNotIn("firstTokenClock", rec["conditions"])
+        self.assertNotIn("firstStepAtMostMS", b)
+        self.assertNotIn("firstStepAtMostMS", c)
+        self.assertEqual(c["firstTokenLatencyMS"], 19 / c["promptTokensPerSecond"] * 1000)
+        self.assertEqual(d["firstTokenLatencyMS"], 500)
+
+        _, runs = rwm.windows_package.lines_of((DATA / "package-bench.txt").read_text())
+        runs[0]["init_to_first_token_time_in_second"] = 3
+        del runs[1]["init_to_first_token_time_in_second"]
+        runs[2]["last_decode_tokens_per_second"] = None
+        row = self.package_plan(self.CPU + " engine=package").rows[0]
+        log = "\n".join("LITERTLM_RUN " + json.dumps(r) for r in runs)
+        samples = rwm.windows_package.read(row, log, LITERT_FILE, 4, PACKAGE_PIN, "", {})["samples"]
+        self.assertEqual(len(samples), 4)
+        self.assertFalse(any("firstStepAtMostMS" in m for m in samples))
+
     def test_command_lines(self):
         plan = self.package_plan(self.CPU + " engine=package", self.CHAT, self.GPU, self.INTEL)
         script, model = r"C:\b\engines\google-0.21.0\{}\..\litertlm_package_windows.py", rf"C:\m\{LITERT_FILE}"
@@ -1777,7 +1845,7 @@ Stop-Lists
         doc = json.loads((folder / "week.json").read_text())
         engine, = doc["engines"]
         self.assertEqual(engine["files"], rwm.windows_package.files(PACKAGE_PIN))
-        self.assertEqual(engine["scripts"], [rwm.windows_package.SCRIPT, "engine_settings.py"])
+        self.assertEqual(engine["scripts"], [rwm.windows_package.SCRIPT, "engine_settings.py", "litertlm_timing.py"])
         for script in engine["scripts"]:
             self.assertTrue((folder / script).is_file())
         self.assertEqual(doc["parts"][0]["weightBytes"], doc["models"][0]["bytes"])

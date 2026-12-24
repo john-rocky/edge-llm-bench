@@ -283,9 +283,13 @@ def session_flags(f, cache, raw_dirs=None):
 
 
 def first_token_clock(d, platform):
-    """What `firstTokenLatencyMS` of a Mac or iPhone text record spans: the clock the record names, else the one its program
+    """What `firstTokenLatencyMS` of a Windows, Mac or iPhone text record spans: the clock the record names, else the one its program
     had. None on every other record. ExecuTorch's runner opens its window at the call (the tokenizer is in it) and closes it
     where the first token is picked, right before its text; its unit is 1 ms, so it is the same clock."""
+    if platform == "windows" and (d.get("runtime") or "").startswith("litert-lm") and not (d.get("task") or "").startswith("native-"):
+        if (d.get("metrics") or {}).get("firstTextLatencyMS"):
+            return "call to first token"
+        return (d.get("conditions") or {}).get("firstTokenClock")
     if platform not in ("mac", "ios") or (d.get("task") or "").startswith("native-benchmark-"):
         return None
     if clock := (d.get("conditions") or {}).get("firstTokenClock"):
@@ -1026,7 +1030,7 @@ def first_step_of(f, d):
     """(this run's, after a warm-up, at most) milliseconds from the end of a LiteRT-LM run's prompt clock to its first
     output token, each None where the run has no such number. The first two are measured, on Android and Windows, and read
     from the run's stored log (no record is changed). After a warm-up = the second iteration of the same process, for the
-    record of the first one, and the record's own iteration for any later one. At most, on the Mac, the iPhone and Linux: the
+    record of the first one, and the record's own iteration for any later one. At most, on the Mac, the iPhone, Linux and Windows: the
     program's own clock to the first streamed text, which the engine hands over after the token, or the engine's clock
     of this pass alone, where the opening of the conversation may still be in it (firstStepAtMostMS; the programs take the
     earlier passes of an engine that stayed loaded off before they write it). For llama.cpp: request_beyond."""
@@ -1381,7 +1385,7 @@ def device_row(f, d, screens, campaign=None, raw_dirs=None):
         # what the engine had done in its process before this pass, as the runner wrote it (2026-12-23); empty
         # where the record does not say
         "pass_state": (d.get("conditions") or {}).get("passState"),
-        # what ttft_ms spans on a text task of the Mac and the iPhone (2026-12-23); empty on every other row
+        # What the clock of a text task spans.
         "ttft_clock": first_token_clock(d, platform_of(d)),
         # other programs beside the launch, in cores (2026-12-23; Windows, Mac, Linux): a number of the row, never a reason to leave it out
         "beside_cores": beside[0], "beside_read": beside[1],
@@ -1457,6 +1461,7 @@ def launch_pass_rows(row, f, d):
         {**row, "prefill_tps": p.get("promptTokensPerSecond"), "decode_tps": p.get("decodeTokensPerSecond"),
          "ttft_ms": p.get("firstTokenLatencyMS"), "cold_run": p["pass"] == 1,
          "counted_pass": passes[-1]["pass"], "launch_pass": p["pass"], "first_step_ms": step(p["pass"]).get("firstStepMS"),
+         "first_step_max_ms": p.get("firstStepAtMostMS", row.get("first_step_max_ms")),
          "first_step_warm_ms": step(max(p["pass"], 2)).get("firstStepMS"), "first_step_in_reply_ms": step(p["pass"]).get("firstStepInReplyMS"),
          "prefill_tps_counted": None, "decode_tps_counted": None,
          "decode_tps_before": row.get("decode_tps_before") if p is passes[0] else None} for p in passes]
@@ -1807,8 +1812,9 @@ def main(argv=None):
             "`pass_state` (before `source_record`, 2026-12-23) is the record's `conditions.passState`: what the engine\n"
             "had done in its process before the pass (`first pass`, `after a start-up run`, `after a full pass`,\n"
             "`new engine in a used process`); empty on every record that does not say.\n\n"
-            "`ttft_clock` (before `source_record`, 2026-12-23): what `ttft_ms` spans on a text task of the Mac and the\n"
-            "iPhone. `call to first text`: the program's clock from its call to the first text of the reply. `prompt pass\n"
+            "`ttft_clock` (before `source_record`, 2026-12-23): what `ttft_ms` spans on Windows, the Mac and the iPhone.\n"
+            "The Windows package times the call to the first token when available, otherwise to first text.\n"
+            "`call to first text`: the program's clock from its call to the first text of the reply. `prompt pass\n"
             "and first pick`: ONNX Runtime's Mac records before that day, without the chat template, the tokenizer and the\n"
             "generator's creation. Empty: not said. One median holds one clock (`render_leaderboard.arm_row`).\n\n"
             "`cpu_mask` and `cpu_threads` (2026-12-23), Android rows only: the core mask the bench started the engine with\n"
@@ -1849,13 +1855,13 @@ def main(argv=None):
             "rows only: the time from the end of the prompt's clock to the first output token. `first_step_ms`: this run's,\n"
             "measured. `first_step_warm_ms`: after a warm-up, from the second pass of the same process. Both from the stored\n"
             "logs of Android and Windows runs, v0.21.0 and later. `first_step_max_ms`: at most, on the Mac and iPhone, up to\n"
-            "the first streamed text. No record is changed. `methodology/measurement.md` \"TTFT\".\n"
+            "the first streamed text. The Windows package gives a bound for each pass. `methodology/measurement.md` \"TTFT\".\n"
             "A llama.cpp row of `./bench compare` on Linux or Windows has in `first_step_max_ms` how much longer its request took than the\n"
             "engine's own times for the prompt and the reply.\n"
             "`ttft_left_out`: why `ttft_ms` and `first_step_max_ms` are empty although the record holds a number: it is 0, or the first\n"
             "text came far later than the first token (LiteRT-LM text tasks on the Mac and iPhone).\n"
             "`ttft_how`: `timed` = a clock stopped at the first token (or at the first text), `estimate` = nobody timed it.\n"
-            "LiteRT-LM's records hold a sum of the engine there, the prompt's time and one mean decode step. Where the first step\n"
+            "Without a timed call, LiteRT-LM reports the prompt time plus one mean decode step. Where the first step\n"
             "of the run is on record, `ttft_ms` is the prompt's time and that step; else it stays the engine's sum, an estimate, and\n"
             "`ttft_least_ms` and `ttft_most_ms` say how far it can be off (no `ttft_most_ms`: not known). `ttft_engine_ms`: the\n"
             "engine's sum on both kinds of row. Compare two versions of LiteRT-LM by that column: older ones have no first step on record.\n"

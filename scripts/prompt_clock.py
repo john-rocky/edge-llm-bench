@@ -13,7 +13,7 @@ GPU in a new process, where the first step also sets the sampler up. The step co
   2. the median of the measured steps of the same device, runtime, model file, engine version and task, in the same state;
   3. nobody measured it. The speed is then an estimate with an average reply step, and it is a span: at most the engine's own
      rate, at least the rate with the longest first step the records allow. That is the run's own upper bound (first_step_max_ms,
-     on the Mac, the iPhone and Linux; own_bound), else the longest step or bound on record for the device, runtime and model (FirstSteps.longest).
+     on the Mac, the iPhone, Linux and Windows; own_bound), else the longest step or bound on record for the device, runtime and model (FirstSteps.longest).
      With none on record there is no speed: nobody knows.
 
 llama.cpp's clock includes the first token. Where a program around it timed the whole request (./bench compare on Linux and Windows), what
@@ -125,10 +125,10 @@ def python_prompt_time(r):
 
 
 def _by_a_clock(r):
-    """Is ttft_ms of the run a time that a clock read? Of LiteRT-LM's only where our own program timed the first text: the text
-    tasks on the Mac and the iPhone, and the endurance runs. All others hold the engine's sum (3,300 of 3,300 Android rows,
-    all Windows rows and every forced run on the Mac and the iPhone, to 2026-12-23)."""
-    return not _is_litert(r) or (r.get("task") or "").startswith("endurance") or r.get("platform") in ("mac", "ios") and not _is_forced(r)
+    """Was the first token or first text timed, including Windows package calls with a named clock?"""
+    return (not _is_litert(r) or (r.get("task") or "").startswith("endurance")
+            or not _is_forced(r) and (r.get("platform") in ("mac", "ios")
+                                      or r.get("platform") == "windows" and r.get("ttft_clock") in ("call to first text", "call to first token")))
 
 
 def _clock_starts_late(r):

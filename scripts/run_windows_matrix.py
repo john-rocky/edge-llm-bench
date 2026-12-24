@@ -877,6 +877,8 @@ def _package_native_fields(row: WinRow, read: dict, passes: int) -> tuple:
         counts = (sample.get("promptTokenCount"), sample.get("generatedTokenCount"))
         wrong = [name for name, was, asked in zip(("prompt-token-count-mismatch", "decode-token-count-mismatch"), counts, row.native) if was != asked]
         made.append(_one_pass(n, sample, row.native, wrong))
+        if "firstStepAtMostMS" in sample:
+            made[-1]["firstStepAtMostMS"] = sample["firstStepAtMostMS"]
         flags += wrong
     cond = {
         **read["conditions"], "regime": "warm", "launchPasses": made,
@@ -1526,6 +1528,8 @@ def write_records(plan: Plan, campaign_dir: pathlib.Path, invocation: str, *,
                         "restBeforeSecondPassSeconds": 0,
                         "protocolFlags": pflags,
                     }
+                    if row.package and i in read["clocks"]:
+                        cond["firstTokenClock"] = read["clocks"][i]
                     if launch["again"]:
                         cond["madeAgainFor"] = launch["again"]
                     if load is not None:
