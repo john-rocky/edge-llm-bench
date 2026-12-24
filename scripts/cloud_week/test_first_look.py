@@ -266,6 +266,7 @@ class Command(unittest.TestCase):
         self.assertRegex(text.splitlines()[-1], rf"run {NAMES[1]}: complete; 4\.0 minutes, 0\.33 of 4\.33 dollars")
         self.assertEqual(len(self.fake.paid), 3, "only the job that moved")
         self.assertNotIn("gave no number", "\n".join(self.lines("told.txt")), "the other one was left out on purpose")
+        self.assertIn("The plan left out 1 row.", "\n".join(self.lines("told.txt")))
         self.fake.ahead += DAY
         self.assertIn("nothing due", self.week())
 

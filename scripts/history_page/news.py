@@ -1463,7 +1463,8 @@ def _days(a, b):
 
 QUIET_REASONS = ("no-session-anchor-on-ddp",)   # a row that only checks the device, not a result
 # rows that a device can never run: the page has them with the reason, and the short text does not repeat them every week
-NEVER = ("llama.cpp's GPU build runs on Adreno GPUs only, this phone has none", "llama.cpp opencl needs an adreno gpu")
+NEVER = ("llama.cpp's GPU build runs on Adreno GPUs only, this phone has none", "llama.cpp opencl needs an adreno gpu",
+         "the first night saw no change in it", "no new build beside it")      # what a first look leaves to the week (cloud_week/first_look.py)
 
 
 def less(folder, last):
