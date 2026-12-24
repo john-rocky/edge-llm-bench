@@ -6,7 +6,7 @@ for querying, regression tracking, and leaderboard export — regenerate any
 time with `python3 scripts/build_summary.py`.
 
 - `quality.csv` — 0 GSM8K report rows (all historical schema variants normalized)
-- `device-runs.csv` — 20894 per-run device records (speed / memory / energy cells)
+- `device-runs.csv` — 20975 per-run device records (speed / memory / energy cells)
 - `history.csv` — 32 pairs of numbers of an older and a newer version, flattened from
   `results/regression-reports/*/verdicts.json`. No verdict: the rule that gave them is gone, and today's
   compares a version only with runs made before it, of which `results/raw` holds none for these pairs
@@ -26,7 +26,7 @@ there. A device without a line has no stored run that counts. "Newest run" is th
 | Device | LiteRT-LM | llama.cpp | MLX (Swift package) | MLX (Python package) | ExecuTorch | ONNX Runtime | Core AI | Newest run |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Galaxy S25 Ultra | CPU 5, GPU 5 | – | – | – | – | – | – | 2026-10-28 |
-| Galaxy S26 | CPU 23, GPU 26, NPU 1 | CPU 8, GPU 12, NPU 5 | – | – | CPU 3 | CPU 3 | – | 2026-12-23 |
+| Galaxy S26 | CPU 23, GPU 26, NPU 1 | CPU 8, GPU 12, NPU 5 | – | – | CPU 3 | CPU 3 | – | 2026-12-24 |
 | Pixel 8a | CPU 16, GPU 18 | CPU 11 | – | – | CPU 3 | CPU 2 | – | 2026-12-23 |
 | Pixel 9 | CPU 4, GPU 5 | – | – | – | – | – | – | 2026-10-23 |
 | Pixel 11 Pro | CPU 16, GPU 17 | CPU 7 | – | – | – | – | – | 2026-12-23 |

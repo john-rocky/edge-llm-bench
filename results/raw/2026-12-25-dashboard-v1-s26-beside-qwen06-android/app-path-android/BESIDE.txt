@@ -1,0 +1,5 @@
+BESIDE_TIME build=llama.cpp/b13642-snapdragon beside=b13642 run=18f44cb11e989120 over=0 slower=1.01
+BESIDE_TIME build=llama.cpp/b13642-snapdragon beside=b13642 run=18f44cb11e989120 over=0 slower=1.01,1.00
+BESIDE_TIME build=llama.cpp/b13642-snapdragon beside=b13642 run=18f44cb11e989120 over=0 slower=1.01,0.96
+BESIDE_TIME build=llama.cpp/b13642-snapdragon beside=b13642 run=18f44cb11e989120 over=0 slower=1.01,0.96,1.00
+BESIDE_WHOLE build=llama.cpp/b13642-snapdragon beside=b13642 rows=1

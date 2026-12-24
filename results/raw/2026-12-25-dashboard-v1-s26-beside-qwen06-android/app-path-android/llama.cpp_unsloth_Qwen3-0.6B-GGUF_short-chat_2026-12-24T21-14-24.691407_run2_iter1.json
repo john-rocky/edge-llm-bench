@@ -1,0 +1,154 @@
+{
+  "schemaVersion": 1,
+  "id": "e2c217c2-3084-46e3-bcb1-b1a6e617dc03",
+  "runtime": "llama.cpp",
+  "engineVersion": "b13368-snapdragon",
+  "engineArtifact": "93c2e29469d108a88db4b9b2075198e1be153e3fb2c7abc9a17c260226cf1821",
+  "model": {
+    "id": "unsloth/Qwen3-0.6B-GGUF",
+    "quantization": "Q4_K_M",
+    "file": "unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf",
+    "sha256": "ac2d97712095a558e31573f62f466a3f9d93990898b0ec79d7c974c1780d524a",
+    "bytes": 396705472
+  },
+  "task": "short-chat",
+  "timestamp": "2026-12-24T21:14:24Z",
+  "device": {
+    "modelIdentifier": "SM-S942Q",
+    "systemName": "Android",
+    "systemVersion": "16",
+    "securityPatch": "2026-08-05",
+    "soc": "SM8850",
+    "product": "m1q",
+    "batteryLevel": 0.8,
+    "batteryState": "charging",
+    "serialSha256": "ba2ac4288e9e43851f4ac49a6236c1fe7332c6aed901e6c377db517eaf14bc55"
+  },
+  "conditions": {
+    "sampler": "temperature 0 (--temp 0 --top-p 1), the rest from the model file",
+    "cpuAffinity": "none",
+    "cpuSetupForm": 1,
+    "engineCommand": "LD_LIBRARY_PATH=/data/local/tmp/llmbench/engines/b13368-snapdragon/lib ADSP_LIBRARY_PATH=/data/local/tmp/llmbench/engines/b13368-snapdragon/lib sh /data/local/tmp/llmbench/llama_two_pass.sh /data/local/tmp/llmbench/prompts/short-chat.http 120 1800 /data/local/tmp/llmbench/engines/b13368-snapdragon/bin -m /data/local/tmp/llmbench/models/unsloth_Qwen3-0.6B-GGUF_Qwen3-0.6B-Q4_K_M.gguf -t 4 -c 2048 -n 128 --temp 0 --top-p 1 -lv 4 -ngl 0 --device none -np 1 --no-cache-prompt --cache-ram 0 --ctx-checkpoints 0 --no-context-shift --spec-type none",
+    "cpusAllowedList": "0-7",
+    "cpuMaxFreqMHz": {
+      "policy0": {
+        "min": 3628.8,
+        "start": 3628.8,
+        "hw": 3628.8,
+        "cpus": "0-5"
+      },
+      "policy6": {
+        "min": 4608,
+        "start": 4742.4,
+        "hw": 4742.4,
+        "cpus": "6-7"
+      }
+    },
+    "contextTokens": 2048,
+    "chatMode": "one user turn, GGUF template default (llama-server)",
+    "thinking": "template-default",
+    "thermalRawStatus": 0,
+    "thermalRawStatusFinal": 0,
+    "batteryTemperatureInitialC": 29.6,
+    "batteryTemperatureFinalC": 29.0,
+    "clockWait": {
+      "waitedSeconds": 0.1,
+      "limitSeconds": 240,
+      "timedOut": false
+    },
+    "screen": "on-usb",
+    "screenSource": "measured",
+    "stayOnWhilePluggedIn": "2",
+    "elapsedSeconds": 123.8,
+    "speculativeDecoding": false,
+    "exitCode": 0,
+    "engineBuild": "b13368-snapdragon",
+    "ggmlDevice": "none",
+    "nGpuLayers": 0,
+    "backendRegistered": [
+      "load_tensors: CPU_Mapped model buffer size = 121.72 MiB",
+      "load_tensors: CPU_Mapped model buffer size = 0.00 MiB",
+      "load_tensors: CPU_REPACK model buffer size = 372.40 MiB",
+      "llama_context: CPU output buffer size = 0.58 MiB",
+      "llama_kv_cache: CPU KV buffer size = 224.00 MiB",
+      "sched_reserve: CPU compute buffer size = 30.02 MiB"
+    ],
+    "engineParts": [
+      "CPU /data/local/tmp/llmbench/engines/b13368-snapdragon/lib/libggml-cpu.so"
+    ],
+    "threads": 4,
+    "threadsChosenBy": "bench",
+    "roundIndex": null,
+    "launchIndex": null,
+    "launchID": "7214c8c2-8fd9-4815-8ec7-5788a6f1c519",
+    "elapsedScope": "whole-launch",
+    "stateAndMemoryScope": "whole-launch",
+    "batteryLevelFinal": 0.8,
+    "thermalGateTimedOut": false,
+    "thermalGateTimeoutNonNominal": false,
+    "initialThermalNonNominal": false,
+    "outputTokenBudget": 128,
+    "invalidDecodeCount": 0,
+    "protocolFlags": [
+      "cpu-capped"
+    ],
+    "countedPass": 2,
+    "restBeforeSecondPassSeconds": 120,
+    "loadSeconds": 0.568,
+    "passStartedAt": "2026-12-24T21:12:21.328Z",
+    "cpuMaxFreqPassMHz": {
+      "policy0": {
+        "min": 3628.8,
+        "start": 3628.8,
+        "hw": 3628.8,
+        "cpus": "0-5",
+        "mean": 3628.8
+      },
+      "policy6": {
+        "min": 4608,
+        "start": 4742.4,
+        "hw": 4742.4,
+        "cpus": "6-7",
+        "mean": 4659.0
+      }
+    },
+    "startToFirstWordBasis": "first visible text at the client",
+    "launchFirstEver": false,
+    "iterationIndex": 1,
+    "regime": "cold",
+    "textCheck": {
+      "status": "PASS",
+      "alphanumericCount": 466,
+      "distinctWords": 70,
+      "taskTerms": true,
+      "flags": [],
+      "method": "r3-r4-response-boundary + lexical screen; full text retained"
+    },
+    "textOutputSHA256": "d3ad598d4488b3e2a5da49f07a01933491de51bcc2dcec57f1e3061eb92de229"
+  },
+  "metrics": {
+    "harnessStamp": "2026-08-android-cli-v1+two-pass",
+    "initialThermalState": "nominal",
+    "finalThermalState": "nominal",
+    "memoryMedianResidentMB": 1053.265625,
+    "memoryPeakResidentMB": 1053.390625,
+    "firstEver": false,
+    "promptTokenCount": 19,
+    "generatedTokenCount": 128,
+    "promptTokensPerSecond": 404.65136090641903,
+    "decodeTokensPerSecond": 107.78514262435606,
+    "firstTokenLatencyMS": 46.954,
+    "stopReason": "length",
+    "startToFirstWordMS": 657.2,
+    "coldRun": true
+  },
+  "provenance": {
+    "rawLog": "llama.cpp_unsloth_Qwen3-0.6B-GGUF_short-chat_2026-12-24T21-14-24.691407_run2.log",
+    "harness": "android/bench/run_cell.py",
+    "rssBasis": "VmRSS and VmHWM from /proc/<engine pid>/status, read every 0.5 s from 1 s after launch until the engine process exits (load, prefill and decode inside the window); memoryMedianResidentMB = median of the VmRSS reads, memoryPeakResidentMB = the largest VmHWM read (the kernel's resident high-water mark since process start); kB / 1024",
+    "modelShaSource": "device",
+    "twoPassScriptSha256": "4ef5c2b2734641970477fb789238186b95465f0fbb35ec13a718a7247348ab66",
+    "requestSha256": "6be436d13eb7b0b1461f726c17cff49ea36cf7a6eed2efc08f59305c1e5c9729",
+    "decodedText": "llama.cpp_unsloth_Qwen3-0.6B-GGUF_short-chat_2026-12-24T21-14-24.691407_run2_iter1.decoded.txt"
+  }
+}

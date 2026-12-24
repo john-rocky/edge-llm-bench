@@ -1,0 +1,281 @@
+===LAUNCH 1/2 prefill===
+CPUPOLICY policy0 3628800 0 1 2 3 4 5
+CPUPOLICY policy6 4742400 6 7
+CPUMAX 3628800 4742400
+CPUTIME 1798141411.344156
+CPUPART /data/local/tmp/llmbench/engines/b13642-snapdragon/lib/libggml-cpu.so 
+VmHWM:	  640640 kB
+VmRSS:	  225240 kB
+Cpus_allowed_list:	0-7
+VmHWM:	  640640 kB
+VmRSS:	  215784 kB
+Cpus_allowed_list:	0-7
+VmHWM:	  640640 kB
+VmRSS:	  211048 kB
+Cpus_allowed_list:	0-7
+VmHWM:	  640640 kB
+VmRSS:	  211056 kB
+Cpus_allowed_list:	0-7
+VmHWM:	  640640 kB
+VmRSS:	  309984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1292828 kB
+VmRSS:	 1292828 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2150280 kB
+VmRSS:	 2150280 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2153108 kB
+VmRSS:	 2153108 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2154772 kB
+VmRSS:	 1562204 kB
+Cpus_allowed_list:	0-7
+===ENGINE_OUTPUT===
+ggml_opencl: selected platform: 'QUALCOMM Snapdragon(TM)'
+
+ggml_opencl: device: 'QUALCOMM Adreno(TM) 840 (OpenCL 3.0 Adreno(TM) 840)'
+ggml_opencl: default device: 'QUALCOMM Adreno(TM) 840 (OpenCL 3.0 Adreno(TM) 840)'
+ggml-hex: Loading driver libcdsprpc.so
+ggml-hex: using CDSP domain: instance-id 0 id 1000 name 'nsp1000'
+ggml-hex: Hexagon backend (experimental) : allocating new registry : ndev 1
+ggml-hex: Hexagon Arch version v81, DMA64 enabled
+ggml-hex: device 0: HTP0 (phys=0, virt=0, domain=nsp1000:1000)
+[
+  {
+    "build_commit": "b580dc116",
+    "build_number": 13642,
+    "cpu_info": "CPU",
+    "gpu_info": "QUALCOMM Adreno(TM) 840, Hexagon",
+    "backends": "OpenCL,HTP",
+    "model_filename": "/data/local/tmp/llmbench/models/unsloth_gemma-4-E2B-it-GGUF_gemma-4-E2B-it-Q4_K_M.gguf",
+    "model_type": "gemma4 E2B Q4_K - Medium",
+    "model_size": 3090917516,
+    "model_n_params": 4647450147,
+    "n_batch": 2048,
+    "n_ubatch": 512,
+    "n_threads": 4,
+    "cpu_mask": "0x0",
+    "cpu_strict": false,
+    "poll": 50,
+    "type_k": "f16",
+    "type_v": "f16",
+    "n_gpu_layers": 99,
+    "n_cpu_moe": 0,
+    "split_mode": "layer",
+    "main_gpu": 0,
+    "no_kv_offload": false,
+    "flash_attn": -1,
+    "devices": "GPUOpenCL",
+    "tensor_split": "0.00",
+    "tensor_buft_overrides": "none",
+    "load_mode": "auto",
+    "lazy_mode": "auto",
+    "embeddings": false,
+    "no_op_offload": 0,
+    "no_host": false,
+    "repack": true,
+    "fit_target": 0,
+    "fit_min_ctx": 0,
+    "n_prompt": 1024,
+    "n_gen": 0,
+    "n_depth": 0,
+    "test_time": "2026-12-24T19:43:35Z",
+    "avg_ns": 515952708,
+    "stddev_ns": 0,
+    "avg_ts": 1984.678022,
+    "stddev_ts": 0.000000,
+    "samples_ns": [ 515952708 ],
+    "samples_ts": [ 1984.68 ]
+  }
+]
+EXIT_CODE=0
+
+===LAUNCH 2/2 decode===
+CPUPOLICY policy0 3628800 0 1 2 3 4 5
+CPUPOLICY policy6 4742400 6 7
+CPUMAX 3628800 4742400
+CPUTIME 1798141717.270359
+CPUPART /data/local/tmp/llmbench/engines/b13642-snapdragon/lib/libggml-cpu.so 
+VmHWM:	  639756 kB
+VmRSS:	  224576 kB
+Cpus_allowed_list:	0-7
+VmHWM:	  639756 kB
+VmRSS:	  219152 kB
+Cpus_allowed_list:	0-7
+VmHWM:	  639756 kB
+VmRSS:	  210756 kB
+Cpus_allowed_list:	0-7
+VmHWM:	  639756 kB
+VmRSS:	  210976 kB
+Cpus_allowed_list:	0-7
+VmHWM:	  639756 kB
+VmRSS:	  309312 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 1379984 kB
+VmRSS:	 1379984 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2151768 kB
+VmRSS:	 2151768 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2177916 kB
+VmRSS:	 2177916 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2179324 kB
+VmRSS:	 2179312 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2179440 kB
+VmRSS:	 2179440 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2179568 kB
+VmRSS:	 2179388 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2179568 kB
+VmRSS:	 2179388 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2179604 kB
+VmRSS:	 2179604 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2179604 kB
+VmRSS:	 2179604 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2179604 kB
+VmRSS:	 2179348 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2179604 kB
+VmRSS:	 2179348 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2179604 kB
+VmRSS:	 2179472 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2179604 kB
+VmRSS:	 2179472 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2179604 kB
+VmRSS:	 2179516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2179604 kB
+VmRSS:	 2179516 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2179604 kB
+VmRSS:	 2179268 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2179604 kB
+VmRSS:	 2179268 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2179604 kB
+VmRSS:	 2179540 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2179604 kB
+VmRSS:	 2179540 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2185592 kB
+VmRSS:	 2185592 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2185592 kB
+VmRSS:	 2185592 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2185720 kB
+VmRSS:	 2185720 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2185720 kB
+VmRSS:	 2185720 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2185736 kB
+VmRSS:	 2185736 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2185736 kB
+VmRSS:	 2185580 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2185736 kB
+VmRSS:	 2185668 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2185736 kB
+VmRSS:	 2185584 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2185736 kB
+VmRSS:	 2185692 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2185808 kB
+VmRSS:	 2185292 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2185808 kB
+VmRSS:	 2185548 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2185808 kB
+VmRSS:	 2185292 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2185808 kB
+VmRSS:	 2185420 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2185808 kB
+VmRSS:	 2185656 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2185808 kB
+VmRSS:	 2185656 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2185808 kB
+VmRSS:	 2185508 kB
+Cpus_allowed_list:	0-7
+VmHWM:	 2185808 kB
+VmRSS:	  763160 kB
+Cpus_allowed_list:	0-7
+===ENGINE_OUTPUT===
+ggml_opencl: selected platform: 'QUALCOMM Snapdragon(TM)'
+
+ggml_opencl: device: 'QUALCOMM Adreno(TM) 840 (OpenCL 3.0 Adreno(TM) 840)'
+ggml_opencl: default device: 'QUALCOMM Adreno(TM) 840 (OpenCL 3.0 Adreno(TM) 840)'
+ggml-hex: Loading driver libcdsprpc.so
+ggml-hex: using CDSP domain: instance-id 0 id 1000 name 'nsp1000'
+ggml-hex: Hexagon backend (experimental) : allocating new registry : ndev 1
+ggml-hex: Hexagon Arch version v81, DMA64 enabled
+ggml-hex: device 0: HTP0 (phys=0, virt=0, domain=nsp1000:1000)
+[
+  {
+    "build_commit": "b580dc116",
+    "build_number": 13642,
+    "cpu_info": "CPU",
+    "gpu_info": "QUALCOMM Adreno(TM) 840, Hexagon",
+    "backends": "OpenCL,HTP",
+    "model_filename": "/data/local/tmp/llmbench/models/unsloth_gemma-4-E2B-it-GGUF_gemma-4-E2B-it-Q4_K_M.gguf",
+    "model_type": "gemma4 E2B Q4_K - Medium",
+    "model_size": 3090917516,
+    "model_n_params": 4647450147,
+    "n_batch": 2048,
+    "n_ubatch": 512,
+    "n_threads": 4,
+    "cpu_mask": "0x0",
+    "cpu_strict": false,
+    "poll": 50,
+    "type_k": "f16",
+    "type_v": "f16",
+    "n_gpu_layers": 99,
+    "n_cpu_moe": 0,
+    "split_mode": "layer",
+    "main_gpu": 0,
+    "no_kv_offload": false,
+    "flash_attn": -1,
+    "devices": "GPUOpenCL",
+    "tensor_split": "0.00",
+    "tensor_buft_overrides": "none",
+    "load_mode": "auto",
+    "lazy_mode": "auto",
+    "embeddings": false,
+    "no_op_offload": 0,
+    "no_host": false,
+    "repack": true,
+    "fit_target": 0,
+    "fit_min_ctx": 0,
+    "n_prompt": 0,
+    "n_gen": 256,
+    "n_depth": 1024,
+    "test_time": "2026-12-24T19:48:41Z",
+    "avg_ns": 8501751872,
+    "stddev_ns": 56321865,
+    "avg_ts": 30.112102,
+    "stddev_ts": 0.199485,
+    "samples_ns": [ 8541577445, 8461926299 ],
+    "samples_ts": [ 29.971, 30.2532 ]
+  }
+]
+EXIT_CODE=0
