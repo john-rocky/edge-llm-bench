@@ -164,6 +164,169 @@ class Runner(unittest.TestCase):
         self.assertEqual(sorted(phone.notes), ["BESIDE.txt", "session_provenance.txt"])
         self.assertTrue(all((limit is None) == ("'" not in name) for name, limit in phone.calls), phone.calls)
 
+    def test_the_first_row_loses_its_file_before_the_round(self):
+        tag = "v9.1.0"
+        label = "litert-lm/cpu org/A short-chat"
+        plan = dict.fromkeys((label, label + " beside=" + tag, label.replace("org/A", "org/B")), 10)
+
+        def lost(cell, folder):
+            if cell["model_id"] == "org/B" and rc.GUARD is not None:
+                cell["left_out"] = "missing"
+        with mock.patch.dict(os.environ, {bg.END_ENV: json.dumps([time.time() + 50, plan])}), mock.patch.object(rc, "no_file", lost):
+            phone = self.run_list([row("B"), row("A"), row("A", tag).replace(NEW, tag)])
+        self.assertEqual(phone.order(), "A A A")
+        self.assertIn("cause=no-time-this-week launches=0", self.lines(phone)[0])
+
+    def test_no_time_for_the_first_three_rounds_of_two_releases(self):
+        rows = [row("A", runs=4)] + [row("A", tag, runs=4).replace(NEW, tag) for tag in ("v9.1.0", "v99.0.0")]
+        label = "litert-lm/cpu org/A short-chat"
+        plan = dict.fromkeys((label, label + " beside=v9.1.0", label + " beside=v99.0.0"), 10)
+        # Four pinned launches and six beside. Three of the latter from each release are enough.
+        for seconds, calls in ((99, 4), (110, 12)):
+            with mock.patch.dict(os.environ, {bg.END_ENV: json.dumps([time.time() + seconds, plan])}):
+                phone = self.run_list(rows)
+            self.assertEqual(len(phone.calls), calls, phone.log)
+            if calls == 4:
+                self.assertEqual(phone.order(), "A A A A")
+                self.assertEqual([bg.read_line(ln)["cause"] for ln in self.lines(phone)], [bg.NO_WEEK] * 2)
+                self.assertEqual(phone.log.count("no time this week"), 1)
+
+    def test_a_partial_pair_keeps_its_records_and_all_pinned_launches(self):
+        label, tag = "litert-lm/cpu org/A short-chat", "v9.1.0"
+        plan = {label: 10, label + " beside=" + tag: 10}
+        call = Phone.__call__
+
+        def launch(phone, cmd):
+            phone.hung += 20 if "--beside" in cmd else 10
+            return call(phone, cmd)
+        with mock.patch.dict(os.environ, {bg.END_ENV: json.dumps([time.time() + 65, plan])}), mock.patch.object(Phone, "__call__", launch):
+            phone = self.run_list([row("A"), row("A", tag).replace(NEW, tag)])
+        self.assertEqual(phone.order(), "A A' A A")
+        self.assertIn("cause=no-time-this-week launches=1", self.lines(phone)[0])
+        self.assertTrue(any(bg.TIME.match(ln) for ln in phone.notes["BESIDE.txt"]))
+        self.assertFalse(any(bg.WHOLE.match(ln) for ln in phone.notes["BESIDE.txt"]))
+
+    def test_the_rest_and_the_pace_of_rows_that_have_not_run(self):
+        rows = [dict(runtime="litert-lm", model_id=k, task="short-chat", opts={"cooldown": 60}) for k in "ABCDE"]
+        rows[0]["opts"]["beside"] = "v9.1.0"
+        tag = lambda r: r["model_id"]  # noqa: E731
+        # A has yet to run. The others took 1, 2, 4 and 9 times their estimates. B takes its own 10 s.
+        took = {id(r): n for r, n in zip(rows[1:], (10, 20, 40, 90))}
+        plan = dict.fromkeys("ABCDE", 70)
+        plan["A"] = 80
+        for end in (199, 200):
+            guard = bg.Guard(rows, lambda ln: None, tag, tag)
+            guard.plan(json.dumps([end, plan]), rows, tag, rc.own_rest)
+            guard.check(0, [(1, 2, 3, rows[0]), (1, 3, 3, rows[1])], 70, rc.own_rest, took, False)
+            self.assertEqual(guard.out(rows[0]), end < 200)
+            if end == 200:
+                self.assertTrue(guard.late(71))
+                self.assertFalse(guard.late(72))
+
+    def test_the_wait_before_a_launch_can_spend_what_was_left(self):
+        tag = "v9.1.0"
+        label = "litert-lm/cpu org/A short-chat"
+        plan = dict.fromkeys((label, label + " beside=" + tag), 10)
+
+        def wait(phone, folder):
+            if phone.order() == "A":
+                phone.hung += 100
+            return "nominal"
+        with mock.patch.dict(os.environ, {bg.END_ENV: json.dumps([time.time() + 70, plan])}), mock.patch.object(Phone, "nominal", wait):
+            phone = self.run_list([row("A"), row("A", tag).replace(NEW, tag)])
+        self.assertEqual(phone.order(), "A A A")
+        self.assertIn("cause=no-time-this-week launches=0", self.lines(phone)[0])
+
+    def test_a_long_pinned_launch_changes_the_next_decision_in_the_round(self):
+        tag = "v9.1.0"
+        label = "litert-lm/cpu org/A short-chat"
+        plan = dict.fromkeys((label, label + " beside=" + tag), 10)
+        call = Phone.__call__
+
+        def launch(phone, cmd):
+            phone.hung += 20
+            return call(phone, cmd)
+        with mock.patch.dict(os.environ, {bg.END_ENV: json.dumps([time.time() + 65, plan])}), mock.patch.object(Phone, "__call__", launch):
+            phone = self.run_list([row("A"), row("A", tag).replace(NEW, tag)])
+        self.assertEqual(phone.order(), "A A A")
+        self.assertIn("cause=no-time-this-week launches=0", self.lines(phone)[0])
+
+    def test_missing_or_unreadable_end_leaves_the_rounds_alone(self):
+        for word in ("", "broken", "[0, {}]", "[0, null]"):
+            with mock.patch.dict(os.environ, {bg.END_ENV: word}):
+                self.assertEqual(self.run_list(pairs("A")).order(), "A A' A' A A A'")
+
+    def test_bad_launch_lengths_warn_once_and_leave_the_rounds_alone(self):
+        label, tag = "litert-lm/cpu org/A short-chat", "v9.1.0"
+        rows = [row("A"), row("A", tag).replace(NEW, tag)]
+        for lengths in ({}, {"another row": 10}, *({label: n} for n in (0, -1, "10", True, float("inf"), 10**400))):
+            with self.subTest(lengths=lengths), mock.patch.dict(os.environ, {bg.END_ENV: json.dumps([1, {label + " beside=" + tag: 10, **lengths}])}):
+                phone = self.run_list(rows)
+                self.assertEqual(phone.order(), "A A' A' A A A'")
+                self.assertEqual(phone.log.count("cannot read " + bg.END_ENV), 1)
+
+    def test_a_clock_set_back_during_a_failed_launch_gives_no_extra_time(self):
+        label, tag = "litert-lm/cpu org/A short-chat", "v9.1.0"
+        plan = {label: 10, label + " beside=" + tag: 10}
+        call, elapsed = Phone.__call__, 0
+
+        def launch(phone, cmd):
+            nonlocal elapsed
+            elapsed += 20
+            phone.hung = elapsed - 3600
+            return call(phone, cmd)
+        with mock.patch.dict(os.environ, {bg.END_ENV: json.dumps([time.time() + 65, plan])}), mock.patch.object(
+                Phone, "__call__", launch), mock.patch.object(time, "monotonic", lambda: elapsed):
+            phone = self.run_list([row("A"), row("A", tag).replace(NEW, tag)], {"A": ["crash", "ok"]})
+        self.assertEqual(phone.order(), "A A A")
+        self.assertIn("cause=no-time-this-week launches=0", self.lines(phone)[0])
+
+    def test_a_retry_cannot_use_the_next_lists_time_after_a_pair_was_dropped(self):
+        label, tag = "litert-lm/cpu org/A short-chat", "v9.1.0"
+        plan = {label: 10, label + " beside=" + tag: 10}
+        with mock.patch.dict(os.environ, {bg.END_ENV: json.dumps([time.time() + 50, plan])}), mock.patch.object(rc, "rerun_block_s", return_value=60):
+            phone = self.run_list([row("A"), row("A", tag).replace(NEW, tag)], {"A": ["hot"]})
+        self.assertEqual(phone.order(), "A A A")
+        self.assertIn("GATE_DEFERRED.txt", phone.notes)
+
+    def test_twenty_minutes_waiting_for_a_cool_phone_when_only_the_anchor_is_pinned(self):
+        label, tag = "litert-lm/cpu org/A short-chat", "v9.1.0"
+
+        def wait(phone, folder):
+            if phone.calls:
+                phone.hung += 1200
+            return "nominal"
+        with mock.patch.dict(os.environ, {bg.END_ENV: json.dumps([time.time() + 1100, {label + " beside=" + tag: 10}])}), mock.patch.object(Phone, "nominal", wait):
+            phone = self.run_list([row("B", anchor=1), row("A", tag).replace(NEW, tag)])
+        self.assertEqual(phone.order(), "B")
+        self.assertIn("cause=no-time-this-week launches=0", self.lines(phone)[0])
+
+    def test_each_row_keeps_its_own_number_of_launches(self):
+        label, tag = "litert-lm/cpu org/A short-chat", "v9.1.0"
+        plan = {label: 10, label + " beside=" + tag: 10}
+        for pinned, newer in ((2, 4), (4, 2)):
+            with mock.patch.dict(os.environ, {bg.END_ENV: json.dumps([time.time() + 70, plan])}):
+                phone = self.run_list([row("A", runs=pinned), row("A", tag, runs=newer).replace(NEW, tag)])
+            self.assertNotIn("cannot read " + bg.END_ENV, phone.log)
+            self.assertEqual(sorted(phone.order().split()), ["A"] * pinned + ["A'"] * newer)
+
+    def test_a_retry_checks_the_clock_again_after_waiting(self):
+        tag = "v9.1.0"
+        label = "litert-lm/cpu org/A short-chat"
+        plan = {label: 10, label + " beside=" + tag: 10}
+
+        def wait(phone, folder):
+            if len(phone.calls) == 3:
+                phone.hung += 1200
+            return "nominal"
+        with mock.patch.dict(os.environ, {bg.END_ENV: json.dumps([time.time() + 50, plan])}), mock.patch.object(Phone, "nominal", wait):
+            phone = self.run_list([row("A"), row("A", tag).replace(NEW, tag)], {"A": ["hot"]})
+        self.assertEqual(phone.order(), "A A A")
+        self.assertIn("GATE_DEFERRED.txt", phone.notes)
+
+    def test_no_warning_without_a_plan(self):
+        self.assertNotIn(bg.END_ENV, self.run_list([row("A")]).log)
+
     def test_the_first_hang_leaves_the_build_out(self):
         phone = self.run_list(pairs("ABCD"), {"B'": ["hang"]})
         self.assertEqual(phone.order(), "A A' B B' C D " + "D C B A " + "A B C D")
@@ -193,6 +356,18 @@ class Runner(unittest.TestCase):
         # four times as long: with the 20 minutes of the one that hung, the two have used up the night's half hour
         phone = self.run_list(rows, {**{m: ["ok:15"] for m in "ABC"}, **{f"{m}'": ["ok:62"] for m in "ABC"}, 'B"': ["hang"]})
         self.assertEqual((pinned(phone), out(phone)), ("A B C C B A A B C", [f"{NEWER} cause=hung limit=1320", f"{NEW} cause=slow over=658"]))
+
+    def test_a_hang_ends_in_time_for_all_the_pinned_launches(self):
+        """A newer launch that hangs ends within the time left for it."""
+        tag = "v9.1.0"
+        label = "litert-lm/cpu org/A short-chat"
+        plan = {label: 140, f"{label} beside={tag}": 140}
+        with mock.patch.object(time, "time", return_value=1000), \
+                mock.patch.dict(os.environ, {bg.END_ENV: json.dumps([1900, plan])}):
+            phone = self.run_list([row("A"), row("A", tag).replace(NEW, tag)], {"A'": ["hang"]})
+        self.assertGreater(phone.hung, 0)
+        self.assertLessEqual(phone.hung, 900)
+        self.assertEqual(phone.order().split().count("A"), 3)
 
     def test_a_hang_costs_what_it_took(self):
         """A launch of a long prompt has 42 minutes, but its script gives up sooner: the other release has the rest of the half hour."""

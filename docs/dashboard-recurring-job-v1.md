@@ -2361,6 +2361,15 @@ evening check takes them. What cannot be told is `null`.
 mornings. With one lost morning a week every part still comes every week. With two, the
 part that is missed comes first in the next week (§16).
 
+For each weekly Android list with a newer release, the job estimates when it
+must finish to leave time for the pinned rows in later lists. It allows half
+as much time again for lists without a complete run in their current form.
+Before each round and each launch of a newer release,
+the runner checks how long the remaining launches and rests should take.
+If they would run past the estimate, only pinned rows continue. The records
+stay and the release keeps its turn (§18). A launch already under way can
+still run long.
+
 ## 18. A newer release that is sick or not there (2026-12-23)
 
 A list with `beside=` rows measures the pinned release and a newer one in the

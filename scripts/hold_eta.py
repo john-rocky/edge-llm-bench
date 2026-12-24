@@ -1308,6 +1308,15 @@ WEEK_FREE_S = 600
 NOT_RUN_YET = 1.5
 
 
+def ran_so(lengths, run):
+    """Whether the newest run on record of the list `run` made its launches (a newer release's aside) as they are made now, each
+    with all its replies."""
+    had, passes = (((lengths.get(what) or {}).get(run.key) or [None])[0] for what in ("made", "passes"))
+    owed = run.owed(beside=False)
+    now = max((row.now for label, _ in owed for row in [run.replies_of(label)] if row), default=1)
+    return bool(had) and (passes or 0) >= now and all(had.get(f"{label}|{runs}", 0) >= n for (label, runs), n in owed.items())
+
+
 class PhoneWeek:
     """A phone's weekly runs, one session each in the firing's order, by the lengths of its job logs: whether a night
     holds a run and how many nights they all take, with rows added to them too (scripts/version_trigger.py). `lengths` may
@@ -1355,12 +1364,7 @@ class PhoneWeek:
         return rooms, took, over
 
     def ran_so(self, run):
-        """Whether the newest run on record of the list `run` made its launches (a newer release's aside) as they are made now, each
-        with all its replies."""
-        had, passes = (((self.lengths.get(what) or {}).get(run.key) or [None])[0] for what in ("made", "passes"))
-        owed = run.owed(beside=False)
-        now = max((row.now for label, _ in owed for row in [run.replies_of(label)] if row), default=1)
-        return bool(had) and (passes or 0) >= now and all(had.get(f"{label}|{runs}", 0) >= n for (label, runs), n in owed.items())
+        return ran_so(self.lengths, run)
 
     def left_out(self, needs, first=()):
         """The tags of the lists that a week has no turn for, [] when each has one, counted for the lines of a newer release:

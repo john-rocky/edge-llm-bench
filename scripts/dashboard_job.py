@@ -3554,21 +3554,44 @@ def beside_turns_had(schedule, key, dev, known=None):
     """{cells file: {newer release: how often it had its try in all its lines there}} of every list of the phone's week that has
     lines of one beside the pinned rows: in how many admitted sessions (load_session_gate), and of whichever list, so that lines
     that a list of its own measured by day need no turn at night."""
-    halves, whole = [h["cells"] for h in dev.get("split") or []], (schedule.get("cells"), None)
-    lines = {f: beside_lines(f, dev) for f in [*halves, *(e["cells"] for e in dev.get("extra_cells") or [])]}
+    halves = [h["cells"] for h in dev.get("split") or []]
+    whole = schedule.get("cells")
+    main = halves + ([whole] if whole else [])
+    weekly = [*main, *(e["cells"] for e in dev.get("extra_cells") or [])]
+    lines = {f: beside_lines(f, dev) for f in weekly}
+    if not any(lines.values()):
+        return {}
+
+    def build(line):
+        return beside_guard.build_of(dict(runtime=line[0], opts=dict(line[3])))
+
     had = collections.Counter()
-    if any(lines.values()):
-        known = known or dict(rows=load_rows(), admitted=load_admission(), skip=regression_watch.retake_sitting_dirs(ROOT),
-                              session_cells=load_session_cells(), session_gate=load_session_gate())
-        cells, gate = known["session_cells"], known["session_gate"]
-        for _, camp in device_sessions({"devices": {key: dev}}, known["rows"], known["admitted"], known["skip"])[key]:
-            releases, f = (gate.get(camp) or {}).get("releases") or (), cells.get(camp)
-            files = (halves if f in whole else [f]) if releases else []
-            for x in files:
-                lines.setdefault(x, beside_lines(x, dev))
-            had.update({(release, line) for x in files for release in releases for line in lines[x].get(release, ())})
-    return {f: {release: min(had[release, line] for line in mine) for release, mine in lines[f].items()}
-            for f in [*halves, *(e["cells"] for e in dev.get("extra_cells") or [])] if lines[f]}
+    known = known or dict(rows=load_rows(), admitted=load_admission(), skip=regression_watch.retake_sitting_dirs(ROOT),
+                          session_cells=load_session_cells(), session_gate=load_session_gate())
+    cells, gate = known["session_cells"], known["session_gate"]
+    for _, camp in device_sessions({"devices": {key: dev}}, known["rows"], known["admitted"], known["skip"])[key]:
+        run, f = gate.get(camp) or {}, cells.get(camp)
+        releases = run.get("releases", [])
+        partial = run.get("partial_builds", {})
+        if not releases and not partial:
+            continue
+        files = main if f in (whole, None) else [f]
+        for x in files:
+            if x not in lines:
+                lines[x] = beside_lines(x, dev)
+        had.update({line for x in files for tag, group in lines[x].items() for line in group
+                    if tag in releases or tag in partial and build(line) not in partial[tag]})
+    turns = {}
+    for f in weekly:
+        for tag, group in lines[f].items():
+            counts = turns.setdefault(f, {})
+            counts[tag] = min(had[line] for line in group)
+            # When only one build fit, the next turn belongs to the one that waited.
+            builds = {build(line) for line in group}
+            if len(builds) > 1:
+                for name in builds:
+                    counts[name] = min(had[line] for line in group if build(line) == name)
+    return turns
 
 
 def beside_space(schedule, dev, files, info):
@@ -3599,7 +3622,7 @@ def beside_rotation(*a, **k):
         log(f"WARN the turns of the lines beside were not settled: {type(e).__name__}: {one_line(e)}")
 
 
-def rotation_of(schedule, key, dev, args, info, sittings, night, left, deadline, before=None, ran=None, gone=()):
+def rotation_of(schedule, key, dev, args, info, sittings, night, left, deadline, before=None, ran=None, gone=(), current=None):
     """Which runs left of the week go without lines of a newer release tonight (scripts/beside_turns.py), into info
     "beside_rest" {cells file: {build: cause}} for beside_out; the stages of `sittings` (hold_eta.Sitting, the first one is
     measured) then count the rows that stay. When the lists that owe a release numbers cannot go first (release_first) without
@@ -3611,6 +3634,7 @@ def rotation_of(schedule, key, dev, args, info, sittings, night, left, deadline,
         return
     s, before = sittings[0], before if before is not None else getattr(args, "beside_out", None) or {}
     weekly = {e["cells"] for e in (*(dev.get("split") or []), *(dev.get("extra_cells") or []))}
+    weekly.add(schedule.get("cells"))
     # a list that this night passed over (its files are not there yet) has its run later in the week: it keeps its turn and its time
     over = {*info.get("long", ()), *(ran or ())}
     stages = {st.cells: st for st in s.stages[1:] if st.kind == "matrix" and st.start is None and st.cells not in over}
@@ -3648,18 +3672,28 @@ def rotation_of(schedule, key, dev, args, info, sittings, night, left, deadline,
                 st.rows, st.skipped = kept
         return sizes[f, out]
     tight = {f: tags.get(f, {}) for f in tight}
-    lists = [(f, {} if f in tight else {r.beside: had.get(f, {}).get(tags[f][r.beside], 0) for r in rows[f] or () if r.beside and f in tags})
-             for f in stages if f not in never]
+
+    def counts(f):
+        turns = had.get(f, {})
+        return {r.beside: turns.get(r.beside, turns.get(tags[f][r.beside], 0))
+                for r in rows[f] or () if r.beside and f in tags}
+
+    lists = [(f, {} if f in tight else counts(f)) for f in stages if f not in never]
     # a list that has this night because it waited (release_first) goes first for its own sake
     stands = ran is not None or (not roomy and (getattr(args, "week_left", None) or {}).get("moved"))
     plan = [f for f, _ in lists] if stands else [p.cells for p in payload_plan(schedule, dev, args, dict(info, beside_order="usual"))]
-    order, out = beside_turns.week(
-        lists, sorted(lists, key=lambda x: plan.index(x[0]) if x[0] in plan else -1),
-        lambda f, out: length(f, set(tight.get(f, {})) | out),
-        # which lists a night holds depends on the files the evenings before it had room for, on a phone that has not room for
-        # those of the whole week: there each night by itself holds the lists it would have without any lines
-        beside_turns.Nights(left, night, 6 - deadline.weekday(), hold_eta.GATE_RESERVE_S, hold_eta.CAP_WAIT_S, here, bool(ran), not roomy,
-                            {b: tag for builds in tags.values() for b, tag in builds.items()}))
+    # Where the files of the whole week do not fit, each night by itself keeps the lists it holds without the lines.
+    nights = beside_turns.Nights(left, night, 6 - deadline.weekday(), hold_eta.GATE_RESERVE_S, hold_eta.CAP_WAIT_S, here,
+                                 bool(ran), not roomy, {b: tag for builds in tags.values() for b, tag in builds.items()})
+    usual = sorted(lists, key=lambda x: plan.index(x[0]) if x[0] in plan else -1)
+
+    def pinned(f):
+        return length(f, tags.get(f, {}))
+
+    def allow(f):
+        return pinned(f) * (1 if hold_eta.ran_so(s.hist, stages[f]) else hold_eta.NOT_RUN_YET)
+
+    order, out = beside_turns.week(lists, usual, lambda f, out: length(f, set(tight.get(f, {})) | out), nights)
     if ran is None and order != [f for f, _ in lists]:
         info["beside_order"] = "usual"
         for x in sittings:
@@ -3670,6 +3704,18 @@ def rotation_of(schedule, key, dev, args, info, sittings, night, left, deadline,
     for st in [st for x in sittings for st in x.stages[1:]]:
         if st.kind == "matrix" and tags.get(st.cells) and st.start is None:
             st.rows = [r for r in rows[st.cells] if r.beside not in info["beside_rest"].get(st.cells, {})]
+
+    if tags.get(current) and current in order and any(r.beside for r in stages[current].rows or ()):
+        keep = beside_turns.keep([current, *(f for f in order if f != current)], pinned, nights,
+                                 lambda f: pinned(f) if f == current else allow(f))
+        st, own = stages[current], s.own_lengths()
+        launches = {r.label: s.length((r.label, 1), own, st) for r in st.rows if not r.anchor}
+        if not hold_eta.ran_so(s.hist, st) and not any(s.hist["launches"].get(f"{label}|1") for label in launches):
+            # With no measured launch to go by, allow for the whole entry, including its expected hours.
+            counted = sum(launches[r.label] * r.runs for r in st.rows if not r.anchor)
+            scale = hold_eta.NOT_RUN_YET * max(1, s.run_lengths(st, own)[0] / counted)
+            launches = {label: seconds * scale for label, seconds in launches.items()}
+        info["beside_end"] = (deadline.timestamp() - keep, launches)
 
 
 def long_lists(sitting, night, first, day=None):
@@ -6596,6 +6642,8 @@ def beside_env(args, info, cells_file, dev, st, dry):
            for b, said in beside_out(args, info, cells_file, dev, st.no_room).items() if b in mine}
     used = getattr(args, "beside_used", None) or {}
     env = {beside_guard.USED_ENV: json.dumps(used)} if used and mine - {None} else {}
+    if info.get("beside_end") and mine - {None} - out.keys():
+        env[beside_guard.END_ENV] = json.dumps(info["beside_end"])
     if not out:
         return env
     log(f"the rows of {', '.join(out)} are left out of {cells_file} from its first round on: "
@@ -7066,11 +7114,12 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
                 # launches; a dry run's clock is the plan's
                 at = clock if dry else datetime.datetime.now()
                 # what is left of the night is known better now: asked again before each run
+                info.pop("beside_end", None)
                 rest = info.get("beside_rest", {}).get(cells_file, {})
                 beside_rotation(schedule, key, dev, args, info, [x for x in (eta.sitting if eta is not None else None, fit) if x is not None],
                                 None if fit is None or (whole := whole_night(schedule, key, dev, fit)) is None else whole + hold_eta.GATE_RESERVE_S,
                                 (deadline - at).total_seconds(), deadline,
-                                ran=() if last_rel is None else {q.cells for q in plan[:i] if not any(q in held for held in out.values())})
+                                current=cells_file, ran=() if last_rel is None else {q.cells for q in plan[:i] if not any(q in held for held in out.values())})
                 if phone is not None and info.get("beside_rest", {}).get(cells_file, {}) != rest:
                     # lines that the run takes along after all need the room of their caches
                     st = part_state(schedule, key, dev, args, info, p, plan[i + 1:], phone)
@@ -7118,7 +7167,11 @@ def sitting_of(schedule, key, dev, attempt_no, args, desk):
             if platform == "android" and not dry:
                 leave_idle_out(cells_file, dev, gone)
             rel_path = campaign_rel(camp, platform)
-            session_timeout = run_limit(schedule, key, dev, args, info, cells_file, list_limit(dev, p, plan))
+            ordinary = list_limit(dev, p, plan)
+            session_timeout = run_limit(schedule, key, dev, args, info, cells_file, ordinary)
+            if info.get("beside_end") and info["beside_end"][0] < deadline.timestamp():
+                # The lines may extend a run's time limit only into spare time. Never shorten the pinned limit.
+                session_timeout = min(session_timeout, max(ordinary, info["beside_end"][0] - at.timestamp()))
             if gap and deadline is not None and not dry:
                 # its lengths may be estimates: it is stopped when the phone is due back, whatever it is doing
                 session_timeout = min(session_timeout, max((deadline - datetime.datetime.now()).total_seconds(), 1.0))
@@ -8189,10 +8242,15 @@ def load_session_gate():
     for camp, d in session_docs().items():
         if d.get("gap") or d.get("spread_only") or not (not_run.of(d) or d.get("carries") or d.get("releases") or d.get("skipped")):
             continue    # what a gap run left is the next gap run's, never a rerun run of the week; in one, a row of a list for the spread would be in the tables
-        left_out = filter(None, (beside_guard.read_line(ln) for ln in d.get("skipped") or [] if isinstance(ln, str)))
+        left_out = [said for ln in beside_guard.lines_of(d, "skipped") if (said := beside_guard.read_line(ln))]
+        # A run that ran out of time can have records of the release without having had its turn.
+        partial = {said["beside"] for said in left_out if said["cause"] in (beside_guard.NO_WEEK, beside_guard.NO_TURN)}
         releases = sorted({*(r for r in d.get("releases") or [] if isinstance(r, str)),
-                           *(said["beside"] for said in left_out if said["cause"] not in beside_guard.NO_TRY)})
+                           *(said["beside"] for said in left_out if said["cause"] not in beside_guard.NO_TRY)} - partial)
+        missed = {tag: sorted({s["build"] for s in left_out if s["beside"] == tag and s["cause"] in beside_guard.NO_TRY})
+                  for tag in partial if tag in (d.get("releases") or [])}
         out[camp] = {
+            **({"partial_builds": missed} if missed else {}),
             "deferred": not_run.due(d),
             "carries": [r for r in d.get("carries") or [] if isinstance(r, str)],
             "missing": not_run.due(d, not_run.ONCE),
