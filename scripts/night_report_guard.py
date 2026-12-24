@@ -23,8 +23,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CHECK = os.path.join(ROOT, "scripts", "night_report.py")
 LOGS = os.path.join(ROOT, "logs", "dashboard-job")
 MORNING = os.path.join(LOGS, "morning")
-LIMIT_S = 420           # the check ends itself after 300 s; what is not over by now hangs where it cannot see it
-CALL_S = 20
+LIMIT_S = 420           # the check can spend its 300 s and still make its own call before the guard takes over
+CALL_S = 60
 OWN_WORDS = re.compile(r"^night_report failed: ", re.MULTILINE)      # the check broke, and called by itself: on a full disk FAILED does not grow
 QUIET_DAYS = 7
 

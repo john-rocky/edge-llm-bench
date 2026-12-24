@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """heartbeat: one small file, readable from outside, that shows this computer's nights and their morning check are alive.
 
-  python3 scripts/heartbeat.py --show     what it would say now, and how the last sends ended; sends nothing
+  python3 scripts/heartbeat.py --show     what the local report says, and how the last sends ended; sends nothing
   python3 scripts/heartbeat.py --send     send it (scripts/night_report.py starts this when it ends)
 
 The file is heartbeat.json, on a branch of its own (docs/morning-check-v1.md, "Seen from outside"): when the morning check
@@ -14,6 +14,9 @@ three hours; after that it sends all the same, which takes some seconds, and say
 after. Refused, away or broken, it leaves a line in logs/dashboard-job/heartbeat.log. It loads nothing of the weekly job, so it
 still speaks when that does not load.
 
+A weekly finding stays in the local outbox until a push carries it. An untold call goes first. A later weekly finding covers
+an older one, and the send says which it covered.
+
 After it, in a commit and a push of their own, go the new lines of the two files beside it (scripts/run_lines.py: one line per
 night and kind of machine). Whatever happens to them, the heartbeat is out already.
 
@@ -25,6 +28,7 @@ import argparse
 import datetime
 import json
 import os
+from pathlib import Path
 import re
 import signal
 import subprocess
@@ -174,9 +178,9 @@ def commit_on(tip, files, subject):
     return (out.strip(), None) if rc == 0 else (None, one_line(out))
 
 
-def bring(branch, change, subject):
-    """Put on the branch what `change` makes of its files: change(read) -> ({name: text}, words), read(name) = the text there or "".
-    -> what came of it, in words. Away when origin is silent."""
+def bring(branch, change, subject, before_push=lambda _: None):
+    """Put on the branch what change(read, tip) makes of its files -> what came of it, in words. Away when origin is silent.
+    read(name) gives the text there or "". before_push(commit) runs before the branch can move."""
     ref = f"refs/heads/{branch}"
     said = ""
     for _ in range(4):          # again only when another send was faster: what it brought is read, and this one goes on top
@@ -197,12 +201,13 @@ def bring(branch, change, subject):
             if rc:
                 raise ValueError(f"{name} of the branch cannot be read")
             return text
-        files, words = change(there)
+        files, words = change(there, tip)
         if not files:
             return "nothing new"
         new, why = commit_on(tip, files, subject)
         if not new:
             return f"not sent: no commit ({why})"
+        before_push(new)
         rc, out = git("push", "-q", "origin", f"{new}:{ref}", timeout=300)
         if rc == 0:
             return f"sent: {words}"
@@ -212,14 +217,81 @@ def bring(branch, change, subject):
     return f"not sent: the push was refused: {said}"
 
 
+def keep_week(outbox, mine, now):
+    """A directory names the check that raised the W. Empty files name its attempted commits and, once accepted, its receipt."""
+    ended = moment(mine[CHECK])
+    if mine[CALL] == "W" and ended and ended <= now + CLOCK:
+        (outbox / mine[CHECK]).mkdir(parents=True, exist_ok=True)
+
+
+def queue_week(start, seconds):
+    """Keep the weekly letter before the report advances its reminder date."""
+    if why_off()[0]:
+        ended = (start.replace(microsecond=0) + datetime.timedelta(seconds=seconds)).astimezone()
+        keep_week(Path(ROOT, LOGS, "heartbeat-week"), {CHECK: ended.isoformat(timespec="seconds"), CALL: "W"},
+                  datetime.datetime.now().astimezone())
+
+
+def pending_weeks(outbox, old, tip, now):
+    """A push can reach the branch just before its sender stops. Its commit on the branch is also a receipt."""
+    weeks = []
+    for week in outbox.glob("*"):
+        ended, sent = moment(week.name), week / "sent"
+        if not ended or ended > now + CLOCK or not week.is_dir() or sent.exists():
+            continue
+        if (old.get(CALL) == "W" and old.get(CHECK) == week.name) or any(
+                re.fullmatch(r"[a-f0-9]{40}|[a-f0-9]{64}", p.name) and git("merge-base", "--is-ancestor", p.name, tip)[0] == 0
+                for p in week.iterdir()):
+            sent.touch()
+        else:
+            weeks.append(week)
+    return sorted(weeks, key=lambda week: moment(week.name))
+
+
 def send(branch):
     """Bring the branch's file up to what this computer knows -> what came of it, in words. Away when origin is silent."""
-    def change(there):
+    outbox = Path(ROOT, LOGS, "heartbeat-week")
+    keep_week(outbox, on_disk(), datetime.datetime.now().astimezone())       # even when origin does not answer
+    sending = []
+
+    def change(there, tip):
+        sending.clear()
+        mine = on_disk()
+        now = datetime.datetime.now().astimezone()
+        keep_week(outbox, mine, now)
         old = values_of(there(FILE))
-        values = newest(on_disk(), old, datetime.datetime.now().astimezone())
+        weeks = pending_weeks(outbox, old, tip, now)
+        if mine[CALL] == "W":               # only a W still in the outbox needs a send
+            mine[CALL] = NEVER
+        values = newest(mine, old, now)
+        notes = []
+        if weeks and mine[CALL] != "N":
+            week = weeks[-1].name
+            checked = moment(values[CHECK])
+            if not checked or checked < moment(week):
+                values.update({CHECK: week, CALL: NEVER})       # the newer report may be unreadable now
+            if values[CALL] != "N":
+                sending.extend(weeks)
+                if values[CALL] == "Y":
+                    notes.append("W takes precedence over Y")
+                values[CALL] = "W"
+                covered = ", ".join(p.name for p in weeks[:-1])
+                notes.append(f"weekly finding {week}" + (f" covers {covered}" if covered else ""))
+        if old.get(CALL) == "W" and values[CHECK] == old.get(CHECK) and values[CALL] != "N":
+            values[CALL] = "W"             # another send of the same morning leaves its W visible
         same = values == {k: old.get(k) for k in values}
-        return {} if same else {FILE: text_of(values)}, " ".join(f"{k} {v}" for k, v in values.items())
-    return bring(branch, change, SUBJECT)
+        words = " ".join(f"{k} {v}" for k, v in values.items())
+        return {} if same else {FILE: text_of(values)}, "; ".join([words, *notes])
+
+    def before_push(commit):
+        for week in sending:
+            (week / commit).touch()        # the name survives empty or damaged contents
+
+    words = bring(branch, change, SUBJECT, before_push)
+    if words.startswith("sent: "):
+        for week in sending:
+            (week / "sent").touch()
+    return words
 
 
 def send_lines(branch):
@@ -230,7 +302,7 @@ def send_lines(branch):
                        capture_output=True, timeout=LINES_S, errors="replace")
     odd = [one_line(p.stderr) or f"run_lines.py exit {p.returncode}"] if p.returncode else []
 
-    def change(there):
+    def change(there, _):
         files, words = {}, []
         for name in LINES:
             text, new, strange = run_lines.added(there(name), read(LOGS, name), name == run_lines.CLOUD_WEEK)
@@ -315,7 +387,7 @@ def keep(words):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     what = ap.add_mutually_exclusive_group(required=True)
-    what.add_argument("--show", action="store_true", help="print what the file would say now and the last sends")
+    what.add_argument("--show", action="store_true", help="print what the local report says and the last sends")
     what.add_argument("--send", action="store_true", help="send the file")
     args = ap.parse_args(argv)
     if args.show:

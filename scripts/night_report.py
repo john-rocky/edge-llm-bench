@@ -28,7 +28,7 @@ whose lines stand in the sheet and whose silence is a finding (other_programs). 
 logs/dashboard-job/morning/<date>.md.
 
 Reads only: it takes no hold and no lock, starts nothing on a phone that somebody holds, gives every probe PROBE_S
-(adb ADB_S), all of them PROBES_S and itself BUDGET_S; what did not answer is one line of the sheet. Its own failure: exit 1, a line in morning/FAILED and no
+(adb ADB_S), all of them LOOK_S and itself BUDGET_S; what did not answer is one line of the sheet. Its own failure: exit 1, a line in morning/FAILED and no
 new morning/last.json, which `--if-missed` (the shared firing's last step) reads, and a person is called about it the same
 morning, once.
 
@@ -219,7 +219,7 @@ DIRECTION_DAYS = 30     # changed.leans reads 14 nights of them
 MISSED_H = 26           # --if-missed: a report younger than this was not missed
 PROBE_S = 8             # a question to the machine, at most
 ADB_S = 5               # one to an adb server or a phone
-PROBES_S = 25           # all of them together: the rest of BUDGET_S is the sheet's
+LOOK_S = 50             # all of them together: the rest of BUDGET_S is for the sheet and the call
 BUDGET_S = 300          # over it there is no sheet, so it is far above what one takes; night_report_guard.LIMIT_S is longer
 SLOW_S = 60             # a sheet that takes longer says so, and where it was then
 # words of a device's own log that say more than the ledger's reason: (pattern, words, the step). The job's note about a
@@ -366,7 +366,7 @@ class Probes:
 
     def run(self, cmd, cwd=ROOT, limit=None):
         """What the command printed, or None. What gave no answer in its time, or had none left, stands in `silent`."""
-        left, t = min(limit or PROBE_S, PROBES_S - self.spent), time.monotonic()
+        left, t = min(limit or PROBE_S, LOOK_S - self.spent), time.monotonic()
         try:
             if left <= 0:
                 raise subprocess.TimeoutExpired(cmd, 0)
@@ -3963,7 +3963,7 @@ def call_out(text):
         print(text, end="")
         return sys.stdout.isatty(), "printed (no morning_call in ops/local-paths.json)"      # into a log: nobody was told
     try:
-        p = subprocess.run(["/bin/sh", "-c", cmd], input=text, text=True, capture_output=True, timeout=20)
+        p = subprocess.run(["/bin/sh", "-c", cmd], input=text, text=True, capture_output=True, timeout=60)
     except (OSError, subprocess.SubprocessError) as e:
         return False, f"the call-out command did not end: {type(e).__name__}"
     return p.returncode == 0, f"called (exit {p.returncode})" + (f": {job.one_line(p.stderr, 160)}" if p.returncode else "")
@@ -4059,9 +4059,19 @@ def main(argv=None):
         write_whole(os.path.join(MORNING, "state.json"), json.dumps(state, indent=1))
         own = [f for f in facts["findings"] if not (f.after and state.get(f.id, {}).get("by"))]      # what follows from another one waits with it
         stands, notes = standing(own, day_notes(), now, sent is not False, facts["silent"])
+        seconds = round(time.monotonic() - t0, 1)
+        if stands and not args.at:
+            # Save the weekly letter before since.json postpones the next reminder.
+            # The report can die before the separate sender ever sees last.json.
+            try:
+                import heartbeat
+                heartbeat.queue_week(now, seconds)
+            except (ImportError, OSError, ValueError) as error:
+                print(f"weekly heartbeat could not be queued: {error}", file=sys.stderr)
+                notes = day_notes()  # retry on the next report
         write_whole(os.path.join(MORNING, "since.json"), json.dumps(first_days(notes, facts["since"], now), indent=1))
         write_whole(os.path.join(MORNING, "last.json"), json.dumps({"at": now.isoformat(timespec="seconds"), "left_out": facts["left_out"], "left_out_before": earlier,
-                                                                   "seconds": round(time.monotonic() - t0, 1), "called": len(calls) if sent else 0,
+                                                                   "seconds": seconds, "called": len(calls) if sent else 0,
                                                                    "sent": sent, "standing": stands, **({"untold": len(calls)} if sent is False else {})}))
         if not job.LOCAL_PATHS.startswith(MORNING) and read_json(job.LOCAL_PATHS, {}):      # what the next one uses if this file cannot be read then
             write_whole(os.path.join(MORNING, "local-paths.json"), json.dumps(read_json(job.LOCAL_PATHS, {}), indent=1))

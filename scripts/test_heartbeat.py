@@ -300,6 +300,271 @@ class WhatItSays(Checkout):
         self.assertEqual(heartbeat.newest(new, dict(old, check_ended=ahead, night_started=ahead), now), new)
 
 
+class WeeklyFinding(Checkout):
+    def publish(self, at, call):
+        """A letter that another sender has already brought to the branch."""
+        self.git("fetch", "-q", "origin", REF)
+        tip = self.run_git(self.origin, "rev-parse", REF)
+        published = {heartbeat.CHECK: at.isoformat(), heartbeat.CALL: call, heartbeat.NIGHT: "-"}
+        commit, _ = heartbeat.commit_on(tip, {heartbeat.FILE: heartbeat.text_of(published)}, heartbeat.SUBJECT)
+        self.git("push", "-q", "origin", f"{commit}:{REF}")
+
+    def test_refused_once_twice_and_for_a_week(self):
+        for days, age in ((1, 30), (2, 20), (7, 10)):
+            with self.subTest(days=days):
+                start = ago(days=age)
+                self.check_ended(start, standing=True)
+                self.at_push("exit 1")
+                for day in range(days):
+                    if day:
+                        self.check_ended(start + datetime.timedelta(days=day))
+                    self.assertEqual(self.send()[0], 1)
+                self.at_push("true")
+                today = start + datetime.timedelta(days=days)
+                self.check_ended(today)
+                code, words = self.send()
+                self.assertEqual(code, 0, words)
+                self.assertEqual((self.outside()["call_sent"], self.outside()["check_ended"]), ("W", today.isoformat()))
+                self.assertNotIn("takes precedence", words)
+                self.assertTrue(words.rstrip().endswith(f"weekly finding {start.isoformat()}"), words)
+                self.assertTrue((self.logs / "heartbeat-week" / start.isoformat() / "sent").exists(), "a successful push leaves a receipt")
+                commits = self.commits()
+                self.assertEqual(self.send()[0], 0)
+                self.assertEqual(self.commits(), commits, "a second send of the same check keeps its letter")
+                self.check_ended(today + datetime.timedelta(days=1))
+                self.assertEqual(self.send()[0], 0)
+                self.assertEqual(self.outside()["call_sent"], "-", "a delivered W does not go out the next day")
+
+    def test_report_killed_before_its_sender_starts(self):
+        import signal
+        write = night_report.write_whole
+
+        def stop_before_last(path, text):
+            if os.path.basename(path) == "last.json":
+                os.kill(os.getpid(), signal.SIGKILL)
+            write(path, text)
+
+        pid = os.fork()
+        if not pid:
+            try:
+                with patch.object(night_report, "build", return_value=facts()), patch.object(night_report, "Probes"), \
+                        patch.object(night_report, "standing", return_value=(True, {})), \
+                        patch.object(night_report, "write_whole", stop_before_last), patch.object(night_report, "send_heartbeat"):
+                    night_report.main([])
+            finally:
+                os._exit(1)
+        self.assertEqual(os.waitpid(pid, 0)[1], signal.SIGKILL)
+        self.check_ended(ago())
+        self.assertEqual(self.send()[0], 0)
+        self.assertEqual(self.outside()["call_sent"], "W")
+
+    def test_failed_call_after_a_weekly_report_was_killed(self):
+        self.check_ended(ago(days=1))
+        week = ago(minutes=2)
+        outbox = self.logs / "heartbeat-week"
+        heartbeat.keep_week(outbox, {heartbeat.CHECK: week.isoformat(), heartbeat.CALL: "W"}, ago())
+        (self.logs / "morning" / "broken.json").write_text('{"sent": false}')
+        self.assertEqual(self.send()[0], 0)
+        self.assertEqual(self.outside()["call_sent"], "N")
+        self.assertFalse((outbox / week.isoformat() / "sent").exists())
+        (self.logs / "morning" / "broken.json").unlink()
+        self.check_ended(ago())
+        self.assertEqual(self.send()[0], 0)
+        self.assertEqual(self.outside()["call_sent"], "W")
+
+    def test_newer_letters(self):
+        self.check_ended(ago(days=5), standing=True)
+        self.at_push("exit 1")
+        self.assertEqual(self.send()[0], 1)
+        self.at_push("true")
+        self.check_ended(ago(days=4), sent=False)
+        self.assertEqual(self.send()[0], 0)
+        self.assertEqual(self.outside()["call_sent"], "N", "a call that failed is more urgent")
+        self.check_ended(ago(days=3), sent=True)
+        code, words = self.send()
+        self.assertEqual(code, 0, words)
+        self.assertEqual(self.outside()["call_sent"], "W", "N left the W pending and W comes ahead of Y")
+        self.assertIn("W takes precedence over Y", words)
+        self.check_ended(ago(days=2), sent=True)
+        self.assertEqual(self.send()[0], 0)
+        self.assertEqual(self.outside()["call_sent"], "Y")
+
+    def test_failed_call_replaces_a_weekly_letter_for_the_same_check(self):
+        self.check_ended(ago(minutes=1), standing=True)
+        self.assertEqual(self.send()[0], 0)
+        self.assertEqual(self.outside()["call_sent"], "W")
+        (self.logs / "morning" / "broken.json").write_text('{"sent": false}')
+        self.assertEqual(self.send()[0], 0)
+        self.assertEqual(self.outside()["call_sent"], "N")
+
+    def test_newer_weekly_finding_covers_the_older_one(self):
+        old, new = ago(days=9), ago(days=2)
+        self.at_push("exit 1")
+        self.check_ended(old, standing=True)
+        self.assertEqual(self.send()[0], 1)
+        self.check_ended(new, standing=True)
+        self.assertEqual(self.send()[0], 1)
+        self.at_push("true")
+        self.check_ended(ago(days=1))
+        code, words = self.send()
+        self.assertEqual(code, 0, words)
+        self.assertEqual(self.outside()["call_sent"], "W")
+        self.assertIn(f"weekly finding {new.isoformat()} covers {old.isoformat()}", words)
+        self.check_ended(ago())
+        self.assertEqual(self.send()[0], 0)
+        self.assertEqual(self.outside()["call_sent"], "-")
+
+    def test_damaged_or_empty_state_keeps_the_weekly_finding(self):
+        today = ago(minutes=1)
+        for days, damage in ((3, b"\xff"), (1, b"")):
+            with self.subTest(damage=damage):
+                then = today - datetime.timedelta(days=days)
+                if not damage:
+                    self.publish(then - datetime.timedelta(minutes=1), "N")
+                self.check_ended(then, standing=True)
+                self.at_push("exit 1")
+                self.assertEqual(self.send()[0], 1)
+                (self.logs / "morning" / "last.json").write_bytes(damage)
+                week = self.logs / "heartbeat-week" / then.isoformat()
+                for attempt in week.glob("*"):
+                    attempt.write_bytes(damage)
+                if week.is_dir():
+                    self.git("fetch", "-q", "origin", REF)
+                    self.git("tag", "-f", "made-up", "FETCH_HEAD")
+                    (week / "made-up").write_bytes(damage)
+                    (week.parent / "unreadable").mkdir(exist_ok=True)
+                    (week.parent / ago(days=-7).isoformat()).mkdir(exist_ok=True)
+                    (week.parent / ago(days=5).isoformat()).write_bytes(damage)
+                self.at_push("true")
+                self.assertEqual(self.send()[0], 0)
+                self.assertEqual((self.outside()["call_sent"], self.outside()["check_ended"]), ("W", then.isoformat()))
+                self.check_ended(today - datetime.timedelta(days=days - 1), sent=False)
+                self.assertEqual(self.send()[0], 0)
+                self.check_ended(today - datetime.timedelta(days=days - 1) + datetime.timedelta(seconds=1))
+                self.assertEqual(self.send()[0], 0)
+                self.assertEqual(self.outside()["call_sent"], "-")
+
+    def test_weekly_finding_is_kept_when_origin_does_not_answer(self):
+        self.check_ended(ago(days=1), standing=True)
+        self.git("remote", "set-url", "origin", self.tmp.name + "/gone")
+        with self.assertRaises(heartbeat.Away):
+            heartbeat.send("heartbeat")
+        self.git("remote", "set-url", "origin", str(self.origin))
+        self.check_ended(ago())
+        self.assertEqual(self.send()[0], 0)
+        self.assertEqual(self.outside()["call_sent"], "W")
+
+    def test_another_push_goes_first_and_the_retry_brings_a_failed_call(self):
+        real, moved = heartbeat.git, []
+        now = ago()
+
+        def overtake(*args, **kwargs):
+            if args[0] == "push" and not moved:
+                tip = self.run_git(self.origin, "rev-parse", REF)
+                other = {heartbeat.CHECK: "-", heartbeat.CALL: "-", heartbeat.NIGHT: now.isoformat()}
+                commit, _ = heartbeat.commit_on(tip, {heartbeat.FILE: heartbeat.text_of(other)}, heartbeat.SUBJECT)
+                self.git("push", "-q", "origin", f"{commit}:{REF}")
+                moved.append(commit)
+                self.check_ended(now - datetime.timedelta(minutes=1), sent=False)
+            return real(*args, **kwargs)
+
+        self.check_ended(now - datetime.timedelta(days=1), standing=True)
+        with patch.object(heartbeat, "git", overtake):
+            self.assertRegex(heartbeat.send("heartbeat"), "^sent: ")
+        self.assertEqual(self.outside()["call_sent"], "N")
+        self.assertEqual(self.outside()["night_started"], now.isoformat())
+        self.check_ended(now)
+        self.assertEqual(self.send()[0], 0)
+        self.assertEqual(self.outside()["call_sent"], "W", "the failed weekly push was kept through the retry")
+
+    def test_weekly_finding_appears_while_origin_is_being_read(self):
+        real = heartbeat.tip_of
+
+        def answered(ref):
+            self.check_ended(ago(days=1), standing=True)
+            return real(ref)
+
+        self.at_push("exit 1")
+        with patch.object(heartbeat, "tip_of", answered):
+            self.assertIn("push was refused", heartbeat.send("heartbeat"))
+        self.check_ended(ago())
+        self.at_push("true")
+        self.assertEqual(self.send()[0], 0)
+        self.assertEqual(self.outside()["call_sent"], "W")
+
+    def test_accepted_push_is_found_after_the_sender_stops(self):
+        real = heartbeat.git
+
+        def stops(*args, **kwargs):
+            got = real(*args, **kwargs)
+            if args[0] == "push" and got[0] == 0:
+                raise heartbeat.Over("after the push")
+            return got
+
+        self.check_ended(ago(days=1), standing=True)
+        with patch.object(heartbeat, "git", stops), self.assertRaises(heartbeat.Over):
+            heartbeat.send("heartbeat")
+        self.assertEqual(self.outside()["call_sent"], "W")
+        self.publish(ago(hours=12), "-")
+        self.check_ended(ago(), sent=True)
+        self.assertEqual(self.send()[0], 0)
+        self.assertEqual(self.outside()["call_sent"], "Y", "the branch already received the W")
+
+    def test_wrong_clock_does_not_leave_a_weekly_finding(self):
+        future = ago(days=-10)
+        self.check_ended(future, standing=True)
+        self.night(ago(minutes=1))
+        self.at_push("exit 1")
+        self.assertEqual(self.send()[0], 1)
+        self.assertFalse((self.logs / "heartbeat-week" / future.isoformat()).exists(), "a check ahead of the clock never enters the outbox")
+        self.at_push("true")
+        self.check_ended(ago())
+        self.assertEqual(self.send()[0], 0)
+        self.assertEqual(self.outside()["call_sent"], "-")
+
+    def test_weekly_finding_without_a_check_time_is_not_kept(self):
+        (self.logs / "morning" / "last.json").write_text('{"standing": true}')
+        self.night(ago(minutes=1))
+        self.at_push("exit 1")
+        self.assertIn("push was refused", self.send()[1])
+        self.at_push("true")
+        self.check_ended(ago())
+        self.assertEqual(self.send()[0], 0)
+        self.assertEqual(self.outside()["call_sent"], "-")
+
+    def test_weekly_finding_already_on_the_branch(self):
+        then = ago(days=1)
+        self.publish(then, "W")
+        self.check_ended(then, standing=True)
+        self.assertIn("nothing new", self.send()[1])
+        self.check_ended(ago())
+        self.assertEqual(self.send()[0], 0)
+        self.assertEqual(self.outside()["call_sent"], "-", "the matching W was already visible on the branch")
+
+    def test_only_a_matching_published_weekly_finding_is_a_receipt(self):
+        for days, letter in ((3, "Y"), (1, "W")):
+            with self.subTest(letter=letter):
+                then = ago(days=days)
+                self.publish(then - datetime.timedelta(seconds=int(letter == "W")), letter)
+                self.check_ended(then, standing=True)
+                self.assertEqual(self.send()[0], 0)
+                self.assertEqual((self.outside()["call_sent"], self.outside()["check_ended"]), ("W", then.isoformat()))
+
+    def test_received_week_stays_received_after_attempt_files_are_lost(self):
+        then = ago(days=1)
+        self.check_ended(then, standing=True)
+        self.assertEqual(self.send()[0], 0)
+        week = self.logs / "heartbeat-week" / then.isoformat()
+        for attempt in week.glob("*"):
+            if attempt.name != "sent":
+                attempt.unlink()
+            else:
+                attempt.write_bytes(b"\xff")
+        self.publish(then, "Y")
+        self.assertEqual(self.send()[0], 0)
+        self.assertNotEqual(self.outside()["call_sent"], "W")
+
+
 class InNobodysWay(Checkout):
     def test_refused_heartbeat_beside_a_night_with_results(self):
         self.at_push("echo this is why >&2; seq 900 >&2; exit 1")
