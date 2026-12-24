@@ -327,6 +327,16 @@ class LeaderboardColumns(unittest.TestCase):
 
 
 class SummaryColumn(unittest.TestCase):
+    def test_a_session_that_does_not_count_says_why(self):
+        with tempfile.TemporaryDirectory() as root:
+            for name, text in (("no", '{"admitted": false, "reason": "too  slow"}'), ("silent", '{"admitted": false}'), ("yes", '{"admitted": true}'), ("broken", "{")):
+                os.makedirs(os.path.join(root, name, "app-path-android"))
+                with open(os.path.join(root, name, "SESSION.json"), "w", encoding="utf-8") as fh:
+                    fh.write(text)
+            got = {name: build_summary.session_rejected_of(os.path.join(root, name, "app-path-android", "run.json"), {})
+                   for name in ("no", "silent", "yes", "broken", "absent")}
+        self.assertEqual(got, {"no": "too slow", "silent": "no reason given", "yes": None, "broken": None, "absent": None})
+
     def test_text_check_column_three_values(self):
         records = {
             "pass.json": {"textCheck": {"status": "PASS", "flags": []}},
@@ -364,7 +374,7 @@ class SummaryColumn(unittest.TestCase):
         self.assertEqual(header, FIELDS + CPU_FIELDS + BACKEND_FIELDS + DROP_FIELDS + MEMORY_FIELDS + CAP_START_FIELDS
                          + ["run_flags"] + BENCH_FIELDS + ["model_sha256", "model_disk_mb"] + FIRST_STEP_FIELDS
                          + PASS_FIELDS + STATE_FIELDS + BESIDE_FIELDS + SETUP_FIELDS + GPU_MEMORY_FIELDS
-                         + LIBRARY_FIELDS + LENGTH_FIELDS + WORD_FIELDS + ["source_record"])
+                         + LIBRARY_FIELDS + LENGTH_FIELDS + WORD_FIELDS + ["session_rejected", "source_record"])
         by_name = {os.path.basename(r["source"]): r["text_check"] for r in got}
         self.assertEqual(by_name, {"pass.json": "PASS",
                                    "fail.json": "FAIL:text-empty-or-degenerate",

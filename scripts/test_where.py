@@ -25,7 +25,7 @@ import validate_cells  # noqa: E402
 
 ROOT = Path(where.ROOT)
 with open(ROOT / "results/summary/device-runs.csv", encoding="utf-8", newline="") as header:
-    COLUMNS = next(csv.reader(header))
+    COLUMNS = list(dict.fromkeys([*next(csv.reader(header)), "session_rejected"]))
 WEDNESDAY = datetime.date(2027, 1, 20)       # its week: Monday 18 to Sunday 24 January; the month's first Monday: the 4th
 
 SCHEDULE = {
@@ -155,6 +155,15 @@ class Where(unittest.TestCase):
         self.runs = self.runs[3:]
         self.assertEqual(self.line("Number", *self.CHAT), "none that counts: the check before the run failed in every session (3 runs)")
 
+    def test_a_session_that_does_not_count_in_a_clone_without_the_records(self):
+        """There is no SESSION.json: the summary says it, for the number and for the next turn."""
+        self.measured("2027-01-05-old", "2027-01-05", [30, 31, 32])
+        self.measured("2027-01-19-dashboard-v1-one-a-android", "2027-01-19", [20, 21, 22], session_rejected="the first row was too slow")
+        self.assertIn("31.0 tok/s decode", self.line("Number", *self.CHAT))
+        self.assertIn("this week, by Sunday 24 January.", self.line("Next", *self.CHAT))
+        self.runs = self.runs[3:]
+        self.assertEqual(self.line("Number", *self.CHAT), "none that counts: the check before the run failed in every session (3 runs)")
+
     def test_a_row_without_a_valid_run_says_why(self):
         self.measured("2027-01-12-new", "2027-01-12", [20, 21], run_flags="timeout")
         self.assertRegex(self.line("Number", *self.CHAT), r"^none: .*timeout \(2 of 2 runs\).*; Tuesday 12 January, ")
@@ -214,7 +223,10 @@ class Where(unittest.TestCase):
 
     def test_a_clone_without_the_records_goes_by_the_name_of_the_session(self):
         self.measured("2027-01-19-dashboard-v1-one-a-android", "2027-01-19", [20, 21, 22])
-        self.assertIn("in the week that begins on Monday 25 January", self.line("Next", *self.CHAT))
+        said = "in the week that begins on Monday 25 January; this week it was measured on Tuesday 19 January"
+        self.assertIn(said + ". The nights", self.line("Next", *self.CHAT))
+        with mock.patch.object(where, "left_out_records", return_value={"a record"}):
+            self.assertIn(said + ", going by the name of that session: this clone leaves out which list it ran. The nights", self.line("Next", *self.CHAT))
 
     def test_a_list_the_nights_may_have_no_room_for(self):
         room = "what the nights have no room for is among the first of the next week"

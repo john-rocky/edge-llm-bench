@@ -276,7 +276,8 @@ class Page:
         if key not in self.tables:
             runs = [{**run, "_record": run["source"], "_build": "", "_sha256": "", "_unit": ""} for row in self.rows
                     if (row.platform, row.device, row.processor, row.task) == key for run in row.runs]
-            rejected = {name for name in {run["campaign"] for run in runs} if not session_of(name, self.lists.root).get("admitted", True)}
+            rejected = {run["campaign"] for run in runs if run.get("session_rejected")}       # a clone without the records has only this
+            rejected |= {name for name in {run["campaign"] for run in runs} if not session_of(name, self.lists.root).get("admitted", True)}
             lines = standings.build_lines(types.SimpleNamespace(rows=runs, rejected=rejected))
             since = (self.last_day - datetime.timedelta(days=standings.WEEK)).isoformat()
             tables = standings.build_rows(lines, {run["campaign"] for run in runs if run["timestamp"] >= since})
@@ -387,10 +388,14 @@ def turn(row, key, entry, today, lists):
         if date_of(run) < began:
             break
         session = session_of(run["campaign"], lists.root)
-        # a clone without the records has no SESSION.json: there the campaign's name has to do
+        if run.get("session_rejected"):
+            continue
+        # a clone without the records has no SESSION.json: there the campaign's name has to do for the list
         if session.get("admitted", True) and (cells_key(session["cells"], lists.root) in files if session.get("cells")
                                               else f"-dashboard-v1-{key}-" in run["campaign"]):
-            return f"in the {span} that begins on {said(after, today)}; this {span} it was measured on {said(date_of(run), today)}. {nights}"
+            by_name = "" if session or not left_out_records(lists.root, run["source"]) else \
+                ", going by the name of that session: this clone leaves out which list it ran"
+            return f"in the {span} that begins on {said(after, today)}; this {span} it was measured on {said(date_of(run), today)}{by_name}. {nights}"
     # docs/dashboard-recurring-job-v1.md, "A week that does not hold every run"
     spare = entry in (dev.get("extra_cells") or []) and not entry.get("every_week")
     return (f"this {span}, by {said(after - datetime.timedelta(days=1), today)}"

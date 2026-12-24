@@ -186,6 +186,26 @@ def comparison_campaign_of(f, cache):
     return campaign
 
 
+def session_rejected_of(f, cache):
+    """Why the runs of the session that record file f belongs to do not count: the reason in its SESSION.json where that says
+    "admitted": false, else None. cache: device_row's `screens`, so each folder is read once."""
+    directory = os.path.dirname(os.path.abspath(f))
+    key = ("SESSION.json", directory)
+    if key not in cache:
+        path = os.path.join(directory, "SESSION.json")
+        if os.path.isfile(path):
+            try:
+                with open(path, encoding="utf-8") as fh:
+                    session = json.load(fh)
+                cache[key] = None if session.get("admitted", True) else " ".join(
+                    str(session.get("reason") or session.get("verdict") or "no reason given").split())
+            except (OSError, ValueError, AttributeError):
+                cache[key] = None
+        else:
+            cache[key] = None if os.path.dirname(directory) in (directory, ROOT) else session_rejected_of(directory, cache)
+    return cache[key]
+
+
 def text_screen_of(f, cache, raw_dirs=None):
     """The text_screen.json of the campaign dir a record file lies in, or None (a flat file, no
     sidecar, one that does not parse or names another schema); read once per dir."""
@@ -475,7 +495,7 @@ DEVICE_FIELDS = [
     "first_step_ms", "first_step_warm_ms", "first_step_max_ms", "ttft_left_out", "counted_pass", "launch_pass", "launch_index",
     "pass_state", "ttft_clock", "beside_cores", "cpu_mask", "cpu_threads",
     "gpu_mem_counter", "gpu_mem_peak_mb", "gpu_mem_not_resident_mb", "cpu_library", "prompt_tokens_from", "gen_tokens_from",
-    "start_to_first_word_ms", "source_record",
+    "start_to_first_word_ms", "session_rejected", "source_record",
 ]
 
 
@@ -971,6 +991,9 @@ def device_row(f, d, screens, campaign=None, raw_dirs=None):
         "gen_tokens_from": reply_from,
         # from the start of the engine's program to the first word of its first pass, by the wall clock
         "start_to_first_word_ms": m.get("startToFirstWordMS"),
+        # why the whole session does not count (SESSION.json "admitted": false), empty where it does: a clone without the raw
+        # records has no other word on it
+        "session_rejected": session_rejected_of(f, screens),
     }
 
 
@@ -1217,6 +1240,9 @@ def main(argv=None):
             "Android runner writes it, the Mac's for some engines. Files replaced under the same name are told apart by it.\n"
             "`model_disk_mb` (2026-12-23) is the size of the model file in megabytes where the record has it (`model.onDiskSizeMB`), often\n"
             "rounded. An order reads it for a file that `models/artifact-bytes.json` does not name: one of 12 GB or more heats the machine.\n\n"
+            "`session_rejected` (2026-12-23) is why the whole session of a run does not count: the reason in its SESSION.json where that says\n"
+            "`\"admitted\": false`, empty for every session that counts. A clone without\n"
+            "`results/raw` knows it only from here.\n\n"
             "`counted_pass` and `launch_pass` (2026-12-23) are filled on a text launch that does its task several times: the\n"
             "launch's last pass, and the pass of this row. The first pass is the cold number. Of four or five passes the launch's\n"
             "number is the middle one of passes 2 to 4, for the prompt speed, the reply speed and the first token each; every other\n"
